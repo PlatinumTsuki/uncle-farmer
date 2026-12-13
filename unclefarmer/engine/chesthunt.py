@@ -58,6 +58,7 @@ class Hunt:
         self.opened = opened          # chests we had opened when it began: one more ends it
         self.points: list[tuple[int, int]] | None = None
         self.seen: list[tuple[float, float]] = []
+        self.stopped_walk = False     # a patrol walk has been ended for it
 
 
 def _state(bot: Bot) -> dict[str, Any]:
@@ -137,6 +138,19 @@ def listen(bot: Bot, mid: int) -> Hunt | None:
             hunt = st["hunt"] = None
             bot.chests.forget(mid)
     return hunt
+
+
+def stops_walk(bot: Bot, mid: int) -> bool:
+    """A patrol walk reads the chat too: an opening is heard at once, and our map's chest just
+    announced ends the walk (once), so the looking starts now and not where the walk ends."""
+    if not bot.p.get("chest_hunt_minutes", 5) or not bot.p.get("open_chests", True) or \
+            getattr(bot, "in_instance", False):
+        return False
+    h = listen(bot, mid)
+    if h is None or h.points is not None or h.stopped_walk:
+        return False
+    h.stopped_walk = True
+    return True
 
 
 def lanes(lo: int, hi: int, lane: int = LANE) -> list[int]:

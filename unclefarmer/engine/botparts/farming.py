@@ -219,7 +219,7 @@ class FarmingMixin(Parts):
             def sighted(_me: dict[str, Any]) -> bool:
                 snap = self.snap()
                 return teamhunt.interrupt_patrol(as_bot(self), snap) or self._boss_stops_walk(snap) or bool(
-                    self.targets(snap, area, only, skip, avoid, limit=chase))
+                    self.targets(snap, area, only, skip, avoid, limit=chase)) or self._chest_stops_walk(snap, map_id)
 
             last_supply_check = self.clock.time()
             was = (self.in_instance, self.pack_min)
@@ -470,7 +470,8 @@ class FarmingMixin(Parts):
             return
         with self.timed("search"):
             # (the wait's end stops the walk too: one across a big map takes a while)
-            self.walk_to(cell, near=lambda _me: away.over() or bool(self._away_targets(self.snap(), away)))
+            self.walk_to(cell, near=lambda _me: away.over() or bool(self._away_targets(self.snap(), away))
+                         or chests.stops_walk(as_bot(self), self.snap()))
 
     def _away_cell(self, snap: dict[str, Any], away: _Away) -> tuple[int, int] | None:
         """The wait's next patrol cell: round where we stand, as the farm's patrol goes, within
@@ -533,6 +534,10 @@ class FarmingMixin(Parts):
         xpcard.on_farm(as_bot(self))   # a paused experience card runs again, or a new one starts
         # no kill for a long while: another part of the map (a farm of only some names never stops for it)
         return watchdog.check(as_bot(self), map_id, area, hunting=bool(only))
+
+    def _chest_stops_walk(self, snap: dict[str, Any], map_id: int) -> bool:
+        """A chest came into view, or our map's was just announced."""
+        return chests.stops_walk(as_bot(self), snap) or chesthunt.stops_walk(as_bot(self), map_id)
 
     def _side_jobs(self, snap: dict[str, Any], map_id: int, area: Sequence[float] | None) -> bool:
         """Between fights: a chest in sight, the announced one looked for, then a request to join

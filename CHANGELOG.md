@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**Treasure chests: noticed sooner, and dropped sooner**
+
+- A patrol walk went on past a chest that came into view, and read the game's chest lines only when it
+  ended. It now stops for a chest it can go to, and hears an announcement or an opening on the way.
+- Going back to a chest someone had opened meanwhile walked all the way there and searched. It now turns
+  round as soon as the empty place is in view.
+
 **A job or a start never acts as another character**
 
 - Switching character in the game just as a tool or an automatic start began could run it on the new one,
