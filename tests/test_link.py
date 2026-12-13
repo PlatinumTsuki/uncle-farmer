@@ -277,6 +277,22 @@ def test_games_names_every_live_game(monkeypatch: pytest.MonkeyPatch) -> None:
     assert link.games() == [(1, "Hero", "Town"), (2, "Hero", "Town")]
 
 
+def test_discovery_creates_the_character_log_before_a_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    class SignedIn(StubAgent):
+        def json(self, line: str) -> dict[str, Any]:
+            if line == "server":
+                return {"chosen_server": self.pid}
+            return {"ok": True, "self": {"name": "Hero", "id": 1001, "class": 5}, "map": {"name": "Town"}}
+
+    monkeypatch.setattr(link.paths, "LOGS", str(tmp_path / "logs"))
+    monkeypatch.setattr(link, "agents", stand_in(link.agents, lambda run_dir=None: [(17311, 1, "s"), (17312, 2, "t")]))
+    monkeypatch.setattr(link, "AgentLink", SignedIn)
+    assert link.games() == [(1, link.settings.character_profile("Hero", 1001, "S1"), "Town"),
+                            (2, link.settings.character_profile("Hero", 1001, "S2"), "Town")]
+    for server in ("s1", "s2"):
+        assert (tmp_path / "logs" / "chars" / server / "elf/1001/Hero.log").is_file()
+
+
 def test_games_ignores_a_stale_port_record_that_will_not_answer(monkeypatch: pytest.MonkeyPatch) -> None:
     class Bad(StubAgent):
         def json(self, line: str) -> Any:

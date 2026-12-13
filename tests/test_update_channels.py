@@ -189,7 +189,7 @@ def test_a_failed_dev_check_is_an_update_error(github: GitHub, answer: Any, matc
 def test_check_swallows_a_failed_dev_check_and_logs_it(github: GitHub) -> None:
     github.releases = urllib.error.URLError("offline")
     assert updater.check(update_channel="dev") is None
-    with open(os.path.join(updater.paths.LOGS, "update.log"), encoding="utf-8") as f:
+    with open(os.path.join(updater.paths.LOGS, "updater", "updater.log"), encoding="utf-8") as f:
         assert "update check (dev) failed: offline" in f.read()
 
 

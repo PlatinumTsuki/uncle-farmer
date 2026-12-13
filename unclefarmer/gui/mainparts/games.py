@@ -390,6 +390,9 @@ class GamesMixin(FrameParts):
                 stats.adopt_old_file(profile)   # logged in: its name-only results become its own
         elif game[1]:
             profile = game[1]       # retain the server label gathered with this game's first reading
+        if profile:
+            applog.ensure_character(applog.character_path(settings.profile_server(profile), me.get("id"),
+                                                          me["name"], me.get("class")))
         account = s.get("_account")
         if profile and isinstance(account, str):
             try:

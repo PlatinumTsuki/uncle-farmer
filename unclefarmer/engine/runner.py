@@ -72,6 +72,7 @@ class Run(threading.Thread):
         self.text, self.title, self.pid = text, title, pid
         self.on_log, self.on_done = on_log, on_done
         self.stop_event = threading.Event()
+        self.log_path: str | None = None   # bound to the identity read at the start of this run
         self.character: str | None = None   # known once connected; names the run in the log
         self.profile: str | None = None     # the character's own settings key, not merely its display name
         self.tally: stats.Tally | None = None   # what this run earns, readable while it runs
@@ -169,7 +170,10 @@ class Run(threading.Thread):
 
     def log(self, message: str, speak: bool=False) -> None:
         line = "%s  %s" % (time.strftime("%H:%M:%S"), message)
-        _write_log("%s  %s: %s" % (line[:8], self.character, message) if self.character else line)
+        if self.log_path is not None:
+            applog.character(self.log_path, message)
+        else:
+            _write_log("%s  %s: %s" % (line[:8], self.character, message) if self.character else line)
         self.on_log(line, speak, self)
 
     def run(self) -> None:
@@ -303,7 +307,10 @@ class Run(threading.Thread):
             raise Stopped(snap.get("error") or _("log in to a character first"))
         character = self.character = snap["self"]["name"]
         server = server_name(link) if agent >= AGENT_SERVER else ""
-        observed = settings.live_profile(character, snap["self"].get("id"), server)
+        entity_id = snap["self"].get("id")
+        self.log_path = applog.character_path(server, entity_id, character, snap["self"].get("class"))
+        applog.ensure_character(self.log_path)
+        observed = settings.live_profile(character, entity_id, server)
         if not server and agent >= AGENT_SERVER:
             self._note_unknown_server(link, observed)
         if self._keyboard_errand() and self.profile and not settings.is_profile_of(observed, self.profile):
@@ -315,6 +322,9 @@ class Run(threading.Thread):
             self.profile = observed
         applog.thread("run %d %s" % (self.pid, character))
         profile, found = self._profile(link, self.profile)
+        if self.log_path is None and found.get("id") == entity_id and found.get("name") == character:
+            self.log_path = applog.character_path(server, entity_id, character, found.get("class"))
+            applog.ensure_character(self.log_path)
         guard = self._arm(link, agent, profile, app)
         self.log(_("starting {what} as {name}", what=self.title, name=character), speak=True)
         bot = self._make_bot(link, profile, agent, guard, day_end, app)
@@ -920,7 +930,10 @@ class Run(threading.Thread):
     def _crashed(self, e: Exception) -> str:
         carry_on(e, "the run")
         reason = _("unexpected error: {err}", err=repr(e))
-        _write_crash(self.title, self.character)
+        if self.log_path is not None:
+            applog.crash(self.title, self.character or "", destination=self.log_path)
+        else:
+            _write_crash(self.title, self.character)
         if self.bot is not None and not self.stop_event.is_set() and not self.walk:
             self.log(reason, speak=True)
             self.guard(self.bot)      # a bug is no reason to stand still while monsters hit us

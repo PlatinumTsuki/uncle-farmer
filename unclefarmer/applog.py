@@ -1,6 +1,6 @@
 """All of the app's log files, in one place: the day's run log and field log, errors.log,
-dialogs.log, update.log (the updater), and how each start and close of the app went (bootup.log,
-teardown.log: Lifecycle).
+dialogs.log, character logs, updater/updater.log, and how each start and close of the app went
+(bootup.log, app/teardown.log: Lifecycle).
 
 The level (Settings, Logging) decides which lines are written; the size and number of old files
 decide when each file is rotated. Every write is best-effort: a full disk or a locked file must
@@ -12,6 +12,7 @@ must never be lost.
 from __future__ import annotations
 
 import contextlib
+import glob
 import json
 import os
 import re
@@ -27,6 +28,11 @@ from .errors import carry_on
 LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR")
 DEFAULT_LEVEL = "INFO"
 DEFAULT_MAX_MB = 5          # a new file after this many megabytes (0: never)
+# Order of the eight player classes in the agent's zero-based model class field.
+CHARACTER_CLASSES = ("warrior", "orc", "assassin", "hunter", "mage", "elf", "priest", "witcher")
+TEARDOWN_LOG = os.path.join("app", "teardown.log")
+UPDATER_LOG = os.path.join("updater", "updater.log")
+
 DEFAULT_BACKUPS = 5         # old files kept as name.1 ... name.N
 
 _lock = threading.Lock()
@@ -118,8 +124,13 @@ def _append(what: str, path: str, text: str, fallback: str = "") -> OSError | No
     try:
         with _lock:
             _make_room(path)
-            with open(path, "a", encoding="utf-8") as f:
-                f.write(text)
+            try:
+                output = open(path, "a", encoding="utf-8")
+            except FileNotFoundError:
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                output = open(path, "a", encoding="utf-8")
+            with output:
+                output.write(text)
         return None
     except OSError as e:
         _complain(what, e, fallback)
@@ -130,6 +141,60 @@ def write(line: str, level: str = "INFO") -> None:
     """One line to today's log, at the given level (INFO unless the caller knows better)."""
     if _enabled(level):
         _append("run log", os.path.join(paths.LOGS, time.strftime("%Y-%m-%d") + ".log"), line + "\n")
+
+
+def character_path(server: str, character_id: object, name: str, character_class: object) -> str | None:
+    """A destination for a confirmed identity. Names are untrusted Windows file components."""
+    sid = str(character_id)
+    server = server.lower()
+    if server not in ("s1", "s2") or not re.fullmatch(r"[0-9]+", sid) or not name:
+        return None
+    if type(character_class) is int and 0 <= character_class < len(CHARACTER_CLASSES):
+        cls = CHARACTER_CLASSES[character_class]
+    elif isinstance(character_class, str) and character_class.lower() in CHARACTER_CLASSES:
+        cls = character_class.lower()
+    else:
+        return None
+    filename = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", name).strip(" .")[:100].rstrip(" .") or "_"
+    if os.path.isreserved(filename):
+        filename = "_" + filename
+    return os.path.join(paths.LOGS, "chars", server, cls, sid, filename + ".log")
+
+
+def existing_character(server: str, character_id: object, name: str) -> str | None:
+    """Resolve an event with a server and ID but no class, using an already discovered log."""
+    for cls in CHARACTER_CLASSES:
+        path = character_path(server, character_id, name, cls)
+        if path is None or os.path.isfile(path):
+            return path
+    return None
+
+
+def character_files(logs: str) -> list[str]:
+    """Current character logs and numbered rotations from a log directory."""
+    pattern = os.path.join(glob.escape(logs), "chars", "*", "*", "*", "*.log*")
+    return sorted(p for p in glob.glob(pattern) if re.search(r"\.log(?:\.[0-9]+)?$", p) and os.path.isfile(p))
+
+
+def ensure_character(path: str | None) -> None:
+    """Create a character's file on discovery, even before the first run."""
+    if path is not None and not os.path.isfile(path):
+        _append("character log", path, "")
+
+
+def _record(text: str, level: str, exc: BaseException | None = None) -> str:
+    now = time.time()
+    line = "%s.%03d  %-7s [%d] %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(now)),
+                                        int(now % 1 * 1000), level, os.getpid(), text)
+    if exc is not None:
+        line += "".join("    %s\n" % row for row in _trace(exc).rstrip("\n").split("\n"))
+    return line
+
+
+def character(path: str, text: str, level: str = "INFO") -> None:
+    """Write to the immutable destination captured by the character's session."""
+    if _enabled(level):
+        _append("character log", path, _record(text, level))
 
 
 def field(record: dict[str, object]) -> None:
@@ -147,11 +212,11 @@ def thread(what: str) -> None:
             "%s  %d  %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), threading.get_native_id(), what))
 
 
-def crash(title: str, who: str = "") -> None:
-    """The current exception's traceback to logs/errors.log. Call it inside the except block."""
+def crash(title: str, who: str = "", *, destination: str | None = None) -> None:
+    """Log the current traceback to its character file or errors.log."""
     tb = traceback.format_exc()          # captured before any file work: a failed open loses nothing
-    text = "%s  %s (%s)\n%s" % (time.strftime("%Y-%m-%d %H:%M:%S"), title, who, tb)
-    _append("error log", os.path.join(paths.LOGS, "errors.log"), text, fallback=text)
+    text = _record("%s (%s)" % (title, who), "ERROR") + tb
+    _append("error log", destination or os.path.join(paths.LOGS, "errors.log"), text, fallback=text)
 
 
 def dialog(text: str) -> OSError | None:
@@ -162,23 +227,11 @@ def dialog(text: str) -> OSError | None:
 
 
 def update(text: str, level: str = "INFO", logs: str | None = None) -> OSError | None:
-    """One line to logs/update.log: the updater's checks, downloads, unpacking, installing and
-    cleanup, in the same folder as every other log so a staging cleanup never takes it away.
+    """Write updater activity even when regular logs are filtered.
 
-    Written whatever the level, as bootup.log is: an update that went wrong is rare and must be
-    explained. logs is the app's logs folder; the update copier runs from the staging folder,
-    where paths.LOGS is not the app's, so it passes the app's own. The folder is made when missing
-    (as paths makes it at the start), and the file is rotated like the others."""
-    folder = logs or paths.LOGS
-    try:
-        os.makedirs(folder, exist_ok=True)
-    except OSError as e:
-        _complain("update log", e)
-        return e
-    now = time.time()
-    line = "%s.%03d  %-7s [%d] %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(now)),
-                                       int(now % 1 * 1000), level, os.getpid(), text)
-    return _append("update log", os.path.join(folder, "update.log"), line)
+    The copier supplies the installed application's log directory while running from staging.
+    """
+    return _append("update log", os.path.join(logs or paths.LOGS, UPDATER_LOG), _record(text, level))
 
 
 def _took(seconds: float) -> str:
@@ -193,7 +246,7 @@ _MARK = re.compile(r"\[(\d+)\] (?:(BEGIN|END) |(.+): (started|done|finished with
 
 
 class Lifecycle:
-    """logs/bootup.log or logs/teardown.log: one block per start (or close) of the app. BEGIN, then
+    """logs/bootup.log or logs/app/teardown.log: one block per start (or close) of the app. BEGIN, then
     each stage as it starts and as it ends - done, or FAILED with its traceback - and an END line
     that says how the whole went: it is never "ready" or "closed" with a failed stage behind it.
 
@@ -215,11 +268,7 @@ class Lifecycle:
 
     def _line(self, level: str, text: str, exc: BaseException | None = None) -> None:
         try:
-            now = time.time()
-            out = "%s.%03d  %-7s [%d] %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(now)),
-                                               int(now % 1 * 1000), level, os.getpid(), text)
-            if exc is not None:
-                out += "".join("    %s\n" % row for row in _trace(exc).rstrip("\n").split("\n"))
+            out = _record(text, level, exc)
             _append(self.what + " log", self.path(), out, fallback=out if exc is not None else "")
         except Exception as e:           # a log line must never be what stops a start or a close
             _complain(self.what + " log", e)
@@ -318,4 +367,4 @@ class Lifecycle:
 
 
 bootup = Lifecycle("bootup.log", "startup")
-teardown = Lifecycle("teardown.log", "shutdown")
+teardown = Lifecycle(TEARDOWN_LOG, "shutdown")

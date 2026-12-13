@@ -62,6 +62,17 @@ def test_the_log_is_read_across_midnight_per_character(logs: Path) -> None:
     assert h["contribution"] == [(dt.datetime(2026, 10, 23, 0, 30, 1), 4000, 60)]
 
 
+def test_character_activity_and_errors_are_read_from_new_layout(logs: Path) -> None:
+    path = logs / "chars/s2/elf/1001/Mage.log.1"
+    path.parent.mkdir(parents=True)
+    path.write_text("2026-10-23 00:00:01.000  INFO    [123] New Wolf down (1 so far)\n"
+                    "2026-10-23 00:00:11.000  ERROR   [123] run crashed\n  traceback\n"
+                    "2026-10-21 00:00:00.000  INFO    [123] old line\n", encoding="utf-8")
+    rows = [r for r in nw.read_log(T0, T1) if r[1] == "Mage"]
+    assert len(rows) == 1 and rows[0][2] == "kill"
+    assert nw.read_errors(T0, T1) == [(dt.datetime(2026, 10, 23, 0, 0, 11), "Mage: run crashed")]
+
+
 def test_gaps_between_kills_and_what_the_wasted_targets_cost(logs: Path) -> None:
     h = nw.characters(nw.read_log(T0, T1))["Hero"]
     assert h["gaps"] == [7.0, 91.0]

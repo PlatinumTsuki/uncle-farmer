@@ -120,4 +120,7 @@ class LogMixin(FrameParts):
         lines reached the file, so a player's log had nothing of a transfer that stopped."""
         self._append(text, True, run)
         who = (run.character or "") if run is not None else ""
-        applog.write("%s  %s%s" % (time.strftime("%H:%M:%S"), who + ": " if who else "", text))
+        if run is not None and run.log_path is not None:
+            applog.character(run.log_path, text)
+        else:
+            applog.write("%s  %s%s" % (time.strftime("%H:%M:%S"), who + ": " if who else "", text))

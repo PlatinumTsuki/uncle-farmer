@@ -346,6 +346,19 @@ def test_log_writes_to_the_daily_file(monkeypatch: pytest.MonkeyPatch, tmp_path:
     assert "Hero: hello" in files[0].read_text(encoding="utf-8")
 
 
+def test_run_writes_to_the_confirmed_character_log(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    snap = {"ok": True, "self": {"name": "Hero", "id": 1001, "class": 2, "x": 5, "y": 6}, "map": {"id": 5121}}
+    monkeypatch.setattr(R, "AGENT_SERVER", 27)
+    run, _, events, done = make(monkeypatch, tmp_path, snap=snap)
+    monkeypatch.setattr(R, "server_name", stand_in(R.server_name, lambda link: "S2"))
+    run.run()
+    assert done == ["finished"] and events
+    path = tmp_path / "chars/s2/assassin/1001/Hero.log"
+    text = path.read_text(encoding="utf-8")
+    assert "starting" in text and "stopped: finished" in text
+    assert not list(tmp_path.glob("????-??-??.log"))
+
+
 def test_write_log_swallows_an_oserror(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(paths, "LOGS", str(tmp_path / "missing"))
     R._write_log("nothing")            # must not raise

@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import os
+from concurrent.futures import ThreadPoolExecutor
 import sys
 import time
 
@@ -164,3 +165,48 @@ def test_a_broken_log_never_raises_and_warns_once(tmp_path: Path, monkeypatch: p
     except RuntimeError:
         applog.crash("Title", "Hero")          # still no raise; the traceback goes to stderr
     assert not os.path.exists(broken / "errors.log")
+
+
+def test_character_logs_use_separate_paths_and_never_mix(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    logs = tmp_path / "logs"
+    monkeypatch.setattr(applog.paths, "LOGS", str(logs))
+    first = applog.character_path("S1", 1001, "Same", 3)
+    second = applog.character_path("S2", 1001, "Same", 5)
+    assert first and Path(first) == logs / "chars/s1/hunter/1001/Same.log"
+    assert second and Path(second) == logs / "chars/s2/elf/1001/Same.log"
+    applog.ensure_character(first)
+    applog.ensure_character(second)
+    assert Path(first).read_text(encoding="utf-8") == ""
+    assert Path(second).read_text(encoding="utf-8") == ""
+
+    def activity(args: tuple[str, str]) -> None:
+        path, line = args
+        for number in range(40):
+            applog.character(path, f"{line} {number}")
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        list(pool.map(activity, [(first, "Hunt"), (second, "Cast")]))
+    a = Path(first).read_text(encoding="utf-8").splitlines()
+    b = Path(second).read_text(encoding="utf-8").splitlines()
+    assert len(a) == len(b) == 40
+    assert all("INFO" in line and "Hunt" in line and "Cast" not in line for line in a)
+    assert all("INFO" in line and "Cast" in line and "Hunt" not in line for line in b)
+    assert not list(logs.glob("*.log"))
+
+
+def test_character_crash_preserves_traceback_and_path_is_safe(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(applog.paths, "LOGS", str(tmp_path))
+    assert applog.character_path("S1", "../outside", "Hero", "elf") is None
+    assert applog.character_path("", 1001, "Hero", "elf") is None
+    path = applog.character_path("S1", 1001, "../NUL", "elf")
+    assert path and Path(path).parent == tmp_path / "chars/s1/elf/1001"
+    applog.configure({"log_level": "ERROR"})
+    applog.character(path, "quiet")
+    assert not Path(path).exists()
+    try:
+        raise ValueError("broken")
+    except ValueError:
+        applog.crash("Run", "../NUL", destination=path)
+    text = Path(path).read_text(encoding="utf-8")
+    assert "ERROR" in text and "Traceback" in text and "ValueError: broken" in text
+    assert "quiet" not in text and not (tmp_path / "errors.log").exists()

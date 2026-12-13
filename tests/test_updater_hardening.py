@@ -378,7 +378,7 @@ def test_result_write_failure_does_not_prevent_restart(app: Path, copier: Any,
     monkeypatch.setattr(updater.json, "save", fail_result)
     updater.run_apply([str(app), "4242", "0.5.0"])
     assert copier[1] == [[str(app / updater.EXE)]]
-    assert "FAILED to write update result" in (app / "logs/update.log").read_text(encoding="utf-8")
+    assert "FAILED to write update result" in (app / "logs/updater/updater.log").read_text(encoding="utf-8")
 
 
 def test_restart_failure_is_reported_without_escaping(app: Path, copier: Any,
@@ -401,7 +401,7 @@ def test_directory_creation_failure_still_attempts_restart(app: Path, copier: An
     monkeypatch.setattr(updater.os, "makedirs", fail_update)
     updater.run_apply([str(app), "4242", "0.5.0"])
     assert copier[1] == [[str(app / updater.EXE)]]
-    assert "cannot create staging directory" in (app / "logs/update.log").read_text(encoding="utf-8")
+    assert "cannot create staging directory" in (app / "logs/updater/updater.log").read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize("mode", ["ready", "exit", "no signal", "wrong token", "popen error"])

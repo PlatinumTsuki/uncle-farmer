@@ -26,7 +26,7 @@ from unclefarmer.gui.mainparts import editing, updates  # noqa: E402
 def fresh_logs(monkeypatch: pytest.MonkeyPatch) -> None:
     """New Lifecycle objects for each test: the module's own carry state from one start to the next."""
     monkeypatch.setattr(applog, "bootup", applog.Lifecycle("bootup.log", "startup"))
-    monkeypatch.setattr(applog, "teardown", applog.Lifecycle("teardown.log", "shutdown"))
+    monkeypatch.setattr(applog, "teardown", applog.Lifecycle(applog.TEARDOWN_LOG, "shutdown"))
     monkeypatch.setattr(applog, "_warned", False)
 
 
@@ -88,11 +88,11 @@ def test_a_step_that_needn_t_work_is_written_down_and_the_next_goes_ahead() -> N
     with down.step("destroy the window", must=False):
         pass
     assert down.end("closed") is False
-    log = text("teardown.log")
+    log = text(applog.TEARDOWN_LOG)
     assert "stop the timer: FAILED" in log and "OSError: gone" in log
     assert "destroy the window: done" in log
     assert "END shutdown: closed in" in log and "with 1 problem: stop the timer" in log
-    assert "WARNING" in lines("teardown.log")[-1]
+    assert "WARNING" in lines(applog.TEARDOWN_LOG)[-1]
 
 
 def test_ctrl_c_is_never_held_back_even_by_a_step_that_needn_t_work() -> None:
@@ -109,7 +109,7 @@ def test_a_problem_inside_a_stage_shows_on_its_closing_line() -> None:
     down.begin("close")
     with down.step("wait for the bots to end", must=False):
         down.problem("the bot of game 7 still runs after 5 s")
-    log = text("teardown.log")
+    log = text(applog.TEARDOWN_LOG)
     assert "wait for the bots to end: finished with problems" in log
     assert "wait for the bots to end: done" not in log
 
@@ -185,7 +185,7 @@ def test_the_end_of_a_close_goes_on_past_a_failed_release(monkeypatch: pytest.Mo
     down = applog.teardown
     down.begin("close requested (the window)")
     start._finish(down)
-    log = text("teardown.log")
+    log = text(applog.TEARDOWN_LOG)
     assert "main loop ended" in log and "release the data files: FAILED" in log and "OSError: locked" in log
     assert released == ["lock"] and "release the one-copy lock: done" in log
     assert "END shutdown: closed in" in log and "with 1 problem" in log
@@ -194,9 +194,9 @@ def test_the_end_of_a_close_goes_on_past_a_failed_release(monkeypatch: pytest.Mo
 @pytest.mark.usefixtures("quiet_start")
 def test_a_main_loop_that_ends_without_a_close_still_gets_a_block() -> None:
     start._finish(applog.teardown)
-    log = text("teardown.log")
+    log = text(applog.TEARDOWN_LOG)
     assert "BEGIN shutdown: the main loop ended without a close request" in log
-    assert lines("teardown.log")[-1].split("] ", 1)[1].startswith("END shutdown: closed in")
+    assert lines(applog.TEARDOWN_LOG)[-1].split("] ", 1)[1].startswith("END shutdown: closed in")
 
 
 # ------------------------------------------------------------ the window's part
@@ -285,7 +285,7 @@ def test_a_close_stops_everything_and_writes_each_step() -> None:
     assert all(b.stopped and b.waited == main.BOT_STOP_WAIT for b in bots.values())
     assert w.messengers[1].stopped and w.chats[1].stopped and w.timer.stopped
     assert w.released == [main.HOTKEY_ID, main.RESULTS_HOTKEY_ID] and w.gone and w.destroyed
-    log = text("teardown.log")
+    log = text(applog.TEARDOWN_LOG)
     assert "BEGIN shutdown: close requested (the window)" in log
     for step in ("ask 2 bots to stop", "wait for the bots to end", "ask the private messages and chat readers to stop",
                  "release the hotkeys", "stop the game list timer", "destroy the window"):
@@ -297,12 +297,12 @@ def test_a_close_stops_everything_and_writes_each_step() -> None:
 def test_a_bot_that_doesn_t_end_in_time_is_written_down() -> None:
     w = Closing({7: Bot(7, hangs=True)})
     w.on_close(Event())
-    log = text("teardown.log")
+    log = text(applog.TEARDOWN_LOG)
     assert "the bot of game 7 still runs after 5 s" in log and "WARNING" in log
     assert "wait for the bots to end: finished with problems" in log
     assert w.gone
     applog.teardown.end("closed")
-    assert "END shutdown: closed in" in lines("teardown.log")[-1] and "1 problem" in lines("teardown.log")[-1]
+    assert "END shutdown: closed in" in lines(applog.TEARDOWN_LOG)[-1] and "1 problem" in lines(applog.TEARDOWN_LOG)[-1]
 
 
 @pytest.mark.usefixtures("answers")
@@ -311,7 +311,7 @@ def test_a_failed_close_step_leaves_the_others_to_run() -> None:
     w.messengers = {1: Stoppable(fails=True)}
     w.timer = Stoppable(fails=True)
     w.on_close(Event())
-    log = text("teardown.log")
+    log = text(applog.TEARDOWN_LOG)
     assert "ask the private messages and chat readers to stop: FAILED" in log and "stop the game list timer: FAILED" in log
     assert log.count("Traceback (most recent call last)") == 2 and "RuntimeError: stuck" in log
     assert w.released and w.gone and "destroy the window: done" in log
@@ -323,7 +323,7 @@ def test_keeping_the_bots_running_cancels_the_close(answers: list[str]) -> None:
     evt = Event()
     w.on_close(evt)
     assert answers and evt.vetoed and not bot.stopped and not w.gone
-    assert "END shutdown: cancelled: the player kept the bots running" in lines("teardown.log")[-1]
+    assert "END shutdown: cancelled: the player kept the bots running" in lines(applog.TEARDOWN_LOG)[-1]
 
 
 @pytest.mark.usefixtures("answers")
@@ -333,7 +333,7 @@ def test_pending_update_cannot_close_while_a_bot_still_runs(monkeypatch: pytest.
     event = Event()
     w.on_close(event)
     assert event.vetoed and not w.gone and not w.destroyed
-    assert "update cancelled: shutdown is not safe" in text("teardown.log")
+    assert "update cancelled: shutdown is not safe" in text(applog.TEARDOWN_LOG)
 
 
 @pytest.mark.usefixtures("answers")
@@ -346,7 +346,7 @@ def test_no_close_while_the_update_copier_is_being_started(monkeypatch: pytest.M
     w.on_close(event)
     assert event.vetoed and not w.gone and not w.destroyed and not w.runs[7].stopped
     assert said and "being prepared" in said[0]
-    assert "END shutdown: cancelled: an update is being prepared" in lines("teardown.log")[-1]
+    assert "END shutdown: cancelled: an update is being prepared" in lines(applog.TEARDOWN_LOG)[-1]
 
 
 @pytest.mark.usefixtures("answers")
@@ -380,9 +380,9 @@ def test_the_close_says_why_when_it_isn_t_the_player() -> None:
     w = Closing()
     w.close_reason = "the update to 9.9 is ready: the updater takes over"
     w.on_close(Event())
-    assert "close requested (the update to 9.9 is ready" in text("teardown.log")
+    assert "close requested (the update to 9.9 is ready" in text(applog.TEARDOWN_LOG)
     Closing().on_close(Event(can_veto=False))
-    assert "close requested (Windows is ending the session)" in text("teardown.log")
+    assert "close requested (Windows is ending the session)" in text(applog.TEARDOWN_LOG)
 
 
 def nothing(self: object) -> None:

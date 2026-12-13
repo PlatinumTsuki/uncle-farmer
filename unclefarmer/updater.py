@@ -30,7 +30,7 @@ it) runs the copier directly, and the copier restarts the app through the bootst
 
 update/ is the staging folder: only the download, the unpacked copy, the result and busy.json
 (who is using it) live there, and clean() empties and removes it once nothing uses it. Every step
-is written to logs/update.log with the app's other logs, so a cleanup never takes the log away.
+is written to logs/updater/updater.log with the app's other logs, so a cleanup never takes the log away.
 
 The Nuitka release is flat: exe, DLLs, package folders, agent/, data/, lang/, docs/ and files beside
 the exe. Shipped folders are replaced, preserving KEEP_IN entries; build inventories identify
@@ -111,7 +111,7 @@ NEW = os.path.join(UPDATE, "new")
 RESULT = os.path.join(UPDATE, "result.json")
 BUSY = "busy.json"          # in UPDATE while a download, an unpack or the copier uses it
 STALE_SECONDS = 6 * 3600    # a busy.json older than this is a leftover, whoever wrote it
-LOG = os.path.join(paths.LOGS, "update.log")
+LOG = os.path.join(paths.LOGS, applog.UPDATER_LOG)
 # Incoming runtime folders are replaced whole. These also identify legacy runtime folders
 # that can be removed when absent from a release; new builds record their full shipped inventory.
 REPLACE = ("_internal", "unclefarmer", "numpy", "orjson", "pydantic_core", "wx", "certifi")
@@ -206,7 +206,7 @@ def is_stable(version: str) -> bool:
 
 
 def log(text: str, level: str = "INFO") -> None:
-    """One line to logs/update.log (applog.update), never an error of its own."""
+    """One line to logs/updater/updater.log (applog.update), never an error of its own."""
     applog.update(text, level)
 
 
@@ -703,7 +703,7 @@ def _remove(path: str, staging: str, left: list[str]) -> None:
 
 
 def _move_old_log(staging: str, app: str) -> None:
-    """Older versions wrote update/update.log: it joins logs/update.log before the folder goes."""
+    """Older versions wrote update/update.log: it joins logs/updater/updater.log before the folder goes."""
     old = os.path.join(staging, "update.log")
     if not os.path.isfile(old) or _link(old):
         return
@@ -767,7 +767,7 @@ def clean(wait: float = 0.0) -> bool:
     it (busy): wait up to that many seconds for it to finish (the update copier is closing just
     as the updated app starts), else leave it for the next start. Only <app>/update itself is
     ever emptied. True when it is empty (but for a result still to be read); what couldn't go is
-    in logs/update.log."""
+    in logs/updater/updater.log."""
     staging, app = UPDATE, paths.APP
     blocked = _recovery_blocks_cleanup(app)
     if blocked is not None:

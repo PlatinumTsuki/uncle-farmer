@@ -40,13 +40,13 @@ def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(updater, "UPDATE", str(folder / "update"))
     monkeypatch.setattr(updater, "NEW", str(folder / "update/new"))
     monkeypatch.setattr(updater, "RESULT", str(folder / "update/result.json"))
-    monkeypatch.setattr(updater, "LOG", str(folder / "logs/update.log"))
+    monkeypatch.setattr(updater, "LOG", str(folder / "logs/updater/updater.log"))
     monkeypatch.setattr(updater, "_claims", 0)
     return folder
 
 
 def update_log(app: Path) -> str:
-    path = app / "logs/update.log"
+    path = app / "logs/updater/updater.log"
     return path.read_text(encoding="utf-8") if path.exists() else ""
 
 

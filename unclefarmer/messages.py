@@ -385,7 +385,7 @@ class Messenger(threading.Thread):
 
     def say(self, line: str, speak: bool=False, private: bool=False) -> None:
         """private: a line with someone's message in it - shown and spoken, never written to a file."""
-        self.host.log(line, speak, settings.profile_name(self.host.character(self.pid)) or None, private)
+        self.host.log(line, speak, self.host.character(self.pid) or None, private)
 
     # -------------------------------------------------- arriving
     def received(self, pm: dict[str, Any]):

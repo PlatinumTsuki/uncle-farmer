@@ -39,12 +39,12 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(updater, "UPDATE", str(app / "update"))
     monkeypatch.setattr(updater, "NEW", str(app / "update" / "new"))
     monkeypatch.setattr(updater, "RESULT", str(app / "update" / "result.json"))
-    monkeypatch.setattr(updater, "LOG", str(app / "logs" / "update.log"))
+    monkeypatch.setattr(updater, "LOG", str(app / "logs" / "updater" / "updater.log"))
     return app
 
 
 def update_log(home: Path) -> str:
-    path = home / "logs" / "update.log"
+    path = home / "logs" / "updater" / "updater.log"
     return path.read_text(encoding="utf-8") if path.exists() else ""
 
 
@@ -421,7 +421,7 @@ def test_run_apply_writes_the_result_and_restarts(monkeypatch: pytest.MonkeyPatc
         result = updater.json.load(f)
     assert result == {"version": "0.5.0", "ok": True, "error": ""}
     assert spawned == [[os.path.join(str(app), updater.EXE)]]
-    assert "copier: did it" in (app / "logs" / "update.log").read_text(encoding="utf-8")
+    assert "copier: did it" in (app / "logs" / "updater" / "updater.log").read_text(encoding="utf-8")
 
 
 def test_run_apply_reports_a_failure_and_still_restarts(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -439,7 +439,7 @@ def test_run_apply_reports_a_failure_and_still_restarts(monkeypatch: pytest.Monk
     with open(app / "update" / "result.json", encoding="utf-8") as f:
         result = updater.json.load(f)
     assert result["ok"] is False and result["error"] == "RuntimeError: nope"
-    assert "FAILED RuntimeError: nope" in (app / "logs" / "update.log").read_text(encoding="utf-8")
+    assert "FAILED RuntimeError: nope" in (app / "logs" / "updater" / "updater.log").read_text(encoding="utf-8")
     assert not (app / "update" / "update.log").exists()
 
 
@@ -802,7 +802,7 @@ def test_a_whole_update_leaves_only_the_app_and_its_logs(home: Path, tmp_path: P
         assert stage in text, stage
 
 
-# ---------------------------------------------------------------- logs/update.log
+# ---------------------------------------------------------------- logs/updater/updater.log
 def test_update_lines_go_to_the_logs_folder_with_time_level_and_pid(home: Path) -> None:
     updater.log("hello", "WARNING")
     line = update_log(home).splitlines()[-1]
@@ -815,7 +815,7 @@ def test_the_logs_folder_is_made_when_missing(home: Path, tmp_path: Path, monkey
     gone = tmp_path / "fresh" / "logs"
     monkeypatch.setattr(updater.paths, "LOGS", str(gone))
     updater.log("first line")
-    assert "first line" in (gone / "update.log").read_text(encoding="utf-8")
+    assert "first line" in (gone / "updater" / "updater.log").read_text(encoding="utf-8")
 
 
 def test_the_copier_makes_the_apps_logs_folder_when_missing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -826,7 +826,7 @@ def test_the_copier_makes_the_apps_logs_folder_when_missing(tmp_path: Path, monk
     monkeypatch.setattr(updater, "apply", stand_in(updater.apply, lambda app, src, log: log("copied")))
     monkeypatch.setattr(updater.subprocess, "Popen", popen_with(lambda args, k: None))
     updater.run_apply([str(app), "1", "0.5.0"])
-    assert "copier: copied" in (app / "logs" / "update.log").read_text(encoding="utf-8")
+    assert "copier: copied" in (app / "logs" / "updater" / "updater.log").read_text(encoding="utf-8")
 
 
 # ---------------------------------------------------------------- the opener and token

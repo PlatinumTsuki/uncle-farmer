@@ -952,11 +952,33 @@ def test_the_windows_own_lines_go_to_the_days_log_file_too() -> None:
         shown.append(text)
     w: Any = SimpleNamespace(_append=append)
     logpane.LogMixin.say(w, "The arnebia transfer stopped: why")
-    logpane.LogMixin.say(w, "Stopping", cast(Any, SimpleNamespace(character="Hero")))
+    logpane.LogMixin.say(w, "Stopping", cast(Any, SimpleNamespace(character="Hero", log_path=None)))
     with open(os.path.join(paths.LOGS, time.strftime("%Y-%m-%d") + ".log"), encoding="utf-8") as f:
         lines = f.read().splitlines()
     assert shown == ["The arnebia transfer stopped: why", "Stopping"]
     assert lines[-2].endswith("  The arnebia transfer stopped: why") and lines[-1].endswith("  Hero: Stopping")
+
+
+def test_character_message_goes_to_its_log_and_private_message_stays_in_the_window() -> None:
+    from pathlib import Path
+    from unclefarmer import applog, paths
+
+    who = settings.character_profile("Hero", 1001, "S1")
+    path = applog.character_path("S1", 1001, "Hero", "elf")
+    assert path
+    applog.ensure_character(path)
+    shown: list[str] = []
+
+    def append(line: str, speak: bool) -> None:
+        shown.append(line)
+
+    window: Any = SimpleNamespace(destroyed=False, tagged=lambda: True, _append=append)
+    talk_part.TalkMixin._note(window, "Automation started", False, who)
+    talk_part.TalkMixin._note(window, "Private message", False, who, private=True)
+    text = Path(path).read_text(encoding="utf-8")
+    assert "Automation started" in text and "Private message" not in text
+    assert len(shown) == 2 and "Hero: Private message" in shown[-1]
+    assert not list(Path(paths.LOGS).glob("????-??-??.log"))
 
 
 def test_a_slow_game_is_not_read_again_at_once_after_its_answer(monkeypatch: pytest.MonkeyPatch) -> None:

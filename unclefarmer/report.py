@@ -24,13 +24,13 @@ import time
 import zipfile
 from collections.abc import Callable, Iterable
 
-from . import paths
+from . import applog, paths
 
 EMAIL = re.compile(r"[\w.+%-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z][\w-]*")
 USER_IN_PATH = re.compile(r"(?i)((?:\\{1,2}|/)Users(?:\\{1,2}|/))[^\\/\"'\s<>|]+")
 MASK = "<email>"
 DAYS = (1, 3, 7)                      # the choices offered: today, the last 3 days, the last 7 days
-ALWAYS = ("bootup.log", "teardown.log", "update.log", "errors.log", "dialogs.log")
+ALWAYS = ("bootup.log", applog.TEARDOWN_LOG, applog.UPDATER_LOG, "teardown.log", "update.log", "errors.log", "dialogs.log")
 NEVER = re.compile(r"(?i)(^_|\.tmp$|\.port$|^chain\.json$|^transfer\.json$)")
 MAX_FILE = 200 * 1024 * 1024          # bytes: a bigger file is left out (named in the README)
 
@@ -69,7 +69,10 @@ def files_for(days: int, now: float | None = None) -> list[tuple[str, str]]:
             out += [(p, "logs/" + os.path.basename(p)) for p in _with_parts(os.path.join(paths.LOGS, name))]
     for name in ALWAYS:
         parts = _with_parts(os.path.join(paths.LOGS, name))
-        out += [(p, "logs/" + os.path.basename(p)) for p in parts if p == parts[0] or _since(p, since)]
+        out += [(p, "logs/" + os.path.relpath(p, paths.LOGS).replace(os.sep, "/"))
+                for p in parts if p == parts[0] or _since(p, since)]
+    out += [(p, "logs/" + os.path.relpath(p, paths.LOGS).replace(os.sep, "/"))
+            for p in applog.character_files(paths.LOGS) if _since(p, since)]
     # the agent's logs of the games of those days (one per game, plus its rolled-over archives)
     run = paths.AGENT_RUN
     found = (glob.glob(os.path.join(run, "agent.*.log")) + glob.glob(os.path.join(run, "*", "agent.*.log.gz"))

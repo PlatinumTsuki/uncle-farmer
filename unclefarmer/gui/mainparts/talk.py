@@ -121,9 +121,15 @@ class TalkMixin(FrameParts):
         if self.destroyed:
             return
         stamp = time.strftime("%H:%M:%S")
-        text = "%s  %s: %s" % (stamp, who, line) if who and self.tagged() else "%s  %s" % (stamp, line)
+        name = settings.profile_name(who)
+        text = "%s  %s: %s" % (stamp, name, line) if name and self.tagged() else "%s  %s" % (stamp, line)
         if not private:
-            applog.write("%s  %s: %s" % (stamp, who, line) if who else text)
+            path = (applog.existing_character(settings.profile_server(who), settings.profile_id(who), name)
+                    if who and name else None)
+            if path is not None:
+                applog.character(path, line)
+            else:
+                applog.write("%s  %s: %s" % (stamp, name, line) if name else text)
         self._append(text, speak)
 
     def keep_messengers(self) -> None:
