@@ -5,7 +5,8 @@
 **A job or a start never acts as another character**
 
 - Switching character in the game just as a tool or an automatic start began could run it on the new one,
-  and a tool whose character had signed out could log them in again. The run now stops and says so.
+  and a tool whose character had signed out could log them in again. The run now stops and says so. This
+  holds for every tool, the game menu's included, and for private-message commands, `start` among them.
 - A schedule saved with a plain name no longer picks the first of two logged-in characters of that name:
   it waits.
 

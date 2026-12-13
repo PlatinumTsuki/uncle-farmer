@@ -13,6 +13,7 @@ import pytest
 pytest.importorskip("wx")
 
 from unclefarmer import schedule, settings  # noqa: E402
+from unclefarmer.engine import triggers  # noqa: E402
 from unclefarmer.gui.mainparts import runs as runs_part, scheduling  # noqa: E402
 
 from conftest import Clock, returning  # noqa: E402
@@ -103,7 +104,50 @@ def test_a_tool_job_carries_the_character_it_was_asked_for(monkeypatch: pytest.M
     monkeypatch.setattr(runs_part, "Run", FakeRun)
     frame = Frame()
     assert runs_part.RunsMixin.run_errand(frame, "clean_bag\n", "Cleaning", expect=expect)  # type: ignore[arg-type]
-    assert frame.runs[1].expected_profile == expect
+    # a menu tool names nobody: the character read in the game at the click (Hero, id 7)
+    assert frame.runs[1].expected_profile == (expect or settings.character_profile("Hero", 7))
+
+
+class Starter:
+    """Just what start reads for a tool asked by private message."""
+
+    def __init__(self, in_game: str) -> None:
+        self.games = [(1, in_game, "")]
+        self.runs: dict[int, Any] = {}
+        self.last_line: dict[int, str] = {}
+        self.s: dict[str, Any] = {}
+        self.clock = Clock()
+
+    def selected_pid(self) -> int:
+        return 1
+
+    def selected_item(self) -> None: ...
+
+    def _item_for_game(self, pid: int, item: tuple[str, str]) -> tuple[str, str]:
+        return item
+
+    def on_log(self, *_args: Any) -> None: ...
+    def on_done(self, *_args: Any) -> None: ...
+    def locate(self, *_args: Any) -> None: ...
+    def last_seen(self, *_args: Any) -> None: ...
+    def label_games(self) -> None: ...
+    def update_buttons(self) -> None: ...
+    def poll(self) -> None: ...
+
+
+@pytest.mark.parametrize("remote,in_game,profile,want", [
+    (True, HERO, None, HERO),       # "start" by private message: whoever is in that game
+    (True, HERO, BOB, BOB),         # a chain, a schedule: the character they name
+    (True, "", None, None),         # nobody known there: as before
+    (False, HERO, None, None),      # Start (F5): logs in or takes whoever is there, as before
+])
+def test_a_start_carries_the_character_it_is_for(monkeypatch: pytest.MonkeyPatch, remote: bool, in_game: str,
+                                                profile: str | None, want: str | None) -> None:
+    monkeypatch.setattr(runs_part, "Run", FakeRun)
+    frame = Starter(in_game)
+    tool = ("tool", next(iter(dict(triggers.TOOLS))))
+    runs_part.RunsMixin.start(frame, 1, tool, remote=remote, profile=profile)  # type: ignore[arg-type]
+    assert frame.runs[1].expected_profile == want
 
 
 class Window:
