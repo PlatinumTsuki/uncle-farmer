@@ -5527,6 +5527,9 @@ msgstr ""
 msgid "The character is on {here}, not on {map}: go to this spot's map first."
 msgstr ""
 
+msgid "The character signed out before the job started."
+msgstr ""
+
 msgid "The character's plan"
 msgstr ""
 
@@ -5672,6 +5675,9 @@ msgid "The last scan found no medal on this character, worn or in the bag."
 msgstr ""
 
 msgid "The listener is busy or disconnected. Try again."
+msgstr ""
+
+msgid "The logged-in character changed before the job started."
 msgstr ""
 
 msgid "The main character's Gem C&raftsman:"

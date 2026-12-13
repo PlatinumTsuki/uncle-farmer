@@ -5646,6 +5646,9 @@ msgid "The character is on {here}, not on {map}: go to this spot's map first."
 msgstr ""
 "Karakter {map} üzerinde değil, {here} üzerinde: önce bu noktanın haritasına git."
 
+msgid "The character signed out before the job started."
+msgstr ""
+
 msgid "The character's plan"
 msgstr ""
 
@@ -5798,6 +5801,9 @@ msgstr ""
 
 msgid "The listener is busy or disconnected. Try again."
 msgstr "Dinleyici meşgul ya da bağlantısı kesik. Yeniden dene."
+
+msgid "The logged-in character changed before the job started."
+msgstr ""
 
 msgid "The main character's Gem C&raftsman:"
 msgstr ""

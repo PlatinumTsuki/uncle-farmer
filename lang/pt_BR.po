@@ -5738,6 +5738,9 @@ msgid "The character is on {here}, not on {map}: go to this spot's map first."
 msgstr ""
 "O personagem está em {here}, não em {map}: vá primeiro ao mapa deste lugar."
 
+msgid "The character signed out before the job started."
+msgstr ""
+
 msgid "The character's plan"
 msgstr "O plano do personagem"
 
@@ -5897,6 +5900,9 @@ msgstr ""
 
 msgid "The listener is busy or disconnected. Try again."
 msgstr "O ouvinte está ocupado ou desconectado. Tente novamente."
+
+msgid "The logged-in character changed before the job started."
+msgstr ""
 
 msgid "The main character's Gem C&raftsman:"
 msgstr "Gem Craftsman do personagem principa&l:"

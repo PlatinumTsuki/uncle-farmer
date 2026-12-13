@@ -68,8 +68,12 @@ class SchedulingMixin(FrameParts):
             pid, waiting = self.automatic_login_window(target)
             if pid is None:
                 return schedule.WAIT, waiting
-        else:                                    # older schedules stored a plain character name
-            pid = next((g[0] for g in self.games if settings.profile_name(g[1]).casefold() == who), None)
+        else:
+            exact = [(game_pid, key) for game_pid, key, _ in self.games if key and key.casefold() == who]
+            # Older schedules used a display or plain name. Two characters with that name are ambiguous.
+            matches = exact or [(game_pid, key) for game_pid, key, _ in self.games if key and who in
+                                (settings.profile_display(key).casefold(), settings.profile_name(key).casefold())]
+            pid, target = matches[0] if len(matches) == 1 else (None, None)
         if pid is None:
             return schedule.WAIT, _("{who} isn't logged in to one available game", who=s["character"])
         busy = self.runs.get(pid)

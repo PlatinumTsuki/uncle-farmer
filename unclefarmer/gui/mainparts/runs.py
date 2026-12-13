@@ -392,6 +392,7 @@ class RunsMixin(FrameParts):
         run.resume_row = resume_row
         run.character = settings.profile_name(name) or None   # for the log until the run reads it from the game itself
         run.profile = profile or name
+        run.expected_profile = profile if remote else None
         chain_hook(self, "chain_adopt", run)   # Run, Character chain: its row's run (before it can end)
         self.runs[pid] = run
         self.last_line[pid] = _("Starting")
@@ -434,6 +435,7 @@ class RunsMixin(FrameParts):
         run.last_seen = self.last_seen
         run.kind = "errand"
         run.profile = expect or self.character(pid)
+        run.expected_profile = expect
         run.character = settings.profile_name(run.profile) or None
         self.runs[pid] = run
         self.last_line[pid] = _("Starting")
@@ -457,6 +459,7 @@ class RunsMixin(FrameParts):
         run.kind = "errand"
         run.follows = follows
         run.profile = self.character(pid)
+        run.expected_profile = run.profile
         run.character = settings.profile_name(run.profile) or None
         self.runs[pid] = run
         self.last_line[pid] = _("Starting")

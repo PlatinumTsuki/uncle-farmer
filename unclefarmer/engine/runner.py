@@ -73,6 +73,7 @@ class Run(threading.Thread):
         self.on_log, self.on_done = on_log, on_done
         self.stop_event = threading.Event()
         self.character: str | None = None   # known once connected; names the run in the log
+        self.expected_profile: str | None = None  # explicitly targeted job, checked again on the worker
         self.profile: str | None = None     # the character's own settings key, not merely its display name
         self.tally: stats.Tally | None = None   # what this run earns, readable while it runs
         self.bot: Bot | None = None         # the Bot once running (private message commands reach it here)
@@ -290,6 +291,8 @@ class Run(threading.Thread):
             raise Stopped(_("the game is running an older Uncle Farmer agent - restart Mist World so it loads "
                             "the new one"))
         snap = link.json("mem state" if agent >= AGENT_STATE else "mem")
+        if not snap.get("ok") and self.expected_profile and self.kind == "errand":
+            raise WrongCharacter(_("The character signed out before the job started."))
         if not snap.get("ok") and self.profile:
             try:
                 self._login_saved_character(link, agent)
@@ -304,6 +307,8 @@ class Run(threading.Thread):
         character = self.character = snap["self"]["name"]
         server = server_name(link) if agent >= AGENT_SERVER else ""
         observed = settings.live_profile(character, snap["self"].get("id"), server)
+        if self.expected_profile and not settings.is_profile_of(observed, self.expected_profile):
+            raise WrongCharacter(_("The logged-in character changed before the job started."))
         if not server and agent >= AGENT_SERVER:
             self._note_unknown_server(link, observed)
         if self._keyboard_errand() and self.profile and not settings.is_profile_of(observed, self.profile):

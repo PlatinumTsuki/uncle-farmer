@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**A job or a start never acts as another character**
+
+- Switching character in the game just as a tool or an automatic start began could run it on the new one,
+  and a tool whose character had signed out could log them in again. The run now stops and says so.
+- A schedule saved with a plain name no longer picks the first of two logged-in characters of that name:
+  it waits.
+
 **Walking: an NPC that shows up on the way is walked round**
 
 - The game shows an NPC only from some way off, and a walk was planned round those in sight at the start:

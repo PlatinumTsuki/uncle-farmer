@@ -5743,6 +5743,9 @@ msgid "The character is on {here}, not on {map}: go to this spot's map first."
 msgstr ""
 "character {here} par hai, {map} par nahi: pehle is spot ke map par jayein."
 
+msgid "The character signed out before the job started."
+msgstr "kaam shuru hone se pehle character sign out ho gaya."
+
 msgid "The character's plan"
 msgstr "Character ka plan"
 
@@ -5904,6 +5907,9 @@ msgstr ""
 
 msgid "The listener is busy or disconnected. Try again."
 msgstr "Sunne wala masroof hai ya alag hai. Dobara koshish karein."
+
+msgid "The logged-in character changed before the job started."
+msgstr "kaam shuru hone se pehle logged-in character badal gaya."
 
 msgid "The main character's Gem C&raftsman:"
 msgstr "Asal character ka Gem Craftsma&n:"
