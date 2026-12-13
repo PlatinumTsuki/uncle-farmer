@@ -30,7 +30,9 @@ def copy_rules(mine: Rules, theirs: Rules, lists: Iterable[str], replace: bool) 
     if replace:
         for name, rule in list(out.items()):
             action = rule.get("action", "keep")
-            if action in wanted and (theirs.get(name) or {}).get("action", "keep") != action:
+            # never a "keep": dropping it would only take a protection away (an item never sorted
+            # shows in Keep too, but a collection sale takes it)
+            if action != "keep" and action in wanted and (theirs.get(name) or {}).get("action", "keep") != action:
                 del out[name]        # only in this character's list: back to the bot's own default
     for name, rule in theirs.items():
         action = rule.get("action", "keep")

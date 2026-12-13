@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**Bag and supplies: Keep is saved**
+
+- An item put in Keep was forgotten on Save, and a sale to a collection buyer (fish, ore, herbs) then
+  sold it. The choice is now saved. **Put your Keep choices in again:** an item already shown in Keep is
+  protected only once you have moved it out and back, added it by name, or copied a Keep list.
+- Copying a Keep list from another character with "Replace" no longer removes a Keep choice of this one.
+
 **Treasure chests: noticed sooner, and dropped sooner**
 
 - A patrol walk went on past a chest that came into view, and read the game's chest lines only when it

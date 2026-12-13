@@ -1490,7 +1490,7 @@ When your bag becomes full while gathering outside a gang area, Uncle Farmer tra
 
 It sells the items and returns to the gathering location. Depending on your settings, it can stop instead of returning.
 
-The bot sells everything the buyer accepts except items protected by your **Bag and supplies** settings. This includes items marked **Keep** and quantities you have chosen to keep.
+The bot sells everything the buyer accepts except items protected by your **Bag and supplies** settings. This includes items marked **Keep** and quantities you have chosen to keep. An item only shown in Keep because you never sorted it is not marked, and is sold: move it out of Keep and back, or add it by name with **Add an item**.
 
 It also sells gathered items once more when the gathering job ends.
 

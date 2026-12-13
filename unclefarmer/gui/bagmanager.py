@@ -350,6 +350,8 @@ class BagManagerDialog(Dialog):
             else:
                 self.others.append(name)
                 self.others.sort(key=str.lower)
+        if name.lower() not in self.rules:
+            self.set_action(name, "keep")       # named by the player: a choice, saved like any other
         self.shard_lists.fill()
         self.item_lists.fill()
 
@@ -457,9 +459,9 @@ class BagManagerDialog(Dialog):
         self.set_leave()          # typed (not clicked) spin values are read from the controls
         self.set_supply()
         p = self.p
-        # a rule that only says "keep" with nothing to leave is the default: don't store it
-        p["bag_rules"] = {k: v for k, v in self.rules.items()
-                          if v.get("action") != "keep" or bagrules.suggest(k, k in self.hot)[0] != "keep"}
+        # self.rules holds only what somebody chose (an item only shown in Keep has no entry), so all
+        # of it is stored: a "keep" rule is what a collection sale leaves alone (town.collection_left)
+        p["bag_rules"] = {k: dict(v) for k, v in self.rules.items()}
         # an offered row left unticked and as it was offered is only a suggestion: not stored
         offered = {_as_offered(r) for r in self.offered}
         p["restock"] = [r for r in self.supplies if r.get("on", True)
