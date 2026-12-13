@@ -301,6 +301,57 @@ def test_off_every_key_it_is_put_on_an_empty_one(monkeypatch: pytest.MonkeyPatch
     assert b.cast_teleport(dict(LEG)) is False
 
 
+@pytest.mark.parametrize("can_select", [True, False])
+def test_unbound_elven_teleportation_uses_the_skills_panel(
+    monkeypatch: pytest.MonkeyPatch, own_profiles: Path, can_select: bool,
+) -> None:
+    b = Caster()
+    b.skillbook = Book("Fireball")
+    b.menu = ["mist gods ruins"]
+    b.lands_on = 1561
+    panels: list[tuple[int, ...]] = []
+
+    def skills(command: str) -> dict[str, list[dict[str, str]]]:
+        assert command == "mem skills"
+        return {"combat": [{"name": "Fireball"}, {"name": "Elven Teleportation"}]}
+
+    def panel_cursor(panel: int, row: int, size: int) -> bool:
+        panels.append((panel, row, size))
+        return can_select
+
+    def goto_panel(panel: int) -> None:
+        panels.append((panel,))
+
+    def put_skill(_bot: Any, _name: str) -> bool:
+        pytest.fail("the bot must not bind the spell")
+
+    monkeypatch.setattr(b.a, "json", skills)
+    monkeypatch.setattr(b, "ui", lambda: {"panel": 2}, raising=False)
+    monkeypatch.setattr(b, "panel_cursor", panel_cursor, raising=False)
+    monkeypatch.setattr(b, "goto_panel", goto_panel, raising=False)
+    monkeypatch.setattr(keyslots, "put_skill", put_skill)
+    leg = dict(LEG, skill="Elven Teleportation", place="mist gods ruins", dest=1561,
+               choose=[travel.spell_choice("mist gods ruins")])
+    avoid: set[Any] = set()
+    b._take_spell(leg, avoid, {})
+    assert panels == [(4, 1, 2), (2,)]
+    assert b.keys == (["space"] if can_select else [])
+    assert b.chosen == (leg["choose"] if can_select else [])
+    assert b.map_id() == (1561 if can_select else 1041)
+    assert avoid == (set() if can_select else {("Elven Teleportation", "mist gods ruins")})
+
+
+def test_bound_elven_teleportation_uses_its_key(own_profiles: Path) -> None:
+    b = Caster()
+    b.skillbook = Book("Elven Teleportation")
+    b.menu = ["mist gods ruins"]
+    b.lands_on = 1561
+    leg = dict(LEG, skill="Elven Teleportation", place="mist gods ruins", dest=1561,
+               choose=[travel.spell_choice("mist gods ruins")])
+    assert b.cast_teleport(leg) is True
+    assert b.keys == ["e"]
+
+
 def test_broken_tries_leave_the_skill_out_of_the_trip() -> None:
     b = Caster()
     b.lands_on = None
