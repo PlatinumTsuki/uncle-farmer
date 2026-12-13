@@ -11,6 +11,7 @@ import time
 from typing import Any
 
 from ... import applog, atlas, jsonio as json, knowledge, travel
+from ...atlaslib import MapModel
 from ...i18n import _
 from .. import menus, npccheck, team
 from .base import (Stopped, is_respawn_menu, note_failure, snap_map, steps)
@@ -19,6 +20,13 @@ from .parts import as_bot, Parts
 
 
 MENU_WAIT = 1.0       # seconds a menu is given before a choice, with the profile's menu_keys_retry
+
+
+def in_npc_talking_range(me: dict[str, Any], npc: dict[str, Any], model: MapModel) -> bool:
+    if math.hypot(me["x"] - npc["x"], me["y"] - npc["y"]) > 3.5:
+        return False
+    line = list(model.line((int(me["x"]), int(me["y"])), (int(round(npc["x"])), int(round(npc["y"])))))
+    return all(model.ok(x, y) for x, y in line[:-1])  # the NPC's own cell may be a wall
 
 
 class DialogsMixin(Parts):
@@ -440,10 +448,7 @@ class DialogsMixin(Parts):
         # Stop once in talking range: the cells right by an NPC are often blocked by the NPC or its
         # counter (live 2026-10-04: four stucks in a row walking up to Apothecary Phillips).
         def in_range(me: dict[str, Any]) -> bool:
-            if math.hypot(me["x"] - npc["x"], me["y"] - npc["y"]) > 3.5:
-                return False
-            line = list(m.line((int(me["x"]), int(me["y"])), (int(round(npc["x"])), int(round(npc["y"])))))
-            return all(m.ok(x, y) for x, y in line[:-1])   # the NPC's own cell may be a wall
+            return in_npc_talking_range(me, npc, m)
         if self.walk_to((stand[0], stand[1]), near=in_range) == "stuck":
             self.stuck_in_a_row = 0   # a near miss by a counter is not a lost bot
         return npc

@@ -190,6 +190,9 @@ class PlaceBot:
     def me(self) -> dict[str, Any]:
         return {"x": self.at[0], "y": self.at[1]}
 
+    def find_npc(self, name: str, near: tuple[float, float], within: float) -> dict[str, Any] | None:
+        return None
+
     def bag_rows(self) -> list[dict[str, Any]]:
         return []
 

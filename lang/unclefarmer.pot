@@ -9635,6 +9635,12 @@ msgstr ""
 msgid "the Gem Craftsman didn't list {item}"
 msgstr ""
 
+msgid "the Gem Craftsman didn't show how to make {crystal}"
+msgstr ""
+
+msgid "the Gem Craftsman didn't show what {crystal} needs"
+msgstr ""
+
 msgid "the Gem Craftsman is open; nothing was broken (check only)"
 msgstr ""
 

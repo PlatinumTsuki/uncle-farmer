@@ -95,7 +95,7 @@ CAMP = re.compile(r"^\s*(.+?)\s+Guild\s+encampment\s*$", re.I)   # a gang base's
 OWN_GANGS = "_own_gangs.json"     # in the profiles folder: {character profile: the name of its gang}
 GANG_NEXT = r"(?i)^\s*(?:next(?:\s+page)?(?:\s*:\s*\d+)?|>>)\s*$"
 GANG_SEARCH = r"(?i)^\s*(?:search(?:\s+gang)?(?:\s+by\s+name)?|(?:please\s+)?enter\s+(?:the\s+)?gang\s+name)\s*[:?]?\s*$"
-PAGE_WAIT = 3.0          # seconds a gem's own page is given to come up: nothing is spent on any other page
+PAGE_WAIT = 3.0          # seconds to wait for the expected crafting page
 REFUSALS = 3             # batch sizes tried (each half the last) when the game makes nothing of one
 
 
@@ -508,6 +508,15 @@ def wait_text(b: Bot, pattern: str, seconds: float) -> tuple[re.Match[str] | Non
         if m is not None or clock_for(b).time() >= end:
             return m, text
         b.sleep(MENU_POLL)
+
+
+def _wait_for_entry(b: Bot, pattern: str) -> bool:
+    end = clock_for(b).time() + PAGE_WAIT
+    while entry_like(b, pattern) is None:
+        if clock_for(b).time() >= end:
+            return False
+        b.sleep(MENU_POLL)
+    return True
 
 
 def _num(rx: str, text: str, default: D, cast: Callable[[str], N] = int) -> N | D:
@@ -1437,22 +1446,33 @@ def make_crystals(b: Bot, kind: str, level: int, n: int, where: str) -> int:
     """Make n Level `level` <kind> Enhance Crystals from shards at the Gem Craftsman. Remembers how
     many shards and how much arnebia one takes (the craftsman's own line), even when it makes none."""
     open_craftsman(b, "gem_craftsman", where)
-    if b.choose(r"^\s*shard synthesis") is None or not b.wait_dialog(3.0):
+    if b.choose(r"^\s*shard synthesis") is None:
         return 0
-    if b.choose(r"^\s*%s Enhance Crystal Shard\s*\d+\s*$" % kind) is None or not b.wait_dialog(3.0):
+    shard = r"^\s*%s Enhance Crystal Shard\s*\d+\s*$" % kind
+    selected = b.choose(shard) if _wait_for_entry(b, shard) else None
+    if selected is None:
         b.log(_("no {kind} Enhance Crystal Shards to make crystals from", kind=kind))
         b.close_dialogs()
         return 0
-    if b.choose(r"^\s*synthesize Level %d %s Enhance Crystal\s*$" % (level, kind)) is None or not b.wait_dialog(3.0):
+    crystal = "Level %d %s Enhance Crystal" % (level, kind)
+    recipe = r"^\s*synthesize " + re.escape(crystal) + r"\s*$"
+    ready = _wait_for_entry(b, recipe)
+    # The shard list can stay open while the game answers. Retry only the same non-spending row.
+    if not ready and entry_like(b, shard) == selected and b.choose(shard, keys=True) is not None:
+        ready = _wait_for_entry(b, recipe)
+    if not ready or b.choose(recipe) is None:
+        b.log(_("the Gem Craftsman didn't show how to make {crystal}", crystal=crystal), speak=True)
         b.close_dialogs()
         return 0
-    text = menu_text(b)
-    need = _num(r"needs\s+(\d+)", text, 0)
+    terms, text = wait_text(b, r"\bsynthesize\s+\d+\s+" + re.escape(crystal) + r"\s+needs\s+(\d+)", PAGE_WAIT)
+    if terms is None or (need := int(terms.group(1))) <= 0:
+        b.log(_("the Gem Craftsman didn't show what {crystal} needs", crystal=crystal), speak=True)
+        b.close_dialogs()
+        return 0
     fee = _num(r"fee\s+(\d+)\s+arnebia", text, 0)
-    if need:
-        b.p.setdefault("crystal_recipes", {})["%s %d" % (kind.lower(), level)] = {"shards": need, "fee": fee}
+    b.p.setdefault("crystal_recipes", {})["%s %d" % (kind.lower(), level)] = {"shards": need, "fee": fee}
     shards = town.counts(b).get(("%s Enhance Crystal Shard" % kind).lower(), 0)
-    k = min(n, shards // need if need else 0)
+    k = min(n, shards // need)
     if fee:
         k = min(k, max(0, spare_arnebia(b)) // fee)
     if k <= 0:

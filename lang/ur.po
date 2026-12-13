@@ -10121,6 +10121,12 @@ msgstr "Gem Craftsman ne {gem} list nahi kiya"
 msgid "the Gem Craftsman didn't list {item}"
 msgstr "Gem Craftsman ne {item} list nahi kiya"
 
+msgid "the Gem Craftsman didn't show how to make {crystal}"
+msgstr ""
+
+msgid "the Gem Craftsman didn't show what {crystal} needs"
+msgstr ""
+
 msgid "the Gem Craftsman is open; nothing was broken (check only)"
 msgstr "Gem Craftsman khula hai; kuch nahi toota (sirf check)"
 

@@ -469,14 +469,17 @@ class EnhancerDialog(ToolDialog):
         nb = tabs(self)
 
         panel, box = page(nb, _("Equipment"))
-        # the game marks some names up ("lzs0lzs2243lzs1lzsdiamond wedding ring"): keep the words;
-        # and what the Forger never enhances (the wedding rings) isn't offered at all
+        # Saved choices pre-check matching bag gear. They cannot add candidates to the list.
         scan: dict[str, Any] = self.p.get("scan") or {}
-        worn: list[str] = scan.get("gear", [])
-        chosen: list[str] = [g for g in c.get("items", []) if enhanceable(g)]
-        gear = [gear_name(g) for g in worn]
-        gear = [g for g in gear if g and enhanceable(g)]
-        self.gear = sorted(set(gear + [g for g in chosen if g not in gear]), key=str.lower)
+        bag_gear: list[dict[str, Any]] = scan.get("bag_gear", [])
+        chosen = {gear_name(g) for g in c.get("items", [])}
+        gear: set[str] = set()
+        for row in bag_gear:
+            name = gear_name(row["name"])
+            level = row.get("enhanced")
+            if name and enhanceable(name) and not (isinstance(level, int) and level >= MAX_ENHANCE):
+                gear.add(name)
+        self.gear = sorted(gear, key=str.lower)
         self.items = labeled(panel, box, _("&Equipment to enhance:"), lambda w: wx.CheckListBox(w, size=wx.Size(-1, 170)), 1)
         self.items.Set(self.gear)
         for i, g in enumerate(self.gear):

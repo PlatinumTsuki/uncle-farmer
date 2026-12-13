@@ -102,6 +102,9 @@ class TownBot:
     def me(self) -> dict[str, Any]:
         return {"x": self.me_at[0], "y": self.me_at[1]}
 
+    def find_npc(self, name: str, near: tuple[float, float], within: float) -> dict[str, Any] | None:
+        return None
+
     def travel(self, mid: int, cell: tuple[float, float] | None=None) -> None:
         self.travels.append((mid, cell))
         self.map = mid
@@ -508,6 +511,38 @@ def test_visit_goes_to_the_nearest_and_talks(monkeypatch: pytest.MonkeyPatch) ->
     assert b.travels == [(3, None)]
     assert b.talks == [("Storehouse", (10, 20))]
     assert any("going to Storehouse" in line for line in b.lines)
+
+
+@pytest.mark.parametrize(("role", "npc"), [
+    ("forger", "Forger Ganjiang"),
+    ("gem_craftsman", "Gem Craftsman Sarah"),
+    ("apothecary", "Apothecary Phillips"),
+    ("storehouse", "Storehouse Manager"),
+])
+@pytest.mark.parametrize(("mid", "position", "blocked", "logged"), [
+    (1041, (10.0, 22.0), False, False),
+    (1041, (10.0, 22.0), True, True),
+    (1041, (10.0, 26.0), False, True),
+    (1042, (10.0, 22.0), False, True),
+])
+def test_visit_only_announces_travel_when_npc_is_out_of_range(
+    monkeypatch: pytest.MonkeyPatch, role: str, npc: str, mid: int,
+    position: tuple[float, float], blocked: bool, logged: bool,
+) -> None:
+    b = TownBot()
+    b.map, b.me_at = mid, position
+    monkeypatch.setattr(town, "nearest", stand_in(town.nearest, returning((1041, npc, 10, 20))))
+    model = town.atlas.model(1041)
+    monkeypatch.setattr(model, "ok", stand_in(model.ok, lambda x, y: not (blocked and (x, y) == (10, 21))))
+
+    def find_npc(name: str, near: tuple[float, float], within: float) -> dict[str, float]:
+        assert name == npc and near == (10, 20) and within == 10
+        return {"x": 10, "y": 20}
+
+    monkeypatch.setattr(b, "find_npc", find_npc)
+    assert town.visit(as_bot(b), role) == npc
+    assert b.talks == [(npc, (10, 20))]
+    assert any("going to " + npc in line for line in b.lines) == logged
 
 
 def test_the_walk_up_to_the_npc_rides_the_swift_beast(monkeypatch: pytest.MonkeyPatch) -> None:

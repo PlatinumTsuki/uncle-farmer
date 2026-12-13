@@ -900,9 +900,68 @@ def test_make_crystals_without_the_shard_row(monkeypatch: pytest.MonkeyPatch) ->
     b = Bot()
     b.top = menu(["shard synthesis"], ["some other shard 3"])
     b.open = True
+    b.clock = Clock()
+    monkeypatch.setattr(b, "sleep", b.clock.advance)
     monkeypatch.setattr(crafting, "open_craftsman", stand_in(crafting.open_craftsman, lambda b, role, where: "gang"))
     assert crafting.make_crystals(as_bot(b), "Equipment", 5, 2, "gang") == 0
     assert any("no Equipment Enhance Crystal Shards" in line for line in b.lines)
+
+
+@pytest.mark.parametrize(("answer_on", "made"), [
+    ("direct", 10), ("keys", 10), ("neither", 0), ("wrong", 0), ("missing_terms", 0),
+])
+def test_make_crystals_waits_for_the_right_page(monkeypatch: pytest.MonkeyPatch,
+                                               answer_on: str, made: int) -> None:
+    shard = "Equipment Enhance Crystal Shard"
+    crystal = "Level 2 Equipment Enhance Crystal"
+    b = Bot(bag=[{"name": shard, "count": 149}, {"name": "Arnebia", "count": 100000}],
+            top=menu(["shard synthesis"]))
+    clock = Clock()
+    b.clock = clock
+    original_choose = b.choose
+    due: tuple[float, dict[str, Any]] | None = None
+    attempts: list[bool] = []
+    quantities: list[int] = []
+
+    def sleep(seconds: float) -> None:
+        nonlocal due
+        clock.advance(seconds)
+        if due is not None and clock.time() >= due[0]:
+            b.top = due[1]
+            due = None
+
+    def choose(pattern: str, *, keys: bool = False) -> dict[str, Any] | None:
+        nonlocal due
+        selected = original_choose(pattern)
+        if selected is None:
+            return None
+        if "shard synthesis" in pattern:
+            b.top = menu(["Level 1 Opal Shard59"], [shard + "149  "])
+        elif shard in pattern:
+            attempts.append(keys)
+            if answer_on == ("keys" if keys else "direct") or (answer_on == "missing_terms" and not keys):
+                due = clock.time() + 0.6, menu(["synthesize " + crystal])
+            elif answer_on == "wrong":
+                due = clock.time() + 0.6, menu(["synthesize Level 2 Weapon Enhance Crystal"])
+        elif answer_on != "missing_terms":
+            due = clock.time() + 0.6, menu([f"synthesize 1 {crystal} needs 14 {shard}; fee 100 arnebia"])
+        return selected
+
+    def pick(bot: Bot, pattern: str, quantity: int | None = None) -> bool:
+        assert bot is b and pattern == r"please enter" and quantity is not None
+        quantities.append(quantity)
+        add(bot, crystal, quantity)
+        return True
+
+    monkeypatch.setattr(b, "choose", choose)
+    monkeypatch.setattr(b, "sleep", sleep)
+    monkeypatch.setattr(crafting, "open_craftsman", stand_in(crafting.open_craftsman, lambda b, role, where: "city"))
+    monkeypatch.setattr(town, "pick", pick)
+    assert crafting.make_crystals(as_bot(b), "Equipment", 2, 10, "city") == made
+    assert attempts == ([False, True] if answer_on in ("keys", "neither") else [False])
+    assert quantities == ([made] if made else [])
+    assert ("crystal_recipes" in b.p) == bool(made)
+    assert not b.open
 
 
 def test_stock_crystals_nothing_short() -> None:
@@ -1415,6 +1474,14 @@ def test_make_crystals_without_the_synthesize_row(monkeypatch: pytest.MonkeyPatc
     b = Bot(bag=[{"name": "Equipment Enhance Crystal Shard", "count": 200}],
             top=menu(["shard synthesis"], ["Equipment Enhance Crystal Shard 100"], ["something else"]))
     b.open = True
+    b.clock = Clock()
+    monkeypatch.setattr(b, "sleep", b.clock.advance)
+    choose = b.choose
+
+    def choose_with_keys(pattern: str, *, keys: bool = False) -> dict[str, Any] | None:
+        return choose(pattern)
+
+    monkeypatch.setattr(b, "choose", choose_with_keys)
     monkeypatch.setattr(crafting, "open_craftsman", stand_in(crafting.open_craftsman, lambda b, role, where: "gang"))
     assert crafting.make_crystals(as_bot(b), "Equipment", 5, 1, "gang") == 0
     assert b.closed
