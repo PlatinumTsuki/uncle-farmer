@@ -20,6 +20,9 @@ from .parts import as_bot, Parts
 
 
 MENU_WAIT = 1.0       # seconds a menu is given before a choice, with the profile's menu_keys_retry
+MENU_RESPONSE_WAIT = 3.0
+MENU_CURSOR_WAIT = 0.75
+MENU_STATE_POLL = 0.025
 
 
 def in_npc_talking_range(me: dict[str, Any], npc: dict[str, Any], model: MapModel) -> bool:
@@ -124,13 +127,15 @@ class DialogsMixin(Parts):
         end = self.clock.time() + seconds
         while self.clock.time() < end:
             d = self.dialog()
-            if (d["open"] > 0) == want_open:
+            if want_open and d["open"] > 0 and menus.has_entries(d.get("top") or {}):
+                return d
+            if not want_open and d["open"] == 0:
                 return d
             self.sleep(0.15)
         return None
 
-    def wait_menu_change(self, before: dict[str, Any] | None, seconds: float = 0.4,
-                         depth: int = 1) -> dict[str, Any]:
+    def wait_menu_change(self, before: dict[str, Any] | None, seconds: float = MENU_RESPONSE_WAIT,
+                         depth: int = 1, *, accept_input: bool = False) -> dict[str, Any]:
         """After a choice in the menu `before` (one of `depth` open menus): wait until the game
         has put up what comes next - a new menu or a text box - or the full pause has passed.
 
@@ -139,18 +144,20 @@ class DialogsMixin(Parts):
         moment later. Callers read the screen straight after a choice, so returning on the close
         would have them miss that answer. For the same reason the menu underneath, shown again
         when the chosen one closes, is not taken for the answer either."""
-        signature = (before or {}).get("sig")
         end = self.clock.time() + seconds
-        while self.clock.time() < end:
+        while True:
             dialog = self.dialog()
             top: dict[str, Any] = dialog.get("top") or {}
-            if int(dialog.get("open") or 0) >= depth and top.get("sig") != signature:
+            if menus.successor(before or {}, top, int(dialog.get("open") or 0), depth):
                 return dialog
-            input_state = self.a.json("input")
-            if input_state.get("ok") and input_state.get("open"):
+            if accept_input:
+                input_state = self.a.json("input")
+                if input_state.get("ok") and input_state.get("open"):
+                    return dialog
+            remaining = end - self.clock.time()
+            if remaining <= 0:
                 return dialog
-            self.sleep(0.025)
-        return self.dialog()
+            self.sleep(min(MENU_STATE_POLL, remaining))
 
     def close_dialogs(self) -> None:
         for _i in range(6):
@@ -195,12 +202,26 @@ class DialogsMixin(Parts):
         same instant."""
         if self.p.get("menu_keys_retry", False):
             self.sleep(MENU_WAIT)
+        input_state = self.a.json("input")
+        if input_state.get("ok") and input_state.get("open"):
+            return None
         d = self.dialog()
         top = d.get("top")
         if not top:
             return None
+        instance = top.get("instance")
+        end = self.clock.time() + MENU_RESPONSE_WAIT
+        while True:
+            where = self.find_entry(top, pattern) if row is None else self.find_in_row(top, row, pattern)
+            remaining = end - self.clock.time()
+            if where is not None or instance is None or remaining <= 0:
+                break
+            self.sleep(min(MENU_STATE_POLL, remaining))
+            d = self.dialog()
+            top = d.get("top")
+            if not top or top.get("instance") != instance:
+                return None
         self.note_dialog(d, "choosing /%s/" % pattern if row is None else "choosing /%s/ in /%s/" % (pattern, row))
-        where = self.find_entry(top, pattern) if row is None else self.find_in_row(top, row, pattern)
         if where is None:
             self.log(_("the menu has no entry like \"{want}\"", want=pattern), speak=True)
             self.close_dialogs()
@@ -208,19 +229,24 @@ class DialogsMixin(Parts):
         r, c = where
         entry = top["rows"][r][c]
         name = (entry.get("options") or [None])[0] or entry.get("text") or entry.get("raw")
+        depth = max(1, int(d.get("open") or 0))
         if not keys and menus.choose_at(as_bot(self), top, r, c):
             self.log(_("choosing \"{entry}\"", entry=name))
-            after = self.wait_menu_change(top, depth=max(1, int(d.get("open") or 0)))
+            after = self.wait_menu_change(top, depth=depth, accept_input=True)
             self._note_unmoved(top, after, name)
             return entry
-        top = self._move_to(top, r, c)
-        if top is None:
+        if self._move_to(top, r, c) is None:
             self.log(_("couldn't move to the menu entry"), speak=True)
-            self.close_dialogs()
+            return None
+        input_state = self.a.json("input")
+        current = self.dialog()
+        ready: dict[str, Any] = current.get("top") or {}
+        if ((input_state.get("ok") and input_state.get("open")) or current.get("open") != depth
+                or not menus.same_menu(top, ready) or (ready.get("row"), ready.get("col")) != (r, c)):
             return None
         self.log(_("choosing \"{entry}\"", entry=name))
         self.key(self.p.get("enter_key", "enter"))
-        self.sleep(0.4)
+        self.wait_menu_change(top, depth=depth, accept_input=True)
         return entry
 
     def _note_unmoved(self, top: dict[str, Any], after: dict[str, Any], name: Any) -> None:
@@ -228,7 +254,7 @@ class DialogsMixin(Parts):
         direct choice means the game didn't act on it: said in the log and noted in dialogs.log
         with the agent's answer (agent 78: what the game's Enter returned, who was selected)."""
         now: dict[str, Any] = after.get("top") or {}
-        if not now or now.get("sig") != top.get("sig"):
+        if not now or not menus.same_menu(top, now):
             return
         box = self.a.json("input")
         if box.get("ok") and box.get("open"):
@@ -243,6 +269,17 @@ class DialogsMixin(Parts):
         stands, or None if the cursor didn't get there."""
         return self._move_to(top, r, c)
 
+    def _wait_menu_cursor(self, menu: dict[str, Any], axis: str, position: int) -> dict[str, Any] | None:
+        end = self.clock.time() + MENU_CURSOR_WAIT
+        while True:
+            current: dict[str, Any] = self.dialog().get("top") or {}
+            if not menus.same_menu(menu, current):
+                return None
+            remaining = end - self.clock.time()
+            if current[axis] != position or remaining <= 0:
+                return current
+            self.sleep(min(MENU_STATE_POLL, remaining))
+
     def _move_to(self, top: dict[str, Any], r: int, c: int) -> dict[str, Any] | None:
         """Move the menu's cursor to row r, column c with the walking keys: the row first, the
         shorter way round (the game's rows wrap), then the column (they don't wrap; Left/Right
@@ -251,6 +288,10 @@ class DialogsMixin(Parts):
         press that moves it the other way swaps the two keys, once. The menu as it stands at the
         end, or None if the cursor didn't get there."""
         mk = self.p["move_keys"]
+        current: dict[str, Any] | None = self.dialog().get("top")
+        if current is None or not menus.same_menu(top, current):
+            return None
+        top = current
         rows = len(top["rows"])
         step = {mk["down"]: 1, mk["up"]: -1}
         wraps, swapped = True, False
@@ -261,8 +302,10 @@ class DialogsMixin(Parts):
             key = next(k for k, s in step.items() if s == way)
             before = top["row"]
             self.key(key)
-            self.sleep(0.12)
-            top = self.dialog().get("top") or top
+            current = self._wait_menu_cursor(top, "row", before)
+            if current is None:
+                return None
+            top = current
             moved = (top["row"] - before) % rows
             went = 1 if moved == 1 else -1 if moved == rows - 1 else 0
             if went == way or (rows == 2 and moved == 1):
@@ -281,8 +324,10 @@ class DialogsMixin(Parts):
                 break
             before = top["col"]
             self.key(key)
-            self.sleep(0.12)
-            top = self.dialog().get("top") or top
+            current = self._wait_menu_cursor(top, "col", before)
+            if current is None:
+                return None
+            top = current
             if abs(top["col"] - c) > abs(before - c) and flips == 0:
                 key, flips = (mk["right"] if key == mk["left"] else mk["left"]), 1
         return top if top["row"] == r and top["col"] == c else None
