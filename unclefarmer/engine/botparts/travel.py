@@ -567,11 +567,7 @@ class TravelMixin(Parts):
 
     def _take_spell(self, leg: dict[str, Any], avoid: set[Any], failed: dict[Any, int]) -> None:
         """A teleport skill leg; what can't work is left out of the next plan: a place the skill
-        doesn't have at once, the whole skill when it requires a key and has none, or after
-        SPELL_TRIES broken channels."""
-        if leg["skill"] != "Elven Teleportation" and self.spell_slot(leg["skill"]) is None:
-            avoid.add(leg["skill"])
-            return
+        can't reach is left out at once, and the whole skill after SPELL_TRIES broken channels."""
         got = self.cast_teleport(leg)
         if got is False:
             avoid.add((leg["skill"], leg["place"]))
@@ -600,17 +596,14 @@ class TravelMixin(Parts):
     def cast_teleport(self, leg: dict[str, Any]) -> bool | None:
         """A teleport skill leg (travel "skill"): out of the safe zone, nothing attacking, off the
         beast, open the skill's menu, choose the place, and wait for the new map. An unbound
-        Elven Teleportation opens with Space on its combat skills row.
+        teleport opens with Space on its combat skills row.
         True: arrived. False: this place or skill can't be used (no MP, not in the menu, etc.) -
         left out of the trip. None: broken off (a hit during the channel, no menu): another try
         after the fight. A teleport is done only when the map changes: nothing says a channel broke."""
         skill, place, mid = leg["skill"], leg["place"], self.map_id()
-        from_panel = skill == "Elven Teleportation"
-        slot = self.spell_slot(skill, bind=not from_panel)
+        slot = self.spell_slot(skill, bind=False)
         selection = None
         if slot is None:
-            if not from_panel:
-                return False
             skills = self.a.json("mem skills")
             rows: list[dict[str, Any]] = (skills.get("combat") or []) if jsonio.is_object(skills) else []
             row = next((i for i, entry in enumerate(rows) if entry.get("name") == skill), None)
