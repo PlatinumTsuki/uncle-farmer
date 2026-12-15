@@ -12,15 +12,19 @@ from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from typing import Any
 
-from unclefarmer.engine import corpses
+import pytest
+
+from unclefarmer.engine import corpses, gathering
 from unclefarmer.engine.bot import Stopped
+from unclefarmer.engine.botparts.health import HealthMixin
 from conftest import as_bot
 from unclefarmer.clock import Waitable
 
 ME = 1234
 DRAW_BLOOD = 21
 SKILLS: dict[str, Any] = {"combat": [], "talents": [],
-                          "profession": [{"id": 13, "name": "Fishing"}, {"id": DRAW_BLOOD, "name": "Draw Blood"}]}
+                          "profession": [{"id": 13, "name": "Fishing"}, {"id": DRAW_BLOOD, "name": "Draw Blood"}],
+                          "profession_ranks": {"13": 3, str(DRAW_BLOOD): 0}}
 
 
 class Clock:
@@ -103,7 +107,8 @@ class Game:
         """Agent 62's checks (Memory.corpseRefusal), then the server's answer."""
         if skill < 21:
             return "refused: skill %d isn't a corpse skill" % skill
-        if not any(r["id"] == skill for r in self.skills.get("profession", [])):
+        name = next((r["name"] for r in self.skills.get("profession", []) if r["id"] == skill), None)
+        if name is None:
             return "refused: skill %d isn't one of our profession skills" % skill
         e = next((e for e in self.entities if e["id"] == target), None)
         if e is None:
@@ -123,7 +128,7 @@ class Game:
         if self.vitality is not None:
             self.vitality -= 1
         e["hp"] = -1
-        self.casts.append({"t": self.ms(), "caster": ME, "skill": "Draw Blood", "targets": [[target, -1]]})
+        self.casts.append({"t": self.ms(), "caster": ME, "skill": name, "targets": [[target, -1]]})
         return "cast %d %d" % (skill, target)
 
     # ---- the Bot surface
@@ -180,6 +185,18 @@ class Game:
 
 def harvest(g: Game) -> bool:
     return corpses.harvest(as_bot(g), g.snap())
+
+
+@pytest.mark.parametrize("skill, skill_id", [("Draw Blood", 21), ("Skinning", 22), ("Cut Flesh", 23)])
+@pytest.mark.parametrize("rank", range(len(gathering.RANKS)), ids=gathering.RANKS)
+def test_corpse_skill_ranks_keep_the_same_cast_name(skill: str, skill_id: int, rank: int) -> None:
+    g = Game()
+    g.skills = {"profession": [{"id": skill_id, "name": skill}], "profession_ranks": {str(skill_id): rank}}
+    g.kill(-7)
+    assert harvest(g)
+    assert g.casts_sent() == [f"cast {skill_id} -7"]
+    assert g.casts[-1]["skill"] == skill and g.entities[0]["hp"] == -1
+    assert corpses.state(as_bot(g)).harvested == 1
 
 
 def test_a_fresh_kill_gets_the_learned_skill_by_its_id() -> None:
@@ -287,6 +304,44 @@ def test_vitality_used_up_stops_it_for_the_run() -> None:
     g.vitality = 50                                   # never back on in this run
     g.kill(-8)
     assert harvest(g) is False
+
+
+@pytest.mark.parametrize("reply_delay", [0.4, 3.0], ids=["fresh-reply", "late-after-timeout"])
+@pytest.mark.parametrize("keep", [0, 10], ids=["empty", "at-keep-mark"])
+def test_stale_low_vitality_cannot_disable_harvest(
+        reply_delay: float, keep: int, monkeypatch: pytest.MonkeyPatch) -> None:
+    g = Game()
+    g.p["corpse_keep_vitality"] = keep
+    reply_at = math.inf
+    send_action = g.a.send
+
+    def send(command: str) -> str:
+        nonlocal reply_at
+        if command == "ask sheet":
+            if reply_at != math.inf:
+                return "error: too soon"
+            reply_at = g.clock.time() + reply_delay
+            return "asked"
+        return send_action(command)
+
+    def player() -> dict[str, Any]:
+        arrived = g.clock.time() >= reply_at
+        return {"sheet": {"vitality": g.vitality if arrived else keep, "age": 0 if arrived else 60}}
+
+    monkeypatch.setattr(g, "last_sheet", 0.0, raising=False)
+    monkeypatch.setattr(g, "me", player, raising=False)
+    monkeypatch.setattr(g.a, "send", send)
+    monkeypatch.setattr(g, "refresh_sheet", lambda force=False: HealthMixin.ask_sheet(as_bot(g), force))
+    g.kill(-7)
+    worked = harvest(g)
+    if reply_delay > 2.0:
+        assert not worked
+        assert g.casts_sent() == [] and not corpses.state(as_bot(g)).off
+        g.sleep(corpses.VITALITY_RETRY)
+        worked = harvest(g)
+    assert worked
+    assert g.casts_sent() == ["cast 21 -7"]
+    assert corpses.state(as_bot(g)).harvested == 1
 
 
 def test_the_players_vitality_mark() -> None:
