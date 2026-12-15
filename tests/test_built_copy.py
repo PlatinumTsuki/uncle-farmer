@@ -274,6 +274,12 @@ def test_a_build_that_cannot_reach_github_says_that_not_source(window: dict[str,
     assert not any("source" in m for m in window["info"] + window["error"])
 
 
+def test_manual_rate_limit_says_when_to_retry(window: dict[str, list[str]]) -> None:
+    Window()._checked_updates(None, updater.RateLimited(updater.time.time() + 60))
+    assert len(window["info"]) == 1 and "Try again in" in window["info"][0]
+    assert not window["error"]
+
+
 # ------------------------------------------------------------ release channels in the window
 @pytest.mark.usefixtures("built")
 def test_the_start_check_asks_the_chosen_channel(window: dict[str, list[str]]) -> None:

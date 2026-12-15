@@ -2614,6 +2614,9 @@ msgstr ""
 msgid "Getting there"
 msgstr ""
 
+msgid "GitHub's update request limit was reached. Try again in {delay}."
+msgstr ""
+
 msgid "Give the script a name."
 msgstr ""
 

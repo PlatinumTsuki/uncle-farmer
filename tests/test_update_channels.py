@@ -10,6 +10,9 @@ import io
 import json
 import os
 import urllib.error
+from concurrent.futures import ThreadPoolExecutor
+from email.message import Message
+from email.utils import formatdate
 from pathlib import Path
 from typing import Any
 
@@ -168,11 +171,15 @@ def test_dev_with_only_stable_releases_is_none(github: GitHub) -> None:
     assert updater.latest(update_channel="dev") is None
 
 
-def test_dev_with_no_releases_at_all_is_none(github: GitHub) -> None:
+def test_dev_with_no_releases_at_all_is_none(github: GitHub, monkeypatch: pytest.MonkeyPatch) -> None:
+    tick = 100.0
+    monkeypatch.setattr(updater.time, "monotonic", lambda: tick)
     github.releases = None                                 # 404
     assert updater.latest(update_channel="dev") is None
+    tick += updater.RELEASE_TTL + 1
     github.releases = []
     assert updater.latest(update_channel="dev") is None
+    assert len(github.asked) == 2
 
 
 @pytest.mark.parametrize("answer, match", [
@@ -208,6 +215,92 @@ def test_switching_channels_switches_the_source(github: GitHub, copy: Path) -> N
     assert on_dev is not None and on_dev["version"] == "99.0.0-dev.3"
     assert on_master is not None and on_master["version"] == "99.0.0"
     assert github.asked == [updater.RELEASES % (updater.REPO, updater.DEV_PAGE), updater.LATEST % updater.REPO]
+
+
+def test_startup_and_help_share_recent_release_metadata(github: GitHub) -> None:
+    github.releases = [dev("99.0.0-dev.3")]
+    assert updater.check(update_channel="dev") is not None
+    assert updater.latest(update_channel="dev") is not None
+    assert github.asked == [updater.RELEASES % (updater.REPO, updater.DEV_PAGE)]
+
+
+def test_primary_rate_limit_blocks_both_channels_until_reset(
+        github: GitHub, monkeypatch: pytest.MonkeyPatch) -> None:
+    now = 1_800_000_000
+    monkeypatch.delenv("UNCLEFARMER_GITHUB_TOKEN", raising=False)
+    monkeypatch.setattr(updater.time, "time", lambda: now)
+    headers = Message()
+    headers["X-RateLimit-Remaining"] = "0"
+    headers["X-RateLimit-Reset"] = str(now + 120)
+    github.releases = urllib.error.HTTPError("u", 403, "Forbidden", headers, io.BytesIO(
+        b'{"message":"API rate limit exceeded"}'))
+
+    assert updater.check(update_channel="dev") is None
+    # A restarted copy still sees the anonymous cooldown on disk.
+    monkeypatch.setattr(updater, "_rate_limits", {})
+    with pytest.raises(updater.RateLimited, match="Try again in 2m"):
+        updater.latest(update_channel="master")
+    assert github.asked == [updater.RELEASES % (updater.REPO, updater.DEV_PAGE)]
+    now += 121
+    github.latest = stable("99.0.0")
+    assert updater.latest(update_channel="master") is not None
+    assert len(github.asked) == 2
+
+
+@pytest.mark.parametrize("code, header", [(403, "seconds"), (429, "date"), (403, "body"), (429, None)])
+def test_secondary_limit_and_retry_after(github: GitHub, monkeypatch: pytest.MonkeyPatch,
+                                         code: int, header: str | None) -> None:
+    now = 1_800_000_000
+    monkeypatch.setattr(updater.time, "time", lambda: now)
+    headers = Message()
+    if header in ("seconds", "date"):
+        headers["Retry-After"] = "95" if header == "seconds" else formatdate(now + 95, usegmt=True)
+    message = b'{"message":"You have exceeded a secondary rate limit."}' if header == "body" else b""
+    github.latest = urllib.error.HTTPError("u", code, "Slow down", headers, io.BytesIO(message))
+    with pytest.raises(updater.RateLimited) as caught:
+        updater.latest()
+    assert caught.value.until == now + (95 if header in ("seconds", "date") else 60)
+    with pytest.raises(updater.RateLimited):
+        updater.latest()
+    assert len(github.asked) == 1
+
+
+def test_an_ordinary_403_does_not_block_other_checks(github: GitHub) -> None:
+    github.latest = urllib.error.HTTPError("u", 403, "Forbidden", Message(), io.BytesIO(
+        b'{"message":"Resource not accessible by personal access token"}'))
+    with pytest.raises(updater.UpdateError, match="GitHub answered 403"):
+        updater.latest()
+    github.releases = [dev("99.0.0-dev.3")]
+    assert updater.latest(update_channel="dev") is not None
+    assert len(github.asked) == 2
+
+
+def test_anonymous_cooldown_does_not_block_a_configured_token(
+        github: GitHub, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("UNCLEFARMER_GITHUB_TOKEN", raising=False)
+    headers = Message()
+    headers["Retry-After"] = "60"
+    github.latest = urllib.error.HTTPError("u", 429, "Slow down", headers, io.BytesIO())
+    with pytest.raises(updater.RateLimited):
+        updater.latest()
+    monkeypatch.setenv("UNCLEFARMER_GITHUB_TOKEN", "test-token")
+    github.latest = stable("99.0.0")
+    rel = updater.latest()
+    assert rel is not None and rel["url"].startswith("https://api/assets/")
+    assert len(github.asked) == 2
+
+
+def test_concurrent_update_checks_share_one_request(github: GitHub) -> None:
+    github.latest = stable("99.0.0")
+    with ThreadPoolExecutor(max_workers=4) as workers:
+        results = list(workers.map(_check_version, range(8)))
+    assert results == ["99.0.0"] * 8
+    assert len(github.asked) == 1
+
+
+def _check_version(_number: int) -> str | None:
+    rel = updater.latest()
+    return rel["version"] if rel else None
 
 
 # ---------------------------------------------------------------- this copy and comparing
@@ -258,19 +351,27 @@ def test_a_build_json_that_isnt_this_copys_counts_for_nothing(copy: Path, conten
     assert updater.installed_version() == __version__
 
 
-def test_a_dev_build_is_not_offered_itself_again(github: GitHub, copy: Path) -> None:
+def test_a_dev_build_is_not_offered_itself_again(github: GitHub, copy: Path,
+                                               monkeypatch: pytest.MonkeyPatch) -> None:
+    tick = 100.0
+    monkeypatch.setattr(updater.time, "monotonic", lambda: tick)
     updater.write_build(str(copy), BASE + "-dev.57", "dev")
     github.releases = [dev(BASE + "-dev.57")]
     assert updater.check(update_channel="dev") is None
+    tick += updater.RELEASE_TTL + 1
     github.releases = [dev(BASE + "-dev.58"), dev(BASE + "-dev.57")]
     newer = updater.check(update_channel="dev")
     assert newer is not None and newer["version"] == BASE + "-dev.58"
 
 
-def test_back_on_master_a_dev_build_waits_for_a_newer_stable_release(github: GitHub, copy: Path) -> None:
+def test_back_on_master_a_dev_build_waits_for_a_newer_stable_release(
+        github: GitHub, copy: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    tick = 100.0
+    monkeypatch.setattr(updater.time, "monotonic", lambda: tick)
     updater.write_build(str(copy), BASE + "-dev.57", "dev")
     github.latest = stable(BASE)                           # the release this dev build came after
     assert updater.check(update_channel="master") is None
+    tick += updater.RELEASE_TTL + 1
     major, minor = updater.version_tuple(BASE)[:2]
     github.latest = stable("%d.%d.0" % (major, minor + 1))
     newer = updater.check(update_channel="master")
