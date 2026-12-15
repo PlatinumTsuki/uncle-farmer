@@ -1349,8 +1349,7 @@ def _outside(b: Bot, cfg: dict[str, Any], skill: str, rank: int | None, level: i
         if went:
             continue
         try:
-            beasts.off(b)
-            why = gather_here(b, cfg, skill, p, end_at)
+            why = _gather_at_destination(b, cfg, skill, p, end_at, notes)
         except Respawned:
             why = "left"
         if why == "refused":
@@ -1378,8 +1377,20 @@ def _outside(b: Bot, cfg: dict[str, Any], skill: str, rank: int | None, level: i
                     continue
             notes.append(_("the bag is full"))
             return why
-        notes.append(_("gathered at {place}", place=p["label"]))
         return why
+
+
+def _gather_at_destination(b: Bot, cfg: dict[str, Any], skill: str, place: dict[str, Any],
+                          end_at: float | None, notes: list[str]) -> str:
+    """Start after travel if there is time left and report gathering only after a cast."""
+    if end_at is not None and b.clock.time() >= end_at:
+        return "time"
+    before_casts = getattr(b, "gather_casts", 0)
+    beasts.off(b)
+    why = gather_here(b, cfg, skill, place, end_at)
+    if why in ("time", "vitality", "kept") and getattr(b, "gather_casts", 0) > before_casts:
+        notes.append(_("gathered at {place}", place=place["label"]))
+    return why
 
 
 def _go_to(b: Bot, p: dict[str, Any]) -> str:
