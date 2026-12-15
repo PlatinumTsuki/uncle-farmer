@@ -205,6 +205,51 @@ def test_a_direct_choice_waits_past_the_close_for_the_servers_confirm(monkeypatc
     assert b.dialog()["top"]["sig"] == 2           # the caller's next reading sees the confirm
 
 
+@pytest.mark.parametrize("keys", [False, True], ids=["direct", "keys"])
+@pytest.mark.parametrize("latencies_ms", [
+    (16,) * 3, (75,) * 3, (180,) * 3, (350,) * 3, (489,) * 3,
+    (489, 16, 273, 401, 38, 190, 489, 488, 47), (978,),
+], ids=["16ms", "75ms", "180ms", "350ms", "489ms", "fluctuating", "two-489ms-phases"])
+@pytest.mark.parametrize("observations", ["close", "missed-close", "duplicate-parent", "empty-successor"])
+def test_choice_waits_for_the_next_menu_across_latency(
+    monkeypatch: pytest.MonkeyPatch, keys: bool, latencies_ms: tuple[int, ...], observations: str,
+) -> None:
+    first = {"sig": 1, **menu([entry("Alpha")])}
+    parent = {"ok": True, "open": 1, "top": {"sig": 7, **menu([entry("Parent")])}}
+    closed = {"ok": True, "open": 0, "top": None}
+    b = TimelineBot(first, [], open_before=2)
+
+    def key(k: str, ms: int = 60) -> None:
+        b.keys.append(k)
+        b.chosen_at = b.test_clock.now
+
+    b.key = key
+    for latency_ms in latencies_ms:
+        latency = latency_ms / 1000
+        confirm = {"ok": True, "open": 2, "top": {"sig": 2, **menu([entry("Confirm")])}}
+        if observations == "close":
+            timeline = [(0.0, closed), (latency, confirm)]
+        elif observations == "missed-close":
+            timeline = [(0.0, {"ok": True, "open": 2, "top": first}), (latency, confirm)]
+        elif observations == "duplicate-parent":
+            timeline = [(0.0, parent), (latency / 2, parent), (latency, confirm)]
+        else:
+            empty = {"ok": True, "open": 2, "top": {"sig": 3, "row": 0, "col": 0, "rows": [[None]]}}
+            timeline = [(0.0, closed), (latency / 2, empty), (latency, confirm)]
+        b.chosen_at = None
+        b.keys.clear()
+        b.timeline = timeline
+        if keys:
+            started = b.test_clock.now
+            assert b.choose(r"^Alpha$", keys=True) is not None
+            took = b.test_clock.now - started
+            assert b.keys == ["enter"]
+        else:
+            took = chose_directly(b, monkeypatch)
+        assert latency <= took < latency + 0.051
+        assert b.dialog() == confirm
+
+
 def test_a_direct_choice_that_only_closes_keeps_the_full_pause(monkeypatch: pytest.MonkeyPatch) -> None:
     b = TimelineBot({"sig": 1, **menu([entry("Alpha")])}, [(0.0, {"ok": True, "open": 0, "top": None})])
     assert chose_directly(b, monkeypatch) >= 0.4
@@ -225,8 +270,89 @@ def test_a_menu_replaced_in_place_ends_the_wait(monkeypatch: pytest.MonkeyPatch)
 def test_a_direct_choice_waits_only_until_the_quantity_box_opens(monkeypatch: pytest.MonkeyPatch) -> None:
     top = {"sig": 1, **menu([entry("Alpha")])}
     b = TimelineBot(top, [(0.0, {"ok": True, "open": 1, "top": top})])   # the menu stays, a box opens over it
-    b.a = JsonOnly(lambda line: {"ok": True, "open": True} if line == "input" else {})
+    b.a = JsonOnly(lambda line: {"ok": True, "open": b.chosen_at is not None} if line == "input" else {})
     assert chose_directly(b, monkeypatch) == 0.0
+
+
+def test_open_input_prevents_choice() -> None:
+    b = DlgBot(top=menu([entry("Alpha")]))
+    b.a = JsonOnly(lambda line: {"ok": True, "open": True})
+    assert b.choose(r"^Alpha$") is None
+    assert b.keys == [] and b.closed == 0
+
+
+def test_identical_content_can_come_from_a_new_menu_instance(monkeypatch: pytest.MonkeyPatch) -> None:
+    top = {"instance": 10, "sig": 1, **menu([entry("Alpha")])}
+    next_menu = {"ok": True, "open": 1, "top": dict(top, instance=11)}
+    b = TimelineBot(top, [(0.489, next_menu)])
+    assert 0.489 <= chose_directly(b, monkeypatch) < 0.54
+    assert b.dialog() == next_menu
+
+
+def test_row_update_in_original_instance_is_not_a_successor(monkeypatch: pytest.MonkeyPatch) -> None:
+    top = {"instance": 10, "sig": 1, **menu([entry("Alpha")])}
+    updated = {"instance": 10, "sig": 2, **menu([entry("Alpha")], [entry("Another item")])}
+    confirm = {"ok": True, "open": 1, "top": {"instance": 11, **menu([entry("Confirm")])}}
+    b = TimelineBot(top, [(0.016, {"ok": True, "open": 1, "top": updated}), (0.489, confirm)])
+    assert 0.489 <= chose_directly(b, monkeypatch) < 0.54
+    assert b.dialog() == confirm
+
+
+def test_choose_waits_for_rows_in_an_open_placeholder() -> None:
+    empty = {"ok": True, "open": 1, "top": {"instance": 1, **menu([])}}
+    ready: dict[str, Any] = {"ok": True, "open": 1, "top": {"instance": 1, **menu([entry("Alpha")])}}
+    b = TimelineBot(ready["top"], [(0.0, empty), (0.489, ready)])
+    b.chosen_at = b.test_clock.now
+    assert b.choose(r"^Alpha$", keys=True) is not None
+    assert b.keys == ["enter"] and b.closed == 0
+
+
+def test_choose_waits_for_the_requested_row_in_a_partially_populated_menu() -> None:
+    opening = {"ok": True, "open": 1, "top": {"instance": 1, **menu([entry("Loading")])}}
+    ready: dict[str, Any] = {"ok": True, "open": 1, "top": {"instance": 1, **menu([entry("Alpha")])}}
+    b = TimelineBot(ready["top"], [(0.0, opening), (0.978, ready)])
+    b.chosen_at = b.test_clock.now
+    assert b.choose(r"^Alpha$", keys=True) is not None
+    assert b.keys == ["enter"] and b.closed == 0
+
+
+def test_cursor_waits_for_a_delayed_key_move() -> None:
+    start = menu([entry("Alpha")], [entry("Beta")])
+    moved = {"ok": True, "open": 1, "top": dict(start, row=1)}
+    b = TimelineBot(start, [(0.0, {"ok": True, "open": 1, "top": start}), (0.489, moved)])
+
+    def key(k: str, ms: int = 60) -> None:
+        b.keys.append(k)
+        if k == "s":
+            b.chosen_at = b.test_clock.now
+
+    b.key = key
+    assert b.choose(r"^Beta$", keys=True) is not None
+    assert b.keys == ["s", "enter"]
+
+
+def test_cursor_does_not_enter_or_close_a_replacement_menu() -> None:
+    start = menu([entry("Alpha")], [entry("Beta")])
+    other = {"ok": True, "open": 1, "top": menu([entry("Other")], [entry("Delete")])}
+    b = TimelineBot(start, [(0.0, other)])
+
+    def key(k: str, ms: int = 60) -> None:
+        b.keys.append(k)
+        b.chosen_at = b.test_clock.now
+
+    b.key = key
+    assert b.choose(r"^Beta$", keys=True) is None
+    assert b.keys == ["s"] and b.closed == 0
+    assert b.dialog() == other
+
+
+def test_legacy_agent_does_not_follow_a_late_match_into_another_menu() -> None:
+    original: dict[str, Any] = {"ok": True, "open": 1, "top": menu([entry("Other")])}
+    replacement = {"ok": True, "open": 1, "top": menu([entry("Alpha")])}
+    b = TimelineBot(original["top"], [(0.0, original), (0.016, replacement)])
+    b.chosen_at = b.test_clock.now
+    assert b.choose(r"^Alpha$", keys=True) is None
+    assert b.keys == []
 
 
 def test_choose_no_match_closes_and_says_so() -> None:

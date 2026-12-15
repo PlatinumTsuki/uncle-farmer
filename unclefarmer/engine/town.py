@@ -282,11 +282,11 @@ def wait_input(b: Bot, want_open: bool = True, seconds: float = 3.0) -> bool:
     return False
 
 
-def wait_menu_change(b: Bot, before: dict[str, Any] | None) -> None:
+def wait_menu_change(b: Bot, before: dict[str, Any] | None, depth: int) -> None:
     """Use the state-aware wait when the bot has it, preserving the established fallback otherwise."""
     waiter = getattr(b, "wait_menu_change", None)
     if callable(waiter):
-        waiter(before)
+        waiter(before, depth=depth)
     else:
         b.sleep(0.4)
 
@@ -336,7 +336,9 @@ def type_number(b: Bot, n: int) -> bool:
     """Answer the game's "how many?" box. True once it has taken the number."""
     if not wait_input(b, True):
         return False
-    before_menu = b.dialog().get("top")
+    before = b.dialog()
+    before_menu = before.get("top")
+    depth = max(1, int(before.get("open") or 0))
     if int(getattr(b, "agent_version", 0) or 0) >= NUMBER_AGENT:
         answer = b.a.send("number %d" % int(n))
         if not answer.startswith("entered"):
@@ -345,7 +347,7 @@ def type_number(b: Bot, n: int) -> bool:
         if not wait_input(b, False):
             b.log(_("the game didn't take the number"), speak=True)
             return False
-        wait_menu_change(b, before_menu)
+        wait_menu_change(b, before_menu, depth)
         return True
     b.a.send("typeclear")
     r = b.a.send("type %d" % int(n))
@@ -357,10 +359,10 @@ def type_number(b: Bot, n: int) -> bool:
     if not wait_input(b, False):
         b.log(_("the game didn't take the number"), speak=True)
         return False
-    wait_menu_change(b, before_menu)
+    wait_menu_change(b, before_menu, depth)
     # some menus ask "are you sure?" after the number
     d = b.dialog()
-    if d["open"] and d.get("top") and b.find_entry(d["top"], CONFIRM) is not None:
+    if d["open"] >= depth and d.get("top") and b.find_entry(d["top"], CONFIRM) is not None:
         b.choose(CONFIRM)
     return True
 
@@ -385,8 +387,7 @@ def open_section(b: Bot, pattern: str, keys: bool = False) -> bool:
             return False
         after = b.wait_menu_change(before, seconds=3.0, depth=depth)
         top: dict[str, Any] = after.get("top") or {}
-        return bool(int(after.get("open") or 0) >= depth and top
-                    and (top.get("sig") != before.get("sig") or top.get("rows") != before.get("rows")))
+        return menus.successor(before, top, int(after.get("open") or 0), depth)
     return False
 
 

@@ -121,6 +121,7 @@ final class Dialogs {
             Method choose = chooseMethod(world.getClass(), win.getClass());
             if (choose == null) return "error: the game's choose method wasn't found";
             synchronized (world) {
+                if (TextInput.open()) return "refused: a text input is open";
                 List<Object> open = copy(list(world, W_DIALOGS));
                 if (open.isEmpty()) return "refused: no menu is open";
                 Object y = open.get(open.size() - 1);
@@ -348,18 +349,22 @@ final class Dialogs {
     /** `choose <row> <col> <sig>`: choose the entry at row, col of the open menu, which must still
      * be the one read with that signature (`dialog` "sig"), or refuse with the reason and touch
      * nothing. As Enter on that entry, with no walk to it a key at a time. */
-    static String choose(int row, int col, int sig) {
+    static String choose(int row, int col, int sig, Integer instance) {
         try {
             Object world = Memory.world();
             loader = world.getClass().getClassLoader();
             java.awt.Frame win = Memory.window();
-            if (win == null) return "error: no game window";
+            if (win == null) return "refused: no game window";
             Method enter = chooseMethod(world.getClass(), win.getClass());
-            if (enter == null) return "error: the game's choose method wasn't found";
+            if (enter == null) return "refused: the game's choose method wasn't found";
             synchronized (world) {
+                if (TextInput.open()) return "refused: a text input is open";
                 List<Object> open = copy(list(world, W_DIALOGS));
                 if (open.isEmpty()) return "refused: no menu is open";
                 Object y = open.get(open.size() - 1);
+                if (instance != null && instance.intValue() != System.identityHashCode(y)) {
+                    return "refused: the menu changed since it was read";
+                }
                 try {
                     Menus.chosen(model(y, false), row, col, sig);
                 } catch (Menus.Refused r) {
@@ -546,6 +551,7 @@ final class Dialogs {
         sb.append(",\"service\":").append(intField(y, D_SERVICE));
         sb.append(",\"row\":").append(intField(y, D_ROW));
         sb.append(",\"col\":").append(intField(y, D_COL));
+        sb.append(",\"instance\":").append(System.identityHashCode(y));
         sb.append(",\"sig\":").append(Menus.signature(model(y, false)));
         sb.append(",\"rows\":[");
         List<Object> rows = copy(list(y, D_ROWS));

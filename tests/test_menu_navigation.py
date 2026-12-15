@@ -20,6 +20,7 @@ from unclefarmer.engine import menus, town
 from conftest import as_bot, returning
 from test_dialogs import DlgBot, entry, menu
 from test_menu_index import PHILLIPS, PretendShop, ShopBot, nowhere_to_walk, sell
+from unclefarmer.engine.botparts.base import Stopped
 
 __all__ = ["nowhere_to_walk"]      # its fixture: no walking to the shop
 
@@ -44,9 +45,9 @@ class Agent:
             return "ok"
         if self.refuse:
             return "refused: " + self.refuse
-        _v, row, col, sig = line.split()
+        _v, row, col, sig, *instance = line.split()
         top = self.bot.top
-        if top is None or int(sig) != top.get("sig"):
+        if top is None or int(sig) != top.get("sig") or (instance and int(instance[0]) != top.get("instance")):
             return "refused: the menu changed since it was read"
         self.bot.top = dict(top, row=int(row), col=int(col))
         self.bot.open = False                     # chosen: the game's answer replaces the menu
@@ -82,6 +83,20 @@ class WrapBot(DlgBot):
         step = 1 if k == "s" else -1
         self.top["row"] = (self.top["row"] + (-step if self.invert else step)) % len(self.top["rows"])
         self.top["col"] = 0
+
+
+def test_direct_choice_sends_instance_when_the_agent_provides_it() -> None:
+    b = WrapBot({"instance": 10, **menu([entry("Alpha")])}, version=87)
+    assert b.choose(r"^Alpha$") is not None
+    assert b.agent.sent == [f"choose 0 0 {SIG} 10"]
+
+
+def test_direct_choice_with_an_ambiguous_error_is_never_replayed(monkeypatch: pytest.MonkeyPatch) -> None:
+    b = WrapBot(menu([entry("Alpha")]))
+    monkeypatch.setattr(b.agent, "send", returning("error: java.lang.reflect.InvocationTargetException"))
+    with pytest.raises(Stopped, match="menu choice could not be confirmed"):
+        b.choose(r"^Alpha$")
+    assert b.keys == [] and b.closed == 0
 
 
 def thirty() -> dict[str, Any]:

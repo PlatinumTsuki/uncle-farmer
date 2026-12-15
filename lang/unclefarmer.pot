@@ -10151,6 +10151,9 @@ msgstr ""
 msgid "the game's keys can't be used: {why}"
 msgstr ""
 
+msgid "the game's menu choice could not be confirmed ({why})"
+msgstr ""
+
 msgid "the game's own speech is off while the bot runs"
 msgstr ""
 

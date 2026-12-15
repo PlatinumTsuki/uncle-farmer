@@ -721,6 +721,18 @@ def test_type_number_game_refuses_the_number(monkeypatch: pytest.MonkeyPatch) ->
     assert town.type_number(as_bot(b), 5) is False
 
 
+def test_nested_quantity_box_does_not_confirm_parent(monkeypatch: pytest.MonkeyPatch) -> None:
+    b = TownBot()
+    monkeypatch.setattr(town, "wait_input", stand_in(town.wait_input, returning(True)))
+    screens = iter([{"open": 2, "top": menu(opt("Amount"))}, {"open": 1, "top": menu(opt("yes"))}])
+    b.dialog = lambda: next(screens)
+    depths: list[int] = []
+    b.wait_menu_change = lambda before, seconds=3.0, depth=1: depths.append(depth) or {}
+    assert town.type_number(as_bot(b), 5)
+    assert depths == [2]
+    assert b.choices == []
+
+
 def test_type_number_says_so_when_the_box_never_closes(monkeypatch: pytest.MonkeyPatch) -> None:
     b = TownBot()
     answers = iter([True, False])
@@ -765,6 +777,15 @@ def test_open_section_without_a_dialog() -> None:
     b = TownBot()
     b.dialog = lambda: {"open": 0, "top": None}
     assert town.open_section(as_bot(b), "x") is False
+
+
+def test_open_section_recognizes_same_content_in_another_dialog() -> None:
+    b = TownBot()
+    section = menu(opt("item storage"))
+    b.dialog = lambda: {"open": 1, "top": dict(section, instance=1)}
+    b.choose = lambda pattern: {"text": "entry"}
+    b.wait_menu_change = lambda before, seconds=3.0, depth=1: {"open": 1, "top": dict(section, instance=2)}
+    assert town.open_section(as_bot(b), "item storage")
 
 
 @pytest.mark.parametrize("returned_depth", [0, 1])

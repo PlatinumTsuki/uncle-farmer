@@ -36,7 +36,7 @@ from .. import jsonio as json
 from ..clock import clock_for
 from ..errors import carry_on
 from ..i18n import _
-from .botparts.base import STOPPING
+from .botparts.base import STOPPING, Stopped
 
 if TYPE_CHECKING:
     from .bot import Bot
@@ -51,6 +51,27 @@ SHARD_MARKET = "shard_market"
 SHARD_TRADE = "shard_trade"
 POTION_SHOP = "potion_shop"
 Item = dict[str, Any]           # one row of `menu`: row, col, id, name, price (and action in shard_trade)
+
+
+def has_entries(top: dict[str, Any]) -> bool:
+    rows: list[list[dict[str, Any] | None]] = top.get("rows") or []
+    return any(any(row) for row in rows)
+
+
+def same_menu(before: dict[str, Any], after: dict[str, Any]) -> bool:
+    """Compare dialog identity and content without the cursor position."""
+    return all(before.get(key) == after.get(key) for key in ("instance", "kind", "npc", "service", "sig", "rows"))
+
+
+def successor(before: dict[str, Any], top: dict[str, Any], depth: int, previous_depth: int) -> bool:
+    """A populated replacement or child. Editing rows in the original dialog is not a replacement."""
+    if depth < previous_depth or not has_entries(top):
+        return False
+    if depth > previous_depth:
+        return True
+    if before.get("instance") is not None and top.get("instance") is not None:
+        return top["instance"] != before["instance"]
+    return not same_menu(before, top)
 
 
 def can_pick(b: Bot) -> bool:
@@ -183,13 +204,19 @@ def market_item_ids(b: Bot, names: list[str]) -> list[int] | None:
     return out
 
 
-def _pick_by_id(b: Bot, layout: str, item_id: int, action: str | None, wait: float) -> str:
+def _pick_by_id(b: Bot, layout: str, item_id: int, action: str | None, wait: float, settle: bool) -> str:
     """`pick` by the id, without reading the menu first; while the menu hasn't come up yet (the
     server answers a choice a moment later), again until wait runs out. The agent's answer."""
     end = clock_for(b).time() + wait
     cmd = "pick %s %d" % (layout, item_id) + (" " + action if action else "")
     while True:
+        before = b.dialog() if settle else None
         answer = b.a.send(cmd)
+        if answer.startswith("picked "):
+            if before is not None:
+                b.wait_menu_change(before.get("top"), depth=max(1, int(before.get("open") or 0)), accept_input=True)
+            return answer
+        _require_safe_refusal(answer)
         if not answer.startswith(WAITING) or clock_for(b).time() >= end:
             return answer
         b.sleep(MENU_POLL)
@@ -220,12 +247,10 @@ def pick(b: Bot, layout: str, name: str | None = None, item_id: int | None = Non
     ids = known_ids(b)
     known = item_id if item_id is not None else ids.get(_key(layout, name)) if name else None
     if known is not None:
-        answer = _pick_by_id(b, layout, known, action, wait)
+        answer = _pick_by_id(b, layout, known, action, wait, settle)
         if answer.startswith("picked "):
             it = _picked(answer, known, name, action)
             b.log(_("choosing \"{entry}\"", entry=it.get("name") or known))
-            if settle:
-                b.sleep(0.4)          # as after Enter: the game's answer comes a moment later
             return it
         if item_id is not None:
             _fell_back(b, layout, answer, then_text)
@@ -235,18 +260,21 @@ def pick(b: Bot, layout: str, name: str | None = None, item_id: int | None = Non
     if it is None:
         _fell_back(b, layout, why_not(b, layout), then_text)
         return None
-    cmd = "pick %s %d" % (layout, int(it["id"])) + (" " + action if action else "")
-    answer = b.a.send(cmd)
+    answer = _pick_by_id(b, layout, int(it["id"]), action, wait=0.0, settle=settle)
     if not answer.startswith("picked "):
         _fell_back(b, layout, answer, then_text)
         return None
     b.log(_("choosing \"{entry}\"", entry=it.get("name") or it["id"]))
-    if settle:
-        b.sleep(0.4)              # as after Enter: the game's answer comes a moment later
     return it
 
 
 # ---------------------------------------------------------------- any menu, by row and column
+def _require_safe_refusal(answer: str) -> None:
+    if not answer.startswith(("refused:", "unknown command", "error: no game window",
+                              "error: the game's choose method wasn't found")):
+        raise Stopped(_("the game's menu choice could not be confirmed ({why})", why=answer), final=True)
+
+
 def choose_at(b: Bot, top: dict[str, Any], row: int, col: int) -> bool:
     """Choose the entry at row, col of the menu `top` was read from, as Enter on it does, without
     the keys. False when it can't be done that way (an agent before 55, which gives no "sig"; the
@@ -255,10 +283,15 @@ def choose_at(b: Bot, top: dict[str, Any], row: int, col: int) -> bool:
     sig = top.get("sig")
     if not isinstance(sig, int) or isinstance(sig, bool) or int(getattr(b, "agent_version", 0) or 0) < CHOOSE_AGENT:
         return False
-    answer = b.a.send("choose %d %d %d" % (row, col, sig))
+    command = "choose %d %d %d" % (row, col, sig)
+    instance = top.get("instance")
+    if isinstance(instance, int) and not isinstance(instance, bool):
+        command += " %d" % instance
+    answer = b.a.send(command)
     if answer.startswith("chosen "):
         b.__dict__["last_choice"] = answer    # agent 78 adds what the game's Enter said: a note
         return True
+    _require_safe_refusal(answer)
     told: set[str] = b.__dict__.setdefault("menu_fallbacks", set())
     if "choose" not in told:
         told.add("choose")
