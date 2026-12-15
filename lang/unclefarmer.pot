@@ -7322,6 +7322,9 @@ msgid ""
 "couldn't read the bag before farming: only the items you chose a rule for are sold, stored or thrown away this run"
 msgstr ""
 
+msgid "couldn't read the character level for Gathering"
+msgstr ""
+
 msgid ""
 "couldn't read the equipment in the bag before farming: none of it is thrown away for now"
 msgstr ""
