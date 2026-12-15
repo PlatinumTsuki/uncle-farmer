@@ -777,6 +777,23 @@ def test_outside_a_full_bag_is_sold_and_it_comes_back(market: None, monkeypatch:
     assert g.bag["Milkfish"] == 0 and g.bag["Arnebia"] == 50000 + 12 * 670
 
 
+def test_outside_does_not_report_catch_when_time_expires_before_first_cast(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    g = Game(map_id=1041, catches_on=False)
+    travel_to = g.travel
+
+    def arrive_just_before_deadline(mid: int, cell: tuple[float, float] | None = None) -> None:
+        g.sleep(59.9)
+        travel_to(mid, cell)
+
+    monkeypatch.setattr(g, "travel", arrive_just_before_deadline)
+    cfg = dict(gathering.DEFAULTS, gang=False, known_places=False, sell=False, minutes=1,
+               places=[own(name="north bank")])
+    notes = gathering.run(as_bot(g), cfg)
+    assert g.starts == 1 and not g.casts
+    assert notes == ["1 minutes are up"]
+
+
 def test_after_gathering_the_way_home_has_no_fights(market: None, monkeypatch: pytest.MonkeyPatch) -> None:
     """The bag-full trip to the buyer and back is part of gathering (fights as ever); the last
     trip to the buyer, after gathering ended, goes as the walking assistant does."""

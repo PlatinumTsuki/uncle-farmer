@@ -14,12 +14,13 @@ from __future__ import annotations
 from typing import Any, cast
 
 import pytest
-from conftest import Clock, stand_in
+from conftest import Clock, as_bot, stand_in
 
+from test_gathering import Game, own
 from test_travel_part import Bot, entry
 from unclefarmer import atlas
 from unclefarmer import travel as travel_mod
-from unclefarmer.engine import beasts
+from unclefarmer.engine import beasts, gathering
 from unclefarmer.engine.botparts.base import Stopped
 
 FROM, HALL, DEST, OTHER = 1061, 1069, 1041, 5121   # Fertile Wilds -> its flight hall -> central plains
@@ -173,6 +174,48 @@ def test_a_late_transition_is_still_waited_for(clock: Clock, planner: list[tuple
     sky = Sky(clock, flight=150.0)
     b = fly(clock, sky, planner)
     assert b.on_hall == [] and planner[-1] == (DEST, LAND_AT)
+
+
+@pytest.mark.parametrize("flight, lands, minutes, caught", [
+    (25.0, DEST, 1, True), (150.0, DEST, 0, True), (75.0, DEST, 1, False), (25.0, None, 1, False),
+], ids=["arrives-in-time", "long-flight-without-limit", "limit-expires-in-flight", "never-arrives"])
+def test_gathering_from_white_sand_by_airship(
+        clock: Clock, planner: list[tuple[int, tuple[float, float]]], monkeypatch: pytest.MonkeyPatch,
+        flight: float, lands: int | None, minutes: int, caught: bool) -> None:
+    sky = Sky(clock, flight=flight, lands=lands)
+    b = Flyer(clock, sky)
+    b.dialog_value = {"open": 0, "top": None}
+    g = Game(map_id=FROM, vitality=2)
+    gathering_travel = g.travel
+    fishing_cell = (123, 229)  # a recorded Central Plains fishing spot
+
+    def travel(mid: int, cell: tuple[float, float] | None = None) -> None:
+        started = clock.time()
+        assert g.starts == 0
+        assert not any("gathering finished" in line for line in g.lines)
+        try:
+            b.travel(mid, cell)
+        finally:
+            g.sleep(clock.time() - started)
+        assert b.map_id() == mid
+        assert b.walked[-1] == fishing_cell
+        gathering_travel(mid, cell)
+
+    monkeypatch.setattr(g, "travel", travel)
+    cfg = dict(gathering.DEFAULTS, gang=False, known_places=False, sell=False, minutes=minutes,
+               places=[own(map=DEST, x=fishing_cell[0], y=fishing_cell[1], name="Capital fishing spot")])
+    notes = gathering.run(as_bot(g), cfg)
+
+    assert sky.boarded_at is not None and b.on_hall == []
+    assert all(mid != HALL for mid, _cell in planner)
+    assert bool(g.casts) is caught
+    assert g.bag.get("Milkfish", 0) == (4 if caught else 0)
+    assert g.starts == int(caught)
+    assert ("gathered at Capital fishing spot" in notes) is caught
+    if lands is None:
+        assert any("couldn't get to Capital fishing spot" in line for line in g.lines)
+    elif not caught:
+        assert "1 minutes are up" in notes
 
 
 def test_a_ride_that_never_moves_us_on_stops_without_walking_or_claiming_arrival(
