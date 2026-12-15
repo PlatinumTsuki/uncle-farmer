@@ -365,9 +365,12 @@ def bag_full(b: Bot, at: float | None = None) -> bool:
     return got is not None and 100.0 * got[0] / got[1] >= limit
 
 
-def vitality(b: Bot, force: bool = False) -> float | None:
-    """The Vitality left, from the character sheet (agent 50: "Vitality 44.7"); None when unknown."""
-    v = (b.refresh_sheet(force=force) or {}).get("vitality")
+def vitality(b: Bot, force: bool = False, *, max_age: int | None = None) -> float | None:
+    """Vitality left from the character sheet, or None if unknown or older than max_age seconds."""
+    sheet = b.refresh_sheet(force=force) or {}
+    if max_age is not None and sheet.get("age", 0) > max_age:
+        return None
+    v = sheet.get("vitality")
     return float(v) if v is not None and v >= 0 else None
 
 

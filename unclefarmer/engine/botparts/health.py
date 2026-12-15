@@ -543,13 +543,16 @@ class HealthMixin(Parts):
         except Exception:      # an old fake link, or the game closing: the key is the way
             return False
         if reply == "error: too soon":
-            return self.me().get("sheet")
-        if reply != "asked":
+            if not force:
+                return self.me().get("sheet")
+            # Another request is still in flight. A forced read can wait for that reply.
+        elif reply != "asked":
             if "id isn't known" not in reply:
                 self.agent_sheet = False
                 self.log(_("the character sheet is read with the key again: {why}", why=reply))
             return False
-        self.last_sheet = now
+        else:
+            self.last_sheet = now
         if not force:
             return self.me().get("sheet")
         sheet = None
