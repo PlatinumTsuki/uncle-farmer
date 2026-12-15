@@ -44,6 +44,7 @@ from .. import atlas, daily, jsonio as json, paths, travel
 from ..i18n import N_, _
 from . import beasts, chores, crafting, pets, town
 from .bot import Bot, CONFIRM, Respawned, Stopped
+from .botparts.health import SHEET_WAIT
 
 SKILLS: dict[str, dict[str, str]] = {
     "Fishing": {"kind": "fish", "entrance": "Lake Entrance"},
@@ -176,6 +177,22 @@ def read_skill(b: Bot) -> tuple[str | None, int | None]:
     return skill_of(sk if json.is_object(sk) and "error" not in sk else {})
 
 
+def read_level(b: Bot) -> int | None:
+    """Get a current sheet before ranking places, including a request already in flight."""
+    sheet = b.refresh_sheet(force=True)
+    end = b.clock.time() + SHEET_WAIT
+    while True:
+        if sheet:
+            level = sheet.get("level", 0)
+            if level > 0 and sheet.get("age", 0) <= 3:
+                return int(level)
+        if b.clock.time() >= end:
+            b.log(_("couldn't read the character level for Gathering"), speak=True)
+            return None
+        b.sleep(0.1)
+        sheet = b.me().get("sheet")
+
+
 # ---------------------------------------------------------------------------------------- places
 def place_key(p: dict[str, Any]) -> str:
     return "%s:%d:%d,%d" % (p["skill"], int(p["map"]), int(p["x"]), int(p["y"]))
@@ -238,7 +255,7 @@ def usable(p: dict[str, Any], level: int | None, rank: int | None, cfg: dict[str
     if refused is not None and (rank is None or rank <= int(refused)):
         return False
     lv = p.get("level")
-    return not (level and lv and lv > level + int(cfg.get("above", 5)))
+    return not lv or (level is not None and level > 0 and lv <= level + int(cfg.get("above", 5)))
 
 
 def choose(found: list[dict[str, Any]], level: int | None, rank: int | None,
@@ -250,8 +267,9 @@ def choose(found: list[dict[str, Any]], level: int | None, rank: int | None,
     want = (cfg.get("place") or "").strip().lower()
     if want:
         named = [p for p in found if p["label"].lower() == want]
-        if named:
-            return named[0] if usable(named[0], level, rank, cfg) or named[0]["source"] == "mine" else None
+        return next((p for p in named if usable(p, level, rank, cfg) or p["source"] == "mine"), None)
+    if not level and any(p.get("level") for p in found):
+        return None
     ok = [p for p in found if usable(p, level, rank, cfg)]
     if not ok:
         return None
@@ -1059,8 +1077,8 @@ def run(b: Bot, cfg: dict[str, Any], check_only: bool = False) -> list[str]:
     if skill is None:
         raise Stopped(_("this character has no gathering skill: learn Fishing, Mining or Collect Herbs "
                         "(one of them) from the gang's Guru Elder or Master Pepper"))
-    level = chores.char_level(b) or None
     if check_only:
+        level = read_level(b) if cfg.get("outside", True) else None
         notes = check(b, cfg, skill, rank, level)
         b.log(_("gathering check: {notes}", notes="; ".join(notes)), speak=True)
         return notes
@@ -1079,7 +1097,7 @@ def run(b: Bot, cfg: dict[str, Any], check_only: bool = False) -> list[str]:
         b.log(_("gathering finished: {notes}", notes="; ".join(notes)), speak=True)
         return notes
     if why not in ("vitality", "time", "full") and cfg.get("outside", True):
-        why = _outside(b, cfg, skill, rank, level, end_at, notes)
+        why = _outside(b, cfg, skill, rank, read_level(b), end_at, notes)
     # Gathering is over: the way home - to the buyer, then wherever the run ends (finish) - is
     # walked like the walking assistant's: no stopping to fight, even what attacks us, riding the
     # Swift beast past it; potions still keep us up. Fights before, while gathering, as ever.
