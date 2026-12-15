@@ -74,7 +74,9 @@ class UpdatesMixin(FrameParts):
         self.SetStatusText("")
         dev = updater.channel(self.s.get("update_channel")) == "dev"
         mine = updater.installed_version()
-        if err is not None:
+        if isinstance(err, updater.RateLimited):
+            info(self, str(err))
+        elif err is not None:
             error(self, _("Couldn't reach GitHub to look for updates: {why}", why=err))
         elif rel is None and not updater.REPO:
             info(self, _("Uncle Farmer {v} doesn't look for updates online. New versions come as a zip: "
