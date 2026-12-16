@@ -96,7 +96,8 @@ class EditingMixin(FrameParts):
 
     # ------------------------------------------------------------ editing
     def new_plan(self) -> None:
-        with PlanDialog(self, dict(plans.PLAN_DEFAULTS, spots=[], end={"how": "start"}), self.snapshot) as d:
+        with PlanDialog(self, dict(plans.PLAN_DEFAULTS, spots=[], end={"how": "start"}),
+                        self.snapshot, self.selected_pid) as d:
             if d.ShowModal() == wx.ID_OK:
                 self.fill_runs(("plan", d.plan["name"]))
 
@@ -107,7 +108,7 @@ class EditingMixin(FrameParts):
             return
         p = plans.load(item[1])
         p["name"] = _("{name} copy", name=p["name"])
-        with PlanDialog(self, p, self.snapshot) as d:
+        with PlanDialog(self, p, self.snapshot, self.selected_pid) as d:
             d.original_name = ""
             if d.ShowModal() == wx.ID_OK:
                 self.fill_runs(("plan", d.plan["name"]))
@@ -124,7 +125,7 @@ class EditingMixin(FrameParts):
             self.new_plan()
             return
         if item[0] == "plan":
-            with PlanDialog(self, plans.load(item[1]), self.snapshot) as d:
+            with PlanDialog(self, plans.load(item[1]), self.snapshot, self.selected_pid) as d:
                 if d.ShowModal() == wx.ID_OK:
                     self.fill_runs(("plan", d.plan["name"]))
         else:

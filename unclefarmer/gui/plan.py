@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+import time
+from collections.abc import Callable, Sequence
 from typing import Any
 
 import wx
@@ -12,6 +13,7 @@ from .. import atlas, jsonio, settings, travel
 from ..engine import plan as plans
 from ..engine.script import check as check_script
 from ..i18n import _
+from ..link import AgentError, AgentLink
 from .common import (CONTROL_GAP, ContextAction, Dialog, Form, Reader, ask, buttons, enable_label, error, group, info, labeled,
                      modal, opens, ok_cancel, page, pick, popup_actions, save_file, show_text, standing, tabs)
 
@@ -19,6 +21,34 @@ PATROLS = ("random", "full", "quick", "short", "points")
 MOST_POINTS = 10
 CIRCLE_RADIUS = 30          # a new no-go circle's radius, until the player changes it
 NOT_SEEN = _("The game isn't readable. Is it running, with a character logged in?")
+
+
+def level_for_game(pid: int | None) -> int | None:
+    """Read the selected agent directly. None means no readable player, 0 means no current sheet."""
+    if pid is None:
+        return None
+    try:
+        with AgentLink(pid=pid, timeout=1) as link:
+            me = link.json("mem self")
+            if not jsonio.is_object(me) or not me.get("id"):
+                return None
+            level = travel.own_level(me)
+            if level:
+                return level
+            if link.send("ask sheet") not in ("asked", "error: too soon"):
+                return 0
+            end = time.monotonic() + 2.0
+            while time.monotonic() < end:
+                time.sleep(0.1)
+                current = link.json("mem self")
+                if not jsonio.is_object(current) or current.get("id") != me["id"]:
+                    return None
+                level = travel.own_level(current)
+                if level:
+                    return level
+            return 0
+    except (AgentError, OSError):
+        return None
 
 
 def patrol_names() -> list[str]:
@@ -49,11 +79,14 @@ class StepDialog(Dialog):
     """One farming spot: which map, how to move, what to fight, and - with several spots - how long
     before moving on."""
 
-    def __init__(self, parent: wx.Window, step: dict[str, Any], game: Reader) -> None:
+    def __init__(self, parent: wx.Window, step: dict[str, Any], game: Reader,
+                 game_pid: Callable[[], int | None] | None = None) -> None:
         super().__init__(parent, title=_("Farming spot"), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.step = dict(step)
         self.items: list[tuple[int, str, str]] = []
         self.game = game
+        self.game_pid = game_pid
+        self.filter_level = 0
         self.all_farming = atlas.farming_maps()
         root = wx.BoxSizer(wx.VERTICAL)
         nb = tabs(self)
@@ -119,19 +152,25 @@ class StepDialog(Dialog):
         self.enable_area()
         self.maps.SetFocus()
 
-    def my_level(self) -> int:
+    def my_level(self) -> int | None:
+        if self.game_pid is not None:
+            return level_for_game(self.game_pid())
         me: dict[str, Any] = (self.game() or {}).get("self") or {}
-        return int(me.get("level") or 0)
+        return travel.own_level(me) if me else None
 
     def on_for_level(self, _evt: wx.Event) -> None:
-        if self.for_level.GetValue() and not self.my_level():
-            self.for_level.SetValue(False)
-            error(self, NOT_SEEN)
-            return
+        if self.for_level.GetValue():
+            level = self.my_level()
+            if not level:
+                self.for_level.SetValue(False)
+                error(self, NOT_SEEN if level is None else
+                      _("Couldn't read the character's level. Open the character sheet in the game, then try again."))
+                return
+            self.filter_level = level
         self.fill()
 
     def shown(self) -> list[tuple[int, str, str]]:
-        level = self.my_level() if self.for_level.GetValue() else 0
+        level = self.filter_level if self.for_level.GetValue() else 0
         if level:
             items = atlas.maps_for_level(level)
         elif self.show_all.GetValue():
@@ -392,7 +431,8 @@ END_CHOICES = ("start", "place", "hearthstone", "safe", "here")
 class PlanDialog(Dialog):
     """A plan in three questions: where to farm, when to stop, where to end."""
 
-    def __init__(self, parent: wx.Window, plan: dict[str, Any], game: Reader) -> None:
+    def __init__(self, parent: wx.Window, plan: dict[str, Any], game: Reader,
+                 game_pid: Callable[[], int | None] | None = None) -> None:
         super().__init__(parent, title=_("Farming plan"), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.plan: dict[str, Any] = dict(plan)
         spots: list[dict[str, Any]] = plan.get("spots", [])
@@ -400,6 +440,7 @@ class PlanDialog(Dialog):
         self.plan["end"] = dict(plan.get("end") or {"how": "start"})
         self.original_name: str = plan.get("name", "")
         self.game = game
+        self.game_pid = game_pid
         p = self.plan
         root = wx.BoxSizer(wx.VERTICAL)
         nb = tabs(self)
@@ -599,7 +640,7 @@ class PlanDialog(Dialog):
         where: dict[str, Any] = snap.get("map") or {}
         mid: int | None = where.get("id")
         default = plans.new_step(mid if mid is not None and atlas.zones(mid) else None)
-        with StepDialog(self, default, self.game) as d:
+        with StepDialog(self, default, self.game, self.game_pid) as d:
             if d.ShowModal() == wx.ID_OK:
                 self.plan["spots"].append(d.step)
                 self.refresh(len(self.plan["spots"]) - 1)
@@ -609,7 +650,7 @@ class PlanDialog(Dialog):
         i = self.steps.GetSelection()
         if i < 0:
             return
-        with StepDialog(self, self.plan["spots"][i], self.game) as d:
+        with StepDialog(self, self.plan["spots"][i], self.game, self.game_pid) as d:
             if d.ShowModal() == wx.ID_OK:
                 self.plan["spots"][i] = d.step
                 self.refresh(i)
