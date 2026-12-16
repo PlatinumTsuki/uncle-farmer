@@ -52,8 +52,13 @@ APP_DEFAULTS: dict[str, Any] = {
 # character can make the bot act on facts that are not true there.
 PROFILE_EXPORT_FORMAT = "unclefarmer-character-settings"
 PROFILE_EXPORT_VERSION = 1
+_PROFILE_ID_KEY = "_unclefarmer_character_identity"
+# Also character-specific: the id of the daily schedule the Autopilot window made (it belongs to the
+# character it was made for, and to this PC's schedules.json) and the identity inside the file (the
+# destination's own, or none for an old name-only profile: a copy of the source's listed it twice).
 CHARACTER_SPECIFIC_PROFILE_KEYS = frozenset(("scan", "hearth_home", "login_email",
-                                             "gathering_areas", "gathering_refused"))   # (engine/gathering.py)
+                                             "gathering_areas", "gathering_refused",    # (engine/gathering.py)
+                                             "autopilot_schedule", _PROFILE_ID_KEY))
 
 # One per character. Everything the bot needs to know about how YOU play.
 LEVEL_KEEP_MOST = 2_000_000_000   # experience: the most "Stop before the next level" and keep_level take
@@ -80,6 +85,7 @@ PROFILE_DEFAULTS: dict[str, Any] = {
     # the one pointing at the monster it chose, then checks the game selected that monster.
     "target_keys": {"west": "k", "north": "o", "south": "l", "east": ";"},
     "attack_keys": ["j", "y", ".", "h"],
+    "keys_by_hand": [],       # the key settings (move_keys, sheet_key, attack_keys...) the player typed: a scan leaves them
     "attack_gap": 0.35,
     "attack_range": "auto",   # "auto": the base attack's range from the skill texts, less 2 (a number: fixed)
     "attack_style": "auto",   # "auto": melee classes walk to the enemy, ranged ones stand still; "follow"/"stationary"
@@ -341,6 +347,7 @@ class Profile(BaseModel):
     move_keys: dict[str, str] = PROFILE_DEFAULTS["move_keys"]
     target_keys: dict[str, str] = PROFILE_DEFAULTS["target_keys"]
     attack_keys: list[str] = PROFILE_DEFAULTS["attack_keys"]
+    keys_by_hand: list[str] = PROFILE_DEFAULTS["keys_by_hand"]
     attack_gap: float = PROFILE_DEFAULTS["attack_gap"]
     attack_range: Auto = PROFILE_DEFAULTS["attack_range"]
     attack_style: str = PROFILE_DEFAULTS["attack_style"]
@@ -553,6 +560,19 @@ class Saved(dict[str, Any]):
         self.active: set[str] = set()            # the keys it has set for now
 
 
+def working_copy(p: Mapping[str, Any]) -> dict[str, Any]:
+    """A copy of p to change and save, that still remembers what the file held when p was read: saving
+    it writes only what was changed in it (see Saved), where dict(p) would write every value it was
+    read with, over whatever was saved meanwhile."""
+    if not isinstance(p, Saved):
+        return dict(p)
+    mine = Saved(p)
+    mine.base = copy.deepcopy(p.base)
+    mine.held_back = copy.deepcopy(p.held_back)
+    mine.active = set(p.active)
+    return mine
+
+
 def set_not_saved(p: dict[str, Any], key: str, value: Any) -> None:
     """Set a value that a later save of p leaves alone: a run's own override (an old agent's keys
     off for this run), or a value already saved another way (update_app)."""
@@ -732,7 +752,6 @@ def update_app(changes: Mapping[str, Any]) -> dict[str, Any]:
 
 
 _PROFILE_ID_SEPARATOR = "\x1f"
-_PROFILE_ID_KEY = "_unclefarmer_character_identity"
 # What the bot learns lives next to the profiles (entrances, weights, teleports, landings, guards,
 # level tops): never a character, so never in the list of profiles.
 LEARNED_PREFIX = "_learned_"
@@ -776,8 +795,7 @@ def _server_profiles(name: str, entity_id: str) -> list[str]:
     found: list[str] = []
     for path in glob.glob(os.path.join(glob.escape(paths.PROFILES), pattern)):
         try:
-            with open(path, encoding="utf-8") as f:
-                data: object = json.load(f)
+            data: object = json.read(path)          # (utf-8-sig: a profile saved with Notepad starts with a byte order mark)
         except (OSError, ValueError):
             continue
         identity: object = data.get(_PROFILE_ID_KEY) if json.is_object(data) else None
@@ -930,8 +948,7 @@ def profiles() -> list[str]:
         path = os.path.join(paths.PROFILES, filename)
         data: object = None
         try:
-            with open(path, encoding="utf-8") as f:
-                data = json.load(f)
+            data = json.read(path)          # (utf-8-sig: a profile saved with Notepad starts with a byte order mark)
             identity: object = data.get(_PROFILE_ID_KEY) if json.is_object(data) else None
         except (OSError, ValueError):
             identity = None
@@ -1109,6 +1126,15 @@ def _upgrade_class_reach(p: dict[str, Any]) -> None:
         p["class_reach"] = True
 
 
+def _fill_empty_numbers(p: dict[str, Any]) -> None:
+    """A number the player emptied by hand in the file (null) is the default again: the windows and the
+    fight, the sheet and the bag reads all take these as numbers (the model lets null through for the
+    older profiles the steps above bring up to date)."""
+    for key in ("no_damage_timeout", "sheet_every", "bag_full_at"):
+        if p.get(key) is None:
+            p[key] = copy.deepcopy(PROFILE_DEFAULTS[key])
+
+
 UPGRADES: list[Callable[[dict[str, Any]], None]] = [
     _upgrade_choices, _upgrade_shard_lists, _upgrade_potions, _upgrade_pet_potions,
     # Before 2026-10-04 night the sheet was the only way to read MP and opened every minute (every
@@ -1129,6 +1155,7 @@ UPGRADES: list[Callable[[dict[str, Any]], None]] = [
     # a supply or a bag that needs a town is seen to by the farm loop itself anyway.
     _upgrade_once("skip_before_ticked", "skip_before_on_farm", (False, None), True),
     _upgrade_low_hp,
+    _fill_empty_numbers,
 ]
 
 
@@ -1202,7 +1229,9 @@ def read_profile_export(path: str) -> tuple[str, dict[str, Any]]:
         # A plain profile must actually contain at least one recognised profile choice.  Without
         # this a settings.json or any unrelated JSON object would silently become default profile
         # settings at import time.
-        if not set(raw).intersection(PROFILE_DEFAULTS):
+        # One shared name is not enough (the app's settings.json and the plans share a few): a
+        # saved profile holds the keys every profile is saved with (see _a_profile).
+        if not _a_profile(raw):
             raise ValueError("this JSON file doesn't contain character settings")
         data = raw
         base = os.path.basename(path)
@@ -1231,4 +1260,6 @@ def import_profile(character: str, imported: dict[str, Any]) -> None:
     for key in CHARACTER_SPECIFIC_PROFILE_KEYS:
         if key in current:
             profile[key] = current[key]
+        else:
+            profile.pop(key, None)          # (a destination that has none of its own gets none of the source's)
     save_profile(character, profile)

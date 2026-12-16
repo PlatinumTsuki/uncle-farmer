@@ -100,6 +100,12 @@ def get_key(p: dict[str, Any], k: str) -> str:
     return p.get(k, "") or ""
 
 
+def key_setting(k: str) -> str:
+    """The profile setting that holds KEYS' entry k: one dict for the four walking keys, one for the four
+    targeting keys, else the entry's own name."""
+    return "move_keys" if k.startswith("move.") else "target_keys" if k.startswith("target.") else k
+
+
 def set_key(p: dict[str, Any], k: str, v: str) -> None:
     if k.startswith("move."):
         p["move_keys"][k[5:]] = v
@@ -802,11 +808,26 @@ class ProfileDialog(Dialog):
             return
         self.read_pets()
         self.p["pets"] = self.pets
+        self.read_choices()
         scan.apply(self.p, s)
         self.fill_from_scan()
         info(self, _("Scan complete."))
 
+    def read_choices(self) -> None:
+        """The mount, battle beast and potion choices as the window shows them, into the profile (not saved):
+        fill_from_scan shows the profile's again, so a choice made since the window opened has to be in it."""
+        p = self.p
+        p["speed_beast"] = self.speed_values[max(0, self.speed_beast.GetSelection())]
+        p["fight_beast"] = self.fight_values[max(0, self.fight_beast.GetSelection())]
+        for kind, ui in self.potion_ui.items():
+            p[kind + "_potion"] = ui["values"][max(0, ui["choice"].GetSelection())]
+
     def on_advanced(self, _evt: wx.Event) -> None:
+        try:
+            save_pet_care(self.p, self.pet_care)      # Advanced shows the profile: what is typed here, not saved yet, too
+        except ValueError as e:
+            error(self, str(e))
+            return
         with AdvancedDialog(self, self.character, self.p, self.game_folder) as d:
             if d.ShowModal() == wx.ID_OK:
                 for kind in ("hp", "mp"):
@@ -996,6 +1017,9 @@ class AdvancedDialog(Dialog):
         self.game_folder = game_folder
         self.fighting_reset = False   # Reset the fighting settings was chosen (on_ok, ProfileDialog.show_fighting)
         self.keys = {k: get_key(profile, k) for k, _l in KEYS}
+        self.opened_keys = {k: (v or "").strip().lower() for k, v in self.keys.items()}      # (to tell what was typed)
+        self.opened_attack = [str(k).strip().lower() for k in profile["attack_keys"]]
+        self.read_keys: dict[str, Any] = {}      # what "Read keys from the game" gave, in profile_keys' shape
         root = wx.BoxSizer(wx.VERTICAL)
         nb = tabs(self)
         self.keys_page(nb)
@@ -1049,6 +1073,7 @@ class AdvancedDialog(Dialog):
             error(self, _("The game's key settings weren't found. Set the game folder in Settings first."))
             return
         got = gamekeys.profile_keys(binds)
+        self.read_keys.update(got)
         move, turn = got.get("move_keys"), got.get("target_keys")
         for d in ("up", "down", "left", "right"):
             if isinstance(move, dict):
@@ -1277,6 +1302,28 @@ class AdvancedDialog(Dialog):
         self.fighting_reset = True
         info(self, _("The fighting settings are back to their defaults. Save to keep them."))
 
+    def note_typed_keys(self) -> None:
+        """Remember in the profile which key settings the player typed, so that a scan leaves them (the
+        game's keymap fills the others). A setting changed here and not the game's own key is typed; one
+        that now is the game's key (the last scan's, or Read keys from the game's) follows the game
+        again; one not touched keeps what it was."""
+        p = self.p
+        seen: dict[str, Any] = p.get("scan") or {}
+        game: dict[str, Any] = {**(seen.get("keys") or {}), **self.read_keys}
+        typed = scan.hand_keys(p)
+        changed = {key_setting(k) for k, _l in KEYS if (self.keys[k] or "").strip().lower() != self.opened_keys[k]}
+        for setting in {key_setting(k) for k, _l in KEYS}:
+            if setting in game and p.get(setting) == game[setting]:
+                typed.discard(setting)
+            elif setting in changed:
+                typed.add(setting)
+        first_page = scan.first_page_keys(p.get("scan") or {})
+        if first_page and p["attack_keys"] == first_page:
+            typed.discard("attack_keys")
+        elif p["attack_keys"] != self.opened_attack:
+            typed.add("attack_keys")
+        p["keys_by_hand"] = sorted(typed)
+
     def on_ok(self, _evt: wx.Event) -> None:
         for k, label in KEYS:
             v = (self.keys[k] or "").strip().lower()
@@ -1305,6 +1352,7 @@ class AdvancedDialog(Dialog):
         for k, _l in KEYS:
             set_key(p, k, (self.keys[k] or "").strip().lower())
         p["attack_keys"] = [k.lower() for k in attack]
+        self.note_typed_keys()
         p["menu_keys_retry"] = self.menu_keys_retry.GetValue()
         p["attack_gap"] = gap
         p["attack_range"] = rng if rng else "auto"

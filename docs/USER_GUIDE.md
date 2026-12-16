@@ -422,7 +422,13 @@ The other tabs under **Advanced** contain more detailed options, including:
 - How the character travels, including walking, cable cars, airships, teleport skills, travel items, and VIP travel.
 - Which keys are used for dialogs, discarding items, and the Action menu.
 
+The bot fills the keys from the game's own key settings each time it scans the character (when it logs in, every 30 minutes, and when a run starts). A key you change yourself on Advanced's **Keys** tab, and the **Attack keys when skills can't be read**, are kept: a scan leaves them as you typed them, until the game has the same key (a scan that finds it, or **Read keys from the game**), when the key follows the game again. **Read keys from the game** gives the keys it reads back to the game, which they follow again from then on; the attack keys follow the game again when you type back the keys of your first-page skills, as the **Skills** tab lists them.
+
 **Reset the fighting settings to their defaults** (on Advanced's **Fighting** tab) puts the fighting settings back as a new character has them: the pause between attack keys, the times and casts to give up a fight, the skill pressing, the attack range, the chase, the target keys, each skill's use, the fight readings, and the fighting boxes of the character window. Your keys, bag, supplies and everything else stay as they are. A profile keeps the values older versions saved in it, so this helps when fights have become slow: there is no need to delete the whole profile. Nothing is kept until you save.
+
+### Exporting and importing a character's settings
+
+**Character → Export character settings** writes a character's choices to a file, and **Import character settings** reads one into a character once you confirm. The file must be a character-settings file of Uncle Farmer (an export, or a saved profile from the `profiles` folder): any other file, such as the application's settings or a plan, is refused. An import replaces the character's choices but keeps what belongs to that character alone: its scan, the hearthstone place it learned, its saved account, and the daily schedule of its Autopilot.
 
 ### Copying settings from another character
 

@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any, TypeVar, TypeVarTuple
 
 import wx
 
+from ... import paths
 from ...clock import CLOCK, Clock
 from ...i18n import _
 
@@ -84,9 +85,11 @@ def process_instance(pid: int) -> int | None:
 
 
 def saved_item(saved: str) -> Item:
-    """A plan or script as the settings keep it: "plan:<name>" or "script:<name>"."""
+    """A plan or script as the settings keep it: "plan:<name>" or "script:<name>". A script is named as
+    the Plans tab lists it (its file's name): one saved with the displayed name of a character that has a
+    dot or a long dash in it (the script of the day) is still found."""
     kind, _sep, name = saved.partition(":")
-    return kind, name
+    return kind, paths.safe_name(name) if kind == "script" and name else name
 
 
 def character_of(snap: dict[str, Any] | None) -> str | None:

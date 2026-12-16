@@ -18,6 +18,7 @@ import os
 from collections.abc import Callable
 from typing import Any
 
+from .. import paths
 from ..i18n import _
 from . import triggers
 
@@ -115,6 +116,13 @@ def step_text(p: dict[str, Any], action: str) -> str:
     return action + "\n"
 
 
+def script_name(template: str, display: str) -> str:
+    """The name a script written for a character is listed under (the Plans tab, schedules, the chain, a
+    run to carry on): its file's name, which keeps letters, digits, space, - and _ only. The character's
+    displayed name has other signs (a dot, or the long dash of the Portuguese "{name} - {server}")."""
+    return paths.safe_name(template % display)
+
+
 def _write(name: str, text: str) -> None:
     from .. import jsonio
     from .plan import script_path
@@ -124,7 +132,7 @@ def _write(name: str, text: str) -> None:
 def write_day(p: dict[str, Any], display: str, plan_text: str | None) -> str:
     """(Re)write the script of the day; its name."""
     c = choices(p)
-    name = DAY_SCRIPT % display
+    name = script_name(DAY_SCRIPT, display)
     _write(name, day_script(p, farm_line(c["farm"] == "best", plan_text), lambda a: step_text(p, a),
                             _("the day of {name}", name=display)))
     return name
@@ -137,12 +145,12 @@ def item_for(p: dict[str, Any], display: str, plan_text: str | None) -> tuple[st
     from .plan import script_path
     c = choices(p)
     if c["how"] == "script":
-        name = DAY_SCRIPT % display
+        name = script_name(DAY_SCRIPT, display)
         if not os.path.exists(script_path(name)):
             write_day(p, display, plan_text)
         return "script", name
     if c["farm"] == "best":
-        name = FARM_SCRIPT % display
+        name = script_name(FARM_SCRIPT, display)
         _write(name, "# " + _("written by Run, Autopilot: the best map for the level, with the Triggers lists "
                               "around it") + "\n" + BEST + "\n")
         return "script", name

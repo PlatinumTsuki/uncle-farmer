@@ -56,6 +56,14 @@ def plan_text(item: Item | None) -> str | None:
         return None
 
 
+def is_schedule_of(s: schedule.Schedule, character: str) -> bool:
+    """Whether a schedule is this character's, by the key it was made with, its displayed name or its plain
+    name (older schedules and hand-written ones use those). One that names nobody can't be told apart."""
+    who = str(s.get("character") or "").strip().casefold()
+    return not who or who in (character.casefold(), settings.profile_display(character).casefold(),
+                              settings.profile_name(character).casefold())
+
+
 def sync_schedule(scheduler: schedule.Scheduler, p: dict[str, Any], character: str, item: Item | None,
                   now: dt.datetime) -> str:
     """Keep the window's daily schedule in step with its choices: made or changed for "every day",
@@ -63,6 +71,8 @@ def sync_schedule(scheduler: schedule.Scheduler, p: dict[str, Any], character: s
     c = autopilot.choices(p)
     sid = str(p.get("autopilot_schedule") or "")
     have = scheduler.get(sid) if sid else None
+    if have is not None and not is_schedule_of(have, character):
+        have = None             # another character's (a copy of its settings left its id here): never touched
     if c["start"] == "daily" and item is not None:
         fields: dict[str, Any] = {"item": "%s:%s" % item, "character": character, "repeat": schedule.DAILY,
                                   "time": c["time"], "date": "", "days": [], "enabled": True}
@@ -155,7 +165,7 @@ class AutopilotDialog(Dialog):
                 self.time.SetFocus()
                 return None
             time = "%02d:%02d" % (h, m)
-        p = dict(self.p)
+        p = settings.working_copy(self.p)       # saved as what it changes, not as all it was read with
         p["trigger_sequences"] = {stage: editor.value() for stage, editor in self.editors.items()}
         p.update(autopilot_farm=farm, autopilot_how=autopilot.HOWS[self.how.GetSelection()], autopilot_start=start,
                  autopilot_time=time or "06:00", autopilot_plan="%s:%s" % item if item else "")

@@ -12,7 +12,7 @@ player's own choices (a beast or pet they picked stays picked while they still o
 from __future__ import annotations
 
 import time
-from typing import Any
+from typing import Any, cast
 
 from . import gamekeys, jsonio, phrases, settings
 from .engine import beasts, combat, combos, gathering
@@ -120,17 +120,39 @@ def scan(link: JsonLink, game_folder: str="") -> dict[str, Any]:
     return out
 
 
+def hand_keys(profile: dict[str, Any]) -> set[str]:
+    """The key settings the player typed in Advanced (profile["keys_by_hand"]): a scan leaves these as
+    they are. Anything but a list of names (a hand-edited file) counts as none."""
+    marked: object = profile.get("keys_by_hand")
+    return {k for k in cast("list[object]", marked) if isinstance(k, str)} if isinstance(marked, list) else set()
+
+
+def first_page_keys(s: dict[str, Any]) -> list[str]:
+    """The keys of the skills on the first page, as the scan saw them (empty: none were read)."""
+    skills: list[dict[str, Any]] = s.get("skill_keys") or []
+    return [x["key"] for x in skills if x["page"] == 1]
+
+
 def apply(profile: dict[str, Any], s: dict[str, Any]) -> dict[str, Any]:
-    """Fold a scan into a profile. Keys from the game's keymap; beast and pet choices kept when
-    still owned, cleared when not; new pets added at the end of the list, not ticked."""
+    """Fold a scan into a profile. Keys from the game's keymap, except those the player typed
+    (hand_keys); beast and pet choices kept when still owned, cleared when not; new pets added at
+    the end of the list, not ticked."""
     profile["scan"] = s
+    typed = hand_keys(profile)
+    marked = set(typed)
     keys: dict[str, Any] = s.get("keys") or {}
     for k, v in keys.items():
-        profile[k] = v
-    if s.get("skill_keys"):
-        first_page = [x["key"] for x in s["skill_keys"] if x["page"] == 1]
-        if first_page:
-            profile["attack_keys"] = first_page      # the fallback when smart skills can't decide
+        if k not in typed:
+            profile[k] = v
+        elif profile.get(k) == v:
+            marked.discard(k)       # typed, and now the game's own key: it follows the game again
+    first_page = first_page_keys(s)
+    if first_page and "attack_keys" not in typed:
+        profile["attack_keys"] = first_page      # the fallback when smart skills can't decide
+    elif first_page and profile.get("attack_keys") == first_page:
+        marked.discard("attack_keys")
+    if marked != typed:
+        profile["keys_by_hand"] = sorted(marked)
     scanned_beasts: list[Row] = s.get("beasts", [])
     owned = {b["name"] for b in scanned_beasts}
     for k in ("speed_beast", "fight_beast"):

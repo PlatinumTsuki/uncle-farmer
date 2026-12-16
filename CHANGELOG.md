@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+**Profiles: typed keys, imports and the Autopilot window**
+
+- A key typed by hand on Advanced's Keys tab, and the attack keys, are no longer overwritten by the next scan (at
+  login, every 30 minutes, at the start of a run, Scan now). "Read keys from the game" gives the keys back to the
+  game, and a typed key follows the game again once the game has the same key.
+- Importing character settings accepts only a character-settings file (an export or a saved profile): the
+  application's settings or a plan used to be taken in and reset the character.
+- Importing one character into another no longer carries the source's daily Autopilot schedule or its internal
+  identity: the schedule could be taken over or deleted, and an old name-only profile could be listed twice. A
+  schedule that belongs to another character is left alone by the Autopilot window.
+- The Autopilot window saves only its own choices: what a scan or a run saved while it was open is no longer put back.
+- Advanced keeps the pet settings typed on the character window, and Scan now keeps the mount, battle beast and
+  potion choices not saved yet.
+- A profile saved with a byte order mark (Notepad) is listed under its character's name and found by its id, and an
+  emptied value (null) in no_damage_timeout, sheet_every or bag_full_at is the default again instead of stopping
+  the window and the run.
+- The script of the day is found by schedules, the character chain and "carry on" whatever the displayed name of the
+  character holds (a dot, or the long dash of the Portuguese display).
+
 **Broken gear, kept gear and resting**
 
 - "Stop if broken gear can't be repaired" now also stops when a toolbox is in the bag but cannot repair the gear
