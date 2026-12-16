@@ -668,7 +668,7 @@ wheels = [
 
 [[package]]
 name = "unclefarmer"
-version = "1.2.4"
+version = "1.2.5"
 source = { virtual = "." }
 default-groups = ["build", "dev"]
 dependencies = [
