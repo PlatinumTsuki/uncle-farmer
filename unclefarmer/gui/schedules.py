@@ -71,8 +71,7 @@ class EditScheduleDialog(Dialog):
                   "time": start.strftime("%H:%M"), "date": start.strftime("%Y-%m-%d"), "days": [], "enabled": True}
         root = wx.BoxSizer(wx.VERTICAL)
         f = Form(self)
-        kind, _sep, name = str(s.get("item", "")).partition(":")
-        saved = (kind, name)
+        saved = schedule.item_of(s) if s.get("item") else ("", "")
         names = [label(i) for i in self.items]
         if editing and saved not in self.items:
             self.items.append(saved)

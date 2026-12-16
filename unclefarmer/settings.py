@@ -1234,7 +1234,9 @@ def read_profile_export(path: str) -> tuple[str, dict[str, Any]]:
         # One shared name is not enough (the app's settings.json and the plans share a few): a
         # saved profile holds the keys every profile is saved with (see _a_profile).
         if not _a_profile(raw):
-            raise ValueError("this JSON file doesn't contain character settings")
+            raise ValueError("this JSON file doesn't contain character settings: it must be an export from Uncle Farmer "
+                             "or a whole saved profile (its identity, attack keys or PK mode in it), not a few settings "
+                             "alone, which would reset all the others")
         data = raw
         base = os.path.basename(path)
         source = base[:-len(".unclefarmer-profile.json")] if base.endswith(".unclefarmer-profile.json") \

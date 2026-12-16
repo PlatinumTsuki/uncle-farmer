@@ -942,7 +942,7 @@ def _recover_one(path: str) -> int:
         return 0                         # not ours to judge: left where it is
     who = raw.get("who") if json.is_object(raw) else None
     kept = raw.get("records") if json.is_object(raw) else None
-    if not isinstance(who, str) or not who or not json.is_array(kept):
+    if not isinstance(who, str) or not json.is_array(kept):     # (no name: the unnamed results, as save() puts them)
         return 0
     records = [r for r in kept if json.is_object(r) and _record(json.dumps(r)) is not None]
     for r in records:

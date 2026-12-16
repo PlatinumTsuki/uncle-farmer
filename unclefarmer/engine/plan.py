@@ -344,7 +344,7 @@ def same_file(a: str, b: str) -> bool:
 
 
 def script_path(name: str) -> str:
-    return os.path.join(paths.SCRIPTS, paths.safe_name(name) + ".mwf")
+    return os.path.join(paths.SCRIPTS, paths.script_name(name) + ".mwf")
 
 
 def script_names() -> list[str]:

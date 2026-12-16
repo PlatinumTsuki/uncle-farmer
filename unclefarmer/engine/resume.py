@@ -153,4 +153,4 @@ def item_of(row: dict[str, Any]) -> tuple[str, str] | None:
     kind, _sep, name = str(row.get("item") or "").partition(":")
     if kind not in ("plan", "script") or not name:
         return None
-    return (kind, paths.safe_name(name) if kind == "script" else name)
+    return (kind, paths.script_name(name) if kind == "script" else name)

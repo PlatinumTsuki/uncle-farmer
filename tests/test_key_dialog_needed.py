@@ -16,7 +16,7 @@ from unclefarmer import settings  # noqa: E402
 from unclefarmer.gui import common, profile  # noqa: E402
 
 
-@pytest.mark.parametrize("name", ["discard_key", "enter_key", "esc_key", "action_menu_key"])
+@pytest.mark.parametrize("name", ["discard_key", "enter_key", "esc_key", "action_menu_key", "teleport_key"])
 def test_a_key_the_bot_always_presses_cannot_be_emptied(frame: Any, quiet: list[str],  # noqa: F811
                                                         monkeypatch: pytest.MonkeyPatch, name: str) -> None:
     p = settings.load_profile("Hero")

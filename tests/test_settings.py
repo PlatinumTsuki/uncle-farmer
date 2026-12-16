@@ -309,3 +309,10 @@ def test_bad_character_settings_exports_are_rejected(tmp_path: Path, raw: dict[s
     path.write_text(json.dumps(raw), encoding="utf-8")
     with pytest.raises(ValueError, match=message):
         settings.read_profile_export(str(path))
+
+
+def test_a_hand_reduced_profile_is_refused_and_the_message_says_why(tmp_path: Path) -> None:
+    path = tmp_path / "friend.json"
+    path.write_text(json.dumps({"hp_potion": "Small", "bag_rules": []}), encoding="utf-8")
+    with pytest.raises(ValueError, match="not a few settings alone"):
+        settings.read_profile_export(str(path))

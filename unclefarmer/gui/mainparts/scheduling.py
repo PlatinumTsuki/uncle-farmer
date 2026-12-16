@@ -44,7 +44,7 @@ class SchedulingMixin(FrameParts):
         try:
             told = self.scheduler.tick(self.now(), self.start_scheduled)
         except OSError as e:          # the file couldn't be written: say so, try again next time
-            self.say(_("Couldn't save the schedules: {err}", err=e))
+            self.say(_("Couldn't save the schedules: {err}", err=e), event=True)
             self.shutdown_if_idle()   # (a file that stays unwritable must not keep the shutdown from coming)
             return
         for _s, line in told:
@@ -113,7 +113,7 @@ class SchedulingMixin(FrameParts):
         try:
             self.scheduler.ended(mark[0], mark[1], outcome, detail, self.now())
         except OSError as e:
-            self.say(_("Couldn't save the schedules: {err}", err=e))
+            self.say(_("Couldn't save the schedules: {err}", err=e), event=True)
 
     def open_autopilot(self) -> None:
         """Run, Autopilot: the logged-in character's day (Before farming, a plan, After farming),

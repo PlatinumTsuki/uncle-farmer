@@ -90,7 +90,7 @@ def saved_item(saved: str) -> Item:
     the Plans tab lists it (its file's name): one saved with the displayed name of a character that has a
     dot or a long dash in it (the script of the day) is still found."""
     kind, _sep, name = saved.partition(":")
-    return kind, paths.safe_name(name) if kind == "script" and name else name
+    return kind, paths.script_name(name) if kind == "script" and name else name
 
 
 def character_of(snap: dict[str, Any] | None) -> str | None:

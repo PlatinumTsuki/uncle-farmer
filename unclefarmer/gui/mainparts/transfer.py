@@ -131,7 +131,7 @@ class TransferMixin(FrameParts):
         self.transfer_job = None
         if self.transfer_timer is not None:
             self.transfer_timer.Stop()
-        self.say(why or _("The arnebia transfer stopped."))
+        self.say(why or _("The arnebia transfer stopped."), event=why is not None)   # (no reason: the player's Stop)
         return True
 
     # ---------------------------------------------------------------- one step

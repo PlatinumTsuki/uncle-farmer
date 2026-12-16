@@ -14,7 +14,8 @@
   that work from anywhere do.
 - "Speak important events with NVDA" unticked no longer silences the answers to what you do yourself
   ("Paused", "Stopping", "Select a game first"): only what a bot or a job reports on its own (the chain, the
-  transfer, a game lost, a schedule that starts).
+  transfer, a game lost, a schedule that starts, a chain or a transfer that stops by itself, a run that can't
+  carry on, the schedules' file that can't be saved).
 - Muting or unmuting a game says its name as the Games list shows it, not an internal key.
 - In the Before and After farming lists, Enter edits the selected action and Delete removes it.
 - A refusal when saving (a talent list to fill, a team name, a key, a time, a number, a farming plan's time,
@@ -50,6 +51,9 @@
   now writes it as the `keyboard_profile` command and the lists offer the profiles, as in Character settings.
   A script of the day written by an older version with such a step is put right when the day starts (the
   step line becomes the command); the rest of the script is left as you have it.
+- Edit schedule: the script of the day made by the Autopilot window is found whatever dots or long dashes the
+  character's name has (it was marked "no longer exists"). A script file you put in the scripts folder yourself
+  with a dot in its name ("ma.v2.mwf") keeps its own name in the lists, in the last run and in the schedules.
 - Switch account: when another character comes into the selected game, the plan it ran last is proposed,
   not the previous character's. A choice you made before logging in is left alone.
 - Edit schedule: a schedule whose plan or script was deleted, or whose character is not known any more,
@@ -84,7 +88,8 @@
 
 - Change key: a key that may stay unset (the hearthstone hotkey, the character sheet key...) can be
   emptied again: clear the name and press OK. The keys the bot always presses (discard, choose in a
-  dialog, close a dialog, action menu) can't be emptied. Pressing Shift (for Shift+Tab) or Ctrl on the
+  dialog, close a dialog, action menu, teleport to the team leader: it was shown as none and Shift+P was
+  pressed all the same) can't be emptied. Pressing Shift (for Shift+Tab) or Ctrl on the
   way to a key no longer saves "shift" or "lctrl"; they count only when pressed alone and let go.
 - Settings: Install and Remove of the agent wait until no bot, character chain, transfer or lost run
   waiting to carry on is running, as the reinstall at start does. Remove now says it is done at once
@@ -94,6 +99,8 @@
 
 **Results and the chain's files survive a crash**
 
+- The results of a run killed before a character was signed in are recovered at the next start into the
+  "unnamed" results, where a normal end would have put them, instead of staying in the folder for good.
 - A run's results were only written when it ended, so a crash, a power cut or a slow close lost them.
   While it runs, what it has earned is now kept every couple of minutes beside the results, and the next
   start adds it to the character's results.
@@ -141,7 +148,10 @@
   login, every 30 minutes, at the start of a run, Scan now). "Read keys from the game" gives the keys back to the
   game, and a typed key follows the game again once the game has the same key.
 - Importing character settings accepts only a character-settings file (an export or a saved profile): the
-  application's settings or a plan used to be taken in and reset the character.
+  application's settings or a plan used to be taken in and reset the character. A plain JSON file made by hand
+  with only a few settings (say, the HP potion and the bag rules) is refused too, and the message says why: an
+  import replaces the whole profile, so the others would go back to their defaults. To share a few settings, share
+  the whole saved profile or an export.
 - Importing one character into another no longer carries the source's daily Autopilot schedule or its internal
   identity: the schedule could be taken over or deleted, and an old name-only profile could be listed twice. A
   schedule that belongs to another character is left alone by the Autopilot window.

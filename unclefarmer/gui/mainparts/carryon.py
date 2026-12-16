@@ -139,7 +139,7 @@ class CarryOnMixin(FrameParts):
                 continue
             if now - since >= CARRY_MOST:
                 self.say(_("Couldn't carry on {what} for {name}: {why}", what=self.item_label(item),
-                           name=settings.profile_display(key), why=why))
+                           name=settings.profile_display(key), why=why), event=True)
                 resume.clear(key)
                 _ours(self).discard(key)
                 continue

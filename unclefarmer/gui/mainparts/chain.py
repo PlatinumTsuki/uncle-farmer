@@ -122,7 +122,7 @@ class ChainMixin(FrameParts):
         self.chain_state = None
         if self.chain_timer is not None:
             self.chain_timer.Stop()
-        self.say(why or _("The character chain stopped."))
+        self.say(why or _("The character chain stopped."), event=why is not None)   # (no reason: the player's Stop)
         return True
 
     def chain_active(self, pid: int) -> bool:

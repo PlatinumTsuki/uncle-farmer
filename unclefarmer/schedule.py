@@ -220,7 +220,7 @@ def save(items: list[Schedule], path: str = SCHEDULES) -> None:
 def item_of(s: Schedule) -> tuple[str, str]:
     """(kind, name) of what a schedule runs. A script is named as the Plans tab lists it (its file's name)."""
     kind, _sep, name = str(s["item"]).partition(":")
-    return kind, paths.safe_name(name) if kind == "script" and name else name
+    return kind, paths.script_name(name) if kind == "script" and name else name
 
 
 def describe_when(s: Schedule) -> str:

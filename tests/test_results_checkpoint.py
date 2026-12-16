@@ -195,3 +195,17 @@ def test_a_run_keeps_a_checkpoint_while_it_farms(sim_env: Callable[..., simgame.
     assert s.reason == "finished"
     assert max(seen) == 1                 # kept while it ran...
     assert checkpoints() == []            # ...and gone once the results were saved
+
+
+def test_a_run_with_no_signed_in_character_is_recovered_where_save_would_have_put_it() -> None:
+    clock = Clock()
+    t = stats.Tally("", "Night", clock=clock)
+    t.keep_going()
+    t.parts[t.main].kills = 12
+    clock.advance(600)
+    t.update(as_parts(Bot()), force=True)
+    assert len(checkpoints()) == 1 and os.path.basename(checkpoints()[0]).startswith("unnamed.")
+    stats._live.clear()                                 # the program dies here
+    assert stats.recover() == 1 and checkpoints() == []
+    assert [r["kills"] for r in stats.runs("")] == [12]
+    assert stats.recover() == 0
