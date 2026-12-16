@@ -1944,6 +1944,10 @@ msgstr ""
 msgid "Couldn't read keyboard settings from the game."
 msgstr ""
 
+msgid ""
+"Couldn't read the character's level. Open the character sheet in the game, then try again."
+msgstr ""
+
 msgid "Couldn't read the game: {err}"
 msgstr ""
 
