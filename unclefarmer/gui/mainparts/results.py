@@ -41,7 +41,9 @@ class ResultsMixin(FrameParts):
             speech.speak(_("{name}: {results}", name=run.character or name,
                            results=stats.short(run.tally.result(), run.tally.drop_left)))
             return
-        past = stats.runs(key) if key else []
+        # the last farming run; a character that has only run tools (gems, chores, a transfer...) is
+        # told what its last job made, not that there are no results
+        past = (stats.runs(key) or stats.runs(key, kind=stats.TOOL)) if key else []
         if past:
             # the drop time is today's, from the game open now (the last run may be from yesterday)
             snap = self.snapshot(pid) if pid is not None else None
@@ -106,6 +108,18 @@ class ResultsMixin(FrameParts):
                     pass
         threading.Thread(target=work, daemon=True).start()
 
+    def speech_chosen(self, pid: int, want: str) -> None:
+        """The player muted ("off") or unmuted ("on") this game by hand - at the keys or by a message to
+        it. The run's end leaves it like this, "always mute" doesn't overrule it, and leaving "always"
+        doesn't change it."""
+        run = self.runs.get(pid)
+        if run is not None:
+            run.speech_choice = want
+        self.silenced.add(pid)
+        muted: set[int] | None = getattr(self, "always_muted", None)
+        if muted is not None:
+            muted.discard(pid)
+
     def set_game_speech(self, talk: bool, every: bool = False) -> None:
         """Mute (talk False) or unmute the selected game - each game on its own, so muting one that
         is botting leaves the one being played talking - or, with every, all of them. Two commands,
@@ -138,10 +152,7 @@ class ResultsMixin(FrameParts):
                         continue
             except (AgentError, OSError):
                 continue
-            run = self.runs.get(pid)
-            if run is not None:
-                run.speech_choice = want      # the run's end leaves it like this
-            self.silenced.add(pid)            # and "always mute" doesn't overrule it either
+            self.speech_chosen(pid, want)
         if not (changed or same or old):
             self.say(_("No game with the agent is running."))
         elif old and not (changed or same):

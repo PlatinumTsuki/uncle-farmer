@@ -106,6 +106,7 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
         self.log_lines = []      # [(text, important)]
         self.last_line = {}      # pid -> the latest log line of that game's run
         self.silenced = set()    # games this window silenced because game_speech is "always"
+        self.always_muted = set()  # those of them that talk again when "always" is left (not the ones the player chose)
         self.voice_fixed = {}    # pid -> what that game's voice player was last told (fix_voice)
         self.keys_allowed = {}   # pid -> whether that game was last told to take other programs' keys (other_keys)
         self.filling = False     # the Games list is being remade: its selection events mean nothing

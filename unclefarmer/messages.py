@@ -618,10 +618,23 @@ class Messenger(threading.Thread):
         return self.host.call(self.host.start_bot, self.pid, rest.strip() or None)
 
     def cmd_mute(self, to: int, name: str, rest: str) -> str | None:
-        return _("The game is quiet.") if self.agent().send("speech off") == "off" else _("Couldn't.")
+        if self.agent().send("speech off") != "off":
+            return _("Couldn't.")
+        self._speech_chosen("off")
+        return _("The game is quiet.")
 
     def cmd_unmute(self, to: int, name: str, rest: str) -> str | None:
-        return _("The game talks again.") if self.agent().send("speech on") == "on" else _("Couldn't.")
+        if self.agent().send("speech on") != "on":
+            return _("Couldn't.")
+        self._speech_chosen("on")
+        return _("The game talks again.")
+
+    def _speech_chosen(self, want: str) -> None:
+        """Tell the window the game was muted or unmuted by hand, as Ctrl+M and Ctrl+U do: a run that
+        muted the game doesn't switch the speech back on at its end against it."""
+        chosen: Callable[[int, str], None] | None = getattr(self.host, "speech_chosen", None)
+        if chosen is not None:
+            self.host.call(chosen, self.pid, want)
 
     def cmd_quit(self, to: int, name: str, rest: str) -> str | None:
         if self.host.run_for(self.pid):

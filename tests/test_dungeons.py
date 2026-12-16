@@ -8,6 +8,7 @@ from __future__ import annotations
 import pytest
 
 from unclefarmer import dungeons, paths
+from unclefarmer.engine import dungeon, script
 from pathlib import Path
 from conftest import stand_in
 from typing import Any
@@ -30,7 +31,7 @@ def test_norm_and_key() -> None:
 
 def test_entrances_are_sorted_and_shaped() -> None:
     es = dungeons.entrances()
-    assert len(es) == 43
+    assert len(es) == 44
     assert es == sorted(es, key=lambda e: (e["name"].lower(), e["map"]))
     assert all({"name", "map", "npc", "at", "spots"} <= set(e) for e in es)
 
@@ -153,3 +154,32 @@ def test_entrances_measured_in_the_game_are_placed() -> None:
         e = dungeons.find(name)
         assert e is not None and e["npc"] == npc and e["at"] == at, name
         assert dungeons.is_entrance(e, npc)
+
+
+def test_the_white_bone_cave_is_in_the_walk_to_list_and_found_by_name() -> None:
+    """The game's files don't place it, so the table has it by hand: Walk to lists it and
+    `go dungeon White Bone Cave` finds it."""
+    e = found("White Bone Cave")
+    assert e["map"] == 1761 and e["npc"] == "White Bone Cave" and e["at"] == [61, 110]
+    assert e["dungeon_maps"] == [1792]
+    assert any(x["name"] == "White Bone Cave" for x in dungeons.entrances())
+    assert found("  white bone cave ")["name"] == "White Bone Cave"
+    assert dungeons.is_entrance(e, "White Bone Cave")
+    main, _subs, _rest = script.parse('go dungeon "White Bone Cave" talk')
+    assert main[0].opts["dungeon"] == "White Bone Cave" and main[0].opts["talk"] is True
+
+
+def test_the_white_bone_cave_is_not_among_the_dungeons_with_no_entrance() -> None:
+    assert "White Bone Cave" not in [d["name"] for d in dungeons.not_found()]
+
+
+def test_the_two_hand_written_caves_agree_with_the_dungeon_table() -> None:
+    """The Dungeons tool reads its own rows (engine/dungeon.CAVES), Walk to and `go` the table: the
+    same place for each of the levels 80 and 90 caves."""
+    for cave in ("Bottomless pit", "White Bone Cave"):
+        row = dungeon.CAVES[cave]
+        want = row["entrance"]
+        e = found(cave)
+        assert (e["map"], e["npc"], e["at"]) == (want["map"], want["npc"], want["at"]), cave
+        assert e["dungeon_maps"] == [row["map"]]
+        assert dungeon.entrance(cave) is not None

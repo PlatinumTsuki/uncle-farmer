@@ -5090,6 +5090,12 @@ msgstr ""
 msgid "Steps to keep from a boss:"
 msgstr ""
 
+msgid "Still reading the available sound IDs. Choose Save again in a moment."
+msgstr ""
+
+msgid "Still reading the available sound IDs. Try again in a moment."
+msgstr ""
+
 msgid "Still short &after that:"
 msgstr ""
 
@@ -5941,6 +5947,10 @@ msgstr ""
 
 msgid ""
 "This report was read by {who}. To publish, scan with this character first."
+msgstr ""
+
+msgid ""
+"This route doesn't count what is in your bag (stones, Arnebia) or your class's teleport skill."
 msgstr ""
 
 msgid "This run (or the last one)"

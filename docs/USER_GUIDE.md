@@ -466,6 +466,8 @@ When it teleports, the bot:
 
 The first time, the bot learns which places this character's skill lists (the list grows with the skill's level) and remembers them. If something hits it during the channel, it fights back and tries again. After three broken tries it goes another way.
 
+**Teleport stones and the hearthstone.** **Use teleport stones and the hearthstone from the bag** (Travel) decides whether the planned route may use them. Even when it is unticked, the hearthstone is still the last way out of a stuck walk (after pushing, walking elsewhere and leaving by the map's exit, never in a town, a dungeon or a wedding hall), and it is what ends a run on the hearthstone ending and what a low-HP escape uses. If your hearthstone has another name in the bag, write it in **Hearthstone item** (Advanced, Other): the route planner uses that name too.
+
 If those conditions are not met, the bot plans the route on foot instead.
 
 The same rules are used when choosing the nearest shop or craftsman.
@@ -1120,7 +1122,9 @@ the choices are still saved and the dialog clearly
 reports that live muting could not be confirmed. Disk-save failure leaves live audio unchanged.
 
 Saved rules are app-wide and restore automatically when the app starts or a new game connects.
-Scripts may change live muting afterward. Corrupt configuration is logged and does not silently
+Scripts may change live muting afterward: a script's `sound_mute` replaces the game's whole list,
+the saved rules included, and they are not put back when the script ends. They come back when you
+Save in the Sound Silencer, when the game restarts, or when Uncle Farmer is opened again. Corrupt configuration is logged and does not silently
 clear live mute rules. Existing audio lines use supported MUTE controls and subsequent signed-PCM
 writes become silence; already-buffered audio without hardware MUTE may finish first.
 
@@ -1992,7 +1996,12 @@ You can also specify a particular cell on the selected map if you want to reach 
 
 ### Showing the route
 
-Enable **Show the route** if you want Uncle Farmer to speak the route before starting the journey.
+Choose **Show the route** to read, in the box below the lists, the route from where you stand to what
+you chose, before you press **Go**. It is planned with the Travel settings of the character you are
+logged in as (**Use cable cars and teleport circles**, **Use airships**, **I'm a VIP**,
+**Walk whenever the maps connect on foot**, and the level a ride needs), so it is the route the walk
+will take. It doesn't count what is in your bag (teleport stones, the Arnebia a ride costs) or your
+class's teleport skill, and it says so under the route; the walk itself does count them.
 
 During travel, Uncle Farmer uses your fastest available Swift fusion beast, including when passing through towns and areas with monsters.
 
@@ -2388,6 +2397,11 @@ in front.
 With **Whenever its window isn't in front**, Ctrl+M and Ctrl+U still work, until you next switch
 windows. A game the bot silenced that way talks again when you choose another mode for it, and when
 Uncle Farmer closes.
+
+A game muted by **Always** talks again when you choose another mode for it (while a bot still runs
+in it, **While a bot runs** keeps it quiet until the run ends), and **Always** mutes it again when you
+come back to it. A game you muted or unmuted yourself, with **Ctrl+M** or **Ctrl+U** or by sending it
+`mute` or `unmute`, stays as you left it.
 
 **Mute or unmute a game manually**
 
@@ -3011,7 +3025,8 @@ Uncle Farmer also keeps wx in English left-to-right mode, so its interface does 
 ### Reacting to sounds in scripts
 
 `sound_watch <ids>` changes the game's global watch filter. `sound_mute <ids>` changes its mute
-filter. Both persist until changed or the game exits. `sound_wait <ids> timeout=30` waits for a
+filter, and so replaces the one list the game has, the Sound Silencer's saved rules included (see
+the Sound Silencer). Both persist until changed or the game exits. `sound_wait <ids> timeout=30` waits for a
 new matching request and keeps Stop/Pause responsive. It uses a temporary connection subscription,
 so it does not replace other sound listeners. A timeout sets `sound_received`
 to false. Missing positions set `sound_positioned` to false.

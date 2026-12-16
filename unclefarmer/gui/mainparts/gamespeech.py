@@ -1,21 +1,24 @@
 """The games' own speech, as the player set it (settings.game_speech_mode): each character's own
 choice (Character settings, Overview) or the app's (File, Settings, Speech and language).
 
-- "always": each game is silenced once, when it comes up (Ctrl+U still lets it talk);
+- "always": each game is silenced once, when it comes up (Ctrl+U still lets it talk); when its mode
+  becomes another one, it talks again (a run still going keeps it quiet, as "while a bot runs" does);
 - "front": a game talks only while its window is in front. Players with several games open asked
   for it: switching to a game lets it talk, switching away silences it. Only a change of the window
   in front is acted on, so Ctrl+M or Ctrl+U holds until the next switch;
 - "running" and "never": the runs see to it (engine/runner.py), as before.
 
 A game this window silenced for "front" talks again when it leaves that mode and when Uncle Farmer
-closes. The window in front is looked at four times a second (a Windows call, nothing else); each
-game's mode is read again every few seconds, its profile only when the file changed.
+closes; one silenced for "always" talks again when it leaves that mode. The window in front is looked
+at four times a second (a Windows call, nothing else); each game's mode is read again every few
+seconds, its profile only when the file changed.
 """
 
 from __future__ import annotations
 
 import os
 import threading
+from typing import Any
 
 import wx
 
@@ -31,6 +34,7 @@ class GameSpeechMixin(FrameParts):
     speech_modes: dict[int, str]              # pid -> its game's mode (refreshed with the game list)
     speech_profiles: dict[str, tuple[float, str]]   # profile -> (its file's time, its own choice)
     front_said: dict[int, str]                # pid -> "on"/"off", what follow_front last told it
+    always_muted: set[int]                    # games this window silenced for "always" (and the player didn't touch since)
     front_busy: set[int]
     focus_timer: wx.Timer
 
@@ -44,6 +48,8 @@ class GameSpeechMixin(FrameParts):
         """This part's own state, made the first time it is needed (a stand-in window has none)."""
         if getattr(self, "speech_modes", None) is None:
             self.speech_modes, self.speech_profiles, self.front_said, self.front_busy = {}, {}, {}, set()
+        if getattr(self, "always_muted", None) is None:
+            self.always_muted = set()
 
     def speech_mode_of(self, profile: str | None) -> str:
         """The game speech mode for this character (the app's when no character is logged in)."""
@@ -65,18 +71,27 @@ class GameSpeechMixin(FrameParts):
     def keep_silent(self) -> None:
         """Each game's mode, read again (with the game list, every few seconds): "always" silences a
         game once, each time one comes up; a game this window silenced for "front" that left that
-        mode talks again (unless it is "always" now). On a worker: a slow game must not hold the
-        status fields up."""
+        mode talks again (unless it is "always" now), and so does one silenced for "always" that is
+        no longer in that mode - unless a bot is still running in it and the mode is "while a bot
+        runs", whose run gives the speech back. A game is silenced again when "always" comes back.
+        On a worker: a slow game must not hold the status fields up."""
         self.speech_state()
         modes = {pid: self.speech_mode_of(profile) for pid, profile, _w in list(self.games)}
         before = self.speech_modes
         self.speech_modes = modes
         said = self.front_said
         todo: list[tuple[int, str]] = []
+        running: dict[int, Any] = getattr(self, "runs", None) or {}
         for pid, mode in modes.items():
             if mode == "always" and pid not in self.silenced:
                 self.silenced.add(pid)      # once per game (an older agent can't, and isn't asked again)
+                self.always_muted.add(pid)
                 todo.append((pid, "off"))
+            elif mode != "always" and pid in self.always_muted and (mode != "running" or pid not in running):
+                self.always_muted.discard(pid)
+                self.silenced.discard(pid)      # "always" mutes it again if it comes back
+                if mode != FRONT:               # a "front" game is told by follow_front, by its window
+                    todo.append((pid, "on"))
             if mode != FRONT and before.get(pid) == FRONT and said.pop(pid, None) == "off" and mode != "always":
                 todo.append((pid, "on"))
         for pid in [p for p in said if p not in modes]:

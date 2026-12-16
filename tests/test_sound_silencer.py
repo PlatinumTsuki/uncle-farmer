@@ -158,3 +158,19 @@ def test_cleared_names_survive_reopening_with_original_ids_and_mute_flags(app_fi
     silencer.save(draft, link)
     assert silencer.load() == [row(7, "", True), row(8, "", False)]
     assert link.commands == ["soundmute 7"]
+
+
+def test_a_damaged_index_gives_no_known_sounds_instead_of_a_crash(tmp_path: Path, app_file: Path, monkeypatch: pytest.MonkeyPatch):
+    """The sounds are read on a worker: a damaged (not merely truncated) index must not kill it silently."""
+    lines = "".join("%d,Sound\n" % n for n in range(1, 4000))
+    packed = bytearray(gzip.compress(lines.encode("utf-8")))
+    for at in range(30, 60):
+        packed[at] ^= 0xFF
+    (tmp_path / "sound-index.csv.gz").write_bytes(bytes(packed))
+    def folder(pid: int | None, fallback: str = "") -> str:
+        return str(tmp_path)
+    def log(line: str, level: str = "INFO") -> None:
+        pass
+    monkeypatch.setattr(silencer.gameinstall, "folder_of", folder)
+    monkeypatch.setattr(silencer.applog, "write", log)
+    assert silencer.known_ids(123) == set()

@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+**Smaller game fixes: routes, voice, sounds and caves**
+
+- Walk to: the White Bone Cave is in the list of dungeon entrances, and `go dungeon White Bone Cave` finds it.
+- Walk to, Show the route: the route is planned with the Travel settings of the character you are logged in
+  as (rides and airships, VIP, walking first, the level a ride needs, the hearthstone's name), so it is the
+  route the walk will take. It says under the route that it does not count your bag or your class's teleport
+  skill. A VIP ride no longer shows an Arnebia fare.
+- A hearthstone with a custom name (Hearthstone item in Travel) is now planned, pressed and learned by that
+  name in the route, not only in the "go home" step. The setting's text and the guide now say that the
+  hearthstone stays the last way out of a blocked walk even when the stones box is unticked.
+- Speak the results: a character that only ran tools hears its last tool run, not "No results yet.".
+  Scan now says when the scan failed, instead of "scanned".
+- The game's own voice: a game muted by Always talks again when you choose another mode (a running bot still
+  keeps it quiet until it ends), and Always mutes it again later. A `mute` or `unmute` sent by message is your
+  choice, and the end of a run no longer undoes it.
+- Sound Silencer: choosing Save, or pressing Enter to add an ID, before the available sounds are read says it
+  is still reading, instead of calling the sounds unavailable; a damaged sound index no longer leaves it
+  reading for good. The guide says that a script's `sound_mute` replaces the whole list, saved rules included.
+
 **Plans, schedules and Autopilot: fewer silent changes**
 
 - Autopilot: a keyboard profile step in the Before or After farming list made the script of the day invalid

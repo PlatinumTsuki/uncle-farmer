@@ -3,7 +3,7 @@ there on the fastest Swift fusion beast, never stopping to fight (the `go` scrip
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any
 
 import wx
@@ -14,6 +14,7 @@ from ..i18n import _
 from .common import Dialog, Form, enable_label, error, labeled, ok_cancel, page, tabs
 
 NOT_SEEN = _("The game isn't readable. Is it running, with a character logged in?")
+NOT_COUNTED = _("This route doesn't count what is in your bag (stones, Arnebia) or your class's teleport skill.")
 _CITY_SQUARES: dict[int, tuple[int, int]] = {mid: (x, y) for mid, x, y in travel.SQUARES.values()}
 
 
@@ -27,11 +28,14 @@ def entrance_line(e: dict[str, Any]) -> str:
 
 
 class WalkDialog(Dialog):
-    """script: the `go` line to run once OK is pressed; title: what the run is called."""
+    """script: the `go` line to run once OK is pressed; title: what the run is called. profile: the
+    character's settings, so that "Show the route" plans with its travel choices as the trip will."""
 
-    def __init__(self, parent: wx.Window, game: Callable[[], dict[str, Any] | None]) -> None:
+    def __init__(self, parent: wx.Window, game: Callable[[], dict[str, Any] | None],
+                 profile: Mapping[str, Any] | None = None) -> None:
         super().__init__(parent, title=_("Walk to"), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.game = game
+        self.profile: Mapping[str, Any] = dict(profile or {})
         self.script = self.title = ""      # set when OK is pressed
         self.d_items: list[dict[str, Any]] = []
         self.m_items: list[tuple[int, str]] = []
@@ -179,7 +183,10 @@ class WalkDialog(Dialog):
             return
         mid, cell, _npc, _words = g
         try:
-            legs = travel.plan(here, (me["x"], me["y"]), mid, cell, items=False)
+            # as the trip plans it (the profile's rides, VIP and walking choices); what only the
+            # game can say - the bag, the class's teleport skill - is left out, and said
+            legs = travel.plan_for_profile(self.profile, here, (me["x"], me["y"]), mid, cell,
+                                           level=travel.own_level(me), bag=[])
         except Exception as e:      # a map the atlas can't read: say so, don't crash the window
             carry_on(e, "working out a walking route")
             legs = None
@@ -191,7 +198,7 @@ class WalkDialog(Dialog):
         elif not legs:
             self.route.SetValue(_("You are already on {map}.", map=atlas.label(mid)))
         else:
-            self.route.SetValue("\n".join(travel.describe(legs)))
+            self.route.SetValue("\n".join([*travel.describe(legs), NOT_COUNTED]))
         self.route.SetFocus()
 
     def on_ok(self, _evt: wx.Event) -> None:

@@ -5323,6 +5323,13 @@ msgstr "Reste sur place à l'arrêt (les monstres peuvent encore attaquer)."
 msgid "Steps to keep from a boss:"
 msgstr "Pas de distance avec un boss :"
 
+msgid "Still reading the available sound IDs. Choose Save again in a moment."
+msgstr ""
+"Lecture des ID de sons disponibles en cours. Choisissez Enregistrer à nouveau dans un instant."
+
+msgid "Still reading the available sound IDs. Try again in a moment."
+msgstr "Lecture des ID de sons disponibles en cours. Réessayez dans un instant."
+
 msgid "Still short &after that:"
 msgstr "Toujours manquant &après cela :"
 
@@ -6260,6 +6267,11 @@ msgid ""
 "This report was read by {who}. To publish, scan with this character first."
 msgstr ""
 "Ce rapport a été lu par {who}. Pour le publier, scannez d'abord avec ce personnage."
+
+msgid ""
+"This route doesn't count what is in your bag (stones, Arnebia) or your class's teleport skill."
+msgstr ""
+"Cet itinéraire ne tient pas compte du contenu de votre sac (pierres, Arnebia) ni du sort de téléportation de votre classe."
 
 msgid "This run (or the last one)"
 msgstr "Cette partie (ou la dernière)"

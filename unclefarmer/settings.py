@@ -281,7 +281,9 @@ PROFILE_DEFAULTS: dict[str, Any] = {
     "use_combos": True,       # skill combos from the activated talents and the skill texts (engine/combos.py)
     "use_airships": True,     # airships too (they may cost Arnebia)
     "vip": False,             # VIPs ride cable cars and airships free (the menu's free entry)
-    "use_travel_items": False, # teleport stones / hearthstone from the bag: only when the player allows (off: never)
+    "use_travel_items": False, # teleport stones / hearthstone from the bag in the planned route: only when the player
+                               # allows (off: never planned). The hearthstone stays the last way out of a stuck
+                               # walk, the end of a run and the flight at low HP, whatever this says
     "use_teleport_skills": True,  # a Mage's / Elf's teleport skill (mana only, no item): when it saves walking
     "hearth_home": "",        # the square the hearthstone takes this character to (learned)
     "action_menu_key": "lctrl+enter",   # the game's Action menu (W_LOCAL_OPTION): has "leave" in instances

@@ -455,14 +455,15 @@ class GamesMixin(FrameParts):
                 bits.append(_("{n} deaths", n=bot.deaths))
         return ", ".join(bits)
 
-    def auto_scan(self, name: str, pid: int | None = None) -> None:
+    def auto_scan(self, name: str, pid: int | None = None) -> Exception | None:
         """Scan a logged-in character into its profile when it has never been scanned or the scan
         is old: the player never has to type skills, potions, beasts or pets in. Blocking: the
-        poll calls auto_scan_async instead."""
+        poll calls auto_scan_async instead. What went wrong when the scan failed (it is tried again
+        in a minute), else None."""
         when: dict[str, float] = getattr(self, "scanned", {})
         self.scanned = when
         if self.clock.time() - when.get(name, 0) < scan.RESCAN_AFTER:
-            return
+            return None
         when[name] = self.clock.time()
         pid = self.selected_pid() if pid is None else pid
         try:
@@ -472,6 +473,8 @@ class GamesMixin(FrameParts):
             carry_on(e, "scanning a character")
             applog.write("auto-scan of %s failed: %r" % (name, e), "WARNING")
             when[name] = self.clock.time() - scan.RESCAN_AFTER + 60     # try again in a minute
+            return e
+        return None
 
     def auto_scan_async(self, name: str, pid: int) -> None:
         """The poll's scan, on a worker thread: the status keeps updating while it reads the game."""
@@ -498,5 +501,8 @@ class GamesMixin(FrameParts):
         self.scanned = getattr(self, "scanned", {})
         self.scanned.pop(name, None)
         with wx.BusyCursor():
-            self.auto_scan(name)
+            failed = self.auto_scan(name)
+        if failed is not None:      # the scan was tried and failed: never "scanned"
+            self.say(_("couldn't scan {name}: {err}", name=settings.profile_display(name), err=failed))
+            return
         self.say(_("{name} scanned.", name=settings.profile_display(name)))

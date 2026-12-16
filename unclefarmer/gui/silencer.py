@@ -23,6 +23,7 @@ class SilencerDialog(Dialog):
         self.closed = False
         self.saving = False
         self.known: set[int] = set()
+        self.read = False          # the available sound IDs have been read (found or not)
         self.rows: list[dict[str, Any]] = []
         self.ids: dict[bool, list[int]] = {False: [], True: []}
         load_error = ""
@@ -84,6 +85,7 @@ class SilencerDialog(Dialog):
         if self.closed:
             return
         self.known = known
+        self.read = True
         self.add_button.Enable(bool(known) and not self.saving and not self.load_failed)
         if not self.load_failed:
             self.status.SetValue(error or (_("Changes are a draft until Save.") if known else
@@ -105,6 +107,9 @@ class SilencerDialog(Dialog):
             self.status.SetValue(_("Enter a sound ID between 1 and 99999."))
             return
         sound_id = int(text)
+        if not self.read:        # Enter before the sounds are listed: none can be called unavailable yet
+            self.status.SetValue(_("Still reading the available sound IDs. Try again in a moment."))
+            return
         if sound_id not in self.known:
             self.status.SetValue(_("That sound ID is not in this game's available sound files."))
             return
@@ -184,6 +189,9 @@ class SilencerDialog(Dialog):
             rows = silencer.validate(self.rows)
         except ValueError as e:
             self.status.SetValue(str(e))
+            return
+        if rows and not self.read:       # the sounds are still being listed: none can be called unavailable yet
+            self.status.SetValue(_("Still reading the available sound IDs. Choose Save again in a moment."))
             return
         unknown = [row["id"] for row in rows if row["id"] not in self.known]
         if unknown:

@@ -5283,6 +5283,14 @@ msgstr ""
 msgid "Steps to keep from a boss:"
 msgstr "Boss se itne qadam door rahein:"
 
+msgid "Still reading the available sound IDs. Choose Save again in a moment."
+msgstr ""
+"Dastiyab sound IDs abhi parhe ja rahe hain. Thori der baad dobara Mahfooz chunein."
+
+msgid "Still reading the available sound IDs. Try again in a moment."
+msgstr ""
+"Dastiyab sound IDs abhi parhe ja rahe hain. Thori der baad dobara koshish karein."
+
 msgid "Still short &after that:"
 msgstr "Us ke &baad bhi kam ho:"
 
@@ -6206,6 +6214,11 @@ msgid ""
 "This report was read by {who}. To publish, scan with this character first."
 msgstr ""
 "Ye report {who} ne padhi thi. Publish karne ke liye pehle is character se scan karein."
+
+msgid ""
+"This route doesn't count what is in your bag (stones, Arnebia) or your class's teleport skill."
+msgstr ""
+"Yeh route aap ke bag (stones, Arnebia) ya aap ki class ke teleport skill ko shumar nahin karta."
 
 msgid "This run (or the last one)"
 msgstr "Yeh run (ya pichla)"

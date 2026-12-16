@@ -144,7 +144,8 @@ def _planner(b: Bot) -> Planner:
         legs, cost = travel.plan(from_map, from_cell, to_map, to_cell, with_cost=True,
                                  transport=rides, vip=rides_free(b), avoid=off,
                                  bag=rows if b.p.get("use_travel_items", False) else [],
-                                 hearth_home=b.p.get("hearth_home") or None, arnebia=purse, spells=spells)
+                                 hearth_home=b.p.get("hearth_home") or None, arnebia=purse, spells=spells,
+                                 hearth_item=travel.hearth_name(b.p))
         return (None, None) if legs is None else (legs, cost)
     return plan
 

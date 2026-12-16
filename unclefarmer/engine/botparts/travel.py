@@ -341,29 +341,19 @@ class TravelMixin(Parts):
             if out:
                 return out
         rows = self.bag_rows()
-        bag = rows if self.p.get("use_travel_items", False) else []
         purse = travel.arnebia_in(rows)       # no ride planned that we can't pay for
-        legs = None
-        if self.p.get("prefer_walking", False):
-            # Optional: walk whenever the maps connect on foot (the default is the shortest way,
-            # cable cars and airships included; bag items stay off unless use_travel_items).
-            legs = travel.plan(mid, (me["x"], me["y"]), dst, goal_cell, transport=False, avoid=avoid,
-                               bag=[], items=False)
-        if legs is None:
-            rides, off = travel.ride_rules(self.p)
-            level, too_high = travel.own_level(me), set(rides_too_high(self))
-            while True:
-                legs = travel.plan(mid, (me["x"], me["y"]), dst, goal_cell,
-                               transport=rides, avoid=avoid | off | too_high,
-                               vip=rides_free(self), bag=bag,
-                               hearth_home=self.p.get("hearth_home") or None,
-                               hearth_key=bool(self.p.get("hearthstone_key")),
-                               items=self.p.get("use_travel_items", False), arnebia=purse,
-                               spells=teleskill.options(as_bot(self)))
-                above = rides_above(self, legs or [], level)
-                if above <= too_high:       # none, or a plan that takes them all the same
-                    break
-                too_high |= above       # each time round leaves out one more ride at least
+        level, too_high = travel.own_level(me), set(rides_too_high(self))
+        while True:
+            # the profile's travel settings are read in one place (travel.plan_for_profile), the same
+            # that the walking window's "Show the route" reads: walking first when asked, else the
+            # rides it allows (the level-refused ones left out), VIP fares, stones from the bag
+            legs = travel.plan_for_profile(self.p, mid, (me["x"], me["y"]), dst, goal_cell, avoid=avoid,
+                                           too_high=too_high, bag=rows, arnebia=purse,
+                                           spells=teleskill.options(as_bot(self)), vip=rides_free(self))
+            above = rides_above(self, legs or [], level)
+            if above <= too_high:       # none, or a plan that takes them all the same
+                break
+            too_high |= above       # each time round leaves out one more ride at least
         if legs is None:
             if travel.gang_exit(mid) is not None:
                 raise Stopped(_("{a}: the gang base's way out is in its outer hall, walled off from here - "
@@ -545,8 +535,10 @@ class TravelMixin(Parts):
     def teleport(self, leg: dict[str, Any]) -> bool:
         """Use a travel item from the bag; choose the destination if it asks; wait to land."""
         mid = self.map_id()
+        # the hearthstone under whatever name the profile gives it (the plan names the leg so)
+        hearth = str(leg["item"]).lower() == travel.hearth_name(self.p).lower()
         self.log(_("using {item} to go to {map}", item=leg["item"], map=atlas.label(leg["dest"])))
-        if leg["item"] == "Hearthstone" and self.p.get("hearthstone_key"):
+        if hearth and self.p.get("hearthstone_key"):
             self.key(self.p["hearthstone_key"])
         elif not self.use_item(leg["item"]):
             return False
@@ -556,7 +548,7 @@ class TravelMixin(Parts):
                 if not self.wait_dialog(4.0) or self.choose(pick) is None:
                     return False
             ok = self.wait_map_change(mid, self.STONE_WAIT)
-            if ok and leg["item"] == "Hearthstone":
+            if ok and hearth:
                 self.learn_hearth_home()
             if not ok:
                 self.log(_("{item} didn't take me anywhere", item=leg["item"]), speak=True)

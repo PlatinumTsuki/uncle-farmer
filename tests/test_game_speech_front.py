@@ -169,3 +169,117 @@ def test_a_run_leaves_a_front_game_s_speech_to_the_window(tmp_path: Path) -> Non
     assert runner.Run.speech_mode_for(run, {"game_speech": "running"}, {"game_speech": "front"}) == "front"
     assert run.speech_mode == "front"
     assert runner.Run.speech_mode_for(run, {"game_speech": "always"}, {}) == "always"
+
+
+# ---------------------------------------------------------------- leaving "always"
+class Window(Frame):
+    """A Frame with runs, as the main window has them, and the player's own choice (results part)."""
+
+    def __init__(self, games: list[tuple[int, str | None]], app: str = "running") -> None:
+        super().__init__(games, app)
+        self.runs: dict[int, Any] = {}
+
+    def choose(self, pid: int, want: str) -> None:
+        from unclefarmer.gui.mainparts import results
+        results.ResultsMixin.speech_chosen(cast(Any, self), pid, want)
+
+
+def test_a_game_muted_for_always_talks_again_when_the_mode_changes() -> None:
+    own("Bob", "always")
+    f = Window([(1, "Hero"), (2, "Bob")])
+    f.keep_silent()
+    assert Link.sent == [(2, "speech off")]
+    Link.sent = []
+    own("Bob", "never")
+    f.keep_silent()
+    f.keep_silent()
+    assert Link.sent == [(2, "speech on")] and f.silenced == set()      # told once
+
+
+def test_always_mutes_a_game_again_when_it_comes_back() -> None:
+    own("Bob", "always")
+    f = Window([(2, "Bob")])
+    f.keep_silent()
+    own("Bob", "never")
+    f.keep_silent()
+    own("Bob", "always")
+    f.keep_silent()
+    assert Link.sent == [(2, "speech off"), (2, "speech on"), (2, "speech off")]
+
+
+def test_the_app_setting_going_from_always_to_never_gives_every_game_its_speech_back() -> None:
+    f = Window([(1, "Hero"), (2, "Bob")], app="always")
+    f.keep_silent()
+    assert sorted(Link.sent) == [(1, "speech off"), (2, "speech off")]
+    Link.sent = []
+    f.s["game_speech"] = "never"
+    f.keep_silent()
+    assert sorted(Link.sent) == [(1, "speech on"), (2, "speech on")]
+
+
+def test_a_run_still_going_keeps_the_game_quiet_until_it_ends() -> None:
+    own("Bob", "always")
+    f = Window([(2, "Bob")])
+    f.keep_silent()
+    Link.sent = []
+    own("Bob", "running")
+    f.runs = {2: object()}
+    f.keep_silent()
+    assert Link.sent == []                       # "while a bot runs": the bot runs
+    f.runs = {}
+    f.keep_silent()
+    assert Link.sent == [(2, "speech on")]       # and talks once it is over
+
+
+def test_a_game_the_player_muted_by_hand_stays_muted_when_always_ends() -> None:
+    own("Bob", "always")
+    f = Window([(2, "Bob")])
+    f.keep_silent()
+    f.choose(2, "off")                           # Ctrl+M, or a `mute` message
+    Link.sent = []
+    own("Bob", "never")
+    f.keep_silent()
+    assert Link.sent == []
+
+
+def test_a_game_the_player_unmuted_by_hand_is_not_told_again() -> None:
+    own("Bob", "always")
+    f = Window([(2, "Bob")])
+    f.keep_silent()
+    f.choose(2, "on")
+    Link.sent = []
+    own("Bob", "never")
+    f.keep_silent()
+    own("Bob", "always")
+    f.keep_silent()
+    assert Link.sent == []                       # "always" doesn't overrule the player's choice either
+
+
+def test_a_game_going_from_always_to_front_is_left_to_the_window_in_front(monkeypatch: pytest.MonkeyPatch) -> None:
+    own("Bob", "always")
+    f = Window([(1, "Hero"), (2, "Bob")])
+    f.keep_silent()
+    Link.sent = []
+    own("Bob", "front")
+    f.keep_silent()
+    assert Link.sent == []                       # not given its speech back whatever window is in front
+    assert front(monkeypatch, f, 1) == [(2, "speech off")]
+    assert front(monkeypatch, f, 2) == [(2, "speech on")]
+
+
+def test_a_game_that_never_was_muted_for_always_is_not_told_to_talk() -> None:
+    f = Window([(1, "Hero")], app="running")
+    f.keep_silent()
+    own("Hero", "never")
+    f.keep_silent()
+    assert Link.sent == []
+
+
+def test_an_older_agent_is_not_told_to_talk_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    Link.answers = {2: "unknown command"}
+    own("Bob", "always")
+    f = Window([(2, "Bob")])
+    f.keep_silent()
+    own("Bob", "never")
+    f.keep_silent()
+    assert Link.sent == []                       # it can't take a speech command: left alone

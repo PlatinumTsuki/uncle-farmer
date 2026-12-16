@@ -20,7 +20,8 @@ What the game showed (hand runs logged 2026-10-27, one with a Hunter, one with a
     and 90: the Bottomless pit (its NPC "bottomless pit" at 150,19 on Valley of Luxuriant forests)
     and the White Bone Cave (its NPC "White Bone Cave" at 61,110 on ancient Sealed Land, reached
     by the cable car). The game's files mark only the pit's team entrances and not the White Bone
-    Cave's at all, so their rows in CAVES carry the entrance. Each cave is one row in CAVES.
+    Cave's at all, so their rows in CAVES carry the entrance (the White Bone Cave's is also written
+    by hand into data/dungeons.json, for Walk to and `go dungeon`). Each cave is one row in CAVES.
     The White Bone Cave was run by the bot (2026-11-14: 204 kills); the Bottomless pit is
     untested - its entrance is known, but no run of ours has gone in yet.
   - Turned away because the day's cave is used, the game says "You have already entered an

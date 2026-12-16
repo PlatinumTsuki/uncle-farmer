@@ -251,3 +251,88 @@ def test_draft_edits_discard_on_reopen_then_save_restores_lists_and_names(editor
         assert restored.lists[False].GetString(0) == "10"
     finally:
         restored.Destroy()
+
+
+# ---------------------------------------------------------------- saving before the sounds are listed
+@pytest.fixture
+def early(monkeypatch: pytest.MonkeyPatch):
+    """The dialog as it is just after opening: the available sound IDs are still being read."""
+    app = wx.GetApp() or wx.App(False)
+    initial = [dict(id=5, name="Bell", muted=False), dict(id=7, name="Rain", muted=True)]
+    monkeypatch.setattr(gui.silencer, "load", lambda: [dict(row) for row in initial])
+    parent = wx.Frame(None)
+    parent.s = {"sound_silencer": []}  # type: ignore[attr-defined]
+    frame = gui.SilencerDialog(parent, 42, "Hero", lambda: None, start_discovery=False)
+    yield frame
+    if not frame.closed:
+        frame.Destroy()
+    parent.Destroy()
+    app.ProcessPendingEvents()
+
+
+def test_saving_before_the_sounds_are_read_waits_instead_of_calling_them_unavailable(early: Any) -> None:
+    early.save()
+    assert not early.saving and early.save_button.IsEnabled()
+    status = early.status.GetValue()
+    assert "Still reading" in status and "not available" not in status
+
+
+def test_saving_goes_through_once_the_sounds_are_read(early: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    started: list[Any] = []
+
+    class Thread:
+        def __init__(self, **kwargs: Any) -> None:
+            started.append(kwargs)
+
+        def start(self) -> None:
+            pass
+    monkeypatch.setattr(gui.threading, "Thread", Thread)
+    early.save()
+    assert started == []
+    early.discovered({5, 7})
+    early.save()
+    assert early.saving and len(started) == 1
+
+
+def test_a_sound_missing_from_the_files_is_still_called_unavailable_once_they_are_read(early: Any) -> None:
+    early.discovered({5})
+    early.save()
+    assert not early.saving and "7" in early.status.GetValue() and "not available" in early.status.GetValue()
+
+
+def test_an_empty_list_can_be_saved_before_the_sounds_are_read(early: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    started: list[Any] = []
+
+    class Thread:
+        def __init__(self, **kwargs: Any) -> None:
+            started.append(kwargs)
+
+        def start(self) -> None:
+            pass
+    monkeypatch.setattr(gui.threading, "Thread", Thread)
+    early.rows = []
+    early.save()
+    assert early.saving and len(started) == 1
+
+
+def test_adding_before_the_sounds_are_read_waits_instead_of_calling_it_unavailable(early: Any) -> None:
+    before = [dict(row) for row in early.rows]
+    early.entry.SetValue("10")
+    early.add()
+    status = early.status.GetValue()
+    assert "Still reading" in status and "not in this game" not in status
+    assert early.rows == before and early.entry.GetValue() == "10"       # nothing added, nothing lost
+
+
+def test_an_invalid_id_is_still_told_so_before_the_sounds_are_read(early: Any) -> None:
+    early.entry.SetValue("0")
+    early.add()
+    assert "between 1 and 99999" in early.status.GetValue()
+
+
+def test_adding_goes_through_once_the_sounds_are_read(early: Any) -> None:
+    early.entry.SetValue("10")
+    early.add()
+    early.discovered({5, 7, 10})
+    early.add()
+    assert 10 in early.ids[False] and early.entry.GetValue() == ""

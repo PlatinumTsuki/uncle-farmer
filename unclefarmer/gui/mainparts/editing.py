@@ -228,7 +228,7 @@ class EditingMixin(FrameParts):
         if not name:                        # asked before the destination, not after it (run_errand)
             self.say(_("Log in to the character in the game first."))
             return
-        with WalkDialog(self, self.snapshot) as d:
+        with WalkDialog(self, self.snapshot, settings.load_profile(name)) as d:
             if d.ShowModal() != wx.ID_OK:
                 return
             text, title = d.script, d.title

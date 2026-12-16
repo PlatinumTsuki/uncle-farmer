@@ -714,8 +714,18 @@ def count_of(row: Row) -> int:
     return 0
 
 
-def item_options(bag: Sequence[Row] | None, hearth_home: str | None = None, hearth_key: bool = False) -> list[ItemOption]:
-    """Travel items we could use right now: [(item, choose list, (map, x, y), cost)]."""
+HEARTHSTONE = "Hearthstone"       # the item's usual name; a profile may name it otherwise (hearthstone_item)
+
+
+def hearth_name(p: Mapping[str, Any] | None) -> str:
+    """The name the profile gives its hearthstone (Advanced, Other, "Hearthstone item"), else the usual one."""
+    return str((p or {}).get("hearthstone_item") or "").strip() or HEARTHSTONE
+
+
+def item_options(bag: Sequence[Row] | None, hearth_home: str | None = None, hearth_key: bool = False,
+                 hearth_item: str = HEARTHSTONE) -> list[ItemOption]:
+    """Travel items we could use right now: [(item, choose list, (map, x, y), cost)]. hearth_item: the
+    name the character's hearthstone has in the bag (and in the leg that uses it)."""
     have: dict[str, int] = {str(r.get("name") or "").strip().lower(): count_of(r) for r in (bag or [])}
     out: list[ItemOption] = []
     for item, choices in ITEMS.items():
@@ -726,10 +736,11 @@ def item_options(bag: Sequence[Row] | None, hearth_home: str | None = None, hear
     if have.get("black gold teleportation stone", 0) > 0:
         for pick, land in BLACK_GOLD:
             out.append(("Black Gold Teleportation stone", [pick], land, TELEPORT + 50))
-    if hearth_home and (hearth_key or have.get("hearthstone", 0) > 0):
+    hearth_item = hearth_item.strip() or HEARTHSTONE
+    if hearth_home and (hearth_key or have.get(hearth_item.lower(), 0) > 0):
         sq = SQUARES.get(str(hearth_home).lower())
         if sq:
-            out.append(("Hearthstone", [], sq, HEARTH))
+            out.append((hearth_item, [], sq, HEARTH))
     return out
 
 
@@ -785,20 +796,21 @@ PLAN_CACHE_MAX = 128
 def plan(here_map: int, here_cell: Sequence[float], goal_map: int, goal_cell: Sequence[float] | None = None,
          transport: bool = True, avoid: Collection[Hashable] = (), vip: bool = False, bag: Sequence[Row] | None = None,
          hearth_home: str | None = None, hearth_key: bool = False, items: bool = True, team: bool = False, arnebia: int | None = None,
-         with_cost: Literal[False] = False, spells: Sequence[Spell] = ()) -> Plan: ...
+         with_cost: Literal[False] = False, spells: Sequence[Spell] = (), hearth_item: str = HEARTHSTONE) -> Plan: ...
 @overload
 def plan(here_map: int, here_cell: Sequence[float], goal_map: int, goal_cell: Sequence[float] | None = None,
          transport: bool = True, avoid: Collection[Hashable] = (), vip: bool = False, bag: Sequence[Row] | None = None,
          hearth_home: str | None = None, hearth_key: bool = False, items: bool = True, team: bool = False, arnebia: int | None = None, *,
-         with_cost: Literal[True], spells: Sequence[Spell] = ()) -> CostedPlan: ...
+         with_cost: Literal[True], spells: Sequence[Spell] = (), hearth_item: str = HEARTHSTONE) -> CostedPlan: ...
 def plan(here_map: int, here_cell: Sequence[float], goal_map: int, goal_cell: Sequence[float] | None = None,
          transport: bool = True, avoid: Collection[Hashable] = (), vip: bool = False, bag: Sequence[Row] | None = None,
          hearth_home: str | None = None, hearth_key: bool = False, items: bool = True, team: bool = False,
-         arnebia: int | None = None, with_cost: bool = False, spells: Sequence[Spell] = ()) -> Plan | CostedPlan:
+         arnebia: int | None = None, with_cost: bool = False, spells: Sequence[Spell] = (),
+         hearth_item: str = HEARTHSTONE) -> Plan | CostedPlan:
     """The legs from (here_map, here_cell) to goal_map (and goal_cell), or None if unreachable.
 
     bag: the bag rows ({"name", "count"}) so travel items can be used; hearth_home: the square the
-    hearthstone takes us to (learned); spells: the (teleport skill, place) pairs the character can
+    hearthstone takes us to (learned) and hearth_item the name it has in the bag; spells: the (teleport skill, place) pairs the character can
     cast to; avoid: transport ids, item names and spells that failed; arnebia:
     the arnebia on hand, so no ride is planned that the character can't pay for (None: not known,
     every ride counts as payable).
@@ -816,13 +828,42 @@ def plan(here_map: int, here_cell: Sequence[float], goal_map: int, goal_cell: Se
            (int(goal_cell[0]), int(goal_cell[1])) if goal_cell is not None else None,
            bool(transport), frozenset(avoid), bool(vip), have, hearth_home, bool(hearth_key),
            bool(items), bool(team), bool(with_cost), _fare_band(arnebia, vip), frozenset(spells),
-           _landings_path())     # the landings learned there (a test, or a moved profiles folder)
+           hearth_item, _landings_path())     # the landings learned there (a test, or a moved profiles folder)
     boxed = lru.get(_plan_cache, key)
     if boxed is None:
         boxed = (_plan(here_map, here_cell, goal_map, goal_cell, transport, avoid, vip, bag,
-                       hearth_home, hearth_key, items, team, with_cost, arnebia, spells),)
+                       hearth_home, hearth_key, items, team, with_cost, arnebia, spells, hearth_item),)
         lru.put(_plan_cache, key, boxed, PLAN_CACHE_MAX)
     return copy.deepcopy(boxed[0])
+
+
+def plan_for_profile(p: Mapping[str, Any], here_map: int, here_cell: Sequence[float], goal_map: int,
+                     goal_cell: Sequence[float] | None = None, *, avoid: Collection[Hashable] = (),
+                     too_high: Collection[Hashable] = (), bag: Sequence[Row] | None = None,
+                     arnebia: int | None = None, spells: Sequence[Spell] = (), vip: bool | None = None,
+                     level: int = 0) -> Plan:
+    """The way from here as a profile wants it planned: the one place that reads its travel settings,
+    for the bot's trips and for the walking window's "Show the route" alike. "Walk whenever the maps
+    connect on foot" first (no rides, no bag items); else the rides its two switches allow (ride_rules),
+    VIP fares, the bag's stones and the hearthstone (under its name in the profile) only when "Use
+    teleport stones and the hearthstone from the bag" is ticked.
+
+    avoid: what failed this trip; too_high: rides that turned the character away for its level (they
+    are left out of the ride plan only); bag: the bag rows, read by the plan only with the stones
+    ticked; vip: None takes the profile's own (the bot passes it false once a free entry was refused);
+    level: the character's, when known, to leave out the rides that need a higher one."""
+    legs: Plan = None
+    if p.get("prefer_walking", False):
+        legs = plan(here_map, here_cell, goal_map, goal_cell, transport=False, avoid=avoid, bag=[], items=False)
+    if legs is None:
+        rides, off = ride_rules(p, level)
+        items = bool(p.get("use_travel_items", False))
+        legs = plan(here_map, here_cell, goal_map, goal_cell, transport=rides,
+                    avoid=set(avoid) | off | set(too_high), vip=bool(p.get("vip", False)) if vip is None else vip,
+                    bag=(bag or []) if items else [], hearth_home=p.get("hearth_home") or None,
+                    hearth_key=bool(p.get("hearthstone_key")), items=items, arnebia=arnebia, spells=spells,
+                    hearth_item=hearth_name(p))
+    return legs
 
 
 def _fare_band(arnebia: int | None, vip: bool) -> tuple[int, ...] | None:
@@ -837,7 +878,8 @@ def _fare_band(arnebia: int | None, vip: bool) -> tuple[int, ...] | None:
 def _plan(here_map: int, here_cell: Sequence[float], goal_map: int, goal_cell: Sequence[float] | None = None,
           transport: bool = True, avoid: Collection[Hashable] = (), vip: bool = False, bag: Sequence[Row] | None = None,
           hearth_home: str | None = None, hearth_key: bool = False, items: bool = True, team: bool = False,
-          with_cost: bool = False, arnebia: int | None = None, spells: Sequence[Spell] = ()) -> Plan | CostedPlan:
+          with_cost: bool = False, arnebia: int | None = None, spells: Sequence[Spell] = (),
+          hearth_item: str = HEARTHSTONE) -> Plan | CostedPlan:
     if here_map == goal_map:
         return _same_map(here_map, here_cell, goal_cell, with_cost)
     g = _static_graph()
@@ -864,7 +906,7 @@ def _plan(here_map: int, here_cell: Sequence[float], goal_map: int, goal_cell: S
     first = _walk_starts(here_map, here_cell, transport, avoid, team)
     item_edges: Graph = {}
     if items:
-        first += _item_starts(here_map, bag, hearth_home, hearth_key, avoid, item_edges)
+        first += _item_starts(here_map, bag, hearth_home, hearth_key, avoid, item_edges, hearth_item)
     if spells:
         first += _spell_starts(here_map, here_cell, spells, avoid, item_edges)
     at_goal = _goal_test(goal_map, goal_cell)
@@ -937,11 +979,11 @@ def _walk_starts(here_map: int, here_cell: Sequence[float], transport: bool, avo
 
 
 def _item_starts(here_map: int, bag: Sequence[Row] | None, hearth_home: str | None, hearth_key: bool,
-                 avoid: Collection[Hashable], item_edges: Graph) -> list[Edge]:
+                 avoid: Collection[Hashable], item_edges: Graph, hearth_item: str = HEARTHSTONE) -> list[Edge]:
     """(cost, node, leg) for each travel item in the bag; item_edges gets the walks from where
     each lands to that map's ports."""
     first: list[Edge] = []
-    for item, pick, (lm, lx, ly), cost in item_options(bag, hearth_home, hearth_key):
+    for item, pick, (lm, lx, ly), cost in item_options(bag, hearth_home, hearth_key, hearth_item):
         if item in avoid or lm == here_map:
             continue
         node: Node = ("i", item, lm, lx, ly)
@@ -1081,7 +1123,8 @@ def describe(legs: list[dict[str, Any]]) -> list[str]:
         elif leg["do"] == "npc":
             how = {"cable_car": "cable car", "airship": "airship", "circle": "teleport circle",
                    "menu": "menu"}.get(leg["kind"], "NPC")
-            cost = " (%s arnebia)" % leg["cost"] if isinstance(leg.get("cost"), int) and leg["cost"] else ""
+            fare = isinstance(leg.get("cost"), int) and leg["cost"] and not leg.get("vip")     # a VIP rides free
+            cost = " (%s arnebia)" % leg["cost"] if fare else ""
             out.append("%s: %s with the %s to %s%s" % (atlas.label(leg["map"]), how, leg["npc"],
                                                        atlas.label(leg["dest"]), cost))
         elif leg["do"] == "item":

@@ -11,6 +11,7 @@ from pathlib import Path
 import threading
 from typing import TypedDict
 import unicodedata
+import zlib
 
 from . import applog, gameinstall, jsonio, settings, sounds
 from .i18n import _
@@ -105,7 +106,7 @@ def known_ids(pid: int | None) -> set[int]:
             for asset in (game / "sound").iterdir():
                 if asset.is_file() and asset.suffix:
                     _add_known(ids, asset.stem)
-    except (OSError, UnicodeError, EOFError) as error:
+    except (OSError, UnicodeError, EOFError, zlib.error) as error:      # (zlib.error: a damaged index)
         applog.write(_("Could not read known sound IDs: {error}", error=error), "WARNING")
         return set()
     return ids
