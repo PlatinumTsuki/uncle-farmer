@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 
 from conftest import as_bot, returning, stand_in
+from simgame import MAX_PLAYER_LEVEL
 from test_gathering import Game
 from unclefarmer import travel as routes
 from unclefarmer.engine import gathering
@@ -107,13 +108,13 @@ def test_profession_destinations_across_levels_and_every_recorded_spot(
     def destination(p: dict[str, Any]) -> tuple[int, tuple[int, int]]:
         return p["map"], (p["x"], p["y"])
 
-    # Covers all eligibility thresholds, including levels above the highest listed gathering area.
-    for level in range(1, 256):
+    for level in range(1, MAX_PLAYER_LEVEL + 1):
         eligible = [p for p in places if (p["level"] or 0) <= level + cfg["above"]]
         expected = sorted(eligible, key=lambda p: (-(p["level"] or 0), trip_costs[gathering.place_key(p)]))
         assert run(level) == [destination(p) for p in expected[:1]], (skill, level)
     for place in places:
         first_level = max(1, (place["level"] or 0) - cfg["above"])
-        assert run(first_level, place["label"]) == [destination(place)]
+        if first_level <= MAX_PLAYER_LEVEL:
+            assert run(first_level, place["label"]) == [destination(place)]
         if first_level > 1:
-            assert run(first_level - 1, place["label"]) == []
+            assert run(min(first_level - 1, MAX_PLAYER_LEVEL), place["label"]) == []

@@ -37,6 +37,7 @@ from unclefarmer import atlas, gamekeys, settings
 
 ME = 4242
 NAME = "Simchar"
+MAX_PLAYER_LEVEL = 100
 SPEED = 4.0             # tiles a second, walking
 ROUND_TRIP = 0.0003     # seconds of game time one request takes
 SHEET_DELAY = 0.3       # the server answers the sheet request this much later
@@ -115,7 +116,9 @@ class Monster:
 class World:
     """The game state behind the protocol. Every method runs under the server's lock."""
 
-    def __init__(self, map_id: int, clock: SimClock, seed: int = 7, monsters: int = 12):
+    def __init__(self, map_id: int, clock: SimClock, seed: int = 7, monsters: int = 12, *, level: int = 60):
+        if not 1 <= level <= MAX_PLAYER_LEVEL:
+            raise ValueError(f"Player level must be between 1 and {MAX_PLAYER_LEVEL}: {level}")
         self.clock = clock
         self.rnd = random.Random(seed)
         self.map_id = map_id
@@ -125,9 +128,9 @@ class World:
         self.x, self.y = self._start_cell()
         self.maxhp, self.maxmp = 60000, 40000
         self.hp, self.mp = self.maxhp, self.maxmp
-        self.level = 60
+        self.level = level
         self.contribution = 100000
-        self.xp_needed = 900000
+        self.xp_needed = -1 if level == MAX_PLAYER_LEVEL else 900000
         self.drop_seconds = 7 * 3600
         self.load, self.maxload = 1200, 4000
         self.bag: dict[str, int] = {"Large Red Potion": 400, "Large Blue Potion": 400, "Arnebia": 5000}
@@ -493,7 +496,8 @@ class World:
                 self.truth["pet_hunters_killed"] = self.truth.get("pet_hunters_killed", 0) + 1
             self.contribution += 5
             self.truth["contribution"] += 5
-            self.xp_needed = max(0, self.xp_needed - 3000)
+            if self.level < MAX_PLAYER_LEVEL:
+                self.xp_needed = max(0, self.xp_needed - 3000)
             if self.rnd.random() < 0.6:
                 item = self.rnd.choice(LOOT)
                 n = 100 if item == "Arnebia" else 1
@@ -668,10 +672,10 @@ class SimGame:
     """The server: one port file in run_dir, one thread per connection, one lock for the world."""
 
     def __init__(self, run_dir: str, map_id: int = 1503, clock: SimClock | None = None, seed: int = 7,
-                 monsters: int = 12):
+                 monsters: int = 12, *, level: int = 60):
         import time
         self.clock = clock or SimClock(time.time())
-        self.world = World(map_id, self.clock, seed=seed, monsters=monsters)
+        self.world = World(map_id, self.clock, seed=seed, monsters=monsters, level=level)
         self.faults = Faults(seed + 4)
         self.lock = threading.RLock()
         self.secret = secrets.token_hex(8)
