@@ -15,12 +15,13 @@ best field map for the level the character has when that line runs.
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Callable
 from typing import Any
 
 from .. import paths
 from ..i18n import _
-from . import triggers
+from . import keyboard, triggers
 
 BEST = "farm map=best"
 INDENT = "    "
@@ -107,6 +108,8 @@ def choices(p: dict[str, Any]) -> dict[str, str]:
 def step_text(p: dict[str, Any], action: str) -> str:
     """A Triggers step's script, as triggers.action_text gives it, from the profile alone."""
     from .plan import script_path
+    if action.startswith(keyboard.ACTION_PREFIX):       # the script command, never the step's own "keyboard:Name"
+        return keyboard.command(action.removeprefix(keyboard.ACTION_PREFIX)) + "\n"
     if action.startswith("script:"):
         with open(script_path(action[7:]), encoding="utf-8-sig") as source:
             return source.read()
@@ -121,6 +124,40 @@ def script_name(template: str, display: str) -> str:
     run to carry on): its file's name, which keeps letters, digits, space, - and _ only. The character's
     displayed name has other signs (a dot, or the long dash of the Portuguese "{name} - {server}")."""
     return paths.safe_name(template % display)
+
+
+LEGACY_KEYBOARD = re.compile(r"^(?P<pad>[ \t]*)" + re.escape(keyboard.ACTION_PREFIX) + r"(?P<name>.*)$")
+
+
+def mended(text: str) -> str:
+    """A day script written before a keyboard profile step was written as the script command: each
+    `keyboard:Name` line (no script accepts it) becomes `keyboard_profile Name`. Everything else, the
+    player's own changes included, stays as it was."""
+    out: list[str] = []
+    for line in text.splitlines(keepends=True):
+        body = line.rstrip("\r\n")
+        found = LEGACY_KEYBOARD.match(body)
+        if found:
+            try:
+                out.append(found["pad"] + keyboard.command(found["name"]) + line[len(body):])
+                continue
+            except ValueError:          # no name after the colon: left for the run to say
+                pass
+        out.append(line)
+    return "".join(out)
+
+
+def mend_day(name: str) -> None:
+    """Put right the day script the player already has (see mended), only when it needs it."""
+    from .plan import script_path
+    try:
+        with open(script_path(name), encoding="utf-8-sig") as source:
+            text = source.read()
+    except (OSError, UnicodeDecodeError):
+        return                          # unreadable: starting it says so
+    fixed = mended(text)
+    if fixed != text:
+        _write(name, fixed)
 
 
 def _write(name: str, text: str) -> None:
@@ -151,6 +188,8 @@ def item_for(p: dict[str, Any], display: str, plan_text: str | None) -> tuple[st
             if c["farm"] == "plan" and not plan_text:
                 return None
             write_day(p, display, plan_text)
+        else:
+            mend_day(name)
         return "script", name
     if c["farm"] == "best":
         name = script_name(FARM_SCRIPT, display)

@@ -12720,6 +12720,9 @@ msgstr "{used}, {kills} muertes"
 msgid "{village} on {map}"
 msgstr "{village} en {map}"
 
+msgid "{what} (no longer exists)"
+msgstr ""
+
 msgid "{what} ({n} min left)"
 msgstr ""
 

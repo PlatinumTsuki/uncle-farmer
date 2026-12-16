@@ -115,7 +115,14 @@ class StepDialog(Dialog):
         # Bound on the dialog, not the button: Enter in a text box sends OK to the dialog directly,
         # skipping a handler bound on the button (that saved steps with the wrong map).
         self.Bind(wx.EVT_BUTTON, self.on_ok, id=wx.ID_OK)
-        self.fill(select=step.get("map"))
+        wanted = step.get("map")
+        known = {mid for mid, _name in atlas.all_maps()}
+        if wanted in known and wanted not in {m for m, _l, _e in self.all_farming}:
+            self.show_all.SetValue(True)     # a spot on a map without monster zones: listed, so it stays selected
+        self.fill(select=wanted)
+        if wanted is not None and wanted not in known:
+            self.maps.SetSelection(wx.NOT_FOUND)    # a map this version doesn't know: not swapped for the first one
+            self.describe()
         self.enable_area()
         self.maps.SetFocus()
 
@@ -195,12 +202,10 @@ class StepDialog(Dialog):
         self.maps.SetFocus()
 
     def on_around(self, _evt: wx.Event) -> None:
-        snap = self.game()
-        me: dict[str, Any] = (snap or {}).get("self") or {}
-        if not me:
-            error(self, NOT_SEEN)
+        at = self.where_i_stand()
+        if at is None:
             return
-        x, y = int(me["x"]), int(me["y"])
+        x, y = at
         self.whole.SetValue(False)
         self.enable_area()
         self.x1.SetValue(max(1, x - 40))
@@ -210,7 +215,7 @@ class StepDialog(Dialog):
         info(self, _("The area is now 40 tiles around you."))
 
     def where_i_stand(self) -> tuple[int, int] | None:
-        """Where the character stands, for a point or a circle of this spot: only on the spot's own
+        """Where the character stands, for a point, a circle or the area of this spot: only on the spot's own
         map - on another, the cell is that map's, and the patrol walked to a place it never meant."""
         snap = self.game() or {}
         me: dict[str, Any] = snap.get("self") or {}

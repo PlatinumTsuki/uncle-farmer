@@ -12856,6 +12856,9 @@ msgstr "{used}, {kills} mortes"
 msgid "{village} on {map}"
 msgstr "{village} em {map}"
 
+msgid "{what} (no longer exists)"
+msgstr ""
+
 msgid "{what} ({n} min left)"
 msgstr "{what} (faltam {n} min)"
 

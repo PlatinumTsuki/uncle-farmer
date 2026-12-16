@@ -12626,6 +12626,9 @@ msgstr "{used}, {kills} öldürme"
 msgid "{village} on {map}"
 msgstr "{village}, {map}"
 
+msgid "{what} (no longer exists)"
+msgstr ""
+
 msgid "{what} ({n} min left)"
 msgstr ""
 

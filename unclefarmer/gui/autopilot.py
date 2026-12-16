@@ -20,7 +20,7 @@ from typing import Any
 import wx
 
 from .. import schedule, settings
-from ..engine import autopilot, plan as plans, triggers
+from ..engine import autopilot, keyboard, plan as plans, triggers
 from ..i18n import N_, _
 from .common import CONTROL_GAP, Dialog, Form, MARGIN, error, page, save_file, tabs, with_code
 from .mainparts.base import Item, saved_item
@@ -119,7 +119,7 @@ class AutopilotDialog(Dialog):
             except ValueError:
                 legacy = {k: v for k, v in self.p.items() if k != "trigger_sequences"}
                 cfg = triggers.sequence(legacy, stage)
-            editor = SequenceEditor(panel, cfg)
+            editor = SequenceEditor(panel, cfg, keyboard_names=tuple(keyboard.names(self.p)))
             box.Add(editor, 1, wx.EXPAND)
             self.editors[stage] = editor
         root.Add(nb, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, 12)

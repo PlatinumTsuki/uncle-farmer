@@ -247,6 +247,8 @@ When following any patrol loop, the bot only goes after monsters that are within
 
 On the same tab, **No-go circles** keep the bot out of parts of the map: no monster inside one is looked for, and the patrol never heads into one. A monster that attacks your character from inside is still fought. Stand at the middle of the part to keep out of, set **Radius of a new circle** and press **Add a circle around me**, or type the circles as `x,y,radius`, separated by semicolons.
 
+**Area around me**, **Add where I stand** and **Add a circle around me** read where the character stands, so they work only while it is on the spot's own map. On another map the editor says where the character is and changes nothing. Opening a spot whose map has no monster zones keeps that map selected; a map this version doesn't know is left unselected, and OK asks you to choose one.
+
 ### When to stop
 
 You can set conditions that tell Uncle Farmer when to end a farming run. These include:
@@ -314,7 +316,7 @@ By default, the daily stopping time is set to 10 minutes before the drop-time re
 The two lists are the same ones as **Character settings → Triggers**: change them in either place. Three choices decide how the day goes:
 
 - **Farm with:** the character's plan (chosen under **Plan**), or the best map for the character's level. The best map is chosen when the day starts, from field maps whose monsters are 9 levels below to 5 above the character, so it follows the character as it levels up.
-- **Run the day as:** the Triggers lists around the farming, or one script of the day. The script is written from the lists and the farming the first time; after that it is yours to read, change or schedule from the Plans tab, and **Write the script of the day now** writes it again from the window. Steps that farm (a cave) are left out of its After part, since the day's farming may be over by then.
+- **Run the day as:** the Triggers lists around the farming, or one script of the day. The script is written from the lists and the farming the first time; after that it is yours to read, change or schedule from the Plans tab, and **Write the script of the day now** writes it again from the window. Steps that farm (a cave) are left out of its After part, since the day's farming may be over by then. A keyboard profile step is written as the `keyboard_profile` command, and the window's lists can add and change keyboard profile steps like the Triggers tab does. A script of the day written by an older version with such a step (which it wrote in a form no script accepts) is put right when you start the day; the rest of your script is left as it is.
 - **Start:** only when you press **Start the day**, or every day at the time you write (HH:MM, this computer's clock). The daily start is an ordinary schedule in **Run → Schedules**; choosing "Only when I press Start" again takes it away.
 
 **Save** keeps the choices; **Start the day** saves them and starts the day on that character's game now.
@@ -2043,7 +2045,7 @@ Each game window is named after its character, making it easier to tell them apa
 Once your game windows are open:
 
 1. Select a character's game in the **Games** list.
-2. Choose the plan you want that character to follow.
+2. Choose the plan you want that character to follow. Choosing a game selects the plan its character ran last, and so does a different character coming into that game (Switch account); a first character logging in after the login screen leaves your choice as it is.
 3. Press **Start**.
 4. Select another game window and repeat the process for the next character.
 
@@ -2099,6 +2101,8 @@ The **Add** button creates a new schedule. The other options are in the selected
 - **Turn on or off:** Enable or disable a schedule.
 - **Delete:** Remove a schedule.
 - **History:** See what happened during previous scheduled runs.
+
+**Edit** never swaps the plan or the character for another one. If the plan or script has since been deleted, it stays in the **Action** list marked "(no longer exists)"; a character that isn't known any more stays in the **Character** list as it was saved. Choose another one to change it. A schedule written by an older version with a plain character name gets the known character of that name; if two characters share the name, the plain name stays as it is.
 
 Your schedules are saved in `schedules.json`, beside Uncle Farmer's settings. They are preserved when you update Uncle Farmer.
 

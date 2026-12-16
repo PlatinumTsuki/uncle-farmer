@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+**Plans, schedules and Autopilot: fewer silent changes**
+
+- Autopilot: a keyboard profile step in the Before or After farming list made the script of the day invalid
+  (it could not start), and the window refused to edit or add one with a false "no longer exists". The script
+  now writes it as the `keyboard_profile` command and the lists offer the profiles, as in Character settings.
+  A script of the day written by an older version with such a step is put right when the day starts (the
+  step line becomes the command); the rest of the script is left as you have it.
+- Switch account: when another character comes into the selected game, the plan it ran last is proposed,
+  not the previous character's. A choice you made before logging in is left alone.
+- Edit schedule: a schedule whose plan or script was deleted, or whose character is not known any more,
+  keeps them (the plan or script marked as no longer existing) instead of silently taking the first one; an
+  older schedule that names its character plainly gets that character; Save with no known character says so.
+- Farming spot editor: a spot on a map without monster zones keeps its map when reopened, and "Area around me"
+  works only on the spot's own map, like the point and circle buttons.
+
 **Stops and ends that did too much, or not enough**
 
 - The computer's shutdown now waits for a character chain, an arnebia transfer or a lost game being

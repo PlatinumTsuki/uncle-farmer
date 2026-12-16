@@ -21,6 +21,15 @@ UNAVAILABLE_RETRY = 15.0   # seconds between quiet checks of an agent that didn'
 NAMES_EVERY = 20.0         # seconds between readings of every game's character (keep_names)
 
 
+def _same_person(before: str, now: str) -> bool:
+    """Whether two keys of a game's row are the same character: the same key, the same name and id, or a
+    name-only key (no id known yet) and the key it was completed to."""
+    if before == now or settings.same_character(before, now):
+        return True
+    return settings.profile_name(before) == settings.profile_name(now) and not (
+        settings.profile_id(before) and settings.profile_id(now))
+
+
 def _answers(pid: int) -> bool:
     """Whether this game's agent answers now: one short ping, no list rebuild."""
     try:
@@ -31,6 +40,8 @@ def _answers(pid: int) -> bool:
 
 
 class GamesMixin(FrameParts):
+    plan_for: str | None = None     # the character the Bot tab's plan choice was made for (pick_last_run)
+
     # ------------------------------------------------------------ game and status
     def selected_index(self) -> int | None:
         i = first_selected(self.game_list)
@@ -150,6 +161,8 @@ class GamesMixin(FrameParts):
         self.filling = False
         if self.selected_pid() != old:
             self.pick_last_run()
+        else:
+            self.follow_character()
         self.update_buttons()
         self.poll()
 
@@ -165,13 +178,28 @@ class GamesMixin(FrameParts):
 
     def pick_last_run(self) -> None:
         """Each character remembers what it ran last; choosing its game selects that again."""
+        who = self.selected_character()
+        self.plan_for = who
         if self.selected_pid() in self.runs:
             return
-        last = settings.last_run_of(self.s, self.selected_character())
+        last = settings.last_run_of(self.s, who)
         if last:
             want = saved_item(last)
             if want in self.items:
                 self.what.SetSelection(self.items.index(want))
+
+    def follow_character(self) -> None:
+        """Another character came into the selected game (Switch account): the plan it ran last is
+        proposed, as when its game is chosen. The first character after the login screen leaves the
+        player's own choice alone, and so does a poll that reads the same character again."""
+        who = self.selected_character()
+        if not who:
+            return
+        before = self.plan_for
+        if before is None:
+            self.plan_for = who
+        elif not _same_person(before, who):
+            self.pick_last_run()
 
     def snapshot(self, pid: int | None = None, max_age: float = SNAP_FRESH) -> dict[str, Any] | None:
         """A game's state (the selected game's unless pid is given), or None. Used by the poll, by
@@ -386,6 +414,7 @@ class GamesMixin(FrameParts):
         if not same or game[1] != profile or game[2] != s["map"]["name"]:     # logged in, changed map, switched character
             self.games[i] = (game[0], profile, s["map"]["name"])
             self.label_games()
+            self.follow_character()
             if profile:
                 stats.adopt_old_file(profile)   # logged in: its name-only results become its own
         elif game[1]:

@@ -12917,6 +12917,9 @@ msgstr "{used}, {kills} kills"
 msgid "{village} on {map}"
 msgstr "{map} par {village}"
 
+msgid "{what} (no longer exists)"
+msgstr "{what} (ab maujood nahin)"
+
 msgid "{what} ({n} min left)"
 msgstr "{what} ({n} minute baqi)"
 

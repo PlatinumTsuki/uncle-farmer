@@ -12259,6 +12259,9 @@ msgstr ""
 msgid "{village} on {map}"
 msgstr ""
 
+msgid "{what} (no longer exists)"
+msgstr ""
+
 msgid "{what} ({n} min left)"
 msgstr ""
 

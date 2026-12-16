@@ -13004,6 +13004,9 @@ msgstr "{used}, {kills} kills"
 msgid "{village} on {map}"
 msgstr "{village} sur {map}"
 
+msgid "{what} (no longer exists)"
+msgstr "{what} (n'existe plus)"
+
 msgid "{what} ({n} min left)"
 msgstr "{what} (encore {n} min)"
 
