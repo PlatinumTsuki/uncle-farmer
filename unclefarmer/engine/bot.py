@@ -89,6 +89,10 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         self.last_hp = None       # HP at the previous step of a walk, to notice being hit
         self.modes_done = False   # set_modes() has run at least once this run
         self.save_profile = None  # set by the runner: saves what the bot learns (hearthstone home)
+        # the Before farming list's steps, by their number in it: what a run opened again must not
+        # start over (XP loser, "lose"); step_place is the one of the step running (run_stage)
+        self.before_places: dict[str, Any] | None = None
+        self.step_place: dict[str, Any] | None = None
         self.restocked_once = False
         self.beasts_refused = {}      # fusion beast id -> don't try again before (time)
         self.last_combat = 0.0        # end of the last fight (the server keeps us "in combat" a while)

@@ -47,12 +47,12 @@ import math
 import os
 import re
 import threading
-from collections.abc import Collection
+from collections.abc import Callable, Collection
 from typing import Any
 
 from .. import atlas, jsonio as json, paths, travel
 from ..i18n import N_, _
-from ..settings import PK_MODES, Saved
+from ..settings import PK_MODES, set_for_now
 from . import beasts, combat, pets, teleskill, town
 from .bot import Bot, Respawned, Stopped
 
@@ -466,6 +466,7 @@ class _Run:
     def __init__(self, b: Bot, cfg: dict[str, Any]) -> None:
         self.b = b
         self.cfg = cfg
+        self.undo: list[Callable[[], None]] = []     # settings set for this run only
         self.deaths0 = int(getattr(b, "deaths", 0) or 0)
         self.skip: dict[int, float] = {}
         self.locked: set[int] = set()       # maps where the PK mode can't be changed
@@ -750,7 +751,7 @@ class _Run:
         self.left_villages.update((v[0], v[2], v[3]) for v in villages() if v[0] in maps)
         # Use the same travel options for ranking and for the trip. A save during the
         # run must leave the character's teleport setting alone.
-        b.p = Saved({**b.p, "use_teleport_skills": False})
+        self.undo.append(set_for_now(b.p, {"use_teleport_skills": False}))
 
     def pick_village(self) -> Village | None:
         """The village cheapest to reach from here, of those not left out."""
@@ -947,7 +948,24 @@ class _Run:
                 needed = now
 
 
-def run(b: Bot, cfg: dict[str, Any], check_only: bool = False) -> str:
+def kept_goal(b: Bot, cfg: dict[str, Any], start: int, place: dict[str, Any] | None) -> int:
+    """goal(), and for "lose" the same one when an interrupted line is carried on: what was already
+    lost counts. Another amount or another level since then: a new goal."""
+    if cfg.get("mode") != "lose" or place is None:
+        return goal(cfg, start)
+    sheet: dict[str, Any] = b.refresh_sheet() or {}
+    amount, level = max(0, int(cfg.get("lose") or 0)), sheet.get("level")
+    kept: object = place.get("xp_goal")
+    if json.is_object(kept) and kept.get("lose") == amount and kept.get("level") == level:
+        saved = kept.get("goal")
+        if isinstance(saved, int):
+            return min(saved, start + amount)     # experience gained back since: never more than "lose"
+    target = goal(cfg, start)
+    place["xp_goal"] = {"goal": target, "lose": amount, "level": level}
+    return target
+
+
+def run(b: Bot, cfg: dict[str, Any], check_only: bool = False, place: dict[str, Any] | None = None) -> str:
     """Tools, XP loser. Returns why it ended: "done", "deaths", "stalled", "small", "impossible",
     "no guard", "locked", or "checked"."""
     start = xp_needed(b)
@@ -966,7 +984,7 @@ def run(b: Bot, cfg: dict[str, Any], check_only: bool = False) -> str:
         r.know(start)
         target = r.decide(start)
     else:
-        target = goal(cfg, start)
+        target = kept_goal(b, cfg, start, None if check_only else place)
     if start >= target:
         b.log(_("the next level already needs {xp} experience (goal {goal}) - nothing to lose", xp=start, goal=target),
               speak=True)
@@ -994,8 +1012,7 @@ def run(b: Bot, cfg: dict[str, Any], check_only: bool = False) -> str:
     # on a map that holds its own PK mode, the game keeps ours aside and "pk" is the map's: then
     # the one the bot farms with is the one to come back to
     was_pk = m.get("pk") if not m.get("pk_locked") else saved_pk(b.p)
-    saved = b.p
-    b.p = {**saved, **DYING}
+    back = set_for_now(b.p, DYING)
     b.dying_on_purpose = True
     if target < UNKNOWN_GOAL:
         b.log(_("XP loser: the next level needs {xp} experience; dying to guards until it needs {goal}",
@@ -1010,7 +1027,9 @@ def run(b: Bot, cfg: dict[str, Any], check_only: bool = False) -> str:
         why = r.run(target, start)
     finally:
         b.dying_on_purpose = False
-        b.p = saved
+        for undo in reversed(r.undo):
+            undo()
+        back()
         r.save()
         if isinstance(was_pk, int) and was_pk != ALL_MODE:
             put_back_pk(b, was_pk)

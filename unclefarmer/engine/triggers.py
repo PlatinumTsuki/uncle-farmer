@@ -308,6 +308,20 @@ def _ends_stage(b: Bot, e: Stopped, stage: str, stopped: Callable[[], bool]) -> 
     return False
 
 
+def _run_listed(b: Bot, job: str, places: dict[str, Any] | None, index: int,
+                farming_window: Callable[[], None] | None, log: Callable[..., None]) -> None:
+    """run_step for a step of a list: in the Before farming one, with the step's own place
+    (b.step_place), kept by its number for a run whose game is lost in the middle of the list."""
+    if places is None:
+        run_step(b, job, farming_window, log)
+        return
+    b.step_place = places.setdefault(str(index), {})
+    try:
+        run_step(b, job, farming_window, log)
+    finally:
+        b.step_place = None
+
+
 def run_stage(b: Bot, stage: str, log: Callable[..., None], stopped: Callable[[], bool],
               farming_window: Callable[[], None] | None = None) -> list[tuple[str, bool]]:
     """Execute enabled steps in saved order, returning [(action, finished)] for attempted actions.
@@ -323,12 +337,13 @@ def run_stage(b: Bot, stage: str, log: Callable[..., None], stopped: Callable[[]
     if not jobs:
         return done
     head = _("before farming") if stage == "before" else _("after farming")
+    places: dict[str, Any] | None = getattr(b, "before_places", None) if stage == "before" else None
     for index, job in enumerate(jobs):
         if stopped():
             break
         log(_("{stage}, automatically: {job}", stage=head, job=what(job)))
         try:
-            run_step(b, job, farming_window, log)
+            _run_listed(b, job, places, index, farming_window, log)
             done.append((job, True))
         except (GameBroken, WrongCharacter):
             done.append((job, False))

@@ -549,6 +549,7 @@ class Saved(dict[str, Any]):
     def __init__(self, data: Mapping[str, Any]) -> None:
         super().__init__(data)
         self.base: dict[str, Any] = copy.deepcopy(dict(data))
+        self.held_back: dict[str, Any] = {}      # what set_for_now() hides: see _write
 
 
 def set_not_saved(p: dict[str, Any], key: str, value: Any) -> None:
@@ -557,6 +558,31 @@ def set_not_saved(p: dict[str, Any], key: str, value: Any) -> None:
     p[key] = value
     if isinstance(p, Saved):
         p.base[key] = copy.deepcopy(value)
+
+
+def set_for_now(p: dict[str, Any], values: Mapping[str, Any]) -> Callable[[], None]:
+    """Set values no save of p writes, until the returned function puts back what was there. p stays
+    the same object, so what a run learns and saves meanwhile is written alone and kept after."""
+    base = p.base if isinstance(p, Saved) else {}
+    before = [(k, k in p, p.get(k), k in base, copy.deepcopy(base.get(k))) for k in values]
+    for key, value in values.items():
+        if isinstance(p, Saved) and key in p:
+            p.held_back[key] = copy.deepcopy(p[key])
+        set_not_saved(p, key, value)
+
+    def back() -> None:
+        for key, had, value, had_base, base_value in before:
+            if had:
+                p[key] = value
+            else:
+                p.pop(key, None)
+            if isinstance(p, Saved):
+                p.held_back.pop(key, None)
+                if had_base:
+                    p.base[key] = base_value
+                else:
+                    p.base.pop(key, None)
+    return back
 
 
 def _changes(data: Mapping[str, Any]) -> tuple[dict[str, Any], list[str]] | None:
@@ -652,6 +678,8 @@ def _write(path: str, data: Mapping[str, Any], current: Callable[[], tuple[dict[
         out: dict[str, Any]
         if changes is None or how != OK:
             out = copy.deepcopy(dict(data))
+            if isinstance(data, Saved):
+                out.update(copy.deepcopy(data.held_back))
         else:
             changed, removed = changes
             out = {k: v for k, v in now.items() if k not in removed}

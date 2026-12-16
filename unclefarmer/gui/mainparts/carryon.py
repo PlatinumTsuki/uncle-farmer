@@ -41,6 +41,17 @@ def _ours(frame: Any) -> set[str]:
     return ours
 
 
+def _row_of(run: Run, key: str, item: Item) -> dict[str, Any]:
+    """The place a lost run carries on from: the saved one, else its start - with what its Before
+    farming list had fixed when it was lost in the middle of it."""
+    row = resume.get(key) or {"item": "%s:%s" % item, "text": resume.fingerprint(run.text)}
+    # a game opened again that was lost before its list ran still holds the places it was given
+    places = run.before_places or (run.resume_row or {}).get("before_places")
+    if places and not row.get("before_done"):
+        row = {**row, "before_places": places}
+    return row
+
+
 class CarryOnMixin(FrameParts):
     carry_queue: list[Waiting]
     carry_timer: wx.Timer | None = None
@@ -179,8 +190,7 @@ class CarryOnMixin(FrameParts):
             # counted as one, and used up the day's RESTARTS_MOST)
             self.say(_("{name}'s game is back on line by itself: carrying on in it",
                        name=settings.profile_display(key)))
-            self.carry_on([(key, resume.get(key) or {"item": "%s:%s" % item, "text": resume.fingerprint(run.text)},
-                            item)])
+            self.carry_on([(key, _row_of(run, key, item), item)])
             return
         if resume.restarts_today(key) >= resume.RESTARTS_MOST:
             self.say(_("{name}'s game was lost again. It was opened again {n} times today already, so the "
@@ -188,7 +198,7 @@ class CarryOnMixin(FrameParts):
             resume.clear(key)
             return
         n = resume.note_restart(key)
-        row = resume.get(key) or {"item": "%s:%s" % item, "text": resume.fingerprint(run.text)}
+        row = _row_of(run, key, item)
         self.say(_("{name}'s game was lost: opening it again and carrying on where the run was "
                    "({n} of {most} today). Stop every bot (Ctrl+Shift+S) keeps it closed.",
                    name=name, n=n, most=resume.RESTARTS_MOST))

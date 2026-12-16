@@ -96,6 +96,7 @@ class Run(threading.Thread):
         # Where this plan or script is (engine/resume.py): kept when the run doesn't end - the game
         # lost or Uncle Farmer closed under it - so the next start can carry on from there.
         self.resume_row: dict[str, Any] | None = None   # set by the window: carry on from this place
+        self.before_places: dict[str, Any] = {}   # the Before farming list's steps, for a run opened again
         self.game_lost = False       # the game closed, froze or lost our character for good
         self.lost_connection = False  # ... through its connection to the server (GameLost connection)
         self.login_refused = 0        # ... the server's reason when no login is to be tried (GameLost refused)
@@ -506,6 +507,7 @@ class Run(threading.Thread):
             settings.save_profile(name, data)
 
         bot.save_profile = save_profile
+        bot.before_places = self.before_places
         bot.trusted = trust.from_settings(app, settings.profile_server(self.profile or ""))   # entries naming another server don't count
         bot.locate = getattr(self, "locate", None)   # where another of our characters is (follow, come)
         bot.last_seen = getattr(self, "last_seen", None)   # where our games last saw a trusted player
@@ -869,6 +871,7 @@ class Run(threading.Thread):
         if self.before_farming_done or bot is None:
             return
         self.before_farming_done = True
+        self.before_places.update((self.resume_row or {}).get("before_places") or {})
         triggers.run_stage(bot, "before", self.log, self.stop_event.is_set, self.farming_window)
 
     def farming_window(self) -> None:

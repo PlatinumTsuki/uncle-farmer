@@ -1513,8 +1513,15 @@ class Runner:
     def _do_activity(self, node: Node, b: Bot, o: dict[str, Any]):
         activities.run(b, node.kind, o.get("check", False), o)
 
-    _do_gem_maker = _do_gem_breaker = _do_potion_maker = _do_craft_equipment = _do_enhance = _do_chores = _do_gather = _do_lose_xp = _do_activity
+    _do_gem_maker = _do_gem_breaker = _do_potion_maker = _do_craft_equipment = _do_enhance = _do_chores = _do_gather = _do_activity
     _do_dungeon = _do_sell_collection = _do_buy_collection = _do_bounties = _do_construction_scan = _do_activity
+
+    def _do_lose_xp(self, node: Node, b: Bot, o: dict[str, Any]):
+        frame = self.trail[-1]               # this line's place: saved with the run's (resume.py)
+        saved = self._arrive(node)
+        if saved is not None and "xp_goal" in saved:
+            frame["xp_goal"] = saved["xp_goal"]
+        activities.run(b, node.kind, o.get("check", False), {**o, "place": frame})
 
     def _do_triggers(self, node: Node, b: Bot, o: dict[str, Any]):
         pass                      # read when the script is (own_lists): nothing to do as it runs

@@ -99,6 +99,8 @@ class Parts:
     said_no_mount: bool         # "attacked - staying on foot" said, until nothing attacks us
     said_no_vitality: bool
     dying_on_purpose: bool      # the XP loser's run (engine/xploss.py): deaths are not news
+    before_places: dict[str, Any] | None   # the Before farming list's steps (triggers.run_stage)
+    step_place: dict[str, Any] | None
     share_tried: int            # the half hour of the last secret room share try (engine/chores.py)
     trip_checked: float
     traveling: bool

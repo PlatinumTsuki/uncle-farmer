@@ -8,6 +8,16 @@
   as a failed step, and farming went on past the game's reset. The run now ends there.
 - A private "home" or "come" received during such a step is no longer lost either.
 
+**XP loser: its settings stay out of your profile, and "lose" is counted once**
+
+- A save of the character's profile while the XP loser ran (the hearthstone's home, for one) wrote its
+  own settings for dying (no fighting back, no potions, no stop) into the file. They are now kept out of
+  any save and put back when it ends.
+- **Lose experience** had one number for all its modes, so "at least 30000" turned into "lose 30000" when
+  the mode was changed. Each mode now keeps its own.
+- "Lose N" in a Before farming list or a script, carried on after the game was lost, lost N again. What
+  was already lost now counts.
+
 **Potions: a chosen potion that runs out is stood in for**
 
 - A red or blue potion chosen by name, once used up, left the character drinking nothing, and the run
