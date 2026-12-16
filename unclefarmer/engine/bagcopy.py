@@ -58,9 +58,11 @@ def copy_supplies(mine: list[dict[str, Any]], theirs: list[dict[str, Any]],
     have = {str(r.get("item", "")).strip().lower() for r in out}
     added = same = 0
     for r in theirs:
-        if str(r.get("item", "")).strip().lower() in have:
+        key = str(r.get("item", "")).strip().lower()
+        if key in have:
             same += 1
             continue
+        have.add(key)
         out.append(copy.deepcopy(r))
         added += 1
     return out, added, same

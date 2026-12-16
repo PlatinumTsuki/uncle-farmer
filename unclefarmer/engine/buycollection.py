@@ -348,8 +348,11 @@ def run(b: Bot, cfg: Mapping[str, Any], check: bool = False) -> int:
             if got == OVER:
                 break
             if got == NEXT:
-                if pg.page >= pg.last or page >= MOST_PAGES:
+                if pg.page >= pg.last:
                     r.why = _("no more lots on the list")
+                    break
+                if page >= MOST_PAGES:
+                    r.why = _("stopped after {n} pages: there may be more lots on the list", n=MOST_PAGES)
                     break
                 page += 1
         else:

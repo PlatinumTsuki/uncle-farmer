@@ -207,8 +207,14 @@ msgstr "&Hataayein"
 msgid "&Delete filter"
 msgstr "Filter &hataayein"
 
+msgid "&Delete from my list"
+msgstr "Meri fehrist se &hatayein"
+
 msgid "&Delete profile"
 msgstr "Profile &mitayen"
+
+msgid "&Detail of the last buy or check, lot by lot:"
+msgstr "Aakhri khareed ya check ki &tafseel, lot ba lot:"
 
 msgid "&Don't carry on"
 msgstr "Jaari &na rakhein"
@@ -3836,6 +3842,11 @@ msgid ""
 msgstr ""
 "Kisi material ki zyada se zyada qeemat set nahi, is liye market ke sab se saste lots kisi bhi qeemat par khareede jayenge. Jaari rakhein?"
 
+msgid ""
+"No most price is set for {items}, so the market's cheapest lots of these are bought at any price. Go on?"
+msgstr ""
+"{items} ke liye zyada se zyada qeemat tay nahi hai, is liye market ke sab se sasti lots kisi bhi qeemat par khareedi jayengi. Aage barhein?"
+
 msgid "No other character has settings yet."
 msgstr "Abhi kisi aur character ki settings nahi hain."
 
@@ -5683,6 +5694,11 @@ msgid "The bot is busy on this game. Stop it first (Stop), then try again."
 msgstr ""
 "Bot is game par masroof hai. Pehle use rokein (Rok), phir dobara koshish karein."
 
+msgid ""
+"The bot is busy with something other than a market job on this game. Stop it from the main window."
+msgstr ""
+"Is game par bot market ke kaam ke ilawa kisi aur kaam mein masroof hai. Ise main window se rokein."
+
 msgid "The bot isn't running."
 msgstr "Bot nahi chal raha."
 
@@ -6002,6 +6018,9 @@ msgstr "Script mahfooz ho gayi, lekin purani file hataayi nahi ja saki: {err}"
 
 msgid "The script's login character is not a known saved character: {name}"
 msgstr "Script ka login kirdar maloom mahfooz kirdar nahi: {name}"
+
+msgid "The selected item isn't in My list."
+msgstr "Chuni hui cheez Meri fehrist mein nahi hai."
 
 msgid "The settings couldn't be saved: {err}"
 msgstr "Tarteeb mahfooz nahi ho saki: {err}"
@@ -8327,6 +8346,9 @@ msgstr "highland {n} mein"
 msgid "in the city"
 msgstr "shehar mein"
 
+msgid "in {cat}"
+msgstr "{cat} mein"
+
 msgid "in {cave}: {n} minutes to kill all we can"
 msgstr "{cave} mein: jitne maar sakein, {n} minute"
 
@@ -9554,6 +9576,9 @@ msgstr "laal"
 msgid "remembered: {names}"
 msgstr "yaad rakha: {names}"
 
+msgid "removed from my list: {name}"
+msgstr "meri fehrist se hata diya: {name}"
+
 msgid "removed {name} from the team: offline"
 msgstr "{name} ko team se nikal diya: offline"
 
@@ -9911,6 +9936,9 @@ msgstr "{n} maut ke baad ruk gaye, jaisa aap ne rakha"
 
 msgid "stopped after {n} pages"
 msgstr "{n} safhon ke baad ruk gaya"
+
+msgid "stopped after {n} pages: there may be more lots on the list"
+msgstr "{n} safhon ke baad ruk gaya: fehrist mein aur lots ho sakte hain"
 
 msgid "stopped before the next level"
 msgstr "agle level se pehle ruk gaye"
@@ -11973,6 +12001,9 @@ msgstr "{item} +{lv} hai: ho gaya"
 msgid "{item} is about to break"
 msgstr "{item} tootne wala hai"
 
+msgid "{item} is already in the list"
+msgstr "{item} pehle se fehrist mein hai"
+
 msgid "{item} is broken"
 msgstr "{item} toot gaya hai"
 
@@ -12189,6 +12220,12 @@ msgstr "{name} - {map}{team}"
 
 msgid "{name} - {server}"
 msgstr "{name} - {server}"
+
+msgid "{name} added to {list}"
+msgstr "{name} {list} mein shamil kiya gaya"
+
+msgid "{name} added to {list} on the Shards page"
+msgstr "{name} {list} mein shamil kiya gaya, Shards page par"
 
 msgid "{name} asks: {what}"
 msgstr "{name} poochta hai: {what}"

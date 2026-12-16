@@ -210,8 +210,14 @@ msgstr "S&upprimer"
 msgid "&Delete filter"
 msgstr "&Supprimer le filtre"
 
+msgid "&Delete from my list"
+msgstr "&Supprimer de ma liste"
+
 msgid "&Delete profile"
 msgstr "&Supprimer le profil"
+
+msgid "&Detail of the last buy or check, lot by lot:"
+msgstr "&Détail du dernier achat ou contrôle, lot par lot :"
 
 msgid "&Don't carry on"
 msgstr "&Ne pas reprendre"
@@ -3861,6 +3867,11 @@ msgid ""
 msgstr ""
 "Aucun prix maximal n'est réglé pour les matériaux : les lots les moins chers du marché seront achetés à tout prix. Continuer ?"
 
+msgid ""
+"No most price is set for {items}, so the market's cheapest lots of these are bought at any price. Go on?"
+msgstr ""
+"Aucun prix maximal n'est fixé pour {items} : les lots les moins chers du marché seront achetés à n'importe quel prix. Continuer ?"
+
 msgid "No other character has settings yet."
 msgstr "Aucun autre personnage n'a encore de réglages."
 
@@ -5728,6 +5739,11 @@ msgid "The bot is busy on this game. Stop it first (Stop), then try again."
 msgstr ""
 "Le bot est occupé sur ce jeu. Arrêtez-le d'abord (Arrêter), puis réessayez."
 
+msgid ""
+"The bot is busy with something other than a market job on this game. Stop it from the main window."
+msgstr ""
+"Le bot est occupé à autre chose qu'une tâche du marché sur ce jeu. Arrêtez-le depuis la fenêtre principale."
+
 msgid "The bot isn't running."
 msgstr "Le bot n'est pas en cours."
 
@@ -6055,6 +6071,9 @@ msgstr ""
 msgid "The script's login character is not a known saved character: {name}"
 msgstr ""
 "Le personnage de connexion du script n'est pas un personnage enregistré connu : {name}"
+
+msgid "The selected item isn't in My list."
+msgstr "L'objet sélectionné n'est pas dans Ma liste."
 
 msgid "The settings couldn't be saved: {err}"
 msgstr "Les réglages n'ont pas pu être enregistrés : {err}"
@@ -8395,6 +8414,9 @@ msgstr "dans le highland {n}"
 msgid "in the city"
 msgstr "en ville"
 
+msgid "in {cat}"
+msgstr "dans {cat}"
+
 msgid "in {cave}: {n} minutes to kill all we can"
 msgstr "dans {cave} : {n} minutes pour tuer le plus possible"
 
@@ -9622,6 +9644,9 @@ msgstr "rouges"
 msgid "remembered: {names}"
 msgstr "mémorisé : {names}"
 
+msgid "removed from my list: {name}"
+msgstr "retiré de ma liste : {name}"
+
 msgid "removed {name} from the team: offline"
 msgstr "{name} retiré de l'équipe : hors ligne"
 
@@ -9980,6 +10005,9 @@ msgstr "arrêté après {n} morts, comme réglé"
 
 msgid "stopped after {n} pages"
 msgstr "arrêté après {n} pages"
+
+msgid "stopped after {n} pages: there may be more lots on the list"
+msgstr "arrêt après {n} pages : il peut rester des lots dans la liste"
 
 msgid "stopped before the next level"
 msgstr "arrêté avant le niveau suivant"
@@ -12055,6 +12083,9 @@ msgstr "{item} est à +{lv} : terminé"
 msgid "{item} is about to break"
 msgstr "{item} va bientôt casser"
 
+msgid "{item} is already in the list"
+msgstr "{item} est déjà dans la liste"
+
 msgid "{item} is broken"
 msgstr "{item} est cassé"
 
@@ -12271,6 +12302,12 @@ msgstr "{name} - {map}{team}"
 
 msgid "{name} - {server}"
 msgstr "{name} - {server}"
+
+msgid "{name} added to {list}"
+msgstr "{name} ajouté à {list}"
+
+msgid "{name} added to {list} on the Shards page"
+msgstr "{name} ajouté à {list}, sur la page Shards"
 
 msgid "{name} asks: {what}"
 msgstr "{name} demande : {what}"

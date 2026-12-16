@@ -688,6 +688,8 @@ An item no shop sells (the Super potions, which are crafted or come in gifts, or
 Chef) is offered from the storehouse only: when the storehouse has none left, the bot tells you
 instead of buying something else. An item you add yourself gets the same amounts (one the bot doesn't know, a mistyped name maybe, starts as "Don't refill, just tell me").
 
+A supply is one line for one item: adding a name that is already in the list selects that line and ticks it instead of making a second one. Saving keeps every line you made or changed, ticked or not (an unticked line does nothing, and keeps its numbers for later); only an offered row you neither ticked nor changed is not saved, because it is only a suggestion. If a profile still has two lines for one item, the bot fills the item up to the larger "fill up to" and buys it once.
+
 Every town's pharmacist sells the Small, Medium and Large potions, yours and the pet's, except
 Sunset City's: it has no Large potions, and the bot doesn't go there for them.
 
@@ -702,7 +704,7 @@ Choose what Uncle Farmer should do when the bag becomes full. The option to stop
 - **Add to this character's lists:** the other character's items go into the same lists here; the ones only here stay.
 - **Replace this character's lists with theirs:** the lists you ticked become the other character's; an item only here goes back to the bot's own default for it. A **Keep** choice made here is never taken away by a copy, so what you protected stays protected.
 
-The window then says what changed, for example "Throw-away list: 23 put in, 4 already there". Nothing is kept until you choose **Save**.
+The window then says what changed, for example "Throw-away list: 23 put in, 4 already there". For the supplies, an offered row you have not ticked or changed is not counted as "already there": the other character's line comes in. Nothing is kept until you choose **Save**.
 
 A full bag means the bag has reached its carrying limit. By default, the bot keeps farming until the load reaches that limit. It can also treat the bag as full if the load stops increasing just below the limit while monsters continue to die.
 
@@ -1205,6 +1207,8 @@ Open **Tools, Craft equipment** or press **Ctrl+Shift+Q**. It crafts a list of e
 
 The bot walks the artisan's menus by their commands, not by their words. Recipes it hasn't read in the game yet come from a player's notes; at the artisan it finds them by their materials and remembers the game's own (in `profiles\_learned_craft_recipes.json`).
 
+A price typed in the box counts as soon as you start, save or choose another material, without pressing **Set that price** (a typed 0 takes no price off: use **Set that price** for that). When you start with **Buy what is still missing at the market** ticked and some material has no price, the bot names those materials and asks first: a material without a price is bought at any price, cheapest lots first.
+
 **Check only** walks to the artisan, reads each line's fee and says how many pieces the bag makes, without crafting or buying anything.
 
 ### Equipment Enhancer
@@ -1577,8 +1581,10 @@ Only the boxes that kind uses are shown:
 **Pages at most** (Cheapest first and Browse) limits how far a search reads (0 = all). A search
 moves you to the **Results** tab. Lots show up there while the bot reads, each put in at its place
 by price, so the rows you are on never move away; **Status** says how far it has read, and the
-total is spoken when the search ends. **Stop** ends a search early and keeps what was found. Every item you search
-for goes into **My list**; **Remember this item** adds one without searching.
+total is spoken when the search ends. **Stop** ends a market job early (a search, a refresh, a buy or a check) and keeps what was found; it never stops a farm or any other run on the game, which the main window's Stop does. Every item you search
+for goes into **My list**; **Remember this item** adds one without searching, and **Delete from my list** takes the selected item off (with the most a unit it was remembered with).
+
+The category you choose limits the search too: a name typed or an item picked is looked for in that category only (My list lets the bot find the item's own category). The status line says it ("Stone in materials"), so an empty result is understood. Choose All items to look in every category.
 
 **Search my whole list** looks for every item of My list in one go. Each category the items
 are in is read once, cheapest first (all goods when an item isn't on the market list), and each
@@ -1592,7 +1598,8 @@ items and the gold coins in all, and nothing is bought before you say Yes. Each 
 by its listing number, even after it moved to another page, and costs what you saw: a lot's price
 can't change. Lots still in their first hour on display are never bought. **Spending limit**
 stops the buying before more would be spent. **Check only** does everything except buying and
-says what it would buy.
+says what it would buy, with the same spending limit: it never says that more would be bought than the real purchase would buy.
+**Detail of the last buy or check** lists what became of each lot, one line a lot.
 
 Each lot ends as one of: bought, gone (sold or taken back), only N left, still on display, over
 your most a unit, over the spending limit, or not bought with the game's own words (for example
@@ -1612,7 +1619,7 @@ Choose:
 - **Sell the collection to the town's buyers when done**.
 - **When the bag is too heavy**: stop buying, or sell the collection to the buyers and buy on (five times at most).
 
-The bot walks to the nearest marketplace and reads the collections in price order, cheapest first. It buys every lot of your items, all of it or what is left of the day's count, until a lot of your items costs more than your most a unit (every later lot costs as much or more), the day's count is reached, or the list ends. Lots in their first hour on display can't be bought yet, and are passed over. What arrives is counted from the bag.
+The bot walks to the nearest marketplace and reads the collections in price order, cheapest first. It buys every lot of your items, all of it or what is left of the day's count, until a lot of your items costs more than your most a unit (every later lot costs as much or more), the day's count is reached, or the list ends. It reads 30 pages of the list at most in one run; when that many are read and the list goes on, it says so (the next run starts again from the cheapest lots). Lots in their first hour on display can't be bought yet, and are passed over. What arrives is counted from the bag.
 
 It stops at once when the game says the day's collection items are all bought, or that there aren't enough gold coins; a lot that can't be had (gone, or new on display) is passed over, and ten in a row end the run. **Check only** buys nothing and says what it would buy.
 

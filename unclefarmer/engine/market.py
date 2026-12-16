@@ -849,12 +849,14 @@ class Search:
         if self.kind == "list":
             return _("my whole list ({n} items)", n=len(self.limits))
         if self.kind == "seller":
-            return _("lots of seller {ids}", ids=", ".join(str(s) for s in self.sellers))
+            return _("lots of seller {ids}", ids=", ".join(str(s) for s in self.sellers)) + (
+                " " + _("in {cat}", cat=category_name(self.cat)) if self.cat is not None else "")
         if self.kind == "browse":
             return _("browsing {cat}", cat=category_name(self.cat if self.cat is not None else ALL))
         what = " | ".join(self.names) or _("anything")
         return (_("cheapest {what}", what=what) if self.kind == "cheapest" else what) + (
-            " " + _("at most {n} gold coins", n=self.max_price) if self.max_price else "")
+            " " + _("at most {n} gold coins", n=self.max_price) if self.max_price else "") + (
+            " " + _("in {cat}", cat=category_name(self.cat)) if self.cat is not None else "")
 
 
 def search(b: Bot, s: Search) -> list[Lot]:
@@ -1128,7 +1130,8 @@ def _purchase(b: Bot, pg: Page, lot: Lot, want: int, cost: int) -> tuple[str, st
 
 def _try_order(b: Bot, o: Order, spent: int, cap: int, check: bool) -> tuple[str, str, int, int]:
     """One order: its lot found again, held back or bought. (outcome, words, how many bought, the
-    unit price). The game's "you act too fast" bought nothing: the lot is tried again FAST_WAIT
+    unit price; with check, a lot that would be bought counts as bought, so the spending limit holds as
+    it will for the real purchase). The game's "you act too fast" bought nothing: the lot is tried again FAST_WAIT
     seconds later (found again first: the page may have changed), FAST_TRIES times at most."""
     words = ""
     for tries in range(FAST_TRIES + 1):
@@ -1142,7 +1145,7 @@ def _try_order(b: Bot, o: Order, spent: int, cap: int, check: bool) -> tuple[str
         if held is not None:
             return held[0], held[1], 0, 0
         if check:
-            return WOULD, _("would buy {n} for {cost} gold coins", n=want, cost=cost), 0, 0
+            return WOULD, _("would buy {n} for {cost} gold coins", n=want, cost=cost), want, lot.price
         outcome, words, got = _purchase(b, pg, lot, want, cost)
         if outcome != TOO_FAST:
             return outcome, words, got, lot.price
@@ -1156,8 +1159,8 @@ def _try_order(b: Bot, o: Order, spent: int, cap: int, check: bool) -> tuple[str
 @dataclass
 class Batch:
     """What a batch of purchases did: [(order, outcome, words)], the gold coins it spent (only what
-    the game or the bag proved bought, at the price read), and whether it stopped on a purchase
-    whose outcome nobody gave (then the caller buys nothing more either)."""
+    the game or the bag proved bought, at the price read; with check, what the lots would cost), and
+    whether it stopped on a purchase whose outcome nobody gave (then the caller buys nothing more either)."""
     out: list[tuple[Order, str, str]]
     spent: int
     unsure: bool
@@ -1197,7 +1200,7 @@ def buy_batch(b: Bot, orders: Sequence[Order], cap: int = 0, check: bool = False
                 note(o, OPENING, _("still on display - it can't be bought in its first hour"))
                 continue
             outcome, words, got, price = _try_order(b, o, spent, cap, check)
-            if outcome == BOUGHT:
+            if outcome in (BOUGHT, WOULD):
                 spent += got * price
             note(o, outcome, words)
             if outcome == UNKNOWN:

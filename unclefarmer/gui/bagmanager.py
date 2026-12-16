@@ -220,7 +220,13 @@ class BagManagerDialog(Dialog):
             self._list_new_names(theirs)
         if "supplies" in parts:
             self.set_supply()
-            self.supplies, added_n, same_n = bagcopy.copy_supplies(self.supplies, theirs.get("restock") or [], replace)
+            # a suggestion nobody ticked or changed is not a line of this character: it neither counts as "already
+            # there" nor stops their line coming in (it stays offered where theirs doesn't name the item)
+            offered = self.untouched_offers()
+            mine = [r for r in self.supplies if not any(r is o for o in offered)]
+            self.supplies, added_n, same_n = bagcopy.copy_supplies(mine, theirs.get("restock") or [], replace)
+            named = {str(r.get("item") or "").strip().lower() for r in self.supplies}
+            self.supplies += [o for o in offered if str(o.get("item") or "").strip().lower() not in named]
             lines.append(_("Supplies: {added} put in, {same} already there", added=added_n, same=same_n))
             self.show_supplies(0)
         if "full" in parts:
@@ -257,6 +263,11 @@ class BagManagerDialog(Dialog):
             known.add(key)
         self.shards.sort(key=str.lower)
         self.others.sort(key=str.lower)
+
+    def untouched_offers(self) -> list[dict[str, Any]]:
+        """The supply rows that are only suggestions: unticked and as they were offered."""
+        offered = {_as_offered(r) for r in self.offered}
+        return [r for r in self.supplies if _as_offered(r) in offered]
 
     # ------------------------------------------------------------ rules
     def action_of(self, name: str) -> str:
@@ -354,6 +365,14 @@ class BagManagerDialog(Dialog):
             self.set_action(name, "keep")       # named by the player: a choice, saved like any other
         self.shard_lists.fill()
         self.item_lists.fill()
+        shard = stats.is_shard(name)
+        lists = self.shard_lists if shard else self.item_lists
+        action = self.action_of(name)
+        title = next((t for a, t, _b in lists.columns if a == action), "").replace("&", "").rstrip(":")
+        # a shard goes to the Shards page, not the one the player is on: say so
+        said = (_("{name} added to {list} on the Shards page", name=name, list=title) if shard
+                else _("{name} added to {list}", name=name, list=title))
+        speech.speak(said, interrupt=True)
 
     # ------------------------------------------------------------ supplies
     def supplies_page(self, nb: wx.Notebook) -> None:
@@ -422,6 +441,15 @@ class BagManagerDialog(Dialog):
             if d.ShowModal() != wx.ID_OK or not d.GetValue().strip():
                 return
             name = d.GetValue().strip()
+        here = next((i for i, r in enumerate(self.supplies) if str(r.get("item") or "").strip().lower() == name.lower()),
+                    None)
+        if here is not None:
+            # one line for an item: the one there is, ticked as the player asked for it
+            self.supplies[here]["on"] = True
+            self.show_supplies(here)
+            self.supply_list.SetFocus()
+            speech.speak(_("{item} is already in the list", item=self.supplies[here].get("item", name)), interrupt=True)
+            return
         self.supplies.append(bagrules.new_supply(name))
         self.show_supplies(len(self.supplies) - 1)
         self.supply_list.SetFocus()
@@ -462,10 +490,10 @@ class BagManagerDialog(Dialog):
         # self.rules holds only what somebody chose (an item only shown in Keep has no entry), so all
         # of it is stored: a "keep" rule is what a collection sale leaves alone (town.collection_left)
         p["bag_rules"] = {k: dict(v) for k, v in self.rules.items()}
-        # an offered row left unticked and as it was offered is only a suggestion: not stored
-        offered = {_as_offered(r) for r in self.offered}
-        p["restock"] = [r for r in self.supplies if r.get("on", True)
-                        or (r.get("source") != "tell" and _as_offered(r) not in offered)]
+        # an offered row left unticked and as it was offered is only a suggestion: not stored; every other line is,
+        # ticked or not (an unticked "just tell me" line is a line the player made)
+        offered = self.untouched_offers()
+        p["restock"] = [r for r in self.supplies if not any(r is o for o in offered)]
         p["bag_full_at"] = self.full_at.GetValue()
         p["when_bag_full"] = FULL_LABELS[max(0, self.when_full.GetSelection())][0]
         p["gear_throw"] = [r for r, c in self.gear.items() if c.GetValue()]

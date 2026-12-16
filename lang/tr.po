@@ -205,8 +205,14 @@ msgstr "Sil (&D)"
 msgid "&Delete filter"
 msgstr "Filtreyi sil (&D)"
 
+msgid "&Delete from my list"
+msgstr ""
+
 msgid "&Delete profile"
 msgstr "Profili sil (&D)"
+
+msgid "&Detail of the last buy or check, lot by lot:"
+msgstr ""
 
 msgid "&Don't carry on"
 msgstr ""
@@ -3786,6 +3792,10 @@ msgid ""
 "No most price is set for any material, so the market's cheapest lots are bought at any price. Go on?"
 msgstr ""
 
+msgid ""
+"No most price is set for {items}, so the market's cheapest lots of these are bought at any price. Go on?"
+msgstr ""
+
 msgid "No other character has settings yet."
 msgstr "Henüz başka hiçbir karakterin ayarı yok."
 
@@ -5590,6 +5600,10 @@ msgstr ""
 msgid "The bot is busy on this game. Stop it first (Stop), then try again."
 msgstr ""
 
+msgid ""
+"The bot is busy with something other than a market job on this game. Stop it from the main window."
+msgstr ""
+
 msgid "The bot isn't running."
 msgstr "Bot çalışmıyor."
 
@@ -5895,6 +5909,9 @@ msgstr "Betik kaydedildi ama eski dosya silinemedi: {err}"
 
 msgid "The script's login character is not a known saved character: {name}"
 msgstr "Betiğin login karakteri bilinen kayıtlı bir karakter değil: {name}"
+
+msgid "The selected item isn't in My list."
+msgstr ""
 
 msgid "The settings couldn't be saved: {err}"
 msgstr ""
@@ -8161,6 +8178,9 @@ msgstr "highland {n} içinde"
 msgid "in the city"
 msgstr "şehirde"
 
+msgid "in {cat}"
+msgstr ""
+
 msgid "in {cave}: {n} minutes to kill all we can"
 msgstr "{cave} içinde: öldürebildiğimiz kadarını öldürmek için {n} dakika"
 
@@ -9350,6 +9370,9 @@ msgstr "kırmızı"
 msgid "remembered: {names}"
 msgstr ""
 
+msgid "removed from my list: {name}"
+msgstr ""
+
 msgid "removed {name} from the team: offline"
 msgstr ""
 
@@ -9699,6 +9722,9 @@ msgid "stopped after {n} deaths, as you set"
 msgstr "ayarladığın gibi {n} ölümden sonra duruldu"
 
 msgid "stopped after {n} pages"
+msgstr ""
+
+msgid "stopped after {n} pages: there may be more lots on the list"
 msgstr ""
 
 msgid "stopped before the next level"
@@ -11708,6 +11734,9 @@ msgstr "{item} +{lv}: tamam"
 msgid "{item} is about to break"
 msgstr "{item} kırılmak üzere"
 
+msgid "{item} is already in the list"
+msgstr ""
+
 msgid "{item} is broken"
 msgstr "{item} bozuk"
 
@@ -11920,6 +11949,12 @@ msgstr "{name} - {map}{team}"
 
 msgid "{name} - {server}"
 msgstr "{name} - {server}"
+
+msgid "{name} added to {list}"
+msgstr ""
+
+msgid "{name} added to {list} on the Shards page"
+msgstr ""
 
 msgid "{name} asks: {what}"
 msgstr "{name} soruyor: {what}"

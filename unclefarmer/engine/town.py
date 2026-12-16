@@ -1188,15 +1188,16 @@ def restock(b: Bot, rules: list[dict[str, Any]], start: bool = False) -> bool:
         b.log(_("restocking in {map}: {what}", map=atlas.label(where), what=what), speak=True)
     b.restock_town = where
     try:
-        for r, have, want in todo:
+        for r, _have, want in todo:
             # a shop or storehouse that doesn't answer skips the item, never the run: the farm
             # loop's own restock (start=False) used to end the whole run on one silent NPC
             if start:
                 got = _try_trip(b, _("couldn't restock {item}: {why}"), r["item"],
                                 lambda r=r, want=want: _fill(b, r, want - counts(b).get(r["item"].strip().lower(), 0), stock=want)) or 0
             else:
+                # counted again now: an earlier line of the same item may have filled it already
                 got = _try_trip(b, _("couldn't restock {item}: {why}"), r["item"],
-                                lambda r=r, have=have, want=want: _fill(b, r, want - have)) or 0
+                                lambda r=r, want=want: _fill(b, r, want - counts(b).get(r["item"].strip().lower(), 0))) or 0
             item = r["item"].strip().lower()
             if got <= 0 and counts(b).get(item, 0) <= int(r.get("min") or 0):
                 b.__dict__.setdefault("restock_failed", {})[item] = (clock_for(b).time(),

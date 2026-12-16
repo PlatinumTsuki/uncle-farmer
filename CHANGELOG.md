@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+**Bag, market and craft windows: fewer silent losses**
+
+- Bag and supplies: an unticked supply line you made is now kept (only a suggestion nobody ticked or
+  changed is left out); copying Supplies no longer counts such a suggestion as "already there"; Add a
+  supply for an item already in the list selects that line instead of making a second one; Add an item
+  says where the item went. Two lines of one item no longer buy it twice during a farm.
+- Market searcher and buyer: Check only follows the spending limit as the real purchase does; a buy or a
+  check lists what became of each lot; the status names the category a search was limited to; **Delete from
+  my list** takes an item off My list; **Stop** ends only a market job, never a farm.
+- Craft equipment: a price typed in the box counts without pressing **Set that price** (also when you
+  choose another material), and starting to buy with some material left without a price names those
+  materials and asks first.
+- Buy collection items: reaching the 30-page limit of a run is no longer reported as the end of the list.
+
 **Team, gathering and construction report fixes**
 
 - A follower set to "Heal only" now reads its skills when it starts following (also for a `follow` sent by private
