@@ -943,7 +943,7 @@ class HealthMixin(Parts):
         self.log(_("HP {pct}% - resting before the next fight", pct=int(share)))
         start = self.clock.time()
         end = start + 45
-        until = self.p.get("rest_until", 90)
+        until = combat.rest_goal(self.p)
         best = share
         while self.clock.time() < end:
             self.sleep(0.5)

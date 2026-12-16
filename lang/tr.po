@@ -7974,6 +7974,9 @@ msgstr ""
 msgid "gathering with {skill} ({rank})"
 msgstr "{skill} ({rank}) ile toplama"
 
+msgid "gear broken, can't be repaired"
+msgstr ""
+
 msgid "gear broken, no toolbox"
 msgstr "ekipman bozuk, alet kutusu yok"
 
@@ -11670,6 +11673,10 @@ msgid ""
 "{items} broken and nothing to repair it with - going somewhere safe and stopping"
 msgstr ""
 "{items} bozuk ve onaracak bir şey yok - güvenli bir yere gidip duruluyor"
+
+msgid ""
+"{items} still broken and no toolbox can repair it - going somewhere safe and stopping"
+msgstr ""
 
 msgid "{item} (you have {n}):"
 msgstr ""

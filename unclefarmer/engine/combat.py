@@ -242,6 +242,12 @@ def hp_pct(me: dict[str, Any]) -> float:
     return 100.0 * (me.get("hp") or 0) / max(1, me.get("maxhp") or 1)
 
 
+def rest_goal(p: dict[str, Any]) -> float:
+    """The HP percent a rest waits for: rest_until, but never under rest_below. A goal under the mark a
+    rest starts at would be reached at once, and the farm would rest again and again without fighting."""
+    return max(float(p.get("rest_until", 90)), float(p.get("rest_below", 60)))
+
+
 def knowledge() -> dict[str, list[Skill]]:
     """{class: [its skills]}, from data/skills.json."""
     global _know
@@ -1883,7 +1889,7 @@ class SkillBook:
             return None
         mark = float(self.b.p.get("heal_below", 85))
         if getattr(self.b, "resting", False):
-            mark = max(mark, float(self.b.p.get("rest_until", 90)) + 1)
+            mark = max(mark, rest_goal(self.b.p) + 1)
         up_to: float | None = getattr(self.b, "heal_up_to", None)
         return max(mark, up_to) if up_to else mark
 
@@ -1895,7 +1901,7 @@ class SkillBook:
             return None
         mark = self.b.p.get("heal_below", 85)
         if getattr(self.b, "resting", False):
-            mark = max(mark, self.b.p.get("rest_until", 90) + 1)   # a rest waits for this much HP
+            mark = max(mark, rest_goal(self.b.p) + 1)              # a rest waits for this much HP
         up_to: float | None = getattr(self.b, "heal_up_to", None)
         if up_to:
             mark = max(mark, up_to)                                # healing up out of town after a flee

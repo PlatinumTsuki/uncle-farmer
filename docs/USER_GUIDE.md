@@ -702,7 +702,7 @@ A full bag means the bag has reached its carrying limit. By default, the bot kee
 
 You can set a lower limit if you want the bot to stop or handle the bag before it reaches full capacity.
 
-**Equipment picked up while farming** has one box per rarity, as the game names them: Crude, Common, Sophisticated, Perfect, Rare and Legendary. None is ticked. The pieces of the ticked rarities are thrown away where the character stands, every so many minutes of farming (30 by default) and whenever the bag is full. Only pieces picked up during the run are thrown: a piece that was already in the bag when the run began is never thrown, whatever its rarity. Each piece thrown is written in the log with its rarity. With **Keep pieces with a bonus** ticked (the default), the bot first asks for each piece's details, as the G key does, and keeps one that has a "plus:" bonus. This needs the agent that comes with this version: restart the game once after updating.
+**Equipment picked up while farming** has one box per rarity, as the game names them: Crude, Common, Sophisticated, Perfect, Rare and Legendary. None is ticked. The pieces of the ticked rarities are thrown away where the character stands, every so many minutes of farming (30 by default) and whenever the bag is full. Only pieces picked up during the run are thrown: a piece that was already in the bag when the run began is never thrown, whatever its rarity. Each piece thrown is written in the log with its rarity. With **Keep pieces with a bonus** ticked (the default), the bot first asks for each piece's details, as the G key does, and keeps one that has a "plus:" bonus. However many pieces with a bonus are kept, the pieces behind them are still looked at (up to 30 new pieces per pass). This needs the agent that comes with this version: restart the game once after updating.
 
 ### Storing items now
 
@@ -789,7 +789,7 @@ For melee characters, the bot prefers attacking a monster with fewer other monst
 
 On a busy map, a monster another player stands nearer to than you do is often gone before you get there: measured over an hour on Underwater World, about one in four of those went to someone else, against one in ten of the others. So when two monsters are about as far, the bot takes the one nobody else is closer to; one that another player is nearer to counts as 15 steps further away. It never leaves such a monster out, since most of them still end up as your kills, and a monster that attacks you is fought first, whoever stands near it. Pets and summons don't count as players.
 
-If no monsters are attacking but your HP is low, the bot rests before starting another fight.
+If no monsters are attacking but your HP is low, the bot rests before starting another fight. It rests up to **Rest until HP**, or up to **Rest before the next fight below HP** if that one is higher.
 
 When an attack is pressed at a monster the game finds too far away, the game answers with a short sound
 at each refused press (the "beep, beep, beep" you may hear). The bot listens for it while farming: at the
@@ -1011,7 +1011,7 @@ If a toolbox is assigned to a hotkey from **1** to **=**, the bot uses it immedi
 
 If the toolbox is only in your backpack, the bot waits until the fight is over before using it.
 
-If you have no toolbox, the bot tells you. If equipment is already broken and cannot be repaired, it moves to a safe location and stops.
+If you have no toolbox, the bot tells you. If equipment is already broken and cannot be repaired, it moves to a safe location and stops. The same goes when you do have a toolbox but no toolbox you carry can repair the gear (the game turns them down, or a piece is still broken after the last one). If that comes up during a fight, the stop follows as soon as the fight is over. The stop only happens with **Stop if broken gear can't be repaired** ticked.
 
 You can configure repair behavior on the **Fighting** page under **Character, Settings**.
 

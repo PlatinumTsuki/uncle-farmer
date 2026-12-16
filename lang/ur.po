@@ -8137,6 +8137,9 @@ msgstr "gathering items abhi tak nahin bike: {items}"
 msgid "gathering with {skill} ({rank})"
 msgstr "{skill} se jama kar rahe hain ({rank})"
 
+msgid "gear broken, can't be repaired"
+msgstr "equipment toot gaya, marammat nahi ho sakti"
+
 msgid "gear broken, no toolbox"
 msgstr "equipment toot gaya, toolbox nahi"
 
@@ -11931,6 +11934,11 @@ msgid ""
 "{items} broken and nothing to repair it with - going somewhere safe and stopping"
 msgstr ""
 "{items} toot gaye aur marammat ke liye kuch nahi - kisi mehfooz jagah jaakar ruk rahe hain"
+
+msgid ""
+"{items} still broken and no toolbox can repair it - going somewhere safe and stopping"
+msgstr ""
+"{items} abhi bhi toot gaye hain aur koi toolbox marammat nahi kar sakta - kisi mehfooz jagah jaakar ruk rahe hain"
 
 msgid "{item} (you have {n}):"
 msgstr "{item} (aapke paas {n}):"

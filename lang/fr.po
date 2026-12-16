@@ -8204,6 +8204,9 @@ msgstr "objets de récolte encore invendus : {items}"
 msgid "gathering with {skill} ({rank})"
 msgstr "récolte avec {skill} ({rank})"
 
+msgid "gear broken, can't be repaired"
+msgstr "équipement cassé, irréparable"
+
 msgid "gear broken, no toolbox"
 msgstr "équipement cassé, pas de toolbox"
 
@@ -12013,6 +12016,11 @@ msgstr "{id} vend {n} lots"
 msgid ""
 "{items} broken and nothing to repair it with - going somewhere safe and stopping"
 msgstr "{items} cassé et rien pour réparer - mise à l'abri et arrêt"
+
+msgid ""
+"{items} still broken and no toolbox can repair it - going somewhere safe and stopping"
+msgstr ""
+"{items} toujours cassé et aucune toolbox ne peut le réparer - mise à l'abri et arrêt"
 
 msgid "{item} (you have {n}):"
 msgstr "{item} (vous en avez {n}) :"

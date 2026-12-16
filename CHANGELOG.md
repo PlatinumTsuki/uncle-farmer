@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+**Broken gear, kept gear and resting**
+
+- "Stop if broken gear can't be repaired" now also stops when a toolbox is in the bag but cannot repair the gear
+  (turned down by the game, or a piece is still broken afterwards), and a stop that came due during a fight no longer
+  waits ten minutes after it.
+- Equipment thrown away after farming: once 30 pieces with a bonus were kept, the pieces behind them were never looked
+  at and nothing more was thrown. Every piece is now looked at (at most 30 new ones per pass).
+- A "Rest until HP" lower than "Rest before the next fight below HP" no longer sends the character round the farm
+  loop without fighting: it rests up to the higher of the two marks, and the heal skill follows the same mark.
+
 **Fighting settings are followed more faithfully**
 
 - Unticking "Choose skills from what the game says" now makes the attack keys go in turn, even while empty

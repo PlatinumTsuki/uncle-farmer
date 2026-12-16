@@ -8030,6 +8030,9 @@ msgstr ""
 msgid "gathering with {skill} ({rank})"
 msgstr "recolectando con {skill} ({rank})"
 
+msgid "gear broken, can't be repaired"
+msgstr ""
+
 msgid "gear broken, no toolbox"
 msgstr "equipo roto, sin caja de herramientas"
 
@@ -11759,6 +11762,10 @@ msgid ""
 "{items} broken and nothing to repair it with - going somewhere safe and stopping"
 msgstr ""
 "{items} rotos y nada con qué repararlos: voy a un lugar seguro y me detengo"
+
+msgid ""
+"{items} still broken and no toolbox can repair it - going somewhere safe and stopping"
+msgstr ""
 
 msgid "{item} (you have {n}):"
 msgstr ""

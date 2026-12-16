@@ -40,7 +40,7 @@ RARITIES = ("crude", "common", "sophisticated", "perfect", "rare", "legendary")
 LABELS = {"crude": N_("Crude"), "common": N_("Common"), "sophisticated": N_("Sophisticated"),
           "perfect": N_("Perfect"), "rare": N_("Rare"), "legendary": N_("Legendary")}
 DEFAULT_MINUTES = 30
-MOST = 30                 # pieces in one sweep
+MOST = 30                 # pieces thrown in one sweep, and pieces asked about in one sweep
 DETAILS_WAIT = 3.0        # seconds for a piece's details to come back (live: the same second)
 BONUS = "plus:"           # in a piece's details: it has a bonus
 GEAR_DISCARD_AGENT = 79          # the agent that throws equipment away (`discardgear`)
@@ -90,7 +90,18 @@ def picked_up(bot: Bot) -> list[dict[str, Any]]:
            and r["uid"] not in unanswered and rarity_of(r) in want]
     if bot.p.get("gear_keep_bonus", True):
         plain: list[dict[str, Any]] = []
-        for r in out[:MOST]:
+        known: dict[int, bool] = bot.__dict__.setdefault("gear_bonus", {})
+        asked = 0
+        for r in out:
+            # The pieces kept for a bonus stay in the bag, at the head of the list: only the
+            # pieces without one count towards MOST, and only the ones not asked about yet are
+            # bounded (a kept one is remembered by its id and costs nothing the next sweep)
+            if len(plain) >= MOST:
+                break
+            if int(r["uid"]) not in known:
+                if asked >= MOST:
+                    break
+                asked += 1
             bonus = has_bonus(bot, r)
             if bonus is None:
                 # no details in time: a late answer would be read as the next piece's (details goes

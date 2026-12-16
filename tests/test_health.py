@@ -1015,3 +1015,39 @@ def test_no_vitals_are_asked_for_with_the_mp_potions_off_and_nothing_to_dispel(
         clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
     assert vitals_requests(clock, monkeypatch, {"mp_use": False}, None) == []
     assert vitals_requests(clock, monkeypatch, {"mp_use": False, "use_dispel": False}, DispelBook()) == []
+
+
+def test_rest_until_under_rest_below_still_rests_up_to_the_mark(clock: Clock) -> None:
+    h = H({"rest_below": 60, "rest_until": 40})
+    h.sleep = lambda seconds: clock.advance(1)
+    h._me = {"hp": 500, "maxhp": 1000}                       # 50%: under the mark, over "until"
+    seen: list[float] = []
+
+    def look(me: dict[str, Any] | None = None) -> dict[str, Any]:
+        seen.append(clock.now)
+        h._me = {"hp": 500 + 20 * len(seen) * 1, "maxhp": 1000}      # a potion gives back 2% a second
+        return h._me
+
+    h.look_after = look
+    assert h._rest_up({"hp": 500, "maxhp": 1000}) is True
+    assert len(seen) == 5                                    # up to 60%, not out at the first look
+
+
+def test_rest_until_under_rest_below_does_not_loop_without_resting(clock: Clock) -> None:
+    h = H({"rest_below": 60, "rest_until": 40})
+    h.sleep = lambda seconds: clock.advance(5)
+    h._me = {"hp": 500, "maxhp": 1000}
+
+    def look(me: dict[str, Any] | None = None) -> dict[str, Any]:
+        return h._me                                         # HP stays at 50%
+
+    h.look_after = look
+    assert h._rest_up({"hp": 500, "maxhp": 1000}) is False   # it gives up (and the farm fights), it doesn't say "rested"
+    assert h.no_rest_until > clock.now
+
+
+def test_the_heal_skill_mark_of_a_rest_follows_the_same_goal() -> None:
+    from unclefarmer.engine import combat
+    assert combat.rest_goal({"rest_below": 60, "rest_until": 40}) == 60.0
+    assert combat.rest_goal({"rest_below": 60, "rest_until": 90}) == 90.0
+    assert combat.rest_goal({}) == 90.0
