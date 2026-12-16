@@ -203,3 +203,14 @@ def test_the_elf_s_teleports_go_off_for_the_run_only(monkeypatch: pytest.MonkeyP
         undo()
     back()
     assert g.p["use_teleport_skills"] == was
+
+
+def test_a_value_set_twice_for_now_comes_back_to_the_first_and_is_never_written_meanwhile() -> None:
+    p = settings.Saved({"a": 1, "b": 1})
+    outer = settings.set_for_now(p, {"a": 2})
+    inner = settings.set_for_now(p, {"a": 3, "b": 9})
+    assert p.held_back == {"a": 1, "b": 1}
+    inner()
+    assert p["a"] == 2 and p.held_back == {"a": 1}      # the outer one still holds the first value
+    outer()
+    assert (p["a"], p["b"], p.held_back, p.active) == (1, 1, {}, set())

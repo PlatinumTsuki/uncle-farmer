@@ -291,6 +291,8 @@ If you keep farming after the reset, you start using the next day's drop time. T
 
 Every farming run stops at that time, regardless of the plan's settings or what the bot is currently doing. It then takes your character to the destination selected in the plan.
 
+The stop is not lost when it comes during a trip, a sale, a restock, the secret room or a step of the **Before farming** list: the step ends, and the run ends instead of farming on past the reset. Once the run is ending, the stop cuts nothing short, so a sale in the **After farming** list finishes. A step of that list that farms is held to the day's window.
+
 Uncle Farmer will not start another farming run between the daily stopping time and the game's drop-time reset.
 
 Only killing monsters on public maps spends the drop time: dungeons, gathering and the tools don't. So the daily stopping time is only for runs that farm public maps (a plan, or a script with a `farm` line). The Dungeons tool, a script that only runs dungeons or gathers, and the Tools menu run at any hour, also right before the reset. Inside a dungeon, the daily stop waits until the game moves your character out.
@@ -545,6 +547,8 @@ for the drop time: a script that only runs dungeons starts all the same, since a
 
 A run that ends this way is one that ended by itself, so the **After farming** list in Character, Settings, Triggers runs next. Put **Lose experience** (the XP loser, Tools menu) there to win some experience back before the next run.
 
+While the XP loser runs, the settings it needs for dying (no fighting back, no potions, no stop, no teleport skills) are kept out of every save of your character's file and put back when it ends, so what the character learns meanwhile is saved and these are not. In its window, each mode (**at least**, **lose**) keeps its own number. A **lose** line in a Before farming list or a script, carried on after the game was lost and opened again, counts what was already lost, and never loses more than the amount.
+
 In the XP loser window, **as much as is worth it** lets the bot decide: each death takes the same share of what is left to lose in the level (1.6% to 1.8% on the characters measured), so the last few per cent cost ever more deaths. The bot stops where a death would take less than 0.05% of the level, about 97% of it, and allows itself the deaths that takes, with a small margin. It learns the level after three deaths, and remembers it for the character until the level changes, so the next run knows its goal at once.
 
 Inside a dungeon, leaving would lose the visit, so it never stops there: it only says, once, that the next level is close. Before going into an experience dungeon, it checks first: if the next level already needs less than your number, it doesn't go in and says so, and the day's cave is still yours to use.
@@ -690,7 +694,7 @@ Choose what Uncle Farmer should do when the bag becomes full. The option to stop
 **Copy from another character** (at the bottom of the window) takes a part of another character's bag settings: its throw-away list, its sell list, its storehouse list, its keep list (each with what it leaves in the bag), its supplies, or its Full bag page. Choose the character, tick what to copy, and how:
 
 - **Add to this character's lists:** the other character's items go into the same lists here; the ones only here stay.
-- **Replace this character's lists with theirs:** the lists you ticked become the other character's; an item only here goes back to the bot's own default for it.
+- **Replace this character's lists with theirs:** the lists you ticked become the other character's; an item only here goes back to the bot's own default for it. A **Keep** choice made here is never taken away by a copy, so what you protected stays protected.
 
 The window then says what changed, for example "Throw-away list: 23 put in, 4 already there". Nothing is kept until you choose **Save**.
 
@@ -956,6 +960,8 @@ The bot also checks your keys while a run is in progress.
 If the red or blue potion assigned to a hotkey runs out, or the game replaces it with something else, the bot checks whether your backpack still contains potions of that type.
 
 If it finds more, it announces the change and assigns them to an empty hotkey between fights.
+
+A potion you chose by name that has run out is replaced by the best other potion of its kind, and the bot says so once. The same holds for a key typed in an old profile that has nothing left on it. While one of your red or blue potion stacks is down to 20 or fewer, the bot reads the hotkeys and the backpack every few seconds instead of once a minute, so it notices the last one being used. **Stop when the potions run out** stops the run only when no potion of that colour is left, and not when a supply row can still bring some on this run (never inside a dungeon, and never when following a player).
 
 If no empty hotkey is available, the bot uses items directly from the backpack between fights.
 

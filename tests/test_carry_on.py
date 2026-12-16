@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from conftest import as_bot
+from conftest import as_bot, returning
 from test_script import FakeBot
 from unclefarmer.engine import resume, script as S
 from unclefarmer.engine.botparts.base import GameLost, Stopped, WrongCharacter
@@ -248,3 +248,15 @@ def test_a_file_held_by_another_program_is_not_written_over(monkeypatch: pytest.
     resume.note_restart("Bob--S1--2")
     monkeypatch.setattr(jsonio, "read", real)
     assert resume.get("Hero--S1--1") is not None and resume.restarts_today("Hero--S1--1") == 1
+
+
+def test_the_places_of_the_before_farming_list_are_kept_in_the_file(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A run opened again after Uncle Farmer was closed must still know what its list's steps fixed."""
+    run = make_run()
+    assert run.script is not None
+    monkeypatch.setattr(run.script, "position", returning({"path": [{"i": 2}]}))
+    run.before_places = {"1:lose_xp": {"xp_goal": {"goal": 100, "lose": 50, "level": 9}}}
+    run.save_place()
+    row = resume.get("Hero--S1--1")
+    assert row is not None
+    assert row.get("before_places") == run.before_places

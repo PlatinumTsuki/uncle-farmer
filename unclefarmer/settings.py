@@ -550,6 +550,7 @@ class Saved(dict[str, Any]):
         super().__init__(data)
         self.base: dict[str, Any] = copy.deepcopy(dict(data))
         self.held_back: dict[str, Any] = {}      # what set_for_now() hides: see _write
+        self.active: set[str] = set()            # the keys it has set for now
 
 
 def set_not_saved(p: dict[str, Any], key: str, value: Any) -> None:
@@ -565,9 +566,13 @@ def set_for_now(p: dict[str, Any], values: Mapping[str, Any]) -> Callable[[], No
     the same object, so what a run learns and saves meanwhile is written alone and kept after."""
     base = p.base if isinstance(p, Saved) else {}
     before = [(k, k in p, p.get(k), k in base, copy.deepcopy(base.get(k))) for k in values]
+    mine: set[str] = set()          # the keys this call is the first to set (set twice: the first holds)
     for key, value in values.items():
-        if isinstance(p, Saved) and key in p:
-            p.held_back[key] = copy.deepcopy(p[key])
+        if isinstance(p, Saved) and key not in p.active:
+            mine.add(key)
+            p.active.add(key)
+            if key in p:
+                p.held_back[key] = copy.deepcopy(p[key])
         set_not_saved(p, key, value)
 
     def back() -> None:
@@ -577,7 +582,9 @@ def set_for_now(p: dict[str, Any], values: Mapping[str, Any]) -> Callable[[], No
             else:
                 p.pop(key, None)
             if isinstance(p, Saved):
-                p.held_back.pop(key, None)
+                if key in mine:
+                    p.held_back.pop(key, None)
+                    p.active.discard(key)
                 if had_base:
                     p.base[key] = base_value
                 else:

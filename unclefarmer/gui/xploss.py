@@ -45,6 +45,7 @@ class XpLoserDialog(Dialog):
                              xploss.MODES.index(c["mode"]) if c["mode"] in xploss.MODES else 0)
         # each mode its own number: "at least 30000" must never turn into "lose 30000"
         self.amounts = {"until": int(c["until_needed"]) or max(0, now or 0), "lose": int(c["lose"])}
+        self.opened_with = dict(self.amounts)
         self.shown = xploss.MODES[max(0, self.mode.GetSelection())]
         self.amount = f.number(_("&Experience:"), self.amounts.get(self.shown, self.amounts["until"]),
                                0, 2_000_000_000)
@@ -112,7 +113,10 @@ class XpLoserDialog(Dialog):
                         stop_small=self.stop_small.GetValue(), min_loss=self.min_loss.GetValue(),
                         where=xploss.WHERE[max(0, self.where.GetSelection())])
         if mode != "worth":
-            self.cfg["until_needed" if mode == "until" else "lose"] = amount
+            self.amounts[mode] = amount
+        for each, key in (("until", "until_needed"), ("lose", "lose")):
+            if each == mode and mode != "worth" or self.amounts[each] != self.opened_with[each]:
+                self.cfg[key] = self.amounts[each]       # the one shown, and one typed then left
         self.p["xp_loser"] = self.cfg
         if save_file(self, settings.save_profile, self.character, self.p):
             self.EndModal(code)

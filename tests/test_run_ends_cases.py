@@ -21,7 +21,7 @@ from unclefarmer.engine.script import parse
 __all__ = ["asked", "world"]                           # fixtures, used by name
 
 
-# ---------------------------------------------------------------- B6
+# ---------------------------------------------------------------- the secret room's shares
 def test_a_list_kept_by_name_by_an_older_version_still_counts(world: type[Game]) -> None:  # noqa: F811
     g, _state = keyed(world, 1000 * HALF - 9 * 60)
     chores.put("Hero", "_shares", {"count": 5, "slots": [1, 2, 3, 4, 5]})
@@ -59,7 +59,7 @@ def test_nobody_to_share_with_counts_nothing(world: type[Game]) -> None:  # noqa
     assert made == 0 and chores.shares(KEY) == (0, set())
 
 
-# ---------------------------------------------------------------- B7
+# ---------------------------------------------------------------- the team handover
 def farming(sim_env: Callable[..., simgame.SimGame], text: str, kind: str = "plan", **profile: Any) -> simgame.Soak:
     s = errand(sim_env, text, **profile)
     s.run.kind = kind
@@ -114,10 +114,10 @@ def test_a_dungeon_line_is_a_farming_run() -> None:
     assert triggers.farms(main, subs)
 
 
-# ---------------------------------------------------------------- B8
+# ---------------------------------------------------------------- Check only
 @pytest.mark.parametrize("text, expected", [
     ("chores check", True),
-    ("end_at here\nmarket buy item=Arnebia count=1 check", True),
+    ("end_at here\nmarket buy item=Arnebia count=1 max=10 check", True),
     ("dungeon check", True),
     ("chores check\ngather check", True),
     ("chores", False),
@@ -223,7 +223,7 @@ def test_every_tool_with_a_check_only_is_read_as_one() -> None:
             assert triggers.only_checks(*parse(job.key + " check\n")), job.key
 
 
-# ---------------------------------------------------------------- B8, the rest of the run
+# ---------------------------------------------------------------- Check only, the rest of the run
 def test_a_check_in_a_wedding_hall_still_says_the_gift(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(dungeonhold, "kept", returning("wedding"))
 

@@ -1,8 +1,8 @@
-"""Reproductions: the secret room's share list read under another key than written (B6), a tool's end
-handing the team over or staying to manage it (B7), a "Check only" ending like a real job (B8).
+"""The secret room's share list read under another key than written, a tool's end handing the team
+over or staying to manage it, a "Check only" ending like a real job.
 
-B7 and B8 run the real Run and Bot against the pretend game (tests/simgame.py): only the game link is
-faked. B6 runs the real chores code against test_chores' pretend menus."""
+The last two run the real Run and Bot against the pretend game (tests/simgame.py): only the game link is
+faked. The first runs the real chores code against test_chores' pretend menus."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ def keyed(world_: type[Game], now: float) -> tuple[Game, Any]:
     return g, state
 
 
-# ---------------------------------------------------------------- B6
+# ---------------------------------------------------------------- the secret room's shares
 def test_b6_no_share_trip_once_the_day_is_done(world: type[Game]) -> None:  # noqa: F811
     g, _state = keyed(world, 1000 * HALF - 9 * 60)
     chores.put(KEY, "_shares", {"count": 5, "slots": [1, 2, 3, 4, 5]})
@@ -58,7 +58,7 @@ def test_b6_the_fifth_share_finishes_the_day(world: type[Game]) -> None:  # noqa
     assert "secret_room" in chores.done_today(KEY), "five shares made but the chore isn't marked done"
 
 
-# ---------------------------------------------------------------- B7 and B8 (real Run, pretend game)
+# ---------------------------------------------------------------- the team handover and Check only (real Run)
 NO_CHORES = dict(chores.DEFAULTS, bank=False)
 
 

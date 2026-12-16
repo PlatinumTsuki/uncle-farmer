@@ -309,17 +309,23 @@ def _ends_stage(b: Bot, e: Stopped, stage: str, stopped: Callable[[], bool]) -> 
 
 
 def _run_listed(b: Bot, job: str, places: dict[str, Any] | None, index: int,
-                farming_window: Callable[[], None] | None, log: Callable[..., None]) -> None:
+                farming_window: Callable[[], None] | None, log: Callable[..., None], after: bool = False) -> None:
     """run_step for a step of a list: in the Before farming one, with the step's own place
-    (b.step_place), kept by its number for a run whose game is lost in the middle of the list."""
-    if places is None:
-        run_step(b, job, farming_window, log)
-        return
-    b.step_place = places.setdefault(str(index), {})
+    (b.step_place), kept by its number for a run whose game is lost in the middle of the list. In
+    the After list (after), the daily stop is spent again once the step is over: farming_window
+    armed it for a step that farms, and it must not cut the next one."""
     try:
-        run_step(b, job, farming_window, log)
+        if places is None:
+            run_step(b, job, farming_window, log)
+            return
+        b.step_place = places.setdefault("%d:%s" % (index, job), {})     # the step, not only its number
+        try:
+            run_step(b, job, farming_window, log)
+        finally:
+            b.step_place = None
     finally:
-        b.step_place = None
+        if after:
+            b.daily_done = True
 
 
 def run_stage(b: Bot, stage: str, log: Callable[..., None], stopped: Callable[[], bool],
@@ -343,7 +349,7 @@ def run_stage(b: Bot, stage: str, log: Callable[..., None], stopped: Callable[[]
             break
         log(_("{stage}, automatically: {job}", stage=head, job=what(job)))
         try:
-            _run_listed(b, job, places, index, farming_window, log)
+            _run_listed(b, job, places, index, farming_window, log, stage == "after")
             done.append((job, True))
         except (GameBroken, WrongCharacter):
             done.append((job, False))

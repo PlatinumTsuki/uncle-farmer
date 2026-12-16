@@ -7,6 +7,7 @@
 - A stop time that came during a trip, a sale, the secret room or a Before farming step was noted
   as a failed step, and farming went on past the game's reset. The run now ends there.
 - A private "home" or "come" received during such a step is no longer lost either.
+- In the After farming list, a sale or a restock after a step that farms is no longer cut by the stop.
 
 **Spending tools only spend on what was asked**
 
@@ -29,7 +30,8 @@
 - **Lose experience** had one number for all its modes, so "at least 30000" turned into "lose 30000" when
   the mode was changed. Each mode now keeps its own.
 - "Lose N" in a Before farming list or a script, carried on after the game was lost, lost N again. What
-  was already lost now counts.
+  was already lost now counts, also when Uncle Farmer was closed meanwhile.
+- The number typed for the mode you leave is saved too.
 
 **Potions: a chosen potion that runs out is stood in for**
 

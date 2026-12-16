@@ -9,6 +9,7 @@ share the day's log file; applog serialises the writes.
 
 from __future__ import annotations
 
+import copy
 import datetime as dt
 import threading
 import time
@@ -1009,6 +1010,8 @@ class Run(threading.Thread):
             row = dict(where, item="%s:%s" % (getattr(self, "kind", ""), self.title), title=self.title,
                        text=resume.fingerprint(self.text), before_done=self.before_farming_done,
                        saved=time.time())
+            if self.before_places:     # what the Before farming list's steps fixed (XP loser: what is lost)
+                row["before_places"] = copy.deepcopy(self.before_places)
             tally = self.tally
             if tally is not None:      # the first part's start names the whole run's parts
                 row["chain"] = tally.chain or stats.start_stamp(tally.started)

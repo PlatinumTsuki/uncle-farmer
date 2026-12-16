@@ -95,3 +95,30 @@ def test_home_or_come_while_the_usual_ones_go_back_on_does_not_fail_the_run(
     run.log = lambda line, speak=False: said.append(line)  # type: ignore[method-assign]
     getattr(run, back)()
     assert said and "Bob asked" in said[-1]
+
+
+def test_a_farming_step_of_the_after_list_leaves_the_stop_spent_for_the_next_step(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """The runner arms the daily stop for a step that farms; once it is over the stop is spent
+    again, or the next step (a sale) would be cut by it."""
+    from conftest import as_bot
+    from test_script import FakeBot
+
+    fake = FakeBot()
+    fake.p = {"trigger_sequences": {"after": {"steps": [triggers.step("gather"), triggers.step("clean_bag")]}}}
+    bot = as_bot(fake)
+    bot.daily_done = True
+    seen: list[bool] = []
+
+    def arm() -> None:
+        bot.daily_done = False
+
+    def run_step(_b: Any, job: str, window: Callable[[], None] | None, _log: Any) -> None:
+        if job == "gather" and window:
+            window()
+        else:
+            seen.append(bot.daily_done)
+
+    monkeypatch.setattr(triggers, "run_step", run_step)
+    triggers.run_stage(bot, "after", fake.log, fake.stop_event.is_set, arm)
+    assert seen == [True]

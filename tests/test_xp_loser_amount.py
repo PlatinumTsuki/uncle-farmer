@@ -121,3 +121,28 @@ def test_an_interrupted_lose_carried_on_does_not_lose_it_all_again(pretend_world
     carried.resume_from(rows[0])
     carried.run()
     assert again.xp == 1000 + 1500                      # 1500 lost in all, not 1000 + 1500
+
+
+def test_the_number_typed_for_the_other_mode_is_saved_too(frame: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    d = dialog(frame, monkeypatch, {"mode": "until", "until_needed": 50000, "lose": 0})
+    try:
+        choose(d, "lose")
+        d.amount.SetValue(5000)
+        choose(d, "until")
+        d.amount.SetValue(40000)
+        d.done(wx.ID_OK)
+    finally:
+        d.Destroy()
+    saved = settings.load_profile("Hero")["xp_loser"]
+    assert (saved["mode"], saved["until_needed"], saved["lose"]) == ("until", 40000, 5000)
+
+
+def test_a_number_never_touched_for_the_other_mode_is_left_as_it_was(frame: Any,
+                                                                      monkeypatch: pytest.MonkeyPatch) -> None:
+    d = dialog(frame, monkeypatch, {"mode": "lose", "lose": 1000, "until_needed": 0})
+    try:
+        d.done(wx.ID_OK)
+    finally:
+        d.Destroy()
+    saved = settings.load_profile("Hero")["xp_loser"]
+    assert (saved["mode"], saved["lose"], saved["until_needed"]) == ("lose", 1000, 0)

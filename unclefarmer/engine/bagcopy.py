@@ -4,8 +4,8 @@ character was a lot of work; the bag manager's "Copy from another character" use
 
 Each copy either adds to what the character has (an item in the other's list goes into the same
 list here, with what it leaves in the bag; what is only here stays), or replaces it (the list here
-becomes the other's: an item only here goes back to the bot's own default for it). Plain data in,
-plain data out: nothing is saved here.
+becomes the other's: an item only here goes back to the bot's own default for it, except a Keep
+choice, which a copy never takes away). Plain data in, plain data out: nothing is saved here.
 """
 
 from __future__ import annotations
