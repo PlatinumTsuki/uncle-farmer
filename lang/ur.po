@@ -9246,7 +9246,7 @@ msgstr "storehouse mein nahi rakhe gaye (shayad bhar gaya hai): {list}"
 
 msgid "not taking {item} to the storehouse: it is full and holds none yet"
 msgstr ""
-"{item} storehouse nahi le ja rahe: woh bhara hua hai aur us mein abhi koi {item} nahi"
+"{item} storehouse nahi le ja rahe: woh bhara hua hai aur us mein abhi koi nahi"
 
 msgid "not telling {room} of {boss}: the character is in no gang"
 msgstr "{room} ko {boss} ki khabar nahin di: character kisi gang mein nahin"

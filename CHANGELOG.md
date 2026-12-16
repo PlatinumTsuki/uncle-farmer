@@ -170,7 +170,9 @@
   (turned down by the game, or a piece is still broken afterwards), and a stop that came due during a fight no longer
   waits ten minutes after it.
 - Equipment thrown away after farming: once 30 pieces with a bonus were kept, the pieces behind them were never looked
-  at and nothing more was thrown. Every piece is now looked at (at most 30 new ones per pass).
+  at and nothing more was thrown. A kept piece no longer counts against the 30: a pass goes past the kept pieces
+  (remembered, so they cost no new question), asks about at most 30 pieces it has not asked about yet, and throws
+  at most 30 pieces without a bonus. What is left waits for the next pass.
 - A "Rest until HP" lower than "Rest before the next fight below HP" no longer sends the character round the farm
   loop without fighting: it rests up to the higher of the two marks, and the heal skill follows the same mark.
 

@@ -86,7 +86,11 @@ def test_starting_the_day_repairs_the_script_the_player_already_has() -> None:
 def test_a_script_without_the_old_lines_is_not_written_again(monkeypatch: pytest.MonkeyPatch) -> None:
     path = save("# mine\nfarm\n")
     written: list[str] = []
-    monkeypatch.setattr(autopilot, "_write", lambda name, text: written.append(name))
+
+    def write(name: str, _text: str) -> None:
+        written.append(name)
+
+    monkeypatch.setattr(autopilot, "_write", write)
     autopilot.item_for(profile(autopilot_how="script"), "Hero", "farm\n")
     assert written == [] and read(path) == "# mine\nfarm\n"
 

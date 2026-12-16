@@ -2,7 +2,8 @@
 comes into that game (Switch account), the plan it ran last is proposed, not the old one's."""
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Sequence
+from typing import Any, cast
 
 import pytest
 
@@ -21,11 +22,15 @@ def reading(name: str, ident: int) -> dict[str, Any]:
             "_server": "S1"}
 
 
-def window(games: list[tuple[int, str, str]], **kw: Any) -> Any:
-    w: Any = Win(games=games, s=dict(LAST), **kw)
+def ignore(*_args: object) -> None:
+    """A stand-in for the background scan, which a test does not run."""
+
+
+def window(games: Sequence[tuple[int, str | None, str]], **kw: Any) -> Any:
+    w: Any = Win(games=cast(Any, list(games)), s=dict(LAST), **kw)
     w.items = list(ITEMS)
     w.what = Widget(0)
-    w.auto_scan_async = lambda *a: None
+    w.auto_scan_async = ignore
     w.update_buttons = lambda: None
     return w
 

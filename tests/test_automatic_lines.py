@@ -59,27 +59,27 @@ class Unwritable:
 
 def test_a_schedule_file_that_can_t_be_written_is_an_event_each_time() -> None:
     w = Window()
-    w.scheduler = Unwritable()         
-    w.now = lambda: dt.datetime(2026, 1, 5, 6, 30)     
-    scheduling.SchedulingMixin.schedule_tick(w)       
+    w.scheduler = Unwritable()
+    w.now = lambda: dt.datetime(2026, 1, 5, 6, 30)
+    scheduling.SchedulingMixin.schedule_tick(w)
     assert len(w.said) == 1 and "Couldn't save the schedules" in w.said[0][0] and w.said[0][1]
     run = SimpleNamespace(schedule=("a1", "stamp"), failed=False, ended_by_itself=True, tally=None)
     w.said.clear()
-    scheduling.SchedulingMixin.schedule_ended(w, run, "done")      
+    scheduling.SchedulingMixin.schedule_ended(w, run, "done")
     assert len(w.said) == 1 and "Couldn't save the schedules" in w.said[0][0] and w.said[0][1]
 
 
 def test_a_run_that_can_t_carry_on_is_an_event_and_the_players_stop_is_not() -> None:
     w = Window()
-    w.clock = SimpleNamespace(time=lambda: 10_000.0)    
-    w.carry_queue = [("Hero", {}, ("plan", "Wolves"), 0.0)] 
-    w.carry_timer = None                                 
-    w.carry_one = lambda key, row, item: "its game is busy" 
-    w.item_label = lambda item: item[1]                  
-    carryon.CarryOnMixin.carry_tick(w)                   
+    w.clock = SimpleNamespace(time=lambda: 10_000.0)
+    w.carry_queue = [("Hero", {}, ("plan", "Wolves"), 0.0)]
+    w.carry_timer = None
+    w.carry_one = lambda key, row, item: "its game is busy"
+    w.item_label = lambda item: item[1]
+    carryon.CarryOnMixin.carry_tick(w)
     assert len(w.said) == 1 and "Couldn't carry on" in w.said[0][0] and w.said[0][1]
     w = Window()
-    w.carry_queue = [("Hero", {}, ("plan", "Wolves"), 0.0)] 
-    w.item_label = lambda item: item[1]                  
-    assert carryon.CarryOnMixin.cancel_carry_on(w)       
+    w.carry_queue = [("Hero", {}, ("plan", "Wolves"), 0.0)]
+    w.item_label = lambda item: item[1]
+    assert carryon.CarryOnMixin.cancel_carry_on(w)
     assert len(w.said) == 1 and "won't carry on" in w.said[0][0] and not w.said[0][1]

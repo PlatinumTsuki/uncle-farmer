@@ -2,6 +2,7 @@
 only measures on the spot's own map."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -27,8 +28,23 @@ def snap(map_id: int | None, x: int = 100, y: int = 90) -> dict[str, Any]:
 def said(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """The messages the dialog would show; none is shown in a test."""
     out: list[str] = []
-    monkeypatch.setattr(gui_plan, "info", lambda parent, text, title=None: out.append(text))
+
+    def info(_parent: object, text: str, _title: str | None = None) -> None:
+        out.append(text)
+
+    monkeypatch.setattr(gui_plan, "info", info)
     return out
+
+
+def collector(errors: list[str]) -> Callable[[object, str], None]:
+    """A stand-in for the error box that keeps what it was asked to show."""
+    def error(_parent: object, text: str) -> None:
+        errors.append(text)
+    return error
+
+
+def not_modal(_code: int) -> None:
+    """A stand-in for EndModal: the dialog is not shown modally in a test."""
 
 
 class Open:
@@ -46,7 +62,7 @@ class Open:
 
 
 def save(d: Any, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
-    monkeypatch.setattr(d, "EndModal", lambda code: None)         # not shown modally here
+    monkeypatch.setattr(d, "EndModal", not_modal)
     d.on_ok(None)
     return d.step
 
@@ -64,7 +80,7 @@ def test_a_spot_on_a_map_without_monsters_keeps_its_map(monkeypatch: pytest.Monk
 
 def test_a_spot_on_a_map_the_atlas_no_longer_has_is_not_moved_to_another(monkeypatch: pytest.MonkeyPatch) -> None:
     errors: list[str] = []
-    monkeypatch.setattr(gui_plan, "error", lambda parent, text: errors.append(text))
+    monkeypatch.setattr(gui_plan, "error", collector(errors))
     with Open(UNKNOWN) as d:
         assert d.selected() is None
         d.on_ok(None)
@@ -83,7 +99,7 @@ def test_area_around_me_is_measured_on_the_spots_own_map() -> None:
 
 def test_area_around_me_on_another_map_says_so_and_changes_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
     errors: list[str] = []
-    monkeypatch.setattr(gui_plan, "error", lambda parent, text: errors.append(text))
+    monkeypatch.setattr(gui_plan, "error", collector(errors))
     with Open(FIELD, snap(OTHER_FIELD)) as d:
         before = (d.whole.GetValue(), d.x1.GetValue(), d.y1.GetValue(), d.x2.GetValue(), d.y2.GetValue())
         d.on_around(None)
@@ -93,7 +109,7 @@ def test_area_around_me_on_another_map_says_so_and_changes_nothing(monkeypatch: 
 
 def test_area_around_me_without_a_reading_says_the_game_isnt_readable(monkeypatch: pytest.MonkeyPatch) -> None:
     errors: list[str] = []
-    monkeypatch.setattr(gui_plan, "error", lambda parent, text: errors.append(text))
+    monkeypatch.setattr(gui_plan, "error", collector(errors))
     with Open(FIELD, None) as d:
         d.on_around(None)
         assert errors == [gui_plan.NOT_SEEN] and d.whole.GetValue()
