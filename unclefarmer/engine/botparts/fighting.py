@@ -379,8 +379,6 @@ class FightingMixin(Parts):
         townsfolk and critters (ducks, hens) the server won't let anyone attack. The game itself
         never changes the mode; talking to an NPC (talk) and a player pressing V do. So it is
         checked here, before every fight, not once per run."""
-        if not self.p.get("set_modes", True):
-            return
         want = self.p.get("target_mode", 2)
         m = self._game.json("mem modes")
         modes: dict[str, Any] = m if jsonio.is_object(m) else {}
@@ -400,7 +398,7 @@ class FightingMixin(Parts):
         the old fixed 5 it walked up to archers that were already shooting it). A number in the
         profile is used as written."""
         r = self.p.get("attack_range", "auto")
-        if isinstance(r, (int, float)) and r != 5.0:
+        if isinstance(r, (int, float)) and r > 0:
             return float(r)
         if self.skillbook is None and self.p.get("smart_skills", True):
             self.skillbook = combat.SkillBook(self)
@@ -410,7 +408,7 @@ class FightingMixin(Parts):
                                  if x.get("role") == "base_attack" and x.get("range")]
             if base:
                 return combat.base_reach(min(base))
-        return 5.0 if r == "auto" else float(r)
+        return 5.0
 
     def clear_shot(self, me: dict[str, Any], mob: dict[str, Any], mid: int | None = None) -> bool:
         """A straight line over walkable ground from us to the monster (its own cell may be a wall).

@@ -412,6 +412,18 @@ def test_handle_death_too_many_deaths_stops_in_the_city(clock: Clock, monkeypatc
     assert h.chosen[0] == RESPAWN["city"]
 
 
+def test_the_last_death_allowed_still_carries_on(clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
+    # "Deaths before stopping: 3" allows three deaths; it is the fourth that ends the run
+    monkeypatch.setattr(health.atlas, "label", stand_in(health.atlas.label, lambda mid: "Field"))
+    h = H({"max_deaths": 3, "stop_on_deaths": True, "respawn": "map"})
+    h.deaths = 2
+    h._dlg = {"open": 1, "top": {"rows": [[{"text": "Map Respawn"}]]}}
+    h._me = {"hp": 100}
+    with pytest.raises(Respawned):
+        h.handle_death()
+    assert h.deaths == 3
+
+
 def test_handle_death_menu_never_opens_stops(clock: Clock) -> None:
     h = H()
     h._dlg = {"open": 0, "top": None}

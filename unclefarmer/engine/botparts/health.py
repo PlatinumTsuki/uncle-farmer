@@ -415,7 +415,7 @@ class HealthMixin(Parts):
         """We are dead: answer the respawn menu the way the profile says, wait to be alive again,
         then raise Respawned so the farm starts over (travelling back if we are elsewhere).
         Resurrection Crystals are bag items, so only with use_resurrection_crystal (the player's
-        rule: no bag items unless allowed). Stops after max_deaths, so a map that is too hard
+        rule: no bag items unless allowed). Stops at the death after max_deaths, so a map that is too hard
         doesn't kill us all night - but only once we are alive again in the city, never leaving
         the character dead where it fell. With stop_on_deaths off (or max_deaths 0) it never
         stops for deaths: it respawns and goes back every time.
@@ -647,7 +647,9 @@ class HealthMixin(Parts):
         sb = self.skillbook
         dispels = sb is not None and sb.ok and any(sb.self_dispel(x) for x in sb.support_skills())
         pending_dispel = me is not None and self._dispel_vitals_due(me)
-        quiet = self.mp_share is not None and self.mp_share >= getattr(self, "mp_mark", 80.0) + 10
+        # (no MP reading at all, with "Use MP potions" off: nothing to watch but the debuffs)
+        quiet = (self.mp_share >= getattr(self, "mp_mark", 80.0) + 10 if self.mp_share is not None
+                 else not self.p.get("mp_use", True))
         quiet = quiet and not (dispels and (self.in_fight or pending_dispel)) and not self._mp_refresh_due()
         if self.agent_ask:
             every = ASK_QUIET if quiet else ASK_EVERY
@@ -725,6 +727,14 @@ class HealthMixin(Parts):
         elif not combat_active:
             self._combat_vitals_armed = False
         return (not init_done or combat_active), (not init_done)
+
+    def _dispel_wanted(self) -> bool:
+        """The class has a dispel and the player lets it remove debuffs: the game's answer to a request for our
+        HP and MP is the only place a debuff shows, so the requests go on whether or not MP potions are used."""
+        if not self.p.get("use_dispel", True):
+            return False
+        sb = self.skillbook
+        return sb is not None and sb.ok and any(sb.self_dispel(x) for x in sb.support_skills())
 
     def _dispel_vitals_due(self, me: dict[str, Any]) -> bool:
         """True when a class with dispels has a live debuff or pending confirmation between fights."""
@@ -822,7 +832,8 @@ class HealthMixin(Parts):
         # (HP is in the game's memory, MP the last reading) asks nothing, and runs as always.
         asking, in_startup = self._vitals_due(now)
         dispel_due = self._dispel_vitals_due(me)
-        if (p.get("mp_use", True) or dispel_due) and (asking or dispel_due or self._mp_check_due(p)):
+        if (p.get("mp_use", True) or dispel_due or self._dispel_wanted()) and (
+                asking or dispel_due or self._mp_check_due(p)):
             self.check_mp(now, me)
         self.watch_potions(now)
         if in_startup:

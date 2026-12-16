@@ -269,7 +269,7 @@ You can configure these character-related conditions in the character settings. 
 
 Choose where Uncle Farmer should take your character after the run ends. The available choices include:
 
-- **Where the run started:** This is the default. If monsters spawn at the starting location, the bot chooses the nearest map without monsters instead.
+- **Where the run started:** This is the default. If monsters spawn at the starting location, the bot chooses the nearest map without monsters instead, unless **End on a map without monsters** (Character → Advanced → Travel) is unticked: then it stays where it is and says so. That box never changes an ending you chose yourself, such as **The nearest map without monsters**.
 - **A place you choose:** You can select a specific destination, choose **Where I stand now**, or choose a city square.
 - **Home:** Use your hearthstone to return home.
 - **The nearest map without monsters:** The bot finds a nearby map where monsters do not spawn.
@@ -835,9 +835,9 @@ You can configure this behavior under **Character → Settings → Potions**.
 
 **Stopping after deaths**
 
-Under **Character → Settings → Fighting**, you can set how many deaths to allow before stopping.
+Under **Character → Settings → Fighting**, you can set how many deaths to allow before stopping. With 3, the character may die 3 times and the run goes on each time; the 4th death is the one that ends it. (The XP loser window counts the other way: **Stop after at most this many deaths** stops the run at that death itself.)
 
-After the last allowed death, the character first respawns in the city. Only after respawning does the bot stop the run, so your character is not left lying dead.
+After that last death, the character first respawns in the city. Only after respawning does the bot stop the run, so your character is not left lying dead.
 
 If you untick **Stop after too many deaths**, the bot never stops because of deaths. It respawns and returns to farming each time.
 
@@ -918,7 +918,9 @@ When a critical hit ends a skill's cooldown, the bot uses that skill next.
 
 Critical-hit combos require **agent version 28 or newer**, which provides the bot with information about critical hits.
 
-To disable these combinations, untick **Use the combos of the activated talents** under **Character → Settings → Fighting**.
+To disable these combinations, untick **Use the combos of the activated talents** under **Character → Settings → Fighting**. The Assassin's own order (below) does not depend on that box.
+
+The Elf's Pyroblast and Blazing Storm are channelled skills that only the Blazing Combo frees. Without that talent, or with the box unticked, they are never cast, even when you set them to **Whenever it's ready**; the bot says so when it reads your skills.
 
 ### The Assassin
 
@@ -1854,7 +1856,7 @@ Monsters respawn approximately 30 seconds after being killed. They can appear an
 
 **Using your combat skills**
 
-Uncle Farmer uses area skills when they can hit at least two monsters. You can increase this minimum if you want it to save those skills for larger groups.
+Uncle Farmer weighs each attack by the damage it would do: an area skill counts once for every monster it would hit, so it goes as soon as that beats the best single hit, on two monsters or on one. The setting **Use area skills that give no damage figure (Blizzard, Icicle) on this many monsters close together** applies only to the few area skills whose text gives no damage (the Mage's Blizzard and Icicle): they wait for that many monsters. It changes nothing for the other area skills.
 
 It also checks the actual shape of each skill to work out which monsters it can hit:
 

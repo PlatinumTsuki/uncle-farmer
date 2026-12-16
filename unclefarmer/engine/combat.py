@@ -624,8 +624,24 @@ class SkillBook:
                                        crits=self.agent_version >= combo_rules.CRIT_AGENT)
                 c.tell(self.b.log)
                 self.combos = c if c.rules or c.bonus or self.class_play.module is not None else None
-                if self.class_play.play is not None:
-                    self.play = self.class_play.play(self, combo_rules.active_talents(sk))
+            if self.class_play.play is not None:
+                # (the class's own order, not the talents' combos: it stays with "Use the combos" off)
+                self.play = self.class_play.play(self, combo_rules.active_talents(sk))
+            self._tell_channels_left_out()
+
+    def _tell_channels_left_out(self) -> None:
+        """A class channel that only a combo frees (the Elf's Pyroblast and Blazing Storm) is never pressed
+        without that combo, whatever its use is set to: said when the skills are read, so that "Whenever it's
+        ready" isn't believed."""
+        chain = self.chain
+        if chain is not None and chain.has_talent(elf_combos.BLAZING_COMBO):
+            return
+        for row in self.slots.values():
+            for x in row:
+                if x["name"] in self.class_play.combo_channels and x.get("use") == "ready":
+                    self.b.log(_("{skill} is left out although set to Whenever it's ready: it is only cast "
+                                 "with the Blazing Combo talent and \"Use the combos of the activated talents\" "
+                                 "ticked", skill=x["name"]), speak=True)
 
     def reaches(self, s: Skill, dist: float) -> bool:
         """Whether this skill's own range reaches a target that far away. A cast from past it is

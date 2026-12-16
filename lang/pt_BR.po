@@ -6506,8 +6506,9 @@ msgstr "Usar pedras de &teletransporte e a pedra de retorno da bolsa"
 msgid "Use Gem &Protection Runes (a failure breaks no gem)"
 msgstr "Usar runas de &proteção de gemas (uma falha não quebra nenhuma gema)"
 
-msgid "Use area &skills on this many monsters close together:"
-msgstr "U&sar habilidades de área em tantos monstros próximos:"
+msgid ""
+"Use area &skills that give no damage figure (Blizzard, Icicle) on this many monsters close together:"
+msgstr ""
 
 msgid "Use item"
 msgstr "Usar item"
@@ -9810,6 +9811,9 @@ msgstr ""
 msgid "staying here managing the team until you stop the run"
 msgstr "ficando aqui gerenciando a equipe até você parar a execução"
 
+msgid "staying here: \"End on a map without monsters\" is unticked"
+msgstr ""
+
 msgid "still being attacked - fighting back before stopping"
 msgstr "ainda sob ataque — revidando antes de parar"
 
@@ -12653,6 +12657,10 @@ msgid "{skill} for a long walk"
 msgstr "{skill} para uma caminhada longa"
 
 msgid ""
+"{skill} is left out although set to Whenever it's ready: it is only cast with the Blazing Combo talent and \"Use the combos of the activated talents\" ticked"
+msgstr ""
+
+msgid ""
 "{skill} is only on skill page 2, which is left alone, and no key of page 1 is empty - put it on page 1 to use it"
 msgstr ""
 "{skill} está só na página 2 de habilidades, deixada de lado, e nenhuma tecla da página 1 está livre - coloque-a na página 1 para usá-la"
@@ -12976,6 +12984,9 @@ msgstr "{w} por {h} casas, {n} saídas."
 #~ "{notes}\n"
 #~ "\n"
 #~ "Atualizar agora? O Uncle Farmer será fechado, atualizado e reiniciado; seus personagens, planos, scripts e configurações serão mantidos."
+
+#~ msgid "Use area &skills on this many monsters close together:"
+#~ msgstr "U&sar habilidades de área em tantos monstros próximos:"
 
 #~ msgid ""
 #~ "When a chest, airship, cable car or dungeon menu does nothing, try once &more with the arrow keys and Enter"

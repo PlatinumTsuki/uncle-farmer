@@ -51,6 +51,11 @@ def arrange(bot: Bot):
         if bot.stop_event.is_set():
             raise
         bot.log(_("couldn't put things on empty keys: {err}", err=e))
+    finally:
+        if not bot.p.get("smart_skills", True):
+            # placing skills needed a book, but the player chose to press the attack keys in turn: no book
+            # is left behind to pick their attacks (a feature that needs one reads it again)
+            bot.skillbook = None
 
 
 def refill(bot: Bot) -> bool:

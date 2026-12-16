@@ -84,7 +84,7 @@ PROFILE_DEFAULTS: dict[str, Any] = {
     "attack_range": "auto",   # "auto": the base attack's range from the skill texts, less 2 (a number: fixed)
     "attack_style": "auto",   # "auto": melee classes walk to the enemy, ranged ones stand still; "follow"/"stationary"
     "pull_range": 0.0,        # yards past our reach to open fire on a monster that is closing in (0: walk all the way)
-    "end_safe": True,         # when a run finishes, go to the nearest map where no monsters spawn
+    "end_safe": True,         # a run's end that falls back on a map without monsters (off: stays where it is)
     "fight_timeout": 45.0,
     "no_damage_timeout": 6.0,     # seconds a target may go without losing HP (a kill takes ~2-4 s)
     "no_damage_casts": 3,     # or this many of our own casts landing with no damage
@@ -154,8 +154,8 @@ PROFILE_DEFAULTS: dict[str, Any] = {
     "flee_on_panic": False,   # farming: hearthstone to town, heal, come back when HP stays under panic_below
     "respawn": "city",        # after dying: back to the city; "map" exists but isn't offered
     "use_resurrection_crystal": False,  # respawn with Resurrection Crystals (bag items: only if allowed)
-    "stop_on_deaths": True,   # stop the run after dying max_deaths times (off: farm on, however often)
-    "max_deaths": 3,          # stop the run after dying this many times (0 also means never)
+    "stop_on_deaths": True,   # stop the run at the death after max_deaths (off: farm on, however often)
+    "max_deaths": 3,          # deaths allowed: the run goes on after each, and stops at the next one (0 also means never)
     "panic_after": 3.0,       # ...for this many seconds
     "stop_when_out_of_potions": True,  # the last red (or blue) potion is gone: end the run (restocked ones excepted)
     "walk_diagonal": True,    # walk on the slant across open ground (both direction keys held at once)
@@ -190,7 +190,7 @@ PROFILE_DEFAULTS: dict[str, Any] = {
     "xp_card_pause": False,   # ... and pause it while a farming run is away from the monsters
     "skills_by_slot": True,   # press attack skills through the game's own key method (agent 45), not the keyboard
     "menu_keys_retry": False,  # menus the game ignores: a moment before each choice, and once more with the keys
-    "set_modes": True,        # before farming, set the game's modes below
+    "set_modes": True,        # before farming, set the game's PK mode below (off: the PK mode is left as it is)
     "pk_key": "b",            # cycles the PK mode
     "pk_mode": 1,             # PK_MODES index: pacifist mode with counterattack
     "target_mode_key": "v",   # cycles who the target key picks
@@ -1019,8 +1019,6 @@ def _upgrade_choices(p: dict[str, Any]) -> None:
     for k in ("hp_key", "mp_key"):
         if p.get(k) in ("num1", "num2"):      # the old default pressed the keypad, which does nothing
             p[k] = "auto"
-    if isinstance(p.get("attack_range"), (int, float)) and p["attack_range"] == 5.0:
-        p["attack_range"] = "auto"
 
 
 def _upgrade_shard_lists(p: dict[str, Any]) -> None:

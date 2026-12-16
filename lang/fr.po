@@ -6568,9 +6568,10 @@ msgstr "Utiliser les pierres de &téléportation et la hearthstone du sac"
 msgid "Use Gem &Protection Runes (a failure breaks no gem)"
 msgstr "Utiliser des Gem &Protection Runes (un échec ne brise aucune gemme)"
 
-msgid "Use area &skills on this many monsters close together:"
+msgid ""
+"Use area &skills that give no damage figure (Blizzard, Icicle) on this many monsters close together:"
 msgstr ""
-"Utiliser les sorts de &zone à partir de ce nombre de monstres proches les uns des autres :"
+"Utiliser les sorts de &zone sans chiffre de dégâts (Blizzard, Icicle) à partir de ce nombre de monstres proches les uns des autres :"
 
 msgid "Use item"
 msgstr "Utiliser l'objet"
@@ -9905,6 +9906,9 @@ msgstr ""
 msgid "staying here managing the team until you stop the run"
 msgstr "reste ici pour gérer l'équipe jusqu'à l'arrêt de la partie"
 
+msgid "staying here: \"End on a map without monsters\" is unticked"
+msgstr "on reste ici : « Finir sur une carte sans monstres » est décoché"
+
 msgid "still being attacked - fighting back before stopping"
 msgstr "toujours attaqué - riposte avant l'arrêt"
 
@@ -12790,6 +12794,11 @@ msgid "{skill} for a long walk"
 msgstr "{skill} pour une longue marche"
 
 msgid ""
+"{skill} is left out although set to Whenever it's ready: it is only cast with the Blazing Combo talent and \"Use the combos of the activated talents\" ticked"
+msgstr ""
+"{skill} est laissé de côté bien que réglé sur « Dès qu'il est prêt » : il n'est lancé qu'avec le talent Blazing Combo et « Utiliser les combos des talents activés » coché"
+
+msgid ""
 "{skill} is only on skill page 2, which is left alone, and no key of page 1 is empty - put it on page 1 to use it"
 msgstr ""
 "{skill} n'est que sur la page 2 des sorts, laissée de côté, et aucune touche de la page 1 n'est libre - mettez-le en page 1 pour l'utiliser"
@@ -13098,6 +13107,10 @@ msgstr "{w} sur {h} cases, {n} sorties."
 #~ msgid "Total expenses: {n} arnebia (items used up, at their stored prices)"
 #~ msgstr ""
 #~ "Dépenses totales : {n} arnebia (objets utilisés, à leurs prix enregistrés)"
+
+#~ msgid "Use area &skills on this many monsters close together:"
+#~ msgstr ""
+#~ "Utiliser les sorts de &zone à partir de ce nombre de monstres proches les uns des autres :"
 
 #~ msgid ""
 #~ "When a chest, airship, cable car or dungeon menu does nothing, try once &more with the arrow keys and Enter"

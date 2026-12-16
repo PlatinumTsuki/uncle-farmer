@@ -386,7 +386,7 @@ Here are the available destinations:
     end_at safe                          go to the nearest map where no monsters spawn
     end_at here                          stay where you are
 
-There is one special detail about `start`: if the run began on a map where monsters spawn, the bot ends on the nearest map without monsters instead. If returning to the starting location fails for any reason, it also ends there.
+There is one special detail about `start`: if the run began on a map where monsters spawn, the bot ends on the nearest map without monsters instead (only while **End on a map without monsters**, in Character, Advanced, Travel, is ticked, as it is by default: unticked, it stays where it is and says so; `end_at safe` is always done, whatever that box says). If returning to the starting location fails for any reason, it also ends there.
 
 ### Saving some drop time for later
 

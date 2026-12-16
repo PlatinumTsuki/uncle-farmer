@@ -6512,8 +6512,10 @@ msgstr "Basta se &teleport stones aur hearthstone istemal karein"
 msgid "Use Gem &Protection Runes (a failure breaks no gem)"
 msgstr "Gem &Protection Runes istemal karein (nakami par koi gem nahi tootta)"
 
-msgid "Use area &skills on this many monsters close together:"
-msgstr "Itne monsters paas paas hon to area &skills chalayein:"
+msgid ""
+"Use area &skills that give no damage figure (Blizzard, Icicle) on this many monsters close together:"
+msgstr ""
+"Itne monsters paas paas hon to bina damage figure wale area &skills (Blizzard, Icicle) chalayein:"
 
 msgid "Use item"
 msgstr "Cheez istemal karein"
@@ -9835,6 +9837,10 @@ msgstr ""
 msgid "staying here managing the team until you stop the run"
 msgstr "yahan reh kar team sambhal raha hoon jab tak aap run rok na dein"
 
+msgid "staying here: \"End on a map without monsters\" is unticked"
+msgstr ""
+"yahin rukte hain: \"Aise map par khatam karein jahan monsters na hon\" tick nahin hai"
+
 msgid "still being attacked - fighting back before stopping"
 msgstr "ab bhi hamla ho raha hai - rukne se pehle jawabi hamla"
 
@@ -12702,6 +12708,11 @@ msgid "{skill} for a long walk"
 msgstr "lambe safar ke liye {skill}"
 
 msgid ""
+"{skill} is left out although set to Whenever it's ready: it is only cast with the Blazing Combo talent and \"Use the combos of the activated talents\" ticked"
+msgstr ""
+"{skill} chhora ja raha hai halanke \"Jab bhi tayyar ho\" par set hai: yeh sirf Blazing Combo talent ke saath aur \"Chalu talents ke combos istemal karein\" tick hone par chalta hai"
+
+msgid ""
 "{skill} is only on skill page 2, which is left alone, and no key of page 1 is empty - put it on page 1 to use it"
 msgstr ""
 "{skill} sirf skill page 2 par hai, jo chhor di gayi hai, aur page 1 ki koi key khali nahin - istemal ke liye ise page 1 par rakhein"
@@ -13033,6 +13044,9 @@ msgstr "{w} bar {h} tiles, {n} exits."
 #~ "{notes}\n"
 #~ "\n"
 #~ "Abhi update karein? Uncle Farmer band hoga, update hoga aur dobara shuru hoga; aap ke kirdaar, mansoobe, scripts aur tarteeb waise hi rahenge."
+
+#~ msgid "Use area &skills on this many monsters close together:"
+#~ msgstr "Itne monsters paas paas hon to area &skills chalayein:"
 
 #~ msgid ""
 #~ "When a chest, airship, cable car or dungeon menu does nothing, try once &more with the arrow keys and Enter"

@@ -957,3 +957,61 @@ def test_health_only_in_combat_low_mp_asks_only_with_a_blue_potion_to_drink(
                  "sheet": {"mp": 500, "maxmp": 1000, "age": 0}}
         h.look_after()
         assert [k for k in h.keys_pressed if k == "r"] == asked
+
+
+# ---------------------------------------------------------------- the dispel does not need the MP potions
+class DispelBook:
+    ok = True
+    dispel_try: tuple[float, int] | None = None
+    no_dispel: int | None = None
+
+    def self_dispel(self, x: dict[str, Any]) -> bool:
+        return bool(x.get("dispel"))
+
+    def support_skills(self) -> list[dict[str, Any]]:
+        return [{"dispel": True}]
+
+
+def vitals_requests(clock: Clock, monkeypatch: pytest.MonkeyPatch, profile: dict[str, Any], book: Any,
+                    later: tuple[float, ...] = ()) -> list[str]:
+    h = H(dict({"hp_below": 60, "mp_below": 80, "use_dispel": True}, **profile))
+    h.agent_ask = True
+    h.skillbook = book
+    h._me = {"hp": 100000, "maxhp": 100000, "vitals": {"hp": 100000, "mp": 950, "debuffs": 0, "age_ms": 50}}
+    sent: list[str] = []
+
+    def send(line: str) -> str:
+        sent.append(line)
+        return "asked"
+
+    monkeypatch.setattr(h.a, "send", stand_in(h.a.send, send))
+    def support(me: dict[str, Any], now: float) -> None:
+        return None
+
+    monkeypatch.setattr(h, "support_between_fights", stand_in(h.support_between_fights, support))
+    h.look_after()
+    for wait in later:                      # (more ticks, this many seconds apart)
+        clock.advance(wait)
+        h.look_after()
+    return sent
+
+
+def test_a_class_with_a_dispel_still_reads_its_debuffs_with_the_mp_potions_off(
+        clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
+    # the debuffs are in the game's answer to the HP and MP request, which nothing else would send
+    assert vitals_requests(clock, monkeypatch, {"mp_use": False}, DispelBook()) == ["ask vitals"]
+
+
+def test_with_the_mp_potions_off_the_debuffs_are_looked_at_slowly_while_nothing_is_wrong(
+        clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
+    # no MP is ever read then: the calm rhythm (ASK_QUIET), not a request every ASK_EVERY seconds
+    off = {"mp_use": False}
+    assert vitals_requests(clock, monkeypatch, off, DispelBook(), later=(health.ASK_EVERY + 0.1,)) == ["ask vitals"]
+    assert len(vitals_requests(clock, monkeypatch, off, DispelBook(),
+                               later=(health.ASK_EVERY + 0.1, health.ASK_QUIET))) == 2
+
+
+def test_no_vitals_are_asked_for_with_the_mp_potions_off_and_nothing_to_dispel(
+        clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert vitals_requests(clock, monkeypatch, {"mp_use": False}, None) == []
+    assert vitals_requests(clock, monkeypatch, {"mp_use": False, "use_dispel": False}, DispelBook()) == []

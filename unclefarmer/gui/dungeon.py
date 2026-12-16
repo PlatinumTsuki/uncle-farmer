@@ -49,7 +49,7 @@ class DungeonDialog(Dialog):
         f = group(panel, box, _("Inside"))
         self.patrol = f.choice(_("&Going round:"), [_(t) for _k, t in PATROL_LABELS],
                                [k for k, _t in PATROL_LABELS].index(c["patrol"]) if c["patrol"] in dungeon.PATROLS else 0)
-        self.pack = f.number(_("Use area &skills on this many monsters close together:"), c["pack"], 2, 6)
+        self.pack = f.number(_("Use area &skills that give no damage figure (Blizzard, Icicle) on this many monsters close together:"), c["pack"], 2, 6)
         self.move_shots = f.check(_("S&hoot while walking (a character that fights from afar)"),
                                   bool(c.get("move_shots", True)))
         known: list[dict[str, Any]] = self.p.get("pets") or []

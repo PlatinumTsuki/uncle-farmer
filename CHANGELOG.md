@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+**Fighting settings are followed more faithfully**
+
+- Unticking "Choose skills from what the game says" now makes the attack keys go in turn, even while empty
+  skill keys are being filled.
+- "PK mode: Leave as it is" no longer stops the target keys from being put back on enemies after talking to an NPC.
+- An attack range of 5 typed by hand is kept instead of being read as "auto".
+- The Assassin's own order no longer depends on "Use the combos of the activated talents", and the Elf is told when
+  Pyroblast or Blazing Storm, set to "Whenever it's ready", can't be cast without the Blazing Combo talent.
+- The dispel keeps working with "Use MP potions" unticked.
+- An end on "the nearest map without monsters" chosen in a plan, script or tool is no longer cancelled by the
+  Advanced box of the same name, which now only applies to the fallbacks (and says so).
+- The dungeon setting for area skills is renamed to say it only concerns skills with no damage figure, and the
+  guide says how deaths are counted.
+
 **The daily stop is no longer lost**
 
 - A stop time that came during a trip, a sale, the secret room or a Before farming step was noted

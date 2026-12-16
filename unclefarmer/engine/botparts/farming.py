@@ -79,16 +79,17 @@ class FarmingMixin(Parts):
     modes_retries: int = 0
 
     def set_modes(self) -> None:
-        """Press the mode keys until the game's PK mode and target mode are the profile's."""
+        """Press the mode keys until the game's PK mode and target mode are the profile's. "Leave the PK
+        mode as it is" (set_modes off) leaves only the PK mode: the target keys must still pick enemies,
+        which talking to an NPC (the bot puts the keys on NPCs itself) would otherwise leave undone."""
         p = self.p
-        if not p.get("set_modes", True):
-            return
         m = self.a.json("mem modes")
         if "error" in m:
             self.log(_("can't read the game's modes ({why}) - not changing them", why=m["error"]))
             return
-        jobs = (("pk", p["pk_key"], p["pk_mode"], PK_MODES, len(PK_MODES)),
-                ("target", p["target_mode_key"], p["target_mode"], TARGET_MODES, len(TARGET_MODES)))
+        jobs = [("target", p["target_mode_key"], p["target_mode"], TARGET_MODES, len(TARGET_MODES))]
+        if p.get("set_modes", True):
+            jobs.insert(0, ("pk", p["pk_key"], p["pk_mode"], PK_MODES, len(PK_MODES)))
         missed = False
         for field, key, want, names, size in jobs:
             if field not in m or m[field] == want:
@@ -1013,7 +1014,7 @@ class FarmingMixin(Parts):
                     if not self.start_place:
                         self.log(_("where the run started wasn't read - ending on the nearest map without monsters"),
                                  speak=True)
-                        return self._finish_safe()
+                        return self._finish_safe(fallback=True)
                     mid, cell = self.start_place[0], (self.start_place[1], self.start_place[2])
                     if self._back_in_the_base(mid, (int(cell[0]), int(cell[1]))):
                         return self._finish_off()
@@ -1021,16 +1022,16 @@ class FarmingMixin(Parts):
                         # a run started inside a dungeon that has moved us out: no way back in
                         self.log(_("the run started inside {map}, which can't be walked back into - ending "
                                    "on the nearest map without monsters", map=atlas.label(mid)))
-                        return self._finish_safe()
+                        return self._finish_safe(fallback=True)
                     if self.spawns_at(mid, cell):
                         # (a city in a field, such as central plains: a start outside its walls is
                         # monster ground, and the nearest map without monsters may be underground)
                         self.log(_("the run started where monsters spawn ({map} {x},{y}) - ending on the "
                                    "nearest map without them", map=atlas.label(mid), x=int(cell[0]), y=int(cell[1])))
-                        return self._finish_safe()
+                        return self._finish_safe(fallback=True)
                 else:
                     if len(how) != 3:
-                        return self._finish_safe()      # a place with no map in it
+                        return self._finish_safe(fallback=True)      # a place with no map in it
                     spot = how[2]
                     mid, cell = how[1], ((spot[0], spot[1]) if spot else None)
                 here = self.me()
@@ -1090,10 +1091,14 @@ class FarmingMixin(Parts):
         if getattr(self, "team_at_end", False):     # never a tool's end, nor a walk's: a farming run's
             teamlead.at_end(as_bot(self))     # the team handed over, when the Team tab says so
 
-    def _finish_safe(self) -> None:
-        """The old ending: somewhere no monster spawns. The hearthstone is the shortest way there
-        (the home city counts as safe); if it doesn't work, walk."""
-        if self.p.get("end_safe", True) and atlas.zones(self.map_id()):
+    def _finish_safe(self, fallback: bool = False) -> None:
+        """The ending on a map where no monster spawns, chosen by the plan or the tool ("safe"), or fallen back
+        on (fallback) when the way to the start or the place can't be taken. The hearthstone is the shortest way
+        there (the home city counts as safe); if it doesn't work, walk. "End on a map without monsters"
+        (Advanced) is only the player's say over a fallback: a "safe" ending they chose is always done."""
+        if fallback and not self.p.get("end_safe", True):
+            self.log(_("staying here: \"End on a map without monsters\" is unticked"), speak=True)
+        elif atlas.zones(self.map_id()):
             if self._in_town():
                 self.leave_monsters()         # (says so, and stays)
             elif self.p.get("end_with_hearthstone", True) and self.has_hearthstone():

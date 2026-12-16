@@ -104,7 +104,12 @@ def test_only_an_assassin_gets_its_play(clock: Clock) -> None:
     _b, warrior = book(clock, ["Bash", "Cleave"])
     assert warrior.play is None
     _b, off = book(clock, KIT, profile={"use_combos": False})
-    assert off.play is None                        # "Use the combos of the activated talents" off
+    assert off.play is not None and off.combos is None   # the talents' combos off: the Assassin's own order stays
+
+
+def test_the_assassins_window_still_opens_with_the_talent_combos_off(clock: Clock) -> None:
+    _b, sb = book(clock, KIT, points=8, profile={"use_combos": False})
+    assert picked(sb) == "Kidney Strike"
 
 
 # ---------------------------------------------------------------- the order

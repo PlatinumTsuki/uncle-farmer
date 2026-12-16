@@ -6224,7 +6224,8 @@ msgstr ""
 msgid "Use Gem &Protection Runes (a failure breaks no gem)"
 msgstr ""
 
-msgid "Use area &skills on this many monsters close together:"
+msgid ""
+"Use area &skills that give no damage figure (Blizzard, Icicle) on this many monsters close together:"
 msgstr ""
 
 msgid "Use item"
@@ -9356,6 +9357,9 @@ msgstr ""
 msgid "staying here managing the team until you stop the run"
 msgstr ""
 
+msgid "staying here: \"End on a map without monsters\" is unticked"
+msgstr ""
+
 msgid "still being attacked - fighting back before stopping"
 msgstr ""
 
@@ -12060,6 +12064,10 @@ msgid ""
 msgstr ""
 
 msgid "{skill} for a long walk"
+msgstr ""
+
+msgid ""
+"{skill} is left out although set to Whenever it's ready: it is only cast with the Blazing Combo talent and \"Use the combos of the activated talents\" ticked"
 msgstr ""
 
 msgid ""

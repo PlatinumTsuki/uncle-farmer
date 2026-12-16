@@ -201,7 +201,7 @@ def pull_label(p: dict[str, Any]) -> str:
     attack range (Bot.reach: just inside the base attack's range, or the range set by hand), so 0
     is "fire from there", not "walk into melee" as the old wording read."""
     r = p.get("attack_range", "auto")
-    if isinstance(r, (int, float)) and r != 5.0:
+    if isinstance(r, (int, float)) and r > 0:
         return _("Open fire up to this many tiles &early, beyond the {reach} tiles set above, while a monster "
                  "comes at you (0: wait until it is within {reach}):", reach=_tiles(r))
     scanned: dict[str, Any] = p.get("scan") or {}
