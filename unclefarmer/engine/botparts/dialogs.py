@@ -10,7 +10,7 @@ import math
 import time
 from typing import Any
 
-from ... import applog, atlas, jsonio as json, knowledge, travel
+from ... import applog, atlas, jsonio as json, knowledge, settings, travel
 from ...i18n import _
 from .. import menus, npccheck, team
 from .base import (Stopped, is_respawn_menu, note_failure, snap_map, steps)
@@ -55,7 +55,9 @@ class DialogsMixin(Parts):
         rows: list[list[dict[str, Any] | None]] = top.get("rows", [])
         texts = [t for row in rows for e in row if e for t in self.entry_texts(e)[:1]]
         inv = team.invite_in(texts)
-        if inv and self.trusted.has(inv[0], link=self.a):
+        # (the Private messages window's box "Accept their team invites": with it unticked a trusted
+        # player's invite is closed like any other window)
+        if inv and settings.load_app().get("pm_accept_invites", True) and self.trusted.has(inv[0], link=self.a):
             self.note_dialog(d, "team invite from a trusted player")
             if team.accept_invite(as_bot(self)):
                 self.log(_("joined {who}'s team ({team}): {who} is trusted", who=inv[0], team=inv[1]), speak=True)

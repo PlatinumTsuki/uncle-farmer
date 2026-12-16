@@ -73,6 +73,26 @@ def load() -> dict[str, Any] | None:
     return got if jsonio.is_object(got) and got.get("rows") is not None else None
 
 
+def written_by(report: dict[str, Any], character: str | None) -> bool:
+    """Whether this character (its profile key, or its name) read the report. The file is one for the
+    whole PC, and two characters may be in two gangs: a character sends only what it read itself.
+    A report kept before the reader's key was noted is told by its name."""
+    if not character:
+        return False
+    key = report.get("by_key")
+    if isinstance(key, str) and key:
+        if key == character or settings.same_character(key, character):
+            return True
+        if settings.profile_id(key) and settings.profile_id(character):
+            return False                  # two characters known by their ids: two characters
+        # a name-only key (a profile not yet tied to its id, or a window that knows only the name):
+        # told by the name, as for a report kept by an older version
+        name = settings.profile_name(character)
+        return bool(name) and settings.profile_name(key) == name
+    name = settings.profile_name(character)
+    return bool(name) and report.get("by") == name
+
+
 def _least_first(report: dict[str, Any]) -> list[tuple[str, float]]:
     rows = [(str(r[0]), float(r[1])) for r in report["rows"] if r[1] is not None]
     return sorted(rows, key=lambda r: (r[1], r[0]))
@@ -192,8 +212,8 @@ def scan(b: Bot, taken: bool | None = None) -> dict[str, Any]:
     if not rows:
         raise Stopped(_("no construction of the gang was found to read"), final=True)
     before = load() or {}
-    report: dict[str, Any] = {"at": time.strftime("%Y-%m-%d %H:%M"), "by": _name(b), "rows": rows,
-                              "sent": before.get("sent") or {}}
+    report: dict[str, Any] = {"at": time.strftime("%Y-%m-%d %H:%M"), "by": _name(b), "by_key": chores.who(b) or "",
+                              "rows": rows, "sent": before.get("sent") or {}}
     jsonio.save(_path(), report, indent=1)
     unfinished = sum(1 for _what, percent in rows if percent is not None and percent < 100)
     b.log(_("construction scanner: {n} places read, {open} under 100%; open Tools, Construction scanner "
@@ -339,6 +359,9 @@ def publish(b: Bot, kind: str, lines: bool | None = None) -> None:
     report = load()
     if report is None:
         raise Stopped(_("no construction report yet: scan first"), final=True)
+    if not written_by(report, chores.who(b)):
+        raise Stopped(_("the kept construction report was read by {who}, not by this character, and may be another "
+                        "gang's: scan with this character first", who=report.get("by") or "?"), final=True)
     parts = _outgoing(b, report, kind, lines)
     text = "\n".join(parts)
     _open_action_menu(b, kind)

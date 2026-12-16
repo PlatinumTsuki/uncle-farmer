@@ -1329,14 +1329,19 @@ def _outside(b: Bot, cfg: dict[str, Any], skill: str, rank: int | None, level: i
     left = 0
     why = ""
     unreachable: set[str] = set()         # places the way to failed this run
+    refused: set[str] = set()             # places the game refused this run: a place the player named or added is
+                                          # tried again in the next run, never again in this one
     while True:
         b.check()
         if end_at is not None and b.clock.time() >= end_at:
             return "time"
-        p = choose([q for q in places(cfg, skill) if place_key(q) not in unreachable], level, rank, cfg, trip_cost(b))
+        p = choose([q for q in places(cfg, skill) if place_key(q) not in unreachable | refused],
+                   level, rank, cfg, trip_cost(b))
         if p is None:
-            msg = _("no outside place to gather at for this character - stand on one and add it in "
-                    "Tools, Gathering")
+            msg = (_("the game let us gather at none of the outside places we tried - none left to try")
+                   if refused else
+                   _("no outside place to gather at for this character - stand on one and add it in "
+                     "Tools, Gathering"))
             b.log(msg, speak=True)
             notes.append(msg)
             return why
@@ -1356,6 +1361,7 @@ def _outside(b: Bot, cfg: dict[str, Any], skill: str, rank: int | None, level: i
         if why == "refused":
             b.log(_("the game doesn't let us gather at {place} - trying another place", place=p["label"]), speak=True)
             refuse(b, cfg, p, rank)
+            refused.add(place_key(p))
             continue
         if why == "unstarted":
             # our own miss, not the place's: no other place would fare better, and nothing is noted against it

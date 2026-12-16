@@ -1233,6 +1233,8 @@ This is not a daily chore, so you can run it whenever you have something to coll
 
 **Publish when the scan finishes, without asking**: tick this to publish the report as soon as the scan is done. It uses the **Publish as** choice. It sends nothing if everything is at 100%, or if nothing changed since the last report.
 
+The report is kept once for the whole PC, and your characters may be in different gangs, so a character publishes only the report it read itself. The window says who read the last one; to publish it with another character, scan with that character first (a script's `publish=` stops the same way). Copy works with any report.
+
 **Copy** puts the short report on the clipboard. A gang elder can also **Publish** it as a gang announcement, a broadcast (which plays a sound) or a system message. The bot always asks first. A new announcement replaces only the older reports published by the same character, never another elder's.
 
 Tick **Put each highland on its own line** to publish a gang announcement as a list: the title first, then a line for each camp and each highland, with a highland's turret and wall together ("highland 80: turret 95.0%, wall 98.0%"). The setting is kept for all your characters and also applies to a scheduled announcement. A script can choose for one line with `lines=yes` or `lines=no` after `publish=announcement` or `auto=announcement`. A broadcast and a system message turn a line break into a space, so they are always one line. The game's agent must be up to date; if it is too old, the announcement goes out as one line and the log says so.
@@ -1452,7 +1454,7 @@ To rename or remove a saved place, select it in **Your places** and open its men
 
 You can also choose **The best for this character**. The bot then selects the highest-level gathering area where the monsters are no more than a few levels above your character. The default level difference is five.
 
-If the game refuses to start gathering at a particular location, Uncle Farmer remembers that place and skips it until your gathering skill rank increases.
+If the game refuses to start gathering at a particular location, Uncle Farmer remembers that place and skips it until your gathering skill rank increases. A place you chose in **Place** or added yourself is tried once more at the start of each run, but never again in the same run: when it refuses, the bot goes on to another place, and ends the gathering, saying so, when none is left.
 
 #### Starting and continuing gathering
 
@@ -2421,14 +2423,16 @@ character keeps its own choices.
 - **Accept requests to join my team.** When a player asks to join, the game plays a sound for the
   leader. Uncle Farmer hears it between fights and lets in only the players you allow, chosen in
   **Who may join**: your trusted players (Private messages), your friends in the game, or the
-  names and ids you type. Anyone else is left waiting: the bot never presses "refuse", and the log
+  names and ids you type (a name or id followed by `@` and a server, such as `Kim@S1`, counts on that
+  server only, as in Private messages). Anyone else is left waiting: the bot never presses "refuse", and the log
   names them once. Requests that arrived while the bot wasn't farming are looked at as farming
   starts.
 - **Remove members who go offline.** Every few minutes (or only when the run passes through a
   town), the bot opens the member list and presses the game's info key (G) on each member. The
   game answers for a member who is online and says nothing for one who isn't. A member who doesn't
   answer is asked again, with twice the wait, before being removed.
-- **Hand the team over when the run ends**, to the first player of your list who is in the team.
+- **Hand the team over when the run ends**, to the first player of your list who is in the team (the
+  list can hold `Kim@S1` too: that player on that server only).
   A run here means a plan or a script that farms: a tool from the Tools menu, Dungeons included,
   neither hands the team over nor stays in town.
   If none of them is, the team stays with your character and the log says so.
@@ -2670,6 +2674,8 @@ A name can belong to another player on another server. An entry followed by `@` 
 Trusted players can use commands to check information or control your character. Their messages are handled according to your configured speech settings.
 
 Trusted players do not receive the automatic replies intended for strangers.
+
+**Accept their team invites** is obeyed whether or not a bot is running: unticked, a trusted player's team invite is closed like any other window the game opens.
 
 **When the game window is in front**
 

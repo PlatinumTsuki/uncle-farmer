@@ -6218,6 +6218,11 @@ msgid "This map has no patrol loop. Choose Wander at random."
 msgstr ""
 "Cette carte n'a pas de boucle de patrouille. Choisissez Errer au hasard."
 
+msgid ""
+"This report was read by {who}. To publish, scan with this character first."
+msgstr ""
+"Ce rapport a été lu par {who}. Pour le publier, scannez d'abord avec ce personnage."
+
 msgid "This run (or the last one)"
 msgstr "Cette partie (ou la dernière)"
 
@@ -10691,6 +10696,11 @@ msgstr "le jeu ne tourne pas avec l'agent"
 msgid "the game left the menu open after \"{entry}\" ({answer})"
 msgstr "le jeu a laissé le menu ouvert après « {entry} » ({answer})"
 
+msgid ""
+"the game let us gather at none of the outside places we tried - none left to try"
+msgstr ""
+"le jeu ne nous a laissé cueillir à aucun des endroits essayés : il n'en reste aucun à essayer"
+
 msgid "the game lost our target on {name} and won't take it back - next one"
 msgstr "le jeu a perdu notre cible sur {name} et ne la reprend pas - au suivant"
 
@@ -10867,6 +10877,11 @@ msgstr "l'instructeur ne propose aucun entraînement en salle secrète"
 
 msgid "the item isn't on it"
 msgstr "la ligne n'y est pas"
+
+msgid ""
+"the kept construction report was read by {who}, not by this character, and may be another gang's: scan with this character first"
+msgstr ""
+"le rapport de constructions gardé a été lu par {who}, pas par ce personnage, et peut être celui d'un autre gang : scannez d'abord avec ce personnage"
 
 msgid "the last 30 days"
 msgstr "les 30 derniers jours"

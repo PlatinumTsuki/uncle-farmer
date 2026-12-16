@@ -297,7 +297,7 @@ class EditingMixin(FrameParts):
         pid = self.selected_pid()
         name = active_profile(self) if pid is not None else None
         can_act = pid is not None and pid not in self.runs and bool(name)
-        with ConstructionScanDialog(self, can_act) as d:
+        with ConstructionScanDialog(self, can_act, name) as d:
             code = d.ShowModal()
             kind = d.kind
             scan_line = d.scan_command()

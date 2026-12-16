@@ -34,7 +34,7 @@ import re
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, cast
 
-from .. import atlas, gamekeys, jsonio, sounds, trust
+from .. import atlas, gamekeys, jsonio, settings, sounds, trust
 from ..i18n import _
 from . import listening, team
 
@@ -259,10 +259,16 @@ def leads(b: Bot, top: dict[str, Any], row: int) -> bool:
 
 
 # ------------------------------------------------------------------ who may join
+def _server(b: Bot) -> str:
+    """The server this character plays on ("" when its profile doesn't name one): an entry written
+    "name@server" counts on that server only (trust.py)."""
+    return settings.profile_server(getattr(b, "profile_key", None) or "")
+
+
 def allowed(b: Bot, name: str, pid: int | None) -> bool:
     who = b.p.get("team_accept_who", "trusted")
     if who == "list":
-        return trust.Trusted(b.p.get("team_accept_list", [])).has(name, pid)
+        return trust.Trusted(b.p.get("team_accept_list", []), _server(b)).has(name, pid)
     if who == "friends":
         return friends(b).has(name, pid)
     return b.trusted.has(name, pid, link=b.a)
@@ -563,9 +569,13 @@ def between_fights(b: Bot) -> bool:
 def heir(b: Bot, found: list[tuple[int, str, int]]) -> tuple[str, int] | None:
     """The first of team_hand_to (names or ids, in the player's order) who is in the team."""
     wanted = cast(list[object], b.p.get("team_hand_to", []) or [])
+    server = _server(b).lower()
     for want in wanted:
+        who, where = trust.split(want)
+        if where and where.lower() != server:
+            continue                      # "name@server": another server's player (or this one's server unknown)
         for _row, name, pid in found:
-            if str(want).strip().lower() in (name.lower(), str(pid)):
+            if who.lower() in (name.lower(), str(pid)):
                 return name, pid
     return None
 

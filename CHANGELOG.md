@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+**Team, gathering and construction report fixes**
+
+- A follower set to "Heal only" now reads its skills when it starts following (also for a `follow` sent by private
+  message), so it heals the team at once and no longer says it has no team heal.
+- Gathering: a place you chose or added that the game refuses is no longer tried again and again; it is tried once per
+  run, then the others are used (also when the refused place is a known one), and the gathering ends with a clear
+  message when none is left.
+- The Team tab (who may join, who gets the team) now understands `name@server` entries, like the Private messages list.
+- A team invite from a trusted player is accepted during a run only when "Accept their team invites" is ticked, as
+  when no bot runs.
+- The construction report is published only by the character that read it (the window says so and greys out Publish
+  otherwise; a script's `publish=` stops with a message).
+
 **Profiles: typed keys, imports and the Autopilot window**
 
 - A key typed by hand on Advanced's Keys tab, and the attack keys, are no longer overwritten by the next scan (at

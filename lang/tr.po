@@ -6049,6 +6049,10 @@ msgstr ""
 msgid "This map has no patrol loop. Choose Wander at random."
 msgstr "Bu haritanın devriye döngüsü yok. Rastgele dolaş'ı seç."
 
+msgid ""
+"This report was read by {who}. To publish, scan with this character first."
+msgstr ""
+
 msgid "This run (or the last one)"
 msgstr "Bu çalışma (ya da sonuncusu)"
 
@@ -10388,6 +10392,10 @@ msgstr "oyun ajanla çalışmıyor"
 msgid "the game left the menu open after \"{entry}\" ({answer})"
 msgstr "oyun \"{entry}\" sonrasında menüyü açık bıraktı ({answer})"
 
+msgid ""
+"the game let us gather at none of the outside places we tried - none left to try"
+msgstr ""
+
 msgid "the game lost our target on {name} and won't take it back - next one"
 msgstr "oyun {name} üzerindeki hedefimizi kaybetti ve geri almıyor - sıradaki"
 
@@ -10556,6 +10564,10 @@ msgstr "eğitmen gizli oda eğitimi sunmuyor"
 
 msgid "the item isn't on it"
 msgstr "eşya onda değil"
+
+msgid ""
+"the kept construction report was read by {who}, not by this character, and may be another gang's: scan with this character first"
+msgstr ""
 
 msgid "the last 30 days"
 msgstr "son 30 gün"

@@ -486,11 +486,15 @@ class ConstructionScanDialog(Dialog):
     """Tools, Construction scanner: the last reading of the gang's constructions, to read, copy or publish.
     Publishing takes a gang elder's rights, and asks first unless "Publish when the scan finishes" is
     ticked. can_act: a character is logged in on
-    the selected game and no bot runs there; without it the last report can still be read and copied."""
+    the selected game and no bot runs there; without it the last report can still be read and copied.
+    character: that character's profile key. The report is one for the whole PC and a character sends
+    only what it read itself (it may be in another gang than the one who scanned last)."""
 
-    def __init__(self, parent: wx.Window, can_act: bool = True) -> None:
+    def __init__(self, parent: wx.Window, can_act: bool = True, character: str | None = None) -> None:
         super().__init__(parent, title=_("Construction scanner"), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.report = constructionscan.load()
+        # a report read by someone else is read and copied here, and published after this character scans
+        theirs = bool(can_act and self.report is not None and not constructionscan.written_by(self.report, character))
         self.kind = PUBLISH_KINDS[0]
         root = wx.BoxSizer(wx.VERTICAL)
         if self.report is None:
@@ -522,6 +526,10 @@ class ConstructionScanDialog(Dialog):
         if not can_act:
             root.Add(wx.StaticText(self, label=_("To scan or publish, log in to the character in the game and stop "
                                                  "its bot first.")), 0, wx.LEFT | wx.RIGHT | wx.TOP, 12)
+        if theirs and self.report is not None:
+            root.Add(wx.StaticText(self, label=_("This report was read by {who}. To publish, scan with this "
+                                                 "character first.", who=self.report.get("by") or "?")),
+                     0, wx.LEFT | wx.RIGHT | wx.TOP, 12)
         buttons = wx.BoxSizer(wx.HORIZONTAL)
         self.buttons: dict[str, wx.Button] = {}
         for key, label, handler in (("scan", _("&Scan the constructions"), self.on_scan),
@@ -529,7 +537,7 @@ class ConstructionScanDialog(Dialog):
             btn = wx.Button(self, label=label)
             btn.Bind(wx.EVT_BUTTON, handler)
             has_report = self.report is not None or key == "scan"
-            btn.Enable(has_report and (can_act or key == "copy"))
+            btn.Enable(has_report and (can_act or key == "copy") and not (theirs and key == "publish"))
             self.buttons[key] = btn
             buttons.Add(btn, 0, wx.RIGHT, 8)
         buttons.Add(wx.Button(self, wx.ID_CANCEL, _("Close")), 0)
