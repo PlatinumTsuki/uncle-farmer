@@ -183,6 +183,7 @@ def test_come_home_or_the_player_s_own_character_end_the_chain(later: list[Any],
     f = going(later)
     ended(f, later, end_kind=kind)
     assert f.chain_state is None and f.logged_out == []
+    assert any("called away, or a player took its game" in s for s in f.said)    # nobody pressed Stop
 
 
 def test_the_daily_stop_ends_the_chain_with_its_own_reason(later: list[Any]) -> None:

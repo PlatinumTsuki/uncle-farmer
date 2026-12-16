@@ -5822,6 +5822,11 @@ msgid "The character chain stopped: another bot is running in its game."
 msgstr ""
 "La chaîne de personnages s'est arrêtée : un autre bot tourne dans son jeu."
 
+msgid ""
+"The character chain stopped: its character was called away, or a player took its game."
+msgstr ""
+"La chaîne de personnages s'est arrêtée : son personnage a été rappelé, ou un joueur a pris son jeu."
+
 msgid "The character chain stopped: its game isn't running any more."
 msgstr "La chaîne de personnages s'est arrêtée : son jeu ne tourne plus."
 
@@ -6272,9 +6277,9 @@ msgstr ""
 "Ce rapport a été lu par {who}. Pour le publier, scannez d'abord avec ce personnage."
 
 msgid ""
-"This route doesn't count what is in your bag (stones, Arnebia) or your class's teleport skill. Rides that need a higher level than your last character sheet shows are left out, as on the trip; a ride the game turns you away from is only found out on the trip."
+"This route doesn't count what is in your bag (stones, Arnebia) or your class's teleport skill. Rides that need a higher level than your last character sheet shows are left out, as on the trip, when that sheet is recent; a ride the game turns you away from is only found out on the trip."
 msgstr ""
-"Cet itinéraire ne tient pas compte du contenu de votre sac (pierres, Arnebia) ni du sort de téléportation de votre classe. Les trajets qui demandent un niveau plus élevé que celui de votre dernière fiche de personnage sont exclus, comme pendant le trajet ; un trajet que le jeu vous refuse n'est découvert que pendant le trajet."
+"Cet itinéraire ne compte pas ce que contient votre sac (pierres, Arnebia) ni la compétence de téléportation de votre classe. Les trajets qui demandent un niveau plus haut que celui de votre dernière fiche de personnage sont écartés, comme pendant le voyage, quand cette fiche est récente ; un trajet que le jeu vous refuse n'est découvert que pendant le voyage."
 
 msgid "This run (or the last one)"
 msgstr "Cette partie (ou la dernière)"
@@ -13217,6 +13222,11 @@ msgstr "{w} sur {h} cases, {n} sorties."
 #~ "This route doesn't count what is in your bag (stones, Arnebia) or your class's teleport skill."
 #~ msgstr ""
 #~ "Cet itinéraire ne tient pas compte du contenu de votre sac (pierres, Arnebia) ni du sort de téléportation de votre classe."
+
+#~ msgid ""
+#~ "This route doesn't count what is in your bag (stones, Arnebia) or your class's teleport skill. Rides that need a higher level than your last character sheet shows are left out, as on the trip; a ride the game turns you away from is only found out on the trip."
+#~ msgstr ""
+#~ "Cet itinéraire ne tient pas compte du contenu de votre sac (pierres, Arnebia) ni du sort de téléportation de votre classe. Les trajets qui demandent un niveau plus élevé que celui de votre dernière fiche de personnage sont exclus, comme pendant le trajet ; un trajet que le jeu vous refuse n'est découvert que pendant le trajet."
 
 #~ msgid "Time used: {used}, {kills} kills, {deaths} deaths"
 #~ msgstr "Temps passé : {used}, {kills} kills, {deaths} morts"

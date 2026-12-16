@@ -149,9 +149,10 @@
   game, and a typed key follows the game again once the game has the same key.
 - Importing character settings accepts only a character-settings file (an export or a saved profile): the
   application's settings or a plan used to be taken in and reset the character. A plain JSON file made by hand
-  with only a few settings (say, the HP potion and the bag rules) is refused too, and the message says why: an
-  import replaces the whole profile, so the others would go back to their defaults. To share a few settings, share
-  the whole saved profile or an export.
+  is taken only when it holds the character's identity, its attack keys or its PK mode; one with only a few
+  settings (say, the HP potion and the bag rules) is refused, and the message says why: an import replaces the
+  whole profile, so the others would go back to their defaults. To share a few settings, share the whole saved
+  profile or an export.
 - Importing one character into another no longer carries the source's daily Autopilot schedule or its internal
   identity: the schedule could be taken over or deleted, and an old name-only profile could be listed twice. A
   schedule that belongs to another character is left alone by the Autopilot window.

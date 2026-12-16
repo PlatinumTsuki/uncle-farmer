@@ -5671,6 +5671,10 @@ msgstr ""
 msgid "The character chain stopped: another bot is running in its game."
 msgstr ""
 
+msgid ""
+"The character chain stopped: its character was called away, or a player took its game."
+msgstr ""
+
 msgid "The character chain stopped: its game isn't running any more."
 msgstr ""
 
@@ -6095,7 +6099,7 @@ msgid ""
 msgstr ""
 
 msgid ""
-"This route doesn't count what is in your bag (stones, Arnebia) or your class's teleport skill. Rides that need a higher level than your last character sheet shows are left out, as on the trip; a ride the game turns you away from is only found out on the trip."
+"This route doesn't count what is in your bag (stones, Arnebia) or your class's teleport skill. Rides that need a higher level than your last character sheet shows are left out, as on the trip, when that sheet is recent; a ride the game turns you away from is only found out on the trip."
 msgstr ""
 
 msgid "This run (or the last one)"

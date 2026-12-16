@@ -267,7 +267,9 @@ class ChainMixin(FrameParts):
             what = "next"
         st.phase = ""
         if what == "stop":
-            self.cancel_chain()
+            # Stop pressed: the player's own answer. Called away, or another player in the game: by itself
+            self.cancel_chain(None if run.stop_event.is_set() else
+                              _("The character chain stopped: its character was called away, or a player took its game."))
         elif what == "over":
             self.chain_over(_("The character chain is over: the day's farming is over."))
         elif what == "wait":

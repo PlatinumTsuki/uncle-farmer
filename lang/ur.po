@@ -5776,6 +5776,11 @@ msgstr "Kirdaaron ki chain ruk gayi."
 msgid "The character chain stopped: another bot is running in its game."
 msgstr "Kirdaaron ki chain ruk gayi: us ke game mein koi aur bot chal raha hai."
 
+msgid ""
+"The character chain stopped: its character was called away, or a player took its game."
+msgstr ""
+"Character chain ruk gayi: us ke character ko bula liya gaya, ya kisi player ne us ka game le liya."
+
 msgid "The character chain stopped: its game isn't running any more."
 msgstr "Kirdaaron ki chain ruk gayi: us ka game ab nahin chal raha."
 
@@ -6219,9 +6224,9 @@ msgstr ""
 "Ye report {who} ne padhi thi. Publish karne ke liye pehle is character se scan karein."
 
 msgid ""
-"This route doesn't count what is in your bag (stones, Arnebia) or your class's teleport skill. Rides that need a higher level than your last character sheet shows are left out, as on the trip; a ride the game turns you away from is only found out on the trip."
+"This route doesn't count what is in your bag (stones, Arnebia) or your class's teleport skill. Rides that need a higher level than your last character sheet shows are left out, as on the trip, when that sheet is recent; a ride the game turns you away from is only found out on the trip."
 msgstr ""
-"Yeh route aap ke bag (stones, Arnebia) ya aap ki class ke teleport skill ko shumar nahin karta. Jin rides ke liye aap ke last character sheet se zyada level chahiye woh route se bahar rakhi jati hain, jaise safar mein; jis ride se game aap ko wapas bhej de, woh sirf safar ke dauran maloom hota hai."
+"Is route mein aap ke bag ki cheezein (stones, Arnebia) aur aap ki class ki teleport skill shamil nahi hain. Jin rides ke liye aap ki aakhri character sheet se zyada level chahiye woh nikaal di jati hain, jaise safar mein, jab woh sheet taza ho; jis ride se game aap ko wapas kar de woh sirf safar mein pata chalti hai."
 
 msgid "This run (or the last one)"
 msgstr "Yeh run (ya pichla)"
@@ -13140,6 +13145,11 @@ msgstr "{w} bar {h} tiles, {n} exits."
 #~ "This route doesn't count what is in your bag (stones, Arnebia) or your class's teleport skill."
 #~ msgstr ""
 #~ "Yeh route aap ke bag (stones, Arnebia) ya aap ki class ke teleport skill ko shumar nahin karta."
+
+#~ msgid ""
+#~ "This route doesn't count what is in your bag (stones, Arnebia) or your class's teleport skill. Rides that need a higher level than your last character sheet shows are left out, as on the trip; a ride the game turns you away from is only found out on the trip."
+#~ msgstr ""
+#~ "Yeh route aap ke bag (stones, Arnebia) ya aap ki class ke teleport skill ko shumar nahin karta. Jin rides ke liye aap ke last character sheet se zyada level chahiye woh route se bahar rakhi jati hain, jaise safar mein; jis ride se game aap ko wapas bhej de, woh sirf safar ke dauran maloom hota hai."
 
 #~ msgid "Time used: {used}, {kills} kills, {deaths} deaths"
 #~ msgstr "Laga waqt: {used}, {kills} kills, {deaths} maut"
