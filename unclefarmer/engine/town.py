@@ -25,6 +25,7 @@ from ..clock import clock_for
 from ..i18n import _
 from . import bagrules, menus, teleskill
 from .bot import CONFIRM, Bot, Stopped
+from .botparts.base import potion_kind
 from .botparts.travel import rides_free, ways_out
 from .transactions import InventoryTransaction
 
@@ -1096,6 +1097,15 @@ def possible(b: Bot, r: dict[str, Any], why: list[str], *, retry: bool = False) 
     else:
         why.append(_("the storehouse has no {item} and there is no arnebia to buy it", item=r["item"]))
     return False
+
+
+def brings_potions(b: Bot, kind: str) -> bool:
+    """Whether restocking can still bring potions of that kind ("hp", "mp"): a ticked row that
+    refills (not "just tell me"), set to be triggered, and one a trip could get something for."""
+    rules: list[dict[str, Any]] = b.p.get("restock") or []
+    return any(potion_kind(str(r.get("item") or "")) == kind and r.get("on", True)
+               and bagrules.supply_rule(r) != "tell" and int(r.get("min") or 0) > 0
+               and int(r.get("stock") or 0) > 0 and possible(b, r, []) for r in rules)
 
 
 def restock_town(b: Bot, todo: Sequence[Need], *, back_to: Place | None = None) -> int | None:

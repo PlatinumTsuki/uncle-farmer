@@ -8974,6 +8974,9 @@ msgstr "bag mein koi {card} nahi - experience card ke baghair farming jaari"
 msgid "no {item} in the storehouse"
 msgstr "storehouse mein koi {item} nahi"
 
+msgid "no {item} left - drinking {other} instead"
+msgstr "{item} khatam - is ki jagah {other} pi rahe hain"
+
 msgid "no {kind} Enhance Crystal Shards to make crystals from"
 msgstr "{kind} Enhance Crystal Shards nahi hain jin se crystals banayein"
 
@@ -9207,6 +9210,9 @@ msgid ""
 "nothing in the bag is on the throw-away list (or only what its rules keep)"
 msgstr ""
 "baste mein kuch bhi phenkne wali list par nahi (ya sirf woh jo us ke qaide rakhte hain)"
+
+msgid "nothing is left on key {key} - drinking {other} instead"
+msgstr "key {key} par kuch nahi bacha - is ki jagah {other} pi rahe hain"
 
 msgid "nothing is ticked to buy"
 msgstr "khareedne ke liye kisi par nishan nahi"

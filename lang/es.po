@@ -8854,6 +8854,9 @@ msgstr "no hay {card} en la bolsa: sigo farmeando sin tarjeta de experiencia"
 msgid "no {item} in the storehouse"
 msgstr "no hay {item} en el almacén"
 
+msgid "no {item} left - drinking {other} instead"
+msgstr ""
+
 msgid "no {kind} Enhance Crystal Shards to make crystals from"
 msgstr ""
 "no hay fragmentos de cristal de mejora de {kind} con los que hacer cristales"
@@ -9084,6 +9087,9 @@ msgid ""
 "nothing in the bag is on the throw-away list (or only what its rules keep)"
 msgstr ""
 "nada de la bolsa está en la lista de objetos a tirar (o solo lo que sus reglas conservan)"
+
+msgid "nothing is left on key {key} - drinking {other} instead"
+msgstr ""
 
 msgid "nothing is ticked to buy"
 msgstr ""

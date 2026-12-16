@@ -11,11 +11,18 @@ from typing import Any
 from ... import jsonio
 from ...i18n import _
 from .. import bagrules, gearthrow
-from .base import (CONFIRM, Stopped, agent_strike)
+from .base import (CONFIRM, Stopped, agent_strike, potion_kind)
 from .parts import as_bot, Parts
 
 DIRECT_DISCARD_AGENT = 57
 BAG_SETTLE = 3.0      # seconds the load may take to drop on the sheet after an on-map throw
+
+
+def names_item(want: str, name: str) -> bool:
+    """Whether the bag row `name` is what part of a name `want` (both lower case) asks for. Ours and
+    the pet's potions are not: "large red potion" is also in "pet large red potion"."""
+    kind = potion_kind(want)
+    return want in name and (kind is None or potion_kind(name) == kind)
 
 
 class BagMixin(Parts):
@@ -88,7 +95,7 @@ class BagMixin(Parts):
         rows: list[dict[str, Any]] = got if jsonio.is_array(got) else []
         want = name.strip().lower()
         named = [r for r in rows if r.get("count") and (r.get("name") or "").strip().lower() == want]
-        named = named or [r for r in rows if r.get("count") and want in (r.get("name") or "").strip().lower()]
+        named = named or [r for r in rows if r.get("count") and names_item(want, (r.get("name") or "").strip().lower())]
         if not named:
             self.log(_("there's no {item} in the bag", item=name), speak=True)
             return False
@@ -210,7 +217,7 @@ class BagMixin(Parts):
             if item_type is not None:
                 return [i for i, row in enumerate(rows) if row.get("type") == item_type]
             names = [(r.get("name") or "").strip().lower() for r in rows]
-            return [i for i, n in enumerate(names) if n == want] or [i for i, n in enumerate(names) if want in n]
+            return [i for i, n in enumerate(names) if n == want] or [i for i, n in enumerate(names) if names_item(want, n)]
 
         if not targets_in(rows):
             self.log(_("there's no {item} in the bag", item=name), speak=True)

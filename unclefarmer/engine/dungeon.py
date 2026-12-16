@@ -183,13 +183,17 @@ def script(cfg: dict[str, Any]) -> str:
 
 def supply_item(b: Bot, kind: str, cfg: dict[str, Any]) -> str | None:
     """The item a supply row stands for: the player's choice, else the pet food the profile names
-    (a Pet Rice Roll), else the potion the character drinks (on a hotkey, else the strongest in the
-    bag); None when there is none to go by."""
+    (a Pet Rice Roll), else the potion the profile names, run out or not (b.potion would give the
+    one drunk in its place), else the one the character drinks (on a hotkey, else the strongest in
+    the bag); None when there is none to go by."""
     item = (cfg["supplies"][kind].get("item") or "").strip()
     if item:
         return item
     if kind == "pet_food":
         return (b.p.get("pet_food") or "Pet Rice Roll").strip()
+    named = str(b.p.get(kind + "_potion") or "").strip()
+    if named and named.lower() != "auto":
+        return named
     return b.potion(kind)[1]
 
 

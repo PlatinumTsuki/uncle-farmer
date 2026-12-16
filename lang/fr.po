@@ -9039,6 +9039,9 @@ msgstr "pas de {card} dans le sac - le farming continue sans carte d'expérience
 msgid "no {item} in the storehouse"
 msgstr "pas de {item} au Storehouse"
 
+msgid "no {item} left - drinking {other} instead"
+msgstr "plus de {item} - {other} est bu à la place"
+
 msgid "no {kind} Enhance Crystal Shards to make crystals from"
 msgstr "aucun {kind} Enhance Crystal Shard pour fabriquer des cristaux"
 
@@ -9274,6 +9277,9 @@ msgid ""
 "nothing in the bag is on the throw-away list (or only what its rules keep)"
 msgstr ""
 "rien dans le sac n'est sur la liste à jeter (ou seulement ce que ses règles gardent)"
+
+msgid "nothing is left on key {key} - drinking {other} instead"
+msgstr "plus rien sur la touche {key} - {other} est bu à la place"
 
 msgid "nothing is ticked to buy"
 msgstr "rien n'est coché pour l'achat"

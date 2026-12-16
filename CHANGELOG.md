@@ -8,6 +8,16 @@
   as a failed step, and farming went on past the game's reset. The run now ends there.
 - A private "home" or "come" received during such a step is no longer lost either.
 
+**Potions: a chosen potion that runs out is stood in for**
+
+- A red or blue potion chosen by name, once used up, left the character drinking nothing, and the run
+  did not stop while another potion of that colour was in the bag. The best other one of its kind is now
+  drunk (said once), and the run stops only when none of that colour is left. The same holds for a key
+  typed in an old profile that has nothing left on it.
+- A ticked or unticked supply row naming a potion switched off **Stop when the potions run out** for that
+  colour. Only a row that can still bring potions on this run (not in a dungeon, not when following)
+  holds the stop back now.
+
 **Ends that did too much**
 
 - Secret room: a character the game gives an id is read where its shares are written. It no longer

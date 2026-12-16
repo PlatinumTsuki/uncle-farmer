@@ -8788,6 +8788,9 @@ msgstr "çantada {card} yok - deneyim kartı olmadan farma devam"
 msgid "no {item} in the storehouse"
 msgstr "depoda {item} yok"
 
+msgid "no {item} left - drinking {other} instead"
+msgstr ""
+
 msgid "no {kind} Enhance Crystal Shards to make crystals from"
 msgstr "kristal yapmak için {kind} Geliştirme Kristali Parçası yok"
 
@@ -9009,6 +9012,9 @@ msgid ""
 "nothing in the bag is on the throw-away list (or only what its rules keep)"
 msgstr ""
 "çantadaki hiçbir şey atılacaklar listesinde değil (ya da yalnızca kurallarının sakladıkları var)"
+
+msgid "nothing is left on key {key} - drinking {other} instead"
+msgstr ""
 
 msgid "nothing is ticked to buy"
 msgstr ""

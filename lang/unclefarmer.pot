@@ -8537,6 +8537,9 @@ msgstr ""
 msgid "no {item} in the storehouse"
 msgstr ""
 
+msgid "no {item} left - drinking {other} instead"
+msgstr ""
+
 msgid "no {kind} Enhance Crystal Shards to make crystals from"
 msgstr ""
 
@@ -8750,6 +8753,9 @@ msgstr ""
 
 msgid ""
 "nothing in the bag is on the throw-away list (or only what its rules keep)"
+msgstr ""
+
+msgid "nothing is left on key {key} - drinking {other} instead"
 msgstr ""
 
 msgid "nothing is ticked to buy"

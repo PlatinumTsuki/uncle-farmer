@@ -327,9 +327,12 @@ def test_watch_potions_stops_a_follower_that_fights(clock: Clock, role: str, sto
 
 
 def test_watch_potions_leaves_restocked_potions_alone(clock: Clock) -> None:
-    h = H({"restock": [{"item": "Large Red Potion"}]})
+    h = H({"restock": [{"item": "Large Red Potion", "min": 30, "stock": 200, "source": "buy"}]})
+    h.bag_rows = lambda: [{"name": "Arnebia", "count": 5000}]  # type: ignore[attr-defined]
     h.potion_slots = (0.0, {}, {}, {"large red potion": 0})
     h._potions_had["hp"] = True
+    h.watch_potions(clock.now)
+    clock.advance(4)
     h.watch_potions(clock.now)
     assert h._potions_stopped is False
 
