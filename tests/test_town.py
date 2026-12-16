@@ -44,6 +44,9 @@ class Link:
 
 
 class TownBot:
+    def day_gate(self) -> None:
+        pass                            # no daily stop passed over
+
     def __init__(self, bag: list[dict[str, Any]] | None = None, clock: Clock | None = None,
                  profile: dict[str, Any] | None = None) -> None:
         self.link = Link()

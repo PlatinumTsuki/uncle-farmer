@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**The daily stop is no longer lost**
+
+- A stop time that came during a trip, a sale, the secret room or a Before farming step was noted
+  as a failed step, and farming went on past the game's reset. The run now ends there.
+- A private "home" or "come" received during such a step is no longer lost either.
+
 **Bag and supplies: Keep is saved**
 
 - An item put in Keep was forgotten on Save, and a sale to a collection buyer (fish, ore, herbs) then

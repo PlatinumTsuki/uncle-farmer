@@ -50,6 +50,9 @@ class Farm(FarmingMixin):
 
     spawns = False          # what spawns_at answers (static on the real Bot); a test patches it
 
+    def day_gate(self) -> None:
+        pass                            # no daily stop passed over
+
     def __init__(self, profile: dict[str, Any] | None=None, modes: dict[str, int] | dict[str, Any] | None=None) -> None:
         self.link = Link(modes)
         self.a = self.link

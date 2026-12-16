@@ -864,9 +864,9 @@ class WalkingMixin(Parts):
                         return True
                 except (Respawned, GameLost, WrongCharacter):
                     raise           # the game gone or another character in it: not a way out that failed
-                except Stopped:
-                    if self.stop_event.is_set():
-                        raise           # the player pressed Stop
+                except Stopped as e:
+                    if self.stop_event.is_set() or e.final:
+                        raise           # Stop, or a rule that ends the run (it may not come again)
                     # this way out failed (no route, a key refused...): try the next one
             return False
         finally:

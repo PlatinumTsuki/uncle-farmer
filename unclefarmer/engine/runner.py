@@ -129,6 +129,7 @@ class Run(threading.Thread):
         standing there. Fight back and drink until nothing attacks, then end somewhere safe as a
         finished run does (finish=False: stay where we are, e.g. beside the player who called us).
         Pressing Stop (or losing the game) ends this at once."""
+        self._farming_over(bot)     # the daily stop must not cut the way to safety short
         for _round in range(2):
             try:
                 bot.defend()
@@ -222,6 +223,8 @@ class Run(threading.Thread):
             reason = self._crashed(e)
         finally:
             self._paused_game_lost()
+            if self.bot is not None:
+                self._farming_over(self.bot)
             try:
                 try:
                     self._after_farming()
@@ -814,7 +817,7 @@ class Run(threading.Thread):
         try:
             medals.put_back(bot)
         except Stopped as e:
-            if getattr(e, "final", False):
+            if getattr(e, "final", False) and not (getattr(e, "asked", False) or getattr(e, "stay", False)):
                 raise
             self.log(_("the usual medals weren't put back: {err}", err=e))
         except Exception as e:
@@ -837,7 +840,7 @@ class Run(threading.Thread):
         try:
             talents.put_back(bot)
         except Stopped as e:
-            if getattr(e, "final", False):
+            if getattr(e, "final", False) and not (getattr(e, "asked", False) or getattr(e, "stay", False)):
                 raise
             self.log(_("the usual talents weren't put back: {err}", err=e))
         except Respawned:
@@ -864,6 +867,7 @@ class Run(threading.Thread):
         bot = self.bot
         if bot is None:
             return
+        bot.day_gate()                  # one passed over on the way here still counts
         day_end, blocked = daily.plan(settings.load_app())
         if blocked:
             raise Stopped(_("the day's farming is over - the drop time resets at {reset}; start again "
@@ -892,12 +896,19 @@ class Run(threading.Thread):
             # character (seen: the shard sale set off while the player respawned by hand)
             self.log(_("still dead - the after-farming list is left out"), speak=True)
             return
-        # the daily stop stays in force: only the waits between steps run past it (run_stage), and
-        # a step that farms is held to the day's window (farming_window)
+        # the farming is over, so the daily stop cuts no step short; a step that farms is held to
+        # the day's window all the same (farming_window arms it again)
         try:
             triggers.run_stage(bot, "after", self.log, self.stop_event.is_set, self.farming_window)
         finally:
+            self._farming_over(bot)
             self._off_again(bot)
+
+    @staticmethod
+    def _farming_over(bot: Bot) -> None:
+        """The run is ending: the daily stop, there to stop the farming, has nothing left to stop."""
+        bot.daily_done = True
+        bot.day_pending = False
 
     def _off_again(self, bot: Bot) -> None:
         """The run's end got off the beast (and put the pet away when asked) before the list, and

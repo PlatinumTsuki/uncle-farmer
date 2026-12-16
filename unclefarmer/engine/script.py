@@ -1260,10 +1260,15 @@ class Runner:
             return
         self.bot.log(_("running on_stop"))
         self.bot.watches = []
+        # its lines run past the daily stop; put back after them: this may be a Before farming step's
+        # script, and farming comes after it
+        pending, self.bot.day_pending = self.bot.day_pending, False
         try:
             self.block(self.on_stop)
         except (_End, _Break):
             pass
+        finally:
+            self.bot.day_pending = self.bot.day_pending or pending
 
     def block(self, nodes: list[Node]) -> None:
         saved = self.ahead.pop(0) if self.ahead else None
@@ -1291,6 +1296,7 @@ class Runner:
             self.trail.pop()
 
     def _line(self, node: Node) -> None:
+        self.bot.day_gate()
         self.bot.check()
         deaths = 0
         while True:

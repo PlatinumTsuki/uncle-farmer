@@ -75,6 +75,17 @@ class Stopped(Exception):
         self.final = final
 
 
+class DayOver(Stopped):
+    """The daily stop (engine/daily.py): farming is over for the day. final, so a task that passes
+    over a failed part ends too; a failure it isn't, so what was being made is still tidied up, and
+    in a Triggers list the steps that farm nothing still run. check() raises it once, for the
+    cleaning up on the way out to work; should something pass over it all the same, the bot raises it
+    again before farming goes on (day_gate)."""
+
+    def __init__(self, *args: object) -> None:
+        super().__init__(*args, final=True)
+
+
 class NoWay(Stopped):
     """No way there that the bot knows: a map it can't plan its way to (a dungeon entered through
     an NPC), or no walk across this map. A run stops on it like any Stopped; following catches it

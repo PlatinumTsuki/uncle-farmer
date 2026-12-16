@@ -17,7 +17,7 @@ from ... import gamemem, jsonio
 from ...errors import carry_on
 from ...i18n import _
 from .. import takeback
-from .base import (STOPPING, GameBroken, GameLost, PausedUnread, Stopped, WrongCharacter)
+from .base import (STOPPING, DayOver, GameBroken, GameLost, PausedUnread, Stopped, WrongCharacter)
 from ...clock import Flag, StopFlag
 from ...link import GameLink
 from .parts import as_bot, Parts
@@ -93,6 +93,19 @@ class ReadingMixin(Parts):
     _snap_map_id: int | None = None
     notes_map: int | None = None      # the map the notes about monster ids were made on (snap)
 
+    day_pending: bool = False    # the daily stop was raised and the run's ending hasn't begun
+
+    def _day_over(self) -> DayOver:
+        return DayOver(_("it's {time} - the day's farming is over (the drop time resets at {reset})",
+                         time=time.strftime("%H:%M"), reset=self.daily_reset))
+
+    def day_gate(self) -> None:
+        """Before farming goes on: the daily stop again, when something passed over it (a reading
+        that must never stop a run, a pause) - it must not be lost, or the farm crosses the drop
+        time's reset. Not in a dungeon, which spends none."""
+        if self.day_pending and not getattr(self, "in_instance", False) and not self._stop.is_set():
+            raise self._day_over()              # (Stop keeps its own words: check says them)
+
     def check(self) -> None:
         if self._stop.is_set():
             raise Stopped(_("stopped by you"), final=True)
@@ -103,8 +116,8 @@ class ReadingMixin(Parts):
             # (defend, then the plan's end place) without this firing again. Not inside a
             # dungeon: it spends no drop time, and the stop comes once the game moves us out.
             self.daily_done = True
-            raise Stopped(_("it's {time} - the day's farming is over (the drop time resets at {reset})",
-                            time=time.strftime("%H:%M"), reset=self.daily_reset))
+            self.day_pending = True
+            raise self._day_over()
         self._check_server()
         if self._pause.is_set():
             walking = set(self.held)

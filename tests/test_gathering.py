@@ -75,6 +75,9 @@ Page: TypeAlias = "list[Entry] | Callable[[Game], list[Entry]]"
 class Game:
     """What gathering and selling use of the Bot, with a game that gathers once started."""
 
+    def day_gate(self) -> None:
+        pass                            # no daily stop passed over
+
     def __init__(self, map_id: int=1561, vitality: int=20, catches_on: bool=True) -> None:
         self.clock = Clock()
         self.p: dict[str, Any] = {"use_key": "rctrl", "bag_full_at": 100, "gem_keep_arnebia": 20000}

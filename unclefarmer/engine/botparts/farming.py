@@ -284,6 +284,7 @@ class FarmingMixin(Parts):
         loop_i = None
         while not done():
             try:
+                self.day_gate()
                 self.timing_report()
                 last_supply_check = self._restock_check(map_id, last_supply_check)
                 if self.map_id() != map_id and self._off_map(map_id):

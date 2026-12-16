@@ -133,6 +133,7 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         self.daily_stop_at = 0.0          # epoch seconds: the run ends then, whatever it is doing
         self.daily_reset = ""             # the game's day reset, "HH:MM" on this computer's clock
         self.daily_done = False
+        self.day_pending = False
         self.end_place = ("start",)       # where any end of the run goes: script end_at / the plan
         self.walk_left = None             # steps still to walk on this map, on a trip (None: not known)
         self.walk_target = None           # (map, cell) of the walk under way, for walk_left

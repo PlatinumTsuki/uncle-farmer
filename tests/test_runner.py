@@ -78,6 +78,9 @@ def saved_login_profile(character: str) -> dict[str, Any]:
 
 
 class FakeBot:
+    def day_gate(self) -> None:
+        pass                            # no daily stop passed over
+
     def __init__(self, link: FakeLink, profile: dict[str, Any], log: Callable[..., Any], stop_event: Event, clock: Clock | None=None) -> None:
         self.a = link
         self.p = profile

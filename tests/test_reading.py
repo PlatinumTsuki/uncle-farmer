@@ -225,10 +225,10 @@ def test_check_daily_stop_fires_once(clock: Clock) -> None:
     b.daily_reset = "04:00"
     with pytest.raises(Stopped) as e:
         b.check()
-    assert e.value.final is False
+    assert e.value.final is True                 # no task may pass over it and go on
     assert "the day's farming is over" in str(e.value)
     assert "04:00" in str(e.value)
-    assert b.daily_done is True
+    assert b.daily_done is True and b.day_pending is True
     assert b.check() is None                    # once, then the ending runs
 
 

@@ -16,6 +16,9 @@ from unclefarmer.engine.combat import SkillBook
 
 
 class Game:
+    def day_gate(self) -> None:
+        pass                            # no daily stop passed over
+
     def __init__(self, clock: Clock, folder: Path) -> None:
         self.a = self
         self.clock = clock

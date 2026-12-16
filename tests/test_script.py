@@ -36,6 +36,11 @@ class FakeLink:
 class FakeBot:
     """Everything the script Runner touches, recording what it is asked to do."""
 
+    day_pending = False
+
+    def day_gate(self) -> None:
+        pass                            # no daily stop passed over
+
     def __init__(self, bag: object = None, map_: dict[str, Any] | None = None, kills: int = 0, minutes: float = 0.0,
                  targets: list[Any] | None = None, tally: object = None, mps: tuple[float, float] | None = None) -> None:
         self.a = FakeLink(bag, map_)

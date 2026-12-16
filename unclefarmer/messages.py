@@ -644,6 +644,7 @@ class Messenger(threading.Thread):
                 b.end_place = ("place", place[0], [place[1], place[2]])
                 done = Stopped(_("going back to where farming started, as {name} asked", name=name))
                 done.asked = True          # asked for: not the end of farming (no closing the game)
+                done.final = True          # asked once: no task may pass over it and go on
                 raise done
             return self.chore(back, _("Going back to where farming started."), to, name)
         place = None if run else self.farm_start()
@@ -661,6 +662,7 @@ class Messenger(threading.Thread):
             if ok and b is not self.idle_bot_ref:
                 done = Stopped(_("went home as {name} asked", name=name))
                 done.asked = True
+                done.final = True
                 raise done
         return self.chore(job, _("Going home."), to, name)
 
@@ -678,6 +680,7 @@ class Messenger(threading.Thread):
             closer(bot)
             done = Stopped(_("went to {name} as they asked", name=name))
             done.stay = True              # the run ends beside them, not at its end place
+            done.final = True             # asked once: no task may pass over it and go on
             raise done
 
         def tell(text: str):

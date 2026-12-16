@@ -31,7 +31,7 @@ from ..errors import carry_on
 from ..i18n import N_, _
 from ..link import AgentError
 from . import activities, keyboard, town
-from .botparts.base import GameBroken, Stopped, WrongCharacter
+from .botparts.base import DayOver, GameBroken, Stopped, WrongCharacter
 
 if TYPE_CHECKING:
     from .bot import Bot
@@ -289,6 +289,18 @@ def _hours(seconds: float) -> str:
     return "%d h %02d min" % (minutes // 60, minutes % 60) if minutes >= 60 else "%d min" % minutes
 
 
+def _ends_stage(b: Bot, e: Stopped, stage: str, stopped: Callable[[], bool]) -> bool:
+    """Does this stop end the whole list? Stop, and a final one. But the daily stop, outside the
+    Before farming list, ends only the step it cut: those that farm nothing still run
+    (farming_window holds back one that farms)."""
+    day_over = isinstance(e, DayOver) and stage != "before"
+    if stopped() or (getattr(e, "final", False) and not day_over):
+        return True
+    if day_over:
+        b.day_pending = False
+    return False
+
+
 def run_stage(b: Bot, stage: str, log: Callable[..., None], stopped: Callable[[], bool],
               farming_window: Callable[[], None] | None = None) -> list[tuple[str, bool]]:
     """Execute enabled steps in saved order, returning [(action, finished)] for attempted actions.
@@ -318,7 +330,7 @@ def run_stage(b: Bot, stage: str, log: Callable[..., None], stopped: Callable[[]
             break
         except Stopped as e:
             done.append((job, False))
-            if stopped() or getattr(e, "final", False):
+            if _ends_stage(b, e, stage, stopped):
                 if stage == "before":
                     raise
                 break
