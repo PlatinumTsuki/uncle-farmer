@@ -339,8 +339,15 @@ by itself, as for a schedule. Then its plan or its day runs.
 - **A run that fails** (an error, an account the game doesn't have): the character isn't marked, and the
   chain goes on. After two failures it is left out of this chain.
 - **A game lost** during a run is opened again and the run carried on, as always; the chain waits for it.
-- **A character done with more than 10 minutes of drop time left** (its plan ended early) is done again
-  once all the others are, at most twice a day.
+- **A character done with more than 10 minutes of drop time left** (its plan ended early: its own time or
+  kill limit) is done again once all the others are, at most twice a day. A character stopped for
+  safety (too many deaths, out of potions, broken gear) is done for the day, whatever drop time it has
+  left: it isn't sent back to the place that went wrong.
+- **A character stopped so you can take over** (**When HP stays low**, **Stop so I can take over**): it stays
+  where it is and the chain ends there, so the game is yours.
+- **A schedule that falls between two characters of the chain** (or between the two halves of an arnebia
+  transfer) waits, like one that falls while a run goes, up to 15 minutes. **Stop every bot** also drops
+  the schedules that are waiting.
 
 **At the end of the chain**: stay logged in on the last character, or close the game. The setting
 **After farming stops automatically** (close the game, shut down) doesn't apply between characters of
@@ -362,7 +369,7 @@ The game also says it in the chat: the announcement an hour before, "The server 
 
 Once the server is away, announced or not, the bot says so and waits for it in the same game: a try every 10 seconds for five minutes, every minute up to half an hour, then every five minutes, for six hours at most and never past the end of the farming day. "the server is back after 12 minutes: going on" means the run carries on where it was. A server that crashed may leave your character in a world where nothing works: no hit lands, no NPC answers. When the server has answered nothing for about a minute and a half (three and a half in a dungeon), the bot logs out with the setting menu's Switch account and waits in the same way. Don't press Log in again and again meanwhile: the game hangs while it looks for the server, and keeps every key for afterwards. The wait isn't counted in the run's results, but a farm's own time limit goes on. Stop and Pause work as usual meanwhile.
 
-**When Uncle Farmer itself stopped under a run** (you closed it, an update restarted it, or the computer restarted), the next time it starts it shows the runs that didn't finish. They carry on where they were after 10 seconds; press **Carry on now** to start them at once, or **Don't carry on** (Escape) to forget them. A game is opened and logged in to when the character isn't in one, as a schedule does.
+**When Uncle Farmer itself stopped under a run** (you closed it, an update restarted it, or the computer restarted), the next time it starts it shows the runs that didn't finish. They carry on where they were after 10 seconds; press **Carry on now** to start them at once, or **Don't carry on** (Escape) to forget them. A game is opened and logged in to when the character isn't in one, as a schedule does. A run that was cut off while its After farming list was under way carries on with the steps that were left, without farming again; and "back to start" still means where the run first started, not where it was carried on. The same goes for a game lost during that list: it is opened again like any lost game.
 
 A run is carried on only the same day of the game, and only with the same plan or script: one you edited since starts from its beginning. Lines such as `stop_when` and `keep_drop` count again on the way, so a time limit still counts the minutes already farmed. A run you stopped with **Stop**, one that finished, or one that ended on an error is never carried on.
 
@@ -376,13 +383,13 @@ The **Farming day** tab also lets you choose what Uncle Farmer should do after f
 
 This applies when a run ends because of the daily stopping time, the plan's time limit, exhausted drop time, a full bag, or the last death allowed.
 
-It does not apply when you press **Stop** yourself. It also does not apply to runs that did not involve farming, such as Gem Maker, Equipment Enhancer, Walk to, `come`, or `follow`.
+It does not apply when you press **Stop** yourself, nor to the stop that leaves the character for you to take over (when HP stays low). It also does not apply to runs that did not involve farming, such as Gem Maker, Equipment Enhancer, Walk to, `come`, or `follow`.
 
 You can choose one of three actions:
 
 - **Do nothing:** Leave the game running.
 - **Close the game:** Close the game after farming ends.
-- **Shut down the computer:** Wait until every running bot has finished and its game has closed, then shut down Windows.
+- **Shut down the computer:** Wait until every running bot has finished and its game has closed, then shut down Windows. It also waits for a character chain or an arnebia transfer that is between two runs, and for a lost game that is being opened again. **Stop** and **Stop every bot** cancel a shutdown that is waiting ("Shutdown cancelled."), and so does choosing another action in the settings meanwhile.
 
 When computer shutdown is selected, Uncle Farmer uses Windows' forced shutdown command:
 
@@ -571,7 +578,9 @@ skills did:
 
 - **Fight on** (the default): the bot keeps fighting. If the character dies, it comes back as the
   Death settings say.
-- **Stop so I can take over**: the run stops on the spot, for you to play.
+- **Stop so I can take over**: the run stops on the spot, for you to play. It doesn't go to its end place,
+  doesn't run the After farming list and never closes the game or shuts the computer down. In a character
+  chain it ends the chain.
 - **Go to town with the hearthstone, heal and come back (while farming)**: on the farming map, the
   bot drops the fight and uses the hearthstone. In town it waits until HP is back to 90% (three
   minutes at most, drinking potions as usual), looks at the restock rules, and goes back to farm.

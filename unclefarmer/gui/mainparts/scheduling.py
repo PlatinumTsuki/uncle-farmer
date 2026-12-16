@@ -17,6 +17,7 @@ from ...engine.runner import Run
 from ...i18n import _
 from ..schedules import SchedulesDialog
 from .base import FrameParts, profile_of
+from .runs import chain_owns, owner_note
 
 TICK_MS = 20_000          # how often the schedules are looked at
 
@@ -44,9 +45,11 @@ class SchedulingMixin(FrameParts):
             told = self.scheduler.tick(self.now(), self.start_scheduled)
         except OSError as e:          # the file couldn't be written: say so, try again next time
             self.say(_("Couldn't save the schedules: {err}", err=e))
+            self.shutdown_if_idle()   # (a file that stays unwritable must not keep the shutdown from coming)
             return
         for _s, line in told:
             self.say(line)
+        self.shutdown_if_idle()       # a shutdown that waited for a chain, a transfer or a reopened game
 
     def scheduled_items(self) -> list[tuple[str, str]]:
         return ([("plan", n) for n in plans.names()] + [("script", n) for n in plans.script_names()]
@@ -79,6 +82,8 @@ class SchedulingMixin(FrameParts):
         busy = self.runs.get(pid)
         if busy is not None:
             return schedule.WAIT, _("{who}'s game is busy with {what}", who=s["character"], what=busy.title)
+        if chain_owns(self, pid, target):       # between two runs of a chain or a transfer: the same wait
+            return schedule.WAIT, owner_note(self, pid)
         answer = self.start(pid, item, remote=True, profile=target,
                             schedule_mark=(s["id"], schedule.stamp(due))) or ""
         run = self.runs.get(pid)

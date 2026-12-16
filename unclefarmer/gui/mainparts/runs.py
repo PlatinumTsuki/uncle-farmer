@@ -7,7 +7,7 @@ from typing import Any
 
 import wx
 
-from ... import gameinstall, settings
+from ... import gameinstall, schedule, settings
 from ...engine import logout, plan as plans, triggers
 from ...engine.runner import Run
 from ...engine.script import check as check_script, login_target
@@ -88,7 +88,8 @@ def run_text_and_profile(item: Item, profile: str | None) -> tuple[str | None, s
 
 
 def chain_hook(frame: object, name: str, *args: Any) -> Any:
-    """A Run, Character chain method of the window (gui/mainparts/chain.py), or None without one."""
+    """A method of the window that a part may not have (the character chain's, the shutdown's...: a
+    stand-in window has none), called; None without one."""
     fn = getattr(frame, name, None)
     return fn(*args) if callable(fn) else None
 
@@ -508,19 +509,24 @@ class RunsMixin(FrameParts):
         which = self.selected_pid() if pid is None else pid
         run = self.runs.get(which) if which is not None else None
         if run:
+            chain_hook(self, "cancel_shutdown")
             self.say(_("Stopping"), run)
             run.stop()
         elif which is not None and chain_hook(self, "chain_active", which):
+            chain_hook(self, "cancel_shutdown")
             chain_hook(self, "cancel_chain")   # between two characters: no run to stop, the chain itself
         elif which is not None and chain_hook(self, "transfer_active", which):
+            chain_hook(self, "cancel_shutdown")
             chain_hook(self, "cancel_transfer")    # the arnebia transfer, between its two halves
 
     def stop_all(self) -> None:
         """Every bot, and every run waiting to carry on: a game the player closed by hand was
         opened again every minute and a half for five minutes, with no way to keep it closed."""
+        chain_hook(self, "cancel_shutdown")
         cancelled = self.cancel_carry_on()
         cancelled = bool(chain_hook(self, "cancel_chain")) or cancelled
         cancelled = bool(chain_hook(self, "cancel_transfer")) or cancelled
+        cancelled = bool(chain_hook(self, "cancel_waiting_schedules")) or cancelled
         if not self.runs:
             if not cancelled:
                 self.say(_("No bot is running."))
@@ -528,6 +534,22 @@ class RunsMixin(FrameParts):
         self.say(_("Stopping every bot"))
         for run in list(self.runs.values()):
             run.stop()
+
+    def cancel_waiting_schedules(self) -> bool:
+        """The scheduled occurrences waiting for a free game are skipped (stopped by you), not started
+        a moment after Stop every bot. True if there was one."""
+        scheduler: Any = getattr(self, "scheduler", None)
+        if scheduler is None:
+            return False
+        try:
+            gone = scheduler.cancel_waiting(self.now(), _("stopped by you"))
+        except OSError as e:          # kept in memory: the next tick writes it
+            self.say(_("Couldn't save the schedules: {err}", err=e))
+            return True
+        for s in gone:
+            self.say(_("{what} for {who}: {outcome} ({why})", what=schedule.item_of(s)[1], who=s["character"],
+                       outcome=_(schedule.OUTCOMES["skipped"]), why=_("stopped by you")))
+        return bool(gone)
 
     def tagged(self) -> bool:
         """With more than one game, every log line says which character it is about."""

@@ -12966,6 +12966,9 @@ msgstr "{skill} : {name}"
 msgid "{stage}, automatically: {job}"
 msgstr "{stage}, automatiquement : {job}"
 
+msgid "{stage}, carrying on: {job} was done before the interruption"
+msgstr "{stage}, reprise : {job} était déjà fait avant l'interruption"
+
 msgid "{stage}: done {ok}"
 msgstr "{stage} : fait {ok}"
 

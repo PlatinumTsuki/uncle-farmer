@@ -14,7 +14,7 @@ import datetime as dt
 import threading
 import time
 from collections.abc import Callable
-from typing import Any
+from typing import Any, cast
 
 from .. import applog, atlas, daily, gameinstall, phrases, scan, settings, stats, trust
 from ..clock import CLOCK, Clock, clock_for
@@ -112,6 +112,10 @@ class Run(threading.Thread):
         self.in_transfer = False         # a half of Tools, Arnebia transfer (no after-stop action of its own)
         self.transfer_job: object = None  # ... and which transfer's (gui/mainparts/transfer.py)
         self.drop_spare: float | None = None   # ... its drop time left past the kept time, at its end
+        self.safety_stop = False         # it ended on a Stopped that was no rule of its plan (deaths, potions, gear, HP...)
+        self.stage = ""                  # "after" once the After farming list is under way (kept with the run's place)
+        self.after_done: list[str] = []  # the After farming steps that are over, in order (kept with the place)
+        self.carried_in_after = False    # carried on from inside the After list: no farming, only what is left of it
         # how the run ended, for a character chain: "" (as the flags say), "done" (its drop time or level
         # rule kept it from farming: nothing more today), "day_over" (the daily stop), "called_away"
         # (come, home), "player" (another character came in, or the game went while paused)
@@ -202,6 +206,7 @@ class Run(threading.Thread):
             self.end_kind = "player"         # the player's own character came in: the game is theirs
             self.log(reason, speak=True)
         except Stopped as e:
+            self.safety_stop = not getattr(e, "plan_rule", False)
             self.end_kind = str(getattr(e, "chain_end", "") or "")
             held = bool(getattr(self.bot, "held_inside", False))     # waiting in a dungeon (dungeonhold)
             if not self.end_kind and (getattr(e, "stay", False) or getattr(e, "asked", False) or held):
@@ -252,10 +257,14 @@ class Run(threading.Thread):
 
     def _drop_spare(self) -> float | None:
         """A character chain's row that ended by itself: the drop time it left past the time kept
-        (seconds), so a plan that ended early is done again later; None when not known or not asked."""
+        (seconds), so a plan that ended early (its own stop_when rule, or its end) is done again later;
+        None when not known, not asked, or when the run was stopped for safety: the character that died
+        too often or ran out of potions isn't sent back to the same place."""
         bot = self.bot
         if not getattr(self, "in_chain", False) or bot is None or not self.ended_by_itself or not self.farmed():
             return None
+        if self.safety_stop:
+            return None                 # stopped for safety (deaths, potions, gear...): not "its plan ended early"
         paused = getattr(bot, "paused", None)
         if self.game_lost or (paused is not None and paused.is_set()):
             return None                 # (a read now would wait out the pause, or a whole reconnect)
@@ -284,6 +293,8 @@ class Run(threading.Thread):
         # farms (farming_window)
         day_end, blocked = daily.plan(app) if not self.walk and self._farms_in_public() else (None, None)
         character: str
+        if blocked and self._carrying_on_after_list():     # (what is left of the After list farms nothing here)
+            blocked = None
         if blocked:
             over = Stopped(_("the day's farming is over - the drop time resets at {reset}; start again "
                              "after that", reset=blocked))
@@ -668,6 +679,14 @@ class Run(threading.Thread):
             text = dungeon.script(dungeon.config(bot.p))  # preserve the tool's saved ending place too
         script = Runner(bot, text)          # read first: a script that doesn't parse does nothing
         self._take_place(script)
+        if self.carried_in_after:
+            # cut off inside the After farming list: the farming and the way to its end were done, only
+            # the rest of the list is left (run_stage skips the steps that were over)
+            bot.farmed = True
+            self.before_farming_done = True
+            self._keep_place()
+            self.ended_by_itself = True
+            return None
         if getattr(script, "own_lists", False):     # (a test's stand-in runner has none)
             # `triggers off` (Run, Autopilot's script of the day): its steps are written into it
             self.before_farming_done = self.after_farming_done = True
@@ -915,10 +934,37 @@ class Run(threading.Thread):
         # the farming is over, so the daily stop cuts no step short; a step that farms is held to
         # the day's window all the same (farming_window arms it again)
         try:
-            triggers.run_stage(bot, "after", self.log, self.stop_event.is_set, self.farming_window)
+            self.stage = "after"
+            self.save_place()           # a game lost from now on is carried on in this list, not in the script
+            triggers.run_stage(bot, "after", self.log, self.stop_event.is_set, self.farming_window,
+                               skip=self.after_done, progress=self._after_step_over)
+        except (GameLost, GameBroken, WrongCharacter, AgentError) as e:
+            self._lost_in_after(e)
+        else:
+            if self.app_closing and self.stop_event.is_set():
+                self.ended_by_itself = False      # Uncle Farmer closed on the list: carried on there, nothing closed
         finally:
             self._farming_over(bot)
             self._off_again(bot)
+
+    def _after_step_over(self, job: str) -> None:
+        """An After farming step is over: kept with the run's place, for a cut that comes later."""
+        self.after_done.append(job)
+        self.save_place()
+
+    def _lost_in_after(self, e: Exception) -> None:
+        """The game went (or another character came in) during the After farming list: a run that did
+        not end by itself - its place is kept and the window opens the game again, nothing is closed."""
+        self.ended_by_itself = False
+        if isinstance(e, GameLost):
+            self._lost_while_guarding(e)
+        elif isinstance(e, WrongCharacter):
+            self.failed, self.other_character, self.end_kind = True, True, "player"
+            self.log(str(e), speak=True)
+        else:
+            self.failed = self.game_lost = True       # frozen, or the connection gone
+            self.log(str(e) if isinstance(e, GameBroken) else _("lost the connection to the game") if str(e) != "no_game"
+                     else _("the game isn't running with the agent"), speak=True)
 
     @staticmethod
     def _farming_over(bot: Bot) -> None:
@@ -977,10 +1023,38 @@ class Run(threading.Thread):
             self.resume_row = None
             self.log(_("{what} changed since it was interrupted, so it starts from the beginning", what=self.title))
             return
-        script.resume_from(row)
+        self._take_start(row)
+        if self._carrying_on_after_list():
+            self.carried_in_after, self.stage = True, "after"
+            saved: Any = row.get("after_done")
+            self.after_done = [str(job) for job in cast("list[Any]", saved) if isinstance(job, str)] \
+                if isinstance(saved, list) else []
+        else:
+            script.resume_from(row)
         if self.tally is not None and isinstance(row.get("chain"), str):
             self.tally.chain = row["chain"]      # the results add the parts up at the end
         self.log(_("carrying on the interrupted run of {what}", what=self.title), speak=True)
+
+    def _carrying_on_after_list(self) -> bool:
+        """The row this run is carried on from was saved inside the After farming list (and is of this
+        very plan or script)."""
+        row = self.resume_row
+        return (row is not None and row.get("stage") == "after" and self.keeps_place()
+                and row.get("text") == resume.fingerprint(self.text))
+
+    def _take_start(self, row: dict[str, Any]) -> None:
+        """Where the first part of this run started - "back to start" and `home` mean that place, not
+        wherever the game was opened again. A row that doesn't say, or says it badly, changes nothing."""
+        start: Any = row.get("start")
+        bot = self.bot
+        if bot is None or not isinstance(start, list):
+            return
+        where = cast("list[Any]", start)
+        if len(where) < 3 or not all(type(n) is int for n in where[:3]):
+            return
+        bot.start_place = (where[0], where[1], where[2])
+        name = where[3] if len(where) > 3 else None
+        bot.start_name = name if isinstance(name, str) else None
 
     def _carried_on_past_before(self) -> bool:
         """The interrupted run had done its Before farming list: not again."""
@@ -1005,12 +1079,21 @@ class Run(threading.Thread):
         if script is None or not key:
             return
         try:
-            where = script.position()
+            where: dict[str, Any] | None = script.position()
+            after = self.stage == "after"
+            if where is None and after:
+                where = {"path": [], "vars": {}, "minutes": 0.0, "kills": 0}   # the script is over: only its list is left
             if where is None:
                 return
             row = dict(where, item="%s:%s" % (getattr(self, "kind", ""), self.title), title=self.title,
                        text=resume.fingerprint(self.text), before_done=self.before_farming_done,
                        saved=time.time())
+            place: Where | None = getattr(self.bot, "start_place", None)
+            if place:                  # the whole run's start, kept through every part carried on
+                row["start"] = [int(place[0]), int(place[1]), int(place[2]), getattr(self.bot, "start_name", None)]
+            if after:
+                row["stage"] = "after"
+                row["after_done"] = list(self.after_done)
             if self.before_places:     # what the Before farming list's steps fixed (XP loser: what is lost)
                 row["before_places"] = copy.deepcopy(self.before_places)
             tally = self.tally

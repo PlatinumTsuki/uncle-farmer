@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+**Stops and ends that did too much, or not enough**
+
+- The computer's shutdown now waits for a character chain, an arnebia transfer or a lost game being
+  opened again, not only for running bots. Stop and Stop every bot cancel a shutdown that is waiting,
+  and so does a setting changed meanwhile. A shutdown that waited for a chain is no longer held back
+  by a schedules file that can't be written.
+- A character stopped for safety (too many deaths, no potions, broken gear) is no longer sent back
+  to farm by the character chain when it still had drop time left. A plan that ended early on its own
+  time or kill limit still is.
+- "Stop so I can take over" (HP stays low) really stops where the character is: no walk to the end
+  place, no After farming list, no closing the game or shutting down; a chain ends there. The chain's
+  help no longer lists it among the safety stops that mark a character as done.
+- A run carried on keeps "back to start" at where it first started, not where it was carried on.
+- A game lost, or Uncle Farmer closed, in the middle of the After farming list is opened again and
+  carries on with the steps that were left; the game isn't closed nor the computer shut down meanwhile.
+- A schedule that falls between two characters of a chain waits instead of being lost, and Stop every
+  bot drops the schedules that are waiting. Stop every bot can be used while only a schedule is
+  waiting for its game.
+
 **Small fixes in the key window, Settings and the arnebia transfer**
 
 - Change key: a key that may stay unset (the hearthstone hotkey, the character sheet key...) can be

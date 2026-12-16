@@ -12879,6 +12879,9 @@ msgstr "{skill}: {name}"
 msgid "{stage}, automatically: {job}"
 msgstr "{stage}, khud ba khud: {job}"
 
+msgid "{stage}, carrying on: {job} was done before the interruption"
+msgstr "{stage}, jaari: {job} interruption se pehle ho chuka tha"
+
 msgid "{stage}: done {ok}"
 msgstr "{stage}: ho gaye {ok}"
 

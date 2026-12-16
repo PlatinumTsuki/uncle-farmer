@@ -393,10 +393,12 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
         running = pid in self.runs
         available = pid is not None
         selected = self.active_item()
-        # Stop every bot also cancels the runs waiting to carry on (a game closed by hand stays closed)
+        # Stop every bot also cancels the runs waiting to carry on (a game closed by hand stays closed) and
+        # the schedules waiting for a game
         enabled = action_menu_states(available=available, running=running,
                                      any_running=bool(self.runs) or bool(getattr(self, "carry_queue", []))
-                                     or bool(getattr(self, "carry_closing", ())),
+                                     or bool(getattr(self, "carry_closing", ()))
+                                     or bool(getattr(getattr(self, "scheduler", None), "waiting", None)),
                                      has_items=bool(self.items), has_messengers=bool(self.messengers), selected=selected,
                                      stoppable=stoppable(self, pid) or getattr(self, "chain_state", None) is not None
                                      or getattr(self, "transfer_job", None) is not None)

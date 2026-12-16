@@ -89,11 +89,33 @@ class LogMixin(FrameParts):
         if run is not None and run.ended_by_itself and run.farmed() and run.after_stop == "shutdown":
             self.shutdown_wanted = True
         if getattr(self, "shutdown_wanted", False):
-            if self.runs:
+            if self.shutdown_blocked():
                 self.say(_("The computer shuts down once the other bots have finished."))
-            else:
-                self.shutdown_wanted = False
-                self.shut_down()
+            self.shutdown_if_idle()
+
+    def shutdown_blocked(self) -> bool:
+        """Something of ours is still to come, so the computer isn't shut down yet: a run, a character
+        chain between two of its runs, an arnebia transfer between its halves, a lost game being closed
+        or opened again."""
+        return bool(self.runs or getattr(self, "chain_state", None) is not None
+                    or getattr(self, "transfer_job", None) is not None
+                    or getattr(self, "carry_queue", None) or getattr(self, "carry_closing", None))
+
+    def shutdown_if_idle(self) -> None:
+        """The shutdown the setting asked for, once nothing is left to wait for (the schedules' tick looks
+        again, so the last of a chain or a reopened game needs no call of its own). The setting is read
+        again: one changed meanwhile asks for nothing."""
+        if not getattr(self, "shutdown_wanted", False) or self.shutdown_blocked():
+            return
+        self.shutdown_wanted = False
+        if self.s.get("after_stop") == "shutdown":
+            self.shut_down()
+
+    def cancel_shutdown(self) -> None:
+        """Stop, Stop every bot: the player has the bots in hand again, so a shutdown waiting for them is off."""
+        if getattr(self, "shutdown_wanted", False):
+            self.shutdown_wanted = False
+            self.say(_("Shutdown cancelled."))
 
     def shut_down(self) -> None:
         """Every bot has finished and the setting says shut down: Windows' own shutdown, forced

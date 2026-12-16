@@ -49,6 +49,9 @@ def _row_of(run: Run, key: str, item: Item) -> dict[str, Any]:
     places = run.before_places or (run.resume_row or {}).get("before_places")
     if places and not row.get("before_done"):
         row = {**row, "before_places": places}
+    place: Any = getattr(getattr(run, "bot", None), "start_place", None)
+    if place and "start" not in row:       # lost before its first save: it still started where it started
+        row = {**row, "start": [int(place[0]), int(place[1]), int(place[2]), getattr(run.bot, "start_name", None)]}
     return row
 
 

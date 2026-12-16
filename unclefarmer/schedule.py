@@ -350,6 +350,27 @@ class Scheduler:
             self.waiting.pop(sid, None)
             self.save()
 
+    def cancel_waiting(self, now: dt.datetime, why: str) -> list[Schedule]:
+        """Stop every bot: the occurrences still waiting for their game are written down as skipped
+        (why), never started a moment later. The schedules they belong to; OSError (kept in memory,
+        written by the next tick) when the file can't be written."""
+        with self.lock:
+            gone: list[Schedule] = []
+            for sid in list(self.waiting):
+                del self.waiting[sid]
+                s = self.get(sid)
+                due = latest_due(s, now) if s is not None and s.get("enabled") else None
+                if s is None or due is None or now - due > LATE:
+                    continue                  # (an occurrence too old is written down as missed by the tick)
+                self.note(s, due, "skipped", why, now)
+                s["handled"] = stamp(due)
+                if s.get("repeat") == ONCE:
+                    s["enabled"] = False
+                gone.append(s)
+            if gone:
+                self._save_after_start()
+            return gone
+
     # ------------------------------------------------------------ history
     def note(self, s: Schedule, due: dt.datetime | str, outcome: str, detail: str, now: dt.datetime) -> None:
         with self.lock:

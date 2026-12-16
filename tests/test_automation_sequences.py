@@ -158,7 +158,7 @@ def test_the_after_list_keeps_the_daily_stop(monkeypatch: pytest.MonkeyPatch, tm
     cfg = profile(triggers.step("clean_bag", 600), triggers.step("restock"), stage="after")
     run, _logs, jobs = triggered(monkeypatch, tmp_path, cfg)
     observed: list[object] = []
-    def stage(bot: Any, name: str, log: Any, stopped: Any, window: Any = None) -> list[tuple[str, bool]]:
+    def stage(bot: Any, name: str, log: Any, stopped: Any, window: Any = None, **_kw: Any) -> list[tuple[str, bool]]:
         if name == "after":
             observed.append(getattr(bot, "daily_stop_at", "untouched"))
         return []

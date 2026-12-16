@@ -442,7 +442,7 @@ def test_a_finished_run_leaves_and_a_farming_end_can_shut_the_computer_down() ->
     done = FakeRun(1)
     done.ended_by_itself, done._farmed, done.after_stop = True, True, "shutdown"
     other = FakeRun(2)
-    w = Win(games=[(1, "Ali", ""), (2, "Sara", "")], runs={1: done, 2: other})
+    w = Win(games=[(1, "Ali", ""), (2, "Sara", "")], runs={1: done, 2: other}, s={"after_stop": "shutdown"})
     w._done(done)
     assert 1 not in w.runs and w.shutdowns == 0
     assert w.said == ["The computer shuts down once the other bots have finished."]

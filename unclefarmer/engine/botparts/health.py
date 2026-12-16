@@ -776,8 +776,10 @@ class HealthMixin(Parts):
                 self.low_since = None
                 if flee:
                     raise LosingFight()
-                raise Stopped(_("HP stayed under {pct}% for {secs} seconds - stopping so you can take over",
-                                pct=p["panic_below"], secs=int(p["panic_after"])), final=True)
+                stop = Stopped(_("HP stayed under {pct}% for {secs} seconds - stopping so you can take over",
+                                 pct=p["panic_below"], secs=int(p["panic_after"])), final=True)
+                stop.stay = True       # it is for the player to take over: no end place, no After list, nothing closed
+                raise stop
         else:
             self.low_since = None
 
@@ -849,7 +851,9 @@ class HealthMixin(Parts):
 
         for cond, message in self.watches:
             if cond():
-                raise Stopped(message, final=True)
+                rule = Stopped(message, final=True)
+                rule.plan_rule = True      # the plan's own end (a character chain may do it again later)
+                raise rule
         assert me is not None
         return me
 
