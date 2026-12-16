@@ -195,6 +195,13 @@ def farms(nodes: list[Any], subs: dict[str, list[Any]] | None = None) -> bool:
     return False
 
 
+def only_checks(main: list[Any], subs: dict[str, list[Any]], on_stop: list[Any]) -> bool:
+    """A parsed script that does nothing but check: every line a job's "check" (a login line, and an
+    end_at line saying where to end, aside). Such a run changes nothing, so its end doesn't either."""
+    jobs = [n for n in main if getattr(n, "kind", "") not in ("end_at", "login")]
+    return bool(jobs) and not subs and not on_stop and all(getattr(n, "opts", {}).get("check") for n in jobs)
+
+
 def farms_public(nodes: list[Any], subs: dict[str, list[Any]] | None = None) -> bool:
     """Does a parsed script have a farm or follow line, however deep? Only killing monsters on public
     maps spends the day's drop time (a dungeon, gathering or a tool doesn't; following a leader does),

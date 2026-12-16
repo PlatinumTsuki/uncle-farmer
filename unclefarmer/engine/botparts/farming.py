@@ -989,6 +989,9 @@ class FarmingMixin(Parts):
             if gathering.going_home(as_bot(self)):
                 with gathering.homeward(as_bot(self)):
                     return self._finish_at()
+            how = (self.end_place or ("start",))[0]
+            if how == "check" or (getattr(self, "check_only", False) and dungeonhold.kept(self.map_id())):
+                return self._finish_check()
             return self._finish_at()
         finally:
             stop_at = float(getattr(self, "daily_stop_at", 0.0) or 0.0)
@@ -1045,6 +1048,17 @@ class FarmingMixin(Parts):
             self._way_failed(why)
         self._finish_off()
 
+    def _finish_check(self) -> None:
+        """The end of a "Check only": it stays where it read - no way back, so no hearthstone nor travel
+        stone spent - and in a dungeon it neither farms it nor leaves it. Only when its own walk left
+        us among monsters: on to the nearest map without them."""
+        here, me, start = self.map_id(), self.me(), self.start_place
+        x, y = float(me.get("x", 0)), float(me.get("y", 0))
+        walked = not start or here != start[0] or math.hypot(x - start[1], y - start[2]) > 3
+        if walked and not dungeonhold.kept(here) and self.spawns_at(here, (x, y)):
+            self.leave_monsters()
+        self._finish_off()
+
     def _out_of_the_dungeon_first(self) -> None:
         """Never out of a dungeon by our own doing, the end's hearthstone included: farmed till the game
         moves us out, then the end place from there. Its Stopped (a wedding hall, two hours inside) is
@@ -1073,7 +1087,8 @@ class FarmingMixin(Parts):
         beasts.off(as_bot(self))
         if self.p.get("pet_recall_at_end", False):
             pets.recall(as_bot(self))
-        teamlead.at_end(as_bot(self))     # the team handed over, when the Team tab says so
+        if getattr(self, "team_at_end", False):     # never a tool's end, nor a walk's: a farming run's
+            teamlead.at_end(as_bot(self))     # the team handed over, when the Team tab says so
 
     def _finish_safe(self) -> None:
         """The old ending: somewhere no monster spawns. The hearthstone is the shortest way there

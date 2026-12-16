@@ -342,6 +342,13 @@ class Run(threading.Thread):
             return True
         return triggers.farms_public(main + on_stop, subs)
 
+    def _checks_only(self) -> bool:
+        """Is this run nothing but "Check only" lines? A script that can't be read isn't."""
+        try:
+            return triggers.only_checks(*parse(self.text))
+        except (ScriptError, ValueError):
+            return False
+
     def _login_saved_character(self, link: AgentLink, agent: int) -> None:
         """Use this plan's saved account, then wait for the requested character to be selected. A run
         carried on in a game opened again waits for a server that doesn't answer, as it would have in
@@ -491,6 +498,8 @@ class Run(threading.Thread):
         me_id = settings.profile_id(self.profile or "")
         bot.char_id = int(me_id) if me_id else None      # another character in this game ends the run
         bot.profile_key = self.profile   # the daily chores are kept per character, not per name
+        if self._checks_only():          # set here: a run that stops while setting up ends as a check too
+            bot.check_only, bot.end_place = True, ("check",)     # (an end_at line still has its say)
         name = self.profile or self.character or ""
 
         def save_profile(data: dict[str, Any]) -> None:
@@ -658,8 +667,10 @@ class Run(threading.Thread):
         if getattr(script, "own_lists", False):     # (a test's stand-in runner has none)
             # `triggers off` (Run, Autopilot's script of the day): its steps are written into it
             self.before_farming_done = self.after_farming_done = True
-        if kind not in ("errand", "tool") and not self.walk:
+        # (nothing but "Check only" lines: none of a run's preamble, a "dungeon check" counted as farming)
+        if kind not in ("errand", "tool") and not self.walk and not getattr(bot, "check_only", False):
             if triggers.farms(script.main, script.subs):
+                bot.team_at_end = True         # the Team tab's end, for the runs its start is for
                 self._level_first(bot, script.main, triggers.farms_public(script.main, script.subs))
                 teamlead.at_start(bot)         # out of another's team, into ours (the Team tab)
                 if not self._on_the_farm(bot, script) and not self._carried_on_past_before():

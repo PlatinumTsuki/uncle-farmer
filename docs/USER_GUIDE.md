@@ -1103,7 +1103,7 @@ A run started in an ally's or another gang's outer hall comes back to it at its 
 
 All tools respect your arnebia reserve. They will not spend money that you have set aside.
 
-Most tools also have a **Check only** option. This sends your character to the relevant NPCs, reads the actual prices and chances, and tells you what the tool would do. It does not spend anything or perform the task.
+Most tools also have a **Check only** option. This sends your character to the relevant NPCs, reads the actual prices and chances, and tells you what the tool would do. It does not spend anything or perform the task. The character stays where the check ends (if the check walked it among monsters, it goes on to the nearest map without them), and a check made inside a dungeon neither farms it nor leaves it.
 
 ### Gem Maker
 
@@ -2413,6 +2413,8 @@ character keeps its own choices.
   game answers for a member who is online and says nothing for one who isn't. A member who doesn't
   answer is asked again, with twice the wait, before being removed.
 - **Hand the team over when the run ends**, to the first player of your list who is in the team.
+  A run here means a plan or a script that farms: a tool from the Tools menu, Dungeons included,
+  neither hands the team over nor stays in town.
   If none of them is, the team stays with your character and the log says so.
 - **Create my team when the run starts**, with the name you type (letters and numbers), wherever
   the run starts. If your team has another name, the bot can disband it and make it again (a

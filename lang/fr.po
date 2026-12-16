@@ -8387,6 +8387,11 @@ msgid "in {cave}: {n} minutes to kill all we can"
 msgstr "dans {cave} : {n} minutes pour tuer le plus possible"
 
 msgid ""
+"in {map}: a Check only doesn't leave it, nor farm it - check again once you're out"
+msgstr ""
+"dans {map} : une simple vérification n'en sort pas et n'y farme pas - relancez-la une fois dehors"
+
+msgid ""
 "in {map}: no experience card used until its end chest - the dungeon's experience comes with the chest"
 msgstr ""
 "dans {map} : aucune carte d'expérience avant son coffre de fin - l'expérience du donjon vient avec le coffre"

@@ -8210,6 +8210,10 @@ msgid "in {cave}: {n} minutes to kill all we can"
 msgstr "en {cave}: {n} minutos para matar todo lo que podamos"
 
 msgid ""
+"in {map}: a Check only doesn't leave it, nor farm it - check again once you're out"
+msgstr ""
+
+msgid ""
 "in {map}: no experience card used until its end chest - the dungeon's experience comes with the chest"
 msgstr ""
 "en {map}: ninguna tarjeta de experiencia hasta su cofre final - la experiencia de la mazmorra llega con el cofre"

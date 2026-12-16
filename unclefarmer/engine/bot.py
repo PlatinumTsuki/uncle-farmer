@@ -135,6 +135,8 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         self.daily_done = False
         self.day_pending = False
         self.end_place = ("start",)       # where any end of the run goes: script end_at / the plan
+        self.team_at_end = False          # a farming run: its end hands the team over or stays (Team tab)
+        self.check_only = False           # nothing but "Check only" lines: ends where it read, keeps a dungeon
         self.walk_left = None             # steps still to walk on this map, on a trip (None: not known)
         self.walk_target = None           # (map, cell) of the walk under way, for walk_left
         self.player_here = False          # this run is the walking assistant's: the player is at the keyboard

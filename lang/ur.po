@@ -8318,6 +8318,11 @@ msgid "in {cave}: {n} minutes to kill all we can"
 msgstr "{cave} mein: jitne maar sakein, {n} minute"
 
 msgid ""
+"in {map}: a Check only doesn't leave it, nor farm it - check again once you're out"
+msgstr ""
+"{map} mein: Check only yahan se bahar nahi nikalta aur farm bhi nahi karta - bahar aa kar dobara check karein"
+
+msgid ""
 "in {map}: no experience card used until its end chest - the dungeon's experience comes with the chest"
 msgstr ""
 "{map} mein: end chest tak koi experience card nahi - dungeon ka experience chest ke saath milta hai"

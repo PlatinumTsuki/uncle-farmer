@@ -7924,6 +7924,10 @@ msgid "in {cave}: {n} minutes to kill all we can"
 msgstr ""
 
 msgid ""
+"in {map}: a Check only doesn't leave it, nor farm it - check again once you're out"
+msgstr ""
+
+msgid ""
 "in {map}: no experience card used until its end chest - the dungeon's experience comes with the chest"
 msgstr ""
 

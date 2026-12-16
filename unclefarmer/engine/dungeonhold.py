@@ -82,7 +82,10 @@ def hold(bot: Bot, mid: int, dst: int | None) -> None:
     what = kept(mid)
     if what == WEDDING:
         _stay(bot, _("in {map}: not leaving it - the wedding's gift would be lost. Take the gift from its NPC, "
-                     "then start again", map=atlas.label(mid)))
+                     "then start again", map=atlas.label(mid)), final=getattr(bot, "check_only", False))
+    if getattr(bot, "check_only", False):
+        _stay(bot, _("in {map}: a Check only doesn't leave it, nor farm it - check again once you're out",
+                     map=atlas.label(mid)), final=True)
     if dst is None:
         bot.log(_("in {map}: not leaving the dungeon by ourselves (the day's visit would be lost) - farming it "
                   "until the game moves us out, then ending the run", map=atlas.label(mid)), speak=True)
@@ -125,11 +128,12 @@ def _out(bot: Bot, mid: int) -> None:
     xpcard.left_dungeon(bot, _("out of {map}", map=atlas.label(mid)))
 
 
-def _stay(bot: Bot, why: str) -> NoReturn:
+def _stay(bot: Bot, why: str, final: bool = False) -> NoReturn:
     """The run ends here, inside, waiting for the player: no end place, nothing after it."""
     bot.held_inside = True
     stop = Stopped(why)
     stop.stay = True
+    stop.final = final          # final: a list of jobs (the daily chores) stops too
     raise stop
 
 

@@ -181,6 +181,8 @@ class Parts:
     daily_done: bool
     day_pending: bool
     end_place: EndPlace
+    team_at_end: bool
+    check_only: bool
     in_instance: bool
     pack_min: int
     start_place: Where | None

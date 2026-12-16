@@ -1399,7 +1399,7 @@ def share_visit(b: Bot, cfg: dict[str, Any], practise: int = 0,
     half hour, another as the next one starts when that is near (or every half hour while
     practising for `practise` minutes), then out. (shares made today, where). back_to: where the
     trip goes afterwards (a farming run's farm), so the instructor is chosen for there and back."""
-    name = getattr(b, "character", None)
+    name = who(b)                  # the key _share_here writes the shares under
     b.share_tried = slot(b.clock.time())
     where = atlas.label(b.map_id())
     if atlas.kind(b.map_id()) != "secret_room":
@@ -1444,7 +1444,7 @@ def trip_due(b: Bot) -> bool:
         return False
     if getattr(b, "share_tried", None) == slot(now):
         return False
-    made, used = shares(getattr(b, "character", None))
+    made, used = shares(who(b))
     return (made < SHARES_A_DAY and slot(now) not in used
             and to_next_slot(now) <= 60 * max(1, int(cfg.get("trip_lead") or 10)))
 

@@ -8,6 +8,16 @@
   as a failed step, and farming went on past the game's reset. The run now ends there.
 - A private "home" or "come" received during such a step is no longer lost either.
 
+**Ends that did too much**
+
+- Secret room: a character the game gives an id is read where its shares are written. It no longer
+  goes back every half hour once they are made, and says how many were made.
+- **Hand the team over** and **stay in town** follow farming runs only: a tool from the Tools menu
+  (Dungeons included) or a market job no longer gives the team away or stays in town.
+- **Check only** ends where it read: it no longer goes back to where it started (so no hearthstone
+  is spent for that), and never farms the dungeon the character is in. If its own walk left the
+  character among monsters, it still goes on to the nearest map without them.
+
 **Bag and supplies: Keep is saved**
 
 - An item put in Keep was forgotten on Save, and a sale to a collection buyer (fish, ore, herbs) then
