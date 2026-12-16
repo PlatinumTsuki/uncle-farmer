@@ -992,7 +992,10 @@ search stops as soon as all 10 of each seller are found.
     market buy item="Lesser Blood" count=20 max=10
     market buy item="Lesser Blood" count=20 max=10 cap=150 check
 
-Buys 20 Lesser Blood from the cheapest lots at 10 gold coins a unit or less. `cap=` stops before
+Buys 20 Lesser Blood from the cheapest lots at 10 gold coins a unit or less. Nothing asks before
+buying, so `item=` must be the item's whole name ("Small Red Potion" never buys a "Pet Small Red
+Potion"; for equipment, `item="Name (quality)"` takes that quality only), and `count=` and `max=`
+must both be written. `cap=` stops before
 more than that many gold coins are spent in all. `check` finds the lots and says what it would
 buy, without buying. A lot still in its first hour on display is never bought.
 

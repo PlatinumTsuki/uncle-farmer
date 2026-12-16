@@ -71,6 +71,7 @@ from ..i18n import _
 from . import bagrules, menus, town
 from .bot import Bot, Stopped
 from .botparts.base import STOPPING, note_failure
+from .botparts.dialogs import MENU_WAIT
 from .botparts.travel import note_way_out
 
 # The craftsmen in a gang's base: the same cells in every gang (seen in two gangs' bases).
@@ -1379,15 +1380,66 @@ def _gem_report(b: Bot, job: _GemJob) -> None:
 
 
 # ---------------------------------------------------------------------------------------- enhancing
-def _item_row(b: Bot, name: str) -> tuple[Entry | None, int | None]:
-    """The Forger's list entry for an item whose name contains `name`, and its level."""
-    rx = re.compile(re.escape(name.strip()), re.I)
+def _piece_uid(b: Bot, item: str) -> int | None:
+    """The uid of the one piece named exactly `item` (`mem equipment` gives the plain name; the
+    menus put a word for the enhancement level before it): the one worn, else the only one in the
+    bag. None, said, when there is none or several."""
+    got: object = b.a.json("mem equipment")
+    if not jsonio.is_array(got):
+        raise Stopped(_("the game didn't say what equipment you have - nothing was enhanced"))
+    want = " ".join(gear_name(item).split()).casefold()
+    found = [r for r in got if jsonio.is_object(r) and isinstance(r.get("uid"), int)
+             and " ".join(gear_name(str(r.get("name") or "")).split()).casefold() == want]
+    worn = [r for r in found if r.get("equipped")]
+    found = worn or found
+    if len(found) == 1:
+        return int(found[0]["uid"])
+    if found:
+        b.log(_("{n} pieces are named {item}: which one to enhance can't be told - none was touched",
+                n=len(found), item=item), speak=True)
+    else:
+        b.log(_("you have no equipment named exactly {item}", item=item), speak=True)
+    return None
+
+
+def _has_cmd(e: Entry, *head: int) -> bool:
+    cmd: list[Any] = e.get("cmd") or []
+    return cmd[:len(head)] == list(head)
+
+
+def _item_row(b: Bot, uid: int) -> tuple[Entry | None, int | None]:
+    """The Forger's list entry for that very piece (its command is (2, uid, ...)), and its level."""
     for _r, _c, e in entries(b):
-        texts = b.entry_texts(e)
-        if any(rx.search(t) for t in texts):
-            level = _num(r"enhancement level:\s*(\d+)", " ".join(texts), None)
+        if _has_cmd(e, 2, uid):
+            level = _num(r"enhancement level:\s*(\d+)", " ".join(b.entry_texts(e)), None)
             return e, level
     return None, None
+
+
+def _choose_piece(b: Bot, uid: int) -> bool:
+    """Choose the piece's own row. Where the agent can't choose in place, by its words, and only
+    when no other row reads the same."""
+    if b.p.get("menu_keys_retry", False):
+        b.sleep(MENU_WAIT)          # this player's menus work a second after they open (Bot.choose)
+    top: dict[str, Any] = b.dialog().get("top") or {}
+    rows: list[list[Entry | None]] = top.get("rows") or []      # one reading for the row and its sig
+    cells = [(r, c, e) for r, row in enumerate(rows) for c, e in enumerate(row) if e]
+    for r, c, e in cells:
+        if not _has_cmd(e, 2, uid):
+            continue
+        texts = b.entry_texts(e)
+        if menus.choose_at(b, top, r, c):
+            b.log(_("choosing \"{entry}\"", entry=texts[0] if texts else ""))
+            return True
+        first = str(texts[0]).strip().casefold() if texts else ""
+        same = sum(1 for _r, _c, other in cells
+                   if first in [str(t).strip().casefold() for t in b.entry_texts(other)])
+        if first and same == 1:
+            return b.choose(r"^\s*%s\s*$" % re.escape(str(texts[0]).strip())) is not None
+        b.log(_("the Forger's rows read the same and the right one can't be chosen - nothing was touched"),
+              speak=True)
+        return False
+    return False
 
 
 # The Forger's crystal for an item, by the item's own level (the Forger's instructions, and the
@@ -1512,6 +1564,7 @@ class _EnhanceJob:
     stock: int
     refill: int
     stocked: set[tuple[str, int]] = field(default_factory=set[tuple[str, int]])   # (kind, level) stocked this run
+    uids: dict[str, int] = field(default_factory=lambda: {})                       # item -> the piece's uid
 
 
 @dataclass
@@ -1561,19 +1614,22 @@ def enhance(b: Bot, cfg: dict[str, Any], check_only: bool=False) -> None:
 def _forger_offer(b: Bot, job: _EnhanceJob, item: str) -> tuple[str, None] | tuple[None, _Offer]:
     """The Forger's offer for the item's next level: (None, what it takes), or ("stop" | "next",
     None) when there is nothing to try."""
+    uid = job.uids.get(item) or _piece_uid(b, item)
+    if uid is None:
+        return "next", None
+    job.uids[item] = uid
     open_craftsman(b, "forger", job.where)
     if b.choose(r"^\s*enhance equipment") is None or not b.wait_dialog(3.0):
         b.log(_("the Forger has no enhance equipment"), speak=True)
         return "stop", None
-    e, level = _item_row(b, item)
+    e, level = _item_row(b, uid)
     if e is None:
         b.log(_("the Forger didn't list {item} (is it equipped or in the bag?)", item=item), speak=True)
         return "next", None
     if level is not None and level >= job.target:
         b.log(_("{item} is +{lv}: done", item=item, lv=level), speak=True)
         return "next", None
-    b.choose(re.escape(item.strip()))
-    if not b.wait_dialog(3.0):
+    if not _choose_piece(b, uid) or not b.wait_dialog(3.0):
         return "next", None
     # the item list stays up until the Forger's page for the item comes: wait for what it takes,
     # never guess it (a guessed Level 1 would have the bot make the wrong crystals)
@@ -1633,7 +1689,7 @@ def _enhance_try(b: Bot, cfg: dict[str, Any], job: _EnhanceJob, item: str, o: _O
     open_craftsman(b, "forger", job.where)
     if b.choose(r"^\s*enhance equipment"):
         b.wait_dialog(3.0)
-    _e, now = _item_row(b, item)
+    _e, now = _item_row(b, job.uids[item])
     b.close_dialogs()
     if now is not None and now > o.frm:
         b.log(_("{item}: +{lv}, success", item=item, lv=now))

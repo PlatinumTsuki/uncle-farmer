@@ -292,6 +292,19 @@ def matches(lot: Lot, names: Sequence[str]) -> bool:
     return any(" ".join(n.split()).casefold() in h for n in names for h in have)
 
 
+def _flat(name: str) -> str:
+    return " ".join(re.sub(r"(lzs\d*)+", "", name).split()).casefold()
+
+
+def is_named(lot: Lot, names: Sequence[str]) -> bool:
+    """The lot is one of these very items (case and spacing set aside): its name, or "name
+    (quality)", in English or as the player's language pack shows it. A script's buy asks nothing,
+    so a name that only holds the words isn't enough ("Small Red Potion" is not "Pet Small Red
+    Potion")."""
+    have = {_flat(lot.name), _flat(lot.label), _flat(gamelang.shown(lot.name))}
+    return any(_flat(n) in have for n in names)
+
+
 def ids_of(text: str) -> list[int]:
     return [int(w) for w in re.findall(r"\d+", text or "")]
 
@@ -1238,13 +1251,22 @@ def run(b: Bot, what: str, opts: Mapping[str, Any]) -> object:
     if what == "seller":
         return search(b, Search(kind="seller", sellers=list(opts.get("sellers") or []), cat=opts.get("cat")))
     if what == "buy":
-        if opts.get("names"):
+        if "names" in opts:
             names: list[str] = list(opts["names"])
-            found = search(b, Search(kind="cheapest", names=names, cat=opts.get("cat"),
-                                     max_price=int(opts.get("max_price") or 0)))
-            orders = cheapest_orders(found, int(opts.get("count") or 1), int(opts.get("max_price") or 0))
+            most = int(opts.get("max_price") or 0)
+            if not names or most <= 0:
+                raise Stopped(_("at what price at most? write max=<gold coins a unit>"))
+            found = search(b, Search(kind="cheapest", names=names, cat=opts.get("cat"), max_price=most))
+            exact = [x for x in found if is_named(x, names)]
+            orders = cheapest_orders(exact, int(opts.get("count") or 1), most)
             if not orders:
-                b.log(_("market: nothing to buy at that price"), speak=True)
+                others = sorted({x.label for x in found if not is_named(x, names)})[:LIST_NAMES_SAID]
+                if others and not exact:
+                    b.log(_("market: no lot named exactly {item} at {n} gold coins or less; other lots with "
+                            "those words: {others}", item=" | ".join(names), n=most,
+                            others=", ".join(others)), speak=True)
+                else:
+                    b.log(_("market: nothing to buy at that price"), speak=True)
                 return []
             return buy(b, orders, int(opts.get("cap") or 0), bool(opts.get("check")))
         data = read_file(job_file(BUY_FILE, pid_of(b)))

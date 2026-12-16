@@ -1201,6 +1201,8 @@ The Equipment Enhancer improves your equipment to the level you choose, up to a 
 
 The tool also makes Enhance Crystals from crystal shards. It can get those shards from your storehouse or buy them from the Shard Broker.
 
+It enhances the piece with exactly the name you ticked: the one you are wearing, or else the only one of that name in your bag. With two of that name in the bag and none worn, neither is touched.
+
 Before enhancement begins, it prepares an initial stock of Enhance Crystals. It also prepares a fixed number of additional crystals whenever the current stock runs out.
 
 ### Hunting bounties

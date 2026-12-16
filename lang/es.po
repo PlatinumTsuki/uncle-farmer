@@ -7005,6 +7005,9 @@ msgstr "ante el guardia más cercano"
 msgid "at the nearest village (you respawn next to its guards)"
 msgstr "en la aldea más cercana (reapareces junto a sus guardias)"
 
+msgid "at what price at most? write max=<gold coins a unit>"
+msgstr ""
+
 msgid "at {time}"
 msgstr "a las {time}"
 
@@ -8532,6 +8535,10 @@ msgstr ""
 msgid "market what? scan, search, seller or buy"
 msgstr ""
 
+msgid ""
+"market: no lot named exactly {item} at {n} gold coins or less; other lots with those words: {others}"
+msgstr ""
+
 msgid "market: nothing to buy at that price"
 msgstr ""
 
@@ -9965,6 +9972,10 @@ msgstr ""
 msgid "the Forger's page for {item} didn't come up"
 msgstr ""
 
+msgid ""
+"the Forger's rows read the same and the right one can't be chosen - nothing was touched"
+msgstr ""
+
 msgid "the Gang Entrance didn't let us in"
 msgstr ""
 
@@ -10390,6 +10401,9 @@ msgid "the game didn't say this character left {team}"
 msgstr ""
 
 msgid "the game didn't say what equipment the bag holds - nothing was changed"
+msgstr ""
+
+msgid "the game didn't say what equipment you have - nothing was enhanced"
 msgstr ""
 
 msgid "the game didn't say what the bag holds - nothing was changed"
@@ -11461,6 +11475,10 @@ msgstr "con {n} minutos de tiempo de caída de recompensas reservados"
 msgid "with {skill}"
 msgstr "con {skill}"
 
+msgid ""
+"without item=, market buy buys the lots ticked in the window and takes only check"
+msgstr ""
+
 msgid "would break {n} {item}"
 msgstr ""
 
@@ -11546,6 +11564,9 @@ msgstr "ayer"
 
 msgid "you"
 msgstr "tú"
+
+msgid "you have no equipment named exactly {item}"
+msgstr ""
 
 msgid "you joined the gang today: the game allows no building until tomorrow"
 msgstr "te uniste a la pandilla hoy: el juego no permite construir hasta mañana"
@@ -12296,6 +12317,10 @@ msgid "{n} own points"
 msgstr ""
 
 msgid "{n} pieces are in the Soul Storehouse for the main character"
+msgstr ""
+
+msgid ""
+"{n} pieces are named {item}: which one to enhance can't be told - none was touched"
 msgstr ""
 
 msgid "{n} pieces the transfer bought aren't in the bag any more - left out"

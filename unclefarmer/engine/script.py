@@ -835,9 +835,25 @@ def _prep_market(node: Node, rest: str, n: int):
         raise ScriptError(n, _("market search mylist takes only pages=<n>: each item keeps its own most a unit"))
     if what == "seller" and not o.get("sellers"):
         raise ScriptError(n, _("market seller needs seller IDs: market seller 1234,5678"))
-    if what == "buy" and o.get("names") and not o.get("count"):
-        raise ScriptError(n, _("how many? write count=<n>"))
+    if what == "buy":
+        _check_market_buy(o, n)
     node.opts.update(o)
+
+
+def _check_market_buy(o: Mapping[str, Any], n: int) -> None:
+    """A script's buy asks nothing: it says which item, how many and at what price at most. With
+    no item it takes the lots ticked in the window, and no other word."""
+    if "names" not in o:
+        if set(o) - {"what", "check"}:
+            raise ScriptError(n, _("without item=, market buy buys the lots ticked in the window and takes only "
+                                   "check"))
+        return
+    if not o["names"]:
+        raise ScriptError(n, _(MARKET_HOW))
+    if not o.get("count"):
+        raise ScriptError(n, _("how many? write count=<n>"))
+    if not o.get("max_price"):
+        raise ScriptError(n, _("at what price at most? write max=<gold coins a unit>"))
 
 
 def _prep_transfer(node: Node, rest: str, n: int):

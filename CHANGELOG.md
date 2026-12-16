@@ -8,6 +8,19 @@
   as a failed step, and farming went on past the game's reset. The run now ends there.
 - A private "home" or "come" received during such a step is no longer lost either.
 
+**Spending tools only spend on what was asked**
+
+- Potion Maker: a recipe the spare arnebia couldn't pay for, or whose materials didn't fit in the bag,
+  was not limited at all: its materials could be bought at the market with gold coins. They are no
+  longer bought or taken from the storehouse. A recipe whose price page was missed is made only from
+  what the bag already holds.
+- A script's `market buy item=` bought any item whose name held those words, at any price when `max=`
+  was left out. It now takes the whole name only and needs `max=`. With no `item=` it takes no other
+  word than `check`. When nothing fits, it says whether no lot has that exact name at that price.
+- Equipment Enhancer: with two pieces of one name, it could enhance the spare in the bag instead of the
+  one worn. It now follows the worn piece itself, waits for a slow menu as your other tools do, and
+  says when two pieces of one name leave it no way to tell which one you mean.
+
 **XP loser: its settings stay out of your profile, and "lose" is counted once**
 
 - A save of the character's profile while the XP loser ran (the hearthstone's home, for one) wrote its

@@ -7081,6 +7081,9 @@ msgstr "junto ao guarda mais próximo"
 msgid "at the nearest village (you respawn next to its guards)"
 msgstr "na vila mais próxima (você renasce junto aos guardas)"
 
+msgid "at what price at most? write max=<gold coins a unit>"
+msgstr ""
+
 msgid "at {time}"
 msgstr "às {time}"
 
@@ -8626,6 +8629,10 @@ msgstr ""
 msgid "market what? scan, search, seller or buy"
 msgstr ""
 
+msgid ""
+"market: no lot named exactly {item} at {n} gold coins or less; other lots with those words: {others}"
+msgstr ""
+
 msgid "market: nothing to buy at that price"
 msgstr ""
 
@@ -10071,6 +10078,10 @@ msgstr "o menu do Forger não abriu"
 msgid "the Forger's page for {item} didn't come up"
 msgstr "a página do Forger para {item} não apareceu"
 
+msgid ""
+"the Forger's rows read the same and the right one can't be chosen - nothing was touched"
+msgstr ""
+
 msgid "the Gang Entrance didn't let us in"
 msgstr "a Gang Entrance não deixou entrar"
 
@@ -10507,6 +10518,9 @@ msgstr "o jogo não disse que este personagem saiu de {team}"
 
 msgid "the game didn't say what equipment the bag holds - nothing was changed"
 msgstr "o jogo não disse quais equipamentos a bolsa tem - nada foi mudado"
+
+msgid "the game didn't say what equipment you have - nothing was enhanced"
+msgstr ""
 
 msgid "the game didn't say what the bag holds - nothing was changed"
 msgstr "o jogo não disse o que a bolsa tem - nada foi mudado"
@@ -11586,6 +11600,10 @@ msgstr "com {n} minutos de tempo de coleta preservados"
 msgid "with {skill}"
 msgstr "com {skill}"
 
+msgid ""
+"without item=, market buy buys the lots ticked in the window and takes only check"
+msgstr ""
+
 msgid "would break {n} {item}"
 msgstr "quebraria {n} {item}"
 
@@ -11674,6 +11692,9 @@ msgstr "ontem"
 
 msgid "you"
 msgstr "você"
+
+msgid "you have no equipment named exactly {item}"
+msgstr ""
 
 msgid "you joined the gang today: the game allows no building until tomorrow"
 msgstr ""
@@ -12430,6 +12451,10 @@ msgstr "{n} pontos próprios"
 
 msgid "{n} pieces are in the Soul Storehouse for the main character"
 msgstr "{n} itens estão no Soul Storehouse para o personagem principal"
+
+msgid ""
+"{n} pieces are named {item}: which one to enhance can't be told - none was touched"
+msgstr ""
 
 msgid "{n} pieces the transfer bought aren't in the bag any more - left out"
 msgstr ""

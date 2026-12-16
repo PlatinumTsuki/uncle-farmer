@@ -7152,6 +7152,9 @@ msgstr "au garde le plus proche"
 msgid "at the nearest village (you respawn next to its guards)"
 msgstr "au village le plus proche (réapparition à côté de ses gardes)"
 
+msgid "at what price at most? write max=<gold coins a unit>"
+msgstr "à quel prix au plus ? écrivez max=<pièces d'or l'unité>"
+
 msgid "at {time}"
 msgstr "à {time}"
 
@@ -8713,6 +8716,11 @@ msgstr "market seller attend des ID de vendeurs : market seller 1234,5678"
 msgid "market what? scan, search, seller or buy"
 msgstr "market quoi ? scan, search, seller ou buy"
 
+msgid ""
+"market: no lot named exactly {item} at {n} gold coins or less; other lots with those words: {others}"
+msgstr ""
+"marché : aucun lot nommé exactement {item} à {n} pièces d'or ou moins ; autres lots contenant ces mots : {others}"
+
 msgid "market: nothing to buy at that price"
 msgstr "marché : rien à acheter à ce prix"
 
@@ -10168,6 +10176,11 @@ msgstr "le menu du Forger ne s'est pas ouvert"
 msgid "the Forger's page for {item} didn't come up"
 msgstr "la page du Forger pour {item} n'est pas venue"
 
+msgid ""
+"the Forger's rows read the same and the right one can't be chosen - nothing was touched"
+msgstr ""
+"les lignes du Forger se lisent pareil et la bonne ne peut pas être choisie - rien n'a été touché"
+
 msgid "the Gang Entrance didn't let us in"
 msgstr "la Gang Entrance n'a pas laissé entrer le bot"
 
@@ -10610,6 +10623,9 @@ msgstr "le jeu n'a pas annoncé que ce personnage a quitté {team}"
 msgid "the game didn't say what equipment the bag holds - nothing was changed"
 msgstr ""
 "le jeu n'a pas dit quels équipements le sac contient - rien n'a été changé"
+
+msgid "the game didn't say what equipment you have - nothing was enhanced"
+msgstr "le jeu n'a pas dit quel équipement vous avez - rien n'a été amélioré"
 
 msgid "the game didn't say what the bag holds - nothing was changed"
 msgstr "le jeu n'a pas dit ce que contient le sac - rien n'a été changé"
@@ -11706,6 +11722,11 @@ msgstr "en gardant {n} minutes de temps de drop"
 msgid "with {skill}"
 msgstr "avec {skill}"
 
+msgid ""
+"without item=, market buy buys the lots ticked in the window and takes only check"
+msgstr ""
+"sans item=, market buy achète les lots cochés dans la fenêtre et n'accepte que check"
+
 msgid "would break {n} {item}"
 msgstr "casserait {n} {item}"
 
@@ -11795,6 +11816,9 @@ msgstr "hier"
 
 msgid "you"
 msgstr "vous"
+
+msgid "you have no equipment named exactly {item}"
+msgstr "vous n'avez aucun équipement nommé exactement {item}"
 
 msgid "you joined the gang today: the game allows no building until tomorrow"
 msgstr ""
@@ -12560,6 +12584,11 @@ msgstr "{n} points à soi"
 
 msgid "{n} pieces are in the Soul Storehouse for the main character"
 msgstr "{n} objets attendent le perso principal au Soul Storehouse"
+
+msgid ""
+"{n} pieces are named {item}: which one to enhance can't be told - none was touched"
+msgstr ""
+"{n} pièces s'appellent {item} : on ne peut pas savoir laquelle améliorer - aucune n'a été touchée"
 
 msgid "{n} pieces the transfer bought aren't in the bag any more - left out"
 msgstr ""

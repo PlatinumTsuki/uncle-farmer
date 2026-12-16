@@ -7090,6 +7090,9 @@ msgstr "qareebi guard ke paas"
 msgid "at the nearest village (you respawn next to its guards)"
 msgstr "qareebi gaon mein (aap us ke guards ke paas dobara zinda hote hain)"
 
+msgid "at what price at most? write max=<gold coins a unit>"
+msgstr "zyada se zyada kis qeemat par? max=<gold coins ek unit> likhein"
+
 msgid "at {time}"
 msgstr "{time} par"
 
@@ -8643,6 +8646,11 @@ msgstr "market seller ko bechne walon ki IDs chahiye: market seller 1234,5678"
 msgid "market what? scan, search, seller or buy"
 msgstr "market kya? scan, search, seller ya buy"
 
+msgid ""
+"market: no lot named exactly {item} at {n} gold coins or less; other lots with those words: {others}"
+msgstr ""
+"market: {item} naam ka koi lot {n} gold coins ya us se kam par nahi; in lafzon wale doosre lot: {others}"
+
 msgid "market: nothing to buy at that price"
 msgstr "market: us qeemat par khareedne ko kuch nahi"
 
@@ -10097,6 +10105,11 @@ msgstr "Forger ka menu nahi khula"
 msgid "the Forger's page for {item} didn't come up"
 msgstr "{item} ka Forger wala safha nahi aaya"
 
+msgid ""
+"the Forger's rows read the same and the right one can't be chosen - nothing was touched"
+msgstr ""
+"Forger ki lines ek jaisi parhi jati hain aur sahi wali chuni nahi ja sakti - kuch nahi chheda gaya"
+
 msgid "the Gang Entrance didn't let us in"
 msgstr "Gang Entrance ne andar nahi jane diya"
 
@@ -10534,6 +10547,10 @@ msgstr "game ne nahi bataya ke is character ne {team} chhor di"
 
 msgid "the game didn't say what equipment the bag holds - nothing was changed"
 msgstr "game ne nahi bataya baste mein kaun sa equipment hai - kuch nahi badla"
+
+msgid "the game didn't say what equipment you have - nothing was enhanced"
+msgstr ""
+"game ne nahi bataya ke aap ke paas kaunsa equipment hai - kuch enhance nahi hua"
 
 msgid "the game didn't say what the bag holds - nothing was changed"
 msgstr "game ne nahi bataya baste mein kya hai - kuch nahi badla"
@@ -11620,6 +11637,11 @@ msgstr "{n} minute drop ka waqt mahfooz rakh kar"
 msgid "with {skill}"
 msgstr "{skill} ke saath"
 
+msgid ""
+"without item=, market buy buys the lots ticked in the window and takes only check"
+msgstr ""
+"item= ke baghair, market buy window mein tick kiye hue lot kharidta hai aur sirf check leta hai"
+
 msgid "would break {n} {item}"
 msgstr "{n} {item} tootenge"
 
@@ -11709,6 +11731,9 @@ msgstr "kal"
 
 msgid "you"
 msgstr "aap"
+
+msgid "you have no equipment named exactly {item}"
+msgstr "aap ke paas bilkul {item} naam ka koi equipment nahi"
 
 msgid "you joined the gang today: the game allows no building until tomorrow"
 msgstr "aap aaj gang mein aaye: game kal tak build nahi karne deta"
@@ -12471,6 +12496,11 @@ msgstr "{n} apne points"
 
 msgid "{n} pieces are in the Soul Storehouse for the main character"
 msgstr "asal character ke liye Soul Storehouse mein {n} cheezein hain"
+
+msgid ""
+"{n} pieces are named {item}: which one to enhance can't be told - none was touched"
+msgstr ""
+"{n} pieces ka naam {item} hai: kaunsa enhance karna hai ye pata nahi chal sakta - koi nahi chheda gaya"
 
 msgid "{n} pieces the transfer bought aren't in the bag any more - left out"
 msgstr "muntaqili ki khareedi {n} cheezein ab baste mein nahi - chhod din"
