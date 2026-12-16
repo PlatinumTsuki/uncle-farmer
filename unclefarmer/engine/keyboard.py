@@ -155,6 +155,18 @@ def saved_in(p: dict[str, Any], scope: str, name: str, cls: str = "") -> bool:
                     else shared["all"])
 
 
+def held(p: dict[str, Any], name: str, without: str = "") -> bool:
+    """Whether this character finds a layout under that name in its own, its class's or everyone's
+    table - leaving out the table of the scope `without` ("" leaves none out): what it would still
+    find once the layout is deleted from that scope."""
+    cls = class_of(p)
+    shared = _read_shared()
+    own: dict[str, Any] = p.get("keyboard_profiles") or {}
+    tables: dict[str, dict[str, Any]] = {"character": own, "class": shared["class"].get(cls, {}) if cls else {},
+                                         "all": shared["all"]}
+    return any(name in table for scope, table in tables.items() if scope != without)
+
+
 def store(character: str, scope: str, name: str, layout: dict[str, Any] | None, cls: str = "") -> dict[str, Any]:
     """Save a layout (None deletes it) for the character, its class (cls) or everyone. Returns the
     character's profile as it now is."""

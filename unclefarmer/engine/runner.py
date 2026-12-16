@@ -611,6 +611,7 @@ class Run(threading.Thread):
                 stats.adopt_old_file(self.profile)      # its name-only results become its own, once
             bot.tally = self.tally = stats.Tally(self.character or "", self.title, clock=clock_for(bot),
                                                  tool=self._tool(), profile=self.profile)
+            bot.tally.keep_going()                        # a crash or a power cut leaves what it earned (stats.recover)
             if getattr(bot, "daily_stop_at", 0.0):
                 bot.tally.deadline(bot.daily_stop_at)     # Time remaining counts down to it at the latest
             bot.tally.update(bot, force=True)

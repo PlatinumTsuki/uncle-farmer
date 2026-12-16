@@ -162,6 +162,9 @@ def _start(boot: Lifecycle) -> wx.App | None:
     with boot.step("log settings"):
         applog.configure(config)
     from . import i18n
+    with boot.step("results of runs that never ended", must=False):
+        from . import stats
+        stats.recover()        # a crash or a power cut: what those runs had earned goes into the results
     with boot.step("language"):
         i18n.load(config.get("language", "en"))
     with boot.step("game language"):

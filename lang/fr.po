@@ -3133,6 +3133,13 @@ msgid "It also stops by itself:"
 msgstr "Il s'arrête aussi tout seul :"
 
 msgid ""
+"It is still named by:\n"
+"{uses}"
+msgstr ""
+"Il est encore utilisé par :\n"
+"{uses}"
+
+msgid ""
 "It stops at the number, the price limit, your arnebia reserve, or a full storehouse."
 msgstr ""
 "L'arrêt se fait au nombre demandé, à la limite de prix, à votre réserve d'arnebia ou quand le Storehouse est plein."
@@ -7120,6 +7127,9 @@ msgstr ""
 msgid "an announcement about the server wasn't understood: {line}"
 msgstr "une annonce sur le serveur n'a pas été comprise : {line}"
 
+msgid "and {n} more"
+msgstr "et {n} de plus"
+
 msgid "another character came in"
 msgstr "un autre personnage est entré"
 
@@ -10166,6 +10176,9 @@ msgstr "l'Animal Shed n'a rien à nourrir pour l'instant"
 msgid "the Arnebia transfer"
 msgstr "transfert d'arnebia"
 
+msgid "the Autopilot day of {character}"
+msgstr "la journée Autopilot de {character}"
+
 msgid "the Blacksmith didn't ask to confirm"
 msgstr "le Blacksmith n'a pas demandé de confirmer"
 
@@ -10533,6 +10546,9 @@ msgstr "le téléphérique est arrivé - sortie par sa porte"
 
 msgid "the character"
 msgstr "le personnage"
+
+msgid "the character chain, the row of {character}"
+msgstr "la chaîne de personnages, la ligne de {character}"
 
 msgid "the character didn't leave the game"
 msgstr "le personnage n'a pas quitté le jeu"
@@ -11127,8 +11143,14 @@ msgstr "l'endroit où en est la partie est gardé : elle pourra reprendre de là
 msgid "the saved account was refused: log in to it by hand once"
 msgstr "le compte enregistré a été refusé : s'y connecter une fois à la main"
 
+msgid "the schedule of {character}, {when}"
+msgstr "l'horaire de {character}, {when}"
+
 msgid "the script is too long (over {max} characters)"
 msgstr "le script est trop long (plus de {max} caractères)"
+
+msgid "the script {name}"
+msgstr "le script {name}"
 
 msgid "the server answers again: going on"
 msgstr "le serveur répond à nouveau : on continue"
@@ -11412,6 +11434,9 @@ msgstr "le {role} n'a pas pris {item}"
 
 msgid "the {shard} box stays ticked with none in the bag"
 msgstr "la case {shard} reste cochée sans aucun dans le sac"
+
+msgid "the {stage} list of {character}"
+msgstr "la liste « {stage} » de {character}"
 
 msgid "the {tool} can't repair this gear: {what}"
 msgstr "le {tool} ne peut pas réparer cet équipement : {what}"

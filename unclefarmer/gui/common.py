@@ -416,6 +416,13 @@ def ask(parent: wx.Window | None, message: str, title: str | None = None) -> boo
     return wx.MessageBox(message, title or _("Uncle Farmer"), wx.YES_NO | wx.ICON_QUESTION, parent) == wx.YES
 
 
+def ask_warning(parent: wx.Window | None, message: str, title: str | None = None) -> bool:
+    """A question whose answer can't be taken back and whose message carries a warning: Yes or No,
+    with No the button a bare Enter presses."""
+    return wx.MessageBox(message, title or _("Uncle Farmer"), wx.YES_NO | wx.NO_DEFAULT | wx.ICON_WARNING,
+                         parent) == wx.YES
+
+
 def ask_ok(parent: wx.Window | None, message: str, title: str | None = None) -> bool:
     """OK or Cancel: for a step the player starts by pressing OK (closing the games)."""
     return wx.MessageBox(message, title or _("Uncle Farmer"), wx.OK | wx.CANCEL | wx.ICON_WARNING, parent) == wx.OK

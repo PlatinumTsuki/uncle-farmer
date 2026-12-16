@@ -126,6 +126,10 @@ class FakeTally:
         self.finished_with = None
         self.saved = False
         self.drop_left: int | None = None
+        self.kept = False
+
+    def keep_going(self, every: float = 120.0) -> None:
+        self.kept = True
 
     def update(self, bot: Parts, force: bool=False) -> None:
         self.updates.append(force)
@@ -375,6 +379,7 @@ def test_run_completes_and_reports(monkeypatch: pytest.MonkeyPatch, tmp_path: Pa
     assert run.ended_by_itself is True
     assert bot_of(run).ran is True and bot_of(run).finish_calls == 1
     assert run.tally is not None and as_kind(FakeTally, run.tally).saved is True
+    assert as_kind(FakeTally, run.tally).kept is True           # its results are kept while it runs (a crash loses nothing)
     assert links[0].closed is True
     assert "keysup" in links[0].sent
     assert any("starting TestRun as Hero" in line for line, _ in logs)

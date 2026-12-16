@@ -8,10 +8,10 @@ from typing import Any
 import wx
 
 from .. import settings
-from ..engine import keyboard
+from ..engine import keyboard, uses
 from ..i18n import _
 from ..link import AgentError, AgentLink
-from .common import Dialog, Form, ask, buttons, error, labeled, page, tabs
+from .common import Dialog, Form, ask, ask_warning, buttons, error, labeled, page, tabs
 
 
 def binding_text(binding: keyboard.Binding) -> str:
@@ -264,8 +264,12 @@ class KeyboardDialog(Dialog):
             self._load(scope, name)
 
     def _delete(self, _event: wx.Event) -> None:
-        if not self.selected or not ask(self, _("Delete keyboard profile {name}?",
-                                                name=self._entry_label(self.selected_scope, self.selected))):
+        if not self.selected:
+            return
+        question = _("Delete keyboard profile {name}?", name=self._entry_label(self.selected_scope, self.selected))
+        found = uses.of(uses.KEYBOARD, self.selected, character=self.character, scope=self.selected_scope,
+                        cls=self.cls)
+        if not (ask_warning(self, uses.question(question, found)) if found else ask(self, question)):
             return
         try:
             self.cfg = keyboard.store(self.character, self.selected_scope, self.selected, None, self.cls)

@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+**Results and the chain's files survive a crash**
+
+- A run's results were only written when it ended, so a crash, a power cut or a slow close lost them.
+  While it runs, what it has earned is now kept every couple of minutes beside the results, and the next
+  start adds it to the character's results.
+- The character chain's list and its marks for the day are written whole or not at all, and read again
+  when another program holds them for a moment, instead of being taken for an empty chain.
+
+**Deleting a plan, a script or a keyboard profile says who still uses it**
+
+- The question now lists the schedules, the character chain, the Autopilot day and the Before and After
+  farming lists (and scripts, for a keyboard profile) that still name it, and answers No unless you
+  choose Yes. Nothing else is changed.
+- A character's Autopilot day set to one script of the day no longer farms the best map when its plan is
+  gone and the script isn't written yet: it has nothing to run, as with the Triggers lists.
+
 **Bag, market and craft windows: fewer silent losses**
 
 - Bag and supplies: an unticked supply line you made is now kept (only a suggestion nobody ticked or

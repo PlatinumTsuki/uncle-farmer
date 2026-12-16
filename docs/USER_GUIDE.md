@@ -121,7 +121,7 @@ Use the arrow keys to open a submenu, **Enter** to choose an action, and **Escap
 
 This tab contains your plans and scripts. Select one to see a summary of what it does.
 
-The **New plan** and **New script** buttons are on this tab. Everything else you can do with the selected plan or script is in its menu (**Applications** key, **Shift+F10**, or right-click): Run selected, Edit, Duplicate, Export, Delete, New plan, New script, and Import. You can also press **Enter** to edit it and **Delete** to delete it.
+The **New plan** and **New script** buttons are on this tab. Everything else you can do with the selected plan or script is in its menu (**Applications** key, **Shift+F10**, or right-click): Run selected, Edit, Duplicate, Export, Delete, New plan, New script, and Import. You can also press **Enter** to edit it and **Delete** to delete it. Before deleting a plan or a script, Uncle Farmer checks what still names it: schedules, the character chain, a character's Autopilot day, and the Before farming and After farming lists. If something does, the question lists it (the answer is No unless you choose Yes), because those would find nothing to run later. Deleting it is still your choice, and the places that named it are not changed.
 
 ### Log tab
 
@@ -1083,6 +1083,8 @@ Use **Edit binding** on each tab to change a slot. **Toggle preparation** on a b
 **Shared with** decides who has the profile: **This character only**, **Every Elf character** (every character of its class; Elf here) or **Every character**. A shared profile shows in the Keyboard Manager of each of those characters, so a new character gets its keys back in one go. When two have the same name, the character's own comes first, then its class's, then everyone's.
 
 Applying puts on what the character has and names the rest at the end: a skill it hasn't learned, an item missing from the bag, a fusion beast or pet it doesn't own, a key the game didn't take. Skills are found by the game's own number (the same for every character of a class, whatever the skill's level), else by name. Fusion beasts and pets are each character's own, so on another character they are found by name; a pet by its exact name, the name you gave it included.
+
+**Delete profile** asks first, and when a Before farming or After farming list, or a saved script, names the profile (and the character wouldn't find another profile of that name), the question lists them and the answer is No unless you choose Yes.
 
 Choose **Apply profile** while out of combat and with game menus closed. For automation, add **Apply keyboard profile** under **Character settings → Triggers → Before farming** or **After farming**. The Before farming list can be skipped if you start on the farming map. Use that tab's checkbox to control when it runs. Schedules can run either trigger sequence or a saved script with a `keyboard_profile` command. Place that command at the point where your script needs a different layout.
 
@@ -2267,6 +2269,8 @@ The summary starts with how long the character has farmed and how much of today'
 You can also change the spoken results settings to hear an update every few minutes or turn these announcements off.
 
 All results are saved in the `results` folder, with a separate file for each character.
+
+While a run is going, Uncle Farmer also keeps what it has earned so far in a small file in that folder, ending in `.running`, and renews it every couple of minutes. If the program or the computer stops before the run ends, the next start adds those results to the character's results and removes the file, so a power cut loses at most the last couple of minutes.
 
 ## Keyboard shortcuts
 

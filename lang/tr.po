@@ -3078,6 +3078,11 @@ msgid "It also stops by itself:"
 msgstr "Kendiliğinden de durur:"
 
 msgid ""
+"It is still named by:\n"
+"{uses}"
+msgstr ""
+
+msgid ""
 "It stops at the number, the price limit, your arnebia reserve, or a full storehouse."
 msgstr ""
 
@@ -6921,6 +6926,9 @@ msgstr ""
 msgid "an announcement about the server wasn't understood: {line}"
 msgstr "sunucuyla ilgili bir duyuru anlaşılamadı: {line}"
 
+msgid "and {n} more"
+msgstr ""
+
 msgid "another character came in"
 msgstr ""
 
@@ -9884,6 +9892,9 @@ msgstr "Hayvan Kulübesi'nde şu an beslenecek bir şey yok"
 msgid "the Arnebia transfer"
 msgstr ""
 
+msgid "the Autopilot day of {character}"
+msgstr ""
+
 msgid "the Blacksmith didn't ask to confirm"
 msgstr ""
 
@@ -10236,6 +10247,9 @@ msgstr "teleferik vardı - kapısından çıkılıyor"
 
 msgid "the character"
 msgstr "karakter"
+
+msgid "the character chain, the row of {character}"
+msgstr ""
 
 msgid "the character didn't leave the game"
 msgstr ""
@@ -10803,8 +10817,14 @@ msgstr ""
 msgid "the saved account was refused: log in to it by hand once"
 msgstr "kayıtlı hesap reddedildi: bir kez elle giriş yapın"
 
+msgid "the schedule of {character}, {when}"
+msgstr ""
+
 msgid "the script is too long (over {max} characters)"
 msgstr "betik çok uzun ({max} karakter üstü)"
+
+msgid "the script {name}"
+msgstr ""
 
 msgid "the server answers again: going on"
 msgstr "sunucu yeniden yanıt veriyor: devam ediliyor"
@@ -11080,6 +11100,9 @@ msgstr "{role} {item} almadı"
 
 msgid "the {shard} box stays ticked with none in the bag"
 msgstr "çantada hiç olmasa da {shard} kutusu işaretli kalıyor"
+
+msgid "the {stage} list of {character}"
+msgstr ""
 
 msgid "the {tool} can't repair this gear: {what}"
 msgstr "{tool} bu ekipmanı onaramaz: {what}"

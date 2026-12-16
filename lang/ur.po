@@ -3116,6 +3116,13 @@ msgid "It also stops by itself:"
 msgstr "Ye khud bhi ruk jata hai:"
 
 msgid ""
+"It is still named by:\n"
+"{uses}"
+msgstr ""
+"Yeh abhi bhi in mein istemal hota hai:\n"
+"{uses}"
+
+msgid ""
 "It stops at the number, the price limit, your arnebia reserve, or a full storehouse."
 msgstr ""
 
@@ -7058,6 +7065,9 @@ msgstr ""
 msgid "an announcement about the server wasn't understood: {line}"
 msgstr "server ke bare mein ek announcement samajh nahi aayi: {line}"
 
+msgid "and {n} more"
+msgstr "aur {n} mazeed"
+
 msgid "another character came in"
 msgstr "koi aur character andar aa gaya"
 
@@ -10097,6 +10107,9 @@ msgstr "Animal Shed par abhi khilane ko kuch nahi"
 msgid "the Arnebia transfer"
 msgstr "Arnebia ki muntaqili"
 
+msgid "the Autopilot day of {character}"
+msgstr "{character} ka Autopilot day"
+
 msgid "the Blacksmith didn't ask to confirm"
 msgstr "Blacksmith ne tasdeeq nahi poochi"
 
@@ -10462,6 +10475,9 @@ msgstr "cable car pohanch gayi - us ke darwaze se bahar"
 
 msgid "the character"
 msgstr "character"
+
+msgid "the character chain, the row of {character}"
+msgstr "character chain, {character} ki row"
 
 msgid "the character didn't leave the game"
 msgstr "character ne game nahin chhora"
@@ -11050,8 +11066,14 @@ msgstr "run ki jagah mehfooz hai: yeh wahin se jaari reh sakta hai"
 msgid "the saved account was refused: log in to it by hand once"
 msgstr "save kiya hua account qabool nahi hua: ek baar khud login karein"
 
+msgid "the schedule of {character}, {when}"
+msgstr "{character} ka schedule, {when}"
+
 msgid "the script is too long (over {max} characters)"
 msgstr "script bohat lambi hai ({max} characters se zyada)"
+
+msgid "the script {name}"
+msgstr "script {name}"
 
 msgid "the server answers again: going on"
 msgstr "server dobara jawab de raha hai: kaam jari hai"
@@ -11331,6 +11353,9 @@ msgstr "{role} ne {item} nahi liya"
 
 msgid "the {shard} box stays ticked with none in the bag"
 msgstr "{shard} ka khana tick hi raha, jabke baste mein koi nahi"
+
+msgid "the {stage} list of {character}"
+msgstr "{character} ki {stage} list"
 
 msgid "the {tool} can't repair this gear: {what}"
 msgstr "{tool} is equipment ki marammat nahi kar sakta: {what}"

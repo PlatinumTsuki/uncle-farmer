@@ -44,6 +44,8 @@ Hit = dict[str, Any]          # one recorded hit: damage, kind, skill, target
 
 RESULTS = os.path.join(paths.APP, "results")
 UPDATE_EVERY = 20.0          # seconds between bag readings while running
+CHECKPOINT_EVERY = 120.0     # seconds between two checkpoints of a running run (keep_going)
+RUNNING = ".running"         # a running run's checkpoint: results/<character>.<start>.running
 ARNEBIA = "arnebia"
 FARMING = "farming"          # a record's kind: farming, or a job that isn't (TOOL)
 TOOL = "tool"
@@ -456,6 +458,45 @@ class Tally:
         self.saved = False                 # save() writes a run's records once, however often it is called
         self.spoken = self.clock.time()    # for the spoken progress lines (results_every)
         self.deadlines: list[float] = []   # clock times the run ends at the latest (deadline())
+        self.keep_every: float | None = None     # seconds between checkpoints; None: none are kept (keep_going)
+        self.kept_at = -math.inf                 # the clock time of the last checkpoint
+        self.kept_path: str | None = None        # the checkpoint's file, once there is one
+
+    def keep_going(self, every: float = CHECKPOINT_EVERY) -> None:
+        """Keep what the run has earned in a checkpoint file while it runs, at most every `every`
+        seconds of its clock (the readings in update() carry it out). A run that never reaches its
+        end (the program killed, the power gone) leaves nothing else: recover() at the next start
+        puts what the checkpoint holds into the character's results. save() takes the file away."""
+        self.keep_every = every
+
+    def _keep(self, now: float) -> None:
+        if self.keep_every is None or self.saved or self.ended is not None or now - self.kept_at < self.keep_every:
+            return
+        self.kept_at = now
+        try:
+            records = _worth(self.results())
+            if not records:
+                return                   # nothing to keep yet
+            who = self.profile or self.character
+            path = self.kept_path or _checkpoint_file(who, self.started)
+            json.save(path, {"who": who, "records": records}, indent=None)
+            self.kept_path = path
+            _live.add(path)
+        except Exception as e:           # the checkpoint is a safety net: never a reason to stop the run
+            carry_on(e, "keeping the run's results so far")
+
+    def _drop_checkpoint(self) -> None:
+        """The run's records are in the results file: its checkpoint has nothing more to say."""
+        path, self.kept_path, self.keep_every = self.kept_path, None, None
+        if path is None:
+            return
+        _live.discard(path)
+        try:
+            filelock.delete(path)        # (the app holds its results folder's files: its own delete lets go first)
+        except FileNotFoundError:
+            pass
+        except OSError as e:             # left there: the next start finds its records saved already
+            carry_on(e, "taking away the run's checkpoint")
 
     # the main activity's numbers, as the run's own record has them
     @property
@@ -483,6 +524,7 @@ class Tally:
         if not force and now - self.last_update < UPDATE_EVERY:
             return
         self.last_update = now
+        self._keep(now)
         try:
             rows = bot.bag_rows()
             me = bot.me()
@@ -820,13 +862,7 @@ class Tally:
             if self.saved:
                 return                   # once only: a second save would count the run's usage twice
             records = self.results()
-        lines: list[str] = []
-        for r in records:
-            empty = not (r["kills"] or r["deaths"] or r["arnebia"] or r["picked"] or r["used"]
-                         or r["contribution"] or r["experience"] or r.get("experience_lost"))
-            if empty and (r["minutes"] < 0.5 or len(records) > 1):
-                continue                 # nothing happened (a script that only ran the chores); don't clutter
-            lines.append(json.dumps(r, ensure_ascii=False) + "\n")
+        lines = [json.dumps(r, ensure_ascii=False) + "\n" for r in _worth(records)]
         if lines:
             who = self.profile or self.character
             adopt_old_file(who)        # (once; a file another program held is moved now, if it can be)
@@ -839,6 +875,99 @@ class Tally:
                     _append_whole(path, "".join(lines))
         with self.lock:
             self.saved = True
+        self._drop_checkpoint()
+
+
+def _worth(records: list[Record]) -> list[Record]:
+    """The records worth keeping: not one of a run where nothing happened (a script that only ran
+    the chores), which would only clutter the history."""
+    out: list[Record] = []
+    for r in records:
+        empty = not (r.get("kills") or r.get("deaths") or r.get("arnebia") or r.get("picked") or r.get("used")
+                     or r.get("contribution") or r.get("experience") or r.get("experience_lost"))
+        if empty and (_num(r.get("minutes")) < 0.5 or len(records) > 1):
+            continue
+        out.append(r)
+    return out
+
+
+# ---------------------------------------------------------------- a run that never ended
+# A run's records are saved once, when it ends. While it runs (keep_going) they are also kept in
+# results/<character file>.<start>.running, written whole or not at all, and taken away by save().
+# One still there at the next start belongs to a run that never got to save: recover() adds its
+# records to the character's results (once: a record already there, from a save that was cut just
+# before the file went, is not added again) and takes the file away.
+_live: set[str] = set()      # the checkpoints of the runs going in this program: not recover()'s to take
+
+
+def _checkpoint_file(who: str, started: float) -> str:
+    return file_of(who)[:-len(".jsonl")] + "." + time.strftime("%Y-%m-%d_%H-%M-%S", time.localtime(started)) + RUNNING
+
+
+def _identity(r: Mapping[str, Any]) -> tuple[str, str, str]:
+    return str(r.get("start")), str(r.get("run")), str(r.get("kind"))
+
+
+def _known(path: str) -> set[tuple[str, str, str]]:
+    """The (start, run, kind) of every record already in a results file."""
+    found: set[tuple[str, str, str]] = set()
+    try:
+        with open(path, encoding="utf-8-sig", errors="replace") as f:
+            for line in f:
+                try:
+                    r = json.loads(line)
+                except ValueError:
+                    continue
+                if json.is_object(r):
+                    found.add(_identity(r))
+    except OSError:
+        pass
+    return found
+
+
+def recover() -> int:
+    """At the start: the records of the runs that never ended (see above) put into their
+    characters' results. How many were added."""
+    try:
+        names = sorted(n for n in os.listdir(RESULTS) if n.endswith(RUNNING))
+    except OSError:
+        return 0
+    return sum(_recover_one(os.path.join(RESULTS, n)) for n in names if os.path.join(RESULTS, n) not in _live)
+
+
+def _recover_one(path: str) -> int:
+    try:
+        raw: object = json.read(path)
+    except (OSError, ValueError):
+        return 0                         # not ours to judge: left where it is
+    who = raw.get("who") if json.is_object(raw) else None
+    kept = raw.get("records") if json.is_object(raw) else None
+    if not isinstance(who, str) or not who or not json.is_array(kept):
+        return 0
+    records = [r for r in kept if json.is_object(r) and _record(json.dumps(r)) is not None]
+    for r in records:
+        if r.get("remaining_minutes") is not None:
+            r["remaining_minutes"] = 0.0     # whatever it had left, it is over
+    records = _worth(records)
+    added = 0
+    try:
+        adopt_old_file(who)
+        with json.lock_for(file_of(who)):
+            target = _readable(who)
+            with json.lock_for(target):
+                have = _known(target)
+                fresh = [r for r in records if _identity(r) not in have]
+                if fresh:
+                    os.makedirs(RESULTS, exist_ok=True)
+                    _append_whole(target, "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in fresh))
+                added = len(fresh)
+        filelock.delete(path)
+    except FileNotFoundError:
+        pass                             # taken away meanwhile
+    except OSError as e:                 # the next start tries again
+        carry_on(e, "recovering the results of a run that never ended")
+        return 0
+    return added
 
 
 def _append_whole(path: str, text: str) -> None:

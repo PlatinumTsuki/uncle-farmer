@@ -54,8 +54,7 @@ def _rows(raw: object) -> list[Row]:
 def load() -> tuple[list[Row], str]:
     """(the rows, what happens at the end: "stay" or "close")."""
     try:
-        with open(CHAIN_FILE, encoding="utf-8") as f:
-            got = json.load(f)
+        got = json.read(CHAIN_FILE, None)       # (waits out a file another program holds for a moment)
     except (OSError, ValueError):
         return [], "stay"
     if not json.is_object(got):
@@ -68,16 +67,14 @@ def save(rows: list[Row], end: str) -> None:
     data = {"format": 1, "end": end if end in ENDS else "stay",
             "rows": [{"profile": r.profile, "do": r.do, **({"plan": r.plan} if r.do == "plan" else {})} for r in rows]}
     with _lock:
-        with open(CHAIN_FILE, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
+        json.save(CHAIN_FILE, data, indent=2)       # whole or not at all: a cut leaves the old chain
 
 
 # ---------------------------------------------------------------- the day's marks
 def _marks() -> dict[str, dict[str, Any]]:
     """{profile: {"spare": seconds of drop time left past the kept time, "redone": n}} for today."""
     try:
-        with open(os.path.join(paths.PROFILES, DONE_FILE), encoding="utf-8") as f:
-            got = json.load(f)
+        got = json.read(os.path.join(paths.PROFILES, DONE_FILE), None)
     except (OSError, ValueError):
         return {}
     if not json.is_object(got) or got.get("day") != daily.game_day():
@@ -90,8 +87,7 @@ def _marks() -> dict[str, dict[str, Any]]:
 
 def _write(marks: dict[str, dict[str, Any]]) -> None:
     try:
-        with open(os.path.join(paths.PROFILES, DONE_FILE), "w", encoding="utf-8") as f:
-            json.dump({"day": daily.game_day(), "done": marks}, f, ensure_ascii=False, indent=1)
+        json.save(os.path.join(paths.PROFILES, DONE_FILE), {"day": daily.game_day(), "done": marks}, indent=1)
     except OSError:
         pass
 

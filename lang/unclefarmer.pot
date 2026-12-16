@@ -3024,6 +3024,11 @@ msgid "It also stops by itself:"
 msgstr ""
 
 msgid ""
+"It is still named by:\n"
+"{uses}"
+msgstr ""
+
+msgid ""
 "It stops at the number, the price limit, your arnebia reserve, or a full storehouse."
 msgstr ""
 
@@ -6735,6 +6740,9 @@ msgstr ""
 msgid "an announcement about the server wasn't understood: {line}"
 msgstr ""
 
+msgid "and {n} more"
+msgstr ""
+
 msgid "another character came in"
 msgstr ""
 
@@ -9608,6 +9616,9 @@ msgstr ""
 msgid "the Arnebia transfer"
 msgstr ""
 
+msgid "the Autopilot day of {character}"
+msgstr ""
+
 msgid "the Blacksmith didn't ask to confirm"
 msgstr ""
 
@@ -9948,6 +9959,9 @@ msgid "the cable car has arrived - out through its door"
 msgstr ""
 
 msgid "the character"
+msgstr ""
+
+msgid "the character chain, the row of {character}"
 msgstr ""
 
 msgid "the character didn't leave the game"
@@ -10491,7 +10505,13 @@ msgstr ""
 msgid "the saved account was refused: log in to it by hand once"
 msgstr ""
 
+msgid "the schedule of {character}, {when}"
+msgstr ""
+
 msgid "the script is too long (over {max} characters)"
+msgstr ""
+
+msgid "the script {name}"
 msgstr ""
 
 msgid "the server answers again: going on"
@@ -10758,6 +10778,9 @@ msgid "the {role} didn't take {item}"
 msgstr ""
 
 msgid "the {shard} box stays ticked with none in the bag"
+msgstr ""
+
+msgid "the {stage} list of {character}"
 msgstr ""
 
 msgid "the {tool} can't repair this gear: {what}"

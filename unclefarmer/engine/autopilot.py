@@ -141,12 +141,15 @@ def write_day(p: dict[str, Any], display: str, plan_text: str | None) -> str:
 def item_for(p: dict[str, Any], display: str, plan_text: str | None) -> tuple[str, str] | None:
     """What Start (or the daily schedule) runs for these choices: the plan, the best-map script
     with the lists around it, or the script of the day (written only when it isn't there yet, so a
-    player's own changes to it stay). None when the day farms with a plan and none is chosen."""
+    player's own changes to it stay). None when the day farms with a plan and none can be had: none
+    is chosen, or the one chosen is gone or can't be read (never the best map instead, unasked)."""
     from .plan import script_path
     c = choices(p)
     if c["how"] == "script":
         name = script_name(DAY_SCRIPT, display)
         if not os.path.exists(script_path(name)):
+            if c["farm"] == "plan" and not plan_text:
+                return None
             write_day(p, display, plan_text)
         return "script", name
     if c["farm"] == "best":

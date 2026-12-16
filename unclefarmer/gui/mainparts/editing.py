@@ -8,10 +8,10 @@ import subprocess
 import wx
 
 from ... import applog, filelock, gameinstall, i18n, paths, settings
-from ...engine import dungeon, plan as plans, script, town
+from ...engine import dungeon, plan as plans, script, town, uses
 from ...i18n import _
 from .. import agentfix
-from ..common import ask, ask_ok, error, info, save_file, show_text, modal
+from ..common import ask, ask_ok, ask_warning, error, info, save_file, show_text, modal
 from ..plan import PlanDialog
 from ..profile import ProfileDialog
 from ..scripts import ScriptDialog
@@ -137,7 +137,9 @@ class EditingMixin(FrameParts):
         item = self.active_item()
         if not item:
             return
-        if not ask(self, _("Delete {name}? This can't be undone.", name=item[1])):
+        question = _("Delete {name}? This can't be undone.", name=item[1])
+        found = uses.of(item[0], item[1])
+        if not (ask_warning(self, uses.question(question, found)) if found else ask(self, question)):
             return
         try:
             if item[0] == "plan":

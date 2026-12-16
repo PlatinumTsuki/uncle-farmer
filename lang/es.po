@@ -3094,6 +3094,11 @@ msgid "It also stops by itself:"
 msgstr "También se detiene por sí solo:"
 
 msgid ""
+"It is still named by:\n"
+"{uses}"
+msgstr ""
+
+msgid ""
 "It stops at the number, the price limit, your arnebia reserve, or a full storehouse."
 msgstr ""
 
@@ -6970,6 +6975,9 @@ msgstr ""
 msgid "an announcement about the server wasn't understood: {line}"
 msgstr "no se entendió un anuncio sobre el servidor: {line}"
 
+msgid "and {n} more"
+msgstr ""
+
 msgid "another character came in"
 msgstr ""
 
@@ -9962,6 +9970,9 @@ msgstr "el Cobertizo para animales no tiene nada que alimentar ahora"
 msgid "the Arnebia transfer"
 msgstr ""
 
+msgid "the Autopilot day of {character}"
+msgstr ""
+
 msgid "the Blacksmith didn't ask to confirm"
 msgstr ""
 
@@ -10315,6 +10326,9 @@ msgstr "el teleférico ha llegado - saliendo por su puerta"
 
 msgid "the character"
 msgstr "el personaje"
+
+msgid "the character chain, the row of {character}"
+msgstr ""
 
 msgid "the character didn't leave the game"
 msgstr ""
@@ -10887,8 +10901,14 @@ msgstr ""
 msgid "the saved account was refused: log in to it by hand once"
 msgstr "la cuenta guardada fue rechazada: entra en ella a mano una vez"
 
+msgid "the schedule of {character}, {when}"
+msgstr ""
+
 msgid "the script is too long (over {max} characters)"
 msgstr "el script es demasiado largo (más de {max} caracteres)"
+
+msgid "the script {name}"
+msgstr ""
 
 msgid "the server answers again: going on"
 msgstr "el servidor vuelve a responder: se continúa"
@@ -11168,6 +11188,9 @@ msgstr "el {role} no aceptó {item}"
 
 msgid "the {shard} box stays ticked with none in the bag"
 msgstr "la casilla de {shard} sigue marcada sin ninguno en la bolsa"
+
+msgid "the {stage} list of {character}"
+msgstr ""
 
 msgid "the {tool} can't repair this gear: {what}"
 msgstr "la {tool} no puede reparar este equipo: {what}"
