@@ -66,6 +66,9 @@ KEYS = (
 REQUIRED = {"move.up", "move.down", "move.left", "move.right", "target.west", "target.north", "target.south",
             "target.east", "pk_key", "target_mode_key", "bag_up", "bag_down", "bag_left", "bag_right",
             "use_key", "category_key"}
+# The bot presses these without checking that they are set, and a value saved empty replaces the default:
+# it would send a key line with no key and stop. So Change key never offers "none" for them.
+ALWAYS_PRESSED = {"discard_key", "enter_key", "esc_key", "action_menu_key"}
 
 
 class PotionTiming(TypedDict):
@@ -1061,10 +1064,10 @@ class AdvancedDialog(Dialog):
         if i < 0:
             return
         k, label = KEYS[i]
-        with KeyDialog(self, _(label), self.keys[k]) as d:
+        with KeyDialog(self, _(label), self.keys[k], optional=k not in REQUIRED | ALWAYS_PRESSED) as d:
             if d.ShowModal() == wx.ID_OK:
                 self.keys[k] = d.value
-                self.key_list.SetItem(i, 1, d.value)
+                self.key_list.SetItem(i, 1, d.value or _("none"))
         self.key_list.SetFocus()
 
     def on_read(self, _evt: wx.Event) -> None:

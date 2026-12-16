@@ -4,6 +4,7 @@ and the updater."""
 from __future__ import annotations
 
 import os
+from collections.abc import Callable
 from typing import Any
 
 import wx
@@ -20,9 +21,11 @@ CHECK_UPDATES = wx.ID_HIGHEST + 41      # Updater tab, "Save and check for updat
 
 
 class SetupDialog(Dialog):
-    def __init__(self, parent: wx.Window, app_settings: dict[str, Any]) -> None:
+    def __init__(self, parent: wx.Window, app_settings: dict[str, Any],
+                 bots_running: Callable[[], bool] = lambda: False) -> None:
         super().__init__(parent, title=_("Settings"), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.s = app_settings
+        self.bots_running = bots_running        # asked when Install or Remove is pressed: runs start and end meanwhile
         root = wx.BoxSizer(wx.VERTICAL)
         nb = tabs(self)
         self.game_page(nb)
@@ -220,7 +223,17 @@ class SetupDialog(Dialog):
         elif not quiet:
             info(self, _("Mist World isn't running. Start it, or use Browse."))
 
+    def agent_busy(self) -> bool:
+        """Install and Remove change the game's settings at once (Cancel doesn't undo them), and a game
+        closes under a running bot: they wait until every bot has stopped, as the reinstall at start does."""
+        if not self.bots_running():
+            return False
+        error(self, _("A bot is running. Stop every running bot, then use Install or Remove."))
+        return True
+
     def on_install(self, _evt: wx.Event) -> None:
+        if self.agent_busy():
+            return
         try:
             gameinstall.install(self.folder.GetValue().strip())
         except OSError as e:
@@ -245,6 +258,8 @@ class SetupDialog(Dialog):
             info(self, _("The games are closed. Start Mist World again: it loads the agent as it starts."))
 
     def on_remove(self, _evt: wx.Event) -> None:
+        if self.agent_busy():
+            return
         if not ask(self, _("Remove the agent from the game? The bot won't work until you install it again.")):
             return
         try:
@@ -253,6 +268,7 @@ class SetupDialog(Dialog):
             error(self, _("Couldn't change the game's settings: {err}", err=e))
             return
         self.refresh()
+        info(self, _("The agent is removed from the game's settings. This is done now: Cancel doesn't bring it back."))
 
     def apply(self) -> None:
         self.s["game_folder"] = self.folder.GetValue().strip()

@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+**Small fixes in the key window, Settings and the arnebia transfer**
+
+- Change key: a key that may stay unset (the hearthstone hotkey, the character sheet key...) can be
+  emptied again: clear the name and press OK. The keys the bot always presses (discard, choose in a
+  dialog, close a dialog, action menu) can't be emptied. Pressing Shift (for Shift+Tab) or Ctrl on the
+  way to a key no longer saves "shift" or "lctrl"; they count only when pressed alone and let go.
+- Settings: Install and Remove of the agent wait until no bot, character chain, transfer or lost run
+  waiting to carry on is running, as the reinstall at start does. Remove now says it is done at once
+  (Cancel doesn't bring it back).
+- Arnebia transfer: "the half of ... never started" names the character instead of "give" or "take",
+  and Stop ends the log-out between two halves at once instead of letting it finish.
+
 **Results and the chain's files survive a crash**
 
 - A run's results were only written when it ended, so a crash, a power cut or a slow close lost them.

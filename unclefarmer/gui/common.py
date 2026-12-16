@@ -531,30 +531,58 @@ def key_from_event(evt: wx.KeyEvent) -> str | None:
 
 class KeyDialog(Dialog):
     """Change one key: press it in the Key field (Tab leaves the field), or type its name in the
-    Name field. Both show the same value."""
+    Name field. Both show the same value. A key that may be left unset (optional) can be emptied:
+    empty in the Name field means none. Shift, Ctrl or Alt pressed alone are taken when let go,
+    never when they only come before another key (Shift+Tab leaves the field)."""
 
-    def __init__(self, parent: wx.Window, action: str, current: str) -> None:
+    def __init__(self, parent: wx.Window, action: str, current: str, optional: bool = False) -> None:
         super().__init__(parent, title=_("Change key"))
         self.value = current
+        self.optional = optional
+        self.modifier: tuple[int, str] | None = None    # (code, name) of a modifier pressed and not yet followed by a key
         root = wx.BoxSizer(wx.VERTICAL)
         f = Form(self)
         self.capture = f.add(_("Press the new key for {action}:", action=action),
                              lambda p: wx.TextCtrl(p, value=current, style=wx.TE_READONLY, size=wx.Size(220, -1)))
-        self.typed = f.text(_("Or type its &name:"), current)
+        self.typed = f.text(_("Or type its &name (leave it empty for none):") if optional
+                            else _("Or type its &name:"), current)
         root.Add(f.grid, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, MARGIN)
         ok_cancel(self, root)
         self.SetSizerAndFit(root)
         self.capture.Bind(wx.EVT_KEY_DOWN, self.on_key)
+        self.capture.Bind(wx.EVT_KEY_UP, self.on_key_up)
+        self.capture.Bind(wx.EVT_KILL_FOCUS, self.on_kill_focus)
         self.capture.Bind(wx.EVT_CHAR, lambda e: None)
         self.Bind(wx.EVT_BUTTON, self.on_ok, id=wx.ID_OK)
         self.capture.SetFocus()
 
     def on_key(self, evt: wx.KeyEvent) -> None:
         code = evt.GetKeyCode()
+        if code in (wx.WXK_SHIFT, wx.WXK_CONTROL, wx.WXK_ALT):
+            if self.modifier is not None and self.modifier[0] != code:
+                self.modifier = None                  # two modifiers together (Ctrl+Shift): no key of its own
+                return
+            name = key_from_event(evt)                # taken on its release, if no key comes after it
+            self.modifier = (code, name) if name else None
+            return
+        self.modifier = None
         if code == wx.WXK_TAB or (code == wx.WXK_ESCAPE and not evt.HasAnyModifiers()):
             evt.Skip()
             return
-        key = key_from_event(evt)
+        self.set_captured(key_from_event(evt))
+
+    def on_key_up(self, evt: wx.KeyEvent) -> None:
+        pending = self.modifier
+        if pending is not None and evt.GetKeyCode() == pending[0]:      # the very key that was pressed in this field
+            self.modifier = None
+            self.set_captured(pending[1])
+
+    def on_kill_focus(self, evt: wx.FocusEvent) -> None:
+        """Leaving the field (Alt+Tab, a click, Tab): a modifier pressed before is let go elsewhere."""
+        self.modifier = None
+        evt.Skip()
+
+    def set_captured(self, key: str | None) -> None:
         if key:
             self.capture.ChangeValue(key)
             self.typed.ChangeValue(key)
@@ -562,6 +590,10 @@ class KeyDialog(Dialog):
 
     def on_ok(self, _evt: wx.CommandEvent) -> None:
         key = self.typed.GetValue().strip().lower()
+        if self.optional and not key:
+            self.value = ""
+            self.EndModal(wx.ID_OK)
+            return
         if not key_ok(key):
             error(self, _("'{value}' isn't a key the bot can press.", value=key))
             return

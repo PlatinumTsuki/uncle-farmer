@@ -986,6 +986,9 @@ msgid "; these keys hold a skill that is also on another key: {keys}"
 msgstr ""
 "; estas teclas têm uma habilidade que também está em outra tecla: {keys}"
 
+msgid "A bot is running. Stop every running bot, then use Install or Remove."
+msgstr ""
+
 msgid "A bot is running. Stop it and quit?"
 msgstr "Há um bot em execução. Parar e sair?"
 
@@ -4118,6 +4121,9 @@ msgstr "Ou após esta quantidade de conjurações que não causam &dano:"
 msgid "Or type a &name (several: a | b):"
 msgstr ""
 
+msgid "Or type its &name (leave it empty for none):"
+msgstr ""
+
 msgid "Or type its &name:"
 msgstr "Ou digite o &nome:"
 
@@ -5595,6 +5601,10 @@ msgid ""
 "The agent is reinstalled. Start Mist World again: it loads the agent as it starts."
 msgstr ""
 "O agente foi reinstalado. Inicie o Mist World novamente para carregá-lo."
+
+msgid ""
+"The agent is removed from the game's settings. This is done now: Cancel doesn't bring it back."
+msgstr ""
 
 msgid ""
 "The agent isn't installed in the game yet, and without it a second game closes right after it starts. Open Settings now?"

@@ -966,6 +966,9 @@ msgstr ""
 msgid "; these keys hold a skill that is also on another key: {keys}"
 msgstr ""
 
+msgid "A bot is running. Stop every running bot, then use Install or Remove."
+msgstr ""
+
 msgid "A bot is running. Stop it and quit?"
 msgstr ""
 
@@ -3986,6 +3989,9 @@ msgstr ""
 msgid "Or type a &name (several: a | b):"
 msgstr ""
 
+msgid "Or type its &name (leave it empty for none):"
+msgstr ""
+
 msgid "Or type its &name:"
 msgstr ""
 
@@ -5395,6 +5401,10 @@ msgstr ""
 
 msgid ""
 "The agent is reinstalled. Start Mist World again: it loads the agent as it starts."
+msgstr ""
+
+msgid ""
+"The agent is removed from the game's settings. This is done now: Cancel doesn't bring it back."
 msgstr ""
 
 msgid ""

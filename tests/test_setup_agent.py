@@ -1,0 +1,123 @@
+# pyright: reportPrivateUsage=false, reportAttributeAccessIssue=false, reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false, reportUnknownLambdaType=false
+"""Settings, Install and Remove of the agent: they change the game's settings at once, so they wait
+until no bot is running (the reinstall at start does the same), and Remove says it is done."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from typing import Any
+
+import pytest
+
+wx = pytest.importorskip("wx")
+
+from conftest import as_kind, stand_in  # noqa: E402
+from unclefarmer import gameinstall  # noqa: E402
+from unclefarmer.gui import setup  # noqa: E402
+from unclefarmer.gui.mainparts import editing  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def top() -> Iterator[Any]:
+    app = wx.App.Get() or wx.App(False)
+    try:
+        win = wx.Frame(None)
+    except Exception as e:                      # no desktop to make windows on
+        pytest.skip("no windows here: %s" % e)
+    yield win
+    win.Destroy()
+    del app
+
+
+class Calls:
+    def __init__(self) -> None:
+        self.installed: list[str] = []
+        self.removed: list[str] = []
+        self.errors: list[str] = []
+        self.infos: list[str] = []
+
+
+@pytest.fixture
+def calls(monkeypatch: pytest.MonkeyPatch) -> Calls:
+    c = Calls()
+    monkeypatch.setattr(gameinstall, "install", stand_in(gameinstall.install, lambda folder: c.installed.append(folder)))
+    monkeypatch.setattr(gameinstall, "uninstall", stand_in(gameinstall.uninstall, lambda folder: c.removed.append(folder)))
+    monkeypatch.setattr(setup, "error", stand_in(setup.error, lambda parent, message, title=None: c.errors.append(message)))
+    monkeypatch.setattr(setup, "info", stand_in(setup.info, lambda parent, message, title=None: c.infos.append(message)))
+    monkeypatch.setattr(setup, "ask", stand_in(setup.ask, lambda *a, **k: True))
+    monkeypatch.setattr(setup.agentfix, "running_pids", stand_in(setup.agentfix.running_pids, lambda: []))
+    return c
+
+
+def settings_window(top: Any, **fields: Any) -> Any:
+    """The frame's own open_setup, with Install or Remove pressed inside the window and Cancel after it."""
+    members = {"open_setup": editing.EditingMixin.open_setup, "bots_going": getattr(editing.EditingMixin, "bots_going", None)}
+    frame = type("Frame", (wx.Frame,), {k: v for k, v in members.items() if v is not None})(None)
+    frame.s = {"game_folder": "C:/Games/Mist World"}      # (not empty: the window would look for a running game)
+    frame.runs = {}
+    for k, v in fields.items():
+        setattr(frame, k, v)
+    return frame
+
+
+def press(monkeypatch: pytest.MonkeyPatch, button: str) -> None:
+    def show(self: setup.SetupDialog) -> int:
+        self.folder.ChangeValue("C:/Games/Mist World")
+        getattr(self, button)(as_kind(wx.CommandEvent, None))
+        return wx.ID_CANCEL
+    monkeypatch.setattr(setup.SetupDialog, "ShowModal", show)
+
+
+@pytest.mark.parametrize("button, done", [("on_install", "installed"), ("on_remove", "removed")])
+def test_install_and_remove_wait_for_the_running_bots(top: Any, calls: Calls, monkeypatch: pytest.MonkeyPatch,
+                                                      button: str, done: str) -> None:
+    frame = settings_window(top, runs={7: object()})
+    try:
+        press(monkeypatch, button)
+        frame.open_setup()
+        assert getattr(calls, done) == []
+        assert len(calls.errors) == 1 and "Stop every running bot" in calls.errors[0]
+    finally:
+        frame.Destroy()
+
+
+@pytest.mark.parametrize("busy", ["chain_state", "transfer_job"])
+def test_a_chain_or_transfer_between_two_runs_counts_as_running(top: Any, calls: Calls,
+                                                                monkeypatch: pytest.MonkeyPatch, busy: str) -> None:
+    frame = settings_window(top, **{busy: object()})
+    try:
+        press(monkeypatch, "on_remove")
+        frame.open_setup()
+        assert calls.removed == [] and len(calls.errors) == 1
+    finally:
+        frame.Destroy()
+
+
+def test_install_and_remove_work_when_nothing_runs(top: Any, calls: Calls, monkeypatch: pytest.MonkeyPatch) -> None:
+    frame = settings_window(top)
+    try:
+        press(monkeypatch, "on_install")
+        frame.open_setup()
+        assert calls.installed == ["C:/Games/Mist World"] and calls.errors == []
+        press(monkeypatch, "on_remove")
+        frame.open_setup()
+        assert calls.removed == ["C:/Games/Mist World"] and calls.errors == []
+        assert any("Cancel doesn't bring it back" in line for line in calls.infos)
+    finally:
+        frame.Destroy()
+
+
+def test_a_run_that_starts_while_the_window_is_open_is_seen(top: Any, calls: Calls,
+                                                            monkeypatch: pytest.MonkeyPatch) -> None:
+    """The check is made when the button is pressed, not when the window opened."""
+    frame = settings_window(top)
+    try:
+        def show(self: setup.SetupDialog) -> int:
+            frame.runs[7] = object()                    # a bot starts (a schedule, a chain) while Settings is open
+            self.on_install(as_kind(wx.CommandEvent, None))
+            return wx.ID_CANCEL
+        monkeypatch.setattr(setup.SetupDialog, "ShowModal", show)
+        frame.open_setup()
+        assert calls.installed == [] and len(calls.errors) == 1
+    finally:
+        frame.Destroy()

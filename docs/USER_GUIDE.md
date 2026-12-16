@@ -69,6 +69,8 @@ Uncle Farmer installs an agent by adding one line to the game's `mw.exe.vmoption
 
 To remove the agent, use **Remove** in the same place in Settings. This removes the added line.
 
+**Install** and **Remove** change the game's settings at once: pressing Cancel in Settings afterwards doesn't undo them. They wait until no bot is running (Stop every bot first), because the open games close when the agent is installed again.
+
 If you move the Uncle Farmer folder to another location, install the agent again so the game can find it.
 
 ### When the agent needs to be installed again

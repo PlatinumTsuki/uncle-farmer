@@ -975,6 +975,9 @@ msgstr "24 saatlik (16:05)"
 msgid "; these keys hold a skill that is also on another key: {keys}"
 msgstr "; bu tuşlardaki beceri başka bir tuşta da var: {keys}"
 
+msgid "A bot is running. Stop every running bot, then use Install or Remove."
+msgstr ""
+
 msgid "A bot is running. Stop it and quit?"
 msgstr "Bir bot çalışıyor. Durdurup çıkılsın mı?"
 
@@ -4064,6 +4067,9 @@ msgstr "Ya da hasar vermeye&n şu kadar kullanımdan sonra:"
 msgid "Or type a &name (several: a | b):"
 msgstr ""
 
+msgid "Or type its &name (leave it empty for none):"
+msgstr ""
+
 msgid "Or type its &name:"
 msgstr "Ya da adı&nı yaz:"
 
@@ -5513,6 +5519,10 @@ msgid ""
 "The agent is reinstalled. Start Mist World again: it loads the agent as it starts."
 msgstr ""
 "Ajan yeniden yüklendi. Mist World'ü yeniden başlat: ajanı açılırken yükler."
+
+msgid ""
+"The agent is removed from the game's settings. This is done now: Cancel doesn't bring it back."
+msgstr ""
 
 msgid ""
 "The agent isn't installed in the game yet, and without it a second game closes right after it starts. Open Settings now?"

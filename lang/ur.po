@@ -983,6 +983,10 @@ msgstr "24 ghante (16:05)"
 msgid "; these keys hold a skill that is also on another key: {keys}"
 msgstr "; in keys par wohi skill hai jo doosri key par bhi hai: {keys}"
 
+msgid "A bot is running. Stop every running bot, then use Install or Remove."
+msgstr ""
+"Ek bot chal raha hai. Pehle har chalta hua bot band karein, phir Install ya Hataayein istemal karein."
+
 msgid "A bot is running. Stop it and quit?"
 msgstr "Ek bot chal raha hai. Rok kar bahar niklein?"
 
@@ -4125,6 +4129,9 @@ msgstr "Ya itne casts ke baad jo koi &damage na dein:"
 msgid "Or type a &name (several: a | b):"
 msgstr "Ya &naam likhein (kai: a | b):"
 
+msgid "Or type its &name (leave it empty for none):"
+msgstr "Ya iska &naam likhein (khali chhor dein to koi key nahin):"
+
 msgid "Or type its &name:"
 msgstr "Ya iska &naam likhein:"
 
@@ -5601,6 +5608,11 @@ msgid ""
 "The agent is reinstalled. Start Mist World again: it loads the agent as it starts."
 msgstr ""
 "Agent dobara install ho gaya. Mist World dobara chalayein: woh shuru hote hi agent load karti hai."
+
+msgid ""
+"The agent is removed from the game's settings. This is done now: Cancel doesn't bring it back."
+msgstr ""
+"Agent game ki settings se hata diya gaya hai. Yeh abhi ho gaya: Mansookh isay wapas nahin lata."
 
 msgid ""
 "The agent isn't installed in the game yet, and without it a second game closes right after it starts. Open Settings now?"
