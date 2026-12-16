@@ -121,7 +121,7 @@ class Frame:
         self.syncs = 0
         self.labels = 0
 
-    def say(self, text: str, run: Run | None = None) -> None:
+    def say(self, text: str, run: Run | None = None, event: bool = False) -> None:
         self.said.append(text)
 
     def sync_pause(self):

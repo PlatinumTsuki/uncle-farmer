@@ -316,14 +316,41 @@ def page(notebook: wx.Notebook, title: str) -> tuple[wx.Panel, wx.BoxSizer]:
     return cast(wx.Panel, panel), inner        # a wx.Panel underneath (wx.lib has no type stubs)
 
 
+def _parent_of(window: wx.Window) -> wx.Window | None:
+    return window.GetParent()
+
+
+def show_control(ctrl: object) -> None:
+    """Take the player to a control a message is about: its tab is selected (and the tab that holds
+    that tab, for tabs within tabs) and the focus is put on it, so that the message is heard where the
+    problem is. A window that holds no tabs only gets the focus moved; anything else is left alone."""
+    if not isinstance(ctrl, wx.Window):
+        return
+    try:
+        child: wx.Window = ctrl
+        parent = _parent_of(child)
+        while parent is not None:
+            if isinstance(parent, wx.Notebook):
+                index = parent.FindPage(child)
+                if index != wx.NOT_FOUND and parent.GetSelection() != index:
+                    parent.SetSelection(index)
+            child, parent = parent, _parent_of(parent)
+        ctrl.SetFocus()
+    except RuntimeError:            # the control is gone (its window was closed)
+        pass
+
+
 def read_decimal(ctrl: wx.TextCtrl) -> float:
-    """The number in a Form.decimal box, or ValueError with a message for the user."""
+    """The number in a Form.decimal box, or ValueError with a message for the user (the player is
+    taken to the box, whatever tab it is on)."""
     lo, hi, label = _DECIMALS[ctrl]
     try:
         v = float(ctrl.GetValue().strip().replace(",", "."))
     except ValueError:
+        show_control(ctrl)
         raise ValueError(_("{field}: enter a number, for example 1.5", field=label))
     if not lo <= v <= hi:
+        show_control(ctrl)
         raise ValueError(_("{field}: enter a number from {lo} to {hi}", field=label, lo=lo, hi=hi))
     return v
 

@@ -43,7 +43,7 @@ class DungeonDialog(Dialog):
 
         panel, box = page(nb, _("Caves"))
         f = group(panel, box, _("The cave (a character goes into one cave a game day)"))
-        self.cave = f.choice(_("&Cave:"), [self.cave_line(x) for x in self.cave_keys],
+        self.cave = f.choice(_("C&ave:"), [self.cave_line(x) for x in self.cave_keys],
                              self.cave_keys.index(c["cave"]) if c["cave"] in self.cave_keys else 0)
         f.box.Add(wx.StaticText(f.parent, label=self.today_line()), 0, wx.TOP, CONTROL_GAP)
         f = group(panel, box, _("Inside"))

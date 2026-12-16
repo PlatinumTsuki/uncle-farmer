@@ -13,7 +13,7 @@ from .. import __version__, applog, daily, gameinstall, i18n, paths, settings, u
 from ..engine import resume
 from ..i18n import _
 from . import agentfix
-from .common import Dialog, ask, ask_ok, buttons, enable_label, error, group, info, modal, ok_cancel, opens, page, tabs
+from .common import Dialog, ask, ask_ok, buttons, enable_label, error, group, info, modal, ok_cancel, opens, page, show_control, tabs
 
 SPEECH_MODES = settings.GAME_SPEECH_MODES
 AFTER = ("nothing", "close_game", "shutdown")
@@ -186,8 +186,8 @@ class SetupDialog(Dialog):
 
     def valid(self) -> bool:
         if self.day_on.GetValue() and not daily.valid(self.day_at.GetValue()):
+            show_control(self.day_at)
             error(self, _("Enter the daily stop time as HH:MM, for example 04:50."))
-            self.day_at.SetFocus()
             return False
         return True
 

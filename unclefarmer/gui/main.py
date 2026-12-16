@@ -154,7 +154,7 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
     def bot_page(self) -> None:
         panel = wx.Panel(self.nb)
         box = wx.BoxSizer(wx.VERTICAL)
-        self.game_list = labeled(panel, box, _("&Games:"), lambda w: wx.ListCtrl(
+        self.game_list = labeled(panel, box, _("G&ames:"), lambda w: wx.ListCtrl(
             w, style=wx.LC_REPORT | wx.LC_SINGLE_SEL, size=wx.Size(-1, 110)), 1)
         for i, (title, width) in enumerate(((_("Character"), 200), (_("Map"), 240), (_("Bot"), 300))):
             self.game_list.InsertColumn(i, title, width=width)
@@ -258,7 +258,7 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
                 if action_id in dialog_opens:
                     base = opens(base)
                 item = menu.Append(wx.ID_ANY, keys.menu_label(self, action_id, base))
-                bound = self.context_handler(item, handler) if context else handler
+                bound = self.context_handler(item, handler, action_id) if context else handler
                 self.Bind(wx.EVT_MENU, bound, item)
                 self.action_items[action_id] = item
                 self.action_handlers[action_id] = bound
@@ -374,12 +374,15 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
         self.Bind(wx.EVT_WINDOW_DESTROY, self.destroy_context_menu)
         self.sync_action_menus()
 
-    def context_handler(self, item: wx.MenuItem, handler: Handler) -> Handler:
-        """Popup choices and their accelerators share the current selection's availability checks."""
+    def context_handler(self, item: wx.MenuItem, handler: Handler, action_id: str) -> Handler:
+        """Popup choices and their accelerators share the current selection's availability checks. An
+        accelerator reaches a greyed entry too (the popup menus are not in the menu bar, so Windows
+        doesn't hold the key back): it says so, as the keys that work from anywhere do."""
         def invoke(event: wx.CommandEvent) -> object:
             self.sync_action_menus()
             if item.IsEnabled():
                 return handler(event)
+            keys.say_cannot_use(action_id)
             return None
         return invoke
 

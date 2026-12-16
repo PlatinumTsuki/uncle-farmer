@@ -20,7 +20,7 @@ class LogMixin(FrameParts):
     def on_log(self, line: str, speak: bool = False, run: Run | None = None) -> None:
         wx.CallAfter(self._append, line, speak, run)
 
-    def _append(self, line: str, speak: bool, run: Run | None = None) -> None:
+    def _append(self, line: str, speak: bool, run: Run | None = None, answer: bool = False) -> None:
         if self.destroyed:
             return
         if run is not None:
@@ -37,7 +37,7 @@ class LogMixin(FrameParts):
             self.show_log()
         elif speak or self.log_filter.GetSelection() == 0:
             self.log_box.AppendText(line + "\n")
-        if speak and self.s.get("speak", True):
+        if speak and (answer or self.s.get("speak", True)):
             speech.speak(line.split("  ", 1)[-1])
 
     def show_log(self) -> None:
@@ -90,7 +90,7 @@ class LogMixin(FrameParts):
             self.shutdown_wanted = True
         if getattr(self, "shutdown_wanted", False):
             if self.shutdown_blocked():
-                self.say(_("The computer shuts down once the other bots have finished."))
+                self.say(_("The computer shuts down once the other bots have finished."), event=True)
             self.shutdown_if_idle()
 
     def shutdown_blocked(self) -> bool:
@@ -128,7 +128,7 @@ class LogMixin(FrameParts):
         except (OSError, subprocess.CalledProcessError) as e:
             error(self, _("Couldn't shut the computer down: {err}", err=e))
             return
-        self.say(_("Farming is over. The computer shuts down in {n} seconds.", n=secs))
+        self.say(_("Farming is over. The computer shuts down in {n} seconds.", n=secs), event=True)
         with modal(wx.MessageDialog(self, _("The computer shuts down in {n} seconds. Cancel the shutdown?", n=secs),
                               _("Shutting down"), wx.YES_NO | wx.NO_DEFAULT | wx.ICON_WARNING)) as d:
             d.SetYesNoLabels(_("&Cancel the shutdown"), _("&Let it shut down"))
@@ -136,10 +136,13 @@ class LogMixin(FrameParts):
                 subprocess.run(["shutdown", "/a"], creationflags=flags)
                 self.say(_("Shutdown cancelled."))
 
-    def say(self, text: str, run: Run | None = None) -> None:
+    def say(self, text: str, run: Run | None = None, event: bool = False) -> None:
         """A line of the window's own (a tool, the arnebia transfer, the character chain between
         two runs): shown, spoken, and in today's log file too, with the time - only the runs' own
-        lines reached the file, so a player's log had nothing of a transfer that stopped."""
-        self._append(text, True, run)
+        lines reached the file, so a player's log had nothing of a transfer that stopped.
+        It answers what the player just did ("Paused", "Stopping", "Select a plan first"), so it is
+        spoken whatever the box "Speak important events" says; a line that tells how a job goes on
+        by itself (event: the chain, the transfer, a game lost, a schedule) follows that box."""
+        self._append(text, True, run, answer=not event)
         who = (run.character or "") if run is not None else ""
         applog.write("%s  %s%s" % (time.strftime("%H:%M:%S"), who + ": " if who else "", text))

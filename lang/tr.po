@@ -85,9 +85,6 @@ msgstr "Profili uygul&a"
 msgid "&Arnebia transfer"
 msgstr ""
 
-msgid "&Assistant (it kills for you; you can't fight in there):"
-msgstr "&Asistan (senin yerine öldürür; orada sen dövüşemezsin):"
-
 msgid "&Attack keys when skills can't be read:"
 msgstr "Beceriler okun&amadığında saldırı tuşları:"
 
@@ -123,9 +120,6 @@ msgstr ""
 
 msgid "&Category:"
 msgstr ""
-
-msgid "&Cave:"
-msgstr "Mağara: (&C)"
 
 msgid "&Change key"
 msgstr "Tuşu değiştir (&C)"
@@ -171,9 +165,6 @@ msgstr "Oyunun kendi açtığı pen&cereleri kapat"
 
 msgid "&Commands for trusted players"
 msgstr "Güvenilir oyun&cular için komutlar"
-
-msgid "&Copy the address"
-msgstr "Adresi kopyala (&C)"
 
 msgid "&Create my team when the run starts, if I'm in none"
 msgstr ""
@@ -242,6 +233,9 @@ msgid ""
 "&End a line as soon as one of these grades comes (a normal recipe makes any grade):"
 msgstr ""
 
+msgid "&End on a map without monsters"
+msgstr "Canavarsız bir haritada bitir (&W)"
+
 msgid "&End:"
 msgstr "Bitiş: (&E)"
 
@@ -292,9 +286,6 @@ msgstr "Oyun (&G)"
 
 msgid "&Game folder:"
 msgstr "Oyun klasörü: (&G)"
-
-msgid "&Games:"
-msgstr "Oyunlar: (&G)"
 
 msgid "&Gang name (another gang's):"
 msgstr "Çete adı (başka bir çetenin) (&G):"
@@ -410,9 +401,6 @@ msgstr ""
 
 msgid "&Keep:"
 msgstr "Sa&kla:"
-
-msgid "&Keyboard Manager"
-msgstr "Klavye yöneticisi (&K)"
 
 msgid "&Keyboard shortcuts"
 msgstr "&Klavye kısayolları"
@@ -560,6 +548,9 @@ msgstr "Duraklat (&P)"
 msgid "&Pause between attack keys (seconds):"
 msgstr "Saldırı tuşları arasında duraklama (saniye): (&P)"
 
+msgid "&Pause or go on"
+msgstr "Duraklat &ya da devam et"
+
 msgid "&People:"
 msgstr "Kişiler (&P):"
 
@@ -666,17 +657,11 @@ msgstr "Sonuçla&r:"
 msgid "&Role while following:"
 msgstr "Takip ederken &rolüm:"
 
-msgid "&Room (part of its name; empty: the highest level free room):"
-msgstr "Oda (adının bi&r kısmı; boş: en yüksek seviyeli boş oda):"
-
 msgid "&Run"
 msgstr "Çalıştı&r"
 
 msgid "&Run selected"
 msgstr "Seçileni çalıştı&r"
-
-msgid "&Run the day as:"
-msgstr ""
 
 msgid "&Save"
 msgstr "Kaydet (&S)"
@@ -720,11 +705,6 @@ msgstr "Ayarlar (&S)"
 msgid "&Shields and big heals below HP (%):"
 msgstr "Kalkanlar ve büyük iyileştirmeler, HP şunun altındayken (%) (&S):"
 
-msgid ""
-"&Shoot monsters in reach while walking to the next one (a character that fights from afar)"
-msgstr ""
-"&Sıradaki canavara yürürken menzildekilere ateş et (uzaktan dövüşen karakter)"
-
 msgid "&Shortcuts:"
 msgstr "&Kısayollar:"
 
@@ -733,9 +713,6 @@ msgstr "Her me&sajdan sonra saati göster"
 
 msgid "&Sophisticated"
 msgstr ""
-
-msgid "&Sounds:"
-msgstr "&Sesler:"
 
 msgid "&Speak"
 msgstr "Konuş (&S)"
@@ -752,6 +729,9 @@ msgstr ""
 msgid "&Stop farming every day at a set time, whatever the bot is doing"
 msgstr "Bot ne yapıyor olursa olsun, her gün belirli bir &saatte farmı bırak"
 
+msgid "&Stop when Vitality is down to (0: until it runs out):"
+msgstr "Canlılık şuna düşünce dur (0: bitene kadar) (&Q):"
+
 msgid "&Stop when a death costs too little"
 msgstr ""
 
@@ -763,9 +743,6 @@ msgstr ""
 
 msgid "&Target keys pick:"
 msgstr "Hedef &tuşları şunu seçer:"
-
-msgid "&Test filter"
-msgstr "Fil&treyi dene"
 
 msgid "&Then:"
 msgstr "Sonra: (&T)"
@@ -806,6 +783,9 @@ msgstr "B&u oyunun sesini aç"
 msgid "&Update now"
 msgstr ""
 
+msgid "&Use the day's free rebirths on one pet"
+msgstr "&Günün ücretsiz yeniden doğuşlarını bir evcil hayvanda kullan"
+
 msgid "&Use the selected skill:"
 msgstr "Seçili beceriyi k&ullan:"
 
@@ -819,7 +799,7 @@ msgid "&View as script"
 msgstr "Betik olarak görüntüle (&V)"
 
 msgid "&Walk whenever the maps connect on foot"
-msgstr "Haritalar yürüyerek bağlanıyorsa her zaman yürü (&W)"
+msgstr "Haritalar yürüyerek bağlanıyorsa her zaman yürü (&H)"
 
 msgid "&What it does:"
 msgstr ""
@@ -1346,6 +1326,9 @@ msgstr ""
 msgid "Ask for HP, MP and the pet's vitals only at the start and in &combat"
 msgstr ""
 
+msgid "Assistant (it &kills for you; you can't fight in there):"
+msgstr "&Asistan (senin yerine öldürür; orada sen dövüşemezsin):"
+
 msgid "At a &clock time"
 msgstr "Belirli bir saatte (&C)"
 
@@ -1514,6 +1497,9 @@ msgstr ""
 msgid "By seller ID"
 msgstr ""
 
+msgid "C&ave:"
+msgstr "Mağara: (&M)"
+
 msgid "C&hannel:"
 msgstr "Kanal: (&H)"
 
@@ -1659,8 +1645,8 @@ msgstr ""
 msgid "Cheapest first"
 msgstr ""
 
-msgid "Check for &updates"
-msgstr "Güncellemeleri denetle (&U)"
+msgid "Check &for updates"
+msgstr "Güncellemeleri denetle (&N)"
 
 msgid "Check for offline members every (minutes):"
 msgstr ""
@@ -1893,6 +1879,9 @@ msgstr "&Seçimi kopyala"
 
 msgid "Copy from another character"
 msgstr "Başka bir karakterden kopyala"
+
+msgid "Copy the &address"
+msgstr "Adresi kopyala (&A)"
 
 msgid "Corpses"
 msgstr "Cesetler"
@@ -2187,6 +2176,9 @@ msgstr "Zindanlar"
 msgid "Dungeons whose entrance the game's files don't show: {names}"
 msgstr "Girişini oyunun dosyalarının göstermediği zindanlar: {names}"
 
+msgid "E&nable/disable filter"
+msgstr "Filtreyi etkinleştir/devre dışı &bırak"
+
 msgid ""
 "E&xchange contribution for Contribution Chests (5,000 each, at Guard Captain Suke)"
 msgstr ""
@@ -2242,14 +2234,8 @@ msgstr ""
 msgid "Enable/&disable"
 msgstr "Etkinleştir/&devre dışı bırak"
 
-msgid "Enable/&disable filter"
-msgstr "Filtreyi etkinleştir/&devre dışı bırak"
-
 msgid "Enabled"
 msgstr "Etkin"
-
-msgid "End on a map &without monsters"
-msgstr "Canavarsız bir haritada bitir (&W)"
 
 msgid "End the run with the &hearthstone"
 msgstr "Çalışmayı Kalp taşıyla bitir (&H)"
@@ -2452,8 +2438,8 @@ msgstr "Yolculukta saldırıya uğrayınca karşılık ver (&B)"
 msgid "Fight as &fusion beast:"
 msgstr "Dövüşte &füzyon canavarı:"
 
-msgid "Fight monsters another player is &already killing"
-msgstr "B&aşka bir oyuncunun zaten öldürmekte olduğu canavarlarla dövüş"
+msgid "Fight monsters another player is already killing"
+msgstr "Başka bir oyuncunun zaten öldürmekte olduğu canavarlarla dövüş"
 
 msgid "Fight on"
 msgstr "Dövüşe devam et"
@@ -2573,6 +2559,9 @@ msgstr "Tam devriye döngüsü"
 msgid "Fusion beast {id}"
 msgstr ""
 
+msgid "G&ames:"
+msgstr "Oyunlar: (&O)"
+
 msgid "Game"
 msgstr "Oyun"
 
@@ -2667,7 +2656,7 @@ msgid "Give the script a name."
 msgstr "Betiğe bir ad ver."
 
 msgid "Give up when the enemy takes no &damage for (seconds):"
-msgstr "&Düşman şu kadar süre hasar almazsa vazgeç (saniye):"
+msgstr "Düşman şu &kadar süre hasar almazsa vazgeç (saniye):"
 
 msgid "Glacier prince"
 msgstr "Buzul prensi"
@@ -2837,7 +2826,7 @@ msgid ""
 msgstr ""
 "Gizlenen mesajlar şimdiki sohbet arabelleklerinde kalır. Yalnızca filtre kuralları kaydedilir."
 
-msgid "Highest &crystal level to break:"
+msgid "Highest crystal level to &break:"
 msgstr ""
 
 msgid "Highest l&evel to make:"
@@ -3002,7 +2991,7 @@ msgid "If my team has another name, &disband it and create it again"
 msgstr ""
 
 msgid "If none of them is in the room, share with &anyone there"
-msgstr "Hiçbiri od&ada değilse, oradaki herhangi biriyle paylaş"
+msgstr "Hiçbiri odada &değilse, oradaki herhangi biriyle paylaş"
 
 msgid "Import character settings"
 msgstr "Karakter ayarlarını içe aktar"
@@ -3127,6 +3116,9 @@ msgstr "&Telegram grubuna katıl"
 
 msgid "KEYBOARD SHORTCUTS"
 msgstr "KLAVYE KISAYOLLARI"
+
+msgid "Ke&yboard Manager"
+msgstr "Klavye yöneticisi (&Y)"
 
 msgid "Keep &old files:"
 msgstr "Eski d&osyaları sakla:"
@@ -4000,9 +3992,9 @@ msgstr "Bir kez"
 msgid "One script of the day (to read, change or schedule)"
 msgstr ""
 
-msgid "Only areas whose monsters are at most this many levels &above you:"
+msgid "Only areas whose monsters are at most this many levels a&bove you:"
 msgstr ""
-"Yalnızca canavarları senden en fazla bu kadar seviye yüksek olan &alanlar:"
+"Yalnızca canavarları &senden en fazla bu kadar seviye yüksek olan alanlar:"
 
 msgid ""
 "Only maps for my &level (monsters 9 levels below to 5 above: full experience and loot)"
@@ -4117,9 +4109,6 @@ msgstr "Kendi HP'm"
 
 msgid "Own side"
 msgstr "Kendi tarafım"
-
-msgid "P&ause or go on"
-msgstr "Dur&aklat ya da devam et"
 
 msgid "P&ets (ticked ones come out, first ready one first):"
 msgstr "&Evcil hayvanlar (işaretliler çıkar, önce ilk hazır olan):"
@@ -4634,11 +4623,17 @@ msgstr "Di&riliş Kristalleriyle olduğun yerde diril"
 msgid "Rising"
 msgstr "Yükseliyor"
 
+msgid "Room (part of its &name; empty: the highest level free room):"
+msgstr "&Oda (adının bir kısmı; boş: en yüksek seviyeli boş oda):"
+
 msgid "Rotation"
 msgstr "Rotasyon"
 
 msgid "Route from where you are:"
 msgstr "Bulunduğun yerden rota:"
+
+msgid "Ru&n the day as:"
+msgstr ""
 
 msgid "Runes"
 msgstr "Rünler"
@@ -4678,6 +4673,9 @@ msgstr "Göster: (&H)"
 
 msgid "S&kills:"
 msgstr "Beceriler: (&K)"
+
+msgid "S&ounds:"
+msgstr "S&esler:"
 
 msgid "S&peak incoming messages:"
 msgstr "Gelen mesajları seslendir: (&P)"
@@ -4952,6 +4950,11 @@ msgstr ""
 
 msgid "Sho&w:"
 msgstr "Göster: (&W)"
+
+msgid ""
+"Shoot monsters in reach while walking to the ne&xt one (a character that fights from afar)"
+msgstr ""
+"&Sıradaki canavara yürürken menzildekilere ateş et (uzaktan dövüşen karakter)"
 
 msgid "Shop only"
 msgstr "Yalnızca dükkan"
@@ -5257,8 +5260,8 @@ msgstr "Her gün dur"
 msgid "Stop every running bot first, then update."
 msgstr "Önce çalışan tüm botları durdur, sonra güncelle."
 
-msgid "Stop if broken gear ca&n't be repaired"
-msgstr "Bozuk ekipma&n onarılamazsa dur"
+msgid "Stop if broken gear can't be repaired"
+msgstr "Bozuk ekipman onarılamazsa dur"
 
 msgid "Stop so I can take over"
 msgstr "Dur, kontrolü ben alayım"
@@ -5275,9 +5278,6 @@ msgstr "Önce botu durdur. Çalışırken klavyeyi kullanıyor."
 
 msgid "Stop the plan"
 msgstr "Planı durdur"
-
-msgid "Stop when &Vitality is down to (0: until it runs out):"
-msgstr "Canlılık şuna düşünce dur (0: bitene kadar) (&V):"
 
 msgid "Stop when the day's drop &time runs out"
 msgstr "Günün ganime&t süresi bitince dur"
@@ -5363,7 +5363,7 @@ msgid "Take every piece off the list?"
 msgstr ""
 
 msgid "Take their commands while the game &window is in front"
-msgstr "Oyun penceresi öndeyken de komutlarını al (&W)"
+msgstr "Oyun penceresi öndeyken de komutlarını al (&O)"
 
 msgid "Take them out of the town &storehouse"
 msgstr ""
@@ -5443,11 +5443,14 @@ msgstr "Görülen her patronu Gl&obal sohbetine bildir (tüm sunucu okur)"
 msgid "Tell the I&nternational chat of each boss seen"
 msgstr "Görülen her patronu I&nternational sohbetine bildir"
 
-msgid "Tell them now and then that I'm a&way"
+msgid "Tell them now and then that I'm awa&y"
 msgstr "Arada bir bilgisayar başında olmadığımı söyle (&W)"
 
 msgid "Telling other players"
 msgstr "Diğer oyunculara bildirme"
+
+msgid "Test &filter"
+msgstr "&Filtreyi dene"
 
 msgid "Test &message:"
 msgstr "Deneme &mesajı:"
@@ -6461,9 +6464,6 @@ msgstr "Varsayılanı kullan ({time}) (&D)"
 
 msgid "Use the class's teleport &skill (Mage, Elf)"
 msgstr "&Sınıfın ışınlanma becerisini kullan (Büyücü, Elf)"
-
-msgid "Use the day's free &rebirths on one pet"
-msgstr "Günün üc&retsiz yeniden doğuşlarını bir evcil hayvanda kullan"
 
 msgid "Use the map's whole monster &area"
 msgstr "H&aritanın tüm canavar alanını kullan"

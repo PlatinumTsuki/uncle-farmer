@@ -48,7 +48,7 @@ class SchedulingMixin(FrameParts):
             self.shutdown_if_idle()   # (a file that stays unwritable must not keep the shutdown from coming)
             return
         for _s, line in told:
-            self.say(line)
+            self.say(line, event=True)
         self.shutdown_if_idle()       # a shutdown that waited for a chain, a transfer or a reopened game
 
     def scheduled_items(self) -> list[tuple[str, str]]:

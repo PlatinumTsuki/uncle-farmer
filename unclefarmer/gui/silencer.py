@@ -37,7 +37,7 @@ class SilencerDialog(Dialog):
         self.add_button = wx.Button(panel, label=_("&Add"))
         box.Add(self.add_button, 0, wx.TOP | wx.BOTTOM, 8)
         self.lists: dict[bool, wx.ListBox] = {}
-        for muted, label in ((False, _("&Sounds:")), (True, _("&Muted Sounds:"))):
+        for muted, label in ((False, _("S&ounds:")), (True, _("&Muted Sounds:"))):
             control = labeled(panel, box, label, lambda w: wx.ListBox(w, style=wx.LB_SINGLE), 1)
             control.Bind(wx.EVT_CONTEXT_MENU, lambda e, muted=muted: self.context_menu(e, muted))
             self.lists[muted] = control

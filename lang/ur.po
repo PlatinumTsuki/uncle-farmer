@@ -53,7 +53,7 @@ msgid "&Action:"
 msgstr "&Kaam:"
 
 msgid "&Add"
-msgstr "&Shamil karein"
+msgstr "Sh&amil karein"
 
 msgid "&Add a supply"
 msgstr "&Supply shamil karein"
@@ -68,7 +68,7 @@ msgid "&Add new filter"
 msgstr "Naya filter &shaamil karein"
 
 msgid "&Add where I stand"
-msgstr "Jahan khara hoon wahan &shamil karein"
+msgstr "Jahan &khara hoon wahan shamil karein"
 
 msgid "&All the defaults"
 msgstr "&Tamaam default"
@@ -84,9 +84,6 @@ msgstr "Profile &lagayen"
 
 msgid "&Arnebia transfer"
 msgstr "&Arnebia ki muntaqili"
-
-msgid "&Assistant (it kills for you; you can't fight in there):"
-msgstr "&Madadgar (yeh aap ke liye maarta hai; wahan aap lad nahi sakte):"
 
 msgid "&Attack keys when skills can't be read:"
 msgstr "Jab skills parhi na ja sakein to &Hamla keys:"
@@ -124,9 +121,6 @@ msgstr "&Abhi jaari rakhein"
 msgid "&Category:"
 msgstr "&Qism:"
 
-msgid "&Cave:"
-msgstr "&Ghaar:"
-
 msgid "&Change key"
 msgstr "&Key tabdeel karein"
 
@@ -147,13 +141,13 @@ msgid "&Character chain"
 msgstr "&Kirdaaron ki chain"
 
 msgid "&Character:"
-msgstr "&Kirdaar:"
+msgstr "Ki&rdaar:"
 
 msgid "&Chase monsters up to this many steps away (patrol loops):"
-msgstr "Monsters ka itne qadam door tak &peecha karein (patrol loops):"
+msgstr "&Monsters ka itne qadam door tak peecha karein (patrol loops):"
 
 msgid "&Chat filters"
-msgstr "&Chat ke filters"
+msgstr "Chat ke &filters"
 
 msgid "&Check (F5)"
 msgstr "&Jaanch (F5)"
@@ -171,10 +165,7 @@ msgid "&Close windows the game opens by itself"
 msgstr "Game khud jo windows kholta hai unhein &band karein"
 
 msgid "&Commands for trusted players"
-msgstr "&Trusted players ke commands"
-
-msgid "&Copy the address"
-msgstr "Pata &copy karein"
+msgstr "Trusted players ke &commands"
 
 msgid "&Create my team when the run starts, if I'm in none"
 msgstr ""
@@ -193,7 +184,7 @@ msgid "&Date (year-month-day):"
 msgstr "&Tareekh (saal-mahina-din):"
 
 msgid "&Day:"
-msgstr "&Din:"
+msgstr "D&in:"
 
 msgid "&Defensive skills below HP (%):"
 msgstr "HP se neeche &defensive skills (%):"
@@ -223,7 +214,7 @@ msgid "&Donation, once a day:"
 msgstr "&Chanda, din mein ek baar:"
 
 msgid "&Dungeon:"
-msgstr "&Dungeon:"
+msgstr "D&ungeon:"
 
 msgid "&Edit"
 msgstr "&Tabdeel"
@@ -235,7 +226,7 @@ msgid "&Edit filter"
 msgstr "Filter &badlein"
 
 msgid "&Email address:"
-msgstr "&Email ka pata:"
+msgstr "Email &ka pata:"
 
 msgid "&Enabled"
 msgstr "&Chalu"
@@ -244,6 +235,9 @@ msgid ""
 "&End a line as soon as one of these grades comes (a normal recipe makes any grade):"
 msgstr ""
 "In mein se koi grade aate hi line &khatam karein (aam recipe koi bhi grade banati hai):"
+
+msgid "&End on a map without monsters"
+msgstr "Aise map par khatam karein jahan &monsters na hon"
 
 msgid "&End:"
 msgstr "&Aakhir:"
@@ -273,7 +267,7 @@ msgid "&Filters:"
 msgstr "&Filters:"
 
 msgid "&Find the running game"
-msgstr "Chalti hui game &dhoondein"
+msgstr "&Chalti hui game dhoondein"
 
 msgid "&Find:"
 msgstr "&Dhoondna:"
@@ -296,9 +290,6 @@ msgstr "&Game"
 msgid "&Game folder:"
 msgstr "&Game ka folder:"
 
-msgid "&Games:"
-msgstr "&Games:"
-
 msgid "&Gang name (another gang's):"
 msgstr "&Gang ka naam (kisi doosre gang ka):"
 
@@ -310,7 +301,7 @@ msgid "&Gem Maker"
 msgstr "&Gem Maker"
 
 msgid "&Gem:"
-msgstr "&Gem:"
+msgstr "G&em:"
 
 msgid "&Gems to break:"
 msgstr "Torne wale &gems:"
@@ -342,7 +333,7 @@ msgstr "Run khatam hone par team &hawale karein"
 msgid ""
 "&Harvest the monsters we kill with the learned Draw Blood, Skinning or Cut Flesh"
 msgstr ""
-"Maare hue monsters ko seekhi hui Draw Blood, Skinning ya Cut Flesh se &harvest karein"
+"Maare hue monsters ko seekhi hui Draw &Blood, Skinning ya Cut Flesh se harvest karein"
 
 msgid "&Heal skill below HP (%):"
 msgstr "HP se neeche &Shifa skill (%):"
@@ -360,7 +351,7 @@ msgid "&Highland number:"
 msgstr ""
 
 msgid "&History"
-msgstr "&Tareekhcha"
+msgstr "Ta&reekhcha"
 
 msgid "&How many (0: as many as it can):"
 msgstr "Kitn&e (0: jitne ban sakein):"
@@ -399,12 +390,12 @@ msgid "&Keep at least this many of each level:"
 msgstr "&Har level ke kam az kam itne rakhein:"
 
 msgid "&Keep pieces with a bonus (\"plus\" in their details, the G key)"
-msgstr "Bonus wale pieces &rakhein (detail mein \"plus\", G key)"
+msgstr "&Bonus wale pieces rakhein (detail mein \"plus\", G key)"
 
 msgid ""
 "&Keep this many crystals in the bag before starting (0: only as needed):"
 msgstr ""
-"&Shuru karne se pehle baste mein itne crystals rakhein (0: sirf zaroorat ke mutabiq):"
+"Shuru karne se &pehle baste mein itne crystals rakhein (0: sirf zaroorat ke mutabiq):"
 
 msgid ""
 "&Keep this many tiles from the player (no further than my heal reaches):"
@@ -414,9 +405,6 @@ msgstr ""
 msgid "&Keep:"
 msgstr "&Rakhein:"
 
-msgid "&Keyboard Manager"
-msgstr "&Keyboard Manager"
-
 msgid "&Keyboard shortcuts"
 msgstr "&Keyboard ke shortcuts"
 
@@ -424,7 +412,7 @@ msgid "&Keys (for example Ctrl+Shift+R or F7; empty: none):"
 msgstr "&Keys (misaal: Ctrl+Shift+R ya F7; khali: koi nahin):"
 
 msgid "&Keys the bot presses:"
-msgstr "Bot jo &keys dabata hai:"
+msgstr "&Bot jo keys dabata hai:"
 
 msgid "&Kill limit"
 msgstr "&Kills ki hadd"
@@ -564,6 +552,9 @@ msgstr "&Waqfa"
 msgid "&Pause between attack keys (seconds):"
 msgstr "Attack keys ke darmiyan &waqfa (second):"
 
+msgid "&Pause or go on"
+msgstr "&Waqfa ya jari"
+
 msgid "&People:"
 msgstr "&Log:"
 
@@ -596,7 +587,7 @@ msgstr "&Mansoobe"
 
 msgid "&Practise for (minutes; 0: in, share, out; time inside uses drop time):"
 msgstr ""
-"&Mashq kitni der (minute; 0: andar, share, bahar; andar ka waqt drop time leta hai):"
+"Mashq kitni &der (minute; 0: andar, share, bahar; andar ka waqt drop time leta hai):"
 
 msgid "&Prepare a report for the developers"
 msgstr "Developers ke liye &report tayyar karein"
@@ -623,7 +614,7 @@ msgid "&Rare"
 msgstr "&Rare"
 
 msgid "&Read keys from the game"
-msgstr "Game se &keys parhein"
+msgstr "&Game se keys parhein"
 
 msgid "&Read new messages:"
 msgstr "Naye paigham &padh kar sunayein:"
@@ -632,7 +623,7 @@ msgid "&Read the file again"
 msgstr "File dobara &parhein"
 
 msgid "&Refresh the market list"
-msgstr "Market ki fehrist &taaza karein"
+msgstr "Market ki &fehrist taaza karein"
 
 msgid "&Remove"
 msgstr "&Hataayein"
@@ -659,7 +650,7 @@ msgid "&Restore selected message"
 msgstr "Chuna hua paighaam &waapas dikhaayein"
 
 msgid "&Results"
-msgstr "&Nataij"
+msgstr "Na&taij"
 
 msgid "&Results (Space ticks a lot to buy):"
 msgstr "&Nataij (Space khareedne ke liye lot par nishan lagata hai):"
@@ -670,17 +661,11 @@ msgstr "&Nataij:"
 msgid "&Role while following:"
 msgstr "Follow karte w&aqt mera kirdar:"
 
-msgid "&Room (part of its name; empty: the highest level free room):"
-msgstr "&Kamra (naam ka hissa; khali: sab se oonche level ka khali kamra):"
-
 msgid "&Run"
 msgstr "&Chalayein"
 
 msgid "&Run selected"
 msgstr "Chuna hua &chalayein"
-
-msgid "&Run the day as:"
-msgstr "Din aise &chalayein:"
 
 msgid "&Save"
 msgstr "&Mahfooz"
@@ -706,13 +691,13 @@ msgstr "&Dhoondein"
 
 msgid "&Sell shards by the bag manager's rules (when done, or when too heavy)"
 msgstr ""
-"Bag manager ke rules se shards bechein (&S) (aakhir mein, ya basta bhari ho to)"
+"Bag manager ke rules se shards bechein (&B) (aakhir mein, ya basta bhari ho to)"
 
 msgid "&Sell the collection to the town's buyers when done"
 msgstr "Kaam ke baad collection shehar ke buyers ko &bechein"
 
 msgid "&Sell what is gathered to the Aquaculture, Ore or Herb Buyer"
-msgstr "Jama kiya hua Aquaculture, Ore ya Herb Buyer ko &bechein"
+msgstr "&Jama kiya hua Aquaculture, Ore ya Herb Buyer ko bechein"
 
 msgid "&Sell:"
 msgstr "&Bechein:"
@@ -724,12 +709,7 @@ msgid "&Settings"
 msgstr "&Tarteeb"
 
 msgid "&Shields and big heals below HP (%):"
-msgstr "HP se neeche &shields aur bade heals (%):"
-
-msgid ""
-"&Shoot monsters in reach while walking to the next one (a character that fights from afar)"
-msgstr ""
-"Agle monster ki taraf chalte hue pohanch mein aane walon par &nishaana lagaayein (door se larne wala kirdaar)"
+msgstr "HP se &neeche shields aur bade heals (%):"
 
 msgid "&Shortcuts:"
 msgstr "&Shortcuts:"
@@ -739,9 +719,6 @@ msgstr "Har paigham ke baad &waqt dikhayein"
 
 msgid "&Sophisticated"
 msgstr "&Sophisticated"
-
-msgid "&Sounds:"
-msgstr "&Sounds:"
 
 msgid "&Speak"
 msgstr "&Sunayein"
@@ -758,20 +735,20 @@ msgstr "&Shuru:"
 msgid "&Stop farming every day at a set time, whatever the bot is doing"
 msgstr "&Har roz muqarrar waqt par kheti rok do, chahe bot kuch bhi kar raha ho"
 
+msgid "&Stop when Vitality is down to (0: until it runs out):"
+msgstr "Jab &Vitality itni reh jaye to rukein (0: khatam hone tak):"
+
 msgid "&Stop when a death costs too little"
-msgstr "&Ruk jao jab ek death bohat kam experience le"
+msgstr "Ruk &jao jab ek death bohat kam experience le"
 
 msgid "&Supplies (ticked ones are refilled):"
-msgstr "&Supplies (tick wale dobara bhare jate hain):"
+msgstr "Supplies (&tick wale dobara bhare jate hain):"
 
 msgid "&Take them from:"
 msgstr "&Kahan se lein:"
 
 msgid "&Target keys pick:"
 msgstr "&Target keys chunti hain:"
-
-msgid "&Test filter"
-msgstr "Filter &aazmaayein"
 
 msgid "&Then:"
 msgstr "&Phir:"
@@ -804,13 +781,16 @@ msgid "&Tools"
 msgstr "&Auzar"
 
 msgid "&Travel on fusion beast:"
-msgstr "Fusion beast par &safar:"
+msgstr "&Fusion beast par safar:"
 
 msgid "&Unmute this game"
 msgstr "Is game ki awaaz &chalu karein"
 
 msgid "&Update now"
 msgstr "&Abhi update karein"
+
+msgid "&Use the day's free rebirths on one pet"
+msgstr "&Din ke muft rebirth ek pet par istemal karein"
 
 msgid "&Use the selected skill:"
 msgstr "Chuni hui skill &istemal karein:"
@@ -825,7 +805,7 @@ msgid "&View as script"
 msgstr "&Script ki tarah dekhein"
 
 msgid "&Walk whenever the maps connect on foot"
-msgstr "Jab bhi maps paidal jude hon to &chalna"
+msgstr "&Jab bhi maps paidal jude hon to chalna"
 
 msgid "&What it does:"
 msgstr "&Wo kya karta hai:"
@@ -834,13 +814,13 @@ msgid "&What to copy:"
 msgstr "Kya co&py karna hai:"
 
 msgid "&What to do:"
-msgstr "&Kya karna hai:"
+msgstr "K&ya karna hai:"
 
 msgid "&When the bag is full:"
 msgstr "&Jab basta bhar jaye:"
 
 msgid "&Where to die:"
-msgstr "&Kahan marna hai:"
+msgstr "Kahan marna &hai:"
 
 msgid "&Who may join:"
 msgstr "&Kaun shamil ho sakta hai:"
@@ -1273,7 +1253,7 @@ msgstr ""
 "Hamesha sab se &qareebi monster se ladein (band: melee jhund ke paas wala pursukoon monster chunta hai)"
 
 msgid "Always leave this many in the &bag:"
-msgstr "Hamesha itne &baste mein rakhein:"
+msgstr "&Hamesha itne baste mein rakhein:"
 
 msgid "An older Uncle Farmer agent is installed. Press Install to update it."
 msgstr "Purana Uncle Farmer agent install hai. Update ke liye Install dabayein."
@@ -1365,6 +1345,9 @@ msgstr "Jitna faida ho:"
 msgid "Ask for HP, MP and the pet's vitals only at the start and in &combat"
 msgstr "HP, MP aur pet ke vitals sirf shuru mein aur &combat mein maangein"
 
+msgid "Assistant (it &kills for you; you can't fight in there):"
+msgstr "Madadgar (&yeh aap ke liye maarta hai; wahan aap lad nahi sakte):"
+
 msgid "At a &clock time"
 msgstr "&Ghadi ke waqt par"
 
@@ -1383,7 +1366,7 @@ msgstr "Sirf hamla: team ko kabhi heal na karein"
 
 msgid "Attack th&e monsters that come near the player before anyone hits them"
 msgstr ""
-"Jo monsters player ke qareeb aayein, kisi ke hamla karne se pehle un par hamla kar&ein"
+"&Jo monsters player ke qareeb aayein, kisi ke hamla karne se pehle un par hamla karein"
 
 msgid "Automatic, by class"
 msgstr "Khud-bakhud, class ke mutabiq"
@@ -1428,7 +1411,7 @@ msgstr "Nikalne se pehle kam az kam itna ho (0: na dekhein)"
 msgid ""
 "Before setting out, the bag is full with less than this much load &left (900 to 1000 is safe):"
 msgstr ""
-"Nikalne se pehle, basta bhara samjha jaye jab is se kam load &baqi ho (900 se 1000 mehfooz hai):"
+"&Nikalne se pehle, basta bhara samjha jaye jab is se kam load baqi ho (900 se 1000 mehfooz hai):"
 
 msgid "Best hit: {hit}"
 msgstr "Behtareen hit: {hit}"
@@ -1485,7 +1468,7 @@ msgid "Browse a category"
 msgstr "Ek qism dekhein"
 
 msgid "Bu&y the ticked lots"
-msgstr "Nishan wale lots &khareedein"
+msgstr "Nishan wale &lots khareedein"
 
 msgid "Buffs off."
 msgstr "Buffs band."
@@ -1535,6 +1518,9 @@ msgstr "Cheez se"
 
 msgid "By seller ID"
 msgstr "Bechne wale ki ID se"
+
+msgid "C&ave:"
+msgstr "&Ghaar:"
 
 msgid "C&hannel:"
 msgstr "C&hannel:"
@@ -1681,8 +1667,8 @@ msgstr "Sab se sasta"
 msgid "Cheapest first"
 msgstr "Sab se sasta pehle"
 
-msgid "Check for &updates"
-msgstr "&Updates dekhein"
+msgid "Check &for updates"
+msgstr "U&pdates dekhein"
 
 msgid "Check for offline members every (minutes):"
 msgstr "Offline members ko har itne minute baad check karein:"
@@ -1779,7 +1765,7 @@ msgid "Cl&ass:"
 msgstr "Cl&ass:"
 
 msgid "Cl&ear"
-msgstr "Saaf kar&ein"
+msgstr "&Saaf karein"
 
 msgid "Clean the &bag now"
 msgstr "Basta abhi &saaf karein"
@@ -1831,7 +1817,7 @@ msgid "Collect the &bank's deposit income and Value Product incomes"
 msgstr "&Bank se deposit ki aamdani aur Value Product ki aamdani lein"
 
 msgid "Colo&urs (none ticked: all of them):"
-msgstr "&Rang (koi tick nahi: sab):"
+msgstr "R&ang (koi tick nahi: sab):"
 
 msgid "Combat"
 msgstr "Ladai"
@@ -1872,7 +1858,7 @@ msgstr ""
 "Roz ki &tameerat (game 2 deta hai; muft, har ek contribution aur arnebia deti hai):"
 
 msgid "Construction &scanner"
-msgstr "Construction &scanner"
+msgstr "Co&nstruction scanner"
 
 msgid "Construction scanner"
 msgstr "Construction scanner"
@@ -1918,6 +1904,9 @@ msgstr "Chuna hua &copy karein"
 
 msgid "Copy from another character"
 msgstr "Kisi aur character se copy"
+
+msgid "Copy the &address"
+msgstr "Pata &copy karein"
 
 msgid "Corpses"
 msgstr "Laashein"
@@ -2214,6 +2203,9 @@ msgstr "Dungeons"
 msgid "Dungeons whose entrance the game's files don't show: {names}"
 msgstr "Jin dungeons ka daakhla game ki files mein nahi dikhta: {names}"
 
+msgid "E&nable/disable filter"
+msgstr "Filter &chalu/band karein"
+
 msgid ""
 "E&xchange contribution for Contribution Chests (5,000 each, at Guard Captain Suke)"
 msgstr ""
@@ -2270,14 +2262,8 @@ msgstr ""
 msgid "Enable/&disable"
 msgstr "Chalu/&band karein"
 
-msgid "Enable/&disable filter"
-msgstr "Filter chalu/&band karein"
-
 msgid "Enabled"
 msgstr "Chalu"
-
-msgid "End on a map &without monsters"
-msgstr "Aise map par khatam karein jahan &monsters na hon"
 
 msgid "End the run with the &hearthstone"
 msgstr "Run ko &hearthstone se khatam karein"
@@ -2480,9 +2466,9 @@ msgstr "Safar ke doran hamla hone par &jawabi hamla karein"
 msgid "Fight as &fusion beast:"
 msgstr "&Fusion beast bator ladein:"
 
-msgid "Fight monsters another player is &already killing"
+msgid "Fight monsters another player is already killing"
 msgstr ""
-"Aise monsters se ladein jinhein koi doosra khilari &pehle se maar raha hai"
+"Aise monsters se ladein jinhein koi doosra khilari pehle se maar raha hai"
 
 msgid "Fight on"
 msgstr "Larte rahein"
@@ -2517,7 +2503,7 @@ msgid "Filter settings"
 msgstr "Filter ki tarteeb"
 
 msgid "Filter text or &pattern:"
-msgstr "Filter ka matn ya &pattern:"
+msgstr "&Filter ka matn ya pattern:"
 
 msgid "Fire even when &occupied (on or off)"
 msgstr ""
@@ -2602,6 +2588,9 @@ msgstr "Poora patrol loop"
 msgid "Fusion beast {id}"
 msgstr "Fusion beast {id}"
 
+msgid "G&ames:"
+msgstr "G&ames:"
+
 msgid "Game"
 msgstr "Game"
 
@@ -2633,7 +2622,7 @@ msgid "Gangs, in or&der (the bot goes to each in turn):"
 msgstr "Gangs, &tarteeb se (bot baari baari har ek mein jata hai):"
 
 msgid "Gathe&ring"
-msgstr "Jama ka&rna"
+msgstr "&Jama karna"
 
 msgid "Gather &outside (after the gangs' areas, or without them)"
 msgstr "&Bahar jama karein (gangs ke ilaqon ke baad, ya un ke baghair)"
@@ -2684,10 +2673,10 @@ msgid "Gems of a level"
 msgstr "Ek level ke gems"
 
 msgid "Get crystal shards &from:"
-msgstr "Crystal shards &kahan se:"
+msgstr "&Crystal shards kahan se:"
 
 msgid "Get more Level 1 shards &from:"
-msgstr "Mazeed Level 1 shards &kahan se:"
+msgstr "&Mazeed Level 1 shards kahan se:"
 
 msgid "Getting there"
 msgstr "Wahan pohanchna"
@@ -2696,7 +2685,7 @@ msgid "Give the script a name."
 msgstr "Script ko ek naam dein."
 
 msgid "Give up when the enemy takes no &damage for (seconds):"
-msgstr "Jab dushman ko (second) tak koi &damage na pohanche to chhor dein:"
+msgstr "&Jab dushman ko (second) tak koi damage na pohanche to chhor dein:"
 
 msgid "Glacier prince"
 msgstr "Glacier prince"
@@ -2869,7 +2858,7 @@ msgid ""
 msgstr ""
 "Chhupe paighaam mojooda chat mein rehte hain. Sirf filter ke qawaneen mahfooz hote hain."
 
-msgid "Highest &crystal level to break:"
+msgid "Highest crystal level to &break:"
 msgstr "Torne ka sab se ooncha &crystal level:"
 
 msgid "Highest l&evel to make:"
@@ -2897,7 +2886,7 @@ msgid "Hit the wall"
 msgstr ""
 
 msgid "Ho&w the game works"
-msgstr "Game kaise &kaam karti hai"
+msgstr "Game kaise kaam karti &hai"
 
 msgid "Home, with the hearthstone"
 msgstr "Ghar, hearthstone ke sath"
@@ -3038,7 +3027,7 @@ msgstr ""
 
 msgid "If none of them is in the room, share with &anyone there"
 msgstr ""
-"Agar in mein se koi kamre mein na ho, to wahan &kisi ke saath bhi share karein"
+"Agar &in mein se koi kamre mein na ho, to wahan kisi ke saath bhi share karein"
 
 msgid "Import character settings"
 msgstr "Character settings import karein"
@@ -3169,11 +3158,14 @@ msgstr "&Telegram group join karein"
 msgid "KEYBOARD SHORTCUTS"
 msgstr "KEYBOARD SHORTCUTS"
 
+msgid "Ke&yboard Manager"
+msgstr "Ke&yboard Manager"
+
 msgid "Keep &old files:"
 msgstr "Purani files &rakhein:"
 
 msgid "Keep at least this many of each &Small potion:"
-msgstr "Har &Small potion ke kam az kam itne rakhein:"
+msgstr "&Har Small potion ke kam az kam itne rakhein:"
 
 msgid "Keep at least this many of each M&edium potion:"
 msgstr "Har M&edium potion ke kam az kam itne rakhein:"
@@ -3649,7 +3641,7 @@ msgid "Most to pay per shard (arnebia):"
 msgstr "Har shard ke liye zyada se zyada (arnebia):"
 
 msgid "Move &down"
-msgstr "&Neeche le jayein"
+msgstr "Neeche le &jayein"
 
 msgid "Move &up"
 msgstr "&Upar le jayein"
@@ -4024,7 +4016,7 @@ msgid "Number keys"
 msgstr "Number keys"
 
 msgid "Number of &shards to stock:"
-msgstr ""
+msgstr "&Number of shards to stock:"
 
 msgid ""
 "Officers to visit (each pays for his own bosses, after your killing blow)"
@@ -4060,7 +4052,7 @@ msgstr "Aik baar"
 msgid "One script of the day (to read, change or schedule)"
 msgstr "Din ka ek script (parhne, badalne ya schedule karne ke liye)"
 
-msgid "Only areas whose monsters are at most this many levels &above you:"
+msgid "Only areas whose monsters are at most this many levels a&bove you:"
 msgstr ""
 "Sirf woh ilaqe jin ke monsters aap se zyada se zyada itne level &upar hon:"
 
@@ -4124,7 +4116,7 @@ msgstr ""
 "Doosri game window khol raha hoon. Login karein, phir Games list mein chunein."
 
 msgid "Or after this many casts that do &no damage:"
-msgstr "Ya itne casts ke baad jo koi &damage na dein:"
+msgstr "&Ya itne casts ke baad jo koi damage na dein:"
 
 msgid "Or type a &name (several: a | b):"
 msgstr "Ya &naam likhein (kai: a | b):"
@@ -4181,11 +4173,8 @@ msgstr "Apni HP"
 msgid "Own side"
 msgstr "Apni taraf"
 
-msgid "P&ause or go on"
-msgstr "&Waqfa ya jari"
-
 msgid "P&ets (ticked ones come out, first ready one first):"
-msgstr "P&ets (tick wale bahar aate hain, pehle jo tayyar ho pehle):"
+msgstr "&Pets (tick wale bahar aate hain, pehle jo tayyar ho pehle):"
 
 msgid "P&otion Maker"
 msgstr "P&otion Maker"
@@ -4342,7 +4331,7 @@ msgid "Players near:"
 msgstr "Qareeb ke khilari:"
 
 msgid "Players never to &shoot (allies):"
-msgstr ""
+msgstr "Players ne&ver to shoot (allies):"
 
 msgid "Point {n} added at {x}, {y}. Movement is now My own points."
 msgstr "Point {n} {x}, {y} par shamil. Movement ab Mere apne points hai."
@@ -4371,7 +4360,7 @@ msgid "Press a skill again and &again until the game casts it"
 msgstr "Skill ko dobara dabayein aur &dobara, jab tak game usay cast na kare"
 
 msgid "Press s&kills through the game, not the keyboard"
-msgstr "S&kills keyboard se nahi, game ke zariye dabayein"
+msgstr "Sk&ills keyboard se nahi, game ke zariye dabayein"
 
 msgid "Press the keys"
 msgstr "Keys dabayein"
@@ -4445,7 +4434,7 @@ msgstr "Storehouse mein daale gaye:"
 
 msgid "Put needed skills and items on &empty keys (never on keys in use)"
 msgstr ""
-"Zaroori skills aur cheezein &khali keys par rakhein (kabhi istemal wali keys par nahi)"
+"&Zaroori skills aur cheezein khali keys par rakhein (kabhi istemal wali keys par nahi)"
 
 msgid "Put the &usual medals back on when the run ends, wherever it ends"
 msgstr "Run khatam hone par &aam medals wapas pehnayein, jahan bhi khatam ho"
@@ -4510,7 +4499,7 @@ msgid "Re&move"
 msgstr "&Hataayein"
 
 msgid "Re&move debuffs with the class's dispel"
-msgstr "Class ke dispel se debuffs &hataayein"
+msgstr "Class ke &dispel se debuffs hataayein"
 
 msgid "Re&name"
 msgstr "Naam &badlein"
@@ -4643,7 +4632,7 @@ msgid "Respawning with Resurrection Crystals."
 msgstr "Resurrection Crystals se zinda ho raha hoon."
 
 msgid "Rest &until HP (%):"
-msgstr "HP (%) tak &aaram karein:"
+msgstr "&HP (%) tak aaram karein:"
 
 msgid "Restart Uncle Farmer to switch the language."
 msgstr "Zaban badalne ke liye Uncle Farmer restart karein."
@@ -4654,7 +4643,7 @@ msgstr ""
 "Ye keyboard settings lagane ke liye game ko maujooda agent ke sath dobara kholein."
 
 msgid "Restock &now"
-msgstr "Abhi restock &karein"
+msgstr "Abhi resto&ck karein"
 
 msgid "Restock now: a restock is already running."
 msgstr "Abhi restock karein: restock ka kaam pehle se chal raha hai."
@@ -4703,11 +4692,17 @@ msgstr "Wahin par &Resurrection Crystals se zinda karein"
 msgid "Rising"
 msgstr "Charhti awaaz"
 
+msgid "Room (part of its &name; empty: the highest level free room):"
+msgstr "&Kamra (naam ka hissa; khali: sab se oonche level ka khali kamra):"
+
 msgid "Rotation"
 msgstr "Rotation"
 
 msgid "Route from where you are:"
 msgstr "Jahan aap hain wahan se raasta:"
+
+msgid "Ru&n the day as:"
+msgstr "Din aise &chalayein:"
 
 msgid "Runes"
 msgstr "Runes"
@@ -4748,6 +4743,9 @@ msgstr "&Dikhayein:"
 
 msgid "S&kills:"
 msgstr "S&kills:"
+
+msgid "S&ounds:"
+msgstr "&Sounds:"
 
 msgid "S&peak incoming messages:"
 msgstr "Aane wale messages &bol kar sunayein:"
@@ -4849,7 +4847,7 @@ msgid "Script &name:"
 msgstr "Script &naam:"
 
 msgid "Script &text:"
-msgstr "Script &matn:"
+msgstr "&Script matn:"
 
 msgid "Script commands"
 msgstr "Script ke commands"
@@ -5015,10 +5013,10 @@ msgstr "Phenke gaye shards: {n}"
 
 msgid "Share &with (names, commas between, first one in the room first):"
 msgstr ""
-"Kis ke &saath share karein (naam, beech mein comma; kamre mein jo pehle mile):"
+"Kis ke saath share karein (&naam, beech mein comma; kamre mein jo pehle mile):"
 
 msgid "Share arnebia in a &secret room"
-msgstr "&Secret room mein arnebia share karein"
+msgstr "Secret room mein &arnebia share karein"
 
 msgid ""
 "Sharing arnebia (both players get some; once in each half hour, 5 times a day)"
@@ -5027,6 +5025,11 @@ msgstr ""
 
 msgid "Sho&w:"
 msgstr "Dikha&o:"
+
+msgid ""
+"Shoot monsters in reach while walking to the ne&xt one (a character that fights from afar)"
+msgstr ""
+"Agle monster ki taraf chalte hue pohanch mein aane walon par &nishaana lagaayein (door se larne wala kirdaar)"
 
 msgid "Shop only"
 msgstr "Sirf shop"
@@ -5192,7 +5195,7 @@ msgid "Speak &progress while running"
 msgstr "Chalte waqt &taraqqi sunayein"
 
 msgid "Speak the &results when a run ends"
-msgstr "Run khatam hone par &nateeja sunayein"
+msgstr "Run &khatam hone par nateeja sunayein"
 
 msgid "Speak the results of the game in front"
 msgstr "Saamne wale game ke results bolein"
@@ -5227,7 +5230,7 @@ msgid "Sta&rt"
 msgstr "Shu&ru"
 
 msgid "Sta&rt the day"
-msgstr "Din &shuru karein"
+msgstr "&Din shuru karein"
 
 msgid "Sta&tus:"
 msgstr "Hal&at:"
@@ -5310,13 +5313,13 @@ msgid "Stop &every bot"
 msgstr "Har &bot rokein"
 
 msgid "Stop after at most this many &deaths:"
-msgstr "Zyada se zyada itni &maut ke baad rukein:"
+msgstr "&Zyada se zyada itni maut ke baad rukein:"
 
 msgid "Stop after this many &stuck walks in a row:"
 msgstr "Lagataar itni baar &phansi walks ke baad rukein:"
 
 msgid "Stop after this many failures &in a row:"
-msgstr "&Itni musalsal nakaamiyon ke baad rok dein:"
+msgstr "Itni &musalsal nakaamiyon ke baad rok dein:"
 
 msgid "Stop after too many &deaths"
 msgstr "Bohat zyada &maut ke baad rukein"
@@ -5327,7 +5330,7 @@ msgstr "rok kar &voice bhejein"
 msgid ""
 "Stop bef&ore the next level (never inside a dungeon: there it only says so)"
 msgstr ""
-"Agle level se &pehle rukein (dungeon ke andar kabhi nahin: wahan sirf batata hai)"
+"&Agle level se pehle rukein (dungeon ke andar kabhi nahin: wahan sirf batata hai)"
 
 msgid "Stop before the next &level (instead of the character's setting)"
 msgstr "Agle &level se pehle rukein (kirdaar ki setting ki jagah)"
@@ -5341,8 +5344,8 @@ msgstr "Har roz rok"
 msgid "Stop every running bot first, then update."
 msgstr "Pehle har chalte bot ko rokein, phir update karein."
 
-msgid "Stop if broken gear ca&n't be repaired"
-msgstr "Agar toota gear repair na &ho sake to rukein"
+msgid "Stop if broken gear can't be repaired"
+msgstr "Agar toota gear repair na ho sake to rukein"
 
 msgid "Stop so I can take over"
 msgstr "Ruk jayein taake main sambhal loon"
@@ -5360,9 +5363,6 @@ msgstr "Pehle bot ko rokein. Chalte waqt woh keyboard istemal karta hai."
 
 msgid "Stop the plan"
 msgstr "Mansooba rok dein"
-
-msgid "Stop when &Vitality is down to (0: until it runs out):"
-msgstr "Jab &Vitality itni reh jaye to rukein (0: khatam hone tak):"
 
 msgid "Stop when the day's drop &time runs out"
 msgstr "Rok dein jab din ka drop &waqt khatam ho jaye"
@@ -5532,11 +5532,14 @@ msgstr ""
 msgid "Tell the I&nternational chat of each boss seen"
 msgstr "Har nazar aane wale boss ki khabar Inte&rnational chat mein dein"
 
-msgid "Tell them now and then that I'm a&way"
+msgid "Tell them now and then that I'm awa&y"
 msgstr "Unhein waqt be waqt batayein ke main &ghair hazir hoon"
 
 msgid "Telling other players"
 msgstr "Doosre players ko batana"
+
+msgid "Test &filter"
+msgstr "Filter &aazmaayein"
 
 msgid "Test &message:"
 msgstr "Aazmaaish ka &paighaam:"
@@ -6352,7 +6355,7 @@ msgid "Toggle p&reparation"
 msgstr "&Tayari chalu ya band karein"
 
 msgid "Tone from &everyone else:"
-msgstr "&Baqi sab ki awaaz:"
+msgstr "Baqi &sab ki awaaz:"
 
 msgid "Tone from &trusted players:"
 msgstr "&Bharosemand khilariyon ki awaaz:"
@@ -6571,7 +6574,7 @@ msgstr "Gem &Protection Runes istemal karein (nakami par koi gem nahi tootta)"
 msgid ""
 "Use area &skills that give no damage figure (Blizzard, Icicle) on this many monsters close together:"
 msgstr ""
-"Itne monsters paas paas hon to bina damage figure wale area &skills (Blizzard, Icicle) chalayein:"
+"&Itne monsters paas paas hon to bina damage figure wale area skills (Blizzard, Icicle) chalayein:"
 
 msgid "Use item"
 msgstr "Cheez istemal karein"
@@ -6587,7 +6590,7 @@ msgid "Use the &combos of the activated talents"
 msgstr "Chalu talents ke &combos istemal karein"
 
 msgid "Use the &current map"
-msgstr "&Maujooda map istemal karein"
+msgstr "Maujooda map &istemal karein"
 
 msgid "Use the &default ({time})"
 msgstr "&Default ({time}) istemal karein"
@@ -6595,15 +6598,12 @@ msgstr "&Default ({time}) istemal karein"
 msgid "Use the class's teleport &skill (Mage, Elf)"
 msgstr "Class ki teleport &skill istemal karein (Mage, Elf)"
 
-msgid "Use the day's free &rebirths on one pet"
-msgstr "Din ke muft &rebirth ek pet par istemal karein"
-
 msgid "Use the map's whole monster &area"
-msgstr "Map ka poora monster &ilaqa istemal karein"
+msgstr "&Map ka poora monster ilaqa istemal karein"
 
 msgid "Use the places the bot &knows from the game, besides your own"
 msgstr ""
-"Apni jagahon ke ilawa woh jagahein bhi istemal karein jo bot game se &janta hai"
+"Apni jagahon ke &ilawa woh jagahein bhi istemal karein jo bot game se janta hai"
 
 msgid "Use where I &stand now"
 msgstr "Jahan main abhi &khara hoon wahan istemal karein"

@@ -22,7 +22,7 @@ import wx
 from .. import schedule, settings
 from ..engine import autopilot, keyboard, plan as plans, triggers
 from ..i18n import N_, _
-from .common import CONTROL_GAP, Dialog, Form, MARGIN, error, page, save_file, tabs, with_code
+from .common import CONTROL_GAP, Dialog, Form, MARGIN, error, page, save_file, show_control, tabs, with_code
 from .mainparts.base import Item, saved_item
 from .triggers import SequenceEditor
 
@@ -101,7 +101,7 @@ class AutopilotDialog(Dialog):
         self.farm = f.choice(_("&Farm with:"), [_(n) for n in FARM_NAMES], autopilot.FARMS.index(c["farm"]))
         self.plan = f.choice(_("&Plan:"), [name for _kind, name in self.plans] or [_("(no plan yet)")],
                              default_plan(self.p, self.plans, last))
-        self.how = f.choice(_("&Run the day as:"), [_(n) for n in HOW_NAMES], autopilot.HOWS.index(c["how"]))
+        self.how = f.choice(_("Ru&n the day as:"), [_(n) for n in HOW_NAMES], autopilot.HOWS.index(c["how"]))
         self.start = f.choice(_("&Start:"), [_(n) for n in START_NAMES], autopilot.STARTS.index(c["start"]))
         self.time = f.text(_("&Time (HH:MM, this computer's clock):"), c["time"])
         f.readonly(_("The day:"), _(
@@ -154,6 +154,7 @@ class AutopilotDialog(Dialog):
         start = autopilot.STARTS[self.start.GetSelection()]
         item = self.chosen()
         if farm == "plan" and item is None:
+            show_control(self.plan)
             error(self, _("Make a plan first (the Plans tab), or farm on the best map for the level."))
             return None
         time = self.time.GetValue().strip()
@@ -161,8 +162,8 @@ class AutopilotDialog(Dialog):
             try:
                 h, m = schedule.parse_time(time)
             except ValueError:
+                show_control(self.time)
                 error(self, _("Write the time as HH:MM, for example 06:30."))
-                self.time.SetFocus()
                 return None
             time = "%02d:%02d" % (h, m)
         p = settings.working_copy(self.p)       # saved as what it changes, not as all it was read with
@@ -194,6 +195,7 @@ class AutopilotDialog(Dialog):
             error(self, _("Couldn't write it: {err}", err=e))
             return
         if code == wx.ID_YES and item is None:
+            show_control(self.plan)
             error(self, _("Make a plan first (the Plans tab), or farm on the best map for the level."))
             return
         if save_file(self, settings.save_profile, self.character, p):

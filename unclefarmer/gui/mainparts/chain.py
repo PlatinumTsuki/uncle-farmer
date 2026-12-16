@@ -173,14 +173,14 @@ class ChainMixin(FrameParts):
         if who and not settings.is_profile_of(who, row.profile):
             st.phase = "logout"
             self.say(_("Character chain: logging {old} out for {new}", old=settings.profile_display(who),
-                       new=settings.profile_display(row.profile)))
+                       new=settings.profile_display(row.profile)), event=True)
             self.chain_log_out(st, who)
             return
         item = self.chain_item(row)
         if item is None:
             st.failed[row.profile] = chain.TRIES
             self.say(_("Character chain: {name} has nothing to run (its plan or its Autopilot day isn't there) - "
-                       "left out today", name=settings.profile_display(row.profile)))
+                       "left out today", name=settings.profile_display(row.profile)), event=True)
             self.chain_later(st)
             return
         st.phase = "run"
@@ -194,11 +194,11 @@ class ChainMixin(FrameParts):
             st.failed[row.profile] = st.failed.get(row.profile, 0) + 1
             st.phase = ""
             self.say(_("Character chain: {name} didn't start: {why}", name=settings.profile_display(row.profile),
-                       why=answer))
+                       why=answer), event=True)
             self.chain_later(st)
             return
         self.say(_("Character chain: {name}, {what}", name=settings.profile_display(row.profile),
-                   what=self.item_label(item)))
+                   what=self.item_label(item)), event=True)
 
     def chain_item(self, row: chain.Row) -> Item | None:
         """What a row runs: its plan, or its character's Autopilot day (as Run, Autopilot starts it)."""
@@ -241,7 +241,7 @@ class ChainMixin(FrameParts):
         threading.Thread(target=work, name="chain-logout", daemon=True).start()
 
     def chain_log(self, line: str, speak: bool = False) -> None:
-        wx.CallAfter(self.say, line)
+        wx.CallAfter(self.say, line, None, True)      # what a bot reports while it logs out: an event
 
     def chain_logged_out(self, st: chain.State, why: str | None) -> None:
         if self.chain_state is not st or self.destroyed:
@@ -273,7 +273,7 @@ class ChainMixin(FrameParts):
         elif what == "wait":
             st.waiting = self.clock.time()
             self.say(_("Character chain: waiting for {name}'s game to come back",
-                       name=settings.profile_display(st.current.profile)))
+                       name=settings.profile_display(st.current.profile)), event=True)
         else:
             self.chain_later(st, NEXT_MS)
 
@@ -320,12 +320,12 @@ class ChainMixin(FrameParts):
         if st.end != "close":
             return
         if st.pid in self.runs:          # a bot the player started meanwhile: the game is theirs
-            self.say(_("Character chain: the game stays open, a bot is running in it"))
+            self.say(_("Character chain: the game stays open, a bot is running in it"), event=True)
             return
         try:
             with AgentLink(pid=st.pid, timeout=5) as link:
                 link.send("arm")
                 link.send("closegame")
-            self.say(_("Character chain: the game is closed"))
+            self.say(_("Character chain: the game is closed"), event=True)
         except (AgentError, OSError) as e:
-            self.say(_("Character chain: couldn't close the game ({err})", err=e))
+            self.say(_("Character chain: couldn't close the game ({err})", err=e), event=True)

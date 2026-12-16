@@ -48,7 +48,7 @@ def starting_games(frame: FrameParts) -> list[int]:
             del opened[pid]
         elif now - at > LOGIN_START_MOST:
             del opened[pid]
-            frame.say(_("The game opened for logging in didn't start in time, so it is closed."))
+            frame.say(_("The game opened for logging in didn't start in time, so it is closed."), event=True)
             agentfix.close_then([pid], lambda _left: None, force=True)
         else:
             out.append(pid)

@@ -155,7 +155,7 @@ class TransferMixin(FrameParts):
             if job.phase != "waiting":
                 job.phase = "waiting"
                 self.say(_("Arnebia transfer: the merchant sells no more for now - going on at {time}",
-                           time=time.strftime("%H:%M", time.localtime(st.resume_at))))
+                           time=time.strftime("%H:%M", time.localtime(st.resume_at))), event=True)
             self.transfer_later(job, int(min(wait, 60.0) * 1000) + 500)
             return
         if job.phase == "waiting":
@@ -178,7 +178,7 @@ class TransferMixin(FrameParts):
         if who and not settings.is_profile_of(who, key):
             job.phase = "logout"
             self.say(_("Arnebia transfer: logging {old} out for {new}", old=settings.profile_display(who),
-                       new=settings.profile_display(key)))
+                       new=settings.profile_display(key)), event=True)
             self.transfer_log_out(job, who)
             return
         job.phase = "run"
@@ -189,7 +189,7 @@ class TransferMixin(FrameParts):
             self.transfer_starting = False
         self.say(_("Arnebia transfer: {name} {what}", name=settings.profile_display(key),
                    what=_("pays (buys, enhances, stores)") if side == "give" else
-                   _("takes out, breaks down and sells")))
+                   _("takes out, breaks down and sells")), event=True)
 
     def transfer_start_half(self, job: Job, side: str, key: str) -> None:
         """That character's half as an ordinary run, which logs it in by itself at the login screen."""
@@ -232,7 +232,7 @@ class TransferMixin(FrameParts):
         threading.Thread(target=work, name="transfer-logout", daemon=True).start()
 
     def transfer_log(self, line: str, speak: bool = False) -> None:
-        wx.CallAfter(self.say, line)
+        wx.CallAfter(self.say, line, None, True)      # what a bot reports while it logs out: an event
 
     def transfer_logged_out(self, job: Job, why: str | None) -> None:
         if self.transfer_job is not job or self.destroyed:

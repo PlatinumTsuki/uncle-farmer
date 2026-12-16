@@ -185,26 +185,26 @@ class CarryOnMixin(FrameParts):
         name = settings.profile_display(key)
         if not any(settings.same_character(known, key) for known, _email in settings.automatic_login_profiles()):
             self.say(_("{name}'s game was lost, and the bot can't log in to it by itself: log in to it once "
-                       "by hand so its account is known.", name=name))
+                       "by hand so its account is known.", name=name), event=True)
             return
         if self.back_on_line(run, key):
             # its connection came back while the run was ending (a few minutes without internet):
             # closing it now would only throw that login away - and it is no restart (it was
             # counted as one, and used up the day's RESTARTS_MOST)
             self.say(_("{name}'s game is back on line by itself: carrying on in it",
-                       name=settings.profile_display(key)))
+                       name=settings.profile_display(key)), event=True)
             self.carry_on([(key, _row_of(run, key, item), item)])
             return
         if resume.restarts_today(key) >= resume.RESTARTS_MOST:
             self.say(_("{name}'s game was lost again. It was opened again {n} times today already, so the "
-                       "run ends here.", name=name, n=resume.RESTARTS_MOST))
+                       "run ends here.", name=name, n=resume.RESTARTS_MOST), event=True)
             resume.clear(key)
             return
         n = resume.note_restart(key)
         row = _row_of(run, key, item)
         self.say(_("{name}'s game was lost: opening it again and carrying on where the run was "
                    "({n} of {most} today). Stop every bot (Ctrl+Shift+S) keeps it closed.",
-                   name=name, n=n, most=resume.RESTARTS_MOST))
+                   name=name, n=n, most=resume.RESTARTS_MOST), event=True)
         self._reopen(run, key, row, item)
 
     def back_on_line(self, run: Run, key: str) -> bool:

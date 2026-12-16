@@ -60,7 +60,7 @@ ACTIONS: tuple[Action, ...] = (
     # the Run menu
     Action("run_start", R, N_("&Start"), "F5", quiet=True),
     Action("run_stop", R, N_("S&top"), "Shift+F5", quiet=True),
-    Action("run_pause", R, N_("P&ause or go on"), "F6", quiet=True),
+    Action("run_pause", R, N_("&Pause or go on"), "F6", quiet=True),
     Action("run_stop_all", R, N_("Stop &every bot"), "Ctrl+Shift+S", quiet=True),
     Action("run_walk", R, N_("Wa&lk to a dungeon or map"), "Ctrl+W"),
     Action("run_schedules", R, N_("Sche&dules"), "Ctrl+Shift+H"),
@@ -100,7 +100,7 @@ ACTIONS: tuple[Action, ...] = (
     Action("tools_restock", T, N_("Restock &now")),
     Action("tools_prices", T, N_("Update shard &prices")),
     Action("tools_silencer", T, N_("Sound Silencer")),
-    Action("tools_keyboard", T, N_("&Keyboard Manager")),
+    Action("tools_keyboard", T, N_("Ke&yboard Manager")),
     # the Character menu
     Action("character_settings", C, N_("&Settings"), "Ctrl+P"),
     Action("character_bag", C, N_("&Bag and supplies"), "Ctrl+B"),
@@ -134,7 +134,7 @@ ACTIONS: tuple[Action, ...] = (
     Action("help_commands", H, N_("&Script commands")),
     Action("help_trusted", H, N_("&Commands for trusted players")),
     Action("help_changelog", H, N_("Change&log")),
-    Action("help_updates", H, N_("Check for &updates")),
+    Action("help_updates", H, N_("Check &for updates")),
     Action("help_contact", H, N_("Contact the &developer")),
     Action("help_report", H, N_("&Prepare a report for the developers")),
     Action("help_telegram", H, N_("Join the &Telegram group"), quiet=True),

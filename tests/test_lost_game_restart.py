@@ -45,7 +45,7 @@ class Window(SimpleNamespace):
         self.said: list[str] = []
         self.reopened: list[tuple[str, dict[str, Any], tuple[str, str]]] = []
 
-    def say(self, text: str, run: object = None) -> None:
+    def say(self, text: str, run: object = None, event: bool = False) -> None:
         self.said.append(text)
 
     def _reopen(self, run: Run, key: str, row: dict[str, Any], item: tuple[str, str]) -> None:

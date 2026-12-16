@@ -381,7 +381,7 @@ class GemBreakerDialog(ToolDialog):
         f = group(panel, box, _("Enhance Crystals (breaking them costs arnebia)"))
         self.weapon = f.check(_("Break &Weapon Enhance Crystals"), c["weapon"])
         self.equipment = f.check(_("Break &Equipment Enhance Crystals"), c["equipment"])
-        self.crystal_top = f.number(_("Highest &crystal level to break:"), c["crystal_top"], 1, 8)
+        self.crystal_top = f.number(_("Highest crystal level to &break:"), c["crystal_top"], 1, 8)
         self.crystal_keep = f.number(_("Keep at least this many of each crystal and le&vel:"), c["crystal_keep"],
                                      0, 100000)
 

@@ -18,7 +18,7 @@ from ..engine import bosses, combat, keyboard, medals, potions, profilecopy, tri
 from ..i18n import N_, _
 from ..link import AgentError, AgentLink, games
 from .common import (CONTROL_GAP, Dialog, Form, Handler, KeyDialog, ask, buttons, enable_label, error, first_selected, group, info,
-                     key_ok, labeled, ok_cancel, opens, page, pick, read_decimal, save_file, select_row, tabs)
+                     key_ok, labeled, ok_cancel, opens, page, pick, read_decimal, save_file, select_row, show_control, tabs)
 from .copyfrom import CopyFromDialog, other_characters
 from .teamtab import load_team, save_team, team_page
 from .triggers import SequenceEditor
@@ -289,10 +289,10 @@ class ProfileDialog(Dialog):
         self.fight_back = f.check(_("Fight &back when attacked while travelling"), p["fight_back"])
         self.nearest_monster = f.check(_("Always fight the &nearest monster (off: melee picks a calm one beside a pack)"),
                                        p.get("nearest_monster", True))
-        self.fight_locked = f.check(_("Fight monsters another player is &already killing"),
+        self.fight_locked = f.check(_("Fight monsters another player is already killing"),
                                     p.get("fight_locked", False))
         self.shoot_while_walking = f.check(
-            _("&Shoot monsters in reach while walking to the next one (a character that fights from afar)"),
+            _("Shoot monsters in reach while walking to the ne&xt one (a character that fights from afar)"),
             p.get("shoot_while_walking", False))
         self.skills_by_slot = f.check(_("Press s&kills through the game, not the keyboard"),
                                       p.get("skills_by_slot", True))
@@ -328,7 +328,7 @@ class ProfileDialog(Dialog):
         self.corpse_skill, self.corpse_vitality = f.optional(
             _("&Harvest the monsters we kill with the learned Draw Blood, Skinning or Cut Flesh"),
             p.get("corpse_skill", False),
-            _("Stop when &Vitality is down to (0: until it runs out):"), p.get("corpse_keep_vitality", 0), 0, 100)
+            _("&Stop when Vitality is down to (0: until it runs out):"), p.get("corpse_keep_vitality", 0), 0, 100)
         self.corpse_walk = f.check(_("Walk up to corpses further off, up to 20 steps awa&y (off: only the ones "
                                      "within 4.5 steps of where the fight ended)"), p.get("corpse_walk", True))
         self.corpse_all = f.check(_("Harvest every fresh corpse in sight, not &just our kills (ours first, up to 8 "
@@ -362,7 +362,7 @@ class ProfileDialog(Dialog):
             max(1, int(p.get("level_keep_xp", 100000) or 100000)), 1, settings.LEVEL_KEEP_MOST)
         f = group(panel, box, _("Gear"))
         self.repair = f.check(_("Repair &gear with toolboxes from the bag"), p.get("repair_with", "toolbox") != "off")
-        self.gear_stop = f.check(_("Stop if broken gear ca&n't be repaired"), p.get("stop_when_gear_broken", True))
+        self.gear_stop = f.check(_("Stop if broken gear can't be repaired"), p.get("stop_when_gear_broken", True))
 
     def bosses_page(self, nb: wx.Notebook) -> None:
         """The Bosses tab (engine/bosses.py): the steps kept from a boss, what to do about one that
@@ -530,6 +530,7 @@ class ProfileDialog(Dialog):
                 box.Check(i, n in on)
 
     def talents_unknown(self) -> None:
+        show_control(self.farm_talent_list)
         error(self, _("The talents aren't known yet: log in to this character in the game and press Scan now "
                       "on the Overview page."))
 
@@ -619,8 +620,10 @@ class ProfileDialog(Dialog):
     def medals_unknown(self) -> None:
         scan_now: dict[str, Any] = self.p.get("scan") or {}
         if "medals" in scan_now:         # scanned since medals are read: there are none
+            show_control(self.farm_medal_list)
             error(self, _("The last scan found no medal on this character, worn or in the bag."))
             return
+        show_control(self.farm_medal_list)
         error(self, _("The medals aren't known yet: log in to this character in the game and press Scan now "
                       "on the Overview page."))
 
@@ -972,9 +975,11 @@ class ProfileDialog(Dialog):
             self.talents_unknown()          # nothing to tick yet: a scan first
             return
         if self.farm_talents.GetValue() and not farm_talents:
+            show_control(self.farm_talent_list)
             error(self, _("Tick the talents to farm with on the Talents page, or untick Change the talents for farming."))
             return
         if self.farm_talents.GetValue() and self.talents_back.GetValue() and not usual_talents:
+            show_control(self.usual_talent_list)
             error(self, _("Tick the usual talents on the Talents page, or untick Put the usual talents back."))
             return
         farm_medals, usual_medals = self.ticked_medals(self.farm_medal_list), self.ticked_medals(self.usual_medal_list)
@@ -982,14 +987,17 @@ class ProfileDialog(Dialog):
             self.medals_unknown()
             return
         if self.farm_medals.GetValue() and not farm_medals:
+            show_control(self.farm_medal_list)
             error(self, _("Tick the medals to farm with on the Medals page, or untick Change the medals for farming."))
             return
         here = {int(r["uid"]) for r in self.medal_rows if not r.get("missing")}
         if self.farm_medals.GetValue() and not any(int(r["uid"]) in here for r in farm_medals):
+            show_control(self.farm_medal_list)
             error(self, _("None of the medals ticked to farm with is in the bag any more: tick others on the Medals "
                           "page."))
             return
         if self.farm_medals.GetValue() and self.medals_back.GetValue() and not usual_medals:
+            show_control(self.usual_medal_list)
             error(self, _("Tick the usual medals on the Medals page, or untick Put the usual medals back on."))
             return
         p["farm_medals"] = self.farm_medals.GetValue()
@@ -1237,7 +1245,7 @@ class AdvancedDialog(Dialog):
         self.teleport_skills = f.check(_("Use the class's teleport &skill (Mage, Elf)"),
                                        p.get("use_teleport_skills", True))
         f = group(panel, box, _("Ending a run"))
-        self.end_safe = f.check(_("End on a map &without monsters"), p.get("end_safe", True))
+        self.end_safe = f.check(_("&End on a map without monsters"), p.get("end_safe", True))
 
     def potions_page(self, nb: wx.Notebook) -> None:
         p = self.p
@@ -1331,13 +1339,17 @@ class AdvancedDialog(Dialog):
         for k, label in KEYS:
             v = (self.keys[k] or "").strip().lower()
             if (k in REQUIRED or v not in ("", "auto")) and not key_ok(v):
+                show_control(self.key_list)
+                select_row(self.key_list, [name for name, _label in KEYS].index(k))
                 error(self, _("{action}: '{value}' isn't a key the bot can press.", action=_(label), value=v))
                 return
         attack = self.attack_keys.GetValue().split()
         if not attack or not all(key_ok(k) for k in attack):
+            show_control(self.attack_keys)
             error(self, _("Attack keys: enter keys separated by spaces, for example: j y . h"))
             return
         if not self.keys["hearthstone_key"].strip() and not self.hearth_item.GetValue().strip():
+            show_control(self.hearth_item)
             error(self, _("Enter the hearthstone item's name, or give it a hotkey."))
             return
         try:

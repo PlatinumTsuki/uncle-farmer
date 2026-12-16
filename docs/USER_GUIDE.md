@@ -4,7 +4,7 @@ Welcome to Uncle Farmer!
 
 Uncle Farmer is a farming bot for Mist World. It helps your character travel to farming areas, fight monsters, manage supplies, and take care of routine tasks while you focus on something else.
 
-Uncle Farmer uses NVDA as the game's default speech system. Important events and information are spoken through NVDA, and the program is designed to work with a screen reader.
+Uncle Farmer uses NVDA as the game's default speech system. Important events and information are spoken through NVDA, and the program is designed to work with a screen reader. The box **Speak important events with NVDA** (Settings, Speech and language) is about what a bot reports while it runs; the answers to what you do yourself (Pause, Stop, Mute, "Select a game first") are always spoken.
 
 
 ## Table of Contents
@@ -756,8 +756,10 @@ The storage list is read when the job starts. This means changes you make to the
 Open **Character, Settings, Triggers** to configure jobs that run before or after farming.
 
 There are independent **Before farming** and **After farming** lists. Enabled actions run from
-top to bottom, one at a time. Use **Move up** and **Move down** to change that order. Existing
-profiles keep their enabled jobs and original order until you edit them.
+top to bottom, one at a time. Use **Move up** and **Move down** to change that order. To change
+an action, select it and press **Enter**; **Delete** takes it out (the menu on the
+**Applications** key has the same choices, and **Enable/disable**). Existing profiles keep their enabled jobs
+and original order until you edit them.
 
 Above the Before farming list, **Skip this list when the run starts on its first farming map**
 (on by default) is for a Stop and a start again where the character was farming: when the run

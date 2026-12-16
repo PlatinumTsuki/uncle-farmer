@@ -122,7 +122,7 @@ class Win:
         return attr.__get__(self) if callable(attr) and hasattr(attr, "__get__") else attr
 
     # what would touch the screen or the computer
-    def say(self, text: str, run: FakeRun | None=None) -> None:
+    def say(self, text: str, run: FakeRun | None=None, event: bool=False) -> None:
         self.said.append(text)
 
     def start(self, pid: int | None=None, item: str | None=None, remote: bool=False) -> str:
@@ -949,7 +949,7 @@ def test_the_windows_own_lines_go_to_the_days_log_file_too() -> None:
     from unclefarmer import paths
     from unclefarmer.gui.mainparts import logpane
     shown: list[str] = []
-    def append(text: str, speak: bool, run: object) -> None:
+    def append(text: str, speak: bool, run: object, answer: bool = False) -> None:
         shown.append(text)
     w: Any = SimpleNamespace(_append=append)
     logpane.LogMixin.say(w, "The arnebia transfer stopped: why")
@@ -1143,3 +1143,96 @@ def test_a_failed_scan_is_tried_again_in_a_minute_not_called_fresh(monkeypatch: 
     w.clock.now += 61
     assert w.auto_scan("Ali") is not None and scans == ["Ali", "Ali"]     # a minute on, it is looked at again
     assert scan.RESCAN_AFTER > 61
+
+
+
+# ================================================================ answers to the player's own keys
+def own_lines(w: Any, run: Any = None) -> None:
+    """The window's replies to what the player just did, as Pause and Stop give them."""
+    from unclefarmer.gui.mainparts import logpane
+    logpane.LogMixin.say(w, "Paused", run)
+    logpane.LogMixin.say(w, "Stopping", run)
+    logpane.LogMixin.say(w, "No game with the agent is running.")
+
+
+@pytest.mark.parametrize("speak_setting", [True, False])
+def test_the_answers_to_your_own_actions_are_spoken_whatever_the_events_box_says(
+        spoken: list[Any], speak_setting: bool) -> None:
+    run = FakeRun(1, character="Ali")
+    w = Win(games=[(1, "Ali", "")], runs={1: run}, s={"speak": speak_setting})
+    own_lines(w, run)
+    assert spoken == ["Paused", "Stopping", "No game with the agent is running."]
+    assert [text for text, _important in w.log_lines] == spoken        # and they stay in the log
+
+
+def test_the_events_box_still_silences_the_bots_important_events(spoken: list[Any]) -> None:
+    run = FakeRun(1, character="Ali")
+    quiet = Win(games=[(1, "Ali", "")], runs={1: run}, s={"speak": False})
+    quiet._append("12:00:01  stuck near 4,5", True, run)
+    assert spoken == [] and quiet.log_lines == [("12:00:01  stuck near 4,5", True)]
+    loud = Win(games=[(1, "Ali", "")], runs={1: run}, s={"speak": True})
+    loud._append("12:00:01  stuck near 4,5", True, run)
+    assert spoken == ["stuck near 4,5"]
+
+
+def test_a_progress_line_of_the_window_follows_the_events_box_but_an_answer_does_not(spoken: list[Any]) -> None:
+    from unclefarmer.gui.mainparts import logpane
+    quiet = Win(s={"speak": False})
+    logpane.LogMixin.say(cast(Any, quiet), "Character chain: logging Ali out for Bob", None, event=True)
+    logpane.LogMixin.say(cast(Any, quiet), "Stopping")
+    assert spoken == ["Stopping"]
+    loud = Win(s={"speak": True})
+    logpane.LogMixin.say(cast(Any, loud), "Character chain: logging Ali out for Bob", None, event=True)
+    assert spoken == ["Stopping", "Character chain: logging Ali out for Bob"]
+
+
+# ================================================================ mute and unmute say the character's name
+class NamedMuteLink:
+    """The agent of a game whose speech is on, as set_game_speech talks to it."""
+    state = "on"
+
+    def __init__(self, pid: int, timeout: float) -> None:
+        self.pid = pid
+
+    def __enter__(self) -> "NamedMuteLink":
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        pass
+
+    def send(self, line: str) -> str:
+        if line == "speech":
+            return NamedMuteLink.state
+        NamedMuteLink.state = line.split()[1]
+        return NamedMuteLink.state
+
+
+@pytest.mark.parametrize("profile,said", [
+    (settings.character_profile("Hero", 27, "S1"), "Hero - S1 muted."),
+    (settings.character_profile("Hero", 27), "Hero - character 27 muted."),
+    ("Hero", "Hero muted."),
+    ("", "This game muted."),
+])
+def test_muting_a_game_says_the_name_the_games_list_shows_not_the_internal_key(
+        monkeypatch: pytest.MonkeyPatch, profile: str, said: str) -> None:
+    monkeypatch.setattr(results_part, "AgentLink", NamedMuteLink)
+    NamedMuteLink.state = "on"
+    w = Win(games=[(7, profile, "Tulip City")])
+    w.game_list.selection = 0
+    w.set_game_speech(False)
+    assert w.said == [said]
+    assert "\x1f" not in w.said[0]
+
+
+def test_unmuting_and_the_already_cases_say_the_name_too(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(results_part, "AgentLink", NamedMuteLink)
+    hero = settings.character_profile("Hero", 27, "S1")
+    NamedMuteLink.state = "off"
+    w = Win(games=[(7, hero, "Tulip City")])
+    w.game_list.selection = 0
+    w.set_game_speech(True)
+    w.set_game_speech(True)
+    assert w.said == ["Hero - S1 unmuted.", "Hero - S1 was already talking."]
+    w.set_game_speech(False)
+    w.set_game_speech(False)
+    assert w.said[2:] == ["Hero - S1 muted.", "Hero - S1 was already muted."]

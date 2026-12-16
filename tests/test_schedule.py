@@ -440,7 +440,7 @@ class Window:
     def now(self) -> dt.datetime:
         return self.when
 
-    def say(self, text: str) -> None:
+    def say(self, text: str, run: object = None, event: bool = False) -> None:
         self.said.append(text)
 
     def start(self, pid: int | None = None, item: tuple[str, str] | None = None, remote: bool = False,

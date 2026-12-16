@@ -37,7 +37,7 @@ class FilterEditor(Dialog):
         self.case.SetValue(rule.case_sensitive if rule else True)
         box.Add(self.case, 0, wx.TOP, CONTROL_GAP)
         self.sample = labeled(self, box, _("Test &message:"), lambda w: wx.TextCtrl(w))
-        buttons(self, box, (_("&Test filter"), lambda e: self.test()))
+        buttons(self, box, (_("Test &filter"), lambda e: self.test()))
         self.result = wx.StaticText(self, label="")
         box.Add(self.result, 0, wx.TOP, CONTROL_GAP)
         root.Add(box, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, MARGIN)
@@ -89,7 +89,7 @@ class FilterManager(Dialog):
         self.rule_buttons = buttons(panel, body, (opens(_("&Add new filter")), lambda e: self.edit()),
                 (opens(_("&Edit filter")), lambda e: self.edit(self.selected())),
                 (_("&Delete filter"), lambda e: self.delete()),
-                (_("Enable/&disable filter"), lambda e: self.toggle()))
+                (_("E&nable/disable filter"), lambda e: self.toggle()))
         self.list.Bind(wx.EVT_LISTBOX_DCLICK, lambda e: self.edit(self.selected()))
         self.status = wx.StaticText(self, label=_("Changes apply when you save."))
         box.Add(self.status, 0, wx.LEFT | wx.RIGHT | wx.TOP, MARGIN)

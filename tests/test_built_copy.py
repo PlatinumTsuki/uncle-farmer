@@ -164,7 +164,7 @@ class Window:
     def IsEnabled(self) -> bool:
         return True
 
-    def say(self, text: str, run: object = None) -> None:
+    def say(self, text: str, run: object = None, event: bool = False) -> None:
         self.said.append(text)
 
 

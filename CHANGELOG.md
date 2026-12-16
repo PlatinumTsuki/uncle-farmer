@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+**NVDA: Alt letters, answers to your keys, and where an error leads**
+
+- Alt letters that two controls of one page shared (so one was out of reach) are now one each, in every
+  language: Fighting, Travel, Daily chores, Autopilot, Gem Breaker, Dungeons, Gathering, Private messages,
+  chat filters, Contact, the Sound Silencer, the schedules, the market, the chat, the popup menus, the Games
+  list and the Tools, Run and Help menus. A test goes through every window in every language. On the
+  Fighting page two boxes (fighting monsters another player is already killing, and stopping when broken
+  gear can't be repaired) have no Alt letter any more: there are more boxes than letters.
+- A key for a menu entry that is greyed out (Tools, Character, Run) says "can't be used now", as the keys
+  that work from anywhere do.
+- "Speak important events with NVDA" unticked no longer silences the answers to what you do yourself
+  ("Paused", "Stopping", "Select a game first"): only what a bot or a job reports on its own (the chain, the
+  transfer, a game lost, a schedule that starts).
+- Muting or unmuting a game says its name as the Games list shows it, not an internal key.
+- In the Before and After farming lists, Enter edits the selected action and Delete removes it.
+- A refusal when saving (a talent list to fill, a team name, a key, a time, a number, a farming plan's time,
+  item, name or spot) takes you to its tab and its field before it is read out.
+
 **Smaller game fixes: routes, voice, sounds and caves**
 
 - Walk to: the White Bone Cave is in the list of dungeon entrances, and `go dungeon White Bone Cave` finds it.

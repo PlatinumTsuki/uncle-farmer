@@ -9,6 +9,7 @@ import pytest
 pytest.importorskip("wx")
 import wx
 
+from conftest import stand_in
 from unclefarmer import i18n
 from unclefarmer.gui import main
 
@@ -198,3 +199,29 @@ def test_sound_controls_available_during_farming_but_require_selected_game(frame
     frame.game_list.SetItemState(0, 0, wx.LIST_STATE_SELECTED)
     frame.sync_action_menus()
     assert not frame.action_items["tools_silencer"].IsEnabled()
+
+
+@pytest.mark.parametrize("key", ["tools_restock", "tools_gem", "character_scan", "run_start", "run_walk"])
+def test_a_key_for_a_greyed_entry_says_it_cannot_be_used_now(
+        frame: Any, key: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The keys of the Tools, Character and Run entries reach the entry itself: a greyed one did nothing and
+    said nothing, so the player could not tell a refused key from a key that was never pressed."""
+    from unclefarmer import shortcuts, speech
+    said: list[str] = []
+    monkeypatch.setattr(speech, "speak", stand_in(speech.speak, lambda text, interrupt=False: said.append(text) or True))
+    frame.runs[1] = object()
+    frame.sync_action_menus()
+    assert not frame.action_items[key].IsEnabled()
+    frame.GetEventHandler().ProcessEvent(wx.CommandEvent(wx.EVT_MENU.typeId, frame.action_items[key].GetId()))
+    assert frame.calls == []
+    assert said == ["%s can't be used now." % shortcuts.label(shortcuts.BY_ID[key])]
+
+
+def test_a_key_for_an_entry_that_is_available_still_acts_and_says_nothing(
+        frame: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    from unclefarmer import speech
+    said: list[str] = []
+    monkeypatch.setattr(speech, "speak", stand_in(speech.speak, lambda text, interrupt=False: said.append(text) or True))
+    frame.GetEventHandler().ProcessEvent(
+        wx.CommandEvent(wx.EVT_MENU.typeId, frame.action_items["tools_restock"].GetId()))
+    assert frame.calls == [("restock_now", (), {})] and said == []

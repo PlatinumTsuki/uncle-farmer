@@ -87,10 +87,6 @@ msgstr "&Appliquer le profil"
 msgid "&Arnebia transfer"
 msgstr "Trans&fert d'arnebia"
 
-msgid "&Assistant (it kills for you; you can't fight in there):"
-msgstr ""
-"&Assistant (il tue à votre place ; impossible de combattre à l'intérieur) :"
-
 msgid "&Attack keys when skills can't be read:"
 msgstr "Touches d'&attaque quand les sorts sont illisibles :"
 
@@ -126,9 +122,6 @@ msgstr "&Reprendre maintenant"
 
 msgid "&Category:"
 msgstr "&Catégorie :"
-
-msgid "&Cave:"
-msgstr "Gr&otte :"
 
 msgid "&Change key"
 msgstr "&Changer la touche"
@@ -176,9 +169,6 @@ msgstr "&Fermer les fenêtres que le jeu ouvre de lui-même"
 
 msgid "&Commands for trusted players"
 msgstr "C&ommandes pour les joueurs de confiance"
-
-msgid "&Copy the address"
-msgstr "&Copier l'adresse"
 
 msgid "&Create my team when the run starts, if I'm in none"
 msgstr "&Créer mon équipe au début de la partie, si je ne suis dans aucune"
@@ -248,6 +238,9 @@ msgid ""
 msgstr ""
 "&Finir une ligne dès qu'une de ces qualités sort (une recette normale donne n'importe quelle qualité) :"
 
+msgid "&End on a map without monsters"
+msgstr "&Finir sur une carte sans monstres"
+
 msgid "&End:"
 msgstr "&Fin :"
 
@@ -294,13 +287,10 @@ msgid "&Fuse spare potions up to:"
 msgstr "&Fusionner les potions en trop jusqu'à :"
 
 msgid "&Game"
-msgstr "&Jeu"
+msgstr "Je&u"
 
 msgid "&Game folder:"
 msgstr "Dossier du &jeu :"
-
-msgid "&Games:"
-msgstr "&Jeux :"
 
 msgid "&Gang name (another gang's):"
 msgstr "Nom du &gang (celui d'un autre gang) :"
@@ -355,7 +345,7 @@ msgid "&Hearthstone item:"
 msgstr "Objet &hearthstone :"
 
 msgid "&Help"
-msgstr "&Aide"
+msgstr "A&ide"
 
 msgid "&Highest gem level to break:"
 msgstr "Niveau de gemme le plus &haut à casser :"
@@ -417,9 +407,6 @@ msgstr ""
 
 msgid "&Keep:"
 msgstr "&Garder :"
-
-msgid "&Keyboard Manager"
-msgstr "&Keyboard Manager"
 
 msgid "&Keyboard shortcuts"
 msgstr "Raccourcis &clavier"
@@ -560,13 +547,16 @@ msgid "&Part to hit:"
 msgstr "&Partie à toucher :"
 
 msgid "&Patrol points (x,y; x,y; ... up to 10):"
-msgstr "&Points de patrouille (x,y ; x,y ; ... 10 au plus) :"
+msgstr "Points de patrouille (&x,y ; x,y ; ... 10 au plus) :"
 
 msgid "&Pause"
 msgstr "&Pause"
 
 msgid "&Pause between attack keys (seconds):"
 msgstr "&Pause entre les touches d'attaque (secondes) :"
+
+msgid "&Pause or go on"
+msgstr "Mettre en &pause ou reprendre"
 
 msgid "&People:"
 msgstr "&Personnes :"
@@ -674,18 +664,11 @@ msgstr "&Résultats :"
 msgid "&Role while following:"
 msgstr "&Rôle pendant le suivi :"
 
-msgid "&Room (part of its name; empty: the highest level free room):"
-msgstr ""
-"Sa&lle (une partie de son nom ; vide : la salle libre du plus haut niveau) :"
-
 msgid "&Run"
 msgstr "Pa&rtie"
 
 msgid "&Run selected"
 msgstr "&Lancer la sélection"
-
-msgid "&Run the day as:"
-msgstr "&Déroulement de la journée :"
 
 msgid "&Save"
 msgstr "&Enregistrer"
@@ -731,11 +714,6 @@ msgstr "&Paramètres"
 msgid "&Shields and big heals below HP (%):"
 msgstr "Boucliers et gros &soins quand les HP passent sous (%) :"
 
-msgid ""
-"&Shoot monsters in reach while walking to the next one (a character that fights from afar)"
-msgstr ""
-"&Sur le chemin du monstre suivant, tirer sur ceux à portée (personnage qui combat à distance)"
-
 msgid "&Shortcuts:"
 msgstr "&Raccourcis :"
 
@@ -744,9 +722,6 @@ msgstr "&Afficher l'heure après chaque message"
 
 msgid "&Sophisticated"
 msgstr "&Sophisticated"
-
-msgid "&Sounds:"
-msgstr "&Sons :"
 
 msgid "&Speak"
 msgstr "&Lire"
@@ -763,6 +738,9 @@ msgstr "&Lancement :"
 msgid "&Stop farming every day at a set time, whatever the bot is doing"
 msgstr "&Arrêter le farming chaque jour à une heure fixe, quoi que fasse le bot"
 
+msgid "&Stop when Vitality is down to (0: until it runs out):"
+msgstr "Arrêter quand la Vitality descend à (&0 : jusqu'à épuisement) :"
+
 msgid "&Stop when a death costs too little"
 msgstr "&Arrêter quand une mort coûte trop peu"
 
@@ -774,9 +752,6 @@ msgstr "Où les &trouver :"
 
 msgid "&Target keys pick:"
 msgstr "Les &touches de ciblage visent :"
-
-msgid "&Test filter"
-msgstr "Tester le &filtre"
 
 msgid "&Then:"
 msgstr "&Ensuite :"
@@ -816,6 +791,9 @@ msgstr "&Rétablir le son de ce jeu"
 
 msgid "&Update now"
 msgstr "&Mettre à jour maintenant"
+
+msgid "&Use the day's free rebirths on one pet"
+msgstr "&Utiliser les renaissances gratuites du jour sur un familier"
 
 msgid "&Use the selected skill:"
 msgstr "&Utiliser le sort sélectionné :"
@@ -1374,6 +1352,10 @@ msgid "Ask for HP, MP and the pet's vitals only at the start and in &combat"
 msgstr ""
 "Demander les HP, les MP et l'état du familier seulement au début et en &combat"
 
+msgid "Assistant (it &kills for you; you can't fight in there):"
+msgstr ""
+"&Assistant (il tue à votre place ; impossible de combattre à l'intérieur) :"
+
 msgid "At a &clock time"
 msgstr "À une &heure précise"
 
@@ -1546,6 +1528,9 @@ msgstr "Par objet"
 msgid "By seller ID"
 msgstr "Par ID de vendeur"
 
+msgid "C&ave:"
+msgstr "Gr&otte :"
+
 msgid "C&hannel:"
 msgstr "&Canal :"
 
@@ -1691,7 +1676,7 @@ msgstr "Moins cher"
 msgid "Cheapest first"
 msgstr "Les moins chers d'abord"
 
-msgid "Check for &updates"
+msgid "Check &for updates"
 msgstr "Rechercher des &mises à jour"
 
 msgid "Check for offline members every (minutes):"
@@ -1930,6 +1915,9 @@ msgstr "Copier la &sélection"
 
 msgid "Copy from another character"
 msgstr "Copier depuis un autre personnage"
+
+msgid "Copy the &address"
+msgstr "&Copier l'adresse"
 
 msgid "Corpses"
 msgstr "Cadavres"
@@ -2229,6 +2217,9 @@ msgstr "Donjons"
 msgid "Dungeons whose entrance the game's files don't show: {names}"
 msgstr "Donjons dont les fichiers du jeu ne montrent pas l'entrée : {names}"
 
+msgid "E&nable/disable filter"
+msgstr "Activer/&désactiver le filtre"
+
 msgid ""
 "E&xchange contribution for Contribution Chests (5,000 each, at Guard Captain Suke)"
 msgstr ""
@@ -2285,14 +2276,8 @@ msgstr "Activer la chasse aux monstres en équipe"
 msgid "Enable/&disable"
 msgstr "Activer/&désactiver"
 
-msgid "Enable/&disable filter"
-msgstr "Activer/&désactiver le filtre"
-
 msgid "Enabled"
 msgstr "Activé"
-
-msgid "End on a map &without monsters"
-msgstr "&Finir sur une carte sans monstres"
 
 msgid "End the run with the &hearthstone"
 msgstr "Finir la partie avec la &hearthstone"
@@ -2415,7 +2400,7 @@ msgstr ""
 "Chaque shard en gemmes, puis chaque couleur aussi haut que possible (un échec rend un shard, qui est réutilisé). Résultat attendu :"
 
 msgid "Every this many minutes of farmin&g, and when the bag is full:"
-msgstr "Toutes les combien de minutes de farmin&g, et quand le sac est plein :"
+msgstr "&Toutes les combien de minutes de farming, et quand le sac est plein :"
 
 msgid "Every {cls} character"
 msgstr "Tous les personnages {cls}"
@@ -2496,9 +2481,9 @@ msgstr "Se &battre en cas d'attaque pendant un trajet"
 msgid "Fight as &fusion beast:"
 msgstr "Combattre en &fusion beast :"
 
-msgid "Fight monsters another player is &already killing"
+msgid "Fight monsters another player is already killing"
 msgstr ""
-"Combattre &aussi les monstres qu'un autre joueur est déjà en train de tuer"
+"Combattre aussi les monstres qu'un autre joueur est déjà en train de tuer"
 
 msgid "Fight on"
 msgstr "Continuer le combat"
@@ -2619,6 +2604,9 @@ msgstr "Boucle de patrouille complète"
 msgid "Fusion beast {id}"
 msgstr "Fusion beast {id}"
 
+msgid "G&ames:"
+msgstr "&Jeux :"
+
 msgid "Game"
 msgstr "Jeu"
 
@@ -2687,7 +2675,7 @@ msgid "Gem &level to stop at:"
 msgstr "&Niveau de gemme où s'arrêter :"
 
 msgid "Gem Brea&ker"
-msgstr "Gem Brea&ker"
+msgstr "Gem &Breaker"
 
 msgid "Gem Breaker"
 msgstr "Gem Breaker"
@@ -2889,8 +2877,8 @@ msgid ""
 msgstr ""
 "Les messages masqués restent dans les listes actuelles du chat. Seules les règles de filtre sont enregistrées."
 
-msgid "Highest &crystal level to break:"
-msgstr "Niveau de &cristal le plus haut à casser :"
+msgid "Highest crystal level to &break:"
+msgstr "Niveau de cristal &le plus haut à casser :"
 
 msgid "Highest l&evel to make:"
 msgstr "Niv&eau le plus haut à fabriquer :"
@@ -3187,6 +3175,9 @@ msgstr "Rejoindre le groupe &Telegram"
 msgid "KEYBOARD SHORTCUTS"
 msgstr "RACCOURCIS CLAVIER"
 
+msgid "Ke&yboard Manager"
+msgstr "&Keyboard Manager"
+
 msgid "Keep &old files:"
 msgstr "&Garder les anciens fichiers :"
 
@@ -3197,7 +3188,7 @@ msgid "Keep at least this many of each M&edium potion:"
 msgstr "Garder au moins ce nombre de chaque potion M&edium :"
 
 msgid "Keep at least this many of each crystal and le&vel:"
-msgstr "Garder au moins ce nombre de chaque c&ristal et niveau :"
+msgstr "Garder &au moins ce nombre de chaque cristal et niveau :"
 
 msgid "Keep away from &bosses"
 msgstr "Rester &loin des boss"
@@ -4086,9 +4077,9 @@ msgstr "Une fois"
 msgid "One script of the day (to read, change or schedule)"
 msgstr "Un script du jour (à lire, modifier ou planifier)"
 
-msgid "Only areas whose monsters are at most this many levels &above you:"
+msgid "Only areas whose monsters are at most this many levels a&bove you:"
 msgstr ""
-"Seulement les zones dont les monstres ont au plus ce nombre de niveaux &au-dessus du vôtre :"
+"&Seulement les zones dont les monstres ont au plus ce nombre de niveaux au-dessus du vôtre :"
 
 msgid ""
 "Only maps for my &level (monsters 9 levels below to 5 above: full experience and loot)"
@@ -4206,9 +4197,6 @@ msgstr "HP du personnage"
 
 msgid "Own side"
 msgstr "Son camp"
-
-msgid "P&ause or go on"
-msgstr "Mettre en &pause ou reprendre"
 
 msgid "P&ets (ticked ones come out, first ready one first):"
 msgstr "&Familiers (ceux cochés sortent, le premier prêt d'abord) :"
@@ -4740,11 +4728,18 @@ msgstr "Revivre sur place avec des &Resurrection Crystals"
 msgid "Rising"
 msgstr "Montant"
 
+msgid "Room (part of its &name; empty: the highest level free room):"
+msgstr ""
+"Sa&lle (une partie de son nom ; vide : la salle libre du plus haut niveau) :"
+
 msgid "Rotation"
 msgstr "Rotation"
 
 msgid "Route from where you are:"
 msgstr "Itinéraire depuis votre position :"
+
+msgid "Ru&n the day as:"
+msgstr "Déroulement de la &journée :"
 
 msgid "Runes"
 msgstr "Runes"
@@ -4785,6 +4780,9 @@ msgstr "&Afficher :"
 
 msgid "S&kills:"
 msgstr "&Sorts :"
+
+msgid "S&ounds:"
+msgstr "&Sons :"
 
 msgid "S&peak incoming messages:"
 msgstr "&Lire les messages reçus :"
@@ -5065,6 +5063,11 @@ msgstr ""
 
 msgid "Sho&w:"
 msgstr "&Afficher :"
+
+msgid ""
+"Shoot monsters in reach while walking to the ne&xt one (a character that fights from afar)"
+msgstr ""
+"&Sur le chemin du monstre suivant, tirer sur ceux à portée (personnage qui combat à distance)"
 
 msgid "Shop only"
 msgstr "Boutique seulement"
@@ -5381,8 +5384,8 @@ msgstr "Arrêt quotidien"
 msgid "Stop every running bot first, then update."
 msgstr "Arrêtez d'abord tous les bots en cours, puis faites la mise à jour."
 
-msgid "Stop if broken gear ca&n't be repaired"
-msgstr "Arrêter si l'équipement cassé &ne peut pas être réparé"
+msgid "Stop if broken gear can't be repaired"
+msgstr "Arrêter si l'équipement cassé ne peut pas être réparé"
 
 msgid "Stop so I can take over"
 msgstr "S'arrêter pour que je prenne la main"
@@ -5400,9 +5403,6 @@ msgstr "Arrêtez d'abord le bot. Il utilise le clavier pendant qu'il tourne."
 
 msgid "Stop the plan"
 msgstr "Arrêter le plan"
-
-msgid "Stop when &Vitality is down to (0: until it runs out):"
-msgstr "Arrêter quand la &Vitality descend à (0 : jusqu'à épuisement) :"
 
 msgid "Stop when the day's drop &time runs out"
 msgstr "Arrêter quand le &temps de drop du jour est épuisé"
@@ -5489,7 +5489,7 @@ msgid "Take every piece off the list?"
 msgstr "Retirer toutes les pièces de la liste ?"
 
 msgid "Take their commands while the game &window is in front"
-msgstr "Prendre leurs commandes quand la &fenêtre du jeu est au premier plan"
+msgstr "Prendre leurs commandes &quand la fenêtre du jeu est au premier plan"
 
 msgid "Take them out of the town &storehouse"
 msgstr "Les prendre au &Storehouse de la ville"
@@ -5573,11 +5573,14 @@ msgstr "Prévenir le chat Gl&obal de chaque boss vu (tout le serveur le lit)"
 msgid "Tell the I&nternational chat of each boss seen"
 msgstr "Prévenir le chat Inte&rnational de chaque boss vu"
 
-msgid "Tell them now and then that I'm a&way"
+msgid "Tell them now and then that I'm awa&y"
 msgstr "Leur dire de temps en temps que je suis &absent"
 
 msgid "Telling other players"
 msgstr "Prévenir les autres joueurs"
+
+msgid "Test &filter"
+msgstr "Tester le &filtre"
 
 msgid "Test &message:"
 msgstr "Message d'&essai :"
@@ -6213,7 +6216,7 @@ msgid "They come from {source}, a bagful at a time."
 msgstr "Ils viennent de {source}, un sac plein à la fois."
 
 msgid "They may &log me out for a while and back in (wait)"
-msgstr "Ils peuvent me &déconnecter un moment puis me reconnecter (wait)"
+msgstr "Ils peuvent &me déconnecter un moment puis me reconnecter (wait)"
 
 msgid "This character has no gathering skill to add a place for."
 msgstr ""
@@ -6649,9 +6652,6 @@ msgstr "Utiliser l'heure par &défaut ({time})"
 
 msgid "Use the class's teleport &skill (Mage, Elf)"
 msgstr "Utiliser le &sort de téléportation de la classe (Mage, Elf)"
-
-msgid "Use the day's free &rebirths on one pet"
-msgstr "Utiliser les &renaissances gratuites du jour sur un familier"
 
 msgid "Use the map's whole monster &area"
 msgstr "Utiliser toute la &zone de monstres de la carte"

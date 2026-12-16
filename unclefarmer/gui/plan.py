@@ -13,7 +13,7 @@ from ..engine import plan as plans
 from ..engine.script import check as check_script
 from ..i18n import _
 from .common import (CONTROL_GAP, ContextAction, Dialog, Form, Reader, ask, buttons, enable_label, error, group, info, labeled,
-                     modal, opens, ok_cancel, page, pick, popup_actions, save_file, show_text, standing, tabs)
+                     modal, opens, ok_cancel, page, pick, popup_actions, save_file, show_control, show_text, standing, tabs)
 
 PATROLS = ("random", "full", "quick", "short", "points")
 MOST_POINTS = 10
@@ -273,27 +273,33 @@ class StepDialog(Dialog):
     def on_ok(self, _evt: wx.Event) -> None:
         mid = self.selected()
         if mid is None:
+            show_control(self.maps)
             error(self, _("Choose a map."))
             return
         patrol = PATROLS[self.patrol.GetSelection()]
         points = parse_cells(self.points.GetValue(), 2)
         nogo = parse_cells(self.nogo.GetValue(), 3)
         if points is None or len(points) > MOST_POINTS:
+            show_control(self.points)
             error(self, _("Write the patrol points as x,y separated by semicolons, 10 at most: 120,80; 150,90"))
             return
         if nogo is None or any(c[2] < 1 for c in nogo):
+            show_control(self.nogo)
             error(self, _("Write each no-go circle as x,y,radius, separated by semicolons: 26,219,45"))
             return
         if patrol == "points" and not points:
+            show_control(self.points)
             error(self, _("Add a patrol point first (Add where I stand), or choose another movement."))
             return
         if patrol not in ("random", "points") and not atlas.patrol_loop(mid, patrol):
+            show_control(self.patrol)
             error(self, _("This map has no patrol loop. Choose Wander at random."))
             return
         area: list[int] | None = None
         if not self.whole.GetValue():
             area = [self.x1.GetValue(), self.y1.GetValue(), self.x2.GetValue(), self.y2.GetValue()]
             if area[0] >= area[2] or area[1] >= area[3]:
+                show_control(self.x1)
                 error(self, _("The east edge must be greater than the west edge, and the south edge greater "
                               "than the north edge."))
                 return
@@ -640,10 +646,12 @@ class PlanDialog(Dialog):
     def collect(self) -> dict[str, Any] | None:
         clock = self.limit_clock.GetValue().strip() if self.clock_on.GetValue() else ""
         if self.clock_on.GetValue() and not re.match(r"^([01]\d|2[0-3]):[0-5]\d$", clock):
+            show_control(self.limit_clock)
             error(self, _("Enter the time as HH:MM, for example 22:30."))
             return None
         item = self.item.GetValue().strip() if self.item_on.GetValue() else ""
         if self.item_on.GetValue() and not item:
+            show_control(self.item)
             error(self, _("Enter the item to watch."))
             return None
         how = END_CHOICES[max(0, self.end_how.GetSelection())]
@@ -684,18 +692,22 @@ class PlanDialog(Dialog):
         if not p:
             return
         if not p["name"]:
+            show_control(self.name)
             error(self, _("Enter a name for the plan."))
             return
         if not p["spots"]:
+            show_control(self.steps)
             error(self, _("Add at least one farming spot."))
             return
         endless = plans.endless_spot(p)
         if endless is not None:
+            show_control(self.steps)
             error(self, _("Spot {n} never ends, so the spots after it never come, and they have a share of the "
                           "day's drop time. Give spot {n} minutes, kills or a share of the drop time.", n=endless + 1))
             return
         problem = check_script(plans.to_script(p))
         if problem:
+            show_control(self.steps)
             error(self, problem)
             return
         clash = [n for n in plans.names() if n.lower() == p["name"].lower()]

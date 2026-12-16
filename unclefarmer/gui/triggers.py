@@ -64,8 +64,21 @@ class SequenceEditor(wx.Panel):
         buttons(self, box, (_("Move &up"), lambda e: self.move(-1)), (_("Move &down"), lambda e: self.move(1)))
         self.list.Bind(wx.EVT_LISTBOX_DCLICK, lambda e: self.edit(self.list.GetSelection()))
         self.list.Bind(wx.EVT_CONTEXT_MENU, self.context_menu)
+        # Enter would press the window's default button, so the keys are caught on the window, as the
+        # farming plan's list of spots does: Enter edits the selected action, Delete removes it
+        self.GetTopLevelParent().Bind(wx.EVT_CHAR_HOOK, self.on_key)
         self.SetSizer(box)
         self.fill()
+
+    def on_key(self, evt: wx.KeyEvent) -> None:
+        if wx.Window.FindFocus() is not self.list or not 0 <= self.list.GetSelection() < len(self.rows):
+            evt.Skip()
+        elif evt.GetKeyCode() in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
+            self.edit(self.list.GetSelection())
+        elif evt.GetKeyCode() == wx.WXK_DELETE:
+            self.remove()
+        else:
+            evt.Skip()
 
     def context_menu(self, event: wx.ContextMenuEvent) -> None:
         pos = event.GetPosition()

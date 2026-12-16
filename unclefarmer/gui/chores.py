@@ -16,7 +16,7 @@ from .. import settings
 from ..engine import chores, constructionscan, turretfire
 from ..i18n import _
 from .common import (Dialog, buttons, copy_text, enable_label, error, info, labeled, modal, opens, popup_actions,
-                     ok_cancel, with_code, Form, group, page, save_file, tabs)
+                     ok_cancel, with_code, Form, group, page, save_file, show_control, tabs)
 from .crafting import CHECK, START
 
 T = TypeVar("T")
@@ -197,7 +197,7 @@ class ChoresDialog(Dialog):
         f = group(panel, box, _("Every day"))
         self.bank = f.check(_("Collect the &bank's deposit income and Value Product incomes"), c["bank"])
         f = group(panel, box, _("Pet rebirth (free ones only, never for diamonds)"))
-        self.rebirth = f.check(_("Use the day's free &rebirths on one pet"), c["pet_rebirth"])
+        self.rebirth = f.check(_("&Use the day's free rebirths on one pet"), c["pet_rebirth"])
         scan: dict[str, Any] = self.p.get("scan") or {}
         pets: list[str] = list(scan.get("pets") or [])
         if c["pet"] and c["pet"] not in pets:
@@ -239,8 +239,8 @@ class ChoresDialog(Dialog):
         self.lead = f.number(_("Leave the farm this many &minutes before the half hour (the walk there included):"),
                              c["trip_lead"], 1, 29)
         f = group(panel, box, _("The room"))
-        self.room = f.text(_("&Room (part of its name; empty: the highest level free room):"), c["room"])
-        self.assistant = f.choice(_("&Assistant (it kills for you; you can't fight in there):"), assistant_names(),
+        self.room = f.text(_("Room (part of its &name; empty: the highest level free room):"), c["room"])
+        self.assistant = f.choice(_("Assistant (it &kills for you; you can't fight in there):"), assistant_names(),
                                   int(c["assistant"]) - 1)
         self.minutes = f.number(_("&Practise for (minutes; 0: in, share, out; time inside uses drop time):"),
                                 c["practice_minutes"], 0, 180)
@@ -395,9 +395,11 @@ class ChoresDialog(Dialog):
         """The page's settings, or None (said) when firing is ticked without what it needs."""
         aim = turretfire.AIMS[self.aim.GetSelection()]
         if self.fire.GetValue() and not self.turrets.items:
+            show_control(self.fire)
             error(self, _("Add a turret this character keeps, or untick firing."), _("Turret firing"))
             return None
         if self.fire.GetValue() and aim == "other" and not (self.targets.items or self.fallback.items):
+            show_control(self.aim)
             error(self, _("Add a highland to fire at, or aim at our gang's area."), _("Turret firing"))
             return None
 

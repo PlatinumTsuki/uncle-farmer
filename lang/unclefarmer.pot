@@ -84,9 +84,6 @@ msgstr ""
 msgid "&Arnebia transfer"
 msgstr ""
 
-msgid "&Assistant (it kills for you; you can't fight in there):"
-msgstr ""
-
 msgid "&Attack keys when skills can't be read:"
 msgstr ""
 
@@ -121,9 +118,6 @@ msgid "&Carry on now"
 msgstr ""
 
 msgid "&Category:"
-msgstr ""
-
-msgid "&Cave:"
 msgstr ""
 
 msgid "&Change key"
@@ -168,9 +162,6 @@ msgid "&Close windows the game opens by itself"
 msgstr ""
 
 msgid "&Commands for trusted players"
-msgstr ""
-
-msgid "&Copy the address"
 msgstr ""
 
 msgid "&Create my team when the run starts, if I'm in none"
@@ -240,6 +231,9 @@ msgid ""
 "&End a line as soon as one of these grades comes (a normal recipe makes any grade):"
 msgstr ""
 
+msgid "&End on a map without monsters"
+msgstr ""
+
 msgid "&End:"
 msgstr ""
 
@@ -289,9 +283,6 @@ msgid "&Game"
 msgstr ""
 
 msgid "&Game folder:"
-msgstr ""
-
-msgid "&Games:"
 msgstr ""
 
 msgid "&Gang name (another gang's):"
@@ -404,9 +395,6 @@ msgid ""
 msgstr ""
 
 msgid "&Keep:"
-msgstr ""
-
-msgid "&Keyboard Manager"
 msgstr ""
 
 msgid "&Keyboard shortcuts"
@@ -554,6 +542,9 @@ msgstr ""
 msgid "&Pause between attack keys (seconds):"
 msgstr ""
 
+msgid "&Pause or go on"
+msgstr ""
+
 msgid "&People:"
 msgstr ""
 
@@ -659,16 +650,10 @@ msgstr ""
 msgid "&Role while following:"
 msgstr ""
 
-msgid "&Room (part of its name; empty: the highest level free room):"
-msgstr ""
-
 msgid "&Run"
 msgstr ""
 
 msgid "&Run selected"
-msgstr ""
-
-msgid "&Run the day as:"
 msgstr ""
 
 msgid "&Save"
@@ -713,10 +698,6 @@ msgstr ""
 msgid "&Shields and big heals below HP (%):"
 msgstr ""
 
-msgid ""
-"&Shoot monsters in reach while walking to the next one (a character that fights from afar)"
-msgstr ""
-
 msgid "&Shortcuts:"
 msgstr ""
 
@@ -724,9 +705,6 @@ msgid "&Show the time after each message"
 msgstr ""
 
 msgid "&Sophisticated"
-msgstr ""
-
-msgid "&Sounds:"
 msgstr ""
 
 msgid "&Speak"
@@ -744,6 +722,9 @@ msgstr ""
 msgid "&Stop farming every day at a set time, whatever the bot is doing"
 msgstr ""
 
+msgid "&Stop when Vitality is down to (0: until it runs out):"
+msgstr ""
+
 msgid "&Stop when a death costs too little"
 msgstr ""
 
@@ -754,9 +735,6 @@ msgid "&Take them from:"
 msgstr ""
 
 msgid "&Target keys pick:"
-msgstr ""
-
-msgid "&Test filter"
 msgstr ""
 
 msgid "&Then:"
@@ -796,6 +774,9 @@ msgid "&Unmute this game"
 msgstr ""
 
 msgid "&Update now"
+msgstr ""
+
+msgid "&Use the day's free rebirths on one pet"
 msgstr ""
 
 msgid "&Use the selected skill:"
@@ -1328,6 +1309,9 @@ msgstr ""
 msgid "Ask for HP, MP and the pet's vitals only at the start and in &combat"
 msgstr ""
 
+msgid "Assistant (it &kills for you; you can't fight in there):"
+msgstr ""
+
 msgid "At a &clock time"
 msgstr ""
 
@@ -1495,6 +1479,9 @@ msgstr ""
 msgid "By seller ID"
 msgstr ""
 
+msgid "C&ave:"
+msgstr ""
+
 msgid "C&hannel:"
 msgstr ""
 
@@ -1638,7 +1625,7 @@ msgstr ""
 msgid "Cheapest first"
 msgstr ""
 
-msgid "Check for &updates"
+msgid "Check &for updates"
 msgstr ""
 
 msgid "Check for offline members every (minutes):"
@@ -1868,6 +1855,9 @@ msgid "Copy &selection"
 msgstr ""
 
 msgid "Copy from another character"
+msgstr ""
+
+msgid "Copy the &address"
 msgstr ""
 
 msgid "Corpses"
@@ -2159,6 +2149,9 @@ msgstr ""
 msgid "Dungeons whose entrance the game's files don't show: {names}"
 msgstr ""
 
+msgid "E&nable/disable filter"
+msgstr ""
+
 msgid ""
 "E&xchange contribution for Contribution Chests (5,000 each, at Guard Captain Suke)"
 msgstr ""
@@ -2214,13 +2207,7 @@ msgstr ""
 msgid "Enable/&disable"
 msgstr ""
 
-msgid "Enable/&disable filter"
-msgstr ""
-
 msgid "Enabled"
-msgstr ""
-
-msgid "End on a map &without monsters"
 msgstr ""
 
 msgid "End the run with the &hearthstone"
@@ -2419,7 +2406,7 @@ msgstr ""
 msgid "Fight as &fusion beast:"
 msgstr ""
 
-msgid "Fight monsters another player is &already killing"
+msgid "Fight monsters another player is already killing"
 msgstr ""
 
 msgid "Fight on"
@@ -2533,6 +2520,9 @@ msgid "Full patrol loop"
 msgstr ""
 
 msgid "Fusion beast {id}"
+msgstr ""
+
+msgid "G&ames:"
 msgstr ""
 
 msgid "Game"
@@ -2793,7 +2783,7 @@ msgid ""
 "Hidden messages stay in the current chat buffers. Only filter rules are saved."
 msgstr ""
 
-msgid "Highest &crystal level to break:"
+msgid "Highest crystal level to &break:"
 msgstr ""
 
 msgid "Highest l&evel to make:"
@@ -3072,6 +3062,9 @@ msgid "Join the &Telegram group"
 msgstr ""
 
 msgid "KEYBOARD SHORTCUTS"
+msgstr ""
+
+msgid "Ke&yboard Manager"
 msgstr ""
 
 msgid "Keep &old files:"
@@ -3927,7 +3920,7 @@ msgstr ""
 msgid "One script of the day (to read, change or schedule)"
 msgstr ""
 
-msgid "Only areas whose monsters are at most this many levels &above you:"
+msgid "Only areas whose monsters are at most this many levels a&bove you:"
 msgstr ""
 
 msgid ""
@@ -4037,9 +4030,6 @@ msgid "Own HP"
 msgstr ""
 
 msgid "Own side"
-msgstr ""
-
-msgid "P&ause or go on"
 msgstr ""
 
 msgid "P&ets (ticked ones come out, first ready one first):"
@@ -4536,10 +4526,16 @@ msgstr ""
 msgid "Rising"
 msgstr ""
 
+msgid "Room (part of its &name; empty: the highest level free room):"
+msgstr ""
+
 msgid "Rotation"
 msgstr ""
 
 msgid "Route from where you are:"
+msgstr ""
+
+msgid "Ru&n the day as:"
 msgstr ""
 
 msgid "Runes"
@@ -4579,6 +4575,9 @@ msgid "S&how:"
 msgstr ""
 
 msgid "S&kills:"
+msgstr ""
+
+msgid "S&ounds:"
 msgstr ""
 
 msgid "S&peak incoming messages:"
@@ -4845,6 +4844,10 @@ msgid ""
 msgstr ""
 
 msgid "Sho&w:"
+msgstr ""
+
+msgid ""
+"Shoot monsters in reach while walking to the ne&xt one (a character that fights from afar)"
 msgstr ""
 
 msgid "Shop only"
@@ -5145,7 +5148,7 @@ msgstr ""
 msgid "Stop every running bot first, then update."
 msgstr ""
 
-msgid "Stop if broken gear ca&n't be repaired"
+msgid "Stop if broken gear can't be repaired"
 msgstr ""
 
 msgid "Stop so I can take over"
@@ -5162,9 +5165,6 @@ msgid "Stop the bot first. It uses the keyboard while it runs."
 msgstr ""
 
 msgid "Stop the plan"
-msgstr ""
-
-msgid "Stop when &Vitality is down to (0: until it runs out):"
 msgstr ""
 
 msgid "Stop when the day's drop &time runs out"
@@ -5330,10 +5330,13 @@ msgstr ""
 msgid "Tell the I&nternational chat of each boss seen"
 msgstr ""
 
-msgid "Tell them now and then that I'm a&way"
+msgid "Tell them now and then that I'm awa&y"
 msgstr ""
 
 msgid "Telling other players"
+msgstr ""
+
+msgid "Test &filter"
 msgstr ""
 
 msgid "Test &message:"
@@ -6293,9 +6296,6 @@ msgid "Use the &default ({time})"
 msgstr ""
 
 msgid "Use the class's teleport &skill (Mage, Elf)"
-msgstr ""
-
-msgid "Use the day's free &rebirths on one pet"
 msgstr ""
 
 msgid "Use the map's whole monster &area"

@@ -158,7 +158,7 @@ class ResultsMixin(FrameParts):
         elif old and not (changed or same):
             self.say(_("This game started with an older agent. Restart it to mute it."))
         elif not every:
-            name = games[0][1] or _("This game")
+            name = settings.profile_display(games[0][1]) if games[0][1] else _("This game")
             if talk:
                 self.say(_("{name} unmuted.", name=name) if changed else _("{name} was already talking.", name=name))
             else:
