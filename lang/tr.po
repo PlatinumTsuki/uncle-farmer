@@ -6095,7 +6095,7 @@ msgid ""
 msgstr ""
 
 msgid ""
-"This route doesn't count what is in your bag (stones, Arnebia) or your class's teleport skill."
+"This route doesn't count what is in your bag (stones, Arnebia) or your class's teleport skill. Rides that need a higher level than your last character sheet shows are left out, as on the trip; a ride the game turns you away from is only found out on the trip."
 msgstr ""
 
 msgid "This run (or the last one)"

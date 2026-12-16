@@ -1691,7 +1691,9 @@ class Runner:
             self.skipped_farms += 1
             b.log(_("not farming {map}: {cond} is already true", map=atlas.label(mid), cond=o.get("until_text", "")))
             if self.skipped_farms >= SKIPPED_MOST:
-                raise Stopped(_("every farm of the script is already done - stopping"))
+                done = Stopped(_("every farm of the script is already done - stopping"))
+                done.plan_rule = True       # the plan simply has nothing left: no trouble
+                raise done
             return
         self.skipped_farms = 0
         if saved:

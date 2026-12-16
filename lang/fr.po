@@ -6272,9 +6272,9 @@ msgstr ""
 "Ce rapport a été lu par {who}. Pour le publier, scannez d'abord avec ce personnage."
 
 msgid ""
-"This route doesn't count what is in your bag (stones, Arnebia) or your class's teleport skill."
+"This route doesn't count what is in your bag (stones, Arnebia) or your class's teleport skill. Rides that need a higher level than your last character sheet shows are left out, as on the trip; a ride the game turns you away from is only found out on the trip."
 msgstr ""
-"Cet itinéraire ne tient pas compte du contenu de votre sac (pierres, Arnebia) ni du sort de téléportation de votre classe."
+"Cet itinéraire ne tient pas compte du contenu de votre sac (pierres, Arnebia) ni du sort de téléportation de votre classe. Les trajets qui demandent un niveau plus élevé que celui de votre dernière fiche de personnage sont exclus, comme pendant le trajet ; un trajet que le jeu vous refuse n'est découvert que pendant le trajet."
 
 msgid "This run (or the last one)"
 msgstr "Cette partie (ou la dernière)"
@@ -13212,6 +13212,11 @@ msgstr "{w} sur {h} cases, {n} sorties."
 
 #~ msgid "The character hasn't learned {skill}."
 #~ msgstr "Le personnage n'a pas appris {skill}."
+
+#~ msgid ""
+#~ "This route doesn't count what is in your bag (stones, Arnebia) or your class's teleport skill."
+#~ msgstr ""
+#~ "Cet itinéraire ne tient pas compte du contenu de votre sac (pierres, Arnebia) ni du sort de téléportation de votre classe."
 
 #~ msgid "Time used: {used}, {kills} kills, {deaths} deaths"
 #~ msgstr "Temps passé : {used}, {kills} kills, {deaths} morts"

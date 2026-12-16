@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
+
 from conftest import as_bot, as_parts
 
 from test_combat_extra import TB, TLink
@@ -115,6 +117,21 @@ def test_put_skill_counts_page_one_only() -> None:
     assert link.attack_keys == {"11": 1}                     # on a key already: left as it is
 
 
+@pytest.mark.parametrize("smart, kept", [(False, False), (True, True)])
+def test_put_skill_leaves_no_book_when_skills_are_not_chosen_from_the_game(smart: bool, kept: bool) -> None:
+    bot, _link = keys_bot(False, {})
+    bot.p["smart_skills"] = smart
+    assert keyslots.put_skill(as_bot(bot), "Heal") is True
+    assert (bot.skillbook is not None) is kept
+
+
+def test_put_skill_drops_the_book_even_when_the_placing_fails() -> None:
+    bot, _link = keys_bot(False, {})
+    bot.p["smart_skills"] = False
+    assert keyslots.put_skill(as_bot(bot), "No such skill") is False
+    assert bot.skillbook is None
+
+
 def test_the_last_slot_follows_the_tick() -> None:
     bot, _link = keys_bot(True)
     assert keyslots.last_slot(as_bot(bot)) == 10
@@ -142,6 +159,7 @@ def test_after_the_keyboard_manager_the_farm_gets_a_page_one_book() -> None:
     class Holder:
         def __init__(self, book: object) -> None:
             self.skillbook = book
+            self.p: dict[str, object] = {}
 
     both = type("Book", (), {"both_pages": True})()
     plain = type("Book", (), {"both_pages": False})()

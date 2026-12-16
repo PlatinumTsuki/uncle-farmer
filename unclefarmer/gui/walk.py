@@ -14,7 +14,9 @@ from ..i18n import _
 from .common import Dialog, Form, enable_label, error, labeled, ok_cancel, page, tabs
 
 NOT_SEEN = _("The game isn't readable. Is it running, with a character logged in?")
-NOT_COUNTED = _("This route doesn't count what is in your bag (stones, Arnebia) or your class's teleport skill.")
+NOT_COUNTED = _("This route doesn't count what is in your bag (stones, Arnebia) or your class's teleport skill. "
+                "Rides that need a higher level than your last character sheet shows are left out, as on the trip; "
+                "a ride the game turns you away from is only found out on the trip.")
 _CITY_SQUARES: dict[int, tuple[int, int]] = {mid: (x, y) for mid, x, y in travel.SQUARES.values()}
 
 

@@ -52,10 +52,15 @@ def arrange(bot: Bot):
             raise
         bot.log(_("couldn't put things on empty keys: {err}", err=e))
     finally:
-        if not bot.p.get("smart_skills", True):
-            # placing skills needed a book, but the player chose to press the attack keys in turn: no book
-            # is left behind to pick their attacks (a feature that needs one reads it again)
-            bot.skillbook = None
+        drop_book_unless_smart(bot)
+
+
+def drop_book_unless_smart(bot: Bot) -> None:
+    """Placing skills, a teleport trip or the keyboard manager needs a skill book for a while, but a
+    player who chose to press the attack keys in turn ("smart skills" unticked) must not have one
+    left behind to pick their attacks: it is dropped (a feature that needs one reads it again)."""
+    if not bot.p.get("smart_skills", True):
+        bot.skillbook = None
 
 
 def refill(bot: Bot) -> bool:
@@ -186,6 +191,15 @@ def last_slot(bot: Bot) -> int:
 
 
 def put_skill(bot: Bot, name: str) -> bool:
+    """Put a skill on an empty skill key when it is on none (True once it is on a key); no skill book
+    is left behind for a player who doesn't choose skills from the game's own list."""
+    try:
+        return _put_skill(bot, name)
+    finally:
+        drop_book_unless_smart(bot)
+
+
+def _put_skill(bot: Bot, name: str) -> bool:
     """One learned skill on a skill key, for something the bot needs now (a teleport skill for
     travel): True when it is on a key already or was put on an empty one. Never onto a key in use;
     with no empty key it says so and leaves the keys alone."""

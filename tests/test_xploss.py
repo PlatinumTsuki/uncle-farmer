@@ -247,6 +247,18 @@ def test_no_potions_heals_or_fighting_back_while_dying() -> None:
     assert "stop_when_out_of_potions" not in g.p and g.p["smart_skills"] is True
 
 
+def test_the_attack_key_s_book_is_not_left_when_skills_are_not_chosen_from_the_game() -> None:
+    g = Game()
+    g.skillbook = Book("Hunter", {})
+    g.p["smart_skills"] = False                        # the player's own choice, kept after the run
+    lose(g, until_needed=1500)
+    assert g.skillbook is None
+    g = Game()
+    g.skillbook = Book("Hunter", {})
+    lose(g, until_needed=1500)
+    assert g.skillbook is not None                     # smart skills ticked: the book may stay
+
+
 def test_only_all_mode_lets_the_hit_land() -> None:
     g = Game()
     lose(g, until_needed=1500)

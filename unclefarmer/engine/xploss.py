@@ -53,7 +53,7 @@ from typing import Any
 from .. import atlas, jsonio as json, paths, travel
 from ..i18n import N_, _
 from ..settings import PK_MODES, set_for_now
-from . import beasts, combat, pets, teleskill, town
+from . import beasts, combat, keyslots, pets, teleskill, town
 from .bot import Bot, Respawned, Stopped
 
 MODES = ("until", "lose", "worth")
@@ -1030,6 +1030,7 @@ def run(b: Bot, cfg: dict[str, Any], check_only: bool = False, place: dict[str, 
         for undo in reversed(r.undo):
             undo()
         back()
+        keyslots.drop_book_unless_smart(b)     # (the attack key's book: not left for the farm if it isn't wanted)
         r.save()
         if isinstance(was_pk, int) and was_pk != ALL_MODE:
             put_back_pk(b, was_pk)

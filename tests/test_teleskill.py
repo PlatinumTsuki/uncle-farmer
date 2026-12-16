@@ -301,6 +301,28 @@ def test_off_every_key_it_is_put_on_an_empty_one(monkeypatch: pytest.MonkeyPatch
     assert b.cast_teleport(dict(LEG)) is False
 
 
+@pytest.mark.parametrize("smart, kept", [(False, False), (True, True)])
+def test_a_teleport_trip_leaves_no_skill_book_when_skills_are_not_chosen_from_the_game(smart: bool, kept: bool) -> None:
+    b = Caster()
+    b.p["smart_skills"] = smart
+    assert b.cast_teleport(dict(LEG)) is True
+    assert (b.skillbook is not None) is kept
+
+
+def test_a_skill_put_on_a_key_for_the_trip_leaves_no_book_either(monkeypatch: pytest.MonkeyPatch) -> None:
+    b = Caster()
+    b.p["smart_skills"] = False
+    b.skillbook = Book("Fireball")
+    book = Book()
+
+    def put(bot: Any, name: str) -> bool:
+        bot.skillbook = book              # the placing read the keys again
+        return True
+    monkeypatch.setattr(keyslots, "put_skill", put)
+    assert b.cast_teleport(dict(LEG)) is True
+    assert b.skillbook is None
+
+
 def test_broken_tries_leave_the_skill_out_of_the_trip() -> None:
     b = Caster()
     b.lands_on = None

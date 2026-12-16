@@ -14,7 +14,7 @@ from conftest import Clock, as_bot, as_kind, stand_in
 from unclefarmer import travel
 from unclefarmer.engine import town
 from unclefarmer.engine.botparts.base import Stopped
-from unclefarmer.engine.botparts.travel import TravelMixin
+from unclefarmer.engine.botparts.travel import TravelMixin, rides_too_high
 from unclefarmer.gui import walk
 
 CENTRAL = 1041                          # central plains, Giant Rock City
@@ -236,6 +236,43 @@ def test_the_shopping_planner_knows_the_stone_s_name(monkeypatch: pytest.MonkeyP
     assert asked and asked[0]["hearth_item"] == STONE
 
 
+def shopping_legs(profile: dict[str, Any], goal: int, monkeypatch: pytest.MonkeyPatch,
+                  too_high: dict[int, int] | None = None) -> list[dict[str, Any]] | None:
+    """The way the shopping planner (the nearest NPC of a trip) plans from the square to goal."""
+    monkeypatch.setattr(town.teleskill, "options", stand_in(town.teleskill.options, lambda b: []))
+    who = Traveller(profile)
+    if too_high:
+        rides_too_high(who).update(too_high)
+    legs, _cost = town._planner(as_bot(who))(CENTRAL, (float(SQUARE[0]), float(SQUARE[1])), goal, None)  # pyright: ignore[reportPrivateUsage]
+    return legs
+
+
+@pytest.mark.parametrize("goal", [MOON, MARIO, LOKI, 1081])
+@pytest.mark.parametrize("profile", PROFILES)
+def test_the_shopping_planner_plans_as_the_bot_takes_the_trip(goal: int, profile: dict[str, Any],
+                                                              monkeypatch: pytest.MonkeyPatch) -> None:
+    plan_legs: Any = TravelMixin._plan_legs        # pyright: ignore[reportPrivateUsage]
+    try:
+        want = plan_legs(as_bot(Traveller(profile)), CENTRAL, goal, None, set())
+    except Stopped:
+        want = None
+    assert shopping_legs(profile, goal, monkeypatch) == want
+
+
+def test_the_shopping_planner_walks_first_when_asked(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert any(leg["do"] == "npc" for leg in shopping_legs({}, MARIO, monkeypatch) or [])
+    walked = shopping_legs({"prefer_walking": True}, MARIO, monkeypatch)
+    assert walked and not any(leg["do"] == "npc" for leg in walked)
+
+
+def test_the_shopping_planner_leaves_out_the_rides_that_turned_us_away(monkeypatch: pytest.MonkeyPatch) -> None:
+    free = shopping_legs({}, MOON, monkeypatch)
+    assert free is not None
+    first = next(leg for leg in free if leg["do"] == "npc")
+    again = shopping_legs({}, MOON, monkeypatch, too_high={int(first["id"]): 99})
+    assert again is None or first["id"] not in [leg.get("id") for leg in again]
+
+
 class Hearth:
     """What TravelMixin.teleport reads for a travel item: the map, the keys, the bag use."""
 
@@ -333,3 +370,9 @@ def test_an_unset_vip_follows_the_profile_and_a_given_one_wins() -> None:
     refused = travel.plan_for_profile({"vip": True}, CENTRAL, SQUARE, MOON, vip=False)
     assert mine == travel.plan(CENTRAL, SQUARE, MOON, items=False, vip=True)
     assert refused == travel.plan(CENTRAL, SQUARE, MOON, items=False, vip=False)
+
+
+def test_the_note_says_a_refused_ride_is_only_found_out_on_the_trip() -> None:
+    dlg, box = window(MOON, {})
+    press_route(dlg)
+    assert "turns you away from is only found out on the trip" in box.text.splitlines()[-1]

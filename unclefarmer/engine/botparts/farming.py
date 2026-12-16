@@ -913,7 +913,9 @@ class FarmingMixin(Parts):
         self.log(_("the next level needs only {n} experience - going somewhere safe and stopping", n=need),
                  speak=True)
         self.finish()
-        raise Stopped(_("stopped before the next level"))
+        stop = Stopped(_("stopped before the next level"))
+        stop.plan_rule = True           # its own choice, no trouble: a chain may do it again later
+        raise stop
 
     def level_before_start(self) -> None:
         """Before a farming run sets out (before the Before farming list): with the next level
@@ -929,6 +931,7 @@ class FarmingMixin(Parts):
             return
         self.log(_("the next level needs only {n} experience - not starting to farm", n=int(need)), speak=True)
         stop = Stopped(_("stopped before the next level"))
+        stop.plan_rule = True
         stop.stay = True
         stop.chain_end = "done"            # nothing more today (Run, Character chain)
         raise stop

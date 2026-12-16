@@ -112,7 +112,7 @@ class Run(threading.Thread):
         self.in_transfer = False         # a half of Tools, Arnebia transfer (no after-stop action of its own)
         self.transfer_job: object = None  # ... and which transfer's (gui/mainparts/transfer.py)
         self.drop_spare: float | None = None   # ... its drop time left past the kept time, at its end
-        self.safety_stop = False         # it ended on a Stopped that was no rule of its plan (deaths, potions, gear, HP...)
+        self.safety_stop = False         # it ended on trouble, not on its plan's own end (deaths, potions, gear, HP...)
         self.stage = ""                  # "after" once the After farming list is under way (kept with the run's place)
         self.after_done: list[str] = []  # the After farming steps that are over, in order (kept with the place)
         self.carried_in_after = False    # carried on from inside the After list: no farming, only what is left of it
@@ -941,8 +941,10 @@ class Run(threading.Thread):
         except (GameLost, GameBroken, WrongCharacter, AgentError) as e:
             self._lost_in_after(e)
         else:
-            if self.app_closing and self.stop_event.is_set():
-                self.ended_by_itself = False      # Uncle Farmer closed on the list: carried on there, nothing closed
+            if self.stop_event.is_set():
+                # Stop pressed on the list (or Uncle Farmer closing on it, carried on there): the run
+                # didn't end by itself, so nothing is closed and no shutdown is armed again
+                self.ended_by_itself = False
         finally:
             self._farming_over(bot)
             self._off_again(bot)

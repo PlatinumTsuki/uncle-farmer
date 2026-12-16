@@ -837,11 +837,23 @@ def plan(here_map: int, here_cell: Sequence[float], goal_map: int, goal_cell: Se
     return copy.deepcopy(boxed[0])
 
 
+@overload
 def plan_for_profile(p: Mapping[str, Any], here_map: int, here_cell: Sequence[float], goal_map: int,
                      goal_cell: Sequence[float] | None = None, *, avoid: Collection[Hashable] = (),
                      too_high: Collection[Hashable] = (), bag: Sequence[Row] | None = None,
                      arnebia: int | None = None, spells: Sequence[Spell] = (), vip: bool | None = None,
-                     level: int = 0) -> Plan:
+                     level: int = 0, with_cost: Literal[False] = False) -> Plan: ...
+@overload
+def plan_for_profile(p: Mapping[str, Any], here_map: int, here_cell: Sequence[float], goal_map: int,
+                     goal_cell: Sequence[float] | None = None, *, avoid: Collection[Hashable] = (),
+                     too_high: Collection[Hashable] = (), bag: Sequence[Row] | None = None,
+                     arnebia: int | None = None, spells: Sequence[Spell] = (), vip: bool | None = None,
+                     level: int = 0, with_cost: Literal[True]) -> CostedPlan: ...
+def plan_for_profile(p: Mapping[str, Any], here_map: int, here_cell: Sequence[float], goal_map: int,
+                     goal_cell: Sequence[float] | None = None, *, avoid: Collection[Hashable] = (),
+                     too_high: Collection[Hashable] = (), bag: Sequence[Row] | None = None,
+                     arnebia: int | None = None, spells: Sequence[Spell] = (), vip: bool | None = None,
+                     level: int = 0, with_cost: bool = False) -> Plan | CostedPlan:
     """The way from here as a profile wants it planned: the one place that reads its travel settings,
     for the bot's trips and for the walking window's "Show the route" alike. "Walk whenever the maps
     connect on foot" first (no rides, no bag items); else the rides its two switches allow (ride_rules),
@@ -851,19 +863,28 @@ def plan_for_profile(p: Mapping[str, Any], here_map: int, here_cell: Sequence[fl
     avoid: what failed this trip; too_high: rides that turned the character away for its level (they
     are left out of the ride plan only); bag: the bag rows, read by the plan only with the stones
     ticked; vip: None takes the profile's own (the bot passes it false once a free entry was refused);
-    level: the character's, when known, to leave out the rides that need a higher one."""
-    legs: Plan = None
+    level: the character's, when known, to leave out the rides that need a higher one;
+    with_cost: the plan comes as (legs, cost), (None, None) when there is no way (the town trips
+    choose the nearest NPC by it)."""
+    ask = cast("Callable[..., Any]", plan)
+
+    def found(answer: Plan | CostedPlan) -> bool:
+        return (answer[0] if with_cost else answer) is not None      # type: ignore[index]
+
     if p.get("prefer_walking", False):
-        legs = plan(here_map, here_cell, goal_map, goal_cell, transport=False, avoid=avoid, bag=[], items=False)
-    if legs is None:
-        rides, off = ride_rules(p, level)
-        items = bool(p.get("use_travel_items", False))
-        legs = plan(here_map, here_cell, goal_map, goal_cell, transport=rides,
-                    avoid=set(avoid) | off | set(too_high), vip=bool(p.get("vip", False)) if vip is None else vip,
-                    bag=(bag or []) if items else [], hearth_home=p.get("hearth_home") or None,
-                    hearth_key=bool(p.get("hearthstone_key")), items=items, arnebia=arnebia, spells=spells,
-                    hearth_item=hearth_name(p))
-    return legs
+        walked: Plan | CostedPlan = ask(here_map, here_cell, goal_map, goal_cell, transport=False, avoid=avoid,
+                                        bag=[], items=False, with_cost=with_cost)
+        if found(walked):
+            return walked
+    rides, off = ride_rules(p, level)
+    items = bool(p.get("use_travel_items", False))
+    got: Plan | CostedPlan = ask(here_map, here_cell, goal_map, goal_cell, transport=rides,
+                                 avoid=set(avoid) | off | set(too_high),
+                                 vip=bool(p.get("vip", False)) if vip is None else vip,
+                                 bag=(bag or []) if items else [], hearth_home=p.get("hearth_home") or None,
+                                 hearth_key=bool(p.get("hearthstone_key")), items=items, arnebia=arnebia,
+                                 spells=spells, hearth_item=hearth_name(p), with_cost=with_cost)
+    return got
 
 
 def _fare_band(arnebia: int | None, vip: bool) -> tuple[int, ...] | None:

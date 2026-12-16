@@ -247,3 +247,32 @@ def test_stop_every_bot_is_there_when_only_a_schedule_waits() -> None:
     del w.scheduler
     main.MainFrame.sync_action_menus(w)                            # a window without a scheduler (a stand-in)
     assert not w.action_items["run_stop_all"].enabled
+
+
+# ---------------------------------------------------------------- Stop pressed on the After farming list
+@pytest.mark.parametrize("after_stop", ["close_game", "shutdown"])
+def test_stop_on_the_after_list_closes_nothing_and_arms_no_shutdown(monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+                                                                    after_stop: str) -> None:
+    from test_after_farming import Jobs
+    from test_runner import FarmingRunner, make
+    from unclefarmer import scan as scan_mod
+    run, links, _logs, _done = make(monkeypatch, tmp_path, runner=FarmingRunner, app={"after_stop": after_stop})
+    profile = {"sell_shards_after_farming": True, "clean_bag_after_farming": True}
+    monkeypatch.setattr(scan_mod, "scan_and_save",
+                        stand_in(scan_mod.scan_and_save, lambda link, character, game_folder="": (dict(profile), {})))
+    jobs = Jobs(monkeypatch)
+
+    def stopping(name: str, b: Any) -> int:
+        jobs.ran.append(name)
+        run.stop_event.set()                             # the player pressed Stop on the list
+        return 1
+    jobs.job = stopping                                  # type: ignore[method-assign]
+    run.run()
+    assert jobs.ran == ["sell"]
+    assert run.ended_by_itself is False
+    assert "closegame" not in links[0].sent
+    w, done = finished_with_shutdown()
+    done.ended_by_itself, done.after_stop = run.ended_by_itself, run.after_stop
+    w.shutdown_wanted = False
+    w._done(done)
+    assert not w.shutdown_wanted and w.shutdowns == 0

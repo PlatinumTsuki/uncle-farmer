@@ -6219,9 +6219,9 @@ msgstr ""
 "Ye report {who} ne padhi thi. Publish karne ke liye pehle is character se scan karein."
 
 msgid ""
-"This route doesn't count what is in your bag (stones, Arnebia) or your class's teleport skill."
+"This route doesn't count what is in your bag (stones, Arnebia) or your class's teleport skill. Rides that need a higher level than your last character sheet shows are left out, as on the trip; a ride the game turns you away from is only found out on the trip."
 msgstr ""
-"Yeh route aap ke bag (stones, Arnebia) ya aap ki class ke teleport skill ko shumar nahin karta."
+"Yeh route aap ke bag (stones, Arnebia) ya aap ki class ke teleport skill ko shumar nahin karta. Jin rides ke liye aap ke last character sheet se zyada level chahiye woh route se bahar rakhi jati hain, jaise safar mein; jis ride se game aap ko wapas bhej de, woh sirf safar ke dauran maloom hota hai."
 
 msgid "This run (or the last one)"
 msgstr "Yeh run (ya pichla)"
@@ -13135,6 +13135,11 @@ msgstr "{w} bar {h} tiles, {n} exits."
 
 #~ msgid "The character hasn't learned {skill}."
 #~ msgstr "Character ne {skill} nahi seekhi."
+
+#~ msgid ""
+#~ "This route doesn't count what is in your bag (stones, Arnebia) or your class's teleport skill."
+#~ msgstr ""
+#~ "Yeh route aap ke bag (stones, Arnebia) ya aap ki class ke teleport skill ko shumar nahin karta."
 
 #~ msgid "Time used: {used}, {kills} kills, {deaths} deaths"
 #~ msgstr "Laga waqt: {used}, {kills} kills, {deaths} maut"

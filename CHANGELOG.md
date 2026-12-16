@@ -26,7 +26,11 @@
 - Walk to, Show the route: the route is planned with the Travel settings of the character you are logged in
   as (rides and airships, VIP, walking first, the level a ride needs, the hearthstone's name), so it is the
   route the walk will take. It says under the route that it does not count your bag or your class's teleport
-  skill. A VIP ride no longer shows an Arnebia fare.
+  skill. A VIP ride no longer shows an Arnebia fare. It also says that a ride the game turns you away from
+  is only found out on the trip.
+- The trips to the nearest NPC (shops, bank, storehouse) are planned the same way: "Walk whenever the maps
+  connect on foot", the rides your level or an earlier refusal leaves out, VIP fares and the stones box now
+  count when the nearest one is chosen.
 - A hearthstone with a custom name (Hearthstone item in Travel) is now planned, pressed and learned by that
   name in the route, not only in the "go home" step. The setting's text and the guide now say that the
   hearthstone stays the last way out of a blocked walk even when the stones box is unticked.
@@ -62,7 +66,10 @@
   by a schedules file that can't be written.
 - A character stopped for safety (too many deaths, no potions, broken gear) is no longer sent back
   to farm by the character chain when it still had drop time left. A plan that ended early on its own
-  time or kill limit still is.
+  time or kill limit, on "stop before the next level", or because every farm of its script was already
+  done, still is.
+- Stop pressed during the After farming list no longer counts as the end of farming: the game is not
+  closed, and a computer shutdown you cancelled is not armed again.
 - "Stop so I can take over" (HP stays low) really stops where the character is: no walk to the end
   place, no After farming list, no closing the game or shutting down; a chain ends there. The chain's
   help no longer lists it among the safety stops that mark a character as done.
@@ -160,7 +167,8 @@
 **Fighting settings are followed more faithfully**
 
 - Unticking "Choose skills from what the game says" now makes the attack keys go in turn, even while empty
-  skill keys are being filled.
+  skill keys are being filled, after a teleport skill is put on a key or used for a trip, after the Keyboard
+  manager applies a profile, and after the XP loser.
 - "PK mode: Leave as it is" no longer stops the target keys from being put back on enemies after talking to an NPC.
 - An attack range of 5 typed by hand is kept instead of being read as "auto".
 - The Assassin's own order no longer depends on "Use the combos of the activated talents", and the Elf is told when

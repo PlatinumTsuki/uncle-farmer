@@ -601,6 +601,7 @@ def _farm_book(b: Bot, page_one: bool) -> None:
     sees both): the farm must never pick a page-2 skill from it."""
     if page_one and getattr(b.skillbook, "both_pages", False):
         b.skillbook = None
+    keyslots.drop_book_unless_smart(b)
 
 
 def _restore(b: Bot, book: combat.SkillBook, page: int | None, panel: int | None) -> None:

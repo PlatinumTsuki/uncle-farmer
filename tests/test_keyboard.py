@@ -210,6 +210,14 @@ def test_apply_replaces_only_saved_slots_and_checks_exact_item_type(game: Game) 
     assert not game.keys
 
 
+def test_apply_leaves_no_skill_book_when_skills_are_not_chosen_from_the_game(game: Game) -> None:
+    game.p["smart_skills"] = False
+    game.save("First layout", skills={1: {"id": 12, "name": "Bull's Eye"}})
+    keyboard.apply(as_bot(game), "First layout")
+    assert game.skill_keys["1"] == 12                  # the keys were still set
+    assert game.skillbook is None
+
+
 def test_a_missing_item_is_named_and_the_rest_put_on(game: Game) -> None:
     game.save("First layout", skills={1: {"id": 12, "name": "Bull's Eye"}},
               items={1: {"id": 999, "name": "Missing potion"}})

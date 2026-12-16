@@ -579,15 +579,18 @@ class TravelMixin(Parts):
         if it is on none (keyslots.put_skill). None: it can't be cast from a key."""
         sb = self.skillbook or combat.SkillBook(as_bot(self))
         self.skillbook = sb
-        for _try in range(2):
-            for page in sorted(sb.slots):
-                for x in sb.slots[page]:
-                    if x["name"] == skill:
-                        return sb, x
-            if not keyslots.put_skill(as_bot(self), skill):
-                return None
-            sb = self.skillbook or combat.SkillBook(as_bot(self))
-        return None
+        try:
+            for _try in range(2):
+                for page in sorted(sb.slots):
+                    for x in sb.slots[page]:
+                        if x["name"] == skill:
+                            return sb, x
+                if not keyslots.put_skill(as_bot(self), skill):
+                    return None
+                sb = self.skillbook or combat.SkillBook(as_bot(self))
+            return None
+        finally:
+            keyslots.drop_book_unless_smart(as_bot(self))     # (the caller keeps the one it was given)
 
     def cast_teleport(self, leg: dict[str, Any]) -> bool | None:
         """A teleport skill leg (travel "skill"): out of the safe zone, nothing attacking, off the

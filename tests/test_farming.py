@@ -1269,6 +1269,20 @@ def test_level_stop_ends_the_run_under_the_goal() -> None:
                for line in b.spoken)
 
 
+def test_the_level_stop_is_the_plan_s_own_end_not_a_safety_stop() -> None:
+    # a character chain does such a row again later (the chain reads the drop time left), it isn't marked
+    # as stopped for trouble (deaths, potions, gear)
+    b = Farm(profile={"stop_before_level": True, "level_keep_xp": 100000})
+    b.finish = lambda: None
+    with pytest.raises(Stopped) as e:
+        b.level_check({"xp_needed": 99999})
+    assert e.value.plan_rule is True
+    b.refresh_sheet = lambda force=False: {"xp_needed": 99999}
+    with pytest.raises(Stopped) as before:
+        b.level_before_start()
+    assert before.value.plan_rule is True and before.value.chain_end == "done"
+
+
 def test_level_stop_does_nothing_at_the_top_level_or_without_a_reading() -> None:
     b = Farm(profile={"stop_before_level": True, "level_keep_xp": 100000})
     b.finish = lambda: pytest.fail("finish must not run")

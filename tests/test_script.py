@@ -868,6 +868,14 @@ def test_a_repeat_with_every_farm_done_stops() -> None:
     assert not [c for c in bot.calls if c[0] == "farm"]
 
 
+def test_a_script_with_every_farm_done_ends_as_its_own_plan_says() -> None:
+    # the end of the script itself, not trouble: a chain may do this character again while drop time is left
+    bot = FakeBot(kills=4)
+    with pytest.raises(Stopped) as e:
+        S.Runner(as_bot(bot), "repeat\n  farm map=5121 until=kills >= 3\nend").run()
+    assert e.value.plan_rule is True
+
+
 def test_drop_left_is_the_minutes_the_sheet_says_or_minus_one() -> None:
     bot = FakeBot()
     r = S.Runner(as_bot(bot), "say {drop_left}")

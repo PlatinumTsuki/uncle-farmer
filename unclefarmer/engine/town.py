@@ -26,7 +26,7 @@ from ..i18n import _
 from . import bagrules, menus, teleskill
 from .bot import CONFIRM, Bot, Stopped
 from .botparts.base import potion_kind
-from .botparts.travel import rides_free, ways_out
+from .botparts.travel import rides_free, rides_too_high, ways_out
 from .transactions import InventoryTransaction
 
 
@@ -136,16 +136,16 @@ def _planner(b: Bot) -> Planner:
     me = b.me()
     rows = b.bag_rows()
     purse = travel.arnebia_in(rows)
-    rides, off = travel.ride_rules(b.p, travel.own_level(me))
+    level = travel.own_level(me)
     spells = teleskill.options(b)        # a Mage or an Elf teleports: a far city may be near
 
     def plan(from_map: int, from_cell: tuple[float, float], to_map: int,
              to_cell: tuple[float, float] | None) -> tuple[list[dict[str, Any]] | None, float | None]:
-        legs, cost = travel.plan(from_map, from_cell, to_map, to_cell, with_cost=True,
-                                 transport=rides, vip=rides_free(b), avoid=off,
-                                 bag=rows if b.p.get("use_travel_items", False) else [],
-                                 hearth_home=b.p.get("hearth_home") or None, arnebia=purse, spells=spells,
-                                 hearth_item=travel.hearth_name(b.p))
+        # as the trips themselves are planned (the walk-first choice, the rides the level and the
+        # run's refusals leave out, VIP fares, stones): one place, travel.plan_for_profile
+        legs, cost = travel.plan_for_profile(b.p, from_map, from_cell, to_map, to_cell, too_high=set(rides_too_high(b)),
+                                             bag=rows, arnebia=purse, spells=spells, vip=rides_free(b), level=level,
+                                             with_cost=True)
         return (None, None) if legs is None else (legs, cost)
     return plan
 
