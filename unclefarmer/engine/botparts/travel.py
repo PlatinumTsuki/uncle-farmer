@@ -208,6 +208,8 @@ class TravelMixin(Parts):
             xpcard.away(as_bot(self), _("going to {map}", map=atlas.label(dst)))
         tally = getattr(self, "tally", None)
         if tally is not None and dst != self.map_id():
+            if getattr(tally, "map_on", False):
+                tally.settle(self)               # what the farmed map made so far is counted for it
             tally.leave_map(self.map_id())       # the results: no trip is farming time
         avoid: set[Any] = set(travel.kept_off(self.p))      # the rides the profile switches off
         was = getattr(self, "traveling", False)   # a chores run or a survey keeps it on round this

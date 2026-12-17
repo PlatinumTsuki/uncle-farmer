@@ -368,3 +368,56 @@ def test_a_monster_number_used_again_counts_again() -> None:
         a.die(t + 10, -5)
         assert k.update(ME) == [-5]
     assert k.counted == {-5: 70010}       # older ones forgotten
+
+
+def test_a_malformed_hit_row_costs_only_itself() -> None:
+    a = Link()
+    k = KillTracker(a)
+    k.update(ME)
+    a.casts.append({"t": 1000, "caster": ME, "seq": 1, "skill": "Multi Shot",
+                    "hits": [[-6, None, 5], ["x", 3, 5], "junk", [-5, HIT, 100]]})
+    a.die(1100, -5)
+    assert k.update(ME) == [-5]           # no TypeError: the good row still counts
+    assert k.since == 1100                # and the clock moved on, so the cast is not read again
+    assert k.update(ME) == []
+
+
+def test_a_long_fight_on_one_monster_keeps_only_the_recent_strikes() -> None:
+    a = Link()
+    k = KillTracker(a)
+    k.update(ME)
+    for i in range(40):                   # 40 s of strikes by a group, 1000 HP a second
+        strike(a, 1000 + i * 1000, 4152, [[-5, 100000 - i * 1000]])
+    strike(a, 41000, 4152, [[-5, 59000]])
+    k.update(ME)
+    assert len(k.struck[-5]) <= 12        # the last 10 s, not the whole fight
+    assert k.struck_rate(-5) == 1100.0   # 11,000 HP in the last 10 s
+
+
+def test_an_agent_without_deaths_forgets_old_notes_too() -> None:
+    a = Link(deaths=False)
+    k = KillTracker(a)
+    k.update(ME)
+    a.cast(1000, ME, [(-5, HIT)])
+    strike(a, 1000, 4152, [[-6, 40000]])
+    k.update(ME)
+    assert -5 in k.hit and -6 in k.struck
+    a.cast(200000, ME, [(-7, HIT)])
+    k.update(ME)
+    assert -5 not in k.hit and -6 not in k.struck
+
+
+def test_the_run_start_reads_the_clock_so_a_first_fight_is_kept() -> None:
+    a = Link()
+    a.now = 500
+    k = KillTracker(a)
+    k.start(ME)                           # the run begins: the agent's clock is taken now
+    a.now = 3000
+    a.cast(1000, ME, [(-5, HIT)])         # a defence on the way to the farm, before the first look
+    a.die(1100, -5)
+    assert k.update(ME) == [-5]
+    k2 = KillTracker(a)                   # without it, the first look takes the fight for the past
+    a.casts[0]["t"], a.deaths[0][1] = 2000, 2100
+    assert k2.update(ME) == []
+    k.start(ME)                           # a second call changes nothing
+    assert k.read

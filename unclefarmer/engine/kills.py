@@ -78,12 +78,16 @@ class KillTracker:
                 self._note_struck(c)
                 continue
             for h in c.get("hits", []):
-                if len(h) >= 2 and h[0] < 0 and h[1] & 7 != DODGED:
+                # a row that isn't [id, result, ...] of whole numbers is no hit: it costs only itself, and
+                # `since` still moves on (a TypeError out of here would read the same cast again for ever)
+                if (jsonio.is_array(h) and len(h) >= 2 and isinstance(h[0], int) and isinstance(h[1], int)
+                        and h[0] < 0 and h[1] & 7 != DODGED):
                     self.hit[h[0]] = c["t"]
         if "deaths" not in r:
             self.live = False       # no deaths: before v30, but its casts still feed the stats
             self.since = newest
             self.seen = {k for k in seen if k[-1] == newest}
+            self._forget_old(newest)
             return []
         self.live = True
         out: list[int] = []
@@ -100,6 +104,13 @@ class KillTracker:
         self.seen = {k for k in seen if k[-1] == newest}
         self._forget_old(newest)
         return out
+
+    def start(self, me_id: int) -> None:
+        """The run begins: the agent's clock is read now, if no update has yet. The first update skips
+        everything before it (see update), so one left to a later look would skip a fight of the run's
+        own first moments with it (a defence on the way to the farm)."""
+        if not self.read:
+            self.update(me_id)
 
     def _ours(self, mid: int, t: int) -> bool:
         """This death (t: agent ms) is a kill of ours not counted yet. What was noted of the monster
@@ -145,7 +156,13 @@ class KillTracker:
             if caster in self.own:
                 self.pet_struck[mid] = c["t"]
             elif isinstance(hp, (int, float)) and hp > 0:
-                self.struck.setdefault(mid, []).append((c["t"], hp))
+                rows = self.struck.setdefault(mid, [])
+                rows.append((c["t"], hp))
+                # only the last STRUCK_KEEP seconds count for the rate: a monster a group keeps hitting
+                # would otherwise grow its list for ever, and its rate be the whole fight's average
+                old = c["t"] - STRUCK_KEEP * 1000
+                while rows and rows[0][0] < old:
+                    rows.pop(0)
 
     def claimed(self, mid: int) -> bool:
         """Someone else (another player or their pet) struck this monster lately."""

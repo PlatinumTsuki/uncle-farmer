@@ -136,8 +136,12 @@ def test_another_map_forgets(lines: list[dict[str, Any]]) -> None:
     s.note([c], me(), set(), ENTS, "Hero", 1)
     s.forget()
     assert s.last is None
+    # the next read asks for the last 4 s again: the same cast is not a new one on the new map
     s.note([c], me(), set(), ENTS, "Hero", 2)
-    assert len(lines) == 2
+    assert len(lines) == 1 and lines[0]["map"] == 1
+    # a cast of the new map is written, with the new map's number
+    s.note([c, cast(-5, 3_000, hits=[[ME, 3, 26]])], me(), set(), ENTS, "Hero", 2)
+    assert [(r["ms"], r["map"]) for r in lines] == [(1_000, 1), (3_000, 2)]
 
 
 # ------------------------------------------------------------------ the hooks in the bot

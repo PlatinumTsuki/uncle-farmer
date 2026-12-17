@@ -583,7 +583,7 @@ def test_cmd_today_empty_and_totals(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(messages.stats, "short", stand_in(messages.stats.short, lambda r, drop=None: "S"))
     assert make().cmd_today(1, "Ann", "") == "Nothing today yet."
     run = types.SimpleNamespace(tally=types.SimpleNamespace(
-        results=lambda: [{"kills": 1, "kind": "farming"}, {"kind": "tool"}]))     # a job on the way: not farming
+        live_results=lambda: [{"kills": 1, "kind": "farming"}, {"kind": "tool"}]))     # a job on the way: not farming
     monkeypatch.setattr(messages.stats, "add_up",
                         stand_in(messages.stats.add_up, lambda results: {"runs": 2, "minutes": 90.5}))
     assert make(FakeHost(run=run)).cmd_today(1, "Ann", "") == "Today, 2 runs: S"

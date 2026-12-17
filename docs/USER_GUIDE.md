@@ -2282,7 +2282,7 @@ If the game does not provide a particular statistic, Uncle Farmer displays `null
 
 ### Map by map
 
-When a run farmed two maps or more, its results add a **Map by map** part: for each map, the time spent farming on it (not the trips away from it, nor a pause), its kills and kills an hour, the arnebia and the shards gained on it, the chests opened there and the deaths. A day's or a week's results add the maps up the same way. A run that farmed one map shows the results it always did.
+When a run farmed two maps or more, its results add a **Map by map** part: for each map, the time spent farming on it (not the trips away from it, nor a pause), its kills and kills an hour, the arnebia and the shards gained on it, the chests opened there and the deaths. A day's or a week's results add the maps up the same way. What was made on a map before the character leaves it (a trip to town, the end of a wait on another map) is counted for that map, and so is a death that sent the character to town. A run that farmed one map shows the results it always did. The Results window's "Last run" shows a run carried on after an interruption whole, its parts added up, as the end of the run does.
 
 ### Quick results and spoken summaries
 

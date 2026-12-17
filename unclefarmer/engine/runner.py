@@ -645,6 +645,9 @@ class Run(threading.Thread):
             if getattr(bot, "daily_stop_at", 0.0):
                 bot.tally.deadline(bot.daily_stop_at)     # Time remaining counts down to it at the latest
             bot.tally.update(bot, force=True)
+            tracker = getattr(bot, "kill_tracker", None)
+            if tracker is not None and isinstance(snap.get("self"), dict) and "id" in snap["self"]:
+                tracker.start(snap["self"]["id"])         # the clock of the kills read now, not at the first fight
         here: dict[str, Any] = snap.get("self") or {}
         where: dict[str, Any] = snap.get("map", {})
         if where.get("id"):

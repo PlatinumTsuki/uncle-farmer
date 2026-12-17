@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+**Results and kill counting**
+
+- Map by map now adds up to the run's total: what a map made before the character leaves it (a trip, the end
+  of a wait on another map, the start of a farm) is counted for that map, and so is a death that sent the
+  character to town.
+- The Results window and the `today` private-message command no longer count a run twice during the moment
+  its records are saved; a run is saved once even if two things ask at the same time.
+- The kill made in the last moment before a pause is counted, and so is a fight that comes before the run's
+  first look at the game. Pausing no longer skips counting the pause when reading the last kill fails.
+- "Last run" shows a run carried on after an interruption whole, as the end-of-run summary does.
+- A run that only gained battlefield merit, opened chests or gained a level is kept in the history.
+- A damaged line in a results file (a text, an empty value or a wrong kind of table where a number or a
+  number-filled table should be, in the run's totals or in its damage block) costs only that line, not the
+  whole window.
+- Long fights on one monster by other players keep only their last 10 seconds for the kill-rate estimate; the
+  field log no longer writes a monster's cast twice when the map changes.
+
 **Smaller fixes in the foundations**
 
 - A log size or file count in settings.json that is not a usable number (an integer of hundreds of digits,

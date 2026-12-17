@@ -551,7 +551,7 @@ class Messenger(threading.Thread):
         rs = stats.runs(who, since)
         run = self.host.run_for(self.pid)
         if run and run.tally:
-            rs += [r for r in run.tally.results() if r["kind"] == stats.FARMING]
+            rs += [r for r in run.tally.live_results() if r["kind"] == stats.FARMING]
         if not rs:
             return _("Nothing today yet.")
         t = stats.add_up(rs)

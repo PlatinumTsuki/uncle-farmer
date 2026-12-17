@@ -263,6 +263,7 @@ class FarmingMixin(Parts):
             teamlead.start_farm(as_bot(self))
         tally = getattr(self, "tally", None)
         if tally is not None:
+            tally.settle(self, quiet=True)    # what came before is not this map's
             tally.on_map(map_id)          # the results, map by map (last: nothing after it can fail)
         return tally
 
@@ -272,13 +273,7 @@ class FarmingMixin(Parts):
         the run's own last reading, which counts for the run only."""
         if tally is None:
             return
-        self.__dict__["_once"] = "end"       # a lost game isn't waited for, or logged in to, again
-        try:
-            tally.update(self, force=True)
-        except Exception:  # noqa: BLE001 - never in the way of what ended the farm
-            pass
-        finally:
-            self.__dict__["_once"] = ""
+        tally.settle(self, quiet=True)       # (a lost game isn't waited for, or logged in to, again)
         tally.on_map(None)
 
     def _farm_loop(self, map_id: int, area: Sequence[float] | None, only: str, skip: str, avoid: list[tuple[float, float, float, float]], loop: list[tuple[int, int]] | None, chase: float | None, done: Callable[[], bool], sighted: Callable[[dict[str, Any]], bool], last_supply_check: float) -> None:
@@ -421,6 +416,7 @@ class FarmingMixin(Parts):
             self.log(_("farming {map} meanwhile, near where we came in", map=atlas.label(away.dest)))
         tally = getattr(self, "tally", None)
         if tally is not None:
+            tally.settle(self, quiet=True)    # what happened on the way here is the farm's, not this map's
             tally.on_map(away.dest)
         end = self.clock.time() + seconds
         away.over = lambda: self.clock.time() >= end or (done is not None and done())
@@ -436,6 +432,7 @@ class FarmingMixin(Parts):
         finally:
             self.spot_no_go = hers
             if tally is not None:
+                tally.settle(self, quiet=True)    # the kills and loot made here are this map's, not home's
                 tally.on_map(home)
 
     def away_leash(self, seconds: float) -> float:

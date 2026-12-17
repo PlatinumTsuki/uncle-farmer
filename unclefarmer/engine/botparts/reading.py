@@ -197,6 +197,19 @@ class ReadingMixin(Parts):
         self.log(_("moved {n} tiles while paused - going on from here", n="%.0f" % max(1.0, tiles)))
         return True
 
+    def _count_last_kills(self) -> None:
+        """The last blow's kill, read before the game is the player's: it would be taken for theirs
+        (and dropped) on the way out. A failure of this reading is no reason to skip the pause's own."""
+        counting: Callable[[], object] | None = getattr(self, "count_kills", None)
+        if counting is None:
+            return
+        try:
+            counting()
+        except (PausedUnread, *STOPPING):
+            raise
+        except Exception as e:  # noqa: BLE001 - a convenience: the pause itself is still counted
+            carry_on(e, "the last kill before a pause")
+
     def _count_pause(self, paused: bool) -> None:
         """Paused, the game is the player's: what they kill, pick up or earn by hand is not the
         run's. The results stop counting (a bag and sheet reading on the way in and out), and on
@@ -207,6 +220,8 @@ class ReadingMixin(Parts):
         if paused:
             self._once = "pause"
         try:
+            if paused:
+                self._count_last_kills()
             if not paused:
                 tracker = getattr(self, "kill_tracker", None)
                 me: dict[str, Any] = getattr(self, "last_me", None) or {}
