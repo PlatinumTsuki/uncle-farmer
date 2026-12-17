@@ -41,6 +41,17 @@ _NONCOLLECTION_DROPS = re.compile(
 )
 
 
+_HOLE = re.compile(r"\$\d")
+
+
+def _templates(items: dict[str, dict[str, Any]]) -> list[tuple[re.Pattern[str], dict[str, Any]]]:
+    """The table's items whose name has a number to fill in ("Level $1 Bash Skill Crystal", "$1x
+    experience acceleration card"), each as a pattern that takes any number there (the cards come in
+    1.3x, 1.5x, 1.75x ... too)."""
+    return [(re.compile("^" + r"\d+(?:\.\d+)?".join(re.escape(part) for part in _HOLE.split(name)) + "$"), i)
+            for name, i in items.items() if _HOLE.search(name)]
+
+
 def data() -> dict[str, Any]:
     global _k, _k_from
     with _lock:
@@ -54,12 +65,20 @@ def data() -> dict[str, Any]:
             else:
                 k = {"npcs": [], "cities": [], "items": [], "maps": [], "squares": {}}
             k["_items"] = {i["name"].lower(): i for i in k.get("items", [])}
+            k["_templates"] = _templates(k["_items"])
             _k = k
         return _k
 
 
 def item(name: str | None) -> dict[str, Any] | None:
-    return data()["_items"].get((name or "").strip().lower())
+    """The table's entry for an item name: by the name itself, else by an entry with a number to
+    fill in ("Level 3 Bash Skill Crystal" is "Level $1 Bash Skill Crystal")."""
+    key = (name or "").strip().lower()
+    k = data()
+    got: dict[str, Any] | None = k["_items"].get(key)
+    if got is None and any(c.isdigit() for c in key):
+        got = next((i for rx, i in k["_templates"] if rx.match(key)), None)
+    return got
 
 
 def category(name: str | None) -> str:
@@ -69,8 +88,8 @@ def category(name: str | None) -> str:
     n = (name or "").lower()   # the table says "other" for ores and herbs too: go by the name
     if n.endswith("shard"):
         return "shard"
-    if re.match(r"^level \d+ ", n):
-        return "gem"
+    if re.match(r"^level \d+ ", n) and not re.search(r"\b(?:gift|pack|bag|box|chest)\b", n):
+        return "gem"        # (a "Level 40 upgrade gift bag" opens, it isn't sold to the shard market)
     if re.search(r"(fish|crab|shrimp|lobster|turtle|alligator|barracuda|bullfrog|jellyfish|carp)$", n):
         return "fish"
     if re.search(r"herb|grass|flower|leaf|root", n):

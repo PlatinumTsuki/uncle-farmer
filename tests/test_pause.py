@@ -205,4 +205,5 @@ def test_a_game_that_cant_say_where_we_are_still_goes_on() -> None:
     b.clock = GameClock(b, 20.0)
     b.paused.set()
     b.check()
-    assert b.pause_moves == 0 and b.lines[-1] == "going on"
+    # a position unread on both sides is no proof of standing still: the walk plans again, quietly
+    assert b.pause_moves == 1 and b.lines[-1] == "going on"

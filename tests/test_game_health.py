@@ -121,3 +121,40 @@ def test_a_monster_that_moves_or_an_effect_that_comes_means_the_game_lives() -> 
 def test_with_nothing_in_sight_a_freeze_is_not_assumed() -> None:
     assert not frozen(World({"ok": True, "self": {"x": 1.0, "y": 1.0, "hp": 50}, "entities": []}))
     assert not frozen(World({"error": "noworld: entity map"}))
+
+
+def loot_and_town(monster: bool = False) -> dict[str, Any]:
+    rows: list[dict[str, Any]] = [
+        {"id": 7, "kind": "npc", "x": 5.0, "y": 5.0, "hp": 20000000},
+        {"id": 8, "kind": "monster", "x": 2.0, "y": 2.0},                 # a drop on the ground: no HP
+    ]
+    if monster:
+        rows.append({"id": 9, "kind": "monster", "x": 9.0, "y": 9.0, "hp": 80})
+    return {"ok": True, "self": {"x": 1.0, "y": 1.0, "hp": 50}, "entities": rows}
+
+
+def test_a_quiet_corner_with_only_town_npcs_and_loot_is_not_a_freeze() -> None:
+    assert not frozen(World(loot_and_town()))
+
+
+def test_a_monster_that_stands_still_with_the_town_around_is_a_freeze() -> None:
+    assert frozen(World(loot_and_town(monster=True)))
+
+
+# ---------------------------------------------------------------- the game's address space
+def test_a_memory_reading_that_fails_says_so_once_and_waits_a_minute(monkeypatch: pytest.MonkeyPatch) -> None:
+    from unclefarmer import gamemem
+    asked: list[int] = []
+
+    def refused(pid: int) -> None:
+        asked.append(pid)
+
+    monkeypatch.setattr(gamemem, "address_space", refused)
+    agent = Agent()
+    agent.pid = 77                           # pyright: ignore[reportAttributeAccessIssue]
+    b = Bot(agent)
+    b.check_game(force=True)
+    b.check_game(force=True)                 # a stuck walk asks at once, but the memory only every minute
+    assert asked == [77]
+    assert [x for x in b.lines if "memory" in x] == [
+        "the game's memory can't be read: the warning that it is running out is off"]

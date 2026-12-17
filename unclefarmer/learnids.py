@@ -44,6 +44,7 @@ SECTIONS = ("items", "monsters", "skills", "professions", "talents")
 _PRICE = re.compile(r"(?i)\bunit price\b\D*(\d+)")
 _lock = threading.Lock()
 _save_lock = threading.Lock()      # one save at a time (the notes' lock isn't held while it writes)
+_saver: threading.Thread | None = None     # the save note() started, while it runs
 
 
 class Notes:
@@ -212,7 +213,7 @@ def note(line: str, data: Any, link: int = 0) -> None:
             elif what == "skills":
                 _skills(data, lang)
         if _notes.dirty and time.monotonic() - _notes.saved_at >= SAVE_EVERY:
-            save()
+            _save_soon()
     except Exception:  # noqa: BLE001 - collecting must never stop a run
         _notes.failed = True     # (one bad shape: stop collecting for this run rather than fail again)
 
@@ -321,9 +322,28 @@ def _write(pending: dict[str, dict[str, Any]]) -> bool:
     return True
 
 
+def _save_soon() -> None:
+    """save() on a thread of its own, one at a time: a reading of the game that comes at the five
+    minutes' mark must not wait for a file an antivirus or a sync tool holds (jsonio waits and
+    tries again)."""
+    global _saver
+    if _saver is not None and _saver.is_alive():
+        return
+    _saver = threading.Thread(target=_save_quietly, name="learned-ids-save", daemon=True)
+    _saver.start()
+
+
+def _save_quietly() -> None:
+    try:
+        save()
+    except Exception:  # noqa: BLE001 - noting numbers never fails the bot
+        pass
+
+
 def save() -> None:
     """Add what this run noted to the file (read again first, so nothing in it is lost). The file
-    is read and written outside the notes' lock: the bot's readings never wait for it."""
+    is read and written outside the notes' lock, and by note() on a thread of its own: the bot's
+    readings never wait for it."""
     with _save_lock:
         with _lock:
             if not _notes.dirty:

@@ -429,7 +429,7 @@ would trigger it). A charging monster closes the last few tiles for us, which ta
 off the cycle; a stationary or ranged one still gets the full walk, so nothing is wasted on refused
 casts. Measure it against the log's own report line:
 
-    grep "a kill -" logs/<date>.log | tail -5      # kills an hour, seconds a kill, and the phases
+    grep -E "last [0-9]+ min: ([0-9]+ kills|no kills)" logs/<date>.log | tail -5   # kills an hour, seconds a kill, the phases
 
 ### py-spy on a live farm, 25 minutes (2026-10-20)
 

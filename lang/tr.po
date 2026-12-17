@@ -8311,6 +8311,9 @@ msgstr "çetenin ustalardan duvarla ayrılan iç salonuna düşüldü"
 msgid "last {minutes} min: contribution +{n} ({rate} an hour)"
 msgstr "son {minutes} dk: katkı +{n} (saatte {rate})"
 
+msgid "last {minutes} min: no kills - {parts}"
+msgstr ""
+
 msgid ""
 "last {minutes} min: {kills} kills ({rate} an hour), {secs:.1f} s a kill - {parts}"
 msgstr ""
@@ -10554,6 +10557,10 @@ msgstr ""
 
 msgid "the game's keys can't be used: {why}"
 msgstr "oyunun tuşları kullanılamıyor: {why}"
+
+msgid ""
+"the game's memory can't be read: the warning that it is running out is off"
+msgstr ""
 
 msgid "the game's own speech is off while the bot runs"
 msgstr "bot çalışırken oyunun kendi konuşması kapalı"

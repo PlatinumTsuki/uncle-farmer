@@ -8,7 +8,12 @@ and through wx.Translations for wx's own strings).
 
 The format written here is the subset of PO this project uses: one string per msgid, no plurals,
 no contexts, no source references. A header field the translator adds - X-Language-Name - is the
-name of the language in that language, shown in Settings."""
+name of the language in that language, shown in Settings.
+
+Whatever lies outside that subset is not carried over when a .po is written again: an entry marked
+"#, fuzzy" (a translation a tool left unchecked) counts as untranslated and its text is lost, and
+only the first form of a plural is read. Translators finish and unmark their entries before
+`--strings` runs."""
 
 from __future__ import annotations
 

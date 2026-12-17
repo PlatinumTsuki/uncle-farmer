@@ -71,8 +71,12 @@ def agents(run_dir: str | None = None) -> list[tuple[int, int, str]]:
             port, pid = int(port_text), int(pid_text)
         except (OSError, ValueError):
             continue
-        if _alive(pid):
+        if not _alive(pid):
+            continue
+        try:
             found.append((os.path.getmtime(path), port, pid, secret))
+        except OSError:
+            continue        # the game closed and took its file away between the read and here
     found.sort(reverse=True)
     return [(port, pid, secret) for _, port, pid, secret in found]
 
@@ -197,8 +201,8 @@ def character_in(pid: int, timeout: float = 3.0) -> tuple[bool, str | None]:
                 me = s["self"]
                 return True, settings.live_profile(me["name"], me.get("id"), server_name(a))
             why = str(s.get("error") or "")
-    except (AgentError, OSError, ValueError, KeyError, TypeError):
-        return False, None
+    except (AgentError, OSError, ValueError, KeyError, TypeError, AttributeError):
+        return False, None      # (an answer that isn't an object with a self, a map: no reading)
     # nobody in: logged out (no character in the world), no world yet, or the connection closed
     # (the login screen after Switch account, measured about 6 s after it); "noworld: entity map
     # is null" is a moment in the middle of a change, as for the bot itself: read again
@@ -223,5 +227,7 @@ def games() -> list[tuple[int, str | None, str | None]]:
             # A crashed game's port file can outlive it; later Windows PID reuse made those stale
             # records look alive and produced phantom "Not logged in" rows.
             continue
+        except (KeyError, TypeError, AttributeError):
+            name = where = None     # it answered, but not with a reading we know: a game, nobody in it
         out.append((pid, name, where))
     return out

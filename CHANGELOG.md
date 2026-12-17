@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+**Game reading, part two: smaller fixes**
+
+- A game that answers with something that is not a reading no longer breaks the Games list, a port file that
+  disappears while it is read no longer fails the search for games, and a language file the game rewrites (or
+  one an antivirus held while it was read) is read again instead of staying as it was until the bot restarts.
+  A `lang.txt` that cannot be read for a moment is no longer taken for English. A file that stays unreadable
+  is tried three times, not every 30 seconds for ever.
+- The hourly timing line says "no kills" instead of a time per kill when there was none.
+- A quiet corner with only town NPCs and loot on the ground is no longer taken for a frozen game; a pause
+  whose position could not be read makes the walk plan again; the map is never handed on as 0 after a change.
+- Items with a number in their name (enhancement and skill crystals, experience acceleration cards including
+  the 1.5x and 1.75x ones) are found in the item table, and a "Level 40 upgrade gift bag" is no longer offered
+  to the shard market. In scripts, `mp` and `mp_pct` are -1 when the last MP reading is more than two minutes
+  old.
+- The game's memory check says once in the log when it cannot be read, and tries again every minute; the list
+  of learned numbers is saved off the thread that reads the game.
+
 **Game reading, part one: the bag, other languages and menus**
 
 - Reading the bag no longer says "there's no <item> in the bag" when the game merely failed to answer: the bot

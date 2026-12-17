@@ -407,3 +407,43 @@ def test_who_is_in_a_game_that_doesn_t_answer_is_not_known(monkeypatch: pytest.M
 
     monkeypatch.setattr(link, "AgentLink", Gone)
     assert link.character_in(7) == (False, None)
+
+
+# ---------------------------------------------------------------- answers and files that are not what they should be
+def test_agents_skips_a_port_file_the_game_removed_while_it_was_read(monkeypatch: pytest.MonkeyPatch,
+                                                                    tmp_path: Path) -> None:
+    monkeypatch.setattr(link.paths, "AGENT_RUN", str(tmp_path))
+    monkeypatch.setattr(link, "_alive", stand_in(link._alive, lambda pid: pid in (1, 2)))
+    port_file(tmp_path, 1, 17311, "aa", 1000)
+    port_file(tmp_path, 2, 17312, "bb", 2000)
+    real = link.os.path.getmtime
+
+    def getmtime(path: str) -> float:
+        if path.endswith("agent.2.port"):
+            raise FileNotFoundError(path)
+        return real(path)
+
+    monkeypatch.setattr(link.os.path, "getmtime", getmtime)
+    assert link.agents() == [(17311, 1, "aa")]
+
+
+@pytest.mark.parametrize("answer", [[], None, {"ok": True, "self": {"id": 1}, "map": {"name": "Town"}},
+                                    {"ok": True, "self": {"name": "Hero"}, "map": {}}])
+def test_games_lists_a_game_whose_answer_is_not_a_reading_as_nobody_in(monkeypatch: pytest.MonkeyPatch,
+                                                                      answer: Any) -> None:
+    class Odd(StubAgent):
+        def json(self, line: str) -> Any:
+            return answer
+
+    monkeypatch.setattr(link, "agents", stand_in(link.agents, lambda run_dir=None: [(17311, 1, "s")]))
+    monkeypatch.setattr(link, "AgentLink", Odd)
+    assert link.games() == [(1, None, None)]
+
+
+def test_who_is_in_a_game_that_answers_with_no_object_is_not_known(monkeypatch: pytest.MonkeyPatch) -> None:
+    class Odd(StubAgent):
+        def json(self, line: str) -> Any:
+            return []
+
+    monkeypatch.setattr(link, "AgentLink", Odd)
+    assert link.character_in(7) == (False, None)

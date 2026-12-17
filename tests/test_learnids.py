@@ -138,7 +138,21 @@ def test_saves_wait_five_minutes_while_notes_come(english: list[str], monkeypatc
     assert not os.path.exists(learnids.path())
     clock[0] += learnids.SAVE_EVERY
     learnids.note("mem bagfull", [{"type": 1002, "name": "B"}])
+    assert learnids._saver is not None
+    learnids._saver.join(10)
     assert set(learnids.read()["items"]) == {"1001", "1002"}
+
+
+def test_the_save_never_runs_on_the_thread_that_reads_the_game(english: list[str],
+                                                              monkeypatch: pytest.MonkeyPatch) -> None:
+    import threading
+    where: list[int] = []
+    monkeypatch.setattr(learnids._notes, "saved_at", -1e9)          # the five minutes are long up
+    monkeypatch.setattr(learnids, "save", stand_in(learnids.save, lambda: where.append(threading.get_ident())))
+    learnids.note("mem bagfull", [{"type": 1001, "name": "A"}])
+    assert learnids._saver is not None
+    learnids._saver.join(10)
+    assert where and where != [threading.get_ident()]
 
 
 def test_every_link_answer_is_looked_at(english: list[str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

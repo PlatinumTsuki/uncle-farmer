@@ -62,7 +62,7 @@ def address_space(pid: int) -> tuple[int, int] | None:
                 break
             addr = end
         return (limit - free) // MB, limit // MB
-    except OSError:
+    except (OSError, struct.error):     # (a program file that is no PE image: not read, not guessed)
         return None
     finally:
         kernel.CloseHandle(h)

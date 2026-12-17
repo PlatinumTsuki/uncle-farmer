@@ -8492,6 +8492,9 @@ msgstr ""
 msgid "last {minutes} min: contribution +{n} ({rate} an hour)"
 msgstr "pichle {minutes} min: contribution +{n} ({rate} ghante mein)"
 
+msgid "last {minutes} min: no kills - {parts}"
+msgstr "pichle {minutes} min: koi kill nahi - {parts}"
+
 msgid ""
 "last {minutes} min: {kills} kills ({rate} an hour), {secs:.1f} s a kill - {parts}"
 msgstr ""
@@ -10804,6 +10807,11 @@ msgstr ""
 
 msgid "the game's keys can't be used: {why}"
 msgstr "game ki keys istemal nahi ho sakti: {why}"
+
+msgid ""
+"the game's memory can't be read: the warning that it is running out is off"
+msgstr ""
+"game ki memory padhi nahi ja sakti: memory khatam hone se pehle ka warning band hai"
 
 msgid "the game's own speech is off while the bot runs"
 msgstr "bot chalne ke doran game ki apni speech band rehti hai"

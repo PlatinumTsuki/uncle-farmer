@@ -8077,6 +8077,9 @@ msgstr ""
 msgid "last {minutes} min: contribution +{n} ({rate} an hour)"
 msgstr ""
 
+msgid "last {minutes} min: no kills - {parts}"
+msgstr ""
+
 msgid ""
 "last {minutes} min: {kills} kills ({rate} an hour), {secs:.1f} s a kill - {parts}"
 msgstr ""
@@ -10255,6 +10258,10 @@ msgid ""
 msgstr ""
 
 msgid "the game's keys can't be used: {why}"
+msgstr ""
+
+msgid ""
+"the game's memory can't be read: the warning that it is running out is off"
 msgstr ""
 
 msgid "the game's own speech is off while the bot runs"

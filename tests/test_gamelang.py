@@ -11,6 +11,7 @@ import pytest
 
 from unclefarmer import gamelang
 from pathlib import Path
+from typing import Any
 from conftest import stand_in
 
 
@@ -317,3 +318,80 @@ def test_a_line_of_the_pack_for_the_whole_text_wins_over_the_count(tmp_path: Pat
     t = counted_game(tmp_path)
     assert t.word("3 saat 7 dakika") == "3 hours 7 minutes"
 
+
+
+# ---------------------------------------------------------------- a table kept up to date
+def refuse(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
+    """Opening a file called `name` fails as it does while an antivirus holds it."""
+    import builtins
+    real: Any = builtins.open
+
+    def opening(file: Any, *args: Any, **kw: Any) -> Any:
+        if str(file).endswith(name):
+            raise PermissionError(13, "in use", str(file))
+        return real(file, *args, **kw)
+
+    monkeypatch.setattr(builtins, "open", opening)
+
+
+def test_a_lang_txt_that_cannot_be_read_just_now_is_not_english(game: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    t = gamelang.table()
+    assert t is not None and gamelang.language() == "xx"
+    with monkeypatch.context() as m:
+        refuse(m, "lang.txt")
+        gamelang._state.checked = 0.0
+        assert gamelang.table() is t                 # what was known stays
+        assert gamelang.language() == "xx"           # ... and no foreign name is filed as English
+        assert gamelang.english({"name": "Kurbağa"}) == {"name": "Frog"}
+    gamelang._state.checked = 0.0
+    assert gamelang.table() is t                     # readable again: the same pack, no rebuild
+
+
+def test_a_lang_txt_that_is_not_there_is_english(game: Path) -> None:
+    assert gamelang.table() is not None
+    (game / "language" / "lang.txt").unlink()
+    gamelang._state.checked = 0.0
+    assert gamelang.table() is None and gamelang.language() == "english"
+
+
+def test_a_table_built_while_a_file_was_held_is_built_again(game: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with monkeypatch.context() as m:
+        refuse(m, "item.txt")
+        first = gamelang.table()
+    assert first is not None and not first.complete and first.word("Kurbağa") == "Kurbağa"
+    gamelang._state.checked = 0.0
+    second = gamelang.table()
+    assert second is not first and second is not None and second.complete
+    assert second.word("Kurbağa") == "Frog"
+
+
+def test_a_language_file_the_game_rewrote_is_read_again(game: Path) -> None:
+    t = gamelang.table()
+    assert t is not None and t.word("Kurbak") == "Kurbak"
+    write(str(game / "language" / "xx" / "more" / "item.txt"), [("Frog", "Kurbağa"), ("Toad", "Kurbak")])
+    gamelang._state.checked = 0.0
+    again = gamelang.table()
+    assert again is not t and again is not None and again.word("Kurbak") == "Toad"
+    gamelang._state.checked = 0.0
+    assert gamelang.table() is again                 # nothing changed since: kept
+
+
+def test_a_file_that_stays_unreadable_is_not_built_again_for_ever(game: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    built: list[int] = []
+    real = gamelang.Table
+
+    def counting(lang_dir: str, english_dir: str) -> gamelang.Table:
+        built.append(1)
+        return real(lang_dir, english_dir)
+
+    monkeypatch.setattr(gamelang, "Table", counting)
+    with monkeypatch.context() as m:
+        refuse(m, "item.txt")
+        for _ in range(10):
+            gamelang._state.checked = 0.0
+            assert gamelang.table() is not None
+    assert len(built) == gamelang.REBUILD_TRIES               # then the table is kept as it is
+    write(str(game / "language" / "xx" / "more" / "item.txt"), [("Frog", "Kurbağa"), ("Toad", "Kurbak")])
+    gamelang._state.checked = 0.0
+    t = gamelang.table()                                      # ... and it changed: built again, whole
+    assert t is not None and t.complete and t.word("Kurbak") == "Toad"

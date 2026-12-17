@@ -355,7 +355,7 @@ EVENTS = [      # (kind, pattern) - the first that matches names the line
     ("mp_potion", re.compile(r"^MP about \d+% - ")),
     ("pet_potion", re.compile(r"^pet (?:HP|MP) ")),
     ("repair", re.compile(r"^repairing all the gear")),
-    ("timing", re.compile(r"^last (\d+) min: (\d+) kills \((\d+) an hour\), ([\d.]+) s a kill - (.*)$")),
+    ("timing", re.compile(r"^last (\d+) min: (?:(\d+) kills \((\d+) an hour\), ([\d.]+) s a kill|no kills) - (.*)$")),
     ("contribution", re.compile(r"^last (\d+) min: contribution \+(\d+) \((\d+) an hour\)")),
     ("game_memory", re.compile(r"^game memory: (\d+) of (\d+) MB in use")),
     ("start", re.compile(r"^starting ")),
@@ -840,7 +840,8 @@ def _md_character(who: str, c: Record) -> list[str]:
     md.append("")
     if c["timing"]:
         md += ["The bot's own hourly lines (each covers the hour before it):", ""]
-        md += ["- %s: %s kills, %s s a kill - %s" % (at.strftime("%H:%M"), g[1], g[3], g[4]) for at, g in c["timing"]]
+        md += ["- %s: %s - %s" % (at.strftime("%H:%M"), "%s kills, %s s a kill" % (g[1], g[3]) if g[1] else "no kills", g[4])
+               for at, g in c["timing"]]
         md.append("")
     md += _md_runs(c.get("runs") or [])
     if c["contribution"]:

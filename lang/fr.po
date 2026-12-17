@@ -8559,6 +8559,9 @@ msgstr "arrivée dans l'inner hall du gang, séparé des artisans par un mur"
 msgid "last {minutes} min: contribution +{n} ({rate} an hour)"
 msgstr "dernières {minutes} min : contribution +{n} ({rate} par heure)"
 
+msgid "last {minutes} min: no kills - {parts}"
+msgstr "dernières {minutes} min : aucun kill - {parts}"
+
 msgid ""
 "last {minutes} min: {kills} kills ({rate} an hour), {secs:.1f} s a kill - {parts}"
 msgstr ""
@@ -10875,6 +10878,11 @@ msgstr ""
 
 msgid "the game's keys can't be used: {why}"
 msgstr "les touches du jeu sont inutilisables : {why}"
+
+msgid ""
+"the game's memory can't be read: the warning that it is running out is off"
+msgstr ""
+"la mémoire du jeu ne peut pas être lue : l'avertissement avant qu'elle ne manque est désactivé"
 
 msgid "the game's own speech is off while the bot runs"
 msgstr "la voix du jeu est coupée pendant que le bot tourne"

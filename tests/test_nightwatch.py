@@ -241,3 +241,14 @@ def test_a_watch_cut_off_by_a_shutdown_ends_at_its_last_sample(logs: Path, tmp_p
     text = open(nw.report(str(night)), encoding="utf-8").read()
     assert text.startswith("# Night 2026-10-22 23:00 to 00:01")
     assert "| Hero | " in text           # the lines up to the cut are all there
+
+
+def test_an_hourly_line_without_kills_is_read_too(logs: Path) -> None:
+    day = logs / "2026-10-23.log"
+    day.write_text(day.read_text(encoding="utf-8") + "\n00:35:00  Hero: last 60 min: no kills - searching 100%\n",
+                   encoding="utf-8")
+    h = nw.characters(nw.read_log(T0, T1))["Hero"]
+    assert [g[1] for _, g in h["timing"]] == ["300", None]
+    text = "\n".join(nw._md_character("Hero", h))  # pyright: ignore[reportPrivateUsage]
+    assert "00:30: 300 kills, 12.0 s a kill - searching 30%, fighting 70%" in text
+    assert "00:35: no kills - searching 100%" in text

@@ -462,7 +462,7 @@ These names let your script check your character's health, mana, and level.
 | `mp_pct` | Your MP as a percentage |
 | `level` | Your character's level |
 
-**A note about MP and level:** These values come from the server's answer to the own-HP request, which is sent without a key from agent 39, and from your character sheet. Until the bot has received them, their values are `-1`.
+**A note about MP and level:** These values come from the server's answer to the own-HP request, which is sent without a key from agent 39, and from your character sheet. Until the bot has received them, their values are `-1`, and `mp` and `mp_pct` are `-1` again when the last reading of your MP is more than two minutes old.
 
 ### Checking your location
 

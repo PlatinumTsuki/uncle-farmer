@@ -153,6 +153,7 @@ CHAT_GAP = 3.0               # seconds between two chat lines to one room, at le
 CHAT_MOST = 300              # characters in one chat line, at most
 WAIT_UNTIL_MOST = 86400.0    # wait_until's timeout: at most a day
 WAIT_UNTIL_LOOK = 0.5        # ... and how often it looks
+SHEET_FRESH = 120           # seconds a character sheet's MP still counts as "now" (as health.mp_now)
 
 
 SKIPPED_MOST = 10     # farms in a row skipped as already done: a repeat with nothing left to farm
@@ -1127,10 +1128,15 @@ class Runner:
         snap_map = b.a.json("mem map")
         hp, top = me.get("hp", 0), me.get("maxhp", 0) or 1
         reading = b.mp_now(me, clock_for(b).time())
-        mp, maxmp = reading if reading else (sheet.get("mp", -1), sheet.get("maxmp", -1))
+        if reading:
+            mp, maxmp = reading
+        elif sheet.get("age", 0) < SHEET_FRESH:
+            mp, maxmp = sheet.get("mp", -1), sheet.get("maxmp", -1)
+        else:
+            mp, maxmp = -1, sheet.get("maxmp", -1)      # an old sheet's MP says nothing of now
         names: dict[str, Any] = dict(self.vars)
         names.update(hp=hp, maxhp=top, hp_pct=round(100.0 * hp / top, 1), mp=mp, maxmp=maxmp,
-                     mp_pct=round(100.0 * mp / maxmp, 1) if maxmp > 0 else -1, level=sheet.get("level", -1),
+                     mp_pct=round(100.0 * mp / maxmp, 1) if maxmp > 0 and mp >= 0 else -1, level=sheet.get("level", -1),
                      map=snap_map.get("id"), map_name=snap_map.get("name"), x=me["x"], y=me["y"],
                      kills=b.kills + self.kills_before, minutes=round(b.minutes() + self.minutes_before, 2),
                      clock=time.strftime("%H:%M"))

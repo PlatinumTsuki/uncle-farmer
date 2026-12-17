@@ -8465,6 +8465,9 @@ msgstr "chegou ao salão interno da guilda, isolado dos artesãos"
 msgid "last {minutes} min: contribution +{n} ({rate} an hour)"
 msgstr "últimos {minutes} min: contribuição +{n} ({rate} por hora)"
 
+msgid "last {minutes} min: no kills - {parts}"
+msgstr ""
+
 msgid ""
 "last {minutes} min: {kills} kills ({rate} an hour), {secs:.1f} s a kill - {parts}"
 msgstr ""
@@ -10758,6 +10761,10 @@ msgstr ""
 
 msgid "the game's keys can't be used: {why}"
 msgstr "não é possível usar as teclas do jogo: {why}"
+
+msgid ""
+"the game's memory can't be read: the warning that it is running out is off"
+msgstr ""
 
 msgid "the game's own speech is off while the bot runs"
 msgstr "a fala do próprio jogo fica desativada enquanto o bot está em execução"

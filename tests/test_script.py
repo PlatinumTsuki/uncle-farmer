@@ -1050,3 +1050,13 @@ def test_a_stop_time_reached_later_in_a_hand_written_script_waits_for_its_own_mi
     S.Runner(as_bot(bot), 'stop_when clock == "23:00" : it is 23:00').run()
     cond, _message = bot.watches[0]
     assert cond() is False                           # not at once: tomorrow's 23:00
+
+
+def test_names_do_not_report_the_mp_of_an_old_sheet_as_the_mp_now() -> None:
+    bot = FakeBot()
+    bot.mev["sheet"] = {"level": 10, "mp": 20, "maxmp": 40, "age": 3600}
+    names = S.Runner(as_bot(bot), "").names()
+    assert names["mp"] == -1 and names["mp_pct"] == -1 and names["maxmp"] == 40 and names["level"] == 10
+    bot.mev["sheet"] = {"level": 10, "mp": 20, "maxmp": 40, "age": 30}
+    names = S.Runner(as_bot(bot), "").names()
+    assert names["mp"] == 20 and names["mp_pct"] == 50.0
