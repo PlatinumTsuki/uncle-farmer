@@ -1939,6 +1939,15 @@ msgstr "{name} ke liye {what} jaari nahi rakh sake: {why}"
 msgid "Couldn't change the game's settings: {err}"
 msgstr "Game ki tarteeb badal nahi saka: {err}"
 
+msgid ""
+"Couldn't change the game's settings: {err}\n"
+"\n"
+"The file is {file}. If it is read-only or another program has it open, release it and try again."
+msgstr ""
+"Game ki settings change nahin ho sakin: {err}\n"
+"\n"
+"File yeh hai: {file}. Agar woh read-only hai ya kisi aur program mein khuli hai to usay chhor dein aur dobara koshish karein."
+
 msgid "Couldn't close it: {why}"
 msgstr "Ise band nahi kar saka: {why}"
 
@@ -5935,6 +5944,11 @@ msgstr "Game ka map kehta hai: {about}"
 msgid "The game's own speech"
 msgstr "Game ki apni awaaz"
 
+msgid ""
+"The game's settings file can't be read right now: another program may have it open, or it isn't a plain text file. Close the other program and try again."
+msgstr ""
+"Game ki settings ki file abhi parhi nahin ja sakti: shayad kisi aur program ne usay khola hua hai, ya woh plain text file nahin hai. Doosra program band karein aur dobara koshish karein."
+
 msgid "The game's skill texts don't describe this one."
 msgstr "Game ke skill texts is ko bayan nahi karte."
 
@@ -6053,6 +6067,11 @@ msgstr "Report {path} mein save nahin ho saki: {error}"
 
 msgid "The room"
 msgstr "Kamra"
+
+msgid ""
+"The saved muted sounds couldn't be applied to {game}: its sounds may still play. Open the Sound Silencer to try again."
+msgstr ""
+"Mehfooz kiye gaye muted sounds {game} par lagu nahin ho sake: us ke sounds ab bhi baj sakte hain. Dobara koshish ke liye Sound Silencer kholein."
 
 msgid "The saved sound list could not be read, so it is left as it is: {error}"
 msgstr ""

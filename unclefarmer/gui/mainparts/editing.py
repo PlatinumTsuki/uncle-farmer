@@ -485,6 +485,9 @@ class EditingMixin(FrameParts):
         must have loaded this version of it. Otherwise it is reinstalled (reinstall_agent)."""
         st = gameinstall.status(folder)
         applog.bootup.note("agent in the game's settings: %s" % st)
+        if st == "unreadable":      # nothing is known about the agent: asking to reinstall would only fail
+            self.say(agentfix.unreadable_text())
+            return
         if not os.path.isfile(paths.AGENT_JAR):
             self._agent_file_gone(folder, st)
             return
@@ -516,7 +519,7 @@ class EditingMixin(FrameParts):
         try:
             gameinstall.uninstall(folder)
         except OSError as e:
-            error(self, _("Couldn't change the game's settings: {err}", err=agentfix.install_error(e)))
+            error(self, agentfix.settings_error(e, folder))
             return
         info(self, _("The agent is removed from Mist World's settings."))
 
@@ -553,7 +556,7 @@ class EditingMixin(FrameParts):
         try:
             gameinstall.install(folder)
         except OSError as e:
-            error(self, _("Couldn't change the game's settings: {err}", err=agentfix.install_error(e)))
+            error(self, agentfix.settings_error(e, folder))
             return
         if self.s.get("game_folder") != folder:
             self.s["game_folder"] = folder
@@ -583,6 +586,11 @@ class EditingMixin(FrameParts):
     def open_setup(self) -> None:
         with SetupDialog(self, self.s, self.bots_going) as d:
             code = d.ShowModal()
+            if d.installed_folder and code not in (wx.ID_OK, CHECK_UPDATES):
+                # Install acted at once and Cancel doesn't undo it: the game it was installed in is kept
+                if self.s.get("game_folder") != d.installed_folder:
+                    self.s["game_folder"] = d.installed_folder
+                    save_file(self, settings.save_app, self.s)
             if code not in (wx.ID_OK, CHECK_UPDATES):
                 return
             old_lang = self.s.get("language", "en")

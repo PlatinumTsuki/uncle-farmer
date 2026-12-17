@@ -55,7 +55,7 @@ Follow these steps to get started:
 1. Extract the downloaded folder wherever you like, such as your Documents folder. Keep all the files and folders together.
 2. Run `UncleFarmer.exe`. The first time you start it, Uncle Farmer offers to open Settings.
    (`bootstrap.exe` beside it installs updates and starts Uncle Farmer again afterwards; you don't need to start it yourself.)
-3. Open the **Game** tab in Settings. Select your Mist World folder (the one containing `mw.exe`), or start the game first and press **Find the running game**.
+3. Open the **Game** tab in Settings. Select your Mist World folder (the one containing `mw.exe`), or start the game first and press **Find the running game** (with two games open, it offers the one that already has the agent).
 4. Press **Install**.
 5. Restart Mist World.
 
@@ -69,7 +69,7 @@ Uncle Farmer installs an agent by adding one line to the game's `mw.exe.vmoption
 
 To remove the agent, use **Remove** in the same place in Settings. This removes the added line.
 
-**Install** and **Remove** change the game's settings at once: pressing Cancel in Settings afterwards doesn't undo them. They wait until no bot is running (Stop every bot first), because the open games close when the agent is installed again.
+**Install** and **Remove** change the game's settings at once: pressing Cancel in Settings afterwards doesn't undo them (the game folder you installed in is kept). If the file is read-only or another program has it open, the message names the file. They wait until no bot is running (Stop every bot first), because the open games close when the agent is installed again.
 
 If you move the Uncle Farmer folder to another location, install the agent again so the game can find it.
 

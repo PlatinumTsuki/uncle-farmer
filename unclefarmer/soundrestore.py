@@ -4,18 +4,25 @@ from __future__ import annotations
 import logging
 import threading
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 from . import settings, silencer
 from .link import AgentLink
 
 
+TELL_AFTER = 3      # failed tries in a row before the player is told: a game still starting fails the first ones
+
+
 class SoundRestore:
-    def __init__(self) -> None:
+    def __init__(self, tell: Callable[[int], None] | None = None) -> None:
+        """tell(pid) is called, from the worker, once for a game whose saved list still can't be
+        applied after TELL_AFTER tries (the player would think the sounds are muted and hear them)."""
         self.lock = threading.Lock()
         self.closed = threading.Event()
         self.applied: dict[int, str] = {}
         self.retry: dict[int, float] = {}
+        self.failures: dict[int, int] = {}
+        self.tell = tell
 
     def sync(self, pids: Sequence[int]) -> None:
         if self.closed.is_set() or not self.lock.acquire(blocking=False):
@@ -28,10 +35,11 @@ class SoundRestore:
                     return
                 rules = silencer.validate(data["sound_silencer"])
                 text = silencer.mute_text(rules)
-                for pid in list(self.applied):
-                    if pid not in pids:
+                for pid in {*self.applied, *self.retry, *self.failures}:
+                    if pid not in pids:     # a game that never took the list has no entry in applied
                         self.applied.pop(pid, None)
                         self.retry.pop(pid, None)
+                        self.failures.pop(pid, None)
                 for pid in pids:
                     if self.closed.is_set():
                         break
@@ -42,10 +50,14 @@ class SoundRestore:
                             silencer.apply_saved(link)
                         self.applied[pid] = text
                         self.retry.pop(pid, None)
+                        self.failures.pop(pid, None)
                     except (ValueError, RuntimeError, OSError) as error:
                         if pid not in self.retry:
                             logging.getLogger(__name__).warning("Sound Silencer restore: %s", error)
                         self.retry[pid] = time.monotonic() + 5
+                        self.failures[pid] = self.failures.get(pid, 0) + 1
+                        if self.failures[pid] == TELL_AFTER and self.tell is not None:
+                            self.tell(pid)
             except (ValueError, RuntimeError, OSError) as error:
                 logging.getLogger(__name__).warning("Invalid Sound Silencer settings: %s", error)
             finally:

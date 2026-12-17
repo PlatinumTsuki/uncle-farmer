@@ -1891,6 +1891,12 @@ msgstr ""
 msgid "Couldn't change the game's settings: {err}"
 msgstr ""
 
+msgid ""
+"Couldn't change the game's settings: {err}\n"
+"\n"
+"The file is {file}. If it is read-only or another program has it open, release it and try again."
+msgstr ""
+
 msgid "Couldn't close it: {why}"
 msgstr ""
 
@@ -5696,6 +5702,10 @@ msgstr ""
 msgid "The game's own speech"
 msgstr ""
 
+msgid ""
+"The game's settings file can't be read right now: another program may have it open, or it isn't a plain text file. Close the other program and try again."
+msgstr ""
+
 msgid "The game's skill texts don't describe this one."
 msgstr ""
 
@@ -5806,6 +5816,10 @@ msgid "The report couldn't be saved to {path}: {error}"
 msgstr ""
 
 msgid "The room"
+msgstr ""
+
+msgid ""
+"The saved muted sounds couldn't be applied to {game}: its sounds may still play. Open the Sound Silencer to try again."
 msgstr ""
 
 msgid "The saved sound list could not be read, so it is left as it is: {error}"

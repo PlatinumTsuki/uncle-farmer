@@ -1951,6 +1951,15 @@ msgstr "Impossible de reprendre {what} pour {name} : {why}"
 msgid "Couldn't change the game's settings: {err}"
 msgstr "Impossible de modifier les paramètres du jeu : {err}"
 
+msgid ""
+"Couldn't change the game's settings: {err}\n"
+"\n"
+"The file is {file}. If it is read-only or another program has it open, release it and try again."
+msgstr ""
+"Impossible de modifier les réglages du jeu : {err}\n"
+"\n"
+"Le fichier est {file}. S'il est en lecture seule ou ouvert dans un autre programme, libérez-le et réessayez."
+
 msgid "Couldn't close it: {why}"
 msgstr "Impossible de le fermer : {why}"
 
@@ -5982,6 +5991,11 @@ msgstr "La carte du jeu indique : {about}"
 msgid "The game's own speech"
 msgstr "La parole du jeu"
 
+msgid ""
+"The game's settings file can't be read right now: another program may have it open, or it isn't a plain text file. Close the other program and try again."
+msgstr ""
+"Le fichier de réglages du jeu ne peut pas être lu pour le moment : un autre programme l'a peut-être ouvert, ou ce n'est pas un fichier texte simple. Fermez l'autre programme et réessayez."
+
 msgid "The game's skill texts don't describe this one."
 msgstr "Les textes des sorts du jeu ne décrivent pas celui-ci."
 
@@ -6101,6 +6115,11 @@ msgstr "Impossible d'enregistrer le rapport dans {path} : {error}"
 
 msgid "The room"
 msgstr "La salle"
+
+msgid ""
+"The saved muted sounds couldn't be applied to {game}: its sounds may still play. Open the Sound Silencer to try again."
+msgstr ""
+"Les sons coupés enregistrés n'ont pas pu être appliqués à {game} : ses sons peuvent encore se jouer. Ouvrez le Sound Silencer pour réessayer."
 
 msgid "The saved sound list could not be read, so it is left as it is: {error}"
 msgstr ""

@@ -99,7 +99,7 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
         self.chat_windows = {}   # pid -> its open Chat window
         self.silencer_windows: dict[int, SilencerDialog] = {}
         self.market_windows: dict[int, MarketFrame] = {}
-        self.sound_restorer = SoundRestore()
+        self.sound_restorer = SoundRestore(self.sound_restore_failed)
         self.pending_update: updater.ApplyProcess | None = None
         self.games = []          # [(pid, character, map name)]
         self.game_instances = {}

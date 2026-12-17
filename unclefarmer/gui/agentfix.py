@@ -3,13 +3,14 @@ starts, and holds the agent file open while it runs."""
 
 from __future__ import annotations
 
+import logging
+import os
 import threading
 from collections.abc import Callable
 
 import wx
 
 from .. import gameinstall, updater
-from ..errors import carry_on
 from ..i18n import _
 
 
@@ -32,21 +33,43 @@ def install_error(e: OSError) -> str:
     return str(e)
 
 
+def settings_error(err: OSError, folder: str) -> str:
+    """What to tell the player when the game's options file couldn't be changed. A refusal of access
+    (read-only, or open in another program) gets the file's name (the system's own words, in
+    Windows' language, don't give it) and what to do about it; any other error is told as it is."""
+    if isinstance(err, gameinstall.AgentFileMissing):
+        return _("Couldn't change the game's settings: {err}", err=install_error(err))
+    reason = err.strerror or err        # str(err) would repeat the file's name, with its backslashes doubled
+    if not isinstance(err, PermissionError):
+        return _("Couldn't change the game's settings: {err}", err=reason)
+    path = os.path.join(folder, gameinstall.VMOPTIONS)
+    return _("Couldn't change the game's settings: {err}\n\nThe file is {file}. If it is read-only or another "
+             "program has it open, release it and try again.", err=reason, file=path)
+
+
+def unreadable_text() -> str:
+    return _("The game's settings file can't be read right now: another program may have it open, or it isn't a "
+             "plain text file. Close the other program and try again.")
+
+
 def close_then(pids: list[int], then: Callable[[list[int]], None], *, force: bool = False) -> None:
     """Close the games in pids on a worker (gameinstall.close_games: up to half a minute, and the
     window must not freeze meanwhile), then then(left) on the window's thread, left being the
-    games that wouldn't close. Force only ends requested PIDs still identified as games."""
+    games that wouldn't close. Only the pids still identified as games when the worker starts are
+    closed: the question that led here may have stayed open while a game closed and Windows gave
+    its pid to another program. If the closing itself fails, then(pids) is called all the same,
+    so the player is told the games are still open instead of nothing happening."""
     def work() -> None:
-        if force:
-            try:
-                live_games = set(running_pids())
-                targets = [pid for pid in pids if pid in live_games]
+        try:
+            live_games = set(running_pids())
+            targets = [pid for pid in pids if pid in live_games]
+            if force:       # a pid no longer identified as a game is reported, not assumed closed
                 left = [pid for pid in pids if pid not in live_games] + gameinstall.close_games(targets, force=True)
-            except OSError as e:
-                carry_on(e, "ending a game process")
-                left = pids
-        else:
-            left = gameinstall.close_games(pids)
+            else:
+                left = gameinstall.close_games(targets)
+        except Exception:        # a thread that dies here leaves the player's OK without any answer
+            logging.getLogger(__name__).exception("closing the games failed")
+            left = pids
         try:
             wx.CallAfter(then, left)
         except RuntimeError:            # the app is closing

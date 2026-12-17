@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**The agent installer: clearer refusals, safer closing, a real check of the agent file**
+
+- The agent installer is more careful with the game's options file: it says at once, with the file's name, when it is read-only or open elsewhere, shows the real state again after a refusal, leaves a UTF-16 file alone (and rewrites one a power cut filled with zeros), refuses a folder without mw.exe, keeps the game folder after Install then Cancel, clears old temporary files beside it, and an unreadable options file no longer stops Settings from opening.
+- Closing the games for a reinstall checks again which processes are games, answers even if the closing fails, and asks several games for their agent version at once.
+- Find the running game offers the game that already has the agent; the process list is no longer cut at 4096 entries or 1024-character paths.
+- The Sound Silencer says when the saved muted sounds can't be applied to a game; the build self-test now checks that the game agent is a real jar.
+
 **The agent line: no line to a missing file, the right games, and errors you can hear**
 
 - Install refuses to add the agent to Mist World's settings when the agent file is missing from Uncle Farmer's agent folder (the game's Java won't start with a line that points at nothing); the button is greyed out and, at start, Uncle Farmer offers to remove such a line instead of offering a reinstall that can only fail.

@@ -121,6 +121,16 @@ class GamesMixin(FrameParts):
                 if self.game_list.GetItemText(i, col) != text:
                     self.game_list.SetItem(i, col, text)
 
+    def sound_restore_failed(self, pid: int) -> None:
+        """The saved Sound Silencer list can't be applied to a game (called from the restore's worker)."""
+        who = next((name for game_pid, name, _where in self.games if game_pid == pid and name), "")
+        text = _("The saved muted sounds couldn't be applied to {game}: its sounds may still play. Open the Sound "
+                 "Silencer to try again.", game=settings.profile_display(who) if who else _("game {pid}", pid=pid))
+        try:
+            wx.CallAfter(self.say, text)
+        except RuntimeError:            # the app is closing
+            pass
+
     def refresh_games(self) -> None:
         if self.destroyed:
             return

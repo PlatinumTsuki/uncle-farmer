@@ -1921,6 +1921,12 @@ msgstr ""
 msgid "Couldn't change the game's settings: {err}"
 msgstr "No se pudieron cambiar los ajustes del juego: {err}"
 
+msgid ""
+"Couldn't change the game's settings: {err}\n"
+"\n"
+"The file is {file}. If it is read-only or another program has it open, release it and try again."
+msgstr ""
+
 msgid "Couldn't close it: {why}"
 msgstr "No se pudo cerrar: {why}"
 
@@ -5861,6 +5867,10 @@ msgstr "El mapa del juego dice: {about}"
 msgid "The game's own speech"
 msgstr "La voz del propio juego"
 
+msgid ""
+"The game's settings file can't be read right now: another program may have it open, or it isn't a plain text file. Close the other program and try again."
+msgstr ""
+
 msgid "The game's skill texts don't describe this one."
 msgstr "Los textos de habilidades del juego no describen esta."
 
@@ -5977,6 +5987,10 @@ msgstr "No se pudo guardar el informe en {path}: {error}"
 
 msgid "The room"
 msgstr "La sala"
+
+msgid ""
+"The saved muted sounds couldn't be applied to {game}: its sounds may still play. Open the Sound Silencer to try again."
+msgstr ""
 
 msgid "The saved sound list could not be read, so it is left as it is: {error}"
 msgstr ""

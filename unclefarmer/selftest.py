@@ -15,6 +15,7 @@ import json
 import os
 import sys
 import traceback
+import zipfile
 from collections.abc import Callable
 from typing import Any
 
@@ -88,7 +89,17 @@ def _help_texts() -> str:
 def _agent() -> str:
     if not os.path.isfile(paths.AGENT_JAR):
         raise RuntimeError("no game agent at %s" % paths.AGENT_JAR)
-    return "%d bytes" % os.path.getsize(paths.AGENT_JAR)
+    try:
+        with zipfile.ZipFile(paths.AGENT_JAR) as jar:
+            manifest = jar.read("META-INF/MANIFEST.MF").decode("utf-8", errors="replace")
+            if jar.testzip() is not None:
+                raise RuntimeError("the game agent jar has a damaged entry")
+            classes = sum(1 for name in jar.namelist() if name.endswith(".class"))
+    except (zipfile.BadZipFile, KeyError, OSError) as e:      # an empty or cut-short file is not a jar
+        raise RuntimeError("the game agent at %s isn't a usable jar: %s" % (paths.AGENT_JAR, e)) from e
+    if "Premain-Class:" not in manifest or not classes:
+        raise RuntimeError("the game agent jar has no Premain-Class or no classes (java can't load it)")
+    return "%d bytes, %d classes" % (os.path.getsize(paths.AGENT_JAR), classes)
 
 
 def checks() -> list[tuple[str, Callable[[], str], bool]]:

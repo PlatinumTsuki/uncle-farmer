@@ -181,3 +181,69 @@ def test_install_closes_only_the_games_of_the_folder_it_wrote_in(top: Any, calls
         assert "ended at once" in texts[0] and "(1 open)" in texts[0]
     finally:
         frame.Destroy()
+
+
+def test_install_then_cancel_keeps_the_game_folder_it_was_installed_in(top: Any, calls: Calls,
+                                                                       monkeypatch: pytest.MonkeyPatch) -> None:
+    saved: list[str] = []
+    monkeypatch.setattr(editing, "save_file", stand_in(editing.save_file, lambda parent, writer, s, **k: saved.append(s["game_folder"]) or True))
+    monkeypatch.setattr(gameinstall, "running_game_folder", stand_in(gameinstall.running_game_folder, lambda: ""))
+    frame = settings_window(top)
+    frame.s["game_folder"] = ""
+    try:
+        press(monkeypatch, "on_install")
+        frame.open_setup()
+        assert calls.installed == ["C:/Games/Mist World"]
+        assert frame.s["game_folder"] == "C:/Games/Mist World" and saved == ["C:/Games/Mist World"]
+    finally:
+        frame.Destroy()
+
+
+def test_install_then_remove_then_cancel_keeps_nothing(top: Any, calls: Calls, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(editing, "save_file", stand_in(editing.save_file, lambda *a, **k: pytest.fail("nothing to save")))
+    frame = settings_window(top)
+    frame.s["game_folder"] = ""
+    monkeypatch.setattr(gameinstall, "running_game_folder", stand_in(gameinstall.running_game_folder, lambda: ""))
+
+    def show(self: setup.SetupDialog) -> int:
+        self.folder.ChangeValue("C:/Games/Mist World")
+        self.on_install(as_kind(wx.CommandEvent, None))
+        self.on_remove(as_kind(wx.CommandEvent, None))
+        return wx.ID_CANCEL
+    monkeypatch.setattr(setup.SetupDialog, "ShowModal", show)
+    try:
+        frame.open_setup()
+        assert calls.installed == ["C:/Games/Mist World"] and calls.removed == ["C:/Games/Mist World"]
+        assert frame.s["game_folder"] == ""
+    finally:
+        frame.Destroy()
+
+
+def test_cancel_without_installing_changes_nothing(top: Any, calls: Calls, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(editing, "save_file", stand_in(editing.save_file, lambda *a, **k: pytest.fail("nothing to save")))
+    frame = settings_window(top)
+    frame.s["game_folder"] = "C:/Other"
+    try:
+        monkeypatch.setattr(setup.SetupDialog, "ShowModal", lambda self: wx.ID_CANCEL)
+        frame.open_setup()
+        assert frame.s["game_folder"] == "C:/Other"
+    finally:
+        frame.Destroy()
+
+
+def test_a_refused_install_names_the_file_and_the_state_is_shown_again(top: Any, calls: Calls,
+                                                                       monkeypatch: pytest.MonkeyPatch) -> None:
+    def refuse(folder: str) -> None:
+        raise PermissionError(13, "the file is read-only", folder)
+    monkeypatch.setattr(gameinstall, "install", stand_in(gameinstall.install, refuse))
+    shown: list[str] = []
+    real = setup.SetupDialog.refresh
+    monkeypatch.setattr(setup.SetupDialog, "refresh", lambda self: (shown.append("refresh"), real(self))[1])
+    frame = settings_window(top)
+    try:
+        press(monkeypatch, "on_install")
+        frame.open_setup()
+        assert len(calls.errors) == 1 and "mw.exe.vmoptions" in calls.errors[0]
+        assert shown[-1] == "refresh" and len(shown) >= 2          # at the window's making, and after the refusal
+    finally:
+        frame.Destroy()

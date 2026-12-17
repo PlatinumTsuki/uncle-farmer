@@ -13,6 +13,7 @@ game folder is a tmp_path, and running_game_folders' ctypes is replaced by a sma
 from __future__ import annotations
 
 import os
+import stat
 from types import SimpleNamespace
 
 import pytest
@@ -20,7 +21,7 @@ import pytest
 from unclefarmer import gameinstall, paths
 from pathlib import Path
 from conftest import Clock, stand_in
-from conftest import returning
+from conftest import failing, returning
 from collections.abc import Callable
 
 
@@ -264,7 +265,7 @@ def same(x: object) -> object:
     return x
 
 
-def new_buf(n: int) -> _Buf:
+def new_buf(n: int = 0) -> _Buf:
     return _Buf()
 
 
@@ -518,3 +519,197 @@ def test_a_game_is_asked_to_close_as_its_close_button_does(agent_link: type[_Age
 def test_a_game_that_cant_be_asked_to_close_says_so(agent_link: type[_Agent], replies: dict[str, str]) -> None:
     agent_link.replies = replies
     assert gameinstall._ask_to_close(7) is False
+
+
+# ------------------------------------------------------------------------------- the options file's shape
+def test_read_lines_cuts_only_at_real_line_ends(tmp_path: Path) -> None:
+    folder = game_folder(tmp_path, "-Dx=a\u2028b\u0085c\r\n-Xmx2g\r\n".encode())
+    _path, lines, _nl = gameinstall._read_lines(str(folder))
+    assert lines == ["-Dx=a\u2028b\u0085c", "-Xmx2g"]
+
+
+def test_a_utf16_options_file_is_left_alone(tmp_path: Path) -> None:
+    raw = "-Xmx2g\r\n".encode("utf-16")
+    folder = game_folder(tmp_path, raw)
+    assert gameinstall.status(str(folder)) == "unreadable"
+    with pytest.raises(OSError):
+        gameinstall.install(str(folder))
+    with pytest.raises(OSError):
+        gameinstall.uninstall(str(folder))
+    assert (folder / gameinstall.VMOPTIONS).read_bytes() == raw
+
+
+def test_an_unreadable_options_file_is_a_status_not_an_error(tmp_path: Path) -> None:
+    folder = tmp_path / "game"
+    (folder / "mw.exe").parent.mkdir(parents=True)
+    (folder / "mw.exe").write_bytes(b"MZ")
+    (folder / gameinstall.VMOPTIONS).mkdir()            # a folder where the file should be: open() is refused
+    assert gameinstall.status(str(folder)) == "unreadable"
+
+
+def test_install_refuses_a_folder_without_the_game(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    elsewhere = tmp_path / "cwd"
+    elsewhere.mkdir()
+    monkeypatch.chdir(elsewhere)
+    with pytest.raises(OSError):
+        gameinstall.install("")
+    with pytest.raises(OSError):
+        gameinstall.install(str(tmp_path / "nope"))
+    assert list(elsewhere.iterdir()) == []
+
+
+def test_a_read_only_options_file_is_refused_at_once_and_untouched(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    folder = game_folder(tmp_path, b"-Xmx2g\n")
+    path = folder / gameinstall.VMOPTIONS
+    path.chmod(stat.S_IREAD)                                  # the read-only attribute
+    monkeypatch.setattr(gameinstall.jsonio, "save_text", failing("written"))    # nothing is tried, nor retried
+    try:
+        for act in (gameinstall.install, gameinstall.uninstall):
+            with pytest.raises(PermissionError) as raised:
+                act(str(folder))
+            assert raised.value.filename == str(path)
+    finally:
+        path.chmod(stat.S_IREAD | stat.S_IWRITE)
+    assert path.read_bytes() == b"-Xmx2g\n"
+    assert not (folder / (gameinstall.VMOPTIONS + ".bak-unclefarmer")).exists()
+
+
+def test_install_makes_the_run_folder_before_it_writes_the_line(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    folder = game_folder(tmp_path, b"-Xmx2g\n")
+
+    real = os.makedirs
+
+    def refuse(path: str, exist_ok: bool = False) -> None:
+        if os.path.abspath(path) == os.path.abspath(paths.AGENT_RUN):       # only the run folder: saving the options makes its own
+            raise PermissionError(13, "denied", path)
+        real(path, exist_ok=exist_ok)
+    monkeypatch.setattr(gameinstall.os, "makedirs", refuse)
+    with pytest.raises(OSError):
+        gameinstall.install(str(folder))
+    assert (folder / gameinstall.VMOPTIONS).read_bytes() == b"-Xmx2g\n"        # the game is as it was
+
+
+def test_an_options_file_a_power_cut_filled_with_zeros_is_written_afresh(tmp_path: Path) -> None:
+    folder = game_folder(tmp_path, b"\x00" * 40)
+    assert gameinstall.status(str(folder)) == "missing"
+    gameinstall.install(str(folder))
+    assert gameinstall.status(str(folder)) == "installed"
+    assert (folder / gameinstall.VMOPTIONS).read_bytes() == (gameinstall.agent_line() + "\r\n").encode()
+
+
+def test_old_temporary_files_beside_the_options_are_cleared_and_new_ones_kept(tmp_path: Path) -> None:
+    folder = game_folder(tmp_path, b"-Xmx2g\n")
+    old = [folder / (gameinstall.VMOPTIONS + ".k3j2h.tmp"), folder / (gameinstall.VMOPTIONS + ".bak-unclefarmer.x9.tmp")]
+    new = folder / (gameinstall.VMOPTIONS + ".fresh.tmp")
+    other = folder / "notes.k3j2h.tmp"
+    for file in (*old, new, other):
+        file.write_bytes(b"x")
+    long_ago = os.path.getmtime(str(new)) - 2 * gameinstall.STALE_TEMP
+    for file in (*old, other):
+        os.utime(str(file), (long_ago, long_ago))
+    gameinstall.install(str(folder))
+    assert [file.exists() for file in old] == [False, False]
+    assert new.exists() and other.exists()
+
+
+# ------------------------------------------------------------------------------- the running game offered
+def test_the_running_game_offered_is_the_one_with_the_agent(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(gameinstall, "running_game_folders", returning(["C:/A", "C:/B"]))
+    monkeypatch.setattr(gameinstall, "status", stand_in(gameinstall.status, lambda folder: "installed" if folder == "C:/B" else "missing"))
+    assert gameinstall.running_game_folder() == "C:/B"
+    monkeypatch.setattr(gameinstall, "status", returning("missing"))
+    assert gameinstall.running_game_folder() == "C:/A"
+    monkeypatch.setattr(gameinstall, "running_game_folders", returning([]))
+    assert gameinstall.running_game_folder() == ""
+
+
+# ------------------------------------------------------------------------------- the process list
+class _Sized:
+    """An array that remembers its room, for the fake EnumProcesses to honour."""
+
+    def __init__(self, n: int) -> None:
+        self.n = n
+        self.a = [0] * n
+
+    def __setitem__(self, i: int, v: int) -> None:
+        self.a[i] = v
+
+    def __getitem__(self, i: slice) -> list[int]:
+        return self.a[i]
+
+
+class _Sizing:
+    def __init__(self, n: int) -> None:
+        self.n = n
+
+    def __call__(self) -> _Sized:
+        return _Sized(self.n)
+
+
+class _Room:
+    def __init__(self, value: int = 0) -> None:
+        self.value = value
+
+
+class _RoomFactory:
+    def __call__(self, value: int = 0) -> _Room:
+        return _Room(value)
+
+    def __mul__(self, n: int) -> _Sizing:
+        return _Sizing(n)
+
+
+@pytest.mark.parametrize("processes, folder_name", [(5000, "G"), (50, "G" * 1500), (5000, "G" * 1500)])
+def test_a_long_process_list_and_a_long_image_path_are_not_cut(monkeypatch: pytest.MonkeyPatch, processes: int,
+                                                               folder_name: str) -> None:
+    long_dir = os.path.join("C:", folder_name, "Mist World")
+    mw = os.path.join(long_dir, "mw.exe")
+    pids = list(range(10, 10 + processes))
+    game = pids[-1]                                 # past the 4096th process, when there are that many
+
+    class Psapi:
+        def EnumProcesses(self, arr: _Sized, size: int, got: _Room) -> int:
+            fit = min(len(pids), size // 4)         # what the real call does: the list stops at the room given
+            for i in range(fit):
+                arr[i] = pids[i]
+            got.value = fit * 4
+            return 1
+
+    class Kernel:
+        def OpenProcess(self, access: int, inherit: bool, pid: int) -> int:
+            return pid
+
+        def QueryFullProcessImageNameW(self, h: int, flags: int, buf: _Buf, size: _Room) -> int:
+            if h != game or size.value < len(mw) + 1:       # a buffer too small makes the call fail
+                return 0
+            buf.value = mw
+            return 1
+
+        def CloseHandle(self, h: int) -> None:
+            pass
+
+    def sizeof(thing: object) -> int:
+        return thing.n * 4 if isinstance(thing, _Sized) else 4
+
+    ct = SimpleNamespace(windll=SimpleNamespace(psapi=Psapi(), kernel32=Kernel()), byref=same, sizeof=sizeof,
+                         create_unicode_buffer=new_buf)
+    monkeypatch.setattr(gameinstall, "ctypes", ct)
+    monkeypatch.setattr(gameinstall, "wt", SimpleNamespace(DWORD=_RoomFactory()))
+    assert gameinstall.running_games() == [(game, long_dir)]
+
+
+def test_games_are_asked_for_their_version_together(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A game that answers badly takes seconds: asked one after another they add up on the window's thread."""
+    import threading
+    from unclefarmer import link
+    folder = os.path.join("C:", "MW")
+    games = [1, 2, 3]
+    monkeypatch.setattr(gameinstall, "running_games", returning([(pid, folder) for pid in games]))
+    monkeypatch.setattr(link, "agents", returning([(17310 + pid, pid, "s") for pid in games]))
+    together = threading.Barrier(len(games), timeout=5)
+
+    def version(pid: int) -> int:
+        together.wait()             # only passes when every game is being asked at the same moment
+        return gameinstall.AGENT_VERSION if pid != 2 else 40
+    monkeypatch.setattr(gameinstall, "_agent_version", stand_in(gameinstall._agent_version, version))
+    assert gameinstall.stale_games() == [(2, 40)]

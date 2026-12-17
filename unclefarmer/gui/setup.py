@@ -26,6 +26,7 @@ class SetupDialog(Dialog):
         super().__init__(parent, title=_("Settings"), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.s = app_settings
         self.bots_running = bots_running        # asked when Install or Remove is pressed: runs start and end meanwhile
+        self.installed_folder = ""              # the folder Install put the agent in: Cancel doesn't undo that
         root = wx.BoxSizer(wx.VERTICAL)
         nb = tabs(self)
         self.game_page(nb)
@@ -203,6 +204,7 @@ class SetupDialog(Dialog):
             "missing": _("Not installed. Press Install, then restart the game."),
             "installed": _("Installed. If the game was running when you installed it, restart the game."),
             "other": _("An older Uncle Farmer agent is installed. Press Install to update it."),
+            "unreadable": agentfix.unreadable_text(),
         }.get(st, _("Mist World isn't in this folder. Choose the folder that has mw.exe."))
         if not os.path.exists(paths.AGENT_JAR):
             text += " " + _("The agent file is missing from Uncle Farmer's agent folder.")
@@ -217,9 +219,9 @@ class SetupDialog(Dialog):
                 self.folder.SetValue(d.GetPath())
 
     def on_find(self, _evt: wx.Event | None, quiet: bool = False) -> None:
-        found = gameinstall.running_game_folders()
+        found = gameinstall.running_game_folder()
         if found:
-            self.folder.SetValue(found[0])
+            self.folder.SetValue(found)
         elif not quiet:
             info(self, _("Mist World isn't running. Start it, or use Browse."))
 
@@ -238,10 +240,12 @@ class SetupDialog(Dialog):
         try:
             gameinstall.install(folder)
         except OSError as e:
-            error(self, _("Couldn't change the game's settings: {err}", err=agentfix.install_error(e)))
+            error(self, agentfix.settings_error(e, folder))
+            self.refresh()          # the file may have changed before the failure
             return
+        self.installed_folder = folder
         self.refresh()
-        games = agentfix.running_pids(folder)       # the games of this folder: another copy of the game keeps running
+        games = agentfix.running_pids(folder)      # the games of this folder: another copy of the game keeps running
         if not games:
             info(self, _("Installed. Start Mist World: it loads the agent as it starts."))
             return
@@ -265,11 +269,15 @@ class SetupDialog(Dialog):
             return
         if not ask(self, _("Remove the agent from the game? The bot won't work until you install it again.")):
             return
+        folder = self.folder.GetValue().strip()
         try:
-            gameinstall.uninstall(self.folder.GetValue().strip())
+            gameinstall.uninstall(folder)
         except OSError as e:
-            error(self, _("Couldn't change the game's settings: {err}", err=e))
+            error(self, agentfix.settings_error(e, folder))
+            self.refresh()
             return
+        if folder == self.installed_folder:
+            self.installed_folder = ""          # nothing is left there for Cancel to keep
         self.refresh()
         info(self, _("The agent is removed from the game's settings. This is done now: Cancel doesn't bring it back."))
 
