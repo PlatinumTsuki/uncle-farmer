@@ -30,9 +30,12 @@ def invite_in(texts: Sequence[str | None]) -> tuple[str, str] | None:
     return None
 
 
+ACCEPT = r"^\s*yes\s*$"      # the only pattern bot.choose answers an invitation with
+
+
 def accept_invite(bot: Bot) -> bool:
     """Answer the open invite with yes."""
-    return bot.choose(r"^\s*yes\s*$") is not None
+    return bot.choose(ACCEPT) is not None
 
 
 def _menu(bot: Bot, steps: Sequence[str], close: bool = True) -> int | None:

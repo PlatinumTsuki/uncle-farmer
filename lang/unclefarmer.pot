@@ -6690,11 +6690,17 @@ msgstr ""
 msgid "a talent reset costs {cost} arnebia, there is {have} - nothing changed"
 msgstr ""
 
+msgid "a team invite came up over the menu - declined, nothing chosen"
+msgstr ""
+
 msgid "a text box is open in the game"
 msgstr ""
 
 msgid ""
 "a text box is open in the game (chat?) - the game ignores keys until you close it with Escape"
+msgstr ""
+
+msgid "a window stayed open after {n} presses of the close key"
 msgstr ""
 
 msgid ""
@@ -9862,6 +9868,10 @@ msgstr ""
 msgid "the Shard Market's list didn't open again - bought {n} {shard}"
 msgstr ""
 
+msgid ""
+"the Shard Market's sale of {item} wasn't confirmed - the other {n} aren't tried now, the bag check will say what went"
+msgstr ""
+
 msgid "the Soul Storehouse didn't list a piece to put in - kept in the bag"
 msgstr ""
 
@@ -11882,6 +11892,9 @@ msgid "{npc} offers no exchange"
 msgstr ""
 
 msgid "{npc} offers no hunting bounty"
+msgstr ""
+
+msgid "{npc} took no order for {item} - trying the next nearest shop"
 msgstr ""
 
 msgid "{npc} was {far}; menu open: {menu}"

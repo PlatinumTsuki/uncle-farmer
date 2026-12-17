@@ -6999,6 +6999,9 @@ msgstr "é preciso dar um nome à inscrição"
 msgid "a talent reset costs {cost} arnebia, there is {have} - nothing changed"
 msgstr "um reset de talentos custa {cost} arnebia, há {have} - nada mudou"
 
+msgid "a team invite came up over the menu - declined, nothing chosen"
+msgstr ""
+
 msgid "a text box is open in the game"
 msgstr "há uma caixa de texto aberta no jogo"
 
@@ -7006,6 +7009,9 @@ msgid ""
 "a text box is open in the game (chat?) - the game ignores keys until you close it with Escape"
 msgstr ""
 "há uma caixa de texto aberta no jogo (chat?) — o jogo ignora as teclas até você fechá-la com Esc"
+
+msgid "a window stayed open after {n} presses of the close key"
+msgstr ""
 
 msgid ""
 "a {tool} was used after all ({n} left: a late answer, or a repair by hand) - the gear counts as repaired, no other toolbox spent"
@@ -10332,6 +10338,10 @@ msgid "the Shard Market's list didn't open again - bought {n} {shard}"
 msgstr ""
 "a lista do Mercado de Fragmentos não abriu novamente — comprou {n} {shard}"
 
+msgid ""
+"the Shard Market's sale of {item} wasn't confirmed - the other {n} aren't tried now, the bag check will say what went"
+msgstr ""
+
 msgid "the Soul Storehouse didn't list a piece to put in - kept in the bag"
 msgstr "o Soul Storehouse não listou um item a guardar - mantido na bolsa"
 
@@ -12463,6 +12473,9 @@ msgstr "{npc} não oferece a troca"
 
 msgid "{npc} offers no hunting bounty"
 msgstr "{npc} não oferece recompensa de caça"
+
+msgid "{npc} took no order for {item} - trying the next nearest shop"
+msgstr ""
 
 msgid "{npc} was {far}; menu open: {menu}"
 msgstr "{npc} estava {far}; menu aberto: {menu}"

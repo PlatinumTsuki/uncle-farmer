@@ -7078,6 +7078,10 @@ msgid "a talent reset costs {cost} arnebia, there is {have} - nothing changed"
 msgstr ""
 "un reset des talents coûte {cost} arnebia, il y en a {have} - rien n'a changé"
 
+msgid "a team invite came up over the menu - declined, nothing chosen"
+msgstr ""
+"une invitation d'équipe est apparue sur le menu : refusée, rien n'a été choisi"
+
 msgid "a text box is open in the game"
 msgstr "une zone de saisie est ouverte dans le jeu"
 
@@ -7085,6 +7089,10 @@ msgid ""
 "a text box is open in the game (chat?) - the game ignores keys until you close it with Escape"
 msgstr ""
 "une zone de texte est ouverte dans le jeu (chat ?) - le jeu ignore les touches jusqu'à sa fermeture par Échap"
+
+msgid "a window stayed open after {n} presses of the close key"
+msgstr ""
+"une fenêtre est restée ouverte après {n} appuis sur la touche de fermeture"
 
 msgid ""
 "a {tool} was used after all ({n} left: a late answer, or a repair by hand) - the gear counts as repaired, no other toolbox spent"
@@ -10445,6 +10453,11 @@ msgstr ""
 msgid "the Shard Market's list didn't open again - bought {n} {shard}"
 msgstr "la liste du Shard Market ne s'est pas rouverte : {n} {shard} achetés"
 
+msgid ""
+"the Shard Market's sale of {item} wasn't confirmed - the other {n} aren't tried now, the bag check will say what went"
+msgstr ""
+"la vente de {item} au Shard Market n'a pas été confirmée : les {n} autres ne sont pas tentés maintenant, la vérification du sac dira ce qui est parti"
+
 msgid "the Soul Storehouse didn't list a piece to put in - kept in the bag"
 msgstr "le Soul Storehouse n'a pas listé un objet à ranger - gardé dans le sac"
 
@@ -12609,6 +12622,10 @@ msgstr "{npc} ne propose aucun échange"
 
 msgid "{npc} offers no hunting bounty"
 msgstr "{npc} ne propose aucune prime de chasse"
+
+msgid "{npc} took no order for {item} - trying the next nearest shop"
+msgstr ""
+"{npc} n'a pris aucune commande de {item} : essai de la boutique suivante la plus proche"
 
 msgid "{npc} was {far}; menu open: {menu}"
 msgstr "{npc} était {far} ; menu ouvert : {menu}"

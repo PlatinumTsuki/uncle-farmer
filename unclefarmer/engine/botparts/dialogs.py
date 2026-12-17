@@ -18,6 +18,7 @@ from ...link import GameLink
 from .parts import as_bot, Parts
 
 
+CLOSE_PRESSES = 6     # presses of the close key close_dialogs gives an open window
 MENU_WAIT = 1.0       # seconds a menu is given before a choice, with the profile's menu_keys_retry
 
 
@@ -146,12 +147,19 @@ class DialogsMixin(Parts):
             self.sleep(0.025)
         return self.dialog()
 
-    def close_dialogs(self) -> None:
-        for _i in range(6):
+    def close_dialogs(self) -> bool:
+        """Escape until no dialog is open: six presses at most. False (and a line in the log) when
+        one is still there - the respawn menu, which Escape doesn't close, or a window that comes
+        back. Callers that went on regardless can ask."""
+        for _i in range(CLOSE_PRESSES):
             if self.dialog()["open"] == 0:
-                return
+                return True
             self.key(self.p.get("esc_key", "esc"))
             self.sleep(0.3)
+        if self.dialog()["open"] == 0:
+            return True
+        self.log(_("a window stayed open after {n} presses of the close key", n=CLOSE_PRESSES))
+        return False
 
     def find_in_row(self, top: dict[str, Any] | None, row: str, pattern: str) -> tuple[int, int] | None:
         """The entry matching pattern in the row whose first entry matches row (a member list: one
@@ -194,9 +202,15 @@ class DialogsMixin(Parts):
         if not top:
             return None
         self.note_dialog(d, "choosing /%s/" % pattern if row is None else "choosing /%s/ in /%s/" % (pattern, row))
+        if pattern != team.ACCEPT and team.invite_in([t for r_ in top["rows"] for e_ in r_ if e_ for t in self.entry_texts(e_)]):
+            # a stranger's invitation came up over the menu: "yes" in it is not the "yes" the caller
+            # means (a confirmation of its own). Declined, as clear_popups does; the caller sees no entry.
+            self.log(_("a team invite came up over the menu - declined, nothing chosen"), speak=True)
+            self.close_dialogs()
+            return None
         where = self.find_entry(top, pattern) if row is None else self.find_in_row(top, row, pattern)
         if where is None:
-            self.log(_("the menu has no entry like \"{want}\"", want=pattern), speak=True)
+            self.log(_("the menu has no entry like \"{want}\"", want=menus.readable(pattern)), speak=True)
             self.close_dialogs()
             return None
         r, c = where
@@ -256,7 +270,10 @@ class DialogsMixin(Parts):
             before = top["row"]
             self.key(key)
             self.sleep(0.12)
-            top = self.dialog().get("top") or top
+            gone = self.dialog().get("top")
+            if not gone:
+                return None        # the menu closed on its own: no more presses, they would walk the character
+            top = gone
             moved = (top["row"] - before) % rows
             went = 1 if moved == 1 else -1 if moved == rows - 1 else 0
             if went == way or (rows == 2 and moved == 1):
@@ -276,7 +293,10 @@ class DialogsMixin(Parts):
             before = top["col"]
             self.key(key)
             self.sleep(0.12)
-            top = self.dialog().get("top") or top
+            gone = self.dialog().get("top")
+            if not gone:
+                return None        # as above
+            top = gone
             if abs(top["col"] - c) > abs(before - c) and flips == 0:
                 key, flips = (mk["right"] if key == mk["left"] else mk["left"]), 1
         return top if top["row"] == r and top["col"] == c else None

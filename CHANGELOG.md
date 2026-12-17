@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+**Menus and shops: smaller fixes**
+
+- A menu that closes while the bot walks its cursor to an entry stops the key presses instead of pressing on, and
+  a team invite that comes up over a menu is declined instead of being answered with the menu's own "yes".
+- The "no menu entry like ..." message (and a script's `choose` failure) says the entry's words, not the
+  pattern's backslashes and brackets, and closing dialogs now reports in the log when one stays open.
+- A Shard Market plan the agent may have half sent is settled by the bag instead of being sold again from the
+  start, and an unconfirmed sale says that the rest of the shards isn't tried yet.
+- A shop whose quantity box took no order is followed by the next nearest shop when nothing arrived in the bag.
+- The NPC survey: a broken or Notepad-saved (byte order mark) survey file no longer stops the whole survey (a
+  broken one is kept as .corrupt and the map begun again), the game's text lists are read again once the game
+  folder is known, and repeated entries of the same text are opened once.
+
 **Menus and transactions: counts you can trust**
 
 - A sale, a purchase, a storehouse deposit or a chest no longer counts the wrong thing when the game answers a bag

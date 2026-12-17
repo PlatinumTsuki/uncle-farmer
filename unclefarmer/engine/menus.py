@@ -110,6 +110,73 @@ def find(b: Bot, layout: str, name: str | None = None, item_id: int | None = Non
         b.sleep(MENU_POLL)
 
 
+def readable(pattern: str) -> str:
+    """The words of a menu pattern, for a message that is read aloud: what the screen reader would
+    say of `Large\\ Red\\ Potion(\\s*\\((restricted|locked)\\))*\\s*($|[|;,])` is every backslash and
+    bracket. The literal runs are kept ("Large Red Potion"), the optional groups and the classes
+    ("\\s", "[;|]") left out. Words are joined with "or" only where the pattern has a "|" between
+    them ("yes or no"), with a space otherwise ("Level 3 Ruby Shard"). The pattern itself when no
+    word is left in it."""
+    words: list[tuple[str, str]] = []    # (what comes before it, the word)
+    word: list[str] = []
+    marks: list[int] = []                # where each open group began in `words`
+    either = False                       # a "|" was seen since the last word
+    i, n = 0, len(pattern)
+
+    def end_word() -> None:
+        nonlocal either
+        text = "".join(word).strip()
+        word.clear()
+        if any(ch.isalnum() for ch in text):
+            words.append((" or " if either and words else " ", text))
+            either = False
+
+    while i < n:
+        c = pattern[i]
+        if c == "\\" and i + 1 < n:
+            if pattern[i + 1].isalnum():       # \s \d \b: not a letter of the text
+                end_word()
+            else:
+                word.append(pattern[i + 1])    # an escaped space or dot: itself
+            i += 2
+            continue
+        if c == "[":                           # a class: skipped whole
+            end_word()
+            i += 1
+            while i < n and pattern[i] != "]":
+                i += 2 if pattern[i] == "\\" else 1
+            i += 1
+            continue
+        if c == "{":
+            end_word()
+            i = pattern.find("}", i) + 1 or n
+            continue
+        if c == "(":
+            end_word()
+            marks.append(len(words))
+            i += 1
+            if pattern.startswith("?", i):     # (?:...) (?i) and look-arounds: the flags aren't text
+                while i < n and pattern[i] not in ":)":
+                    i += 1
+                i += pattern.startswith(":", i)
+            continue
+        if c in ")|^$*+?.":
+            end_word()
+            either = either or c == "|"
+            if c == ")" and marks:
+                start = marks.pop()
+                if pattern[i + 1:i + 2] in ("*", "?") or pattern.startswith("{0", i + 1):
+                    del words[start:]          # an optional group (the "(restricted)" mark)
+                    either = False
+            i += 1
+            continue
+        word.append(c)
+        i += 1
+    end_word()
+    said = "".join(sep + text for sep, text in words).strip()
+    return said[:90] or pattern
+
+
 def why_not(b: Bot, layout: str) -> str:
     """Why the open menu can't be used by index, for the log."""
     m = read(b)
@@ -142,6 +209,7 @@ def item_id(b: Bot, layout: str, name: str) -> int | None:
 
 
 SOLD, UNSURE, NOT_SOLD = "sold", "unsure", "not sold"
+SENT, NOT_SENT = "sent", "not sent"       # shard_sell_direct_all (UNSURE too: the plan may be half sent)
 
 
 def shard_sell(b: Bot, item_id: int, count: int) -> str:
@@ -159,12 +227,20 @@ def shard_sell(b: Bot, item_id: int, count: int) -> str:
     return NOT_SOLD
 
 
-def shard_sell_direct_all(b: Bot, sales: list[tuple[int, int]]) -> bool:
-    """Queue one verified Shard Market plan through the direct-sale command."""
+def shard_sell_direct_all(b: Bot, sales: list[tuple[int, int]]) -> str:
+    """Queue one verified Shard Market plan through the direct-sale command. SENT: every sale of the
+    plan went out. NOT_SENT: the agent refused before sending any (or there is no such command).
+    UNSURE: any other answer - the agent sends the plan's packets one by one and stops at the
+    first that fails, so the first ones may have gone: only the bag can tell."""
     if not sales or int(getattr(b, "agent_version", 0) or 0) < SHARD_DIRECT_AGENT:
-        return False
+        return NOT_SENT
     words = " ".join("%d %d" % pair for pair in sales)
-    return b.a.send("sharddirectall " + words).startswith("sent all ")
+    answer = b.a.send("sharddirectall " + words)
+    if answer.startswith("sent all "):
+        return SENT
+    if answer.startswith(("refused:", "unknown command")) or "connection wasn't found" in answer:
+        return NOT_SENT
+    return UNSURE
 
 
 def market_item_ids(b: Bot, names: list[str]) -> list[int] | None:

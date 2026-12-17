@@ -7017,6 +7017,9 @@ msgid "a talent reset costs {cost} arnebia, there is {have} - nothing changed"
 msgstr ""
 "talent reset ki qeemat {cost} arnebia hai, paas {have} hain - kuch nahin badla"
 
+msgid "a team invite came up over the menu - declined, nothing chosen"
+msgstr "menu ke upar team invite aa gayi - mana kar di, kuch select nahi kiya"
+
 msgid "a text box is open in the game"
 msgstr "game mein ek text box khula hai"
 
@@ -7024,6 +7027,9 @@ msgid ""
 "a text box is open in the game (chat?) - the game ignores keys until you close it with Escape"
 msgstr ""
 "game mein ek text box khula hai (chat?) - jab tak aap Escape se band nahi karte game keys ignore karta hai"
+
+msgid "a window stayed open after {n} presses of the close key"
+msgstr "ek window {n} baar close key dabane ke baad bhi khuli rahi"
 
 msgid ""
 "a {tool} was used after all ({n} left: a late answer, or a repair by hand) - the gear counts as repaired, no other toolbox spent"
@@ -10373,6 +10379,11 @@ msgstr ""
 msgid "the Shard Market's list didn't open again - bought {n} {shard}"
 msgstr "Shard Market ki list dobara nahi khuli - {n} {shard} kharide"
 
+msgid ""
+"the Shard Market's sale of {item} wasn't confirmed - the other {n} aren't tried now, the bag check will say what went"
+msgstr ""
+"Shard Market mein {item} ki sale confirm nahi hui - baqi {n} abhi try nahi kiye, bag check batayega kya gaya"
+
 msgid "the Soul Storehouse didn't list a piece to put in - kept in the bag"
 msgstr "Soul Storehouse ne rakhne wali cheez nahi dikhayi - baste mein rakhi"
 
@@ -12525,6 +12536,10 @@ msgstr "{npc} exchange nahi deta"
 
 msgid "{npc} offers no hunting bounty"
 msgstr "{npc} hunting bounty nahi deta"
+
+msgid "{npc} took no order for {item} - trying the next nearest shop"
+msgstr ""
+"{npc} ne {item} ka order nahi liya - agli qareeb tareen shop try kar raha hoon"
 
 msgid "{npc} was {far}; menu open: {menu}"
 msgstr "{npc} {far} tha; khula menu: {menu}"

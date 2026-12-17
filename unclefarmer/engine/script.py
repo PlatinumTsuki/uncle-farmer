@@ -120,8 +120,8 @@ from ..settings import LEVEL_KEEP_MOST
 from ..link import AgentError
 from ..clock import CLOCK, Clock, clock_for
 from ..i18n import N_, _
-from . import (activities, bosses, chores, constructionscan, dungeon, follow, keyboard, market, restarts, resume, survey,
-               transfer, teamlead, town, xpcard)
+from . import (activities, bosses, chores, constructionscan, dungeon, follow, keyboard, market, menus, restarts, resume,
+               survey, transfer, teamlead, town, xpcard)
 from .bot import Bot, Respawned, Stopped
 from .botparts.base import GameLost, WrongCharacter
 from collections.abc import Callable, Mapping
@@ -1593,7 +1593,7 @@ class Runner:
 
     def _do_choose(self, node: Node, b: Bot, o: dict[str, Any]):
         if b.choose(o["pattern"]) is None:
-            raise Stopped(_("no menu entry like \"{want}\"", want=o["pattern"]))
+            raise Stopped(_("no menu entry like \"{want}\"", want=menus.readable(o["pattern"])))
 
     def _do_walk(self, node: Node, b: Bot, o: dict[str, Any]):
         b.walk_to(o["cell"])

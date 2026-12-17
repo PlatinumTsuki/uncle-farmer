@@ -700,6 +700,7 @@ def shops_for(item: str) -> list[Npc]:
 
 
 LISTED, MISSING, STUCK = "listed", "missing", "stuck"
+UNCONFIRMED = "unconfirmed"     # _order: the item was chosen but the game didn't take the number
 
 
 def _buy_menu(b: Bot, item: str) -> str:
@@ -760,13 +761,14 @@ def _not_on_menu(b: Bot, shop: Npc, item: str) -> None:
 
 
 def _order(b: Bot, shop: Npc, item: str, n: int) -> str:
-    """With the shop's menu open: order n of item. LISTED when ordered; STUCK (its menu didn't
-    open its list) or MISSING (noted, _not_on_menu) when the next shop is to be tried."""
+    """With the shop's menu open: order n of item. LISTED when ordered; UNCONFIRMED when the game
+    didn't take the number (the bag says whether anything came: buy() waits for it, and only a
+    shop that gave nothing is followed by the next); STUCK (its menu didn't open its list) or
+    MISSING (noted, _not_on_menu) when the next shop is to be tried."""
     # a potion seller's verified list: the item by its index, no walk down the list
     if menus.pick(b, menus.POTION_SHOP, name=item) is not None:
         note_shop(shop, item, True)
-        type_number(b, n)
-        return LISTED
+        return LISTED if type_number(b, n) else UNCONFIRMED
     found = _buy_menu(b, item)
     if found == STUCK:
         b.log(_("{npc}'s menu didn't open its list - trying the next nearest shop", npc=shop[1]))
@@ -775,8 +777,7 @@ def _order(b: Bot, shop: Npc, item: str, n: int) -> str:
         _not_on_menu(b, shop, item)
         return MISSING
     note_shop(shop, item, True)
-    pick(b, item_pattern(item), n)
-    return LISTED
+    return LISTED if pick(b, item_pattern(item), n) else UNCONFIRMED
 
 
 def buy(b: Bot, item: str, n: int, *, stock: int | None = None) -> int:
@@ -823,13 +824,18 @@ def buy(b: Bot, item: str, n: int, *, stock: int | None = None) -> int:
             found = _order(b, target, item, n)
             if found == STUCK:
                 silent.append(target)       # like a shop that didn't answer: not noted, the next one
-            if found != LISTED:
+            if found not in (LISTED, UNCONFIRMED):
                 continue
         finally:
             b.close_dialogs()
         transaction.expect(item, n)                     # the bag catches up a moment later
         after = transaction.settle(b)
         got = transaction.gained(after, item)
+        if found == UNCONFIRMED and got <= 0 and not transaction.unread:
+            # the number didn't go in and nothing arrived: this shop took no order, the next may
+            b.log(_("{npc} took no order for {item} - trying the next nearest shop", npc=target[1], item=item))
+            silent.append(target)
+            continue
         b.log(_("bought {n} {item}", n=got, item=item))
         stats.moved(b, "bought", item, got)
         return got
@@ -1415,6 +1421,9 @@ def shard_trade(b: Bot, name: str, action: str, n: int,
                 continue
             if sold == menus.UNSURE:
                 done += step          # the bag check afterwards says what really went
+                if done < n:          # ... and nothing more is tried before it has: said, not silent
+                    b.log(_("the Shard Market's sale of {item} wasn't confirmed - the other {n} aren't tried "
+                            "now, the bag check will say what went", item=name, n=n - done), speak=True)
                 break
         # Each choice is direct (the agent verifies the fixed market's item id and row), so do
         # not pause after it.  The next direct choice waits for the game's real next menu instead.
@@ -1437,14 +1446,15 @@ def shard_trade(b: Bot, name: str, action: str, n: int,
     return done
 
 
-def _sell_shard_batch(b: Bot, todo: list[tuple[str, int]], open_market: Callable[[str], bool]) -> bool:
-    """Hand one verified plan to the agent in a single command. True when it was sent - not proof
-    that the server sold it all: the caller reads the bag afterwards and sells only what is left."""
+def _sell_shard_batch(b: Bot, todo: list[tuple[str, int]], open_market: Callable[[str], bool]) -> str:
+    """Hand one verified plan to the agent in a single command (menus.SENT, NOT_SENT, or UNSURE
+    when the sending stopped part way). Sent is not proof that the server sold it all: the caller
+    reads the bag afterwards and sells only what is left."""
     if not open_market(todo[0][0]):
-        return False
+        return menus.NOT_SENT
     ids = menus.market_item_ids(b, [name for name, _n in todo])
     if ids is None:
-        return False
+        return menus.NOT_SENT
     plan = [(item_id, min(remaining, TRADE_MOST))
             for item_id, (_name, count) in zip(ids, todo)
             for remaining in range(count, 0, -TRADE_MOST)]
@@ -1526,7 +1536,7 @@ def sell_shards(b: Bot, names: Iterable[str], at_most: dict[str, int] | None = N
     # A whole market plan in one agent command is fastest. The bag then says what really went,
     # and only that which is still unsold goes the step-by-step way.
     left = todo
-    if _sell_shard_batch(b, todo, open_market):
+    if _sell_shard_batch(b, todo, open_market) != menus.NOT_SENT:      # (UNSURE: the bag says how far it got)
         for name, n in todo:
             transaction.expect(name, -n)
         left = _left_to_sell(todo, transaction.before, transaction.settle(b))
