@@ -18,13 +18,12 @@ same-kind buffs replace each other; repeated control of one type makes the targe
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from typing import Any, TYPE_CHECKING
+from typing import Any, TYPE_CHECKING, cast
 import functools
 import math
-import os
 import re
 
-from .. import applog, atlas, gamekeys, jsonio as json, paths, sounds
+from .. import applog, atlas, datafile, gamekeys, jsonio as json, sounds
 from ..link import AgentError
 from ..clock import clock_for
 from ..i18n import _
@@ -252,13 +251,9 @@ def knowledge() -> dict[str, list[Skill]]:
     """{class: [its skills]}, from data/skills.json."""
     global _know
     if _know is None:
-        know: dict[str, list[Skill]]
-        try:
-            with open(os.path.join(paths.DATA, "skills.json"), encoding="utf-8") as f:
-                know = json.load(f)["classes"]
-        except (OSError, ValueError, KeyError):
-            know = {}
-        _know = know
+        got: dict[str, Any] = datafile.read_or("skills.json", dict, {})
+        know: object = got.get("classes")
+        _know = cast("dict[str, list[Skill]]", know) if json.is_object(know) else {}
     return _know
 
 
@@ -273,12 +268,13 @@ def talent_texts() -> dict[str, str]:
     """{talent name: its text} for every class, from data/skills.json."""
     global _talents
     if _talents is None:
-        texts: dict[str, str]
+        got: dict[str, Any] = datafile.read_or("skills.json", dict, {})
+        talents: object = got.get("talents")
+        texts: dict[str, str] = {}
         try:
-            with open(os.path.join(paths.DATA, "skills.json"), encoding="utf-8") as f:
-                talents: dict[str, list[dict[str, Any]]] = json.load(f)["talents"]
-            texts = {t["name"]: t.get("text", "") for rows in talents.values() for t in rows}
-        except (OSError, ValueError, KeyError):
+            if json.is_object(talents):
+                texts = {t["name"]: t.get("text", "") for rows in talents.values() for t in rows}
+        except (TypeError, KeyError, AttributeError):
             texts = {}
         _talents = texts
     return _talents

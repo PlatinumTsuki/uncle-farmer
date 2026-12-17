@@ -575,6 +575,7 @@ def _prep_end_at(node: Node, rest: str, n: int):
     rest2, cell = _at(rest, n)
     mid = atlas.resolve(" ".join(_split(rest2, n))) if rest2.strip() else None
     if mid is None:
+        _shared_name(n, " ".join(_split(rest2, n)))
         raise ScriptError(n, _("end_at takes start, safe, hearthstone, here, or a map (and 'at x,y'): {what}",
                                what=rest))
     node.opts["end"] = ("place", mid, cell)
@@ -597,6 +598,12 @@ def _prep_keep_level(node: Node, rest: str, n: int):
         raise ScriptError(n, _("keep_level takes the experience the next level must still need, 0 to {most}: {what}",
                                most=LEVEL_KEEP_MOST, what=rest))
     node.opts["xp"] = int(word)
+
+
+def _shared_name(n: int, where: str) -> None:
+    """The line's error when the name is shared by several maps (resolve gives none for those)."""
+    if len(atlas.homonyms(where)) > 1:
+        raise ScriptError(n, _("unknown map (or several share that name; use the number): {map}", map=where))
 
 
 def _map_of(where: str, n: int):
@@ -697,6 +704,7 @@ def _prep_survey(node: Node, rest: str, n: int):
     if w not in ("cities", "all", "everything", "here"):
         mid = atlas.resolve(w)
         if mid is None:
+            _shared_name(n, w)
             raise ScriptError(n, _("survey cities, survey all, survey everything, survey here, or survey <map>, each with brief after it or not"))
         w = [mid]
     node.opts["scope"] = w
@@ -991,8 +999,10 @@ def _prep_farm(node: Node, rest: str, n: int):
     if "map" in opts and str(opts["map"]).strip().lower() == BEST_MAP:
         opts["map"] = BEST_MAP            # chosen when the line runs, for the level then (best_map)
     elif "map" in opts:
-        opts["map"] = atlas.resolve(opts["map"])
+        named = str(opts["map"])
+        opts["map"] = atlas.resolve(named)
         if opts["map"] is None:
+            _shared_name(n, named)
             raise ScriptError(n, _("unknown map: {map}", map=rest))
     for num in ("minutes", "kills"):
         if num in opts:
@@ -1717,13 +1727,13 @@ class Runner:
 
 def best_map(b: Bot) -> int:
     """`farm map=best`: the first of atlas.maps_for_level for the character's level as the sheet
-    says now - an ordinary field before a dungeon or any other kind, the highest fitting monsters
-    first. Stopped (said) when the level isn't known or no map fits it."""
+    says now - an ordinary field (a dungeon or any other kind can't be walked to), the highest
+    fitting monsters first. Stopped (said) when the level isn't known or no field fits it."""
     sheet = b.refresh_sheet() or {}
     level = sheet.get("level")
     if not isinstance(level, int) or level <= 0:
         raise Stopped(_("can't choose the best map: the character's level isn't known yet"), final=True)
-    fits = atlas.maps_for_level(level)
+    fits = atlas.maps_for_level(level, fields_only=True)
     if not fits:
         raise Stopped(_("no farming map fits level {level}", level=level), final=True)
     mid, name = fits[0][0], fits[0][1]

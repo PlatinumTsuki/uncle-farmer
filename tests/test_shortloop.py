@@ -259,6 +259,21 @@ def test_main_writes_only_loops_with_at_least_two_points(tmp_path: Path, monkeyp
     assert "222" not in saved
 
 
+def test_main_writes_the_file_one_value_to_a_line_as_the_shipped_one_is(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    out = str(tmp_path / "short_loops.json")
+    monkeypatch.setattr(shortloop, "OUT", out)
+    monkeypatch.setattr(shortloop.atlas, "farms", stand_in(shortloop.atlas.farms, lambda: {111: {}}))
+    monkeypatch.setattr(shortloop.atlas, "name", stand_in(shortloop.atlas.name, lambda mid: "Map %d" % mid))
+    monkeypatch.setattr(shortloop, "build",
+                        stand_in(shortloop.build, lambda mid: {"loop": ["1|1", "2|2"], "steps": 1, "covered": 100.0}))
+    shortloop.main([])
+    with open(out, "rb") as f:
+        raw = f.read()
+    assert raw.count(b"\n") > 5 and b"\r" not in raw
+    assert raw.split(b"\n")[:3] == [b"{", b'"111": {', b'"covered": 100.0,']
+    assert not any(tmp_path.glob("*.tmp"))
+
+
 def test_main_reads_and_merges_the_existing_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     out = str(tmp_path / "short_loops.json")
     _write(out, {"111": {"loop": ["9|9", "9|8"], "steps": 1, "covered": None, "from": "full"}})

@@ -33,14 +33,13 @@ from __future__ import annotations
 import copy
 import datetime as dt
 import math
-import os
 import re
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any
 
-from .. import atlas, daily, jsonio as json, paths, travel
+from .. import atlas, daily, datafile, jsonio as json, travel
 from ..i18n import N_, _
 from . import beasts, chores, crafting, pets, town
 from .bot import Bot, CONFIRM, Respawned, Stopped
@@ -199,12 +198,10 @@ def area_level(mid: int, x: float, y: float) -> int | None:
 
 def known_places(skill: str) -> list[dict[str, Any]]:
     """The places where the game has been seen letting players gather with this skill."""
-    try:
-        with open(os.path.join(paths.DATA, "gathering.json"), encoding="utf-8") as f:
-            rows = json.load(f).get("places", [])
-    except (OSError, ValueError):
-        return []
-    return [dict(r, source="known") for r in rows if r.get("skill") == skill]
+    got: dict[str, Any] = datafile.read_or("gathering.json", dict, {})
+    rows: object = got.get("places")
+    return [dict(r, source="known") for r in (rows if json.is_array(rows) else [])
+            if json.is_object(r) and r.get("skill") == skill]
 
 
 def label(p: dict[str, Any]) -> str:

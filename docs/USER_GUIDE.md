@@ -317,7 +317,7 @@ By default, the daily stopping time is set to 10 minutes before the drop-time re
 
 The two lists are the same ones as **Character settings → Triggers**: change them in either place. Three choices decide how the day goes:
 
-- **Farm with:** the character's plan (chosen under **Plan**), or the best map for the character's level. The best map is chosen when the day starts, from field maps whose monsters are 9 levels below to 5 above the character, so it follows the character as it levels up.
+- **Farm with:** the character's plan (chosen under **Plan**), or the best map for the character's level. The best map is chosen when the day starts, from field maps whose monsters are 9 levels below to 5 above the character, so it follows the character as it levels up. Uncle Farmer only knows the monster levels of a few fields (from about level 25 to 95); for a character below or above them it stops and says "no farming map fits level N", and you choose a plan instead.
 - **Run the day as:** the Triggers lists around the farming, or one script of the day. The script is written from the lists and the farming the first time; after that it is yours to read, change or schedule from the Plans tab, and **Write the script of the day now** writes it again from the window. Steps that farm (a cave) are left out of its After part, since the day's farming may be over by then. A keyboard profile step is written as the `keyboard_profile` command, and the window's lists can add and change keyboard profile steps like the Triggers tab does. A script of the day written by an older version with such a step (which it wrote in a form no script accepts) is put right when you start the day; the rest of your script is left as it is.
 - **Start:** only when you press **Start the day**, or every day at the time you write (HH:MM, this computer's clock). The daily start is an ordinary schedule in **Run → Schedules**; choosing "Only when I press Start" again takes it away.
 
@@ -1741,9 +1741,9 @@ The Tools menu and the script command always read the prices. Only the Before fa
 
 ### When Uncle Farmer is updated
 
-An Uncle Farmer release may include a newer default shard price list. Installing the release updates the program's included data, but it does not automatically refresh the prices already saved by your copy.
+An Uncle Farmer release carries its own shard price list, and installing the release puts it in place of the prices your copy saved. The note of when the prices were last read belongs to the list it was written for, so after an update the prices count as not read yet: the next Before farming or After farming list reads them again from the Shard Broker instead of keeping the release's older prices for up to 8 hours.
 
-After updating Uncle Farmer, run **Update shard prices** manually or use the `update_shard_prices` script command to read the current prices from the game again.
+You can also run **Update shard prices** manually or use the `update_shard_prices` script command at any time to read the current prices from the game.
 
 The saved prices are used by the bag manager and the Results window to estimate the value of collected shards.
 

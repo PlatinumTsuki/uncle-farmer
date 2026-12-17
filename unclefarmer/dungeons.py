@@ -11,7 +11,7 @@ import os
 import re
 import threading
 
-from . import applog, jsonio as json, paths
+from . import applog, datafile, jsonio as json, paths
 
 LEARNED = os.path.join(paths.PROFILES, "_learned_entrances.json")
 _d: dict[str, Any] | None = None
@@ -61,12 +61,7 @@ def data() -> dict[str, Any]:
     global _d
     with _lock:
         if _d is None:
-            d: dict[str, Any]
-            try:
-                with open(os.path.join(paths.DATA, "dungeons.json"), encoding="utf-8") as f:
-                    d = json.load(f)
-            except (OSError, ValueError):
-                d = {"entrances": [], "not_found": []}
+            d: dict[str, Any] = datafile.read_or("dungeons.json", dict, {"entrances": [], "not_found": []})
             _d = d
         return _d
 

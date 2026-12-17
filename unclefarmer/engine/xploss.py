@@ -50,7 +50,7 @@ import threading
 from collections.abc import Callable, Collection
 from typing import Any
 
-from .. import atlas, jsonio as json, paths, travel
+from .. import applog, atlas, jsonio as json, paths, travel
 from ..i18n import N_, _
 from ..settings import PK_MODES, set_for_now
 from . import beasts, combat, keyslots, pets, teleskill, town
@@ -175,23 +175,18 @@ def deaths_to(needed: int, goal: int, top: int, rate: float) -> int:
 
 
 def _tops() -> dict[str, Any]:
-    try:
-        with open(os.path.join(paths.PROFILES, LEVEL_TOPS), encoding="utf-8") as f:
-            got = json.load(f)
-        return got if json.is_object(got) else {}
-    except (OSError, ValueError):
-        return {}
+    return json.read_object_or_empty(os.path.join(paths.PROFILES, LEVEL_TOPS))
 
 
 def _save_top(key: str, row: dict[str, Any]) -> None:
-    with _seen_lock:
-        tops = _tops()
+    def change(tops: dict[str, Any]) -> bool:
         tops[key] = row
+        return True
+    with _seen_lock:
         try:
-            with open(os.path.join(paths.PROFILES, LEVEL_TOPS), "w", encoding="utf-8") as f:
-                json.dump(tops, f, ensure_ascii=False, indent=1)
-        except OSError:
-            pass
+            json.update_object(os.path.join(paths.PROFILES, LEVEL_TOPS), change)
+        except OSError as e:
+            applog.write("couldn't keep the level measure (%s): %s" % (LEVEL_TOPS, e), "WARNING")
 
 
 # ---------------------------------------------------------------------------------------- guards
@@ -217,21 +212,23 @@ def guards(snap: dict[str, Any], skip: dict[int, float] | None = None, now: floa
 
 
 def _seen() -> dict[str, list[list[float]]]:
-    try:
-        with open(os.path.join(paths.PROFILES, GUARDS_SEEN), encoding="utf-8") as f:
-            got = json.load(f)
-        return got if json.is_object(got) else {}
-    except (OSError, ValueError):
-        return {}
+    return json.read_object_or_empty(os.path.join(paths.PROFILES, GUARDS_SEEN))
+
+
+def _spot(s: object) -> bool:
+    """A remembered guard spot: two numbers (a file edited by hand, or written by another version,
+    may hold anything)."""
+    return (json.is_array(s) and len(s) == 2
+            and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in s))
 
 
 def note(mid: int, found: list[dict[str, Any]]) -> None:
     """Remember where guards stand on this map (a few spots per map, the newest kept)."""
     if not found or not mid:
         return
-    with _seen_lock:
-        seen = _seen()
-        spots: list[list[float]] = [s for s in seen.get(str(mid), []) if len(s) == 2]
+    def change(seen: dict[str, Any]) -> bool:
+        rows: object = seen.get(str(mid))
+        spots: list[list[float]] = [s for s in (rows if json.is_array(rows) else []) if _spot(s)]
         changed = False
         for e in found:
             x, y = round(float(e["x"]), 1), round(float(e["y"]), 1)
@@ -239,14 +236,14 @@ def note(mid: int, found: list[dict[str, Any]]) -> None:
                 continue
             spots.append([x, y])
             changed = True
-        if not changed:
-            return
-        seen[str(mid)] = spots[-SPOTS_PER_MAP:]
+        if changed:
+            seen[str(mid)] = spots[-SPOTS_PER_MAP:]
+        return changed
+    with _seen_lock:
         try:
-            with open(os.path.join(paths.PROFILES, GUARDS_SEEN), "w", encoding="utf-8") as f:
-                json.dump(seen, f, ensure_ascii=False, indent=1)
-        except OSError:
-            pass
+            json.update_object(os.path.join(paths.PROFILES, GUARDS_SEEN), change)
+        except OSError as e:
+            applog.write("couldn't keep the guard spots (%s): %s" % (GUARDS_SEEN, e), "WARNING")
 
 
 def spots(skip_maps: Collection[int] = ()) -> list[town.Npc]:
@@ -259,8 +256,8 @@ def spots(skip_maps: Collection[int] = ()) -> list[town.Npc]:
             continue
         if mid in skip_maps or mid not in atlas.maps():
             continue
-        out += [(mid, "Guard", float(s[0]), float(s[1])) for s in rows
-                if len(s) == 2 and not atlas.in_safe_zone(mid, s[0], s[1])]   # older notes kept city patrols
+        out += [(mid, "Guard", float(s[0]), float(s[1])) for s in (rows if json.is_array(rows) else [])
+                if _spot(s) and not atlas.in_safe_zone(mid, s[0], s[1])]   # older notes kept city patrols
     return out
 
 
@@ -502,7 +499,8 @@ class _Run:
         who = getattr(b, "profile_key", None) or name
         self.key = "%s|%s" % (who, level)
         tops = _tops()
-        row: dict[str, Any] = tops.get(self.key) or tops.get("%s|%s" % (name, level)) or {}
+        found: object = tops.get(self.key) or tops.get("%s|%s" % (name, level))
+        row: dict[str, Any] = found if json.is_object(found) else {}
         top, rate = row.get("top"), row.get("rate")
         if isinstance(top, int) and top >= start:
             self.top = top

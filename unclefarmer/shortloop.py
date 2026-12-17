@@ -15,6 +15,7 @@ MAX_CELLS walkable cells are left out - open ground is farmed better by wanderin
 
 from __future__ import annotations
 
+import json as stdlib_json
 import math
 import os
 import sys
@@ -276,9 +277,9 @@ def main(argv: list[str]) -> None:
             print("%d %s: %d steps (full loop %s), %s%% covered, %.0fs %s" % (
                 mid, atlas.name(mid), r["steps"], full, r["covered"], time.perf_counter() - t,
                 r.get("from", "")), flush=True)
-        with open(OUT + ".tmp", "w", encoding="utf-8") as f:
-            json.dump(out, f, indent=0, sort_keys=True)
-        os.replace(OUT + ".tmp", OUT)
+        # one value to a line, as the file has always been laid out (jsonio writes indent=0 as one long
+        # line, which makes every rebuilt map a whole-file change in git)
+        json.save_text(OUT, stdlib_json.dumps(out, indent=0, sort_keys=True, ensure_ascii=False), newline="")
 
 
 if __name__ == "__main__":

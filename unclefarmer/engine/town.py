@@ -13,6 +13,7 @@ Every menu met is written to logs/dialogs.log so the unknown ones can be learned
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import threading
@@ -20,7 +21,7 @@ import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Any, cast
 
-from .. import atlas, gamelang, jsonio as json, knowledge, paths, stats, travel
+from .. import applog, atlas, gamelang, jsonio as json, knowledge, paths, stats, travel
 from ..clock import clock_for
 from ..i18n import _
 from . import bagrules, menus, teleskill
@@ -521,29 +522,32 @@ def _shop_key(npc: Npc) -> str:
     return "%d|%s" % (npc[0], npc[1].strip().lower())
 
 
+def _shops_path() -> str:
+    return os.path.join(paths.PROFILES, SHOPS_SEEN)
+
+
 def _shops_seen() -> dict[str, dict[str, Any]]:
-    try:
-        with open(os.path.join(paths.PROFILES, SHOPS_SEEN), encoding="utf-8") as f:
-            got = json.load(f)
-        return got if json.is_object(got) else {}
-    except (OSError, ValueError):
-        return {}
+    """The learned shops; a row that isn't an object (a file edited by hand, or written by another
+    version) is no note."""
+    return {k: v for k, v in json.read_object_or_empty(_shops_path()).items() if json.is_object(v)}
 
 
-def _save_shops_seen(seen: dict[str, dict[str, Any]]) -> None:
+def _update_shops(change: Callable[[dict[str, dict[str, Any]]], bool]) -> bool:
+    """Change the learned shops under the file's lock and save them atomically. A file that can't be
+    read just now isn't written over (what the bot learned stays in it); a broken one is kept
+    as .corrupt. False when nothing was saved."""
     try:
-        with open(os.path.join(paths.PROFILES, SHOPS_SEEN), "w", encoding="utf-8") as f:
-            json.dump(seen, f, ensure_ascii=False, indent=1)
-    except OSError:
-        pass
+        return json.update_object(_shops_path(), change)
+    except OSError as e:
+        applog.write("couldn't keep what the shops showed (%s): %s" % (SHOPS_SEEN, e), "WARNING")
+        return False
 
 
 def note_shop(npc: Npc, item: str, sells: bool) -> None:
     """Remember that this shop's menu listed the item (or didn't). A menu that lists it also wipes
     out the misses counted against it (note_miss)."""
-    with _shops_lock:
-        seen = _shops_seen()
-        row = seen.setdefault(_shop_key(npc), {"sells": [], "lacks": []})
+    def change(seen: dict[str, dict[str, Any]]) -> bool:
+        row = _shop_row(seen, npc)
         want, other = ("sells", "lacks") if sells else ("lacks", "sells")
         name = item.strip().lower()
         drop = [other, "missed", "missed_twice"] if sells else [other]
@@ -554,7 +558,19 @@ def note_shop(npc: Npc, item: str, sells: bool) -> None:
             row["missed_at"].pop(name, None)
         if name not in row.setdefault(want, []):
             row[want].append(name)
-        _save_shops_seen(seen)
+        return True
+    with _shops_lock:
+        _update_shops(change)
+
+
+def _shop_row(seen: dict[str, dict[str, Any]], npc: Npc) -> dict[str, Any]:
+    """The shop's row in the learned shops (made when there is none, or when the file holds
+    something else than a row there)."""
+    key = _shop_key(npc)
+    row = seen.get(key)
+    if not json.is_object(row):
+        row = seen[key] = {"sells": [], "lacks": []}
+    return row
 
 
 # A town shop whose list has the item is taken off the list of shops for it only when its menu
@@ -585,24 +601,28 @@ def _written_off(row: dict[str, Any], name: str) -> bool:
 def note_miss(npc: Npc, item: str) -> int:
     """A listed shop's menu didn't show the item: count it. Returns the misses in a row so far
     (MISSES_TO_LACK or more: the shop is left out for it for MISS_FORGET, shops_for)."""
-    with _shops_lock:
-        seen = _shops_seen()
-        row = seen.setdefault(_shop_key(npc), {"sells": [], "lacks": []})
+    misses = 1
+
+    def change(seen: dict[str, dict[str, Any]]) -> bool:
+        nonlocal misses
+        row = _shop_row(seen, npc)
         name = item.strip().lower()
         once, twice = row.setdefault("missed", []), row.setdefault("missed_twice", [])
         if name in twice:
             _note_missed_at(row, name)      # written off again, from now (it had run out)
-            _save_shops_seen(seen)
-            return MISSES_TO_LACK
-        if name in once:
+            misses = MISSES_TO_LACK
+        elif name in once:
             row["missed"] = [x for x in once if x != name]
             twice.append(name)
             _note_missed_at(row, name)
-            _save_shops_seen(seen)
-            return MISSES_TO_LACK
-        once.append(name)
-        _save_shops_seen(seen)
-        return 1
+            misses = MISSES_TO_LACK
+        else:
+            once.append(name)
+            misses = 1
+        return True
+    with _shops_lock:
+        _update_shops(change)
+    return misses
 
 
 def listed_shop(npc: Npc, item: str) -> bool:
@@ -1962,22 +1982,34 @@ def _save_shard_prices(path: str, prices: Mapping[str, int]) -> list[tuple[str, 
 
 
 # When the Shard Market's prices were last read, for every character on this PC (the prices in
-# data/shards.json are shared too): {"at": <clock time>}. The Before and After farming lists don't
-# go back to the Shard Broker while the prices are fresher than SHARD_PRICES_FRESH; the Tools menu
-# and a script's update_shard_prices always do.
+# data/shards.json are shared too): {"at": <clock time>, "sig": <fingerprint of data/shards.json>}.
+# The Before and After farming lists don't go back to the Shard Broker while the prices are fresher
+# than SHARD_PRICES_FRESH; the Tools menu and a script's update_shard_prices always do. The note
+# belongs to the file it was written for: an update that brings its own data/shards.json puts the
+# release's old prices back, and a note from before that doesn't make them fresh.
 SHARD_PRICES_READ = "_shard_prices_read.json"   # in the profiles folder
 SHARD_PRICES_FRESH = 8 * 3600.0                 # seconds
 
 
+def shard_prices_sig() -> str | None:
+    """A fingerprint of data/shards.json as it is now (None when it can't be read)."""
+    try:
+        with open(os.path.join(paths.DATA, SHARDS_FILE), "rb") as f:
+            return hashlib.sha256(f.read()).hexdigest()
+    except OSError:
+        return None
+
+
 def shard_prices_age(b: Bot) -> float | None:
     """Seconds since the shard prices were last read from a Shard Market, None if never (or the
-    note can't be read, or it is from the future: a clock set back)."""
-    try:
-        with open(os.path.join(paths.PROFILES, SHARD_PRICES_READ), encoding="utf-8") as f:
-            got = json.load(f)
-    except (OSError, ValueError):
+    note can't be read, or it is from the future: a clock set back, or it was written for another
+    data/shards.json than the one there now - an update replaced it - or by a version that didn't
+    say which)."""
+    got = json.read_object_or_empty(os.path.join(paths.PROFILES, SHARD_PRICES_READ))
+    sig = got.get("sig")
+    if not isinstance(sig, str) or sig != shard_prices_sig():
         return None
-    at = got.get("at") if json.is_object(got) else None
+    at = got.get("at")
     if isinstance(at, bool) or not isinstance(at, (int, float)):
         return None
     age = clock_for(b).time() - at
@@ -1986,8 +2018,8 @@ def shard_prices_age(b: Bot) -> float | None:
 
 def _note_shard_prices_read(b: Bot) -> None:
     try:
-        with open(os.path.join(paths.PROFILES, SHARD_PRICES_READ), "w", encoding="utf-8") as f:
-            json.dump({"at": clock_for(b).time()}, f)
+        json.save(os.path.join(paths.PROFILES, SHARD_PRICES_READ),
+                  {"at": clock_for(b).time(), "sig": shard_prices_sig()}, indent=None)
     except OSError:
         pass
 

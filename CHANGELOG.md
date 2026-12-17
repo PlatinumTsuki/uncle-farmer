@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+**Learned files, shipped data and map names**
+
+- What the bot learns on your PC (the shops it has seen, the places a teleport skill reaches, the bonus of
+  medals that share a name, the experience a level asks for, where guards stand) is no longer lost when
+  another program holds the file for a moment or a power cut leaves it half written: such a file is left
+  alone, or kept as .corrupt before it is started again, and every note is saved all at once.
+- After an update brings its own shard price list, the Before and After farming lists read the prices again
+  from the Shard Broker instead of trusting a reading made before the update for up to 8 hours.
+- Map names that have brackets of their own ("Tiger Mountain (tutor and pupil)", the gang maps) are understood
+  by scripts. A map name that several maps share is said so by end_at, survey and farm map=, as travel
+  already did.
+- map=best never picks the game's test map; where no field is known for the level it says "no farming map fits
+  level N".
+- A damaged data file now gives one answer: the atlas and the knowledge file stop with a message that names the
+  file, every other one is left out with a line in the log; a file saved with a byte order mark is read by all
+  of them.
+- The short patrol of the Volcanic cave is built again to keep off the lava.
+
 **Results and kill counting**
 
 - Map by map now adds up to the run's total: what a map made before the character leaves it (a trip, the end

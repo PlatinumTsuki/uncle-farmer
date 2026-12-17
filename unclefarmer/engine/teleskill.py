@@ -19,7 +19,7 @@ import os
 import threading
 from typing import TYPE_CHECKING, Any
 
-from .. import jsonio as json, paths, travel
+from .. import applog, jsonio as json, paths, travel
 from ..errors import carry_on
 
 if TYPE_CHECKING:
@@ -32,13 +32,12 @@ MANA = 0.30            # share of max MP the cast costs
 _lock = threading.Lock()
 
 
+def _path() -> str:
+    return os.path.join(paths.PROFILES, LEARNED)
+
+
 def _read() -> dict[str, dict[str, list[str]]]:
-    try:
-        with open(os.path.join(paths.PROFILES, LEARNED), encoding="utf-8") as f:
-            got = json.load(f)
-        return got if json.is_object(got) else {}
-    except (OSError, ValueError):
-        return {}
+    return json.read_object_or_empty(_path())
 
 
 def _who(b: Bot) -> str:
@@ -62,8 +61,9 @@ def skills(b: Bot) -> list[str]:
 
 def places(b: Bot, skill: str) -> list[str]:
     """The places this character's skill lists: learned from its menu, else the recorded ones."""
-    mine = _read().get(_who(b), {}).get(skill)
-    if mine:
+    row: object = _read().get(_who(b))
+    mine: object = row.get(skill) if json.is_object(row) else None     # (a row of another shape is no note)
+    if mine and json.is_array(mine):
         return [p for p in mine if travel.spell_landing(skill, p)]
     return list(travel.SPELLS.get(skill, {}))
 
@@ -106,13 +106,16 @@ def learn(b: Bot, skill: str, seen: list[str]) -> None:
     who = _who(b)
     if not keep or not who:
         return
+    def change(data: dict[str, Any]) -> bool:
+        row = data.get(who)
+        if json.is_object(row) and row.get(skill) == keep:
+            return False
+        if not json.is_object(row):          # (a row some other version left as something else)
+            row = data[who] = {}
+        row[skill] = keep
+        return True
     with _lock:
-        data = _read()
-        if data.get(who, {}).get(skill) == keep:
-            return
-        data.setdefault(who, {})[skill] = keep
         try:
-            with open(os.path.join(paths.PROFILES, LEARNED), "w", encoding="utf-8") as f:
-                json.dump(data, f, ensure_ascii=False, indent=1)
-        except OSError:
-            pass
+            json.update_object(_path(), change)
+        except OSError as e:
+            applog.write("couldn't keep the teleport places (%s): %s" % (LEARNED, e), "WARNING")

@@ -51,7 +51,7 @@ from typing import Any, Literal, TypeAlias, cast, overload
 import numpy as np
 
 
-from . import applog, atlas, jsonio as json, lru, paths
+from . import applog, atlas, datafile, jsonio as json, lru, paths
 from .atlaslib import Cell, MapModel, Point
 
 Leg = dict[str, Any]                 # one leg of a plan, shaped as the module notes say
@@ -171,18 +171,12 @@ _transports: list[Row] | None = None
 def transports() -> list[Row]:
     global _transports
     if _transports is None:
-        path = os.path.join(paths.DATA, "transports.json")
-        found: list[Row] = []
-        if os.path.exists(path):
-            try:
-                with open(path, encoding="utf-8") as f:
-                    raw: object = json.load(f)
-            except (OSError, ValueError):
-                raw = {}
-            rows: object = raw.get("transports") if json.is_object(raw) else None
-            found = [r for r in rows if json.is_object(r)] if json.is_array(rows) else []
-            for i, t in enumerate(found):
-                t["id"] = i
+        # (no file: no rides; a broken one is said once in the log, as for every data file)
+        raw: dict[str, Any] = datafile.read_or("transports.json", dict, {}, absent_ok=True)
+        rows: object = raw.get("transports")
+        found: list[Row] = [r for r in rows if json.is_object(r)] if json.is_array(rows) else []
+        for i, t in enumerate(found):
+            t["id"] = i
         _transports = found
     return _transports
 

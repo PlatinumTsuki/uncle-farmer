@@ -5,11 +5,10 @@ Built from the game's own map table. Read-only data in the data folder.
 
 from __future__ import annotations
 
-import os
 import threading
 from typing import TYPE_CHECKING, Any
 
-from . import jsonio as json, paths
+from . import datafile, jsonio as json
 from .i18n import _
 
 if TYPE_CHECKING:
@@ -22,19 +21,22 @@ _lock = threading.Lock()
 
 
 def maps() -> dict[int, dict[str, Any]]:
+    """Every map, from data/atlas.json - the one file the program can't do without: a missing or
+    broken one raises datafile.DataFileError, which says so."""
     global _maps
     if _maps is None:
-        with open(os.path.join(paths.DATA, "atlas.json"), encoding="utf-8") as f:
-            raw: dict[str, dict[str, Any]] = json.load(f)["maps"]
+        raw: object = datafile.read("atlas.json", dict).get("maps")
+        if not json.is_object(raw):
+            raise datafile.DataFileError("data/atlas.json has no maps: reinstall or update Uncle Farmer")
         _maps = {int(k): v for k, v in raw.items()}
     return _maps
 
 
 def farms() -> dict[int, dict[str, Any]]:
+    """The ready patrol loops of each map (data/farms.json); none without the file: a random patrol."""
     global _farms
     if _farms is None:
-        with open(os.path.join(paths.DATA, "farms.json"), encoding="utf-8") as f:
-            raw: dict[str, dict[str, Any]] = json.load(f)
+        raw: dict[str, dict[str, Any]] = datafile.read_or("farms.json", dict, {})
         _farms = {int(k): v for k, v in raw.items()}
     return _farms
 
@@ -78,11 +80,10 @@ def safe_zone_rows(mid: int | str) -> list[list[Any]]:
     built offline. Without that file: the atlas's town zones only."""
     global _safe
     if _safe is None:
-        try:
-            with open(os.path.join(paths.DATA, "safe_zones.json"), encoding="utf-8") as f:
-                raw: dict[str, list[list[Any]]] = json.load(f)
+        raw: dict[str, list[list[Any]]] | None = datafile.read_or("safe_zones.json", dict, None)
+        if raw is not None:
             _safe = {int(k): v for k, v in raw.items()}
-        except (OSError, ValueError):
+        else:
             _safe = {k: [[*r[1:5], "town", r[0]] for r in v.get("towns", []) if len(r) >= 5]
                      for k, v in maps().items()}
     return _safe.get(int(mid), [])
@@ -131,12 +132,9 @@ def kind(mid: int | str) -> str | None:
     arena, fishing, test or instance. None for a map not in the table."""
     global _kinds
     if _kinds is None:
-        try:
-            with open(os.path.join(paths.DATA, "map_kinds.json"), encoding="utf-8") as f:
-                raw: dict[str, dict[str, Any]] = json.load(f)
-            _kinds = {int(k): str(v["kind"]) for k, v in raw.items()}
-        except (OSError, ValueError):
-            _kinds = {}
+        raw: dict[str, Any] = datafile.read_or("map_kinds.json", dict, {})
+        _kinds = {int(k): str(v["kind"]) for k, v in raw.items()
+                  if k.isascii() and k.isdigit() and json.is_object(v) and "kind" in v}
     return _kinds.get(int(mid))
 
 
@@ -201,10 +199,13 @@ def fitting_levels(mid: int | str, level: int) -> list[int]:
     return [v for v in levels if level - LEVEL_BELOW <= v <= level + LEVEL_ABOVE]
 
 
-def maps_for_level(level: int) -> list[tuple[int, str, str]]:
+def maps_for_level(level: int, fields_only: bool = False) -> list[tuple[int, str, str]]:
     """Farming maps with monsters that give full experience and loot at this level: ordinary fields
-    first, then the others, each group with the highest fitting monsters first (more experience)."""
-    out = [t for t in farming_maps() if fitting_levels(t[0], level)]
+    first, then the others, each group with the highest fitting monsters first (more experience).
+    Never the game makers' test maps (no way in for a player: map 400 lists every level from 10 to
+    100). fields_only: the ordinary fields alone."""
+    out = [t for t in farming_maps() if fitting_levels(t[0], level) and kind(t[0]) != "test"
+           and (not fields_only or kind(t[0]) in (None, "field"))]
     out.sort(key=lambda t: (kind(t[0]) not in (None, "field"), -max(fitting_levels(t[0], level)),
                             t[1].lower()))
     return out
@@ -214,16 +215,27 @@ def all_maps() -> list[tuple[int, str]]:
     return sorted(((mid, label(mid)) for mid in maps()), key=lambda t: t[1].lower())
 
 
+def homonyms(text: object) -> list[int]:
+    """The maps whose name is exactly this text (case aside): several when a name is shared, which
+    resolve() can't choose between (a map with exits is taken before one without, as it does)."""
+    want = str(text).strip().lower()
+    hits = [mid for mid, m in maps().items() if m["name"].strip().lower() == want]
+    return [mid for mid in hits if maps()[mid].get("exits")] or hits
+
+
 def resolve(text: object) -> int | None:
-    """A map id from '5121', 'Wolf Prairie' or 'Wolf Prairie (5121)'. None if unknown/ambiguous."""
+    """A map id from '5121', 'Wolf Prairie' or 'Wolf Prairie (5121)'. None if unknown/ambiguous.
+    A name that has brackets of its own ('church (wedding)') is a name before it is a label."""
     text = str(text).strip()
+    if "(" in text:
+        whole = homonyms(text)
+        if len(whole) == 1:
+            return whole[0]
     if text.endswith(")") and "(" in text:
         text = text[text.rindex("(") + 1:-1]
     if text.isdigit():
         return int(text) if int(text) in maps() else None
-    hits = [mid for mid, m in maps().items() if m["name"].strip().lower() == text.lower()]
-    with_exits = [mid for mid in hits if maps()[mid].get("exits")]
-    hits = with_exits or hits
+    hits = homonyms(text)
     return hits[0] if len(hits) == 1 else None
 
 
@@ -253,12 +265,7 @@ def patrol_loop(mid: int | str, variant: str) -> list[tuple[int, int]] | None:
     if variant == "short":
         global _short
         if _short is None:
-            short: dict[str, dict[str, Any]]
-            try:
-                with open(os.path.join(paths.DATA, "short_loops.json"), encoding="utf-8") as f:
-                    short = json.load(f)
-            except OSError:
-                short = {}
+            short: dict[str, dict[str, Any]] = datafile.read_or("short_loops.json", dict, {})
             _short = short
         v = _short.get(str(int(mid)))
         return _cells(v["loop"]) if v else None

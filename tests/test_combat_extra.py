@@ -13,7 +13,7 @@ from __future__ import annotations
 import pytest
 
 from unclefarmer.clock import CLOCK
-from unclefarmer import settings
+from unclefarmer import paths, settings
 from unclefarmer.engine import combat
 from conftest import as_parts, stand_in, Clock
 from collections.abc import Callable, Sequence
@@ -126,13 +126,13 @@ class Combos:
 # ---------------------------------------------------------------- knowledge / talent_texts
 def test_knowledge_survives_an_unreadable_file(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(combat, "_know", None)
-    monkeypatch.setattr(combat.paths, "DATA", "no_such_dir_hopefully")
+    monkeypatch.setattr(paths, "DATA", "no_such_dir_hopefully")
     assert combat.knowledge() == {}
 
 
 def test_talent_texts_survive_an_unreadable_file(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(combat, "_talents", None)
-    monkeypatch.setattr(combat.paths, "DATA", "no_such_dir_hopefully")
+    monkeypatch.setattr(paths, "DATA", "no_such_dir_hopefully")
     assert combat.talent_texts() == {}
 
 

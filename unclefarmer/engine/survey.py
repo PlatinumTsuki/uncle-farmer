@@ -38,7 +38,7 @@ import time
 from collections.abc import Sequence
 from typing import Any
 
-from .. import applog, atlas, jsonio as json, knowledge, paths, settings, travel
+from .. import applog, atlas, datafile, jsonio as json, knowledge, paths, settings, travel
 from ..clock import clock_for
 from ..errors import carry_on
 from ..i18n import _
@@ -605,11 +605,7 @@ def hints(mid: int) -> list[Rect]:
             _hint_notes.add(key)
             applog.write("survey hints for map %s: %r" % (mid, e))
     for name in ("dungeons.json", "transports.json"):
-        try:
-            with open(os.path.join(paths.DATA, name), encoding="utf-8") as f:
-                data = json.load(f)
-        except (OSError, ValueError):
-            continue
+        data: dict[str, Any] = datafile.read_or(name, dict, {}, absent_ok=True)
         rows: list[dict[str, Any]] = data.get("entrances") or data.get("transports") or []
         for e in rows:
             if e.get("map") == mid:

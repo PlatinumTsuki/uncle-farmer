@@ -442,6 +442,39 @@ def test_maps_for_level_keep_the_games_full_experience_window() -> None:
     fields = [mid for mid, _l, _e in found if atlas.kind(mid) in (None, "field")]
     tops = [max(atlas.fitting_levels(mid, level)) for mid in fields]
     assert tops == sorted(tops, reverse=True)
-    # Every farming map with a fitting monster level is listed, and none without one.
-    wanted = {mid for mid, _l, _e in atlas.farming_maps() if atlas.fitting_levels(mid, level)}
+    # Every farming map with a fitting monster level is listed, and none without one (a test map apart).
+    wanted = {mid for mid, _l, _e in atlas.farming_maps()
+              if atlas.fitting_levels(mid, level) and atlas.kind(mid) != "test"}
     assert {mid for mid, _l, _e in found} == wanted
+
+
+def test_the_games_test_map_is_no_map_for_any_level() -> None:
+    assert atlas.kind(400) == "test" and atlas.fitting_levels(400, 60)       # it holds every level from 10 to 100
+    for level in range(1, 111):
+        assert 400 not in {mid for mid, _l, _e in atlas.maps_for_level(level)}
+
+
+def test_only_fields_can_be_asked_for(monkeypatch: pytest.MonkeyPatch) -> None:
+    atlas.kind(1531)                                      # (read now, so the change below isn't undone by the first read)
+    monkeypatch.setattr(atlas, "_kinds", {**(atlas._kinds or {}), 1531: "dungeon"})
+    assert [t[0] for t in atlas.maps_for_level(70)] == [1531]
+    assert atlas.maps_for_level(70, fields_only=True) == []
+    assert 1531 not in {t[0] for t in atlas.maps_for_level(65, fields_only=True)}
+
+
+def test_a_name_with_brackets_of_its_own_resolves_by_the_name_and_by_the_label() -> None:
+    assert atlas.resolve("Tiger Mountain (tutor and pupil)") == 1046
+    assert atlas.resolve("tiger mountain (Tutor and pupil)") == 1046
+    assert atlas.resolve(atlas.label(1046)) == 1046
+    assert atlas.resolve("Fragrance of Grass (Gang)") == 4001
+    for mid, m in atlas.maps().items():
+        if "(" in m["name"] and len(atlas.homonyms(m["name"])) == 1:
+            assert atlas.resolve(m["name"]) == mid and atlas.resolve(atlas.label(mid)) == mid
+
+
+def test_a_name_shared_by_several_maps_is_none_but_the_label_and_the_number_still_work() -> None:
+    assert atlas.homonyms("Fertile Wilds") == [1061, 1062]
+    assert atlas.resolve("Fertile Wilds") is None
+    assert atlas.resolve("church (wedding)") is None             # three wedding halls have it
+    assert atlas.resolve(atlas.label(1062)) == 1062 and atlas.resolve("1062") == 1062
+    assert atlas.homonyms("no such map") == [] and atlas.resolve("(") is None

@@ -592,6 +592,21 @@ def test_parse_farm_bad_name_pattern() -> None:
         S.parse("farm only=[a-z")
 
 
+@pytest.mark.parametrize("line", ["farm map=\"Fertile Wilds\" minutes=1", "end_at Fertile Wilds", "survey Fertile Wilds",
+                                  "travel Fertile Wilds"])
+def test_a_map_name_shared_by_two_maps_says_so(line: str) -> None:
+    with pytest.raises(S.ScriptError, match="several share that name"):
+        S.parse(line)
+
+
+@pytest.mark.parametrize("line, mid", [("farm map=\"Tiger Mountain (tutor and pupil)\" minutes=1", 1046),
+                                       ("end_at church (wedding) (4401)", 4401),
+                                       ("farm map=\"Fertile Wilds (1062)\" minutes=1", 1062)])
+def test_a_map_name_with_brackets_or_its_label_is_taken(line: str, mid: int) -> None:
+    node = S.parse(line)[0][0]
+    assert mid in (node.opts.get("map"), (node.opts.get("end") or ("", 0))[1])
+
+
 def test_parse_farm_unknown_map() -> None:
     with pytest.raises(S.ScriptError, match="unknown map"):
         S.parse("farm map=nowhere minutes=1")

@@ -28,9 +28,8 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import Any, TYPE_CHECKING
-import os
 
-from .. import jsonio as json, paths
+from .. import datafile, jsonio as json
 from ..clock import CLOCK, Clock, clock_for
 from ..i18n import _
 
@@ -66,13 +65,9 @@ def known() -> dict[str, dict[str, Any]]:
     """{beast kind: what the game texts say about it (kind, speed, free...)}, from data/beasts.json."""
     global _known
     if _known is None:
-        found: dict[str, dict[str, Any]]
-        try:
-            with open(os.path.join(paths.DATA, "beasts.json"), encoding="utf-8") as f:
-                found = json.load(f)["beasts"]
-        except (OSError, ValueError, KeyError):
-            found = {}
-        _known = found
+        got: dict[str, Any] = datafile.read_or("beasts.json", dict, {})
+        found: object = got.get("beasts")
+        _known = found if json.is_object(found) else {}
     return _known
 
 

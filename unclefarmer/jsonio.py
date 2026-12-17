@@ -147,6 +147,43 @@ def is_array(value: object) -> TypeGuard[list[Any]]:
     return isinstance(value, list)
 
 
+def read_object(path: str) -> dict[str, Any]:
+    """The JSON object in the file; {} when there is no file. OSError when it can't be read just now,
+    ValueError when it is broken or holds something else than an object (never an empty answer
+    for those: a caller that saves what it gets back would write the whole file away)."""
+    raw: object = read(path, {})
+    if not is_object(raw):
+        raise ValueError("%s isn't a JSON object" % path)
+    return raw
+
+
+def read_object_or_empty(path: str) -> dict[str, Any]:
+    """read_object(), with {} for any trouble: for a caller that only looks and never saves."""
+    try:
+        return read_object(path)
+    except (OSError, ValueError):
+        return {}
+
+
+def update_object(path: str, change: Callable[[dict[str, Any]], bool], indent: int | None = 1) -> bool:
+    """Change the JSON object in a file, without ever losing what is in it: read, change(obj) and
+    save all under lock_for(path), the save atomic. change edits the object in place and says
+    whether there is anything to save (False: the file is left alone). A broken file is kept as
+    .corrupt and started again from {}. OSError when the file can't be read just now (nothing is
+    written: its contents are unknown) or can't be saved (the old file stays whole). True when
+    saved."""
+    with lock_for(path):
+        try:
+            got = read_object(path)
+        except ValueError:
+            copy_aside(path)
+            got = {}
+        if not change(got):
+            return False
+        save(path, got, indent=indent)
+        return True
+
+
 def loads(text: str | bytes) -> Any:
     """Text or bytes to Python objects. Any: JSON holds whatever the file or the agent wrote; the
     callers check its shape (or validate it with Pydantic) where they use it. A file's or the

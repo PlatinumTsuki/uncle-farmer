@@ -142,9 +142,11 @@ The last example takes your character to a specific cell on the map instead of s
 
 ### What if two maps have the same name?
 
-Some maps share names. If Uncle Farmer chooses the wrong one, use the map number instead.
+Some maps share names ("Fertile Wilds" is two maps). A name that more than one map has is never guessed: the line stops with "unknown map (or several share that name; use the number)". Write the map number instead, or the name with its number in brackets, as the map list inside the plan editor shows it: `farm map="Fertile Wilds (1062)"`.
 
 You can find each map's number in brackets in the map list inside the plan editor.
+
+A name that has brackets of its own, such as "Tiger Mountain (tutor and pupil)", is taken as it is when only one map has it.
 
 ### Using `go`
 
@@ -205,7 +207,7 @@ Use `map=` to send your character to a particular map before farming.
 
 You can identify the map by its name or number, just like with the `travel` command.
 
-`map=best` picks the map when the line runs: the best field map for the character's level at that moment (monsters from 9 levels below to 5 above it, the highest first). The log says which map it chose, so a script that runs every day follows the character as it levels up.
+`map=best` picks the map when the line runs: the best field map for the character's level at that moment (monsters from 9 levels below to 5 above it, the highest first). The log says which map it chose, so a script that runs every day follows the character as it levels up. Only fields whose monster levels Uncle Farmer knows can be chosen, which is a few of them (from about level 25 to 95): for a character below or above them the script stops with "no farming map fits level N", and the line should name a map.
 
     farm map=best
 

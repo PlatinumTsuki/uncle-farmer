@@ -14,12 +14,11 @@ did before (the name stays the fallback and what the player sees).
 
 from __future__ import annotations
 
-import os
 import threading
 import time
 from typing import Any
 
-from . import jsonio, learnids, paths
+from . import datafile, jsonio, learnids
 
 FILE = "ids.json"
 SECTIONS = ("items", "monsters", "skills", "professions")
@@ -40,10 +39,7 @@ _tables = _Tables()
 
 def _read_shipped() -> dict[str, dict[str, Any]]:
     out: dict[str, dict[str, Any]] = {s: {} for s in SECTIONS}
-    try:
-        got = jsonio.read(os.path.join(paths.DATA, FILE), None)
-    except (OSError, ValueError):
-        return out
+    got: object = datafile.read_or(FILE, dict, None, absent_ok=True)
     if jsonio.is_object(got):
         for s in SECTIONS:
             if jsonio.is_object(got.get(s)):

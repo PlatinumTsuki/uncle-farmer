@@ -980,7 +980,8 @@ def test_a_write_off_runs_out_and_an_old_one_has_already(monkeypatch: pytest.Mon
     assert MAGNUS not in town.shops_for("Large Red Potion")          # still without it: off again
     seen = town._shops_seen()
     del seen["1121|potion merchant magnus"]["missed_at"]             # as an older bot saved it
-    town._save_shops_seen(seen)
+    with open(Path(paths.PROFILES) / town.SHOPS_SEEN, "w", encoding="utf-8") as f:
+        json.dump(seen, f)
     assert MAGNUS in town.shops_for("Large Red Potion")
     town.note_shop(MAGNUS, "Large Red Potion", True)
     assert town._shops_seen()["1121|potion merchant magnus"].get("missed_twice") == []

@@ -9,7 +9,7 @@ import os
 import re
 import threading
 
-from . import jsonio as json, paths
+from . import datafile, jsonio as json, paths
 
 _k: dict[str, Any] | None = None
 _lock = threading.Lock()
@@ -56,17 +56,16 @@ def data() -> dict[str, Any]:
     global _k, _k_from
     with _lock:
         if _k is None or _k_from != paths.DATA:
-            _k_from = paths.DATA
-            path = os.path.join(paths.DATA, "knowledge.json")
-            k: dict[str, Any]
-            if os.path.exists(path):
-                with open(path, encoding="utf-8") as f:
-                    k = json.load(f)
-            else:
-                k = {"npcs": [], "cities": [], "items": [], "maps": [], "squares": {}}
+            # the one file this module can't do without when it is there: a broken one raises
+            # datafile.DataFileError (a copy of the data without it has nothing known)
+            k: dict[str, Any] = datafile.read("knowledge.json", dict) if os.path.exists(
+                os.path.join(paths.DATA, "knowledge.json")) else {}
+            empty: dict[str, Any] = {"npcs": [], "cities": [], "items": [], "maps": [], "squares": {}}
+            for table, rows in empty.items():
+                k.setdefault(table, rows)
             k["_items"] = {i["name"].lower(): i for i in k.get("items", [])}
             k["_templates"] = _templates(k["_items"])
-            _k = k
+            _k, _k_from = k, paths.DATA
         return _k
 
 
@@ -109,7 +108,7 @@ def shop_lists() -> dict[str, dict[str, int]]:
     with _lock:
         if _lists is None or _lists_from != paths.DATA:
             _lists_from = paths.DATA
-            raw: object = json.read(os.path.join(paths.DATA, "shop_lists.json"), {}, encoding="utf-8")
+            raw: object = datafile.read_or("shop_lists.json", dict, {}, absent_ok=True)
             lists: object = raw.get("lists") if json.is_object(raw) else None
             out: dict[str, dict[str, int]] = {}
             if json.is_object(lists):
@@ -131,7 +130,7 @@ def listed_lacks(npc_map: int, npc: str, item: str | None) -> bool:
     with _lock:
         if _lacks is None or _lacks_from != paths.DATA:
             _lacks_from = paths.DATA
-            raw: object = json.read(os.path.join(paths.DATA, "shop_lists.json"), {}, encoding="utf-8")
+            raw: object = datafile.read_or("shop_lists.json", dict, {}, absent_ok=True)
             rows: object = raw.get("except") if json.is_object(raw) else None
             out: dict[tuple[int, str], set[str]] = {}
             for r in rows if json.is_array(rows) else []:
