@@ -860,7 +860,7 @@ You can configure this behavior under **Character → Settings → Potions**.
 
 **Stopping after deaths**
 
-Under **Character → Settings → Fighting**, you can set how many deaths to allow before stopping. With 3, the character may die 3 times and the run goes on each time; the 4th death is the one that ends it. (The XP loser window counts the other way: **Stop after at most this many deaths** stops the run at that death itself.)
+Under **Character → Settings → Fighting**, you can set how many deaths to allow before stopping. With 3, the character may die twice and the run goes on each time; the 3rd death is the one that ends it. (The XP loser window counts the same way: **Stop after at most this many deaths** stops the run at that death itself.)
 
 After that last death, the character first respawns in the city. Only after respawning does the bot stop the run, so your character is not left lying dead.
 

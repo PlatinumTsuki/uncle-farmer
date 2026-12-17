@@ -314,7 +314,7 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
         menu(_("&View"), [command("view_bot", lambda e: self.go_tab(0)),
                           command("view_plans", lambda e: self.go_tab(1)),
                           command("view_log", lambda e: self.go_tab(2))])
-        run_menu = menu(_("&Run"), [command("run_start", lambda e: self.start()),
+        run_menu = menu(_("&Run"), [command("run_start", lambda e: self.start_from_tab()),
                          command("run_stop", lambda e: self.stop()),
                          command("run_pause", lambda e: self.toggle_pause()),
                          command("run_stop_all", lambda e: self.stop_all()),

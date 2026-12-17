@@ -415,7 +415,7 @@ class HealthMixin(Parts):
         """We are dead: answer the respawn menu the way the profile says, wait to be alive again,
         then raise Respawned so the farm starts over (travelling back if we are elsewhere).
         Resurrection Crystals are bag items, so only with use_resurrection_crystal (the player's
-        rule: no bag items unless allowed). Stops at the death after max_deaths, so a map that is too hard
+        rule: no bag items unless allowed). Stops at the max_deaths-th death, so a map that is too hard
         doesn't kill us all night - but only once we are alive again in the city, never leaving
         the character dead where it fell. With stop_on_deaths off (or max_deaths 0) it never
         stops for deaths: it respawns and goes back every time.
@@ -432,7 +432,7 @@ class HealthMixin(Parts):
         self.let_go()
         following = getattr(self, "following", None)
         limit = self.p.get("max_deaths", 3) if self.p.get("stop_on_deaths", True) and not following else 0
-        last = bool(limit) and self.deaths > limit
+        last = bool(limit) and self.deaths >= limit
         order = self._respawn_order(last, bool(following))
         # The menu takes a moment to open after dying - after a game opened again or logged back
         # in, close to a minute (seen: 50 s).

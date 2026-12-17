@@ -403,25 +403,25 @@ def test_handle_death_answers_the_confirmation(clock: Clock, monkeypatch: pytest
 def test_handle_death_too_many_deaths_stops_in_the_city(clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(health.atlas, "label", stand_in(health.atlas.label, lambda mid: "Field"))
     h = H({"max_deaths": 3, "stop_on_deaths": True})
-    h.deaths = 3
+    h.deaths = 2
     h._dlg = {"open": 1, "top": {"rows": [[{"text": "back to the City"}]]}}
     h._me = {"hp": 100}
     with pytest.raises(Stopped) as e:
         h.handle_death()
-    assert "died 4 times" in str(e.value)
+    assert "died 3 times" in str(e.value)
     assert h.chosen[0] == RESPAWN["city"]
 
 
-def test_the_last_death_allowed_still_carries_on(clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
-    # "Deaths before stopping: 3" allows three deaths; it is the fourth that ends the run
+def test_a_death_before_the_last_one_still_carries_on(clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
+    # "Deaths before stopping: 3": the third death ends the run, the first two go on
     monkeypatch.setattr(health.atlas, "label", stand_in(health.atlas.label, lambda mid: "Field"))
     h = H({"max_deaths": 3, "stop_on_deaths": True, "respawn": "map"})
-    h.deaths = 2
+    h.deaths = 1
     h._dlg = {"open": 1, "top": {"rows": [[{"text": "Map Respawn"}]]}}
     h._me = {"hp": 100}
     with pytest.raises(Respawned):
         h.handle_death()
-    assert h.deaths == 3
+    assert h.deaths == 2
 
 
 def test_handle_death_menu_never_opens_stops(clock: Clock) -> None:

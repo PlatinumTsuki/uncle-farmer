@@ -160,6 +160,11 @@ class RunsMixin(FrameParts):
         """The plan command's target: the Plans list there, otherwise the Bot tab's choice."""
         return self.listed_item() if self.nb.GetSelection() == 1 else self.selected_item()
 
+    def start_from_tab(self) -> str | None:
+        """The Start command (F5, the Run menu): on the Plans tab the plan or script highlighted there, from
+        anywhere else the Bot tab's own choice, as the Start button there does."""
+        return self.start(item=self.listed_item() if self.nb.GetSelection() == 1 else None)
+
     def show_summary(self) -> None:
         item = self.listed_item()
         if not item:

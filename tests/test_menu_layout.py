@@ -66,7 +66,7 @@ def command_spy(name: str) -> Callable[..., None]:
 
 for _name in ("open_tool", "sell_collection_now", "sell_shards_now", "clean_bag_now", "store_items_now",
               "restock_now", "update_shard_prices_now", "edit_profile", "edit_bag", "scan_now",
-              "edit_other_profile", "export_character_settings", "import_character_settings", "start", "stop",
+              "edit_other_profile", "export_character_settings", "import_character_settings", "start_from_tab", "stop",
               "toggle_pause", "stop_all", "walk", "open_schedules", "show_results", "speak_results",
               "go_tab", "open_chat", "open_silencer", "open_market", "open_construction_scan"):
     setattr(MenuFrame, _name, command_spy(_name))
@@ -116,7 +116,7 @@ def test_only_three_context_groups_and_no_standalone_duplicates(frame: Any) -> N
     ("character_settings", "edit_profile", ()),
     ("character_bag", "edit_bag", ()), ("character_scan", "scan_now", ()),
     ("character_other", "edit_other_profile", ()), ("character_export", "export_character_settings", ()),
-    ("character_import", "import_character_settings", ()), ("run_start", "start", ()),
+    ("character_import", "import_character_settings", ()), ("run_start", "start_from_tab", ()),
     ("run_stop", "stop", ()), ("run_pause", "toggle_pause", ()), ("run_stop_all", "stop_all", ()),
     ("run_walk", "walk", ()), ("run_schedules", "open_schedules", ()),
     ("run_results", "show_results", ()), ("run_speak_results", "speak_results", ()),

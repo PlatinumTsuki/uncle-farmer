@@ -223,6 +223,13 @@
   was already lost now counts, also when Uncle Farmer was closed meanwhile.
 - The number typed for the mode you leave is saved too.
 
+**Deaths and Start**
+
+- **Deaths before stopping** now ends the farm at that death, as the XP loser does: with 3, the third death
+  stops the run (the farm used to allow three and stop at the fourth). A profile set to 3 stops one death sooner.
+- Start (F5, and the Run menu) on the Plans tab starts the plan or script highlighted there, not the one chosen
+  on the Bot tab. The Start button on the Bot tab and F5 from any other tab are as before.
+
 **Potions: a chosen potion that runs out is stood in for**
 
 - A red or blue potion chosen by name, once used up, left the character drinking nothing, and the run

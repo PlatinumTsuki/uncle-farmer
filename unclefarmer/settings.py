@@ -160,8 +160,8 @@ PROFILE_DEFAULTS: dict[str, Any] = {
     "flee_on_panic": False,   # farming: hearthstone to town, heal, come back when HP stays under panic_below
     "respawn": "city",        # after dying: back to the city; "map" exists but isn't offered
     "use_resurrection_crystal": False,  # respawn with Resurrection Crystals (bag items: only if allowed)
-    "stop_on_deaths": True,   # stop the run at the death after max_deaths (off: farm on, however often)
-    "max_deaths": 3,          # deaths allowed: the run goes on after each, and stops at the next one (0 also means never)
+    "stop_on_deaths": True,   # stop the run at the max_deaths-th death (off: farm on, however often)
+    "max_deaths": 3,          # the run goes on after each death but the last: it stops at this one (0 also means never)
     "panic_after": 3.0,       # ...for this many seconds
     "stop_when_out_of_potions": True,  # the last red (or blue) potion is gone: end the run (restocked ones excepted)
     "walk_diagonal": True,    # walk on the slant across open ground (both direction keys held at once)
