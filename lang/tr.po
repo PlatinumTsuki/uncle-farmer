@@ -12880,6 +12880,10 @@ msgstr "Canlılık yettikçe öldürdüklerimize {skill} (şu an {n})"
 msgid "{skill} opened no menu (cooling down, or not enough MP?)"
 msgstr "{skill} menü açmadı (bekleme süresinde mi, MP yetmiyor mu?)"
 
+msgid ""
+"{skill} opened no menu from the skills panel (cooling down, or the game ignored the key?)"
+msgstr ""
+
 msgid "{skill} put on the empty skill key {key} (page {page})"
 msgstr "{skill} boş beceri tuşu {key} üzerine kondu (sayfa {page})"
 

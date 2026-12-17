@@ -12520,6 +12520,10 @@ msgstr ""
 msgid "{skill} opened no menu (cooling down, or not enough MP?)"
 msgstr ""
 
+msgid ""
+"{skill} opened no menu from the skills panel (cooling down, or the game ignored the key?)"
+msgstr ""
+
 msgid "{skill} put on the empty skill key {key} (page {page})"
 msgstr ""
 

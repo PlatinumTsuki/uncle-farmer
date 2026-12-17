@@ -200,9 +200,10 @@ def put_skill(bot: Bot, name: str) -> bool:
 
 
 def _put_skill(bot: Bot, name: str) -> bool:
-    """One learned skill on a skill key, for something the bot needs now (a teleport skill for
-    travel): True when it is on a key already or was put on an empty one. Never onto a key in use;
-    with no empty key it says so and leaves the keys alone."""
+    """One learned skill on a skill key, for something the bot needs now (the class's basic attack for the
+    guard fight of an experience loss run; a teleport trip no longer puts anything on a key): True when it
+    is on a key already or was put on an empty one. Never onto a key in use; with no empty key it says so
+    and leaves the keys alone."""
     sk = bot.a.json("mem skills")
     if not json.is_object(sk) or "combat" not in sk:
         return False

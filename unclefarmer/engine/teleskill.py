@@ -1,7 +1,8 @@
 """Teleport skills for travel: a Mage's Teleportation (city squares) and an Elf's Elven Teleportation
 (the high-level lands), recorded by hand 2026-11-13 (docs/GAME_GUIDE.md, "Teleport skills").
 
-The game's way: press the skill's key; the server sends the places the skill's level gives and the
+The game's way: open the skill's menu (its key, or its row in the bag's Combat skills panel when it is
+on no key); the server sends the places the skill's level gives and the
 client lists them ("Please select a location to teleport"); choosing one starts a 10-second channel
 costing 30% mana; when it ends the new map loads on that place's marker. Any hit on the caster
 breaks the channel (nothing says so: the map just never changes), and no skill works inside a safe

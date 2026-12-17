@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**Teleport skills: a skill that is on no key**
+
+- A teleport skill opened from the bag's skills panel first closes any window or text box, checks that the cursor is on the skill's row just before pressing the key, and says aloud when no menu opened and when the skill is left out of the trip
+- A panel that can't be reached, a window that won't close, a cursor that moves, or a skills list that can't be read is another try (three tries, then the skill is left out of the trip) instead of leaving that place out of the trip at once
+- The bag goes back to the items panel when the panel it was on could not be read
+- The user guide no longer says the bot puts a teleport skill on an empty key for a trip
+
 **Menu choices: read errors no longer stop a run, and every failure says why**
 
 - A menu choice no longer stops a run for good when the agent says it could not even read the game (busy, connection closed, window missing): nothing was chosen, so the run goes on by the keys or reconnects. Any other error from the game still stops it, because the choice may have gone through

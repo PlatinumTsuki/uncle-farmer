@@ -570,7 +570,7 @@ class TravelMixin(Parts):
             failed[key] = failed.get(key, 0) + 1
             if failed[key] >= self.SPELL_TRIES:
                 avoid.add(leg["skill"])
-                self.log(_("leaving {skill} out of this trip and planning again", skill=leg["skill"]))
+                self.log(_("leaving {skill} out of this trip and planning again", skill=leg["skill"]), speak=True)
 
     def spell_slot(self, skill: str, *, bind: bool = True) -> tuple[combat.SkillBook, dict[str, Any]] | None:
         """The skill book and key entry, optionally putting the skill on an empty key first.
@@ -594,28 +594,23 @@ class TravelMixin(Parts):
         """A teleport skill leg (travel "skill"): out of the safe zone, nothing attacking, off the
         beast, open the skill's menu, choose the place, and wait for the new map. An unbound
         teleport opens with Space on its combat skills row.
-        True: arrived. False: this place or skill can't be used (no MP, not in the menu, etc.) -
-        left out of the trip. None: broken off (a hit during the channel, no menu): another try
-        after the fight. A teleport is done only when the map changes: nothing says a channel broke."""
+        True: arrived. False: this place or skill can't be used (no MP, not in the menu, not in the
+        skills panel) - left out of the trip. None: broken off (a hit during the channel, no menu,
+        a window or the panel that wouldn't let the cursor reach the skill): another try after the
+        fight. A teleport is done only when the map changes: nothing says a channel broke."""
         skill, place, mid = leg["skill"], leg["place"], self.map_id()
         slot = self.spell_slot(skill, bind=False)
-        selection = None
-        if slot is None:
-            skills = self.a.json("mem skills")
-            rows: list[dict[str, Any]] = (skills.get("combat") or []) if jsonio.is_object(skills) else []
-            row = next((i for i, entry in enumerate(rows) if entry.get("name") == skill), None)
-            if row is None:
-                return False
-            selection = (row, len(rows))
         ready = self._prepare_teleport(skill, mid)
         if ready is not True:
             return ready
         previous_panel = None
         try:
-            if selection is not None:
-                previous_panel = self.ui().get("panel")
-                if not as_bot(self).panel_cursor(4, *selection):
-                    return False
+            if slot is None:
+                panel = self.ui().get("panel")
+                previous_panel = panel if isinstance(panel, int) else 0     # unreadable: the items
+                selected = self._select_in_panel(skill)
+                if selected is not True:
+                    return selected
                 key = "space"
             else:
                 assert slot is not None
@@ -628,7 +623,11 @@ class TravelMixin(Parts):
             self.key(key)
             d = self.wait_dialog(4.0)
             if d is None or not d.get("top"):
-                self.log(_("{skill} opened no menu (cooling down, or not enough MP?)", skill=skill))
+                if slot is None:
+                    self.log(_("{skill} opened no menu from the skills panel (cooling down, or the game ignored "
+                               "the key?)", skill=skill), speak=True)
+                else:
+                    self.log(_("{skill} opened no menu (cooling down, or not enough MP?)", skill=skill))
                 return None
             seen = teleskill.menu_places(d.get("top"))
             teleskill.learn(as_bot(self), skill, seen)
@@ -653,6 +652,29 @@ class TravelMixin(Parts):
                 self.close_dialogs()
             if isinstance(previous_panel, int) and previous_panel != 4:
                 as_bot(self).goto_panel(previous_panel)
+
+    def _select_in_panel(self, skill: str) -> bool | None:
+        """The cursor of the combat skills panel (4) onto the skill's row, nothing in the way, and
+        checked once more before the key. True: ready. False: the skill isn't in the panel's list.
+        None: the list unreadable, a window that won't close, or a cursor that won't stay on the
+        row - another try, the place is no worse for it."""
+        skills = self.a.json("mem skills")
+        if not jsonio.is_object(skills) or not isinstance(skills.get("combat"), list):
+            return None                       # an error reply, or no list at all
+        rows: list[dict[str, Any]] = skills["combat"]
+        row = next((i for i, entry in enumerate(rows) if entry.get("name") == skill), None)
+        if row is None:
+            return False
+        self.close_text_box()                 # the arrow keys and Space would go into it, or into a menu
+        if not self.close_dialogs():
+            return None
+        if not as_bot(self).panel_cursor(4, row, len(rows)):
+            return None
+        shown = self.ui()
+        if shown.get("panel") != 4 or shown.get("cursor") != row:
+            self.log(_("couldn't reach {skill} in the skills panel", skill=skill), speak=True)
+            return None
+        return True
 
     def _prepare_teleport(self, skill: str, mid: int) -> bool | None:
         """Reach a castable position, check MP and attackers, and dismount."""

@@ -357,9 +357,8 @@ def inside_cell(v: Village) -> tuple[int, int]:
 # ---------------------------------------------------------------------------------------- the attack
 def attack_key(b: Bot) -> tuple[str, int | None, float | None]:
     """The key that hits the guard, as (key, skill page or None, range or None): the class's basic
-    attack (data/skills.json role "base_attack"), put on an empty skill key when it is on none (as
-    a teleport is); else the first skill on the keys that attacks a target; else the profile's
-    first attack key. The first attack key itself is no good: a Hunter's is often Escape, which
+    attack (data/skills.json role "base_attack"), put on an empty skill key when it is on none; else the
+    first skill on the keys that attacks a target; else the profile's first attack key. The first attack key itself is no good: a Hunter's is often Escape, which
     jumps away from the guard, and a Mage's Ice Orb started no fight (live 2026-11-13/15)."""
     sb = b.skillbook or combat.SkillBook(b)
     b.skillbook = sb

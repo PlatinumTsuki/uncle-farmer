@@ -13319,6 +13319,11 @@ msgstr ""
 msgid "{skill} opened no menu (cooling down, or not enough MP?)"
 msgstr "{skill} n'a ouvert aucun menu (recharge, ou pas assez de MP ?)"
 
+msgid ""
+"{skill} opened no menu from the skills panel (cooling down, or the game ignored the key?)"
+msgstr ""
+"{skill} n'a ouvert aucun menu depuis le panneau des sorts (recharge, ou touche ignorée par le jeu ?)"
+
 msgid "{skill} put on the empty skill key {key} (page {page})"
 msgstr "{skill} placé sur la touche de sort libre {key} (page {page})"
 

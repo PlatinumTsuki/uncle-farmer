@@ -154,6 +154,9 @@ class Bot(TravelMixin):
         self.closed += 1
         return True
 
+    def close_text_box(self) -> bool:
+        return False
+
     def dialog(self) -> dict[str, Any]:
         return self.dialog_value
 

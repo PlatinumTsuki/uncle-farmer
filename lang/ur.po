@@ -13228,6 +13228,11 @@ msgstr "{skill} hamare shikar par, jab tak Vitality hai (abhi {n})"
 msgid "{skill} opened no menu (cooling down, or not enough MP?)"
 msgstr "{skill} ne koi menu nahi khola (cooldown, ya MP kafi nahi?)"
 
+msgid ""
+"{skill} opened no menu from the skills panel (cooling down, or the game ignored the key?)"
+msgstr ""
+"{skill} ne skills panel se koi menu nahi khola (cooldown, ya game ne key ko nazar andaz kar diya?)"
+
 msgid "{skill} put on the empty skill key {key} (page {page})"
 msgstr "{skill} khali skill key {key} par rakh diya (page {page})"
 

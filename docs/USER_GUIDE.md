@@ -469,9 +469,9 @@ When it teleports, the bot:
 1. Walks out of the town first if it is standing in one. No skill works in a town's safe zone.
 2. Deals with anything attacking it. Any hit breaks the 10-second channel.
 3. Gets off the fusion beast.
-4. Presses the skill's key and chooses the place from the game's list. If the skill is on no key, the bot puts it on an empty skill key, as it does for heals and buffs.
+4. Opens the skill's menu and chooses the place from the game's list. A skill that is on a skill key is opened with that key. A skill that is on no key is opened from the backpack's combat skills panel: the bot closes any window or text box, puts the cursor on the skill's row, checks it, presses **Space**, and puts the backpack back on the panel it was on. The bot does not put the skill on a key for a trip.
 
-The first time, the bot learns which places this character's skill lists (the list grows with the skill's level) and remembers them. If something hits it during the channel, it fights back and tries again. After three broken tries it goes another way.
+The first time, the bot learns which places this character's skill lists (the list grows with the skill's level) and remembers them. If something hits it during the channel, it fights back and tries again. A panel the cursor can't reach, a window that won't close or a skill that opens no menu is a broken try too, and the bot says so aloud. After three broken tries it leaves the skill out of the trip and goes another way.
 
 **Teleport stones and the hearthstone.** **Use teleport stones and the hearthstone from the bag** (Travel) decides whether the planned route may use them. Even when it is unticked, the hearthstone is still the last way out of a stuck walk (after pushing, walking elsewhere and leaving by the map's exit, never in a town, a dungeon or a wedding hall), and it is what ends a run on the hearthstone ending and what a low-HP escape uses. If your hearthstone has another name in the bag, write it in **Hearthstone item** (Advanced, Other): the route planner uses that name too.
 
@@ -1010,7 +1010,7 @@ If there is no empty skill key for a skill the bot needs, it cannot cast that sk
 The game has two pages of skill keys, and the bot uses both: it turns the page for a skill on page 2, and back. If you never use page 2, tick **Use only the skills of page 1 (never turn to skill page 2)** under **Character → Settings → Fighting** (unticked by default). Then:
 
 - the skills on page 2 are left alone: no fight, trip or guard uses them, so the bot never turns the page there. The log names them once: "skill page 2 left alone (only the skills of page 1 are used): ...";
-- the empty keys the bot fills are those of page 1 only. A heal, shield, dispel or buff it needs, or the teleport skill for a trip, that is only on page 2 is put on an empty key of page 1 if one is free; else it says what is missing, as above. Attack skills are never moved: put the ones you want on page 1;
+- the empty keys the bot fills are those of page 1 only. A heal, shield, dispel or buff it needs that is only on page 2 is put on an empty key of page 1 if one is free (a teleport skill for a trip is never put on a key: it is opened from the skills panel when it is on none); else it says what is missing, as above. Attack skills are never moved: put the ones you want on page 1;
 - the Keyboard Manager still applies a keyboard profile to both pages, as you asked it to, and leaves page 1 shown.
 
 You can turn off this automatic key assignment behavior on the **Fighting** page.
