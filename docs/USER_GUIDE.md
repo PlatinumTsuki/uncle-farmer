@@ -1129,7 +1129,11 @@ Saved rules are app-wide and restore automatically when the app starts or a new 
 Scripts may change live muting afterward: a script's `sound_mute` replaces the game's whole list,
 the saved rules included, and they are not put back when the script ends. They come back when you
 Save in the Sound Silencer, when the game restarts, or when Uncle Farmer is opened again. Corrupt configuration is logged and does not silently
-clear live mute rules. Existing audio lines use supported MUTE controls and subsequent signed-PCM
+clear live mute rules. If settings.json can't be read when the dialog opens (another program has it
+open), or the saved list is not valid, the dialog opens with the reason, says it aloud, and keeps
+Add and Save off: the saved list is never taken for an empty one and written over. When it is the
+game's restore that can't read the file, nothing is changed and it tries again a few seconds later.
+Existing audio lines use supported MUTE controls and subsequent signed-PCM
 writes become silence; already-buffered audio without hardware MUTE may finish first.
 
 Uncle Farmer includes several tools for tasks outside regular farming. You can run them manually from the **Tools** menu or use them in scripts.
@@ -2400,7 +2404,12 @@ in front.
 
 With **Whenever its window isn't in front**, Ctrl+M and Ctrl+U still work, until you next switch
 windows. A game the bot silenced that way talks again when you choose another mode for it, and when
-Uncle Farmer closes.
+Uncle Farmer closes. Pausing a bot leaves such a game to the window in front too: a game that is
+behind another window stays quiet, and the one you switch to keeps talking, after the pause as before it.
+
+A game that doesn't take the command (it is still starting, or its sound isn't loaded yet) is asked
+again every few seconds, in every mode, until it does. Ctrl+M and Ctrl+U say "The game's sound isn't
+ready yet" for such a game, and a bot that starts in it says that it couldn't turn the game's speech off.
 
 A game muted by **Always** talks again when you choose another mode for it (while a bot still runs
 in it, **While a bot runs** keeps it quiet until the run ends), and **Always** mutes it again when you

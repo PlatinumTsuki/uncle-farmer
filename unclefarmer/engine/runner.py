@@ -492,11 +492,20 @@ class Run(threading.Thread):
             settings.set_not_saved(profile, "points_key", "")     # an older agent can't read the T key's answer
         if agent < AGENT_SPEECH:
             settings.set_not_saved(profile, "vitals_key", "")     # an older agent can't read the own-HP key's answer
-        elif self.speech_mode_for(app, profile) in ("running", "always") and link.send("speech") == "on":
+        elif self.speech_mode_for(app, profile) in ("running", "always"):
+            self._mute_game(link)
+        return guard
+
+    def _mute_game(self, link: AgentLink) -> None:
+        """The game's own speech off for the run (kept for its end). "unknown" is a game whose sound isn't
+        loaded yet: said, not taken for a game that talks as it was."""
+        now = link.send("speech")
+        if now == "on":
             self.muted = link.send("speech off") == "off"
             if self.muted:
                 self.log(_("the game's own speech is off while the bot runs"))
-        return guard
+        elif now == "unknown":
+            self.log(_("the game's own speech can't be turned off yet: the game's sound isn't ready"))
 
     def speech_mode_for(self, app: dict[str, Any], profile: dict[str, Any]) -> str:
         """When this character's game is muted (its own choice, else the app's), kept for the run's
@@ -516,6 +525,7 @@ class Run(threading.Thread):
         bot.agent_sheet = agent >= AGENT_SHEET
         bot.agent_slots = agent >= AGENT_SLOTS and bot.p.get("skills_by_slot", True)
         bot.guarding = guard == "on"     # let go while paused: the player may play by hand then
+        bot.speech_front = self.speech_mode == "front"      # the window in front decides, a pause leaves speech alone
         if day_end:
             bot.daily_stop_at = day_end.timestamp()
             bot.daily_reset = daily.reset_clock()
@@ -628,6 +638,7 @@ class Run(threading.Thread):
         link.send("keysup")
         bot.held.clear()
         bot.guarding = self._arm(link, agent, bot.p, settings.load_app()) == "on"
+        bot.speech_front = self.speech_mode == "front"      # read again with the settings: the mode may have changed
 
     def _set_up(self, bot: Bot, snap: dict[str, Any], profile: dict[str, Any], found: dict[str, Any], agent: int,
                 app: dict[str, Any]) -> None:

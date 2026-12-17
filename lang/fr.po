@@ -5963,6 +5963,9 @@ msgstr "La parole du jeu"
 msgid "The game's skill texts don't describe this one."
 msgstr "Les textes des sorts du jeu ne décrivent pas celui-ci."
 
+msgid "The game's sound isn't ready yet. Try again in a moment."
+msgstr "Le son du jeu n'est pas encore prêt. Réessayez dans un instant."
+
 msgid ""
 "The games are closed. Start Mist World again: it loads the agent as it starts."
 msgstr ""
@@ -6076,6 +6079,15 @@ msgstr "Impossible d'enregistrer le rapport dans {path} : {error}"
 
 msgid "The room"
 msgstr "La salle"
+
+msgid "The saved sound list could not be read, so it is left as it is: {error}"
+msgstr ""
+"La liste de sons enregistrée n'a pas pu être lue, elle est donc laissée telle quelle : {error}"
+
+msgid ""
+"The saved sound list is not valid, so it is left as it is. Correct or remove sound_silencer in settings.json: {error}"
+msgstr ""
+"La liste de sons enregistrée n'est pas valide, elle est donc laissée telle quelle. Corrigez ou retirez sound_silencer dans settings.json : {error}"
 
 msgid ""
 "The saved {stage} list couldn't be read ({err}). It is shown from the old trigger ticks; OK saves this list in its place."
@@ -10904,6 +10916,11 @@ msgid ""
 "the game's memory can't be read: the warning that it is running out is off"
 msgstr ""
 "la mémoire du jeu ne peut pas être lue : l'avertissement avant qu'elle ne manque est désactivé"
+
+msgid ""
+"the game's own speech can't be turned off yet: the game's sound isn't ready"
+msgstr ""
+"la voix du jeu ne peut pas encore être coupée : le son du jeu n'est pas prêt"
 
 msgid "the game's own speech is off while the bot runs"
 msgstr "la voix du jeu est coupée pendant que le bot tourne"

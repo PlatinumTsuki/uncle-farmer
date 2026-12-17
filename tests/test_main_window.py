@@ -1236,3 +1236,28 @@ def test_unmuting_and_the_already_cases_say_the_name_too(monkeypatch: pytest.Mon
     w.set_game_speech(False)
     w.set_game_speech(False)
     assert w.said[2:] == ["Hero - S1 muted.", "Hero - S1 was already muted."]
+
+
+def test_what_was_noted_about_a_closed_game_is_forgotten_when_the_list_is_remade(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Windows gives a process id to the next program that asks: a new game with the id of a closed one
+    was taken for it, and never silenced or set."""
+    monkeypatch.setattr(games_part, "games", lambda: [(42, None, None)])
+    monkeypatch.setattr(games_part, "agents", lambda: [(9000, 42, "live")])
+    w: Any = Win(games=[(42, "", ""), (43, "", "")])
+    w.silenced, w.always_muted, w.speech_owed = {42, 43}, {42, 43}, {43}
+    w.voice_fixed, w.keys_allowed = {42: False, 43: False}, {43: False}
+
+    w.refresh_games()
+
+    assert w.silenced == {42} and w.always_muted == {42} and w.speech_owed == set()
+    assert w.voice_fixed == {42: False} and w.keys_allowed == {}
+
+
+def test_a_slow_game_that_is_still_alive_keeps_its_notes(monkeypatch: pytest.MonkeyPatch) -> None:
+    nothing: list[tuple[int, str | None, str | None]] = []
+    monkeypatch.setattr(games_part, "games", lambda: nothing)     # it didn't answer this time...
+    monkeypatch.setattr(games_part, "agents", lambda: [(9000, 42, "live")])      # ...but its agent is there
+    w: Any = Win(games=[(42, "", "")])
+    w.silenced = {42}
+    w.refresh_games()
+    assert w.silenced == {42}

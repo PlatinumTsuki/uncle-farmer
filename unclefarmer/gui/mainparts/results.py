@@ -14,6 +14,24 @@ from ..results import ResultsDialog
 from .base import FrameParts, foreground_pid
 
 
+def _ask_speech(pid: int, want: str) -> str:
+    """One game told to talk ("on") or be silent ("off"): "changed", "same" (it was so already), "old" (an
+    agent without the command), "loading" (the game's sound isn't loaded yet, so the agent can't tell)
+    or "" (it didn't answer, or didn't take it)."""
+    try:
+        with AgentLink(pid=pid, timeout=3) as a:
+            now = a.send("speech")
+            if now == "unknown":
+                return "loading"
+            if now not in ("on", "off"):
+                return "old"
+            if now == want:
+                return "same"
+            return "changed" if a.send("speech " + want) == want else ""
+    except (AgentError, OSError):
+        return ""
+
+
 class ResultsMixin(FrameParts):
     # ------------------------------------------------------------ results and the game's voice
     def live_tally(self, character: str) -> Tally | None:
@@ -73,6 +91,7 @@ class ResultsMixin(FrameParts):
         todo = [pid for pid, _n, _w in list(self.games) if self.voice_fixed.get(pid, True) != want]
         if not todo:
             return
+        before = {pid: self.voice_fixed.get(pid, True) for pid in todo}
         for pid in todo:
             self.voice_fixed[pid] = want
 
@@ -82,7 +101,8 @@ class ResultsMixin(FrameParts):
                     with AgentLink(pid=pid, timeout=3) as a:
                         a.send("voicefix " + ("on" if want else "off"))
                 except (AgentError, OSError):
-                    pass
+                    if self.voice_fixed.get(pid) == want:
+                        self.voice_fixed[pid] = before[pid]      # not told: asked again at the next look
         threading.Thread(target=work, daemon=True).start()
 
     def keep_other_keys(self) -> None:
@@ -96,6 +116,7 @@ class ResultsMixin(FrameParts):
         todo = [pid for pid, _n, _w in list(self.games) if self.keys_allowed.get(pid, True) != want]
         if not todo:
             return
+        before = {pid: self.keys_allowed.get(pid, True) for pid in todo}
         for pid in todo:
             self.keys_allowed[pid] = want
 
@@ -105,7 +126,8 @@ class ResultsMixin(FrameParts):
                     with AgentLink(pid=pid, timeout=3) as a:
                         a.send("injected " + ("on" if want else "off"))
                 except (AgentError, OSError):
-                    pass
+                    if self.keys_allowed.get(pid) == want:
+                        self.keys_allowed[pid] = before[pid]      # not told: asked again at the next look
         threading.Thread(target=work, daemon=True).start()
 
     def speech_chosen(self, pid: int, want: str) -> None:
@@ -119,6 +141,9 @@ class ResultsMixin(FrameParts):
         muted: set[int] | None = getattr(self, "always_muted", None)
         if muted is not None:
             muted.discard(pid)
+        owed: set[int] | None = getattr(self, "speech_owed", None)
+        if owed is not None:
+            owed.discard(pid)           # the player's own choice is the last word
 
     def set_game_speech(self, talk: bool, every: bool = False) -> None:
         """Mute (talk False) or unmute the selected game - each game on its own, so muting one that
@@ -136,25 +161,16 @@ class ResultsMixin(FrameParts):
                 self.say(_("No game with the agent is running.") if not self.games else _("Select a game first."))
                 return
             games = [self.games[i]]
-        changed = same = old = 0
-        for pid, _name, _where in games:
-            try:
-                with AgentLink(pid=pid, timeout=3) as a:
-                    now = a.send("speech")
-                    if now not in ("on", "off"):
-                        old += 1
-                        continue
-                    if now == want:
-                        same += 1
-                    elif a.send("speech " + want) == want:
-                        changed += 1
-                    else:
-                        continue
-            except (AgentError, OSError):
-                continue
-            self.speech_chosen(pid, want)
-        if not (changed or same or old):
+        answers = [(pid, _ask_speech(pid, want)) for pid, _name, _where in games]
+        changed, same, old, loading = (sum(1 for _p, a in answers if a == kind)
+                                       for kind in ("changed", "same", "old", "loading"))
+        for pid, answer in answers:
+            if answer in ("changed", "same"):
+                self.speech_chosen(pid, want)
+        if not (changed or same or old or loading):
             self.say(_("No game with the agent is running."))
+        elif loading and not (changed or same):
+            self.say(_("The game's sound isn't ready yet. Try again in a moment."))
         elif old and not (changed or same):
             self.say(_("This game started with an older agent. Restart it to mute it."))
         elif not every:

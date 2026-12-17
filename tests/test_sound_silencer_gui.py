@@ -17,7 +17,7 @@ from unclefarmer.link import AgentError
 def editor(monkeypatch: pytest.MonkeyPatch):
     app = wx.GetApp() or wx.App(False)
     initial = [dict(id=5, name="Bell", muted=False), dict(id=7, name="Rain", muted=True)]
-    monkeypatch.setattr(gui.silencer, "load", lambda: [dict(row) for row in initial])
+    monkeypatch.setattr(gui.silencer, "load", lambda strict=False: [dict(row) for row in initial])
     def forbid_save(*args: Any) -> None:
         pytest.fail("Draft editing must not save")
     monkeypatch.setattr(gui.silencer, "save", forbid_save)
@@ -200,7 +200,7 @@ def test_draft_edits_discard_on_reopen_then_save_restores_lists_and_names(editor
                                                                          monkeypatch: pytest.MonkeyPatch) -> None:
     frame, parent, _closed = editor
     saved = [dict(row) for row in frame.rows]
-    monkeypatch.setattr(gui.silencer, "load", lambda: [dict(row) for row in saved])
+    monkeypatch.setattr(gui.silencer, "load", lambda strict=False: [dict(row) for row in saved])
     frame.rename(5, "Unsaved name")
     frame.remove(7)
     frame.move(5)
@@ -259,7 +259,7 @@ def early(monkeypatch: pytest.MonkeyPatch):
     """The dialog as it is just after opening: the available sound IDs are still being read."""
     app = wx.GetApp() or wx.App(False)
     initial = [dict(id=5, name="Bell", muted=False), dict(id=7, name="Rain", muted=True)]
-    monkeypatch.setattr(gui.silencer, "load", lambda: [dict(row) for row in initial])
+    monkeypatch.setattr(gui.silencer, "load", lambda strict=False: [dict(row) for row in initial])
     parent = wx.Frame(None)
     parent.s = {"sound_silencer": []}  # type: ignore[attr-defined]
     frame = gui.SilencerDialog(parent, 42, "Hero", lambda: None, start_discovery=False)
@@ -336,3 +336,29 @@ def test_adding_goes_through_once_the_sounds_are_read(early: Any) -> None:
     early.discovered({5, 7, 10})
     early.add()
     assert 10 in early.ids[False] and early.entry.GetValue() == ""
+
+
+def test_a_saved_list_that_cannot_be_read_is_told_and_cannot_be_overwritten(monkeypatch: pytest.MonkeyPatch) -> None:
+    app = wx.GetApp() or wx.App(False)
+    spoken: list[str] = []
+
+    def speak(text: str, interrupt: bool = False) -> bool:
+        spoken.append(text)
+        return True
+    monkeypatch.setattr(gui.speech, "speak", speak)
+
+    def refuse(strict: bool = False) -> Any:
+        raise ValueError("Sound ID 7 is already in the list.")
+    monkeypatch.setattr(gui.silencer, "load", refuse)
+    parent = wx.Frame(None)
+    frame = gui.SilencerDialog(parent, 42, "Hero", lambda: None, start_discovery=False)
+    try:
+        assert "not valid" in frame.status.GetValue() and "already in the list" in frame.status.GetValue()
+        assert spoken == [frame.status.GetValue()]
+        frame.discovered({5})
+        assert "not valid" in frame.status.GetValue()          # reading the sounds doesn't wipe it
+        assert not frame.save_button.IsEnabled() and not frame.add_button.IsEnabled()
+    finally:
+        frame.Destroy()
+        parent.Destroy()
+        app.ProcessPendingEvents()

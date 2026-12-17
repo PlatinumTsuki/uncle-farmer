@@ -52,6 +52,7 @@ class ReadingMixin(Parts):
 
     held: set[str]
     guarding: bool
+    speech_front: bool          # the game's speech follows the window in front (the main window sets it)
     daily_stop_at: float
     daily_done: bool
     daily_reset: str
@@ -125,7 +126,9 @@ class ReadingMixin(Parts):
             # (the run's guard keeps them out only while the bot presses keys).
             guarded = getattr(self, "guarding", False) and self._game.send("guardmods off") == "off"
             # ... and so is its speech: a run mutes the game, and the player can't play it silent
-            talking = self._game.send("speech") == "off" and self._game.send("speech on") == "on"
+            # ("front": the main window sets it by the window in front, which a pause must not undo)
+            talking = (not getattr(self, "speech_front", False)
+                       and self._game.send("speech") == "off" and self._game.send("speech on") == "on")
             self._count_pause(True)
             before = self._where()
             self.log(_("paused"))

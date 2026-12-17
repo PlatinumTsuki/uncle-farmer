@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+**Game speech and the Sound Silencer: a game that missed a command**
+
+- A game that did not answer the "mute its speech" command (still starting, or its sound not loaded yet) is now
+  asked again every few seconds, in "Always" and "Whenever its window isn't in front", and when "Always" ends;
+  Ctrl+M and Ctrl+U say that the game's sound isn't ready instead of calling the agent old, and a bot started in
+  such a game says it could not turn the speech off. The voice-fix and other-programs'-keys switches are also
+  sent again to a game that missed them.
+- Pausing a bot no longer gives a game its speech back, then mutes it again, when its speech follows the window
+  in front.
+- The Sound Silencer no longer shows an empty list when the saved one can't be read or isn't valid: it says why,
+  aloud too, and keeps Add and Save off so the saved list is not written over. The restore of the saved rules no
+  longer unmutes a game when settings.json is busy for a moment: it tries again.
+- A new game that gets the process id of a closed one is silenced and set up like any other.
+
 **Menus and shops: smaller fixes**
 
 - A menu that closes while the bot walks its cursor to an entry stops the key presses instead of pressing on, and

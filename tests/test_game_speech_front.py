@@ -283,3 +283,168 @@ def test_an_older_agent_is_not_told_to_talk_again(monkeypatch: pytest.MonkeyPatc
     own("Bob", "never")
     f.keep_silent()
     assert Link.sent == []                       # it can't take a speech command: left alone
+
+
+# ---------------------------------------------------------------- a game that didn't take the command
+class Sick(Link):
+    """A game that doesn't answer for the pids in `Sick.down`."""
+
+    down: set[int] = set()
+
+    def __enter__(self) -> "Link":
+        if self.pid in Sick.down:
+            raise OSError("timed out")
+        return self
+
+
+def test_an_always_game_that_did_not_answer_is_silenced_at_the_next_look(monkeypatch: pytest.MonkeyPatch) -> None:
+    own("Bob", "always")
+    f = Window([(2, "Bob")])
+    Sick.down = {2}
+    monkeypatch.setattr(gamespeech, "AgentLink", Sick)
+    f.keep_silent()
+    assert Link.sent == [] and f.silenced == set() and f.always_muted == set()     # nothing was done, nothing is noted
+    Sick.down = set()
+    f.keep_silent()
+    assert Link.sent == [(2, "speech off")] and f.silenced == {2}
+    f.keep_silent()
+    assert Link.sent == [(2, "speech off")]                                       # and then once only
+
+
+def test_an_always_game_whose_sound_is_not_loaded_yet_is_asked_again() -> None:
+    own("Bob", "always")
+    f = Window([(2, "Bob")])
+    Link.answers = {2: "unknown"}                                                  # the agent can't tell yet
+    f.keep_silent()
+    assert Link.sent == [] and f.silenced == set()
+    Link.answers = {}
+    f.keep_silent()
+    assert Link.sent == [(2, "speech off")] and f.silenced == {2}
+
+
+def test_a_front_game_whose_sound_is_not_loaded_yet_is_not_noted_as_told(monkeypatch: pytest.MonkeyPatch) -> None:
+    f = Window([(1, "Hero")], app="front")
+    f.keep_silent()
+    Link.answers = {1: "unknown"}
+    assert front(monkeypatch, f, None) == [] and f.front_said == {}
+    Link.answers = {}
+    assert front(monkeypatch, f, None) == [(1, "speech off")] and f.front_said == {1: "off"}
+
+
+def test_a_game_that_did_not_take_talk_again_is_told_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    own("Bob", "always")
+    f = Window([(2, "Bob")])
+    f.keep_silent()
+    own("Bob", "never")
+    Sick.down = {2}
+    monkeypatch.setattr(gamespeech, "AgentLink", Sick)
+    Link.sent = []
+    f.keep_silent()
+    assert Link.sent == []
+    Sick.down = set()
+    f.keep_silent()
+    assert Link.sent == [(2, "speech on")]
+    f.keep_silent()
+    assert Link.sent == [(2, "speech on")]                                         # once it took it, no more
+
+
+def test_a_player_choice_after_a_failed_talk_again_is_kept(monkeypatch: pytest.MonkeyPatch) -> None:
+    own("Bob", "always")
+    f = Window([(2, "Bob")])
+    f.keep_silent()
+    own("Bob", "never")
+    Sick.down = {2}
+    monkeypatch.setattr(gamespeech, "AgentLink", Sick)
+    f.keep_silent()
+    f.choose(2, "off")                                    # Ctrl+M while it was not answering
+    Sick.down = set()
+    Link.sent = []
+    f.keep_silent()
+    assert Link.sent == []
+
+
+def test_a_new_game_with_the_pid_of_a_closed_one_is_silenced_again() -> None:
+    own("Bob", "always")
+    f = Window([(2, "Bob")])
+    f.keep_silent()
+    assert Link.sent == [(2, "speech off")]
+    f.forget_games(set())                                  # the game closed
+    f.keep_silent()
+    assert Link.sent == [(2, "speech off"), (2, "speech off")]
+    f.forget_games({2})                                    # still there: kept
+    f.keep_silent()
+    assert Link.sent == [(2, "speech off"), (2, "speech off")]
+
+
+def test_forgetting_closed_games_keeps_the_voice_and_key_notes_of_open_ones() -> None:
+    f = Window([(1, "Hero")])
+    f.silenced, f.voice_fixed, f.keys_allowed = {1, 2}, {1: False, 2: False}, {1: False, 2: True}  # type: ignore[attr-defined]
+    f.forget_games({1})
+    assert f.silenced == {1} and f.voice_fixed == {1: False} and f.keys_allowed == {1: False}      # type: ignore[attr-defined]
+
+
+class Talk:
+    """The part of the main window that Ctrl+M and Ctrl+U use."""
+
+    def __init__(self, games: list[tuple[int, str | None, None]]) -> None:
+        self.games = games
+        self.runs: dict[int, Any] = {}
+        self.silenced: set[int] = set()
+        self.said: list[str] = []
+
+    def selected_index(self) -> int | None:
+        return 0
+
+    def say(self, text: str, *_a: Any, **_k: Any) -> None:
+        self.said.append(text)
+
+    def speech_chosen(self, pid: int, want: str) -> None:
+        pass
+
+
+def test_muting_a_game_whose_sound_is_not_loaded_yet_says_so(monkeypatch: pytest.MonkeyPatch) -> None:
+    from unclefarmer.gui.mainparts import results
+    monkeypatch.setattr(results, "AgentLink", Link)
+    Link.answers = {7: "unknown"}
+    t = Talk([(7, None, None)])
+    results.ResultsMixin.set_game_speech(cast(Any, t), False)
+    assert t.said == ["The game's sound isn't ready yet. Try again in a moment."]
+    Link.answers = {7: "unknown command"}
+    t.said = []
+    results.ResultsMixin.set_game_speech(cast(Any, t), False)
+    assert t.said == ["This game started with an older agent. Restart it to mute it."]
+
+
+class Switches:
+    """What keep_voice_fix and keep_other_keys need of the window."""
+
+    def __init__(self) -> None:
+        self.games = [(5, None, None)]
+        self.s: dict[str, Any] = {"fix_voice": False, "other_keys": False}
+        self.voice_fixed: dict[int, bool] = {}
+        self.keys_allowed: dict[int, bool] = {}
+
+
+@pytest.mark.parametrize("keep, setting, notes", [("keep_voice_fix", "fix_voice", "voice_fixed"),
+                                                  ("keep_other_keys", "other_keys", "keys_allowed")])
+def test_a_game_that_did_not_answer_a_switch_is_told_again(monkeypatch: pytest.MonkeyPatch, keep: str, setting: str,
+                                                           notes: str) -> None:
+    from unclefarmer.gui.mainparts import results
+    sent: list[str] = []
+
+    class Game(Sick):
+        def send(self, line: str) -> str:
+            sent.append(line)
+            return "ok"
+
+    monkeypatch.setattr(results, "AgentLink", Game)
+    monkeypatch.setattr(results.threading, "Thread", Now)
+    w = Switches()
+    Sick.down = {5}
+    getattr(results.ResultsMixin, keep)(cast(Any, w))
+    assert sent == [] and getattr(w, notes) == {5: True}               # not told: the note is back to what it was
+    Sick.down = set()
+    getattr(results.ResultsMixin, keep)(cast(Any, w))
+    assert len(sent) == 1 and getattr(w, notes) == {5: False}
+    getattr(results.ResultsMixin, keep)(cast(Any, w))
+    assert len(sent) == 1

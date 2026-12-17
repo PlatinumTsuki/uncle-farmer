@@ -136,6 +136,8 @@ class GamesMixin(FrameParts):
         # port or secret, so poll() will immediately notice it again; a live game that was only
         # slow to answer is pinged again every UNAVAILABLE_RETRY seconds (poll), so it comes back.
         self.unavailable_agents = {pid: record for pid, record in advertised.items() if pid not in confirmed}
+        # a closed game's process id can come round again: nothing noted about it holds for the new one
+        self.forget_games(set(advertised) | set(self.runs))
         self.unavailable_checked = self.clock.time()
         # a game whose bot is still running stays in the list even if it didn't answer just now
         listed = {g[0] for g in self.games}

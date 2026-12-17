@@ -7,7 +7,7 @@ from typing import Any
 
 import wx
 
-from .. import silencer
+from .. import silencer, speech
 from ..i18n import _
 from ..link import AgentLink
 from .common import CONTROL_GAP, Dialog, MARGIN, SECTION_GAP, labeled, modal
@@ -28,9 +28,12 @@ class SilencerDialog(Dialog):
         self.ids: dict[bool, list[int]] = {False: [], True: []}
         load_error = ""
         try:
-            self.rows = [dict(row) for row in silencer.load()]
-        except (OSError, ValueError, RuntimeError) as e:
-            load_error = str(e)
+            self.rows = [dict(row) for row in silencer.load(strict=True)]
+        except OSError as e:
+            load_error = _("The saved sound list could not be read, so it is left as it is: {error}", error=e)
+        except (ValueError, RuntimeError) as e:
+            load_error = _("The saved sound list is not valid, so it is left as it is. Correct or remove "
+                           "sound_silencer in settings.json: {error}", error=e)
         panel = wx.Panel(self)
         box = wx.BoxSizer(wx.VERTICAL)
         self.entry = labeled(panel, box, _("Sound &ID:"), lambda w: wx.TextCtrl(w, style=wx.TE_PROCESS_ENTER))
@@ -68,6 +71,8 @@ class SilencerDialog(Dialog):
         self.save_button.Enable(not self.load_failed)
         self.refresh_lists()
         self.entry.SetFocus()
+        if load_error:
+            speech.speak(load_error)     # the status field has no focus: the screen reader wouldn't say it
         if start_discovery:
             threading.Thread(target=self.discover, name="sound-ids", daemon=True).start()
 
@@ -216,7 +221,7 @@ class SilencerDialog(Dialog):
             error = str(e)
         persisted: list[dict[str, Any]] | None = None
         try:
-            persisted = [dict(row) for row in silencer.load()]
+            persisted = [dict(row) for row in silencer.load(strict=True)]
         except (OSError, ValueError, RuntimeError):
             pass
         if not self.closed:

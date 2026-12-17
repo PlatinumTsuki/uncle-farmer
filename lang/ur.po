@@ -5916,6 +5916,10 @@ msgstr "Game ki apni awaaz"
 msgid "The game's skill texts don't describe this one."
 msgstr "Game ke skill texts is ko bayan nahi karte."
 
+msgid "The game's sound isn't ready yet. Try again in a moment."
+msgstr ""
+"Game ki awaaz abhi tayyar nahin hai. Thori der baad dobara koshish karein."
+
 msgid ""
 "The games are closed. Start Mist World again: it loads the agent as it starts."
 msgstr ""
@@ -6027,6 +6031,15 @@ msgstr "Report {path} mein save nahin ho saki: {error}"
 
 msgid "The room"
 msgstr "Kamra"
+
+msgid "The saved sound list could not be read, so it is left as it is: {error}"
+msgstr ""
+"Mehfooz ki hui sounds ki list parhi nahin ja saki, is liye woh jaisi hai waisi chhori gayi hai: {error}"
+
+msgid ""
+"The saved sound list is not valid, so it is left as it is. Correct or remove sound_silencer in settings.json: {error}"
+msgstr ""
+"Mehfooz ki hui sounds ki list durust nahin hai, is liye woh jaisi hai waisi chhori gayi hai. settings.json mein sound_silencer ko theek karein ya hata dein: {error}"
 
 msgid ""
 "The saved {stage} list couldn't be read ({err}). It is shown from the old trigger ticks; OK saves this list in its place."
@@ -10831,6 +10844,11 @@ msgid ""
 "the game's memory can't be read: the warning that it is running out is off"
 msgstr ""
 "game ki memory padhi nahi ja sakti: memory khatam hone se pehle ka warning band hai"
+
+msgid ""
+"the game's own speech can't be turned off yet: the game's sound isn't ready"
+msgstr ""
+"game ki apni speech abhi band nahin ho sakti: game ki awaaz abhi tayyar nahin hai"
 
 msgid "the game's own speech is off while the bot runs"
 msgstr "bot chalne ke doran game ki apni speech band rehti hai"

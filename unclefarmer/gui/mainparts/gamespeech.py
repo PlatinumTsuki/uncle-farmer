@@ -2,7 +2,9 @@
 choice (Character settings, Overview) or the app's (File, Settings, Speech and language).
 
 - "always": each game is silenced once, when it comes up (Ctrl+U still lets it talk); when its mode
-  becomes another one, it talks again (a run still going keeps it quiet, as "while a bot runs" does);
+  becomes another one, it talks again (a run still going keeps it quiet, as "while a bot runs" does).
+  A game that didn't take the command (it didn't answer, or its sound isn't loaded yet) is asked again
+  at the next look, and so is one that was to talk again;
 - "front": a game talks only while its window is in front. Players with several games open asked
   for it: switching to a game lets it talk, switching away silences it. Only a change of the window
   in front is acted on, so Ctrl+M or Ctrl+U holds until the next switch;
@@ -35,6 +37,7 @@ class GameSpeechMixin(FrameParts):
     speech_profiles: dict[str, tuple[float, str]]   # profile -> (its file's time, its own choice)
     front_said: dict[int, str]                # pid -> "on"/"off", what follow_front last told it
     always_muted: set[int]                    # games this window silenced for "always" (and the player didn't touch since)
+    speech_owed: set[int]                     # games to tell "on" that didn't take it yet (asked again at each look)
     front_busy: set[int]
     focus_timer: wx.Timer
 
@@ -50,6 +53,21 @@ class GameSpeechMixin(FrameParts):
             self.speech_modes, self.speech_profiles, self.front_said, self.front_busy = {}, {}, {}, set()
         if getattr(self, "always_muted", None) is None:
             self.always_muted = set()
+        if getattr(self, "speech_owed", None) is None:
+            self.speech_owed = set()
+
+    def forget_games(self, alive: set[int]) -> None:
+        """What this window noted about games that are gone (their process ids come round again: a new
+        game with the id of a closed one was taken for the old one, and never silenced or set)."""
+        for name in ("silenced", "always_muted", "speech_owed"):
+            noted: set[int] | None = getattr(self, name, None)
+            if noted is not None:
+                noted.intersection_update(alive)
+        for name in ("voice_fixed", "keys_allowed"):
+            kept: dict[int, bool] | None = getattr(self, name, None)
+            if kept is not None:
+                for pid in [p for p in kept if p not in alive]:
+                    kept.pop(pid, None)
 
     def speech_mode_of(self, profile: str | None) -> str:
         """The game speech mode for this character (the app's when no character is logged in)."""
@@ -82,9 +100,11 @@ class GameSpeechMixin(FrameParts):
         said = self.front_said
         todo: list[tuple[int, str]] = []
         running: dict[int, Any] = getattr(self, "runs", None) or {}
+        owed = self.speech_owed
         for pid, mode in modes.items():
             if mode == "always" and pid not in self.silenced:
-                self.silenced.add(pid)      # once per game (an older agent can't, and isn't asked again)
+                self.silenced.add(pid)      # once per game (an older agent can't, and isn't asked again; a game that
+                                            # fails to take it is forgotten again: _speech_failed)
                 self.always_muted.add(pid)
                 todo.append((pid, "off"))
             elif mode != "always" and pid in self.always_muted and (mode != "running" or pid not in running):
@@ -94,8 +114,14 @@ class GameSpeechMixin(FrameParts):
                     todo.append((pid, "on"))
             if mode != FRONT and before.get(pid) == FRONT and said.pop(pid, None) == "off" and mode != "always":
                 todo.append((pid, "on"))
+            if pid in owed:                 # one that didn't take "talk again" before: asked again, unless it no longer applies
+                owed.discard(pid)
+                if mode not in ("always", FRONT) and not any(p == pid for p, _w in todo) and (
+                        mode != "running" or pid not in running):
+                    todo.append((pid, "on"))
         for pid in [p for p in said if p not in modes]:
             said.pop(pid)                   # gone
+        owed.intersection_update(modes)
         if todo:
             threading.Thread(target=self._tell_speech, args=(todo,), daemon=True).start()
 
@@ -130,16 +156,35 @@ class GameSpeechMixin(FrameParts):
             told = self._send_speech(pid, want)
             if following:
                 wx.CallAfter(self._front_told, pid, want, told)
+            elif not told:
+                wx.CallAfter(self._speech_failed, pid, want)
 
     def _send_speech(self, pid: int, want: str) -> bool:
-        """Tell one game; True once it answered (an older agent, which can't, counts: left alone)."""
+        """Tell one game; True once it took it (an older agent, which can't, counts: left alone). False
+        when it didn't answer, or answers "unknown": its sound engine isn't loaded yet, so nothing was
+        changed (the game is asked again at the next look)."""
         try:
             with AgentLink(pid=pid, timeout=3) as a:
-                if a.send("speech") in ("on", "off"):
-                    a.send("speech " + want)
+                now = a.send("speech")
+                if now == "unknown":
+                    return False
+                if now in ("on", "off"):
+                    return a.send("speech " + want) == want
             return True
         except (AgentError, OSError):
             return False
+
+    def _speech_failed(self, pid: int, want: str) -> None:
+        """A game didn't take what keep_silent told it (on the interface's thread): the notes made
+        before the telling are undone, so the next look tells it again - unless the player chose by hand
+        since (speech_chosen), which these notes don't hold any more."""
+        self.speech_state()
+        if want == "off":
+            if pid in self.always_muted:
+                self.always_muted.discard(pid)
+                self.silenced.discard(pid)
+        elif pid not in self.silenced:
+            self.speech_owed.add(pid)
 
     def _front_told(self, pid: int, want: str, told: bool) -> None:
         self.front_busy.discard(pid)

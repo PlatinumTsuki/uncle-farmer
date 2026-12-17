@@ -11,7 +11,7 @@ from unclefarmer import paths, settings, stats
 from unclefarmer.engine import runner as R
 from unclefarmer.engine import script as script_mod
 from unclefarmer.engine.bot import Respawned
-from unclefarmer.link import AgentError
+from unclefarmer.link import AgentError, AgentLink
 from pathlib import Path
 import datetime as dt
 import types
@@ -92,6 +92,8 @@ class FakeBot:
         self.ran = False
         self.agent_state = False        # the runner sets these from the agent's version and the profile
         self.guarding = False
+        self.speech_front = False       # set by the runner: the game's speech follows the window in front
+        self.held: set[str] = set()     # keys the run holds down (a reconnect lets them go)
 
     def finish(self) -> None:
         self.finish_calls += 1
@@ -674,3 +676,32 @@ def test_a_refused_start_says_why_unless_the_game_is_still_connected(monkeypatch
     run, lines = reconnecting(monkeypatch, ReconnectLink(refusal="the game is still connected"))
     assert run._reconnect_saved_character(as_bot(types.SimpleNamespace()), R.AGENT_RECONNECT) is False  # pyright: ignore[reportPrivateUsage]
     assert lines == []                    # the server only took the character away: tried again later
+
+
+def test_run_says_when_the_game_s_sound_is_not_ready_to_be_muted(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    run, links, logs, _done = make(monkeypatch, tmp_path, app={"game_speech": "running"}, reply={"speech": "unknown"})
+    run.run()
+    assert "speech off" not in links[0].sent
+    assert any("can't be turned off yet" in line for line, _ in logs)
+    assert not any("speech is off" in line for line, _ in logs)
+    assert run.muted is False
+
+
+@pytest.mark.parametrize("mode, front", [("front", True), ("running", False), ("always", False)])
+def test_the_bot_is_told_whether_the_window_in_front_rules_the_game_s_speech(
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path, mode: str, front: bool) -> None:
+    run, _links, _logs, _done = make(monkeypatch, tmp_path, app={"game_speech": mode})
+    run.run()
+    assert bot_of(run).speech_front is front
+
+
+def test_a_reconnect_tells_the_bot_again_whether_the_window_in_front_rules_the_game_s_speech(
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    run, links, _logs, _done = make(monkeypatch, tmp_path, app={"game_speech": "running"})
+    run.run()
+    bot = bot_of(run)
+    assert bot.speech_front is False
+    monkeypatch.setattr(settings, "load_app", lambda: {"game_speech": "front"})     # changed while it was away
+    run.link = as_kind(AgentLink, links[0])
+    run._rearm(as_bot(bot), 27)  # pyright: ignore[reportPrivateUsage]
+    assert bot.speech_front is True

@@ -546,6 +546,7 @@ _lock = threading.RLock()
 # _load()'s answer about the file: read, not there, broken (kept aside, defaults), or there but
 # unreadable right now (defaults that must never be saved over it)
 OK, MISSING, CORRUPT, UNREADABLE = "ok", "missing", "corrupt", "unreadable"
+_UNREADABLE_READ = "can't read %s right now, so what it holds is not known - close whatever holds it and try again"
 _UNREADABLE_SAVE = "can't read %s, so nothing was saved over it - close whatever holds it and try again"
 
 
@@ -731,6 +732,17 @@ def _load_app() -> tuple[dict[str, Any], str]:
 def load_app() -> dict[str, Any]:
     with _lock:
         return Saved(_load_app()[0])
+
+
+def load_app_strict() -> dict[str, Any]:
+    """load_app, but OSError when settings.json is there and can't be read right now: load_app then
+    hands back the defaults, which a reader that acts on a saved list must not take for the
+    player's own values."""
+    with _lock:
+        data, how = _load_app()
+        if how == UNREADABLE:
+            raise OSError(_UNREADABLE_READ % paths.SETTINGS)
+        return Saved(data)
 
 
 def save_app(data: dict[str, Any]) -> None:

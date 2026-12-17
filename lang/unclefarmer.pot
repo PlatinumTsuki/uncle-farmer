@@ -5679,6 +5679,9 @@ msgstr ""
 msgid "The game's skill texts don't describe this one."
 msgstr ""
 
+msgid "The game's sound isn't ready yet. Try again in a moment."
+msgstr ""
+
 msgid ""
 "The games are closed. Start Mist World again: it loads the agent as it starts."
 msgstr ""
@@ -5783,6 +5786,13 @@ msgid "The report couldn't be saved to {path}: {error}"
 msgstr ""
 
 msgid "The room"
+msgstr ""
+
+msgid "The saved sound list could not be read, so it is left as it is: {error}"
+msgstr ""
+
+msgid ""
+"The saved sound list is not valid, so it is left as it is. Correct or remove sound_silencer in settings.json: {error}"
 msgstr ""
 
 msgid ""
@@ -10279,6 +10289,10 @@ msgstr ""
 
 msgid ""
 "the game's memory can't be read: the warning that it is running out is off"
+msgstr ""
+
+msgid ""
+"the game's own speech can't be turned off yet: the game's sound isn't ready"
 msgstr ""
 
 msgid "the game's own speech is off while the bot runs"

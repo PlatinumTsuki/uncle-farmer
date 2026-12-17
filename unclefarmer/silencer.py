@@ -49,10 +49,15 @@ def validate(rows: object) -> list[SoundRow]:
     return result
 
 
-def load() -> list[SoundRow]:
+def load(strict: bool = False) -> list[SoundRow]:
+    """The saved list. An unreadable settings file or an invalid list gives an empty one, and a line in
+    the log - unless strict: then the OSError or ValueError is raised, for whoever acts on the list
+    (the game would be unmuted by an empty one, and a save would put it over the real one)."""
     try:
-        return validate(settings.load_app().get(KEY, []))
+        return validate(settings.load_app_strict().get(KEY, []))
     except (OSError, ValueError) as error:
+        if strict:
+            raise
         applog.write(_("Could not read the saved sound list: {error}", error=error), "WARNING")
         return []
 
@@ -84,8 +89,9 @@ def save(rows: object, link: JsonLink) -> None:
 
 
 def apply_saved(link: JsonLink) -> None:
-    """Apply the named list on game discovery/restart; the caller decides when to retry."""
-    _apply(link, mute_text(load()))
+    """Apply the named list on game discovery/restart; the caller decides when to retry. A list that
+    can't be read now is raised (OSError, ValueError), never applied as an empty one."""
+    _apply(link, mute_text(load(strict=True)))
 
 
 def known_ids(pid: int | None) -> set[int]:

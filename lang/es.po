@@ -5842,6 +5842,9 @@ msgstr "La voz del propio juego"
 msgid "The game's skill texts don't describe this one."
 msgstr "Los textos de habilidades del juego no describen esta."
 
+msgid "The game's sound isn't ready yet. Try again in a moment."
+msgstr ""
+
 msgid ""
 "The games are closed. Start Mist World again: it loads the agent as it starts."
 msgstr ""
@@ -5952,6 +5955,13 @@ msgstr "No se pudo guardar el informe en {path}: {error}"
 
 msgid "The room"
 msgstr "La sala"
+
+msgid "The saved sound list could not be read, so it is left as it is: {error}"
+msgstr ""
+
+msgid ""
+"The saved sound list is not valid, so it is left as it is. Correct or remove sound_silencer in settings.json: {error}"
+msgstr ""
 
 msgid ""
 "The saved {stage} list couldn't be read ({err}). It is shown from the old trigger ticks; OK saves this list in its place."
@@ -10661,6 +10671,10 @@ msgstr "no se pueden usar las teclas del juego: {why}"
 
 msgid ""
 "the game's memory can't be read: the warning that it is running out is off"
+msgstr ""
+
+msgid ""
+"the game's own speech can't be turned off yet: the game's sound isn't ready"
 msgstr ""
 
 msgid "the game's own speech is off while the bot runs"
