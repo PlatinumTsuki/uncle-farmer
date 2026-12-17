@@ -19,6 +19,7 @@ from __future__ import annotations
 import ctypes
 import ctypes.wintypes as wt
 import os
+import re
 import shutil
 import tempfile
 from collections.abc import Callable
@@ -34,11 +35,48 @@ LEGACY = ("mwfarmer-agent.jar",)
 # The agent version this copy ships (StateServer.VERSION in agent/src; a test keeps them equal).
 # A running game whose agent answers an older one loaded it before this copy was installed.
 AGENT_VERSION = 86
+_LINE_END = re.compile(r"\r\n|\r|\n")      # str.splitlines() also cuts at \x0b, \x0c, \x1c-\x1e, \x85, \u2028: not the game's lines
 CLOSE_WAIT = 20.0       # seconds a game gets to close through its own close button before it is ended
+
+
+class AgentFileMissing(OSError):
+    """install() refused: the agent's jar isn't there, so a line pointing at it would stop the game's Java
+    from starting at all."""
 
 
 def _ours(line: str) -> bool:
     return MARKER in line or any(m in line for m in LEGACY)
+
+
+def _same_path(a: str, b: str) -> bool:
+    """The same folder or file whatever the letter case, the 8.3 short names, the end slash or the
+    ".." in how each is written (the launcher passes the short form, a copy started another way the long one)."""
+    def norm(path: str) -> str:
+        path = path.strip().strip('"')
+        path = path.rstrip("\\/") if len(path) > 3 else path
+        try:
+            return os.path.normcase(os.path.realpath(path))
+        except (OSError, ValueError):
+            return os.path.normcase(os.path.abspath(path))
+    return norm(a) == norm(b)
+
+
+def same_folder(a: str, b: str) -> bool:
+    return _same_path(a, b)
+
+
+def _is_this_copys_line(line: str) -> bool:
+    """Our -javaagent line for THIS copy's agent, however its two paths are written."""
+    text = line.strip()
+    if text == agent_line():
+        return True
+    if not text.startswith("-javaagent:"):
+        return False
+    body = text[len("-javaagent:"):]
+    at = body.lower().find(".jar=")
+    if at < 0:
+        return False
+    return _same_path(body[:at + 4], paths.AGENT_JAR) and _same_path(body[at + 5:], paths.AGENT_RUN)
 
 
 def agent_line() -> str:
@@ -92,14 +130,18 @@ def _agent_version(pid: int) -> int:
         return 0
 
 
-def stale_games() -> list[tuple[int, int]]:
+def stale_games(folder: str | None = None) -> list[tuple[int, int]]:
     """(pid, agent version) of every running game without this copy's agent loaded: version 0 for
     one with no agent at all (started before the install, or after a tool removed the line), an
-    older number for one that loaded an older Uncle Farmer's agent."""
+    older number for one that loaded an older Uncle Farmer's agent. With a folder, only the games
+    running from that folder: an install writes the line there alone, so a game of another copy of
+    Mist World could never be set right by it."""
     from .link import agents
     loaded = {pid for _port, pid, _secret in agents()}
     out: list[tuple[int, int]] = []
-    for pid, _folder in running_games():
+    for pid, where in running_games():
+        if folder and not same_folder(where, folder):
+            continue
         version = _agent_version(pid) if pid in loaded else 0
         if version < AGENT_VERSION:
             out.append((pid, version))
@@ -164,8 +206,9 @@ def _read_lines(folder: str) -> tuple[str, list[str], str]:
     with open(path, "rb") as f:
         raw = f.read()
     newline = "\r\n" if b"\r\n" in raw or not raw else "\n"
-    text = raw.decode("utf-8", errors="replace")
-    return path, [l for l in text.splitlines() if l.strip()], newline
+    # surrogateescape: a byte that isn't UTF-8 (a setting in the Windows code page) comes back as it was
+    text = raw.decode("utf-8", errors="surrogateescape")
+    return path, [l for l in _LINE_END.split(text) if l.strip()], newline
 
 
 def status(folder: str | None) -> str:
@@ -176,7 +219,7 @@ def status(folder: str | None) -> str:
     ours = [l for l in lines if _ours(l)]
     if not ours:
         return "missing"
-    return "installed" if agent_line() in ours else "other"
+    return "installed" if any(_is_this_copys_line(l) for l in ours) else "other"
 
 
 FOLDER_FILE = "game_folder.txt"     # the agent writes the folder of the game it runs in here
@@ -224,8 +267,9 @@ def _write_vmoptions(path: str, text: str) -> None:
     """The game's options file replaced atomically (jsonio.save_text): written in full to a temporary
     file beside it and flushed to the disk first, so a full disk or a crash leaves the old file
     whole - opening it with "w" emptied it before the new lines were safely written, and a game
-    whose options file is cut short doesn't start. Line ends as given (newline="")."""
-    jsonio.save_text(path, text, newline="")
+    whose options file is cut short doesn't start. Line ends as given (newline=""), and the bytes
+    _read_lines couldn't read as UTF-8 go back as they were (errors="surrogateescape")."""
+    jsonio.save_text(path, text, newline="", errors="surrogateescape")
 
 
 def _copy_backup(path: str, backup: str) -> None:
@@ -245,6 +289,10 @@ def _copy_backup(path: str, backup: str) -> None:
 
 
 def install(folder: str) -> None:
+    """Add (or replace) our line. AgentFileMissing, before anything is written, when the agent's jar isn't
+    there: the game's Java refuses to start with a -javaagent that points at nothing."""
+    if not os.path.isfile(paths.AGENT_JAR):
+        raise AgentFileMissing("the agent file is missing: %s" % paths.AGENT_JAR)
     path, lines, nl = _read_lines(folder)
     backup = path + ".bak-unclefarmer"
     if os.path.exists(path) and not os.path.exists(backup):

@@ -26,8 +26,11 @@ from collections.abc import Callable
 
 @pytest.fixture(autouse=True)
 def sandbox(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Keep the agent paths off the repo."""
-    monkeypatch.setattr(paths, "AGENT_JAR", str(tmp_path / "agent" / "unclefarmer-agent.jar"))
+    """Keep the agent paths off the repo; the agent's jar is there (install refuses without it)."""
+    jar = tmp_path / "agent" / "unclefarmer-agent.jar"
+    jar.parent.mkdir(parents=True, exist_ok=True)
+    jar.write_bytes(b"PK")
+    monkeypatch.setattr(paths, "AGENT_JAR", str(jar))
     monkeypatch.setattr(paths, "AGENT_RUN", str(tmp_path / "agent" / "run"))
     return tmp_path
 
@@ -104,11 +107,11 @@ def test_read_lines_empty_file_defaults_to_crlf(tmp_path: Path) -> None:
     assert nl == "\r\n"
 
 
-def test_read_lines_keeps_spacing_and_replaces_bad_bytes(tmp_path: Path) -> None:
+def test_read_lines_keeps_spacing_and_the_bytes_it_cannot_read(tmp_path: Path) -> None:
     folder = game_folder(tmp_path, b"  spaced  \r\n\xff\xfe\r\n")
     _path, lines, nl = gameinstall._read_lines(str(folder))
     assert nl == "\r\n"
-    assert lines == ["  spaced  ", "\ufffd\ufffd"]
+    assert lines == ["  spaced  ", "\udcff\udcfe"]            # surrogateescape: written back as the same bytes
 
 
 # ------------------------------------------------------------------------------- status

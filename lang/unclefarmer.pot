@@ -3005,7 +3005,7 @@ msgstr ""
 msgid ""
 "Installed. The open games load the agent only when they start again.\n"
 "\n"
-"Press OK to close every Mist World window ({n} open) now, then start Mist World again."
+"Press OK to close Mist World ({n} open) now, then start Mist World again. A game that can't be asked to close itself (it has no agent yet, or doesn't answer within 3 seconds) is ended at once."
 msgstr ""
 
 msgid "International"
@@ -3487,6 +3487,10 @@ msgstr ""
 
 msgid ""
 "Mist World's settings don't load it (it was never installed there, or another tool removed it)"
+msgstr ""
+
+msgid ""
+"Mist World's settings load Uncle Farmer's agent, but its file is missing ({path}), so Mist World can't start. Remove the agent from Mist World's settings?"
 msgstr ""
 
 msgid "Monday"
@@ -5429,6 +5433,9 @@ msgid ""
 "The agent is reinstalled. Start Mist World again: it loads the agent as it starts."
 msgstr ""
 
+msgid "The agent is removed from Mist World's settings."
+msgstr ""
+
 msgid ""
 "The agent is removed from the game's settings. This is done now: Cancel doesn't bring it back."
 msgstr ""
@@ -6201,6 +6208,16 @@ msgid ""
 "Uncle Farmer character settings and profiles (*.unclefarmer-profile.json;*.json)|*.unclefarmer-profile.json;*.json|"
 msgstr ""
 
+msgid ""
+"Uncle Farmer couldn't start: {error}\n"
+"\n"
+"The details are in {log}"
+msgstr ""
+
+msgid ""
+"Uncle Farmer is already open, but its window couldn't be brought forward. Switch to it with Alt+Tab or from the taskbar."
+msgstr ""
+
 msgid "Uncle Farmer is updated to {v}."
 msgstr ""
 
@@ -6236,7 +6253,7 @@ msgstr ""
 msgid ""
 "Uncle Farmer's agent needs to be reinstalled: {why}.\n"
 "\n"
-"Press OK to close every Mist World window ({n} open) and reinstall it. A game loads the agent only as it starts, so start Mist World again afterwards."
+"Press OK to close Mist World ({n} open) and reinstall it. A game that can't be asked to close itself (it has no agent yet, or doesn't answer within 3 seconds) is ended at once. A game loads the agent only as it starts, so start Mist World again afterwards."
 msgstr ""
 
 msgid ""

@@ -1,3 +1,4 @@
+# pyright: reportPrivateUsage=false
 """Single instance: a named mutex allows only one Uncle Farmer per Windows session, and a second
 launch finds the open window by its mark, whatever language its title is in."""
 
@@ -63,3 +64,24 @@ def test_an_unmarked_copy_is_still_found_by_its_title(window: int) -> None:
 def test_nothing_to_mark_and_nothing_found_is_no_error() -> None:
     assert not instance.mark_window(0)
     assert not instance.focus_existing("UncleFarmerTest." + uuid.uuid4().hex, "No such window " + uuid.uuid4().hex)
+
+
+def test_a_window_with_the_title_of_another_program_is_not_taken_for_the_open_copy(window: int,
+                                                                                 monkeypatch: pytest.MonkeyPatch) -> None:
+    """A folder of the Explorer called "Uncle Farmer" has the title of an old copy's window."""
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    user32.SetWindowTextW.argtypes = (ctypes.c_void_p, ctypes.c_wchar_p)
+    title = "Uncle Farmer test " + uuid.uuid4().hex
+    user32.SetWindowTextW(window, title)
+    mark = "UncleFarmerTest." + uuid.uuid4().hex
+    def explorer(_hwnd: int) -> str:
+        return "explorer.exe"
+    monkeypatch.setattr(instance, "_image_of", explorer, raising=False)
+    assert instance.find_existing(mark, title) is None
+    assert not instance.focus_existing(mark, title)
+    assert instance.mark_window(window, mark)
+    assert instance.find_existing(mark, title) == window          # its mark is enough, whoever owns it
+
+
+def test_the_program_of_a_window_is_the_one_that_made_it(window: int) -> None:
+    assert instance._image_of(window) == instance._own_image() != ""

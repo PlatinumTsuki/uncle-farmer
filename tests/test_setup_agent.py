@@ -5,6 +5,7 @@ until no bot is running (the reinstall at start does the same), and Remove says 
 from __future__ import annotations
 
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -45,7 +46,7 @@ def calls(monkeypatch: pytest.MonkeyPatch) -> Calls:
     monkeypatch.setattr(setup, "error", stand_in(setup.error, lambda parent, message, title=None: c.errors.append(message)))
     monkeypatch.setattr(setup, "info", stand_in(setup.info, lambda parent, message, title=None: c.infos.append(message)))
     monkeypatch.setattr(setup, "ask", stand_in(setup.ask, lambda *a, **k: True))
-    monkeypatch.setattr(setup.agentfix, "running_pids", stand_in(setup.agentfix.running_pids, lambda: []))
+    monkeypatch.setattr(setup.agentfix, "running_pids", stand_in(setup.agentfix.running_pids, lambda folder=None: []))
     return c
 
 
@@ -119,5 +120,64 @@ def test_a_run_that_starts_while_the_window_is_open_is_seen(top: Any, calls: Cal
         monkeypatch.setattr(setup.SetupDialog, "ShowModal", show)
         frame.open_setup()
         assert calls.installed == [] and len(calls.errors) == 1
+    finally:
+        frame.Destroy()
+
+
+def test_install_is_off_while_the_agent_file_is_missing(top: Any, calls: Calls, tmp_path: Path,
+                                                        monkeypatch: pytest.MonkeyPatch) -> None:
+    game = tmp_path / "game"
+    game.mkdir()
+    (game / "mw.exe").write_bytes(b"MZ")
+    jar = tmp_path / "agent.jar"
+    monkeypatch.setattr(setup.paths, "AGENT_JAR", str(jar))
+    frame = settings_window(top)
+    seen: list[bool] = []
+
+    def show(self: setup.SetupDialog) -> int:
+        self.folder.ChangeValue(str(game))
+        self.refresh()
+        seen.append(self.install_btn.IsEnabled())
+        jar.write_bytes(b"PK")
+        self.refresh()
+        seen.append(self.install_btn.IsEnabled())
+        return wx.ID_CANCEL
+    try:
+        monkeypatch.setattr(setup.SetupDialog, "ShowModal", show)
+        frame.open_setup()
+        assert seen == [False, True]
+    finally:
+        frame.Destroy()
+
+
+def test_install_says_the_agent_file_is_missing_and_closes_nothing(top: Any, calls: Calls,
+                                                                  monkeypatch: pytest.MonkeyPatch) -> None:
+    def refuse(folder: str) -> None:
+        raise gameinstall.AgentFileMissing("the agent file is missing")
+    monkeypatch.setattr(gameinstall, "install", stand_in(gameinstall.install, refuse))
+    closed: list[Any] = []
+    monkeypatch.setattr(setup.agentfix, "close_then", lambda *a, **k: closed.append(a))
+    frame = settings_window(top)
+    try:
+        press(monkeypatch, "on_install")
+        frame.open_setup()
+        assert len(calls.errors) == 1 and "agent file is missing from Uncle Farmer's agent folder" in calls.errors[0]
+        assert closed == []
+    finally:
+        frame.Destroy()
+
+
+def test_install_closes_only_the_games_of_the_folder_it_wrote_in(top: Any, calls: Calls,
+                                                                monkeypatch: pytest.MonkeyPatch) -> None:
+    asked: list[Any] = []
+    monkeypatch.setattr(setup.agentfix, "running_pids", lambda folder=None: asked.append(folder) or [3])
+    texts: list[str] = []
+    monkeypatch.setattr(setup, "ask_ok", lambda _w, text, *a, **k: texts.append(text) or False)
+    frame = settings_window(top)
+    try:
+        press(monkeypatch, "on_install")
+        frame.open_setup()
+        assert asked == ["C:/Games/Mist World"]
+        assert "ended at once" in texts[0] and "(1 open)" in texts[0]
     finally:
         frame.Destroy()

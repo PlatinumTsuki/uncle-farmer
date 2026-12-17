@@ -256,7 +256,8 @@ def save(path: str, obj: Any, indent: int | None = 2, sort_keys: bool = False) -
     save_text(path, dumps(obj, indent=indent, sort_keys=sort_keys))
 
 
-def save_text(path: str, text: str, encoding: str = "utf-8", newline: str | None = None) -> None:
+def save_text(path: str, text: str, encoding: str = "utf-8", newline: str | None = None,
+              errors: str = "strict") -> None:
     """Write text to path atomically: the new file is complete before the old one is replaced.
 
     The temporary file is unique (mkstemp) so two writers - the GUI and a run, say - cannot
@@ -264,7 +265,8 @@ def save_text(path: str, text: str, encoding: str = "utf-8", newline: str | None
     os.replace stays on one volume (a move across volumes is not atomic). A missing folder is
     made first: profiles/ is created on the first save.
 
-    newline as open() takes it: None writes the system's line ends, "" the text's own. The old
+    newline and errors as open() takes them: newline None writes the system's line ends, "" the text's own;
+    errors "surrogateescape" writes back the bytes that reading with it turned into surrogates. The old
     file's permission bits carry over. A replace that meets a file another program holds for a
     moment is tried again (REPLACE_BUSY); any failure leaves the old file as it was and raises."""
     folder = os.path.dirname(path) or "."
@@ -276,7 +278,7 @@ def save_text(path: str, text: str, encoding: str = "utf-8", newline: str | None
             filelock.release(path)           # os.replace needs delete access to the target
         try:
             try:
-                f = os.fdopen(fd, "w", encoding=encoding, newline=newline)
+                f = os.fdopen(fd, "w", encoding=encoding, errors=errors, newline=newline)
             except BaseException:
                 os.close(fd)
                 raise

@@ -10,14 +10,26 @@ import wx
 
 from .. import gameinstall, updater
 from ..errors import carry_on
+from ..i18n import _
 
 
-def running_pids() -> list[int]:
+def running_pids(folder: str | None = None) -> list[int]:
     """Every running mw.exe, and every other process that has this copy's agent loaded (a game
     started from a renamed exe still writes its agent.<pid>.port, holds the agent jar open and
-    logs into agent/run all the time: neither an update nor an agent reinstall may run beside it)."""
-    pids = [pid for pid, _folder in gameinstall.running_games()]
-    return pids + [pid for pid in updater.agent_games() if pid not in pids]
+    logs into agent/run all the time: neither an update nor an agent reinstall may run beside it).
+    With a folder (an agent reinstall into it), only the mw.exe running from that folder: a game of
+    another copy of Mist World is not touched by it and has no reason to be closed."""
+    every = gameinstall.running_games()
+    pids = [pid for pid, where in every if not folder or gameinstall.same_folder(where, folder)]
+    known = {pid for pid, _where in every}
+    return pids + [pid for pid in updater.agent_games() if pid not in known]
+
+
+def install_error(e: OSError) -> str:
+    """What the player reads of an error from gameinstall.install or uninstall."""
+    if isinstance(e, gameinstall.AgentFileMissing):
+        return _("The agent file is missing from Uncle Farmer's agent folder.")
+    return str(e)
 
 
 def close_then(pids: list[int], then: Callable[[list[int]], None], *, force: bool = False) -> None:

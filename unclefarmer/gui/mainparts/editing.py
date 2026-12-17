@@ -485,6 +485,9 @@ class EditingMixin(FrameParts):
         must have loaded this version of it. Otherwise it is reinstalled (reinstall_agent)."""
         st = gameinstall.status(folder)
         applog.bootup.note("agent in the game's settings: %s" % st)
+        if not os.path.isfile(paths.AGENT_JAR):
+            self._agent_file_gone(folder, st)
+            return
         if st == "missing":
             why = _("Mist World's settings don't load it (it was never installed there, or another tool "
                     "removed it)")
@@ -492,13 +495,30 @@ class EditingMixin(FrameParts):
             why = _("Mist World loads another Uncle Farmer's agent (an older copy, or this one before it "
                     "moved)")
         else:
-            stale = gameinstall.stale_games()
+            stale = gameinstall.stale_games(folder)
             if not stale:
                 applog.bootup.note("no open game lacks this version's agent")
                 return
             applog.bootup.note("open games without this version's agent: %d - asking to reinstall" % len(stale))
             why = _("open games started without this version's agent: {n}", n=len(stale))
         self.reinstall_agent(folder, why)
+
+    def _agent_file_gone(self, folder: str, st: str) -> None:
+        """This copy has no agent file, so a reinstall could only fail. A line of this copy that points
+        at it stops the game's Java from starting at all: offer to take it out."""
+        applog.bootup.note("the agent file is missing (%s): no reinstall; the settings line is %s" % (paths.AGENT_JAR, st))
+        if st != "installed":
+            return
+        if not ask(self, _("Mist World's settings load Uncle Farmer's agent, but its file is missing ({path}), "
+                           "so Mist World can't start. Remove the agent from Mist World's settings?",
+                           path=paths.AGENT_JAR)):
+            return
+        try:
+            gameinstall.uninstall(folder)
+        except OSError as e:
+            error(self, _("Couldn't change the game's settings: {err}", err=agentfix.install_error(e)))
+            return
+        info(self, _("The agent is removed from Mist World's settings."))
 
     def reinstall_agent(self, folder: str, why: str) -> None:
         """Ask; on OK close every open game (a game loads the agent only as it starts), then
@@ -507,11 +527,12 @@ class EditingMixin(FrameParts):
             error(self, _("Uncle Farmer's agent needs to be reinstalled: {why}. Stop every running bot, then "
                           "use File, Settings, Install.", why=why))
             return
-        games = agentfix.running_pids()
+        games = agentfix.running_pids(folder)
         if games:
-            text = _("Uncle Farmer's agent needs to be reinstalled: {why}.\n\nPress OK to close every Mist "
-                     "World window ({n} open) and reinstall it. A game loads the agent only as it starts, so "
-                     "start Mist World again afterwards.", why=why, n=len(games))
+            text = _("Uncle Farmer's agent needs to be reinstalled: {why}.\n\nPress OK to close Mist World "
+                     "({n} open) and reinstall it. A game that can't be asked to close itself (it has no agent yet, "
+                     "or doesn't answer within 3 seconds) is ended at once. A game loads the agent only as it "
+                     "starts, so start Mist World again afterwards.", why=why, n=len(games))
         else:
             text = _("Uncle Farmer's agent needs to be reinstalled: {why}.\n\nPress OK to reinstall it.", why=why)
         if not ask_ok(self, text, _("Reinstall the agent")):
@@ -532,7 +553,7 @@ class EditingMixin(FrameParts):
         try:
             gameinstall.install(folder)
         except OSError as e:
-            error(self, _("Couldn't change the game's settings: {err}", err=e))
+            error(self, _("Couldn't change the game's settings: {err}", err=agentfix.install_error(e)))
             return
         if self.s.get("game_folder") != folder:
             self.s["game_folder"] = folder

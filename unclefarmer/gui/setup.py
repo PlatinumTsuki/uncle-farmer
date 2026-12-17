@@ -207,7 +207,7 @@ class SetupDialog(Dialog):
         if not os.path.exists(paths.AGENT_JAR):
             text += " " + _("The agent file is missing from Uncle Farmer's agent folder.")
         self.status.ChangeValue(text)
-        self.install_btn.Enable(st in ("missing", "other"))
+        self.install_btn.Enable(st in ("missing", "other") and os.path.isfile(paths.AGENT_JAR))
         self.remove_btn.Enable(st in ("installed", "other"))
 
     def on_browse(self, _evt: wx.Event) -> None:
@@ -234,18 +234,21 @@ class SetupDialog(Dialog):
     def on_install(self, _evt: wx.Event) -> None:
         if self.agent_busy():
             return
+        folder = self.folder.GetValue().strip()
         try:
-            gameinstall.install(self.folder.GetValue().strip())
+            gameinstall.install(folder)
         except OSError as e:
-            error(self, _("Couldn't change the game's settings: {err}", err=e))
+            error(self, _("Couldn't change the game's settings: {err}", err=agentfix.install_error(e)))
             return
         self.refresh()
-        games = agentfix.running_pids()
+        games = agentfix.running_pids(folder)       # the games of this folder: another copy of the game keeps running
         if not games:
             info(self, _("Installed. Start Mist World: it loads the agent as it starts."))
             return
         if ask_ok(self, _("Installed. The open games load the agent only when they start again.\n\nPress OK to "
-                          "close every Mist World window ({n} open) now, then start Mist World again.", n=len(games)),
+                          "close Mist World ({n} open) now, then start Mist World again. A game that can't be "
+                          "asked to close itself (it has no agent yet, or doesn't answer within 3 seconds) is "
+                          "ended at once.", n=len(games)),
                   _("Reinstall the agent")):
             agentfix.close_then(games, self._games_closed)
 

@@ -87,11 +87,7 @@ def main() -> None:
     from . import applog
     boot = applog.bootup
     boot.begin(_about())
-    try:
-        app = _start(boot)
-    except BaseException as e:
-        boot.crashed(e)
-        raise
+    app = _start_logged(boot)
     if app is None:
         return
     # wx.App.MainLoop is wxPython's own Python wrapper (it restores stdio after the loop) and its stub
@@ -137,6 +133,56 @@ def _hand_to_bootstrap(app: str, recovered: bool) -> None:
     sys.exit(text)
 
 
+def _start_logged(boot: Lifecycle) -> wx.App | None:
+    """_start, with a failure written in bootup.log and told in a box, then raised again."""
+    try:
+        return _start(boot)
+    except BaseException as e:
+        boot.crashed(e)
+        if isinstance(e, Exception):        # not Ctrl+C or an exit: those are meant
+            _tell_crash(e, boot.path())
+        raise
+
+
+def _message_box(text: str, icon: int = 0x10) -> None:
+    """A message box with the text: the window of the app isn't there to say it, and the exe has no
+    console. A screen reader reads a box. Never an error itself."""
+    try:
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(None, text, "Uncle Farmer", icon)     # 0x10 MB_ICONERROR, 0x40 MB_ICONINFORMATION
+    except (AttributeError, OSError):
+        pass
+
+
+def _tell_crash(error: Exception, log: str) -> None:
+    """The start failed: say it, and where the details are (a player who can't see the log folder
+    otherwise gets a program that vanishes)."""
+    try:
+        from .i18n import _
+        _message_box(_("Uncle Farmer couldn't start: {error}\n\nThe details are in {log}",
+                       error="%s: %s" % (type(error).__name__, error), log=log))
+    except Exception:       # saying so must not hide the error itself
+        pass
+
+
+def _tell_already_open() -> None:
+    """A second copy that couldn't bring the open window forward: it would end without a word."""
+    try:
+        import json
+
+        from . import i18n, paths
+        from .i18n import _
+        try:
+            with open(paths.SETTINGS, encoding="utf-8") as f:
+                i18n.load(str(json.load(f).get("language", "en")))
+        except (OSError, ValueError, AttributeError):
+            pass                # English
+        _message_box(_("Uncle Farmer is already open, but its window couldn't be brought forward. Switch to it "
+                       "with Alt+Tab or from the taskbar."), 0x40)
+    except Exception:
+        pass
+
+
 def _about() -> str:
     from . import __version__, paths
     build = "packaged build" if paths.frozen() else "from source"
@@ -151,7 +197,9 @@ def _start(boot: Lifecycle) -> wx.App | None:
         first = instance.acquire()
     if not first:
         boot.note("another Uncle Farmer is open: it is brought to the front and this copy ends")
-        instance.focus_existing()
+        if not instance.focus_existing():
+            boot.note("its window couldn't be brought forward: saying so")
+            _tell_already_open()
         boot.end("not started (another copy is open)")
         return None
     from . import applog, filelock, settings

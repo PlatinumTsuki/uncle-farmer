@@ -73,6 +73,8 @@ To remove the agent, use **Remove** in the same place in Settings. This removes 
 
 If you move the Uncle Farmer folder to another location, install the agent again so the game can find it.
 
+**Install** refuses when the agent file is missing from Uncle Farmer's agent folder (the button is greyed out and the status says so): a game settings line that points at a file that isn't there stops the game from starting at all. If the game's settings still load an agent that is no longer there, Uncle Farmer offers to remove that line when it starts.
+
 ### When the agent needs to be installed again
 
 Sometimes the agent needs to be reinstalled. Uncle Farmer checks for this when it starts and explains why it needs attention.
@@ -85,7 +87,7 @@ For example:
 
 When this happens, Uncle Farmer offers to reinstall it.
 
-- Press **OK** to close every open Mist World window and reinstall the agent. After that, start the game again. The game only loads the agent when it starts.
+- Press **OK** to close the open Mist World windows and reinstall the agent. Only the games running from the game folder in Settings are concerned: a game of another copy of Mist World is left open. A game that can't be asked to close itself (it has no agent yet, or doesn't answer within 3 seconds) is ended at once. After that, start the game again. The game only loads the agent when it starts.
 - Press **Cancel** to leave everything as it is.
 
 If you press **Install** in Settings while a game is open, Uncle Farmer offers the same process.
@@ -2053,7 +2055,9 @@ You only need one copy of Uncle Farmer. It can manage multiple game windows, wit
 
 ### Opening another game window
 
-Uncle Farmer itself runs only once per Windows session. If you try to start it again, Windows brings the already-open Uncle Farmer window to the front instead of opening another copy.
+Uncle Farmer itself runs only once per Windows session. If you try to start it again, Windows brings the already-open Uncle Farmer window to the front instead of opening another copy. If that window can't be brought forward, a message says that Uncle Farmer is already open and where to find it (Alt+Tab or the taskbar).
+
+If Uncle Farmer can't start, a message says so and names the log (`logs\bootup.log`) to read.
 
 To open another Mist World window, use **Game → Open another game window** or press **Ctrl+O**. You can also start Mist World again normally.
 

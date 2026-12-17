@@ -64,7 +64,7 @@ def _alive(pid: int) -> bool:
 def agents(run_dir: str | None = None) -> list[tuple[int, int, str]]:
     """Every live agent as (port, pid, secret), newest first."""
     found: list[tuple[float, int, int, str]] = []
-    for path in glob.glob(os.path.join(run_dir or paths.AGENT_RUN, "agent.*.port")):
+    for path in glob.glob(os.path.join(glob.escape(run_dir or paths.AGENT_RUN), "agent.*.port")):
         try:
             with open(path, encoding="utf-8") as f:
                 port_text, pid_text, secret = f.read().split()

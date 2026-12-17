@@ -78,13 +78,14 @@ def files_for(days: int, now: float | None = None) -> list[tuple[str, str]]:
         out += [(p, "logs/" + os.path.basename(p)) for p in parts if p == parts[0] or _since(p, since)]
     # the agent's logs of the games of those days (one per game, plus its rolled-over archives)
     run = paths.AGENT_RUN
-    found = (glob.glob(os.path.join(run, "agent.*.log")) + glob.glob(os.path.join(run, "*", "agent.*.log.gz"))
-             + glob.glob(os.path.join(run, "*", "agent.*.log")))
+    literal = glob.escape(run)          # a folder like "Uncle Farmer [test]" is no pattern
+    found = (glob.glob(os.path.join(literal, "agent.*.log")) + glob.glob(os.path.join(literal, "*", "agent.*.log.gz"))
+             + glob.glob(os.path.join(literal, "*", "agent.*.log")))
     for path in sorted(found):
         if _since(path, since):
             out.append((path, "agent/" + os.path.relpath(path, run).replace(os.sep, "/")))
     for folder, inside in ((paths.PROFILES, "profiles"), (paths.PLANS, "plans"), (paths.SCRIPTS, "scripts")):
-        for path in sorted(glob.glob(os.path.join(folder, "*"))):
+        for path in sorted(glob.glob(os.path.join(glob.escape(folder), "*"))):
             if os.path.isfile(path) and not NEVER.search(os.path.basename(path)):
                 out.append((path, inside + "/" + os.path.basename(path)))
     if os.path.isfile(paths.SETTINGS):

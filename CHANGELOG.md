@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+**The agent line: no line to a missing file, the right games, and errors you can hear**
+
+- Install refuses to add the agent to Mist World's settings when the agent file is missing from Uncle Farmer's agent folder (the game's Java won't start with a line that points at nothing); the button is greyed out and, at start, Uncle Farmer offers to remove such a line instead of offering a reinstall that can only fail.
+- The reinstall at start and Install in Settings close only the Mist World windows running from the game folder in Settings; a game of another copy of Mist World stays open and no longer brings the question back at every start. The questions say that a game that can't be asked to close itself is ended at once.
+- The agent line is recognised whatever the letter case, the slashes, a trailing slash or the short (8.3) form of the folder, so it no longer reads as "another Uncle Farmer's agent".
+- Install and Remove keep the other settings of the game's options file byte for byte, including ones saved in the Windows code page.
+- Uncle Farmer in a folder whose name has square brackets finds its games, its routing library and its report files.
+- A second launch that can't bring the open window forward says so (Alt+Tab or the taskbar), and no longer takes a folder of the Explorer called "Uncle Farmer" for the open window; a start that fails says so in a message with the log to read.
+
 **Scripts, private messages and windows: smaller corrections**
 
 - The script check now refuses, before anything runs: a negative or fractional `repeat`, `kills=`, wait, hold time,
