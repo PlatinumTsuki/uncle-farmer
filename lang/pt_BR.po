@@ -3814,6 +3814,9 @@ msgstr "Não há acionadores ativados configurados para esta sequência."
 msgid "No farming spots yet."
 msgstr "Ainda não há locais de coleta."
 
+msgid "No game answered. Try again in a moment."
+msgstr "Nenhum jogo respondeu. Tente novamente em instantes."
+
 msgid "No game found"
 msgstr "Nenhum jogo encontrado"
 
@@ -5285,9 +5288,10 @@ msgstr "Distância a manter de um chefe (passos):"
 
 msgid "Still reading the available sound IDs. Choose Save again in a moment."
 msgstr ""
+"Ainda lendo os IDs de som disponíveis. Escolha Salvar novamente em instantes."
 
 msgid "Still reading the available sound IDs. Try again in a moment."
-msgstr ""
+msgstr "Ainda lendo os IDs de som disponíveis. Tente novamente em instantes."
 
 msgid "Still short &after that:"
 msgstr "Ainda faltarão &depois disso:"

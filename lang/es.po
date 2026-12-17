@@ -3787,6 +3787,9 @@ msgstr "No hay disparadores activados configurados para esta secuencia."
 msgid "No farming spots yet."
 msgstr "Aún no hay puntos de farmeo."
 
+msgid "No game answered. Try again in a moment."
+msgstr "Ningún juego respondió. Inténtalo de nuevo en un momento."
+
 msgid "No game found"
 msgstr "No se encontró ningún juego"
 
@@ -5240,9 +5243,11 @@ msgstr "Pasos de distancia a mantener con un jefe:"
 
 msgid "Still reading the available sound IDs. Choose Save again in a moment."
 msgstr ""
+"Aún se están leyendo los IDs de sonido disponibles. Elige Guardar de nuevo en un momento."
 
 msgid "Still reading the available sound IDs. Try again in a moment."
 msgstr ""
+"Aún se están leyendo los IDs de sonido disponibles. Inténtalo de nuevo en un momento."
 
 msgid "Still short &after that:"
 msgstr "Si &aún falta después de eso:"

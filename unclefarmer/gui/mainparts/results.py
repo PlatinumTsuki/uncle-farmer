@@ -6,6 +6,8 @@ import os
 import threading
 from typing import Any
 
+import wx
+
 from ... import settings, speech, stats
 from ...stats import Tally
 from ...i18n import _
@@ -30,6 +32,9 @@ def _ask_speech(pid: int, want: str) -> str:
             return "changed" if a.send("speech " + want) == want else ""
     except (AgentError, OSError):
         return ""
+
+
+_speech_lock = threading.Lock()
 
 
 class ResultsMixin(FrameParts):
@@ -149,7 +154,9 @@ class ResultsMixin(FrameParts):
         """Mute (talk False) or unmute the selected game - each game on its own, so muting one that
         is botting leaves the one being played talking - or, with every, all of them. Two commands,
         not a toggle: a run mutes its game when it starts, so a toggle pressed "to mute" turned the
-        speech back on. A run that ends doesn't undo the player's own choice."""
+        speech back on. A run that ends doesn't undo the player's own choice. The games are asked on
+        a worker (one that doesn't answer holds a send up for 3 seconds), and the answer is said
+        from the window's own thread."""
         want = "on" if talk else "off"
         if every:
             games = list(self.games)
@@ -161,14 +168,26 @@ class ResultsMixin(FrameParts):
                 self.say(_("No game with the agent is running.") if not self.games else _("Select a game first."))
                 return
             games = [self.games[i]]
-        answers = [(pid, _ask_speech(pid, want)) for pid, _name, _where in games]
-        changed, same, old, loading = (sum(1 for _p, a in answers if a == kind)
-                                       for kind in ("changed", "same", "old", "loading"))
+        threading.Thread(target=self._speech_work, args=(games, want, every), daemon=True).start()
+
+    def _speech_work(self, games: list[Any], want: str, every: bool) -> None:
+        """Worker of set_game_speech: ask each game, then report on the window's thread."""
+        with _speech_lock:          # one after the other, as asked: Ctrl+M then Ctrl+U ends with the speech on
+            answers = [(pid, _ask_speech(pid, want)) for pid, _name, _where in games]
+        wx.CallAfter(self._speech_set, games, want, every, answers)
+
+    def _speech_set(self, games: list[Any], want: str, every: bool, answers: list[tuple[int, str]]) -> None:
+        if self.destroyed:
+            return
+        changed, same, old, loading, failed = (sum(1 for _p, a in answers if a == kind)
+                                               for kind in ("changed", "same", "old", "loading", ""))
         for pid, answer in answers:
             if answer in ("changed", "same"):
                 self.speech_chosen(pid, want)
+        talk = want == "on"
         if not (changed or same or old or loading):
-            self.say(_("No game with the agent is running."))
+            # no game answered: a game that is there but silent is not a game that is gone
+            self.say(_("No game answered. Try again in a moment.") if failed else _("No game with the agent is running."))
         elif loading and not (changed or same):
             self.say(_("The game's sound isn't ready yet. Try again in a moment."))
         elif old and not (changed or same):

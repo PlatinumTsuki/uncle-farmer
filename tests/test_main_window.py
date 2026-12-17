@@ -1019,7 +1019,23 @@ class MuteLink:
         return line.split()[-1]
 
 
-def test_a_mute_by_hand_is_left_as_it_is_by_the_run_and_by_always(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.fixture
+def speech_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Ctrl+M and Ctrl+U ask the games on a worker and say the answer from the window's thread:
+    here both happen at once, so the answer can be read right after the call."""
+    class Now:
+        def __init__(self, target: Callable[..., object], args: tuple[Any, ...] = (), daemon: bool | None = None) -> None:
+            self.target, self.args = target, args
+
+        def start(self) -> None:
+            self.target(*self.args)
+    monkeypatch.setattr(results_part.threading, "Thread", Now)
+    def at_once(f: Callable[..., object], *a: object) -> None:
+        f(*a)
+    monkeypatch.setattr(results_part.wx, "CallAfter", at_once)
+
+
+def test_a_mute_by_hand_is_left_as_it_is_by_the_run_and_by_always(monkeypatch: pytest.MonkeyPatch, speech_at_once: None) -> None:
     MuteLink.sent = []
     monkeypatch.setattr(results_part, "AgentLink", MuteLink)
     run = SimpleNamespace(speech_choice=None)
@@ -1214,7 +1230,7 @@ class NamedMuteLink:
     ("", "This game muted."),
 ])
 def test_muting_a_game_says_the_name_the_games_list_shows_not_the_internal_key(
-        monkeypatch: pytest.MonkeyPatch, profile: str, said: str) -> None:
+        monkeypatch: pytest.MonkeyPatch, speech_at_once: None, profile: str, said: str) -> None:
     monkeypatch.setattr(results_part, "AgentLink", NamedMuteLink)
     NamedMuteLink.state = "on"
     w = Win(games=[(7, profile, "Tulip City")])
@@ -1224,7 +1240,7 @@ def test_muting_a_game_says_the_name_the_games_list_shows_not_the_internal_key(
     assert "\x1f" not in w.said[0]
 
 
-def test_unmuting_and_the_already_cases_say_the_name_too(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_unmuting_and_the_already_cases_say_the_name_too(monkeypatch: pytest.MonkeyPatch, speech_at_once: None) -> None:
     monkeypatch.setattr(results_part, "AgentLink", NamedMuteLink)
     hero = settings.character_profile("Hero", 27, "S1")
     NamedMuteLink.state = "off"

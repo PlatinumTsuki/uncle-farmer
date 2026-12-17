@@ -3820,6 +3820,9 @@ msgstr "Is silsilay mein koi chalu trigger muqarrar nahin hai."
 msgid "No farming spots yet."
 msgstr "Abhi koi kheti ki jagah nahi."
 
+msgid "No game answered. Try again in a moment."
+msgstr "Koi game ne jawab nahin diya. Thori der baad dobara koshish karein."
+
 msgid "No game found"
 msgstr "Koi game nahi mila"
 

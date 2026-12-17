@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+**Sound Silencer keys, and a game that is slow to answer Ctrl+M and Ctrl+U**
+
+- Sound Silencer: Enter in a list moves the selected sound to the other list, F2 renames it and Delete removes it.
+  The main window now says when the sound settings were saved and applied. When the game's sound files cannot
+  be read, the sounds already in the lists can still be moved, renamed, removed and saved.
+- Ctrl+M and Ctrl+U no longer hold the window while a game is slow to answer, and say "No game answered. Try
+  again in a moment." for a game that did not answer instead of "No game with the agent is running."
+- A sound ID list with a very long run of digits is refused with the usual message instead of Python's own;
+  a refused request in the run's sound listening no longer spoils the next ones; the NVDA speech DLL is
+  loaded once even when two threads speak at the same time; the games' speech state is forgotten when the
+  last game closes instead of being looked at four times a second.
+- The script help now says that sound_mute replaces the Sound Silencer's list.
+
 **Game speech and the Sound Silencer: a game that missed a command**
 
 - A game that did not answer the "mute its speech" command (still starting, or its sound not loaded yet) is now

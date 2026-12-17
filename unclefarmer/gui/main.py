@@ -478,12 +478,15 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
                 self.silencer_windows.pop(pid, None)
             window = SilencerDialog(self, pid, settings.profile_display(name) if name else None, closed)
             self.silencer_windows[pid] = window
+        saved = False
         try:
-            window.ShowModal()
+            saved = window.ShowModal() == wx.ID_OK
         finally:
             if window:
                 window.finish()
                 window.Destroy()
+        if saved:       # the dialog only closes with OK once the list is saved and applied: say so
+            self.say(_("Sound settings saved and mute rules applied."))
 
     def open_market(self) -> None:
         """Tools, Market searcher and buyer: one window per game, left open beside it."""

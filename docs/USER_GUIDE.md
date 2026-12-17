@@ -1116,11 +1116,15 @@ The game can remain open while the dialog is open.
 
 Add one available numeric ID at a time
 (1–99999), then use right-click or Shift+F10 to **Move to Mute List**, **Move to Sounds List**,
-**Rename**, or **Remove**. Named entries appear as `Background Music (1234)`; unnamed entries show
+**Rename**, or **Remove**. In either list, Enter moves the selected sound to the other list, F2 renames
+it and Delete removes it. Named entries appear as `Background Music (1234)`; unnamed entries show
 only their numeric ID. Optional names may be cleared; IDs and mute flags are preserved.
 Duplicate IDs are rejected. All edits remain a draft until **Save**. Closing discards changes
 since the last Save. Save stores both lists and names in settings.json and then applies the
-saved mute rules, then closes after successful application, like the other tools. If saving or
+saved mute rules, then closes after successful application, like the other tools, and the main
+window says "Sound settings saved and mute rules applied." If the game's sound files cannot be read,
+the sounds already in the lists can still be moved, renamed, removed and saved; only adding is
+unavailable. If saving or
 application fails, the dialog stays open with its error and editable draft. If the game disconnects,
 the choices are still saved and the dialog clearly
 reports that live muting could not be confirmed. Disk-save failure leaves live audio unchanged.

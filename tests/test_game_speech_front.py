@@ -391,6 +391,15 @@ class Talk:
         self.runs: dict[int, Any] = {}
         self.silenced: set[int] = set()
         self.said: list[str] = []
+        self.destroyed = False
+
+    def _speech_work(self, games: list[Any], want: str, every: bool) -> None:
+        from unclefarmer.gui.mainparts import results
+        results.ResultsMixin._speech_work(cast(Any, self), games, want, every)  # pyright: ignore[reportPrivateUsage]
+
+    def _speech_set(self, games: list[Any], want: str, every: bool, answers: list[tuple[int, str]]) -> None:
+        from unclefarmer.gui.mainparts import results
+        results.ResultsMixin._speech_set(cast(Any, self), games, want, every, answers)  # pyright: ignore[reportPrivateUsage]
 
     def selected_index(self) -> int | None:
         return 0
@@ -404,6 +413,17 @@ class Talk:
 
 def test_muting_a_game_whose_sound_is_not_loaded_yet_says_so(monkeypatch: pytest.MonkeyPatch) -> None:
     from unclefarmer.gui.mainparts import results
+
+    class Now:
+        def __init__(self, target: Any, args: tuple[Any, ...] = (), daemon: bool | None = None) -> None:
+            self.target, self.args = target, args
+
+        def start(self) -> None:
+            self.target(*self.args)
+    monkeypatch.setattr(results.threading, "Thread", Now)       # the games are asked on a worker: here, at once
+    def at_once(f: Any, *a: object) -> None:
+        f(*a)
+    monkeypatch.setattr(results.wx, "CallAfter", at_once)
     monkeypatch.setattr(results, "AgentLink", Link)
     Link.answers = {7: "unknown"}
     t = Talk([(7, None, None)])

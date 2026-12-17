@@ -3844,6 +3844,9 @@ msgstr "Aucun déclencheur activé n'est configuré pour cette séquence."
 msgid "No farming spots yet."
 msgstr "Aucun lieu de farm pour l'instant."
 
+msgid "No game answered. Try again in a moment."
+msgstr "Aucun jeu n'a répondu. Réessayez dans un instant."
+
 msgid "No game found"
 msgstr "Aucun jeu trouvé"
 

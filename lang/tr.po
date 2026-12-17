@@ -3767,6 +3767,9 @@ msgstr "Bu sıra için etkin tetikleyici ayarlanmamış."
 msgid "No farming spots yet."
 msgstr "Henüz farm noktası yok."
 
+msgid "No game answered. Try again in a moment."
+msgstr "Hiçbir oyun yanıt vermedi. Birazdan yeniden dene."
+
 msgid "No game found"
 msgstr "Oyun bulunamadı"
 
@@ -5211,9 +5214,10 @@ msgstr "Patrondan uzak durulacak adım:"
 
 msgid "Still reading the available sound IDs. Choose Save again in a moment."
 msgstr ""
+"Kullanılabilir ses kimlikleri hâlâ okunuyor. Birazdan yeniden Kaydet'i seç."
 
 msgid "Still reading the available sound IDs. Try again in a moment."
-msgstr ""
+msgstr "Kullanılabilir ses kimlikleri hâlâ okunuyor. Birazdan yeniden dene."
 
 msgid "Still short &after that:"
 msgstr "Bund&an sonra da yetmezse:"

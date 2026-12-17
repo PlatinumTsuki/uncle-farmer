@@ -3700,6 +3700,9 @@ msgstr ""
 msgid "No farming spots yet."
 msgstr ""
 
+msgid "No game answered. Try again in a moment."
+msgstr ""
+
 msgid "No game found"
 msgstr ""
 

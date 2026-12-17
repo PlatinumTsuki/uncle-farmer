@@ -75,7 +75,9 @@ One command per line; `#` starts a comment. Blocks end with `end`.
     hold <key> <seconds>             hold a key down
     wait <seconds>
     sound_watch <ids>                set the game's WATCH filter: IDs/ranges, all, or off
-    sound_mute <ids>                 set the game's MUTE filter (persists until changed)
+                                     (stays until changed or the game exits)
+    sound_mute <ids>                 set the game's MUTE filter, in place of the Sound Silencer's list
+                                     (stays until changed, the Silencer saves, or the game restarts)
     sound_wait <ids> [timeout=N]     wait for a new matching sound request; seconds, default 30
                                      sets sound_received, sound_id, sound_x, sound_y, sound_muted
                                      temporary listening ends after the wait; WATCH stays unchanged

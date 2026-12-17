@@ -371,6 +371,7 @@ class GamesMixin(FrameParts):
         self.keep_messengers()
         self.keep_chats()
         if not self.games:
+            self.keep_silent()      # forgets the games that closed: no look at the window in front for a dead one
             self.show_status(activity=_("No game found. Start Mist World. (First time? File, Settings, Install.)"))
             return
         self.progress()
