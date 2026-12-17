@@ -70,6 +70,10 @@ class Farmer(FarmingMixin):
     def me(self) -> dict[str, Any]:
         return {"x": self.cell[0], "y": self.cell[1]}
 
+    def find_npc(self, name: str, near: tuple[float, float] | None = None,
+                 within: float | None = None) -> dict[str, Any] | None:
+        return None
+
     def bag_rows(self) -> list[dict[str, Any]]:
         return self.rows
 
@@ -83,8 +87,8 @@ class Farmer(FarmingMixin):
     def choose(self, pattern: str, row: str | None = None, keys: bool = False) -> None:
         return None
 
-    def close_dialogs(self) -> None:
-        pass
+    def close_dialogs(self) -> bool:
+        return True
 
     def set_modes(self) -> None:
         pass

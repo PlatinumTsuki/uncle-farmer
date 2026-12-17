@@ -2001,6 +2001,11 @@ msgstr "Updates dekhne ke liye GitHub tak nahi pahunch saka: {why}"
 msgid "Couldn't read keyboard settings from the game."
 msgstr "Game se keyboard settings nahi parh sake."
 
+msgid ""
+"Couldn't read the character's level. Open the character sheet in the game, then try again."
+msgstr ""
+"Character ka level nahi parha ja saka. Game mein character sheet kholein, phir dobara koshish karein."
+
 msgid "Couldn't read the game: {err}"
 msgstr "Game parhi nahi ja saki: {err}"
 
@@ -2694,6 +2699,10 @@ msgstr "&Mazeed Level 1 shards kahan se:"
 
 msgid "Getting there"
 msgstr "Wahan pohanchna"
+
+msgid "GitHub's update request limit was reached. Try again in {delay}."
+msgstr ""
+"GitHub ki update requests ki had poori ho gayi. {delay} mein dobara koshish karein."
 
 msgid "Give the script a name."
 msgstr "Script ko ek naam dein."
@@ -7875,6 +7884,9 @@ msgstr ""
 msgid "couldn't read the bag to find {item}: the game didn't answer"
 msgstr "{item} dhoondne ke liye bag nahi parha ja saka: game ne jawab nahi diya"
 
+msgid "couldn't read the character level for Gathering"
+msgstr "Gathering ke liye character ka level nahi parha ja saka"
+
 msgid ""
 "couldn't read the equipment in the bag before farming: none of it is thrown away for now"
 msgstr ""
@@ -10382,6 +10394,12 @@ msgstr "Gem Craftsman ne {gem} list nahi kiya"
 msgid "the Gem Craftsman didn't list {item}"
 msgstr "Gem Craftsman ne {item} list nahi kiya"
 
+msgid "the Gem Craftsman didn't show how to make {crystal}"
+msgstr "Gem Craftsman ne {crystal} banane ka tareeqa nahi dikhaya"
+
+msgid "the Gem Craftsman didn't show what {crystal} needs"
+msgstr "Gem Craftsman ne nahi dikhaya ke {crystal} ko kya chahiye"
+
 msgid "the Gem Craftsman is open; nothing was broken (check only)"
 msgstr "Gem Craftsman khula hai; kuch nahi toota (sirf check)"
 
@@ -10972,6 +10990,9 @@ msgid ""
 "the game's memory can't be read: the warning that it is running out is off"
 msgstr ""
 "game ki memory padhi nahi ja sakti: memory khatam hone se pehle ka warning band hai"
+
+msgid "the game's menu choice could not be confirmed ({why})"
+msgstr "game ke menu ka intikhab confirm nahi ho saka ({why})"
 
 msgid ""
 "the game's own speech can't be turned off yet: the game's sound isn't ready"

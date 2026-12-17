@@ -2002,6 +2002,10 @@ msgstr "Não foi possível acessar o GitHub para procurar atualizações: {why}"
 msgid "Couldn't read keyboard settings from the game."
 msgstr "Não foi possível ler as configurações de teclado do jogo."
 
+msgid ""
+"Couldn't read the character's level. Open the character sheet in the game, then try again."
+msgstr ""
+
 msgid "Couldn't read the game: {err}"
 msgstr "Não foi possível ler os dados do jogo: {err}"
 
@@ -2696,6 +2700,9 @@ msgstr "Obter mais fragmentos de nível 1 &de:"
 
 msgid "Getting there"
 msgstr "A caminho"
+
+msgid "GitHub's update request limit was reached. Try again in {delay}."
+msgstr ""
 
 msgid "Give the script a name."
 msgstr "Dê um nome ao script."
@@ -7823,6 +7830,9 @@ msgstr ""
 msgid "couldn't read the bag to find {item}: the game didn't answer"
 msgstr ""
 
+msgid "couldn't read the character level for Gathering"
+msgstr ""
+
 msgid ""
 "couldn't read the equipment in the bag before farming: none of it is thrown away for now"
 msgstr ""
@@ -10311,6 +10321,12 @@ msgstr "o Artesão de Gemas não listou {gem}"
 msgid "the Gem Craftsman didn't list {item}"
 msgstr "o Artesão de Gemas não listou {item}"
 
+msgid "the Gem Craftsman didn't show how to make {crystal}"
+msgstr ""
+
+msgid "the Gem Craftsman didn't show what {crystal} needs"
+msgstr ""
+
 msgid "the Gem Craftsman is open; nothing was broken (check only)"
 msgstr "o Gem Craftsman está aberto; nada foi quebrado (só verificação)"
 
@@ -10892,6 +10908,9 @@ msgstr "não é possível usar as teclas do jogo: {why}"
 
 msgid ""
 "the game's memory can't be read: the warning that it is running out is off"
+msgstr ""
+
+msgid "the game's menu choice could not be confirmed ({why})"
 msgstr ""
 
 msgid ""

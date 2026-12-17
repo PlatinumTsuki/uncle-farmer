@@ -150,8 +150,9 @@ class Bot(TravelMixin):
         self.target_modes.append(want)
         return False
 
-    def close_dialogs(self) -> None:
+    def close_dialogs(self) -> bool:
         self.closed += 1
+        return True
 
     def dialog(self) -> dict[str, Any]:
         return self.dialog_value

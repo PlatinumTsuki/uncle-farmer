@@ -2014,6 +2014,11 @@ msgstr "Impossible de joindre GitHub pour chercher les mises à jour : {why}"
 msgid "Couldn't read keyboard settings from the game."
 msgstr "Impossible de lire les réglages du clavier dans le jeu."
 
+msgid ""
+"Couldn't read the character's level. Open the character sheet in the game, then try again."
+msgstr ""
+"Impossible de lire le niveau du personnage. Ouvrez la fiche du personnage dans le jeu, puis réessayez."
+
 msgid "Couldn't read the game: {err}"
 msgstr "Impossible de lire le jeu : {err}"
 
@@ -2711,6 +2716,10 @@ msgstr "Obtenir d'autres Level 1 shards &depuis :"
 
 msgid "Getting there"
 msgstr "Pour s'y rendre"
+
+msgid "GitHub's update request limit was reached. Try again in {delay}."
+msgstr ""
+"La limite de requêtes de mise à jour de GitHub est atteinte. Réessayez dans {delay}."
 
 msgid "Give the script a name."
 msgstr "Donnez un nom au script."
@@ -7939,6 +7948,9 @@ msgstr ""
 msgid "couldn't read the bag to find {item}: the game didn't answer"
 msgstr "impossible de lire le sac pour trouver {item} : le jeu n'a pas répondu"
 
+msgid "couldn't read the character level for Gathering"
+msgstr "impossible de lire le niveau du personnage pour la cueillette"
+
 msgid ""
 "couldn't read the equipment in the bag before farming: none of it is thrown away for now"
 msgstr ""
@@ -10451,6 +10463,12 @@ msgstr "le Gem Craftsman n'a pas listé {gem}"
 msgid "the Gem Craftsman didn't list {item}"
 msgstr "le Gem Craftsman ne propose pas {item}"
 
+msgid "the Gem Craftsman didn't show how to make {crystal}"
+msgstr "le Gem Craftsman n'a pas montré comment fabriquer {crystal}"
+
+msgid "the Gem Craftsman didn't show what {crystal} needs"
+msgstr "le Gem Craftsman n'a pas montré ce dont {crystal} a besoin"
+
 msgid "the Gem Craftsman is open; nothing was broken (check only)"
 msgstr ""
 "le Gem Craftsman est ouvert ; rien n'a été cassé (vérification seulement)"
@@ -11045,6 +11063,9 @@ msgid ""
 "the game's memory can't be read: the warning that it is running out is off"
 msgstr ""
 "la mémoire du jeu ne peut pas être lue : l'avertissement avant qu'elle ne manque est désactivé"
+
+msgid "the game's menu choice could not be confirmed ({why})"
+msgstr "le choix dans le menu du jeu n'a pas pu être confirmé ({why})"
 
 msgid ""
 "the game's own speech can't be turned off yet: the game's sound isn't ready"

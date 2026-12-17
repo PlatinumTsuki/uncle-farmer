@@ -156,4 +156,7 @@ class LogMixin(FrameParts):
         by itself (event: the chain, the transfer, a game lost, a schedule) follows that box."""
         self._append(text, True, run, answer=not event)
         who = (run.character or "") if run is not None else ""
-        applog.write("%s  %s%s" % (time.strftime("%H:%M:%S"), who + ": " if who else "", text))
+        if run is not None and run.log_path is not None:
+            applog.character(run.log_path, text)
+        else:
+            applog.write("%s  %s%s" % (time.strftime("%H:%M:%S"), who + ": " if who else "", text))

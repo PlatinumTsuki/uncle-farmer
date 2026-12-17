@@ -25,11 +25,8 @@ class UpdatesMixin(FrameParts):
         # In the background: the update copier may still be closing, and the cleanup waits for it.
         threading.Thread(target=updater.clean, kwargs={"wait": 60}, daemon=True).start()
         if result is not None and result.get("ok"):
-            applog.bootup.note("the update to %s finished" % mine)
             info(self, _("Uncle Farmer is updated to {v}.", v=mine))
         elif result is not None:
-            applog.bootup.note("the update to %s didn't finish: %s" % (result.get("version"), result.get("error")),
-                               "WARNING")
             error(self, _("The update to {v} didn't finish: {why}\nUncle Farmer {cur} still works. The details are "
                           "in {log}.", v=result.get("version"), why=result.get("error"), cur=mine,
                           log=updater.LOG))
@@ -82,7 +79,9 @@ class UpdatesMixin(FrameParts):
         self.SetStatusText("")
         dev = updater.channel(self.s.get("update_channel")) == "dev"
         mine = updater.installed_version()
-        if err is not None:
+        if isinstance(err, updater.RateLimited):
+            info(self, str(err))
+        elif err is not None:
             error(self, _("Couldn't reach GitHub to look for updates: {why}", why=err))
         elif rel is None and not updater.REPO:
             info(self, _("Uncle Farmer {v} doesn't look for updates online. New versions come as a zip: "
@@ -146,7 +145,8 @@ class UpdatesMixin(FrameParts):
             if not ask_ok(self, self._close_games_question(len(games)), _("Update")):
                 return
             self.updating = True
-            self.say(_("Closing every Mist World window for the update"))
+            self._append(_("Closing every Mist World window for the update"), True)
+            updater.log("closing %d Mist World windows for the update" % len(games))
             agentfix.close_then(games, lambda left: self._games_closed_for_update(rel, left))
             return
         self._download_update(rel)
@@ -164,6 +164,7 @@ class UpdatesMixin(FrameParts):
         if self.destroyed:
             return
         if left:
+            updater.log("%d Mist World windows did not close. Update stopped." % len(left), "WARNING")
             error(self, _("Mist World windows that didn't close: {n}. Close them, then update.", n=len(left)))
             return
         self._download_update(rel)

@@ -10,7 +10,7 @@ handles and threads the bot and each game use. Alongside it keeps py-spy attache
 15-minute pieces (non-blocking: py-spy reads the bot's memory, it never pauses it), sampling every
 thread, waiting ones too. It ends after --hours, or when the bot is gone for good.
 
-`report` reads that, the day logs, errors.log and logs\\threads.log (which OS thread is which
+`report` reads that, the character logs, legacy day logs, errors.log and logs\\threads.log (which OS thread is which
 character's run), and writes report.md and summary.json beside the samples:
   - per character: kills and contribution (what a night is judged by), per hour too, the bot's
     own hourly time split, deaths, stucks, potions, repairs, and the targets that cost a walk or a
@@ -40,9 +40,11 @@ import statistics
 import subprocess
 import sys
 import time
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from ctypes import wintypes
 from typing import Any, TypedDict
+
+from unclefarmer import applog
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 LOGS = os.path.join(ROOT, "logs")
@@ -374,10 +376,31 @@ def _log_files(day: dt.date) -> list[str]:
     return [p for p in olds if p.rsplit(".", 1)[1].isdigit()] + ([base] if os.path.exists(base) else [])
 
 
+_CHARACTER_LINE = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\.\d{3}  (\w+) +\[\d+\] (.*)$")
+
+
+def _character_records(t0: dt.datetime, t1: dt.datetime) -> Iterator[tuple[dt.datetime, str, str, str]]:
+    for path in applog.character_files(LOGS):
+        who = re.sub(r"\.log(?:\.[0-9]+)?$", "", os.path.basename(path))
+        with open(path, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                m = _CHARACTER_LINE.match(line.rstrip("\n"))
+                if m:
+                    at = dt.datetime.fromisoformat(m.group(1))
+                    if t0 <= at <= t1:
+                        yield at, who, m.group(2), m.group(3)
+
+
+def _event_row(at: dt.datetime, who: str, text: str) -> Row:
+    for kind, pattern in EVENTS:
+        if match := pattern.search(text):
+            return at, who, kind, match, text
+    return at, who, None, None, text
+
+
 def read_log(t0: dt.datetime, t1: dt.datetime) -> list[Row]:
-    """[(datetime, character, kind or None, match or None, text)] of the run log lines between
-    t0 and t1, every day file they span (and its rotated parts), in order."""
-    rows: list[Row] = []
+    """Run activity in the watched interval, including legacy per-day logs."""
+    rows = [_event_row(at, who, text) for at, who, level, text in _character_records(t0, t1) if level != "ERROR"]
     day = t0.date()
     while day <= t1.date():
         for path in _log_files(day):
@@ -387,36 +410,27 @@ def read_log(t0: dt.datetime, t1: dt.datetime) -> list[Row]:
                     if not m:
                         continue
                     at = dt.datetime.combine(day, dt.time(int(m.group(1)), int(m.group(2)), int(m.group(3))))
-                    if not t0 <= at <= t1:
-                        continue
-                    who, text = m.group(4).strip(), m.group(5)
-                    kind: str | None = None
-                    hit: re.Match[str] | None = None
-                    for k, pat in EVENTS:
-                        hit = pat.search(text)
-                        if hit:
-                            kind = k
-                            break
-                    rows.append((at, who, kind, hit, text))
+                    if t0 <= at <= t1:
+                        rows.append(_event_row(at, m.group(4).strip(), m.group(5)))
         day += dt.timedelta(days=1)
     rows.sort(key=lambda r: r[0])
     return rows
 
 
 def read_errors(t0: dt.datetime, t1: dt.datetime) -> list[tuple[dt.datetime, str]]:
-    out: list[tuple[dt.datetime, str]] = []
+    out = [(at, "%s: %s" % (who, text[:160])) for at, who, level, text in _character_records(t0, t1)
+           if level == "ERROR"]
     path = os.path.join(LOGS, "errors.log")
-    if not os.path.exists(path):
-        return out
-    head = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)  (.*)$")
-    with open(path, encoding="utf-8", errors="replace") as f:
-        for line in f:
-            m = head.match(line)
-            if m:
-                at = dt.datetime.strptime(m.group(1), "%Y-%m-%d %H:%M:%S")
-                if t0 <= at <= t1:
-                    out.append((at, m.group(2)[:160]))
-    return out
+    if os.path.exists(path):
+        head = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)(?:\.\d{3}  ERROR +\[\d+\])?  ?(.*)$")
+        with open(path, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                m = head.match(line)
+                if m:
+                    at = dt.datetime.fromisoformat(m.group(1))
+                    if t0 <= at <= t1:
+                        out.append((at, m.group(2)[:160]))
+    return sorted(out)
 
 
 def read_results(t0: dt.datetime, t1: dt.datetime) -> dict[str, list[Record]]:

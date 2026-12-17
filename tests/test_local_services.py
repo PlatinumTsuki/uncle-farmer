@@ -120,8 +120,8 @@ class TravelBot(TravelMixin):
     def key(self, k: str, ms: int | None = None) -> None:
         self.keys.append(k)
 
-    def close_dialogs(self) -> None:
-        pass
+    def close_dialogs(self) -> bool:
+        return True
 
     def wait_dialog(self, seconds: float = 3.0, want_open: bool = True) -> dict[str, Any] | None:
         return GANG_ACTION_MENU
@@ -189,6 +189,9 @@ class PlaceBot:
 
     def me(self) -> dict[str, Any]:
         return {"x": self.at[0], "y": self.at[1]}
+
+    def find_npc(self, name: str, near: tuple[float, float], within: float) -> dict[str, Any] | None:
+        return None
 
     def bag_rows(self) -> list[dict[str, Any]]:
         return []

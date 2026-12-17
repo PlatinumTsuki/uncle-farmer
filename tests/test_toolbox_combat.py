@@ -182,9 +182,9 @@ class ToolboxScenario(GameBot, H):
         self.answered = True
         return entry
 
-    def close_dialogs(self) -> None:
+    def close_dialogs(self) -> bool:
         self.record("close_dialogs")
-        DialogsMixin.close_dialogs(as_bot(self))
+        return DialogsMixin.close_dialogs(as_bot(self))
 
     def clear_popups(self, force: bool = False) -> bool:
         self.record("clear_popups")

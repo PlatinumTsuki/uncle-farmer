@@ -166,8 +166,9 @@ class H(HealthMixin):
         self.chosen.append(pattern)
         return {}
 
-    def close_dialogs(self) -> None:
+    def close_dialogs(self) -> bool:
         self.close_dialogs_calls += 1
+        return True
 
     def run_requests(self) -> None:
         self.run_requests_calls += 1

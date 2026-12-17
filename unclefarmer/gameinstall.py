@@ -37,7 +37,7 @@ MARKER = "unclefarmer-agent.jar"
 LEGACY = ("mwfarmer-agent.jar",)
 # The agent version this copy ships (StateServer.VERSION in agent/src; a test keeps them equal).
 # A running game whose agent answers an older one loaded it before this copy was installed.
-AGENT_VERSION = 87
+AGENT_VERSION = 88
 MOST_PROCESSES = 1 << 20    # the most processes running_games lists
 LONGEST_PATH = 32768        # the longest path Windows gives a file (a program's image name can be that long)
 STALE_TEMP = 3600.0         # seconds after which a temporary file next to the game's options is a leftover

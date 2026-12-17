@@ -86,8 +86,9 @@ class Bot:
     def note_dialog(self, d: dict[str, Any], why: str, on_map: int | None = None) -> None:
         self.notes.append(why)
 
-    def close_dialogs(self) -> None:
+    def close_dialogs(self) -> bool:
         self.closed += 1
+        return True
 
     def choose(self, pat: str) -> dict[str, Any] | None:
         self.chosen.append(pat)

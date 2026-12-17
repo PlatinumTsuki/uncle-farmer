@@ -55,7 +55,7 @@ def game_folder(tmp_path: Path, phrase_lines: Iterable[str] = ()) -> str:
     return str(tmp_path)
 
 
-def hunter_answers():
+def hunter_answers() -> dict[str, Any]:
     me = {"id": 1001, "name": "Hero", "maxhp": 100000, "sheet": {"level": 80}}
     bag = [{"name": "Large Red Potion", "count": 200, "type": 23387, "uid": 5001},
            {"name": "Large Blue Potion", "count": 200, "type": 23397, "uid": 5002},
@@ -103,6 +103,7 @@ def test_scan_reads_the_character_and_its_setup(tmp_path: Path):
     assert out["beasts"] == [{"name": "Behemoth Beast", "kind": "swift", "speed": 2.6, "level": 40}]
     assert out["pets"] == ["Little Cat"]
     assert out["gear"] == ["Sword"]                     # only the equipped one
+    assert out["bag_gear"] == [{"name": "Shield", "enhanced": None}]
     assert out["game_options"] == {"swap_attack": True, "auto_lock_target": True,
                                    "skip_enemy_corpses": True}
 
@@ -113,6 +114,24 @@ def test_scan_without_a_game_folder_reports_what_it_can(tmp_path: Path):
     assert out["name"] == "Hero" and out["keys"] == {}
     # the attack keys fall back to the game's own defaults
     assert out["skill_keys"][0]["key"] == "y"
+
+
+def test_scan_bag_gear_requires_an_explicit_unequipped_state() -> None:
+    answers = hunter_answers()
+    answers["mem equipment"] = [
+        {"name": "Sword", "uid": 20, "equipped": 1},
+        {"name": "Sword", "uid": 21, "equipped": 0, "p": 4},
+        {"name": "Helmet", "uid": 22, "equipped": 0, "enhanced": 5},
+        {"name": "Ring", "uid": 23, "equipped": 0},
+        {"name": "Broken Boots", "uid": 24, "equipped": -1},
+        {"name": "Unknown Amulet", "uid": 25},
+        {"name": "Unknown Cloak", "uid": 26, "equipped": None},
+        {"uid": 27, "equipped": 0},
+    ]
+    out = scan.scan(FakeLink(answers))
+    assert out["gear"] == ["Sword"]
+    assert out["bag_gear"] == [{"name": "Sword", "enhanced": 4}, {"name": "Helmet", "enhanced": 5},
+                               {"name": "Ring", "enhanced": None}]
 
 
 def test_scan_of_a_game_that_will_not_answer():

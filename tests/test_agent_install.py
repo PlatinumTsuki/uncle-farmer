@@ -182,6 +182,9 @@ class Frame:
         self.said = said
         self.s: dict[str, Any] = {}
 
+    def bots_going(self) -> bool:
+        return False
+
     def say(self, _text: str) -> None:
         pass
 

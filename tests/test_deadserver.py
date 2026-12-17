@@ -79,8 +79,9 @@ class Dead(Away):
         self.ticks.advance(seconds)
         self._check_server()
 
-    def close_dialogs(self) -> None:
+    def close_dialogs(self) -> bool:
         self.closed_menus += 1
+        return True
 
     def play(self, seconds: float) -> float:
         """The run's checks for that long; when the time came to it."""

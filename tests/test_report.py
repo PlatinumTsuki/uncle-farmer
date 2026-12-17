@@ -39,6 +39,11 @@ def app(tmp_path: object, monkeypatch: pytest.MonkeyPatch) -> str:
     put(os.path.join(logs, "2026-11-28.log"), "yesterday\n", NOW - DAY)
     put(os.path.join(logs, "2026-11-20.log"), "long ago\n", NOW - 9 * DAY)
     put(os.path.join(logs, "bootup.log"), "BEGIN startup\n")
+    put(os.path.join(logs, "app", "teardown.log"), "END shutdown\n")
+    put(os.path.join(logs, "updater", "updater.log"), "update completed\n")
+    put(os.path.join(logs, "chars", "s1", "elf", "1", "Hero.log.1"), "hero@example.com\n")
+    put(os.path.join(logs, "chars", "s1", "elf", "1", "Hero.log"), "gathering\n")
+    put(os.path.join(logs, "chars", "s2", "hunter", "1", "Hero.log"), "old run\n", NOW - 9 * DAY)
     run = paths.AGENT_RUN
     put(os.path.join(run, "agent.111.log"), "today's game, login bob@mail.example.org\n")
     put(os.path.join(run, "agent.222.log"), "an old game\n", NOW - 9 * DAY)
@@ -68,6 +73,9 @@ def test_today_s_report_has_both_folders_and_nothing_secret(app: str) -> None:
     assert {"logs/2026-11-29.log", "logs/field-2026-11-29.jsonl", "logs/bootup.log", "agent/agent.111.log",
             "agent/archive/agent.111.20261129-100000.log", "profiles/Hero--S1--1.json", "plans/Mermaid.json",
             "settings.json", "README.txt"} <= names
+    assert {"logs/app/teardown.log", "logs/updater/updater.log", "logs/chars/s1/elf/1/Hero.log",
+            "logs/chars/s1/elf/1/Hero.log.1"} <= names
+    assert "logs/chars/s2/hunter/1/Hero.log" not in names
     assert "logs/2026-11-28.log" not in names                       # not asked for
     assert "agent/agent.222.log" not in names                       # a game of another day
     assert not any(n.endswith(".port") for n in names)              # the agent's secret

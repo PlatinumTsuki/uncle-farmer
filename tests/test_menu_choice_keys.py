@@ -71,7 +71,7 @@ def test_a_menu_the_game_closed_says_nothing_more(monkeypatch: pytest.MonkeyPatc
 def test_a_quantity_box_over_the_menu_is_no_menu_left_open(monkeypatch: pytest.MonkeyPatch) -> None:
     top = {"sig": 4, **menu([entry("Alpha")])}
     b = TimelineBot(top, [(0.0, {"ok": True, "open": 1, "top": top})])
-    b.a = JsonOnly(lambda line: {"ok": True, "open": True} if line == "input" else {})
+    b.a = JsonOnly(lambda line: {"ok": True, "open": b.chosen_at is not None} if line == "input" else {})
 
     def chosen(bot: Any) -> None:
         b.chosen_at = b.test_clock.now

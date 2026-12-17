@@ -105,6 +105,9 @@ class TownBot:
     def me(self) -> dict[str, Any]:
         return {"x": self.me_at[0], "y": self.me_at[1]}
 
+    def find_npc(self, name: str, near: tuple[float, float], within: float) -> dict[str, Any] | None:
+        return None
+
     def travel(self, mid: int, cell: tuple[float, float] | None=None) -> None:
         self.travels.append((mid, cell))
         self.map = mid
@@ -513,6 +516,38 @@ def test_visit_goes_to_the_nearest_and_talks(monkeypatch: pytest.MonkeyPatch) ->
     assert any("going to Storehouse" in line for line in b.lines)
 
 
+@pytest.mark.parametrize(("role", "npc"), [
+    ("forger", "Forger Ganjiang"),
+    ("gem_craftsman", "Gem Craftsman Sarah"),
+    ("apothecary", "Apothecary Phillips"),
+    ("storehouse", "Storehouse Manager"),
+])
+@pytest.mark.parametrize(("mid", "position", "blocked", "logged"), [
+    (1041, (10.0, 22.0), False, False),
+    (1041, (10.0, 22.0), True, True),
+    (1041, (10.0, 26.0), False, True),
+    (1042, (10.0, 22.0), False, True),
+])
+def test_visit_only_announces_travel_when_npc_is_out_of_range(
+    monkeypatch: pytest.MonkeyPatch, role: str, npc: str, mid: int,
+    position: tuple[float, float], blocked: bool, logged: bool,
+) -> None:
+    b = TownBot()
+    b.map, b.me_at = mid, position
+    monkeypatch.setattr(town, "nearest", stand_in(town.nearest, returning((1041, npc, 10, 20))))
+    model = town.atlas.model(1041)
+    monkeypatch.setattr(model, "ok", stand_in(model.ok, lambda x, y: not (blocked and (x, y) == (10, 21))))
+
+    def find_npc(name: str, near: tuple[float, float], within: float) -> dict[str, float]:
+        assert name == npc and near == (10, 20) and within == 10
+        return {"x": 10, "y": 20}
+
+    monkeypatch.setattr(b, "find_npc", find_npc)
+    assert town.visit(as_bot(b), role) == npc
+    assert b.talks == [(npc, (10, 20))]
+    assert any("going to " + npc in line for line in b.lines) == logged
+
+
 def test_the_walk_up_to_the_npc_rides_the_swift_beast(monkeypatch: pytest.MonkeyPatch) -> None:
     # most visits stay on one map (the next buyer in town): the walk to the NPC counts as
     # travelling, so it puts the Swift fusion beast on; afterwards it is as it was
@@ -706,6 +741,18 @@ def test_type_number_with_no_box_open_sends_nothing(monkeypatch: pytest.MonkeyPa
     assert b.a.sent == []
 
 
+def test_nested_quantity_box_does_not_confirm_parent(monkeypatch: pytest.MonkeyPatch) -> None:
+    b = TownBot()
+    monkeypatch.setattr(town, "wait_input", stand_in(town.wait_input, returning(True)))
+    screens = iter([{"open": 2, "top": menu(opt("Amount"))}, {"open": 1, "top": menu(opt("yes"))}])
+    b.dialog = lambda: next(screens)
+    depths: list[int] = []
+    b.wait_menu_change = lambda before, seconds=3.0, depth=1: depths.append(depth) or {}
+    assert town.type_number(as_bot(b), 5)
+    assert depths == [2]
+    assert b.choices == []
+
+
 def test_type_number_says_so_when_the_box_never_closes(monkeypatch: pytest.MonkeyPatch) -> None:
     b = TownBot()
     answers = iter([True, False])
@@ -751,6 +798,15 @@ def test_open_section_without_a_dialog() -> None:
     b = TownBot()
     b.dialog = lambda: {"open": 0, "top": None}
     assert town.open_section(as_bot(b), "x") is False
+
+
+def test_open_section_recognizes_same_content_in_another_dialog() -> None:
+    b = TownBot()
+    section = menu(opt("item storage"))
+    b.dialog = lambda: {"open": 1, "top": dict(section, instance=1)}
+    b.choose = lambda pattern: {"text": "entry"}
+    b.wait_menu_change = lambda before, seconds=3.0, depth=1: {"open": 1, "top": dict(section, instance=2)}
+    assert town.open_section(as_bot(b), "item storage")
 
 
 @pytest.mark.parametrize("returned_depth", [0, 1])

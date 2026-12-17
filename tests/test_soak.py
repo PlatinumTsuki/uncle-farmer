@@ -412,7 +412,7 @@ def test_a_fault_stops_or_recovers_safely(soak_env: Callable[..., simgame.SimGam
 
 # ---------------------------------------------------------------- the game's own surprises
 def test_a_night_of_the_games_surprises(soak_env: Callable[..., simgame.SimGame]):
-    game = soak_env(seed=41)
+    game = soak_env(seed=41, level=simgame.MAX_PLAYER_LEVEL)
     ev = game.world.events
     ev.critter, ev.popup, ev.chatbox, ev.busy, ev.pack = 0.3, 0.15, 0.15, 0.3, 0.1
     s = simgame.Soak(game, farm(120), watchdog=600).go()
@@ -427,6 +427,7 @@ def test_a_night_of_the_games_surprises(soak_env: Callable[..., simgame.SimGame]
     assert w.truth.get("chat_closed", 0) >= ev.happened["chatbox"] - 1      # every chat line closed
     assert not w.chat_open or w.truth.get("chat_closed", 0)
     assert w.truth["kills"] > 60, "the surprises must not stop the farming"
+    assert (w.level, w.xp_needed) == (simgame.MAX_PLAYER_LEVEL, -1)
 
 
 def test_a_frozen_game_ends_the_run_as_frozen(soak_env: Callable[..., simgame.SimGame]):

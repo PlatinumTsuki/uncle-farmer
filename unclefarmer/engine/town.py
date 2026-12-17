@@ -27,6 +27,7 @@ from ..i18n import N_, _
 from . import bagrules, menus, teleskill
 from .bot import CONFIRM, Bot, Stopped
 from .botparts.base import potion_kind
+from .botparts.dialogs import DialogsMixin, in_npc_talking_range
 from .botparts.travel import rides_free, rides_too_high, ways_out
 from .transactions import InventoryTransaction
 from .transactions import counts as bag_counts
@@ -251,7 +252,10 @@ def visit(b: Bot, role: str | None, name: str | None = None, candidates: Sequenc
         raise Stopped(_("I don't know where to find a {role} - visit one with the agent running first",
                         role=(role or name or "").replace("_", " ")))     # a named NPC has no role
     mid, npc, x, y = target
-    b.log(_("going to {npc} on {map}", npc=npc, map=atlas.label(mid)))
+    # Reopening a nearby NPC's menu is a visit, but doesn't need a travel announcement.
+    nearby = b.find_npc(npc, (x, y), DialogsMixin.NPC_SPOT) if b.map_id() == mid else None
+    if nearby is None or not in_npc_talking_range(b.me(), nearby, atlas.model(mid)):
+        b.log(_("going to {npc} on {map}", npc=npc, map=atlas.label(mid)))
     stats.reading(b)            # the results: loot before the trip, fares on it, the trade after it
     # The walk up to the NPC is travelling too: most visits stay on one map (the next buyer in the
     # same town), where travel() has nothing to plan, so this keeps the Swift fusion beast on for it.
@@ -278,11 +282,11 @@ def wait_input(b: Bot, want_open: bool = True, seconds: float = 3.0) -> bool:
     return False
 
 
-def wait_menu_change(b: Bot, before: dict[str, Any] | None) -> None:
+def wait_menu_change(b: Bot, before: dict[str, Any] | None, depth: int) -> None:
     """Use the state-aware wait when the bot has it, preserving the established fallback otherwise."""
     waiter = getattr(b, "wait_menu_change", None)
     if callable(waiter):
-        waiter(before)
+        waiter(before, depth=depth)
     else:
         b.sleep(0.4)
 
@@ -341,7 +345,9 @@ def type_number(b: Bot, n: int) -> bool:
     box is closed again (drop_number_box)."""
     if not wait_input(b, True):
         return False
-    before_menu = b.dialog().get("top")
+    before = b.dialog()
+    before_menu = before.get("top")
+    depth = max(1, int(before.get("open") or 0))
     if int(getattr(b, "agent_version", 0) or 0) >= NUMBER_AGENT:
         answer = b.a.send("number %d" % int(n))
         if not answer.startswith("entered"):
@@ -352,7 +358,7 @@ def type_number(b: Bot, n: int) -> bool:
             b.log(_("the game didn't take the number"), speak=True)
             drop_number_box(b)
             return False
-        wait_menu_change(b, before_menu)
+        wait_menu_change(b, before_menu, depth)
         return True
     b.a.send("typeclear")
     r = b.a.send("type %d" % int(n))
@@ -366,10 +372,10 @@ def type_number(b: Bot, n: int) -> bool:
         b.log(_("the game didn't take the number"), speak=True)
         drop_number_box(b)
         return False
-    wait_menu_change(b, before_menu)
+    wait_menu_change(b, before_menu, depth)
     # some menus ask "are you sure?" after the number
     d = b.dialog()
-    if d["open"] and d.get("top") and b.find_entry(d["top"], CONFIRM) is not None:
+    if d["open"] >= depth and d.get("top") and b.find_entry(d["top"], CONFIRM) is not None:
         b.choose(CONFIRM)
     return True
 
@@ -394,8 +400,7 @@ def open_section(b: Bot, pattern: str, keys: bool = False) -> bool:
             return False
         after = b.wait_menu_change(before, seconds=3.0, depth=depth)
         top: dict[str, Any] = after.get("top") or {}
-        return bool(int(after.get("open") or 0) >= depth and top
-                    and (top.get("sig") != before.get("sig") or top.get("rows") != before.get("rows")))
+        return menus.successor(before, top, int(after.get("open") or 0), depth)
     return False
 
 

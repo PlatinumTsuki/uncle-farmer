@@ -18,6 +18,7 @@ import pytest
 
 from unclefarmer import settings
 from unclefarmer.engine import bagrules, crafting, menus, town
+from unclefarmer.engine.botparts.dialogs import DialogsMixin
 from conftest import Clock, as_bot, returning
 
 CONTRACT = Path(__file__).resolve().parent.parent / "agent" / "test" / "contract.txt"
@@ -193,6 +194,8 @@ class PretendShop:
 
 class ShopBot:
     """The Bot's surface the shop and market errands use, on the pretend game."""
+
+    wait_menu_change = DialogsMixin.wait_menu_change
 
     def __init__(self, game: PretendShop) -> None:
         self.a = game
@@ -443,6 +446,39 @@ def test_the_wrong_shard_s_buy_and_sell_menu_is_never_answered() -> None:
     assert game.trades == []
     assert game.bag == {"Level 1 Ruby Shard": 9, "Level 1 Tiger Eye Stone Shard": 50}
     assert any("didn't come up as expected" in line for line in b.spoken)
+
+
+@pytest.mark.parametrize("delay", [0.016, 0.489])
+@pytest.mark.parametrize("cached", [False, True])
+def test_indexed_pick_waits_for_the_delayed_input(
+    monkeypatch: pytest.MonkeyPatch, delay: float, cached: bool,
+) -> None:
+    game = PretendShop("shop", {})
+    b = ShopBot(game)
+    bot = as_bot(b)
+    if cached:
+        menus.known_ids(bot)[(menus.POTION_SHOP, "small red potion")] = 23385
+    choosing = game.choose_at
+    visible_at: float | None = None
+
+    def choose_later(row: int) -> None:
+        nonlocal visible_at
+        choosing(row)
+        game.screen = "none"
+        visible_at = b.clock.time() + delay
+
+    def sleep(seconds: float) -> None:
+        b.clock.advance(seconds)
+        if visible_at is not None and b.clock.time() >= visible_at:
+            game.screen = "input"
+
+    monkeypatch.setattr(game, "choose_at", choose_later)
+    monkeypatch.setattr(b, "sleep", sleep)
+    started = b.clock.time()
+    assert menus.pick(bot, menus.POTION_SHOP, name="Small Red Potion") is not None
+    assert game.screen == "input"
+    assert delay <= b.clock.time() - started < delay + 0.051
+    assert game.picks == ["potion_shop 23385"]
 
 
 def test_a_menu_that_isn_t_the_expected_one_is_refused_and_nothing_is_chosen() -> None:

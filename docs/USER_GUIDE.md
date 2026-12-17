@@ -199,7 +199,8 @@ The Log tab always displays the current run's messages, regardless of your file 
 Uncle Farmer also keeps two additional files to help diagnose startup and shutdown problems:
 
 - `bootup.log` records each startup. It shows the settings, language, window, hotkeys, update check, and agent startup steps. Each step is marked as started and then done or failed, with an error when something goes wrong. The final line says whether startup completed successfully or which step failed.
-- `teardown.log` records each shutdown. It tracks the bot shutdown process, message and chat readers, hotkeys, and timer. If a bot does not stop within five seconds, that is recorded too.
+- Character activity is recorded in `logs/chars/<server>/<class>/<character ID>/<name>.log`. The file is created when the game reports the character’s identity.
+- `app/teardown.log` records each shutdown. It tracks the bot shutdown process, message and chat readers, hotkeys, and timer. If a bot does not stop within five seconds, that is recorded too.
 
 These files can help identify why Uncle Farmer refuses to open or gets stuck while closing.
 
@@ -2911,7 +2912,7 @@ After the update succeeds, fails, or is cancelled, Uncle Farmer removes the temp
 
 This cleanup affects only the `update` folder. It does not delete your profiles, plans, settings, or other personal data.
 
-Update activity is recorded in `logs/update.log`.
+Update activity is recorded in `logs/updater/updater.log`.
 
 ### Updating manually
 

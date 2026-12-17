@@ -114,13 +114,21 @@ def read(path: str) -> str:
         return ""
 
 
+UPDATE_LOGS = ("logs/updater/updater.log", "logs/update.log")
+
+
+def update_finished(app: str, version: str) -> bool:
+    marker = "the update to %s finished" % version
+    return any(marker in read(os.path.join(app, name)) for name in UPDATE_LOGS)
+
+
 def stop(app: str) -> None:
     for pid in processes(os.path.join(app, EXE)) + processes(os.path.join(app, BOOTSTRAP)):
         subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True)
 
 
 def report(app: str) -> None:
-    for name in ("logs/update.log", "logs/bootup.log", ".recovery/transaction.json"):
+    for name in (*UPDATE_LOGS, "logs/bootup.log", ".recovery/transaction.json"):
         print("----- %s -----\n%s" % (name, read(os.path.join(app, name))[-6000:]))
     recovery = os.path.join(app, ".recovery")
     if os.path.isdir(recovery):
@@ -185,8 +193,7 @@ def update_from(tag: str, new_zip: str, new_version: str, work: str) -> None:
         if os.path.isdir(os.path.join(app, ".recovery")):
             wait("the update journal is COMMITTED", lambda: journal_state(app) == "COMMITTED", app, new_version)
         wait("Uncle Farmer started again", lambda: bool(processes(os.path.join(app, EXE))), app, new_version)
-        wait("the restarted app says the update finished",
-             lambda: "the update to %s finished" % new_version in read(os.path.join(app, "logs", "update.log")), app, new_version)
+        wait("the restarted app says the update finished", lambda: update_finished(app, new_version), app, new_version)
         print("  passed in %.0f s" % (time.time() - began), flush=True)
         stop(app)
     finally:

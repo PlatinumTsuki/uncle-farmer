@@ -68,6 +68,7 @@ WAIT = 3.0                # seconds a cast has to bring its report
 LOOK = 0.25               # seconds between looks while waiting
 MISSES = 4                # casts in a row the game never answered: say so and rest
 REST = 300.0              # seconds before trying again after that, or after the agent couldn't
+VITALITY_RETRY = 5.0     # seconds before trying again when a fresh sheet couldn't be read
 OTHERS_MOST = 8           # other players' corpses tried after each kill of ours (corpse_all)
 OTHERS_REACH = 10.0       # tiles (straight) to another's corpse we go for: a monster's corpse is gone in a
                           # few seconds (a player, 2026-11-29), and a long walk would carry us off our spot
@@ -261,8 +262,16 @@ def _ready(b: Bot, st: Harvest, now: float) -> bool:
     v = gathering.vitality(b)
     keep = float(b.p.get("corpse_keep_vitality", 0) or 0)
     if v is not None and v <= keep:
-        _over(b, st, _("Vitality is down to {n}", n=v) if keep else _("Vitality is used up for today"))
-        return False
+        # A cached low value can be from before reset. Wait before turning harvesting off.
+        v = gathering.vitality(b, force=True, max_age=0)
+        if v is None:
+            st.rest_until = b.clock.time() + VITALITY_RETRY
+            return False
+        if v <= keep:
+            _over(b, st, _("Vitality is down to {n}", n=v) if keep else _("Vitality is used up for today"))
+            return False
+        if b.attackers() or b.pet_attackers():
+            return False
     if not st.told:
         st.told = True
         n = v if v is not None else _("unknown")

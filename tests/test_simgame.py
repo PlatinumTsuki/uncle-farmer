@@ -23,6 +23,11 @@ def errors_logged():
     return open(path, encoding="utf-8").read() if os.path.exists(path) else ""
 
 
+def test_the_simulator_rejects_a_player_above_max_level(sim_env: Callable[..., simgame.SimGame]):
+    with pytest.raises(ValueError, match="Player level must be between"):
+        sim_env(level=simgame.MAX_PLAYER_LEVEL + 1)
+
+
 @pytest.mark.slow
 def test_ten_game_minutes_of_farming_end_to_end(sim_env: Callable[..., simgame.SimGame]):
     game = sim_env()

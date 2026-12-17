@@ -30,7 +30,7 @@ it) runs the copier directly, and the copier restarts the app through the bootst
 
 update/ is the staging folder: only the download, the unpacked copy, the result and busy.json
 (who is using it) live there, and clean() empties and removes it once nothing uses it. Every step
-is written to logs/update.log with the app's other logs, so a cleanup never takes the log away.
+is written to logs/updater/updater.log with the app's other logs, so a cleanup never takes the log away.
 
 The Nuitka release is flat: exe, DLLs, package folders, agent/, data/, lang/, docs/ and files beside
 the exe. Shipped folders are replaced, preserving KEEP_IN entries; build inventories identify
@@ -47,6 +47,7 @@ import ctypes
 import glob
 import hashlib
 import http.client
+import math
 import os
 import re
 import secrets
@@ -66,11 +67,13 @@ import zipfile
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
+from email.utils import parsedate_to_datetime
 from typing import IO, Any, TypedDict, cast
 
 import certifi
 
 from . import __version__, applog, jsonio as json, paths, update_recovery as recovery
+from .i18n import _
 
 # Where releases are published ("owner/name" on GitHub). Empty: there is no place to look, so the
 # app never asks the network for one. Only ever a repository the project controls: a name nobody
@@ -87,6 +90,12 @@ API_LIMIT = 16 * 1024 * 1024    # what one answer of the GitHub API may hold (30
 DOWNLOAD_MOST = 1024 ** 3       # what an update zip may be (about 40 MB), whatever the answer says
 _changelog_lock = threading.Lock()
 _changelog_cache: tuple[float, str] | None = None
+RELEASE_TTL = 300.0
+RATE_RETRY = 60
+RATE_STATE = "update-rate-limit.json"  # anonymous quota backoff survives a restart of this copy
+_release_lock = threading.Lock()
+_release_cache: dict[tuple[str, str, str, str], tuple[float, Release | None]] = {}
+_rate_limits: dict[tuple[str, str], float] = {}  # shared by Master and Dev
 DEV_PAGE = 30               # the newest releases looked through for dev builds (CI keeps 10)
 # the dev channel's shapes; ci_build.py checks its own copy of DEV_VERSION against this one
 DEV_VERSION = re.compile(r"^\d+\.\d+\.\d+-dev\.\d+$")
@@ -113,7 +122,7 @@ NEW = os.path.join(UPDATE, "new")
 RESULT = os.path.join(UPDATE, "result.json")
 BUSY = "busy.json"          # in UPDATE while a download, an unpack or the copier uses it
 STALE_SECONDS = 6 * 3600    # a busy.json older than this is a leftover, whoever wrote it
-LOG = os.path.join(paths.LOGS, "update.log")
+LOG = os.path.join(paths.LOGS, applog.UPDATER_LOG)
 # Incoming runtime folders are replaced whole. These also identify legacy runtime folders
 # that can be removed when absent from a release; new builds record their full shipped inventory.
 REPLACE = ("_internal", "unclefarmer", "numpy", "orjson", "pydantic_core", "wx", "certifi")
@@ -152,6 +161,14 @@ VERSION = re.compile(r"\d+\.\d+\.\d+(?:-dev\.\d+)?")
 
 class UpdateError(Exception):
     pass
+
+
+class RateLimited(UpdateError):
+    def __init__(self, until: float) -> None:
+        self.until = until
+        minutes, seconds = divmod(max(1, math.ceil(until - time.time())), 60)
+        delay = "%dm %02ds" % (minutes, seconds) if minutes else "%ds" % seconds
+        super().__init__(_("GitHub's update request limit was reached. Try again in {delay}.", delay=delay))
 
 
 class RollbackError(UpdateError):
@@ -208,7 +225,7 @@ def is_stable(version: str) -> bool:
 
 
 def log(text: str, level: str = "INFO") -> None:
-    """One line to logs/update.log (applog.update), never an error of its own."""
+    """One line to logs/updater/updater.log (applog.update), never an error of its own."""
     applog.update(text, level)
 
 
@@ -278,6 +295,38 @@ def _open(url: str, accept: str, timeout: float) -> http.client.HTTPResponse:
     ).open(req, timeout=timeout)
 
 
+def _rate_limit(e: urllib.error.HTTPError) -> RateLimited | None:
+    """Recognize GitHub quota errors without treating an ordinary forbidden response as one."""
+    if e.code not in (403, 429):
+        return None
+    headers = e.headers or {}
+    retry = headers.get("Retry-After")
+    remaining = headers.get("X-RateLimit-Remaining")
+    reset = headers.get("X-RateLimit-Reset")
+    if e.code == 403 and retry is None and remaining != "0":
+        try:
+            body = _obj(json.loads(e.read(4096)))
+        except (OSError, ValueError, http.client.HTTPException):
+            body = None
+        if "rate limit" not in str((body or {}).get("message", "")).lower():
+            return None
+    now = time.time()
+    until = now
+    if retry:
+        try:
+            until = now + int(retry) if retry.isdecimal() else parsedate_to_datetime(retry).timestamp()
+        except (ValueError, OverflowError, OSError):
+            pass
+    if remaining == "0" and reset:
+        try:
+            until = max(until, int(reset))
+        except ValueError:
+            pass
+    if not now < until <= now + 86400:
+        until = now + RATE_RETRY
+    return RateLimited(until)
+
+
 def _ask(url: str, timeout: float) -> Any:
     """GitHub's JSON answer; None for a 404 (nothing to see), UpdateError when it can't be had."""
     try:
@@ -287,6 +336,10 @@ def _ask(url: str, timeout: float) -> Any:
             raise UpdateError("GitHub's answer is too large")
         return json.loads(raw)
     except urllib.error.HTTPError as e:
+        with e:
+            limited = _rate_limit(e)
+        if limited is not None:
+            raise limited from e
         if e.code == 404:
             return None
         raise UpdateError("GitHub answered %s" % e.code) from e
@@ -425,12 +478,51 @@ def _dev(answer: object) -> Release | None:
 
 
 def latest(timeout: float=10, update_channel: str = DEFAULT_CHANNEL) -> Release | None:
-    """The newest release of the channel: {"version", "tag", "notes", "asset", "size", "url",
-    "sha256"}, or None when there is none to see (no release yet, or a private repository).
-    UpdateError when GitHub can't be reached. None, without asking anyone, while no repository is set."""
+    """Share recent metadata across startup and manual checks, and honor GitHub's quota cooldown."""
     if not REPO:
         return None
-    if channel(update_channel) == "dev":
+    ch, token = channel(update_channel), _token()
+    state = os.path.join(paths.LOGS, RATE_STATE)
+    quota = state, token
+    key = state, REPO, ch, token
+    with _release_lock:
+        cached = _release_cache.get(key)
+        if cached is not None and time.monotonic() < cached[0]:
+            return None if cached[1] is None else cached[1].copy()
+        until = _rate_limits.get(quota, 0)
+        if not token:
+            until = max(until, _saved_rate_limit(state))
+        if until > time.time():
+            raise RateLimited(until)
+        try:
+            rel = _latest(timeout, ch)
+        except RateLimited as e:
+            _rate_limits[quota] = e.until
+            if not token:
+                try:
+                    json.save(state, {"until": e.until})
+                except OSError:
+                    pass   # a read-only installation still backs off in this process
+            log("GitHub release metadata rate limited (auth=%s), retry after %s" % (
+                "token" if token else "anonymous", time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(e.until))),
+                "WARNING")
+            raise
+        _release_cache[key] = time.monotonic() + RELEASE_TTL, rel
+        return None if rel is None else rel.copy()
+
+
+def _saved_rate_limit(path: str) -> float:
+    try:
+        value = (_obj(json.read(path, default=None)) or {}).get("until")
+        if isinstance(value, (float, int)) and time.time() < value <= time.time() + 86400:
+            return float(value)
+    except (OSError, ValueError):
+        pass
+    return 0
+
+
+def _latest(timeout: float, ch: str) -> Release | None:
+    if ch == "dev":
         answer = _ask(RELEASES % (REPO, DEV_PAGE), timeout)
         if answer is None:
             return None
@@ -737,7 +829,7 @@ def _remove(path: str, staging: str, left: list[str]) -> None:
 
 
 def _move_old_log(staging: str, app: str) -> None:
-    """Older versions wrote update/update.log: it joins logs/update.log before the folder goes."""
+    """Older versions wrote update/update.log: it joins logs/updater/updater.log before the folder goes."""
     old = os.path.join(staging, "update.log")
     if not os.path.isfile(old) or _link(old):
         return
@@ -801,7 +893,7 @@ def clean(wait: float = 0.0) -> bool:
     it (busy): wait up to that many seconds for it to finish (the update copier is closing just
     as the updated app starts), else leave it for the next start. Only <app>/update itself is
     ever emptied. True when it is empty (but for a result still to be read); what couldn't go is
-    in logs/update.log."""
+    in logs/updater/updater.log."""
     staging, app = UPDATE, paths.APP
     blocked = _recovery_blocks_cleanup(app)
     if blocked is not None:
