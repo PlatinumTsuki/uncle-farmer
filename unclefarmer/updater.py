@@ -65,7 +65,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Collection, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from email.utils import parsedate_to_datetime
@@ -123,6 +123,9 @@ UPDATE = os.path.join(paths.APP, "update")
 NEW = os.path.join(UPDATE, "new")
 RESULT = os.path.join(UPDATE, "result.json")
 BUSY = "busy.json"          # in UPDATE while a download, an unpack or the copier uses it
+# What busy.json says while only files of the staging folder are being written (the app's own claim,
+# a download, an unpacking); once "update copier" is there, the installation itself is being replaced.
+PREPARING = ("update", "download", "unpack")
 STALE_SECONDS = 6 * 3600    # a busy.json older than this is a leftover, whoever wrote it
 LOG = os.path.join(paths.LOGS, applog.UPDATER_LOG)
 # Incoming runtime folders are replaced whole. These also identify legacy runtime folders
@@ -1005,7 +1008,7 @@ def _ensure_recovery_runtime_locked(app: str, source: str, renew: bool = True) -
             recovery.fingerprint(abandoned)
             recovery.remove_private_tree(abandoned, app)
     # bootstrap.exe runs the rescue copy's UncleFarmer.exe; the copy needs no bootstrap of its own
-    files = _verify_release(source, bootstrap=False)
+    files = _verify_release(source, bootstrap=False, skip=NEVER)      # the copy below takes nothing of NEVER
     _refuse_read_only(source)
     needed = sum(size for name, size in files.items() if name.split(os.sep)[0].casefold() not in NEVER) + SPACE_MARGIN
     if shutil.disk_usage(root).free < needed:
@@ -1045,7 +1048,7 @@ def preflight(rel: Release) -> None:
             runtime = os.path.join(app, recovery.HERE, "runtime")
             needed = int(rel.get("size") or 0) + SPACE_MARGIN
             if not os.path.isdir(runtime):         # the rescue copy comes first: a whole copy of this one
-                files = _verify_release(app, bootstrap=False)
+                files = _verify_release(app, bootstrap=False, skip=NEVER)     # what the copy takes, no more
                 _refuse_read_only(app)
                 needed += sum(size for name, size in files.items() if name.split(os.sep)[0].casefold() not in NEVER)
     except recovery.RecoveryError as error:
@@ -1444,10 +1447,16 @@ def _before_deadline(deadline: float | None) -> None:
         raise UpdateError("the update operation timed out (overall deadline)")
 
 
-def _inventory(folder: str, deadline: float | None = None) -> dict[str, int]:
+def _inventory(folder: str, deadline: float | None = None, skip: Collection[str] = ()) -> dict[str, int]:
+    """Every file under folder, with its size; any link, duplicate name or odd entry is refused. skip
+    names top-level entries that are left out altogether (the player's own folders, which a copy of
+    the installation never takes: they are not looked at, and so cannot refuse anything)."""
     result: dict[str, int] = {}
     for parent, dirs, files in os.walk(folder):
         _before_deadline(deadline)
+        if skip and parent == folder:
+            dirs[:] = [d for d in dirs if d.casefold() not in skip]
+            files = [f for f in files if f.casefold() not in skip]
         names: set[str] = set()
         for name in dirs + files:
             if name.casefold() in names:
@@ -1461,12 +1470,13 @@ def _inventory(folder: str, deadline: float | None = None) -> dict[str, int]:
 
 
 def _verify_release(src: str, version: str | None = None, deadline: float | None = None, *,
-                    bootstrap: bool = True) -> dict[str, int]:
+                    bootstrap: bool = True, skip: Collection[str] = ()) -> dict[str, int]:
     """bootstrap=False: an installed copy or the rescue runtime, which may lack bootstrap.exe (an
-    older copy gets it only after its update commits)."""
+    older copy gets it only after its update commits). skip: top-level entries not inventoried
+    (see _inventory); what is required is still checked."""
     if not os.path.isdir(src) or _link(src):
         raise UpdateError("the staged release is not a safe directory")
-    files = _inventory(src, deadline)
+    files = _inventory(src, deadline, skip)
     missing = [m for m in missing_runtime(src) if bootstrap or m != BOOTSTRAP]
     if missing:
         raise UpdateError("the update is missing or has an invalid required entry: %s" % ", ".join(missing))
@@ -2033,17 +2043,23 @@ def take_bootstrap_errors(app: str | None = None) -> list[str]:
     return found
 
 
-def update_running(wait: float = 5.0) -> bool:
-    """Another process is downloading, unpacking or applying an update right now (busy.json names a
-    live process that is not this one). A copier that is only finishing gets `wait` seconds to end."""
+def update_holder(wait: float = 5.0) -> dict[str, Any] | None:
+    """The other process downloading, unpacking or applying an update right now (busy.json's
+    {"pid", "what", "since"}: a live process that is not this one); None when there is none. A
+    copier that is only finishing gets `wait` seconds to end."""
     deadline = time.monotonic() + wait
     while True:
         holder = busy(UPDATE)
         if holder is None or holder["pid"] == os.getpid():
-            return False
-        if time.monotonic() >= deadline:
-            return True
+            return None
+        if holder["what"] in PREPARING or time.monotonic() >= deadline:
+            return holder           # (a download is not about to end: nothing to wait for)
         time.sleep(0.1)
+
+
+def update_running(wait: float = 5.0) -> bool:
+    """Another process is downloading, unpacking or applying an update right now."""
+    return update_holder(wait) is not None
 
 
 def take_result() -> UpdateResult | None:

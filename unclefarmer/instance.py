@@ -127,16 +127,21 @@ def find_existing(mark: str = MARK, title: str = TITLE) -> int | None:
 
 
 def focus_existing(mark: str = MARK, title: str = TITLE) -> bool:
-    """Bring the already running window to the front. False when there is none to find, or Windows
-    wouldn't put it in front (the caller then has to say so: nothing visible happens otherwise)."""
+    """Bring the already running window to the front. False only when there is none to find (the
+    caller then has to say so: nothing visible happens otherwise). A window that was found is
+    restored, and when Windows won't give it the focus (it often refuses one to a copy started by a
+    shortcut or a task) its taskbar button flashes instead: it is there, and the player is shown it."""
     hwnd = find_existing(mark, title)
     if hwnd is None:
         return False
     user32 = ctypes.WinDLL("user32", use_last_error=True)
     user32.ShowWindow.argtypes = (ctypes.c_void_p, ctypes.c_int)
     user32.SetForegroundWindow.argtypes = (ctypes.c_void_p,)
+    user32.FlashWindow.argtypes = (ctypes.c_void_p, ctypes.c_bool)
     user32.ShowWindow(hwnd, 9)           # SW_RESTORE
-    return bool(user32.SetForegroundWindow(hwnd))
+    if not user32.SetForegroundWindow(hwnd):
+        user32.FlashWindow(hwnd, True)
+    return True
 
 
 _LOCK = InstanceLock()

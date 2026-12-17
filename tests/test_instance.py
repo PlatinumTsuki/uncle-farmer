@@ -6,9 +6,11 @@ import ctypes
 import sys
 import uuid
 from collections.abc import Iterator
+from typing import Any
 
 import pytest
 
+from conftest import returning
 from unclefarmer import instance
 
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="Windows named mutex")
@@ -85,3 +87,60 @@ def test_a_window_with_the_title_of_another_program_is_not_taken_for_the_open_co
 
 def test_the_program_of_a_window_is_the_one_that_made_it(window: int) -> None:
     assert instance._image_of(window) == instance._own_image() != ""
+
+
+# ------------------------------------------------------------ a window found and restored counts as brought forward
+class FakeUser32:
+    """What focus_existing asks Windows for, with the answer to SetForegroundWindow chosen."""
+
+    def __init__(self, focus: bool) -> None:
+        self.focus = focus
+        self.calls: list[tuple[str, Any]] = []
+
+    def __getattr__(self, name: str) -> Any:
+        if name not in ("ShowWindow", "SetForegroundWindow", "FlashWindow"):
+            raise AttributeError(name)
+        return FakeCall(self, name)
+
+
+class FakeCall:
+    """One user32 function: it takes the argtypes focus_existing sets, and notes each call."""
+
+    def __init__(self, owner: FakeUser32, name: str) -> None:
+        self.owner, self.name = owner, name
+        self.argtypes: Any = None
+
+    def __call__(self, *args: Any) -> int:
+        self.owner.calls.append((self.name, args))
+        return int(self.owner.focus) if self.name == "SetForegroundWindow" else 1
+
+
+def _with_window(monkeypatch: pytest.MonkeyPatch, focus: bool) -> FakeUser32:
+    fake = FakeUser32(focus)
+    def found(mark: str = instance.MARK, title: str = instance.TITLE) -> int:
+        return 4242
+
+    def dll(name: str, **kwargs: Any) -> FakeUser32:
+        return fake
+    monkeypatch.setattr(instance, "find_existing", found)
+    monkeypatch.setattr(instance.ctypes, "WinDLL", dll, raising=False)
+    return fake
+
+
+def test_a_window_that_takes_the_focus_is_brought_forward(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = _with_window(monkeypatch, True)
+    assert instance.focus_existing()
+    assert [name for name, _ in fake.calls] == ["ShowWindow", "SetForegroundWindow"]
+
+
+def test_a_window_that_windows_will_not_focus_is_restored_and_flashed_and_counts_as_found(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = _with_window(monkeypatch, False)
+    assert instance.focus_existing()          # no box for the player: the window is back
+    assert [name for name, _ in fake.calls] == ["ShowWindow", "SetForegroundWindow", "FlashWindow"]
+    assert fake.calls[0][1] == (4242, 9) and fake.calls[2][1] == (4242, True)
+
+
+def test_no_window_at_all_is_still_a_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(instance, "find_existing", returning(None))
+    assert not instance.focus_existing()

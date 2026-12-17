@@ -132,12 +132,32 @@ class UpdatesMixin(FrameParts):
         if self.bots_going():
             error(self, _("Stop every running bot first, then update."))
             return
-        # What can already be known to stop the update is said now, before any game is closed for it
-        try:
-            updater.preflight(rel)
-        except (updater.UpdateError, OSError) as e:
-            updater.log("the update to %s can't run: %s" % (rel["version"], e), "WARNING")
-            error(self, _("The update to {v} can't run: {why}", v=rel["version"], why=e))
+        # What can already be known to stop the update is said now, before any game is closed for it.
+        # Reading the installation takes a while on a slow disk: not on the window's thread.
+        self.updating = True
+
+        def check() -> None:
+            failure: Exception | None = None
+            try:
+                updater.preflight(rel)
+            except Exception as e:      # whatever it is, the window must be given its turn back
+                failure = e
+                if not isinstance(e, (updater.UpdateError, OSError)):
+                    updater.log(traceback.format_exc(), "ERROR")
+            wx.CallAfter(self._update_checked, rel, failure)
+        threading.Thread(target=check, daemon=True).start()
+
+    def _update_checked(self, rel: updater.Release, failure: Exception | None) -> None:
+        """Back on the window's thread: the answer of updater.preflight."""
+        self.updating = False
+        if self.destroyed:
+            return
+        if failure is not None:
+            updater.log("the update to %s can't run: %s" % (rel["version"], failure), "WARNING")
+            error(self, _("The update to {v} can't run: {why}", v=rel["version"], why=failure))
+            return
+        if self.bots_going():           # a bot may have been started while the installation was read
+            error(self, _("Stop every running bot first, then update."))
             return
         games = agentfix.running_pids()
         if games:

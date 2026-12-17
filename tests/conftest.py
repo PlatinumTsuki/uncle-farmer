@@ -264,6 +264,27 @@ def user_dirs(_user_base: str, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture
+def update_inline(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The update window's worker thread run on the spot, and its hand-back to the window's thread
+    (wx.CallAfter) called at once: what install_update does is seen when it returns."""
+    pytest.importorskip("wx")
+    from unclefarmer.gui.mainparts import updates
+
+    class Inline:
+        def __init__(self, target: Callable[..., object], daemon: bool = False,
+                     kwargs: dict[str, Any] | None = None) -> None:
+            self.target, self.kwargs = target, kwargs or {}
+
+        def start(self) -> None:
+            self.target(**self.kwargs)
+
+    def now(callback: Callable[..., object], *args: object) -> None:
+        callback(*args)
+    monkeypatch.setattr(updates.threading, "Thread", Inline)
+    monkeypatch.setattr(updates.wx, "CallAfter", now)
+
+
+@pytest.fixture
 def sim_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[Callable[..., simgame.SimGame], None, None]:
     """A pretend game (tests/simgame.py) maker, and the app as the player runs it: best-effort
     failures carried on from (not raised), its agent folder and results inside the test's own

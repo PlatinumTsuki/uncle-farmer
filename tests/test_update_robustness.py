@@ -9,6 +9,7 @@ import threading
 import time
 import zipfile
 from pathlib import Path
+from collections.abc import Callable
 from typing import Any, NamedTuple
 
 import pytest
@@ -197,26 +198,28 @@ def test_a_rescue_copy_that_is_only_in_use_is_not_taken_for_damaged(app: Path, m
 
 
 # ------------------------------------------------------------ a path through a junction
-def test_an_installation_reached_through_a_junction_has_no_unfinished_update(tmp_path: Path) -> None:
+def test_an_installation_reached_through_a_junction_is_refused_like_bootstrap_does(tmp_path: Path) -> None:
+    # bootstrap.exe refuses a link on any component from the drive letter, so the app must not be more
+    # permissive than it: it would download an update that the copier then cannot apply
     real = tmp_path / "real"
     folder = release(real / "app", "0.4.0", b"old")
     link = tmp_path / "link"
     junction(link, real)
     through = str(link / folder.name)
-    assert recovery.load(through) is None
-    assert not entry._unfinished_update(through)  # pyright: ignore[reportPrivateUsage]
+    with pytest.raises(recovery.RecoveryError, match="reparse point"):
+        recovery.load(through)
+    assert entry._unfinished_update(through)  # pyright: ignore[reportPrivateUsage]
 
 
-def test_a_journal_is_written_and_recovered_through_a_junction_above_the_installation(tmp_path: Path) -> None:
+def test_a_journal_is_not_written_through_a_junction_above_the_installation(tmp_path: Path) -> None:
     real = tmp_path / "real"
     folder = release(real / "app", "0.4.0", b"old")
     link = tmp_path / "link"
     junction(link, real)
     through = str(link / folder.name)
-    record = recovery.begin(through, "0.4.0", "0.5.0", "DOWNLOADING")
-    assert recovery.load(through) is not None
-    recovery.save(through, record, "ROLLED_BACK", "test")
-    assert recovery.recover(through) == "ROLLED_BACK"
+    with pytest.raises(recovery.RecoveryError, match="reparse point"):
+        recovery.begin(through, "0.4.0", "0.5.0", "DOWNLOADING")
+    assert recovery.load(str(folder)) is None
 
 
 def test_a_link_inside_the_installation_or_as_the_installation_is_still_refused(tmp_path: Path) -> None:
@@ -265,6 +268,7 @@ def test_a_recovery_finds_an_owner_that_has_ended_while_it_waited(app: Path, mon
 
 
 # ------------------------------------------------------------ the checks before games are closed
+@pytest.mark.usefixtures("update_inline")
 def test_the_update_is_checked_before_the_player_is_asked_and_the_games_are_closed(
         monkeypatch: pytest.MonkeyPatch) -> None:
     pytest.importorskip("wx")
@@ -303,6 +307,42 @@ def test_the_question_to_close_the_games_says_that_a_stuck_one_is_ended() -> Non
 
 def test_preflight_passes_on_a_sound_installation(app: Path) -> None:
     updater.preflight(offered("0.5.0"))
+
+
+def test_preflight_leaves_the_players_own_folders_alone(app: Path, monkeypatch: pytest.MonkeyPatch,
+                                                         tmp_path: Path) -> None:
+    # results moved to another disk through a junction, a big logs folder: the rescue copy takes
+    # none of it, so none of it may refuse the update or be walked
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    (elsewhere / "day.json").write_bytes(b"{}")
+    junction(app / "results", elsewhere)
+    (app / "logs" / "old.log").write_bytes(b"x")
+    junction(app / "logs" / "linked", elsewhere)
+    seen: list[str] = []
+    real = updater._safe_entry  # pyright: ignore[reportPrivateUsage]
+    def spy(path: str, root: str) -> None:
+        seen.append(path)
+        real(path, root)
+    monkeypatch.setattr(updater, "_safe_entry", spy)
+    updater.preflight(offered("0.5.0"))
+    assert seen and not any(os.sep + "logs" in p or os.sep + "results" in p for p in seen)
+
+
+def test_preflight_still_refuses_a_link_in_what_the_rescue_copy_takes(app: Path, tmp_path: Path) -> None:
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    junction(app / "data" / "linked", elsewhere)
+    with pytest.raises(updater.UpdateError):
+        updater.preflight(offered("0.5.0"))
+
+
+def test_the_rescue_copy_is_not_refused_for_a_link_in_the_players_folders(app: Path, tmp_path: Path) -> None:
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    junction(app / "results", elsewhere)
+    updater.ensure_recovery_runtime(str(app), str(app))
+    assert (app / recovery.HERE / "runtime").is_dir()
 
 
 def test_preflight_names_a_volume_that_is_not_ntfs(app: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -439,25 +479,84 @@ def test_a_copier_that_is_only_finishing_is_waited_for(app: Path) -> None:
     assert updater.update_running(5) is False
 
 
-def test_the_app_started_during_an_update_says_so_and_ends(monkeypatch: pytest.MonkeyPatch) -> None:
-    from unclefarmer import paths
+def _start_beside_an_update(monkeypatch: pytest.MonkeyPatch, what: str, argv: list[str]) -> tuple[list[str], list[str]]:
+    """main() with another process holding the update (busy.json says `what`): the order of what
+    happened, and what was said."""
+    from unclefarmer import instance, paths, selftest
+    order: list[str] = []
     shown: list[str] = []
     monkeypatch.setattr(paths, "frozen", lambda: True)
-    monkeypatch.setattr(updater, "update_running", lambda wait=5.0: True)
+    monkeypatch.setattr(updater, "update_holder", lambda wait=5.0: {"pid": 1, "what": what, "since": time.time()})
+    monkeypatch.setattr(instance, "focus_existing", lambda: order.append("focus") or True)
     def say(text: str) -> None:
+        order.append("said")
         shown.append(text)
         raise SystemExit(text)
     monkeypatch.setattr(entry, "_say_and_exit", say)
-    monkeypatch.setattr(sys, "argv", ["UncleFarmer.exe"])
+    def self_test(report: str) -> int:
+        order.append("self-test")
+        return 0
+    monkeypatch.setattr(selftest, "run", self_test)
+    monkeypatch.setattr(sys, "argv", argv)
+    return order, shown
+
+
+def test_the_app_started_during_an_update_says_so_and_ends(monkeypatch: pytest.MonkeyPatch) -> None:
+    _order, shown = _start_beside_an_update(monkeypatch, "update copier", ["UncleFarmer.exe"])
     with pytest.raises(SystemExit):
         entry.main()
     assert shown and "update" in shown[0]
 
 
+@pytest.mark.parametrize("what", ["update", "download", "unpack"])
+def test_a_second_start_during_the_open_apps_own_download_brings_its_window_forward_first(
+        monkeypatch: pytest.MonkeyPatch, what: str) -> None:
+    order, shown = _start_beside_an_update(monkeypatch, what, ["UncleFarmer.exe"])
+    with pytest.raises(SystemExit):
+        entry.main()
+    assert order == ["focus", "said"] and "update" in shown[0]
+
+
+@pytest.mark.parametrize("what", ["update", "download", "unpack"])
+def test_a_self_test_is_not_stopped_by_an_update_that_is_only_downloading(
+        monkeypatch: pytest.MonkeyPatch, what: str) -> None:
+    order, shown = _start_beside_an_update(monkeypatch, what, ["UncleFarmer.exe", "--self-test", "report.json"])
+    with pytest.raises(SystemExit):
+        entry.main()
+    assert order == ["self-test"] and shown == []
+
+
+def test_a_self_test_is_still_stopped_while_the_copier_replaces_files(monkeypatch: pytest.MonkeyPatch) -> None:
+    order, shown = _start_beside_an_update(monkeypatch, "update copier", ["UncleFarmer.exe", "--self-test", "x.json"])
+    with pytest.raises(SystemExit):
+        entry.main()
+    assert order == ["said"] and shown            # (and no window of ours to bring forward)
+
+
+def test_the_holder_of_an_update_is_named(app: Path) -> None:
+    (app / "update").mkdir()
+    path = str(app / "update" / updater.BUSY)
+    updater.json.save(path, {"pid": os.getppid(), "what": "download", "since": time.time()})
+    holder = updater.update_holder(0)
+    assert holder is not None and holder["what"] == "download" and holder["pid"] == os.getppid()
+    updater.json.save(path, {"pid": os.getpid(), "what": "download", "since": time.time()})
+    assert updater.update_holder(0) is None
+
+
+def _applying_update(app: Path) -> None:
+    """An interrupted update that had reached the installation: its journal has an entry to put back."""
+    record = recovery.begin(str(app), "0.4.0", "0.5.0", "STAGING")
+    Path(record["staging"]).mkdir(parents=True)
+    (Path(record["staging"]) / "data").mkdir()
+    (Path(record["staging"]) / "data" / "knowledge.json").write_bytes(b"newer")
+    recovery.plan(str(app), record, ["data"])
+    recovery.save(str(app), record, "APPLYING", "test")
+
+
 def test_the_app_does_not_hand_over_to_a_bootstrap_whose_rescue_copy_is_missing(
         app: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     (app / recovery.BOOTSTRAP).write_bytes(b"bootstrap " + updater.BOOTSTRAP_MARKER)
-    recovery.begin(str(app), "0.4.0", "0.5.0", "DOWNLOADING")
+    _applying_update(app)
     launched: list[object] = []
     shown: list[str] = []
     monkeypatch.setattr(entry.sys, "exit", lambda code=0: (_ for _ in ()).throw(SystemExit(code)))
@@ -472,6 +571,60 @@ def test_the_app_does_not_hand_over_to_a_bootstrap_whose_rescue_copy_is_missing(
     with pytest.raises(SystemExit):
         entry._hand_to_bootstrap(str(app), False)  # pyright: ignore[reportPrivateUsage]
     assert launched == [] and shown and "runtime" in shown[0]
+
+
+@pytest.mark.parametrize("state", ["DOWNLOADING", "EXTRACTING"])
+@pytest.mark.parametrize("bootstrap", ["current", "old", "none"])
+def test_an_early_interrupted_update_is_settled_by_the_app_when_no_copier_can_do_it(
+        app: Path, monkeypatch: pytest.MonkeyPatch, state: str, bootstrap: str) -> None:
+    """Nothing of the installation was touched (no entry) and there is no rescue copy to run: the app
+    settles it itself, as recover() does, instead of refusing to start."""
+    if bootstrap == "current":
+        (app / recovery.BOOTSTRAP).write_bytes(b"bootstrap " + updater.BOOTSTRAP_MARKER)
+    elif bootstrap == "old":
+        (app / recovery.BOOTSTRAP).write_bytes(b"an old bootstrap")
+    recovery.begin(str(app), "0.4.0", "0.5.0", state)
+    monkeypatch.setattr(recovery, "owner_alive", returning(False))      # the process that began it has ended
+    (app / "update" / "new").mkdir(parents=True)
+    (app / "update" / "new" / "half.bin").write_bytes(b"x")
+    said: list[str] = []
+    monkeypatch.setattr(entry, "_say_and_exit", said.append)
+    assert entry._unfinished_update(str(app))  # pyright: ignore[reportPrivateUsage]
+    entry._hand_to_bootstrap(str(app), False)  # pyright: ignore[reportPrivateUsage]
+    assert said == []
+    assert not entry._unfinished_update(str(app))  # pyright: ignore[reportPrivateUsage]
+    assert not (app / "update" / "new").exists()
+    assert (app / "update" / "result.json").is_file()       # the next start says the update did not finish
+
+
+def test_an_interrupted_update_with_entries_is_still_left_to_bootstrap(app: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _applying_update(app)
+    said: list[str] = []
+    def refuse(text: str) -> None:
+        said.append(text)
+        raise SystemExit(text)
+    monkeypatch.setattr(entry, "_say_and_exit", refuse)
+    assert entry._settle_early_update(str(app)) is False  # pyright: ignore[reportPrivateUsage]
+    assert entry._unfinished_update(str(app))  # pyright: ignore[reportPrivateUsage]
+    with pytest.raises(SystemExit):
+        entry._hand_to_bootstrap(str(app), False)  # pyright: ignore[reportPrivateUsage]
+    assert said
+
+
+def test_an_early_update_whose_owner_still_runs_is_not_settled_by_the_app(app: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    recovery.begin(str(app), "0.4.0", "0.5.0", "DOWNLOADING")
+    monkeypatch.setattr(recovery, "OWNER_WAIT", 0.2)
+    monkeypatch.setattr(recovery, "owner_alive", returning(True))
+    assert entry._settle_early_update(str(app)) is False  # pyright: ignore[reportPrivateUsage]
+    assert entry._unfinished_update(str(app))  # pyright: ignore[reportPrivateUsage]
+
+
+def test_a_journal_nobody_can_read_is_not_settled_by_the_app(app: Path) -> None:
+    recovery.begin(str(app), "0.4.0", "0.5.0", "DOWNLOADING")
+    journal = next((app / recovery.HERE).glob("*.json"), None)
+    assert journal is not None
+    journal.write_bytes(b"{ not json")
+    assert entry._settle_early_update(str(app)) is False  # pyright: ignore[reportPrivateUsage]
 
 
 # ------------------------------------------------------------ a rollback that could not finish
@@ -589,3 +742,98 @@ def test_a_recovery_started_while_the_owner_holds_the_real_lock_waits_for_it(
         assert recovery.recover(str(app)) == "ROLLED_BACK"
     finally:
         worker.join()
+
+
+# ------------------------------------------------------------ the check does not hold the window
+def _checking_window(monkeypatch: pytest.MonkeyPatch) -> tuple[Any, list[str], list[tuple[Any, ...]]]:
+    pytest.importorskip("wx")
+    from test_built_copy import Window
+    from unclefarmer.gui.mainparts import updates
+    messages: list[str] = []
+    handed_back: list[tuple[Any, ...]] = []
+    monkeypatch.setattr(updater, "frozen", lambda: True)
+    monkeypatch.setattr(updates.agentfix, "running_pids", returning([]))
+    def said(parent: object, message: str, *more: object) -> None:
+        messages.append(message)
+
+    def hand_back(callback: Callable[..., object], *args: object) -> None:
+        handed_back.append((callback, *args))
+    monkeypatch.setattr(updates, "error", said)
+    monkeypatch.setattr(updates.wx, "CallAfter", hand_back)
+    return Window(), messages, handed_back
+
+
+def test_the_installation_is_read_off_the_windows_thread_and_the_answer_handed_back(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    from test_built_copy import REL
+    w, messages, handed_back = _checking_window(monkeypatch)
+    threads: list[threading.Thread] = []
+    def read(rel: updater.Release) -> None:
+        threads.append(threading.current_thread())
+    monkeypatch.setattr(updater, "preflight", read)
+    w.install_update(REL)
+    deadline = time.monotonic() + 5
+    while not handed_back and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert threads and threads[0] is not threading.main_thread()
+    assert w.updating and w.downloads == []        # nothing goes on until the answer is back on the window
+    handed_back[0][0](*handed_back[0][1:])
+    assert not w.updating and w.downloads == [REL] and not messages
+
+
+@pytest.mark.parametrize("failure", [updater.UpdateError("durable updates require NTFS, found exFAT"),
+                                     OSError("disk gone"), RuntimeError("odd")])
+def test_a_check_that_fails_in_any_way_is_said_and_gives_the_window_back(
+        monkeypatch: pytest.MonkeyPatch, failure: Exception) -> None:
+    from test_built_copy import REL
+    w, messages, handed_back = _checking_window(monkeypatch)
+    def refuse(rel: updater.Release) -> None:
+        raise failure
+    monkeypatch.setattr(updater, "preflight", refuse)
+    w.install_update(REL)
+    deadline = time.monotonic() + 5
+    while not handed_back and time.monotonic() < deadline:
+        time.sleep(0.01)
+    handed_back[0][0](*handed_back[0][1:])
+    assert not w.updating and w.downloads == []
+    assert messages and str(failure) in messages[0]
+
+
+def test_a_second_press_while_the_installation_is_read_starts_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    from test_built_copy import REL
+    w, _messages, handed_back = _checking_window(monkeypatch)
+    gate = threading.Event()
+    calls: list[int] = []
+    def slow(rel: updater.Release) -> None:
+        calls.append(1)
+        gate.wait(5)
+    monkeypatch.setattr(updater, "preflight", slow)
+    w.install_update(REL)
+    w.install_update(REL)
+    gate.set()
+    deadline = time.monotonic() + 5
+    while not handed_back and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert calls == [1] and len(handed_back) == 1
+
+
+def test_a_bot_started_while_the_installation_was_read_stops_the_update(monkeypatch: pytest.MonkeyPatch) -> None:
+    from test_built_copy import REL
+    w, messages, handed_back = _checking_window(monkeypatch)
+    monkeypatch.setattr(updater, "preflight", returning(None))
+    w.install_update(REL)
+    deadline = time.monotonic() + 5
+    while not handed_back and time.monotonic() < deadline:
+        time.sleep(0.01)
+    w.runs[7] = object()                       # the player started a run meanwhile
+    handed_back[0][0](*handed_back[0][1:])
+    assert w.downloads == [] and not w.updating
+    assert messages == ["Stop every running bot first, then update."]
+
+
+def test_a_download_under_way_is_reported_at_once_not_after_the_wait(app: Path) -> None:
+    (app / "update").mkdir()
+    updater.json.save(str(app / "update" / updater.BUSY), {"pid": os.getppid(), "what": "download", "since": time.time()})
+    started = time.monotonic()
+    holder = updater.update_holder(5)
+    assert holder is not None and time.monotonic() - started < 2

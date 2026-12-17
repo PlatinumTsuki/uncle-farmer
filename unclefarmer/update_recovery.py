@@ -64,9 +64,9 @@ def same_path(a: str, b: str) -> bool:
 
 
 def safe(path: str, root: str) -> None:
-    """path must lie inside root, and neither it, nor any folder between it and root, nor root itself
-    may be a link or junction (or a hard-linked file). What lies ABOVE root is the player's own layout
-    (a shortcut through a junction such as C:\\Games -> D:\\Games) and is never looked at."""
+    """path must lie inside root, and no component from the drive letter down to path (what lies above
+    root included) may be a link or junction, nor a hard-linked file. This is exactly what
+    bootstrap.exe's safe_path() refuses; this check must never be more permissive than it."""
     root, path = os.path.abspath(root), os.path.abspath(path)
     if os.path.commonpath([root, path]) != root:
         raise RecoveryError("recovery path outside installation: " + path)
@@ -81,7 +81,7 @@ def safe(path: str, root: str) -> None:
                 raise RecoveryError("reparse point in recovery path: " + current)
             if stat.S_ISREG(info.st_mode) and info.st_nlink > 1:
                 raise RecoveryError("hard-linked recovery file: " + current)
-        if os.path.normcase(current) == os.path.normcase(root) or os.path.dirname(current) == current:
+        if os.path.dirname(current) == current:
             break
         current = os.path.dirname(current)
 

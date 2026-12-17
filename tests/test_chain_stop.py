@@ -127,13 +127,14 @@ class Window:
     bots_going = editing.EditingMixin.bots_going
     reinstall_agent = editing.EditingMixin.reinstall_agent
     install_update = updates.UpdatesMixin.install_update
+    _update_checked = updates.UpdatesMixin._update_checked  # pyright: ignore[reportPrivateUsage]
 
     def _download_update(self, rel: Any) -> None:
         self.downloads.append(rel)
 
 
 @pytest.fixture
-def told(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+def told(monkeypatch: pytest.MonkeyPatch, update_inline: None) -> list[str]:
     shown: list[str] = []
     monkeypatch.setattr(editing, "error", lambda parent, message, title=None: shown.append(message))
     monkeypatch.setattr(updates, "error", lambda parent, message, title=None: shown.append(message))

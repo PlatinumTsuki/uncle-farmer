@@ -71,7 +71,7 @@ def main() -> None:
     if recovered:
         sys.argv.remove("--recovered")
     if paths.frozen():
-        _check_updates_state(recovered)
+        _check_updates_state(recovered, "--self-test" in sys.argv)
     if "--self-test" in sys.argv:
         from . import selftest
         i = sys.argv.index("--self-test")
@@ -106,11 +106,16 @@ def _unfinished_update(app: str) -> bool:
     return transaction is not None and transaction["state"] not in recovery.TERMINAL
 
 
-def _check_updates_state(recovered: bool) -> None:
+def _check_updates_state(recovered: bool, self_test: bool = False) -> None:
     """Before anything else starts: never beside another process's update, and an interrupted one goes
-    to bootstrap.exe first."""
-    from . import paths, updater
-    if updater.update_running():
+    to bootstrap.exe first. A second start during the open app's own download first brings that
+    window forward, and only then says what is going on. A self-test reads the copy and writes
+    nothing: only the copier replacing files stops it, not a download or an unpacking."""
+    from . import instance, paths, updater
+    holder = updater.update_holder()
+    if holder is not None and not (self_test and holder["what"] in updater.PREPARING):
+        if not self_test:
+            instance.focus_existing()       # no window (the copier closed the app): nothing happens
         _say_and_exit("An update of Uncle Farmer is being downloaded or installed right now. Wait until it has "
                       "finished, then start Uncle Farmer again.")
     if _unfinished_update(paths.APP):
@@ -128,6 +133,8 @@ def _hand_to_bootstrap(app: str, recovered: bool) -> None:
     # for an app argument and start this app again, which hands back again, in a loop.
     runtime = os.path.join(app, recovery.HERE, "runtime", recovery.PAYLOAD)
     current = updater.is_bootstrap(bootstrap)
+    if not recovered and not (current and os.path.isfile(runtime)) and _settle_early_update(app):
+        return      # nothing of the installation had been touched: settled here, no copier needed
     if not recovered and current and not os.path.isfile(runtime):
         # bootstrap.exe would run this rescue copy, fail without a word and start nothing
         _say_and_exit("An update of Uncle Farmer was interrupted, and the recovery copy it needs "
@@ -150,6 +157,24 @@ def _hand_to_bootstrap(app: str, recovered: bool) -> None:
                  "newest Uncle Farmer download into it, then start it")
     text += ", and send the files in .recovery to the developer if it keeps failing."
     _say_and_exit(text)
+
+
+def _settle_early_update(app: str) -> bool:
+    """An interrupted update that never reached the installation (a download or an unpacking: the journal
+    has no entry) needs no copier: recover() only drops the staging folder and closes the journal, as
+    bootstrap.exe's rescue copy would. True when that settled it; False when there is more to it (entries
+    to put back), the journal can't be read, or recover() refuses: bootstrap.exe has to do it."""
+    from . import update_recovery as recovery
+    try:
+        record = recovery.load(app)
+        if record is None or record["entries"] or record["state"] in recovery.TERMINAL:
+            return False
+        recovery.recover(app)
+    except (recovery.RecoveryError, OSError):
+        import traceback
+        recovery.log_error(app, traceback.format_exc())
+        return False
+    return not _unfinished_update(app)
 
 
 def _say_and_exit(text: str) -> None:

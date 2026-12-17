@@ -160,6 +160,7 @@ def test_closing_with_an_update_waiting_and_a_bot_still_running_says_why_nothing
     assert ended == ["veto"] and said and "Uncle Farmer stays open" in said[0]
 
 
+@pytest.mark.usefixtures("update_inline")
 def test_the_update_flag_stays_up_while_the_open_games_are_closing(monkeypatch: pytest.MonkeyPatch) -> None:
     from test_built_copy import REL, Window
     frame: Any = Window()

@@ -90,9 +90,11 @@
 - An update you decline, or leave unapplied when you close Uncle Farmer, no longer looks like an interrupted one: no "the update didn't finish" message at the next start, the downloaded files can be cleaned, and a newer build offered in the same session downloads
 - A rescue copy in `.recovery\runtime` that no longer matches (an antivirus took a file, the manifest is lost) is built again from the running copy at the next download, instead of refusing every update; the old one stays until the new one is complete
 - The update is checked before Mist World is closed for it: a disk that is not NTFS, too little room, an update that must be recovered first and another update under way are said first. The question now says that a game that does not close within 20 seconds is ended
-- Starting Uncle Farmer while an update is being downloaded or installed says so and closes, instead of doing nothing
-- A copy reached through a junction or a link above its folder (for example `C:\Games` pointing to another drive) is no longer taken for an unfinished update by the app
-- When `bootstrap.exe` could not restart Uncle Farmer after an update, the note it leaves is now read and said at the next start. When an update was interrupted and the recovery copy it needs is missing, Uncle Farmer says so at once. A rollback that could not finish shows a message box
+- Starting Uncle Farmer while an update is being downloaded or installed says so and closes, instead of doing nothing. When the update is the open Uncle Farmer's own download, its window is brought forward first. A self-test (`--self-test`) is no longer stopped by a download or an unpacking, only by the copier replacing files
+- The check before an update no longer freezes the window while it reads the installation, and it leaves your own folders (logs, results, profiles...) alone: a link or a big results folder there no longer refuses the update, since the rescue copy takes none of it
+- Starting a second Uncle Farmer when Windows won't give the open window the focus: the window is restored and its taskbar button flashes, without a message box that a screen reader would announce as an error
+- When the agent file is missing from Uncle Farmer's agent folder and the game's settings don't load it, you are told at the start and what to do, instead of only a line in the start log
+- When `bootstrap.exe` could not restart Uncle Farmer after an update, the note it leaves is now read and said at the next start. When an update was interrupted and the recovery copy it needs is missing, Uncle Farmer says so at once, unless the update never reached the installation (a download or an unpacking cut short): then Uncle Farmer settles it itself and starts. A rollback that could not finish shows a message box
 - A stable release is now verified and its exe self-tested before it is published, as a CI build is
 - The update address given by GitHub must be an https link to GitHub, or no update is offered
 

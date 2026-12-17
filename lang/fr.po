@@ -6626,6 +6626,11 @@ msgid "Uncle Farmer"
 msgstr "Uncle Farmer"
 
 msgid ""
+"Uncle Farmer can't reach Mist World without it. If an antivirus took the file, restore it; otherwise download Uncle Farmer again. Then start Uncle Farmer again."
+msgstr ""
+"Uncle Farmer ne peut pas atteindre Mist World sans lui. Si un antivirus a pris le fichier, le restaurer ; sinon, télécharger Uncle Farmer de nouveau. Puis relancer Uncle Farmer."
+
+msgid ""
 "Uncle Farmer character settings and profiles (*.unclefarmer-profile.json;*.json)|*.unclefarmer-profile.json;*.json|"
 msgstr ""
 "Réglages de personnage et profils Uncle Farmer (*.unclefarmer-profile.json;*.json)|*.unclefarmer-profile.json;*.json|"

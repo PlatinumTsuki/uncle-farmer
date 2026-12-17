@@ -232,7 +232,7 @@ def test_a_source_copy_says_so_and_never_asks_github(window: dict[str, list[str]
     assert "no update check: this copy runs from source" in window["notes"]
 
 
-@pytest.mark.usefixtures("built")
+@pytest.mark.usefixtures("built", "update_inline")
 def test_a_build_installs_the_update(window: dict[str, list[str]]) -> None:
     w = Window()
     w.install_update(REL)
@@ -346,7 +346,7 @@ def test_back_on_master_a_dev_build_is_told_why_nothing_is_offered(window: dict[
     assert w.downloads == []
 
 
-@pytest.mark.usefixtures("built")
+@pytest.mark.usefixtures("built", "update_inline")
 def test_a_dev_build_is_offered_as_one(window: dict[str, list[str]], monkeypatch: pytest.MonkeyPatch) -> None:
     import wx
 

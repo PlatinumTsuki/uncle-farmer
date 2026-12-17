@@ -514,6 +514,7 @@ class EditingMixin(FrameParts):
         at it stops the game's Java from starting at all: offer to take it out."""
         applog.bootup.note("the agent file is missing (%s): no reinstall; the settings line is %s" % (paths.AGENT_JAR, st))
         if st != "installed":
+            self._tell_agent_file_gone()
             return
         if not ask(self, _("Mist World's settings load Uncle Farmer's agent, but its file is missing ({path}), "
                            "so Mist World can't start. Remove the agent from Mist World's settings?",
@@ -525,6 +526,19 @@ class EditingMixin(FrameParts):
             error(self, agentfix.settings_error(e, folder))
             return
         info(self, _("The agent is removed from Mist World's settings."))
+
+    def _tell_agent_file_gone(self) -> None:
+        """Without the agent file nothing can reach the game, and Install is greyed out: the player is
+        told at the start, once (check_agent runs once). Said without a box, which nobody may be there
+        to close, when a bot is going or a schedule is on (a scheduled run starts by itself)."""
+        text = agentfix.missing_file_text()
+        scheduler = getattr(self, "scheduler", None)
+        unattended = any(s.get("enabled") for s in getattr(scheduler, "items", []))
+        if self.bots_going() or unattended:
+            applog.bootup.note("the agent file is missing: said, no message box (a bot is going or a schedule is on)")
+            self.say(text)
+            return
+        error(self, text)
 
     def reinstall_agent(self, folder: str, why: str) -> None:
         """Ask; on OK close every open game (a game loads the agent only as it starts), then

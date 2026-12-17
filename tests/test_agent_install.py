@@ -167,6 +167,7 @@ class Said:
         self.answer = True
         self.removed: list[str] = []
         self.reinstalled: list[tuple[str, str]] = []
+        self.spoken: list[str] = []
 
 
 class Frame:
@@ -175,18 +176,20 @@ class Frame:
 
     check_agent = editing.EditingMixin.check_agent
     _agent_file_gone = getattr(editing.EditingMixin, "_agent_file_gone", None)
+    _tell_agent_file_gone = editing.EditingMixin._tell_agent_file_gone
     reinstall_agent = editing.EditingMixin.reinstall_agent
     _install_agent = editing.EditingMixin._install_agent
 
     def __init__(self, said: Said) -> None:
         self.said = said
         self.s: dict[str, Any] = {}
+        self.going = False
 
     def bots_going(self) -> bool:
-        return False
+        return self.going
 
-    def say(self, _text: str) -> None:
-        pass
+    def say(self, text: str) -> None:
+        self.said.spoken.append(text)
 
 
 @pytest.fixture
@@ -215,14 +218,45 @@ def test_the_start_offers_to_take_out_a_line_that_points_at_a_missing_agent(sand
 
 
 @pytest.mark.parametrize("line", ["-Xmx2g", "-javaagent:C:\\Old\\unclefarmer-agent.jar=C:\\Old\\run"])
-def test_the_start_does_not_ask_for_a_reinstall_that_could_only_fail(sandbox: Path, said: Said, line: str) -> None:
-    """No line yet, or another copy's line that the game still loads fine: nothing to ask, nothing to remove."""
+def test_the_start_does_not_ask_for_a_reinstall_that_could_only_fail_but_tells_the_player(
+        sandbox: Path, said: Said, line: str) -> None:
+    """No line yet, or another copy's line that the game still loads fine: nothing to ask, nothing to
+    remove; but the player is told, once, that the agent file is gone and what to do."""
     folder = game(sandbox, written(line))
     os.unlink(paths.AGENT_JAR)
     frame = Frame(said)
     frame.reinstall_agent = lambda *a: said.reinstalled.append(a)           # type: ignore[method-assign]
     frame.check_agent(str(folder))
-    assert said.asked == [] and said.removed == [] and said.reinstalled == [] and said.errors == []
+    assert said.asked == [] and said.removed == [] and said.reinstalled == []
+    assert len(said.errors) == 1 and said.spoken == []
+    assert "The agent file is missing from Uncle Farmer's agent folder." in said.errors[0]
+    assert "download Uncle Farmer again" in said.errors[0]
+
+
+@pytest.mark.parametrize("why", ["a bot is going", "a schedule is on", "a disabled schedule only"])
+def test_the_missing_agent_file_is_said_without_a_box_when_nobody_may_be_there_to_close_it(
+        sandbox: Path, said: Said, why: str) -> None:
+    from types import SimpleNamespace
+    folder = game(sandbox, written("-Xmx2g"))
+    os.unlink(paths.AGENT_JAR)
+    frame = Frame(said)
+    if why == "a bot is going":
+        frame.going = True
+    else:
+        frame.scheduler = SimpleNamespace(items=[{"enabled": why == "a schedule is on"}])     # type: ignore[attr-defined]
+    frame.check_agent(str(folder))
+    if why == "a disabled schedule only":
+        assert len(said.errors) == 1 and said.spoken == []
+    else:
+        assert said.errors == [] and len(said.spoken) == 1 and "agent file is missing" in said.spoken[0]
+
+
+def test_nothing_is_said_at_the_start_while_the_agent_file_is_there(sandbox: Path, said: Said) -> None:
+    folder = game(sandbox, written("-Xmx2g"))
+    frame = Frame(said)
+    frame.reinstall_agent = lambda *a: said.reinstalled.append(a)           # type: ignore[method-assign]
+    frame.check_agent(str(folder))
+    assert said.errors == [] and said.spoken == [] and len(said.reinstalled) == 1
 
 
 def test_the_start_looks_only_at_the_games_of_the_game_folder(sandbox: Path, said: Said,

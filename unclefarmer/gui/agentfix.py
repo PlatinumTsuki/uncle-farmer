@@ -33,6 +33,13 @@ def install_error(e: OSError) -> str:
     return str(e)
 
 
+def missing_file_text() -> str:
+    """The start's message when this copy has no agent file: what is wrong, and what to do about it."""
+    return (_("The agent file is missing from Uncle Farmer's agent folder.") + "\n\n"
+            + _("Uncle Farmer can't reach Mist World without it. If an antivirus took the file, restore it; "
+                "otherwise download Uncle Farmer again. Then start Uncle Farmer again."))
+
+
 def settings_error(err: OSError, folder: str) -> str:
     """What to tell the player when the game's options file couldn't be changed. A refusal of access
     (read-only, or open in another program) gets the file's name (the system's own words, in

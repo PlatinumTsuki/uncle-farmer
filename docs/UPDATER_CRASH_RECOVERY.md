@@ -162,9 +162,10 @@ A second start of the app while another process downloads, unpacks or installs a
 (`update/busy.json` names a live process that is not this one) says so in a message box and ends,
 before any recovery is attempted. A copier that is only finishing gets five seconds.
 
-`update_recovery.safe()` looks at the path from the checked entry up to the installation folder
-itself, and not above: a shortcut through a junction (`C:\Games` to `D:\Games`) is the player's own
-layout. A link inside the installation, or the installation folder itself being a link, is still refused.
+`update_recovery.safe()` looks at every component from the drive letter down to the checked entry,
+exactly as `bootstrap.exe` does (`safe_path()` in `bootstrap.c`): a link or junction anywhere on the way,
+above the installation folder included (`C:\Games` to `D:\Games`), is refused. The two must stay
+equally strict: the app must never accept a layout that the copier then refuses.
 
 `bootstrap.exe` has no window. What it could not do (the rescue copy failed, the restart failed) it
 writes to `.recovery/bootstrap-error-<pid>-<tick>.txt`; the app reads those notes when it next starts
