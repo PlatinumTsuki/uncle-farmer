@@ -60,8 +60,9 @@ class SchedulingMixin(FrameParts):
         """Start one due occurrence: (schedule.STARTED | WAIT | FAILED, what happened)."""
         item = schedule.item_of(s)
         if item not in self.scheduled_items():
+            kinds = {"plan": _("plan"), "script": _("script"), "tool": _("tool"), "trigger": _("farming list")}
             return schedule.FAILED, _("the {kind} {name} doesn't exist any more",
-                                      kind=_("plan") if item[0] == "plan" else _("script"), name=item[1])
+                                      kind=kinds.get(item[0], _("script")), name=item[1])
         who = s["character"].strip().casefold()
         candidates = [profile for profile, _email in settings.automatic_login_profiles()
                       if who in (profile.casefold(), settings.profile_display(profile).casefold(),

@@ -1,18 +1,19 @@
 """Private messages: polite replies to strangers, commands and answers for trusted players.
 
 One Messenger thread per game client (the main window starts and stops them). It reads the
-private messages the agent collects (agent v15 `pms`) once a second and answers through the
-game's own private chat (`pm`) at once - the only wait is the game's own rule of one line per 2 s,
-which matters only when several answers are due together. Nothing is checked on a timer: the
-messenger keeps a request open (`pms <after> <ms>`) that the agent answers the instant a private
-message packet arrives - the game's own data, so it works with the game's speech silenced too.
+private messages the agent collects (agent v15 `pms`) and answers through the game's own private
+chat (`pm`) at once - the only wait is the game's own rule of one line per 2 s, which matters only
+when several answers are due together. Nothing is checked on a timer: the messenger keeps a request
+open (`pms <after> <ms>`) that the agent answers the instant a private message packet arrives - the
+game's own data, so it works with the game's speech silenced too.
 
 Strangers: while a bot runs (or always, or never - Setup), each gets a few lines from the reply
 list at once, never the same line twice, then one goodbye line and silence for a while. Several messages in a row get one answer, not several.
 
 Trusted players (names in the list) can instead send a command as the whole message:
-    help  status  where  results  today  bag  drop  pause  resume  stop  start [plan]
-    home  add  leader  leave  mute  unmute  quit game  wait [minutes]
+    help [command]  status  where  players  pet  results  today  bag  drop  pause  resume  stop
+    start [plan]  home  come [map]  follow  unfollow  buff [off]  respawn crystal|map|city  add
+    leader  leave  mute  unmute  next  quit game  wait [minutes]
 One action at a time: while one is under way (a wait, a walk home...), another is answered "Busy"
 - the questions (status, where, results...) and stop, pause, resume and quit game always work.
 Anything else they write is treated as a chat between people and answered at most with a short
@@ -188,6 +189,14 @@ def save_lines(path: str, lines: Iterable[str]):
     jsonio.save_text(path, "\n".join(l.strip() for l in lines if l.strip()) + "\n")
 
 
+def why_it_failed(error: BaseException) -> str:
+    """What a trusted player is told when a command raised: our own wording (a stop, a closed
+    game) as it is; a program error's text names internals ('NoneType' object ...) and stays in the log."""
+    if isinstance(error, (Stopped, AgentError)):
+        return _("that didn't work: {err}", err=error)
+    return _("that didn't work, the log has the details")
+
+
 def parse_command(text: str):
     """(command, rest) when the whole message is a command, else None. "stop it lol" is chat."""
     words = text.strip().split()
@@ -294,6 +303,8 @@ class Messenger(threading.Thread):
 
     def stop(self) -> None:
         self.halt.set()
+        if self.wait_stop is not None:
+            self.wait_stop.set()
 
     SERVER_FOR = 60.0     # seconds a reading of this game's server is used (Switch account may change it)
     _server: tuple[str, float] | None = None
@@ -480,7 +491,7 @@ class Messenger(threading.Thread):
         except Exception as e:          # an answer must never take the messenger down
             carry_on(e, "a private command")
             applog.crash("pm command %s" % word)
-            answer = _("that didn't work: {err}", err=e)
+            answer = why_it_failed(e)
         if answer:
             self.send(to, name, answer, first=True)
 
@@ -614,6 +625,9 @@ class Messenger(threading.Thread):
 
     def cmd_stop(self, to: int, name: str, rest: str) -> str | None:
         if not self.host.run_for(self.pid):
+            if self.busy is not None and self.busy[0] == "wait" and self.wait_stop is not None:
+                self.wait_stop.set()         # a wait this thread is holding with no run: ended where it is
+                return _("Ending the wait: the character stays logged out until it is logged back in.")
             chain_active: Callable[[int], bool] | None = getattr(self.host, "chain_active", None)
             if chain_active is not None and self.host.call(chain_active, self.pid) is True:
                 self.host.call(self.host.stop_bot, self.pid)     # between two characters: the chain itself
@@ -650,11 +664,16 @@ class Messenger(threading.Thread):
         if chosen is not None:
             self.host.call(chosen, self.pid, want)
 
+    RUN_END_WAIT = 20.0   # seconds a quit waits for the stopped run to write its results before closing the game
+
     def cmd_quit(self, to: int, name: str, rest: str) -> str | None:
         if self.host.run_for(self.pid):
             self.host.call(self.host.stop_bot, self.pid)
         self.send(to, name, _("Closing the game."))
         self.flush_now()
+        end = self.clock.time() + self.RUN_END_WAIT
+        while self.host.run_for(self.pid) is not None and self.clock.time() < end:
+            self.clock.sleep(0.5)      # its end (results, place) is written with the game still open
         r = self.agent().send("closegame")
         return None if r == "closing" else _("Couldn't close it: {why}", why=r)
 
@@ -821,19 +840,31 @@ class Messenger(threading.Thread):
         bot = self.idle_bot()
         if bot is None:
             return _("Not logged in.")
-        bot.stop_event = self.halt           # Uncle Farmer closing ends the wait
+        stop = self.wait_stop = threading.Event()
+        bot.stop_event = stop                # Uncle Farmer closing, or a "stop" message, ends the wait
+        if self.halt.is_set():
+            stop.set()
         self.send(to, name, _("Got it: logging out for {n} minutes, then back in.", n=minutes), first=True)
         self.flush_now()
-        self.busy = ("wait", self.clock.time() + minutes * 60, None)
-        try:
-            job(bot)
-        except Stopped as e:
-            self.say(str(e), True)
-        finally:
-            self.busy = None
+        mine = self.busy = ("wait", self.clock.time() + minutes * 60, None)
+
+        def work() -> None:
+            # its own thread: this one goes on reading messages, so "Busy" and "stop" are answered
+            try:
+                job(bot)
+            except Stopped as e:
+                self.say(str(e), True)
+            except Exception as e:
+                carry_on(e, "a private wait")
+                applog.crash("pm wait %s" % self.pid)
+            finally:
+                if self.busy is mine:          # (a run that began meanwhile freed it, and may have its own action under way)
+                    self.busy = None
+        threading.Thread(target=work, daemon=True, name="unclefarmer-pm-wait-%d" % self.pid).start()
         return None
 
     idle_bot_ref: Bot | None = None
+    wait_stop: threading.Event | None = None   # ends a wait this thread started while no run was going
 
     def chore(self, job: Callable[[Bot], object], first: str | None, to: int, name: str,
               ends: float | None = None) -> str | None:

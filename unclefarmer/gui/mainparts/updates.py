@@ -51,7 +51,7 @@ class UpdatesMixin(FrameParts):
         window must not freeze (a BusyCursor only hid that)."""
         if self.destroyed:
             return
-        self._append(_("Looking for a new version"), False)
+        self.say(_("Looking for a new version"))
         ch = updater.channel(self.s.get("update_channel"))
 
         def work() -> None:
@@ -229,7 +229,6 @@ class UpdatesMixin(FrameParts):
                 claim.__exit__(None, None, None)
             return
         handed_on = False
-        preparing = False
         try:
             if self.destroyed:
                 return
@@ -251,14 +250,14 @@ class UpdatesMixin(FrameParts):
             self.say(_("Preparing the update to {v}", v=rel["version"]))
             threading.Thread(target=self._prepare_apply, kwargs={"rel": rel, "folder": folder, "claim": claim},
                              daemon=False).start()
-            preparing = handed_on = True
+            handed_on = True
         except Exception as e:
             updater.log("the update couldn't start: %s\n%s" % (e, traceback.format_exc()), "ERROR")
             self.preparing_update = False
             if not self.destroyed:
                 error(self, _("The update couldn't start: {why}", why=e))
         finally:
-            if not preparing:
+            if not handed_on:         # (handed on: the games closing, or the preparation, end it)
                 self.pending_update = None
                 self.updating = False
             if claim is not None and not handed_on:

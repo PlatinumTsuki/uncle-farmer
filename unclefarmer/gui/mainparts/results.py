@@ -13,7 +13,7 @@ from ...stats import Tally
 from ...i18n import _
 from ...link import AgentError, AgentLink
 from ..results import ResultsDialog
-from .base import FrameParts, foreground_pid
+from .base import FrameParts, foreground_pid, tell_done, tell_failed, told_before
 
 
 def _ask_speech(pid: int, want: str) -> str:
@@ -96,7 +96,6 @@ class ResultsMixin(FrameParts):
         todo = [pid for pid, _n, _w in list(self.games) if self.voice_fixed.get(pid, True) != want]
         if not todo:
             return
-        before = {pid: self.voice_fixed.get(pid, True) for pid in todo}
         for pid in todo:
             self.voice_fixed[pid] = want
 
@@ -105,9 +104,11 @@ class ResultsMixin(FrameParts):
                 try:
                     with AgentLink(pid=pid, timeout=3) as a:
                         a.send("voicefix " + ("on" if want else "off"))
+                    tell_done(self, "voice", pid)
                 except (AgentError, OSError):
-                    if self.voice_fixed.get(pid) == want:
-                        self.voice_fixed[pid] = before[pid]      # not told: asked again at the next look
+                    # a game that didn't answer (slow, busy) is told again at the next look, a few times
+                    if tell_failed(self, "voice", pid) and self.voice_fixed.get(pid) == want:
+                        told_before(self.voice_fixed, pid, want)
         threading.Thread(target=work, daemon=True).start()
 
     def keep_other_keys(self) -> None:
@@ -121,7 +122,6 @@ class ResultsMixin(FrameParts):
         todo = [pid for pid, _n, _w in list(self.games) if self.keys_allowed.get(pid, True) != want]
         if not todo:
             return
-        before = {pid: self.keys_allowed.get(pid, True) for pid in todo}
         for pid in todo:
             self.keys_allowed[pid] = want
 
@@ -130,9 +130,10 @@ class ResultsMixin(FrameParts):
                 try:
                     with AgentLink(pid=pid, timeout=3) as a:
                         a.send("injected " + ("on" if want else "off"))
+                    tell_done(self, "keys", pid)
                 except (AgentError, OSError):
-                    if self.keys_allowed.get(pid) == want:
-                        self.keys_allowed[pid] = before[pid]      # not told: asked again at the next look
+                    if tell_failed(self, "keys", pid) and self.keys_allowed.get(pid) == want:
+                        told_before(self.keys_allowed, pid, want)      # not told: asked again at the next look
         threading.Thread(target=work, daemon=True).start()
 
     def speech_chosen(self, pid: int, want: str) -> None:

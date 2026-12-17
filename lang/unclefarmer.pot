@@ -2216,6 +2216,10 @@ msgstr ""
 msgid "Ending a run"
 msgstr ""
 
+msgid ""
+"Ending the wait: the character stays logged out until it is logged back in."
+msgstr ""
+
 msgid "Ends at home, with the hearthstone."
 msgstr ""
 
@@ -2743,7 +2747,7 @@ msgid ""
 msgstr ""
 
 msgid ""
-"Heal with the class's o&wn heal skill (Sorceress, Priest); red potions only under half HP"
+"Heal with the class's o&wn heal skill (Sorceress, Priest); red potions only below the HP set in Advanced, Low HP"
 msgstr ""
 
 msgid "Healed others"
@@ -4379,6 +4383,9 @@ msgstr ""
 msgid "Reading the game"
 msgstr ""
 
+msgid "Reading the game..."
+msgstr ""
+
 msgid "Ready"
 msgstr ""
 
@@ -4820,6 +4827,9 @@ msgstr ""
 
 msgid ""
 "Settings were imported into {character}. Scan this character before farming if its skills, hotkeys, bag, pets or beasts changed."
+msgstr ""
+
+msgid "Several plans fit {name}: {names}. Send the whole name."
 msgstr ""
 
 msgid "Shard Market price when last seen: {price} arnebia"
@@ -5881,6 +5891,10 @@ msgstr ""
 
 msgid ""
 "The two characters must be on the same account: the Soul Storehouse is shared by an account's characters only."
+msgstr ""
+
+msgid ""
+"The update can't start now, a bot is still stopping or the update program stopped. Uncle Farmer stays open: close it again in a moment."
 msgstr ""
 
 msgid "The update couldn't start: {why}"
@@ -7673,6 +7687,9 @@ msgstr ""
 msgid "farming is over - closing the game"
 msgstr ""
 
+msgid "farming list"
+msgstr ""
+
 msgid "farming map"
 msgstr ""
 
@@ -7975,6 +7992,9 @@ msgstr ""
 msgid "hit {n} times on the way - giving up this walk"
 msgstr ""
 
+msgid "hold: seconds is from 0 to {most}, not {value}"
+msgstr ""
+
 msgid ""
 "home: I go back to where my farming started, then the run stops. If I don't know where that was, the hearthstone takes me home."
 msgstr ""
@@ -8198,10 +8218,16 @@ msgstr ""
 msgid "line {n}: the chat line is cut to {most} characters"
 msgstr ""
 
+msgid "line {n}: the game's answer has no {name}"
+msgstr ""
+
 msgid "line {n}: the number grew too large (over {bits} bits)"
 msgstr ""
 
 msgid "line {n}: the text grew too large (over {max} characters)"
+msgstr ""
+
+msgid "line {n}: {cmd} {item}: the count is 0, nothing to do"
 msgstr ""
 
 msgid "line {n}: {err}"
@@ -9654,7 +9680,13 @@ msgstr ""
 msgid "text"
 msgstr ""
 
+msgid "text can't be formatted"
+msgstr ""
+
 msgid "text can't be multiplied"
+msgstr ""
+
+msgid "that didn't work, the log has the details"
 msgstr ""
 
 msgid "that didn't work: {err}"
@@ -10880,6 +10912,9 @@ msgstr ""
 msgid "there are no team applications waiting"
 msgstr ""
 
+msgid "there is already a sub named {name}"
+msgstr ""
+
 msgid "there's no {item} in the bag"
 msgstr ""
 
@@ -10978,6 +11013,9 @@ msgid "too far to harvest from where we stand, and walking to corpses is off"
 msgstr ""
 
 msgid "took {n} {item} out of the storehouse"
+msgstr ""
+
+msgid "tool"
 msgstr ""
 
 msgid "town"
@@ -11578,6 +11616,14 @@ msgstr ""
 msgid "{key} (page {page})"
 msgstr ""
 
+msgid ""
+"{key} isn't a key the game can press: use letters, digits, space, enter, esc, tab, f1 to f12, the arrows and the like, joined with + for a combination"
+msgstr ""
+
+msgid ""
+"{key} isn't a single key the game can hold: use a letter, a digit, space, enter, esc, tab, f1 to f12 or an arrow"
+msgstr ""
+
 msgid "{kind} zone: x {x1} to {x2}, y {y1} to {y2}"
 msgstr ""
 
@@ -11732,6 +11778,9 @@ msgid ""
 "{name} in a line becomes the player's name; a line without it starts with their name while this is ticked."
 msgstr ""
 
+msgid "{name} is a word of the script language and can't be set"
+msgstr ""
+
 msgid ""
 "{name} is a {theirs}, this character a {mine}: each skill's use isn't copied (the skills differ), only the other fighting settings. Go on?"
 msgstr ""
@@ -11759,6 +11808,10 @@ msgid "{name} is on this map at {x}, {y} - going there"
 msgstr ""
 
 msgid "{name} is read from the game and can't be set"
+msgstr ""
+
+msgid ""
+"{name} isn't a value of the game or one made with set (small letters; the list is in the script help)"
 msgstr ""
 
 msgid "{name} isn't in my team"
@@ -12341,6 +12394,9 @@ msgstr ""
 msgid "{what} are worn"
 msgstr ""
 
+msgid "{what} can't be negative, not {value}"
+msgstr ""
+
 msgid ""
 "{what} changed since it was interrupted, so it starts from the beginning"
 msgstr ""
@@ -12358,6 +12414,9 @@ msgid "{what} for {who}: {outcome} ({why})"
 msgstr ""
 
 msgid "{what} must be a number, not {value}"
+msgstr ""
+
+msgid "{what} must be a whole number, not {value}"
 msgstr ""
 
 msgid "{what} potion: {item} on key {key}"

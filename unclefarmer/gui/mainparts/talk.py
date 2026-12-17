@@ -75,22 +75,35 @@ class TalkMixin(FrameParts):
 
     def call(self, fn: Callable[[*Ts], T], *args: *Ts) -> T | str | None:
         """Run fn on the window's thread (a messenger asks from its own) and return its result: what
-        went wrong if it raised, None if the window didn't get to it within 15 s."""
+        went wrong if it raised, None if the window didn't get to it within 15 s - and then it is
+        never done: a call the caller has given up on must not happen behind its back later."""
         if threading.current_thread() is threading.main_thread():
             return fn(*args)
         box: list[T | str] = []
         done = threading.Event()
+        gate = threading.Lock()
+        state = {"started": False, "given_up": False}
 
         def go() -> None:
+            with gate:
+                if state["given_up"]:
+                    done.set()
+                    return
+                state["started"] = True
             try:
                 box.append(fn(*args))
             except Exception as e:
                 carry_on(e, "calling the window thread")
-                box.append(_("that didn't work: {err}", err=e))
+                box.append(messages.why_it_failed(e))
             finally:
                 done.set()
         wx.CallAfter(go)
-        self.clock.wait(done, 15)
+        if not self.clock.wait(done, 15):
+            with gate:
+                if not state["started"]:
+                    state["given_up"] = True
+                    return None
+            self.clock.wait(done, 15)         # it began in time: its end is waited for
         return box[0] if box else None
 
     def start_bot(self, pid: int, plan: str | None) -> str | None:
@@ -101,6 +114,10 @@ class TalkMixin(FrameParts):
                     [it for it in self.items if want in it[1].lower()]
             if not found:
                 return _("No plan called {name}.", name=plan)
+            if len(found) > 1 and found[0][1].lower() != want:
+                # a word that is part of several names: the first of the list is not a good guess
+                return _("Several plans fit {name}: {names}. Send the whole name.", name=plan,
+                         names=", ".join(it[1] for it in found[:5]))
             item = found[0]
         else:
             last = settings.last_run_of(self.s, self.character(pid))

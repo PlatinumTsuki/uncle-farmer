@@ -2271,6 +2271,11 @@ msgstr "Run ko &hearthstone se khatam karein"
 msgid "Ending a run"
 msgstr "Run khatam karna"
 
+msgid ""
+"Ending the wait: the character stays logged out until it is logged back in."
+msgstr ""
+"Intezar khatam kar raha hoon: character logout rahega jab tak dobara login na ho."
+
 msgid "Ends at home, with the hearthstone."
 msgstr "Ghar par khatam hota hai, hearthstone ke sath."
 
@@ -2816,9 +2821,9 @@ msgstr ""
 "Jis player ke peeche chal raha hoon us ko aur hamare &teammates ko meri shifa wali skill se shifa dein (Priest, Sorceress)"
 
 msgid ""
-"Heal with the class's o&wn heal skill (Sorceress, Priest); red potions only under half HP"
+"Heal with the class's o&wn heal skill (Sorceress, Priest); red potions only below the HP set in Advanced, Low HP"
 msgstr ""
-"Class ki ap&ni Shifa skill se shifa karein (Sorceress, Priest); laal potions sirf aadhe HP se neeche"
+"Class ki ap&ni Shifa skill se shifa karein (Sorceress, Priest); laal potions sirf un HP se neeche jo Advanced, Low HP mein tay hain"
 
 msgid "Healed others"
 msgstr "Doosron ko heal kiya"
@@ -4533,6 +4538,9 @@ msgstr "Channels padh kar sunana"
 msgid "Reading the game"
 msgstr "Game padhna"
 
+msgid "Reading the game..."
+msgstr "Game ko parh raha hoon..."
+
 msgid "Ready"
 msgstr "Tayyar"
 
@@ -5000,6 +5008,9 @@ msgid ""
 "Settings were imported into {character}. Scan this character before farming if its skills, hotkeys, bag, pets or beasts changed."
 msgstr ""
 "Tarteeb {character} mein import ho gayi hain. Farming se pehle is character ko scan karein agar is ki skills, hotkeys, bag, pets ya beasts badal gaye hain."
+
+msgid "Several plans fit {name}: {names}. Send the whole name."
+msgstr "{name} ke liye kai plans milte hain: {names}. Poora naam bhejein."
 
 msgid "Shard Market price when last seen: {price} arnebia"
 msgstr "Shard Market ki aakhri dekhi qeemat: {price} arnebia"
@@ -6138,6 +6149,11 @@ msgid ""
 "The two characters must be on the same account: the Soul Storehouse is shared by an account's characters only."
 msgstr ""
 "Dono characters ek hi account par hone chahiyein: Soul Storehouse sirf ek account ke characters mein saanjha hai."
+
+msgid ""
+"The update can't start now, a bot is still stopping or the update program stopped. Uncle Farmer stays open: close it again in a moment."
+msgstr ""
+"Update abhi shuru nahi ho sakta: koi bot abhi ruk raha hai ya update program ruk gaya hai. Uncle Farmer khula rahega: thori der baad dobara band karein."
 
 msgid "The update couldn't start: {why}"
 msgstr "Update shuru nahi ho saka: {why}"
@@ -8070,6 +8086,9 @@ msgstr "farming khatam"
 msgid "farming is over - closing the game"
 msgstr "kheti khatam - game band kar rahe hain"
 
+msgid "farming list"
+msgstr "farming list"
+
 msgid "farming map"
 msgstr "kheti ka map"
 
@@ -8384,6 +8403,9 @@ msgstr ""
 msgid "hit {n} times on the way - giving up this walk"
 msgstr "raste mein {n} dafa hit hua - yeh chal chhod rahe hain"
 
+msgid "hold: seconds is from 0 to {most}, not {value}"
+msgstr "hold: seconds 0 se {most} tak hote hain, {value} nahi"
+
 msgid ""
 "home: I go back to where my farming started, then the run stops. If I don't know where that was, the hearthstone takes me home."
 msgstr ""
@@ -8624,11 +8646,17 @@ msgstr "line {n}: subs {max} calls se zyada gehri nested hain"
 msgid "line {n}: the chat line is cut to {most} characters"
 msgstr "line {n}: chat line {most} haroof tak kaat di gayi"
 
+msgid "line {n}: the game's answer has no {name}"
+msgstr "line {n}: game ke jawab mein {name} nahi hai"
+
 msgid "line {n}: the number grew too large (over {bits} bits)"
 msgstr "line {n}: number bohat bara ho gaya ({bits} bits se zyada)"
 
 msgid "line {n}: the text grew too large (over {max} characters)"
 msgstr "line {n}: text bohat bara ho gaya ({max} characters se zyada)"
+
+msgid "line {n}: {cmd} {item}: the count is 0, nothing to do"
+msgstr "line {n}: {cmd} {item}: tadad 0 hai, kuch karna nahi"
 
 msgid "line {n}: {err}"
 msgstr "line {n}: {err}"
@@ -10155,8 +10183,14 @@ msgstr "test map"
 msgid "text"
 msgstr "text"
 
+msgid "text can't be formatted"
+msgstr "text ko format nahi kiya ja sakta"
+
 msgid "text can't be multiplied"
 msgstr "text ko multiply nahi kar sakte"
+
+msgid "that didn't work, the log has the details"
+msgstr "yeh kaam nahi kiya, tafseel log mein hai"
 
 msgid "that didn't work: {err}"
 msgstr "yeh kaam nahi kiya: {err}"
@@ -11470,6 +11504,9 @@ msgstr ""
 msgid "there are no team applications waiting"
 msgstr "team ki koi application muntazir nahi"
 
+msgid "there is already a sub named {name}"
+msgstr "{name} naam ka sub pehle se maujood hai"
+
 msgid "there's no {item} in the bag"
 msgstr "baste mein {item} nahi hai"
 
@@ -11579,6 +11616,9 @@ msgstr "jahan khare hain wahan se bohat door, aur laashon tak chalna band hai"
 
 msgid "took {n} {item} out of the storehouse"
 msgstr "storehouse se {n} {item} nikale"
+
+msgid "tool"
+msgstr "tool"
 
 msgid "town"
 msgstr "shehar"
@@ -12207,6 +12247,16 @@ msgstr ""
 msgid "{key} (page {page})"
 msgstr "{key} (safha {page})"
 
+msgid ""
+"{key} isn't a key the game can press: use letters, digits, space, enter, esc, tab, f1 to f12, the arrows and the like, joined with + for a combination"
+msgstr ""
+"{key} aisi key nahi jo game daba sake: letters, digits, space, enter, esc, tab, f1 se f12, arrows aur is jaisi keys use karein, combination ke liye + se jodein"
+
+msgid ""
+"{key} isn't a single key the game can hold: use a letter, a digit, space, enter, esc, tab, f1 to f12 or an arrow"
+msgstr ""
+"{key} aisi single key nahi jo game daba ke rakh sake: letter, digit, space, enter, esc, tab, f1 se f12 ya arrow use karein"
+
 msgid "{kind} zone: x {x1} to {x2}, y {y1} to {y2}"
 msgstr "{kind} zone: x {x1} se {x2}, y {y1} se {y2}"
 
@@ -12370,6 +12420,9 @@ msgid ""
 msgstr ""
 "Line mein {name} khilari ka naam ban jata hai; jab yeh tick ho to jis line mein yeh na ho woh unke naam se shuru hoti hai."
 
+msgid "{name} is a word of the script language and can't be set"
+msgstr "{name} script ki zabaan ka lafz hai, ise set nahi kiya ja sakta"
+
 msgid ""
 "{name} is a {theirs}, this character a {mine}: each skill's use isn't copied (the skills differ), only the other fighting settings. Go on?"
 msgstr ""
@@ -12400,6 +12453,11 @@ msgstr "{name} isi map par {x}, {y} par hai - wahan ja rahe hain"
 
 msgid "{name} is read from the game and can't be set"
 msgstr "{name} game se parha jata hai aur set nahi ho sakta"
+
+msgid ""
+"{name} isn't a value of the game or one made with set (small letters; the list is in the script help)"
+msgstr ""
+"{name} na game ki value hai na set se banai gayi (chhote letters mein likhein; list script ki help mein hai)"
 
 msgid "{name} isn't in my team"
 msgstr "{name} meri team mein nahi hai"
@@ -13011,6 +13069,9 @@ msgstr "{what} pehle se pehne hue hain"
 msgid "{what} are worn"
 msgstr "{what} pehna diye gaye"
 
+msgid "{what} can't be negative, not {value}"
+msgstr "{what} manfi nahi ho sakta, {value} nahi"
+
 msgid ""
 "{what} changed since it was interrupted, so it starts from the beginning"
 msgstr "{what} rukne ke baad badal gaya, is liye shuru se chalega"
@@ -13029,6 +13090,9 @@ msgstr "{who} ke liye {what}: {outcome} ({why})"
 
 msgid "{what} must be a number, not {value}"
 msgstr "{what} number hona chahiye, {value} nahi"
+
+msgid "{what} must be a whole number, not {value}"
+msgstr "{what} poora adad hona chahiye, {value} nahi"
 
 msgid "{what} potion: {item} on key {key}"
 msgstr "{what} potion: {item} key {key} par"
@@ -13156,6 +13220,11 @@ msgstr "{w} bar {h} tiles, {n} exits."
 
 #~ msgid "Gem Maker, Equipment Enhancer and chores"
 #~ msgstr "Gem Maker, Equipment Enhancer aur roz ke kaam"
+
+#~ msgid ""
+#~ "Heal with the class's o&wn heal skill (Sorceress, Priest); red potions only under half HP"
+#~ msgstr ""
+#~ "Class ki ap&ni Shifa skill se shifa karein (Sorceress, Priest); laal potions sirf aadhe HP se neeche"
 
 #~ msgid "Healing teammates while following"
 #~ msgstr "Peeche chalte hue teammates ki shifa"

@@ -16,7 +16,7 @@ class Window:
 
     def __init__(self) -> None:
         self.said: list[tuple[str, bool]] = []
-        self.chain_state: Any = object()
+        self.chain_state: Any = SimpleNamespace(stop=SimpleNamespace(set=lambda: None))
         self.chain_timer = None
         self.transfer_job: Any = SimpleNamespace(stop=SimpleNamespace(set=lambda: None))
         self.transfer_timer = None

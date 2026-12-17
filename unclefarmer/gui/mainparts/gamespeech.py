@@ -26,7 +26,7 @@ import wx
 
 from ... import settings
 from ...link import AgentError, AgentLink
-from .base import FrameParts, foreground_pid
+from .base import FrameParts, foreground_pid, tell_done, tell_failed
 
 FOLLOW_EVERY = 250          # ms between looks at the window in front
 FRONT = "front"
@@ -156,7 +156,9 @@ class GameSpeechMixin(FrameParts):
             told = self._send_speech(pid, want)
             if following:
                 wx.CallAfter(self._front_told, pid, want, told)
-            elif not told:
+            elif told:
+                tell_done(self, "speech", pid)
+            else:
                 wx.CallAfter(self._speech_failed, pid, want)
 
     def _send_speech(self, pid: int, want: str) -> bool:
@@ -179,6 +181,8 @@ class GameSpeechMixin(FrameParts):
         before the telling are undone, so the next look tells it again - unless the player chose by hand
         since (speech_chosen), which these notes don't hold any more."""
         self.speech_state()
+        if not tell_failed(self, "speech", pid):
+            return                          # told a few times already: a game that never answers is left alone
         if want == "off":
             if pid in self.always_muted:
                 self.always_muted.discard(pid)

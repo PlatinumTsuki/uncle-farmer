@@ -25,6 +25,7 @@ import wx.lib.scrolledpanel as scrolled
 
 from .. import paths, speech
 from ..i18n import _
+from ..keynames import KNOWN_KEYS, key_ok
 
 W = TypeVar("W", bound=wx.Window)
 D = TypeVar("D", bound=wx.Dialog)
@@ -499,18 +500,6 @@ def show_text(parent: wx.Window, title: str, text: str) -> None:
 
 
 # ---------------------------------------------------------------- keys
-KNOWN_KEYS = set("abcdefghijklmnopqrstuvwxyz0123456789") | {
-    ".", ",", ";", "/", "'", "-", "=", "[", "]", "\\", "space", "enter", "esc", "tab", "backspace",
-    "delete", "up", "down", "left", "right", "lctrl", "rctrl", "alt", "shift", "`", "capslock"} | {
-    "f%d" % i for i in range(1, 13)} | {"num%d" % i for i in range(10)}
-
-
-def key_ok(text: str) -> bool:
-    """One key, or a combination like lctrl+alt+up, in the names the agent understands."""
-    parts = text.strip().lower().split("+")
-    return bool(text.strip()) and " " not in text.strip() and all(p in KNOWN_KEYS for p in parts)
-
-
 _WX_KEYS: dict[int, str] = {
     wx.WXK_SPACE: "space", wx.WXK_RETURN: "enter", wx.WXK_NUMPAD_ENTER: "enter", wx.WXK_BACK: "backspace",
     wx.WXK_DELETE: "delete", wx.WXK_UP: "up", wx.WXK_DOWN: "down", wx.WXK_LEFT: "left", wx.WXK_RIGHT: "right",

@@ -263,6 +263,7 @@ class EditingMixin(FrameParts):
         if pid not in self.runs:
             self.scanned = getattr(self, "scanned", {})
             self.scanned.pop(name, None)
+            self.say(_("Reading the game..."))     # the window waits for it: nothing else would be said
             with wx.BusyCursor():
                 self.auto_scan(name)          # a fresh look at the bag and gear first
         from ..chores import BountiesDialog, ChoresDialog
@@ -317,6 +318,7 @@ class EditingMixin(FrameParts):
         if self.selected_pid() not in self.runs:
             self.scanned = getattr(self, "scanned", {})
             self.scanned.pop(name, None)
+            self.say(_("Reading the game..."))
             with wx.BusyCursor():
                 self.auto_scan(name)          # a fresh look at the bag before choosing
         with BagManagerDialog(self, name) as d:

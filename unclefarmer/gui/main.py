@@ -48,12 +48,15 @@ def about_text() -> str:
 
 
 def action_menu_states(*, available: bool, running: bool, any_running: bool, has_items: bool,
-                       has_messengers: bool, selected: tuple[str, str] | None, stoppable: bool = False) -> dict[str, bool]:
-    """The menu availability matrix, kept separate from wx so every game and plan state is testable."""
+                       has_messengers: bool, selected: tuple[str, str] | None, stoppable: bool = False,
+                       waiting: bool = False) -> dict[str, bool]:
+    """The menu availability matrix, kept separate from wx so every game and plan state is testable.
+    waiting: the game's character is logged out for a private message's wait, with no run: Pause or go
+    on then logs it back in, as the Log back in now button does."""
     plan = bool(selected and selected[0] == "plan")
     return {
         "run_start": available and not running and has_items, "run_stop": running or stoppable,
-        "run_pause": running, "run_stop_all": any_running or stoppable, "run_walk": available and not running,
+        "run_pause": running or waiting, "run_stop_all": any_running or stoppable, "run_walk": available and not running,
         "run_schedules": True, "run_autopilot": available and not running and has_items, "run_chain": True,
         "run_results": True, "run_speak_results": True,
         "game_mute": available, "game_unmute": available, "game_mute_all": True, "game_unmute_all": True,
@@ -397,6 +400,7 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
         running = pid in self.runs
         available = pid is not None
         selected = self.active_item()
+        waiting_bot = getattr(self, "waiting_bot", None)      # (a stand-in window has none)
         # Stop every bot also cancels the runs waiting to carry on (a game closed by hand stays closed) and
         # the schedules waiting for a game
         enabled = action_menu_states(available=available, running=running,
@@ -405,7 +409,8 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
                                      or bool(getattr(getattr(self, "scheduler", None), "waiting", None)),
                                      has_items=bool(self.items), has_messengers=bool(self.messengers), selected=selected,
                                      stoppable=stoppable(self, pid) or getattr(self, "chain_state", None) is not None
-                                     or getattr(self, "transfer_job", None) is not None)
+                                     or getattr(self, "transfer_job", None) is not None,
+                                     waiting=waiting_bot is not None and waiting_bot(pid) is not None)
         for key, value in enabled.items():
             if key in self.action_items:
                 self.action_items[key].Enable(value)
@@ -556,6 +561,8 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
         if pending is not None and evt.CanVeto() and (any(run.is_alive() for run in self.runs.values())
                                                      or pending.process.poll() is not None):
             evt.Veto()
+            self.say(_("The update can't start now, a bot is still stopping or the update program stopped. "
+                       "Uncle Farmer stays open: close it again in a moment."))
             down.end("update cancelled: shutdown is not safe (a bot is still running or the copier stopped)")
             return
         with down.step("ask the private messages and chat readers to stop", must=False):

@@ -693,6 +693,7 @@ def test_a_window_without_the_choice_still_mutes() -> None:
 def test_cmd_quit_closes_and_reports_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     host = FakeHost(run=types.SimpleNamespace())
     m = make(host)
+    m.RUN_END_WAIT = 0.0                         # (this run is a stand-in that never ends)
     monkeypatch.setattr(m, "flush_now", stand_in(m.flush_now, lambda: None))
     assert m.cmd_quit(1, "Ann", "") is None
     assert host.stopped == [1]

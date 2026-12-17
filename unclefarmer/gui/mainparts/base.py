@@ -65,6 +65,33 @@ def foreground_window() -> tuple[int, int] | None:
     return (int(hwnd), int(pid.value)) if pid.value else None
 
 
+TELL_TRIES = 5            # failures in a row before a game that never answers is left alone
+
+
+def tell_failed(frame: object, what: str, pid: int) -> bool:
+    """A game didn't answer what it was told (what: voice, keys, speech): True while it is worth
+    telling again at the next look, False once it has failed TELL_TRIES times in a row (a game that
+    never answers must not be asked for ever). tell_done starts the count again."""
+    failures: dict[tuple[str, int], int] = frame.__dict__.setdefault("tell_failures", {})
+    failures[(what, pid)] = failures.get((what, pid), 0) + 1
+    return failures[(what, pid)] < TELL_TRIES
+
+
+def told_before(noted: dict[int, bool], pid: int, want: bool) -> None:
+    """What a game was last told, after a try that failed: what it had before. A game starts with its
+    setting on, so "on" is no entry: the entry is dropped for "off" (it had the default) and kept as
+    off for "on" - dropping it for "on" would read as "told on already" and never send it again."""
+    if want:
+        noted[pid] = False
+    else:
+        noted.pop(pid, None)
+
+
+def tell_done(frame: object, what: str, pid: int) -> None:
+    failures: dict[tuple[str, int], int] = frame.__dict__.setdefault("tell_failures", {})
+    failures.pop((what, pid), None)
+
+
 def process_instance(pid: int) -> int | None:
     """Creation timestamp for live process pid (distinguishes PID reuse), or None."""
     if sys.platform != "win32" or pid <= 0:

@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+**Scripts, private messages and windows: smaller corrections**
+
+- The script check now refuses, before anything runs: a negative or fractional `repeat`, `kills=`, wait, hold time,
+  key time or cell; a `hold` of more than an hour; a key name the game has no key for (`key banana`) and a `hold` of
+  a combination; a `login` anywhere but the first line, inside a block included; two `sub` blocks of one name; a
+  `set` of `true` or `false`; and a name nothing gives a value (`HP_PCT`, a typing mistake). `buy 0`,
+  `sell Milkfish 0` and the like now do nothing and say so instead of walking to a shop.
+- A name with an apostrophe (`talk Mary's Shop`, `use Dragon's Blood`) needs no quotes, even when a line has
+  several of them, and a `#` comment after one is cut off. `survey Cities` and `farm patrol=Random` take any case;
+  a wrong `farm map=` names the map. A recursion message names the sub that really calls itself. Superscript digits
+  in `keep_drop`, `keep_level` or `market` are an error, not a crash. A `monsters` or `drop_left` read twice in one
+  condition is read once.
+- Private messages: a wait with no run no longer holds the message thread: `status` is answered, other commands are
+  answered "Busy" and `stop` ends the wait. An error is no longer sent as Python wrote it. `start x` asks for the
+  whole name when several plans fit instead of starting the first. `quit game` waits (up to 20 seconds) for the
+  stopped run to write its end before closing the game. The help lists every command.
+- Pause or go on (F6) logs a character back in while a message wait has it logged out. Closing with an update
+  waiting says why nothing closes; Check for updates says it is looking; Scan now and the tools say they are
+  reading the game. A log line with a double space in it is read whole. A game that did not hear the voice, keys or
+  "always mute" setting is told again (a few times), whichever way the setting was changed.
+- Character window: Save no longer resets the respawn rule or a potion key typed by hand; Copy from another
+  character changes neither list when the second one can't be read; Advanced refuses an empty key the bot always
+  presses; the heal skill box no longer says "half HP".
+
 **Script check, the character chain's logout, and the private-message queue**
 
 - Script check: `restock`, `sell_shards`, `clean_bag`, `update_shard_prices`, `store_items`, `heal`, `hearthstone`,

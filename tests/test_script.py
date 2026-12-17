@@ -918,7 +918,7 @@ def test_drop_left_asks_for_the_sheet_once_a_minute_at_most() -> None:
 # ---------------------------------------------------------------- Runner: error paths
 def test_value_unknown_name_stops_the_script() -> None:
     with pytest.raises(Stopped, match="has no value yet"):
-        S.Runner(as_bot(FakeBot()), "say {nope}").run()
+        S.Runner(as_bot(FakeBot()), "say {nope}\nset nope = 1").run()      # read before its set; a name no set gives is refused when read
 
 
 def test_value_division_by_zero_stops_the_script() -> None:

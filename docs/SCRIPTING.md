@@ -13,7 +13,7 @@ We'll start with something small and gradually build up to more powerful scripts
 
 ## Sign in before a script
 
-Put `login` as the first command in a scheduled script: the schedule's selected character supplies the identity. `login "Character - S1"` or `login "Character - S2"` is also available when the script itself should name the character. If that character is already in the selected game, Uncle Farmer uses it. Otherwise it uses one signed-out game; when there is none, it opens one game window, waits for its agent, selects the saved character's server directly, then uses the saved sign-in and the real character list to select the matching character ID. The address is learned when the character is first seen and is shown read-only in Character Settings, Overview; no password is stored. The command stops safely if the character has not been seen before, its saved account or server is unavailable, or more than one game is signed out.
+`login` is read from the first line only; it is refused anywhere else, inside a block included. Put it as the first command in a scheduled script: the schedule's selected character supplies the identity. `login "Character - S1"` or `login "Character - S2"` is also available when the script itself should name the character. If that character is already in the selected game, Uncle Farmer uses it. Otherwise it uses one signed-out game; when there is none, it opens one game window, waits for its agent, selects the saved character's server directly, then uses the saved sign-in and the real character list to select the matching character ID. The address is learned when the character is first seen and is shown read-only in Character Settings, Overview; no password is stored. The command stops safely if the character has not been seen before, its saved account or server is unavailable, or more than one game is signed out.
 
 ## 1. Your first script
 
@@ -77,7 +77,7 @@ If a map, item, or other name contains spaces, wrap it in quotation marks.
 
     travel "Wolf Prairie"
 
-Names containing only one word don't need quotation marks.
+Names containing only one word don't need quotation marks. A name with an apostrophe, such as `Mary's Shop` or `Dragon's Blood`, needs none either: write `talk Mary's Shop`. If you do quote it, use double quotation marks: `talk "Mary's Shop"`.
 
 **Uppercase and lowercase don't matter**
 
@@ -224,6 +224,8 @@ For example:
     farm kills=200
 
 The first example farms Wolf Prairie for 30 minutes. The second stops after 200 kills.
+
+A number of minutes can't be negative, and a number of kills is a whole number of 0 or more; with 0 or neither, the limit is off. Uncle Farmer refuses anything else when it checks the script.
 
 ### Choosing a patrol pattern
 
@@ -611,7 +613,7 @@ You can give it a number to specify how many times to repeat the commands.
       farm minutes=10
     end
 
-This farms for 10 minutes, three times.
+This farms for 10 minutes, three times. The number is a whole number, 0 or more.
 
 You can also use `repeat` without a number. In that case, it keeps repeating until something stops the run.
 
@@ -678,11 +680,15 @@ For example:
 
 This creates a value named `rounds` and gives it an initial value of `0`.
 
+The name is written in small letters, with no spaces, and can't be one of the game's own values (`hp`, `kills`...) or `true` or `false`.
+
 You can change that value later:
 
     set rounds = rounds + 1
 
 Each time this command runs, the value of `rounds` increases by one.
+
+Uncle Farmer checks the names you read when it checks the script: a name that is neither one of the game's values nor given by a `set` somewhere in the script (a typing mistake, or a capital as in `HP_PCT`) is refused, with its line. A name read before its `set` has run stops the script with "has no value yet".
 
 ### Displaying values with `say`
 
@@ -690,6 +696,7 @@ The `say` command writes a message to the log. You can include your own values, 
 
 For example:
 
+    set rounds = 3
     say round {rounds} done, {kills} kills, HP {hp_pct}%
 
 ### Putting it all together
@@ -1093,7 +1100,7 @@ Here are the available commands:
 
 The `key` command normally presses a key once. You can also give it a duration in milliseconds to hold the key for that long.
 
-The `hold` command uses seconds instead.
+The `hold` command uses seconds instead, from 0 to 3600, and holds one key (not a combination such as `lctrl+a`). `key`, `hold` and `wait` don't take negative numbers.
 
 The `wait` command pauses the script for the number of seconds you specify. It doesn't perform any action during that time.
 
@@ -1114,6 +1121,8 @@ You can also combine keys, such as:
     key lctrl+alt+down
 
 This presses the left Ctrl and Alt keys together with the Down arrow.
+
+Uncle Farmer checks the key names when it checks the script: a name the game has no key for, such as `key banana`, is refused before anything runs.
 
 Most scripts won't need these commands because Uncle Farmer already handles farming, potions, travel, and menus automatically. Use manual key commands when you need to control a key directly.
 

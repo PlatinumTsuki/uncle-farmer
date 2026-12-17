@@ -163,6 +163,57 @@ def test_a_game_that_didn_t_answer_is_told_again(monkeypatch: pytest.MonkeyPatch
     assert front(monkeypatch, f, 1) == [(2, "speech off")]   # told again at the next look
 
 
+def test_an_always_silent_game_that_did_not_answer_is_silenced_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    own("Bob", "always")
+    f = Frame([(2, "Bob")])
+
+    class Busy(Link):
+        def __enter__(self) -> "Link":
+            raise OSError("timed out")
+    monkeypatch.setattr(gamespeech, "AgentLink", Busy)
+    f.keep_silent()
+    assert f.silenced == set() and f.always_muted == set()          # not told: not noted as done
+    monkeypatch.setattr(gamespeech, "AgentLink", Link)
+    f.keep_silent()
+    assert Link.sent == [(2, "speech off")] and f.silenced == {2} and f.always_muted == {2}
+    f.keep_silent()
+    assert Link.sent == [(2, "speech off")]                          # and then once, as before
+
+
+def test_a_game_that_never_answers_is_not_asked_for_ever(monkeypatch: pytest.MonkeyPatch) -> None:
+    from unclefarmer.gui.mainparts.base import TELL_TRIES
+    own("Bob", "always")
+    f = Frame([(2, "Bob")])
+    asked: list[int] = []
+
+    class Never(Link):
+        def __enter__(self) -> "Link":
+            asked.append(self.pid)
+            raise OSError("timed out")
+    monkeypatch.setattr(gamespeech, "AgentLink", Never)
+    for _ in range(TELL_TRIES + 6):
+        f.keep_silent()
+    assert len(asked) == TELL_TRIES
+
+
+def test_a_game_that_did_not_hear_it_may_talk_again_is_told_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    own("Bob", "always")
+    f = Frame([(2, "Bob")])
+    f.keep_silent()
+    own("Bob", "never")
+
+    class Busy(Link):
+        def __enter__(self) -> "Link":
+            raise OSError("timed out")
+    monkeypatch.setattr(gamespeech, "AgentLink", Busy)
+    f.keep_silent()                                                  # "speech on" is lost
+    assert f.speech_owed == {2}                                      # owed: told again at the next look
+    monkeypatch.setattr(gamespeech, "AgentLink", Link)
+    Link.sent = []
+    f.keep_silent()
+    assert Link.sent == [(2, "speech on")] and f.always_muted == set()
+
+
 def test_a_run_leaves_a_front_game_s_speech_to_the_window(tmp_path: Path) -> None:
     from unclefarmer.engine import runner
     run = cast(Any, runner.Run.__new__(runner.Run))
@@ -462,7 +513,7 @@ def test_a_game_that_did_not_answer_a_switch_is_told_again(monkeypatch: pytest.M
     w = Switches()
     Sick.down = {5}
     getattr(results.ResultsMixin, keep)(cast(Any, w))
-    assert sent == [] and getattr(w, notes) == {5: True}               # not told: the note is back to what it was
+    assert sent == [] and getattr(w, notes) == {}                      # not told: no note, as at the start (the game has it on)
     Sick.down = set()
     getattr(results.ResultsMixin, keep)(cast(Any, w))
     assert len(sent) == 1 and getattr(w, notes) == {5: False}

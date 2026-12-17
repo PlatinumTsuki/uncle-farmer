@@ -13,7 +13,7 @@ from typing import Any, TypedDict, cast
 
 import wx
 
-from .. import gamekeys, scan, settings
+from .. import gamekeys, scan, settings, speech
 from ..engine import bosses, combat, keyboard, medals, potions, profilecopy, triggers, xpcard
 from ..i18n import N_, _
 from ..link import AgentError, AgentLink, games
@@ -431,7 +431,8 @@ class ProfileDialog(Dialog):
             choice = f.choice(_("&HP potion:") if kind == "hp" else _("M&P potion:"), [""])
             if kind == "hp":
                 self.heal_skill = f.check(_("Heal with the class's o&wn heal skill (Sorceress, Priest); "
-                                            "red potions only under half HP"), p.get("heal_with_skill", True))
+                                            "red potions only below the HP set in Advanced, Low HP"),
+                                          p.get("heal_with_skill", True))
             about = f.readonly(_("Plan:"), lines=2)
             self.potion_ui[kind] = {"choice": choice, "about": about, "values": []}
             choice.Bind(wx.EVT_CHOICE, self.potion_shower(kind))
@@ -806,6 +807,7 @@ class ProfileDialog(Dialog):
         if pid is None:
             error(self, _("{name} isn't logged in to a game that has the agent.", name=settings.profile_display(self.character)))
             return
+        speech.speak(_("Reading the game..."), interrupt=True)     # the window waits for the game meanwhile
         try:
             with wx.BusyCursor(), AgentLink(pid=pid, timeout=5) as a:
                 s = scan.scan(a, self.game_folder)
@@ -874,12 +876,15 @@ class ProfileDialog(Dialog):
     def copy_parts(self, theirs: dict[str, Any], parts: Sequence[str], replace: bool, with_skills: bool) -> list[str]:
         """Put the other character's parts into this window (not saved), and say what changed."""
         lines: list[str] = []
+        # both lists are worked out before either is replaced: a list that can't be read (a ValueError)
+        # leaves the window as it was, not half copied
+        mine = dict(self.p, trigger_sequences={s: e.value() for s, e in self.trigger_editors.items()})
+        worked = {stage: profilecopy.steps(mine, theirs, stage, replace) for stage in triggers.STAGES if stage in parts}
         for stage in triggers.STAGES:
-            if stage not in parts:
+            if stage not in worked:
                 continue
             editor = self.trigger_editors[stage]
-            mine = dict(self.p, trigger_sequences={s: e.value() for s, e in self.trigger_editors.items()})
-            editor.rows, added, same = profilecopy.steps(mine, theirs, stage, replace)
+            editor.rows, added, same = worked[stage]
             editor.fill()
             if stage == "before":
                 self.skip_before.SetValue(bool(theirs.get("skip_before_on_farm", self.skip_before.GetValue())))
@@ -936,7 +941,6 @@ class ProfileDialog(Dialog):
         p["boss_notice_rooms"] = [room for room, box in self.boss_rooms if box.GetValue()]
         p["boss_notice_text"] = " ".join(self.boss_text.GetValue().split())
         p["game_speech"] = OWN_SPEECH[max(0, self.game_speech.GetSelection())]
-        p["respawn"] = "city"
         p["use_resurrection_crystal"] = self.crystals.GetValue()
         p["stop_on_deaths"] = self.death_stop.GetValue()
         p["max_deaths"] = self.max_deaths.GetValue()
@@ -957,8 +961,10 @@ class ProfileDialog(Dialog):
         p["repair_with"] = "toolbox" if self.repair.GetValue() else "off"
         p["stop_when_gear_broken"] = self.gear_stop.GetValue()
         for kind, ui in self.potion_ui.items():
-            p[kind + "_potion"] = ui["values"][max(0, ui["choice"].GetSelection())]
-            p[kind + "_key"] = "auto"          # the key follows the potion's hotkey slot
+            chosen = ui["values"][max(0, ui["choice"].GetSelection())]
+            if chosen != p.get(kind + "_potion"):
+                p[kind + "_key"] = "auto"      # another potion: its key is the one of its hotkey slot
+            p[kind + "_potion"] = chosen
         p["mp_use"] = self.mp_use.GetValue()
         p["heal_with_skill"] = self.heal_skill.GetValue()
         p["stop_when_out_of_potions"] = self.potions_out.GetValue()
@@ -1338,7 +1344,7 @@ class AdvancedDialog(Dialog):
     def on_ok(self, _evt: wx.Event) -> None:
         for k, label in KEYS:
             v = (self.keys[k] or "").strip().lower()
-            if (k in REQUIRED or v not in ("", "auto")) and not key_ok(v):
+            if (k in REQUIRED or k in ALWAYS_PRESSED or v not in ("", "auto")) and not key_ok(v):
                 show_control(self.key_list)
                 select_row(self.key_list, [name for name, _label in KEYS].index(k))
                 error(self, _("{action}: '{value}' isn't a key the bot can press.", action=_(label), value=v))

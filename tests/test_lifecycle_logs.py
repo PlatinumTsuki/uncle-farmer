@@ -330,10 +330,13 @@ def test_keeping_the_bots_running_cancels_the_close(answers: list[str]) -> None:
 def test_pending_update_cannot_close_while_a_bot_still_runs(monkeypatch: pytest.MonkeyPatch) -> None:
     w = Closing({7: Bot(7, hangs=True)})
     monkeypatch.setattr(w, "pending_update", object(), raising=False)
+    said: list[str] = []
+    monkeypatch.setattr(w, "say", said.append, raising=False)
     event = Event()
     w.on_close(event)
     assert event.vetoed and not w.gone and not w.destroyed
     assert "update cancelled: shutdown is not safe" in text("teardown.log")
+    assert len(said) == 1 and "stays open" in said[0]
 
 
 @pytest.mark.usefixtures("answers")
@@ -370,9 +373,12 @@ def test_dead_paused_copier_vetoes_shutdown(monkeypatch: pytest.MonkeyPatch) -> 
     from types import SimpleNamespace
     w = Closing()
     monkeypatch.setattr(w, "pending_update", SimpleNamespace(process=SimpleNamespace(poll=lambda: 1)), raising=False)
+    said: list[str] = []
+    monkeypatch.setattr(w, "say", said.append, raising=False)      # the window's own line: why nothing closes
     event = Event()
     w.on_close(event)
     assert event.vetoed and not w.gone and not w.destroyed
+    assert len(said) == 1 and "stays open" in said[0]
 
 
 @pytest.mark.usefixtures("answers")

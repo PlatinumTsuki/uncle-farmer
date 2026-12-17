@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import subprocess
 import time
 
@@ -15,6 +16,15 @@ from ..common import ask, copy_text, error, modal
 from .base import LOG_LIMIT, FrameParts
 
 
+STAMP = re.compile(r"^\d\d:\d\d:\d\d  ")      # the time a run's line starts with; a line of say() has none
+
+
+def without_stamp(line: str) -> str:
+    """The line as it is read out and shown in Activity: the text after its time, if it has one (a
+    text with two spaces in it, a map name, is not cut)."""
+    return STAMP.sub("", line, count=1)
+
+
 class LogMixin(FrameParts):
     # ------------------------------------------------------------ log
     def on_log(self, line: str, speak: bool = False, run: Run | None = None) -> None:
@@ -24,13 +34,14 @@ class LogMixin(FrameParts):
         if self.destroyed:
             return
         if run is not None:
-            self.last_line[run.pid] = line.split("  ", 1)[-1]
+            self.last_line[run.pid] = without_stamp(line)
             if run.pid == self.selected_pid():
                 self.fields["activity"].ChangeValue(self.last_line[run.pid])
         if run is not None and self.tagged():
             who = run.character or _("game {pid}", pid=run.pid)
-            stamp, _sep, text = line.partition("  ")
-            line = "%s  %s: %s" % (stamp, who, text) if text else "%s: %s" % (who, line)
+            stamped = STAMP.match(line)
+            line = ("%s%s: %s" % (stamped.group(0), who, line[stamped.end():]) if stamped
+                    else "%s: %s" % (who, line))
         self.log_lines.append((line, bool(speak)))
         if len(self.log_lines) > LOG_LIMIT:
             del self.log_lines[:500]
@@ -38,7 +49,7 @@ class LogMixin(FrameParts):
         elif speak or self.log_filter.GetSelection() == 0:
             self.log_box.AppendText(line + "\n")
         if speak and (answer or self.s.get("speak", True)):
-            speech.speak(line.split("  ", 1)[-1])
+            speech.speak(without_stamp(line))
 
     def show_log(self) -> None:
         important = self.log_filter.GetSelection() == 1

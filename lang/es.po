@@ -2253,6 +2253,10 @@ msgstr "Terminar la ejecución con la Piedra de &Hogar"
 msgid "Ending a run"
 msgstr "Terminar una ejecución"
 
+msgid ""
+"Ending the wait: the character stays logged out until it is logged back in."
+msgstr ""
+
 msgid "Ends at home, with the hearthstone."
 msgstr "Termina en casa, con la Piedra de Hogar."
 
@@ -2799,9 +2803,9 @@ msgstr ""
 "Curar al jugador al que sigo y a nues&tros compañeros con mi habilidad de curación (Sacerdote, Hechicera)"
 
 msgid ""
-"Heal with the class's o&wn heal skill (Sorceress, Priest); red potions only under half HP"
+"Heal with the class's o&wn heal skill (Sorceress, Priest); red potions only below the HP set in Advanced, Low HP"
 msgstr ""
-"Curar con la habilidad de curación propia de la clase (Hechicera, Sacerdote); pociones rojas solo por debajo de la mitad de salud (&w)"
+"Curar con la habilidad de curación propia de la clase (Hechicera, Sacerdote); pociones rojas solo por debajo de los HP fijados en Advanced, Low HP (&w)"
 
 msgid "Healed others"
 msgstr "Curó a otros"
@@ -4487,6 +4491,9 @@ msgstr "Leyendo canales en voz alta"
 msgid "Reading the game"
 msgstr "Leyendo el juego"
 
+msgid "Reading the game..."
+msgstr ""
+
 msgid "Ready"
 msgstr "Listo"
 
@@ -4948,6 +4955,9 @@ msgid ""
 "Settings were imported into {character}. Scan this character before farming if its skills, hotkeys, bag, pets or beasts changed."
 msgstr ""
 "Los ajustes se importaron en {character}. Analiza este personaje antes de farmear si cambiaron sus habilidades, teclas rápidas, bolsa, mascotas o bestias."
+
+msgid "Several plans fit {name}: {names}. Send the whole name."
+msgstr ""
 
 msgid "Shard Market price when last seen: {price} arnebia"
 msgstr ""
@@ -6060,6 +6070,10 @@ msgstr "El ajuste de activación del disparador debe ser verdadero o falso."
 
 msgid ""
 "The two characters must be on the same account: the Soul Storehouse is shared by an account's characters only."
+msgstr ""
+
+msgid ""
+"The update can't start now, a bot is still stopping or the update program stopped. Uncle Farmer stays open: close it again in a moment."
 msgstr ""
 
 msgid "The update couldn't start: {why}"
@@ -7953,6 +7967,9 @@ msgstr "el farmeo terminó"
 msgid "farming is over - closing the game"
 msgstr "el farmeo terminó: cerrando el juego"
 
+msgid "farming list"
+msgstr ""
+
 msgid "farming map"
 msgstr "mapa de farmeo"
 
@@ -8262,6 +8279,9 @@ msgstr ""
 msgid "hit {n} times on the way - giving up this walk"
 msgstr "golpeado {n} veces por el camino: abandono esta caminata"
 
+msgid "hold: seconds is from 0 to {most}, not {value}"
+msgstr ""
+
 msgid ""
 "home: I go back to where my farming started, then the run stops. If I don't know where that was, the hearthstone takes me home."
 msgstr ""
@@ -8501,11 +8521,17 @@ msgstr ""
 msgid "line {n}: the chat line is cut to {most} characters"
 msgstr "línea {n}: la línea del chat se corta a {most} caracteres"
 
+msgid "line {n}: the game's answer has no {name}"
+msgstr ""
+
 msgid "line {n}: the number grew too large (over {bits} bits)"
 msgstr "línea {n}: el número creció demasiado (más de {bits} bits)"
 
 msgid "line {n}: the text grew too large (over {max} characters)"
 msgstr "línea {n}: el texto creció demasiado (más de {max} caracteres)"
+
+msgid "line {n}: {cmd} {item}: the count is 0, nothing to do"
+msgstr ""
 
 msgid "line {n}: {err}"
 msgstr "línea {n}: {err}"
@@ -10010,8 +10036,14 @@ msgstr "mapa de prueba"
 msgid "text"
 msgstr "texto"
 
+msgid "text can't be formatted"
+msgstr ""
+
 msgid "text can't be multiplied"
 msgstr "el texto no se puede multiplicar"
+
+msgid "that didn't work, the log has the details"
+msgstr ""
 
 msgid "that didn't work: {err}"
 msgstr "eso no funcionó: {err}"
@@ -11293,6 +11325,9 @@ msgstr ""
 msgid "there are no team applications waiting"
 msgstr "no hay solicitudes de equipo en espera"
 
+msgid "there is already a sub named {name}"
+msgstr ""
+
 msgid "there's no {item} in the bag"
 msgstr "no hay {item} en la bolsa"
 
@@ -11400,6 +11435,9 @@ msgstr ""
 
 msgid "took {n} {item} out of the storehouse"
 msgstr "se sacaron {n} {item} del almacén"
+
+msgid "tool"
+msgstr ""
 
 msgid "town"
 msgstr "ciudad"
@@ -12015,6 +12053,14 @@ msgstr ""
 msgid "{key} (page {page})"
 msgstr "{key} (página {page})"
 
+msgid ""
+"{key} isn't a key the game can press: use letters, digits, space, enter, esc, tab, f1 to f12, the arrows and the like, joined with + for a combination"
+msgstr ""
+
+msgid ""
+"{key} isn't a single key the game can hold: use a letter, a digit, space, enter, esc, tab, f1 to f12 or an arrow"
+msgstr ""
+
 msgid "{kind} zone: x {x1} to {x2}, y {y1} to {y2}"
 msgstr "zona de {kind}: x de {x1} a {x2}, y de {y1} a {y2}"
 
@@ -12175,6 +12221,9 @@ msgid ""
 msgstr ""
 "{name} en una línea se convierte en el nombre del jugador; una línea sin él empieza con su nombre mientras esto esté marcado."
 
+msgid "{name} is a word of the script language and can't be set"
+msgstr ""
+
 msgid ""
 "{name} is a {theirs}, this character a {mine}: each skill's use isn't copied (the skills differ), only the other fighting settings. Go on?"
 msgstr ""
@@ -12204,6 +12253,10 @@ msgstr "{name} está en este mapa en {x}, {y}: voy hacia allí"
 
 msgid "{name} is read from the game and can't be set"
 msgstr "{name} se lee del juego y no se puede fijar"
+
+msgid ""
+"{name} isn't a value of the game or one made with set (small letters; the list is in the script help)"
+msgstr ""
 
 msgid "{name} isn't in my team"
 msgstr "{name} no está en mi equipo"
@@ -12804,6 +12857,9 @@ msgstr ""
 msgid "{what} are worn"
 msgstr ""
 
+msgid "{what} can't be negative, not {value}"
+msgstr ""
+
 msgid ""
 "{what} changed since it was interrupted, so it starts from the beginning"
 msgstr ""
@@ -12822,6 +12878,9 @@ msgstr "{what} para {who}: {outcome} ({why})"
 
 msgid "{what} must be a number, not {value}"
 msgstr "{what} debe ser un número, no {value}"
+
+msgid "{what} must be a whole number, not {value}"
+msgstr ""
 
 msgid "{what} potion: {item} on key {key}"
 msgstr "poción de {what}: {item} en la tecla {key}"
@@ -12939,6 +12998,11 @@ msgstr "{w} por {h} casillas, {n} salidas."
 
 #~ msgid "Gem Maker, Equipment Enhancer and chores"
 #~ msgstr "Creador de gemas, Mejorador de equipo y tareas"
+
+#~ msgid ""
+#~ "Heal with the class's o&wn heal skill (Sorceress, Priest); red potions only under half HP"
+#~ msgstr ""
+#~ "Curar con la habilidad de curación propia de la clase (Hechicera, Sacerdote); pociones rojas solo por debajo de la mitad de salud (&w)"
 
 #~ msgid "Healing teammates while following"
 #~ msgstr "Curando a compañeros mientras sigo"

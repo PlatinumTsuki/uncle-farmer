@@ -2285,6 +2285,11 @@ msgstr "Finir la partie avec la &hearthstone"
 msgid "Ending a run"
 msgstr "Fin de partie"
 
+msgid ""
+"Ending the wait: the character stays logged out until it is logged back in."
+msgstr ""
+"Fin de l'attente : le personnage reste déconnecté jusqu'à ce qu'il soit reconnecté."
+
 msgid "Ends at home, with the hearthstone."
 msgstr "Se termine chez soi, avec la hearthstone."
 
@@ -2835,9 +2840,9 @@ msgstr ""
 "Soigner avec mon sort de &soin le joueur que je suis et nos coéquipiers (Priest, Sorceress)"
 
 msgid ""
-"Heal with the class's o&wn heal skill (Sorceress, Priest); red potions only under half HP"
+"Heal with the class's o&wn heal skill (Sorceress, Priest); red potions only below the HP set in Advanced, Low HP"
 msgstr ""
-"&Soigner avec le sort de soin de la classe (Sorceress, Priest) ; potions rouges seulement sous la moitié des HP"
+"&Soigner avec le sort de soin de la classe (Sorceress, Priest) ; potions rouges seulement sous les HP réglés dans Advanced, Low HP"
 
 msgid "Healed others"
 msgstr "Soins aux autres"
@@ -4565,6 +4570,9 @@ msgstr "Lecture des canaux"
 msgid "Reading the game"
 msgstr "Lecture du jeu"
 
+msgid "Reading the game..."
+msgstr "Lecture du jeu..."
+
 msgid "Ready"
 msgstr "Prêt"
 
@@ -5038,6 +5046,9 @@ msgid ""
 "Settings were imported into {character}. Scan this character before farming if its skills, hotkeys, bag, pets or beasts changed."
 msgstr ""
 "Les réglages ont été importés dans {character}. Scanner ce personnage avant de farmer si ses sorts, raccourcis, sac, familiers ou fusion beasts ont changé."
+
+msgid "Several plans fit {name}: {names}. Send the whole name."
+msgstr "Plusieurs plans conviennent à {name} : {names}. Envoyez le nom complet."
 
 msgid "Shard Market price when last seen: {price} arnebia"
 msgstr "Prix au Shard Market la dernière fois : {price} arnebia"
@@ -6189,6 +6200,11 @@ msgid ""
 "The two characters must be on the same account: the Soul Storehouse is shared by an account's characters only."
 msgstr ""
 "Les deux persos doivent être sur le même compte : le Soul Storehouse n'est partagé qu'entre les persos d'un compte."
+
+msgid ""
+"The update can't start now, a bot is still stopping or the update program stopped. Uncle Farmer stays open: close it again in a moment."
+msgstr ""
+"La mise à jour ne peut pas démarrer maintenant : un bot s'arrête encore, ou le programme de mise à jour s'est arrêté. Uncle Farmer reste ouvert : fermez-le de nouveau dans un instant."
 
 msgid "The update couldn't start: {why}"
 msgstr "La mise à jour n'a pas pu démarrer : {why}"
@@ -8136,6 +8152,9 @@ msgstr "farming terminé"
 msgid "farming is over - closing the game"
 msgstr "farming terminé - fermeture du jeu"
 
+msgid "farming list"
+msgstr "liste de farm"
+
 msgid "farming map"
 msgstr "carte de farm"
 
@@ -8452,6 +8471,9 @@ msgstr ""
 msgid "hit {n} times on the way - giving up this walk"
 msgstr "touché {n} fois en chemin - abandon de cette marche"
 
+msgid "hold: seconds is from 0 to {most}, not {value}"
+msgstr "hold : les secondes vont de 0 à {most}, pas {value}"
+
 msgid ""
 "home: I go back to where my farming started, then the run stops. If I don't know where that was, the hearthstone takes me home."
 msgstr ""
@@ -8693,11 +8715,17 @@ msgstr "ligne {n} : subs imbriqués sur plus de {max} appels"
 msgid "line {n}: the chat line is cut to {most} characters"
 msgstr "ligne {n} : la ligne de chat est coupée à {most} caractères"
 
+msgid "line {n}: the game's answer has no {name}"
+msgstr "ligne {n} : la réponse du jeu n'a pas de {name}"
+
 msgid "line {n}: the number grew too large (over {bits} bits)"
 msgstr "ligne {n} : le nombre est devenu trop grand (plus de {bits} bits)"
 
 msgid "line {n}: the text grew too large (over {max} characters)"
 msgstr "ligne {n} : le texte est devenu trop long (plus de {max} caractères)"
+
+msgid "line {n}: {cmd} {item}: the count is 0, nothing to do"
+msgstr "ligne {n} : {cmd} {item} : le nombre est 0, rien à faire"
 
 msgid "line {n}: {err}"
 msgstr "ligne {n} : {err}"
@@ -10224,8 +10252,14 @@ msgstr "carte de test"
 msgid "text"
 msgstr "texte"
 
+msgid "text can't be formatted"
+msgstr "un texte ne peut pas être mis en forme"
+
 msgid "text can't be multiplied"
 msgstr "un texte ne peut pas être multiplié"
+
+msgid "that didn't work, the log has the details"
+msgstr "ça n'a pas marché, le journal donne le détail"
 
 msgid "that didn't work: {err}"
 msgstr "ça n'a pas marché : {err}"
@@ -11550,6 +11584,9 @@ msgstr "le {who} ne liste pas {piece} ({quality}) pour {cls} au niveau {level}"
 msgid "there are no team applications waiting"
 msgstr "aucune demande d'équipe en attente"
 
+msgid "there is already a sub named {name}"
+msgstr "il existe déjà un sub nommé {name}"
+
 msgid "there's no {item} in the bag"
 msgstr "pas de {item} dans le sac"
 
@@ -11660,6 +11697,9 @@ msgstr ""
 
 msgid "took {n} {item} out of the storehouse"
 msgstr "{n} {item} retirés du Storehouse"
+
+msgid "tool"
+msgstr "outil"
 
 msgid "town"
 msgstr "ville"
@@ -12289,6 +12329,16 @@ msgstr ""
 msgid "{key} (page {page})"
 msgstr "{key} (page {page})"
 
+msgid ""
+"{key} isn't a key the game can press: use letters, digits, space, enter, esc, tab, f1 to f12, the arrows and the like, joined with + for a combination"
+msgstr ""
+"{key} n'est pas une touche que le jeu peut presser : utilisez des lettres, des chiffres, space, enter, esc, tab, f1 à f12, les flèches et les touches du même genre, reliées par + pour une combinaison"
+
+msgid ""
+"{key} isn't a single key the game can hold: use a letter, a digit, space, enter, esc, tab, f1 to f12 or an arrow"
+msgstr ""
+"{key} n'est pas une touche seule que le jeu peut maintenir : utilisez une lettre, un chiffre, space, enter, esc, tab, f1 à f12 ou une flèche"
+
 msgid "{kind} zone: x {x1} to {x2}, y {y1} to {y2}"
 msgstr "Zone {kind} : x de {x1} à {x2}, y de {y1} à {y2}"
 
@@ -12451,6 +12501,10 @@ msgid ""
 msgstr ""
 "{name} dans une phrase devient le nom du joueur ; une phrase qui ne le contient pas commence par son nom tant que cette case est cochée."
 
+msgid "{name} is a word of the script language and can't be set"
+msgstr ""
+"{name} est un mot du langage des scripts et ne peut pas recevoir de valeur"
+
 msgid ""
 "{name} is a {theirs}, this character a {mine}: each skill's use isn't copied (the skills differ), only the other fighting settings. Go on?"
 msgstr ""
@@ -12481,6 +12535,11 @@ msgstr "{name} est sur cette carte en {x}, {y} : direction ce point"
 
 msgid "{name} is read from the game and can't be set"
 msgstr "{name} est lu dans le jeu et ne peut pas être modifié"
+
+msgid ""
+"{name} isn't a value of the game or one made with set (small letters; the list is in the script help)"
+msgstr ""
+"{name} n'est ni une valeur du jeu ni une valeur créée avec set (en minuscules ; la liste est dans l'aide des scripts)"
 
 msgid "{name} isn't in my team"
 msgstr "{name} n'est pas dans l'équipe"
@@ -13098,6 +13157,9 @@ msgstr "{what} sont déjà portées"
 msgid "{what} are worn"
 msgstr "{what} sont portées"
 
+msgid "{what} can't be negative, not {value}"
+msgstr "{what} ne peut pas être négatif : {value}"
+
 msgid ""
 "{what} changed since it was interrupted, so it starts from the beginning"
 msgstr "{what} a changé depuis l'interruption, donc la partie repart du début"
@@ -13116,6 +13178,9 @@ msgstr "{what} pour {who} : {outcome} ({why})"
 
 msgid "{what} must be a number, not {value}"
 msgstr "{what} doit être un nombre, pas {value}"
+
+msgid "{what} must be a whole number, not {value}"
+msgstr "{what} doit être un nombre entier, pas {value}"
 
 msgid "{what} potion: {item} on key {key}"
 msgstr "potion {what} : {item} sur la touche {key}"
@@ -13238,6 +13303,11 @@ msgstr "{w} sur {h} cases, {n} sorties."
 
 #~ msgid "Gem Maker, Equipment Enhancer and chores"
 #~ msgstr "Gem Maker, Equipment Enhancer et tâches"
+
+#~ msgid ""
+#~ "Heal with the class's o&wn heal skill (Sorceress, Priest); red potions only under half HP"
+#~ msgstr ""
+#~ "&Soigner avec le sort de soin de la classe (Sorceress, Priest) ; potions rouges seulement sous la moitié des HP"
 
 #~ msgid "Items"
 #~ msgstr "Objets"

@@ -61,7 +61,7 @@ class Run(threading.Thread):
     locate: Callable[[str], Where | None] | None
     last_seen: Callable[[str], Sighting | None] | None
     tell: Callable[[str], None] | None
-    kind: str
+    kind: str = ""          # plan, script, errand, tool or trigger; "" until the window says
     follows: str | None
 
     def __init__(self, text: str, title: str, pid: int, on_log: Callable[[str, bool, "Run"], None],

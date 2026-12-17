@@ -2243,6 +2243,10 @@ msgstr "Çalışmayı Kalp taşıyla bitir (&H)"
 msgid "Ending a run"
 msgstr "Çalışmanın sonu"
 
+msgid ""
+"Ending the wait: the character stays logged out until it is logged back in."
+msgstr ""
+
 msgid "Ends at home, with the hearthstone."
 msgstr "Evde, Kalp taşıyla biter."
 
@@ -2784,9 +2788,9 @@ msgstr ""
 "&Takip ettiğim oyuncuyu ve takım arkadaşlarımızı iyileştirme becerimle iyileştir (Rahip, Sihirbaz)"
 
 msgid ""
-"Heal with the class's o&wn heal skill (Sorceress, Priest); red potions only under half HP"
+"Heal with the class's o&wn heal skill (Sorceress, Priest); red potions only below the HP set in Advanced, Low HP"
 msgstr ""
-"Sınıfın kendi iyileştirme becerisiyle iyileş (Sihirbaz, Rahip); kırmızı iksir yalnızca HP yarının altındayken (&W)"
+"Sınıfın kendi iyileştirme becerisiyle iyileş (Sihirbaz, Rahip); kırmızı iksir yalnızca Advanced, Low HP'de ayarlanan HP'nin altındayken (&W)"
 
 msgid "Healed others"
 msgstr "Başkalarını iyileştirme"
@@ -4466,6 +4470,9 @@ msgstr "Kanallar okunuyor"
 msgid "Reading the game"
 msgstr "Oyun okunuyor"
 
+msgid "Reading the game..."
+msgstr ""
+
 msgid "Ready"
 msgstr "Hazır"
 
@@ -4924,6 +4931,9 @@ msgid ""
 "Settings were imported into {character}. Scan this character before farming if its skills, hotkeys, bag, pets or beasts changed."
 msgstr ""
 "Ayarlar {character} karakterine aktarıldı. Becerileri, kısayol tuşları, çantası, evcil hayvanları ya da canavarları değiştiyse farmdan önce bu karakteri tara."
+
+msgid "Several plans fit {name}: {names}. Send the whole name."
+msgstr ""
 
 msgid "Shard Market price when last seen: {price} arnebia"
 msgstr "Son görülen Parça pazarı fiyatı: {price} arnebia"
@@ -6015,6 +6025,10 @@ msgstr "Tetikleyicinin etkin ayarı true ya da false olmalı."
 
 msgid ""
 "The two characters must be on the same account: the Soul Storehouse is shared by an account's characters only."
+msgstr ""
+
+msgid ""
+"The update can't start now, a bot is still stopping or the update program stopped. Uncle Farmer stays open: close it again in a moment."
 msgstr ""
 
 msgid "The update couldn't start: {why}"
@@ -7897,6 +7911,9 @@ msgstr "farm bitti"
 msgid "farming is over - closing the game"
 msgstr "farm bitti - oyun kapatılıyor"
 
+msgid "farming list"
+msgstr ""
+
 msgid "farming map"
 msgstr "farm haritası"
 
@@ -8205,6 +8222,9 @@ msgstr ""
 msgid "hit {n} times on the way - giving up this walk"
 msgstr "yolda {n} kez vuruldum - bu yürüyüşten vazgeçiyorum"
 
+msgid "hold: seconds is from 0 to {most}, not {value}"
+msgstr ""
+
 msgid ""
 "home: I go back to where my farming started, then the run stops. If I don't know where that was, the hearthstone takes me home."
 msgstr ""
@@ -8439,11 +8459,17 @@ msgstr "{n}. satır: sub'lar {max} çağrıdan derin iç içe"
 msgid "line {n}: the chat line is cut to {most} characters"
 msgstr "satır {n}: sohbet satırı {most} karakterde kesildi"
 
+msgid "line {n}: the game's answer has no {name}"
+msgstr ""
+
 msgid "line {n}: the number grew too large (over {bits} bits)"
 msgstr "{n}. satır: sayı çok büyüdü ({bits} bit üstü)"
 
 msgid "line {n}: the text grew too large (over {max} characters)"
 msgstr "{n}. satır: metin çok uzadı ({max} karakter üstü)"
+
+msgid "line {n}: {cmd} {item}: the count is 0, nothing to do"
+msgstr ""
 
 msgid "line {n}: {err}"
 msgstr "{n}. satır: {err}"
@@ -9931,8 +9957,14 @@ msgstr "test haritası"
 msgid "text"
 msgstr "metin"
 
+msgid "text can't be formatted"
+msgstr ""
+
 msgid "text can't be multiplied"
 msgstr "metin çarpılamaz"
+
+msgid "that didn't work, the log has the details"
+msgstr ""
 
 msgid "that didn't work: {err}"
 msgstr "bu işe yaramadı: {err}"
@@ -11204,6 +11236,9 @@ msgstr ""
 msgid "there are no team applications waiting"
 msgstr "bekleyen takım başvurusu yok"
 
+msgid "there is already a sub named {name}"
+msgstr ""
+
 msgid "there's no {item} in the bag"
 msgstr "çantada {item} yok"
 
@@ -11308,6 +11343,9 @@ msgstr "durduğumuz yerden toplamak için çok uzak ve cesetlere yürümek kapal
 
 msgid "took {n} {item} out of the storehouse"
 msgstr "depodan {n} {item} alındı"
+
+msgid "tool"
+msgstr ""
 
 msgid "town"
 msgstr "şehir"
@@ -11925,6 +11963,14 @@ msgstr ""
 msgid "{key} (page {page})"
 msgstr "{key} (sayfa {page})"
 
+msgid ""
+"{key} isn't a key the game can press: use letters, digits, space, enter, esc, tab, f1 to f12, the arrows and the like, joined with + for a combination"
+msgstr ""
+
+msgid ""
+"{key} isn't a single key the game can hold: use a letter, a digit, space, enter, esc, tab, f1 to f12 or an arrow"
+msgstr ""
+
 msgid "{kind} zone: x {x1} to {x2}, y {y1} to {y2}"
 msgstr "{kind} bölgesi: x {x1} - {x2}, y {y1} - {y2}"
 
@@ -12084,6 +12130,9 @@ msgid ""
 msgstr ""
 "Satırdaki {name} oyuncunun adına dönüşür; bu işaretliyken onu içermeyen satır oyuncunun adıyla başlar."
 
+msgid "{name} is a word of the script language and can't be set"
+msgstr ""
+
 msgid ""
 "{name} is a {theirs}, this character a {mine}: each skill's use isn't copied (the skills differ), only the other fighting settings. Go on?"
 msgstr ""
@@ -12113,6 +12162,10 @@ msgstr "{name} bu haritada {x}, {y} konumunda - oraya gidiliyor"
 
 msgid "{name} is read from the game and can't be set"
 msgstr "{name} oyundan okunur ve ayarlanamaz"
+
+msgid ""
+"{name} isn't a value of the game or one made with set (small letters; the list is in the script help)"
+msgstr ""
 
 msgid "{name} isn't in my team"
 msgstr "{name} takımımda değil"
@@ -12709,6 +12762,9 @@ msgstr ""
 msgid "{what} are worn"
 msgstr ""
 
+msgid "{what} can't be negative, not {value}"
+msgstr ""
+
 msgid ""
 "{what} changed since it was interrupted, so it starts from the beginning"
 msgstr ""
@@ -12727,6 +12783,9 @@ msgstr "{who} için {what}: {outcome} ({why})"
 
 msgid "{what} must be a number, not {value}"
 msgstr "{what} bir sayı olmalı, {value} değil"
+
+msgid "{what} must be a whole number, not {value}"
+msgstr ""
 
 msgid "{what} potion: {item} on key {key}"
 msgstr "{what} iksiri: {key} tuşunda {item}"
@@ -12842,6 +12901,11 @@ msgstr "{w} x {h} kare, {n} çıkış."
 
 #~ msgid "Gem Maker, Equipment Enhancer and chores"
 #~ msgstr "Mücevher Yapıcı, Ekipman Geliştirici ve günlük işler"
+
+#~ msgid ""
+#~ "Heal with the class's o&wn heal skill (Sorceress, Priest); red potions only under half HP"
+#~ msgstr ""
+#~ "Sınıfın kendi iyileştirme becerisiyle iyileş (Sihirbaz, Rahip); kırmızı iksir yalnızca HP yarının altındayken (&W)"
 
 #~ msgid "Healing teammates while following"
 #~ msgstr "Takip ederken takım arkadaşlarını iyileştirme"
