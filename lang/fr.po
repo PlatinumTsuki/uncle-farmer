@@ -3121,6 +3121,11 @@ msgstr "Emplacement de clavier non valide."
 msgid "Invalid sound reply from the game agent."
 msgstr "Réponse de son invalide de l'agent du jeu."
 
+msgid ""
+"It also holds your character profiles, plans, scripts and settings (character names, trusted players and your saved replies among them). E-mail addresses and the Windows user name are hidden."
+msgstr ""
+"Il contient aussi les profils de vos personnages, vos plans, scripts et réglages (dont les noms de personnages, les joueurs de confiance et vos réponses enregistrées). Les adresses e-mail et le nom d'utilisateur Windows sont masqués."
+
 msgid "It also stops by itself:"
 msgstr "Il s'arrête aussi tout seul :"
 

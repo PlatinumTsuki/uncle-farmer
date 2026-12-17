@@ -3105,6 +3105,11 @@ msgstr "Keyboard slot ghalat hai."
 msgid "Invalid sound reply from the game agent."
 msgstr "Game agent se na-qabil-e-qabool sound jawab aya."
 
+msgid ""
+"It also holds your character profiles, plans, scripts and settings (character names, trusted players and your saved replies among them). E-mail addresses and the Windows user name are hidden."
+msgstr ""
+"Is mein aap ke characters ke profiles, plans, scripts aur settings bhi hain (characters ke naam, trusted players aur aap ke saved replies samet). E-mail addresses aur Windows user name chhupa diye gaye hain."
+
 msgid "It also stops by itself:"
 msgstr "Ye khud bhi ruk jata hai:"
 

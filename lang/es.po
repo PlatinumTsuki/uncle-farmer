@@ -3082,6 +3082,10 @@ msgstr "Casilla de teclado no válida."
 msgid "Invalid sound reply from the game agent."
 msgstr "Respuesta de sonido no válida del agente del juego."
 
+msgid ""
+"It also holds your character profiles, plans, scripts and settings (character names, trusted players and your saved replies among them). E-mail addresses and the Windows user name are hidden."
+msgstr ""
+
 msgid "It also stops by itself:"
 msgstr "También se detiene por sí solo:"
 

@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+**The end of a run, the log and the report**
+
+- The end of a run (results, closing the link, telling the window) now always happens, even when a step of the
+  After farming list or its log line fails.
+- A log line or crash trace holding a lone surrogate character is written escaped instead of raising.
+- The report hides the whole Windows user name when it holds a space or an apostrophe, up to six words, and
+  when it ends a quoted path.
+- The report dialog, the zip's README and the user guide now say what the report holds (character names,
+  trusted players, saved replies, profiles, plans, scripts, settings).
+- A character profile that cannot be saved (a locked or full disk) no longer ends the run as a lost game and
+  restarts it: it is noted in the log and the run goes on. Any other file error that ends a run leaves its
+  traceback in errors.log.
+
 **Game reading, part two: smaller fixes**
 
 - A game that answers with something that is not a reading no longer breaks the Games list, a port file that

@@ -27,7 +27,13 @@ from collections.abc import Callable, Iterable
 from . import paths
 
 EMAIL = re.compile(r"[\w.+%-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z][\w-]*")
-USER_IN_PATH = re.compile(r"(?i)((?:\\{1,2}|/)Users(?:\\{1,2}|/))[^\\/\"'\s<>|]+")
+# A Windows user name may hold spaces and apostrophes ("John Smith", "O'Brien"), never one of \ / : * ? " < > |.
+# The name ends at the path's next separator, or at the quote closing a quoted path (up to six words);
+# a name with neither after it (the end of a path in a sentence) is its first word only: where it
+# stops is a guess.
+_NAME_CHAR = r"(?:[^\\/\"'\s<>|:*?]|'(?=[^\s\\/\"'<>|:*?]))"
+_WORD = _NAME_CHAR + "+"
+USER_IN_PATH = re.compile(r"(?i)((?:\\{1,2}|/)Users(?:\\{1,2}|/))(?:" + _WORD + "(?: " + _WORD + r"){0,5}(?=\\|/|[\"'])|" + _WORD + ")")
 MASK = "<email>"
 DAYS = (1, 3, 7)                      # the choices offered: today, the last 3 days, the last 7 days
 ALWAYS = ("bootup.log", "teardown.log", "update.log", "errors.log", "dialogs.log")
@@ -154,7 +160,10 @@ def readme(days: int, version: str, count: int, skipped: list[str], now: float |
                                                            version or "?"),
              "days: %s" % ", ".join(days_back(days, now)), "files: %d" % count,
              "e-mail addresses are replaced with %s and the Windows user's name with <user>; "
-             "the agent's port files are never included" % MASK]
+             "the agent's port files are never included" % MASK,
+             "it does hold: the logs (character names, the names of players seen), the character profiles "
+             "(names, ids, the scanned bag, skills and pets), the plans, the scripts and settings.json "
+             "(trusted players, replies, folders)"]
     if skipped:
         lines.append("left out (couldn't be read, or over %d MB): %s" % (MAX_FILE // (1024 * 1024), ", ".join(skipped)))
     return "\n".join(lines) + "\n"

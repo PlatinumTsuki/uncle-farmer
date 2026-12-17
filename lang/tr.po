@@ -3066,6 +3066,10 @@ msgstr "Geçersiz klavye yuvası."
 msgid "Invalid sound reply from the game agent."
 msgstr "Oyun ajanından geçersiz ses yanıtı."
 
+msgid ""
+"It also holds your character profiles, plans, scripts and settings (character names, trusted players and your saved replies among them). E-mail addresses and the Windows user name are hidden."
+msgstr ""
+
 msgid "It also stops by itself:"
 msgstr "Kendiliğinden de durur:"
 

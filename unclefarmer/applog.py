@@ -118,7 +118,9 @@ def _append(what: str, path: str, text: str, fallback: str = "") -> OSError | No
     try:
         with _lock:
             _make_room(path)
-            with open(path, "a", encoding="utf-8") as f:
+            # a lone surrogate half (a broken name, a bad file name) is written as \ud800, not refused:
+            # the line - and above all a crash trace - must not be lost to its own odd character
+            with open(path, "a", encoding="utf-8", errors="backslashreplace") as f:
                 f.write(text)
         return None
     except OSError as e:

@@ -92,6 +92,7 @@ class Run(threading.Thread):
         self.clock = clock
         self.started = self.clock.time()
         self.walk = walk
+        self.why = ""                 # why the run ended, as the end will tell it (set as the run closes)
         self.done_called = False      # on_done() has run: it runs once, however the end went
         self.end_failures: list[tuple[str, Exception]] = []   # what failed on the way out (the end goes on regardless)
         # Where this plan or script is (engine/resume.py): kept when the run doesn't end - the game
@@ -225,35 +226,48 @@ class Run(threading.Thread):
             self.failed = True
             self.game_lost = True
             reason = _("lost the connection to the game: {err}", err=e)
+            if e.filename is not None:
+                # a file error (a save refused, a file unreadable), not a socket one: still taken for a
+                # lost game, but its traceback is kept so that how often that happens can be told
+                _write_crash(self.title, self.character)
         except Exception as e:   # never let the thread die silently
             self.failed = True
             reason = self._crashed(e)
         finally:
-            self._paused_game_lost()
-            if self.bot is not None:
-                self._farming_over(self.bot)
+            self.why = reason
             try:
-                try:
-                    self._after_farming()
-                    self._talents_back()     # (not after a failed After step: that one is what counts)
-                finally:
-                    self._medals_back()      # (wherever, at no cost: even after one - best effort)
-            except triggers.TriggerFailed as e:
-                # an After step that had to work didn't: said and recorded, but farming did end by
-                # itself, so the after-stop action (close the game, shut the PC down) still runs
-                reason = str(e)
-                self.failed = True
-                self.log(reason, speak=True)
-            except (Stopped, AgentError, OSError, ValueError) as e:
-                reason = str(e)
-                self.failed = not self.stop_event.is_set()
-                self.ended_by_itself = False
-            except Exception as e:
-                reason = self._crashed(e)
-                self.failed = True
-                self.ended_by_itself = False
-            self.drop_spare = self._drop_spare()
-            self._end(app, reason)
+                self._closing()
+            finally:
+                self._end(app, self.why)      # (whatever failed above: the window must hear of the end)
+
+    def _closing(self) -> None:
+        """What a run does once it is over, before its end is settled (_end): the game lost while
+        paused, farming over, the After farming list, the talents and medals put back. The
+        reason the run ended with is self.why, which an After step that failed replaces."""
+        self._paused_game_lost()
+        if self.bot is not None:
+            self._farming_over(self.bot)
+        try:
+            try:
+                self._after_farming()
+                self._talents_back()     # (not after a failed After step: that one is what counts)
+            finally:
+                self._medals_back()      # (wherever, at no cost: even after one - best effort)
+        except triggers.TriggerFailed as e:
+            # an After step that had to work didn't: said and recorded, but farming did end by
+            # itself, so the after-stop action (close the game, shut the PC down) still runs
+            self.why = str(e)
+            self.failed = True
+            self.log(self.why, speak=True)
+        except (Stopped, AgentError, OSError, ValueError) as e:
+            self.why = str(e)
+            self.failed = not self.stop_event.is_set()
+            self.ended_by_itself = False
+        except Exception as e:
+            self.why = self._crashed(e)
+            self.failed = True
+            self.ended_by_itself = False
+        self.drop_spare = self._drop_spare()
 
     def _drop_spare(self) -> float | None:
         """A character chain's row that ended by itself: the drop time it left past the time kept
@@ -516,7 +530,12 @@ class Run(threading.Thread):
         name = self.profile or self.character or ""
 
         def save_profile(data: dict[str, Any]) -> None:
-            settings.save_profile(name, data)
+            try:
+                settings.save_profile(name, data)
+            except OSError as e:
+                # what the bot learns (its hearthstone square, a refused place) is a convenience: a save
+                # an antivirus or a full disk refuses must not end the run as a game lost (and restart the game)
+                applog.write("profile %r not saved: %r" % (name, e), "WARNING")
 
         bot.save_profile = save_profile
         bot.before_places = self.before_places

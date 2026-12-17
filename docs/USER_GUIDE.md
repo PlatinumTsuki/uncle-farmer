@@ -2936,8 +2936,11 @@ If you're reporting a bug, opening an issue on GitHub is usually the best way to
 file: choose today, the last 3 days or the last 7 days, then where to save it (the Desktop by
 default). It holds those days' logs and field logs, the start, close and update logs, the menus
 seen, the agent's own logs of the games of those days (from `agent\run`), your character profiles,
-plans, scripts and settings. Every e-mail address in it is replaced with `<email>`, and the agent's
-port files are never in it. Send that one file instead of the two folders.
+plans, scripts and settings. Every e-mail address in it is replaced with `<email>` and the Windows
+user name in a path with `<user>`, and the agent's port files are never in it. Everything else is
+in it as it is: your character names and ids, the names of the players you trust, your saved
+replies, the names of players seen in the logs, the folders you set. Read the choices in the dialog
+before you send it. Send that one file instead of the two folders.
 
 The field log (`logs\field-<day>.jsonl`) also has a line for every skill cast: when, how many hits
 and critical hits, the damage, and the rage or combos before it, so a log tells how a class really

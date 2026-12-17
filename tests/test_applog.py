@@ -164,3 +164,13 @@ def test_a_broken_log_never_raises_and_warns_once(tmp_path: Path, monkeypatch: p
     except RuntimeError:
         applog.crash("Title", "Hero")          # still no raise; the traceback goes to stderr
     assert not os.path.exists(broken / "errors.log")
+
+
+def test_a_line_with_a_lone_surrogate_is_written_not_lost(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(applog.paths, "LOGS", str(tmp_path))
+    applog.write("name \ud800 x")
+    applog.field({"who": "a \udc00 b"})
+    logs = sorted(p.name for p in tmp_path.iterdir())
+    assert len(logs) == 2
+    for p in tmp_path.iterdir():
+        assert "\\ud" in p.read_text(encoding="utf-8")

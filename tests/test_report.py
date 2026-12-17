@@ -263,3 +263,39 @@ def wait_idle(module: object) -> None:
         if t.name == "report":
             t.join(5)
 
+
+
+@pytest.mark.parametrize("path", [
+    r"C:\Users\John Smith\Downloads\x",
+    r"C:\\Users\\John Smith\\x",
+    r"C:\Users\O'Brien\x",
+    "file:///C:/Users/John Smith/x",
+    r"\\?\C:\Users\Zoe Lee\Desktop",
+    r"C:\Users\Jean-Luc\x",
+])
+def test_a_user_name_with_a_space_or_an_apostrophe_is_masked_whole(path: str) -> None:
+    masked = report.mask("opened " + path + " ok")
+    for part in ("John", "Smith", "Brien", "Lee", "Zoe", "Jean", "Luc"):
+        assert part not in masked
+    assert "<user>" in masked
+
+
+def test_masking_a_user_name_keeps_what_comes_around_it() -> None:
+    assert report.mask(r"'C:\Users\Kim' and C:\Users\Kim: failed") == r"'C:\Users\<user>' and C:\Users\<user>: failed"
+    assert report.mask(r"C:\Users\John Smith\Games\Mist World") == r"C:\Users\<user>\Games\Mist World"
+    assert report.mask(r"in C:\Users\Kim\x and D:\Users\Lee\y") == r"in C:\Users\<user>\x and D:\Users\<user>\y"
+
+
+def test_the_readme_says_what_the_report_holds() -> None:
+    text = report.readme(1, "1.0", 3, [], NOW)
+    assert "profiles" in text and "settings.json" in text and "trusted players" in text
+
+
+def test_a_quoted_path_ending_at_the_user_folder_is_masked_whole() -> None:
+    assert report.mask("""denied: 'C:\\Users\\John Smith' failed""") == "denied: 'C:\\Users\\<user>' failed"
+    assert report.mask('''opened "C:\\Users\\Zoe Lee" ok''') == 'opened "C:\\Users\\<user>" ok'
+
+
+def test_a_user_name_of_several_words_is_masked_whole() -> None:
+    masked = report.mask(r"C:\Users\Mary Ann Van Der Berg\Desktop")
+    assert masked == r"C:\Users\<user>\Desktop"

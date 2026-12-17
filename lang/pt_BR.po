@@ -3108,6 +3108,10 @@ msgstr "Espaço de teclado inválido."
 msgid "Invalid sound reply from the game agent."
 msgstr "Resposta inválida de som recebida do agente do jogo."
 
+msgid ""
+"It also holds your character profiles, plans, scripts and settings (character names, trusted players and your saved replies among them). E-mail addresses and the Windows user name are hidden."
+msgstr ""
+
 msgid "It also stops by itself:"
 msgstr "Também para automaticamente:"
 
