@@ -11,7 +11,10 @@ choice (Character settings, Overview) or the app's (File, Settings, Speech and l
 - "running" and "never": the runs see to it (engine/runner.py), as before.
 
 A game this window silenced for "front" talks again when it leaves that mode and when Uncle Farmer
-closes; one silenced for "always" talks again when it leaves that mode. The window in front is looked
+closes; one silenced for "always" talks again when it leaves that mode. A game found silent the
+first time this window looks at it (a bot run or an earlier window that stopped without giving the
+speech back: a crash, a forced close) talks again, unless its mode wants it quiet ("always", "front")
+or the player muted it by hand since. The window in front is looked
 at four times a second (a Windows call, nothing else); each game's mode is read again every few
 seconds, its profile only when the file changed.
 """
@@ -39,6 +42,8 @@ class GameSpeechMixin(FrameParts):
     always_muted: set[int]                    # games this window silenced for "always" (and the player didn't touch since)
     speech_owed: set[int]                     # games to tell "on" that didn't take it yet (asked again at each look)
     front_busy: set[int]
+    speech_checked: set[int]                  # games already looked at once for a speech left off by an earlier window
+    speech_checking: set[int]                 # games a worker is looking at just now
     focus_timer: wx.Timer
 
     def start_following_front(self) -> None:
@@ -55,11 +60,13 @@ class GameSpeechMixin(FrameParts):
             self.always_muted = set()
         if getattr(self, "speech_owed", None) is None:
             self.speech_owed = set()
+        if getattr(self, "speech_checked", None) is None:
+            self.speech_checked, self.speech_checking = set(), set()
 
     def forget_games(self, alive: set[int]) -> None:
         """What this window noted about games that are gone (their process ids come round again: a new
         game with the id of a closed one was taken for the old one, and never silenced or set)."""
-        for name in ("silenced", "always_muted", "speech_owed"):
+        for name in ("silenced", "always_muted", "speech_owed", "speech_checked"):
             noted: set[int] | None = getattr(self, name, None)
             if noted is not None:
                 noted.intersection_update(alive)
@@ -124,6 +131,41 @@ class GameSpeechMixin(FrameParts):
         owed.intersection_update(modes)
         if todo:
             threading.Thread(target=self._tell_speech, args=(todo,), daemon=True).start()
+        self.look_for_left_silent(modes, running)
+
+    def look_for_left_silent(self, modes: dict[int, str], running: dict[int, Any]) -> None:
+        """A game found silent the first time it is looked at was left so by a window that closed
+        without giving its speech back (a crash, a forced close: the agent keeps the speech off, and
+        the player has no way to tell why the game went mute). Give it back, once. Not for a game
+        whose mode wants it quiet ("always" mutes it again, "front" is told by follow_front), one a
+        run holds, or one the player muted by hand. A game that did not answer is looked at again."""
+        todo: list[int] = []
+        for pid, mode in modes.items():
+            if pid in self.speech_checked or pid in self.speech_checking:
+                continue
+            if mode in ("always", FRONT) or pid in running or pid in self.silenced:
+                self.speech_checked.add(pid)
+                continue
+            self.speech_checking.add(pid)
+            todo.append(pid)
+        if todo:
+            threading.Thread(target=self._give_back_left_speech, args=(todo,), daemon=True).start()
+
+    def _give_back_left_speech(self, pids: list[int]) -> None:
+        for pid in pids:
+            done = False
+            try:
+                with AgentLink(pid=pid, timeout=3) as a:
+                    now = a.send("speech")
+                    # a run may have started and muted it, or the player muted it by hand, since the look was planned
+                    if now == "off" and pid not in self.silenced and pid not in (getattr(self, "runs", None) or {}):
+                        a.send("speech on")
+                done = True                 # an older agent, which can't, counts: left alone
+            except (AgentError, OSError):
+                pass
+            self.speech_checking.discard(pid)       # plain set changes: no window needed, one thread at a time per game
+            if done:
+                self.speech_checked.add(pid)
 
     def follow_front(self) -> None:
         """A game in "front" mode talks while its window is in front and is silent otherwise: what

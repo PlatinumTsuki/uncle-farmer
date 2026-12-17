@@ -161,6 +161,17 @@ final class Keys implements Runnable {
             return v != null || !playersOnHook(key) ? v : players.get(key);
         }
 
+        /**
+         * Takes a modifier out of the table itself, whatever thread asks. remove() on the guard
+         * only forgets the player's copy (the hook's call), so the guard coming on has to go
+         * round it: the Shift, Ctrl or Alt the player holds at that moment is in the real table,
+         * and with the guard on nothing would ever take it out - the hook's remove() goes to the
+         * player's copy - so every key of ours would stay Shift+key, Ctrl+key or Alt+key.
+         */
+        void forget(Object key) {
+            super.remove(key);
+        }
+
         /** The player letting go of a modifier forgets only theirs: one we hold stays held. */
         @Override
         public Object remove(Object key) {
@@ -181,36 +192,53 @@ final class Keys implements Runnable {
     @SuppressWarnings("unchecked")
     static synchronized String guardModifiers(boolean on) {
         if (!resolve() || pressed == null) return "not ready: " + status;
-        guarding = Math.max(0, guarding + (on ? 1 : -1));
         try {
             Object m = pressed.get(null);
-            GuardedKeys g;
-            if (m instanceof GuardedKeys) {
-                g = (GuardedKeys) m;
-            } else if (guarding == 0) {
-                return "off";
-            } else if (!(m instanceof java.util.HashMap)) {
-                return "not ready: Win.e is not a HashMap";
-            } else {
-                g = new GuardedKeys((Map<Object, Object>) m);
-                pressed.set(null, g);
+            if (!(m instanceof GuardedKeys) && m instanceof java.util.HashMap && guarding + (on ? 1 : -1) > 0) {
+                m = new GuardedKeys((Map<Object, Object>) m);
+                pressed.set(null, m);
             }
-            g.on = guarding > 0;
-            g.players.clear();
-            if (g.on) {
-                // whatever the player holds right now is forgotten too; what we hold stays
-                java.util.Set<Integer> ours = new java.util.HashSet<Integer>();
-                for (String name : HELD.keySet()) ours.add(Integer.valueOf(KEYS.get(name)[0]));
-                for (int vk = 160; vk <= 165; vk++) {
-                    if (!ours.contains(Integer.valueOf(vk))) g.remove(Integer.valueOf(vk));
-                }
-            }
-            Log.info("keys: the player's Shift, Ctrl and Alt " + (g.on ? "are ignored while the bot runs" : "count again"));
-            return g.on ? "on" : "off";
+            return guardTable(m, on);
         } catch (Throwable t) {
             Log.error("guardmods", t);
             return "failed: " + t;
         }
+    }
+
+    /** How many runs ask for the guard (tests). */
+    static synchronized int guardingRuns() {
+        return guarding;
+    }
+
+    /**
+     * One run asking for the guard (on) or no longer asking. m is Win.e as the game holds it now.
+     * The count of runs moves only when the answer is "on" or "off": a refusal leaves it where it
+     * was, so the connection that was refused (it is not marked as guarding) can't leave it high.
+     */
+    static synchronized String guardTable(Object m, boolean on) {
+        int next = Math.max(0, guarding + (on ? 1 : -1));
+        GuardedKeys g;
+        if (m instanceof GuardedKeys) {
+            g = (GuardedKeys) m;
+        } else if (next == 0) {
+            guarding = next;
+            return "off";
+        } else {
+            return "not ready: Win.e is not a HashMap";
+        }
+        guarding = next;
+        g.on = guarding > 0;
+        g.players.clear();
+        if (g.on) {
+            // whatever the player holds right now is forgotten too; what we hold stays
+            java.util.Set<Integer> ours = new java.util.HashSet<Integer>();
+            for (String name : HELD.keySet()) ours.add(Integer.valueOf(KEYS.get(name)[0]));
+            for (int vk = 160; vk <= 165; vk++) {
+                if (!ours.contains(Integer.valueOf(vk))) g.forget(Integer.valueOf(vk));
+            }
+        }
+        Log.info("keys: the player's Shift, Ctrl and Alt " + (g.on ? "are ignored while the bot runs" : "count again"));
+        return g.on ? "on" : "off";
     }
 
     private static Method handler;

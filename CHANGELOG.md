@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**The agent: held modifier keys and a game left silent**
+
+- The player's Shift, Ctrl or Alt held when a bot run starts (or resumes after a pause) no longer stays "held" in the game, which turned every key of the bot into a combination; and a refused key guard no longer leaves the run count high.
+- A game left silent by an Uncle Farmer that crashed or was closed by force talks again the next time Uncle Farmer starts, unless its speech mode keeps it quiet or you muted it by hand.
+
 **Smaller fixes: prices, renames, the market list, the import and the chain**
 
 - Potion Maker: starting with the market among the places to take materials from, it names the materials the plan needs that have no most price and asks first (it used to ask only when no material had any price, and also when nothing was to be bought).

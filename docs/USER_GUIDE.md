@@ -2424,6 +2424,11 @@ in it, **While a bot runs** keeps it quiet until the run ends), and **Always** m
 come back to it. A game you muted or unmuted yourself, with **Ctrl+M** or **Ctrl+U** or by sending it
 `mute` or `unmute`, stays as you left it.
 
+If Uncle Farmer stopped without giving a game its speech back (a crash, or closing it by force while
+a bot ran), that game stays mute. The next time Uncle Farmer starts, it finds the game silent and
+lets it talk again, unless its mode keeps it quiet (**Always**, or **Whenever its window isn't in
+front**, which decide for themselves) or you muted it with **Ctrl+M** since.
+
 **Mute or unmute a game manually**
 
 You can also control speech for individual games:

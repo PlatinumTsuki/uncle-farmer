@@ -336,6 +336,85 @@ def test_an_older_agent_is_not_told_to_talk_again(monkeypatch: pytest.MonkeyPatc
     assert Link.sent == []                       # it can't take a speech command: left alone
 
 
+# ---------------------------------------------------------------- a game left silent by a closed app
+def test_a_game_left_silent_by_an_app_that_was_closed_talks_again() -> None:
+    Link.answers = {1: "off", 2: "on"}
+    f = Window([(1, "Hero"), (2, "Bob")])
+    f.keep_silent()
+    assert Link.sent == [(1, "speech on")]       # only the silent one is told
+    Link.answers = {1: "off"}                    # (the stand-in link keeps its answer: the game is told once)
+    Link.sent = []
+    f.keep_silent()
+    f.keep_silent()
+    assert Link.sent == []
+
+
+def test_a_game_left_silent_is_left_alone_when_its_mode_wants_it_quiet() -> None:
+    own("Bob", "always")
+    own("Ann", "front")
+    Link.answers = {1: "off", 2: "off", 3: "off"}
+    f = Window([(1, "Hero"), (2, "Bob"), (3, "Ann")], app="never")
+    f.keep_silent()
+    assert sorted(Link.sent) == [(1, "speech on"), (2, "speech off")]      # "always" mutes it again; "front" is for its window
+
+
+def test_a_game_the_player_muted_by_hand_is_not_given_its_speech_before_the_first_look() -> None:
+    Link.answers = {1: "off"}
+    f = Window([(1, "Hero")])
+    f.choose(1, "off")                           # Ctrl+M before the app looked at this game
+    f.keep_silent()
+    assert Link.sent == []
+
+
+def test_a_game_that_does_not_answer_is_looked_at_again_and_an_older_agent_is_not() -> None:
+    Link.answers = {1: "off", 2: "unknown command"}
+    f = Window([(1, "Hero"), (2, "Bob")])
+
+    class Busy(Link):
+        def __enter__(self) -> "Link":
+            raise OSError("timed out")
+    saved = gamespeech.AgentLink
+    gamespeech.AgentLink = Busy
+    try:
+        f.keep_silent()
+    finally:
+        gamespeech.AgentLink = saved
+    assert Link.sent == []
+    f.keep_silent()
+    f.keep_silent()
+    assert Link.sent == [(1, "speech on")]       # once it answered; the older agent was only asked
+
+
+def test_a_game_a_run_holds_is_not_given_its_speech() -> None:
+    Link.answers = {1: "off"}
+    f = Window([(1, "Hero")])
+    f.runs[1] = object()
+    f.keep_silent()
+    f.keep_silent()
+    assert Link.sent == []
+
+
+def test_a_run_that_mutes_the_game_while_it_is_looked_at_keeps_it_quiet() -> None:
+    class Starting(Link):
+        window: Window
+
+        def send(self, line: str) -> str:
+            if line == "speech":
+                Starting.window.runs[self.pid] = object()      # the run starts and mutes the game just now
+                return "off"
+            return super().send(line)
+
+    f = Window([(1, "Hero")])
+    Starting.window = f
+    saved = gamespeech.AgentLink
+    gamespeech.AgentLink = Starting
+    try:
+        f.keep_silent()
+    finally:
+        gamespeech.AgentLink = saved
+    assert Link.sent == []
+
+
 # ---------------------------------------------------------------- a game that didn't take the command
 class Sick(Link):
     """A game that doesn't answer for the pids in `Sick.down`."""
