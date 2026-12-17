@@ -12075,6 +12075,9 @@ msgstr "{chore} : {note}"
 msgid "{cls} skills on keys: {keys}"
 msgstr "sorts du {cls} sur les touches : {keys}"
 
+msgid "{cmd} takes nothing after it (found: {rest})"
+msgstr "{cmd} ne prend rien après lui (trouvé : {rest})"
+
 msgid "{cmd} whom? write: {cmd} <player name>"
 msgstr "{cmd} qui ? écrivez : {cmd} <player name>"
 

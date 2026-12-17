@@ -372,6 +372,8 @@ def parse(text: str) -> tuple[list[Node], dict[str, list[Node]], list[Node]]:
         rest = parts[1].strip() if len(parts) > 1 else ""
         if word not in COMMANDS:
             raise ScriptError(n, _("unknown command: {cmd}", cmd=word))
+        if word in ("end", "else"):
+            _no_words(word, rest, n)
         if word == "end":
             _parse_end(stack, subs, on_stop, n)
         elif word in ("elif", "else"):
@@ -543,6 +545,15 @@ def _prepare(node: Node):
     prep = PREPARE.get(node.kind)
     if prep is not None:
         prep(node, node.args, node.line)
+
+
+def _no_words(word: str, rest: str, n: int):
+    if rest:
+        raise ScriptError(n, _("{cmd} takes nothing after it (found: {rest})", cmd=word, rest=rest))
+
+
+def _prep_nothing(node: Node, rest: str, n: int):
+    _no_words(node.kind, rest, n)
 
 
 def _prep_condition(node: Node, rest: str, n: int):
@@ -1094,6 +1105,9 @@ def _prep_keyboard_profile(node: Node, rest: str, n: int):
 
 PREPARE = {
     "login": _prep_login,
+    "restock": _prep_nothing, "sell_shards": _prep_nothing, "clean_bag": _prep_nothing,
+    "update_shard_prices": _prep_nothing, "store_items": _prep_nothing, "heal": _prep_nothing,
+    "hearthstone": _prep_nothing, "manage_team": _prep_nothing, "break": _prep_nothing, "on_stop": _prep_nothing,
     keyboard.COMMAND: _prep_keyboard_profile,
     "while": _prep_condition, "if": _prep_condition, "repeat": _prep_repeat, "set": _prep_set,
     "stop_when": _prep_stop_when, "end_at": _prep_end_at, "keep_drop": _prep_keep_drop, "keep_level": _prep_keep_level, "travel": _prep_travel, "go": _prep_go,
@@ -1105,7 +1119,7 @@ PREPARE = {
     "choose": _prep_choose, "walk": _prep_walk, "key": _prep_key, "hold": _prep_hold, "wait": _prep_wait,
     "farm": _prep_farm, "say": _prep_say, "chat": _prep_chat, "use": _prep_use, "wait_until": _prep_wait_until,
     "sound_watch": _prep_sound, "sound_mute": _prep_sound, "sound_wait": _prep_sound,
-}     # call, sub and stop take nothing to check
+}     # call, sub and stop take a name or a message, nothing more to check
 
 
 # ---------------------------------------------------------------- running

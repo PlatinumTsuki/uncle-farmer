@@ -117,8 +117,10 @@ class ChainMixin(FrameParts):
 
     def cancel_chain(self, why: str | None = None) -> bool:
         """End the chain (the run going, if any, is stopped by its own Stop). True if one was going."""
-        if self.chain_state is None:
+        st = self.chain_state
+        if st is None:
             return False
+        st.stop.set()                    # a logout going on a worker ends at once, and is not the next chain's
         self.chain_state = None
         if self.chain_timer is not None:
             self.chain_timer.Stop()
@@ -231,7 +233,7 @@ class ChainMixin(FrameParts):
                     if link.send("arm") != "armed":
                         why = _("the game wouldn't take orders")
                     else:
-                        b = Bot(link, settings.load_profile(key), self.chain_log, threading.Event(), clock=self.clock)
+                        b = Bot(link, settings.load_profile(key), self.chain_log, st.stop, clock=self.clock)
                         b.profile_key = key
                         why = logout.log_out(b)
             except Exception as e:      # Stopped, a game lost or frozen meanwhile: said, never lost

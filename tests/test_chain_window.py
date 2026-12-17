@@ -7,8 +7,9 @@ the chain's game to the chain."""
 from __future__ import annotations
 
 import threading
+import time
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from conftest import Clock
@@ -100,7 +101,7 @@ class Frame:
 
 for name in ("start_chain", "cancel_chain", "chain_next", "chain_step", "chain_item", "chain_logged_out",
              "chain_run_ended", "chain_tick", "chain_over", "chain_owns", "chain_adopt", "chain_later",
-             "chain_active", "chain_revived"):
+             "chain_active", "chain_revived", "chain_log"):
     setattr(Frame, name, getattr(part.ChainMixin, name))
 
 
@@ -339,3 +340,61 @@ def test_a_game_that_doesn_t_answer_never_has_its_character_logged_out(later: li
     f.start_chain()
     go(later)
     assert f.logged_out == [] and f.started == [] and f.chain_state is None
+
+
+class Armed:
+    """A game link that takes orders; the logout runs on a bot that remembers its stop event."""
+    def __init__(self, **_k: Any) -> None:
+        pass
+
+    def __enter__(self) -> Armed:
+        return self
+
+    def __exit__(self, *_a: Any) -> None:
+        pass
+
+    def send(self, line: str) -> str:
+        return "armed"
+
+
+def test_stop_during_the_logout_stops_the_logout_too(later: list[Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    from unclefarmer.engine import bot as bots
+    from unclefarmer.engine import logout
+    seen: list[Any] = []
+    inside = threading.Event()
+
+    class StubBot:
+        def __init__(self, _link: Any, _profile: Any, _log: Any, stop_event: threading.Event, **_k: Any) -> None:
+            self.stop_event = stop_event
+            seen.append(self)
+
+    def slow_logout(b: StubBot) -> str | None:
+        inside.set()
+        b.stop_event.wait(5)
+        return None
+    monkeypatch.setattr(bots, "Bot", StubBot)
+    monkeypatch.setattr(logout, "log_out", slow_logout)
+    monkeypatch.setattr(part, "AgentLink", Armed)
+    f = going(later, showing=B)
+    assert f.chain_state is not None
+    part.ChainMixin.chain_log_out(cast(Any, f), f.chain_state, B)      # the real one: a worker thread of its own
+    assert inside.wait(5)
+    f.cancel_chain()                                        # Stop, between two characters
+    assert seen[0].stop_event.wait(2)                       # the logout hears it and ends
+    for _round in range(100):                               # its worker thread reports back, then is done
+        if later:
+            break
+        time.sleep(0.05)
+    assert later, "the logout thread never reported back"
+    assert f.chain_state is None
+
+
+def test_a_stopped_chain_s_logout_does_not_stop_the_next_chain_s(later: list[Any]) -> None:
+    f = going(later, showing=B)
+    first = f.chain_state
+    assert first is not None
+    f.cancel_chain()
+    f.start_chain()
+    second = f.chain_state
+    assert second is not None and second is not first
+    assert first.stop.is_set() and not second.stop.is_set()

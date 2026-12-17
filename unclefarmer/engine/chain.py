@@ -144,6 +144,7 @@ class State:
     waiting: float = 0.0               # a lost game being opened again since then (0: not waiting)
     since: float = 0.0                 # when the phase began (the watch's clock)
     missing: int = 0                   # game list readings in a row without the chain's game
+    stop: threading.Event = field(default_factory=threading.Event)   # set when the chain ends: ends a logout going on a worker
 
 
 def after_run(state: State, stopped: bool, ended_by_itself: bool, game_lost: bool, spare: float | None,

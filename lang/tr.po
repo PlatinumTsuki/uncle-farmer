@@ -11712,6 +11712,9 @@ msgstr "{chore}: {note}"
 msgid "{cls} skills on keys: {keys}"
 msgstr "Tuşlardaki {cls} becerileri: {keys}"
 
+msgid "{cmd} takes nothing after it (found: {rest})"
+msgstr ""
+
 msgid "{cmd} whom? write: {cmd} <player name>"
 msgstr "{cmd} kime? şöyle yaz: {cmd} <oyuncu adı>"
 

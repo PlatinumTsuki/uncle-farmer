@@ -11373,6 +11373,9 @@ msgstr ""
 msgid "{cls} skills on keys: {keys}"
 msgstr ""
 
+msgid "{cmd} takes nothing after it (found: {rest})"
+msgstr ""
+
 msgid "{cmd} whom? write: {cmd} <player name>"
 msgstr ""
 

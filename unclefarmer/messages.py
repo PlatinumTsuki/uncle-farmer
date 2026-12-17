@@ -273,6 +273,9 @@ class Messenger(threading.Thread):
     clock: Clock = CLOCK
     busy: tuple[str, float | None, object] | None = None   # (action under way, when it should end, its run)
     asked = ""                                 # the command being answered (command)
+    # `outbox` is filled by other threads (a run's `tell`, a chore) while this thread reads it: every
+    # read and change of it holds this lock. One lock for all messengers: held for an instant only.
+    outbox_lock = threading.RLock()
 
     def __init__(self, pid: int, host: Host, clock: Clock = CLOCK) -> None:
         super().__init__(daemon=True, name="unclefarmer-pm-%d" % pid)
@@ -428,31 +431,41 @@ class Messenger(threading.Thread):
 
     def wait_for(self):
         """Seconds the next message request may wait: until the next queued line is due."""
-        if not self.outbox:
-            return WAIT
-        due = min(max(when, self.last_sent + GAP) for _to, _n, _t, when in self.outbox)
+        with self.outbox_lock:
+            if not self.outbox:
+                return WAIT
+            due = min(max(when, self.last_sent + GAP) for _to, _n, _t, when in self.outbox)
         return min(WAIT, max(0.0, due - self.clock.time()))
 
     def send(self, to: int, name: str, text: str, when: float=0.0, first: bool=False):
         """Queue a line. first: a trusted player's answer goes ahead of strangers' replies. A line
         longer than the game's 200 characters is sent in parts by the agent (v35), in turn."""
         item = (to, name, text, when)
-        if first:
-            self.outbox.appendleft(item)
-        else:
-            self.outbox.append(item)
+        with self.outbox_lock:
+            if first:
+                self.outbox.appendleft(item)
+            else:
+                self.outbox.append(item)
+
+    def queued(self) -> list[tuple[int, str, str, float]]:
+        """The lines waiting, as they are now."""
+        with self.outbox_lock:
+            return list(self.outbox)
 
     def flush(self):
         now = self.clock.time()
-        for i, (to, name, text, when) in enumerate(self.outbox):
-            if when <= now and now - self.last_sent >= GAP:
-                del self.outbox[i]
-                self.pending.discard(name.lower())
-                r = self.agent().send("pm %d %s" % (to, text.replace("\n", " ")))
-                self.last_sent = now
-                self.say(_("message to {name}: {words}", name=name, words=text) if r == "sent"
-                         else _("couldn't message {name}: {why}", name=name, why=r), private=True)
+        with self.outbox_lock:                  # the line found is the line taken out, whoever sends meanwhile
+            for i, (to, name, text, when) in enumerate(self.outbox):
+                if when <= now and now - self.last_sent >= GAP:
+                    del self.outbox[i]
+                    break
+            else:
                 return
+        self.pending.discard(name.lower())
+        r = self.agent().send("pm %d %s" % (to, text.replace("\n", " ")))
+        self.last_sent = now
+        self.say(_("message to {name}: {words}", name=name, words=text) if r == "sent"
+                 else _("couldn't message {name}: {why}", name=name, why=r), private=True)
 
     # -------------------------------------------------- trusted players
     def command(self, to: int, name: str, word: str, rest: str):
@@ -478,9 +491,10 @@ class Messenger(threading.Thread):
     def cmd_help(self, to: int, name: str, rest: str) -> str | None:
         word = rest.strip().lower().strip("!/.,?")
         if not word:
-            self.send(to, name, _("Commands: {list}", list=", ".join(COMMANDS)), first=True)
             hint = _("Send help and a command's name to hear what it does, for example: help follow")
-            self.outbox.insert(1, (to, name, hint, 0.0))      # right after the list, ahead of other replies
+            with self.outbox_lock:              # one go: another thread's answer can't land between the two
+                self.send(to, name, _("Commands: {list}", list=", ".join(COMMANDS)), first=True)
+                self.outbox.insert(1, (to, name, hint, 0.0))      # right after the list, ahead of other replies
             return None
         word = ALIASES.get(word) or word
         if word == "quit" or word.startswith("quit "):
@@ -797,7 +811,7 @@ class Messenger(threading.Thread):
             # the answer goes before the character leaves: sent by this thread's own loop (a run's
             # bot does the job on its thread, and the link is this thread's)
             end = self.clock.time() + 6
-            while any(n == name for _t, n, _x, _w in list(self.outbox)) and self.clock.time() < end:
+            while any(n == name for _t, n, _x, _w in self.queued()) and self.clock.time() < end:
                 self.clock.wait(bot.stop_event, 0.2)
             logout.wait_out(bot, minutes, name, tell)
 

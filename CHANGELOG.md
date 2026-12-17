@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+**Script check, the character chain's logout, and the private-message queue**
+
+- Script check: `restock`, `sell_shards`, `clean_bag`, `update_shard_prices`, `store_items`, `heal`, `hearthstone`,
+  `manage_team`, `break`, `on_stop`, `end` and `else` now refuse any word after them. A line like `clean_bag check`
+  used to pass the check and then throw things away for real.
+- Stop now also stops the logout the character chain is doing between two characters.
+- The private-message answers queue is guarded against other threads adding to it while the messenger reads it,
+  which could drop the messenger thread and lose the waiting answers.
+
 **Sound Silencer keys, and a game that is slow to answer Ctrl+M and Ctrl+U**
 
 - Sound Silencer: Enter in a list moves the selected sound to the other list, F2 renames it and Delete removes it.

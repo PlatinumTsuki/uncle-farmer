@@ -957,6 +957,8 @@ This puts items from your bag into the storehouse according to your bag manager'
 
 This is the same as **Store items now** in the game's menu.
 
+`restock`, `sell_shards`, `clean_bag`, `update_shard_prices`, `store_items`, `heal`, `hearthstone` and `manage_team` take nothing after them, and neither do `break`, `else`, `end` and `on_stop`. The check refuses a line like `clean_bag check`: there is no "check only" for these commands, and the work would be done for real.
+
 ### The player market
 
 These run the same work as **Tools, Market searcher and buyer**. The bot walks to the nearest

@@ -11931,6 +11931,9 @@ msgstr "{chore}: {note}"
 msgid "{cls} skills on keys: {keys}"
 msgstr "habilidades de {cls} nas teclas: {keys}"
 
+msgid "{cmd} takes nothing after it (found: {rest})"
+msgstr ""
+
 msgid "{cmd} whom? write: {cmd} <player name>"
 msgstr "{cmd} com quem? digite: {cmd} <nome do jogador>"
 

@@ -11991,6 +11991,9 @@ msgstr "{chore}: {note}"
 msgid "{cls} skills on keys: {keys}"
 msgstr "{cls} skills keys par: {keys}"
 
+msgid "{cmd} takes nothing after it (found: {rest})"
+msgstr "{cmd} ke baad kuch nahi aata (mila: {rest})"
+
 msgid "{cmd} whom? write: {cmd} <player name>"
 msgstr "{cmd} kis ko? likhein: {cmd} <player name>"
 
