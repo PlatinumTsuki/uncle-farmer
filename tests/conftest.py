@@ -10,6 +10,7 @@ from __future__ import annotations
 import faulthandler
 import itertools
 import json
+import gc
 import os
 import shutil
 import sys
@@ -206,6 +207,47 @@ def _wx_app() -> Any | None:
     return wx if app is not None else None
 
 
+_wx_session_app: Any = None
+
+
+def _keep_wx_app() -> bool:
+    """Make the wx app before a test that may use it, so that the test's own `wx.GetApp() or wx.App(False)`
+    takes this one and the app outlives the test body. A test's own app is lost when the test returns, and
+    with it the cleanup below: dialogs destroyed but not yet deleted stayed open until the process ended
+    ("UnregisterClass failed ... windows still open in this class"). Only where a test file has already
+    imported the real wx. True when the app was made here."""
+    global _wx_session_app
+    wx = sys.modules.get("wx")
+    if _wx_session_app is not None or wx is None or not hasattr(wx, "App") or not hasattr(wx, "GetApp"):
+        return False
+    if wx.GetApp() is not None:
+        return False
+    try:
+        _wx_session_app = wx.App(False)
+    except Exception:                               # no desktop to make an app on: the tests skip themselves
+        _wx_session_app = None
+    return _wx_session_app is not None
+
+
+@pytest.fixture(autouse=True, scope="session")
+def let_go_of_the_wx_app() -> Generator[None, None, None]:
+    """The kept wx app is let go of before the process ends, as every test's own copy used to be: a program
+    that ends with it still alive sometimes failed in a COM call of the input method (0x80010108)."""
+    global _wx_session_app
+    yield
+    wx = sys.modules.get("wx")
+    if _wx_session_app is not None and wx is not None:
+        for window in list(wx.GetTopLevelWindows()):
+            try:
+                window.Destroy()
+            except RuntimeError:
+                pass
+        _wx_session_app.ProcessPendingEvents()
+        _wx_session_app.Yield(True)
+    _wx_session_app = None
+    gc.collect()
+
+
 @pytest.fixture(autouse=True)
 def no_windows_left_open() -> Generator[None, None, None]:
     """Windows gives one process about 10,000 window objects, and a test that opens a window and does not
@@ -213,6 +255,7 @@ def no_windows_left_open() -> Generator[None, None, None]:
     and access violations in whatever window test came last. A top-level window that a test left open is
     destroyed when it ends. Windows that were already open when the test began (a module's own frame
     fixture, made before this one) are left alone."""
+    made_here = _keep_wx_app()
     wx = _wx_app()
     before: set[int] = {w.GetHandle() for w in wx.GetTopLevelWindows()} if wx is not None else set()
     yield
@@ -230,6 +273,11 @@ def no_windows_left_open() -> Generator[None, None, None]:
     app = wx.GetApp()
     app.ProcessPendingEvents()
     app.Yield(True)
+    global _wx_session_app
+    if made_here and not wx.GetTopLevelWindows():
+        del app                                     # let the app go as it did when each test made its own
+        _wx_session_app = None
+        gc.collect()
 
 
 @pytest.fixture(autouse=True)

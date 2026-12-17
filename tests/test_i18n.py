@@ -289,7 +289,8 @@ def test_wx_itself_reads_the_standard_buttons(tmp_path: Path) -> None:
     """The catalog read by wx, from a folder of ours alone (the built app has none of wx's), under a name
     of its own so that wx's own catalogs can't answer for it."""
     wx = pytest.importorskip("wx")
-    app = wx.App(False)
+    made = wx.GetApp() is None                      # another test's app may be up, and is not ours to destroy
+    app = wx.App(False) if made else wx.GetApp()
     try:
         folder = tmp_path / "fr" / "LC_MESSAGES"
         folder.mkdir(parents=True)
@@ -301,7 +302,8 @@ def test_wx_itself_reads_the_standard_buttons(tmp_path: Path) -> None:
         assert t.GetTranslatedString("Cancel", "ufcheck") == "Annuler"
         assert t.GetTranslatedString("&Cancel", "ufcheck") == "&Annuler"
     finally:
-        app.Destroy()
+        if made:
+            app.Destroy()
 
 
 def test_write_template_compiles_the_standard_buttons_too(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -100,9 +100,11 @@
 
 **Kill counting: area skills that hit many monsters**
 
-- Kills made with an area skill that hit more than 16 monsters were not all counted, and a pet's or another player's area skill showed only its first 16 targets; the agent now passes on up to 128 result rows and 128 struck targets per cast (part of agent version 87, restart the game to load it).
+- Kills made with an area skill that hit more than 16 monsters were not all counted, and a pet's or another player's area skill showed only its first 16 targets; the agent now passes on up to 128 result rows and 128 struck targets per cast (part of agent version 88, restart the game to load it; an agent 87 still counts only 16 per cast).
 
-**Agent: stricter connections, fewer silent failures (agent version 87, restart the game to load it)**
+**Agent: stricter connections, fewer silent failures (agent version 88, restart the game to load it)**
+
+- With an older agent (87) none of what follows is in the game: connections are not bounded, failed commands are logged with their text, the chat queue is not capped, and the other repairs below are missing. Agent 87 only adds what the menu choice needs.
 
 - The agent no longer lets a program that connects without logging in cost the game a thread and its memory: an unauthenticated connection has 10 seconds and a 256-byte first line, there are at most 64 connections at a time, and a command line over 1 MB ends the connection. A connection refused for a missing thread no longer leaves its socket open.
 - A failed command is logged by its verb and kind of error only, never with the text of a message or a number the player typed.
@@ -267,7 +269,7 @@
 - A damaged data file now gives one answer: the atlas and the knowledge file stop with a message that names the
   file, every other one is left out with a line in the log; a file saved with a byte order mark is read by all
   of them.
-- The short patrol of the Volcanic cave is built again to keep off the lava.
+- The short patrol of the Volcanic cave is built again to keep off the lava. Only the short loop is fixed: the full and quick loops of that map (5242) still have points on lava, which are moved to the nearest walkable cell, the longer tour included.
 
 **Results and kill counting**
 

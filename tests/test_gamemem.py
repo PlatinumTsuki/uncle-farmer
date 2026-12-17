@@ -24,8 +24,12 @@ def test_large_address_aware_reads_the_flag_from_the_pe_header(tmp_path: Path) -
 
 
 def test_a_program_file_that_is_no_image_gives_no_reading(monkeypatch: pytest.MonkeyPatch) -> None:
+    asked: list[str] = []
+
     def broken(exe: str) -> bool:
+        asked.append(exe)
         raise struct.error("unpack_from requires a buffer of at least 8 bytes")
 
     monkeypatch.setattr(gamemem, "large_address_aware", broken)
     assert gamemem.address_space(os.getpid()) is None
+    assert asked, "the program file was never read"
