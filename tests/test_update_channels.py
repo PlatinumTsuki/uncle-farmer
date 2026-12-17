@@ -286,7 +286,7 @@ def test_anonymous_cooldown_does_not_block_a_configured_token(
     monkeypatch.setenv("UNCLEFARMER_GITHUB_TOKEN", "test-token")
     github.latest = stable("99.0.0")
     rel = updater.latest()
-    assert rel is not None and rel["url"].startswith("https://api/assets/")
+    assert rel is not None and rel["url"].startswith("https://api.github.com/assets/")
     assert len(github.asked) == 2
 
 

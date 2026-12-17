@@ -140,6 +140,7 @@ def told(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     monkeypatch.setattr(editing, "ask_ok", lambda *a, **k: shown.append("asked") or False)
     monkeypatch.setattr(updates, "ask_ok", lambda *a, **k: shown.append("asked") or False)
     monkeypatch.setattr(updates.updater, "frozen", lambda: True)
+    monkeypatch.setattr(updates.updater, "preflight", lambda rel: None)     # (hashes the whole copy)
     monkeypatch.setattr(updates.agentfix, "running_pids", lambda *a, **k: [])
     monkeypatch.setattr(editing.agentfix, "running_pids", lambda *a, **k: [])
     return shown

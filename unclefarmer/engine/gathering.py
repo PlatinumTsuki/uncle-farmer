@@ -1353,8 +1353,14 @@ def _outside(b: Bot, cfg: dict[str, Any], skill: str, rank: int | None, level: i
         b.check()
         if end_at is not None and b.clock.time() >= end_at:
             return "time"
-        p = choose([q for q in places(cfg, skill) if place_key(q) not in unreachable | refused],
-                   level, rank, cfg, trip_cost(b))
+        out = unreachable | refused
+        every = places(cfg, skill)
+        want = (cfg.get("place") or "").strip().lower()
+        # the place the player named was refused (or can't be reached) in this run: choose() alone would answer
+        # "none" for a name it no longer finds, so another place is picked as if none had been named
+        named_out = bool(want) and any(q["label"].lower() == want and place_key(q) in out for q in every)
+        p = choose([q for q in every if place_key(q) not in out],
+                   level, rank, {**cfg, "place": ""} if named_out else cfg, trip_cost(b))
         if p is None:
             msg = (_("the game let us gather at none of the outside places we tried - none left to try")
                    if refused else

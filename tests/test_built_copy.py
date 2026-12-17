@@ -11,6 +11,7 @@ the way Nuitka has it there; nothing is built.
 
 from __future__ import annotations
 
+import inspect
 import os
 import runpy
 import sys
@@ -153,6 +154,8 @@ class Window:
     def __getattr__(self, name: str) -> Any:
         from unclefarmer.gui import main
         attr = getattr(main.MainFrame, name)
+        if isinstance(inspect.getattr_static(main.MainFrame, name), staticmethod):
+            return attr                       # (a static method takes no window: never bound to this one)
         return attr.__get__(self) if callable(attr) and hasattr(attr, "__get__") else attr
 
     def _download_update(self, rel: updater.Release) -> None:

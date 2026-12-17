@@ -167,6 +167,7 @@ def test_the_update_flag_stays_up_while_the_open_games_are_closing(monkeypatch: 
     frame.pending_update = None
     callbacks: list[Callable[[list[int]], None]] = []
     monkeypatch.setattr(updates.agentfix, "running_pids", returning([4242]))
+    monkeypatch.setattr(updates.updater, "preflight", returning(None))
     monkeypatch.setattr(updates, "ask_ok", returning(True))
     errors: list[str] = []
 

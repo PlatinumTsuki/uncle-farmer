@@ -33,8 +33,7 @@ def test_logged_in_character_can_filter_maps_by_sheet_level(monkeypatch: pytest.
         assert errors == []
         assert dialog.for_level.GetValue()
         assert dialog.items == atlas.maps_for_level(level)
-        lower = next(mid for mid, _name, _extra in dialog.items
-                     if any(level - 9 <= n <= level - 5 for n in atlas.fitting_levels(mid, level)))
+        lower = dialog.items[-1][0]          # (the game makers' test map, which listed every level, is not offered)
         dialog.fill(select=lower)
         assert dialog.selected() == lower
         dialog.for_level.SetValue(False)

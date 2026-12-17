@@ -374,7 +374,7 @@ def test_a_note_bootstrap_left_is_taken_once(app: Path) -> None:
         "Recovery runtime failed (Windows/process code 267). Uncle Farmer was not started."]
     assert updater.take_bootstrap_errors(str(app)) == []
     assert (folder / "recovery.log").exists() and not (folder / "bootstrap-error-12-345.txt").exists()
-    assert "bootstrap.exe left a note" in (app / "logs" / "update.log").read_text(encoding="utf-8")
+    assert "bootstrap.exe left a note" in (app / "logs" / "updater" / "updater.log").read_text(encoding="utf-8")
 
 
 def test_no_recovery_folder_means_no_note(app: Path) -> None:
