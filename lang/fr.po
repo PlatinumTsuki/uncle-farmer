@@ -3910,6 +3910,11 @@ msgstr "Aucune touche : passer par le menu."
 msgid "No known buyer, so it will be stored instead"
 msgstr "Aucun acheteur connu, donc il sera stocké à la place"
 
+msgid ""
+"No map has monsters for level {level} (9 levels below to 5 above). The list shows all maps again."
+msgstr ""
+"Aucune carte n'a de monstres pour le niveau {level} (de 9 niveaux en dessous à 5 au-dessus). La liste montre de nouveau toutes les cartes."
+
 msgid "No monsters near you right now."
 msgstr "Aucun monstre proche pour l'instant."
 
@@ -7893,6 +7898,9 @@ msgstr "impossible d'atteindre le panneau {n} avec les flèches"
 msgid "couldn't get to the bag with the arrow keys"
 msgstr "impossible d'atteindre le sac avec les flèches"
 
+msgid "couldn't get to the place you chose - not gathering anywhere else"
+msgstr "impossible d'aller à l'endroit choisi - pas de cueillette ailleurs"
+
 msgid ""
 "couldn't get to the talent master ({why}) - the talents stay as they are"
 msgstr ""
@@ -7960,6 +7968,11 @@ msgstr "impossible d'atteindre {item} dans le sac"
 
 msgid "couldn't reach {skill} in the skills panel"
 msgstr "impossible d'atteindre {skill} dans le panneau des sorts"
+
+msgid ""
+"couldn't read a fresh Vitality to confirm it is low - corpse harvesting tries again in 5 minutes"
+msgstr ""
+"impossible de lire une Vitality à jour pour confirmer qu'elle est basse - la récolte des cadavres réessaie dans 5 minutes"
 
 msgid ""
 "couldn't read the bag before farming: only the items you chose a rule for are sold, stored or thrown away this run"
@@ -9180,6 +9193,11 @@ msgid ""
 msgstr ""
 "aucun lieu de récolte extérieur pour ce personnage : placez-vous sur un lieu et ajoutez-le dans Outils, Récolte"
 
+msgid ""
+"no outside place was chosen: the character level couldn't be read - try again"
+msgstr ""
+"aucun lieu extérieur choisi : le niveau du personnage n'a pas pu être lu - réessayez"
+
 msgid "no patrol point of this spot can be walked to: patrolling at random"
 msgstr ""
 "aucun point de patrouille de ce spot n'est accessible à pied : patrouille au hasard"
@@ -9696,6 +9714,10 @@ msgstr "sortie de {map}"
 
 msgid "outside the farming area"
 msgstr "hors de la zone de farming"
+
+msgid "outside: no place chosen, the character level couldn't be read"
+msgstr ""
+"extérieur : aucun lieu choisi, le niveau du personnage n'a pas pu être lu"
 
 msgid "outside: no place for this character - add one where you stand"
 msgstr ""

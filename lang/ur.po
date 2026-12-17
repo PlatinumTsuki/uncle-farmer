@@ -3886,6 +3886,11 @@ msgstr "Koi key nahin: menu istemal karein."
 msgid "No known buyer, so it will be stored instead"
 msgstr "Koi maloom kharidaar nahi, is liye ise store kar diya jayega"
 
+msgid ""
+"No map has monsters for level {level} (9 levels below to 5 above). The list shows all maps again."
+msgstr ""
+"Level {level} ke liye kisi map mein monsters nahi hain (9 level neeche se 5 level upar tak). List mein dobara saare maps hain."
+
 msgid "No monsters near you right now."
 msgstr "Abhi aap ke qareeb koi monster nahi."
 
@@ -7829,6 +7834,10 @@ msgstr "arrow keys se panel {n} tak nahi pohanch sake"
 msgid "couldn't get to the bag with the arrow keys"
 msgstr "arrow keys se basta tak nahi pohanch sake"
 
+msgid "couldn't get to the place you chose - not gathering anywhere else"
+msgstr ""
+"Aap ke chune hue place tak nahi pahunch sakay - kisi aur jagah gathering nahi hogi"
+
 msgid ""
 "couldn't get to the talent master ({why}) - the talents stay as they are"
 msgstr ""
@@ -7896,6 +7905,11 @@ msgstr "baste mein {item} tak nahi pohanch sake"
 
 msgid "couldn't reach {skill} in the skills panel"
 msgstr "skills panel mein {skill} tak nahi pohanch sake"
+
+msgid ""
+"couldn't read a fresh Vitality to confirm it is low - corpse harvesting tries again in 5 minutes"
+msgstr ""
+"Vitality ki taza reading nahi mil saki jis se tasdeeq ho ke woh kam hai - corpse harvesting 5 minute mein dobara koshish karegi"
 
 msgid ""
 "couldn't read the bag before farming: only the items you chose a rule for are sold, stored or thrown away this run"
@@ -9113,6 +9127,11 @@ msgid ""
 msgstr ""
 "is character ke liye bahar jama karne ki koi jagah nahi - kisi jagah khare ho kar use Tools, Gathering mein shamil karein"
 
+msgid ""
+"no outside place was chosen: the character level couldn't be read - try again"
+msgstr ""
+"Koi outside place nahi chuna gaya: character ka level parha nahi ja saka - dobara koshish karein"
+
 msgid "no patrol point of this spot can be walked to: patrolling at random"
 msgstr ""
 "is spot ke kisi patrol point tak chal kar nahi ja sakte: random patrol ho raha hai"
@@ -9629,6 +9648,10 @@ msgstr "{map} se bahar"
 
 msgid "outside the farming area"
 msgstr "farming area se bahar"
+
+msgid "outside: no place chosen, the character level couldn't be read"
+msgstr ""
+"outside: koi place nahi chuna gaya, character ka level parha nahi ja saka"
 
 msgid "outside: no place for this character - add one where you stand"
 msgstr ""

@@ -3871,6 +3871,10 @@ msgstr "Nenhuma tecla: use o menu."
 msgid "No known buyer, so it will be stored instead"
 msgstr "Nenhum comprador conhecido; o item será guardado"
 
+msgid ""
+"No map has monsters for level {level} (9 levels below to 5 above). The list shows all maps again."
+msgstr ""
+
 msgid "No monsters near you right now."
 msgstr "Não há monstros por perto agora."
 
@@ -7773,6 +7777,9 @@ msgstr "não foi possível chegar ao painel {n} usando as setas"
 msgid "couldn't get to the bag with the arrow keys"
 msgstr "não foi possível chegar à bolsa usando as setas"
 
+msgid "couldn't get to the place you chose - not gathering anywhere else"
+msgstr ""
+
 msgid ""
 "couldn't get to the talent master ({why}) - the talents stay as they are"
 msgstr ""
@@ -7839,6 +7846,10 @@ msgstr "não foi possível acessar {item} na bolsa"
 
 msgid "couldn't reach {skill} in the skills panel"
 msgstr "não foi possível acessar {skill} no painel de habilidades"
+
+msgid ""
+"couldn't read a fresh Vitality to confirm it is low - corpse harvesting tries again in 5 minutes"
+msgstr ""
 
 msgid ""
 "couldn't read the bag before farming: only the items you chose a rule for are sold, stored or thrown away this run"
@@ -9048,6 +9059,10 @@ msgid ""
 msgstr ""
 "este personagem não tem local de coleta externo — fique em um local e adicione-o em Ferramentas, Coleta"
 
+msgid ""
+"no outside place was chosen: the character level couldn't be read - try again"
+msgstr ""
+
 msgid "no patrol point of this spot can be walked to: patrolling at random"
 msgstr ""
 "não dá para andar até nenhum ponto de patrulha deste lugar: patrulhando ao acaso"
@@ -9560,6 +9575,9 @@ msgstr "saída de {map}"
 
 msgid "outside the farming area"
 msgstr "fora da área de coleta"
+
+msgid "outside: no place chosen, the character level couldn't be read"
+msgstr ""
 
 msgid "outside: no place for this character - add one where you stand"
 msgstr ""

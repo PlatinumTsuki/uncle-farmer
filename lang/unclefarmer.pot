@@ -3756,6 +3756,10 @@ msgstr ""
 msgid "No known buyer, so it will be stored instead"
 msgstr ""
 
+msgid ""
+"No map has monsters for level {level} (9 levels below to 5 above). The list shows all maps again."
+msgstr ""
+
 msgid "No monsters near you right now."
 msgstr ""
 
@@ -7429,6 +7433,9 @@ msgstr ""
 msgid "couldn't get to the bag with the arrow keys"
 msgstr ""
 
+msgid "couldn't get to the place you chose - not gathering anywhere else"
+msgstr ""
+
 msgid ""
 "couldn't get to the talent master ({why}) - the talents stay as they are"
 msgstr ""
@@ -7490,6 +7497,10 @@ msgid "couldn't reach {item} in the bag"
 msgstr ""
 
 msgid "couldn't reach {skill} in the skills panel"
+msgstr ""
+
+msgid ""
+"couldn't read a fresh Vitality to confirm it is low - corpse harvesting tries again in 5 minutes"
 msgstr ""
 
 msgid ""
@@ -8643,6 +8654,10 @@ msgid ""
 "no outside place to gather at for this character - stand on one and add it in Tools, Gathering"
 msgstr ""
 
+msgid ""
+"no outside place was chosen: the character level couldn't be read - try again"
+msgstr ""
+
 msgid "no patrol point of this spot can be walked to: patrolling at random"
 msgstr ""
 
@@ -9125,6 +9140,9 @@ msgid "out of {map}"
 msgstr ""
 
 msgid "outside the farming area"
+msgstr ""
+
+msgid "outside: no place chosen, the character level couldn't be read"
 msgstr ""
 
 msgid "outside: no place for this character - add one where you stand"

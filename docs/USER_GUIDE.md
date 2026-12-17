@@ -1494,7 +1494,7 @@ To rename or remove a saved place, select it in **Your places** and open its men
 
 You can also choose **The best for this character**. The bot then selects the highest-level gathering area where the monsters are no more than a few levels above your character. The default level difference is five.
 
-If the game refuses to start gathering at a particular location, Uncle Farmer remembers that place and skips it until your gathering skill rank increases. A place you chose in **Place** or added yourself is tried once more at the start of each run, but never again in the same run: when it refuses, the bot goes on to another place, and ends the gathering, saying so, when none is left.
+If the game refuses to start gathering at a particular location, Uncle Farmer remembers that place and skips it until your gathering skill rank increases. A place you chose in **Place** or added yourself is tried once more at the start of each run, but never again in the same run: when it refuses, the bot goes on to another place, and ends the gathering, saying so, when none is left. If the way to the place you chose in **Place** can't be walked, the bot says so and gathers nowhere else, so that it never goes off to a place you didn't pick.
 
 #### Starting and continuing gathering
 
@@ -1561,6 +1561,14 @@ Uncle Farmer never spends diamonds to refill Vitality.
 For open-world gathering, you can also use **Stop when Vitality is down to** on the **When to stop** tab.
 
 This setting tells the bot how much Vitality to save for later. It reads your current Vitality from the character sheet while gathering and will not start another trip if your Vitality is already at or below the selected amount.
+
+#### What the report says
+
+The report at the end of a run says where Uncle Farmer gathered ("gathered at ...") whenever the game cast the skill there, whatever ended the run: the time, Vitality, a full bag or a move off the spot.
+
+Outside, the bot picks the place from your character's level, read fresh from the character sheet. When the level can't be read it says so, and goes nowhere: that is not a missing place, so don't add one. Try again.
+
+In the farming spot window, **Only maps for my level** says when no map has monsters for your level and leaves the list as it was.
 
 #### Check only and selling manually
 

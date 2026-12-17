@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+**Gathering and corpse harvesting: fewer silent endings**
+
+- The Gathering report says "gathered at ..." whenever the skill was cast there, also when the run ended with a full bag, a move off the spot or a death, and when the last cast and the end came in the same second
+- When the character level can't be read, Gathering (and Check only) says so instead of telling you to add a place
+- A place you named that can't be walked to is said, and no other place is used; one the game refuses still gives way to another, and a named place that is no longer in the list gives way to the best automatic place
+- Corpse harvesting no longer waits 2 seconds every few seconds when a fresh character sheet never comes: after 3 tries it says so and tries again in 5 minutes
+- "Only maps for my level" says when no map has monsters for your level and keeps the list
+
 **Equipment Enhancer: only pieces in the bag**
 
 - The Forger answers "The equipment you are wearing cannot be enhanced" to a worn piece, so the Equipment Enhancer now takes only the piece in your bag, by its own number in the Forger's list: never a worn piece, never a broken one. Pieces of one name that are the same in quality and level are interchangeable (the first the Forger lists is enhanced); if they differ, none is touched and it says so. If only a worn piece bears the name it says to take it off first, and if the game still refuses a piece it says so, spends nothing and goes on to the next piece

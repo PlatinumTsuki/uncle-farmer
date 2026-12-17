@@ -3824,6 +3824,10 @@ msgstr "Tuş yok: menüyü kullanın."
 msgid "No known buyer, so it will be stored instead"
 msgstr "Bilinen bir alıcı yok, bu yüzden depoya konacak"
 
+msgid ""
+"No map has monsters for level {level} (9 levels below to 5 above). The list shows all maps again."
+msgstr ""
+
 msgid "No monsters near you right now."
 msgstr "Şu anda yakınında canavar yok."
 
@@ -7636,6 +7640,9 @@ msgstr "ok tuşlarıyla {n} paneline ulaşılamadı"
 msgid "couldn't get to the bag with the arrow keys"
 msgstr "ok tuşlarıyla çantaya ulaşılamadı"
 
+msgid "couldn't get to the place you chose - not gathering anywhere else"
+msgstr ""
+
 msgid ""
 "couldn't get to the talent master ({why}) - the talents stay as they are"
 msgstr ""
@@ -7699,6 +7706,10 @@ msgstr "çantada {item} eşyasına ulaşılamadı"
 
 msgid "couldn't reach {skill} in the skills panel"
 msgstr "beceri panelinde {skill} becerisine ulaşılamadı"
+
+msgid ""
+"couldn't read a fresh Vitality to confirm it is low - corpse harvesting tries again in 5 minutes"
+msgstr ""
 
 msgid ""
 "couldn't read the bag before farming: only the items you chose a rule for are sold, stored or thrown away this run"
@@ -8883,6 +8894,10 @@ msgid ""
 msgstr ""
 "bu karakter için dışarıda toplanacak yer yok - birinin üstünde dur ve Araçlar, Toplama'dan ekle"
 
+msgid ""
+"no outside place was chosen: the character level couldn't be read - try again"
+msgstr ""
+
 msgid "no patrol point of this spot can be walked to: patrolling at random"
 msgstr "bu noktanın hiçbir devriye noktasına yürünemiyor: rastgele devriye"
 
@@ -9380,6 +9395,9 @@ msgstr "{map} dışında"
 
 msgid "outside the farming area"
 msgstr "farm alanının dışında"
+
+msgid "outside: no place chosen, the character level couldn't be read"
+msgstr ""
 
 msgid "outside: no place for this character - add one where you stand"
 msgstr "dışarıda: bu karakter için yer yok - durduğun yere bir tane ekle"

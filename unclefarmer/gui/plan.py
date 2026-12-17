@@ -173,6 +173,12 @@ class StepDialog(Dialog):
                 error(self, NOT_SEEN if level is None else
                       _("Couldn't read the character's level. Open the character sheet in the game, then try again."))
                 return
+            if not atlas.maps_for_level(level):
+                self.for_level.SetValue(False)     # (an empty list, with no word said, is no answer)
+                error(self, _("No map has monsters for level {level} (9 levels below to 5 above). "
+                              "The list shows all maps again.", level=level))
+                self.fill()
+                return
             self.filter_level = level
         self.fill()
 
