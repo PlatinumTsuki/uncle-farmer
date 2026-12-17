@@ -62,9 +62,13 @@ Starter = Callable[[Schedule, dt.datetime], "tuple[str, str]"]     # (STARTED | 
 def parse_time(text: str) -> tuple[int, int]:
     """"6:30" or "06:30" -> (6, 30). ValueError with a message for the player otherwise."""
     h, sep, m = text.strip().partition(":")
-    if not sep or not h.strip().isdigit() or not m.strip().isdigit():
-        raise ValueError(_("Time: write it as hours:minutes, for example 06:30"))
-    hour, minute = int(h), int(m)
+    try:
+        # isdecimal: the digits int() reads (Arabic ones too), not "²" or "①", which isdigit() lets by
+        if not sep or not h.strip().isdecimal() or not m.strip().isdecimal():
+            raise ValueError
+        hour, minute = int(h), int(m)       # (a run of thousands of digits is refused by int() as well)
+    except ValueError:
+        raise ValueError(_("Time: write it as hours:minutes, for example 06:30")) from None
     if not (0 <= hour <= 23 and 0 <= minute <= 59):
         raise ValueError(_("Time: hours go from 0 to 23 and minutes from 0 to 59"))
     return hour, minute

@@ -4,11 +4,13 @@ CI runs it on the freshly built folder before the build is uploaded: Nuitka fini
 error doesn't prove the exe starts, finds its libraries or reads its own data. Each check is one
 line of the report; nothing is shown, no game is touched and nothing waits for input, so it can't
 hang a build. The report goes to a file because the exe has no console (--windows-console-mode=
-disable). The exit code is 0 only when every required check passed.
+disable). The exit code is 0 only when every required check passed (1 when one failed, 2 when the
+report itself couldn't be written).
 """
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import sys
@@ -111,6 +113,15 @@ def run(report_path: str) -> int:
             ok = ok and not required
     report = {"ok": ok, "version": __version__, "frozen": paths.frozen(), "app": paths.APP,
               "python": sys.version.split()[0], "checks": rows}
-    with open(report_path, "w", encoding="utf-8") as f:
-        json.dump(report, f, indent=1)
+    try:
+        folder = os.path.dirname(os.path.abspath(report_path))
+        os.makedirs(folder, exist_ok=True)         # a report asked for in a folder not there yet
+        with open(report_path, "w", encoding="utf-8") as f:
+            json.dump(report, f, indent=1)
+    except OSError as e:
+        # no console in the exe: the exit code is all a build can see, and it must say "no report"
+        with contextlib.suppress(Exception):         # (a closed or missing stderr is not a second failure)
+            if sys.stderr:
+                sys.stderr.write("self-test: can't write the report %s: %s\n" % (report_path, e))
+        return 2
     return 0 if ok else 1

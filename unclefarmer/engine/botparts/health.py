@@ -12,7 +12,7 @@ from typing import Any, Literal
 from ... import atlas, gamekeys, jsonio
 from ...i18n import _
 from .. import combat, followopts, potions, repair, teamhunt
-from .base import (CONFIRM, RESPAWN, LosingFight, Respawned, Stopped, is_respawn_menu, potion_kind)
+from .base import (CONFIRM, RESPAWN, STOPPING, LosingFight, Respawned, Stopped, is_respawn_menu, potion_kind)
 from ...link import GameLink
 from .parts import as_bot, Parts
 
@@ -585,6 +585,8 @@ class HealthMixin(Parts):
             return self.me().get("sheet")
         try:
             reply = self.a.send("ask sheet")
+        except STOPPING:
+            raise                  # a lost link is the run's to report, not "the agent can't"
         except Exception:      # an old fake link, or the game closing: the key is the way
             return False
         if reply == "error: too soon":
@@ -678,6 +680,8 @@ class HealthMixin(Parts):
         the keys for the rest of the run."""
         try:
             reply = self.a.send("ask " + what)
+        except STOPPING:
+            raise                  # a lost link is the run's to report, not "the agent can't"
         except Exception:      # an old fake link, or the game closing: the key is the way
             return False
         if reply == "asked":

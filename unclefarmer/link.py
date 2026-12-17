@@ -118,6 +118,10 @@ class AgentLink:
 
     def _ask(self, line: str) -> bytes:
         """The reply line to one request line, as bytes (json() hands them to jsonio.loads as they are)."""
+        # One request is one line, one answer: the agent reads lines (BufferedReader.readLine ends one at
+        # "\n", "\r" or "\r\n"), so a name or a text with a line break in it would be two requests, and
+        # the extra answer would be read as the reply to the NEXT request, and so on to the end of the run.
+        line = line.replace("\r", " ").replace("\n", " ")
         with self.lock:
             if self.broken:
                 raise AgentError(self.broken)

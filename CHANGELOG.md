@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+**Smaller fixes in the foundations**
+
+- A log size or file count in settings.json that is not a usable number (an integer of hundreds of digits,
+  say) no longer stops Uncle Farmer from starting or the Settings window from opening: it counts as the
+  default.
+- The field log writes valid JSON (a NaN becomes null), and a note in it that cannot be written is dropped
+  instead of raising into a fight, whatever the reason.
+- A trusted-players entry made of digits such as "²", and a time such as "²:30" in a schedule, are handled
+  (a name, and the usual "write it as hours:minutes" message) instead of a raw Python error.
+- The farming day's reset and the default stop time follow a summer-time change that falls before the reset.
+- Moving a file over another one the app holds open, the self-test report in a folder that doesn't exist yet
+  (or that cannot be written: exit code 2), and a line break in a request to the game's agent (which shifted
+  every later answer) are handled.
+- A lost connection while asking the game for HP, MP or the character sheet now stops the run with its reason
+  instead of being taken for "the agent can't".
+- With skills pressed by keys, the wait between two attack keys knows every attack key of the game.
+- Failures the bot carries on from are noted once each in the day's log ("carried on after ... failed"), so a
+  report shows them. The guide now says the logs of past days are not deleted.
+
 **The end of a run, the log and the report**
 
 - The end of a run (results, closing the link, telling the window) now always happens, even when a step of the

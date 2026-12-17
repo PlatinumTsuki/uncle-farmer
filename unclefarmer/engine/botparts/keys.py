@@ -6,7 +6,7 @@ through self whatever part they live in.
 
 from __future__ import annotations
 
-
+from typing import Any
 
 from ...i18n import _
 from .base import (Stopped, agent_strike)
@@ -28,6 +28,18 @@ SWITCH_GAP = 0.15
 PAGE_TURN = "page"     # last_attack after Caps Lock: every key is on another slot now
 
 
+def game_attack_keys(bot: Any) -> list[str]:
+    """The game's ten attack keys (input.ini), read once and kept on the bot (_attack_keys). The
+    fast-switch wait needs them as much as the slot command does: with skills by keys (agent_slots
+    off) it still has to know every attack key of the game, not only the ones the profile lists."""
+    keys: list[str] | None = getattr(bot, "_attack_keys", None)
+    if keys is None:
+        from ... import gamekeys
+        keys = [str(x).lower() for x in gamekeys.attack_key_list()]
+        bot._attack_keys = keys
+    return keys
+
+
 class KeysMixin(Parts):
     held: set[str]
     agent_keys: bool = False
@@ -42,9 +54,8 @@ class KeysMixin(Parts):
         """Attack key k as the game's handler tells presses apart ("j"; Alt and Left Ctrl press the
         same slot, Shift is the self-attack path), or None when k is no attack key."""
         mods, _plus, base = k.lower().rpartition("+")
-        game: list[str] = getattr(self, "_attack_keys", None) or []     # input.ini's names, once read
         mine: list[str] = self.p.get("attack_keys") or []
-        keys = [str(x).lower() for x in mine] + game
+        keys = [str(x).lower() for x in mine] + game_attack_keys(self)
         if base not in keys:
             return None
         return ("shift+" if "shift" in mods.split("+") else "") + base
@@ -89,11 +100,7 @@ class KeysMixin(Parts):
         mods, _plus, base = k.lower().rpartition("+")
         if mods not in SLOT_MODS:
             return None
-        keys: list[str] | None = getattr(self, "_attack_keys", None)
-        if keys is None:
-            from ... import gamekeys
-            keys = [str(x).lower() for x in gamekeys.attack_key_list()]
-            self._attack_keys = keys
+        keys = game_attack_keys(self)
         if base not in keys:
             return None
         return "slot %d%s" % (keys.index(base) + 1, SLOT_MODS[mods])

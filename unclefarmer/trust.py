@@ -18,6 +18,10 @@ if TYPE_CHECKING:
     from .link import SendLink
 
 
+MOST_DIGITS = 18      # a game id has a few digits; a longer run of them (or digits like "²", which
+                      # int() refuses) is only a name, never an id - int() must not be able to fail
+
+
 def split(entry: object) -> tuple[str, str]:
     """(name or id, server) of one entry; the server is "" when it names none."""
     text = str(entry).strip()
@@ -51,7 +55,7 @@ class Trusted:
             who, where = split(e)
             if where and where.lower() != here:
                 continue                # another server's player of that name or id
-            if who.isdigit():
+            if who.isascii() and who.isdigit() and len(who) <= MOST_DIGITS:
                 self.ids.add(int(who))
             elif who:
                 self.names.add(who.lower())

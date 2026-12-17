@@ -188,7 +188,9 @@ Uncle Farmer saves its activity logs in the program's `logs` folder. It creates 
 
 If the program crashes, its error details are saved in `errors.log` in the same folder.
 
-You can control how much information is written to the log files and how large they can grow in **Settings, Logging**. When the size limit is reached, the oldest logs are removed.
+You can control how much information is written to the log files and how large they can grow in **Settings, Logging**. When a file reaches the size limit, it is kept as `name.1`, the older ones move up, and the oldest of those is removed. The files of past days are not removed by Uncle Farmer: delete the ones you no longer need from the `logs` folder yourself.
+
+When something goes wrong in a part that is only a convenience (reading a map, scanning a character, saving a note) and Uncle Farmer carries on without it, the day's log (at the default log level, or a more detailed one) gets one line for each kind of failure: "carried on after ... failed", with where it happened and what the error was. A report sent to the developers then shows these too.
 
 The Log tab always displays the current run's messages, regardless of your file logging settings.
 

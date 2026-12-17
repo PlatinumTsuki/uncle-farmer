@@ -21,12 +21,19 @@ STOP_BEFORE = 10      # minutes before the reset, for the default stop time
 NEAR_RESET = 120      # a stop time this close before the reset blocks starting until the reset
 
 
-def reset_local(now: dt.datetime | None = None) -> dt.datetime:
-    """The next 00:00 GMT, as a local datetime (naive, the computer's own clock)."""
+def reset_local(now: dt.datetime | None = None, system: bool | None = None) -> dt.datetime:
+    """The next 00:00 GMT, as a local datetime (naive, the computer's own clock).
+
+    The reset is up to 24 hours away, and the computer's clock may change to or from summer time
+    before it: the offset of `now` (what datetime.now().astimezone() gives is one fixed offset) is
+    then an hour wrong at the reset. So the reset instant is turned into local time by the system
+    itself (system, the default when now isn't given), which knows the offset of that instant. A
+    caller that passes its own `now` with its own timezone (the tests do) gets that timezone."""
+    system = now is None if system is None else system
     now = now or dt.datetime.now().astimezone()
     utc = now.astimezone(dt.timezone.utc)
     nxt = (utc + dt.timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
-    return nxt.astimezone(now.tzinfo).replace(tzinfo=None)
+    return nxt.astimezone(None if system else now.tzinfo).replace(tzinfo=None)
 
 
 def game_day(now: dt.datetime | None = None) -> str:
@@ -70,7 +77,7 @@ def plan(app: dict[str, Any], now: dt.datetime | None = None) -> tuple[dt.dateti
     today = _at(now, clock)
     last = today if today <= now else today - dt.timedelta(days=1)
     nxt = last + dt.timedelta(days=1)
-    reset_after_last = reset_local((last + dt.timedelta(seconds=1)).astimezone())
+    reset_after_last = reset_local((last + dt.timedelta(seconds=1)).astimezone(), system=True)
     if now < reset_after_last and (reset_after_last - last).total_seconds() <= NEAR_RESET * 60:
         return nxt, reset_after_last.strftime("%H:%M")
     return nxt, None

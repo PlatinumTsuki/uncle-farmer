@@ -497,7 +497,7 @@ The build then checks the following:
    UncleFarmer.exe --self-test report.json
    ```
 
-   This checks the libraries, routing DLL, data, translations, and agent jar through `unclefarmer/selftest.py`. It must finish within two minutes.
+   This checks the libraries, routing DLL, data, translations, and agent jar through `unclefarmer/selftest.py`. It must finish within two minutes. The exit code is 0 when every required check passed, 1 when one failed and 2 when the report file itself could not be written (its folder is created when it is missing).
 
 3. The build creates `build-info.json` and `<zip>.sha256`, containing the SHA-256 hash of the finished zip.
 

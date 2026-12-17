@@ -170,7 +170,7 @@ def agent_strike(bot: Any, what: str, ok: bool) -> bool:
 def note_failure(bot: Any, where: str, exc: BaseException) -> None:
     """Log an ignored failure once per kind per run: a broken corner must not be silent, and must
     not fill the log either (the same failure in a 25 Hz loop would). Tests re-raise it."""
-    carry_on(exc, where)
+    carry_on(exc, where, log=False)         # (said below, once per run, in the bot's own log)
     seen: set[tuple[str, str]] | None = getattr(bot, "failure_notes", None)
     if seen is None:
         seen = bot.failure_notes = set[tuple[str, str]]()

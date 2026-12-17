@@ -132,9 +132,9 @@ class SetupDialog(Dialog):
             lines=3)
         f = group(panel, box, _("Rotation"))
         self.log_mb = f.number(_("Start a new file after (MB, 0 = never):"),
-                               int(self.s.get("log_max_mb", applog.DEFAULT_MAX_MB) or 0), 0, 1000)
+                               applog.shown_megabytes(self.s.get("log_max_mb", applog.DEFAULT_MAX_MB)), 0, 1000)
         self.log_kept = f.number(_("Keep &old files:"),
-                                 int(self.s.get("log_backups", applog.DEFAULT_BACKUPS) or 1), 1, 50)
+                                 applog.shown_backups(self.s.get("log_backups", applog.DEFAULT_BACKUPS)), 1, 50)
         f.readonly(_("About:"), _(
             "A file that reaches the size above is kept as name.1, the older ones move to name.2 and "
             "so on, and the oldest is dropped. The day's run log is rotated the same way inside its day."),
