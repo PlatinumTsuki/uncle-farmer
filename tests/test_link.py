@@ -139,12 +139,13 @@ def test_what_the_game_says_is_never_put_through_the_language_table(monkeypatch:
     def shout(data: object) -> object:
         return {"translated": data}
     monkeypatch.setattr(link.gamelang, "english", shout)
-    sock = Sock([b"ok\n", b'{"now":5,"said":[{"t":4,"text":"Level 5"}]}\n', b'{"ok":true}\n'])
+    sock = Sock([b"ok\n", b'{"now":5,"said":[{"t":4,"text":"Level 5"}]}\n', b'{"ok":true}\n', b'{"ok":true}\n'])
     patch(monkeypatch, tmp_path, sock)
     port_file(tmp_path, 1, 17311, "sec", 1000)
     a = link.AgentLink()
     assert a.json("said 0") == {"now": 5, "said": [{"t": 4, "text": "Level 5"}]}
     assert a.json("mem self") == {"translated": {"ok": True}}
+    assert a.json("menu") == {"translated": {"ok": True}}      # its rows are named as the client shows them
 
 
 def test_a_leftover_line_is_reused_before_asking_again(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

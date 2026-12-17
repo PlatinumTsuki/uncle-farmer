@@ -126,6 +126,27 @@ def test_the_servers_own_words_are_never_translated(game: Path) -> None:
     assert "said" not in gamelang.COMMANDS         # read as they came from the server, in English
 
 
+def test_an_open_menu_s_rows_come_back_in_english_but_not_its_own_words(game: Path) -> None:
+    """`menu` names a row by the text the client shows. The bot asks for the English name, so with
+    another language pack no row matched and every shop fell back to reading the menu by text."""
+    assert "menu" in gamelang.COMMANDS
+    reply = {"ok": True, "layout": "potion_shop", "verified": True,
+             "items": [{"row": 0, "col": 0, "id": 5, "name": "Evcil Büyük Kırmızı İksir", "price": 10},
+                       {"row": 1, "col": 0, "id": 6, "name": "Kurbağa", "price": 3, "action": "buy"}]}
+    out = gamelang.english(reply)
+    assert [i["name"] for i in out["items"]] == ["Pet Large Red Potion", "Frog"]
+    assert out["layout"] == "potion_shop" and out["items"][1]["action"] == "buy"
+
+
+def test_the_agent_s_own_words_in_a_menu_are_kept_even_when_a_pack_has_them(tmp_path: Path) -> None:
+    lang = tmp_path / "language"
+    write(str(lang / "english" / "basic.txt"), [("确定", "Yes")])
+    write(str(lang / "xx" / "more" / "a.txt"), [("Out", "buy"), ("Kind", "none"), ("Frog", "Rana")])
+    t = gamelang.Table(str(lang / "xx"), str(lang / "english"))
+    out = gamelang.english({"layout": "none", "items": [{"name": "Rana", "action": "buy"}]}, t)
+    assert out == {"layout": "none", "items": [{"name": "Frog", "action": "buy"}]}
+
+
 def test_english_changes_nothing(game: Path) -> None:
     (game / "language" / "lang.txt").write_text("english", encoding="utf-8")
     gamelang.forget()
@@ -168,6 +189,41 @@ def test_two_different_originals_are_not_touched_by_the_spacing_rule(tmp_path: P
     write(str(lang / "xx" / "more" / "b.txt"), [("exit", "Salir"), (" quit", "Salir")])
     t = gamelang.Table(str(lang / "xx"), str(lang / "english"))
     assert t.word("Salir") == "Leave"
+
+
+def test_a_name_the_pack_leaves_as_it_is_wins_over_its_spaced_variants(tmp_path: Path) -> None:
+    """A pack that leaves "Arnebia" alone also lists " Arnebia" and "Arnebia " for the same text.
+    Only the spaced ones were read, so the English of "Arnebia" came back " Arnebia", and a name
+    built on it ("Level 1 Garnet") came back with two spaces, which no price list finds."""
+    lang = tmp_path / "language"
+    write(str(lang / "english" / "basic.txt"), [("确定", "Yes")])
+    write(str(lang / "xx" / "more" / "a.txt"), [
+        ("Arnebia", "Arnebia"), (" Arnebia", "Arnebia"), ("Arnebia ", "Arnebia"),
+        (" Garnet", "Garnet"), ("Garnet", "Garnet"),
+        ("Level $1", "Nivel $1"),
+    ])
+    write(str(lang / "xx" / "more" / "b.txt"), [         # read after the spaced ones, as "Ham" is in a pack
+        ("Ham", "Ham"), (" Ham", "Ham"), (" Ham ", "Ham"),
+    ])
+    write(str(lang / "xx" / "more" / "0.txt"), [(" Ham", "Ham"), (" Ham ", "Ham")])
+    t = gamelang.Table(str(lang / "xx"), str(lang / "english"))
+    assert t.word("Arnebia") == "Arnebia"
+    assert t.word("Garnet") == "Garnet"
+    assert t.word("Ham") == "Ham"
+    assert t.word("Nivel 1 Garnet") == "Level 1 Garnet"
+    assert gamelang.english({"name": "Arnebia"}, t) == {"name": "Arnebia"}
+
+
+def test_a_name_left_as_it_is_never_beats_a_real_translation(tmp_path: Path) -> None:
+    lang = tmp_path / "language"
+    write(str(lang / "english" / "basic.txt"), [("确定", "Yes")])
+    write(str(lang / "xx" / "more" / "a.txt"), [
+        ("Leave", "Salir"), ("Salir", "Salir"),       # a text kept as it is, and what "Salir" means
+        (" Out", "Out"), ("Door", "Out"),             # two other words for one text: the first stays
+    ])
+    t = gamelang.Table(str(lang / "xx"), str(lang / "english"))
+    assert t.word("Salir") == "Leave"
+    assert t.word("Out") == " Out"
 
 
 def marked_game(tmp_path: Path) -> gamelang.Table:

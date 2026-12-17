@@ -7761,6 +7761,9 @@ msgid ""
 msgstr ""
 "farming se pehle bag nahi parh saka: is run mein sirf woh items sell, store ya throw honge jin ke liye aap ne khud rule chuna hai"
 
+msgid "couldn't read the bag to find {item}: the game didn't answer"
+msgstr "{item} dhoondne ke liye bag nahi parha ja saka: game ne jawab nahi diya"
+
 msgid ""
 "couldn't read the equipment in the bag before farming: none of it is thrown away for now"
 msgstr ""

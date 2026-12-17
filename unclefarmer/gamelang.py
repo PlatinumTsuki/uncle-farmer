@@ -47,9 +47,12 @@ CHECK_EVERY = 30.0          # seconds between looks at lang.txt (a change needs 
 CACHE_MOST = 20000
 # commands whose answers carry the game's (translated) words; never chat, casts or raw readings. Nor
 # `said`: those lines are read as the server sends them, before the language pack, and putting
-# English through the table can only spoil it
-COMMANDS = ("mem", "dialog")
+# English through the table can only spoil it. `menu` lists the open menu's rows by the text the
+# client shows (Menus.describe), so the bot's English names match them only turned back
+COMMANDS = ("mem", "dialog", "menu")
 SENT = "server_name"        # a being's name as the server sent it (agent 85): never translated
+# keys whose values are the agent's own words (`menu`: its layout and a row's buy/sell), never the game's
+KEPT = (SENT, "layout", "action")
 
 _HOLE = re.compile(r"\{sub\d\{\$(\d+)\}sub\d\}|\$(\d+)")
 _KEY_HOLE = re.compile(r"\{[a-z]\}")
@@ -142,8 +145,13 @@ class Table:
         english_keyed: dict[str, bool] = {}
         # (minus how much of the template is its own words, the order read, the template)
         fixed: list[tuple[int, int, tuple[re.Pattern[str], str]]] = []
+        same: list[str] = []     # texts a pack leaves as they are ("Arnebia" -> "Arnebia")
         for key, value in here.items():
-            if not value or value == key:
+            if not value:
+                continue
+            if value == key:
+                if not (_KEY_HOLE.search(key) or _HOLE.search(value)) and _shown(key, eng) == key:
+                    same.append(value)
                 continue
             original = eng.get(key) if _CJK.search(key) else _shown(key, eng)
             if not original or _CJK.search(original):
@@ -175,6 +183,15 @@ class Table:
                 # and equipment came back as " Platinum wedding ring". The one spaced like its
                 # translation is the one the game showed.
                 self.exact[value] = original
+        # A pack that leaves a name as it is also has it with a space at an edge (" Arnebia",
+        # "Arnebia "), all shown as the same text, and only the spaced ones were read: the English of
+        # "Arnebia" came back " Arnebia" (and "Level 1 Garnet" "level 1  Garnet", which no price
+        # list finds). The text as the game shows it is its own English: it wins over a variant
+        # that differs from it only by spaces at the edges or by letter case.
+        for value in same:
+            held = self.exact.get(value)
+            if held is not None and held != value and held.strip().casefold() == value.strip().casefold():
+                self.exact[value] = value
         # The template with the most words of its own first: _work takes the first that fits, and
         # in the order read a short one hid the right one. Turkish has "Seviye $1" ("Level $1")
         # before "Seviye $1 Akuamarin Parçası", so a bag's "Seviye 1 Akuamarin Parçası" came back
@@ -360,7 +377,7 @@ def english(data: Any, t: Table | None = None) -> Any:
     if jsonio.is_array(data):
         return [english(x, t) for x in data]
     if jsonio.is_object(data):
-        out = {k: v if k == SENT else english(v, t) for k, v in data.items()}
+        out = {k: v if k in KEPT else english(v, t) for k, v in data.items()}
         if data.get("kind") == "player" and isinstance(data.get("name"), str):
             # a player's own name stays as it is, even when it is also a word of the language; only
             # a pet's ("<kind> <name> belongs to <owner>", players to the game) is turned back

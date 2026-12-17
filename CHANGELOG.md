@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+**Game reading, part one: the bag, other languages and menus**
+
+- Reading the bag no longer says "there's no <item> in the bag" when the game merely failed to answer: the bot
+  tries the arrow keys instead, and where it cannot read the bag at all it says so.
+- With the game in another language, a name the language pack leaves as it is (such as "Arnebia" or "Garnet")
+  no longer comes back with a space in front, which stopped some shards from finding their price.
+- With the game in another language, shop and Shard Market rows read by index are now matched by their
+  English names, as with the English game.
+
 **NVDA: Alt letters, answers to your keys, and where an error leads**
 
 - Alt letters that two controls of one page shared (so one was out of reach) are now one each, in every

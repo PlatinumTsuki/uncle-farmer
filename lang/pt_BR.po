@@ -7739,6 +7739,9 @@ msgid ""
 msgstr ""
 "não consegui ler a bolsa antes de farmar: nesta partida só os itens com uma regra escolhida por você são vendidos, guardados ou jogados fora"
 
+msgid "couldn't read the bag to find {item}: the game didn't answer"
+msgstr ""
+
 msgid ""
 "couldn't read the equipment in the bag before farming: none of it is thrown away for now"
 msgstr ""

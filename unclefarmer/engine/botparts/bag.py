@@ -90,9 +90,12 @@ class BagMixin(Parts):
 
     def _use_by_uid(self, name: str) -> bool | None:
         """`use <uid>` for the bag row of that name (an exact name first, as bag_cursor picks).
-        True when used, False when the bag has none, None when the agent couldn't: the keys then."""
+        True when used, False when the bag has none, None when the agent couldn't (an error reply
+        to the bag read is that too, not an empty bag): the keys then."""
         got = self.a.json("mem bagfull")
-        rows: list[dict[str, Any]] = got if jsonio.is_array(got) else []
+        if not jsonio.is_array(got):
+            return None
+        rows: list[dict[str, Any]] = got
         want = name.strip().lower()
         named = [r for r in rows if r.get("count") and (r.get("name") or "").strip().lower() == want]
         named = named or [r for r in rows if r.get("count") and names_item(want, (r.get("name") or "").strip().lower())]
@@ -207,8 +210,12 @@ class BagMixin(Parts):
         Returns the bag row's name, or None."""
         p = self.p
 
+        unread = False
+
         def bag() -> list[dict[str, Any]]:
+            nonlocal unread
             rows = self.a.json("mem bagfull" if item_type is not None else "mem bag")
+            unread = not jsonio.is_array(rows)       # an error reply is no reading: not an empty bag
             return rows if jsonio.is_array(rows) else []
 
         want = name.strip().lower()
@@ -220,7 +227,7 @@ class BagMixin(Parts):
             return [i for i, n in enumerate(names) if n == want] or [i for i, n in enumerate(names) if names_item(want, n)]
 
         if not targets_in(rows):
-            self.log(_("there's no {item} in the bag", item=name), speak=True)
+            self.log(self._bag_missing(name, unread), speak=True)
             return None
         u = self.ui()
         if not u:
@@ -246,7 +253,7 @@ class BagMixin(Parts):
             rows = bag()
             targets = targets_in(rows)
             if not targets:
-                self.log(_("there's no {item} in the bag", item=name), speak=True)
+                self.log(self._bag_missing(name, unread), speak=True)
                 return None
             cur = u["cursor"]
             if cur in targets:
@@ -269,6 +276,13 @@ class BagMixin(Parts):
             self.log(_("the bag cursor is out of range"), speak=True)
             return None
         return rows[cur]["name"]
+
+    @staticmethod
+    def _bag_missing(name: str, unread: bool) -> str:
+        """What to say when the bag shows no such item: the truth, when the game gave no bag at all."""
+        if unread:
+            return _("couldn't read the bag to find {item}: the game didn't answer", item=name)
+        return _("there's no {item} in the bag", item=name)
 
     def bag_rows(self) -> list[dict[str, Any]]:
         """The bag's rows; an error reply (the game busy or its connection gone) reads as none, and
