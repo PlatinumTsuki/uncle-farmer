@@ -196,6 +196,11 @@
   Ctrl+M and Ctrl+U say that the game's sound isn't ready instead of calling the agent old, and a bot started in
   such a game says it could not turn the speech off. The voice-fix and other-programs'-keys switches are also
   sent again to a game that missed them.
+- A game whose sound is only not loaded yet is asked again at every look, however long it takes; one that never
+  answers is left alone for a minute after five tries in a row, then asked again. The count of failed tries is
+  forgotten when a game closes, so a new game that gets the same process number is told from a clean start.
+- A private message's `wait` with no run uses its own connection to the game (closed when the wait ends, however
+  it ends), so the log-out and log-in no longer queue behind the message reading.
 - Pausing a bot no longer gives a game its speech back, then mutes it again, when its speech follows the window
   in front.
 - The Sound Silencer no longer shows an empty list when the saved one can't be read or isn't valid: it says why,

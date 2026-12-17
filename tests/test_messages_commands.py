@@ -7,6 +7,7 @@ from __future__ import annotations
 import re
 import threading
 import types
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -22,6 +23,19 @@ from unclefarmer.link import AgentError
 
 def answers(m: messages.Messenger) -> list[str]:
     return [item[2] for item in m.outbox]
+
+
+@pytest.fixture(autouse=True)
+def wait_links(monkeypatch: pytest.MonkeyPatch) -> list[FakeLink]:
+    """The connections a wait opens for itself (the game is faked: each one is a FakeLink)."""
+    opened: list[FakeLink] = []
+
+    def open_link(pid: int | None = None, **_k: Any) -> FakeLink:
+        link = FakeLink()
+        opened.append(link)
+        return link
+    monkeypatch.setattr(messages, "AgentLink", open_link)
+    return opened
 
 
 # ---------------------------------------------------------------- the help
@@ -73,12 +87,19 @@ class Game:
         self.lines.append(line)
 
 
+def idle_returning(bot: Game | None) -> Callable[[Any], Game | None]:
+    """A stand-in for Messenger.idle_bot, which takes the connection the wait opened."""
+    def idle(link: Any = None) -> Game | None:
+        return bot
+    return idle
+
+
 def test_a_wait_with_no_run_leaves_the_messenger_free_to_answer_and_to_stop_it(monkeypatch: pytest.MonkeyPatch) -> None:
     m = make(FakeHost(run=None))
     bot = Game()
     monkeypatch.setattr(messages, "config", lambda: dict(messages.DEFAULTS, pm_wait=True, pm_wait_minutes=30))
     monkeypatch.setattr(messages, "GAP", 0.0)
-    monkeypatch.setattr(m, "idle_bot", lambda: bot)
+    monkeypatch.setattr(m, "idle_bot", idle_returning(bot))
     begun, ended = threading.Event(), threading.Event()
     seen: dict[str, Any] = {}
 
@@ -107,11 +128,82 @@ def test_a_wait_with_no_run_leaves_the_messenger_free_to_answer_and_to_stop_it(m
     assert m.busy is None
 
 
+def test_a_wait_with_no_run_has_its_own_connection_and_closes_it(monkeypatch: pytest.MonkeyPatch, wait_links: list[FakeLink]) -> None:
+    m = make(FakeHost(run=None))
+    monkeypatch.setattr(messages, "config", lambda: dict(messages.DEFAULTS, pm_wait=True))
+    monkeypatch.setattr(messages, "GAP", 0.0)
+    got: dict[str, Any] = {}
+
+    def idle(link: Any = None) -> Game:
+        got["link"] = link
+        return Game()
+    monkeypatch.setattr(m, "idle_bot", idle)
+    inside = threading.Event()
+    seen: dict[str, Any] = {}
+
+    def wait_out(b: Any, minutes: int, who: str, tell: Any) -> None:
+        seen["open_during"] = not wait_links[0].closed
+        inside.set()
+        b.stop_event.wait(3)
+    monkeypatch.setattr(logout, "wait_out", wait_out)
+    m.command(5, "Bob", "wait", "5")
+    assert inside.wait(3)
+    assert len(wait_links) == 1 and got["link"] is wait_links[0] and got["link"] is not m.fake
+    assert seen["open_during"] is True
+    m.command(5, "Bob", "stop", "")
+    for thread in threading.enumerate():
+        if thread.name.startswith("unclefarmer-pm-wait"):
+            thread.join(3)
+    assert wait_links[0].closed and not m.fake.closed        # the wait's own one is closed, the messenger's is not
+
+
+def test_a_wait_that_fails_closes_its_connection(monkeypatch: pytest.MonkeyPatch, wait_links: list[FakeLink],
+                                                 allow_ignored_failures: None) -> None:
+    m = make(FakeHost(run=None))
+    monkeypatch.setattr(messages, "config", lambda: dict(messages.DEFAULTS, pm_wait=True))
+    monkeypatch.setattr(messages, "GAP", 0.0)
+    monkeypatch.setattr(m, "idle_bot", idle_returning(Game()))
+
+    def wait_out(b: Any, minutes: int, who: str, tell: Any) -> None:
+        raise RuntimeError("the menu changed")
+    monkeypatch.setattr(logout, "wait_out", wait_out)
+    m.command(5, "Bob", "wait", "5")
+    for thread in threading.enumerate():
+        if thread.name.startswith("unclefarmer-pm-wait"):
+            thread.join(3)
+    assert len(wait_links) == 1 and wait_links[0].closed and m.busy is None
+
+
+def test_a_wait_that_does_not_begin_closes_its_connection(monkeypatch: pytest.MonkeyPatch, wait_links: list[FakeLink]) -> None:
+    m = make(FakeHost(run=None))
+    monkeypatch.setattr(messages, "config", lambda: dict(messages.DEFAULTS, pm_wait=True))
+    monkeypatch.setattr(m, "idle_bot", idle_returning(None))                 # not logged in
+    assert m.cmd_wait(5, "Bob", "5") == "Not logged in."
+    assert len(wait_links) == 1 and wait_links[0].closed and m.busy is None
+
+    def broken(link: Any = None) -> Game:
+        raise AgentError("closed")
+    monkeypatch.setattr(m, "idle_bot", broken)                                  # the game went while it was read
+    with pytest.raises(AgentError):
+        m.cmd_wait(5, "Bob", "5")
+    assert len(wait_links) == 2 and wait_links[1].closed and m.busy is None
+
+
+def test_a_wait_in_a_game_that_cannot_be_reached_says_not_logged_in(monkeypatch: pytest.MonkeyPatch) -> None:
+    m = make(FakeHost(run=None))
+    monkeypatch.setattr(messages, "config", lambda: dict(messages.DEFAULTS, pm_wait=True))
+
+    def gone(pid: int | None = None, **_k: Any) -> FakeLink:
+        raise AgentError("no_game")
+    monkeypatch.setattr(messages, "AgentLink", gone)
+    assert m.cmd_wait(5, "Bob", "5") == "Not logged in." and m.busy is None
+
+
 def test_closing_uncle_farmer_ends_a_wait_the_messenger_holds(monkeypatch: pytest.MonkeyPatch) -> None:
     m = make(FakeHost(run=None))
     bot = Game()
     monkeypatch.setattr(messages, "config", lambda: dict(messages.DEFAULTS, pm_wait=True))
-    monkeypatch.setattr(m, "idle_bot", lambda: bot)
+    monkeypatch.setattr(m, "idle_bot", idle_returning(bot))
     ended = threading.Event()
 
     def wait_out(b: Any, minutes: int, who: str, tell: Any) -> None:
@@ -127,7 +219,7 @@ def test_closing_uncle_farmer_ends_a_wait_the_messenger_holds(monkeypatch: pytes
 def test_a_wait_that_fails_leaves_the_messenger_free_again(monkeypatch: pytest.MonkeyPatch, allow_ignored_failures: None) -> None:
     m = make(FakeHost(run=None))
     monkeypatch.setattr(messages, "config", lambda: dict(messages.DEFAULTS, pm_wait=True))
-    monkeypatch.setattr(m, "idle_bot", lambda: Game())
+    monkeypatch.setattr(m, "idle_bot", idle_returning(Game()))
     monkeypatch.setattr(messages, "GAP", 0.0)
     gone = threading.Event()
 
@@ -194,7 +286,7 @@ def test_quit_game_does_not_wait_for_ever_for_a_run_that_does_not_end(monkeypatc
 def test_a_wait_that_ends_leaves_another_action_s_busy_mark_alone(monkeypatch: pytest.MonkeyPatch) -> None:
     m = make(FakeHost(run=None))
     monkeypatch.setattr(messages, "config", lambda: dict(messages.DEFAULTS, pm_wait=True))
-    monkeypatch.setattr(m, "idle_bot", lambda: Game())
+    monkeypatch.setattr(m, "idle_bot", idle_returning(Game()))
     monkeypatch.setattr(messages, "GAP", 0.0)
     other: tuple[str, float | None, Run | None] = ("pause", None, None)
     go = threading.Event()

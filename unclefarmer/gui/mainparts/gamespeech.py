@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import os
 import threading
+import time
 from typing import Any
 
 import wx
@@ -33,6 +34,7 @@ from .base import FrameParts, foreground_pid, tell_done, tell_failed
 
 FOLLOW_EVERY = 250          # ms between looks at the window in front
 FRONT = "front"
+GIVE_UP_FOR = 60.0        # seconds a game that never answered is left alone before it is asked again
 
 
 class GameSpeechMixin(FrameParts):
@@ -40,6 +42,7 @@ class GameSpeechMixin(FrameParts):
     speech_profiles: dict[str, tuple[float, str]]   # profile -> (its file's time, its own choice)
     front_said: dict[int, str]                # pid -> "on"/"off", what follow_front last told it
     always_muted: set[int]                    # games this window silenced for "always" (and the player didn't touch since)
+    speech_pause: dict[int, float]            # pid -> when a game that never answered is asked again
     speech_owed: set[int]                     # games to tell "on" that didn't take it yet (asked again at each look)
     front_busy: set[int]
     speech_checked: set[int]                  # games already looked at once for a speech left off by an earlier window
@@ -60,6 +63,8 @@ class GameSpeechMixin(FrameParts):
             self.always_muted = set()
         if getattr(self, "speech_owed", None) is None:
             self.speech_owed = set()
+        if getattr(self, "speech_pause", None) is None:
+            self.speech_pause = {}
         if getattr(self, "speech_checked", None) is None:
             self.speech_checked, self.speech_checking = set(), set()
 
@@ -75,6 +80,24 @@ class GameSpeechMixin(FrameParts):
             if kept is not None:
                 for pid in [p for p in kept if p not in alive]:
                     kept.pop(pid, None)
+        paused: dict[int, float] | None = getattr(self, "speech_pause", None)
+        if paused is not None:
+            for pid in [p for p in paused if p not in alive]:
+                paused.pop(pid, None)
+        failures: dict[tuple[str, int], int] | None = self.__dict__.get("tell_failures")
+        if failures is not None:            # a new game with the number of a closed one starts with a clean count
+            for key in [k for k in failures if k[1] not in alive]:
+                failures.pop(key, None)
+
+    def speech_paused(self, pid: int) -> bool:
+        """A game that never answered is left alone for GIVE_UP_FOR seconds, then asked again."""
+        until = self.speech_pause.get(pid)
+        if until is None:
+            return False
+        if time.monotonic() >= until:
+            self.speech_pause.pop(pid, None)
+            return False
+        return True
 
     def speech_mode_of(self, profile: str | None) -> str:
         """The game speech mode for this character (the app's when no character is logged in)."""
@@ -109,7 +132,7 @@ class GameSpeechMixin(FrameParts):
         running: dict[int, Any] = getattr(self, "runs", None) or {}
         owed = self.speech_owed
         for pid, mode in modes.items():
-            if mode == "always" and pid not in self.silenced:
+            if mode == "always" and pid not in self.silenced and not self.speech_paused(pid):
                 self.silenced.add(pid)      # once per game (an older agent can't, and isn't asked again; a game that
                                             # fails to take it is forgotten again: _speech_failed)
                 self.always_muted.add(pid)
@@ -121,7 +144,7 @@ class GameSpeechMixin(FrameParts):
                     todo.append((pid, "on"))
             if mode != FRONT and before.get(pid) == FRONT and said.pop(pid, None) == "off" and mode != "always":
                 todo.append((pid, "on"))
-            if pid in owed:                 # one that didn't take "talk again" before: asked again, unless it no longer applies
+            if pid in owed and not self.speech_paused(pid):   # one that didn't take "talk again" before: asked again, unless it no longer applies
                 owed.discard(pid)
                 if mode not in ("always", FRONT) and not any(p == pid for p, _w in todo) and (
                         mode != "running" or pid not in running):
@@ -195,36 +218,44 @@ class GameSpeechMixin(FrameParts):
             if following and getattr(self, "speech_closing", False):
                 wx.CallAfter(self._front_told, pid, want, False)
                 continue                    # closing: speech_back gives every game its speech back
-            told = self._send_speech(pid, want)
+            answer = self._ask_speech(pid, want)
+            told = answer == "took"
             if following:
                 wx.CallAfter(self._front_told, pid, want, told)
             elif told:
                 tell_done(self, "speech", pid)
             else:
-                wx.CallAfter(self._speech_failed, pid, want)
+                wx.CallAfter(self._speech_failed, pid, want, answer == "loading")
 
     def _send_speech(self, pid: int, want: str) -> bool:
         """Tell one game; True once it took it (an older agent, which can't, counts: left alone). False
-        when it didn't answer, or answers "unknown": its sound engine isn't loaded yet, so nothing was
-        changed (the game is asked again at the next look)."""
+        when it didn't answer, or its sound engine isn't loaded yet (the game is asked again)."""
+        return self._ask_speech(pid, want) == "took"
+
+    def _ask_speech(self, pid: int, want: str) -> str:
+        """"took" (an older agent, which can't, counts: left alone), "loading" (the agent answers
+        "unknown": its sound engine isn't loaded yet, so nothing was changed) or "failed" (no answer)."""
         try:
             with AgentLink(pid=pid, timeout=3) as a:
                 now = a.send("speech")
                 if now == "unknown":
-                    return False
+                    return "loading"
                 if now in ("on", "off"):
-                    return a.send("speech " + want) == want
-            return True
+                    return "took" if a.send("speech " + want) == want else "failed"
+            return "took"
         except (AgentError, OSError):
-            return False
+            return "failed"
 
-    def _speech_failed(self, pid: int, want: str) -> None:
+    def _speech_failed(self, pid: int, want: str, loading: bool = False) -> None:
         """A game didn't take what keep_silent told it (on the interface's thread): the notes made
         before the telling are undone, so the next look tells it again - unless the player chose by hand
-        since (speech_chosen), which these notes don't hold any more."""
+        since (speech_chosen), which these notes don't hold any more. A game whose sound is only not loaded
+        yet is not counted; one that failed TELL_TRIES times in a row is left alone for GIVE_UP_FOR seconds
+        (notes undone, so it is asked again after that)."""
         self.speech_state()
-        if not tell_failed(self, "speech", pid):
-            return                          # told a few times already: a game that never answers is left alone
+        if not loading and not tell_failed(self, "speech", pid):
+            self.speech_pause[pid] = time.monotonic() + GIVE_UP_FOR
+            tell_done(self, "speech", pid)
         if want == "off":
             if pid in self.always_muted:
                 self.always_muted.discard(pid)

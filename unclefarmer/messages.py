@@ -837,17 +837,37 @@ class Messenger(threading.Thread):
         if going_on:
             self.chore(job, None, to, name, ends=self.clock.time() + minutes * 60)
             return _("Got it: logging out for {n} minutes, then back to farming.", n=minutes)
-        bot = self.idle_bot()
-        if bot is None:
+        # its own connection: this thread's one is held up to a second at a time by the message read, and
+        # every read or key of the log-out and log-in would wait for it
+        try:
+            own = AgentLink(pid=self.pid)
+        except (AgentError, OSError):
             return _("Not logged in.")
-        stop = self.wait_stop = threading.Event()
-        bot.stop_event = stop                # Uncle Farmer closing, or a "stop" message, ends the wait
-        if self.halt.is_set():
-            stop.set()
-        self.send(to, name, _("Got it: logging out for {n} minutes, then back in.", n=minutes), first=True)
-        self.flush_now()
-        mine = self.busy = ("wait", self.clock.time() + minutes * 60, None)
+        handed = False                       # the wait's thread closes it once it has it
+        mine: tuple[str, float | None, Any] | None = None
+        try:
+            bot = self.idle_bot(own)
+            if bot is None:
+                return _("Not logged in.")
+            stop = self.wait_stop = threading.Event()
+            bot.stop_event = stop                # Uncle Farmer closing, or a "stop" message, ends the wait
+            if self.halt.is_set():
+                stop.set()
+            self.send(to, name, _("Got it: logging out for {n} minutes, then back in.", n=minutes), first=True)
+            self.flush_now()
+            mine = self.busy = ("wait", self.clock.time() + minutes * 60, None)
+            self.start_wait(job, bot, own, mine)
+            handed = True
+        finally:
+            if not handed:
+                own.close()
+                if mine is not None and self.busy is mine:
+                    self.busy = None
+        return None
 
+    def start_wait(self, job: Callable[[Bot], object], bot: Bot, own: OpenLink,
+                   mine: tuple[str, float | None, Any]) -> None:
+        """Run a wait on its own thread, which closes its connection however the wait ends."""
         def work() -> None:
             # its own thread: this one goes on reading messages, so "Busy" and "stop" are answered
             try:
@@ -858,10 +878,10 @@ class Messenger(threading.Thread):
                 carry_on(e, "a private wait")
                 applog.crash("pm wait %s" % self.pid)
             finally:
+                own.close()
                 if self.busy is mine:          # (a run that began meanwhile freed it, and may have its own action under way)
                     self.busy = None
         threading.Thread(target=work, daemon=True, name="unclefarmer-pm-wait-%d" % self.pid).start()
-        return None
 
     idle_bot_ref: Bot | None = None
     wait_stop: threading.Event | None = None   # ends a wait this thread started while no run was going
@@ -892,8 +912,8 @@ class Messenger(threading.Thread):
         job(bot)
         return None
 
-    def idle_bot(self) -> Bot | None:
-        """A bot on this messenger's own connection, for chores while no run is going."""
+    def idle_bot(self, link: OpenLink | None = None) -> Bot | None:
+        """A bot on this messenger's own connection (or on the given one), for chores while no run is going."""
         s = self.snap()
         if not s:
             return None
@@ -908,7 +928,7 @@ class Messenger(threading.Thread):
         if not key or not settings.is_profile_of(here, key):
             key = here                  # the list's key named another character (or none)
         profile = settings.load_profile(key)
-        b = Bot(self.agent(), profile, self.bot_log, threading.Event(),
+        b = Bot(link or self.agent(), profile, self.bot_log, threading.Event(),
                 clock=self.clock)
         b.character, b.profile_key = name, key
         b.trusted = self.trusted()

@@ -598,3 +598,78 @@ def test_a_game_that_did_not_answer_a_switch_is_told_again(monkeypatch: pytest.M
     assert len(sent) == 1 and getattr(w, notes) == {5: False}
     getattr(results.ResultsMixin, keep)(cast(Any, w))
     assert len(sent) == 1
+
+
+# ---------------------------------------------------------------- giving up, and a pid that comes round again
+def test_a_game_whose_sound_loads_late_is_silenced_however_long_it_takes() -> None:
+    from unclefarmer.gui.mainparts.base import TELL_TRIES
+    own("Bob", "always")
+    f = Window([(2, "Bob")])
+    Link.answers = {2: "unknown"}
+    for _ in range(TELL_TRIES * 3):
+        f.keep_silent()                                    # far more looks than the tries a silent game gets
+        assert f.silenced == set() and f.always_muted == set()
+    Link.answers = {}                                      # the sound loaded at last
+    f.keep_silent()
+    assert Link.sent == [(2, "speech off")] and f.silenced == {2}
+
+
+def test_a_game_that_never_answers_is_asked_again_after_a_pause(monkeypatch: pytest.MonkeyPatch) -> None:
+    from unclefarmer.gui.mainparts.base import TELL_TRIES
+    own("Bob", "always")
+    f = Window([(2, "Bob")])
+    now = [1000.0]
+    monkeypatch.setattr(gamespeech.time, "monotonic", lambda: now[0])
+    Sick.down = {2}
+    monkeypatch.setattr(gamespeech, "AgentLink", Sick)
+    for _ in range(TELL_TRIES + 3):
+        f.keep_silent()
+    assert f.silenced == set() and f.always_muted == set()           # giving up undid the notes
+    Sick.down = set()
+    f.keep_silent()
+    assert Link.sent == []                                            # still resting
+    now[0] += gamespeech.GIVE_UP_FOR + 1
+    f.keep_silent()
+    assert Link.sent == [(2, "speech off")] and f.silenced == {2}
+
+
+def test_a_game_that_never_took_talk_again_is_asked_again_after_a_pause(monkeypatch: pytest.MonkeyPatch) -> None:
+    from unclefarmer.gui.mainparts.base import TELL_TRIES
+    own("Bob", "always")
+    f = Window([(2, "Bob")])
+    f.keep_silent()
+    own("Bob", "never")
+    now = [1000.0]
+    monkeypatch.setattr(gamespeech.time, "monotonic", lambda: now[0])
+    Sick.down = {2}
+    monkeypatch.setattr(gamespeech, "AgentLink", Sick)
+    Link.sent = []
+    for _ in range(TELL_TRIES + 3):
+        f.keep_silent()
+    Sick.down = set()
+    f.keep_silent()
+    assert Link.sent == []
+    now[0] += gamespeech.GIVE_UP_FOR + 1
+    f.keep_silent()
+    assert Link.sent == [(2, "speech on")]
+
+
+def test_a_new_game_with_the_pid_of_a_game_that_failed_is_told_from_a_clean_count(monkeypatch: pytest.MonkeyPatch) -> None:
+    from unclefarmer.gui.mainparts.base import TELL_TRIES, tell_failed
+    f = Window([(2, "Bob")])
+    for _ in range(TELL_TRIES - 1):
+        tell_failed(f, "voice", 2)
+        tell_failed(f, "keys", 2)
+        tell_failed(f, "speech", 2)
+    tell_failed(f, "voice", 7)
+    f.forget_games({7})                                               # game 2 closed
+    assert list(f.__dict__["tell_failures"]) == [("voice", 7)]
+    assert tell_failed(f, "voice", 2) and tell_failed(f, "keys", 2) and tell_failed(f, "speech", 2)
+
+
+def test_forgetting_a_closed_game_forgets_its_pause() -> None:
+    f = Window([(2, "Bob")])
+    f.speech_state()
+    f.speech_pause.update({2: 5e9, 3: 5e9})                           # type: ignore[attr-defined]
+    f.forget_games({3})
+    assert f.speech_pause == {3: 5e9}                                 # type: ignore[attr-defined]
