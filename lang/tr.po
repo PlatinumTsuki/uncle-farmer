@@ -6072,11 +6072,11 @@ msgstr "Güncelleme hazırlanıyor: Uncle Farmer birazdan kendiliğinden kapanac
 msgid ""
 "The update reinstalls Uncle Farmer's agent, which the open games have loaded, so every Mist World window must close first.\n"
 "\n"
-"Press OK to close them ({n} open) and update. Start Mist World again after the update."
+"Press OK to close them ({n} open) and update. A window that does not close by itself within {s} seconds, or that cannot be asked to close, is ended, so save what you need first. Start Mist World again after the update."
 msgstr ""
-"Güncelleme, açık oyunların yüklediği Uncle Farmer ajanını yeniden yükler; bu yüzden önce tüm Mist World pencereleri kapanmalı.\n"
-"\n"
-"Onları ({n} açık) kapatıp güncellemek için Tamam'a bas. Güncellemeden sonra Mist World'ü yeniden başlat."
+
+msgid "The update to {v} can't run: {why}"
+msgstr ""
 
 msgid ""
 "The update to {v} didn't finish: {why}\n"
@@ -6381,6 +6381,11 @@ msgid ""
 "Uncle Farmer character settings and profiles (*.unclefarmer-profile.json;*.json)|*.unclefarmer-profile.json;*.json|"
 msgstr ""
 "Uncle Farmer karakter ayarları ve profilleri (*.unclefarmer-profile.json;*.json)|*.unclefarmer-profile.json;*.json|"
+
+msgid ""
+"Uncle Farmer could not restart by itself after an update: {why}\n"
+"The details are in {log}."
+msgstr ""
 
 msgid ""
 "Uncle Farmer couldn't start: {error}\n"
@@ -13007,6 +13012,15 @@ msgstr "{w} x {h} kare, {n} çıkış."
 
 #~ msgid "The character hasn't learned {skill}."
 #~ msgstr "Karakter {skill} becerisini öğrenmemiş."
+
+#~ msgid ""
+#~ "The update reinstalls Uncle Farmer's agent, which the open games have loaded, so every Mist World window must close first.\n"
+#~ "\n"
+#~ "Press OK to close them ({n} open) and update. Start Mist World again after the update."
+#~ msgstr ""
+#~ "Güncelleme, açık oyunların yüklediği Uncle Farmer ajanını yeniden yükler; bu yüzden önce tüm Mist World pencereleri kapanmalı.\n"
+#~ "\n"
+#~ "Onları ({n} açık) kapatıp güncellemek için Tamam'a bas. Güncellemeden sonra Mist World'ü yeniden başlat."
 
 #~ msgid "Time used: {used}, {kills} kills, {deaths} deaths"
 #~ msgstr "Geçen süre: {used}, {kills} öldürme, {deaths} ölüm"

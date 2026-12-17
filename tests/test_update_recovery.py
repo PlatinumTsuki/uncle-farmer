@@ -653,6 +653,8 @@ def test_the_app_hands_an_unfinished_update_to_the_bootstrap(
     from unclefarmer import __main__ as entry
     app, _ = trees
     (app / recovery.BOOTSTRAP).write_bytes(b"bootstrap " + updater.BOOTSTRAP_MARKER)
+    (app / recovery.HERE / "runtime").mkdir(parents=True)
+    (app / recovery.HERE / "runtime" / recovery.PAYLOAD).write_bytes(b"rescue copy")     # what bootstrap.exe runs
     recovery.begin(str(app), "0.4.0", "0.5.0", "DOWNLOADING")        # an interrupted, unfinished update
     launched: list[list[str]] = []
     def popen(args: list[str], **kwargs: object) -> None:

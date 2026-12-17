@@ -701,6 +701,8 @@ def hand_off(app: Path, entry: dict[str, list[Any]], recovered: bool = False) ->
 
 def test_a_current_bootstrap_is_handed_the_relaunch(app: Path, entry: dict[str, list[Any]]) -> None:
     (app / recovery.BOOTSTRAP).write_bytes(b"MZ..." + updater.BOOTSTRAP_MARKER + b"...")
+    (app / recovery.HERE / "runtime").mkdir(parents=True)
+    (app / recovery.HERE / "runtime" / recovery.PAYLOAD).write_bytes(b"rescue copy")     # what bootstrap.exe runs
     assert hand_off(app, entry) == 0
     assert entry["launched"] == [[str(app / recovery.BOOTSTRAP), "--relaunch", str(os.getpid())]]
 

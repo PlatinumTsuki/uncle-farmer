@@ -70,8 +70,8 @@ def main() -> None:
     recovered = "--recovered" in sys.argv       # bootstrap.exe has just run the recovery
     if recovered:
         sys.argv.remove("--recovered")
-    if paths.frozen() and _unfinished_update(paths.APP):
-        _hand_to_bootstrap(paths.APP, recovered)
+    if paths.frozen():
+        _check_updates_state(recovered)
     if "--self-test" in sys.argv:
         from . import selftest
         i = sys.argv.index("--self-test")
@@ -106,6 +106,17 @@ def _unfinished_update(app: str) -> bool:
     return transaction is not None and transaction["state"] not in recovery.TERMINAL
 
 
+def _check_updates_state(recovered: bool) -> None:
+    """Before anything else starts: never beside another process's update, and an interrupted one goes
+    to bootstrap.exe first."""
+    from . import paths, updater
+    if updater.update_running():
+        _say_and_exit("An update of Uncle Farmer is being downloaded or installed right now. Wait until it has "
+                      "finished, then start Uncle Farmer again.")
+    if _unfinished_update(paths.APP):
+        _hand_to_bootstrap(paths.APP, recovered)
+
+
 def _hand_to_bootstrap(app: str, recovered: bool) -> None:
     """Let bootstrap.exe recover the update and start this app again; this copy ends. Never twice
     in a row: when bootstrap.exe has just recovered and the update is still unfinished, say so."""
@@ -115,6 +126,13 @@ def _hand_to_bootstrap(app: str, recovered: bool) -> None:
     bootstrap = os.path.join(app, recovery.BOOTSTRAP)
     # Only a current bootstrap (its protocol marker) speaks --relaunch: an older one would take it
     # for an app argument and start this app again, which hands back again, in a loop.
+    runtime = os.path.join(app, recovery.HERE, "runtime", recovery.PAYLOAD)
+    if not recovered and updater.is_bootstrap(bootstrap) and not os.path.isfile(runtime):
+        # bootstrap.exe would run this rescue copy, fail without a word and start nothing
+        _say_and_exit("An update of Uncle Farmer was interrupted, and the recovery copy it needs "
+                      "(.recovery\\runtime\\UncleFarmer.exe) is missing, so it cannot be finished here. Your "
+                      "files and the backups are kept in the .recovery folder: do not delete it, and send its "
+                      "files to the developer.")
     if not recovered and updater.is_bootstrap(bootstrap):
         try:
             subprocess.Popen([bootstrap, "--relaunch", str(os.getpid())], cwd=app, close_fds=True,
@@ -125,6 +143,12 @@ def _hand_to_bootstrap(app: str, recovered: bool) -> None:
     text = ("An update of Uncle Farmer was interrupted and could not be finished. Your files and the "
             "backups are kept in the .recovery folder; start bootstrap.exe in the Uncle Farmer folder to "
             "try again, and send the files in .recovery to the developer if it keeps failing.")
+    _say_and_exit(text)
+
+
+def _say_and_exit(text: str) -> None:
+    """The language is not loaded yet, and the window does not exist: a message box, which a screen
+    reader reads, then the end of this copy."""
     try:
         import ctypes
         ctypes.windll.user32.MessageBoxW(None, text, "Uncle Farmer", 0x10)     # MB_ICONERROR

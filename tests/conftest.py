@@ -186,6 +186,18 @@ def silent(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def no_message_boxes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test opens a Windows message box: the update code shows one where nothing else can speak
+    (a copier whose rollback failed, the app that finds an update it cannot recover). A test of those
+    puts its own stand-in in place (its monkeypatch runs after this one)."""
+    if os.name == "nt":
+        import ctypes
+        def no_box(*args: object) -> int:
+            return 0
+        monkeypatch.setattr(ctypes.windll.user32, "MessageBoxW", no_box)
+
+
+@pytest.fixture(autouse=True)
 def user_dirs(_user_base: str, monkeypatch: pytest.MonkeyPatch) -> None:
     """Every folder the app writes to, inside this test's own temp folder.
 

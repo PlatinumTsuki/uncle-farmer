@@ -340,11 +340,24 @@ def _digest(asset: dict[str, Any]) -> str:
     return found.group(1).lower()
 
 
+DOWNLOAD_HOSTS = ("github.com", "api.github.com")     # where an asset's own link may point
+
+
+def _download_url(url: object) -> str:
+    """The asset's link as GitHub's answer gives it, once it is known to be an https link to GitHub
+    (which then redirects to its file storage). Any other scheme (file:, ftp:) or host is an
+    UpdateError: an answer is never trusted to send this app to read a local file or another site."""
+    parts = urllib.parse.urlparse(url) if isinstance(url, str) else None
+    if parts is None or parts.scheme != "https" or (parts.hostname or "").lower() not in DOWNLOAD_HOSTS:
+        raise UpdateError("GitHub gave an unexpected download address")
+    return cast(str, url)
+
+
 def _release(rel: dict[str, Any], version: str, asset: dict[str, Any]) -> Release:
     return {"version": version, "tag": rel.get("tag_name"),
             "notes": (rel.get("body") or "").strip(), "asset": asset["name"], "size": asset.get("size", 0),
             # with a token the API's own asset link (a private repository has no public one)
-            "url": asset["url"] if _token() else asset["browser_download_url"],
+            "url": _download_url(asset.get("url") if _token() else asset.get("browser_download_url")),
             "sha256": _digest(asset)}
 
 
@@ -808,13 +821,15 @@ def clean(wait: float = 0.0) -> bool:
 
 
 # ---------------------------------------------------------------------------------------- download
-def ensure_recovery_runtime(app: str, source: str) -> None:
-    """Publish once, before any journal or install mutation; never update this rescue copy in place."""
+def ensure_recovery_runtime(app: str, source: str, *, renew: bool = True) -> None:
+    """Publish once, before any journal or install mutation; never update this rescue copy in place.
+    renew: a copy that no longer matches its manifest is built again from `source`; the copier, whose
+    source is the staged and not yet trusted version, passes False and refuses instead."""
     with recovery.locked(app):
-        _ensure_recovery_runtime_locked(app, source)
+        _ensure_recovery_runtime_locked(app, source, renew)
 
 
-def _ensure_recovery_runtime_locked(app: str, source: str) -> None:
+def _ensure_recovery_runtime_locked(app: str, source: str, renew: bool = True) -> None:
     recovery.ntfs(app)
     root = os.path.join(app, recovery.HERE)
     recovery.safe(root, app)
@@ -829,13 +844,19 @@ def _ensure_recovery_runtime_locked(app: str, source: str) -> None:
         recovery.atomic(armed, {"protocol": 1}, envelope=False)
     if os.path.isdir(runtime) and _legacy_runtime(runtime):
         _retire_runtime(app, root, runtime, manifest)
+    damaged, retired = False, ""
     if os.path.isdir(runtime):
-        with open(manifest, encoding="utf-8") as stream:
-            expected = json.load(stream)
-        if recovery.fingerprint(runtime) != expected:
+        if _runtime_intact(runtime, manifest):
+            arm()
+            return
+        # Altered, half deleted (an antivirus quarantine) or without its manifest: a rescue copy that
+        # can't be trusted is built again from this known-working copy, never left to block every
+        # update. The damaged one stays until the new one is complete (see below).
+        if not renew:
             raise UpdateError("the independent recovery runtime failed verification")
-        arm()
-        return
+        _refuse_renewal_during_update(app)
+        recovery.fingerprint(runtime)       # reject nested reparse points before moving or removing it
+        damaged = True
     for name in os.listdir(root):
         if name.startswith("runtime-preparing-"):
             abandoned = os.path.join(root, name)
@@ -856,10 +877,64 @@ def _ensure_recovery_runtime_locked(app: str, source: str) -> None:
             _copy_entry(os.path.join(source, name), os.path.join(temporary, name), log, deadline)
     _verify_release(temporary, bootstrap=False)
     recovery.durable_tree(temporary)
+    if damaged:
+        retired = os.path.join(root, "runtime-preparing-retired-%s" % secrets.token_hex(8))
+        recovery.safe(retired, app)
+        recovery.rename(runtime, retired)   # a killed removal leaves only a private "preparing" leftover
+        log("the damaged recovery runtime was renewed")
     json.save(manifest, recovery.fingerprint(temporary))
     recovery.flush(manifest)
     recovery.rename(temporary, runtime)
     arm()
+    if damaged:
+        recovery.remove_private_tree(retired, app)
+
+
+def preflight(rel: Release) -> None:
+    """Say, before the player is asked to close the games, what would stop the download or the
+    rescue copy that comes first: a volume that is not NTFS, a recovery folder under a link, an
+    interrupted update still to recover, another update under way, too little room. UpdateError
+    names it; nothing is written but the (empty) .recovery folder the lock needs."""
+    app = paths.APP
+    try:
+        recovery.ntfs(app)
+        recovery.safe(os.path.join(app, recovery.HERE), app)
+        with recovery.locked(app):
+            current = recovery.load(app)
+            runtime = os.path.join(app, recovery.HERE, "runtime")
+            needed = int(rel.get("size") or 0) + SPACE_MARGIN
+            if not os.path.isdir(runtime):         # the rescue copy comes first: a whole copy of this one
+                files = _verify_release(app, bootstrap=False)
+                _refuse_read_only(app)
+                needed += sum(size for name, size in files.items() if name.split(os.sep)[0].casefold() not in NEVER)
+    except recovery.RecoveryError as error:
+        raise UpdateError(str(error)) from error
+    if current and current["state"] not in recovery.TERMINAL and (
+            current["state"] not in recovery.EARLY or current["owner"] != os.getpid()
+            and recovery.owner_alive(current["owner"], current["owner_stamp"])):
+        raise UpdateError("an unfinished update must be recovered first: close Uncle Farmer and start it again")
+    holder = busy(UPDATE)
+    if holder and holder["pid"] != os.getpid():
+        raise UpdateError("another update is under way (%s, process %d)" % (holder["what"], holder["pid"]))
+    if shutil.disk_usage(app).free < needed:
+        raise UpdateError("not enough free space for the update (%d MB needed)" % (needed // 2 ** 20))
+
+
+def _runtime_intact(runtime: str, manifest: str) -> bool:
+    """The rescue copy is what its manifest says. A missing or unreadable manifest is not intact;
+    a copy that can't be read (a file in use) raises its OSError instead: that is not damage."""
+    try:
+        with open(manifest, encoding="utf-8") as stream:
+            expected = json.load(stream)
+    except (FileNotFoundError, ValueError):
+        return False
+    return recovery.fingerprint(runtime) == expected
+
+
+def _refuse_renewal_during_update(app: str) -> None:
+    current = recovery.load(app)
+    if current and current["state"] not in recovery.TERMINAL and current["entries"]:
+        raise UpdateError("an unfinished update must be recovered before the recovery runtime is renewed")
 
 
 def _legacy_runtime(runtime: str) -> bool:
@@ -870,9 +945,7 @@ def _legacy_runtime(runtime: str) -> bool:
 
 def _retire_runtime(app: str, root: str, runtime: str, manifest: str) -> None:
     """Replace a legacy rescue copy, only while no started replacement could still need it."""
-    current = recovery.load(app)
-    if current and current["state"] not in recovery.TERMINAL and current["entries"]:
-        raise UpdateError("an unfinished update must be recovered before the recovery runtime is renewed")
+    _refuse_renewal_during_update(app)
     retired = os.path.join(root, "runtime-preparing-retired-%s" % secrets.token_hex(8))
     recovery.safe(retired, app)
     recovery.fingerprint(runtime)       # reject nested reparse points before moving or removing it
@@ -899,6 +972,31 @@ def _early_transaction(phase: str, version: str = "") -> Generator[None]:
         with recovery.locked(paths.APP):
             recovery.save(paths.APP, record, "ROLLED_BACK", "early-operation-failed")
         raise
+    # Done: nothing of the installation was touched, and what the step left in update/ is the player's
+    # to apply or drop. An open record would make a player who only declines the update (or closes the
+    # app) look like an interrupted one: a false alarm at the next start, a staging folder that clean()
+    # keeps, and a second offer refused for its other version.
+    _end_early(record)
+
+
+EARLY_END_SECONDS = 3.0     # how long a finished download or unpack waits for the recovery lock
+
+
+def _end_early(record: dict[str, Any]) -> None:
+    """Close the journal of a step that succeeded. Another process holding the recovery lock for a
+    moment (a start's recovery, a second copy) must not fail a download that is done: after
+    EARLY_END_SECONDS the journal is left open, as it was before this step closed it, and logged."""
+    deadline = time.monotonic() + EARLY_END_SECONDS
+    while True:
+        try:
+            with recovery.locked(paths.APP):
+                recovery.save(paths.APP, record, "ROLLED_BACK", "early-operation-done")
+            return
+        except (recovery.RecoveryError, OSError) as error:
+            if time.monotonic() >= deadline:
+                log("the early update journal stays open: %s" % error, "WARNING")
+                return
+            time.sleep(0.1)
 
 
 def download(rel: Release, progress: Callable[[int, int], object] | None = None) -> str:
@@ -1597,6 +1695,17 @@ def _report_result(app: str, result: UpdateResult) -> None:
         applog.update("FAILED to write update result\n" + traceback.format_exc(), "ERROR", logs=os.path.join(app, "logs"))
 
 
+def _alert(text: str) -> None:
+    """A message box, which a screen reader reads: the one way left to speak once the window is gone.
+    Never an error of its own."""
+    try:
+        # MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST: this process has no window of its own, and the
+        # box must not open behind the one the player is looking at
+        ctypes.windll.user32.MessageBoxW(None, text, "Uncle Farmer", 0x10 | 0x10000 | 0x40000)
+    except (AttributeError, OSError):
+        pass
+
+
 def _restart(app: str) -> str | None:
     """Start the app again once this process has ended: through bootstrap.exe --relaunch (it waits
     for this process, recovers if needed, starts UncleFarmer.exe and exits), else directly."""
@@ -1642,6 +1751,10 @@ def _finish_copier(app: str, pid: int | None, result: UpdateResult, *, safe_rest
     if not safe_restart:
         applog.update("FAILED rollback: automatic restart withheld; use the retained backup named in the update result",
                        "ERROR", logs=os.path.join(app, "logs"))
+        _alert("The update failed and the previous version could not be fully restored, so Uncle Farmer "
+               "does not start by itself. Your files and the backups are kept in the .recovery folder of the "
+               "Uncle Farmer folder: do not delete it. Press OK on this message, then start Uncle Farmer again to "
+               "try the recovery once more, and send the files in .recovery to the developer if it keeps failing.")
         return False
     try:
         if pid is not None and _alive(pid):
@@ -1716,7 +1829,7 @@ def run_apply(argv: list[str]) -> int:
         _wait_for_exit(pid)
         if _alive(pid):
             raise UpdateError("the old app is still running")
-        ensure_recovery_runtime(app, src)
+        ensure_recovery_runtime(app, src, renew=False)     # src is not yet known to boot: it never replaces a rescue copy
         apply(app, src, report)
         result["ok"] = True
     except Exception as error:
@@ -1728,6 +1841,51 @@ def run_apply(argv: list[str]) -> int:
         if app is not None:
             restart = _finish_copier(app, pid, result, safe_restart=safe_restart, launch=not by_bootstrap)
     return 0 if restart else RESTART_WITHHELD
+
+
+BOOTSTRAP_ERROR = re.compile(r"bootstrap-error-\d+-\d+\.txt")
+BOOTSTRAP_ERROR_MOST = 4096        # bytes read of one such note
+
+
+def take_bootstrap_errors(app: str | None = None) -> list[str]:
+    """What bootstrap.exe wrote when it could not recover or start the app, once: .recovery holds a
+    bootstrap-error-<pid>-<tick>.txt for each, and bootstrap.exe has no window and no voice of its
+    own. Each note is read (what it says is returned), logged, and removed. A note that is a link,
+    or that can't be read or removed, is left alone."""
+    app = app or paths.APP
+    root = os.path.join(app, recovery.HERE)
+    try:
+        names = sorted(n for n in os.listdir(root) if BOOTSTRAP_ERROR.fullmatch(n))
+    except OSError:
+        return []
+    found: list[str] = []
+    for name in names:
+        path = os.path.join(root, name)
+        try:
+            recovery.safe(path, app)
+            with open(path, encoding="utf-8", errors="replace") as stream:
+                text = " ".join(stream.read(BOOTSTRAP_ERROR_MOST).split())
+            os.remove(path)
+        except (OSError, recovery.RecoveryError) as error:
+            log("could not take bootstrap note %s: %s" % (name, error), "WARNING")
+            continue
+        log("bootstrap.exe left a note: %s" % text, "WARNING")
+        if text:
+            found.append(text)
+    return found
+
+
+def update_running(wait: float = 5.0) -> bool:
+    """Another process is downloading, unpacking or applying an update right now (busy.json names a
+    live process that is not this one). A copier that is only finishing gets `wait` seconds to end."""
+    deadline = time.monotonic() + wait
+    while True:
+        holder = busy(UPDATE)
+        if holder is None or holder["pid"] == os.getpid():
+            return False
+        if time.monotonic() >= deadline:
+            return True
+        time.sleep(0.1)
 
 
 def take_result() -> UpdateResult | None:

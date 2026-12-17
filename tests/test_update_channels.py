@@ -22,7 +22,7 @@ BASE = ".".join(str(n) for n in updater.version_tuple(__version__)[:3])
 
 def asset(name: str, **over: Any) -> dict[str, Any]:
     a: dict[str, Any] = {"name": name, "size": 10, "digest": "sha256:" + "ab" * 32, "state": "uploaded",
-                         "browser_download_url": "https://dl/" + name, "url": "https://api/assets/" + name}
+                         "browser_download_url": "https://github.com/dl/" + name, "url": "https://api.github.com/assets/" + name}
     a.update(over)
     return a
 
@@ -159,7 +159,7 @@ def test_dev_takes_the_newest_dev_build_and_nothing_else(github: GitHub) -> None
     assert rel is not None
     assert rel["version"] == "0.10.0-dev.10" and rel["tag"] == "v0.10.0-dev.10"
     assert rel["asset"] == "UncleFarmer-0.10.0-dev.10.zip" and rel["sha256"] == "ab" * 32
-    assert rel["url"] == "https://dl/UncleFarmer-0.10.0-dev.10.zip"
+    assert rel["url"] == "https://github.com/dl/UncleFarmer-0.10.0-dev.10.zip"
     assert github.asked == [updater.RELEASES % (updater.REPO, updater.DEV_PAGE)]
 
 

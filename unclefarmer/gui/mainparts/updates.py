@@ -8,7 +8,7 @@ from contextlib import AbstractContextManager
 
 import wx
 
-from ... import __version__, applog, settings, updater
+from ... import __version__, applog, gameinstall, settings, updater
 from ...i18n import _
 from .. import agentfix
 from ..changelog import ChangelogDialog
@@ -33,6 +33,11 @@ class UpdatesMixin(FrameParts):
             error(self, _("The update to {v} didn't finish: {why}\nUncle Farmer {cur} still works. The details are "
                           "in {log}.", v=result.get("version"), why=result.get("error"), cur=mine,
                           log=updater.LOG))
+        if updater.frozen():
+            # bootstrap.exe has no window: what stopped it from recovering or restarting the app is told here
+            for why in updater.take_bootstrap_errors():
+                error(self, _("Uncle Farmer could not restart by itself after an update: {why}\nThe details are "
+                              "in {log}.", why=why, log=updater.LOG))
         ch = updater.channel(self.s.get("update_channel"))
         if not updater.frozen():
             applog.bootup.note("no update check: this copy runs from source")
@@ -128,19 +133,31 @@ class UpdatesMixin(FrameParts):
         if self.bots_going():
             error(self, _("Stop every running bot first, then update."))
             return
+        # What can already be known to stop the update is said now, before any game is closed for it
+        try:
+            updater.preflight(rel)
+        except (updater.UpdateError, OSError) as e:
+            updater.log("the update to %s can't run: %s" % (rel["version"], e), "WARNING")
+            error(self, _("The update to {v} can't run: {why}", v=rel["version"], why=e))
+            return
         games = agentfix.running_pids()
         if games:
             # An open game holds the agent file, which the update replaces: the games close first.
-            if not ask_ok(self, _("The update reinstalls Uncle Farmer's agent, which the open games have loaded, "
-                                  "so every Mist World window must close first.\n\nPress OK to close them ({n} "
-                                  "open) and update. Start Mist World again after the update.", n=len(games)),
-                          _("Update")):
+            if not ask_ok(self, self._close_games_question(len(games)), _("Update")):
                 return
             self.updating = True
             self.say(_("Closing every Mist World window for the update"))
             agentfix.close_then(games, lambda left: self._games_closed_for_update(rel, left))
             return
         self._download_update(rel)
+
+    @staticmethod
+    def _close_games_question(n: int) -> str:
+        return _("The update reinstalls Uncle Farmer's agent, which the open games have loaded, so every Mist World "
+                 "window must close first.\n\nPress OK to close them ({n} open) and update. A window that "
+                 "does not close by itself within {s} seconds, or that cannot be asked to close, is ended, so "
+                 "save what you need first. Start Mist World again after the update.", n=n,
+                 s=int(gameinstall.CLOSE_WAIT))
 
     def _games_closed_for_update(self, rel: updater.Release, left: list[int]) -> None:
         self.updating = False
@@ -234,9 +251,7 @@ class UpdatesMixin(FrameParts):
                 return
             games = agentfix.running_pids()
             if games:
-                if not ask_ok(self, _("The update reinstalls Uncle Farmer's agent, which the open games have loaded, "
-                                      "so every Mist World window must close first.\n\nPress OK to close them ({n} "
-                                      "open) and update. Start Mist World again after the update.", n=len(games)), _("Update")):
+                if not ask_ok(self, self._close_games_question(len(games)), _("Update")):
                     return
                 self.updating = True
                 agentfix.close_then(games, lambda left: self._games_closed_for_apply(rel, folder, claim, left))

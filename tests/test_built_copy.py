@@ -206,6 +206,8 @@ def window(monkeypatch: pytest.MonkeyPatch) -> dict[str, list[str]]:
     monkeypatch.setattr(applog.bootup, "note", note)
     monkeypatch.setattr(updates.threading, "Thread", Started)
     monkeypatch.setattr(updater, "take_result", returning(None))
+    monkeypatch.setattr(updater, "take_bootstrap_errors", returning([]))
+    monkeypatch.setattr(updater, "preflight", returning(None))
     monkeypatch.setattr(updater, "clean", returning(None))
     monkeypatch.setattr(updater, "check", check)
     monkeypatch.setattr(updates.agentfix, "running_pids", returning([]))

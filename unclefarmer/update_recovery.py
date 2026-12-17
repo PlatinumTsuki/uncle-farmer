@@ -48,6 +48,10 @@ class RecoveryError(Exception):
     pass
 
 
+class LockHeld(RecoveryError):
+    """Another process holds .recovery/lock: usually for a moment."""
+
+
 def checkpoint(operation: str) -> None:
     """Operation boundary for process-termination integration tests (no production side effects)."""
 
@@ -60,6 +64,9 @@ def same_path(a: str, b: str) -> bool:
 
 
 def safe(path: str, root: str) -> None:
+    """path must lie inside root, and neither it, nor any folder between it and root, nor root itself
+    may be a link or junction (or a hard-linked file). What lies ABOVE root is the player's own layout
+    (a shortcut through a junction such as C:\\Games -> D:\\Games) and is never looked at."""
     root, path = os.path.abspath(root), os.path.abspath(path)
     if os.path.commonpath([root, path]) != root:
         raise RecoveryError("recovery path outside installation: " + path)
@@ -74,7 +81,7 @@ def safe(path: str, root: str) -> None:
                 raise RecoveryError("reparse point in recovery path: " + current)
             if stat.S_ISREG(info.st_mode) and info.st_nlink > 1:
                 raise RecoveryError("hard-linked recovery file: " + current)
-        if os.path.dirname(current) == current:
+        if os.path.normcase(current) == os.path.normcase(root) or os.path.dirname(current) == current:
             break
         current = os.path.dirname(current)
 
@@ -341,7 +348,7 @@ def locked(app: str) -> Generator[None]:
     kernel.CloseHandle.argtypes = [ctypes.c_void_p]
     handle = kernel.CreateFileW(lock, 0xC0000000, 0, None, 4, 0x80, None)
     if handle == ctypes.c_void_p(-1).value:
-        raise RecoveryError("another updater or recovery process holds " + lock)
+        raise LockHeld("another updater or recovery process holds " + lock)
     try:
         yield
     finally:
@@ -554,40 +561,57 @@ def rename(source: str, target: str, *, deadline: float | None = None) -> None:
             time.sleep(0.1)
 
 
+OWNER_WAIT = 5.0     # seconds a recovery waits for a transaction's owner to end
+
+
 def recover(app: str) -> str:
     app = os.path.abspath(app)
-    with locked(app):
-        record = load(app)
-        if record is None:
-            return "no transaction"
-        if record["state"] in TERMINAL:
-            finish_recovery(app, record, report=False)
-            return record["state"]
-        # A live owner may still be downloading or applying. Never clean its files.
-        deadline = time.monotonic() + 5
-        while owner_alive(record["owner"], record["owner_stamp"]):
+    deadline = time.monotonic() + OWNER_WAIT
+    while True:
+        # The lock is held for one look, never while waiting: a live owner (an app downloading, a
+        # copier starting) takes this lock itself, and must never find it held by a bystander.
+        try:
+            with locked(app):
+                record = load(app)
+                if record is None:
+                    return "no transaction"
+                if record["state"] in TERMINAL:
+                    finish_recovery(app, record, report=False)
+                    return record["state"]
+                # A live owner may still be downloading or applying. Never clean its files.
+                if not owner_alive(record["owner"], record["owner_stamp"]):
+                    return _recover_locked(app, record)
+        except LockHeld:
+            # the owner has the lock for its own moment: wait for it as for the owner itself
             if time.monotonic() >= deadline:
-                raise RecoveryError("the transaction owner is still running")
+                raise
             time.sleep(.05)
-        if not record["entries"]:
-            # The installed tree has not been touched. Only discard known early artifacts.
-            staging = os.path.join(app, "update")
-            safe(staging, app)
-            if os.path.isdir(staging):
-                for name in os.listdir(staging):
-                    if name == "new" or name.endswith(".part"):
-                        path = os.path.join(staging, name)
-                        safe(path, app)
-                        fingerprint(path)  # reject nested reparse points before recursive removal
-                        shutil.rmtree(path) if os.path.isdir(path) else os.remove(path)
-            save(app, record, "ROLLED_BACK", "incomplete-staging-discarded")
-        elif record["state"] not in {"ROLLING_BACK", "RECOVERY_REQUIRED"} and complete(app, record):
-            save(app, record, "COMMITTED", "recovered-complete-installation")
-        else:
-            deadline = time.monotonic() + 180
-            rollback(app, record, lambda a, b: rename(a, b, deadline=deadline))
-        finish_recovery(app, record, report=True)
-        return record["state"]
+            continue
+        if time.monotonic() >= deadline:
+            raise RecoveryError("the transaction owner is still running")
+        time.sleep(.05)
+
+
+def _recover_locked(app: str, record: dict[str, Any]) -> str:
+    if not record["entries"]:
+        # The installed tree has not been touched. Only discard known early artifacts.
+        staging = os.path.join(app, "update")
+        safe(staging, app)
+        if os.path.isdir(staging):
+            for name in os.listdir(staging):
+                if name == "new" or name.endswith(".part"):
+                    path = os.path.join(staging, name)
+                    safe(path, app)
+                    fingerprint(path)  # reject nested reparse points before recursive removal
+                    shutil.rmtree(path) if os.path.isdir(path) else os.remove(path)
+        save(app, record, "ROLLED_BACK", "incomplete-staging-discarded")
+    elif record["state"] not in {"ROLLING_BACK", "RECOVERY_REQUIRED"} and complete(app, record):
+        save(app, record, "COMMITTED", "recovered-complete-installation")
+    else:
+        deadline = time.monotonic() + 180
+        rollback(app, record, lambda a, b: rename(a, b, deadline=deadline))
+    finish_recovery(app, record, report=True)
+    return record["state"]
 
 
 def log_error(app: str, message: str) -> None:
