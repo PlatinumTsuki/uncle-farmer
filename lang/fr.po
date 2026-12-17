@@ -8803,6 +8803,9 @@ msgstr "sorti de {map} en cherchant le cercle {name}"
 msgid "left {team}, which another player leads"
 msgstr "{team} quittée, menée par un autre joueur"
 
+msgid "less than a minute"
+msgstr "moins d'une minute"
+
 msgid "level unknown"
 msgstr "niveau inconnu"
 
@@ -13025,6 +13028,9 @@ msgstr "{n} fabriqués ou reçus"
 
 msgid "{n} min"
 msgstr "{n} min"
+
+msgid "{n} minute"
+msgstr "{n} minute"
 
 msgid "{n} minutes"
 msgstr "{n} minutes"

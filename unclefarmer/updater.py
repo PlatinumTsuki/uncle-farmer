@@ -44,6 +44,7 @@ still works for a private fork's releases; without one, a private repository has
 from __future__ import annotations
 
 import ctypes
+import datetime
 import glob
 import hashlib
 import http.client
@@ -91,7 +92,8 @@ DOWNLOAD_MOST = 1024 ** 3       # what an update zip may be (about 40 MB), whate
 _changelog_lock = threading.Lock()
 _changelog_cache: tuple[float, str] | None = None
 RELEASE_TTL = 300.0
-RATE_RETRY = 60
+RATE_RETRY = 60            # seconds to wait when GitHub says "later" without saying when
+RATE_MAX = 3600            # the most one answer may hold the checks back (GitHub's quota comes back within an hour)
 RATE_STATE = "update-rate-limit.json"  # anonymous quota backoff survives a restart of this copy
 _release_lock = threading.Lock()
 _release_cache: dict[tuple[str, str, str, str], tuple[float, Release | None]] = {}
@@ -166,8 +168,12 @@ class UpdateError(Exception):
 class RateLimited(UpdateError):
     def __init__(self, until: float) -> None:
         self.until = until
-        minutes, seconds = divmod(max(1, math.ceil(until - time.time())), 60)
-        delay = "%dm %02ds" % (minutes, seconds) if minutes else "%ds" % seconds
+        seconds = max(1, math.ceil(until - time.time()))
+        minutes = math.ceil(seconds / 60)       # said in words: a screen reader reads "1m 05s" badly
+        if seconds < 60:
+            delay = _("less than a minute")
+        else:
+            delay = _("{n} minute", n=minutes) if minutes == 1 else _("{n} minutes", n=minutes)
         super().__init__(_("GitHub's update request limit was reached. Try again in {delay}.", delay=delay))
 
 
@@ -311,20 +317,41 @@ def _rate_limit(e: urllib.error.HTTPError) -> RateLimited | None:
         if "rate limit" not in str((body or {}).get("message", "")).lower():
             return None
     now = time.time()
+    skew = _clock_skew(headers.get("Date"), now)    # how far ahead of this PC's clock GitHub's is
     until = now
     if retry:
         try:
-            until = now + int(retry) if retry.isdecimal() else parsedate_to_datetime(retry).timestamp()
+            until = now + _bounded(int(retry)) if retry.isdecimal() else _http_time(retry) - skew
         except (ValueError, OverflowError, OSError):
             pass
     if remaining == "0" and reset:
         try:
-            until = max(until, int(reset))
+            until = max(until, _bounded(int(reset)) - skew)
         except ValueError:
             pass
-    if not now < until <= now + 86400:
+    if not now < until:
         until = now + RATE_RETRY
-    return RateLimited(until)
+    return RateLimited(min(until, now + RATE_MAX))
+
+
+def _bounded(number: int) -> int:
+    """A header number held to about 30 000 years either way, so adding it to a time can't overflow a float."""
+    return max(-10 ** 12, min(number, 10 ** 12))
+
+
+def _http_time(text: str) -> float:
+    """An HTTP date as a UNIX time; a date without a zone ("-0000") is UTC."""
+    moment = parsedate_to_datetime(text)
+    return (moment.replace(tzinfo=datetime.timezone.utc) if moment.tzinfo is None else moment).timestamp()
+
+
+def _clock_skew(date: str | None, now: float) -> float:
+    """GitHub's clock minus this PC's, from the Date of its answer (the quota times are on GitHub's clock);
+    0 without a readable Date."""
+    try:
+        return _http_time(date) - now if date else 0.0
+    except (ValueError, OverflowError, OSError):
+        return 0.0
 
 
 def _ask(url: str, timeout: float) -> Any:
@@ -514,7 +541,8 @@ def latest(timeout: float=10, update_channel: str = DEFAULT_CHANNEL) -> Release 
 def _saved_rate_limit(path: str) -> float:
     try:
         value = (_obj(json.read(path, default=None)) or {}).get("until")
-        if isinstance(value, (float, int)) and time.time() < value <= time.time() + 86400:
+        now = time.time()
+        if isinstance(value, (float, int)) and not isinstance(value, bool) and math.isfinite(value) and now < value <= now + RATE_MAX:
             return float(value)
     except (OSError, ValueError):
         pass

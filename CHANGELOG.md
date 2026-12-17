@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**Update checks: GitHub's quota wait read against GitHub's clock**
+
+- The wait GitHub asks for after too many update checks is read against GitHub's own clock (the `Date` of its answer), so a PC clock that is ahead or behind no longer shortens or stretches it; a wait is never kept longer than an hour (a longer saved wait from an older version is ignored), and absurdly large header values give a wait instead of an error
+- The "try again" message says the wait in words ("less than a minute", "2 minutes") and is translatable
+
 **Logs and reports: nothing lost, only the days asked for**
 
 - A run's crash falls back to `errors.log`, and a character's log lines to the day's log, when the character's own file can't be written; a character name with a broken character no longer stops the report from being prepared

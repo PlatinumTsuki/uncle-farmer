@@ -8281,6 +8281,9 @@ msgstr ""
 msgid "left {team}, which another player leads"
 msgstr ""
 
+msgid "less than a minute"
+msgstr ""
+
 msgid "level unknown"
 msgstr ""
 
@@ -12245,6 +12248,9 @@ msgid "{n} made or received"
 msgstr ""
 
 msgid "{n} min"
+msgstr ""
+
+msgid "{n} minute"
 msgstr ""
 
 msgid "{n} minutes"
