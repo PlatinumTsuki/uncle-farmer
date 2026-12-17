@@ -1273,7 +1273,7 @@ Without quotation marks, the bot may not understand where the name begins or end
 
 The **Log** tab shows what the bot did, line by line. If a script behaves differently from what you expected, the log can help you see what happened.
 
-The day's log is also saved in the `logs` folder, so you can check it later.
+The log is also saved in the `logs` folder, in your character's own log file (`logs/chars/...`), so you can check it later.
 
 ### Test your script safely
 

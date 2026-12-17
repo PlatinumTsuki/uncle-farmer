@@ -144,7 +144,7 @@ class TalkMixin(FrameParts):
             path = (applog.existing_character(settings.profile_server(who), settings.profile_id(who), name)
                     if who and name else None)
             if path is not None:
-                applog.character(path, line)
+                applog.character(path, line, who=name)
             else:
                 applog.write("%s  %s: %s" % (stamp, name, line) if name else text)
         self._append(text, speak)

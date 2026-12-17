@@ -220,3 +220,44 @@ def test_character_crash_preserves_traceback_and_path_is_safe(tmp_path: Path, mo
     text = Path(path).read_text(encoding="utf-8")
     assert "ERROR" in text and "Traceback" in text and "ValueError: broken" in text
     assert "quiet" not in text and not (tmp_path / "errors.log").exists()
+
+
+def test_a_crash_whose_character_file_cannot_be_written_goes_to_errors_log(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, allow_ignored_failures: None) -> None:
+    monkeypatch.setattr(applog.paths, "LOGS", str(tmp_path))
+    blocker = tmp_path / "chars"
+    blocker.write_text("a file where a folder should be", encoding="utf-8")
+    monkeypatch.setattr(sys, "stderr", None)           # as under pythonw: nowhere to complain to
+    try:
+        raise ValueError("boom")
+    except ValueError:
+        applog.crash("a run", "Hero", destination=str(blocker / "s1" / "mage" / "1" / "Hero.log"))
+    text = (tmp_path / "errors.log").read_text(encoding="utf-8")
+    assert "a run (Hero)" in text and "ValueError: boom" in text
+
+
+def test_a_character_line_that_cannot_be_written_is_reported_to_the_caller(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(applog.paths, "LOGS", str(tmp_path))
+    blocker = tmp_path / "chars"
+    blocker.write_text("x", encoding="utf-8")
+    assert applog.character(str(blocker / "Hero.log"), "hello") is not None
+    good = tmp_path / "ok" / "Hero.log"
+    assert applog.character(str(good), "hello") is None
+    assert "hello" in good.read_text(encoding="utf-8")
+
+
+def test_a_character_line_with_a_lone_surrogate_is_written_not_lost(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(applog.paths, "LOGS", str(tmp_path))
+    path = tmp_path / "Hero.log"
+    applog.character(str(path), "hello \ud800 text")
+    assert "\\ud800" in path.read_text(encoding="utf-8")
+
+
+def test_a_character_name_with_a_lone_surrogate_makes_a_name_that_can_be_encoded(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(applog.paths, "LOGS", str(tmp_path))
+    path = applog.character_path("S1", 3, "Bad\ud800name", 1)
+    assert path is not None
+    path.encode("utf-8")                 # raises on a lone surrogate half

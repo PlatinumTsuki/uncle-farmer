@@ -28,14 +28,15 @@ Include as much of the following information as you can:
 - What happened instead.
 - Which map you were on.
 - Which plan or script you were running.
-- The character's log from `logs/chars` and the day's log from the `logs` folder, if available.
+- The log of your character from the `logs/chars` folder (and `logs/errors.log`, if it exists), if available.
 
 Before sharing a log, please check it for private information. It may contain the names of players who sent your character private messages. You can remove those names before attaching the log.
 
 If Uncle Farmer won't start or won't close, please include the relevant file:
 
 - `logs/bootup.log` when startup fails.
-- `logs/teardown.log` when shutdown fails.
+- `logs/app/teardown.log` when shutdown fails.
+- `logs/updater/updater.log` when an update fails.
 
 Each startup and shutdown is recorded as a sequence of stages, from `BEGIN` to `END`. Failed stages include their traceback, which helps identify what went wrong.
 
@@ -260,7 +261,7 @@ The soak tests monitor:
 - Memory usage at the start, middle, and end. Memory use should level off.
 - Threads and open handles. They should return to their previous levels after every start and stop.
 - Results compared with what actually happened in the simulated game. There should be no drift.
-- `errors.log`, which should remain empty.
+- `errors.log` and the `ERROR` lines of the character logs under `logs/chars`, which should remain empty (a run's crash goes to its character's log).
 - Stuck walks, which should not occur.
 - Keyboard keys, which every run must release before its connection closes.
 

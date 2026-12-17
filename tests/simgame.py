@@ -33,7 +33,7 @@ import socket
 import threading
 from typing import Any
 
-from unclefarmer import atlas, gamekeys, settings
+from unclefarmer import applog, atlas, gamekeys, paths, settings
 
 ME = 4242
 NAME = "Simchar"
@@ -1053,3 +1053,19 @@ def handles() -> int:
             raise OSError(ctypes.get_last_error(), "GetProcessHandleCount failed")
         return int(n.value)
     return len(os.listdir("/proc/self/fd"))
+
+
+def errors_logged() -> str:
+    """Everything the app logged as a crash: errors.log, and the ERROR lines (with their traceback) of
+    the character logs, where a run's crash goes once it knows its character."""
+    path = os.path.join(paths.LOGS, "errors.log")
+    found = [open(path, encoding="utf-8").read()] if os.path.exists(path) else []
+    for name in applog.character_files(paths.LOGS):
+        keep = False
+        with open(name, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                if line[:1].isdigit():
+                    keep = " ERROR " in line[:40]
+                if keep:
+                    found.append(line)
+    return "".join(found)

@@ -380,8 +380,18 @@ _CHARACTER_LINE = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\.\d{3}  (\w+) +
 
 
 def _character_records(t0: dt.datetime, t1: dt.datetime) -> Iterator[tuple[dt.datetime, str, str, str]]:
-    for path in applog.character_files(LOGS):
-        who = re.sub(r"\.log(?:\.[0-9]+)?$", "", os.path.basename(path))
+    files = applog.character_files(LOGS)
+    # chars/<server>/<class>/<id>/<name>.log: a name found under two different servers or ids is two
+    # characters, told apart by "(S1 12)"; a name with one identity stays the plain name
+    identities: dict[str, set[tuple[str, str]]] = {}
+    for path in files:
+        parts = os.path.normpath(path).split(os.sep)
+        identities.setdefault(re.sub(r"\.log(?:\.[0-9]+)?$", "", parts[-1]), set()).add((parts[-4], parts[-2]))
+    for path in files:
+        parts = os.path.normpath(path).split(os.sep)
+        who = re.sub(r"\.log(?:\.[0-9]+)?$", "", parts[-1])
+        if len(identities[who]) > 1:
+            who = "%s (%s %s)" % (who, parts[-4].upper(), parts[-2])
         with open(path, encoding="utf-8", errors="replace") as f:
             for line in f:
                 m = _CHARACTER_LINE.match(line.rstrip("\n"))
@@ -955,6 +965,20 @@ def _md_threads(prof: dict[str, ThreadProfile], summary: Record) -> list[str]:
     return md
 
 
+def _twins(chars: dict[str, Record], who: str) -> list[str]:
+    """The characters of a name that was told apart by "(S1 12)" (see _character_records)."""
+    return [name for name in chars if name.startswith(who + " (")]
+
+
+def _owner(chars: dict[str, Record], who: str) -> str | None:
+    """Whose runs and field records a name in results/ or the field log is: the character of that
+    name, or the only one of that name that farmed. Two of them: None, it can't be told which."""
+    if who in chars:
+        return who
+    twins = _twins(chars, who)
+    return twins[0] if len(twins) == 1 else None
+
+
 def report(night: str) -> str:
     with open(os.path.join(night, "watch.json"), encoding="utf-8") as f:
         info: Record = json.load(f)
@@ -964,12 +988,19 @@ def report(night: str) -> str:
     t1 = dt.datetime.strptime(end, "%Y-%m-%d %H:%M:%S") if end else dt.datetime.now()
     rows = read_log(t0, t1)
     chars = characters(rows)
+    unplaced: set[str] = set()
     for who, runs in read_results(t0, t1).items():
-        if who in chars:
-            chars[who]["runs"] = runs
+        owner = _owner(chars, who)
+        if owner is not None:
+            chars[owner]["runs"] = runs
+        elif _twins(chars, who):
+            unplaced.add(who)
     for who, recs in read_field(t0, t1).items():
-        if who in chars:
-            chars[who]["walking"] = walking(recs)
+        owner = _owner(chars, who)
+        if owner is not None:
+            chars[owner]["walking"] = walking(recs)
+        elif _twins(chars, who):
+            unplaced.add(who)
     samples: list[Record] = []
     sp = os.path.join(night, "samples.jsonl")
     if os.path.exists(sp):
@@ -983,6 +1014,8 @@ def report(night: str) -> str:
           "Judged by contribution and kills. Watched %.1f hours; %d log lines; %d resource samples; %d profile "
           "files." % ((t1 - t0).total_seconds() / 3600, len(rows), len(samples), len(info.get("profiles", []))), ""]
     md += _md_overview(chars, summary)
+    md += ["- The runs and the walking of %s are not shown: more than one character has that name, and the "
+           "results and field logs carry the name only." % who for who in sorted(unplaced)]
     for who, c in sorted(chars.items()):
         md += _md_character(who, c)
     md += _md_resources(res)

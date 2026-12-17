@@ -263,3 +263,50 @@ def test_an_hourly_line_without_kills_is_read_too(logs: Path) -> None:
     text = "\n".join(nw._md_character("Hero", h))  # pyright: ignore[reportPrivateUsage]
     assert "00:30: 300 kills, 12.0 s a kill - searching 30%, fighting 70%" in text
     assert "00:35: no kills - searching 100%" in text
+
+
+def test_two_characters_of_one_name_on_two_servers_are_counted_apart(logs: Path) -> None:
+    line = "2026-10-23 01:00:00.000  INFO    [5] killed a wolf\n"
+    for server, ident in (("s1", "11"), ("s2", "22")):
+        path = logs / "chars" / server / "elf" / ident / "Twin.log"
+        path.parent.mkdir(parents=True)
+        path.write_text(line, encoding="utf-8")
+    other = logs / "chars" / "s1" / "elf" / "33" / "Solo.log"
+    other.parent.mkdir(parents=True)
+    other.write_text(line, encoding="utf-8")
+    who = {row[1] for row in nw.read_log(T0, T1)}
+    assert "Solo" in who and "Twin" not in who
+    assert len({w for w in who if w.startswith("Twin")}) == 2
+
+
+def twins(logs: Path, tmp_path: Path, farming: tuple[str, ...]) -> Path:
+    """A night in which two characters named Twin (one on each server) and the results of "Twin"."""
+    for server, ident in (("s1", "11"), ("s2", "22")):
+        path = logs / "chars" / server / "elf" / ident / "Twin.log"
+        path.parent.mkdir(parents=True)
+        down = "2026-10-23 00:10:00.000  INFO    [5] Old Wolf down (1 so far)\n" if server in farming else ""
+        path.write_text("2026-10-23 00:00:00.000  INFO    [5] starting\n" + down, encoding="utf-8")
+    night = tmp_path / "night"
+    night.mkdir()
+    (night / "watch.json").write_text(json.dumps({"started": "2026-10-22 23:00:00", "ended": "2026-10-23 01:00:00",
+                                                  "profiles": []}), encoding="utf-8")
+    (tmp_path / "results").mkdir()
+    (tmp_path / "results" / "Twin.jsonl").write_text(json.dumps(
+        {"character": "Twin", "run": "wolves", "start": "2026-10-22 23:59:00", "minutes": 41.0, "kills": 3,
+         "contribution": 2050, "deaths": 1}) + "\n", encoding="utf-8")
+    return night
+
+
+def test_the_runs_of_a_name_two_characters_share_are_not_given_to_either(logs: Path, tmp_path: Path) -> None:
+    night = twins(logs, tmp_path, ("s1", "s2"))
+    text = open(nw.report(str(night)), encoding="utf-8").read()
+    assert "| Twin (S1 11) | " in text and "| Twin (S2 22) | " in text
+    assert "| wolves |" not in text
+    assert "The runs and the walking of Twin are not shown" in text
+
+
+def test_the_runs_of_a_name_go_to_the_only_character_of_that_name_that_farmed(logs: Path, tmp_path: Path) -> None:
+    night = twins(logs, tmp_path, ("s2",))
+    text = open(nw.report(str(night)), encoding="utf-8").read()
+    assert "| Twin (S2 22) | " in text and "| wolves | 23:59 | 41 | 3 | 2050 |" in text
+    assert "are not shown" not in text

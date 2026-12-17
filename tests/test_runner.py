@@ -718,3 +718,33 @@ def test_a_reconnect_tells_the_bot_again_whether_the_window_in_front_rules_the_g
     run.link = as_kind(AgentLink, links[0])
     run._rearm(as_bot(bot), 27)  # pyright: ignore[reportPrivateUsage]
     assert bot.speech_front is True
+
+
+def test_a_crash_of_a_run_with_a_character_log_goes_to_that_log(monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+                                                               allow_ignored_failures: None) -> None:
+    run, _links, _logs, _done = make(monkeypatch, tmp_path)
+    run.character = "Hero"
+    run.log_path = str(tmp_path / "chars" / "s1" / "mage" / "7" / "Hero.log")
+    try:
+        raise ValueError("boom")
+    except ValueError as e:
+        run._crashed(e)  # pyright: ignore[reportPrivateUsage]
+    assert "ValueError: boom" in Path(run.log_path).read_text(encoding="utf-8")
+    assert not (tmp_path / "errors.log").exists()
+
+
+def test_a_run_whose_character_log_cannot_be_written_falls_back_to_the_day_log(
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path, allow_ignored_failures: None) -> None:
+    run, _links, logs, _done = make(monkeypatch, tmp_path)
+    run.character = "Hero"
+    (tmp_path / "chars").write_text("a file where a folder should be", encoding="utf-8")
+    run.log_path = str(tmp_path / "chars" / "s1" / "mage" / "7" / "Hero.log")
+    run.log("still here")
+    assert logs and "still here" in logs[-1][0]
+    day = next(tmp_path.glob("????-??-??.log")).read_text(encoding="utf-8")
+    assert "Hero: still here" in day
+    try:
+        raise ValueError("boom")
+    except ValueError as e:
+        run._crashed(e)  # pyright: ignore[reportPrivateUsage]
+    assert "ValueError: boom" in (tmp_path / "errors.log").read_text(encoding="utf-8")

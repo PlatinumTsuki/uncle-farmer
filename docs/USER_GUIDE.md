@@ -186,25 +186,27 @@ This can help you understand why a farming spot is producing fewer kills than ex
 
 ### Logs and troubleshooting files
 
-Uncle Farmer saves its activity logs in the program's `logs` folder. It creates one log file per day.
+Uncle Farmer saves its activity logs in the program's `logs` folder. Each character has its own log, `logs/chars/<server>/<class>/<character ID>/<name>.log`; what is not about one character goes to a log file for each day. When a character's file can't be written, its lines go to the day's log instead.
 
-If the program crashes, its error details are saved in `errors.log` in the same folder.
+If a run crashes, its error details are saved at the end of that character's log (look for the `ERROR` line). A crash that has no character log to go to, or whose log can't be written, is saved in `errors.log` in the `logs` folder. Send both when you report a crash.
 
-You can control how much information is written to the log files and how large they can grow in **Settings, Logging**. When a file reaches the size limit, it is kept as `name.1`, the older ones move up, and the oldest of those is removed. The files of past days are not removed by Uncle Farmer: delete the ones you no longer need from the `logs` folder yourself.
+You can control how much information is written to the log files and how large they can grow in **Settings, Logging**. When a file reaches the size limit, it is kept as `name.1`, the older ones move up, and the oldest of those is removed (this is how a character's log is cut down: it holds many days, up to the limit). The log files of past days, and the folders of characters you no longer play, are not removed by Uncle Farmer: delete the ones you no longer need from the `logs` folder yourself.
 
 When something goes wrong in a part that is only a convenience (reading a map, scanning a character, saving a note) and Uncle Farmer carries on without it, the day's log (at the default log level, or a more detailed one) gets one line for each kind of failure: "carried on after ... failed", with where it happened and what the error was. A report sent to the developers then shows these too.
 
 The Log tab always displays the current run's messages, regardless of your file logging settings.
 
-Uncle Farmer also keeps two additional files to help diagnose startup and shutdown problems:
+Uncle Farmer also keeps these files to help diagnose startup, shutdown and update problems:
 
 - `bootup.log` records each startup. It shows the settings, language, window, hotkeys, update check, and agent startup steps. Each step is marked as started and then done or failed, with an error when something goes wrong. The final line says whether startup completed successfully or which step failed.
-- Character activity is recorded in `logs/chars/<server>/<class>/<character ID>/<name>.log`. The file is created when the game reports the character’s identity.
 - `app/teardown.log` records each shutdown. It tracks the bot shutdown process, message and chat readers, hotkeys, and timer. If a bot does not stop within five seconds, that is recorded too.
+- `updater/updater.log` records each update.
 
-These files can help identify why Uncle Farmer refuses to open or gets stuck while closing.
+These files can help identify why Uncle Farmer refuses to open, gets stuck while closing, or fails to update.
 
-The startup and shutdown logs are always written, regardless of the Logging settings. Like `errors.log`, they follow the same log rotation rules.
+The character's file is created when the game reports the character’s identity. If the game's server or the character's class can't be read, the lines go to the day's log instead.
+
+The startup, shutdown and update logs are always written, regardless of the Logging settings. Like `errors.log`, they follow the same log rotation rules. A past version wrote `teardown.log` and `update.log` straight in the `logs` folder; those files are no longer written.
 
 ### The game's numbers the bot has seen
 
@@ -2969,11 +2971,11 @@ If you're reporting a bug, opening an issue on GitHub is usually the best way to
 
 **Help → Prepare a report for the developers** puts everything the developers need into one zip
 file: choose today, the last 3 days or the last 7 days, then where to save it (the Desktop by
-default). It holds those days' logs and field logs, the start, close and update logs, the menus
+default). It holds those days' logs and field logs, each character's log (only the lines of those days), the start, close and update logs, the menus
 seen, the agent's own logs of the games of those days (from `agent\run`), your character profiles,
 plans, scripts and settings. Every e-mail address in it is replaced with `<email>` and the Windows
 user name in a path with `<user>`, and the agent's port files are never in it. Everything else is
-in it as it is: your character names and ids, the names of the players you trust, your saved
+in it as it is: your character names and ids (also in the names of the files `logs\chars` and `profiles`), the names of the players you trust, your saved
 replies, the names of players seen in the logs, the folders you set. Read the choices in the dialog
 before you send it. Send that one file instead of the two folders.
 

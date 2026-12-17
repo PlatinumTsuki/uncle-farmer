@@ -10,21 +10,16 @@ Warrior has none and lives on pet potions as before."""
 
 from __future__ import annotations
 
-import os
 from collections.abc import Callable
 from typing import Any
 
 import pytest
 
 import simgame
-from unclefarmer import paths, settings
+from simgame import errors_logged
+from unclefarmer import settings
 
 pytestmark = pytest.mark.slow
-
-
-def errors_logged() -> str:
-    path = os.path.join(paths.LOGS, "errors.log")
-    return open(path, encoding="utf-8").read() if os.path.exists(path) else ""
 
 
 def farm_with_pet(sim_env: Callable[..., simgame.SimGame], cls: str, minutes: int = 10, hunters: int = 2,

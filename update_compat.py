@@ -117,6 +117,11 @@ def read(path: str) -> str:
 UPDATE_LOGS = ("logs/updater/updater.log", "logs/update.log")
 
 
+def update_failed(app: str, version: str) -> bool:
+    marker = "the update to %s didn't finish" % version
+    return any(marker in read(os.path.join(app, name)) for name in UPDATE_LOGS)
+
+
 def update_finished(app: str, version: str) -> bool:
     marker = "the update to %s finished" % version
     return any(marker in read(os.path.join(app, name)) for name in UPDATE_LOGS)
@@ -144,7 +149,7 @@ def wait(what: str, check: Callable[[], bool], app: str, version: str) -> None:
         if check():
             print("  ok:", what, flush=True)
             return
-        if "the update to %s didn't finish" % version in read(os.path.join(app, "logs", "update.log")):
+        if update_failed(app, version):
             break               # the restarted app has reported the failure: no point waiting on
         time.sleep(1)
     report(app)

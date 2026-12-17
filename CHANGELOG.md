@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+**Logs and reports: nothing lost, only the days asked for**
+
+- A run's crash falls back to `errors.log`, and a character's log lines to the day's log, when the character's own file can't be written; a character name with a broken character no longer stops the report from being prepared
+- Help, Prepare a report: a character's log holds only the lines of the chosen days; old startup/close/update logs of a past version follow the chosen days; the README says names and ids are in file names too
+- An update that failed is found in either update log
+- The night report tells apart two characters of the same name on different servers, and no longer drops the runs and walking of two characters that share a name
+- The user guide, the scripting guide and the contributing notes describe the character logs, `errors.log` and the updater log as they are now
+
 **Gathering and corpse harvesting: fewer silent endings**
 
 - The Gathering report says "gathered at ..." whenever the skill was cast there, also when the run ended with a full bag, a move off the spot or a death, and when the last cast and the end came in the same second

@@ -157,6 +157,6 @@ class LogMixin(FrameParts):
         self._append(text, True, run, answer=not event)
         who = (run.character or "") if run is not None else ""
         if run is not None and run.log_path is not None:
-            applog.character(run.log_path, text)
+            applog.character(run.log_path, text, who=who)
         else:
             applog.write("%s  %s%s" % (time.strftime("%H:%M:%S"), who + ": " if who else "", text))

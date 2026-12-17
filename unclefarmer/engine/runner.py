@@ -180,7 +180,7 @@ class Run(threading.Thread):
     def log(self, message: str, speak: bool=False) -> None:
         line = "%s  %s" % (time.strftime("%H:%M:%S"), message)
         if self.log_path is not None:
-            applog.character(self.log_path, message)
+            applog.character(self.log_path, message, who=self.character or "")
         else:
             _write_log("%s  %s: %s" % (line[:8], self.character, message) if self.character else line)
         self.on_log(line, speak, self)
