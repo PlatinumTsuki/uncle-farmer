@@ -197,6 +197,41 @@ def no_message_boxes(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(ctypes.windll.user32, "MessageBoxW", no_box)
 
 
+def _wx_app() -> Any | None:
+    """The real wx module and its app, when a test has made them: wx is never imported just for this, and a
+    test that puts a stand-in module of its own in sys.modules (no GetApp) has no window to look after."""
+    wx = sys.modules.get("wx")
+    get_app = getattr(wx, "GetApp", None)
+    app = get_app() if callable(get_app) else None
+    return wx if app is not None else None
+
+
+@pytest.fixture(autouse=True)
+def no_windows_left_open() -> Generator[None, None, None]:
+    """Windows gives one process about 10,000 window objects, and a test that opens a window and does not
+    destroy it keeps its share until the process ends: a full run on Windows then ended in "error 1158"
+    and access violations in whatever window test came last. A top-level window that a test left open is
+    destroyed when it ends. Windows that were already open when the test began (a module's own frame
+    fixture, made before this one) are left alone."""
+    wx = _wx_app()
+    before: set[int] = {w.GetHandle() for w in wx.GetTopLevelWindows()} if wx is not None else set()
+    yield
+    wx = _wx_app()
+    if wx is None:
+        return
+    for window in list(wx.GetTopLevelWindows()):
+        try:
+            if window.GetHandle() not in before:
+                window.Destroy()
+        except RuntimeError:
+            pass                                    # already gone: nothing to destroy
+    # Destroy() only queues a window for deletion, which the idle step of an event loop carries out: a test
+    # has no loop, so the step is made here (without it the windows, destroyed or not, stay allocated)
+    app = wx.GetApp()
+    app.ProcessPendingEvents()
+    app.Yield(True)
+
+
 @pytest.fixture(autouse=True)
 def user_dirs(_user_base: str, monkeypatch: pytest.MonkeyPatch) -> None:
     """Every folder the app writes to, inside this test's own temp folder.
