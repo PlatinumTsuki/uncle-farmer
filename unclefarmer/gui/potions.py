@@ -129,10 +129,18 @@ class PotionMakerDialog(ToolDialog):
         self.cfg.update(now)
         return True
 
+    def unpriced(self, now: dict[str, Any]) -> list[str]:
+        """The materials the plan needs (from the last scan of the bag, whatever it already holds) that have no
+        most price: the market's cheapest lots of those are bought at any price."""
+        priced = {m.lower() for m, n in now["prices"].items() if n}
+        needed = {m.lower() for m in pm.plan(self.bag, now).materials}
+        return [m for m in pm.MATERIALS if m.lower() in needed and m.lower() not in priced]
+
     def done(self, code: int) -> None:
-        if code == START and self.settings_now()["supply"] in ("buy", "both") and not self.settings_now()["prices"] \
-                and wx.MessageBox(_("No most price is set for any material, so the market's cheapest lots are bought "
-                                    "at any price. Go on?"), _("Potion Maker"),
-                                  wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION, self) != wx.YES:
+        now = self.settings_now()
+        unpriced = self.unpriced(now) if code == START and now["supply"] in ("buy", "both") else []
+        if unpriced and wx.MessageBox(_("No most price is set for {items}, so the market's cheapest lots of these are "
+                                        "bought at any price. Go on?", items=", ".join(unpriced)), _("Potion Maker"),
+                                      wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION, self) != wx.YES:
             return
         super().done(code)

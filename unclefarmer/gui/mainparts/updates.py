@@ -125,7 +125,7 @@ class UpdatesMixin(FrameParts):
             return
         if self.updating:
             return
-        if self.runs:
+        if self.bots_going():
             error(self, _("Stop every running bot first, then update."))
             return
         games = agentfix.running_pids()

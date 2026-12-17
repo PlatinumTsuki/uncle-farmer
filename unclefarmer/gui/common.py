@@ -440,6 +440,11 @@ def info(parent: wx.Window | None, message: str, title: str | None = None) -> No
     wx.MessageBox(message, title or _("Uncle Farmer"), wx.OK | wx.ICON_INFORMATION, parent)
 
 
+def warn(parent: wx.Window | None, message: str, title: str | None = None) -> None:
+    """Something done that the player should check afterwards: OK only, with the warning sign."""
+    wx.MessageBox(message, title or _("Uncle Farmer"), wx.OK | wx.ICON_WARNING, parent)
+
+
 def ask(parent: wx.Window | None, message: str, title: str | None = None) -> bool:
     return wx.MessageBox(message, title or _("Uncle Farmer"), wx.YES_NO | wx.ICON_QUESTION, parent) == wx.YES
 

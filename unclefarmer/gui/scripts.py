@@ -7,12 +7,12 @@ import os
 import wx
 
 from .. import filelock, jsonio
-from ..engine import plan as plans
+from ..engine import plan as plans, uses
 from ..engine import script as lang
 from ..i18n import _
 from .common import (
     CONTROL_GAP, Dialog, Form, Handler, LABEL_GAP, MARGIN, SECTION_GAP, ask, error, guide_text, info, modal, opens,
-    save_file, show_text,
+    save_file, show_text, warn,
 )
 
 SNIPPETS = [
@@ -163,6 +163,10 @@ class ScriptDialog(Dialog):
                 filelock.delete(plans.script_path(self.original))
             except OSError as e:
                 error(self, _("The script was saved, but the old file couldn't be removed: {err}", err=e))
+            else:
+                still = uses.renamed(uses.SCRIPT, self.original, name)
+                if still:
+                    warn(self, still)
         self.original = name
         self.saved_text = self.text.GetValue()
         self.SetTitle(_("Script: {name}", name=name))

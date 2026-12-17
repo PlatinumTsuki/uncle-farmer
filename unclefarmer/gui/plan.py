@@ -9,11 +9,11 @@ from typing import Any
 import wx
 
 from .. import atlas, jsonio, settings, travel
-from ..engine import plan as plans
+from ..engine import plan as plans, uses
 from ..engine.script import check as check_script
 from ..i18n import _
 from .common import (CONTROL_GAP, ContextAction, Dialog, Form, Reader, ask, buttons, enable_label, error, group, info, labeled,
-                     modal, opens, ok_cancel, page, pick, popup_actions, save_file, show_control, show_text, standing, tabs)
+                     modal, opens, ok_cancel, page, pick, popup_actions, save_file, show_control, show_text, standing, tabs, warn)
 
 PATROLS = ("random", "full", "quick", "short", "points")
 MOST_POINTS = 10
@@ -724,4 +724,8 @@ class PlanDialog(Dialog):
                 plans.delete(self.original_name)
             except OSError as e:
                 error(self, _("The plan was saved, but the old file couldn't be removed: {err}", err=e))
+            else:
+                still = uses.renamed(uses.PLAN, self.original_name, p["name"])
+                if still:
+                    warn(self, still)
         self.EndModal(wx.ID_OK)

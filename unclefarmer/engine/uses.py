@@ -62,6 +62,20 @@ def question(first: str, found: list[str]) -> str:
     return first + "\n\n" + _("It is still named by:\n{uses}", uses="\n".join(found))
 
 
+def renamed(kind: str, old: str, new: str) -> str | None:
+    """What to tell after a plan or a script was saved under a new name and the old file removed: who
+    still names the old one (the rename itself is done and never asked about), or None when nobody does."""
+    found = of(kind, old)
+    if not found:
+        return None
+    uses = "\n".join(found)
+    if kind == PLAN:
+        return _("The plan {old} is now called {new}. The old name is still used by:\n{uses}\n\nChange those to "
+                 "{new}, or they won't find the plan.", old=old, new=new, uses=uses)
+    return _("The script {old} is now called {new}. The old name is still used by:\n{uses}\n\nChange those to "
+             "{new}, or they won't find the script.", old=old, new=new, uses=uses)
+
+
 def _schedules(kind: str, name: str) -> list[str]:
     try:
         rows = schedule.read(schedule.SCHEDULES)

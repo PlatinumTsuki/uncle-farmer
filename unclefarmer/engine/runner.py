@@ -513,6 +513,16 @@ class Run(threading.Thread):
         self.speech_mode = settings.game_speech_mode(app, profile)
         return self.speech_mode
 
+    def speech_mode_now(self) -> str:
+        """The mode the player has now, for the run's end: it may have changed since the start (Always
+        keeps the game muted, the others give the speech back). The start's when it can't be read."""
+        try:
+            profile = settings.load_profile(self.profile) if self.profile else None
+            return settings.game_speech_mode(settings.load_app(), profile)
+        except (OSError, ValueError) as e:
+            carry_on(e, "reading the game speech mode")
+            return self.speech_mode
+
     def _make_bot(self, link: AgentLink, profile: dict[str, Any], agent: int, guard: str | None,
                   day_end: dt.datetime | None, app: dict[str, Any]) -> Bot:
         bot = Bot(link, profile, self.log, self.stop_event, clock=self.clock)
@@ -1275,7 +1285,7 @@ class Run(threading.Thread):
                 bot.let_go()      # only this run's keys; a `keysup` could drop another controller's
             else:
                 link.send("keysup")
-            if self.muted and self.speech_mode != "always" and self.speech_choice != "off":
+            if self.muted and self.speech_mode_now() != "always" and self.speech_choice != "off":
                 link.send("speech on")
             # a row of a character chain: the chain's end decides (the next character comes in this game)
             self.after_stop = ("nothing" if getattr(self, "in_chain", False) or getattr(self, "in_transfer", False)

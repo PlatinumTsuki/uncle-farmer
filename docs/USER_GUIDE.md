@@ -125,7 +125,7 @@ Use the arrow keys to open a submenu, **Enter** to choose an action, and **Escap
 
 This tab contains your plans and scripts. Select one to see a summary of what it does.
 
-The **New plan** and **New script** buttons are on this tab. Everything else you can do with the selected plan or script is in its menu (**Applications** key, **Shift+F10**, or right-click): Run selected, Edit, Duplicate, Export, Delete, New plan, New script, and Import. You can also press **Enter** to edit it and **Delete** to delete it. Before deleting a plan or a script, Uncle Farmer checks what still names it: schedules, the character chain, a character's Autopilot day, and the Before farming and After farming lists. If something does, the question lists it (the answer is No unless you choose Yes), because those would find nothing to run later. Deleting it is still your choice, and the places that named it are not changed.
+The **New plan** and **New script** buttons are on this tab. Everything else you can do with the selected plan or script is in its menu (**Applications** key, **Shift+F10**, or right-click): Run selected, Edit, Duplicate, Export, Delete, New plan, New script, and Import. You can also press **Enter** to edit it and **Delete** to delete it. Before deleting a plan or a script, Uncle Farmer checks what still names it: schedules, the character chain, a character's Autopilot day, and the Before farming and After farming lists. If something does, the question lists it (the answer is No unless you choose Yes), because those would find nothing to run later. Deleting it is still your choice, and the places that named it are not changed. Saving a plan or a script under a new name does the same check on the old name once it is saved: if something still names it, a message lists it (there is nothing to answer; the new name is already saved), and those places are not changed either.
 
 ### Log tab
 
@@ -443,7 +443,7 @@ The bot fills the keys from the game's own key settings each time it scans the c
 
 ### Exporting and importing a character's settings
 
-**Character → Export character settings** writes a character's choices to a file, and **Import character settings** reads one into a character once you confirm. The file must be a character-settings file of Uncle Farmer (an export, or a saved profile from the `profiles` folder): any other file, such as the application's settings or a plan, is refused. An import replaces the character's choices but keeps what belongs to that character alone: its scan, the hearthstone place it learned, its saved account, and the daily schedule of its Autopilot.
+**Character → Export character settings** writes a character's choices to a file, and **Import character settings** reads one into a character once you confirm. The file must be a character-settings file of Uncle Farmer (an export, or a saved profile from the `profiles` folder): any other file, such as the application's settings or a plan, is refused. An import replaces every choice of the character (combat, keys, potions, bag, pets, travel, restock, the team, the talents, the medals, the Before farming and After farming lists and the Autopilot's choices) but keeps what belongs to that character alone: its scan, the hearthstone place it learned, the gathering places it learned, its saved account, and the daily schedule its Autopilot made. The question before the import says both.
 
 ### Copying settings from another character
 
@@ -1222,7 +1222,7 @@ Open **Tools, Potion Maker** or press **Ctrl+Shift+O**. It uses the Pharmacist i
 - **Fuse spare potions up to**: after making, fuse what is over your numbers up to Medium or Large, keeping at least the Small and Medium ones you say.
 - **Pharmacist**: your own gang's, or another gang's by its name. Arnebia below your reserve is never spent, and each fee is read on the Pharmacist's page before anything is paid.
 - **Take them from**: missing Bloods and Pelts come from only the bag, the town storehouse, the market, or the storehouse and then the market.
-- **Most gold coins a piece**: for each material, the most the market may charge. The cheapest lots are always bought first; with 0 any price is fine, still cheapest first. **Most gold coins to spend on materials in one run** caps the whole buy.
+- **Most gold coins a piece**: for each material, the most the market may charge. The cheapest lots are always bought first; with 0 any price is fine, still cheapest first. **Most gold coins to spend on materials in one run** caps the whole buy. When you start with the market among the places to take materials from and a material the plan needs has no price, the bot names those materials and asks first: a material without a price is bought at any price.
 
 - **Put the potions made into the town storehouse**: then it works a bagful at a time: it fills the bag with Bloods and Pelts up to its full mark (Character settings, the bag's full mark), makes and fuses, puts the potions in the storehouse and goes again until your numbers are there. Your numbers then count what the storehouse holds too, and the potions you had in the bag before stay in the bag. Making and fusing still work when the bag is over its full mark: only the materials brought in are held to it.
 
@@ -1615,7 +1615,7 @@ Only the boxes that kind uses are shown:
 moves you to the **Results** tab. Lots show up there while the bot reads, each put in at its place
 by price, so the rows you are on never move away; **Status** says how far it has read, and the
 total is spoken when the search ends. **Stop** ends a market job early (a search, a refresh, a buy or a check) and keeps what was found; it never stops a farm or any other run on the game, which the main window's Stop does. Every item you search
-for goes into **My list**; **Remember this item** adds one without searching, and **Delete from my list** takes the selected item off (with the most a unit it was remembered with).
+for goes into **My list**; **Remember this item** adds one without searching, and **Delete from my list** takes the selected item off (with the most a unit it was remembered with). My list and the seller IDs are the same for every market window: what one window adds or takes off is kept when another window adds or takes off something later.
 
 The category you choose limits the search too: a name typed or an item picked is looked for in that category only (My list lets the bot find the item's own category). The status line says it ("Stone in materials"), so an empty result is understood. Choose All items to look in every category.
 

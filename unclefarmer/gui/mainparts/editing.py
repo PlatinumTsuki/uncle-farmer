@@ -24,9 +24,11 @@ def import_confirmation(character: str, source: str, exists: bool) -> str:
     character = settings.profile_display(character)
     if exists:
         return _("Replace the saved Uncle Farmer settings for {character} with those exported from {source}?\n\n"
-                 "This replaces combat, key, potion, bag, pet, travel and restock choices. "
-                 "It keeps {character}'s own scan and learned hearthstone location. Nothing changes "
-                 "until you choose Yes.", character=character, source=source)
+                 "This replaces every choice of {character}: combat, key, potion, bag, pet, travel and "
+                 "restock choices, the team, the talents and the medals, the Before farming and After farming "
+                 "lists, and the Autopilot's choices. It keeps {character}'s own scan, learned hearthstone "
+                 "location, gathering places, saved account and the Autopilot's daily schedule. Nothing "
+                 "changes until you choose Yes.", character=character, source=source)
     return _("Create Uncle Farmer settings for {character} from {source}?\n\n"
              "This creates settings for that name only. It doesn't create or log in to a Mist World "
              "character. The choices take effect when that character is scanned or run. Nothing changes "
@@ -525,8 +527,9 @@ class EditingMixin(FrameParts):
 
     def reinstall_agent(self, folder: str, why: str) -> None:
         """Ask; on OK close every open game (a game loads the agent only as it starts), then
-        install the agent again. Nothing happens while a bot runs: its game would close under it."""
-        if self.runs:
+        install the agent again. Nothing happens while a bot is going (a run, a chain or a transfer between two
+        runs, a lost run waiting to carry on): its game would close under it."""
+        if self.bots_going():
             error(self, _("Uncle Farmer's agent needs to be reinstalled: {why}. Stop every running bot, then "
                           "use File, Settings, Install.", why=why))
             return

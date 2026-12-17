@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+**Smaller fixes: prices, renames, the market list, the import and the chain**
+
+- Potion Maker: starting with the market among the places to take materials from, it names the materials the plan needs that have no most price and asks first (it used to ask only when no material had any price, and also when nothing was to be bought).
+- Saving a plan or a script under a new name tells you what still uses the old name (schedules, the character chain, the Before and After farming lists, an Autopilot day). Nothing is changed or blocked.
+- Several market windows share My list and the seller IDs: a window opened earlier no longer puts back an item you took off in another, or loses one you added there.
+- The question before importing character settings says everything it replaces (the team, the talents, the medals, the Before and After farming lists, the Autopilot) and what it keeps (scan, hearthstone place, gathering places, account, the Autopilot's daily schedule).
+- A run that muted the game gives its speech back according to the mode you have when it ends: Always keeps the game muted, While a bot runs gives it back.
+- Stop ends the character chain's log-out at once, as it does for the transfer; reinstalling the agent and updating wait for a chain or a transfer between two runs, as Install and Remove already do.
+
 **The agent installer: clearer refusals, safer closing, a real check of the agent file**
 
 - The agent installer is more careful with the game's options file: it says at once, with the file's name, when it is read-only or open elsewhere, shows the real state again after a refusal, leaves a UTF-16 file alone (and rewrites one a power cut filled with zeros), refuses a folder without mw.exe, keeps the game folder after Install then Cancel, clears old temporary files beside it, and an unreadable options file no longer stops Settings from opening.

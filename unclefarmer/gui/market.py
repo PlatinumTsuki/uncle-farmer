@@ -11,6 +11,7 @@ The bot stays at the marketplace after each job, so the next search starts at on
 from __future__ import annotations
 
 import bisect
+import copy
 import csv
 import os
 import time
@@ -272,7 +273,26 @@ class MarketFrame(wx.Frame):
         except Exception:          # no game reading: the list without a server name
             return ""
 
+    def saved_now(self) -> dict[str, Any] | None:
+        """My list and my sellers as the file holds them now; None when it is missing, empty or can't be read
+        (what this window holds is then the only copy)."""
+        try:
+            return load_saved() if market.read_file(market.SAVED_FILE) else None
+        except (OSError, ValueError):
+            return None
+
+    def update_saved(self, change: Callable[[dict[str, Any]], None]) -> None:
+        """My list and my sellers are one file for every market window: `change` is made on what the file
+        holds now (not on what this window read when it opened, which another window may have changed
+        since) and written at once. A file that is missing or unreadable falls back on what this window
+        holds, so it is written whole again."""
+        fresh = self.saved_now() or copy.deepcopy(self.saved)
+        change(fresh)
+        market.write_file(market.SAVED_FILE, fresh)
+        self.saved = fresh
+
     def load_list(self) -> None:
+        self.saved = self.saved_now() or self.saved         # another window may have changed it
         self.rows, self.head = market.load_list(self.server)
         made = str(self.head.get("made") or "?")
         if self.head.get("shipped"):
@@ -376,14 +396,14 @@ class MarketFrame(wx.Frame):
                 error(self, _("Pick an item in the list or type a name."))
                 return
             s.cat = picked.cat if picked is not None and picked.cat != ALL else (cat if cat >= ALL else None)
-            remember_items(self.saved, s.names, s.max_price)
+            self.update_saved(lambda saved, s=s: remember_items(saved, s.names, s.max_price))
         elif kind == "seller":
             s.sellers = market.ids_of(self.seller_ids.GetValue())
             if not s.sellers:
                 error(self, _("Type one or more seller IDs."))
                 return
             s.cat = cat if cat >= 0 else None
-            remember_sellers(self.saved, s.sellers)
+            self.update_saved(lambda saved, s=s: remember_sellers(saved, s.sellers))
             self.fill_sellers()
         else:
             if cat < 0:
@@ -394,6 +414,7 @@ class MarketFrame(wx.Frame):
 
     def start_list_search(self) -> None:
         """Search my whole list: every remembered item at once, each with its own most a unit."""
+        self.saved = self.saved_now() or self.saved         # My list as the file holds it now
         limits = market.list_limits(self.saved["items"])
         if not limits:
             error(self, _("My list is empty. Search for an item, or Remember this item, to add one."))
@@ -403,7 +424,6 @@ class MarketFrame(wx.Frame):
     def _launch(self, s: Search) -> None:
         if self.busy():
             return
-        market.write_file(market.SAVED_FILE, self.saved)
         market.write_file(market.job_file(market.REQUEST_FILE, self.pid), s.to_json())
         if not self.run("market search", _("Market search")):
             return                      # refused: the last results stay as they were
@@ -424,8 +444,11 @@ class MarketFrame(wx.Frame):
         if item is None:
             error(self, _("The selected item isn't in My list."))
             return
-        self.saved["items"].remove(item)
-        market.write_file(market.SAVED_FILE, self.saved)
+        gone = str(item["name"]).casefold()
+
+        def take_off(saved: dict[str, Any]) -> None:
+            saved["items"] = [i for i in saved["items"] if str(i["name"]).casefold() != gone]
+        self.update_saved(take_off)
         at = first_selected(self.items)
         self.load_list()
         if self.shown_rows:
@@ -451,8 +474,8 @@ class MarketFrame(wx.Frame):
             names = [r.label]
         if not names:
             return
-        remember_items(self.saved, names, self.max_price.GetValue())
-        market.write_file(market.SAVED_FILE, self.saved)
+        most = self.max_price.GetValue()
+        self.update_saved(lambda saved: remember_items(saved, names, most))
         self.load_list()
         speech.speak(_("remembered: {names}", names=", ".join(names)))
 
