@@ -28,7 +28,7 @@ Include as much of the following information as you can:
 - What happened instead.
 - Which map you were on.
 - Which plan or script you were running.
-- The day's log from the `logs` folder, if available.
+- The character's log from `logs/chars` and the day's log from the `logs` folder, if available.
 
 Before sharing a log, please check it for private information. It may contain the names of players who sent your character private messages. You can remove those names before attaching the log.
 

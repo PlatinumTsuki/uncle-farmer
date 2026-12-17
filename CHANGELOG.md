@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**Test and documentation upkeep after dev's recent changes**
+
+- Gathering no longer fails on a character sheet whose level is missing or not a number: it says the level couldn't be read
+- The simulation's level cap no longer limits the gathering destination test
+- `CONTRIBUTING.md` asks for the character's log from `logs/chars` with a bug report
+
 **Translations: import errors, language setting, and small fixes**
 
 - Import errors for plans and character settings ("this isn't a plan file", "the plan has an invalid field: ...") are now translated, with a separate sentence for one field and for several

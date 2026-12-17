@@ -182,8 +182,8 @@ def read_level(b: Bot) -> int | None:
     end = b.clock.time() + SHEET_WAIT
     while True:
         if sheet:
-            level = sheet.get("level", 0)
-            if level > 0 and sheet.get("age", 0) <= 3:
+            level = sheet.get("level")
+            if isinstance(level, (int, float)) and level > 0 and sheet.get("age", 0) <= 3:
                 return int(level)
         if b.clock.time() >= end:
             b.log(_("couldn't read the character level for Gathering"), speak=True)
