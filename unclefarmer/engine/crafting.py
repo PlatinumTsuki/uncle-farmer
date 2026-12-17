@@ -1412,12 +1412,28 @@ def _look(r: Mapping[str, Any]) -> tuple[str, int, int] | None:
     return None
 
 
-def _piece_uids(b: Bot, item: str) -> list[int] | None:
+def _alike(rows: Sequence[Mapping[str, Any]]) -> bool:
+    """The pieces are the same piece in all but the uid (same name, quality and level)."""
+    looks = [_look(r) for r in rows]
+    return looks[0] is not None and all(look == looks[0] for look in looks)
+
+
+def _below(r: Mapping[str, Any], target: int) -> bool:
+    """The piece has not reached the goal (a level the game left out counts as not reached)."""
+    level = r.get("enhanced", r.get("p"))
+    return not (type(level) is int and level >= target)
+
+
+def _piece_uids(b: Bot, item: str, target: int | None = None) -> list[int] | None:
     """The uids of the pieces named exactly `item` that the Forger can enhance: those in the bag
     (a worn piece answers "cannot be enhanced", a broken one is not offered) - one uid, or several
     that are the same piece in all but the uid (same name, quality and level), the first one first.
+    With a goal (target, the level to reach), pieces of the bag that differ are told apart by it: the
+    ones that have reached it are set aside, and if exactly the pieces below it are alike they are the
+    ones meant (a +12 and a +3, the goal +12: the +3); if every piece has reached it, there is nothing to
+    do and the first one is looked at ("done").
     `mem equipment` gives the plain name; the menus put a word for the level before it. None, said,
-    when no piece can be taken or when the ones in the bag differ (which one is meant can't be told)."""
+    when no piece can be taken or when the ones that count differ (which one is meant can't be told)."""
     got: object = b.a.json("mem equipment")
     if not jsonio.is_array(got):
         raise Stopped(_("the game didn't say what equipment you have - nothing was enhanced"))
@@ -1425,11 +1441,16 @@ def _piece_uids(b: Bot, item: str) -> list[int] | None:
     named = [r for r in got if jsonio.is_object(r) and isinstance(r.get("uid"), int) and _shown(r.get("name")) == want]
     in_bag = [r for r in named if _piece_state(r) == BAG]
     if in_bag:
-        looks = [_look(r) for r in in_bag]
-        if looks[0] is not None and all(look == looks[0] for look in looks):
-            return [int(r["uid"]) for r in in_bag]
+        meant = in_bag
+        if target is not None and len(in_bag) > 1 and not _alike(in_bag):
+            below = [r for r in in_bag if _below(r, target)]
+            if not below:
+                return [int(r["uid"]) for r in in_bag]       # every piece has reached the goal: "done"
+            meant = below                                      # set aside what has reached it
+        if _alike(meant):
+            return [int(r["uid"]) for r in meant]
         b.log(_("{n} pieces are named {item}: which one to enhance can't be told - none was touched",
-                n=len(in_bag), item=item), speak=True)
+                n=len(meant), item=item), speak=True)
     elif any(_piece_state(r) == WORN for r in named):
         b.log(_("{item} is worn and the Forger doesn't enhance worn pieces: take it off first - nothing was touched",
                 item=item), speak=True)
@@ -1668,7 +1689,7 @@ def enhance(b: Bot, cfg: dict[str, Any], check_only: bool=False) -> None:
 def _forger_offer(b: Bot, job: _EnhanceJob, item: str) -> tuple[str, None] | tuple[None, _Offer]:
     """The Forger's offer for the item's next level: (None, what it takes), or ("stop" | "next",
     None) when there is nothing to try."""
-    uids = [job.uids[item]] if item in job.uids else _piece_uids(b, item)
+    uids = [job.uids[item]] if item in job.uids else _piece_uids(b, item, job.target)
     if uids is None:
         return "next", None
     open_craftsman(b, "forger", job.where)

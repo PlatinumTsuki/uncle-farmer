@@ -12690,9 +12690,9 @@ msgid "{name} (speed +{speed}, level {level})"
 msgstr "{name} (vitesse +{speed}, niveau {level})"
 
 msgid ""
-"{name} (the bag has pieces of this name that differ: none will be touched)"
+"{name} (the bag has pieces of this name that differ: only the one below your goal is enhanced, and only if just one is; otherwise none is touched)"
 msgstr ""
-"{name} (le sac contient des pièces de ce nom qui diffèrent : aucune ne sera touchée)"
+"{name} (le sac a des pièces de ce nom qui diffèrent : seule celle qui est sous votre objectif est améliorée, et seulement s'il n'y en a qu'une ; sinon aucune n'est touchée)"
 
 msgid "{name} ({id})"
 msgstr "{name} ({id})"
@@ -13726,6 +13726,11 @@ msgstr "{w} sur {h} cases, {n} sorties."
 
 #~ msgid "{item}: {n} used x {price} = {cost} arnebia"
 #~ msgstr "{item} : {n} utilisés x {price} = {cost} arnebia"
+
+#~ msgid ""
+#~ "{name} (the bag has pieces of this name that differ: none will be touched)"
+#~ msgstr ""
+#~ "{name} (le sac contient des pièces de ce nom qui diffèrent : aucune ne sera touchée)"
 
 #~ msgid ""
 #~ "{name}'s game was lost: opening it again and carrying on where the run was ({n} of {most} today)."

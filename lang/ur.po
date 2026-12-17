@@ -12606,9 +12606,9 @@ msgid "{name} (speed +{speed}, level {level})"
 msgstr "{name} (speed +{speed}, level {level})"
 
 msgid ""
-"{name} (the bag has pieces of this name that differ: none will be touched)"
+"{name} (the bag has pieces of this name that differ: only the one below your goal is enhanced, and only if just one is; otherwise none is touched)"
 msgstr ""
-"{name} (bag mein is naam ki pieces alag alag hain: koi nahin chhui jayegi)"
+"{name} (bag mein is naam ke pieces mein farq hai: sirf woh piece enhance hoga jo aap ke goal se neeche ho, aur sirf tab jab aisa ek hi ho; warna koi nahi chhua jayega)"
 
 msgid "{name} ({id})"
 msgstr "{name} ({id})"
@@ -13684,6 +13684,11 @@ msgstr "{w} bar {h} tiles, {n} exits."
 
 #~ msgid "{item}: {n} used x {price} = {cost} arnebia"
 #~ msgstr "{item}: {n} istemal x {price} = {cost} arnebia"
+
+#~ msgid ""
+#~ "{name} (the bag has pieces of this name that differ: none will be touched)"
+#~ msgstr ""
+#~ "{name} (bag mein is naam ki pieces alag alag hain: koi nahin chhui jayegi)"
 
 #~ msgid ""
 #~ "{name}'s game was lost: opening it again and carrying on where the run was ({n} of {most} today)."

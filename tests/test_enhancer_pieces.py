@@ -255,3 +255,58 @@ def test_a_hand_edited_list_of_pieces_asks_the_forger_for_nothing(monkeypatch: p
                      check_only=True)
     assert forger.chosen == []
     assert forger.bot.lines == []             # not one letter of a text asked for as if it were a piece
+
+
+# ---------------------------------------------------------------- pieces of one name that differ, and the goal
+def test_the_piece_below_the_goal_is_the_one_meant_when_another_has_reached_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A +12 and a +3 in the bag, the goal +12: the +12 has nothing left to do, the +3 is enhanced."""
+    forger = Forger(monkeypatch, [piece(120, 0, level=12), piece(121, 0, level=3)], listed=[120, 121])
+    lines = forger.run()
+    assert forger.chosen == [121]
+    assert not any("which one to enhance" in line for line in lines)
+
+
+def test_pieces_that_have_reached_the_goal_are_set_aside_before_telling_alike_ones(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    gear = [piece(120, 0, level=12), piece(121, 0, level=3), piece(122, 0, level=3)]
+    forger = Forger(monkeypatch, gear, listed=[120, 122, 121])
+    forger.run()
+    assert forger.chosen == [121]                      # one of the two alike +3, not the +12
+    unlisted = Forger(monkeypatch, gear, listed=[120, 122])
+    unlisted.run()
+    assert unlisted.chosen == [122]                    # the one the Forger does list
+
+
+def test_several_pieces_below_the_goal_that_differ_are_left_alone_and_it_is_said(monkeypatch: pytest.MonkeyPatch) -> None:
+    forger = Forger(monkeypatch, [piece(120, 0, level=12), piece(121, 0, level=3), piece(122, 0, level=5)],
+                    listed=[120, 121, 122])
+    lines = forger.run()
+    assert forger.chosen == []
+    assert any("2 pieces are named Wildfire Armor" in line for line in lines)      # the two below, not the three
+
+
+def test_pieces_that_differ_and_all_reached_the_goal_have_nothing_to_do(monkeypatch: pytest.MonkeyPatch) -> None:
+    forger = Forger(monkeypatch, [piece(120, 0, level=12), piece(121, 0, quality=2, level=12)], listed=[120, 121])
+    for row in forger.rows:
+        row[0]["options"] = [" Wildfire Armor;perfect | enhancement level: 12"]
+    lines = forger.run()
+    assert forger.chosen == []
+    assert any("+12: done" in line for line in lines)
+    assert not any("which one to enhance" in line for line in lines)
+
+
+def test_a_piece_whose_level_is_unknown_is_not_set_aside(monkeypatch: pytest.MonkeyPatch) -> None:
+    bare = {"uid": 121, "name": "Wildfire Armor", "equipped": 0, "quality": 1}
+    forger = Forger(monkeypatch, [piece(120, 0, level=12), bare], listed=[120, 121])
+    lines = forger.run()
+    assert forger.chosen == []
+    assert any("pieces are named" in line or "which one to enhance" in line for line in lines)
+
+
+def test_without_a_goal_pieces_that_differ_are_still_left_alone() -> None:
+    """The window asks without a goal: what differs stays marked as not told apart."""
+    from test_crafting import Bot as GameBot
+    bot = GameBot(bag=[])
+    bot.gear = [piece(120, 0, level=12), piece(121, 0, level=3)]
+    assert crafting._piece_uids(as_bot(bot), "Wildfire Armor") is None
+    assert crafting._piece_uids(as_bot(bot), "Wildfire Armor", 12) == [121]

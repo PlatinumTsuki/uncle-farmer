@@ -12277,7 +12277,7 @@ msgid "{name} (speed +{speed}, level {level})"
 msgstr "{name} (hız +{speed}, seviye {level})"
 
 msgid ""
-"{name} (the bag has pieces of this name that differ: none will be touched)"
+"{name} (the bag has pieces of this name that differ: only the one below your goal is enhanced, and only if just one is; otherwise none is touched)"
 msgstr ""
 
 msgid "{name} ({id})"

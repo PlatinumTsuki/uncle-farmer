@@ -40,7 +40,7 @@
 
 **Equipment Enhancer: only pieces in the bag**
 
-- The Forger answers "The equipment you are wearing cannot be enhanced" to a worn piece, so the Equipment Enhancer now takes only the piece in your bag, by its own number in the Forger's list: never a worn piece, never a broken one. Pieces of one name that are the same in quality and level are interchangeable (the first the Forger lists is enhanced); if they differ, none is touched and it says so. If only a worn piece bears the name it says to take it off first, and if the game still refuses a piece it says so, spends nothing and goes on to the next piece
+- The Forger answers "The equipment you are wearing cannot be enhanced" to a worn piece, so the Equipment Enhancer now takes only the piece in your bag, by its own number in the Forger's list: never a worn piece, never a broken one. Pieces of one name that are the same in quality and level are interchangeable (the first the Forger lists is enhanced); if they differ, the pieces that have already reached your goal are set aside first: when only one is left below it, that one is enhanced (a +12 and a +3, the goal +12: the +3), and when several that differ are left, none is touched and it says so. If only a worn piece bears the name it says to take it off first, and if the game still refuses a piece it says so, spends nothing and goes on to the next piece
 - The Enhancer's list says where it comes from (the last scan of your bag), says when there is no scan or nothing to enhance, marks names whose bag pieces differ, and keeps a choice made earlier that the scan no longer offers (marked "chosen before") instead of dropping it unseen
 - The scan keeps the quality of the bag's gear, and a name ticked twice is enhanced once
 
