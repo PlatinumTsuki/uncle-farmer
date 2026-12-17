@@ -207,10 +207,12 @@ def _say_loot(bot: Bot, before: dict[str, int] | None) -> None:
         return
     try:
         deal = transactions.InventoryTransaction(before)
-        after = deal.paid(bot, transactions.counts(bot), LOOT_WAIT)
+        rows = bot.bag_rows()
+        names = transactions.spellings_of(rows)      # as the game spells them, from the first reading
+        after = deal.paid(bot, transactions.counts_of(rows), LOOT_WAIT)
         if not after and getattr(bot, "bag_unread", False):
             return                          # no bag to compare with: no loot line, never a wrong one
-        names = {(r.get("name") or "").strip().lower(): (r.get("name") or "").strip() for r in bot.bag_rows()}
+        names.update(transactions.spellings_of(bot.bag_rows()))     # a later reading may know more
     except Exception:
         return
     got = [(names.get(n) or n, after[n] - before.get(n, 0)) for n in after if after[n] > before.get(n, 0)]

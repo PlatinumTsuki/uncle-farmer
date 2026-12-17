@@ -34,11 +34,11 @@ def _key(token: str) -> str | None:
     # The game's own key table (game.aJ, javap 2026-10-04): NUM0-NUM9 are the NUMBER-ROW keys
     # (VK 48-57); the keypad is NUMPAD0-NUMPAD9 (VK 96-105). Pressing the keypad for "NUM1" does
     # nothing - that is why the HP potion never fired in the Orcus Tribe test.
-    if t.startswith("NUMPAD") and t[6:].isdigit():
+    if t.startswith("NUMPAD") and t[6:].isascii() and t[6:].isdigit():
         return "num" + t[6:]
-    if t.startswith("NUM") and t[3:].isdigit():
+    if t.startswith("NUM") and t[3:].isascii() and t[3:].isdigit():
         return t[3:]
-    if t.startswith("F") and t[1:].isdigit():
+    if t.startswith("F") and t[1:].isascii() and t[1:].isdigit():
         return t.lower()
     return None
 

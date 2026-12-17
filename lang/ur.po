@@ -6026,6 +6026,11 @@ msgstr ""
 msgid "The last scan found no piece in the bag that can be enhanced."
 msgstr "Aakhri scan ko bag mein koi aisi piece nahin mili jo enhance ho sake."
 
+msgid ""
+"The last scan lacks the quality or the level of some pieces that share a name, so they can't be told apart: scan again."
+msgstr ""
+"Akhri scan mein ek hi naam ke kuch pieces ki quality ya level nahin hai, is liye unhein alag nahin kiya ja sakta: dobara scan karein."
+
 msgid "The listener is busy or disconnected. Try again."
 msgstr "Sunne wala masroof hai ya alag hai. Dobara koshish karein."
 
@@ -7757,6 +7762,9 @@ msgid ""
 "corpse harvesting needs the game's agent {need} or newer - restart the game so the new agent loads"
 msgstr ""
 "corpse harvesting ke liye game ka agent {need} ya naya chahiye - game dobara shuru karein taake naya agent load ho"
+
+msgid "could not check the sale of {item}: the bag could not be read"
+msgstr "{item} ki sale check nahin ho saki: bag parha nahin ja saka"
 
 msgid "couldn't add the {shard}"
 msgstr "{shard} shamil nahi kar sake"

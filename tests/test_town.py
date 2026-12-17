@@ -1887,3 +1887,45 @@ def test_a_collection_sale_does_not_count_the_arnebia_won_on_the_way(monkeypatch
 
     monkeypatch.setattr(town, "pick", stand_in(town.pick, pick))
     assert town.sell_collection(as_bot(held), ("fish",)) == 400
+
+
+def test_a_sale_made_but_not_checked_says_so_and_is_no_number(monkeypatch: pytest.MonkeyPatch) -> None:
+    _one_buyer(monkeypatch)
+    tb = FlakyBag(bag=[{"name": "Large Red Potion", "count": 10}])
+    monkeypatch.setattr(town, "visit", stand_in(town.visit, returning("Buyer")))
+    tb.dialog = lambda: {"open": 1, "top": menu(opt("10 Large Red Potion; Unit price 5 arnebia"))}
+
+    def pick(b: Any, pattern: str, quantity: int | None = None) -> bool:
+        tb.remove("Large Red Potion", quantity or 0)
+        tb.failing = True
+        return True
+
+    monkeypatch.setattr(town, "pick", stand_in(town.pick, pick))
+    got = town.sell(as_bot(tb), "Large Red Potion")
+    assert got == 0 and isinstance(got, town._Unchecked)                    # pyright: ignore[reportPrivateUsage]
+    assert any("could not check the sale of Large Red Potion: the bag could not be read" in x for x in tb.lines)
+
+
+def test_a_sale_that_could_not_be_checked_is_not_stored_or_called_unbought(monkeypatch: pytest.MonkeyPatch) -> None:
+    b = _unload_bot([{"name": "Odd Rock", "count": 2}])
+    monkeypatch.setattr(bagrules, "plan", stand_in(bagrules.plan, returning([("Odd Rock", "sell", 2)])))
+    monkeypatch.setattr(bagrules, "buyer", stand_in(bagrules.buyer, lambda name: "Buyer"))
+    monkeypatch.setattr(town, "shard_catalog", stand_in(town.shard_catalog, lambda: ({}, {})))
+    monkeypatch.setattr(town, "sell", stand_in(town.sell, lambda b, item, n: town.UNCHECKED))
+    stored: list[tuple[str, int | None]] = []
+    monkeypatch.setattr(town, "deposit", stand_in(town.deposit, lambda b, item, n: stored.append((item, n)) or 2))
+    assert town.unload(as_bot(b)) == 0
+    assert stored == []
+    assert not any("nobody I know buys" in line for line in b.lines)
+
+
+def test_a_sale_that_did_not_happen_is_still_stored(monkeypatch: pytest.MonkeyPatch) -> None:
+    b = _unload_bot([{"name": "Odd Rock", "count": 2}])
+    monkeypatch.setattr(bagrules, "plan", stand_in(bagrules.plan, returning([("Odd Rock", "sell", 2)])))
+    monkeypatch.setattr(bagrules, "buyer", stand_in(bagrules.buyer, lambda name: "Buyer"))
+    monkeypatch.setattr(town, "shard_catalog", stand_in(town.shard_catalog, lambda: ({}, {})))
+    monkeypatch.setattr(town, "sell", stand_in(town.sell, lambda b, item, n: 0))
+    stored: list[tuple[str, int | None]] = []
+    monkeypatch.setattr(town, "deposit", stand_in(town.deposit, lambda b, item, n: stored.append((item, n)) or 2))
+    town.unload(as_bot(b))
+    assert stored == [("Odd Rock", 2)]

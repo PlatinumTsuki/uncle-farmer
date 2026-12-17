@@ -5897,6 +5897,10 @@ msgstr ""
 msgid "The last scan found no piece in the bag that can be enhanced."
 msgstr ""
 
+msgid ""
+"The last scan lacks the quality or the level of some pieces that share a name, so they can't be told apart: scan again."
+msgstr ""
+
 msgid "The listener is busy or disconnected. Try again."
 msgstr "Dinleyici meşgul ya da bağlantısı kesik. Yeniden dene."
 
@@ -7566,6 +7570,9 @@ msgid ""
 "corpse harvesting needs the game's agent {need} or newer - restart the game so the new agent loads"
 msgstr ""
 "ceset hasadı için oyunun ajanı {need} ya da daha yenisi gerekiyor - yeni ajanın yüklenmesi için oyunu yeniden başlat"
+
+msgid "could not check the sale of {item}: the bag could not be read"
+msgstr ""
 
 msgid "couldn't add the {shard}"
 msgstr "{shard} eklenemedi"

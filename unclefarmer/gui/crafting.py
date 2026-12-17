@@ -8,7 +8,7 @@ prices, and says what it would do), Start runs it. Both run as a job on that cha
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any, cast
 
 import wx
@@ -460,13 +460,18 @@ class GemBreakerDialog(ToolDialog):
         super().done(code)
 
 
-def bag_candidates(scan: Mapping[str, Any]) -> tuple[dict[str, str], bool]:
-    """(the pieces the list offers: name -> what the list shows, whether the scan listed the bag's gear at all).
-    A name is offered when a piece of it in the bag can still go up; a name that several bag pieces
-    bear, not all alike (the tool can't tell which is meant), is marked so."""
+def unclear(pieces: Sequence[Mapping[str, Any]]) -> bool:
+    """Several bag pieces of one name, the quality or the level of one of them missing from the scan
+    (an older scan did not keep the quality): equal on what the scan has does not make them alike."""
+    return len(pieces) > 1 and any(type(p.get("quality")) is not int or type(p.get("enhanced")) is not int
+                                   for p in pieces)
+
+
+def _bag_pieces(scan: Mapping[str, Any]) -> dict[str, list[dict[str, Any]]] | None:
+    """The scan's bag gear that can be enhanced, by name; None when the scan has no list of it."""
     rows: object = scan.get("bag_gear")
     if not isinstance(rows, list):
-        return {}, False
+        return None
     by_name: dict[str, list[dict[str, Any]]] = {}
     for row in cast("list[object]", rows):
         if isinstance(row, dict) and isinstance(cast("dict[str, Any]", row).get("name"), str):
@@ -474,11 +479,30 @@ def bag_candidates(scan: Mapping[str, Any]) -> tuple[dict[str, str], bool]:
             name = gear_name(piece["name"])
             if name and enhanceable(name):
                 by_name.setdefault(name, []).append(piece)
+    return by_name
+
+
+def _all_maxed(pieces: Sequence[Mapping[str, Any]]) -> bool:
+    return all(isinstance(p.get("enhanced"), int) and p["enhanced"] >= MAX_ENHANCE for p in pieces)
+
+
+def has_unclear(scan: Mapping[str, Any]) -> bool:
+    """Whether a name the list offers is marked for want of a quality or a level in the scan."""
+    return any(unclear(pieces) for pieces in (_bag_pieces(scan) or {}).values() if not _all_maxed(pieces))
+
+
+def bag_candidates(scan: Mapping[str, Any]) -> tuple[dict[str, str], bool]:
+    """(the pieces the list offers: name -> what the list shows, whether the scan listed the bag's gear at all).
+    A name is offered when a piece of it in the bag can still go up; a name that several bag pieces
+    bear, not all alike (the tool can't tell which is meant, or the scan lacks what would tell), is marked so."""
+    by_name = _bag_pieces(scan)
+    if by_name is None:
+        return {}, False
     out: dict[str, str] = {}
     for name, pieces in by_name.items():
-        if all(isinstance(p.get("enhanced"), int) and p["enhanced"] >= MAX_ENHANCE for p in pieces):
+        if _all_maxed(pieces):
             continue
-        differ = len({(p.get("quality"), p.get("enhanced")) for p in pieces}) > 1
+        differ = len({(p.get("quality"), p.get("enhanced")) for p in pieces}) > 1 or unclear(pieces)
         out[name] = _("{name} (the bag has pieces of this name that differ: only the one below your goal is enhanced, "
                       "and only if just one is; otherwise none is touched)",
                       name=name) if differ else name
@@ -490,7 +514,7 @@ def _same(name: str) -> str:
     return " ".join(name.split()).casefold()
 
 
-def enhancer_note(scanned: bool, offers: bool, kept: bool) -> str:
+def enhancer_note(scanned: bool, offers: bool, kept: bool, lacking: bool = False) -> str:
     """What to know about the Equipment Enhancer's list, read before the list itself."""
     if not scanned:
         return _("There is no scan of this character's bag with its gear yet. Scan it in the profile window, "
@@ -499,6 +523,9 @@ def enhancer_note(scanned: bool, offers: bool, kept: bool) -> str:
                "take it off first. A piece you got after the scan is listed once you scan again.")]
     if not offers:
         lines.append(_("The last scan found no piece in the bag that can be enhanced."))
+    if lacking:
+        lines.append(_("The last scan lacks the quality or the level of some pieces that share a name, so they can't "
+                       "be told apart: scan again."))
     if kept:
         lines.append(_("A piece marked as chosen before is not offered by the last scan (not in the bag, or at the "
                        "highest level); the tool looks in the bag when it runs. Untick it to forget it."))
@@ -533,7 +560,7 @@ class EnhancerDialog(ToolDialog):
         labels = [offered[g] for g in sorted(offered, key=str.lower)] + [
             _("{name} (chosen before, not offered by the last scan)", name=g) for g in kept]
         self.note = labeled(panel, box, _("About this list:"),
-                lambda w: wx.TextCtrl(w, value=enhancer_note(scanned, bool(offered), bool(kept)),
+                lambda w: wx.TextCtrl(w, value=enhancer_note(scanned, bool(offered), bool(kept), has_unclear(scan)),
                                       style=wx.TE_MULTILINE | wx.TE_READONLY, size=wx.Size(-1, 70)))
         self.items = labeled(panel, box, _("&Equipment to enhance:"), lambda w: wx.CheckListBox(w, size=wx.Size(-1, 170)), 1)
         self.items.Set(labels)

@@ -1426,7 +1426,8 @@ def _below(r: Mapping[str, Any], target: int) -> bool:
 
 def _piece_uids(b: Bot, item: str, target: int | None = None) -> list[int] | None:
     """The uids of the pieces named exactly `item` that the Forger can enhance: those in the bag
-    (a worn piece answers "cannot be enhanced", a broken one is not offered) - one uid, or several
+    (a worn piece answers "cannot be enhanced", a broken one is not offered) - one uid (a lone piece is taken
+    as it is, whatever the game left out of it), or several
     that are the same piece in all but the uid (same name, quality and level), the first one first.
     With a goal (target, the level to reach), pieces of the bag that differ are told apart by it: the
     ones that have reached it are set aside, and if exactly the pieces below it are alike they are the
@@ -1447,7 +1448,7 @@ def _piece_uids(b: Bot, item: str, target: int | None = None) -> list[int] | Non
             if not below:
                 return [int(r["uid"]) for r in in_bag]       # every piece has reached the goal: "done"
             meant = below                                      # set aside what has reached it
-        if _alike(meant):
+        if len(in_bag) == 1 or _alike(meant):      # a lone piece has nothing to be told apart from
             return [int(r["uid"]) for r in meant]
         b.log(_("{n} pieces are named {item}: which one to enhance can't be told - none was touched",
                 n=len(meant), item=item), speak=True)

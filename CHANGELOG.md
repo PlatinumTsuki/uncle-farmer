@@ -43,6 +43,16 @@
 - The Forger answers "The equipment you are wearing cannot be enhanced" to a worn piece, so the Equipment Enhancer now takes only the piece in your bag, by its own number in the Forger's list: never a worn piece, never a broken one. Pieces of one name that are the same in quality and level are interchangeable (the first the Forger lists is enhanced); if they differ, the pieces that have already reached your goal are set aside first: when only one is left below it, that one is enhanced (a +12 and a +3, the goal +12: the +3), and when several that differ are left, none is touched and it says so. If only a worn piece bears the name it says to take it off first, and if the game still refuses a piece it says so, spends nothing and goes on to the next piece
 - The Enhancer's list says where it comes from (the last scan of your bag), says when there is no scan or nothing to enhance, marks names whose bag pieces differ, and keeps a choice made earlier that the scan no longer offers (marked "chosen before") instead of dropping it unseen
 - The scan keeps the quality of the bag's gear, and a name ticked twice is enhanced once
+- A single piece in the bag is enhanced even when the game left its quality or level out (there is nothing to tell it from); two such pieces are still left alone
+- When a scan made before the quality was kept lists several bag pieces of one name, the list marks the name as pieces that can't be told apart and the note says to scan again
+
+**Typed and received numbers, sales and chest loot: small fixes**
+
+- Text a player types or the game sends is read as a number only when it is made of the digits 0-9: `wait ²` from a trusted player gets the usage text, and a phrases line, a plan cell list, a team list, a chat room or a menu answer holding such a digit no longer raises an error
+- A run ended by a file error writes its trace to the character's own log (the common `errors.log` only when there is none or it can't be written); the run still counts as the game lost
+- A script's `mp` is -1 when the character sheet has no age, as for the bot's own MP reading
+- A sale made while the bag could not be read says "could not check the sale" and no number, instead of "nobody I know buys it" and storing what was already sold
+- A chest's loot line keeps the game's spelling of an item when the second bag reading fails
 
 **Test and documentation upkeep after dev's recent changes**
 

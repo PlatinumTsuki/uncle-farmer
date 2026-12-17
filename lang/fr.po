@@ -6072,6 +6072,11 @@ msgstr ""
 msgid "The last scan found no piece in the bag that can be enhanced."
 msgstr "Le dernier scan n'a trouvé aucune pièce du sac pouvant être améliorée."
 
+msgid ""
+"The last scan lacks the quality or the level of some pieces that share a name, so they can't be told apart: scan again."
+msgstr ""
+"Le dernier scan n'a pas la qualité ou le niveau de certaines pièces qui portent le même nom : elles ne peuvent pas être distinguées. Refaites un scan."
+
 msgid "The listener is busy or disconnected. Try again."
 msgstr "L'écoute est occupée ou déconnectée. Réessayez."
 
@@ -7821,6 +7826,9 @@ msgid ""
 "corpse harvesting needs the game's agent {need} or newer - restart the game so the new agent loads"
 msgstr ""
 "la récolte des cadavres demande l'agent {need} ou plus récent : redémarrez le jeu pour charger le nouvel agent"
+
+msgid "could not check the sale of {item}: the bag could not be read"
+msgstr "impossible de vérifier la vente de {item} : le sac n'a pas pu être lu"
 
 msgid "couldn't add the {shard}"
 msgstr "impossible d'ajouter le {shard}"

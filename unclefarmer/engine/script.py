@@ -1301,7 +1301,7 @@ class Runner:
         reading = b.mp_now(me, clock_for(b).time())
         if reading:
             mp, maxmp = reading
-        elif sheet.get("age", 0) < SHEET_FRESH:
+        elif sheet.get("age", 999) < SHEET_FRESH:
             mp, maxmp = sheet.get("mp", -1), sheet.get("maxmp", -1)
         else:
             mp, maxmp = -1, sheet.get("maxmp", -1)      # an old sheet's MP says nothing of now

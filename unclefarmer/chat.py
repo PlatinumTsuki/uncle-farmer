@@ -99,7 +99,7 @@ def is_room(key: str) -> bool:
 def room_of(key: str) -> tuple[str, int]:
     """("5", 10) for "5@10"."""
     channel, _at, room = key.partition("@")
-    return channel, int(room) if room.isdigit() else 0
+    return channel, int(room) if room.isascii() and room.isdigit() else 0
 
 
 def room_name(channel: str, room: int, name: str | None) -> str:
@@ -365,7 +365,7 @@ class Feed(threading.Thread):
         opened (agent v34 `idof`). None when it isn't known - never an earlier session's name
         (playernames): someone else may have it by now."""
         who = who.strip()
-        if who.isdigit():
+        if who.isascii() and who.isdigit():
             return int(who)
         # the same letters first: another player's name may differ only in case
         hit = next((pid for pid, name in list(self.known.items()) if name == who), None) or self.ids.get(who.lower())
@@ -427,7 +427,7 @@ class Feed(threading.Thread):
             return _("The game didn't send it: {why}", why=e)
         if r.startswith("sent"):
             bits = r.split()
-            self.voice_parts = int(bits[1]) if len(bits) > 1 and bits[1].isdigit() else 1
+            self.voice_parts = int(bits[1]) if len(bits) > 1 and bits[1].isascii() and bits[1].isdigit() else 1
             return None
         if "too short" in r:
             return _("That was too short to send - hold on a little longer.")

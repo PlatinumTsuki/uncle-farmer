@@ -307,7 +307,7 @@ def _pick_by_id(b: Bot, layout: str, item_id: int, action: str | None, wait: flo
 def _picked(answer: str, item_id: int, name: str | None, action: str | None) -> Item:
     """The item the agent's `picked <layout> <row> <col> <id>` names."""
     parts = answer.split()
-    row, col = (int(parts[2]), int(parts[3])) if len(parts) >= 5 and parts[2].isdigit() and parts[3].isdigit() else (-1, -1)
+    row, col = (int(parts[2]), int(parts[3])) if len(parts) >= 5 and parts[2].isascii() and parts[2].isdigit() and parts[3].isascii() and parts[3].isdigit() else (-1, -1)
     it: Item = {"row": row, "col": col, "id": item_id, "name": name or action}
     if action:
         it["action"] = action

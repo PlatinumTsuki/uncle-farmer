@@ -252,7 +252,7 @@ class _Laps:
 
 
 def main(argv: list[str]) -> None:
-    only = [int(a) for a in argv if a.isdigit()]
+    only = [int(a) for a in argv if a.isascii() and a.isdigit()]
     out: dict[str, Any] = {}
     if os.path.exists(OUT):
         with open(OUT, encoding="utf-8") as f:

@@ -119,4 +119,4 @@ def test_a_chest_measures_on_the_reading_that_checked_the_bag() -> None:
     """The bag was read once and was good: a later error reply must not turn it into "nothing"."""
     b = Bag([{"Opal": 15}], then=None)
     chests._say_loot(as_bot(b), {"opal": 10})      # type: ignore[arg-type]
-    assert b.lines == ["the chest gave: +5 opal"]
+    assert b.lines == ["the chest gave: +5 Opal"]      # the first reading's spelling, the second one failed

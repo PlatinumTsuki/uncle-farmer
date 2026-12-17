@@ -310,3 +310,23 @@ def test_without_a_goal_pieces_that_differ_are_still_left_alone() -> None:
     bot.gear = [piece(120, 0, level=12), piece(121, 0, level=3)]
     assert crafting._piece_uids(as_bot(bot), "Wildfire Armor") is None
     assert crafting._piece_uids(as_bot(bot), "Wildfire Armor", 12) == [121]
+
+
+@pytest.mark.parametrize("bare", [{"uid": 120, "name": "Wildfire Armor", "equipped": 0, "enhanced": 2},
+                                  {"uid": 120, "name": "Wildfire Armor", "equipped": 0, "quality": 1},
+                                  {"uid": 120, "name": "Wildfire Armor", "equipped": 0}])
+def test_a_single_piece_in_the_bag_is_taken_even_when_its_quality_or_level_is_unknown(
+        monkeypatch: pytest.MonkeyPatch, bare: dict[str, Any]) -> None:
+    forger = Forger(monkeypatch, [bare], listed=[120])
+    lines = forger.run()
+    assert forger.chosen == [120]
+    assert not any("which one to enhance" in line for line in lines)
+
+
+def test_two_pieces_with_an_unknown_quality_or_level_are_still_left_alone(monkeypatch: pytest.MonkeyPatch) -> None:
+    pair = [{"uid": 120, "name": "Wildfire Armor", "equipped": 0, "enhanced": 2},
+            {"uid": 121, "name": "Wildfire Armor", "equipped": 0, "enhanced": 2}]
+    forger = Forger(monkeypatch, pair, listed=[120, 121])
+    lines = forger.run()
+    assert forger.chosen == []
+    assert any("which one to enhance" in line for line in lines)

@@ -86,7 +86,7 @@ def read(game_folder: str, char_id: int | None, *, strict: bool = False) -> dict
     out: dict[int, str] = {}
     for line in lines:
         slot, sep, text = line.partition(",")
-        if sep and slot.strip().isdigit() and 1 <= int(slot) <= 12 and text.strip():
+        if sep and slot.strip().isascii() and slot.strip().isdigit() and 1 <= int(slot) <= 12 and text.strip():
             out[int(slot)] = text.strip()
     return out
 

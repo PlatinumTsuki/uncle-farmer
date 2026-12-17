@@ -62,7 +62,7 @@ def start_of(day: str) -> float:
 def _with_parts(path: str) -> list[str]:
     """A log and the parts it was rolled into (name.1, name.2...: applog's rotation)."""
     return ([path] if os.path.isfile(path) else []) + sorted(
-        (p for p in glob.glob(glob.escape(path) + ".*") if p.rsplit(".", 1)[-1].isdigit()),
+        (p for p in glob.glob(glob.escape(path) + ".*") if p.rsplit(".", 1)[-1].isascii() and p.rsplit(".", 1)[-1].isdigit()),
         key=lambda p: int(p.rsplit(".", 1)[-1]))
 
 

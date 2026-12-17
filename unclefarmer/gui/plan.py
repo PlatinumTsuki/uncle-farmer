@@ -69,7 +69,7 @@ def parse_cells(text: str, size: int) -> list[list[int]] | None:
         if not part.strip():
             continue
         bits = [b.strip() for b in part.replace(" ", ",").split(",") if b.strip()]
-        if len(bits) != size or not all(b.isdigit() for b in bits):
+        if len(bits) != size or not all(b.isascii() and b.isdigit() for b in bits):
             return None
         out.append([int(b) for b in bits])
     return out

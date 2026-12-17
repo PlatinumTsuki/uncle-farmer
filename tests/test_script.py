@@ -55,7 +55,7 @@ class FakeBot:
         self.watches: list[tuple[Callable[[], object], str]] = []
         self.end_place = None
         self.mps = mps
-        self.mev = {"hp": 50, "maxhp": 100, "x": 1, "y": 2, "sheet": {"level": 10, "mp": 20, "maxmp": 40}}
+        self.mev = {"hp": 50, "maxhp": 100, "x": 1, "y": 2, "sheet": {"level": 10, "mp": 20, "maxmp": 40, "age": 0}}
 
     def me(self) -> dict[str, Any]:
         return self.mev
@@ -1075,3 +1075,10 @@ def test_names_do_not_report_the_mp_of_an_old_sheet_as_the_mp_now() -> None:
     bot.mev["sheet"] = {"level": 10, "mp": 20, "maxmp": 40, "age": 30}
     names = S.Runner(as_bot(bot), "").names()
     assert names["mp"] == 20 and names["mp_pct"] == 50.0
+
+
+def test_names_do_not_trust_the_mp_of_a_sheet_that_has_no_age() -> None:
+    bot = FakeBot()
+    bot.mev["sheet"] = {"level": 10, "mp": 20, "maxmp": 40}
+    names = S.Runner(as_bot(bot), "").names()
+    assert names["mp"] == -1 and names["mp_pct"] == -1 and names["maxmp"] == 40

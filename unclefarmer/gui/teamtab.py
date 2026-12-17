@@ -64,7 +64,7 @@ def names_text(values: object) -> str:
 def names_list(text: str) -> list[str | int]:
     """The text box's names and ids (spaces, commas or semicolons between them: a player's name has no
     space); a number is an id."""
-    return [int(part) if part.isdigit() else part for part in re.split(r"[\s,;]+", text) if part]
+    return [int(part) if part.isascii() and part.isdigit() else part for part in re.split(r"[\s,;]+", text) if part]
 
 
 def _below(v: object, default: int) -> int:

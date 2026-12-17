@@ -7,9 +7,9 @@ without treating a local menu transition as proof that a sale succeeded.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from ..clock import clock_for
 from ..i18n import _
@@ -34,13 +34,27 @@ def _str_dict() -> dict[str, str]:
     return {}
 
 
-def counts(b: Bot) -> dict[str, int]:
-    """The bag's item counts, combined by case-insensitive name."""
+def counts_of(rows: Iterable[Mapping[str, Any]]) -> dict[str, int]:
+    """The item counts of bag rows, combined by case-insensitive name."""
     out: dict[str, int] = {}
-    for row in b.bag_rows():
+    for row in rows:
         name = (row.get("name") or "").strip().lower()
         out[name] = out.get(name, 0) + int(row.get("count") or 0)
     return out
+
+
+def spellings_of(rows: Iterable[Mapping[str, Any]]) -> dict[str, str]:
+    """{lower-case name: the name as the game spells it} of bag rows, the first one seen."""
+    out: dict[str, str] = {}
+    for row in rows:
+        name = (row.get("name") or "").strip()
+        out.setdefault(name.lower(), name)
+    return out
+
+
+def counts(b: Bot) -> dict[str, int]:
+    """The bag's item counts, combined by case-insensitive name."""
+    return counts_of(b.bag_rows())
 
 
 def read(b: Bot) -> dict[str, int] | None:

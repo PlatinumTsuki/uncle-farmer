@@ -281,3 +281,9 @@ def test_an_action_the_run_never_did_is_not_busy_once_the_run_is_over(monkeypatc
     assert m.still_on() is not None
     m.host = Host(None)                              # the run ended before its turn came
     assert m.still_on() is None
+
+
+def test_a_wait_with_a_superscript_digit_gets_the_usage_text(monkeypatch: pytest.MonkeyPatch) -> None:
+    m = messenger(FakeRun(), monkeypatch)
+    m.command(5, "Bob", "wait", "²")
+    assert answers(m) == ["Send wait and 1 to 999 minutes, for example: wait 45"]

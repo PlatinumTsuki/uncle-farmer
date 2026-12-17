@@ -218,7 +218,7 @@ def hotkey(keys: str) -> tuple[int, int]:
         bits |= _MOD_BITS[m]
     if len(key) == 1:
         return bits, ord(key)
-    if key[0] == "F" and key[1:].isdigit():
+    if key[0] == "F" and key[1:].isascii() and key[1:].isdigit():
         return bits, 0x6F + int(key[1:])          # F1 = 0x70
     return bits, _VK[key]
 

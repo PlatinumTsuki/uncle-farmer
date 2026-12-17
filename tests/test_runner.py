@@ -169,6 +169,11 @@ class FarmingRunner(FakeRunner):
         self.bot.farmed = True
 
 
+class FileErrorRunner(FakeRunner):
+    def run(self) -> None:
+        raise OSError(13, "refused", "profile.json")
+
+
 class BoomRunner(FakeRunner):
     def __init__(self, bot: FakeBot, text: str) -> None:
         pass
@@ -748,3 +753,24 @@ def test_a_run_whose_character_log_cannot_be_written_falls_back_to_the_day_log(
     except ValueError as e:
         run._crashed(e)  # pyright: ignore[reportPrivateUsage]
     assert "ValueError: boom" in (tmp_path / "errors.log").read_text(encoding="utf-8")
+
+
+def test_a_file_error_that_ends_a_run_leaves_its_trace_in_the_character_log(
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path, allow_ignored_failures: None) -> None:
+    monkeypatch.setattr(R, "AGENT_SERVER", 42)
+    monkeypatch.setattr(R, "server_name", stand_in(R.server_name, lambda link: "s1"))
+    snap = {"ok": True, "self": {"name": "Hero", "id": 7, "x": 5, "y": 6, "class": "mage"}, "map": {"id": 5121}}
+    run, _links, _logs, done = make(monkeypatch, tmp_path, runner=FileErrorRunner, agent=42, snap=snap)
+    run.run()
+    assert run.game_lost is True and done                      # still taken for a lost game
+    assert run.log_path is not None
+    assert "PermissionError" in Path(run.log_path).read_text(encoding="utf-8")
+    assert not (tmp_path / "errors.log").exists()
+
+
+def test_a_file_error_with_no_character_log_goes_to_the_common_error_log(
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path, allow_ignored_failures: None) -> None:
+    run, _links, _logs, _done = make(monkeypatch, tmp_path, link_raises=OSError(13, "refused", "profile.json"))
+    run.run()
+    assert run.log_path is None
+    assert "PermissionError" in (tmp_path / "errors.log").read_text(encoding="utf-8")

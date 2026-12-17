@@ -50,10 +50,11 @@ def _write_log(line: str) -> None:
     applog.write(line)
 
 
-def _write_crash(title: str, character: str | None) -> None:
-    """The whole traceback of an unexpected error to logs/errors.log: one line in the window says
-    what happened, this says where, so a crash on someone else's PC can be fixed from their logs."""
-    applog.crash(title, character or "")
+def _write_crash(title: str, character: str | None, destination: str | None = None) -> None:
+    """The whole traceback of an unexpected error to the character's own log (destination) or, with
+    none or when it can't be written, to logs/errors.log: one line in the window says what happened,
+    this says where, so a crash on someone else's PC can be fixed from their logs."""
+    applog.crash(title, character or "", destination=destination)
 
 
 class Run(threading.Thread):
@@ -233,7 +234,7 @@ class Run(threading.Thread):
             if e.filename is not None:
                 # a file error (a save refused, a file unreadable), not a socket one: still taken for a
                 # lost game, but its traceback is kept so that how often that happens can be told
-                _write_crash(self.title, self.character)
+                _write_crash(self.title, self.character, self.log_path)
         except Exception as e:   # never let the thread die silently
             self.failed = True
             reason = self._crashed(e)
@@ -1054,10 +1055,7 @@ class Run(threading.Thread):
     def _crashed(self, e: Exception) -> str:
         carry_on(e, "the run")
         reason = _("unexpected error: {err}", err=repr(e))
-        if self.log_path is not None:
-            applog.crash(self.title, self.character or "", destination=self.log_path)
-        else:
-            _write_crash(self.title, self.character)
+        _write_crash(self.title, self.character, self.log_path)
         if self.bot is not None and not self.stop_event.is_set() and not self.walk:
             self.log(reason, speak=True)
             self.guard(self.bot)      # a bug is no reason to stand still while monsters hit us

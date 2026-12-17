@@ -867,9 +867,18 @@ def _affordable_quantity(b: Bot, item: str, n: int, have: dict[str, int]) -> int
     return n
 
 
+class _Unchecked(int):
+    """The 0 of a sale that was made but could not be checked (the bag could not be read): it counts
+    as nothing sold, like any 0, yet the caller can tell it from a sale that did not happen."""
+
+
+UNCHECKED = _Unchecked(0)
+
+
 def sell(b: Bot, item: str, n: int | None=None) -> int:
     """Sell n (default: all) of item to an NPC the game has shown buying it (best price), or else
-    the kind of NPC that should."""
+    the kind of NPC that should. UNCHECKED (0) when the sale was made but the bag could not be read
+    to count it."""
     buyers = [t[:4] for t in sorted(knowledge.traders(item, "buy"),
                                     key=lambda t: (t[5] != "arnebia", -t[4]))]
     role = knowledge.buyer_role(item)
@@ -906,6 +915,11 @@ def sell(b: Bot, item: str, n: int | None=None) -> int:
     # its money went to the next job, and the bag trip stored what had been sold
     transaction.expect(item, -ask)
     after = transaction.settle(b)
+    if transaction.unread:
+        # the menu was used, so the items may well be gone: no number is made up, and the caller
+        # must not store or look elsewhere for what this may already have sold
+        b.log(_("could not check the sale of {item}: the bag could not be read", item=item), speak=True)
+        return UNCHECKED
     sold = transaction.lost(after, item)
     if sold > 0:
         transaction.paid(b, after)     # the money comes in after the items go
@@ -1769,10 +1783,13 @@ def _sell_to_buyers(b: Bot, sales: Iterable[tuple[str, int]], store: list[tuple[
     done = 0
     for name, n in sales:
         if bagrules.buyer(name) or knowledge.buyer_role(name):
-            if _try_trip(b, N_("couldn't sell {item}: {why}"), name,
-                         lambda name=name, n=n: _weighed(b, name, lambda: sell(b, name, n))):
+            sold = _try_trip(b, N_("couldn't sell {item}: {why}"), name,
+                             lambda name=name, n=n: _weighed(b, name, lambda: sell(b, name, n)))
+            if sold:
                 done += 1
                 continue
+            if isinstance(sold, _Unchecked):
+                continue              # sold, not counted (said): not "nobody buys it", and not stored
         b.log(_("nobody I know buys {item} - storing it instead", item=name))
         store.append((name, n))
     return done
