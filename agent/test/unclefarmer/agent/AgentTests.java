@@ -45,6 +45,9 @@ public final class AgentTests {
         aTickToZeroIsADeath();
         theShortFormIsADeath();
         onlyTheFirstSectionOfACastSaysWhoDied();
+        anAreaCastKeepsEveryResultRow();
+        anAreaCastKeepsEveryStruckTarget();
+        aCastKeepsNoMoreRowsThanTheLimit();
         theServersOwnNamesAreKept();
         onlyPlayersAreLearntForPrivateMessages();
         whoSaysSomethingIsLearnt();
@@ -511,6 +514,44 @@ public final class AgentTests {
         eq(String.valueOf(deaths(got, -82)), "1", "the one at 0 HP died");
         check(got.contains("\"targets\":[[-81,300],[-82,0]]"), "the targets as before: " + got);
         check(got.contains("\"hits\":[[-82,5,9000]]"), "and the results: " + got);
+    }
+
+    /** An area skill's results: every row of the fifth section is passed on, so each monster it
+     *  killed has a hit of ours behind it (the game's own reader has no limit on these rows). */
+    private static void anAreaCastKeepsEveryResultRow() {
+        long before = System.currentTimeMillis() - 1;
+        StringBuilder rows = new StringBuilder();
+        for (int i = 0; i < 40; i++) rows.append(i > 0 ? "\n" : "").append(-500 - i).append(",1,100");
+        World.inbound(op41("4152,13,Whirlwind\n4152,64200\r\n0,0,0,0\r\n\r\n\r\n" + rows));
+        String got = World.casts(before);
+        check(got.contains("[-500,1,100]") && got.contains("[-539,1,100]"), "all 40 result rows come through: " + got);
+    }
+
+    /** The same for the struck targets (the "id,hp" rows of the first section): another player's or
+     *  our pet's area skill must show every monster it is on, not the first 16. */
+    private static void anAreaCastKeepsEveryStruckTarget() {
+        long before = System.currentTimeMillis() - 1;
+        StringBuilder rows = new StringBuilder();
+        for (int i = 0; i < 40; i++) rows.append("\n").append(-700 - i).append(",300");
+        World.inbound(op41("4152,14,Whirlwind\n4152,64200" + rows));
+        String got = World.casts(before);
+        check(got.contains("[-700,300]") && got.contains("[-739,300]"), "all 40 struck targets come through: " + got);
+    }
+
+    /** What is sent per cast stays bounded, whatever a packet holds: 128 rows of each kind. */
+    private static void aCastKeepsNoMoreRowsThanTheLimit() {
+        long before = System.currentTimeMillis() - 1;
+        StringBuilder targets = new StringBuilder();
+        StringBuilder hits = new StringBuilder();
+        for (int i = 0; i < 200; i++) {
+            targets.append("\n").append(-900 - i).append(",300");
+            hits.append(i > 0 ? "\n" : "").append(-900 - i).append(",1,100");
+        }
+        World.inbound(op41("4152,15,Whirlwind\n4152,64200" + targets + "\r\n0,0,0,0\r\n\r\n\r\n" + hits));
+        String got = World.casts(before);
+        check(got.contains("[-900,1,100]") && got.contains("[-1027,1,100]") && got.contains("[-1027,300]"),
+                "the first 128 rows of each kind are kept: " + got);
+        check(!got.contains("[-1028,1,100]") && !got.contains("[-1028,300]"), "and no more than that: " + got);
     }
 
     /** IN op=62: sound (2), mode, npc (4), window flags, service, then text. */

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Kill counting: area skills that hit many monsters**
+
+- Kills made with an area skill that hit more than 16 monsters were not all counted, and a pet's or another player's area skill showed only its first 16 targets; the agent now passes on up to 128 result rows and 128 struck targets per cast (part of agent version 87, restart the game to load it).
+
 **Agent: stricter connections, fewer silent failures (agent version 87, restart the game to load it)**
 
 - The agent no longer lets a program that connects without logging in cost the game a thread and its memory: an unauthenticated connection has 10 seconds and a 256-byte first line, there are at most 64 connections at a time, and a command line over 1 MB ends the connection. A connection refused for a missing thread no longer leaves its socket open.
