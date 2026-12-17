@@ -6805,6 +6805,9 @@ msgid ""
 "a text box is open in the game (chat?) - the game ignores keys until you close it with Escape"
 msgstr ""
 
+msgid "a text box is open, so nothing can be chosen in the menu"
+msgstr ""
+
 msgid "a window stayed open after {n} presses of the close key"
 msgstr ""
 
@@ -8642,6 +8645,9 @@ msgid "no materials left for {piece}: {needs} each"
 msgstr ""
 
 msgid "no menu entry like \"{want}\""
+msgstr ""
+
+msgid "no menu is open, nothing to choose"
 msgstr ""
 
 msgid "no more lots on the list"
@@ -10615,6 +10621,15 @@ msgid "the medals for farming"
 msgstr ""
 
 msgid "the medals for farming weren't put on: {err}"
+msgstr ""
+
+msgid "the menu changed while moving to \"{entry}\" - nothing chosen"
+msgstr ""
+
+msgid "the menu changed while waiting for \"{want}\" - nothing chosen"
+msgstr ""
+
+msgid "the menu closed while waiting for \"{want}\" - nothing chosen"
 msgstr ""
 
 msgid ""

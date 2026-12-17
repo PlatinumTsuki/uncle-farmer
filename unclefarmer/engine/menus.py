@@ -63,6 +63,12 @@ def same_menu(before: dict[str, Any], after: dict[str, Any]) -> bool:
     return all(before.get(key) == after.get(key) for key in ("instance", "kind", "npc", "service", "sig", "rows"))
 
 
+def same_step(before: dict[str, Any], after: dict[str, Any]) -> bool:
+    """The same window of the same NPC and service, whatever its text or object: a menu the server
+    sent again, not the next step of the talk."""
+    return all(before.get(key) == after.get(key) for key in ("kind", "npc", "service"))
+
+
 def successor(before: dict[str, Any], top: dict[str, Any], depth: int, previous_depth: int) -> bool:
     """A populated replacement or child. Editing rows in the original dialog is not a replacement."""
     if depth < previous_depth or not has_entries(top):
@@ -345,9 +351,17 @@ def pick(b: Bot, layout: str, name: str | None = None, item_id: int | None = Non
 
 
 # ---------------------------------------------------------------- any menu, by row and column
+# Answers of `choose` and `pick` that say nothing was chosen: a refusal, an agent that doesn't know the
+# command, and an `error: ` for a read that failed before the agent touched anything (Memory.Unavailable
+# in Dialogs.choose/pick: the game busy, no world, no window, a field that moved). The rest of the
+# `error: ` answers - an exception from the game's own Enter, a reply that isn't one of the agent's -
+# may come after the choice was made.
+UNTOUCHED_ERRORS = ("error: busy:", "error: noworld:", "error: nowin:", "error: fields moved:",
+                    "error: no game window", "error: the game's choose method wasn't found")
+
+
 def _require_safe_refusal(answer: str) -> None:
-    if not answer.startswith(("refused:", "unknown command", "error: no game window",
-                              "error: the game's choose method wasn't found")):
+    if not answer.startswith(("refused:", "unknown command") + UNTOUCHED_ERRORS):
         raise Stopped(_("the game's menu choice could not be confirmed ({why})", why=answer), final=True)
 
 

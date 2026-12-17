@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+**Menu choices: read errors no longer stop a run, and every failure says why**
+
+- A menu choice no longer stops a run for good when the agent says it could not even read the game (busy, connection closed, window missing): nothing was chosen, so the run goes on by the keys or reconnects. Any other error from the game still stops it, because the choice may have gone through
+- A menu that was sent again between reading and choosing is read again (twice at most) instead of failing with "couldn't move to the menu entry"; a menu of another step of the NPC is never chosen in
+- A menu that was empty while waiting for its entry and was replaced by the real one is followed
+- Every choice that cannot be made now says why (text box open, no menu, menu closed or changed), and a menu left open by a failed key walk is closed again; a text box or a replacement menu is never closed
+- More agent tests for the `choose` command
+
 **Update checks: GitHub's quota wait read against GitHub's clock**
 
 - The wait GitHub asks for after too many update checks is read against GitHub's own clock (the `Date` of its answer), so a PC clock that is ahead or behind no longer shortens or stretches it; a wait is never kept longer than an hour (a longer saved wait from an older version is ignored), and absurdly large header values give a wait instead of an error

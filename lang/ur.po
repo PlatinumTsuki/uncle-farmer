@@ -7163,6 +7163,9 @@ msgid ""
 msgstr ""
 "game mein ek text box khula hai (chat?) - jab tak aap Escape se band nahi karte game keys ignore karta hai"
 
+msgid "a text box is open, so nothing can be chosen in the menu"
+msgstr "text box khula hua hai, is liye menu mein kuch choose nahi ho sakta"
+
 msgid "a window stayed open after {n} presses of the close key"
 msgstr "ek window {n} baar close key dabane ke baad bhi khuli rahi"
 
@@ -9115,6 +9118,9 @@ msgstr "{piece} ke liye maal khatam: har aik ke liye {needs}"
 
 msgid "no menu entry like \"{want}\""
 msgstr "aisa koi menu entry nahi: \"{want}\""
+
+msgid "no menu is open, nothing to choose"
+msgstr "koi menu khula nahi hai, choose karne ke liye kuch nahi"
 
 msgid "no more lots on the list"
 msgstr "list mein aur koi lot nahin"
@@ -11214,6 +11220,15 @@ msgstr "farming ke medals"
 
 msgid "the medals for farming weren't put on: {err}"
 msgstr "farming ke medals nahin pehnaye gaye: {err}"
+
+msgid "the menu changed while moving to \"{entry}\" - nothing chosen"
+msgstr "\"{entry}\" ki taraf jate huye menu badal gaya - kuch choose nahi hua"
+
+msgid "the menu changed while waiting for \"{want}\" - nothing chosen"
+msgstr "\"{want}\" ka intezar karte huye menu badal gaya - kuch choose nahi hua"
+
+msgid "the menu closed while waiting for \"{want}\" - nothing chosen"
+msgstr "\"{want}\" ka intezar karte huye menu band ho gaya - kuch choose nahi hua"
 
 msgid ""
 "the menu doesn't show {what} - nothing was chosen (see logs\\dialogs.log)"

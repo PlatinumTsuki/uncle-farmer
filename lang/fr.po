@@ -7224,6 +7224,9 @@ msgid ""
 msgstr ""
 "une zone de texte est ouverte dans le jeu (chat ?) - le jeu ignore les touches jusqu'à sa fermeture par Échap"
 
+msgid "a text box is open, so nothing can be chosen in the menu"
+msgstr "une zone de texte est ouverte : rien ne peut être choisi dans le menu"
+
 msgid "a window stayed open after {n} presses of the close key"
 msgstr ""
 "une fenêtre est restée ouverte après {n} appuis sur la touche de fermeture"
@@ -9181,6 +9184,9 @@ msgstr "plus de matériaux pour {piece} : {needs} pour chacune"
 
 msgid "no menu entry like \"{want}\""
 msgstr "aucune ligne de menu comme « {want} »"
+
+msgid "no menu is open, nothing to choose"
+msgstr "aucun menu n'est ouvert, rien à choisir"
 
 msgid "no more lots on the list"
 msgstr "plus aucun lot dans la liste"
@@ -11287,6 +11293,16 @@ msgstr "les médailles pour farmer"
 
 msgid "the medals for farming weren't put on: {err}"
 msgstr "les médailles pour farmer n'ont pas été mises : {err}"
+
+msgid "the menu changed while moving to \"{entry}\" - nothing chosen"
+msgstr ""
+"le menu a changé pendant le déplacement vers « {entry} » - rien n'a été choisi"
+
+msgid "the menu changed while waiting for \"{want}\" - nothing chosen"
+msgstr "le menu a changé en attendant « {want} » - rien n'a été choisi"
+
+msgid "the menu closed while waiting for \"{want}\" - nothing chosen"
+msgstr "le menu s'est fermé en attendant « {want} » - rien n'a été choisi"
 
 msgid ""
 "the menu doesn't show {what} - nothing was chosen (see logs\\dialogs.log)"

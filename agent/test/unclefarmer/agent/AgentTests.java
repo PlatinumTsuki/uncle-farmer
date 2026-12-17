@@ -1049,6 +1049,22 @@ public final class AgentTests {
                 "pick a bad id");
         eq(StateServer.handle("pick shard_market", armed, mine, guarded), "error: pick <layout> <id> [buy|sell]",
                 "pick what");
+        // choose: the bot treats `refused:` and an `error:` for a read that failed before the agent touched
+        // anything (busy, noworld, nowin, fields moved) as "nothing chosen", any other error as "may have been"
+        boolean[] cold = {false};
+        eq(StateServer.handle("choose 0 0 1", cold, mine, guarded), "refused: send 'arm' first",
+                "choose is armed like the other actions");
+        boolean[] ready = {true};
+        eq(StateServer.handle("choose 0 0", ready, mine, guarded), "error: choose <row> <col> <sig> [instance]",
+                "choose needs the row, column and signature");
+        eq(StateServer.handle("choose 0 0 1 2 3", ready, mine, guarded), "error: choose <row> <col> <sig> [instance]",
+                "choose takes at most the instance after the signature");
+        eq(StateServer.handle("choose 0 x 1", ready, mine, guarded), "bad number in: choose 0 x 1", "choose a bad column");
+        eq(StateServer.handle("choose 0 0 1 x", ready, mine, guarded), "bad number in: choose 0 0 1 x",
+                "choose a bad instance");
+        String noGame = StateServer.handle("choose 0 0 1 7", ready, mine, guarded);
+        check(noGame.startsWith("error: noworld:") || noGame.startsWith("error: nowin:") || noGame.startsWith("refused:"),
+                "choose without a game says nothing was chosen, in the words the bot knows: " + noGame);
         eq(StateServer.handle("shardsell 20385", armed, mine, guarded), "error: shardsell <item id> <count>",
                 "shardsell needs both numbers");
         eq(StateServer.handle("shardsell x 1", armed, mine, guarded), "bad number in: shardsell x 1",

@@ -7034,6 +7034,9 @@ msgid ""
 msgstr ""
 "hay un cuadro de texto abierto en el juego (¿chat?): el juego ignora las teclas hasta que lo cierres con Escape"
 
+msgid "a text box is open, so nothing can be chosen in the menu"
+msgstr ""
+
 msgid "a window stayed open after {n} presses of the close key"
 msgstr ""
 
@@ -8949,6 +8952,9 @@ msgstr ""
 
 msgid "no menu entry like \"{want}\""
 msgstr "no hay ninguna opción de menú como \"{want}\""
+
+msgid "no menu is open, nothing to choose"
+msgstr ""
 
 msgid "no more lots on the list"
 msgstr "no hay más lotes en la lista"
@@ -10998,6 +11004,15 @@ msgid "the medals for farming"
 msgstr ""
 
 msgid "the medals for farming weren't put on: {err}"
+msgstr ""
+
+msgid "the menu changed while moving to \"{entry}\" - nothing chosen"
+msgstr ""
+
+msgid "the menu changed while waiting for \"{want}\" - nothing chosen"
+msgstr ""
+
+msgid "the menu closed while waiting for \"{want}\" - nothing chosen"
 msgstr ""
 
 msgid ""

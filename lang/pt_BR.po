@@ -7110,6 +7110,9 @@ msgid ""
 msgstr ""
 "há uma caixa de texto aberta no jogo (chat?) — o jogo ignora as teclas até você fechá-la com Esc"
 
+msgid "a text box is open, so nothing can be chosen in the menu"
+msgstr ""
+
 msgid "a window stayed open after {n} presses of the close key"
 msgstr ""
 
@@ -9046,6 +9049,9 @@ msgstr "sem materiais para {piece}: {needs} cada"
 
 msgid "no menu entry like \"{want}\""
 msgstr "nenhuma opção de menu semelhante a \"{want}\""
+
+msgid "no menu is open, nothing to choose"
+msgstr ""
 
 msgid "no more lots on the list"
 msgstr "não há mais lotes na lista"
@@ -11118,6 +11124,15 @@ msgstr "as medalhas para farmar"
 
 msgid "the medals for farming weren't put on: {err}"
 msgstr "as medalhas para farmar não foram colocadas: {err}"
+
+msgid "the menu changed while moving to \"{entry}\" - nothing chosen"
+msgstr ""
+
+msgid "the menu changed while waiting for \"{want}\" - nothing chosen"
+msgstr ""
+
+msgid "the menu closed while waiting for \"{want}\" - nothing chosen"
+msgstr ""
 
 msgid ""
 "the menu doesn't show {what} - nothing was chosen (see logs\\dialogs.log)"
