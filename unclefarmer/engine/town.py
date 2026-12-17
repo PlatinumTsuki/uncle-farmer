@@ -23,7 +23,7 @@ from typing import Any, cast
 
 from .. import applog, atlas, gamelang, jsonio as json, knowledge, paths, stats, travel
 from ..clock import clock_for
-from ..i18n import _
+from ..i18n import N_, _
 from . import bagrules, menus, teleskill
 from .bot import CONFIRM, Bot, Stopped
 from .botparts.base import potion_kind
@@ -1267,11 +1267,11 @@ def restock(b: Bot, rules: list[dict[str, Any]], start: bool = False) -> bool:
             # a shop or storehouse that doesn't answer skips the item, never the run: the farm
             # loop's own restock (start=False) used to end the whole run on one silent NPC
             if start:
-                got = _try_trip(b, _("couldn't restock {item}: {why}"), r["item"],
+                got = _try_trip(b, N_("couldn't restock {item}: {why}"), r["item"],
                                 lambda r=r, want=want: _fill(b, r, want - counts(b).get(r["item"].strip().lower(), 0), stock=want)) or 0
             else:
                 # counted again now: an earlier line of the same item may have filled it already
-                got = _try_trip(b, _("couldn't restock {item}: {why}"), r["item"],
+                got = _try_trip(b, N_("couldn't restock {item}: {why}"), r["item"],
                                 lambda r=r, want=want: _fill(b, r, want - counts(b).get(r["item"].strip().lower(), 0))) or 0
             item = r["item"].strip().lower()
             if got <= 0 and counts(b).get(item, 0) <= int(r.get("min") or 0):
@@ -1323,7 +1323,7 @@ def _fill(b: Bot, r: dict[str, Any], missing: int, *, stock: int | None = None) 
         # withdrawal takes only one row; reopen the list before resorting to a shop.
         while missing > 0:
             # a storehouse that doesn't answer leaves the item to the shop
-            taken = _try_trip(b, _("couldn't take {item} out of the storehouse: {why}"), item,
+            taken = _try_trip(b, N_("couldn't take {item} out of the storehouse: {why}"), item,
                               lambda missing=missing: withdraw(b, item, missing, **options))
             if taken is None:
                 break
@@ -1712,7 +1712,7 @@ def unload(b: Bot) -> int:
     to_market = [(k, n) for k, a, n in todo if a == "sell" and k.lower() in shard_names]
     for name, n in to_market:
         # a Shard Broker that doesn't answer skips the shard, not the run
-        if _try_trip(b, _("couldn't sell {item}: {why}"), name,
+        if _try_trip(b, N_("couldn't sell {item}: {why}"), name,
                      lambda name=name, n=n: _weighed(b, name, lambda: _sell_one_shard(b, name, n))):
             done += 1
     # 2. other sales to NPC buyers; what nobody buys falls back to the storehouse
@@ -1720,7 +1720,7 @@ def unload(b: Bot) -> int:
     done += _sell_to_buyers(b, [(k, n) for k, a, n in todo if a == "sell" and k.lower() not in shard_names], store)
     # 3. the storehouse
     for name, n in store:
-        if _try_trip(b, _("couldn't store {item}: {why}"), name,
+        if _try_trip(b, N_("couldn't store {item}: {why}"), name,
                      lambda name=name, n=n: _weighed(b, name, lambda: deposit(b, name, n))):
             done += 1
     full = [name for name, _n in store if name.lower() in refused(b)]
@@ -1747,14 +1747,15 @@ def _weighed(b: Bot, name: str, action: Callable[[], int]) -> int:
 
 
 def _try_trip(b: Bot, failed: str, name: str, action: Callable[[], int]) -> int | None:
-    """action(); a Stopped from it is said (failed: "couldn't ... {item}: {why}") and passed over,
-    unless the player pressed Stop."""
+    """action(); a Stopped from it is said and passed over, unless the player pressed Stop. failed is
+    the English text ("couldn't ... {item}: {why}"), marked with N_ and translated here, where a
+    translation with a wrong {name} falls back to English."""
     try:
         return action()
     except Stopped as e:
         if b.stop_event.is_set() or e.final:
             raise
-        b.log(failed.format(item=name, why=e))
+        b.log(_(failed, item=name, why=e))
         return None
 
 
@@ -1763,7 +1764,7 @@ def _sell_to_buyers(b: Bot, sales: Iterable[tuple[str, int]], store: list[tuple[
     done = 0
     for name, n in sales:
         if bagrules.buyer(name) or knowledge.buyer_role(name):
-            if _try_trip(b, _("couldn't sell {item}: {why}"), name,
+            if _try_trip(b, N_("couldn't sell {item}: {why}"), name,
                          lambda name=name, n=n: _weighed(b, name, lambda: sell(b, name, n))):
                 done += 1
                 continue
@@ -1923,7 +1924,7 @@ def store_items(b: Bot) -> int:
     for name, n in todo:
         if b.stop_event.is_set():
             raise Stopped(_("stopped"))
-        put = _try_trip(b, _("couldn't store {item}: {why}"), name, lambda name=name, n=n: deposit(b, name, n))
+        put = _try_trip(b, N_("couldn't store {item}: {why}"), name, lambda name=name, n=n: deposit(b, name, n))
         if put:
             stored.append((name, put))
             if put < n:

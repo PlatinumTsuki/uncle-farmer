@@ -1789,8 +1789,8 @@ def _biggest(d: Mapping[str, int] | None) -> list[tuple[str, int]]:
 
 def _fate(name: str, moved: dict[str, dict[str, int]]) -> str:
     """Where some of a picked-up item went: "9 thrown away, 4 sold"."""
-    words = {"thrown": _("{n} thrown away"), "sold": _("{n} sold"), "stored": _("{n} stored")}
-    bits = [words[how].format(n=_n(moved[how][name])) for how in OUT if (moved.get(how) or {}).get(name)]
+    words = {"thrown": N_("{n} thrown away"), "sold": N_("{n} sold"), "stored": N_("{n} stored")}
+    bits = [_(words[how], n=_n(moved[how][name])) for how in OUT if (moved.get(how) or {}).get(name)]
     return ", ".join(bits)
 
 
@@ -1862,9 +1862,9 @@ def report(r: Record, title: str) -> str:
             fate = _fate(n, moved)
             lines.append("    +%s %s%s" % (_n(v), n, " (%s)" % fate if fate else ""))
         gone = {how: sum(v for n, v in (moved.get(how) or {}).items() if is_shard(n)) for how in OUT}
-        words = {"thrown": _("Shards thrown away: {n}"), "sold": _("Shards sold: {n}"),
-                 "stored": _("Shards put into the storehouse: {n}")}
-        lines += [words[how].format(n=_n(gone[how])) for how in OUT if gone[how]]
+        words = {"thrown": N_("Shards thrown away: {n}"), "sold": N_("Shards sold: {n}"),
+                 "stored": N_("Shards put into the storehouse: {n}")}
+        lines += [_(words[how], n=_n(gone[how])) for how in OUT if gone[how]]
     other = _biggest({n: v for n, v in picked.items() if not is_shard(n)})
     if other:
         lines.append(_("Other items picked up:"))

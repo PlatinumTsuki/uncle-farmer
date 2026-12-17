@@ -20,7 +20,7 @@ from __future__ import annotations
 import ast
 import os
 import struct
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 
 DOMAIN = "unclefarmer"
 WX_DOMAIN = "wxstd"          # the standard buttons (Cancel, Yes, No), lang/<code>/LC_MESSAGES/wxstd.po
@@ -117,14 +117,17 @@ def header_text(header: dict[str, str]) -> str:
 
 
 def render_po(header: dict[str, str], entries: Iterable[tuple[str, str]],
-              obsolete: Iterable[tuple[str, str]] = ()) -> str:
-    """A .pot/.po file: the header, entries sorted by msgid, then obsolete ones under #~."""
+              obsolete: Iterable[tuple[str, str]] = (), fuzzy: Collection[str] = ()) -> str:
+    """A .pot/.po file: the header, entries sorted by msgid, then obsolete ones under #~. The msgids
+    in fuzzy are written with the "#, fuzzy" flag: a guess, kept for the translator, not compiled."""
     out = ["# Uncle Farmer translation catalog. Edit the msgstr lines; keep the {placeholders}.\n",
            "msgid \"\"\n", "msgstr \"\"\n"]
     out += ['"%s"\n' % _escape(line) for line in header_text(header).splitlines(True)]
     out.append("\n")
     for msgid, msgstr in sorted(entries):
         out.append("\n")
+        if msgid in fuzzy and msgstr:
+            out.append("#, fuzzy\n")
         out.append("\n".join(_field("msgid", msgid)) + "\n")
         out.append("\n".join(_field("msgstr", msgstr)) + "\n")
     for msgid, msgstr in sorted(obsolete):
@@ -135,14 +138,20 @@ def render_po(header: dict[str, str], entries: Iterable[tuple[str, str]],
 
 
 def _parse(text: str) -> tuple[dict[str, str], list[tuple[str, str]], list[tuple[str, str]]]:
-    """(header, current entries, obsolete entries). Fuzzy entries are dropped."""
+    """(header, current entries, obsolete entries). Fuzzy entries are left out (as msgfmt does)."""
+    r = _read(text)
+    return r.header, r.entries, r.obsolete_entries
+
+
+def _read(text: str) -> _PoReader:
+    """The whole file read: header, entries, obsolete entries and fuzzy entries."""
     r = _PoReader()
     # Lines end at "\n" only: splitlines() also cut a line at U+2028, U+0085 and the other Unicode
     # line separators inside a translation, and the rest of it was lost on the next round trip.
     for raw in text.lstrip("\ufeff").split("\n"):
         r.line(raw.strip(" \t\r\f\v"))
     r.flush()
-    return r.header, r.entries, r.obsolete_entries
+    return r
 
 
 class _PoReader:
@@ -153,6 +162,7 @@ class _PoReader:
         self.header: dict[str, str] = {}
         self.entries: list[tuple[str, str]] = []
         self.obsolete_entries: list[tuple[str, str]] = []
+        self.fuzzy_entries: list[tuple[str, str]] = []
         self.msgid: str | None = None
         self.msgstr = ""
         self.section = ""
@@ -160,10 +170,12 @@ class _PoReader:
         self.obsolete = False
 
     def flush(self) -> None:
-        if self.msgid is not None and not self.fuzzy:
-            if self.msgid:
+        if self.msgid is not None:
+            if self.msgid and self.fuzzy and not self.obsolete:
+                self.fuzzy_entries.append((self.msgid, self.msgstr))
+            elif self.msgid and not self.fuzzy:
                 (self.obsolete_entries if self.obsolete else self.entries).append((self.msgid, self.msgstr))
-            elif not self.obsolete:
+            elif not self.msgid and not self.obsolete:      # the header, even flagged fuzzy by a tool
                 for line in self.msgstr.splitlines():
                     if ":" in line:
                         key, value = line.split(":", 1)
@@ -183,6 +195,8 @@ class _PoReader:
         elif line.startswith("#~"):
             self._obsolete_line(line)
         elif line.startswith("#"):
+            if self.section == "str":
+                self.flush()                     # the comment of the next entry, no blank line before it
             if line.startswith("#,") and "fuzzy" in line:
                 self.fuzzy = True
         elif line.startswith("msgid "):
@@ -198,6 +212,8 @@ class _PoReader:
             self._more(_unquote(line))
 
     def _obsolete_line(self, line: str) -> None:
+        if line.startswith("#~ msgid ") and self.section == "str":
+            self.flush()                         # an obsolete entry glued to the one before it
         self.obsolete = True
         if line.startswith("#~ msgid "):
             self.msgid = _unquote(line[9:])
@@ -316,7 +332,9 @@ def write_template(lang_dir: str) -> tuple[str, int]:
     """Refresh the .pot, merge every .po with it and compile the .mo files.
 
     Returns (template path, number of strings). Translations of strings that no longer exist are
-    kept as obsolete (#~) entries, so a string that comes back keeps its translation."""
+    kept as obsolete (#~) entries, so a string that comes back gets its translation back. A fuzzy
+    entry (a guess flagged by a translation tool) of a current string stays in the file, still
+    flagged, and is left out of the .mo until the flag is removed."""
     strings = extract(os.path.dirname(os.path.abspath(__file__)))
     os.makedirs(lang_dir, exist_ok=True)
     template = os.path.join(lang_dir, TEMPLATE)
@@ -331,16 +349,23 @@ def write_template(lang_dir: str) -> tuple[str, int]:
             path = os.path.join(lang_dir, name)
             old_header, old, old_obsolete = _parse(read(path))
             header = _language_header(old_header, code)
-            known = dict(old)
+            reader = _read(read(path))
+            # a translation set aside as obsolete comes back when its string does
+            known = {msgid: msgstr for msgid, msgstr in old_obsolete if msgstr}
+            known.update({msgid: msgstr for msgid, msgstr in old if msgstr})
             decorated = {_ui_key(msgid): _ui_key(msgstr) for msgid, msgstr in old + old_obsolete if msgstr
                          if msgid != _ui_key(msgid)}
             current = set(strings)
             entries = [(s, known.get(s) or decorated.get(s, "")) for s in strings]
-            obsolete = {msgid: msgstr for msgid, msgstr in old_obsolete if msgstr}
+            # a fuzzy guess stays in the file, flagged, until the translator confirms it; it is not compiled
+            guesses = {msgid: msgstr for msgid, msgstr in reader.fuzzy_entries if msgstr}
+            fuzzy = {s for s, t in entries if not t and s in guesses}
+            entries = [(s, t or guesses.get(s, "")) for s, t in entries]
+            obsolete = {msgid: msgstr for msgid, msgstr in old_obsolete if msgstr and msgid not in current}
             obsolete.update({msgid: msgstr for msgid, msgstr in old
                              if msgid not in current and msgstr})
-            write(path, render_po(header, entries, sorted(obsolete.items())))
-            compile_catalog(lang_dir, code, header, entries)
+            write(path, render_po(header, entries, sorted(obsolete.items()), fuzzy))
+            compile_catalog(lang_dir, code, header, [(s, "" if s in fuzzy else t) for s, t in entries])
             # the standard buttons' own catalog, for wx (the built app has none of wx's)
             standard = os.path.join(lang_dir, code, "LC_MESSAGES", WX_DOMAIN + ".po")
             if os.path.isfile(standard):

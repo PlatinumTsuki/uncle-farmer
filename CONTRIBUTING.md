@@ -834,6 +834,10 @@ Keep these rules in mind:
 - An empty `msgstr` means the application continues to display the English text.
 - Keep every `{placeholder}` exactly as it appears in the original string.
 - Do not translate or remove placeholders.
+- A translation tool may mark an entry `#, fuzzy` (a guess). `--strings` keeps it, still flagged, but the
+  application does not use it until you check it and remove the flag.
+- A translation whose string was reworded or removed moves to the `#~` lines at the end of the file; it comes
+  back by itself if the English text returns.
 
 ### 4. Refresh the translation files
 

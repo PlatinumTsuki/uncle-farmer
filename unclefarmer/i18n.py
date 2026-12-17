@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import gettext
 import os
-import struct
 from typing import TYPE_CHECKING, Any
 
 from . import paths
@@ -32,7 +31,7 @@ def load(code: str) -> None:
         return
     try:
         _translation = gettext.translation(DOMAIN, paths.LANG, languages=[code], fallback=True)
-    except (OSError, ValueError, struct.error):
+    except Exception:    # noqa: BLE001  any damage to the file (a charset or plural rule Python rejects too)
         _translation = gettext.NullTranslations()   # a broken catalog: English, not a crash
 
 
@@ -42,8 +41,8 @@ def _(text: str, **values: Any) -> str:
         return translated
     try:
         return translated.format(**values)
-    except (KeyError, IndexError, ValueError):
-        return text.format(**values)    # a translation with a mistyped {name}: English, not a crash
+    except (KeyError, IndexError, ValueError, AttributeError, TypeError):
+        return text.format(**values)    # a translation with a mistyped {name}, {n.x} or {n[0]}: English, not a crash
 
 
 def N_(text: str) -> str:
@@ -66,7 +65,7 @@ def languages() -> list[tuple[str, str]]:
         try:
             with open(path, "rb") as f:
                 name = gettext.GNUTranslations(f).info().get("x-language-name") or code
-        except (OSError, ValueError, struct.error):
+        except Exception:    # noqa: BLE001  same as load(): any damage to the file
             continue                    # a broken catalog is not offered in Settings
         found.append((code, name))
     return found

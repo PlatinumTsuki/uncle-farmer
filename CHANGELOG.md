@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+**Translation files: safer reading and writing**
+
+- `--strings` gives a translation back when its text returns (it used to leave it in the `#~` lines), keeps a translator tool's `#, fuzzy` guesses in the file (flagged, never shown in the app) instead of deleting them, and still reads a fuzzy-flagged header
+- A damaged translation file (unknown charset or plural rule) no longer stops Uncle Farmer from starting or from opening Settings: that language is English or not offered
+- The end-of-run report and the failed-errand lines survive a translation with a wrong `{name}` field, including `{n.x}` or `{n[0]}`
+- The chat's 12-hour time always has AM or PM, also in French, Spanish and Portuguese
+- New tests check every language's placeholders, `&`, line breaks and that each shipped `.mo` matches its `.po`
+
 **Update details**
 
 - A development build's release notes now list what has changed since the last stable release, so the update window shows something for the Dev channel
