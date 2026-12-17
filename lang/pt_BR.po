@@ -461,7 +461,7 @@ msgid "&Map:"
 msgstr "&Mapa:"
 
 msgid "&Market searcher and buyer"
-msgstr "Market searcher a&nd buyer"
+msgstr "Busca e compra &no mercado"
 
 msgid "&Material:"
 msgstr "Mat&erial:"
@@ -951,7 +951,7 @@ msgid "10,000 arnebia (1,500 gang contribution)"
 msgstr "10.000 arnebia (1.500 de contribuição à guilda)"
 
 msgid "12-hour (4:05 PM)"
-msgstr "12 horas (16:05)"
+msgstr "12 horas (4:05 PM)"
 
 msgid "20 diamonds (5,000 gang contribution)"
 msgstr "20 diamantes (5.000 de contribuição à guilda)"
@@ -1344,7 +1344,7 @@ msgid "As much as is worth it:"
 msgstr "O quanto valer a pena:"
 
 msgid "Ask for HP, MP and the pet's vitals only at the start and in &combat"
-msgstr "Ask &for HP, MP and the pet's vitals only at the start and in combat"
+msgstr "Pedir PV, PM e os sinais vitais do mascote só no início e em com&bate"
 
 msgid "Assistant (it &kills for you; you can't fight in there):"
 msgstr "&Assistente (ele luta por você; não é possível lutar nele):"
@@ -3180,7 +3180,7 @@ msgid "Keep &old files:"
 msgstr "Manter arquivos &antigos:"
 
 msgid "Keep at least this many of each &Small potion:"
-msgstr "&Keep at least this many of each Small potion:"
+msgstr "Manter pelo menos esta &quantidade de cada poção Small:"
 
 msgid "Keep at least this many of each M&edium potion:"
 msgstr ""
@@ -4025,7 +4025,7 @@ msgid "Number keys"
 msgstr "Teclas numéricas"
 
 msgid "Number of &shards to stock:"
-msgstr "N&umber of shards to stock:"
+msgstr "Quantidade de s&hards a manter em estoque:"
 
 msgid ""
 "Officers to visit (each pays for his own bosses, after your killing blow)"
@@ -4341,7 +4341,7 @@ msgid "Players near:"
 msgstr "Jogadores próximos:"
 
 msgid "Players never to &shoot (allies):"
-msgstr "Playe&rs never to shoot (allies):"
+msgstr "&Jogadores em quem nunca atirar (aliados):"
 
 msgid "Point {n} added at {x}, {y}. Movement is now My own points."
 msgstr ""
@@ -7828,6 +7828,9 @@ msgid ""
 msgstr ""
 "não consegui ler o equipamento da bolsa antes de farmar: nada dele é jogado fora por enquanto"
 
+msgid "couldn't read the file: {err}"
+msgstr ""
+
 msgid ""
 "couldn't read the server's announcements (the notices menu): looking again at the next one"
 msgstr ""
@@ -7949,6 +7952,9 @@ msgstr "tarefas diárias concluídas: {list}"
 
 msgid "damage over time"
 msgstr "dano ao longo do tempo"
+
+msgid "data"
+msgstr ""
 
 msgid "dead - asked {name} how to respawn, waiting for the answer"
 msgstr ""
@@ -9945,6 +9951,10 @@ msgstr "solicitação de som"
 msgid "sound_wait needs at least one sound ID, or all."
 msgstr "sound_wait precisa de pelo menos um ID de som ou de all."
 
+msgid ""
+"spot {n} never ends, and the spots after it have a share of the drop time: give it minutes, kills or a share"
+msgstr ""
+
 msgid "stand still"
 msgstr "ficar parado"
 
@@ -10597,6 +10607,18 @@ msgid ""
 "the character sheet shows no experience card inside the dungeon - keeping the one we have, not using another"
 msgstr ""
 
+msgid "the character-settings file has an invalid setting: {fields}"
+msgstr ""
+
+msgid "the character-settings file has invalid settings: {fields}"
+msgstr ""
+
+msgid "the character-settings file has no character name"
+msgstr ""
+
+msgid "the character-settings file has no settings"
+msgstr ""
+
 msgid "the chest gave nothing that reached the bag"
 msgstr "o baú não deu nada que chegasse à bolsa"
 
@@ -11131,10 +11153,31 @@ msgstr "a amabilidade do mascote é {n}, mas não há {item} na bolsa"
 msgid "the piece is still in the bag after the Breakdown"
 msgstr "o item ainda está na bolsa depois do Breakdown"
 
+msgid "the plan export has no plan"
+msgstr ""
+
+msgid "the plan has a line break in: {fields}"
+msgstr ""
+
+msgid "the plan has an invalid field: {fields}"
+msgstr ""
+
+msgid "the plan has an unknown patrol: {patrols}"
+msgstr ""
+
+msgid "the plan has invalid fields: {fields}"
+msgstr ""
+
+msgid "the plan has no name"
+msgstr ""
+
 msgid ""
 "the plan's character has no saved account or server. Log in to it once first."
 msgstr ""
 "o personagem do plano não tem conta ou servidor salvo. Entre nele uma vez primeiro."
+
+msgid "the plan's stop time isn't a time (HH:MM)"
+msgstr ""
 
 msgid "the potions asked for are already there"
 msgstr ""
@@ -11500,6 +11543,13 @@ msgid ""
 msgstr ""
 "estes talentos usam {need} pontos de talento, o personagem tem {have} - nada mudou"
 
+msgid "this JSON file doesn't contain a plan"
+msgstr ""
+
+msgid ""
+"this JSON file doesn't contain character settings: it must be an export from Uncle Farmer or a whole saved profile (its identity, attack keys or PK mode in it), not a few settings alone, which would reset all the others"
+msgstr ""
+
 msgid "this character can't publish that: it takes a gang elder's rights"
 msgstr ""
 "este personagem não pode publicar isso: exige direitos de ancião da gangue"
@@ -11516,6 +11566,9 @@ msgstr "este personagem está no nível máximo: não há próximo nível a evit
 msgid "this character is in {team}, which another player leads"
 msgstr "este personagem está em {team}, liderada por outro jogador"
 
+msgid "this character-settings file is from an unsupported version"
+msgstr ""
+
 msgid "this expression is too complex (over {n} parts or {d} deep)"
 msgstr "esta expressão é complexa demais (mais de {n} partes ou {d} níveis)"
 
@@ -11531,6 +11584,18 @@ msgid ""
 "this game's agent can't warn before gear breaks - restart Mist World so the new agent loads; until then gear is repaired only once something breaks"
 msgstr ""
 "o agente desta versão do jogo não consegue avisar antes de o equipamento quebrar — reinicie o Mist World para carregar o novo agente; até lá, o equipamento só será reparado depois de quebrar"
+
+msgid "this isn't a character-settings file"
+msgstr ""
+
+msgid "this isn't a plan file"
+msgstr ""
+
+msgid "this isn't an Uncle Farmer character-settings file"
+msgstr ""
+
+msgid "this isn't an Uncle Farmer plan export"
+msgstr ""
 
 msgid ""
 "this level holds about {top} experience: about {n} more deaths to reach {xp}"
@@ -11549,6 +11614,9 @@ msgstr ""
 
 msgid "this number is too large: {expr}"
 msgstr "este número é grande demais: {expr}"
+
+msgid "this plan export is from an unsupported version"
+msgstr ""
 
 msgid "this text is too long: {expr}"
 msgstr "este texto é longo demais: {expr}"

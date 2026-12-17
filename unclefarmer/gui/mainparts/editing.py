@@ -603,8 +603,9 @@ class EditingMixin(FrameParts):
                 error(self, _("Couldn't apply the settings: {err}", err=e))
                 return
             if save_file(self, settings.save_app, self.s) and self.s["language"] != old_lang:
+                restart = _("Restart Uncle Farmer to switch the language.")    # in the language still on screen
                 i18n.load(self.s["language"])
-                info(self, _("Restart Uncle Farmer to switch the language."))
+                info(self, restart)
         if code == CHECK_UPDATES:
             self.check_updates()          # Help, Check for updates, on the channel just saved
 

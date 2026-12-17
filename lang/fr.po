@@ -5622,11 +5622,11 @@ msgstr "Ce filtre existe déjà."
 msgid ""
 "That game is in a character chain: stop the chain first (Stop, Shift+F5)."
 msgstr ""
-"Ce jeu est dans une chaîne de personnages : arrêtez d'abord la chaîne (Arrêter, Maj+F5)."
+"Ce jeu est dans une chaîne de personnages : arrêtez d'abord la chaîne (Arrêter, Shift+F5)."
 
 msgid "That game is in the arnebia transfer: stop it first (Stop, Shift+F5)."
 msgstr ""
-"Ce jeu est dans le transfert d'arnebia : arrêtez-le d'abord (Stop, Shift+F5)."
+"Ce jeu est dans le transfert d'arnebia : arrêtez-le d'abord (Arrêter, Shift+F5)."
 
 msgid ""
 "That is longer than the game's 200 characters: it goes in {n} parts, one every 2 seconds (3 on Global), as fast as the game allows."
@@ -7944,6 +7944,9 @@ msgid ""
 msgstr ""
 "impossible de lire l'équipement du sac avant le farming : rien n'est jeté pour l'instant"
 
+msgid "couldn't read the file: {err}"
+msgstr "impossible de lire le fichier : {err}"
+
 msgid ""
 "couldn't read the server's announcements (the notices menu): looking again at the next one"
 msgstr ""
@@ -8066,6 +8069,9 @@ msgstr "tâches quotidiennes terminées : {list}"
 
 msgid "damage over time"
 msgstr "dégâts sur la durée"
+
+msgid "data"
+msgstr "données"
 
 msgid "dead - asked {name} how to respawn, waiting for the answer"
 msgstr ""
@@ -10080,6 +10086,11 @@ msgstr "demande de son"
 msgid "sound_wait needs at least one sound ID, or all."
 msgstr "sound_wait attend au moins un ID de son, ou all."
 
+msgid ""
+"spot {n} never ends, and the spots after it have a share of the drop time: give it minutes, kills or a share"
+msgstr ""
+"le lieu {n} ne se termine jamais, et les lieux suivants ont une part du temps de drop : donnez-lui des minutes, des kills ou une part"
+
 msgid "stand still"
 msgstr "sans bouger"
 
@@ -10741,6 +10752,19 @@ msgid ""
 msgstr ""
 "la fiche du personnage ne montre aucune carte d'expérience dans le donjon - on garde celle en cours, sans en utiliser une autre"
 
+msgid "the character-settings file has an invalid setting: {fields}"
+msgstr "le fichier de réglages du personnage a un réglage invalide : {fields}"
+
+msgid "the character-settings file has invalid settings: {fields}"
+msgstr ""
+"le fichier de réglages du personnage a des réglages invalides : {fields}"
+
+msgid "the character-settings file has no character name"
+msgstr "le fichier de réglages du personnage n'a pas de nom de personnage"
+
+msgid "the character-settings file has no settings"
+msgstr "le fichier de réglages du personnage ne contient aucun réglage"
+
 msgid "the chest gave nothing that reached the bag"
 msgstr "le coffre n'a rien donné qui soit arrivé dans le sac"
 
@@ -11289,10 +11313,31 @@ msgstr ""
 msgid "the piece is still in the bag after the Breakdown"
 msgstr "l'objet est encore dans le sac après le Breakdown"
 
+msgid "the plan export has no plan"
+msgstr "l'export du plan ne contient aucun plan"
+
+msgid "the plan has a line break in: {fields}"
+msgstr "le plan a un retour à la ligne dans : {fields}"
+
+msgid "the plan has an invalid field: {fields}"
+msgstr "le plan a un champ invalide : {fields}"
+
+msgid "the plan has an unknown patrol: {patrols}"
+msgstr "le plan a une patrouille inconnue : {patrols}"
+
+msgid "the plan has invalid fields: {fields}"
+msgstr "le plan a des champs invalides : {fields}"
+
+msgid "the plan has no name"
+msgstr "le plan n'a pas de nom"
+
 msgid ""
 "the plan's character has no saved account or server. Log in to it once first."
 msgstr ""
 "le personnage du plan n'a ni compte ni serveur enregistré. Connectez-vous-y une fois d'abord."
+
+msgid "the plan's stop time isn't a time (HH:MM)"
+msgstr "l'heure d'arrêt du plan n'est pas une heure (HH:MM)"
 
 msgid "the potions asked for are already there"
 msgstr "les potions demandées sont déjà là"
@@ -11663,6 +11708,14 @@ msgid ""
 msgstr ""
 "ces talents prennent {need} points de talent, le personnage en a {have} - rien n'a changé"
 
+msgid "this JSON file doesn't contain a plan"
+msgstr "ce fichier JSON ne contient pas de plan"
+
+msgid ""
+"this JSON file doesn't contain character settings: it must be an export from Uncle Farmer or a whole saved profile (its identity, attack keys or PK mode in it), not a few settings alone, which would reset all the others"
+msgstr ""
+"ce fichier JSON ne contient pas de réglages de personnage : il faut un export d'Uncle Farmer ou un profil enregistré complet (avec son identité, ses touches d'attaque ou son mode PK), pas quelques réglages seuls, qui remettraient tous les autres à zéro"
+
 msgid "this character can't publish that: it takes a gang elder's rights"
 msgstr ""
 "ce personnage ne peut pas publier cela : il faut les droits d'un ancien du gang"
@@ -11679,6 +11732,10 @@ msgstr "ce personnage est au niveau maximum : pas de niveau suivant à éviter"
 msgid "this character is in {team}, which another player leads"
 msgstr "ce personnage est dans {team}, menée par un autre joueur"
 
+msgid "this character-settings file is from an unsupported version"
+msgstr ""
+"ce fichier de réglages du personnage vient d'une version non prise en charge"
+
 msgid "this expression is too complex (over {n} parts or {d} deep)"
 msgstr "cette expression est trop complexe (plus de {n} parties ou {d} niveaux)"
 
@@ -11694,6 +11751,18 @@ msgid ""
 "this game's agent can't warn before gear breaks - restart Mist World so the new agent loads; until then gear is repaired only once something breaks"
 msgstr ""
 "l'agent de ce jeu ne peut pas prévenir avant qu'un équipement casse - redémarrez Mist World pour charger le nouvel agent ; d'ici là, l'équipement n'est réparé qu'une fois cassé"
+
+msgid "this isn't a character-settings file"
+msgstr "ce n'est pas un fichier de réglages de personnage"
+
+msgid "this isn't a plan file"
+msgstr "ce n'est pas un fichier de plan"
+
+msgid "this isn't an Uncle Farmer character-settings file"
+msgstr "ce n'est pas un fichier de réglages de personnage d'Uncle Farmer"
+
+msgid "this isn't an Uncle Farmer plan export"
+msgstr "ce n'est pas un export de plan d'Uncle Farmer"
 
 msgid ""
 "this level holds about {top} experience: about {n} more deaths to reach {xp}"
@@ -11712,6 +11781,9 @@ msgstr ""
 
 msgid "this number is too large: {expr}"
 msgstr "ce nombre est trop grand : {expr}"
+
+msgid "this plan export is from an unsupported version"
+msgstr "cet export de plan vient d'une version non prise en charge"
 
 msgid "this text is too long: {expr}"
 msgstr "ce texte est trop long : {expr}"

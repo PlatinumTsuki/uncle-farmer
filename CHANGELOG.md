@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+**Translations: import errors, language setting, and small fixes**
+
+- Import errors for plans and character settings ("this isn't a plan file", "the plan has an invalid field: ...") are now translated, with a separate sentence for one field and for several
+- After changing the language in Settings, the "Restart Uncle Farmer" message is shown in the language you were reading, not the new one
+- If the saved language's catalog can't be found, Settings keeps it selected instead of showing English and saving English on OK
+- `--strings` keeps a translator's header names (Last-Translator, PO-Revision-Date...) in their usual capitals, and finds texts written `i18n._("...")`
+- Tests check that every refusal message of the plan and character-settings import goes through the translation, and that every shipped `.mo` is the compilation of its `.po`; CONTRIBUTING explains the standard-buttons catalog and shortcut letters
+- Translations: Portuguese (Brazil) and Roman Urdu texts that were left in English with a moved shortcut letter are translated; the French and Roman Urdu messages about stopping a chain or transfer name the Stop button as it is called
+
 **Translation files: safer reading and writing**
 
 - `--strings` gives a translation back when its text returns (it used to leave it in the `#~` lines), keeps a translator tool's `#, fuzzy` guesses in the file (flagged, never shown in the app) instead of deleting them, and still reads a fuzzy-flagged header

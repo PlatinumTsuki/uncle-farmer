@@ -478,3 +478,70 @@ def test_wx_is_pointed_at_the_same_catalogs(tmp_path: Path, monkeypatch: pytest.
     assert Translations.instance.language == "ur"
     assert not Translations.instance.std
     assert Translations.instance.domains == ["wxstd", "unclefarmer"]
+
+
+def test_extract_reads_calls_through_the_i18n_module(tmp_path: Path) -> None:
+    (tmp_path / "some.py").write_text(
+        'from x import i18n, other\ni18n._("Dotted")\ni18n.N_("Dotted table")\nother._("Not ours")\ni18n.load("en")\n',
+        encoding="utf-8")
+    assert catalog.extract(str(tmp_path)) == ["Dotted", "Dotted table"]
+
+
+def test_a_translators_header_names_keep_their_capitals(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(paths, "LANG", str(tmp_path))
+    po = tmp_path / "de.po"
+    po.write_text('msgid ""\nmsgstr ""\n"Language: de\\n"\n"X-Language-Name: Deutsch\\n"\n"Last-Translator: Ann\\n"\n'
+                  '"PO-Revision-Date: 2026-01-01 10:00+0000\\n"\n"Plural-Forms: nplurals=2; plural=(n != 1);\\n"\n'
+                  '\nmsgid "Ready"\nmsgstr "Bereit"\n', encoding="utf-8")
+    i18n.write_template()
+    text = po.read_text(encoding="utf-8")
+    assert '"Last-Translator: Ann\\n"' in text
+    assert '"PO-Revision-Date: 2026-01-01 10:00+0000\\n"' in text
+    assert '"Plural-Forms: nplurals=2; plural=(n != 1);\\n"' in text
+    assert "last-translator" not in text and "plural-forms" not in text
+    again = po.read_text(encoding="utf-8")
+    i18n.write_template()
+    assert po.read_text(encoding="utf-8") == again                  # a second round trip changes nothing
+
+
+def test_the_shipped_mo_files_are_the_compiled_po_files(tmp_path: Path) -> None:
+    """A .po edited without running --strings would ship an old .mo: compile a copy and compare."""
+    fresh = tmp_path / "lang"
+    shutil.copytree(paths.LANG, fresh)
+    catalog.write_template(str(fresh))
+    shipped = sorted(glob.glob(os.path.join(paths.LANG, "*", "LC_MESSAGES", "*.mo")))
+    assert shipped
+    for path in shipped:
+        with open(path, "rb") as f, open(os.path.join(fresh, os.path.relpath(path, paths.LANG)), "rb") as g:
+            assert f.read() == g.read(), "%s is out of date: run python -m unclefarmer --strings" % path
+
+
+def test_import_errors_are_shown_in_the_chosen_language(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from unclefarmer import settings
+    from unclefarmer.engine import plan
+    monkeypatch.setattr(paths, "LANG", str(tmp_path / "lang"))
+    catalog.compile_catalog(str(tmp_path / "lang"), "ru", {"language": "ru"}, [
+        ("this isn't a plan file", "это не план"),
+        ("this isn't a character-settings file", "это не файл настроек"),
+        ("the plan has an invalid field: {fields}", "плохое поле: {fields}"),
+        ("the plan has invalid fields: {fields}", "плохие поля: {fields}"),
+        ("the character-settings file has an invalid setting: {fields}", "плохая настройка: {fields}"),
+        ("the character-settings file has invalid settings: {fields}", "плохие настройки: {fields}")])
+    i18n.load("ru")
+    source = tmp_path / "x.json"
+
+    def failure(read: Any, content: str) -> str:
+        source.write_text(content, encoding="utf-8")
+        with pytest.raises(ValueError) as caught:
+            read(str(source))
+        return str(caught.value)
+
+    assert failure(plan.read_import, "[1]") == "это не план"
+    assert failure(settings.read_profile_export, "[1]") == "это не файл настроек"
+    assert failure(plan.read_import, '{"name": "A", "spots": 5}') == "плохое поле: spots"
+    assert failure(plan.read_import, '{"name": "A", "spots": 5, "stop_at_clock": [1]}') == "плохие поля: spots, stop_at_clock"
+    export = '{"format": "%s", "version": 1, "character": "Hero", "settings": %s}'
+    assert failure(settings.read_profile_export, export % (settings.PROFILE_EXPORT_FORMAT, '{"attack_gap": "wide"}')) \
+        == "плохая настройка: attack_gap"
+    i18n.load("en")
+    assert failure(plan.read_import, '{"name": "A", "spots": 5}') == "the plan has an invalid field: spots"

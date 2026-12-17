@@ -7687,6 +7687,9 @@ msgid ""
 "couldn't read the equipment in the bag before farming: none of it is thrown away for now"
 msgstr "farm öncesi çantadaki ekipman okunamadı: şimdilik hiçbiri atılmıyor"
 
+msgid "couldn't read the file: {err}"
+msgstr ""
+
 msgid ""
 "couldn't read the server's announcements (the notices menu): looking again at the next one"
 msgstr ""
@@ -7804,6 +7807,9 @@ msgstr "günlük işler tamamlandı: {list}"
 
 msgid "damage over time"
 msgstr "zamanla hasar"
+
+msgid "data"
+msgstr ""
 
 msgid "dead - asked {name} how to respawn, waiting for the answer"
 msgstr ""
@@ -9763,6 +9769,10 @@ msgstr "ses isteği"
 msgid "sound_wait needs at least one sound ID, or all."
 msgstr "sound_wait için en az bir ses kimliği ya da all gerekli."
 
+msgid ""
+"spot {n} never ends, and the spots after it have a share of the drop time: give it minutes, kills or a share"
+msgstr ""
+
 msgid "stand still"
 msgstr "yerinde dur"
 
@@ -10404,6 +10414,18 @@ msgid ""
 "the character sheet shows no experience card inside the dungeon - keeping the one we have, not using another"
 msgstr ""
 
+msgid "the character-settings file has an invalid setting: {fields}"
+msgstr ""
+
+msgid "the character-settings file has invalid settings: {fields}"
+msgstr ""
+
+msgid "the character-settings file has no character name"
+msgstr ""
+
+msgid "the character-settings file has no settings"
+msgstr ""
+
 msgid "the chest gave nothing that reached the bag"
 msgstr ""
 
@@ -10925,10 +10947,31 @@ msgstr "evcil hayvanın sevgisi {n} ama çantada {item} yok"
 msgid "the piece is still in the bag after the Breakdown"
 msgstr ""
 
+msgid "the plan export has no plan"
+msgstr ""
+
+msgid "the plan has a line break in: {fields}"
+msgstr ""
+
+msgid "the plan has an invalid field: {fields}"
+msgstr ""
+
+msgid "the plan has an unknown patrol: {patrols}"
+msgstr ""
+
+msgid "the plan has invalid fields: {fields}"
+msgstr ""
+
+msgid "the plan has no name"
+msgstr ""
+
 msgid ""
 "the plan's character has no saved account or server. Log in to it once first."
 msgstr ""
 "planın karakterinin kayıtlı hesabı ya da sunucusu yok. Önce bir kez onunla giriş yap."
+
+msgid "the plan's stop time isn't a time (HH:MM)"
+msgstr ""
 
 msgid "the potions asked for are already there"
 msgstr ""
@@ -11289,6 +11332,13 @@ msgid ""
 "these talents take {need} talent points, the character has {have} - nothing changed"
 msgstr ""
 
+msgid "this JSON file doesn't contain a plan"
+msgstr ""
+
+msgid ""
+"this JSON file doesn't contain character settings: it must be an export from Uncle Farmer or a whole saved profile (its identity, attack keys or PK mode in it), not a few settings alone, which would reset all the others"
+msgstr ""
+
 msgid "this character can't publish that: it takes a gang elder's rights"
 msgstr ""
 
@@ -11302,6 +11352,9 @@ msgid ""
 msgstr "bu karakter en üst seviyede: uzak durulacak bir sonraki seviye yok"
 
 msgid "this character is in {team}, which another player leads"
+msgstr ""
+
+msgid "this character-settings file is from an unsupported version"
 msgstr ""
 
 msgid "this expression is too complex (over {n} parts or {d} deep)"
@@ -11320,6 +11373,18 @@ msgid ""
 msgstr ""
 "bu oyunun ajanı ekipman bozulmadan önce uyaramıyor - yeni ajanın yüklenmesi için Mist World'ü yeniden başlat; o zamana kadar ekipman ancak bir şey bozulunca onarılır"
 
+msgid "this isn't a character-settings file"
+msgstr ""
+
+msgid "this isn't a plan file"
+msgstr ""
+
+msgid "this isn't an Uncle Farmer character-settings file"
+msgstr ""
+
+msgid "this isn't an Uncle Farmer plan export"
+msgstr ""
+
 msgid ""
 "this level holds about {top} experience: about {n} more deaths to reach {xp}"
 msgstr ""
@@ -11334,6 +11399,9 @@ msgstr ""
 
 msgid "this number is too large: {expr}"
 msgstr "bu sayı çok büyük: {expr}"
+
+msgid "this plan export is from an unsupported version"
+msgstr ""
 
 msgid "this text is too long: {expr}"
 msgstr "bu metin çok uzun: {expr}"

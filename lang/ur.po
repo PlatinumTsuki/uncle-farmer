@@ -4038,7 +4038,7 @@ msgid "Number keys"
 msgstr "Number keys"
 
 msgid "Number of &shards to stock:"
-msgstr "&Number of shards to stock:"
+msgstr "Stock mein rakhne ke shards ki ta&daad:"
 
 msgid ""
 "Officers to visit (each pays for his own bosses, after your killing blow)"
@@ -4353,7 +4353,7 @@ msgid "Players near:"
 msgstr "Qareeb ke khilari:"
 
 msgid "Players never to &shoot (allies):"
-msgstr "Players ne&ver to shoot (allies):"
+msgstr "Players jin par kabhi goli na &chalayein (allies):"
 
 msgid "Point {n} added at {x}, {y}. Movement is now My own points."
 msgstr "Point {n} {x}, {y} par shamil. Movement ab Mere apne points hai."
@@ -5581,11 +5581,11 @@ msgstr "Yeh filter pehle se mojood hai."
 msgid ""
 "That game is in a character chain: stop the chain first (Stop, Shift+F5)."
 msgstr ""
-"Ye game kirdaaron ki chain mein hai: pehle chain rokein (Rok, Shift+F5)."
+"Ye game kirdaaron ki chain mein hai: pehle chain rokein (Rukein, Shift+F5)."
 
 msgid "That game is in the arnebia transfer: stop it first (Stop, Shift+F5)."
 msgstr ""
-"Woh game arnebia ki muntaqili mein hai: pehle use rokein (Stop, Shift+F5)."
+"Woh game arnebia ki muntaqili mein hai: pehle use rokein (Rukein, Shift+F5)."
 
 msgid ""
 "That is longer than the game's 200 characters: it goes in {n} parts, one every 2 seconds (3 on Global), as fast as the game allows."
@@ -7880,6 +7880,9 @@ msgid ""
 msgstr ""
 "farming se pehle bag ka equipment nahi parh saka: abhi us mein se kuch bhi throw nahi hoga"
 
+msgid "couldn't read the file: {err}"
+msgstr "file parh nahin saka: {err}"
+
 msgid ""
 "couldn't read the server's announcements (the notices menu): looking again at the next one"
 msgstr ""
@@ -8000,6 +8003,9 @@ msgstr "roz ke kaam mukammal: {list}"
 
 msgid "damage over time"
 msgstr "waqt ke saath damage"
+
+msgid "data"
+msgstr "data"
 
 msgid "dead - asked {name} how to respawn, waiting for the answer"
 msgstr "mar gaya - {name} se poochha ke kaise zinda hoon, jawab ka intezar hai"
@@ -10011,6 +10017,11 @@ msgstr "sound darkhwast"
 msgid "sound_wait needs at least one sound ID, or all."
 msgstr "sound_wait ko kam az kam ek sound ID, ya all chahiye."
 
+msgid ""
+"spot {n} never ends, and the spots after it have a share of the drop time: give it minutes, kills or a share"
+msgstr ""
+"jagah {n} kabhi khatam nahin hoti, aur is ke baad ki jagahon ka drop time mein hissa hai: isay minutes, kills ya hissa dein"
+
 msgid "stand still"
 msgstr "khare raho"
 
@@ -10670,6 +10681,18 @@ msgid ""
 msgstr ""
 "dungeon ke andar character sheet par koi experience card nahi dikhta - jo card hamare paas hai wohi rakha, doosra istemal nahi kiya"
 
+msgid "the character-settings file has an invalid setting: {fields}"
+msgstr "character settings file mein ek ghalat setting hai: {fields}"
+
+msgid "the character-settings file has invalid settings: {fields}"
+msgstr "character settings file mein ghalat settings hain: {fields}"
+
+msgid "the character-settings file has no character name"
+msgstr "character settings file mein character ka naam nahin hai"
+
+msgid "the character-settings file has no settings"
+msgstr "character settings file mein koi settings nahin hain"
+
 msgid "the chest gave nothing that reached the bag"
 msgstr "chest se bag mein kuch nahi aaya"
 
@@ -11213,10 +11236,31 @@ msgstr "pet ki amiability {n} hai lekin baste mein {item} nahi"
 msgid "the piece is still in the bag after the Breakdown"
 msgstr "Breakdown ke baad bhi cheez baste mein hai"
 
+msgid "the plan export has no plan"
+msgstr "plan export mein koi plan nahin hai"
+
+msgid "the plan has a line break in: {fields}"
+msgstr "plan mein nayi line hai: {fields}"
+
+msgid "the plan has an invalid field: {fields}"
+msgstr "plan mein ek ghalat field hai: {fields}"
+
+msgid "the plan has an unknown patrol: {patrols}"
+msgstr "plan mein na-maloom patrol hai: {patrols}"
+
+msgid "the plan has invalid fields: {fields}"
+msgstr "plan mein ghalat fields hain: {fields}"
+
+msgid "the plan has no name"
+msgstr "plan ka naam nahin hai"
+
 msgid ""
 "the plan's character has no saved account or server. Log in to it once first."
 msgstr ""
 "Plan ke kirdar ka koi mahfooz account ya server nahi. Pehle ek martaba is mein login karein."
+
+msgid "the plan's stop time isn't a time (HH:MM)"
+msgstr "plan ka rukne ka waqt waqt nahin hai (HH:MM)"
 
 msgid "the potions asked for are already there"
 msgstr "maange gaye potions pehle se maujood hain"
@@ -11583,6 +11627,14 @@ msgid ""
 msgstr ""
 "in talents ko {need} talent points chahiye, character ke paas {have} hain - kuch nahin badla"
 
+msgid "this JSON file doesn't contain a plan"
+msgstr "is JSON file mein koi plan nahin hai"
+
+msgid ""
+"this JSON file doesn't contain character settings: it must be an export from Uncle Farmer or a whole saved profile (its identity, attack keys or PK mode in it), not a few settings alone, which would reset all the others"
+msgstr ""
+"is JSON file mein character settings nahin hain: yeh Uncle Farmer ka export ya poora mehfooz profile hona chahiye (us ki pehchan, attack keys ya PK mode ke saath), chand settings akeli nahin, jo baaqi sab reset kar dein"
+
 msgid "this character can't publish that: it takes a gang elder's rights"
 msgstr "yeh character publish nahi kar sakta: gang elder ke rights chahiye"
 
@@ -11599,6 +11651,9 @@ msgstr ""
 msgid "this character is in {team}, which another player leads"
 msgstr "yeh character {team} mein hai, jise koi aur khilari chalata hai"
 
+msgid "this character-settings file is from an unsupported version"
+msgstr "yeh character settings file na-qabil-e-qabool version ki hai"
+
 msgid "this expression is too complex (over {n} parts or {d} deep)"
 msgstr "yeh expression bohat mushkil hai ({n} parts ya {d} gehri se zyada)"
 
@@ -11614,6 +11669,18 @@ msgid ""
 "this game's agent can't warn before gear breaks - restart Mist World so the new agent loads; until then gear is repaired only once something breaks"
 msgstr ""
 "is game ka agent equipment tootne se pehle warn nahi kar sakta - Mist World dobara shuru karein taake naya agent load ho; tab tak equipment sirf tootne ke baad marammat hota hai"
+
+msgid "this isn't a character-settings file"
+msgstr "yeh character settings file nahin hai"
+
+msgid "this isn't a plan file"
+msgstr "yeh plan file nahin hai"
+
+msgid "this isn't an Uncle Farmer character-settings file"
+msgstr "yeh Uncle Farmer ki character settings file nahin hai"
+
+msgid "this isn't an Uncle Farmer plan export"
+msgstr "yeh Uncle Farmer ka plan export nahin hai"
 
 msgid ""
 "this level holds about {top} experience: about {n} more deaths to reach {xp}"
@@ -11632,6 +11699,9 @@ msgstr ""
 
 msgid "this number is too large: {expr}"
 msgstr "yeh number bohat bara hai: {expr}"
+
+msgid "this plan export is from an unsupported version"
+msgstr "yeh plan export na-qabil-e-qabool version ka hai"
 
 msgid "this text is too long: {expr}"
 msgstr "yeh text bohat lamba hai: {expr}"

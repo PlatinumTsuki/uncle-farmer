@@ -838,6 +838,8 @@ Keep these rules in mind:
   application does not use it until you check it and remove the flag.
 - A translation whose string was reworded or removed moves to the `#~` lines at the end of the file; it comes
   back by itself if the English text returns.
+- A `&` marks the letter used with Alt. Keep it in each label that has one, and give two labels of the same
+  window or tab different letters; `tests/test_alt_letters_languages.py` fails when a letter is used twice.
 
 ### 4. Refresh the translation files
 
@@ -857,6 +859,16 @@ This command:
 The application loads the compiled translation using gettext.
 
 wx also loads the same translation catalog, along with its own `wxstd` catalog for standard buttons and menus.
+
+### 5. Translate the standard buttons
+
+wx's standard buttons (Cancel, Yes, No, Close...) come from a second catalog, because the built application
+has none of wx's own. For a new language, also copy `lang/fr/LC_MESSAGES/wxstd.po` to
+`lang/<language code>/LC_MESSAGES/wxstd.po`, translate it the same way and run `--strings`, which compiles it.
+`tests/test_i18n.py` fails for a language without this file.
+
+Always commit the compiled `lang/<code>/LC_MESSAGES/*.mo` files with their `.po`: a test compares each
+`unclefarmer.mo` with a fresh compilation of its `.po`.
 
 ## Licence
 

@@ -39,8 +39,17 @@ HEADER_FIELDS = (
 )
 
 
+def _marker(func: ast.expr) -> str:
+    """"_" or "N_" for a call written _(...), N_(...), i18n._(...) or i18n.N_(...); "" for any other call."""
+    if isinstance(func, ast.Name):
+        return func.id
+    if isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name) and func.value.id == "i18n":
+        return func.attr
+    return ""
+
+
 def extract(root: str) -> list[str]:
-    """Every string passed to _() or N_() as a literal, sorted."""
+    """Every string passed to _() or N_() (also written i18n._()) as a literal, sorted."""
     strings: set[str] = set()
     for folder, _dirs, files in os.walk(root):
         for name in files:
@@ -50,9 +59,7 @@ def extract(root: str) -> list[str]:
             with open(path, encoding="utf-8") as f:
                 tree = ast.parse(f.read(), filename=path)
             for node in ast.walk(tree):
-                if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Name):
-                    continue
-                if node.func.id not in ("_", "N_") or not node.args:
+                if not isinstance(node, ast.Call) or _marker(node.func) not in ("_", "N_") or not node.args:
                     continue
                 first = node.args[0]
                 if isinstance(first, ast.Constant) and isinstance(first.value, str):
@@ -105,6 +112,17 @@ def _field(name: str, value: str) -> list[str]:
     return ['%s ""' % name] + _quoted(value)
 
 
+_HEADER_CASE = {"po-revision-date": "PO-Revision-Date", "pot-creation-date": "POT-Creation-Date"}
+
+
+def _header_name(name: str) -> str:
+    """A header name read in lower case, written back the usual way (Last-Translator, PO-Revision-Date).
+    A name that already has capitals is kept as it is."""
+    if name != name.lower():
+        return name
+    return _HEADER_CASE.get(name) or "-".join(part[:1].upper() + part[1:] for part in name.split("-"))
+
+
 def header_text(header: dict[str, str]) -> str:
     """The msgid-"" msgstr: one 'Name: value' line per field, lower-case keys in, canonical out."""
     lines: list[str] = []
@@ -112,7 +130,7 @@ def header_text(header: dict[str, str]) -> str:
         lines.append("%s: %s\n" % (name, header.get(name.lower()) or (default if name != "Language" else "")))
     for name in sorted(header):
         if name.lower() not in {n.lower() for n, _default in HEADER_FIELDS}:
-            lines.append("%s: %s\n" % (name, header[name]))
+            lines.append("%s: %s\n" % (_header_name(name), header[name]))
     return "".join(lines)
 
 

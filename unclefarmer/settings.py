@@ -1225,20 +1225,20 @@ def read_profile_export(path: str) -> tuple[str, dict[str, Any]]:
         with open(path, encoding="utf-8-sig") as f:
             raw = json.load(f)
     except (OSError, ValueError) as e:
-        raise ValueError("couldn't read the file: %s" % e) from None
+        raise ValueError(_("couldn't read the file: {err}", err=e)) from None
     if not json.is_object(raw):
-        raise ValueError("this isn't a character-settings file")
+        raise ValueError(_("this isn't a character-settings file"))
     if "format" in raw:
         if raw.get("format") != PROFILE_EXPORT_FORMAT:
-            raise ValueError("this isn't an Uncle Farmer character-settings file")
+            raise ValueError(_("this isn't an Uncle Farmer character-settings file"))
         if raw.get("version") != PROFILE_EXPORT_VERSION:
-            raise ValueError("this character-settings file is from an unsupported version")
+            raise ValueError(_("this character-settings file is from an unsupported version"))
         source = raw.get("character")
         data = raw.get("settings")
         if not isinstance(source, str) or not source.strip():
-            raise ValueError("the character-settings file has no character name")
+            raise ValueError(_("the character-settings file has no character name"))
         if not json.is_object(data):
-            raise ValueError("the character-settings file has no settings")
+            raise ValueError(_("the character-settings file has no settings"))
     else:
         # A plain profile must actually contain at least one recognised profile choice.  Without
         # this a settings.json or any unrelated JSON object would silently become default profile
@@ -1246,9 +1246,9 @@ def read_profile_export(path: str) -> tuple[str, dict[str, Any]]:
         # One shared name is not enough (the app's settings.json and the plans share a few): a
         # saved profile holds the keys every profile is saved with (see _a_profile).
         if not _a_profile(raw):
-            raise ValueError("this JSON file doesn't contain character settings: it must be an export from Uncle Farmer "
-                             "or a whole saved profile (its identity, attack keys or PK mode in it), not a few settings "
-                             "alone, which would reset all the others")
+            raise ValueError(_("this JSON file doesn't contain character settings: it must be an export from Uncle Farmer "
+                               "or a whole saved profile (its identity, attack keys or PK mode in it), not a few settings "
+                               "alone, which would reset all the others"))
         data = raw
         base = os.path.basename(path)
         source = base[:-len(".unclefarmer-profile.json")] if base.endswith(".unclefarmer-profile.json") \
@@ -1259,8 +1259,10 @@ def read_profile_export(path: str) -> tuple[str, dict[str, Any]]:
         profile = Profile.model_validate({**copy.deepcopy(PROFILE_DEFAULTS), **copy.deepcopy(data)}).model_dump()
     except ValidationError as e:
         fields = ", ".join(str(err["loc"][0]) for err in e.errors() if err["loc"])
-        raise ValueError("the character-settings file has invalid setting%s: %s" %
-                         ("s" if "," in fields else "", fields or "data")) from None
+        if "," in fields:
+            raise ValueError(_("the character-settings file has invalid settings: {fields}", fields=fields)) from None
+        raise ValueError(_("the character-settings file has an invalid setting: {fields}",
+                           fields=fields or _("data"))) from None
     _drop_character_specific(profile)
     return str(source).strip(), _upgrade(profile)
 

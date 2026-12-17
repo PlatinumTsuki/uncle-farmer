@@ -78,6 +78,9 @@ class SetupDialog(Dialog):
         self.langs = i18n.languages()
         codes = [c for c, _n in self.langs]
         lang = self.s.get("language", "en")
+        if isinstance(lang, str) and lang and lang not in codes:       # a catalog that is gone: keep the saved code, don't switch to English
+            self.langs.append((lang, lang))
+            codes.append(lang)
         self.lang = f.choice(_("&Language:"), [n for _c, n in self.langs], codes.index(lang) if lang in codes else 0)
 
     def day_page(self, nb: wx.Notebook) -> None:
