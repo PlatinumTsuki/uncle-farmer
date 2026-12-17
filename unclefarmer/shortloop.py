@@ -71,6 +71,8 @@ def ground(m: MapModel, mid: int, f: dict[str, dict[str, Any]]) -> tuple[Cell, l
     ys, xs = np.nonzero(m.walk)
     if start is None or not m.ok(*start):
         sizes = m.comp_sizes
+        if len(sizes) < 2:                  # component 0 is the walls: nothing to walk on at all
+            raise ValueError("map %d has no walkable ground" % mid)
         big = max(range(1, len(sizes)), key=lambda c: sizes[c])
         start = next((int(x), int(y)) for x, y in zip(xs, ys) if m.comp_of(int(x), int(y)) == big)
     ground = m.two_way(*start)

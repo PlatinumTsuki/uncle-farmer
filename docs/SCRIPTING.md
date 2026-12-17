@@ -235,7 +235,7 @@ Here is what each option does:
 
 - `random` wanders around randomly. This is the default.
 - `full` follows a patrol loop that passes close to every spot on the map.
-- `quick` follows a shorter loop that passes close to most spots.
+- `quick` follows a second ready loop that passes close to most spots. It is usually shorter than `full`, but not on every map.
 - `short` takes the shortest lap that keeps nearly the whole map within 40 walking steps. This is especially useful in mazes, such as turkey cave.
 - `points` goes round your own points, in order, then from the first again. Give them with `points=`, up to 10, each as `x,y`, separated by semicolons. `points=` alone means `patrol=points`.
 

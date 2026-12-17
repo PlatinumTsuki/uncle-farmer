@@ -45,6 +45,7 @@ import heapq
 import math
 import os
 import re
+import threading
 from collections.abc import Callable, Collection, Hashable, Mapping, Sequence
 from typing import Any, Literal, TypeAlias, cast, overload
 
@@ -181,10 +182,15 @@ def transports() -> list[Row]:
     return _transports
 
 
+_arrivals_lock = threading.RLock()      # the window's thread and the bot's both ask for ports
+
+
 def _ports(mid: int) -> list[Row]:
     m = atlas.maps().get(int(mid), {})
     if not m.get("_arrivals_done"):
-        _complete_arrivals(m)
+        with _arrivals_lock:
+            if not m.get("_arrivals_done"):         # (another thread may have finished it meanwhile)
+                _complete_arrivals(m)
     return m.get("ports", [])
 
 
@@ -192,9 +198,12 @@ def _complete_arrivals(m: Row) -> None:
     """Give each arrival of map m that has a point, but no port yet, its port and its routes to the
     map's other ports, worked out from the map model as the stored ones are (_steps_from). An
     arrival measured in the game is added to data/atlas.json as its marker, sources, point and
-    comp alone: the routes are never copied in by hand, so they can't go stale."""
-    m["_arrivals_done"] = True
-    ports: list[Row] = m.setdefault("ports", [])
+    comp alone: the routes are never copied in by hand, so they can't go stale.
+
+    The map's own lists are only replaced once all of it is worked out, and it is marked done last:
+    an error half way (a map the model can't read) leaves the map as it was, to be tried again."""
+    ports: list[Row] = list(m.get("ports", []))
+    routes: list[Row] = list(m.get("routes", []))
     have = {p.get("marker") for p in ports if p["kind"] == "arrival"}
     for a in m.get("arrivals", []):
         point = a.get("point")
@@ -209,11 +218,14 @@ def _complete_arrivals(m: Row) -> None:
                       "comp": a.get("comp", 0)})
         have.add(a.get("marker"))
         there = _steps_from(mid, cell, others)
-        routes: list[Row] = m.setdefault("routes", [])
         for k, pt in enumerate(others):
             back = _steps_from(mid, pt, [cell]).get(cell)
             if pt in there and back is not None:
                 routes.append({"a": n, "b": k, "steps": there[pt], "back_steps": back})
+    m["ports"] = ports              # ports first: a route is never seen before the port it names
+    if len(routes) != len(m.get("routes", [])):
+        m["routes"] = routes
+    m["_arrivals_done"] = True
 
 
 def _arrival_port(mid: int, marker: object) -> int | None:
@@ -336,7 +348,7 @@ def _read_landings(where: str) -> dict[tuple[int, int], Point]:
     found: dict[tuple[int, int], Point] = {}
     for k, v in raw.items():
         parts = str(k).split("|")
-        if (len(parts) == 2 and all(p.lstrip("-").isdigit() for p in parts) and json.is_array(v)
+        if (len(parts) == 2 and all(re.fullmatch(r"-?[0-9]+", p) for p in parts) and json.is_array(v)
                 and len(v) == 2 and all(isinstance(c, (int, float)) and not isinstance(c, bool) for c in v)):
             found[(int(parts[0]), int(parts[1]))] = (int(v[0]), int(v[1]))
     return found
@@ -367,7 +379,7 @@ def unknown_landing(mid: int, exit_i: int) -> tuple[int, int] | None:
 def learn_landing(mid: int, exit_i: int, landed_map: int, cell: Sequence[float]) -> bool:
     """Remember where crossing exit exit_i of mid put us, when the map data doesn't say. True when
     that was new (the planner's graph is rebuilt with it)."""
-    global _static
+    global _static, _open
     key = unknown_landing(mid, exit_i)
     if key is None or key[0] != int(landed_map):
         return False
@@ -398,6 +410,7 @@ def learn_landing(mid: int, exit_i: int, landed_map: int, cell: Sequence[float])
                 applog.write("couldn't save %s, so the new landing is kept for this session only: %s" % (where, e),
                              "WARNING")
     _static = None
+    _open = None          # the open world is worked out from the same graph
     _plan_cache.clear()
     return True
 
@@ -703,7 +716,7 @@ def count_of(row: Row) -> int:
         return v
     if isinstance(v, float) and math.isfinite(v) and v.is_integer():
         return int(v)
-    if isinstance(v, str) and v.strip().isdigit():
+    if isinstance(v, str) and re.fullmatch(r"[0-9]+", v.strip()):      # not "\u00b2": int() refuses it
         return int(v.strip())
     return 0
 

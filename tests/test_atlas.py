@@ -478,3 +478,48 @@ def test_a_name_shared_by_several_maps_is_none_but_the_label_and_the_number_stil
     assert atlas.resolve("church (wedding)") is None             # three wedding halls have it
     assert atlas.resolve(atlas.label(1062)) == 1062 and atlas.resolve("1062") == 1062
     assert atlas.homonyms("no such map") == [] and atlas.resolve("(") is None
+
+
+def test_the_model_cache_drops_the_map_unused_the_longest(monkeypatch: pytest.MonkeyPatch) -> None:
+    class Stub:
+        def __init__(self, mid: int, layer_aware: bool = False) -> None:
+            self.mid = mid
+
+    monkeypatch.setattr(atlaslib, "MapModel", Stub)
+    monkeypatch.setattr(atlas, "_models", {})
+    for mid in range(1001, 1009):
+        atlas.model(mid)
+    atlas.model(1001)                       # the first one loaded, used again just now
+    atlas.model(1009)                       # a ninth: one has to go
+    assert 1001 in atlas._models and 1002 not in atlas._models
+    assert len(atlas._models) == 8
+
+
+def test_a_text_that_is_not_plain_digits_is_no_map_number() -> None:
+    assert atlas.resolve("\u00b2") is None            # superscript two: isdigit() says yes, int() refuses
+    assert atlas.resolve("\u0663") is None            # an Arabic-Indic three
+    assert atlaslib.resolve("\u00b2") == []
+    assert atlas.resolve(" 5121 ") == 5121
+
+
+def _geometry_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, body: str) -> None:
+    header = "map_id,map_name,type_id,type_en,type_zh,blocks,x1,y1,x2,y2,label,z\n"
+    (tmp_path / "map_geometry.csv").write_bytes((header + body).encode("utf-8"))
+    monkeypatch.setattr(atlaslib, "GEOMETRY", tmp_path / "map_geometry.csv")
+    for attr in ("_index", "_names", "header"):
+        monkeypatch.setattr(atlaslib._Geometry, attr, getattr(atlaslib._Geometry, attr))
+    monkeypatch.setattr(atlaslib._Geometry, "_index", None)
+    atlaslib.rows_for.cache_clear()
+
+
+@pytest.mark.parametrize("tail", ["", "\n", "\r\n\r\n", "  \n"])
+def test_blank_lines_in_the_geometry_file_are_no_map(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, tail: str) -> None:
+    row = "%d,%s,105,land,x,no,1,1,5,5,a,0.0\n"
+    body = (row % (7, "Alpha")) + "\n" + (row % (7, "Alpha")) + (row % (8, "Beta")) + tail
+    _geometry_file(tmp_path, monkeypatch, body)
+    try:
+        assert atlaslib._Geometry.scan().keys() == {7, 8}
+        assert len(atlaslib.rows_for(7)) == 2 and all(r["map_id"] == "7" for r in atlaslib.rows_for(7))
+        assert [r["map_name"] for r in atlaslib.rows_for(8)] == ["Beta"]
+    finally:
+        atlaslib.rows_for.cache_clear()

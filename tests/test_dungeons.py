@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import pytest
 
-from unclefarmer import dungeons, paths
+from unclefarmer import dungeons, jsonio, paths
 from unclefarmer.engine import dungeon, script
 from pathlib import Path
 from conftest import stand_in
@@ -183,3 +183,26 @@ def test_the_two_hand_written_caves_agree_with_the_dungeon_table() -> None:
         assert (e["map"], e["npc"], e["at"]) == (want["map"], want["npc"], want["at"]), cave
         assert e["dungeon_maps"] == [row["map"]]
         assert dungeon.entrance(cave) is not None
+
+
+@pytest.mark.parametrize("entry", [{"npc": "x"}, {"at": [5, 6]}, [1, 2], "x", 7, None,
+                                   {"npc": "x", "at": "54,4"}, {"npc": "x", "at": [1]},
+                                   {"npc": "x", "at": [1, 2, 3]}, {"npc": "x", "at": ["1", 2]},
+                                   {"npc": "x", "at": [True, 2]}, {"npc": 5, "at": [1, 2]},
+                                   {"npc": " ", "at": [1, 2]}])
+def test_a_learned_entry_that_is_not_a_name_and_two_numbers_is_left_out(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, entry: object) -> None:
+    learned = tmp_path / "_learned_entrances.json"
+    learned.write_text(jsonio.dumps({"hidden cave|7": entry}), encoding="utf-8")
+    monkeypatch.setattr(dungeons, "LEARNED", str(learned))
+    monkeypatch.setattr(dungeons, "data", stand_in(dungeons.data, lambda: UNPLACED))
+    assert found("Hidden Cave")["at"] is None       # no error either: the plan goes on with the spots
+    assert found("Hidden Cave")["spots"] == [[180, 80, "dungeon entrance"]]
+
+
+def test_a_learned_entry_in_the_shape_learn_writes_is_used(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    learned = tmp_path / "_learned_entrances.json"
+    learned.write_text('{"hidden cave|7": {"npc": "Circle", "at": [180, 81]}}', encoding="utf-8")
+    monkeypatch.setattr(dungeons, "LEARNED", str(learned))
+    monkeypatch.setattr(dungeons, "data", stand_in(dungeons.data, lambda: UNPLACED))
+    assert (found("Hidden Cave")["npc"], found("Hidden Cave")["at"]) == ("Circle", [180, 81])

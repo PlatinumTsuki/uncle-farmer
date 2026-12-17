@@ -32,7 +32,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from .. import gamelang, jsonio as json, paths
+from .. import applog, gamelang, jsonio as json, paths
 from ..i18n import N_, _
 from ..link import server_name
 from . import menus, town
@@ -462,9 +462,15 @@ def pid_of(b: Bot) -> int:
 
 
 def load_list(server: str) -> tuple[list[ListRow], dict[str, Any]]:
-    """The market list for that server (rows, its header), else the one Uncle Farmer ships."""
+    """The market list for that server (rows, its header), else the one Uncle Farmer ships - also
+    when the server's own file is broken (a scan writes it afresh). A file that can't be read at
+    this moment (OSError) is not passed over: the caller hears of it."""
     for path in (list_path(server), SHIPPED_LIST):
-        data: object = json.read(path, None)
+        try:
+            data: object = json.read(path, None)
+        except ValueError as e:
+            applog.write("the market list %s is broken, so the next one is used: %s" % (path, e), "WARNING")
+            continue
         if json.is_object(data) and json.is_array(data.get("rows")):
             rows = [r for r in (ListRow.from_json(x) for x in data["rows"] if json.is_object(x)) if r is not None]
             head = {k: v for k, v in data.items() if k != "rows"}
@@ -497,7 +503,7 @@ class SellerCache:
         raw: dict[str, Any] = data if json.is_object(data) else {}
         self.of: dict[int, int] = {}
         for k, v in raw.items():
-            if k.isdigit() and isinstance(v, int) and not isinstance(v, bool):
+            if k.isascii() and k.isdigit() and isinstance(v, int) and not isinstance(v, bool):
                 self.of[int(k)] = v
         self.dirty = False
 

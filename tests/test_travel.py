@@ -455,3 +455,47 @@ def test_a_landing_far_from_the_atlas_is_given_as_the_arrival_to_report() -> Non
     assert travel.wrong_landing(1732, 0, 1041, (120, 300)) is None         # not where that exit leads
     assert travel.wrong_landing(5042, 0, 5041, (10, 10)) is None           # no landing in the atlas
     assert travel.wrong_landing(1732, 99, 1731, (1, 1)) is None
+
+
+def test_an_error_while_completing_the_arrivals_leaves_the_map_as_it_was(monkeypatch: pytest.MonkeyPatch) -> None:
+    real = travel._steps_from
+    calls = [0]
+
+    def failing(mid: int, cell: Any, targets: Any) -> Any:
+        calls[0] += 1
+        if calls[0] == 3:                   # after the first arrival's port was already added
+            raise RuntimeError("model can't be read")
+        return real(mid, cell, targets)
+
+    m: dict[str, Any] = {"id": 1731, "ports": [{"kind": "exit", "x": 85, "y": 301}], "routes": [],
+                         "arrivals": [{"point": [86, 301], "marker": 1, "sources": [1041]},
+                                      {"point": [87, 301], "marker": 2, "sources": [1041]}]}
+    monkeypatch.setattr(travel, "_steps_from", failing)
+    with pytest.raises(RuntimeError):
+        travel._complete_arrivals(m)
+    assert not m.get("_arrivals_done") and len(m["ports"]) == 1 and m["routes"] == []
+    monkeypatch.setattr(travel, "_steps_from", real)
+    travel._complete_arrivals(m)            # tried again, and done once
+    assert m["_arrivals_done"] and [p.get("marker") for p in m["ports"][1:]] == [1, 2]
+    ports, routes = len(m["ports"]), len(m["routes"])
+    travel._complete_arrivals(m)
+    assert (len(m["ports"]), len(m["routes"])) == (ports, routes)
+
+
+def test_a_learned_landing_makes_the_open_world_be_worked_out_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("_landings", "_static", "_open"):      # this test's own state: put back afterwards
+        monkeypatch.setattr(travel, name, None)
+    before = travel.open_maps()
+    assert travel.open_maps() is before
+    assert travel.learn_landing(5042, 0, 5041, (396.6, 90.4))
+    assert travel.open_maps() is not before
+
+
+def test_a_landing_key_or_count_that_is_not_plain_digits_is_left_out() -> None:
+    import os
+    from unclefarmer import paths
+    with open(os.path.join(paths.PROFILES, travel.LANDINGS_FILE), "w", encoding="utf-8") as f:
+        f.write('{"1731|201": [85, 301], "\\u00b2|1": [1, 2], "1731|\\u0663": [1, 2], "--5|1": [1, 2], "-5|1": [3, 4]}')
+    travel._landings = None
+    assert travel.landings() == {(1731, 201): (85, 301), (-5, 1): (3, 4)}      # no error, nothing set aside
+    assert [travel.count_of({"count": v}) for v in ("\u00b2", "\u0663", "4")] == [0, 0, 4]

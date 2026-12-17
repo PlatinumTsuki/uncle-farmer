@@ -55,11 +55,14 @@ def model(mid: int | str) -> "MapModel":
     """The walkable grid of a map (loads in about half a second, then cached).
 
     A long travel or survey meets every map on the way, and each model is several MB: only the
-    few most recently used are kept, the oldest is dropped (a new run loads it again if needed)."""
+    few most recently used are kept, the one unused the longest is dropped (a new run loads it again
+    if needed)."""
     from . import atlaslib
     mid = int(mid)          # "5302" and 5302 are the same map: one cached model, not two
     with _lock:
-        if mid not in _models:
+        if mid in _models:
+            _models[mid] = _models.pop(mid)         # used just now: last in line to be dropped
+        else:
             layer = maps().get(mid, {}).get("reading") == "layer"
             _models[mid] = atlaslib.MapModel(mid, layer_aware=layer)
             if len(_models) > 8:
@@ -233,7 +236,7 @@ def resolve(text: object) -> int | None:
             return whole[0]
     if text.endswith(")") and "(" in text:
         text = text[text.rindex("(") + 1:-1]
-    if text.isdigit():
+    if text.isascii() and text.isdigit():      # not "\u00b2": int() refuses it
         return int(text) if int(text) in maps() else None
     hits = homonyms(text)
     return hits[0] if len(hits) == 1 else None

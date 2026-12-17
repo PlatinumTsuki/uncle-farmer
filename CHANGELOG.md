@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+**Smaller fixes in the map and data files**
+
+- The map model cache really keeps the most recently used maps, and a blank line in the map geometry file no
+  longer stops every map from loading.
+- A digit that is not a plain number (a superscript, say) is no longer taken as a map or table number, and no
+  longer raises an error in a learned landings file, a transport's count or the seller cache.
+- A travel map whose arrivals can't be worked out is tried again instead of being left half done, and the open
+  world is worked out again after a learned landing.
+- A broken market list from the server falls back to the shipped list, and a malformed entry in the learned
+  dungeon entrances is ignored instead of raising an error.
+- The scripting guide no longer says the quick patrol loop is always the shorter one.
+
 **Learned files, shipped data and map names**
 
 - What the bot learns on your PC (the shops it has seen, the places a teleport skill reaches, the bonus of

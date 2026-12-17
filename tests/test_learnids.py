@@ -309,3 +309,18 @@ def test_a_newer_bot_s_file_is_left_alone(english: list[str]) -> None:
     learnids.note("mem bagfull", [{"type": 8, "name": "New"}])
     learnids.save()
     assert jsonio.read(learnids.path())["format"] == learnids.FORMAT + 1
+
+
+def test_a_digit_that_is_not_a_plain_number_is_no_table_key(table: Path, tmp_path: Path, english: list[str]) -> None:
+    one = learned_file(tmp_path, "one.json", items={"\u00b2": {"names": {"english": {"Odd Thing": 1}}},
+                                                    "23388": {"names": {"english": {"Fine Thing": 1}}}},
+                       talents={"Elf": {"\u00b2": {"names": {"english": {"Keen Eye": 1}}}}})
+    assert idsmerge.merge([one])[0] == "added: 1 items, 0 monsters, 0 skills, 0 professions"
+    assert list(jsonio.read(str(table / gameids.FILE))["items"]) == ["23387", "23388"]
+    learnids.note("mem bagfull", [{"type": 23390, "name": "Large Red Potion"}])
+    learnids.save()
+    learned = learnids.read()
+    learned["items"]["\u00b2"] = {"names": {"english": {"Large Red Potion": 1}}}
+    jsonio.save(os.path.join(paths.PROFILES, learnids.FILE), learned)
+    gameids.forget()
+    assert gameids.numbers_named("items", "large red potion") == [23387, 23390]

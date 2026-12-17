@@ -13,6 +13,7 @@ import re
 from typing import Any, cast
 
 import pytest
+from conftest import returning
 
 from unclefarmer.engine import market
 from unclefarmer.engine.botparts.base import Stopped
@@ -674,3 +675,24 @@ def test_a_marketplace_menu_that_never_comes_still_stops(monkeypatch: pytest.Mon
     with pytest.raises(Stopped, match="didn't open its menu"):
         market.open_market(cast(Any, s))
     assert len(visits) == market.OPEN_TRIES
+
+
+def test_a_broken_list_of_the_server_gives_way_to_the_shipped_one(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    shipped = tmp_path / "market_list.json"
+    shipped.write_text('{"made": "2026-11-18", "rows": [{"cat": 100, "name": "Lesser Blood", "lots": 3, "qty": 9,'
+                       ' "cheapest": 5, "usual": 6}]}', encoding="utf-8")
+    monkeypatch.setattr(market, "SHIPPED_LIST", str(shipped))
+    own = tmp_path / "own.json"
+    own.write_text('{"rows": [', encoding="utf-8")             # cut short
+    monkeypatch.setattr(market, "list_path", returning(str(own)))
+    rows, head = market.load_list("S1")
+    assert head["shipped"] and rows[0].name == "Lesser Blood"
+    shipped.write_text("[", encoding="utf-8")                   # both broken: an empty list, no error
+    assert market.load_list("S1") == ([], {})
+
+
+def test_a_seller_file_key_that_is_not_plain_digits_is_left_out() -> None:
+    path = market.SellerCache("S1").path
+    with open(path, "w", encoding="utf-8") as f:
+        f.write('{"12": 5, "\\u00b2": 6}')
+    assert market.SellerCache("S1").of == {12: 5}

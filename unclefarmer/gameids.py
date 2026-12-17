@@ -84,6 +84,11 @@ def forget() -> None:
         _tables.learned_at = -LEARNED_EVERY
 
 
+def is_number(key: str) -> bool:
+    """True for a table key that is a plain number ("731"); a digit like "\u00b2" is not one."""
+    return key.isascii() and key.isdigit()
+
+
 def name(section: str, number: object) -> str | None:
     """The English name of that number, or None when neither table knows it."""
     if not isinstance(number, int) or isinstance(number, bool):
@@ -118,6 +123,6 @@ def numbers_named(section: str, wanted: str) -> list[int]:
     shipped, learned = _section(section)
     key = wanted.strip().casefold()
     out = [int(k) for k, e in shipped.items()
-           if k.isdigit() and jsonio.is_object(e) and isinstance(e.get("name"), str) and e["name"].casefold() == key]
-    out += [int(k) for k, n in learned.items() if k.isdigit() and n.casefold() == key and int(k) not in out]
+           if is_number(k) and jsonio.is_object(e) and isinstance(e.get("name"), str) and e["name"].casefold() == key]
+    out += [int(k) for k, n in learned.items() if is_number(k) and n.casefold() == key and int(k) not in out]
     return out

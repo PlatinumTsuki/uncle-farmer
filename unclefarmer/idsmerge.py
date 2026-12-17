@@ -68,7 +68,7 @@ def _take(section: str, table: dict[str, Any], key: str, entry: dict[str, Any], 
           report: list[str]) -> bool:
     """One number into the table; True when it is new there."""
     name = gameids.english_name(entry)
-    if not key.isdigit() or name is None:
+    if not gameids.is_number(key) or name is None:
         return False                    # seen only in another language: not trusted
     english: dict[str, int] = entry["names"]["english"]
     if len(english) > 1:
@@ -99,7 +99,7 @@ def _talents(talents: dict[str, Any], report: list[str]) -> None:
     for cls, entries in sorted(talents.items()):
         ids_of: dict[str, set[str]] = {}
         for key, entry in entries.items():
-            if not key.isdigit():
+            if not gameids.is_number(key):
                 continue
             every: dict[str, dict[str, int]] = entry.get("names") or {}
             names = every.get("english") or {}
@@ -128,7 +128,7 @@ def merge(files: list[str], game: str = "", target: str = "") -> list[str]:
     for s in TAKEN:
         table: dict[str, Any] = base.setdefault(s, {})
         added[s] = sum(_take(s, table, key, entry, texts, report) for key, entry in sorted(combined[s].items()))
-        base[s] = dict(sorted(table.items(), key=lambda kv: int(kv[0]) if kv[0].isdigit() else -1))
+        base[s] = dict(sorted(table.items(), key=lambda kv: int(kv[0]) if gameids.is_number(kv[0]) else -1))
     _talents(combined["talents"], report)
     jsonio.save(target, base)
     gameids.forget()

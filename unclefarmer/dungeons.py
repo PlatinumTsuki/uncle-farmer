@@ -66,6 +66,19 @@ def data() -> dict[str, Any]:
         return _d
 
 
+def _learned_spot(got: object) -> tuple[str, list[int]] | None:
+    """(npc, [x, y]) from one learned entry, or None when it isn't the {"npc": name, "at": [x, y]}
+    that learn() writes (a file edited by hand or written by another version)."""
+    if not json.is_object(got):
+        return None
+    npc, at = got.get("npc"), got.get("at")
+    if not isinstance(npc, str) or not npc.strip() or not json.is_array(at) or len(at) != 2:
+        return None
+    if not all(isinstance(v, int) and not isinstance(v, bool) for v in at):
+        return None
+    return npc, [at[0], at[1]]
+
+
 def entrances() -> list[dict[str, Any]]:
     """Every known entrance: {name, npc, map, at [x, y] or None, spots [[x, y, about]],
     dungeon_maps, team, about}, by name. What the bot learned fills in npc and at."""
@@ -73,9 +86,9 @@ def entrances() -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     for e in data().get("entrances", []):
         e = dict(e)
-        got = learned.get(_key(e))
-        if got and not e.get("at"):
-            e["npc"], e["at"] = got["npc"], got["at"]
+        spot = _learned_spot(learned.get(_key(e))) if not e.get("at") else None
+        if spot:
+            e["npc"], e["at"] = spot
         out.append(e)
     return sorted(out, key=lambda e: (e["name"].lower(), e["map"]))
 

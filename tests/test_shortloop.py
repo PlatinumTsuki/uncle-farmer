@@ -350,3 +350,9 @@ def test_main_with_no_maps_writes_nothing(tmp_path: Path, monkeypatch: pytest.Mo
     monkeypatch.setattr(shortloop.atlas, "farms", stand_in(shortloop.atlas.farms, lambda: {}))
     shortloop.main([])
     assert not out.exists()
+
+
+def test_a_map_with_nothing_to_walk_on_is_named_in_the_error() -> None:
+    nothing = FakeMap(3, 3, np.zeros((5, 5), dtype=bool))
+    with pytest.raises(ValueError, match="map 42 has no walkable ground"):
+        shortloop.ground(nothing, 42, {})       # type: ignore[arg-type]
