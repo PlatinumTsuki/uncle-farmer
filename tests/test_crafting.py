@@ -68,7 +68,8 @@ class OneRegion:
 class Bot:
     def __init__(self, bag: list[dict[str, Any]] | None=None, profile: dict[str, Any] | None=None, top: dict[str, Any] | None=None) -> None:
         self.p = dict(settings.PROFILE_DEFAULTS)
-        self.gear = [{"uid": 1, "name": "Sniper Belt", "equipped": 1}, {"uid": 2, "name": "Iron Ring", "equipped": 1}]
+        self.gear = [{"uid": 1, "name": "Sniper Belt", "equipped": 0, "quality": 1, "enhanced": 0},
+                     {"uid": 2, "name": "Iron Ring", "equipped": 0, "quality": 1, "enhanced": 0}]
         self.p.update(profile or {})
         self.bag = [dict(r) for r in (bag or [])]
         self.top = top

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, cast
 
 import wx
 
@@ -460,6 +460,50 @@ class GemBreakerDialog(ToolDialog):
         super().done(code)
 
 
+def bag_candidates(scan: Mapping[str, Any]) -> tuple[dict[str, str], bool]:
+    """(the pieces the list offers: name -> what the list shows, whether the scan listed the bag's gear at all).
+    A name is offered when a piece of it in the bag can still go up; a name that several bag pieces
+    bear, not all alike (the tool can't tell which is meant), is marked so."""
+    rows: object = scan.get("bag_gear")
+    if not isinstance(rows, list):
+        return {}, False
+    by_name: dict[str, list[dict[str, Any]]] = {}
+    for row in cast("list[object]", rows):
+        if isinstance(row, dict) and isinstance(cast("dict[str, Any]", row).get("name"), str):
+            piece = cast("dict[str, Any]", row)
+            name = gear_name(piece["name"])
+            if name and enhanceable(name):
+                by_name.setdefault(name, []).append(piece)
+    out: dict[str, str] = {}
+    for name, pieces in by_name.items():
+        if all(isinstance(p.get("enhanced"), int) and p["enhanced"] >= MAX_ENHANCE for p in pieces):
+            continue
+        differ = len({(p.get("quality"), p.get("enhanced")) for p in pieces}) > 1
+        out[name] = _("{name} (the bag has pieces of this name that differ: none will be touched)",
+                      name=name) if differ else name
+    return out, True
+
+
+def _same(name: str) -> str:
+    """A piece's name as the enhancer compares it: spaces and capitals left out."""
+    return " ".join(name.split()).casefold()
+
+
+def enhancer_note(scanned: bool, offers: bool, kept: bool) -> str:
+    """What to know about the Equipment Enhancer's list, read before the list itself."""
+    if not scanned:
+        return _("There is no scan of this character's bag with its gear yet. Scan it in the profile window, "
+                 "then open this window again: only pieces in the bag are enhanced.")
+    lines = [_("From the last scan of your bag. The Forger enhances only pieces in the bag, never a worn one: "
+               "take it off first. A piece you got after the scan is listed once you scan again.")]
+    if not offers:
+        lines.append(_("The last scan found no piece in the bag that can be enhanced."))
+    if kept:
+        lines.append(_("A piece marked as chosen before is not offered by the last scan (not in the bag, or at the "
+                       "highest level); the tool looks in the bag when it runs. Untick it to forget it."))
+    return " ".join(lines)
+
+
 class EnhancerDialog(ToolDialog):
     KEY = "enhancer"
 
@@ -469,21 +513,31 @@ class EnhancerDialog(ToolDialog):
         nb = tabs(self)
 
         panel, box = page(nb, _("Equipment"))
-        # Saved choices pre-check matching bag gear. They cannot add candidates to the list.
+        # The Forger enhances only pieces in the bag, so the list is the bag's gear from the last scan.
+        # A saved choice that scan doesn't show stays in the list (said so), never dropped unseen.
         scan: dict[str, Any] = self.p.get("scan") or {}
-        bag_gear: list[dict[str, Any]] = scan.get("bag_gear", [])
-        chosen = {gear_name(g) for g in c.get("items", [])}
-        gear: set[str] = set()
-        for row in bag_gear:
-            name = gear_name(row["name"])
-            level = row.get("enhanced")
-            if name and enhanceable(name) and not (isinstance(level, int) and level >= MAX_ENHANCE):
-                gear.add(name)
-        self.gear = sorted(gear, key=str.lower)
+        offered, scanned = bag_candidates(scan)
+        saved: object = c.get("items")
+        chosen = {gear_name(g) for g in (cast("list[object]", saved) if isinstance(saved, list) else [])
+                  if isinstance(g, str)}
+        # a name the game spells with other spaces or capitals is the same piece (the enhancer reads it so)
+        like = {_same(name) for name in chosen}
+        known = {_same(name) for name in offered}
+        kept: list[str] = []
+        for g in sorted(chosen, key=str.lower):
+            if _same(g) not in known and enhanceable(g):
+                known.add(_same(g))
+                kept.append(g)
+        self.gear = sorted(offered, key=str.lower) + kept
+        labels = [offered[g] for g in sorted(offered, key=str.lower)] + [
+            _("{name} (chosen before, not offered by the last scan)", name=g) for g in kept]
+        self.note = labeled(panel, box, _("About this list:"),
+                lambda w: wx.TextCtrl(w, value=enhancer_note(scanned, bool(offered), bool(kept)),
+                                      style=wx.TE_MULTILINE | wx.TE_READONLY, size=wx.Size(-1, 70)))
         self.items = labeled(panel, box, _("&Equipment to enhance:"), lambda w: wx.CheckListBox(w, size=wx.Size(-1, 170)), 1)
-        self.items.Set(self.gear)
+        self.items.Set(labels)
         for i, g in enumerate(self.gear):
-            self.items.Check(i, g in chosen)
+            self.items.Check(i, _same(g) in like)
         f = Form(panel)
         self.up_to = f.number(_("Enhance &up to (+):"), min(MAX_ENHANCE, c.get("up_to", 10)), 1, MAX_ENHANCE)
         box.Add(f.grid, 0, wx.EXPAND | wx.TOP, 10)

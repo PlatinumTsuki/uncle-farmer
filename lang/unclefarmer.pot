@@ -988,6 +988,10 @@ msgstr ""
 msgid "A no-go circle of {r} tiles around {x}, {y} added."
 msgstr ""
 
+msgid ""
+"A piece marked as chosen before is not offered by the last scan (not in the bag, or at the highest level); the tool looks in the bag when it runs. Untick it to forget it."
+msgstr ""
+
 msgid "A piece to add"
 msgstr ""
 
@@ -1036,6 +1040,9 @@ msgid "About the skill:"
 msgstr ""
 
 msgid "About this entrance:"
+msgstr ""
+
+msgid "About this list:"
 msgstr ""
 
 msgid "About this map:"
@@ -2497,6 +2504,10 @@ msgid "From a level on"
 msgstr ""
 
 msgid "From everyone"
+msgstr ""
+
+msgid ""
+"From the last scan of your bag. The Forger enhances only pieces in the bag, never a worn one: take it off first. A piece you got after the scan is listed once you scan again."
 msgstr ""
 
 msgid "From the shop only"
@@ -5756,6 +5767,9 @@ msgstr ""
 msgid "The last scan found no medal on this character, worn or in the bag."
 msgstr ""
 
+msgid "The last scan found no piece in the bag that can be enhanced."
+msgstr ""
+
 msgid "The listener is busy or disconnected. Try again."
 msgstr ""
 
@@ -5964,6 +5978,10 @@ msgid ""
 msgstr ""
 
 msgid "Then stay &quiet for (minutes):"
+msgstr ""
+
+msgid ""
+"There is no scan of this character's bag with its gear yet. Scan it in the profile window, then open this window again: only pieces in the bag are enhanced."
 msgstr ""
 
 msgid "There's no plan to run."
@@ -9802,7 +9820,8 @@ msgid ""
 "the Forger asks for Level {lv} {kind} Enhance Crystals for {item}, not the ones the transfer makes - nothing was forged"
 msgstr ""
 
-msgid "the Forger didn't list {item} (is it equipped or in the bag?)"
+msgid ""
+"the Forger didn't list {item} among the pieces in the bag - nothing was touched"
 msgstr ""
 
 msgid "the Forger didn't say which crystal {item} needs - skipping it"
@@ -10355,6 +10374,10 @@ msgstr ""
 
 msgid ""
 "the game says {boss} is dead: back to the farm without waiting any longer"
+msgstr ""
+
+msgid ""
+"the game says {item} can't be enhanced while it is worn: take it off first - nothing was spent"
 msgstr ""
 
 msgid "the game says {item} isn't for the payer's class"
@@ -11674,7 +11697,15 @@ msgstr ""
 msgid "{item} is broken"
 msgstr ""
 
+msgid ""
+"{item} is broken, or the game didn't say where it is: it is not in the bag - nothing was touched"
+msgstr ""
+
 msgid "{item} is no longer on key {key} - the game put something else there"
+msgstr ""
+
+msgid ""
+"{item} is worn and the Forger doesn't enhance worn pieces: take it off first - nothing was touched"
 msgstr ""
 
 msgid "{item} isn't for the payer's class"
@@ -11839,6 +11870,9 @@ msgstr ""
 msgid "{m} min"
 msgstr ""
 
+msgid "{name} (chosen before, not offered by the last scan)"
+msgstr ""
+
 msgid "{name} (fusion beast)"
 msgstr ""
 
@@ -11861,6 +11895,10 @@ msgid "{name} (shared with every {cls})"
 msgstr ""
 
 msgid "{name} (speed +{speed}, level {level})"
+msgstr ""
+
+msgid ""
+"{name} (the bag has pieces of this name that differ: none will be touched)"
 msgstr ""
 
 msgid "{name} ({id})"

@@ -1253,7 +1253,9 @@ The Equipment Enhancer improves your equipment to the level you choose, up to a 
 
 The tool also makes Enhance Crystals from crystal shards. It can get those shards from your storehouse or buy them from the Shard Broker.
 
-It enhances the piece with exactly the name you ticked: the one you are wearing, or else the only one of that name in your bag. With two of that name in the bag and none worn, neither is touched.
+The Forger enhances only pieces in your **bag**: it answers "The equipment you are wearing cannot be enhanced" to a piece you wear, and spends nothing. So the **Equipment to enhance** list shows the gear that was in your bag at the last scan (the profile window's Scan button); a note above the list says when there is no scan yet, when the bag held nothing to enhance, and when a choice you made earlier is no longer offered. Such a choice stays in the list, marked "chosen before", until you untick it. Take a worn piece off before you scan, and scan again after you buy or find one.
+
+It enhances the piece with exactly the name you ticked, the one in your bag, found by its own number in the Forger's list (never by its name, as a worn piece can read nearly the same). Two pieces of that name in the bag that are the same in quality and level are interchangeable: the first the Forger lists is enhanced. If they differ, or the game doesn't say which they are, neither is touched and the bot says so. If the only piece of that name is one you wear, or a broken one, nothing is touched and the bot says to take it off first. If the game still refuses a piece because it is worn, the bot says it, spends nothing, and goes on to the next piece.
 
 Before enhancement begins, it prepares an initial stock of Enhance Crystals. It also prepares a fixed number of additional crystals whenever the current stock runs out.
 

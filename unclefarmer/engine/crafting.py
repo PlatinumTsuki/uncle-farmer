@@ -63,7 +63,7 @@ import os
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any, TypeVar
+from typing import Any, TypeVar, cast
 
 from .. import atlas, jsonio, knowledge, paths
 from ..clock import clock_for
@@ -1389,23 +1389,53 @@ def _gem_report(b: Bot, job: _GemJob) -> None:
 
 
 # ---------------------------------------------------------------------------------------- enhancing
-def _piece_uid(b: Bot, item: str) -> int | None:
-    """The uid of the one piece named exactly `item` (`mem equipment` gives the plain name; the
-    menus put a word for the enhancement level before it): the one worn, else the only one in the
-    bag. None, said, when there is none or several."""
+BAG, WORN, BROKEN = 0, 1, -1        # `mem equipment`'s "equipped" (Memory.EQUIP_ROW): in the bag, worn, broken
+WORN_REFUSED = re.compile(r"equipment you are wearing cannot be enhanced", re.I)
+
+
+def _piece_state(r: Mapping[str, Any]) -> int | None:
+    """Where the piece is: BAG, WORN or BROKEN; None when the game didn't say (or said something else)."""
+    state = r.get("equipped")
+    return state if type(state) is int and state in (BAG, WORN, BROKEN) else None
+
+
+def _shown(name: object) -> str:
+    return " ".join(gear_name(str(name or "")).split()).casefold()
+
+
+def _look(r: Mapping[str, Any]) -> tuple[str, int, int] | None:
+    """What tells one piece from another of its name: (name, quality, enhancement level), or None
+    when the game left the quality or the level out (then nothing says two pieces are alike)."""
+    quality, level = r.get("quality", r.get("o")), r.get("enhanced", r.get("p"))
+    if type(quality) is int and type(level) is int:
+        return _shown(r.get("name")), quality, level
+    return None
+
+
+def _piece_uids(b: Bot, item: str) -> list[int] | None:
+    """The uids of the pieces named exactly `item` that the Forger can enhance: those in the bag
+    (a worn piece answers "cannot be enhanced", a broken one is not offered) - one uid, or several
+    that are the same piece in all but the uid (same name, quality and level), the first one first.
+    `mem equipment` gives the plain name; the menus put a word for the level before it. None, said,
+    when no piece can be taken or when the ones in the bag differ (which one is meant can't be told)."""
     got: object = b.a.json("mem equipment")
     if not jsonio.is_array(got):
         raise Stopped(_("the game didn't say what equipment you have - nothing was enhanced"))
-    want = " ".join(gear_name(item).split()).casefold()
-    found = [r for r in got if jsonio.is_object(r) and isinstance(r.get("uid"), int)
-             and " ".join(gear_name(str(r.get("name") or "")).split()).casefold() == want]
-    worn = [r for r in found if r.get("equipped")]
-    found = worn or found
-    if len(found) == 1:
-        return int(found[0]["uid"])
-    if found:
+    want = _shown(item)
+    named = [r for r in got if jsonio.is_object(r) and isinstance(r.get("uid"), int) and _shown(r.get("name")) == want]
+    in_bag = [r for r in named if _piece_state(r) == BAG]
+    if in_bag:
+        looks = [_look(r) for r in in_bag]
+        if looks[0] is not None and all(look == looks[0] for look in looks):
+            return [int(r["uid"]) for r in in_bag]
         b.log(_("{n} pieces are named {item}: which one to enhance can't be told - none was touched",
-                n=len(found), item=item), speak=True)
+                n=len(in_bag), item=item), speak=True)
+    elif any(_piece_state(r) == WORN for r in named):
+        b.log(_("{item} is worn and the Forger doesn't enhance worn pieces: take it off first - nothing was touched",
+                item=item), speak=True)
+    elif named:
+        b.log(_("{item} is broken, or the game didn't say where it is: it is not in the bag - nothing was touched",
+                item=item), speak=True)
     else:
         b.log(_("you have no equipment named exactly {item}", item=item), speak=True)
     return None
@@ -1612,7 +1642,11 @@ def enhance(b: Bot, cfg: dict[str, Any], check_only: bool=False) -> None:
                       making=cfg.get("make_crystals", True), stock=int(cfg.get("crystal_stock", 0)),
                       refill=int(cfg.get("crystal_refill", 10)))
     # a wedding ring ticked before the list stopped offering one is left out, not walked to the Forger for
-    items: list[str] = [i for i in cfg.get("items", []) if enhanceable(i)]
+    items: list[str] = []
+    chosen: object = cfg.get("items")
+    for i in cast("list[object]", chosen) if isinstance(chosen, list) else []:      # a hand-edited value is no list of pieces
+        if isinstance(i, str) and enhanceable(i) and _shown(i) not in [_shown(done) for done in items]:      # one name, once
+            items.append(i)
     for item in items:
         fails = 0
         while not b.stop_event.is_set():
@@ -1634,26 +1668,36 @@ def enhance(b: Bot, cfg: dict[str, Any], check_only: bool=False) -> None:
 def _forger_offer(b: Bot, job: _EnhanceJob, item: str) -> tuple[str, None] | tuple[None, _Offer]:
     """The Forger's offer for the item's next level: (None, what it takes), or ("stop" | "next",
     None) when there is nothing to try."""
-    uid = job.uids.get(item) or _piece_uid(b, item)
-    if uid is None:
+    uids = [job.uids[item]] if item in job.uids else _piece_uids(b, item)
+    if uids is None:
         return "next", None
-    job.uids[item] = uid
     open_craftsman(b, "forger", job.where)
     if b.choose(r"^\s*enhance equipment") is None or not b.wait_dialog(3.0):
         b.log(_("the Forger has no enhance equipment"), speak=True)
         return "stop", None
-    e, level = _item_row(b, uid)
-    if e is None:
-        b.log(_("the Forger didn't list {item} (is it equipped or in the bag?)", item=item), speak=True)
+    for uid in uids:                    # pieces that are alike: the first one the Forger lists
+        e, level = _item_row(b, uid)
+        if e is not None:
+            break
+    else:
+        b.log(_("the Forger didn't list {item} among the pieces in the bag - nothing was touched", item=item),
+              speak=True)
         return "next", None
+    job.uids[item] = uid
     if level is not None and level >= job.target:
         b.log(_("{item} is +{lv}: done", item=item, lv=level), speak=True)
         return "next", None
+    heard = _heard_mark(b)
     if not _choose_piece(b, uid) or not b.wait_dialog(3.0):
         return "next", None
     # the item list stays up until the Forger's page for the item comes: wait for what it takes,
     # never guess it (a guessed Level 1 would have the bot make the wrong crystals)
-    need, text = wait_text(b, r"requires\s+(\d+)\s+Level\s+(\d+)", OFFER_WAIT)
+    need, text, refused = _wait_offer(b, heard)
+    if refused:
+        b.log(_("the game says {item} can't be enhanced while it is worn: take it off first - nothing was spent",
+                item=item), speak=True)
+        b.close_dialogs()
+        return "next", None
     if need is None:
         b.log(_("the Forger didn't say which crystal {item} needs - skipping it", item=item), speak=True)
         b.log(_("on the Forger's screen: {screen}", screen=text or _("nothing")))
@@ -1669,6 +1713,52 @@ def _forger_offer(b: Bot, job: _EnhanceJob, item: str) -> tuple[str, None] | tup
     o.protect = job.protect_mode == "always" or (job.protect_mode == "from" and o.frm >= job.protect_from)
     o.have_runes = town.counts(b).get(("%s Enhance Protection Rune" % o.kind).lower(), 0)
     return None, o
+
+
+def _heard_mark(b: Bot) -> tuple[int, int]:
+    """Where the game's spoken lines and its chat stand now, to read what it answers after a choice."""
+    out: list[int] = []
+    for line, key in (("said 0", "now"), ("chat 0", "last")):
+        try:
+            out.append(int(b.a.json(line).get(key, 0)))
+        except STOPPING:
+            raise
+        except Exception:              # an agent that can't say: nothing heard, never a crash
+            out.append(0)
+    return out[0], out[1]
+
+
+def _heard_refusal(b: Bot, since: tuple[int, int]) -> bool:
+    """Whether the game said, after `since`, that a worn piece can't be enhanced."""
+    for line, key in (("said %d" % since[0], "said"), ("chat %d" % since[1], "chat")):
+        try:
+            rows: list[dict[str, Any]] = b.a.json(line).get(key, [])
+        except STOPPING:
+            raise
+        except Exception:
+            continue
+        # the game's own lines only: a chat line with a player's name is that player talking
+        if any(WORN_REFUSED.search(str(r.get("text") or "")) for r in rows if not r.get("name")):
+            return True
+    return False
+
+
+def _wait_offer(b: Bot, since: tuple[int, int]) -> tuple[re.Match[str] | None, str, bool]:
+    """wait_text for what the Forger's page asks for, also watching for the game's answer to a worn
+    piece ("The equipment you are wearing cannot be enhanced", on the menu, said or in the chat).
+    (the match or None, the last text read, whether the game refused the piece)."""
+    rx = re.compile(r"requires\s+(\d+)\s+Level\s+(\d+)", re.I)
+    end = clock_for(b).time() + OFFER_WAIT
+    while True:
+        text = menu_text(b)
+        m = rx.search(text)
+        if m is not None:
+            return m, text, False
+        if WORN_REFUSED.search(text) or _heard_refusal(b, since):
+            return None, text, True
+        if clock_for(b).time() >= end:
+            return None, text, False
+        b.sleep(MENU_POLL)
 
 
 def _enhance_check(b: Bot, cfg: dict[str, Any], job: _EnhanceJob, item: str, o: _Offer) -> None:

@@ -1009,6 +1009,11 @@ msgstr "Is jagah ka naam:"
 msgid "A no-go circle of {r} tiles around {x}, {y} added."
 msgstr "{x}, {y} ke gird {r} tiles ka no-go circle shamil kiya."
 
+msgid ""
+"A piece marked as chosen before is not offered by the last scan (not in the bag, or at the highest level); the tool looks in the bag when it runs. Untick it to forget it."
+msgstr ""
+"'chosen before' wali piece aakhri scan mein nahin mili (bag mein nahin, ya sab se ooncha level); tool chalte waqt bag dekhta hai. Bhoolne ke liye tick hata dein."
+
 msgid "A piece to add"
 msgstr "Shamil karne wala piece"
 
@@ -1061,6 +1066,9 @@ msgstr "Skill ke baare mein:"
 
 msgid "About this entrance:"
 msgstr "Is daakhle ke baare mein:"
+
+msgid "About this list:"
+msgstr "Is list ke baare mein:"
 
 msgid "About this map:"
 msgstr "Is map ke baare mein:"
@@ -2565,6 +2573,11 @@ msgstr "Ek level se aage"
 
 msgid "From everyone"
 msgstr "Sab se"
+
+msgid ""
+"From the last scan of your bag. The Forger enhances only pieces in the bag, never a worn one: take it off first. A piece you got after the scan is listed once you scan again."
+msgstr ""
+"Aap ke bag ke aakhri scan se. Forger sirf bag ki pieces enhance karta hai, pehni hui nahin: pehle utaar dein. Scan ke baad mili piece dobara scan karne par list mein aati hai."
 
 msgid "From the shop only"
 msgstr "Sirf dukaan se"
@@ -6005,6 +6018,9 @@ msgid "The last scan found no medal on this character, worn or in the bag."
 msgstr ""
 "Pichhle scan ko is character par koi medal nahin mila, na pehna hua na bag mein."
 
+msgid "The last scan found no piece in the bag that can be enhanced."
+msgstr "Aakhri scan ko bag mein koi aisi piece nahin mili jo enhance ho sake."
+
 msgid "The listener is busy or disconnected. Try again."
 msgstr "Sunne wala masroof hai ya alag hai. Dobara koshish karein."
 
@@ -6245,6 +6261,11 @@ msgstr ""
 
 msgid "Then stay &quiet for (minutes):"
 msgstr "Phir (minutes) tak &khamosh rahein:"
+
+msgid ""
+"There is no scan of this character's bag with its gear yet. Scan it in the profile window, then open this window again: only pieces in the bag are enhanced."
+msgstr ""
+"Is character ke bag ka gear ke saath abhi koi scan nahin hai. Profile window mein scan karein, phir yeh window dobara kholein: sirf bag ki pieces enhance hoti hain."
 
 msgid "There's no plan to run."
 msgstr "Chalane ke liye koi plan nahi."
@@ -10329,8 +10350,10 @@ msgid ""
 msgstr ""
 "Forger {item} ke liye level {lv} ke {kind} Enhance Crystals maangta hai, muntaqili wale nahi - kuch forge nahi hua"
 
-msgid "the Forger didn't list {item} (is it equipped or in the bag?)"
-msgstr "Forger ne {item} list nahi kiya (kya yeh equipped hai ya basta mein?)"
+msgid ""
+"the Forger didn't list {item} among the pieces in the bag - nothing was touched"
+msgstr ""
+"Forger ne {item} ko bag ki pieces mein list nahin kiya - kuch nahin chhua gaya"
 
 msgid "the Forger didn't say which crystal {item} needs - skipping it"
 msgstr ""
@@ -10928,6 +10951,11 @@ msgid ""
 "the game says {boss} is dead: back to the farm without waiting any longer"
 msgstr ""
 "game keh raha hai {boss} mar gaya: mazeed intezar ke baghair farm par wapas"
+
+msgid ""
+"the game says {item} can't be enhanced while it is worn: take it off first - nothing was spent"
+msgstr ""
+"game kehta hai ke {item} pehni hui ho to enhance nahin ho sakti: pehle utaar dein - kuch kharch nahin hua"
 
 msgid "the game says {item} isn't for the payer's class"
 msgstr "game kehta hai {item} dene wale ki class ke liye nahi"
@@ -12321,8 +12349,18 @@ msgstr "{item} pehle se fehrist mein hai"
 msgid "{item} is broken"
 msgstr "{item} toot gaya hai"
 
+msgid ""
+"{item} is broken, or the game didn't say where it is: it is not in the bag - nothing was touched"
+msgstr ""
+"{item} toot gayi hai, ya game ne nahin bataya ke woh kahan hai: woh bag mein nahin hai - kuch nahin chhua gaya"
+
 msgid "{item} is no longer on key {key} - the game put something else there"
 msgstr "{item} ab key {key} par nahi hai - game ne wahan kuch aur rakh diya"
+
+msgid ""
+"{item} is worn and the Forger doesn't enhance worn pieces: take it off first - nothing was touched"
+msgstr ""
+"{item} pehni hui hai aur Forger pehni hui cheezein enhance nahin karta: pehle utaar dein - kuch nahin chhua gaya"
 
 msgid "{item} isn't for the payer's class"
 msgstr "{item} dene wale ki class ke liye nahi"
@@ -12499,6 +12537,9 @@ msgstr "{mode}: {pattern} ({state})"
 msgid "{m} min"
 msgstr "{m} min"
 
+msgid "{name} (chosen before, not offered by the last scan)"
+msgstr "{name} (pehle chuni gayi, aakhri scan mein nahin)"
+
 msgid "{name} (fusion beast)"
 msgstr "{name} (fusion beast)"
 
@@ -12522,6 +12563,11 @@ msgstr "{name} (har {cls} ke saath share)"
 
 msgid "{name} (speed +{speed}, level {level})"
 msgstr "{name} (speed +{speed}, level {level})"
+
+msgid ""
+"{name} (the bag has pieces of this name that differ: none will be touched)"
+msgstr ""
+"{name} (bag mein is naam ki pieces alag alag hain: koi nahin chhui jayegi)"
 
 msgid "{name} ({id})"
 msgstr "{name} ({id})"
@@ -13550,6 +13596,9 @@ msgstr "{w} bar {h} tiles, {n} exits."
 #~ "survey cities, survey all, survey everything, survey here, or survey <map>"
 #~ msgstr ""
 #~ "survey cities, survey all, survey everything, survey here, ya survey <map>"
+
+#~ msgid "the Forger didn't list {item} (is it equipped or in the bag?)"
+#~ msgstr "Forger ne {item} list nahi kiya (kya yeh equipped hai ya basta mein?)"
 
 #~ msgid "the Potion Maker is done{fused}"
 #~ msgstr "Potion Maker mukammal{fused}"

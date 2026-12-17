@@ -121,13 +121,13 @@ def test_two_items_are_both_exact(monkeypatch: pytest.MonkeyPatch, tmp_path: Any
 
 # ---------------------------------------------------------------- the Equipment Enhancer
 def test_the_piece_is_followed_when_its_menu_name_changes(monkeypatch: pytest.MonkeyPatch) -> None:
-    w, lines = enhancer(monkeypatch, [piece(SPARE, "Sniper Belt", 6, 0), piece(WORN, "Sniper Belt", 4, 1)], up_to=9)
-    assert w.forged == [WORN] * 5 and w.gear[0]["p"] == 6, lines       # +4 -> Refined -> Great
+    w, lines = enhancer(monkeypatch, [piece(SPARE, "Sniper Belt", 4, 0), piece(WORN, "Sniper Belt", 6, 1)], up_to=9)
+    assert w.forged == [SPARE] * 5 and w.gear[0]["p"] == 9 and w.gear[1]["p"] == 6, lines   # +4 -> Refined -> Great
 
 
-def test_a_broken_worn_piece_is_still_the_one(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_broken_piece_is_never_the_one(monkeypatch: pytest.MonkeyPatch) -> None:
     w, lines = enhancer(monkeypatch, [piece(SPARE, "Sniper Belt", 3, 0), piece(WORN, "Sniper Belt", 5, -1)])
-    assert w.forged == [WORN], lines
+    assert set(w.forged) == {SPARE}, lines
 
 
 def test_a_single_piece_in_the_bag_is_enhanced(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -165,7 +165,7 @@ def test_two_rows_that_read_the_same_are_not_guessed_by_the_keys(monkeypatch: py
     choose = w.choose
 
     def refuse(r: int, c: int, sig: int) -> str:
-        return "no" if w.screen and w.screen[0] == "forge_list" else choose(r, c, sig)
+        return "refused: not in place" if w.screen and w.screen[0] == "forge_list" else choose(r, c, sig)
 
     w.choose = refuse                          # the game won't choose a row in place: only by its words
     walk_to(monkeypatch, w, b)
@@ -175,10 +175,10 @@ def test_two_rows_that_read_the_same_are_not_guessed_by_the_keys(monkeypatch: py
     assert any("read the same" in s for s in lines), lines
 
 
-def test_check_only_reports_the_worn_piece(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_check_only_reports_the_piece_in_the_bag(monkeypatch: pytest.MonkeyPatch) -> None:
     w = World({"Arnebia": 10 ** 6})
     w.gear = [piece(SPARE, "Sniper Belt", 2, 0), piece(WORN, "Sniper Belt", 5, 1)]
     b, lines = real_bot(w)
     walk_to(monkeypatch, w, b)
     crafting.enhance(b, {"items": ["Sniper Belt"], "where": "city", "up_to": 12, "make_crystals": False}, True)
-    assert any("Sniper Belt: +5 to +6" in s for s in lines) and w.forged == []
+    assert any("Sniper Belt: +2 to +3" in s for s in lines) and w.forged == []

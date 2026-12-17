@@ -5,7 +5,8 @@ they put that NPC's menu on the screen.
 
 The menus have the shape the game showed: the gang Pharmacist (recording of 2026-11-21), the player
 market (tests/test_market.PretendMarket), the Forger (2026-11-28: one row per piece, command
-[2, uid, 0, 0]; "start forging" [3, uid, fee, 0, 0]), and the equipment names as the game's own
+[2, uid, 0, 0]; "start forging" [3, uid, fee, 0, 0]; worn pieces are listed too, and choosing one is answered
+"The equipment you are wearing cannot be enhanced", 2026-12-17), and the equipment names as the game's own
 code builds them (class game.I: "{forge} {name}; {quality}", forge by the enhancement level).
 
 """
@@ -80,6 +81,9 @@ class World:
         return [self.e(" ".join([FORGE.get(g["p"], ""), g["name"]]) + ";rare ", "enhancement level: %d" % g["p"],
                        cmd=[2, g["uid"], 0, 0]) for g in self.gear]
 
+    def _forge_refused(self, s: tuple[Any, ...]) -> list[dict[str, Any]]:
+        return [self.e("The equipment you are wearing cannot be enhanced")]     # the Forger's answer to a worn piece
+
     def _forge_page(self, s: tuple[Any, ...]) -> list[dict[str, Any]]:
         g = next(g for g in self.gear if g["uid"] == s[1])
         return [self.e("forging %s; Enhancement level increased from %d to %d, requires 1 Level 5 Equipment Enhance "
@@ -107,7 +111,8 @@ class World:
         elif kind == "forger" and words == "enhance equipment":
             self.screen = ("forge_list",)
         elif kind == "forge_list":
-            self.screen = ("forge_page", cmd[1])
+            worn = any(g["uid"] == cmd[1] and g["equipped"] == 1 for g in self.gear)
+            self.screen = ("forge_refused",) if worn else ("forge_page", cmd[1])
         elif kind == "forge_page" and words == "start forging":
             self._forge(cmd[1])
             self.screen = None

@@ -133,20 +133,20 @@ def piece(uid: int, name: str, level: int, worn: int) -> dict[str, Any]:
 SPARE, WORN = 111, 222
 
 
-def test_the_piece_worn_is_enhanced_not_its_namesake_in_the_bag(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_piece_in_the_bag_is_enhanced_not_its_worn_namesake(monkeypatch: pytest.MonkeyPatch) -> None:
     w, _lines = enhancer(monkeypatch, [piece(SPARE, "Sniper Belt", 3, 0), piece(WORN, "Sniper Belt", 5, 1)])
-    assert w.forged and set(w.forged) == {WORN}, "forged the bag's spare: %s" % w.forged
+    assert w.forged and set(w.forged) == {SPARE}, "forged the worn piece: %s" % w.forged
 
 
-def test_a_failure_never_costs_the_spare_a_level(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_failure_never_costs_the_worn_piece_a_level(monkeypatch: pytest.MonkeyPatch) -> None:
     w, _lines = enhancer(monkeypatch, [piece(SPARE, "Sniper Belt", 4, 0), piece(WORN, "Sniper Belt", 5, 1)],
                          fail=True)
-    assert [g["p"] for g in w.gear] != [3, 5], "the spare in the bag lost a level"
+    assert [g["p"] for g in w.gear] == [3, 5], "the worn piece lost a level"
 
 
-def test_a_finished_namesake_does_not_hide_the_worn_piece(monkeypatch: pytest.MonkeyPatch) -> None:
-    w, lines = enhancer(monkeypatch, [piece(SPARE, "Sniper Belt", 10, 0), piece(WORN, "Sniper Belt", 5, 1)])
-    assert w.forged == [WORN], lines
+def test_a_finished_worn_namesake_does_not_hide_the_piece_in_the_bag(monkeypatch: pytest.MonkeyPatch) -> None:
+    w, lines = enhancer(monkeypatch, [piece(SPARE, "Sniper Belt", 5, 0), piece(WORN, "Sniper Belt", 10, 1)])
+    assert w.forged == [SPARE], lines
 
 
 def test_two_namesakes_in_the_bag_and_none_worn_forges_neither(monkeypatch: pytest.MonkeyPatch) -> None:

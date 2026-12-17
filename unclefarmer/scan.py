@@ -111,8 +111,10 @@ def scan(link: JsonLink, game_folder: str="") -> dict[str, Any]:
     out["pets"] = [r["name"] for r in owned_pets]
     gear: list[Row] = _json(link, "mem equipment") or []
     out["gear"] = [r["name"] for r in gear if r.get("equipped") == 1]
-    # The game's equipment list includes worn and broken pieces. Only 0 is gear in the bag.
-    out["bag_gear"] = [{"name": r["name"], "enhanced": r.get("enhanced", r.get("p"))}
+    # The game's equipment list includes worn and broken pieces. Only 0 is gear in the bag (the only
+    # gear the Forger enhances); the quality and level tell two pieces of one name apart.
+    out["bag_gear"] = [{"name": r["name"], "enhanced": r.get("enhanced", r.get("p")),
+                        "quality": r.get("quality", r.get("o"))}
                        for r in gear if r.get("equipped") == 0 and isinstance(r.get("name"), str)]
     # every medal, worn or in the bag (Character settings, Medals): by its id, as two may share a name
     out["medals"] = [{"uid": int(r["uid"]), "name": str(r["name"]), "worn": r.get("equipped") == 1}

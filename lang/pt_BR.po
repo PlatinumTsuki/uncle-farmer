@@ -1011,6 +1011,10 @@ msgstr "Um nome para este local:"
 msgid "A no-go circle of {r} tiles around {x}, {y} added."
 msgstr "Círculo proibido de {r} quadrados em volta de {x}, {y} adicionado."
 
+msgid ""
+"A piece marked as chosen before is not offered by the last scan (not in the bag, or at the highest level); the tool looks in the bag when it runs. Untick it to forget it."
+msgstr ""
+
 msgid "A piece to add"
 msgstr "Uma peça para adicionar"
 
@@ -1063,6 +1067,9 @@ msgstr "Sobre a habilidade:"
 
 msgid "About this entrance:"
 msgstr "Sobre esta entrada:"
+
+msgid "About this list:"
+msgstr ""
 
 msgid "About this map:"
 msgstr "Sobre este mapa:"
@@ -2565,6 +2572,10 @@ msgstr "A partir de um nível"
 
 msgid "From everyone"
 msgstr "De todos"
+
+msgid ""
+"From the last scan of your bag. The Forger enhances only pieces in the bag, never a worn one: take it off first. A piece you got after the scan is listed once you scan again."
+msgstr ""
 
 msgid "From the shop only"
 msgstr "Somente da loja"
@@ -5978,6 +5989,9 @@ msgid "The last scan found no medal on this character, worn or in the bag."
 msgstr ""
 "A última análise não achou nenhuma medalha neste personagem, nem usada nem na bolsa."
 
+msgid "The last scan found no piece in the bag that can be enhanced."
+msgstr ""
+
 msgid "The listener is busy or disconnected. Try again."
 msgstr "O ouvinte está ocupado ou desconectado. Tente novamente."
 
@@ -6207,6 +6221,10 @@ msgstr ""
 
 msgid "Then stay &quiet for (minutes):"
 msgstr "Depois, ficar em &silêncio por (minutos):"
+
+msgid ""
+"There is no scan of this character's bag with its gear yet. Scan it in the profile window, then open this window again: only pieces in the bag are enhanced."
+msgstr ""
 
 msgid "There's no plan to run."
 msgstr "Não há plano para executar."
@@ -10258,8 +10276,9 @@ msgid ""
 msgstr ""
 "o Forger pede Level {lv} {kind} Enhance Crystals para {item}, não os que a transferência faz - nada foi forjado"
 
-msgid "the Forger didn't list {item} (is it equipped or in the bag?)"
-msgstr "o Ferreiro não listou {item} (está equipado ou na bolsa?)"
+msgid ""
+"the Forger didn't list {item} among the pieces in the bag - nothing was touched"
+msgstr ""
 
 msgid "the Forger didn't say which crystal {item} needs - skipping it"
 msgstr "o Ferreiro não informou de qual cristal {item} precisa — ignorando"
@@ -10851,6 +10870,10 @@ msgstr "o jogo diz que os itens de coleção de hoje já foram todos comprados"
 msgid ""
 "the game says {boss} is dead: back to the farm without waiting any longer"
 msgstr "o jogo diz que {boss} morreu: de volta ao farm sem esperar mais"
+
+msgid ""
+"the game says {item} can't be enhanced while it is worn: take it off first - nothing was spent"
+msgstr ""
 
 msgid "the game says {item} isn't for the payer's class"
 msgstr "o jogo diz que {item} não é da classe do pagador"
@@ -12228,8 +12251,16 @@ msgstr ""
 msgid "{item} is broken"
 msgstr "{item} está quebrado"
 
+msgid ""
+"{item} is broken, or the game didn't say where it is: it is not in the bag - nothing was touched"
+msgstr ""
+
 msgid "{item} is no longer on key {key} - the game put something else there"
 msgstr "{item} não está mais na tecla {key} — o jogo atribuiu outra coisa a ela"
+
+msgid ""
+"{item} is worn and the Forger doesn't enhance worn pieces: take it off first - nothing was touched"
+msgstr ""
 
 msgid "{item} isn't for the payer's class"
 msgstr "{item} não é da classe do pagador"
@@ -12402,6 +12433,9 @@ msgstr "{mode}: {pattern} ({state})"
 msgid "{m} min"
 msgstr "{m} min"
 
+msgid "{name} (chosen before, not offered by the last scan)"
+msgstr ""
+
 msgid "{name} (fusion beast)"
 msgstr "{name} (besta de fusão)"
 
@@ -12425,6 +12459,10 @@ msgstr "{name} (compartilhado com todos os {cls})"
 
 msgid "{name} (speed +{speed}, level {level})"
 msgstr "{name} (velocidade +{speed}, nível {level})"
+
+msgid ""
+"{name} (the bag has pieces of this name that differ: none will be touched)"
+msgstr ""
 
 msgid "{name} ({id})"
 msgstr "{name} ({id})"
@@ -13416,6 +13454,9 @@ msgstr "{w} por {h} casas, {n} saídas."
 #~ "survey cities, survey all, survey everything, survey here, or survey <map>"
 #~ msgstr ""
 #~ "survey cities, survey all, survey everything, survey here ou survey <map>"
+
+#~ msgid "the Forger didn't list {item} (is it equipped or in the bag?)"
+#~ msgstr "o Ferreiro não listou {item} (está equipado ou na bolsa?)"
 
 #~ msgid "the game didn't start {skill} in the gang's area"
 #~ msgstr "o jogo não iniciou {skill} na área da guilda"

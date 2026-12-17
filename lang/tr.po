@@ -999,6 +999,10 @@ msgstr "Bu yer için bir ad:"
 msgid "A no-go circle of {r} tiles around {x}, {y} added."
 msgstr ""
 
+msgid ""
+"A piece marked as chosen before is not offered by the last scan (not in the bag, or at the highest level); the tool looks in the bag when it runs. Untick it to forget it."
+msgstr ""
+
 msgid "A piece to add"
 msgstr ""
 
@@ -1049,6 +1053,9 @@ msgstr "Beceri hakkında:"
 
 msgid "About this entrance:"
 msgstr "Bu giriş hakkında:"
+
+msgid "About this list:"
+msgstr ""
 
 msgid "About this map:"
 msgstr "Bu harita hakkında:"
@@ -2531,6 +2538,10 @@ msgstr "Bir seviyeden itibaren"
 
 msgid "From everyone"
 msgstr "Herkesten"
+
+msgid ""
+"From the last scan of your bag. The Forger enhances only pieces in the bag, never a worn one: take it off first. A piece you got after the scan is listed once you scan again."
+msgstr ""
 
 msgid "From the shop only"
 msgstr "Yalnızca dükkandan"
@@ -5879,6 +5890,9 @@ msgstr ""
 msgid "The last scan found no medal on this character, worn or in the bag."
 msgstr ""
 
+msgid "The last scan found no piece in the bag that can be enhanced."
+msgstr ""
+
 msgid "The listener is busy or disconnected. Try again."
 msgstr "Dinleyici meşgul ya da bağlantısı kesik. Yeniden dene."
 
@@ -6099,6 +6113,10 @@ msgstr ""
 
 msgid "Then stay &quiet for (minutes):"
 msgstr "Sonra şu kadar sessiz kal (dakika) (&Q):"
+
+msgid ""
+"There is no scan of this character's bag with its gear yet. Scan it in the profile window, then open this window again: only pieces in the bag are enhanced."
+msgstr ""
 
 msgid "There's no plan to run."
 msgstr "Çalıştırılacak plan yok."
@@ -10073,8 +10091,9 @@ msgid ""
 "the Forger asks for Level {lv} {kind} Enhance Crystals for {item}, not the ones the transfer makes - nothing was forged"
 msgstr ""
 
-msgid "the Forger didn't list {item} (is it equipped or in the bag?)"
-msgstr "Dökümcü {item} eşyasını listelemedi (kuşanılmış mı, çantada mı?)"
+msgid ""
+"the Forger didn't list {item} among the pieces in the bag - nothing was touched"
+msgstr ""
 
 msgid "the Forger didn't say which crystal {item} needs - skipping it"
 msgstr "Dökümcü {item} için hangi kristalin gerektiğini söylemedi - atlanıyor"
@@ -10647,6 +10666,10 @@ msgstr "oyun bugünün koleksiyon eşyalarının hepsinin alındığını söyl�
 
 msgid ""
 "the game says {boss} is dead: back to the farm without waiting any longer"
+msgstr ""
+
+msgid ""
+"the game says {item} can't be enhanced while it is worn: take it off first - nothing was spent"
 msgstr ""
 
 msgid "the game says {item} isn't for the payer's class"
@@ -12009,8 +12032,16 @@ msgstr ""
 msgid "{item} is broken"
 msgstr "{item} bozuk"
 
+msgid ""
+"{item} is broken, or the game didn't say where it is: it is not in the bag - nothing was touched"
+msgstr ""
+
 msgid "{item} is no longer on key {key} - the game put something else there"
 msgstr "{item} artık {key} tuşunda değil - oyun oraya başka bir şey koydu"
+
+msgid ""
+"{item} is worn and the Forger doesn't enhance worn pieces: take it off first - nothing was touched"
+msgstr ""
 
 msgid "{item} isn't for the payer's class"
 msgstr ""
@@ -12182,6 +12213,9 @@ msgstr "{mode}: {pattern} ({state})"
 msgid "{m} min"
 msgstr "{m} dk"
 
+msgid "{name} (chosen before, not offered by the last scan)"
+msgstr ""
+
 msgid "{name} (fusion beast)"
 msgstr ""
 
@@ -12205,6 +12239,10 @@ msgstr ""
 
 msgid "{name} (speed +{speed}, level {level})"
 msgstr "{name} (hız +{speed}, seviye {level})"
+
+msgid ""
+"{name} (the bag has pieces of this name that differ: none will be touched)"
+msgstr ""
 
 msgid "{name} ({id})"
 msgstr "{name} ({id})"
@@ -13169,6 +13207,9 @@ msgstr "{w} x {h} kare, {n} çıkış."
 #~ "survey cities, survey all, survey everything, survey here, or survey <map>"
 #~ msgstr ""
 #~ "survey cities, survey all, survey everything, survey here ya da survey <harita>"
+
+#~ msgid "the Forger didn't list {item} (is it equipped or in the bag?)"
+#~ msgstr "Dökümcü {item} eşyasını listelemedi (kuşanılmış mı, çantada mı?)"
 
 #~ msgid "the game didn't start {skill} in the gang's area"
 #~ msgstr "oyun çetenin alanında {skill} başlatmadı"

@@ -39,7 +39,7 @@ def enhance(monkeypatch: pytest.MonkeyPatch, gear: list[dict[str, Any]], agent: 
 
 def test_the_menu_wait_of_the_character_is_kept(monkeypatch: pytest.MonkeyPatch) -> None:
     w = World({"Arnebia": 10 ** 6, "Level 5 Equipment Enhance Crystal": 20})
-    w.gear = [piece(WORN, "Sniper Belt", 5, 1)]
+    w.gear = [piece(SPARE, "Sniper Belt", 5, 0)]
     b, _lines = real_bot(w, menu_keys_retry=True)
     walk_to(monkeypatch, w, b)
     slept = b.sleep
@@ -66,8 +66,34 @@ def test_the_menu_wait_of_the_character_is_kept(monkeypatch: pytest.MonkeyPatch)
 
 def test_two_worn_of_one_name_none_is_touched_and_it_is_said(monkeypatch: pytest.MonkeyPatch) -> None:
     w, _b, lines = enhance(monkeypatch, [piece(SPARE, "Sniper Belt", 5, 1), piece(WORN, "Sniper Belt", 5, 1)])
+    assert w.forged == [] and w.screen is None
+    assert any("take it off first" in s for s in lines), lines
+
+
+def test_two_in_the_bag_that_differ_none_is_touched_and_it_is_said(monkeypatch: pytest.MonkeyPatch) -> None:
+    w, _b, lines = enhance(monkeypatch, [piece(SPARE, "Sniper Belt", 5, 0), piece(WORN, "Sniper Belt", 4, 0)])
     assert w.forged == []
     assert any("pieces are named" in s for s in lines), lines
+
+
+def test_a_worn_piece_the_game_refuses_is_said_and_spends_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    w = World({"Arnebia": 10 ** 6, "Level 5 Equipment Enhance Crystal": 20})
+    w.gear = [piece(SPARE, "Sniper Belt", 5, 0)]
+    b, lines = real_bot(w)
+    walk_to(monkeypatch, w, b)
+    real = b.a.json
+
+    def worn_after_the_read(line: str) -> Any:
+        answer = real(line)
+        if line == "mem equipment":
+            w.gear[0]["equipped"] = 1          # put on since it was read: the Forger lists it all the same
+        return answer
+
+    monkeypatch.setattr(b.a, "json", worn_after_the_read)
+    crafting.enhance(b, {"items": ["Sniper Belt"], "where": "city", "up_to": 6, "make_crystals": False,
+                         "protect": "never"})
+    assert w.forged == [] and w.bag["Arnebia"] == 10 ** 6 and w.bag["Level 5 Equipment Enhance Crystal"] == 20
+    assert any("take it off first" in s for s in lines), lines
 
 
 def test_a_page_missed_once_with_materials_in_the_bag(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
