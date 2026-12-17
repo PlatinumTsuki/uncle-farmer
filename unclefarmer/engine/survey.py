@@ -551,8 +551,8 @@ def read_menus(b: Bot, rec: Record, redo: bool = False, brief: bool = False) -> 
         b.log(_("reading {npc}'s menus", npc=n["name"]))
         try:
             n["menus"] = explore(b, rec, n, brief)
-        except Stopped:
-            raise
+        except STOPPING:
+            raise       # a stop, a death, a lost fight, a lost game: the NPC stays unread, not "read" with an error
         except Exception as e:      # one odd NPC must not end the survey
             carry_on(e, "reading an NPC's menus")
             n["menus"] = [{"error": str(e)}]

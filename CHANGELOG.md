@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+**Menus and transactions: counts you can trust**
+
+- A sale, a purchase, a storehouse deposit or a chest no longer counts the wrong thing when the game answers a bag
+  request with an error: nothing is counted for what could not be checked, instead of reading the error as an
+  empty bag (ten potions "sold" that were never checked, or a whole bag "given" by a chest).
+- Sales, purchases and deposits now count from the bag once the character is at the NPC: what was drunk, picked up
+  or earned on the way no longer shows up as sold, stored, bought or as the sale's arnebia.
+- Two NPCs with one name (the airship administrators of a city): when the one asked for is out of sight, the bot
+  no longer talks to the other one while looking around.
+- A storehouse that does not open its second menu is asked again (three times in all), and says so if it never
+  comes, instead of saying the menu has no such entry.
+- The "how many" box is closed again when the game did not take the number, so it no longer swallows the keys
+  that follow.
+- The NPC survey no longer marks an NPC as read when the character died or the game was lost while reading its
+  menus.
+
 **Smaller fixes in the map and data files**
 
 - The map model cache really keeps the most recently used maps, and a blank line in the map geometry file no

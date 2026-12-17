@@ -10609,6 +10609,9 @@ msgid ""
 "the game sends no cast report for {skills}, and its sounds can't be heard here (an older agent?): the bot can't tell when they are cast"
 msgstr ""
 
+msgid "the game sent no bag to check the result against"
+msgstr ""
+
 msgid "the game shows: {shown}"
 msgstr ""
 
@@ -11062,6 +11065,9 @@ msgstr ""
 msgid "the storehouse didn't offer to take equipment"
 msgstr ""
 
+msgid "the storehouse didn't open its menu"
+msgstr ""
+
 msgid "the storehouse has no {item}"
 msgstr "el almacén no tiene {item}"
 
@@ -11245,6 +11251,9 @@ msgid ""
 "the {tool} only repairs gear up to level {limit}, and this character is level {level}"
 msgstr ""
 "{tool} solo repara equipo hasta el nivel {limit}, y este personaje es de nivel {level}"
+
+msgid "the {what}'s menu didn't come - asking once more"
+msgstr ""
 
 msgid "the {who} didn't offer to craft equipment"
 msgstr ""

@@ -49,6 +49,9 @@ class LaggyBot:
 
     def close_dialogs(self) -> None: ...
 
+    def map_id(self) -> int:
+        return 1
+
     def note_dialog(self, *_args: Any) -> None: ...
 
     def log(self, text: str, speak: bool = False) -> None:

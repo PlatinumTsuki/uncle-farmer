@@ -687,6 +687,23 @@ def test_type_number_game_refuses_the_number(monkeypatch: pytest.MonkeyPatch) ->
     b.link.answers["type 5"] = "nope"
     monkeypatch.setattr(town, "wait_input", stand_in(town.wait_input, returning(True)))
     assert town.type_number(as_bot(b), 5) is False
+    assert b.a.sent[-1] == "typeesc"            # the box is closed again, not left to eat the next keys
+
+
+def test_type_number_closes_the_box_the_agent_could_not_fill(monkeypatch: pytest.MonkeyPatch) -> None:
+    b = TownBot()
+    b.agent_version = town.NUMBER_AGENT
+    b.link.answers["number 25"] = "failed: no box"
+    monkeypatch.setattr(town, "wait_input", stand_in(town.wait_input, returning(True)))
+    assert town.type_number(as_bot(b), 25) is False
+    assert b.a.sent == ["number 25", "typeesc"]
+
+
+def test_type_number_with_no_box_open_sends_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    b = TownBot()
+    monkeypatch.setattr(town, "wait_input", stand_in(town.wait_input, returning(False)))
+    assert town.type_number(as_bot(b), 5) is False
+    assert b.a.sent == []
 
 
 def test_type_number_says_so_when_the_box_never_closes(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -695,6 +712,7 @@ def test_type_number_says_so_when_the_box_never_closes(monkeypatch: pytest.Monke
     monkeypatch.setattr(town, "wait_input", stand_in(town.wait_input, lambda b, want_open=True, seconds=3.0: next(answers)))
     assert town.type_number(as_bot(b), 5) is False
     assert any("didn't take the number" in line for line in b.spoken)
+    assert b.a.sent[-1] == "typeesc"
 
 
 # ============================================================ pick / open_section
@@ -765,6 +783,7 @@ def test_withdraw_takes_the_items(monkeypatch: pytest.MonkeyPatch, no_visit: Non
 
 def test_withdraw_without_item_storage(monkeypatch: pytest.MonkeyPatch, no_visit: None) -> None:
     b = TownBot()
+    b.dialog = lambda: {"open": 1, "top": menu(opt("something else"))}      # a menu is up, without that entry
     monkeypatch.setattr(town, "open_section", stand_in(town.open_section, returning(False)))
     assert town.withdraw(as_bot(b), "X", 1) == 0
     assert any("no item storage" in line for line in b.spoken)
@@ -805,9 +824,72 @@ def test_deposit_partial_amount(monkeypatch: pytest.MonkeyPatch, no_visit: None)
 
 def test_deposit_without_a_deposit_menu(monkeypatch: pytest.MonkeyPatch, no_visit: None) -> None:
     b = TownBot(bag=[{"name": "Junk", "count": 3}])
+    b.dialog = lambda: {"open": 1, "top": menu(opt("something else"))}      # a menu is up, without that entry
     monkeypatch.setattr(town, "open_section", stand_in(town.open_section, returning(False)))
     assert town.deposit(as_bot(b), "Junk") == 0
     assert any("no deposit" in line for line in b.spoken)
+
+
+def test_a_storehouse_menu_that_does_not_come_is_asked_for_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The game sometimes closes the storehouse's menu instead of opening its second one: the next
+    ask works (three in all). The menu then has no sub-menu to blame."""
+    tb = TownBot(bag=[{"name": "Junk", "count": 3}])
+    visits: list[str | None] = []
+    monkeypatch.setattr(town, "visit", stand_in(town.visit, lambda b, role, name=None, candidates=None, back_to=None: visits.append(role) or "Npc"))
+    answers = [False, False, True]
+    monkeypatch.setattr(town, "open_section", stand_in(town.open_section, lambda b, pattern, keys=False: answers.pop(0)))
+    seen: list[int | None] = []
+    monkeypatch.setattr(town, "pick", stand_in(town.pick, lambda b, pattern, quantity: seen.append(quantity) or tb.remove("Junk", quantity or 0) or True))
+    assert town.deposit(as_bot(tb), "Junk", 3) == 3
+    assert visits == ["storehouse"] * 3 and seen == [3]
+    assert any("asking once more" in line for line in tb.lines)
+
+
+def test_a_storehouse_menu_that_never_comes_is_not_blamed_on_the_menu(monkeypatch: pytest.MonkeyPatch) -> None:
+    tb = TownBot()
+    visits: list[str | None] = []
+    monkeypatch.setattr(town, "visit", stand_in(town.visit, lambda b, role, name=None, candidates=None, back_to=None: visits.append(role) or "Npc"))
+    monkeypatch.setattr(town, "open_section", stand_in(town.open_section, lambda b, pattern, keys=False: False))
+    assert town.withdraw(as_bot(tb), "Junk", 1) == 0
+    assert len(visits) == 3                                   # the first visit and two asks again
+    assert any("didn't open its menu" in line for line in tb.spoken)
+    assert not any("no item storage" in line for line in tb.lines)
+
+
+def test_a_storehouse_menu_that_ignored_the_choice_is_asked_for_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The first menu is still up with the entry in it: the game never heard the choice."""
+    tb = TownBot()
+    tb.dialog = lambda: {"open": 1, "top": menu(opt("Item storage"))}
+    visits: list[str | None] = []
+    monkeypatch.setattr(town, "visit", stand_in(town.visit, lambda b, role, name=None, candidates=None, back_to=None: visits.append(role) or "Npc"))
+    monkeypatch.setattr(town, "open_section", stand_in(town.open_section, lambda b, pattern, keys=False: False))
+    assert town.withdraw(as_bot(tb), "Junk", 1) == 0
+    assert len(visits) == 3
+    assert any("didn't open its menu" in line for line in tb.spoken)
+
+
+def test_a_storehouse_menu_without_the_entry_is_not_asked_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    tb = TownBot()
+    tb.dialog = lambda: {"open": 1, "top": menu(opt("something else"))}
+    visits: list[str | None] = []
+    monkeypatch.setattr(town, "visit", stand_in(town.visit, lambda b, role, name=None, candidates=None, back_to=None: visits.append(role) or "Npc"))
+    monkeypatch.setattr(town, "open_section", stand_in(town.open_section, lambda b, pattern, keys=False: False))
+    assert town.withdraw(as_bot(tb), "Junk", 1) == 0
+    assert visits == ["storehouse"]
+
+
+def test_a_storehouse_menu_is_not_asked_again_from_another_map(monkeypatch: pytest.MonkeyPatch) -> None:
+    tb = TownBot()
+    visits: list[str | None] = []
+    monkeypatch.setattr(town, "visit", stand_in(town.visit, lambda b, role, name=None, candidates=None, back_to=None: visits.append(role) or "Npc"))
+
+    def gone(b: Any, pattern: str, keys: bool = False) -> bool:
+        tb.map = 2                                            # a death or a ride took us off the map
+        return False
+
+    monkeypatch.setattr(town, "open_section", stand_in(town.open_section, gone))
+    assert town.withdraw(as_bot(tb), "Junk", 1) == 0
+    assert visits == ["storehouse"]
 
 
 def test_deposit_when_the_pick_fails(monkeypatch: pytest.MonkeyPatch, no_visit: None) -> None:
@@ -1282,7 +1364,7 @@ def test_sell_shards_keeps_one_broker_visit_and_reconciles_the_batch(monkeypatch
     assert town.sell_shards(as_bot(b), ["Sapphire Shard", "Olivine Shard"]) == 2
     assert len(visits) == 1
     assert talks == ["Shard Broker"]
-    assert reads == 2
+    assert reads == 3       # the bag at the start, once more when the broker's market is reached, and at the end
 
 
 def test_sell_shards_stops_when_the_pick_fails(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1613,3 +1695,139 @@ def test_sell_one_shard_reports_how_many_left(monkeypatch: pytest.MonkeyPatch) -
         return 1
     monkeypatch.setattr(town, "sell_shards", fake)
     assert town._sell_one_shard(as_bot(b), "Level 1 Sapphire Shard", 5) == 3
+
+
+# ============================================================ the bag a sale is measured against
+class FlakyBag(TownBot):
+    """A bag the game sometimes answers with an error instead (bag_rows reads that as none)."""
+
+    def __init__(self, *args: Any, **kw: Any) -> None:
+        super().__init__(*args, **kw)
+        self.failing = False
+        self.bag_unread = False
+
+    def bag_rows(self) -> list[dict[str, Any]]:
+        self.bag_unread = self.failing
+        return [] if self.failing else super().bag_rows()
+
+
+def _one_buyer(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(knowledge, "traders", stand_in(knowledge.traders, lambda item, they: [(1, "Buyer", 0, 0, 10, "arnebia")]))
+    monkeypatch.setattr(knowledge, "buyer_role", stand_in(knowledge.buyer_role, lambda name: "potion_buyer"))
+
+
+def test_a_sale_counts_from_the_bag_at_the_buyer_not_from_before_the_trip(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Two potions are drunk on the way: eight are sold, not ten."""
+    _one_buyer(monkeypatch)
+    tb = TownBot(bag=[{"name": "Large Red Potion", "count": 10}])
+    monkeypatch.setattr(town, "visit", stand_in(town.visit, lambda b, role, name=None, candidates=None, back_to=None: tb.remove("Large Red Potion", 2) and "Buyer"))
+    tb.dialog = lambda: {"open": 1, "top": menu(opt("8 Large Red Potion; Unit price 5 arnebia"))}
+    monkeypatch.setattr(town, "pick", stand_in(town.pick, lambda b, pattern, quantity: tb.remove("Large Red Potion", quantity or 0) or True))
+    assert town.sell(as_bot(tb), "Large Red Potion") == 8
+    assert any("sold 8 Large Red Potion" in line for line in tb.lines)
+
+
+def test_a_sale_nobody_can_check_is_not_reported_as_made(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The game answers the bag requests with errors while the sale goes through: nothing is
+    said to be sold (an empty bag read from an error is not ten potions gone)."""
+    _one_buyer(monkeypatch)
+    tb = FlakyBag(bag=[{"name": "Large Red Potion", "count": 10}])
+    monkeypatch.setattr(town, "visit", stand_in(town.visit, returning("Buyer")))
+    tb.dialog = lambda: {"open": 1, "top": menu(opt("10 Large Red Potion; Unit price 5 arnebia"))}
+
+    def pick(b: Any, pattern: str, quantity: int | None = None) -> bool:
+        tb.remove("Large Red Potion", quantity or 0)
+        tb.failing = True
+        return True
+
+    monkeypatch.setattr(town, "pick", stand_in(town.pick, pick))
+    assert town.sell(as_bot(tb), "Large Red Potion") == 0
+    assert not any("sold 10" in line for line in tb.lines)
+    assert any("no bag" in line for line in tb.lines)
+
+
+def test_a_sale_with_no_bag_at_the_buyer_counts_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No bag could be read once at the buyer: the empty base would make the whole bag "sold"."""
+    _one_buyer(monkeypatch)
+    tb = FlakyBag(bag=[{"name": "Large Red Potion", "count": 10}])
+
+    def visit(b: Any, role: str | None, name: str | None = None, candidates: Any = None, back_to: Any = None) -> str:
+        tb.failing = True
+        return "Buyer"
+
+    monkeypatch.setattr(town, "visit", stand_in(town.visit, visit))
+    tb.dialog = lambda: {"open": 1, "top": menu(opt("10 Large Red Potion; Unit price 5 arnebia"))}
+
+    def pick(b: Any, pattern: str, quantity: int | None = None) -> bool:
+        tb.remove("Large Red Potion", quantity or 0)
+        tb.failing = False
+        return True
+
+    monkeypatch.setattr(town, "pick", stand_in(town.pick, pick))
+    assert town.sell(as_bot(tb), "Large Red Potion") == 0
+    assert not any("sold 10" in line for line in tb.lines)
+
+
+def test_a_deposit_does_not_count_what_was_drunk_on_the_way(monkeypatch: pytest.MonkeyPatch) -> None:
+    tb = TownBot(bag=[{"name": "Large Red Potion", "count": 5}])
+    monkeypatch.setattr(town, "visit", stand_in(town.visit, lambda b, role, name=None, candidates=None, back_to=None: tb.remove("Large Red Potion", 2) and "Npc"))
+    monkeypatch.setattr(town, "open_section", stand_in(town.open_section, returning(True)))
+    tb.dialog = lambda: {"open": 1, "top": menu(opt("3 Large Red Potion"))}
+    monkeypatch.setattr(town, "pick", stand_in(town.pick, lambda b, pattern, quantity: tb.remove("Large Red Potion", quantity or 0) or True))
+    assert town.deposit(as_bot(tb), "Large Red Potion") == 3
+
+
+def test_a_purchase_does_not_count_what_was_picked_up_on_the_way(monkeypatch: pytest.MonkeyPatch,
+                                                                 shops: dict[Npc, float]) -> None:
+    tb = TownBot(bag=[{"name": "Large Red Potion", "count": 1}])
+
+    def visit(b: Any, role: str | None, name: str | None = None, candidates: Sequence[Npc] | None = None) -> str:
+        assert candidates
+        tb.add("Large Red Potion", 4)            # four dropped by the monsters met on the way
+        return candidates[0][1]
+
+    monkeypatch.setattr(town, "visit", stand_in(town.visit, visit))
+    tb.dialog = lambda: {"open": 1, "top": menu(opt("187 Large Red Potion"))}
+    monkeypatch.setattr(town, "pick", stand_in(town.pick, lambda b, pattern, quantity: tb.add("Large Red Potion", quantity or 0)))
+    assert town.buy(as_bot(tb), "Large Red Potion", 3) == 3
+
+
+def test_a_purchase_with_no_bag_before_it_counts_nothing(monkeypatch: pytest.MonkeyPatch,
+                                                         shops: dict[Npc, float]) -> None:
+    tb = FlakyBag(bag=[{"name": "Large Red Potion", "count": 40}])
+    tb.failing = True
+
+    def visit(b: Any, role: str | None, name: str | None = None, candidates: Sequence[Npc] | None = None) -> str:
+        assert candidates
+        return candidates[0][1]
+
+    monkeypatch.setattr(town, "visit", stand_in(town.visit, visit))
+    tb.dialog = lambda: {"open": 1, "top": menu(opt("187 Large Red Potion"))}
+
+    def pick(b: Any, pattern: str, quantity: int | None = None) -> bool:
+        tb.add("Large Red Potion", quantity or 0)
+        tb.failing = False
+        return True
+
+    monkeypatch.setattr(town, "pick", stand_in(town.pick, pick))
+    assert town.buy(as_bot(tb), "Large Red Potion", 3) == 0       # 43 minus an unknown base is no "got 43"
+
+
+def test_a_collection_sale_does_not_count_the_arnebia_won_on_the_way(monkeypatch: pytest.MonkeyPatch) -> None:
+    held = TownBot(bag=[{"name": "Milkfish", "count": 4}, {"name": "Arnebia", "count": 0}])
+    held._dialog = {"ok": True, "open": 1, "top": menu(opt("4 Milkfish; Unit price 100 arnebia"))}
+    monkeypatch.setattr(knowledge, "service_npcs", stand_in(knowledge.service_npcs, lambda role: [(1, "Buyer", 0, 0)]))
+
+    def visit(b: Any, role: str | None, name: str | None = None, candidates: Any = None, back_to: Any = None) -> str:
+        held.add("Arnebia", 9000)                   # drops of the fights met on the way
+        return "Buyer"
+
+    monkeypatch.setattr(town, "visit", stand_in(town.visit, visit))
+
+    def pick(b: Any, pattern: str, quantity: int | None = None) -> bool:
+        held.remove("Milkfish", quantity or 0)
+        held.add("Arnebia", 400)
+        return True
+
+    monkeypatch.setattr(town, "pick", stand_in(town.pick, pick))
+    assert town.sell_collection(as_bot(held), ("fish",)) == 400

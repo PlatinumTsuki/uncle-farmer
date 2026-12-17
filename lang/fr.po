@@ -10844,6 +10844,9 @@ msgid ""
 msgstr ""
 "le jeu n'envoie aucun avis de lancement pour {skills}, et ses sons ne s'entendent pas ici (un agent ancien ?) : le bot ne peut pas savoir quand ils sont lancés"
 
+msgid "the game sent no bag to check the result against"
+msgstr "le jeu n'a envoyé aucun sac pour vérifier le résultat"
+
 msgid "the game shows: {shown}"
 msgstr "le jeu affiche : {shown}"
 
@@ -11310,6 +11313,9 @@ msgstr "le Storehouse n'a pas listé la pièce à ranger - gardée dans le sac"
 msgid "the storehouse didn't offer to take equipment"
 msgstr "le Storehouse n'a pas proposé de prendre de l'équipement"
 
+msgid "the storehouse didn't open its menu"
+msgstr "le Storehouse n'a pas ouvert son menu"
+
 msgid "the storehouse has no {item}"
 msgstr "le Storehouse n'a pas de {item}"
 
@@ -11498,6 +11504,9 @@ msgid ""
 "the {tool} only repairs gear up to level {limit}, and this character is level {level}"
 msgstr ""
 "le {tool} ne répare l'équipement que jusqu'au niveau {limit}, et ce personnage est niveau {level}"
+
+msgid "the {what}'s menu didn't come - asking once more"
+msgstr "le menu de {what} n'est pas venu - nouvelle demande"
 
 msgid "the {who} didn't offer to craft equipment"
 msgstr "le {who} n'a pas proposé de fabriquer de l'équipement"

@@ -296,11 +296,14 @@ class DialogsMixin(Parts):
         hits.sort(key=lambda e: math.hypot(e["x"] - x0, e["y"] - y0))
         return hits[0] if hits else None
 
-    def look_for_npc(self, name: str) -> dict[str, Any] | None:
+    def look_for_npc(self, name: str, at: tuple[float, float] | None = None,
+                     within: float | None = None) -> dict[str, Any] | None:
         """The NPC isn't in sight and its place isn't in the transport table: the game only shows
         what is within about 30 tiles, so arriving at a town's far edge it can be out of view. Walk
         to where the game data puts an NPC of that name on this map, then to the town square, then
-        across the whole town, stopping as soon as it comes into view."""
+        across the whole town, stopping as soon as it comes into view. With `at` and `within` only
+        the NPC of that name within `within` of `at` counts: two share a name, and the other one
+        is not the one that was asked for."""
         mid = self.map_id()
         want = name.strip().lower()
         npcs: list[dict[str, Any]] = knowledge.data().get("npcs", [])
@@ -328,7 +331,7 @@ class DialogsMixin(Parts):
         self.log(_("{npc} isn't in sight - looking for it", npc=name))
         m = atlas.model(mid)
         def seen(_me: Any) -> bool:
-            return self.find_npc(name) is not None
+            return self.find_npc(name, at, within) is not None
         for spot in spots:
             me = self.me()
             here = (int(me["x"]), int(me["y"]))
@@ -339,7 +342,7 @@ class DialogsMixin(Parts):
             self.walk_to(cell, near=seen)
             if self.map_id() != mid:
                 return None
-            npc = self.find_npc(name)
+            npc = self.find_npc(name, at, within)
             if npc is not None:
                 return npc
         return None
@@ -427,7 +430,7 @@ class DialogsMixin(Parts):
             self.walk_to((spot[0], spot[1]), near=in_view)
             npc = self.find_npc(name, at, within)
         if npc is None:
-            npc = self.look_for_npc(name)
+            npc = self.look_for_npc(name, at, within)
         if npc is None:
             self.log(_("can't find {npc} here", npc=name), speak=True)
             return None

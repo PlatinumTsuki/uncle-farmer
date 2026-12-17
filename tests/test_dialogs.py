@@ -596,6 +596,54 @@ def test_approach_walks_to_a_cell_beside_the_npc(fake_model: None) -> None:
 def test_approach_without_finding_anyone(fake_model: None) -> None:
     b = FakeNpcBot()
     b.find_npc = lambda name, near=None, within=None: None
-    b.look_for_npc = lambda name: None
+    b.look_for_npc = lambda name, at=None, within=None: None
     assert DialogsMixin.approach(b, "Nobody") is None
     assert any("can't find Nobody" in line for line in b.logs)
+
+
+# ---------------------------------------------------------------- two NPCs of one name
+class WalkModel(SearchModel):
+    def comp_of(self, x: int, y: int) -> int:
+        return 1
+
+    def line(self, a: tuple[int, int], b: tuple[int, int]) -> list[tuple[int, int]]:
+        return [a, b]
+
+
+class TwoAdministrators(SearchBot):
+    """Two NPCs of one name, 80 tiles apart; only the one at the far spot is the one asked for."""
+    find_npc = DialogsMixin.find_npc
+    approach = DialogsMixin.approach
+
+    def __init__(self) -> None:
+        super().__init__(WalkModel())
+        self.entities = [{"name": "Airship Administrator", "x": 100.0, "y": 100.0, "kind": "npc"}]
+
+
+def test_approach_never_takes_the_other_npc_of_that_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The one at the asked spot is out of sight: the other one of the same name, found while
+    looking round, is not the NPC asked for (its menu goes to another city)."""
+    _search_data(monkeypatch, [{"map": 1, "name": "Airship Administrator", "x": 100, "y": 100}],
+                 [{"map": 1, "square_cell": [100, 100], "town_rect": [0, 0, 120, 120]}])
+    monkeypatch.setattr(dialogs_mod, "steps", stand_in(dialogs_mod.steps, lambda lo, hi, most: []))
+    b = TwoAdministrators()
+    _patch_model(monkeypatch, b)
+    assert b.approach("Airship Administrator", at=(5.0, 5.0)) is None
+    assert any("can't find" in line for line in b.logs)
+
+
+def test_approach_still_finds_the_one_at_the_asked_spot(monkeypatch: pytest.MonkeyPatch) -> None:
+    _search_data(monkeypatch, [{"map": 1, "name": "Airship Administrator", "x": 5, "y": 5}])
+    b = TwoAdministrators()
+    b.entities.append({"name": "Airship Administrator", "x": 6.0, "y": 5.0, "kind": "npc"})
+    _patch_model(monkeypatch, b)
+    npc = b.approach("Airship Administrator", at=(5.0, 5.0))
+    assert npc is not None and npc["x"] == 6.0
+
+
+def test_look_for_npc_without_a_spot_still_takes_any_of_that_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    _search_data(monkeypatch, [{"map": 1, "name": "Airship Administrator", "x": 100, "y": 100}])
+    b = TwoAdministrators()
+    _patch_model(monkeypatch, b)
+    npc = b.look_for_npc("Airship Administrator")
+    assert npc is not None and npc["x"] == 100.0

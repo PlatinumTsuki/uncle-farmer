@@ -29,6 +29,7 @@ from .bot import CONFIRM, Bot, Stopped
 from .botparts.base import potion_kind
 from .botparts.travel import rides_free, rides_too_high, ways_out
 from .transactions import InventoryTransaction
+from .transactions import counts as bag_counts
 
 
 NUMBER_AGENT = 56
@@ -38,11 +39,7 @@ INPUT_POLL = 0.025
 
 def counts(b: Bot) -> dict[str, int]:
     """{item name (lower): count} from the bag, summed over its rows."""
-    out: dict[str, int] = {}
-    for r in b.bag_rows():
-        n = (r.get("name") or "").strip().lower()
-        out[n] = out.get(n, 0) + int(r.get("count") or 0)
-    return out
+    return bag_counts(b)
 
 
 START_TRIES = 5        # readings of the bag when farming starts, a second apart
@@ -331,8 +328,17 @@ def type_lines(b: Bot, lines: list[str]) -> bool:
     return wait_input(b, False)
 
 
+def drop_number_box(b: Bot) -> None:
+    """The "how many?" box was left open by a number that wasn't taken: close it with the game's own
+    Escape (typeesc, refused when no box is open), as the player would. An open box makes the game
+    drop every key the bot presses after it (reading.wait_keys_free leaves mode 3 alone, as it is
+    the bot's to type into), so the walk, the fights and the menus' Escape would all go unheard."""
+    b.a.send("typeesc")
+
+
 def type_number(b: Bot, n: int) -> bool:
-    """Answer the game's "how many?" box. True once it has taken the number."""
+    """Answer the game's "how many?" box. True once it has taken the number; when it hasn't, the
+    box is closed again (drop_number_box)."""
     if not wait_input(b, True):
         return False
     before_menu = b.dialog().get("top")
@@ -340,9 +346,11 @@ def type_number(b: Bot, n: int) -> bool:
         answer = b.a.send("number %d" % int(n))
         if not answer.startswith("entered"):
             b.log(_("couldn't type into the game: {why}", why=answer), speak=True)
+            drop_number_box(b)
             return False
         if not wait_input(b, False):
             b.log(_("the game didn't take the number"), speak=True)
+            drop_number_box(b)
             return False
         wait_menu_change(b, before_menu)
         return True
@@ -350,11 +358,13 @@ def type_number(b: Bot, n: int) -> bool:
     r = b.a.send("type %d" % int(n))
     if not r.startswith("typed"):
         b.log(_("couldn't type into the game: {why}", why=r), speak=True)
+        drop_number_box(b)
         return False
     b.sleep(0.2)
     b.a.send("typeenter")
     if not wait_input(b, False):
         b.log(_("the game didn't take the number"), speak=True)
+        drop_number_box(b)
         return False
     wait_menu_change(b, before_menu)
     # some menus ask "are you sure?" after the number
@@ -389,6 +399,36 @@ def open_section(b: Bot, pattern: str, keys: bool = False) -> bool:
     return False
 
 
+SECTION_OPENED, SECTION_ABSENT, SECTION_SILENT = "opened", "absent", "silent"
+SECTION_ASKS = 3        # an NPC's second menu that doesn't come is asked for this many times in all
+SECTION_ASK_GAP = 2.0   # seconds the game is given before the NPC is spoken to again
+
+
+def open_section_asked(b: Bot, pattern: str, again: Callable[[], object], what: str) -> str:
+    """open_section, asked again when the game closed its menu and showed no sub-menu (seen live
+    2026-11-29: the next ask worked at once). SECTION_OPENED; SECTION_ABSENT when a menu is up that
+    has no such entry (the game's own answer: no second ask; a menu still showing the entry means
+    the choice went unheard, and is asked again); SECTION_SILENT when no menu came after
+    SECTION_ASKS asks (or the map changed meanwhile: never spoken to again from elsewhere). `again`
+    speaks to the NPC once more and leaves its first menu open."""
+    start = b.map_id()
+    for ask in range(SECTION_ASKS):
+        if open_section(b, pattern):
+            return SECTION_OPENED
+        shown = b.dialog()
+        top = shown.get("top")
+        if int(shown.get("open") or 0) and not (top and b.find_entry(top, pattern) is not None):
+            return SECTION_ABSENT       # a menu without that entry. With the entry still listed the
+                                        # game ignored the choice: that is a menu that didn't come
+        if ask + 1 >= SECTION_ASKS or b.map_id() != start:
+            break
+        b.log(_("the {what}'s menu didn't come - asking once more", what=what))
+        b.close_dialogs()
+        b.sleep(SECTION_ASK_GAP)
+        again()
+    return SECTION_SILENT
+
+
 # ---------------------------------------------------------------------------------------- errands
 def in_town(b: Bot, npcs: Sequence[Npc]) -> list[Npc]:
     """The NPCs of a restock trip's town (b.restock_town, a map id) - all of them outside a trip:
@@ -407,14 +447,17 @@ def withdraw(b: Bot, item: str, n: int, *, stock: int | None = None) -> int:
                 item=item))
         return 0
     visit(b, "storehouse", candidates=houses)
-    before = counts(b).get(item.lower(), 0)
+    transaction = InventoryTransaction.begin(b)         # the base is read here, after the trip
     try:
         if stock is not None:
             n = _restock_quantity(b, item, stock)
             if n <= 0:
                 return 0
-        if not open_section(b, r"^\s*item storage"):
-            b.log(_("the storehouse menu has no item storage"), speak=True)
+        opened = open_section_asked(b, r"^\s*item storage",
+                                    lambda: visit(b, "storehouse", candidates=houses), "storehouse")
+        if opened != SECTION_OPENED:
+            b.log(_("the storehouse menu has no item storage") if opened == SECTION_ABSENT
+                  else _("the storehouse didn't open its menu"), speak=True)
             return 0
         d = b.dialog()
         if b.find_entry(d["top"], item_pattern(item)) is None:
@@ -428,10 +471,9 @@ def withdraw(b: Bot, item: str, n: int, *, stock: int | None = None) -> int:
         b.close_dialogs()
     # the bag is given its moment, as for a deposit: counted at once, a withdrawal read "took 0"
     # and the farm loop's restock bought again what the storehouse had just handed over
-    transaction = InventoryTransaction({item.lower(): before})
     transaction.expect(item, ask)
     after = transaction.settle(b)
-    got = max(0, after.get(item.lower(), 0) - before)
+    got = transaction.gained(after, item)
     if stock is not None and got > 0:
         getattr(b, "storehouse_lacks", set[str]()).discard(item.lower())
     if got > 0:
@@ -480,11 +522,14 @@ def deposit(b: Bot, item: str, n: int | None=None) -> int:
         return 0
     n = have if n is None else min(n, have)
     visit(b, "storehouse")
-    from .chores import said_mark
+    transaction = InventoryTransaction.begin(b)         # the base is read here, after the trip: an
+    from .chores import said_mark                       # item drunk on the way is not "put" in
     since = said_mark(b)
     try:
-        if not open_section(b, r"^\s*deposit item"):
-            b.log(_("the storehouse menu has no deposit"), speak=True)
+        opened = open_section_asked(b, r"^\s*deposit item", lambda: visit(b, "storehouse"), "storehouse")
+        if opened != SECTION_OPENED:
+            b.log(_("the storehouse menu has no deposit") if opened == SECTION_ABSENT
+                  else _("the storehouse didn't open its menu"), speak=True)
             return 0
         held = row_count(b, item)
         ask = min(n, held) if held else n
@@ -495,9 +540,8 @@ def deposit(b: Bot, item: str, n: int | None=None) -> int:
     # The game takes the item out of the bag a moment after the menu closes: counted at once, a
     # deposit that worked read "put 0" and "the storehouse may be full" with room to spare, or a
     # stack of it already there. The bag is given that moment (as a withdrawal is).
-    transaction = InventoryTransaction({item.lower(): have})
     transaction.expect(item, -ask)
-    put = have - transaction.settle(b).get(item.lower(), 0)
+    put = transaction.lost(transaction.settle(b), item)
     if put <= 0 and _heard_full(b, since):
         refused(b).add(item.strip().lower())
         b.log(_("the storehouse is full: {item} has no place in it", item=item))
@@ -750,7 +794,6 @@ def buy(b: Bot, item: str, n: int, *, stock: int | None = None) -> int:
                 map=atlas.label(getattr(b, "restock_town", None) or 0), item=item), speak=True)
         return 0
     have = counts(b)
-    before = have.get(item.lower(), 0)
     if stock is None:
         n = _affordable_quantity(b, item, n, have)
         if n <= 0:
@@ -771,12 +814,12 @@ def buy(b: Bot, item: str, n: int, *, stock: int | None = None) -> int:
             b.log(_("{npc} didn't answer ({why}) - trying the next nearest shop", npc=target[1], why=e))
             silent.append(target)
             continue
+        transaction = InventoryTransaction.begin(b)     # the base is read here, after the trip
         try:
             if stock is not None:
-                n = _affordable_quantity(b, item, _restock_quantity(b, item, stock), counts(b))
+                n = _affordable_quantity(b, item, _restock_quantity(b, item, stock), transaction.before)
                 if n <= 0:
                     return 0
-                before = counts(b).get(item.lower(), 0)
             found = _order(b, target, item, n)
             if found == STUCK:
                 silent.append(target)       # like a shop that didn't answer: not noted, the next one
@@ -784,10 +827,9 @@ def buy(b: Bot, item: str, n: int, *, stock: int | None = None) -> int:
                 continue
         finally:
             b.close_dialogs()
-        transaction = InventoryTransaction({item.lower(): before})     # the bag catches up a moment later
-        transaction.expect(item, n)
+        transaction.expect(item, n)                     # the bag catches up a moment later
         after = transaction.settle(b)
-        got = after.get(item.lower(), 0) - before
+        got = transaction.gained(after, item)
         b.log(_("bought {n} {item}", n=got, item=item))
         stats.moved(b, "bought", item, got)
         return got
@@ -822,12 +864,19 @@ def sell(b: Bot, item: str, n: int | None=None) -> int:
     role = knowledge.buyer_role(item)
     if not buyers and role is None:
         raise Stopped(_("I don't know who buys {item}", item=item))
-    before = counts(b)
-    have = before.get(item.lower(), 0)
+    have = counts(b).get(item.lower(), 0)
     if have <= 0:
         return 0
     n = have if n is None else min(n, have)
     visit(b, role, candidates=buyers or None)
+    # the base is read here, after the trip: what was drunk or picked up on the way is not sold
+    transaction = InventoryTransaction.begin(b)
+    if not transaction.unread:
+        have = transaction.before.get(item.lower(), 0)
+        if have <= 0:
+            b.close_dialogs()
+            return 0
+        n = min(n, have)
     try:
         d = b.dialog()
         if not d.get("open") or not d.get("top") or b.find_entry(d["top"], item_pattern(item)) is None:
@@ -844,10 +893,9 @@ def sell(b: Bot, item: str, n: int | None=None) -> int:
         b.close_dialogs()
     # the items leave the bag a moment after the menu closes: counted at once, a sale read "sold 0",
     # its money went to the next job, and the bag trip stored what had been sold
-    transaction = InventoryTransaction(before)
     transaction.expect(item, -ask)
     after = transaction.settle(b)
-    sold = have - after.get(item.lower(), 0)
+    sold = transaction.lost(after, item)
     if sold > 0:
         transaction.paid(b, after)     # the money comes in after the items go
     b.log(_("sold {n} {item}", n=sold, item=item))
@@ -926,10 +974,10 @@ def _collection_kinds(b: Bot) -> tuple[str, ...]:
 
 def _sell_to_collection_buyer(b: Bot, role: str, candidates: Sequence[Npc],
                               required: set[str] | None = None) -> InventoryTransaction:
-    transaction = InventoryTransaction.begin(b)
     attempted: set[str] = set()
     npc = visit(b, role, candidates=candidates)
-    if not b.wait_dialog(3.0):
+    transaction = InventoryTransaction.begin(b)     # the base is read here, after the trip: the
+    if not b.wait_dialog(3.0):                      # arnebia of fights on the way is not the sale's
         if required is not None:
             raise Stopped(_("couldn't open the collection buyer's list"))
         return transaction
@@ -1424,6 +1472,15 @@ def _sell_shard_steps(b: Bot, todo: list[tuple[str, int]], open_market: Callable
     b.close_dialogs()
 
 
+def _reach_market(b: Bot, candidates: Sequence[Npc], transaction: InventoryTransaction, first: bool) -> str:
+    """Go to the Shard Market. The first time (no sale made yet) the bag is read again once there:
+    shards drunk, used or picked up on the way are not part of the sale."""
+    broker = visit(b, None, candidates=candidates)
+    if first:
+        transaction.rebase(b)
+    return broker
+
+
 def sell_shards(b: Bot, names: Iterable[str], at_most: dict[str, int] | None = None) -> int:
     """Sell shards of the given types at the nearest Shard Market (live menu, seen in our logs:
     talk -> a row per shard "<name> | Unit price N arnebia" -> "buy" / "sell" -> "Please enter the
@@ -1444,10 +1501,12 @@ def sell_shards(b: Bot, names: Iterable[str], at_most: dict[str, int] | None = N
         return 0
     candidates = market_candidates(markets)
     broker: str | None = None
+    opened = 0              # times open_market was asked: the first is before any sale
 
     def open_market(name: str) -> bool:
         """Open the broker's fixed market only when it is not already on screen."""
-        nonlocal broker
+        nonlocal broker, opened
+        opened += 1
         # With a current agent the pick that follows checks the whole list itself, so the screen's
         # own text is enough here (no extra `menu` read) - but it must list the shard: a popup left
         # on screen is not the market and would stop every sale.
@@ -1459,7 +1518,7 @@ def sell_shards(b: Bot, names: Iterable[str], at_most: dict[str, int] | None = N
             return True
         b.close_dialogs()
         if broker is None:
-            broker = visit(b, None, candidates=candidates)
+            broker = _reach_market(b, candidates, transaction, opened == 1)
         elif not b.talk(broker):
             return False
         return market_lists(b, name, MARKET_OPEN)

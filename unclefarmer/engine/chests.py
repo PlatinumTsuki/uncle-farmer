@@ -194,7 +194,7 @@ LOOT_WAIT = 3.0               # seconds the chest's arnebia and items get to rea
 def _bag(bot: Bot) -> dict[str, int] | None:
     """The bag before a chest is opened (None when it can't be read: no loot line then)."""
     try:
-        return transactions.counts(bot)
+        return transactions.read(bot)       # None too when the game answered with an error
     except Exception:          # a reading that fails must never stop the opening
         return None
 
@@ -208,6 +208,8 @@ def _say_loot(bot: Bot, before: dict[str, int] | None) -> None:
     try:
         deal = transactions.InventoryTransaction(before)
         after = deal.paid(bot, transactions.counts(bot), LOOT_WAIT)
+        if not after and getattr(bot, "bag_unread", False):
+            return                          # no bag to compare with: no loot line, never a wrong one
         names = {(r.get("name") or "").strip().lower(): (r.get("name") or "").strip() for r in bot.bag_rows()}
     except Exception:
         return

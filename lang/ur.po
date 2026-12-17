@@ -10774,6 +10774,9 @@ msgid ""
 msgstr ""
 "game {skills} ke liye cast report nahi bhejta, aur yahan uski awazen sunai nahi deti (purana agent?): bot nahi jaan sakta ke yeh kab cast hue"
 
+msgid "the game sent no bag to check the result against"
+msgstr "game ne result check karne ke liye koi bag nahi bheja"
+
 msgid "the game shows: {shown}"
 msgstr "game dikha raha hai: {shown}"
 
@@ -11233,6 +11236,9 @@ msgstr "Storehouse ne rakhne wala piece list nahi kiya - bag mein rakha"
 msgid "the storehouse didn't offer to take equipment"
 msgstr "Storehouse ne equipment lene ki pesh-kash nahi ki"
 
+msgid "the storehouse didn't open its menu"
+msgstr "storehouse ne apna menu nahi khola"
+
 msgid "the storehouse has no {item}"
 msgstr "storehouse mein {item} nahi"
 
@@ -11418,6 +11424,9 @@ msgid ""
 "the {tool} only repairs gear up to level {limit}, and this character is level {level}"
 msgstr ""
 "{tool} sirf level {limit} tak ka samaan theek karta hai, aur yeh character level {level} ka hai"
+
+msgid "the {what}'s menu didn't come - asking once more"
+msgstr "{what} ka menu nahi aaya - ek baar aur pooch rahe hain"
 
 msgid "the {who} didn't offer to craft equipment"
 msgstr "{who} ne equipment banane ki pesh-kash nahi ki"
