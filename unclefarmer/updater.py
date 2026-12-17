@@ -82,10 +82,12 @@ RELEASES = "https://api.github.com/repos/%s/releases?per_page=%d"   # % (REPO, D
 CHANGELOG_URL = "https://raw.githubusercontent.com/afnannasir/uncle-farmer/master/CHANGELOG.md"
 CHANGELOG_TTL = 300.0
 CHANGELOG_LIMIT = 2 * 1024 * 1024
+CHANGELOG_DEADLINE = 3.0        # times the timeout: all of the changelog, not one read of it
+API_LIMIT = 16 * 1024 * 1024    # what one answer of the GitHub API may hold (30 releases are about 1 MB)
+DOWNLOAD_MOST = 1024 ** 3       # what an update zip may be (about 40 MB), whatever the answer says
 _changelog_lock = threading.Lock()
 _changelog_cache: tuple[float, str] | None = None
 DEV_PAGE = 30               # the newest releases looked through for dev builds (CI keeps 10)
-ASSET = re.compile(r"^UncleFarmer-[\w.\-]+\.zip$", re.I)
 # the dev channel's shapes; ci_build.py checks its own copy of DEV_VERSION against this one
 DEV_VERSION = re.compile(r"^\d+\.\d+\.\d+-dev\.\d+$")
 CHANNELS = ("master", "dev")
@@ -280,7 +282,10 @@ def _ask(url: str, timeout: float) -> Any:
     """GitHub's JSON answer; None for a 404 (nothing to see), UpdateError when it can't be had."""
     try:
         with _open(url, "application/vnd.github+json", timeout) as r:
-            return json.load(r)
+            raw = r.read(API_LIMIT + 1)
+        if len(raw) > API_LIMIT:
+            raise UpdateError("GitHub's answer is too large")
+        return json.loads(raw)
     except urllib.error.HTTPError as e:
         if e.code == 404:
             return None
@@ -296,11 +301,27 @@ def read_changelog(timeout: float = 10) -> str:
     with _changelog_lock:
         if _changelog_cache is not None and time.monotonic() < _changelog_cache[0]:
             return _changelog_cache[1]
+        # the timeout bounds each wait on the socket; a server that trickles a byte at a time would
+        # keep "Update now" greyed out for ever, so the whole read has a deadline too
+        deadline = time.monotonic() + CHANGELOG_DEADLINE * timeout
         try:
             with _open(CHANGELOG_URL, "text/plain, text/markdown", timeout) as response:
                 if response.headers.get_content_type() not in ("text/plain", "text/markdown"):
                     raise UpdateError("unexpected changelog content type")
-                raw = response.read(CHANGELOG_LIMIT + 1)
+                pieces: list[bytes] = []
+                size = 0
+                # read(n) waits until n bytes have come (each wait within the timeout, so a trickle
+                # never trips it); read1(n) returns what the next wait brings, so the deadline is seen
+                take: Callable[[int], bytes] = getattr(response, "read1", response.read)
+                while size <= CHANGELOG_LIMIT:
+                    piece = take(min(64 * 1024, CHANGELOG_LIMIT + 1 - size))
+                    if not piece:
+                        break
+                    pieces.append(piece)
+                    size += len(piece)
+                    if time.monotonic() > deadline:
+                        raise UpdateError("the changelog took too long to arrive")
+                raw = b"".join(pieces)
                 length = response.headers.get("Content-Length")
             if len(raw) > CHANGELOG_LIMIT:
                 raise UpdateError("changelog is too large")
@@ -1036,7 +1057,8 @@ def download(rel: Release, progress: Callable[[int, int], object] | None = None)
 
 
 def _fetch(rel: Release, path: str, progress: Callable[[int, int], object] | None) -> int:
-    sha, done, total = hashlib.sha256(), 0, int(rel.get("size") or 0)
+    sha, done, listed = hashlib.sha256(), 0, int(rel.get("size") or 0)
+    total = listed
     try:
         with _open(rel["url"], "application/octet-stream", 60) as r, open(path + ".part", "wb") as f:
             try:
@@ -1045,11 +1067,19 @@ def _fetch(rel: Release, path: str, progress: Callable[[int, int], object] | Non
                     raise ValueError("negative length")
             except (ValueError, TypeError) as e:
                 raise UpdateError("invalid Content-Length header") from e
+            if listed and total != listed:
+                raise UpdateError("the download's size (%d bytes) differs from the %d GitHub lists" % (total, listed))
+            limit = total or DOWNLOAD_MOST
+            if limit > DOWNLOAD_MOST:
+                raise UpdateError("the download is larger than any update (%d bytes)" % limit)
             while True:
                 _staging()
                 chunk = r.read(256 * 1024)
                 if not chunk:
                     break
+                if done + len(chunk) > limit:
+                    raise UpdateError("the download is larger than the %d bytes it announced" % limit
+                                      if total else "the download is larger than any update")
                 f.write(chunk)
                 recovery.checkpoint("download-chunk")
                 sha.update(chunk)
@@ -1706,6 +1736,14 @@ def _alert(text: str) -> None:
         pass
 
 
+def _reason(error: BaseException) -> str:
+    """What an error says to the player: our own refusals as the plain sentence they are (a screen
+    reader would read "UpdateError" before each), anything else with its kind, so a bug is known."""
+    if isinstance(error, (UpdateError, recovery.RecoveryError)):
+        return str(error)
+    return "%s: %s" % (type(error).__name__, error)
+
+
 def _restart(app: str) -> str | None:
     """Start the app again once this process has ended: through bootstrap.exe --relaunch (it waits
     for this process, recovers if needed, starts UncleFarmer.exe and exits), else directly."""
@@ -1722,7 +1760,7 @@ def _restart(app: str) -> str | None:
         return None
     except Exception as error:
         applog.update("FAILED to restart the application\n" + traceback.format_exc(), "ERROR", logs=os.path.join(app, "logs"))
-        return "%s: %s" % (type(error).__name__, error)
+        return _reason(error)
 
 
 def _await_activation(update: str, token: str) -> None:
@@ -1834,7 +1872,7 @@ def run_apply(argv: list[str]) -> int:
         result["ok"] = True
     except Exception as error:
         safe_restart = not isinstance(error, RollbackError)
-        result["error"] = "%s: %s" % (type(error).__name__, error)
+        result["error"] = _reason(error)
         applog.update("copier: FAILED " + result["error"] + "\n" + traceback.format_exc(), "ERROR",
                        logs=os.path.join(app, "logs") if app else paths.LOGS)
     finally:

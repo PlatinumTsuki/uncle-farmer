@@ -302,10 +302,11 @@ helper/payload fixtures. Filesystem recovery tests execute the real Python recov
 implementation. This does not substitute for building the complete new Nuitka
 release and testing its loader/runtime on a disposable installation.
 
-Verification results:
+Verification results (as of the day this was written; see the note under "Verification" in
+[the base hardening report](UPDATER_HARDENING.md): the numbers are a record, not a current count):
 
 - Real Windows/NTFS interruption tests execute on the test volume, checked with
-  Win32 filesystem APIs. Forty-four recovery/native/path cases are now present.
+  Win32 filesystem APIs. Forty-four recovery/native/path cases were present.
 - Focused updater/recovery/build/channel/lifecycle group: **329 passed**.
   This includes the latest retired-original fallback, torn-file retention and
   known-working rescue-cache corrections.

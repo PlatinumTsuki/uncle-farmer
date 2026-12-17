@@ -35,7 +35,7 @@ subject to the recovery limitations below.
 | 9 | Fixed with legacy inventory limitation: `_internal` did not describe the flat Nuitka runtime. | Replace incoming runtime folders completely; remove known obsolete shipped entries transactionally; record relative shipped-file inventories in new build metadata; preserve protected and locally learned files. | Flat-success, full-byte rollback and `test_data_preserves_unshipped_learning_but_removes_known_obsolete_data` |
 | 10 | Fixed: per-file retries had no shared budget or space preflight. | Check preparation space plus preserved data and a margin; propagate one monotonic deadline through preparation and swaps; rollback after timeout. | Low-space, locked-copy, multiple-locked-files and late-replacement deadline tests |
 | 11 | Fixed: valid non-object JSON could crash startup. | Validate the result object and required field types; return the unreadable-result failure for malformed data. | `test_result_json_shapes_never_crash_startup` and existing missing/invalid result tests |
-| 12 | Fixed: `Popen` success did not prove helper readiness. | Keep the process handle; require a matching PID and random-token busy signal within five seconds; cancel on failure without closing the original app. | `test_copier_startup_handshake` (ready, early exit, missing/wrong signal and launch error), built-copy startup-failure test |
+| 12 | Fixed: `Popen` success did not prove helper readiness. | Keep the process handle; require a matching PID and random-token busy signal within thirty seconds (`READY_SECONDS`: a freshly unpacked build needs 3 to 6 seconds to start, and five seconds failed real updates); cancel on failure without closing the original app. | `test_copier_startup_handshake` (ready, early exit, missing/wrong signal and launch error), built-copy startup-failure test |
 | 13 | Fixed: copy-over behavior assumed matching entry types. | Move the old entry aside before installing the new entry, allowing both file/folder transitions and reverse restoration. | `test_file_folder_type_change`, `test_type_change_is_restored_after_a_later_failure` |
 | 14 | Fixed: a game could open during download. | Recheck games before the paused helper starts and reuse the existing close/consent flow. | `test_game_started_during_download_blocks_application` and existing game-close tests |
 | 15 | Fixed: extraction and helper startup had an unclaimed gap. | Hold the parent claim through queued GUI completion and helper readiness; preserve the helper's claim on handoff; revalidate cleanup after waits. | Worker claim tests, `test_claim_survives_successful_unpack_until_completion_callback`, `test_cleanup_rechecks_staging_after_waiting` |
@@ -72,6 +72,8 @@ also verify that authentication is restricted to HTTPS GitHub API requests.
 These are contract changes required by the safety checks, not removed coverage.
 
 ## Verification
+
+The figures below are those of the day this report was written. They are a record of that work, not a current count: the test files and the CI show where things stand now (the native tests need a C compiler and are skipped where there is none).
 
 - Initial updater/build/CI baseline: **140 passed**, or 192 tests when
   update-channel tests were included.

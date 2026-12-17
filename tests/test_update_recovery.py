@@ -425,6 +425,11 @@ def native_programs(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Pat
     the update copier (--apply-update: writes copier-args.txt and copier-pid.txt beside itself)."""
     import build_exe
     from build_native import compiler
+    if compiler() is None:
+        # CI has a compiler and must fail without one, not skip these tests silently
+        if os.environ.get("CI"):
+            pytest.fail("a C compiler is required for the native bootstrap tests")
+        pytest.skip("no C compiler on this PC: the native bootstrap tests run in CI")
     folder = tmp_path_factory.mktemp("native-recovery")
     build_exe.build_bootstrap(str(folder))
     stub = folder / "stub.c"

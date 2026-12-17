@@ -111,3 +111,24 @@ def test_a_malformed_stamp_is_still_refused(app: Path, stamp: object) -> None:  
     record["protected"] = stamp
     with pytest.raises(updater.recovery.RecoveryError, match="preservation rules"):
         updater.recovery.validate(record, str(app))
+
+
+def test_the_dev_build_the_ci_updates_from_is_the_one_the_players_are_offered(monkeypatch: pytest.MonkeyPatch) -> None:
+    import json
+    import update_compat
+
+    def rel(tag: str, **over: Any) -> dict[str, Any]:
+        name = "UncleFarmer-%s.zip" % tag.lstrip("v")
+        out: dict[str, Any] = {"tag_name": tag, "prerelease": True, "draft": False,
+                               "assets": [{"name": name, "state": "uploaded", "browser_download_url": "https://github.com/afnannasir/uncle-farmer/releases/download/x/" + name}]}
+        out.update(over)
+        return out
+
+    listing = [rel("v1.2.4-dev.9"), rel("v1.2.4-dev.10"),
+               rel("v1.2.4-dev.11", assets=[{"name": "UncleFarmer-1.2.4-dev.11.zip", "state": "starter", "browser_download_url": "https://github.com/afnannasir/uncle-farmer/releases/download/x/x"}]),
+               rel("v1.2.4-dev.12", draft=True), rel("v1.2.3", prerelease=False)]
+    def gh(*args: str, cwd: str | None = None) -> str:
+        return json.dumps(listing)
+
+    monkeypatch.setattr(update_compat, "run", gh)
+    assert update_compat.resolve("dev") == "v1.2.4-dev.10"

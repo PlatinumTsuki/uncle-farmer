@@ -77,13 +77,13 @@ def resolve(which: str) -> str:
     if which == "master":
         return run("gh", "api", "repos/%s/releases/latest" % REPO, "--jq", ".tag_name").strip()
     if which == "dev":
-        out = run("gh", "api", "repos/%s/releases?per_page=30" % REPO, "--jq",
-                  '[.[] | select(.prerelease and (.draft | not) and (.tag_name | test("-dev\\\\.")))'
-                  ' | .tag_name] | .[]')
-        tags = [t for t in out.split() if t]
-        if not tags:
+        # the updater's own choice (which releases count as dev builds, which is newest), so the CI
+        # updates from what a player on the Dev channel would be offered
+        listing = json.loads(run("gh", "api", "repos/%s/releases?per_page=%d" % (REPO, updater.DEV_PAGE)))
+        builds = [b for b in (updater._dev(r) for r in listing) if b is not None]  # pyright: ignore[reportPrivateUsage]
+        if not builds:
             raise SystemExit("no dev pre-release to update from")
-        return max(tags, key=lambda t: [int(x) for x in t.lstrip("v").replace("-dev.", ".").split(".")])
+        return "v" + max(builds, key=lambda b: updater.version_tuple(b["version"]))["version"]
     return which
 
 

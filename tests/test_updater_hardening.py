@@ -969,3 +969,11 @@ def test_a_real_reader_does_not_break_the_handshake(app: Path) -> None:
         stop.set()
         reader.join()
     assert updater.json.loads(target.read_bytes()) == {"n": 199}
+
+
+def test_a_refused_update_reads_as_a_sentence_not_as_a_class_name(app: Path, copier: Any,
+                                                                  monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(updater, "_alive", returning(True))
+    updater.run_apply([str(app), "4242", "0.5.0"])
+    error = updater.json.loads((app / "update/result.json").read_bytes())["error"]
+    assert error == "the old app is still running"            # a screen reader reads this aloud

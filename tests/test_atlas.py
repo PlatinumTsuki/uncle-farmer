@@ -6,6 +6,9 @@ can be checked exactly."""
 
 from __future__ import annotations
 
+import types
+from typing import Any
+
 import pytest
 
 from unclefarmer import atlas, atlaslib, paths
@@ -523,3 +526,50 @@ def test_blank_lines_in_the_geometry_file_are_no_map(tmp_path: Path, monkeypatch
         assert [r["map_name"] for r in atlaslib.rows_for(8)] == ["Beta"]
     finally:
         atlaslib.rows_for.cache_clear()
+
+
+class CountedPath(list[tuple[int, int]]):
+    """A path that gives up on a caller going round in circles, instead of hanging the test."""
+
+    def __init__(self, items: list[tuple[int, int]]) -> None:
+        super().__init__(items)
+        self.calls = 0
+
+    def __len__(self) -> int:
+        self.calls += 1
+        if self.calls > 500:
+            raise AssertionError("diag_hops does not advance")
+        return super().__len__()
+
+
+@pytest.mark.parametrize("reach, stride", [(0, 4), (-3, 4), (300, 0), (300, -2), (0, 0)])
+def test_diag_hops_always_advances_even_for_odd_limits(tiny: MapModel, monkeypatch: pytest.MonkeyPatch,
+                                                       reach: int, stride: int) -> None:
+    monkeypatch.setattr(MapModel, "_c", stand_in(MapModel._c, lambda self: None))
+    asked = [0]
+    real = tiny.diag_ok
+
+    def counted(a: Cell, b: Cell) -> bool:
+        asked[0] += 1
+        if asked[0] > 500:
+            raise AssertionError("diag_hops does not advance")
+        return real(a, b)
+
+    monkeypatch.setattr(tiny, "diag_ok", counted)
+    path = CountedPath([(1, 1), (2, 1), (3, 1), (3, 2), (3, 3)])
+    hops = tiny.diag_hops(path, reach=reach, stride=stride)
+    assert hops[-1] == (3, 3)
+
+
+@pytest.mark.parametrize("reach, stride", [(0, 4), (-3, 4), (300, 0), (300, -2)])
+def test_the_native_search_never_gets_a_limit_it_cannot_follow(tiny: MapModel, monkeypatch: pytest.MonkeyPatch,
+                                                               reach: int, stride: int) -> None:
+    got: list[tuple[int, int]] = []
+
+    def hops(*args: Any) -> int:
+        got.append((args[-3], args[-2]))                    # reach, stride (the last is the output buffer)
+        return 0
+
+    monkeypatch.setattr(atlaslib, "NATIVE", types.SimpleNamespace(uf_diag_hops=hops))
+    tiny.diag_hops([(1, 1), (2, 1), (3, 1)], reach=reach, stride=stride)
+    assert got and got[0][0] >= 1 and got[0][1] >= 1

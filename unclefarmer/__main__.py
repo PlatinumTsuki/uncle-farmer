@@ -127,13 +127,14 @@ def _hand_to_bootstrap(app: str, recovered: bool) -> None:
     # Only a current bootstrap (its protocol marker) speaks --relaunch: an older one would take it
     # for an app argument and start this app again, which hands back again, in a loop.
     runtime = os.path.join(app, recovery.HERE, "runtime", recovery.PAYLOAD)
-    if not recovered and updater.is_bootstrap(bootstrap) and not os.path.isfile(runtime):
+    current = updater.is_bootstrap(bootstrap)
+    if not recovered and current and not os.path.isfile(runtime):
         # bootstrap.exe would run this rescue copy, fail without a word and start nothing
         _say_and_exit("An update of Uncle Farmer was interrupted, and the recovery copy it needs "
                       "(.recovery\\runtime\\UncleFarmer.exe) is missing, so it cannot be finished here. Your "
                       "files and the backups are kept in the .recovery folder: do not delete it, and send its "
                       "files to the developer.")
-    if not recovered and updater.is_bootstrap(bootstrap):
+    if not recovered and current:
         try:
             subprocess.Popen([bootstrap, "--relaunch", str(os.getpid())], cwd=app, close_fds=True,
                              creationflags=getattr(subprocess, "DETACHED_PROCESS", 0))
@@ -141,8 +142,13 @@ def _hand_to_bootstrap(app: str, recovered: bool) -> None:
         except OSError:
             pass
     text = ("An update of Uncle Farmer was interrupted and could not be finished. Your files and the "
-            "backups are kept in the .recovery folder; start bootstrap.exe in the Uncle Farmer folder to "
-            "try again, and send the files in .recovery to the developer if it keeps failing.")
+            "backups are kept in the .recovery folder of %s. " % app)
+    if current:
+        text += "Start bootstrap.exe in that folder to try again"
+    else:
+        text += ("bootstrap.exe in that folder is missing or too old to repair it: copy bootstrap.exe from the "
+                 "newest Uncle Farmer download into it, then start it")
+    text += ", and send the files in .recovery to the developer if it keeps failing."
     _say_and_exit(text)
 
 

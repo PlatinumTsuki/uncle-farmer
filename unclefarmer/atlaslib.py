@@ -1399,7 +1399,10 @@ class MapModel(object):
         """A path cut into as few two-key walks as it can be: from each point, the furthest point
         along the path (at most reach cells on, looked at stride cells apart, then one by one)
         that diag_ok walks straight to. Corridors stay as they are; open ground is crossed on
-        the slant (sampled routes: 7% less walking time in turkey cave, 17-19% in open maps)."""
+        the slant (sampled routes: 7% less walking time in turkey cave, 17-19% in open maps).
+        A reach or stride under 1 would never move on (the C search then writes past its buffer),
+        so each is at least 1."""
+        reach, stride = max(1, reach), max(1, stride)
         lib = self._c()
         if lib is not None and len(path) > 1:
             try:

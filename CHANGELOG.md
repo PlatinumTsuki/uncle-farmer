@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+**Update details**
+
+- A development build's release notes now list what has changed since the last stable release, so the update window shows something for the Dev channel
+- An update that is refused says why in plain words, without "UpdateError:" in front
+- The message after an update that could not be repaired names the Uncle Farmer folder, and says what to do when bootstrap.exe is missing or too old
+- Downloads and GitHub's answers have a size limit, a download whose size differs from what GitHub lists is refused, and the changelog has an overall time limit, so "Update now" is never greyed out for long
+- Routes: the walk-cutting search never loops on a reach or stride under 1
+
 **Updates: a declined update, a damaged rescue copy, and what you are told**
 
 - An update you decline, or leave unapplied when you close Uncle Farmer, no longer looks like an interrupted one: no "the update didn't finish" message at the next start, the downloaded files can be cleaned, and a newer build offered in the same session downloads
