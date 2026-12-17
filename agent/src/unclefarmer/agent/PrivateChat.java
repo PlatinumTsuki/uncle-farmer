@@ -280,7 +280,7 @@ final class PrivateChat {
     static String send(int to, String text) {
         if (to <= 0 || text == null || text.trim().isEmpty()) return "error: pm <id> <text>";
         if (method() == null) return "error: the game's chat sender wasn't found";
-        ChatQueue.add(PRIVATE, to, text);     // in turn with every other line, as the game allows
+        if (ChatQueue.add(PRIVATE, to, text) < 0) return ChatQueue.FULL;     // in turn with every other line, as the game allows
         return "sent";
     }
 

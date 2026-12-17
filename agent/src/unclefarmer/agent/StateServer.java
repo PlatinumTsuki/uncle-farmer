@@ -1,7 +1,7 @@
 package unclefarmer.agent;
 
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
+import java.io.BufferedInputStream;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.lang.management.ManagementFactory;
 import java.net.InetAddress;
@@ -83,18 +83,40 @@ import java.security.SecureRandom;
  */
 final class StateServer implements Runnable {
 
-    /** Bumped whenever a command or reply changes, so the bot can tell a stale agent apart. */
-    static final int VERSION = 86;   // 4: dialog, real selected target; 5: input/type/typeenter/typeclear; 6: mem beasts/equipment/skills/pets/bagfull, input mode; 7: typeesc, attack_page; 8: capslock key; 9: casts, bag item type; 10: F1 options in mem modes; 11: ` key, sheet load/fusion/counter; 12: drop time; 13: several clients at once (GamePorts), window titles; 14: speech on/off, vitals (R key), sheet contribution/xp_needed/merit; 15: pms, pm, closegame; 16: pms waits for a message; 17: a failing command answers {"ok":false,"error"} instead of dropping the connection, and a closing connection lets go only of the keys it held; 18: casts are read from lines that carry equipment wear, and `wear` reports that wear; 19: vitals carry how many buffs and debuffs are on us; 20: speech off also silences the voices themselves (screen reader, SAPI, own voices), so the combat announcer goes quiet too; 21: speech off also gates the screen reader's cancel, so a silenced game no longer cuts the player's NVDA off; 22: `mem self` points (T key: rage/marks/combos, fusion, pet amiability), entities carry the game's side and kind npc/monster/other; 23: a key we send no longer counts as Left Ctrl + key when the player is holding Left Ctrl in another window (it re-bound hotkeys), and the bot's keys go straight onto the game's input queue instead of through its keyboard hook with focus faked; 24: the points key's answer is read at last (its one-byte request was dropped, so `mem self` never had rage, marks or combos); 25: `said`: the game's last spoken lines (an NPC that answers without a menu); 26: `guardmods on|off`: the player's Shift/Ctrl/Alt are not recorded in this game while a run has it on (they turned the bot's keys into Ctrl+key hotkey bindings); 27: `team` (teammates on our map, from the "/6" quick phrase's answer) and `phrase <slot> <text>`; 28: `casts` rows carry the cast's hit results (critical hits, dodges) when the game sent them; 29: with guardmods on, the game's keyboard hook still sees the player's own Alt (and Shift, Ctrl) - only the hook - so Alt+Tab leaves the game again; the bot's keys still never pick them up; 30: `casts` also carries the monster deaths the game reported (`deaths`: [id, ms]) and keeps 256 casts, so the bot counts every kill it had a hand in; 31: `mem self` carries the pet's HP and MP (pet_vitals, the pet HP key's answer) and its description (pet_info: amiability, HP and MP with their maximums, from the pet panel); 32: `chat <after> [ms]` (the chat channels' lines, in memory only) and `say <channel> <text>` (a line through the game's own sender, no keys); 33: `say 6` (the private channel players join, not private messages), and `say 5`/`say 6` go to the international room and private channel the game's chat model has joined; 34: `pms` also carries the private messages we sent (typed in the game or by the bot, "mine": true, id and name = who it went to), and `idof <name>` finds a player's id from the players seen and messaged this game; 35: every line we send (`say`, `pm`) goes through one queue that waits for the game's own last-sent time (2 s, 3 s on global, shared by all channels and private messages), resends a line the game dropped, and cuts a text over 200 characters into parts at a space; 36: `health` (out-of-memory errors in any game thread or the agent, thread count, heap), so the bot tells a game that ran out of memory and froze from a stuck walk; 37: `mem state` (map+self+entities without bag/slots/modes/ui), and TCP_NODELAY on both ends of the reply; 38: `keysup` and `keyup` release only the keys this connection holds, so one controller in a game can't drop another's; 39: `ask vitals` / `ask petvitals` send the own-HP and pet HP keys' request without a key (the same bytes through the game's own connection); 40: `use <uid>` uses a bag item as its use key and hotkeys do (no arrow keys), `select <id>` makes a monster the game's target as the target keys do; 41: `select` takes only what the target keys would (their reach, the game's line of sight with door edges, unselectable flags) and answers `refused: <id> <why>` otherwise; 42: voice messages - `chat` and `pms` rows carry "voice": <name> for one, `voice play <name>` decodes it with the game's codec into a WAV file, `voice record`, `voice send <3|4>`, `voice send pm <id>` and `voice cancel` record from the game's microphone and send it as the game does; 43: `ask sheet` asks for our character sheet as the sheet key does and keeps the answer off the screen (read into `mem self` sheet, no window), and two connections pressing one key at once can't both count it as theirs; 44: every cast in `casts` says whom it struck and their HP after it ("targets"), other players' casts too; 45: `slot <n> [sustain] [lock]` does what attack key n does on the page that is up, through the game's own key method, without the keyboard; 46: a `slot` press is let go 30 ms later as the key is (world.a(0L)), so the game no longer takes the attack key for held down and stops every walk after it; 47: a key tap (or a combination's modifier) another connection is holding is no longer let go, a held key's repeat can't put it down again just after it was let go, `use` retries a bag the game is changing, `state`/`team` numbers keep a decimal point in every locale, and positions survive the clock's 50-day turn; 48: the game's folder goes into game_folder.txt beside the logs, so the app finds the game it is installed in, and into agent.<pid>.folder for that game alone (the copy a character's phrases are in); 49: `mem skills` carries each profession skill's rank (profession_ranks, from the login list the client drops it from), so gathering knows how far the character's Fishing, Mining or Collect Herbs goes; 50: `mem self` sheet carries the Vitality left (the sheet's "Vitality 44.7"), which gathering spends; 51: the game's voice player opens each message at its own rate and skips a half-read one (VoicePlayer), so a second game no longer plays every voice message slow and deep; `voicefix [on|off]` switches that off and on; 52: a Priest's points key request (op=23 with the PK mode byte) counts too, so a Priest's `mem self` points carry the pet's amiability; 53: `menu` (the open menu's verified layout: shard_market, shard_trade, potion_shop or unknown, with each item's row, id and price) and `pick <layout> <id> [buy|sell]` (choose that item by its verified index, after checking the whole menu, the row's item and the buy/sell command, or answer `refused: <why>` and touch nothing); 54: a channel chat line's sender name is read from where the game's own reader puts it (after the sender's id), so an id whose last byte is a letter or digit no longer joins the name ("2magoestelar"); 55: `dialog` gives the open menu's signature ("sig", its whole content) and `choose <row> <col> <sig>` chooses that entry of any menu as Enter does, with no walk down the list a key at a time, when the menu still has that signature, or answers `refused: <why>` and touches nothing; 56: `number <n>` clears, types and submits a quantity box in one event-queue turn, `shardsell <id> <count>` (one verified market row -> sell -> quantity) and `sharddirect`/`sharddirectall <id> <count> ...` (with the verified Shard Market open, send the sale command the game itself sends after the quantity box, for each pair, after checking every row first); 57: `discarddirectall <uid> ...` (a uid once per unit) checks every unit against one bag snapshot, then discards each stack as the game's discard does, one op=18 packet with minus the count; 58: `server` answers the port of the game's own connection (which server the game is on), reading it without sending anything; 59: `cast <skill> <target>` casts one of our corpse skills (Draw Blood, Skinning, Cut Flesh) at a fresh corpse through the game's own cast method, after the profession key's own checks (a learned corpse skill, a creature at exactly 0 HP within 20 tiles in sight), with no key and no selected target; or answers `refused: <why>` and sends nothing; 60: `mem self` sheet carries the experience card (exp_bonus percent, exp_paused, exp_seconds left) and Morality, and `xpbonus pause|resume` pauses or resumes the card as its sheet entry does, only when a fresh sheet shows it in the other state; 61: `cast` is held as the profession key is (sent again every 60 ms until our cast comes back, the corpse changes or 1.2 s pass) and always let go (world.a(0L)), so it no longer leaves our character marked as attacking - which made every walk fail until the next fight - and a cast sent in the pause after a kill is sent again; 62: `cast` takes only a corpse within 4.5 tiles (the server answered no harvest from further, measured live) and casts standing, never walking there; only that skill's own report ends the hold (any cast of ours did, so the last shots of the fight stopped it at once); 63: sound request observation, WATCH/MUTE filters, connection-scoped listening and live audio muting; 64-67: `loginaccount` (the saved account the game is on or has selected), `autologin <email> <id>` (armed: start that saved account's own login and choose that character in the picker, then wait for its loaded world) and `autologinstatus`; 68: a closed connection's network threads are shut down (the game leaves every old connection's NioEventLoopGroup running, and an old voice socket open, after each login and reconnect), and the game's sound dispatcher is hooked only once sounds are watched, muted or listened for; 69: autologin selects the saved profile's S1/S2 server first; 70: `reconnect <id>` (armed: after a dropped game connection, dismiss the error screen with Enter and start the saved account's own login, then wait for that character's world; refused while the connection is still up); 71: `detail <row> <col> <sig>` presses the details key (G) on that entry of the menu read with that signature, through the game's own method (a market lot's seller comes back through `said`), or answers `refused: <why>` and touches nothing; 72: keys other programs send (NVDA Remote, a controller mapper, SendInput) count in the game - its check of the injected mark reads a switch now (InjectedKeys) - and `injected [on|off]` reads or sets it while the game runs; 73: once the game's connection has been closed for 5 s (after being up), `mem` answers noworld ("the game's connection is closed") instead of the world the game left behind, so the bot reconnects instead of fighting monsters that are no longer there; 74: the sheet's experience card is read inside a dungeon too, where its entry is only the bonus and the time ("30% EXP bonus;29 minutes56 seconds remaining"); 75: a monster whose HP a tick sets to 0 (IN op=42: damage over time) is reported among the deaths, as one killed by a cast is; 76: `report [after]` gives the game's newest end-of-dungeon report (IN op=66: the place, its part, the total kills and each player's kills, damage, healing and highest hits); 77: `mem self` carries our own facing ("compass", game.ak.C: 1 = x-, 2 = y-, 4 = x+, 8 = y+), the direction a jump backward (Escape) goes away from; 78: `choose` answers what the game's Enter returned and the id of the selected entity ("chosen <row> <col> enter <true|false> selected <id>"), and logs them, so a choice the game never acted on can be told from one the server refused; 79: international and private-channel lines in `chat` carry their room's id ("room"), `chat` lists every joined room with its name once the game has shown it ("rooms": channel, id, name, current), and `sayin <5|6> <room> <text>` sends into one joined room, the one up in the game or not; `outlog` (the game's own last requests, every OUT but walking, as hex), `memitem <uid>` (every field of a bag or equipment row) and `memwin` (the game window's and world's simple fields), all read-only; the automatic login puts the sign-in screen's cursor on Log in first, as the player's own login has it (after Switch account it was left on the account box and the game dropped every key), and `discardgear <uid> ...` (armed: throw equipment pieces in the bag away as the bag's equipment tab does, op 18 panel 1, after checking each is in the bag and not worn), and `gearinfo <uid>` (armed: the details key G on an equipment piece, op 20 panel 1; the details come back through `said`); 80: `typepaste <text>` (armed: put the text, a backslash and n standing for a line feed, into the open input box as the game's Ctrl+V does, with no clipboard); 81: `gearwear <uid> on|off` (armed: wear an equipment piece from the bag or take a worn one off, as the bag's equipment tab does, op 18 panel 1 then 0 or 1); 82: `server` also gives the game's own server choice ("chosen", the sign-in screen's Server row, and "servers", its list), the same whatever the route to the server; 83: `kicked` tells why the server ended the game's connection (IN op=1: -11 the account was logged in elsewhere, -12 banned...), and `reconnect` chooses the character when the server shows the account's characters, and no longer takes the world left behind for the character being back; 84: `notices` gives the number of the server's newest announcement (and of the newest one opened) without opening the notices menu, how long the server has sent nothing and how long ago it last answered a request; `endconnection` closes the connection of a server that answers nothing any more; `reconnect <id> [account] [server]` names the saved account and its server, a connection the game forgot without closing it (Switch account) is closed before a login, and neither it nor `autologin` starts a login while the player's own is under way; a connection the server ends with a text is logged with it; 85: more of what the client already has, nothing asked of the server: beings carry "model" (the number called "facing" so far, still given), the name the server sent when the language pack shows another ("server_name"), a player's class, team and name colour, and a thing on the ground its count, binding, quality and enhancement; `mem self` the walking speed (0: the game doesn't walk) and what the walk is doing ("moves"); bag and equipment rows the names of their fields; `dialog` the menu's NPC and service number; `menus [after]` the last menus the server sent and which of them the client dropped; a monster's death told by the short op=42 is among the deaths, and an "id,0" line outside op=41's first section is none; `players [after]` the names the game has shown, with their ids and the server; 86: the first login of a game is joined at once and an old voice socket is closed (both looked for the game's classes where they can't be); `players` and `idof` know the friends list once it was opened, offline friends too
+    /** Bumped whenever a command or reply changes, or the agent's behaviour is fixed, so the bot can tell a stale agent
+     *  apart (gameinstall.stale_games offers the new jar to a game still running the old one). */
+    static final int VERSION = 87;   // 4: dialog, real selected target; 5: input/type/typeenter/typeclear; 6: mem beasts/equipment/skills/pets/bagfull, input mode; 7: typeesc, attack_page; 8: capslock key; 9: casts, bag item type; 10: F1 options in mem modes; 11: ` key, sheet load/fusion/counter; 12: drop time; 13: several clients at once (GamePorts), window titles; 14: speech on/off, vitals (R key), sheet contribution/xp_needed/merit; 15: pms, pm, closegame; 16: pms waits for a message; 17: a failing command answers {"ok":false,"error"} instead of dropping the connection, and a closing connection lets go only of the keys it held; 18: casts are read from lines that carry equipment wear, and `wear` reports that wear; 19: vitals carry how many buffs and debuffs are on us; 20: speech off also silences the voices themselves (screen reader, SAPI, own voices), so the combat announcer goes quiet too; 21: speech off also gates the screen reader's cancel, so a silenced game no longer cuts the player's NVDA off; 22: `mem self` points (T key: rage/marks/combos, fusion, pet amiability), entities carry the game's side and kind npc/monster/other; 23: a key we send no longer counts as Left Ctrl + key when the player is holding Left Ctrl in another window (it re-bound hotkeys), and the bot's keys go straight onto the game's input queue instead of through its keyboard hook with focus faked; 24: the points key's answer is read at last (its one-byte request was dropped, so `mem self` never had rage, marks or combos); 25: `said`: the game's last spoken lines (an NPC that answers without a menu); 26: `guardmods on|off`: the player's Shift/Ctrl/Alt are not recorded in this game while a run has it on (they turned the bot's keys into Ctrl+key hotkey bindings); 27: `team` (teammates on our map, from the "/6" quick phrase's answer) and `phrase <slot> <text>`; 28: `casts` rows carry the cast's hit results (critical hits, dodges) when the game sent them; 29: with guardmods on, the game's keyboard hook still sees the player's own Alt (and Shift, Ctrl) - only the hook - so Alt+Tab leaves the game again; the bot's keys still never pick them up; 30: `casts` also carries the monster deaths the game reported (`deaths`: [id, ms]) and keeps 256 casts, so the bot counts every kill it had a hand in; 31: `mem self` carries the pet's HP and MP (pet_vitals, the pet HP key's answer) and its description (pet_info: amiability, HP and MP with their maximums, from the pet panel); 32: `chat <after> [ms]` (the chat channels' lines, in memory only) and `say <channel> <text>` (a line through the game's own sender, no keys); 33: `say 6` (the private channel players join, not private messages), and `say 5`/`say 6` go to the international room and private channel the game's chat model has joined; 34: `pms` also carries the private messages we sent (typed in the game or by the bot, "mine": true, id and name = who it went to), and `idof <name>` finds a player's id from the players seen and messaged this game; 35: every line we send (`say`, `pm`) goes through one queue that waits for the game's own last-sent time (2 s, 3 s on global, shared by all channels and private messages), resends a line the game dropped, and cuts a text over 200 characters into parts at a space; 36: `health` (out-of-memory errors in any game thread or the agent, thread count, heap), so the bot tells a game that ran out of memory and froze from a stuck walk; 37: `mem state` (map+self+entities without bag/slots/modes/ui), and TCP_NODELAY on both ends of the reply; 38: `keysup` and `keyup` release only the keys this connection holds, so one controller in a game can't drop another's; 39: `ask vitals` / `ask petvitals` send the own-HP and pet HP keys' request without a key (the same bytes through the game's own connection); 40: `use <uid>` uses a bag item as its use key and hotkeys do (no arrow keys), `select <id>` makes a monster the game's target as the target keys do; 41: `select` takes only what the target keys would (their reach, the game's line of sight with door edges, unselectable flags) and answers `refused: <id> <why>` otherwise; 42: voice messages - `chat` and `pms` rows carry "voice": <name> for one, `voice play <name>` decodes it with the game's codec into a WAV file, `voice record`, `voice send <3|4>`, `voice send pm <id>` and `voice cancel` record from the game's microphone and send it as the game does; 43: `ask sheet` asks for our character sheet as the sheet key does and keeps the answer off the screen (read into `mem self` sheet, no window), and two connections pressing one key at once can't both count it as theirs; 44: every cast in `casts` says whom it struck and their HP after it ("targets"), other players' casts too; 45: `slot <n> [sustain] [lock]` does what attack key n does on the page that is up, through the game's own key method, without the keyboard; 46: a `slot` press is let go 30 ms later as the key is (world.a(0L)), so the game no longer takes the attack key for held down and stops every walk after it; 47: a key tap (or a combination's modifier) another connection is holding is no longer let go, a held key's repeat can't put it down again just after it was let go, `use` retries a bag the game is changing, `state`/`team` numbers keep a decimal point in every locale, and positions survive the clock's 50-day turn; 48: the game's folder goes into game_folder.txt beside the logs, so the app finds the game it is installed in, and into agent.<pid>.folder for that game alone (the copy a character's phrases are in); 49: `mem skills` carries each profession skill's rank (profession_ranks, from the login list the client drops it from), so gathering knows how far the character's Fishing, Mining or Collect Herbs goes; 50: `mem self` sheet carries the Vitality left (the sheet's "Vitality 44.7"), which gathering spends; 51: the game's voice player opens each message at its own rate and skips a half-read one (VoicePlayer), so a second game no longer plays every voice message slow and deep; `voicefix [on|off]` switches that off and on; 52: a Priest's points key request (op=23 with the PK mode byte) counts too, so a Priest's `mem self` points carry the pet's amiability; 53: `menu` (the open menu's verified layout: shard_market, shard_trade, potion_shop or unknown, with each item's row, id and price) and `pick <layout> <id> [buy|sell]` (choose that item by its verified index, after checking the whole menu, the row's item and the buy/sell command, or answer `refused: <why>` and touch nothing); 54: a channel chat line's sender name is read from where the game's own reader puts it (after the sender's id), so an id whose last byte is a letter or digit no longer joins the name ("2magoestelar"); 55: `dialog` gives the open menu's signature ("sig", its whole content) and `choose <row> <col> <sig>` chooses that entry of any menu as Enter does, with no walk down the list a key at a time, when the menu still has that signature, or answers `refused: <why>` and touches nothing; 56: `number <n>` clears, types and submits a quantity box in one event-queue turn, `shardsell <id> <count>` (one verified market row -> sell -> quantity) and `sharddirect`/`sharddirectall <id> <count> ...` (with the verified Shard Market open, send the sale command the game itself sends after the quantity box, for each pair, after checking every row first); 57: `discarddirectall <uid> ...` (a uid once per unit) checks every unit against one bag snapshot, then discards each stack as the game's discard does, one op=18 packet with minus the count; 58: `server` answers the port of the game's own connection (which server the game is on), reading it without sending anything; 59: `cast <skill> <target>` casts one of our corpse skills (Draw Blood, Skinning, Cut Flesh) at a fresh corpse through the game's own cast method, after the profession key's own checks (a learned corpse skill, a creature at exactly 0 HP within 20 tiles in sight), with no key and no selected target; or answers `refused: <why>` and sends nothing; 60: `mem self` sheet carries the experience card (exp_bonus percent, exp_paused, exp_seconds left) and Morality, and `xpbonus pause|resume` pauses or resumes the card as its sheet entry does, only when a fresh sheet shows it in the other state; 61: `cast` is held as the profession key is (sent again every 60 ms until our cast comes back, the corpse changes or 1.2 s pass) and always let go (world.a(0L)), so it no longer leaves our character marked as attacking - which made every walk fail until the next fight - and a cast sent in the pause after a kill is sent again; 62: `cast` takes only a corpse within 4.5 tiles (the server answered no harvest from further, measured live) and casts standing, never walking there; only that skill's own report ends the hold (any cast of ours did, so the last shots of the fight stopped it at once); 63: sound request observation, WATCH/MUTE filters, connection-scoped listening and live audio muting; 64-67: `loginaccount` (the saved account the game is on or has selected), `autologin <email> <id>` (armed: start that saved account's own login and choose that character in the picker, then wait for its loaded world) and `autologinstatus`; 68: a closed connection's network threads are shut down (the game leaves every old connection's NioEventLoopGroup running, and an old voice socket open, after each login and reconnect), and the game's sound dispatcher is hooked only once sounds are watched, muted or listened for; 69: autologin selects the saved profile's S1/S2 server first; 70: `reconnect <id>` (armed: after a dropped game connection, dismiss the error screen with Enter and start the saved account's own login, then wait for that character's world; refused while the connection is still up); 71: `detail <row> <col> <sig>` presses the details key (G) on that entry of the menu read with that signature, through the game's own method (a market lot's seller comes back through `said`), or answers `refused: <why>` and touches nothing; 72: keys other programs send (NVDA Remote, a controller mapper, SendInput) count in the game - its check of the injected mark reads a switch now (InjectedKeys) - and `injected [on|off]` reads or sets it while the game runs; 73: once the game's connection has been closed for 5 s (after being up), `mem` answers noworld ("the game's connection is closed") instead of the world the game left behind, so the bot reconnects instead of fighting monsters that are no longer there; 74: the sheet's experience card is read inside a dungeon too, where its entry is only the bonus and the time ("30% EXP bonus;29 minutes56 seconds remaining"); 75: a monster whose HP a tick sets to 0 (IN op=42: damage over time) is reported among the deaths, as one killed by a cast is; 76: `report [after]` gives the game's newest end-of-dungeon report (IN op=66: the place, its part, the total kills and each player's kills, damage, healing and highest hits); 77: `mem self` carries our own facing ("compass", game.ak.C: 1 = x-, 2 = y-, 4 = x+, 8 = y+), the direction a jump backward (Escape) goes away from; 78: `choose` answers what the game's Enter returned and the id of the selected entity ("chosen <row> <col> enter <true|false> selected <id>"), and logs them, so a choice the game never acted on can be told from one the server refused; 79: international and private-channel lines in `chat` carry their room's id ("room"), `chat` lists every joined room with its name once the game has shown it ("rooms": channel, id, name, current), and `sayin <5|6> <room> <text>` sends into one joined room, the one up in the game or not; `outlog` (the game's own last requests, every OUT but walking, as hex), `memitem <uid>` (every field of a bag or equipment row) and `memwin` (the game window's and world's simple fields), all read-only; the automatic login puts the sign-in screen's cursor on Log in first, as the player's own login has it (after Switch account it was left on the account box and the game dropped every key), and `discardgear <uid> ...` (armed: throw equipment pieces in the bag away as the bag's equipment tab does, op 18 panel 1, after checking each is in the bag and not worn), and `gearinfo <uid>` (armed: the details key G on an equipment piece, op 20 panel 1; the details come back through `said`); 80: `typepaste <text>` (armed: put the text, a backslash and n standing for a line feed, into the open input box as the game's Ctrl+V does, with no clipboard); 81: `gearwear <uid> on|off` (armed: wear an equipment piece from the bag or take a worn one off, as the bag's equipment tab does, op 18 panel 1 then 0 or 1); 82: `server` also gives the game's own server choice ("chosen", the sign-in screen's Server row, and "servers", its list), the same whatever the route to the server; 83: `kicked` tells why the server ended the game's connection (IN op=1: -11 the account was logged in elsewhere, -12 banned...), and `reconnect` chooses the character when the server shows the account's characters, and no longer takes the world left behind for the character being back; 84: `notices` gives the number of the server's newest announcement (and of the newest one opened) without opening the notices menu, how long the server has sent nothing and how long ago it last answered a request; `endconnection` closes the connection of a server that answers nothing any more; `reconnect <id> [account] [server]` names the saved account and its server, a connection the game forgot without closing it (Switch account) is closed before a login, and neither it nor `autologin` starts a login while the player's own is under way; a connection the server ends with a text is logged with it; 85: more of what the client already has, nothing asked of the server: beings carry "model" (the number called "facing" so far, still given), the name the server sent when the language pack shows another ("server_name"), a player's class, team and name colour, and a thing on the ground its count, binding, quality and enhancement; `mem self` the walking speed (0: the game doesn't walk) and what the walk is doing ("moves"); bag and equipment rows the names of their fields; `dialog` the menu's NPC and service number; `menus [after]` the last menus the server sent and which of them the client dropped; a monster's death told by the short op=42 is among the deaths, and an "id,0" line outside op=41's first section is none; `players [after]` the names the game has shown, with their ids and the server; 86: the first login of a game is joined at once and an old voice socket is closed (both looked for the game's classes where they can't be); `players` and `idof` know the friends list once it was opened, offline friends too; 87: connections are bounded (a first line of 256 bytes and 10 s before auth, 64 at a time), failed commands log only their verb, six reads answer "bad number in", the chat queue refuses past 50 lines ("error: the chat queue is full"), sharddirect refuses a menu that is not an NPC's, and held keys, points, pet, sheet, voice and login failures are repaired
 
     static final int FIRST_PORT = 17311;
     static final int LAST_PORT = 17330;
 
     /** A controller that goes this long without a command is dropped. */
     private static final int IDLE_MS = 120000;
+    /** A connection that has not authenticated this soon is dropped, and its first line may be this long. */
+    private static final int AUTH_MS = 10000;
+    private static final int AUTH_LINE_MAX = 256;
+    /** The longest command line (bytes) once authenticated. */
+    private static final int LINE_MAX = 1 << 20;
+    /** Connections open at once: a few controllers use the agent, and each one costs the 32-bit game a thread. */
+    static final int MAX_CONNECTIONS = 64;
 
     private final String secret;
+    private final java.util.concurrent.atomic.AtomicInteger open = new java.util.concurrent.atomic.AtomicInteger();
+    /** Where a connection's thread comes from (the tests make it fail, as a game short of threads does). */
+    java.util.concurrent.ThreadFactory threads = new java.util.concurrent.ThreadFactory() {
+        @Override
+        public Thread newThread(Runnable r) {
+            Thread t = new Thread(r, "mwagent-conn");
+            t.setDaemon(true);
+            return t;
+        }
+    };
+    /** How long the accept loop rests after a failure, so a game out of threads or files is not spun on. */
+    long pauseMs = 1000;
+    /** How long a connection may take to authenticate (AUTH_MS; the tests shorten it). */
+    int authMs = AUTH_MS;
 
-    private StateServer(String secret) {
+    StateServer(String secret) {
         this.secret = secret;
     }
 
@@ -118,30 +140,75 @@ final class StateServer implements Runnable {
         writePortFile(port);
 
         while (true) {
+            Socket socket;
             try {
-                final Socket socket = server.accept();
+                socket = server.accept();
+            } catch (Throwable t) {
+                if (server.isClosed()) return;
+                Log.error("state server accept", t);
+                pause();
+                continue;
+            }
+            try {
                 // One request, one reply: never let Nagle hold a reply back waiting for more.
                 socket.setTcpNoDelay(true);
-                // One thread per controller, so a bot holding its connection open doesn't lock out
-                // a second tool (mem.py, the radar) at the same time.
-                Thread t = new Thread(new Runnable() {
-                    @Override
-                    public void run() {
-                        try {
-                            socket.setSoTimeout(IDLE_MS);
-                            serve(socket);
-                        } catch (Throwable ignored) {
-                            // The peer went away or idled out.
-                        } finally {
-                            close(socket);
-                        }
-                    }
-                }, "mwagent-conn");
-                t.setDaemon(true);
-                t.start();
             } catch (Throwable t) {
-                Log.error("state server accept", t);
+                close(socket);
+                continue;
             }
+            handOff(socket);
+        }
+    }
+
+    /** Connections open now (tests). */
+    int openConnections() {
+        return open.get();
+    }
+
+    private void pause() {
+        try {
+            Thread.sleep(pauseMs);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /**
+     * Gives an accepted socket its own thread, so a bot holding its connection open doesn't lock out
+     * a second tool (mem.py, the radar) at the same time. False, the socket closed, when
+     * MAX_CONNECTIONS are open already (a program holding connections open without ever
+     * authenticating would otherwise cost the game a thread each) or no thread could be started.
+     */
+    boolean handOff(final Socket socket) {
+        if (open.incrementAndGet() > MAX_CONNECTIONS) {
+            open.decrementAndGet();
+            close(socket);
+            return false;
+        }
+        try {
+            threads.newThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        socket.setSoTimeout(authMs);
+                        serve(socket);
+                    } catch (Throwable t) {
+                        // The peer went away, idled out or sent too much; only an Error (an
+                        // OutOfMemoryError) is the game's trouble, and Health counts those.
+                        if (t instanceof Error) Log.error("state server connection", t);
+                    } finally {
+                        close(socket);
+                        open.decrementAndGet();
+                    }
+                }
+            }).start();
+            return true;
+        } catch (Throwable t) {
+            open.decrementAndGet();
+            close(socket);                  // not left open on a thread that never ran
+            Log.error("state server thread", t);
+            pause();
+            return false;
         }
     }
 
@@ -172,8 +239,7 @@ final class StateServer implements Runnable {
 
     /** One connection may issue several commands; it ends when the peer closes or goes quiet. */
     private void serve(Socket socket) throws Exception {
-        BufferedReader in = new BufferedReader(
-                new InputStreamReader(socket.getInputStream(), Protocol.UTF8));
+        InputStream in = new BufferedInputStream(socket.getInputStream());
         OutputStream out = socket.getOutputStream();
         boolean[] armed = {false};
         boolean[] guarded = {false};      // this connection turned the modifier guard on (guardmods)
@@ -182,29 +248,33 @@ final class StateServer implements Runnable {
         // other's character mid-walk.
         java.util.Set<String> mine = new java.util.HashSet<String>();
 
-        String line = in.readLine();
+        // Before it has authenticated a peer gets a short line and a short time (AUTH_MS, set by the
+        // caller): nothing else is read for it, so it can't make the game hold its bytes.
+        String line = Protocol.readLine(in, AUTH_LINE_MAX);
         if (line == null) return;
         if (!authorised(line.trim())) {
             out.write("refused: send 'auth <secret>' first\n".getBytes(Protocol.UTF8));
             out.flush();
             return;
         }
+        socket.setSoTimeout(IDLE_MS);
         out.write("ok\n".getBytes(Protocol.UTF8));
         out.flush();
 
         try {
-            while ((line = in.readLine()) != null) {
+            while ((line = Protocol.readLine(in, LINE_MAX)) != null) {
                 String reply;
                 try {
                     reply = handle(line.trim(), armed, mine, guarded);
                 } catch (Throwable t) {
                     // One bad command (a stray number, a game object caught mid-change) must not
                     // drop the connection: the bot would see "closed" and stop the whole run.
-                    Log.error("command: " + line.trim(), t);
+                    logCommandFailure(line, t);
                     reply = "{\"ok\":false,\"error\":\"" + Protocol.jsonEscape(String.valueOf(t)) + "\"}";
                 }
                 if (reply == null) break;
-                out.write((reply + "\n").getBytes(Protocol.UTF8));
+                // One line, whatever a game text held: a reply split in two would shift every answer after it.
+                out.write((Protocol.oneLine(reply) + "\n").getBytes(Protocol.UTF8));
                 out.flush();
             }
         } finally {
@@ -215,6 +285,14 @@ final class StateServer implements Runnable {
             if (guarded[0]) Keys.guardModifiers(false);
             SoundControl.unlisten(mine);
         }
+    }
+
+    /** Logs a command that threw: its verb and the exception's class, never its text or message
+     *  (a `pm`, `say` or `type` carries what a player wrote, and the agent writes no message to a file). */
+    static void logCommandFailure(String command, Throwable t) {
+        String verb = command.trim().split("\\s+", 2)[0].toLowerCase();
+        if (verb.length() > 32) verb = verb.substring(0, 32);
+        Log.failure("command " + verb, t);
     }
 
     /** Constant-time, so the secret can't be guessed a character at a time from reply timing. */
@@ -242,9 +320,24 @@ final class StateServer implements Runnable {
         return "closing";
     }
 
+    private static final java.util.List<String> SINCE_VERBS =
+            java.util.Arrays.asList("sounds", "menus", "casts", "wear", "report", "said");
+
+    private static boolean isNumber(String s) {
+        try {
+            Long.parseLong(s);
+            return true;
+        } catch (NumberFormatException e) {
+            return false;
+        }
+    }
+
     static String handle(String command, boolean[] armed, java.util.Set<String> mine, boolean[] guarded) {
         String[] parts = command.split("\\s+");
         String verb = parts[0].toLowerCase();
+
+        // The reads that take a time to start from: a number that isn't one is answered, like the other verbs' numbers.
+        if (SINCE_VERBS.contains(verb) && parts.length > 1 && !isNumber(parts[1])) return "bad number in: " + command;
 
         if (verb.equals("state")) return World.snapshot();
         if (verb.equals("ping")) return "pong";
@@ -284,8 +377,11 @@ final class StateServer implements Runnable {
         if (verb.equals("memfind")) return MemFind.find(command.substring(verb.length()));
         if (verb.equals("quit")) return null;
 
-        // Anything that sends must be armed first, per connection. A stray script that connects
-        // and starts issuing commands does nothing until it says so explicitly.
+        // Anything that sends to the game's server or presses a key must be armed first, per
+        // connection. A stray script that connects and starts issuing commands does nothing until it
+        // says so explicitly. Not armed, because the app's Silencer and the sound and speech switches
+        // use them as they are: speech, injected, voicefix, soundmute, soundwatch, soundlisten (they
+        // change what the game plays, not what it does).
         if (verb.equals("arm")) {
             armed[0] = true;
             return "armed";

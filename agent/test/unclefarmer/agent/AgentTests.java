@@ -91,6 +91,7 @@ public final class AgentTests {
         theSpeechSwitchStillSilences();
         keysFromOtherProgramsCountUntilSwitchedOff();
         theSavedServerKeepsThePlayersRoute();
+        HardeningTests.run();
         SoundTests.run();
         LinkTests.run();
 

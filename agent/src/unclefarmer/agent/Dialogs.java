@@ -8,7 +8,8 @@ import java.util.List;
 
 /**
  * Reads the client's open dialogs (NPC menus, confirmations) and the target the keys selected.
- * Read-only like {@link Memory}: the bot moves through a dialog with the game's own keys.
+ * Reading is like {@link Memory}'s; what acts is `pick`, `choose`, `detail` and the sales, below: they set
+ * the row, column and option of the open dialog, then call the game's own method for it, as its keys do.
  *
  * Found with javap on 2026-10-04:
  *
@@ -197,8 +198,8 @@ final class Dialogs {
                 Menus.Menu market = model(open.get(open.size() - 1));
                 int[] at = Menus.place(market, Menus.SHARD_MARKET, id, null);
                 Menus.Entry item = market.at(at[0], at[1]);
-                int broker = selectedId(world);
-                if (broker >= 0) return "refused: no Shard Broker is selected";
+                int broker = dialogNpc(open.get(open.size() - 1));
+                if (broker >= 0) return "refused: the open menu is not an NPC's";
                 String failed = Ask.send(shardPacket(broker, id, item.cmd[2], count), "direct shard sell");
                 return failed == null ? "sent " + id + " " + count : failed;
             }
@@ -221,8 +222,8 @@ final class Dialogs {
                 List<Object> open = copy(list(world, W_DIALOGS));
                 if (open.isEmpty()) return "refused: no menu is open";
                 Menus.Menu market = model(open.get(open.size() - 1));
-                int broker = selectedId(world);
-                if (broker >= 0) return "refused: no Shard Broker is selected";
+                int broker = dialogNpc(open.get(open.size() - 1));
+                if (broker >= 0) return "refused: the open menu is not an NPC's";
                 byte[][] packets = new byte[ids.length][];
                 for (int i = 0; i < ids.length; i++) {
                     if (counts[i] <= 0 || counts[i] > 2000) return "error: sharddirect count must be 1-2000";
@@ -314,6 +315,12 @@ final class Dialogs {
         } catch (Menus.Refused r) {
             return false;
         }
+    }
+
+    /** The NPC the open menu belongs to (game.y.a, the id the game's own choice goes back with, game.i.a(Win));
+     *  0 for one of our own windows. Not the selected target: that can be changed after the menu opened. */
+    static int dialogNpc(Object dialog) throws Memory.Unavailable {
+        return intField(dialog, D_NPC);
     }
 
     private static int selectedId() throws Memory.Unavailable {
@@ -611,6 +618,18 @@ final class Dialogs {
     private static volatile Method trans;
     private static volatile boolean transLooked;
 
+    /** For tests: forget the class loader and the lookup, as before the first menu was read. */
+    static void resetTranslation() {
+        loader = null;
+        trans = null;
+        transLooked = false;
+    }
+
+    /** For tests: the class loader the client's own classes are looked for in (a command sets it from the world). */
+    static void useLoader(ClassLoader l) {
+        loader = l;
+    }
+
     /** z.a(): the entry's text with its {0,n} templates filled in; the raw text if that fails. */
     private static String filled(Object z, String raw) {
         try {
@@ -629,28 +648,58 @@ final class Dialogs {
     }
 
     /** game.Trans.b(String): the client's own translation of a Chinese string, or the string. */
-    private static String english(String s) {
+    static String english(String s) {
         if (s == null || s.isEmpty()) return s;
         try {
-            Method m = trans;
-            if (m == null && !transLooked) {
-                transLooked = true;
-                Class<?> c = Class.forName("game.Trans", false, loader);
-                for (Method k : c.getDeclaredMethods()) {
-                    if (k.getName().equals("b") && Modifier.isStatic(k.getModifiers())
-                            && k.getReturnType() == String.class
-                            && k.getParameterTypes().length == 1 && k.getParameterTypes()[0] == String.class) {
-                        k.setAccessible(true);
-                        trans = m = k;
-                    }
-                }
-            }
+            Method m = transMethod();
             if (m == null) return s;
             Object t = m.invoke(null, s);
             return t instanceof String && !((String) t).isEmpty() ? (String) t : s;
         } catch (Throwable t) {
             return s;
         }
+    }
+
+    /**
+     * The client's lookup, found once. Looked for only when the game's class loader is known (the
+     * commands that read a menu set it; a sale or a roster read gets it from the world here): a
+     * first look with no loader found nothing, and the answer "none" stayed for the whole game,
+     * every later menu text left in Chinese and every price read from a text 0.
+     */
+    private static Method transMethod() {
+        if (transLooked) return trans;
+        ClassLoader l = loader;
+        if (l == null) {
+            try {
+                l = Memory.world().getClass().getClassLoader();
+            } catch (Throwable t) {
+                return null;             // no game yet: look again next time
+            }
+            if (l == null) return null;
+            loader = l;
+        }
+        return lookUpTrans(l);
+    }
+
+    private static synchronized Method lookUpTrans(ClassLoader l) {
+        if (transLooked) return trans;
+        Method found = null;
+        try {
+            Class<?> c = Class.forName("game.Trans", false, l);
+            for (Method k : c.getDeclaredMethods()) {
+                if (k.getName().equals("b") && Modifier.isStatic(k.getModifiers())
+                        && k.getReturnType() == String.class
+                        && k.getParameterTypes().length == 1 && k.getParameterTypes()[0] == String.class) {
+                    k.setAccessible(true);
+                    found = k;
+                }
+            }
+        } catch (Throwable t) {
+            // no such class in this game: nothing to translate with
+        }
+        trans = found;                   // before transLooked: a thread that sees it true sees the method
+        transLooked = true;
+        return found;
     }
 
     // ---------------------------------------------------------------- reflection (as in Memory)

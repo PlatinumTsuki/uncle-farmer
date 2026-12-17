@@ -27,6 +27,7 @@ final class Points {
     static volatile double fusion = -1;
     static volatile double pet = -1;      // -1: no pet out
     static volatile long seen;
+    static volatile int id;               // whose they are (a relog changes character)
 
     private static volatile long askedAt;
 
@@ -47,14 +48,15 @@ final class Points {
         raw = r.group(1);
         fusion = Double.parseDouble(r.group(2));
         pet = r.group(3) != null ? Double.parseDouble(r.group(3)) : -1;
+        id = Vitals.ownId();
         seen = now;
         askedAt = 0;
         return true;
     }
 
-    /** ,"points":{...} for `mem self`, or nothing before the first reply. */
-    static void json(StringBuilder sb) {
-        if (seen == 0) return;
+    /** ,"points":{...} for `mem self`, or nothing before the first reply or after a change of character. */
+    static void json(StringBuilder sb, int self) {
+        if (seen == 0 || id != self) return;
         sb.append(",\"points\":{\"raw\":\"").append(Protocol.jsonEscape(raw)).append('"');
         String n = raw.trim();
         if (n.matches("[0-9]+")) sb.append(",\"n\":").append(n);

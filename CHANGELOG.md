@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+**Agent: stricter connections, fewer silent failures (agent version 87, restart the game to load it)**
+
+- The agent no longer lets a program that connects without logging in cost the game a thread and its memory: an unauthenticated connection has 10 seconds and a 256-byte first line, there are at most 64 connections at a time, and a command line over 1 MB ends the connection. A connection refused for a missing thread no longer leaves its socket open.
+- A failed command is logged by its verb and kind of error only, never with the text of a message or a number the player typed.
+- `sounds`, `menus`, `casts`, `wear`, `report` and `said` answer "bad number in" for a number that is none, like the other commands. A reply holding a line break from the game's own text stays one line.
+- The chat queue holds at most 50 lines: a loop that sends faster than the game allows is told "the chat queue is full" instead of queuing lines that leave minutes later.
+- A Shard Broker sale is sent for the NPC whose menu is open, not for whoever is selected. A menu text is translated from the first read once the game is known, even when a sale was the first command.
+- The points, rage and pet shown for a character are no longer those of the character before after a switch; a character sheet that can't be read in full leaves the last good one in place.
+- Left Ctrl let go while a text box opens is let go (it used to stay held until the next key); two connections pressing and releasing the same key can no longer cross.
+- A text box command stops waiting for a frozen game after 8 seconds. A voice recording that does not stop keeps the microphone line: a second one is not opened beside it; the sound files of played voice messages are removed after an hour.
+- The agent writes why it failed when one of its start-up pieces throws, and the next ones still start; a login that fails says so instead of staying "logging in" (and one that was passed by a newer login says nothing of it).
+- `build_agent.py` builds the jar beside the old one and replaces it in one step, and stops when a game has it open.
+
 **The agent: held modifier keys and a game left silent**
 
 - The player's Shift, Ctrl or Alt held when a bot run starts (or resumes after a pause) no longer stays "held" in the game, which turned every key of the bot into a combination; and a refused key guard no longer leaves the run count high.

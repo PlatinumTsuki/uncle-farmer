@@ -1,6 +1,7 @@
 """Build agent/unclefarmer-agent.jar from agent/src.
 
-    python agent/build_agent.py              the jar the game loads (close every game first)
+    python agent/build_agent.py              the jar the game loads (close every game first: on Windows a jar a game has
+                                             open can't be replaced, and the build then stops without touching it)
     python agent/build_agent.py <jar path>   a jar somewhere else (build_exe.py: the release's own)
 
 Needs a JDK 8 or newer: javac is taken from JAVA_HOME, else from PATH. The jar is compiled for
@@ -44,12 +45,23 @@ def main(argv: list[str] | None = None) -> None:
     subprocess.check_call([javac(), "--release", "8", "-encoding", "UTF-8", "-Xlint:all", "-Xlint:-options", "-Werror", "-d", BUILD] + sources)
     manifest = ("Manifest-Version: 1.0\r\nPremain-Class: %s\r\nCan-Redefine-Classes: true\r\n"
                 "Can-Retransform-Classes: true\r\n\r\n" % PREMAIN)
-    with zipfile.ZipFile(jar_path, "w", zipfile.ZIP_DEFLATED) as jar:
-        jar.writestr("META-INF/MANIFEST.MF", manifest)
-        for folder, _d, names in os.walk(BUILD):
-            for n in sorted(names):
-                full = os.path.join(folder, n)
-                jar.write(full, os.path.relpath(full, BUILD).replace(os.sep, "/"))
+    # Written beside the jar and moved over it in one step: a jar the game loads is never half written
+    # (a game that starts, or loads a class, while this runs reads the old jar or the new one whole).
+    part = jar_path + ".part"
+    try:
+        with zipfile.ZipFile(part, "w", zipfile.ZIP_DEFLATED) as jar:
+            jar.writestr("META-INF/MANIFEST.MF", manifest)
+            for folder, _d, names in os.walk(BUILD):
+                for n in sorted(names):
+                    full = os.path.join(folder, n)
+                    jar.write(full, os.path.relpath(full, BUILD).replace(os.sep, "/"))
+        try:
+            os.replace(part, jar_path)
+        except PermissionError:
+            sys.exit("%s is in use (a game has the agent loaded): close every game and build again" % jar_path)
+    finally:
+        if os.path.exists(part):
+            os.remove(part)
     shutil.rmtree(BUILD, ignore_errors=True)
     print("built %s (%d bytes)" % (jar_path, os.path.getsize(jar_path)))
 

@@ -110,63 +110,95 @@ final class Sheet {
         return true;
     }
 
-    /** True when the sheet was ours and has been read. */
+    /**
+     * True when the sheet was ours and has been read. Every number is read first and the fields are
+     * set only once all of them were: a number that doesn't parse (NumberFormatException) leaves
+     * what the last good sheet said, not half of one sheet and half of the other.
+     */
     private static boolean parse(String text, Matcher idm, Matcher lv, Matcher mp) {
         int sheetId = Integer.parseInt(idm.group(1));
         if (sheetId != ownId()) return false;   // someone else's sheet
 
+        int nHp = hp;
+        int nMaxHp = maxHp;
         Matcher hpm = HP.matcher(text);
         if (hpm.find()) {
-            hp = Integer.parseInt(hpm.group(1));
-            maxHp = Integer.parseInt(hpm.group(2));
+            nHp = Integer.parseInt(hpm.group(1));
+            nMaxHp = Integer.parseInt(hpm.group(2));
         }
+        int nLoad = load;
+        int nMaxLoad = maxLoad;
         Matcher ld = LOAD.matcher(text);
         if (ld.find()) {
-            load = Integer.parseInt(ld.group(1));
-            maxLoad = Integer.parseInt(ld.group(2));
+            nLoad = Integer.parseInt(ld.group(1));
+            nMaxLoad = Integer.parseInt(ld.group(2));
         }
+        int nDrop = dropSeconds;
         Matcher dp = DROP.matcher(text);
         if (dp.find()) {
             int h = dp.group(1) == null ? 0 : Integer.parseInt(dp.group(1));
             int mi = dp.group(2) == null ? 0 : Integer.parseInt(dp.group(2));
             int se = dp.group(3) == null ? 0 : Integer.parseInt(dp.group(3));
-            dropSeconds = h * 3600 + mi * 60 + se;
+            nDrop = h * 3600 + mi * 60 + se;
         } else if (text.contains("public area drop")) {
-            dropSeconds = 0;          // the line is there but gives no time: nothing left
+            nDrop = 0;                // the line is there but gives no time: nothing left
         }
         Matcher cb = CONTRIBUTION.matcher(text);
-        contribution = cb.find() ? Long.parseLong(cb.group(1)) : -1;
+        long nContribution = cb.find() ? Long.parseLong(cb.group(1)) : -1;
         Matcher xp = XP_NEEDED.matcher(text);
-        xpNeeded = xp.find() ? Long.parseLong(xp.group(1)) : -1;
+        long nXpNeeded = xp.find() ? Long.parseLong(xp.group(1)) : -1;
         Matcher mr = MERIT.matcher(text);
-        merit = mr.find() ? Long.parseLong(mr.group(1)) : -1;
+        long nMerit = mr.find() ? Long.parseLong(mr.group(1)) : -1;
+        int nExpBonus = 0;
+        boolean nExpPaused = false;
+        int nExpSeconds = -1;
         Matcher eb = EXP_BONUS.matcher(text);
         if (eb.find()) {
-            expBonus = Integer.parseInt(eb.group(1));
-            expPaused = eb.group(2) != null && eb.group(2).startsWith("Paused");
+            nExpBonus = Integer.parseInt(eb.group(1));
+            nExpPaused = eb.group(2) != null && eb.group(2).startsWith("Paused");
             int h = eb.group(3) == null ? 0 : Integer.parseInt(eb.group(3));
             int mi = eb.group(4) == null ? 0 : Integer.parseInt(eb.group(4));
             int se = eb.group(5) == null ? 0 : Integer.parseInt(eb.group(5));
-            expSeconds = h * 3600 + mi * 60 + se;
-        } else {
-            expBonus = 0;
-            expPaused = false;
-            expSeconds = -1;
+            nExpSeconds = h * 3600 + mi * 60 + se;
         }
         Matcher mo = MORALITY.matcher(text);
-        morality = mo.find() ? Long.parseLong(mo.group(1)) : Long.MIN_VALUE;
+        long nMorality = mo.find() ? Long.parseLong(mo.group(1)) : Long.MIN_VALUE;
+        double nFusion = fusion;
         Matcher fp = FUSION.matcher(text);
-        if (fp.find()) fusion = Double.parseDouble(fp.group(1));
+        if (fp.find()) nFusion = Double.parseDouble(fp.group(1));
+        double nVitality = vitality;
         Matcher vt = VITALITY.matcher(text);
-        if (vt.find()) vitality = Double.parseDouble(vt.group(1));
+        if (vt.find()) nVitality = Double.parseDouble(vt.group(1));
+        String nCounterName = counterName;
+        double nCounter = counter;
         Matcher ct = COUNTER.matcher(text);
         if (ct.find()) {
-            counterName = ct.group(1).trim();
-            counter = Double.parseDouble(ct.group(2));
+            nCounterName = ct.group(1).trim();
+            nCounter = Double.parseDouble(ct.group(2));
         }
-        level = Integer.parseInt(lv.group(1));
-        Sheet.mp = Integer.parseInt(mp.group(1));
-        maxMp = Integer.parseInt(mp.group(2));
+        int nLevel = Integer.parseInt(lv.group(1));
+        int nMp = Integer.parseInt(mp.group(1));
+        int nMaxMp = Integer.parseInt(mp.group(2));
+
+        hp = nHp;
+        maxHp = nMaxHp;
+        load = nLoad;
+        maxLoad = nMaxLoad;
+        dropSeconds = nDrop;
+        contribution = nContribution;
+        xpNeeded = nXpNeeded;
+        merit = nMerit;
+        expBonus = nExpBonus;
+        expPaused = nExpPaused;
+        expSeconds = nExpSeconds;
+        morality = nMorality;
+        fusion = nFusion;
+        vitality = nVitality;
+        counterName = nCounterName;
+        counter = nCounter;
+        level = nLevel;
+        Sheet.mp = nMp;
+        maxMp = nMaxMp;
         id = sheetId;
         seen = System.currentTimeMillis();
         return true;

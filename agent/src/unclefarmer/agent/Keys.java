@@ -315,7 +315,9 @@ final class Keys implements Runnable {
 
     static final String ALREADY = " (already held)";
 
-    static String down(String name) {
+    /** Synchronized with send(): the claim on HELD and the press go as one step, so another connection's
+     *  release of the same key can't land between them and leave the game's key up under a held entry. */
+    static synchronized String down(String name) {
         int[] k = KEYS.get(name);
         if (k == null) return "unknown key: " + name;
         // Claimed before it is sent, in one step: two connections pressing the same key at once
@@ -332,7 +334,7 @@ final class Keys implements Runnable {
         return "down " + name;
     }
 
-    static String up(String name) {
+    static synchronized String up(String name) {
         int[] k = KEYS.get(name);
         if (k == null) return "unknown key: " + name;
         HELD.remove(name);
@@ -403,10 +405,21 @@ final class Keys implements Runnable {
             java.util.Set<Object> listens = (java.util.Set<Object>) accepted.get(null);
             Integer key = Integer.valueOf(vk);
             if (listens != null && !listens.contains(key)) return true;   // the game ignores this key
-            if (typing.getInt(null) > 0) return true;     // a text box is open: hook keys do nothing then
             long now = System.currentTimeMillis();
-            if (vk == 160 || vk == 161 || vk == 162 || vk == 164 || vk == 165) {
-                // Shift, Left Ctrl, Alt: only noted as held; the next key reads them
+            if (vk == VK_LCTRL) {
+                // Left Ctrl is followed before the game looks at focus or an open text box (Win.a(III)):
+                // let go while a box opens, it must still come off Win.e, or every key after it is Ctrl+key.
+                // (The game also queues {0, 0} when it goes down, which silences its speech: not ours to do.)
+                if (down) {
+                    if (!held.containsKey(key)) held.put(key, Long.valueOf(now));
+                } else {
+                    held.remove(key);
+                }
+                return true;
+            }
+            if (typing.getInt(null) > 0) return true;     // a text box is open: hook keys do nothing then
+            if (vk == 160 || vk == 161 || vk == 164 || vk == 165) {
+                // Shift and Alt: only noted as held; the next key reads them
                 if (down) {
                     if (!held.containsKey(key)) held.put(key, Long.valueOf(now));
                 } else {

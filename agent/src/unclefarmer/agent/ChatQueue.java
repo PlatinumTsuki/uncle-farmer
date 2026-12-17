@@ -24,6 +24,9 @@ import java.util.concurrent.LinkedBlockingQueue;
 final class ChatQueue {
 
     static final int MOST = 200;
+    /** Lines waiting to go out at most: at the game's gap this is about two minutes of sending. A loop that
+     *  sent faster than the game lets it would otherwise queue lines that left long after it stopped. */
+    static final int LIMIT = 50;
     private static final long GLOBAL_GAP = 3000L;
     private static final long GAP = 2000L;
     private static final long MARGIN = 150L;      // a little more than the game asks, never less
@@ -38,20 +41,32 @@ final class ChatQueue {
 
     private ChatQueue() { }
 
-    /** Queue a text for channel/target, in parts of at most MOST characters. Returns how many parts. */
-    static int add(int channel, int target, String text) {
+    /** Queue a text for channel/target, in parts of at most MOST characters. Returns how many parts,
+     *  or -1 and nothing queued when they would not fit under LIMIT. */
+    static synchronized int add(int channel, int target, String text) {
         List<String> parts = split(text.replace('\r', ' ').replace('\n', ' ').trim());
+        if (QUEUE.size() + parts.size() > LIMIT) return -1;
         for (String p : parts) QUEUE.add(new Object[] {Integer.valueOf(channel), Integer.valueOf(target), p});
         start();
         return parts.size();
     }
 
+    /** The answer for a line the queue turned away. */
+    static final String FULL = "error: the chat queue is full";
+
+    /** Lines waiting now (tests, and the voice sender's check before it queues a whole recording). */
+    static int waiting() {
+        return QUEUE.size();
+    }
+
     /** Queue a voice message (Voice): for Team or Gang, whose sender keeps the same gap as text,
      *  or a private one (channel PrivateChat.PRIVATE, target the player), which keeps the parts of a
      *  long recording in order and apart. */
-    static void addVoice(int channel, int target, String name, byte[] sound) {
+    static synchronized boolean addVoice(int channel, int target, String name, byte[] sound) {
+        if (QUEUE.size() >= LIMIT) return false;
         QUEUE.add(new Object[] {Integer.valueOf(channel), Integer.valueOf(target), name, sound});
         start();
+        return true;
     }
 
     /** Cut at the last space before the limit (or hard, in a word longer than the limit). */

@@ -102,11 +102,32 @@ final class AutomaticLogin {
         }
     }
 
+    /** The login of that turn died of something it did not catch: it is over and says why. One that hung
+     *  and was passed by (a newer login has its turn) says nothing: the status is the newer one's. */
+    private static void failed(int mine, Throwable t) {
+        synchronized (LOCK) {
+            if (turn != mine) return;
+            status = "failed: " + t.getClass().getSimpleName();
+            running = false;
+        }
+    }
+
     /** Starts a login's thread: false when the game has no memory left for one (it would have
      *  counted as running for ever). Under LOCK. */
-    private static boolean launch(Runnable login, String name, int mine) {
+    private static boolean launch(final Runnable login, String name, final int mine) {
         try {
-            Thread worker = new Thread(login, name);
+            Thread worker = new Thread(new Runnable() {
+                @Override public void run() {
+                    try {
+                        login.run();
+                    } catch (Throwable t) {
+                        // What the login itself did not catch (it catches the interruption): without
+                        // this the thread died with the status still "logging in" for whoever asks.
+                        Log.failure("automatic login", t);        // its message may name the account
+                        failed(mine, t);
+                    }
+                }
+            }, name);
             worker.setDaemon(true);
             worker.start();
             return true;
