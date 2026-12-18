@@ -1,3 +1,4 @@
+# pyright: reportUnknownLambdaType=false, reportUnknownArgumentType=false
 """The Character settings and Settings windows, built for real (skipped where wx can't make a window):
 the Triggers tab saves its ten ticks independently and Travel and pets no longer holds any, the
 Updater tab holds every update setting, and every tab scrolls instead of being cut off."""
@@ -198,3 +199,52 @@ def test_potions_tab_places_combat_only_vitals_in_its_own_group(frame: Any) -> N
     finally:
         d.Destroy()
     assert settings.load_profile("Hero")["health_only_in_combat"] is True
+
+
+def _agent_dialog(frame: Any, monkeypatch: pytest.MonkeyPatch, busy: bool,
+                  games: list[int]) -> tuple[Any, dict[str, list[Any]]]:
+    """A Settings window whose Install and Remove run on a stand-in game folder."""
+    from unclefarmer import gameinstall
+    from unclefarmer.gui import setup
+    from unclefarmer.gui.setup import SetupDialog
+    seen: dict[str, list[Any]] = {"installed": [], "removed": [], "closed": [], "told": [], "asked": []}
+    monkeypatch.setattr(gameinstall, "install", lambda folder: seen["installed"].append(folder))
+    monkeypatch.setattr(gameinstall, "uninstall", lambda folder: seen["removed"].append(folder))
+    monkeypatch.setattr(setup.agentfix, "running_pids", lambda *a, **k: games)
+    monkeypatch.setattr(setup.agentfix, "close_then", lambda pids, then: seen["closed"].append(pids))
+    monkeypatch.setattr(setup, "info", lambda parent, text, *a: seen["told"].append(text))
+    monkeypatch.setattr(setup, "error", lambda parent, text, *a: seen["told"].append(text))
+    monkeypatch.setattr(setup, "ask", lambda *a, **k: seen["asked"].append("remove") or True)
+    monkeypatch.setattr(setup, "ask_ok", lambda *a, **k: seen["asked"].append("close") or True)
+    d = SetupDialog(frame, dict(settings.load_app()), lambda: busy)
+    monkeypatch.setattr(d, "refresh", lambda: None)
+    return d, seen
+
+
+def test_remove_is_allowed_while_a_bot_is_going(frame: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    d, seen = _agent_dialog(frame, monkeypatch, True, [])
+    try:
+        d.on_remove(wx.CommandEvent())
+        assert len(seen["removed"]) == 1 and seen["asked"] == ["remove"]
+    finally:
+        d.Destroy()
+
+
+def test_install_while_a_bot_is_going_writes_the_line_but_closes_no_game(frame: Any,
+                                                                         monkeypatch: pytest.MonkeyPatch) -> None:
+    d, seen = _agent_dialog(frame, monkeypatch, True, [4242])
+    try:
+        d.on_install(wx.CommandEvent())
+        assert len(seen["installed"]) == 1 and seen["closed"] == [] and seen["asked"] == []
+        assert len(seen["told"]) == 1 and "no game is closed" in seen["told"][0]
+    finally:
+        d.Destroy()
+
+
+def test_install_with_no_bot_still_offers_to_close_the_games(frame: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    d, seen = _agent_dialog(frame, monkeypatch, False, [4242])
+    try:
+        d.on_install(wx.CommandEvent())
+        assert seen["asked"] == ["close"] and seen["closed"] == [[4242]]
+    finally:
+        d.Destroy()

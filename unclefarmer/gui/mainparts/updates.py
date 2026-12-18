@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import threading
+import time
 import traceback
 from contextlib import AbstractContextManager
 
@@ -12,8 +13,10 @@ from ... import __version__, applog, gameinstall, settings, updater
 from ...i18n import _
 from .. import agentfix
 from ..changelog import ChangelogDialog
-from ..common import ask_ok, error, info, save_file
+from ..common import ask_ok, ask_warning, error, info, save_file
 from .base import FrameParts
+
+BOTS_STOP_WAIT = 60          # seconds the update waits for the stopped bots to end
 
 
 class UpdatesMixin(FrameParts):
@@ -129,9 +132,6 @@ class UpdatesMixin(FrameParts):
             return
         if self.updating:
             return
-        if self.bots_going():
-            error(self, _("Stop every running bot first, then update."))
-            return
         # What can already be known to stop the update is said now, before any game is closed for it.
         # Reading the installation takes a while on a slow disk: not on the window's thread.
         self.updating = True
@@ -156,9 +156,50 @@ class UpdatesMixin(FrameParts):
             updater.log("the update to %s can't run: %s" % (rel["version"], failure), "WARNING")
             error(self, _("The update to {v} can't run: {why}", v=rel["version"], why=failure))
             return
-        if self.bots_going():           # a bot may have been started while the installation was read
-            error(self, _("Stop every running bot first, then update."))
+        if self.bots_going():           # a bot, a chain or a transfer: stopped, after a question, then it goes on
+            self._stop_bots_for_update(rel)
             return
+        self._close_games_then_download(rel)
+
+    def _stop_bots_for_update(self, rel: updater.Release) -> None:
+        """The update closes the games and replaces files under a bot: never silently. The player is asked;
+        on Yes every bot, chain, transfer and waiting run is stopped as Stop every bot does, and the update
+        goes on once they have ended (it gives up after a minute and says so)."""
+        if not ask_warning(self, _("A bot, a character chain or a transfer is going (or a run is waiting to carry "
+                                   "on). The update has to stop it first.\n\nStop everything and update?"),
+                           _("Update")):
+            updater.log("update to %s: the player kept the bots going" % rel["version"])
+            return
+        if not self.bots_going():       # everything ended while the question was open
+            self._close_games_then_download(rel)
+            return
+        self.updating = True            # no second update starts while this one waits
+        updater.log("update to %s: stopping every bot first" % rel["version"])
+        try:
+            self.stop_all()
+        except Exception:
+            updater.log(traceback.format_exc(), "ERROR")
+            self.updating = False
+            error(self, _("Couldn't stop the bots, so the update didn't start. Stop them, then update."))
+            return
+        self._wait_bots_stopped(rel, time.monotonic() + BOTS_STOP_WAIT)
+
+    def _wait_bots_stopped(self, rel: updater.Release, deadline: float) -> None:
+        if self.destroyed:
+            return
+        if not self.bots_going():
+            self.updating = False
+            self._close_games_then_download(rel)
+            return
+        if time.monotonic() >= deadline:
+            self.updating = False
+            updater.log("update to %s: the bots did not stop in %d seconds" % (rel["version"], BOTS_STOP_WAIT), "WARNING")
+            error(self, _("The bots didn't stop within {s} seconds, so the update didn't start. Stop them, then "
+                          "update.", s=BOTS_STOP_WAIT))
+            return
+        wx.CallLater(500, self._wait_bots_stopped, rel, deadline)
+
+    def _close_games_then_download(self, rel: updater.Release) -> None:
         games = agentfix.running_pids()
         if games:
             # An open game holds the agent file, which the update replaces: the games close first.

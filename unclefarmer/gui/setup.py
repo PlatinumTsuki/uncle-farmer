@@ -25,7 +25,7 @@ class SetupDialog(Dialog):
                  bots_running: Callable[[], bool] = lambda: False) -> None:
         super().__init__(parent, title=_("Settings"), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.s = app_settings
-        self.bots_running = bots_running        # asked when Install or Remove is pressed: runs start and end meanwhile
+        self.bots_running = bots_running        # asked when Install would close the games: runs start and end meanwhile
         self.installed_folder = ""              # the folder Install put the agent in: Cancel doesn't undo that
         root = wx.BoxSizer(wx.VERTICAL)
         nb = tabs(self)
@@ -228,17 +228,7 @@ class SetupDialog(Dialog):
         elif not quiet:
             info(self, _("Mist World isn't running. Start it, or use Browse."))
 
-    def agent_busy(self) -> bool:
-        """Install and Remove change the game's settings at once (Cancel doesn't undo them), and a game
-        closes under a running bot: they wait until every bot has stopped, as the reinstall at start does."""
-        if not self.bots_running():
-            return False
-        error(self, _("A bot is running. Stop every running bot, then use Install or Remove."))
-        return True
-
     def on_install(self, _evt: wx.Event) -> None:
-        if self.agent_busy():
-            return
         folder = self.folder.GetValue().strip()
         try:
             gameinstall.install(folder)
@@ -251,6 +241,10 @@ class SetupDialog(Dialog):
         games = agentfix.running_pids(folder)      # the games of this folder: another copy of the game keeps running
         if not games:
             info(self, _("Installed. Start Mist World: it loads the agent as it starts."))
+            return
+        if self.bots_running():     # asked now: runs start and end while the dialog is open
+            info(self, _("Installed. The open games load the agent only when they start again, and a bot is "
+                         "running, so no game is closed. Stop the bot, then close and start Mist World yourself."))
             return
         if ask_ok(self, _("Installed. The open games load the agent only when they start again.\n\nPress OK to "
                           "close Mist World ({n} open) now, then start Mist World again. A game that can't be "
@@ -268,8 +262,6 @@ class SetupDialog(Dialog):
             info(self, _("The games are closed. Start Mist World again: it loads the agent as it starts."))
 
     def on_remove(self, _evt: wx.Event) -> None:
-        if self.agent_busy():
-            return
         if not ask(self, _("Remove the agent from the game? The bot won't work until you install it again.")):
             return
         folder = self.folder.GetValue().strip()
