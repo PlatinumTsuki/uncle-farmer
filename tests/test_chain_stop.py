@@ -162,24 +162,24 @@ def told(monkeypatch: pytest.MonkeyPatch, update_inline: None) -> list[str]:
     return shown
 
 
-BUSY = {
-    "a run": {"runs": {7: object()}},
-    "a chain between two runs": {"chain_state": chain.State(7, [], "stay")},
-    "a transfer between its halves": {"transfer_job": object()},
-    "a lost run waiting to carry on": {"carry_queue": [object()]},
+BUSY = {     # made afresh for each test: stop_all clears what the window holds
+    "a run": lambda: {"runs": {7: object()}},
+    "a chain between two runs": lambda: {"chain_state": chain.State(7, [], "stay")},
+    "a transfer between its halves": lambda: {"transfer_job": object()},
+    "a lost run waiting to carry on": lambda: {"carry_queue": [object()]},
 }
 
 
 @pytest.mark.parametrize("busy", list(BUSY))
 def test_the_agent_is_not_reinstalled_while_any_bot_is_going(told: list[str], busy: str) -> None:
-    Window(**BUSY[busy]).reinstall_agent("C:/Games/Mist World", "an old agent")
+    Window(**BUSY[busy]()).reinstall_agent("C:/Games/Mist World", "an old agent")
     assert len(told) == 1 and "Stop every running bot" in told[0]
 
 
 @pytest.mark.parametrize("busy", list(BUSY))
 def test_an_update_while_any_bot_is_going_asks_then_stops_it_and_goes_on(told: list[str], busy: str) -> None:
     from test_built_copy import REL
-    w = Window(**BUSY[busy])
+    w = Window(**BUSY[busy]())
     w.install_update(REL)
     assert told == ["update question"] and w.stops == 1 and w.downloads == [REL] and not w.updating
 
@@ -189,7 +189,7 @@ def test_refusing_the_question_leaves_everything_going(told: list[str], busy: st
                                                        monkeypatch: pytest.MonkeyPatch) -> None:
     from test_built_copy import REL
     monkeypatch.setattr(updates, "ask_warning", lambda *a, **k: told.append("update question") or False)
-    w = Window(**BUSY[busy])
+    w = Window(**BUSY[busy]())
     w.install_update(REL)
     assert told == ["update question"] and w.stops == 0 and w.downloads == [] and w.bots_going() and not w.updating
 

@@ -117,6 +117,14 @@ def with_fish_in_the_scan() -> None:
     settings.save_profile(WHO, p)
 
 
+def sell_the_carp() -> None:
+    """The player lists the other fish under Sell: an item with no choice is shown in Keep, and Keep is
+    never sold to a collection buyer."""
+    p = settings.load_profile(WHO)
+    p["bag_rules"] = dict(p.get("bag_rules") or {}, **{"grass carp": {"action": "sell", "keep": 0}})
+    settings.save_profile(WHO, p)
+
+
 def move(d: Any, item: str, source: str, to: str) -> None:
     """Select the item in one of the Other items lists and move it, as the context menu does."""
     lists = d.item_lists
@@ -154,8 +162,9 @@ def test_a_collection_sale_leaves_what_the_player_put_in_keep(
     monkeypatch.setattr(g, "read_skill", fishing)
     with_fish_in_the_scan()
     choose_keep(frame, monkeypatch, "Milkfish")
+    sell_the_carp()
     game = sell_the_fish(monkeypatch, clock, {"Milkfish": 4, "Grass carp": 7}, how)
-    assert game.bag == {"Milkfish": 4, "Grass carp": 0}      # the other fish is sold as before
+    assert game.bag == {"Milkfish": 4, "Grass carp": 0}      # the other fish, listed under Sell, is sold as before
 
 
 def test_a_keep_rule_already_in_the_file_survives_a_save(frame: Any, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -201,6 +210,7 @@ def test_an_item_added_by_name_stays_in_keep(frame: Any, monkeypatch: pytest.Mon
         assert "milkfish" in [n.lower() for n in d.item_lists.members("keep")]
     finally:
         d.Destroy()
+    sell_the_carp()
     game = sell_the_fish(monkeypatch, clock, {"Milkfish": 4, "Grass carp": 7})
     assert game.bag == {"Milkfish": 4, "Grass carp": 0}
 
@@ -218,9 +228,9 @@ def test_a_copied_keep_list_is_saved(frame: Any, monkeypatch: pytest.MonkeyPatch
 
 
 # ---------------------------------------------------------------- what must not change
-def test_saving_without_choosing_protects_nothing(frame: Any, monkeypatch: pytest.MonkeyPatch,
-                                                  clock: Clock) -> None:
-    """Items only shown in Keep because they were never sorted get no rule: a sale still takes them."""
+def test_saving_without_choosing_still_protects_what_is_shown_in_keep(
+        frame: Any, monkeypatch: pytest.MonkeyPatch, clock: Clock) -> None:
+    """Items only shown in Keep because they were never sorted get no rule, yet a collection sale leaves them."""
     with_fish_in_the_scan()
     d = open_window(frame, monkeypatch)
     try:
@@ -229,7 +239,7 @@ def test_saving_without_choosing_protects_nothing(frame: Any, monkeypatch: pytes
         d.Destroy()
     assert settings.load_profile(WHO)["bag_rules"] == {}
     game = sell_the_fish(monkeypatch, clock, {"Milkfish": 4, "Grass carp": 7})
-    assert game.bag == {"Milkfish": 0, "Grass carp": 0}
+    assert game.bag == {"Milkfish": 4, "Grass carp": 7}
 
 
 def test_sell_and_the_number_left_still_work(frame: Any, monkeypatch: pytest.MonkeyPatch, clock: Clock) -> None:
@@ -244,6 +254,7 @@ def test_sell_and_the_number_left_still_work(frame: Any, monkeypatch: pytest.Mon
     finally:
         d.Destroy()
     assert settings.load_profile(WHO)["bag_rules"] == {"milkfish": {"action": "sell", "keep": 3}}
+    sell_the_carp()
     game = sell_the_fish(monkeypatch, clock, {"Milkfish": 4, "Grass carp": 7})
     assert game.bag == {"Milkfish": 3, "Grass carp": 0}
 
@@ -341,6 +352,7 @@ def test_a_number_left_over_from_another_list_does_no_harm(frame: Any, monkeypat
     finally:
         d.Destroy()
     assert rules()["milkfish"]["action"] == "keep"
+    sell_the_carp()
     game = sell_the_fish(monkeypatch, clock, {"Milkfish": 9, "Grass carp": 7})
     assert game.bag == {"Milkfish": 9, "Grass carp": 0}
 
@@ -354,6 +366,7 @@ def test_a_name_typed_in_another_case(frame: Any, monkeypatch: pytest.MonkeyPatc
         save(d)
     finally:
         d.Destroy()
+    sell_the_carp()
     game = sell_the_fish(monkeypatch, clock, {"Milkfish": 4, "Grass carp": 7})
     assert game.bag == {"Milkfish": 4, "Grass carp": 0}
 
@@ -430,6 +443,7 @@ def test_replacing_the_keep_list_never_takes_a_protection_away(frame: Any, monke
 def test_a_character_without_choices_takes_nothing_from_another(frame: Any, monkeypatch: pytest.MonkeyPatch,
                                                                 clock: Clock) -> None:
     put_rules({"milkfish": {"action": "keep", "keep": 0}}, "Bob")
+    put_rules({"milkfish": {"action": "sell", "keep": 0}, "grass carp": {"action": "sell", "keep": 0}})
     game = sell_the_fish(monkeypatch, clock, {"Milkfish": 4, "Grass carp": 7})
     assert game.bag == {"Milkfish": 0, "Grass carp": 0}
 
@@ -442,7 +456,7 @@ def test_the_buyer_takes_nothing_when_all_is_kept(monkeypatch: pytest.MonkeyPatc
 
 def test_a_refused_sale_never_reaches_a_kept_item(monkeypatch: pytest.MonkeyPatch, clock: Clock) -> None:
     """The game takes none of the other fish: the sale stops there; the kept one was never asked for."""
-    put_rules({"milkfish": {"action": "keep", "keep": 0}})
+    put_rules({"milkfish": {"action": "keep", "keep": 0}, "grass carp": {"action": "sell", "keep": 0}})
     asked: list[str] = []
     game = sell_the_fish(monkeypatch, clock, {"Milkfish": 4, "Grass carp": 7}, refused=asked)
     assert game.bag == {"Milkfish": 4, "Grass carp": 7}

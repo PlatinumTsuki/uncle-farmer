@@ -1873,7 +1873,8 @@ def test_a_purchase_with_no_bag_before_it_counts_nothing(monkeypatch: pytest.Mon
 
 
 def test_a_collection_sale_does_not_count_the_arnebia_won_on_the_way(monkeypatch: pytest.MonkeyPatch) -> None:
-    held = TownBot(bag=[{"name": "Milkfish", "count": 4}, {"name": "Arnebia", "count": 0}])
+    held = TownBot(bag=[{"name": "Milkfish", "count": 4}, {"name": "Arnebia", "count": 0}],
+                    profile={"bag_rules": {"milkfish": {"action": "sell", "keep": 0}}})
     held._dialog = {"ok": True, "open": 1, "top": menu(opt("4 Milkfish; Unit price 100 arnebia"))}
     monkeypatch.setattr(knowledge, "service_npcs", stand_in(knowledge.service_npcs, lambda role: [(1, "Buyer", 0, 0)]))
 

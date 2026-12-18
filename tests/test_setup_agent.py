@@ -1,6 +1,6 @@
 # pyright: reportPrivateUsage=false, reportAttributeAccessIssue=false, reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false, reportUnknownLambdaType=false
-"""Settings, Install and Remove of the agent: they change the game's settings at once, so they wait
-until no bot is running (the reinstall at start does the same), and Remove says it is done."""
+"""Settings, Install and Remove of the agent: Remove is always allowed and says it is done; Install writes the
+line during a bot too, and only refuses to close the games while a bot runs (the player closes them)."""
 
 from __future__ import annotations
 
@@ -69,27 +69,34 @@ def press(monkeypatch: pytest.MonkeyPatch, button: str) -> None:
     monkeypatch.setattr(setup.SetupDialog, "ShowModal", show)
 
 
-@pytest.mark.parametrize("button, done", [("on_install", "installed"), ("on_remove", "removed")])
-def test_install_and_remove_wait_for_the_running_bots(top: Any, calls: Calls, monkeypatch: pytest.MonkeyPatch,
-                                                      button: str, done: str) -> None:
-    frame = settings_window(top, runs={7: object()})
+BUSY = [{"runs": {7: object()}}, {"chain_state": object()}, {"transfer_job": object()},
+        {"carry_queue": [("Hero", {}, ("plan", "Mermaid"), 0.0)]}, {"carry_closing": {"Hero"}}]
+
+
+@pytest.mark.parametrize("busy", BUSY, ids=["a run", "a chain", "a transfer", "a queued run", "a closing run"])
+def test_remove_is_always_allowed_during_a_bot(top: Any, calls: Calls, monkeypatch: pytest.MonkeyPatch,
+                                               busy: dict[str, Any]) -> None:
+    frame = settings_window(top, **busy)
     try:
-        press(monkeypatch, button)
+        press(monkeypatch, "on_remove")
         frame.open_setup()
-        assert getattr(calls, done) == []
-        assert len(calls.errors) == 1 and "Stop every running bot" in calls.errors[0]
+        assert calls.removed == ["C:/Games/Mist World"] and calls.errors == []
     finally:
         frame.Destroy()
 
 
-@pytest.mark.parametrize("busy", ["chain_state", "transfer_job"])
-def test_a_chain_or_transfer_between_two_runs_counts_as_running(top: Any, calls: Calls,
-                                                                monkeypatch: pytest.MonkeyPatch, busy: str) -> None:
-    frame = settings_window(top, **{busy: object()})
+@pytest.mark.parametrize("busy", BUSY, ids=["a run", "a chain", "a transfer", "a queued run", "a closing run"])
+def test_install_during_a_bot_writes_the_line_but_closes_no_game(top: Any, calls: Calls,
+                                                                 monkeypatch: pytest.MonkeyPatch,
+                                                                 busy: dict[str, Any]) -> None:
+    monkeypatch.setattr(setup.agentfix, "running_pids", lambda folder=None: [3])
+    monkeypatch.setattr(setup, "ask_ok", lambda *a, **k: pytest.fail("a game was offered to be closed under a bot"))
+    frame = settings_window(top, **busy)
     try:
-        press(monkeypatch, "on_remove")
+        press(monkeypatch, "on_install")
         frame.open_setup()
-        assert calls.removed == [] and len(calls.errors) == 1
+        assert calls.installed == ["C:/Games/Mist World"] and calls.errors == []
+        assert len(calls.infos) == 1 and "no game is closed" in calls.infos[0]
     finally:
         frame.Destroy()
 
@@ -110,7 +117,9 @@ def test_install_and_remove_work_when_nothing_runs(top: Any, calls: Calls, monke
 
 def test_a_run_that_starts_while_the_window_is_open_is_seen(top: Any, calls: Calls,
                                                             monkeypatch: pytest.MonkeyPatch) -> None:
-    """The check is made when the button is pressed, not when the window opened."""
+    """Whether a bot runs is asked when Install would close the games, not when the window opened."""
+    monkeypatch.setattr(setup.agentfix, "running_pids", lambda folder=None: [3])
+    monkeypatch.setattr(setup, "ask_ok", lambda *a, **k: pytest.fail("a game was offered to be closed under a bot"))
     frame = settings_window(top)
     try:
         def show(self: setup.SetupDialog) -> int:
@@ -119,7 +128,8 @@ def test_a_run_that_starts_while_the_window_is_open_is_seen(top: Any, calls: Cal
             return wx.ID_CANCEL
         monkeypatch.setattr(setup.SetupDialog, "ShowModal", show)
         frame.open_setup()
-        assert calls.installed == [] and len(calls.errors) == 1
+        assert calls.installed == ["C:/Games/Mist World"] and calls.errors == []
+        assert len(calls.infos) == 1 and "no game is closed" in calls.infos[0]
     finally:
         frame.Destroy()
 
