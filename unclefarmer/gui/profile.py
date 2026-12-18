@@ -68,11 +68,7 @@ REQUIRED = {"move.up", "move.down", "move.left", "move.right", "target.west", "t
             "use_key", "category_key"}
 # The bot presses these without checking that they are set, and a value saved empty replaces the default:
 # it would send a key line with no key and stop. So Change key never offers "none" for them.
-ALWAYS_PRESSED = {"discard_key", "enter_key", "esc_key", "action_menu_key", "teleport_key"}
-
-
-# Keys the bot presses whenever it needs them (a dialog, a discard, the action menu, the teleport): never empty.
-ALWAYS_PRESSED = settings.ALWAYS_PRESSED_KEYS
+ALWAYS_PRESSED = set(settings.ALWAYS_PRESSED_KEYS)
 
 
 class PotionTiming(TypedDict):
