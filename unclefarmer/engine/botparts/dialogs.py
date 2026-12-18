@@ -21,7 +21,8 @@ from .parts import as_bot, Parts
 
 CLOSE_PRESSES = 6     # presses of the close key close_dialogs gives an open window
 MENU_WAIT = 1.0       # seconds a menu is given before a choice, with the profile's menu_keys_retry
-MENU_RESPONSE_WAIT = 3.0
+MENU_RESPONSE_WAIT = 0.4
+MENU_PLACEHOLDER_WAIT = 3.0
 MENU_CURSOR_WAIT = 0.75
 MENU_STATE_POLL = 0.025
 MENU_REREADS = 2      # times choose reads a menu again after the agent said it changed since the reading
@@ -255,7 +256,7 @@ class DialogsMixin(Parts):
 
     def _entry_in_menu(self, pattern: str, row: str | None) -> tuple[dict[str, Any], dict[str, Any], tuple[int, int] | None] | None:
         """The open dialog, its top menu and where the entry is in it (None for "not in it"), waiting
-        up to MENU_RESPONSE_WAIT for it to fill: a menu opened a moment ago may still be empty or
+        briefly for it to fill: a menu opened a moment ago may still be empty or
         partly there. None when there is nothing to choose in: a text box is open, no menu is open, or
         another menu took the place of the one being waited on."""
         input_state = self.a.json("input")
@@ -268,7 +269,8 @@ class DialogsMixin(Parts):
             self.log(_("no menu is open, nothing to choose"))
             return None
         instance = top.get("instance")
-        end = self.clock.time() + MENU_RESPONSE_WAIT
+        wait = MENU_RESPONSE_WAIT if menus.has_entries(top) else MENU_PLACEHOLDER_WAIT
+        end = self.clock.time() + wait
         while True:
             where = self.find_entry(top, pattern) if row is None else self.find_in_row(top, row, pattern)
             remaining = end - self.clock.time()

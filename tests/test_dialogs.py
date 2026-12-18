@@ -247,19 +247,25 @@ def test_choice_waits_for_the_next_menu_across_latency(
             assert b.keys == ["enter"]
         else:
             took = chose_directly(b, monkeypatch)
-        assert latency <= took < latency + 0.051
-        assert b.dialog() == confirm
+        if latency > 0.4:
+            assert took == pytest.approx(0.4)
+            # A caller that requires the next menu can still wait for a slower reply.
+            assert b.wait_menu_change(first, seconds=1.0, depth=2) == confirm
+        else:
+            assert took + 1e-9 >= latency
+            assert took < latency + 0.051
+            assert b.dialog() == confirm
 
 
 def test_a_direct_choice_that_only_closes_keeps_the_full_pause(monkeypatch: pytest.MonkeyPatch) -> None:
     b = TimelineBot({"sig": 1, **menu([entry("Alpha")])}, [(0.0, {"ok": True, "open": 0, "top": None})])
-    assert chose_directly(b, monkeypatch) >= 0.4
+    assert chose_directly(b, monkeypatch) == pytest.approx(0.4)
 
 
 def test_the_menu_underneath_is_not_taken_for_the_answer(monkeypatch: pytest.MonkeyPatch) -> None:
     parent = {"ok": True, "open": 1, "top": {"sig": 7, **menu([entry("Parent")])}}
     b = TimelineBot({"sig": 1, **menu([entry("Alpha")])}, [(0.0, parent)], open_before=2)
-    assert chose_directly(b, monkeypatch) >= 0.4
+    assert chose_directly(b, monkeypatch) == pytest.approx(0.4)
 
 
 def test_a_menu_replaced_in_place_ends_the_wait(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -285,18 +291,17 @@ def test_open_input_prevents_choice() -> None:
 def test_identical_content_can_come_from_a_new_menu_instance(monkeypatch: pytest.MonkeyPatch) -> None:
     top = {"instance": 10, "sig": 1, **menu([entry("Alpha")])}
     next_menu = {"ok": True, "open": 1, "top": dict(top, instance=11)}
-    b = TimelineBot(top, [(0.489, next_menu)])
-    assert 0.489 <= chose_directly(b, monkeypatch) < 0.54
+    b = TimelineBot(top, [(0.18, next_menu)])
+    assert 0.18 <= chose_directly(b, monkeypatch) < 0.23
     assert b.dialog() == next_menu
 
 
-def test_row_update_in_original_instance_is_not_a_successor(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_row_update_in_original_instance_ends_the_wait(monkeypatch: pytest.MonkeyPatch) -> None:
     top = {"instance": 10, "sig": 1, **menu([entry("Alpha")])}
-    updated = {"instance": 10, "sig": 2, **menu([entry("Alpha")], [entry("Another item")])}
-    confirm = {"ok": True, "open": 1, "top": {"instance": 11, **menu([entry("Confirm")])}}
-    b = TimelineBot(top, [(0.016, {"ok": True, "open": 1, "top": updated}), (0.489, confirm)])
-    assert 0.489 <= chose_directly(b, monkeypatch) < 0.54
-    assert b.dialog() == confirm
+    updated = {"ok": True, "open": 1, "top": {"instance": 10, "sig": 2, **menu([entry("Another item")])}}
+    b = TimelineBot(top, [(0.016, updated)])
+    assert 0.016 <= chose_directly(b, monkeypatch) < 0.067
+    assert b.dialog() == updated
 
 
 def test_choose_waits_for_rows_in_an_open_placeholder() -> None:
@@ -311,7 +316,7 @@ def test_choose_waits_for_rows_in_an_open_placeholder() -> None:
 def test_choose_waits_for_the_requested_row_in_a_partially_populated_menu() -> None:
     opening = {"ok": True, "open": 1, "top": {"instance": 1, **menu([entry("Loading")])}}
     ready: dict[str, Any] = {"ok": True, "open": 1, "top": {"instance": 1, **menu([entry("Alpha")])}}
-    b = TimelineBot(ready["top"], [(0.0, opening), (0.978, ready)])
+    b = TimelineBot(ready["top"], [(0.0, opening), (0.25, ready)])
     b.chosen_at = b.test_clock.now
     assert b.choose(r"^Alpha$", keys=True) is not None
     assert b.keys == ["enter"] and b.closed == 0

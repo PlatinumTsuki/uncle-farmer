@@ -450,7 +450,7 @@ def test_the_wrong_shard_s_buy_and_sell_menu_is_never_answered() -> None:
 
 @pytest.mark.parametrize("delay", [0.016, 0.489])
 @pytest.mark.parametrize("cached", [False, True])
-def test_indexed_pick_waits_for_the_delayed_input(
+def test_indexed_pick_and_quantity_wait_accept_delayed_input(
     monkeypatch: pytest.MonkeyPatch, delay: float, cached: bool,
 ) -> None:
     game = PretendShop("shop", {})
@@ -476,8 +476,9 @@ def test_indexed_pick_waits_for_the_delayed_input(
     monkeypatch.setattr(b, "sleep", sleep)
     started = b.clock.time()
     assert menus.pick(bot, menus.POTION_SHOP, name="Small Red Potion") is not None
+    assert b.clock.time() - started == pytest.approx(0.4)
+    assert town.wait_input(bot)
     assert game.screen == "input"
-    assert delay <= b.clock.time() - started < delay + 0.051
     assert game.picks == ["potion_shop 23385"]
 
 

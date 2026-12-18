@@ -70,13 +70,11 @@ def same_step(before: dict[str, Any], after: dict[str, Any]) -> bool:
 
 
 def successor(before: dict[str, Any], top: dict[str, Any], depth: int, previous_depth: int) -> bool:
-    """A populated replacement or child. Editing rows in the original dialog is not a replacement."""
+    """A populated child, replacement, or in-place update of the previous menu."""
     if depth < previous_depth or not has_entries(top):
         return False
     if depth > previous_depth:
         return True
-    if before.get("instance") is not None and top.get("instance") is not None:
-        return top["instance"] != before["instance"]
     return not same_menu(before, top)
 
 
@@ -292,11 +290,10 @@ def _pick_by_id(b: Bot, layout: str, item_id: int, action: str | None, wait: flo
     end = clock_for(b).time() + wait
     cmd = "pick %s %d" % (layout, item_id) + (" " + action if action else "")
     while True:
-        before = b.dialog() if settle else None
         answer = b.a.send(cmd)
         if answer.startswith("picked "):
-            if before is not None:
-                b.wait_menu_change(before.get("top"), depth=max(1, int(before.get("open") or 0)), accept_input=True)
+            if settle:
+                b.sleep(0.4)
             return answer
         _require_safe_refusal(answer)
         if not answer.startswith(WAITING) or clock_for(b).time() >= end:

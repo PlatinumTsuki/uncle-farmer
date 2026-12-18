@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 
 from conftest import as_bot, returning, stand_in
-from test_town import TownBot
+from test_town import TownBot, menu, opt
 from unclefarmer import knowledge
 from unclefarmer.engine import crafting, town
 
@@ -76,6 +76,31 @@ def prepare(monkeypatch: pytest.MonkeyPatch, b: StorageBot) -> None:
     monkeypatch.setattr(town, "open_section", b.open_storage)
     monkeypatch.setattr(town, "type_number", b.number)
     monkeypatch.setattr(town, "buy", b.buy)
+
+
+def test_restock_withdraws_when_the_storage_menu_updates_in_place(monkeypatch: pytest.MonkeyPatch) -> None:
+    b = StorageBot((5, 0))
+    choose_item = b.choose
+
+    def visit_storehouse(*_args: Any, **_kwargs: Any) -> str:
+        b._dialog = {"open": 1, "top": dict(menu(opt("Item storage")), instance=15, sig=1)}
+        return "Storehouse"
+
+    def choose(pattern: str) -> dict[str, Any] | None:
+        if pattern == r"^\s*item storage":
+            entry = TownBot.choose(b, pattern)
+            b.open_storage()
+            b._dialog["top"].update(instance=15, sig=2)
+            return entry
+        return choose_item(pattern)
+
+    monkeypatch.setattr(town, "visit", visit_storehouse)
+    monkeypatch.setattr(b, "choose", choose)
+    monkeypatch.setattr(town, "type_number", b.number)
+    monkeypatch.setattr(town, "buy", b.buy)
+
+    assert town._fill(as_bot(b), {"item": ITEM, "source": "both"}, 5) == 5
+    assert (b.selected, b.storage, b.purchases) == ([0], [0, 0], [])
 
 
 @pytest.mark.parametrize("restricted_first", [False, True])
