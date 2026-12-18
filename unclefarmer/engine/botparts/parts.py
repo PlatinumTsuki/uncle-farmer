@@ -221,6 +221,7 @@ class Parts:
     farm_filter: FarmFilter | None
     spot_no_go: list[tuple[float, float, float]]
     walk_only: bool
+    team_at_end: bool
     walk_left: float | None     # steps still to walk on this map, on a trip (beasts.RIDE_MIN)
     walk_target: tuple[int, tuple[int, int]] | None
     skillbook: "SkillBook | None"

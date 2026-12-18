@@ -43,6 +43,10 @@ AGENT_SLOTS = 46    # from here `slot <n>` presses an attack key through the gam
 AGENT_SERVER = 58   # from here `server` identifies the live S1/S2 route without a game packet
 AGENT_LOGIN = 69    # from here automatic login also selects the profile's saved server
 AGENT_RECONNECT = 70 # from here `reconnect <id>` logs a dropped game back in with its saved account
+# The runs that end with the Team tab's end gestures (hand the team over, stay in town): the ones that
+# farm, and the one tool that fights for real, Dungeons. Not a job of walking, nor an errand, a trigger
+# list or any other tool, nor a script with no farm line.
+TEAM_AT_END_TOOLS = ("dungeon",)
 LOGIN_MOST = 120.0   # seconds one login back may take: the agent's own steps end within about 60
 
 def _write_log(line: str) -> None:
@@ -763,6 +767,7 @@ class Run(threading.Thread):
                 bot.log(_("the day's chores first"))
                 with stats.doing(bot, "chores"):
                     chores.run(bot, cfg)
+        bot.team_at_end = self._team_at_end(script)
         self._keep_place()
         script.run()
         if self.walk:
@@ -824,6 +829,15 @@ class Run(threading.Thread):
             return False
         self.failed = self.game_lost = True
         return True
+
+    def _team_at_end(self, script: Runner) -> bool:
+        """Does this run end with the Team tab's end gestures? (TEAM_AT_END_TOOLS above.)"""
+        if self.walk:
+            return False
+        kind = getattr(self, "kind", "")
+        if kind == "tool":
+            return self.text.strip() in TEAM_AT_END_TOOLS
+        return kind not in ("errand", "trigger") and triggers.farms(script.main, script.subs)
 
     @staticmethod
     def _level_first(bot: Bot, main: list[Any], public: bool = True) -> None:

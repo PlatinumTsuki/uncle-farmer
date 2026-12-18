@@ -152,7 +152,8 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         self.chest_hunting = False        # a chest hunt's walk: a trip's mount, but the farm map's boss stop and flight
         self.readying_dungeon = False     # at a dungeon's door: long buffs go up (combat.buffs_between_fights)
         self.on_farm_run = False          # this run is a farming one (travel checks restocking on the way)
-        self.farmed = False               # it got to its farming map: the after-stop actions may run
+        self.team_at_end = False          # the run ends with the Team tab's gestures (runner.TEAM_AT_END_TOOLS)
+        self.farmed = False             # it got to its farming map: the after-stop actions may run
         self.crossing_poison = False      # walking through Polson Wetland's poison right now
         self.warned_poison = False        # said once that crossing it needs the talent
         self.ways_out = {}                # {map we couldn't plan out of: (where its way out led, cell)}
