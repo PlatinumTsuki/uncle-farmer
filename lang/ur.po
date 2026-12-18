@@ -963,12 +963,17 @@ msgstr "24 ghante (16:05)"
 msgid "; these keys hold a skill that is also on another key: {keys}"
 msgstr "; in keys par wohi skill hai jo doosri key par bhi hai: {keys}"
 
-msgid "A bot is running. Stop every running bot, then use Install or Remove."
-msgstr ""
-"Ek bot chal raha hai. Pehle har chalta hua bot band karein, phir Install ya Hataayein istemal karein."
-
 msgid "A bot is running. Stop it and quit?"
 msgstr "Ek bot chal raha hai. Rok kar bahar niklein?"
+
+msgid ""
+"A bot, a character chain or a transfer is going (or a run is waiting to carry on). The update has to stop it first.\n"
+"\n"
+"Stop everything and update?"
+msgstr ""
+"Ek bot, character chain ya transfer chal raha hai (ya ek run carry on ke liye intezar mein hai). Update ko pehle isay rokna hoga.\n"
+"\n"
+"Sab kuch rok kar update karein?"
 
 msgid "A character chain is already going."
 msgstr "Kirdaaron ki ek chain pehle se chal rahi hai."
@@ -2034,6 +2039,11 @@ msgstr "Computer band nahi kar saka: {err}"
 
 msgid "Couldn't start the game: {err}"
 msgstr "Game shuru nahi kar saka: {err}"
+
+msgid ""
+"Couldn't stop the bots, so the update didn't start. Stop them, then update."
+msgstr ""
+"Bots ko rok nahi saka, is liye update shuru nahi hua. Unhein rokein, phir update karein."
 
 msgid "Couldn't work out a route: {err}"
 msgstr "Raasta nahi nikal saka: {err}"
@@ -3122,6 +3132,11 @@ msgstr ""
 msgid "Installed. Start Mist World: it loads the agent as it starts."
 msgstr ""
 "Install ho gaya. Mist World chalayein: woh shuru hote hi agent load karti hai."
+
+msgid ""
+"Installed. The open games load the agent only when they start again, and a bot is running, so no game is closed. Stop the bot, then close and start Mist World yourself."
+msgstr ""
+"Install ho gaya. Khule games agent ko sirf dobara shuru hone par load karte hain, aur ek bot chal raha hai, is liye koi game band nahi kiya gaya. Bot ko rokein, phir Mist World ko khud band karke dobara shuru karein."
 
 msgid ""
 "Installed. The open games load the agent only when they start again.\n"
@@ -4652,8 +4667,10 @@ msgstr ""
 msgid "Replace the saved plan {name}? Nothing changes until you choose Yes."
 msgstr "Mehfooz mansooba {name} badal dein? Yes chunne tak kuch nahi badlega."
 
-msgid "Replace this character's lists with theirs"
-msgstr "Is character ki lists ko unki lists se badal dein"
+msgid ""
+"Replace this character's lists with theirs (an item only here goes back to Keep)"
+msgstr ""
+"Is character ki lists ko unki lists se replace karo (jo item sirf yahan hai woh wapas Keep mein chala jata hai)"
 
 msgid "Reply lines"
 msgstr "Jawab ki lines"
@@ -5396,9 +5413,6 @@ msgstr "Khareedna band karein"
 msgid "Stop every day"
 msgstr "Har roz rok"
 
-msgid "Stop every running bot first, then update."
-msgstr "Pehle har chalte bot ko rokein, phir update karein."
-
 msgid "Stop if broken gear can't be repaired"
 msgstr "Agar toota gear repair na ho sake to rukein"
 
@@ -5800,6 +5814,11 @@ msgstr ""
 
 msgid "The bot stops buying before it would spend more than {cap}."
 msgstr "Bot {cap} se zyada kharch hone se pehle khareedna rok deta hai."
+
+msgid ""
+"The bots didn't stop within {s} seconds, so the update didn't start. Stop them, then update."
+msgstr ""
+"Bots {s} seconds mein nahi ruke, is liye update shuru nahi hua. Unhein rokein, phir update karein."
 
 msgid "The cave (a character goes into one cave a game day)"
 msgstr "Ghaar (har kirdaar game ke ek din mein ek hi ghaar mein jata hai)"
@@ -6289,6 +6308,13 @@ msgstr ""
 msgid "There's no plan to run."
 msgstr "Chalane ke liye koi plan nahi."
 
+msgid ""
+"These keys were empty and are back to their defaults:\n"
+"{items}"
+msgstr ""
+"Yeh keys khali thin aur ab apni default value par wapas aa gayi hain:\n"
+"{items}"
+
 msgid "These runs didn't finish:"
 msgstr "Yeh runs mukammal nahi hue:"
 
@@ -6327,6 +6353,11 @@ msgstr ""
 
 msgid "This copy runs from its source code: update it with git pull."
 msgstr "Yeh copy source code se chal rahi hai: git pull se update karein."
+
+msgid ""
+"This file doesn't contain every choice: all the others go back to their default values."
+msgstr ""
+"Is file mein tamam choices nahin hain: baqi sab apni default values par wapas aa jati hain."
 
 msgid "This game"
 msgstr "Yeh game"
@@ -7324,8 +7355,10 @@ msgstr "qareebi guard ke paas"
 msgid "at the nearest village (you respawn next to its guards)"
 msgstr "qareebi gaon mein (aap us ke guards ke paas dobara zinda hote hain)"
 
-msgid "at what price at most? write max=<gold coins a unit>"
-msgstr "zyada se zyada kis qeemat par? max=<gold coins ek unit> likhein"
+msgid ""
+"at what price at most? write max=<gold coins a unit>, or max=0 for no limit"
+msgstr ""
+"ziyada se ziyada kis qeemat par? likhain max=<gold coins ek unit>, ya max=0 baghair hadd ke"
 
 msgid "at {time}"
 msgstr "{time} par"
@@ -9272,9 +9305,6 @@ msgstr "bag mein koi {card} nahi - experience card ke baghair farming jaari"
 msgid "no {item} in the storehouse"
 msgstr "storehouse mein koi {item} nahi"
 
-msgid "no {item} left - drinking {other} instead"
-msgstr "{item} khatam - is ki jagah {other} pi rahe hain"
-
 msgid "no {kind} Enhance Crystal Shards to make crystals from"
 msgstr "{kind} Enhance Crystal Shards nahi hain jin se crystals banayein"
 
@@ -9508,9 +9538,6 @@ msgid ""
 "nothing in the bag is on the throw-away list (or only what its rules keep)"
 msgstr ""
 "baste mein kuch bhi phenkne wali list par nahi (ya sirf woh jo us ke qaide rakhte hain)"
-
-msgid "nothing is left on key {key} - drinking {other} instead"
-msgstr "key {key} par kuch nahi bacha - is ki jagah {other} pi rahe hain"
 
 msgid "nothing is ticked to buy"
 msgstr "khareedne ke liye kisi par nishan nahi"
@@ -11348,6 +11375,10 @@ msgstr "pet ki amiability {n} hai lekin baste mein {item} nahi"
 msgid "the piece is still in the bag after the Breakdown"
 msgstr "Breakdown ke baad bhi cheez baste mein hai"
 
+msgid "the place you chose isn't in the list - gathering at {place} instead"
+msgstr ""
+"jo place aap ne chuna wo list mein nahin hai - us ki jagah {place} par gathering hogi"
+
 msgid "the plan export has no plan"
 msgstr "plan export mein koi plan nahin hai"
 
@@ -11742,10 +11773,8 @@ msgstr ""
 msgid "this JSON file doesn't contain a plan"
 msgstr "is JSON file mein koi plan nahin hai"
 
-msgid ""
-"this JSON file doesn't contain character settings: it must be an export from Uncle Farmer or a whole saved profile (its identity, attack keys or PK mode in it), not a few settings alone, which would reset all the others"
-msgstr ""
-"is JSON file mein character settings nahin hain: yeh Uncle Farmer ka export ya poora mehfooz profile hona chahiye (us ki pehchan, attack keys ya PK mode ke saath), chand settings akeli nahin, jo baaqi sab reset kar dein"
+msgid "this JSON file doesn't contain any character settings"
+msgstr "is JSON file mein character ke koi settings nahin hain"
 
 msgid "this character can't publish that: it takes a gang elder's rights"
 msgstr "yeh character publish nahi kar sakta: gang elder ke rights chahiye"
@@ -12136,9 +12165,9 @@ msgid "write it as: login  or  login <character>"
 msgstr "ise yun likhein: login  ya  login <character>"
 
 msgid ""
-"write it as: market scan [sellers] | market search [item=\"<name>\"] [cheapest] [max=<price>] [category=<name>] [pages=<n>] | market search mylist [pages=<n>] | market seller <id>[,<id>] | market buy [check] [item=\"<name>\" count=<n> max=<price> [cap=<gold>]]"
+"write it as: market scan [sellers] | market search [item=\"<name>\"] [cheapest] [max=<price>] [category=<name>] [pages=<n>] | market search mylist [pages=<n>] | market seller <id>[,<id>] | market buy [check] [item=\"<name>\" count=<n> max=<price> [partial] [cap=<gold>]]"
 msgstr ""
-"aise likhein: market scan [sellers] | market search [item=\"<name>\"] [cheapest] [max=<price>] [category=<name>] [pages=<n>] | market search mylist [pages=<n>] | market seller <id>[,<id>] | market buy [check] [item=\"<name>\" count=<n> max=<price> [cap=<gold>]]"
+"isay is tarah likhain: market scan [sellers] | market search [item=\"<name>\"] [cheapest] [max=<price>] [category=<name>] [pages=<n>] | market search mylist [pages=<n>] | market seller <id>[,<id>] | market buy [check] [item=\"<name>\" count=<n> max=<price> [partial] [cap=<gold>]]"
 
 msgid ""
 "write it as: sell_collection  or  sell_collection fish (fish, ore or herb)"
@@ -12200,6 +12229,9 @@ msgstr "{action} abhi istemal nahin ho sakta."
 
 msgid "{action} has no key now: {keys} is {other}'s."
 msgstr "{action} ki ab koi key nahin: {keys} {other} ki hai."
+
+msgid "{action}: '{value}'"
+msgstr "{action}: '{value}'"
 
 msgid "{action}: '{value}' isn't a key the bot can press."
 msgstr "{action}: '{value}' aisi key nahi hai jo bot daba sakta ho."
@@ -12419,6 +12451,9 @@ msgstr ""
 
 msgid "{item} is no longer on key {key} - the game put something else there"
 msgstr "{item} ab key {key} par nahi hai - game ne wahan kuch aur rakh diya"
+
+msgid "{item} is used up - no other potion will be drunk in its place"
+msgstr "{item} khatam ho gayi - is ki jagah koi aur potion nahin pi jayegi"
 
 msgid ""
 "{item} is worn and the Forger doesn't enhance worn pieces: take it off first - nothing was touched"
@@ -13141,6 +13176,11 @@ msgstr "{potion} (aapke paas {n}):"
 msgid "{potion}:"
 msgstr "{potion}:"
 
+msgid ""
+"{potion}: its price page couldn't be read, so only what the bag holds is used and nothing is bought"
+msgstr ""
+"{potion}: iska price page parha nahin ja saka, is liye sirf bag mein jo hai wohi istemal hoga aur kuch kharida nahin jayega"
+
 msgid "{price} a unit is over the most you set ({most})"
 msgstr "ek ki {price} qeemat aap ki rakhi hui had ({most}) se zyada hai"
 
@@ -13455,6 +13495,10 @@ msgstr "{w} bar {h} tiles, {n} exits."
 #~ msgid "({n} fused)"
 #~ msgstr "({n} fuse hue)"
 
+#~ msgid "A bot is running. Stop every running bot, then use Install or Remove."
+#~ msgstr ""
+#~ "Ek bot chal raha hai. Pehle har chalta hua bot band karein, phir Install ya Hataayein istemal karein."
+
 #~ msgid ""
 #~ "A key that works from anywhere acts on the game in front when it is one of yours (the Games list selects it), and from any other program on the game selected in the list."
 #~ msgstr ""
@@ -13551,6 +13595,9 @@ msgstr "{w} bar {h} tiles, {n} exits."
 #~ "\n"
 #~ "Is se combat, keys, potions, bag, pet, travel aur restock ki choices badalengi. {character} ka apna scan aur seekha hua hearthstone ka maqam rahega. Yes chunne tak kuch nahi badlega."
 
+#~ msgid "Replace this character's lists with theirs"
+#~ msgstr "Is character ki lists ko unki lists se badal dein"
+
 #~ msgid ""
 #~ "Saved bindings replace their game slots. Slots marked Leave unchanged keep their current bindings."
 #~ msgstr ""
@@ -13559,6 +13606,9 @@ msgstr "{w} bar {h} tiles, {n} exits."
 #~ msgid "Shard prices change at the Shard Market, so these prices are estimated:"
 #~ msgstr ""
 #~ "Shard Market mein shards ki qeematein badalti rehti hain, is liye yeh qeematein andaza hain:"
+
+#~ msgid "Stop every running bot first, then update."
+#~ msgstr "Pehle har chalte bot ko rokein, phir update karein."
 
 #~ msgid "Tell the Gang chat of each boss seen (in English)"
 #~ msgstr "Har nazar aane wale boss ki khabar Gang chat mein dein (English mein)"
@@ -13648,6 +13698,9 @@ msgstr "{w} bar {h} tiles, {n} exits."
 #~ msgid "about {price}"
 #~ msgstr "taqreeban {price}"
 
+#~ msgid "at what price at most? write max=<gold coins a unit>"
+#~ msgstr "zyada se zyada kis qeemat par? max=<gold coins ek unit> likhein"
+
 #~ msgid "demonized elites, left alone as the character settings say"
 #~ msgstr "demonized elites, character settings ke mutabiq chhor diye"
 
@@ -13665,8 +13718,14 @@ msgstr "{w} bar {h} tiles, {n} exits."
 #~ msgid "no way to walk there"
 #~ msgstr "wahan paidal jaane ka koi rasta nahi"
 
+#~ msgid "no {item} left - drinking {other} instead"
+#~ msgstr "{item} khatam - is ki jagah {other} pi rahe hain"
+
 #~ msgid "not bought: the game's quantity box didn't take the number"
 #~ msgstr "nahi khareeda: game ke tadaad wale khane ne number nahi liya"
+
+#~ msgid "nothing is left on key {key} - drinking {other} instead"
+#~ msgstr "key {key} par kuch nahi bacha - is ki jagah {other} pi rahe hain"
 
 #~ msgid "patrol is random, full, quick or short"
 #~ msgstr "patrol random, full, quick ya short hai"
@@ -13698,6 +13757,11 @@ msgstr "{w} bar {h} tiles, {n} exits."
 #~ msgstr "{item} ke baare mein game ne kuch nahin kaha - bag dekhein"
 
 #~ msgid ""
+#~ "this JSON file doesn't contain character settings: it must be an export from Uncle Farmer or a whole saved profile (its identity, attack keys or PK mode in it), not a few settings alone, which would reset all the others"
+#~ msgstr ""
+#~ "is JSON file mein character settings nahin hain: yeh Uncle Farmer ka export ya poora mehfooz profile hona chahiye (us ki pehchan, attack keys ya PK mode ke saath), chand settings akeli nahin, jo baaqi sab reset kar dein"
+
+#~ msgid ""
 #~ "write it as: construction_scan, construction_scan publish=broadcast or construction_scan auto=broadcast (announcement, broadcast or system)"
 #~ msgstr ""
 #~ "aise likho: construction_scan, construction_scan publish=broadcast ya construction_scan auto=broadcast (announcement, broadcast ya system)"
@@ -13706,6 +13770,11 @@ msgstr "{w} bar {h} tiles, {n} exits."
 #~ "write it as: construction_scan, construction_scan publish=broadcast or construction_scan auto=broadcast (announcement, broadcast or system), and for an announcement add lines=yes or lines=no to choose a line to each highland or one line"
 #~ msgstr ""
 #~ "aise likhein: construction_scan, construction_scan publish=broadcast ya construction_scan auto=broadcast (announcement, broadcast ya system), aur announcement ke liye lines=yes ya lines=no jodein taake har highland ki apni line ho ya sirf ek line"
+
+#~ msgid ""
+#~ "write it as: market scan [sellers] | market search [item=\"<name>\"] [cheapest] [max=<price>] [category=<name>] [pages=<n>] | market search mylist [pages=<n>] | market seller <id>[,<id>] | market buy [check] [item=\"<name>\" count=<n> max=<price> [cap=<gold>]]"
+#~ msgstr ""
+#~ "aise likhein: market scan [sellers] | market search [item=\"<name>\"] [cheapest] [max=<price>] [category=<name>] [pages=<n>] | market search mylist [pages=<n>] | market seller <id>[,<id>] | market buy [check] [item=\"<name>\" count=<n> max=<price> [cap=<gold>]]"
 
 #~ msgid ""
 #~ "write it as: market scan [sellers] | market search [item=\"<name>\"] [cheapest] [max=<price>] [category=<name>] [pages=<n>] | market seller <id>[,<id>] | market buy [check] [item=\"<name>\" count=<n> max=<price> [cap=<gold>]]"

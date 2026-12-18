@@ -967,12 +967,17 @@ msgid "; these keys hold a skill that is also on another key: {keys}"
 msgstr ""
 "; ces touches portent un sort qui est aussi sur une autre touche : {keys}"
 
-msgid "A bot is running. Stop every running bot, then use Install or Remove."
-msgstr ""
-"Un bot tourne. Arrêtez tous les bots en cours, puis utilisez Installer ou Retirer."
-
 msgid "A bot is running. Stop it and quit?"
 msgstr "Un bot est en cours. L'arrêter et quitter ?"
+
+msgid ""
+"A bot, a character chain or a transfer is going (or a run is waiting to carry on). The update has to stop it first.\n"
+"\n"
+"Stop everything and update?"
+msgstr ""
+"Un bot, une chaîne de personnages ou un transfert est en cours (ou une partie attend de reprendre). La mise à jour doit d'abord les arrêter.\n"
+"\n"
+"Tout arrêter et mettre à jour ?"
 
 msgid "A character chain is already going."
 msgstr "Une chaîne de personnages est déjà en cours."
@@ -2047,6 +2052,11 @@ msgstr "Impossible d'éteindre l'ordinateur : {err}"
 
 msgid "Couldn't start the game: {err}"
 msgstr "Impossible de lancer le jeu : {err}"
+
+msgid ""
+"Couldn't stop the bots, so the update didn't start. Stop them, then update."
+msgstr ""
+"Impossible d'arrêter les bots, la mise à jour n'a pas démarré. Arrêtez-les, puis mettez à jour."
 
 msgid "Couldn't work out a route: {err}"
 msgstr "Impossible de calculer un itinéraire : {err}"
@@ -3139,6 +3149,11 @@ msgstr ""
 
 msgid "Installed. Start Mist World: it loads the agent as it starts."
 msgstr "Installé. Lancez Mist World : il charge l'agent au démarrage."
+
+msgid ""
+"Installed. The open games load the agent only when they start again, and a bot is running, so no game is closed. Stop the bot, then close and start Mist World yourself."
+msgstr ""
+"Installé. Les jeux ouverts ne chargent l'agent qu'au prochain démarrage, et un bot tourne : aucun jeu n'est fermé. Arrêtez le bot, puis fermez et relancez Mist World vous-même."
 
 msgid ""
 "Installed. The open games load the agent only when they start again.\n"
@@ -4686,8 +4701,10 @@ msgid "Replace the saved plan {name}? Nothing changes until you choose Yes."
 msgstr ""
 "Remplacer le plan enregistré {name} ? Rien ne change tant que vous n'avez pas choisi Oui."
 
-msgid "Replace this character's lists with theirs"
-msgstr "Remplacer les listes de ce personnage par les siennes"
+msgid ""
+"Replace this character's lists with theirs (an item only here goes back to Keep)"
+msgstr ""
+"Remplacer les listes de ce personnage par les siennes (un objet qui n'est que chez celui-ci revient dans Keep)"
 
 msgid "Reply lines"
 msgstr "Phrases de réponse"
@@ -5437,9 +5454,6 @@ msgstr "Arrêter d'acheter"
 msgid "Stop every day"
 msgstr "Arrêt quotidien"
 
-msgid "Stop every running bot first, then update."
-msgstr "Arrêtez d'abord tous les bots en cours, puis faites la mise à jour."
-
 msgid "Stop if broken gear can't be repaired"
 msgstr "Arrêter si l'équipement cassé ne peut pas être réparé"
 
@@ -5845,6 +5859,11 @@ msgstr ""
 
 msgid "The bot stops buying before it would spend more than {cap}."
 msgstr "Le bot arrête d'acheter avant de dépenser plus de {cap}."
+
+msgid ""
+"The bots didn't stop within {s} seconds, so the update didn't start. Stop them, then update."
+msgstr ""
+"Les bots ne se sont pas arrêtés en {s} secondes, la mise à jour n'a pas démarré. Arrêtez-les, puis mettez à jour."
 
 msgid "The cave (a character goes into one cave a game day)"
 msgstr "La grotte (un personnage entre dans une grotte par jour du jeu)"
@@ -6340,6 +6359,13 @@ msgstr ""
 msgid "There's no plan to run."
 msgstr "Il n'y a aucun plan à lancer."
 
+msgid ""
+"These keys were empty and are back to their defaults:\n"
+"{items}"
+msgstr ""
+"Ces touches étaient vides et sont revenues à leur valeur par défaut :\n"
+"{items}"
+
 msgid "These runs didn't finish:"
 msgstr "Ces parties ne sont pas allées jusqu'au bout :"
 
@@ -6378,6 +6404,11 @@ msgstr ""
 msgid "This copy runs from its source code: update it with git pull."
 msgstr ""
 "Cette copie tourne depuis son code source : mettez-la à jour avec git pull."
+
+msgid ""
+"This file doesn't contain every choice: all the others go back to their default values."
+msgstr ""
+"Ce fichier ne contient pas tous les choix : tous les autres reviennent à leurs valeurs par défaut."
 
 msgid "This game"
 msgstr "Ce jeu"
@@ -7385,8 +7416,10 @@ msgstr "au garde le plus proche"
 msgid "at the nearest village (you respawn next to its guards)"
 msgstr "au village le plus proche (réapparition à côté de ses gardes)"
 
-msgid "at what price at most? write max=<gold coins a unit>"
-msgstr "à quel prix au plus ? écrivez max=<pièces d'or l'unité>"
+msgid ""
+"at what price at most? write max=<gold coins a unit>, or max=0 for no limit"
+msgstr ""
+"à quel prix au maximum ? écrivez max=<pièces d'or l'unité>, ou max=0 pour aucune limite"
 
 msgid "at {time}"
 msgstr "à {time}"
@@ -9335,9 +9368,6 @@ msgstr "pas de {card} dans le sac - le farming continue sans carte d'expérience
 msgid "no {item} in the storehouse"
 msgstr "pas de {item} au Storehouse"
 
-msgid "no {item} left - drinking {other} instead"
-msgstr "plus de {item} - {other} est bu à la place"
-
 msgid "no {kind} Enhance Crystal Shards to make crystals from"
 msgstr "aucun {kind} Enhance Crystal Shard pour fabriquer des cristaux"
 
@@ -9573,9 +9603,6 @@ msgid ""
 "nothing in the bag is on the throw-away list (or only what its rules keep)"
 msgstr ""
 "rien dans le sac n'est sur la liste à jeter (ou seulement ce que ses règles gardent)"
-
-msgid "nothing is left on key {key} - drinking {other} instead"
-msgstr "plus rien sur la touche {key} - {other} est bu à la place"
 
 msgid "nothing is ticked to buy"
 msgstr "rien n'est coché pour l'achat"
@@ -11425,6 +11452,10 @@ msgstr ""
 msgid "the piece is still in the bag after the Breakdown"
 msgstr "l'objet est encore dans le sac après le Breakdown"
 
+msgid "the place you chose isn't in the list - gathering at {place} instead"
+msgstr ""
+"le lieu choisi n'est plus dans la liste - cueillette à {place} à la place"
+
 msgid "the plan export has no plan"
 msgstr "l'export du plan ne contient aucun plan"
 
@@ -11823,10 +11854,8 @@ msgstr ""
 msgid "this JSON file doesn't contain a plan"
 msgstr "ce fichier JSON ne contient pas de plan"
 
-msgid ""
-"this JSON file doesn't contain character settings: it must be an export from Uncle Farmer or a whole saved profile (its identity, attack keys or PK mode in it), not a few settings alone, which would reset all the others"
-msgstr ""
-"ce fichier JSON ne contient pas de réglages de personnage : il faut un export d'Uncle Farmer ou un profil enregistré complet (avec son identité, ses touches d'attaque ou son mode PK), pas quelques réglages seuls, qui remettraient tous les autres à zéro"
+msgid "this JSON file doesn't contain any character settings"
+msgstr "ce fichier JSON ne contient aucun réglage de personnage"
 
 msgid "this character can't publish that: it takes a gang elder's rights"
 msgstr ""
@@ -12222,9 +12251,9 @@ msgid "write it as: login  or  login <character>"
 msgstr "écrivez : login  ou  login <character>"
 
 msgid ""
-"write it as: market scan [sellers] | market search [item=\"<name>\"] [cheapest] [max=<price>] [category=<name>] [pages=<n>] | market search mylist [pages=<n>] | market seller <id>[,<id>] | market buy [check] [item=\"<name>\" count=<n> max=<price> [cap=<gold>]]"
+"write it as: market scan [sellers] | market search [item=\"<name>\"] [cheapest] [max=<price>] [category=<name>] [pages=<n>] | market search mylist [pages=<n>] | market seller <id>[,<id>] | market buy [check] [item=\"<name>\" count=<n> max=<price> [partial] [cap=<gold>]]"
 msgstr ""
-"écrivez : market scan [sellers] | market search [item=\"<name>\"] [cheapest] [max=<price>] [category=<name>] [pages=<n>] | market search mylist [pages=<n>] | market seller <id>[,<id>] | market buy [check] [item=\"<name>\" count=<n> max=<price> [cap=<gold>]]"
+"écrivez-le ainsi : market scan [sellers] | market search [item=\"<nom>\"] [cheapest] [max=<prix>] [category=<nom>] [pages=<n>] | market search mylist [pages=<n>] | market seller <id>[,<id>] | market buy [check] [item=\"<nom>\" count=<n> max=<prix> [partial] [cap=<or>]]"
 
 msgid ""
 "write it as: sell_collection  or  sell_collection fish (fish, ore or herb)"
@@ -12287,6 +12316,9 @@ msgstr "{action} n'est pas disponible pour l'instant."
 
 msgid "{action} has no key now: {keys} is {other}'s."
 msgstr "{action} n'a plus de touche : {keys} est à {other}."
+
+msgid "{action}: '{value}'"
+msgstr "{action} : '{value}'"
 
 msgid "{action}: '{value}' isn't a key the bot can press."
 msgstr "{action} : « {value} » n'est pas une touche que le bot peut presser."
@@ -12503,6 +12535,9 @@ msgstr ""
 
 msgid "{item} is no longer on key {key} - the game put something else there"
 msgstr "{item} n'est plus sur la touche {key} - le jeu y a mis autre chose"
+
+msgid "{item} is used up - no other potion will be drunk in its place"
+msgstr "{item} est épuisée - aucune autre potion ne sera bue à sa place"
 
 msgid ""
 "{item} is worn and the Forger doesn't enhance worn pieces: take it off first - nothing was touched"
@@ -13231,6 +13266,11 @@ msgstr "{potion} (vous en avez {n}) :"
 msgid "{potion}:"
 msgstr "{potion} :"
 
+msgid ""
+"{potion}: its price page couldn't be read, so only what the bag holds is used and nothing is bought"
+msgstr ""
+"{potion} : sa page de prix n'a pas pu être lue, donc seul le contenu du sac est utilisé et rien n'est acheté"
+
 msgid "{price} a unit is over the most you set ({most})"
 msgstr "{price} l'unité dépasse le maximum fixé ({most})"
 
@@ -13539,6 +13579,10 @@ msgstr "{w} sur {h} cases, {n} sorties."
 #~ msgid "(and {n} more with no price then)"
 #~ msgstr "(et {n} de plus sans prix à ce moment)"
 
+#~ msgid "A bot is running. Stop every running bot, then use Install or Remove."
+#~ msgstr ""
+#~ "Un bot tourne. Arrêtez tous les bots en cours, puis utilisez Installer ou Retirer."
+
 #~ msgid ""
 #~ "A key that works from anywhere acts on the game in front when it is one of yours (the Games list selects it), and from any other program on the game selected in the list."
 #~ msgstr ""
@@ -13633,6 +13677,9 @@ msgstr "{w} sur {h} cases, {n} sorties."
 #~ "\n"
 #~ "Cela remplace les choix de combat, de touches, de potions, de sac, de familier, de trajets et de réapprovisionnement. Le scan de {character} et l'emplacement appris de sa hearthstone sont gardés. Rien ne change tant que vous n'avez pas choisi Oui."
 
+#~ msgid "Replace this character's lists with theirs"
+#~ msgstr "Remplacer les listes de ce personnage par les siennes"
+
 #~ msgid ""
 #~ "Saved bindings replace their game slots. Slots marked Leave unchanged keep their current bindings."
 #~ msgstr ""
@@ -13641,6 +13688,9 @@ msgstr "{w} sur {h} cases, {n} sorties."
 #~ msgid "Shard prices change at the Shard Market, so these prices are estimated:"
 #~ msgstr ""
 #~ "Les prix des shards changent au Shard Market, ces prix sont donc estimés :"
+
+#~ msgid "Stop every running bot first, then update."
+#~ msgstr "Arrêtez d'abord tous les bots en cours, puis faites la mise à jour."
 
 #~ msgid "Tell the Gang chat of each boss seen (in English)"
 #~ msgstr "Prévenir le chat Gang de chaque boss vu (en anglais)"
@@ -13715,11 +13765,20 @@ msgstr "{w} sur {h} cases, {n} sorties."
 #~ msgid "about {price}"
 #~ msgstr "environ {price}"
 
+#~ msgid "at what price at most? write max=<gold coins a unit>"
+#~ msgstr "à quel prix au plus ? écrivez max=<pièces d'or l'unité>"
+
 #~ msgid "going into a dungeon"
 #~ msgstr "entrée dans un donjon"
 
+#~ msgid "no {item} left - drinking {other} instead"
+#~ msgstr "plus de {item} - {other} est bu à la place"
+
 #~ msgid "not bought: the game's quantity box didn't take the number"
 #~ msgstr "pas acheté : la zone de quantité du jeu n'a pas pris le nombre"
+
+#~ msgid "nothing is left on key {key} - drinking {other} instead"
+#~ msgstr "plus rien sur la touche {key} - {other} est bu à la place"
 
 #~ msgid "patrol is random, full, quick or short"
 #~ msgstr "patrol vaut random, full, quick ou short"
@@ -13745,9 +13804,19 @@ msgstr "{w} sur {h} cases, {n} sorties."
 #~ msgstr "le jeu n'a rien dit pour {item} - regardez dans le sac"
 
 #~ msgid ""
+#~ "this JSON file doesn't contain character settings: it must be an export from Uncle Farmer or a whole saved profile (its identity, attack keys or PK mode in it), not a few settings alone, which would reset all the others"
+#~ msgstr ""
+#~ "ce fichier JSON ne contient pas de réglages de personnage : il faut un export d'Uncle Farmer ou un profil enregistré complet (avec son identité, ses touches d'attaque ou son mode PK), pas quelques réglages seuls, qui remettraient tous les autres à zéro"
+
+#~ msgid ""
 #~ "write it as: construction_scan, construction_scan publish=broadcast or construction_scan auto=broadcast (announcement, broadcast or system)"
 #~ msgstr ""
 #~ "écrivez : construction_scan, construction_scan publish=broadcast ou construction_scan auto=broadcast (announcement, broadcast ou system)"
+
+#~ msgid ""
+#~ "write it as: market scan [sellers] | market search [item=\"<name>\"] [cheapest] [max=<price>] [category=<name>] [pages=<n>] | market search mylist [pages=<n>] | market seller <id>[,<id>] | market buy [check] [item=\"<name>\" count=<n> max=<price> [cap=<gold>]]"
+#~ msgstr ""
+#~ "écrivez : market scan [sellers] | market search [item=\"<name>\"] [cheapest] [max=<price>] [category=<name>] [pages=<n>] | market search mylist [pages=<n>] | market seller <id>[,<id>] | market buy [check] [item=\"<name>\" count=<n> max=<price> [cap=<gold>]]"
 
 #~ msgid ""
 #~ "write it as: market scan [sellers] | market search [item=\"<name>\"] [cheapest] [max=<price>] [category=<name>] [pages=<n>] | market seller <id>[,<id>] | market buy [check] [item=\"<name>\" count=<n> max=<price> [cap=<gold>]]"

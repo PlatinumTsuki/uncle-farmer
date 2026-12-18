@@ -947,10 +947,13 @@ msgstr ""
 msgid "; these keys hold a skill that is also on another key: {keys}"
 msgstr ""
 
-msgid "A bot is running. Stop every running bot, then use Install or Remove."
+msgid "A bot is running. Stop it and quit?"
 msgstr ""
 
-msgid "A bot is running. Stop it and quit?"
+msgid ""
+"A bot, a character chain or a transfer is going (or a run is waiting to carry on). The update has to stop it first.\n"
+"\n"
+"Stop everything and update?"
 msgstr ""
 
 msgid "A character chain is already going."
@@ -1979,6 +1982,10 @@ msgid "Couldn't shut the computer down: {err}"
 msgstr ""
 
 msgid "Couldn't start the game: {err}"
+msgstr ""
+
+msgid ""
+"Couldn't stop the bots, so the update didn't start. Stop them, then update."
 msgstr ""
 
 msgid "Couldn't work out a route: {err}"
@@ -3024,6 +3031,10 @@ msgid ""
 msgstr ""
 
 msgid "Installed. Start Mist World: it loads the agent as it starts."
+msgstr ""
+
+msgid ""
+"Installed. The open games load the agent only when they start again, and a bot is running, so no game is closed. Stop the bot, then close and start Mist World yourself."
 msgstr ""
 
 msgid ""
@@ -4483,7 +4494,8 @@ msgstr ""
 msgid "Replace the saved plan {name}? Nothing changes until you choose Yes."
 msgstr ""
 
-msgid "Replace this character's lists with theirs"
+msgid ""
+"Replace this character's lists with theirs (an item only here goes back to Keep)"
 msgstr ""
 
 msgid "Reply lines"
@@ -5190,9 +5202,6 @@ msgstr ""
 msgid "Stop every day"
 msgstr ""
 
-msgid "Stop every running bot first, then update."
-msgstr ""
-
 msgid "Stop if broken gear can't be repaired"
 msgstr ""
 
@@ -5569,6 +5578,10 @@ msgid ""
 msgstr ""
 
 msgid "The bot stops buying before it would spend more than {cap}."
+msgstr ""
+
+msgid ""
+"The bots didn't stop within {s} seconds, so the update didn't start. Stop them, then update."
 msgstr ""
 
 msgid "The cave (a character goes into one cave a game day)"
@@ -6002,6 +6015,11 @@ msgstr ""
 msgid "There's no plan to run."
 msgstr ""
 
+msgid ""
+"These keys were empty and are back to their defaults:\n"
+"{items}"
+msgstr ""
+
 msgid "These runs didn't finish:"
 msgstr ""
 
@@ -6035,6 +6053,10 @@ msgid ""
 msgstr ""
 
 msgid "This copy runs from its source code: update it with git pull."
+msgstr ""
+
+msgid ""
+"This file doesn't contain every choice: all the others go back to their default values."
 msgstr ""
 
 msgid "This game"
@@ -6957,7 +6979,8 @@ msgstr ""
 msgid "at the nearest village (you respawn next to its guards)"
 msgstr ""
 
-msgid "at what price at most? write max=<gold coins a unit>"
+msgid ""
+"at what price at most? write max=<gold coins a unit>, or max=0 for no limit"
 msgstr ""
 
 msgid "at {time}"
@@ -8784,9 +8807,6 @@ msgstr ""
 msgid "no {item} in the storehouse"
 msgstr ""
 
-msgid "no {item} left - drinking {other} instead"
-msgstr ""
-
 msgid "no {kind} Enhance Crystal Shards to make crystals from"
 msgstr ""
 
@@ -9000,9 +9020,6 @@ msgstr ""
 
 msgid ""
 "nothing in the bag is on the throw-away list (or only what its rules keep)"
-msgstr ""
-
-msgid "nothing is left on key {key} - drinking {other} instead"
 msgstr ""
 
 msgid "nothing is ticked to buy"
@@ -10739,6 +10756,9 @@ msgstr ""
 msgid "the piece is still in the bag after the Breakdown"
 msgstr ""
 
+msgid "the place you chose isn't in the list - gathering at {place} instead"
+msgstr ""
+
 msgid "the plan export has no plan"
 msgstr ""
 
@@ -11113,8 +11133,7 @@ msgstr ""
 msgid "this JSON file doesn't contain a plan"
 msgstr ""
 
-msgid ""
-"this JSON file doesn't contain character settings: it must be an export from Uncle Farmer or a whole saved profile (its identity, attack keys or PK mode in it), not a few settings alone, which would reset all the others"
+msgid "this JSON file doesn't contain any character settings"
 msgstr ""
 
 msgid "this character can't publish that: it takes a gang elder's rights"
@@ -11488,7 +11507,7 @@ msgid "write it as: login  or  login <character>"
 msgstr ""
 
 msgid ""
-"write it as: market scan [sellers] | market search [item=\"<name>\"] [cheapest] [max=<price>] [category=<name>] [pages=<n>] | market search mylist [pages=<n>] | market seller <id>[,<id>] | market buy [check] [item=\"<name>\" count=<n> max=<price> [cap=<gold>]]"
+"write it as: market scan [sellers] | market search [item=\"<name>\"] [cheapest] [max=<price>] [category=<name>] [pages=<n>] | market search mylist [pages=<n>] | market seller <id>[,<id>] | market buy [check] [item=\"<name>\" count=<n> max=<price> [partial] [cap=<gold>]]"
 msgstr ""
 
 msgid ""
@@ -11546,6 +11565,9 @@ msgid "{action} can't be used now."
 msgstr ""
 
 msgid "{action} has no key now: {keys} is {other}'s."
+msgstr ""
+
+msgid "{action}: '{value}'"
 msgstr ""
 
 msgid "{action}: '{value}' isn't a key the bot can press."
@@ -11756,6 +11778,9 @@ msgid ""
 msgstr ""
 
 msgid "{item} is no longer on key {key} - the game put something else there"
+msgstr ""
+
+msgid "{item} is used up - no other potion will be drunk in its place"
 msgstr ""
 
 msgid ""
@@ -12436,6 +12461,10 @@ msgid "{potion} (you have {n}):"
 msgstr ""
 
 msgid "{potion}:"
+msgstr ""
+
+msgid ""
+"{potion}: its price page couldn't be read, so only what the bag holds is used and nothing is bought"
 msgstr ""
 
 msgid "{price} a unit is over the most you set ({most})"

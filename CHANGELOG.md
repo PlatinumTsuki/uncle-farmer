@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+**Follow-up: less strict where it did not need to be**
+
+- Scripts, `market buy`: leaving out `max=` is still refused, but `max=0` written out now means no price limit. It buys exact item names only, unless the new word `partial` is added to accept lots whose name just holds the words.
+- Scripts, `hold` now accepts up to 24 hours (86400 seconds), like `wait_until`; holding a key combination is still refused.
+- A settings file that holds only some of the choices can now be imported. The question before the import says that every choice the file leaves out goes back to its default value. A file with no character setting at all is still refused.
+- Arabic and Persian digits are accepted wherever you type a number: `wait`/`go` minutes in private messages, script limits (`keep_drop`, `keep_level`, `max=`), plan cell lists, team ids, map numbers, phrase slots, schedule times and sound IDs. Superscripts such as `²` and numbers that mix two scripts are still refused.
+- Anything the bag manager shows under Keep, including items you never sorted, is no longer sold to the fish, ore and herb buyers. Only items listed under Sell are sold, and the number you leave in the bag stays. Two supply rows for the same item make one top-up trip, and the Replace choice of "Copy from another character" says that an item only on this character's lists goes back to Keep.
+- Settings: Remove of the agent works while a bot is running; Install also works, and only does not close the open games while a bot is running (it tells you to close and restart Mist World yourself).
+- Updating while a bot, a character chain, a transfer or a run waiting to carry on is going no longer just refuses: Uncle Farmer asks (No is the default) whether to stop everything and update, stops it as Stop every bot does, waits up to a minute for it to end, then goes on with the update.
+- A key the bot always presses (choose in a dialog, close a dialog, discard, action menu, teleport) left empty in Advanced no longer blocks OK: it goes back to its default and the window says so. A saved or imported profile with an empty one gets the default too.
+- Gathering: when the way to the outside place you named fails, it is tried a second time before gathering stops; when that place is no longer in the list, the switch to another place is announced aloud.
+- A potion you chose by name that runs out is no longer replaced by another potion of the same kind (nor is a typed key left empty): it is announced once that the chosen potion is used up. The run still stops when no potion of that kind is left.
+- At the end of a run, the Dungeons tool hands the team over again; walking jobs and scripts without a farm still do not.
+- Potion Maker and Craft equipment: the "no most price" question is asked only for the materials that have to be bought, not for those the bag already holds enough of; Potion Maker says aloud, once per recipe, when a recipe is made from the bag alone because its price page couldn't be read.
+
 **Teleport skills: a skill that is on no key**
 
 - A teleport skill opened from the bag's skills panel first closes any window or text box, checks that the cursor is on the skill's row just before pressing the key, and says aloud when no menu opened and when the skill is left out of the trip
@@ -129,7 +144,7 @@
 - Several market windows share My list and the seller IDs: a window opened earlier no longer puts back an item you took off in another, or loses one you added there.
 - The question before importing character settings says everything it replaces (the team, the talents, the medals, the Before and After farming lists, the Autopilot) and what it keeps (scan, hearthstone place, gathering places, account, the Autopilot's daily schedule).
 - A run that muted the game gives its speech back according to the mode you have when it ends: Always keeps the game muted, While a bot runs gives it back.
-- Stop ends the character chain's log-out at once, as it does for the transfer; reinstalling the agent and updating wait for a chain or a transfer between two runs, as Install and Remove already do.
+- Stop ends the character chain's log-out at once, as it does for the transfer; reinstalling the agent at start-up waits for a chain or a transfer between two runs.
 
 **The agent installer: clearer refusals, safer closing, a real check of the agent file**
 
@@ -150,7 +165,7 @@
 **Scripts, private messages and windows: smaller corrections**
 
 - The script check now refuses, before anything runs: a negative or fractional `repeat`, `kills=`, wait, hold time,
-  key time or cell; a `hold` of more than an hour; a key name the game has no key for (`key banana`) and a `hold` of
+  key time or cell; a `hold` of more than a day; a key name the game has no key for (`key banana`) and a `hold` of
   a combination; a `login` anywhere but the first line, inside a block included; two `sub` blocks of one name; a
   `set` of `true` or `false`; and a name nothing gives a value (`HP_PCT`, a typing mistake). `buy 0`,
   `sell Milkfish 0` and the like now do nothing and say so instead of walking to a shop.

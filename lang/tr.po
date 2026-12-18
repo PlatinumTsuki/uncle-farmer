@@ -955,11 +955,14 @@ msgstr "24 saatlik (16:05)"
 msgid "; these keys hold a skill that is also on another key: {keys}"
 msgstr "; bu tuşlardaki beceri başka bir tuşta da var: {keys}"
 
-msgid "A bot is running. Stop every running bot, then use Install or Remove."
-msgstr ""
-
 msgid "A bot is running. Stop it and quit?"
 msgstr "Bir bot çalışıyor. Durdurup çıkılsın mı?"
+
+msgid ""
+"A bot, a character chain or a transfer is going (or a run is waiting to carry on). The update has to stop it first.\n"
+"\n"
+"Stop everything and update?"
+msgstr ""
 
 msgid "A character chain is already going."
 msgstr ""
@@ -2003,6 +2006,10 @@ msgstr "Bilgisayar kapatılamadı: {err}"
 
 msgid "Couldn't start the game: {err}"
 msgstr "Oyun başlatılamadı: {err}"
+
+msgid ""
+"Couldn't stop the bots, so the update didn't start. Stop them, then update."
+msgstr ""
 
 msgid "Couldn't work out a route: {err}"
 msgstr "Rota bulunamadı: {err}"
@@ -3075,6 +3082,10 @@ msgstr "Yüklendi. Yüklerken oyun açıktıysa oyunu yeniden başlat."
 
 msgid "Installed. Start Mist World: it loads the agent as it starts."
 msgstr "Yüklendi. Mist World'ü başlat: ajanı açılırken yükler."
+
+msgid ""
+"Installed. The open games load the agent only when they start again, and a bot is running, so no game is closed. Stop the bot, then close and start Mist World yourself."
+msgstr ""
 
 msgid ""
 "Installed. The open games load the agent only when they start again.\n"
@@ -4572,8 +4583,9 @@ msgid "Replace the saved plan {name}? Nothing changes until you choose Yes."
 msgstr ""
 "Kayıtlı {name} planı değiştirilsin mi? Evet'i seçene kadar hiçbir şey değişmez."
 
-msgid "Replace this character's lists with theirs"
-msgstr "Bu karakterin listelerini onunkilerle değiştir"
+msgid ""
+"Replace this character's lists with theirs (an item only here goes back to Keep)"
+msgstr ""
 
 msgid "Reply lines"
 msgstr "Yanıt satırları"
@@ -5300,9 +5312,6 @@ msgstr "Almayı durdur"
 msgid "Stop every day"
 msgstr "Her gün dur"
 
-msgid "Stop every running bot first, then update."
-msgstr "Önce çalışan tüm botları durdur, sonra güncelle."
-
 msgid "Stop if broken gear can't be repaired"
 msgstr "Bozuk ekipman onarılamazsa dur"
 
@@ -5685,6 +5694,10 @@ msgid ""
 msgstr ""
 
 msgid "The bot stops buying before it would spend more than {cap}."
+msgstr ""
+
+msgid ""
+"The bots didn't stop within {s} seconds, so the update didn't start. Stop them, then update."
 msgstr ""
 
 msgid "The cave (a character goes into one cave a game day)"
@@ -6139,6 +6152,11 @@ msgstr ""
 msgid "There's no plan to run."
 msgstr "Çalıştırılacak plan yok."
 
+msgid ""
+"These keys were empty and are back to their defaults:\n"
+"{items}"
+msgstr ""
+
 msgid "These runs didn't finish:"
 msgstr ""
 
@@ -6174,6 +6192,10 @@ msgstr ""
 
 msgid "This copy runs from its source code: update it with git pull."
 msgstr "Bu kopya kaynak kodundan çalışıyor: git pull ile güncelle."
+
+msgid ""
+"This file doesn't contain every choice: all the others go back to their default values."
+msgstr ""
 
 msgid "This game"
 msgstr "Bu oyun"
@@ -7142,7 +7164,8 @@ msgstr "en yakın muhafızda"
 msgid "at the nearest village (you respawn next to its guards)"
 msgstr "en yakın köyde (muhafızlarının yanında yeniden doğarsın)"
 
-msgid "at what price at most? write max=<gold coins a unit>"
+msgid ""
+"at what price at most? write max=<gold coins a unit>, or max=0 for no limit"
 msgstr ""
 
 msgid "at {time}"
@@ -9033,9 +9056,6 @@ msgstr "çantada {card} yok - deneyim kartı olmadan farma devam"
 msgid "no {item} in the storehouse"
 msgstr "depoda {item} yok"
 
-msgid "no {item} left - drinking {other} instead"
-msgstr ""
-
 msgid "no {kind} Enhance Crystal Shards to make crystals from"
 msgstr "kristal yapmak için {kind} Geliştirme Kristali Parçası yok"
 
@@ -9257,9 +9277,6 @@ msgid ""
 "nothing in the bag is on the throw-away list (or only what its rules keep)"
 msgstr ""
 "çantadaki hiçbir şey atılacaklar listesinde değil (ya da yalnızca kurallarının sakladıkları var)"
-
-msgid "nothing is left on key {key} - drinking {other} instead"
-msgstr ""
 
 msgid "nothing is ticked to buy"
 msgstr ""
@@ -11046,6 +11063,9 @@ msgstr "evcil hayvanın sevgisi {n} ama çantada {item} yok"
 msgid "the piece is still in the bag after the Breakdown"
 msgstr ""
 
+msgid "the place you chose isn't in the list - gathering at {place} instead"
+msgstr ""
+
 msgid "the plan export has no plan"
 msgstr ""
 
@@ -11434,8 +11454,7 @@ msgstr ""
 msgid "this JSON file doesn't contain a plan"
 msgstr ""
 
-msgid ""
-"this JSON file doesn't contain character settings: it must be an export from Uncle Farmer or a whole saved profile (its identity, attack keys or PK mode in it), not a few settings alone, which would reset all the others"
+msgid "this JSON file doesn't contain any character settings"
 msgstr ""
 
 msgid "this character can't publish that: it takes a gang elder's rights"
@@ -11821,7 +11840,7 @@ msgid "write it as: login  or  login <character>"
 msgstr "şöyle yaz: login  ya da  login <karakter>"
 
 msgid ""
-"write it as: market scan [sellers] | market search [item=\"<name>\"] [cheapest] [max=<price>] [category=<name>] [pages=<n>] | market search mylist [pages=<n>] | market seller <id>[,<id>] | market buy [check] [item=\"<name>\" count=<n> max=<price> [cap=<gold>]]"
+"write it as: market scan [sellers] | market search [item=\"<name>\"] [cheapest] [max=<price>] [category=<name>] [pages=<n>] | market search mylist [pages=<n>] | market seller <id>[,<id>] | market buy [check] [item=\"<name>\" count=<n> max=<price> [partial] [cap=<gold>]]"
 msgstr ""
 
 msgid ""
@@ -11881,6 +11900,9 @@ msgstr "{action} şu anda kullanılamaz."
 
 msgid "{action} has no key now: {keys} is {other}'s."
 msgstr "{action} artık tuşsuz: {keys} {other} eyleminin."
+
+msgid "{action}: '{value}'"
+msgstr ""
 
 msgid "{action}: '{value}' isn't a key the bot can press."
 msgstr "{action}: '{value}' botun basabileceği bir tuş değil."
@@ -12095,6 +12117,9 @@ msgstr ""
 
 msgid "{item} is no longer on key {key} - the game put something else there"
 msgstr "{item} artık {key} tuşunda değil - oyun oraya başka bir şey koydu"
+
+msgid "{item} is used up - no other potion will be drunk in its place"
+msgstr ""
 
 msgid ""
 "{item} is worn and the Forger doesn't enhance worn pieces: take it off first - nothing was touched"
@@ -12795,6 +12820,10 @@ msgstr ""
 msgid "{potion}:"
 msgstr ""
 
+msgid ""
+"{potion}: its price page couldn't be read, so only what the bag holds is used and nothing is bought"
+msgstr ""
+
 msgid "{price} a unit is over the most you set ({most})"
 msgstr ""
 
@@ -13177,6 +13206,9 @@ msgstr "{w} x {h} kare, {n} çıkış."
 #~ "\n"
 #~ "Bu; dövüş, tuş, iksir, çanta, evcil hayvan, yolculuk ve stok seçimlerini değiştirir. {character} karakterinin kendi taraması ve öğrenilmiş Kalp taşı konumu korunur. Evet'i seçene kadar hiçbir şey değişmez."
 
+#~ msgid "Replace this character's lists with theirs"
+#~ msgstr "Bu karakterin listelerini onunkilerle değiştir"
+
 #~ msgid ""
 #~ "Saved bindings replace their game slots. Slots marked Leave unchanged keep their current bindings."
 #~ msgstr ""
@@ -13184,6 +13216,9 @@ msgstr "{w} x {h} kare, {n} çıkış."
 
 #~ msgid "Shard prices change at the Shard Market, so these prices are estimated:"
 #~ msgstr "Parça fiyatları Parça pazarında değiştiği için bu fiyatlar tahminidir:"
+
+#~ msgid "Stop every running bot first, then update."
+#~ msgstr "Önce çalışan tüm botları durdur, sonra güncelle."
 
 #~ msgid "Tell the Gang chat of each boss seen (in English)"
 #~ msgstr "Görülen her patronu Gang sohbetine bildir (İngilizce)"
