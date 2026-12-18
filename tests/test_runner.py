@@ -373,6 +373,18 @@ def test_run_writes_to_the_confirmed_character_log(monkeypatch: pytest.MonkeyPat
     assert not list(tmp_path.glob("????-??-??.log"))
 
 
+def test_chain_gathering_refuses_to_start_on_another_character(
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    run, _links, _logs, done = make(monkeypatch, tmp_path, text="gather\n")
+    run.kind, run.title, run.in_chain = "tool", "gather", True
+    run.profile = settings.character_profile("Other", 99, "S1")
+
+    run.run()
+
+    assert run.bot is None and run.failed and run.end_kind == "player"
+    assert done and "Hero is logged in now, not Other" in done[0]
+
+
 def test_write_log_swallows_an_oserror(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(paths, "LOGS", str(tmp_path / "missing"))
     R._write_log("nothing")            # must not raise

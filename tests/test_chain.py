@@ -22,8 +22,9 @@ def files(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
 
 
 def test_the_rows_and_the_end_are_saved_and_read_back() -> None:
-    chain.save(ROWS, "close")
-    assert chain.load() == (ROWS, "close")
+    rows = ROWS + [chain.Row("Miner", "gather")]
+    chain.save(rows, "close")
+    assert chain.load() == (rows, "close")
 
 
 def test_nothing_saved_reads_as_an_empty_chain_that_stays() -> None:

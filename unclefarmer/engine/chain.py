@@ -1,6 +1,6 @@
 """Character chain (Run, Character chain): several characters farm one after the other in one game.
 
-Each row is a character and what it does: one of the player's plans, or its Autopilot day. The chain
+Each row is a character and what it does: a plan, its Autopilot day, or Gathering. The chain
 takes the first row not done this game day (00:00 GMT), logs the character in the game out (the
 setting menu's Switch account, as `wait` does) when it isn't that row's, and starts the row's run,
 which logs the row's character in by itself (the saved account, as a schedule does). A run that
@@ -26,6 +26,7 @@ from .. import daily, jsonio as json, paths
 CHAIN_FILE = os.path.join(paths.APP, "chain.json")
 DONE_FILE = "_chain_done.json"         # in the profiles folder
 ENDS = ("stay", "close")
+GATHERING = ("tool", "gather")
 TRIES = 2                              # failed runs of a row in one chain before it is left for the day
 REDO_SPARE = 600.0                     # seconds of drop time left past the kept time: done again
 REDO_MOST = 2                          # ... at most this many times a game day
@@ -34,7 +35,7 @@ _lock = threading.Lock()
 
 @dataclass(frozen=True)
 class Row:
-    """One character of the chain and what it does: do = "plan" (plan = its name) or "autopilot"."""
+    """One character and what it does: "plan" (with its name), "autopilot", or "gather"."""
     profile: str
     do: str
     plan: str = ""
@@ -46,7 +47,7 @@ def _rows(raw: object) -> list[Row]:
         if not json.is_object(r) or not r.get("profile"):
             continue
         do = str(r.get("do") or "")
-        if do == "autopilot" or (do == "plan" and r.get("plan")):
+        if do in ("autopilot", "gather") or (do == "plan" and r.get("plan")):
             out.append(Row(str(r["profile"]), do, str(r.get("plan") or "")))
     return out
 
@@ -124,7 +125,7 @@ def next_row(rows: list[Row], marks: dict[str, dict[str, Any]], failed: dict[str
             return r
     for r in rows:
         m = marks.get(r.profile)
-        if (m and float(m.get("spare") or 0) > REDO_SPARE and int(m.get("redone") or 0) < REDO_MOST
+        if (r.do != "gather" and m and float(m.get("spare") or 0) > REDO_SPARE and int(m.get("redone") or 0) < REDO_MOST
                 and failed.get(r.profile, 0) < TRIES):
             return r
     return None

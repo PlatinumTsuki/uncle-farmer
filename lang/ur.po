@@ -430,8 +430,8 @@ msgstr "Jab boss baar baar wapas aaye to kuch der ke &liye map chhor dein"
 msgid "&Legendary"
 msgstr "&Legendary"
 
-msgid "&Let every character farm again today"
-msgstr "&Sab kirdaaron ko aaj dobara farm karne dein"
+msgid "&Let every character run again today"
+msgstr "&Sab characters ko aaj dobara chalne dein"
 
 msgid "&Let it shut down"
 msgstr "Shutdown &hone dein"
@@ -2390,8 +2390,8 @@ msgstr "Har character"
 msgid "Every character of its class"
 msgstr "Is class ka har character"
 
-msgid "Every character of the chain can farm again today."
-msgstr "Chain ka har kirdaar aaj dobara farm kar sakta hai."
+msgid "Every character of the chain can run again today."
+msgstr "Chain ka har character aaj dobara apna kaam kar sakta hai."
 
 msgid "Every character the bot can log in is in the chain already."
 msgstr "Har woh kirdaar jise bot log in kar sakta hai pehle se chain mein hai."
@@ -5817,8 +5817,17 @@ msgid ""
 msgstr ""
 "Kirdaaron ki chain khatam ho gayi. Ye kirdaar aaj farm nahin kar sake: {names}"
 
+msgid ""
+"The character chain is over. These characters did not finish today: {names}"
+msgstr ""
+"Character chain khatam ho gayi. In characters ka kaam aaj mukammal nahi hua: {names}"
+
 msgid "The character chain is over: every character has farmed today."
 msgstr "Kirdaaron ki chain khatam ho gayi: har kirdaar ne aaj farm kar liya."
+
+msgid "The character chain is over: every character is done today."
+msgstr ""
+"Character chain khatam ho gayi: aaj sab characters ka kaam mukammal ho gaya."
 
 msgid ""
 "The character chain is over: the day's farming is over (the drop time resets at {reset})."
@@ -5859,9 +5868,9 @@ msgid "The character's plan"
 msgstr "Character ka plan"
 
 msgid ""
-"The characters farm one after the other in the game selected when the chain starts. Each one is logged in by itself (its saved account), does its plan or its Autopilot day, and is done for the game's day when its run ends by itself; then the next one comes. Stop ends the whole chain. A character done with more than 10 minutes of drop time left is done again once the others are."
+"The characters run one after the other in the selected game. Each one logs in using its saved account and runs its plan, Autopilot day, or Gathering. It is done for the game's day when its run ends by itself; then the next one comes. Stop ends the whole chain. A farming character with more than 10 minutes of drop time left may run again once the others are done. Gathering uses the character's Tools, Gathering settings."
 msgstr ""
-"Kirdaar ek ke baad ek us game mein farm karte hain jo chain shuru hote waqt chuna gaya ho. Har ek khud log in hota hai (us ka mahfooz account), apna plan ya Autopilot din karta hai, aur jab us ka run khud khatam ho to game ke din ke liye mukammal ginaa jata hai; phir agla aata hai. Stop poori chain rok deta hai. Jis kirdaar ke paas 10 minute se zyada drop time bacha ho, woh baaqi sab ke baad dobara kiya jata hai."
+"Characters chuni hui game mein bari bari apna kaam karte hain. Har character apne saved account se login karta hai aur apna plan, Autopilot ka din ya Gathering chalata hai. Jab run khud khatam ho jaye to us game ke din ka kaam mukammal ho jata hai aur agla character aata hai. Stop poori chain rok deta hai. Agar farming character ke paas 10 minute se zyada drop time bacha ho to baqi characters ke baad uski bari dobara aa sakti hai. Gathering har character ki Tools, Gathering settings istemal karti hai."
 
 msgid "The clipboard couldn't be opened."
 msgstr "Clipboard khul nahi saka."
@@ -13431,6 +13440,9 @@ msgstr "{w} bar {h} tiles, {n} exits."
 #~ msgstr ""
 #~ "&Construction builds roz (game 2 deta hai; muft, har aik contribution aur arnebia deti hai):"
 
+#~ msgid "&Let every character farm again today"
+#~ msgstr "&Sab kirdaaron ko aaj dobara farm karne dein"
+
 #~ msgid "&Names or ids (separated by commas):"
 #~ msgstr "&Naam ya id (comma se alag):"
 
@@ -13481,6 +13493,9 @@ msgstr "{w} bar {h} tiles, {n} exits."
 
 #~ msgid "Damage data: null (no hit data for this run)"
 #~ msgstr "Damage data: null (is run ka hit data nahi)"
+
+#~ msgid "Every character of the chain can farm again today."
+#~ msgstr "Chain ka har kirdaar aaj dobara farm kar sakta hai."
 
 #~ msgid "Gangs, in &order (the bot goes to each in turn):"
 #~ msgstr "Gangs, &tarteeb se (bot baari baari har ek mein jata hai):"
@@ -13563,6 +13578,11 @@ msgstr "{w} bar {h} tiles, {n} exits."
 
 #~ msgid "The character hasn't learned {skill}."
 #~ msgstr "Character ne {skill} nahi seekhi."
+
+#~ msgid ""
+#~ "The characters farm one after the other in the game selected when the chain starts. Each one is logged in by itself (its saved account), does its plan or its Autopilot day, and is done for the game's day when its run ends by itself; then the next one comes. Stop ends the whole chain. A character done with more than 10 minutes of drop time left is done again once the others are."
+#~ msgstr ""
+#~ "Kirdaar ek ke baad ek us game mein farm karte hain jo chain shuru hote waqt chuna gaya ho. Har ek khud log in hota hai (us ka mahfooz account), apna plan ya Autopilot din karta hai, aur jab us ka run khud khatam ho to game ke din ke liye mukammal ginaa jata hai; phir agla aata hai. Stop poori chain rok deta hai. Jis kirdaar ke paas 10 minute se zyada drop time bacha ho, woh baaqi sab ke baad dobara kiya jata hai."
 
 #~ msgid ""
 #~ "The update reinstalls Uncle Farmer's agent, which the open games have loaded, so every Mist World window must close first.\n"

@@ -21,7 +21,7 @@ from ..clock import CLOCK, Clock, clock_for
 from ..errors import carry_on
 from ..i18n import _
 from ..link import agents, AgentError, AgentLink, server_name
-from . import (chores, deadserver, keyboard, keyslots, medals, restarts, resume, takeback, talents, teamlead, triggers,
+from . import (chain, chores, deadserver, keyboard, keyslots, medals, restarts, resume, takeback, talents, teamlead, triggers,
                xpcard)
 from .bot import Bot, Respawned, Stopped
 from .botparts.base import GameBroken, GameLost, WrongCharacter
@@ -352,6 +352,9 @@ class Run(threading.Thread):
             self._note_unknown_server(link, observed)
         if self._keyboard_errand() and self.profile and not settings.is_profile_of(observed, self.profile):
             raise Stopped(_("Select the same character before applying the keyboard profile."))
+        if self.chain_gathering() and self.profile and not settings.is_profile_of(observed, self.profile):
+            raise WrongCharacter(_("{other} is logged in now, not {name}: the run stops rather than farming as the "
+                                   "wrong character", other=character, name=settings.profile_display(self.profile)))
         # The Games list may already know this client's server.  Keep that confirmed identity if
         # one server lookup briefly fails while starting the run.
         if not (self.profile and settings.same_character(self.profile, observed)
@@ -1062,6 +1065,9 @@ class Run(threading.Thread):
         return reason
 
     # ---------------------------------------------------------------- the run's place
+    def chain_gathering(self) -> bool:
+        return getattr(self, "in_chain", False) and (getattr(self, "kind", ""), self.title) == chain.GATHERING
+
     def keeps_place(self) -> bool:
         """Only a plan or a script is carried on: a tool, a trigger list, an errand or the walking
         assistant is quick to start again by hand."""

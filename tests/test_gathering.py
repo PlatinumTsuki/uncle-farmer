@@ -78,11 +78,14 @@ class Game:
     def day_gate(self) -> None:
         pass                            # no daily stop passed over
 
-    def __init__(self, map_id: int=1561, vitality: int=20, catches_on: bool=True) -> None:
+    def __init__(self, map_id: int=1561, vitality: int=20, catches_on: bool=True, *,
+                 profession: str = "Fishing", gathered_item: str = "Milkfish") -> None:
         self.clock = Clock()
         self.p: dict[str, Any] = {"use_key": "rctrl", "bag_full_at": 100, "gem_keep_arnebia": 20000}
         self.a = Agent(self)
-        self.skills: dict[str, Any] = SKILLS
+        self.profession, self.gathered_item = profession, gathered_item
+        self.skills: dict[str, Any] = (SKILLS if profession == "Fishing" else
+                                       {"profession": [{"id": 13, "name": profession}], "profession_ranks": {"13": 3}})
         self.character = "Hero"
         self.stop_event = threading.Event()
         self.mid = map_id
@@ -126,8 +129,8 @@ class Game:
                 self.said.append((self.ms(), "lack of vitality"))
                 break
             self.vitality -= 1
-            self.casts.append({"t": self.ms(), "caster": ME, "seq": len(self.casts), "skill": "Fishing"})
-            self.bag["Milkfish"] = self.bag.get("Milkfish", 0) + 2
+            self.casts.append({"t": self.ms(), "caster": ME, "seq": len(self.casts), "skill": self.profession})
+            self.bag[self.gathered_item] = self.bag.get(self.gathered_item, 0) + 2
             self.next_cast += 2.04
         self.clock.now = max(self.clock.now, end)
 
@@ -199,7 +202,9 @@ class Game:
     def key(self, k: str, ms: int=60) -> None:
         self.pressed.append(k)
         self.a.actions += 1
-        if k == "rctrl" and getattr(self, "cursor", None) == (gathering.PANEL, 1):
+        rows: list[dict[str, Any]] = self.skills.get("profession") or []
+        selected = next((i for i, row in enumerate(rows) if row.get("name") == self.profession), -1)
+        if selected >= 0 and k == "rctrl" and getattr(self, "cursor", None) == (gathering.PANEL, selected):
             if self.gathering:
                 self._stop(self)          # the use key on a skill that is going stops it, asking nothing
                 self.page = None
@@ -212,8 +217,8 @@ class Game:
     # menus
     def entries(self) -> list[Entry]:
         menus: dict[str, Page] = {
-            "skill": [("Start Fishing", "confirm")],
-            "confirm": [("Fishing; Use the Fishing Skill to catch fish in the specified Water area.", None),
+            "skill": [(f"Start {self.profession}", "confirm")],
+            "confirm": [(f"{self.profession}; Use the {self.profession} Skill.", None),
                         ("Confirm", self._start)]}
         page = menus.get(self.page or "") or self.pages.get(self.page or "")
         return page(self) if callable(page) else (page or [])

@@ -330,16 +330,18 @@ The two lists are the same ones as **Character settings → Triggers**: change t
 
 ### Character chain: several characters in one game
 
-**Run → Character chain** (Ctrl+Shift+C) lists characters that farm one after the other in the same game,
+**Run → Character chain** (Ctrl+Shift+C) lists characters that run one after the other in the same game,
 in order. For each one you choose what it does: one of your plans, or its Autopilot day (its Before
-farming list, its farming and its After farming list, as Run, Autopilot has it). Only characters whose
+farming list, its farming and its After farming list, as Run, Autopilot has it), or **Gathering**.
+A Gathering row uses that character's **Tools → Gathering** settings and learned profession. It can run
+after the daily farming cutoff and does not repeat based on spare drop time. Only characters whose
 account the bot knows can be added: log in to each one once by hand. Characters can be on the same account
 or on different ones.
 
 **Start the chain** works in the game selected in the Games list. The bot takes the first character not
 done today (the game's day, 00:00 GMT to 00:00 GMT). When another character is in the game, it logs that
 one out with the setting menu's Switch account, as a player does, and the chain's character is logged in
-by itself, as for a schedule. Then its plan or its day runs.
+by itself, as for a schedule. Then its selected activity runs.
 
 - **A run that ends by itself** (the plan done, the drop time used up, the next level, the daily stop):
   the character is done for today, and the next one comes.
@@ -347,7 +349,8 @@ by itself, as for a schedule. Then its plan or its day runs.
 - `next` by private message: this character is done for today, and the next one comes.
 - **A run that fails** (an error, an account the game doesn't have): the character isn't marked, and the
   chain goes on. After two failures it is left out of this chain.
-- **A game lost** during a run is opened again and the run carried on, as always; the chain waits for it.
+- **A game lost** during a run is reopened if automatic recovery is enabled. The chain waits for it.
+  Gathering starts again with the character's current Vitality and saved daily Gathering progress.
 - **A character done with more than 10 minutes of drop time left** (its plan ended early: its own time or
   kill limit) is done again once all the others are, at most twice a day. A character stopped for
   safety (too many deaths, out of potions, broken gear) is done for the day, whatever drop time it has
@@ -360,7 +363,7 @@ by itself, as for a schedule. Then its plan or its day runs.
 
 **At the end of the chain**: stay logged in on the last character, or close the game. The setting
 **After farming stops automatically** (close the game, shut down) doesn't apply between characters of
-a chain. **Let every character farm again today** clears the day's marks.
+a chain. **Let every character run again today** clears the day's chain marks.
 
 ### A lost game, and runs that didn't finish
 

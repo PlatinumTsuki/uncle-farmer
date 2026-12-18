@@ -8,6 +8,7 @@ import datetime as dt
 from types import SimpleNamespace
 from typing import Any
 
+from unclefarmer.engine.chain import State
 from unclefarmer.gui.mainparts import carryon, chain, scheduling, transfer
 
 
@@ -16,7 +17,7 @@ class Window:
 
     def __init__(self) -> None:
         self.said: list[tuple[str, bool]] = []
-        self.chain_state: Any = SimpleNamespace(stop=SimpleNamespace(set=lambda: None))
+        self.chain_state: State | None = State(7, [])
         self.chain_timer = None
         self.transfer_job: Any = SimpleNamespace(stop=SimpleNamespace(set=lambda: None))
         self.transfer_timer = None

@@ -122,6 +122,8 @@ class ChainMixin(FrameParts):
             return False
         st.stop.set()                    # a logout going on a worker ends at once, and is not the next chain's
         self.chain_state = None
+        if st.waiting and st.current is not None and st.current.do == "gather":
+            self.cancel_carry_on(st.current.profile)
         if self.chain_timer is not None:
             self.chain_timer.Stop()
         self.say(why or _("The character chain stopped."), event=why is not None)   # (no reason: the player's Stop)
@@ -148,12 +150,13 @@ class ChainMixin(FrameParts):
         if st is None or self.destroyed or st.phase == "logout":
             return
         _end, blocked = daily.plan(settings.load_app())
-        if blocked:
+        st.advance = False
+        rows = [row for row in st.rows if row.do == "gather"] if blocked else st.rows
+        row = chain.next_row(rows, chain.done_today(), st.failed)
+        if row is None and blocked:
             self.chain_over(_("The character chain is over: the day's farming is over (the drop time resets at "
                               "{reset}).", reset=blocked))
             return
-        st.advance = False
-        row = chain.next_row(st.rows, chain.done_today(), st.failed)
         if row is None:
             self.chain_over()
             return
@@ -203,7 +206,9 @@ class ChainMixin(FrameParts):
                    what=self.item_label(item)), event=True)
 
     def chain_item(self, row: chain.Row) -> Item | None:
-        """What a row runs: its plan, or its character's Autopilot day (as Run, Autopilot starts it)."""
+        """Resolve the row to the same item a standalone run would start."""
+        if row.do == "gather":
+            return chain.GATHERING
         if row.do == "plan":
             item: Item = ("plan", row.plan)
             return item if item in self.items else None
@@ -261,8 +266,8 @@ class ChainMixin(FrameParts):
         if st is None or st.current is None or not run.in_chain:
             return
         st.pid = run.pid
-        what = chain.after_run(st, run.stop_event.is_set(), run.ended_by_itself, run.game_lost, run.drop_spare,
-                               run.end_kind)
+        completed = run.ended_by_itself and (st.current.do != "gather" or not run.failed)
+        what = chain.after_run(st, run.stop_event.is_set(), completed, run.game_lost, run.drop_spare, run.end_kind)
         if what == "wait" and not self.chain_revived(st.current.profile):
             # revive won't open it again (turned off, three times today, an account it doesn't know)
             st.failed[st.current.profile] = st.failed.get(st.current.profile, 0) + 1
@@ -273,7 +278,11 @@ class ChainMixin(FrameParts):
             self.cancel_chain(None if run.stop_event.is_set() else
                               _("The character chain stopped: its character was called away, or a player took its game."))
         elif what == "over":
-            self.chain_over(_("The character chain is over: the day's farming is over."))
+            gathering = [row for row in st.rows if row.do == "gather"]
+            if chain.next_row(gathering, chain.done_today(), st.failed) is not None:
+                self.chain_later(st, NEXT_MS)
+            else:
+                self.chain_over(_("The character chain is over: the day's farming is over."))
         elif what == "wait":
             st.waiting = self.clock.time()
             self.say(_("Character chain: waiting for {name}'s game to come back",
@@ -299,6 +308,8 @@ class ChainMixin(FrameParts):
                                                  and now - st.waiting > 60):
                 st.waiting = 0.0
                 if st.current is not None:
+                    if st.current.do == "gather":
+                        self.cancel_carry_on(st.current.profile)
                     st.failed[st.current.profile] = st.failed.get(st.current.profile, 0) + 1
                 st.phase = ""
                 self.chain_step()
@@ -318,6 +329,10 @@ class ChainMixin(FrameParts):
             return
         done = chain.done_today()
         left = [settings.profile_display(r.profile) for r in st.rows if r.profile not in done]
+        if why is None and any(row.do == "gather" for row in st.rows):
+            why = (_("The character chain is over: every character is done today.") if not left else
+                   _("The character chain is over. These characters did not finish today: {names}",
+                     names=", ".join(left)))
         self.cancel_chain(why or (_("The character chain is over: every character has farmed today.") if not left else
                                   _("The character chain is over. These characters couldn't farm today: {names}",
                                     names=", ".join(left))))

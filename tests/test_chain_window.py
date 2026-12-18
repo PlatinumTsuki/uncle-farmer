@@ -12,11 +12,14 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from conftest import Clock
+from conftest import Clock, as_bot, stand_in
 
 from unclefarmer import daily, paths, settings
-from unclefarmer.engine import chain
-from unclefarmer.gui.mainparts import chain as part
+from test_gathering import Game
+from unclefarmer.engine import activities, chain, gathering, resume
+from unclefarmer.engine.runner import Run
+from unclefarmer.gui.mainparts import carryon, chain as part
+from unclefarmer.gui.mainparts.runs import run_text_and_profile
 
 A, B = "Hero\x1fS1\x1f1", "Bob\x1fS1\x1f2"
 ROWS = [chain.Row(A, "plan", "Monkey"), chain.Row(B, "plan", "Mermaid")]
@@ -27,6 +30,7 @@ class FakeRun:
         self.pid, self.profile = pid, profile
         self.stop_event = threading.Event()
         self.ended_by_itself = False
+        self.failed = False
         self.game_lost = False
         self.drop_spare: float | None = None
         self.in_chain = False
@@ -169,6 +173,94 @@ def test_a_run_that_ended_by_itself_brings_the_next_character(later: list[Any]) 
     ended(f, later, ended_by_itself=True)
     assert A in chain.done_today()
     assert f.logged_out == [(7, A)]                    # B's turn: A logged out first
+
+
+@pytest.mark.parametrize("other_skill, other_item", [("Mining", "Iron Ore"), ("Collect Herbs", "Herbs")])
+def test_gathering_chain_switches_characters_and_uses_their_saved_professions(
+        later: list[Any], other_skill: str, other_item: str) -> None:
+    chain.save([chain.Row(A, "gather"), chain.Row(B, "gather")], "stay")
+    f = Frame(A)
+    f.start_chain()
+    go(later)
+
+    for profile, skill, item in ((A, "Fishing", "Milkfish"), (B, other_skill, other_item)):
+        _, selected, target = f.started[-1]
+        text, selected_profile, error = run_text_and_profile(selected, target)
+        assert (text, selected_profile, error) == ("gather\n", profile, None)
+        place = gathering.places(gathering.DEFAULTS, skill)[0]
+        cfg = dict(gathering.DEFAULTS, gang=False, sell=False, place=place["label"])
+        settings.save_profile(profile, {"gathering": cfg})
+        game = Game(vitality=2, profession=skill, gathered_item=item)
+        game.p.update(settings.load_profile(profile))
+        assert text is not None
+        activities.run(as_bot(game), text.strip())
+        assert game.travelled == [(place["map"], (place["x"], place["y"]))]
+        assert game.bag[item] == 4 and game.vitality == 0
+        assert {cast["skill"] for cast in game.casts} == {skill}
+        ended(f, later, ended_by_itself=True)
+        if profile == A:
+            assert f.logged_out == [(7, A)]
+            f.games = [(7, None, None)]
+            f.chain_logged_out(f.chain_state, None)
+            go(later)
+
+    assert f.started == [(7, chain.GATHERING, A), (7, chain.GATHERING, B)]
+    assert set(chain.done_today()) == {A, B}
+    assert f.chain_state is None
+
+
+def test_a_failed_gathering_row_is_not_marked_and_the_chain_advances(later: list[Any]) -> None:
+    chain.save([chain.Row(A, "gather"), ROWS[1]], "stay")
+    f = Frame(A)
+    f.start_chain()
+    go(later)
+    # A tool can park in safety after throwing Stopped. Parking does not mean its work succeeded.
+    ended(f, later, failed=True, ended_by_itself=True)
+    assert f.chain_state is not None and f.chain_state.failed == {A: 1}
+    assert A not in chain.done_today()
+    ended(f, later, failed=True, ended_by_itself=True)
+    assert f.logged_out == [(7, A)]
+    assert f.chain_state is not None and f.chain_state.failed == {A: chain.TRIES}
+
+
+def test_a_lost_gathering_run_is_reopened_and_adopted(later: list[Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    chain.save([chain.Row(A, "gather"), ROWS[1]], "stay")
+    f = Frame(A)
+    f.start_chain()
+    go(later)
+    lost = Run("gather\n", "gather", 7, lambda *_: None, lambda *_: None)
+    lost.kind, lost.profile, lost.in_chain, lost.game_lost = "tool", A, True, True
+    f.s = {"restart_lost_games": True}
+    f.killing_games = set[int]()
+    f.back_on_line = lambda run, key: False
+    f._reopen = carryon.CarryOnMixin._reopen.__get__(f)
+    monkeypatch.setattr(settings, "automatic_login_profiles", stand_in(settings.automatic_login_profiles,
+                                                                       lambda: [(A, "test@example.invalid")]))
+    monkeypatch.setattr(carryon.gameinstall, "running_games", stand_in(carryon.gameinstall.running_games, lambda: []))
+    def queue(rows: Any, *, ours_only: bool) -> None:
+        assert ours_only
+        f.carry_queue.extend((key, row, item, f.clock.time()) for key, row, item in rows)
+    f.carry_on = queue
+    carryon.CarryOnMixin.revive.__get__(f)(lost)
+    assert [(key, row, item) for key, row, item, _since in f.carry_queue] == [(A, {}, chain.GATHERING)]
+    assert resume.get(A) is None
+    ended(f, later, game_lost=True)
+    assert f.chain_state is not None and f.chain_state.waiting
+    f.games = [(9, None, None)]
+    f.start(9, chain.GATHERING, profile=A)
+    assert f.runs[9].in_chain and f.chain_state.pid == 9 and not f.chain_state.waiting
+
+
+def test_gathering_can_run_after_the_farming_cutoff(later: list[Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(daily, "plan", lambda app: (None, "00:00"))
+    chain.save([ROWS[0], chain.Row(B, "gather")], "stay")
+    f = Frame(B)
+    f.start_chain()
+    go(later)
+    assert f.started == [(7, chain.GATHERING, B)]
+    ended(f, later, ended_by_itself=True)
+    assert set(chain.done_today()) == {B}
+    assert f.chain_state is None
 
 
 def test_stop_ends_the_chain(later: list[Any]) -> None:
