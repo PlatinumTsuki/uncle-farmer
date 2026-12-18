@@ -1215,7 +1215,14 @@ def export_profile(character: str, path: str) -> None:
 
 
 def read_profile_export(path: str) -> tuple[str, dict[str, Any]]:
+    """The character name and the settings of a file to import (see read_profile_import)."""
+    source, profile, _left_out = read_profile_import(path)
+    return source, profile
+
+
+def read_profile_import(path: str) -> tuple[str, dict[str, Any], bool]:
     """Read a portable export or an ordinary existing profile without changing a profile.
+    The third value is True when the file leaves some player choices out: they take their defaults.
 
     Before this feature existed, profiles were the portable format: players naturally keep and
     share ``profiles\\<character>.json``.  Those files remain supported.  An envelope is still
@@ -1240,15 +1247,12 @@ def read_profile_export(path: str) -> tuple[str, dict[str, Any]]:
         if not json.is_object(data):
             raise ValueError(_("the character-settings file has no settings"))
     else:
-        # A plain profile must actually contain at least one recognised profile choice.  Without
-        # this a settings.json or any unrelated JSON object would silently become default profile
-        # settings at import time.
-        # One shared name is not enough (the app's settings.json and the plans share a few): a
-        # saved profile holds the keys every profile is saved with (see _a_profile).
-        if not _a_profile(raw):
-            raise ValueError(_("this JSON file doesn't contain character settings: it must be an export from Uncle Farmer "
-                               "or a whole saved profile (its identity, attack keys or PK mode in it), not a few settings "
-                               "alone, which would reset all the others"))
+        # A plain profile must contain at least one recognised profile choice: without that a
+        # settings.json or any unrelated JSON object would silently become default profile settings.
+        # A file with only a few of the choices is accepted; the import question says that every
+        # other choice goes back to its default (see import_confirmation).
+        if not set(raw).intersection(PROFILE_DEFAULTS):
+            raise ValueError(_("this JSON file doesn't contain any character settings"))
         data = raw
         base = os.path.basename(path)
         source = base[:-len(".unclefarmer-profile.json")] if base.endswith(".unclefarmer-profile.json") \
@@ -1264,7 +1268,8 @@ def read_profile_export(path: str) -> tuple[str, dict[str, Any]]:
         raise ValueError(_("the character-settings file has an invalid setting: {fields}",
                            fields=fields or _("data"))) from None
     _drop_character_specific(profile)
-    return str(source).strip(), _upgrade(profile)
+    left_out = set(PROFILE_DEFAULTS) - CHARACTER_SPECIFIC_PROFILE_KEYS - set(data)
+    return str(source).strip(), _upgrade(profile), bool(left_out)
 
 
 def import_profile(character: str, imported: dict[str, Any]) -> None:

@@ -294,12 +294,12 @@ def test_plain_existing_profile_can_be_imported(tmp_path: Path, monkeypatch: pyt
 def test_unrelated_plain_json_cannot_be_imported(tmp_path: Path) -> None:
     path = tmp_path / "settings.json"
     path.write_text(json.dumps({"language": "en", "speak": True}), encoding="utf-8")
-    with pytest.raises(ValueError, match="doesn't contain character settings"):
+    with pytest.raises(ValueError, match="doesn't contain any character settings"):
         settings.read_profile_export(str(path))
 
 
 @pytest.mark.parametrize("raw, message", [
-    ({}, "doesn't contain character settings"),
+    ({}, "doesn't contain any character settings"),
     ({"format": settings.PROFILE_EXPORT_FORMAT, "version": 99, "character": "A", "settings": {}}, "unsupported"),
     ({"format": settings.PROFILE_EXPORT_FORMAT, "version": 1, "character": "A", "settings": {"attack_gap": "wide"}},
      "invalid setting"),
@@ -308,11 +308,4 @@ def test_bad_character_settings_exports_are_rejected(tmp_path: Path, raw: dict[s
     path = tmp_path / "bad.json"
     path.write_text(json.dumps(raw), encoding="utf-8")
     with pytest.raises(ValueError, match=message):
-        settings.read_profile_export(str(path))
-
-
-def test_a_hand_reduced_profile_is_refused_and_the_message_says_why(tmp_path: Path) -> None:
-    path = tmp_path / "friend.json"
-    path.write_text(json.dumps({"hp_potion": "Small", "bag_rules": []}), encoding="utf-8")
-    with pytest.raises(ValueError, match="not a few settings alone"):
         settings.read_profile_export(str(path))
