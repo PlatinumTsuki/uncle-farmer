@@ -97,6 +97,25 @@ def test_the_best_map_is_the_first_that_fits_the_level_now() -> None:
         script.best_map(SheetBot(None))  # type: ignore[arg-type]
 
 
+@pytest.mark.parametrize("level", [5, 24, 100, 109])
+def test_the_best_map_is_never_the_games_test_map(level: int) -> None:
+    from unclefarmer import atlas
+    assert atlas.maps_for_level(level) == []        # no field fits: said, not walked to a map nobody can enter
+    with pytest.raises(script.Stopped, match=f"no farming map fits level {level}"):
+        script.best_map(SheetBot(level))  # type: ignore[arg-type]
+
+
+def test_the_best_map_is_a_field(monkeypatch: pytest.MonkeyPatch) -> None:
+    from unclefarmer import atlas
+    real = atlas.kind
+
+    def kind(mid: int | str) -> str | None:
+        return "dungeon" if int(mid) == 1531 else real(mid)
+    monkeypatch.setattr(atlas, "kind", kind)
+    with pytest.raises(script.Stopped, match="no farming map fits level 70"):
+        script.best_map(SheetBot(70))  # type: ignore[arg-type]
+
+
 def test_what_start_runs_for_each_choice() -> None:
     p = profile(autopilot_plan="plan:margit")
     assert autopilot.item_for(p, "Hero", "farm\n") == ("plan", "margit")

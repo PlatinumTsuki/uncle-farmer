@@ -79,16 +79,17 @@ class FarmingMixin(Parts):
     modes_retries: int = 0
 
     def set_modes(self) -> None:
-        """Press the mode keys until the game's PK mode and target mode are the profile's."""
+        """Press the mode keys until the game's PK mode and target mode are the profile's. "Leave the PK
+        mode as it is" (set_modes off) leaves only the PK mode: the target keys must still pick enemies,
+        which talking to an NPC (the bot puts the keys on NPCs itself) would otherwise leave undone."""
         p = self.p
-        if not p.get("set_modes", True):
-            return
         m = self.a.json("mem modes")
         if "error" in m:
             self.log(_("can't read the game's modes ({why}) - not changing them", why=m["error"]))
             return
-        jobs = (("pk", p["pk_key"], p["pk_mode"], PK_MODES, len(PK_MODES)),
-                ("target", p["target_mode_key"], p["target_mode"], TARGET_MODES, len(TARGET_MODES)))
+        jobs = [("target", p["target_mode_key"], p["target_mode"], TARGET_MODES, len(TARGET_MODES))]
+        if p.get("set_modes", True):
+            jobs.insert(0, ("pk", p["pk_key"], p["pk_mode"], PK_MODES, len(PK_MODES)))
         missed = False
         for field, key, want, names, size in jobs:
             if field not in m or m[field] == want:
@@ -219,7 +220,7 @@ class FarmingMixin(Parts):
             def sighted(_me: dict[str, Any]) -> bool:
                 snap = self.snap()
                 return teamhunt.interrupt_patrol(as_bot(self), snap) or self._boss_stops_walk(snap) or bool(
-                    self.targets(snap, area, only, skip, avoid, limit=chase))
+                    self.targets(snap, area, only, skip, avoid, limit=chase)) or self._chest_stops_walk(snap, map_id)
 
             last_supply_check = self.clock.time()
             was = (self.in_instance, self.pack_min)
@@ -262,6 +263,7 @@ class FarmingMixin(Parts):
             teamlead.start_farm(as_bot(self))
         tally = getattr(self, "tally", None)
         if tally is not None:
+            tally.settle(self, quiet=True)    # what came before is not this map's
             tally.on_map(map_id)          # the results, map by map (last: nothing after it can fail)
         return tally
 
@@ -271,19 +273,14 @@ class FarmingMixin(Parts):
         the run's own last reading, which counts for the run only."""
         if tally is None:
             return
-        self.__dict__["_once"] = "end"       # a lost game isn't waited for, or logged in to, again
-        try:
-            tally.update(self, force=True)
-        except Exception:  # noqa: BLE001 - never in the way of what ended the farm
-            pass
-        finally:
-            self.__dict__["_once"] = ""
+        tally.settle(self, quiet=True)       # (a lost game isn't waited for, or logged in to, again)
         tally.on_map(None)
 
     def _farm_loop(self, map_id: int, area: Sequence[float] | None, only: str, skip: str, avoid: list[tuple[float, float, float, float]], loop: list[tuple[int, int]] | None, chase: float | None, done: Callable[[], bool], sighted: Callable[[dict[str, Any]], bool], last_supply_check: float) -> None:
         loop_i = None
         while not done():
             try:
+                self.day_gate()
                 self.timing_report()
                 last_supply_check = self._restock_check(map_id, last_supply_check)
                 if self.map_id() != map_id and self._off_map(map_id):
@@ -419,6 +416,7 @@ class FarmingMixin(Parts):
             self.log(_("farming {map} meanwhile, near where we came in", map=atlas.label(away.dest)))
         tally = getattr(self, "tally", None)
         if tally is not None:
+            tally.settle(self, quiet=True)    # what happened on the way here is the farm's, not this map's
             tally.on_map(away.dest)
         end = self.clock.time() + seconds
         away.over = lambda: self.clock.time() >= end or (done is not None and done())
@@ -434,6 +432,7 @@ class FarmingMixin(Parts):
         finally:
             self.spot_no_go = hers
             if tally is not None:
+                tally.settle(self, quiet=True)    # the kills and loot made here are this map's, not home's
                 tally.on_map(home)
 
     def away_leash(self, seconds: float) -> float:
@@ -470,7 +469,8 @@ class FarmingMixin(Parts):
             return
         with self.timed("search"):
             # (the wait's end stops the walk too: one across a big map takes a while)
-            self.walk_to(cell, near=lambda _me: away.over() or bool(self._away_targets(self.snap(), away)))
+            self.walk_to(cell, near=lambda _me: away.over() or bool(self._away_targets(self.snap(), away))
+                         or chests.stops_walk(as_bot(self), self.snap()))
 
     def _away_cell(self, snap: dict[str, Any], away: _Away) -> tuple[int, int] | None:
         """The wait's next patrol cell: round where we stand, as the farm's patrol goes, within
@@ -533,6 +533,10 @@ class FarmingMixin(Parts):
         xpcard.on_farm(as_bot(self))   # a paused experience card runs again, or a new one starts
         # no kill for a long while: another part of the map (a farm of only some names never stops for it)
         return watchdog.check(as_bot(self), map_id, area, hunting=bool(only))
+
+    def _chest_stops_walk(self, snap: dict[str, Any], map_id: int) -> bool:
+        """A chest came into view, or our map's was just announced."""
+        return chests.stops_walk(as_bot(self), snap) or chesthunt.stops_walk(as_bot(self), map_id)
 
     def _side_jobs(self, snap: dict[str, Any], map_id: int, area: Sequence[float] | None) -> bool:
         """Between fights: a chest in sight, the announced one looked for, then a request to join
@@ -906,7 +910,9 @@ class FarmingMixin(Parts):
         self.log(_("the next level needs only {n} experience - going somewhere safe and stopping", n=need),
                  speak=True)
         self.finish()
-        raise Stopped(_("stopped before the next level"))
+        stop = Stopped(_("stopped before the next level"))
+        stop.plan_rule = True           # its own choice, no trouble: a chain may do it again later
+        raise stop
 
     def level_before_start(self) -> None:
         """Before a farming run sets out (before the Before farming list): with the next level
@@ -922,6 +928,7 @@ class FarmingMixin(Parts):
             return
         self.log(_("the next level needs only {n} experience - not starting to farm", n=int(need)), speak=True)
         stop = Stopped(_("stopped before the next level"))
+        stop.plan_rule = True
         stop.stay = True
         stop.chain_end = "done"            # nothing more today (Run, Character chain)
         raise stop
@@ -983,6 +990,9 @@ class FarmingMixin(Parts):
             if gathering.going_home(as_bot(self)):
                 with gathering.homeward(as_bot(self)):
                     return self._finish_at()
+            how = (self.end_place or ("start",))[0]
+            if how == "check" or (getattr(self, "check_only", False) and dungeonhold.kept(self.map_id())):
+                return self._finish_check()
             return self._finish_at()
         finally:
             stop_at = float(getattr(self, "daily_stop_at", 0.0) or 0.0)
@@ -1004,7 +1014,7 @@ class FarmingMixin(Parts):
                     if not self.start_place:
                         self.log(_("where the run started wasn't read - ending on the nearest map without monsters"),
                                  speak=True)
-                        return self._finish_safe()
+                        return self._finish_safe(fallback=True)
                     mid, cell = self.start_place[0], (self.start_place[1], self.start_place[2])
                     if self._back_in_the_base(mid, (int(cell[0]), int(cell[1]))):
                         return self._finish_off()
@@ -1012,16 +1022,16 @@ class FarmingMixin(Parts):
                         # a run started inside a dungeon that has moved us out: no way back in
                         self.log(_("the run started inside {map}, which can't be walked back into - ending "
                                    "on the nearest map without monsters", map=atlas.label(mid)))
-                        return self._finish_safe()
+                        return self._finish_safe(fallback=True)
                     if self.spawns_at(mid, cell):
                         # (a city in a field, such as central plains: a start outside its walls is
                         # monster ground, and the nearest map without monsters may be underground)
                         self.log(_("the run started where monsters spawn ({map} {x},{y}) - ending on the "
                                    "nearest map without them", map=atlas.label(mid), x=int(cell[0]), y=int(cell[1])))
-                        return self._finish_safe()
+                        return self._finish_safe(fallback=True)
                 else:
                     if len(how) != 3:
-                        return self._finish_safe()      # a place with no map in it
+                        return self._finish_safe(fallback=True)      # a place with no map in it
                     spot = how[2]
                     mid, cell = how[1], ((spot[0], spot[1]) if spot else None)
                 here = self.me()
@@ -1037,6 +1047,17 @@ class FarmingMixin(Parts):
             if self.stop_event.is_set():
                 raise
             self._way_failed(why)
+        self._finish_off()
+
+    def _finish_check(self) -> None:
+        """The end of a "Check only": it stays where it read - no way back, so no hearthstone nor travel
+        stone spent - and in a dungeon it neither farms it nor leaves it. Only when its own walk left
+        us among monsters: on to the nearest map without them."""
+        here, me, start = self.map_id(), self.me(), self.start_place
+        x, y = float(me.get("x", 0)), float(me.get("y", 0))
+        walked = not start or here != start[0] or math.hypot(x - start[1], y - start[2]) > 3
+        if walked and not dungeonhold.kept(here) and self.spawns_at(here, (x, y)):
+            self.leave_monsters()
         self._finish_off()
 
     def _out_of_the_dungeon_first(self) -> None:
@@ -1067,12 +1088,17 @@ class FarmingMixin(Parts):
         beasts.off(as_bot(self))
         if self.p.get("pet_recall_at_end", False):
             pets.recall(as_bot(self))
-        teamlead.at_end(as_bot(self))     # the team handed over, when the Team tab says so
+        if getattr(self, "team_at_end", False):     # never a tool's end, nor a walk's: a farming run's
+            teamlead.at_end(as_bot(self))     # the team handed over, when the Team tab says so
 
-    def _finish_safe(self) -> None:
-        """The old ending: somewhere no monster spawns. The hearthstone is the shortest way there
-        (the home city counts as safe); if it doesn't work, walk."""
-        if self.p.get("end_safe", True) and atlas.zones(self.map_id()):
+    def _finish_safe(self, fallback: bool = False) -> None:
+        """The ending on a map where no monster spawns, chosen by the plan or the tool ("safe"), or fallen back
+        on (fallback) when the way to the start or the place can't be taken. The hearthstone is the shortest way
+        there (the home city counts as safe); if it doesn't work, walk. "End on a map without monsters"
+        (Advanced) is only the player's say over a fallback: a "safe" ending they chose is always done."""
+        if fallback and not self.p.get("end_safe", True):
+            self.log(_("staying here: \"End on a map without monsters\" is unticked"), speak=True)
+        elif atlas.zones(self.map_id()):
             if self._in_town():
                 self.leave_monsters()         # (says so, and stays)
             elif self.p.get("end_with_hearthstone", True) and self.has_hearthstone():

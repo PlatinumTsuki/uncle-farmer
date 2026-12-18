@@ -1,14 +1,16 @@
 # pyright: reportPrivateUsage=false
 # White-box tests: they check this module's internal helpers (leading-underscore names) directly.
 """Teleport skills for travel (engine/teleskill.py, the "skill" leg in unclefarmer/travel.py and
-TravelMixin.cast_teleport), shaped on what was recorded by hand 2026-11-13: press the skill's key,
-the menu lists the places, choose one, a 10 s channel, the new map on that place's marker - and any
-hit breaks the channel with nothing to say so; no skill works inside a safe zone."""
+TravelMixin.cast_teleport), shaped on what was recorded by hand 2026-11-13: open the skill's menu
+(its key, or its row in the combat skills panel when it is on no key), the menu lists the places, choose
+one, a 10 s channel, the new map on that place's marker - and any hit
+breaks the channel with nothing to say so; no skill works inside a safe zone."""
 
 from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -284,47 +286,197 @@ def test_no_menu_is_another_try() -> None:
     assert b.cast_teleport(dict(LEG)) is None
 
 
-@pytest.mark.parametrize(("skill", "place", "dest"), [
-    ("Teleportation", "holy blood square", 1121),
-    ("Elven Teleportation", "mist gods ruins", 1561),
-])
-@pytest.mark.parametrize("can_select", [True, False])
+class Panel:
+    """The bag's combat skills panel as the bot sees it: the skills read, the panel and cursor the
+    game reports, and a journal of what the bot did to it."""
+
+    def __init__(self, b: Caster, monkeypatch: pytest.MonkeyPatch, skill: str, place: str, dest: int) -> None:
+        self.b = b
+        self.skill, self.place, self.dest = skill, place, dest
+        self.panel, self.cursor = 2, 0
+        self.reach = True                   # the cursor gets onto the row
+        self.drift: int | None = None       # where the game's cursor really is once the bot is "on" the row
+        self.unreadable = 0                 # how many ui reads come back empty
+        self.skills_reply: dict[str, Any] | None = None
+        self.journal: list[tuple[Any, ...]] = []
+        b.skillbook = Book("Fireball")
+        b.menu = [place]
+        b.lands_on = dest
+        monkeypatch.setattr(b.a, "json", self.skills)
+        monkeypatch.setattr(b, "ui", self.ui, raising=False)
+        monkeypatch.setattr(b, "panel_cursor", self.panel_cursor, raising=False)
+        monkeypatch.setattr(b, "goto_panel", self.goto_panel, raising=False)
+
+    @property
+    def leg(self) -> dict[str, Any]:
+        return dict(LEG, skill=self.skill, place=self.place, dest=self.dest, choose=[travel.spell_choice(self.place)])
+
+    def skills(self, command: str) -> dict[str, Any]:
+        assert command == "mem skills"
+        self.journal.append(("skills",))
+        return self.skills_reply or {"combat": [{"name": "Fireball"}, {"name": self.skill}]}
+
+    def ui(self) -> dict[str, Any]:
+        if self.unreadable:
+            self.unreadable -= 1
+            return {}
+        return {"panel": self.panel, "cursor": self.cursor}
+
+    def panel_cursor(self, panel: int, row: int, size: int) -> bool:
+        self.journal.append(("cursor", panel, row, size))
+        if not self.reach:
+            return False
+        self.panel = panel
+        self.cursor = row if self.drift is None else self.drift
+        return True
+
+    def goto_panel(self, panel: int) -> None:
+        self.journal.append(("goto", panel))
+        self.panel = panel
+
+    def cursor_moves(self) -> list[tuple[Any, ...]]:
+        return [step for step in self.journal if step[0] == "cursor"]
+
+
+def record_log(said: list[tuple[str, bool]]) -> Callable[..., None]:
+    def log(line: str, speak: bool = False) -> None:
+        said.append((line, speak))
+    return log
+
+
+PANEL_CASES = [("Teleportation", "holy blood square", 1121), ("Elven Teleportation", "mist gods ruins", 1561)]
+
+
+@pytest.mark.parametrize(("skill", "place", "dest"), PANEL_CASES)
 def test_unbound_teleportation_uses_the_skills_panel(
-    monkeypatch: pytest.MonkeyPatch, own_profiles: Path, skill: str, place: str, dest: int, can_select: bool,
+    monkeypatch: pytest.MonkeyPatch, own_profiles: Path, skill: str, place: str, dest: int,
 ) -> None:
     b = Caster()
-    b.skillbook = Book("Fireball")
-    b.menu = [place]
-    b.lands_on = dest
-    panels: list[tuple[int, ...]] = []
-
-    def skills(command: str) -> dict[str, list[dict[str, str]]]:
-        assert command == "mem skills"
-        return {"combat": [{"name": "Fireball"}, {"name": skill}]}
-
-    def panel_cursor(panel: int, row: int, size: int) -> bool:
-        panels.append((panel, row, size))
-        return can_select
-
-    def goto_panel(panel: int) -> None:
-        panels.append((panel,))
+    game = Panel(b, monkeypatch, skill, place, dest)
 
     def put_skill(_bot: Any, _name: str) -> bool:
         pytest.fail("the bot must not bind the spell")
 
-    monkeypatch.setattr(b.a, "json", skills)
-    monkeypatch.setattr(b, "ui", lambda: {"panel": 2}, raising=False)
-    monkeypatch.setattr(b, "panel_cursor", panel_cursor, raising=False)
-    monkeypatch.setattr(b, "goto_panel", goto_panel, raising=False)
     monkeypatch.setattr(keyslots, "put_skill", put_skill)
-    leg = dict(LEG, skill=skill, place=place, dest=dest, choose=[travel.spell_choice(place)])
     avoid: set[Any] = set()
-    b._take_spell(leg, avoid, {})
-    assert panels == [(4, 1, 2), (2,)]
-    assert b.keys == (["space"] if can_select else [])
-    assert b.chosen == (leg["choose"] if can_select else [])
-    assert b.map_id() == (dest if can_select else 1041)
-    assert avoid == (set() if can_select else {(skill, place)})
+    b._take_spell(game.leg, avoid, {})
+    assert game.cursor_moves() == [("cursor", 4, 1, 2)] and game.journal[-1] == ("goto", 2)
+    assert b.keys == ["space"] and b.chosen == game.leg["choose"] and b.map_id() == dest
+    assert avoid == set()
+
+
+@pytest.mark.parametrize(("skill", "place", "dest"), PANEL_CASES)
+def test_a_panel_cursor_that_will_not_move_is_another_try_not_a_dead_place(
+    monkeypatch: pytest.MonkeyPatch, own_profiles: Path, skill: str, place: str, dest: int,
+) -> None:
+    b = Caster()
+    game = Panel(b, monkeypatch, skill, place, dest)
+    game.reach = False
+    avoid: set[Any] = set()
+    failed: dict[Any, int] = {}
+    b._take_spell(game.leg, avoid, failed)
+    assert b.keys == [] and b.chosen == [] and b.map_id() == 1041
+    assert avoid == set() and failed == {("skill", skill): 1}
+    for _i in range(Caster.SPELL_TRIES - 1):
+        b._take_spell(game.leg, avoid, failed)
+    assert avoid == {skill}                      # only after the tries is the whole skill left out
+
+
+def test_a_skills_read_that_fails_is_another_try_not_a_dead_place(
+    monkeypatch: pytest.MonkeyPatch, own_profiles: Path,
+) -> None:
+    b = Caster()
+    game = Panel(b, monkeypatch, "Teleportation", "holy blood square", 1121)
+    for reply in ({"error": "x"}, {}, {"combat": None}):
+        game.skills_reply = reply or {"unrelated": 1}
+        avoid: set[Any] = set()
+        failed: dict[Any, int] = {}
+        b._take_spell(game.leg, avoid, failed)
+        assert avoid == set() and failed == {("skill", "Teleportation"): 1}
+        assert game.cursor_moves() == [] and b.keys == []
+
+
+def test_the_panel_is_left_on_the_items_when_the_game_would_not_say_where_it_was(
+    monkeypatch: pytest.MonkeyPatch, own_profiles: Path,
+) -> None:
+    b = Caster()
+    game = Panel(b, monkeypatch, "Teleportation", "holy blood square", 1121)
+    game.unreadable = 1                          # the first read, before the cursor moves
+    assert b.cast_teleport(game.leg) is True
+    assert game.journal[-1] == ("goto", 0)
+
+
+def test_a_menu_left_open_is_closed_before_the_arrows_and_the_key(
+    monkeypatch: pytest.MonkeyPatch, own_profiles: Path,
+) -> None:
+    b = Caster()
+    game = Panel(b, monkeypatch, "Teleportation", "holy blood square", 1121)
+    b.dialog_value = {"open": 1, "top": None}
+
+    def close_dialogs() -> bool:
+        game.journal.append(("dialogs",))
+        b.dialog_value = {"open": 0, "top": None}
+        return True
+
+    def close_text_box() -> bool:
+        game.journal.append(("text box",))
+        return False
+
+    monkeypatch.setattr(b, "close_dialogs", close_dialogs)
+    monkeypatch.setattr(b, "close_text_box", close_text_box)
+    assert b.cast_teleport(game.leg) is True
+    steps = [step[0] for step in game.journal]
+    assert steps.index("dialogs") < steps.index("cursor") and steps.index("text box") < steps.index("cursor")
+    assert b.keys == ["space"]
+
+
+def test_a_window_that_will_not_close_keeps_the_arrows_and_the_key_away(
+    monkeypatch: pytest.MonkeyPatch, own_profiles: Path,
+) -> None:
+    b = Caster()
+    game = Panel(b, monkeypatch, "Teleportation", "holy blood square", 1121)
+    b.dialog_value = {"open": 1, "top": None}
+    monkeypatch.setattr(b, "close_dialogs", lambda: False)
+    avoid: set[Any] = set()
+    failed: dict[Any, int] = {}
+    b._take_spell(game.leg, avoid, failed)
+    assert b.keys == [] and game.cursor_moves() == []
+    assert avoid == set() and failed == {("skill", "Teleportation"): 1}
+
+
+def test_a_cursor_that_is_not_on_the_skill_when_the_key_would_go_is_another_try(
+    monkeypatch: pytest.MonkeyPatch, own_profiles: Path,
+) -> None:
+    b = Caster()
+    game = Panel(b, monkeypatch, "Teleportation", "holy blood square", 1121)
+    game.drift = 0                               # the list moved under the cursor
+    assert b.cast_teleport(game.leg) is None
+    assert b.keys == [] and b.chosen == []
+    assert game.journal[-1] == ("goto", 2)
+
+
+def test_a_panel_that_opens_no_menu_says_so_aloud(monkeypatch: pytest.MonkeyPatch, own_profiles: Path) -> None:
+    b = Caster()
+    game = Panel(b, monkeypatch, "Teleportation", "holy blood square", 1121)
+    b.menu = None
+    said: list[tuple[str, bool]] = []
+    monkeypatch.setattr(b, "log", record_log(said))
+    assert b.cast_teleport(game.leg) is None
+    assert b.keys == ["space"]
+    assert ("Teleportation opened no menu from the skills panel (cooling down, or the game ignored the key?)",
+            True) in said
+
+
+def test_leaving_a_skill_out_of_the_trip_is_said_aloud(monkeypatch: pytest.MonkeyPatch) -> None:
+    b = Caster()
+    b.lands_on = None
+    said: list[tuple[str, bool]] = []
+    monkeypatch.setattr(b, "log", record_log(said))
+    avoid: set[Any] = set()
+    failed: dict[Any, int] = {}
+    for _i in range(Caster.SPELL_TRIES):
+        b._take_spell(dict(LEG), avoid, failed)
+    assert ("leaving Teleportation out of this trip and planning again", True) in said
 
 
 def test_bound_elven_teleportation_uses_its_key(own_profiles: Path) -> None:
@@ -336,6 +488,14 @@ def test_bound_elven_teleportation_uses_its_key(own_profiles: Path) -> None:
                choose=[travel.spell_choice("mist gods ruins")])
     assert b.cast_teleport(leg) is True
     assert b.keys == ["e"]
+
+
+@pytest.mark.parametrize("smart, kept", [(False, False), (True, True)])
+def test_a_teleport_trip_leaves_no_skill_book_when_skills_are_not_chosen_from_the_game(smart: bool, kept: bool) -> None:
+    b = Caster()
+    b.p["smart_skills"] = smart
+    assert b.cast_teleport(dict(LEG)) is True
+    assert (b.skillbook is not None) is kept
 
 
 def test_broken_tries_leave_the_skill_out_of_the_trip() -> None:
@@ -353,13 +513,14 @@ def test_broken_tries_leave_the_skill_out_of_the_trip() -> None:
     assert ("Teleportation", "holy blood square") in avoid
 
 
-def test_a_skill_missing_from_the_panel_is_skipped() -> None:
+def test_a_skill_missing_from_the_panel_is_skipped(monkeypatch: pytest.MonkeyPatch) -> None:
     b = Caster()
-    b.skillbook = Book("Fireball")
+    game = Panel(b, monkeypatch, "Teleportation", "holy blood square", 1121)
+    game.skills_reply = {"combat": [{"name": "Fireball"}]}
     avoid: set[Any] = set()
-    b._take_spell(dict(LEG), avoid, {})
+    b._take_spell(game.leg, avoid, {})
     assert avoid == {("Teleportation", "holy blood square")}
-    assert b.keys == [] and b.chosen == []
+    assert b.keys == [] and b.chosen == [] and game.cursor_moves() == []
 
 
 def test_out_of_a_gang_base_on_foot_before_any_teleport(monkeypatch: pytest.MonkeyPatch) -> None:

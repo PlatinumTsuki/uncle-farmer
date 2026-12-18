@@ -186,7 +186,7 @@ def test_the_construction_scanner_reads_without_a_character_but_scans_only_with_
     monkeypatch.setattr(chores_gui.constructionscan, "load", lambda: report)
     parent = wx.Frame(None)
     try:
-        d = chores_gui.ConstructionScanDialog(parent, can_act)
+        d = chores_gui.ConstructionScanDialog(parent, can_act, "Hero")
         assert {key: b.IsEnabled() for key, b in d.buttons.items()} == enabled
         assert d.where.IsEnabled() == can_act
         d.Destroy()
@@ -225,7 +225,7 @@ def test_the_scanner_window_is_told_whether_it_may_scan(monkeypatch: pytest.Monk
     class Dialog:
         kind = "announcement"
 
-        def __init__(self, _parent: Any, may: bool) -> None:
+        def __init__(self, _parent: Any, may: bool, character: str | None) -> None:
             told.append(may)
 
         def __enter__(self) -> "Dialog":
@@ -253,8 +253,8 @@ def test_a_scan_publishes_when_it_finishes_only_when_ticked(app: Any, monkeypatc
     parent = wx.Frame(None)
 
     class Ticked(real):  # type: ignore[valid-type, misc]
-        def __init__(self, _owner: Any, can_act: bool = True) -> None:
-            super().__init__(parent, can_act)     # the stand-in frame isn't a window
+        def __init__(self, _owner: Any, can_act: bool = True, character: str | None = None) -> None:
+            super().__init__(parent, can_act, character)     # the stand-in frame isn't a window
 
         def ShowModal(self) -> int:
             self.publish_after.SetValue(after)

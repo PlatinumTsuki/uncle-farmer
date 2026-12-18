@@ -41,7 +41,7 @@ class ContactDialog(Dialog):
         self.address = labeled(self, box, _("&Email address:"),
                                lambda p: wx.TextCtrl(p, value=contact.EMAIL, style=wx.TE_READONLY))
         row = wx.BoxSizer(wx.HORIZONTAL)
-        for label, handler in ((_("&Write an email"), self.on_write), (_("&Copy the address"), self.on_copy),
+        for label, handler in ((_("&Write an email"), self.on_write), (_("Copy the &address"), self.on_copy),
                                (_("Join the &Telegram group"), self.on_telegram)):
             b = wx.Button(self, label=label)
             b.Bind(wx.EVT_BUTTON, handler)

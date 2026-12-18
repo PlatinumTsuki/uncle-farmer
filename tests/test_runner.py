@@ -11,7 +11,7 @@ from unclefarmer import paths, settings, stats
 from unclefarmer.engine import runner as R
 from unclefarmer.engine import script as script_mod
 from unclefarmer.engine.bot import Respawned
-from unclefarmer.link import AgentError
+from unclefarmer.link import AgentError, AgentLink
 from pathlib import Path
 import datetime as dt
 import types
@@ -78,6 +78,9 @@ def saved_login_profile(character: str) -> dict[str, Any]:
 
 
 class FakeBot:
+    def day_gate(self) -> None:
+        pass                            # no daily stop passed over
+
     def __init__(self, link: FakeLink, profile: dict[str, Any], log: Callable[..., Any], stop_event: Event, clock: Clock | None=None) -> None:
         self.a = link
         self.p = profile
@@ -89,6 +92,8 @@ class FakeBot:
         self.ran = False
         self.agent_state = False        # the runner sets these from the agent's version and the profile
         self.guarding = False
+        self.speech_front = False       # set by the runner: the game's speech follows the window in front
+        self.held: set[str] = set()     # keys the run holds down (a reconnect lets them go)
 
     def finish(self) -> None:
         self.finish_calls += 1
@@ -123,6 +128,10 @@ class FakeTally:
         self.finished_with = None
         self.saved = False
         self.drop_left: int | None = None
+        self.kept = False
+
+    def keep_going(self, every: float = 120.0) -> None:
+        self.kept = True
 
     def update(self, bot: Parts, force: bool=False) -> None:
         self.updates.append(force)
@@ -158,6 +167,11 @@ class FarmingRunner(FakeRunner):
     def run(self) -> None:
         super().run()
         self.bot.farmed = True
+
+
+class FileErrorRunner(FakeRunner):
+    def run(self) -> None:
+        raise OSError(13, "refused", "profile.json")
 
 
 class BoomRunner(FakeRunner):
@@ -385,6 +399,7 @@ def test_run_completes_and_reports(monkeypatch: pytest.MonkeyPatch, tmp_path: Pa
     assert run.ended_by_itself is True
     assert bot_of(run).ran is True and bot_of(run).finish_calls == 1
     assert run.tally is not None and as_kind(FakeTally, run.tally).saved is True
+    assert as_kind(FakeTally, run.tally).kept is True           # its results are kept while it runs (a crash loses nothing)
     assert links[0].closed is True
     assert "keysup" in links[0].sent
     assert any("starting TestRun as Hero" in line for line, _ in logs)
@@ -679,3 +694,83 @@ def test_a_refused_start_says_why_unless_the_game_is_still_connected(monkeypatch
     run, lines = reconnecting(monkeypatch, ReconnectLink(refusal="the game is still connected"))
     assert run._reconnect_saved_character(as_bot(types.SimpleNamespace()), R.AGENT_RECONNECT) is False  # pyright: ignore[reportPrivateUsage]
     assert lines == []                    # the server only took the character away: tried again later
+
+
+def test_run_says_when_the_game_s_sound_is_not_ready_to_be_muted(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    run, links, logs, _done = make(monkeypatch, tmp_path, app={"game_speech": "running"}, reply={"speech": "unknown"})
+    run.run()
+    assert "speech off" not in links[0].sent
+    assert any("can't be turned off yet" in line for line, _ in logs)
+    assert not any("speech is off" in line for line, _ in logs)
+    assert run.muted is False
+
+
+@pytest.mark.parametrize("mode, front", [("front", True), ("running", False), ("always", False)])
+def test_the_bot_is_told_whether_the_window_in_front_rules_the_game_s_speech(
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path, mode: str, front: bool) -> None:
+    run, _links, _logs, _done = make(monkeypatch, tmp_path, app={"game_speech": mode})
+    run.run()
+    assert bot_of(run).speech_front is front
+
+
+def test_a_reconnect_tells_the_bot_again_whether_the_window_in_front_rules_the_game_s_speech(
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    run, links, _logs, _done = make(monkeypatch, tmp_path, app={"game_speech": "running"})
+    run.run()
+    bot = bot_of(run)
+    assert bot.speech_front is False
+    monkeypatch.setattr(settings, "load_app", lambda: {"game_speech": "front"})     # changed while it was away
+    run.link = as_kind(AgentLink, links[0])
+    run._rearm(as_bot(bot), 27)  # pyright: ignore[reportPrivateUsage]
+    assert bot.speech_front is True
+
+
+def test_a_crash_of_a_run_with_a_character_log_goes_to_that_log(monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+                                                               allow_ignored_failures: None) -> None:
+    run, _links, _logs, _done = make(monkeypatch, tmp_path)
+    run.character = "Hero"
+    run.log_path = str(tmp_path / "chars" / "s1" / "mage" / "7" / "Hero.log")
+    try:
+        raise ValueError("boom")
+    except ValueError as e:
+        run._crashed(e)  # pyright: ignore[reportPrivateUsage]
+    assert "ValueError: boom" in Path(run.log_path).read_text(encoding="utf-8")
+    assert not (tmp_path / "errors.log").exists()
+
+
+def test_a_run_whose_character_log_cannot_be_written_falls_back_to_the_day_log(
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path, allow_ignored_failures: None) -> None:
+    run, _links, logs, _done = make(monkeypatch, tmp_path)
+    run.character = "Hero"
+    (tmp_path / "chars").write_text("a file where a folder should be", encoding="utf-8")
+    run.log_path = str(tmp_path / "chars" / "s1" / "mage" / "7" / "Hero.log")
+    run.log("still here")
+    assert logs and "still here" in logs[-1][0]
+    day = next(tmp_path.glob("????-??-??.log")).read_text(encoding="utf-8")
+    assert "Hero: still here" in day
+    try:
+        raise ValueError("boom")
+    except ValueError as e:
+        run._crashed(e)  # pyright: ignore[reportPrivateUsage]
+    assert "ValueError: boom" in (tmp_path / "errors.log").read_text(encoding="utf-8")
+
+
+def test_a_file_error_that_ends_a_run_leaves_its_trace_in_the_character_log(
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path, allow_ignored_failures: None) -> None:
+    monkeypatch.setattr(R, "AGENT_SERVER", 42)
+    monkeypatch.setattr(R, "server_name", stand_in(R.server_name, lambda link: "s1"))
+    snap = {"ok": True, "self": {"name": "Hero", "id": 7, "x": 5, "y": 6, "class": "mage"}, "map": {"id": 5121}}
+    run, _links, _logs, done = make(monkeypatch, tmp_path, runner=FileErrorRunner, agent=42, snap=snap)
+    run.run()
+    assert run.game_lost is True and done                      # still taken for a lost game
+    assert run.log_path is not None
+    assert "PermissionError" in Path(run.log_path).read_text(encoding="utf-8")
+    assert not (tmp_path / "errors.log").exists()
+
+
+def test_a_file_error_with_no_character_log_goes_to_the_common_error_log(
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path, allow_ignored_failures: None) -> None:
+    run, _links, _logs, _done = make(monkeypatch, tmp_path, link_raises=OSError(13, "refused", "profile.json"))
+    run.run()
+    assert run.log_path is None
+    assert "PermissionError" in (tmp_path / "errors.log").read_text(encoding="utf-8")

@@ -6,21 +6,31 @@ the setup, the fights, the results, the end - shows up on every run of the suite
 
 from __future__ import annotations
 
-import os
+from pathlib import Path
 
 import pytest
 
 import simgame
-from unclefarmer import paths
+from simgame import errors_logged
+from unclefarmer import applog, paths
 from conftest import stand_in
 from unclefarmer.engine.runner import Run
 from collections.abc import Callable
 from typing import Any
 
 
-def errors_logged():
-    path = os.path.join(paths.LOGS, "errors.log")
-    return open(path, encoding="utf-8").read() if os.path.exists(path) else ""
+def test_the_crash_guard_sees_a_crash_written_to_a_character_log(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(paths, "LOGS", str(tmp_path))
+    assert errors_logged() == ""
+    path = applog.character_path("S1", 5, "Hero", 1)
+    assert path is not None
+    applog.character(path, "a quiet line")
+    assert errors_logged() == ""
+    try:
+        raise ValueError("boom")
+    except ValueError:
+        applog.crash("a run", "Hero", destination=path)
+    assert "ValueError: boom" in errors_logged()
 
 
 def test_the_simulator_rejects_a_player_above_max_level(sim_env: Callable[..., simgame.SimGame]):

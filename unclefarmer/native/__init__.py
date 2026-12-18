@@ -42,7 +42,7 @@ def dll_path(source: str = SOURCE, folder: str = HERE) -> str | None:
     _routing-*.dll in the folder; None when there is none."""
     if os.path.exists(source):
         return os.path.join(folder, "_routing-%s%s" % (source_hash(source)[:12], EXT))
-    built = sorted(glob.glob(os.path.join(folder, "_routing-*" + EXT)), key=os.path.getmtime)
+    built = sorted(glob.glob(os.path.join(glob.escape(folder), "_routing-*" + EXT)), key=os.path.getmtime)
     return built[-1] if built else None
 
 

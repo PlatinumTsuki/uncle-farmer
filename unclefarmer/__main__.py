@@ -70,8 +70,8 @@ def main() -> None:
     recovered = "--recovered" in sys.argv       # bootstrap.exe has just run the recovery
     if recovered:
         sys.argv.remove("--recovered")
-    if paths.frozen() and _unfinished_update(paths.APP):
-        _hand_to_bootstrap(paths.APP, recovered)
+    if paths.frozen():
+        _check_updates_state(recovered, "--self-test" in sys.argv)
     if "--self-test" in sys.argv:
         from . import selftest
         i = sys.argv.index("--self-test")
@@ -87,11 +87,7 @@ def main() -> None:
     from . import applog
     boot = applog.bootup
     boot.begin(_about())
-    try:
-        app = _start(boot)
-    except BaseException as e:
-        boot.crashed(e)
-        raise
+    app = _start_logged(boot)
     if app is None:
         return
     # wx.App.MainLoop is wxPython's own Python wrapper (it restores stdio after the loop) and its stub
@@ -110,6 +106,22 @@ def _unfinished_update(app: str) -> bool:
     return transaction is not None and transaction["state"] not in recovery.TERMINAL
 
 
+def _check_updates_state(recovered: bool, self_test: bool = False) -> None:
+    """Before anything else starts: never beside another process's update, and an interrupted one goes
+    to bootstrap.exe first. A second start during the open app's own download first brings that
+    window forward, and only then says what is going on. A self-test reads the copy and writes
+    nothing: only the copier replacing files stops it, not a download or an unpacking."""
+    from . import instance, paths, updater
+    holder = updater.update_holder()
+    if holder is not None and not (self_test and holder["what"] in updater.PREPARING):
+        if not self_test:
+            instance.focus_existing()       # no window (the copier closed the app): nothing happens
+        _say_and_exit("An update of Uncle Farmer is being downloaded or installed right now. Wait until it has "
+                      "finished, then start Uncle Farmer again.")
+    if _unfinished_update(paths.APP):
+        _hand_to_bootstrap(paths.APP, recovered)
+
+
 def _hand_to_bootstrap(app: str, recovered: bool) -> None:
     """Let bootstrap.exe recover the update and start this app again; this copy ends. Never twice
     in a row: when bootstrap.exe has just recovered and the update is still unfinished, say so."""
@@ -119,7 +131,17 @@ def _hand_to_bootstrap(app: str, recovered: bool) -> None:
     bootstrap = os.path.join(app, recovery.BOOTSTRAP)
     # Only a current bootstrap (its protocol marker) speaks --relaunch: an older one would take it
     # for an app argument and start this app again, which hands back again, in a loop.
-    if not recovered and updater.is_bootstrap(bootstrap):
+    runtime = os.path.join(app, recovery.HERE, "runtime", recovery.PAYLOAD)
+    current = updater.is_bootstrap(bootstrap)
+    if not recovered and not (current and os.path.isfile(runtime)) and _settle_early_update(app):
+        return      # nothing of the installation had been touched: settled here, no copier needed
+    if not recovered and current and not os.path.isfile(runtime):
+        # bootstrap.exe would run this rescue copy, fail without a word and start nothing
+        _say_and_exit("An update of Uncle Farmer was interrupted, and the recovery copy it needs "
+                      "(.recovery\\runtime\\UncleFarmer.exe) is missing, so it cannot be finished here. Your "
+                      "files and the backups are kept in the .recovery folder: do not delete it, and send its "
+                      "files to the developer.")
+    if not recovered and current:
         try:
             subprocess.Popen([bootstrap, "--relaunch", str(os.getpid())], cwd=app, close_fds=True,
                              creationflags=getattr(subprocess, "DETACHED_PROCESS", 0))
@@ -127,14 +149,93 @@ def _hand_to_bootstrap(app: str, recovered: bool) -> None:
         except OSError:
             pass
     text = ("An update of Uncle Farmer was interrupted and could not be finished. Your files and the "
-            "backups are kept in the .recovery folder; start bootstrap.exe in the Uncle Farmer folder to "
-            "try again, and send the files in .recovery to the developer if it keeps failing.")
+            "backups are kept in the .recovery folder of %s. " % app)
+    if current:
+        text += "Start bootstrap.exe in that folder to try again"
+    else:
+        text += ("bootstrap.exe in that folder is missing or too old to repair it: copy bootstrap.exe from the "
+                 "newest Uncle Farmer download into it, then start it")
+    text += ", and send the files in .recovery to the developer if it keeps failing."
+    _say_and_exit(text)
+
+
+def _settle_early_update(app: str) -> bool:
+    """An interrupted update that never reached the installation (a download or an unpacking: the journal
+    has no entry) needs no copier: recover() only drops the staging folder and closes the journal, as
+    bootstrap.exe's rescue copy would. True when that settled it; False when there is more to it (entries
+    to put back), the journal can't be read, or recover() refuses: bootstrap.exe has to do it."""
+    from . import update_recovery as recovery
+    try:
+        record = recovery.load(app)
+        if record is None or record["entries"] or record["state"] in recovery.TERMINAL:
+            return False
+        recovery.recover(app)
+    except (recovery.RecoveryError, OSError):
+        import traceback
+        recovery.log_error(app, traceback.format_exc())
+        return False
+    return not _unfinished_update(app)
+
+
+def _say_and_exit(text: str) -> None:
+    """The language is not loaded yet, and the window does not exist: a message box, which a screen
+    reader reads, then the end of this copy."""
     try:
         import ctypes
         ctypes.windll.user32.MessageBoxW(None, text, "Uncle Farmer", 0x10)     # MB_ICONERROR
     except (AttributeError, OSError):
         pass
     sys.exit(text)
+
+
+def _start_logged(boot: Lifecycle) -> wx.App | None:
+    """_start, with a failure written in bootup.log and told in a box, then raised again."""
+    try:
+        return _start(boot)
+    except BaseException as e:
+        boot.crashed(e)
+        if isinstance(e, Exception):        # not Ctrl+C or an exit: those are meant
+            _tell_crash(e, boot.path())
+        raise
+
+
+def _message_box(text: str, icon: int = 0x10) -> None:
+    """A message box with the text: the window of the app isn't there to say it, and the exe has no
+    console. A screen reader reads a box. Never an error itself."""
+    try:
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(None, text, "Uncle Farmer", icon)     # 0x10 MB_ICONERROR, 0x40 MB_ICONINFORMATION
+    except (AttributeError, OSError):
+        pass
+
+
+def _tell_crash(error: Exception, log: str) -> None:
+    """The start failed: say it, and where the details are (a player who can't see the log folder
+    otherwise gets a program that vanishes)."""
+    try:
+        from .i18n import _
+        _message_box(_("Uncle Farmer couldn't start: {error}\n\nThe details are in {log}",
+                       error="%s: %s" % (type(error).__name__, error), log=log))
+    except Exception:       # saying so must not hide the error itself
+        pass
+
+
+def _tell_already_open() -> None:
+    """A second copy that couldn't bring the open window forward: it would end without a word."""
+    try:
+        import json
+
+        from . import i18n, paths
+        from .i18n import _
+        try:
+            with open(paths.SETTINGS, encoding="utf-8") as f:
+                i18n.load(str(json.load(f).get("language", "en")))
+        except (OSError, ValueError, AttributeError):
+            pass                # English
+        _message_box(_("Uncle Farmer is already open, but its window couldn't be brought forward. Switch to it "
+                       "with Alt+Tab or from the taskbar."), 0x40)
+    except Exception:
+        pass
 
 
 def _about() -> str:
@@ -151,7 +252,9 @@ def _start(boot: Lifecycle) -> wx.App | None:
         first = instance.acquire()
     if not first:
         boot.note("another Uncle Farmer is open: it is brought to the front and this copy ends")
-        instance.focus_existing()
+        if not instance.focus_existing():
+            boot.note("its window couldn't be brought forward: saying so")
+            _tell_already_open()
         boot.end("not started (another copy is open)")
         return None
     from . import applog, filelock, settings
@@ -162,6 +265,9 @@ def _start(boot: Lifecycle) -> wx.App | None:
     with boot.step("log settings"):
         applog.configure(config)
     from . import i18n
+    with boot.step("results of runs that never ended", must=False):
+        from . import stats
+        stats.recover()        # a crash or a power cut: what those runs had earned goes into the results
     with boot.step("language"):
         i18n.load(config.get("language", "en"))
     with boot.step("game language"):

@@ -219,3 +219,62 @@ def test_a_build_keeps_the_folder_older_releases_require_or_is_stopped(tmp_path:
     build_exe.legacy_dirs(str(folder))
     assert (folder / "orjson" / "README.txt").read_text(encoding="utf-8") == updater.LEGACY_DIRS["orjson"]
     assert "orjson" not in updater.REQUIRED and "orjson" in updater.REPLACE      # (an old one's is replaced)
+
+
+# ---------------------------------------------------------------- reading and changing an object file
+def test_read_object_of_no_file_is_empty_and_of_a_list_or_broken_text_is_refused(tmp_path: Path) -> None:
+    p = tmp_path / "notes.json"
+    assert jsonio.read_object(str(p)) == {}
+    p.write_text("[1]", encoding="utf-8")
+    with pytest.raises(ValueError):
+        jsonio.read_object(str(p))
+    p.write_text('{"a": ', encoding="utf-8")
+    with pytest.raises(ValueError):
+        jsonio.read_object(str(p))
+    assert jsonio.read_object_or_empty(str(p)) == {}
+    p.write_bytes(b'\xef\xbb\xbf{"a": 1}')
+    assert jsonio.read_object(str(p)) == {"a": 1}
+
+
+def test_update_object_adds_to_what_is_there_and_leaves_a_file_alone_when_nothing_changes(tmp_path: Path) -> None:
+    p = tmp_path / "notes.json"
+
+    def add(key: str) -> Any:
+        def change(got: dict[str, Any]) -> bool:
+            got[key] = 1
+            return True
+        return change
+    assert jsonio.update_object(str(p), add("a")) and jsonio.update_object(str(p), add("b"))
+    assert jsonio.read_object(str(p)) == {"a": 1, "b": 1}
+    before = p.stat().st_mtime_ns
+    assert jsonio.update_object(str(p), lambda got: False) is False
+    assert p.stat().st_mtime_ns == before
+
+
+def test_update_object_keeps_a_broken_file_aside_and_never_writes_over_one_it_cannot_read(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    p = tmp_path / "notes.json"
+    p.write_text('{"a": ', encoding="utf-8")
+    assert jsonio.update_object(str(p), lambda got: not got.update(b=1)) is True
+    assert jsonio.read_object(str(p)) == {"b": 1}
+    assert (tmp_path / "notes.json.corrupt").read_text(encoding="utf-8") == '{"a": '
+    def held(*_a: object, **_k: object) -> NoReturn:
+        raise PermissionError(13, "held")
+    monkeypatch.setattr(jsonio, "read_text", held)
+    with pytest.raises(OSError):
+        jsonio.update_object(str(p), lambda got: not got.update(c=1))
+    monkeypatch.undo()
+    assert jsonio.read_object(str(p)) == {"b": 1}
+
+
+def test_a_failed_update_keeps_the_old_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    p = tmp_path / "notes.json"
+    jsonio.save(str(p), {"a": 1})
+
+    def boom(*_a: object, **_k: object) -> NoReturn:
+        raise OSError("disk full")
+    monkeypatch.setattr(jsonio.os, "replace", boom)
+    with pytest.raises(OSError):
+        jsonio.update_object(str(p), lambda got: not got.update(b=1))
+    monkeypatch.undo()
+    assert jsonio.read_object(str(p)) == {"a": 1}

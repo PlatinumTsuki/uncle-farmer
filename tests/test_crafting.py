@@ -50,6 +50,8 @@ class Link:
     def json(self, line: str) -> Any:
         if line == "input":
             return {"ok": True, "open": self.bot.input_open}
+        if line == "mem equipment":
+            return self.bot.gear
         return {"ok": True}
 
 
@@ -66,6 +68,8 @@ class OneRegion:
 class Bot:
     def __init__(self, bag: list[dict[str, Any]] | None=None, profile: dict[str, Any] | None=None, top: dict[str, Any] | None=None) -> None:
         self.p = dict(settings.PROFILE_DEFAULTS)
+        self.gear = [{"uid": 1, "name": "Sniper Belt", "equipped": 0, "quality": 1, "enhanced": 0},
+                     {"uid": 2, "name": "Iron Ring", "equipped": 0, "quality": 1, "enhanced": 0}]
         self.p.update(profile or {})
         self.bag = [dict(r) for r in (bag or [])]
         self.top = top
@@ -352,10 +356,10 @@ def test_recipe_and_crystal_counts() -> None:
 
 
 def test_item_row_reads_the_name_and_enhancement_level() -> None:
-    b = Bot(top=menu(["Epic  Sniper Belt;rare | enhancement level: 10"], ["Back"]))
-    e, level = crafting._item_row(as_bot(b), "sniper belt")
+    b = Bot(top=menu([piece_row("Epic  Sniper Belt;rare | enhancement level: 10")], ["Back"]))
+    e, level = crafting._item_row(as_bot(b), 1)
     assert e is not None and level == 10
-    assert crafting._item_row(as_bot(b), "nothing") == (None, None)
+    assert crafting._item_row(as_bot(b), 9) == (None, None)
 
 
 # ---------------------------------------------------------------------------------------- reachable
@@ -1176,6 +1180,17 @@ def test_make_most_turns_shards_into_gems(monkeypatch: pytest.MonkeyPatch) -> No
 
 
 # ---------------------------------------------------------------------------------------- enhance
+def piece_row(text: str) -> dict[str, Any]:
+    """The Forger's row for the Sniper Belt (uid 1)."""
+    return {"flags": 8, "options": [text], "cmd": [2, 1, 0, 0]}
+
+
+@pytest.fixture
+def chooses_the_piece(monkeypatch: pytest.MonkeyPatch) -> None:
+    """For the tests whose Forger is only pretend choices: the piece's row is taken."""
+    monkeypatch.setattr(crafting, "_choose_piece", stand_in(crafting._choose_piece, lambda b, uid: True))
+
+
 def test_enhance_no_enhance_equipment_entry(monkeypatch: pytest.MonkeyPatch) -> None:
     b = Bot(top=menu(["forging something else"]))
     b.open = True
@@ -1186,14 +1201,15 @@ def test_enhance_no_enhance_equipment_entry(monkeypatch: pytest.MonkeyPatch) -> 
 
 def test_enhance_item_not_listed(monkeypatch: pytest.MonkeyPatch) -> None:
     b = Bot(top=menu(["enhance equipment"], ["Epic Other Thing; enhancement level: 5"]))
+    b.gear = []
     b.open = True
     monkeypatch.setattr(crafting, "open_craftsman", stand_in(crafting.open_craftsman, lambda b, role, where: "gang"))
     crafting.enhance(as_bot(b), {"items": ["Sniper Belt"], "where": "gang"})
-    assert any("didn't list Sniper Belt" in line for line in b.lines)
+    assert any("no equipment named exactly Sniper Belt" in line for line in b.lines)
 
 
 def test_enhance_item_already_at_the_target(monkeypatch: pytest.MonkeyPatch) -> None:
-    b = Bot(top=menu(["enhance equipment"], ["Epic Sniper Belt | enhancement level: 12"]))
+    b = Bot(top=menu(["enhance equipment"], [piece_row("Epic Sniper Belt | enhancement level: 12")]))
     b.open = True
     monkeypatch.setattr(crafting, "open_craftsman", stand_in(crafting.open_craftsman, lambda b, role, where: "gang"))
     crafting.enhance(as_bot(b), {"items": ["Sniper Belt"], "where": "gang", "up_to": 12})
@@ -1228,7 +1244,7 @@ def test_gear_name_drops_the_games_markup() -> None:
 
 
 def test_enhance_leaves_out_a_wedding_ring_ticked_in_an_old_profile(monkeypatch: pytest.MonkeyPatch) -> None:
-    b = Bot(top=menu(["enhance equipment"], ["Epic Sniper Belt | enhancement level: 12"]))
+    b = Bot(top=menu(["enhance equipment"], [piece_row("Epic Sniper Belt | enhancement level: 12")]))
     b.open = True
     asked: list[str] = []
     real = crafting._forger_offer
@@ -1244,9 +1260,10 @@ def test_enhance_leaves_out_a_wedding_ring_ticked_in_an_old_profile(monkeypatch:
     assert any("Sniper Belt is +12: done" in line for line in b.lines)
 
 
+@pytest.mark.usefixtures("chooses_the_piece")
 def test_enhance_check_only_reports(monkeypatch: pytest.MonkeyPatch) -> None:
     b = Bot(top=menu(["enhance equipment"],
-                     ["Epic Sniper Belt;rare | enhancement level: 5"],
+                     [piece_row("Epic Sniper Belt;rare | enhancement level: 5")],
                      ["forging Epic Sniper Belt;rare , Enhancement level increased from 5 to 6, requires 1 Level 5 Equipment Enhance Crystal, costs 9523 arnebia"],
                      ["5.0% success rate"],
                      ["Use 11 Equipment Enhance Protection Rune; not selected"]))
@@ -1284,7 +1301,7 @@ def _late_forger(monkeypatch: pytest.MonkeyPatch, pages: list[str]) -> tuple[Bot
     b.wait_dialog = lambda seconds=3.0, want_open=True: {"open": 1}
     b.dialog = lambda: {"ok": True, "open": 1, "top": None}
     monkeypatch.setattr(crafting, "open_craftsman", stand_in(crafting.open_craftsman, lambda b, role, where: "gang"))
-    monkeypatch.setattr(crafting, "_item_row", stand_in(crafting._item_row, lambda b, name: (entry("x"), 10)))
+    monkeypatch.setattr(crafting, "_item_row", stand_in(crafting._item_row, lambda b, uid: (entry("x"), 10)))
     reads = iter(pages)
     last = [pages[0]]
 
@@ -1296,6 +1313,7 @@ def _late_forger(monkeypatch: pytest.MonkeyPatch, pages: list[str]) -> tuple[Bot
     return b, clock
 
 
+@pytest.mark.usefixtures("chooses_the_piece")
 def test_enhance_waits_for_a_late_forger_page(monkeypatch: pytest.MonkeyPatch) -> None:
     b, clock = _late_forger(monkeypatch, [ITEM_LIST, ITEM_LIST, OFFER_PAGE])
     monkeypatch.setattr(crafting, "fetch_shards", stand_in(crafting.fetch_shards, returning(0)))
@@ -1306,6 +1324,7 @@ def test_enhance_waits_for_a_late_forger_page(monkeypatch: pytest.MonkeyPatch) -
     assert clock.now - 1000.0 < crafting.OFFER_WAIT
 
 
+@pytest.mark.usefixtures("chooses_the_piece")
 def test_enhance_skips_an_item_whose_forger_page_never_comes(monkeypatch: pytest.MonkeyPatch) -> None:
     b, clock = _late_forger(monkeypatch, [ITEM_LIST])
     monkeypatch.setattr(crafting, "stock_crystals", stand_in(crafting.stock_crystals, failing("no crystal level known")))
@@ -1318,9 +1337,10 @@ def test_enhance_skips_an_item_whose_forger_page_never_comes(monkeypatch: pytest
     assert clock.now - 1000.0 >= 2 * crafting.OFFER_WAIT
 
 
+@pytest.mark.usefixtures("chooses_the_piece")
 def test_enhance_stops_without_spare_arnebia(monkeypatch: pytest.MonkeyPatch) -> None:
     b = Bot(bag=[{"name": "Arnebia", "count": 1000}])
-    b.top = menu(["enhance equipment"], ["Epic Sniper Belt | enhancement level: 5"],
+    b.top = menu(["enhance equipment"], [piece_row("Epic Sniper Belt | enhancement level: 5")],
                  ["requires 1 Level 5 Equipment Enhance Crystal, costs 9523 arnebia"])
     b.open = True
     monkeypatch.setattr(crafting, "open_craftsman", stand_in(crafting.open_craftsman, lambda b, role, where: "gang"))
@@ -1328,6 +1348,7 @@ def test_enhance_stops_without_spare_arnebia(monkeypatch: pytest.MonkeyPatch) ->
     assert any("not enough spare arnebia to enhance" in line for line in b.lines)
 
 
+@pytest.mark.usefixtures("chooses_the_piece")
 def test_enhance_success_moves_on(monkeypatch: pytest.MonkeyPatch) -> None:
     b = Bot(bag=[{"name": "Arnebia", "count": 100000},
                  {"name": "Level 5 Equipment Enhance Crystal", "count": 10}])
@@ -1336,7 +1357,7 @@ def test_enhance_success_moves_on(monkeypatch: pytest.MonkeyPatch) -> None:
     b.dialog = lambda: {"ok": True, "open": 1, "top": None}
     monkeypatch.setattr(crafting, "open_craftsman", stand_in(crafting.open_craftsman, lambda b, role, where: "gang"))
     levels = iter([(entry("x"), 5), (entry("x"), 6), (entry("x"), 6)])
-    monkeypatch.setattr(crafting, "_item_row", stand_in(crafting._item_row, lambda b, name: next(levels)))
+    monkeypatch.setattr(crafting, "_item_row", stand_in(crafting._item_row, lambda b, uid: next(levels)))
     monkeypatch.setattr(crafting, "tick", stand_in(crafting.tick, lambda b, pattern, want=True: True))
     monkeypatch.setattr(crafting, "entry_like", stand_in(crafting.entry_like, lambda b, pattern: None))
     text = "forging Sniper Belt, Enhancement level increased from 5 to 6, requires 1 Level 5 Equipment Enhance Crystal, costs 100 arnebia"
@@ -1345,13 +1366,14 @@ def test_enhance_success_moves_on(monkeypatch: pytest.MonkeyPatch) -> None:
     assert any("Sniper Belt: +6, success" in line for line in b.lines)
 
 
+@pytest.mark.usefixtures("chooses_the_piece")
 def test_enhance_gives_up_after_the_fail_limit(monkeypatch: pytest.MonkeyPatch) -> None:
     b = Bot(bag=[{"name": "Level 5 Equipment Enhance Crystal", "count": 10}])
     b.choose = lambda pattern: entry("x")
     b.wait_dialog = lambda seconds=3.0, want_open=True: {"open": 1}
     b.dialog = lambda: {"ok": True, "open": 1, "top": None}
     monkeypatch.setattr(crafting, "open_craftsman", stand_in(crafting.open_craftsman, lambda b, role, where: "gang"))
-    monkeypatch.setattr(crafting, "_item_row", stand_in(crafting._item_row, lambda b, name: (entry("x"), 4)))
+    monkeypatch.setattr(crafting, "_item_row", stand_in(crafting._item_row, lambda b, uid: (entry("x"), 4)))
     monkeypatch.setattr(crafting, "entry_like", stand_in(crafting.entry_like, lambda b, pattern: None))
     text = "Enhancement level increased from 10 to 11, requires 1 Level 5 Equipment Enhance Crystal"
     monkeypatch.setattr(crafting, "menu_text", stand_in(crafting.menu_text, lambda b: text))
@@ -1360,13 +1382,14 @@ def test_enhance_gives_up_after_the_fail_limit(monkeypatch: pytest.MonkeyPatch) 
     assert any("2 failures in a row - stopping Sniper Belt" in line for line in b.lines)
 
 
+@pytest.mark.usefixtures("chooses_the_piece")
 def test_enhance_stops_without_protection_runes(monkeypatch: pytest.MonkeyPatch) -> None:
     b = Bot(bag=[{"name": "Level 5 Equipment Enhance Crystal", "count": 10}])
     b.choose = lambda pattern: entry("x")
     b.wait_dialog = lambda seconds=3.0, want_open=True: {"open": 1}
     b.dialog = lambda: {"ok": True, "open": 1, "top": None}
     monkeypatch.setattr(crafting, "open_craftsman", stand_in(crafting.open_craftsman, lambda b, role, where: "gang"))
-    monkeypatch.setattr(crafting, "_item_row", stand_in(crafting._item_row, lambda b, name: (entry("x"), 5)))
+    monkeypatch.setattr(crafting, "_item_row", stand_in(crafting._item_row, lambda b, uid: (entry("x"), 5)))
     monkeypatch.setattr(crafting, "entry_like", stand_in(crafting.entry_like, lambda b, pattern: None))
     text = ("Enhancement level increased from 5 to 6, requires 1 Level 5 Equipment Enhance Crystal, "
             "Use 11 Equipment Enhance Protection Rune")
@@ -1376,6 +1399,7 @@ def test_enhance_stops_without_protection_runes(monkeypatch: pytest.MonkeyPatch)
     assert any("not enough protection runes" in line for line in b.lines)
 
 
+@pytest.mark.usefixtures("chooses_the_piece")
 def test_enhance_stops_when_the_rune_will_not_tick(monkeypatch: pytest.MonkeyPatch) -> None:
     b = Bot(bag=[{"name": "Level 5 Equipment Enhance Crystal", "count": 10},
                  {"name": "Equipment Enhance Protection Rune", "count": 20}])
@@ -1383,7 +1407,7 @@ def test_enhance_stops_when_the_rune_will_not_tick(monkeypatch: pytest.MonkeyPat
     b.wait_dialog = lambda seconds=3.0, want_open=True: {"open": 1}
     b.dialog = lambda: {"ok": True, "open": 1, "top": None}
     monkeypatch.setattr(crafting, "open_craftsman", stand_in(crafting.open_craftsman, lambda b, role, where: "gang"))
-    monkeypatch.setattr(crafting, "_item_row", stand_in(crafting._item_row, lambda b, name: (entry("x"), 5)))
+    monkeypatch.setattr(crafting, "_item_row", stand_in(crafting._item_row, lambda b, uid: (entry("x"), 5)))
     monkeypatch.setattr(crafting, "entry_like", stand_in(crafting.entry_like, lambda b, pattern: None))
     monkeypatch.setattr(crafting, "tick", stand_in(crafting.tick, lambda b, pattern, want=True: False))
     text = ("Enhancement level increased from 5 to 6, requires 1 Level 5 Equipment Enhance Crystal, "
@@ -1559,9 +1583,10 @@ def test_gem_maker_honours_stop_before_spending(monkeypatch: pytest.MonkeyPatch)
                                "supply": "none", "where": "gang"})
 
 
+@pytest.mark.usefixtures("chooses_the_piece")
 def test_enhance_stocks_crystals_before_forging(monkeypatch: pytest.MonkeyPatch) -> None:
     b = Bot(bag=[{"name": "Arnebia", "count": 100000}],
-            top=menu(["enhance equipment"], ["Epic Sniper Belt;rare | enhancement level: 5"]))
+            top=menu(["enhance equipment"], [piece_row("Epic Sniper Belt;rare | enhancement level: 5")]))
     b.open = True
 
     def choose(pattern: str):
@@ -1573,7 +1598,7 @@ def test_enhance_stocks_crystals_before_forging(monkeypatch: pytest.MonkeyPatch)
     b.dialog = lambda: {"ok": True, "open": 1, "top": None}
     monkeypatch.setattr(crafting, "open_craftsman", stand_in(crafting.open_craftsman, lambda b, role, where: "gang"))
     levels = iter([(entry("x"), 5), (entry("x"), 5), (entry("x"), 6), (entry("x"), 6)])
-    monkeypatch.setattr(crafting, "_item_row", stand_in(crafting._item_row, lambda b, name: next(levels)))
+    monkeypatch.setattr(crafting, "_item_row", stand_in(crafting._item_row, lambda b, uid: next(levels)))
     monkeypatch.setattr(crafting, "entry_like", stand_in(crafting.entry_like, lambda b, pattern: None))
     monkeypatch.setattr(crafting, "menu_text",
                         stand_in(crafting.menu_text, lambda b: "Enhancement level increased from 5 to 6, requires 1 Level 5 Equipment Enhance Crystal, costs 100 arnebia"))
@@ -1592,15 +1617,16 @@ def test_enhance_stocks_crystals_before_forging(monkeypatch: pytest.MonkeyPatch)
     assert any("Sniper Belt: +6, success" in line for line in b.lines)
 
 
+@pytest.mark.usefixtures("chooses_the_piece")
 def test_enhance_stops_when_stocking_makes_no_crystals(monkeypatch: pytest.MonkeyPatch) -> None:
     b = Bot(bag=[{"name": "Arnebia", "count": 100000}],
-            top=menu(["enhance equipment"], ["Epic Sniper Belt;rare | enhancement level: 5"]))
+            top=menu(["enhance equipment"], [piece_row("Epic Sniper Belt;rare | enhancement level: 5")]))
     b.open = True
     b.choose = lambda pattern: entry("x")
     b.wait_dialog = lambda seconds=3.0, want_open=True: {"open": 1}
     b.dialog = lambda: {"ok": True, "open": 1, "top": None}
     monkeypatch.setattr(crafting, "open_craftsman", stand_in(crafting.open_craftsman, lambda b, role, where: "gang"))
-    monkeypatch.setattr(crafting, "_item_row", stand_in(crafting._item_row, lambda b, name: (entry("x"), 5)))
+    monkeypatch.setattr(crafting, "_item_row", stand_in(crafting._item_row, lambda b, uid: (entry("x"), 5)))
     monkeypatch.setattr(crafting, "entry_like", stand_in(crafting.entry_like, lambda b, pattern: None))
     monkeypatch.setattr(crafting, "menu_text",
                         stand_in(crafting.menu_text, lambda b: "requires 1 Level 5 Equipment Enhance Crystal, costs 100 arnebia"))

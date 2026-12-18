@@ -13,7 +13,7 @@ We'll start with something small and gradually build up to more powerful scripts
 
 ## Sign in before a script
 
-Put `login` as the first command in a scheduled script: the schedule's selected character supplies the identity. `login "Character - S1"` or `login "Character - S2"` is also available when the script itself should name the character. If that character is already in the selected game, Uncle Farmer uses it. Otherwise it uses one signed-out game; when there is none, it opens one game window, waits for its agent, selects the saved character's server directly, then uses the saved sign-in and the real character list to select the matching character ID. The address is learned when the character is first seen and is shown read-only in Character Settings, Overview; no password is stored. The command stops safely if the character has not been seen before, its saved account or server is unavailable, or more than one game is signed out.
+`login` is read from the first line only; it is refused anywhere else, inside a block included. Put it as the first command in a scheduled script: the schedule's selected character supplies the identity. `login "Character - S1"` or `login "Character - S2"` is also available when the script itself should name the character. If that character is already in the selected game, Uncle Farmer uses it. Otherwise it uses one signed-out game; when there is none, it opens one game window, waits for its agent, selects the saved character's server directly, then uses the saved sign-in and the real character list to select the matching character ID. The address is learned when the character is first seen and is shown read-only in Character Settings, Overview; no password is stored. The command stops safely if the character has not been seen before, its saved account or server is unavailable, or more than one game is signed out.
 
 ## 1. Your first script
 
@@ -77,7 +77,7 @@ If a map, item, or other name contains spaces, wrap it in quotation marks.
 
     travel "Wolf Prairie"
 
-Names containing only one word don't need quotation marks.
+Names containing only one word don't need quotation marks. A name with an apostrophe, such as `Mary's Shop` or `Dragon's Blood`, needs none either: write `talk Mary's Shop`. If you do quote it, use double quotation marks: `talk "Mary's Shop"`.
 
 **Uppercase and lowercase don't matter**
 
@@ -142,9 +142,11 @@ The last example takes your character to a specific cell on the map instead of s
 
 ### What if two maps have the same name?
 
-Some maps share names. If Uncle Farmer chooses the wrong one, use the map number instead.
+Some maps share names ("Fertile Wilds" is two maps). A name that more than one map has is never guessed: the line stops with "unknown map (or several share that name; use the number)". Write the map number instead, or the name with its number in brackets, as the map list inside the plan editor shows it: `farm map="Fertile Wilds (1062)"`.
 
 You can find each map's number in brackets in the map list inside the plan editor.
+
+A name that has brackets of its own, such as "Tiger Mountain (tutor and pupil)", is taken as it is when only one map has it.
 
 ### Using `go`
 
@@ -205,7 +207,7 @@ Use `map=` to send your character to a particular map before farming.
 
 You can identify the map by its name or number, just like with the `travel` command.
 
-`map=best` picks the map when the line runs: the best field map for the character's level at that moment (monsters from 9 levels below to 5 above it, the highest first). The log says which map it chose, so a script that runs every day follows the character as it levels up.
+`map=best` picks the map when the line runs: the best field map for the character's level at that moment (monsters from 9 levels below to 5 above it, the highest first). The log says which map it chose, so a script that runs every day follows the character as it levels up. Only fields whose monster levels Uncle Farmer knows can be chosen, which is a few of them (from about level 25 to 95): for a character below or above them the script stops with "no farming map fits level N", and the line should name a map.
 
     farm map=best
 
@@ -223,6 +225,8 @@ For example:
 
 The first example farms Wolf Prairie for 30 minutes. The second stops after 200 kills.
 
+A number of minutes can't be negative, and a number of kills is a whole number of 0 or more; with 0 or neither, the limit is off. Uncle Farmer refuses anything else when it checks the script.
+
 ### Choosing a patrol pattern
 
 By default, the bot wanders around the map at random. You can change this with `patrol=`.
@@ -233,7 +237,7 @@ Here is what each option does:
 
 - `random` wanders around randomly. This is the default.
 - `full` follows a patrol loop that passes close to every spot on the map.
-- `quick` follows a shorter loop that passes close to most spots.
+- `quick` follows a second ready loop that passes close to most spots. It is usually shorter than `full`, but not on every map.
 - `short` takes the shortest lap that keeps nearly the whole map within 40 walking steps. This is especially useful in mazes, such as turkey cave.
 - `points` goes round your own points, in order, then from the first again. Give them with `points=`, up to 10, each as `x,y`, separated by semicolons. `points=` alone means `patrol=points`.
 
@@ -386,7 +390,7 @@ Here are the available destinations:
     end_at safe                          go to the nearest map where no monsters spawn
     end_at here                          stay where you are
 
-There is one special detail about `start`: if the run began on a map where monsters spawn, the bot ends on the nearest map without monsters instead. If returning to the starting location fails for any reason, it also ends there.
+There is one special detail about `start`: if the run began on a map where monsters spawn, the bot ends on the nearest map without monsters instead (only while **End on a map without monsters**, in Character, Advanced, Travel, is ticked, as it is by default: unticked, it stays where it is and says so; `end_at safe` is always done, whatever that box says). If returning to the starting location fails for any reason, it also ends there.
 
 ### Saving some drop time for later
 
@@ -462,7 +466,7 @@ These names let your script check your character's health, mana, and level.
 | `mp_pct` | Your MP as a percentage |
 | `level` | Your character's level |
 
-**A note about MP and level:** These values come from the server's answer to the own-HP request, which is sent without a key from agent 39, and from your character sheet. Until the bot has received them, their values are `-1`.
+**A note about MP and level:** These values come from the server's answer to the own-HP request, which is sent without a key from agent 39, and from your character sheet. Until the bot has received them, their values are `-1`, and `mp` and `mp_pct` are `-1` again when the last reading of your MP is more than two minutes old.
 
 ### Checking your location
 
@@ -609,7 +613,7 @@ You can give it a number to specify how many times to repeat the commands.
       farm minutes=10
     end
 
-This farms for 10 minutes, three times.
+This farms for 10 minutes, three times. The number is a whole number, 0 or more.
 
 You can also use `repeat` without a number. In that case, it keeps repeating until something stops the run.
 
@@ -676,11 +680,15 @@ For example:
 
 This creates a value named `rounds` and gives it an initial value of `0`.
 
+The name is written in small letters, with no spaces, and can't be one of the game's own values (`hp`, `kills`...) or `true` or `false`.
+
 You can change that value later:
 
     set rounds = rounds + 1
 
 Each time this command runs, the value of `rounds` increases by one.
+
+Uncle Farmer checks the names you read when it checks the script: a name that is neither one of the game's values nor given by a `set` somewhere in the script (a typing mistake, or a capital as in `HP_PCT`) is refused, with its line. A name read before its `set` has run stops the script with "has no value yet".
 
 ### Displaying values with `say`
 
@@ -688,6 +696,7 @@ The `say` command writes a message to the log. You can include your own values, 
 
 For example:
 
+    set rounds = 3
     say round {rounds} done, {kills} kills, HP {hp_pct}%
 
 ### Putting it all together
@@ -955,6 +964,8 @@ This puts items from your bag into the storehouse according to your bag manager'
 
 This is the same as **Store items now** in the game's menu.
 
+`restock`, `sell_shards`, `clean_bag`, `update_shard_prices`, `store_items`, `heal`, `hearthstone` and `manage_team` take nothing after them, and neither do `break`, `else`, `end` and `on_stop`. The check refuses a line like `clean_bag check`: there is no "check only" for these commands, and the work would be done for real.
+
 ### The player market
 
 These run the same work as **Tools, Market searcher and buyer**. The bot walks to the nearest
@@ -992,7 +1003,10 @@ search stops as soon as all 10 of each seller are found.
     market buy item="Lesser Blood" count=20 max=10
     market buy item="Lesser Blood" count=20 max=10 cap=150 check
 
-Buys 20 Lesser Blood from the cheapest lots at 10 gold coins a unit or less. `cap=` stops before
+Buys 20 Lesser Blood from the cheapest lots at 10 gold coins a unit or less. Nothing asks before
+buying, so `item=` must be the item's whole name ("Small Red Potion" never buys a "Pet Small Red
+Potion"; for equipment, `item="Name (quality)"` takes that quality only), and `count=` and `max=`
+must both be written, `check` included. `cap=` stops before
 more than that many gold coins are spent in all. `check` finds the lots and says what it would
 buy, without buying. A lot still in its first hour on display is never bought.
 
@@ -1086,7 +1100,7 @@ Here are the available commands:
 
 The `key` command normally presses a key once. You can also give it a duration in milliseconds to hold the key for that long.
 
-The `hold` command uses seconds instead.
+The `hold` command uses seconds instead, from 0 to 3600, and holds one key (not a combination such as `lctrl+a`). `key`, `hold` and `wait` don't take negative numbers.
 
 The `wait` command pauses the script for the number of seconds you specify. It doesn't perform any action during that time.
 
@@ -1107,6 +1121,8 @@ You can also combine keys, such as:
     key lctrl+alt+down
 
 This presses the left Ctrl and Alt keys together with the Down arrow.
+
+Uncle Farmer checks the key names when it checks the script: a name the game has no key for, such as `key banana`, is refused before anything runs.
 
 Most scripts won't need these commands because Uncle Farmer already handles farming, potions, travel, and menus automatically. Use manual key commands when you need to control a key directly.
 
@@ -1257,7 +1273,7 @@ Without quotation marks, the bot may not understand where the name begins or end
 
 The **Log** tab shows what the bot did, line by line. If a script behaves differently from what you expected, the log can help you see what happened.
 
-The day's log is also saved in the `logs` folder, so you can check it later.
+The log is also saved in the `logs` folder, in your character's own log file (`logs/chars/...`), so you can check it later.
 
 ### Test your script safely
 

@@ -326,10 +326,38 @@ def to_prune(releases: list[dict[str, Any]], keep: int) -> list[str]:
     return [r["tag_name"] for r in dev[max(1, keep):]]
 
 
-def dev_notes(version: str, sha: str, branch: str = "dev") -> str:
-    return ("Development build %s of Uncle Farmer, built by CI from the %s branch at %s.\n\n"
-            "Not a stable release: it has the newest changes and can break. Only copies set to the Dev "
-            "release channel (Settings, Updates) are offered it." % (version, branch, sha[:7]))
+# Bytes of the changelog a pre-release's notes carry. "Unreleased" is already about 45000 characters, so
+# the cut must leave it whole; GitHub allows 125000 characters, and one argument of gh holds 128 KiB.
+NOTES_MOST = 100000
+
+
+def unreleased_changes(changelog: str) -> str:
+    """What CHANGELOG.md lists under "Unreleased": the changes since the last stable release. The
+    updater's window shows a release's notes when the changelog on master has no entry for its
+    version, and a dev build never has one there. "" when there is nothing (or no file)."""
+    try:
+        with open(changelog, encoding="utf-8-sig") as f:
+            text = f.read()
+    except OSError:
+        return ""
+    for section in re.split(r"(?m)(?=^##[ \t]+)", text):
+        found = re.match(r"##[ \t]+\[?Unreleased\]?[ \t]*\r?\n", section, re.I)
+        if found:
+            return section[found.end():].strip()
+    return ""
+
+
+def dev_notes(version: str, sha: str, branch: str = "dev", changes: str = "") -> str:
+    notes = ("Development build %s of Uncle Farmer, built by CI from the %s branch at %s.\n\n"
+             "Not a stable release: it has the newest changes and can break. Only copies set to the Dev "
+             "release channel (Settings, Updates) are offered it." % (version, branch, sha[:7]))
+    if changes.strip():
+        changes = changes.strip()
+        if len(changes.encode("utf-8")) > NOTES_MOST:
+            changes = changes.encode("utf-8")[:NOTES_MOST].decode("utf-8", "ignore")
+            changes = (changes[:changes.rfind("\n")] if "\n" in changes else changes).rstrip() + "\n\n…"
+        notes += "\n\nChanges since the last stable release:\n\n" + changes
+    return notes
 
 
 def publish_dev(zip_path: str, version: str, sha: str, keep: int = DEV_KEEP, repo: str | None = None,
@@ -364,7 +392,7 @@ def publish_dev(zip_path: str, version: str, sha: str, keep: int = DEV_KEEP, rep
     print("== publishing %s (%s)" % (tag, asset), flush=True)
     run(["release", "create", tag, upload, upload + ".sha256", "--repo", repo, "--target", sha, "--prerelease",
          "--latest=false", "--title", "Uncle Farmer %s (development build)" % version,
-         "--notes", dev_notes(version, sha)])
+         "--notes", dev_notes(version, sha, changes=unreleased_changes(os.path.join(ROOT, "CHANGELOG.md")))])
     got = json.loads(run(["api", "repos/%s/releases/tags/%s" % (repo, tag)]))
     names = {a.get("name"): a for a in got.get("assets", [])}
     if not is_dev_release(got) or got.get("draft") or asset not in names:

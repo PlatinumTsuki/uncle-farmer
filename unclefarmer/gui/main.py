@@ -48,12 +48,15 @@ def about_text() -> str:
 
 
 def action_menu_states(*, available: bool, running: bool, any_running: bool, has_items: bool,
-                       has_messengers: bool, selected: tuple[str, str] | None, stoppable: bool = False) -> dict[str, bool]:
-    """The menu availability matrix, kept separate from wx so every game and plan state is testable."""
+                       has_messengers: bool, selected: tuple[str, str] | None, stoppable: bool = False,
+                       waiting: bool = False) -> dict[str, bool]:
+    """The menu availability matrix, kept separate from wx so every game and plan state is testable.
+    waiting: the game's character is logged out for a private message's wait, with no run: Pause or go
+    on then logs it back in, as the Log back in now button does."""
     plan = bool(selected and selected[0] == "plan")
     return {
         "run_start": available and not running and has_items, "run_stop": running or stoppable,
-        "run_pause": running, "run_stop_all": any_running or stoppable, "run_walk": available and not running,
+        "run_pause": running or waiting, "run_stop_all": any_running or stoppable, "run_walk": available and not running,
         "run_schedules": True, "run_autopilot": available and not running and has_items, "run_chain": True,
         "run_results": True, "run_speak_results": True,
         "game_mute": available, "game_unmute": available, "game_mute_all": True, "game_unmute_all": True,
@@ -96,7 +99,7 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
         self.chat_windows = {}   # pid -> its open Chat window
         self.silencer_windows: dict[int, SilencerDialog] = {}
         self.market_windows: dict[int, MarketFrame] = {}
-        self.sound_restorer = SoundRestore()
+        self.sound_restorer = SoundRestore(self.sound_restore_failed)
         self.pending_update: updater.ApplyProcess | None = None
         self.games = []          # [(pid, character, map name)]
         self.game_instances = {}
@@ -106,6 +109,7 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
         self.log_lines = []      # [(text, important)]
         self.last_line = {}      # pid -> the latest log line of that game's run
         self.silenced = set()    # games this window silenced because game_speech is "always"
+        self.always_muted = set()  # those of them that talk again when "always" is left (not the ones the player chose)
         self.voice_fixed = {}    # pid -> what that game's voice player was last told (fix_voice)
         self.keys_allowed = {}   # pid -> whether that game was last told to take other programs' keys (other_keys)
         self.filling = False     # the Games list is being remade: its selection events mean nothing
@@ -153,7 +157,7 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
     def bot_page(self) -> None:
         panel = wx.Panel(self.nb)
         box = wx.BoxSizer(wx.VERTICAL)
-        self.game_list = labeled(panel, box, _("&Games:"), lambda w: wx.ListCtrl(
+        self.game_list = labeled(panel, box, _("G&ames:"), lambda w: wx.ListCtrl(
             w, style=wx.LC_REPORT | wx.LC_SINGLE_SEL, size=wx.Size(-1, 110)), 1)
         for i, (title, width) in enumerate(((_("Character"), 200), (_("Map"), 240), (_("Bot"), 300))):
             self.game_list.InsertColumn(i, title, width=width)
@@ -257,7 +261,7 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
                 if action_id in dialog_opens:
                     base = opens(base)
                 item = menu.Append(wx.ID_ANY, keys.menu_label(self, action_id, base))
-                bound = self.context_handler(item, handler) if context else handler
+                bound = self.context_handler(item, handler, action_id) if context else handler
                 self.Bind(wx.EVT_MENU, bound, item)
                 self.action_items[action_id] = item
                 self.action_handlers[action_id] = bound
@@ -313,7 +317,7 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
         menu(_("&View"), [command("view_bot", lambda e: self.go_tab(0)),
                           command("view_plans", lambda e: self.go_tab(1)),
                           command("view_log", lambda e: self.go_tab(2))])
-        run_menu = menu(_("&Run"), [command("run_start", lambda e: self.start()),
+        run_menu = menu(_("&Run"), [command("run_start", lambda e: self.start_from_tab()),
                          command("run_stop", lambda e: self.stop()),
                          command("run_pause", lambda e: self.toggle_pause()),
                          command("run_stop_all", lambda e: self.stop_all()),
@@ -373,12 +377,15 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
         self.Bind(wx.EVT_WINDOW_DESTROY, self.destroy_context_menu)
         self.sync_action_menus()
 
-    def context_handler(self, item: wx.MenuItem, handler: Handler) -> Handler:
-        """Popup choices and their accelerators share the current selection's availability checks."""
+    def context_handler(self, item: wx.MenuItem, handler: Handler, action_id: str) -> Handler:
+        """Popup choices and their accelerators share the current selection's availability checks. An
+        accelerator reaches a greyed entry too (the popup menus are not in the menu bar, so Windows
+        doesn't hold the key back): it says so, as the keys that work from anywhere do."""
         def invoke(event: wx.CommandEvent) -> object:
             self.sync_action_menus()
             if item.IsEnabled():
                 return handler(event)
+            keys.say_cannot_use(action_id)
             return None
         return invoke
 
@@ -393,13 +400,17 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
         running = pid in self.runs
         available = pid is not None
         selected = self.active_item()
-        # Stop every bot also cancels the runs waiting to carry on (a game closed by hand stays closed)
+        waiting_bot = getattr(self, "waiting_bot", None)      # (a stand-in window has none)
+        # Stop every bot also cancels the runs waiting to carry on (a game closed by hand stays closed) and
+        # the schedules waiting for a game
         enabled = action_menu_states(available=available, running=running,
                                      any_running=bool(self.runs) or bool(getattr(self, "carry_queue", []))
-                                     or bool(getattr(self, "carry_closing", ())),
+                                     or bool(getattr(self, "carry_closing", ()))
+                                     or bool(getattr(getattr(self, "scheduler", None), "waiting", None)),
                                      has_items=bool(self.items), has_messengers=bool(self.messengers), selected=selected,
                                      stoppable=stoppable(self, pid) or getattr(self, "chain_state", None) is not None
-                                     or getattr(self, "transfer_job", None) is not None)
+                                     or getattr(self, "transfer_job", None) is not None,
+                                     waiting=waiting_bot is not None and waiting_bot(pid) is not None)
         for key, value in enabled.items():
             if key in self.action_items:
                 self.action_items[key].Enable(value)
@@ -472,12 +483,15 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
                 self.silencer_windows.pop(pid, None)
             window = SilencerDialog(self, pid, settings.profile_display(name) if name else None, closed)
             self.silencer_windows[pid] = window
+        saved = False
         try:
-            window.ShowModal()
+            saved = window.ShowModal() == wx.ID_OK
         finally:
             if window:
                 window.finish()
                 window.Destroy()
+        if saved:       # the dialog only closes with OK once the list is saved and applied: say so
+            self.say(_("Sound settings saved and mute rules applied."))
 
     def open_market(self) -> None:
         """Tools, Market searcher and buyer: one window per game, left open beside it."""
@@ -547,6 +561,8 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
         if pending is not None and evt.CanVeto() and (any(run.is_alive() for run in self.runs.values())
                                                      or pending.process.poll() is not None):
             evt.Veto()
+            self.say(_("The update can't start now, a bot is still stopping or the update program stopped. "
+                       "Uncle Farmer stays open: close it again in a moment."))
             down.end("update cancelled: shutdown is not safe (a bot is still running or the copier stopped)")
             return
         with down.step("ask the private messages and chat readers to stop", must=False):

@@ -46,6 +46,9 @@ class Agent:
 class Game:
     """What a dungeon run uses of the Bot."""
 
+    def day_gate(self) -> None:
+        pass                            # no daily stop passed over
+
     def __init__(self, level: int=80, bag: dict[str, int] | None=None, pets: bool=True, menu: bool=True, lets_in: bool=True, moves_out: bool=True, pet_out: bool=False) -> None:
         self.clock = Clock()
         self.a = Agent(pet_out)

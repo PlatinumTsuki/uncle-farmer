@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import datetime as dt
 from collections.abc import Callable, Sequence
-from typing import Any, cast
 
 import wx
 
@@ -44,28 +43,48 @@ def history_text(s: schedule.Schedule) -> str:
     return "\n".join(out)
 
 
+def character_index(keys: Sequence[str], current: str) -> int | None:
+    """Which of the known characters a schedule names: its key or, for a schedule an older version
+    wrote, the label the list shows or the plain name, in any case - when exactly one fits (the way
+    the schedule finds its game when it is due, mainparts/scheduling.py)."""
+    if current in keys:
+        return list(keys).index(current)
+    want = current.strip().casefold()
+    found = [i for i, key in enumerate(keys) if want in (key.casefold(), settings.profile_display(key).casefold(),
+                                                          settings.profile_name(key).casefold())]
+    return found[0] if want and len(found) == 1 else None
+
+
 class EditScheduleDialog(Dialog):
-    """One schedule's fields. fields: what to save once OK is pressed."""
+    """One schedule's fields. fields: what to save once OK is pressed. Editing one never swaps its plan
+    or its character for another: one that is gone (or named in a way that fits two) stays in the
+    lists, as it was saved, until the player chooses another."""
 
     def __init__(self, parent: wx.Window, items: Sequence[Item], label: Callable[[Item], str],
                  characters: Sequence[str], now: Now, s: schedule.Schedule | None = None) -> None:
         super().__init__(parent, title=_("Edit schedule") if s else _("New schedule"))
+        editing = s is not None
         self.items, self.now = list(items), now
-        self.character_keys = list(characters)
         self.fields: schedule.Schedule = {}
         start = now() + dt.timedelta(hours=1)
         s = s or {"item": "", "character": characters[0] if characters else "", "repeat": schedule.DAILY,
                   "time": start.strftime("%H:%M"), "date": start.strftime("%Y-%m-%d"), "days": [], "enabled": True}
         root = wx.BoxSizer(wx.VERTICAL)
         f = Form(self)
-        saved = tuple(str(s.get("item", "")).partition(":")[::2])
-        self.what = f.choice(_("&Action:"), [label(i) for i in self.items], pick(self.items, saved))
+        saved = schedule.item_of(s) if s.get("item") else ("", "")
+        names = [label(i) for i in self.items]
+        if editing and saved not in self.items:
+            self.items.append(saved)
+            names.append(_("{what} (no longer exists)", what=label(saved)))
+        self.what = f.choice(_("&Action:"), names, pick(self.items, saved))
         current = str(s.get("character") or "")
+        self.character_keys = list(characters)
+        selected = character_index(self.character_keys, current)
+        if selected is None and editing and current:
+            self.character_keys.append(current)
+            selected = len(self.character_keys) - 1
         labels = [settings.profile_display(character) for character in self.character_keys]
-        selected = pick(self.character_keys, current)
-        if selected < 0:
-            selected = pick(labels, current)
-        self.who = f.choice(_("&Character:"), labels, selected)
+        self.who = f.choice(_("&Character:"), labels, selected or 0)
         self.repeat = f.choice(_("&Repeat:"), [_(schedule.REPEAT_NAMES[r]) for r in schedule.REPEATS],
                                pick(list(schedule.REPEATS), s.get("repeat"), 1))
         self.date = f.text(_("&Date (year-month-day):"), s.get("date") or start.strftime("%Y-%m-%d"))
@@ -92,8 +111,8 @@ class EditScheduleDialog(Dialog):
             raise ValueError(_("Choose an action to run."))
         keys = getattr(self, "character_keys", ())
         selection = self.who.GetSelection()
-        who = keys[selection] if 0 <= selection < len(keys) else cast(Any, self.who).GetValue().strip()
-        if not who:
+        who = keys[selection] if 0 <= selection < len(keys) else ""
+        if not who.strip():
             raise ValueError(_("Choose a character."))
         repeat = schedule.REPEATS[self.repeat.GetSelection()]
         hour, minute = schedule.parse_time(self.time.GetValue())

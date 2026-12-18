@@ -18,7 +18,7 @@ import pytest
 
 wx = pytest.importorskip("wx")
 
-from unclefarmer import chat, messages, settings, speech, stats, tones  # noqa: E402
+from unclefarmer import chat, messages, scan, settings, speech, stats, tones  # noqa: E402
 from unclefarmer.gui import main  # noqa: E402
 from unclefarmer.gui.mainparts import gamespeech, games as games_part, results as results_part, runs as runs_part, talk as talk_part  # noqa: E402
 from unclefarmer.gui.mainparts.base import LOG_LIMIT, SNAP_FRESH  # noqa: E402
@@ -102,6 +102,7 @@ class Win:
         self.log_lines: list[tuple[str, bool]] = []
         self.last_line: dict[int, str] = {}
         self.silenced: set[int] = set()
+        self.always_muted: set[int] = set()
         self.voice_fixed: dict[int, bool] = {}
         self.keys_allowed: dict[int, bool] = {}
         self.destroyed = False
@@ -121,7 +122,7 @@ class Win:
         return attr.__get__(self) if callable(attr) and hasattr(attr, "__get__") else attr
 
     # what would touch the screen or the computer
-    def say(self, text: str, run: FakeRun | None=None) -> None:
+    def say(self, text: str, run: FakeRun | None=None, event: bool=False) -> None:
         self.said.append(text)
 
     def start(self, pid: int | None=None, item: str | None=None, remote: bool=False) -> str:
@@ -275,6 +276,7 @@ class FakeRun:
         self.pid, self.title, self.character, self.bot, self.tally = pid, title, character, bot, tally
         self.kind, self.started, self.stops = "plan", 0.0, 0
         self.ended_by_itself, self.after_stop, self._farmed, self.alive = False, "", False, True
+        self.log_path: str | None = None          # the character's own log file, once the run has one
 
     def stop(self) -> None:
         self.stops += 1
@@ -442,7 +444,7 @@ def test_a_finished_run_leaves_and_a_farming_end_can_shut_the_computer_down() ->
     done = FakeRun(1)
     done.ended_by_itself, done._farmed, done.after_stop = True, True, "shutdown"
     other = FakeRun(2)
-    w = Win(games=[(1, "Ali", ""), (2, "Sara", "")], runs={1: done, 2: other})
+    w = Win(games=[(1, "Ali", ""), (2, "Sara", "")], runs={1: done, 2: other}, s={"after_stop": "shutdown"})
     w._done(done)
     assert 1 not in w.runs and w.shutdowns == 0
     assert w.said == ["The computer shuts down once the other bots have finished."]
@@ -576,7 +578,7 @@ def test_each_game_gets_one_messenger_and_one_chat_feed(monkeypatch: pytest.Monk
 def test_shift_pause_speaks_the_running_results_else_the_last_run(monkeypatch: pytest.MonkeyPatch, spoken: list[Any]) -> None:
     monkeypatch.setattr(results_part, "foreground_pid", stand_in(results_part.foreground_pid, lambda: None))
     monkeypatch.setattr(stats, "short", stand_in(stats.short, lambda r, drop=None: "%d kills, drop %s" % (r["kills"], drop)))
-    monkeypatch.setattr(stats, "runs", stand_in(stats.runs, lambda character: [{"kills": 7}] if character == "Sara" else []))
+    monkeypatch.setattr(stats, "runs", stand_in(stats.runs, lambda character, since=None, kind=stats.FARMING, until=None: [{"kills": 7}] if character == "Sara" and kind == stats.FARMING else []))
     tally = SimpleNamespace(result=lambda: {"kills": 40}, drop_left=3600)
     w = Win(games=[(1, "Ali", ""), (2, "Sara", ""), (3, "New", "")], runs={1: FakeRun(1, tally=tally)})
     w.speak_results()
@@ -948,7 +950,7 @@ def test_the_windows_own_lines_go_to_the_days_log_file_too() -> None:
     from unclefarmer import paths
     from unclefarmer.gui.mainparts import logpane
     shown: list[str] = []
-    def append(text: str, speak: bool, run: object) -> None:
+    def append(text: str, speak: bool, run: object, answer: bool = False) -> None:
         shown.append(text)
     w: Any = SimpleNamespace(_append=append)
     logpane.LogMixin.say(w, "The arnebia transfer stopped: why")
@@ -1016,3 +1018,285 @@ def test_a_running_game_that_missed_the_list_keeps_its_reading(monkeypatch: pyte
     w.refresh_games()
 
     assert w.games == [(42, hero, None)] and w.snap == reading
+
+
+# ================================================================ the player's own mute, and what a mute leaves
+class MuteLink:
+    """A game that takes the speech commands and says what it now does."""
+
+    sent: ClassVar[list[tuple[int, str]]] = []
+
+    def __init__(self, pid: int, timeout: float = 3) -> None:
+        self.pid = pid
+
+    def __enter__(self) -> "MuteLink":
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        pass
+
+    def send(self, line: str) -> str:
+        if line == "speech":
+            return "on"
+        MuteLink.sent.append((self.pid, line))
+        return line.split()[-1]
+
+
+@pytest.fixture
+def speech_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Ctrl+M and Ctrl+U ask the games on a worker and say the answer from the window's thread:
+    here both happen at once, so the answer can be read right after the call."""
+    class Now:
+        def __init__(self, target: Callable[..., object], args: tuple[Any, ...] = (), daemon: bool | None = None) -> None:
+            self.target, self.args = target, args
+
+        def start(self) -> None:
+            self.target(*self.args)
+    monkeypatch.setattr(results_part.threading, "Thread", Now)
+    def at_once(f: Callable[..., object], *a: object) -> None:
+        f(*a)
+    monkeypatch.setattr(results_part.wx, "CallAfter", at_once)
+
+
+def test_a_mute_by_hand_is_left_as_it_is_by_the_run_and_by_always(monkeypatch: pytest.MonkeyPatch, speech_at_once: None) -> None:
+    MuteLink.sent = []
+    monkeypatch.setattr(results_part, "AgentLink", MuteLink)
+    run = SimpleNamespace(speech_choice=None)
+    w = Win(games=[(1, "Ali", ""), (2, "Sara", "")], runs={1: cast(Any, run)})
+    w.always_muted = {1, 2}
+    w.game_list.selection = 0
+    w.set_game_speech(False)
+    assert MuteLink.sent == [(1, "speech off")] and run.speech_choice == "off"
+    assert w.silenced == {1} and w.always_muted == {2}               # Ali's mute is the player's now
+    w.game_list.selection = 1
+    w.set_game_speech(True)
+    assert w.silenced == {1, 2} and w.always_muted == set()
+
+
+def test_the_choice_of_a_game_with_no_run_is_noted_too() -> None:
+    w = Win(games=[(1, "Ali", "")])
+    w.always_muted = {1}
+    w.speech_chosen(1, "off")
+    assert w.silenced == {1} and w.always_muted == set()
+    bare = Win(games=[(1, "Ali", "")])
+    bare.speech_chosen(1, "on")                                      # a window with no always_muted yet
+    assert bare.silenced == {1}
+
+
+# ================================================================ results of a character that only ran tools
+def test_speaking_the_results_of_a_character_that_only_ran_tools(monkeypatch: pytest.MonkeyPatch, spoken: list[Any]) -> None:
+    """A job's own record tells what it made, not "No results yet"."""
+    job = {"kind": "tool", "tool": "gem_maker", "picked": {"Gem": 3}, "used": {"Shard": 9}}
+    asked: list[tuple[str, str | None]] = []
+
+    def runs(character: str, since: float | None = None, kind: str | None = "farming",
+             until: float | None = None) -> list[dict[str, Any]]:
+        asked.append((character, kind))
+        return [job] if kind == "tool" else []
+    monkeypatch.setattr(stats, "runs", runs)
+    w = Win(games=[(1, "Ali", "")])
+    w.snap = (1, {"ok": True, "self": {"sheet": {"drop_seconds": 1200, "age": 0}}}, w.clock.time())
+    w.speak_results()
+    assert asked == [("Ali", "farming"), ("Ali", "tool")]
+    assert len(spoken) == 1 and spoken[0].startswith("Ali, last run: ") and "3 made or received" in spoken[0]
+
+
+def test_a_farming_run_is_spoken_before_a_job(monkeypatch: pytest.MonkeyPatch, spoken: list[Any]) -> None:
+    def runs(character: str, since: float | None = None, kind: str | None = "farming",
+             until: float | None = None) -> list[dict[str, Any]]:
+        return [{"kind": "tool", "tool": "gem_maker"}] if kind == "tool" else [{"kills": 7}]
+    monkeypatch.setattr(stats, "runs", runs)
+    monkeypatch.setattr(stats, "short", stand_in(stats.short, lambda r, drop=None: "%d kills" % r["kills"]))
+    w = Win(games=[(1, "Ali", "")])
+    w.snap = (1, {"ok": True, "self": {}}, w.clock.time())
+    w.speak_results()
+    assert spoken == ["Ali, last run: 7 kills"]
+
+
+def test_a_character_with_nothing_recorded_has_no_results(monkeypatch: pytest.MonkeyPatch, spoken: list[Any]) -> None:
+    monkeypatch.setattr(stats, "runs", stand_in(stats.runs, lambda character, since=None, kind="farming", until=None: []))
+    w = Win(games=[(1, "Ali", "")])
+    w.snap = (1, {"ok": True, "self": {}}, w.clock.time())
+    w.speak_results()
+    assert spoken == ["No results yet."]
+
+
+# ================================================================ Scan now
+def scanning(monkeypatch: pytest.MonkeyPatch, outcome: Exception | None) -> tuple[Win, list[str]]:
+    """A window with a character selected, whose scan ends as outcome says (None: it works)."""
+    scans: list[str] = []
+
+    def scan_and_save(link: object, name: str, folder: str = "") -> None:
+        scans.append(name)
+        if outcome is not None:
+            raise outcome
+
+    class Link:
+        def __init__(self, pid: int | None = None, timeout: float = 3) -> None:
+            pass
+
+        def __enter__(self) -> "Link":
+            return self
+
+        def __exit__(self, *exc: object) -> None:
+            pass
+    monkeypatch.setattr(games_part.scan, "scan_and_save", scan_and_save)
+    monkeypatch.setattr(games_part, "AgentLink", Link)
+    monkeypatch.setattr(games_part, "carry_on", stand_in(games_part.carry_on, lambda exc, where="": None))   # tests make it fatal
+    w = Win(games=[(1, "Ali", "")])
+    w.clock.now = 10 * scan.RESCAN_AFTER                            # long since the character was last scanned
+    w.selected_profile = lambda: "Ali"                              # pyright: ignore[reportAttributeAccessIssue]
+    w.selected_pid = lambda: 1                                      # pyright: ignore[reportAttributeAccessIssue]
+    return w, scans
+
+
+class _Busy:
+    def __enter__(self) -> "_Busy":
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        pass
+
+
+def test_scan_now_says_scanned_when_the_scan_worked(monkeypatch: pytest.MonkeyPatch) -> None:
+    w, scans = scanning(monkeypatch, None)
+    monkeypatch.setattr(games_part.wx, "BusyCursor", _Busy)
+    w.scan_now()
+    assert scans == ["Ali"] and w.said == ["Ali scanned."]
+
+
+def test_scan_now_says_when_the_scan_failed(monkeypatch: pytest.MonkeyPatch) -> None:
+    from unclefarmer.link import AgentError
+    w, scans = scanning(monkeypatch, AgentError("the game doesn't answer"))
+    monkeypatch.setattr(games_part.wx, "BusyCursor", _Busy)
+    w.scan_now()
+    assert scans == ["Ali"]
+    assert w.said == ["couldn't scan Ali: the game doesn't answer"]
+
+
+def test_a_failed_scan_is_tried_again_in_a_minute_not_called_fresh(monkeypatch: pytest.MonkeyPatch) -> None:
+    from unclefarmer.link import AgentError
+    w, scans = scanning(monkeypatch, AgentError("down"))
+    monkeypatch.setattr(games_part.wx, "BusyCursor", _Busy)
+    w.scan_now()
+    w.clock.now += 61
+    assert w.auto_scan("Ali") is not None and scans == ["Ali", "Ali"]     # a minute on, it is looked at again
+    assert scan.RESCAN_AFTER > 61
+
+
+
+# ================================================================ answers to the player's own keys
+def own_lines(w: Any, run: Any = None) -> None:
+    """The window's replies to what the player just did, as Pause and Stop give them."""
+    from unclefarmer.gui.mainparts import logpane
+    logpane.LogMixin.say(w, "Paused", run)
+    logpane.LogMixin.say(w, "Stopping", run)
+    logpane.LogMixin.say(w, "No game with the agent is running.")
+
+
+@pytest.mark.parametrize("speak_setting", [True, False])
+def test_the_answers_to_your_own_actions_are_spoken_whatever_the_events_box_says(
+        spoken: list[Any], speak_setting: bool) -> None:
+    run = FakeRun(1, character="Ali")
+    w = Win(games=[(1, "Ali", "")], runs={1: run}, s={"speak": speak_setting})
+    own_lines(w, run)
+    assert spoken == ["Paused", "Stopping", "No game with the agent is running."]
+    assert [text for text, _important in w.log_lines] == spoken        # and they stay in the log
+
+
+def test_the_events_box_still_silences_the_bots_important_events(spoken: list[Any]) -> None:
+    run = FakeRun(1, character="Ali")
+    quiet = Win(games=[(1, "Ali", "")], runs={1: run}, s={"speak": False})
+    quiet._append("12:00:01  stuck near 4,5", True, run)
+    assert spoken == [] and quiet.log_lines == [("12:00:01  stuck near 4,5", True)]
+    loud = Win(games=[(1, "Ali", "")], runs={1: run}, s={"speak": True})
+    loud._append("12:00:01  stuck near 4,5", True, run)
+    assert spoken == ["stuck near 4,5"]
+
+
+def test_a_progress_line_of_the_window_follows_the_events_box_but_an_answer_does_not(spoken: list[Any]) -> None:
+    from unclefarmer.gui.mainparts import logpane
+    quiet = Win(s={"speak": False})
+    logpane.LogMixin.say(cast(Any, quiet), "Character chain: logging Ali out for Bob", None, event=True)
+    logpane.LogMixin.say(cast(Any, quiet), "Stopping")
+    assert spoken == ["Stopping"]
+    loud = Win(s={"speak": True})
+    logpane.LogMixin.say(cast(Any, loud), "Character chain: logging Ali out for Bob", None, event=True)
+    assert spoken == ["Stopping", "Character chain: logging Ali out for Bob"]
+
+
+# ================================================================ mute and unmute say the character's name
+class NamedMuteLink:
+    """The agent of a game whose speech is on, as set_game_speech talks to it."""
+    state = "on"
+
+    def __init__(self, pid: int, timeout: float) -> None:
+        self.pid = pid
+
+    def __enter__(self) -> "NamedMuteLink":
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        pass
+
+    def send(self, line: str) -> str:
+        if line == "speech":
+            return NamedMuteLink.state
+        NamedMuteLink.state = line.split()[1]
+        return NamedMuteLink.state
+
+
+@pytest.mark.parametrize("profile,said", [
+    (settings.character_profile("Hero", 27, "S1"), "Hero - S1 muted."),
+    (settings.character_profile("Hero", 27), "Hero - character 27 muted."),
+    ("Hero", "Hero muted."),
+    ("", "This game muted."),
+])
+def test_muting_a_game_says_the_name_the_games_list_shows_not_the_internal_key(
+        monkeypatch: pytest.MonkeyPatch, speech_at_once: None, profile: str, said: str) -> None:
+    monkeypatch.setattr(results_part, "AgentLink", NamedMuteLink)
+    NamedMuteLink.state = "on"
+    w = Win(games=[(7, profile, "Tulip City")])
+    w.game_list.selection = 0
+    w.set_game_speech(False)
+    assert w.said == [said]
+    assert "\x1f" not in w.said[0]
+
+
+def test_unmuting_and_the_already_cases_say_the_name_too(monkeypatch: pytest.MonkeyPatch, speech_at_once: None) -> None:
+    monkeypatch.setattr(results_part, "AgentLink", NamedMuteLink)
+    hero = settings.character_profile("Hero", 27, "S1")
+    NamedMuteLink.state = "off"
+    w = Win(games=[(7, hero, "Tulip City")])
+    w.game_list.selection = 0
+    w.set_game_speech(True)
+    w.set_game_speech(True)
+    assert w.said == ["Hero - S1 unmuted.", "Hero - S1 was already talking."]
+    w.set_game_speech(False)
+    w.set_game_speech(False)
+    assert w.said[2:] == ["Hero - S1 muted.", "Hero - S1 was already muted."]
+
+
+def test_what_was_noted_about_a_closed_game_is_forgotten_when_the_list_is_remade(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Windows gives a process id to the next program that asks: a new game with the id of a closed one
+    was taken for it, and never silenced or set."""
+    monkeypatch.setattr(games_part, "games", lambda: [(42, None, None)])
+    monkeypatch.setattr(games_part, "agents", lambda: [(9000, 42, "live")])
+    w: Any = Win(games=[(42, "", ""), (43, "", "")])
+    w.silenced, w.always_muted, w.speech_owed = {42, 43}, {42, 43}, {43}
+    w.voice_fixed, w.keys_allowed = {42: False, 43: False}, {43: False}
+
+    w.refresh_games()
+
+    assert w.silenced == {42} and w.always_muted == {42} and w.speech_owed == set()
+    assert w.voice_fixed == {42: False} and w.keys_allowed == {}
+
+
+def test_a_slow_game_that_is_still_alive_keeps_its_notes(monkeypatch: pytest.MonkeyPatch) -> None:
+    nothing: list[tuple[int, str | None, str | None]] = []
+    monkeypatch.setattr(games_part, "games", lambda: nothing)     # it didn't answer this time...
+    monkeypatch.setattr(games_part, "agents", lambda: [(9000, 42, "live")])      # ...but its agent is there
+    w: Any = Win(games=[(42, "", "")])
+    w.silenced = {42}
+    w.refresh_games()
+    assert w.silenced == {42}

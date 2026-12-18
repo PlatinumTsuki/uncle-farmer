@@ -158,3 +158,54 @@ def test_cleared_names_survive_reopening_with_original_ids_and_mute_flags(app_fi
     silencer.save(draft, link)
     assert silencer.load() == [row(7, "", True), row(8, "", False)]
     assert link.commands == ["soundmute 7"]
+
+
+def test_a_damaged_index_gives_no_known_sounds_instead_of_a_crash(tmp_path: Path, app_file: Path, monkeypatch: pytest.MonkeyPatch):
+    """The sounds are read on a worker: a damaged (not merely truncated) index must not kill it silently."""
+    lines = "".join("%d,Sound\n" % n for n in range(1, 4000))
+    packed = bytearray(gzip.compress(lines.encode("utf-8")))
+    for at in range(30, 60):
+        packed[at] ^= 0xFF
+    (tmp_path / "sound-index.csv.gz").write_bytes(bytes(packed))
+    def folder(pid: int | None, fallback: str = "") -> str:
+        return str(tmp_path)
+    def log(line: str, level: str = "INFO") -> None:
+        pass
+    monkeypatch.setattr(silencer.gameinstall, "folder_of", folder)
+    monkeypatch.setattr(silencer.applog, "write", log)
+    assert silencer.known_ids(123) == set()
+
+
+def test_strict_load_raises_for_an_invalid_list_that_the_plain_load_empties(app_file: Path):
+    jsonio.save(str(app_file), {"sound_silencer": [row(), row()]})
+    assert silencer.load() == []
+    with pytest.raises(ValueError, match="already in the list"):
+        silencer.load(strict=True)
+
+
+def unreadable(monkeypatch: pytest.MonkeyPatch, app_file: Path) -> None:
+    """settings.json is there, but something else holds it just now."""
+    real = settings.json.read
+
+    def read(path: str) -> Any:
+        if path == str(app_file):
+            raise PermissionError("in use")
+        return real(path)
+    monkeypatch.setattr(settings.json, "read", read)
+
+
+def test_an_unreadable_settings_file_is_not_an_empty_list(app_file: Path, monkeypatch: pytest.MonkeyPatch):
+    silencer.save([row(7)], Link())
+    unreadable(monkeypatch, app_file)
+    assert silencer.load() == []
+    with pytest.raises(OSError, match="can't read"):
+        silencer.load(strict=True)
+
+
+def test_applying_the_saved_list_never_unmutes_on_a_failed_read(app_file: Path, monkeypatch: pytest.MonkeyPatch):
+    silencer.save([row(7)], Link())
+    unreadable(monkeypatch, app_file)
+    link = Link()
+    with pytest.raises(OSError):
+        silencer.apply_saved(link)
+    assert link.commands == []

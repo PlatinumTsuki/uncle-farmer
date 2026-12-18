@@ -8,23 +8,28 @@ from __future__ import annotations
 
 import ctypes
 import os
+import threading
 
 from . import paths
 
 _dll = None
 _tried = False
+_lock = threading.Lock()
 
 
 def _load():
+    """The controller DLL, loaded once. A second thread arriving while the first is still loading
+    waits for it, rather than finding nothing and losing its line."""
     global _dll, _tried
-    if not _tried:
-        _tried = True
-        path = os.path.join(paths.APP, "nvdaControllerClient64.dll")
-        if os.path.exists(path):
-            try:
-                _dll = ctypes.windll.LoadLibrary(path)
-            except OSError:
-                _dll = None
+    with _lock:
+        if not _tried:
+            path = os.path.join(paths.APP, "nvdaControllerClient64.dll")
+            if os.path.exists(path):
+                try:
+                    _dll = ctypes.windll.LoadLibrary(path)
+                except (OSError, AttributeError):       # (AttributeError: no windll off Windows)
+                    _dll = None
+            _tried = True
     return _dll
 
 

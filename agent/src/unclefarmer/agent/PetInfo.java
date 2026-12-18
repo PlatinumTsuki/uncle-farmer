@@ -25,9 +25,11 @@ final class PetInfo {
     static volatile double amiability = -1;
     static volatile long hp, maxHp, mp, maxMp;
     static volatile long described;      // when the description last came
+    static volatile int describedId;     // whose pet it is (a relog changes character)
 
     static volatile long vitalsHp = -1, vitalsMp = -1;
     static volatile long vitalsSeen;
+    static volatile int vitalsId;
 
     private PetInfo() { }
 
@@ -43,6 +45,7 @@ final class PetInfo {
             maxHp = Long.parseLong(d.group(4));
             mp = Long.parseLong(d.group(5));
             maxMp = Long.parseLong(d.group(6));
+            describedId = Vitals.ownId();
             described = System.currentTimeMillis();
         } catch (NumberFormatException ignored) {
             // not a pet description after all
@@ -53,17 +56,18 @@ final class PetInfo {
     static void vitals(int hpNow, int mpNow) {
         vitalsHp = hpNow;
         vitalsMp = mpNow;
+        vitalsId = Vitals.ownId();
         vitalsSeen = System.currentTimeMillis();
     }
 
     /** ,"pet_vitals":{...},"pet_info":{...} for `mem self`, each only once it has been seen. */
-    static void json(StringBuilder sb) {
+    static void json(StringBuilder sb, int self) {
         long now = System.currentTimeMillis();
-        if (vitalsSeen != 0) {
+        if (vitalsSeen != 0 && vitalsId == self) {
             sb.append(",\"pet_vitals\":{\"hp\":").append(vitalsHp).append(",\"mp\":").append(vitalsMp)
               .append(",\"age_ms\":").append(now - vitalsSeen).append('}');
         }
-        if (described != 0) {
+        if (described != 0 && describedId == self) {
             sb.append(",\"pet_info\":{\"name\":\"").append(Protocol.jsonEscape(name)).append('"')
               .append(",\"amiability\":").append(amiability)
               .append(",\"hp\":").append(hp).append(",\"maxhp\":").append(maxHp)

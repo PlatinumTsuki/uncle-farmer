@@ -65,7 +65,7 @@ final class Vitals {
                 .append(",\"age_ms\":").append(now - seen).append('}');
     }
 
-    private static int ownId() {
+    static int ownId() {
         try {
             return Memory.selfId();
         } catch (Throwable t) {

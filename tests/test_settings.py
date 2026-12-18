@@ -241,6 +241,15 @@ def test_every_profile_moves_onto_its_class_attack_range_once() -> None:
     assert settings.load_profile("Old")["attack_range"] == 12.0
 
 
+def test_a_range_of_five_set_by_hand_is_kept() -> None:
+    settings.save_profile("Old", dict(settings.PROFILE_DEFAULTS, attack_range=8.0))
+    p = settings.load_profile("Old")                     # moved onto the class's range, once
+    p["attack_range"] = 5.0
+    settings.save_profile("Old", p)
+    assert settings.load_profile("Old")["attack_range"] == 5.0
+    assert settings.load_profile("Old")["attack_range"] == 5.0      # and again on the next read
+
+
 def test_character_settings_export_round_trips_choices_but_not_game_facts(tmp_path: Path,
                                                                           monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(paths, "PROFILES", str(tmp_path / "profiles"))
@@ -299,4 +308,11 @@ def test_bad_character_settings_exports_are_rejected(tmp_path: Path, raw: dict[s
     path = tmp_path / "bad.json"
     path.write_text(json.dumps(raw), encoding="utf-8")
     with pytest.raises(ValueError, match=message):
+        settings.read_profile_export(str(path))
+
+
+def test_a_hand_reduced_profile_is_refused_and_the_message_says_why(tmp_path: Path) -> None:
+    path = tmp_path / "friend.json"
+    path.write_text(json.dumps({"hp_potion": "Small", "bag_rules": []}), encoding="utf-8")
+    with pytest.raises(ValueError, match="not a few settings alone"):
         settings.read_profile_export(str(path))

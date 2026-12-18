@@ -344,6 +344,67 @@ def test_stale_low_vitality_cannot_disable_harvest(
     assert corpses.state(as_bot(g)).harvested == 1
 
 
+def _never_delivers(g: Game, monkeypatch: pytest.MonkeyPatch, cached: float) -> dict[str, Any]:
+    """The game takes `ask sheet` but never brings a new sheet: only an old low one is known."""
+    state: dict[str, Any] = {"asks": 0, "arrives": False}
+    send_action = g.a.send
+
+    def send(command: str) -> str:
+        if command == "ask sheet":
+            state["asks"] += 1
+            return "asked"
+        return send_action(command)
+
+    def player() -> dict[str, Any]:
+        if state["arrives"]:
+            return {"sheet": {"vitality": g.vitality, "age": 0}}
+        return {"sheet": {"vitality": cached, "age": 60}}
+
+    monkeypatch.setattr(g, "last_sheet", 0.0, raising=False)
+    monkeypatch.setattr(g, "me", player, raising=False)
+    monkeypatch.setattr(g.a, "send", send)
+    monkeypatch.setattr(g, "refresh_sheet", lambda force=False: HealthMixin.ask_sheet(as_bot(g), force))
+    return state
+
+
+def test_a_fresh_sheet_that_never_comes_is_said_and_not_asked_for_again_and_again(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    g = Game()
+    g.p["corpse_keep_vitality"] = 10
+    state = _never_delivers(g, monkeypatch, cached=10)
+    for i in range(12):
+        g.kill(-(i + 1))
+        harvest(g)
+        g.sleep(corpses.VITALITY_RETRY)
+    assert state["asks"] == 6                                      # 3 tries (a plain look and a forced one each), then it rests
+    assert g.casts_sent() == [] and not corpses.state(as_bot(g)).off
+    said = [line for line, speak in g.lines if speak and "Vitality" in line]
+    assert len(said) == 1 and "5 minutes" in said[0]
+    g.sleep(corpses.REST)                                          # a rest later the reading comes
+    state["arrives"] = True
+    g.vitality = 30
+    g.kill(-50)
+    assert harvest(g)
+    assert g.casts_sent() == ["cast 21 -50"]
+    assert corpses.state(as_bot(g)).unread == 0
+
+
+def test_one_fresh_reading_clears_the_count_of_unread_sheets(monkeypatch: pytest.MonkeyPatch) -> None:
+    g = Game()
+    g.p["corpse_keep_vitality"] = 10
+    state = _never_delivers(g, monkeypatch, cached=10)
+    for i in range(2):                                             # one try short of saying so
+        g.kill(-(i + 1))
+        harvest(g)
+        g.sleep(corpses.VITALITY_RETRY)
+    assert corpses.state(as_bot(g)).unread == 2
+    state["arrives"] = True
+    g.vitality = 30
+    g.kill(-60)
+    assert harvest(g) and corpses.state(as_bot(g)).unread == 0
+    assert not any("5 minutes" in line for line, _speak in g.lines)
+
+
 def test_the_players_vitality_mark() -> None:
     g = Game(vitality=12)
     g.p["corpse_keep_vitality"] = 10

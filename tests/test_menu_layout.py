@@ -9,6 +9,7 @@ import pytest
 pytest.importorskip("wx")
 import wx
 
+from conftest import stand_in
 from unclefarmer import i18n
 from unclefarmer.gui import main
 
@@ -65,7 +66,7 @@ def command_spy(name: str) -> Callable[..., None]:
 
 for _name in ("open_tool", "sell_collection_now", "sell_shards_now", "clean_bag_now", "store_items_now",
               "restock_now", "update_shard_prices_now", "edit_profile", "edit_bag", "scan_now",
-              "edit_other_profile", "export_character_settings", "import_character_settings", "start", "stop",
+              "edit_other_profile", "export_character_settings", "import_character_settings", "start_from_tab", "stop",
               "toggle_pause", "stop_all", "walk", "open_schedules", "show_results", "speak_results",
               "go_tab", "open_chat", "open_silencer", "open_market", "open_construction_scan"):
     setattr(MenuFrame, _name, command_spy(_name))
@@ -115,7 +116,7 @@ def test_only_three_context_groups_and_no_standalone_duplicates(frame: Any) -> N
     ("character_settings", "edit_profile", ()),
     ("character_bag", "edit_bag", ()), ("character_scan", "scan_now", ()),
     ("character_other", "edit_other_profile", ()), ("character_export", "export_character_settings", ()),
-    ("character_import", "import_character_settings", ()), ("run_start", "start", ()),
+    ("character_import", "import_character_settings", ()), ("run_start", "start_from_tab", ()),
     ("run_stop", "stop", ()), ("run_pause", "toggle_pause", ()), ("run_stop_all", "stop_all", ()),
     ("run_walk", "walk", ()), ("run_schedules", "open_schedules", ()),
     ("run_results", "show_results", ()), ("run_speak_results", "speak_results", ()),
@@ -198,3 +199,29 @@ def test_sound_controls_available_during_farming_but_require_selected_game(frame
     frame.game_list.SetItemState(0, 0, wx.LIST_STATE_SELECTED)
     frame.sync_action_menus()
     assert not frame.action_items["tools_silencer"].IsEnabled()
+
+
+@pytest.mark.parametrize("key", ["tools_restock", "tools_gem", "character_scan", "run_start", "run_walk"])
+def test_a_key_for_a_greyed_entry_says_it_cannot_be_used_now(
+        frame: Any, key: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The keys of the Tools, Character and Run entries reach the entry itself: a greyed one did nothing and
+    said nothing, so the player could not tell a refused key from a key that was never pressed."""
+    from unclefarmer import shortcuts, speech
+    said: list[str] = []
+    monkeypatch.setattr(speech, "speak", stand_in(speech.speak, lambda text, interrupt=False: said.append(text) or True))
+    frame.runs[1] = object()
+    frame.sync_action_menus()
+    assert not frame.action_items[key].IsEnabled()
+    frame.GetEventHandler().ProcessEvent(wx.CommandEvent(wx.EVT_MENU.typeId, frame.action_items[key].GetId()))
+    assert frame.calls == []
+    assert said == ["%s can't be used now." % shortcuts.label(shortcuts.BY_ID[key])]
+
+
+def test_a_key_for_an_entry_that_is_available_still_acts_and_says_nothing(
+        frame: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    from unclefarmer import speech
+    said: list[str] = []
+    monkeypatch.setattr(speech, "speak", stand_in(speech.speak, lambda text, interrupt=False: said.append(text) or True))
+    frame.GetEventHandler().ProcessEvent(
+        wx.CommandEvent(wx.EVT_MENU.typeId, frame.action_items["tools_restock"].GetId()))
+    assert frame.calls == [("restock_now", (), {})] and said == []

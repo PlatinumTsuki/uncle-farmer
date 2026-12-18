@@ -42,7 +42,9 @@ final class SoundWrites implements ClassFileTransformer {
             }
         }
         if (writes.isEmpty()) return null;
-        int owner = c.add(7, new byte[] {(byte)(c.addUtf8("unclefarmer/agent/SoundControl") >> 8), (byte)c.addUtf8("unclefarmer/agent/SoundControl")});
+        // this build's own package (Agent.PKG's way): a build in another package is called by its own name
+        int ownerName = c.addUtf8(SoundControl.class.getName().replace('.', '/'));
+        int owner = c.add(7, new byte[] {(byte)(ownerName >> 8), (byte)ownerName});
         int nt = c.add(12, pair(c.addUtf8("write"), c.addUtf8("(Ljavax/sound/sampled/SourceDataLine;[BII)I")));
         int method = c.add(10, pair(owner, nt));
         boolean changed = false;

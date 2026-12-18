@@ -14,7 +14,10 @@ import java.util.Map;
  * the game holds them. The packet view in {@link World} has to reconstruct these and never sees the
  * bag or slots at all.
  *
- * Read-only: fields are read, never written, and nothing is called on game objects.
+ * What it reads, it only reads: fields are read, never written. The one thing here that acts is `select`,
+ * which makes an entity the game's selected target as the target keys do: it calls the game's own sight
+ * check, then writes the world's selection fields (and the team target). Dialogs and Act, which act on the
+ * game too, say so in their own notes.
  *
  * The names below are the game's obfuscated ones, confirmed with javap against out/classes on
  * 2026-10-01. A game patch can reshuffle them, so every field is checked for the expected type
@@ -451,15 +454,15 @@ final class Memory {
             sb.append('}');
         }
         // Rage / marks / combos, fusion power and the pet's amiability, as the T key's answer.
-        if (Points.seen != 0) {
+        if (Points.seen != 0 && Points.id == id) {
             sb.setLength(sb.length() - 1);
-            Points.json(sb);
+            Points.json(sb, id);
             sb.append('}');
         }
         // The pet's HP and MP (the pet HP key) and its description (the pet panel).
         if (PetInfo.vitalsSeen != 0 || PetInfo.described != 0) {
             sb.setLength(sb.length() - 1);
-            PetInfo.json(sb);
+            PetInfo.json(sb, id);
             sb.append('}');
         }
     }

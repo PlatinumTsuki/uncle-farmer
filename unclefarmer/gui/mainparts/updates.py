@@ -8,7 +8,7 @@ from contextlib import AbstractContextManager
 
 import wx
 
-from ... import __version__, applog, settings, updater
+from ... import __version__, applog, gameinstall, settings, updater
 from ...i18n import _
 from .. import agentfix
 from ..changelog import ChangelogDialog
@@ -30,6 +30,11 @@ class UpdatesMixin(FrameParts):
             error(self, _("The update to {v} didn't finish: {why}\nUncle Farmer {cur} still works. The details are "
                           "in {log}.", v=result.get("version"), why=result.get("error"), cur=mine,
                           log=updater.LOG))
+        if updater.frozen():
+            # bootstrap.exe has no window: what stopped it from recovering or restarting the app is told here
+            for why in updater.take_bootstrap_errors():
+                error(self, _("Uncle Farmer could not restart by itself after an update: {why}\nThe details are "
+                              "in {log}.", why=why, log=updater.LOG))
         ch = updater.channel(self.s.get("update_channel"))
         if not updater.frozen():
             applog.bootup.note("no update check: this copy runs from source")
@@ -48,7 +53,7 @@ class UpdatesMixin(FrameParts):
         window must not freeze (a BusyCursor only hid that)."""
         if self.destroyed:
             return
-        self._append(_("Looking for a new version"), False)
+        self.say(_("Looking for a new version"))
         ch = updater.channel(self.s.get("update_channel"))
 
         def work() -> None:
@@ -124,16 +129,40 @@ class UpdatesMixin(FrameParts):
             return
         if self.updating:
             return
-        if self.runs:
+        if self.bots_going():
+            error(self, _("Stop every running bot first, then update."))
+            return
+        # What can already be known to stop the update is said now, before any game is closed for it.
+        # Reading the installation takes a while on a slow disk: not on the window's thread.
+        self.updating = True
+
+        def check() -> None:
+            failure: Exception | None = None
+            try:
+                updater.preflight(rel)
+            except Exception as e:      # whatever it is, the window must be given its turn back
+                failure = e
+                if not isinstance(e, (updater.UpdateError, OSError)):
+                    updater.log(traceback.format_exc(), "ERROR")
+            wx.CallAfter(self._update_checked, rel, failure)
+        threading.Thread(target=check, daemon=True).start()
+
+    def _update_checked(self, rel: updater.Release, failure: Exception | None) -> None:
+        """Back on the window's thread: the answer of updater.preflight."""
+        self.updating = False
+        if self.destroyed:
+            return
+        if failure is not None:
+            updater.log("the update to %s can't run: %s" % (rel["version"], failure), "WARNING")
+            error(self, _("The update to {v} can't run: {why}", v=rel["version"], why=failure))
+            return
+        if self.bots_going():           # a bot may have been started while the installation was read
             error(self, _("Stop every running bot first, then update."))
             return
         games = agentfix.running_pids()
         if games:
             # An open game holds the agent file, which the update replaces: the games close first.
-            if not ask_ok(self, _("The update reinstalls Uncle Farmer's agent, which the open games have loaded, "
-                                  "so every Mist World window must close first.\n\nPress OK to close them ({n} "
-                                  "open) and update. Start Mist World again after the update.", n=len(games)),
-                          _("Update")):
+            if not ask_ok(self, self._close_games_question(len(games)), _("Update")):
                 return
             self.updating = True
             self._append(_("Closing every Mist World window for the update"), True)
@@ -141,6 +170,14 @@ class UpdatesMixin(FrameParts):
             agentfix.close_then(games, lambda left: self._games_closed_for_update(rel, left))
             return
         self._download_update(rel)
+
+    @staticmethod
+    def _close_games_question(n: int) -> str:
+        return _("The update reinstalls Uncle Farmer's agent, which the open games have loaded, so every Mist World "
+                 "window must close first.\n\nPress OK to close them ({n} open) and update. A window that "
+                 "does not close by itself within {s} seconds, or that cannot be asked to close, is ended, so "
+                 "save what you need first. Start Mist World again after the update.", n=n,
+                 s=int(gameinstall.CLOSE_WAIT))
 
     def _games_closed_for_update(self, rel: updater.Release, left: list[int]) -> None:
         self.updating = False
@@ -230,15 +267,12 @@ class UpdatesMixin(FrameParts):
                 claim.__exit__(None, None, None)
             return
         handed_on = False
-        preparing = False
         try:
             if self.destroyed:
                 return
             games = agentfix.running_pids()
             if games:
-                if not ask_ok(self, _("The update reinstalls Uncle Farmer's agent, which the open games have loaded, "
-                                      "so every Mist World window must close first.\n\nPress OK to close them ({n} "
-                                      "open) and update. Start Mist World again after the update.", n=len(games)), _("Update")):
+                if not ask_ok(self, self._close_games_question(len(games)), _("Update")):
                     return
                 self.updating = True
                 agentfix.close_then(games, lambda left: self._games_closed_for_apply(rel, folder, claim, left))
@@ -252,14 +286,14 @@ class UpdatesMixin(FrameParts):
             self.say(_("Preparing the update to {v}", v=rel["version"]))
             threading.Thread(target=self._prepare_apply, kwargs={"rel": rel, "folder": folder, "claim": claim},
                              daemon=False).start()
-            preparing = handed_on = True
+            handed_on = True
         except Exception as e:
             updater.log("the update couldn't start: %s\n%s" % (e, traceback.format_exc()), "ERROR")
             self.preparing_update = False
             if not self.destroyed:
                 error(self, _("The update couldn't start: {why}", why=e))
         finally:
-            if not preparing:
+            if not handed_on:         # (handed on: the games closing, or the preparation, end it)
                 self.pending_update = None
                 self.updating = False
             if claim is not None and not handed_on:

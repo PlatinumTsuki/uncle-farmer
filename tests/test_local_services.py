@@ -120,8 +120,8 @@ class TravelBot(TravelMixin):
     def key(self, k: str, ms: int | None = None) -> None:
         self.keys.append(k)
 
-    def close_dialogs(self) -> None:
-        pass
+    def close_dialogs(self) -> bool:
+        return True
 
     def wait_dialog(self, seconds: float = 3.0, want_open: bool = True) -> dict[str, Any] | None:
         return GANG_ACTION_MENU

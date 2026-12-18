@@ -20,9 +20,9 @@ from typing import Any
 import wx
 
 from .. import schedule, settings
-from ..engine import autopilot, plan as plans, triggers
+from ..engine import autopilot, keyboard, plan as plans, triggers
 from ..i18n import N_, _
-from .common import CONTROL_GAP, Dialog, Form, MARGIN, error, page, save_file, tabs, with_code
+from .common import CONTROL_GAP, Dialog, Form, MARGIN, error, page, save_file, show_control, tabs, with_code
 from .mainparts.base import Item, saved_item
 from .triggers import SequenceEditor
 
@@ -56,6 +56,14 @@ def plan_text(item: Item | None) -> str | None:
         return None
 
 
+def is_schedule_of(s: schedule.Schedule, character: str) -> bool:
+    """Whether a schedule is this character's, by the key it was made with, its displayed name or its plain
+    name (older schedules and hand-written ones use those). One that names nobody can't be told apart."""
+    who = str(s.get("character") or "").strip().casefold()
+    return not who or who in (character.casefold(), settings.profile_display(character).casefold(),
+                              settings.profile_name(character).casefold())
+
+
 def sync_schedule(scheduler: schedule.Scheduler, p: dict[str, Any], character: str, item: Item | None,
                   now: dt.datetime) -> str:
     """Keep the window's daily schedule in step with its choices: made or changed for "every day",
@@ -63,6 +71,8 @@ def sync_schedule(scheduler: schedule.Scheduler, p: dict[str, Any], character: s
     c = autopilot.choices(p)
     sid = str(p.get("autopilot_schedule") or "")
     have = scheduler.get(sid) if sid else None
+    if have is not None and not is_schedule_of(have, character):
+        have = None             # another character's (a copy of its settings left its id here): never touched
     if c["start"] == "daily" and item is not None:
         fields: dict[str, Any] = {"item": "%s:%s" % item, "character": character, "repeat": schedule.DAILY,
                                   "time": c["time"], "date": "", "days": [], "enabled": True}
@@ -91,7 +101,7 @@ class AutopilotDialog(Dialog):
         self.farm = f.choice(_("&Farm with:"), [_(n) for n in FARM_NAMES], autopilot.FARMS.index(c["farm"]))
         self.plan = f.choice(_("&Plan:"), [name for _kind, name in self.plans] or [_("(no plan yet)")],
                              default_plan(self.p, self.plans, last))
-        self.how = f.choice(_("&Run the day as:"), [_(n) for n in HOW_NAMES], autopilot.HOWS.index(c["how"]))
+        self.how = f.choice(_("Ru&n the day as:"), [_(n) for n in HOW_NAMES], autopilot.HOWS.index(c["how"]))
         self.start = f.choice(_("&Start:"), [_(n) for n in START_NAMES], autopilot.STARTS.index(c["start"]))
         self.time = f.text(_("&Time (HH:MM, this computer's clock):"), c["time"])
         f.readonly(_("The day:"), _(
@@ -109,7 +119,7 @@ class AutopilotDialog(Dialog):
             except ValueError:
                 legacy = {k: v for k, v in self.p.items() if k != "trigger_sequences"}
                 cfg = triggers.sequence(legacy, stage)
-            editor = SequenceEditor(panel, cfg)
+            editor = SequenceEditor(panel, cfg, keyboard_names=tuple(keyboard.names(self.p)))
             box.Add(editor, 1, wx.EXPAND)
             self.editors[stage] = editor
         root.Add(nb, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, 12)
@@ -144,6 +154,7 @@ class AutopilotDialog(Dialog):
         start = autopilot.STARTS[self.start.GetSelection()]
         item = self.chosen()
         if farm == "plan" and item is None:
+            show_control(self.plan)
             error(self, _("Make a plan first (the Plans tab), or farm on the best map for the level."))
             return None
         time = self.time.GetValue().strip()
@@ -151,11 +162,11 @@ class AutopilotDialog(Dialog):
             try:
                 h, m = schedule.parse_time(time)
             except ValueError:
+                show_control(self.time)
                 error(self, _("Write the time as HH:MM, for example 06:30."))
-                self.time.SetFocus()
                 return None
             time = "%02d:%02d" % (h, m)
-        p = dict(self.p)
+        p = settings.working_copy(self.p)       # saved as what it changes, not as all it was read with
         p["trigger_sequences"] = {stage: editor.value() for stage, editor in self.editors.items()}
         p.update(autopilot_farm=farm, autopilot_how=autopilot.HOWS[self.how.GetSelection()], autopilot_start=start,
                  autopilot_time=time or "06:00", autopilot_plan="%s:%s" % item if item else "")
@@ -184,6 +195,7 @@ class AutopilotDialog(Dialog):
             error(self, _("Couldn't write it: {err}", err=e))
             return
         if code == wx.ID_YES and item is None:
+            show_control(self.plan)
             error(self, _("Make a plan first (the Plans tab), or farm on the best map for the level."))
             return
         if save_file(self, settings.save_profile, self.character, p):

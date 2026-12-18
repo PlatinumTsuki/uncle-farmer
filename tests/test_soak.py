@@ -38,9 +38,9 @@ import tracemalloc
 import pytest
 
 import simgame
+from simgame import errors_logged
 from collections.abc import Callable
 
-from unclefarmer import paths
 from unclefarmer.link import AgentLink
 
 pytestmark = pytest.mark.soak
@@ -54,14 +54,6 @@ APP_CODE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__
 @pytest.fixture
 def soak_env(sim_env: Callable[..., simgame.SimGame]) -> Callable[..., simgame.SimGame]:
     return sim_env           # conftest.sim_env: a pretend game maker, the app as the player runs it
-
-
-def errors_logged() -> str:
-    path = os.path.join(paths.LOGS, "errors.log")
-    if not os.path.exists(path):
-        return ""
-    with open(path, encoding="utf-8") as f:
-        return f.read()
 
 
 def farm(minutes: float) -> str:

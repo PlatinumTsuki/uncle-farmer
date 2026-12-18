@@ -231,6 +231,25 @@ final class TextInput {
         }
     }
 
+    /** How long a box command waits for the game's event thread: the app gives up on a reply after 10 s. */
+    static final long EVENT_THREAD_MS = 8000L;
+
+    /**
+     * Runs job on the event thread and waits for it, at most ms. On a timeout the job is cancelled, so
+     * one that had not started never runs afterwards (a quantity typed after the caller was told it
+     * failed); TimeoutException then. A connection thread used to wait with no end on a frozen game.
+     */
+    static void onEventThread(Runnable job, long ms) throws Exception {
+        java.util.concurrent.FutureTask<Object> task = new java.util.concurrent.FutureTask<Object>(job, null);
+        EventQueue.invokeLater(task);
+        try {
+            task.get(ms, java.util.concurrent.TimeUnit.MILLISECONDS);
+        } catch (java.util.concurrent.TimeoutException late) {
+            task.cancel(false);
+            throw late;
+        }
+    }
+
     private interface Job {
         void on(Frame w, KeyListener l);
     }
@@ -241,15 +260,19 @@ final class TextInput {
             if (mode(w) == 0) return "refused: no input box is open";
             if (!(w instanceof KeyListener)) return "refused: the game window is not its own key listener";
             final Throwable[] failed = new Throwable[1];
-            EventQueue.invokeAndWait(new Runnable() {
-                public void run() {
-                    try {
-                        job.on(w, (KeyListener) w);
-                    } catch (Throwable t) {
-                        failed[0] = t;
+            try {
+                onEventThread(new Runnable() {
+                    public void run() {
+                        try {
+                            job.on(w, (KeyListener) w);
+                        } catch (Throwable t) {
+                            failed[0] = t;
+                        }
                     }
-                }
-            });
+                }, EVENT_THREAD_MS);
+            } catch (java.util.concurrent.TimeoutException late) {
+                return "failed: the game's event thread did not answer in " + EVENT_THREAD_MS / 1000 + " s";
+            }
             if (failed[0] != null) {
                 Log.error("text input", failed[0]);
                 return "failed: " + failed[0];

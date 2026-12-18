@@ -18,13 +18,12 @@ same-kind buffs replace each other; repeated control of one type makes the targe
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from typing import Any, TYPE_CHECKING
+from typing import Any, TYPE_CHECKING, cast
 import functools
 import math
-import os
 import re
 
-from .. import applog, atlas, gamekeys, jsonio as json, paths, sounds
+from .. import applog, atlas, datafile, gamekeys, jsonio as json, sounds
 from ..link import AgentError
 from ..clock import clock_for
 from ..i18n import _
@@ -242,17 +241,19 @@ def hp_pct(me: dict[str, Any]) -> float:
     return 100.0 * (me.get("hp") or 0) / max(1, me.get("maxhp") or 1)
 
 
+def rest_goal(p: dict[str, Any]) -> float:
+    """The HP percent a rest waits for: rest_until, but never under rest_below. A goal under the mark a
+    rest starts at would be reached at once, and the farm would rest again and again without fighting."""
+    return max(float(p.get("rest_until", 90)), float(p.get("rest_below", 60)))
+
+
 def knowledge() -> dict[str, list[Skill]]:
     """{class: [its skills]}, from data/skills.json."""
     global _know
     if _know is None:
-        know: dict[str, list[Skill]]
-        try:
-            with open(os.path.join(paths.DATA, "skills.json"), encoding="utf-8") as f:
-                know = json.load(f)["classes"]
-        except (OSError, ValueError, KeyError):
-            know = {}
-        _know = know
+        got: dict[str, Any] = datafile.read_or("skills.json", dict, {})
+        know: object = got.get("classes")
+        _know = cast("dict[str, list[Skill]]", know) if json.is_object(know) else {}
     return _know
 
 
@@ -267,12 +268,13 @@ def talent_texts() -> dict[str, str]:
     """{talent name: its text} for every class, from data/skills.json."""
     global _talents
     if _talents is None:
-        texts: dict[str, str]
+        got: dict[str, Any] = datafile.read_or("skills.json", dict, {})
+        talents: object = got.get("talents")
+        texts: dict[str, str] = {}
         try:
-            with open(os.path.join(paths.DATA, "skills.json"), encoding="utf-8") as f:
-                talents: dict[str, list[dict[str, Any]]] = json.load(f)["talents"]
-            texts = {t["name"]: t.get("text", "") for rows in talents.values() for t in rows}
-        except (OSError, ValueError, KeyError):
+            if json.is_object(talents):
+                texts = {t["name"]: t.get("text", "") for rows in talents.values() for t in rows}
+        except (TypeError, KeyError, AttributeError):
             texts = {}
         _talents = texts
     return _talents
@@ -624,8 +626,24 @@ class SkillBook:
                                        crits=self.agent_version >= combo_rules.CRIT_AGENT)
                 c.tell(self.b.log)
                 self.combos = c if c.rules or c.bonus or self.class_play.module is not None else None
-                if self.class_play.play is not None:
-                    self.play = self.class_play.play(self, combo_rules.active_talents(sk))
+            if self.class_play.play is not None:
+                # (the class's own order, not the talents' combos: it stays with "Use the combos" off)
+                self.play = self.class_play.play(self, combo_rules.active_talents(sk))
+            self._tell_channels_left_out()
+
+    def _tell_channels_left_out(self) -> None:
+        """A class channel that only a combo frees (the Elf's Pyroblast and Blazing Storm) is never pressed
+        without that combo, whatever its use is set to: said when the skills are read, so that "Whenever it's
+        ready" isn't believed."""
+        chain = self.chain
+        if chain is not None and chain.has_talent(elf_combos.BLAZING_COMBO):
+            return
+        for row in self.slots.values():
+            for x in row:
+                if x["name"] in self.class_play.combo_channels and x.get("use") == "ready":
+                    self.b.log(_("{skill} is left out although set to Whenever it's ready: it is only cast "
+                                 "with the Blazing Combo talent and \"Use the combos of the activated talents\" "
+                                 "ticked", skill=x["name"]), speak=True)
 
     def reaches(self, s: Skill, dist: float) -> bool:
         """Whether this skill's own range reaches a target that far away. A cast from past it is
@@ -1867,7 +1885,7 @@ class SkillBook:
             return None
         mark = float(self.b.p.get("heal_below", 85))
         if getattr(self.b, "resting", False):
-            mark = max(mark, float(self.b.p.get("rest_until", 90)) + 1)
+            mark = max(mark, rest_goal(self.b.p) + 1)
         up_to: float | None = getattr(self.b, "heal_up_to", None)
         return max(mark, up_to) if up_to else mark
 
@@ -1879,7 +1897,7 @@ class SkillBook:
             return None
         mark = self.b.p.get("heal_below", 85)
         if getattr(self.b, "resting", False):
-            mark = max(mark, self.b.p.get("rest_until", 90) + 1)   # a rest waits for this much HP
+            mark = max(mark, rest_goal(self.b.p) + 1)              # a rest waits for this much HP
         up_to: float | None = getattr(self.b, "heal_up_to", None)
         if up_to:
             mark = max(mark, up_to)                                # healing up out of town after a flee

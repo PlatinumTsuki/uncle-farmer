@@ -25,7 +25,11 @@ def prepare_report(parent: wx.Window) -> None:
     if _busy.is_set():
         info(parent, _("A report is already being prepared. Its message comes when it is saved."))
         return
-    d = wx.SingleChoiceDialog(parent, _("Which days should the report hold?"), _("Prepare a report"), day_choices())
+    d = wx.SingleChoiceDialog(
+        parent, _("Which days should the report hold?") + "\n" + _(
+            "It also holds your character profiles, plans, scripts and settings (character names, trusted "
+            "players and your saved replies among them). E-mail addresses and the Windows user name are hidden."),
+        _("Prepare a report"), day_choices())
     try:
         if d.ShowModal() != wx.ID_OK:
             return

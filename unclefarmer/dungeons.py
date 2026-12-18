@@ -11,7 +11,7 @@ import os
 import re
 import threading
 
-from . import applog, jsonio as json, paths
+from . import applog, datafile, jsonio as json, paths
 
 LEARNED = os.path.join(paths.PROFILES, "_learned_entrances.json")
 _d: dict[str, Any] | None = None
@@ -61,14 +61,22 @@ def data() -> dict[str, Any]:
     global _d
     with _lock:
         if _d is None:
-            d: dict[str, Any]
-            try:
-                with open(os.path.join(paths.DATA, "dungeons.json"), encoding="utf-8") as f:
-                    d = json.load(f)
-            except (OSError, ValueError):
-                d = {"entrances": [], "not_found": []}
+            d: dict[str, Any] = datafile.read_or("dungeons.json", dict, {"entrances": [], "not_found": []})
             _d = d
         return _d
+
+
+def _learned_spot(got: object) -> tuple[str, list[int]] | None:
+    """(npc, [x, y]) from one learned entry, or None when it isn't the {"npc": name, "at": [x, y]}
+    that learn() writes (a file edited by hand or written by another version)."""
+    if not json.is_object(got):
+        return None
+    npc, at = got.get("npc"), got.get("at")
+    if not isinstance(npc, str) or not npc.strip() or not json.is_array(at) or len(at) != 2:
+        return None
+    if not all(isinstance(v, int) and not isinstance(v, bool) for v in at):
+        return None
+    return npc, [at[0], at[1]]
 
 
 def entrances() -> list[dict[str, Any]]:
@@ -78,9 +86,9 @@ def entrances() -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     for e in data().get("entrances", []):
         e = dict(e)
-        got = learned.get(_key(e))
-        if got and not e.get("at"):
-            e["npc"], e["at"] = got["npc"], got["at"]
+        spot = _learned_spot(learned.get(_key(e))) if not e.get("at") else None
+        if spot:
+            e["npc"], e["at"] = spot
         out.append(e)
     return sorted(out, key=lambda e: (e["name"].lower(), e["map"]))
 

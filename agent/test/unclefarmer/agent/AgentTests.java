@@ -30,6 +30,8 @@ public final class AgentTests {
         positionsSurviveTheClocksFiftyDayTurn();
         numbersStayJsonInACommaDecimalLocale();
         aTapLeavesAKeyAnotherConnectionHolds();
+        theGuardForgetsWhatThePlayerHoldsWhenItComesOn();
+        aRefusedGuardLeavesTheCountOfRunsAlone();
         theGameFolderIsWrittenForTheApp();
         vitalsCreditOnlyTheAnswerToOurOwnRequest(contract);
         vitalsForIdZeroAreThePets();
@@ -43,6 +45,9 @@ public final class AgentTests {
         aTickToZeroIsADeath();
         theShortFormIsADeath();
         onlyTheFirstSectionOfACastSaysWhoDied();
+        anAreaCastKeepsEveryResultRow();
+        anAreaCastKeepsEveryStruckTarget();
+        aCastKeepsNoMoreRowsThanTheLimit();
         theServersOwnNamesAreKept();
         onlyPlayersAreLearntForPrivateMessages();
         whoSaysSomethingIsLearnt();
@@ -89,6 +94,7 @@ public final class AgentTests {
         theSpeechSwitchStillSilences();
         keysFromOtherProgramsCountUntilSwitchedOff();
         theSavedServerKeepsThePlayersRoute();
+        HardeningTests.run();
         SoundTests.run();
         LinkTests.run();
 
@@ -510,6 +516,44 @@ public final class AgentTests {
         check(got.contains("\"hits\":[[-82,5,9000]]"), "and the results: " + got);
     }
 
+    /** An area skill's results: every row of the fifth section is passed on, so each monster it
+     *  killed has a hit of ours behind it (the game's own reader has no limit on these rows). */
+    private static void anAreaCastKeepsEveryResultRow() {
+        long before = System.currentTimeMillis() - 1;
+        StringBuilder rows = new StringBuilder();
+        for (int i = 0; i < 40; i++) rows.append(i > 0 ? "\n" : "").append(-500 - i).append(",1,100");
+        World.inbound(op41("4152,13,Whirlwind\n4152,64200\r\n0,0,0,0\r\n\r\n\r\n" + rows));
+        String got = World.casts(before);
+        check(got.contains("[-500,1,100]") && got.contains("[-539,1,100]"), "all 40 result rows come through: " + got);
+    }
+
+    /** The same for the struck targets (the "id,hp" rows of the first section): another player's or
+     *  our pet's area skill must show every monster it is on, not the first 16. */
+    private static void anAreaCastKeepsEveryStruckTarget() {
+        long before = System.currentTimeMillis() - 1;
+        StringBuilder rows = new StringBuilder();
+        for (int i = 0; i < 40; i++) rows.append("\n").append(-700 - i).append(",300");
+        World.inbound(op41("4152,14,Whirlwind\n4152,64200" + rows));
+        String got = World.casts(before);
+        check(got.contains("[-700,300]") && got.contains("[-739,300]"), "all 40 struck targets come through: " + got);
+    }
+
+    /** What is sent per cast stays bounded, whatever a packet holds: 128 rows of each kind. */
+    private static void aCastKeepsNoMoreRowsThanTheLimit() {
+        long before = System.currentTimeMillis() - 1;
+        StringBuilder targets = new StringBuilder();
+        StringBuilder hits = new StringBuilder();
+        for (int i = 0; i < 200; i++) {
+            targets.append("\n").append(-900 - i).append(",300");
+            hits.append(i > 0 ? "\n" : "").append(-900 - i).append(",1,100");
+        }
+        World.inbound(op41("4152,15,Whirlwind\n4152,64200" + targets + "\r\n0,0,0,0\r\n\r\n\r\n" + hits));
+        String got = World.casts(before);
+        check(got.contains("[-900,1,100]") && got.contains("[-1027,1,100]") && got.contains("[-1027,300]"),
+                "the first 128 rows of each kind are kept: " + got);
+        check(!got.contains("[-1028,1,100]") && !got.contains("[-1028,300]"), "and no more than that: " + got);
+    }
+
     /** IN op=62: sound (2), mode, npc (4), window flags, service, then text. */
     private static byte[] menu(int mode, int npc, int flags, int service, String text) {
         byte[] t = text.getBytes(Protocol.UTF8);
@@ -630,6 +674,61 @@ public final class AgentTests {
         } finally {
             held.remove("w");
         }
+    }
+
+    /** Win.e as the game's hook leaves it: the player holds Shift, Left Ctrl and Alt in another window. */
+    private static Keys.GuardedKeys tableWithThePlayersModifiers() {
+        Map<Object, Object> table = new java.util.HashMap<Object, Object>();
+        for (int vk : new int[] {160, 162, 164}) table.put(Integer.valueOf(vk), Long.valueOf(1L));
+        return new Keys.GuardedKeys(table);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void theGuardForgetsWhatThePlayerHoldsWhenItComesOn() throws Exception {
+        java.lang.reflect.Field f = Keys.class.getDeclaredField("HELD");
+        f.setAccessible(true);
+        Map<String, Long> held = (Map<String, Long>) f.get(null);
+        Keys.GuardedKeys g = tableWithThePlayersModifiers();
+        eq(Keys.guardTable(g, true), "on", "the guard comes on");
+        try {
+            check(!g.containsKey(Integer.valueOf(162)) && !g.containsKey(Integer.valueOf(160))
+                    && !g.containsKey(Integer.valueOf(164)), "the modifiers the player held are gone from the table");
+            check(g.isEmpty(), "the real table holds nothing of theirs");
+            Thread hook = new Thread(new Runnable() {
+                public void run() {
+                    g.remove(Integer.valueOf(162));          // the player lets go of Ctrl, on the hook's thread
+                    g.remove(Integer.valueOf(160));
+                    g.remove(Integer.valueOf(164));
+                }
+            });
+            hook.start();
+            hook.join();
+            check(g.isEmpty(), "nothing stays held after they let go: no key becomes Ctrl+key");
+        } finally {
+            Keys.guardTable(g, false);
+        }
+        eq(Keys.guardingRuns(), 0, "and off again");
+
+        // a modifier we hold ourselves stays held when the guard comes on again (pause, resume)
+        Keys.GuardedKeys again = tableWithThePlayersModifiers();
+        held.put("lctrl", Long.valueOf(System.currentTimeMillis()));
+        try {
+            eq(Keys.guardTable(again, true), "on", "the guard comes on with a key of ours down");
+            check(again.containsKey(Integer.valueOf(162)), "the Left Ctrl we hold stays");
+            check(!again.containsKey(Integer.valueOf(160)) && !again.containsKey(Integer.valueOf(164)), "the player's Shift and Alt go");
+        } finally {
+            held.remove("lctrl");
+            Keys.guardTable(again, false);
+        }
+        eq(Keys.guardingRuns(), 0, "the count is back to none");
+    }
+
+    private static void aRefusedGuardLeavesTheCountOfRunsAlone() {
+        eq(Keys.guardingRuns(), 0, "no run guards at first");
+        check(Keys.guardTable(new Object(), true).startsWith("not ready"), "a table that is not a HashMap is refused");
+        eq(Keys.guardingRuns(), 0, "a refusal doesn't count a run that will never turn it off");
+        eq(Keys.guardTable(new Object(), false), "off", "off with nothing guarded");
+        eq(Keys.guardingRuns(), 0, "and stays at none");
     }
 
     private static void theGameFolderIsWrittenForTheApp() throws Exception {
@@ -950,6 +1049,22 @@ public final class AgentTests {
                 "pick a bad id");
         eq(StateServer.handle("pick shard_market", armed, mine, guarded), "error: pick <layout> <id> [buy|sell]",
                 "pick what");
+        // choose: the bot treats `refused:` and an `error:` for a read that failed before the agent touched
+        // anything (busy, noworld, nowin, fields moved) as "nothing chosen", any other error as "may have been"
+        boolean[] cold = {false};
+        eq(StateServer.handle("choose 0 0 1", cold, mine, guarded), "refused: send 'arm' first",
+                "choose is armed like the other actions");
+        boolean[] ready = {true};
+        eq(StateServer.handle("choose 0 0", ready, mine, guarded), "error: choose <row> <col> <sig> [instance]",
+                "choose needs the row, column and signature");
+        eq(StateServer.handle("choose 0 0 1 2 3", ready, mine, guarded), "error: choose <row> <col> <sig> [instance]",
+                "choose takes at most the instance after the signature");
+        eq(StateServer.handle("choose 0 x 1", ready, mine, guarded), "bad number in: choose 0 x 1", "choose a bad column");
+        eq(StateServer.handle("choose 0 0 1 x", ready, mine, guarded), "bad number in: choose 0 0 1 x",
+                "choose a bad instance");
+        String noGame = StateServer.handle("choose 0 0 1 7", ready, mine, guarded);
+        check(noGame.startsWith("error: noworld:") || noGame.startsWith("error: nowin:") || noGame.startsWith("refused:"),
+                "choose without a game says nothing was chosen, in the words the bot knows: " + noGame);
         eq(StateServer.handle("shardsell 20385", armed, mine, guarded), "error: shardsell <item id> <count>",
                 "shardsell needs both numbers");
         eq(StateServer.handle("shardsell x 1", armed, mine, guarded), "bad number in: shardsell x 1",

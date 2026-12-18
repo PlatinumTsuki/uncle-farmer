@@ -33,14 +33,13 @@ from __future__ import annotations
 import copy
 import datetime as dt
 import math
-import os
 import re
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any
 
-from .. import atlas, daily, jsonio as json, paths, travel
+from .. import atlas, daily, datafile, jsonio as json, travel
 from ..i18n import N_, _
 from . import beasts, chores, crafting, pets, town
 from .bot import Bot, CONFIRM, Respawned, Stopped
@@ -183,8 +182,8 @@ def read_level(b: Bot) -> int | None:
     end = b.clock.time() + SHEET_WAIT
     while True:
         if sheet:
-            level = sheet.get("level", 0)
-            if level > 0 and sheet.get("age", 0) <= 3:
+            level = sheet.get("level")
+            if isinstance(level, (int, float)) and level > 0 and sheet.get("age", 0) <= 3:
                 return int(level)
         if b.clock.time() >= end:
             b.log(_("couldn't read the character level for Gathering"), speak=True)
@@ -216,12 +215,10 @@ def area_level(mid: int, x: float, y: float) -> int | None:
 
 def known_places(skill: str) -> list[dict[str, Any]]:
     """The places where the game has been seen letting players gather with this skill."""
-    try:
-        with open(os.path.join(paths.DATA, "gathering.json"), encoding="utf-8") as f:
-            rows = json.load(f).get("places", [])
-    except (OSError, ValueError):
-        return []
-    return [dict(r, source="known") for r in rows if r.get("skill") == skill]
+    got: dict[str, Any] = datafile.read_or("gathering.json", dict, {})
+    rows: object = got.get("places")
+    return [dict(r, source="known") for r in (rows if json.is_array(rows) else [])
+            if json.is_object(r) and r.get("skill") == skill]
 
 
 def label(p: dict[str, Any]) -> str:
@@ -267,8 +264,9 @@ def choose(found: list[dict[str, Any]], level: int | None, rank: int | None,
     want = (cfg.get("place") or "").strip().lower()
     if want:
         named = [p for p in found if p["label"].lower() == want]
-        return next((p for p in named if usable(p, level, rank, cfg) or p["source"] == "mine"), None)
-    if not level and any(p.get("level") for p in found):
+        if named:
+            return next((p for p in named if usable(p, level, rank, cfg) or p["source"] == "mine"), None)
+    if level_missing(found, level):
         return None
     ok = [p for p in found if usable(p, level, rank, cfg)]
     if not ok:
@@ -281,6 +279,12 @@ def choose(found: list[dict[str, Any]], level: int | None, rank: int | None,
     if trip is None or len(alike) == 1:
         return alike[0]
     return min(alike, key=trip)            # (min keeps the list's order on a tie)
+
+
+def level_missing(found: list[dict[str, Any]], level: int | None) -> bool:
+    """No place can be chosen only because the character's level isn't known (choose() asks for it as
+    soon as one place has a level)."""
+    return not level and any(p.get("level") for p in found)
 
 
 def trip_cost(b: Bot) -> Callable[[dict[str, Any]], float]:
@@ -481,14 +485,25 @@ def gather_here(b: Bot, cfg: dict[str, Any], skill: str, place: dict[str, Any] |
     casts = 0
     acted = actions(b)
     began = b.clock.time()
+    me_id = b.me().get("id")
     b.log(_("{skill} at {where}", skill=_(skill), where=place["label"] if place else atlas.label(mid)))
     while True:
         b.check()
         now = b.clock.time()
+        # (first: a cast and the end of gathering in the same look both count)
+        if me_id is None:
+            me_id = b.me().get("id")          # (not known yet: other players' casts are none of ours)
+        got = own_casts(b, skill, seen_from, me_id)
+        seen_from = _ms(b)
+        if got:
+            casts += len(got)
+            b.gather_casts = getattr(b, "gather_casts", 0) + len(got)
+            last_cast = now
+            starts.cast()
         why = _over(b, mid, place, now, began, end_at)
         if why:
             return why
-        snap = _tend(b, place)
+        _tend(b, place)
         why = _stop_reason(b, cfg, place, said_from)
         said_from = _ms(b)
         if why:
@@ -499,13 +514,6 @@ def gather_here(b: Bot, cfg: dict[str, Any], skill: str, place: dict[str, Any] |
             if not _back_to(b, place):
                 return "lost"
             continue
-        got = own_casts(b, skill, seen_from, snap["self"].get("id"))
-        seen_from = _ms(b)
-        if got:
-            casts += len(got)
-            b.gather_casts = getattr(b, "gather_casts", 0) + len(got)
-            last_cast = now
-            starts.cast()
         if actions(b) != acted:
             # we did something in the game (a potion, the pet, a fight): that stopped the skill, so
             # it starts again now instead of after QUIET seconds of nothing gathered - and a start
@@ -1062,7 +1070,10 @@ def check(b: Bot, cfg: dict[str, Any], skill: str, rank: int | None, level: int 
         found = places(cfg, skill)
         p = choose(found, level, rank, cfg, trip_cost(b))
         notes.append(_("outside: {place} (area level {level})", place=p["label"], level=p.get("level") or "?")
-                     if p else _("outside: no place for this character - add one where you stand"))
+                     if p else
+                     _("outside: no place chosen, the character level couldn't be read")
+                     if level_missing(found, level) else
+                     _("outside: no place for this character - add one where you stand"))
     if cfg.get("store"):
         notes.append(_("putting what is gathered in the nearest storehouse"))
     if not cfg.get("store") and (cfg.get("sell", True) or cfg.get("outside", True) and cfg.get("sell_before_outside")):
@@ -1350,14 +1361,27 @@ def _outside(b: Bot, cfg: dict[str, Any], skill: str, rank: int | None, level: i
     left = 0
     why = ""
     unreachable: set[str] = set()         # places the way to failed this run
+    refused: set[str] = set()             # places the game refused this run: a place the player named or added is
+                                          # tried again in the next run, never again in this one
     while True:
         b.check()
         if end_at is not None and b.clock.time() >= end_at:
             return "time"
-        p = choose([q for q in places(cfg, skill) if place_key(q) not in unreachable], level, rank, cfg, trip_cost(b))
-        if p is None:
-            msg = _("no outside place to gather at for this character - stand on one and add it in "
-                    "Tools, Gathering")
+        out = unreachable | refused
+        every = places(cfg, skill)
+        # (a named place the game refused is no longer in the list given to choose(), which then takes the best
+        # automatic place; one the way to failed stops the run below)
+        p = choose([q for q in every if place_key(q) not in out], level, rank, cfg, trip_cost(b))
+        stuck = _chosen_place_unreachable(every, cfg, unreachable, refused)
+        if p is None or stuck:
+            msg = (_("couldn't get to the place you chose - not gathering anywhere else")
+                   if stuck else
+                   _("no outside place was chosen: the character level couldn't be read - try again")
+                   if level_missing(every, level) else
+                   _("the game let us gather at none of the outside places we tried - none left to try")
+                   if refused else
+                   _("no outside place to gather at for this character - stand on one and add it in "
+                     "Tools, Gathering"))
             b.log(msg, speak=True)
             notes.append(msg)
             return why
@@ -1376,6 +1400,7 @@ def _outside(b: Bot, cfg: dict[str, Any], skill: str, rank: int | None, level: i
         if why == "refused":
             b.log(_("the game doesn't let us gather at {place} - trying another place", place=p["label"]), speak=True)
             refuse(b, cfg, p, rank)
+            refused.add(place_key(p))
             continue
         if why == "unstarted":
             # our own miss, not the place's: no other place would fare better, and nothing is noted against it
@@ -1401,6 +1426,15 @@ def _outside(b: Bot, cfg: dict[str, Any], skill: str, rank: int | None, level: i
         return why
 
 
+def _chosen_place_unreachable(every: list[dict[str, Any]], cfg: dict[str, Any], unreachable: set[str],
+                              refused: set[str]) -> bool:
+    """The place the player named can't be walked to: none of it is left to try and the way to it failed.
+    (One the game refused is another matter: it isn't kept for a place that can't be gathered at.)"""
+    want = (cfg.get("place") or "").strip().lower()
+    named = {place_key(q) for q in every if want and q["label"].lower() == want}
+    return bool(named) and named <= unreachable | refused and bool(named & unreachable)
+
+
 def _gather_at_destination(b: Bot, cfg: dict[str, Any], skill: str, place: dict[str, Any],
                           end_at: float | None, notes: list[str]) -> str:
     """Start after travel if there is time left and report gathering only after a cast."""
@@ -1408,10 +1442,13 @@ def _gather_at_destination(b: Bot, cfg: dict[str, Any], skill: str, place: dict[
         return "time"
     before_casts = getattr(b, "gather_casts", 0)
     beasts.off(b)
-    why = gather_here(b, cfg, skill, place, end_at)
-    if why in ("time", "vitality", "kept") and getattr(b, "gather_casts", 0) > before_casts:
-        notes.append(_("gathered at {place}", place=place["label"]))
-    return why
+    try:
+        return gather_here(b, cfg, skill, place, end_at)
+    finally:
+        # however the visit ended (a full bag, a move off the spot, a death too): it gathered if it cast
+        note = _("gathered at {place}", place=place["label"])
+        if getattr(b, "gather_casts", 0) > before_casts and note not in notes:
+            notes.append(note)
 
 
 def _go_to(b: Bot, p: dict[str, Any]) -> str:

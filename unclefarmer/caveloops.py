@@ -182,7 +182,7 @@ def score(mid: int, loop: Sequence[Sequence[int]], kind: str, chase: int, seeds:
 
 def main(argv: list[str]) -> None:
     """The comparison table behind dungeon.CHASE: every ready loop, chase range and rule."""
-    caves = [int(a) for a in argv if a.isdigit()] or sorted(CAVES)
+    caves = [int(a) for a in argv if a.isascii() and a.isdigit()] or sorted(CAVES)
     # (ahead, in_reach_first) of each rule: see Visit
     rules: dict[str, tuple[float | None, bool]] = {"nearest": (None, False), "sweep on": (0, False),
                                                   "in reach first": (None, True)}

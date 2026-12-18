@@ -2,6 +2,620 @@
 
 ## Unreleased
 
+**Teleport skills: a skill that is on no key**
+
+- A teleport skill opened from the bag's skills panel first closes any window or text box, checks that the cursor is on the skill's row just before pressing the key, and says aloud when no menu opened and when the skill is left out of the trip
+- A panel that can't be reached, a window that won't close, a cursor that moves, or a skills list that can't be read is another try (three tries, then the skill is left out of the trip) instead of leaving that place out of the trip at once
+- The bag goes back to the items panel when the panel it was on could not be read
+- The user guide no longer says the bot puts a teleport skill on an empty key for a trip
+
+**Menu choices: read errors no longer stop a run, and every failure says why**
+
+- A menu choice no longer stops a run for good when the agent says it could not even read the game (busy, connection closed, window missing): nothing was chosen, so the run goes on by the keys or reconnects. Any other error from the game still stops it, because the choice may have gone through
+- A menu that was sent again between reading and choosing is read again (twice at most) instead of failing with "couldn't move to the menu entry"; a menu of another step of the NPC is never chosen in
+- A menu that was empty while waiting for its entry and was replaced by the real one is followed
+- Every choice that cannot be made now says why (text box open, no menu, menu closed or changed), and a menu left open by a failed key walk is closed again; a text box or a replacement menu is never closed
+- More agent tests for the `choose` command
+
+**Update checks: GitHub's quota wait read against GitHub's clock**
+
+- The wait GitHub asks for after too many update checks is read against GitHub's own clock (the `Date` of its answer), so a PC clock that is ahead or behind no longer shortens or stretches it; a wait is never kept longer than an hour (a longer saved wait from an older version is ignored), and absurdly large header values give a wait instead of an error
+- The "try again" message says the wait in words ("less than a minute", "2 minutes") and is translatable
+
+**Logs and reports: nothing lost, only the days asked for**
+
+- A run's crash falls back to `errors.log`, and a character's log lines to the day's log, when the character's own file can't be written; a character name with a broken character no longer stops the report from being prepared
+- Help, Prepare a report: a character's log holds only the lines of the chosen days; old startup/close/update logs of a past version follow the chosen days; the README says names and ids are in file names too
+- An update that failed is found in either update log
+- The night report tells apart two characters of the same name on different servers, and no longer drops the runs and walking of two characters that share a name
+- The user guide, the scripting guide and the contributing notes describe the character logs, `errors.log` and the updater log as they are now
+
+**Gathering and corpse harvesting: fewer silent endings**
+
+- The Gathering report says "gathered at ..." whenever the skill was cast there, also when the run ended with a full bag, a move off the spot or a death, and when the last cast and the end came in the same second
+- When the character level can't be read, Gathering (and Check only) says so instead of telling you to add a place
+- A place you named that can't be walked to is said, and no other place is used; one the game refuses still gives way to another, and a named place that is no longer in the list gives way to the best automatic place
+- Corpse harvesting no longer waits 2 seconds every few seconds when a fresh character sheet never comes: after 3 tries it says so and tries again in 5 minutes
+- "Only maps for my level" says when no map has monsters for your level and keeps the list
+
+**Equipment Enhancer: only pieces in the bag**
+
+- The Forger answers "The equipment you are wearing cannot be enhanced" to a worn piece, so the Equipment Enhancer now takes only the piece in your bag, by its own number in the Forger's list: never a worn piece, never a broken one. Pieces of one name that are the same in quality and level are interchangeable (the first the Forger lists is enhanced); if they differ, the pieces that have already reached your goal are set aside first: when only one is left below it, that one is enhanced (a +12 and a +3, the goal +12: the +3), and when several that differ are left, none is touched and it says so. If only a worn piece bears the name it says to take it off first, and if the game still refuses a piece it says so, spends nothing and goes on to the next piece
+- The Enhancer's list says where it comes from (the last scan of your bag), says when there is no scan or nothing to enhance, marks names whose bag pieces differ, and keeps a choice made earlier that the scan no longer offers (marked "chosen before") instead of dropping it unseen
+- The scan keeps the quality of the bag's gear, and a name ticked twice is enhanced once
+- A single piece in the bag is enhanced even when the game left its quality or level out (there is nothing to tell it from); two such pieces are still left alone
+- When a scan made before the quality was kept lists several bag pieces of one name, the list marks the name as pieces that can't be told apart and the note says to scan again
+
+**Typed and received numbers, sales and chest loot: small fixes**
+
+- Text a player types or the game sends is read as a number only when it is made of the digits 0-9: `wait ²` from a trusted player gets the usage text, and a phrases line, a plan cell list, a team list, a chat room or a menu answer holding such a digit no longer raises an error
+- A run ended by a file error writes its trace to the character's own log (the common `errors.log` only when there is none or it can't be written); the run still counts as the game lost
+- A script's `mp` is -1 when the character sheet has no age, as for the bot's own MP reading
+- A sale made while the bag could not be read says "could not check the sale" and no number, instead of "nobody I know buys it" and storing what was already sold
+- A chest's loot line keeps the game's spelling of an item when the second bag reading fails
+
+**Test and documentation upkeep after dev's recent changes**
+
+- Gathering no longer fails on a character sheet whose level is missing or not a number: it says the level couldn't be read
+- The simulation's level cap no longer limits the gathering destination test
+- `CONTRIBUTING.md` asks for the character's log from `logs/chars` with a bug report
+
+**Translations: import errors, language setting, and small fixes**
+
+- Import errors for plans and character settings ("this isn't a plan file", "the plan has an invalid field: ...") are now translated, with a separate sentence for one field and for several
+- After changing the language in Settings, the "Restart Uncle Farmer" message is shown in the language you were reading, not the new one
+- If the saved language's catalog can't be found, Settings keeps it selected instead of showing English and saving English on OK
+- `--strings` keeps a translator's header names (Last-Translator, PO-Revision-Date...) in their usual capitals, and finds texts written `i18n._("...")`
+- Tests check that every refusal message of the plan and character-settings import goes through the translation, and that every shipped `.mo` is the compilation of its `.po`; CONTRIBUTING explains the standard-buttons catalog and shortcut letters
+- Translations: Portuguese (Brazil) and Roman Urdu texts that were left in English with a moved shortcut letter are translated; the French and Roman Urdu messages about stopping a chain or transfer name the Stop button as it is called
+
+**Translation files: safer reading and writing**
+
+- `--strings` gives a translation back when its text returns (it used to leave it in the `#~` lines), keeps a translator tool's `#, fuzzy` guesses in the file (flagged, never shown in the app) instead of deleting them, and still reads a fuzzy-flagged header
+- A damaged translation file (unknown charset or plural rule) no longer stops Uncle Farmer from starting or from opening Settings: that language is English or not offered
+- The end-of-run report and the failed-errand lines survive a translation with a wrong `{name}` field, including `{n.x}` or `{n[0]}`
+- The chat's 12-hour time always has AM or PM, also in French, Spanish and Portuguese
+- New tests check every language's placeholders, `&`, line breaks and that each shipped `.mo` matches its `.po`
+
+**Update details**
+
+- A development build's release notes now list what has changed since the last stable release, so the update window shows something for the Dev channel
+- An update that is refused says why in plain words, without "UpdateError:" in front
+- The message after an update that could not be repaired names the Uncle Farmer folder, and says what to do when bootstrap.exe is missing or too old
+- Downloads and GitHub's answers have a size limit, a download whose size differs from what GitHub lists is refused, and the changelog has an overall time limit, so "Update now" is never greyed out for long
+- Routes: the walk-cutting search never loops on a reach or stride under 1
+
+**Updates: a declined update, a damaged rescue copy, and what you are told**
+
+- An update you decline, or leave unapplied when you close Uncle Farmer, no longer looks like an interrupted one: no "the update didn't finish" message at the next start, the downloaded files can be cleaned, and a newer build offered in the same session downloads
+- A rescue copy in `.recovery\runtime` that no longer matches (an antivirus took a file, the manifest is lost) is built again from the running copy at the next download, instead of refusing every update; the old one stays until the new one is complete
+- The update is checked before Mist World is closed for it: a disk that is not NTFS, too little room, an update that must be recovered first and another update under way are said first. The question now says that a game that does not close within 20 seconds is ended
+- Starting Uncle Farmer while an update is being downloaded or installed says so and closes, instead of doing nothing. When the update is the open Uncle Farmer's own download, its window is brought forward first. A self-test (`--self-test`) is no longer stopped by a download or an unpacking, only by the copier replacing files
+- The check before an update no longer freezes the window while it reads the installation, and it leaves your own folders (logs, results, profiles...) alone: a link or a big results folder there no longer refuses the update, since the rescue copy takes none of it
+- Starting a second Uncle Farmer when Windows won't give the open window the focus: the window is restored and its taskbar button flashes, without a message box that a screen reader would announce as an error
+- When the agent file is missing from Uncle Farmer's agent folder and the game's settings don't load it, you are told at the start and what to do, instead of only a line in the start log
+- When `bootstrap.exe` could not restart Uncle Farmer after an update, the note it leaves is now read and said at the next start. When an update was interrupted and the recovery copy it needs is missing, Uncle Farmer says so at once, unless the update never reached the installation (a download or an unpacking cut short): then Uncle Farmer settles it itself and starts. A rollback that could not finish shows a message box
+- A stable release is now verified and its exe self-tested before it is published, as a CI build is
+- The update address given by GitHub must be an https link to GitHub, or no update is offered
+
+**Kill counting: area skills that hit many monsters**
+
+- Kills made with an area skill that hit more than 16 monsters were not all counted, and a pet's or another player's area skill showed only its first 16 targets; the agent now passes on up to 128 result rows and 128 struck targets per cast (part of agent version 88, restart the game to load it; an agent 87 still counts only 16 per cast).
+
+**Agent: stricter connections, fewer silent failures (agent version 88, restart the game to load it)**
+
+- With an older agent (87) none of what follows is in the game: connections are not bounded, failed commands are logged with their text, the chat queue is not capped, and the other repairs below are missing. Agent 87 only adds what the menu choice needs.
+
+- The agent no longer lets a program that connects without logging in cost the game a thread and its memory: an unauthenticated connection has 10 seconds and a 256-byte first line, there are at most 64 connections at a time, and a command line over 1 MB ends the connection. A connection refused for a missing thread no longer leaves its socket open.
+- A failed command is logged by its verb and kind of error only, never with the text of a message or a number the player typed.
+- `sounds`, `menus`, `casts`, `wear`, `report` and `said` answer "bad number in" for a number that is none, like the other commands. A reply holding a line break from the game's own text stays one line.
+- The chat queue holds at most 50 lines: a loop that sends faster than the game allows is told "the chat queue is full" instead of queuing lines that leave minutes later.
+- A Shard Broker sale is sent for the NPC whose menu is open, not for whoever is selected. A menu text is translated from the first read once the game is known, even when a sale was the first command.
+- The points, rage and pet shown for a character are no longer those of the character before after a switch; a character sheet that can't be read in full leaves the last good one in place.
+- Left Ctrl let go while a text box opens is let go (it used to stay held until the next key); two connections pressing and releasing the same key can no longer cross.
+- A text box command stops waiting for a frozen game after 8 seconds. A voice recording that does not stop keeps the microphone line: a second one is not opened beside it; the sound files of played voice messages are removed after an hour.
+- The agent writes why it failed when one of its start-up pieces throws, and the next ones still start; a login that fails says so instead of staying "logging in" (and one that was passed by a newer login says nothing of it).
+- `build_agent.py` builds the jar beside the old one and replaces it in one step, and stops when a game has it open.
+
+**The agent: held modifier keys and a game left silent**
+
+- The player's Shift, Ctrl or Alt held when a bot run starts (or resumes after a pause) no longer stays "held" in the game, which turned every key of the bot into a combination; and a refused key guard no longer leaves the run count high.
+- A game left silent by an Uncle Farmer that crashed or was closed by force talks again the next time Uncle Farmer starts, unless its speech mode keeps it quiet or you muted it by hand.
+
+**Smaller fixes: prices, renames, the market list, the import and the chain**
+
+- Potion Maker: starting with the market among the places to take materials from, it names the materials the plan needs that have no most price and asks first (it used to ask only when no material had any price, and also when nothing was to be bought).
+- Saving a plan or a script under a new name tells you what still uses the old name (schedules, the character chain, the Before and After farming lists, an Autopilot day). Nothing is changed or blocked.
+- Several market windows share My list and the seller IDs: a window opened earlier no longer puts back an item you took off in another, or loses one you added there.
+- The question before importing character settings says everything it replaces (the team, the talents, the medals, the Before and After farming lists, the Autopilot) and what it keeps (scan, hearthstone place, gathering places, account, the Autopilot's daily schedule).
+- A run that muted the game gives its speech back according to the mode you have when it ends: Always keeps the game muted, While a bot runs gives it back.
+- Stop ends the character chain's log-out at once, as it does for the transfer; reinstalling the agent and updating wait for a chain or a transfer between two runs, as Install and Remove already do.
+
+**The agent installer: clearer refusals, safer closing, a real check of the agent file**
+
+- The agent installer is more careful with the game's options file: it says at once, with the file's name, when it is read-only or open elsewhere, shows the real state again after a refusal, leaves a UTF-16 file alone (and rewrites one a power cut filled with zeros), refuses a folder without mw.exe, keeps the game folder after Install then Cancel, clears old temporary files beside it, and an unreadable options file no longer stops Settings from opening.
+- Closing the games for a reinstall checks again which processes are games, answers even if the closing fails, and asks several games for their agent version at once.
+- Find the running game offers the game that already has the agent; the process list is no longer cut at 4096 entries or 1024-character paths.
+- The Sound Silencer says when the saved muted sounds can't be applied to a game; the build self-test now checks that the game agent is a real jar.
+
+**The agent line: no line to a missing file, the right games, and errors you can hear**
+
+- Install refuses to add the agent to Mist World's settings when the agent file is missing from Uncle Farmer's agent folder (the game's Java won't start with a line that points at nothing); the button is greyed out and, at start, Uncle Farmer offers to remove such a line instead of offering a reinstall that can only fail.
+- The reinstall at start and Install in Settings close only the Mist World windows running from the game folder in Settings; a game of another copy of Mist World stays open and no longer brings the question back at every start. The questions say that a game that can't be asked to close itself is ended at once.
+- The agent line is recognised whatever the letter case, the slashes, a trailing slash or the short (8.3) form of the folder, so it no longer reads as "another Uncle Farmer's agent".
+- Install and Remove keep the other settings of the game's options file byte for byte, including ones saved in the Windows code page.
+- Uncle Farmer in a folder whose name has square brackets finds its games, its routing library and its report files.
+- A second launch that can't bring the open window forward says so (Alt+Tab or the taskbar), and no longer takes a folder of the Explorer called "Uncle Farmer" for the open window; a start that fails says so in a message with the log to read.
+
+**Scripts, private messages and windows: smaller corrections**
+
+- The script check now refuses, before anything runs: a negative or fractional `repeat`, `kills=`, wait, hold time,
+  key time or cell; a `hold` of more than an hour; a key name the game has no key for (`key banana`) and a `hold` of
+  a combination; a `login` anywhere but the first line, inside a block included; two `sub` blocks of one name; a
+  `set` of `true` or `false`; and a name nothing gives a value (`HP_PCT`, a typing mistake). `buy 0`,
+  `sell Milkfish 0` and the like now do nothing and say so instead of walking to a shop.
+- A name with an apostrophe (`talk Mary's Shop`, `use Dragon's Blood`) needs no quotes, even when a line has
+  several of them, and a `#` comment after one is cut off. `survey Cities` and `farm patrol=Random` take any case;
+  a wrong `farm map=` names the map. A recursion message names the sub that really calls itself. Superscript digits
+  in `keep_drop`, `keep_level` or `market` are an error, not a crash. A `monsters` or `drop_left` read twice in one
+  condition is read once.
+- Private messages: a wait with no run no longer holds the message thread: `status` is answered, other commands are
+  answered "Busy" and `stop` ends the wait. An error is no longer sent as Python wrote it. `start x` asks for the
+  whole name when several plans fit instead of starting the first. `quit game` waits (up to 20 seconds) for the
+  stopped run to write its end before closing the game. The help lists every command.
+- Pause or go on (F6) logs a character back in while a message wait has it logged out. Closing with an update
+  waiting says why nothing closes; Check for updates says it is looking; Scan now and the tools say they are
+  reading the game. A log line with a double space in it is read whole. A game that did not hear the voice, keys or
+  "always mute" setting is told again (a few times), whichever way the setting was changed.
+- Character window: Save no longer resets the respawn rule or a potion key typed by hand; Copy from another
+  character changes neither list when the second one can't be read; Advanced refuses an empty key the bot always
+  presses; the heal skill box no longer says "half HP".
+
+**Script check, the character chain's logout, and the private-message queue**
+
+- Script check: `restock`, `sell_shards`, `clean_bag`, `update_shard_prices`, `store_items`, `heal`, `hearthstone`,
+  `manage_team`, `break`, `on_stop`, `end` and `else` now refuse any word after them. A line like `clean_bag check`
+  used to pass the check and then throw things away for real.
+- Stop now also stops the logout the character chain is doing between two characters.
+- The private-message answers queue is guarded against other threads adding to it while the messenger reads it,
+  which could drop the messenger thread and lose the waiting answers.
+
+**Sound Silencer keys, and a game that is slow to answer Ctrl+M and Ctrl+U**
+
+- Sound Silencer: Enter in a list moves the selected sound to the other list, F2 renames it and Delete removes it.
+  The main window now says when the sound settings were saved and applied. When the game's sound files cannot
+  be read, the sounds already in the lists can still be moved, renamed, removed and saved.
+- Ctrl+M and Ctrl+U no longer hold the window while a game is slow to answer, and say "No game answered. Try
+  again in a moment." for a game that did not answer instead of "No game with the agent is running."
+- A sound ID list with a very long run of digits is refused with the usual message instead of Python's own;
+  a refused request in the run's sound listening no longer spoils the next ones; the NVDA speech DLL is
+  loaded once even when two threads speak at the same time; the games' speech state is forgotten when the
+  last game closes instead of being looked at four times a second.
+- The script help now says that sound_mute replaces the Sound Silencer's list.
+
+**Game speech and the Sound Silencer: a game that missed a command**
+
+- A game that did not answer the "mute its speech" command (still starting, or its sound not loaded yet) is now
+  asked again every few seconds, in "Always" and "Whenever its window isn't in front", and when "Always" ends;
+  Ctrl+M and Ctrl+U say that the game's sound isn't ready instead of calling the agent old, and a bot started in
+  such a game says it could not turn the speech off. The voice-fix and other-programs'-keys switches are also
+  sent again to a game that missed them.
+- A game whose sound is only not loaded yet is asked again at every look, however long it takes; one that never
+  answers is left alone for a minute after five tries in a row, then asked again. The count of failed tries is
+  forgotten when a game closes, so a new game that gets the same process number is told from a clean start.
+- A private message's `wait` with no run uses its own connection to the game (closed when the wait ends, however
+  it ends), so the log-out and log-in no longer queue behind the message reading.
+- Pausing a bot no longer gives a game its speech back, then mutes it again, when its speech follows the window
+  in front.
+- The Sound Silencer no longer shows an empty list when the saved one can't be read or isn't valid: it says why,
+  aloud too, and keeps Add and Save off so the saved list is not written over. The restore of the saved rules no
+  longer unmutes a game when settings.json is busy for a moment: it tries again.
+- A new game that gets the process id of a closed one is silenced and set up like any other.
+
+**Menus and shops: smaller fixes**
+
+- A menu that closes while the bot walks its cursor to an entry stops the key presses instead of pressing on, and
+  a team invite that comes up over a menu is declined instead of being answered with the menu's own "yes".
+- The "no menu entry like ..." message (and a script's `choose` failure) says the entry's words, not the
+  pattern's backslashes and brackets, and closing dialogs now reports in the log when one stays open.
+- A Shard Market plan the agent may have half sent is settled by the bag instead of being sold again from the
+  start, and an unconfirmed sale says that the rest of the shards isn't tried yet.
+- A shop whose quantity box took no order is followed by the next nearest shop when nothing arrived in the bag.
+- The NPC survey: a broken or Notepad-saved (byte order mark) survey file no longer stops the whole survey (a
+  broken one is kept as .corrupt and the map begun again), the game's text lists are read again once the game
+  folder is known, and repeated entries of the same text are opened once.
+
+**Menus and transactions: counts you can trust**
+
+- A sale, a purchase, a storehouse deposit or a chest no longer counts the wrong thing when the game answers a bag
+  request with an error: nothing is counted for what could not be checked, instead of reading the error as an
+  empty bag (ten potions "sold" that were never checked, or a whole bag "given" by a chest).
+- Sales, purchases and deposits now count from the bag once the character is at the NPC: what was drunk, picked up
+  or earned on the way no longer shows up as sold, stored, bought or as the sale's arnebia.
+- Two NPCs with one name (the airship administrators of a city): when the one asked for is out of sight, the bot
+  no longer talks to the other one while looking around.
+- A storehouse that does not open its second menu is asked again (three times in all), and says so if it never
+  comes, instead of saying the menu has no such entry.
+- The "how many" box is closed again when the game did not take the number, so it no longer swallows the keys
+  that follow.
+- The NPC survey no longer marks an NPC as read when the character died or the game was lost while reading its
+  menus.
+
+**Smaller fixes in the map and data files**
+
+- The map model cache really keeps the most recently used maps, and a blank line in the map geometry file no
+  longer stops every map from loading.
+- A digit that is not a plain number (a superscript, say) is no longer taken as a map or table number, and no
+  longer raises an error in a learned landings file, a transport's count or the seller cache.
+- A travel map whose arrivals can't be worked out is tried again instead of being left half done, and the open
+  world is worked out again after a learned landing.
+- A broken market list from the server falls back to the shipped list, and a malformed entry in the learned
+  dungeon entrances is ignored instead of raising an error.
+- The scripting guide no longer says the quick patrol loop is always the shorter one.
+
+**Learned files, shipped data and map names**
+
+- What the bot learns on your PC (the shops it has seen, the places a teleport skill reaches, the bonus of
+  medals that share a name, the experience a level asks for, where guards stand) is no longer lost when
+  another program holds the file for a moment or a power cut leaves it half written: such a file is left
+  alone, or kept as .corrupt before it is started again, and every note is saved all at once.
+- After an update brings its own shard price list, the Before and After farming lists read the prices again
+  from the Shard Broker instead of trusting a reading made before the update for up to 8 hours.
+- Map names that have brackets of their own ("Tiger Mountain (tutor and pupil)", the gang maps) are understood
+  by scripts. A map name that several maps share is said so by end_at, survey and farm map=, as travel
+  already did.
+- map=best never picks the game's test map; where no field is known for the level it says "no farming map fits
+  level N".
+- A damaged data file now gives one answer: the atlas and the knowledge file stop with a message that names the
+  file, every other one is left out with a line in the log; a file saved with a byte order mark is read by all
+  of them.
+- The short patrol of the Volcanic cave is built again to keep off the lava. Only the short loop is fixed: the full and quick loops of that map (5242) still have points on lava, which are moved to the nearest walkable cell, the longer tour included.
+
+**Results and kill counting**
+
+- Map by map now adds up to the run's total: what a map made before the character leaves it (a trip, the end
+  of a wait on another map, the start of a farm) is counted for that map, and so is a death that sent the
+  character to town.
+- The Results window and the `today` private-message command no longer count a run twice during the moment
+  its records are saved; a run is saved once even if two things ask at the same time.
+- The kill made in the last moment before a pause is counted, and so is a fight that comes before the run's
+  first look at the game. Pausing no longer skips counting the pause when reading the last kill fails.
+- "Last run" shows a run carried on after an interruption whole, as the end-of-run summary does.
+- A run that only gained battlefield merit, opened chests or gained a level is kept in the history.
+- A damaged line in a results file (a text, an empty value or a wrong kind of table where a number or a
+  number-filled table should be, in the run's totals or in its damage block) costs only that line, not the
+  whole window.
+- Long fights on one monster by other players keep only their last 10 seconds for the kill-rate estimate; the
+  field log no longer writes a monster's cast twice when the map changes.
+
+**Smaller fixes in the foundations**
+
+- A log size or file count in settings.json that is not a usable number (an integer of hundreds of digits,
+  say) no longer stops Uncle Farmer from starting or the Settings window from opening: it counts as the
+  default.
+- The field log writes valid JSON (a NaN becomes null), and a note in it that cannot be written is dropped
+  instead of raising into a fight, whatever the reason.
+- A trusted-players entry made of digits such as "²", and a time such as "²:30" in a schedule, are handled
+  (a name, and the usual "write it as hours:minutes" message) instead of a raw Python error.
+- The farming day's reset and the default stop time follow a summer-time change that falls before the reset.
+- Moving a file over another one the app holds open, the self-test report in a folder that doesn't exist yet
+  (or that cannot be written: exit code 2), and a line break in a request to the game's agent (which shifted
+  every later answer) are handled.
+- A lost connection while asking the game for HP, MP or the character sheet now stops the run with its reason
+  instead of being taken for "the agent can't".
+- With skills pressed by keys, the wait between two attack keys knows every attack key of the game.
+- Failures the bot carries on from are noted once each in the day's log ("carried on after ... failed"), so a
+  report shows them. The guide now says the logs of past days are not deleted.
+
+**The end of a run, the log and the report**
+
+- The end of a run (results, closing the link, telling the window) now always happens, even when a step of the
+  After farming list or its log line fails.
+- A log line or crash trace holding a lone surrogate character is written escaped instead of raising.
+- The report hides the whole Windows user name when it holds a space or an apostrophe, up to six words, and
+  when it ends a quoted path.
+- The report dialog, the zip's README and the user guide now say what the report holds (character names,
+  trusted players, saved replies, profiles, plans, scripts, settings).
+- A character profile that cannot be saved (a locked or full disk) no longer ends the run as a lost game and
+  restarts it: it is noted in the log and the run goes on. Any other file error that ends a run leaves its
+  traceback in errors.log.
+
+**Game reading, part two: smaller fixes**
+
+- A game that answers with something that is not a reading no longer breaks the Games list, a port file that
+  disappears while it is read no longer fails the search for games, and a language file the game rewrites (or
+  one an antivirus held while it was read) is read again instead of staying as it was until the bot restarts.
+  A `lang.txt` that cannot be read for a moment is no longer taken for English. A file that stays unreadable
+  is tried three times, not every 30 seconds for ever.
+- The hourly timing line says "no kills" instead of a time per kill when there was none.
+- A quiet corner with only town NPCs and loot on the ground is no longer taken for a frozen game; a pause
+  whose position could not be read makes the walk plan again; the map is never handed on as 0 after a change.
+- Items with a number in their name (enhancement and skill crystals, experience acceleration cards including
+  the 1.5x and 1.75x ones) are found in the item table, and a "Level 40 upgrade gift bag" is no longer offered
+  to the shard market. In scripts, `mp` and `mp_pct` are -1 when the last MP reading is more than two minutes
+  old.
+- The game's memory check says once in the log when it cannot be read, and tries again every minute; the list
+  of learned numbers is saved off the thread that reads the game.
+
+**Game reading, part one: the bag, other languages and menus**
+
+- Reading the bag no longer says "there's no <item> in the bag" when the game merely failed to answer: the bot
+  tries the arrow keys instead, and where it cannot read the bag at all it says so.
+- With the game in another language, a name the language pack leaves as it is (such as "Arnebia" or "Garnet")
+  no longer comes back with a space in front, which stopped some shards from finding their price.
+- With the game in another language, shop and Shard Market rows read by index are now matched by their
+  English names, as with the English game.
+
+**NVDA: Alt letters, answers to your keys, and where an error leads**
+
+- Alt letters that two controls of one page shared (so one was out of reach) are now one each, in every
+  language: Fighting, Travel, Daily chores, Autopilot, Gem Breaker, Dungeons, Gathering, Private messages,
+  chat filters, Contact, the Sound Silencer, the schedules, the market, the chat, the popup menus, the Games
+  list and the Tools, Run and Help menus. A test goes through every window in every language. On the
+  Fighting page two boxes (fighting monsters another player is already killing, and stopping when broken
+  gear can't be repaired) have no Alt letter any more: there are more boxes than letters.
+- A key for a menu entry that is greyed out (Tools, Character, Run) says "can't be used now", as the keys
+  that work from anywhere do.
+- "Speak important events with NVDA" unticked no longer silences the answers to what you do yourself
+  ("Paused", "Stopping", "Select a game first"): only what a bot or a job reports on its own (the chain, the
+  transfer, a game lost, a schedule that starts, a chain or a transfer that stops by itself, a run that can't
+  carry on, the schedules' file that can't be saved).
+- Muting or unmuting a game says its name as the Games list shows it, not an internal key.
+- In the Before and After farming lists, Enter edits the selected action and Delete removes it.
+- A refusal when saving (a talent list to fill, a team name, a key, a time, a number, a farming plan's time,
+  item, name or spot) takes you to its tab and its field before it is read out.
+
+**Smaller game fixes: routes, voice, sounds and caves**
+
+- Walk to: the White Bone Cave is in the list of dungeon entrances, and `go dungeon White Bone Cave` finds it.
+- Walk to, Show the route: the route is planned with the Travel settings of the character you are logged in
+  as (rides and airships, VIP, walking first, the level a ride needs, the hearthstone's name), so it is the
+  route the walk will take. It says under the route that it does not count your bag or your class's teleport
+  skill. A VIP ride no longer shows an Arnebia fare. It also says that a ride the game turns you away from
+  is only found out on the trip.
+- The trips to the nearest NPC (shops, bank, storehouse) are planned the same way: "Walk whenever the maps
+  connect on foot", the rides your level or an earlier refusal leaves out, VIP fares and the stones box now
+  count when the nearest one is chosen.
+- A hearthstone with a custom name (Hearthstone item in Travel) is now planned, pressed and learned by that
+  name in the route, not only in the "go home" step. The setting's text and the guide now say that the
+  hearthstone stays the last way out of a blocked walk even when the stones box is unticked.
+- Speak the results: a character that only ran tools hears its last tool run, not "No results yet.".
+  Scan now says when the scan failed, instead of "scanned".
+- The game's own voice: a game muted by Always talks again when you choose another mode (a running bot still
+  keeps it quiet until it ends), and Always mutes it again later. A `mute` or `unmute` sent by message is your
+  choice, and the end of a run no longer undoes it.
+- Sound Silencer: choosing Save, or pressing Enter to add an ID, before the available sounds are read says it
+  is still reading, instead of calling the sounds unavailable; a damaged sound index no longer leaves it
+  reading for good. The guide says that a script's `sound_mute` replaces the whole list, saved rules included.
+
+**Plans, schedules and Autopilot: fewer silent changes**
+
+- Autopilot: a keyboard profile step in the Before or After farming list made the script of the day invalid
+  (it could not start), and the window refused to edit or add one with a false "no longer exists". The script
+  now writes it as the `keyboard_profile` command and the lists offer the profiles, as in Character settings.
+  A script of the day written by an older version with such a step is put right when the day starts (the
+  step line becomes the command); the rest of the script is left as you have it.
+- Edit schedule: the script of the day made by the Autopilot window is found whatever dots or long dashes the
+  character's name has (it was marked "no longer exists"). A script file you put in the scripts folder yourself
+  with a dot in its name ("ma.v2.mwf") keeps its own name in the lists, in the last run and in the schedules.
+- Switch account: when another character comes into the selected game, the plan it ran last is proposed,
+  not the previous character's. A choice you made before logging in is left alone.
+- Edit schedule: a schedule whose plan or script was deleted, or whose character is not known any more,
+  keeps them (the plan or script marked as no longer existing) instead of silently taking the first one; an
+  older schedule that names its character plainly gets that character; Save with no known character says so.
+- Farming spot editor: a spot on a map without monster zones keeps its map when reopened, and "Area around me"
+  works only on the spot's own map, like the point and circle buttons.
+
+**Stops and ends that did too much, or not enough**
+
+- The computer's shutdown now waits for a character chain, an arnebia transfer or a lost game being
+  opened again, not only for running bots. Stop and Stop every bot cancel a shutdown that is waiting,
+  and so does a setting changed meanwhile. A shutdown that waited for a chain is no longer held back
+  by a schedules file that can't be written.
+- A character stopped for safety (too many deaths, no potions, broken gear) is no longer sent back
+  to farm by the character chain when it still had drop time left. A plan that ended early on its own
+  time or kill limit, on "stop before the next level", or because every farm of its script was already
+  done, still is.
+- Stop pressed during the After farming list no longer counts as the end of farming: the game is not
+  closed, and a computer shutdown you cancelled is not armed again.
+- "Stop so I can take over" (HP stays low) really stops where the character is: no walk to the end
+  place, no After farming list, no closing the game or shutting down; a chain ends there. The chain's
+  help no longer lists it among the safety stops that mark a character as done.
+- A run carried on keeps "back to start" at where it first started, not where it was carried on.
+- A game lost, or Uncle Farmer closed, in the middle of the After farming list is opened again and
+  carries on with the steps that were left; the game isn't closed nor the computer shut down meanwhile.
+- A schedule that falls between two characters of a chain waits instead of being lost, and Stop every
+  bot drops the schedules that are waiting. Stop every bot can be used while only a schedule is
+  waiting for its game.
+
+**Small fixes in the key window, Settings and the arnebia transfer**
+
+- Change key: a key that may stay unset (the hearthstone hotkey, the character sheet key...) can be
+  emptied again: clear the name and press OK. The keys the bot always presses (discard, choose in a
+  dialog, close a dialog, action menu, teleport to the team leader: it was shown as none and Shift+P was
+  pressed all the same) can't be emptied. Pressing Shift (for Shift+Tab) or Ctrl on the
+  way to a key no longer saves "shift" or "lctrl"; they count only when pressed alone and let go.
+- Settings: Install and Remove of the agent wait until no bot, character chain, transfer or lost run
+  waiting to carry on is running, as the reinstall at start does. Remove now says it is done at once
+  (Cancel doesn't bring it back).
+- Arnebia transfer: "the half of ... never started" names the character instead of "give" or "take",
+  and Stop ends the log-out between two halves at once instead of letting it finish.
+
+**Results and the chain's files survive a crash**
+
+- The results of a run killed before a character was signed in are recovered at the next start into the
+  "unnamed" results, where a normal end would have put them, instead of staying in the folder for good.
+- A run's results were only written when it ended, so a crash, a power cut or a slow close lost them.
+  While it runs, what it has earned is now kept every couple of minutes beside the results, and the next
+  start adds it to the character's results.
+- The character chain's list and its marks for the day are written whole or not at all, and read again
+  when another program holds them for a moment, instead of being taken for an empty chain.
+
+**Deleting a plan, a script or a keyboard profile says who still uses it**
+
+- The question now lists the schedules, the character chain, the Autopilot day and the Before and After
+  farming lists (and scripts, for a keyboard profile) that still name it, and answers No unless you
+  choose Yes. Nothing else is changed.
+- A character's Autopilot day set to one script of the day no longer farms the best map when its plan is
+  gone and the script isn't written yet: it has nothing to run, as with the Triggers lists.
+
+**Bag, market and craft windows: fewer silent losses**
+
+- Bag and supplies: an unticked supply line you made is now kept (only a suggestion nobody ticked or
+  changed is left out); copying Supplies no longer counts such a suggestion as "already there"; Add a
+  supply for an item already in the list selects that line instead of making a second one; Add an item
+  says where the item went. Two lines of one item no longer buy it twice during a farm.
+- Market searcher and buyer: Check only follows the spending limit as the real purchase does; a buy or a
+  check lists what became of each lot; the status names the category a search was limited to; **Delete from
+  my list** takes an item off My list; **Stop** ends only a market job, never a farm.
+- Craft equipment: a price typed in the box counts without pressing **Set that price** (also when you
+  choose another material), and starting to buy with some material left without a price names those
+  materials and asks first.
+- Buy collection items: reaching the 30-page limit of a run is no longer reported as the end of the list.
+
+**Team, gathering and construction report fixes**
+
+- A follower set to "Heal only" now reads its skills when it starts following (also for a `follow` sent by private
+  message), so it heals the team at once and no longer says it has no team heal.
+- Gathering: a place you chose or added that the game refuses is no longer tried again and again; it is tried once per
+  run, then the others are used (also when the refused place is a known one), and the gathering ends with a clear
+  message when none is left.
+- The Team tab (who may join, who gets the team) now understands `name@server` entries, like the Private messages list.
+- A team invite from a trusted player is accepted during a run only when "Accept their team invites" is ticked, as
+  when no bot runs.
+- The construction report is published only by the character that read it (the window says so and greys out Publish
+  otherwise; a script's `publish=` stops with a message).
+
+**Profiles: typed keys, imports and the Autopilot window**
+
+- A key typed by hand on Advanced's Keys tab, and the attack keys, are no longer overwritten by the next scan (at
+  login, every 30 minutes, at the start of a run, Scan now). "Read keys from the game" gives the keys back to the
+  game, and a typed key follows the game again once the game has the same key.
+- Importing character settings accepts only a character-settings file (an export or a saved profile): the
+  application's settings or a plan used to be taken in and reset the character. A plain JSON file made by hand
+  is taken only when it holds the character's identity, its attack keys or its PK mode; one with only a few
+  settings (say, the HP potion and the bag rules) is refused, and the message says why: an import replaces the
+  whole profile, so the others would go back to their defaults. To share a few settings, share the whole saved
+  profile or an export.
+- Importing one character into another no longer carries the source's daily Autopilot schedule or its internal
+  identity: the schedule could be taken over or deleted, and an old name-only profile could be listed twice. A
+  schedule that belongs to another character is left alone by the Autopilot window.
+- The Autopilot window saves only its own choices: what a scan or a run saved while it was open is no longer put back.
+- Advanced keeps the pet settings typed on the character window, and Scan now keeps the mount, battle beast and
+  potion choices not saved yet.
+- A profile saved with a byte order mark (Notepad) is listed under its character's name and found by its id, and an
+  emptied value (null) in no_damage_timeout, sheet_every or bag_full_at is the default again instead of stopping
+  the window and the run.
+- The script of the day is found by schedules, the character chain and "carry on" whatever the displayed name of the
+  character holds (a dot, or the long dash of the Portuguese display).
+
+**Broken gear, kept gear and resting**
+
+- "Stop if broken gear can't be repaired" now also stops when a toolbox is in the bag but cannot repair the gear
+  (turned down by the game, or a piece is still broken afterwards), and a stop that came due during a fight no longer
+  waits ten minutes after it.
+- Equipment thrown away after farming: once 30 pieces with a bonus were kept, the pieces behind them were never looked
+  at and nothing more was thrown. A kept piece no longer counts against the 30: a pass goes past the kept pieces
+  (remembered, so they cost no new question), asks about at most 30 pieces it has not asked about yet, and throws
+  at most 30 pieces without a bonus. What is left waits for the next pass.
+- A "Rest until HP" lower than "Rest before the next fight below HP" no longer sends the character round the farm
+  loop without fighting: it rests up to the higher of the two marks, and the heal skill follows the same mark.
+
+**Fighting settings are followed more faithfully**
+
+- Unticking "Choose skills from what the game says" now makes the attack keys go in turn, even while empty
+  skill keys are being filled, after a teleport skill is put on a key or used for a trip, after the Keyboard
+  manager applies a profile, and after the XP loser.
+- "PK mode: Leave as it is" no longer stops the target keys from being put back on enemies after talking to an NPC.
+- An attack range of 5 typed by hand is kept instead of being read as "auto".
+- The Assassin's own order no longer depends on "Use the combos of the activated talents", and the Elf is told when
+  Pyroblast or Blazing Storm, set to "Whenever it's ready", can't be cast without the Blazing Combo talent.
+- The dispel keeps working with "Use MP potions" unticked.
+- An end on "the nearest map without monsters" chosen in a plan, script or tool is no longer cancelled by the
+  Advanced box of the same name, which now only applies to the fallbacks (and says so).
+- The dungeon setting for area skills is renamed to say it only concerns skills with no damage figure, and the
+  guide says how deaths are counted.
+
+**The daily stop is no longer lost**
+
+- A stop time that came during a trip, a sale, the secret room or a Before farming step was noted
+  as a failed step, and farming went on past the game's reset. The run now ends there.
+- A private "home" or "come" received during such a step is no longer lost either.
+- In the After farming list, a sale or a restock after a step that farms is no longer cut by the stop.
+
+**Spending tools only spend on what was asked**
+
+- Potion Maker: a recipe the spare arnebia couldn't pay for, or whose materials didn't fit in the bag,
+  was not limited at all: its materials could be bought at the market with gold coins. They are no
+  longer bought or taken from the storehouse. A recipe whose price page was missed is made only from
+  what the bag already holds.
+- A script's `market buy item=` bought any item whose name held those words, at any price when `max=`
+  was left out. It now takes the whole name only and needs `max=`. With no `item=` it takes no other
+  word than `check`. When nothing fits, it says whether no lot has that exact name at that price.
+- Equipment Enhancer: with two pieces of one name, it could enhance the spare in the bag instead of the
+  one worn. It now follows the worn piece itself, waits for a slow menu as your other tools do, and
+  says when two pieces of one name leave it no way to tell which one you mean.
+
+**XP loser: its settings stay out of your profile, and "lose" is counted once**
+
+- A save of the character's profile while the XP loser ran (the hearthstone's home, for one) wrote its
+  own settings for dying (no fighting back, no potions, no stop) into the file. They are now kept out of
+  any save and put back when it ends.
+- **Lose experience** had one number for all its modes, so "at least 30000" turned into "lose 30000" when
+  the mode was changed. Each mode now keeps its own.
+- "Lose N" in a Before farming list or a script, carried on after the game was lost, lost N again. What
+  was already lost now counts, also when Uncle Farmer was closed meanwhile.
+- The number typed for the mode you leave is saved too.
+
+**Deaths and Start**
+
+- **Deaths before stopping** now ends the farm at that death, as the XP loser does: with 3, the third death
+  stops the run (the farm used to allow three and stop at the fourth). A profile set to 3 stops one death sooner.
+- Start (F5, and the Run menu) on the Plans tab starts the plan or script highlighted there, not the one chosen
+  on the Bot tab. The Start button on the Bot tab and F5 from any other tab are as before.
+
+**Potions: a chosen potion that runs out is stood in for**
+
+- A red or blue potion chosen by name, once used up, left the character drinking nothing, and the run
+  did not stop while another potion of that colour was in the bag. The best other one of its kind is now
+  drunk (said once), and the run stops only when none of that colour is left. The same holds for a key
+  typed in an old profile that has nothing left on it.
+- A ticked or unticked supply row naming a potion switched off **Stop when the potions run out** for that
+  colour. Only a row that can still bring potions on this run (not in a dungeon, not when following)
+  holds the stop back now.
+
+**Ends that did too much**
+
+- Secret room: a character the game gives an id is read where its shares are written. It no longer
+  goes back every half hour once they are made, and says how many were made.
+- **Hand the team over** and **stay in town** follow farming runs only: a tool from the Tools menu
+  (Dungeons included) or a market job no longer gives the team away or stays in town.
+- **Check only** ends where it read: it no longer goes back to where it started (so no hearthstone
+  is spent for that), and never farms the dungeon the character is in. If its own walk left the
+  character among monsters, it still goes on to the nearest map without them.
+
+**Bag and supplies: Keep is saved**
+
+- An item put in Keep was forgotten on Save, and a sale to a collection buyer (fish, ore, herbs) then
+  sold it. The choice is now saved. **Put your Keep choices in again:** an item already shown in Keep is
+  protected only once you have moved it out and back, added it by name, or copied a Keep list.
+- Copying a Keep list from another character with "Replace" no longer removes a Keep choice of this one.
+
+**Treasure chests: noticed sooner, and dropped sooner**
+
+- A patrol walk went on past a chest that came into view, and read the game's chest lines only when it
+  ended. It now stops for a chest it can go to, and hears an announcement or an opening on the way.
+- Going back to a chest someone had opened meanwhile walked all the way there and searched. It now turns
+  round as soon as the empty place is in view.
+
+**A job or a start never acts as another character**
+
+- Switching character in the game just as a tool or an automatic start began could run it on the new one,
+  and a tool whose character had signed out could log them in again. The run now stops and says so. This
+  holds for every tool, the game menu's included, and for private-message commands, `start` among them.
+- A schedule saved with a plain name no longer picks the first of two logged-in characters of that name:
+  it waits.
+
 **Walking: an NPC that shows up on the way is walked round**
 
 - The game shows an NPC only from some way off, and a walk was planned round those in sight at the start:

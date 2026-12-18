@@ -202,6 +202,16 @@ def test_lock_for_is_one_lock_per_file(tmp_path: Path) -> None:
 
 
 # ===================================================================== 1. the game's options file
+@pytest.fixture
+def agent_files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """An agent jar to install (install refuses a line that points at nothing), off the repo's own folder."""
+    jar = tmp_path / "agent" / "unclefarmer-agent.jar"
+    jar.parent.mkdir()
+    jar.write_bytes(b"PK")
+    monkeypatch.setattr(paths, "AGENT_JAR", str(jar))
+    monkeypatch.setattr(paths, "AGENT_RUN", str(tmp_path / "agent" / "run"))
+
+
 def vm_folder(root: Path, text: bytes) -> tuple[Path, Path]:
     folder = root / "game"
     folder.mkdir()
@@ -211,6 +221,7 @@ def vm_folder(root: Path, text: bytes) -> tuple[Path, Path]:
     return folder, vm
 
 
+@pytest.mark.usefixtures("agent_files")
 @pytest.mark.parametrize("where", ["write", "fsync", "replace", "interrupted"])
 @pytest.mark.parametrize("action", ["install", "uninstall"])
 def test_a_failed_options_write_keeps_the_game_file_whole(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
@@ -245,6 +256,7 @@ def test_a_failed_options_write_keeps_the_game_file_whole(tmp_path: Path, monkey
     assert temp_files(folder) == []
 
 
+@pytest.mark.usefixtures("agent_files")
 def test_install_then_uninstall_is_repeatable_and_keeps_the_first_backup(tmp_path: Path) -> None:
     original = b"-Xmx2g\r\n-XX:+UseG1GC\r\n"
     folder, vm = vm_folder(tmp_path, original)
@@ -262,6 +274,7 @@ def test_install_then_uninstall_is_repeatable_and_keeps_the_first_backup(tmp_pat
     assert temp_files(folder) == []
 
 
+@pytest.mark.usefixtures("agent_files")
 def test_a_failed_backup_copy_leaves_no_backup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     folder, vm = vm_folder(tmp_path, b"-Xmx2g\n")
 

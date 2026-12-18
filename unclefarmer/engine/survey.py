@@ -32,13 +32,14 @@ What an entry's flags mean (bit fields, worked out from 836 logged dialogs):
 
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 import time
 from collections.abc import Sequence
 from typing import Any
 
-from .. import applog, atlas, jsonio as json, knowledge, paths, settings, travel
+from .. import applog, atlas, datafile, jsonio as json, knowledge, paths, settings, travel
 from ..clock import clock_for
 from ..errors import carry_on
 from ..i18n import _
@@ -75,11 +76,19 @@ Scope = str | Sequence[int | str]                # "cities" | "all" | "everythin
 
 
 class TextCache:
-    """The game's language files, read once each."""
+    """The game's language files, read once each - for the game folder they were read from: a list
+    read before the folder was known (or from another one) is read again, not kept empty."""
 
     def __init__(self) -> None:
         self.npc: dict[str, list[Described]] | None = None
         self.items: set[str] | None = None
+        self.folder: str | None = None
+
+    def current(self) -> None:
+        """Forget what was read from another game folder than the one set now."""
+        folder = settings.load_app().get("game_folder") or ""
+        if folder != self.folder:
+            self.npc, self.items, self.folder = None, None, folder
 
 
 _TEXTS = TextCache()
@@ -89,6 +98,8 @@ def _pairs(name: str) -> list[str]:
     """The translated line of each entry in one of the game's language files (an entry is the
     original line, its translation and a blank line), placeholders like $1 taken out."""
     folder = settings.load_app().get("game_folder") or ""
+    if not folder:
+        return []          # (not a path from the working folder)
     path = os.path.join(folder, "language", "english", "more", name)
     try:
         with open(path, encoding="utf-8", errors="replace") as fh:
@@ -105,6 +116,7 @@ def _pairs(name: str) -> list[str]:
 
 def described() -> dict[str, list[Described]]:
     """name (lower case) -> the game's descriptions of it: [(level or None, kind, text)]."""
+    _TEXTS.current()
     if _TEXTS.npc is None:
         about: dict[str, list[Described]] = {}
         for line in _pairs("role_description_npc.txt"):
@@ -131,6 +143,7 @@ def plain(text: str | None) -> str:
 
 
 def item_names() -> set[str]:
+    _TEXTS.current()
     if _TEXTS.items is None:
         _TEXTS.items = {plain(n) for n in _pairs("item.txt") if plain(n)}
     return _TEXTS.items
@@ -210,12 +223,29 @@ class Record:
     def __init__(self, mid: int) -> None:
         self.mid = mid
         self.path = os.path.join(out_dir(), "%d.json" % mid)
-        if os.path.exists(self.path):
-            with json.lock_for(self.path):
-                self.data = json.read(self.path, encoding="utf-8")     # waits out a save; never {} for an unreadable file
+        saved = self.read_saved() if os.path.exists(self.path) else None
+        if saved is not None:
+            self.data = saved
             self.merge_walkers()
         else:
             self.data = {"map": mid, "name": atlas.name(mid), "npcs": {}, "swept": False, "started": time.strftime("%Y-%m-%d %H:%M")}
+
+    def read_saved(self) -> dict[str, Any] | None:
+        """The saved record. A file that can't be read at all (OSError) stops the survey - it is never
+        taken for an empty one and saved over. A file that isn't a record (not JSON, or no NPCs in it:
+        edited by hand) is kept as .corrupt and the map begun again, so one bad file doesn't stop
+        every other map's survey. Notepad's byte order mark is read through (jsonio's utf-8-sig)."""
+        with json.lock_for(self.path):              # waits out a save
+            try:
+                data = json.read(self.path)
+            except ValueError:
+                data = None
+            if json.is_object(data) and json.is_object(data.get("npcs")):
+                return data
+            if json.copy_aside(self.path):
+                with contextlib.suppress(OSError):  # moved, so the next Record() of the map doesn't copy it again
+                    os.remove(self.path)
+        return None
 
     def key(self, e: Entity) -> str:
         return "%s@%d,%d" % (e["name"], int(round(e["x"])), int(round(e["y"])))
@@ -453,7 +483,7 @@ def explore(b: Bot, rec: Record, n: Npc, brief: bool = False) -> list[dict[str, 
         pages.append(p)
         if len(path) < MAX_DEPTH and not brief:
             for e in p["entries"]:
-                if safe(e) and e["text"].strip() and e["text"] not in path:
+                if safe(e) and e["text"].strip() and e["text"] not in path and path + [e["text"]] not in todo:
                     todo.append(path + [e["text"]])
     b.close_dialogs()
     return pages
@@ -551,8 +581,8 @@ def read_menus(b: Bot, rec: Record, redo: bool = False, brief: bool = False) -> 
         b.log(_("reading {npc}'s menus", npc=n["name"]))
         try:
             n["menus"] = explore(b, rec, n, brief)
-        except Stopped:
-            raise
+        except STOPPING:
+            raise       # a stop, a death, a lost fight, a lost game: the NPC stays unread, not "read" with an error
         except Exception as e:      # one odd NPC must not end the survey
             carry_on(e, "reading an NPC's menus")
             n["menus"] = [{"error": str(e)}]
@@ -605,11 +635,7 @@ def hints(mid: int) -> list[Rect]:
             _hint_notes.add(key)
             applog.write("survey hints for map %s: %r" % (mid, e))
     for name in ("dungeons.json", "transports.json"):
-        try:
-            with open(os.path.join(paths.DATA, name), encoding="utf-8") as f:
-                data = json.load(f)
-        except (OSError, ValueError):
-            continue
+        data: dict[str, Any] = datafile.read_or(name, dict, {}, absent_ok=True)
         rows: list[dict[str, Any]] = data.get("entrances") or data.get("transports") or []
         for e in rows:
             if e.get("map") == mid:

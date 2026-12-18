@@ -11,6 +11,7 @@ the way Nuitka has it there; nothing is built.
 
 from __future__ import annotations
 
+import inspect
 import os
 import runpy
 import sys
@@ -153,6 +154,8 @@ class Window:
     def __getattr__(self, name: str) -> Any:
         from unclefarmer.gui import main
         attr = getattr(main.MainFrame, name)
+        if isinstance(inspect.getattr_static(main.MainFrame, name), staticmethod):
+            return attr                       # (a static method takes no window: never bound to this one)
         return attr.__get__(self) if callable(attr) and hasattr(attr, "__get__") else attr
 
     def _download_update(self, rel: updater.Release) -> None:
@@ -164,7 +167,7 @@ class Window:
     def IsEnabled(self) -> bool:
         return True
 
-    def say(self, text: str, run: object = None) -> None:
+    def say(self, text: str, run: object = None, event: bool = False) -> None:
         self.said.append(text)
 
 
@@ -206,6 +209,8 @@ def window(monkeypatch: pytest.MonkeyPatch) -> dict[str, list[str]]:
     monkeypatch.setattr(applog.bootup, "note", note)
     monkeypatch.setattr(updates.threading, "Thread", Started)
     monkeypatch.setattr(updater, "take_result", returning(None))
+    monkeypatch.setattr(updater, "take_bootstrap_errors", returning([]))
+    monkeypatch.setattr(updater, "preflight", returning(None))
     monkeypatch.setattr(updater, "clean", returning(None))
     monkeypatch.setattr(updater, "check", check)
     monkeypatch.setattr(updates.agentfix, "running_pids", returning([]))
@@ -227,7 +232,7 @@ def test_a_source_copy_says_so_and_never_asks_github(window: dict[str, list[str]
     assert "no update check: this copy runs from source" in window["notes"]
 
 
-@pytest.mark.usefixtures("built")
+@pytest.mark.usefixtures("built", "update_inline")
 def test_a_build_installs_the_update(window: dict[str, list[str]]) -> None:
     w = Window()
     w.install_update(REL)
@@ -341,7 +346,7 @@ def test_back_on_master_a_dev_build_is_told_why_nothing_is_offered(window: dict[
     assert w.downloads == []
 
 
-@pytest.mark.usefixtures("built")
+@pytest.mark.usefixtures("built", "update_inline")
 def test_a_dev_build_is_offered_as_one(window: dict[str, list[str]], monkeypatch: pytest.MonkeyPatch) -> None:
     import wx
 

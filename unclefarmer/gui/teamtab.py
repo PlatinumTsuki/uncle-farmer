@@ -11,7 +11,7 @@ import wx
 
 from ..engine import teamhunt
 from ..i18n import N_, _
-from .common import enable_label, group
+from .common import enable_label, group, show_control
 
 WHO = ("trusted", "friends", "list")
 NAME = re.compile(r"^[A-Za-z0-9]{1,20}$")     # what the game took ("TestFarmer"); the script's rule too
@@ -64,7 +64,7 @@ def names_text(values: object) -> str:
 def names_list(text: str) -> list[str | int]:
     """The text box's names and ids (spaces, commas or semicolons between them: a player's name has no
     space); a number is an id."""
-    return [int(part) if part.isdigit() else part for part in re.split(r"[\s,;]+", text) if part]
+    return [int(part) if part.isascii() and part.isdigit() else part for part in re.split(r"[\s,;]+", text) if part]
 
 
 def _below(v: object, default: int) -> int:
@@ -186,15 +186,19 @@ def save_team(p: dict[str, Any], ui: TeamUI) -> None:
     accept_list = names_list(ui["accept_list"].GetValue())
     hand_to = names_list(ui["hand_to"].GetValue())
     if (ui["create"].GetValue() or ui["remake"].GetValue()) and not NAME.match(name):
+        show_control(ui["name"])
         raise ValueError(_("Team tab: the team name needs 1 to 20 letters and numbers, without spaces."))
     if ui["accept"].GetValue() and who == "list" and not accept_list:
+        show_control(ui["accept_list"])
         raise ValueError(_("Team tab: type the names or ids who may join, or choose another \"Who may join\"."))
     if ui["hand_over"].GetValue() and not hand_to:
+        show_control(ui["hand_to"])
         raise ValueError(_("Team tab: type who gets the team when the run ends."))
     hunt = dict(team_hunt=ui["hunt"].GetValue(), team_hunt_subscribe=ui["hunt_subscribe"].GetValue(),
                 team_hunt_threshold=ui["hunt_threshold"].GetValue(),
                 team_hunt_message=ui["hunt_message"].GetValue().strip(), team_hunt_return=ui["hunt_return"].GetValue())
     if hunt["team_hunt"] and teamhunt.profile_rules(hunt, 0) is None:
+        show_control(ui["hunt_message"])
         raise ValueError(_("Team tab: enter a one-line monster encounter message to enable Team Monster Hunting."))
     p.update(team_accept=ui["accept"].GetValue(), team_accept_who=who, team_accept_list=accept_list,
              team_remove_offline=ui["remove_offline"].GetValue(), team_offline_every=ui["offline_every"].GetValue(),

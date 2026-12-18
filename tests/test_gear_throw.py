@@ -178,3 +178,45 @@ def test_one_sweep_takes_thirty_at_most() -> None:
 def test_the_rarities_are_the_game_s_own() -> None:
     assert gearthrow.chosen({"gear_throw": ["Common", "superior", "LEGENDARY"]}) == {"common", "legendary"}
     assert gearthrow.RARITIES == ("crude", "common", "sophisticated", "perfect", "rare", "legendary")
+
+
+def test_pieces_with_a_bonus_do_not_hold_up_the_ones_behind_them() -> None:
+    bot = Bot([], ["crude"])
+    gearthrow.note_start(as_bot(bot))
+    bot.a.bag += [piece(uid, "Firestorm Leggings", "crude") for uid in range(2, 2 + gearthrow.MOST + 5)]
+    bot.a.bonus |= {r["uid"] for r in bot.a.bag}                  # the first MOST + 5 are kept
+    bot.a.bag += [piece(100, "Cloth Hat", "crude"), piece(101, "Cloth Cap", "crude")]
+    thrown = sum(gearthrow.sweep(as_bot(bot)) for _ in range(4))
+    assert thrown == 2 and sorted(bot.a.sent) == ["discardgear 100 101"]
+    assert {r["uid"] for r in bot.a.bag} >= set(range(2, 2 + gearthrow.MOST + 5))   # the bonus pieces stay
+
+
+def test_a_sweep_asks_about_a_bounded_number_of_new_pieces() -> None:
+    bot = Bot([], ["crude"])
+    gearthrow.note_start(as_bot(bot))
+    bot.a.bag += [piece(uid, "Firestorm Leggings", "crude") for uid in range(2, 202)]
+    bot.a.bonus |= {r["uid"] for r in bot.a.bag}
+    gearthrow.sweep(as_bot(bot))
+    assert len(bot.a.details) == gearthrow.MOST
+
+
+def test_many_plain_pieces_behind_kept_ones_go_thirty_at_a_time() -> None:
+    bot = Bot([], ["crude"])
+    gearthrow.note_start(as_bot(bot))
+    bot.a.bag += [piece(uid, "Firestorm Leggings", "crude") for uid in range(2, 12)]
+    bot.a.bonus |= {r["uid"] for r in bot.a.bag}
+    bot.a.bag += [piece(uid, "Cloth Hat", "crude") for uid in range(100, 160)]
+    sweeps = [gearthrow.sweep(as_bot(bot)) for _ in range(4)]
+    assert sum(sweeps) == 60 and max(sweeps) <= gearthrow.MOST        # every sweep makes headway
+    assert {r["uid"] for r in bot.a.bag} == set(range(2, 12))
+
+
+def test_a_piece_whose_details_never_come_still_waits_for_the_next_sweep_behind_kept_ones() -> None:
+    bot = Bot([], ["crude"])
+    gearthrow.note_start(as_bot(bot))
+    bot.a.bag += [piece(2, "Firestorm Leggings", "crude"), piece(3, "Cloth Hat", "crude"),
+                  piece(4, "Cloth Cap", "crude")]
+    bot.a.bonus.add(2)
+    bot.a.mute.add(3)
+    assert gearthrow.sweep(as_bot(bot)) == 0
+    assert gearthrow.sweep(as_bot(bot)) == 1 and bot.a.sent == ["discardgear 4"]

@@ -49,6 +49,15 @@ volume. A cache preparation has one deadline, a free-space check and an exclusiv
 Windows handle. Abandoned private cache preparations can be discarded safely
 under that lock. The published runtime is not updated in place.
 
+A rescue copy that no longer matches its manifest (an antivirus quarantined a file, the manifest was
+lost or torn) would block every download. It is built again from the running installation instead:
+the new copy is completed, flushed and verified beside the damaged one, which is moved away only then,
+so a failed preparation (a full disk) leaves the old copy in place. It is never renewed while an
+unfinished update has entries to restore, and a copy that is only unreadable at that moment (a file in
+use) is not taken for damaged. The staged copier never renews it: its source is the new version, not yet
+known to boot, so a copy that no longer matches fails the update there (the app, which runs a known copy,
+has checked and renewed it just before starting the copier).
+
 The normal UI prepares this rescue copy from the currently running installation,
 which is known to boot, before trying the staged copier. A failed staged loader
 therefore cannot leave the only rescue copy dependent on that failed loader.
@@ -135,6 +144,35 @@ published file. A checksummed previous copy is retained. Both journal copies are
 written to a terminal state before backup cleanup begins. The immutable plan
 can reconstruct the transaction if both mutable journals are damaged or missing.
 Ambiguous or wholly invalid records stop recovery without destroying evidence.
+
+A download or an unpack ends its journal (`ROLLED_BACK`, "early-operation-done") when it succeeds, as
+it already did when it failed: nothing of the installation was touched, and applying the update later
+starts its own transaction. A player who only declines an offer, or closes the app after the unpack,
+therefore leaves no unfinished update behind: no false "interrupted update" report at the next start,
+a staging folder `clean()` may empty, and a newer offer in the same session is not refused. A process
+killed in the middle of either step still leaves the early state, which recovery discards as before.
+
+Recovery never holds `.recovery/lock` while it waits for a live owner (an app downloading, a copier
+starting): it looks under the lock, lets go, and looks again for up to five seconds, so an owner that
+asks for the lock meanwhile is never refused by a bystander; and when the owner holds the lock at the
+moment of a look, the recovery waits for it like for the owner itself (`LockHeld`, until the same five
+seconds are over). A recovery runtime published before this change keeps the old behavior until it is renewed.
+
+A second start of the app while another process downloads, unpacks or installs an update
+(`update/busy.json` names a live process that is not this one) says so in a message box and ends,
+before any recovery is attempted. A copier that is only finishing gets five seconds.
+
+`update_recovery.safe()` looks at every component from the drive letter down to the checked entry,
+exactly as `bootstrap.exe` does (`safe_path()` in `bootstrap.c`): a link or junction anywhere on the way,
+above the installation folder included (`C:\Games` to `D:\Games`), is refused. The two must stay
+equally strict: the app must never accept a layout that the copier then refuses.
+
+`bootstrap.exe` has no window. What it could not do (the rescue copy failed, the restart failed) it
+writes to `.recovery/bootstrap-error-<pid>-<tick>.txt`; the app reads those notes when it next starts
+(`updater.take_bootstrap_errors`), logs and removes them, and says them in a message. An app that finds
+an unfinished update and no rescue copy to run says so at once instead of handing over to a bootstrap
+that would fail without a word. A copier whose rollback could not finish shows a message box before it
+ends (it is the one place where nobody else can speak).
 
 Paths in a journal do not grant write permission. Recovery derives paths from
 the supplied installation and validated transaction ID, checks recorded paths
@@ -265,10 +303,11 @@ helper/payload fixtures. Filesystem recovery tests execute the real Python recov
 implementation. This does not substitute for building the complete new Nuitka
 release and testing its loader/runtime on a disposable installation.
 
-Verification results:
+Verification results (as of the day this was written; see the note under "Verification" in
+[the base hardening report](UPDATER_HARDENING.md): the numbers are a record, not a current count):
 
 - Real Windows/NTFS interruption tests execute on the test volume, checked with
-  Win32 filesystem APIs. Forty-four recovery/native/path cases are now present.
+  Win32 filesystem APIs. Forty-four recovery/native/path cases were present.
 - Focused updater/recovery/build/channel/lifecycle group: **329 passed**.
   This includes the latest retired-original fallback, torn-file retention and
   known-working rescue-cache corrections.

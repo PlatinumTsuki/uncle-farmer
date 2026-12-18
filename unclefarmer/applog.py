@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import contextlib
 import glob
-import json
+import math
 import os
 import re
 import sys
@@ -22,7 +22,7 @@ import time
 import traceback
 from collections.abc import Callable, Generator, Mapping
 
-from . import paths
+from . import jsonio, paths
 from .errors import carry_on
 
 LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR")
@@ -60,7 +60,9 @@ def configure(settings: Mapping[str, object] | None = None) -> None:
 def _megabytes(value: object) -> int:
     try:
         mb = float(value) if isinstance(value, (int, float, str)) else DEFAULT_MAX_MB
-    except ValueError:
+    except (ValueError, OverflowError):      # (an integer of hundreds of digits is an OverflowError to float())
+        mb = DEFAULT_MAX_MB
+    if not math.isfinite(mb):            # NaN or an infinity (json reads both): no size at all, no start
         mb = DEFAULT_MAX_MB
     return int(min(max(mb, 0.0), 1000.0) * 1024 * 1024)
 
@@ -68,9 +70,19 @@ def _megabytes(value: object) -> int:
 def _count(value: object) -> int:
     try:
         kept = int(value) if isinstance(value, (int, float, str)) else DEFAULT_BACKUPS
-    except ValueError:
+    except (ValueError, OverflowError):      # (an infinite float is an OverflowError to int())
         kept = DEFAULT_BACKUPS
     return min(max(kept, 1), 50)
+
+
+def shown_megabytes(value: object) -> int:
+    """The size setting as the Settings window shows it (whole megabytes): what configure() would use."""
+    return _megabytes(value) // (1024 * 1024)
+
+
+def shown_backups(value: object) -> int:
+    """The number of old files as the Settings window shows it: what configure() would use."""
+    return _count(value)
 
 
 def _enabled(level: str) -> bool:
@@ -124,11 +136,13 @@ def _append(what: str, path: str, text: str, fallback: str = "") -> OSError | No
     try:
         with _lock:
             _make_room(path)
+            # a lone surrogate half (a broken name, a bad file name) is written as \ud800, not refused:
+            # the line - and above all a crash trace - must not be lost to its own odd character
             try:
-                output = open(path, "a", encoding="utf-8")
+                output = open(path, "a", encoding="utf-8", errors="backslashreplace")
             except FileNotFoundError:
                 os.makedirs(os.path.dirname(path), exist_ok=True)
-                output = open(path, "a", encoding="utf-8")
+                output = open(path, "a", encoding="utf-8", errors="backslashreplace")
             with output:
                 output.write(text)
         return None
@@ -155,7 +169,8 @@ def character_path(server: str, character_id: object, name: str, character_class
         cls = character_class.lower()
     else:
         return None
-    filename = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", name).strip(" .")[:100].rstrip(" .") or "_"
+    # (a lone surrogate half, from a broken name, makes a file name no zip or encoder can write down)
+    filename = re.sub(r'[<>:"/\\|?*\x00-\x1f\ud800-\udfff]', "_", name).strip(" .")[:100].rstrip(" .") or "_"
     if os.path.isreserved(filename):
         filename = "_" + filename
     return os.path.join(paths.LOGS, "chars", server, cls, sid, filename + ".log")
@@ -191,17 +206,31 @@ def _record(text: str, level: str, exc: BaseException | None = None) -> str:
     return line
 
 
-def character(path: str, text: str, level: str = "INFO") -> None:
-    """Write to the immutable destination captured by the character's session."""
-    if _enabled(level):
-        _append("character log", path, _record(text, level))
+def character(path: str, text: str, level: str = "INFO", who: str = "") -> OSError | None:
+    """Write to the immutable destination captured by the character's session.
+
+    A file that can't be written (locked, a path too long for Windows) must not lose the line: it
+    goes to today's log instead, with the character's name in front, as it did before there were
+    character logs. Returns the OSError of the character's file, or None."""
+    if not _enabled(level):
+        return None
+    failure = _append("character log", path, _record(text, level))
+    if failure is not None:
+        write("%s  %s%s" % (time.strftime("%H:%M:%S"), who + ": " if who else "", text), level)
+    return failure
 
 
 def field(record: dict[str, object]) -> None:
     """One farming record (a fight from the pick on, or a search walk) as a JSON line in
     logs/field-<day>.jsonl: where we stood and how far we walked, for nightwatch.py's report."""
     if _enabled("INFO"):
-        line = json.dumps({"at": time.strftime("%Y-%m-%d %H:%M:%S"), **record}, separators=(",", ":"))
+        try:
+            # jsonio: a NaN is written as null (JSON), and a value json can't write (a set, say) as its
+            # text - a field note is best-effort and must never raise into the fight that writes it
+            line = jsonio.dumps({"at": time.strftime("%Y-%m-%d %H:%M:%S"), **record}, default=str)
+        except Exception as e:      # (too deep, a text() that raises...: whatever it is, not into the fight)
+            _complain("field log", e)
+            return
         _append("field log", os.path.join(paths.LOGS, "field-%s.jsonl" % time.strftime("%Y-%m-%d")), line + "\n")
 
 
@@ -213,10 +242,14 @@ def thread(what: str) -> None:
 
 
 def crash(title: str, who: str = "", *, destination: str | None = None) -> None:
-    """Log the current traceback to its character file or errors.log."""
+    """Log the current traceback to its character file, or to errors.log when there is none or the
+    character's file can't be written (the app has no console: a trace nowhere else would be lost)."""
     tb = traceback.format_exc()          # captured before any file work: a failed open loses nothing
     text = _record("%s (%s)" % (title, who), "ERROR") + tb
-    _append("error log", destination or os.path.join(paths.LOGS, "errors.log"), text, fallback=text)
+    errors = os.path.join(paths.LOGS, "errors.log")
+    if destination and destination != errors and _append("error log", destination, text) is None:
+        return
+    _append("error log", errors, text, fallback=text)
 
 
 def dialog(text: str) -> OSError | None:

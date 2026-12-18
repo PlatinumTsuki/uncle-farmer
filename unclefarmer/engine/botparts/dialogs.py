@@ -10,7 +10,7 @@ import math
 import time
 from typing import Any
 
-from ... import applog, atlas, jsonio as json, knowledge, travel
+from ... import applog, atlas, jsonio as json, knowledge, settings, travel
 from ...atlaslib import MapModel
 from ...i18n import _
 from .. import menus, npccheck, team
@@ -19,10 +19,12 @@ from ...link import GameLink
 from .parts import as_bot, Parts
 
 
+CLOSE_PRESSES = 6     # presses of the close key close_dialogs gives an open window
 MENU_WAIT = 1.0       # seconds a menu is given before a choice, with the profile's menu_keys_retry
 MENU_RESPONSE_WAIT = 3.0
 MENU_CURSOR_WAIT = 0.75
 MENU_STATE_POLL = 0.025
+MENU_REREADS = 2      # times choose reads a menu again after the agent said it changed since the reading
 
 
 def in_npc_talking_range(me: dict[str, Any], npc: dict[str, Any], model: MapModel) -> bool:
@@ -66,7 +68,9 @@ class DialogsMixin(Parts):
         rows: list[list[dict[str, Any] | None]] = top.get("rows", [])
         texts = [t for row in rows for e in row if e for t in self.entry_texts(e)[:1]]
         inv = team.invite_in(texts)
-        if inv and self.trusted.has(inv[0], link=self.a):
+        # (the Private messages window's box "Accept their team invites": with it unticked a trusted
+        # player's invite is closed like any other window)
+        if inv and settings.load_app().get("pm_accept_invites", True) and self.trusted.has(inv[0], link=self.a):
             self.note_dialog(d, "team invite from a trusted player")
             if team.accept_invite(as_bot(self)):
                 self.log(_("joined {who}'s team ({team}): {who} is trusted", who=inv[0], team=inv[1]), speak=True)
@@ -159,12 +163,19 @@ class DialogsMixin(Parts):
                 return dialog
             self.sleep(min(MENU_STATE_POLL, remaining))
 
-    def close_dialogs(self) -> None:
-        for _i in range(6):
+    def close_dialogs(self) -> bool:
+        """Escape until no dialog is open: six presses at most. False (and a line in the log) when
+        one is still there - the respawn menu, which Escape doesn't close, or a window that comes
+        back. Callers that went on regardless can ask."""
+        for _i in range(CLOSE_PRESSES):
             if self.dialog()["open"] == 0:
-                return
+                return True
             self.key(self.p.get("esc_key", "esc"))
             self.sleep(0.3)
+        if self.dialog()["open"] == 0:
+            return True
+        self.log(_("a window stayed open after {n} presses of the close key", n=CLOSE_PRESSES))
+        return False
 
     def find_in_row(self, top: dict[str, Any] | None, row: str, pattern: str) -> tuple[int, int] | None:
         """The entry matching pattern in the row whose first entry matches row (a member list: one
@@ -186,11 +197,15 @@ class DialogsMixin(Parts):
 
     def choose(self, pattern: str, row: str | None = None, keys: bool = False) -> dict[str, Any] | None:
         """Pick the entry matching pattern in the open dialog, then Enter. row: only in the row
-        whose first entry matches it (find_in_row). Returns the entry, or None (dialog closed
-        again) if nothing matches.
+        whose first entry matches it (find_in_row). Returns the entry, or None if nothing was
+        chosen - and then the reason is in the log (spoken when it is one the player can act on).
+        A menu that was ours and is still up is closed again; one that is not the menu read (a text
+        box, a replacement menu) is left alone.
 
-        The entry is found once, in one reading of the menu. With agent 55 it is chosen right
-        there (menus.choose_at: its row and column, checked against that reading); else the
+        The entry is found in one reading of the menu. With agent 55 it is chosen right there
+        (menus.choose_at: its row and column, checked against that reading); if the agent says
+        the menu changed since then, the menu is read again, a few times at most - when it is the
+        same step of the NPC's talk, not the next one (another step is another choice). Else the
         walking keys move the cursor to it - a row the shorter way round, as the game's rows wrap
         (menus.row_keys) - and Enter chooses it. keys: the keys way even with agent 55, for the
         second try of a choice whose result is checked (a chest that stays, a ride or a dungeon
@@ -202,12 +217,55 @@ class DialogsMixin(Parts):
         same instant."""
         if self.p.get("menu_keys_retry", False):
             self.sleep(MENU_WAIT)
+        reading = 0
+        while True:
+            reading += 1
+            seen = self._entry_in_menu(pattern, row)
+            if seen is None:
+                return None
+            d, top, where = seen
+            self.note_dialog(d, "choosing /%s/" % pattern if row is None else "choosing /%s/ in /%s/" % (pattern, row))
+            if pattern != team.ACCEPT and team.invite_in([t for r_ in top["rows"] for e_ in r_ if e_ for t in self.entry_texts(e_)]):
+                # a stranger's invitation came up over the menu: "yes" in it is not the "yes" the caller
+                # means (a confirmation of its own). Declined, as clear_popups does; the caller sees no entry.
+                self.log(_("a team invite came up over the menu - declined, nothing chosen"), speak=True)
+                self.close_dialogs()
+                return None
+            if where is None:
+                self.log(_("the menu has no entry like \"{want}\"", want=menus.readable(pattern)), speak=True)
+                self.close_dialogs()
+                return None
+            r, c = where
+            entry = top["rows"][r][c]
+            name = (entry.get("options") or [None])[0] or entry.get("text") or entry.get("raw")
+            depth = max(1, int(d.get("open") or 0))
+            if keys:
+                break
+            if menus.choose_at(as_bot(self), top, r, c):
+                self.log(_("choosing \"{entry}\"", entry=name))
+                after = self.wait_menu_change(top, depth=depth, accept_input=True)
+                self._note_unmoved(top, after, name)
+                return entry
+            now: dict[str, Any] = self.dialog().get("top") or {}
+            if not (now and menus.has_entries(now) and not menus.same_menu(top, now)
+                    and menus.same_step(top, now)) or reading > MENU_REREADS:
+                break         # the agent can't choose directly, the menu keeps changing, or it is another step: the keys
+            # the menu was sent again between the reading and the choice: nothing was chosen, read it again
+        return self._choose_with_keys(top, r, c, depth, name, entry)
+
+    def _entry_in_menu(self, pattern: str, row: str | None) -> tuple[dict[str, Any], dict[str, Any], tuple[int, int] | None] | None:
+        """The open dialog, its top menu and where the entry is in it (None for "not in it"), waiting
+        up to MENU_RESPONSE_WAIT for it to fill: a menu opened a moment ago may still be empty or
+        partly there. None when there is nothing to choose in: a text box is open, no menu is open, or
+        another menu took the place of the one being waited on."""
         input_state = self.a.json("input")
         if input_state.get("ok") and input_state.get("open"):
+            self.log(_("a text box is open, so nothing can be chosen in the menu"), speak=True)
             return None
         d = self.dialog()
         top = d.get("top")
         if not top:
+            self.log(_("no menu is open, nothing to choose"))
             return None
         instance = top.get("instance")
         end = self.clock.time() + MENU_RESPONSE_WAIT
@@ -215,39 +273,53 @@ class DialogsMixin(Parts):
             where = self.find_entry(top, pattern) if row is None else self.find_in_row(top, row, pattern)
             remaining = end - self.clock.time()
             if where is not None or instance is None or remaining <= 0:
-                break
+                return d, top, where
             self.sleep(min(MENU_STATE_POLL, remaining))
+            before = top
             d = self.dialog()
             top = d.get("top")
-            if not top or top.get("instance") != instance:
+            if not top:
+                self.log(_("the menu closed while waiting for \"{want}\" - nothing chosen", want=menus.readable(pattern)), speak=True)
                 return None
-        self.note_dialog(d, "choosing /%s/" % pattern if row is None else "choosing /%s/ in /%s/" % (pattern, row))
-        if where is None:
-            self.log(_("the menu has no entry like \"{want}\"", want=pattern), speak=True)
-            self.close_dialogs()
-            return None
-        r, c = where
-        entry = top["rows"][r][c]
-        name = (entry.get("options") or [None])[0] or entry.get("text") or entry.get("raw")
-        depth = max(1, int(d.get("open") or 0))
-        if not keys and menus.choose_at(as_bot(self), top, r, c):
-            self.log(_("choosing \"{entry}\"", entry=name))
-            after = self.wait_menu_change(top, depth=depth, accept_input=True)
-            self._note_unmoved(top, after, name)
-            return entry
+            if top.get("instance") != instance:
+                if menus.has_entries(before):
+                    self.log(_("the menu changed while waiting for \"{want}\" - nothing chosen", want=menus.readable(pattern)),
+                             speak=True)
+                    return None
+                instance = top.get("instance")      # a menu that was still empty, replaced by the real one
+
+    def _choose_with_keys(self, top: dict[str, Any], r: int, c: int, depth: int, name: Any,
+                          entry: dict[str, Any]) -> dict[str, Any] | None:
+        """Move the cursor to row r, column c of the menu read as `top` and press Enter - when it is
+        still that menu, with the cursor on that entry. Else nothing is chosen, and it is said."""
         if self._move_to(top, r, c) is None:
             self.log(_("couldn't move to the menu entry"), speak=True)
+            self._close_if_ours(top, depth)
             return None
         input_state = self.a.json("input")
         current = self.dialog()
         ready: dict[str, Any] = current.get("top") or {}
-        if ((input_state.get("ok") and input_state.get("open")) or current.get("open") != depth
-                or not menus.same_menu(top, ready) or (ready.get("row"), ready.get("col")) != (r, c)):
+        box = bool(input_state.get("ok") and input_state.get("open"))
+        same = current.get("open") == depth and menus.same_menu(top, ready)
+        if box or not same or (ready.get("row"), ready.get("col")) != (r, c):
+            self.log(_("the menu changed while moving to \"{entry}\" - nothing chosen", entry=name), speak=True)
+            if same and not box:
+                self.close_dialogs()
             return None
         self.log(_("choosing \"{entry}\"", entry=name))
         self.key(self.p.get("enter_key", "enter"))
         self.wait_menu_change(top, depth=depth, accept_input=True)
         return entry
+
+    def _close_if_ours(self, top: dict[str, Any], depth: int) -> None:
+        """Close the menu a failed choice leaves up, when it is the one read as `top`: not a text box
+        over it, not another menu that came up meanwhile."""
+        box = self.a.json("input")
+        current = self.dialog()
+        if box.get("ok") and box.get("open"):
+            return
+        if current.get("open") == depth and menus.same_menu(top, current.get("top") or {}):
+            self.close_dialogs()
 
     def _note_unmoved(self, top: dict[str, Any], after: dict[str, Any], name: Any) -> None:
         """The game closes a menu the moment an entry is chosen. The same menu still up after a
@@ -304,7 +376,7 @@ class DialogsMixin(Parts):
             self.key(key)
             current = self._wait_menu_cursor(top, "row", before)
             if current is None:
-                return None
+                return None        # the menu closed on its own: no more presses, they would walk the character
             top = current
             moved = (top["row"] - before) % rows
             went = 1 if moved == 1 else -1 if moved == rows - 1 else 0
@@ -326,7 +398,7 @@ class DialogsMixin(Parts):
             self.key(key)
             current = self._wait_menu_cursor(top, "col", before)
             if current is None:
-                return None
+                return None        # as above
             top = current
             if abs(top["col"] - c) > abs(before - c) and flips == 0:
                 key, flips = (mk["right"] if key == mk["left"] else mk["left"]), 1
@@ -347,11 +419,14 @@ class DialogsMixin(Parts):
         hits.sort(key=lambda e: math.hypot(e["x"] - x0, e["y"] - y0))
         return hits[0] if hits else None
 
-    def look_for_npc(self, name: str) -> dict[str, Any] | None:
+    def look_for_npc(self, name: str, at: tuple[float, float] | None = None,
+                     within: float | None = None) -> dict[str, Any] | None:
         """The NPC isn't in sight and its place isn't in the transport table: the game only shows
         what is within about 30 tiles, so arriving at a town's far edge it can be out of view. Walk
         to where the game data puts an NPC of that name on this map, then to the town square, then
-        across the whole town, stopping as soon as it comes into view."""
+        across the whole town, stopping as soon as it comes into view. With `at` and `within` only
+        the NPC of that name within `within` of `at` counts: two share a name, and the other one
+        is not the one that was asked for."""
         mid = self.map_id()
         want = name.strip().lower()
         npcs: list[dict[str, Any]] = knowledge.data().get("npcs", [])
@@ -379,7 +454,7 @@ class DialogsMixin(Parts):
         self.log(_("{npc} isn't in sight - looking for it", npc=name))
         m = atlas.model(mid)
         def seen(_me: Any) -> bool:
-            return self.find_npc(name) is not None
+            return self.find_npc(name, at, within) is not None
         for spot in spots:
             me = self.me()
             here = (int(me["x"]), int(me["y"]))
@@ -390,7 +465,7 @@ class DialogsMixin(Parts):
             self.walk_to(cell, near=seen)
             if self.map_id() != mid:
                 return None
-            npc = self.find_npc(name)
+            npc = self.find_npc(name, at, within)
             if npc is not None:
                 return npc
         return None
@@ -478,7 +553,7 @@ class DialogsMixin(Parts):
             self.walk_to((spot[0], spot[1]), near=in_view)
             npc = self.find_npc(name, at, within)
         if npc is None:
-            npc = self.look_for_npc(name)
+            npc = self.look_for_npc(name, at, within)
         if npc is None:
             self.log(_("can't find {npc} here", npc=name), speak=True)
             return None

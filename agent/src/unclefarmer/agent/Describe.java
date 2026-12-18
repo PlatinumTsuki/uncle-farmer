@@ -120,8 +120,8 @@ final class Describe {
     private static String simple(Object o) {
         if (o instanceof String) {
             String s = (String) o;
-            return '"' + s.replace("\\", "\\\\").replace("\n", "\n").replace("\r", "\r")
-                    .replace("\t", "\t").replace("\"", "\\\"") + '"';
+            return '"' + s.replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r")
+                    .replace("\t", "\\t").replace("\"", "\\\"") + '"';
         }
         return String.valueOf(o);
     }

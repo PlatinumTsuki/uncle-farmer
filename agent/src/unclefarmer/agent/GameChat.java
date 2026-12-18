@@ -246,7 +246,7 @@ final class GameChat {
         }
         if (!in) return "error: not in that room";
         if (PrivateChat.sender() == null) return "error: the game's chat sender wasn't found";
-        ChatQueue.add(channel, target, text);
+        if (ChatQueue.add(channel, target, text) < 0) return ChatQueue.FULL;
         return "sent";
     }
 
@@ -270,7 +270,7 @@ final class GameChat {
             }
         }
         if (PrivateChat.sender() == null) return "error: the game's chat sender wasn't found";
-        ChatQueue.add(channel, target, text);     // in turn with every other line, as the game allows
+        if (ChatQueue.add(channel, target, text) < 0) return ChatQueue.FULL;     // in turn with every other line, as the game allows
         return "sent";
     }
 

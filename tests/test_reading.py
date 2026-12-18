@@ -225,10 +225,10 @@ def test_check_daily_stop_fires_once(clock: Clock) -> None:
     b.daily_reset = "04:00"
     with pytest.raises(Stopped) as e:
         b.check()
-    assert e.value.final is False
+    assert e.value.final is True                 # no task may pass over it and go on
     assert "the day's farming is over" in str(e.value)
     assert "04:00" in str(e.value)
-    assert b.daily_done is True
+    assert b.daily_done is True and b.day_pending is True
     assert b.check() is None                    # once, then the ending runs
 
 
@@ -729,14 +729,23 @@ def test_settled_map_waits_when_the_map_changes_during_the_reads(clock: Clock) -
     assert b.sleeps == [0.3]
 
 
-def test_settled_map_times_out_and_reads_the_plain_way(clock: Clock) -> None:
+def test_settled_map_never_hands_on_map_zero(clock: Clock) -> None:
     b = Read()
     ticking(b, clock)
     b.link.answers["mem map"] = {"id": 0}
     b.link.answers["mem self"] = {"id": 1}
-    assert b.settled_map(seconds=1.0) == 0
-    assert b.last_me == {"id": 1}
+    with pytest.raises(Stopped, match="map 0") as e:
+        b.settled_map(seconds=1.0)
+    assert e.value.final
     assert b.sleeps == [0.3, 0.3, 0.3, 0.3]
+
+
+def test_settled_map_that_comes_right_at_the_last_read_hands_it_on(clock: Clock) -> None:
+    b = Read()
+    ticking(b, clock)
+    b.link.answers["mem map"] = Seq({"id": 0}, {"id": 0}, {"id": 0}, {"id": 0}, {"id": 5121})
+    b.link.answers["mem self"] = {"id": 1}
+    assert b.settled_map(seconds=1.0) == 5121
 
 
 # ==================================================================== minutes
@@ -889,8 +898,7 @@ def test_timing_report_with_no_kills(clock: Clock) -> None:
     b.timing = {"_since": clock.now - 3600, "_kills": 5}
     b.kills = 5
     b.timing_report()
-    assert "0 kills" in b.lines[0]
-    assert "3600.0 s a kill" in b.lines[0]
+    assert b.lines == ["last 60 min: no kills - other 100%"]      # no time-per-kill that doesn't exist
 
 
 # ==================================================================== ui
@@ -942,3 +950,22 @@ def test_snap_works_for_a_bot_with_no_monster_notes(clock: Clock) -> None:
         b.link.answers["mem"] = {"ok": True, "self": {"id": 1}, "map": {"id": mid}, "entities": []}
         b.snap()
     assert b.notes_map == 1141
+
+
+# ==================================================================== a pause that did not know where we stood
+def test_a_pause_that_began_unread_plans_the_walk_again_from_where_we_are() -> None:
+    b = Read()
+    b.link.answers["mem"] = {"ok": True, "self": {"x": 4.0, "y": 5.0}, "map": {"id": 5121}}
+    assert b._moved_since(None) is True
+
+
+def test_a_pause_that_ends_unread_plans_the_walk_again_too() -> None:
+    b = Read()
+    b.link.answers["mem"] = {"ok": False, "error": "busy: the game kept changing"}
+    assert b._moved_since((5121, 4.0, 5.0)) is True
+
+
+def test_a_pause_that_did_not_move_us_leaves_the_walk_alone() -> None:
+    b = Read()
+    b.link.answers["mem"] = {"ok": True, "self": {"x": 4.0, "y": 5.0}, "map": {"id": 5121}}
+    assert b._moved_since((5121, 4.0, 5.0)) is False

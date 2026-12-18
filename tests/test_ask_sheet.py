@@ -24,8 +24,9 @@ class SheetAsker(H):
         super().__init__(profile)
         self.closed = 0
 
-    def close_dialogs(self) -> None:
+    def close_dialogs(self) -> bool:
         self.closed += 1                      # the key opens a window, which the old way closes
+        return True
 
 
 def sheet_asker(profile: dict[str, Any] | None=None, replies: list[str] | None=None,

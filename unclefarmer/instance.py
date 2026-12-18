@@ -59,41 +59,88 @@ def mark_window(hwnd: int, mark: str = MARK) -> bool:
     return bool(user32.SetPropW(hwnd, mark, 1))
 
 
+def _own_image() -> str:
+    """The file name (lower case) of the program this process runs."""
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.GetModuleFileNameW.argtypes = (ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_uint32)
+    buf = ctypes.create_unicode_buffer(1024)
+    kernel32.GetModuleFileNameW(None, buf, 1024)
+    return buf.value.rsplit("\\", 1)[-1].lower()
+
+
+def _image_of(hwnd: int) -> str:
+    """The file name (lower case) of the program that owns the window; "" when Windows won't say."""
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    user32.GetWindowThreadProcessId.argtypes = (ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32))
+    kernel32.OpenProcess.argtypes = (ctypes.c_uint32, ctypes.c_bool, ctypes.c_uint32)
+    kernel32.OpenProcess.restype = ctypes.c_void_p
+    kernel32.QueryFullProcessImageNameW.argtypes = (ctypes.c_void_p, ctypes.c_uint32, ctypes.c_wchar_p,
+                                                    ctypes.POINTER(ctypes.c_uint32))
+    kernel32.CloseHandle.argtypes = (ctypes.c_void_p,)
+    pid = ctypes.c_uint32()
+    user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    handle = kernel32.OpenProcess(0x1000, False, pid.value)       # PROCESS_QUERY_LIMITED_INFORMATION
+    if not handle:
+        return ""
+    try:
+        buf = ctypes.create_unicode_buffer(1024)
+        size = ctypes.c_uint32(1024)
+        if not kernel32.QueryFullProcessImageNameW(handle, 0, buf, ctypes.byref(size)):
+            return ""
+        return buf.value.rsplit("\\", 1)[-1].lower()
+    finally:
+        kernel32.CloseHandle(handle)
+
+
 def find_existing(mark: str = MARK, title: str = TITLE) -> int | None:
     """The handle of the running copy's main window: the one with the mark, else (a copy from
-    before the mark) the one with the English title. None when Windows has neither."""
+    before the mark) a window with the English title that belongs to this same program - a folder
+    of the Explorer called "Uncle Farmer" has that title too. None when Windows has neither."""
     if sys.platform != "win32":
         return None
     user32 = ctypes.WinDLL("user32", use_last_error=True)
     user32.GetPropW.argtypes = (ctypes.c_void_p, ctypes.c_wchar_p)
     user32.GetPropW.restype = ctypes.c_void_p
-    user32.FindWindowW.argtypes = (ctypes.c_wchar_p, ctypes.c_wchar_p)
-    user32.FindWindowW.restype = ctypes.c_void_p
+    user32.GetWindowTextW.argtypes = (ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_int)
     found: list[int] = []
+    titled: list[int] = []
 
     def each(hwnd: int | None, _param: int | None) -> int:
-        if hwnd and user32.GetPropW(hwnd, mark):
+        if not hwnd:
+            return 1
+        if user32.GetPropW(hwnd, mark):
             found.append(hwnd)
             return 0                     # found: stop
+        text = ctypes.create_unicode_buffer(256)
+        user32.GetWindowTextW(hwnd, text, 256)
+        if text.value == title:
+            titled.append(hwnd)
         return 1
     enum_proc = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)    # WNDENUMPROC
     user32.EnumWindows.argtypes = (enum_proc, ctypes.c_void_p)
     user32.EnumWindows(enum_proc(each), None)
     if found:
         return found[0]
-    return user32.FindWindowW(None, title) or None
+    ours = _own_image()
+    return next((hwnd for hwnd in titled if _image_of(hwnd) == ours), None)
 
 
 def focus_existing(mark: str = MARK, title: str = TITLE) -> bool:
-    """Bring the already running window to the front, if Windows can find it."""
+    """Bring the already running window to the front. False only when there is none to find (the
+    caller then has to say so: nothing visible happens otherwise). A window that was found is
+    restored, and when Windows won't give it the focus (it often refuses one to a copy started by a
+    shortcut or a task) its taskbar button flashes instead: it is there, and the player is shown it."""
     hwnd = find_existing(mark, title)
     if hwnd is None:
         return False
     user32 = ctypes.WinDLL("user32", use_last_error=True)
     user32.ShowWindow.argtypes = (ctypes.c_void_p, ctypes.c_int)
     user32.SetForegroundWindow.argtypes = (ctypes.c_void_p,)
+    user32.FlashWindow.argtypes = (ctypes.c_void_p, ctypes.c_bool)
     user32.ShowWindow(hwnd, 9)           # SW_RESTORE
-    user32.SetForegroundWindow(hwnd)
+    if not user32.SetForegroundWindow(hwnd):
+        user32.FlashWindow(hwnd, True)
     return True
 
 

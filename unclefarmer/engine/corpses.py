@@ -69,6 +69,7 @@ LOOK = 0.25               # seconds between looks while waiting
 MISSES = 4                # casts in a row the game never answered: say so and rest
 REST = 300.0              # seconds before trying again after that, or after the agent couldn't
 VITALITY_RETRY = 5.0     # seconds before trying again when a fresh sheet couldn't be read
+VITALITY_TRIES = 3        # fresh sheets in a row that never came: say so and rest REST seconds
 OTHERS_MOST = 8           # other players' corpses tried after each kill of ours (corpse_all)
 OTHERS_REACH = 10.0       # tiles (straight) to another's corpse we go for: a monster's corpse is gone in a
                           # few seconds (a player, 2026-11-29), and a long walk would carry us off our spot
@@ -86,6 +87,7 @@ class Harvest:
     rest_until: float = 0.0
     harvested: int = 0
     told: bool = False            # the run's first line (skill, Vitality) was said
+    unread: int = 0               # low cached Vitality confirmations in a row that no fresh sheet answered
     refusals: dict[str, int] = field(default_factory=lambda: {})   # why the agent sent nothing -> times
     walked: int = 0               # corpses we walked up to
     far: dict[int, float] = field(default_factory=lambda: {})    # corpse id -> its kill, left as too far
@@ -265,13 +267,16 @@ def _ready(b: Bot, st: Harvest, now: float) -> bool:
         # A cached low value can be from before reset. Wait before turning harvesting off.
         v = gathering.vitality(b, force=True, max_age=0)
         if v is None:
-            st.rest_until = b.clock.time() + VITALITY_RETRY
+            _unread(b, st)
             return False
+        st.unread = 0
         if v <= keep:
             _over(b, st, _("Vitality is down to {n}", n=v) if keep else _("Vitality is used up for today"))
             return False
         if b.attackers() or b.pet_attackers():
             return False
+    else:
+        st.unread = 0
     if not st.told:
         st.told = True
         n = v if v is not None else _("unknown")
@@ -281,6 +286,19 @@ def _ready(b: Bot, st: Harvest, now: float) -> bool:
         else:
             b.log(_("{skill} on our kills while Vitality lasts ({n} now)", skill=_(st.skill), n=n))
     return True
+
+
+def _unread(b: Bot, st: Harvest) -> None:
+    """A fresh sheet to confirm a low Vitality didn't come: try again soon, and after VITALITY_TRIES in a row
+    say so and rest (harvesting stays on: the game itself says when Vitality is gone)."""
+    st.unread += 1
+    if st.unread < VITALITY_TRIES:
+        st.rest_until = b.clock.time() + VITALITY_RETRY
+        return
+    st.unread = 0
+    st.rest_until = b.clock.time() + REST
+    b.log(_("couldn't read a fresh Vitality to confirm it is low - corpse harvesting tries again in 5 minutes"),
+          speak=True)
 
 
 def _over(b: Bot, st: Harvest, why: str) -> None:

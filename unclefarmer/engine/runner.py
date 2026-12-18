@@ -9,11 +9,12 @@ share the day's log file; applog serialises the writes.
 
 from __future__ import annotations
 
+import copy
 import datetime as dt
 import threading
 import time
 from collections.abc import Callable
-from typing import Any
+from typing import Any, cast
 
 from .. import applog, atlas, daily, gameinstall, phrases, scan, settings, stats, trust
 from ..clock import CLOCK, Clock, clock_for
@@ -49,10 +50,11 @@ def _write_log(line: str) -> None:
     applog.write(line)
 
 
-def _write_crash(title: str, character: str | None) -> None:
-    """The whole traceback of an unexpected error to logs/errors.log: one line in the window says
-    what happened, this says where, so a crash on someone else's PC can be fixed from their logs."""
-    applog.crash(title, character or "")
+def _write_crash(title: str, character: str | None, destination: str | None = None) -> None:
+    """The whole traceback of an unexpected error to the character's own log (destination) or, with
+    none or when it can't be written, to logs/errors.log: one line in the window says what happened,
+    this says where, so a crash on someone else's PC can be fixed from their logs."""
+    applog.crash(title, character or "", destination=destination)
 
 
 class Run(threading.Thread):
@@ -60,7 +62,7 @@ class Run(threading.Thread):
     locate: Callable[[str], Where | None] | None
     last_seen: Callable[[str], Sighting | None] | None
     tell: Callable[[str], None] | None
-    kind: str
+    kind: str = ""          # plan, script, errand, tool or trigger; "" until the window says
     follows: str | None
 
     def __init__(self, text: str, title: str, pid: int, on_log: Callable[[str, bool, "Run"], None],
@@ -74,6 +76,7 @@ class Run(threading.Thread):
         self.stop_event = threading.Event()
         self.log_path: str | None = None   # bound to the identity read at the start of this run
         self.character: str | None = None   # known once connected; names the run in the log
+        self.expected_profile: str | None = None  # explicitly targeted job, checked again on the worker
         self.profile: str | None = None     # the character's own settings key, not merely its display name
         self.tally: stats.Tally | None = None   # what this run earns, readable while it runs
         self.bot: Bot | None = None         # the Bot once running (private message commands reach it here)
@@ -91,11 +94,13 @@ class Run(threading.Thread):
         self.clock = clock
         self.started = self.clock.time()
         self.walk = walk
+        self.why = ""                 # why the run ended, as the end will tell it (set as the run closes)
         self.done_called = False      # on_done() has run: it runs once, however the end went
         self.end_failures: list[tuple[str, Exception]] = []   # what failed on the way out (the end goes on regardless)
         # Where this plan or script is (engine/resume.py): kept when the run doesn't end - the game
         # lost or Uncle Farmer closed under it - so the next start can carry on from there.
         self.resume_row: dict[str, Any] | None = None   # set by the window: carry on from this place
+        self.before_places: dict[str, Any] = {}   # the Before farming list's steps, for a run opened again
         self.game_lost = False       # the game closed, froze or lost our character for good
         self.lost_connection = False  # ... through its connection to the server (GameLost connection)
         self.login_refused = 0        # ... the server's reason when no login is to be tried (GameLost refused)
@@ -110,6 +115,10 @@ class Run(threading.Thread):
         self.in_transfer = False         # a half of Tools, Arnebia transfer (no after-stop action of its own)
         self.transfer_job: object = None  # ... and which transfer's (gui/mainparts/transfer.py)
         self.drop_spare: float | None = None   # ... its drop time left past the kept time, at its end
+        self.safety_stop = False         # it ended on trouble, not on its plan's own end (deaths, potions, gear, HP...)
+        self.stage = ""                  # "after" once the After farming list is under way (kept with the run's place)
+        self.after_done: list[str] = []  # the After farming steps that are over, in order (kept with the place)
+        self.carried_in_after = False    # carried on from inside the After list: no farming, only what is left of it
         # how the run ended, for a character chain: "" (as the flags say), "done" (its drop time or level
         # rule kept it from farming: nothing more today), "day_over" (the daily stop), "called_away"
         # (come, home), "player" (another character came in, or the game went while paused)
@@ -129,6 +138,7 @@ class Run(threading.Thread):
         standing there. Fight back and drink until nothing attacks, then end somewhere safe as a
         finished run does (finish=False: stay where we are, e.g. beside the player who called us).
         Pressing Stop (or losing the game) ends this at once."""
+        self._farming_over(bot)     # the daily stop must not cut the way to safety short
         for _round in range(2):
             try:
                 bot.defend()
@@ -171,7 +181,7 @@ class Run(threading.Thread):
     def log(self, message: str, speak: bool=False) -> None:
         line = "%s  %s" % (time.strftime("%H:%M:%S"), message)
         if self.log_path is not None:
-            applog.character(self.log_path, message)
+            applog.character(self.log_path, message, who=self.character or "")
         else:
             _write_log("%s  %s: %s" % (line[:8], self.character, message) if self.character else line)
         self.on_log(line, speak, self)
@@ -202,6 +212,7 @@ class Run(threading.Thread):
             self.end_kind = "player"         # the player's own character came in: the game is theirs
             self.log(reason, speak=True)
         except Stopped as e:
+            self.safety_stop = not getattr(e, "plan_rule", False)
             self.end_kind = str(getattr(e, "chain_end", "") or "")
             held = bool(getattr(self.bot, "held_inside", False))     # waiting in a dungeon (dungeonhold)
             if not self.end_kind and (getattr(e, "stay", False) or getattr(e, "asked", False) or held):
@@ -220,40 +231,59 @@ class Run(threading.Thread):
             self.failed = True
             self.game_lost = True
             reason = _("lost the connection to the game: {err}", err=e)
+            if e.filename is not None:
+                # a file error (a save refused, a file unreadable), not a socket one: still taken for a
+                # lost game, but its traceback is kept so that how often that happens can be told
+                _write_crash(self.title, self.character, self.log_path)
         except Exception as e:   # never let the thread die silently
             self.failed = True
             reason = self._crashed(e)
         finally:
-            self._paused_game_lost()
+            self.why = reason
             try:
-                try:
-                    self._after_farming()
-                    self._talents_back()     # (not after a failed After step: that one is what counts)
-                finally:
-                    self._medals_back()      # (wherever, at no cost: even after one - best effort)
-            except triggers.TriggerFailed as e:
-                # an After step that had to work didn't: said and recorded, but farming did end by
-                # itself, so the after-stop action (close the game, shut the PC down) still runs
-                reason = str(e)
-                self.failed = True
-                self.log(reason, speak=True)
-            except (Stopped, AgentError, OSError, ValueError) as e:
-                reason = str(e)
-                self.failed = not self.stop_event.is_set()
-                self.ended_by_itself = False
-            except Exception as e:
-                reason = self._crashed(e)
-                self.failed = True
-                self.ended_by_itself = False
-            self.drop_spare = self._drop_spare()
-            self._end(app, reason)
+                self._closing()
+            finally:
+                self._end(app, self.why)      # (whatever failed above: the window must hear of the end)
+
+    def _closing(self) -> None:
+        """What a run does once it is over, before its end is settled (_end): the game lost while
+        paused, farming over, the After farming list, the talents and medals put back. The
+        reason the run ended with is self.why, which an After step that failed replaces."""
+        self._paused_game_lost()
+        if self.bot is not None:
+            self._farming_over(self.bot)
+        try:
+            try:
+                self._after_farming()
+                self._talents_back()     # (not after a failed After step: that one is what counts)
+            finally:
+                self._medals_back()      # (wherever, at no cost: even after one - best effort)
+        except triggers.TriggerFailed as e:
+            # an After step that had to work didn't: said and recorded, but farming did end by
+            # itself, so the after-stop action (close the game, shut the PC down) still runs
+            self.why = str(e)
+            self.failed = True
+            self.log(self.why, speak=True)
+        except (Stopped, AgentError, OSError, ValueError) as e:
+            self.why = str(e)
+            self.failed = not self.stop_event.is_set()
+            self.ended_by_itself = False
+        except Exception as e:
+            self.why = self._crashed(e)
+            self.failed = True
+            self.ended_by_itself = False
+        self.drop_spare = self._drop_spare()
 
     def _drop_spare(self) -> float | None:
         """A character chain's row that ended by itself: the drop time it left past the time kept
-        (seconds), so a plan that ended early is done again later; None when not known or not asked."""
+        (seconds), so a plan that ended early (its own stop_when rule, or its end) is done again later;
+        None when not known, not asked, or when the run was stopped for safety: the character that died
+        too often or ran out of potions isn't sent back to the same place."""
         bot = self.bot
         if not getattr(self, "in_chain", False) or bot is None or not self.ended_by_itself or not self.farmed():
             return None
+        if self.safety_stop:
+            return None                 # stopped for safety (deaths, potions, gear...): not "its plan ended early"
         paused = getattr(bot, "paused", None)
         if self.game_lost or (paused is not None and paused.is_set()):
             return None                 # (a read now would wait out the pause, or a whole reconnect)
@@ -282,6 +312,8 @@ class Run(threading.Thread):
         # farms (farming_window)
         day_end, blocked = daily.plan(app) if not self.walk and self._farms_in_public() else (None, None)
         character: str
+        if blocked and self._carrying_on_after_list():     # (what is left of the After list farms nothing here)
+            blocked = None
         if blocked:
             over = Stopped(_("the day's farming is over - the drop time resets at {reset}; start again "
                              "after that", reset=blocked))
@@ -294,6 +326,8 @@ class Run(threading.Thread):
             raise Stopped(_("the game is running an older Uncle Farmer agent - restart Mist World so it loads "
                             "the new one"))
         snap = link.json("mem state" if agent >= AGENT_STATE else "mem")
+        if not snap.get("ok") and self.expected_profile and self.kind == "errand":
+            raise WrongCharacter(_("The character signed out before the job started."))
         if not snap.get("ok") and self.profile:
             try:
                 self._login_saved_character(link, agent)
@@ -308,9 +342,12 @@ class Run(threading.Thread):
         character = self.character = snap["self"]["name"]
         server = server_name(link) if agent >= AGENT_SERVER else ""
         entity_id = snap["self"].get("id")
+        observed = settings.live_profile(character, entity_id, server)
+        if self.expected_profile and not settings.is_profile_of(observed, self.expected_profile):
+            raise WrongCharacter(_("The logged-in character changed before the job started."))
+        # (after that check: no log file is made for a character the job was not meant for)
         self.log_path = applog.character_path(server, entity_id, character, snap["self"].get("class"))
         applog.ensure_character(self.log_path)
-        observed = settings.live_profile(character, entity_id, server)
         if not server and agent >= AGENT_SERVER:
             self._note_unknown_server(link, observed)
         if self._keyboard_errand() and self.profile and not settings.is_profile_of(observed, self.profile):
@@ -343,6 +380,13 @@ class Run(threading.Thread):
         except (ScriptError, ValueError):
             return True
         return triggers.farms_public(main + on_stop, subs)
+
+    def _checks_only(self) -> bool:
+        """Is this run nothing but "Check only" lines? A script that can't be read isn't."""
+        try:
+            return triggers.only_checks(*parse(self.text))
+        except (ScriptError, ValueError):
+            return False
 
     def _login_saved_character(self, link: AgentLink, agent: int) -> None:
         """Use this plan's saved account, then wait for the requested character to be selected. A run
@@ -460,17 +504,36 @@ class Run(threading.Thread):
             settings.set_not_saved(profile, "points_key", "")     # an older agent can't read the T key's answer
         if agent < AGENT_SPEECH:
             settings.set_not_saved(profile, "vitals_key", "")     # an older agent can't read the own-HP key's answer
-        elif self.speech_mode_for(app, profile) in ("running", "always") and link.send("speech") == "on":
+        elif self.speech_mode_for(app, profile) in ("running", "always"):
+            self._mute_game(link)
+        return guard
+
+    def _mute_game(self, link: AgentLink) -> None:
+        """The game's own speech off for the run (kept for its end). "unknown" is a game whose sound isn't
+        loaded yet: said, not taken for a game that talks as it was."""
+        now = link.send("speech")
+        if now == "on":
             self.muted = link.send("speech off") == "off"
             if self.muted:
                 self.log(_("the game's own speech is off while the bot runs"))
-        return guard
+        elif now == "unknown":
+            self.log(_("the game's own speech can't be turned off yet: the game's sound isn't ready"))
 
     def speech_mode_for(self, app: dict[str, Any], profile: dict[str, Any]) -> str:
         """When this character's game is muted (its own choice, else the app's), kept for the run's
         end. "front": the main window follows the window in front, the run leaves the speech alone."""
         self.speech_mode = settings.game_speech_mode(app, profile)
         return self.speech_mode
+
+    def speech_mode_now(self) -> str:
+        """The mode the player has now, for the run's end: it may have changed since the start (Always
+        keeps the game muted, the others give the speech back). The start's when it can't be read."""
+        try:
+            profile = settings.load_profile(self.profile) if self.profile else None
+            return settings.game_speech_mode(settings.load_app(), profile)
+        except (OSError, ValueError) as e:
+            carry_on(e, "reading the game speech mode")
+            return self.speech_mode
 
     def _make_bot(self, link: AgentLink, profile: dict[str, Any], agent: int, guard: str | None,
                   day_end: dt.datetime | None, app: dict[str, Any]) -> Bot:
@@ -484,6 +547,7 @@ class Run(threading.Thread):
         bot.agent_sheet = agent >= AGENT_SHEET
         bot.agent_slots = agent >= AGENT_SLOTS and bot.p.get("skills_by_slot", True)
         bot.guarding = guard == "on"     # let go while paused: the player may play by hand then
+        bot.speech_front = self.speech_mode == "front"      # the window in front decides, a pause leaves speech alone
         if day_end:
             bot.daily_stop_at = day_end.timestamp()
             bot.daily_reset = daily.reset_clock()
@@ -493,12 +557,20 @@ class Run(threading.Thread):
         me_id = settings.profile_id(self.profile or "")
         bot.char_id = int(me_id) if me_id else None      # another character in this game ends the run
         bot.profile_key = self.profile   # the daily chores are kept per character, not per name
+        if self._checks_only():          # set here: a run that stops while setting up ends as a check too
+            bot.check_only, bot.end_place = True, ("check",)     # (an end_at line still has its say)
         name = self.profile or self.character or ""
 
         def save_profile(data: dict[str, Any]) -> None:
-            settings.save_profile(name, data)
+            try:
+                settings.save_profile(name, data)
+            except OSError as e:
+                # what the bot learns (its hearthstone square, a refused place) is a convenience: a save
+                # an antivirus or a full disk refuses must not end the run as a game lost (and restart the game)
+                applog.write("profile %r not saved: %r" % (name, e), "WARNING")
 
         bot.save_profile = save_profile
+        bot.before_places = self.before_places
         bot.trusted = trust.from_settings(app, settings.profile_server(self.profile or ""))   # entries naming another server don't count
         bot.locate = getattr(self, "locate", None)   # where another of our characters is (follow, come)
         bot.last_seen = getattr(self, "last_seen", None)   # where our games last saw a trusted player
@@ -588,6 +660,7 @@ class Run(threading.Thread):
         link.send("keysup")
         bot.held.clear()
         bot.guarding = self._arm(link, agent, bot.p, settings.load_app()) == "on"
+        bot.speech_front = self.speech_mode == "front"      # read again with the settings: the mode may have changed
 
     def _set_up(self, bot: Bot, snap: dict[str, Any], profile: dict[str, Any], found: dict[str, Any], agent: int,
                 app: dict[str, Any]) -> None:
@@ -601,9 +674,13 @@ class Run(threading.Thread):
                 stats.adopt_old_file(self.profile)      # its name-only results become its own, once
             bot.tally = self.tally = stats.Tally(self.character or "", self.title, clock=clock_for(bot),
                                                  tool=self._tool(), profile=self.profile)
+            bot.tally.keep_going()                        # a crash or a power cut leaves what it earned (stats.recover)
             if getattr(bot, "daily_stop_at", 0.0):
                 bot.tally.deadline(bot.daily_stop_at)     # Time remaining counts down to it at the latest
             bot.tally.update(bot, force=True)
+            tracker = getattr(bot, "kill_tracker", None)
+            if tracker is not None and isinstance(snap.get("self"), dict) and "id" in snap["self"]:
+                tracker.start(snap["self"]["id"])         # the clock of the kills read now, not at the first fight
         here: dict[str, Any] = snap.get("self") or {}
         where: dict[str, Any] = snap.get("map", {})
         if where.get("id"):
@@ -657,11 +734,21 @@ class Run(threading.Thread):
             text = dungeon.script(dungeon.config(bot.p))  # preserve the tool's saved ending place too
         script = Runner(bot, text)          # read first: a script that doesn't parse does nothing
         self._take_place(script)
+        if self.carried_in_after:
+            # cut off inside the After farming list: the farming and the way to its end were done, only
+            # the rest of the list is left (run_stage skips the steps that were over)
+            bot.farmed = True
+            self.before_farming_done = True
+            self._keep_place()
+            self.ended_by_itself = True
+            return None
         if getattr(script, "own_lists", False):     # (a test's stand-in runner has none)
             # `triggers off` (Run, Autopilot's script of the day): its steps are written into it
             self.before_farming_done = self.after_farming_done = True
-        if kind not in ("errand", "tool") and not self.walk:
+        # (nothing but "Check only" lines: none of a run's preamble, a "dungeon check" counted as farming)
+        if kind not in ("errand", "tool") and not self.walk and not getattr(bot, "check_only", False):
             if triggers.farms(script.main, script.subs):
+                bot.team_at_end = True         # the Team tab's end, for the runs its start is for
                 self._level_first(bot, script.main, triggers.farms_public(script.main, script.subs))
                 teamlead.at_start(bot)         # out of another's team, into ours (the Team tab)
                 if not self._on_the_farm(bot, script) and not self._carried_on_past_before():
@@ -819,7 +906,7 @@ class Run(threading.Thread):
         try:
             medals.put_back(bot)
         except Stopped as e:
-            if getattr(e, "final", False):
+            if getattr(e, "final", False) and not (getattr(e, "asked", False) or getattr(e, "stay", False)):
                 raise
             self.log(_("the usual medals weren't put back: {err}", err=e))
         except Exception as e:
@@ -842,7 +929,7 @@ class Run(threading.Thread):
         try:
             talents.put_back(bot)
         except Stopped as e:
-            if getattr(e, "final", False):
+            if getattr(e, "final", False) and not (getattr(e, "asked", False) or getattr(e, "stay", False)):
                 raise
             self.log(_("the usual talents weren't put back: {err}", err=e))
         except Respawned:
@@ -860,6 +947,7 @@ class Run(threading.Thread):
         if self.before_farming_done or bot is None:
             return
         self.before_farming_done = True
+        self.before_places.update((self.resume_row or {}).get("before_places") or {})
         triggers.run_stage(bot, "before", self.log, self.stop_event.is_set, self.farming_window)
 
     def farming_window(self) -> None:
@@ -869,6 +957,7 @@ class Run(threading.Thread):
         bot = self.bot
         if bot is None:
             return
+        bot.day_gate()                  # one passed over on the way here still counts
         day_end, blocked = daily.plan(settings.load_app())
         if blocked:
             raise Stopped(_("the day's farming is over - the drop time resets at {reset}; start again "
@@ -897,12 +986,48 @@ class Run(threading.Thread):
             # character (seen: the shard sale set off while the player respawned by hand)
             self.log(_("still dead - the after-farming list is left out"), speak=True)
             return
-        # the daily stop stays in force: only the waits between steps run past it (run_stage), and
-        # a step that farms is held to the day's window (farming_window)
+        # the farming is over, so the daily stop cuts no step short; a step that farms is held to
+        # the day's window all the same (farming_window arms it again)
         try:
-            triggers.run_stage(bot, "after", self.log, self.stop_event.is_set, self.farming_window)
+            self.stage = "after"
+            self.save_place()           # a game lost from now on is carried on in this list, not in the script
+            triggers.run_stage(bot, "after", self.log, self.stop_event.is_set, self.farming_window,
+                               skip=self.after_done, progress=self._after_step_over)
+        except (GameLost, GameBroken, WrongCharacter, AgentError) as e:
+            self._lost_in_after(e)
+        else:
+            if self.stop_event.is_set():
+                # Stop pressed on the list (or Uncle Farmer closing on it, carried on there): the run
+                # didn't end by itself, so nothing is closed and no shutdown is armed again
+                self.ended_by_itself = False
         finally:
+            self._farming_over(bot)
             self._off_again(bot)
+
+    def _after_step_over(self, job: str) -> None:
+        """An After farming step is over: kept with the run's place, for a cut that comes later."""
+        self.after_done.append(job)
+        self.save_place()
+
+    def _lost_in_after(self, e: Exception) -> None:
+        """The game went (or another character came in) during the After farming list: a run that did
+        not end by itself - its place is kept and the window opens the game again, nothing is closed."""
+        self.ended_by_itself = False
+        if isinstance(e, GameLost):
+            self._lost_while_guarding(e)
+        elif isinstance(e, WrongCharacter):
+            self.failed, self.other_character, self.end_kind = True, True, "player"
+            self.log(str(e), speak=True)
+        else:
+            self.failed = self.game_lost = True       # frozen, or the connection gone
+            self.log(str(e) if isinstance(e, GameBroken) else _("lost the connection to the game") if str(e) != "no_game"
+                     else _("the game isn't running with the agent"), speak=True)
+
+    @staticmethod
+    def _farming_over(bot: Bot) -> None:
+        """The run is ending: the daily stop, there to stop the farming, has nothing left to stop."""
+        bot.daily_done = True
+        bot.day_pending = False
 
     def _off_again(self, bot: Bot) -> None:
         """The run's end got off the beast (and put the pet away when asked) before the list, and
@@ -930,10 +1055,7 @@ class Run(threading.Thread):
     def _crashed(self, e: Exception) -> str:
         carry_on(e, "the run")
         reason = _("unexpected error: {err}", err=repr(e))
-        if self.log_path is not None:
-            applog.crash(self.title, self.character or "", destination=self.log_path)
-        else:
-            _write_crash(self.title, self.character)
+        _write_crash(self.title, self.character, self.log_path)
         if self.bot is not None and not self.stop_event.is_set() and not self.walk:
             self.log(reason, speak=True)
             self.guard(self.bot)      # a bug is no reason to stand still while monsters hit us
@@ -958,10 +1080,38 @@ class Run(threading.Thread):
             self.resume_row = None
             self.log(_("{what} changed since it was interrupted, so it starts from the beginning", what=self.title))
             return
-        script.resume_from(row)
+        self._take_start(row)
+        if self._carrying_on_after_list():
+            self.carried_in_after, self.stage = True, "after"
+            saved: Any = row.get("after_done")
+            self.after_done = [str(job) for job in cast("list[Any]", saved) if isinstance(job, str)] \
+                if isinstance(saved, list) else []
+        else:
+            script.resume_from(row)
         if self.tally is not None and isinstance(row.get("chain"), str):
             self.tally.chain = row["chain"]      # the results add the parts up at the end
         self.log(_("carrying on the interrupted run of {what}", what=self.title), speak=True)
+
+    def _carrying_on_after_list(self) -> bool:
+        """The row this run is carried on from was saved inside the After farming list (and is of this
+        very plan or script)."""
+        row = self.resume_row
+        return (row is not None and row.get("stage") == "after" and self.keeps_place()
+                and row.get("text") == resume.fingerprint(self.text))
+
+    def _take_start(self, row: dict[str, Any]) -> None:
+        """Where the first part of this run started - "back to start" and `home` mean that place, not
+        wherever the game was opened again. A row that doesn't say, or says it badly, changes nothing."""
+        start: Any = row.get("start")
+        bot = self.bot
+        if bot is None or not isinstance(start, list):
+            return
+        where = cast("list[Any]", start)
+        if len(where) < 3 or not all(type(n) is int for n in where[:3]):
+            return
+        bot.start_place = (where[0], where[1], where[2])
+        name = where[3] if len(where) > 3 else None
+        bot.start_name = name if isinstance(name, str) else None
 
     def _carried_on_past_before(self) -> bool:
         """The interrupted run had done its Before farming list: not again."""
@@ -986,12 +1136,23 @@ class Run(threading.Thread):
         if script is None or not key:
             return
         try:
-            where = script.position()
+            where: dict[str, Any] | None = script.position()
+            after = self.stage == "after"
+            if where is None and after:
+                where = {"path": [], "vars": {}, "minutes": 0.0, "kills": 0}   # the script is over: only its list is left
             if where is None:
                 return
             row = dict(where, item="%s:%s" % (getattr(self, "kind", ""), self.title), title=self.title,
                        text=resume.fingerprint(self.text), before_done=self.before_farming_done,
                        saved=time.time())
+            place: Where | None = getattr(self.bot, "start_place", None)
+            if place:                  # the whole run's start, kept through every part carried on
+                row["start"] = [int(place[0]), int(place[1]), int(place[2]), getattr(self.bot, "start_name", None)]
+            if after:
+                row["stage"] = "after"
+                row["after_done"] = list(self.after_done)
+            if self.before_places:     # what the Before farming list's steps fixed (XP loser: what is lost)
+                row["before_places"] = copy.deepcopy(self.before_places)
             tally = self.tally
             if tally is not None:      # the first part's start names the whole run's parts
                 row["chain"] = tally.chain or stats.start_stamp(tally.started)
@@ -1136,7 +1297,7 @@ class Run(threading.Thread):
                 bot.let_go()      # only this run's keys; a `keysup` could drop another controller's
             else:
                 link.send("keysup")
-            if self.muted and self.speech_mode != "always" and self.speech_choice != "off":
+            if self.muted and self.speech_mode_now() != "always" and self.speech_choice != "off":
                 link.send("speech on")
             # a row of a character chain: the chain's end decides (the next character comes in this game)
             self.after_stop = ("nothing" if getattr(self, "in_chain", False) or getattr(self, "in_transfer", False)

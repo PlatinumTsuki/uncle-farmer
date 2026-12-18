@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import subprocess
 import time
 
@@ -15,30 +16,40 @@ from ..common import ask, copy_text, error, modal
 from .base import LOG_LIMIT, FrameParts
 
 
+STAMP = re.compile(r"^\d\d:\d\d:\d\d  ")      # the time a run's line starts with; a line of say() has none
+
+
+def without_stamp(line: str) -> str:
+    """The line as it is read out and shown in Activity: the text after its time, if it has one (a
+    text with two spaces in it, a map name, is not cut)."""
+    return STAMP.sub("", line, count=1)
+
+
 class LogMixin(FrameParts):
     # ------------------------------------------------------------ log
     def on_log(self, line: str, speak: bool = False, run: Run | None = None) -> None:
         wx.CallAfter(self._append, line, speak, run)
 
-    def _append(self, line: str, speak: bool, run: Run | None = None) -> None:
+    def _append(self, line: str, speak: bool, run: Run | None = None, answer: bool = False) -> None:
         if self.destroyed:
             return
         if run is not None:
-            self.last_line[run.pid] = line.split("  ", 1)[-1]
+            self.last_line[run.pid] = without_stamp(line)
             if run.pid == self.selected_pid():
                 self.fields["activity"].ChangeValue(self.last_line[run.pid])
         if run is not None and self.tagged():
             who = run.character or _("game {pid}", pid=run.pid)
-            stamp, _sep, text = line.partition("  ")
-            line = "%s  %s: %s" % (stamp, who, text) if text else "%s: %s" % (who, line)
+            stamped = STAMP.match(line)
+            line = ("%s%s: %s" % (stamped.group(0), who, line[stamped.end():]) if stamped
+                    else "%s: %s" % (who, line))
         self.log_lines.append((line, bool(speak)))
         if len(self.log_lines) > LOG_LIMIT:
             del self.log_lines[:500]
             self.show_log()
         elif speak or self.log_filter.GetSelection() == 0:
             self.log_box.AppendText(line + "\n")
-        if speak and self.s.get("speak", True):
-            speech.speak(line.split("  ", 1)[-1])
+        if speak and (answer or self.s.get("speak", True)):
+            speech.speak(without_stamp(line))
 
     def show_log(self) -> None:
         important = self.log_filter.GetSelection() == 1
@@ -89,11 +100,33 @@ class LogMixin(FrameParts):
         if run is not None and run.ended_by_itself and run.farmed() and run.after_stop == "shutdown":
             self.shutdown_wanted = True
         if getattr(self, "shutdown_wanted", False):
-            if self.runs:
-                self.say(_("The computer shuts down once the other bots have finished."))
-            else:
-                self.shutdown_wanted = False
-                self.shut_down()
+            if self.shutdown_blocked():
+                self.say(_("The computer shuts down once the other bots have finished."), event=True)
+            self.shutdown_if_idle()
+
+    def shutdown_blocked(self) -> bool:
+        """Something of ours is still to come, so the computer isn't shut down yet: a run, a character
+        chain between two of its runs, an arnebia transfer between its halves, a lost game being closed
+        or opened again."""
+        return bool(self.runs or getattr(self, "chain_state", None) is not None
+                    or getattr(self, "transfer_job", None) is not None
+                    or getattr(self, "carry_queue", None) or getattr(self, "carry_closing", None))
+
+    def shutdown_if_idle(self) -> None:
+        """The shutdown the setting asked for, once nothing is left to wait for (the schedules' tick looks
+        again, so the last of a chain or a reopened game needs no call of its own). The setting is read
+        again: one changed meanwhile asks for nothing."""
+        if not getattr(self, "shutdown_wanted", False) or self.shutdown_blocked():
+            return
+        self.shutdown_wanted = False
+        if self.s.get("after_stop") == "shutdown":
+            self.shut_down()
+
+    def cancel_shutdown(self) -> None:
+        """Stop, Stop every bot: the player has the bots in hand again, so a shutdown waiting for them is off."""
+        if getattr(self, "shutdown_wanted", False):
+            self.shutdown_wanted = False
+            self.say(_("Shutdown cancelled."))
 
     def shut_down(self) -> None:
         """Every bot has finished and the setting says shut down: Windows' own shutdown, forced
@@ -106,7 +139,7 @@ class LogMixin(FrameParts):
         except (OSError, subprocess.CalledProcessError) as e:
             error(self, _("Couldn't shut the computer down: {err}", err=e))
             return
-        self.say(_("Farming is over. The computer shuts down in {n} seconds.", n=secs))
+        self.say(_("Farming is over. The computer shuts down in {n} seconds.", n=secs), event=True)
         with modal(wx.MessageDialog(self, _("The computer shuts down in {n} seconds. Cancel the shutdown?", n=secs),
                               _("Shutting down"), wx.YES_NO | wx.NO_DEFAULT | wx.ICON_WARNING)) as d:
             d.SetYesNoLabels(_("&Cancel the shutdown"), _("&Let it shut down"))
@@ -114,13 +147,16 @@ class LogMixin(FrameParts):
                 subprocess.run(["shutdown", "/a"], creationflags=flags)
                 self.say(_("Shutdown cancelled."))
 
-    def say(self, text: str, run: Run | None = None) -> None:
+    def say(self, text: str, run: Run | None = None, event: bool = False) -> None:
         """A line of the window's own (a tool, the arnebia transfer, the character chain between
         two runs): shown, spoken, and in today's log file too, with the time - only the runs' own
-        lines reached the file, so a player's log had nothing of a transfer that stopped."""
-        self._append(text, True, run)
+        lines reached the file, so a player's log had nothing of a transfer that stopped.
+        It answers what the player just did ("Paused", "Stopping", "Select a plan first"), so it is
+        spoken whatever the box "Speak important events" says; a line that tells how a job goes on
+        by itself (event: the chain, the transfer, a game lost, a schedule) follows that box."""
+        self._append(text, True, run, answer=not event)
         who = (run.character or "") if run is not None else ""
         if run is not None and run.log_path is not None:
-            applog.character(run.log_path, text)
+            applog.character(run.log_path, text, who=who)
         else:
             applog.write("%s  %s%s" % (time.strftime("%H:%M:%S"), who + ": " if who else "", text))

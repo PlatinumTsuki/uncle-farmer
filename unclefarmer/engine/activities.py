@@ -49,9 +49,11 @@ def _gather(b: Bot, check: bool, _o: Mapping[str, Any]) -> object:
     return gathering.run(b, gathering.config(b.p), check)
 
 
-def _lose_xp(b: Bot, check: bool, _o: Mapping[str, Any]) -> object:
+def _lose_xp(b: Bot, check: bool, o: Mapping[str, Any]) -> object:
     from . import xploss
-    return xploss.run(b, xploss.config(b.p), check)
+    # the script line's place, else the Before farming list's step (engine/triggers.run_stage)
+    place = o["place"] if "place" in o else getattr(b, "step_place", None)
+    return xploss.run(b, xploss.config(b.p), check, place)
 
 
 def _chores(b: Bot, check: bool, o: Mapping[str, Any]) -> object:

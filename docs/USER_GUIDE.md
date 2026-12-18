@@ -4,7 +4,7 @@ Welcome to Uncle Farmer!
 
 Uncle Farmer is a farming bot for Mist World. It helps your character travel to farming areas, fight monsters, manage supplies, and take care of routine tasks while you focus on something else.
 
-Uncle Farmer uses NVDA as the game's default speech system. Important events and information are spoken through NVDA, and the program is designed to work with a screen reader.
+Uncle Farmer uses NVDA as the game's default speech system. Important events and information are spoken through NVDA, and the program is designed to work with a screen reader. The box **Speak important events with NVDA** (Settings, Speech and language) is about what a bot reports while it runs; the answers to what you do yourself (Pause, Stop, Mute, "Select a game first") are always spoken.
 
 
 ## Table of Contents
@@ -55,7 +55,7 @@ Follow these steps to get started:
 1. Extract the downloaded folder wherever you like, such as your Documents folder. Keep all the files and folders together.
 2. Run `UncleFarmer.exe`. The first time you start it, Uncle Farmer offers to open Settings.
    (`bootstrap.exe` beside it installs updates and starts Uncle Farmer again afterwards; you don't need to start it yourself.)
-3. Open the **Game** tab in Settings. Select your Mist World folder (the one containing `mw.exe`), or start the game first and press **Find the running game**.
+3. Open the **Game** tab in Settings. Select your Mist World folder (the one containing `mw.exe`), or start the game first and press **Find the running game** (with two games open, it offers the one that already has the agent).
 4. Press **Install**.
 5. Restart Mist World.
 
@@ -69,7 +69,11 @@ Uncle Farmer installs an agent by adding one line to the game's `mw.exe.vmoption
 
 To remove the agent, use **Remove** in the same place in Settings. This removes the added line.
 
+**Install** and **Remove** change the game's settings at once: pressing Cancel in Settings afterwards doesn't undo them (the game folder you installed in is kept). If the file is read-only or another program has it open, the message names the file. They wait until no bot is running (Stop every bot first), because the open games close when the agent is installed again.
+
 If you move the Uncle Farmer folder to another location, install the agent again so the game can find it.
+
+**Install** refuses when the agent file is missing from Uncle Farmer's agent folder (the button is greyed out and the status says so): a game settings line that points at a file that isn't there stops the game from starting at all. If the game's settings still load an agent that is no longer there, Uncle Farmer offers to remove that line when it starts.
 
 ### When the agent needs to be installed again
 
@@ -83,7 +87,7 @@ For example:
 
 When this happens, Uncle Farmer offers to reinstall it.
 
-- Press **OK** to close every open Mist World window and reinstall the agent. After that, start the game again. The game only loads the agent when it starts.
+- Press **OK** to close the open Mist World windows and reinstall the agent. Only the games running from the game folder in Settings are concerned: a game of another copy of Mist World is left open. A game that can't be asked to close itself (it has no agent yet, or doesn't answer within 3 seconds) is ended at once. After that, start the game again. The game only loads the agent when it starts.
 - Press **Cancel** to leave everything as it is.
 
 If you press **Install** in Settings while a game is open, Uncle Farmer offers the same process.
@@ -121,7 +125,7 @@ Use the arrow keys to open a submenu, **Enter** to choose an action, and **Escap
 
 This tab contains your plans and scripts. Select one to see a summary of what it does.
 
-The **New plan** and **New script** buttons are on this tab. Everything else you can do with the selected plan or script is in its menu (**Applications** key, **Shift+F10**, or right-click): Run selected, Edit, Duplicate, Export, Delete, New plan, New script, and Import. You can also press **Enter** to edit it and **Delete** to delete it.
+The **New plan** and **New script** buttons are on this tab. Everything else you can do with the selected plan or script is in its menu (**Applications** key, **Shift+F10**, or right-click): Run selected, Edit, Duplicate, Export, Delete, New plan, New script, and Import. You can also press **Enter** to edit it and **Delete** to delete it. Before deleting a plan or a script, Uncle Farmer checks what still names it: schedules, the character chain, a character's Autopilot day, and the Before farming and After farming lists. If something does, the question lists it (the answer is No unless you choose Yes), because those would find nothing to run later. Deleting it is still your choice, and the places that named it are not changed. Saving a plan or a script under a new name does the same check on the old name once it is saved: if something still names it, a message lists it (there is nothing to answer; the new name is already saved), and those places are not changed either.
 
 ### Log tab
 
@@ -182,23 +186,27 @@ This can help you understand why a farming spot is producing fewer kills than ex
 
 ### Logs and troubleshooting files
 
-Uncle Farmer saves its activity logs in the program's `logs` folder. It creates one log file per day.
+Uncle Farmer saves its activity logs in the program's `logs` folder. Each character has its own log, `logs/chars/<server>/<class>/<character ID>/<name>.log`; what is not about one character goes to a log file for each day. When a character's file can't be written, its lines go to the day's log instead.
 
-If the program crashes, its error details are saved in `errors.log` in the same folder.
+If a run crashes, its error details are saved at the end of that character's log (look for the `ERROR` line). A crash that has no character log to go to, or whose log can't be written, is saved in `errors.log` in the `logs` folder. Send both when you report a crash.
 
-You can control how much information is written to the log files and how large they can grow in **Settings, Logging**. When the size limit is reached, the oldest logs are removed.
+You can control how much information is written to the log files and how large they can grow in **Settings, Logging**. When a file reaches the size limit, it is kept as `name.1`, the older ones move up, and the oldest of those is removed (this is how a character's log is cut down: it holds many days, up to the limit). The log files of past days, and the folders of characters you no longer play, are not removed by Uncle Farmer: delete the ones you no longer need from the `logs` folder yourself.
+
+When something goes wrong in a part that is only a convenience (reading a map, scanning a character, saving a note) and Uncle Farmer carries on without it, the day's log (at the default log level, or a more detailed one) gets one line for each kind of failure: "carried on after ... failed", with where it happened and what the error was. A report sent to the developers then shows these too.
 
 The Log tab always displays the current run's messages, regardless of your file logging settings.
 
-Uncle Farmer also keeps two additional files to help diagnose startup and shutdown problems:
+Uncle Farmer also keeps these files to help diagnose startup, shutdown and update problems:
 
 - `bootup.log` records each startup. It shows the settings, language, window, hotkeys, update check, and agent startup steps. Each step is marked as started and then done or failed, with an error when something goes wrong. The final line says whether startup completed successfully or which step failed.
-- Character activity is recorded in `logs/chars/<server>/<class>/<character ID>/<name>.log`. The file is created when the game reports the character’s identity.
 - `app/teardown.log` records each shutdown. It tracks the bot shutdown process, message and chat readers, hotkeys, and timer. If a bot does not stop within five seconds, that is recorded too.
+- `updater/updater.log` records each update.
 
-These files can help identify why Uncle Farmer refuses to open or gets stuck while closing.
+These files can help identify why Uncle Farmer refuses to open, gets stuck while closing, or fails to update.
 
-The startup and shutdown logs are always written, regardless of the Logging settings. Like `errors.log`, they follow the same log rotation rules.
+The character's file is created when the game reports the character’s identity. If the game's server or the character's class can't be read, the lines go to the day's log instead.
+
+The startup, shutdown and update logs are always written, regardless of the Logging settings. Like `errors.log`, they follow the same log rotation rules. A past version wrote `teardown.log` and `update.log` straight in the `logs` folder; those files are no longer written.
 
 ### The game's numbers the bot has seen
 
@@ -246,6 +254,8 @@ When following any patrol loop, the bot only goes after monsters that are within
 
 On the same tab, **No-go circles** keep the bot out of parts of the map: no monster inside one is looked for, and the patrol never heads into one. A monster that attacks your character from inside is still fought. Stand at the middle of the part to keep out of, set **Radius of a new circle** and press **Add a circle around me**, or type the circles as `x,y,radius`, separated by semicolons.
 
+**Area around me**, **Add where I stand** and **Add a circle around me** read where the character stands, so they work only while it is on the spot's own map. On another map the editor says where the character is and changes nothing. Opening a spot whose map has no monster zones keeps that map selected; a map this version doesn't know is left unselected, and OK asks you to choose one.
+
 ### When to stop
 
 You can set conditions that tell Uncle Farmer when to end a farming run. These include:
@@ -270,7 +280,7 @@ You can configure these character-related conditions in the character settings. 
 
 Choose where Uncle Farmer should take your character after the run ends. The available choices include:
 
-- **Where the run started:** This is the default. If monsters spawn at the starting location, the bot chooses the nearest map without monsters instead.
+- **Where the run started:** This is the default. If monsters spawn at the starting location, the bot chooses the nearest map without monsters instead, unless **End on a map without monsters** (Character → Advanced → Travel) is unticked: then it stays where it is and says so. That box never changes an ending you chose yourself, such as **The nearest map without monsters**.
 - **A place you choose:** You can select a specific destination, choose **Where I stand now**, or choose a city square.
 - **Home:** Use your hearthstone to return home.
 - **The nearest map without monsters:** The bot finds a nearby map where monsters do not spawn.
@@ -292,6 +302,8 @@ If you keep farming after the reset, you start using the next day's drop time. T
 
 Every farming run stops at that time, regardless of the plan's settings or what the bot is currently doing. It then takes your character to the destination selected in the plan.
 
+The stop is not lost when it comes during a trip, a sale, a restock, the secret room or a step of the **Before farming** list: the step ends, and the run ends instead of farming on past the reset. Once the run is ending, the stop cuts nothing short, so a sale in the **After farming** list finishes. A step of that list that farms is held to the day's window.
+
 Uncle Farmer will not start another farming run between the daily stopping time and the game's drop-time reset.
 
 Only killing monsters on public maps spends the drop time: dungeons, gathering and the tools don't. So the daily stopping time is only for runs that farm public maps (a plan, or a script with a `farm` line). The Dungeons tool, a script that only runs dungeons or gathers, and the Tools menu run at any hour, also right before the reset. Inside a dungeon, the daily stop waits until the game moves your character out.
@@ -310,8 +322,8 @@ By default, the daily stopping time is set to 10 minutes before the drop-time re
 
 The two lists are the same ones as **Character settings → Triggers**: change them in either place. Three choices decide how the day goes:
 
-- **Farm with:** the character's plan (chosen under **Plan**), or the best map for the character's level. The best map is chosen when the day starts, from field maps whose monsters are 9 levels below to 5 above the character, so it follows the character as it levels up.
-- **Run the day as:** the Triggers lists around the farming, or one script of the day. The script is written from the lists and the farming the first time; after that it is yours to read, change or schedule from the Plans tab, and **Write the script of the day now** writes it again from the window. Steps that farm (a cave) are left out of its After part, since the day's farming may be over by then.
+- **Farm with:** the character's plan (chosen under **Plan**), or the best map for the character's level. The best map is chosen when the day starts, from field maps whose monsters are 9 levels below to 5 above the character, so it follows the character as it levels up. Uncle Farmer only knows the monster levels of a few fields (from about level 25 to 95); for a character below or above them it stops and says "no farming map fits level N", and you choose a plan instead.
+- **Run the day as:** the Triggers lists around the farming, or one script of the day. The script is written from the lists and the farming the first time; after that it is yours to read, change or schedule from the Plans tab, and **Write the script of the day now** writes it again from the window. Steps that farm (a cave) are left out of its After part, since the day's farming may be over by then. A keyboard profile step is written as the `keyboard_profile` command, and the window's lists can add and change keyboard profile steps like the Triggers tab does. A script of the day written by an older version with such a step (which it wrote in a form no script accepts) is put right when you start the day; the rest of your script is left as it is.
 - **Start:** only when you press **Start the day**, or every day at the time you write (HH:MM, this computer's clock). The daily start is an ordinary schedule in **Run → Schedules**; choosing "Only when I press Start" again takes it away.
 
 **Save** keeps the choices; **Start the day** saves them and starts the day on that character's game now.
@@ -336,8 +348,15 @@ by itself, as for a schedule. Then its plan or its day runs.
 - **A run that fails** (an error, an account the game doesn't have): the character isn't marked, and the
   chain goes on. After two failures it is left out of this chain.
 - **A game lost** during a run is opened again and the run carried on, as always; the chain waits for it.
-- **A character done with more than 10 minutes of drop time left** (its plan ended early) is done again
-  once all the others are, at most twice a day.
+- **A character done with more than 10 minutes of drop time left** (its plan ended early: its own time or
+  kill limit) is done again once all the others are, at most twice a day. A character stopped for
+  safety (too many deaths, out of potions, broken gear) is done for the day, whatever drop time it has
+  left: it isn't sent back to the place that went wrong.
+- **A character stopped so you can take over** (**When HP stays low**, **Stop so I can take over**): it stays
+  where it is and the chain ends there, so the game is yours.
+- **A schedule that falls between two characters of the chain** (or between the two halves of an arnebia
+  transfer) waits, like one that falls while a run goes, up to 15 minutes. **Stop every bot** also drops
+  the schedules that are waiting.
 
 **At the end of the chain**: stay logged in on the last character, or close the game. The setting
 **After farming stops automatically** (close the game, shut down) doesn't apply between characters of
@@ -359,7 +378,7 @@ The game also says it in the chat: the announcement an hour before, "The server 
 
 Once the server is away, announced or not, the bot says so and waits for it in the same game: a try every 10 seconds for five minutes, every minute up to half an hour, then every five minutes, for six hours at most and never past the end of the farming day. "the server is back after 12 minutes: going on" means the run carries on where it was. A server that crashed may leave your character in a world where nothing works: no hit lands, no NPC answers. When the server has answered nothing for about a minute and a half (three and a half in a dungeon), the bot logs out with the setting menu's Switch account and waits in the same way. Don't press Log in again and again meanwhile: the game hangs while it looks for the server, and keeps every key for afterwards. The wait isn't counted in the run's results, but a farm's own time limit goes on. Stop and Pause work as usual meanwhile.
 
-**When Uncle Farmer itself stopped under a run** (you closed it, an update restarted it, or the computer restarted), the next time it starts it shows the runs that didn't finish. They carry on where they were after 10 seconds; press **Carry on now** to start them at once, or **Don't carry on** (Escape) to forget them. A game is opened and logged in to when the character isn't in one, as a schedule does.
+**When Uncle Farmer itself stopped under a run** (you closed it, an update restarted it, or the computer restarted), the next time it starts it shows the runs that didn't finish. They carry on where they were after 10 seconds; press **Carry on now** to start them at once, or **Don't carry on** (Escape) to forget them. A game is opened and logged in to when the character isn't in one, as a schedule does. A run that was cut off while its After farming list was under way carries on with the steps that were left, without farming again; and "back to start" still means where the run first started, not where it was carried on. The same goes for a game lost during that list: it is opened again like any lost game.
 
 A run is carried on only the same day of the game, and only with the same plan or script: one you edited since starts from its beginning. Lines such as `stop_when` and `keep_drop` count again on the way, so a time limit still counts the minutes already farmed. A run you stopped with **Stop**, one that finished, or one that ended on an error is never carried on.
 
@@ -373,13 +392,13 @@ The **Farming day** tab also lets you choose what Uncle Farmer should do after f
 
 This applies when a run ends because of the daily stopping time, the plan's time limit, exhausted drop time, a full bag, or the last death allowed.
 
-It does not apply when you press **Stop** yourself. It also does not apply to runs that did not involve farming, such as Gem Maker, Equipment Enhancer, Walk to, `come`, or `follow`.
+It does not apply when you press **Stop** yourself, nor to the stop that leaves the character for you to take over (when HP stays low). It also does not apply to runs that did not involve farming, such as Gem Maker, Equipment Enhancer, Walk to, `come`, or `follow`.
 
 You can choose one of three actions:
 
 - **Do nothing:** Leave the game running.
 - **Close the game:** Close the game after farming ends.
-- **Shut down the computer:** Wait until every running bot has finished and its game has closed, then shut down Windows.
+- **Shut down the computer:** Wait until every running bot has finished and its game has closed, then shut down Windows. It also waits for a character chain or an arnebia transfer that is between two runs, and for a lost game that is being opened again. **Stop** and **Stop every bot** cancel a shutdown that is waiting ("Shutdown cancelled."), and so does choosing another action in the settings meanwhile.
 
 When computer shutdown is selected, Uncle Farmer uses Windows' forced shutdown command:
 
@@ -421,7 +440,13 @@ The other tabs under **Advanced** contain more detailed options, including:
 - How the character travels, including walking, cable cars, airships, teleport skills, travel items, and VIP travel.
 - Which keys are used for dialogs, discarding items, and the Action menu.
 
+The bot fills the keys from the game's own key settings each time it scans the character (when it logs in, every 30 minutes, and when a run starts). A key you change yourself on Advanced's **Keys** tab, and the **Attack keys when skills can't be read**, are kept: a scan leaves them as you typed them, until the game has the same key (a scan that finds it, or **Read keys from the game**), when the key follows the game again. **Read keys from the game** gives the keys it reads back to the game, which they follow again from then on; the attack keys follow the game again when you type back the keys of your first-page skills, as the **Skills** tab lists them.
+
 **Reset the fighting settings to their defaults** (on Advanced's **Fighting** tab) puts the fighting settings back as a new character has them: the pause between attack keys, the times and casts to give up a fight, the skill pressing, the attack range, the chase, the target keys, each skill's use, the fight readings, and the fighting boxes of the character window. Your keys, bag, supplies and everything else stay as they are. A profile keeps the values older versions saved in it, so this helps when fights have become slow: there is no need to delete the whole profile. Nothing is kept until you save.
+
+### Exporting and importing a character's settings
+
+**Character → Export character settings** writes a character's choices to a file, and **Import character settings** reads one into a character once you confirm. The file must be a character-settings file of Uncle Farmer (an export, or a saved profile from the `profiles` folder): any other file, such as the application's settings or a plan, is refused. An import replaces every choice of the character (combat, keys, potions, bag, pets, travel, restock, the team, the talents, the medals, the Before farming and After farming lists and the Autopilot's choices) but keeps what belongs to that character alone: its scan, the hearthstone place it learned, the gathering places it learned, its saved account, and the daily schedule its Autopilot made. The question before the import says both.
 
 ### Copying settings from another character
 
@@ -444,9 +469,11 @@ When it teleports, the bot:
 1. Walks out of the town first if it is standing in one. No skill works in a town's safe zone.
 2. Deals with anything attacking it. Any hit breaks the 10-second channel.
 3. Gets off the fusion beast.
-4. Presses the skill's key and chooses the place from the game's list. If the skill is on no key, the bot puts it on an empty skill key, as it does for heals and buffs.
+4. Opens the skill's menu and chooses the place from the game's list. A skill that is on a skill key is opened with that key. A skill that is on no key is opened from the backpack's combat skills panel: the bot closes any window or text box, puts the cursor on the skill's row, checks it, presses **Space**, and puts the backpack back on the panel it was on. The bot does not put the skill on a key for a trip.
 
-The first time, the bot learns which places this character's skill lists (the list grows with the skill's level) and remembers them. If something hits it during the channel, it fights back and tries again. After three broken tries it goes another way.
+The first time, the bot learns which places this character's skill lists (the list grows with the skill's level) and remembers them. If something hits it during the channel, it fights back and tries again. A panel the cursor can't reach, a window that won't close or a skill that opens no menu is a broken try too, and the bot says so aloud. After three broken tries it leaves the skill out of the trip and goes another way.
+
+**Teleport stones and the hearthstone.** **Use teleport stones and the hearthstone from the bag** (Travel) decides whether the planned route may use them. Even when it is unticked, the hearthstone is still the last way out of a stuck walk (after pushing, walking elsewhere and leaving by the map's exit, never in a town, a dungeon or a wedding hall), and it is what ends a run on the hearthstone ending and what a low-HP escape uses. If your hearthstone has another name in the bag, write it in **Hearthstone item** (Advanced, Other): the route planner uses that name too.
 
 If those conditions are not met, the bot plans the route on foot instead.
 
@@ -546,6 +573,8 @@ for the drop time: a script that only runs dungeons starts all the same, since a
 
 A run that ends this way is one that ended by itself, so the **After farming** list in Character, Settings, Triggers runs next. Put **Lose experience** (the XP loser, Tools menu) there to win some experience back before the next run.
 
+While the XP loser runs, the settings it needs for dying (no fighting back, no potions, no stop, no teleport skills) are kept out of every save of your character's file and put back when it ends, so what the character learns meanwhile is saved and these are not. In its window, each mode (**at least**, **lose**) keeps its own number. A **lose** line in a Before farming list or a script, carried on after the game was lost and opened again, counts what was already lost, and never loses more than the amount.
+
 In the XP loser window, **as much as is worth it** lets the bot decide: each death takes the same share of what is left to lose in the level (1.6% to 1.8% on the characters measured), so the last few per cent cost ever more deaths. The bot stops where a death would take less than 0.05% of the level, about 97% of it, and allows itself the deaths that takes, with a small margin. It learns the level after three deaths, and remembers it for the character until the level changes, so the next run knows its goal at once.
 
 Inside a dungeon, leaving would lose the visit, so it never stops there: it only says, once, that the next level is close. Before going into an experience dungeon, it checks first: if the next level already needs less than your number, it doesn't go in and says so, and the day's cave is still yours to use.
@@ -560,7 +589,9 @@ skills did:
 
 - **Fight on** (the default): the bot keeps fighting. If the character dies, it comes back as the
   Death settings say.
-- **Stop so I can take over**: the run stops on the spot, for you to play.
+- **Stop so I can take over**: the run stops on the spot, for you to play. It doesn't go to its end place,
+  doesn't run the After farming list and never closes the game or shuts the computer down. In a character
+  chain it ends the chain.
 - **Go to town with the hearthstone, heal and come back (while farming)**: on the farming map, the
   bot drops the fight and uses the hearthstone. In town it waits until HP is back to 90% (three
   minutes at most, drinking potions as usual), looks at the restock rules, and goes back to farm.
@@ -679,6 +710,8 @@ An item no shop sells (the Super potions, which are crafted or come in gifts, or
 Chef) is offered from the storehouse only: when the storehouse has none left, the bot tells you
 instead of buying something else. An item you add yourself gets the same amounts (one the bot doesn't know, a mistyped name maybe, starts as "Don't refill, just tell me").
 
+A supply is one line for one item: adding a name that is already in the list selects that line and ticks it instead of making a second one. Saving keeps every line you made or changed, ticked or not (an unticked line does nothing, and keeps its numbers for later); only an offered row you neither ticked nor changed is not saved, because it is only a suggestion. If a profile still has two lines for one item, the bot fills the item up to the larger "fill up to" and buys it once.
+
 Every town's pharmacist sells the Small, Medium and Large potions, yours and the pet's, except
 Sunset City's: it has no Large potions, and the bot doesn't go there for them.
 
@@ -691,15 +724,15 @@ Choose what Uncle Farmer should do when the bag becomes full. The option to stop
 **Copy from another character** (at the bottom of the window) takes a part of another character's bag settings: its throw-away list, its sell list, its storehouse list, its keep list (each with what it leaves in the bag), its supplies, or its Full bag page. Choose the character, tick what to copy, and how:
 
 - **Add to this character's lists:** the other character's items go into the same lists here; the ones only here stay.
-- **Replace this character's lists with theirs:** the lists you ticked become the other character's; an item only here goes back to the bot's own default for it.
+- **Replace this character's lists with theirs:** the lists you ticked become the other character's; an item only here goes back to the bot's own default for it. A **Keep** choice made here is never taken away by a copy, so what you protected stays protected.
 
-The window then says what changed, for example "Throw-away list: 23 put in, 4 already there". Nothing is kept until you choose **Save**.
+The window then says what changed, for example "Throw-away list: 23 put in, 4 already there". For the supplies, an offered row you have not ticked or changed is not counted as "already there": the other character's line comes in. Nothing is kept until you choose **Save**.
 
 A full bag means the bag has reached its carrying limit. By default, the bot keeps farming until the load reaches that limit. It can also treat the bag as full if the load stops increasing just below the limit while monsters continue to die.
 
 You can set a lower limit if you want the bot to stop or handle the bag before it reaches full capacity.
 
-**Equipment picked up while farming** has one box per rarity, as the game names them: Crude, Common, Sophisticated, Perfect, Rare and Legendary. None is ticked. The pieces of the ticked rarities are thrown away where the character stands, every so many minutes of farming (30 by default) and whenever the bag is full. Only pieces picked up during the run are thrown: a piece that was already in the bag when the run began is never thrown, whatever its rarity. Each piece thrown is written in the log with its rarity. With **Keep pieces with a bonus** ticked (the default), the bot first asks for each piece's details, as the G key does, and keeps one that has a "plus:" bonus. This needs the agent that comes with this version: restart the game once after updating.
+**Equipment picked up while farming** has one box per rarity, as the game names them: Crude, Common, Sophisticated, Perfect, Rare and Legendary. None is ticked. The pieces of the ticked rarities are thrown away where the character stands, every so many minutes of farming (30 by default) and whenever the bag is full. Only pieces picked up during the run are thrown: a piece that was already in the bag when the run began is never thrown, whatever its rarity. Each piece thrown is written in the log with its rarity. With **Keep pieces with a bonus** ticked (the default), the bot first asks for each piece's details, as the G key does, and keeps one that has a "plus:" bonus. However many pieces with a bonus are kept, the pieces behind them are still looked at: a pass asks about at most 30 pieces it has not asked about yet (kept ones are remembered and cost no question) and throws at most 30 pieces without a bonus, and what is left waits for the next pass. This needs the agent that comes with this version: restart the game once after updating.
 
 ### Storing items now
 
@@ -730,8 +763,10 @@ The storage list is read when the job starts. This means changes you make to the
 Open **Character, Settings, Triggers** to configure jobs that run before or after farming.
 
 There are independent **Before farming** and **After farming** lists. Enabled actions run from
-top to bottom, one at a time. Use **Move up** and **Move down** to change that order. Existing
-profiles keep their enabled jobs and original order until you edit them.
+top to bottom, one at a time. Use **Move up** and **Move down** to change that order. To change
+an action, select it and press **Enter**; **Delete** takes it out (the menu on the
+**Applications** key has the same choices, and **Enable/disable**). Existing profiles keep their enabled jobs
+and original order until you edit them.
 
 Above the Before farming list, **Skip this list when the run starts on its first farming map**
 (on by default) is for a Stop and a start again where the character was farming: when the run
@@ -786,7 +821,7 @@ For melee characters, the bot prefers attacking a monster with fewer other monst
 
 On a busy map, a monster another player stands nearer to than you do is often gone before you get there: measured over an hour on Underwater World, about one in four of those went to someone else, against one in ten of the others. So when two monsters are about as far, the bot takes the one nobody else is closer to; one that another player is nearer to counts as 15 steps further away. It never leaves such a monster out, since most of them still end up as your kills, and a monster that attacks you is fought first, whoever stands near it. Pets and summons don't count as players.
 
-If no monsters are attacking but your HP is low, the bot rests before starting another fight.
+If no monsters are attacking but your HP is low, the bot rests before starting another fight. It rests up to **Rest until HP**, or up to **Rest before the next fight below HP** if that one is higher.
 
 When an attack is pressed at a monster the game finds too far away, the game answers with a short sound
 at each refused press (the "beep, beep, beep" you may hear). The bot listens for it while farming: at the
@@ -832,9 +867,9 @@ You can configure this behavior under **Character → Settings → Potions**.
 
 **Stopping after deaths**
 
-Under **Character → Settings → Fighting**, you can set how many deaths to allow before stopping.
+Under **Character → Settings → Fighting**, you can set how many deaths to allow before stopping. With 3, the character may die twice and the run goes on each time; the 3rd death is the one that ends it. (The XP loser window counts the same way: **Stop after at most this many deaths** stops the run at that death itself.)
 
-After the last allowed death, the character first respawns in the city. Only after respawning does the bot stop the run, so your character is not left lying dead.
+After that last death, the character first respawns in the city. Only after respawning does the bot stop the run, so your character is not left lying dead.
 
 If you untick **Stop after too many deaths**, the bot never stops because of deaths. It respawns and returns to farming each time.
 
@@ -915,7 +950,9 @@ When a critical hit ends a skill's cooldown, the bot uses that skill next.
 
 Critical-hit combos require **agent version 28 or newer**, which provides the bot with information about critical hits.
 
-To disable these combinations, untick **Use the combos of the activated talents** under **Character → Settings → Fighting**.
+To disable these combinations, untick **Use the combos of the activated talents** under **Character → Settings → Fighting**. The Assassin's own order (below) does not depend on that box.
+
+The Elf's Pyroblast and Blazing Storm are channelled skills that only the Blazing Combo frees. Without that talent, or with the box unticked, they are never cast, even when you set them to **Whenever it's ready**; the bot says so when it reads your skills.
 
 ### The Assassin
 
@@ -958,6 +995,8 @@ If the red or blue potion assigned to a hotkey runs out, or the game replaces it
 
 If it finds more, it announces the change and assigns them to an empty hotkey between fights.
 
+A potion you chose by name that has run out is replaced by the best other potion of its kind, and the bot says so once. The same holds for a key typed in an old profile that has nothing left on it. While one of your red or blue potion stacks is down to 20 or fewer, the bot reads the hotkeys and the backpack every few seconds instead of once a minute, so it notices the last one being used. **Stop when the potions run out** stops the run only when no potion of that colour is left, and not when a supply row can still bring some on this run (never inside a dungeon, and never when following a player).
+
 If no empty hotkey is available, the bot uses items directly from the backpack between fights.
 
 **Missing skill keys**
@@ -971,7 +1010,7 @@ If there is no empty skill key for a skill the bot needs, it cannot cast that sk
 The game has two pages of skill keys, and the bot uses both: it turns the page for a skill on page 2, and back. If you never use page 2, tick **Use only the skills of page 1 (never turn to skill page 2)** under **Character → Settings → Fighting** (unticked by default). Then:
 
 - the skills on page 2 are left alone: no fight, trip or guard uses them, so the bot never turns the page there. The log names them once: "skill page 2 left alone (only the skills of page 1 are used): ...";
-- the empty keys the bot fills are those of page 1 only. A heal, shield, dispel or buff it needs, or the teleport skill for a trip, that is only on page 2 is put on an empty key of page 1 if one is free; else it says what is missing, as above. Attack skills are never moved: put the ones you want on page 1;
+- the empty keys the bot fills are those of page 1 only. A heal, shield, dispel or buff it needs that is only on page 2 is put on an empty key of page 1 if one is free (a teleport skill for a trip is never put on a key: it is opened from the skills panel when it is on none); else it says what is missing, as above. Attack skills are never moved: put the ones you want on page 1;
 - the Keyboard Manager still applies a keyboard profile to both pages, as you asked it to, and leaves page 1 shown.
 
 You can turn off this automatic key assignment behavior on the **Fighting** page.
@@ -1004,7 +1043,7 @@ If a toolbox is assigned to a hotkey from **1** to **=**, the bot uses it immedi
 
 If the toolbox is only in your backpack, the bot waits until the fight is over before using it.
 
-If you have no toolbox, the bot tells you. If equipment is already broken and cannot be repaired, it moves to a safe location and stops.
+If you have no toolbox, the bot tells you. If equipment is already broken and cannot be repaired, it moves to a safe location and stops. The same goes when you do have a toolbox but no toolbox you carry can repair the gear (the game turns them down, or a piece is still broken after the last one). If that comes up during a fight, the stop follows as soon as the fight is over. The stop only happens with **Stop if broken gear can't be repaired** ticked.
 
 You can configure repair behavior on the **Fighting** page under **Character, Settings**.
 
@@ -1069,6 +1108,8 @@ Use **Edit binding** on each tab to change a slot. **Toggle preparation** on a b
 
 Applying puts on what the character has and names the rest at the end: a skill it hasn't learned, an item missing from the bag, a fusion beast or pet it doesn't own, a key the game didn't take. Skills are found by the game's own number (the same for every character of a class, whatever the skill's level), else by name. Fusion beasts and pets are each character's own, so on another character they are found by name; a pet by its exact name, the name you gave it included.
 
+**Delete profile** asks first, and when a Before farming or After farming list, or a saved script, names the profile (and the character wouldn't find another profile of that name), the question lists them and the answer is No unless you choose Yes.
+
 Choose **Apply profile** while out of combat and with game menus closed. For automation, add **Apply keyboard profile** under **Character settings → Triggers → Before farming** or **After farming**. The Before farming list can be skipped if you start on the farming map. Use that tab's checkbox to control when it runs. Schedules can run either trigger sequence or a saved script with a `keyboard_profile` command. Place that command at the point where your script needs a different layout.
 
 ### Sound Silencer
@@ -1080,18 +1121,28 @@ The game can remain open while the dialog is open.
 
 Add one available numeric ID at a time
 (1–99999), then use right-click or Shift+F10 to **Move to Mute List**, **Move to Sounds List**,
-**Rename**, or **Remove**. Named entries appear as `Background Music (1234)`; unnamed entries show
+**Rename**, or **Remove**. In either list, Enter moves the selected sound to the other list, F2 renames
+it and Delete removes it. Named entries appear as `Background Music (1234)`; unnamed entries show
 only their numeric ID. Optional names may be cleared; IDs and mute flags are preserved.
 Duplicate IDs are rejected. All edits remain a draft until **Save**. Closing discards changes
 since the last Save. Save stores both lists and names in settings.json and then applies the
-saved mute rules, then closes after successful application, like the other tools. If saving or
+saved mute rules, then closes after successful application, like the other tools, and the main
+window says "Sound settings saved and mute rules applied." If the game's sound files cannot be read,
+the sounds already in the lists can still be moved, renamed, removed and saved; only adding is
+unavailable. If saving or
 application fails, the dialog stays open with its error and editable draft. If the game disconnects,
 the choices are still saved and the dialog clearly
 reports that live muting could not be confirmed. Disk-save failure leaves live audio unchanged.
 
 Saved rules are app-wide and restore automatically when the app starts or a new game connects.
-Scripts may change live muting afterward. Corrupt configuration is logged and does not silently
-clear live mute rules. Existing audio lines use supported MUTE controls and subsequent signed-PCM
+Scripts may change live muting afterward: a script's `sound_mute` replaces the game's whole list,
+the saved rules included, and they are not put back when the script ends. They come back when you
+Save in the Sound Silencer, when the game restarts, or when Uncle Farmer is opened again. Corrupt configuration is logged and does not silently
+clear live mute rules. If settings.json can't be read when the dialog opens (another program has it
+open), or the saved list is not valid, the dialog opens with the reason, says it aloud, and keeps
+Add and Save off: the saved list is never taken for an empty one and written over. When it is the
+game's restore that can't read the file, nothing is changed and it tries again a few seconds later.
+Existing audio lines use supported MUTE controls and subsequent signed-PCM
 writes become silence; already-buffered audio without hardware MUTE may finish first.
 
 Uncle Farmer includes several tools for tasks outside regular farming. You can run them manually from the **Tools** menu or use them in scripts.
@@ -1104,7 +1155,7 @@ A run started in an ally's or another gang's outer hall comes back to it at its 
 
 All tools respect your arnebia reserve. They will not spend money that you have set aside.
 
-Most tools also have a **Check only** option. This sends your character to the relevant NPCs, reads the actual prices and chances, and tells you what the tool would do. It does not spend anything or perform the task.
+Most tools also have a **Check only** option. This sends your character to the relevant NPCs, reads the actual prices and chances, and tells you what the tool would do. It does not spend anything or perform the task. The character stays where the check ends (if the check walked it among monsters, it goes on to the nearest map without them), and a check made inside a dungeon neither farms it nor leaves it.
 
 ### Gem Maker
 
@@ -1174,7 +1225,7 @@ Open **Tools, Potion Maker** or press **Ctrl+Shift+O**. It uses the Pharmacist i
 - **Fuse spare potions up to**: after making, fuse what is over your numbers up to Medium or Large, keeping at least the Small and Medium ones you say.
 - **Pharmacist**: your own gang's, or another gang's by its name. Arnebia below your reserve is never spent, and each fee is read on the Pharmacist's page before anything is paid.
 - **Take them from**: missing Bloods and Pelts come from only the bag, the town storehouse, the market, or the storehouse and then the market.
-- **Most gold coins a piece**: for each material, the most the market may charge. The cheapest lots are always bought first; with 0 any price is fine, still cheapest first. **Most gold coins to spend on materials in one run** caps the whole buy.
+- **Most gold coins a piece**: for each material, the most the market may charge. The cheapest lots are always bought first; with 0 any price is fine, still cheapest first. **Most gold coins to spend on materials in one run** caps the whole buy. When you start with the market among the places to take materials from and a material the plan needs has no price, the bot names those materials and asks first: a material without a price is bought at any price.
 
 - **Put the potions made into the town storehouse**: then it works a bagful at a time: it fills the bag with Bloods and Pelts up to its full mark (Character settings, the bag's full mark), makes and fuses, puts the potions in the storehouse and goes again until your numbers are there. Your numbers then count what the storehouse holds too, and the potions you had in the bag before stay in the bag. Making and fusing still work when the bag is over its full mark: only the materials brought in are held to it.
 
@@ -1192,6 +1243,8 @@ Open **Tools, Craft equipment** or press **Ctrl+Shift+Q**. It crafts a list of e
 
 The bot walks the artisan's menus by their commands, not by their words. Recipes it hasn't read in the game yet come from a player's notes; at the artisan it finds them by their materials and remembers the game's own (in `profiles\_learned_craft_recipes.json`).
 
+A price typed in the box counts as soon as you start, save or choose another material, without pressing **Set that price** (a typed 0 takes no price off: use **Set that price** for that). When you start with **Buy what is still missing at the market** ticked and some material has no price, the bot names those materials and asks first: a material without a price is bought at any price, cheapest lots first.
+
 **Check only** walks to the artisan, reads each line's fee and says how many pieces the bag makes, without crafting or buying anything.
 
 ### Equipment Enhancer
@@ -1201,6 +1254,10 @@ Open **Tools, Equipment Enhancer** or press **Ctrl+Shift+E**.
 The Equipment Enhancer improves your equipment to the level you choose, up to a maximum of **+12**. It uses protection runes during enhancement.
 
 The tool also makes Enhance Crystals from crystal shards. It can get those shards from your storehouse or buy them from the Shard Broker.
+
+The Forger enhances only pieces in your **bag**: it answers "The equipment you are wearing cannot be enhanced" to a piece you wear, and spends nothing. So the **Equipment to enhance** list shows the gear that was in your bag at the last scan (the profile window's Scan button); a note above the list says when there is no scan yet, when the bag held nothing to enhance, and when a choice you made earlier is no longer offered. Such a choice stays in the list, marked "chosen before", until you untick it. Take a worn piece off before you scan, and scan again after you buy or find one.
+
+It enhances the piece with exactly the name you ticked, the one in your bag, found by its own number in the Forger's list (never by its name, as a worn piece can read nearly the same). Two pieces of that name in the bag that are the same in quality and level are interchangeable: the first the Forger lists is enhanced. If they differ, the pieces that have already reached the level you asked for are set aside first: if only one is left below it, that one is enhanced (a +12 and a +3, with +12 as the goal: the +3). If several that differ are left below it, or the game doesn't say which they are, none is touched and the bot says so. If the only piece of that name is one you wear, or a broken one, nothing is touched and the bot says to take it off first. If the game still refuses a piece because it is worn, the bot says it, spends nothing, and goes on to the next piece.
 
 Before enhancement begins, it prepares an initial stock of Enhance Crystals. It also prepares a fixed number of additional crystals whenever the current stock runs out.
 
@@ -1217,6 +1274,8 @@ This is not a daily chore, so you can run it whenever you have something to coll
 **Include highlands taken from other gangs**: tick this to also scan the highlands your gang took from other gangs. It is off by default. Daily chores still repairs only your gang's own highlands.
 
 **Publish when the scan finishes, without asking**: tick this to publish the report as soon as the scan is done. It uses the **Publish as** choice. It sends nothing if everything is at 100%, or if nothing changed since the last report.
+
+The report is kept once for the whole PC, and your characters may be in different gangs, so a character publishes only the report it read itself. The window says who read the last one; to publish it with another character, scan with that character first (a script's `publish=` stops the same way). Copy works with any report.
 
 **Copy** puts the short report on the clipboard. A gang elder can also **Publish** it as a gang announcement, a broadcast (which plays a sound) or a system message. The bot always asks first. A new announcement replaces only the older reports published by the same character, never another elder's.
 
@@ -1437,7 +1496,7 @@ To rename or remove a saved place, select it in **Your places** and open its men
 
 You can also choose **The best for this character**. The bot then selects the highest-level gathering area where the monsters are no more than a few levels above your character. The default level difference is five.
 
-If the game refuses to start gathering at a particular location, Uncle Farmer remembers that place and skips it until your gathering skill rank increases.
+If the game refuses to start gathering at a particular location, Uncle Farmer remembers that place and skips it until your gathering skill rank increases. A place you chose in **Place** or added yourself is tried once more at the start of each run, but never again in the same run: when it refuses, the bot goes on to another place, and ends the gathering, saying so, when none is left. If the way to the place you chose in **Place** can't be walked, the bot says so and gathers nowhere else, so that it never goes off to a place you didn't pick.
 
 #### Starting and continuing gathering
 
@@ -1491,7 +1550,7 @@ When your bag becomes full while gathering outside a gang area, Uncle Farmer tra
 
 It sells the items and returns to the gathering location. Depending on your settings, it can stop instead of returning.
 
-The bot sells everything the buyer accepts except items protected by your **Bag and supplies** settings. This includes items marked **Keep** and quantities you have chosen to keep.
+The bot sells everything the buyer accepts except items protected by your **Bag and supplies** settings. This includes items marked **Keep** and quantities you have chosen to keep. An item only shown in Keep because you never sorted it is not marked, and is sold: move it out of Keep and back, or add it by name with **Add an item**.
 
 It also sells gathered items once more when the gathering job ends.
 
@@ -1504,6 +1563,14 @@ Uncle Farmer never spends diamonds to refill Vitality.
 For open-world gathering, you can also use **Stop when Vitality is down to** on the **When to stop** tab.
 
 This setting tells the bot how much Vitality to save for later. It reads your current Vitality from the character sheet while gathering and will not start another trip if your Vitality is already at or below the selected amount.
+
+#### What the report says
+
+The report at the end of a run says where Uncle Farmer gathered ("gathered at ...") whenever the game cast the skill there, whatever ended the run: the time, Vitality, a full bag or a move off the spot.
+
+Outside, the bot picks the place from your character's level, read fresh from the character sheet. When the level can't be read it says so, and goes nowhere: that is not a missing place, so don't add one. Try again.
+
+In the farming spot window, **Only maps for my level** says when no map has monsters for your level and leaves the list as it was.
 
 #### Check only and selling manually
 
@@ -1560,8 +1627,10 @@ Only the boxes that kind uses are shown:
 **Pages at most** (Cheapest first and Browse) limits how far a search reads (0 = all). A search
 moves you to the **Results** tab. Lots show up there while the bot reads, each put in at its place
 by price, so the rows you are on never move away; **Status** says how far it has read, and the
-total is spoken when the search ends. **Stop** ends a search early and keeps what was found. Every item you search
-for goes into **My list**; **Remember this item** adds one without searching.
+total is spoken when the search ends. **Stop** ends a market job early (a search, a refresh, a buy or a check) and keeps what was found; it never stops a farm or any other run on the game, which the main window's Stop does. Every item you search
+for goes into **My list**; **Remember this item** adds one without searching, and **Delete from my list** takes the selected item off (with the most a unit it was remembered with). My list and the seller IDs are the same for every market window: what one window adds or takes off is kept when another window adds or takes off something later.
+
+The category you choose limits the search too: a name typed or an item picked is looked for in that category only (My list lets the bot find the item's own category). The status line says it ("Stone in materials"), so an empty result is understood. Choose All items to look in every category.
 
 **Search my whole list** looks for every item of My list in one go. Each category the items
 are in is read once, cheapest first (all goods when an item isn't on the market list), and each
@@ -1575,7 +1644,8 @@ items and the gold coins in all, and nothing is bought before you say Yes. Each 
 by its listing number, even after it moved to another page, and costs what you saw: a lot's price
 can't change. Lots still in their first hour on display are never bought. **Spending limit**
 stops the buying before more would be spent. **Check only** does everything except buying and
-says what it would buy.
+says what it would buy, with the same spending limit: it never says that more would be bought than the real purchase would buy.
+**Detail of the last buy or check** lists what became of each lot, one line a lot.
 
 Each lot ends as one of: bought, gone (sold or taken back), only N left, still on display, over
 your most a unit, over the spending limit, or not bought with the game's own words (for example
@@ -1595,7 +1665,7 @@ Choose:
 - **Sell the collection to the town's buyers when done**.
 - **When the bag is too heavy**: stop buying, or sell the collection to the buyers and buy on (five times at most).
 
-The bot walks to the nearest marketplace and reads the collections in price order, cheapest first. It buys every lot of your items, all of it or what is left of the day's count, until a lot of your items costs more than your most a unit (every later lot costs as much or more), the day's count is reached, or the list ends. Lots in their first hour on display can't be bought yet, and are passed over. What arrives is counted from the bag.
+The bot walks to the nearest marketplace and reads the collections in price order, cheapest first. It buys every lot of your items, all of it or what is left of the day's count, until a lot of your items costs more than your most a unit (every later lot costs as much or more), the day's count is reached, or the list ends. It reads 30 pages of the list at most in one run; when that many are read and the list goes on, it says so (the next run starts again from the cheapest lots). Lots in their first hour on display can't be bought yet, and are passed over. What arrives is counted from the bag.
 
 It stops at once when the game says the day's collection items are all bought, or that there aren't enough gold coins; a lot that can't be had (gone, or new on display) is passed over, and ten in a row end the run. **Check only** buys nothing and says what it would buy.
 
@@ -1694,9 +1764,9 @@ The Tools menu and the script command always read the prices. Only the Before fa
 
 ### When Uncle Farmer is updated
 
-An Uncle Farmer release may include a newer default shard price list. Installing the release updates the program's included data, but it does not automatically refresh the prices already saved by your copy.
+An Uncle Farmer release carries its own shard price list, and installing the release puts it in place of the prices your copy saved. The note of when the prices were last read belongs to the list it was written for, so after an update the prices count as not read yet: the next Before farming or After farming list reads them again from the Shard Broker instead of keeping the release's older prices for up to 8 hours.
 
-After updating Uncle Farmer, run **Update shard prices** manually or use the `update_shard_prices` script command to read the current prices from the game again.
+You can also run **Update shard prices** manually or use the `update_shard_prices` script command at any time to read the current prices from the game.
 
 The saved prices are used by the bag manager and the Results window to estimate the value of collected shards.
 
@@ -1847,7 +1917,7 @@ Monsters respawn approximately 30 seconds after being killed. They can appear an
 
 **Using your combat skills**
 
-Uncle Farmer uses area skills when they can hit at least two monsters. You can increase this minimum if you want it to save those skills for larger groups.
+Uncle Farmer weighs each attack by the damage it would do: an area skill counts once for every monster it would hit, so it goes as soon as that beats the best single hit, on two monsters or on one. The setting **Use area skills that give no damage figure (Blizzard, Icicle) on this many monsters close together** applies only to the few area skills whose text gives no damage (the Mage's Blizzard and Icicle): they wait for that many monsters. It changes nothing for the other area skills.
 
 It also checks the actual shape of each skill to work out which monsters it can hit:
 
@@ -1953,7 +2023,12 @@ You can also specify a particular cell on the selected map if you want to reach 
 
 ### Showing the route
 
-Enable **Show the route** if you want Uncle Farmer to speak the route before starting the journey.
+Choose **Show the route** to read, in the box below the lists, the route from where you stand to what
+you chose, before you press **Go**. It is planned with the Travel settings of the character you are
+logged in as (**Use cable cars and teleport circles**, **Use airships**, **I'm a VIP**,
+**Walk whenever the maps connect on foot**, and the level a ride needs), so it is the route the walk
+will take. It doesn't count what is in your bag (teleport stones, the Arnebia a ride costs) or your
+class's teleport skill, and it says so under the route; the walk itself does count them.
 
 During travel, Uncle Farmer uses your fastest available Swift fusion beast, including when passing through towns and areas with monsters.
 
@@ -1993,7 +2068,9 @@ You only need one copy of Uncle Farmer. It can manage multiple game windows, wit
 
 ### Opening another game window
 
-Uncle Farmer itself runs only once per Windows session. If you try to start it again, Windows brings the already-open Uncle Farmer window to the front instead of opening another copy.
+Uncle Farmer itself runs only once per Windows session. If you try to start it again, Windows brings the already-open Uncle Farmer window to the front instead of opening another copy. If that window can't be brought forward, a message says that Uncle Farmer is already open and where to find it (Alt+Tab or the taskbar).
+
+If Uncle Farmer can't start, a message says so and names the log (`logs\bootup.log`) to read.
 
 To open another Mist World window, use **Game → Open another game window** or press **Ctrl+O**. You can also start Mist World again normally.
 
@@ -2006,7 +2083,7 @@ Each game window is named after its character, making it easier to tell them apa
 Once your game windows are open:
 
 1. Select a character's game in the **Games** list.
-2. Choose the plan you want that character to follow.
+2. Choose the plan you want that character to follow. Choosing a game selects the plan its character ran last, and so does a different character coming into that game (Switch account); a first character logging in after the login screen leaves your choice as it is.
 3. Press **Start**.
 4. Select another game window and repeat the process for the next character.
 
@@ -2062,6 +2139,8 @@ The **Add** button creates a new schedule. The other options are in the selected
 - **Turn on or off:** Enable or disable a schedule.
 - **Delete:** Remove a schedule.
 - **History:** See what happened during previous scheduled runs.
+
+**Edit** never swaps the plan or the character for another one. If the plan or script has since been deleted, it stays in the **Action** list marked "(no longer exists)"; a character that isn't known any more stays in the **Character** list as it was saved. Choose another one to change it. A schedule written by an older version with a plain character name gets the known character of that name; if two characters share the name, the plain name stays as it is.
 
 Your schedules are saved in `schedules.json`, beside Uncle Farmer's settings. They are preserved when you update Uncle Farmer.
 
@@ -2228,7 +2307,7 @@ If the game does not provide a particular statistic, Uncle Farmer displays `null
 
 ### Map by map
 
-When a run farmed two maps or more, its results add a **Map by map** part: for each map, the time spent farming on it (not the trips away from it, nor a pause), its kills and kills an hour, the arnebia and the shards gained on it, the chests opened there and the deaths. A day's or a week's results add the maps up the same way. A run that farmed one map shows the results it always did.
+When a run farmed two maps or more, its results add a **Map by map** part: for each map, the time spent farming on it (not the trips away from it, nor a pause), its kills and kills an hour, the arnebia and the shards gained on it, the chests opened there and the deaths. A day's or a week's results add the maps up the same way. What was made on a map before the character leaves it (a trip to town, the end of a wait on another map) is counted for that map, and so is a death that sent the character to town. A run that farmed one map shows the results it always did. The Results window's "Last run" shows a run carried on after an interruption whole, its parts added up, as the end of the run does.
 
 ### Quick results and spoken summaries
 
@@ -2243,6 +2322,8 @@ The summary starts with how long the character has farmed and how much of today'
 You can also change the spoken results settings to hear an update every few minutes or turn these announcements off.
 
 All results are saved in the `results` folder, with a separate file for each character.
+
+While a run is going, Uncle Farmer also keeps what it has earned so far in a small file in that folder, ending in `.running`, and renews it every couple of minutes. If the program or the computer stops before the run ends, the next start adds those results to the character's results and removes the file, so a power cut loses at most the last couple of minutes.
 
 ## Keyboard shortcuts
 
@@ -2344,7 +2425,22 @@ in front.
 
 With **Whenever its window isn't in front**, Ctrl+M and Ctrl+U still work, until you next switch
 windows. A game the bot silenced that way talks again when you choose another mode for it, and when
-Uncle Farmer closes.
+Uncle Farmer closes. Pausing a bot leaves such a game to the window in front too: a game that is
+behind another window stays quiet, and the one you switch to keeps talking, after the pause as before it.
+
+A game that doesn't take the command (it is still starting, or its sound isn't loaded yet) is asked
+again every few seconds, in every mode, until it does. Ctrl+M and Ctrl+U say "The game's sound isn't
+ready yet" for such a game, and a bot that starts in it says that it couldn't turn the game's speech off.
+
+A game muted by **Always** talks again when you choose another mode for it (while a bot still runs
+in it, **While a bot runs** keeps it quiet until the run ends), and **Always** mutes it again when you
+come back to it. A game you muted or unmuted yourself, with **Ctrl+M** or **Ctrl+U** or by sending it
+`mute` or `unmute`, stays as you left it.
+
+If Uncle Farmer stopped without giving a game its speech back (a crash, or closing it by force while
+a bot ran), that game stays mute. The next time Uncle Farmer starts, it finds the game silent and
+lets it talk again, unless its mode keeps it quiet (**Always**, or **Whenever its window isn't in
+front**, which decide for themselves) or you muted it with **Ctrl+M** since.
 
 **Mute or unmute a game manually**
 
@@ -2406,14 +2502,18 @@ character keeps its own choices.
 - **Accept requests to join my team.** When a player asks to join, the game plays a sound for the
   leader. Uncle Farmer hears it between fights and lets in only the players you allow, chosen in
   **Who may join**: your trusted players (Private messages), your friends in the game, or the
-  names and ids you type. Anyone else is left waiting: the bot never presses "refuse", and the log
+  names and ids you type (a name or id followed by `@` and a server, such as `Kim@S1`, counts on that
+  server only, as in Private messages). Anyone else is left waiting: the bot never presses "refuse", and the log
   names them once. Requests that arrived while the bot wasn't farming are looked at as farming
   starts.
 - **Remove members who go offline.** Every few minutes (or only when the run passes through a
   town), the bot opens the member list and presses the game's info key (G) on each member. The
   game answers for a member who is online and says nothing for one who isn't. A member who doesn't
   answer is asked again, with twice the wait, before being removed.
-- **Hand the team over when the run ends**, to the first player of your list who is in the team.
+- **Hand the team over when the run ends**, to the first player of your list who is in the team (the
+  list can hold `Kim@S1` too: that player on that server only).
+  A run here means a plan or a script that farms: a tool from the Tools menu, Dungeons included,
+  neither hands the team over nor stays in town.
   If none of them is, the team stays with your character and the log says so.
 - **Create my team when the run starts**, with the name you type (letters and numbers), wherever
   the run starts. If your team has another name, the bot can disband it and make it again (a
@@ -2654,6 +2754,8 @@ Trusted players can use commands to check information or control your character.
 
 Trusted players do not receive the automatic replies intended for strangers.
 
+**Accept their team invites** is obeyed whether or not a bot is running: unticked, a trusted player's team invite is closed like any other window the game opens.
+
 **When the game window is in front**
 
 When a game's own window is in the foreground, you handle private messages yourself. Uncle Farmer does not read them aloud or play notification tones, but the messages still appear in the log and Chat window.
@@ -2682,7 +2784,7 @@ Available commands include:
 - `pause` — Pauses the bot.
 - `resume` — Resumes the bot.
 - `stop` — Stops the current run.
-- `start [plan]` — Starts farming, optionally using the named plan.
+- `start [plan]` — Starts farming, optionally using the named plan. A part of the name is enough when it fits one plan only; when it fits several, the answer lists them and nothing starts.
 - `home` — Sends your character home.
 - `come` — Sends your character to the trusted player.
 - `follow` — Follows the trusted player.
@@ -2706,7 +2808,7 @@ Uncle Farmer automatically accepts team invitations from trusted players. It dec
 
 `wait 45` logs your character out for 45 minutes, then logs the same character back in and the run goes on where it was (the minutes logged out don't count in its results). `wait` alone waits the minutes set in **Private messages**. It works only with **They may log me out for a while and back in (wait)** ticked there; otherwise it answers "That command is turned off on this character."
 
-The bot logs out the way you do (the setting menu, F1, then Switch account) and logs back in with the game's saved account, so the character must have been logged in once with Uncle Farmer open. While logged out, no private message can reach it. Meanwhile the Games list says **Logged out for a while** with the minutes left, and the **Pause** button (F6) reads **Log back in now**: press it to end the wait early. Press **Stop** in Uncle Farmer during the wait and the character stays logged out. If logging back in fails five times, a minute apart, the run stops.
+The bot logs out the way you do (the setting menu, F1, then Switch account) and logs back in with the game's saved account, so the character must have been logged in once with Uncle Farmer open. While logged out, no private message can reach it. Meanwhile the Games list says **Logged out for a while** with the minutes left, and the **Pause** button (F6) reads **Log back in now**: press it to end the wait early. Press **Stop** in Uncle Farmer during the wait and the character stays logged out; a trusted player's `stop` message ends the wait the same way. While the wait lasts, questions such as `status` are still answered, and any other command is answered "Busy". If logging back in fails five times, a minute apart, the run stops.
 
 ### Using `come`
 
@@ -2869,10 +2971,13 @@ If you're reporting a bug, opening an issue on GitHub is usually the best way to
 
 **Help → Prepare a report for the developers** puts everything the developers need into one zip
 file: choose today, the last 3 days or the last 7 days, then where to save it (the Desktop by
-default). It holds those days' logs and field logs, the start, close and update logs, the menus
+default). It holds those days' logs and field logs, each character's log (only the lines of those days), the start, close and update logs, the menus
 seen, the agent's own logs of the games of those days (from `agent\run`), your character profiles,
-plans, scripts and settings. Every e-mail address in it is replaced with `<email>`, and the agent's
-port files are never in it. Send that one file instead of the two folders.
+plans, scripts and settings. Every e-mail address in it is replaced with `<email>` and the Windows
+user name in a path with `<user>`, and the agent's port files are never in it. Everything else is
+in it as it is: your character names and ids (also in the names of the files `logs\chars` and `profiles`), the names of the players you trust, your saved
+replies, the names of players seen in the logs, the folders you set. Read the choices in the dialog
+before you send it. Send that one file instead of the two folders.
 
 The field log (`logs\field-<day>.jsonl`) also has a line for every skill cast: when, how many hits
 and critical hits, the damage, and the rage or combos before it, so a log tells how a class really
@@ -2962,7 +3067,8 @@ Uncle Farmer also keeps wx in English left-to-right mode, so its interface does 
 ### Reacting to sounds in scripts
 
 `sound_watch <ids>` changes the game's global watch filter. `sound_mute <ids>` changes its mute
-filter. Both persist until changed or the game exits. `sound_wait <ids> timeout=30` waits for a
+filter, and so replaces the one list the game has, the Sound Silencer's saved rules included (see
+the Sound Silencer). Both persist until changed or the game exits. `sound_wait <ids> timeout=30` waits for a
 new matching request and keeps Stop/Pause responsive. It uses a temporary connection subscription,
 so it does not replace other sound listeners. A timeout sets `sound_received`
 to false. Missing positions set `sound_positioned` to false.

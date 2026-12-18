@@ -22,7 +22,7 @@ import threading
 from collections.abc import Sequence
 from typing import Any, cast
 
-from .. import jsonio as json, paths
+from .. import applog, jsonio as json, paths
 from ..i18n import _
 from .bot import Bot, Stopped
 
@@ -77,23 +77,19 @@ def wanted(p: dict[str, Any], which: str) -> list[dict[str, Any]] | None:
 # ---------------------------------------------------------------- the bonus of medals that share a name
 def bonuses() -> dict[str, str]:
     """{medal id: its bonus}, as read from the game before."""
-    try:
-        with open(os.path.join(paths.PROFILES, BONUS_FILE), encoding="utf-8") as f:
-            got = json.load(f)
-    except (OSError, ValueError):
-        return {}
-    return {str(k): str(v) for k, v in got.items()} if json.is_object(got) else {}
+    got = json.read_object_or_empty(os.path.join(paths.PROFILES, BONUS_FILE))
+    return {str(k): str(v) for k, v in got.items()}
 
 
 def _keep_bonuses(found: dict[str, str]) -> None:
-    with _lock:
-        known = bonuses()
+    def change(known: dict[str, Any]) -> bool:
         known.update(found)
+        return True
+    with _lock:
         try:
-            with open(os.path.join(paths.PROFILES, BONUS_FILE), "w", encoding="utf-8") as f:
-                json.dump(known, f, ensure_ascii=False, indent=1)
-        except OSError:
-            pass
+            json.update_object(os.path.join(paths.PROFILES, BONUS_FILE), change)
+        except OSError as e:
+            applog.write("couldn't keep the medal bonuses (%s): %s" % (BONUS_FILE, e), "WARNING")
 
 
 def bonus_of(text: str) -> str:

@@ -58,6 +58,9 @@ class Bot:
         d = math.hypot(e["x"] - snap["self"]["x"], e["y"] - snap["self"]["y"])
         return math.inf if limit is not None and d > limit else d
 
+    def walk_to(self, cell: tuple[float, float], near: Any = None) -> str:
+        return "arrived"
+
     def talk(self, name: str, at: Any = None, stand: Any = None) -> bool:
         self.talks.append((name, at))
         if self.taken_on_the_way:

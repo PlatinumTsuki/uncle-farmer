@@ -4,6 +4,7 @@ and the updater."""
 from __future__ import annotations
 
 import os
+from collections.abc import Callable
 from typing import Any
 
 import wx
@@ -12,7 +13,7 @@ from .. import __version__, applog, daily, gameinstall, i18n, paths, settings, u
 from ..engine import resume
 from ..i18n import _
 from . import agentfix
-from .common import Dialog, ask, ask_ok, buttons, enable_label, error, group, info, modal, ok_cancel, opens, page, tabs
+from .common import Dialog, ask, ask_ok, buttons, enable_label, error, group, info, modal, ok_cancel, opens, page, show_control, tabs
 
 SPEECH_MODES = settings.GAME_SPEECH_MODES
 AFTER = ("nothing", "close_game", "shutdown")
@@ -20,9 +21,12 @@ CHECK_UPDATES = wx.ID_HIGHEST + 41      # Updater tab, "Save and check for updat
 
 
 class SetupDialog(Dialog):
-    def __init__(self, parent: wx.Window, app_settings: dict[str, Any]) -> None:
+    def __init__(self, parent: wx.Window, app_settings: dict[str, Any],
+                 bots_running: Callable[[], bool] = lambda: False) -> None:
         super().__init__(parent, title=_("Settings"), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.s = app_settings
+        self.bots_running = bots_running        # asked when Install or Remove is pressed: runs start and end meanwhile
+        self.installed_folder = ""              # the folder Install put the agent in: Cancel doesn't undo that
         root = wx.BoxSizer(wx.VERTICAL)
         nb = tabs(self)
         self.game_page(nb)
@@ -74,6 +78,9 @@ class SetupDialog(Dialog):
         self.langs = i18n.languages()
         codes = [c for c, _n in self.langs]
         lang = self.s.get("language", "en")
+        if isinstance(lang, str) and lang and lang not in codes:       # a catalog that is gone: keep the saved code, don't switch to English
+            self.langs.append((lang, lang))
+            codes.append(lang)
         self.lang = f.choice(_("&Language:"), [n for _c, n in self.langs], codes.index(lang) if lang in codes else 0)
 
     def day_page(self, nb: wx.Notebook) -> None:
@@ -129,9 +136,9 @@ class SetupDialog(Dialog):
             lines=3)
         f = group(panel, box, _("Rotation"))
         self.log_mb = f.number(_("Start a new file after (MB, 0 = never):"),
-                               int(self.s.get("log_max_mb", applog.DEFAULT_MAX_MB) or 0), 0, 1000)
+                               applog.shown_megabytes(self.s.get("log_max_mb", applog.DEFAULT_MAX_MB)), 0, 1000)
         self.log_kept = f.number(_("Keep &old files:"),
-                                 int(self.s.get("log_backups", applog.DEFAULT_BACKUPS) or 1), 1, 50)
+                                 applog.shown_backups(self.s.get("log_backups", applog.DEFAULT_BACKUPS)), 1, 50)
         f.readonly(_("About:"), _(
             "A file that reaches the size above is kept as name.1, the older ones move to name.2 and "
             "so on, and the oldest is dropped. The day's run log is rotated the same way inside its day."),
@@ -183,8 +190,8 @@ class SetupDialog(Dialog):
 
     def valid(self) -> bool:
         if self.day_on.GetValue() and not daily.valid(self.day_at.GetValue()):
+            show_control(self.day_at)
             error(self, _("Enter the daily stop time as HH:MM, for example 04:50."))
-            self.day_at.SetFocus()
             return False
         return True
 
@@ -200,11 +207,12 @@ class SetupDialog(Dialog):
             "missing": _("Not installed. Press Install, then restart the game."),
             "installed": _("Installed. If the game was running when you installed it, restart the game."),
             "other": _("An older Uncle Farmer agent is installed. Press Install to update it."),
+            "unreadable": agentfix.unreadable_text(),
         }.get(st, _("Mist World isn't in this folder. Choose the folder that has mw.exe."))
         if not os.path.exists(paths.AGENT_JAR):
             text += " " + _("The agent file is missing from Uncle Farmer's agent folder.")
         self.status.ChangeValue(text)
-        self.install_btn.Enable(st in ("missing", "other"))
+        self.install_btn.Enable(st in ("missing", "other") and os.path.isfile(paths.AGENT_JAR))
         self.remove_btn.Enable(st in ("installed", "other"))
 
     def on_browse(self, _evt: wx.Event) -> None:
@@ -214,25 +222,40 @@ class SetupDialog(Dialog):
                 self.folder.SetValue(d.GetPath())
 
     def on_find(self, _evt: wx.Event | None, quiet: bool = False) -> None:
-        found = gameinstall.running_game_folders()
+        found = gameinstall.running_game_folder()
         if found:
-            self.folder.SetValue(found[0])
+            self.folder.SetValue(found)
         elif not quiet:
             info(self, _("Mist World isn't running. Start it, or use Browse."))
 
+    def agent_busy(self) -> bool:
+        """Install and Remove change the game's settings at once (Cancel doesn't undo them), and a game
+        closes under a running bot: they wait until every bot has stopped, as the reinstall at start does."""
+        if not self.bots_running():
+            return False
+        error(self, _("A bot is running. Stop every running bot, then use Install or Remove."))
+        return True
+
     def on_install(self, _evt: wx.Event) -> None:
-        try:
-            gameinstall.install(self.folder.GetValue().strip())
-        except OSError as e:
-            error(self, _("Couldn't change the game's settings: {err}", err=e))
+        if self.agent_busy():
             return
+        folder = self.folder.GetValue().strip()
+        try:
+            gameinstall.install(folder)
+        except OSError as e:
+            error(self, agentfix.settings_error(e, folder))
+            self.refresh()          # the file may have changed before the failure
+            return
+        self.installed_folder = folder
         self.refresh()
-        games = agentfix.running_pids()
+        games = agentfix.running_pids(folder)      # the games of this folder: another copy of the game keeps running
         if not games:
             info(self, _("Installed. Start Mist World: it loads the agent as it starts."))
             return
         if ask_ok(self, _("Installed. The open games load the agent only when they start again.\n\nPress OK to "
-                          "close every Mist World window ({n} open) now, then start Mist World again.", n=len(games)),
+                          "close Mist World ({n} open) now, then start Mist World again. A game that can't be "
+                          "asked to close itself (it has no agent yet, or doesn't answer within 3 seconds) is "
+                          "ended at once.", n=len(games)),
                   _("Reinstall the agent")):
             agentfix.close_then(games, self._games_closed)
 
@@ -245,14 +268,21 @@ class SetupDialog(Dialog):
             info(self, _("The games are closed. Start Mist World again: it loads the agent as it starts."))
 
     def on_remove(self, _evt: wx.Event) -> None:
+        if self.agent_busy():
+            return
         if not ask(self, _("Remove the agent from the game? The bot won't work until you install it again.")):
             return
+        folder = self.folder.GetValue().strip()
         try:
-            gameinstall.uninstall(self.folder.GetValue().strip())
+            gameinstall.uninstall(folder)
         except OSError as e:
-            error(self, _("Couldn't change the game's settings: {err}", err=e))
+            error(self, agentfix.settings_error(e, folder))
+            self.refresh()
             return
+        if folder == self.installed_folder:
+            self.installed_folder = ""          # nothing is left there for Cancel to keep
         self.refresh()
+        info(self, _("The agent is removed from the game's settings. This is done now: Cancel doesn't bring it back."))
 
     def apply(self) -> None:
         self.s["game_folder"] = self.folder.GetValue().strip()

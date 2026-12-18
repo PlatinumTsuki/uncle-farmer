@@ -17,7 +17,7 @@ from ... import gamemem, jsonio
 from ...errors import carry_on
 from ...i18n import _
 from .. import takeback
-from .base import (STOPPING, GameBroken, GameLost, PausedUnread, Stopped, WrongCharacter)
+from .base import (NPC_HP, STOPPING, DayOver, GameBroken, GameLost, PausedUnread, Stopped, WrongCharacter)
 from ...clock import Flag, StopFlag
 from ...link import GameLink
 from .parts import as_bot, Parts
@@ -52,6 +52,7 @@ class ReadingMixin(Parts):
 
     held: set[str]
     guarding: bool
+    speech_front: bool          # the game's speech follows the window in front (the main window sets it)
     daily_stop_at: float
     daily_done: bool
     daily_reset: str
@@ -73,6 +74,7 @@ class ReadingMixin(Parts):
     _memory_at = 0.0
     _memory_logged = 0.0
     _memory_warned = False
+    _memory_unread = False      # the game's address space couldn't be read, and the log said so
 
     @property
     def _game(self) -> GameLink:
@@ -86,12 +88,23 @@ class ReadingMixin(Parts):
     def _stop(self) -> StopFlag:
         return self.stop_event
 
-    resumed_at: float = 0.0      # when a pause last ended (check)
-
     _snap_at: float = 0.0
     _snap_self: dict[str, Any] | None = None
     _snap_map_id: int | None = None
     notes_map: int | None = None      # the map the notes about monster ids were made on (snap)
+
+    day_pending: bool = False    # the daily stop was raised and the run's ending hasn't begun
+
+    def _day_over(self) -> DayOver:
+        return DayOver(_("it's {time} - the day's farming is over (the drop time resets at {reset})",
+                         time=time.strftime("%H:%M"), reset=self.daily_reset))
+
+    def day_gate(self) -> None:
+        """Before farming goes on: the daily stop again, when something passed over it (a reading
+        that must never stop a run, a pause) - it must not be lost, or the farm crosses the drop
+        time's reset. Not in a dungeon, which spends none."""
+        if self.day_pending and not getattr(self, "in_instance", False) and not self._stop.is_set():
+            raise self._day_over()              # (Stop keeps its own words: check says them)
 
     def check(self) -> None:
         if self._stop.is_set():
@@ -103,8 +116,8 @@ class ReadingMixin(Parts):
             # (defend, then the plan's end place) without this firing again. Not inside a
             # dungeon: it spends no drop time, and the stop comes once the game moves us out.
             self.daily_done = True
-            raise Stopped(_("it's {time} - the day's farming is over (the drop time resets at {reset})",
-                            time=time.strftime("%H:%M"), reset=self.daily_reset))
+            self.day_pending = True
+            raise self._day_over()
         self._check_server()
         if self._pause.is_set():
             walking = set(self.held)
@@ -113,7 +126,9 @@ class ReadingMixin(Parts):
             # (the run's guard keeps them out only while the bot presses keys).
             guarded = getattr(self, "guarding", False) and self._game.send("guardmods off") == "off"
             # ... and so is its speech: a run mutes the game, and the player can't play it silent
-            talking = self._game.send("speech") == "off" and self._game.send("speech on") == "on"
+            # ("front": the main window sets it by the window in front, which a pause must not undo)
+            talking = (not getattr(self, "speech_front", False)
+                       and self._game.send("speech") == "off" and self._game.send("speech on") == "on")
             self._count_pause(True)
             before = self._where()
             self.log(_("paused"))
@@ -175,7 +190,7 @@ class ReadingMixin(Parts):
         """Did the player move the character while it was paused? Said in the log when so."""
         after = self._where()
         if before is None or after is None:
-            return False
+            return True         # where we stood isn't known: a walk plans again from here, as after a move
         if before[0] != after[0]:
             self.log(_("on another map than when paused - going on from here"))
             return True
@@ -184,6 +199,19 @@ class ReadingMixin(Parts):
             return False
         self.log(_("moved {n} tiles while paused - going on from here", n="%.0f" % max(1.0, tiles)))
         return True
+
+    def _count_last_kills(self) -> None:
+        """The last blow's kill, read before the game is the player's: it would be taken for theirs
+        (and dropped) on the way out. A failure of this reading is no reason to skip the pause's own."""
+        counting: Callable[[], object] | None = getattr(self, "count_kills", None)
+        if counting is None:
+            return
+        try:
+            counting()
+        except (PausedUnread, *STOPPING):
+            raise
+        except Exception as e:  # noqa: BLE001 - a convenience: the pause itself is still counted
+            carry_on(e, "the last kill before a pause")
 
     def _count_pause(self, paused: bool) -> None:
         """Paused, the game is the player's: what they kill, pick up or earn by hand is not the
@@ -195,6 +223,8 @@ class ReadingMixin(Parts):
         if paused:
             self._once = "pause"
         try:
+            if paused:
+                self._count_last_kills()
             if not paused:
                 tracker = getattr(self, "kill_tracker", None)
                 me: dict[str, Any] = getattr(self, "last_me", None) or {}
@@ -237,12 +267,16 @@ class ReadingMixin(Parts):
                 raise GameBroken(self.broken)
         if now - self._memory_at < 60:
             return
+        self._memory_at = now           # tried: a reading that fails comes again in a minute, not at every look
+        pid = getattr(self.a, "pid", None)
         try:
-            pid = getattr(self.a, "pid", None)
             space = gamemem.address_space(pid) if isinstance(pid, int) else None
         except Exception:      # a reading that fails must never stop a run
             space = None
         if not space:
+            if isinstance(pid, int) and not self._memory_unread:
+                self._memory_unread = True
+                self.log(_("the game's memory can't be read: the warning that it is running out is off"))
             return
         used, limit = space
         if not self._memory_warned and limit - used < MEMORY_LOW_MB:
@@ -254,7 +288,6 @@ class ReadingMixin(Parts):
             threads = health.get("threads")
             self.log(_("game memory: {used} of {limit} MB in use", used=used, limit=limit)
                      + (_(", {n} threads", n=threads) if threads else ""))
-        self._memory_at = now
 
     _server_at = 0.0
 
@@ -473,18 +506,27 @@ class ReadingMixin(Parts):
     FROZEN_LOOKS = 4          # readings of the world...
     FROZEN_GAP = 3.0          # ... this many seconds apart, all the same: frozen
 
+    @staticmethod
+    def _could_move(e: dict[str, Any]) -> bool:
+        """Can this being of the world show a change? Town NPCs (20 million HP) and what lies on the
+        ground (a monster with no HP) stand still in a living world as in a frozen one."""
+        if e.get("kind") == "npc" or e.get("hp") == NPC_HP:
+            return False
+        return not (e.get("kind") == "monster" and not e.get("hp"))
+
     def world_frozen(self) -> bool:
         """Whether nothing at all changes in the game's world: our place and HP, and every
         monster's, player's and effect's place and HP, the same over FROZEN_LOOKS readings. A
-        living map always has something moving (effects come and go every few seconds). With
-        nothing else in sight it can't be told: False."""
+        living map has something moving (effects come and go every few seconds). With nothing in
+        sight that could move - no one, or only town NPCs and loot on the ground - it can't be
+        told: False."""
         seen: object = None
         for i in range(self.FROZEN_LOOKS):
             if i:
                 self.sleep(self.FROZEN_GAP)
             s = self._game.json("mem state" if getattr(self, "agent_state", False) else "mem")
             rows: list[dict[str, Any]] = (s.get("entities") or []) if jsonio.is_object(s) and s.get("ok") else []
-            if not rows:
+            if not any(self._could_move(e) for e in rows):
                 return False
             me: dict[str, Any] = s.get("self") or {}
             look = (me.get("x"), me.get("y"), me.get("hp"),
@@ -594,11 +636,11 @@ class ReadingMixin(Parts):
         player: when the two disagree, the game was changing maps during the reads, so wait."""
         end = self.clock.time() + seconds
         while self.clock.time() < end:
-            m = self._game.json("mem map")
+            m = self._game.json(MAP)
             if "error" not in m and m.get("id"):
                 s = self._game.json("mem self")
                 if "error" not in s:
-                    after = self._game.json("mem map")
+                    after = self._game.json(MAP)
                     if "error" not in after and after.get("id") == m["id"]:
                         self.last_me = s
                         return m["id"]
@@ -606,7 +648,10 @@ class ReadingMixin(Parts):
                 raise PausedUnread("map 0")        # (the sleep below would pause again inside the pause)
             self.sleep(0.3)
         self.me()                 # still unreadable: stop with the game's own reason
-        return self._map_now()
+        here = self._map_now()
+        if not here:              # the player reads, but the map stays at 0: no map to hand on
+            raise Stopped(_("the game can't be read: {why}", why="map 0"), final=True)
+        return here
 
     def minutes(self) -> float:
         return (self.clock.time() - self.started) / 60.0
@@ -664,9 +709,12 @@ class ReadingMixin(Parts):
         spent = {k: t.get(k, 0.0) for k in self.PHASES}
         spent["other"] = max(0.0, total - sum(spent.values()))
         text = ", ".join("%s %d%%" % (names[k], round(100 * v / total)) for k, v in spent.items() if v >= 1)
-        self.log(_("last {minutes} min: {kills} kills ({rate} an hour), {secs:.1f} s a kill - {parts}",
-                   minutes=int(total / 60), kills=kills, rate=int(kills * 3600 / total),
-                   secs=total / kills if kills else total, parts=text))
+        if kills:
+            self.log(_("last {minutes} min: {kills} kills ({rate} an hour), {secs:.1f} s a kill - {parts}",
+                       minutes=int(total / 60), kills=kills, rate=int(kills * 3600 / total),
+                       secs=total / kills, parts=text))
+        else:
+            self.log(_("last {minutes} min: no kills - {parts}", minutes=int(total / 60), parts=text))
         # Contribution is what a night is judged by: the kill counter counts shared kills too
         # (since 2026-10-16), so it can rise while what we earn falls.
         was, got = t.get("_contribution", -1), self.contribution_now()

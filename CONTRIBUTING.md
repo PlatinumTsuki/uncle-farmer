@@ -28,14 +28,15 @@ Include as much of the following information as you can:
 - What happened instead.
 - Which map you were on.
 - Which plan or script you were running.
-- The day's log from the `logs` folder, if available.
+- The log of your character from the `logs/chars` folder (and `logs/errors.log`, if it exists), if available.
 
 Before sharing a log, please check it for private information. It may contain the names of players who sent your character private messages. You can remove those names before attaching the log.
 
 If Uncle Farmer won't start or won't close, please include the relevant file:
 
 - `logs/bootup.log` when startup fails.
-- `logs/teardown.log` when shutdown fails.
+- `logs/app/teardown.log` when shutdown fails.
+- `logs/updater/updater.log` when an update fails.
 
 Each startup and shutdown is recorded as a sequence of stages, from `BEGIN` to `END`. Failed stages include their traceback, which helps identify what went wrong.
 
@@ -260,7 +261,7 @@ The soak tests monitor:
 - Memory usage at the start, middle, and end. Memory use should level off.
 - Threads and open handles. They should return to their previous levels after every start and stop.
 - Results compared with what actually happened in the simulated game. There should be no drift.
-- `errors.log`, which should remain empty.
+- `errors.log` and the `ERROR` lines of the character logs under `logs/chars`, which should remain empty (a run's crash goes to its character's log).
 - Stuck walks, which should not occur.
 - Keyboard keys, which every run must release before its connection closes.
 
@@ -497,7 +498,7 @@ The build then checks the following:
    UncleFarmer.exe --self-test report.json
    ```
 
-   This checks the libraries, routing DLL, data, translations, and agent jar through `unclefarmer/selftest.py`. It must finish within two minutes.
+   This checks the libraries, routing DLL, data, translations, and agent jar through `unclefarmer/selftest.py`. It must finish within two minutes. The exit code is 0 when every required check passed, 1 when one failed and 2 when the report file itself could not be written (its folder is created when it is missing).
 
 3. The build creates `build-info.json` and `<zip>.sha256`, containing the SHA-256 hash of the finished zip.
 
@@ -834,6 +835,12 @@ Keep these rules in mind:
 - An empty `msgstr` means the application continues to display the English text.
 - Keep every `{placeholder}` exactly as it appears in the original string.
 - Do not translate or remove placeholders.
+- A translation tool may mark an entry `#, fuzzy` (a guess). `--strings` keeps it, still flagged, but the
+  application does not use it until you check it and remove the flag.
+- A translation whose string was reworded or removed moves to the `#~` lines at the end of the file; it comes
+  back by itself if the English text returns.
+- A `&` marks the letter used with Alt. Keep it in each label that has one, and give two labels of the same
+  window or tab different letters; `tests/test_alt_letters_languages.py` fails when a letter is used twice.
 
 ### 4. Refresh the translation files
 
@@ -853,6 +860,16 @@ This command:
 The application loads the compiled translation using gettext.
 
 wx also loads the same translation catalog, along with its own `wxstd` catalog for standard buttons and menus.
+
+### 5. Translate the standard buttons
+
+wx's standard buttons (Cancel, Yes, No, Close...) come from a second catalog, because the built application
+has none of wx's own. For a new language, also copy `lang/fr/LC_MESSAGES/wxstd.po` to
+`lang/<language code>/LC_MESSAGES/wxstd.po`, translate it the same way and run `--strings`, which compiles it.
+`tests/test_i18n.py` fails for a language without this file.
+
+Always commit the compiled `lang/<code>/LC_MESSAGES/*.mo` files with their `.po`: a test compares each
+`unclefarmer.mo` with a fresh compilation of its `.po`.
 
 ## Licence
 

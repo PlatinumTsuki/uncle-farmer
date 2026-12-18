@@ -77,13 +77,13 @@ def resolve(which: str) -> str:
     if which == "master":
         return run("gh", "api", "repos/%s/releases/latest" % REPO, "--jq", ".tag_name").strip()
     if which == "dev":
-        out = run("gh", "api", "repos/%s/releases?per_page=30" % REPO, "--jq",
-                  '[.[] | select(.prerelease and (.draft | not) and (.tag_name | test("-dev\\\\.")))'
-                  ' | .tag_name] | .[]')
-        tags = [t for t in out.split() if t]
-        if not tags:
+        # the updater's own choice (which releases count as dev builds, which is newest), so the CI
+        # updates from what a player on the Dev channel would be offered
+        listing = json.loads(run("gh", "api", "repos/%s/releases?per_page=%d" % (REPO, updater.DEV_PAGE)))
+        builds = [b for b in (updater._dev(r) for r in listing) if b is not None]  # pyright: ignore[reportPrivateUsage]
+        if not builds:
             raise SystemExit("no dev pre-release to update from")
-        return max(tags, key=lambda t: [int(x) for x in t.lstrip("v").replace("-dev.", ".").split(".")])
+        return "v" + max(builds, key=lambda b: updater.version_tuple(b["version"]))["version"]
     return which
 
 
@@ -117,6 +117,11 @@ def read(path: str) -> str:
 UPDATE_LOGS = ("logs/updater/updater.log", "logs/update.log")
 
 
+def update_failed(app: str, version: str) -> bool:
+    marker = "the update to %s didn't finish" % version
+    return any(marker in read(os.path.join(app, name)) for name in UPDATE_LOGS)
+
+
 def update_finished(app: str, version: str) -> bool:
     marker = "the update to %s finished" % version
     return any(marker in read(os.path.join(app, name)) for name in UPDATE_LOGS)
@@ -144,7 +149,7 @@ def wait(what: str, check: Callable[[], bool], app: str, version: str) -> None:
         if check():
             print("  ok:", what, flush=True)
             return
-        if "the update to %s didn't finish" % version in read(os.path.join(app, "logs", "update.log")):
+        if update_failed(app, version):
             break               # the restarted app has reported the failure: no point waiting on
         time.sleep(1)
     report(app)

@@ -397,11 +397,46 @@ def test_area_skills_are_weighed_by_damage_not_by_how_many_they_could_take(clock
     assert "Blazing Storm" not in g.log, g.log        # no channel permission without Blazing Combo
 
 
+def test_the_pack_setting_does_not_hold_back_an_area_skill_with_a_damage_figure(
+        clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
+    # the dungeon setting "area skills on this many monsters" only governs skills with no damage figure
+    monkeypatch.setattr(Bot, "pack_min", 6, raising=False)
+    g, _b, _sb = fight(clock, WITCHER, [], 30, pack=2, dist=6.0, mob_hp=250000)
+    assert "Skeleton Explosion" in g.log, g.log
+
+
+def test_the_pack_setting_is_what_an_area_skill_with_no_damage_figure_waits_for(
+        clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(Bot, "pack_min", 5, raising=False)
+    four, _b, _sb = fight(clock, ["Magic Sphere", "Icicle"], [], 30, pack=4, dist=6.0, mob_hp=250000)
+    five, _b, _sb = fight(clock, ["Magic Sphere", "Icicle"], [], 30, pack=5, dist=6.0, mob_hp=250000)
+    assert "Icicle" not in four.log and "Icicle" in five.log, (four.log, five.log)
+
+
 def test_an_area_skill_with_no_damage_figure_still_waits_for_a_pack(clock: Clock) -> None:
     # Icicle's text gives no damage: it goes on a pack of pack_min, never on fewer
     two, _b, _sb = fight(clock, ["Magic Sphere", "Icicle"], [], 30, pack=2, dist=6.0, mob_hp=250000)
     three, _b, _sb = fight(clock, ["Magic Sphere", "Icicle"], [], 30, pack=3, dist=6.0, mob_hp=250000)
     assert "Icicle" not in two.log and "Icicle" in three.log, (two.log, three.log)
+
+
+def left_out_lines(clock: Clock, talents: list[str], use: str, profile: dict[str, Any] | None = None) -> list[str]:
+    bot = Bot(Game(clock, ["Fireball", "Fire Impact", "Pyroblast", "Blazing Storm"], talents),
+              dict({"skill_use": {"Pyroblast": use}}, **(profile or {})))
+    combat.SkillBook(as_parts(bot))
+    return [line for line in bot.lines if "left out although set to" in line]
+
+
+def test_an_elf_is_told_when_a_channel_set_to_ready_cannot_be_cast(clock: Clock) -> None:
+    assert len(left_out_lines(clock, [], "ready")) == 1                                   # no Blazing Combo talent
+    assert "Pyroblast" in left_out_lines(clock, [], "ready")[0]
+    assert len(left_out_lines(clock, ["Blazing Combo"], "ready", {"use_combos": False})) == 1   # combos switched off
+
+
+def test_an_elf_is_not_told_when_the_channel_can_be_cast_or_was_not_asked_for(clock: Clock) -> None:
+    assert left_out_lines(clock, ["Blazing Combo"], "ready") == []
+    assert left_out_lines(clock, [], "auto") == []
+    assert left_out_lines(clock, [], "never") == []
 
 
 @pytest.mark.parametrize("channel", ["Pyroblast", "Blazing Storm"])

@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -64,9 +65,20 @@ class Stage:
         self.lines.append(line)
 
 
-def read_at(at: float) -> None:
+def shards_sig() -> str:
+    """The fingerprint the note is to carry: SHA-256 of data/shards.json."""
+    with open(os.path.join(paths.DATA, "shards.json"), "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
+def read_at(at: float, sig: str | None | bool = True) -> None:
+    """The note of a reading at that time, for the data/shards.json there is now (sig True), another
+    one (a text) or one from a version that didn't say (False)."""
+    note: dict[str, Any] = {"at": at}
+    if sig is not False:
+        note["sig"] = shards_sig() if sig is True else sig
     with open(os.path.join(paths.PROFILES, town.SHARD_PRICES_READ), "w", encoding="utf-8") as f:
-        json.dump({"at": at}, f)
+        json.dump(note, f)
 
 
 def test_prices_read_minutes_ago_are_not_read_again_by_a_list() -> None:
@@ -93,6 +105,36 @@ def test_prices_never_read_or_from_the_future_are_read() -> None:
     assert town.shard_prices_age(as_bot(b)) is None
 
 
+@pytest.mark.usefixtures("data")
+def test_prices_read_before_an_update_put_its_own_prices_back_are_read_again() -> None:
+    shards = Path(paths.DATA) / "shards.json"
+    b = Stage()
+    read_at(b.clock.time() - 20 * 60)
+    assert triggers._prices_fresh(as_bot(b), "update_shard_prices", b.log) is True
+    shards.write_text(shards.read_text(encoding="utf-8").replace('"price"', '"price" ', 1), encoding="utf-8")   # the release's file
+    assert town.shard_prices_age(as_bot(b)) is None
+    assert triggers._prices_fresh(as_bot(b), "update_shard_prices", b.log) is False
+
+
+@pytest.mark.usefixtures("data")
+def test_a_note_from_a_version_that_did_not_say_which_file_it_was_for_is_read_again() -> None:
+    b = Stage()
+    read_at(b.clock.time() - 20 * 60, sig=False)
+    assert town.shard_prices_age(as_bot(b)) is None
+    read_at(b.clock.time() - 20 * 60, sig="not a fingerprint of this file")
+    assert town.shard_prices_age(as_bot(b)) is None
+    read_at(b.clock.time() - 20 * 60, sig=None)               # (a number where the text should be)
+    assert town.shard_prices_age(as_bot(b)) is None
+
+
+@pytest.mark.usefixtures("data")
+def test_prices_with_no_price_file_to_compare_are_read_again() -> None:
+    b = Stage()
+    read_at(b.clock.time() - 20 * 60)
+    (Path(paths.DATA) / "shards.json").unlink()
+    assert town.shard_prices_age(as_bot(b)) is None
+
+
 def test_other_jobs_are_never_held_back() -> None:
     b = Stage()
     read_at(b.clock.time())
@@ -113,6 +155,14 @@ def test_reading_the_market_notes_the_time() -> None:
     update(market([("Level 1 Ruby Shard", 2550, 2550)]))
     age = town.shard_prices_age(as_bot(object()))   # no clock: the system one, as update()
     assert age is not None and age < 60
+
+
+@pytest.mark.usefixtures("data")
+def test_the_note_is_saved_whole_and_names_the_file_it_is_for() -> None:
+    update(market([("Level 1 Ruby Shard", 2550, 2550)]))
+    with open(os.path.join(paths.PROFILES, town.SHARD_PRICES_READ), encoding="utf-8") as f:
+        note = json.load(f)
+    assert set(note) == {"at", "sig"} and note["sig"] == shards_sig()
 
 
 @pytest.mark.usefixtures("data")

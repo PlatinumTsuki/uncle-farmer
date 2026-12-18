@@ -161,6 +161,17 @@ final class Keys implements Runnable {
             return v != null || !playersOnHook(key) ? v : players.get(key);
         }
 
+        /**
+         * Takes a modifier out of the table itself, whatever thread asks. remove() on the guard
+         * only forgets the player's copy (the hook's call), so the guard coming on has to go
+         * round it: the Shift, Ctrl or Alt the player holds at that moment is in the real table,
+         * and with the guard on nothing would ever take it out - the hook's remove() goes to the
+         * player's copy - so every key of ours would stay Shift+key, Ctrl+key or Alt+key.
+         */
+        void forget(Object key) {
+            super.remove(key);
+        }
+
         /** The player letting go of a modifier forgets only theirs: one we hold stays held. */
         @Override
         public Object remove(Object key) {
@@ -181,36 +192,53 @@ final class Keys implements Runnable {
     @SuppressWarnings("unchecked")
     static synchronized String guardModifiers(boolean on) {
         if (!resolve() || pressed == null) return "not ready: " + status;
-        guarding = Math.max(0, guarding + (on ? 1 : -1));
         try {
             Object m = pressed.get(null);
-            GuardedKeys g;
-            if (m instanceof GuardedKeys) {
-                g = (GuardedKeys) m;
-            } else if (guarding == 0) {
-                return "off";
-            } else if (!(m instanceof java.util.HashMap)) {
-                return "not ready: Win.e is not a HashMap";
-            } else {
-                g = new GuardedKeys((Map<Object, Object>) m);
-                pressed.set(null, g);
+            if (!(m instanceof GuardedKeys) && m instanceof java.util.HashMap && guarding + (on ? 1 : -1) > 0) {
+                m = new GuardedKeys((Map<Object, Object>) m);
+                pressed.set(null, m);
             }
-            g.on = guarding > 0;
-            g.players.clear();
-            if (g.on) {
-                // whatever the player holds right now is forgotten too; what we hold stays
-                java.util.Set<Integer> ours = new java.util.HashSet<Integer>();
-                for (String name : HELD.keySet()) ours.add(Integer.valueOf(KEYS.get(name)[0]));
-                for (int vk = 160; vk <= 165; vk++) {
-                    if (!ours.contains(Integer.valueOf(vk))) g.remove(Integer.valueOf(vk));
-                }
-            }
-            Log.info("keys: the player's Shift, Ctrl and Alt " + (g.on ? "are ignored while the bot runs" : "count again"));
-            return g.on ? "on" : "off";
+            return guardTable(m, on);
         } catch (Throwable t) {
             Log.error("guardmods", t);
             return "failed: " + t;
         }
+    }
+
+    /** How many runs ask for the guard (tests). */
+    static synchronized int guardingRuns() {
+        return guarding;
+    }
+
+    /**
+     * One run asking for the guard (on) or no longer asking. m is Win.e as the game holds it now.
+     * The count of runs moves only when the answer is "on" or "off": a refusal leaves it where it
+     * was, so the connection that was refused (it is not marked as guarding) can't leave it high.
+     */
+    static synchronized String guardTable(Object m, boolean on) {
+        int next = Math.max(0, guarding + (on ? 1 : -1));
+        GuardedKeys g;
+        if (m instanceof GuardedKeys) {
+            g = (GuardedKeys) m;
+        } else if (next == 0) {
+            guarding = next;
+            return "off";
+        } else {
+            return "not ready: Win.e is not a HashMap";
+        }
+        guarding = next;
+        g.on = guarding > 0;
+        g.players.clear();
+        if (g.on) {
+            // whatever the player holds right now is forgotten too; what we hold stays
+            java.util.Set<Integer> ours = new java.util.HashSet<Integer>();
+            for (String name : HELD.keySet()) ours.add(Integer.valueOf(KEYS.get(name)[0]));
+            for (int vk = 160; vk <= 165; vk++) {
+                if (!ours.contains(Integer.valueOf(vk))) g.forget(Integer.valueOf(vk));
+            }
+        }
+        Log.info("keys: the player's Shift, Ctrl and Alt " + (g.on ? "are ignored while the bot runs" : "count again"));
+        return g.on ? "on" : "off";
     }
 
     private static Method handler;
@@ -287,7 +315,9 @@ final class Keys implements Runnable {
 
     static final String ALREADY = " (already held)";
 
-    static String down(String name) {
+    /** Synchronized with send(): the claim on HELD and the press go as one step, so another connection's
+     *  release of the same key can't land between them and leave the game's key up under a held entry. */
+    static synchronized String down(String name) {
         int[] k = KEYS.get(name);
         if (k == null) return "unknown key: " + name;
         // Claimed before it is sent, in one step: two connections pressing the same key at once
@@ -304,7 +334,7 @@ final class Keys implements Runnable {
         return "down " + name;
     }
 
-    static String up(String name) {
+    static synchronized String up(String name) {
         int[] k = KEYS.get(name);
         if (k == null) return "unknown key: " + name;
         HELD.remove(name);
@@ -375,10 +405,21 @@ final class Keys implements Runnable {
             java.util.Set<Object> listens = (java.util.Set<Object>) accepted.get(null);
             Integer key = Integer.valueOf(vk);
             if (listens != null && !listens.contains(key)) return true;   // the game ignores this key
-            if (typing.getInt(null) > 0) return true;     // a text box is open: hook keys do nothing then
             long now = System.currentTimeMillis();
-            if (vk == 160 || vk == 161 || vk == 162 || vk == 164 || vk == 165) {
-                // Shift, Left Ctrl, Alt: only noted as held; the next key reads them
+            if (vk == VK_LCTRL) {
+                // Left Ctrl is followed before the game looks at focus or an open text box (Win.a(III)):
+                // let go while a box opens, it must still come off Win.e, or every key after it is Ctrl+key.
+                // (The game also queues {0, 0} when it goes down, which silences its speech: not ours to do.)
+                if (down) {
+                    if (!held.containsKey(key)) held.put(key, Long.valueOf(now));
+                } else {
+                    held.remove(key);
+                }
+                return true;
+            }
+            if (typing.getInt(null) > 0) return true;     // a text box is open: hook keys do nothing then
+            if (vk == 160 || vk == 161 || vk == 164 || vk == 165) {
+                // Shift and Alt: only noted as held; the next key reads them
                 if (down) {
                     if (!held.containsKey(key)) held.put(key, Long.valueOf(now));
                 } else {

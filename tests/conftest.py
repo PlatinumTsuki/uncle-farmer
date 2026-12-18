@@ -10,6 +10,7 @@ from __future__ import annotations
 import faulthandler
 import itertools
 import json
+import gc
 import os
 import shutil
 import sys
@@ -186,6 +187,100 @@ def silent(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def no_message_boxes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test opens a Windows message box: the update code shows one where nothing else can speak
+    (a copier whose rollback failed, the app that finds an update it cannot recover). A test of those
+    puts its own stand-in in place (its monkeypatch runs after this one)."""
+    if os.name == "nt":
+        import ctypes
+        def no_box(*args: object) -> int:
+            return 0
+        monkeypatch.setattr(ctypes.windll.user32, "MessageBoxW", no_box)
+
+
+def _wx_app() -> Any | None:
+    """The real wx module and its app, when a test has made them: wx is never imported just for this, and a
+    test that puts a stand-in module of its own in sys.modules (no GetApp) has no window to look after."""
+    wx = sys.modules.get("wx")
+    get_app = getattr(wx, "GetApp", None)
+    app = get_app() if callable(get_app) else None
+    return wx if app is not None else None
+
+
+_wx_session_app: Any = None
+
+
+def _keep_wx_app() -> bool:
+    """Make the wx app before a test that may use it, so that the test's own `wx.GetApp() or wx.App(False)`
+    takes this one and the app outlives the test body. A test's own app is lost when the test returns, and
+    with it the cleanup below: dialogs destroyed but not yet deleted stayed open until the process ended
+    ("UnregisterClass failed ... windows still open in this class"). Only where a test file has already
+    imported the real wx. True when the app was made here."""
+    global _wx_session_app
+    wx = sys.modules.get("wx")
+    if _wx_session_app is not None or wx is None or not hasattr(wx, "App") or not hasattr(wx, "GetApp"):
+        return False
+    if wx.GetApp() is not None:
+        return False
+    try:
+        _wx_session_app = wx.App(False)
+    except Exception:                               # no desktop to make an app on: the tests skip themselves
+        _wx_session_app = None
+    return _wx_session_app is not None
+
+
+@pytest.fixture(autouse=True, scope="session")
+def let_go_of_the_wx_app() -> Generator[None, None, None]:
+    """The kept wx app is let go of before the process ends, as every test's own copy used to be: a program
+    that ends with it still alive sometimes failed in a COM call of the input method (0x80010108)."""
+    global _wx_session_app
+    yield
+    wx = sys.modules.get("wx")
+    if _wx_session_app is not None and wx is not None:
+        for window in list(wx.GetTopLevelWindows()):
+            try:
+                window.Destroy()
+            except RuntimeError:
+                pass
+        _wx_session_app.ProcessPendingEvents()
+        _wx_session_app.Yield(True)
+    _wx_session_app = None
+    gc.collect()
+
+
+@pytest.fixture(autouse=True)
+def no_windows_left_open() -> Generator[None, None, None]:
+    """Windows gives one process about 10,000 window objects, and a test that opens a window and does not
+    destroy it keeps its share until the process ends: a full run on Windows then ended in "error 1158"
+    and access violations in whatever window test came last. A top-level window that a test left open is
+    destroyed when it ends. Windows that were already open when the test began (a module's own frame
+    fixture, made before this one) are left alone."""
+    made_here = _keep_wx_app()
+    wx = _wx_app()
+    before: set[int] = {w.GetHandle() for w in wx.GetTopLevelWindows()} if wx is not None else set()
+    yield
+    wx = _wx_app()
+    if wx is None:
+        return
+    for window in list(wx.GetTopLevelWindows()):
+        try:
+            if window.GetHandle() not in before:
+                window.Destroy()
+        except RuntimeError:
+            pass                                    # already gone: nothing to destroy
+    # Destroy() only queues a window for deletion, which the idle step of an event loop carries out: a test
+    # has no loop, so the step is made here (without it the windows, destroyed or not, stay allocated)
+    app = wx.GetApp()
+    app.ProcessPendingEvents()
+    app.Yield(True)
+    global _wx_session_app
+    if made_here and not wx.GetTopLevelWindows():
+        del app                                     # let the app go as it did when each test made its own
+        _wx_session_app = None
+        gc.collect()
+
+
+@pytest.fixture(autouse=True)
 def user_dirs(_user_base: str, monkeypatch: pytest.MonkeyPatch) -> None:
     """Every folder the app writes to, inside this test's own temp folder.
 
@@ -204,6 +299,8 @@ def user_dirs(_user_base: str, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(messages, "MESSAGES_DIR", os.path.join(app, "messages"))
     monkeypatch.setattr(messages, "REPLIES_FILE", os.path.join(app, "messages", "replies.txt"))
     monkeypatch.setattr(messages, "GOODBYES_FILE", os.path.join(app, "messages", "goodbyes.txt"))
+    from unclefarmer import errors
+    monkeypatch.setattr(errors, "_noted", set[tuple[str, str]]())     # carried-on failures are noted per test
     from unclefarmer import gameids, learnids
     gameids.forget()            # no table read for another test's folders
     # each test notes the game's numbers apart: nothing a test noted is saved when Python exits
@@ -212,6 +309,27 @@ def user_dirs(_user_base: str, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(playernames, "store", playernames.Store())       # and the players' names
     from unclefarmer.engine import npccheck
     monkeypatch.setattr(npccheck, "store", npccheck.Store())             # and the NPCs talked to
+
+
+@pytest.fixture
+def update_inline(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The update window's worker thread run on the spot, and its hand-back to the window's thread
+    (wx.CallAfter) called at once: what install_update does is seen when it returns."""
+    pytest.importorskip("wx")
+    from unclefarmer.gui.mainparts import updates
+
+    class Inline:
+        def __init__(self, target: Callable[..., object], daemon: bool = False,
+                     kwargs: dict[str, Any] | None = None) -> None:
+            self.target, self.kwargs = target, kwargs or {}
+
+        def start(self) -> None:
+            self.target(**self.kwargs)
+
+    def now(callback: Callable[..., object], *args: object) -> None:
+        callback(*args)
+    monkeypatch.setattr(updates.threading, "Thread", Inline)
+    monkeypatch.setattr(updates.wx, "CallAfter", now)
 
 
 @pytest.fixture

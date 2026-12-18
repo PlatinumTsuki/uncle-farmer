@@ -115,8 +115,7 @@ def names() -> dict[str, int]:
     if _names is None:
         got: dict[str, int] = {}
         try:
-            with open(FILE, encoding="utf-8") as f:
-                table: object = json.load(f).get("bosses", {})
+            table: object = jsonio.read(FILE).get("bosses", {})        # (a byte order mark is no fault)
         except (OSError, ValueError, AttributeError):
             table = None
         if jsonio.is_object(table):
@@ -165,8 +164,7 @@ def _death_table() -> tuple[dict[str, re.Pattern[str]], list[str]]:
         got: dict[str, re.Pattern[str]] = {}
         faults: list[str] = []
         try:
-            with open(FILE, encoding="utf-8") as f:
-                table: object = json.load(f).get("deaths")
+            table: object = jsonio.read(FILE).get("deaths")
         except (OSError, ValueError, AttributeError):
             table = None
         if jsonio.is_object(table):

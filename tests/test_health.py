@@ -327,9 +327,12 @@ def test_watch_potions_stops_a_follower_that_fights(clock: Clock, role: str, sto
 
 
 def test_watch_potions_leaves_restocked_potions_alone(clock: Clock) -> None:
-    h = H({"restock": [{"item": "Large Red Potion"}]})
+    h = H({"restock": [{"item": "Large Red Potion", "min": 30, "stock": 200, "source": "buy"}]})
+    h.bag_rows = lambda: [{"name": "Arnebia", "count": 5000}]  # type: ignore[attr-defined]
     h.potion_slots = (0.0, {}, {}, {"large red potion": 0})
     h._potions_had["hp"] = True
+    h.watch_potions(clock.now)
+    clock.advance(4)
     h.watch_potions(clock.now)
     assert h._potions_stopped is False
 
@@ -954,3 +957,97 @@ def test_health_only_in_combat_low_mp_asks_only_with_a_blue_potion_to_drink(
                  "sheet": {"mp": 500, "maxmp": 1000, "age": 0}}
         h.look_after()
         assert [k for k in h.keys_pressed if k == "r"] == asked
+
+
+# ---------------------------------------------------------------- the dispel does not need the MP potions
+class DispelBook:
+    ok = True
+    dispel_try: tuple[float, int] | None = None
+    no_dispel: int | None = None
+
+    def self_dispel(self, x: dict[str, Any]) -> bool:
+        return bool(x.get("dispel"))
+
+    def support_skills(self) -> list[dict[str, Any]]:
+        return [{"dispel": True}]
+
+
+def vitals_requests(clock: Clock, monkeypatch: pytest.MonkeyPatch, profile: dict[str, Any], book: Any,
+                    later: tuple[float, ...] = ()) -> list[str]:
+    h = H(dict({"hp_below": 60, "mp_below": 80, "use_dispel": True}, **profile))
+    h.agent_ask = True
+    h.skillbook = book
+    h._me = {"hp": 100000, "maxhp": 100000, "vitals": {"hp": 100000, "mp": 950, "debuffs": 0, "age_ms": 50}}
+    sent: list[str] = []
+
+    def send(line: str) -> str:
+        sent.append(line)
+        return "asked"
+
+    monkeypatch.setattr(h.a, "send", stand_in(h.a.send, send))
+    def support(me: dict[str, Any], now: float) -> None:
+        return None
+
+    monkeypatch.setattr(h, "support_between_fights", stand_in(h.support_between_fights, support))
+    h.look_after()
+    for wait in later:                      # (more ticks, this many seconds apart)
+        clock.advance(wait)
+        h.look_after()
+    return sent
+
+
+def test_a_class_with_a_dispel_still_reads_its_debuffs_with_the_mp_potions_off(
+        clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
+    # the debuffs are in the game's answer to the HP and MP request, which nothing else would send
+    assert vitals_requests(clock, monkeypatch, {"mp_use": False}, DispelBook()) == ["ask vitals"]
+
+
+def test_with_the_mp_potions_off_the_debuffs_are_looked_at_slowly_while_nothing_is_wrong(
+        clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
+    # no MP is ever read then: the calm rhythm (ASK_QUIET), not a request every ASK_EVERY seconds
+    off = {"mp_use": False}
+    assert vitals_requests(clock, monkeypatch, off, DispelBook(), later=(health.ASK_EVERY + 0.1,)) == ["ask vitals"]
+    assert len(vitals_requests(clock, monkeypatch, off, DispelBook(),
+                               later=(health.ASK_EVERY + 0.1, health.ASK_QUIET))) == 2
+
+
+def test_no_vitals_are_asked_for_with_the_mp_potions_off_and_nothing_to_dispel(
+        clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert vitals_requests(clock, monkeypatch, {"mp_use": False}, None) == []
+    assert vitals_requests(clock, monkeypatch, {"mp_use": False, "use_dispel": False}, DispelBook()) == []
+
+
+def test_rest_until_under_rest_below_still_rests_up_to_the_mark(clock: Clock) -> None:
+    h = H({"rest_below": 60, "rest_until": 40})
+    h.sleep = lambda seconds: clock.advance(1)
+    h._me = {"hp": 500, "maxhp": 1000}                       # 50%: under the mark, over "until"
+    seen: list[float] = []
+
+    def look(me: dict[str, Any] | None = None) -> dict[str, Any]:
+        seen.append(clock.now)
+        h._me = {"hp": 500 + 20 * len(seen) * 1, "maxhp": 1000}      # a potion gives back 2% a second
+        return h._me
+
+    h.look_after = look
+    assert h._rest_up({"hp": 500, "maxhp": 1000}) is True
+    assert len(seen) == 5                                    # up to 60%, not out at the first look
+
+
+def test_rest_until_under_rest_below_does_not_loop_without_resting(clock: Clock) -> None:
+    h = H({"rest_below": 60, "rest_until": 40})
+    h.sleep = lambda seconds: clock.advance(5)
+    h._me = {"hp": 500, "maxhp": 1000}
+
+    def look(me: dict[str, Any] | None = None) -> dict[str, Any]:
+        return h._me                                         # HP stays at 50%
+
+    h.look_after = look
+    assert h._rest_up({"hp": 500, "maxhp": 1000}) is False   # it gives up (and the farm fights), it doesn't say "rested"
+    assert h.no_rest_until > clock.now
+
+
+def test_the_heal_skill_mark_of_a_rest_follows_the_same_goal() -> None:
+    from unclefarmer.engine import combat
+    assert combat.rest_goal({"rest_below": 60, "rest_until": 40}) == 60.0
+    assert combat.rest_goal({"rest_below": 60, "rest_until": 90}) == 90.0
+    assert combat.rest_goal({}) == 90.0

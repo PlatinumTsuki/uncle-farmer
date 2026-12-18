@@ -125,6 +125,8 @@ class Struck:
         })
 
     def forget(self) -> None:
-        """Another map: ids mean other monsters."""
-        self.seen.clear()
+        """Another map: ids mean other monsters, so the last cast that struck us is no longer a clue to
+        what holds us here. The casts already written stay known: the next read asks for the last 4 s
+        again, and would write the last map's casts a second time with this map's number and the
+        name of whatever has that id here."""
         self.last = None

@@ -44,6 +44,7 @@ still works for a private fork's releases; without one, a private repository has
 from __future__ import annotations
 
 import ctypes
+import datetime
 import glob
 import hashlib
 import http.client
@@ -64,7 +65,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Collection, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from email.utils import parsedate_to_datetime
@@ -85,16 +86,19 @@ RELEASES = "https://api.github.com/repos/%s/releases?per_page=%d"   # % (REPO, D
 CHANGELOG_URL = "https://raw.githubusercontent.com/afnannasir/uncle-farmer/master/CHANGELOG.md"
 CHANGELOG_TTL = 300.0
 CHANGELOG_LIMIT = 2 * 1024 * 1024
+CHANGELOG_DEADLINE = 3.0        # times the timeout: all of the changelog, not one read of it
+API_LIMIT = 16 * 1024 * 1024    # what one answer of the GitHub API may hold (30 releases are about 1 MB)
+DOWNLOAD_MOST = 1024 ** 3       # what an update zip may be (about 40 MB), whatever the answer says
 _changelog_lock = threading.Lock()
 _changelog_cache: tuple[float, str] | None = None
 RELEASE_TTL = 300.0
-RATE_RETRY = 60
+RATE_RETRY = 60            # seconds to wait when GitHub says "later" without saying when
+RATE_MAX = 3600            # the most one answer may hold the checks back (GitHub's quota comes back within an hour)
 RATE_STATE = "update-rate-limit.json"  # anonymous quota backoff survives a restart of this copy
 _release_lock = threading.Lock()
 _release_cache: dict[tuple[str, str, str, str], tuple[float, Release | None]] = {}
 _rate_limits: dict[tuple[str, str], float] = {}  # shared by Master and Dev
 DEV_PAGE = 30               # the newest releases looked through for dev builds (CI keeps 10)
-ASSET = re.compile(r"^UncleFarmer-[\w.\-]+\.zip$", re.I)
 # the dev channel's shapes; ci_build.py checks its own copy of DEV_VERSION against this one
 DEV_VERSION = re.compile(r"^\d+\.\d+\.\d+-dev\.\d+$")
 CHANNELS = ("master", "dev")
@@ -119,6 +123,9 @@ UPDATE = os.path.join(paths.APP, "update")
 NEW = os.path.join(UPDATE, "new")
 RESULT = os.path.join(UPDATE, "result.json")
 BUSY = "busy.json"          # in UPDATE while a download, an unpack or the copier uses it
+# What busy.json says while only files of the staging folder are being written (the app's own claim,
+# a download, an unpacking); once "update copier" is there, the installation itself is being replaced.
+PREPARING = ("update", "download", "unpack")
 STALE_SECONDS = 6 * 3600    # a busy.json older than this is a leftover, whoever wrote it
 LOG = os.path.join(paths.LOGS, applog.UPDATER_LOG)
 # Incoming runtime folders are replaced whole. These also identify legacy runtime folders
@@ -164,8 +171,12 @@ class UpdateError(Exception):
 class RateLimited(UpdateError):
     def __init__(self, until: float) -> None:
         self.until = until
-        minutes, seconds = divmod(max(1, math.ceil(until - time.time())), 60)
-        delay = "%dm %02ds" % (minutes, seconds) if minutes else "%ds" % seconds
+        seconds = max(1, math.ceil(until - time.time()))
+        minutes = math.ceil(seconds / 60)       # said in words: a screen reader reads "1m 05s" badly
+        if seconds < 60:
+            delay = _("less than a minute")
+        else:
+            delay = _("{n} minute", n=minutes) if minutes == 1 else _("{n} minutes", n=minutes)
         super().__init__(_("GitHub's update request limit was reached. Try again in {delay}.", delay=delay))
 
 
@@ -309,27 +320,51 @@ def _rate_limit(e: urllib.error.HTTPError) -> RateLimited | None:
         if "rate limit" not in str((body or {}).get("message", "")).lower():
             return None
     now = time.time()
+    skew = _clock_skew(headers.get("Date"), now)    # how far ahead of this PC's clock GitHub's is
     until = now
     if retry:
         try:
-            until = now + int(retry) if retry.isdecimal() else parsedate_to_datetime(retry).timestamp()
+            until = now + _bounded(int(retry)) if retry.isdecimal() else _http_time(retry) - skew
         except (ValueError, OverflowError, OSError):
             pass
     if remaining == "0" and reset:
         try:
-            until = max(until, int(reset))
+            until = max(until, _bounded(int(reset)) - skew)
         except ValueError:
             pass
-    if not now < until <= now + 86400:
+    if not now < until:
         until = now + RATE_RETRY
-    return RateLimited(until)
+    return RateLimited(min(until, now + RATE_MAX))
+
+
+def _bounded(number: int) -> int:
+    """A header number held to about 30 000 years either way, so adding it to a time can't overflow a float."""
+    return max(-10 ** 12, min(number, 10 ** 12))
+
+
+def _http_time(text: str) -> float:
+    """An HTTP date as a UNIX time; a date without a zone ("-0000") is UTC."""
+    moment = parsedate_to_datetime(text)
+    return (moment.replace(tzinfo=datetime.timezone.utc) if moment.tzinfo is None else moment).timestamp()
+
+
+def _clock_skew(date: str | None, now: float) -> float:
+    """GitHub's clock minus this PC's, from the Date of its answer (the quota times are on GitHub's clock);
+    0 without a readable Date."""
+    try:
+        return _http_time(date) - now if date else 0.0
+    except (ValueError, OverflowError, OSError):
+        return 0.0
 
 
 def _ask(url: str, timeout: float) -> Any:
     """GitHub's JSON answer; None for a 404 (nothing to see), UpdateError when it can't be had."""
     try:
         with _open(url, "application/vnd.github+json", timeout) as r:
-            return json.load(r)
+            raw = r.read(API_LIMIT + 1)
+        if len(raw) > API_LIMIT:
+            raise UpdateError("GitHub's answer is too large")
+        return json.loads(raw)
     except urllib.error.HTTPError as e:
         with e:
             limited = _rate_limit(e)
@@ -349,11 +384,27 @@ def read_changelog(timeout: float = 10) -> str:
     with _changelog_lock:
         if _changelog_cache is not None and time.monotonic() < _changelog_cache[0]:
             return _changelog_cache[1]
+        # the timeout bounds each wait on the socket; a server that trickles a byte at a time would
+        # keep "Update now" greyed out for ever, so the whole read has a deadline too
+        deadline = time.monotonic() + CHANGELOG_DEADLINE * timeout
         try:
             with _open(CHANGELOG_URL, "text/plain, text/markdown", timeout) as response:
                 if response.headers.get_content_type() not in ("text/plain", "text/markdown"):
                     raise UpdateError("unexpected changelog content type")
-                raw = response.read(CHANGELOG_LIMIT + 1)
+                pieces: list[bytes] = []
+                size = 0
+                # read(n) waits until n bytes have come (each wait within the timeout, so a trickle
+                # never trips it); read1(n) returns what the next wait brings, so the deadline is seen
+                take: Callable[[int], bytes] = getattr(response, "read1", response.read)
+                while size <= CHANGELOG_LIMIT:
+                    piece = take(min(64 * 1024, CHANGELOG_LIMIT + 1 - size))
+                    if not piece:
+                        break
+                    pieces.append(piece)
+                    size += len(piece)
+                    if time.monotonic() > deadline:
+                        raise UpdateError("the changelog took too long to arrive")
+                raw = b"".join(pieces)
                 length = response.headers.get("Content-Length")
             if len(raw) > CHANGELOG_LIMIT:
                 raise UpdateError("changelog is too large")
@@ -393,11 +444,24 @@ def _digest(asset: dict[str, Any]) -> str:
     return found.group(1).lower()
 
 
+DOWNLOAD_HOSTS = ("github.com", "api.github.com")     # where an asset's own link may point
+
+
+def _download_url(url: object) -> str:
+    """The asset's link as GitHub's answer gives it, once it is known to be an https link to GitHub
+    (which then redirects to its file storage). Any other scheme (file:, ftp:) or host is an
+    UpdateError: an answer is never trusted to send this app to read a local file or another site."""
+    parts = urllib.parse.urlparse(url) if isinstance(url, str) else None
+    if parts is None or parts.scheme != "https" or (parts.hostname or "").lower() not in DOWNLOAD_HOSTS:
+        raise UpdateError("GitHub gave an unexpected download address")
+    return cast(str, url)
+
+
 def _release(rel: dict[str, Any], version: str, asset: dict[str, Any]) -> Release:
     return {"version": version, "tag": rel.get("tag_name"),
             "notes": (rel.get("body") or "").strip(), "asset": asset["name"], "size": asset.get("size", 0),
             # with a token the API's own asset link (a private repository has no public one)
-            "url": asset["url"] if _token() else asset["browser_download_url"],
+            "url": _download_url(asset.get("url") if _token() else asset.get("browser_download_url")),
             "sha256": _digest(asset)}
 
 
@@ -480,7 +544,8 @@ def latest(timeout: float=10, update_channel: str = DEFAULT_CHANNEL) -> Release 
 def _saved_rate_limit(path: str) -> float:
     try:
         value = (_obj(json.read(path, default=None)) or {}).get("until")
-        if isinstance(value, (float, int)) and time.time() < value <= time.time() + 86400:
+        now = time.time()
+        if isinstance(value, (float, int)) and not isinstance(value, bool) and math.isfinite(value) and now < value <= now + RATE_MAX:
             return float(value)
     except (OSError, ValueError):
         pass
@@ -900,13 +965,15 @@ def clean(wait: float = 0.0) -> bool:
 
 
 # ---------------------------------------------------------------------------------------- download
-def ensure_recovery_runtime(app: str, source: str) -> None:
-    """Publish once, before any journal or install mutation; never update this rescue copy in place."""
+def ensure_recovery_runtime(app: str, source: str, *, renew: bool = True) -> None:
+    """Publish once, before any journal or install mutation; never update this rescue copy in place.
+    renew: a copy that no longer matches its manifest is built again from `source`; the copier, whose
+    source is the staged and not yet trusted version, passes False and refuses instead."""
     with recovery.locked(app):
-        _ensure_recovery_runtime_locked(app, source)
+        _ensure_recovery_runtime_locked(app, source, renew)
 
 
-def _ensure_recovery_runtime_locked(app: str, source: str) -> None:
+def _ensure_recovery_runtime_locked(app: str, source: str, renew: bool = True) -> None:
     recovery.ntfs(app)
     root = os.path.join(app, recovery.HERE)
     recovery.safe(root, app)
@@ -921,13 +988,19 @@ def _ensure_recovery_runtime_locked(app: str, source: str) -> None:
         recovery.atomic(armed, {"protocol": 1}, envelope=False)
     if os.path.isdir(runtime) and _legacy_runtime(runtime):
         _retire_runtime(app, root, runtime, manifest)
+    damaged, retired = False, ""
     if os.path.isdir(runtime):
-        with open(manifest, encoding="utf-8") as stream:
-            expected = json.load(stream)
-        if recovery.fingerprint(runtime) != expected:
+        if _runtime_intact(runtime, manifest):
+            arm()
+            return
+        # Altered, half deleted (an antivirus quarantine) or without its manifest: a rescue copy that
+        # can't be trusted is built again from this known-working copy, never left to block every
+        # update. The damaged one stays until the new one is complete (see below).
+        if not renew:
             raise UpdateError("the independent recovery runtime failed verification")
-        arm()
-        return
+        _refuse_renewal_during_update(app)
+        recovery.fingerprint(runtime)       # reject nested reparse points before moving or removing it
+        damaged = True
     for name in os.listdir(root):
         if name.startswith("runtime-preparing-"):
             abandoned = os.path.join(root, name)
@@ -935,7 +1008,7 @@ def _ensure_recovery_runtime_locked(app: str, source: str) -> None:
             recovery.fingerprint(abandoned)
             recovery.remove_private_tree(abandoned, app)
     # bootstrap.exe runs the rescue copy's UncleFarmer.exe; the copy needs no bootstrap of its own
-    files = _verify_release(source, bootstrap=False)
+    files = _verify_release(source, bootstrap=False, skip=NEVER)      # the copy below takes nothing of NEVER
     _refuse_read_only(source)
     needed = sum(size for name, size in files.items() if name.split(os.sep)[0].casefold() not in NEVER) + SPACE_MARGIN
     if shutil.disk_usage(root).free < needed:
@@ -948,10 +1021,64 @@ def _ensure_recovery_runtime_locked(app: str, source: str) -> None:
             _copy_entry(os.path.join(source, name), os.path.join(temporary, name), log, deadline)
     _verify_release(temporary, bootstrap=False)
     recovery.durable_tree(temporary)
+    if damaged:
+        retired = os.path.join(root, "runtime-preparing-retired-%s" % secrets.token_hex(8))
+        recovery.safe(retired, app)
+        recovery.rename(runtime, retired)   # a killed removal leaves only a private "preparing" leftover
+        log("the damaged recovery runtime was renewed")
     json.save(manifest, recovery.fingerprint(temporary))
     recovery.flush(manifest)
     recovery.rename(temporary, runtime)
     arm()
+    if damaged:
+        recovery.remove_private_tree(retired, app)
+
+
+def preflight(rel: Release) -> None:
+    """Say, before the player is asked to close the games, what would stop the download or the
+    rescue copy that comes first: a volume that is not NTFS, a recovery folder under a link, an
+    interrupted update still to recover, another update under way, too little room. UpdateError
+    names it; nothing is written but the (empty) .recovery folder the lock needs."""
+    app = paths.APP
+    try:
+        recovery.ntfs(app)
+        recovery.safe(os.path.join(app, recovery.HERE), app)
+        with recovery.locked(app):
+            current = recovery.load(app)
+            runtime = os.path.join(app, recovery.HERE, "runtime")
+            needed = int(rel.get("size") or 0) + SPACE_MARGIN
+            if not os.path.isdir(runtime):         # the rescue copy comes first: a whole copy of this one
+                files = _verify_release(app, bootstrap=False, skip=NEVER)     # what the copy takes, no more
+                _refuse_read_only(app)
+                needed += sum(size for name, size in files.items() if name.split(os.sep)[0].casefold() not in NEVER)
+    except recovery.RecoveryError as error:
+        raise UpdateError(str(error)) from error
+    if current and current["state"] not in recovery.TERMINAL and (
+            current["state"] not in recovery.EARLY or current["owner"] != os.getpid()
+            and recovery.owner_alive(current["owner"], current["owner_stamp"])):
+        raise UpdateError("an unfinished update must be recovered first: close Uncle Farmer and start it again")
+    holder = busy(UPDATE)
+    if holder and holder["pid"] != os.getpid():
+        raise UpdateError("another update is under way (%s, process %d)" % (holder["what"], holder["pid"]))
+    if shutil.disk_usage(app).free < needed:
+        raise UpdateError("not enough free space for the update (%d MB needed)" % (needed // 2 ** 20))
+
+
+def _runtime_intact(runtime: str, manifest: str) -> bool:
+    """The rescue copy is what its manifest says. A missing or unreadable manifest is not intact;
+    a copy that can't be read (a file in use) raises its OSError instead: that is not damage."""
+    try:
+        with open(manifest, encoding="utf-8") as stream:
+            expected = json.load(stream)
+    except (FileNotFoundError, ValueError):
+        return False
+    return recovery.fingerprint(runtime) == expected
+
+
+def _refuse_renewal_during_update(app: str) -> None:
+    current = recovery.load(app)
+    if current and current["state"] not in recovery.TERMINAL and current["entries"]:
+        raise UpdateError("an unfinished update must be recovered before the recovery runtime is renewed")
 
 
 def _legacy_runtime(runtime: str) -> bool:
@@ -962,9 +1089,7 @@ def _legacy_runtime(runtime: str) -> bool:
 
 def _retire_runtime(app: str, root: str, runtime: str, manifest: str) -> None:
     """Replace a legacy rescue copy, only while no started replacement could still need it."""
-    current = recovery.load(app)
-    if current and current["state"] not in recovery.TERMINAL and current["entries"]:
-        raise UpdateError("an unfinished update must be recovered before the recovery runtime is renewed")
+    _refuse_renewal_during_update(app)
     retired = os.path.join(root, "runtime-preparing-retired-%s" % secrets.token_hex(8))
     recovery.safe(retired, app)
     recovery.fingerprint(runtime)       # reject nested reparse points before moving or removing it
@@ -991,6 +1116,31 @@ def _early_transaction(phase: str, version: str = "") -> Generator[None]:
         with recovery.locked(paths.APP):
             recovery.save(paths.APP, record, "ROLLED_BACK", "early-operation-failed")
         raise
+    # Done: nothing of the installation was touched, and what the step left in update/ is the player's
+    # to apply or drop. An open record would make a player who only declines the update (or closes the
+    # app) look like an interrupted one: a false alarm at the next start, a staging folder that clean()
+    # keeps, and a second offer refused for its other version.
+    _end_early(record)
+
+
+EARLY_END_SECONDS = 3.0     # how long a finished download or unpack waits for the recovery lock
+
+
+def _end_early(record: dict[str, Any]) -> None:
+    """Close the journal of a step that succeeded. Another process holding the recovery lock for a
+    moment (a start's recovery, a second copy) must not fail a download that is done: after
+    EARLY_END_SECONDS the journal is left open, as it was before this step closed it, and logged."""
+    deadline = time.monotonic() + EARLY_END_SECONDS
+    while True:
+        try:
+            with recovery.locked(paths.APP):
+                recovery.save(paths.APP, record, "ROLLED_BACK", "early-operation-done")
+            return
+        except (recovery.RecoveryError, OSError) as error:
+            if time.monotonic() >= deadline:
+                log("the early update journal stays open: %s" % error, "WARNING")
+                return
+            time.sleep(0.1)
 
 
 def download(rel: Release, progress: Callable[[int, int], object] | None = None) -> str:
@@ -1030,7 +1180,8 @@ def download(rel: Release, progress: Callable[[int, int], object] | None = None)
 
 
 def _fetch(rel: Release, path: str, progress: Callable[[int, int], object] | None) -> int:
-    sha, done, total = hashlib.sha256(), 0, int(rel.get("size") or 0)
+    sha, done, listed = hashlib.sha256(), 0, int(rel.get("size") or 0)
+    total = listed
     try:
         with _open(rel["url"], "application/octet-stream", 60) as r, open(path + ".part", "wb") as f:
             try:
@@ -1039,11 +1190,19 @@ def _fetch(rel: Release, path: str, progress: Callable[[int, int], object] | Non
                     raise ValueError("negative length")
             except (ValueError, TypeError) as e:
                 raise UpdateError("invalid Content-Length header") from e
+            if listed and total != listed:
+                raise UpdateError("the download's size (%d bytes) differs from the %d GitHub lists" % (total, listed))
+            limit = total or DOWNLOAD_MOST
+            if limit > DOWNLOAD_MOST:
+                raise UpdateError("the download is larger than any update (%d bytes)" % limit)
             while True:
                 _staging()
                 chunk = r.read(256 * 1024)
                 if not chunk:
                     break
+                if done + len(chunk) > limit:
+                    raise UpdateError("the download is larger than the %d bytes it announced" % limit
+                                      if total else "the download is larger than any update")
                 f.write(chunk)
                 recovery.checkpoint("download-chunk")
                 sha.update(chunk)
@@ -1288,10 +1447,16 @@ def _before_deadline(deadline: float | None) -> None:
         raise UpdateError("the update operation timed out (overall deadline)")
 
 
-def _inventory(folder: str, deadline: float | None = None) -> dict[str, int]:
+def _inventory(folder: str, deadline: float | None = None, skip: Collection[str] = ()) -> dict[str, int]:
+    """Every file under folder, with its size; any link, duplicate name or odd entry is refused. skip
+    names top-level entries that are left out altogether (the player's own folders, which a copy of
+    the installation never takes: they are not looked at, and so cannot refuse anything)."""
     result: dict[str, int] = {}
     for parent, dirs, files in os.walk(folder):
         _before_deadline(deadline)
+        if skip and parent == folder:
+            dirs[:] = [d for d in dirs if d.casefold() not in skip]
+            files = [f for f in files if f.casefold() not in skip]
         names: set[str] = set()
         for name in dirs + files:
             if name.casefold() in names:
@@ -1305,12 +1470,13 @@ def _inventory(folder: str, deadline: float | None = None) -> dict[str, int]:
 
 
 def _verify_release(src: str, version: str | None = None, deadline: float | None = None, *,
-                    bootstrap: bool = True) -> dict[str, int]:
+                    bootstrap: bool = True, skip: Collection[str] = ()) -> dict[str, int]:
     """bootstrap=False: an installed copy or the rescue runtime, which may lack bootstrap.exe (an
-    older copy gets it only after its update commits)."""
+    older copy gets it only after its update commits). skip: top-level entries not inventoried
+    (see _inventory); what is required is still checked."""
     if not os.path.isdir(src) or _link(src):
         raise UpdateError("the staged release is not a safe directory")
-    files = _inventory(src, deadline)
+    files = _inventory(src, deadline, skip)
     missing = [m for m in missing_runtime(src) if bootstrap or m != BOOTSTRAP]
     if missing:
         raise UpdateError("the update is missing or has an invalid required entry: %s" % ", ".join(missing))
@@ -1689,6 +1855,25 @@ def _report_result(app: str, result: UpdateResult) -> None:
         applog.update("FAILED to write update result\n" + traceback.format_exc(), "ERROR", logs=os.path.join(app, "logs"))
 
 
+def _alert(text: str) -> None:
+    """A message box, which a screen reader reads: the one way left to speak once the window is gone.
+    Never an error of its own."""
+    try:
+        # MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST: this process has no window of its own, and the
+        # box must not open behind the one the player is looking at
+        ctypes.windll.user32.MessageBoxW(None, text, "Uncle Farmer", 0x10 | 0x10000 | 0x40000)
+    except (AttributeError, OSError):
+        pass
+
+
+def _reason(error: BaseException) -> str:
+    """What an error says to the player: our own refusals as the plain sentence they are (a screen
+    reader would read "UpdateError" before each), anything else with its kind, so a bug is known."""
+    if isinstance(error, (UpdateError, recovery.RecoveryError)):
+        return str(error)
+    return "%s: %s" % (type(error).__name__, error)
+
+
 def _restart(app: str) -> str | None:
     """Start the app again once this process has ended: through bootstrap.exe --relaunch (it waits
     for this process, recovers if needed, starts UncleFarmer.exe and exits), else directly."""
@@ -1705,7 +1890,7 @@ def _restart(app: str) -> str | None:
         return None
     except Exception as error:
         applog.update("FAILED to restart the application\n" + traceback.format_exc(), "ERROR", logs=os.path.join(app, "logs"))
-        return "%s: %s" % (type(error).__name__, error)
+        return _reason(error)
 
 
 def _await_activation(update: str, token: str) -> None:
@@ -1734,6 +1919,10 @@ def _finish_copier(app: str, pid: int | None, result: UpdateResult, *, safe_rest
     if not safe_restart:
         applog.update("FAILED rollback: automatic restart withheld; use the retained backup named in the update result",
                        "ERROR", logs=os.path.join(app, "logs"))
+        _alert("The update failed and the previous version could not be fully restored, so Uncle Farmer "
+               "does not start by itself. Your files and the backups are kept in the .recovery folder of the "
+               "Uncle Farmer folder: do not delete it. Press OK on this message, then start Uncle Farmer again to "
+               "try the recovery once more, and send the files in .recovery to the developer if it keeps failing.")
         return False
     try:
         if pid is not None and _alive(pid):
@@ -1808,18 +1997,69 @@ def run_apply(argv: list[str]) -> int:
         _wait_for_exit(pid)
         if _alive(pid):
             raise UpdateError("the old app is still running")
-        ensure_recovery_runtime(app, src)
+        ensure_recovery_runtime(app, src, renew=False)     # src is not yet known to boot: it never replaces a rescue copy
         apply(app, src, report)
         result["ok"] = True
     except Exception as error:
         safe_restart = not isinstance(error, RollbackError)
-        result["error"] = "%s: %s" % (type(error).__name__, error)
+        result["error"] = _reason(error)
         applog.update("copier: FAILED " + result["error"] + "\n" + traceback.format_exc(), "ERROR",
                        logs=os.path.join(app, "logs") if app else paths.LOGS)
     finally:
         if app is not None:
             restart = _finish_copier(app, pid, result, safe_restart=safe_restart, launch=not by_bootstrap)
     return 0 if restart else RESTART_WITHHELD
+
+
+BOOTSTRAP_ERROR = re.compile(r"bootstrap-error-\d+-\d+\.txt")
+BOOTSTRAP_ERROR_MOST = 4096        # bytes read of one such note
+
+
+def take_bootstrap_errors(app: str | None = None) -> list[str]:
+    """What bootstrap.exe wrote when it could not recover or start the app, once: .recovery holds a
+    bootstrap-error-<pid>-<tick>.txt for each, and bootstrap.exe has no window and no voice of its
+    own. Each note is read (what it says is returned), logged, and removed. A note that is a link,
+    or that can't be read or removed, is left alone."""
+    app = app or paths.APP
+    root = os.path.join(app, recovery.HERE)
+    try:
+        names = sorted(n for n in os.listdir(root) if BOOTSTRAP_ERROR.fullmatch(n))
+    except OSError:
+        return []
+    found: list[str] = []
+    for name in names:
+        path = os.path.join(root, name)
+        try:
+            recovery.safe(path, app)
+            with open(path, encoding="utf-8", errors="replace") as stream:
+                text = " ".join(stream.read(BOOTSTRAP_ERROR_MOST).split())
+            os.remove(path)
+        except (OSError, recovery.RecoveryError) as error:
+            log("could not take bootstrap note %s: %s" % (name, error), "WARNING")
+            continue
+        log("bootstrap.exe left a note: %s" % text, "WARNING")
+        if text:
+            found.append(text)
+    return found
+
+
+def update_holder(wait: float = 5.0) -> dict[str, Any] | None:
+    """The other process downloading, unpacking or applying an update right now (busy.json's
+    {"pid", "what", "since"}: a live process that is not this one); None when there is none. A
+    copier that is only finishing gets `wait` seconds to end."""
+    deadline = time.monotonic() + wait
+    while True:
+        holder = busy(UPDATE)
+        if holder is None or holder["pid"] == os.getpid():
+            return None
+        if holder["what"] in PREPARING or time.monotonic() >= deadline:
+            return holder           # (a download is not about to end: nothing to wait for)
+        time.sleep(0.1)
+
+
+def update_running(wait: float = 5.0) -> bool:
+    """Another process is downloading, unpacking or applying an update right now."""
+    return update_holder(wait) is not None
 
 
 def take_result() -> UpdateResult | None:

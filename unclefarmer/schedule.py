@@ -62,9 +62,13 @@ Starter = Callable[[Schedule, dt.datetime], "tuple[str, str]"]     # (STARTED | 
 def parse_time(text: str) -> tuple[int, int]:
     """"6:30" or "06:30" -> (6, 30). ValueError with a message for the player otherwise."""
     h, sep, m = text.strip().partition(":")
-    if not sep or not h.strip().isdigit() or not m.strip().isdigit():
-        raise ValueError(_("Time: write it as hours:minutes, for example 06:30"))
-    hour, minute = int(h), int(m)
+    try:
+        # isdecimal: the digits int() reads (Arabic ones too), not "²" or "①", which isdigit() lets by
+        if not sep or not h.strip().isdecimal() or not m.strip().isdecimal():
+            raise ValueError
+        hour, minute = int(h), int(m)       # (a run of thousands of digits is refused by int() as well)
+    except ValueError:
+        raise ValueError(_("Time: write it as hours:minutes, for example 06:30")) from None
     if not (0 <= hour <= 23 and 0 <= minute <= 59):
         raise ValueError(_("Time: hours go from 0 to 23 and minutes from 0 to 59"))
     return hour, minute
@@ -218,8 +222,9 @@ def save(items: list[Schedule], path: str = SCHEDULES) -> None:
 
 # ---------------------------------------------------------------- the schedules
 def item_of(s: Schedule) -> tuple[str, str]:
+    """(kind, name) of what a schedule runs. A script is named as the Plans tab lists it (its file's name)."""
     kind, _sep, name = str(s["item"]).partition(":")
-    return kind, name
+    return kind, paths.script_name(name) if kind == "script" and name else name
 
 
 def describe_when(s: Schedule) -> str:
@@ -348,6 +353,27 @@ class Scheduler:
             self.items = [s for s in self.items if s["id"] != sid]
             self.waiting.pop(sid, None)
             self.save()
+
+    def cancel_waiting(self, now: dt.datetime, why: str) -> list[Schedule]:
+        """Stop every bot: the occurrences still waiting for their game are written down as skipped
+        (why), never started a moment later. The schedules they belong to; OSError (kept in memory,
+        written by the next tick) when the file can't be written."""
+        with self.lock:
+            gone: list[Schedule] = []
+            for sid in list(self.waiting):
+                del self.waiting[sid]
+                s = self.get(sid)
+                due = latest_due(s, now) if s is not None and s.get("enabled") else None
+                if s is None or due is None or now - due > LATE:
+                    continue                  # (an occurrence too old is written down as missed by the tick)
+                self.note(s, due, "skipped", why, now)
+                s["handled"] = stamp(due)
+                if s.get("repeat") == ONCE:
+                    s["enabled"] = False
+                gone.append(s)
+            if gone:
+                self._save_after_start()
+            return gone
 
     # ------------------------------------------------------------ history
     def note(self, s: Schedule, due: dt.datetime | str, outcome: str, detail: str, now: dt.datetime) -> None:

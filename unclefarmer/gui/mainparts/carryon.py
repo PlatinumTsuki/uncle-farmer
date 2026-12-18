@@ -41,6 +41,20 @@ def _ours(frame: Any) -> set[str]:
     return ours
 
 
+def _row_of(run: Run, key: str, item: Item) -> dict[str, Any]:
+    """The place a lost run carries on from: the saved one, else its start - with what its Before
+    farming list had fixed when it was lost in the middle of it."""
+    row = resume.get(key) or {"item": "%s:%s" % item, "text": resume.fingerprint(run.text)}
+    # a game opened again that was lost before its list ran still holds the places it was given
+    places = run.before_places or (run.resume_row or {}).get("before_places")
+    if places and not row.get("before_done"):
+        row = {**row, "before_places": places}
+    place: Any = getattr(getattr(run, "bot", None), "start_place", None)
+    if place and "start" not in row:       # lost before its first save: it still started where it started
+        row = {**row, "start": [int(place[0]), int(place[1]), int(place[2]), getattr(run.bot, "start_name", None)]}
+    return row
+
+
 class CarryOnMixin(FrameParts):
     carry_queue: list[Waiting]
     carry_timer: wx.Timer | None = None
@@ -125,7 +139,7 @@ class CarryOnMixin(FrameParts):
                 continue
             if now - since >= CARRY_MOST:
                 self.say(_("Couldn't carry on {what} for {name}: {why}", what=self.item_label(item),
-                           name=settings.profile_display(key), why=why))
+                           name=settings.profile_display(key), why=why), event=True)
                 resume.clear(key)
                 _ours(self).discard(key)
                 continue
@@ -171,27 +185,26 @@ class CarryOnMixin(FrameParts):
         name = settings.profile_display(key)
         if not any(settings.same_character(known, key) for known, _email in settings.automatic_login_profiles()):
             self.say(_("{name}'s game was lost, and the bot can't log in to it by itself: log in to it once "
-                       "by hand so its account is known.", name=name))
+                       "by hand so its account is known.", name=name), event=True)
             return
         if self.back_on_line(run, key):
             # its connection came back while the run was ending (a few minutes without internet):
             # closing it now would only throw that login away - and it is no restart (it was
             # counted as one, and used up the day's RESTARTS_MOST)
             self.say(_("{name}'s game is back on line by itself: carrying on in it",
-                       name=settings.profile_display(key)))
-            self.carry_on([(key, resume.get(key) or {"item": "%s:%s" % item, "text": resume.fingerprint(run.text)},
-                            item)])
+                       name=settings.profile_display(key)), event=True)
+            self.carry_on([(key, _row_of(run, key, item), item)])
             return
         if resume.restarts_today(key) >= resume.RESTARTS_MOST:
             self.say(_("{name}'s game was lost again. It was opened again {n} times today already, so the "
-                       "run ends here.", name=name, n=resume.RESTARTS_MOST))
+                       "run ends here.", name=name, n=resume.RESTARTS_MOST), event=True)
             resume.clear(key)
             return
         n = resume.note_restart(key)
-        row = resume.get(key) or {"item": "%s:%s" % item, "text": resume.fingerprint(run.text)}
+        row = _row_of(run, key, item)
         self.say(_("{name}'s game was lost: opening it again and carrying on where the run was "
                    "({n} of {most} today). Stop every bot (Ctrl+Shift+S) keeps it closed.",
-                   name=name, n=n, most=resume.RESTARTS_MOST))
+                   name=name, n=n, most=resume.RESTARTS_MOST), event=True)
         self._reopen(run, key, row, item)
 
     def back_on_line(self, run: Run, key: str) -> bool:

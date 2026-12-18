@@ -542,12 +542,13 @@ def test_set_target_mode_gives_up_after_a_full_cycle() -> None:
 
 
 # ------------------------------------------------------------------ target_enemies
-def test_target_enemies_off_in_the_profile() -> None:
-    b = Bot(prof=profile(set_modes=False))
-    calls: list[str] = []
-    b.a.json = lambda line: calls.append(line) or {"target": 0}
+def test_target_enemies_still_works_when_the_pk_mode_is_left_alone() -> None:
+    b = Bot(prof=profile(set_modes=False, target_mode=2))
+    b.a.json = lambda line: {"target": 3}
+    asked: list[int] = []
+    b.set_target_mode = lambda want: asked.append(want) or True
     b.target_enemies()
-    assert calls == []
+    assert asked == [2]
 
 
 def test_target_enemies_leaves_an_unreadable_mode_alone() -> None:
@@ -590,9 +591,18 @@ def test_reach_a_fixed_number_is_used_as_written() -> None:
     assert b.reach() == 8.0
 
 
-def test_reach_five_is_treated_as_the_auto_default() -> None:
+def test_reach_five_typed_by_hand_is_used_as_written() -> None:
+    # a Hunter whose base attack reaches 20 fights from 19.5 on auto, but from 5 when the player sets 5
     b = Bot(prof=profile(attack_range=5.0))
-    assert b.reach() == 5.0                  # smart_skills off: no book to read
+    b.skillbook = as_kind(SkillBook, types.SimpleNamespace(ok=True, slots={0: [{"role": "base_attack", "range": 20}]}))
+    assert b.reach() == 5.0
+
+
+def test_reach_with_no_usable_number_is_the_class_reach() -> None:
+    for junk in (0, -3.0, "far", None):
+        b = Bot(prof=profile(attack_range=junk))
+        b.skillbook = as_kind(SkillBook, types.SimpleNamespace(ok=True, slots={0: [{"role": "base_attack", "range": 20}]}))
+        assert b.reach() == 19.5
 
 
 def test_reach_auto_fights_from_just_inside_the_base_attack_range() -> None:

@@ -41,6 +41,7 @@ def want(b: Bot, owner: str, ids: str | None) -> dict[str, Any]:
     run wants. The agent's answer (hooked or not). AgentError, OSError, ValueError as sounds.listen."""
     wants = _wants(b)
     if ids:
+        sounds.IdSet.parse(ids)         # a bad list is refused before it is kept: it would fail every later call too
         wants[owner] = ids
     else:
         wants.pop(owner, None)

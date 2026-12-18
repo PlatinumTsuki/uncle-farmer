@@ -661,8 +661,9 @@ class CircleBot(TravelMixin):
     def key(self, k: str, ms: int | None = None) -> None:
         self.keys.append(k)
 
-    def close_dialogs(self) -> None:
+    def close_dialogs(self) -> bool:
         self.page = None
+        return True
 
     def set_modes(self) -> None:
         self.modes += 1

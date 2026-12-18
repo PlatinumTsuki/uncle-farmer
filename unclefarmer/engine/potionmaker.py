@@ -213,8 +213,9 @@ def _demand(bag: Mapping[str, int], wants: Mapping[str, int], fuse: bool) -> tup
 def plan(have: Mapping[str, int], cfg: Mapping[str, Any], recipes: Mapping[str, Recipe] | None = None,
          most_batches: Mapping[str, int] | None = None, make: bool = True) -> Plan:
     """What to make and fuse so the bag holds what cfg's targets ask for. have: {name (lower): count}.
-    recipes: the live menu's (by lower name), else RECIPES. most_batches: a cap per recipe (the
-    arnebia it pays for). make False: only the fusions what is in the bag allows."""
+    recipes: the live menu's (by lower name), else RECIPES. most_batches: a cap per recipe (what
+    the arnebia pays and the bag takes); a recipe it doesn't name gets none. make False: only the
+    fusions what is in the bag allows."""
     book = recipes or BY_NAME
     bag = {k.lower(): int(v) for k, v in have.items()}
     demand, fuses = _demand(bag, _wants(cfg), cfg.get("way", "fuse") == "fuse")
@@ -226,7 +227,7 @@ def plan(have: Mapping[str, int], cfg: Mapping[str, Any], recipes: Mapping[str, 
             continue
         n = math.ceil(short / r.makes)
         if most_batches is not None:
-            n = min(n, max(0, int(most_batches.get(r.name, n))))
+            n = min(n, max(0, int(most_batches.get(r.name, 0))))
         if n:
             p.batches[r.name] = n
     for rname, n in p.batches.items():
@@ -726,6 +727,10 @@ def _make_round(b: Bot, cfg: Mapping[str, Any], st: _Run, p: Plan) -> int:
         st.told_cap = True
         b.log(_("the spare arnebia pays for {n} of the {all} batches", n=sum(cap.values()),
                 all=sum(p.batches.values())), speak=True)
+    # no price page read for a recipe: only what the materials already in the bag make, nothing bought
+    blind = {n: k for n, k in cap.items() if n not in st.fees}
+    cap = {n: k for n, k in cap.items() if n in st.fees}
+    cap.update(_shorten(blind, st.book, town.counts(b)))
     fit = room_batches(b, cap, st.book)
     if sum(cap.values()) and not fit:
         b.log(_("the bag has no room for more Bloods and Pelts"), speak=True)

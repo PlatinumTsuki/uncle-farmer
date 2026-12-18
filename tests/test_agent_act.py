@@ -123,3 +123,20 @@ def test_a_monster_the_target_keys_wouldnt_take_isnt_selected() -> None:
     assert "clear line" in b.select_refused
     assert b.agent_act is True and b.keys == []      # the agent works: no fall back to the keys
 
+
+
+class FailedBagLink(Link):
+    """An agent whose bag read fails (the game busy, or its connection just gone)."""
+
+    def json(self, line: str) -> Any:
+        if line == "mem bagfull":
+            return {"ok": False, "error": "busy: the game kept changing the bag"}
+        return {}
+
+
+def test_a_failed_bag_read_is_not_told_as_an_empty_bag() -> None:
+    b = Bot(FailedBagLink())
+    assert b.use_item("Large Red Potion") is True            # the arrow keys took it from there
+    assert b.cursor_asked == ["Large Red Potion"] and b.link.sent == []
+    assert not any("no Large Red Potion" in line for line in b.lines)
+    assert b.agent_act is True                               # one failed read is not a broken agent

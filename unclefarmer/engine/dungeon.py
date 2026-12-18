@@ -20,7 +20,8 @@ What the game showed (hand runs logged 2026-10-27, one with a Hunter, one with a
     and 90: the Bottomless pit (its NPC "bottomless pit" at 150,19 on Valley of Luxuriant forests)
     and the White Bone Cave (its NPC "White Bone Cave" at 61,110 on ancient Sealed Land, reached
     by the cable car). The game's files mark only the pit's team entrances and not the White Bone
-    Cave's at all, so their rows in CAVES carry the entrance. Each cave is one row in CAVES.
+    Cave's at all, so their rows in CAVES carry the entrance (the White Bone Cave's is also written
+    by hand into data/dungeons.json, for Walk to and `go dungeon`). Each cave is one row in CAVES.
     The White Bone Cave was run by the bot (2026-11-14: 204 kills); the Bottomless pit is
     untested - its entrance is known, but no run of ours has gone in yet.
   - Turned away because the day's cave is used, the game says "You have already entered an
@@ -183,13 +184,17 @@ def script(cfg: dict[str, Any]) -> str:
 
 def supply_item(b: Bot, kind: str, cfg: dict[str, Any]) -> str | None:
     """The item a supply row stands for: the player's choice, else the pet food the profile names
-    (a Pet Rice Roll), else the potion the character drinks (on a hotkey, else the strongest in the
-    bag); None when there is none to go by."""
+    (a Pet Rice Roll), else the potion the profile names, run out or not (b.potion would give the
+    one drunk in its place), else the one the character drinks (on a hotkey, else the strongest in
+    the bag); None when there is none to go by."""
     item = (cfg["supplies"][kind].get("item") or "").strip()
     if item:
         return item
     if kind == "pet_food":
         return (b.p.get("pet_food") or "Pet Rice Roll").strip()
+    named = str(b.p.get(kind + "_potion") or "").strip()
+    if named and named.lower() != "auto":
+        return named
     return b.potion(kind)[1]
 
 

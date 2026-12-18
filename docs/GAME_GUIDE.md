@@ -82,8 +82,15 @@ the caster to a city square; an Elf's *Elven Teleportation* goes to The Land of 
   because the cast-end line and the new map don't come. So: teleport only with nothing attacking,
   deal with attackers first, and count a teleport as done only when the new map arrives.
 - Uncle Farmer travels with them (travel.SPELLS, engine/teleskill.py): from outside a safe zone,
-  with nothing attacking and off the beast, it presses the key, chooses the place, and counts it
-  done only when the new map arrives. Each character's list is learned from the menu.
+  with nothing attacking and off the beast, it opens the skill's menu, chooses the place, and counts
+  it done only when the new map arrives. A skill that is on a skill key is opened with that key. A
+  skill that is on none is opened from the bag's Combat skills panel: any window or text box is
+  closed first, the cursor goes onto the skill's row (checked again just before the key), the
+  Space key is pressed, and the bag goes back to the panel it was on (the items when that could not
+  be read). The bot does not put the skill on a key for a trip. A panel that can't be reached, a
+  window that won't close or a cursor that won't stay on the row is another try, not a reason to
+  leave the place out; after three broken tries the skill is left out of the trip. Each character's
+  list is learned from the menu.
 - *Teleportation Portal* / *Elven Teleportation Portal* open a portal to the same places for
   allies, lasting 1 minute.
 

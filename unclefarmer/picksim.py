@@ -106,7 +106,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         i = args.index("--minutes")
         minutes = float(args[i + 1])
         del args[i:i + 2]
-    caves = [int(a) for a in args if a.isdigit()] or sorted(caveloops.CAVES)
+    caves = [int(a) for a in args if a.isascii() and a.isdigit()] or sorted(caveloops.CAVES)
     for line in table(caves, seeds, minutes):
         print(line, flush=True)
     return 0

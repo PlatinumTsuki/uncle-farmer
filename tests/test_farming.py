@@ -50,6 +50,9 @@ class Farm(FarmingMixin):
 
     spawns = False          # what spawns_at answers (static on the real Bot); a test patches it
 
+    def day_gate(self) -> None:
+        pass                            # no daily stop passed over
+
     def __init__(self, profile: dict[str, Any] | None=None, modes: dict[str, int] | dict[str, Any] | None=None) -> None:
         self.link = Link(modes)
         self.a = self.link
@@ -247,10 +250,19 @@ def run_loop(bot: Farm, passes: int=1, map_id: int=1, area: Sequence[float] | No
 
 
 # ================================================================== set_modes
-def test_set_modes_off_does_nothing() -> None:
-    b = Farm(profile={"set_modes": False})
+def test_set_modes_off_leaves_the_pk_mode_alone() -> None:
+    b = Farm(profile={"set_modes": False, "pk_mode": 1, "target_mode": 2}, modes={"pk": 0, "target": 2})
     b.set_modes()
     assert b.keys == []
+
+
+def test_set_modes_off_still_puts_the_target_keys_back_on_enemies() -> None:
+    # "PK mode: Leave as it is" is about the PK mode: after a talk with an NPC the target keys must pick enemies
+    b = Farm(profile={"set_modes": False, "pk_mode": 1, "target_mode": 2}, modes={"pk": 0, "target": 3})
+    b.map_keys = {"v": ("target", 2)}
+    b.set_modes()
+    assert b.keys == ["v"]
+    assert "mode set: enemies" in b.lines
 
 
 def test_set_modes_link_error_is_reported() -> None:
@@ -969,6 +981,29 @@ def test_finish_unknown_kind_goes_safe(monkeypatch: pytest.MonkeyPatch) -> None:
     assert any("going home with the hearthstone" in line for line in b.lines)
 
 
+def test_a_safe_ending_chosen_in_the_plan_ignores_the_box_of_the_advanced_page(monkeypatch: pytest.MonkeyPatch) -> None:
+    labels(monkeypatch)
+    monkeypatch.setattr(farming.beasts, "off", stand_in(farming.beasts.off, lambda b: None))
+    zone_stub(monkeypatch)
+    b = Farm(profile={"end_safe": False})
+    b.end_place = ("safe",)
+    b.hearthstone = True
+    b.finish()
+    assert b.go_home_calls == [1]
+
+
+def test_a_fallback_to_the_safe_map_stays_when_the_box_is_unticked_and_says_so(monkeypatch: pytest.MonkeyPatch) -> None:
+    labels(monkeypatch)
+    monkeypatch.setattr(farming.beasts, "off", stand_in(farming.beasts.off, lambda b: None))
+    zone_stub(monkeypatch)
+    b = Farm(profile={"end_safe": False})
+    b.start_place = None                        # where the run started wasn't read
+    b.hearthstone = True
+    b.finish()
+    assert b.go_home_calls == [] and b.travels == []
+    assert any("staying here" in line for line in b.lines)
+
+
 def test_finish_reraises_a_respawn(monkeypatch: pytest.MonkeyPatch) -> None:
     labels(monkeypatch)
     monkeypatch.setattr(farming.beasts, "off", stand_in(farming.beasts.off, lambda b: None))
@@ -1232,6 +1267,20 @@ def test_level_stop_ends_the_run_under_the_goal() -> None:
     assert finished == [True]
     assert any("the next level needs only 99999 experience - going somewhere safe and stopping" in line
                for line in b.spoken)
+
+
+def test_the_level_stop_is_the_plan_s_own_end_not_a_safety_stop() -> None:
+    # a character chain does such a row again later (the chain reads the drop time left), it isn't marked
+    # as stopped for trouble (deaths, potions, gear)
+    b = Farm(profile={"stop_before_level": True, "level_keep_xp": 100000})
+    b.finish = lambda: None
+    with pytest.raises(Stopped) as e:
+        b.level_check({"xp_needed": 99999})
+    assert e.value.plan_rule is True
+    b.refresh_sheet = lambda force=False: {"xp_needed": 99999}
+    with pytest.raises(Stopped) as before:
+        b.level_before_start()
+    assert before.value.plan_rule is True and before.value.chain_end == "done"
 
 
 def test_level_stop_does_nothing_at_the_top_level_or_without_a_reading() -> None:

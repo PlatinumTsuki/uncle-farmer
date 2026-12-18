@@ -6,6 +6,9 @@ can be checked exactly."""
 
 from __future__ import annotations
 
+import types
+from typing import Any
+
 import pytest
 
 from unclefarmer import atlas, atlaslib, paths
@@ -442,6 +445,131 @@ def test_maps_for_level_keep_the_games_full_experience_window() -> None:
     fields = [mid for mid, _l, _e in found if atlas.kind(mid) in (None, "field")]
     tops = [max(atlas.fitting_levels(mid, level)) for mid in fields]
     assert tops == sorted(tops, reverse=True)
-    # Every farming map with a fitting monster level is listed, and none without one.
-    wanted = {mid for mid, _l, _e in atlas.farming_maps() if atlas.fitting_levels(mid, level)}
+    # Every farming map with a fitting monster level is listed, and none without one (a test map apart).
+    wanted = {mid for mid, _l, _e in atlas.farming_maps()
+              if atlas.fitting_levels(mid, level) and atlas.kind(mid) != "test"}
     assert {mid for mid, _l, _e in found} == wanted
+
+
+def test_the_games_test_map_is_no_map_for_any_level() -> None:
+    assert atlas.kind(400) == "test" and atlas.fitting_levels(400, 60)       # it holds every level from 10 to 100
+    for level in range(1, 111):
+        assert 400 not in {mid for mid, _l, _e in atlas.maps_for_level(level)}
+
+
+def test_only_fields_can_be_asked_for(monkeypatch: pytest.MonkeyPatch) -> None:
+    atlas.kind(1531)                                      # (read now, so the change below isn't undone by the first read)
+    monkeypatch.setattr(atlas, "_kinds", {**(atlas._kinds or {}), 1531: "dungeon"})
+    assert [t[0] for t in atlas.maps_for_level(70)] == [1531]
+    assert atlas.maps_for_level(70, fields_only=True) == []
+    assert 1531 not in {t[0] for t in atlas.maps_for_level(65, fields_only=True)}
+
+
+def test_a_name_with_brackets_of_its_own_resolves_by_the_name_and_by_the_label() -> None:
+    assert atlas.resolve("Tiger Mountain (tutor and pupil)") == 1046
+    assert atlas.resolve("tiger mountain (Tutor and pupil)") == 1046
+    assert atlas.resolve(atlas.label(1046)) == 1046
+    assert atlas.resolve("Fragrance of Grass (Gang)") == 4001
+    for mid, m in atlas.maps().items():
+        if "(" in m["name"] and len(atlas.homonyms(m["name"])) == 1:
+            assert atlas.resolve(m["name"]) == mid and atlas.resolve(atlas.label(mid)) == mid
+
+
+def test_a_name_shared_by_several_maps_is_none_but_the_label_and_the_number_still_work() -> None:
+    assert atlas.homonyms("Fertile Wilds") == [1061, 1062]
+    assert atlas.resolve("Fertile Wilds") is None
+    assert atlas.resolve("church (wedding)") is None             # three wedding halls have it
+    assert atlas.resolve(atlas.label(1062)) == 1062 and atlas.resolve("1062") == 1062
+    assert atlas.homonyms("no such map") == [] and atlas.resolve("(") is None
+
+
+def test_the_model_cache_drops_the_map_unused_the_longest(monkeypatch: pytest.MonkeyPatch) -> None:
+    class Stub:
+        def __init__(self, mid: int, layer_aware: bool = False) -> None:
+            self.mid = mid
+
+    monkeypatch.setattr(atlaslib, "MapModel", Stub)
+    monkeypatch.setattr(atlas, "_models", {})
+    for mid in range(1001, 1009):
+        atlas.model(mid)
+    atlas.model(1001)                       # the first one loaded, used again just now
+    atlas.model(1009)                       # a ninth: one has to go
+    assert 1001 in atlas._models and 1002 not in atlas._models
+    assert len(atlas._models) == 8
+
+
+def test_a_text_that_is_not_plain_digits_is_no_map_number() -> None:
+    assert atlas.resolve("\u00b2") is None            # superscript two: isdigit() says yes, int() refuses
+    assert atlas.resolve("\u0663") is None            # an Arabic-Indic three
+    assert atlaslib.resolve("\u00b2") == []
+    assert atlas.resolve(" 5121 ") == 5121
+
+
+def _geometry_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, body: str) -> None:
+    header = "map_id,map_name,type_id,type_en,type_zh,blocks,x1,y1,x2,y2,label,z\n"
+    (tmp_path / "map_geometry.csv").write_bytes((header + body).encode("utf-8"))
+    monkeypatch.setattr(atlaslib, "GEOMETRY", tmp_path / "map_geometry.csv")
+    for attr in ("_index", "_names", "header"):
+        monkeypatch.setattr(atlaslib._Geometry, attr, getattr(atlaslib._Geometry, attr))
+    monkeypatch.setattr(atlaslib._Geometry, "_index", None)
+    atlaslib.rows_for.cache_clear()
+
+
+@pytest.mark.parametrize("tail", ["", "\n", "\r\n\r\n", "  \n"])
+def test_blank_lines_in_the_geometry_file_are_no_map(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, tail: str) -> None:
+    row = "%d,%s,105,land,x,no,1,1,5,5,a,0.0\n"
+    body = (row % (7, "Alpha")) + "\n" + (row % (7, "Alpha")) + (row % (8, "Beta")) + tail
+    _geometry_file(tmp_path, monkeypatch, body)
+    try:
+        assert atlaslib._Geometry.scan().keys() == {7, 8}
+        assert len(atlaslib.rows_for(7)) == 2 and all(r["map_id"] == "7" for r in atlaslib.rows_for(7))
+        assert [r["map_name"] for r in atlaslib.rows_for(8)] == ["Beta"]
+    finally:
+        atlaslib.rows_for.cache_clear()
+
+
+class CountedPath(list[tuple[int, int]]):
+    """A path that gives up on a caller going round in circles, instead of hanging the test."""
+
+    def __init__(self, items: list[tuple[int, int]]) -> None:
+        super().__init__(items)
+        self.calls = 0
+
+    def __len__(self) -> int:
+        self.calls += 1
+        if self.calls > 500:
+            raise AssertionError("diag_hops does not advance")
+        return super().__len__()
+
+
+@pytest.mark.parametrize("reach, stride", [(0, 4), (-3, 4), (300, 0), (300, -2), (0, 0)])
+def test_diag_hops_always_advances_even_for_odd_limits(tiny: MapModel, monkeypatch: pytest.MonkeyPatch,
+                                                       reach: int, stride: int) -> None:
+    monkeypatch.setattr(MapModel, "_c", stand_in(MapModel._c, lambda self: None))
+    asked = [0]
+    real = tiny.diag_ok
+
+    def counted(a: Cell, b: Cell) -> bool:
+        asked[0] += 1
+        if asked[0] > 500:
+            raise AssertionError("diag_hops does not advance")
+        return real(a, b)
+
+    monkeypatch.setattr(tiny, "diag_ok", counted)
+    path = CountedPath([(1, 1), (2, 1), (3, 1), (3, 2), (3, 3)])
+    hops = tiny.diag_hops(path, reach=reach, stride=stride)
+    assert hops[-1] == (3, 3)
+
+
+@pytest.mark.parametrize("reach, stride", [(0, 4), (-3, 4), (300, 0), (300, -2)])
+def test_the_native_search_never_gets_a_limit_it_cannot_follow(tiny: MapModel, monkeypatch: pytest.MonkeyPatch,
+                                                               reach: int, stride: int) -> None:
+    got: list[tuple[int, int]] = []
+
+    def hops(*args: Any) -> int:
+        got.append((args[-3], args[-2]))                    # reach, stride (the last is the output buffer)
+        return 0
+
+    monkeypatch.setattr(atlaslib, "NATIVE", types.SimpleNamespace(uf_diag_hops=hops))
+    tiny.diag_hops([(1, 1), (2, 1), (3, 1)], reach=reach, stride=stride)
+    assert got and got[0][0] >= 1 and got[0][1] >= 1

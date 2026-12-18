@@ -69,10 +69,22 @@ class Stopped(Exception):
     stay: bool      # a follow/come run ends beside the player, not at its end place
     asked: bool     # a player asked for it (home): not farming ending by itself, so no after-stop action
     chain_end: str  # for a character chain (Run.end_kind): "done" (nothing more today), "day_over"
+    plan_rule: bool  # the run ended the way the plan said (its stop_when rule, the next level, every farm done): no trouble
 
     def __init__(self, *args: object, final: bool = False) -> None:
         super().__init__(*args)
         self.final = final
+
+
+class DayOver(Stopped):
+    """The daily stop (engine/daily.py): farming is over for the day. final, so a task that passes
+    over a failed part ends too; a failure it isn't, so what was being made is still tidied up, and
+    in a Triggers list the steps that farm nothing still run. check() raises it once, for the
+    cleaning up on the way out to work; should something pass over it all the same, the bot raises it
+    again before farming goes on (day_gate)."""
+
+    def __init__(self, *args: object) -> None:
+        super().__init__(*args, final=True)
 
 
 class NoWay(Stopped):
@@ -158,7 +170,7 @@ def agent_strike(bot: Any, what: str, ok: bool) -> bool:
 def note_failure(bot: Any, where: str, exc: BaseException) -> None:
     """Log an ignored failure once per kind per run: a broken corner must not be silent, and must
     not fill the log either (the same failure in a 25 Hz loop would). Tests re-raise it."""
-    carry_on(exc, where)
+    carry_on(exc, where, log=False)         # (said below, once per run, in the bot's own log)
     seen: set[tuple[str, str]] | None = getattr(bot, "failure_notes", None)
     if seen is None:
         seen = bot.failure_notes = set[tuple[str, str]]()

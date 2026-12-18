@@ -43,8 +43,12 @@ class XpLoserDialog(Dialog):
                    else _("not known yet (the bot reads it from the character sheet when it starts)"))
         self.mode = f.choice(_("&Lose experience:"), [_(m) for m in xploss.MODE_NAMES],
                              xploss.MODES.index(c["mode"]) if c["mode"] in xploss.MODES else 0)
-        start = int(c["until_needed"] if c["mode"] == "until" else c["lose"]) or (now or 0)
-        self.amount = f.number(_("&Experience:"), start, 0, 2_000_000_000)
+        # each mode its own number: "at least 30000" must never turn into "lose 30000"
+        self.amounts = {"until": int(c["until_needed"]) or max(0, now or 0), "lose": int(c["lose"])}
+        self.opened_with = dict(self.amounts)
+        self.shown = xploss.MODES[max(0, self.mode.GetSelection())]
+        self.amount = f.number(_("&Experience:"), self.amounts.get(self.shown, self.amounts["until"]),
+                               0, 2_000_000_000)
         self.max_deaths = f.number(_("Stop after at most this many &deaths:"), int(c["max_deaths"]), 1, 999)
         self.mode.Bind(wx.EVT_CHOICE, lambda e: self.sync_mode())
         self.where = f.choice(_("&Where to die:"), [_(w) for w in xploss.WHERE_NAMES],
@@ -86,7 +90,14 @@ class XpLoserDialog(Dialog):
 
     def sync_mode(self) -> None:
         """"as much as is worth it" takes no amount: the bot decides the goal."""
-        own = xploss.MODES[max(0, self.mode.GetSelection())] != "worth"
+        mode = xploss.MODES[max(0, self.mode.GetSelection())]
+        if mode != self.shown:
+            if self.shown in self.amounts:
+                self.amounts[self.shown] = self.amount.GetValue()
+            if mode in self.amounts:
+                self.amount.SetValue(self.amounts[mode])
+            self.shown = mode
+        own = mode != "worth"
         self.amount.Enable(own)
         enable_label(self.amount, own)
 
@@ -102,7 +113,10 @@ class XpLoserDialog(Dialog):
                         stop_small=self.stop_small.GetValue(), min_loss=self.min_loss.GetValue(),
                         where=xploss.WHERE[max(0, self.where.GetSelection())])
         if mode != "worth":
-            self.cfg["until_needed" if mode == "until" else "lose"] = amount
+            self.amounts[mode] = amount
+        for each, key in (("until", "until_needed"), ("lose", "lose")):
+            if each == mode and mode != "worth" or self.amounts[each] != self.opened_with[each]:
+                self.cfg[key] = self.amounts[each]       # the one shown, and one typed then left
         self.p["xp_loser"] = self.cfg
         if save_file(self, settings.save_profile, self.character, self.p):
             self.EndModal(code)

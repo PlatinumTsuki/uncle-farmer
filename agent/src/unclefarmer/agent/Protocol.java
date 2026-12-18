@@ -154,6 +154,34 @@ final class Protocol {
         return raw / 1000.0;
     }
 
+    /**
+     * One line from a connection: the bytes up to a line feed (a carriage return before it is
+     * dropped), read as UTF-8; null at the end of the stream. A line longer than max bytes is an
+     * IOException, so a peer that never ends one can't fill the game's memory. `in` should be
+     * buffered: it is read a byte at a time.
+     */
+    static String readLine(java.io.InputStream in, int max) throws java.io.IOException {
+        java.io.ByteArrayOutputStream line = new java.io.ByteArrayOutputStream(64);
+        int b;
+        while ((b = in.read()) != -1) {
+            if (b == '\n') break;
+            if (line.size() >= max) throw new java.io.IOException("line longer than " + max + " bytes");
+            line.write(b);
+        }
+        if (b == -1 && line.size() == 0) return null;
+        byte[] raw = line.toByteArray();
+        int n = raw.length;
+        if (n > 0 && raw[n - 1] == '\r') n--;
+        return new String(raw, 0, n, UTF8);
+    }
+
+    /** The text as one line: a line feed or carriage return would split a reply in two, and every
+     *  answer after it would be read as the one before. */
+    static String oneLine(String s) {
+        if (s == null || (s.indexOf('\n') < 0 && s.indexOf('\r') < 0)) return s;
+        return s.replace("\r", "\\r").replace("\n", "\\n");
+    }
+
     static String jsonEscape(String s) {
         if (s == null) return "";
         StringBuilder sb = new StringBuilder(s.length() + 8);

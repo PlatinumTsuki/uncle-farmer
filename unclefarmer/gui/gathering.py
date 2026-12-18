@@ -15,7 +15,7 @@ from .. import atlas, settings
 from ..engine import gathering
 from ..i18n import _
 from .common import (CONTROL_GAP, Dialog, Reader, standing, with_code, Form, buttons, error, group, info, labeled, modal, opens,
-                     page, popup_actions, save_file, tabs)
+                     page, popup_actions, save_file, show_control, tabs)
 from .crafting import CHECK, START
 from .plan import NOT_SEEN
 from typing import Any
@@ -74,7 +74,7 @@ class GatheringDialog(Dialog):
         self.outside = f.check(_("Gather &outside (after the gangs' areas, or without them)"), c["outside"])
         self.known = f.check(_("Use the places the bot &knows from the game, besides your own"), c["known_places"])
         self.known.Bind(wx.EVT_CHECKBOX, lambda e: self.fill_places())
-        self.above = f.number(_("Only areas whose monsters are at most this many levels &above you:"),
+        self.above = f.number(_("Only areas whose monsters are at most this many levels a&bove you:"),
                               c["above"], 0, 50)
         self.where = f.choice(_("&Place:"), [], 0)
         self.list = labeled(f.parent, f.box, _("&Your places:"),
@@ -274,8 +274,8 @@ class GatheringDialog(Dialog):
     def done(self, code: int) -> None:
         i = self.where.GetSelection()
         if self.gang.GetValue() and not self.gangs:
+            show_control(self.gang_list)
             error(self, _("Add a gang to gather in, or untick gathering in gangs' areas."))
-            self.gang_list.SetFocus()
             return
         self.cfg.update(gang=self.gang.GetValue(), gangs=self.gangs, gang_fee_max=self.fee.GetValue(),
                         gang_prefer_level=self.prefer.GetValue(),

@@ -8,7 +8,6 @@ from typing import Any
 import pytest
 
 from conftest import as_bot, returning, stand_in
-from simgame import MAX_PLAYER_LEVEL
 from test_gathering import Game
 from unclefarmer import travel as routes
 from unclefarmer.engine import gathering
@@ -67,9 +66,9 @@ def test_an_unreachable_explicit_destination_does_not_fall_back(
     assert g.starts == 0
 
 
-@pytest.mark.parametrize("cached", [None, {"level": 1, "age": 42}])
+@pytest.mark.parametrize("cached", [None, {"level": 1, "age": 42}, {"level": None, "age": 0}, {"age": 0}])
 def test_unreadable_level_does_not_send_automatic_gathering_to_another_map(
-        monkeypatch: pytest.MonkeyPatch, cached: dict[str, int] | None) -> None:
+        monkeypatch: pytest.MonkeyPatch, cached: dict[str, int | None] | None) -> None:
     g = Game(map_id=1041)
     me = g.me
     monkeypatch.setattr(g, "me", lambda: dict(me(), sheet=cached))
@@ -78,6 +77,24 @@ def test_unreadable_level_does_not_send_automatic_gathering_to_another_map(
     assert not g.travelled
     assert g.starts == 0
     assert any("couldn't read the character level" in line for line in g.lines)
+    assert not any("stand on one and add it" in line for line in g.lines), g.lines
+
+
+@pytest.mark.parametrize("sheet", [{"level": None, "age": 0}, {"age": 0}, {"level": "71", "age": 0},
+                                   {"level": 0, "age": 0}, {"level": -3, "age": 0}])
+def test_a_sheet_without_a_usable_level_is_no_level(monkeypatch: pytest.MonkeyPatch, sheet: dict[str, Any]) -> None:
+    g = Game(map_id=1041)
+    monkeypatch.setattr(g, "me", lambda: {"id": 1234, "sheet": sheet})
+    monkeypatch.setattr(g, "refresh_sheet", lambda force=False: sheet)
+    assert gathering.read_level(as_bot(g)) is None
+    assert any("couldn't read the character level" in line for line in g.lines)
+
+
+def test_a_fresh_sheet_gives_the_level(monkeypatch: pytest.MonkeyPatch) -> None:
+    g = Game(map_id=1041)
+    sheet: dict[str, Any] = {"level": 71, "age": 0}
+    monkeypatch.setattr(g, "refresh_sheet", lambda force=False: sheet)
+    assert gathering.read_level(as_bot(g)) == 71
 
 
 @pytest.mark.parametrize("skill", gathering.SKILL_NAMES)
@@ -108,13 +125,14 @@ def test_profession_destinations_across_levels_and_every_recorded_spot(
     def destination(p: dict[str, Any]) -> tuple[int, tuple[int, int]]:
         return p["map"], (p["x"], p["y"])
 
-    for level in range(1, MAX_PLAYER_LEVEL + 1):
+    # every threshold, up to well above the highest area (the simulator's own level cap has no say here)
+    top = max((p["level"] or 0) for p in places) + cfg["above"] + 5
+    for level in range(1, top + 1):
         eligible = [p for p in places if (p["level"] or 0) <= level + cfg["above"]]
         expected = sorted(eligible, key=lambda p: (-(p["level"] or 0), trip_costs[gathering.place_key(p)]))
         assert run(level) == [destination(p) for p in expected[:1]], (skill, level)
     for place in places:
         first_level = max(1, (place["level"] or 0) - cfg["above"])
-        if first_level <= MAX_PLAYER_LEVEL:
-            assert run(first_level, place["label"]) == [destination(place)]
+        assert run(first_level, place["label"]) == [destination(place)]
         if first_level > 1:
-            assert run(min(first_level - 1, MAX_PLAYER_LEVEL), place["label"]) == []
+            assert run(first_level - 1, place["label"]) == []

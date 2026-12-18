@@ -220,6 +220,6 @@ def minutes_in(rest: str, default: int) -> int | None:
     word = rest.strip().lower().removesuffix("min").removesuffix("minutes").strip()
     if not word:
         return default if 1 <= default <= MOST_MINUTES else DEFAULT_MINUTES
-    if not word.isdigit() or not 1 <= int(word) <= MOST_MINUTES:
+    if not (word.isascii() and word.isdigit()) or not 1 <= int(word) <= MOST_MINUTES:
         return None
     return int(word)

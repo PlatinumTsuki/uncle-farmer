@@ -25,7 +25,7 @@ BASE = ".".join(str(n) for n in updater.version_tuple(__version__)[:3])
 
 def asset(name: str, **over: Any) -> dict[str, Any]:
     a: dict[str, Any] = {"name": name, "size": 10, "digest": "sha256:" + "ab" * 32, "state": "uploaded",
-                         "browser_download_url": "https://dl/" + name, "url": "https://api/assets/" + name}
+                         "browser_download_url": "https://github.com/dl/" + name, "url": "https://api.github.com/assets/" + name}
     a.update(over)
     return a
 
@@ -162,7 +162,7 @@ def test_dev_takes_the_newest_dev_build_and_nothing_else(github: GitHub) -> None
     assert rel is not None
     assert rel["version"] == "0.10.0-dev.10" and rel["tag"] == "v0.10.0-dev.10"
     assert rel["asset"] == "UncleFarmer-0.10.0-dev.10.zip" and rel["sha256"] == "ab" * 32
-    assert rel["url"] == "https://dl/UncleFarmer-0.10.0-dev.10.zip"
+    assert rel["url"] == "https://github.com/dl/UncleFarmer-0.10.0-dev.10.zip"
     assert github.asked == [updater.RELEASES % (updater.REPO, updater.DEV_PAGE)]
 
 
@@ -238,7 +238,7 @@ def test_primary_rate_limit_blocks_both_channels_until_reset(
     assert updater.check(update_channel="dev") is None
     # A restarted copy still sees the anonymous cooldown on disk.
     monkeypatch.setattr(updater, "_rate_limits", {})
-    with pytest.raises(updater.RateLimited, match="Try again in 2m"):
+    with pytest.raises(updater.RateLimited, match="Try again in 2 minutes"):
         updater.latest(update_channel="master")
     assert github.asked == [updater.RELEASES % (updater.REPO, updater.DEV_PAGE)]
     now += 121
@@ -286,7 +286,7 @@ def test_anonymous_cooldown_does_not_block_a_configured_token(
     monkeypatch.setenv("UNCLEFARMER_GITHUB_TOKEN", "test-token")
     github.latest = stable("99.0.0")
     rel = updater.latest()
-    assert rel is not None and rel["url"].startswith("https://api/assets/")
+    assert rel is not None and rel["url"].startswith("https://api.github.com/assets/")
     assert len(github.asked) == 2
 
 
@@ -400,3 +400,121 @@ def test_the_channel_shapes_are_the_ci_builds() -> None:
         assert updater.is_dev(v) and ci_build.DEV_TAG.match("v" + v)
     for v in ("0.9.0", "0.9.0-beta.1", "0.9.0-dev", "0.9-dev.1", "v0.9.0-dev.1"):
         assert not updater.is_dev(v)
+
+
+# ---------------------------------------------------------------- quota delays and the clock
+def _limited(code: int, now: float, **headers: str) -> urllib.error.HTTPError:
+    message = Message()
+    for name, value in headers.items():
+        message[name.replace("_", "-")] = value
+    return urllib.error.HTTPError("u", code, "Limited", message, io.BytesIO(b'{"message":"API rate limit exceeded"}'))
+
+
+def _fixed_clock(monkeypatch: pytest.MonkeyPatch, now: float) -> None:
+    monkeypatch.setattr(updater.time, "time", lambda: now)
+
+
+@pytest.mark.parametrize("error_in_hours", [-2, 2])
+def test_a_wrong_local_clock_does_not_change_the_wait_github_asked_for(
+        monkeypatch: pytest.MonkeyPatch, error_in_hours: int) -> None:
+    """GitHub says "again in 30 minutes" by its own clock (Date and X-RateLimit-Reset); a clock two hours
+    off must neither cut that wait short (ahead) nor stretch it (behind)."""
+    real = 1_800_000_000
+    now = real + error_in_hours * 3600
+    _fixed_clock(monkeypatch, now)
+    error = _limited(403, now, X_RateLimit_Remaining="0", X_RateLimit_Reset=str(real + 1800),
+                     Date=formatdate(real, usegmt=True))
+    limited = updater._rate_limit(error)
+    assert limited is not None and limited.until == now + 1800
+
+
+def test_a_retry_after_date_is_read_against_githubs_own_clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    real = 1_800_000_000
+    now = real + 3 * 3600
+    _fixed_clock(monkeypatch, now)
+    error = _limited(429, now, Retry_After=formatdate(real + 90, usegmt=True), Date=formatdate(real, usegmt=True))
+    limited = updater._rate_limit(error)
+    assert limited is not None and limited.until == now + 90
+
+
+def test_without_a_date_header_the_local_clock_is_trusted(monkeypatch: pytest.MonkeyPatch) -> None:
+    now = 1_800_000_000
+    _fixed_clock(monkeypatch, now)
+    limited = updater._rate_limit(_limited(403, now, X_RateLimit_Remaining="0", X_RateLimit_Reset=str(now + 300)))
+    assert limited is not None and limited.until == now + 300
+    limited = updater._rate_limit(_limited(403, now, X_RateLimit_Remaining="0", X_RateLimit_Reset=str(now - 300)))
+    assert limited is not None and limited.until == now + updater.RATE_RETRY     # already past: ask again soon
+
+
+@pytest.mark.parametrize("date", ["", "not a date", "Mon, 99 Foo 2026 25:61:61 GMT"])
+def test_an_unreadable_date_header_is_ignored(monkeypatch: pytest.MonkeyPatch, date: str) -> None:
+    now = 1_800_000_000
+    _fixed_clock(monkeypatch, now)
+    error = _limited(403, now, X_RateLimit_Remaining="0", X_RateLimit_Reset=str(now + 300), Date=date)
+    limited = updater._rate_limit(error)
+    assert limited is not None and limited.until == now + 300
+
+
+def test_a_retry_after_date_without_a_zone_is_read_as_utc(monkeypatch: pytest.MonkeyPatch) -> None:
+    now = 1_800_000_000
+    _fixed_clock(monkeypatch, now)
+    stamp = formatdate(now + 120, usegmt=True).replace("GMT", "-0000")
+    limited = updater._rate_limit(_limited(429, now, Retry_After=stamp))
+    assert limited is not None and limited.until == now + 120
+
+
+@pytest.mark.parametrize("seconds", [86400, 86401, 10**12])
+def test_one_odd_header_cannot_block_the_checks_for_a_day(monkeypatch: pytest.MonkeyPatch, seconds: int) -> None:
+    now = 1_800_000_000
+    _fixed_clock(monkeypatch, now)
+    limited = updater._rate_limit(_limited(429, now, Retry_After=str(seconds)))
+    assert limited is not None and limited.until == now + updater.RATE_MAX
+
+
+@pytest.mark.parametrize("header, expected", [
+    ({"X_RateLimit_Remaining": "0", "X_RateLimit_Reset": "1" + "0" * 400}, 3600),
+    ({"X_RateLimit_Remaining": "0", "X_RateLimit_Reset": "-1" + "0" * 400}, 60),
+    ({"X_RateLimit_Remaining": "0", "X_RateLimit_Reset": "9" * 5000}, 60),
+    ({"Retry_After": "1" + "0" * 400}, 3600),
+    ({"Retry_After": "9" * 5000}, 60),
+])
+def test_an_absurdly_large_header_number_is_a_wait_not_a_crash(
+        monkeypatch: pytest.MonkeyPatch, header: dict[str, str], expected: int) -> None:
+    now = 1_800_000_000.25      # time.time() is a float: adding a huge int to it overflows
+    _fixed_clock(monkeypatch, now)
+    limited = updater._rate_limit(_limited(403 if "X_RateLimit_Reset" in header else 429, now, **header))
+    assert limited is not None and limited.until == now + expected
+
+
+def test_a_saved_wait_longer_than_the_most_one_asks_is_not_believed(
+        github: GitHub, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A file written by a version that allowed a whole day (or before the clock was set back): GitHub is asked."""
+    now = 1_800_000_000
+    monkeypatch.delenv("UNCLEFARMER_GITHUB_TOKEN", raising=False)
+    _fixed_clock(monkeypatch, now)
+    state = os.path.join(updater.paths.LOGS, updater.RATE_STATE)
+    with open(state, "w", encoding="utf-8") as f:
+        json.dump({"until": now + 80000}, f)
+    github.latest = stable("99.0.0")
+    assert updater.latest() is not None
+    assert len(github.asked) == 1
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), True, "soon", None, [], -5])
+def test_a_damaged_saved_wait_is_ignored(github: GitHub, monkeypatch: pytest.MonkeyPatch, value: object) -> None:
+    monkeypatch.delenv("UNCLEFARMER_GITHUB_TOKEN", raising=False)
+    state = os.path.join(updater.paths.LOGS, updater.RATE_STATE)
+    with open(state, "w", encoding="utf-8") as f:
+        f.write('{"until": %s}' % json.dumps(value))
+    github.latest = stable("99.0.0")
+    assert updater.latest() is not None
+
+
+@pytest.mark.parametrize("seconds, spoken", [(1, "less than a minute"), (59, "less than a minute"),
+                                              (60, "1 minute"), (61, "2 minutes"), (120, "2 minutes"),
+                                              (3600, "60 minutes")])
+def test_the_wait_is_said_in_words_a_screen_reader_reads_well(
+        monkeypatch: pytest.MonkeyPatch, seconds: int, spoken: str) -> None:
+    now = 1_800_000_000
+    _fixed_clock(monkeypatch, now)
+    assert str(updater.RateLimited(now + seconds)) == "GitHub's update request limit was reached. Try again in %s." % spoken

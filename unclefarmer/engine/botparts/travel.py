@@ -208,6 +208,8 @@ class TravelMixin(Parts):
             xpcard.away(as_bot(self), _("going to {map}", map=atlas.label(dst)))
         tally = getattr(self, "tally", None)
         if tally is not None and dst != self.map_id():
+            if getattr(tally, "map_on", False):
+                tally.settle(self)               # what the farmed map made so far is counted for it
             tally.leave_map(self.map_id())       # the results: no trip is farming time
         avoid: set[Any] = set(travel.kept_off(self.p))      # the rides the profile switches off
         was = getattr(self, "traveling", False)   # a chores run or a survey keeps it on round this
@@ -341,29 +343,19 @@ class TravelMixin(Parts):
             if out:
                 return out
         rows = self.bag_rows()
-        bag = rows if self.p.get("use_travel_items", False) else []
         purse = travel.arnebia_in(rows)       # no ride planned that we can't pay for
-        legs = None
-        if self.p.get("prefer_walking", False):
-            # Optional: walk whenever the maps connect on foot (the default is the shortest way,
-            # cable cars and airships included; bag items stay off unless use_travel_items).
-            legs = travel.plan(mid, (me["x"], me["y"]), dst, goal_cell, transport=False, avoid=avoid,
-                               bag=[], items=False)
-        if legs is None:
-            rides, off = travel.ride_rules(self.p)
-            level, too_high = travel.own_level(me), set(rides_too_high(self))
-            while True:
-                legs = travel.plan(mid, (me["x"], me["y"]), dst, goal_cell,
-                               transport=rides, avoid=avoid | off | too_high,
-                               vip=rides_free(self), bag=bag,
-                               hearth_home=self.p.get("hearth_home") or None,
-                               hearth_key=bool(self.p.get("hearthstone_key")),
-                               items=self.p.get("use_travel_items", False), arnebia=purse,
-                               spells=teleskill.options(as_bot(self)))
-                above = rides_above(self, legs or [], level)
-                if above <= too_high:       # none, or a plan that takes them all the same
-                    break
-                too_high |= above       # each time round leaves out one more ride at least
+        level, too_high = travel.own_level(me), set(rides_too_high(self))
+        while True:
+            # the profile's travel settings are read in one place (travel.plan_for_profile), the same
+            # that the walking window's "Show the route" reads: walking first when asked, else the
+            # rides it allows (the level-refused ones left out), VIP fares, stones from the bag
+            legs = travel.plan_for_profile(self.p, mid, (me["x"], me["y"]), dst, goal_cell, avoid=avoid,
+                                           too_high=too_high, bag=rows, arnebia=purse,
+                                           spells=teleskill.options(as_bot(self)), vip=rides_free(self))
+            above = rides_above(self, legs or [], level)
+            if above <= too_high:       # none, or a plan that takes them all the same
+                break
+            too_high |= above       # each time round leaves out one more ride at least
         if legs is None:
             if travel.gang_exit(mid) is not None:
                 raise Stopped(_("{a}: the gang base's way out is in its outer hall, walled off from here - "
@@ -545,8 +537,10 @@ class TravelMixin(Parts):
     def teleport(self, leg: dict[str, Any]) -> bool:
         """Use a travel item from the bag; choose the destination if it asks; wait to land."""
         mid = self.map_id()
+        # the hearthstone under whatever name the profile gives it (the plan names the leg so)
+        hearth = str(leg["item"]).lower() == travel.hearth_name(self.p).lower()
         self.log(_("using {item} to go to {map}", item=leg["item"], map=atlas.label(leg["dest"])))
-        if leg["item"] == "Hearthstone" and self.p.get("hearthstone_key"):
+        if hearth and self.p.get("hearthstone_key"):
             self.key(self.p["hearthstone_key"])
         elif not self.use_item(leg["item"]):
             return False
@@ -556,7 +550,7 @@ class TravelMixin(Parts):
                 if not self.wait_dialog(4.0) or self.choose(pick) is None:
                     return False
             ok = self.wait_map_change(mid, self.STONE_WAIT)
-            if ok and leg["item"] == "Hearthstone":
+            if ok and hearth:
                 self.learn_hearth_home()
             if not ok:
                 self.log(_("{item} didn't take me anywhere", item=leg["item"]), speak=True)
@@ -576,49 +570,47 @@ class TravelMixin(Parts):
             failed[key] = failed.get(key, 0) + 1
             if failed[key] >= self.SPELL_TRIES:
                 avoid.add(leg["skill"])
-                self.log(_("leaving {skill} out of this trip and planning again", skill=leg["skill"]))
+                self.log(_("leaving {skill} out of this trip and planning again", skill=leg["skill"]), speak=True)
 
     def spell_slot(self, skill: str, *, bind: bool = True) -> tuple[combat.SkillBook, dict[str, Any]] | None:
         """The skill book and key entry, optionally putting the skill on an empty key first.
         None: it can't be cast from a key."""
         sb = self.skillbook or combat.SkillBook(as_bot(self))
         self.skillbook = sb
-        for _try in range(2):
-            for page in sorted(sb.slots):
-                for x in sb.slots[page]:
-                    if x["name"] == skill:
-                        return sb, x
-            if not bind or not keyslots.put_skill(as_bot(self), skill):
-                return None
-            sb = self.skillbook or combat.SkillBook(as_bot(self))
-        return None
+        try:
+            for _try in range(2):
+                for page in sorted(sb.slots):
+                    for x in sb.slots[page]:
+                        if x["name"] == skill:
+                            return sb, x
+                if not bind or not keyslots.put_skill(as_bot(self), skill):
+                    return None
+                sb = self.skillbook or combat.SkillBook(as_bot(self))
+            return None
+        finally:
+            keyslots.drop_book_unless_smart(as_bot(self))     # (the caller keeps the one it was given)
 
     def cast_teleport(self, leg: dict[str, Any]) -> bool | None:
         """A teleport skill leg (travel "skill"): out of the safe zone, nothing attacking, off the
         beast, open the skill's menu, choose the place, and wait for the new map. An unbound
         teleport opens with Space on its combat skills row.
-        True: arrived. False: this place or skill can't be used (no MP, not in the menu, etc.) -
-        left out of the trip. None: broken off (a hit during the channel, no menu): another try
-        after the fight. A teleport is done only when the map changes: nothing says a channel broke."""
+        True: arrived. False: this place or skill can't be used (no MP, not in the menu, not in the
+        skills panel) - left out of the trip. None: broken off (a hit during the channel, no menu,
+        a window or the panel that wouldn't let the cursor reach the skill): another try after the
+        fight. A teleport is done only when the map changes: nothing says a channel broke."""
         skill, place, mid = leg["skill"], leg["place"], self.map_id()
         slot = self.spell_slot(skill, bind=False)
-        selection = None
-        if slot is None:
-            skills = self.a.json("mem skills")
-            rows: list[dict[str, Any]] = (skills.get("combat") or []) if jsonio.is_object(skills) else []
-            row = next((i for i, entry in enumerate(rows) if entry.get("name") == skill), None)
-            if row is None:
-                return False
-            selection = (row, len(rows))
         ready = self._prepare_teleport(skill, mid)
         if ready is not True:
             return ready
         previous_panel = None
         try:
-            if selection is not None:
-                previous_panel = self.ui().get("panel")
-                if not as_bot(self).panel_cursor(4, *selection):
-                    return False
+            if slot is None:
+                panel = self.ui().get("panel")
+                previous_panel = panel if isinstance(panel, int) else 0     # unreadable: the items
+                selected = self._select_in_panel(skill)
+                if selected is not True:
+                    return selected
                 key = "space"
             else:
                 assert slot is not None
@@ -631,7 +623,11 @@ class TravelMixin(Parts):
             self.key(key)
             d = self.wait_dialog(4.0)
             if d is None or not d.get("top"):
-                self.log(_("{skill} opened no menu (cooling down, or not enough MP?)", skill=skill))
+                if slot is None:
+                    self.log(_("{skill} opened no menu from the skills panel (cooling down, or the game ignored "
+                               "the key?)", skill=skill), speak=True)
+                else:
+                    self.log(_("{skill} opened no menu (cooling down, or not enough MP?)", skill=skill))
                 return None
             seen = teleskill.menu_places(d.get("top"))
             teleskill.learn(as_bot(self), skill, seen)
@@ -656,6 +652,29 @@ class TravelMixin(Parts):
                 self.close_dialogs()
             if isinstance(previous_panel, int) and previous_panel != 4:
                 as_bot(self).goto_panel(previous_panel)
+
+    def _select_in_panel(self, skill: str) -> bool | None:
+        """The cursor of the combat skills panel (4) onto the skill's row, nothing in the way, and
+        checked once more before the key. True: ready. False: the skill isn't in the panel's list.
+        None: the list unreadable, a window that won't close, or a cursor that won't stay on the
+        row - another try, the place is no worse for it."""
+        skills = self.a.json("mem skills")
+        if not jsonio.is_object(skills) or not isinstance(skills.get("combat"), list):
+            return None                       # an error reply, or no list at all
+        rows: list[dict[str, Any]] = skills["combat"]
+        row = next((i for i, entry in enumerate(rows) if entry.get("name") == skill), None)
+        if row is None:
+            return False
+        self.close_text_box()                 # the arrow keys and Space would go into it, or into a menu
+        if not self.close_dialogs():
+            return None
+        if not as_bot(self).panel_cursor(4, row, len(rows)):
+            return None
+        shown = self.ui()
+        if shown.get("panel") != 4 or shown.get("cursor") != row:
+            self.log(_("couldn't reach {skill} in the skills panel", skill=skill), speak=True)
+            return None
+        return True
 
     def _prepare_teleport(self, skill: str, mid: int) -> bool | None:
         """Reach a castable position, check MP and attackers, and dismount."""

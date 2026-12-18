@@ -149,6 +149,8 @@ def note_restart(key: str, day: str | None = None) -> int:
 
 
 def item_of(row: dict[str, Any]) -> tuple[str, str] | None:
-    """("plan" or "script", its name) from a saved row."""
+    """("plan" or "script", its name) from a saved row (a script by the name the Plans tab lists it under)."""
     kind, _sep, name = str(row.get("item") or "").partition(":")
-    return (kind, name) if kind in ("plan", "script") and name else None
+    if kind not in ("plan", "script") or not name:
+        return None
+    return (kind, paths.script_name(name) if kind == "script" else name)

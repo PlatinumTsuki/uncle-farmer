@@ -151,6 +151,24 @@ final class Log {
         to("agent.log", line);
     }
 
+    /**
+     * error() for a failure whose message may quote what a player typed (a command's text, a chat
+     * line): the exception's class and its causes' and where it was thrown, never a message.
+     */
+    static void failure(String what, Throwable t) {
+        Health.note(what, t);
+        StringBuilder sb = new StringBuilder("ERROR ").append(what).append(": ");
+        Throwable c = t;
+        for (int depth = 0; c != null && depth < 5; depth++) {
+            if (depth > 0) sb.append(" caused by ");
+            sb.append(c.getClass().getName());
+            c = c.getCause() == c ? null : c.getCause();
+        }
+        StackTraceElement[] at = t.getStackTrace();
+        for (int i = 0; i < at.length && i < 8; i++) sb.append(System.lineSeparator()).append("\tat ").append(at[i]);
+        to("agent.log", sb.toString());
+    }
+
     static void error(String what, Throwable t) {
         Health.note(what, t);
         StringWriter sw = new StringWriter();

@@ -440,7 +440,7 @@ class Window:
     def now(self) -> dt.datetime:
         return self.when
 
-    def say(self, text: str) -> None:
+    def say(self, text: str, run: object = None, event: bool = False) -> None:
         self.said.append(text)
 
     def start(self, pid: int | None = None, item: tuple[str, str] | None = None, remote: bool = False,
@@ -545,7 +545,8 @@ class Editor:
                  who: str = "Hero", what: int = 0) -> None:
         self.items = [("plan", "Wolves"), ("script", "Caves")]
         self.what = Field(selection=what)
-        self.who = Field(who)
+        self.character_keys = [who]
+        self.who = Field(who, selection=0 if who.strip() else -1)     # nobody chosen: an empty name
         self.repeat = Field(selection=schedule.REPEATS.index(repeat))
         self.time, self.date = Field(time), Field(date)
         self.days = [Field(i in days) for i in range(7)]

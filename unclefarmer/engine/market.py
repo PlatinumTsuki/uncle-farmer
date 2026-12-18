@@ -32,7 +32,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from .. import gamelang, jsonio as json, paths
+from .. import applog, gamelang, jsonio as json, paths
 from ..i18n import N_, _
 from ..link import server_name
 from . import menus, town
@@ -292,6 +292,19 @@ def matches(lot: Lot, names: Sequence[str]) -> bool:
     return any(" ".join(n.split()).casefold() in h for n in names for h in have)
 
 
+def _flat(name: str) -> str:
+    return " ".join(re.sub(r"(lzs\d*)+", "", name).split()).casefold()
+
+
+def is_named(lot: Lot, names: Sequence[str]) -> bool:
+    """The lot is one of these very items (case and spacing set aside): its name, or "name
+    (quality)", in English or as the player's language pack shows it. A script's buy asks nothing,
+    so a name that only holds the words isn't enough ("Small Red Potion" is not "Pet Small Red
+    Potion")."""
+    have = {_flat(lot.name), _flat(lot.label), _flat(gamelang.shown(lot.name))}
+    return any(_flat(n) in have for n in names)
+
+
 def ids_of(text: str) -> list[int]:
     return [int(w) for w in re.findall(r"\d+", text or "")]
 
@@ -449,9 +462,15 @@ def pid_of(b: Bot) -> int:
 
 
 def load_list(server: str) -> tuple[list[ListRow], dict[str, Any]]:
-    """The market list for that server (rows, its header), else the one Uncle Farmer ships."""
+    """The market list for that server (rows, its header), else the one Uncle Farmer ships - also
+    when the server's own file is broken (a scan writes it afresh). A file that can't be read at
+    this moment (OSError) is not passed over: the caller hears of it."""
     for path in (list_path(server), SHIPPED_LIST):
-        data: object = json.read(path, None)
+        try:
+            data: object = json.read(path, None)
+        except ValueError as e:
+            applog.write("the market list %s is broken, so the next one is used: %s" % (path, e), "WARNING")
+            continue
         if json.is_object(data) and json.is_array(data.get("rows")):
             rows = [r for r in (ListRow.from_json(x) for x in data["rows"] if json.is_object(x)) if r is not None]
             head = {k: v for k, v in data.items() if k != "rows"}
@@ -484,7 +503,7 @@ class SellerCache:
         raw: dict[str, Any] = data if json.is_object(data) else {}
         self.of: dict[int, int] = {}
         for k, v in raw.items():
-            if k.isdigit() and isinstance(v, int) and not isinstance(v, bool):
+            if k.isascii() and k.isdigit() and isinstance(v, int) and not isinstance(v, bool):
                 self.of[int(k)] = v
         self.dirty = False
 
@@ -836,12 +855,14 @@ class Search:
         if self.kind == "list":
             return _("my whole list ({n} items)", n=len(self.limits))
         if self.kind == "seller":
-            return _("lots of seller {ids}", ids=", ".join(str(s) for s in self.sellers))
+            return _("lots of seller {ids}", ids=", ".join(str(s) for s in self.sellers)) + (
+                " " + _("in {cat}", cat=category_name(self.cat)) if self.cat is not None else "")
         if self.kind == "browse":
             return _("browsing {cat}", cat=category_name(self.cat if self.cat is not None else ALL))
         what = " | ".join(self.names) or _("anything")
         return (_("cheapest {what}", what=what) if self.kind == "cheapest" else what) + (
-            " " + _("at most {n} gold coins", n=self.max_price) if self.max_price else "")
+            " " + _("at most {n} gold coins", n=self.max_price) if self.max_price else "") + (
+            " " + _("in {cat}", cat=category_name(self.cat)) if self.cat is not None else "")
 
 
 def search(b: Bot, s: Search) -> list[Lot]:
@@ -1115,7 +1136,8 @@ def _purchase(b: Bot, pg: Page, lot: Lot, want: int, cost: int) -> tuple[str, st
 
 def _try_order(b: Bot, o: Order, spent: int, cap: int, check: bool) -> tuple[str, str, int, int]:
     """One order: its lot found again, held back or bought. (outcome, words, how many bought, the
-    unit price). The game's "you act too fast" bought nothing: the lot is tried again FAST_WAIT
+    unit price; with check, a lot that would be bought counts as bought, so the spending limit holds as
+    it will for the real purchase). The game's "you act too fast" bought nothing: the lot is tried again FAST_WAIT
     seconds later (found again first: the page may have changed), FAST_TRIES times at most."""
     words = ""
     for tries in range(FAST_TRIES + 1):
@@ -1129,7 +1151,7 @@ def _try_order(b: Bot, o: Order, spent: int, cap: int, check: bool) -> tuple[str
         if held is not None:
             return held[0], held[1], 0, 0
         if check:
-            return WOULD, _("would buy {n} for {cost} gold coins", n=want, cost=cost), 0, 0
+            return WOULD, _("would buy {n} for {cost} gold coins", n=want, cost=cost), want, lot.price
         outcome, words, got = _purchase(b, pg, lot, want, cost)
         if outcome != TOO_FAST:
             return outcome, words, got, lot.price
@@ -1143,8 +1165,8 @@ def _try_order(b: Bot, o: Order, spent: int, cap: int, check: bool) -> tuple[str
 @dataclass
 class Batch:
     """What a batch of purchases did: [(order, outcome, words)], the gold coins it spent (only what
-    the game or the bag proved bought, at the price read), and whether it stopped on a purchase
-    whose outcome nobody gave (then the caller buys nothing more either)."""
+    the game or the bag proved bought, at the price read; with check, what the lots would cost), and
+    whether it stopped on a purchase whose outcome nobody gave (then the caller buys nothing more either)."""
     out: list[tuple[Order, str, str]]
     spent: int
     unsure: bool
@@ -1184,7 +1206,7 @@ def buy_batch(b: Bot, orders: Sequence[Order], cap: int = 0, check: bool = False
                 note(o, OPENING, _("still on display - it can't be bought in its first hour"))
                 continue
             outcome, words, got, price = _try_order(b, o, spent, cap, check)
-            if outcome == BOUGHT:
+            if outcome in (BOUGHT, WOULD):
                 spent += got * price
             note(o, outcome, words)
             if outcome == UNKNOWN:
@@ -1238,13 +1260,22 @@ def run(b: Bot, what: str, opts: Mapping[str, Any]) -> object:
     if what == "seller":
         return search(b, Search(kind="seller", sellers=list(opts.get("sellers") or []), cat=opts.get("cat")))
     if what == "buy":
-        if opts.get("names"):
+        if "names" in opts:
             names: list[str] = list(opts["names"])
-            found = search(b, Search(kind="cheapest", names=names, cat=opts.get("cat"),
-                                     max_price=int(opts.get("max_price") or 0)))
-            orders = cheapest_orders(found, int(opts.get("count") or 1), int(opts.get("max_price") or 0))
+            most = int(opts.get("max_price") or 0)
+            if not names or most <= 0:
+                raise Stopped(_("at what price at most? write max=<gold coins a unit>"))
+            found = search(b, Search(kind="cheapest", names=names, cat=opts.get("cat"), max_price=most))
+            exact = [x for x in found if is_named(x, names)]
+            orders = cheapest_orders(exact, int(opts.get("count") or 1), most)
             if not orders:
-                b.log(_("market: nothing to buy at that price"), speak=True)
+                others = sorted({x.label for x in found if not is_named(x, names)})[:LIST_NAMES_SAID]
+                if others and not exact:
+                    b.log(_("market: no lot named exactly {item} at {n} gold coins or less; other lots with "
+                            "those words: {others}", item=" | ".join(names), n=most,
+                            others=", ".join(others)), speak=True)
+                else:
+                    b.log(_("market: nothing to buy at that price"), speak=True)
                 return []
             return buy(b, orders, int(opts.get("cap") or 0), bool(opts.get("check")))
         data = read_file(job_file(BUY_FILE, pid_of(b)))

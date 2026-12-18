@@ -33,8 +33,7 @@ def test_logged_in_character_can_filter_maps_by_sheet_level(monkeypatch: pytest.
         assert errors == []
         assert dialog.for_level.GetValue()
         assert dialog.items == atlas.maps_for_level(level)
-        lower = next(mid for mid, _name, _extra in dialog.items
-                     if any(level - 9 <= n <= level - 5 for n in atlas.fitting_levels(mid, level)))
+        lower = dialog.items[-1][0]          # (the game makers' test map, which listed every level, is not offered)
         dialog.fill(select=lower)
         assert dialog.selected() == lower
         dialog.for_level.SetValue(False)
@@ -71,6 +70,34 @@ def test_missing_or_stale_sheet_is_requested_from_selected_game(
     monkeypatch.setattr(gui, "AgentLink", connect)
     assert gui.level_for_game(42) == (None if change_character else 71)
     assert requested == ["ask sheet"]
+
+
+@pytest.mark.parametrize("level", [1, 2, 120])
+def test_a_level_with_no_map_says_so_and_keeps_the_list(monkeypatch: pytest.MonkeyPatch, level: int) -> None:
+    from unclefarmer.gui import plan as gui
+
+    app = wx.GetApp() or wx.App(False)
+    frame = wx.Frame(None)
+    errors: list[str] = []
+
+    def error(_window: Any, message: str) -> None:
+        errors.append(message)
+
+    monkeypatch.setattr(gui, "error", error)
+    snap: dict[str, Any] = {"self": {"id": 1234, "name": "Hero", "sheet": {"level": level, "age": 0}}}
+    dialog = gui.StepDialog(frame, plan.new_step(), lambda: snap)
+    try:
+        before = dialog.selected()
+        dialog.for_level.SetValue(True)
+        event = wx.CommandEvent(wx.EVT_CHECKBOX.typeId, dialog.for_level.GetId())
+        dialog.for_level.GetEventHandler().ProcessEvent(event)
+        assert not dialog.for_level.GetValue()
+        assert len(errors) == 1 and "level %d" % level in errors[0]
+        assert dialog.items == dialog.all_farming and dialog.selected() == before
+    finally:
+        dialog.Destroy()
+        frame.Destroy()
+        app.ProcessPendingEvents()
 
 
 def test_unavailable_character_level_has_its_own_message(monkeypatch: pytest.MonkeyPatch) -> None:

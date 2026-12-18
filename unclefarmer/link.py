@@ -64,15 +64,19 @@ def _alive(pid: int) -> bool:
 def agents(run_dir: str | None = None) -> list[tuple[int, int, str]]:
     """Every live agent as (port, pid, secret), newest first."""
     found: list[tuple[float, int, int, str]] = []
-    for path in glob.glob(os.path.join(run_dir or paths.AGENT_RUN, "agent.*.port")):
+    for path in glob.glob(os.path.join(glob.escape(run_dir or paths.AGENT_RUN), "agent.*.port")):
         try:
             with open(path, encoding="utf-8") as f:
                 port_text, pid_text, secret = f.read().split()
             port, pid = int(port_text), int(pid_text)
         except (OSError, ValueError):
             continue
-        if _alive(pid):
+        if not _alive(pid):
+            continue
+        try:
             found.append((os.path.getmtime(path), port, pid, secret))
+        except OSError:
+            continue        # the game closed and took its file away between the read and here
     found.sort(reverse=True)
     return [(port, pid, secret) for _, port, pid, secret in found]
 
@@ -114,6 +118,10 @@ class AgentLink:
 
     def _ask(self, line: str) -> bytes:
         """The reply line to one request line, as bytes (json() hands them to jsonio.loads as they are)."""
+        # One request is one line, one answer: the agent reads lines (BufferedReader.readLine ends one at
+        # "\n", "\r" or "\r\n"), so a name or a text with a line break in it would be two requests, and
+        # the extra answer would be read as the reply to the NEXT request, and so on to the end of the run.
+        line = line.replace("\r", " ").replace("\n", " ")
         with self.lock:
             if self.broken:
                 raise AgentError(self.broken)
@@ -197,8 +205,8 @@ def character_in(pid: int, timeout: float = 3.0) -> tuple[bool, str | None]:
                 me = s["self"]
                 return True, settings.live_profile(me["name"], me.get("id"), server_name(a))
             why = str(s.get("error") or "")
-    except (AgentError, OSError, ValueError, KeyError, TypeError):
-        return False, None
+    except (AgentError, OSError, ValueError, KeyError, TypeError, AttributeError):
+        return False, None      # (an answer that isn't an object with a self, a map: no reading)
     # nobody in: logged out (no character in the world), no world yet, or the connection closed
     # (the login screen after Switch account, measured about 6 s after it); "noworld: entity map
     # is null" is a moment in the middle of a change, as for the bot itself: read again
@@ -225,5 +233,7 @@ def games() -> list[tuple[int, str | None, str | None]]:
             # A crashed game's port file can outlive it; later Windows PID reuse made those stale
             # records look alive and produced phantom "Not logged in" rows.
             continue
+        except (KeyError, TypeError, AttributeError):
+            name = where = None     # it answered, but not with a reading we know: a game, nobody in it
         out.append((pid, name, where))
     return out

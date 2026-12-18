@@ -141,6 +141,7 @@ final class Voice {
             if (!wav.getParentFile().isDirectory() && !wav.getParentFile().mkdirs()) {
                 return "error: can't write " + wav.getParent();
             }
+            forgetOldWavs(wav.getParentFile(), System.currentTimeMillis() - WAV_KEPT_MS);
             OutputStream o = new FileOutputStream(wav);
             try {
                 writeWav(o, pcm.toByteArray());
@@ -154,6 +155,20 @@ final class Voice {
             Log.error("voice play", t);
             return "error: couldn't decode " + name + ": " + t;
         }
+    }
+
+    /** How long a played message's WAV stays in the temp folder: the app plays it at once, so an hour is far past that. */
+    static final long WAV_KEPT_MS = 60L * 60L * 1000L;
+
+    /** Deletes the .wav files in dir last written before `before` (ms): each played message left its own, for good. */
+    static int forgetOldWavs(File dir, long before) {
+        File[] files = dir.listFiles();
+        if (files == null) return 0;
+        int n = 0;
+        for (File f : files) {
+            if (f.isFile() && f.getName().endsWith(".wav") && f.lastModified() < before && f.delete()) n++;
+        }
+        return n;
     }
 
     /** 16-bit mono PCM at RATE as a WAV file. */
@@ -259,11 +274,13 @@ final class Voice {
         if (t == null) return null;
         stopping = true;
         try {
-            t.join(2000);
+            t.join(stopWaitMs);
         } catch (InterruptedException ignored) {
             // what is there so far is what was said
         }
-        recording = null;
+        // One that is still reading (a microphone that doesn't answer) keeps the line open: it stays
+        // the recording, so `voice record` says so instead of opening a second line on the same microphone.
+        if (!t.isAlive()) recording = null;
         ByteArrayOutputStream pcm = captured;
         captured = null;
         if (pcm == null) return null;
@@ -271,6 +288,9 @@ final class Voice {
             return pcm.toByteArray();
         }
     }
+
+    /** How long stop() waits for the recording thread to end. */
+    static long stopWaitMs = 2000L;
 
     /** `voice cancel`: stop recording and send nothing. */
     static String cancel() {
@@ -465,6 +485,7 @@ final class Voice {
                 enc.close();
             }
         }
+        if (ChatQueue.waiting() + messages.size() > ChatQueue.LIMIT) return ChatQueue.FULL;
         File dir = new File(FOLDER);
         if (!dir.isDirectory() && !dir.mkdir()) return "error: can't write the game's voice folder";
         for (byte[] m : messages) {
@@ -480,7 +501,7 @@ final class Voice {
                 return "error: can't keep the recording: " + e.getMessage();
             }
             // in turn, through the same queue as text: they keep their order and the game's gap
-            ChatQueue.addVoice(channel, to, name, m);
+            if (!ChatQueue.addVoice(channel, to, name, m)) return ChatQueue.FULL;
         }
         return "sent " + messages.size() + " " + 1000L * pcm.length / RATE;
     }

@@ -199,7 +199,7 @@ Uncle Farmer is a community project, and there's room for all kinds of help. You
 
 Here are a few ways you can help:
 
-- 🐞 **Report a bug.** [Open an issue](https://github.com/afnannasir/uncle-farmer/issues) and tell us what you were doing, what you expected to happen, and what actually happened. If possible, attach the day's log file from the `logs` folder. If Uncle Farmer won't open or close properly, include `logs/bootup.log` or `logs/teardown.log`.
+- 🐞 **Report a bug.** [Open an issue](https://github.com/afnannasir/uncle-farmer/issues) and tell us what you were doing, what you expected to happen, and what actually happened. If possible, attach the log of your character (`logs/chars/...`) and `logs/errors.log` if it exists, or use Help, Prepare a report. If Uncle Farmer won't open or close properly, include `logs/bootup.log` or `logs/app/teardown.log`.
 - 🛠️ **Fix something.** Pull requests are welcome, whether they're small improvements or larger fixes. See [CONTRIBUTING.md](CONTRIBUTING.md) to get started.
 - 🌍 **Translate it.** Copy `lang/unclefarmer.pot` to `lang/<your language code>.po`, fill in the `msgstr` lines, and run `python -m unclefarmer --strings` to compile the translation.
 - 🗺️ **Share what you know.** Tell us about maps where the bot gets stuck, NPC menus it doesn't understand, good farming spots, or useful plans and scripts.

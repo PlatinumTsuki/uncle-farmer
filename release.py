@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import shutil
 import subprocess
 import sys
 import zipfile
@@ -92,6 +93,7 @@ def main() -> None:
             f.write("Uncle Farmer %s\n\n%s\n" % (v, notes.strip()))
     zip_path = make_zip(v)
     print("zipped:", zip_path, "(%.1f MB)" % (os.path.getsize(zip_path) / 1e6))
+    _check_zip(zip_path)
     if a.local:
         if notes:
             with open(os.path.join(ROOT, "dist", "UncleFarmer-%s.txt" % v), "w", encoding="utf-8") as f:
@@ -99,6 +101,22 @@ def main() -> None:
         print("built v%s locally. Commit the version change (unclefarmer/__init__.py, pyproject.toml, uv.lock)." % v)
         return
     _publish(a, v, zip_path)
+
+
+def _check_zip(zip_path: str) -> None:
+    """What CI does to every build before it keeps one: the zip holds what an update needs, and its
+    exe starts and passes its own checks (UncleFarmer.exe --self-test, no window). A release the players
+    would be offered is never one that only this PC saw build; a failure stops here, before gh."""
+    import build_exe
+    import ci_build
+    missing = ci_build.verify_zip(zip_path, build_exe.REQUIRED)
+    if missing:
+        sys.exit("%s lacks: %s" % (zip_path, ", ".join(missing)))
+    work = os.path.join(ROOT, "dist", "smoke")
+    try:
+        ci_build.smoke_test(zip_path, work)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
 
 
 @dataclass

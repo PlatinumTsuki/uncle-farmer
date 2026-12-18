@@ -44,3 +44,14 @@ def safe_name(name: str) -> str:
     """A file name from a character or plan name; keeps letters, digits, space, - and _."""
     keep = "".join(c if c.isalnum() or c in " -_" else "_" for c in name).strip()
     return keep or "unnamed"
+
+
+def script_name(name: str) -> str:
+    """A script's name as the Plans tab lists it. A file placed by hand keeps its own name ("ma.v2.mwf" is
+    "ma.v2"); any other name (the displayed name of a character, with a dot or a long dash in it) is
+    turned into the file name the program writes with safe_name."""
+    try:
+        listed: set[str] = {n[:-4] for n in os.listdir(SCRIPTS) if n.endswith(".mwf")}
+    except OSError:
+        listed = set[str]()
+    return name if name in listed else safe_name(name)

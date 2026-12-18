@@ -8,10 +8,10 @@ import subprocess
 import wx
 
 from ... import applog, filelock, gameinstall, i18n, paths, settings
-from ...engine import dungeon, plan as plans, script, town
+from ...engine import dungeon, plan as plans, script, town, uses
 from ...i18n import _
 from .. import agentfix
-from ..common import ask, ask_ok, error, info, save_file, show_text, modal
+from ..common import ask, ask_ok, ask_warning, error, info, save_file, show_text, modal
 from ..plan import PlanDialog
 from ..profile import ProfileDialog
 from ..scripts import ScriptDialog
@@ -24,9 +24,11 @@ def import_confirmation(character: str, source: str, exists: bool) -> str:
     character = settings.profile_display(character)
     if exists:
         return _("Replace the saved Uncle Farmer settings for {character} with those exported from {source}?\n\n"
-                 "This replaces combat, key, potion, bag, pet, travel and restock choices. "
-                 "It keeps {character}'s own scan and learned hearthstone location. Nothing changes "
-                 "until you choose Yes.", character=character, source=source)
+                 "This replaces every choice of {character}: combat, key, potion, bag, pet, travel and "
+                 "restock choices, the team, the talents and the medals, the Before farming and After farming "
+                 "lists, and the Autopilot's choices. It keeps {character}'s own scan, learned hearthstone "
+                 "location, gathering places, saved account and the Autopilot's daily schedule. Nothing "
+                 "changes until you choose Yes.", character=character, source=source)
     return _("Create Uncle Farmer settings for {character} from {source}?\n\n"
              "This creates settings for that name only. It doesn't create or log in to a Mist World "
              "character. The choices take effect when that character is scanned or run. Nothing changes "
@@ -138,7 +140,9 @@ class EditingMixin(FrameParts):
         item = self.active_item()
         if not item:
             return
-        if not ask(self, _("Delete {name}? This can't be undone.", name=item[1])):
+        question = _("Delete {name}? This can't be undone.", name=item[1])
+        found = uses.of(item[0], item[1])
+        if not (ask_warning(self, uses.question(question, found)) if found else ask(self, question)):
             return
         try:
             if item[0] == "plan":
@@ -227,7 +231,7 @@ class EditingMixin(FrameParts):
         if not name:                        # asked before the destination, not after it (run_errand)
             self.say(_("Log in to the character in the game first."))
             return
-        with WalkDialog(self, self.snapshot) as d:
+        with WalkDialog(self, self.snapshot, settings.load_profile(name)) as d:
             if d.ShowModal() != wx.ID_OK:
                 return
             text, title = d.script, d.title
@@ -262,6 +266,7 @@ class EditingMixin(FrameParts):
         if pid not in self.runs:
             self.scanned = getattr(self, "scanned", {})
             self.scanned.pop(name, None)
+            self.say(_("Reading the game..."))     # the window waits for it: nothing else would be said
             with wx.BusyCursor():
                 self.auto_scan(name)          # a fresh look at the bag and gear first
         from ..chores import BountiesDialog, ChoresDialog
@@ -298,7 +303,7 @@ class EditingMixin(FrameParts):
         pid = self.selected_pid()
         name = active_profile(self) if pid is not None else None
         can_act = pid is not None and pid not in self.runs and bool(name)
-        with ConstructionScanDialog(self, can_act) as d:
+        with ConstructionScanDialog(self, can_act, name) as d:
             code = d.ShowModal()
             kind = d.kind
             scan_line = d.scan_command()
@@ -316,6 +321,7 @@ class EditingMixin(FrameParts):
         if self.selected_pid() not in self.runs:
             self.scanned = getattr(self, "scanned", {})
             self.scanned.pop(name, None)
+            self.say(_("Reading the game..."))
             with wx.BusyCursor():
                 self.auto_scan(name)          # a fresh look at the bag before choosing
         with BagManagerDialog(self, name) as d:
@@ -482,6 +488,12 @@ class EditingMixin(FrameParts):
         must have loaded this version of it. Otherwise it is reinstalled (reinstall_agent)."""
         st = gameinstall.status(folder)
         applog.bootup.note("agent in the game's settings: %s" % st)
+        if st == "unreadable":      # nothing is known about the agent: asking to reinstall would only fail
+            self.say(agentfix.unreadable_text())
+            return
+        if not os.path.isfile(paths.AGENT_JAR):
+            self._agent_file_gone(folder, st)
+            return
         if st == "missing":
             why = _("Mist World's settings don't load it (it was never installed there, or another tool "
                     "removed it)")
@@ -489,7 +501,7 @@ class EditingMixin(FrameParts):
             why = _("Mist World loads another Uncle Farmer's agent (an older copy, or this one before it "
                     "moved)")
         else:
-            stale = gameinstall.stale_games()
+            stale = gameinstall.stale_games(folder)
             if not stale:
                 applog.bootup.note("no open game lacks this version's agent")
                 return
@@ -497,18 +509,51 @@ class EditingMixin(FrameParts):
             why = _("open games started without this version's agent: {n}", n=len(stale))
         self.reinstall_agent(folder, why)
 
+    def _agent_file_gone(self, folder: str, st: str) -> None:
+        """This copy has no agent file, so a reinstall could only fail. A line of this copy that points
+        at it stops the game's Java from starting at all: offer to take it out."""
+        applog.bootup.note("the agent file is missing (%s): no reinstall; the settings line is %s" % (paths.AGENT_JAR, st))
+        if st != "installed":
+            self._tell_agent_file_gone()
+            return
+        if not ask(self, _("Mist World's settings load Uncle Farmer's agent, but its file is missing ({path}), "
+                           "so Mist World can't start. Remove the agent from Mist World's settings?",
+                           path=paths.AGENT_JAR)):
+            return
+        try:
+            gameinstall.uninstall(folder)
+        except OSError as e:
+            error(self, agentfix.settings_error(e, folder))
+            return
+        info(self, _("The agent is removed from Mist World's settings."))
+
+    def _tell_agent_file_gone(self) -> None:
+        """Without the agent file nothing can reach the game, and Install is greyed out: the player is
+        told at the start, once (check_agent runs once). Said without a box, which nobody may be there
+        to close, when a bot is going or a schedule is on (a scheduled run starts by itself)."""
+        text = agentfix.missing_file_text()
+        scheduler = getattr(self, "scheduler", None)
+        unattended = any(s.get("enabled") for s in getattr(scheduler, "items", []))
+        if self.bots_going() or unattended:
+            applog.bootup.note("the agent file is missing: said, no message box (a bot is going or a schedule is on)")
+            self.say(text)
+            return
+        error(self, text)
+
     def reinstall_agent(self, folder: str, why: str) -> None:
         """Ask; on OK close every open game (a game loads the agent only as it starts), then
-        install the agent again. Nothing happens while a bot runs: its game would close under it."""
-        if self.runs:
+        install the agent again. Nothing happens while a bot is going (a run, a chain or a transfer between two
+        runs, a lost run waiting to carry on): its game would close under it."""
+        if self.bots_going():
             error(self, _("Uncle Farmer's agent needs to be reinstalled: {why}. Stop every running bot, then "
                           "use File, Settings, Install.", why=why))
             return
-        games = agentfix.running_pids()
+        games = agentfix.running_pids(folder)
         if games:
-            text = _("Uncle Farmer's agent needs to be reinstalled: {why}.\n\nPress OK to close every Mist "
-                     "World window ({n} open) and reinstall it. A game loads the agent only as it starts, so "
-                     "start Mist World again afterwards.", why=why, n=len(games))
+            text = _("Uncle Farmer's agent needs to be reinstalled: {why}.\n\nPress OK to close Mist World "
+                     "({n} open) and reinstall it. A game that can't be asked to close itself (it has no agent yet, "
+                     "or doesn't answer within 3 seconds) is ended at once. A game loads the agent only as it "
+                     "starts, so start Mist World again afterwards.", why=why, n=len(games))
         else:
             text = _("Uncle Farmer's agent needs to be reinstalled: {why}.\n\nPress OK to reinstall it.", why=why)
         if not ask_ok(self, text, _("Reinstall the agent")):
@@ -529,7 +574,7 @@ class EditingMixin(FrameParts):
         try:
             gameinstall.install(folder)
         except OSError as e:
-            error(self, _("Couldn't change the game's settings: {err}", err=e))
+            error(self, agentfix.settings_error(e, folder))
             return
         if self.s.get("game_folder") != folder:
             self.s["game_folder"] = folder
@@ -549,9 +594,21 @@ class EditingMixin(FrameParts):
             return found
         return folder
 
+    def bots_going(self) -> bool:
+        """A bot is running, or a character chain or an arnebia transfer is between two of its runs, or a
+        lost run waits for its game to carry on (what Stop every bot cancels)."""
+        return bool(self.runs) or getattr(self, "chain_state", None) is not None \
+            or getattr(self, "transfer_job", None) is not None \
+            or bool(getattr(self, "carry_queue", [])) or bool(getattr(self, "carry_closing", ()))
+
     def open_setup(self) -> None:
-        with SetupDialog(self, self.s) as d:
+        with SetupDialog(self, self.s, self.bots_going) as d:
             code = d.ShowModal()
+            if d.installed_folder and code not in (wx.ID_OK, CHECK_UPDATES):
+                # Install acted at once and Cancel doesn't undo it: the game it was installed in is kept
+                if self.s.get("game_folder") != d.installed_folder:
+                    self.s["game_folder"] = d.installed_folder
+                    save_file(self, settings.save_app, self.s)
             if code not in (wx.ID_OK, CHECK_UPDATES):
                 return
             old_lang = self.s.get("language", "en")
@@ -561,8 +618,9 @@ class EditingMixin(FrameParts):
                 error(self, _("Couldn't apply the settings: {err}", err=e))
                 return
             if save_file(self, settings.save_app, self.s) and self.s["language"] != old_lang:
+                restart = _("Restart Uncle Farmer to switch the language.")    # in the language still on screen
                 i18n.load(self.s["language"])
-                info(self, _("Restart Uncle Farmer to switch the language."))
+                info(self, restart)
         if code == CHECK_UPDATES:
             self.check_updates()          # Help, Check for updates, on the channel just saved
 

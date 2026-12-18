@@ -396,3 +396,44 @@ def test_uv_lock_keeps_dev_and_build_tools_out_of_runtime_dependencies() -> None
     for tool in ("pytest==", "nuitka==", "pyright=="):
         assert tool not in text
     assert "--hash=sha256:" in text
+
+
+def test_a_dev_build_says_what_has_changed_so_far(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / "CHANGELOG.md").write_text(
+        "# What's new\n\n## Unreleased\n\n- A new thing for the Dev channel.\n\n## 1.2.0\n\n- Older news.\n",
+        encoding="utf-8")
+    monkeypatch.setattr(ci_build, "ROOT", str(tmp_path))
+    gh = Gh([])
+    ci_build.publish_dev(str(built_zip(tmp_path)), "0.9.0-dev.57", SHA, repo="o/r", run=gh)
+    create = next(c for c in gh.calls if c[:2] == ["release", "create"])
+    notes = create[create.index("--notes") + 1]
+    assert "A new thing for the Dev channel." in notes and "Older news." not in notes
+    assert notes.startswith("Development build 0.9.0-dev.57")
+
+
+@pytest.mark.parametrize("changelog", [None, "# What's new\n\n## 1.2.0\n\n- Older news.\n",
+                                       "# What's new\n\n## Unreleased\n\n## 1.2.0\n\n- Older news.\n"])
+def test_a_dev_build_without_news_still_publishes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                   changelog: str | None) -> None:
+    if changelog is not None:
+        (tmp_path / "CHANGELOG.md").write_text(changelog, encoding="utf-8")
+    monkeypatch.setattr(ci_build, "ROOT", str(tmp_path))
+    gh = Gh([])
+    ci_build.publish_dev(str(built_zip(tmp_path)), "0.9.0-dev.57", SHA, repo="o/r", run=gh)
+    create = next(c for c in gh.calls if c[:2] == ["release", "create"])
+    notes = create[create.index("--notes") + 1]
+    assert notes == ci_build.dev_notes("0.9.0-dev.57", SHA)
+
+
+def test_the_news_in_the_notes_is_cut_to_fit(tmp_path: Path) -> None:
+    changes = "- a line with an accent: é\n" * 100000
+    notes = ci_build.dev_notes("0.9.0-dev.57", SHA, changes=changes)
+    assert len(notes.encode("utf-8")) < ci_build.NOTES_MOST + 1000 and notes.rstrip().endswith("…")
+    assert notes.rstrip()[:-1].rstrip().endswith("é")             # cut between lines, not inside one
+
+
+def test_the_news_of_a_big_unreleased_section_is_kept_whole() -> None:
+    changes = "- a change that takes a line to tell, and then a few more words to fill it up\n" * 600
+    assert 45000 < len(changes) < ci_build.NOTES_MOST             # about what the changelog holds now
+    notes = ci_build.dev_notes("0.9.0-dev.57", SHA, changes=changes)
+    assert notes.endswith(changes.strip()) and "…" not in notes

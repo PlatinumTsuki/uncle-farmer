@@ -361,6 +361,32 @@ def test_arrange_swallows_errors_but_not_a_stop(monkeypatch: pytest.MonkeyPatch,
         keyslots.arrange(as_bot(bot))
 
 
+def test_arrange_leaves_no_skill_book_when_the_skills_are_not_chosen_from_the_game() -> None:
+    # "Choose skills from what the game says" off: the keys are filled, but no book is left to pick attacks
+    link = Link(priest_rows())
+    bot = Bot(link, SB())
+    bot.p["smart_skills"] = False
+    keyslots.arrange(as_bot(bot))
+    assert link.attack_keys                              # the empty keys were still filled
+    assert bot.skillbook is None
+
+
+def test_arrange_keeps_the_fresh_book_when_the_skills_are_chosen_from_the_game() -> None:
+    link = Link(priest_rows())
+    bot = Bot(link, SB())
+    bot.p["smart_skills"] = True
+    keyslots.arrange(as_bot(bot))
+    assert bot.skillbook is not None
+
+
+def test_arrange_drops_a_book_even_when_a_dialog_stops_the_filling() -> None:
+    bot = Bot(Link(priest_rows()), SB())
+    bot.p["smart_skills"] = False
+    bot.dialog_open = True
+    keyslots.arrange(as_bot(bot))
+    assert bot.skillbook is None
+
+
 # ---------------------------------------------------------------- Shift + attack key (self-cast)
 class _Keys:
     """Just enough of a Bot for KeysMixin.slot_command / attack_slot."""

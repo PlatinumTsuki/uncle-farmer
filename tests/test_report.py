@@ -271,3 +271,84 @@ def wait_idle(module: object) -> None:
         if t.name == "report":
             t.join(5)
 
+
+
+@pytest.mark.parametrize("path", [
+    r"C:\Users\John Smith\Downloads\x",
+    r"C:\\Users\\John Smith\\x",
+    r"C:\Users\O'Brien\x",
+    "file:///C:/Users/John Smith/x",
+    r"\\?\C:\Users\Zoe Lee\Desktop",
+    r"C:\Users\Jean-Luc\x",
+])
+def test_a_user_name_with_a_space_or_an_apostrophe_is_masked_whole(path: str) -> None:
+    masked = report.mask("opened " + path + " ok")
+    for part in ("John", "Smith", "Brien", "Lee", "Zoe", "Jean", "Luc"):
+        assert part not in masked
+    assert "<user>" in masked
+
+
+def test_masking_a_user_name_keeps_what_comes_around_it() -> None:
+    assert report.mask(r"'C:\Users\Kim' and C:\Users\Kim: failed") == r"'C:\Users\<user>' and C:\Users\<user>: failed"
+    assert report.mask(r"C:\Users\John Smith\Games\Mist World") == r"C:\Users\<user>\Games\Mist World"
+    assert report.mask(r"in C:\Users\Kim\x and D:\Users\Lee\y") == r"in C:\Users\<user>\x and D:\Users\<user>\y"
+
+
+def test_the_readme_says_what_the_report_holds() -> None:
+    text = report.readme(1, "1.0", 3, [], NOW)
+    assert "profiles" in text and "settings.json" in text and "trusted players" in text
+
+
+def test_a_quoted_path_ending_at_the_user_folder_is_masked_whole() -> None:
+    assert report.mask("""denied: 'C:\\Users\\John Smith' failed""") == "denied: 'C:\\Users\\<user>' failed"
+    assert report.mask('''opened "C:\\Users\\Zoe Lee" ok''') == 'opened "C:\\Users\\<user>" ok'
+
+
+def test_a_user_name_of_several_words_is_masked_whole() -> None:
+    masked = report.mask(r"C:\Users\Mary Ann Van Der Berg\Desktop")
+    assert masked == r"C:\Users\<user>\Desktop"
+
+
+def test_a_character_log_keeps_only_the_lines_of_the_days_asked_for(app: str) -> None:
+    path = os.path.join(paths.LOGS, "chars", "s1", "mage", "12", "Bob.log")
+    put(path, "2026-11-23 10:00:00.000  INFO    [5] six days ago\n"
+              "2026-11-29 09:00:00.000  ERROR   [5] a crash today\n"
+              "    Traceback of that crash\n"
+              "2026-11-28 09:00:00.000  INFO    [5] yesterday\n")
+    z, _count, _skipped = zipped(app, 1)
+    text = z.read("logs/chars/s1/mage/12/Bob.log").decode("utf-8")
+    z.close()
+    assert "a crash today" in text and "Traceback of that crash" in text
+    assert "six days ago" not in text and "yesterday" not in text
+    z, _count, _skipped = zipped(app, 3)
+    text = z.read("logs/chars/s1/mage/12/Bob.log").decode("utf-8")
+    assert "yesterday" in text and "six days ago" not in text
+
+
+def test_a_line_of_an_older_day_in_a_character_log_that_has_no_date_marks_is_kept_whole(app: str) -> None:
+    z, _count, _skipped = zipped(app, 1)
+    assert z.read("logs/chars/s1/elf/1/Hero.log").decode("utf-8").splitlines() == ["gathering"]
+
+
+def test_a_character_name_with_a_lone_surrogate_does_not_stop_the_report(app: str) -> None:
+    path = os.path.join(paths.LOGS, "chars", "s1", "mage", "3", "Bad\ud800name.log")
+    put(path, "2026-11-29 09:00:00.000  INFO    [5] hello\n")
+    z, count, _skipped = zipped(app, 1)
+    assert count > 5 and "README.txt" in z.namelist()
+    assert any(n.startswith("logs/chars/s1/mage/3/Bad") for n in z.namelist())
+
+
+def test_the_old_start_and_close_logs_of_a_past_version_follow_the_days_asked_for(app: str) -> None:
+    put(os.path.join(paths.LOGS, "teardown.log"), "old close\n", NOW - 30 * DAY)
+    put(os.path.join(paths.LOGS, "update.log"), "old update\n", NOW - 30 * DAY)
+    z, _count, _skipped = zipped(app, 1)
+    assert "logs/teardown.log" not in z.namelist() and "logs/update.log" not in z.namelist()
+    z.close()
+    put(os.path.join(paths.LOGS, "teardown.log"), "close today\n")
+    z, _count, _skipped = zipped(app, 1)
+    assert "logs/teardown.log" in z.namelist()
+
+
+def test_the_readme_says_the_names_are_in_the_file_names_too_and_the_character_logs_are_cut() -> None:
+    text = report.readme(1, "1.0", 3, [], NOW)
+    assert "file names" in text and "chosen days" in text

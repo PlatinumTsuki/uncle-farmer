@@ -232,9 +232,13 @@ class AwayFarm(Farm):
 class Tally:
     def __init__(self) -> None:
         self.maps: list[int | None] = []
+        self.settled = 0
 
     def on_map(self, mid: int | None) -> None:
         self.maps.append(mid)
+
+    def settle(self, bot: Any, quiet: bool = False) -> None:
+        self.settled += 1               # what the map made is counted before the farm changes hands
 
 
 def quiet(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -269,6 +273,7 @@ def test_the_wait_farms_what_is_close_and_no_stronger(monkeypatch: pytest.Monkey
     assert b.lines.count("leaving Wolf King alone on Map 1041 (1041): more HP than the monsters of the farm") == 1
     assert b.lines[0] == "farming Map 1041 (1041) meanwhile, near where we came in"
     assert b.tally.maps == [1041, 5121]          # type: ignore[attr-defined]
+    assert b.tally.settled == 2                   # type: ignore[attr-defined]  # what each map made is counted as the wait begins and ends
     assert b.spot_no_go == [(50.0, 50.0, 5.0)]   # the farm's circles back
     call = b.targets_calls[0]
     assert call[1] is None and call[3] == "Rabbit" and call[5] == b.AWAY_LEASH

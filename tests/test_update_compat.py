@@ -111,3 +111,60 @@ def test_a_malformed_stamp_is_still_refused(app: Path, stamp: object) -> None:  
     record["protected"] = stamp
     with pytest.raises(updater.recovery.RecoveryError, match="preservation rules"):
         updater.recovery.validate(record, str(app))
+
+
+def test_the_dev_build_the_ci_updates_from_is_the_one_the_players_are_offered(monkeypatch: pytest.MonkeyPatch) -> None:
+    import json
+    import update_compat
+
+    def rel(tag: str, **over: Any) -> dict[str, Any]:
+        name = "UncleFarmer-%s.zip" % tag.lstrip("v")
+        out: dict[str, Any] = {"tag_name": tag, "prerelease": True, "draft": False,
+                               "assets": [{"name": name, "state": "uploaded", "browser_download_url": "https://github.com/afnannasir/uncle-farmer/releases/download/x/" + name}]}
+        out.update(over)
+        return out
+
+    listing = [rel("v1.2.4-dev.9"), rel("v1.2.4-dev.10"),
+               rel("v1.2.4-dev.11", assets=[{"name": "UncleFarmer-1.2.4-dev.11.zip", "state": "starter", "browser_download_url": "https://github.com/afnannasir/uncle-farmer/releases/download/x/x"}]),
+               rel("v1.2.4-dev.12", draft=True), rel("v1.2.3", prerelease=False)]
+    def gh(*args: str, cwd: str | None = None) -> str:
+        return json.dumps(listing)
+
+    monkeypatch.setattr(update_compat, "run", gh)
+    assert update_compat.resolve("dev") == "v1.2.4-dev.10"
+
+
+def test_the_failure_of_an_update_is_found_in_either_update_log(tmp_path: Path) -> None:
+    import update_compat
+    for name in ("logs/updater/updater.log", "logs/update.log"):
+        app = tmp_path / name.replace("/", "_")
+        (app / Path(name).parent).mkdir(parents=True)
+        assert not update_compat.update_failed(str(app), "1.2.5")
+        (app / name).write_text("the update to 1.2.5 didn't finish\n", encoding="utf-8")
+        assert update_compat.update_failed(str(app), "1.2.5")
+        assert not update_compat.update_failed(str(app), "1.2.6")
+
+
+def test_the_wait_for_an_update_ends_when_the_new_updater_log_says_it_failed(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import update_compat
+    log = tmp_path / "logs" / "updater" / "updater.log"
+    log.parent.mkdir(parents=True)
+    log.write_text("the update to 1.2.5 didn't finish: no room\n", encoding="utf-8")
+    seen: list[str] = []
+
+    def report(app: str) -> None:
+        seen.append("report")
+
+    def stop(app: str) -> None:
+        seen.append("stop")
+
+    def sleep(seconds: float) -> None:
+        pytest.fail("it kept waiting")
+
+    monkeypatch.setattr(update_compat, "report", report)
+    monkeypatch.setattr(update_compat, "stop", stop)
+    monkeypatch.setattr(update_compat.time, "sleep", sleep)
+    with pytest.raises(SystemExit):
+        update_compat.wait("the restarted app", lambda: False, str(tmp_path), "1.2.5")
+    assert seen == ["report", "stop"]

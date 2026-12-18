@@ -140,9 +140,17 @@ def test_a_log_that_can_t_be_written_never_stops_the_app(monkeypatch: pytest.Mon
 
 
 # ------------------------------------------------------------ the app's start (__main__)
+BOXES: list[tuple[str, int]] = []         # the message boxes the start would have shown: (text, icon)
+
+
 @pytest.fixture
 def quiet_start(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The start without touching the real data files or the one-copy lock of this PC."""
+    """The start without touching the real data files or the one-copy lock of this PC, and without a
+    real message box (it would wait for a key)."""
+    BOXES.clear()
+    def box(text: str, icon: int = 0x10) -> None:
+        BOXES.append((text, icon))
+    monkeypatch.setattr(start, "_message_box", box, raising=False)
     monkeypatch.setattr(sys, "argv", ["unclefarmer"])
     monkeypatch.setattr(instance, "acquire", lambda: True)
     monkeypatch.setattr(instance, "release", lambda: None)
@@ -166,9 +174,51 @@ def test_a_start_that_fails_names_the_stage_and_still_raises(monkeypatch: pytest
 
 
 @pytest.mark.usefixtures("quiet_start")
+def test_a_start_that_fails_says_so_in_a_box_with_the_log_to_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    def broken() -> dict[str, Any]:
+        raise ValueError("settings.json is not JSON")
+    monkeypatch.setattr(settings, "load_app", broken)
+    with pytest.raises(ValueError):
+        start.main()
+    assert len(BOXES) == 1
+    shown, icon = BOXES[0]
+    assert "ValueError: settings.json is not JSON" in shown and os.path.join(paths.LOGS, "bootup.log") in shown
+    assert icon == 0x10
+
+
+@pytest.mark.usefixtures("quiet_start")
+@pytest.mark.parametrize("ending", [KeyboardInterrupt, SystemExit])
+def test_a_start_that_is_stopped_on_purpose_shows_no_error_box(monkeypatch: pytest.MonkeyPatch, ending: type[BaseException]) -> None:
+    def stopped(_boot: object) -> None:
+        raise ending()
+    monkeypatch.setattr(start, "_start", stopped)
+    with pytest.raises(ending):
+        start.main()
+    assert BOXES == []
+
+
+@pytest.mark.usefixtures("quiet_start")
+def test_a_second_copy_that_cannot_find_the_window_says_so(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(instance, "acquire", lambda: False)
+    monkeypatch.setattr(instance, "focus_existing", lambda: False)
+    assert start._start(applog.bootup) is None
+    assert len(BOXES) == 1 and "already open" in BOXES[0][0] and "Alt+Tab" in BOXES[0][0]
+    assert BOXES[0][1] == 0x40
+    assert "END startup: not started (another copy is open)" in text("bootup.log")
+
+
+@pytest.mark.usefixtures("quiet_start")
+def test_a_second_copy_that_brings_the_window_forward_stays_quiet(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(instance, "acquire", lambda: False)
+    monkeypatch.setattr(instance, "focus_existing", lambda: True)
+    assert start._start(applog.bootup) is None
+    assert BOXES == []
+
+
+@pytest.mark.usefixtures("quiet_start")
 def test_a_second_copy_says_so_and_ends(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(instance, "acquire", lambda: False)
-    monkeypatch.setattr(instance, "focus_existing", lambda title="": True)
+    monkeypatch.setattr(instance, "focus_existing", lambda mark="", title="": True)
     assert start._start(applog.bootup) is None
     log = text("bootup.log")
     assert "another Uncle Farmer is open" in log and "END startup: not started (another copy is open)" in log
@@ -330,10 +380,13 @@ def test_keeping_the_bots_running_cancels_the_close(answers: list[str]) -> None:
 def test_pending_update_cannot_close_while_a_bot_still_runs(monkeypatch: pytest.MonkeyPatch) -> None:
     w = Closing({7: Bot(7, hangs=True)})
     monkeypatch.setattr(w, "pending_update", object(), raising=False)
+    said: list[str] = []
+    monkeypatch.setattr(w, "say", said.append, raising=False)
     event = Event()
     w.on_close(event)
     assert event.vetoed and not w.gone and not w.destroyed
     assert "update cancelled: shutdown is not safe" in text(applog.TEARDOWN_LOG)
+    assert len(said) == 1 and "stays open" in said[0]
 
 
 @pytest.mark.usefixtures("answers")
@@ -370,9 +423,12 @@ def test_dead_paused_copier_vetoes_shutdown(monkeypatch: pytest.MonkeyPatch) -> 
     from types import SimpleNamespace
     w = Closing()
     monkeypatch.setattr(w, "pending_update", SimpleNamespace(process=SimpleNamespace(poll=lambda: 1)), raising=False)
+    said: list[str] = []
+    monkeypatch.setattr(w, "say", said.append, raising=False)      # the window's own line: why nothing closes
     event = Event()
     w.on_close(event)
     assert event.vetoed and not w.gone and not w.destroyed
+    assert len(said) == 1 and "stays open" in said[0]
 
 
 @pytest.mark.usefixtures("answers")

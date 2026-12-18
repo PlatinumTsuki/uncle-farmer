@@ -234,6 +234,9 @@ final class World {
      *  ones its area skills killed that it never selected. */
     private static final java.util.ArrayDeque<long[]> DEATHS = new java.util.ArrayDeque<long[]>();
     private static final int DEATHS_KEPT = 256;
+    /** Rows kept per cast, of each kind: results (an area skill's: one per target that involves us) and
+     *  struck targets with their HP. Both were 16. */
+    private static final int HITS_KEPT = 128;
 
     /** {"now":ms,"casts":[{"t":ms,"caster":id,"seq":n,"skill":"...","hits":[[target,result,amount]],
      *  "targets":[[id,hp]]}],"deaths":[[id,ms]]} newer than since (ms); "hits" and "targets" only
@@ -366,12 +369,14 @@ final class World {
      * [[target,result,amount],...], or null when the packet has no such section.
      */
     private static String hits(String[] sections) {
+        // The game's own reader (game.N.I) takes every row of this section; a row dropped here is
+        // a monster an area skill killed that the bot can't tell was struck by us.
         if (sections.length < 5) return null;
         StringBuilder sb = new StringBuilder(64).append('[');
         int n = 0;
         for (String line : sections[4].split("\n")) {
             String[] f = line.split(",");
-            if (f.length < 3 || n >= 16) continue;
+            if (f.length < 3 || n >= HITS_KEPT) continue;
             try {
                 int target = Integer.parseInt(f[0].trim());
                 int result = Integer.parseInt(f[1].trim());
@@ -395,7 +400,7 @@ final class World {
         String[] rows = sections[0].split("\n");
         StringBuilder sb = new StringBuilder(32).append('[');
         int n = 0;
-        for (int i = 2; i < rows.length && n < 16; i++) {
+        for (int i = 2; i < rows.length && n < HITS_KEPT; i++) {
             String[] f = rows[i].split(",");
             if (f.length != 2) continue;
             try {

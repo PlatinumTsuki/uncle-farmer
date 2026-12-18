@@ -98,6 +98,7 @@ class FakeHost:
         self.follow_asks: list[tuple[int, str]] = []
         self.unfollow_asks: list[int] = []
         self.calls: list[tuple[object, tuple[object, ...]]] = []
+        self.speech_choices: list[tuple[int, str]] = []     # what the player chose by message, told to the window
         self.start_result = start_result
         self.errand_result: str | None = errand_result
         self.follow_result = follow_result
@@ -122,6 +123,9 @@ class FakeHost:
 
     def stop_bot(self, pid: int) -> None:
         self.stopped.append(pid)
+
+    def speech_chosen(self, pid: int, want: str) -> None:
+        self.speech_choices.append((pid, want))
 
     def errand_for(self, pid: int, text: str, title: str, tell: Callable[[str], None] | None = None,
                    follows: str | None = None) -> str | None:
@@ -579,7 +583,7 @@ def test_cmd_today_empty_and_totals(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(messages.stats, "short", stand_in(messages.stats.short, lambda r, drop=None: "S"))
     assert make().cmd_today(1, "Ann", "") == "Nothing today yet."
     run = types.SimpleNamespace(tally=types.SimpleNamespace(
-        results=lambda: [{"kills": 1, "kind": "farming"}, {"kind": "tool"}]))     # a job on the way: not farming
+        live_results=lambda: [{"kills": 1, "kind": "farming"}, {"kind": "tool"}]))     # a job on the way: not farming
     monkeypatch.setattr(messages.stats, "add_up",
                         stand_in(messages.stats.add_up, lambda results: {"runs": 2, "minutes": 90.5}))
     assert make(FakeHost(run=run)).cmd_today(1, "Ann", "") == "Today, 2 runs: S"
@@ -659,9 +663,37 @@ def test_cmd_mute_and_unmute() -> None:
     assert m.cmd_unmute(1, "Ann", "") == "Couldn't."
 
 
+def test_a_mute_or_unmute_by_message_is_the_player_s_choice() -> None:
+    """The window is told, as Ctrl+M and Ctrl+U tell it: a run that muted the game doesn't switch the
+    speech back on at its end against a mute the player sent."""
+    host = FakeHost()
+    m = make(host)
+    assert m.cmd_mute(1, "Ann", "") == "The game is quiet."
+    assert host.speech_choices == [(m.pid, "off")]
+    assert m.cmd_unmute(1, "Ann", "") == "The game talks again."
+    assert host.speech_choices == [(m.pid, "off"), (m.pid, "on")]
+
+
+def test_a_mute_the_game_refused_is_no_choice() -> None:
+    host = FakeHost()
+    m = make(host)
+    m.fake.speech_off_result = "no"
+    m.fake.speech_on_result = "no"
+    assert m.cmd_mute(1, "Ann", "") == "Couldn't." and m.cmd_unmute(1, "Ann", "") == "Couldn't."
+    assert host.speech_choices == []
+
+
+def test_a_window_without_the_choice_still_mutes() -> None:
+    """A host that has no speech_chosen (another front end) is not asked for it."""
+    host = FakeHost()
+    host.speech_chosen = None            # pyright: ignore[reportAttributeAccessIssue]
+    assert make(host).cmd_mute(1, "Ann", "") == "The game is quiet."
+
+
 def test_cmd_quit_closes_and_reports_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     host = FakeHost(run=types.SimpleNamespace())
     m = make(host)
+    m.RUN_END_WAIT = 0.0                         # (this run is a stand-in that never ends)
     monkeypatch.setattr(m, "flush_now", stand_in(m.flush_now, lambda: None))
     assert m.cmd_quit(1, "Ann", "") is None
     assert host.stopped == [1]

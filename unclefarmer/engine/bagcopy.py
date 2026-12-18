@@ -4,8 +4,8 @@ character was a lot of work; the bag manager's "Copy from another character" use
 
 Each copy either adds to what the character has (an item in the other's list goes into the same
 list here, with what it leaves in the bag; what is only here stays), or replaces it (the list here
-becomes the other's: an item only here goes back to the bot's own default for it). Plain data in,
-plain data out: nothing is saved here.
+becomes the other's: an item only here goes back to the bot's own default for it, except a Keep
+choice, which a copy never takes away). Plain data in, plain data out: nothing is saved here.
 """
 
 from __future__ import annotations
@@ -30,7 +30,9 @@ def copy_rules(mine: Rules, theirs: Rules, lists: Iterable[str], replace: bool) 
     if replace:
         for name, rule in list(out.items()):
             action = rule.get("action", "keep")
-            if action in wanted and (theirs.get(name) or {}).get("action", "keep") != action:
+            # never a "keep": dropping it would only take a protection away (an item never sorted
+            # shows in Keep too, but a collection sale takes it)
+            if action != "keep" and action in wanted and (theirs.get(name) or {}).get("action", "keep") != action:
                 del out[name]        # only in this character's list: back to the bot's own default
     for name, rule in theirs.items():
         action = rule.get("action", "keep")
@@ -56,9 +58,11 @@ def copy_supplies(mine: list[dict[str, Any]], theirs: list[dict[str, Any]],
     have = {str(r.get("item", "")).strip().lower() for r in out}
     added = same = 0
     for r in theirs:
-        if str(r.get("item", "")).strip().lower() in have:
+        key = str(r.get("item", "")).strip().lower()
+        if key in have:
             same += 1
             continue
+        have.add(key)
         out.append(copy.deepcopy(r))
         added += 1
     return out, added, same

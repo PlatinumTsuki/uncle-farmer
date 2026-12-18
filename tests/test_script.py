@@ -36,6 +36,11 @@ class FakeLink:
 class FakeBot:
     """Everything the script Runner touches, recording what it is asked to do."""
 
+    day_pending = False
+
+    def day_gate(self) -> None:
+        pass                            # no daily stop passed over
+
     def __init__(self, bag: object = None, map_: dict[str, Any] | None = None, kills: int = 0, minutes: float = 0.0,
                  targets: list[Any] | None = None, tally: object = None, mps: tuple[float, float] | None = None) -> None:
         self.a = FakeLink(bag, map_)
@@ -50,7 +55,7 @@ class FakeBot:
         self.watches: list[tuple[Callable[[], object], str]] = []
         self.end_place = None
         self.mps = mps
-        self.mev = {"hp": 50, "maxhp": 100, "x": 1, "y": 2, "sheet": {"level": 10, "mp": 20, "maxmp": 40}}
+        self.mev = {"hp": 50, "maxhp": 100, "x": 1, "y": 2, "sheet": {"level": 10, "mp": 20, "maxmp": 40, "age": 0}}
 
     def me(self) -> dict[str, Any]:
         return self.mev
@@ -587,6 +592,21 @@ def test_parse_farm_bad_name_pattern() -> None:
         S.parse("farm only=[a-z")
 
 
+@pytest.mark.parametrize("line", ["farm map=\"Fertile Wilds\" minutes=1", "end_at Fertile Wilds", "survey Fertile Wilds",
+                                  "travel Fertile Wilds"])
+def test_a_map_name_shared_by_two_maps_says_so(line: str) -> None:
+    with pytest.raises(S.ScriptError, match="several share that name"):
+        S.parse(line)
+
+
+@pytest.mark.parametrize("line, mid", [("farm map=\"Tiger Mountain (tutor and pupil)\" minutes=1", 1046),
+                                       ("end_at church (wedding) (4401)", 4401),
+                                       ("farm map=\"Fertile Wilds (1062)\" minutes=1", 1062)])
+def test_a_map_name_with_brackets_or_its_label_is_taken(line: str, mid: int) -> None:
+    node = S.parse(line)[0][0]
+    assert mid in (node.opts.get("map"), (node.opts.get("end") or ("", 0))[1])
+
+
 def test_parse_farm_unknown_map() -> None:
     with pytest.raises(S.ScriptError, match="unknown map"):
         S.parse("farm map=nowhere minutes=1")
@@ -863,6 +883,14 @@ def test_a_repeat_with_every_farm_done_stops() -> None:
     assert not [c for c in bot.calls if c[0] == "farm"]
 
 
+def test_a_script_with_every_farm_done_ends_as_its_own_plan_says() -> None:
+    # the end of the script itself, not trouble: a chain may do this character again while drop time is left
+    bot = FakeBot(kills=4)
+    with pytest.raises(Stopped) as e:
+        S.Runner(as_bot(bot), "repeat\n  farm map=5121 until=kills >= 3\nend").run()
+    assert e.value.plan_rule is True
+
+
 def test_drop_left_is_the_minutes_the_sheet_says_or_minus_one() -> None:
     bot = FakeBot()
     r = S.Runner(as_bot(bot), "say {drop_left}")
@@ -890,7 +918,7 @@ def test_drop_left_asks_for_the_sheet_once_a_minute_at_most() -> None:
 # ---------------------------------------------------------------- Runner: error paths
 def test_value_unknown_name_stops_the_script() -> None:
     with pytest.raises(Stopped, match="has no value yet"):
-        S.Runner(as_bot(FakeBot()), "say {nope}").run()
+        S.Runner(as_bot(FakeBot()), "say {nope}\nset nope = 1").run()      # read before its set; a name no set gives is refused when read
 
 
 def test_value_division_by_zero_stops_the_script() -> None:
@@ -1037,3 +1065,20 @@ def test_a_stop_time_reached_later_in_a_hand_written_script_waits_for_its_own_mi
     S.Runner(as_bot(bot), 'stop_when clock == "23:00" : it is 23:00').run()
     cond, _message = bot.watches[0]
     assert cond() is False                           # not at once: tomorrow's 23:00
+
+
+def test_names_do_not_report_the_mp_of_an_old_sheet_as_the_mp_now() -> None:
+    bot = FakeBot()
+    bot.mev["sheet"] = {"level": 10, "mp": 20, "maxmp": 40, "age": 3600}
+    names = S.Runner(as_bot(bot), "").names()
+    assert names["mp"] == -1 and names["mp_pct"] == -1 and names["maxmp"] == 40 and names["level"] == 10
+    bot.mev["sheet"] = {"level": 10, "mp": 20, "maxmp": 40, "age": 30}
+    names = S.Runner(as_bot(bot), "").names()
+    assert names["mp"] == 20 and names["mp_pct"] == 50.0
+
+
+def test_names_do_not_trust_the_mp_of_a_sheet_that_has_no_age() -> None:
+    bot = FakeBot()
+    bot.mev["sheet"] = {"level": 10, "mp": 20, "maxmp": 40}
+    names = S.Runner(as_bot(bot), "").names()
+    assert names["mp"] == -1 and names["mp_pct"] == -1 and names["maxmp"] == 40

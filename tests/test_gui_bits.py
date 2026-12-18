@@ -155,6 +155,20 @@ def test_profile_import_confirmation_distinguishes_create_from_replace() -> None
     assert "doesn't create or log in to a Mist World character" in create
 
 
+def test_the_import_question_says_what_is_replaced_and_what_is_kept() -> None:
+    from unclefarmer import settings
+    text = editing.import_confirmation("Atomix", "Bob", exists=True)
+    for replaced in ("team", "talents", "medals", "Before farming and After farming lists", "Autopilot"):
+        assert replaced in text
+    kept = text.split("It keeps", 1)[1]
+    assert "schedule" in kept and "account" in kept and "gathering places" in kept
+    # what the question says is kept is what the import really keeps
+    assert {"scan", "hearth_home", "login_email", "gathering_areas", "gathering_refused",
+            "autopilot_schedule"} <= settings.CHARACTER_SPECIFIC_PROFILE_KEYS
+    for replaced_key in ("team_accept", "farm_talents", "farm_medals", "trigger_sequences", "autopilot_plan"):
+        assert replaced_key not in settings.CHARACTER_SPECIFIC_PROFILE_KEYS
+
+
 def test_profile_import_uses_existing_case_insensitive_destination_name() -> None:
     names, suggested = editing.import_destinations("Atomix", ["atomix", "Baker"])
     assert names == ["atomix", "Baker"]

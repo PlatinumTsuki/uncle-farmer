@@ -205,4 +205,23 @@ def test_a_game_that_cant_say_where_we_are_still_goes_on() -> None:
     b.clock = GameClock(b, 20.0)
     b.paused.set()
     b.check()
-    assert b.pause_moves == 0 and b.lines[-1] == "going on"
+    # a position unread on both sides is no proof of standing still: the walk plans again, quietly
+    assert b.pause_moves == 1 and b.lines[-1] == "going on"
+
+
+def test_a_game_following_the_window_in_front_is_left_alone_by_a_pause() -> None:
+    b = Bot()
+    b.speech_front = True                                   # the main window silenced it: it is behind another window
+    b.link.speech = "off"
+    heard: list[str] = []
+    b.paused.set()
+
+    def look() -> None:
+        heard.append(b.link.speech)
+        b.link.speech = "on"                                # the player switched to it: the window let it talk
+        b.paused.clear()
+    threading.Timer(0.3, look).start()
+    b.check()
+    assert heard == ["off"]
+    assert b.link.speech == "on"
+    assert "speech on" not in b.link.sent and "speech off" not in b.link.sent

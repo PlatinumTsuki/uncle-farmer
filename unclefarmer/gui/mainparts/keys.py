@@ -72,6 +72,11 @@ def foreground_focus() -> ForegroundFocus | None:
     return ForegroundFocus(pid=pid, hwnd=hwnd, instance=process_instance(pid))
 
 
+def say_cannot_use(action_id: str) -> None:
+    """A key for an action whose entry is greyed out (a bot is running, no game is chosen...)."""
+    speech.speak(_("{action} can't be used now.", action=shortcuts.label(shortcuts.BY_ID[action_id])))
+
+
 def install_accelerators(frame: Any) -> None:
     """The window's accelerators for the actions whose keys work in Uncle Farmer only. A key that
     works from anywhere is a hotkey instead, which reaches this window too - unless another program
@@ -474,7 +479,7 @@ class KeysMixin(FrameParts):
         self.sync_action_menus()
         item = self.action_items.get(action_id)
         if item is not None and not item.IsEnabled():
-            speech.speak(_("{action} can't be used now.", action=shortcuts.label(shortcuts.BY_ID[action_id])))
+            say_cannot_use(action_id)
             return
         handler(None)
 

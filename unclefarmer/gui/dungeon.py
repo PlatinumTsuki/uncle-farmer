@@ -43,13 +43,13 @@ class DungeonDialog(Dialog):
 
         panel, box = page(nb, _("Caves"))
         f = group(panel, box, _("The cave (a character goes into one cave a game day)"))
-        self.cave = f.choice(_("&Cave:"), [self.cave_line(x) for x in self.cave_keys],
+        self.cave = f.choice(_("C&ave:"), [self.cave_line(x) for x in self.cave_keys],
                              self.cave_keys.index(c["cave"]) if c["cave"] in self.cave_keys else 0)
         f.box.Add(wx.StaticText(f.parent, label=self.today_line()), 0, wx.TOP, CONTROL_GAP)
         f = group(panel, box, _("Inside"))
         self.patrol = f.choice(_("&Going round:"), [_(t) for _k, t in PATROL_LABELS],
                                [k for k, _t in PATROL_LABELS].index(c["patrol"]) if c["patrol"] in dungeon.PATROLS else 0)
-        self.pack = f.number(_("Use area &skills on this many monsters close together:"), c["pack"], 2, 6)
+        self.pack = f.number(_("Use area &skills that give no damage figure (Blizzard, Icicle) on this many monsters close together:"), c["pack"], 2, 6)
         self.move_shots = f.check(_("S&hoot while walking (a character that fights from afar)"),
                                   bool(c.get("move_shots", True)))
         known: list[dict[str, Any]] = self.p.get("pets") or []

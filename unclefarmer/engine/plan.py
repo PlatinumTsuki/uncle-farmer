@@ -35,6 +35,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .. import atlas, filelock, jsonio as json, paths
+from ..i18n import _
 
 PLAN_DEFAULTS: dict[str, Any] = {
     "name": "",
@@ -287,48 +288,49 @@ def read_import(source: str) -> dict[str, Any]:
         with open(source, encoding="utf-8-sig") as f:
             raw = json.load(f)
     except (OSError, ValueError) as e:
-        raise ValueError("couldn't read the file: %s" % e) from None
+        raise ValueError(_("couldn't read the file: {err}", err=e)) from None
     if not json.is_object(raw):
-        raise ValueError("this isn't a plan file")
+        raise ValueError(_("this isn't a plan file"))
     if "format" in raw:
         if raw.get("format") != PLAN_EXPORT_FORMAT:
-            raise ValueError("this isn't an Uncle Farmer plan export")
+            raise ValueError(_("this isn't an Uncle Farmer plan export"))
         if raw.get("version") != PLAN_EXPORT_VERSION:
-            raise ValueError("this plan export is from an unsupported version")
+            raise ValueError(_("this plan export is from an unsupported version"))
         data = raw.get("plan")
         if not json.is_object(data):
-            raise ValueError("the plan export has no plan")
+            raise ValueError(_("the plan export has no plan"))
     else:
         # Existing plans are plain JSON.  Requiring a plan field avoids importing an unrelated
         # object such as app settings, which Pydantic could otherwise fill with defaults.
         if not set(raw).intersection(PLAN_DEFAULTS):
-            raise ValueError("this JSON file doesn't contain a plan")
+            raise ValueError(_("this JSON file doesn't contain a plan"))
         data = raw
     try:
         checked = Plan.model_validate(upgrade(copy.deepcopy(data))).model_dump()
     except ValidationError as e:
         fields = ", ".join(str(err["loc"][0]) for err in e.errors() if err["loc"])
-        raise ValueError("the plan has invalid field%s: %s" %
-                         ("s" if "," in fields else "", fields or "data")) from None
+        if "," in fields:
+            raise ValueError(_("the plan has invalid fields: {fields}", fields=fields)) from None
+        raise ValueError(_("the plan has an invalid field: {fields}", fields=fields or _("data"))) from None
     plan = dict(PLAN_DEFAULTS)
     plan.update(checked)
     plan["spots"] = [dict(STEP_DEFAULTS, **spot) for spot in plan["spots"]]
     if not isinstance(plan["name"], str) or not plan["name"].strip():
-        raise ValueError("the plan has no name")
+        raise ValueError(_("the plan has no name"))
     broken = sorted({key for key in ("name", "stop_at_clock", "stop_when_item") if _BREAKS.search(plan[key])}
                     | {key for spot in plan["spots"] for key in ("only", "skip", "patrol")
                        if _BREAKS.search(str(spot.get(key) or ""))})
     if broken:          # a line break where there is never one: a file made to slip in script lines
-        raise ValueError("the plan has a line break in: %s" % ", ".join(broken))
+        raise ValueError(_("the plan has a line break in: {fields}", fields=", ".join(broken)))
     if plan["stop_at_clock"].strip() and not CLOCK.fullmatch(plan["stop_at_clock"].strip()):
-        raise ValueError("the plan's stop time isn't a time (HH:MM)")
+        raise ValueError(_("the plan's stop time isn't a time (HH:MM)"))
     bad = sorted({str(spot.get("patrol")) for spot in plan["spots"] if spot.get("patrol", "random") not in PATROLS})
     if bad:
-        raise ValueError("the plan has an unknown patrol: %s" % ", ".join(bad))
+        raise ValueError(_("the plan has an unknown patrol: {patrols}", patrols=", ".join(bad)))
     endless = endless_spot(plan)
     if endless is not None:
-        raise ValueError("spot %d never ends, and the spots after it have a share of the drop time: give it "
-                         "minutes, kills or a share" % (endless + 1))
+        raise ValueError(_("spot {n} never ends, and the spots after it have a share of the drop time: give it "
+                           "minutes, kills or a share", n=endless + 1))
     plan["name"] = plan["name"].strip()
     return plan
 
@@ -344,7 +346,7 @@ def same_file(a: str, b: str) -> bool:
 
 
 def script_path(name: str) -> str:
-    return os.path.join(paths.SCRIPTS, paths.safe_name(name) + ".mwf")
+    return os.path.join(paths.SCRIPTS, paths.script_name(name) + ".mwf")
 
 
 def script_names() -> list[str]:

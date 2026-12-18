@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import wx
 
 from ... import settings
@@ -43,6 +43,8 @@ class Job:
     pair: str
     phase: str = ""            # "", "logout", "run"
     side: str = ""             # the half going: give | take
+    character: str = ""        # whose half it is (a profile key)
+    stop: threading.Event = field(default_factory=threading.Event)    # set when the transfer is cancelled
     since: float = 0.0
     missing: int = 0
     idle: int = 0              # halves in a row that changed nothing
@@ -125,10 +127,11 @@ class TransferMixin(FrameParts):
         """End the transfer (a half going is stopped by its own Stop). True if one was going."""
         if self.transfer_job is None:
             return False
+        self.transfer_job.stop.set()            # a log-out going on a worker ends at once
         self.transfer_job = None
         if self.transfer_timer is not None:
             self.transfer_timer.Stop()
-        self.say(why or _("The arnebia transfer stopped."))
+        self.say(why or _("The arnebia transfer stopped."), event=why is not None)   # (no reason: the player's Stop)
         return True
 
     # ---------------------------------------------------------------- one step
@@ -152,7 +155,7 @@ class TransferMixin(FrameParts):
             if job.phase != "waiting":
                 job.phase = "waiting"
                 self.say(_("Arnebia transfer: the merchant sells no more for now - going on at {time}",
-                           time=time.strftime("%H:%M", time.localtime(st.resume_at))))
+                           time=time.strftime("%H:%M", time.localtime(st.resume_at))), event=True)
             self.transfer_later(job, int(min(wait, 60.0) * 1000) + 500)
             return
         if job.phase == "waiting":
@@ -171,11 +174,11 @@ class TransferMixin(FrameParts):
         if job.pid in self.runs or self.chain_owns(job.pid):
             self.cancel_transfer(_("The arnebia transfer stopped: another bot is running in its game."))
             return
-        job.side, job.since = side, self.clock.time()
+        job.side, job.character, job.since = side, key, self.clock.time()
         if who and not settings.is_profile_of(who, key):
             job.phase = "logout"
             self.say(_("Arnebia transfer: logging {old} out for {new}", old=settings.profile_display(who),
-                       new=settings.profile_display(key)))
+                       new=settings.profile_display(key)), event=True)
             self.transfer_log_out(job, who)
             return
         job.phase = "run"
@@ -186,7 +189,7 @@ class TransferMixin(FrameParts):
             self.transfer_starting = False
         self.say(_("Arnebia transfer: {name} {what}", name=settings.profile_display(key),
                    what=_("pays (buys, enhances, stores)") if side == "give" else
-                   _("takes out, breaks down and sells")))
+                   _("takes out, breaks down and sells")), event=True)
 
     def transfer_start_half(self, job: Job, side: str, key: str) -> None:
         """That character's half as an ordinary run, which logs it in by itself at the login screen."""
@@ -218,7 +221,7 @@ class TransferMixin(FrameParts):
                     if link.send("arm") != "armed":
                         why = _("the game wouldn't take orders")
                     else:
-                        b = Bot(link, settings.load_profile(key), self.transfer_log, threading.Event(),
+                        b = Bot(link, settings.load_profile(key), self.transfer_log, job.stop,
                                 clock=self.clock)
                         b.profile_key = key
                         why = logout.log_out(b)
@@ -229,7 +232,7 @@ class TransferMixin(FrameParts):
         threading.Thread(target=work, name="transfer-logout", daemon=True).start()
 
     def transfer_log(self, line: str, speak: bool = False) -> None:
-        wx.CallAfter(self.say, line)
+        wx.CallAfter(self.say, line, None, True)      # what a bot reports while it logs out: an event
 
     def transfer_logged_out(self, job: Job, why: str | None) -> None:
         if self.transfer_job is not job or self.destroyed:
@@ -282,7 +285,7 @@ class TransferMixin(FrameParts):
             self.cancel_transfer(_("The arnebia transfer stopped: logging out didn't answer"))
         elif job.phase == "run" and job.pid not in self.runs and now - job.since > START_MOST:
             self.cancel_transfer(_("The arnebia transfer stopped: the half of {name} never started",
-                                   name=job.side))
+                                   name=settings.profile_display(job.character)))
 
     def transfer_over(self, st: transfer.State) -> None:
         """Nothing more to give or take: say what came of it."""

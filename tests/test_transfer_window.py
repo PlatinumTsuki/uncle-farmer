@@ -65,7 +65,7 @@ class Frame:
             return self.in_game
         return next(((True, name) for p, name, _w in self.games if p == pid), (False, None))
 
-    def say(self, text: str, run: Any = None) -> None:
+    def say(self, text: str, run: Any = None, event: bool = False) -> None:
         self.said.append(text)
 
     def Bind(self, *a: Any, **k: Any) -> None:

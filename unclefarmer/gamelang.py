@@ -40,16 +40,23 @@ class _LangState:
         self.key: tuple[str, str] | None = None      # (game folder, language)
         self.checked = 0.0
         self.table: "Table | None" = None
+        self.stamp: tuple[tuple[str, int, int], ...] = ()    # the language files the table was built from
+        self.tries = 0          # builds in a row of an incomplete table for that same stamp
 
 
 _state = _LangState()
-CHECK_EVERY = 30.0          # seconds between looks at lang.txt (a change needs a game restart anyway)
+CHECK_EVERY = 30.0          # seconds between looks at lang.txt and at the language files
+REBUILD_TRIES = 3           # builds of a table that missed a file it couldn't read, while nothing changes
+UNREAD_RETRY = 5.0         # seconds before lang.txt is looked at again when it couldn't be read
 CACHE_MOST = 20000
 # commands whose answers carry the game's (translated) words; never chat, casts or raw readings. Nor
 # `said`: those lines are read as the server sends them, before the language pack, and putting
-# English through the table can only spoil it
-COMMANDS = ("mem", "dialog")
+# English through the table can only spoil it. `menu` lists the open menu's rows by the text the
+# client shows (Menus.describe), so the bot's English names match them only turned back
+COMMANDS = ("mem", "dialog", "menu")
 SENT = "server_name"        # a being's name as the server sent it (agent 85): never translated
+# keys whose values are the agent's own words (`menu`: its layout and a row's buy/sell), never the game's
+KEPT = (SENT, "layout", "action")
 
 _HOLE = re.compile(r"\{sub\d\{\$(\d+)\}sub\d\}|\$(\d+)")
 _KEY_HOLE = re.compile(r"\{[a-z]\}")
@@ -74,12 +81,18 @@ def _shown(key: str, eng: dict[str, str]) -> str:
     return key
 
 
-def _blocks(path: str) -> Iterator[tuple[str, str]]:
-    """(key, value) of every block of a language file, as the game reads it."""
+def _blocks(path: str, missed: list[str] | None = None) -> Iterator[tuple[str, str]]:
+    """(key, value) of every block of a language file, as the game reads it. A file that is not
+    there is no entries; one that is there and can't be read (an antivirus holding it, the game
+    updating) is noted in missed, for a table that is not whole."""
     try:
         with open(path, "rb") as f:
             text = f.read().decode("utf-8", "replace")
+    except FileNotFoundError:
+        return
     except OSError:
+        if missed is not None:
+            missed.append(path)
         return
     if text.startswith("﻿"):
         text = text[1:]
@@ -90,23 +103,38 @@ def _blocks(path: str) -> Iterator[tuple[str, str]]:
             yield lines[0], lines[1]
 
 
-def _folder(path: str) -> dict[str, str]:
-    """{key: value} of one language folder (style.txt left out)."""
-    out: dict[str, str] = {}
-    for name in ("basic.txt", "mapname.txt", "terrain.txt"):
-        for k, v in _blocks(os.path.join(path, name)):
-            out.setdefault(k, v)
+def _files(path: str) -> list[str]:
+    """The files of one language folder the game reads (style.txt left out), in reading order."""
+    out = [os.path.join(path, name) for name in ("basic.txt", "mapname.txt", "terrain.txt")]
     more = os.path.join(path, "more")
     try:
         names = sorted(os.listdir(more))
     except OSError:
         names = []
-    for name in names:
-        full = os.path.join(more, name)
-        if os.path.isfile(full):
-            for k, v in _blocks(full):
-                out.setdefault(k, v)
+    out.extend(full for full in (os.path.join(more, name) for name in names) if os.path.isfile(full))
     return out
+
+
+def _folder(path: str, missed: list[str] | None = None) -> dict[str, str]:
+    """{key: value} of one language folder (style.txt left out)."""
+    out: dict[str, str] = {}
+    for full in _files(path):
+        for k, v in _blocks(full, missed):
+            out.setdefault(k, v)
+    return out
+
+
+def _stamp(*folders: str) -> tuple[tuple[str, int, int], ...]:
+    """(file, modified, size) of every language file of the folders: what a table was built from."""
+    out: list[tuple[str, int, int]] = []
+    for folder in folders:
+        for full in _files(folder):
+            try:
+                st = os.stat(full)
+            except OSError:
+                continue
+            out.append((full, st.st_mtime_ns, st.st_size))
+    return tuple(out)
 
 
 def _english_template(key: str, eng: str | None) -> str:
@@ -131,7 +159,9 @@ class Table:
     """translated -> English, for one language."""
 
     def __init__(self, lang_dir: str, english_dir: str) -> None:
-        here, eng = _folder(lang_dir), _folder(english_dir)
+        missed: list[str] = []
+        here, eng = _folder(lang_dir, missed), _folder(english_dir, missed)
+        self.complete = not missed      # False: a file was there and couldn't be read (the table is built again)
         self.exact: dict[str, str] = {}
         # English -> this language, for showing a name the way the player's game shows it
         self.local: dict[str, str] = {}
@@ -142,8 +172,13 @@ class Table:
         english_keyed: dict[str, bool] = {}
         # (minus how much of the template is its own words, the order read, the template)
         fixed: list[tuple[int, int, tuple[re.Pattern[str], str]]] = []
+        same: list[str] = []     # texts a pack leaves as they are ("Arnebia" -> "Arnebia")
         for key, value in here.items():
-            if not value or value == key:
+            if not value:
+                continue
+            if value == key:
+                if not (_KEY_HOLE.search(key) or _HOLE.search(value)) and _shown(key, eng) == key:
+                    same.append(value)
                 continue
             original = eng.get(key) if _CJK.search(key) else _shown(key, eng)
             if not original or _CJK.search(original):
@@ -175,6 +210,15 @@ class Table:
                 # and equipment came back as " Platinum wedding ring". The one spaced like its
                 # translation is the one the game showed.
                 self.exact[value] = original
+        # A pack that leaves a name as it is also has it with a space at an edge (" Arnebia",
+        # "Arnebia "), all shown as the same text, and only the spaced ones were read: the English of
+        # "Arnebia" came back " Arnebia" (and "Level 1 Garnet" "level 1  Garnet", which no price
+        # list finds). The text as the game shows it is its own English: it wins over a variant
+        # that differs from it only by spaces at the edges or by letter case.
+        for value in same:
+            held = self.exact.get(value)
+            if held is not None and held != value and held.strip().casefold() == value.strip().casefold():
+                self.exact[value] = value
         # The template with the most words of its own first: _work takes the first that fits, and
         # in the order read a short one hid the right one. Turkish has "Seviye $1" ("Level $1")
         # before "Seviye $1 Akuamarin Parçası", so a bag's "Seviye 1 Akuamarin Parçası" came back
@@ -317,17 +361,32 @@ def table() -> Table | None:
         try:
             with open(os.path.join(game, "language", "lang.txt"), "rb") as f:
                 lang = f.read().decode("utf-8", "replace").strip().strip("﻿").strip()
+        except FileNotFoundError:
+            pass                    # no language chosen: English
         except OSError:
-            pass
+            # There, but not readable just now (an antivirus, a copy under way): not "English". What
+            # was known stays, and the file is looked at again soon.
+            _state.checked = now - CHECK_EVERY + UNREAD_RETRY
+            return _state.table if _state.key is not None else None
         lang_dir = os.path.join(game, "language", lang) if lang else ""
+        english_dir = os.path.join(game, "language", "english")
         key = (game, lang)
-        if key == _state.key:
-            return _state.table
-        _state.key = key
         if not lang or lang.lower() == "english" or not os.path.isdir(lang_dir):
-            _state.table = None
-        else:
-            _state.table = Table(lang_dir, os.path.join(game, "language", "english"))
+            _state.key, _state.table, _state.stamp = key, None, ()
+            return None
+        stamp = _stamp(lang_dir, english_dir)
+        held = _state.table
+        same = key == _state.key and held is not None and stamp == _state.stamp
+        if same and held is not None and (held.complete or _state.tries >= REBUILD_TRIES):
+            return held
+        # Built again: the language changed, a file of the pack changed (the game updates its texts
+        # as it starts), or the last build missed a file it couldn't read. A file that stays
+        # unreadable is tried REBUILD_TRIES times, not for ever (a build takes about 2 s).
+        _state.tries = _state.tries + 1 if same else 1
+        _state.key, _state.stamp = key, stamp
+        _state.table = Table(lang_dir, english_dir)
+        if _state.table.complete:
+            _state.tries = 0
         return _state.table
 
 
@@ -360,7 +419,7 @@ def english(data: Any, t: Table | None = None) -> Any:
     if jsonio.is_array(data):
         return [english(x, t) for x in data]
     if jsonio.is_object(data):
-        out = {k: v if k == SENT else english(v, t) for k, v in data.items()}
+        out = {k: v if k in KEPT else english(v, t) for k, v in data.items()}
         if data.get("kind") == "player" and isinstance(data.get("name"), str):
             # a player's own name stays as it is, even when it is also a word of the language; only
             # a pet's ("<kind> <name> belongs to <owner>", players to the game) is turned back

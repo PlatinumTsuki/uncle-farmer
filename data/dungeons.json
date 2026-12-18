@@ -1366,6 +1366,20 @@
     ]
    ],
    "team": null
+  },
+  {
+   "name": "White Bone Cave",
+   "dungeon_maps": [
+    1792
+   ],
+   "map": 1761,
+   "npc": "White Bone Cave",
+   "at": [
+    61,
+    110
+   ],
+   "spots": [],
+   "team": null
   }
  ],
  "not_found": [

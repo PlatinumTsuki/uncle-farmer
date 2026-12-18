@@ -81,14 +81,23 @@ def delete(path: str) -> None:
 
 
 def move(path: str, target: str) -> None:
-    """The app's own rename/replace: release the handle first, then move the file."""
+    """The app's own rename/replace: release the handle first, then move the file.
+
+    A target the app holds open is let go of too (os.replace over a held file is refused), and a
+    moved file that is one of the user's data files is held again at its new name: the file there
+    now is the one that has to be protected. A move that fails gives every handle back."""
     was = release(path)
+    over = release(target)
     try:
         os.replace(path, target)
     except OSError:
         if was:
             acquire(path)
+        if over:
+            acquire(target)
         raise
+    if over or (was and is_protected(target)):
+        acquire(target)
 
 
 def acquire_startup() -> None:

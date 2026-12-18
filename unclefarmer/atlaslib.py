@@ -146,6 +146,11 @@ class _Geometry(Mapping[int, tuple[Row, ...]]):
                 offset = len(first)
                 last = None
                 for raw in fh:
+                    if not raw.strip():             # a blank line (an editor's last newline): no map's row
+                        if last is not None:
+                            index[last][1] += len(raw)      # inside the range, if it is in the middle
+                        offset += len(raw)
+                        continue
                     if column == 0 and b'"' not in raw[:raw.find(b",")]:
                         mid = int(raw[:raw.index(b",")])
                     else:
@@ -209,7 +214,7 @@ def rows_for(mid: int) -> tuple[Row, ...]:
         chunk = fh.read(length).decode("utf-8")
     header = _Geometry.header
     assert header is not None          # scan() read it, above
-    return tuple(dict(zip(header, row)) for row in csv.reader(chunk.splitlines()))
+    return tuple(dict(zip(header, row)) for row in csv.reader(line for line in chunk.splitlines() if line.strip()))
 
 
 def all_rows() -> Mapping[int, Sequence[Row]]:
@@ -239,7 +244,7 @@ def safe(name: str) -> str:
 def resolve(query: object) -> list[int]:
     """Map id or (case-insensitive) name -> list of matching ids."""
     q = str(query).strip()
-    if q.isdigit():
+    if q.isascii() and q.isdigit():          # "\u00b2" is a digit to isdigit() and a ValueError to int()
         return [int(q)] if int(q) in all_rows() else []
     ql = q.lower()
     names = map_names()
@@ -1394,7 +1399,10 @@ class MapModel(object):
         """A path cut into as few two-key walks as it can be: from each point, the furthest point
         along the path (at most reach cells on, looked at stride cells apart, then one by one)
         that diag_ok walks straight to. Corridors stay as they are; open ground is crossed on
-        the slant (sampled routes: 7% less walking time in turkey cave, 17-19% in open maps)."""
+        the slant (sampled routes: 7% less walking time in turkey cave, 17-19% in open maps).
+        A reach or stride under 1 would never move on (the C search then writes past its buffer),
+        so each is at least 1."""
+        reach, stride = max(1, reach), max(1, stride)
         lib = self._c()
         if lib is not None and len(path) > 1:
             try:

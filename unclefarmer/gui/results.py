@@ -105,7 +105,7 @@ class ResultsDialog(Dialog):
         today = day_of(self.clock.time())
         days = stats.days(name, kind)
         tally = self.live(name)
-        if tally and any(r["kind"] == kind for r in tally.results()) and today not in days:
+        if tally and any(r["kind"] == kind for r in tally.live_results()) and today not in days:
             days.insert(0, today)
         was = self.days[self.day.GetSelection()] if self.days and self.day.GetSelection() >= 0 else None
         self.days = days
@@ -121,7 +121,7 @@ class ResultsDialog(Dialog):
         period = PERIODS[max(0, self.when.GetSelection())]
         kind = SHOW[max(0, self.what.GetSelection())]
         tally = self.live(name)
-        live: list[dict[str, Any]] = [r for r in tally.results() if r["kind"] == kind] if tally else []
+        live: list[dict[str, Any]] = [r for r in tally.live_results() if r["kind"] == kind] if tally else []
         now = self.clock.time()
         if period == "run":
             if tally and live:
@@ -131,7 +131,7 @@ class ResultsDialog(Dialog):
             if past:
                 title = _("{name}, last run ({what}, started {when})", name=shown,
                           what=past[-1].get("run"), when=past[-1].get("start"))
-                return self.texts(kind, [r for r in past if r["start"] == past[-1]["start"]], title, single=True)
+                return self.texts(kind, [r for r in past if r.get("start") == past[-1].get("start")], title, single=True)
             return None, _("{name}: no runs yet", name=shown)
         today = day_of(now)
         until: float | None = None
@@ -158,7 +158,8 @@ class ResultsDialog(Dialog):
     def texts(kind: str, results: list[dict[str, Any]], title: str, single: bool = False) -> tuple[str, str]:
         """(the report, a line to speak). Farming adds up into one text; the jobs get one each."""
         if kind == stats.FARMING:
-            r = results[-1] if single else stats.add_up(results)
+            # a run carried on after an interruption is shown whole, as the end of the run tells it
+            r = stats.whole_run(results[-1])[0] if single else stats.add_up(results)
             return stats.report(r, title), title + ". " + stats.short(r)
         return (stats.report_tools(results, title),
                 title + ". " + "; ".join(stats.short(r) for r in results[-3:]))

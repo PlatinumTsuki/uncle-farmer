@@ -43,7 +43,9 @@ def channel_buffers() -> list[tuple[str, str]]:
 def stamp(when: float, clock: str | None) -> str:
     """The time a line came: "16:05" or "4:05 PM"."""
     t = time.localtime(when)
-    return time.strftime("%I:%M %p", t).lstrip("0") if clock == "12" else time.strftime("%H:%M", t)
+    if clock == "12":     # not strftime's %p: wx changes the process locale, and French, Spanish and Portuguese give ""
+        return "%d:%02d %s" % (t.tm_hour % 12 or 12, t.tm_min, "AM" if t.tm_hour < 12 else "PM")
+    return time.strftime("%H:%M", t)
 
 
 def line_text(line: chat.Line, where: bool = True, clock: str | None = None, room: bool = False) -> str:

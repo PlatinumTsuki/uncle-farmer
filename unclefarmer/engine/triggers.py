@@ -22,7 +22,7 @@ executor independently of the farming cycle."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 import math
 from typing import TYPE_CHECKING, Any
 
@@ -31,7 +31,7 @@ from ..errors import carry_on
 from ..i18n import N_, _
 from ..link import AgentError
 from . import activities, keyboard, town
-from .botparts.base import GameBroken, Stopped, WrongCharacter
+from .botparts.base import DayOver, GameBroken, GameLost, Stopped, WrongCharacter
 
 if TYPE_CHECKING:
     from .bot import Bot
@@ -195,6 +195,13 @@ def farms(nodes: list[Any], subs: dict[str, list[Any]] | None = None) -> bool:
     return False
 
 
+def only_checks(main: list[Any], subs: dict[str, list[Any]], on_stop: list[Any]) -> bool:
+    """A parsed script that does nothing but check: every line a job's "check" (a login line, and an
+    end_at line saying where to end, aside). Such a run changes nothing, so its end doesn't either."""
+    jobs = [n for n in main if getattr(n, "kind", "") not in ("end_at", "login")]
+    return bool(jobs) and not subs and not on_stop and all(getattr(n, "opts", {}).get("check") for n in jobs)
+
+
 def farms_public(nodes: list[Any], subs: dict[str, list[Any]] | None = None) -> bool:
     """Does a parsed script have a farm or follow line, however deep? Only killing monsters on public
     maps spends the day's drop time (a dungeon, gathering or a tool doesn't; following a leader does),
@@ -289,36 +296,87 @@ def _hours(seconds: float) -> str:
     return "%d h %02d min" % (minutes // 60, minutes % 60) if minutes >= 60 else "%d min" % minutes
 
 
+def _ends_stage(b: Bot, e: Stopped, stage: str, stopped: Callable[[], bool]) -> bool:
+    """Does this stop end the whole list? Stop, and a final one. But the daily stop, outside the
+    Before farming list, ends only the step it cut: those that farm nothing still run
+    (farming_window holds back one that farms)."""
+    day_over = isinstance(e, DayOver) and stage != "before"
+    if stopped() or (getattr(e, "final", False) and not day_over):
+        return True
+    if day_over:
+        b.day_pending = False
+    return False
+
+
+def _run_listed(b: Bot, job: str, places: dict[str, Any] | None, index: int,
+                farming_window: Callable[[], None] | None, log: Callable[..., None], after: bool = False) -> None:
+    """run_step for a step of a list: in the Before farming one, with the step's own place
+    (b.step_place), kept by its number for a run whose game is lost in the middle of the list. In
+    the After list (after), the daily stop is spent again once the step is over: farming_window
+    armed it for a step that farms, and it must not cut the next one."""
+    try:
+        if places is None:
+            run_step(b, job, farming_window, log)
+            return
+        b.step_place = places.setdefault("%d:%s" % (index, job), {})     # the step, not only its number
+        try:
+            run_step(b, job, farming_window, log)
+        finally:
+            b.step_place = None
+    finally:
+        if after:
+            b.daily_done = True
+
+
+def _done_before(leading: list[str], job: str, head: str, log: Callable[..., None]) -> bool:
+    """A step that a run cut off in the middle of the list had finished (leading: those still to be
+    found at the head of the list, in order): left out, and said. The first step that isn't one of
+    them - a list changed meanwhile - ends the skipping: every step from there on runs."""
+    if leading and leading[0] == job:
+        leading.pop(0)
+        log(_("{stage}, carrying on: {job} was done before the interruption", stage=head, job=what(job)))
+        return True
+    leading.clear()
+    return False
+
+
 def run_stage(b: Bot, stage: str, log: Callable[..., None], stopped: Callable[[], bool],
-              farming_window: Callable[[], None] | None = None) -> list[tuple[str, bool]]:
+              farming_window: Callable[[], None] | None = None, skip: Sequence[str] = (),
+              progress: Callable[[str], None] = lambda _job: None) -> list[tuple[str, bool]]:
     """Execute enabled steps in saved order, returning [(action, finished)] for attempted actions.
     A failed deterministic action raises TriggerFailed; unchecked ordinary failures continue.
     Stop/fatal connection errors end the stage. An interrupted delay propagates to the enclosing
     Run, so no subsequent action starts and cleanup plus scheduled history still run.
     farming_window (the runner's): called before a step that farms (step_farms); it raises
     Stopped when the day's farming is over and otherwise arms the daily stop for the step, so no
-    step farms across the drop-time reset. A delay alone may run past the daily stop."""
+    step farms across the drop-time reset. A delay alone may run past the daily stop.
+    A game lost, a broken one or another character in it ends either stage by raising: the run must
+    know its game was lost (after the list too, so it is opened again and the list taken up).
+    skip: the steps a run cut off in the middle of the list had finished (they are in this order at
+    its start, and left out); progress(job) is told after each step that is over, to keep the place."""
     rows: list[dict[str, Any]] = [row for row in steps(b.p, stage) if row["enabled"]]
     jobs = [row["action"] for row in rows]
     done: list[tuple[str, bool]] = []
     if not jobs:
         return done
     head = _("before farming") if stage == "before" else _("after farming")
+    places: dict[str, Any] | None = getattr(b, "before_places", None) if stage == "before" else None
+    leading = list(skip)
     for index, job in enumerate(jobs):
         if stopped():
             break
+        if _done_before(leading, job, head, log):
+            continue
         log(_("{stage}, automatically: {job}", stage=head, job=what(job)))
         try:
-            run_step(b, job, farming_window, log)
+            _run_listed(b, job, places, index, farming_window, log, stage == "after")
             done.append((job, True))
-        except (GameBroken, WrongCharacter):
+        except (GameBroken, WrongCharacter, GameLost):
             done.append((job, False))
-            if stage == "before":
-                raise
-            break
+            raise
         except Stopped as e:
             done.append((job, False))
-            if stopped() or getattr(e, "final", False):
+            if _ends_stage(b, e, stage, stopped):
                 if stage == "before":
                     raise
                 break
@@ -326,15 +384,16 @@ def run_stage(b: Bot, stage: str, log: Callable[..., None], stopped: Callable[[]
         except (AgentError, OSError) as e:
             done.append((job, False))
             log(_("{job} didn't finish: {why}", job=what(job), why=e), True)
-            if stage == "before":
-                raise
-            break                    # the game is gone: nothing else can be done in it
+            if isinstance(e, AgentError) or stage == "before":
+                raise                # the game is gone: nothing else can be done in it
+            break
         except Exception as e:       # a bug in one job must not keep the others from running
             carry_on(e, "the %s-farming job %s" % (stage, job))
             done.append((job, False))
             log(_("{job} didn't finish: {why}", job=what(job), why=repr(e)), True)
         if not done[-1][1] and rows[index]["deterministic"]:
             raise TriggerFailed(_("{stage}: sequence stopped because {job} failed", stage=head, job=what(job)))
+        progress(job)
         if done[-1][1] and index + 1 < len(rows) and rows[index]["delay"]:
             delay = rows[index]["delay"]
             log(_("Waiting {seconds} seconds after {job}", seconds=delay, job=what(job)))

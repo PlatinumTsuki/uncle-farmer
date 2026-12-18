@@ -90,6 +90,9 @@ class Stop(Exception):
 
 
 class FollowBot:
+    def day_gate(self) -> None:
+        pass                            # no daily stop passed over
+
     def __init__(self, snaps: list[dict[str, Any]] | Callable[[], dict[str, Any]], map_id: int = 1041,
                  locate: Callable[[str], Where | None] | None = None, last_seen: Callable[[str], Sighting | None] | None = None,
                  targets: Callable[[dict[str, Any]], list[dict[str, Any]]] | None = None,

@@ -147,6 +147,43 @@ def is_array(value: object) -> TypeGuard[list[Any]]:
     return isinstance(value, list)
 
 
+def read_object(path: str) -> dict[str, Any]:
+    """The JSON object in the file; {} when there is no file. OSError when it can't be read just now,
+    ValueError when it is broken or holds something else than an object (never an empty answer
+    for those: a caller that saves what it gets back would write the whole file away)."""
+    raw: object = read(path, {})
+    if not is_object(raw):
+        raise ValueError("%s isn't a JSON object" % path)
+    return raw
+
+
+def read_object_or_empty(path: str) -> dict[str, Any]:
+    """read_object(), with {} for any trouble: for a caller that only looks and never saves."""
+    try:
+        return read_object(path)
+    except (OSError, ValueError):
+        return {}
+
+
+def update_object(path: str, change: Callable[[dict[str, Any]], bool], indent: int | None = 1) -> bool:
+    """Change the JSON object in a file, without ever losing what is in it: read, change(obj) and
+    save all under lock_for(path), the save atomic. change edits the object in place and says
+    whether there is anything to save (False: the file is left alone). A broken file is kept as
+    .corrupt and started again from {}. OSError when the file can't be read just now (nothing is
+    written: its contents are unknown) or can't be saved (the old file stays whole). True when
+    saved."""
+    with lock_for(path):
+        try:
+            got = read_object(path)
+        except ValueError:
+            copy_aside(path)
+            got = {}
+        if not change(got):
+            return False
+        save(path, got, indent=indent)
+        return True
+
+
 def loads(text: str | bytes) -> Any:
     """Text or bytes to Python objects. Any: JSON holds whatever the file or the agent wrote; the
     callers check its shape (or validate it with Pydantic) where they use it. A file's or the
@@ -219,7 +256,8 @@ def save(path: str, obj: Any, indent: int | None = 2, sort_keys: bool = False) -
     save_text(path, dumps(obj, indent=indent, sort_keys=sort_keys))
 
 
-def save_text(path: str, text: str, encoding: str = "utf-8", newline: str | None = None) -> None:
+def save_text(path: str, text: str, encoding: str = "utf-8", newline: str | None = None,
+              errors: str = "strict") -> None:
     """Write text to path atomically: the new file is complete before the old one is replaced.
 
     The temporary file is unique (mkstemp) so two writers - the GUI and a run, say - cannot
@@ -227,7 +265,8 @@ def save_text(path: str, text: str, encoding: str = "utf-8", newline: str | None
     os.replace stays on one volume (a move across volumes is not atomic). A missing folder is
     made first: profiles/ is created on the first save.
 
-    newline as open() takes it: None writes the system's line ends, "" the text's own. The old
+    newline and errors as open() takes them: newline None writes the system's line ends, "" the text's own;
+    errors "surrogateescape" writes back the bytes that reading with it turned into surrogates. The old
     file's permission bits carry over. A replace that meets a file another program holds for a
     moment is tried again (REPLACE_BUSY); any failure leaves the old file as it was and raises."""
     folder = os.path.dirname(path) or "."
@@ -239,7 +278,7 @@ def save_text(path: str, text: str, encoding: str = "utf-8", newline: str | None
             filelock.release(path)           # os.replace needs delete access to the target
         try:
             try:
-                f = os.fdopen(fd, "w", encoding=encoding, newline=newline)
+                f = os.fdopen(fd, "w", encoding=encoding, errors=errors, newline=newline)
             except BaseException:
                 os.close(fd)
                 raise

@@ -6,12 +6,35 @@ import os
 import threading
 from typing import Any
 
+import wx
+
 from ... import settings, speech, stats
 from ...stats import Tally
 from ...i18n import _
 from ...link import AgentError, AgentLink
 from ..results import ResultsDialog
-from .base import FrameParts, foreground_pid
+from .base import FrameParts, foreground_pid, tell_done, tell_failed, told_before
+
+
+def _ask_speech(pid: int, want: str) -> str:
+    """One game told to talk ("on") or be silent ("off"): "changed", "same" (it was so already), "old" (an
+    agent without the command), "loading" (the game's sound isn't loaded yet, so the agent can't tell)
+    or "" (it didn't answer, or didn't take it)."""
+    try:
+        with AgentLink(pid=pid, timeout=3) as a:
+            now = a.send("speech")
+            if now == "unknown":
+                return "loading"
+            if now not in ("on", "off"):
+                return "old"
+            if now == want:
+                return "same"
+            return "changed" if a.send("speech " + want) == want else ""
+    except (AgentError, OSError):
+        return ""
+
+
+_speech_lock = threading.Lock()
 
 
 class ResultsMixin(FrameParts):
@@ -41,7 +64,9 @@ class ResultsMixin(FrameParts):
             speech.speak(_("{name}: {results}", name=run.character or name,
                            results=stats.short(run.tally.result(), run.tally.drop_left)))
             return
-        past = stats.runs(key) if key else []
+        # the last farming run; a character that has only run tools (gems, chores, a transfer...) is
+        # told what its last job made, not that there are no results
+        past = (stats.runs(key) or stats.runs(key, kind=stats.TOOL)) if key else []
         if past:
             # the drop time is today's, from the game open now (the last run may be from yesterday)
             snap = self.snapshot(pid) if pid is not None else None
@@ -79,8 +104,11 @@ class ResultsMixin(FrameParts):
                 try:
                     with AgentLink(pid=pid, timeout=3) as a:
                         a.send("voicefix " + ("on" if want else "off"))
+                    tell_done(self, "voice", pid)
                 except (AgentError, OSError):
-                    pass
+                    # a game that didn't answer (slow, busy) is told again at the next look, a few times
+                    if tell_failed(self, "voice", pid) and self.voice_fixed.get(pid) == want:
+                        told_before(self.voice_fixed, pid, want)
         threading.Thread(target=work, daemon=True).start()
 
     def keep_other_keys(self) -> None:
@@ -102,15 +130,34 @@ class ResultsMixin(FrameParts):
                 try:
                     with AgentLink(pid=pid, timeout=3) as a:
                         a.send("injected " + ("on" if want else "off"))
+                    tell_done(self, "keys", pid)
                 except (AgentError, OSError):
-                    pass
+                    if tell_failed(self, "keys", pid) and self.keys_allowed.get(pid) == want:
+                        told_before(self.keys_allowed, pid, want)      # not told: asked again at the next look
         threading.Thread(target=work, daemon=True).start()
+
+    def speech_chosen(self, pid: int, want: str) -> None:
+        """The player muted ("off") or unmuted ("on") this game by hand - at the keys or by a message to
+        it. The run's end leaves it like this, "always mute" doesn't overrule it, and leaving "always"
+        doesn't change it."""
+        run = self.runs.get(pid)
+        if run is not None:
+            run.speech_choice = want
+        self.silenced.add(pid)
+        muted: set[int] | None = getattr(self, "always_muted", None)
+        if muted is not None:
+            muted.discard(pid)
+        owed: set[int] | None = getattr(self, "speech_owed", None)
+        if owed is not None:
+            owed.discard(pid)           # the player's own choice is the last word
 
     def set_game_speech(self, talk: bool, every: bool = False) -> None:
         """Mute (talk False) or unmute the selected game - each game on its own, so muting one that
         is botting leaves the one being played talking - or, with every, all of them. Two commands,
         not a toggle: a run mutes its game when it starts, so a toggle pressed "to mute" turned the
-        speech back on. A run that ends doesn't undo the player's own choice."""
+        speech back on. A run that ends doesn't undo the player's own choice. The games are asked on
+        a worker (one that doesn't answer holds a send up for 3 seconds), and the answer is said
+        from the window's own thread."""
         want = "on" if talk else "off"
         if every:
             games = list(self.games)
@@ -122,32 +169,32 @@ class ResultsMixin(FrameParts):
                 self.say(_("No game with the agent is running.") if not self.games else _("Select a game first."))
                 return
             games = [self.games[i]]
-        changed = same = old = 0
-        for pid, _name, _where in games:
-            try:
-                with AgentLink(pid=pid, timeout=3) as a:
-                    now = a.send("speech")
-                    if now not in ("on", "off"):
-                        old += 1
-                        continue
-                    if now == want:
-                        same += 1
-                    elif a.send("speech " + want) == want:
-                        changed += 1
-                    else:
-                        continue
-            except (AgentError, OSError):
-                continue
-            run = self.runs.get(pid)
-            if run is not None:
-                run.speech_choice = want      # the run's end leaves it like this
-            self.silenced.add(pid)            # and "always mute" doesn't overrule it either
-        if not (changed or same or old):
-            self.say(_("No game with the agent is running."))
+        threading.Thread(target=self._speech_work, args=(games, want, every), daemon=True).start()
+
+    def _speech_work(self, games: list[Any], want: str, every: bool) -> None:
+        """Worker of set_game_speech: ask each game, then report on the window's thread."""
+        with _speech_lock:          # one after the other, as asked: Ctrl+M then Ctrl+U ends with the speech on
+            answers = [(pid, _ask_speech(pid, want)) for pid, _name, _where in games]
+        wx.CallAfter(self._speech_set, games, want, every, answers)
+
+    def _speech_set(self, games: list[Any], want: str, every: bool, answers: list[tuple[int, str]]) -> None:
+        if self.destroyed:
+            return
+        changed, same, old, loading, failed = (sum(1 for _p, a in answers if a == kind)
+                                               for kind in ("changed", "same", "old", "loading", ""))
+        for pid, answer in answers:
+            if answer in ("changed", "same"):
+                self.speech_chosen(pid, want)
+        talk = want == "on"
+        if not (changed or same or old or loading):
+            # no game answered: a game that is there but silent is not a game that is gone
+            self.say(_("No game answered. Try again in a moment.") if failed else _("No game with the agent is running."))
+        elif loading and not (changed or same):
+            self.say(_("The game's sound isn't ready yet. Try again in a moment."))
         elif old and not (changed or same):
             self.say(_("This game started with an older agent. Restart it to mute it."))
         elif not every:
-            name = games[0][1] or _("This game")
+            name = settings.profile_display(games[0][1]) if games[0][1] else _("This game")
             if talk:
                 self.say(_("{name} unmuted.", name=name) if changed else _("{name} was already talking.", name=name))
             else:

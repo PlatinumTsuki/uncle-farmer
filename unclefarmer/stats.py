@@ -27,7 +27,7 @@ import os
 import re
 import threading
 import time
-from collections.abc import Collection, Generator, Iterable, Mapping
+from collections.abc import Callable, Collection, Generator, Iterable, Mapping
 from typing import TYPE_CHECKING, Any, TypeGuard
 
 from . import filelock, jsonio as json, knowledge, paths
@@ -44,6 +44,8 @@ Hit = dict[str, Any]          # one recorded hit: damage, kind, skill, target
 
 RESULTS = os.path.join(paths.APP, "results")
 UPDATE_EVERY = 20.0          # seconds between bag readings while running
+CHECKPOINT_EVERY = 120.0     # seconds between two checkpoints of a running run (keep_going)
+RUNNING = ".running"         # a running run's checkpoint: results/<character>.<start>.running
 ARNEBIA = "arnebia"
 FARMING = "farming"          # a record's kind: farming, or a job that isn't (TOOL)
 TOOL = "tool"
@@ -220,8 +222,9 @@ class CombatStats:
                 target = h[0]
                 amount = int(h[2]) if len(h) > 2 and isinstance(h[2], (int, float)) else 0
                 kind = _kind(h[1])
+                amount = abs(amount)    # one sign for every total (the skill rows always counted it so)
                 if row is not None:
-                    self._count(row, kind, abs(amount), target, me_id, pets)
+                    self._count(row, kind, amount, target, me_id, pets)
                 if mine and target != me_id:
                     self.given.add(kind, amount, skill, {"id": target, "name": names.get(target)})
                 elif not mine and target == me_id:
@@ -454,8 +457,48 @@ class Tally:
         self.prices = _prices()
         self.shop_prices = shop_prices()
         self.saved = False                 # save() writes a run's records once, however often it is called
+        self.saving = False                # ... and one save is under way (a second, on another thread, waits for nothing)
         self.spoken = self.clock.time()    # for the spoken progress lines (results_every)
         self.deadlines: list[float] = []   # clock times the run ends at the latest (deadline())
+        self.keep_every: float | None = None     # seconds between checkpoints; None: none are kept (keep_going)
+        self.kept_at = -math.inf                 # the clock time of the last checkpoint
+        self.kept_path: str | None = None        # the checkpoint's file, once there is one
+
+    def keep_going(self, every: float = CHECKPOINT_EVERY) -> None:
+        """Keep what the run has earned in a checkpoint file while it runs, at most every `every`
+        seconds of its clock (the readings in update() carry it out). A run that never reaches its
+        end (the program killed, the power gone) leaves nothing else: recover() at the next start
+        puts what the checkpoint holds into the character's results. save() takes the file away."""
+        self.keep_every = every
+
+    def _keep(self, now: float) -> None:
+        if self.keep_every is None or self.saved or self.ended is not None or now - self.kept_at < self.keep_every:
+            return
+        self.kept_at = now
+        try:
+            records = _worth(self.results())
+            if not records:
+                return                   # nothing to keep yet
+            who = self.profile or self.character
+            path = self.kept_path or _checkpoint_file(who, self.started)
+            json.save(path, {"who": who, "records": records}, indent=None)
+            self.kept_path = path
+            _live.add(path)
+        except Exception as e:           # the checkpoint is a safety net: never a reason to stop the run
+            carry_on(e, "keeping the run's results so far")
+
+    def _drop_checkpoint(self) -> None:
+        """The run's records are in the results file: its checkpoint has nothing more to say."""
+        path, self.kept_path, self.keep_every = self.kept_path, None, None
+        if path is None:
+            return
+        _live.discard(path)
+        try:
+            filelock.delete(path)        # (the app holds its results folder's files: its own delete lets go first)
+        except FileNotFoundError:
+            pass
+        except OSError as e:             # left there: the next start finds its records saved already
+            carry_on(e, "taking away the run's checkpoint")
 
     # the main activity's numbers, as the run's own record has them
     @property
@@ -483,6 +526,7 @@ class Tally:
         if not force and now - self.last_update < UPDATE_EVERY:
             return
         self.last_update = now
+        self._keep(now)
         try:
             rows = bot.bag_rows()
             me = bot.me()
@@ -503,6 +547,7 @@ class Tally:
         with self.lock:
             part = self._part()
             here = self._on_the_farm(mid)
+            fought = self._on_the_farm(mid, left=True)
             # the clock now, not before the readings: a pause or a reconnection inside them counted
             # the map's time up to later already. On the map whatever we do there: a pause or a job
             # on it is no trip away from it
@@ -515,9 +560,9 @@ class Tally:
                     if here is not None:
                         _map_changes(here, self.bag, bag)
                 self.bag = bag
-            if here is not None:
-                here.kills += max(0, kills - self.counters[0])
-                here.deaths += max(0, deaths - self.counters[1])
+            if fought is not None:
+                fought.kills += max(0, kills - self.counters[0])
+                fought.deaths += max(0, deaths - self.counters[1])
             self.note_sheet(me.get("sheet"))
             if part is not None:
                 if self.doing == FARMING:
@@ -526,6 +571,31 @@ class Tally:
             self.counters = (kills, deaths)
             if mid and mid not in self.maps and self.doing == FARMING:
                 self.maps.append(mid)
+
+    def settle(self, bot: Parts, quiet: bool = False) -> None:
+        """Count what the kills, the bag and the deaths have made since the last reading, now, before
+        the map farmed changes (a farm begins or ends, a trip sets out): a reading is credited to the
+        map it is made on, so what was left for a later one would go to the next map, or to none.
+        quiet: for an end that must not be stopped by it (a lost game, a stop): nothing is raised and
+        a game that is gone isn't waited for. Otherwise a stop (STOPPING) propagates, as in any reading,
+        and any other failure is only noted (note_failure)."""
+        counting: Callable[[], object] | None = getattr(bot, "count_kills", None)
+        held: object = getattr(bot, "_once", "")
+        if quiet:
+            vars(bot)["_once"] = "end"
+        try:
+            if counting is not None:
+                counting()
+            self.update(bot, force=True)
+        except STOPPING:
+            if not quiet:
+                raise                   # a stop, a death or a lost agent is the caller's to see
+        except Exception as e:  # noqa: BLE001 - a counting convenience: never in the way of a trip or an end
+            if not quiet:
+                note_failure(bot, "the run's statistics", e)
+        finally:
+            if quiet:
+                vars(bot)["_once"] = held
 
     def note_chest(self) -> None:
         """The bot opened a treasure chest (its loot comes in with the bag's next reading)."""
@@ -554,9 +624,13 @@ class Tally:
             self._count_map_time(self.clock.time(), mid is not None and mid == self.farm_map)
             self.map_on = False
 
-    def _on_the_farm(self, mid: int | None) -> _MapPart | None:
-        """The farmed map's part when a reading made on map mid counts for it: farming, on it."""
-        if self.farm_map is None or self.doing != FARMING or mid != self.farm_map:
+    def _on_the_farm(self, mid: int | None, left: bool = False) -> _MapPart | None:
+        """The farmed map's part when a reading made on map mid counts for it: farming, on it. left:
+        for the kills and deaths, also the first reading after the game took us off it with no trip begun
+        (map_on is still true: a death sends us to town, a stone or a kick elsewhere): the death and the
+        kills before it happened on the farmed map, not in the town they are read in. Not the bag: what
+        it changes in town (a purchase, a sale) is no farm's."""
+        if self.farm_map is None or self.doing != FARMING or (mid != self.farm_map and not (left and self.map_on)):
             return None
         return self.by_map.setdefault(self.farm_map, _MapPart())
 
@@ -584,9 +658,11 @@ class Tally:
             if _whole(said):
                 self._count_drop(said)
             self.drop_left, self.drop_at = left, self.clock.time()
-        if not sheet or sheet.get("level", -1) < 0:
+        if not sheet or not _whole(sheet.get("level", -1)) or sheet.get("level", -1) < 0:
             return
-        cur: dict[str, int] = {k: sheet.get(k, -1) for k in ("contribution", "xp_needed", "level", "merit")}
+        # a number the sheet gave as null or text is no reading (-1): one bad field costs only itself
+        cur: dict[str, int] = {k: v if _whole(v) else -1
+                               for k, v in ((k, sheet.get(k, -1)) for k in ("contribution", "xp_needed", "level", "merit"))}
         prev = self.sheet
         part = self._part()
         if prev is None:
@@ -817,28 +893,132 @@ class Tally:
         through counts as that once: a failed one (a full disk) cuts the file back to where it was,
         so no half record is left, raises, and can be tried again."""
         with self.lock:
-            if self.saved:
+            if self.saved or self.saving:
                 return                   # once only: a second save would count the run's usage twice
+            self.saving = True           # taken under the lock, so two threads can't both go on
             records = self.results()
-        lines: list[str] = []
-        for r in records:
-            empty = not (r["kills"] or r["deaths"] or r["arnebia"] or r["picked"] or r["used"]
-                         or r["contribution"] or r["experience"] or r.get("experience_lost"))
-            if empty and (r["minutes"] < 0.5 or len(records) > 1):
-                continue                 # nothing happened (a script that only ran the chores); don't clutter
-            lines.append(json.dumps(r, ensure_ascii=False) + "\n")
-        if lines:
-            who = self.profile or self.character
-            adopt_old_file(who)        # (once; a file another program held is moved now, if it can be)
-            with json.lock_for(file_of(who)):
-                # the old file still there (it couldn't be moved): written to, so the history stays
-                # in one file - a new one beside it would have kept the old one from ever moving
-                path = _readable(who)
-                with json.lock_for(path):
-                    os.makedirs(RESULTS, exist_ok=True)
-                    _append_whole(path, "".join(lines))
+        try:
+            lines = [json.dumps(r, ensure_ascii=False) + "\n" for r in _worth(records)]
+            if lines:
+                who = self.profile or self.character
+                adopt_old_file(who)        # (once; a file another program held is moved now, if it can be)
+                with json.lock_for(file_of(who)):
+                    # the old file still there (it couldn't be moved): written to, so the history stays
+                    # in one file - a new one beside it would have kept the old one from ever moving
+                    path = _readable(who)
+                    with json.lock_for(path):
+                        os.makedirs(RESULTS, exist_ok=True)
+                        _append_whole(path, "".join(lines))
+        except BaseException:
+            with self.lock:
+                self.saving = False      # nothing was kept: it can be tried again
+            raise
         with self.lock:
             self.saved = True
+            self.saving = False
+        self._drop_checkpoint()
+
+    def live_results(self) -> list[Record]:
+        """results() for a window or a message that adds them to the saved ones (runs()): none once the
+        run is saved, or while it is being saved - its records are in the file by then, and would be
+        counted twice."""
+        with self.lock:
+            if self.saved or self.saving:
+                return []
+            return self.results()
+
+
+def _worth(records: list[Record]) -> list[Record]:
+    """The records worth keeping: not one of a run where nothing happened (a script that only ran
+    the chores), which would only clutter the history."""
+    out: list[Record] = []
+    for r in records:
+        empty = not (r.get("kills") or r.get("deaths") or r.get("arnebia") or r.get("picked") or r.get("used")
+                     or r.get("contribution") or r.get("experience") or r.get("experience_lost")
+                     or r.get("merit") or r.get("chests") or r.get("levels"))
+        if empty and (_num(r.get("minutes")) < 0.5 or len(records) > 1):
+            continue
+        out.append(r)
+    return out
+
+
+# ---------------------------------------------------------------- a run that never ended
+# A run's records are saved once, when it ends. While it runs (keep_going) they are also kept in
+# results/<character file>.<start>.running, written whole or not at all, and taken away by save().
+# One still there at the next start belongs to a run that never got to save: recover() adds its
+# records to the character's results (once: a record already there, from a save that was cut just
+# before the file went, is not added again) and takes the file away.
+_live: set[str] = set()      # the checkpoints of the runs going in this program: not recover()'s to take
+
+
+def _checkpoint_file(who: str, started: float) -> str:
+    return file_of(who)[:-len(".jsonl")] + "." + time.strftime("%Y-%m-%d_%H-%M-%S", time.localtime(started)) + RUNNING
+
+
+def _identity(r: Mapping[str, Any]) -> tuple[str, str, str]:
+    return str(r.get("start")), str(r.get("run")), str(r.get("kind"))
+
+
+def _known(path: str) -> set[tuple[str, str, str]]:
+    """The (start, run, kind) of every record already in a results file."""
+    found: set[tuple[str, str, str]] = set()
+    try:
+        with open(path, encoding="utf-8-sig", errors="replace") as f:
+            for line in f:
+                try:
+                    r = json.loads(line)
+                except ValueError:
+                    continue
+                if json.is_object(r):
+                    found.add(_identity(r))
+    except OSError:
+        pass
+    return found
+
+
+def recover() -> int:
+    """At the start: the records of the runs that never ended (see above) put into their
+    characters' results. How many were added."""
+    try:
+        names = sorted(n for n in os.listdir(RESULTS) if n.endswith(RUNNING))
+    except OSError:
+        return 0
+    return sum(_recover_one(os.path.join(RESULTS, n)) for n in names if os.path.join(RESULTS, n) not in _live)
+
+
+def _recover_one(path: str) -> int:
+    try:
+        raw: object = json.read(path)
+    except (OSError, ValueError):
+        return 0                         # not ours to judge: left where it is
+    who = raw.get("who") if json.is_object(raw) else None
+    kept = raw.get("records") if json.is_object(raw) else None
+    if not isinstance(who, str) or not json.is_array(kept):     # (no name: the unnamed results, as save() puts them)
+        return 0
+    records = [r for r in kept if json.is_object(r) and _record(json.dumps(r)) is not None]
+    for r in records:
+        if r.get("remaining_minutes") is not None:
+            r["remaining_minutes"] = 0.0     # whatever it had left, it is over
+    records = _worth(records)
+    added = 0
+    try:
+        adopt_old_file(who)
+        with json.lock_for(file_of(who)):
+            target = _readable(who)
+            with json.lock_for(target):
+                have = _known(target)
+                fresh = [r for r in records if _identity(r) not in have]
+                if fresh:
+                    os.makedirs(RESULTS, exist_ok=True)
+                    _append_whole(target, "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in fresh))
+                added = len(fresh)
+        filelock.delete(path)
+    except FileNotFoundError:
+        pass                             # taken away meanwhile
+    except OSError as e:                 # the next start tries again
+        carry_on(e, "recovering the results of a run that never ended")
+        return 0
+    return added
 
 
 def _append_whole(path: str, text: str) -> None:
@@ -1069,9 +1249,61 @@ def _counts(v: object) -> bool:
         isinstance(n, (int, float)) and not isinstance(n, bool) for n in v.values()))
 
 
+SIDE_COUNTS = ("hits", "misses", "crits", "breaks", "normals", "damage")
+SKILL_COUNTS = ("uses", "hits", "misses", "crits", "damage", "healed")
+SIDE_HITS = ("best", "best_normal", "best_crit", "best_break", "last", "last_crit", "last_break")
+
+
+def _side_sound(side: object) -> bool:
+    """One direction of the damage block: counts that are numbers, hits that carry a damage."""
+    if side is None:
+        return True
+    if not json.is_object(side):
+        return False
+    if not all(k not in side or _is_num(side[k]) for k in SIDE_COUNTS):
+        return False
+    for k in SIDE_HITS:
+        hit: object = side.get(k)
+        if hit is not None and not (json.is_object(hit) and _is_num(hit.get("damage"))
+                                    and (hit.get("target") is None or json.is_object(hit["target"]))):
+            return False
+    monsters: object = side.get("by_monster")
+    return monsters is None or (json.is_object(monsters)
+                                and all(json.is_object(m) and _side_sound(m) for m in monsters.values()))
+
+
+def _combat_sound(c: object) -> bool:
+    """The damage block (a run's combat) has the shape the reports and add_up read: objects where
+    they take objects, numbers where they add."""
+    if c is None:
+        return True
+    if not json.is_object(c):
+        return False
+    if not (_side_sound(c.get("given")) and _side_sound(c.get("received"))):
+        return False
+    kill: object = c.get("last_kill")
+    if kill is not None and not json.is_object(kill):
+        return False
+    skills: object = c.get("skills")
+    if skills is not None and not (json.is_object(skills) and all(
+            json.is_object(row) and all(k not in row or _is_num(row[k]) for k in SKILL_COUNTS) for row in skills.values())):
+        return False
+    heals: object = c.get("heals")
+    return heals is None or (json.is_object(heals) and all(
+        h is None or (json.is_object(h) and all(h.get(k) is None or _is_num(h[k]) for k in ("amount", "times")))
+        for h in heals.values()))
+
+
+NUMBERS = ("contribution", "merit", "experience", "experience_lost", "levels", "arnebia", "paused_minutes",
+           "shard_value")         # the report adds and compares these
+
+
 def _sound(r: Record) -> bool:
     """The record's tables have the shape the reports read."""
-    return (all(_counts(r.get(k)) for k in ("shards", "items", "picked", "used"))
+    return (all(r.get(k) is None or _is_num(r[k]) for k in NUMBERS if k in r)
+            and (r.get("run") is None or isinstance(r["run"], str))
+            and _combat_sound(r.get("combat"))
+            and all(_counts(r.get(k)) for k in ("shards", "items", "picked", "used"))
             and all(r.get(k) is None or (json.is_object(r[k]) and all(json.is_object(v) and _counts(v) for v in r[k].values()))
                     for k in ("moved", "purchases"))
             and (r.get("by_map") is None or (json.is_object(r["by_map"])
@@ -1557,8 +1789,8 @@ def _biggest(d: Mapping[str, int] | None) -> list[tuple[str, int]]:
 
 def _fate(name: str, moved: dict[str, dict[str, int]]) -> str:
     """Where some of a picked-up item went: "9 thrown away, 4 sold"."""
-    words = {"thrown": _("{n} thrown away"), "sold": _("{n} sold"), "stored": _("{n} stored")}
-    bits = [words[how].format(n=_n(moved[how][name])) for how in OUT if (moved.get(how) or {}).get(name)]
+    words = {"thrown": N_("{n} thrown away"), "sold": N_("{n} sold"), "stored": N_("{n} stored")}
+    bits = [_(words[how], n=_n(moved[how][name])) for how in OUT if (moved.get(how) or {}).get(name)]
     return ", ".join(bits)
 
 
@@ -1610,7 +1842,7 @@ def report(r: Record, title: str) -> str:
         lines.append(_("Experience lost (deaths): {n}", n="-" + _n(r["experience_lost"])))
     if r.get("levels"):
         lines.append(_("Levels gained: {n}, now level {level}", n=r["levels"], level=r.get("level")))
-    if r.get("xp_needed", -1) > 0:
+    if _num(r.get("xp_needed", -1)) > 0:
         lines.append(_("Next level needs {n} more experience", n=_n(r["xp_needed"])))
     line(_("Arnebia"), r.get("arnebia", 0))
     line(_("Battlefield merit"), r.get("merit", 0))
@@ -1630,9 +1862,9 @@ def report(r: Record, title: str) -> str:
             fate = _fate(n, moved)
             lines.append("    +%s %s%s" % (_n(v), n, " (%s)" % fate if fate else ""))
         gone = {how: sum(v for n, v in (moved.get(how) or {}).items() if is_shard(n)) for how in OUT}
-        words = {"thrown": _("Shards thrown away: {n}"), "sold": _("Shards sold: {n}"),
-                 "stored": _("Shards put into the storehouse: {n}")}
-        lines += [words[how].format(n=_n(gone[how])) for how in OUT if gone[how]]
+        words = {"thrown": N_("Shards thrown away: {n}"), "sold": N_("Shards sold: {n}"),
+                 "stored": N_("Shards put into the storehouse: {n}")}
+        lines += [_(words[how], n=_n(gone[how])) for how in OUT if gone[how]]
     other = _biggest({n: v for n, v in picked.items() if not is_shard(n)})
     if other:
         lines.append(_("Other items picked up:"))

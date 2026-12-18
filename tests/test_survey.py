@@ -22,7 +22,7 @@ import pytest
 
 from unclefarmer import atlas, knowledge, paths, settings, travel
 from unclefarmer.engine import beasts, survey
-from unclefarmer.engine.botparts.base import Respawned, Stopped
+from unclefarmer.engine.botparts.base import LosingFight, Respawned, Stopped
 from pathlib import Path
 from collections.abc import Iterable
 from typing import Any
@@ -785,6 +785,18 @@ def test_read_menus_lets_stopped_through(monkeypatch: pytest.MonkeyPatch) -> Non
     monkeypatch.setattr(survey, "explore", stand_in(survey.explore, lambda b, rec, n, brief=False: (_ for _ in ()).throw(Stopped("stop"))))
     with pytest.raises(Stopped):
         survey.read_menus(as_bot(bot), rec)
+
+
+@pytest.mark.parametrize("failure", [Respawned(), LosingFight(), AgentError("lost")])
+def test_read_menus_leaves_an_npc_unread_when_we_died_or_the_game_was_lost(
+        monkeypatch: pytest.MonkeyPatch, allow_ignored_failures: None, failure: Exception) -> None:
+    rec = rec_with(5, {"Guard@1,1": {"name": "Guard", "x": 1, "y": 1, "id": -1, "menus": None}})
+    bot = Bot()
+    monkeypatch.setattr(survey, "explore", stand_in(survey.explore, lambda b, rec, n, brief=False: (_ for _ in ()).throw(failure)))
+    with pytest.raises(type(failure)):
+        survey.read_menus(as_bot(bot), rec)
+    n = rec.data["npcs"]["Guard@1,1"]
+    assert n["menus"] is None and "read" not in n and survey.unread(n)
 
 
 def test_read_menus_always_goes_on_to_the_nearest_npc_left(monkeypatch: pytest.MonkeyPatch) -> None:

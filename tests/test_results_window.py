@@ -89,3 +89,64 @@ def test_a_day_reads_as_its_date_weekday_and_how_long_ago() -> None:
     assert results.day_label("2026-11-08", "2026-11-10") == "2026-11-08, Sunday (2 days ago)"
     assert results.day_label("2026-11-09", "2026-11-10") == "2026-11-09, Monday (yesterday)"
     assert results.day_label("2026-11-10", "2026-11-10") == "2026-11-10, Tuesday (today)"
+
+
+class Counting:
+    """What a Tally reads from a game: kills made so far."""
+
+    def __init__(self, kills: int) -> None:
+        self.kills, self.deaths = kills, 0
+
+    def bag_rows(self) -> list[dict[str, Any]]:
+        return []
+
+    def me(self) -> dict[str, Any]:
+        return {}
+
+    def map_id(self) -> int:
+        return 5281
+
+
+@pytest.mark.usefixtures("history")
+def test_a_run_just_saved_is_not_added_to_its_own_file(frame: Any, clock: Clock) -> None:
+    from conftest import as_parts
+    clock.now = DAY_START + 18 * 3600
+    t = stats.Tally("Hero", "Wolves", clock=clock)
+    t.update(as_parts(Counting(9)), force=True)
+    clock.advance(600)
+    t.finish()
+    dlg = results.ResultsDialog(frame, "Hero", lambda name: t)
+    try:
+        pick(dlg, "today")
+        assert "14 kills" in kills_line(dlg)                # 5 saved earlier today + 9 running
+        t.save()                                            # the run ends: its records are in the file now
+        pick(dlg, "today")
+        assert "14 kills" in kills_line(dlg)                # not 23: the run is in the file, not also live
+    finally:
+        dlg.Destroy()
+
+
+def test_the_last_run_of_a_run_carried_on_is_shown_whole(frame: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(stats, "RESULTS", str(tmp_path))
+    first = '{"character": "Hero", "kind": "farming", "start": "2026-12-01 09:00:00", "chain": "2026-12-01 09:00:00", "minutes": 30, "kills": 40}'
+    second = '{"character": "Hero", "kind": "farming", "start": "2026-12-01 10:00:00", "chain": "2026-12-01 09:00:00", "minutes": 30, "kills": 60}'
+    (tmp_path / "Hero.jsonl").write_text(first + "\n" + second + "\n", encoding="utf-8")
+    dlg = dialog(frame)
+    try:
+        dlg.when.SetSelection(results.PERIODS.index("run"))
+        dlg.fill_days()
+        assert "100 kills" in kills_line(dlg)
+    finally:
+        dlg.Destroy()
+
+
+def test_a_last_run_with_no_start_still_shows(frame: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(stats, "RESULTS", str(tmp_path))
+    (tmp_path / "Hero.jsonl").write_text('{"kind": "farming", "minutes": 30, "kills": 7}\n', encoding="utf-8")
+    dlg = dialog(frame)
+    try:
+        dlg.when.SetSelection(results.PERIODS.index("run"))
+        dlg.fill_days()
+        assert "7 kills" in kills_line(dlg)
+    finally:
+        dlg.Destroy()

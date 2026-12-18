@@ -86,8 +86,9 @@ class Bot:
     def note_dialog(self, d: dict[str, Any], why: str, on_map: int | None = None) -> None:
         self.notes.append(why)
 
-    def close_dialogs(self) -> None:
+    def close_dialogs(self) -> bool:
         self.closed += 1
+        return True
 
     def choose(self, pat: str) -> dict[str, Any] | None:
         self.chosen.append(pat)
@@ -494,3 +495,169 @@ def test_a_warning_for_someone_elses_item_never_repairs(monkeypatch: pytest.Monk
     clock.advance(repair.CHECK_EVERY + 1)
     b.a.wear = [{"uid": 77, "t": int(clock.now * 1000), "broken": False}]          # another player's gear
     assert repair.check(as_bot(b)) is False and b.keys == []
+
+
+# ---------------------------------------------------------------- the stop for gear nothing can mend
+ASKED = "Do you want to repair all the equipment that is already equipped?"
+
+
+def broken_sword() -> Link:
+    return Link([{"uid": 1, "name": "Sword", "equipped": -1}], [])
+
+
+def test_check_stops_when_the_only_toolbox_is_turned_down(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = Clock()
+    monkeypatch.setattr(CLOCK, "time", clock)
+    b = Bot(broken_sword())
+    b.bag = [{"name": "Small Toolbox", "count": 1}]
+    b.wait_dialog_out = dlg("Level 81 equipment is too high to be repaired")
+    with pytest.raises(Stopped):
+        repair.check(as_bot(b))
+    assert b.finished is True
+
+
+def test_check_stops_when_the_last_toolbox_leaves_the_gear_broken(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = Clock()
+    monkeypatch.setattr(CLOCK, "time", clock)
+    b = Bot(broken_sword())
+    b.bag = [{"name": "Alloy Toolbox", "count": 2}]
+    b.wait_dialog_out = dlg(ASKED)
+    with pytest.raises(Stopped):
+        repair.check(as_bot(b))
+    assert b.finished is True and any("still broken after the repair" in line for line in b.lines)
+
+
+def test_check_stops_when_the_game_finds_nothing_to_repair_but_gear_is_broken(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = Clock()
+    monkeypatch.setattr(CLOCK, "time", clock)
+    b = Bot(broken_sword())
+    b.bag = [{"name": "Alloy Toolbox", "count": 2}]
+    b.wait_dialog_out = dlg("No repairable equipment")
+    with pytest.raises(Stopped):
+        repair.check(as_bot(b))
+
+
+def test_no_stop_when_the_profile_does_not_ask_for_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = Clock()
+    monkeypatch.setattr(CLOCK, "time", clock)
+    b = Bot(broken_sword(), {"stop_when_gear_broken": False})
+    b.bag = [{"name": "Small Toolbox", "count": 1}]
+    b.wait_dialog_out = dlg("Level 81 equipment is too high to be repaired")
+    assert repair.check(as_bot(b)) is False
+    clock.advance(repair.CHECK_EVERY + 1)
+    assert repair.check(as_bot(b)) is False
+    assert b.finished is False
+
+
+def test_the_stop_waits_for_the_fight_but_not_for_ten_minutes(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = Clock()
+    monkeypatch.setattr(CLOCK, "time", clock)
+    b = Bot(broken_sword())                       # no toolbox at all
+    b.in_fight = True
+    assert repair.check(as_bot(b)) is False       # in a fight: not now
+    assert b.finished is False
+    b.in_fight = False
+    clock.advance(repair.CHECK_EVERY + 1)         # the fight is over: the next look stops, well before 600 s
+    with pytest.raises(Stopped):
+        repair.check(as_bot(b))
+    assert b.finished is True
+
+
+def test_a_turned_down_toolbox_in_a_fight_stops_after_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = Clock()
+    monkeypatch.setattr(CLOCK, "time", clock)
+    b = Bot(broken_sword())
+    b.in_fight = True
+    b.hotkeys = {"small toolbox": "4"}
+    b.bag = [{"name": "Small Toolbox", "count": 1}]
+    b.wait_dialog_out = dlg("Level 81 equipment is too high to be repaired")
+    assert repair.check(as_bot(b)) is False
+    assert b.finished is False
+    b.in_fight = False
+    clock.advance(repair.CHECK_EVERY + 1)
+    with pytest.raises(Stopped):
+        repair.check(as_bot(b))
+
+
+def test_gear_mended_by_hand_cancels_the_waiting_stop(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = Clock()
+    monkeypatch.setattr(CLOCK, "time", clock)
+    link = broken_sword()
+    b = Bot(link)
+    b.in_fight = True
+    assert repair.check(as_bot(b)) is False
+    link.equipment[0]["equipped"] = 1             # the player mended it with pliers
+    b.in_fight = False
+    clock.advance(repair.CHECK_EVERY + 1)
+    assert repair.check(as_bot(b)) is False
+    assert b.finished is False
+
+
+def test_an_unreadable_equipment_list_neither_stops_nor_forgets(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = Clock()
+    monkeypatch.setattr(CLOCK, "time", clock)
+    link = broken_sword()
+    b = Bot(link)
+    b.in_fight = True
+    assert repair.check(as_bot(b)) is False                 # nothing to mend it with, in a fight: waits
+    b.in_fight = False
+    saved, link.equipment = link.equipment, []              # one reading that gives nothing back
+    clock.advance(repair.CHECK_EVERY + 1)
+    assert repair.check(as_bot(b)) is False and b.finished is False
+    link.equipment = saved
+    clock.advance(repair.CHECK_EVERY + 1)
+    with pytest.raises(Stopped):
+        repair.check(as_bot(b))
+
+
+def test_a_question_that_never_opens_is_no_reason_to_stop(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = Clock()
+    monkeypatch.setattr(CLOCK, "time", clock)
+    b = Bot(broken_sword())
+    b.bag = [{"name": "Small Toolbox", "count": 1}]
+    b.wait_dialog_out = None
+    assert repair.check(as_bot(b)) is False
+    assert b.finished is False
+
+
+def test_the_trip_to_safety_does_not_stop_again_on_its_way(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = Clock()
+    monkeypatch.setattr(CLOCK, "time", clock)
+    b = Bot(broken_sword())
+    b.bag = [{"name": "Small Toolbox", "count": 1}]
+    b.wait_dialog_out = dlg("Level 81 equipment is too high to be repaired")
+    trips: list[bool] = []
+
+    def finish() -> None:
+        trips.append(b.repairing)
+        for _ in range(3):                         # the way to a safe map: look_after runs on the road
+            clock.advance(repair.CHECK_EVERY + 1)
+            repair.check(as_bot(b))
+        b.finished = True
+
+    b.finish = finish
+    with pytest.raises(Stopped):
+        repair.check(as_bot(b))
+    assert trips == [True] and b.finished is True and b.repairing is False and b.gear.stuck is False
+
+
+def test_no_stop_when_the_equipment_cannot_be_read_after_nothing_to_repair(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = Clock()
+    monkeypatch.setattr(CLOCK, "time", clock)
+    link = broken_sword()
+    b = Bot(link)
+    b.bag = [{"name": "Alloy Toolbox", "count": 2}]
+    b.wait_dialog_out = dlg("No repairable equipment")
+    read = link.json
+
+    def once(line: str) -> Any:
+        got = read(line)
+        if line == "mem equipment" and once.calls:              # type: ignore[attr-defined]
+            return []
+        once.calls += line == "mem equipment"                   # type: ignore[attr-defined]
+        return got
+
+    once.calls = 0                                              # type: ignore[attr-defined]
+    link.json = once                                            # type: ignore[method-assign]
+    assert repair.check(as_bot(b)) is False
+    assert b.gear.stuck is False and b.finished is False

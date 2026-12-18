@@ -701,6 +701,8 @@ def hand_off(app: Path, entry: dict[str, list[Any]], recovered: bool = False) ->
 
 def test_a_current_bootstrap_is_handed_the_relaunch(app: Path, entry: dict[str, list[Any]]) -> None:
     (app / recovery.BOOTSTRAP).write_bytes(b"MZ..." + updater.BOOTSTRAP_MARKER + b"...")
+    (app / recovery.HERE / "runtime").mkdir(parents=True)
+    (app / recovery.HERE / "runtime" / recovery.PAYLOAD).write_bytes(b"rescue copy")     # what bootstrap.exe runs
     assert hand_off(app, entry) == 0
     assert entry["launched"] == [[str(app / recovery.BOOTSTRAP), "--relaunch", str(os.getpid())]]
 
@@ -992,3 +994,158 @@ def test_a_hard_linked_read_only_file_is_refused_not_made_writable(installed: tu
     with pytest.raises(recovery.RecoveryError, match="hard-linked"):
         recovery.remove_private_tree(str(work), str(app))
     assert outside.read_bytes() == b"mine" and not os.access(outside, os.W_OK)
+
+
+# ---------------------------------------------------------------- what the player is told
+def test_a_missing_bootstrap_names_the_folder_and_what_to_do(app: Path, entry: dict[str, list[Any]]) -> None:
+    code = hand_off(app, entry)
+    assert isinstance(code, str)
+    assert str(app) in code                                    # which folder, so the player can find it
+    assert "missing or too old" in code                        # not "start bootstrap.exe" when there is none
+    if os.name == "nt":
+        assert str(app) in entry["shown"][0]
+
+
+def test_after_a_recovery_that_did_not_finish_the_player_is_told_to_start_the_bootstrap(
+        app: Path, entry: dict[str, list[Any]]) -> None:
+    (app / recovery.BOOTSTRAP).write_bytes(b"MZ..." + updater.BOOTSTRAP_MARKER + b"...")
+    code = hand_off(app, entry, recovered=True)
+    assert entry["launched"] == []
+    assert isinstance(code, str) and str(app) in code and "to try again" in code
+    assert "missing or too old" not in code
+
+
+# ---------------------------------------------------------------- bounds on what is read from the network
+def test_a_download_bigger_than_any_release_is_stopped(app: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(updater, "DOWNLOAD_MOST", 1000, raising=False)
+    fake_open(monkeypatch, Resp(b"z" * 5000))                  # no length given by either side
+    with pytest.raises(updater.UpdateError, match="larger"):
+        updater.download({"version": "0.3.0", "tag": "v0.3.0", "notes": "", "asset": "a.zip", "size": 0,
+                          "url": "u", "sha256": ""})
+    assert not list((app / "update").glob("*.part"))
+
+
+def test_a_download_is_cut_where_it_passes_the_size_it_announced(app: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    size = 300 * 1024
+    fake_open(monkeypatch, Resp(b"z" * (2 * size), {"Content-Length": str(size)}))
+    seen: list[int] = []
+    with pytest.raises(updater.UpdateError):
+        updater.download({"version": "0.3.0", "tag": "v0.3.0", "notes": "", "asset": "a.zip", "size": size,
+                          "url": "u", "sha256": ""}, progress=lambda done, total: seen.append(done))
+    assert max(seen) <= size                                   # nothing past the announced size reached the disk
+
+
+def test_a_download_whose_length_disagrees_with_githubs_listing_is_refused(
+        app: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake_open(monkeypatch, Resp(b"abcde", {"Content-Length": "5"}))
+    with pytest.raises(updater.UpdateError, match="differs"):
+        updater.download({"version": "0.3.0", "tag": "v0.3.0", "notes": "", "asset": "a.zip", "size": 10,
+                          "url": "u", "sha256": ""})
+
+
+def test_an_answer_from_github_that_never_ends_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(updater, "API_LIMIT", 100, raising=False)
+    fake_open(monkeypatch, Resp(b'{"x": "' + b"a" * 5000 + b'"}'))
+    with pytest.raises(updater.UpdateError):
+        updater._ask("https://api.github.com/x", 1)
+
+
+class TextResp:
+    """A changelog answer: read() hands out what step(n) gives, headers as http.client's."""
+
+    def __init__(self, step: Callable[[int], bytes], length: int | None = None) -> None:
+        self.step = step
+        def header(name: str) -> str | None:
+            return None if length is None or name != "Content-Length" else str(length)
+
+        self.headers: Any = types.SimpleNamespace(get_content_type=lambda: "text/plain", get=header)
+
+    def read(self, n: int = -1) -> bytes:
+        return self.step(n)
+
+    def __enter__(self) -> "TextResp":
+        return self
+
+    def __exit__(self, *exc: object) -> bool:
+        return False
+
+
+def serve(monkeypatch: pytest.MonkeyPatch, response: TextResp) -> None:
+    def opened(url: str, accept: str, timeout: float) -> TextResp:
+        return response
+    monkeypatch.setattr(updater, "_open", opened)
+
+
+def test_the_changelog_has_an_overall_deadline_not_only_one_per_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = [0.0]
+
+    def trickle(n: int) -> bytes:
+        clock[0] += 5.0                                        # every read is "within the socket's timeout"
+        return b"#"
+
+    monkeypatch.setattr(updater, "_changelog_cache", None)
+    monkeypatch.setattr(updater, "time", types.SimpleNamespace(monotonic=lambda: clock[0]))
+    serve(monkeypatch, TextResp(trickle))
+    with pytest.raises(updater.UpdateError, match="too long"):
+        updater.read_changelog(timeout=10)
+    assert clock[0] < 1000                                     # and it ended
+
+
+def test_a_changelog_longer_than_one_read_is_read_whole(monkeypatch: pytest.MonkeyPatch) -> None:
+    body = ("# What's new\n\n## Unreleased\n\n" + "- a line\n" * 20000).encode("utf-8")
+    rest = [body]
+
+    def piece(n: int) -> bytes:
+        take, rest[0] = rest[0][:min(n, 65536)], rest[0][min(n, 65536):]
+        return take
+
+    monkeypatch.setattr(updater, "_changelog_cache", None)
+    serve(monkeypatch, TextResp(piece, len(body)))
+    assert updater.read_changelog() == body.decode("utf-8").strip()
+
+
+def test_the_changelog_deadline_holds_against_a_server_that_trickles_a_byte_at_a_time(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """read(n) on a socket waits for all n bytes, each wait within the timeout: only a read that
+    returns what has come lets the deadline be looked at. A real local server, a byte every 20 ms."""
+    import socket
+    import time
+    listener = socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    listener.listen(1)
+    stop = threading.Event()
+
+    def trickle() -> None:
+        try:
+            conn, _ = listener.accept()
+        except OSError:
+            return
+        with conn:
+            try:
+                conn.recv(4096)
+                conn.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 300\r\n\r\n")
+                for _ in range(300):
+                    if stop.wait(0.02):
+                        return
+                    conn.sendall(b"#")
+            except OSError:
+                return
+
+    def opened(url: str, accept: str, timeout: float) -> http.client.HTTPResponse:
+        connection = http.client.HTTPConnection("127.0.0.1", listener.getsockname()[1], timeout=timeout)
+        connection.request("GET", "/")
+        return connection.getresponse()
+
+    worker = threading.Thread(target=trickle, daemon=True)
+    worker.start()
+    monkeypatch.setattr(updater, "_changelog_cache", None)
+    monkeypatch.setattr(updater, "_open", opened)
+    began = time.monotonic()
+    try:
+        with pytest.raises(updater.UpdateError, match="too long"):
+            updater.read_changelog(timeout=0.3)             # a deadline of 0.9 s, the body takes 6 s
+        assert time.monotonic() - began < 3
+    finally:
+        stop.set()
+        listener.close()
+        worker.join(5)

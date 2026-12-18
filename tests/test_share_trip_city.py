@@ -87,8 +87,8 @@ class Farmer(FarmingMixin):
     def choose(self, pattern: str, row: str | None = None, keys: bool = False) -> None:
         return None
 
-    def close_dialogs(self) -> None:
-        pass
+    def close_dialogs(self) -> bool:
+        return True
 
     def set_modes(self) -> None:
         pass

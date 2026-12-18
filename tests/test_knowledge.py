@@ -112,3 +112,36 @@ def test_a_table_read_from_another_data_folder_is_read_again(tmp_path: Path, mon
     assert "potions" in knowledge.shop_lists() and knowledge.data()["npcs"]
     assert knowledge.listed_lacks(1021, "Pharmacist Dani", "Large Red Potion")
     assert stats._shop_prices()
+
+
+def test_an_item_with_a_number_in_its_name_is_found_by_the_table_s_pattern() -> None:
+    crystal = knowledge.item("Level 3 Weapon Enhance Crystal")
+    assert crystal is not None and crystal["category"] == "enhance_crystal"
+    assert knowledge.item("level 12 Sear Crystal") == knowledge.item("Level 1 Sear Crystal")
+    assert knowledge.item("Level x Sear Crystal") is None            # a number is a number
+    card = knowledge.item("3x experience acceleration card")
+    assert card is not None and card["category"] == "card"
+    assert knowledge.item("Level 3 Weapon Enhance Crystals") is None
+
+
+def test_an_acceleration_card_with_a_decimal_is_found_too() -> None:
+    for name in ("1.3x experience acceleration card", "1.5x experience acceleration card",
+                 "1.75x experience acceleration card", "2.5x experience acceleration card"):
+        card = knowledge.item(name)
+        assert card is not None and card["category"] == "card", name
+    assert knowledge.item("1.x experience acceleration card") is None
+    assert knowledge.item(".5x experience acceleration card") is None
+
+
+def test_a_crystal_with_a_level_is_not_sold_to_the_shard_market() -> None:
+    for name in ("Level 3 Weapon Enhance Crystal", "Level 1 Sear Crystal", "Level 2 Bash Skill Crystal"):
+        assert knowledge.category(name) != "gem"
+        assert knowledge.buyer_role(name) is None
+    assert knowledge.category("Level 3 Ruby") == "gem"
+    assert knowledge.buyer_role("Level 3 Ruby") == "shard_market"
+
+
+def test_a_level_gift_bag_is_no_gem() -> None:
+    for name in ("Level 40 upgrade gift bag", "Level 15 New Server Gift Pack"):
+        assert knowledge.category(name) == "other"
+        assert knowledge.buyer_role(name) is None

@@ -710,3 +710,35 @@ def test_an_odd_use_answer_waits_for_the_next_try_and_three_give_up() -> None:
     assert b.agent_act is False
     assert b.keys == []                                  # and in a fight never the arrow keys
     assert any("go by keys again" in ln for ln in b.lines)
+
+
+def test_bag_cursor_does_not_call_an_unanswered_bag_empty() -> None:
+    b = Bot(bag=[{"name": "Large Red Potion", "count": 4}])
+    b.a.json = lambda line: {"ok": False, "error": "noworld: not in the world yet"}
+    assert b.bag_cursor("Large Red Potion") is None
+    assert any("couldn't read the bag to find Large Red Potion" in line for line in b.lines)
+    assert not any("there's no" in line for line in b.lines)
+    assert b.keys == []
+
+
+def test_bag_cursor_does_not_call_a_bag_empty_that_stops_answering_on_the_way() -> None:
+    b = Bot(bag=[{"name": "Alpha", "count": 1}, {"name": "Beta", "count": 1},
+                 {"name": "Gamma", "count": 1}], cursor=0)
+    real = b.a.json
+    answers = iter([True, True, False])               # the third reading is an error reply
+
+    def flaky(line: str) -> Any:
+        return real(line) if next(answers, False) else {"ok": False, "error": "busy: the game kept changing the bag"}
+    b.a.json = flaky
+    assert b.bag_cursor("Gamma") is None
+    assert any("couldn't read the bag to find Gamma" in line for line in b.lines)
+    assert not any("there's no" in line for line in b.lines)
+
+
+def test_use_item_with_an_unanswered_bag_says_so_and_does_not_say_it_is_empty() -> None:
+    b = Bot(bag=[{"name": "Large Red Potion", "count": 4, "uid": 9}])
+    b.agent_act = True
+    b.a.json = lambda line: {"ok": False, "error": "busy: the game kept changing the bag"}
+    assert b.use_item("Large Red Potion") is False
+    assert not any("there's no" in line for line in b.lines)
+    assert b.agent_act is True

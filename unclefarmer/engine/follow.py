@@ -422,6 +422,7 @@ def _follow(bot: Bot, name: str):
         bot.check()
         try:
             snap = bot.snap()
+            bot.day_gate()                     # following farms the leader's map
             me = bot.look_after(snap["self"])
             here = snap_map(snap)
             dungeon = _out_of_dungeon(bot, dungeon, here)

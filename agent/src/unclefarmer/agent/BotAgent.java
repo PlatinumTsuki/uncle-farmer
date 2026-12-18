@@ -20,31 +20,70 @@ public final class BotAgent {
 
     private BotAgent() { }
 
-    public static void premain(String args, Instrumentation inst) {
+    public static void premain(String args, final Instrumentation inst) {
+        // The log first, so that whatever fails after it leaves a line saying so.
+        Path out = null;
         try {
-            GamePorts.install(inst);       // first: the game's main class loads right after premain
-            InjectedKeys.install(inst);    // the same class: its check of keys other programs send
-            Health.install();
-            SpeechSwitch.install(inst);
-            VoicePlayer.install(inst);
-            SoundControl.install(inst);
-            PrivateChat.init(inst);
-        } catch (Throwable ignored) { }
-        try {
-            Path out = Agent.outputDir(args, "run");
+            out = Agent.outputDir(args, "run");
             Files.createDirectories(out);
             Log.init(out);
             Log.info("Uncle Farmer agent attached  java=" + System.getProperty("java.version"));
-            writeGameFolder(out);
-            Agent.start(new ChannelHunter(inst));
-            Keys.start();
-            StateServer.start();
-            Titles.start();
         } catch (Throwable t) {
-            // The game must start even if the agent is broken.
+            out = null;       // nowhere to write: the game must still get what it needs from the patches below
+        }
+        // Each piece on its own: one that fails must not take the others with it (PrivateChat.init, last
+        // of them, is what every chat command needs).
+        step("game ports", new Runnable() {     // first: the game's main class loads right after premain
+            @Override public void run() { GamePorts.install(inst); }
+        });
+        step("injected keys", new Runnable() {  // the same class: its check of keys other programs send
+            @Override public void run() { InjectedKeys.install(inst); }
+        });
+        step("health", new Runnable() {
+            @Override public void run() { Health.install(); }
+        });
+        step("speech switch", new Runnable() {
+            @Override public void run() { SpeechSwitch.install(inst); }
+        });
+        step("voice player", new Runnable() {
+            @Override public void run() { VoicePlayer.install(inst); }
+        });
+        step("sound control", new Runnable() {
+            @Override public void run() { SoundControl.install(inst); }
+        });
+        step("private chat", new Runnable() {
+            @Override public void run() { PrivateChat.init(inst); }
+        });
+        if (out == null) return;
+        final Path folder = out;
+        // The game must start even if the agent is broken.
+        step("game folder", new Runnable() {
+            @Override public void run() { writeGameFolder(folder); }
+        });
+        step("hunter", new Runnable() {
+            @Override public void run() { Agent.start(new ChannelHunter(inst)); }
+        });
+        step("keys", new Runnable() {
+            @Override public void run() { Keys.start(); }
+        });
+        step("state server", new Runnable() {
+            @Override public void run() { StateServer.start(); }
+        });
+        step("titles", new Runnable() {
+            @Override public void run() { Titles.start(); }
+        });
+    }
+
+    /** Runs one piece of the start-up; a failure is written to the log and the next piece still runs. */
+    static boolean step(String what, Runnable piece) {
+        try {
+            piece.run();
+            return true;
+        } catch (Throwable t) {
             try {
-                Log.error("premain", t);
+                Log.error("premain " + what, t);
             } catch (Throwable ignored) { }
+            return false;
         }
     }
 

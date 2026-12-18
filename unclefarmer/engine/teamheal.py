@@ -125,8 +125,12 @@ def heal_reach(b: Bot) -> float | None:
 
 
 def _healer(b: Bot) -> dict[str, Any] | None:
-    sb = getattr(b, "skillbook", None)
-    if sb is None or not getattr(sb, "ok", False):
+    sb: Any = getattr(b, "skillbook", False)
+    if sb is None and b.p.get("smart_skills", True) and not getattr(b, "walk_only", False):
+        # No fight, no key placing and no low HP has read the skills yet - a follow asked by private
+        # message, or a follower that only heals: read them now, or it heals nobody until it is hurt.
+        sb = b.skillbook = combat.SkillBook(b)
+    if not sb or not getattr(sb, "ok", False):
         return None
     return sb.healer()
 
