@@ -7,7 +7,7 @@ from typing import Any
 
 import wx
 
-from .. import silencer, speech
+from .. import numerals, silencer, speech
 from ..i18n import _
 from ..link import AgentLink
 from .common import CONTROL_GAP, Dialog, MARGIN, SECTION_GAP, labeled, modal
@@ -109,10 +109,11 @@ class SilencerDialog(Dialog):
         if self.saving or self.load_failed:
             return
         text = self.entry.GetValue().strip()
-        if not 1 <= len(text) <= 5 or not text.isascii() or not text.isdecimal() or not 1 <= int(text) <= 99999:
+        number = numerals.to_int(text) if len(text) <= 5 else None
+        if number is None or not 1 <= number <= 99999:
             self.status.SetValue(_("Enter a sound ID between 1 and 99999."))
             return
-        sound_id = int(text)
+        sound_id = number
         if not self.read:        # Enter before the sounds are listed: none can be called unavailable yet
             self.status.SetValue(_("Still reading the available sound IDs. Try again in a moment."))
             return

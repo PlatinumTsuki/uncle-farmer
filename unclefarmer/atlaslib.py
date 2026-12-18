@@ -70,7 +70,7 @@ import threading
 import numpy as np
 import numpy.typing as npt
 
-from . import lru, native as _native
+from . import lru, native as _native, numerals
 # The map data lives in the app's data folder.
 from .paths import DATA as _APP_DATA  # noqa: E402
 
@@ -244,8 +244,9 @@ def safe(name: str) -> str:
 def resolve(query: object) -> list[int]:
     """Map id or (case-insensitive) name -> list of matching ids."""
     q = str(query).strip()
-    if q.isascii() and q.isdigit():          # "\u00b2" is a digit to isdigit() and a ValueError to int()
-        return [int(q)] if int(q) in all_rows() else []
+    number = numerals.to_int(q)              # "\u00b2" is a digit to isdigit() and no number at all
+    if number is not None:
+        return [number] if number in all_rows() else []
     ql = q.lower()
     names = map_names()
     exact = [m for m, n in names.items() if n.lower() == ql]

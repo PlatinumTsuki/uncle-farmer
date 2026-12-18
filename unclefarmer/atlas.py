@@ -8,7 +8,7 @@ from __future__ import annotations
 import threading
 from typing import TYPE_CHECKING, Any
 
-from . import datafile, jsonio as json
+from . import datafile, jsonio as json, numerals
 from .i18n import _
 
 if TYPE_CHECKING:
@@ -236,8 +236,9 @@ def resolve(text: object) -> int | None:
             return whole[0]
     if text.endswith(")") and "(" in text:
         text = text[text.rindex("(") + 1:-1]
-    if text.isascii() and text.isdigit():      # not "\u00b2": int() refuses it
-        return int(text) if int(text) in maps() else None
+    number = numerals.to_int(text)             # not "\u00b2": it is no number
+    if number is not None:
+        return number if number in maps() else None
     hits = homonyms(text)
     return hits[0] if len(hits) == 1 else None
 

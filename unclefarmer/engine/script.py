@@ -132,7 +132,7 @@ import shlex
 import time
 from typing import Any
 
-from .. import atlas, chat, dungeons, jsonio, knowledge, sounds, stats
+from .. import atlas, chat, dungeons, jsonio, knowledge, numerals, sounds, stats
 from ..settings import LEVEL_KEEP_MOST
 from ..keynames import key_ok
 from ..link import AgentError
@@ -663,8 +663,8 @@ def _whole(text: str, line: int, what: str) -> int:
 
 
 def _digits(text: str) -> bool:
-    """Only the digits 0-9 (str.isdigit() takes superscript digits too, which int() then can't read)."""
-    return re.fullmatch(r"[0-9]+", text) is not None
+    """Only true decimal digits of one script (0-9, Arabic, Persian...), not "\u00b2"."""
+    return numerals.is_number(text)
 
 
 def _prepare(node: Node):
@@ -728,19 +728,21 @@ def _prep_keep_drop(node: Node, rest: str, n: int):
     """keep_drop <minutes>: the day's drop time this run leaves unused (the character's setting
     otherwise). 0 uses all of it."""
     word = rest.strip()
-    if not _digits(word) or int(word) > 1440:
+    minutes = numerals.to_int(word)
+    if minutes is None or minutes > 1440:
         raise ScriptError(n, _("keep_drop takes the minutes of drop time to save, 0 to 1440: {what}", what=rest))
-    node.opts["minutes"] = int(word)
+    node.opts["minutes"] = minutes
 
 
 def _prep_keep_level(node: Node, rest: str, n: int):
     """keep_level <experience>: this run stops once the next level needs less experience than
     that (the character's "Stop before the next level" otherwise). 0: no such stop this run."""
     word = rest.strip().replace(",", "")
-    if not _digits(word) or int(word) > LEVEL_KEEP_MOST:
+    xp = numerals.to_int(word)
+    if xp is None or xp > LEVEL_KEEP_MOST:
         raise ScriptError(n, _("keep_level takes the experience the next level must still need, 0 to {most}: {what}",
                                most=LEVEL_KEEP_MOST, what=rest))
-    node.opts["xp"] = int(word)
+    node.opts["xp"] = xp
 
 
 def _shared_name(n: int, where: str) -> None:
@@ -980,7 +982,7 @@ def _prep_market(node: Node, rest: str, n: int):
         elif key == "item":
             o["names"] = market.names_of(value)
         elif key in ("max", "count", "pages", "cap") and _digits(value):
-            o["max_price" if key == "max" else key] = int(value)
+            o["max_price" if key == "max" else key] = numerals.to_int(value)
         elif key == "category" and value.lower() in cats:
             o["cat"] = cats[value.lower()]
         else:

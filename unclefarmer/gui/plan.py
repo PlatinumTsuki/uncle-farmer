@@ -9,7 +9,7 @@ from typing import Any
 
 import wx
 
-from .. import atlas, jsonio, settings, travel
+from .. import atlas, jsonio, numerals, settings, travel
 from ..engine import plan as plans, uses
 from ..engine.script import check as check_script
 from ..i18n import _
@@ -69,9 +69,10 @@ def parse_cells(text: str, size: int) -> list[list[int]] | None:
         if not part.strip():
             continue
         bits = [b.strip() for b in part.replace(" ", ",").split(",") if b.strip()]
-        if len(bits) != size or not all(b.isascii() and b.isdigit() for b in bits):
+        numbers = [numerals.to_int(b) for b in bits]
+        if len(bits) != size or any(n is None for n in numbers):
             return None
-        out.append([int(b) for b in bits])
+        out.append([n for n in numbers if n is not None])
     return out
 
 

@@ -23,7 +23,7 @@ import threading
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
-from .. import gamekeys, settings
+from .. import gamekeys, numerals, settings
 from ..i18n import _
 from . import restarts
 from .botparts.base import Stopped
@@ -220,6 +220,7 @@ def minutes_in(rest: str, default: int) -> int | None:
     word = rest.strip().lower().removesuffix("min").removesuffix("minutes").strip()
     if not word:
         return default if 1 <= default <= MOST_MINUTES else DEFAULT_MINUTES
-    if not (word.isascii() and word.isdigit()) or not 1 <= int(word) <= MOST_MINUTES:
+    minutes = numerals.to_int(word)
+    if minutes is None or not 1 <= minutes <= MOST_MINUTES:
         return None
-    return int(word)
+    return minutes
