@@ -65,6 +65,7 @@ QUIET = 9.0               # no cast of ours for this long (the game casts every 
 LOOK = 1.0                # seconds between looks while gathering
 STARTS = 3                # starts in a row that bring no cast: the place doesn't take us
 LEFT_MOST = 5             # times the character may be moved off the place (deaths...) in one run
+WAY_TRIES = 2             # failed ways to the place the player named before no other place is used
 STILL_GOING = 4000        # ms: a cast of ours this recent means the skill is still going (don't touch it)
 RETRY_INSIDE = 30.0       # a gang's area: seconds between starts once STARTS of them brought nothing
 AREA_MOST = 45 * 60.0     # seconds in a gang's area at most: its half hour ends well before
@@ -1360,7 +1361,9 @@ def _outside(b: Bot, cfg: dict[str, Any], skill: str, rank: int | None, level: i
     """Gather at the outside places, one after another as they refuse us. Why it ended."""
     left = 0
     why = ""
-    unreachable: set[str] = set()         # places the way to failed this run
+    unreachable: set[str] = set()         # places the way to failed this run (the named one: twice)
+    way_failed: dict[str, int] = {}       # failed ways per place; the place the player named gets a second try
+    said_missing = False
     refused: set[str] = set()             # places the game refused this run: a place the player named or added is
                                           # tried again in the next run, never again in this one
     while True:
@@ -1373,6 +1376,7 @@ def _outside(b: Bot, cfg: dict[str, Any], skill: str, rank: int | None, level: i
         # automatic place; one the way to failed stops the run below)
         p = choose([q for q in every if place_key(q) not in out], level, rank, cfg, trip_cost(b))
         stuck = _chosen_place_unreachable(every, cfg, unreachable, refused)
+        said_missing = _say_absent(b, cfg, every, p, said_missing)
         if p is None or stuck:
             msg = (_("couldn't get to the place you chose - not gathering anywhere else")
                    if stuck else
@@ -1390,7 +1394,7 @@ def _outside(b: Bot, cfg: dict[str, Any], skill: str, rank: int | None, level: i
             return ready
         went = _go_to(b, p)
         if went == "unreachable":
-            unreachable.add(place_key(p))
+            _way_failed(cfg, p, way_failed, unreachable)
         if went:
             continue
         try:
@@ -1424,6 +1428,26 @@ def _outside(b: Bot, cfg: dict[str, Any], skill: str, rank: int | None, level: i
             notes.append(_("the bag is full"))
             return why
         return why
+
+
+def _way_failed(cfg: dict[str, Any], p: dict[str, Any], way_failed: dict[str, int], unreachable: set[str]) -> None:
+    """The way to a place failed: it is given up at once, the place the player named after WAY_TRIES."""
+    key = place_key(p)
+    way_failed[key] = way_failed.get(key, 0) + 1
+    want = (cfg.get("place") or "").strip().lower()
+    if way_failed[key] >= (WAY_TRIES if want and p["label"].lower() == want else 1):
+        unreachable.add(key)
+
+
+def _say_absent(b: Bot, cfg: dict[str, Any], every: list[dict[str, Any]], p: dict[str, Any] | None,
+                said: bool) -> bool:
+    """The player named a place the list has none by that name of any more, and another is used: said
+    once. Whether it has been said."""
+    want = (cfg.get("place") or "").strip().lower()
+    if said or p is None or not want or any(q["label"].lower() == want for q in every):
+        return said
+    b.log(_("the place you chose isn't in the list - gathering at {place} instead", place=p["label"]), speak=True)
+    return True
 
 
 def _chosen_place_unreachable(every: list[dict[str, Any]], cfg: dict[str, Any], unreachable: set[str],
