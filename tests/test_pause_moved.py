@@ -4,6 +4,7 @@ on from where it now stands - in a farm and in the middle of a long walk."""
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 
 import pytest
@@ -15,25 +16,35 @@ PAUSE = 5.0           # minutes each pause lasts: well past it
 
 
 def pause_and_move(game: simgame.SimGame, s: simgame.Soak, at: float, steps: int, moved: list[int]) -> None:
-    """At game minute `at`, pause; PAUSE minutes later move the character `steps` tiles the first
-    open way (east, west, south, north, then the slants) and go on; each move made goes into
-    `moved` (a spot walled in on every side stays put). The pretend game only sees time pass as
-    it is asked something, so the going on is itself proof the paused run kept asking."""
+    """At game minute `at`, pause; PAUSE minutes later move the character `steps` tiles, the open
+    way (east, west, south, north, or a slant) that leaves it farthest from where it was when the
+    pause began, and go on; each move made goes into `moved` (a spot walled in on every side stays
+    put). The pretend game lets the character finish the walk it was in while paused, so a way chosen
+    only by its order could bring it back to the place the bot noted (two tiles walked west, two moved
+    east: no move at all to be told). The pretend game only sees time pass as it is asked something,
+    so the going on is itself proof the paused run kept asking."""
+    paused_at: list[tuple[float, float]] = []
+
     def pause() -> None:
         bot = s.run.bot
         assert bot is not None
+        paused_at.append((game.world.x, game.world.y))
         bot.paused.set()
 
     def move_and_go_on() -> None:
         bot = s.run.bot
         assert bot is not None
         w = game.world
+        home = paused_at[-1] if paused_at else (w.x, w.y)
+        ways: list[tuple[float, float, float, int]] = []
         for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1)):
             nx, ny = w.x + dx * steps, w.y + dy * steps
             if w.model.ok(simgame.tile(nx), simgame.tile(ny)):
-                w.x, w.y = nx, ny
-                moved.append(steps if dy == 0 or dx == 0 else round(steps * 2 ** 0.5))
-                break
+                ways.append((math.hypot(nx - home[0], ny - home[1]), nx, ny,
+                             steps if dy == 0 or dx == 0 else round(steps * 2 ** 0.5)))
+        if ways:
+            _far, w.x, w.y, made = max(ways, key=lambda way: way[0])
+            moved.append(made)
         bot.paused.clear()
     s.mark(at, pause)
     s.mark(at + PAUSE, move_and_go_on)

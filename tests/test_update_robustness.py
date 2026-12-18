@@ -475,7 +475,14 @@ def test_a_copier_that_is_only_finishing_is_waited_for(app: Path) -> None:
     (app / "update").mkdir()
     path = app / "update" / updater.BUSY
     updater.json.save(str(path), {"pid": os.getppid(), "what": "update copier", "since": time.time()})
-    threading.Timer(0.3, path.unlink).start()
+    def remove_when_free() -> None:
+        for _try in range(100):                 # the poll below may hold the file open this very moment
+            try:
+                path.unlink()
+                return
+            except PermissionError:
+                time.sleep(0.02)
+    threading.Timer(0.3, remove_when_free).start()
     assert updater.update_running(5) is False
 
 
