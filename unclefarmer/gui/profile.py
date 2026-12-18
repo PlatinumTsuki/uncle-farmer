@@ -71,6 +71,10 @@ REQUIRED = {"move.up", "move.down", "move.left", "move.right", "target.west", "t
 ALWAYS_PRESSED = {"discard_key", "enter_key", "esc_key", "action_menu_key", "teleport_key"}
 
 
+# Keys the bot presses whenever it needs them (a dialog, a discard, the action menu, the teleport): never empty.
+ALWAYS_PRESSED = settings.ALWAYS_PRESSED_KEYS
+
+
 class PotionTiming(TypedDict):
     """potion_timing's fields: when to drink and how often, each "auto" unless ticked."""
     below_on: wx.CheckBox
@@ -1342,6 +1346,13 @@ class AdvancedDialog(Dialog):
         p["keys_by_hand"] = sorted(typed)
 
     def on_ok(self, _evt: wx.Event) -> None:
+        refilled: list[str] = []
+        for k, label in KEYS:
+            if k in ALWAYS_PRESSED and not (self.keys[k] or "").strip():
+                self.keys[k] = settings.PROFILE_DEFAULTS[k]      # the bot never presses an empty key
+                refilled.append(_("{action}: '{value}'", action=_(label), value=self.keys[k]))
+        if refilled:
+            info(self, _("These keys were empty and are back to their defaults:\n{items}", items="\n".join(refilled)))
         for k, label in KEYS:
             v = (self.keys[k] or "").strip().lower()
             if (k in REQUIRED or k in ALWAYS_PRESSED or v not in ("", "auto")) and not key_ok(v):

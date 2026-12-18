@@ -1023,6 +1023,18 @@ def _upgrade_xp_cards(p: dict[str, Any]) -> None:
         p["xp_cards"] = [s] if s else []
 
 
+# Keys the bot presses whenever it needs them: an empty one would press nothing (or fail) in the middle of a run.
+ALWAYS_PRESSED_KEYS = ("enter_key", "esc_key", "discard_key", "action_menu_key", "teleport_key")
+
+
+def _upgrade_empty_keys(p: dict[str, Any]) -> None:
+    """A key the bot always presses that was saved or imported empty (or not text) goes back to its default."""
+    for key in ALWAYS_PRESSED_KEYS:
+        v = p.get(key)
+        if not isinstance(v, str) or not v.strip():
+            p[key] = PROFILE_DEFAULTS[key]
+
+
 def _upgrade(p: dict[str, Any]) -> dict[str, Any]:
     """A profile saved by an older version, brought up to date: each step below once, in order."""
     for step in UPGRADES:
@@ -1170,6 +1182,7 @@ UPGRADES: list[Callable[[dict[str, Any]], None]] = [
     _upgrade_once("skip_before_ticked", "skip_before_on_farm", (False, None), True),
     _upgrade_low_hp,
     _fill_empty_numbers,
+    _upgrade_empty_keys,
 ]
 
 
