@@ -19,7 +19,7 @@ import sys
 import time
 import tracemalloc
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import numpy as np
 import numpy.typing as npt
@@ -30,17 +30,12 @@ from unclefarmer import atlas, atlaslib, shortloop, travel
 from unclefarmer.atlaslib import Cell
 from unclefarmer.engine.botparts.walking import WalkingMixin
 
-if TYPE_CHECKING:
-    from cachebox import Cache, LRUCache
-
 MID = 1041            # Giant Rock: 400x400, open field, no gates worth caching around
 CAVE = 1503           # a big, walled cave: what walk_dist's BFS is for
 SMALL = 1047          # a small cave for shortloop's exact search
 LARGE = 1503          # biggest cave shortloop still takes (just under MAX_CELLS)
 
 RESULTS: list[dict[str, Any]] = []
-Key = tuple[str, int, int, int]       # the route cache's key shape, for the cache container benchmarks
-Path = list[tuple[int, int]]
 
 
 def bench(name: str, fn: Callable[[], object], n: int = 25, warmup: int = 3) -> float:
@@ -144,25 +139,6 @@ def memory_bench():
             tracemalloc.stop()
 
 
-def cache_bench():
-    """Do the hand-rolled bounded dicts beat a real LRU container (cachebox)?"""
-    print("\n=== cache containers: dict vs cachebox (ns/op, best of 3) ===")
-    try:
-        from cachebox import Cache, LRUCache
-    except ImportError:
-        print("      cachebox not installed - uv sync installs it (skipped)")
-        return
-
-    n = 300_000
-    keys = [(str(i), i % 97, i % 13, i % 2) for i in range(512)]
-    seq = [keys[i % len(keys)] for i in range(n)]
-    path = [(i, i + 1) for i in range(100)]
-    rnd = random.Random(7)
-    skew = [(str(int(3000 * rnd.random() ** 2.2)), i % 97, i % 13, i % 2) for i in range(3000)]
-    _cache_speeds(keys, seq, path, n, Cache, LRUCache)
-    _cache_hit_rates(keys, skew, path, LRUCache)
-
-
 def _per_op(fn: Callable[[], object], n: int) -> float:
     """ns per operation of fn's n operations, best of 3."""
     best: int | None = None
@@ -173,73 +149,6 @@ def _per_op(fn: Callable[[], object], n: int) -> float:
         best = dt if best is None else min(best, dt)
     assert best is not None
     return best / n
-
-
-def _cache_speeds(keys: list[Key], seq: list[Key], path: Path, n: int,
-                  Cache: type[Cache[Key, Path]], LRUCache: type[LRUCache[Key, Path]]) -> None:
-    """ns per get or set: plain dicts against cachebox's containers."""
-    def per_op(fn: Callable[[], object]) -> float:
-        return _per_op(fn, n)
-
-    def dict_hits():
-        d = {k: path for k in keys}
-        get = d.get
-        for k in seq:
-            get(k)
-
-    def dict_sets():
-        d: dict[Key, Path] = {}
-        for k in seq:
-            d[k] = path
-            if len(d) > len(keys):
-                d.popitem()
-
-    def lru_hits():
-        c = LRUCache(len(keys))
-        for k in keys:
-            c[k] = path
-        get = c.get
-        for k in seq:
-            get(k)
-
-    def lru_sets():
-        c = LRUCache(len(keys))
-        for k in seq:
-            c[k] = path
-
-    def plain_hits():
-        c = Cache(len(keys))
-        for k in keys:
-            c[k] = path
-        get = c.get
-        for k in seq:
-            get(k)
-
-    print("%-30s %7.1f ns" % ("dict, hit", per_op(dict_hits)))
-    print("%-30s %7.1f ns" % ("dict, set + evict oldest", per_op(dict_sets)))
-    print("%-30s %7.1f ns" % ("cachebox Cache, hit", per_op(plain_hits)))
-    print("%-30s %7.1f ns" % ("cachebox LRUCache, hit", per_op(lru_hits)))
-    print("%-30s %7.1f ns" % ("cachebox LRUCache, set (auto-evict)", per_op(lru_sets)))
-
-
-def _cache_hit_rates(keys: list[Key], skew: list[Key], path: Path, LRUCache: type[LRUCache[Key, Path]]) -> None:
-    """How often a skewed trace finds its key: a dict working set against an LRU."""
-    def hit_rate(put: Callable[[Key, Path], object], get: Callable[[Key], Path | None]) -> float:
-        for k in skew[:len(keys) // 2]:
-            put(k, path)
-        miss = 0
-        for k in skew:
-            if get(k) is None:
-                put(k, path)
-                miss += 1
-        return 100.0 * (len(skew) - miss) / len(skew)
-
-    d: dict[Key, Path] = {}
-    print("%-30s %6.1f %%" % ("dict working set, skew trace", hit_rate(
-        lambda k, v: d.__setitem__(k, v), d.get)))
-    c = LRUCache(len(keys))
-    print("%-30s %6.1f %%" % ("cachebox working set, skew trace", hit_rate(
-        c.__setitem__, c.get)))
 
 
 def walk_plan_bench():
@@ -517,7 +426,6 @@ def main() -> None:
     route_cache_workload_bench()
     load_bench()
     link_bench()
-    cache_bench()
     lru_cache_bench()
     memory_bench()
     numba_bench()

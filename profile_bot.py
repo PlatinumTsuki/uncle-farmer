@@ -1,8 +1,8 @@
 """Run Uncle Farmer from source under a profiler that understands threads and wx.
 
-    python profile_bot.py --tool yappi --minutes 5
+    uv run --group profiling python profile_bot.py --tool yappi --minutes 5
     python profile_bot.py --tool tracemalloc --minutes 30
-    python profile_bot.py --tool all --minutes 5        # both
+    uv run --group profiling python profile_bot.py --tool all --minutes 5        # both
 
 Reports go to logs\\profiles\\<time>\\. `--minutes` stops the profiler and writes the report
 while the bot keeps running; without it the report is written when the app closes.
@@ -17,7 +17,7 @@ uses instead:
 
 For a no-restart snapshot on the live process, py-spy still works on all threads:
 
-    py-spy record -p <pid> -d 60 -f speedscope -o %TEMP%\\unclefarmer.json
+    uv run --group profiling py-spy record -p <pid> -d 60 -f speedscope -o %TEMP%\\unclefarmer.json
 
 Micro-benchmarks (perf_counter_ns) live in benchmark.py.
 """
@@ -292,7 +292,7 @@ def main() -> int:
             tools.append(Tracemalloc(out, args.minutes))
     except ImportError as e:
         print("cannot profile with %s: %s" % (args.tool, e))
-        print("install it with: uv sync")
+        print("install it with: uv sync --group profiling")
         return 2
 
     finished = threading.Event()

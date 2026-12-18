@@ -298,7 +298,7 @@ def watch(out: str, hours: float, every: float, rate: int) -> None:
 def start(hours: float, every: float, rate: int) -> None:
     """Start the watcher detached, so it outlives this console."""
     if not os.path.exists(py_spy()):
-        sys.exit("py-spy isn't installed: uv sync installs it")
+        sys.exit("py-spy isn't installed: run uv sync --group profiling")
     running = newest()
     if running and _alive(running):
         sys.exit("a watch is already running: %s" % running)

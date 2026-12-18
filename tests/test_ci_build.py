@@ -398,6 +398,19 @@ def test_uv_lock_keeps_dev_and_build_tools_out_of_runtime_dependencies() -> None
     assert "--hash=sha256:" in text
 
 
+@pytest.mark.skipif(shutil.which("uv") is None, reason="needs uv to inspect the lock")
+def test_uv_profiling_dependencies_are_opt_in() -> None:
+    cmd = ["uv", "export", "--locked", "--no-emit-project", "--no-header", "--format", "requirements-txt"]
+    default = subprocess.check_output(cmd, cwd=ci_build.ROOT, text=True, encoding="utf-8").lower()
+    profiling = subprocess.check_output(
+        [*cmd, "--only-group", "profiling"], cwd=ci_build.ROOT, text=True, encoding="utf-8",
+    ).lower()
+    assert "cachebox==" not in default + profiling
+    for package in ("py-spy==", "yappi=="):
+        assert package not in default
+        assert package in profiling
+
+
 def test_a_dev_build_says_what_has_changed_so_far(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     (tmp_path / "CHANGELOG.md").write_text(
         "# What's new\n\n## Unreleased\n\n- A new thing for the Dev channel.\n\n## 1.2.0\n\n- Older news.\n",
