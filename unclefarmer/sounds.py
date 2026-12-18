@@ -19,6 +19,8 @@ from .link import AgentError, JsonLink
 def _number(digits: str) -> int:
     """A run of digits as a number. A longer run than any sound ID is out of range without being
     converted: Python refuses a very long digit string with a message of its own."""
+    if len(numerals.significant(digits)) > 5:
+        raise ValueError(_("Sound IDs must be between 1 and 99999; ranges must go upwards."))
     number = numerals.to_int(digits)
     if number is None:      # two scripts in one number
         raise ValueError(_("Enter sound IDs, ranges, all, or off."))

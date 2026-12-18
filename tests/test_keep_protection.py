@@ -1,5 +1,5 @@
 """Keep protects: whatever the bag manager shows under Keep is never sold to a collection buyer, with or
-without a choice; only a listed Sell goes. Two supply rows for one item make one top-up. Replace in a list
+without a choice; only a listed Sell goes. Replace in a list
 copy sends an item only here back to Keep."""
 
 from __future__ import annotations
@@ -45,16 +45,6 @@ def test_a_bare_sale_with_nothing_listed_goes_nowhere() -> None:
 def test_the_plan_of_a_bag_trip_never_touches_keep() -> None:
     p: dict[str, Any] = {"bag_rules": {"milkfish": {"action": "keep", "keep": 0}}}
     assert bagrules.plan(p, {"Milkfish": 9, "Lobster": 3}) == []
-
-
-def test_two_rows_for_one_item_top_up_once_and_the_first_rules() -> None:
-    b = TownBot(bag=[{"name": "Large Red Potion", "count": 10}])
-    one = {"item": "Large Red Potion", "min": 30, "stock": 200, "source": "storage", "on": True}
-    two = {"item": "large red potion ", "min": 30, "stock": 50, "source": "tell", "on": True}
-    got = town.needs(as_bot(b), [one, two])
-    assert [(r["source"], w) for r, _h, w in got] == [("storage", 200)]
-    got = town.needs(as_bot(b), [one, two], True)
-    assert len(got) == 1
 
 
 def test_an_off_first_row_does_not_hide_the_second() -> None:

@@ -1139,14 +1139,10 @@ def needs(b: Bot, rules: Sequence[dict[str, Any]] | None, start: bool = False) -
     200 above a min of 30 is no trip."""
     c = counts(b)
     out: list[Need] = []
-    seen: set[str] = set()
     for r in rules or []:
         item = (r.get("item") or "").strip()
         if not item or not r.get("on", True):
             continue
-        if item.lower() in seen:
-            continue           # two rows for one item (a copy, an old file): the first one rules, never a double top-up
-        seen.add(item.lower())
         have = c.get(item.lower(), 0)
         stock = int(r.get("stock") or 0)
         low = int(r.get("min") or 0)

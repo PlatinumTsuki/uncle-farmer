@@ -18,9 +18,18 @@ def _script(ch: str) -> str:
     return unicodedata.name(ch, "").rsplit(" ", 1)[0]
 
 
+def significant(text: str) -> str:
+    """`text` without its leading zeros (of any script)."""
+    start = 0
+    while start < len(text) and unicodedata.decimal(text[start], None) == 0:
+        start += 1
+    return text[start:]
+
+
 def to_int(text: str) -> int | None:
-    """The whole number written in `text` (no sign, no spaces), or None when it isn't one."""
-    if not text or len(text) > LONGEST:
+    """The whole number written in `text` (no sign, no spaces), or None when it isn't one. Leading zeros
+    do not count toward the length limit."""
+    if not text or len(significant(text)) > LONGEST:
         return None
     value = 0
     script = None

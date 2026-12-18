@@ -832,7 +832,7 @@ class Run(threading.Thread):
 
     def _team_at_end(self, script: Runner) -> bool:
         """Does this run end with the Team tab's end gestures? (TEAM_AT_END_TOOLS above.)"""
-        if self.walk:
+        if self.walk or self._checks_only():     # a check changes nothing, so it hands nothing over
             return False
         kind = getattr(self, "kind", "")
         if kind == "tool":
