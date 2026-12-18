@@ -953,12 +953,13 @@ def buyer_rows(b: Bot) -> list[tuple[int, str, int]]:
 
 
 def collection_left(p: dict[str, Any], rows: list[tuple[int, str, int]]) -> list[tuple[str, int]]:
-    """[(item, how many to sell)] of a buyer's rows: everything it lists, but never what the player
-    told the bag manager to keep, and never below the number they keep of an item."""
+    """[(item, how many to sell)] of a buyer's rows: what the bag manager lists to sell, never an item it
+    shows under Keep (a chosen Keep, or no choice at all: that is Keep too), and never below the number
+    the player leaves in the bag."""
     out: list[tuple[str, int]] = []
     for count, item, _price in rows:
         r = bagrules.rule(p, item)
-        if r["chosen"] and r["action"] == "keep":
+        if r["action"] == "keep":
             continue
         n = count - (r["keep"] if r["chosen"] else 0)
         if n > 0:
@@ -1138,10 +1139,14 @@ def needs(b: Bot, rules: Sequence[dict[str, Any]] | None, start: bool = False) -
     200 above a min of 30 is no trip."""
     c = counts(b)
     out: list[Need] = []
+    seen: set[str] = set()
     for r in rules or []:
         item = (r.get("item") or "").strip()
         if not item or not r.get("on", True):
             continue
+        if item.lower() in seen:
+            continue           # two rows for one item (a copy, an old file): the first one rules, never a double top-up
+        seen.add(item.lower())
         have = c.get(item.lower(), 0)
         stock = int(r.get("stock") or 0)
         low = int(r.get("min") or 0)
