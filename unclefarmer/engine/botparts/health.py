@@ -198,11 +198,16 @@ class HealthMixin(Parts):
         return best.title()          # (the bag panel matches names in any case)
 
     def potion_stock(self, kind: str) -> int | None:
-        """How many potions of that kind ("hp", "mp") the bag holds, any size, from the last slot
+        """How many potions of that kind ("hp", "mp") the bag holds (just the potion the player named, when one is named), from the last slot
         reading (at most a minute old); None before the first reading."""
         cache = getattr(self, "potion_slots", None)
         if not cache:
             return None
+        want = str(self.p.get(kind + "_potion") or "auto").strip().lower()
+        if want != "auto":
+            # a potion the player named: running out of THAT one is running out (the stop, or the restock trip,
+            # follows), however many others of the kind the bag still holds
+            return cache[3].get(want, 0)
         return sum(n for name, n in cache[3].items() if potion_kind(name) == kind)
 
     def watch_potions(self, now: float) -> None:

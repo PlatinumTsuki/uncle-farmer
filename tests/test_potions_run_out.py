@@ -297,6 +297,38 @@ def test_what_if_the_chosen_potion_comes_back_and_runs_out_again(sim_env: SimEnv
     assert said(lines, "Large Red Potion is used up") == 2                 # said again after it came back
 
 
+def named_red_gone(sim_env: SimEnv, rules: list[dict[str, Any]]) -> tuple[Bot, simgame.SimGame]:
+    """A farm whose player named the Large Red Potion: it ran out, but the bag still holds Medium ones."""
+    game = sim_env(monsters=0)
+    w = game.world
+    w.bag = {LARGE: 5, MEDIUM: 9, BLUE: 100, "Arnebia": 5000}
+    bot, _lines = real_bot(game, restock=rules, hp_potion=LARGE)
+    farming(bot)
+    watch_twice(bot, game)
+    w.bag[LARGE] = 0
+    bot.potion_slots = None
+    return bot, game
+
+
+def test_what_if_the_named_potion_is_gone_but_others_of_the_kind_remain_it_stops(sim_env: SimEnv) -> None:
+    bot, game = named_red_gone(sim_env, [])
+    assert stops(bot, game)
+
+
+def test_what_if_the_named_potion_is_gone_a_restock_that_can_bring_it_does_not_stop(sim_env: SimEnv) -> None:
+    bot, game = named_red_gone(sim_env, BUY)
+    assert not stops(bot, game)
+
+
+def test_what_if_the_named_potion_is_in_the_bag_in_another_case_it_is_counted(sim_env: SimEnv) -> None:
+    game = sim_env(monsters=0)
+    game.world.bag = {LARGE: 4, MEDIUM: 9, BLUE: 100}
+    bot, _lines = real_bot(game, hp_potion=LARGE.upper())
+    farming(bot)
+    watch_twice(bot, game)
+    assert bot.potion_stock("hp") == 4
+
+
 def test_what_if_no_red_potion_at_all_is_left(sim_env: SimEnv) -> None:
     bot, game = out_of_red(sim_env, [])
     bot.p["hp_potion"] = LARGE
