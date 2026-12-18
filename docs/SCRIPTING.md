@@ -1006,7 +1006,9 @@ search stops as soon as all 10 of each seller are found.
 Buys 20 Lesser Blood from the cheapest lots at 10 gold coins a unit or less. Nothing asks before
 buying, so `item=` must be the item's whole name ("Small Red Potion" never buys a "Pet Small Red
 Potion"; for equipment, `item="Name (quality)"` takes that quality only), and `count=` and `max=`
-must both be written, `check` included. `cap=` stops before
+must both be written, `check` included. To buy at any price, write `max=0` yourself; leaving `max=`
+out is refused. To accept lots whose name only holds your words, add the word `partial`
+(`market buy item="Potion" count=5 max=20 partial`). `cap=` stops before
 more than that many gold coins are spent in all. `check` finds the lots and says what it would
 buy, without buying. A lot still in its first hour on display is never bought.
 
@@ -1100,7 +1102,7 @@ Here are the available commands:
 
 The `key` command normally presses a key once. You can also give it a duration in milliseconds to hold the key for that long.
 
-The `hold` command uses seconds instead, from 0 to 3600, and holds one key (not a combination such as `lctrl+a`). `key`, `hold` and `wait` don't take negative numbers.
+The `hold` command uses seconds instead, from 0 to 86400, and holds one key (not a combination such as `lctrl+a`). `key`, `hold` and `wait` don't take negative numbers.
 
 The `wait` command pauses the script for the number of seconds you specify. It doesn't perform any action during that time.
 

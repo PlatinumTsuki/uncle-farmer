@@ -200,7 +200,7 @@ _CMP: dict[type[ast.cmpop], Callable[[Any, Any], Any]] = {ast.Lt: operator.lt, a
         ast.Eq: operator.eq, ast.NotEq: operator.ne}
 FUNCTIONS = ("bag", "random", "min", "max", "abs", "round", "int", "near")
 RESERVED = ("true", "false", "True", "False")      # read as what they are, never as a `set` value (a function's name can hold one: bag, round...)
-HOLD_MOST = 3600.0           # hold's seconds: an hour at most, not "until Stop" by a typo
+HOLD_MOST = 86400.0          # hold's seconds: a day at most (as wait_until), not "until Stop" by a typo
 
 # Scripts are player-written files: bound what one can make the app allocate. These are far above
 # any real script (a few dozen lines, a handful of nested blocks, short expressions) and keep a
@@ -949,7 +949,7 @@ def _prep_sell_collection(node: Node, rest: str, n: int):
 MARKET_HOW = N_("write it as: market scan [sellers] | market search [item=\"<name>\"] [cheapest] [max=<price>] "
                   "[category=<name>] [pages=<n>] | market search mylist [pages=<n>] | "
                   "market seller <id>[,<id>] | "
-                  "market buy [check] [item=\"<name>\" count=<n> max=<price> [cap=<gold>]]")
+                  "market buy [check] [item=\"<name>\" count=<n> max=<price> [partial] [cap=<gold>]]")
 
 
 def _prep_market(node: Node, rest: str, n: int):
@@ -975,7 +975,7 @@ def _prep_market(node: Node, rest: str, n: int):
             o.setdefault("sellers", []).extend(ids)
         elif not _eq and key == "mylist" and what == "search":
             o["mylist"] = True
-        elif not _eq and key in ("sellers", "check", "cheapest"):
+        elif not _eq and (key in ("sellers", "check", "cheapest") or (key == "partial" and what == "buy")):
             o[key] = True
             if key == "cheapest":
                 o["kind"] = "cheapest"
@@ -1008,8 +1008,8 @@ def _check_market_buy(o: Mapping[str, Any], n: int) -> None:
         raise ScriptError(n, _(MARKET_HOW))
     if not o.get("count"):
         raise ScriptError(n, _("how many? write count=<n>"))
-    if not o.get("max_price"):
-        raise ScriptError(n, _("at what price at most? write max=<gold coins a unit>"))
+    if "max_price" not in o:
+        raise ScriptError(n, _("at what price at most? write max=<gold coins a unit>, or max=0 for no limit"))
 
 
 def _prep_transfer(node: Node, rest: str, n: int):
