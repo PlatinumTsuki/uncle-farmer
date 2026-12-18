@@ -104,3 +104,19 @@ def test_nothing_is_asked_when_nothing_is_bought_or_nothing_needs_a_material(
         finally:
             d.Destroy()
     assert shown == []
+
+
+def test_a_material_the_bag_already_holds_enough_of_is_left_out_of_the_question(
+        frame: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    shown = _asked(monkeypatch, wx.NO)
+    d = _dialog(frame, tmp_path)
+    try:
+        d.bag = {"Lesser Blood": 10 ** 6}         # type: ignore[attr-defined]  (the last scan: more than any plan needs)
+        _start(d)
+        assert len(shown) == 1 and "Lesser Pelt" in shown[0] and "Lesser Blood" not in shown[0]
+        d.bag = {"Lesser Blood": 10 ** 6, "Lesser Pelt": 10 ** 6}
+        shown.clear()
+        _start(d)
+        assert shown == [] and d.codes            # nothing to buy: nothing to ask
+    finally:
+        d.Destroy()

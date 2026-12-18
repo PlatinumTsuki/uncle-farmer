@@ -711,6 +711,7 @@ class _Run:
     fused: int = 0
     put: int = 0
     told_cap: bool = False
+    told_blind: set[str] = field(default_factory=lambda: set[str]())   # recipes said to be made from the bag alone
     market_unsure: bool = False           # a purchase's outcome was unknown: no more buying this run
 
 
@@ -730,6 +731,11 @@ def _make_round(b: Bot, cfg: Mapping[str, Any], st: _Run, p: Plan) -> int:
     # no price page read for a recipe: only what the materials already in the bag make, nothing bought
     blind = {n: k for n, k in cap.items() if n not in st.fees}
     cap = {n: k for n, k in cap.items() if n in st.fees}
+    for n in blind:
+        if n not in st.told_blind:
+            st.told_blind.add(n)
+            b.log(_("{potion}: its price page couldn't be read, so only what the bag holds is used and nothing is "
+                    "bought", potion=n), speak=True)
     cap.update(_shorten(blind, st.book, town.counts(b)))
     fit = room_batches(b, cap, st.book)
     if sum(cap.values()) and not fit:
