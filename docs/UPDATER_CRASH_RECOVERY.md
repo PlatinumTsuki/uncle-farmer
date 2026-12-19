@@ -80,8 +80,17 @@ cleanup. The replaceable application executable is installed immediately before
 New installations need a build containing both executables. An older updater
 cannot retroactively gain crash protection during the initial migration to this
 packaging. Bootstrap protocol changes need a deliberate compatible migration
-(a new `BOOTSTRAP_MARKER`); ordinary updates do not replace a current bootstrap or
-the rescue runtime in place.
+(a new `BOOTSTRAP_MARKER`); ordinary updates do not replace the rescue runtime in
+place.
+
+`bootstrap.exe` also carries a revision (`BOOTSTRAP_REVISION`, the same number in
+`bootstrap.c`). Raise it with every change of the program that players must get. A
+committed update, and only a committed one, puts the release's bootstrap in place
+of a missing one or of an older revision, never of the same or a newer one. The
+installed one may be running, since it runs the copier: it cannot be overwritten
+but it can be renamed, so it is moved into `.recovery` and the new file takes its
+name. A failed exchange puts the previous file back and leaves the update
+committed. The replaced copy is removed once it is no longer running.
 
 The one migration that does happen: a copy from before `bootstrap.exe` (1.1.0
 and older) has no bootstrap. Its old updater starts the new release's

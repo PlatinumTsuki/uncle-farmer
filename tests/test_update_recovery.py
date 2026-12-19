@@ -524,6 +524,7 @@ def test_the_bootstrap_imports_no_application_runtime(native_programs: tuple[Pat
     bootstrap, _ = native_programs
     data = bootstrap.read_bytes()
     assert updater.BOOTSTRAP_MARKER in data and len(data) < updater.BOOTSTRAP_MOST
+    assert updater.bootstrap_revision(str(bootstrap)) == updater.BOOTSTRAP_REVISION
     for dll in (b"python3", b"wxbase", b"wxmsw"):
         assert dll not in data.lower()
 
@@ -675,6 +676,76 @@ def test_killing_the_bootstrap_takes_the_paused_copier_with_it(
         time.sleep(.05)
     assert not updater._alive(copier_pid)  # pyright: ignore[reportPrivateUsage]
     assert started(tmp_path / "payload-started", 0.5) is None
+
+
+def waiting_bootstrap(native_programs: tuple[Path, Path], app: Path,
+                      program: bytes | None = None) -> tuple["subprocess.Popen[bytes]", Path]:
+    """bootstrap.exe (or program, under its name) really running: it waits for its copier, which
+    waits for a copier-go file."""
+    bootstrap = installed(native_programs, app)
+    if program is not None:
+        bootstrap.write_bytes(program)
+    copier = staged_copier(native_programs, app)
+    process = subprocess.Popen([str(bootstrap), "--update", str(copier), "4242", "0.5.0", "ab" * 16],
+                               cwd=app, env=dict(os.environ, UF_TEST_COPIER_WAIT="1"))
+    assert started(copier.parent / "copier-args.txt") is not None
+    return process, copier.parent / "copier-go"
+
+
+def test_windows_renames_a_running_bootstrap_but_does_not_overwrite_it(
+        native_programs: tuple[Path, Path], tmp_path: Path) -> None:
+    """What the exchange of bootstrap.exe stands on (updater._install_bootstrap): bootstrap.exe runs the
+    very copier that replaces it."""
+    process, go = waiting_bootstrap(native_programs, tmp_path)
+    with process:
+        try:
+            bootstrap = tmp_path / updater.BOOTSTRAP
+            (tmp_path / "new.exe").write_bytes(b"new bootstrap")
+            with pytest.raises(PermissionError):
+                os.replace(tmp_path / "new.exe", bootstrap)
+            os.replace(bootstrap, tmp_path / "old.tmp")
+            os.replace(tmp_path / "new.exe", bootstrap)
+            assert bootstrap.read_bytes() == b"new bootstrap" and process.poll() is None
+            with pytest.raises(PermissionError):
+                os.remove(tmp_path / "old.tmp")        # still running: it goes with a later sweep
+            go.write_bytes(b"")
+            # the renamed bootstrap goes on: its copier ends, it starts the updated app
+            assert process.wait(timeout=15) == 0
+            assert started(tmp_path / "payload-started") == ""
+            os.remove(tmp_path / "old.tmp")
+        finally:
+            go.write_bytes(b"")
+            process.kill()
+
+
+def test_a_running_bootstrap_of_an_older_revision_is_replaced(
+        native_programs: tuple[Path, Path], tmp_path: Path) -> None:
+    """The real exchange: a real bootstrap.exe without a revision (as those published before it),
+    running, is replaced by the built one; it goes on, and a later sweep removes its file."""
+    built = native_programs[0].read_bytes()
+    mark = updater.BOOTSTRAP_REVISION_MARKER
+    older = built.replace(mark, b"X" * len(mark))
+    process, go = waiting_bootstrap(native_programs, tmp_path, older)
+    with process:
+        try:
+            bootstrap = tmp_path / updater.BOOTSTRAP
+            assert updater.bootstrap_revision(str(bootstrap)) == 2
+            (tmp_path / recovery.HERE).mkdir(exist_ok=True)
+            lines: list[str] = []
+            updater._install_bootstrap(str(tmp_path), str(native_programs[0].parent),  # pyright: ignore[reportPrivateUsage]
+                                       lines.append)
+            assert lines == ["installed bootstrap.exe"]
+            assert bootstrap.read_bytes() == built and process.poll() is None
+            (old,) = (tmp_path / recovery.HERE).glob("bootstrap-old-*.tmp")
+            assert old.read_bytes() == older
+            go.write_bytes(b"")
+            assert process.wait(timeout=15) == 0
+            assert started(tmp_path / "payload-started") == ""
+            updater._sweep_bootstrap_leftovers(str(tmp_path))  # pyright: ignore[reportPrivateUsage]
+            assert not list((tmp_path / recovery.HERE).glob("bootstrap-*.tmp"))
+        finally:
+            go.write_bytes(b"")
+            process.kill()
 
 
 def test_the_app_hands_an_unfinished_update_to_the_bootstrap(

@@ -105,9 +105,15 @@ CHANNELS = ("master", "dev")
 DEFAULT_CHANNEL = "master"
 EXE = recovery.PAYLOAD             # UncleFarmer.exe: the application, which an update replaces
 BOOTSTRAP = recovery.BOOTSTRAP     # bootstrap.exe: runs the update and starts the app again
-# In bootstrap.exe (native/bootstrap.c): its protocol version. A missing bootstrap, or one without
-# this marker, is put in place after a committed update; a current one is never replaced.
+# In bootstrap.exe (native/bootstrap.c): its protocol version. A bootstrap without this marker is
+# taken for a missing one.
 BOOTSTRAP_MARKER = b"UNCLEFARMER-BOOTSTRAP-2"
+# Also in it: its revision, of the same protocol. A committed update puts the release's bootstrap.exe
+# in place of a missing one or of an older revision (_install_bootstrap), never of the same or a newer.
+BOOTSTRAP_REVISION = 3
+BOOTSTRAP_REVISION_MARKER = b"UNCLEFARMER-BOOTSTRAP-REV-"
+# in .recovery: the staged copy of an exchange, and the replaced bootstrap.exe
+BOOTSTRAP_LEFTOVER = re.compile(r"bootstrap-(?:old-)?[0-9a-f]{16}\.tmp")
 BOOTSTRAP_SECONDS = 60.0
 BOOTSTRAP_MOST = 4 * 1024 * 1024   # a larger file is the application, never the bootstrap
 # For a while (dev builds of 2026-11-14 on) the native front door was UncleFarmer.exe and the app
@@ -978,6 +984,7 @@ def _ensure_recovery_runtime_locked(app: str, source: str, renew: bool = True) -
     root = os.path.join(app, recovery.HERE)
     recovery.safe(root, app)
     os.makedirs(root, exist_ok=True)
+    _sweep_bootstrap_leftovers(app)
     runtime = os.path.join(root, "runtime")
     manifest = os.path.join(root, "runtime-manifest.json")
     recovery.safe(runtime, app)
@@ -1779,14 +1786,19 @@ def _apply_locked(app: str, src: str, log: Callable[[str], None], *, deadline: f
                 log("temporary update files retained at %s: %s" % (work, error))
 
 
-def _has_marker(path: str, marker: bytes) -> bool:
+def _small_program(path: str) -> bytes:
+    """The file's bytes, or none when it is missing, unreadable or too large to be a bootstrap."""
     try:
         if os.path.getsize(path) > BOOTSTRAP_MOST:
-            return False
+            return b""
         with open(path, "rb") as f:
-            return marker in f.read()
+            return f.read()
     except OSError:
-        return False
+        return b""
+
+
+def _has_marker(path: str, marker: bytes) -> bool:
+    return marker in _small_program(path)
 
 
 def is_bootstrap(path: str) -> bool:
@@ -1794,39 +1806,102 @@ def is_bootstrap(path: str) -> bool:
     return _has_marker(path, BOOTSTRAP_MARKER)
 
 
-def _install_bootstrap(app: str, src: str, log: Callable[[str], None]) -> None:
-    """Put the release's bootstrap.exe in place when the copy has none, or an older one.
+def bootstrap_revision(path: str) -> int:
+    """0: not a bootstrap.exe of this protocol; 2: one from before revisions; else its revision."""
+    data = _small_program(path)
+    if BOOTSTRAP_MARKER not in data:
+        return 0
+    found = re.search(re.escape(BOOTSTRAP_REVISION_MARKER) + rb"(\d+)", data)
+    return int(found.group(1)) if found else 2
 
-    The transaction never touches bootstrap.exe (it is protected: a running bootstrap is never
-    replaced), so a copy from before it, or from before this protocol, gets it here, once, after
-    the commit. A failure costs only the automatic restart through it: the update is installed,
-    and the copier then starts UncleFarmer.exe directly."""
+
+def _install_bootstrap(app: str, src: str, log: Callable[[str], None]) -> None:
+    """Put the release's bootstrap.exe in place when the copy has none, or an older revision.
+
+    The transaction never touches bootstrap.exe (it is protected), so it is done here, after the
+    commit, under the recovery lock. The installed one may be running (it runs this very copier):
+    Windows refuses to overwrite a running program but lets it be renamed, so the old one is moved
+    into .recovery and the new one takes its name. The running one goes on as before; the new one
+    serves from the next start. A failure never fails the update: the previous file stays, and the
+    next update tries again."""
+    _sweep_bootstrap_leftovers(app)
     installed, shipped = os.path.join(app, BOOTSTRAP), os.path.join(src, BOOTSTRAP)
-    if is_bootstrap(installed) or not is_bootstrap(shipped):
+    if not is_bootstrap(shipped) or bootstrap_revision(installed) >= bootstrap_revision(shipped):
         return
     try:
         _safe_entry(installed, app)
-        staged = os.path.join(app, recovery.HERE, "bootstrap-%s.tmp" % secrets.token_hex(8))
+        mark = secrets.token_hex(8)
+        staged = os.path.join(app, recovery.HERE, "bootstrap-%s.tmp" % mark)
+        old = os.path.join(app, recovery.HERE, "bootstrap-old-%s.tmp" % mark)
         recovery.safe(staged, app)
-        shutil.copyfile(shipped, staged)
-        recovery.flush(staged)
-        deadline = time.monotonic() + BOOTSTRAP_SECONDS
+        recovery.safe(old, app)
         try:
-            while True:
-                try:
-                    os.replace(staged, installed)       # one same-volume rename
-                    break
-                except PermissionError:
-                    if time.monotonic() >= deadline:
-                        raise
-                    time.sleep(0.2)
+            shutil.copyfile(shipped, staged)
+            recovery.flush(staged)
+            _exchange_bootstrap(installed, staged, old, log)
         finally:
-            if os.path.exists(staged):
-                os.remove(staged)
+            _discard(staged)
+        _discard(old)       # refused while it is still running: a later sweep removes it
         recovery.flush(installed)
         log("installed %s" % BOOTSTRAP)
     except Exception as error:
-        log("could not install %s (the app restarts without it): %s: %s" % (BOOTSTRAP, type(error).__name__, error))
+        log("could not install %s: %s: %s" % (BOOTSTRAP, type(error).__name__, error))
+
+
+def _exchange_bootstrap(installed: str, staged: str, old: str, log: Callable[[str], None]) -> None:
+    """staged takes installed's name, and installed (if there is one) is kept as old. When the second
+    rename fails, the first is undone."""
+    deadline = time.monotonic() + BOOTSTRAP_SECONDS
+    replaced = os.path.lexists(installed)
+    if replaced:
+        _replace_when_free(installed, old, deadline)
+    try:
+        _replace_when_free(staged, installed, deadline)
+    except OSError:
+        if replaced:
+            try:
+                _replace_when_free(old, installed, time.monotonic() + BOOTSTRAP_SECONDS)
+            except OSError as error:
+                log("could not put the previous %s back: %s" % (BOOTSTRAP, error))
+        raise
+
+
+def _replace_when_free(source: str, target: str, deadline: float) -> None:
+    """One same-volume rename, tried again while another program (an antivirus) holds a file."""
+    while True:
+        try:
+            os.replace(source, target)
+            return
+        except PermissionError:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(0.2)
+
+
+def _discard(path: str) -> None:
+    try:
+        os.remove(path)
+    except OSError:
+        pass
+
+
+def _sweep_bootstrap_leftovers(app: str) -> None:
+    """Remove what an exchange of bootstrap.exe left in .recovery: a staged copy (a killed install),
+    or the replaced one, which Windows keeps while it runs. Called under the recovery lock; never an
+    error of its own."""
+    root = os.path.join(app, recovery.HERE)
+    try:
+        names = os.listdir(root)
+    except OSError:
+        return
+    for name in names:
+        if BOOTSTRAP_LEFTOVER.fullmatch(name):
+            path = os.path.join(root, name)
+            try:
+                recovery.safe(path, app)
+            except (OSError, recovery.RecoveryError):
+                continue
+            _discard(path)
 
 
 def _copier_app(src: str) -> str | None:

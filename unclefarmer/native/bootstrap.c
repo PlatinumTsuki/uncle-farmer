@@ -13,7 +13,8 @@
  *       withheld the restart (the old app still runs, or a rollback was incomplete).
  *
  * Ordinary updates never replace this file: updater.BOOTSTRAP is protected, and only a missing or
- * older bootstrap is put in place after a committed update. */
+ * older bootstrap is put in place after a committed update. The copier does that by renaming this
+ * file while it may still be running, so nothing here may depend on its own name after it started. */
 #ifndef UNICODE
 #define UNICODE
 #endif
@@ -30,8 +31,13 @@
 #define CAP 32768
 #define APP L"UncleFarmer.exe"
 #define WAIT_MS 120000
-/* updater.BOOTSTRAP_MARKER: how an update tells this bootstrap from an older or missing one. */
+#define RESTART_WITHHELD 3      /* updater.RESTART_WITHHELD: the copier's "do not start the app" */
+/* updater.BOOTSTRAP_MARKER, the protocol (the arguments and exit codes above): without it, the
+ * application takes this file for a missing bootstrap. A change of protocol needs a new one. */
 __attribute__((used)) static const char bootstrap_marker[] = "UNCLEFARMER-BOOTSTRAP-2";
+/* updater.BOOTSTRAP_REVISION: raised with every change of this program that players must get; an
+ * update puts a newer revision in place of an older one. */
+__attribute__((used)) static const char bootstrap_revision[] = "UNCLEFARMER-BOOTSTRAP-REV-3";
 static wchar_t root[CAP], path[CAP], command[CAP * 2];
 
 static int safe_path(const wchar_t *value) {
