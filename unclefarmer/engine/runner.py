@@ -155,6 +155,9 @@ class Run(threading.Thread):
                 self._lost_while_guarding(e)
                 return
             except Exception as e:    # stuck again, or the same bug once more
+                if self._handed_over(e):
+                    finish = False        # stuck in a danger zone: guard where it is, nothing walks it
+                    continue
                 carry_on(e, "finishing safely")
                 if self.stop_event.is_set():
                     return
@@ -164,9 +167,29 @@ class Run(threading.Thread):
                 except (GameLost, WrongCharacter) as e2:
                     self._lost_while_guarding(e2)
                 except Exception as e2:
-                    carry_on(e2, "staying on guard")
-                    self.log(_("couldn't stay on guard either: {err}", err=e2))
+                    if not self._handed_over(e2):
+                        carry_on(e2, "staying on guard")
+                        self.log(_("couldn't stay on guard either: {err}", err=e2))
                 return
+
+    def _handed_over(self, e: Exception) -> bool:
+        """The stop of a character that couldn't get out of a danger zone, kept as the run's end."""
+        if not isinstance(e, Stopped) or not getattr(e, "stuck_in_zone", False):
+            return False
+        self._stuck_after(e)
+        return True
+
+    def _left_in_zone(self, bot: Bot) -> None:
+        """Once guarded, a character still in a danger zone walks out of it, or is the player's: the
+        run isn't one that ended by itself, so nothing is closed and no chain goes on."""
+        if self.stop_event.is_set() or self.game_lost or self.other_character or self.end_kind == "stuck":
+            return
+        try:
+            hazards.require_out(bot)
+        except Stopped as e:
+            self._handed_over(e)
+        except (Respawned, AgentError, OSError):
+            pass
 
     def _lost_while_guarding(self, e: Stopped) -> None:
         """The game went, or another character came in, while the run ended: noted as if the run
@@ -808,13 +831,14 @@ class Run(threading.Thread):
             if not broken:
                 self.guard(bot, finish=not getattr(e, "stay", False))
                 hazards.stopped(bot)          # (a Stop pressed while guarding in a zone)
+                self._left_in_zone(bot)
                 # called away by a player (come, follow, home): not the end of farming, so no
                 # closing the game or the PC; nor a game lost (or another character) meanwhile
                 self.ended_by_itself = (not self.stop_event.is_set() and not getattr(e, "stay", False)
                                         and not getattr(e, "asked", False)
                                         and not self.game_lost and not self.other_character
-                                        and not getattr(bot, "held_inside", False))
-        return reason
+                                        and not getattr(bot, "held_inside", False) and self.end_kind != "stuck")
+        return self.why if self.end_kind == "stuck" and self.why else reason
 
     def _server_was_dead(self, bot: Bot, e: Stopped) -> bool:
         """Did the run stop because the server is dead (no NPC answers, no door opens)? It gives up on
@@ -1069,8 +1093,8 @@ class Run(threading.Thread):
         """The run's end got off the beast (and put the pet away when asked) before the list, and
         the list's trips get back on to travel: off again once it is over, so the run still ends
         on foot (seen: both characters left riding in town after a shard sale). Not after Stop."""
-        if self.stop_event.is_set():
-            return
+        if self.stop_event.is_set() or self.end_kind == "stuck":
+            return                  # (a character stuck in a danger zone keeps its beast on)
         from . import beasts, pets
         try:
             beasts.off(bot)

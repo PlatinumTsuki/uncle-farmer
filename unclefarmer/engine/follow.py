@@ -548,7 +548,8 @@ def _wait_for_leader(bot: Bot, name: str, why: str) -> None:
             bot.fight_back()
         if bot.map_id() != start_map:
             return
-        them = find_player(bot.snap(), name)
+        snap = bot.snap()
+        them = find_player(snap, name)
         if them is not None and (was is None or _dist(them, was) > GAP):
             return
         tp["not_leader"].discard(name.strip().lower())      # Shift+P goes to whoever leads: try it anyway
@@ -556,7 +557,8 @@ def _wait_for_leader(bot: Bot, name: str, why: str) -> None:
             if not blind_off and teleport(bot, name):
                 return
             if hazards.inside(bot):
-                blind_off = True        # it landed us in a danger zone: not again while we wait
+                # (this Shift+P landed us in a danger zone: not again while we wait)
+                blind_off = blind_off or _dist(bot.me(), snap["self"]) > 5
                 hazards.require_out(bot)
         if bot.map_id() != start_map:
             return                      # it took us to the leader, who isn't our player: follow on from there
@@ -649,8 +651,9 @@ def _after_them(bot: Bot, name: str, here: int, me: dict[str, Any], seen: tuple[
         bot.log(_("{name} took the exit to {map} - following", name=name, map=atlas.label(e["dest"])))
         bot.cross_exit({"map": here, "stand": e["stand"], "rect": e["rect"], "dest": e["dest"]})
         return "exit"
-    spot = hazards.safe_spot(bot, seen[1], seen[2], here)    # (in a zone: as near as its edge)
-    if math.hypot(me["x"] - spot[0], me["y"] - spot[1]) > NEAR:
-        _walk_up(bot, name, (int(seen[1]), int(seen[2])))
+    cell = (int(seen[1]), int(seen[2]))
+    spot = hazards.safe_spot(bot, cell[0], cell[1], here)    # (the very spot _walk_up walks to: in a zone,
+    if math.hypot(me["x"] - spot[0], me["y"] - spot[1]) > NEAR:        # as near as its edge)
+        _walk_up(bot, name, cell)
         return "walked"
     return None

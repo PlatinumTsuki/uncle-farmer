@@ -544,7 +544,7 @@ class WalkingMixin(Parts):
         mount is taken again first, once a fight is behind us (mounting can take a moment). Standing
         in a danger zone (a fight's pull, a pause, a respawn), it walks out of it first."""
         if hazards.inside(as_bot(self)):
-            hazards.leave(as_bot(self))      # (engine/hazards; the hearthstone may change the map)
+            hazards.require_out(as_bot(self))    # (engine/hazards; no walk goes on from a zone we can't leave)
         if self.map_id() != mid:
             return True
         if getattr(self, "traveling", False) and not self.in_fight:

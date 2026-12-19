@@ -105,8 +105,8 @@ class FightingMixin(Parts):
     # gives the next monster that id. tests/test_fight_memory.py fails on an id-keyed note that is
     # in neither list nor in KEPT_NOTES.
     MAP_NOTES = ("skip", "mob_names", "counted", "walk_steps", "unselectable", "walk_failed", "hp_log",
-                 "_attackers", "pet_suspects")
-    DEATH_NOTES = ("skip", "unselectable", "walk_failed")
+                 "_attackers", "pet_suspects", "zone_held")
+    DEATH_NOTES = ("skip", "unselectable", "walk_failed", "zone_held")
     KEPT_NOTES = {"phrases": "quick-phrase slots", "pets_refused": "our pets' ids", "beasts_refused": "our beasts' ids",
                   "beast_refusals": "our beasts' ids", "pet_described": "our pets' ids", "pet_mp_peak": "our pets' ids"}
     FOLLOW_LEASH = 12.0   # a melee character's follow attack chases a monster this far (straight line)
@@ -191,7 +191,9 @@ class FightingMixin(Parts):
                 calm = self.clock.time()
                 continue
             if hazards.stuck(as_bot(self), snap):
-                calm = self.clock.time()     # in a zone we couldn't leave: stay on guard (potions, a respawn)
+                calm = self.clock.time()     # in a zone we couldn't leave: potions and heals, nothing walks it
+                self.sleep(0.5)
+                continue
             hitting = self.attackers()
             close = [e for e in self.targets(snap) if e["id"] in hitting]
             if close:
@@ -647,7 +649,7 @@ class FightingMixin(Parts):
         held = [e for e in monsters if e["id"] in unselectable]
         notes = picking.Notes(
             now=now, hitting=frozenset(hitting), tagged=frozenset(self.kill_tracker.hit),
-            skip=self.skip, kinds=self.skip_names, walk_failed=getattr(self, "walk_failed", {}),
+            skip=self.skip, kinds=self.skip_names, walk_failed=self._walk_failed_and_held(snap, monsters, rng, now),
             # (untrackable drops the note of one that has moved off the spot it was refused on)
             refused_again=frozenset(e["id"] for e in held if e["id"] in hitting and self._refused_again(e, now)),
             untrackable=frozenset(e["id"] for e in held if self.untrackable(e, now)),
@@ -685,6 +687,28 @@ class FightingMixin(Parts):
         if len(self.mob_names) > 2000:
             self.mob_names = {e["id"]: e["name"] for e in got.targets}
         return got.targets
+
+    def _walk_failed_and_held(self, snap: dict[str, Any], monsters: Sequence[dict[str, Any]], rng: float,
+                              now: float) -> dict[int, float]:
+        """walk_failed, with the monsters held behind a danger zone: each only while it still is past
+        our reach across one (in reach, or the way open again, the hold is dropped)."""
+        failed: dict[int, float] = getattr(self, "walk_failed", {})
+        held: dict[int, float] = self.__dict__.get("zone_held", {})
+        if not held:
+            return failed
+        out = dict(failed)
+        me: dict[str, Any] = snap["self"]
+        for e in monsters:
+            until = held.get(e["id"])
+            if until is None or not isinstance(e.get("x"), (int, float)) or not isinstance(e.get("y"), (int, float)):
+                continue
+            if (until > now and math.hypot(e["x"] - me["x"], e["y"] - me["y"]) > rng + 0.5
+                    and hazards.blocks_walk(as_bot(self), snap, e)):
+                out[e["id"]] = max(until, out.get(e["id"], 0.0))
+            else:
+                del held[e["id"]]
+                self.skip.pop(e["id"], None)
+        return out
 
     def explain_left_out(self, map_id: int | None = None) -> None:
         """The farm loop found nothing to fight: when monsters were in sight, say how many were left
@@ -960,7 +984,7 @@ class FightingMixin(Parts):
         if d <= rng + combat.LEAP_PAST_REACH:
             return False
         return (sb.leap_for(d, self.clock.time()) is not None and self.clear_shot(me, m)
-                and not hazards.lands_by_zone(as_bot(self), m))
+                and not hazards.lands_by_zone(as_bot(self), m) and not hazards.crosses_zone(as_bot(self), me, m))
 
     def _leap_in(self, mob: dict[str, Any], rng: float) -> dict[str, Any]:
         """The monster, selected, is past our reach but inside a ready leap's: jump to it instead of
@@ -1474,7 +1498,7 @@ class FightingMixin(Parts):
         True when the fight ends here."""
         # The follow attack walks us the last stretch (up to its leash); standing still, a monster
         # past our own reach is the farm loop's to walk up again, not something to keep pressing at.
-        if f.follow and f.dist > f.rng + 0.5 and hazards.blocks_walk(as_bot(self), f.snap, f.m):
+        if self.keys_walk() and f.dist > f.rng + 0.5 and hazards.blocks_walk(as_bot(self), f.snap, f.m):
             self._hold_behind_zone(f.mid)      # out of reach behind a danger zone: never walked into
             return True
         if f.dist <= f.rng + (3.0 if f.follow else 0.5):
@@ -1583,7 +1607,7 @@ class FightingMixin(Parts):
         f.press_block = None
         unpenalized = sb is not None and getattr(sb, "available_to_channel_without_penalty", False)
         # near a danger zone a follow attack stands still (the client would walk us to the monster)
-        stand = (f.follow and not extended
+        stand = (self.keys_walk() and not extended
                  and hazards.stand_still_to_hit(as_bot(self), f.snap, f.m, f.dist <= f.rng + 0.5))
         walking_in = f.follow and not stand and f.dist > f.rng + 0.5 and not extended
         follow_key = sb.follow_key() if sb is not None and walking_in else None
@@ -1618,10 +1642,11 @@ class FightingMixin(Parts):
             # An older agent or Smart skills off: use the profile's keys within its range.
             if not self._fight_can_press(f) or not self._on_page_one(sb):
                 return f.press_block
-            self.key(p["attack_keys"][f.i % len(p["attack_keys"])])
+            self.key(self._profile_key(p["attack_keys"][f.i % len(p["attack_keys"])], f))
         else:
             # A working book falls back only to skills that are allowed and within range.
-            press = sb.fallback(self.clock.time(), lambda skill: sb.reaches(skill, f.dist),
+            press = sb.fallback(self.clock.time(),
+                                lambda skill: sb.reaches(skill, f.dist) and self._may_jump_at(skill, f.m),
                                 target_check=target_check)
             if f.press_block is not None:
                 return f.press_block
@@ -1634,17 +1659,38 @@ class FightingMixin(Parts):
 
     @staticmethod
     def _standing_press(sb: "combat.SkillBook | None", press: combat.Press, stand: bool) -> combat.Press:
-        """With stand, the same skill on its stationary key: no walk to the target."""
+        """With stand, the same skill on its stationary key: no walk to the target. Only the follow
+        key of the page that is up is swapped (the same skill may sit elsewhere on the other page; a
+        heal or dispel keeps its own key)."""
         if not stand or sb is None:
             return press
-        skill = sb.skill(press[1])
-        return ((skill.get("still") or press[0]), press[1]) if skill else press
+        x = next((x for x in sb.slots.get(sb.page(), []) if x["name"] == press[1] and x["key"] == press[0]), None)
+        return ((x.get("still") or press[0]), press[1]) if x else press
+
+    def _profile_key(self, key: str, f: "_Fight") -> str:
+        """The profile's own attack key (Smart skills off): on a map with zones its Alt form when the
+        plain key walks us to the target."""
+        if not hazards.stand_still_to_hit(as_bot(self), f.snap, f.m, True) or key.startswith("alt+"):
+            return key
+        modes = self.a.json("mem modes")
+        swap = modes.get("swap_attack") if jsonio.is_object(modes) else None
+        return "alt+" + key if swap is False else key
+
+    def _may_jump_at(self, skill: dict[str, Any], m: dict[str, Any]) -> bool:
+        """Not a charge or leap that would land next to a danger zone."""
+        return skill.get("role") != "engage" or not hazards.lands_by_zone(as_bot(self), m)
 
     def _hold_behind_zone(self, mid: int) -> None:
         """A monster we could only reach through a danger zone: left alone a while, even while it
-        attacks us (a plain skip is forgiven for attackers)."""
+        attacks us (a plain skip is forgiven for attackers), as long as it stays behind one."""
         until = self.leave(mid, "behind zone")
-        self.__dict__.setdefault("walk_failed", {})[mid] = until
+        self.__dict__.setdefault("zone_held", {})[mid] = until
+
+    def keys_walk(self) -> bool:
+        """The attack keys walk us to the target (the follow attack), whether or not we still rely on
+        it to get there (follows)."""
+        sb = self.skillbook
+        return sb is not None and sb.ok and bool(getattr(sb, "want_follow", False))
 
     def _fight_follow(self, f: "_Fight", key: str) -> str | None:
         if not self._fight_can_press(f, follow=True):
@@ -1865,7 +1911,8 @@ class _Approach:
             # how much of the closing is the monster's own doing: our walking closes the
             # gap too, and only a monster that comes at us is worth shooting early
             if (d <= min(self.engage + self.pull, b.SELECT_RANGE) and closing[2] - d - our_step >= 0.1
-                    and b.clear_shot(me, m, self.here)):
+                    and b.clear_shot(me, m, self.here)
+                    and not (b.keys_walk() and d > self.rng + 0.5 and hazards.crosses_zone(as_bot(b), me, m))):
                 self.opened_early = True
                 return True
         self.closing = (now, (me["x"], me["y"]), d)

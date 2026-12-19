@@ -33,6 +33,7 @@ from unclefarmer.engine.botparts.fighting import FightingMixin
 from unclefarmer.engine.botparts.health import HealthMixin
 from unclefarmer.engine.botparts.parts import EndPlace
 from unclefarmer.engine.botparts.walking import WalkingMixin
+from unclefarmer.engine.runner import Run
 from unclefarmer.engine.script import Runner
 from unclefarmer.link import AgentError, AgentLink
 
@@ -592,7 +593,7 @@ def test_the_fight_drops_a_target_the_follow_attack_would_walk_through_a_zone_to
     f = Look(b)
     assert FightingMixin._fight_can_press(as_bot(b), f, follow=True) is False      # type: ignore[arg-type]
     assert f.press_block == "return" and b.why == ["behind zone"]
-    assert b.__dict__["walk_failed"] == {-1: 5.0}          # held even while it attacks us
+    assert b.__dict__["zone_held"] == {-1: 5.0}            # held, while it stays behind the zone
 
 
 class Follower(Fake):
@@ -754,7 +755,7 @@ def test_a_follow_attacker_at_the_edge_never_walks_in_nor_spins(
         assert monster is None or monster.hp <= 0
     else:
         assert monster is not None and monster.hp == monster.maxhp
-        assert bot.__dict__["walk_failed"][-101] > bot.clock.time()           # held, attacking or not
+        assert bot.__dict__["zone_held"][-101] > bot.clock.time()             # held, behind the zone
 
 
 def test_the_approach_counts_reach_past_our_own_only_on_an_open_way() -> None:
@@ -923,3 +924,98 @@ def test_out_of_the_zone_a_failed_way_out_is_forgotten() -> None:
     assert hazards.must_leave(as_bot(b), b.snap())
     hazards.leave(as_bot(b))
     assert len(b.walked) > tried
+
+
+# ------------------------------------------------------------------ what the third review found
+
+class Pages:
+    """A skill book's two pages, the second one up, keys that walk (follow) and their Alt form."""
+
+    def __init__(self) -> None:
+        self.slots = {0: [{"name": "Bash", "key": "y", "still": "alt+y"}],
+                      1: [{"name": "Leap Slash", "key": "y", "still": "alt+y"},
+                          {"name": "Bash", "key": "h", "still": "alt+h"},
+                          {"name": "Holy Light", "key": "u", "still": "alt+u"}]}
+
+    def page(self) -> int:
+        return 1
+
+
+@pytest.mark.parametrize("press,expected", [
+    (("h", "Bash"), ("alt+h", "Bash")),                  # the key of the page that is up, not page 1's
+    (("shift+u", "Holy Light"), ("shift+u", "Holy Light")),   # a self dispel keeps its Shift
+])
+def test_a_standing_press_uses_the_page_that_is_up(press: tuple[str, str], expected: tuple[str, str]) -> None:
+    assert FightingMixin._standing_press(Pages(), press, True) == expected     # type: ignore[arg-type]
+    assert FightingMixin._standing_press(Pages(), press, False) == press        # type: ignore[arg-type]
+
+
+def test_a_held_monster_is_let_go_once_in_reach_or_the_way_is_open() -> None:
+    class Holder(Fake):
+        _walk_failed_and_held = FightingMixin._walk_failed_and_held
+
+        def __init__(self) -> None:
+            super().__init__(SWAMP, 49, 212)
+            self.skip = {-1: 1e12, -2: 1e12}
+            self.__dict__["zone_held"] = {-1: 1e12, -2: 1e12}
+    b = Holder()
+    behind, near = _monster(-1, 40.0, 212.0), _monster(-2, 50.0, 212.0)
+    got = b._walk_failed_and_held(b.snap(), [behind, near], 3.0, 0.0)          # type: ignore[misc]
+    assert set(got) == {-1} and b.__dict__["zone_held"] == {-1: 1e12} and set(b.skip) == {-1}
+
+
+def test_no_leap_across_a_zone() -> None:
+    b = Fake(SWAMP, 49, 212)
+    assert hazards.crosses_zone(as_bot(b), b.me(), {"x": 40.0, "y": 212.0})
+    assert not hazards.crosses_zone(as_bot(b), b.me(), {"x": 55.0, "y": 212.0})
+
+
+@pytest.mark.parametrize("seen", [(27.6, 211.6), (30.0, 212.0)])
+def test_following_to_a_point_seen_inside_a_zone_waits_once_there(seen: tuple[float, float]) -> None:
+    b = Follower(60, 212)
+    spot = hazards.safe_spot(as_bot(b), int(seen[0]), int(seen[1]), SWAMP)
+    b.pos = (float(spot[0]), float(spot[1]))
+    assert follow._after_them(as_bot(b), "Friend", SWAMP, b.me(), (SWAMP, *seen)) is None
+    assert not b.walked
+
+
+def test_a_walk_never_goes_on_from_a_zone_it_could_not_leave() -> None:
+    b = Fake(SWAMP, 28, 212)
+    with pytest.raises(Stopped) as stop:
+        WalkingMixin._left_map(as_bot(b), SWAMP)
+    assert stop.value.stuck_in_zone and b.zone.handed_over
+
+
+def test_guarding_a_stuck_character_only_keeps_it_alive() -> None:
+    class Guarded(Fake):
+        def __init__(self) -> None:
+            super().__init__(SWAMP, 28, 212)
+            self.zone.handed_over = True
+            self.fights = 0
+            self.watches: list[Any] = []
+            self.slept = 0
+
+        def check(self) -> None:
+            pass
+
+        def look_after(self, me: dict[str, Any] | None = None) -> dict[str, Any]:
+            return me or self.me()
+
+        def fight(self, mob: dict[str, Any]) -> None:
+            self.fights += 1
+
+        def sleep(self, seconds: float) -> None:
+            self.slept += 1
+            self.clock.advance(seconds)
+    b = Guarded()
+    FightingMixin.defend(as_bot(b), quiet=2.0, limit=5.0)
+    assert b.fights == 0 and not b.walked and b.slept >= 9
+
+
+def test_a_run_still_in_a_zone_once_guarded_is_the_players() -> None:
+    run = Run.__new__(Run)
+    run.stop_event, run.game_lost, run.other_character = threading.Event(), False, False
+    run.end_kind, run.why, run.ended_by_itself = "done", "", True
+    b = Fake(SWAMP, 28, 212)
+    run._left_in_zone(as_bot(b))
+    assert run.end_kind == "stuck" and not run.ended_by_itself and "Poison Swamp" in run.why

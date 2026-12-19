@@ -531,6 +531,13 @@ def jumps_into_zone(bot: Bot, me: dict[str, Any], target: dict[str, Any], length
                for k in range(1, int(length * 2) + 1))
 
 
+def crosses_zone(bot: Bot, me: dict[str, Any], to: dict[str, Any]) -> bool:
+    """blocks_walk on the map we are on, from me."""
+    if _state(bot) is None:
+        return False
+    return blocks_walk(bot, {"self": me, "map": {"id": bot.map_id()}}, to)
+
+
 def blocks_walk(bot: Bot, snap: dict[str, Any], to: dict[str, Any]) -> bool:
     """The straight way to it - the game's follow attack walks it - runs through a danger zone."""
     if _state(bot) is None:

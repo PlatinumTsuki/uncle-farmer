@@ -2079,14 +2079,14 @@ pulls it in, a step by hand while the run is paused. The bot then says so and wa
 shortest way, and with the hearthstone when walking doesn't get it out. If neither does, it says so
 at once, ends the run and leaves the character to you, never walking it again; a character chain
 stops and says why. A big hit that no monster cast, right next to the swamp or the bonfire, makes it
-move further off. Nothing walks into a zone either: near one, a melee character's attacks are
-pressed from where it stands (it walks up on safe ground first), no leap or charge lands next to
+move further off. Nothing walks into a zone either: on those maps a melee character presses its
+attacks from where it stands once in reach (it walks up on safe ground first), no leap or charge lands next to
 one and no Escape jumps back into one, a monster standing deep in one is left alone even while it
 attacks, following a player who stands in one waits at its edge without teleporting there, and
 `come` answers from the edge. Shots still pass over the swamp and the bonfire. Walking out only limits the damage: a burst can still
 kill. After a death in one of them the character never comes back on the spot: with Resurrection
-Crystals ticked it comes back at the start of the map with a crystal, otherwise in the city as
-before. If you press Stop while the character is inside, the bot moves nothing and only tells you
+Crystals ticked it comes back at the start of the map with a crystal, otherwise where it would
+have before (a follower: on the map, unless the player it follows says otherwise). If you press Stop while the character is inside, the bot moves nothing and only tells you
 where it is: leave the zone yourself.
 
 ## Several games at once

@@ -123,6 +123,7 @@ class Parts:
     pet_suspects: set[int]      # monsters next to the pet while it is under attack
     told_stale_zones: set[tuple[int, str]]
     zone: ZoneState              # the danger zones: walking out, what was said (engine/hazards)
+    zone_held: dict[int, float]  # monsters held behind a danger zone: id -> until (fighting.targets)
     told_pet_threat: bool       # "our pet is losing HP fast" said, until the threat is over
     run_pets: list[str]         # with no pet ticked, the one a dungeon run looks after
     pets_for_run: list[str] | None   # Tools, Dungeons' pet for its run ([]: none), over the ticked ones

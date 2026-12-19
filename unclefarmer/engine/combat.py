@@ -1447,8 +1447,9 @@ class SkillBook:
                     continue
                 self.buff_tried[name] = now
                 self.pressed(x, now)
-                # a trap goes down where we stand (the stationary key); the rest at the selected target
-                key: str = (x.get("still") or x["key"]) if self.trap(x) else x["key"]
+                # the stationary key: a trap goes down where we stand, and the rest is within reach
+                # already, so no walk to the target (a follow attack's plain key would walk)
+                key: str = x.get("still") or x["key"]
                 return key, name
         return None
 
