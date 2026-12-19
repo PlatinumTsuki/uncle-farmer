@@ -2782,6 +2782,9 @@ msgstr "Salud"
 msgid "HP and MP are read with the key again: {why}"
 msgstr "La salud y el mana se vuelven a leer con la tecla: {why}"
 
+msgid "HP is low: leaving {zone}"
+msgstr ""
+
 msgid "HP isn't coming back while resting ({pct}%) - fighting on"
 msgstr "La salud no se recupera descansando ({pct} %): se sigue peleando"
 
@@ -7020,6 +7023,9 @@ msgstr "una línea de chat"
 msgid "a chest in sight, {n} steps away: going to open it"
 msgstr "hay un cofre a la vista, a {n} pasos: voy a abrirlo"
 
+msgid "a chest in {zone}: left alone"
+msgstr ""
+
 msgid "a chest turned up on {map} - looking for it (up to {n} minutes)"
 msgstr "apareció un cofre en {map} - buscándolo (hasta {n} minutos)"
 
@@ -7554,6 +7560,9 @@ msgstr "en {map} otros abren los cofres en {n} s de media - no los busco aquí"
 
 msgid "chests on {map} stay unopened longer now - looking for them again"
 msgstr "en {map} los cofres ahora duran más sin abrir - buscándolos otra vez"
+
+msgid "choose a Fierce fusion beast to fight in {zone}"
+msgstr ""
 
 msgid "choose the officers first: Tools, Hunting bounties"
 msgstr ""
@@ -8116,6 +8125,9 @@ msgstr "farm no conoce '{opt}'. Admite: {opts}"
 msgid "farmed {time}"
 msgstr "farmeado {time}"
 
+msgid "farming inside zones is off: leaving {zone}"
+msgstr ""
+
 msgid "farming is over"
 msgstr "el farmeo terminó"
 
@@ -8237,8 +8249,24 @@ msgstr ""
 msgid "fused {k} {src} into {n} {potion}"
 msgstr ""
 
+msgid ""
+"fusion power can't be read (the game's agent is too old: update it) - staying out of the zones"
+msgstr ""
+
+msgid "fusion power can't be read - staying out of the zones"
+msgstr ""
+
+msgid "fusion power can't be read: leaving {zone}"
+msgstr ""
+
 msgid "fusion power {n} - on foot until it is back to {back}"
 msgstr "poder de fusión {n}: a pie hasta que vuelva a {back}"
+
+msgid "fusion power {n}: leaving {zone}"
+msgstr ""
+
+msgid "fusion power {n}: waiting for {back} before going into {zone}"
+msgstr ""
 
 msgid "game"
 msgstr "juego"
@@ -8509,6 +8537,9 @@ msgid "in {who}'s game"
 msgstr "en el juego de {who}"
 
 msgid "in {zone} - leaving it"
+msgstr ""
+
+msgid "in {zone}, protected by {what}"
 msgstr ""
 
 msgid "it didn't start"
@@ -9026,6 +9057,9 @@ msgstr "no hay ninguna opción de menú como \"{want}\""
 msgid "no menu is open, nothing to choose"
 msgstr ""
 
+msgid "no monster left in {zone}: leaving it"
+msgstr ""
+
 msgid "no more lots on the list"
 msgstr "no hay más lotes en la lista"
 
@@ -9220,6 +9254,9 @@ msgid ""
 "not choosing in the menu directly ({why}) - moving to the entry with the keys"
 msgstr ""
 "no se elige directamente en el menú ({why}): moviéndose a la opción con las teclas"
+
+msgid "not enough HP to go into {zone} yet"
+msgstr ""
 
 msgid "not enough MP for {skill} ({mp} of {top}) - going another way"
 msgstr ""
@@ -9446,6 +9483,9 @@ msgstr "a pie: nuestra bestia de fusión de velocidad ha expirado"
 
 msgid "on foot: the fusion beast list couldn't be read"
 msgstr "a pie: no se pudo leer la lista de bestias de fusión"
+
+msgid "on foot: the fusion power is kept for the danger zone"
+msgstr ""
 
 msgid "on foot: the game won't let {beast} on for {secs} s more"
 msgstr "a pie: el juego no deja montar {beast} durante {secs} s más"
@@ -10079,6 +10119,9 @@ msgid "stopped by you during the wait: the character stays logged out"
 msgstr ""
 
 msgid "stopped inside {zone}: leave it yourself"
+msgstr ""
+
+msgid "stopped inside {zone}: leave it yourself ({beast} is still on)"
 msgstr ""
 
 msgid "stopped with {n} Vitality left, as you set"
@@ -11838,6 +11881,9 @@ msgstr ""
 msgid "wait_until: timeout= is from 1 to {most} seconds, not {value}"
 msgstr "wait_until: timeout= va de 1 a {most} segundos, no {value}"
 
+msgid "waiting for a quiet moment"
+msgstr ""
+
 msgid "waiting for the game opened for {name} to start"
 msgstr ""
 
@@ -12043,8 +12089,21 @@ msgid ""
 msgstr ""
 "{a}: la salida de la base de la pandilla está en su salón exterior, aislado de aquí: sal caminando tú mismo y empieza de nuevo"
 
+msgid "{beast} is a Swift: its skills would be off - not used in {zone}"
+msgstr ""
+
+msgid "{beast} is off: leaving {zone}"
+msgstr ""
+
+msgid ""
+"{beast} isn't in the bot's list of fusion beasts yet - not used in {zone}"
+msgstr ""
+
 msgid "{beast} taken after {n} refusals"
 msgstr "{beast} aceptada tras {n} rechazos"
+
+msgid "{beast} wouldn't go on - staying out of {zone}"
+msgstr ""
 
 msgid "{better} is ready again - putting {pet} away for it"
 msgstr "{better} vuelve a estar lista: guardo a {pet} para usarla"
@@ -13156,11 +13215,17 @@ msgstr ""
 msgid "{what} are worn"
 msgstr ""
 
+msgid "{what} can't be confirmed: leaving {zone}"
+msgstr ""
+
 msgid "{what} can't be negative, not {value}"
 msgstr ""
 
 msgid ""
 "{what} changed since it was interrupted, so it starts from the beginning"
+msgstr ""
+
+msgid "{what} did not protect us in {zone} - staying out of it"
 msgstr ""
 
 msgid "{what} for {name}"
@@ -13174,6 +13239,9 @@ msgstr "{what} para {who} está en espera: {why}"
 
 msgid "{what} for {who}: {outcome} ({why})"
 msgstr "{what} para {who}: {outcome} ({why})"
+
+msgid "{what} isn't activated: staying out of {zone}"
+msgstr ""
 
 msgid "{what} must be a number, not {value}"
 msgstr "{what} debe ser un número, no {value}"

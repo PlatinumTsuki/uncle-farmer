@@ -16,6 +16,9 @@ again; what guards it then only drinks and heals.
 
 A zone the map model could not close (it would cut the map apart) is only said, never walked out of.
 
+A character that farms inside a zone, protected (engine/zonefarm), is not walked out while there is
+no reason to leave: the zone is walkable for it, and its walks, targets and patrols go in.
+
 Every function answers a neutral value on a bot without the state (small stand-ins in tests), and
 reads nothing more on a map without zones.
 """
@@ -29,9 +32,10 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from .. import atlas, atlaslib, dangerzones
+from .. import atlas, atlaslib, dangerzones, jsonio
 from ..i18n import _
 from ..link import AgentError
+from . import beasts
 from .botparts.base import NoWay, Respawned, Stopped, snap_map
 
 if TYPE_CHECKING:
@@ -47,7 +51,13 @@ CLEAR = 4                 # ...moves us at least this far from it
 SURPRISE = 0.30           # such a hit: this share of max HP gone...
 SURPRISE_WITHIN = 4.0     # ...in one reading or in several within this many seconds
 ALARM_FOR = 5.0           # how long it counts
+PROTECTION_FAIL = 0.20    # farming inside: this share gone without a monster's cast is the protection failing
 SPOT_SEARCH = 60          # cells searched for the open ground beside someone standing in a zone
+FIGHT_FLOOR = 4.0         # low fusion power: a fight under way is finished first while there is more than this...
+FINISH_FIGHT = 45.0       # ...and for this long at most
+
+# the visit of a zone by a farm that goes into it (engine/zonefarm)
+OUT, WANT, IN, LEAVING, RECHARGE, DISTRUST = "out", "want", "in", "leaving", "recharge", "distrust"
 
 
 class ZoneState:
@@ -64,21 +74,88 @@ class ZoneState:
         self.handed_over = False                  # the run ended for it: the player's, never walked again
         self.handed_zone = ""                     # ... and the zone it was left in
         self.hp: float | None = None              # the last reading, for the surprise hits
+        self.top: float | None = None             # ... and its max (a beast coming off lowers it: no hit)
         self.drops: list[tuple[float, float]] = []   # (when, share of max HP) of the last falls
         self.alarm = -math.inf                    # when a big hit nobody cast was last seen
         self.told_stopped = False
         self.beside: str | None = None            # following: the zone the followed player stands in
         self.beside_said: dict[str, float] = {}   # ... and when each was last said aloud
+        # farming inside a zone (engine/zonefarm), while a farm runs on a map with one
+        self.farm: int | None = None              # that farm's map
+        self.loop: list[tuple[int, int]] | None = None   # its ready patrol loop as drawn, through the zone
+        self.state = OUT                          # the visit: OUT, WANT, IN, LEAVING, RECHARGE, DISTRUST
+        self.mid: int | None = None               # the map of IN and LEAVING...
+        self.kind = ""                            # ... its zone's kind
+        self.name = ""                            # ... and name
+        self.how = ""                             # what protects us inside: "talent" or "beast"
+        self.beast: tuple[int, str] | None = None     # the zone beast (id, name)
+        self.mounted = False                      # we put it on for the zone: taken off again outside
+        self.mounting = False                     # put on and being checked: nothing else touches it
+        self.take_off = False                     # still to take off, outside
+        self.take_off_at = -math.inf
+        self.due = ""                             # inside: why we must leave now
+        self.due_at = 0.0
+        self.entered_at = 0.0
+        self.entry_until = 0.0                    # put on and attacked: checked again without the full power
+        self.reason_at = -math.inf                # a monster to farm last seen in the zone...
+        self.prey_at = -math.inf                  # ... and last looked for
+        self.prey = False
+        self.hold_at: float | None = None         # waiting for the quiet since
+        self.block_until = -math.inf              # the beast wouldn't go on: not tried before
+        self.block_for = 0.0
+        self.distrust_until = -math.inf
+        self.failed: set[int] = set()             # beasts that didn't protect: never used again this run
+        self.failed_beast = False                 # the distrust is over a beast: none goes on meanwhile
+        self.power: float | None = None           # fusion power, as last read
+        self.power_at = -math.inf
+        self.power_read_at = -math.inf
+        self.read_at = -math.inf                  # inside: when to read again
+        self.read_done = -math.inf
+        self.talent: bool | None = None
+        self.talent_at = -math.inf                # the last reading that showed the talent on
+        self.talent_read_at = -math.inf
+        self.looked = False                       # the first look of this farm is done
+        self.adopt_at = -math.inf
+        self.said: set[object] = set()            # said aloud once a run
+        self.said_waiting_at = -math.inf
+        self.told_chests: set[int] = set()
+
+    def holds_beast(self) -> bool:
+        """The fusion beast is not to be swapped or taken off now: we farm a zone it protects us
+        from, walk out of one, are about to go into one with it, or the character is the player's."""
+        return (self.leaving is not None or self.handed_over or self.mounting or self.state == LEAVING
+                or (self.state == IN and self.how == "beast"))
+
+    def blocks_beast(self) -> bool:
+        """No beast that costs fusion power goes on: its power is being refilled, or kept, for a zone."""
+        return self.state in (WANT, RECHARGE) or (self.state == DISTRUST and self.failed_beast)
+
+    def end_visit(self, keep_distrust: bool = True) -> None:
+        """Nothing under way any more (a death, a farm over): a distrust keeps its time."""
+        self.state = DISTRUST if keep_distrust and self.state == DISTRUST else OUT
+        self.how, self.due, self.entry_until, self.hold_at = "", "", 0.0, None
+        self.mounted = self.mounting = self.take_off = False
 
     def reset(self) -> None:
         """After a death: nothing read before holds (a hand-over stands: the run has ended)."""
-        self.hp, self.drops, self.alarm = None, [], -math.inf
+        self.hp, self.top, self.drops, self.alarm = None, None, [], -math.inf
         self.gave_up_until, self.told_stopped = -math.inf, False
+        self.end_visit()
 
 
 def _state(bot: object) -> ZoneState | None:
     st = getattr(bot, "zone", None)
     return st if isinstance(st, ZoneState) else None
+
+
+def state_of(bot: object) -> ZoneState | None:
+    """This bot's zone state; None on a bot without one."""
+    return _state(bot)
+
+
+def _cycle():
+    from . import zonefarm      # (the farming inside zones, which imports this module)
+    return zonefarm
 
 
 def leaving(bot: object) -> bool:
@@ -95,10 +172,43 @@ def stone_past_windows(bot: Bot) -> bool:
         (r.get("name") or "").lower() == item and r.get("count", 0) > 0 for r in bot.bag_rows())
 
 
-def open_kinds(bot: object) -> frozenset[str]:
-    """The zone kinds walkable for this bot right now (only while it walks out of one)."""
+def protected(bot: object, mid: int | None) -> bool:
+    """We farm the zone of this map with a protection (engine/zonefarm): it is open to us."""
     st = _state(bot)
-    return frozenset((st.leaving,)) if st is not None and st.leaving and st.through else frozenset()
+    return st is not None and mid is not None and st.state in (IN, LEAVING) and st.mid == mid
+
+
+def due_now(bot: object, st: ZoneState) -> bool:
+    """Inside, with a reason to leave; low fusion power alone lets a fight under way end first."""
+    if not st.due:
+        return False
+    if st.due != "power" or not getattr(bot, "in_fight", False):
+        return True
+    return (st.power or 0.0) <= FIGHT_FLOOR or bot.clock.time() - st.due_at >= FINISH_FIGHT  # type: ignore[attr-defined]
+
+
+def farming_inside(bot: object) -> bool:
+    """A farm is inside a zone, or walking out of one (engine/zonefarm): nothing that would leave the
+    character standing there unwatched should start."""
+    st = _state(bot)
+    return st is not None and st.state in (IN, LEAVING)
+
+
+def open_kinds(bot: object, mid: int | None = None) -> frozenset[str]:
+    """The zone kinds walkable for this bot right now: while it walks out of one, or on the map (mid)
+    whose zone it farms protected."""
+    st = _state(bot)
+    if st is None:
+        return frozenset()
+    if st.leaving and st.through:
+        return frozenset((st.leaving,))
+    return frozenset((st.kind,)) if st.kind and protected(bot, mid) else frozenset()
+
+
+def ground(bot: object, mid: int) -> atlaslib.MapModel:
+    """The map model to walk on: atlas.model, except with a zone open (open_kinds)."""
+    kinds = open_kinds(bot, mid)
+    return atlas.open_model(mid, kinds) if kinds else atlas.model(mid)
 
 
 def _model(mid: int | None) -> atlaslib.MapModel | None:
@@ -110,9 +220,22 @@ def _model(mid: int | None) -> atlaslib.MapModel | None:
     return m if getattr(m, "has_zones", False) and not getattr(m, "zone_cut", False) else None
 
 
+def _keep_out(bot: object, mid: int | None) -> atlaslib.MapModel | None:
+    """The closed model of a map whose zone we must keep out of, else None (no zone, or we farm it
+    protected)."""
+    if _state(bot) is None or protected(bot, mid):
+        return None
+    return _model(mid)
+
+
 def _cell(at: dict[str, Any]) -> tuple[int, int]:
     """The cell the game puts a position in (it rounds to the nearest, int(v + 0.5))."""
     return int(float(at["x"]) + 0.5), int(float(at["y"]) + 0.5)
+
+
+def cell_of(at: dict[str, Any]) -> tuple[int, int]:
+    """The cell of a position, as the game rounds it."""
+    return _cell(at)
 
 
 def _name(mid: int, kind: str) -> str:
@@ -137,6 +260,11 @@ def _distance(m: atlaslib.MapModel, x: int, y: int) -> float:
     return float(np.maximum(np.abs(xs - x), np.abs(ys - y)).min())
 
 
+def zone_distance(m: atlaslib.MapModel, cell: tuple[int, int]) -> float:
+    """Steps (a diagonal is one) from the cell to the nearest cell of a zone."""
+    return _distance(m, *cell)
+
+
 def _leads_on(m: atlaslib.MapModel, x: int, y: int) -> bool:
     """Ground that leads somewhere: not a wall, not a pocket the zone closes in."""
     return m.ok(x, y) and m.comp_sizes[m.comp_of(x, y)] >= atlaslib.HAZARD_PART
@@ -155,8 +283,8 @@ def exit_cell(closed: atlaslib.MapModel, opened: atlaslib.MapModel, here: tuple[
     if not start:
         return None
     steps = opened.multi_steps([start])
-    ground = closed.walk & ~closed.portal & ~closed.directional & ~atlaslib.grown(closed.zone, clear - 1)
-    found = np.flatnonzero(ground.ravel() & (steps >= 0))
+    ground_ = closed.walk & ~closed.portal & ~closed.directional & ~atlaslib.grown(closed.zone, clear - 1)
+    found = np.flatnonzero(ground_.ravel() & (steps >= 0))
     for c in found[np.argsort(steps[found], kind="stable")]:
         cell = (int(c) % closed.W, int(c) // closed.W)
         if (all(max(abs(cell[0] - x), abs(cell[1] - y)) >= RETRY_APART for x, y in tried)
@@ -168,10 +296,13 @@ def exit_cell(closed: atlaslib.MapModel, opened: atlaslib.MapModel, here: tuple[
 def _reason(bot: Bot, st: ZoneState, m: atlaslib.MapModel, mid: int, me: dict[str, Any]) -> tuple[str, int] | None:
     """(zone kind, how far from it to get) when we stand where we must leave: in a zone, or - just
     after a big hit nobody cast - close to one whose edge isn't known to the cell. None for a dead
-    character: its death is handled first."""
+    character (its death is handled first), and while we farm the zone protected with no reason to
+    go."""
     if me.get("hp", 1) <= 0:
         return None
     kind = m.in_zone(float(me["x"]), float(me["y"]))
+    if st.state == IN and st.mid == mid:
+        return (kind, _margin(mid) + 1) if kind and due_now(bot, st) else None
     if kind:
         return kind, _margin(mid) + 1
     st.gave_up_until = -math.inf           # out of every zone: a way out that failed is forgotten
@@ -180,10 +311,19 @@ def _reason(bot: Bot, st: ZoneState, m: atlaslib.MapModel, mid: int, me: dict[st
     return None
 
 
+def _adopt(bot: Bot, st: ZoneState, m: atlaslib.MapModel, mid: int, me: dict[str, Any]) -> bool:
+    """Found in the zone of the farmed map already protected: farmed there instead of walked out
+    (never a character left to the player)."""
+    if st.handed_over or st.state in (IN, LEAVING) or m.in_zone(float(me["x"]), float(me["y"])) is None:
+        return False
+    return _cycle().adopt(bot, mid)
+
+
 def _standing_in(bot: Bot, st: ZoneState, snap: dict[str, Any]) -> bool:
     mid = snap_map(snap)
     m = _model(mid)
-    return m is not None and _reason(bot, st, m, mid, snap["self"]) is not None
+    me = snap["self"]
+    return m is not None and _reason(bot, st, m, mid, me) is not None and not _adopt(bot, st, m, mid, me)
 
 
 def must_leave(bot: Bot, snap: dict[str, Any]) -> bool:
@@ -211,14 +351,19 @@ def handed_over(bot: object) -> bool:
 
 
 def in_danger(bot: Bot) -> bool:
-    """We stand where we must leave, whatever a way out or the run did before (one position read;
-    nothing moves). A walk checks this: it never goes on from there."""
+    """We stand where we must leave - or must leave the zone we farm - whatever a way out or the run
+    did before (one position read; nothing moves). A walk checks this: it never goes on from there."""
     st = _state(bot)
     if st is None or st.leaving:
         return False
     mid = bot.map_id()
     m = _model(mid)
-    return m is not None and _reason(bot, st, m, mid, bot.me()) is not None
+    if m is None:
+        return False
+    if st.state == IN and st.mid == mid:
+        return due_now(bot, st)                   # (outside the zone too: the visit ends first)
+    me = bot.me()
+    return _reason(bot, st, m, mid, me) is not None and not _adopt(bot, st, m, mid, me)
 
 
 def inside(bot: Bot) -> bool:
@@ -231,46 +376,66 @@ def inside(bot: Bot) -> bool:
 
 
 def pulled_in(bot: Bot, me: dict[str, Any]) -> bool:
-    """A walk under way found itself in a zone (a monster's pull, an Escape fired while shooting):
-    it breaks off, and walk_to walks out of the zone before it goes on."""
+    """A walk under way found itself in a zone (a monster's pull, an Escape fired while shooting), or
+    must leave the one it farms: it breaks off, and walk_to sorts it out before it goes on."""
     st = _state(bot)
     if st is None or st.leaving or st.handed_over or bot.clock.time() < st.gave_up_until:
         return False
     target = getattr(bot, "walk_target", None)
-    m = _model(target[0] if target else bot.map_id())
-    return m is not None and me.get("hp", 1) > 0 and m.in_zone(float(me["x"]), float(me["y"])) is not None
+    mid = target[0] if target else bot.map_id()
+    m = _model(mid)
+    if m is None or me.get("hp", 1) <= 0:
+        return False
+    if st.state == IN and st.mid == mid:
+        return due_now(bot, st)
+    return m.in_zone(float(me["x"]), float(me["y"])) is not None and not _adopt(bot, st, m, mid, me)
 
 
-def leave(bot: Bot, say_failure: bool = True) -> bool:
+def leave(bot: Bot, say_failure: bool = True, must: bool = False) -> bool:
     """Walk out of the zone we stand in (the hearthstone when walking doesn't do it). True when we
     are out, or there was nothing to leave; False when we couldn't get out. Off a zone's edge after
-    a big hit (a precaution) it only walks, and always answers True."""
+    a big hit (a precaution) it only walks, and always answers True. A character farming a zone
+    protected (engine/zonefarm) stays unless there is a reason to go, or unless it must be out (a
+    trip, the end of the farm): then this visit of the zone ends."""
     st = _state(bot)
     if st is None or st.leaving:
         return True
     mid = bot.map_id()
+    if st.state == IN and st.mid != mid:
+        _cycle().moved_off(bot)                   # (on another map: that visit is over)
     m = _model(mid)
     if m is None:
         return True
     me = bot.me()
-    found = _reason(bot, st, m, mid, me)
-    if found is None:
-        return True
+    if st.state == IN:
+        if not must and not due_now(bot, st):
+            return True
+        if not st.due:
+            st.due, st.due_at = "trip", bot.clock.time()
+        kind = m.in_zone(float(me["x"]), float(me["y"]))
+        if kind is None or me.get("hp", 1) <= 0:
+            _cycle().left(bot)
+            return True
+        found: tuple[str, int] | None = (kind, _margin(mid) + 1)
+    else:
+        found = _reason(bot, st, m, mid, me)
+        if found is None or (not must and _adopt(bot, st, m, mid, me)):
+            return True
+    return _get_out(bot, st, m, mid, me, found, say_failure)
+
+
+def _get_out(bot: Bot, st: ZoneState, m: atlaslib.MapModel, mid: int, me: dict[str, Any],
+             found: tuple[str, int], say_failure: bool) -> bool:
+    """leave()'s walk out, and its words."""
     in_it = m.in_zone(float(me["x"]), float(me["y"])) is not None
     if st.handed_over or bot.clock.time() < st.gave_up_until:
         return not in_it
     kind, clear = found
     name = _name(mid, kind)
-    now = bot.clock.time()
-    speak = now - (st.said_leaving if in_it else st.said_moving_off) >= SAY_AGAIN
-    if speak and in_it:
-        st.said_leaving = now
-    elif speak:
-        st.said_moving_off = now
-    if in_it:
-        bot.log(_("in {zone} - leaving it", zone=name), speak=speak)
-    else:
-        bot.log(_("a big hit no monster cast, close to {zone} - moving away from it", zone=name), speak=speak)
+    farming = st.state == IN                      # (protected until we are out: the beast stays on)
+    _say_leaving(bot, st, name, in_it, farming)
+    if farming:
+        st.state = LEAVING
     st.leaving, st.through = kind, in_it
     target = getattr(bot, "walk_target", None)     # (a walk under way keeps its goal: beasts.keep_riding)
     out = False
@@ -284,6 +449,8 @@ def leave(bot: Bot, say_failure: bool = True) -> bool:
         raise
     finally:
         st.leaving, st.through = None, False
+        if st.state == LEAVING:
+            st.state = IN                          # (left() ends the visit below, once out)
         bot.walk_target = target
         bot.stuck_in_a_row = 0
     st.alarm = -math.inf       # answered: the precaution is taken once
@@ -292,11 +459,30 @@ def leave(bot: Bot, say_failure: bool = True) -> bool:
     if out:
         bot.log(_("out of {zone}", zone=name), speak=not st.told_out)
         st.told_out = True
+        if farming:
+            _cycle().left(bot)
     else:
         st.gave_up_until = bot.clock.time() + GIVE_UP_FOR
         if say_failure:
             bot.log(_("couldn't get out of {zone}", zone=name), speak=True)
     return out
+
+
+def _say_leaving(bot: Bot, st: ZoneState, name: str, in_it: bool, farming: bool) -> None:
+    """The word of a walk out. A planned one while farming a zone was said already (zonefarm); a
+    protection lost there is an emergency like any other."""
+    if farming and st.due not in ("beast", "talent", "hit"):
+        return
+    now = bot.clock.time()
+    speak = now - (st.said_leaving if in_it else st.said_moving_off) >= SAY_AGAIN
+    if speak and in_it:
+        st.said_leaving = now
+    elif speak:
+        st.said_moving_off = now
+    if in_it:
+        bot.log(_("in {zone} - leaving it", zone=name), speak=speak)
+    else:
+        bot.log(_("a big hit no monster cast, close to {zone} - moving away from it", zone=name), speak=speak)
 
 
 def _walk_out(bot: Bot, closed: atlaslib.MapModel, mid: int, kind: str, clear: int, *, through: bool) -> bool:
@@ -362,7 +548,9 @@ def require_out(bot: Bot) -> None:
     st = _state(bot)
     if st is not None and st.handed_over:
         raise _take_over(st.handed_zone)
-    if leave(bot, say_failure=False):
+    if leave(bot, say_failure=False, must=True):
+        if st is not None and st.state == WANT:
+            _cycle().interrupted(bot)      # (on its way elsewhere: the wait to go in starts over)
         return
     zones = dangerzones.for_map(bot.map_id())
     raise hand_over(bot, zones[0].name if zones else "?")
@@ -390,9 +578,13 @@ def guard(bot: Bot, snap: dict[str, Any]) -> bool:
 
 
 @contextlib.contextmanager
-def around_farm(bot: Bot) -> Generator[None]:
-    """Around a farm loop: a farm that ends inside a zone walks out of it, or leaves the character
-    to the player; a player's Stop moves nothing, only says where we stand."""
+def around_farm(bot: Bot, farm_map: int | None = None,
+                loop: list[tuple[int, int]] | None = None) -> Generator[None]:
+    """Around a farm loop: a farm of farm_map may farm inside its zone (engine/zonefarm; loop: its
+    ready patrol loop as drawn). A farm that ends inside a zone walks out of it, or leaves the
+    character to the player; a player's Stop moves nothing, only says where we stand."""
+    if farm_map is not None and _state(bot) is not None:
+        _cycle().start(bot, farm_map, loop)
     try:
         yield
         try:
@@ -402,6 +594,9 @@ def around_farm(bot: Bot) -> Generator[None]:
     except Stopped:
         stopped(bot)
         raise
+    finally:
+        if _state(bot) is not None:
+            _cycle().end(bot)
 
 
 def stopped(bot: Bot) -> None:
@@ -419,7 +614,22 @@ def stopped(bot: Bot) -> None:
     name = zone_name_at(mid, x, y)
     if name:
         st.told_stopped = True
-        bot.log(_("stopped inside {zone}: leave it yourself", zone=name), speak=True)
+        beast = _riding(bot)
+        if beast:
+            bot.log(_("stopped inside {zone}: leave it yourself ({beast} is still on)", zone=name, beast=beast),
+                    speak=True)
+        else:
+            bot.log(_("stopped inside {zone}: leave it yourself", zone=name), speak=True)
+
+
+def _riding(bot: Bot) -> str | None:
+    """The fusion beast on now, by name; None without one, or when it can't be read."""
+    if getattr(bot, "a", None) is None:
+        return None
+    try:
+        return next((str(r.get("name") or "") for r in beasts.owned(bot) if r.get("active")), None)
+    except (AgentError, OSError, ValueError, KeyError):
+        return None
 
 
 def announce(bot: Bot, mid: int) -> None:
@@ -437,40 +647,55 @@ def announce(bot: Bot, mid: int) -> None:
         if m.zone_cut:
             bot.log(_("{zone} on {map} couldn't be walled off: the bot can walk into it", zone=z.name,
                       map=atlas.name(mid)), speak=True)
-        else:
+        elif not _farms_inside(bot):
             bot.log(_("{zone} on {map} is dangerous: the bot stays out of it", zone=z.name, map=atlas.name(mid)),
                     speak=True)
 
 
+def _farms_inside(bot: object) -> bool:
+    """The character's settings say to farm inside zones (engine/zonefarm then says what it does)."""
+    p: object = getattr(bot, "p", None)
+    return jsonio.is_object(p) and bool(p.get("hazard_farm", False))
+
+
 def died_inside(bot: Bot) -> str | None:
     """The zone we died in, or at its edge (where its hits were seen too): then never back on the
-    spot."""
-    if _state(bot) is None:
+    spot. A death inside a zone farmed protected, with nothing casting at us, is its protection
+    failing."""
+    st = _state(bot)
+    if st is None:
         return None
     mid = bot.map_id()
     m = _model(mid)
     if m is None or _distance(m, *_cell(bot.me())) > _margin(mid):
         return None
+    if protected(bot, mid) and not bot.attackers():
+        _cycle().protection_failed(bot)
     return _name(mid, dangerzones.for_map(mid)[0].kind)
 
 
 def watch_hp(bot: Bot, me: dict[str, Any]) -> None:
     """A big hit that no monster's cast explains, on a map with a zone: the guard moves us off if we
-    are near one (must_leave, leave)."""
+    are near one (must_leave, leave); farming inside, a smaller one is the protection failing
+    (engine/zonefarm)."""
     st = _state(bot)
     if st is None:
         return
     mid: int | None = getattr(bot, "_snap_map_id", None)
     hp, top = me.get("hp"), me.get("maxhp") or 0
     if not mid or not dangerzones.for_map(mid) or hp is None or top <= 0:
-        st.hp = None
+        st.hp = st.top = None
         return
     before, st.hp = st.hp, float(hp)
+    top_before, st.top = st.top, float(top)
+    if before is not None and top_before is not None and top < top_before:
+        before = min(before, float(top))     # max HP went down (a beast came off): HP capped to it is no hit
     if before is None or hp <= 0 or hp >= before:
         return
     now = bot.clock.time()
     st.drops = [d for d in st.drops if now - d[0] <= SURPRISE_WITHIN] + [(now, (before - hp) / top)]
-    if sum(share for _when, share in st.drops) >= SURPRISE and not bot.attackers():
+    limit = PROTECTION_FAIL if st.state == IN else SURPRISE
+    if sum(share for _when, share in st.drops) >= limit and not bot.attackers():
         st.alarm, st.drops = now, []
 
 
@@ -512,10 +737,10 @@ def safe_spot(bot: object, x: float, y: float, mid: int | None = None) -> tuple[
 
 def monsters_inside(bot: Bot, snap: dict[str, Any], monsters: Iterable[dict[str, Any]]) -> frozenset[int]:
     """The ids of the monsters standing in a danger zone (targets(): one with no safe ground within
-    reach is left alone, even an attacker - its own walk would take us in)."""
+    reach is left alone, even an attacker - its own walk would take us in). None while we farm it."""
     if _state(bot) is None:
         return frozenset()
-    m = _model(snap_map(snap))
+    m = _keep_out(bot, snap_map(snap))
     if m is None:
         return frozenset()
     out: list[int] = []
@@ -538,17 +763,18 @@ def seen_over(m: atlaslib.MapModel) -> Any:
 
 def stand_still_to_hit(bot: Bot, snap: dict[str, Any], mob: dict[str, Any], in_reach: bool) -> bool:
     """A follow attack presses its attacks on their stationary keys (no walk to the monster's tile):
-    on a map with zones, whenever the monster is within reach, or when a zone lies on the way."""
+    on a map with zones we keep out of, whenever the monster is within reach, or when a zone lies on
+    the way."""
     if _state(bot) is None:
         return False
-    return _model(snap_map(snap)) is not None and (in_reach or blocks_walk(bot, snap, mob))
+    return _keep_out(bot, snap_map(snap)) is not None and (in_reach or blocks_walk(bot, snap, mob))
 
 
 def lands_by_zone(bot: Bot, at: dict[str, Any]) -> bool:
     """A leap or charge at it could put us in a zone: a cell round it is closed for one."""
     if _state(bot) is None:
         return False
-    m = _model(bot.map_id())
+    m = _keep_out(bot, bot.map_id())
     if m is None:
         return False
     x, y = _cell(at)
@@ -560,7 +786,7 @@ def jumps_into_zone(bot: Bot, me: dict[str, Any], target: dict[str, Any], length
     into a zone."""
     if _state(bot) is None:
         return False
-    m = _model(bot.map_id())
+    m = _keep_out(bot, bot.map_id())
     if m is None:
         return False
     x, y = float(me["x"]), float(me["y"])
@@ -580,10 +806,11 @@ def crosses_zone(bot: Bot, me: dict[str, Any], to: dict[str, Any]) -> bool:
 
 
 def blocks_walk(bot: Bot, snap: dict[str, Any], to: dict[str, Any]) -> bool:
-    """The straight way to it - the game's follow attack walks it - runs through a danger zone."""
+    """The straight way to it - the game's follow attack walks it - runs through a danger zone we
+    keep out of."""
     if _state(bot) is None:
         return False
-    m = _model(snap_map(snap))
+    m = _keep_out(bot, snap_map(snap))
     if m is None:
         return False
     line = list(m.line(_cell(snap["self"]), _cell(to)))

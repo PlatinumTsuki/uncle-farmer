@@ -13,10 +13,11 @@ from dataclasses import dataclass, field as dc_field
 from typing import Any
 
 from ... import atlas, dangerzones, travel
+from ...atlaslib import MapModel
 from ...settings import PK_MODES, TARGET_MODES
 from ...i18n import _
 from .. import (beasts, bosses, chesthunt, chests, corpses, dungeonhold, gearthrow, hazards, keyslots, pets, refusals,
-               restarts, teamhunt, teamlead, watchdog, xpcard)
+               restarts, teamhunt, teamlead, watchdog, xpcard, zonefarm)
 from .base import (MOVE_SHOT_REACH, GameLost, LosingFight, Respawned, Stopped, WrongCharacter)
 from .parts import as_bot, EndPlace, Parts
 
@@ -202,10 +203,11 @@ class FarmingMixin(Parts):
             area = list(area) if area else atlas.monster_area(map_id)
             avoid = self._farm_avoid(map_id, avoid_elites, avoid_bosses)
             loop = atlas.patrol_loop(map_id, patrol) if patrol in ("full", "quick", "short") else None
+            drawn = loop          # (as drawn, through a danger zone: the patrol while we farm it)
             if loop and dangerzones.for_map(map_id):
                 loop = ground_loop(map_id, loop)
             if patrol == "points" and points:
-                loop = self._patrol_points(map_id, points)
+                loop, drawn = self._point_loops(map_id, points)
             self.spot_no_go = [(float(c[0]), float(c[1]), float(c[2])) for c in nogo]
             # On a patrol loop, only what is within chase_range walking steps is chased: the loop
             # passes near the rest (a short loop keeps nearly the whole map that close). Wandering at
@@ -256,7 +258,7 @@ class FarmingMixin(Parts):
             self.timing = held_timing      # (a timing it started counts no phase outside a farm)
             raise
         try:
-            with hazards.around_farm(as_bot(self)):
+            with hazards.around_farm(as_bot(self), None if instance else map_id, drawn):
                 self._farm_loop(map_id, area, only, skip, avoid, loop, chase, done, sighted, last_supply_check)
         finally:
             self._farm_ends(tally)
@@ -311,8 +313,8 @@ class FarmingMixin(Parts):
                 snap = self.snap()
                 self.count_kills(snap)     # what died of our hits since (area skills, damage over time)
                 self.look_after(snap["self"])
-                if hazards.guard(as_bot(self), snap):
-                    continue          # out of a danger zone: the world is read again
+                if hazards.guard(as_bot(self), snap) or zonefarm.tick(as_bot(self), snap):
+                    continue          # out of a danger zone, or a step of a visit: the world is read again
                 pets.keep_out(as_bot(self))
                 pets.look_after(as_bot(self), snap)
                 if self._between_fights(map_id):
@@ -472,7 +474,7 @@ class FarmingMixin(Parts):
         snap = self.snap()
         self.count_kills(snap)
         self.look_after(snap["self"])
-        if hazards.guard(as_bot(self), snap):
+        if hazards.guard(as_bot(self), snap) or zonefarm.tick(as_bot(self), snap):
             return
         pets.keep_out(as_bot(self))
         pets.look_after(as_bot(self), snap)
@@ -759,6 +761,8 @@ class FarmingMixin(Parts):
         With every cell in a boss's circle the walk used to go anywhere, next to the boss too: the boss
         is left behind for a while instead (bosses.boxed_in), and left is True. None: no cell turned up."""
         me = snap["self"]
+        loop = zonefarm.loop_now(as_bot(self), loop)        # (through a danger zone while we farm it)
+        area = zonefarm.patrol_area(as_bot(self), area)     # (...or at random within it, with a beast)
         mine = list(getattr(self, "spot_no_go", ()))   # the player's no-go circles: never walked into
         no_go = bosses.no_go(as_bot(self), snap) + mine   # and the bosses and elites, in sight or just seen
         boxed = len(no_go) > len(mine)                    # (a boss or an elite kept away from)
@@ -1012,6 +1016,7 @@ class FarmingMixin(Parts):
         time resets, and the farming is over. (Seen: back from a dungeon, the stop time came on the
         last map but one, and the run ended in the cave nearby instead of where it started.)"""
         from .. import gathering      # here: gathering imports the Bot, which this is part of
+        hazards.require_out(as_bot(self))       # (never the end inside a danger zone: out of it first)
         held = bool(getattr(self, "daily_done", False))
         self.daily_done = True
         try:
@@ -1174,13 +1179,28 @@ class FarmingMixin(Parts):
 
     POINT_NEAR = 20       # cells a patrol point may be moved to reach walkable ground
 
-    def _patrol_points(self, map_id: int, points: Sequence[Sequence[int]]) -> list[tuple[int, int]] | None:
+    def _point_loops(self, map_id: int, points: Sequence[Sequence[int]]
+                     ) -> tuple[list[tuple[int, int]] | None, list[tuple[int, int]] | None]:
+        """The patrol points as walked to, and as walked through a danger zone while we farm it (the
+        same without farming inside zones, or on a map without one)."""
+        zones = dangerzones.for_map(map_id) if self.p.get("hazard_farm", False) else ()
+        if not zones:
+            loop = self._patrol_points(map_id, points)
+            return loop, loop
+        drawn = self._patrol_points(map_id, points, ground=atlas.open_model(map_id, frozenset((zones[0].kind,))))
+        if not drawn:
+            return None, None
+        closed = atlas.model(map_id)
+        return [c for c in ground_loop(map_id, drawn) if closed.ok(*c)] or None, drawn
+
+    def _patrol_points(self, map_id: int, points: Sequence[Sequence[int]], *,
+                       ground: MapModel | None = None) -> list[tuple[int, int]] | None:
         """The player's patrol points that can be walked to from here: each on walkable ground (or
         the nearest such cell within POINT_NEAR), never on a map exit, in our part of the map. They
         were taken as typed: one in a wall or out of reach stopped the spot ("can't be reached"),
         one on a door walked us off the map once a lap. The others are said once; none left: the
         patrol goes at random. None for no points."""
-        good, bad = usable_points(map_id, points, self.me())
+        good, bad = usable_points(map_id, points, self.me(), ground=ground)
         for p in bad:
             self.log(_("patrol point {x},{y} can't be walked to on {map} - left out",
                        x=p[0], y=p[1], map=atlas.label(map_id)), speak=True)
@@ -1196,7 +1216,7 @@ class FarmingMixin(Parts):
         would find no way and stop the run). clear_of: circles (x, y, radius) it is never in - the
         bosses and elites the patrol keeps away from (bosses.no_go); keep_out: rectangles likewise
         (the map's boss and elite zones). None when no such cell turned up."""
-        m = atlas.model(map_id)
+        m = hazards.ground(self, map_id)      # (a danger zone we farm is open)
         x0, y0, x1, y1 = (int(v) for v in (area or (1, 1, atlas.maps()[map_id]["w"], atlas.maps()[map_id]["h"])))
         mx, my = int(me["x"]), int(me["y"])
         ours = m.comp_of(mx, my) if m.ok(mx, my) else None
@@ -1221,10 +1241,12 @@ class FarmingMixin(Parts):
 
 
 def usable_points(map_id: int, points: Sequence[Sequence[int]], me: dict[str, Any] | None,
-                  near: int = 20) -> tuple[list[tuple[int, int]], list[tuple[int, int]]]:
+                  near: int = 20, *, ground: MapModel | None = None
+                  ) -> tuple[list[tuple[int, int]], list[tuple[int, int]]]:
     """(the patrol points as walked to, the ones that can't be): each moved to the nearest walkable
-    cell within near when it is a wall, never a map exit, in our part of the map (me)."""
-    m = atlas.model(map_id)
+    cell within near when it is a wall, never a map exit, in our part of the map (me). ground: the
+    model they are walked on (the map with a danger zone open); else the map's own."""
+    m = ground if ground is not None else atlas.model(map_id)
     mx, my = (int(me["x"]), int(me["y"])) if me else (0, 0)
     ours = m.comp_of(mx, my) if me and m.ok(mx, my) else None
     good: list[tuple[int, int]] = []

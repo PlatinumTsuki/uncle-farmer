@@ -209,6 +209,11 @@ PROFILE_DEFAULTS: dict[str, Any] = {
     "use_transport": True,    # cable cars and teleport circles when travelling
     "speed_beast": "auto",    # fusion beast to travel on: "auto" the fastest Swift one, "none", or its name
     "fight_beast": "none",    # fusion beast to fight as: "none" (most players, for long farms), "auto", or its name
+    # Farming inside a danger zone (engine/zonefarm), only when protected: the Poison Immunity talent
+    # in the swamp, or fight_beast as a Fierce fusion beast.
+    "hazard_farm": False,
+    "hazard_exit_power": 10,  # leave the zone when fusion power drops to this (6 to 90)
+    "hazard_back_power": 100,  # go back in once it is back to this (20 to 100, at least 10 above the leave line)
     "pets": [],               # pets in order, [{"name", "use"}]: the first ticked one that is ready comes out
     # Talents (engine/talents.py): off until the player ticks it - every reset costs 200 arnebia a point.
     "farm_talents": False,    # put on farm_talent_list at a talent master before a run farms
@@ -467,6 +472,9 @@ class Profile(BaseModel):
     use_transport: bool = PROFILE_DEFAULTS["use_transport"]
     speed_beast: str | bool = PROFILE_DEFAULTS["speed_beast"]
     fight_beast: str | bool = PROFILE_DEFAULTS["fight_beast"]
+    hazard_farm: bool = PROFILE_DEFAULTS["hazard_farm"]
+    hazard_exit_power: int = PROFILE_DEFAULTS["hazard_exit_power"]
+    hazard_back_power: int = PROFILE_DEFAULTS["hazard_back_power"]
     pets: list[Any] = PROFILE_DEFAULTS["pets"]
     farm_talents: bool = PROFILE_DEFAULTS["farm_talents"]
     farm_talent_list: list[str] = PROFILE_DEFAULTS["farm_talent_list"]

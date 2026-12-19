@@ -11,7 +11,9 @@ the scan, the setup, the script, the fights, the end. Behind the protocol is a s
   - our skills on the attack keys, with their cooldowns and the global cooldown, reported as the
     agent reports them (`casts`: who cast what, whom it hit, which monsters died);
   - HP and MP, potions on hotkeys, the character sheet (`ask sheet`) with contribution, experience,
-    bag load and drop time.
+    bag load, drop time and fusion power;
+  - on a map with a danger zone, once a test asks for it (danger()): 45 % pulses on a character in
+    the zone that nothing protects, fusion beasts on the bag's beast panel, and their fusion power.
 
 Time is the run's own clock (SimClock): waiting moves it on at once, so a night's farming runs in
 minutes. Every request also moves it on a little, as a real round trip does, so a loop that only
@@ -33,7 +35,8 @@ import socket
 import threading
 from typing import Any
 
-from unclefarmer import applog, atlas, gamekeys, paths, settings
+from unclefarmer import applog, atlas, dangerzones, gamekeys, paths, settings
+from unclefarmer.engine import beasts
 
 ME = 4242
 NAME = "Simchar"
@@ -71,6 +74,12 @@ PET_NAME = "Wild Eagle>><< Sky"
 PET_RED = "Pet Large Red Potion"
 RICE = "Pet Rice Roll"
 RESPAWN_ROWS = ["Please select your respawn method", "Map Respawn", "Respawn back to the City"]
+PULSE_SHARE = 0.45          # a danger zone's pulse: this share of max HP
+BEAST_GAP = 6.2             # seconds the server wants between two fusion changes
+FUSION_USED = 3.0           # fusion power a minute with a beast on...
+FUSION_BACK = 6.0           # ...and back a minute with none
+FUSION_LEAST = 10.0         # under it the game puts no beast on
+BEAST_PANEL = 2             # the bag panel of the fusion beasts
 
 
 class SimClock:
@@ -168,6 +177,18 @@ class World:
         self.target_reports = False      # casts name whom they struck ("targets", agent 44)
         self.walls_block_select = False  # select refuses without a clear line (agent 41's sight check)
         self.pet_hunters = 0             # monsters about that go for the pet, kept up as they die
+        self.beasts: list[dict[str, Any]] = []   # our fusion beasts (add_beast), the panel's rows
+        self.fusion = 100.0                      # fusion power
+        self.fused_at = clock.time()             # ... as of when
+        self.beast_changed = -math.inf
+        self.panel, self.cursor = 0, 0           # the bag panel and its cursor (used once we own a beast)
+        self.talents: list[str] = []             # activated talents (mem skills)
+        self.zone: dangerzones.Zone | None = None     # the danger zone that hurts here (danger())
+        self.beasts_protect = True               # (a test turns it off: a protection that fails)
+        self.pulse_every = 0.0
+        self.next_pulse = 0.0
+        self.home: tuple[float, float] | None = None
+        self.bare_since: float | None = None     # in the zone with nothing protecting us since
         for _i in range(monsters):
             self._spawn()
 
@@ -186,6 +207,97 @@ class World:
 
     def use_class(self, cls: str) -> None:
         self.skills = list(CLASS_SKILLS[cls])
+
+    # ------------------------------------------------------------------ a danger zone
+    def danger(self, pulse: float = 18.0) -> None:
+        """The map's danger zone, as in the game: walkable, and every `pulse` seconds it takes
+        PULSE_SHARE of max HP from a character in it that nothing protects (any fusion beast; the
+        swamp: Poison Immunity too). A respawn comes back where we stand now."""
+        self.zone = dangerzones.for_map(self.map_id)[0]
+        self.model = atlas.open_model(self.map_id, frozenset({self.zone.kind}))
+        self.pulse_every, self.next_pulse = pulse, self.clock.time() + pulse
+        self.home = (self.x, self.y)
+        self.truth.update(zone_hits=0, bare_longest=0, beast_ran_out=0, beasts_on=0)
+        self.truth["fusion_low"] = int(self.fusion)
+
+    def add_beast(self, name: str, beast_id: int = 501) -> None:
+        """One of our fusion beasts (its kind and HP from data/beasts.json), off."""
+        self.beasts.append({"id": beast_id, "name": name, "active": False, "usable_at": 0, "expires_at": 0})
+
+    def in_zone(self) -> bool:
+        closed = atlas.model(self.map_id)
+        return self.zone is not None and closed.in_zone(self.x, self.y) is not None
+
+    def protected(self) -> bool:
+        if self.beasts_protect and any(b["active"] for b in self.beasts):
+            return True
+        return self.zone is not None and self.zone.talent is not None and self.zone.talent in self.talents
+
+    def _fusion(self, now: float) -> None:
+        elapsed, self.fused_at = now - self.fused_at, now
+        on = next((b for b in self.beasts if b["active"]), None)
+        if on is None:
+            self.fusion = min(100.0, self.fusion + FUSION_BACK * elapsed / 60.0)
+            return
+        self.fusion = max(0.0, self.fusion - FUSION_USED * elapsed / 60.0)
+        if "fusion_low" in self.truth:
+            self.truth["fusion_low"] = min(self.truth["fusion_low"], int(self.fusion))
+        if self.fusion <= 0:
+            self.unfuse(on)
+            self.truth["beast_ran_out"] = self.truth.get("beast_ran_out", 0) + 1
+
+    def _pulses(self, now: float) -> None:
+        if not self.pulse_every or self.dead:
+            return
+        bare = self.in_zone() and not self.protected()
+        self.bare_since = (self.bare_since or now) if bare else None
+        if self.bare_since is not None:             # the longest stretch in the zone unprotected (s)
+            self.truth["bare_longest"] = max(self.truth["bare_longest"], int(now - self.bare_since))
+        while now >= self.next_pulse:
+            self.next_pulse += self.pulse_every
+            if bare and not self.dead:
+                self.truth["zone_hits"] += 1
+                self._hurt(PULSE_SHARE * self.maxhp)
+
+    def _beast_hp(self, beast: dict[str, Any]) -> int:
+        return int(beasts.known().get(beast["name"], {}).get("hp", 0))
+
+    def fuse(self, beast: dict[str, Any]) -> None:
+        """On: max HP up by the beast's, HP as it was (as the game does it)."""
+        beast["active"] = True
+        self.maxhp += self._beast_hp(beast)
+        self.truth["beasts_on"] = self.truth.get("beasts_on", 0) + 1
+
+    def unfuse(self, beast: dict[str, Any]) -> None:
+        """Off: max HP down again, and HP capped to it."""
+        beast["active"] = False
+        self.maxhp -= self._beast_hp(beast)
+        self.hp = min(self.hp, self.maxhp)
+
+    def _panel_key(self, key: str) -> None:
+        if key in ("left", "right"):
+            self.panel = (self.panel + (1 if key == "right" else -1)) % 7
+            self.cursor = 0
+        elif key in ("up", "down"):
+            rows = len(self.beasts) if self.panel == BEAST_PANEL else 1
+            self.cursor = (self.cursor + (1 if key == "down" else -1)) % rows
+        elif self.panel == BEAST_PANEL and self.cursor < len(self.beasts):
+            self._use_beast(self.beasts[self.cursor])
+
+    def _use_beast(self, beast: dict[str, Any]) -> None:
+        now = self.clock.time()
+        if now - self.beast_changed < BEAST_GAP:
+            return                    # the server ignores a change this soon
+        if beast["active"]:
+            self.unfuse(beast)
+        elif self.fusion < FUSION_LEAST:
+            return
+        else:
+            for other in self.beasts:
+                if other["active"]:
+                    self.unfuse(other)
+            self.fuse(beast)
+        self.beast_changed = now
 
     # ------------------------------------------------------------------ the world moving on
     def _start_cell(self) -> tuple[float, float]:
@@ -234,12 +346,15 @@ class World:
         self.sheet_due = None
         self.sheet_seen = now
         self.sheet = {"level": self.level, "mp": int(self.mp), "maxmp": self.maxmp, "hp": int(self.hp),
-                      "maxhp": self.maxhp, "load": self.load, "maxload": self.maxload, "fusion": 99.0,
+                      "maxhp": self.maxhp, "load": self.load, "maxload": self.maxload,
+                      "fusion": round(self.fusion, 1) if self.beasts else 99.0,
                       "drop_seconds": int(self.drop_seconds), "counter": 0, "counter_name": "",
                       "contribution": self.contribution, "xp_needed": self.xp_needed, "merit": 0}
 
     def update(self) -> None:
         now = self.clock.time()
+        if self.beasts:
+            self._fusion(now)
         self._sheet_arrives(now)
         dt = min(5.0, now - self.last)
         self.last = now
@@ -247,6 +362,7 @@ class World:
             return
         self._walk(dt)
         self._pet_moves(dt)
+        self._pulses(now)
         for m in list(self.monsters.values()):
             if m.died_at is not None:
                 if now - m.died_at > 3.0:
@@ -397,6 +513,9 @@ class World:
         self.held = {c: set() for c in self.held}
         self.follow = None
         self.target = None
+        for beast in self.beasts:
+            if beast["active"]:
+                self.unfuse(beast)
         self.open_window("respawn", RESPAWN_ROWS, row=1)
 
     def open_window(self, kind: str, rows: list[str], row: int = 0) -> None:
@@ -406,7 +525,7 @@ class World:
     def respawn(self) -> None:
         self.dead = False
         self.hp, self.mp = self.maxhp, self.maxmp
-        self.x, self.y = self._start_cell()
+        self.x, self.y = self.home or self._start_cell()
         self.dialog = None
 
     # ------------------------------------------------------------------ what the bot does
@@ -435,6 +554,8 @@ class World:
             self.points_seen = now          # the points key: the answer comes into `mem self`
         elif key == "shift+r":
             self.pet_vitals_seen = now
+        elif self.beasts and key in ("up", "down", "left", "right", "rctrl"):
+            self._panel_key(key)
 
     def window_key(self, key: str) -> None:
         """An open window takes the keys: the movement keys move its cursor (no walking)."""
@@ -596,7 +717,8 @@ class World:
         pet = self.pet
         if self.points_seen is not None:
             # the points key's answer, "points;fusion[;amiability]" as the game sends it
-            me["points"] = {"raw": "0", "n": 0, "fusion": 100.0, "age_ms": int(1000 * (now - self.points_seen))}
+            me["points"] = {"raw": "0", "n": 0, "fusion": round(self.fusion, 1) if self.beasts else 100.0,
+                            "age_ms": int(1000 * (now - self.points_seen))}
             if pet is not None and not pet["dead"]:
                 me["points"]["pet"] = round(pet["amiability"], 1)
         if pet is not None and self.pet_vitals_seen is not None:
@@ -954,14 +1076,17 @@ class SimGame:
             return j(self._ui(w))
         if which == "skills":
             return j({"combat": [{"id": i + 1, "name": s[0]} for i, s in enumerate(w.skills)],
-                      "attack_keys": {str(i + 1): i + 1 for i in range(len(w.skills))}, "talents": []})
+                      "attack_keys": {str(i + 1): i + 1 for i in range(len(w.skills))},
+                      "talents": [{"id": 900 + i, "b": 1, "name": t} for i, t in enumerate(w.talents)]})
+        if which == "beasts":
+            return j(w.beasts)
         if which == "bagfull":
             return j(w.bag_full_rows())
         if which == "pets":
             pet = w.pet
             return j([] if pet is None else [{"id": PET, "name": PET_NAME,
                                               "usable_at": 2e9 if pet["dead"] else -1}])
-        if which in ("beasts", "equipment"):
+        if which == "equipment":
             return j([])
         self.unknown["mem " + which] = self.unknown.get("mem " + which, 0) + 1
         return j({"ok": False, "error": "unknown section: " + which})
@@ -973,8 +1098,8 @@ class SimGame:
 
     @staticmethod
     def _ui(w: World) -> dict[str, Any]:
-        return {"panel": 0, "category": 0, "cursor": 0, "target": w.target, "dialogs": 1 if w.dialog else 0,
-                "attack_page": 0}
+        return {"panel": w.panel, "category": 0, "cursor": w.cursor, "target": w.target,
+                "dialogs": 1 if w.dialog else 0, "attack_page": 0}
 
 
 # ---------------------------------------------------------------------- the soak harness

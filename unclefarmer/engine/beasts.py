@@ -22,6 +22,11 @@ ignored by the server and costs the presses' waits. Getting OFF a Swift beast fo
 held back: its skills are off. When the game doesn't take a beast, it is left alone for a while that
 grows with each refusal in a row (REFUSED_FOR, doubled up to REFUSED_MAX), the run goes on, and the
 refusal is logged once until the beast is taken again.
+
+Farming inside a danger zone (engine/zonefarm), the beast that protects there is left as it is by
+ensure() and off() (the bot's `zone` state says when), and while its fusion power refills, or is
+kept for a zone, no beast that costs power goes on. The zone farming puts its beast on with wear()
+and takes it off with take_off().
 """
 
 from __future__ import annotations
@@ -160,18 +165,50 @@ def _taken(b: Bot, beast: dict[str, Any]) -> None:
 def ensure(b: Bot, purpose: Any = None) -> None:
     """Get into the right beast for purpose (or out of a Swift one before a fight). Quiet and
     cheap when it is already right; never stops the run if the panel can't be worked. A beast goes
-    on only after QUIET seconds without an attack."""
+    on only after QUIET seconds without an attack. Never while a danger zone needs the beast as it
+    is."""
+    zone = getattr(b, "zone", None)
+    if zone is not None and zone.holds_beast():
+        return
     rows = owned(b)
     if purpose == TRAVEL and _travel_waits(b, rows):
         return
     if not rows:
         return
+    pick = _setting(b, purpose)
+    want, low_power = _wanted(b, rows, purpose, pick)
+    kept = want is not None and not want.get("free") and zone is not None and zone.blocks_beast()
+    if kept:
+        want = _free_instead(b, rows, purpose, pick)     # its fusion power is kept for a danger zone
+    active = next((r for r in rows if r["active"]), None)
+    if want is None:
+        if kept:
+            if purpose == TRAVEL:
+                _on_foot(b, "zone", _("on foot: the fusion power is kept for the danger zone"))
+        elif purpose == TRAVEL and not (low_power and pick != "none"):
+            _say_why_no_mount(b, rows, pick)
+        _off_the_swift_one(b, rows, active, purpose)
+        return
+    if active and active["id"] == want["id"]:
+        return
+    if purpose == TRAVEL and _short_walk(b):
+        return            # whatever is on stays on: no change for a few steps
+    _put_on(b, rows, want, active, purpose)
+
+
+def _setting(b: Bot, purpose: Any) -> str:
+    """The player's beast for this purpose: "none", "auto" or a name."""
+    pick = b.p.get("speed_beast" if purpose == TRAVEL else "fight_beast", "auto" if purpose == TRAVEL else "none")
+    if pick == "none" and purpose == TRAVEL and getattr(b, "walk_only", False):
+        return "auto"     # the walking assistant always rides: that is what it is for
+    return pick
+
+
+def _wanted(b: Bot, rows: list[dict[str, Any]], purpose: Any, pick: str) -> tuple[dict[str, Any] | None, bool]:
+    """(the beast that should be on for purpose, None for none; fusion power low)."""
     refused = b.beasts_refused
     pw = power(b.me())
     low_power = _resting(b, pw)
-    pick = b.p.get("speed_beast" if purpose == TRAVEL else "fight_beast", "auto" if purpose == TRAVEL else "none")
-    if pick == "none" and purpose == TRAVEL and getattr(b, "walk_only", False):
-        pick = "auto"     # the walking assistant always rides: that is what it is for
     if pick == "none":
         want = None       # the player's choice (for fighting: only get off the Swift one)
     elif pick == "auto":
@@ -187,20 +224,21 @@ def ensure(b: Bot, purpose: Any = None) -> None:
         want = None
     elif not low_power:
         b.said_low_power = False
-    active = next((r for r in rows if r["active"]), None)
-    if want is None:
-        if purpose == TRAVEL and not (low_power and pick != "none"):
-            _say_why_no_mount(b, rows, pick)
-        # Nothing fits. A Swift beast must not stay on for a fight: its skills are off.
-        if purpose == FIGHT and active and active["kind"] == "swift":
-            if _press(b, rows, active):
-                b.log(_("got off {beast} for the fight", beast=active["name"]))
-        return
-    if active and active["id"] == want["id"]:
-        return
-    if purpose == TRAVEL and _short_walk(b):
-        return            # whatever is on stays on: no change for a few steps
-    _put_on(b, rows, want, active, purpose)
+    return want, low_power
+
+
+def _off_the_swift_one(b: Bot, rows: list[dict[str, Any]], active: dict[str, Any] | None, purpose: Any) -> None:
+    """Nothing fits. A Swift beast must not stay on for a fight: its skills are off."""
+    if purpose == FIGHT and active and active["kind"] == "swift" and _press(b, rows, active):
+        b.log(_("got off {beast} for the fight", beast=active["name"]))
+
+
+def _free_instead(b: Bot, rows: list[dict[str, Any]], purpose: Any, pick: str) -> dict[str, Any] | None:
+    """What goes on instead of a beast whose fusion power is kept: with "auto" for travel, a Swift
+    one that costs none."""
+    if purpose != TRAVEL or pick != "auto":
+        return None
+    return choose([r for r in rows if r.get("free")], TRAVEL, b.beasts_refused, clock_for(b))
 
 
 def _short_walk(b: Bot) -> bool:
@@ -357,11 +395,34 @@ def ride_any(b: Bot) -> bool:
 
 
 def off(b: Bot) -> None:
-    """Get off whatever beast is on (the end of a run, somewhere safe)."""
+    """Get off whatever beast is on (the end of a run, somewhere safe), unless a danger zone needs
+    it."""
+    zone = getattr(b, "zone", None)
+    if zone is not None and zone.holds_beast():
+        return
+    take_off(b)
+
+
+def take_off(b: Bot) -> bool:
+    """Get off the beast that is on. True once it is off."""
     rows = owned(b)
     active = next((r for r in rows if r["active"]), None)
     if active and _press(b, rows, active):
         b.log(_("got off {beast}", beast=active["name"]))
+        return True
+    return False
+
+
+def wear(b: Bot, beast_id: int) -> bool:
+    """Fuse with this beast to go into a danger zone (outside it): as any beast, only after QUIET
+    seconds without an attack. True once it is on."""
+    rows = owned(b)
+    want = next((r for r in rows if r["id"] == beast_id), None)
+    if want is None:
+        return False
+    if not want["active"]:
+        _put_on(b, rows, want, next((r for r in rows if r["active"]), None), FIGHT)
+    return any(r["id"] == beast_id and r["active"] for r in owned(b))
 
 
 def _press(b: Bot, rows: list[dict[str, Any]], beast: dict[str, Any], until_attacked: bool = False) -> bool:

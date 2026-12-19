@@ -2809,6 +2809,9 @@ msgstr "HP"
 msgid "HP and MP are read with the key again: {why}"
 msgstr "HP aur MP ab phir key se padhe ja rahe hain: {why}"
 
+msgid "HP is low: leaving {zone}"
+msgstr "HP kam hai: {zone} se nikal rahe hain"
+
 msgid "HP isn't coming back while resting ({pct}%) - fighting on"
 msgstr "aaram karte hue HP wapas nahi aa rahi ({pct}%) - ladai jari"
 
@@ -7158,6 +7161,9 @@ msgstr "ek chat line"
 msgid "a chest in sight, {n} steps away: going to open it"
 msgstr "ek chest nazar aaya, {n} qadam door: kholne ja raha hai"
 
+msgid "a chest in {zone}: left alone"
+msgstr "{zone} mein ek chest: chhor rahe hain"
+
 msgid "a chest turned up on {map} - looking for it (up to {n} minutes)"
 msgstr "{map} par chest aaya hai - use dhoond rahe hain ({n} minutes tak)"
 
@@ -7702,6 +7708,9 @@ msgstr ""
 
 msgid "chests on {map} stay unopened longer now - looking for them again"
 msgstr "{map} par chests ab der tak band rehte hain - phir se dhoond rahe hain"
+
+msgid "choose a Fierce fusion beast to fight in {zone}"
+msgstr "{zone} mein larne ke liye koi Fierce fusion beast chunein"
 
 msgid "choose the officers first: Tools, Hunting bounties"
 msgstr "pehle officers chuno: Tools, Hunting bounties"
@@ -8281,6 +8290,9 @@ msgstr "farm '{opt}' nahi jaanta. Ye leta hai: {opts}"
 msgid "farmed {time}"
 msgstr "{time} farming ki"
 
+msgid "farming inside zones is off: leaving {zone}"
+msgstr "zones ke andar farming band hai: {zone} se nikal rahe hain"
+
 msgid "farming is over"
 msgstr "farming khatam"
 
@@ -8404,8 +8416,25 @@ msgstr "{n} {potion} fuse karna"
 msgid "fused {k} {src} into {n} {potion}"
 msgstr "{k} {src} ko {n} {potion} mein fuse kiya"
 
+msgid ""
+"fusion power can't be read (the game's agent is too old: update it) - staying out of the zones"
+msgstr ""
+"fusion power parhi nahi ja sakti (game ka agent bohat purana hai: use update karein) - zones se bahar hi rahenge"
+
+msgid "fusion power can't be read - staying out of the zones"
+msgstr "fusion power parhi nahi ja sakti - zones se bahar hi rahenge"
+
+msgid "fusion power can't be read: leaving {zone}"
+msgstr "fusion power parhi nahi ja sakti: {zone} se nikal rahe hain"
+
 msgid "fusion power {n} - on foot until it is back to {back}"
 msgstr "fusion power {n} - {back} tak wapas aane tak paidal"
+
+msgid "fusion power {n}: leaving {zone}"
+msgstr "fusion power {n}: {zone} se nikal rahe hain"
+
+msgid "fusion power {n}: waiting for {back} before going into {zone}"
+msgstr "fusion power {n}: {zone} mein jaane se pehle {back} ka intezar"
 
 msgid "game"
 msgstr "game"
@@ -8684,6 +8713,9 @@ msgstr "{who} ke game mein"
 
 msgid "in {zone} - leaving it"
 msgstr "{zone} mein - bahar nikal rahe hain"
+
+msgid "in {zone}, protected by {what}"
+msgstr "{zone} mein, {what} se mehfooz"
 
 msgid "it didn't start"
 msgstr "yeh shuru nahi hua"
@@ -9205,6 +9237,9 @@ msgstr "aisa koi menu entry nahi: \"{want}\""
 msgid "no menu is open, nothing to choose"
 msgstr "koi menu khula nahi hai, choose karne ke liye kuch nahi"
 
+msgid "no monster left in {zone}: leaving it"
+msgstr "{zone} mein koi monster nahi bacha: bahar nikal rahe hain"
+
 msgid "no more lots on the list"
 msgstr "list mein aur koi lot nahin"
 
@@ -9406,6 +9441,9 @@ msgid ""
 "not choosing in the menu directly ({why}) - moving to the entry with the keys"
 msgstr ""
 "menu mein seedha nahi chun rahe ({why}) - keys se entry tak ja rahe hain"
+
+msgid "not enough HP to go into {zone} yet"
+msgstr "{zone} mein jaane ke liye abhi HP kaafi nahi"
 
 msgid "not enough MP for {skill} ({mp} of {top}) - going another way"
 msgstr ""
@@ -9633,6 +9671,9 @@ msgstr "paidal: hamara Swift fusion beast expire ho chuka hai"
 
 msgid "on foot: the fusion beast list couldn't be read"
 msgstr "paidal: fusion beast ki list parhi nahi ja saki"
+
+msgid "on foot: the fusion power is kept for the danger zone"
+msgstr "paidal: fusion power khatarnak zone ke liye bacha rahe hain"
 
 msgid "on foot: the game won't let {beast} on for {secs} s more"
 msgstr "paidal: game mazeed {secs} s tak {beast} par sawaar nahi hone dega"
@@ -10276,6 +10317,9 @@ msgstr "intezar ke dauran aap ne roka: character logout hi rahega"
 
 msgid "stopped inside {zone}: leave it yourself"
 msgstr "{zone} ke andar ruk gaye: khud bahar niklein"
+
+msgid "stopped inside {zone}: leave it yourself ({beast} is still on)"
+msgstr "{zone} ke andar ruk gaye: khud bahar niklein ({beast} abhi on hai)"
 
 msgid "stopped with {n} Vitality left, as you set"
 msgstr "aap ki tarteeb ke mutabiq {n} Vitality baqi rehte ruk gaye"
@@ -12074,6 +12118,9 @@ msgstr ""
 msgid "wait_until: timeout= is from 1 to {most} seconds, not {value}"
 msgstr "wait_until: timeout= 1 se {most} seconds tak hai, {value} nahin"
 
+msgid "waiting for a quiet moment"
+msgstr "sukoon ke lamhe ka intezar"
+
 msgid "waiting for the game opened for {name} to start"
 msgstr "{name} ke liye khole gaye game ke shuru hone ka intezar"
 
@@ -12284,8 +12331,23 @@ msgid ""
 msgstr ""
 "{a}: gang base ka bahar ka rasta us ke outer hall mein hai, jo yahan se deewar se band hai - khud bahar nikal kar dobara shuru karein"
 
+msgid "{beast} is a Swift: its skills would be off - not used in {zone}"
+msgstr ""
+"{beast} Swift hai: uski skills band ho jaayengi - {zone} mein istemal nahi hogi"
+
+msgid "{beast} is off: leaving {zone}"
+msgstr "{beast} off hai: {zone} se nikal rahe hain"
+
+msgid ""
+"{beast} isn't in the bot's list of fusion beasts yet - not used in {zone}"
+msgstr ""
+"{beast} abhi bot ki fusion beast list mein nahi - {zone} mein istemal nahi hogi"
+
 msgid "{beast} taken after {n} refusals"
 msgstr "{n} baar inkaar ke baad {beast} le liya gaya"
+
+msgid "{beast} wouldn't go on - staying out of {zone}"
+msgstr "{beast} lag nahi saki - {zone} se bahar hi rahenge"
 
 msgid "{better} is ready again - putting {pet} away for it"
 msgstr "{better} phir tayyar hai - iske liye {pet} ko wapas bhej rahe hain"
@@ -13425,12 +13487,18 @@ msgstr "{what} pehle se pehne hue hain"
 msgid "{what} are worn"
 msgstr "{what} pehna diye gaye"
 
+msgid "{what} can't be confirmed: leaving {zone}"
+msgstr "{what} ki tasdeeq nahi ho sakti: {zone} se nikal rahe hain"
+
 msgid "{what} can't be negative, not {value}"
 msgstr "{what} manfi nahi ho sakta, {value} nahi"
 
 msgid ""
 "{what} changed since it was interrupted, so it starts from the beginning"
 msgstr "{what} rukne ke baad badal gaya, is liye shuru se chalega"
+
+msgid "{what} did not protect us in {zone} - staying out of it"
+msgstr "{what} ne humein {zone} mein nahi bachaya - us se bahar hi rahenge"
 
 msgid "{what} for {name}"
 msgstr "{name} ke liye {what}"
@@ -13443,6 +13511,9 @@ msgstr "{who} ke liye {what} intezar mein hai: {why}"
 
 msgid "{what} for {who}: {outcome} ({why})"
 msgstr "{who} ke liye {what}: {outcome} ({why})"
+
+msgid "{what} isn't activated: staying out of {zone}"
+msgstr "{what} activate nahi hai: {zone} se bahar hi rahenge"
 
 msgid "{what} must be a number, not {value}"
 msgstr "{what} number hona chahiye, {value} nahi"

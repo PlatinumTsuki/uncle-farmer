@@ -2729,6 +2729,9 @@ msgstr ""
 msgid "HP and MP are read with the key again: {why}"
 msgstr ""
 
+msgid "HP is low: leaving {zone}"
+msgstr ""
+
 msgid "HP isn't coming back while resting ({pct}%) - fighting on"
 msgstr ""
 
@@ -6790,6 +6793,9 @@ msgstr ""
 msgid "a chest in sight, {n} steps away: going to open it"
 msgstr ""
 
+msgid "a chest in {zone}: left alone"
+msgstr ""
+
 msgid "a chest turned up on {map} - looking for it (up to {n} minutes)"
 msgstr ""
 
@@ -7301,6 +7307,9 @@ msgid ""
 msgstr ""
 
 msgid "chests on {map} stay unopened longer now - looking for them again"
+msgstr ""
+
+msgid "choose a Fierce fusion beast to fight in {zone}"
 msgstr ""
 
 msgid "choose the officers first: Tools, Hunting bounties"
@@ -7840,6 +7849,9 @@ msgstr ""
 msgid "farmed {time}"
 msgstr ""
 
+msgid "farming inside zones is off: leaving {zone}"
+msgstr ""
+
 msgid "farming is over"
 msgstr ""
 
@@ -7957,7 +7969,23 @@ msgstr ""
 msgid "fused {k} {src} into {n} {potion}"
 msgstr ""
 
+msgid ""
+"fusion power can't be read (the game's agent is too old: update it) - staying out of the zones"
+msgstr ""
+
+msgid "fusion power can't be read - staying out of the zones"
+msgstr ""
+
+msgid "fusion power can't be read: leaving {zone}"
+msgstr ""
+
 msgid "fusion power {n} - on foot until it is back to {back}"
+msgstr ""
+
+msgid "fusion power {n}: leaving {zone}"
+msgstr ""
+
+msgid "fusion power {n}: waiting for {back} before going into {zone}"
 msgstr ""
 
 msgid "game"
@@ -8224,6 +8252,9 @@ msgid "in {who}'s game"
 msgstr ""
 
 msgid "in {zone} - leaving it"
+msgstr ""
+
+msgid "in {zone}, protected by {what}"
 msgstr ""
 
 msgid "it didn't start"
@@ -8718,6 +8749,9 @@ msgstr ""
 msgid "no menu is open, nothing to choose"
 msgstr ""
 
+msgid "no monster left in {zone}: leaving it"
+msgstr ""
+
 msgid "no more lots on the list"
 msgstr ""
 
@@ -8900,6 +8934,9 @@ msgstr ""
 
 msgid ""
 "not choosing in the menu directly ({why}) - moving to the entry with the keys"
+msgstr ""
+
+msgid "not enough HP to go into {zone} yet"
 msgstr ""
 
 msgid "not enough MP for {skill} ({mp} of {top}) - going another way"
@@ -9112,6 +9149,9 @@ msgid "on foot: our Swift fusion beast has expired"
 msgstr ""
 
 msgid "on foot: the fusion beast list couldn't be read"
+msgstr ""
+
+msgid "on foot: the fusion power is kept for the danger zone"
 msgstr ""
 
 msgid "on foot: the game won't let {beast} on for {secs} s more"
@@ -9729,6 +9769,9 @@ msgid "stopped by you during the wait: the character stays logged out"
 msgstr ""
 
 msgid "stopped inside {zone}: leave it yourself"
+msgstr ""
+
+msgid "stopped inside {zone}: leave it yourself ({beast} is still on)"
 msgstr ""
 
 msgid "stopped with {n} Vitality left, as you set"
@@ -11421,6 +11464,9 @@ msgstr ""
 msgid "wait_until: timeout= is from 1 to {most} seconds, not {value}"
 msgstr ""
 
+msgid "waiting for a quiet moment"
+msgstr ""
+
 msgid "waiting for the game opened for {name} to start"
 msgstr ""
 
@@ -11619,7 +11665,20 @@ msgid ""
 "{a}: the gang base's way out is in its outer hall, walled off from here - walk out yourself and start again"
 msgstr ""
 
+msgid "{beast} is a Swift: its skills would be off - not used in {zone}"
+msgstr ""
+
+msgid "{beast} is off: leaving {zone}"
+msgstr ""
+
+msgid ""
+"{beast} isn't in the bot's list of fusion beasts yet - not used in {zone}"
+msgstr ""
+
 msgid "{beast} taken after {n} refusals"
+msgstr ""
+
+msgid "{beast} wouldn't go on - staying out of {zone}"
 msgstr ""
 
 msgid "{better} is ready again - putting {pet} away for it"
@@ -12697,11 +12756,17 @@ msgstr ""
 msgid "{what} are worn"
 msgstr ""
 
+msgid "{what} can't be confirmed: leaving {zone}"
+msgstr ""
+
 msgid "{what} can't be negative, not {value}"
 msgstr ""
 
 msgid ""
 "{what} changed since it was interrupted, so it starts from the beginning"
+msgstr ""
+
+msgid "{what} did not protect us in {zone} - staying out of it"
 msgstr ""
 
 msgid "{what} for {name}"
@@ -12714,6 +12779,9 @@ msgid "{what} for {who} is waiting: {why}"
 msgstr ""
 
 msgid "{what} for {who}: {outcome} ({why})"
+msgstr ""
+
+msgid "{what} isn't activated: staying out of {zone}"
 msgstr ""
 
 msgid "{what} must be a number, not {value}"

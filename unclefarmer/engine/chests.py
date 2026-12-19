@@ -28,7 +28,7 @@ import math
 from typing import TYPE_CHECKING, Any
 
 from ..i18n import _
-from . import bosses, transactions
+from . import bosses, transactions, zonefarm
 
 if TYPE_CHECKING:
     from .bot import Bot
@@ -126,7 +126,7 @@ def pick(bot: Bot, snap: dict[str, Any]) -> dict[str, Any] | None:
     for e in found:
         if bot.chests.skip.get(e["id"], 0) > now or (boss_list and bosses.too_close(e, boss_list, keep)):
             continue
-        if mine and not bosses.clear_of((e["x"], e["y"]), mine):
+        if (mine and not bosses.clear_of((e["x"], e["y"]), mine)) or zonefarm.skips_chest(bot, e):
             continue
         steps = bot.walk_dist(snap, e, REMEMBERED_STEPS if e.get("remembered") else MOST_STEPS)
         if steps != math.inf and (best is None or steps < best[0]):

@@ -10,7 +10,7 @@ import math
 import time
 from typing import Any
 
-from ... import applog, atlas, jsonio as json, knowledge, settings, travel
+from ... import applog, jsonio as json, knowledge, settings, travel
 from ...atlaslib import MapModel
 from ...i18n import _
 from .. import hazards, menus, npccheck, team
@@ -461,7 +461,7 @@ class DialogsMixin(Parts):
         if not spots:
             return None
         self.log(_("{npc} isn't in sight - looking for it", npc=name))
-        m = atlas.model(mid)
+        m = hazards.ground(self, mid)         # (a danger zone we farm is open: we may stand in it)
         def seen(_me: Any) -> bool:
             return self.find_npc(name, at, within) is not None
         for spot in spots:
@@ -566,7 +566,7 @@ class DialogsMixin(Parts):
         if npc is None:
             self.log(_("can't find {npc} here", npc=name), speak=True)
             return None
-        m = atlas.model(self.map_id())
+        m = hazards.ground(self, self.map_id())     # (a danger zone we farm is open: we may stand in it)
         if not stand or math.hypot(stand[0] - npc["x"], stand[1] - npc["y"]) > 3:
             me = self.me()
             stand = m.nearest_walkable(int(round(npc["x"])), int(round(npc["y"])) + 1, 4,

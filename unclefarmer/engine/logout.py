@@ -25,7 +25,7 @@ from typing import TYPE_CHECKING, Any
 
 from .. import gamekeys, numerals, settings
 from ..i18n import _
-from . import restarts
+from . import hazards, restarts
 from .botparts.base import Stopped
 
 if TYPE_CHECKING:
@@ -189,6 +189,8 @@ def wait_out(bot: Bot, minutes: int, asked_by: str, tell: Tell) -> None:
         tell(_("I don't know this character's saved account, so I couldn't log back in. "
                "Log in to it once with Uncle Farmer open first."))
         return
+    if hazards.farming_inside(bot):
+        hazards.require_out(bot)    # logged out inside a zone, it would come back in it, maybe unprotected
     count: Callable[[bool], None] | None = getattr(bot, "_count_pause", None)
     if count is not None:
         count(True)                 # read the bag and sheet while the character is still in

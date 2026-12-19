@@ -2097,7 +2097,41 @@ Walking out only limits the damage: a burst can still kill. After a death in one
 character never comes back on the spot: with Resurrection Crystals ticked it comes back at the start
 of the map with a crystal, otherwise where it would have before (a follower: on the map, unless the
 player it follows says otherwise). If you press Stop while the character is inside, the bot moves
-nothing and only tells you where it is: leave the zone yourself.
+nothing and only tells you where it is (and that its fusion beast is still on): leave the zone
+yourself.
+
+#### Farming inside a zone
+
+A character can farm inside these zones while it is farming their map, but only when this is turned on
+(`hazard_farm` in the character's settings, off by default; the settings window has no box for it yet) and
+only when something protects it:
+
+- in the Poison Swamp, the Poison Immunity talent; or
+- in all three, the beast chosen in **Fight as fusion beast**, when it is a usable Fierce beast ("auto"
+  takes your strongest one). A Swift beast protects too, but your skills are off on it, so it is never
+  used to farm.
+
+With the talent, the bot goes in once HP is at 95 % and nothing has taken any for 20 seconds, and farms
+the swamp like any other ground; if the talent is turned off meanwhile, it walks out.
+
+With a beast it goes by visits. When a monster is in the zone, the bot takes the beast off and waits until
+the fusion power is back (to `hazard_back_power`, 100 by default, from 20 to 100). Then it waits for a
+quiet moment, a little away from the zone, taking on no new monster for up to 90 seconds. It puts the
+beast on outside, drinks red potions up to 95 % HP (the beast raises your maximum HP, not your HP; without
+a red potion, being at full HP before the beast went on is enough) and goes in. Inside, it reads the
+fusion power and the beast every few seconds and walks out, beast still on:
+
+- when the power reaches `hazard_exit_power` (10 by default, from 6 to 90; a fight under way ends first
+  while the power allows);
+- when the beast is gone, or a hit no monster cast took a fifth of your HP (that beast is not used again
+  that run, and the zone is left alone for 10 minutes);
+- when HP is under 60 %, or no monster has been in the zone for 45 seconds;
+- before a trip to town, a `wait` by message, or the end of the farm.
+
+The beast comes off outside. After low power it stays off until the power is back, and meanwhile no beast
+that costs fusion power is used (a free Swift still may); the farm goes on outside. Chests inside a zone
+are left alone. The protection is what keeps the character alive: a burst of pulses on an unprotected one
+can kill before it gets out.
 
 ## Several games at once
 

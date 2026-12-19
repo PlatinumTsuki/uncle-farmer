@@ -11,7 +11,7 @@ from typing import Any, Literal
 
 from ... import atlas, gamekeys, jsonio
 from ...i18n import _
-from .. import combat, followopts, hazards, potions, repair, teamhunt
+from .. import combat, followopts, hazards, potions, repair, teamhunt, zonefarm
 from .base import (CONFIRM, RESPAWN, STOPPING, LosingFight, Respawned, Stopped, is_respawn_menu, potion_kind)
 from ...link import GameLink
 from .parts import as_bot, Parts
@@ -824,6 +824,7 @@ class HealthMixin(Parts):
             self._attack_vitals_until = now + 4.0
         self.hp_seen = me.get("hp")
         hazards.watch_hp(as_bot(self), me)      # (a big hit nobody cast near a danger zone)
+        zonefarm.watch(as_bot(self), me)        # (inside one: the protection, and a reason to leave)
 
         # Keep HP near full: drink as soon as one potion's worth is missing (potion_plan), as
         # often as the potion's cooldown allows.

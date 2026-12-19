@@ -144,9 +144,8 @@ class WalkingMixin(Parts):
 
     def ground(self, mid: int) -> MapModel:
         """The map model to walk on: atlas.model, except while walking out of a danger zone, when
-        that zone is walkable so the way out can be planned (engine/hazards)."""
-        kinds = hazards.open_kinds(self)
-        return atlas.open_model(mid, kinds) if kinds else atlas.model(mid)
+        that zone is walkable so the way out can be planned, or farming inside one (engine/hazards)."""
+        return hazards.ground(self, mid)
 
     def walk_diag(self, target: tuple[float, float], map_before: int | None = None, tol: float = 0.5, timeout: float | None = None, near: Callable[[dict[str, Any]], bool] | None = None) -> str:
         """Hold the east-west and the north-south key together, letting go of each once its
@@ -351,6 +350,7 @@ class WalkingMixin(Parts):
     def walk_to(self, cell: tuple[float, float], map_change: bool = False, near: Callable[[dict[str, Any]], bool] | None = None) -> str:
         """Walk to a cell on this map, around walls. Returns 'arrived', 'map', 'near' or 'stuck'."""
         mid = self.map_id()
+        opened = hazards.open_kinds(self, mid)      # (a danger zone open: farming it, or walking out)
         m = self.ground(mid)
         cell = self._walk_goal(m, mid, cell, map_change)
         self.walk_target = (mid, cell)
@@ -363,9 +363,10 @@ class WalkingMixin(Parts):
         seen: set[tuple[int, int]] = set()   # NPC cells that came into view on the way
         self._walk_jumps = 0  # teleport pads taken on this walk (JUMP_LIMIT)
         while attempt < 4:
-            if self._left_map(mid):
+            over = self._walk_over(mid, opened)
+            if over:
                 self.stuck_in_a_row = 0
-                return "map"
+                return over
             me = self.me()
             here = (int(me["x"]), int(me["y"]))
             if not m.ok(*here):
@@ -537,6 +538,14 @@ class WalkingMixin(Parts):
             if walked > combat.JUMP_BACK * 2:
                 break
         return best
+
+    def _walk_over(self, mid: int, opened: frozenset[str]) -> str | None:
+        """Is a walk under way over before its next plan? "map": we moved on. "near": a danger zone
+        opened or closed under it (a farm of one, engine/zonefarm), and the caller looks again with
+        the ground as it is now. None: it goes on."""
+        if self._left_map(mid):
+            return "map"
+        return "near" if hazards.open_kinds(self, mid) != opened else None
 
     def _left_map(self, mid: int) -> bool:
         """Moved on to another map (an exit crossed, a teleport, the game's own move): this map's

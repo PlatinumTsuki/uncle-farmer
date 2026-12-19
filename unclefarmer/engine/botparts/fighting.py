@@ -13,7 +13,8 @@ from typing import Any
 from ... import applog, atlas, jsonio
 from ...settings import TARGET_MODES
 from ...i18n import N_, _
-from .. import assassin, beasts, bosses, classplay, combat, fieldnotes, followopts, hazards, pets, picking, refusals, teamheal
+from .. import (assassin, beasts, bosses, classplay, combat, fieldnotes, followopts, hazards, pets, picking, refusals,
+                teamheal, zonefarm)
 from .base import (MOVE_SHOT_REACH, STOPPING, LosingFight, Respawned, Stopped, agent_strike, note_failure,
                    skill_things, snap_map)
 from ...link import GameLink
@@ -434,7 +435,7 @@ class FightingMixin(Parts):
         """A straight line over walkable ground from us to the monster (its own cell may be a wall).
         mid: the map, when the caller has it (saves asking the game)."""
         try:
-            m = atlas.model(mid if mid is not None else self.map_id())
+            m = hazards.ground(self, mid if mid is not None else self.map_id())
             line = list(m.line((int(me["x"]), int(me["y"])), (int(round(mob["x"])), int(round(mob["y"])))))
             over = hazards.seen_over(m)        # (the swamp and the bonfire are open to a shot)
             return all(m.ok(x, y) or (over is not None and 0 <= y < over.shape[0] and 0 <= x < over.shape[1]
@@ -672,13 +673,14 @@ class FightingMixin(Parts):
                    and p.get("id") not in self.kill_tracker.own
                    and " belongs to " not in str(p.get("name") or "") and picking.placed(p, {})]
         contested: set[int] = set()
+        outside = zonefarm.outside(as_bot(self))     # (farming a zone with a beast: those in it first)
 
         def order(e: dict[str, Any], steps: float, ctx: picking.Context) -> tuple[Any, ...]:
             key = picking.nearest(e, steps, ctx)
             if e["id"] not in hitting and any(math.hypot(e["x"] - x, e["y"] - y) < key[3] for x, y in players):
                 contested.add(e["id"])
-                return key[0], key[1], steps + self.RIVAL_STEPS, key[3]
-            return key
+                key = key[0], key[1], steps + self.RIVAL_STEPS, key[3]
+            return key if outside is None else (key[0], key[1], outside(e), *key[2:])
 
         got = picking.choose(snap, rules, notes,
                              walk=lambda e, lim: self.walk_dist(snap, e, lim),
@@ -828,6 +830,7 @@ class FightingMixin(Parts):
             self.field_record = outer
             self.in_fight = was_fighting   # the outer fight goes on (requests, support: still in a fight)
             self.last_combat = self.clock.time()
+            zonefarm.fought(as_bot(self), mob)    # (farming a danger zone: a monster to farm was there)
             self.last_hp = None
             if rec is not None:
                 self._write_fight(rec)

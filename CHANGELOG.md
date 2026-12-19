@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+**Danger zones: farming inside them, only when protected (off by default)**
+
+- A character can farm inside the three danger zones when its settings turn it on (`hazard_farm`, off; the settings window has no boxes for it yet) and it is protected: the Poison Immunity talent in the Poison Swamp, or the "Fight as fusion beast" choice as a usable Fierce beast in all three (never a Swift, never a beast the bot doesn't know). Without protection it stays out as before, and says why once.
+- With the talent: once HP is at 95 % and nothing has taken HP for 20 seconds, the swamp is farmed like any other ground.
+- With the beast: when a monster is in a zone, the bot takes the beast off and waits until the fusion power is back to the go back line (`hazard_back_power`, 100), then for a quiet moment (away from the zone's edge, no new monster for up to 90 seconds), puts the beast on outside, drinks red potions up to 95 % HP (without one, being as full as before the beast is enough) and only then goes in.
+- Inside, the power, the beast or the talent are read every 5 seconds. It walks out, beast still on, when the power reaches the leave line (`hazard_exit_power`, 10; 6 to 90), when the beast or the talent is gone, on a big hit no monster cast (that beast is never used again and the zone is left alone 10 minutes), under 60 % HP with a beast, after 45 seconds without a monster there, and before a trip, a `wait` or the end of the farm. The beast comes off outside; after low power it stays off until the power is back.
+- While a zone needs the beast, nothing else in the bot swaps it or takes it off, and while the power refills or is kept for a zone, no beast that costs fusion power goes on (a free Swift still may). Chests inside a zone are left alone. Stopping inside moves nothing and says the beast is still on.
+
 **Danger zones: the bot stays out of the three that cost 45 % of the maximum HP**
 
 - The bot no longer plans any step in the Poison Swamp of Margit Rainforest, the lava lake of the volcanic cave or the bonfire in the courtyard of Black Forest (each hit there takes 45 % of the maximum HP). The swamp and the bonfire are also closed one cell wide around, the lava as it is (its bridges are narrow). The ready patrol loops of these maps are moved onto the open ground when a farm starts.
