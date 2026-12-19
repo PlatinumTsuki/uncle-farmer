@@ -12,11 +12,11 @@ import pytest
 
 from unclefarmer import atlas, shortloop
 
-HAZARD_MAPS = (1745, 2003, 4691, 5242)
+HAZARD_MAPS = (1745, 2003, 4691, 5242, 5281, 5881)
 
 # Loops still waiting to be built again, with the generator of farms.json (not in this repository).
 # The test says so when one of them is built again: take it off this list then.
-WAITING = {(5242, "full"), (5242, "quick")}
+WAITING = {(5242, "full"), (5242, "quick"), (5281, "full"), (5281, "quick"), (5881, "full")}
 
 
 @pytest.mark.parametrize("mid", HAZARD_MAPS)

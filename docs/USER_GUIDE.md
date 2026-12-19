@@ -2063,6 +2063,16 @@ monster out in the lava is fought from the shore when it is within your attack's
 alone when it isn't. On the two maps where lava is the only way between parts of the map (Deep
 underground and Demon Castle), it stays walkable.
 
+### Danger zones
+
+Three places cost a character 45 % of its maximum HP at every pulse, and the pulses can come in
+bursts, so leaving fast does not save one that is not protected: the Poison Swamp of Margit
+Rainforest, the lava lake of the volcanic cave and the bonfire in the courtyard of Black Forest. The
+bot treats them (and one cell round the swamp and the bonfire) as walls: it plans no step in them,
+whether it patrols, travels between ports or walks to a spot. A walk to a cell in one of them ends
+on the nearest ground outside. If a game update moves one of these zones, the bot says that the
+danger zone data doesn't match the map and ignores that zone.
+
 ## Several games at once
 
 Have more than one Mist World character? You can run Uncle Farmer for several game windows at the same time.

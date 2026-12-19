@@ -12,13 +12,30 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field as dc_field
 from typing import Any
 
-from ... import atlas, travel
+from ... import atlas, dangerzones, travel
 from ...settings import PK_MODES, TARGET_MODES
 from ...i18n import _
 from .. import (beasts, bosses, chesthunt, chests, corpses, dungeonhold, gearthrow, keyslots, pets, refusals, restarts,
                teamhunt, teamlead, watchdog, xpcard)
 from .base import (MOVE_SHOT_REACH, GameLost, LosingFight, Respawned, Stopped, WrongCharacter)
 from .parts import as_bot, EndPlace, Parts
+
+
+def _tell_stale_zones(b: Any, map_id: int) -> None:
+    """The map table no longer matches a danger zone of dangerzones.ZONES (a game update moved it):
+    the zone is ignored, which is said once a run for each one."""
+    zones = dangerzones.for_map(map_id)
+    if not zones:
+        return
+    try:
+        stale = atlas.model(map_id).zone_stale
+    except KeyError:
+        return
+    told: set[Any] = b.__dict__.setdefault("told_stale_zones", set())
+    for name in stale:
+        if (map_id, name) not in told:
+            told.add((map_id, name))
+            b.log(_("the danger zone data doesn't match this map: ignoring it"), speak=True)
 
 
 def _near(lo: int, hi: int, at: int, radius: int) -> tuple[int, int]:
@@ -199,6 +216,7 @@ class FarmingMixin(Parts):
                 self.timing = {"_since": self.clock.time(), "_kills": self.kills, "_contribution": self.contribution_now()}
             start, start_kills = self.clock.time(), self.kills
             self.log(_("farming {map}", map=atlas.label(map_id)))
+            _tell_stale_zones(self, map_id)
             if not instance and self.p.get("shoot_while_walking", False):
                 # once a farm: a character that fights from close by can't use it, and must hear why
                 if self.reach() >= MOVE_SHOT_REACH:
