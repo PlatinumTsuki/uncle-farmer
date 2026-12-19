@@ -442,10 +442,11 @@ The other tabs under **Advanced** contain more detailed options, including:
 - Which potions and Rice Rolls the pet uses.
 - How the character travels, including walking, cable cars, airships, teleport skills, travel items, and VIP travel.
 - Which keys are used for dialogs, discarding items, and the Action menu.
+- Whether to farm inside the danger zones (off by default), and the fusion power to leave one at and to go back at (**Fighting** tab, **Danger zones**; see [Danger zones](#danger-zones)).
 
 The bot fills the keys from the game's own key settings each time it scans the character (when it logs in, every 30 minutes, and when a run starts). A key you change yourself on Advanced's **Keys** tab, and the **Attack keys when skills can't be read**, are kept: a scan leaves them as you typed them, until the game has the same key (a scan that finds it, or **Read keys from the game**), when the key follows the game again. **Read keys from the game** gives the keys it reads back to the game, which they follow again from then on; the attack keys follow the game again when you type back the keys of your first-page skills, as the **Skills** tab lists them.
 
-**Reset the fighting settings to their defaults** (on Advanced's **Fighting** tab) puts the fighting settings back as a new character has them: the pause between attack keys, the times and casts to give up a fight, the skill pressing, the attack range, the chase, the target keys, each skill's use, the fight readings, and the fighting boxes of the character window. Your keys, bag, supplies and everything else stay as they are. A profile keeps the values older versions saved in it, so this helps when fights have become slow: there is no need to delete the whole profile. Nothing is kept until you save.
+**Reset the fighting settings to their defaults** (on Advanced's **Fighting** tab) puts the fighting settings back as a new character has them: the pause between attack keys, the times and casts to give up a fight, the skill pressing, the attack range, the chase, the target keys, each skill's use, the fight readings, and the fighting boxes of the character window. Your keys, bag, supplies, the **Danger zones** choices and everything else stay as they are. A profile keeps the values older versions saved in it, so this helps when fights have become slow: there is no need to delete the whole profile. Nothing is kept until you save.
 
 ### Exporting and importing a character's settings
 
@@ -453,7 +454,7 @@ The bot fills the keys from the game's own key settings each time it scans the c
 
 ### Copying settings from another character
 
-**Copy from another character** (at the bottom of the character window) takes a part of another character's settings: its **Before farming** or **After farming** list, its **fighting settings** (never its keys), or its **team settings**. For the lists, choose whether the other character's steps are added to this character's list (each one ticked here too, the ones only here staying) or replace it. Each skill's use is copied only between two characters of the same class: for another class the bot asks first and copies the rest of the fighting settings. Nothing is kept until you save. The bag's lists are copied in **Bag and supplies** (see "Copying from another character" there).
+**Copy from another character** (at the bottom of the character window) takes a part of another character's settings: its **Before farming** or **After farming** list, its **fighting settings** (never its keys or its **Danger zones** choices), or its **team settings**. For the lists, choose whether the other character's steps are added to this character's list (each one ticked here too, the ones only here staying) or replace it. Each skill's use is copied only between two characters of the same class: for another class the bot asks first and copies the rest of the fighting settings. Nothing is kept until you save. The bag's lists are copied in **Bag and supplies** (see "Copying from another character" there).
 
 ### How the bot chooses a route
 
@@ -2072,17 +2073,23 @@ spots. If nothing else could be farmed, the run stops where it is, and a charact
 character unticked for the day.
 
 With a beast, the trip stops at the door (Fertile Wilds, the sailing port or the water cave, on the side
-you come from). There, in a safe spot, the beast stays off until the fusion power is back to the go back
-line (`hazard_back_power` in the character's settings, 100 by default) or more when the farm is far from
-a door; then, once it has been quiet for 20 seconds, the beast goes on, red potions bring HP up to 95 %
-(without one, being at full HP before the beast is enough) and you go in. Inside, the fusion power, the
-beast and the talent are read every few seconds. It walks out to the nearest door to Fertile Wilds or
-the sailing port (never into the water cave), beast on, without fighting back:
+you come from). There, near the door (in a safe zone when there is one), the beast stays off until the
+fusion power is back to the go back line (**Go back into a zone when fusion power is back to:**, 100 by
+default) or more when the farm is far from a door; then, once it has been quiet for 20 seconds, the beast
+goes on, red potions bring HP up to 95 % (without one, being at full HP before the beast is enough) and you
+go in. Inside, the fusion power, the beast and the talent are read every few seconds. It walks out to the
+nearest door to Fertile Wilds or the sailing port (never into the water cave), beast on, without stopping
+to fight (only a monster that blocks the way is fought):
 
-- when the power reaches the leave line (`hazard_exit_power`, 10 by default), or a higher one far from
-  a door (about 2 per 100 steps, plus 3);
+- when the power reaches the leave line (**Leave a zone when fusion power drops to:**, 10 by default), or a
+  higher one far from a door (about 2 per 100 steps, plus 3);
 - at the end of each farm line, before a `wait` by message, and at the end of the run (with the
   hearthstone first when the end uses it). An end place inside Polson Wetland is not walked to.
+
+Those two lines are under **Danger zones** on Advanced's **Fighting** tab. Polson Wetland uses them too,
+and needs no box: farming it only takes the talent or the beast. While **Farm inside poison, lava and fire
+zones when protected** is unticked they are greyed out: to change them for Polson Wetland alone, tick it,
+set them, untick it again, press OK and save the character's settings.
 
 With nothing protecting you (the beast gone, the talent turned off, or a big hit no monster cast, which
 also sets that beast aside for the run and keeps out for 10 minutes), it uses the hearthstone at once,
@@ -2102,7 +2109,8 @@ The volcanic caves' lava lake and magma can be walked on, but a character standi
 HP. The bot treats them as walls: it walks, stands and fights only on the islands and bridges. A
 monster out in the lava is fought from the shore when it is within your attack's reach, and left
 alone when it isn't. On the two maps where lava is the only way between parts of the map (Deep
-underground and Demon Castle), it stays walkable.
+underground and Demon Castle), it stays walkable. The lava lake of the volcanic cave is also one of the
+[danger zones](#danger-zones): with a fusion beast it can be farmed inside.
 
 ### Danger zones
 
@@ -2144,26 +2152,31 @@ yourself.
 #### Farming inside a zone
 
 A character can farm inside these zones while it is farming their map, but only when this is turned on
-(`hazard_farm` in the character's settings, off by default; the settings window has no box for it yet) and
-only when something protects it:
+(**Farm inside poison, lava and fire zones when protected**, under **Danger zones** on Advanced's
+**Fighting** tab; off by default) and only when something protects it:
 
 - in the Poison Swamp, the Poison Immunity talent; or
-- in all three, the beast chosen in **Fight as fusion beast**, when it is a usable Fierce beast ("auto"
-  takes your strongest one). A Swift beast protects too, but your skills are off on it, so it is never
-  used to farm.
+- in all three, the beast chosen in **Fight as fusion beast** (on the character window's **Fighting** tab),
+  when it is a usable Fierce beast ("auto" takes your strongest one; the game's agent must be recent enough
+  to read the fusion power). A Swift beast protects too, but your skills are off on it, so it is never used
+  to farm.
+
+The two fusion power lines under the box are greyed out while it is unticked. **Leave a zone when fusion
+power drops to:** goes from 6 to 90 (10 by default), and **Go back into a zone when fusion power is back
+to:** from 20 to 100 (100 by default). The go back line must be at least 10 above the leave line: when it
+isn't, OK raises it and a message says so.
 
 With the talent, the bot goes in once HP is at 95 % and nothing has taken any for 20 seconds, and farms
 the swamp like any other ground; if the talent is turned off meanwhile, it walks out.
 
 With a beast it goes by visits. When a monster is in the zone, the bot takes the beast off and waits until
-the fusion power is back (to `hazard_back_power`, 100 by default, from 20 to 100). Then it waits for a
-quiet moment, a little away from the zone, taking on no new monster for up to 90 seconds. It puts the
-beast on outside, drinks red potions up to 95 % HP (the beast raises your maximum HP, not your HP; without
-a red potion, being at full HP before the beast went on is enough) and goes in. Inside, it reads the
-fusion power and the beast every few seconds and walks out, beast still on:
+the fusion power is back to the go back line. Then it waits for a quiet moment, a little away from the
+zone, taking on no new monster for up to 90 seconds. It puts the beast on outside, drinks red potions up to
+95 % HP (the beast raises your maximum HP, not your HP; without a red potion, being at full HP before the
+beast went on is enough) and goes in. Inside, it reads the fusion power and the beast every few seconds and
+walks out, beast still on:
 
-- when the power reaches `hazard_exit_power` (10 by default, from 6 to 90; a fight under way ends first
-  while the power allows);
+- when the power reaches the leave line (a fight under way ends first while the power allows);
 - when the beast is gone, or a hit no monster cast took a fifth of your HP (that beast is not used again
   that run, and the zone is left alone for 10 minutes);
 - when HP is under 60 %, or no monster has been in the zone for 45 seconds;

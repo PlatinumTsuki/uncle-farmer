@@ -86,11 +86,19 @@ def enabled(bot: Bot) -> bool:
     return bool(bot.p.get("hazard_farm", False))
 
 
+def own_lines(p: dict[str, Any]) -> tuple[float, float]:
+    """(leave at, go back at) as a profile gives them, each in its own bounds (leave 6..90, go back
+    20..100; no number: the default). The character's window shows them so, and says when it raises
+    the go back line."""
+    leave = min(EXIT_MOST, max(EXIT_LEAST, _number(p.get("hazard_exit_power", 10), 10.0)))
+    back = min(BACK_MOST, max(BACK_LEAST, _number(p.get("hazard_back_power", 100), 100.0)))
+    return leave, back
+
+
 def lines(bot: Bot) -> tuple[float, float]:
     """(leave at, go back at) fusion power, from the character's settings, kept in their bounds: leave
     6..90, go back 20..100 and at least 10 over the leave line."""
-    leave = min(EXIT_MOST, max(EXIT_LEAST, _number(bot.p.get("hazard_exit_power", 10), 10.0)))
-    back = min(BACK_MOST, max(BACK_LEAST, _number(bot.p.get("hazard_back_power", 100), 100.0)))
+    leave, back = own_lines(bot.p)
     return leave, max(back, leave + LINES_APART)
 
 

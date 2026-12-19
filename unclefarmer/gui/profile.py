@@ -14,7 +14,7 @@ from typing import Any, TypedDict, cast
 import wx
 
 from .. import gamekeys, scan, settings, speech
-from ..engine import bosses, combat, keyboard, medals, potions, profilecopy, triggers, xpcard
+from ..engine import bosses, combat, keyboard, medals, potions, profilecopy, triggers, xpcard, zonefarm
 from ..i18n import N_, _
 from ..link import AgentError, AgentLink, games
 from .common import (CONTROL_GAP, Dialog, Form, Handler, KeyDialog, ask, buttons, enable_label, error, first_selected, group, info,
@@ -1219,11 +1219,44 @@ class AdvancedDialog(Dialog):
             _("Minutes without a kill:"), no_kill or 10, 3, 120)
         self.target_mode = f.choice(_("&Target keys pick:"), [_(n) for n in TARGET_MODE_LABELS],
                                     pick(list(range(len(settings.TARGET_MODES))), p.get("target_mode"), 0))
+        self.zones_group(panel, box)
         f = group(panel, box, _("Walking"))
         self.stuck = f.number(_("Stop after this many &stuck walks in a row:"), p["stuck_limit"], 1, 50)
         reset = wx.Button(panel, label=_("Reset the &fighting settings to their defaults"))
         reset.Bind(wx.EVT_BUTTON, lambda e: self.on_reset_fighting())
         box.Add(reset, 0, wx.TOP, 10)
+
+    def zones_group(self, panel: wx.Window, box: wx.Sizer) -> None:
+        """Farming inside the danger zones (engine/zonefarm): the box and the two fusion power lines,
+        which are off while it is unticked. (The reset button leaves all three as they are.)"""
+        p = self.p
+        f = group(panel, box, _("Danger zones"))
+        self.hazard_farm = f.check(
+            _("Farm inside poison, lava and fire &zones when protected (uses your fight fusion beast, a Swift is "
+              "never used; for Poison Swamp the Poison Immunity talent is enough)"), p.get("hazard_farm", False))
+        leave, back = zonefarm.own_lines(p)
+        self.hazard_exit = f.number(_("Leave a zone when fusion power drops to:"), leave, zonefarm.EXIT_LEAST,
+                                    zonefarm.EXIT_MOST)
+        self.hazard_back = f.number(_("Go back into a zone when fusion power is back to:"), back,
+                                    zonefarm.BACK_LEAST, zonefarm.BACK_MOST)
+
+        def zones_on(_e: object = None) -> None:
+            on = self.hazard_farm.GetValue()
+            for ctrl in (self.hazard_exit, self.hazard_back):
+                ctrl.Enable(on)
+                enable_label(ctrl, on)
+        self.hazard_farm.Bind(wx.EVT_CHECKBOX, lambda e: (e.Skip(), zones_on()))
+        zones_on()
+
+    def save_zones(self) -> None:
+        """The danger zone choices into the profile (the lines also while unticked). A go back line
+        under 10 above the leave line is raised, and said."""
+        leave, back = self.hazard_exit.GetValue(), self.hazard_back.GetValue()
+        if back < leave + zonefarm.LINES_APART:
+            back = leave + zonefarm.LINES_APART
+            info(self, _("Go back value raised to {n}: it must be at least 10 above the leave value", n=back))
+        self.p["hazard_farm"] = self.hazard_farm.GetValue()
+        self.p["hazard_exit_power"], self.p["hazard_back_power"] = leave, back
 
     def health_page(self, nb: wx.Notebook) -> None:
         p = self.p
@@ -1424,6 +1457,7 @@ class AdvancedDialog(Dialog):
         p["sheet_every"] = self.sheet_every.GetValue()
         p["drop_tail_seconds"] = self.drop_tail.GetValue()
         p["close_popups"] = self.close_popups.GetValue()
+        self.save_zones()
         if self.fighting_reset:
             for key in MAIN_FIGHTING:      # the character window's own boxes (it shows them again)
                 p[key] = copy.deepcopy(settings.PROFILE_DEFAULTS[key])

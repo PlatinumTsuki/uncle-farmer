@@ -2117,6 +2117,9 @@ msgstr "Diya gaya damage: {dmg} ({hits} hits, {misses} misses)"
 msgid "Damage received: {dmg} ({hits} hits, {misses} misses)"
 msgstr "Mila damage: {dmg} ({hits} hits, {misses} misses)"
 
+msgid "Danger zones"
+msgstr "Khatarnak zones"
+
 msgid "Date: write it as year-month-day, for example 2026-11-05"
 msgstr "Tareekh: saal-mahina-din likhein, masalan 2026-11-05"
 
@@ -2470,6 +2473,11 @@ msgstr "Mansooba export karein"
 msgid "Falling"
 msgstr "Utarti awaaz"
 
+msgid ""
+"Farm inside poison, lava and fire &zones when protected (uses your fight fusion beast, a Swift is never used; for Poison Swamp the Poison Immunity talent is enough)"
+msgstr ""
+"Protection hone par zeher, lava aur aag wale &zones ke andar farm karein (aap ki ladne wali fusion beast istemal hoti hai, Swift kabhi nahi; Poison Swamp mein Poison Immunity talent kaafi hai)"
+
 msgid "Farming"
 msgstr "Kheti"
 
@@ -2747,6 +2755,14 @@ msgstr "Jari &rakho"
 
 msgid "Go anyway"
 msgstr "Phir bhi jaayein"
+
+msgid "Go back into a zone when fusion power is back to:"
+msgstr "Zone mein tab wapas jayein jab fusion power itni ho jaye:"
+
+msgid ""
+"Go back value raised to {n}: it must be at least 10 above the leave value"
+msgstr ""
+"Wapsi ki value barha kar {n} kar di gayi: yeh nikalne ki value se kam az kam 10 zyada honi chahiye"
 
 msgid "Go round them in turn until the plan stops"
 msgstr "Jab tak mansooba rukta hai, unke ird gird baari baari jate rahein"
@@ -3339,6 +3355,9 @@ msgstr "Team ki qayadat"
 
 msgid "Leads to: {maps}"
 msgstr "Yahan se jaata hai: {maps}"
+
+msgid "Leave a zone when fusion power drops to:"
+msgstr "Zone se tab niklein jab fusion power itni reh jaye:"
 
 msgid "Leave as it is"
 msgstr "Jaisa hai waisa hi chhorein"

@@ -2055,6 +2055,9 @@ msgstr ""
 msgid "Damage received: {dmg} ({hits} hits, {misses} misses)"
 msgstr ""
 
+msgid "Danger zones"
+msgstr ""
+
 msgid "Date: write it as year-month-day, for example 2026-11-05"
 msgstr ""
 
@@ -2401,6 +2404,10 @@ msgstr ""
 msgid "Falling"
 msgstr ""
 
+msgid ""
+"Farm inside poison, lava and fire &zones when protected (uses your fight fusion beast, a Swift is never used; for Poison Swamp the Poison Immunity talent is enough)"
+msgstr ""
+
 msgid "Farming"
 msgstr ""
 
@@ -2667,6 +2674,13 @@ msgid "Go &on"
 msgstr ""
 
 msgid "Go anyway"
+msgstr ""
+
+msgid "Go back into a zone when fusion power is back to:"
+msgstr ""
+
+msgid ""
+"Go back value raised to {n}: it must be at least 10 above the leave value"
 msgstr ""
 
 msgid "Go round them in turn until the plan stops"
@@ -3231,6 +3245,9 @@ msgid "Leading a team"
 msgstr ""
 
 msgid "Leads to: {maps}"
+msgstr ""
+
+msgid "Leave a zone when fusion power drops to:"
 msgstr ""
 
 msgid "Leave as it is"

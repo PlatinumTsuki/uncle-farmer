@@ -2130,6 +2130,9 @@ msgstr "Dégâts infligés : {dmg} ({hits} coups, {misses} ratés)"
 msgid "Damage received: {dmg} ({hits} hits, {misses} misses)"
 msgstr "Dégâts reçus : {dmg} ({hits} coups, {misses} ratés)"
 
+msgid "Danger zones"
+msgstr "Zones dangereuses"
+
 msgid "Date: write it as year-month-day, for example 2026-11-05"
 msgstr "Date : écrivez-la au format année-mois-jour, par exemple 2026-11-05"
 
@@ -2486,6 +2489,11 @@ msgstr "Exporter le plan"
 msgid "Falling"
 msgstr "Descendant"
 
+msgid ""
+"Farm inside poison, lava and fire &zones when protected (uses your fight fusion beast, a Swift is never used; for Poison Swamp the Poison Immunity talent is enough)"
+msgstr ""
+"Farmer dans les &zones de poison, de lave et de feu quand on est protégé (avec votre fusion beast de combat, jamais une Swift ; au Poison Swamp le talent Poison Immunity suffit)"
+
 msgid "Farming"
 msgstr "Farming"
 
@@ -2765,6 +2773,14 @@ msgstr "C&ontinuer"
 
 msgid "Go anyway"
 msgstr "Partir quand même"
+
+msgid "Go back into a zone when fusion power is back to:"
+msgstr "Retourner dans une zone quand la puissance de fusion est remontée à :"
+
+msgid ""
+"Go back value raised to {n}: it must be at least 10 above the leave value"
+msgstr ""
+"Valeur de retour relevée à {n} : elle doit dépasser d'au moins 10 la valeur de sortie"
 
 msgid "Go round them in turn until the plan stops"
 msgstr "Les parcourir tour à tour jusqu'à l'arrêt du plan"
@@ -3357,6 +3373,9 @@ msgstr "Mener une équipe"
 
 msgid "Leads to: {maps}"
 msgstr "Mène à : {maps}"
+
+msgid "Leave a zone when fusion power drops to:"
+msgstr "Sortir d'une zone quand la puissance de fusion descend à :"
 
 msgid "Leave as it is"
 msgstr "Laisser tel quel"

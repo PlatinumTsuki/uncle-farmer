@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**Settings: farming inside the danger zones**
+
+- **Advanced → Fighting** has a new **Danger zones** group: **Farm inside poison, lava and fire zones when protected** (off by default), and the fusion power to **Leave a zone** at (6 to 90, 10) and to **Go back into a zone** at (20 to 100, 100), greyed out while the box is unticked.
+- A go back value less than 10 above the leave value is raised when you press OK, and a message says so.
+- Polson Wetland uses the same two values, with or without the box. **Copy from another character** and **Reset the fighting settings** leave the group as it is; a character-settings export and import carry it.
+
 **Polson Wetland: farmed only with a protection**
 
 - Polson Wetland's ground poisons everywhere (bursts of 45 % of the maximum HP). A farm of it now goes in only with the Poison Immunity talent, or with the "Fight as fusion beast" choice as a usable Fierce beast; without either it is refused, said once, and the plan goes on. If nothing else could be farmed the run stops where it is, and a character chain leaves that character unticked for the day.
@@ -11,10 +17,10 @@
 
 **Danger zones: farming inside them, only when protected (off by default)**
 
-- A character can farm inside the three danger zones when its settings turn it on (`hazard_farm`, off; the settings window has no boxes for it yet) and it is protected: the Poison Immunity talent in the Poison Swamp, or the "Fight as fusion beast" choice as a usable Fierce beast in all three (never a Swift, never a beast the bot doesn't know). Without protection it stays out as before, and says why once.
+- A character can farm inside the three danger zones when its settings turn it on (**Farm inside poison, lava and fire zones when protected**, off) and it is protected: the Poison Immunity talent in the Poison Swamp, or the "Fight as fusion beast" choice as a usable Fierce beast in all three (never a Swift, never a beast the bot doesn't know). Without protection it stays out as before, and says why once.
 - With the talent: once HP is at 95 % and nothing has taken HP for 20 seconds, the swamp is farmed like any other ground.
-- With the beast: when a monster is in a zone, the bot takes the beast off and waits until the fusion power is back to the go back line (`hazard_back_power`, 100), then for a quiet moment (away from the zone's edge, no new monster for up to 90 seconds), puts the beast on outside, drinks red potions up to 95 % HP (without one, being as full as before the beast is enough) and only then goes in.
-- Inside, the power, the beast or the talent are read every 5 seconds. It walks out, beast still on, when the power reaches the leave line (`hazard_exit_power`, 10; 6 to 90), when the beast or the talent is gone, on a big hit no monster cast (that beast is never used again and the zone is left alone 10 minutes), under 60 % HP with a beast, after 45 seconds without a monster there, and before a trip, a `wait` or the end of the farm. The beast comes off outside; after low power it stays off until the power is back.
+- With the beast: when a monster is in a zone, the bot takes the beast off and waits until the fusion power is back to the go back line (100), then for a quiet moment (away from the zone's edge, no new monster for up to 90 seconds), puts the beast on outside, drinks red potions up to 95 % HP (without one, being as full as before the beast is enough) and only then goes in.
+- Inside, the power, the beast or the talent are read every 5 seconds. It walks out, beast still on, when the power reaches the leave line (10), when the beast or the talent is gone, on a big hit no monster cast (that beast is never used again and the zone is left alone 10 minutes), under 60 % HP with a beast, after 45 seconds without a monster there, and before a trip, a `wait` or the end of the farm. The beast comes off outside; after low power it stays off until the power is back.
 - While a zone needs the beast, nothing else in the bot swaps it or takes it off, and while the power refills or is kept for a zone, no beast that costs fusion power goes on (a free Swift still may). Chests inside a zone are left alone. Stopping inside moves nothing and says the beast is still on.
 
 **Danger zones: the bot stays out of the three that cost 45 % of the maximum HP**

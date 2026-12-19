@@ -2082,6 +2082,9 @@ msgstr "Verilen hasar: {dmg} ({hits} isabet, {misses} ıska)"
 msgid "Damage received: {dmg} ({hits} hits, {misses} misses)"
 msgstr "Alınan hasar: {dmg} ({hits} isabet, {misses} ıska)"
 
+msgid "Danger zones"
+msgstr ""
+
 msgid "Date: write it as year-month-day, for example 2026-11-05"
 msgstr "Tarih: yıl-ay-gün olarak yaz, örneğin 2026-11-05"
 
@@ -2433,6 +2436,10 @@ msgstr "Planı dışa aktar"
 msgid "Falling"
 msgstr "Düşme"
 
+msgid ""
+"Farm inside poison, lava and fire &zones when protected (uses your fight fusion beast, a Swift is never used; for Poison Swamp the Poison Immunity talent is enough)"
+msgstr ""
+
 msgid "Farming"
 msgstr "Farm"
 
@@ -2707,6 +2714,13 @@ msgstr "Devam et (&O)"
 
 msgid "Go anyway"
 msgstr "Yine de git"
+
+msgid "Go back into a zone when fusion power is back to:"
+msgstr ""
+
+msgid ""
+"Go back value raised to {n}: it must be at least 10 above the leave value"
+msgstr ""
 
 msgid "Go round them in turn until the plan stops"
 msgstr "Plan durana kadar sırayla dolaş"
@@ -3285,6 +3299,9 @@ msgstr ""
 
 msgid "Leads to: {maps}"
 msgstr "Gidilen yerler: {maps}"
+
+msgid "Leave a zone when fusion power drops to:"
+msgstr ""
 
 msgid "Leave as it is"
 msgstr "Olduğu gibi bırak"
