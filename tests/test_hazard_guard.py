@@ -1513,8 +1513,24 @@ def test_the_hearthstone_gets_us_out_past_a_window_the_player_keeps_open(
     game.world.hotkeys["9"], game.world.bag["Hearthstone"] = "Hearthstone", 2
     game.at.append((game.clock.time() + 1.0,
                     lambda: game.world.open_window("notice", ["Bob invites you to join the team", "Accept"])))
+    began = game.clock.time()
     hazards.require_out(bot)                       # the walk can't: the window has the keys
     assert game.world.map_id == town and game.world.dialog is not None      # home, the window left open
+    assert game.clock.time() - began < 10.0        # (at once: no walking against the window first)
+
+
+@pytest.mark.parametrize("stone", ["none", "old agent"])
+def test_with_no_stone_past_it_a_kept_window_is_closed_on_the_way_out(
+        sim_env: Callable[..., simgame.SimGame], stone: str) -> None:
+    game, bot, said = _game(sim_env, SWAMP, 28, 212)
+    bot.p["close_popups"] = False                  # the player answers the game's windows
+    if stone == "old agent":                       # its stone goes by the keys, which the window takes
+        game.world.hotkeys["9"], game.world.bag["Hearthstone"] = "Hearthstone", 2
+    game.at.append((game.clock.time() + 1.0,
+                    lambda: game.world.open_window("notice", ["Bob invites you to join the team", "Accept"])))
+    hazards.require_out(bot)
+    assert game.world.map_id == SWAMP and not _in_zone(SWAMP, game.world.x, game.world.y)
+    assert game.world.dialog is None and _spoken(said, "closed a window the game opened")
 
 
 def test_the_card_of_a_character_that_came_in_since_is_left_alone(monkeypatch: pytest.MonkeyPatch) -> None:

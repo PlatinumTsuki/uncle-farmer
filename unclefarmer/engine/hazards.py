@@ -87,6 +87,14 @@ def leaving(bot: object) -> bool:
     return st is not None and st.leaving is not None
 
 
+def stone_past_windows(bot: Bot) -> bool:
+    """A hearthstone that takes us out past an open window: used by its id (agent 40 on), which a
+    window doesn't stop."""
+    item = (bot.p.get("hearthstone_item") or "Hearthstone").lower()
+    return bool(getattr(bot, "agent_act", False)) and any(
+        (r.get("name") or "").lower() == item and r.get("count", 0) > 0 for r in bot.bag_rows())
+
+
 def open_kinds(bot: object) -> frozenset[str]:
     """The zone kinds walkable for this bot right now (only while it walks out of one)."""
     st = _state(bot)
@@ -303,23 +311,27 @@ def _walk_out(bot: Bot, closed: atlaslib.MapModel, mid: int, kind: str, clear: i
     def out(me: dict[str, Any]) -> bool:
         return _safe(closed, _cell(me), clear)
 
+    def held() -> bool:     # a window the player keeps open takes the walking keys: the stone instead
+        p: dict[str, Any] = getattr(bot, "p", {})
+        return not p.get("close_popups", True) and bool(bot.dialog().get("open")) and stone_past_windows(bot)
+
     tried: set[tuple[int, int]] = set()
     for _try in range(EXIT_TRIES):
         me = bot.me()
         if bot.map_id() != mid or out(me):
             return True
         cell = exit_cell(closed, opened, _cell(me), clear, tried)
-        if cell is None:
+        if cell is None or held():
             break
         tried.add(cell)
         bot.stuck_in_a_row = 0
         try:
-            bot.walk_to(cell, near=lambda me: out(me) or late())
+            bot.walk_to(cell, near=lambda me: out(me) or late() or held())
         except NoWay:
             continue
         if bot.map_id() != mid or out(bot.me()):
             return True
-        if late():
+        if late() or held():
             break
     return False
 

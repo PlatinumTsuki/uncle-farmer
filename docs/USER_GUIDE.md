@@ -2082,6 +2082,11 @@ stops and says why. It doesn't fight with it any more either (at most it drinks 
 while the run ends), and its fusion beast stays on. A big hit that no monster cast, right next to the
 swamp or the bonfire, makes it move further off.
 
+A window the game opens (a team invite, a notice) takes the walking keys. With **Close windows the
+game opens by itself** unticked, one that comes up while the character walks out of a zone doesn't
+keep it there: the hearthstone takes it home past the window, which stays for you. With no
+hearthstone to use past it, the bot closes that window all the same, and says so.
+
 Nothing walks into a zone either: on those maps a melee character presses its attacks from where it
 stands once in reach (it walks up on safe ground first), no leap or charge lands next to one and no
 Escape jumps back into one, a monster standing deep in one is left alone even while it attacks,

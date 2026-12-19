@@ -13,7 +13,7 @@ from typing import Any
 from ... import applog, atlas, jsonio as json, knowledge, settings, travel
 from ...atlaslib import MapModel
 from ...i18n import _
-from .. import menus, npccheck, team
+from .. import hazards, menus, npccheck, team
 from .base import (Stopped, is_respawn_menu, note_failure, snap_map, steps)
 from ...link import GameLink
 from .parts import as_bot, Parts
@@ -50,8 +50,11 @@ class DialogsMixin(Parts):
         """A window the bot didn't open - a team or trade invite, a notice - turns the walking keys
         into its cursor keys, so the character stops dead (in testing, "<name> invites you to join
         the team" ended a run as six stucks in a row). Close it with Escape; an invite is
-        declined. Only called where no dialog of ours can be open: walking and fighting."""
-        if not self.p.get("close_popups", True):
+        declined. Only called where no dialog of ours can be open: walking and fighting. With
+        the player's close_popups off they are left to them - but on the way out of a danger zone
+        with no hearthstone to use past them, they are closed all the same."""
+        kept = not self.p.get("close_popups", True)
+        if kept and not hazards.leaving(self):
             return False
         now = self.clock.time()
         if not force and now - self.last_popup_check < 2.0:
@@ -60,6 +63,8 @@ class DialogsMixin(Parts):
         d = self.dialog()
         if not d.get("open"):
             return False
+        if kept and hazards.stone_past_windows(as_bot(self)):
+            return False  # the hearthstone takes us out, and the window stays for the player
         from .. import repair
         if repair.owns_question(as_bot(self), d):
             return False  # look_after will resume the pending repair, not press Escape
@@ -77,7 +82,8 @@ class DialogsMixin(Parts):
                 self.log(_("joined {who}'s team ({team}): {who} is trusted", who=inv[0], team=inv[1]), speak=True)
                 return True
         self.note_dialog(d, "popup closed")
-        self.log(_("closed a window the game opened: {what}", what=(texts[0] if texts else "?")[:90]))
+        self.log(_("closed a window the game opened: {what}", what=(texts[0] if texts else "?")[:90]),
+                 speak=kept)      # (said aloud when the player meant to keep it)
         if self.close_dialogs() and d.get("open", 1) > 1:
             repair.forget_question(as_bot(self))     # our toolbox question may have been under it
         return True
