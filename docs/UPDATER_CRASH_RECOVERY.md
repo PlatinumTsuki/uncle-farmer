@@ -33,6 +33,14 @@ The bootstrap has three modes:
   does an app that finds an unfinished update at startup.
 - `bootstrap.exe [args]`: recovers if needed, then starts `UncleFarmer.exe [args]`.
 
+`--update` or `--relaunch` with any other number of arguments is refused
+(Windows code 87): nothing is started, and the mode is never passed on to the
+app as an ordinary argument. `--relaunch` also goes on when Windows does not let
+it wait for the process (access denied, as for a program run with administrator
+rights): the app's single-instance and update checks and the journal's owner
+check guard against one that still runs. The `--update` path does not: without
+knowing that the old app has ended, a failed copier is followed by nothing.
+
 The application's own startup check: when the journal is unfinished (or no
 journal copy can be read), `UncleFarmer.exe` starts `bootstrap.exe --relaunch`
 with its own PID and exits before it takes any lock or loads the GUI. After a
@@ -114,9 +122,9 @@ The one migration that does happen: a copy from before `bootstrap.exe` (1.1.0
 and older) has no bootstrap. Its old updater starts the new release's
 `UncleFarmer.exe` copier directly; the transaction replaces `UncleFarmer.exe` like
 any other application entry, and once it is `COMMITTED` the copier copies the
-release's `bootstrap.exe` into place with one same-volume rename, only when the
-installed file is missing or lacks `updater.BOOTSTRAP_MARKER`, which `bootstrap.c`
-embeds. A failure there is logged and costs only the restart path: the copier
+release's `bootstrap.exe` into place with a same-volume rename, when the installed
+file is missing or lacks `updater.BOOTSTRAP_MARKER`, which `bootstrap.c` embeds (an
+older revision is replaced too, as above). A failure there is logged and costs only the restart path: the copier
 then starts `UncleFarmer.exe` directly. A new app whose folder has no current
 bootstrap also runs the copier directly.
 
@@ -162,7 +170,9 @@ journal, so every update rolled back. `tests/test_update_compat.py` loads 1.2.0'
 `update_recovery.py` (kept in `tests/data/compat/`) and checks every journal the
 current code writes with it. In CI, `update_compat.py` lets the latest release,
 the newest dev pre-release and 1.1.0 really update to each new build, with their
-own code and binaries, before that build is published.
+own code and binaries, before that build is published. It also checks that the
+updated copy then has the build's `bootstrap.exe` revision (or a newer one) and that
+a sweep leaves nothing of the exchange in `.recovery`.
 
 States include DOWNLOADING, EXTRACTING, STAGING, STAGED, BACKING_UP, APPLYING,
 VERIFYING, COMMITTING, COMMITTED, ROLLING_BACK, ROLLED_BACK and RECOVERY_REQUIRED.
@@ -321,6 +331,12 @@ Covered boundaries include:
 12. Rollback preparation, and termination/restart during recovery itself.
 13. All files installed and verified before commit.
 14. Immediately after commit.
+
+The native tests also run the built `bootstrap.exe` through every way it can fail
+(a copier or rescue runtime that exits, crashes, is locked or is missing, wrong
+requests, links, folders outside ASCII or with very long paths, a running program
+being replaced). The message box itself and its reading by a screen reader, a
+session without a desktop and a real antivirus quarantine are not covered.
 
 Additional tests cover one/two/all corrupted journal/plan copies, missing journals,
 missing backups, invalid protected-path instructions, junctions, live owners/PID

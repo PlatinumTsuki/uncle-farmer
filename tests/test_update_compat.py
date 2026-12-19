@@ -168,3 +168,46 @@ def test_the_wait_for_an_update_ends_when_the_new_updater_log_says_it_failed(
     with pytest.raises(SystemExit):
         update_compat.wait("the restarted app", lambda: False, str(tmp_path), "1.2.5")
     assert seen == ["report", "stop"]
+
+
+@pytest.mark.parametrize("installed,leftover,passes", [
+    (3, None, True),
+    (4, "bootstrap-old-0123456789abcdef.tmp", True),        # newer is fine; the replaced copy is swept
+    (2, None, False),                                       # the exchange did not happen
+    (3, "bootstrap-0123456789abcdef.tmp", False),           # a leftover that cannot be removed
+])
+def test_the_ci_checks_the_exchanged_bootstrap(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                               installed: int, leftover: str | None, passes: bool) -> None:
+    import zipfile
+    import update_compat
+
+    def program(number: int) -> bytes:
+        mark = b"" if number == 2 else updater.BOOTSTRAP_REVISION_MARKER + b"%d" % number
+        return updater.BOOTSTRAP_MARKER + b"\0" + mark
+
+    new_zip = tmp_path / "new.zip"
+    with zipfile.ZipFile(new_zip, "w") as z:
+        z.writestr("Uncle Farmer/" + updater.BOOTSTRAP, program(3))
+    revision = update_compat.shipped_revision(str(new_zip), str(tmp_path))
+    assert revision == 3
+    app = tmp_path / "Uncle Farmer"
+    (app / updater.recovery.HERE).mkdir(parents=True)
+    (app / updater.BOOTSTRAP).write_bytes(program(installed))
+    if leftover:
+        (app / updater.recovery.HERE / leftover).write_bytes(b"x")
+    if not passes and leftover:
+        def held(path: str) -> None:
+            raise PermissionError("held")
+        monkeypatch.setattr(updater.os, "remove", held)
+
+    def nothing(app: str) -> None:
+        pass
+
+    monkeypatch.setattr(update_compat, "report", nothing)
+    monkeypatch.setattr(update_compat, "stop", nothing)
+    monkeypatch.setattr(update_compat, "WAIT", .5)
+    if passes:
+        update_compat.check_bootstrap(str(app), revision, "1.2.5")
+    else:
+        with pytest.raises(SystemExit):
+            update_compat.check_bootstrap(str(app), revision, "1.2.5")

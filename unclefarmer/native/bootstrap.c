@@ -13,6 +13,7 @@
  *       (the old app still runs, or a rollback was incomplete; the copier has said so). Any other
  *       end (killed, crashed, never started): once <pid> has ended, note it for the app, then
  *       recover and start as above; while <pid> still runs, start nothing.
+ *   --relaunch or --update with another number of arguments is refused: nothing is started.
  *
  * Recovering is running the rescue copy, .recovery\runtime\UncleFarmer.exe. When it runs and fails,
  * the app is not started. When it cannot be started at all (missing, locked, not allowed), the app is
@@ -298,13 +299,17 @@ static int start_app(const wchar_t *args) {
 
 static int plain(const wchar_t *value, const wchar_t *allowed, size_t most);
 
-/* Whether the process <text> ends within ms (or has already). */
-static int wait_for(const wchar_t *text, DWORD ms) {
+/* Whether the process <text> ends within ms (or has already). denied: the answer when Windows does
+ * not let it be waited for, as for a program run with administrator rights. */
+static int wait_for(const wchar_t *text, DWORD ms, int denied) {
     if (!plain(text, L"", 10)) return 0;
     unsigned long pid = wcstoul(text, NULL, 10);
     if (pid == 0 || pid == GetCurrentProcessId()) return 0;
     HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, (DWORD)pid);
-    if (!process) return GetLastError() == ERROR_INVALID_PARAMETER;   /* already gone */
+    if (!process) {
+        DWORD error = GetLastError();
+        return error == ERROR_INVALID_PARAMETER /* already gone */ || (denied && error == ERROR_ACCESS_DENIED);
+    }
     DWORD status = WaitForSingleObject(process, ms);
     CloseHandle(process);
     return status == WAIT_OBJECT_0;
@@ -328,6 +333,11 @@ static int long_name(const wchar_t *value, wchar_t *out) {
     return n > 0 && n < CAP;
 }
 
+static int refuse_update(void) {
+    failure(L"Invalid update request", L"La demande de mise \u00e0 jour n'est pas valide", ERROR_INVALID_PARAMETER, 1);
+    return ERROR_INVALID_PARAMETER;
+}
+
 static int update(wchar_t **argv) {
     static wchar_t copier[CAP];
     const wchar_t *pid = argv[3], *version = argv[4], *token = argv[5];
@@ -344,11 +354,8 @@ static int update(wchar_t **argv) {
             || wcsstr(copier, L"\\..\\") || wcschr(copier, L'/')
             || copier_length <= name_length || _wcsicmp(copier + copier_length - name_length, L"\\" APP) != 0
             || !plain(pid, L"", 10) || !plain(version, L".-abcdefghijklmnopqrstuvwxyz", 64)
-            || !plain(token, L"abcdef", 32) || wcslen(token) != 32) {
-        failure(L"Invalid update request", L"La demande de mise \u00e0 jour n'est pas valide",
-                ERROR_INVALID_PARAMETER, 1);
-        return ERROR_INVALID_PARAMETER;
-    }
+            || !plain(token, L"abcdef", 32) || wcslen(token) != 32)
+        return refuse_update();
     wcscpy(working, copier);
     *wcsrchr(working, L'\\') = 0;
     swprintf(args, CAP + 256, L"--apply-update \"%ls\" %ls %ls %ls --bootstrap", root, pid, version, token);
@@ -367,7 +374,7 @@ static int update(wchar_t **argv) {
     if (result) {
         /* It did not say whether the app may start. While the app that asked is still open there is
          * nothing to start: it sees this bootstrap end and says that the update failed. */
-        if (!wait_for(pid, OLD_APP_MS)) return (int)result;
+        if (!wait_for(pid, OLD_APP_MS, 0)) return (int)result;
         char text[256];
         int length = snprintf(text, sizeof(text),
                               "The update copier stopped unexpectedly (code %lu); the update may not have been "
@@ -404,9 +411,16 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, LPWSTR args, int sho
     }
     int argc = 0;
     wchar_t **argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-    if (argv && argc == 6 && wcscmp(argv[1], L"--update") == 0) return update(argv);
-    if (argv && argc == 3 && wcscmp(argv[1], L"--relaunch") == 0) {
-        if (!wait_for(argv[2], WAIT_MS)) {
+    /* a mode with the wrong number of arguments is refused, never passed on to the app */
+    if (argv && argc > 1 && wcscmp(argv[1], L"--update") == 0) return argc == 6 ? update(argv) : refuse_update();
+    if (argv && argc > 1 && wcscmp(argv[1], L"--relaunch") == 0) {
+        if (argc != 3) {
+            failure(L"Invalid request", L"La demande n'est pas valide", ERROR_INVALID_PARAMETER, 0);
+            return ERROR_INVALID_PARAMETER;
+        }
+        /* a process that cannot be waited for does not stop the restart: the app and the journal
+         * guard themselves against one that still runs */
+        if (!wait_for(argv[2], WAIT_MS, 1)) {
             failure(L"The process to wait for did not end",
                     L"Le programme que l'on attendait ne s'est pas ferm\u00e9", WAIT_TIMEOUT, 0);
             return WAIT_TIMEOUT;

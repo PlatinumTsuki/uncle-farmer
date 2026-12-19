@@ -1055,6 +1055,132 @@ def test_the_bootstrap_refuses_an_update_request_it_cannot_trust(
     assert "La mise à jour n'a pas été appliquée." in said(message_file)
 
 
+@pytest.mark.parametrize("request_args,sentence", [
+    (["--update"], "The update was not applied."),
+    (["--update", "<copier>", "4242", "0.5.0"], "The update was not applied."),
+    (["--update", "<copier>", "4242", "0.5.0", "ab" * 16, "more"], "The update was not applied."),
+    (["--relaunch"], "Uncle Farmer was not started."),
+    (["--relaunch", "4242", "more"], "Uncle Farmer was not started."),
+])
+def test_a_mode_with_the_wrong_number_of_arguments_starts_nothing(
+        native_programs: tuple[Path, Path], tmp_path: Path, message_file: Path, request_args: list[str],
+        sentence: str) -> None:
+    bootstrap = installed(native_programs, tmp_path)
+    copier = staged_copier(native_programs, tmp_path)
+    args = [str(copier) if arg == "<copier>" else arg for arg in request_args]
+    result = subprocess.run([str(bootstrap)] + args, cwd=tmp_path, timeout=15)
+    assert result.returncode == 87          # ERROR_INVALID_PARAMETER
+    assert not list(tmp_path.rglob("copier-args.txt"))
+    assert started(tmp_path / "payload-started", 0.5) is None
+    assert list((tmp_path / recovery.HERE).glob("bootstrap-error-*.txt"))
+    assert sentence in said(message_file)
+
+
+def unwaitable_process() -> int:
+    """The System process: Windows refuses to let an ordinary program wait for it."""
+    import ctypes
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.OpenProcess.restype = ctypes.c_void_p
+    handle = kernel32.OpenProcess(0x100000, False, 4)           # SYNCHRONIZE
+    if handle:
+        kernel32.CloseHandle(ctypes.c_void_p(handle))
+        pytest.skip("this account may wait for the System process")
+    if ctypes.get_last_error() != 5:                            # ERROR_ACCESS_DENIED
+        pytest.skip("no process here refuses to be waited for")
+    return 4
+
+
+def test_a_relaunch_goes_on_when_the_process_cannot_be_waited_for(
+        native_programs: tuple[Path, Path], tmp_path: Path, message_file: Path) -> None:
+    bootstrap = installed(native_programs, tmp_path)
+    result = subprocess.run([str(bootstrap), "--relaunch", str(unwaitable_process())], cwd=tmp_path, timeout=15)
+    assert result.returncode == 0
+    assert started(tmp_path / "payload-started") == ""
+    assert not message_file.exists()
+
+
+def test_a_failed_copier_starts_nothing_while_the_old_app_cannot_be_waited_for(
+        native_programs: tuple[Path, Path], tmp_path: Path) -> None:
+    """Going on is for --relaunch only: an app that may still be open gets no second copy beside it."""
+    bootstrap, copier = interrupted_update(native_programs, tmp_path)
+    result = subprocess.run([str(bootstrap), "--update", str(copier), str(unwaitable_process()), "0.5.0", "ab" * 16],
+                            cwd=tmp_path, env=dict(os.environ, UF_TEST_COPIER_EXIT="1"), timeout=30)
+    assert result.returncode == 1
+    assert not (tmp_path / "recovery-started").exists()
+    assert started(tmp_path / "payload-started", 0.5) is None
+
+
+@pytest.mark.parametrize("mode", ["start", "relaunch", "update"])
+def test_the_bootstrap_works_in_a_folder_outside_ascii(
+        native_programs: tuple[Path, Path], tmp_path: Path, message_file: Path, mode: str) -> None:
+    app = tmp_path / "Uncle Farmer é日本"
+    app.mkdir()
+    bootstrap = installed(native_programs, app)
+    copier = staged_copier(native_programs, app)
+    command = [str(bootstrap)]
+    if mode == "relaunch":
+        command += ["--relaunch", "4242"]
+    elif mode == "update":
+        command += ["--update", str(copier), "4242", "0.5.0", "ab" * 16]
+    result = subprocess.run(command, cwd=tmp_path, timeout=30)
+    assert result.returncode == 0
+    assert started(app / "payload-started") == ""
+    if mode == "update":
+        args = (copier.parent / "copier-args.txt").read_bytes().decode("utf-16-le")
+        assert args.startswith('--apply-update "%s" 4242 ' % app)
+    assert not message_file.exists()
+
+
+def test_two_relaunches_at_once_start_the_app(native_programs: tuple[Path, Path], tmp_path: Path) -> None:
+    import shutil
+    bootstrap = installed(native_programs, tmp_path)
+    runtime = tmp_path / recovery.HERE / "runtime"
+    runtime.mkdir(parents=True)
+    shutil.copy2(native_programs[1], runtime / recovery.PAYLOAD)
+    (runtime.parent / "armed").write_bytes(b"armed")
+    with old_app(running=False) as pid:
+        command = [str(bootstrap), "--relaunch", str(pid)]
+        with subprocess.Popen(command, cwd=tmp_path) as first, subprocess.Popen(command, cwd=tmp_path) as second:
+            codes = [first.wait(timeout=30), second.wait(timeout=30)]
+    # the second may be refused (the rescue copy locks the installation), never both
+    assert 0 in codes
+    assert started(tmp_path / "payload-started") is not None
+
+
+@pytest.mark.parametrize("armed", [False, True])
+def test_the_bootstrap_works_in_a_folder_with_a_very_long_path(
+        native_programs: tuple[Path, Path], tmp_path: Path, message_file: Path, armed: bool) -> None:
+    """About as long as Windows allows for the programs in it: what is deeper, the rescue copy, is
+    past the old 260-character limit."""
+    length = 235
+    if len(str(tmp_path)) > length - 2:
+        pytest.skip("the temporary folder's own path is already that long")
+    app = tmp_path / ("d" * (length - len(str(tmp_path)) - 1))
+    app.mkdir()
+    bootstrap = installed(native_programs, app)
+    if armed:
+        (app / recovery.HERE).mkdir()
+        (app / recovery.HERE / "armed").write_bytes(b"armed")
+    result = subprocess.run([str(bootstrap)], cwd=app, timeout=15)
+    assert result.returncode == 0
+    assert started(app / "payload-started") == ("--recovered " if armed else "")
+    assert not message_file.exists()
+
+
+def test_a_copier_that_withholds_the_restart_is_followed_by_nothing(
+        native_programs: tuple[Path, Path], tmp_path: Path, message_file: Path) -> None:
+    """Even with a journal pending and the app closed: no recovery, no start, no note."""
+    bootstrap, copier = interrupted_update(native_programs, tmp_path)
+    with old_app(running=False) as pid:
+        result = subprocess.run([str(bootstrap), "--update", str(copier), str(pid), "0.5.0", "ab" * 16],
+                                cwd=tmp_path, env=dict(os.environ, UF_TEST_COPIER_EXIT=str(updater.RESTART_WITHHELD)),
+                                timeout=30)
+    assert result.returncode == updater.RESTART_WITHHELD
+    assert not (tmp_path / "recovery-started").exists()
+    assert started(tmp_path / "payload-started", 0.5) is None
+    assert updater.take_bootstrap_errors(str(tmp_path)) == [] and not message_file.exists()
+
+
 def test_the_bootstrap_relaunches_only_after_the_process_has_ended(
         native_programs: tuple[Path, Path], tmp_path: Path) -> None:
     bootstrap = installed(native_programs, tmp_path)
