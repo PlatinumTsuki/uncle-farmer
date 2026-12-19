@@ -190,6 +190,7 @@ class World:
         self.pulse_every = 0.0
         self.next_pulse = 0.0
         self.home: tuple[float, float] | None = None
+        self.chests: dict[int, tuple[float, float]] = {}    # treasure chests standing (add_chest)
         self.bare_since: float | None = None     # in the zone with nothing protecting us since
         self.poisoned: set[int] = set()          # maps whose whole ground pulses (poison())
         self.doors = False                       # walking onto an exit goes to the next map (use_doors)
@@ -272,6 +273,11 @@ class World:
                              if came in a["sources"] and a.get("point"))
                 self.go_to(int(e["dest"]), (point[0], point[1]))
                 return
+
+    def add_chest(self, x: float, y: float, cid: int = -900) -> None:
+        """A treasure chest at (x, y), seen as the agent sees one (a monster named Chest with a town
+        NPC's HP): selected, Enter from 4 steps opens its menu, "Open the chest" takes it."""
+        self.chests[cid] = (float(x), float(y))
 
     def add_beast(self, name: str, beast_id: int = 501) -> None:
         """One of our fusion beasts (its kind and HP from data/beasts.json), off."""
@@ -609,6 +615,11 @@ class World:
             return
         if self.dead:
             return
+        if key == "enter" and self.target in self.chests:
+            x, y = self.chests[self.target]
+            if math.hypot(x - self.x, y - self.y) <= 4.5:
+                self.open_window("chest", ["Open the chest"])
+            return
         if key == PK_KEY:
             self.pk_mode = (self.pk_mode + 1) % len(settings.PK_MODES)
         elif key == TARGET_KEY:
@@ -643,6 +654,10 @@ class World:
             picked = d["rows"][d["row"]][0]
             if d["kind"] == "respawn" and "Respawn" in picked and "select" not in picked:
                 self.respawn(city="City" in picked)
+            elif d["kind"] == "chest" and self.chests.pop(self.target or 0, None):
+                self.dialog, self.target = None, None
+                self.bag["Arnebia"] += 9000
+                self.truth["chests"] = self.truth.get("chests", 0) + 1
 
     def _cast(self, slot: int, now: float) -> None:
         if slot >= len(self.skills):
@@ -758,6 +773,9 @@ class World:
         if mid == PET and self.pet is not None and not self.pet["dead"]:
             self.target = mid
             return "selected"
+        if mid in self.chests:
+            self.target = mid
+            return "selected"
         m = self.monsters.get(mid)
         if m is None or m.died_at is not None:
             return "error: %d isn't in sight" % mid
@@ -804,6 +822,9 @@ class World:
     def entities(self) -> list[dict[str, Any]]:
         out = [self.entity(m) for m in self.monsters.values()
                if math.hypot(m.x - self.x, m.y - self.y) < 40]
+        out += [{"id": k, "kind": "monster", "side": -2, "name": "Chest", "x": x, "y": y, "type": 0, "facing": 0,
+                 "hp": 19998239, "maxhp": 20000000}
+                for k, (x, y) in self.chests.items() if math.hypot(x - self.x, y - self.y) < 40]
         pet = self.pet
         if pet is not None and not pet["dead"]:
             out.append({"id": PET, "kind": "player", "side": 1, "name": "Wild Eagle Sky belongs to " + NAME,

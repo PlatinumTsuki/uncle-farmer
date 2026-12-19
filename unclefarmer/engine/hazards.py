@@ -186,7 +186,7 @@ class ZoneState:
         self.adopt_at = -math.inf
         self.said: set[object] = set()            # said aloud once a run
         self.said_waiting_at = -math.inf
-        self.told_chests: set[int] = set()
+        self.errand: float | None = None          # a chest opened from inside: the visit it began in
         # Walk to to a cell in a zone (engine/zonewalk)
         self.aim: Aim | None = None               # that cell, while the trip to it runs
         self.walking = False                      # the visit is Walk to's own: no beast comes off at its end
@@ -318,6 +318,38 @@ def farming_inside(bot: object) -> bool:
     character standing there unwatched should start."""
     st = _state(bot)
     return st is not None and st.state in (IN, LEAVING)
+
+
+def leave_due(bot: object) -> bool:
+    """Inside a zone with a reason to leave it (a walk out waiting for a fight's end included)."""
+    st = _state(bot)
+    return st is not None and st.state in (IN, LEAVING) and bool(st.due)
+
+
+@contextlib.contextmanager
+def errand(bot: object) -> Generator[None]:
+    """A side errand (opening a chest) begun while we farm a zone: errand_over tells when that visit
+    has to end, and the errand stops for the guard to walk us out. Nothing to watch outside one."""
+    st = _state(bot)
+    if st is None or st.state != IN or st.errand is not None:
+        yield
+        return
+    st.errand = st.entered_at
+    try:
+        yield
+    finally:
+        st.errand = None
+
+
+def errand_over(bot: object) -> bool:
+    """An errand begun inside a zone stops here: a reason to leave came, or the visit ended (walked
+    out, off the map). Never for what a player's message does meanwhile (Bot.run_requests): that job
+    has its own aims."""
+    st = _state(bot)
+    if st is None or st.errand is None or getattr(bot, "doing_request", False):
+        return False
+    return (bool(st.due) or st.state != IN or st.entered_at != st.errand
+            or bot.map_id() != st.mid)      # type: ignore[attr-defined]
 
 
 def open_kinds(bot: object, mid: int | None = None) -> frozenset[str]:

@@ -604,16 +604,6 @@ def test_an_unreadable_talent_leaves_only_after_a_while() -> None:
     assert "Poison Immunity can't be confirmed: leaving Poison Swamp" in b.lines
 
 
-def test_a_chest_in_the_zone_we_farm_is_left_alone() -> None:
-    b = Visitor(SWAMP, 49, 212)
-    chest = {"id": -7, "x": 30.0, "y": 212.0}
-    assert not zonefarm.skips_chest(as_bot(b), chest)              # not farming inside: as ever
-    _in_talent(b)
-    assert zonefarm.skips_chest(as_bot(b), chest) and zonefarm.skips_chest(as_bot(b), chest)
-    assert b.lines.count("a chest in Poison Swamp: left alone") == 1
-    assert not zonefarm.skips_chest(as_bot(b), {"id": -8, "x": 55.0, "y": 212.0})
-
-
 def test_inside_the_ready_loop_goes_through_the_zone_and_points_inside_it_are_kept() -> None:
     drawn = [(20, 212), (60, 212)]
     closed = [(56, 212), (60, 212)]

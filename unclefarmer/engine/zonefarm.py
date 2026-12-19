@@ -928,19 +928,6 @@ def outside(bot: Bot) -> Callable[[dict[str, Any]], bool] | None:
     return lambda e: m.in_zone(float(e["x"]), float(e["y"])) is None
 
 
-def skips_chest(bot: Bot, e: dict[str, Any]) -> bool:
-    """A chest standing in the zone we farm is left alone (opening one there isn't tried yet)."""
-    st = hazards.state_of(bot)
-    if st is None or st.state != IN or st.mid is None:
-        return False
-    if atlas.model(st.mid).in_zone(float(e["x"]), float(e["y"])) is None:
-        return False
-    if e["id"] not in st.told_chests:
-        st.told_chests.add(e["id"])
-        bot.log(_("a chest in {zone}: left alone", zone=st.name))
-    return True
-
-
 # ------------------------------------------------------------------ a monster to farm there
 
 def _prey(bot: Bot, st: ZoneState, snap: dict[str, Any], zone: dangerzones.Zone) -> bool:

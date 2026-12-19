@@ -549,7 +549,8 @@ class DialogsMixin(Parts):
 
     def approach(self, name: str, at: tuple[float, float] | None = None, stand: tuple[float, float] | None = None) -> dict[str, Any] | None:
         """Walk up to the NPC on this map, into talking range. The NPC as the game sees it, or None
-        (said aloud) when it can't be found or reached."""
+        (said aloud) when it can't be found or reached - or, silently, when an errand begun inside a
+        danger zone (a chest) has to stop for the walk out (hazards.errand)."""
         within = self.NPC_SPOT if at else None
         npc = self.find_npc(name, at, within)
         if npc is None and at:
@@ -561,6 +562,8 @@ class DialogsMixin(Parts):
             spot = stand or at
             self.walk_to((spot[0], spot[1]), near=in_view)
             npc = self.find_npc(name, at, within)
+        if hazards.errand_over(self):
+            return None
         if npc is None:
             npc = self.look_for_npc(name, at, within)
         if npc is None:
@@ -580,4 +583,4 @@ class DialogsMixin(Parts):
             return in_npc_talking_range(me, npc, m)
         if self.walk_to((stand[0], stand[1]), near=in_range) == "stuck":
             self.stuck_in_a_row = 0   # a near miss by a counter is not a lost bot
-        return npc
+        return None if hazards.errand_over(self) else npc
