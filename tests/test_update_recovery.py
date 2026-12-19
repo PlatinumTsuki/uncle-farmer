@@ -784,10 +784,113 @@ def test_the_bootstrap_runs_the_update_then_starts_the_updated_app(
     assert result.returncode == copier_exit
     args = (copier.parent / "copier-args.txt").read_bytes().decode("utf-16-le")
     assert args == '--apply-update "%s" 4242 0.5.0-dev.7 %s --bootstrap' % (tmp_path, token)
+    assert not list(tmp_path.rglob("bootstrap-error-*.txt"))
     if copier_exit:
         assert started(tmp_path / "payload-started", 1) is None     # the copier withheld the restart
     else:
         assert started(tmp_path / "payload-started") == ""           # the updated app, started from its folder
+
+
+@contextmanager
+def old_app(running: bool) -> Generator[int]:
+    """The process id of the app that asked for the update, still open or already closed. Its handle is
+    held all along, so Windows cannot give the id to another process."""
+    code = "import time; time.sleep(60)" if running else "pass"
+    with subprocess.Popen([PYTHON, "-c", code]) as process:
+        try:
+            if not running:
+                process.wait(timeout=30)
+            yield process.pid
+        finally:
+            process.kill()
+
+
+def interrupted_update(native_programs: tuple[Path, Path], app: Path) -> tuple[Path, Path]:
+    """An installation whose copier will leave a journal pending: (bootstrap, copier)."""
+    import shutil
+    bootstrap = installed(native_programs, app)
+    copier = staged_copier(native_programs, app)
+    runtime = app / recovery.HERE / "runtime"
+    runtime.mkdir(parents=True)
+    shutil.copy2(native_programs[1], runtime / recovery.PAYLOAD)
+    (runtime.parent / recovery.JOURNAL).write_text("pending")
+    return bootstrap, copier
+
+
+def copier_note(code: int) -> str:
+    return "The update copier stopped unexpectedly (code %d); the update may not have been applied." % code
+
+
+@pytest.mark.parametrize("code", [1, 0xC0000005])
+def test_a_crashed_copier_is_followed_by_a_recovery_and_a_restart(
+        native_programs: tuple[Path, Path], tmp_path: Path, message_file: Path, code: int) -> None:
+    bootstrap, copier = interrupted_update(native_programs, tmp_path)
+    env = dict(os.environ, UF_TEST_COPIER_EXIT=str(code), UF_TEST_REQUIRE_RECOVERY="1")
+    with old_app(running=False) as pid:
+        result = subprocess.run([str(bootstrap), "--update", str(copier), str(pid), "0.5.0", "ab" * 16],
+                                cwd=tmp_path, env=env, timeout=30)
+    assert result.returncode == 0
+    assert (tmp_path / "recovery-started").exists()
+    assert started(tmp_path / "payload-started") == "--recovered "
+    (note,) = updater.take_bootstrap_errors(str(tmp_path))
+    assert note == copier_note(code)
+    assert updater.take_bootstrap_errors(str(tmp_path)) == []
+    assert not message_file.exists()           # the started app says it
+
+
+def test_a_crashed_copier_whose_recovery_fails_keeps_the_app_closed(
+        native_programs: tuple[Path, Path], tmp_path: Path, message_file: Path) -> None:
+    bootstrap, copier = interrupted_update(native_programs, tmp_path)
+    env = dict(os.environ, UF_TEST_COPIER_EXIT="1", UF_TEST_RECOVERY_EXIT="42")
+    with old_app(running=False) as pid:
+        result = subprocess.run([str(bootstrap), "--update", str(copier), str(pid), "0.5.0", "ab" * 16],
+                                cwd=tmp_path, env=env, timeout=30)
+    assert result.returncode == 42
+    assert started(tmp_path / "payload-started", 0.5) is None
+    assert "Code: 42" in said(message_file)
+    notes = updater.take_bootstrap_errors(str(tmp_path))
+    assert len(notes) == 2 and copier_note(1) in notes
+
+
+@pytest.mark.parametrize("copier_state", ["exits 1", "cannot start"])
+def test_a_failed_copier_beside_the_open_app_starts_no_second_one(
+        native_programs: tuple[Path, Path], tmp_path: Path, message_file: Path, copier_state: str) -> None:
+    """The new release fails before the app has closed: the app is there to say so."""
+    bootstrap, copier = interrupted_update(native_programs, tmp_path)
+    hold: AbstractContextManager[None] = locked(copier) if copier_state == "cannot start" else nullcontext()
+    with old_app(running=True) as pid, hold:
+        began = time.monotonic()
+        result = subprocess.run([str(bootstrap), "--update", str(copier), str(pid), "0.5.0", "ab" * 16],
+                                cwd=tmp_path, env=dict(os.environ, UF_TEST_COPIER_EXIT="1"), timeout=40)
+        # ends by itself, while the app still waits for the copier's readiness
+        assert time.monotonic() - began < updater.READY_SECONDS
+    assert result.returncode != 0
+    assert not (tmp_path / "recovery-started").exists()
+    assert started(tmp_path / "payload-started", 0.5) is None
+    assert updater.take_bootstrap_errors(str(tmp_path)) == [] and not message_file.exists()
+
+
+def test_a_copier_that_cannot_start_after_the_app_closed_restarts_it(
+        native_programs: tuple[Path, Path], tmp_path: Path) -> None:
+    bootstrap, copier = interrupted_update(native_programs, tmp_path)
+    with old_app(running=False) as pid, locked(copier):
+        result = subprocess.run([str(bootstrap), "--update", str(copier), str(pid), "0.5.0", "ab" * 16],
+                                cwd=tmp_path, timeout=30)
+    assert result.returncode == 0
+    assert started(tmp_path / "payload-started") == "--recovered "
+    (note,) = updater.take_bootstrap_errors(str(tmp_path))
+    assert note.startswith("The update copier stopped unexpectedly (code ")
+
+
+def test_the_bootstrap_restarts_an_app_that_closes_after_its_copier_crashed(
+        native_programs: tuple[Path, Path], tmp_path: Path) -> None:
+    bootstrap, copier = interrupted_update(native_programs, tmp_path)
+    with subprocess.Popen([PYTHON, "-c", "import time; time.sleep(3)"]) as closing:
+        result = subprocess.run([str(bootstrap), "--update", str(copier), str(closing.pid), "0.5.0", "ab" * 16],
+                                cwd=tmp_path, env=dict(os.environ, UF_TEST_COPIER_EXIT="1"), timeout=30)
+        assert closing.poll() is not None
+    assert result.returncode == 0
+    assert started(tmp_path / "payload-started") == "--recovered "
 
 
 @pytest.mark.parametrize("change", ["outside update/new", "not the app", "parent folder", "forward slash",

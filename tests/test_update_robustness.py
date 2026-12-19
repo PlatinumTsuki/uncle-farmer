@@ -455,6 +455,8 @@ def test_the_window_tells_what_bootstrap_could_not_say(monkeypatch: pytest.Monke
     monkeypatch.setattr(updates, "error", error)
     Window().after_update()
     assert len(told) == 1 and "Recovery runtime failed." in told[0]
+    # also said for a copier that crashed, after which the app was started again
+    assert told[0].startswith("Uncle Farmer's update helper reported a problem: ")
 
 
 # ------------------------------------------------------------ the app started while an update runs

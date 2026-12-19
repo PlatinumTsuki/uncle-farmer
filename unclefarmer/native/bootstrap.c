@@ -9,8 +9,10 @@
  *   bootstrap.exe --update <copier> <pid> <version> <token>
  *       the app's update: run the staged copier (update\new\...\UncleFarmer.exe --apply-update),
  *       which waits for the old app <pid> to close and replaces the files. When it exits 0, recover
- *       if needed, start the updated UncleFarmer.exe and exit. Any other exit code: the copier
- *       withheld the restart (the old app still runs, or a rollback was incomplete).
+ *       if needed, start the updated UncleFarmer.exe and exit. RESTART_WITHHELD: start nothing
+ *       (the old app still runs, or a rollback was incomplete; the copier has said so). Any other
+ *       end (killed, crashed, never started): once <pid> has ended, note it for the app, then
+ *       recover and start as above; while <pid> still runs, start nothing.
  *
  * Recovering is running the rescue copy, .recovery\runtime\UncleFarmer.exe. When it runs and fails,
  * the app is not started. When it cannot be started at all (missing, locked, not allowed), the app is
@@ -41,6 +43,9 @@
 #define CAP 32768
 #define APP L"UncleFarmer.exe"
 #define WAIT_MS 120000
+/* How long a failed copier's old app gets to end (it may just be closing). Under
+ * updater.READY_SECONDS: an app still open learns of the failure before it gives up on its own. */
+#define OLD_APP_MS 10000
 #define RESTART_WITHHELD 3      /* updater.RESTART_WITHHELD: the copier's "do not start the app" */
 /* updater.BOOTSTRAP_MARKER, the protocol (the arguments and exit codes above): without it, the
  * application takes this file for a missing bootstrap. A change of protocol needs a new one. */
@@ -100,17 +105,26 @@ static void show(const wchar_t *text) {
     MessageBoxW(NULL, text, L"Uncle Farmer", MB_OK | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST);
 }
 
+/* A .recovery note the app reads out at its next start (updater.BOOTSTRAP_ERROR). */
+static void error_note(const char *text, int length) {
+    static unsigned long long last;
+    wchar_t name[64];
+    unsigned long long tick = GetTickCount64();
+    if (tick <= last) tick = last + 1;          /* two notes within one tick keep their own files */
+    last = tick;
+    swprintf(name, 64, L"bootstrap-error-%lu-%llu.txt", (unsigned long)GetCurrentProcessId(), tick);
+    record(name, CREATE_NEW, text, length);
+}
+
 /* What failed (without a final period), in English and in French. updating: the request was an
  * update, so the app that asked for it may well still be open. */
 static void failure(const wchar_t *english, const wchar_t *french, DWORD code, int updating) {
-    static wchar_t name[64], message[CAP * 2 + 2048];
+    static wchar_t message[CAP * 2 + 2048];
     char text[512];
-    swprintf(name, 64, L"bootstrap-error-%lu-%llu.txt",
-             (unsigned long)GetCurrentProcessId(), (unsigned long long)GetTickCount64());
     int length = snprintf(text, sizeof(text), "%ls (Windows/process code %lu). Uncle Farmer was not started.\r\n",
                           english, (unsigned long)code);
     /* the note first: it stays if the box is closed by force */
-    if (length > 0 && length < (int)sizeof(text)) record(name, CREATE_NEW, text, length);
+    if (length > 0 && length < (int)sizeof(text)) error_note(text, length);
     int known = root[0] != 0;
     if (swprintf(message, CAP * 2 + 2048,
                  L"%ls.\r\n%ls\r\n%ls%ls%lsCode: %lu\r\n"
@@ -210,13 +224,14 @@ static int start_app(const wchar_t *args) {
 
 static int plain(const wchar_t *value, const wchar_t *allowed, size_t most);
 
-static int wait_for(const wchar_t *text) {
+/* Whether the process <text> ends within ms (or has already). */
+static int wait_for(const wchar_t *text, DWORD ms) {
     if (!plain(text, L"", 10)) return 0;
     unsigned long pid = wcstoul(text, NULL, 10);
     if (pid == 0 || pid == GetCurrentProcessId()) return 0;
     HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, (DWORD)pid);
     if (!process) return GetLastError() == ERROR_INVALID_PARAMETER;   /* already gone */
-    DWORD status = WaitForSingleObject(process, WAIT_MS);
+    DWORD status = WaitForSingleObject(process, ms);
     CloseHandle(process);
     return status == WAIT_OBJECT_0;
 }
@@ -270,10 +285,22 @@ static int update(wchar_t **argv) {
         limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
         SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof(limits));
     }
-    DWORD result = run(copier, args, working, 1, job, NULL);
+    int started;
+    DWORD result = run(copier, args, working, 1, job, &started);
     if (job) CloseHandle(job);       /* the copier has ended: nothing left for the job to kill */
-    if (result) return (int)result;  /* the copier withheld the restart and logged why */
-    return start_app(L"");
+    /* the copier withheld the restart and logged why (started: 3 is also a CreateProcessW error) */
+    if (started && result == RESTART_WITHHELD) return (int)result;
+    if (result) {
+        /* It did not say whether the app may start. While the app that asked is still open there is
+         * nothing to start: it sees this bootstrap end and says that the update failed. */
+        if (!wait_for(pid, OLD_APP_MS)) return (int)result;
+        char text[256];
+        int length = snprintf(text, sizeof(text),
+                              "The update copier stopped unexpectedly (code %lu); the update may not have been "
+                              "applied.\r\n", (unsigned long)result);
+        if (length > 0 && length < (int)sizeof(text)) error_note(text, length);
+    }
+    return start_app(L"");      /* puts a half-done update back first, or stays closed and says so */
 }
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, LPWSTR args, int show) {
@@ -304,7 +331,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, LPWSTR args, int sho
     wchar_t **argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     if (argv && argc == 6 && wcscmp(argv[1], L"--update") == 0) return update(argv);
     if (argv && argc == 3 && wcscmp(argv[1], L"--relaunch") == 0) {
-        if (!wait_for(argv[2])) {
+        if (!wait_for(argv[2], WAIT_MS)) {
             failure(L"The process to wait for did not end",
                     L"Le programme que l'on attendait ne s'est pas ferm\u00e9", WAIT_TIMEOUT, 0);
             return WAIT_TIMEOUT;

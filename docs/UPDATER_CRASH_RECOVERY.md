@@ -68,7 +68,15 @@ One full rescue runtime remains on disk after successful updates.
 The bootstrap checks the persistent armed marker and journal copies before it
 starts the application. It invokes the isolated runtime with `--recover-update`
 and the installation path, waits for a successful recovery exit, then starts
-`UncleFarmer.exe`. The recovery helper's working directory is the rescue directory,
+`UncleFarmer.exe`.
+
+When the bootstrap ran the copier, only exit code 3 means that nothing is to be
+started: the copier has said why itself. A copier that ends any other way than 0
+or 3 (killed, crashed, or not startable) is noted in a `bootstrap-error-*.txt`
+file, which the app reads out at its next start; the bootstrap then recovers and
+starts the app as above. It does so only once the app that asked for the update
+has ended (it waits 10 seconds for that): an app still open sees the bootstrap
+end and reports the failed update itself. The recovery helper's working directory is the rescue directory,
 not the installation being repaired. A helper that ran and failed prevents normal launch. A helper
 that could not be started at all (missing, locked, not allowed, or reached through a link) does not:
 the bootstrap notes it in `.recovery/bootstrap-recovery-not-started.txt` and starts the app with
