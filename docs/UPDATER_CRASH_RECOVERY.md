@@ -10,7 +10,7 @@ flush requests or loses/corrupts every recovery copy.
 `bootstrap.exe` is a small native Windows updater/bootstrapper built from
 `unclefarmer/native/bootstrap.c`. The Nuitka application is `UncleFarmer.exe`,
 beside its normal flat runtime DLLs and data, and is what players start. The
-bootstrap imports Windows system DLLs only (kernel32, shell32, msvcrt) and never
+bootstrap imports Windows system DLLs only (kernel32, user32, shell32, the C runtime) and never
 loads the application's Python runtime. Both executables are required by the
 build/release verifier.
 
@@ -176,11 +176,15 @@ exactly as `bootstrap.exe` does (`safe_path()` in `bootstrap.c`): a link or junc
 above the installation folder included (`C:\Games` to `D:\Games`), is refused. The two must stay
 equally strict: the app must never accept a layout that the copier then refuses.
 
-`bootstrap.exe` has no window. What it could not do (the rescue copy failed, the restart failed) it
-writes to `.recovery/bootstrap-error-<pid>-<tick>.txt`; the app reads those notes when it next starts
+`bootstrap.exe` has no window of its own. What it could not do (the rescue copy failed, the restart
+failed, a request it refuses) it says in a message box, in English and in French, so that a screen
+reader reads it, and writes to `.recovery/bootstrap-error-<pid>-<tick>.txt` before the box opens. The
+box is shown even when the note cannot be written. When the environment variable
+`UF_BOOTSTRAP_MESSAGE_FILE` is set, the box's text is written to that file (UTF-16) instead: the
+tests and `update_compat.py` set it, since nobody is there to close a box. The app reads the notes when it next starts
 (`updater.take_bootstrap_errors`), logs and removes them, and says them in a message. An app that finds
 an unfinished update and no rescue copy to run says so at once instead of handing over to a bootstrap
-that would fail without a word. A copier whose rollback could not finish shows a message box before it
+that would fail (an older one without a word). A copier whose rollback could not finish shows a message box before it
 ends (it is the one place where nobody else can speak).
 
 Paths in a journal do not grant write permission. Recovery derives paths from

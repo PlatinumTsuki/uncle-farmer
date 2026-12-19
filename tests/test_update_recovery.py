@@ -7,6 +7,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -17,6 +18,32 @@ ROOT = Path(__file__).resolve().parents[1]
 # Kill the real interpreter, not Windows' venv redirector (which can leave its child alive).
 PYTHON = getattr(sys, "_base_executable", sys.executable)
 ENV = dict(os.environ, PYTHONPATH=os.pathsep.join(sys.path))
+MESSAGE_FILE = "UF_BOOTSTRAP_MESSAGE_FILE"
+
+
+@pytest.fixture(autouse=True)
+def message_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Never a real message box under pytest: it would wait for someone to close it. Every test gets
+    MESSAGE_FILE (bootstrap.exe writes the box's text there), and starting a bootstrap with an
+    environment that lost it fails the test."""
+    message = tmp_path / "bootstrap-message.txt"
+    monkeypatch.setenv(MESSAGE_FILE, str(message))
+    real = subprocess.Popen
+
+    def guarded(args: Any, *rest: Any, **options: Any) -> Any:
+        program = str(args if isinstance(args, str) else args[0]).replace("\\", "/").rsplit("/", 1)[-1]
+        env = options.get("env")
+        if program.lower().startswith("bootst") and not (os.environ if env is None else env).get(MESSAGE_FILE):
+            pytest.fail("bootstrap.exe would be started without %s: a real message box" % MESSAGE_FILE)
+        return real(args, *rest, **options)
+
+    monkeypatch.setattr(subprocess, "Popen", guarded)
+    return message
+
+
+def said(message: Path) -> str:
+    """The text of the box bootstrap.exe would have shown."""
+    return message.read_bytes().decode("utf-16-le")
 
 
 def release(folder: Path, version: str, marker: bytes) -> Path:
@@ -541,7 +568,8 @@ def test_the_stub_exits_with_the_code_it_is_given(
 
 @pytest.mark.parametrize("pending,failed", [(False, False), (True, False), (True, True)])
 def test_native_bootstrap_recovers_before_loading_any_application_runtime(
-        native_programs: tuple[Path, Path], tmp_path: Path, pending: bool, failed: bool) -> None:
+        native_programs: tuple[Path, Path], tmp_path: Path, message_file: Path, pending: bool,
+        failed: bool) -> None:
     import shutil
     bootstrap = installed(native_programs, tmp_path)
     # A corrupt application Python DLL cannot stop the independent native bootstrap/helper.
@@ -567,6 +595,14 @@ def test_native_bootstrap_recovers_before_loading_any_application_runtime(
     if failed:
         (error_log,) = (tmp_path / recovery.HERE).glob("bootstrap-error-*.txt")
         assert "42" in error_log.read_text()
+        text = said(message_file)
+        assert str(tmp_path) in text and "Code: 42" in text and "Uncle Farmer was not started." in text
+        assert "do not delete them" in text
+        # both languages, the French one with its accents whichever compiler built it
+        assert "Uncle Farmer n'a pas été lancé." in text and "La réparation de la mise à jour" in text
+        assert "conservés : ne les supprimez pas." in text and "Dossier : " in text
+    else:
+        assert not message_file.exists()
     if pending and not failed:
         assert (runtime / "rescue-working-directory").exists()
         assert not (tmp_path / "rescue-working-directory").exists()
@@ -585,6 +621,69 @@ def test_native_bootstrap_checks_armed_marker_when_journals_are_missing(
     assert result.returncode == 0
     assert (tmp_path / "recovery-started").exists()
     assert started(tmp_path / "payload-started") is not None
+
+
+def junction(link: Path, target: Path) -> None:
+    """A directory junction: no administrator rights needed, unlike a symbolic link."""
+    done = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)], capture_output=True, timeout=15)
+    if done.returncode:
+        pytest.skip("this PC cannot create a junction")
+
+
+@pytest.mark.parametrize("unwritable", ["a file", "a junction"])
+def test_the_bootstrap_says_what_failed_even_when_it_cannot_note_it(
+        native_programs: tuple[Path, Path], tmp_path: Path, message_file: Path, unwritable: str) -> None:
+    app = tmp_path / "app"
+    app.mkdir()
+    bootstrap = installed(native_programs, app)
+    if unwritable == "a file":
+        (app / recovery.HERE).write_bytes(b"not a folder")
+    else:
+        (tmp_path / "elsewhere").mkdir()
+        junction(app / recovery.HERE, tmp_path / "elsewhere")
+    result = subprocess.run([str(bootstrap), "--relaunch", "x"], cwd=app, timeout=15)
+    assert result.returncode != 0
+    assert "The process to wait for did not end." in said(message_file) and str(app) in said(message_file)
+    assert not list(tmp_path.rglob("bootstrap-error-*.txt"))
+    assert started(app / "payload-started", 0.5) is None
+
+
+def test_the_bootstrap_says_that_a_linked_folder_cannot_be_used(
+        native_programs: tuple[Path, Path], tmp_path: Path, message_file: Path) -> None:
+    app = tmp_path / "app"
+    app.mkdir()
+    installed(native_programs, app)
+    junction(tmp_path / "linked", app)
+    result = subprocess.run([str(tmp_path / "linked" / updater.BOOTSTRAP)], cwd=tmp_path, timeout=15)
+    assert result.returncode != 0
+    assert "link or junction" in said(message_file) and str(tmp_path / "linked") in said(message_file)
+    assert started(app / "payload-started", 0.5) is None
+
+
+def test_the_bootstrap_names_a_folder_outside_ascii_in_its_message(
+        native_programs: tuple[Path, Path], tmp_path: Path, message_file: Path) -> None:
+    app = tmp_path / "Uncle Farmer é日本"
+    app.mkdir()
+    bootstrap = installed(native_programs, app)
+    result = subprocess.run([str(bootstrap), "--relaunch", "x"], cwd=app, timeout=15)
+    assert result.returncode != 0
+    assert "Folder: %s\r\n" % app in said(message_file)
+    assert list((app / recovery.HERE).glob("bootstrap-error-*.txt"))
+
+
+def test_the_bootstrap_is_a_window_program_with_both_markers(native_programs: tuple[Path, Path]) -> None:
+    data = native_programs[0].read_bytes()
+    header = int.from_bytes(data[0x3C:0x40], "little")
+    assert data[header:header + 4] == b"PE\0\0"
+    # IMAGE_OPTIONAL_HEADER.Subsystem, after the signature (4) and the file header (20): 2 is a window
+    assert int.from_bytes(data[header + 24 + 68:header + 24 + 70], "little") == 2
+    assert updater.BOOTSTRAP_MARKER in data
+    assert updater.BOOTSTRAP_REVISION_MARKER + str(updater.BOOTSTRAP_REVISION).encode() in data
+
+
+def test_no_test_starts_a_bootstrap_that_could_open_a_real_box(tmp_path: Path) -> None:
+    with pytest.raises(pytest.fail.Exception):
+        subprocess.Popen([str(tmp_path / updater.BOOTSTRAP)], env={})
 
 
 def staged_copier(native_programs: tuple[Path, Path], app: Path) -> Path:
@@ -616,7 +715,7 @@ def test_the_bootstrap_runs_the_update_then_starts_the_updated_app(
 @pytest.mark.parametrize("change", ["outside update/new", "not the app", "parent folder", "forward slash",
                                     "bad token", "bad pid"])
 def test_the_bootstrap_refuses_an_update_request_it_cannot_trust(
-        native_programs: tuple[Path, Path], tmp_path: Path, change: str) -> None:
+        native_programs: tuple[Path, Path], tmp_path: Path, message_file: Path, change: str) -> None:
     import shutil
     bootstrap = installed(native_programs, tmp_path)
     copier = staged_copier(native_programs, tmp_path)
@@ -642,6 +741,8 @@ def test_the_bootstrap_refuses_an_update_request_it_cannot_trust(
     assert not list(tmp_path.rglob("copier-args.txt"))
     assert started(tmp_path / "payload-started", 0.5) is None
     assert list((tmp_path / recovery.HERE).glob("bootstrap-error-*.txt"))
+    assert "The update was not applied." in said(message_file)
+    assert "La mise à jour n'a pas été appliquée." in said(message_file)
 
 
 def test_the_bootstrap_relaunches_only_after_the_process_has_ended(

@@ -2092,8 +2092,8 @@ BOOTSTRAP_ERROR_MOST = 4096        # bytes read of one such note
 
 def take_bootstrap_errors(app: str | None = None) -> list[str]:
     """What bootstrap.exe wrote when it could not recover or start the app, once: .recovery holds a
-    bootstrap-error-<pid>-<tick>.txt for each, and bootstrap.exe has no window and no voice of its
-    own. Each note is read (what it says is returned), logged, and removed. A note that is a link,
+    bootstrap-error-<pid>-<tick>.txt for each; its own message box may have been missed, or not shown
+    at all. Each note is read (what it says is returned), logged, and removed. A note that is a link,
     or that can't be read or removed, is left alone."""
     app = app or paths.APP
     root = os.path.join(app, recovery.HERE)

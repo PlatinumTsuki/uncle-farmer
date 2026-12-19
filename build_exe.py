@@ -164,7 +164,8 @@ def build_bootstrap(folder: str) -> None:
     if os.path.isabs(command[0]):
         env["PATH"] = os.path.dirname(command[0]) + os.pathsep + env.get("PATH", "")
     subprocess.check_call(command + ["-O2", "-std=c11", "-Wall", "-Wextra", "-Werror", "-municode", "-mwindows",
-                                     source, "-o", os.path.join(folder, updater.BOOTSTRAP), "-lshell32"], env=env)
+                                     source, "-o", os.path.join(folder, updater.BOOTSTRAP), "-lshell32", "-luser32"],
+                          env=env)
 
 
 if __name__ == "__main__":

@@ -12,6 +12,11 @@
  *       if needed, start the updated UncleFarmer.exe and exit. Any other exit code: the copier
  *       withheld the restart (the old app still runs, or a rollback was incomplete).
  *
+ * It has no console: what it cannot do is shown in a message box, in English and in French (it has
+ * no access to the application's translations), and noted in .recovery for the app to tell too.
+ * UF_BOOTSTRAP_MESSAGE_FILE, when set, names a file that gets the box's text (UTF-16) instead of a
+ * box being opened: for the tests, which must never wait for someone to close one.
+ *
  * Ordinary updates never replace this file: updater.BOOTSTRAP is protected, and only a missing or
  * older bootstrap is put in place after a committed update. The copier does that by renaming this
  * file while it may still be running, so nothing here may depend on its own name after it started. */
@@ -57,24 +62,63 @@ static int safe_path(const wchar_t *value) {
     return 1;
 }
 
-static void failure(const char *what, DWORD code) {
-    wchar_t log[CAP];
-    char text[512];
-    swprintf(log, CAP, L"%ls\\.recovery\\bootstrap-error-%lu-%llu.txt", root,
-             (unsigned long)GetCurrentProcessId(), (unsigned long long)GetTickCount64());
-    if (!safe_path(log)) return;
-    wchar_t folder[CAP];
+/* Write text into .recovery\name (CREATE_NEW or CREATE_ALWAYS), unless that would go through a
+ * link or the folder cannot be written. */
+static void record(const wchar_t *name, DWORD disposition, const char *text, int length) {
+    static wchar_t log[CAP], folder[CAP];
+    swprintf(log, CAP, L"%ls\\.recovery\\%ls", root, name);
+    if (!root[0] || !safe_path(log)) return;
     swprintf(folder, CAP, L"%ls\\.recovery", root);
     CreateDirectoryW(folder, NULL);
-    HANDLE file = CreateFileW(log, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_NEW,
+    HANDLE file = CreateFileW(log, GENERIC_WRITE, FILE_SHARE_READ, NULL, disposition,
                               FILE_ATTRIBUTE_NORMAL | FILE_FLAG_WRITE_THROUGH, NULL);
     if (file == INVALID_HANDLE_VALUE) return;
-    int length = snprintf(text, sizeof(text), "%s (Windows/process code %lu). Uncle Farmer was not started.\r\n",
-                          what, (unsigned long)code);
     DWORD written;
-    if (length > 0 && length < (int)sizeof(text)) WriteFile(file, text, (DWORD)length, &written, NULL);
+    WriteFile(file, text, (DWORD)length, &written, NULL);
     FlushFileBuffers(file);
     CloseHandle(file);
+}
+
+/* Tell the person: a screen reader reads the box out. */
+static void show(const wchar_t *text) {
+    static wchar_t hook[CAP];
+    DWORD n = GetEnvironmentVariableW(L"UF_BOOTSTRAP_MESSAGE_FILE", hook, CAP);
+    if (n && n < CAP) {
+        HANDLE file = CreateFileW(hook, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS,
+                                  FILE_ATTRIBUTE_NORMAL, NULL);
+        if (file == INVALID_HANDLE_VALUE) return;
+        DWORD written;
+        WriteFile(file, text, (DWORD)(wcslen(text) * sizeof(wchar_t)), &written, NULL);
+        CloseHandle(file);
+        return;
+    }
+    MessageBoxW(NULL, text, L"Uncle Farmer", MB_OK | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST);
+}
+
+/* What failed (without a final period), in English and in French. updating: the request was an
+ * update, so the app that asked for it may well still be open. */
+static void failure(const wchar_t *english, const wchar_t *french, DWORD code, int updating) {
+    static wchar_t name[64], message[CAP * 2 + 2048];
+    char text[512];
+    swprintf(name, 64, L"bootstrap-error-%lu-%llu.txt",
+             (unsigned long)GetCurrentProcessId(), (unsigned long long)GetTickCount64());
+    int length = snprintf(text, sizeof(text), "%ls (Windows/process code %lu). Uncle Farmer was not started.\r\n",
+                          english, (unsigned long)code);
+    /* the note first: it stays if the box is closed by force */
+    if (length > 0 && length < (int)sizeof(text)) record(name, CREATE_NEW, text, length);
+    int known = root[0] != 0;
+    if (swprintf(message, CAP * 2 + 2048,
+                 L"%ls.\r\n%ls\r\n%ls%ls%lsCode: %lu\r\n"
+                 L"The files in the .recovery folder are kept: do not delete them.\r\n\r\n"
+                 L"%ls.\r\n%ls\r\n%ls%ls%lsCode : %lu\r\n"
+                 L"Les fichiers du dossier .recovery sont conserv\u00e9s : ne les supprimez pas.",
+                 english, updating ? L"The update was not applied." : L"Uncle Farmer was not started.",
+                 known ? L"Folder: " : L"", root, known ? L"\r\n" : L"", (unsigned long)code,
+                 french, updating ? L"La mise \u00e0 jour n'a pas \u00e9t\u00e9 appliqu\u00e9e."
+                                  : L"Uncle Farmer n'a pas \u00e9t\u00e9 lanc\u00e9.",
+                 known ? L"Dossier : " : L"", root, known ? L"\r\n" : L"", (unsigned long)code) < 0)
+        return;
+    show(message);
 }
 
 /* Start exe with args. wait: block until it ends and return its exit code; else 0 once started.
@@ -121,7 +165,9 @@ static DWORD recover(int *ran) {
     swprintf(recovery_args, CAP + 64, L"--recover-update \"%ls\"", root);
     DWORD result = run(path, recovery_args, recovery_directory, 1, NULL);
     if (result) {
-        failure("Recovery runtime .recovery\\runtime\\UncleFarmer.exe failed; preserve the journals and backups", result);
+        failure(L"Recovery runtime .recovery\\runtime\\UncleFarmer.exe failed; preserve the journals and backups",
+                L"La r\u00e9paration de la mise \u00e0 jour (.recovery\\runtime\\UncleFarmer.exe) a \u00e9chou\u00e9 ; "
+                L"conservez les journaux et les sauvegardes", result, 0);
         return result;      /* Fail closed. Never launch a mixed installation. */
     }
     *ran = 1;
@@ -134,10 +180,10 @@ static int start_app(const wchar_t *args) {
     if (result) return (int)result;
     wchar_t extra[CAP];
     /* --recovered: the app must not hand an unfinished update back to this bootstrap again */
-    if (swprintf(extra, CAP, L"%ls%ls", ran ? L"--recovered " : L"", args) < 0) return ERROR_BUFFER_OVERFLOW;
     swprintf(path, CAP, L"%ls\\" APP, root);
-    result = run(path, extra, root, 0, NULL);
-    if (result) failure("Could not start UncleFarmer.exe", result);
+    if (swprintf(extra, CAP, L"%ls%ls", ran ? L"--recovered " : L"", args) < 0) result = ERROR_BUFFER_OVERFLOW;
+    else result = run(path, extra, root, 0, NULL);
+    if (result) failure(L"Could not start UncleFarmer.exe", L"Impossible de d\u00e9marrer UncleFarmer.exe", result, 0);
     return (int)result;
 }
 
@@ -177,7 +223,8 @@ static int update(wchar_t **argv) {
     const wchar_t *pid = argv[3], *version = argv[4], *token = argv[5];
     wchar_t staging[CAP], working[CAP], args[CAP + 256];
     if (wcslen(argv[2]) >= CAP || !long_name(argv[2], copier)) {
-        failure("The update's copier is missing", ERROR_FILE_NOT_FOUND);
+        failure(L"The update's copier is missing", L"Le programme de copie de la mise \u00e0 jour est introuvable",
+                ERROR_FILE_NOT_FOUND, 1);
         return ERROR_FILE_NOT_FOUND;
     }
     size_t name_length = wcslen(L"\\" APP), copier_length = wcslen(copier);
@@ -188,7 +235,8 @@ static int update(wchar_t **argv) {
             || copier_length <= name_length || _wcsicmp(copier + copier_length - name_length, L"\\" APP) != 0
             || !plain(pid, L"", 10) || !plain(version, L".-abcdefghijklmnopqrstuvwxyz", 64)
             || !plain(token, L"abcdef", 32) || wcslen(token) != 32) {
-        failure("Invalid update request", ERROR_INVALID_PARAMETER);
+        failure(L"Invalid update request", L"La demande de mise \u00e0 jour n'est pas valide",
+                ERROR_INVALID_PARAMETER, 1);
         return ERROR_INVALID_PARAMETER;
     }
     wcscpy(working, copier);
@@ -210,18 +258,34 @@ static int update(wchar_t **argv) {
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, LPWSTR args, int show) {
     (void)instance; (void)previous; (void)show;
     DWORD n = GetModuleFileNameW(NULL, root, CAP);
-    if (!n || n >= CAP || !safe_path(root)) return ERROR_BAD_PATHNAME;
+    if (!n || n >= CAP) {
+        root[0] = 0;
+        failure(L"Uncle Farmer's folder could not be read", L"Le dossier d'Uncle Farmer n'a pas pu \u00eatre lu",
+                ERROR_BAD_PATHNAME, 0);
+        return ERROR_BAD_PATHNAME;
+    }
+    int usable = safe_path(root);
     wchar_t *slash = wcsrchr(root, L'\\');
-    if (!slash) return ERROR_BAD_PATHNAME;
-    *slash = 0;
+    if (slash) *slash = 0;
+    if (!usable || !slash) {
+        failure(L"This folder cannot be used: it is reached through a link or junction",
+                L"Ce dossier ne peut pas \u00eatre utilis\u00e9 : on y acc\u00e8de par un lien ou une jonction",
+                ERROR_BAD_PATHNAME, 0);
+        return ERROR_BAD_PATHNAME;
+    }
     if (long_name(root, path)) wcscpy(root, path);
-    if (wcslen(root) + 128 >= CAP) return ERROR_BUFFER_OVERFLOW;
+    if (wcslen(root) + 128 >= CAP) {
+        failure(L"The path of Uncle Farmer's folder is too long", L"Le chemin du dossier d'Uncle Farmer est trop long",
+                ERROR_BUFFER_OVERFLOW, 0);
+        return ERROR_BUFFER_OVERFLOW;
+    }
     int argc = 0;
     wchar_t **argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     if (argv && argc == 6 && wcscmp(argv[1], L"--update") == 0) return update(argv);
     if (argv && argc == 3 && wcscmp(argv[1], L"--relaunch") == 0) {
         if (!wait_for(argv[2])) {
-            failure("The process to wait for did not end", WAIT_TIMEOUT);
+            failure(L"The process to wait for did not end",
+                    L"Le programme que l'on attendait ne s'est pas ferm\u00e9", WAIT_TIMEOUT, 0);
             return WAIT_TIMEOUT;
         }
         return start_app(L"");

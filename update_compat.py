@@ -135,6 +135,11 @@ def stop(app: str) -> None:
 def report(app: str) -> None:
     for name in (*UPDATE_LOGS, "logs/bootup.log", ".recovery/transaction.json"):
         print("----- %s -----\n%s" % (name, read(os.path.join(app, name))[-6000:]))
+    try:
+        box = pathlib.Path(os.path.dirname(app), "bootstrap-message.txt").read_bytes()
+        print("----- bootstrap.exe's message -----\n%s" % ascii(box.decode("utf-16-le", "replace")))
+    except OSError:
+        pass
     recovery = os.path.join(app, ".recovery")
     if os.path.isdir(recovery):
         print("----- .recovery: %s" % sorted(os.listdir(recovery)))
@@ -185,6 +190,8 @@ def update_from(tag: str, new_zip: str, new_version: str, work: str) -> None:
             json.dump({"check_updates": False, "language_prompted": True}, f)
         sha = hashlib.sha256(pathlib.Path(new_zip).read_bytes()).hexdigest()
         began = time.time()
+        # no one is there to close bootstrap.exe's message box: its text goes to a file instead
+        os.environ["UF_BOOTSTRAP_MESSAGE_FILE"] = os.path.join(here, "bootstrap-message.txt")
         script = OLD_APP.replace("pathlib_uri", repr(pathlib.Path(new_zip).resolve().as_uri()))
         old = subprocess.run([sys.executable, "-c", script, source, app, new_zip, new_version, sha,
                               str(os.path.getsize(new_zip))], capture_output=True, text=True, timeout=WAIT)
