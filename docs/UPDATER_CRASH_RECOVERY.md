@@ -76,7 +76,13 @@ or 3 (killed, crashed, or not startable) is noted in a `bootstrap-error-*.txt`
 file, which the app reads out at its next start; the bootstrap then recovers and
 starts the app as above. It does so only once the app that asked for the update
 has ended (it waits 10 seconds for that): an app still open sees the bootstrap
-end and reports the failed update itself. The recovery helper's working directory is the rescue directory,
+end and reports the failed update itself.
+
+Neither the copier nor the recovery helper has a window or makes a sound, and an
+update or a repair can take a while. After 10 seconds of waiting for them (both
+together) the bootstrap gives a short beep, then one every 5 seconds until they
+end. It stays quiet while the program it waits for shows a window, such as the
+message box of a failed rollback. The recovery helper's working directory is the rescue directory,
 not the installation being repaired. A helper that ran and failed prevents normal launch. A helper
 that could not be started at all (missing, locked, not allowed, or reached through a link) does not:
 the bootstrap notes it in `.recovery/bootstrap-recovery-not-started.txt` and starts the app with

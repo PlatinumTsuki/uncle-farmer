@@ -21,22 +21,28 @@ ROOT = Path(__file__).resolve().parents[1]
 PYTHON = getattr(sys, "_base_executable", sys.executable)
 ENV = dict(os.environ, PYTHONPATH=os.pathsep.join(sys.path))
 MESSAGE_FILE = "UF_BOOTSTRAP_MESSAGE_FILE"
+BEEP_FILE = "UF_BOOTSTRAP_BEEP_FILE"
+BEEP_MS = "UF_BOOTSTRAP_BEEP_MS"
 
 
 @pytest.fixture(autouse=True)
 def message_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Never a real message box under pytest: it would wait for someone to close it. Every test gets
-    MESSAGE_FILE (bootstrap.exe writes the box's text there), and starting a bootstrap with an
-    environment that lost it fails the test."""
+    MESSAGE_FILE (bootstrap.exe writes the box's text there) and BEEP_FILE (a line per beep, no
+    sound), and starting a bootstrap with an environment that lost either fails the test."""
     message = tmp_path / "bootstrap-message.txt"
     monkeypatch.setenv(MESSAGE_FILE, str(message))
+    monkeypatch.setenv(BEEP_FILE, str(tmp_path / "bootstrap-beeps.txt"))
+    monkeypatch.delenv(BEEP_MS, raising=False)
     real = subprocess.Popen
 
     def guarded(args: Any, *rest: Any, **options: Any) -> Any:
         program = str(args if isinstance(args, str) else args[0]).replace("\\", "/").rsplit("/", 1)[-1]
         env = options.get("env")
-        if program.lower().startswith("bootst") and not (os.environ if env is None else env).get(MESSAGE_FILE):
-            pytest.fail("bootstrap.exe would be started without %s: a real message box" % MESSAGE_FILE)
+        given = os.environ if env is None else env
+        if program.lower().startswith("bootst") and not (given.get(MESSAGE_FILE) and given.get(BEEP_FILE)):
+            pytest.fail("bootstrap.exe would be started without %s and %s: a real message box or sound"
+                        % (MESSAGE_FILE, BEEP_FILE))
         return real(args, *rest, **options)
 
     monkeypatch.setattr(subprocess, "Popen", guarded)
@@ -453,6 +459,8 @@ def native_programs(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Pat
     the app (writes payload-started with its arguments), the rescue runtime (--recover-update) and
     the update copier (--apply-update: writes copier-args.txt and copier-pid.txt beside itself).
     With --sleep it only stays running. Its environment variables:
+    UF_TEST_COPIER_MS and UF_TEST_RECOVERY_MS (how long the copier and the rescue runtime work),
+    UF_TEST_COPIER_WINDOW (the copier shows a window meanwhile, off the screen and never activated),
     UF_TEST_COPIER_SLEEP (the copier stays running), UF_TEST_COPIER_WAIT (the copier waits for a
     copier-go file beside itself), UF_TEST_COPIER_EXIT and UF_TEST_RECOVERY_EXIT (the exit code of the
     copier and of the rescue runtime, decimal or 0x...)."""
@@ -499,8 +507,16 @@ int WINAPI wWinMain(HINSTANCE a, HINSTANCE b, LPWSTR args, int show) {
             for (int i = 0; i < 1200 && GetFileAttributesW(L"copier-go") == INVALID_FILE_ATTRIBUTES; ++i)
                 Sleep(50);
         }
+        if (GetEnvironmentVariableW(L"UF_TEST_COPIER_WINDOW", value, 2)) {
+            HWND window = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"STATIC", L"", WS_POPUP,
+                                          -32000, -32000, 1, 1, NULL, NULL, NULL, NULL);
+            if (!window) return 49;
+            ShowWindow(window, SW_SHOWNOACTIVATE);
+        }
+        Sleep(number(L"UF_TEST_COPIER_MS"));
         return (int)number(L"UF_TEST_COPIER_EXIT");
     }
+    if (recovery) Sleep(number(L"UF_TEST_RECOVERY_MS"));
     if (recovery && number(L"UF_TEST_RECOVERY_EXIT")) return (int)number(L"UF_TEST_RECOVERY_EXIT");
     if (!recovery && GetEnvironmentVariableW(L"UF_TEST_REQUIRE_RECOVERY", value, 2) &&
         GetFileAttributesW(L"recovery-started") == INVALID_FILE_ATTRIBUTES) return 44;
@@ -891,6 +907,55 @@ def test_the_bootstrap_restarts_an_app_that_closes_after_its_copier_crashed(
         assert closing.poll() is not None
     assert result.returncode == 0
     assert started(tmp_path / "payload-started") == "--recovered "
+
+
+def beeps(app: Path) -> int:
+    """How often bootstrap.exe would have beeped (BEEP_FILE is in the test's folder)."""
+    note = app / "bootstrap-beeps.txt"
+    return len(note.read_text().splitlines()) if note.exists() else 0
+
+
+def update_taking(native_programs: tuple[Path, Path], app: Path, **more: str) -> int:
+    """An update through the bootstrap whose copier and rescue runtime behave as more says."""
+    bootstrap, copier = interrupted_update(native_programs, app)
+    result = subprocess.run([str(bootstrap), "--update", str(copier), "4242", "0.5.0", "ab" * 16],
+                            cwd=app, env=dict(os.environ, **more), timeout=60)
+    assert started(app / "payload-started") is not None
+    return result.returncode
+
+
+def test_a_short_update_makes_no_sound(native_programs: tuple[Path, Path], tmp_path: Path) -> None:
+    assert update_taking(native_programs, tmp_path, UF_TEST_COPIER_MS="500") == 0
+    assert beeps(tmp_path) == 0
+
+
+def test_a_long_copy_beeps_after_ten_seconds(native_programs: tuple[Path, Path], tmp_path: Path) -> None:
+    """The shipped times: a first beep at 10 s, the next at 15 s."""
+    assert update_taking(native_programs, tmp_path, UF_TEST_COPIER_MS="12000") == 0
+    assert beeps(tmp_path) == 1
+
+
+@pytest.mark.parametrize("worker", ["UF_TEST_COPIER_MS", "UF_TEST_RECOVERY_MS"])
+def test_a_long_wait_beeps_again_and_again(
+        native_programs: tuple[Path, Path], tmp_path: Path, worker: str) -> None:
+    assert update_taking(native_programs, tmp_path, **{worker: "3000", BEEP_MS: "500,500"}) == 0
+    assert 3 <= beeps(tmp_path) <= 6
+
+
+def test_the_waits_for_the_copier_and_the_rescue_runtime_add_up(
+        native_programs: tuple[Path, Path], tmp_path: Path) -> None:
+    # neither wait reaches the first beep alone
+    assert update_taking(native_programs, tmp_path, UF_TEST_COPIER_MS="2000", UF_TEST_RECOVERY_MS="2000",
+                         **{BEEP_MS: "3000,60000"}) == 0
+    assert beeps(tmp_path) == 1
+
+
+def test_no_beep_over_a_window_of_the_program_waited_for(
+        native_programs: tuple[Path, Path], tmp_path: Path) -> None:
+    """The copier's box after a failed rollback is being read out."""
+    assert update_taking(native_programs, tmp_path, UF_TEST_COPIER_MS="2000", UF_TEST_COPIER_WINDOW="1",
+                         **{BEEP_MS: "300,300"}) == 0
+    assert beeps(tmp_path) == 0
 
 
 @pytest.mark.parametrize("change", ["outside update/new", "not the app", "parent folder", "forward slash",

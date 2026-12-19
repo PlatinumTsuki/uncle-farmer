@@ -24,6 +24,12 @@
  * UF_BOOTSTRAP_MESSAGE_FILE, when set, names a file that gets the box's text (UTF-16) instead of a
  * box being opened: for the tests, which must never wait for someone to close one.
  *
+ * While it waits long for the copier or the rescue runtime, neither of which has a window or makes a
+ * sound, it beeps softly so a player who cannot see knows that work goes on; not while the program
+ * waited for shows a window (the copier's box after a failed rollback). UF_BOOTSTRAP_BEEP_FILE, when
+ * set, names a file that gets a line per beep instead of a sound, and UF_BOOTSTRAP_BEEP_MS
+ * ("after,every", milliseconds) then shortens the waits: for the tests.
+ *
  * Ordinary updates never replace this file: updater.BOOTSTRAP is protected, and only a missing or
  * older bootstrap is put in place after a committed update. The copier does that by renaming this
  * file while it may still be running, so nothing here may depend on its own name after it started. */
@@ -46,6 +52,12 @@
 /* How long a failed copier's old app gets to end (it may just be closing). Under
  * updater.READY_SECONDS: an app still open learns of the failure before it gives up on its own. */
 #define OLD_APP_MS 10000
+/* The beeps: the first after this much waiting (counted over the copier and the rescue runtime
+ * together), then one this often. */
+#define BEEP_AFTER_MS 10000
+#define BEEP_EVERY_MS 5000
+#define BEEP_HZ 880
+#define BEEP_LENGTH_MS 100
 #define RESTART_WITHHELD 3      /* updater.RESTART_WITHHELD: the copier's "do not start the app" */
 /* updater.BOOTSTRAP_MARKER, the protocol (the arguments and exit codes above): without it, the
  * application takes this file for a missing bootstrap. A change of protocol needs a new one. */
@@ -140,6 +152,68 @@ static void failure(const wchar_t *english, const wchar_t *french, DWORD code, i
     show(message);
 }
 
+static DWORD beep_left = BEEP_AFTER_MS, beep_every = BEEP_EVERY_MS;
+static wchar_t beep_hook[CAP];
+
+static void beep_setup(void) {
+    DWORD n = GetEnvironmentVariableW(L"UF_BOOTSTRAP_BEEP_FILE", beep_hook, CAP);
+    if (!n || n >= CAP) {
+        beep_hook[0] = 0;
+        return;
+    }
+    wchar_t times[64];
+    n = GetEnvironmentVariableW(L"UF_BOOTSTRAP_BEEP_MS", times, 64);
+    if (!n || n >= 64) return;
+    wchar_t *rest;
+    unsigned long after = wcstoul(times, &rest, 10);
+    unsigned long every = *rest == L',' ? wcstoul(rest + 1, NULL, 10) : 0;
+    if (after && every) {
+        beep_left = after;
+        beep_every = every;
+    }
+}
+
+static void beep(void) {
+    if (!beep_hook[0]) {
+        Beep(BEEP_HZ, BEEP_LENGTH_MS);      /* no sound device: it just fails */
+        return;
+    }
+    HANDLE file = CreateFileW(beep_hook, FILE_APPEND_DATA, FILE_SHARE_READ, NULL, OPEN_ALWAYS,
+                              FILE_ATTRIBUTE_NORMAL, NULL);
+    if (file == INVALID_HANDLE_VALUE) return;
+    DWORD written;
+    WriteFile(file, "beep\n", 5, &written, NULL);
+    CloseHandle(file);
+}
+
+struct window_search { DWORD pid; int found; };
+
+static BOOL CALLBACK visible_window(HWND window, LPARAM value) {
+    struct window_search *search = (struct window_search *)value;
+    DWORD owner = 0;
+    GetWindowThreadProcessId(window, &owner);
+    if (owner != search->pid || !IsWindowVisible(window)) return TRUE;
+    search->found = 1;
+    return FALSE;
+}
+
+/* Wait for a program that says nothing of its progress, beeping while it takes long. */
+static DWORD wait_beeping(HANDLE process, DWORD pid) {
+    for (;;) {
+        ULONGLONG began = GetTickCount64();
+        DWORD status = WaitForSingleObject(process, beep_left);
+        if (status != WAIT_TIMEOUT) {
+            ULONGLONG spent = GetTickCount64() - began;
+            beep_left = spent < beep_left ? beep_left - (DWORD)spent : 0;
+            return status;
+        }
+        struct window_search search = {pid, 0};
+        EnumWindows(visible_window, (LPARAM)&search);
+        if (!search.found) beep();
+        beep_left = beep_every;
+    }
+}
+
 /* Start exe with args. wait: block until it ends and return its exit code; else 0 once started.
  * job: when not NULL the child runs inside it (killed with this bootstrap if it is killed).
  * started, when not NULL: whether the program ran, so a returned code is its own and not the reason
@@ -163,7 +237,7 @@ static DWORD run(const wchar_t *exe, const wchar_t *args, const wchar_t *working
     DWORD result = 0;
     if (wait) {
         result = ERROR_GEN_FAILURE;
-        if (WaitForSingleObject(pi.hProcess, INFINITE) == WAIT_OBJECT_0) GetExitCodeProcess(pi.hProcess, &result);
+        if (wait_beeping(pi.hProcess, pi.dwProcessId) == WAIT_OBJECT_0) GetExitCodeProcess(pi.hProcess, &result);
     }
     CloseHandle(pi.hProcess);
     return result;
@@ -305,6 +379,7 @@ static int update(wchar_t **argv) {
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, LPWSTR args, int show) {
     (void)instance; (void)previous; (void)show;
+    beep_setup();
     DWORD n = GetModuleFileNameW(NULL, root, CAP);
     if (!n || n >= CAP) {
         root[0] = 0;

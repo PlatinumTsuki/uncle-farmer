@@ -192,6 +192,7 @@ def update_from(tag: str, new_zip: str, new_version: str, work: str) -> None:
         began = time.time()
         # no one is there to close bootstrap.exe's message box: its text goes to a file instead
         os.environ["UF_BOOTSTRAP_MESSAGE_FILE"] = os.path.join(here, "bootstrap-message.txt")
+        os.environ["UF_BOOTSTRAP_BEEP_FILE"] = os.path.join(here, "bootstrap-beeps.txt")    # no sounds
         script = OLD_APP.replace("pathlib_uri", repr(pathlib.Path(new_zip).resolve().as_uri()))
         old = subprocess.run([sys.executable, "-c", script, source, app, new_zip, new_version, sha,
                               str(os.path.getsize(new_zip))], capture_output=True, text=True, timeout=WAIT)
