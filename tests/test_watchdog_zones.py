@@ -183,6 +183,13 @@ def test_asking_changes_nothing_the_farm_keeps(sim_env: Callable[..., simgame.Si
             set(bot.contested), list(bot.no_way_at)) == kept
 
 
+def test_a_zone_the_map_could_not_close_is_not_kept_out_of(sim_env: Callable[..., simgame.SimGame],
+                                                           monkeypatch: pytest.MonkeyPatch) -> None:
+    _game_, bot, _said = _game(sim_env, SWAMP, [DEEP])
+    monkeypatch.setattr(atlas.model(SWAMP), "zone_cut", True)
+    assert _asked(bot) is None
+
+
 def test_nothing_is_looked_at_on_a_map_without_zones(sim_env: Callable[..., simgame.SimGame],
                                                      monkeypatch: pytest.MonkeyPatch) -> None:
     game = sim_env(map_id=1503, monsters=3)
