@@ -15,7 +15,8 @@ the scan, the setup, the script, the fights, the end. Behind the protocol is a s
   - on a map with a danger zone, once a test asks for it (danger()): 45 % pulses on a character in
     the zone that nothing protects, fusion beasts on the bag's beast panel, and their fusion power;
   - once a test asks for them: doors to the next map (use_doors), a map poisoned all over (poison),
-    the hearthstone and the city a death goes back to.
+    the hearthstone and the city a death goes back to, monsters that block the tile they stand
+    on (solid), as the game's do.
 
 Time is the run's own clock (SimClock): waiting moves it on at once, so a night's farming runs in
 minutes. Every request also moves it on a little, as a real round trip does, so a loop that only
@@ -193,6 +194,7 @@ class World:
         self.bare_since: float | None = None     # in the zone with nothing protecting us since
         self.poisoned: set[int] = set()          # maps whose whole ground pulses (poison())
         self.doors = False                       # walking onto an exit goes to the next map (use_doors)
+        self.solid = False                       # a live monster blocks the tile it stands on
         self.loading = False                     # just arrived: walking waits for the keys to be let go
         self.city: tuple[int, float, float] | None = None   # the hearthstone, and a death's "city"
         self.crowds: dict[int, int] = {}         # monsters kept on a map reached through a door...
@@ -477,12 +479,18 @@ class World:
             return
         step = SPEED * dt
         nx, ny = self.x + dx * step, self.y + dy * step
-        if self.model.ok(tile(nx), tile(self.y)):
+        if self.model.ok(tile(nx), tile(self.y)) and not self._taken(tile(nx), tile(self.y)):
             self.x = nx
-        if self.model.ok(tile(self.x), tile(ny)):
+        if self.model.ok(tile(self.x), tile(ny)) and not self._taken(tile(self.x), tile(ny)):
             self.y = ny
         if self.doors:
             self._through_door()
+
+    def _taken(self, x: int, y: int) -> bool:
+        """A live monster stands on this tile, not ours (solid): no step onto it."""
+        return (self.solid and (x, y) != (tile(self.x), tile(self.y))
+                and any(m.died_at is None and not m.critter and (tile(m.x), tile(m.y)) == (x, y)
+                        for m in self.monsters.values()))
 
     def _pet_moves(self, dt: float) -> None:
         """The pet keeps beside us, and its amiability slowly falls (food puts it back)."""

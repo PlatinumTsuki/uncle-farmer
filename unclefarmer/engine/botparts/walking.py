@@ -114,12 +114,16 @@ class WalkingMixin(Parts):
     def _walk_broken(self, me: dict[str, Any], moves: int) -> str | None:
         """Why a walk round breaks the walk off: "moved" (the player moved us while paused since
         the walk began, or we were pulled into a danger zone: plan again from here), "near" (we
-        must leave the poisoned map we farm: the caller does, engine/poisonmap), "attacked"
-        (_broken_off), or None."""
+        must leave the poisoned map we farm: the caller does, engine/poisonmap), "bare" or "held"
+        (on such a map, the fusion beast gone or the walking keys taken: poisonmap.walk_check),
+        "attacked" (_broken_off), or None."""
         if getattr(self, "pause_moves", 0) != moves or hazards.pulled_in(as_bot(self), me):
             return "moved"      # (planned again from here; walk_to leaves a danger zone first)
         if poisonmap.walk_due(as_bot(self)):
             return "near"
+        check = poisonmap.walk_check(as_bot(self))
+        if check:
+            return check
         return "attacked" if self._broken_off(me) else None
 
     def _broken_off(self, me: dict[str, Any]) -> bool:
@@ -398,7 +402,7 @@ class WalkingMixin(Parts):
             if stuck in ("map", "near"):
                 self.stuck_in_a_row = 0
                 return stuck
-            if stuck in ("attacked", "moved"):
+            if stuck in ("attacked", "moved", "bare", "held"):
                 attacks = self._walk_interrupted(stuck, cell, attacks)
                 if attacks < self.ATTACK_LIMIT:
                     continue      # re-plan from where the fight ended; not a stuck walk
@@ -577,8 +581,11 @@ class WalkingMixin(Parts):
 
     def _walk_interrupted(self, why: str, cell: tuple[int, int], attacks: int) -> int:
         """A walk broken off before it got anywhere: attacked (fight, and one more attack on this
-        walk) or moved by the player while paused (nothing to do: the walk plans again from
-        where we now stand, and that is no stuck). Returns the walk's attack count."""
+        walk), moved by the player while paused (nothing to do: the walk plans again from
+        where we now stand, and that is no stuck), or a poisoned map's "bare" or "held"
+        (poisonmap.walk_stopped). Returns the walk's attack count."""
+        if why in ("bare", "held"):
+            poisonmap.walk_stopped(as_bot(self), why)     # (the stone or a beast back on)
         if why != "attacked":
             return attacks
         self._fight_on_the_way(cell)
@@ -761,10 +768,10 @@ class WalkingMixin(Parts):
 
     def _walk_hops_go(self, hops: list[tuple[int, int]], diagonal: bool, leave: int | None,
                       near: Callable[[dict[str, Any]], bool] | None) -> str | bool:
-        """Walk the hops: "map" or "near" (done early), "stuck", "attacked" or "moved" (broken
-        off; "moved": the player moved us while paused), "leapt" (a jump ahead: plan again from
-        where it landed), "player" or "npc" (one now stands on the leg: plan again), or False
-        (all walked). leave: the map id when the walk is meant to leave it."""
+        """Walk the hops: "map" or "near" (done early), "stuck", "attacked", "moved", "bare" or
+        "held" (broken off: _walk_broken; "moved": the player moved us while paused), "leapt" (a
+        jump ahead: plan again from where it landed), "player" or "npc" (one now stands on the leg:
+        plan again), or False (all walked). leave: the map id when the walk is meant to leave it."""
         # Reuse the walk loop's periodic check so it releases held keys before replanning.
         blocked = ""
         # The game shows an NPC only from some way off: one the way wasn't planned round is walked
@@ -813,7 +820,7 @@ class WalkingMixin(Parts):
             for r in results:
                 if r == "near" and blocked:
                     return blocked
-                if r in ("map", "near", "stuck", "attacked", "moved"):
+                if r in ("map", "near", "stuck", "attacked", "moved", "bare", "held"):
                     return r
         return False
 
@@ -840,7 +847,8 @@ class WalkingMixin(Parts):
                         me, cell, self.stuck_in_a_row, bool(self.in_fight))
         if not self.in_fight:
             self.fight_back()
-            if self.walk_only or poisonmap.clearing(self):     # (out of a poisoned map: only what blocks us)
+            # (on the way out of a poisoned map, or of a zone still protected: only what blocks us)
+            if self.walk_only or poisonmap.clearing(self) or hazards.clearing(as_bot(self)):
                 self.clear_way(cell)
         if self.stuck_in_a_row >= self.p["stuck_limit"]:
             if getattr(self, "_unsticking", False) or self.in_fight or hazards.leaving(self):

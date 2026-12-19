@@ -1115,3 +1115,93 @@ def test_a_trip_while_waiting_with_the_beast_on_takes_it_off() -> None:
     b.rows[0]["active"], b.maxhp = True, 1100
     hazards.require_out(as_bot(b))
     assert b.zone.state == hazards.OUT and not b.on()
+
+
+# ------------------------------------------------------------------ walking out, blocked on the way
+
+def _farming_in(bot: Bot, game: simgame.SimGame, mid: int, kind: str, name: str) -> None:
+    """A farm of the zone under way on the beast, as engine/zonefarm leaves it."""
+    game.world.fuse(game.world.beasts[0])
+    st = bot.zone
+    st.farm = st.mid = mid
+    st.state, st.how, st.kind, st.name = hazards.IN, "beast", kind, name
+    st.beast, st.mounted = (501, "Shadow Wolf"), True
+
+
+def _ring(game: simgame.SimGame, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Monsters on the eight tiles round us, which they block, and that stay there."""
+    w = game.world
+    x, y = simgame.tile(w.x), simgame.tile(w.y)
+    around = [(dx, dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy]
+    for i, (dx, dy) in enumerate(around):
+        m = w.monsters[-200 - i] = simgame.Monster(-200 - i, x + dx, y + dy, (0.0, 0.0, 999.0, 999.0), 55)
+        m.hp = m.maxhp = 6000
+    w.solid = True
+
+    def still(m: simgame.Monster, now: float, dt: float) -> None:
+        pass
+    monkeypatch.setattr(w, "_monster", still)
+
+
+def test_a_protected_walk_out_fights_what_blocks_the_way(sim_env: Callable[..., simgame.SimGame],
+                                                         monkeypatch: pytest.MonkeyPatch) -> None:
+    """Deep in the lava on the beast, monsters all round: the way out fights the ones in the way."""
+    game, bot, said = _game(sim_env, LAVA, (47.0, 7.0), monsters=0)
+    _farming_in(bot, game, LAVA, dangerzones.FIRE, "lava lake")
+    _ring(game, monkeypatch)
+    hazards.require_out(bot)
+    w = game.world
+    assert not w.in_zone() and w.truth["kills"] >= 1 and w.truth["zone_hits"] == 0
+    assert _lines(said, "Sim Wolf is in the way - fighting it") and not game.held_keys()
+
+
+class Fought(Visitor):
+    """A walk out where every try is a long fight with what stands in the way."""
+
+    def __init__(self, gets_out_on: int) -> None:
+        super().__init__(SWAMP, 28, 212)
+        _in_talent(self)
+        self.gets_out_on = gets_out_on
+        self.last_combat = -1e9
+        self.fights = 0
+
+    def walk_to(self, cell: tuple[float, float], map_change: bool = False, near: Any = None) -> str:
+        for _fight in range(20):
+            self.fights += 1
+            self.clock.advance(30.0)
+            self.last_combat = self.clock.time()
+            if self.fights == self.gets_out_on:
+                self.pos = (float(cell[0]), float(cell[1]))
+                return "arrived"
+            if near(self.me()):
+                return "near"
+        return "stuck"
+
+
+def test_fights_on_the_way_out_do_not_use_up_the_walks_time() -> None:
+    b = Fought(gets_out_on=3)                  # 90 s, all of it fighting what stands in the way
+    hazards.require_out(as_bot(b))
+    assert b.fights == 3 and atlas.model(SWAMP).in_zone(*b.pos) is None
+
+
+def test_a_walk_out_that_only_fights_is_given_up_in_the_end() -> None:
+    b = Fought(gets_out_on=99)
+    with pytest.raises(Stopped):
+        hazards.require_out(as_bot(b))
+    assert b.fights == 4                       # (hazards.EXIT_MOST: 120 s, however much is fought)
+
+
+@pytest.mark.parametrize("talent,due,leaving,clears", [
+    (True, "power", True, True),            # the talent protects: what blocks us is fought
+    (False, "talent", True, False),         # it can't be confirmed, no beast on: never
+    (True, "hit", True, False),             # the protection failed: never
+    (True, "power", False, False),          # not on a way out: the farm's own fights
+])
+def test_what_a_protected_walk_out_may_fight(talent: bool, due: str, leaving: bool, clears: bool) -> None:
+    b = Visitor(SWAMP, 28, 212)
+    _in_talent(b)
+    b.talents = ["Poison Immunity"] if talent else []
+    b.zone.due = due
+    if leaving:
+        b.zone.state, b.zone.leaving = hazards.LEAVING, dangerzones.POISON
+    assert hazards.clearing(as_bot(b)) is clears

@@ -41,7 +41,9 @@ from .botparts.base import NoWay, Respawned, Stopped, snap_map
 if TYPE_CHECKING:
     from .bot import Bot
 
-EXIT_TIMEOUT = 40.0       # seconds of walking out of a zone (a pause apart) before the hearthstone
+EXIT_TIMEOUT = 40.0       # seconds of walking out of a zone (a pause apart) before the hearthstone, counted
+                          # anew after each fight with what stands in the way...
+EXIT_MOST = 120.0         # ...and never longer than this
 EXIT_TRIES = 3            # exit cells tried...
 RETRY_APART = 5           # ...each at least this far from the ones that failed
 GIVE_UP_FOR = 60.0        # couldn't get out: not tried again for this long
@@ -102,6 +104,10 @@ class PoisonVisit:
         self.leader_inside_at = -math.inf     # following: when the player was last known in there
         self.said_waiting_at = -math.inf
         self.told_stopped = False
+        self.look_at = -math.inf              # a walk under way: when to look again (poisonmap.walk_check)
+        self.riding: tuple[str, float] | None = None    # ... the beast it saw on, and when
+        self.stone_at = -math.inf             # ... and when the hearthstone was last used on a walk
+        self.homed = 0                        # walks the hearthstone ended (poisonmap.beast_gone)
 
     def holds(self) -> bool:
         """The beast on is not to be swapped nor taken off: we farm it, walk out, or go in with it."""
@@ -235,6 +241,26 @@ def leaving(bot: object) -> bool:
     """Walking out of a zone right now: no fighting back, no walk broken off."""
     st = _state(bot)
     return st is not None and st.leaving is not None
+
+
+def held_by_window(bot: Bot) -> bool:
+    """A window the player keeps open has the walking keys, and the hearthstone goes past it: a way
+    out takes the stone at once."""
+    p: dict[str, Any] = getattr(bot, "p", {})
+    return not p.get("close_popups", True) and bool(bot.dialog().get("open")) and stone_past_windows(bot)
+
+
+def clearing(bot: Bot) -> bool:
+    """Walking out of the zone we farm, still protected (a beast on, or the talent): what stands in
+    the way is fought, only that. Never unprotected, nor once the protection failed: a fight there only
+    takes time the zone's hits use."""
+    st = _state(bot)
+    if st is None or st.leaving is None or st.state != LEAVING or st.due == "hit":
+        return False
+    if _riding(bot) is not None:
+        return True
+    zone = next((z for z in dangerzones.for_map(st.mid or 0) if z.kind == st.kind), None)
+    return zone is not None and zone.talent is not None and _cycle().talent_active(bot, zone) is True
 
 
 def stone_past_windows(bot: Bot) -> bool:
@@ -565,19 +591,18 @@ def _say_leaving(bot: Bot, st: ZoneState, name: str, in_it: bool, farming: bool)
 
 def _walk_out(bot: Bot, closed: atlaslib.MapModel, mid: int, kind: str, clear: int, *, through: bool) -> bool:
     """On foot to the nearest safe cell (another one when that walk fails), for EXIT_TIMEOUT at
-    most; through the zone, open for this walk, when we stand in it. True once out."""
+    most - counted anew after a fight on the way, EXIT_MOST in all; through the zone, open for this
+    walk, when we stand in it. True once out."""
     opened = atlas.open_model(mid, frozenset((kind,))) if through else closed
     began = bot.clock.time()
 
     def late() -> bool:       # (a pause is the player's time: counted from where the run went on)
-        return bot.clock.time() - max(began, getattr(bot, "resumed_at", began)) >= EXIT_TIMEOUT
+        since = max(began, getattr(bot, "resumed_at", began))
+        now = bot.clock.time()
+        return now - max(since, getattr(bot, "last_combat", since)) >= EXIT_TIMEOUT or now - since >= EXIT_MOST
 
     def out(me: dict[str, Any]) -> bool:
         return _safe(closed, _cell(me), clear)
-
-    def held() -> bool:     # a window the player keeps open takes the walking keys: the stone instead
-        p: dict[str, Any] = getattr(bot, "p", {})
-        return not p.get("close_popups", True) and bool(bot.dialog().get("open")) and stone_past_windows(bot)
 
     tried: set[tuple[int, int]] = set()
     for _try in range(EXIT_TRIES):
@@ -585,17 +610,17 @@ def _walk_out(bot: Bot, closed: atlaslib.MapModel, mid: int, kind: str, clear: i
         if bot.map_id() != mid or out(me):
             return True
         cell = exit_cell(closed, opened, _cell(me), clear, tried)
-        if cell is None or held():
+        if cell is None or held_by_window(bot):
             break
         tried.add(cell)
         bot.stuck_in_a_row = 0
         try:
-            bot.walk_to(cell, near=lambda me: out(me) or late() or held())
+            bot.walk_to(cell, near=lambda me: out(me) or late() or held_by_window(bot))
         except NoWay:
             continue
         if bot.map_id() != mid or out(bot.me()):
             return True
-        if late() or held():
+        if late() or held_by_window(bot):
             break
     return False
 

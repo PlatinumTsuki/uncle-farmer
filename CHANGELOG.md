@@ -12,8 +12,9 @@
 
 - Polson Wetland's ground poisons everywhere (bursts of 45 % of the maximum HP). A farm of it now goes in only with the Poison Immunity talent, or with the "Fight as fusion beast" choice as a usable Fierce beast; without either it is refused, said once, and the plan goes on. If nothing else could be farmed the run stops where it is, and a character chain leaves that character unticked for the day.
 - With the beast it works by visits, as the danger zones: the trip stops at the door (Fertile Wilds, the sailing port or the water cave), waits there for the fusion power and a quiet moment, puts the beast on, fills HP and goes in. It walks out to the nearest door to Fertile Wilds or the sailing port (never into the water cave) at the leave line (higher when the door is far), at the end of the farm, before a `wait` and at the end of the run. The beast is never swapped nor taken off while on the map.
-- With nothing protecting you (beast gone, talent turned off, an unexplained big hit) it uses the hearthstone first, else walks out; a death there comes back in the city. A crossing or a **Walk to** with too little fusion power waits at the door.
-- Following and `come` never go into Polson Wetland without the talent: they wait at its door. Stop, Pause and a player's messages say how many minutes the beast still lasts.
+- With a window you keep open (**Close windows the game opens by itself** unticked) on the way out, it uses the hearthstone at once, past the window, which stays for you.
+- With nothing protecting you (beast gone, talent turned off, an unexplained big hit) it uses the hearthstone first, else walks out; a death there comes back in the city. That goes for a beast lost on the way out, on a crossing or on a farm's trip too; walking on foot, it gets on a beast as soon as one will go on. A crossing or a **Walk to** with too little fusion power waits at the door, and a **Walk to** that ends there goes in on a beast (any kind).
+- Following and `come` never go into Polson Wetland without the talent: they wait at its door (landed there on a beast by a teleport or a summons, they walk out to a door; the hearthstone is for when nothing protects you). Stop, Pause and a player's messages say how many minutes the beast still lasts.
 
 **Danger zones: farming inside them, only when protected (off by default)**
 
@@ -21,6 +22,7 @@
 - With the talent: once HP is at 95 % and nothing has taken HP for 20 seconds, the swamp is farmed like any other ground.
 - With the beast: when a monster is in a zone, the bot takes the beast off and waits until the fusion power is back to the go back line (100), then for a quiet moment (away from the zone's edge, no new monster for up to 90 seconds), puts the beast on outside, drinks red potions up to 95 % HP (without one, being as full as before the beast is enough) and only then goes in.
 - Inside, the power, the beast or the talent are read every 5 seconds. It walks out, beast still on, when the power reaches the leave line (10), when the beast or the talent is gone, on a big hit no monster cast (that beast is never used again and the zone is left alone 10 minutes), under 60 % HP with a beast, after 45 seconds without a monster there, and before a trip, a `wait` or the end of the farm. The beast comes off outside; after low power it stays off until the power is back.
+- On the way out, a monster that blocks the way is fought (only that one, and only while protected), and those fights don't use up the walk's time before the hearthstone.
 - While a zone needs the beast, nothing else in the bot swaps it or takes it off, and while the power refills or is kept for a zone, no beast that costs fusion power goes on (a free Swift still may). Chests inside a zone are left alone. Stopping inside moves nothing and says the beast is still on.
 
 **Danger zones: the bot stays out of the three that cost 45 % of the maximum HP**

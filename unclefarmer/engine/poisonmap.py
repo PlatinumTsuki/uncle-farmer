@@ -10,7 +10,7 @@ there stops at the door (gate), waits there for the fusion power and a quiet mom
 on, fills HP and goes in (farm_round); inside, the power, the beast and the talent are read every few
 seconds (watch); out through the nearest door to Fertile Wilds or the sailing port (leave), never to
 the Underground Water Cave, whose only door leads back in. With nothing protecting us on it, the
-hearthstone first.
+hearthstone first. A walk that counts on the beast looks for it as it goes (walk_check).
 
 Other trips: a crossing or a Walk to with too little fusion power waits at the door (gate);
 following and `come` never go in without the talent; a death there never comes back on the map.
@@ -33,7 +33,7 @@ from ..i18n import _
 from ..link import AgentError
 from . import beasts, hazards, watchdog, xpcard, zonefarm
 from .botparts.base import FarmRefused, NoWay, Respawned, Stopped, snap_map
-from .hazards import DISTRUST, IN, LEAVING, OUT, RECHARGE, WANT, ZoneState
+from .hazards import DISTRUST, IN, LEAVING, OUT, RECHARGE, WANT, PoisonVisit, ZoneState
 
 if TYPE_CHECKING:
     from .bot import Bot
@@ -51,6 +51,10 @@ WAIT_LOOK = 2.0                # seconds between two looks while waiting at a do
 TALENT_TRIES = 3               # readings of the talent before it counts as unreadable
 LEADER_INSIDE_FOR = 300.0      # seconds without Shift+P after the followed player was seen in there
 URGENT = ("beast", "talent", "hit", "unprotected")     # nothing protects us: the hearthstone first
+LOOK_EVERY = 1.0               # seconds between two looks of a walk under way (walk_check)
+SEEN_FOR = 30.0                # a beast seen on this recently and gone now: said
+STONE_AGAIN = 60.0             # a hearthstone tried on a walk: not tried on one again for this long
+FUSE_LEAST = 10                # under this fusion power the game puts no beast that costs it on
 
 Leg = dict[str, Any]
 Cell = tuple[int, int]
@@ -799,12 +803,17 @@ def died(bot: Bot) -> bool:
 def clearing(bot: object) -> bool:
     """Walking out of a poisoned map: a monster in the way is fought, only that one."""
     st = _state(bot)
-    return st is not None and st.leaving == dangerzones.POISON
+    # (the swamp's zone kind is "poison" too: on a poisoned map only)
+    return st is not None and st.leaving == dangerzones.POISON and _here(bot) is not None
 
 
-def require_out(bot: Bot, why: str = "unprotected") -> None:
-    """Off the map when we stand on it without the talent (a run's end, a stop, a `wait`, a start on
-    it...), or hand the character to the player."""
+def require_out(bot: Bot, why: str = "end") -> None:
+    """Off the map when we stand on it without the talent (a farm's end, a `wait`, a teleport into
+    it...): on a beast that protects, walked to a safe door; with none, the hearthstone first (leave).
+    A character left to the player is never walked: the stop that says so."""
+    st = _state(bot)
+    if st is not None and st.handed_over:
+        raise hazards.hand_over(bot, st.handed_zone)      # (as hazards.require_out: nothing goes on)
     if exposed(bot):
         leave(bot, why)
 
@@ -828,7 +837,9 @@ def leave(bot: Bot, why: str) -> bool:
     if st.handed_over:
         return False
     v = st.poison
-    urgent = why in URGENT or _on(_rows(bot)) is None
+    active = _on(_rows(bot))
+    urgent = why in URGENT or active is None
+    v.riding = None if active is None else (str(active["name"]), bot.clock.time())
     _say_leaving(bot, st, urgent)
     if v.state == IN:
         v.state = LEAVING
@@ -867,14 +878,19 @@ def _say_leaving(bot: Bot, st: ZoneState, urgent: bool) -> None:
     bot.log(_("in {zone} - leaving it", zone=PLACE.name), speak=speak)
 
 
+def _stone(bot: Bot, v: PoisonVisit) -> bool:
+    v.stone_at = bot.clock.time()
+    return bot.go_home(tries=1)
+
+
 def _get_out(bot: Bot, st: ZoneState, urgent: bool, *, wilds_first: bool) -> bool:
     v = st.poison
     if urgent:
-        if bot.has_hearthstone() and bot.go_home(tries=1):
+        if bot.has_hearthstone() and _stone(bot, v):
             return True
     elif not v.free and bot.has_hearthstone():
         power = _power(bot, st, 0.0)
-        if power is not None and power < _walk_power(bot, st) - SPARE and bot.go_home(tries=1):
+        if power is not None and power < _walk_power(bot, st) - SPARE and _stone(bot, v):
             return True                       # the power won't last to a door
     if _walk_out(bot, st, wilds_first=wilds_first):
         return True
@@ -902,6 +918,8 @@ def _walk_out(bot: Bot, st: ZoneState, *, wilds_first: bool) -> bool:
     for attempt in range(OUT_TRIES):
         if _here(bot) is None:
             return True
+        if hazards.held_by_window(bot):
+            return False          # (a window the player keeps open has the keys: the stone, at once)
         if _on(_rows(bot)) is None:
             beasts.ride_any(bot)              # (on foot is the worst way across it)
         doors = _doors_from(bot, st, wilds_first=wilds_first)
@@ -919,6 +937,106 @@ def _walk_out(bot: Bot, st: ZoneState, *, wilds_first: bool) -> bool:
 
 def _hand_over(bot: Bot) -> NoReturn:
     raise hazards.hand_over(bot, PLACE.name)      # (the player's from now on, as from a zone)
+
+
+# ------------------------------------------------------------------ a walk that counts on the beast
+
+class KeysHeld(NoWay):
+    """A window the player keeps open took the walking keys on the way out: the stone instead."""
+
+
+def _counts_on_beast(bot: Bot, st: ZoneState) -> bool:
+    """The walk under way is one the fusion beast protects (or must, as soon as one will go on): out
+    of the map, across it, or a farm's walk off it (a town, a walk-off from a boss). A farm's patrol
+    walk isn't: the watch reads the beast there and walks out (walk_due)."""
+    if st.leaving is not None:
+        return st.leaving == dangerzones.POISON
+    v = st.poison
+    return bool(getattr(bot, "crossing_poison", False)) or (
+        v.farm is not None and v.state == IN and v.how == "beast"
+        and bool(getattr(bot, "walk_leaves", False) or getattr(bot, "traveling", False)))
+
+
+def _stone_due(bot: Bot, v: PoisonVisit) -> bool:
+    return bot.clock.time() - v.stone_at >= STONE_AGAIN and bot.has_hearthstone()
+
+
+def _can_ride(bot: Bot, rows: list[dict[str, Any]]) -> bool:
+    """beasts.ride_any would press now: no fight just before, no attack, and a beast to put on."""
+    clock = clock_for(bot)
+    if (clock.time() - getattr(bot, "last_combat", 0.0) < beasts.AFTER_FIGHT
+            or beasts.attacked_since(bot) < beasts.QUIET):
+        return False
+    power = zonefarm.fresh_power(bot)
+    if power is not None and power < FUSE_LEAST:
+        rows = [r for r in rows if r.get("free")]
+    return any(beasts.choose(rows, what, bot.beasts_refused, clock) for what in (beasts.TRAVEL, beasts.FIGHT))
+
+
+def walk_check(bot: Bot) -> str:
+    """Asked as a walk goes (WalkingMixin._walk_broken): "held" when a window the player keeps open
+    took the walking keys on the way out and the hearthstone goes past it; "bare" when a walk that
+    counts on a fusion beast finds none on and something can be done (the stone, a beast that will
+    go on) or it has just gone; else ""."""
+    st = _state(bot)
+    if st is None or not _counts_on_beast(bot, st):
+        return ""
+    v = st.poison
+    now = bot.clock.time()
+    if now < v.look_at:
+        return ""
+    v.look_at = now + LOOK_EVERY
+    if _here(bot) is None or immune(bot):
+        return ""
+    if st.leaving is not None and hazards.held_by_window(bot):
+        return "held"
+    rows = beasts.owned(bot)              # (an unreadable list: looked at again in a moment)
+    active = _on(rows)
+    if active is not None:
+        v.riding = (str(active["name"]), now)
+    elif rows and (v.riding is not None or _stone_due(bot, v) or _can_ride(bot, rows)):
+        return "bare"
+    return ""
+
+
+def walk_stopped(bot: Bot, why: str) -> None:
+    """A walk walk_check broke off: "held" ends it (_walk_out takes the stone), "bare" sees to a beast
+    and it is planned again from wherever we are."""
+    if why == "held":
+        raise KeysHeld(why)
+    beast_gone(bot)
+
+
+def beast_gone(bot: Bot) -> None:
+    """A walk that counted on a fusion beast finds none on: said, then the hearthstone first, else a
+    beast back on when one will go (asked again at a later look if it won't yet)."""
+    st = _state(bot)
+    if st is None:
+        return
+    v = st.poison
+    now = bot.clock.time()
+    if v.riding is not None and now - v.riding[1] <= SEEN_FOR:
+        bot.log(_(zonefarm.DUE_LINES["beast"], beast=v.riding[0], zone=PLACE.name), speak=True)
+        if v.state == IN:
+            v.due, v.due_at = "beast", now     # (a farm's walk off it: the visit ends as for a lost beast)
+    v.riding = None
+    if _stone_due(bot, v):
+        was, st.leaving = st.leaving, dangerzones.POISON    # (as on the way out: past a kept window)
+        try:
+            if _stone(bot, v):
+                v.homed += 1
+                return
+        finally:
+            st.leaving = was
+    bot.ask_sheet(force=True)         # (run out of power, a press is refused slowly: not tried then)
+    if _can_ride(bot, beasts.owned(bot)):
+        beasts.ride_any(bot)
+
+
+def walks_homed(bot: object) -> int:
+    """How many walks the hearthstone has ended (beast_gone): a door walk it ended crossed no door."""
+    st = _state(bot)
+    return 0 if st is None else st.poison.homed
 
 
 def get_out_now(bot: Bot, snap: dict[str, Any]) -> bool:
@@ -1140,11 +1258,15 @@ def boss_door(bot: Bot, here: int, dest: int) -> bool:
 # ------------------------------------------------------------------ following, come, the survey
 
 def follow_round(bot: Bot, mid: int) -> bool:
-    """Following, on a poisoned map without the talent (a teleport or a summons landed there): out at
-    once. True when it walked."""
+    """Following or a `come`, on a poisoned map without the talent (a teleport or a summons landed
+    there): out - on a beast to a safe door and wait there, with none the stone first - and no Shift+P
+    straight back. True when it walked."""
     if not stays_out(bot, mid):
         return False
-    require_out(bot, "unprotected")
+    require_out(bot)
+    st = _state(bot)
+    if st is not None:
+        st.poison.leader_inside_at = bot.clock.time()
     return True
 
 

@@ -2055,7 +2055,9 @@ are on a fusion beast (any kind). Without the talent:
   the run stops before the step in, and the log says why. With too little fusion power for the way
   across (also for a **Walk to** there), it waits at the door, off the beast, until there is enough.
 - A travel line or a **Walk to** that ends there goes, and says once that Poison Immunity isn't
-  activated: every fight there is on foot, in the poison.
+  activated: every fight there is on foot, in the poison. A **Walk to** gets on a fusion beast (any
+  kind) before stepping in, when one will go on.
+- A beast lost on the way across counts as nothing protecting you (see below).
 - Leaving Polson Wetland is never refused. While on it, the bot never swaps the fusion beast that is on
   nor takes it off, and casts no teleport spell from there.
 
@@ -2079,7 +2081,9 @@ default) or more when the farm is far from a door; then, once it has been quiet 
 goes on, red potions bring HP up to 95 % (without one, being at full HP before the beast is enough) and you
 go in. Inside, the fusion power, the beast and the talent are read every few seconds. It walks out to the
 nearest door to Fertile Wilds or the sailing port (never into the water cave), beast on, without stopping
-to fight (only a monster that blocks the way is fought):
+to fight (only a monster that blocks the way is fought). With **Close windows the game opens by itself**
+unticked, a window that comes up on the way out sends it home with the hearthstone at once, and the window
+stays for you. It walks out:
 
 - when the power reaches the leave line (**Leave a zone when fusion power drops to:**, 10 by default), or a
   higher one far from a door (about 2 per 100 steps, plus 3);
@@ -2093,15 +2097,17 @@ set them, untick it again, press OK and save the character's settings.
 
 With nothing protecting you (the beast gone, the talent turned off, or a big hit no monster cast, which
 also sets that beast aside for the run and keeps out for 10 minutes), it uses the hearthstone at once,
-or else gets on a beast and walks out. If it cannot get out, the run stops and leaves the character to
-you. A death there always comes back in the city, then through the door.
+or else gets on a beast and walks out - as soon as one will go on, if not at first. A beast lost on the
+way out, on a crossing or on a farm's trip to town counts too. If it cannot get out, the run stops and
+leaves the character to you. A death there always comes back in the city, then through the door.
 
 The same applies when a run starts on Polson Wetland with no beast on. Stop moves nothing and tells you
 how many minutes the beast will still last; Pause says it too, and a player's `pause`, `stop` or `come`
 by message gets it in the answer. While following or coming to a player, the bot never goes into
 Polson Wetland without the talent: it waits at its door (if they are in the water cave, it crosses as
-any trip does). Walk-offs from a boss go only to Fertile Wilds from there, and never into it. The map
-survey leaves it out.
+any trip does). If a teleport or a summons lands it there, it walks out on the beast to a door and waits
+there; the hearthstone is used first only with no beast on. Walk-offs from a boss go only to Fertile
+Wilds from there, and never into it. The map survey leaves it out.
 
 ### Lava
 
@@ -2182,7 +2188,8 @@ walks out, beast still on:
 - when HP is under 60 %, or no monster has been in the zone for 45 seconds;
 - before a trip to town, a `wait` by message, or the end of the farm.
 
-The beast comes off outside. After low power it stays off until the power is back, and meanwhile no beast
+On the way out, only a monster that blocks the way is fought, and only while the beast or the talent
+still protects you. The beast comes off outside. After low power it stays off until the power is back, and meanwhile no beast
 that costs fusion power is used (a free Swift still may); the farm goes on outside. Chests inside a zone
 are left alone. The protection is what keeps the character alive: a burst of pulses on an unprotected one
 can kill before it gets out.

@@ -506,10 +506,15 @@ def test_following_never_takes_the_exit_they_took_into_the_poison() -> None:
     assert b.mid == WILDS and not b.crossed
 
 
-def test_a_teleport_landing_on_the_map_leaves_it_at_once() -> None:
-    b = Fake(POLSON, *DEEP)
+@pytest.mark.parametrize("on,stones", [(True, 0), (False, 1)])
+def test_a_teleport_landing_on_the_map_leaves_it_at_once(on: bool, stones: int) -> None:
+    """On a beast, walked out to a safe door (the stone is for emergencies); with none, the stone.
+    No Shift+P straight back in either way."""
+    b = Fake(POLSON, *DEEP, [_on_beast() if on else _beast()])
     b.following = "Friend"
     assert poisonmap.follow_round(as_bot(b), POLSON) and b.mid != POLSON
+    assert b.stones == stones and poisonmap.leader_inside(b)
+    assert not on or b.mid in (WILDS, PORT)
     b = Fake(POLSON, *DEEP, talent=True)
     assert not poisonmap.follow_round(as_bot(b), POLSON)
 
@@ -526,12 +531,13 @@ def test_come_answers_from_the_door(seen_on: str) -> None:
 
 
 def test_come_to_a_player_beside_us_on_the_map_walks_out_first() -> None:
+    """On a beast that protects: walked out to a safe door, the hearthstone kept."""
     b = Fake(POLSON, *DEEP, [_on_beast()])
     friend = {"kind": "player", "id": 2000, "name": "Friend", "x": 205.0, "y": 25.0}
     b.snap = lambda: {"self": b.me(), "map": {"id": b.mid},                        # type: ignore[method-assign]
                       "entities": [friend] if b.mid == POLSON else []}
     assert follow.come_to(as_bot(b), "Friend") == "I can't come any closer: you are in Polson Wetland."
-    assert b.mid != POLSON
+    assert b.mid in (WILDS, PORT) and b.stones == 0 and b.on()
 
 
 def test_the_survey_skips_the_map() -> None:
@@ -567,7 +573,28 @@ def test_a_wait_by_message_leaves_the_map_first(monkeypatch: pytest.MonkeyPatch)
     b = Fake(POLSON, *DEEP, [_on_beast()])
     b.let_go = lambda: None                                                        # type: ignore[attr-defined]
     logout.wait_out(as_bot(b), 5, "Hero", lambda line: None)
-    assert b.mid != POLSON and order == ["logout"]
+    assert b.mid != POLSON and order == ["logout"] and b.stones == 0      # walked out on the beast
+
+
+def test_a_wait_sent_to_a_character_left_to_the_player_keeps_it_in(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Left to the player on the map: never logged out there (it would come back in the poison)."""
+    order: list[str] = []
+
+    def who(bot: Any) -> tuple[str, int, str]:
+        return "a@example.invalid", 1, "s1"
+
+    def gone(bot: Any) -> str:
+        order.append("logout")
+        return "no"
+    monkeypatch.setattr(logout, "account", who)
+    monkeypatch.setattr(logout, "log_out", gone)
+    b = Fake(POLSON, *DEEP, [_on_beast()])
+    b.let_go = lambda: None                                                        # type: ignore[attr-defined]
+    b.zone.handed_over, b.zone.handed_zone = True, "Polson Wetland"
+    with pytest.raises(Stopped) as stop:
+        logout.wait_out(as_bot(b), 5, "Hero", lambda line: None)
+    assert not order and b.mid == POLSON and not b.stones and stop.value.final
+    assert str(stop.value) == "couldn't get out of Polson Wetland - please take over"
 
 
 # ------------------------------------------------------------------ death, Stop, Pause, messages
@@ -1101,3 +1128,121 @@ def test_just_out_of_the_poison_it_steps_away_from_the_door() -> None:
     assert not poisonmap._waiting_there(as_bot(b), door)
     poisonmap._walk_to_door(as_bot(b), door)
     assert b.pos[1] <= 296 and poisonmap._waiting_there(as_bot(b), door)
+
+
+# ------------------------------------------------------------------ a walk that counts on the beast
+
+def test_the_walk_check_breaks_off_only_when_something_can_help() -> None:
+    b = Fake(POLSON, *DEEP, [_on_beast()])
+    b.crossing_poison = True
+    assert poisonmap.walk_check(as_bot(b)) == ""            # the beast is on: walked on
+    b.rows = []                                             # the list can't be read: no false alarm
+    b.clock.advance(10)
+    assert poisonmap.walk_check(as_bot(b)) == ""
+    b.rows, b.stone = [_beast()], False                     # gone, with no stone and...
+    b.beasts_refused[501] = 1e12                            # ... no beast that would go on
+    b.clock.advance(10)
+    assert poisonmap.walk_check(as_bot(b)) == "bare"        # said, once
+    poisonmap.beast_gone(as_bot(b))
+    assert b.said("Shadow Wolf is off: leaving Polson Wetland", spoken=True)
+    b.clock.advance(10)
+    assert poisonmap.walk_check(as_bot(b)) == ""            # nothing to do: walked on
+    del b.beasts_refused[501]
+    b.clock.advance(10)
+    assert poisonmap.walk_check(as_bot(b)) == "bare"        # one would go on now
+    b.talent = True
+    b.clock.advance(10)
+    assert poisonmap.walk_check(as_bot(b)) == ""
+
+
+@pytest.mark.parametrize("leaves,traveling,got", [(True, False, "bare"), (False, True, "bare"),
+                                                  (False, False, "")])
+def test_a_farms_walk_off_the_map_counts_on_the_beast(leaves: bool, traveling: bool, got: str) -> None:
+    """A trip to town, a walk-off from a boss. A patrol walk on the map is the watch's: it walks out."""
+    b = Fake(POLSON, *DEEP, [_beast()])
+    v = b.zone.poison
+    v.farm, v.state, v.how = POLSON, hazards.IN, "beast"
+    b.walk_leaves, b.traveling = leaves, traveling                   # type: ignore[attr-defined]
+    assert poisonmap.walk_check(as_bot(b)) == got
+
+
+def test_a_beast_dropped_on_the_way_out_sends_us_home_at_once(sim_env: Callable[..., simgame.SimGame]) -> None:
+    game, bot, said = _game(sim_env, at=DEEP, mid=POLSON, monsters=0)
+    w = game.world
+    w.fuse(w.beasts[0])
+    game.at.append((game.clock.time() + 5.0, lambda: w.unfuse(w.beasts[0])))
+    poisonmap.require_out(bot, "power")
+    assert w.map_id != POLSON and w.truth["stones"] == 1 and w.truth["zone_hits"] == 0, w.truth
+    assert w.truth["bare_longest"] <= 3 and not game.held_keys()
+    assert [speak for line, speak in said if line == "Shadow Wolf is off: leaving Polson Wetland"] == [True]
+
+
+def test_a_beast_dropped_on_a_farms_trip_off_the_map_sends_us_home(sim_env: Callable[..., simgame.SimGame]) -> None:
+    game, bot, said = _game(sim_env, at=DEEP, mid=POLSON, monsters=0)
+    w = game.world
+    w.fuse(w.beasts[0])
+    v = bot.zone.poison
+    v.farm, v.state, v.how, v.beast, v.mounted = POLSON, hazards.IN, "beast", (501, "Shadow Wolf"), True
+    game.at.append((game.clock.time() + 5.0, lambda: w.unfuse(w.beasts[0])))
+    bot.travel(WILDS, (290.0, 160.0))
+    assert w.map_id == WILDS and w.truth["stones"] == 1 and w.truth["zone_hits"] == 0, w.truth
+    assert w.truth["bare_longest"] <= 3 and not game.held_keys()
+    assert [line for line, speak in said if speak and " is off: " in line] == [
+        "Shadow Wolf is off: leaving Polson Wetland"]
+    assert not [line for line, _speak in said if "please report it" in line]      # no wrong landing noted
+
+
+def test_a_walk_out_on_foot_mounts_once_the_fight_delay_is_over(sim_env: Callable[..., simgame.SimGame]) -> None:
+    game, bot, _said = _game(sim_env, at=(150.0, 100.0), mid=POLSON, monsters=0)
+    w = game.world
+    w.bag.pop("Hearthstone")
+    bot.last_combat = game.clock.time()                  # just after a fight: no beast for 20 s
+    poisonmap.require_out(bot, "unprotected")
+    assert w.map_id != POLSON and w.truth["beasts_on"] == 1 and w.truth["bare_longest"] <= 30, w.truth
+    assert w.truth["deaths"] == 0 and not game.held_keys()
+
+
+def test_a_window_kept_open_on_the_way_out_sends_us_home_at_once(sim_env: Callable[..., simgame.SimGame]) -> None:
+    game, bot, said = _game(sim_env, at=DEEP, mid=POLSON, monsters=0, close_popups=False)
+    w = game.world
+    w.fuse(w.beasts[0])
+    game.at.append((game.clock.time() + 3.0, lambda: w.open_window("notice", ["Bob invites you", "Accept"])))
+    began = game.clock.time()
+    poisonmap.require_out(bot, "end")
+    assert w.map_id != POLSON and w.truth["stones"] == 1 and w.dialog is not None      # left to the player
+    assert game.clock.time() - began < 10.0 and w.truth["zone_hits"] == 0 and not game.held_keys()
+    assert _lines(said, "couldn't get out of Polson Wetland: using the hearthstone")
+    assert len(_lines(said, "Polson Wetland (5141): heading for the exit")) == 1      # not tried again
+
+
+@pytest.mark.parametrize("beast,power", [("Shadow Wolf", 5.0), ("Shadow Wolf", 100.0),
+                                         ("Wind Spirit Guardian", 14.0)])
+def test_a_walk_to_ending_on_the_map_goes_in_on_a_beast(sim_env: Callable[..., simgame.SimGame], beast: str,
+                                                        power: float) -> None:
+    game, bot, _said = _game(sim_env, beast=beast, monsters=0)
+    w = game.world
+    w.fusion = power
+    bot.go(POLSON, DEEP)
+    assert w.map_id == POLSON and w.truth["beasts_on"] == 1, w.truth
+    assert w.truth["bare_longest"] == 0 and w.truth["zone_hits"] == 0, w.truth
+
+
+def test_a_beast_that_ran_out_of_power_is_not_pressed_again(sim_env: Callable[..., simgame.SimGame]) -> None:
+    """Out of fusion power on the way out, no stone: walked on, with no presses the game refuses."""
+    game, bot, said = _game(sim_env, at=DEEP, mid=POLSON, monsters=0)
+    w = game.world
+    w.bag.pop("Hearthstone")
+    w.fuse(w.beasts[0])
+    w.fusion = 0.3                                              # gone in 6 s
+    poisonmap.require_out(bot, "power")
+    assert w.map_id != POLSON and w.truth["beast_ran_out"] == 1 and w.truth["deaths"] == 0, w.truth
+    assert _lines(said, "Shadow Wolf is off: leaving Polson Wetland")
+    assert not _lines(said, "the game wouldn't take")
+
+
+def test_a_walk_to_the_map_right_after_a_fight_waits_for_its_beast(sim_env: Callable[..., simgame.SimGame]) -> None:
+    game, bot, _said = _game(sim_env, monsters=0)
+    bot.last_combat = game.clock.time()
+    bot.go(POLSON, DEEP)
+    w = game.world
+    assert w.map_id == POLSON and w.truth["beasts_on"] == 1 and w.truth["bare_longest"] == 0, w.truth

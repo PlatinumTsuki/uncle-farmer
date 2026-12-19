@@ -13,6 +13,7 @@ import copy
 import gettext
 import math
 import os
+import random
 import re
 import threading
 from collections.abc import Callable
@@ -1544,3 +1545,23 @@ def test_the_card_of_a_character_that_came_in_since_is_left_alone(monkeypatch: p
     bot = SimpleNamespace(farmed=True, same_character=switched, a=SimpleNamespace(json=returning(nothing)))
     run._pause_card(as_bot(bot))
     assert toggled == []
+
+
+# ------------------------------------------------------------------ unprotected, the way is walked
+
+def test_an_unprotected_walk_out_of_the_swamp_never_stops_to_fight(sim_env: Callable[..., simgame.SimGame],
+                                                                   monkeypatch: pytest.MonkeyPatch) -> None:
+    """A monster right in the way out, nothing protecting us: walked round, never fought (a fight
+    there only takes time the swamp's hits use)."""
+    random.seed(5)
+    game, bot, said = _game(sim_env, SWAMP, 28, 212)
+    w = game.world
+    w.monsters[-200] = simgame.Monster(-200, 30.0, 212.0, (8.0, 192.0, 47.0, 231.0), 55)
+    w.solid = True
+
+    def still(m: simgame.Monster, now: float, dt: float) -> None:
+        pass
+    monkeypatch.setattr(w, "_monster", still)
+    hazards.require_out(bot)
+    assert not _in_zone(SWAMP, w.x, w.y) and w.truth["casts"] == 0 and w.truth["kills"] == 0
+    assert not [line for line, _speak in said if "is in the way" in line]

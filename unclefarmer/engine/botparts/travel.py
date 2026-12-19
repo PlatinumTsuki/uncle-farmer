@@ -266,6 +266,7 @@ class TravelMixin(Parts):
             # a leg into Polson Wetland, or across it, on the way somewhere else: on a beast first
             crossing = dst != POISON_MAP and POISON_MAP in (mid, legs[0].get("dest"))
             self.crossing_poison = self._ride_into_poison(leaving=mid == POISON_MAP) if crossing else False
+            self._ride_to_stay(legs[0], dst)
             try:
                 if self._take_leg_noting(legs[0], avoid, failed):
                     return
@@ -323,6 +324,18 @@ class TravelMixin(Parts):
                 raise Stopped(why)
             self.sleep(2.0)
         return True
+
+    def _ride_to_stay(self, leg: dict[str, Any], dst: int) -> None:
+        """A Walk to ending in Polson Wetland goes in on a fusion beast, any kind: ensure() would stay
+        on foot with a Fierce one only, or while the fusion power is coming back. A fight just before is
+        waited out, as before a crossing; with none that goes on, it walks in all the same."""
+        if (dst != POISON_MAP or leg.get("dest") != POISON_MAP or not getattr(self, "walk_only", False)
+                or self.map_id() == POISON_MAP or self.poison_immune()):
+            return
+        end = self.clock.time() + POISON_MOUNT_WAIT
+        while (not beasts.ride_any(as_bot(self)) and self.clock.time() < end
+               and self.clock.time() - self.last_combat < beasts.AFTER_FIGHT):
+            self.sleep(2.0)
 
     def _take_leg_noting(self, leg: dict[str, Any], avoid: set[Any], failed: dict[Any, int]) -> bool:
         """_take_leg, remembering how each map we can't plan out of (a gang base, a dungeon) was
@@ -428,8 +441,11 @@ class TravelMixin(Parts):
             self.log(_("{map}: the exit to {dest} brought me round in a loop - planning without it",
                        map=atlas.label(leg["map"]), dest=atlas.label(leg["dest"])))
             return
+        homed = poisonmap.walks_homed(self)
         with poisonmap.planned(self):
             self.cross_exit(leg)
+        if poisonmap.walks_homed(self) != homed:
+            return          # (the beast lost on the way: the stone took us home - no crossing to note)
         if leg.get("dest") is not None and self.map_id() == leg["dest"]:
             failed[door] = 1          # crossed (a try that didn't cross is no loop)
             at = self.me()
