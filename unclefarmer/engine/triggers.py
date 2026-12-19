@@ -377,7 +377,7 @@ def run_stage(b: Bot, stage: str, log: Callable[..., None], stopped: Callable[[]
         except Stopped as e:
             done.append((job, False))
             if _ends_stage(b, e, stage, stopped):
-                if stage == "before":
+                if stage == "before" or getattr(e, "stuck_in_zone", False):    # (the player takes over)
                     raise
                 break
             log(_("{job} didn't finish: {why}", job=what(job), why=e), True)

@@ -13,6 +13,7 @@ import copy
 import gettext
 import math
 import os
+import re
 import threading
 from collections.abc import Callable
 from typing import Any
@@ -23,15 +24,17 @@ import pytest
 import simgame
 from conftest import Clock, as_bot
 from unclefarmer import atlas, atlaslib, catalog, dangerzones, paths, settings
-from unclefarmer.engine import chain, chores, crafting, follow, hazards, picking
+from unclefarmer.engine import chain, chores, crafting, follow, hazards, picking, triggers
 from unclefarmer.engine.bot import Bot
-from unclefarmer.engine.botparts.base import Stopped
+from unclefarmer.engine.botparts import fighting
+from unclefarmer.engine.botparts.base import RESPAWN, Respawned, Stopped
 from unclefarmer.engine.botparts.farming import FarmingMixin
 from unclefarmer.engine.botparts.fighting import FightingMixin
 from unclefarmer.engine.botparts.health import HealthMixin
 from unclefarmer.engine.botparts.parts import EndPlace
 from unclefarmer.engine.botparts.walking import WalkingMixin
-from unclefarmer.link import AgentLink
+from unclefarmer.engine.script import Runner
+from unclefarmer.link import AgentError, AgentLink
 
 SWAMP, LAVA, FIRE = 5281, 5242, 5881
 Said = list[tuple[str, bool]]
@@ -174,10 +177,12 @@ def test_a_way_out_that_fails_ends_the_run_and_is_not_tried_again_at_once() -> N
     assert str(stop.value) == "couldn't get out of Poison Swamp - please take over"
     assert 1 <= len(b.walked) <= hazards.EXIT_TRIES and len(set(b.walked)) == len(b.walked)
     tried = len(b.walked)
-    assert hazards.leave(as_bot(b)) is False and len(b.walked) == tried         # (given up for now)
+    assert hazards.leave(as_bot(b)) is False and len(b.walked) == tried         # (the player's now)
     assert not hazards.must_leave(as_bot(b), b.snap())                           # ... so a fight goes on
     b.clock.advance(hazards.GIVE_UP_FOR + 1)
-    assert hazards.leave(as_bot(b)) is False and len(b.walked) > tried
+    assert hazards.leave(as_bot(b)) is False and len(b.walked) == tried         # never walked again
+    assert hazards.stuck(as_bot(b), b.snap())
+    assert [line for line, speak in b.lines if speak and "please take over" in line] == [str(stop.value)]
 
 
 def test_a_way_out_that_failed_elsewhere_still_ends_the_farm() -> None:
@@ -370,10 +375,72 @@ def test_dead_in_a_zone_or_at_its_edge(x: int, zone: str | None) -> None:
     assert hazards.died_inside(as_bot(Fake(SWAMP, x, 212))) == zone
 
 
-def test_dead_in_a_zone_the_city_first_and_never_the_spot() -> None:
+class Dead(HealthMixin):
+    """A character dead at (x, 212) of the swamp map, the respawn menu up."""
+
+    MENU = ["back to the City", "Map Respawn", "On-Spot with Resurrection Crystal",
+            "Map Respawn with Resurrection Crystal"]
+
+    def __init__(self, x: float, crystals: bool) -> None:
+        self.zone = hazards.ZoneState()
+        self.p = dict(settings.PROFILE_DEFAULTS, use_resurrection_crystal=crystals)
+        self.clock = Clock()
+        self.deaths = 0
+        self.x, self.alive = x, False
+        self.chosen: list[str] = []
+        self.lines: Said = []
+
+    def map_id(self) -> int:
+        return SWAMP
+
+    def me(self) -> dict[str, Any]:
+        return {"x": self.x, "y": 212.0, "hp": 100 if self.alive else 0, "maxhp": 100}
+
+    def let_go(self, k: str | None = None) -> None:
+        pass
+
+    def log(self, line: str, speak: bool = False) -> None:
+        self.lines.append((line, speak))
+
+    def sleep(self, seconds: float) -> None:
+        pass
+
+    def dialog(self) -> dict[str, Any]:
+        rows = [[{"text": t}] for t in self.MENU]
+        return {"open": 0} if self.alive else {"open": 1, "top": {"rows": rows}}
+
+    @staticmethod
+    def entry_texts(e: dict[str, Any]) -> list[str]:
+        return [e["text"]]
+
+    def find_entry(self, top: dict[str, Any] | None, pattern: str) -> tuple[int, int] | None:
+        rows: list[list[dict[str, Any]]] = (top or {}).get("rows", [])
+        return next(((r, 0) for r, row in enumerate(rows) if re.search(pattern, row[0]["text"], re.I)), None)
+
+    def choose(self, pattern: str, row: str | None = None, keys: bool = False) -> dict[str, Any] | None:
+        self.chosen.append(pattern)
+        self.alive = True
+        return {}
+
+
+@pytest.mark.parametrize("x,crystals,how", [
+    (28, True, "crystal_map"),      # in the swamp: the map's start with a crystal, never the spot
+    (28, False, "city"),            # ... without the crystals, the city as ever
+    (60, True, "crystal_spot"),     # away from any zone, the spot as the player chose
+])
+def test_dead_in_a_zone_everything_but_the_spot(x: int, crystals: bool, how: str) -> None:
+    b = Dead(x, crystals)
+    with pytest.raises(Respawned):
+        b.handle_death()
+    assert b.chosen == [RESPAWN[how]]
+    assert any(line.startswith("died in Poison Swamp") for line, _speak in b.lines) is (x == 28)
+
+
+def test_the_spot_is_the_only_choice_taken_away() -> None:
     order = ["crystal_spot", "crystal_map", "city", "map"]
-    assert HealthMixin._out_of_zone_order(order, False) == ["city", "crystal_map", "map"]
-    assert HealthMixin._out_of_zone_order(["crystal_spot", "crystal_map", "map", "city"], True) == [
+    assert HealthMixin._out_of_zone_order(order) == ["crystal_map", "city", "map"]
+    assert HealthMixin._out_of_zone_order(["city", "map"]) == ["city", "map"]
+    assert HealthMixin._out_of_zone_order(["crystal_spot", "crystal_map", "map", "city"]) == [
         "crystal_map", "map", "city"]
 
 
@@ -500,6 +567,8 @@ def test_the_follow_attack_is_not_pressed_through_a_zone() -> None:
 
 def test_the_fight_drops_a_target_the_follow_attack_would_walk_through_a_zone_to() -> None:
     class Fighter(Fake):
+        _hold_behind_zone = FightingMixin._hold_behind_zone
+
         def __init__(self) -> None:
             super().__init__(SWAMP, 49, 212)
             self.why: list[str] = []
@@ -507,8 +576,9 @@ def test_the_fight_drops_a_target_the_follow_attack_would_walk_through_a_zone_to
         def downed(self, mid: int, since: float) -> bool:
             return False
 
-        def ended(self, why: str) -> None:
+        def leave(self, mid: int, why: str) -> float:   # type: ignore[override]  (FightingMixin.leave)
             self.why.append(why)
+            return 5.0
 
     class Look:
         mid, start, dist, rng, sb = -1, 0.0, 7.0, 3.0, None
@@ -521,7 +591,8 @@ def test_the_fight_drops_a_target_the_follow_attack_would_walk_through_a_zone_to
     b = Fighter()
     f = Look(b)
     assert FightingMixin._fight_can_press(as_bot(b), f, follow=True) is False      # type: ignore[arg-type]
-    assert f.press_block == "return" and b.why == ["zone"]
+    assert f.press_block == "return" and b.why == ["behind zone"]
+    assert b.__dict__["walk_failed"] == {-1: 5.0}          # held even while it attacks us
 
 
 class Follower(Fake):
@@ -650,3 +721,205 @@ def test_the_way_back_to_a_gang_base_does_not_swallow_it(monkeypatch: pytest.Mon
     b = Fake(SWAMP, 28, 212)
     with pytest.raises(Stopped):
         chores.back_to_gang_base(as_bot(b), 1041, (1, 1), None)
+
+
+# ------------------------------------------------------------------ what the second review found
+
+@pytest.mark.parametrize("x,killed", [(48.0, True), (40.0, False)])
+def test_a_follow_attacker_at_the_edge_never_walks_in_nor_spins(
+        sim_env: Callable[..., simgame.SimGame], monkeypatch: pytest.MonkeyPatch, x: float, killed: bool) -> None:
+    """A melee character (its attack keys walk it to the target) and a monster that stays at the edge
+    of the swamp, or deep in it: killed from outside, or left alone - never followed in, never picked
+    again and again without a press."""
+    game, bot, _said = _game(sim_env, SWAMP, 58, 212)
+    bot.p["attack_style"] = "follow"
+    bot.agent_version, bot.agent_act = 99, True          # (targets selected by id, as the runner sets it)
+    world = game.world
+
+    def still(m: simgame.Monster, now: float, dt: float) -> None:
+        pass
+    monkeypatch.setattr(world, "_monster", still)
+    world.monsters[-101] = simgame.Monster(-101, x, 212.0, (0.0, 0.0, 400.0, 400.0), 60)
+    seen: list[tuple[float, float]] = []
+    for n in range(1, 600):
+        game.at.append((game.clock.time() + 0.2 * n, lambda: seen.append((world.x, world.y))))
+    mob = next(e for e in bot.snap()["entities"] if e["id"] == -101)
+    bot.set_modes()
+    start = game.clock.time()
+    bot.fight(mob)
+    assert game.clock.time() - start < 60.0
+    assert not any(_in_zone(SWAMP, *p) for p in seen)
+    monster = world.monsters.get(-101)
+    if killed:
+        assert monster is None or monster.hp <= 0
+    else:
+        assert monster is not None and monster.hp == monster.maxhp
+        assert bot.__dict__["walk_failed"][-101] > bot.clock.time()           # held, attacking or not
+
+
+def test_the_approach_counts_reach_past_our_own_only_on_an_open_way() -> None:
+    class Way(Fake):
+        def clear_shot(self, me: dict[str, Any], mob: dict[str, Any], mid: int | None = None) -> bool:
+            return True
+    b = Way(SWAMP, 49, 212)
+    approach = fighting._Approach.__new__(fighting._Approach)
+    approach.b, approach.rng, approach.here = as_bot(b), 3.0, SWAMP     # type: ignore[assignment]
+    assert approach.reachable(b.me(), {"x": 47.6, "y": 212.0}, 12.0)     # within our own reach
+    assert not approach.reachable(b.me(), {"x": 40.0, "y": 212.0}, 12.0)  # the walk would cross it
+    assert approach.reachable(b.me(), {"x": 55.0, "y": 212.0}, 12.0)
+
+
+def test_a_shot_passes_over_the_swamp_but_not_over_lava() -> None:
+    class Shooter:
+        def map_id(self) -> int:
+            return SWAMP
+    swamp = FightingMixin.clear_shot(as_bot(Shooter()), {"x": 56.0, "y": 212.0}, {"x": 44.0, "y": 212.0}, SWAMP)
+    assert swamp
+    assert hazards.seen_over(atlas.model(SWAMP)) is not None and hazards.seen_over(atlas.model(LAVA)) is None
+    assert hazards.seen_over(atlas.model(1041)) is None
+
+
+@pytest.mark.parametrize("x,near", [(48.0, True), (49.0, True), (55.0, False)])
+def test_no_leap_next_to_a_zone(x: float, near: bool) -> None:
+    assert hazards.lands_by_zone(as_bot(Fake(SWAMP, 58, 212)), {"x": x, "y": 212.0}) is near
+
+
+def test_no_escape_back_into_a_zone() -> None:
+    b = Fake(SWAMP, 52, 212)
+    assert hazards.jumps_into_zone(as_bot(b), b.me(), {"x": 54.0, "y": 212.0}, 12.0)      # back into it
+    assert not hazards.jumps_into_zone(as_bot(b), b.me(), {"x": 50.0, "y": 212.0}, 12.0)  # away from it
+    assert not hazards.jumps_into_zone(as_bot(NoState()), b.me(), {"x": 54.0, "y": 212.0}, 12.0)
+
+
+def test_a_walk_pulled_into_a_zone_breaks_off() -> None:
+    class Walker(WalkingMixin):
+        def __init__(self) -> None:
+            self.zone = hazards.ZoneState()
+            self.clock = Clock()
+            self.walk_target = (SWAMP, (60, 212))
+
+        def map_id(self) -> int:
+            return SWAMP
+
+        def hit(self, me: dict[str, Any]) -> bool:
+            return False
+    w = Walker()
+    assert w._walk_broken({"x": 14.0, "y": 212.0, "hp": 100}, 0) == "moved"
+    w.zone.gave_up_until = w.clock.time() + 10
+    assert w._walk_broken({"x": 14.0, "y": 212.0, "hp": 100}, 0) is None
+
+
+def test_a_monster_past_the_chase_is_far_not_in_danger() -> None:
+    b = Fake(SWAMP, 49, 212)
+    monsters = [_monster(-1, 30.0, 212.0)]
+    snap = {"self": b.me(), "map": {"id": SWAMP}, "entities": monsters}
+    notes = picking.Notes(now=0.0, danger=frozenset({-1}))
+    got = picking.choose(snap, picking.Rules(boss_keep=0, limit=10.0), notes,
+                         walk=lambda e, lim: math.inf if lim is not None else 30.0, doomed=lambda e, s: False)
+    assert got.left == {"far": 1}
+
+
+def test_following_a_leader_seen_last_inside_a_zone_waits_and_reports_the_loss() -> None:
+    b = Follower(60, 212)
+    spot = hazards.safe_spot(as_bot(b), 30.0, 212.0, SWAMP)
+    b.pos = (float(spot[0]), float(spot[1]))
+    assert follow._after_them(as_bot(b), "Friend", SWAMP, b.me(), (SWAMP, 30.0, 212.0)) is None
+    assert not b.walked
+
+
+def test_waiting_for_a_followed_player_is_said_at_most_once_a_minute() -> None:
+    b = Follower(60, 212)
+    for p in ({"x": 30.0, "y": 212.0}, {"x": 70.0, "y": 212.0}) * 3:
+        follow._waits_at_zone_edge(as_bot(b), "Friend", b.snap(), b.me(), p, 3)
+        b.clock.advance(5.0)
+    assert [speak for line, speak in b.lines if "waiting at its edge" in line] == [True, False, False]
+
+
+def test_come_goes_on_when_the_player_leaves_the_zone() -> None:
+    b = Follower(60, 212)
+    friend = {"kind": "player", "id": 2000, "name": "Friend", "x": 30.0, "y": 212.0}
+    b.entities = [friend]
+
+    def walk(cell: tuple[float, float], map_change: bool = False, near: Any = None) -> str:
+        b.walked.append(cell)
+        friend["x"] = 70.0                       # they walk out of the swamp meanwhile
+        b.pos = (69.0, 212.0)
+        return "arrived"
+    b.walk_to = walk                                                             # type: ignore[method-assign]
+    assert follow.come_to(as_bot(b), "Friend") == "Here, next to you."
+
+
+def test_a_stuck_after_step_ends_the_list_and_is_passed_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    def rows(p: Any, stage: str) -> list[dict[str, Any]]:
+        return [{"enabled": True, "action": "one"}, {"enabled": True, "action": "two"}]
+
+    def stuck(*_a: Any, **_k: Any) -> None:
+        raise _stuck_stop()
+    monkeypatch.setattr(triggers, "steps", rows)
+    monkeypatch.setattr(triggers, "_run_listed", stuck)
+    b = Fake(SWAMP, 28, 212)
+    b.p = dict(settings.PROFILE_DEFAULTS)                                        # type: ignore[attr-defined]
+    with pytest.raises(Stopped):
+        triggers.run_stage(as_bot(b), "after", b.log, lambda: False)
+
+
+def test_a_stuck_character_keeps_on_stop_from_walking_it() -> None:
+    ran: list[str] = []
+
+    class Bot_:
+        def __init__(self) -> None:
+            self.stop_event = threading.Event()
+
+        def log(self, line: str, speak: bool = False) -> None:
+            pass
+    script = Runner.__new__(Runner)
+    script.bot, script.main = as_bot(Bot_()), []
+
+    def block(_nodes: Any) -> None:
+        raise _stuck_stop()
+    script.block = block                                                         # type: ignore[method-assign]
+    script.finish = lambda: ran.append("on_stop")                               # type: ignore[method-assign]
+    with pytest.raises(Stopped):
+        script.run()
+    assert not ran
+
+
+def test_a_start_inside_a_zone_survives_a_death_on_the_way_out(monkeypatch: pytest.MonkeyPatch) -> None:
+    tries: list[int] = []
+
+    def out(bot: Any) -> None:
+        tries.append(1)
+        if len(tries) == 1:
+            raise Respawned()
+    monkeypatch.setattr(hazards, "require_out", out)
+    hazards.require_out_at_start(as_bot(Fake(SWAMP, 28, 212)))
+    assert len(tries) == 2
+
+
+def test_a_farm_that_ends_in_a_zone_and_cannot_get_out_is_not_finished() -> None:
+    b = Fake(SWAMP, 28, 212)
+    with pytest.raises(Stopped) as stop, hazards.around_farm(as_bot(b)):
+        pass
+    assert stop.value.stuck_in_zone and b.zone.handed_over
+
+
+def test_stop_with_the_game_unreadable_says_nothing() -> None:
+    class Gone(Fake):
+        def _where(self) -> None:
+            raise AgentError("garbled")
+    b = Gone(SWAMP, 28, 212)
+    b.stop_event.set()
+    hazards.stopped(as_bot(b))
+    assert not b.lines
+
+
+def test_out_of_the_zone_a_failed_way_out_is_forgotten() -> None:
+    b = Fake(SWAMP, 28, 212)
+    assert hazards.leave(as_bot(b)) is False
+    tried = len(b.walked)
+    b.pos = (60.0, 212.0)                                     # out, by hand
+    assert not hazards.must_leave(as_bot(b), b.snap())
+    b.pos = (28.0, 212.0)
+    assert hazards.must_leave(as_bot(b), b.snap())
+    hazards.leave(as_bot(b))
+    assert len(b.walked) > tried

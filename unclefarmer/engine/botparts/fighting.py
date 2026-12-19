@@ -71,13 +71,14 @@ NO_KILL = {
     "error": "the fight ended in an error",
     "boss": "a boss came within the steps kept from it: the farm loop walks off first",
     "zone": "we stood in a danger zone: out of it first",
+    "behind zone": "only reachable through a danger zone",
 }
 
 # Seconds each of those leaves the monster alone (leave()). One not here either has its wait
 # worked out where it happens (doomed, unselectable, refused) or holds nothing against the
 # monster: the farm loop may pick it again at once.
 LEFT_FOR = {"stuck": 120.0, "timeout": 120.0, "no damage": 120.0, "lost target": 30.0, "no mp": 20.0,
-            "out of reach": 10.0, "no hit": 10.0, "follow stall": 10.0}
+            "out of reach": 10.0, "no hit": 10.0, "follow stall": 10.0, "behind zone": 20.0}
 NO_DAMAGE_SKIP = 1800.0     # seconds every monster of a kind that can't be attacked is left alone on its map
 
 
@@ -425,7 +426,9 @@ class FightingMixin(Parts):
         try:
             m = atlas.model(mid if mid is not None else self.map_id())
             line = list(m.line((int(me["x"]), int(me["y"])), (int(round(mob["x"])), int(round(mob["y"])))))
-            return all(m.ok(x, y) for x, y in line[:-1])
+            over = hazards.seen_over(m)        # (the swamp and the bonfire are open to a shot)
+            return all(m.ok(x, y) or (over is not None and 0 <= y < over.shape[0] and 0 <= x < over.shape[1]
+                                      and bool(over[y, x])) for x, y in line[:-1])
         except STOPPING:
             raise
         except Exception as e:
@@ -956,7 +959,8 @@ class FightingMixin(Parts):
         d = math.hypot(m["x"] - me["x"], m["y"] - me["y"])
         if d <= rng + combat.LEAP_PAST_REACH:
             return False
-        return sb.leap_for(d, self.clock.time()) is not None and self.clear_shot(me, m)
+        return (sb.leap_for(d, self.clock.time()) is not None and self.clear_shot(me, m)
+                and not hazards.lands_by_zone(as_bot(self), m))
 
     def _leap_in(self, mob: dict[str, Any], rng: float) -> dict[str, Any]:
         """The monster, selected, is past our reach but inside a ready leap's: jump to it instead of
@@ -1470,6 +1474,9 @@ class FightingMixin(Parts):
         True when the fight ends here."""
         # The follow attack walks us the last stretch (up to its leash); standing still, a monster
         # past our own reach is the farm loop's to walk up again, not something to keep pressing at.
+        if f.follow and f.dist > f.rng + 0.5 and hazards.blocks_walk(as_bot(self), f.snap, f.m):
+            self._hold_behind_zone(f.mid)      # out of reach behind a danger zone: never walked into
+            return True
         if f.dist <= f.rng + (3.0 if f.follow else 0.5):
             f.closing = None
             return False
@@ -1523,7 +1530,7 @@ class FightingMixin(Parts):
                 self.ended("out of reach")
             return False
         if follow and hazards.blocks_walk(as_bot(self), f.snap, f.m):
-            self.ended("zone")      # the follow attack would walk us into a danger zone
+            self._hold_behind_zone(f.mid)      # the follow attack would walk us into a danger zone
             f.press_block = "return"
             return False
         if retry and not self.clear_shot(f.snap["self"], f.m, snap_map(f.snap)):
@@ -1575,7 +1582,10 @@ class FightingMixin(Parts):
         sb, p = f.sb, self.p
         f.press_block = None
         unpenalized = sb is not None and getattr(sb, "available_to_channel_without_penalty", False)
-        walking_in = f.follow and f.dist > f.rng + 0.5 and not extended
+        # near a danger zone a follow attack stands still (the client would walk us to the monster)
+        stand = (f.follow and not extended
+                 and hazards.stand_still_to_hit(as_bot(self), f.snap, f.m, f.dist <= f.rng + 0.5))
+        walking_in = f.follow and not stand and f.dist > f.rng + 0.5 and not extended
         follow_key = sb.follow_key() if sb is not None and walking_in else None
         if follow_key and not unpenalized:
             return self._fight_follow(f, follow_key)
@@ -1588,6 +1598,7 @@ class FightingMixin(Parts):
         picked = sb.pick(f.snap, f.m, target_check=target_check) if sb is not None else None
         if f.press_block is not None or (not isinstance(picked, tuple) and self.downed(f.mid, f.start)):
             return f.press_block or "again"
+        picked = self._standing_press(sb, picked, stand) if isinstance(picked, tuple) else picked
         if not picked and follow_key:
             return self._fight_follow(f, follow_key)
         if sb is not None and picked == "wait":
@@ -1615,11 +1626,25 @@ class FightingMixin(Parts):
             if f.press_block is not None:
                 return f.press_block
             if press:
-                self.key(press[0])
+                self.key(self._standing_press(sb, press, stand)[0])
             else:
                 self.sleep(max(0.2, p.get("attack_gap", 0.35)))
         f.i += 1
         return None
+
+    @staticmethod
+    def _standing_press(sb: "combat.SkillBook | None", press: combat.Press, stand: bool) -> combat.Press:
+        """With stand, the same skill on its stationary key: no walk to the target."""
+        if not stand or sb is None:
+            return press
+        skill = sb.skill(press[1])
+        return ((skill.get("still") or press[0]), press[1]) if skill else press
+
+    def _hold_behind_zone(self, mid: int) -> None:
+        """A monster we could only reach through a danger zone: left alone a while, even while it
+        attacks us (a plain skip is forgiven for attackers)."""
+        until = self.leave(mid, "behind zone")
+        self.__dict__.setdefault("walk_failed", {})[mid] = until
 
     def _fight_follow(self, f: "_Fight", key: str) -> str | None:
         if not self._fight_can_press(f, follow=True):
@@ -1754,7 +1779,11 @@ class _Approach:
 
     def reachable(self, me: dict[str, Any], e: dict[str, Any], within: float | None = None) -> bool:
         within = self.rng if within is None else within
-        return math.hypot(e["x"] - me["x"], e["y"] - me["y"]) <= within and self.b.clear_shot(me, e, self.here)
+        dist = math.hypot(e["x"] - me["x"], e["y"] - me["y"])
+        if not (dist <= within and self.b.clear_shot(me, e, self.here)):
+            return False
+        # past our own reach the follow attack walks the rest: not through a danger zone
+        return dist <= self.rng + 0.5 or not hazards.blocks_walk(as_bot(self.b), {"self": me, "map": {"id": self.here}}, e)
 
     def stop(self, me: dict[str, Any]) -> bool:
         """Stop walking: it is in reach, gone (another player took it), about to die to someone

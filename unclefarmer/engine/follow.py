@@ -105,13 +105,20 @@ def _walk_up(bot: Bot, name: str, cell: tuple[int, int], near: int = NEAR) -> st
     """Walk towards cell, stopping as soon as the player is within near (NEAR, or the distance the
     player chose), or has moved on more than GAP from the cell (walking on to where they were left
     us trailing behind; the caller aims again at where they are now). In a danger zone, only up to
-    its edge."""
+    its edge, aimed again only when that edge spot moves."""
+    spot = hazards.safe_spot(bot, *cell)
+
     def close(me: dict[str, Any]):
         p = find_player(bot.snap(), name)
         if p is None:
             return False
-        return _dist(me, p) <= near or math.hypot(p["x"] - cell[0], p["y"] - cell[1]) > GAP
-    return bot.walk_to(hazards.safe_spot(bot, *cell), near=close)
+        if _dist(me, p) <= near:
+            return True
+        if hazards.zone_of(bot, p["x"], p["y"]):
+            now = hazards.safe_spot(bot, *_beside(bot, p))
+            return math.hypot(now[0] - spot[0], now[1] - spot[1]) > GAP
+        return math.hypot(p["x"] - cell[0], p["y"] - cell[1]) > GAP
+    return bot.walk_to(spot, near=close)
 
 
 def _agent(bot: Bot):
@@ -269,10 +276,11 @@ def _come_to(bot: Bot, name: str, map_id: int | None, cell: tuple[int, int] | No
         snap = bot.snap()
         p = find_player(snap, name)
         if p:
-            zone = hazards.zone_of(bot, p["x"], p["y"], snap_map(snap))
-            if zone:
-                _walk_up(bot, name, _beside(bot, p))
-                return _("I can't come any closer: you are in {zone}.", zone=zone)
+            if hazards.zone_of(bot, p["x"], p["y"], snap_map(snap)):
+                answer = _wait_by_zone(bot, name)
+                if answer:
+                    return answer
+                continue                   # they left the zone, or went out of view: look again
             if _come_up(bot, name, snap, p):
                 return _("Here, next to you.")
             continue                       # out of view again: look for them the other ways
@@ -306,9 +314,32 @@ def _come_up(bot: Bot, name: str, snap: dict[str, Any], p: dict[str, Any]):
     for _aim in range(8):          # a walking player: aim again where they are now
         if them is None or _dist(bot.me(), them) <= NEAR:
             break
+        if hazards.zone_of(bot, them["x"], them["y"]):
+            return False               # into a danger zone: waited for at its edge (_come_to)
         _walk_up(bot, name, _beside(bot, them))
         them = find_player(bot.snap(), name)
     return them is not None
+
+
+def _wait_by_zone(bot: Bot, name: str) -> str | None:
+    """They stand in a danger zone: walk up to its edge beside them, then say we can't come closer.
+    None when they left it or are out of view (the caller looks again)."""
+    best, stalls = math.inf, 0
+    while True:
+        bot.check()
+        snap = bot.snap()
+        p = find_player(snap, name)
+        zone = hazards.zone_of(bot, p["x"], p["y"], snap_map(snap)) if p is not None else None
+        if p is None or zone is None:
+            return None
+        spot = hazards.safe_spot(bot, *_beside(bot, p), mid=snap_map(snap))
+        me = bot.me()
+        left = math.hypot(me["x"] - spot[0], me["y"] - spot[1])
+        if left <= 1.5 or stalls >= 3:
+            return _("I can't come any closer: you are in {zone}.", zone=zone)
+        stalls = stalls + 1 if left >= best - 1.0 else 0
+        best = min(best, left)
+        _walk_up(bot, name, _beside(bot, p))
 
 
 def _come_where_known(bot: Bot, name: str, in_view: Callable[[dict[str, Any]], bool]) -> bool:
@@ -431,8 +462,7 @@ def _follow(bot: Bot, name: str):
             snap = bot.snap()
             bot.day_gate()                     # following farms the leader's map
             me = bot.look_after(snap["self"])
-            if hazards.must_leave(bot, snap):
-                hazards.leave(bot)           # (the follow goes on once out)
+            if hazards.guard(bot, snap):     # (stuck in a zone: the run ends for the player)
                 continue
             here = snap_map(snap)
             dungeon = _out_of_dungeon(bot, dungeon, here)
@@ -508,10 +538,10 @@ def _wait_for_leader(bot: Bot, name: str, why: str) -> None:
     # same "no way" again
     was = find_player(bot.snap(), name)
     tp = bot.__dict__.setdefault("_teleport", {"off": None, "next": 0.0, "not_leader": set()})
-    told_off = False
+    told_off = blind_off = False
     while True:
         bot.check()
-        hazards.leave(bot)          # waiting in a danger zone is no waiting place
+        hazards.require_out(bot)    # waiting in a danger zone is no waiting place
         if bot.attackers() and not followopts.heal_only(bot):    # (a healer only: no fight, it waits on)
             # then on to the teleport and the sleep: one it won't fight (a boss, a skip name) still
             # hitting us would otherwise make this a loop that never rests
@@ -522,8 +552,12 @@ def _wait_for_leader(bot: Bot, name: str, why: str) -> None:
         if them is not None and (was is None or _dist(them, was) > GAP):
             return
         tp["not_leader"].discard(name.strip().lower())      # Shift+P goes to whoever leads: try it anyway
-        if teleport(bot, name):
-            return
+        if them is None or not hazards.zone_of(bot, them["x"], them["y"]):
+            if not blind_off and teleport(bot, name):
+                return
+            if hazards.inside(bot):
+                blind_off = True        # it landed us in a danger zone: not again while we wait
+                hazards.require_out(bot)
         if bot.map_id() != start_map:
             return                      # it took us to the leader, who isn't our player: follow on from there
         if tp["off"] and not told_off:
@@ -570,9 +604,16 @@ def _waits_at_zone_edge(bot: Bot, name: str, snap: dict[str, Any], me: dict[str,
         return False
     if st is not None and st.beside != zone:
         st.beside = zone
-        bot.log(_("{name} is in {zone}: waiting at its edge", name=name, zone=zone), speak=True)
+        now = clock_for(bot).time()
+        speak = now - st.beside_said.get(zone, -math.inf) >= hazards.SAY_AGAIN
+        if speak:
+            st.beside_said[zone] = now
+        bot.log(_("{name} is in {zone}: waiting at its edge", name=name, zone=zone), speak=speak)
     spot = hazards.safe_spot(bot, *_beside(bot, p), mid=mid)
-    if math.hypot(me["x"] - spot[0], me["y"] - spot[1]) > 1.5 and _dist(me, p) > near + (GAP - NEAR):
+    # (walk only when that brings us clearly nearer to them: someone moving about the middle of a
+    # zone would send us round it for nothing)
+    if (math.hypot(me["x"] - spot[0], me["y"] - spot[1]) > 1.5 and _dist(me, p) > near + (GAP - NEAR)
+            and math.hypot(p["x"] - spot[0], p["y"] - spot[1]) < _dist(me, p) - GAP):
         _walk_up(bot, name, _beside(bot, p), near)
     else:
         bot.sleep(0.3)
@@ -608,7 +649,8 @@ def _after_them(bot: Bot, name: str, here: int, me: dict[str, Any], seen: tuple[
         bot.log(_("{name} took the exit to {map} - following", name=name, map=atlas.label(e["dest"])))
         bot.cross_exit({"map": here, "stand": e["stand"], "rect": e["rect"], "dest": e["dest"]})
         return "exit"
-    if math.hypot(me["x"] - seen[1], me["y"] - seen[2]) > NEAR:
+    spot = hazards.safe_spot(bot, seen[1], seen[2], here)    # (in a zone: as near as its edge)
+    if math.hypot(me["x"] - spot[0], me["y"] - spot[1]) > NEAR:
         _walk_up(bot, name, (int(seen[1]), int(seen[2])))
         return "walked"
     return None

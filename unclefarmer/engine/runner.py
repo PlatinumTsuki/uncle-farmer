@@ -728,7 +728,7 @@ class Run(threading.Thread):
     def _play(self, bot: Bot) -> str | None:
         """The plan or script itself, then the end of a finished run. A reason when not "finished"."""
         if not self._keyboard_errand():
-            hazards.require_out(bot)      # a run that starts inside a danger zone walks out of it first
+            hazards.require_out_at_start(bot)     # a run that starts inside a danger zone walks out of it first
         kind = getattr(self, "kind", "")
         if kind == "trigger":
             if not triggers.ticked(bot.p, self.text):
@@ -807,6 +807,7 @@ class Run(threading.Thread):
                 return reason
             if not broken:
                 self.guard(bot, finish=not getattr(e, "stay", False))
+                hazards.stopped(bot)          # (a Stop pressed while guarding in a zone)
                 # called away by a player (come, follow, home): not the end of farming, so no
                 # closing the game or the PC; nor a game lost (or another character) meanwhile
                 self.ended_by_itself = (not self.stop_event.is_set() and not getattr(e, "stay", False)
@@ -927,7 +928,9 @@ class Run(threading.Thread):
         try:
             medals.put_back(bot)
         except Stopped as e:
-            if getattr(e, "final", False) and not (getattr(e, "asked", False) or getattr(e, "stay", False)):
+            if getattr(e, "stuck_in_zone", False):
+                self._stuck_after(e)
+            elif getattr(e, "final", False) and not (getattr(e, "asked", False) or getattr(e, "stay", False)):
                 raise
             self.log(_("the usual medals weren't put back: {err}", err=e))
         except Exception as e:
@@ -950,7 +953,9 @@ class Run(threading.Thread):
         try:
             talents.put_back(bot)
         except Stopped as e:
-            if getattr(e, "final", False) and not (getattr(e, "asked", False) or getattr(e, "stay", False)):
+            if getattr(e, "stuck_in_zone", False):
+                self._stuck_after(e)
+            elif getattr(e, "final", False) and not (getattr(e, "asked", False) or getattr(e, "stay", False)):
                 raise
             self.log(_("the usual talents weren't put back: {err}", err=e))
         except Respawned:
@@ -1016,6 +1021,10 @@ class Run(threading.Thread):
                                skip=self.after_done, progress=self._after_step_over)
         except (GameLost, GameBroken, WrongCharacter, AgentError) as e:
             self._lost_in_after(e)
+        except Stopped as e:
+            if not getattr(e, "stuck_in_zone", False):
+                raise
+            self._stuck_after(e)
         else:
             if self.stop_event.is_set():
                 # Stop pressed on the list (or Uncle Farmer closing on it, carried on there): the run
@@ -1029,6 +1038,12 @@ class Run(threading.Thread):
         """An After farming step is over: kept with the run's place, for a cut that comes later."""
         self.after_done.append(job)
         self.save_place()
+
+    def _stuck_after(self, e: Stopped) -> None:
+        """The character couldn't get out of a danger zone once farming was over: it is the player's
+        now - nothing closed or shut down, and a character chain stops with the reason."""
+        self.ended_by_itself = False
+        self.why, self.end_kind = str(e), "stuck"
 
     def _lost_in_after(self, e: Exception) -> None:
         """The game went (or another character came in) during the After farming list: a run that did

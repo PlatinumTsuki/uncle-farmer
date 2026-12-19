@@ -113,9 +113,10 @@ class WalkingMixin(Parts):
 
     def _walk_broken(self, me: dict[str, Any], moves: int) -> str | None:
         """Why a walk round breaks the walk off: "moved" (the player moved us while paused since
-        the walk began: plan again from here), "attacked" (_broken_off), or None."""
-        if getattr(self, "pause_moves", 0) != moves:
-            return "moved"
+        the walk began, or we were pulled into a danger zone: plan again from here), "attacked"
+        (_broken_off), or None."""
+        if getattr(self, "pause_moves", 0) != moves or hazards.pulled_in(as_bot(self), me):
+            return "moved"      # (planned again from here; walk_to leaves a danger zone first)
         return "attacked" if self._broken_off(me) else None
 
     def _broken_off(self, me: dict[str, Any]) -> bool:

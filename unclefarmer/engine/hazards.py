@@ -11,6 +11,9 @@ walk to a player standing in one.
 A big hit no monster cast, close to a zone whose edge isn't known to the cell (one the table grows
 by a margin), moves us further off too - a precaution: no hearthstone, never the end of a run.
 
+A character that couldn't be walked out is the player's: the run ends, says so, and never walks it
+again.
+
 A zone the map model could not close (it would cut the map apart) is only said, never walked out of.
 
 Every function answers a neutral value on a bot without the state (small stand-ins in tests), and
@@ -28,7 +31,8 @@ import numpy as np
 
 from .. import atlas, atlaslib, dangerzones
 from ..i18n import _
-from .botparts.base import NoWay, Stopped, snap_map
+from ..link import AgentError
+from .botparts.base import NoWay, Respawned, Stopped, snap_map
 
 if TYPE_CHECKING:
     from .bot import Bot
@@ -55,15 +59,18 @@ class ZoneState:
         self.told: set[tuple[int, str]] = set()   # "the bot stays out of it", once a run and zone
         self.told_out = False
         self.said_leaving = -math.inf
+        self.said_moving_off = -math.inf          # the precaution's own line, throttled on its own
         self.gave_up_until = -math.inf            # couldn't get out: not tried again for a while
+        self.handed_over = False                  # the run ended for it: the player's, never walked again
         self.hp: float | None = None              # the last reading, for the surprise hits
         self.drops: list[tuple[float, float]] = []   # (when, share of max HP) of the last falls
         self.alarm = -math.inf                    # when a big hit nobody cast was last seen
         self.told_stopped = False
-        self.beside: str | None = None            # following: the zone we said they stand in
+        self.beside: str | None = None            # following: the zone the followed player stands in
+        self.beside_said: dict[str, float] = {}   # ... and when each was last said aloud
 
     def reset(self) -> None:
-        """After a death: nothing read before holds."""
+        """After a death: nothing read before holds (a hand-over stands: the run has ended)."""
         self.hp, self.drops, self.alarm = None, [], -math.inf
         self.gave_up_until, self.told_stopped = -math.inf, False
 
@@ -158,6 +165,7 @@ def _reason(bot: Bot, st: ZoneState, m: atlaslib.MapModel, mid: int, me: dict[st
     kind = m.in_zone(float(me["x"]), float(me["y"]))
     if kind:
         return kind, _margin(mid) + 1
+    st.gave_up_until = -math.inf           # out of every zone: a way out that failed is forgotten
     if bot.clock.time() - st.alarm <= ALARM_FOR and _margin(mid) and _distance(m, *_cell(me)) <= NEAR:
         return dangerzones.for_map(mid)[0].kind, CLEAR
     return None
@@ -171,29 +179,43 @@ def _standing_in(bot: Bot, st: ZoneState, snap: dict[str, Any]) -> bool:
 
 def must_leave(bot: Bot, snap: dict[str, Any]) -> bool:
     """We stand where we must leave (nothing moves here: a fight or a patrol walk ends for it). Not
-    for a while after a way out failed: then we fight and drink where we are."""
+    for a while after a way out failed, nor once the character is the player's: then we fight and
+    drink where we are."""
     st = _state(bot)
-    if st is None or st.leaving or bot.clock.time() < st.gave_up_until:
+    if st is None or st.leaving or st.handed_over or not _standing_in(bot, st, snap):
         return False
-    return _standing_in(bot, st, snap)
+    return bot.clock.time() >= st.gave_up_until
 
 
 def stuck(bot: Bot, snap: dict[str, Any]) -> bool:
-    """We stand in a zone a way out failed from a moment ago."""
+    """We stand in a zone a way out failed from: the player's, or tried again in a moment."""
     st = _state(bot)
-    if st is None or st.leaving or bot.clock.time() >= st.gave_up_until:
+    if st is None or st.leaving or not _standing_in(bot, st, snap):
         return False
-    return _standing_in(bot, st, snap)
+    return st.handed_over or bot.clock.time() < st.gave_up_until
 
 
 def inside(bot: Bot) -> bool:
     """We stand where we must leave (one position read; nothing moves)."""
     st = _state(bot)
-    if st is None or st.leaving or bot.clock.time() < st.gave_up_until:
+    if st is None or st.leaving or st.handed_over:
         return False
     mid = bot.map_id()
     m = _model(mid)
-    return m is not None and _reason(bot, st, m, mid, bot.me()) is not None
+    if m is None or _reason(bot, st, m, mid, bot.me()) is None:
+        return False
+    return bot.clock.time() >= st.gave_up_until
+
+
+def pulled_in(bot: Bot, me: dict[str, Any]) -> bool:
+    """A walk under way found itself in a zone (a monster's pull, an Escape fired while shooting):
+    it breaks off, and walk_to walks out of the zone before it goes on."""
+    st = _state(bot)
+    if st is None or st.leaving or st.handed_over or bot.clock.time() < st.gave_up_until:
+        return False
+    target = getattr(bot, "walk_target", None)
+    m = _model(target[0] if target else bot.map_id())
+    return m is not None and me.get("hp", 1) > 0 and m.in_zone(float(me["x"]), float(me["y"])) is not None
 
 
 def leave(bot: Bot, say_failure: bool = True) -> bool:
@@ -211,14 +233,17 @@ def leave(bot: Bot, say_failure: bool = True) -> bool:
     found = _reason(bot, st, m, mid, me)
     if found is None:
         return True
-    if bot.clock.time() < st.gave_up_until:
-        return False
+    in_it = m.in_zone(float(me["x"]), float(me["y"])) is not None
+    if st.handed_over or bot.clock.time() < st.gave_up_until:
+        return not in_it
     kind, clear = found
     name = _name(mid, kind)
-    in_it = m.in_zone(float(me["x"]), float(me["y"])) is not None
-    speak = bot.clock.time() - st.said_leaving >= SAY_AGAIN
-    if speak:
-        st.said_leaving = bot.clock.time()
+    now = bot.clock.time()
+    speak = now - (st.said_leaving if in_it else st.said_moving_off) >= SAY_AGAIN
+    if speak and in_it:
+        st.said_leaving = now
+    elif speak:
+        st.said_moving_off = now
     if in_it:
         bot.log(_("in {zone} - leaving it", zone=name), speak=speak)
     else:
@@ -295,7 +320,22 @@ def require_out(bot: Bot) -> None:
     stop.stay = True              # nothing more moves: no end place, no After list, nothing closed
     stop.stuck_in_zone = True     # (a way there that fails is not tried elsewhere)
     stop.chain_end = "stuck"      # (a character chain stops and says why)
+    st = _state(bot)
+    if st is not None and not st.handed_over:
+        st.handed_over = True     # said at once; the run never walks the character again
+        bot.log(str(stop), speak=True)
     raise stop
+
+
+def require_out_at_start(bot: Bot) -> None:
+    """A run that starts inside a zone walks out of it first; a death on the way (we are elsewhere
+    then) is looked at again."""
+    for _try in range(3):
+        try:
+            require_out(bot)
+            return
+        except Respawned:
+            reset(bot)
 
 
 def guard(bot: Bot, snap: dict[str, Any]) -> bool:
@@ -310,11 +350,14 @@ def guard(bot: Bot, snap: dict[str, Any]) -> bool:
 
 @contextlib.contextmanager
 def around_farm(bot: Bot) -> Generator[None]:
-    """Around a farm loop: a farm that ends inside a zone walks out of it; a player's Stop moves
-    nothing, only says where we stand."""
+    """Around a farm loop: a farm that ends inside a zone walks out of it, or leaves the character
+    to the player; a player's Stop moves nothing, only says where we stand."""
     try:
         yield
-        leave(bot)
+        try:
+            require_out(bot)
+        except Respawned:
+            reset(bot)            # died on the way out: the farm is over all the same
     except Stopped:
         stopped(bot)
         raise
@@ -325,7 +368,10 @@ def stopped(bot: Bot) -> None:
     st = _state(bot)
     if st is None or st.told_stopped or not bot.stop_event.is_set():
         return
-    where = bot._where()      # pyright: ignore[reportPrivateUsage]  (one read, no waiting)
+    try:
+        where = bot._where()      # pyright: ignore[reportPrivateUsage]  (one read, no waiting)
+    except (AgentError, OSError, ValueError):
+        return                    # the game can't be read: nothing more to say
     if where is None:
         return
     mid, x, y = where
@@ -438,6 +484,51 @@ def monsters_inside(bot: Bot, snap: dict[str, Any], monsters: Iterable[dict[str,
                 and m.in_zone(x, y) is not None):
             out.append(e["id"])
     return frozenset(out)
+
+
+def seen_over(m: atlaslib.MapModel) -> Any:
+    """The cells the model closes for a zone that a shot passes over all the same: the swamp and the
+    bonfire were open ground before the zones (lava blocked shots already). None on other maps."""
+    zones = dangerzones.for_map(getattr(m, "id", 0))
+    if not any(z.margin for z in zones) or not getattr(m, "has_zones", False):
+        return None
+    return m.hazard
+
+
+def stand_still_to_hit(bot: Bot, snap: dict[str, Any], mob: dict[str, Any], in_reach: bool) -> bool:
+    """A follow attack presses its attacks on their stationary keys (no walk to the monster's tile):
+    on a map with zones, whenever the monster is within reach, or when a zone lies on the way."""
+    if _state(bot) is None:
+        return False
+    return _model(snap_map(snap)) is not None and (in_reach or blocks_walk(bot, snap, mob))
+
+
+def lands_by_zone(bot: Bot, at: dict[str, Any]) -> bool:
+    """A leap or charge at it could put us in a zone: a cell round it is closed for one."""
+    if _state(bot) is None:
+        return False
+    m = _model(bot.map_id())
+    if m is None:
+        return False
+    x, y = _cell(at)
+    return any(_hazard(m, x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1))
+
+
+def jumps_into_zone(bot: Bot, me: dict[str, Any], target: dict[str, Any], length: float) -> bool:
+    """A jump straight back from the target (the Hunter's Escape, length tiles) would take us over or
+    into a zone."""
+    if _state(bot) is None:
+        return False
+    m = _model(bot.map_id())
+    if m is None:
+        return False
+    x, y = float(me["x"]), float(me["y"])
+    dx, dy = x - float(target["x"]), y - float(target["y"])
+    d = math.hypot(dx, dy)
+    if d < 0.1:
+        return True           # which way it would go isn't known
+    return any(_hazard(m, int(x + dx / d * k / 2 + 0.5), int(y + dy / d * k / 2 + 0.5))
+               for k in range(1, int(length * 2) + 1))
 
 
 def blocks_walk(bot: Bot, snap: dict[str, Any], to: dict[str, Any]) -> bool:

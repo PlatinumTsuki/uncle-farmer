@@ -431,7 +431,7 @@ class HealthMixin(Parts):
         if following:
             order = self._follower_order(following, where, order)
         if zone:
-            before, order = order, self._out_of_zone_order(order, bool(following))
+            before, order = order, self._out_of_zone_order(order)
             # (said aloud when it changes what the player chose)
             self.log(_("died in {zone}: not coming back on the spot", zone=zone), speak=order[:1] != before[:1])
         for k in order:
@@ -474,13 +474,10 @@ class HealthMixin(Parts):
         return order
 
     @staticmethod
-    def _out_of_zone_order(order: list[str], following: bool) -> list[str]:
-        """Dead in a danger zone: coming back on the spot would stand us in it again. With the crystals
-        ticked, the city before them; a follower keeps its team's order, without the spot."""
-        order = [k for k in order if k != "crystal_spot"]
-        if following or "crystal_map" not in order:
-            return order
-        return ["city"] + [k for k in order if k != "city"]
+    def _out_of_zone_order(order: list[str]) -> list[str]:
+        """Dead in a danger zone: everything as the player chose, except coming back on the spot, which
+        would stand us in it again (the map's start and the city are in no zone)."""
+        return [k for k in order if k != "crystal_spot"]
 
     def _follower_order(self, leader: str, where: str, order: list[str]) -> list[str]:
         """A follower's order: the leader's rule sent earlier, else their answer to our question,
@@ -960,7 +957,7 @@ class HealthMixin(Parts):
             self.sleep(0.5)
             me = self.look_after()
             now = combat.hp_pct(me)
-            if now >= until or self.attackers():
+            if now >= until or self.attackers() or hazards.inside(as_bot(self)):
                 break
             best = max(best, now)
             # HP doesn't come back by standing still: only potions, heals and - for a class that

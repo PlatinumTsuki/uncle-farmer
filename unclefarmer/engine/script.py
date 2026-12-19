@@ -1445,8 +1445,8 @@ class Runner:
         except (GameLost, WrongCharacter):
             raise                 # no on_stop: the game is gone, or another character is in it
         except Stopped as e:
-            if self.bot.stop_event.is_set():
-                raise
+            if self.bot.stop_event.is_set() or getattr(e, "stuck_in_zone", False):
+                raise                 # (stuck in a danger zone: no on_stop walks the character about)
             self.bot.log(_("STOPPED: {why}", why=e))
             self.finish()
             raise
