@@ -6478,11 +6478,6 @@ msgstr ""
 "Ajustes y perfiles de personaje de Uncle Farmer (*.unclefarmer-profile.json;*.json)|*.unclefarmer-profile.json;*.json|"
 
 msgid ""
-"Uncle Farmer could not restart by itself after an update: {why}\n"
-"The details are in {log}."
-msgstr ""
-
-msgid ""
 "Uncle Farmer couldn't start: {error}\n"
 "\n"
 "The details are in {log}"
@@ -6556,6 +6551,11 @@ msgid ""
 "Uncle Farmer's keyboard shortcuts. One line an action: action = keys = where."
 msgstr ""
 "Atajos de teclado de Uncle Farmer. Una línea por acción: acción = teclas = dónde."
+
+msgid ""
+"Uncle Farmer's update helper reported a problem: {why}\n"
+"The details are in {log}."
+msgstr ""
 
 msgid "Unit price"
 msgstr ""
