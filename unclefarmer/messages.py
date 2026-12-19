@@ -32,7 +32,7 @@ from typing import TYPE_CHECKING, Any, Protocol, TypeVar, TypeVarTuple
 
 from . import applog, jsonio, nearby, paths, settings, stats, trust
 from .clock import CLOCK, Clock
-from .engine import follow, hazards, logout, poisonmap, team
+from .engine import follow, hazards, logout, poisonmap, team, zonewalk
 from .engine.bot import Bot, Stopped
 from .engine.botparts.parts import Where
 from .errors import carry_on
@@ -706,10 +706,18 @@ class Messenger(threading.Thread):
         if place:
             def tell(text: str):
                 self.send(to, name, text, first=True)
-            text = "go %d at %d,%d" % (place[0], place[1], place[2])
+            spot: tuple[float, float] = (place[1], place[2])
+            zone = zonewalk.zone_at(place[0], spot)        # (the farm began inside a danger zone)
+            if zone is not None:                           # a message never walks in: nothing would watch
+                spot = zonewalk.beside(place[0], spot) or spot
+            text = "go %d at %d,%d" % (place[0], spot[0], spot[1])
             busy = self.host.call(self.host.errand_for, self.pid, text, _("going back to where farming started"),
                                   tell)
-            return busy or _("Going back to where farming started.")
+            if busy:
+                return busy
+            if zone is not None:
+                return _("Going back to where farming started, to the edge of {zone}.", zone=zone.name)
+            return _("Going back to where farming started.")
 
         def job(b: Bot):
             ok = b.go_home(tries=2)

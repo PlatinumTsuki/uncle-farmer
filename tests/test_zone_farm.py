@@ -1643,6 +1643,42 @@ def test_the_results_count_a_visit_found_over_on_another_map(due: str, counted: 
     assert _counted(b.tally) == counted and b.tally.result()["zone_minutes"] == 0.0     # (when isn't known)
 
 
+def test_a_talent_visit_is_counted_once_we_stand_in_the_swamp() -> None:
+    """With the talent the swamp opens wherever we are on the map: no visit is counted for a farm that
+    never goes in."""
+    b = Visitor(SWAMP, 80, 212)                                                  # outside, on open ground
+    b.tally = stats.Tally("Hero", "farm", clock=b.clock)
+    zonefarm._go_in(as_bot(b), b.zone, dangerzones.for_map(SWAMP)[0], "talent", None)
+    assert b.zone.state == hazards.IN and _counted(b.tally) == (0, 0, 0)
+    b.pos = (28.0, 212.0)
+    zonefarm.watch(as_bot(b), b.me())
+    assert _counted(b.tally) == (1, 0, 0)
+
+
+@pytest.mark.parametrize("gone", [False, True])
+def test_a_talent_turned_on_takes_over_a_beast_visit(gone: bool) -> None:
+    """On a beast in the swamp, then Poison Immunity turned on: the talent protects from here on - no
+    leave for the power or the beast, and the beast we put on comes off once outside."""
+    b = Visitor(SWAMP, 28, 212)
+    st = b.zone
+    st.state, st.how, st.mid, st.kind, st.name = hazards.IN, "beast", SWAMP, dangerzones.POISON, "Poison Swamp"
+    st.beast, st.mounted, st.read_at, st.read_done = (501, "Shadow Wolf"), True, -math.inf, b.clock.time()
+    if gone:
+        st.entered_at = st.alarm = b.clock.time()                                # a big hit, the beast gone
+    else:
+        st.due, st.due_at = "power", b.clock.time()
+    zonefarm.watch(as_bot(b), b.me())
+    assert st.how == "talent" and not st.due and st.take_off and not st.mounted
+    assert not [line for line in b.lines if "leaving" in line]
+
+
+def test_a_talent_turned_on_ends_the_wait_for_power_away_from_the_map() -> None:
+    b = Visitor(SWAMP, 28, 212)
+    b.mid = LAVA                                                                 # a boss walk-off's wait
+    b.zone.state = hazards.RECHARGE
+    assert not zonefarm.tick(as_bot(b), b.snap()) and b.zone.state == hazards.OUT
+
+
 def test_the_results_count_a_death_as_no_leave_for_low_power() -> None:
     """Dead on the way out for low power: the leave is the death's."""
     b = Visitor(LAVA, 30, 150)

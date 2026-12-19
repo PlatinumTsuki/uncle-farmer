@@ -410,14 +410,16 @@ class RunsMixin(FrameParts):
         return _("Starting {what}.", what=item[1])
 
     def run_errand(self, text: str, title: str, walk: bool = False, pid: int | None = None,
-                   expect: str | None = None) -> bool:
+                   expect: str | None = None, into_zones: bool = False) -> bool:
         """A one-off job, run like a script: a tool from the Tools menu, the Market window's own
         game (pid), or the walking assistant (walk). pid is the selected game unless given.
         Nothing starts at the login screen: the job would log in whichever character the Games
         list last named there (or stop at once), so a character must be logged in first.
         expect: the character the tool's window was opened for - the job starts only while that one
         is logged in on the game (a game closed meanwhile, or Switch account, and Clean the bag
-        would have thrown away another character's list, unseen). True when the job started."""
+        would have thrown away another character's list, unseen). into_zones: the Walk to window's walk,
+        which may end inside a danger zone (never a script's or a message's: nothing would watch the
+        character once they go on). True when the job started."""
         if pid is None:
             pid = self.selected_pid()
         if pid is None:
@@ -438,6 +440,7 @@ class RunsMixin(FrameParts):
                        name=settings.profile_display(expect)))
             return False
         run = Run(text, title, pid, self.on_log, self.on_done, walk=walk, clock=self.clock)
+        run.walk_into_zones = into_zones
         run.locate = self.locate
         run.last_seen = self.last_seen
         run.kind = "errand"

@@ -130,16 +130,32 @@ def test_a_farm_over_inside_is_a_leave(clock: Clock) -> None:
     assert zones(t) == (1, 1.5, 0, 1)
 
 
+@pytest.mark.parametrize("stop", [False, True])
+def test_a_farm_over_after_a_flight_to_town_counts_no_time_there(clock: Clock, stop: bool) -> None:
+    """The hearthstone and a heal in town with no trip noted (a flight from a fight), then the run
+    ends there: none of it is time inside or farming time, and the visit is left even on a Stop."""
+    t, b = farming(clock)
+    stats.zone_entered(as_parts(b), SWAMP)
+    clock.advance(60)
+    b.look()
+    b.mid = TOWN
+    clock.advance(300)
+    if stop:
+        b.stop_event.set()
+    stats.zone_farm_over(as_parts(b))
+    assert zones(t) == (1, 1.0, 0, 1)
+    assert t.result()["farm_minutes"] == 1.0
+
+
 def test_a_trip_is_no_time_inside(clock: Clock) -> None:
     """A trip sets out with the visit still open (a talent visit of a poisoned map): none of the trip
-    is time inside, until we read the zone's map again."""
+    is time inside, until we read the zone's map again (nothing read on the way: a death's way back)."""
     t, b = farming(clock)
     stats.zone_entered(as_parts(b), SWAMP)
     clock.advance(60)
     t.leave_map(SWAMP)
     b.mid = TOWN
     clock.advance(300)
-    b.look()
     b.mid = SWAMP
     clock.advance(10)
     b.look()                                      # back: counted again from here
@@ -215,13 +231,14 @@ def _visits(clock: Clock, entries: int, low: int, minutes: float) -> dict[str, A
 
 @pytest.mark.parametrize("entries,low,words", [
     (1, 1, "1 entry, {time} inside, left once for low fusion power"),
-    (1, 0, "1 entry, {time} inside, left 0 times for low fusion power"),
+    (1, 0, "1 entry, {time} inside"),                   # (nothing about power: the talent uses none)
     (3, 2, "3 entries, {time} inside, left 2 times for low fusion power"),
 ])
 def test_the_report_and_the_spoken_line_say_the_zones(clock: Clock, entries: int, low: int, words: str) -> None:
     r = _visits(clock, entries, low, 6)
     assert "Danger zones: " + words.format(time="00:06") in stats.report(r, "Wolves").splitlines()
     assert "zones: " + words.format(time="6 min") in stats.short(r)
+    assert ("low fusion power" in stats.short(r)) is bool(low)
 
 
 def test_without_a_visit_nothing_is_said(clock: Clock) -> None:

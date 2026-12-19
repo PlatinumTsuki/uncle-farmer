@@ -320,21 +320,33 @@ def farming_inside(bot: object) -> bool:
     return st is not None and st.state in (IN, LEAVING)
 
 
+def _visit(st: ZoneState) -> tuple[str, float, str, int | None]:
+    """(state, since when, why to leave, map) of the visit under way: a zone's, else a poisoned map's."""
+    if st.state in (IN, LEAVING):
+        return st.state, st.entered_at, st.due, st.mid
+    v = st.poison
+    return v.state, v.entered_at, v.due, v.farm
+
+
 def leave_due(bot: object) -> bool:
-    """Inside a zone with a reason to leave it (a walk out waiting for a fight's end included)."""
+    """Inside a zone, or farming a poisoned map, with a reason to leave it (a walk out waiting for a
+    fight's end included)."""
     st = _state(bot)
-    return st is not None and st.state in (IN, LEAVING) and bool(st.due)
+    if st is None:
+        return False
+    state, _since, due, _mid = _visit(st)
+    return state in (IN, LEAVING) and bool(due)
 
 
 @contextlib.contextmanager
 def errand(bot: object) -> Generator[None]:
-    """A side errand (opening a chest) begun while we farm a zone: errand_over tells when that visit
-    has to end, and the errand stops for the guard to walk us out. Nothing to watch outside one."""
+    """A side errand (opening a chest) begun while we farm a zone or a poisoned map: errand_over tells
+    when that visit has to end, and the errand stops for the walk out. Nothing to watch outside one."""
     st = _state(bot)
-    if st is None or st.state != IN or st.errand is not None:
+    if st is None or _visit(st)[0] != IN or st.errand is not None:
         yield
         return
-    st.errand = st.entered_at
+    st.errand = _visit(st)[1]
     try:
         yield
     finally:
@@ -348,8 +360,8 @@ def errand_over(bot: object) -> bool:
     st = _state(bot)
     if st is None or st.errand is None or getattr(bot, "doing_request", False):
         return False
-    return (bool(st.due) or st.state != IN or st.entered_at != st.errand
-            or bot.map_id() != st.mid)      # type: ignore[attr-defined]
+    state, since, due, mid = _visit(st)
+    return bool(due) or state != IN or since != st.errand or bot.map_id() != mid      # type: ignore[attr-defined]
 
 
 def open_kinds(bot: object, mid: int | None = None) -> frozenset[str]:
@@ -827,23 +839,47 @@ def beast_left(bot: Bot, st: ZoneState) -> tuple[str, str, int] | None:
 
 
 def paused(bot: Bot) -> None:
-    """Paused in a zone on a fusion beast that costs power: how long it lasts."""
+    """Paused in a zone on a fusion beast that costs power: how long it lasts. A Walk to still short of
+    its zone says it is on the way, not that it stands in it."""
     st = _state(bot)
     got = beast_left(bot, st) if st is not None else None
-    if got:
+    if st is None or got is None:
+        return
+    if st.walking and _short_of(bot, st):
+        bot.log(_on_the_way(got[0], got[2]), speak=True)
+    else:
         bot.log(_("paused in {map}: the fusion beast comes off in about {n} minutes", map=got[0], n=got[2]),
                 speak=True)
 
 
 def pm_note(bot: object) -> str:
-    """For a player's pause, stop or come while we farm a zone on a fusion beast: how long it lasts, from
-    what was read last (no reading here: the messages have their own thread)."""
+    """For a player's pause, stop or come while we farm a zone on a fusion beast (or Walk to goes into
+    one): how long it lasts, from what was read last (no reading here: the messages have their own
+    thread)."""
     st = _state(bot)
     if (st is None or st.state not in (IN, LEAVING) or st.how != "beast" or st.power is None
             or st.due in ("beast", "talent")                 # (nothing protects us: no minutes to give)
             or getattr(bot, "_snap_map_id", None) != st.mid):
         return ""
+    if st.walking:                               # (its visit ends as it arrives: not known to be there yet)
+        return _on_the_way(st.name, int(st.power // 3))
     return _("in {map}: the fusion beast comes off in about {n} minutes", map=st.name, n=int(st.power // 3))
+
+
+def _on_the_way(zone: str, minutes: int) -> str:
+    return _("on the way into {zone}: the fusion beast comes off in about {n} minutes", zone=zone, n=minutes)
+
+
+def _short_of(bot: Bot, st: ZoneState) -> bool:
+    """The character is not in Walk to's zone (nor its margin) yet."""
+    try:
+        where = bot._where()      # pyright: ignore[reportPrivateUsage]  (one read, no waiting)
+    except (AgentError, OSError, ValueError):
+        return False
+    if where is None or st.mid is None:
+        return False
+    mid, x, y = where
+    return mid != st.mid or zone_distance(atlas.model(st.mid), cell_of({"x": x, "y": y})) > _margin(st.mid)
 
 
 def _riding(bot: Bot) -> str | None:

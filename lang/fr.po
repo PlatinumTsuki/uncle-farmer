@@ -2136,6 +2136,9 @@ msgstr "Dégâts reçus : {dmg} ({hits} coups, {misses} ratés)"
 msgid "Danger zones and Polson Wetland"
 msgstr "Zones dangereuses et Polson Wetland"
 
+msgid "Danger zones: {entries}, {time} inside"
+msgstr "Zones dangereuses : {entries}, {time} à l'intérieur"
+
 msgid "Danger zones: {entries}, {time} inside, {left}"
 msgstr "Zones dangereuses : {entries}, {time} à l'intérieur, {left}"
 
@@ -2496,9 +2499,9 @@ msgid "Falling"
 msgstr "Descendant"
 
 msgid ""
-"Farm inside poison, lava and fire &zones when protected (uses your fight fusion beast, a Swift is never used; for Poison Swamp the Poison Immunity talent is enough)"
+"Farm inside poison, lava and fire &zones when protected (farming uses your fight fusion beast, never a Swift; for Poison Swamp the Poison Immunity talent is enough; Walk to may then go into them too)"
 msgstr ""
-"Farmer dans les &zones de poison, de lave et de feu quand on est protégé (avec votre fusion beast de combat, jamais une Swift ; au Poison Swamp le talent Poison Immunity suffit)"
+"Farmer dans les &zones de poison, de lave et de feu quand on est protégé (le farm utilise votre fusion beast de combat, jamais une Swift ; au Poison Swamp le talent Poison Immunity suffit ; Aller à peut alors y entrer aussi)"
 
 msgid "Farming"
 msgstr "Farming"
@@ -2817,6 +2820,9 @@ msgstr ""
 
 msgid "Goes through the spots once."
 msgstr "Parcourt les lieux une fois."
+
+msgid "Going back to where farming started, to the edge of {zone}."
+msgstr "Retour au lieu où le farming a commencé, jusqu'au bord de {zone}."
 
 msgid "Going back to where farming started."
 msgstr "Retour au lieu où le farming a commencé."
@@ -9843,6 +9849,9 @@ msgstr "à pied : {beast} ne fait pas partie de nos fusion beasts"
 msgid "on the Forger's screen: {screen}"
 msgstr "à l'écran du Forger : {screen}"
 
+msgid "on the way into {zone}: the fusion beast comes off in about {n} minutes"
+msgstr "en route vers {zone} : la fusion beast tombera dans environ {n} minutes"
+
 msgid "on this map"
 msgstr "sur cette carte"
 
@@ -9866,6 +9875,9 @@ msgstr "une seule grotte : un personnage entre dans une grotte par jour"
 
 msgid "only in Uncle Farmer"
 msgstr "seulement dans Uncle Farmer"
+
+msgid "only the Walk to window walks into zones"
+msgstr "seule la fenêtre Aller à entre dans les zones"
 
 msgid "only {names}"
 msgstr "seulement {names}"
@@ -12520,6 +12532,9 @@ msgid "you joined the gang today: the game allows no donation until tomorrow"
 msgstr ""
 "vous avez rejoint le gang aujourd'hui : le jeu n'autorise aucun don avant demain"
 
+msgid "zones: {entries}, {time} inside"
+msgstr "zones : {entries}, {time} à l'intérieur"
+
 msgid "zones: {entries}, {time} inside, {left}"
 msgstr "zones : {entries}, {time} à l'intérieur, {left}"
 
@@ -13892,6 +13907,11 @@ msgstr "{zone} ({map}) est une zone dangereuse : le bot n'y entre pas"
 
 #~ msgid "Every character of the chain can farm again today."
 #~ msgstr "Chaque personnage de la chaîne peut de nouveau farmer aujourd'hui."
+
+#~ msgid ""
+#~ "Farm inside poison, lava and fire &zones when protected (uses your fight fusion beast, a Swift is never used; for Poison Swamp the Poison Immunity talent is enough)"
+#~ msgstr ""
+#~ "Farmer dans les &zones de poison, de lave et de feu quand on est protégé (avec votre fusion beast de combat, jamais une Swift ; au Poison Swamp le talent Poison Immunity suffit)"
 
 #~ msgid "Gangs, in &order (the bot goes to each in turn):"
 #~ msgstr "Gangs, dans l'&ordre (le bot va dans chacun tour à tour) :"

@@ -3,8 +3,9 @@
 With "Farm inside poison, lava and fire zones when protected" ticked and the character protected for
 that zone when the last stretch begins (its talent, or a fusion beast on - the Swift that Walk to
 rides included - with fusion power over the leave line), it walks to the cell itself, the zone open
-for this walk only. Otherwise as ever - to the open ground beside it - and it says why. No beast is
-put on because of the zone.
+for this walk only. Otherwise as ever - to the open ground beside it - and it says why.
+No beast is put on because of the zone. Only the Walk to window's walk goes in: a script's go and a
+message's errand stop at the edge, since they go on and nothing would watch the character inside.
 
 While the zone is open, the protection is read as while one is farmed (zonefarm.watch); lost, the
 guard walks us out (engine/hazards) and it goes on to the edge only. Nothing watches once Walk to has
@@ -139,6 +140,8 @@ def _guard(bot: Bot, zone: dangerzones.Zone) -> _Guard:
     """What protects us from zone right now. Nothing is put on."""
     if not zonefarm.enabled(bot):
         return _Guard(why=_("farming inside zones is off in the character's settings"))
+    if not getattr(bot, "walk_into_zones", False):     # (a script's go, a message's errand)
+        return _Guard(why=_("only the Walk to window walks into zones"))
     talent = zonefarm.talent_active(bot, zone) if zone.talent else False
     if talent:
         return _Guard("talent", zone.talent or "")

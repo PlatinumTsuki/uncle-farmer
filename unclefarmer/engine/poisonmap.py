@@ -465,7 +465,11 @@ def _arrived(bot: Bot, st: ZoneState) -> bool:
         return False
     active = _on(_rows(bot))
     if active is not None and active.get("kind") == "fierce":
-        why = "unread" if v.power is None else "power"
+        power = None if active.get("free") else _power(bot, st, 0.0)
+        if active.get("free") or (power is not None and power > _line_here(bot, st)):
+            why = "swap"                  # (it can't take over for another reason: not low power)
+        else:
+            why = "unread" if power is None else "power"
     else:
         why = "talent" if v.due == "talent" else "swap" if active is not None else "unprotected"
     v.due = ""

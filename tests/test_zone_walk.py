@@ -26,6 +26,7 @@ from unclefarmer.engine import beasts, hazards, zonefarm, zonewalk
 from unclefarmer.engine.bot import Bot
 from unclefarmer.engine.botparts.base import NoWay, Respawned, Stopped
 from unclefarmer.engine.botparts.travel import TravelMixin
+from unclefarmer.engine.runner import Run
 from unclefarmer.gui import walk
 from unclefarmer.link import AgentLink
 
@@ -60,6 +61,7 @@ def _game(sim_env: Callable[..., simgame.SimGame], mid: int, at: tuple[float, fl
     p.update(profile)
     bot = Bot(AgentLink(pid=os.getpid(), run_dir=paths.AGENT_RUN), p, log, threading.Event(), clock=game.clock)
     bot.agent_version, bot.agent_act, bot.agent_sheet = 99, True, True
+    bot.walk_into_zones = True                     # the Walk to window's walk
     return game, bot, said
 
 
@@ -123,7 +125,8 @@ def test_walk_to_goes_into_the_lava_on_its_swift(sim_env: Callable[..., simgame.
     end = _spoken(said, "in lava lake at 48,92 on Wind Spirit Guardian: it comes off in about ")
     assert len(end) == 1 and end[0].endswith(" minutes - leave before then, nothing watches once Walk to has ended")
     assert not _lines(said, "arrived on")
-    assert any(n.startswith("in lava lake: the fusion beast comes off in about ") for n in notes)
+    assert any(n.startswith("on the way into lava lake: the fusion beast comes off in about ") for n in notes)
+    assert not any(n.startswith("in lava lake") for n in notes)          # (not there yet while it walks)
     _closed_again(bot)
     assert not game.held_keys() and hazards.farming_inside(bot) is False
 
@@ -188,6 +191,28 @@ def test_unprotected_it_stops_at_the_edge_and_says_why(sim_env: Callable[..., si
     assert len(end) == 1 and re.fullmatch(why if case == "low" else re.escape(why), end[0][len(head):]), said
     assert not _lines(said, "arrived on") and not _lines(said, "walking into")
     _closed_again(bot)
+
+
+def test_only_the_walk_to_window_goes_into_a_zone(sim_env: Callable[..., simgame.SimGame]) -> None:
+    """A script's go and a message's errand go on: nothing would watch the character, so the edge."""
+    game, bot, said = _game(sim_env, LAVA, FROM_LAVA)
+    bot.walk_into_zones = False
+    inside = _inside_log(game)
+    bot.go(LAVA, IN_LAVA)
+    assert not any(inside) and game.world.truth["zone_hits"] == 0
+    assert _spoken(said, "stopped at the edge of lava lake on %s: only the Walk to window walks into zones"
+                   % _where(LAVA)), said
+    _closed_again(bot)
+
+
+def test_a_run_gets_the_walk_to_window_s_leave_to_walk_into_zones(
+        sim_env: Callable[..., simgame.SimGame]) -> None:
+    sim_env(map_id=LAVA, monsters=0)
+    link = AgentLink(pid=os.getpid(), run_dir=paths.AGENT_RUN)
+    run = Run("go 5242 at 48,92\n", "Walking", os.getpid(), returning(None), returning(None), walk=True)
+    assert not run._make_bot(link, dict(settings.PROFILE_DEFAULTS), 99, None, None, {}).walk_into_zones
+    run.walk_into_zones = True
+    assert run._make_bot(link, dict(settings.PROFILE_DEFAULTS), 99, None, None, {}).walk_into_zones
 
 
 @pytest.mark.parametrize("hazard_farm", [False, True])
@@ -392,6 +417,7 @@ class Walker:
         self.clock, self.stop_event = Clock(1000.0), threading.Event()
         self.agent_sheet, self.in_fight, self.resumed_at = True, False, 0.0
         self.walks, self.open_at_walk = list(walks), list[bool]()
+        self.walk_into_zones = True
         self.pos, self.hp = (48.0, 92.0), 1000
         self.lines: Said = []
 
@@ -467,6 +493,21 @@ def test_a_walk_off_the_map_closes_the_zone_and_looks_again() -> None:
         assert way is not None and b.stretch() == "map" and way.line == ""
         assert b.zone.state == hazards.OUT and b.stretch() == "arrived"
     assert b.open_at_walk == [True, True]
+
+
+def test_a_pause_short_of_the_zone_says_the_way_not_the_place() -> None:
+    def pause(b: Walker) -> str:
+        b.pos = (40.0, 83.0)                        # on the ground, well short of the lava
+        hazards.paused(as_bot(b))
+        b.pos = (48.0, 92.0)
+        hazards.paused(as_bot(b))
+        return "arrived"
+    b = Walker(pause)
+    with zonewalk.aim(as_bot(b), LAVA, IN_LAVA):
+        b.stretch()
+    said = [line for line, speak in b.lines if speak and "the fusion beast comes off" in line]
+    assert said == ["on the way into lava lake: the fusion beast comes off in about 26 minutes",
+                    "paused in lava lake: the fusion beast comes off in about 26 minutes"]
 
 
 def test_low_hp_does_not_end_a_walk_to_nor_is_it_left_open() -> None:

@@ -139,6 +139,51 @@ def test_the_window_s_game_closed_meanwhile_starts_nothing_on_the_selected_one()
     assert FakeRun.made == []
 
 
+@pytest.mark.parametrize("kw,into", [({}, False), ({"walk": True, "into_zones": True}, True)])
+def test_only_the_walk_to_window_s_run_may_walk_into_zones(kw: dict[str, Any], into: bool) -> None:
+    f = Frame(1, {1: LOGGED_IN}, {1: HERO})
+    errand(f, "go 5242 at 48,92\n", **kw)
+    [run] = FakeRun.made
+    assert run.walk_into_zones is into          # type: ignore[attr-defined]
+
+
+def test_the_walk_to_window_asks_for_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    from unclefarmer.gui import walk
+
+    class Dialog:
+        script, title = "go 5242 at 48,92\n", "Walking to the lava"
+
+        def __init__(self, *_args: Any) -> None: ...
+
+        def __enter__(self) -> "Dialog":
+            return self
+
+        def __exit__(self, *_args: Any) -> None: ...
+
+        def ShowModal(self) -> int:
+            return wx.ID_OK
+
+    monkeypatch.setattr(walk, "WalkDialog", Dialog)
+    monkeypatch.setattr(editing, "active_profile", returning(HERO))
+    monkeypatch.setattr(editing.settings, "load_profile", returning(dict[str, Any]()))
+    sent: list[dict[str, Any]] = []
+
+    class Win:
+        runs: dict[int, Any] = {}
+        snapshot = None
+
+        def selected_pid(self) -> int:
+            return 3
+
+        def say(self, text: str) -> None: ...
+
+        def run_errand(self, text: str, title: str, **kw: Any) -> None:
+            sent.append(kw)
+
+    editing.EditingMixin.walk(Win())  # type: ignore[arg-type]
+    assert sent == [{"walk": True, "pid": 3, "expect": HERO, "into_zones": True}]
+
+
 def test_clean_the_bag_sends_its_job_for_the_character_whose_list_was_shown(monkeypatch: pytest.MonkeyPatch) -> None:
     from unclefarmer.engine import town
     monkeypatch.setattr(editing, "ask", returning(True))

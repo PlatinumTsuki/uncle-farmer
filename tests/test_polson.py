@@ -1990,6 +1990,31 @@ def test_a_trip_short_of_power_is_a_leave_for_low_power(power: float, counted: t
     assert _counted(b.tally) == counted
 
 
+def test_a_talent_lost_with_a_beast_that_cannot_take_over_is_no_leave_for_low_power() -> None:
+    """The talent off with a Fierce beast on that expires too soon to take over, the power full."""
+    b = Fake(POLSON, *DEEP, [], power=80.0)
+    b.rows = [_on_beast(expires_at=int((b.clock.time() + 30) * 1000))]
+    b.stone = False
+    b.tally = stats.Tally("Hero", "farm", clock=b.clock)
+    v = b.zone.poison
+    v.farm, v.how, v.state, v.power = POLSON, "talent", hazards.IN, 80.0
+    stats.zone_entered(as_bot(b), POLSON)
+    poisonmap.farm_round(as_bot(b), POLSON)
+    assert _counted(b.tally) == (1, 0, 1)
+
+
+def test_the_farm_s_end_while_a_leave_for_power_is_due_is_one_for_power() -> None:
+    b = Fake(POLSON, *DEEP, [_on_beast()], power=9.0)
+    b.stone = False
+    b.tally = stats.Tally("Hero", "farm", clock=b.clock)
+    v = b.zone.poison
+    v.farm, v.how, v.state, v.beast = POLSON, "beast", hazards.IN, (501, "Shadow Wolf")
+    v.power, v.due = 9.0, "power"
+    stats.zone_entered(as_bot(b), POLSON)
+    poisonmap.require_out(as_bot(b), "end")
+    assert _counted(b.tally) == (1, 1, 0)
+
+
 @pytest.mark.parametrize("talent", [True, False])
 def test_off_the_map_with_the_talent_or_without_the_visit_is_over(talent: bool) -> None:
     b = Fake(WILDS, 100, 100, talent=talent)                  # far from the door: the trip is the farm's

@@ -2029,7 +2029,9 @@ You can also specify a particular cell on the selected map if you want to reach 
 
 **A cell inside a danger zone.** With **Farm inside poison, lava and fire zones when protected** ticked
 (Advanced, **Fighting** tab, **Danger zones and Polson Wetland**), **Walk to** can go to a cell inside a
-[danger zone](#danger-zones). It does so when you are protected as it starts the last stretch: Poison
+[danger zone](#danger-zones). Only the **Walk to** window goes in: a script's `go` and a private message's
+`home` stop at the zone's edge, since nothing would watch the character once they go on. It does so when you
+are protected as it starts the last stretch: Poison
 Immunity in the Poison Swamp, or any fusion beast that is on (the Swift beast it rides counts) and isn't
 about to expire, with more fusion power than the leave line. A beast that costs no fusion power needs no
 power. No beast is put on because of the zone. The zone is open for that walk only. If the protection goes
@@ -2204,7 +2206,8 @@ long way out, or finishing a fight first, may use up what is left.
 
 With the talent, the bot goes in once HP is at 95 % and nothing has taken any for 20 seconds, and farms
 the swamp like any other ground (it says so once you stand in it); if the talent is turned off meanwhile,
-it walks out.
+it walks out. Turn the talent on while it farms the swamp on a beast and it goes on with the talent: the
+fusion power no longer matters.
 
 With a beast it goes by visits. When a monster is in the zone, the bot waits until the fusion power is back to
 the go back line, the beast off meanwhile (taken off after 15 seconds even while monsters strike). Then it
@@ -2374,7 +2377,7 @@ Results are saved separately for each character. You can review:
 - **Skills used:** Every skill your character cast, how many times, how much damage it did and its share of all your skills' damage, its critical hits and misses, and how much it healed. The skills that did the most damage come first.
 - **Healing:** At the end, for classes that heal (such as Priests and Sorcerers): how much your own healing skills healed your character, your pet, and anyone else. Potions are not counted here.
 
-- **Danger zones:** when the character farmed inside a danger zone or Polson Wetland: how many visits, the time inside and how many ended for low fusion power.
+- **Danger zones:** when the character farmed inside a danger zone or Polson Wetland: how many visits, the time inside and, when some did, how many ended for low fusion power.
 
 Skills and healing are counted from this version on. Older runs show that they weren't counted.
 
@@ -2487,7 +2490,7 @@ When a run farmed two maps or more, its results add a **Map by map** part: for e
 
 ### Danger zones in the results
 
-When a run farmed inside a [danger zone](#danger-zones) or Polson Wetland, its results add a line such as "Danger zones: 3 entries, 00:12 inside, left once for low fusion power", and the spoken summary says "zones: 3 entries, 12 min inside, left once for low fusion power". An entry is each time the bot starts farming inside: once the beast is on and it has gone in or, with Poison Immunity, as soon as the zone is open to it. In the Poison Swamp that can be before the character stands in the swamp, and the time then includes the farming around it. The time inside runs until the visit ends, without pauses, jobs or trips; the walk out of Polson Wetland counts, in the farming time too. Each visit ends once: for low fusion power (the leave line, or a trip the power would not cover), or for anything else (low HP, no monster left, the beast or the talent gone, a trip to town, the end of the farm, a death). If you press Stop while the character is inside, no leaving is counted, since it stays there. A day's or a week's results add these up; results saved by earlier versions have none.
+When a run farmed inside a [danger zone](#danger-zones) or Polson Wetland, its results add a line such as "Danger zones: 3 entries, 00:12 inside, left once for low fusion power", and the spoken summary says "zones: 3 entries, 12 min inside, left once for low fusion power". An entry is each time the bot starts farming inside: once the beast is on and it has gone in or, with Poison Immunity, once the character first stands in the swamp. The number of visits that ended for low fusion power is said only when some did. The time inside runs until the visit ends, without pauses, jobs or trips; the walk out of Polson Wetland counts, in the farming time too. Each visit ends once: for low fusion power (the leave line, or a trip the power would not cover), or for anything else (low HP, no monster left, the beast or the talent gone, a trip to town, the end of the farm, a death). If you press Stop while the character is inside, no leaving is counted, since it stays there. A day's or a week's results add these up; results saved by earlier versions have none.
 
 ### Quick results and spoken summaries
 

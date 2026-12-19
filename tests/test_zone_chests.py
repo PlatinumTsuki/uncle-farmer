@@ -62,6 +62,17 @@ def test_an_errand_inside_stops_for_a_walk_out() -> None:
     assert b.zone.errand is None and not hazards.errand_over(b)
 
 
+def test_a_leave_due_on_a_poisoned_map_stops_a_chest_too() -> None:
+    b = Picker()
+    v = b.zone.poison
+    v.state, v.farm, v.entered_at = hazards.IN, LAVA, b.clock.time()     # (the pieces: any map's id)
+    with hazards.errand(b):
+        assert not hazards.errand_over(b) and not hazards.leave_due(b)
+        v.due = "beast"
+        assert hazards.errand_over(b) and hazards.leave_due(b)
+    assert b.zone.errand is None and chests.pick(as_bot(b), b.snap()) is None
+
+
 class Remembering(Picker):
     """The chest seen earlier, out of sight now."""
 

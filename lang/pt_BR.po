@@ -2118,6 +2118,9 @@ msgstr "Dano recebido: {dmg} ({hits} acertos, {misses} erros)"
 msgid "Danger zones and Polson Wetland"
 msgstr ""
 
+msgid "Danger zones: {entries}, {time} inside"
+msgstr ""
+
 msgid "Danger zones: {entries}, {time} inside, {left}"
 msgstr ""
 
@@ -2477,7 +2480,7 @@ msgid "Falling"
 msgstr "Caindo"
 
 msgid ""
-"Farm inside poison, lava and fire &zones when protected (uses your fight fusion beast, a Swift is never used; for Poison Swamp the Poison Immunity talent is enough)"
+"Farm inside poison, lava and fire &zones when protected (farming uses your fight fusion beast, never a Swift; for Poison Swamp the Poison Immunity talent is enough; Walk to may then go into them too)"
 msgstr ""
 
 msgid "Farming"
@@ -2789,6 +2792,9 @@ msgstr "Passa pelos locais uma vez, dividindo o tempo de drop do dia."
 
 msgid "Goes through the spots once."
 msgstr "Passa pelos locais uma vez."
+
+msgid "Going back to where farming started, to the edge of {zone}."
+msgstr ""
 
 msgid "Going back to where farming started."
 msgstr "Voltando ao ponto onde a coleta começou."
@@ -9683,6 +9689,9 @@ msgstr "a pé: {beast} não está entre nossas bestas de fusão"
 msgid "on the Forger's screen: {screen}"
 msgstr "na tela do Ferreiro: {screen}"
 
+msgid "on the way into {zone}: the fusion beast comes off in about {n} minutes"
+msgstr ""
+
 msgid "on this map"
 msgstr "neste mapa"
 
@@ -9706,6 +9715,9 @@ msgstr "somente uma caverna: cada personagem entra em uma caverna por dia"
 
 msgid "only in Uncle Farmer"
 msgstr "só no Uncle Farmer"
+
+msgid "only the Walk to window walks into zones"
+msgstr ""
 
 msgid "only {names}"
 msgstr "somente {names}"
@@ -12308,6 +12320,9 @@ msgstr ""
 
 msgid "you joined the gang today: the game allows no donation until tomorrow"
 msgstr "você entrou na gangue hoje: o jogo só permite doar a partir de amanhã"
+
+msgid "zones: {entries}, {time} inside"
+msgstr ""
 
 msgid "zones: {entries}, {time} inside, {left}"
 msgstr ""

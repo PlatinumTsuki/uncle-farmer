@@ -71,6 +71,7 @@ BACK_LEAST, BACK_MOST = 20, 100     # ...the go back line's...
 LINES_APART = 10                    # ...and how far above the first it is at least
 
 _URGENT = ("beast", "talent")      # reasons to leave that no fight waits for
+_BEAST_REASONS = ("power", "unread", "beast", "expiring", "hp", "idle")     # ... moot once the talent protects
 DUE_LINES = {
     "power": N_("fusion power {n}: leaving {zone}"),
     "unread": N_("fusion power can't be read: leaving {zone}"),
@@ -259,7 +260,13 @@ def _away(bot: Bot, st: ZoneState) -> bool:
     if st.state in (IN, LEAVING):
         moved_off(bot)
         return False
-    return st.state in (WANT, RECHARGE) and _keep_off(bot, st, _rows(bot))
+    if st.state not in (WANT, RECHARGE):
+        return False
+    zone = _zone(st.farm or 0)
+    if zone is not None and _talent(bot, st, zone):
+        _give_up(st)                        # (the talent needs no power: nothing is kept for the zone)
+        return False
+    return _keep_off(bot, st, _rows(bot))
 
 
 def _switched_off(bot: Bot, st: ZoneState) -> bool:
@@ -589,18 +596,19 @@ def _go_in(bot: Bot, st: ZoneState, zone: dangerzones.Zone, how: str, beast: dic
     st.entered_at = st.reason_at = st.power_at = st.talent_at = st.read_done = now
     st.read_at, st.alarm, st.drops = now, -math.inf, []       # (read at once, not in a few seconds)
     st.untold = True
-    stats.zone_entered(bot, zone.map)
     _tell_in(bot, st)
 
 
 def _tell_in(bot: Bot, st: ZoneState, me: dict[str, Any] | None = None) -> None:
-    """The word of going into a zone. With the talent it opens wherever we are (at a farm's start, say):
-    said once we stand in it."""
+    """The word of going into a zone, and its entry in the results. With the talent it opens wherever we
+    are (at a farm's start, say): said and counted once we stand in it."""
     if st.how == "talent":
         me = bot.me() if me is None else me
         if st.mid is None or atlas.model(st.mid).in_zone(float(me["x"]), float(me["y"])) is None:
             return
     st.untold = False
+    if st.mid is not None:
+        stats.zone_entered(bot, st.mid)
     key = ("in", st.name)
     bot.log(_("in {zone}, protected by {what}", zone=st.name, what=_what(st)), speak=key not in st.said)
     st.said.add(key)
@@ -730,10 +738,24 @@ def watch(bot: Bot, me: dict[str, Any]) -> None:
     if now < st.read_at and getattr(bot, "resumed_at", 0.0) <= st.read_done:
         return
     st.read_at, st.read_done = now + READ_EVERY, now
-    if st.how == "beast":
-        _read_beast(bot, st, me)
-    else:
+    if st.how != "beast":
         _read_talent(bot, st)
+    elif not _talent_takes_over(bot, st):
+        _read_beast(bot, st, me)
+
+
+def _talent_takes_over(bot: Bot, st: ZoneState) -> bool:
+    """A visit on a beast whose zone's talent is on now (turned on meanwhile, or read at last): the
+    talent protects from here on - no power line, no beast to lose. A beast we put on for it comes off
+    once outside, as after any entry by the talent. True when so."""
+    zone = _zone(st.mid) if st.mid is not None else None
+    if zone is None or zone.talent is None or talent_active(bot, zone) is not True:
+        return False
+    st.how, st.talent_at = "talent", bot.clock.time()
+    st.take_off, st.mounted = st.take_off or st.mounted, False
+    if st.due in _BEAST_REASONS:
+        st.due, st.due_at = "", -math.inf
+    return True
 
 
 def fought(bot: Bot, mob: dict[str, Any]) -> None:
@@ -753,7 +775,7 @@ def _surprise(bot: Bot, st: ZoneState, me: dict[str, Any]) -> None:
     if st.mid is None or hazards.zone_distance(atlas.model(st.mid), hazards.cell_of(me)) > hazards.NEAR:
         return
     if st.how == "beast":
-        if st.beast is None or not riding_it(_rows(bot), st.beast[0]):
+        if (st.beast is None or not riding_it(_rows(bot), st.beast[0])) and not _talent_takes_over(bot, st):
             _leave_for(bot, st, "beast")
         return
     zone = _zone(st.mid)
@@ -954,7 +976,8 @@ def _find_prey(bot: Bot, snap: dict[str, Any], zone: dangerzones.Zone) -> bool:
     area, only, skip, avoid = bot.farm_filter or (None, "", "", [])
     rules = picking.Rules(area=area, only=only, skip=skip, avoid_rects=avoid, no_go=tuple(bot.spot_no_go),
                           boss_keep=bot.p.get("boss_distance", 40),
-                          skip_elites=bool(bot.p.get("skip_demonized_elites")))
+                          skip_elites=bool(bot.p.get("skip_demonized_elites")),
+                          elites=bosses.elites_in_sight(bot, snap))
     held: dict[int, float] = bot.__dict__.get("zone_held", {})     # (held only while the zone is closed)
     notes = picking.Notes(now=bot.clock.time(), skip={k: v for k, v in bot.skip.items() if k not in held},
                           kinds=bot.skip_names)
@@ -990,7 +1013,8 @@ def only_inside(bot: Bot, snap: dict[str, Any]) -> str | None:
     in one we keep out of, else None (engine/watchdog says it): targets()'s rules, the farm's
     filters too, with the zone open to the walk. What is held for a while against a monster standing
     in it, or against one for being behind it, doesn't count. None as well with no such monster at
-    all, and while we farm the zone protected. Nothing is read on a map without a zone."""
+    all, and while we farm the zone protected. The patrol's chase range is not applied: a monster
+    further off is still one left outside. Nothing is read on a map without a zone."""
     zone = _zone(snap_map(snap) or 0)
     if zone is None:
         return None

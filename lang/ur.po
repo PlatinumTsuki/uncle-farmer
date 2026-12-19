@@ -2123,6 +2123,9 @@ msgstr "Mila damage: {dmg} ({hits} hits, {misses} misses)"
 msgid "Danger zones and Polson Wetland"
 msgstr "Khatarnak zones aur Polson Wetland"
 
+msgid "Danger zones: {entries}, {time} inside"
+msgstr "Khatarnak zones: {entries}, {time} andar"
+
 msgid "Danger zones: {entries}, {time} inside, {left}"
 msgstr "Khatarnak zones: {entries}, {time} andar, {left}"
 
@@ -2480,9 +2483,9 @@ msgid "Falling"
 msgstr "Utarti awaaz"
 
 msgid ""
-"Farm inside poison, lava and fire &zones when protected (uses your fight fusion beast, a Swift is never used; for Poison Swamp the Poison Immunity talent is enough)"
+"Farm inside poison, lava and fire &zones when protected (farming uses your fight fusion beast, never a Swift; for Poison Swamp the Poison Immunity talent is enough; Walk to may then go into them too)"
 msgstr ""
-"Protection hone par zeher, lava aur aag wale &zones ke andar farm karein (aap ki ladne wali fusion beast istemal hoti hai, Swift kabhi nahi; Poison Swamp mein Poison Immunity talent kaafi hai)"
+"Protection hone par zeher, lava aur aag wale &zones ke andar farm karein (farming aap ki ladne wali fusion beast istemal karti hai, Swift kabhi nahi; Poison Swamp mein Poison Immunity talent kaafi hai; Yahan tak chalna bhi phir un ke andar ja sakta hai)"
 
 msgid "Farming"
 msgstr "Kheti"
@@ -2797,6 +2800,10 @@ msgstr "Spots se ek baar guzarta hai, din ka drop time baant kar."
 
 msgid "Goes through the spots once."
 msgstr "Jagahein ek baar tay karta hai."
+
+msgid "Going back to where farming started, to the edge of {zone}."
+msgstr ""
+"Wahan wapas ja raha hoon jahan farming shuru hui thi, {zone} ke kinare tak."
 
 msgid "Going back to where farming started."
 msgstr "Wahan wapas ja raha hoon jahan farming shuru hui thi."
@@ -9779,6 +9786,10 @@ msgstr "paidal: {beast} hamare fusion beasts mein nahi hai"
 msgid "on the Forger's screen: {screen}"
 msgstr "Forger ki screen par: {screen}"
 
+msgid "on the way into {zone}: the fusion beast comes off in about {n} minutes"
+msgstr ""
+"{zone} ki taraf ja raha hoon: fusion beast taqreeban {n} minute mein utar jayegi"
+
 msgid "on this map"
 msgstr "is map par"
 
@@ -9802,6 +9813,9 @@ msgstr "sirf ek ghaar: kirdaar din mein ek hi ghaar mein jata hai"
 
 msgid "only in Uncle Farmer"
 msgstr "sirf Uncle Farmer mein"
+
+msgid "only the Walk to window walks into zones"
+msgstr "sirf Yahan tak chalna wali window zones ke andar jati hai"
 
 msgid "only {names}"
 msgstr "sirf {names}"
@@ -12435,6 +12449,9 @@ msgstr "aap aaj gang mein aaye: game kal tak build nahi karne deta"
 msgid "you joined the gang today: the game allows no donation until tomorrow"
 msgstr "aap aaj gang mein aaye: game kal tak donation nahi karne deta"
 
+msgid "zones: {entries}, {time} inside"
+msgstr "zones: {entries}, {time} andar"
+
 msgid "zones: {entries}, {time} inside, {left}"
 msgstr "zones: {entries}, {time} andar, {left}"
 
@@ -13809,6 +13826,11 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 
 #~ msgid "Every character of the chain can farm again today."
 #~ msgstr "Chain ka har kirdaar aaj dobara farm kar sakta hai."
+
+#~ msgid ""
+#~ "Farm inside poison, lava and fire &zones when protected (uses your fight fusion beast, a Swift is never used; for Poison Swamp the Poison Immunity talent is enough)"
+#~ msgstr ""
+#~ "Protection hone par zeher, lava aur aag wale &zones ke andar farm karein (aap ki ladne wali fusion beast istemal hoti hai, Swift kabhi nahi; Poison Swamp mein Poison Immunity talent kaafi hai)"
 
 #~ msgid "Gangs, in &order (the bot goes to each in turn):"
 #~ msgstr "Gangs, &tarteeb se (bot baari baari har ek mein jata hai):"

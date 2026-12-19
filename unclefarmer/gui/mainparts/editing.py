@@ -238,7 +238,7 @@ class EditingMixin(FrameParts):
             if d.ShowModal() != wx.ID_OK:
                 return
             text, title = d.script, d.title
-        self.run_errand(text, title, walk=True, pid=pid, expect=name)
+        self.run_errand(text, title, walk=True, pid=pid, expect=name, into_zones=True)
 
     def open_tool(self, which: str) -> None:
         """Tools, Gem Maker / Equipment Enhancer / Daily chores / Gathering / Dungeons: set up for the

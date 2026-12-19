@@ -1143,11 +1143,13 @@ def zone_left(bot: Parts, low_power: bool = False, gone: bool = False) -> None:
 
 def zone_farm_over(bot: Parts) -> None:
     """The farm ends with a danger zone visit under way: a leave, for other than low power. A player's
-    Stop counts none (the character is left inside), only the time."""
+    Stop counts none while the character is on the zone's map (it is left inside), only the time. Read
+    where we are first: fled to town meanwhile, the time there is no time inside."""
     tally: Tally | None = getattr(bot, "tally", None)
-    if tally is None:
+    if tally is None or tally.zone_map is None:
         return
-    if bot.stop_event.is_set():
+    tally.settle(bot, quiet=True)
+    if bot.stop_event.is_set() and tally.zone_on:
         tally.note_zone_stop()
     else:
         tally.note_zone_out()
@@ -1749,7 +1751,9 @@ def _time_lines(r: Record) -> list[str]:
     if r.get("chests"):
         out.append(_("Chests opened: {n}", n=r["chests"]))
     if r.get("zone_entries"):
-        out.append(_("Danger zones: {entries}, {time} inside, {left}", **_zone_words(r, _clock(r.get("zone_minutes")))))
+        words = _zone_words(r, _clock(r.get("zone_minutes")))
+        out.append(_("Danger zones: {entries}, {time} inside, {left}", **words) if words["left"]
+                   else _("Danger zones: {entries}, {time} inside", **words))
     if "runs" in r:
         out.append(_("Runs: {n}", n=r["runs"]))
     elif "remaining_minutes" in r:
@@ -1763,11 +1767,11 @@ def _time_lines(r: Record) -> list[str]:
 
 def _zone_words(r: Record, time_inside: str) -> dict[str, str]:
     """The parts of a record's danger zones line: the visits, the time inside, and how many of them
-    ended for low fusion power."""
+    ended for low fusion power ("" when none did: nothing about it then, the talent uses none)."""
     n, low = int(_num(r.get("zone_entries"))), int(_num(r.get("zone_leaves_power")))
-    return {"entries": _("1 entry") if n == 1 else _("{n} entries", n=_n(n)), "time": time_inside,
-            "left": _("left once for low fusion power") if low == 1 else
-            _("left {n} times for low fusion power", n=_n(low))}
+    left = "" if low == 0 else (_("left once for low fusion power") if low == 1 else
+                                _("left {n} times for low fusion power", n=_n(low)))
+    return {"entries": _("1 entry") if n == 1 else _("{n} entries", n=_n(n)), "time": time_inside, "left": left}
 
 
 def _earnings_lines(r: Record) -> list[str]:
@@ -2109,8 +2113,9 @@ def short(r: Record, drop: int | None = None) -> str:
     if r.get("chests"):
         bits.append(_("1 chest opened") if r["chests"] == 1 else _("{n} chests opened", n=r["chests"]))
     if r.get("zone_entries"):
-        bits.append(_("zones: {entries}, {time} inside, {left}",
-                      **_zone_words(r, spoken_time(60 * _num(r.get("zone_minutes"))))))
+        words = _zone_words(r, spoken_time(60 * _num(r.get("zone_minutes"))))
+        bits.append(_("zones: {entries}, {time} inside, {left}", **words) if words["left"]
+                    else _("zones: {entries}, {time} inside", **words))
     if r.get("contribution"):
         bits.append(_("{n} contribution", n=_n(r["contribution"])))
     if r.get("experience"):

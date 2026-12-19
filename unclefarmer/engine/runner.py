@@ -96,6 +96,7 @@ class Run(threading.Thread):
         self.clock = clock
         self.started = self.clock.time()
         self.walk = walk
+        self.walk_into_zones = False  # the Walk to window's run: its walk may end inside a danger zone
         self.why = ""                 # why the run ended, as the end will tell it (set as the run closes)
         self.done_called = False      # on_done() has run: it runs once, however the end went
         self.end_failures: list[tuple[str, Exception]] = []   # what failed on the way out (the end goes on regardless)
@@ -628,6 +629,7 @@ class Run(threading.Thread):
         bot = Bot(link, profile, self.log, self.stop_event, clock=self.clock)
         bot.agent_version = agent
         bot.player_here = self.walk
+        bot.walk_into_zones = self.walk_into_zones
         bot.keyboard_tool = self._keyboard_errand()     # (from the start: a run stopped while setting up too)
         bot.agent_state = agent >= AGENT_STATE
         bot.agent_keys = agent >= AGENT_KEYS

@@ -1233,8 +1233,9 @@ class AdvancedDialog(Dialog):
         p = self.p
         f = group(panel, box, _("Danger zones and Polson Wetland"))
         self.hazard_farm = f.check(
-            _("Farm inside poison, lava and fire &zones when protected (uses your fight fusion beast, a Swift is "
-              "never used; for Poison Swamp the Poison Immunity talent is enough)"), p.get("hazard_farm", False))
+            _("Farm inside poison, lava and fire &zones when protected (farming uses your fight fusion beast, never "
+              "a Swift; for Poison Swamp the Poison Immunity talent is enough; Walk to may then go into them "
+              "too)"), p.get("hazard_farm", False))
         leave, back = zonefarm.own_lines(p)
         self.hazard_exit = f.number(_("Leave a zone when fusion power drops to (under 10, at your own risk):"),
                                     leave, zonefarm.EXIT_LEAST, zonefarm.EXIT_MOST)

@@ -58,6 +58,18 @@ def _asked(bot: Bot, *, only: str = "", skip: str = "", area: tuple[float, float
     return zonefarm.only_inside(bot, bot.snap())
 
 
+def test_the_zone_s_monster_by_a_demonized_elite_asks_for_no_visit(
+        sim_env: Callable[..., simgame.SimGame]) -> None:
+    """With "skip demonized elites" ticked, the farm goes in for no monster targets() leaves alone."""
+    _game_, bot, _said = _game(sim_env, SWAMP, [DEEP, ("Demonized Red Ant", 64.0, 212.0)],
+                               skip_demonized_elites=True)
+    bot.farm_filter = (None, "", "", [])
+    zone = dangerzones.for_map(SWAMP)[0]
+    assert not zonefarm._find_prey(bot, bot.snap(), zone)
+    bot.p["skip_demonized_elites"] = False
+    assert zonefarm._find_prey(bot, bot.snap(), zone)
+
+
 @pytest.mark.parametrize("mid", [SWAMP, LAVA, FIRE])
 def test_monsters_only_deep_in_a_zone_name_it(sim_env: Callable[..., simgame.SimGame], mid: int) -> None:
     _game_, bot, _said = _game(sim_env, mid, [("Sim Wolf", *SPOTS[mid][1])])
