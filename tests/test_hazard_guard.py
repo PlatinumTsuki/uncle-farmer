@@ -25,7 +25,8 @@ import pytest
 import simgame
 from conftest import Clock, as_bot, raising_with, returning
 from unclefarmer import atlas, atlaslib, catalog, dangerzones, paths, settings
-from unclefarmer.engine import beasts, chain, chores, crafting, follow, hazards, picking, runner, triggers
+from unclefarmer.engine import (beasts, chain, chores, crafting, follow, hazards, medals, picking, repair,
+                                runner, talents, triggers)
 from unclefarmer.engine.bot import Bot
 from unclefarmer.engine.botparts import fighting
 from unclefarmer.engine.botparts.base import (RESPAWN, GameBroken, GameLost, Respawned, Stopped,
@@ -1238,6 +1239,7 @@ class Guarded:
         self.errors = list(errors)
         self.finish_error = finish
         self.calls: list[str] = []
+        self.p: dict[str, Any] = {}
 
     def defend(self) -> None:
         self.calls.append("defend")
@@ -1344,3 +1346,74 @@ def test_the_profiles_attack_key_is_made_stationary_the_way_the_game_reads_it(
     b = Typed(SWAMP, 55, 212)
     f = SimpleNamespace(snap=b.snap(), m={"x": 57.0, "y": 212.0})
     assert FightingMixin._profile_key(as_bot(b), key, f) == pressed           # type: ignore[arg-type]
+
+
+# ------------------------------------------------------------------ what the fifth review found
+
+def _break_gear(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A broken sword, and no toolbox in the pretend game's bag."""
+    monkeypatch.setattr(repair, "equipment", returning([{"name": "Sword"}]))
+    monkeypatch.setattr(repair, "broken", returning(["Sword"]))
+
+
+@pytest.mark.parametrize("due", [False, True])      # the broken piece seen on the way, or a stop already due
+def test_broken_gear_on_the_way_out_of_a_zone_waits_until_out(
+        sim_env: Callable[..., simgame.SimGame], monkeypatch: pytest.MonkeyPatch, due: bool) -> None:
+    game, bot, _said = _game(sim_env, SWAMP, 28, 212)
+    off: list[bool] = []
+
+    def note(_bot: object) -> None:
+        off.append(_in_zone(SWAMP, game.world.x, game.world.y))
+    monkeypatch.setattr(beasts, "off", note)
+    _break_gear(monkeypatch)
+    bot.end_place, bot.gear.stuck = ("here",), due
+    hazards.require_out(bot)                  # the walk out is neither broken off nor ends the run
+    assert not off and not _in_zone(SWAMP, game.world.x, game.world.y)
+    with pytest.raises(Stopped, match="gear broken"):
+        bot.look_after()                      # out of it, the stop comes...
+    assert off == [False]                     # ...and the beast comes off outside the zone
+
+
+def test_gear_broken_while_watching_a_character_left_to_the_player_walks_nothing(
+        sim_env: Callable[..., simgame.SimGame], monkeypatch: pytest.MonkeyPatch) -> None:
+    game, bot, _said = _game(sim_env, SWAMP, 60, 212)               # walked out by hand since
+    bot.zone.handed_over, bot.zone.handed_zone = True, "Poison Swamp"
+    _break_gear(monkeypatch)
+    _over("stuck")._watch_handed_over(bot)
+    assert (game.world.x, game.world.y) == (60.0, 212.0) and not game.held_keys()
+
+
+def test_the_watch_over_a_character_left_to_the_player_lasts_while_it_is_hit(
+        sim_env: Callable[..., simgame.SimGame], monkeypatch: pytest.MonkeyPatch) -> None:
+    game, bot, _said = _game(sim_env, SWAMP, 60, 212)
+    bot.zone.handed_over, bot.zone.handed_zone = True, "Poison Swamp"
+    monkeypatch.setattr(bot, "attackers", returning({-101}))         # something keeps hitting us
+    began = game.clock.time()
+    bot.defend(quiet=3.0, limit=20.0)
+    assert game.clock.time() - began >= 19.0 and game.world.truth["casts"] == 0
+
+
+@pytest.mark.parametrize("step", ["_after_farming", "_medals_back", "_talents_back"])
+def test_a_step_after_farming_that_ends_in_a_zone_is_watched(monkeypatch: pytest.MonkeyPatch, step: str) -> None:
+    def stuck(*_a: object, **_kw: object) -> None:
+        raise _stuck_stop()
+    monkeypatch.setattr(triggers, "run_stage", stuck)
+    monkeypatch.setattr(medals, "put_back", stuck)
+    monkeypatch.setattr(talents, "put_back", stuck)
+    run, b = _over(), Guarded()
+    b.p.update(farm_talents=True, talents_back=True, farm_medals=True, medals_back=True)
+    run.bot, run.walk, run.ended_by_itself = as_bot(b), False, True
+    monkeypatch.setattr(run, "farmed", returning(True))
+    monkeypatch.setattr(run, "_dead", returning(False))
+    monkeypatch.setattr(run, "save_place", returning(None))
+    getattr(run, step)()
+    assert b.calls == ["defend"] and run.end_kind == "stuck" and not run.ended_by_itself
+    assert b.daily_done                          # (the daily stop can't cut the watch short)
+
+
+def test_a_walk_out_that_reads_nonsense_leaves_the_character_to_the_player() -> None:
+    run = _over()
+    b = Ending(run)
+    b.walk_to = _walk_raising(ValueError("no position"))                       # type: ignore[method-assign]
+    run._stopped(Stopped("died 3 times - stopping", final=True))
+    assert run.end_kind == "stuck" and not run.ended_by_itself and run.why == "no position"

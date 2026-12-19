@@ -41,6 +41,7 @@ from .. import jsonio
 from ..clock import clock_for
 from ..errors import carry_on
 from ..i18n import _
+from . import hazards
 
 if TYPE_CHECKING:
     from .bot import Bot
@@ -213,7 +214,8 @@ def check(bot: Bot) -> bool:
     nothing to repair it ends the run safely, if the profile says so (stop_when_gear_broken):
     broken gear makes every fight harder until the character dies."""
     p = bot.p
-    if (p.get("repair_with") or "toolbox") == "off" or bot.held or getattr(bot, "repairing", False):
+    if (p.get("repair_with") or "toolbox") == "off" or bot.held or getattr(bot, "repairing", False) \
+            or hazards.leaving(bot):   # out of a danger zone first: nothing is mended or stopped on the way
         return False
     if getattr(bot, "dying_on_purpose", False):
         return False      # the experience loser dies on purpose: a toolbox between deaths is spent for nothing

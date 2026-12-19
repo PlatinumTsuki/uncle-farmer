@@ -185,6 +185,7 @@ class Run(threading.Thread):
         """A character left to the player in a danger zone is still kept alive a while: defend() only
         drinks and heals then, it walks nothing. Again after a death, or after a rule or a request
         that fired meanwhile (a broken piece, `come`); Stop, or the game lost or taken, ends it."""
+        self._farming_over(bot)     # the daily stop must not cut it short
         for _round in range(3):
             try:
                 bot.defend()
@@ -1007,11 +1008,14 @@ class Run(threading.Thread):
         try:
             medals.put_back(bot)
         except Stopped as e:
-            if getattr(e, "stuck_in_zone", False):
+            stuck = getattr(e, "stuck_in_zone", False)
+            if stuck:
                 self._stuck_after(e)
             elif getattr(e, "final", False) and not (getattr(e, "asked", False) or getattr(e, "stay", False)):
                 raise
             self.log(_("the usual medals weren't put back: {err}", err=e))
+            if stuck:
+                self._watch_handed_over(bot)
         except Exception as e:
             carry_on(e, "putting the usual medals back")
             self.log(_("the usual medals weren't put back: {err}", err=e))
@@ -1032,11 +1036,14 @@ class Run(threading.Thread):
         try:
             talents.put_back(bot)
         except Stopped as e:
-            if getattr(e, "stuck_in_zone", False):
+            stuck = getattr(e, "stuck_in_zone", False)
+            if stuck:
                 self._stuck_after(e)
             elif getattr(e, "final", False) and not (getattr(e, "asked", False) or getattr(e, "stay", False)):
                 raise
             self.log(_("the usual talents weren't put back: {err}", err=e))
+            if stuck:
+                self._watch_handed_over(bot)
         except Respawned:
             self.log(_("the usual talents weren't put back: died on the way"))
         except Exception as e:
@@ -1104,6 +1111,7 @@ class Run(threading.Thread):
             if not getattr(e, "stuck_in_zone", False):
                 raise
             self._stuck_after(e)
+            self._watch_handed_over(bot)     # left in a zone: potions and heals where it is, as after guard()
         else:
             if self.stop_event.is_set():
                 # Stop pressed on the list (or Uncle Farmer closing on it, carried on there): the run
