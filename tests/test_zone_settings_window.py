@@ -1,6 +1,7 @@
-"""Advanced settings, Fighting: farming inside the danger zones. A box (off by default) and the two
-fusion power lines, greyed out with their labels while it is unticked; on OK a go back line under 10
-above the leave line is raised, and a message box says so."""
+"""Advanced settings, Fighting, "Danger zones and Polson Wetland": the box for farming inside the
+danger zones (off by default) and the two fusion power lines. Polson Wetland uses the lines with or
+without the box, so they can always be changed; on OK a go back line under 10 above the leave line is
+raised, and a message box says so."""
 
 # pyright: reportPrivateUsage=false
 from __future__ import annotations
@@ -76,31 +77,38 @@ def test_the_box_and_the_lines_are_on_advanced_fighting_off_by_default(frame: An
         text = d.hazard_farm.GetLabel()
         assert text.startswith("Farm inside poison, lava and fire &zones when protected")
         assert "Swift" in text and "Poison Immunity" in text and "fusion beast" in text
+        # the group's name, which NVDA reads on entering it
+        assert d.hazard_farm.GetParent().GetLabel() == "Danger zones and Polson Wetland"
         assert not d.hazard_farm.GetValue()
         assert (d.hazard_exit.GetValue(), d.hazard_back.GetValue()) == (10, 100)
         assert (d.hazard_exit.GetMin(), d.hazard_exit.GetMax()) == (6, 90)
         assert (d.hazard_back.GetMin(), d.hazard_back.GetMax()) == (20, 100)
         assert d.hazard_exit.GetName() == "Leave a zone when fusion power drops to"      # what NVDA reads
         assert d.hazard_back.GetName() == "Go back into a zone when fusion power is back to"
-        assert usable(d.hazard_exit) == usable(d.hazard_back) == (False, False)
+        assert usable(d.hazard_exit) == usable(d.hazard_back) == (True, True)
     finally:
         d.Destroy()
 
 
-def test_ticking_the_box_lets_the_lines_be_changed(frame: Any) -> None:
+def test_the_lines_stay_usable_for_polson_wetland_without_the_box(frame: Any, said: list[str]) -> None:
+    """Tab reaches the lines with the box ticked or not, and what is typed there is kept."""
     d, _p = advanced(frame)
     try:
-        click(d.hazard_farm, True)
-        assert usable(d.hazard_exit) == usable(d.hazard_back) == (True, True)
-        click(d.hazard_farm, False)
-        assert usable(d.hazard_exit) == usable(d.hazard_back) == (False, False)
+        for ticked in (True, False):
+            click(d.hazard_farm, ticked)
+            assert usable(d.hazard_exit) == usable(d.hazard_back) == (True, True)
     finally:
         d.Destroy()
-    d, _p = advanced(frame, hazard_farm=True)
+    d, p = advanced(frame)                      # never ticked
     try:
-        assert d.hazard_farm.GetValue() and usable(d.hazard_exit) == usable(d.hazard_back) == (True, True)
+        assert usable(d.hazard_exit) == usable(d.hazard_back) == (True, True)
+        d.hazard_exit.SetValue(25)
+        d.hazard_back.SetValue(70)
+        d.on_ok(wx.CommandEvent())
     finally:
         d.Destroy()
+    assert said == []
+    assert [p[k] for k in KEYS] == [False, 25, 70]
 
 
 @pytest.mark.parametrize("leave, back, shown", [
@@ -162,6 +170,7 @@ def test_the_lines_are_kept_and_checked_while_the_box_is_unticked(frame: Any, sa
         d.hazard_exit.SetValue(25)
         d.hazard_back.SetValue(70)
         click(d.hazard_farm, False)
+        assert usable(d.hazard_exit) == usable(d.hazard_back) == (True, True)
         d.on_ok(wx.CommandEvent())
     finally:
         d.Destroy()

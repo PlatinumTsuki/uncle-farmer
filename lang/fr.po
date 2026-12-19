@@ -2130,8 +2130,8 @@ msgstr "Dégâts infligés : {dmg} ({hits} coups, {misses} ratés)"
 msgid "Damage received: {dmg} ({hits} hits, {misses} misses)"
 msgstr "Dégâts reçus : {dmg} ({hits} coups, {misses} ratés)"
 
-msgid "Danger zones"
-msgstr "Zones dangereuses"
+msgid "Danger zones and Polson Wetland"
+msgstr "Zones dangereuses et Polson Wetland"
 
 msgid "Date: write it as year-month-day, for example 2026-11-05"
 msgstr "Date : écrivez-la au format année-mois-jour, par exemple 2026-11-05"
@@ -13819,6 +13819,9 @@ msgstr "{zone} ({map}) est une zone dangereuse : le bot n'y entre pas"
 
 #~ msgid "Damage data: null (no hit data for this run)"
 #~ msgstr "Données de dégâts : null (aucune donnée de coups pour cette partie)"
+
+#~ msgid "Danger zones"
+#~ msgstr "Zones dangereuses"
 
 #~ msgid "Every character of the chain can farm again today."
 #~ msgstr "Chaque personnage de la chaîne peut de nouveau farmer aujourd'hui."

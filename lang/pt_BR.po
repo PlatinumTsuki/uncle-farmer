@@ -2112,7 +2112,7 @@ msgstr "Dano causado: {dmg} ({hits} acertos, {misses} erros)"
 msgid "Damage received: {dmg} ({hits} hits, {misses} misses)"
 msgstr "Dano recebido: {dmg} ({hits} acertos, {misses} erros)"
 
-msgid "Danger zones"
+msgid "Danger zones and Polson Wetland"
 msgstr ""
 
 msgid "Date: write it as year-month-day, for example 2026-11-05"

@@ -2117,8 +2117,8 @@ msgstr "Diya gaya damage: {dmg} ({hits} hits, {misses} misses)"
 msgid "Damage received: {dmg} ({hits} hits, {misses} misses)"
 msgstr "Mila damage: {dmg} ({hits} hits, {misses} misses)"
 
-msgid "Danger zones"
-msgstr "Khatarnak zones"
+msgid "Danger zones and Polson Wetland"
+msgstr "Khatarnak zones aur Polson Wetland"
 
 msgid "Date: write it as year-month-day, for example 2026-11-05"
 msgstr "Tareekh: saal-mahina-din likhein, masalan 2026-11-05"
@@ -13736,6 +13736,9 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 
 #~ msgid "Damage data: null (no hit data for this run)"
 #~ msgstr "Damage data: null (is run ka hit data nahi)"
+
+#~ msgid "Danger zones"
+#~ msgstr "Khatarnak zones"
 
 #~ msgid "Every character of the chain can farm again today."
 #~ msgstr "Chain ka har kirdaar aaj dobara farm kar sakta hai."

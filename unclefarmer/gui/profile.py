@@ -1227,10 +1227,11 @@ class AdvancedDialog(Dialog):
         box.Add(reset, 0, wx.TOP, 10)
 
     def zones_group(self, panel: wx.Window, box: wx.Sizer) -> None:
-        """Farming inside the danger zones (engine/zonefarm): the box and the two fusion power lines,
-        which are off while it is unticked. (The reset button leaves all three as they are.)"""
+        """The box for farming inside the danger zones (engine/zonefarm) and the two fusion power
+        lines. Polson Wetland (engine/poisonmap) uses the lines too, with or without the box, so they
+        are never greyed out. (The reset button leaves all three as they are.)"""
         p = self.p
-        f = group(panel, box, _("Danger zones"))
+        f = group(panel, box, _("Danger zones and Polson Wetland"))
         self.hazard_farm = f.check(
             _("Farm inside poison, lava and fire &zones when protected (uses your fight fusion beast, a Swift is "
               "never used; for Poison Swamp the Poison Immunity talent is enough)"), p.get("hazard_farm", False))
@@ -1239,14 +1240,6 @@ class AdvancedDialog(Dialog):
                                     zonefarm.EXIT_MOST)
         self.hazard_back = f.number(_("Go back into a zone when fusion power is back to:"), back,
                                     zonefarm.BACK_LEAST, zonefarm.BACK_MOST)
-
-        def zones_on(_e: object = None) -> None:
-            on = self.hazard_farm.GetValue()
-            for ctrl in (self.hazard_exit, self.hazard_back):
-                ctrl.Enable(on)
-                enable_label(ctrl, on)
-        self.hazard_farm.Bind(wx.EVT_CHECKBOX, lambda e: (e.Skip(), zones_on()))
-        zones_on()
 
     def save_zones(self) -> None:
         """The danger zone choices into the profile (the lines also while unticked). A go back line
