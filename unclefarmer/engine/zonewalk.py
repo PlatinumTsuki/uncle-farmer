@@ -177,7 +177,7 @@ def _open(bot: Bot, st: hazards.ZoneState, zone: dangerzones.Zone, guard: _Guard
     now = bot.clock.time()
     st.state, st.how, st.mid, st.kind, st.name = hazards.IN, guard.how, zone.map, zone.kind, zone.name
     st.beast, st.walking, st.free, st.walk_ended = guard.beast, True, guard.free, ""
-    st.mounted, st.untold, st.due, st.off_since = False, False, "", None
+    st.mounted, st.untold, st.due, st.off_since, st.reached = False, False, "", None, False
     st.power, st.alarm, st.drops = guard.power, -math.inf, []
     st.entered_at = st.reason_at = st.power_at = st.talent_at = st.read_done = st.read_at = now
 

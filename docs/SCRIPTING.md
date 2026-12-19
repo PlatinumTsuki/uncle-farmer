@@ -158,7 +158,7 @@ It follows the same route as `travel`, but there's an important difference: your
 
 That includes towns and areas filled with monsters. Your character won't stop to fight along the way. Potions still keep your HP up, so the journey can continue without getting distracted by battles.
 
-One difference from the **Walk to** window: `go` never walks into a [danger zone](USER_GUIDE.md#danger-zones) (a poison swamp or a lava lake), even when you are protected, since the script carries on and nothing would watch your character there. It stops at the zone's edge and says why.
+One difference from the **Walk to** window: `go` never walks into a [danger zone](USER_GUIDE.md#danger-zones) (a poison swamp or a lava lake), even when you are protected, since the script carries on and nothing would watch your character there. It stops at the zone's edge and says why. A cell too far inside the zone to be reached from open ground (the middle of the swamp) stops the script with the reason, as any cell that can't be reached does.
 
 Here are the available forms:
 

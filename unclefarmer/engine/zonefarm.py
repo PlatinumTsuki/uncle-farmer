@@ -728,6 +728,8 @@ def watch(bot: Bot, me: dict[str, Any]) -> None:
     mid = getattr(bot, "_snap_map_id", None)
     if mid and mid != st.mid:
         return                                # (moved off: the next round ends the visit)
+    if st.walking and st.mid is not None and atlas.model(st.mid).in_zone(float(me["x"]), float(me["y"])) is not None:
+        st.reached = True
     if st.untold:
         _tell_in(bot, st, me)
     if st.alarm >= st.entered_at:

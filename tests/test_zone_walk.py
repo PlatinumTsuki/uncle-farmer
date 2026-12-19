@@ -114,8 +114,8 @@ def _where(mid: int) -> str:
 
 def test_walk_to_goes_into_the_lava_on_its_swift(sim_env: Callable[..., simgame.SimGame]) -> None:
     game, bot, said = _game(sim_env, LAVA, FROM_LAVA)
-    notes: list[str] = []
-    _every(game, 0.5, lambda: notes.append(hazards.pm_note(bot)))
+    notes: list[tuple[bool, str]] = []
+    _every(game, 0.5, lambda: notes.append((game.world.in_zone(), hazards.pm_note(bot))))
     bot.go(LAVA, IN_LAVA)
     w = game.world
     assert math.dist((w.x, w.y), IN_LAVA) <= 1.0 and w.in_zone(), (w.x, w.y)
@@ -125,8 +125,10 @@ def test_walk_to_goes_into_the_lava_on_its_swift(sim_env: Callable[..., simgame.
     end = _spoken(said, "in lava lake at 48,92 on Wind Spirit Guardian: it comes off in about ")
     assert len(end) == 1 and end[0].endswith(" minutes - leave before then, nothing watches once Walk to has ended")
     assert not _lines(said, "arrived on")
-    assert any(n.startswith("on the way into lava lake: the fusion beast comes off in about ") for n in notes)
-    assert not any(n.startswith("in lava lake") for n in notes)          # (not there yet while it walks)
+    outside = [n for inside, n in notes if not inside and n]
+    assert outside and all(n.startswith("on the way into lava lake: the fusion beast comes off in ") for n in outside)
+    there = [n for inside, n in notes if inside and n]
+    assert there and all(n.startswith("in lava lake: the fusion beast comes off in ") for n in there), there
     _closed_again(bot)
     assert not game.held_keys() and hazards.farming_inside(bot) is False
 
@@ -493,6 +495,19 @@ def test_a_walk_off_the_map_closes_the_zone_and_looks_again() -> None:
         assert way is not None and b.stretch() == "map" and way.line == ""
         assert b.zone.state == hazards.OUT and b.stretch() == "arrived"
     assert b.open_at_walk == [True, True]
+
+
+def test_a_message_s_note_on_the_walk_out_of_a_zone_names_it_as_the_place(
+        sim_env: Callable[..., simgame.SimGame]) -> None:
+    game, bot, _said = _game(sim_env, SWAMP, (56.0, 212.0), beast=FIERCE)
+    w = game.world
+    w.fuse(w.beasts[0])
+    notes: list[tuple[bool, str]] = []
+    _every(game, 0.25, lambda: notes.append((w.in_zone(), hazards.pm_note(bot))))
+    _once_inside(game, lambda: setattr(w, "fusion", 6.0))         # under the leave line: walked out
+    bot.go(SWAMP, MIDDLE)
+    low = [n for inside, n in notes if inside and n.endswith(("about 2 minutes", "about 1 minutes"))]
+    assert low and all(n.startswith("in Poison Swamp: ") for n in low), notes
 
 
 def test_a_pause_short_of_the_zone_says_the_way_not_the_place() -> None:

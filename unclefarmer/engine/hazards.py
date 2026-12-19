@@ -190,7 +190,8 @@ class ZoneState:
         # Walk to to a cell in a zone (engine/zonewalk)
         self.aim: Aim | None = None               # that cell, while the trip to it runs
         self.walking = False                      # the visit is Walk to's own: no beast comes off at its end
-        self.free = False                         # ... on a beast that costs no fusion power (no power line)
+        self.reached = False                      # ... it has stood in its zone (a message: no longer on the way)
+        self.free = False                        # ... on a beast that costs no fusion power (no power line)
         self.walk_ended = ""                      # ... why it ended, when something ended it
         self.poison = PoisonVisit()               # a map poisoned all over (engine/poisonmap)
 
@@ -845,7 +846,7 @@ def paused(bot: Bot) -> None:
     got = beast_left(bot, st) if st is not None else None
     if st is None or got is None:
         return
-    if st.walking and _short_of(bot, st):
+    if st.walking and not st.reached and _short_of(bot, st):
         bot.log(_on_the_way(got[0], got[2]), speak=True)
     else:
         bot.log(_("paused in {map}: the fusion beast comes off in about {n} minutes", map=got[0], n=got[2]),
@@ -861,7 +862,7 @@ def pm_note(bot: object) -> str:
             or st.due in ("beast", "talent")                 # (nothing protects us: no minutes to give)
             or getattr(bot, "_snap_map_id", None) != st.mid):
         return ""
-    if st.walking:                               # (its visit ends as it arrives: not known to be there yet)
+    if st.walking and not st.reached:            # (not in the zone yet, as the walk's readings saw)
         return _on_the_way(st.name, int(st.power // 3))
     return _("in {map}: the fusion beast comes off in about {n} minutes", map=st.name, n=int(st.power // 3))
 
