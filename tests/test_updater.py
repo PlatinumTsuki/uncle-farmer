@@ -392,6 +392,87 @@ def test_apply_puts_the_old_folder_back_when_the_copy_fails(monkeypatch: pytest.
     assert not (app / "_internal.old").exists()
 
 
+# ---------------------------------------------------------------- how long each phase took
+def timing_of(lines: list[str]) -> str:
+    found = [line for line in lines if line.startswith("timing: ")]
+    assert len(found) == 1
+    return found[0]
+
+
+def test_timings_add_each_lap_to_its_phase(monkeypatch: pytest.MonkeyPatch) -> None:
+    now = iter([10.0, 11.0, 13.5, 14.0, 20.0])
+    monkeypatch.setattr(updater.time, "perf_counter", lambda: next(now))
+    times = updater._Timings()
+    times.lap("backup")                          # 1 s
+    before = dict(times.spent)
+    times.lap("swap")                            # 2.5 s
+    times.lap("backup")                          # 0.5 s more
+    assert times.since(before) == "backup 0.50 s, swap 2.50 s"
+    assert times.line() == "timing: backup 1.50 s, swap 2.50 s; 10.00 s in all"
+
+
+def test_apply_logs_how_long_each_phase_and_entry_took(tmp_path: Path) -> None:
+    app, src = make_app(tmp_path), make_release(tmp_path)
+    logs: list[str] = []
+    updater.apply(str(app), str(src), logs.append)
+    line = timing_of(logs)
+    for phase in ("lock", "checks", "preparation", "plan", "journal", "backup", "swap", "verification", "cleanup"):
+        assert re.search(r"\b%s \d+\.\d\d s" % phase, line), phase
+    assert "rollback" not in line and "failed step" not in line
+    assert "updated UncleFarmer.exe" in logs
+    entry = next(x for x in logs if x.startswith("timing of UncleFarmer.exe: "))
+    for phase in ("journal", "backup", "swap"):
+        assert phase + " " in entry, phase
+
+
+def test_a_rolled_back_update_logs_how_long_the_rollback_took(monkeypatch: pytest.MonkeyPatch,
+                                                             tmp_path: Path) -> None:
+    app, src = make_app(tmp_path), make_release(tmp_path)
+    real = updater._rename_entry
+
+    def rename(source: str, target: str, report: Callable[[str], None], deadline: float, *,
+               rollback: bool = False) -> None:
+        if not rollback and os.path.basename(target) == updater.EXE and "new" in Path(source).parts:
+            raise OSError("no room")
+        real(source, target, report, deadline, rollback=rollback)
+
+    monkeypatch.setattr(updater, "_rename_entry", rename)
+    logs: list[str] = []
+    with pytest.raises(OSError, match="no room"):
+        updater.apply(str(app), str(src), logs.append)
+    line = timing_of(logs)
+    assert "failed step " in line and "rollback " in line and "verification" not in line
+
+
+def test_a_timing_line_that_cannot_be_written_changes_nothing(tmp_path: Path) -> None:
+    app, src = make_app(tmp_path), make_release(tmp_path)
+
+    def log(text: str) -> None:
+        if text.startswith("timing"):
+            raise OSError("log full")
+
+    updater.apply(str(app), str(src), log)
+    assert (app / updater.BUILD_FILE).read_bytes() == (src / updater.BUILD_FILE).read_bytes()
+
+
+def test_the_copier_logs_the_waits_and_the_restart(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    app = tmp_path / "app"
+    app.mkdir()
+    copier_environment(monkeypatch, app)
+    monkeypatch.setattr(updater, "_wait_for_exit", stand_in(updater._wait_for_exit, lambda pid: None))
+    monkeypatch.setattr(updater, "_await_activation", stand_in(updater._await_activation, lambda update, token: None))
+    monkeypatch.setattr(updater, "apply", stand_in(updater.apply, lambda app, src, log: None))
+    monkeypatch.setattr(updater.subprocess, "Popen", popen_with(lambda args, k: None))
+    alive_only(monkeypatch)
+    updater.run_apply([str(app), "4242", "0.5.0", "a" * 32])
+    text = (app / "logs" / "updater" / "updater.log").read_text(encoding="utf-8")
+    line = next(x for x in text.splitlines() if "copier: timing: " in x)
+    for phase in ("request checks", "waiting for the app's go-ahead", "waiting for the app to close",
+                  "recovery copy", "installation", "result and restart"):
+        assert phase + " " in line, phase
+    assert line.endswith(" s in all")
+
+
 # ---------------------------------------------------------------- start/apply/result
 def test_start_apply_launches_the_new_exe(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     calls: list[tuple[list[str], dict[str, object]]] = []

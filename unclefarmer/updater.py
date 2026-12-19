@@ -43,6 +43,7 @@ still works for a private fork's releases; without one, a private repository has
 
 from __future__ import annotations
 
+import contextlib
 import ctypes
 import datetime
 import glob
@@ -1641,8 +1642,39 @@ def _rename_entry(source: str, target: str, report: Callable[[str], None], deadl
             time.sleep(min(0.2, max(0, deadline - time.monotonic())))
 
 
+class _Timings:
+    """How long each phase of one update took, for the updater log. Measurement only: nothing is
+    decided by it. A lap gives the time since the one before to a phase; a phase met again (once
+    for each entry) adds up."""
+
+    def __init__(self) -> None:
+        self.started = self._last = time.perf_counter()
+        self.spent: dict[str, float] = {}
+
+    def lap(self, phase: str) -> None:
+        now = time.perf_counter()
+        self.spent[phase] = self.spent.get(phase, 0.0) + now - self._last
+        self._last = now
+
+    def since(self, before: dict[str, float]) -> str:
+        """The phases that went on since `before`, a copy of spent."""
+        return ", ".join("%s %.2f s" % (phase, spent - before.get(phase, 0.0))
+                         for phase, spent in self.spent.items() if spent != before.get(phase))
+
+    def line(self) -> str:
+        phases = self.since({})
+        total = time.perf_counter() - self.started
+        return "timing: %s%.2f s in all" % (phases + "; " if phases else "", total)
+
+
+def _note(report: Callable[[str], None], text: str) -> None:
+    """A line that only informs: failing to write it must never change how the update ends."""
+    with contextlib.suppress(Exception):
+        report(text)
+
+
 def _install_tree(app: str, src: str, prepared: str, backup: str, report: Callable[[str], None], deadline: float,
-                  transaction: dict[str, Any]) -> None:
+                  transaction: dict[str, Any], times: _Timings) -> None:
     incoming = {name.casefold(): name for name in os.listdir(prepared)}
     existing = {name.casefold(): name for name in os.listdir(app)}
     keys = (set(incoming) | _old_managed(app)) - NEVER
@@ -1654,6 +1686,7 @@ def _install_tree(app: str, src: str, prepared: str, backup: str, report: Callab
             os.rename(os.path.join(prepared, new_name), os.path.join(prepared, existing[key]))
             incoming[key] = existing[key]
     recovery.plan(app, transaction, names)
+    times.lap("plan")
     try:
         for key in ordered:
             _before_deadline(deadline)
@@ -1668,30 +1701,39 @@ def _install_tree(app: str, src: str, prepared: str, backup: str, report: Callab
                 raise UpdateError("invalid managed application entry")
             _safe_entry(destination, app)
             saved: str | None = None
+            before = dict(times.spent)
             if old_name is not None:
                 saved = os.path.join(backup, old_name)
                 recovery.save(app, transaction, "BACKING_UP", "backup-intent:" + name)
+                times.lap("journal")
                 _copy_entry(destination, saved, report, deadline)
                 recovery.checkpoint("backup-copied:" + name)
                 entry = next(e for e in transaction["entries"] if e["name"] == name)
                 if recovery.fingerprint(saved) != entry["old"]:
                     raise UpdateError("backup verification failed: " + name)
                 recovery.durable_tree(saved)
+                times.lap("backup")
                 transaction["backed_up"].append(name)
                 recovery.save(app, transaction, "BACKING_UP", "backup-verified:" + name)
                 retired = os.path.join(os.path.dirname(backup), "retired")
                 os.makedirs(retired, exist_ok=True)
                 recovery.save(app, transaction, "APPLYING", "retire-intent:" + name)
+                times.lap("journal")
                 _rename_entry(destination, os.path.join(retired, name), report, deadline)
                 recovery.checkpoint("original-retired:" + name)
+                times.lap("swap")
             if new_name is not None:
                 recovery.save(app, transaction, "APPLYING", "replace-intent:" + name)
+                times.lap("journal")
                 _rename_entry(os.path.join(prepared, new_name), destination, report, deadline)
                 recovery.checkpoint("replacement-moved:" + name)
+                times.lap("swap")
             transaction["replaced"].append(name)
             transaction["waiting"].remove(name)
             recovery.save(app, transaction, "APPLYING", "replacement-recorded:" + name)
+            times.lap("journal")
             report(("updated " if key in KEEP_IN or not os.path.isdir(destination) else "replaced ") + name)
+            _note(report, "timing of %s: %s" % (name, times.since(before)))
             _before_deadline(deadline)
         recovery.save(app, transaction, "VERIFYING", "verify-installed")
         _verify_release(app, transaction["target"], deadline, bootstrap=False)
@@ -1700,34 +1742,44 @@ def _install_tree(app: str, src: str, prepared: str, backup: str, report: Callab
         recovery.durable_tree_for_entries(app, transaction)
         recovery.save(app, transaction, "COMMITTING", "installation-verified")
         recovery.save(app, transaction, "COMMITTED", "committed")
+        times.lap("verification")
     except Exception as failure:
+        times.lap("failed step")
         recovery_deadline = time.monotonic() + APPLY_SECONDS
         try:
             recovery.rollback(app, transaction, lambda a, b: _rename_entry(a, b, report, recovery_deadline, rollback=True))
         except Exception as error:
+            times.lap("rollback")
             try:
                 recovery.save(app, transaction, "RECOVERY_REQUIRED", "rollback-incomplete")
             except Exception:
                 report("could not record rollback failure: " + traceback.format_exc())
             raise RollbackError("%s; rollback incomplete; backup retained at %s: %s" % (
                 failure, backup, error)) from failure
+        times.lap("rollback")
         raise
 
 
 def apply(app: str, src: str, log: Callable[[str], None], *, deadline: float | None = None) -> None:
     if not os.path.isdir(app) or not os.path.isfile(os.path.join(app, EXE)) or _link(app) or _same(app, src):
         raise UpdateError("invalid destination application directory")
+    times = _Timings()
     try:
         with recovery.locked(app):
-            _apply_locked(os.path.abspath(app), src, log, deadline=deadline)
+            times.lap("lock")
+            _apply_locked(os.path.abspath(app), src, log, times, deadline=deadline)
             durable = recovery.load(os.path.abspath(app))
             if durable and durable["state"] == "COMMITTED":
                 _install_bootstrap(os.path.abspath(app), src, log)
+                times.lap("bootstrap")
     except recovery.RecoveryError as error:
         raise UpdateError(str(error)) from error
+    finally:
+        _note(log, times.line())
 
 
-def _apply_locked(app: str, src: str, log: Callable[[str], None], *, deadline: float | None = None) -> None:
+def _apply_locked(app: str, src: str, log: Callable[[str], None], times: _Timings, *,
+                  deadline: float | None = None) -> None:
     """Prepare on the same volume, swap entries, and roll every swap back on failure."""
     deadline = deadline if deadline is not None else time.monotonic() + APPLY_SECONDS
     if not os.path.isdir(app) or not os.path.isfile(os.path.join(app, EXE)) or _link(app) or _same(app, src):
@@ -1764,6 +1816,7 @@ def _apply_locked(app: str, src: str, log: Callable[[str], None], *, deadline: f
             previous = _obj(json.load(f))
     except (OSError, ValueError):
         previous = None
+    times.lap("checks")
     transaction = recovery.begin(app, str(previous.get("version", "?")) if previous else "?", str(target["version"]))
     work = os.path.dirname(transaction["backup"])
     prepared, backup = os.path.join(work, "new"), os.path.join(work, "old")
@@ -1772,8 +1825,10 @@ def _apply_locked(app: str, src: str, log: Callable[[str], None], *, deadline: f
         os.mkdir(backup)
         _prepare_tree(app, src, prepared, log, deadline)
         _verify_release(prepared, deadline=deadline)
-        _install_tree(app, src, prepared, backup, log, deadline, transaction)
+        times.lap("preparation")
+        _install_tree(app, src, prepared, backup, log, deadline, transaction, times)
     except Exception:
+        times.lap("failed step")
         if not transaction["entries"] or recovery.unchanged(app, transaction):
             recovery.save(app, transaction, "ROLLED_BACK", "preparation-failed")
         raise
@@ -1784,6 +1839,7 @@ def _apply_locked(app: str, src: str, log: Callable[[str], None], *, deadline: f
                 recovery.cleanup(app, durable)
             except OSError as error:
                 log("temporary update files retained at %s: %s" % (work, error))
+            times.lap("cleanup")
 
 
 def _small_program(path: str) -> bytes:
@@ -2032,6 +2088,7 @@ def run_apply(argv: list[str]) -> int:
     safe_restart = True
     restart = False
     result: UpdateResult = {"version": "?", "ok": False, "error": ""}
+    times = _Timings()
     try:
         src = os.path.dirname(os.path.abspath(sys.executable))
         app = _copier_app(src)
@@ -2063,19 +2120,26 @@ def run_apply(argv: list[str]) -> int:
                 signal["launcher"] = os.getppid()     # the process the app started and watches
             # one write: the app is polling this file, and each replace races its reads
             _save_shared(os.path.join(update, BUSY), signal)
+            times.lap("request checks")
             _await_activation(update, token)
+            times.lap("waiting for the app's go-ahead")
         else:
             _mark_busy(update, "update copier")
+            times.lap("request checks")
         def report(text: str) -> None:
             applog.update("copier: " + text, logs=os.path.join(app or "", "logs"))
         report("updating %s to %s" % (app, result["version"]))
         _wait_for_exit(pid)
         if _alive(pid):
             raise UpdateError("the old app is still running")
+        times.lap("waiting for the app to close")
         ensure_recovery_runtime(app, src, renew=False)     # src is not yet known to boot: it never replaces a rescue copy
+        times.lap("recovery copy")
         apply(app, src, report)
+        times.lap("installation")
         result["ok"] = True
     except Exception as error:
+        times.lap("failed step")
         safe_restart = not isinstance(error, RollbackError)
         result["error"] = _reason(error)
         applog.update("copier: FAILED " + result["error"] + "\n" + traceback.format_exc(), "ERROR",
@@ -2083,6 +2147,9 @@ def run_apply(argv: list[str]) -> int:
     finally:
         if app is not None:
             restart = _finish_copier(app, pid, result, safe_restart=safe_restart, launch=not by_bootstrap)
+            times.lap("result and restart")
+            with contextlib.suppress(Exception):      # measurement only: the exit code stands
+                applog.update("copier: " + times.line(), logs=os.path.join(app, "logs"))
     return 0 if restart else RESTART_WITHHELD
 
 

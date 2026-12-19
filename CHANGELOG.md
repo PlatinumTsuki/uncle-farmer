@@ -9,6 +9,7 @@
 - An update copier that crashes is followed by a repair and a restart of Uncle Farmer, which says what happened
 - During a long update or repair it beeps softly, after 10 seconds and then every 5 seconds
 - Updates now replace an older `bootstrap.exe`; these improvements apply from the first time the new one runs
+- The update log now records how long each step of an update takes
 
 **Teleport skills: a skill that is on no key**
 
