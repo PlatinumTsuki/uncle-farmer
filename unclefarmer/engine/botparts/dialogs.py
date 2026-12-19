@@ -78,7 +78,8 @@ class DialogsMixin(Parts):
                 return True
         self.note_dialog(d, "popup closed")
         self.log(_("closed a window the game opened: {what}", what=(texts[0] if texts else "?")[:90]))
-        self.close_dialogs()
+        if self.close_dialogs() and d.get("open", 1) > 1:
+            repair.forget_question(as_bot(self))     # our toolbox question may have been under it
         return True
 
     def dialog(self) -> dict[str, Any]:

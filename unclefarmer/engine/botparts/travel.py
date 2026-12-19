@@ -138,7 +138,9 @@ class TravelMixin(Parts):
         for _attempt in range(tries):
             start = self.map_id()
             was = self.me()
-            if key:
+            # (on the way out of a danger zone, a window the player wants left open would take the
+            # key: the stone is used by its id then, which the window doesn't stop)
+            if key and not (hazards.leaving(self) and self.dialog().get("open")):
                 self.log(_("using the hearthstone key"))
                 self.key(key)
             elif not self.use_item(item):

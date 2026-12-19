@@ -24,6 +24,7 @@
 - A potion you chose by name that runs out is no longer replaced by another potion of the same kind (nor is a typed key left empty): it is announced once that the chosen potion is used up, and running out of THAT potion counts as running out of potions: the run stops, or a restock trip brings it, even when other potions of the kind are left.
 - At the end of a run, the Dungeons tool hands the team over again; walking jobs and scripts without a farm still do not.
 - Potion Maker and Craft equipment: the "no most price" question is asked only for the materials that have to be bought, not for those the bag already holds enough of; Potion Maker says aloud, once per recipe, when a recipe is made from the bag alone because its price page couldn't be read.
+- When another of your characters comes into the game during a run, the end of the run leaves them alone: their experience card is not paused, their beast, pet and medals are not touched, and their bag no longer counts in the run's results.
 
 **Teleport skills: a skill that is on no key**
 

@@ -267,8 +267,16 @@ def check(bot: Bot) -> bool:
 def _put_off(bot: Bot) -> None:
     """Walking out of a danger zone, a question of ours that came late takes the walking keys: close
     it (nothing is spent unconfirmed) and ask again once out."""
-    g = bot.gear
-    if g.pending is None or not owns_question(bot, bot.dialog()) or not bot.close_dialogs():
+    if bot.gear.pending is None or not owns_question(bot, bot.dialog()) or not bot.close_dialogs():
+        return
+    forget_question(bot)
+
+
+def forget_question(bot: Bot) -> None:
+    """A toolbox question of ours was closed unanswered: nothing was spent, and it is asked again
+    without the wait a question that never came gets."""
+    g = getattr(bot, "gear", None)
+    if g is None or g.pending is None:
         return
     g.pending = g.tried = None
     g.failed_at = 0.0

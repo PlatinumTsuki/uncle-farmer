@@ -292,6 +292,7 @@ class Run(threading.Thread):
             # carrying on later, no opening the game again)
             reason = str(e)
             self.failed = True
+            self.other_character = True
             self.end_kind = "player"         # the player's own character came in: the game is theirs
             self.log(reason, speak=True)
         except Stopped as e:
@@ -1002,7 +1003,8 @@ class Run(threading.Thread):
         p: dict[str, Any] = getattr(bot, "p", None) or {}
         if (getattr(self, "medals_back_done", False) or bot is None or self.walk or not self.ended_by_itself
                 or not self.farmed() or self.stop_event.is_set() or not p.get("farm_medals", False)
-                or not p.get("medals_back", False) or self._dead(bot)):
+                or not p.get("medals_back", False) or getattr(self, "other_character", False)
+                or self._dead(bot)):
             return
         self.medals_back_done = True
         try:
@@ -1394,11 +1396,17 @@ class Run(threading.Thread):
     def _pause_card(self, bot: Bot | None) -> None:
         """A farming run over: its running experience card paused (xp_card_pause), so the minutes
         aren't spent standing in town. Not after Stop: the player is there, and every wait would
-        end at once. Best effort - the game may already be gone."""
-        if bot is None or self.walk or self.stop_event.is_set() or not getattr(bot, "farmed", False):
+        end at once. Never another character's card. Best effort - the game may already be gone."""
+        if (bot is None or self.walk or self.stop_event.is_set() or getattr(self, "other_character", False)
+                or not getattr(bot, "farmed", False)):
             return
         try:
+            same = getattr(bot, "same_character", None)     # (another may have come in since the last look)
+            if same is not None:
+                same(bot.a.json("mem self"))
             xpcard.away(bot, _("farming is over"))
+        except WrongCharacter:
+            pass                                            # that character's card is theirs
         except Exception as e:
             carry_on(e, "pausing the experience card at the end")
 

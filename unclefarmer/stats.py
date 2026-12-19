@@ -396,6 +396,12 @@ class _MapPart:
                 "shards": {n: v for n, v in self.shards.items() if v}}
 
 
+def _not_the_runs(bot: object, me: Mapping[str, Any]) -> bool:
+    """Is another character in the game than the run's (by the game's id; no id says nothing)?"""
+    want: object = getattr(bot, "char_id", None)
+    return bool(want and me.get("id") and me.get("id") != want)
+
+
 class Tally:
     """One run. update() is called by the bot between fights; result() can be read any time, from
     any thread: every change to the tally holds self.lock, and result()/results() build their
@@ -521,23 +527,32 @@ class Tally:
         return self.parts.get(self.doing) if self.doing is not None else None
 
     # ------------------------------------------------------------ reading
+    def _reading(self, bot: Parts) -> tuple[list[dict[str, Any]], dict[str, Any], int] | None:
+        """The bag, the character and the map, read now; None when they can't be, or when another
+        character is in the game: none of that is the run's."""
+        try:
+            rows = bot.bag_rows()
+            me = bot.me()               # (after the bag: a switch in between shows here too)
+            mid = bot.map_id()
+        except STOPPING:
+            raise                       # a stop, a death or a lost agent must not read as "no stats"
+        except PausedUnread:
+            return None                 # the game gone as the run pauses or ends: no reading, no failure
+        except Exception as e:          # a reading is a convenience; never stop a run for it
+            note_failure(bot, "the run's statistics", e)
+            return None
+        return None if _not_the_runs(bot, me) else (rows, me, mid)
+
     def update(self, bot: Parts, force: bool = False) -> None:
         now = self.clock.time()
         if not force and now - self.last_update < UPDATE_EVERY:
             return
         self.last_update = now
         self._keep(now)
-        try:
-            rows = bot.bag_rows()
-            me = bot.me()
-            mid = bot.map_id()
-        except STOPPING:
-            raise                       # a stop, a death or a lost agent must not read as "no stats"
-        except PausedUnread:
-            return                      # the game gone as the run pauses or ends: no reading, no failure
-        except Exception as e:          # a reading is a convenience; never stop a run for it
-            note_failure(bot, "the run's statistics", e)
+        read = self._reading(bot)
+        if read is None:
             return
+        rows, me, mid = read
         bag: dict[str, int] = {}
         for r in rows:
             n = (r.get("name") or "").strip()

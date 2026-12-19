@@ -26,7 +26,7 @@ import simgame
 from conftest import Clock, as_bot, raising_with, returning
 from unclefarmer import atlas, atlaslib, catalog, dangerzones, paths, settings
 from unclefarmer.engine import (beasts, chain, chores, crafting, follow, hazards, medals, picking, repair,
-                                runner, talents, triggers)
+                                runner, talents, triggers, xpcard)
 from unclefarmer.engine.bot import Bot
 from unclefarmer.engine.botparts import fighting
 from unclefarmer.engine.botparts.base import (RESPAWN, GameBroken, GameLost, Respawned, Stopped,
@@ -1489,3 +1489,42 @@ def test_another_characters_game_is_left_alone_after_a_step(
     except WrongCharacter:
         assert step == "_talents_back" and when == "at once"  # (passed on to the run's end)
     assert run.other_character and run.end_kind == "player" and not off
+
+
+# ------------------------------------------------------------------ what the seventh review found
+
+def test_the_hearthstone_gets_us_out_past_a_window_the_player_keeps_open(
+        sim_env: Callable[..., simgame.SimGame], monkeypatch: pytest.MonkeyPatch) -> None:
+    game, bot, _said = _game(sim_env, SWAMP, 28, 212)
+    bot.p["close_popups"] = False                  # the player answers the game's windows
+    bot.agent_version, bot.agent_act = 99, True    # (the stone can be used by its id)
+    town, real_use = 1041, simgame.World.use
+
+    def use(world: simgame.World, item: str) -> bool:
+        if item == "Hearthstone" and world.bag.get(item, 0) > 0:
+            world.bag[item] -= 1
+            world.map_id, world.model = town, atlas.model(town)
+            spot = world.model.nearest_walkable(100, 100, 60)
+            assert spot is not None
+            world.x, world.y = float(spot[0]), float(spot[1])
+            return True
+        return real_use(world, item)
+    monkeypatch.setattr(simgame.World, "use", use)
+    game.world.hotkeys["9"], game.world.bag["Hearthstone"] = "Hearthstone", 2
+    game.at.append((game.clock.time() + 1.0,
+                    lambda: game.world.open_window("notice", ["Bob invites you to join the team", "Accept"])))
+    hazards.require_out(bot)                       # the walk can't: the window has the keys
+    assert game.world.map_id == town and game.world.dialog is not None      # home, the window left open
+
+
+def test_the_card_of_a_character_that_came_in_since_is_left_alone(monkeypatch: pytest.MonkeyPatch) -> None:
+    toggled: list[object] = []
+    monkeypatch.setattr(xpcard, "away", lambda *a: toggled.append(a))       # type: ignore[misc]
+
+    def switched(_me: object) -> None:
+        raise WrongCharacter("Bob is logged in")         # nothing has noticed them yet but the game
+    run = _over()
+    nothing: dict[str, Any] = {}
+    bot = SimpleNamespace(farmed=True, same_character=switched, a=SimpleNamespace(json=returning(nothing)))
+    run._pause_card(as_bot(bot))
+    assert toggled == []

@@ -12,7 +12,7 @@ import pytest
 
 import simgame
 from simgame import errors_logged
-from unclefarmer import applog, paths
+from unclefarmer import applog, paths, settings
 from conftest import stand_in
 from unclefarmer.engine.runner import Run
 from collections.abc import Callable
@@ -72,6 +72,49 @@ def test_a_lost_connection_ends_the_run_cleanly(sim_env: Callable[..., simgame.S
     assert game.faults.done.get("drop")
     assert "connection" in s.reason
     assert not s.timed_out and game.held_keys() == set() and errors_logged() == ""
+
+
+def test_another_character_at_the_end_is_left_alone(sim_env: Callable[..., simgame.SimGame],
+                                                    monkeypatch: pytest.MonkeyPatch):
+    # Another character comes into the game mid-farm: the run ends without pausing their
+    # experience card, or counting their bag as the run's.
+    game = sim_env(map_id=5121)
+    game.version = 88
+    settings.save_profile(simgame.NAME, dict(settings.PROFILE_DEFAULTS, xp_card_pause=True))
+    s = simgame.Soak(game, "end_at here\nfarm minutes=30", watchdog=120)
+    switched: list[bool] = []
+    toggles: list[str] = []
+    real_me, real_bag = simgame.World.me, simgame.World.bag_rows
+    real_sheet = simgame.World._sheet_arrives                  # pyright: ignore[reportPrivateUsage]
+
+    def me(world: simgame.World) -> dict[str, Any]:
+        found = real_me(world)
+        return dict(found, id=simgame.ME + 1, name="Bob") if switched else found
+
+    def bag_rows(world: simgame.World) -> list[dict[str, Any]]:
+        return [{"name": "Arnebia Coin", "count": 999999}] if switched else real_bag(world)
+
+    def sheet_arrives(world: simgame.World, now: float) -> None:
+        real_sheet(world, now)
+        if switched and world.sheet is not None:          # their card, running
+            world.sheet = dict(world.sheet, exp_bonus=100, exp_paused=False, exp_seconds=1500)
+
+    def xpbonus(_game: simgame.SimGame, arg: str, _cid: int, _world: simgame.World) -> str:
+        toggles.append(arg)
+        return "sent"
+
+    def switch() -> None:
+        switched.append(True)
+        game.world.sheet = game.world.sheet_seen = game.world.sheet_due = None
+    monkeypatch.setattr(simgame.World, "me", me)
+    monkeypatch.setattr(simgame.World, "bag_rows", bag_rows)
+    monkeypatch.setattr(simgame.World, "_sheet_arrives", sheet_arrives)
+    monkeypatch.setattr(simgame.SimGame, "_cmd_xpbonus", xpbonus, raising=False)
+    s.mark(3.0, switch)
+    s.go()
+    assert s.run.other_character and toggles == []
+    assert s.run.tally is not None and s.run.tally.bag.get("Arnebia Coin") != 999999
+    assert not s.timed_out and errors_logged() == ""
 
 
 @pytest.mark.slow

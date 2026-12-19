@@ -11,8 +11,8 @@ from typing import Any
 import pytest
 from conftest import stand_in
 
-from unclefarmer.engine import medals, runner as R
-from unclefarmer.engine.botparts.base import GameLost, Stopped
+from unclefarmer.engine import medals, runner as R, talents
+from unclefarmer.engine.botparts.base import GameLost, Stopped, WrongCharacter
 
 
 def a_run(p: dict[str, Any], hp: int = 100) -> tuple[R.Run, list[str]]:
@@ -109,6 +109,16 @@ def test_a_failure_putting_them_back_is_only_said(monkeypatch: pytest.MonkeyPatc
     run, lines = a_run(dict(ON))
     run._medals_back()
     assert run.ended_by_itself and any("weren't put back" in line for line in lines)
+
+
+def test_another_characters_medals_are_not_touched(monkeypatch: pytest.MonkeyPatch, calls: list[str]) -> None:
+    def other(b: Any) -> bool:
+        raise WrongCharacter("Bob is logged in")
+    monkeypatch.setattr(talents, "put_back", stand_in(talents.put_back, other))
+    run, _lines = a_run(dict(ON, farm_talents=True, talents_back=True))
+    run.after_farming_done = True
+    run._closing()                            # the talents step meets them: the medals are left alone
+    assert run.other_character and calls == []
 
 
 def test_a_game_gone_is_passed_on(monkeypatch: pytest.MonkeyPatch, calls: list[str]) -> None:
