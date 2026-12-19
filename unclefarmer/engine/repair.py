@@ -214,8 +214,10 @@ def check(bot: Bot) -> bool:
     nothing to repair it ends the run safely, if the profile says so (stop_when_gear_broken):
     broken gear makes every fight harder until the character dies."""
     p = bot.p
-    if (p.get("repair_with") or "toolbox") == "off" or bot.held or getattr(bot, "repairing", False) \
-            or hazards.leaving(bot):   # out of a danger zone first: nothing is mended or stopped on the way
+    if hazards.leaving(bot):     # out of a danger zone first: nothing is mended or stopped on the way
+        _put_off(bot)
+        return False
+    if (p.get("repair_with") or "toolbox") == "off" or bot.held or getattr(bot, "repairing", False):
         return False
     if getattr(bot, "dying_on_purpose", False):
         return False      # the experience loser dies on purpose: a toolbox between deaths is spent for nothing
@@ -260,6 +262,16 @@ def check(bot: Bot) -> bool:
     if not done:
         stop_if_stuck(bot)
     return done
+
+
+def _put_off(bot: Bot) -> None:
+    """Walking out of a danger zone, a question of ours that came late takes the walking keys: close
+    it (nothing is spent unconfirmed) and ask again once out."""
+    g = bot.gear
+    if g.pending is None or not owns_question(bot, bot.dialog()) or not bot.close_dialogs():
+        return
+    g.pending = g.tried = None
+    g.failed_at = 0.0
 
 
 def _cannot_repair(bot: Bot) -> None:

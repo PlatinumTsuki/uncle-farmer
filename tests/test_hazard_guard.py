@@ -1417,3 +1417,75 @@ def test_a_walk_out_that_reads_nonsense_leaves_the_character_to_the_player() -> 
     b.walk_to = _walk_raising(ValueError("no position"))                       # type: ignore[method-assign]
     run._stopped(Stopped("died 3 times - stopping", final=True))
     assert run.end_kind == "stuck" and not run.ended_by_itself and run.why == "no position"
+
+
+# ------------------------------------------------------------------ what the sixth review found
+
+TOOLBOX_QUESTION = ["Do you want to repair all the equipment that is already equipped?", "Confirm", "Cancel"]
+
+
+@pytest.mark.parametrize("late", [0.5, 5.0])      # seconds into the walk out
+def test_a_repair_question_that_comes_late_on_the_way_out_is_closed_and_asked_again(
+        sim_env: Callable[..., simgame.SimGame], monkeypatch: pytest.MonkeyPatch, late: float) -> None:
+    game, bot, _said = _game(sim_env, SWAMP, 60, 212)
+    asked: list[float] = []
+    real_window_key, real_hotkey = simgame.World.window_key, simgame.World._hotkey
+
+    def ask_later(seconds: float) -> None:
+        game.at.append((game.clock.time() + seconds,
+                        lambda: game.world.open_window("repair", list(TOOLBOX_QUESTION))))
+
+    def window_key(world: simgame.World, key: str) -> None:
+        d = world.dialog
+        if d is not None and d["kind"] == "repair" and key == "enter":
+            if d["rows"][d["row"]][0] == "Confirm":
+                world.bag["Alloy Toolbox"] -= 1              # only Confirm spends it, as in the game
+            world.dialog = None
+            return
+        real_window_key(world, key)
+
+    def hotkey(world: simgame.World, key: str) -> None:
+        if world.hotkeys.get(key) != "Alloy Toolbox":
+            real_hotkey(world, key)
+            return
+        asked.append(game.clock.time())
+        if len(asked) > 1:                                    # asked again: answered in time
+            ask_later(0.5)
+    monkeypatch.setattr(simgame.World, "window_key", window_key)
+    monkeypatch.setattr(simgame.World, "_hotkey", hotkey)
+    game.world.hotkeys["4"], game.world.bag["Alloy Toolbox"] = "Alloy Toolbox", 1
+    bot.last_me = {"sheet": {"level": 60}}                    # (the level known: no sheet to read)
+    bot.gear.warned = {1: "low"}
+    repair.check(bot)                                         # asked: no question in time
+    assert bot.gear.pending is not None and len(asked) == 1
+    game.world.x, game.world.y = 28.0, 212.0                  # pulled into the swamp
+    ask_later(late)
+    hazards.require_out(bot)                                  # the late question doesn't hold us there
+    assert not _in_zone(SWAMP, game.world.x, game.world.y)
+    assert game.world.dialog is None and game.world.bag["Alloy Toolbox"] == 1       # closed, nothing spent
+    bot.look_after()                                          # out of it, asked again
+    assert len(asked) == 2 and game.world.bag["Alloy Toolbox"] == 0
+
+
+@pytest.mark.parametrize("when", ["at once", "while watched"])
+@pytest.mark.parametrize("step", ["_after_farming", "_talents_back"])
+def test_another_characters_game_is_left_alone_after_a_step(
+        monkeypatch: pytest.MonkeyPatch, step: str, when: str) -> None:
+    other = WrongCharacter("Bob is logged in")
+
+    def ends(*_a: object, **_kw: object) -> None:
+        raise other if when == "at once" else _stuck_stop()
+    monkeypatch.setattr(triggers, "run_stage", ends)
+    monkeypatch.setattr(talents, "put_back", ends)
+    off = _spy_beast_off(monkeypatch)
+    run, b = _over(), Guarded(other)                          # (the watch meets the other character)
+    b.p.update(farm_talents=True, talents_back=True)
+    run.bot, run.walk, run.ended_by_itself = as_bot(b), False, True
+    monkeypatch.setattr(run, "farmed", returning(True))
+    monkeypatch.setattr(run, "_dead", returning(False))
+    monkeypatch.setattr(run, "save_place", returning(None))
+    try:
+        getattr(run, step)()
+    except WrongCharacter:
+        assert step == "_talents_back" and when == "at once"  # (passed on to the run's end)
+    assert run.other_character and run.end_kind == "player" and not off

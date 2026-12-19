@@ -1035,6 +1035,9 @@ class Run(threading.Thread):
         # character in it, is passed on: the end handles those as it always does.
         try:
             talents.put_back(bot)
+        except WrongCharacter:
+            self.other_character, self.end_kind = True, "player"     # (before the finally: hands off)
+            raise
         except Stopped as e:
             stuck = getattr(e, "stuck_in_zone", False)
             if stuck:
@@ -1155,8 +1158,8 @@ class Run(threading.Thread):
         """The run's end got off the beast (and put the pet away when asked) before the list, and
         the list's trips get back on to travel: off again once it is over, so the run still ends
         on foot (seen: both characters left riding in town after a shard sale). Not after Stop."""
-        if self.stop_event.is_set() or self.end_kind == "stuck":
-            return                  # (a character stuck in a danger zone keeps its beast on)
+        if self.stop_event.is_set() or self.end_kind == "stuck" or self.other_character:
+            return      # (stuck in a danger zone: its beast stays on; another character: not ours to touch)
         from . import beasts, pets
         try:
             beasts.off(bot)
