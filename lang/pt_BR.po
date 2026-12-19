@@ -2958,6 +2958,9 @@ msgstr "Recompensas de caça (&i)"
 msgid "Hunting bounties"
 msgstr "Recompensas de caça"
 
+msgid "I can't come any closer: you are in {zone}."
+msgstr ""
+
 msgid ""
 "I can't see you. Press E in the game, copy it with Shift+C and send: come <what you copied>"
 msgstr ""
@@ -5843,6 +5846,9 @@ msgstr "A corrente de personagens parou: a desconexão não respondeu"
 msgid "The character chain stopped: logging out didn't work ({why})"
 msgstr "A corrente de personagens parou: a desconexão não funcionou ({why})"
 
+msgid "The character chain stopped: {why}"
+msgstr ""
+
 msgid "The character is on {here}, not on {map}: go to this spot's map first."
 msgstr ""
 "O personagem está em {here}, não em {map}: vá primeiro ao mapa deste lugar."
@@ -7808,6 +7814,9 @@ msgstr ""
 msgid "couldn't get into the secret room"
 msgstr "não foi possível entrar na sala secreta"
 
+msgid "couldn't get out of {zone}"
+msgstr ""
+
 msgid "couldn't get out of {zone} - please take over"
 msgstr ""
 
@@ -8537,6 +8546,9 @@ msgstr "recompensas de caça: {list}"
 msgid "in Uncle Farmer and in the games only"
 msgstr "só no Uncle Farmer e nos jogos"
 
+msgid "in a danger zone, out of reach from safe ground"
+msgstr ""
+
 msgid "in a no-go circle of this farming spot"
 msgstr "em um círculo proibido deste local de farm"
 
@@ -8591,7 +8603,7 @@ msgstr "em {where}"
 msgid "in {who}'s game"
 msgstr "no jogo de {who}"
 
-msgid "in {zone} with nothing to protect us - leaving it"
+msgid "in {zone} - leaving it"
 msgstr ""
 
 msgid "it didn't start"
@@ -12643,6 +12655,9 @@ msgstr "{name} desapareceu, e nenhum dos nossos ataques o atingiu"
 msgid "{name} is in the way - fighting it"
 msgstr "{name} está no caminho — lutando contra ele"
 
+msgid "{name} is in {zone}: waiting at its edge"
+msgstr ""
+
 msgid ""
 "{name} is logged in, not {who}: the transfer's {side} is that character's"
 msgstr ""
@@ -13352,6 +13367,9 @@ msgstr "{why}, mas {n} chegaram na bolsa: comprados por {cost} gold coins"
 
 msgid "{w} by {h} tiles, {n} exits."
 msgstr "{w} por {h} casas, {n} saídas."
+
+msgid "{zone} on {map} couldn't be walled off: the bot can walk into it"
+msgstr ""
 
 msgid "{zone} on {map} is dangerous: the bot stays out of it"
 msgstr ""

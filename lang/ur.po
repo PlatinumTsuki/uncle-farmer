@@ -2964,6 +2964,9 @@ msgstr "Hunting bount&ies"
 msgid "Hunting bounties"
 msgstr "Hunting bounties"
 
+msgid "I can't come any closer: you are in {zone}."
+msgstr "Main aur qareeb nahi aa sakta: aap {zone} mein hain."
+
 msgid ""
 "I can't see you. Press E in the game, copy it with Shift+C and send: come <what you copied>"
 msgstr ""
@@ -5876,6 +5879,9 @@ msgstr "Kirdaaron ki chain ruk gayi: log out ka jawab nahin aaya"
 msgid "The character chain stopped: logging out didn't work ({why})"
 msgstr "Kirdaaron ki chain ruk gayi: log out nahin hua ({why})"
 
+msgid "The character chain stopped: {why}"
+msgstr "Kirdaaron ki chain ruk gayi: {why}"
+
 msgid "The character is on {here}, not on {map}: go to this spot's map first."
 msgstr ""
 "character {here} par hai, {map} par nahi: pehle is spot ke map par jayein."
@@ -7878,6 +7884,9 @@ msgstr "Pharmacist tak pohanchne ke liye gang ke outer hall mein nahi ja saka"
 msgid "couldn't get into the secret room"
 msgstr "secret room mein nahi ja sake"
 
+msgid "couldn't get out of {zone}"
+msgstr "{zone} se bahar nahi nikal sake"
+
 msgid "couldn't get out of {zone} - please take over"
 msgstr "{zone} se bahar nahi nikal sake - ab aap sambhalein"
 
@@ -8615,6 +8624,9 @@ msgstr "hunting bounties: {list}"
 msgid "in Uncle Farmer and in the games only"
 msgstr "sirf Uncle Farmer aur games mein"
 
+msgid "in a danger zone, out of reach from safe ground"
+msgstr "khatarnak jagah mein, mehfooz zameen se pahunch se bahar"
+
 msgid "in a no-go circle of this farming spot"
 msgstr "is farming spot ke no-go circle mein"
 
@@ -8670,8 +8682,8 @@ msgstr "{where} mein"
 msgid "in {who}'s game"
 msgstr "{who} ke game mein"
 
-msgid "in {zone} with nothing to protect us - leaving it"
-msgstr "{zone} mein koi hifazat nahi - bahar nikal rahe hain"
+msgid "in {zone} - leaving it"
+msgstr "{zone} mein - bahar nikal rahe hain"
 
 msgid "it didn't start"
 msgstr "yeh shuru nahi hua"
@@ -12768,6 +12780,9 @@ msgstr "{name} gayab ho gaya, aur hamara koi hit us par nahi laga"
 msgid "{name} is in the way - fighting it"
 msgstr "{name} raaste mein hai - is se lar rahe hain"
 
+msgid "{name} is in {zone}: waiting at its edge"
+msgstr "{name} {zone} mein hai: kinare par intezar"
+
 msgid ""
 "{name} is logged in, not {who}: the transfer's {side} is that character's"
 msgstr ""
@@ -13488,6 +13503,9 @@ msgstr "{why}, lekin {n} bag mein aa gaye: {cost} gold coins mein khareede"
 msgid "{w} by {h} tiles, {n} exits."
 msgstr "{w} bar {h} tiles, {n} exits."
 
+msgid "{zone} on {map} couldn't be walled off: the bot can walk into it"
+msgstr "{zone} ({map}) band nahi ho saki: bot is mein ja sakta hai"
+
 msgid "{zone} on {map} is dangerous: the bot stays out of it"
 msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 
@@ -13739,6 +13757,9 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 
 #~ msgid "going into a dungeon"
 #~ msgstr "dungeon mein ja rahe hain"
+
+#~ msgid "in {zone} with nothing to protect us - leaving it"
+#~ msgstr "{zone} mein koi hifazat nahi - bahar nikal rahe hain"
 
 #~ msgid "made {n} batches of potions"
 #~ msgstr "potions ke {n} batch banaye"

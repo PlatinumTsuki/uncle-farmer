@@ -70,6 +70,7 @@ class Stopped(Exception):
     asked: bool     # a player asked for it (home): not farming ending by itself, so no after-stop action
     chain_end: str  # for a character chain (Run.end_kind): "done" (nothing more today), "day_over"
     plan_rule: bool  # the run ended the way the plan said (its stop_when rule, the next level, every farm done): no trouble
+    stuck_in_zone: bool  # couldn't get out of a danger zone: the player takes over, nowhere else is walked to
 
     def __init__(self, *args: object, final: bool = False) -> None:
         super().__init__(*args)

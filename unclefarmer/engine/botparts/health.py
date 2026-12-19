@@ -431,8 +431,9 @@ class HealthMixin(Parts):
         if following:
             order = self._follower_order(following, where, order)
         if zone:
-            order = self._out_of_zone_order(order, bool(following))
-            self.log(_("died in {zone}: not coming back on the spot", zone=zone))
+            before, order = order, self._out_of_zone_order(order, bool(following))
+            # (said aloud when it changes what the player chose)
+            self.log(_("died in {zone}: not coming back on the spot", zone=zone), speak=order[:1] != before[:1])
         for k in order:
             if self.find_entry(top, RESPAWN[k]) is None:
                 continue
@@ -474,10 +475,12 @@ class HealthMixin(Parts):
 
     @staticmethod
     def _out_of_zone_order(order: list[str], following: bool) -> list[str]:
-        """Dead in a danger zone: coming back on the spot would stand us in it again. The city first,
-        even with the crystals ticked; a follower keeps its team's order, without the spot."""
+        """Dead in a danger zone: coming back on the spot would stand us in it again. With the crystals
+        ticked, the city before them; a follower keeps its team's order, without the spot."""
         order = [k for k in order if k != "crystal_spot"]
-        return order if following else ["city"] + [k for k in order if k != "city"]
+        if following or "crystal_map" not in order:
+            return order
+        return ["city"] + [k for k in order if k != "city"]
 
     def _follower_order(self, leader: str, where: str, order: list[str]) -> list[str]:
         """A follower's order: the leader's rule sent earlier, else their answer to our question,
@@ -769,6 +772,8 @@ class HealthMixin(Parts):
         return self._mp_refresh_due()
 
     def _check_panic(self, share: float, now: float) -> None:
+        if hazards.leaving(self):
+            return               # walking out of a danger zone comes first: the rules apply again once out
         p = self.p
         flee = share < p["panic_below"] and self.may_flee()
         if share < p["panic_below"] and (p.get("stop_on_panic", False) or flee):
@@ -846,7 +851,7 @@ class HealthMixin(Parts):
         # The game's first "about to break" warning: one toolbox mends everything we wear.
         repair.check(as_bot(self))
 
-        if not self.requests.empty():
+        if not self.requests.empty() and not hazards.leaving(self):     # (after the walk out of a zone)
             self.run_requests()
 
         self._check_panic(share, now)

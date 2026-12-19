@@ -34,6 +34,7 @@ LEFT_OUT = {
     # Replayed over two nights (turkey cave, Margit Rainforest, 2026-11-15): every one of these
     # could be walked to, by a way round longer than walk_dist's DIST_LIMIT. None was a hole in the map.
     "no way": N_("no way to walk there, or only a very long way round"),
+    "danger": N_("in a danger zone, out of reach from safe ground"),
     "doomed": N_("about to be killed by someone else"),
 }
 
@@ -188,6 +189,8 @@ class FightingMixin(Parts):
                 hazards.leave(as_bot(self))       # out of a danger zone first (not managed: guard on)
                 calm = self.clock.time()
                 continue
+            if hazards.stuck(as_bot(self), snap):
+                calm = self.clock.time()     # in a zone we couldn't leave: stay on guard (potions, a respawn)
             hitting = self.attackers()
             close = [e for e in self.targets(snap) if e["id"] in hitting]
             if close:
@@ -645,7 +648,7 @@ class FightingMixin(Parts):
             # (untrackable drops the note of one that has moved off the spot it was refused on)
             refused_again=frozenset(e["id"] for e in held if e["id"] in hitting and self._refused_again(e, now)),
             untrackable=frozenset(e["id"] for e in held if self.untrackable(e, now)),
-            reach=rng)
+            reach=rng, danger=hazards.monsters_inside(as_bot(self), snap, monsters))
         rules = picking.Rules(area=area, only=only, skip=skip, avoid_rects=avoid_rects, limit=limit,
                               no_go=tuple(getattr(self, "spot_no_go", ())),
                               boss_keep=self.p.get("boss_distance", 40),
@@ -1518,6 +1521,10 @@ class FightingMixin(Parts):
             f.press_block = "wait" if skill is not None else "return"
             if skill is None:
                 self.ended("out of reach")
+            return False
+        if follow and hazards.blocks_walk(as_bot(self), f.snap, f.m):
+            self.ended("zone")      # the follow attack would walk us into a danger zone
+            f.press_block = "return"
             return False
         if retry and not self.clear_shot(f.snap["self"], f.m, snap_map(f.snap)):
             self.leave(f.mid, "no shot", self.UNSELECTED_SKIP)

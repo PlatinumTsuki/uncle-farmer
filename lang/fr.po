@@ -2984,6 +2984,9 @@ msgstr "Pr&imes de chasse"
 msgid "Hunting bounties"
 msgstr "Primes de chasse"
 
+msgid "I can't come any closer: you are in {zone}."
+msgstr "Je ne peux pas venir plus près : vous êtes dans {zone}."
+
 msgid ""
 "I can't see you. Press E in the game, copy it with Shift+C and send: come <what you copied>"
 msgstr ""
@@ -5923,6 +5926,9 @@ msgid "The character chain stopped: logging out didn't work ({why})"
 msgstr ""
 "La chaîne de personnages s'est arrêtée : la déconnexion n'a pas marché ({why})"
 
+msgid "The character chain stopped: {why}"
+msgstr "La chaîne de personnages s'est arrêtée : {why}"
+
 msgid "The character is on {here}, not on {map}: go to this spot's map first."
 msgstr ""
 "Le personnage est sur {here}, pas sur {map} : aller d'abord sur la carte de ce spot."
@@ -7941,6 +7947,9 @@ msgstr ""
 msgid "couldn't get into the secret room"
 msgstr "impossible d'entrer dans la salle secrète"
 
+msgid "couldn't get out of {zone}"
+msgstr "impossible de sortir de {zone}"
+
 msgid "couldn't get out of {zone} - please take over"
 msgstr "impossible de sortir de {zone} : prenez la main"
 
@@ -8681,6 +8690,9 @@ msgstr "primes de chasse : {list}"
 msgid "in Uncle Farmer and in the games only"
 msgstr "dans Uncle Farmer et dans les jeux seulement"
 
+msgid "in a danger zone, out of reach from safe ground"
+msgstr "dans une zone dangereuse, hors de portée depuis le sol sûr"
+
 msgid "in a no-go circle of this farming spot"
 msgstr "dans un cercle interdit de ce spot de farming"
 
@@ -8736,8 +8748,8 @@ msgstr "dans {where}"
 msgid "in {who}'s game"
 msgstr "dans le jeu de {who}"
 
-msgid "in {zone} with nothing to protect us - leaving it"
-msgstr "dans {zone} sans aucune protection : on en sort"
+msgid "in {zone} - leaving it"
+msgstr "dans {zone} : on en sort"
 
 msgid "it didn't start"
 msgstr "la partie n'a pas démarré"
@@ -12852,6 +12864,9 @@ msgstr "{name} a disparu, et aucun de nos coups ne l'a touché"
 msgid "{name} is in the way - fighting it"
 msgstr "{name} bloque le passage - combat"
 
+msgid "{name} is in {zone}: waiting at its edge"
+msgstr "{name} est dans {zone} : on attend au bord"
+
 msgid ""
 "{name} is logged in, not {who}: the transfer's {side} is that character's"
 msgstr ""
@@ -13578,6 +13593,9 @@ msgstr ""
 msgid "{w} by {h} tiles, {n} exits."
 msgstr "{w} sur {h} cases, {n} sorties."
 
+msgid "{zone} on {map} couldn't be walled off: the bot can walk into it"
+msgstr "impossible de fermer {zone} ({map}) : le bot peut y entrer"
+
 msgid "{zone} on {map} is dangerous: the bot stays out of it"
 msgstr "{zone} ({map}) est une zone dangereuse : le bot n'y entre pas"
 
@@ -13798,6 +13816,9 @@ msgstr "{zone} ({map}) est une zone dangereuse : le bot n'y entre pas"
 
 #~ msgid "going into a dungeon"
 #~ msgstr "entrée dans un donjon"
+
+#~ msgid "in {zone} with nothing to protect us - leaving it"
+#~ msgstr "dans {zone} sans aucune protection : on en sort"
 
 #~ msgid "no {item} left - drinking {other} instead"
 #~ msgstr "plus de {item} - {other} est bu à la place"

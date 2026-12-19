@@ -21,7 +21,7 @@ from ..clock import CLOCK, Clock, clock_for
 from ..errors import carry_on
 from ..i18n import _
 from ..link import agents, AgentError, AgentLink, server_name
-from . import (chain, chores, deadserver, keyboard, keyslots, medals, restarts, resume, takeback, talents, teamlead, triggers,
+from . import (chain, chores, deadserver, hazards, keyboard, keyslots, medals, restarts, resume, takeback, talents, teamlead, triggers,
                xpcard)
 from .bot import Bot, Respawned, Stopped
 from .botparts.base import GameBroken, GameLost, WrongCharacter
@@ -727,6 +727,8 @@ class Run(threading.Thread):
     # ---------------------------------------------------------------- running and stopping
     def _play(self, bot: Bot) -> str | None:
         """The plan or script itself, then the end of a finished run. A reason when not "finished"."""
+        if not self._keyboard_errand():
+            hazards.require_out(bot)      # a run that starts inside a danger zone walks out of it first
         kind = getattr(self, "kind", "")
         if kind == "trigger":
             if not triggers.ticked(bot.p, self.text):
@@ -790,6 +792,8 @@ class Run(threading.Thread):
             self.lost_connection, self.login_refused = e.connection, e.refused
             return reason
         bot = self.bot
+        if bot is not None:
+            hazards.stopped(bot)          # (the player's Stop inside a danger zone: where we are is said)
         if bot is not None and not self.stop_event.is_set() and not self.walk:
             try:
                 bot.check_game(force=True)   # a frozen game looks like a stuck walk, or any other failure

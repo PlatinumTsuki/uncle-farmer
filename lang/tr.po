@@ -2921,6 +2921,9 @@ msgstr ""
 msgid "Hunting bounties"
 msgstr ""
 
+msgid "I can't come any closer: you are in {zone}."
+msgstr ""
+
 msgid ""
 "I can't see you. Press E in the game, copy it with Shift+C and send: come <what you copied>"
 msgstr ""
@@ -5752,6 +5755,9 @@ msgstr ""
 msgid "The character chain stopped: logging out didn't work ({why})"
 msgstr ""
 
+msgid "The character chain stopped: {why}"
+msgstr ""
+
 msgid "The character is on {here}, not on {map}: go to this spot's map first."
 msgstr ""
 "Karakter {map} üzerinde değil, {here} üzerinde: önce bu noktanın haritasına git."
@@ -7674,6 +7680,9 @@ msgstr ""
 msgid "couldn't get into the secret room"
 msgstr "gizli odaya girilemedi"
 
+msgid "couldn't get out of {zone}"
+msgstr ""
+
 msgid "couldn't get out of {zone} - please take over"
 msgstr ""
 
@@ -8389,6 +8398,9 @@ msgstr ""
 msgid "in Uncle Farmer and in the games only"
 msgstr ""
 
+msgid "in a danger zone, out of reach from safe ground"
+msgstr ""
+
 msgid "in a no-go circle of this farming spot"
 msgstr ""
 
@@ -8440,7 +8452,7 @@ msgstr "{where} içinde"
 msgid "in {who}'s game"
 msgstr "{who} adlı oyuncunun oyununda"
 
-msgid "in {zone} with nothing to protect us - leaving it"
+msgid "in {zone} - leaving it"
 msgstr ""
 
 msgid "it didn't start"
@@ -12424,6 +12436,9 @@ msgstr "{name} gitti ve vuruşlarımızın hiçbiri ona isabet etmedi"
 msgid "{name} is in the way - fighting it"
 msgstr "{name} yolu kesiyor - onunla dövüşülüyor"
 
+msgid "{name} is in {zone}: waiting at its edge"
+msgstr ""
+
 msgid ""
 "{name} is logged in, not {who}: the transfer's {side} is that character's"
 msgstr ""
@@ -13121,6 +13136,9 @@ msgstr ""
 
 msgid "{w} by {h} tiles, {n} exits."
 msgstr "{w} x {h} kare, {n} çıkış."
+
+msgid "{zone} on {map} couldn't be walled off: the bot can walk into it"
+msgstr ""
 
 msgid "{zone} on {map} is dangerous: the bot stays out of it"
 msgstr ""

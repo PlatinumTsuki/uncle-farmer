@@ -34,7 +34,7 @@ from .. import atlas, gamekeys
 from .. import phrases as phrase_book
 from ..clock import clock_for
 from ..i18n import N_, _
-from . import followopts, pets, teamheal, xpcard
+from . import followopts, hazards, pets, teamheal, xpcard
 from .botparts.base import STOPPING, NoWay, note_failure, snap_map
 from .botparts.parts import Sighting
 
@@ -104,13 +104,14 @@ def _beside(bot: Bot, p: dict[str, Any]):
 def _walk_up(bot: Bot, name: str, cell: tuple[int, int], near: int = NEAR) -> str:
     """Walk towards cell, stopping as soon as the player is within near (NEAR, or the distance the
     player chose), or has moved on more than GAP from the cell (walking on to where they were left
-    us trailing behind; the caller aims again at where they are now)."""
+    us trailing behind; the caller aims again at where they are now). In a danger zone, only up to
+    its edge."""
     def close(me: dict[str, Any]):
         p = find_player(bot.snap(), name)
         if p is None:
             return False
         return _dist(me, p) <= near or math.hypot(p["x"] - cell[0], p["y"] - cell[1]) > GAP
-    return bot.walk_to(cell, near=close)
+    return bot.walk_to(hazards.safe_spot(bot, *cell), near=close)
 
 
 def _agent(bot: Bot):
@@ -155,6 +156,8 @@ def teleport(bot: Bot, name: str, them: dict[str, Any] | None = None, *, verifie
         tp["server_cooldown"] = False
     if _agent(bot) < 25 or tp["off"] or now < tp["next"] or who in tp["not_leader"] or bot.in_fight:
         return False
+    if them is not None and "x" in them and hazards.zone_of(bot, them["x"], them["y"]):
+        return False             # never a teleport into a danger zone
     key = bot.p.get("teleport_key") or "shift+p"
     before = bot.me()
     t0 = bot.a.json("said 0").get("now", 0)
@@ -203,9 +206,9 @@ def _look_for(bot: Bot, name: str, where: Sighting) -> None:
     bot.log(_("{name} was last seen on {map} at {x}, {y} - looking there", name=name, map=atlas.label(mid),
               x=x, y=y))
     if bot.map_id() != mid:
-        bot.travel(mid, (x, y))
+        bot.travel(mid, hazards.safe_spot(bot, x, y, mid))
     else:
-        bot.walk_to((x, y), near=lambda me: find_player(bot.snap(), name) is not None)
+        bot.walk_to(hazards.safe_spot(bot, x, y, mid), near=lambda me: find_player(bot.snap(), name) is not None)
 
 
 def parse_location(text: str):
@@ -266,6 +269,10 @@ def _come_to(bot: Bot, name: str, map_id: int | None, cell: tuple[int, int] | No
         snap = bot.snap()
         p = find_player(snap, name)
         if p:
+            zone = hazards.zone_of(bot, p["x"], p["y"], snap_map(snap))
+            if zone:
+                _walk_up(bot, name, _beside(bot, p))
+                return _("I can't come any closer: you are in {zone}.", zone=zone)
             if _come_up(bot, name, snap, p):
                 return _("Here, next to you.")
             continue                       # out of view again: look for them the other ways
@@ -273,12 +280,12 @@ def _come_to(bot: Bot, name: str, map_id: int | None, cell: tuple[int, int] | No
             continue
         if map_id is not None and bot.map_id() != map_id:
             bot.log(_("going to {map} to find {name}", map=atlas.label(map_id), name=name))
-            bot.travel(map_id, cell)
+            bot.travel(map_id, hazards.safe_spot(bot, cell[0], cell[1], map_id) if cell else None)
             continue
         if cell and not went_to_cell and (map_id is None or bot.map_id() == map_id):
             went_to_cell = True
             bot.log(_("going to {x}, {y}, where {name} said they are", x=cell[0], y=cell[1], name=name))
-            bot.walk_to((cell[0], cell[1]), near=in_view)
+            bot.walk_to(hazards.safe_spot(bot, cell[0], cell[1]), near=in_view)
             continue
         seen = _last_seen(bot, name)
         if seen and looked is None and (map_id is None or seen[0] == map_id):
@@ -312,7 +319,7 @@ def _come_where_known(bot: Bot, name: str, in_view: Callable[[dict[str, Any]], b
         mid, x, y = where
         if bot.map_id() != mid:
             bot.log(_("going to {name} on {map}", name=name, map=atlas.label(mid)))
-            bot.travel(mid, (x, y))
+            bot.travel(mid, hazards.safe_spot(bot, x, y, mid))
         elif not (_dist(bot.me(), {"x": x, "y": y}) > TELEPORT_FROM
                   and teleport(bot, name, {"x": x, "y": y})):
             _walk_up(bot, name, (x, y))
@@ -323,7 +330,7 @@ def _come_where_known(bot: Bot, name: str, in_view: Callable[[dict[str, Any]], b
         if not (_dist(bot.me(), them) > TELEPORT_FROM and teleport(bot, name, them)):
             bot.log(_("{name} is on this map at {x}, {y} - going there", name=name, x=int(spot[0]),
                       y=int(spot[1])))
-            bot.walk_to((int(spot[0]), int(spot[1])), near=in_view)
+            bot.walk_to(hazards.safe_spot(bot, int(spot[0]), int(spot[1])), near=in_view)
         return True
     return False
 
@@ -424,6 +431,9 @@ def _follow(bot: Bot, name: str):
             snap = bot.snap()
             bot.day_gate()                     # following farms the leader's map
             me = bot.look_after(snap["self"])
+            if hazards.must_leave(bot, snap):
+                hazards.leave(bot)           # (the follow goes on once out)
+                continue
             here = snap_map(snap)
             dungeon = _out_of_dungeon(bot, dungeon, here)
             p = find_player(snap, name)
@@ -501,6 +511,7 @@ def _wait_for_leader(bot: Bot, name: str, why: str) -> None:
     told_off = False
     while True:
         bot.check()
+        hazards.leave(bot)          # waiting in a danger zone is no waiting place
         if bot.attackers() and not followopts.heal_only(bot):    # (a healer only: no fight, it waits on)
             # then on to the teleport and the sleep: one it won't fight (a boss, a skip name) still
             # hitting us would otherwise make this a loop that never rests
@@ -535,6 +546,8 @@ def _keep_up(bot: Bot, name: str, snap: dict[str, Any], me: dict[str, Any], p: d
         bot.fight(mob)
         return
     near = keep(bot)
+    if _waits_at_zone_edge(bot, name, snap, me, p, near):
+        return
     # (never inside the distance the player chose: Shift+P lands us right beside them)
     if _dist(me, p) > max(TELEPORT_FROM, near + GAP) and teleport(bot, name, p):
         return
@@ -542,6 +555,28 @@ def _keep_up(bot: Bot, name: str, snap: dict[str, Any], me: dict[str, Any], p: d
         _walk_up(bot, name, _beside(bot, p), near)
         return
     bot.sleep(0.3)
+
+
+def _waits_at_zone_edge(bot: Bot, name: str, snap: dict[str, Any], me: dict[str, Any], p: dict[str, Any],
+                        near: int) -> bool:
+    """They stand in a danger zone: never followed into it nor teleported to, but waited for at its
+    edge (said once while they stay in it). False when they don't."""
+    mid = snap_map(snap)
+    zone = hazards.zone_of(bot, p["x"], p["y"], mid)
+    st = getattr(bot, "zone", None)
+    if zone is None:
+        if st is not None:
+            st.beside = None
+        return False
+    if st is not None and st.beside != zone:
+        st.beside = zone
+        bot.log(_("{name} is in {zone}: waiting at its edge", name=name, zone=zone), speak=True)
+    spot = hazards.safe_spot(bot, *_beside(bot, p), mid=mid)
+    if math.hypot(me["x"] - spot[0], me["y"] - spot[1]) > 1.5 and _dist(me, p) > near + (GAP - NEAR):
+        _walk_up(bot, name, _beside(bot, p), near)
+    else:
+        bot.sleep(0.3)
+    return True
 
 
 def _follow_where_known(bot: Bot, name: str, here: int, me: dict[str, Any]) -> tuple[int, float, float] | bool | None:
@@ -552,7 +587,7 @@ def _follow_where_known(bot: Bot, name: str, here: int, me: dict[str, Any]) -> t
         mid, x, y = where
         if here != mid:
             bot.log(_("{name} went to {map} - going too", name=name, map=atlas.label(mid)))
-            bot.travel(mid, (x, y))
+            bot.travel(mid, hazards.safe_spot(bot, x, y, mid))
         elif not (_dist(me, {"x": x, "y": y}) > TELEPORT_FROM and teleport(bot, name, {"x": x, "y": y})):
             _walk_up(bot, name, (int(x), int(y)))
         return True

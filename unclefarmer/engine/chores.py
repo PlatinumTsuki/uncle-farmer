@@ -541,8 +541,8 @@ def back_to_gang_base(b: Bot, mid: int, cell: tuple[int, int], name: str | None)
         elif not _into_start_base(b, crafting.camp_gang(name)):
             raise Stopped(_("the Gang Entrance didn't let us in"))
     except Stopped as e:
-        if b.stop_event.is_set() or isinstance(e, (GameLost, WrongCharacter)):
-            raise           # Stop, the game gone, or another character in it: no "staying here"
+        if b.stop_event.is_set() or isinstance(e, (GameLost, WrongCharacter)) or getattr(e, "stuck_in_zone", False):
+            raise           # Stop, the game gone, another character in it, or stuck in a danger zone: no "staying here"
         b.close_dialogs()
         b.log(_("couldn't get back into the gang's base ({why}) - staying here", why=e), speak=True)
         return True
