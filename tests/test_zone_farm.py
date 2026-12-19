@@ -725,6 +725,7 @@ def test_a_trip_from_inside_walks_out_and_takes_the_beast_off(sim_env: Callable[
 @pytest.mark.parametrize("why,line", [
     ("refused", "Shadow Wolf wouldn't go on - staying out of lava lake"),
     ("old agent", "fusion power can't be read (the game's agent is too old: update it) - staying out of the zones"),
+    ("sheet asked", "fusion power can't be read - staying out of lava lake"),   # (a new agent: it failed)
 ])
 def test_a_beast_that_cannot_go_in_keeps_us_out(sim_env: Callable[..., simgame.SimGame],
                                                 monkeypatch: pytest.MonkeyPatch, why: str, line: str) -> None:
@@ -737,6 +738,8 @@ def test_a_beast_that_cannot_go_in_keeps_us_out(sim_env: Callable[..., simgame.S
         monkeypatch.setattr(w, "_use_beast", never)
     else:
         bot.agent_sheet = False
+        if why == "old agent":
+            bot.agent_version = 42
     bot.farm(LAVA, minutes=5)
     _safe_at_the_end(game)
     assert not _lines(said, "in lava lake, protected")
@@ -1437,6 +1440,15 @@ def test_a_pause_a_stop_and_a_message_say_how_long_the_beast_lasts() -> None:
     assert b.lines[-1] == "stopped inside lava lake: leave it yourself (Shadow Wolf comes off in about 10 minutes)"
 
 
+@pytest.mark.parametrize("due", ["beast", "talent", "hit"])
+def test_no_minutes_in_a_message_when_nothing_protects_us_in_a_zone(due: str) -> None:
+    b = Flaky()
+    _until_in(b)
+    b.zone.power, b._snap_map_id = 45.0, LAVA                        # type: ignore[attr-defined]
+    b.zone.state, b.zone.due = hazards.LEAVING, due
+    assert hazards.pm_note(b) == ""
+
+
 def test_a_message_answers_with_the_minutes_left_in_a_zone() -> None:
     b = Flaky()
     _until_in(b)
@@ -1449,7 +1461,7 @@ def test_a_message_answers_with_the_minutes_left_in_a_zone() -> None:
     class Me:
         host, pid = Host(), 1
     note = messages.Messenger._fusion_note(cast(Any, Me()))
-    assert note == " in lava lake: the fusion beast comes off in about 15 minutes"
+    assert note == " In lava lake: the fusion beast comes off in about 15 minutes"
 
 
 def test_with_the_talent_a_pause_gives_no_countdown() -> None:

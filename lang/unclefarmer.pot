@@ -11113,6 +11113,9 @@ msgstr ""
 msgid "the talent master's menu has no Reset Talents"
 msgstr ""
 
+msgid "the talents can't be read - staying out of {zone}"
+msgstr ""
+
 msgid "the talents can't be read - they stay as they are"
 msgstr ""
 

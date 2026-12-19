@@ -1276,6 +1276,8 @@ class Runner:
     farmed_any = False            # a farm ran (or had run before the run was cut off)
     refusal = ""                  # why the last farm refused wasn't farmed (FarmRefused)
     refused_lines: frozenset[int] = frozenset()     # farm lines refused since a farm last ran
+    failed_farm = ""              # the last farm that ran ended on a protection that failed: why
+    protection_failed = False     # a beast didn't protect us: the run's end is not the plan's own
 
     def __init__(self, bot: Bot, text: str):
         self.bot = bot
@@ -1445,6 +1447,8 @@ class Runner:
             self.block(self.main)
             if self.main_run and self.refusal and not self.farmed_any:
                 raise self._refused_stop(self.refusal)     # nothing at all could be farmed
+            if self.main_run and self.failed_farm:
+                raise self._refused_stop(self.failed_farm)     # it ended on a protection that failed
             self.bot.log(_("script finished"))
         except _End as e:
             self.bot.log(str(e) or _("script stopped itself"))
@@ -1909,14 +1913,24 @@ class Runner:
                    until=(lambda: bool(self.value(until, node.line))) if until is not None else None,
                    nogo=o.get("nogo") or (), points=o.get("points") or ())
         except FarmRefused as e:
-            if not e.started:                  # not farmed at all: the script goes on
-                self._farm_refused(node.line, str(e))
-                return
-            b.log(str(e))
+            self._refusal(node.line, e)
+            return
         self._farm_ran()
 
     def _farm_ran(self) -> None:
-        self.farmed_any, self.refused_lines = True, frozenset()
+        self.farmed_any, self.refused_lines, self.failed_farm = True, frozenset(), ""
+
+    def _refusal(self, line: int, e: FarmRefused) -> None:
+        """A farm refused: passed over when it never got onto its map (the script goes on), else farmed
+        as far as it went - a protection that failed is then the run's end reason if nothing comes after."""
+        self.protection_failed = self.protection_failed or e.failed
+        if not e.went_in:
+            self._farm_refused(line, str(e))
+            return
+        self.bot.log(str(e))
+        self._farm_ran()
+        if e.failed:
+            self.failed_farm = str(e)
 
     def _farm_refused(self, line: int, why: str) -> None:
         """A farm refused (a map poisoned all over, nothing protecting us). Refused again with
@@ -1927,13 +1941,13 @@ class Runner:
         self.refusal = why
 
     def _refused_stop(self, why: str) -> Stopped:
-        """The end of a run that has nothing left to farm: as planned when something was farmed, else
-        where it stands, a character chain counting the row as failed."""
-        if self.farmed_any:
-            done = Stopped(_("every farm of the script is already done - stopping"))
-            done.plan_rule = True
-            return done
+        """The end of a run that has nothing left to farm, for the refusal's reason. Something was
+        farmed: the plan's own end - unless a protection failed (a chain mustn't send the character back
+        with the same beast). Nothing was: where it stands, a chain counting the row as failed."""
         stop = Stopped(why)
+        if self.farmed_any:
+            stop.plan_rule = not self.protection_failed
+            return stop
         stop.stay = True
         stop.chain_end = "refused"
         return stop

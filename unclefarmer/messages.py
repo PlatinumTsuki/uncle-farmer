@@ -614,7 +614,7 @@ class Messenger(threading.Thread):
         run = self.host.run_for(self.pid)
         bot = getattr(run, "bot", None) if run else None
         note = poisonmap.pm_note(bot) or hazards.pm_note(bot)
-        return " " + note if note else ""
+        return " " + note[:1].upper() + note[1:] if note else ""   # (after a full stop)
 
     def cmd_resume(self, to: int, name: str, rest: str) -> str | None:
         run = self.host.run_for(self.pid)

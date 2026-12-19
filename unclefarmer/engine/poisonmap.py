@@ -27,7 +27,7 @@ from typing import TYPE_CHECKING, Any, NoReturn
 import numpy as np
 import numpy.typing as npt
 
-from .. import atlas, atlaslib, dangerzones, jsonio
+from .. import atlas, atlaslib, dangerzones, jsonio, travel
 from ..clock import clock_for
 from ..i18n import _
 from ..link import AgentError
@@ -55,6 +55,7 @@ LOOK_EVERY = 1.0               # seconds between two looks of a walk under way (
 SEEN_FOR = 30.0                # a beast seen on this recently and gone now: said
 STONE_AGAIN = 60.0             # a hearthstone tried on a walk: not tried on one again for this long
 FUSE_LEAST = 10                # under this fusion power the game puts no beast that costs it on
+PUSH_REACH = 8                 # cells a push of getting unstuck may carry us, with room
 
 Leg = dict[str, Any]
 Cell = tuple[int, int]
@@ -90,12 +91,18 @@ def immune(bot: Bot, fresh: bool = False) -> bool:
         bot.sleep(0.3)
         got = zonefarm.talent_active(bot, PLACE)
     v.talent_read_at = now + zonefarm.READ_EVERY
+    v.talent_unread = False
     if got is None:
         got = v.talent and now - max(v.talent_at, getattr(bot, "resumed_at", 0.0)) <= zonefarm.STALE
+        v.talent_unread = not got         # (counted as off, but it may well protect us: said so)
     elif got:
         v.talent_at = now
     v.talent = got
     return got
+
+
+def _unread_line() -> str:
+    return _("the talents can't be read - staying out of {zone}", zone=PLACE.name)
 
 
 def exposed(bot: Bot) -> bool:
@@ -107,6 +114,11 @@ def stays_out(bot: Bot, mid: int | str | None) -> bool:
     """mid is a poisoned map we don't walk into without the talent (following, `come`, a survey, the
     end of a run)."""
     return dangerzones.poisoned(mid) is not None and _state(bot) is not None and not immune(bot)
+
+
+def stays_put(bot: object) -> bool:
+    """A keyboard tool's run on a poisoned map: it never walks the character off it."""
+    return bool(getattr(bot, "keyboard_tool", False)) and _here(bot) is not None
 
 
 def farm_trip(bot: Bot) -> bool:
@@ -294,7 +306,7 @@ def start(bot: Bot, mid: int, instance: bool) -> None:
     st = _state(bot)
     if st is None:
         return
-    st.poison.farm = None
+    st.poison.farm, st.poison.went_in = None, False
     if instance or dangerzones.poisoned(mid) is None:
         return
     talent = immune(bot, fresh=True)
@@ -320,18 +332,25 @@ def _why_not(bot: Bot, st: ZoneState) -> str:
 
 
 def _refuse(bot: Bot, st: ZoneState, why: str, *, started: bool) -> NoReturn:
+    v = st.poison
+    key = ("refused", PLACE.name)
     main = _("not farming {map}: its ground poisons everywhere and nothing protects us there - activate "
              "Poison Immunity, or choose a Fierce beast under Fight as fusion beast", map=atlas.name(PLACE.map))
-    if why == "failed" and st.poison.failed_name:
-        main = _("{what} did not protect us in {zone} - staying out of it", what=st.poison.failed_name,
-                 zone=PLACE.name)
+    if v.talent_unread:           # it may protect us: not a refusal to choose a beast
+        key, main = ("unread", PLACE.name), _unread_line()
+    if why == "failed" and v.failed_name:
+        main = _("{what} did not protect us in {zone} - staying out of it", what=v.failed_name, zone=PLACE.name)
         bot.log(main)             # (said aloud when it failed)
-    elif why == "agent" or why.startswith(("swift:", "unknown:")):
-        zonefarm.say_why(bot, st, PLACE, why)     # (spoken once: which beast, or the agent)
+    elif why == "agent":
+        main = _("fusion power can't be read - staying out of {zone}", zone=PLACE.name)
+        zonefarm.say_why(bot, st, PLACE, why)     # (spoken once: an agent too old is named)
+        bot.log(main)
+    elif why.startswith(("swift:", "unknown:")) and not v.talent_unread:
+        zonefarm.say_why(bot, st, PLACE, why)     # (spoken once: which beast)
         bot.log(main)
     else:
-        zonefarm.say_once(bot, st, ("refused", PLACE.name), main)
-    raise FarmRefused(main, started=started)
+        zonefarm.say_once(bot, st, key, main)
+    raise FarmRefused(main, started=started, went_in=v.went_in, failed=why == "failed")
 
 
 @contextlib.contextmanager
@@ -442,7 +461,7 @@ def _go_in(bot: Bot, st: ZoneState, beast: dict[str, Any]) -> None:
     now = bot.clock.time()
     v.state, v.how = IN, "beast"
     v.beast, v.free = (beast["id"], str(beast["name"])), bool(beast.get("free"))
-    v.due, v.entry_until, v.hold_at, v.block_for, v.alarm = "", 0.0, None, 0.0, -math.inf
+    v.due, v.entry_until, v.hold_at, v.block_for, v.alarm, v.bare = "", 0.0, None, 0.0, -math.inf, False
     v.entered_at = v.power_at = v.read_done = now
     v.read_at = now                      # (read at once, not in a few seconds)
     st.drops = []
@@ -454,6 +473,7 @@ def _go_in(bot: Bot, st: ZoneState, beast: dict[str, Any]) -> None:
 
 def _say_in(bot: Bot, st: ZoneState, what: str) -> None:
     key = ("in", PLACE.name)
+    st.poison.went_in = True
     bot.log(_("in {zone}, protected by {what}", zone=PLACE.name, what=what), speak=key not in st.said)
     st.said.add(key)
 
@@ -589,7 +609,7 @@ def _checked_in(bot: Bot, st: ZoneState, here: int, door: Leg, beast: dict[str, 
 def _cross(bot: Bot, st: ZoneState, door: Leg, beast: dict[str, Any]) -> None:
     bot.crossing_poison = True           # through the door without stopping to fight
     try:
-        with planned(bot):
+        with planned(bot, door):
             bot.cross_exit(door)
     finally:
         bot.crossing_poison = False
@@ -831,8 +851,8 @@ def require_out(bot: Bot, why: str = "end") -> None:
 
 def out_after_run(bot: Bot) -> None:
     """The run is over (guarded, or its After farming list done): off the map if we still stand on it
-    without the talent - its stop rules must not stop the way out."""
-    if exposed(bot):
+    without the talent - its stop rules must not stop the way out. (A keyboard tool moves nothing.)"""
+    if exposed(bot) and not stays_put(bot):
         bot.watches = []
         leave(bot, "stop")
 
@@ -851,6 +871,9 @@ def leave(bot: Bot, why: str) -> bool:
     active = _on(_rows(bot))
     urgent = why in URGENT or active is None
     v.riding = None if active is None else (str(active["name"]), bot.clock.time())
+    v.bare = active is None
+    if urgent and v.talent_unread:        # (it may well be on: said, not taken for off in silence)
+        zonefarm.say_once(bot, st, ("unread", PLACE.name), _unread_line())
     _say_leaving(bot, st, urgent)
     if v.state == IN:
         v.state = LEAVING
@@ -1004,7 +1027,7 @@ def walk_check(bot: Bot) -> str:
     rows = beasts.owned(bot)              # (an unreadable list: looked at again in a moment)
     active = _on(rows)
     if active is not None:
-        v.riding = (str(active["name"]), now)
+        v.riding, v.bare = (str(active["name"]), now), False
     elif rows and (v.riding is not None or _stone_due(bot, v) or _can_ride(bot, rows)):
         return "bare"
     return ""
@@ -1030,7 +1053,7 @@ def beast_gone(bot: Bot) -> None:
         bot.log(_(zonefarm.DUE_LINES["beast"], beast=v.riding[0], zone=PLACE.name), speak=True)
         if v.state == IN:
             v.due, v.due_at = "beast", now     # (a farm's walk off it: the visit ends as for a lost beast)
-    v.riding = None
+    v.riding, v.bare = None, True
     if _stone_due(bot, v):
         was, st.leaving = st.leaving, dangerzones.POISON    # (as on the way out: past a kept window)
         try:
@@ -1055,7 +1078,7 @@ def get_out_now(bot: Bot, snap: dict[str, Any]) -> bool:
     True when it walked (the guard looks again)."""
     st = _state(bot)
     if (st is None or st.leaving or st.handed_over or dangerzones.poisoned(snap_map(snap)) is None
-            or immune(bot)):
+            or immune(bot) or stays_put(bot)):
         return False
     leave(bot, "stop")
     return True
@@ -1120,7 +1143,9 @@ def gate(bot: Bot, legs: list[Leg], dst: int, cell: tuple[float, float] | None) 
         _walk_to_door(bot, leg)
         bot.sleep(WAIT_LOOK)
         return "stop"
-    if v.farm == into == dst and v.how == "beast":
+    if v.farm == into == dst:
+        if v.how == "talent":             # it went off on the way: a beast takes us in, or a refusal
+            v.how, v.state = "beast", OUT
         v.door = dict(leg)
         _walk_to_door(bot, leg)
         return "stop"
@@ -1215,13 +1240,14 @@ def _wait_to_cross(bot: Bot, st: ZoneState, legs: list[Leg], dst: int, cell: tup
 
 
 @contextlib.contextmanager
-def planned(bot: object) -> Generator[None]:
-    """A door crossed that the trip planned (cross_exit: not stopped at a poisoned map's door)."""
+def planned(bot: object, leg: Leg) -> Generator[None]:
+    """A door the trip planned, while it crosses it (cross_exit: not stopped at a poisoned map's
+    door). That door only: getting unstuck on the way there takes no other one into the poison."""
     st = _state(bot)
     if st is None:
         yield
         return
-    was, st.poison.planned = st.poison.planned, True
+    was, st.poison.planned = st.poison.planned, (leg.get("map"), leg.get("dest"))
     try:
         yield
     finally:
@@ -1233,23 +1259,33 @@ def barred(bot: Bot, leg: Leg) -> bool:
     from a boss) with nothing protecting us there: not taken."""
     st = _state(bot)
     dest = leg.get("dest")
-    if (st is None or st.poison.planned or dangerzones.poisoned(dest) is None or leg.get("map") == dest
-            or immune(bot)):
+    if (st is None or st.poison.planned == (leg.get("map"), dest) or dangerzones.poisoned(dest) is None
+            or leg.get("map") == dest or immune(bot)):
         return False
     return _on(_rows(bot)) is None
 
 
 def barred_exit(bot: Bot, here: int, dest: int) -> bool:
     """A way out of here to dest that getting unstuck never takes: from a poisoned map, a door whose
-    only way on leads back into it (the water cave); into one, with nothing protecting us."""
+    only way on leads back into it (the water cave); into one without the talent, a beast on or not."""
     info = dangerzones.poisoned(here)
     if info is None and dangerzones.poisoned(dest) is None:
         return False
     if _state(bot) is None or immune(bot):
         return False
-    if info is not None:
-        return dest not in info.doors_out
-    return barred(bot, {"map": here, "dest": dest})
+    return info is None or dest not in info.doors_out
+
+
+def push_leads_in(bot: Bot, mid: int, me: dict[str, Any], way: str) -> bool:
+    """Getting unstuck: a push that way would take a door barred_exit keeps it from."""
+    x, y = float(me.get("x", 0)), float(me.get("y", 0))
+    for e in atlas.maps().get(mid, {}).get("exits", []):
+        if e.get("dest") is None or not e.get("rect") or atlas.edge_direction(mid, e["rect"]) != way:
+            continue
+        x1, y1, x2, y2 = e["rect"]
+        if max(x1 - x, x - x2, y1 - y, y - y2) <= PUSH_REACH and barred_exit(bot, mid, e["dest"]):
+            return True
+    return False
 
 
 def no_spells(bot: Bot, mid: int) -> bool:
@@ -1268,17 +1304,63 @@ def boss_door(bot: Bot, here: int, dest: int) -> bool:
 
 # ------------------------------------------------------------------ following, come, the survey
 
-def follow_round(bot: Bot, mid: int) -> bool:
-    """Following or a `come`, on a poisoned map without the talent (a teleport or a summons landed
-    there): out - on a beast to a safe door and wait there, with none the stone first - and no Shift+P
-    straight back. True when it walked."""
+def _who(name: str) -> str:
+    return name.strip().lower()
+
+
+def follow_round(bot: Bot, mid: int, name: str) -> bool:
+    """Following or a `come` for name, on a poisoned map without the talent (a teleport or a summons
+    landed there): out - on a beast to a safe door and wait there, with none the stone first - and no
+    Shift+P straight back to them. True when it walked."""
     if not stays_out(bot, mid):
         return False
     require_out(bot)
     st = _state(bot)
     if st is not None:
-        st.poison.leader_inside_at = bot.clock.time()
+        st.poison.leader_inside[_who(name)] = bot.clock.time()
     return True
+
+
+def _doors_in() -> frozenset[tuple[str, int, int]]:
+    """Every door into a poisoned map, as a trip's plan names them (to be left out)."""
+    return frozenset(("exit", mid, i) for mid, info in atlas.maps().items()
+                     for i, e in enumerate(info.get("exits", [])) if dangerzones.poisoned(e.get("dest")))
+
+
+def shut_doors(bot: object) -> frozenset[tuple[str, int, int]]:
+    """The doors the trip under way leaves out of its plans (travel)."""
+    st = _state(bot)
+    return frozenset() if st is None else st.poison.shut
+
+
+@contextlib.contextmanager
+def _keeping_out(bot: Bot) -> Generator[None]:
+    """A trip that never takes a door into a poisoned map (the way to wait in front of it)."""
+    st = _state(bot)
+    if st is None:
+        yield
+        return
+    was, st.poison.shut = st.poison.shut, _doors_in()
+    try:
+        yield
+    finally:
+        st.poison.shut = was
+
+
+def _front_door(bot: Bot, here: int) -> Leg | None:
+    """Of the poisoned map's safe doors, the one reached first without going through it (from Marion
+    Sea, the sailing port's: never across the map to wait at its far side)."""
+    me = bot.me()
+    best: tuple[float, Leg] | None = None
+    for mid in PLACE.doors_out:
+        door = _door_to(mid, PLACE.map)
+        if door is None:
+            continue
+        legs, cost = travel.plan_for_profile(bot.p, here, (me.get("x", 0), me.get("y", 0)), mid, _spot(door),
+                                             avoid=_doors_in(), with_cost=True)
+        if legs is not None and cost is not None and (best is None or cost < best[0]):
+            best = (cost, door)
+    return None if best is None else best[1]
 
 
 def wait_before(bot: Bot, name: str) -> None:
@@ -1286,7 +1368,7 @@ def wait_before(bot: Bot, name: str) -> None:
     st = _state(bot)
     if st is None:
         return
-    st.poison.leader_inside_at = bot.clock.time()
+    st.poison.leader_inside[_who(name)] = bot.clock.time()
     if st.beside != PLACE.name:
         st.beside = PLACE.name
         now = bot.clock.time()
@@ -1297,31 +1379,49 @@ def wait_before(bot: Bot, name: str) -> None:
     here = bot.map_id()
     door = _door_to(here, PLACE.map)
     if door is None and here != PLACE.map:
-        front = _door_to(PLACE.doors_out[0], PLACE.map)     # (before the Fertile Wilds door)
-        if front is not None:
-            bot.travel(PLACE.doors_out[0], _spot(front))
-            door = front
+        door = _front_door(bot, here)
+        if door is not None:
+            with _keeping_out(bot):
+                bot.travel(door["map"], _spot(door))
     if door is not None and bot.map_id() == door["map"]:
         _walk_to_door(bot, door)
     bot.sleep(WAIT_LOOK)
 
 
-def seen_elsewhere(bot: object) -> None:
+def seen_elsewhere(bot: object, name: str) -> None:
     """The followed player is in view, or known elsewhere: Shift+P to them as ever."""
     st = _state(bot)
     if st is not None:
-        st.poison.leader_inside_at = -math.inf
+        st.poison.leader_inside.pop(_who(name), None)
 
 
-def leader_inside(bot: object) -> bool:
-    """They were seen in a poisoned map lately: no Shift+P for a while. (It only reaches the same map,
-    so after a while it is tried again: they may have left by another way.)"""
+def leader_inside(bot: object, name: str) -> bool:
+    """name was seen in a poisoned map lately: no Shift+P to them for a while. (It only reaches the
+    same map, so after a while it is tried again: they may have left by another way.)"""
     st = _state(bot)
-    return st is not None and clock_for(bot).time() - st.poison.leader_inside_at < LEADER_INSIDE_FOR
+    seen = None if st is None else st.poison.leader_inside.get(_who(name))
+    return seen is not None and clock_for(bot).time() - seen < LEADER_INSIDE_FOR
 
 
 def come_answer() -> str:
     return _("I can't come any closer: you are in {zone}.", zone=PLACE.name)
+
+
+def survey_here_first(bot: Bot) -> None:
+    """A run that begins with `survey here`: left out on a poisoned map, said now - before the start
+    walks out, or the town it ends up in would be surveyed instead."""
+    st = _state(bot)
+    if st is not None:
+        st.poison.survey_left_out = survey_skips(bot, bot.map_id())
+
+
+def survey_here_skips(bot: Bot) -> bool:
+    """`survey here`: left out (and said) on a poisoned map, or when the run began on one."""
+    st = _state(bot)
+    if st is not None and st.poison.survey_left_out:
+        st.poison.survey_left_out = False
+        return True
+    return survey_skips(bot, bot.map_id())
 
 
 def survey_skips(bot: Bot, mid: int) -> bool:
@@ -1400,7 +1500,7 @@ def pm_note(bot: object) -> str:
     if st is None or dangerzones.poisoned(getattr(bot, "_snap_map_id", None)) is None:
         return ""
     v = st.poison
-    if (v.talent or v.free or v.power is None
+    if (v.talent or v.free or v.bare or v.due in URGENT or v.power is None        # (no beast: no minutes)
             or (v.farm is None and not getattr(bot, "crossing_poison", False))):
         return ""
     return _("in {map}: the fusion beast comes off in about {n} minutes", map=atlas.name(PLACE.map),

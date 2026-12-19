@@ -78,7 +78,8 @@ class PoisonVisit:
         self.take_off = False                 # still to take off, outside
         self.take_off_at = -math.inf
         self.door: dict[str, Any] | None = None       # the leg into it a farm's trip stopped before
-        self.planned = False                  # a trip is crossing a door it planned
+        self.planned: tuple[object, object] | None = None    # a planned door being crossed: (map, dest)
+        self.shut: frozenset[tuple[str, int, int]] = frozenset()     # doors a trip under way leaves out
         self.loop: list[tuple[int, int]] | None = None    # the farm's ready patrol loop
         self.due = ""                         # inside: why we must leave now
         self.due_at = 0.0
@@ -98,10 +99,14 @@ class PoisonVisit:
         self.talent = False                   # the talent as last read (poisonmap.immune)
         self.talent_at = -math.inf            # the last reading that showed it on
         self.talent_read_at = -math.inf
+        self.talent_unread = False            # the last reading failed, and none recent holds
         self.alarm = -math.inf                # when a big hit nobody cast was last seen
         self.costs: dict[int, tuple[float, float]] = {}    # door map -> (walk in, line there) in power
         self.fields: dict[object, tuple[object, Any]] = {}    # (model, steps from the cells) by key
-        self.leader_inside_at = -math.inf     # following: when the player was last known in there
+        self.leader_inside: dict[str, float] = {}     # following: who was last known on it, and when
+        self.survey_left_out = False          # `survey here` begun on it: left out, said already
+        self.went_in = False                  # this farm got onto the map
+        self.bare = False                     # no beast seen on the way: no minutes to give
         self.said_waiting_at = -math.inf
         self.told_stopped = False
         self.look_at = -math.inf              # a walk under way: when to look again (poisonmap.walk_check)
@@ -124,7 +129,7 @@ class PoisonVisit:
         """Nothing under way any more (a death, a farm over): a distrust keeps its time."""
         self.state = DISTRUST if self.state == DISTRUST else OUT
         self.due, self.entry_until, self.hold_at, self.alarm = "", 0.0, None, -math.inf
-        self.mounted = self.entering = self.waiting = self.take_off = False
+        self.mounted = self.entering = self.waiting = self.take_off = self.bare = False
 
 
 class ZoneState:
@@ -226,6 +231,27 @@ def _state(bot: object) -> ZoneState | None:
 def state_of(bot: object) -> ZoneState | None:
     """This bot's zone state; None on a bot without one."""
     return _state(bot)
+
+
+@contextlib.contextmanager
+def aside(bot: Bot) -> Generator[None]:
+    """A farm held within a trip (a dungeon we were pulled into): the trip's farm keeps its zones'
+    and poisoned map's state, and the farm inside sees none of it. What holds for the whole run (what
+    was said, beasts that didn't protect, a hand-over) stays shared."""
+    st = _state(bot)
+    if st is None:
+        yield
+        return
+    inner = ZoneState()
+    inner.said, inner.told, inner.failed, inner.beside_said = st.said, st.told, st.failed, st.beside_said
+    bot.zone = inner
+    try:
+        yield
+    finally:
+        if inner.handed_over:
+            st.handed_over, st.handed_zone = True, inner.handed_zone
+        st.hp, st.top, st.drops = None, None, []      # (HP read before the dungeon is no HP now)
+        bot.zone = st
 
 
 def _cycle():
@@ -780,6 +806,7 @@ def pm_note(bot: object) -> str:
     what was read last (no reading here: the messages have their own thread)."""
     st = _state(bot)
     if (st is None or st.state not in (IN, LEAVING) or st.how != "beast" or st.power is None
+            or st.due in ("beast", "talent", "hit")          # (nothing protects us: no minutes to give)
             or getattr(bot, "_snap_map_id", None) != st.mid):
         return ""
     return _("in {map}: the fusion beast comes off in about {n} minutes", map=st.name, n=int(st.power // 3))

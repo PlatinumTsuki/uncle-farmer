@@ -2058,6 +2058,8 @@ are on a fusion beast (any kind). Without the talent:
   activated: every fight there is on foot, in the poison. A **Walk to** gets on a fusion beast (any
   kind) before stepping in, when one will go on.
 - A beast lost on the way across counts as nothing protecting you (see below).
+- Getting unstuck never walks nor pushes into it.
+- If the talents can't be read, the bot says so and counts Poison Immunity as off.
 - Leaving Polson Wetland is never refused. While on it, the bot never swaps the fusion beast that is on
   nor takes it off, and casts no teleport spell from there.
 
@@ -2089,7 +2091,9 @@ stays for you. It walks out:
 - when the power reaches the leave line (**Leave a zone when fusion power drops to:**, 10 by default), or a
   higher one far from a door (about 2 per 100 steps, plus 3);
 - at the end of each farm line, before a `wait` by message, and at the end of the run (with the
-  hearthstone first when the end uses it). An end place inside Polson Wetland is not walked to.
+  hearthstone first when the end uses it). An end place inside Polson Wetland is not walked to: the run
+  ends where it is if that is a safe spot, else on a map without monsters. (A keyboard profile applied
+  while you stand there never moves you.)
 
 Those two lines are under **Danger zones** on Advanced's **Fighting** tab. Polson Wetland uses them too,
 and needs no box: farming it only takes the talent or the beast. While **Farm inside poison, lava and fire
@@ -2105,8 +2109,8 @@ leaves the character to you. A death there always comes back in the city, then t
 The same applies when a run starts on Polson Wetland with no beast on. Stop moves nothing and tells you
 how many minutes the beast will still last; Pause says it too, and a player's `pause`, `stop` or `come`
 by message gets it in the answer. While following or coming to a player, the bot never goes into
-Polson Wetland without the talent: it waits at its door (if they are in the water cave, it crosses as
-any trip does). If a teleport or a summons lands it there, it walks out on the beast to a door and waits
+Polson Wetland without the talent: it waits at a door it reaches without going in (from Marion Sea,
+the sailing port's; if they are in the water cave, it crosses as any trip does). If a teleport or a summons lands it there, it walks out on the beast to a door and waits
 there; the hearthstone is used first only with no beast on. Walk-offs from a boss go only to Fertile
 Wilds from there, and never into it. The map survey leaves it out.
 

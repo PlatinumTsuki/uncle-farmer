@@ -15,6 +15,7 @@ from ...link import AgentError
 DIRECTIONS: dict[tuple[int, int], str] = {(1, 0): "right", (-1, 0): "left", (0, 1): "down", (0, -1): "up"}  # y grows south
 MOVE_SHOT_REACH = 8.0   # shooting while walking only for a character that hits from this far
 NPC_HP = 20000000   # town NPCs report exactly this much HP; never a target
+AGENT_SHEET = 43    # from here `ask sheet` reads the character sheet without the key or its window
 CONFIRM = r"(?i)^\s*(ok|yes|confirm|sure|accept|确定|是)\b"   # the only follow-up entry ride() accepts
 
 
@@ -97,11 +98,12 @@ class NoWay(Stopped):
 
 class FarmRefused(Stopped):
     """A farm refused: a map poisoned all over with nothing protecting us there (engine/poisonmap).
-    A script passes over its line (script._do_farm). started: the farm was already under way."""
+    A script passes over its line (script._do_farm). started: the farm was already under way;
+    went_in: it got onto the map first; failed: a beast didn't protect us there."""
 
-    def __init__(self, *args: object, started: bool = False) -> None:
+    def __init__(self, *args: object, started: bool = False, went_in: bool = False, failed: bool = False) -> None:
         super().__init__(*args)
-        self.started = started
+        self.started, self.went_in, self.failed = started, went_in, failed
 
 
 class GameBroken(Stopped):

@@ -24,7 +24,7 @@ from ..link import agents, AgentError, AgentLink, server_name
 from . import (chain, chores, deadserver, hazards, keyboard, keyslots, medals, poisonmap, restarts, resume, takeback, talents,
                teamlead, triggers, xpcard)
 from .bot import Bot, Respawned, Stopped
-from .botparts.base import GameBroken, GameLost, WrongCharacter
+from .botparts.base import AGENT_SHEET, GameBroken, GameLost, WrongCharacter
 from .botparts.parts import Sighting, Where
 from .script import Runner, ScriptError, parse
 
@@ -37,7 +37,6 @@ AGENT_STATE = 37    # from here `mem state` gives the lean map+self+entities sna
 AGENT_KEYS = 38     # from here `keysup` releases only the keys this connection holds, not the whole game's
 AGENT_ASK = 39      # from here `ask vitals` / `ask petvitals` get HP and MP from the server without the R key
 AGENT_ACT = 40      # from here `use <uid>` uses a bag item and `select <id>` picks the target, no arrow or target keys
-AGENT_SHEET = 43    # from here `ask sheet` reads the character sheet without the key or its window
 AGENT_SLOTS = 46    # from here `slot <n>` presses an attack key through the game's own key method, no keyboard
                     # (45 had it too, but never let the key go: the game then refused every walk)
 AGENT_SERVER = 58   # from here `server` identifies the live S1/S2 route without a game packet
@@ -630,6 +629,7 @@ class Run(threading.Thread):
         bot = Bot(link, profile, self.log, self.stop_event, clock=self.clock)
         bot.agent_version = agent
         bot.player_here = self.walk
+        bot.keyboard_tool = self._keyboard_errand()     # (from the start: a run stopped while setting up too)
         bot.agent_state = agent >= AGENT_STATE
         bot.agent_keys = agent >= AGENT_KEYS
         bot.agent_ask = agent >= AGENT_ASK
@@ -810,9 +810,7 @@ class Run(threading.Thread):
     # ---------------------------------------------------------------- running and stopping
     def _play(self, bot: Bot) -> str | None:
         """The plan or script itself, then the end of a finished run. A reason when not "finished"."""
-        if not self._keyboard_errand():
-            hazards.require_out_at_start(bot)     # a run that starts inside a danger zone walks out of it first
-            poisonmap.out_at_start(bot, walk=self.walk)     # ... or off a map poisoned all over
+        self._out_of_danger_at_start(bot)
         kind = getattr(self, "kind", "")
         if kind == "trigger":
             if not triggers.ticked(bot.p, self.text):
@@ -867,6 +865,26 @@ class Run(threading.Thread):
                 continue
         self.ended_by_itself = True
         return None
+
+    def _out_of_danger_at_start(self, bot: Bot) -> None:
+        """A run that starts inside a danger zone, or on a map poisoned all over, walks out of it first.
+        Not a keyboard tool's: the character stays where the player put it."""
+        bot.keyboard_tool = self._keyboard_errand()
+        if bot.keyboard_tool:
+            return
+        if self._surveys_here_first():
+            poisonmap.survey_here_first(bot)      # said before the walk out moves us
+        hazards.require_out_at_start(bot)
+        poisonmap.out_at_start(bot, walk=self.walk)
+
+    def _surveys_here_first(self) -> bool:
+        """The script's first line that goes anywhere is `survey here`."""
+        try:
+            main = parse(self.text)[0]
+        except ScriptError:
+            return False                          # (said when the script is read)
+        first = next((n for n in main if n.kind not in ("end_at", "triggers", "keep_drop", "keep_level")), None)
+        return first is not None and first.kind == "survey" and first.opts.get("scope") == "here"
 
     def _stopped(self, e: Stopped) -> str:
         """The run stopped itself (stuck, a stop rule, the drop time...): a frozen game says so;

@@ -1027,19 +1027,20 @@ class FarmingMixin(Parts):
         time resets, and the farming is over. (Seen: back from a dungeon, the stop time came on the
         last map but one, and the run ended in the cave nearby instead of where it started.)"""
         from .. import gathering      # here: gathering imports the Bot, which this is part of
-        hazards.require_out(as_bot(self))       # (never the end inside a danger zone: out of it first)
-        if self._out_of_the_poison_for_the_end():
-            return self._finish_off()
+        if poisonmap.stays_put(as_bot(self)):
+            return self._finish_off()     # a keyboard tool on a poisoned map moves nothing
         held = bool(getattr(self, "daily_done", False))
-        self.daily_done = True
+        self.daily_done = True          # (held off from here: it mustn't cut a walk out short)
         try:
-            # out of a danger zone before anything else: a character that can't get out stays as it
-            # is (its beast is what protects it) and the run stops for the player
+            # out of a danger zone or a poisoned map before anything else: a character that can't get
+            # out stays as it is (its beast is what protects it) and the run stops for the player
             hazards.require_out(as_bot(self))
+            how = (self.end_place or ("start",))[0]
+            if poisonmap.out_for_the_end(as_bot(self), how) and how == "hearthstone":
+                return self._finish_off()     # (the hearthstone took us out: the end is reached)
             if gathering.going_home(as_bot(self)):
                 with gathering.homeward(as_bot(self)):
                     return self._finish_at()
-            how = (self.end_place or ("start",))[0]
             if how == "check" or (getattr(self, "check_only", False) and dungeonhold.kept(self.map_id())):
                 return self._finish_check()
             return self._finish_at()
@@ -1048,17 +1049,17 @@ class FarmingMixin(Parts):
             if not held and not (stop_at and self.clock.time() >= stop_at):
                 self.daily_done = False     # not due yet: it still ends what comes after
 
-    def _out_of_the_poison_for_the_end(self) -> bool:
-        """A run's end on a map poisoned all over walks out of it first (engine/poisonmap). True when
-        there is nowhere more to go: its hearthstone end was reached that way, or its end place is in
-        there too (it then ends outside, said)."""
-        how: EndPlace = getattr(self, "end_place", None) or ("start",)
-        if poisonmap.out_for_the_end(as_bot(self), how[0]) and how[0] == "hearthstone":
-            return True
-        if how[0] != "place" or len(how) != 3 or not poisonmap.stays_out(as_bot(self), how[1]):
-            return False
+    def _end_elsewhere(self, how: EndPlace) -> None:
+        """A place we can't end at: with no map in it, or on a poisoned map we don't walk into
+        without its talent (said). Already somewhere safe there (just out of it), we end here, else on a
+        map without monsters."""
+        if len(how) != 3:
+            return self._finish_safe(fallback=True)
         self.log(_("the end place is in {map}: staying out of it", map=atlas.name(how[1])), speak=True)
-        return True
+        me = self.me()
+        if atlas.in_safe_zone(self.map_id(), float(me.get("x", 0)), float(me.get("y", 0))):
+            return self._finish_off()
+        return self._finish_safe(fallback=True)
 
     def _finish_at(self) -> None:
         how: EndPlace = self.end_place or ("start",)
@@ -1091,8 +1092,8 @@ class FarmingMixin(Parts):
                                    "nearest map without them", map=atlas.label(mid), x=int(cell[0]), y=int(cell[1])))
                         return self._finish_safe(fallback=True)
                 else:
-                    if len(how) != 3:
-                        return self._finish_safe(fallback=True)      # a place with no map in it
+                    if len(how) != 3 or poisonmap.stays_out(as_bot(self), how[1]):
+                        return self._end_elsewhere(how)
                     spot = how[2]
                     mid, cell = how[1], ((spot[0], spot[1]) if spot else None)
                 here = self.me()

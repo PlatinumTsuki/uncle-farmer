@@ -146,6 +146,7 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         self.walk_leaves = False          # ... it heads out of the map
         self.player_here = False          # this run is the walking assistant's: the player is at the keyboard
         self.walk_only = False            # the walking assistant (go): Swift beast all the way, no fights
+        self.keyboard_tool = False        # a keyboard tool's run: never walked off a poisoned map
         # Travel and supplies: what a trip and a restock know, created here in one place (master plan,
         # Phase 5). Readers that still pass getattr a default must pass these same values
         # (tests/test_run_state.py).

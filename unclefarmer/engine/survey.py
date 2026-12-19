@@ -727,7 +727,7 @@ def survey(b: Bot, scope: Scope = "cities", talk: bool = True, redo: bool = Fals
 
 def _survey(b: Bot, scope: Scope, talk: bool, redo: bool, brief: bool = False) -> None:
     if scope == "here":
-        if not poisonmap.survey_skips(b, b.map_id()):
+        if not poisonmap.survey_here_skips(b):
             survey_map(b, b.map_id(), talk=talk, redo=redo, go=False, brief=brief)
         b.log(_("survey finished"), speak=True)
         return

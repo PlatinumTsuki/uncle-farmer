@@ -215,7 +215,8 @@ class TravelMixin(Parts):
             if getattr(tally, "map_on", False):
                 tally.settle(self)               # what the farmed map made so far is counted for it
             tally.leave_map(self.map_id())       # the results: no trip is farming time
-        avoid: set[Any] = set(travel.kept_off(self.p))      # the rides the profile switches off
+        # the rides the profile switches off, and the poisoned map's doors while waiting in front of it
+        avoid: set[Any] = set(travel.kept_off(self.p)) | poisonmap.shut_doors(as_bot(self))
         was = getattr(self, "traveling", False)   # a chores run or a survey keeps it on round this
         self.traveling = True
         try:
@@ -442,7 +443,7 @@ class TravelMixin(Parts):
                        map=atlas.label(leg["map"]), dest=atlas.label(leg["dest"])))
             return
         homed = poisonmap.walks_homed(self)
-        with poisonmap.planned(self):
+        with poisonmap.planned(self, leg):
             self.cross_exit(leg)
         if poisonmap.walks_homed(self) != homed:
             return          # (the beast lost on the way: the stone took us home - no crossing to note)

@@ -921,6 +921,8 @@ class WalkingMixin(Parts):
 
     def _push_out(self, mid: int, start: dict[str, Any]) -> bool:
         for d in random.sample(list(DIRECTIONS.values()), 4):
+            if poisonmap.push_leads_in(as_bot(self), mid, self.me(), d):
+                continue          # (never a push through a door into the poison)
             self.key(self.move_key(d), 1000)
             self.fight_back()
             if self._away(mid, start):

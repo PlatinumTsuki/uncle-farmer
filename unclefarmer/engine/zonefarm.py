@@ -33,7 +33,7 @@ from .. import atlas, dangerzones, jsonio
 from ..clock import Clock, clock_for
 from ..i18n import N_, _
 from . import beasts, bosses, combos, hazards, picking
-from .botparts.base import STOPPING, NoWay, note_failure, skill_things, snap_map
+from .botparts.base import AGENT_SHEET, STOPPING, NoWay, note_failure, skill_things, snap_map
 from .hazards import DISTRUST, IN, LEAVING, OUT, RECHARGE, WANT, ZoneState
 
 if TYPE_CHECKING:
@@ -1021,7 +1021,9 @@ def say_why(bot: Bot, st: ZoneState, zone: dangerzones.Zone | dangerzones.Poison
     """Why no beast takes us in."""
     if why in ("failed", "cooldown"):
         return                    # a failure was said then; a cooldown just runs out
-    if why == "agent":
+    if why == "agent" and getattr(bot, "agent_version", 0) >= AGENT_SHEET:
+        line = _("fusion power can't be read - staying out of {zone}", zone=zone.name)
+    elif why == "agent":          # (only an agent too old is named for it)
         line = _("fusion power can't be read (the game's agent is too old: update it) - staying out of the zones")
     elif why.startswith("swift:"):
         line = _("{beast} is a Swift: its skills would be off - not used in {zone}", beast=why[6:], zone=zone.name)

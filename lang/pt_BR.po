@@ -11635,6 +11635,9 @@ msgstr "o depósito e, em seguida, o Mercado de Fragmentos"
 msgid "the talent master's menu has no Reset Talents"
 msgstr "o menu do mestre de talentos não tem Reset Talents"
 
+msgid "the talents can't be read - staying out of {zone}"
+msgstr ""
+
 msgid "the talents can't be read - they stay as they are"
 msgstr "os talentos não podem ser lidos - ficam como estão"
 

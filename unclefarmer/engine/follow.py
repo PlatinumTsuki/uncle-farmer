@@ -165,7 +165,7 @@ def teleport(bot: Bot, name: str, them: dict[str, Any] | None = None, *, verifie
         return False
     if them is not None and "x" in them and hazards.zone_of(bot, them["x"], them["y"]):
         return False             # never a teleport into a danger zone
-    if poisonmap.leader_inside(bot):
+    if poisonmap.leader_inside(bot, name):
         return False             # ... nor onto a poisoned map they were last known on
     key = bot.p.get("teleport_key") or "shift+p"
     before = bot.me()
@@ -319,7 +319,7 @@ def _come_poisoned(bot: Bot, name: str, snap: dict[str, Any], p: dict[str, Any] 
     if hazards.state_of(bot) is None:
         return None
     if p is not None:
-        if not poisonmap.follow_round(bot, snap_map(snap)):
+        if not poisonmap.follow_round(bot, snap_map(snap), name):
             return None
         return poisonmap.come_answer()
     where = _locate(bot, name)                  # where they are now, else where they said...
@@ -494,7 +494,7 @@ def _follow(bot: Bot, name: str):
             if hazards.guard(bot, snap):     # (stuck in a zone: the run ends for the player)
                 continue
             here = snap_map(snap)
-            if poisonmap.follow_round(bot, here):    # (a teleport landed us on a poisoned map: out)
+            if poisonmap.follow_round(bot, here, name):    # (a teleport landed us on a poisoned map: out)
                 continue
             dungeon = _out_of_dungeon(bot, dungeon, here)
             p = find_player(snap, name)
@@ -507,7 +507,7 @@ def _follow(bot: Bot, name: str):
                 pets.keep_out(bot)
                 pets.look_after(bot, snap)
             if p:
-                poisonmap.seen_elsewhere(bot)
+                poisonmap.seen_elsewhere(bot, name)
                 lost_since = None
                 seen = (here, p["x"], p["y"])
                 _keep_up(bot, name, snap, me, p)
@@ -574,7 +574,7 @@ def _wait_for_leader(bot: Bot, name: str, why: str) -> None:
     while True:
         bot.check()
         hazards.require_out(bot)    # waiting in a danger zone is no waiting place
-        poisonmap.follow_round(bot, bot.map_id())     # (nor on a poisoned map)
+        poisonmap.follow_round(bot, bot.map_id(), name)     # (nor on a poisoned map)
         if bot.attackers() and not followopts.heal_only(bot):    # (a healer only: no fight, it waits on)
             # then on to the teleport and the sleep: one it won't fight (a boss, a skip name) still
             # hitting us would otherwise make this a loop that never rests
@@ -664,7 +664,7 @@ def _follow_where_known(bot: Bot, name: str, here: int, me: dict[str, Any]) -> t
         if poisonmap.stays_out(bot, mid):
             poisonmap.wait_before(bot, name)
             return True
-        poisonmap.seen_elsewhere(bot)
+        poisonmap.seen_elsewhere(bot, name)
         if here != mid:
             bot.log(_("{name} went to {map} - going too", name=name, map=atlas.label(mid)))
             bot.travel(mid, hazards.safe_spot(bot, x, y, mid))

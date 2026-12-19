@@ -11753,6 +11753,9 @@ msgstr "storehouse, phir Shard Market"
 msgid "the talent master's menu has no Reset Talents"
 msgstr "talent master ke menu mein Reset Talents nahin hai"
 
+msgid "the talents can't be read - staying out of {zone}"
+msgstr "talents parhe nahin ja sakte - {zone} se bahar hi rahenge"
+
 msgid "the talents can't be read - they stay as they are"
 msgstr "talents parhe nahin ja sakte - jaise hain waise rahenge"
 

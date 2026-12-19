@@ -16,14 +16,15 @@ import os
 import random
 import threading
 from collections.abc import Callable
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
 import simgame
 from conftest import Clock, as_bot
-from unclefarmer import atlas, catalog, dangerzones, paths, settings
-from unclefarmer.engine import beasts, chain, follow, hazards, logout, poisonmap, survey
+from unclefarmer import atlas, catalog, dangerzones, messages, paths, settings
+from unclefarmer.engine import (beasts, chain, dungeonhold, follow, hazards, keyboard, logout, poisonmap, script, survey,
+                                zonefarm)
 from unclefarmer.engine.bot import Bot
 from unclefarmer.engine.botparts.base import RESPAWN, FarmRefused, Respawned, Stopped
 from unclefarmer.engine.botparts.health import HealthMixin
@@ -209,7 +210,7 @@ def test_a_farm_without_protection_is_refused(pick: str, rows: list[dict[str, An
 
 def test_an_old_agent_cannot_read_the_power_and_refuses() -> None:
     b = Fake(WILDS, 312, 297)
-    b.agent_sheet = False
+    b.agent_sheet, b.agent_version = False, 42
     with pytest.raises(FarmRefused):
         poisonmap.start(as_bot(b), POLSON, False)
     assert b.said("fusion power can't be read (the game's agent is too old", spoken=True)
@@ -410,7 +411,7 @@ def test_following_or_coming_never_takes_the_door() -> None:
 def test_an_unplanned_step_in_is_never_taken_without_a_beast_on() -> None:
     b = Fake(WILDS, 312, 297)
     assert poisonmap.barred(as_bot(b), _leg(WILDS, POLSON))
-    with poisonmap.planned(b):                       # a trip's own leg (a script travel line) goes
+    with poisonmap.planned(b, _leg(WILDS, POLSON)):   # a trip's own leg (a script travel line) goes
         assert not poisonmap.barred(as_bot(b), _leg(WILDS, POLSON))
     b.rows[0]["active"] = True
     assert not poisonmap.barred(as_bot(b), _leg(WILDS, POLSON))
@@ -491,12 +492,12 @@ def test_following_waits_before_the_map_and_never_teleports_there() -> None:
     b.locate = lambda name: (POLSON, 200, 25)                                      # type: ignore[attr-defined]
     for _ in range(2):
         assert follow._follow_where_known(as_bot(b), "Friend", WILDS, b.me()) is True
-    assert b.mid == WILDS and not b.crossed and poisonmap.leader_inside(b)
+    assert b.mid == WILDS and not b.crossed and poisonmap.leader_inside(b, "Friend")
     assert b.said("Friend is in Polson Wetland: waiting at its edge", spoken=True) == [
         "Friend is in Polson Wetland: waiting at its edge"]
     assert follow.teleport(as_bot(b), "Friend") is False
-    poisonmap.seen_elsewhere(b)
-    assert not poisonmap.leader_inside(b)
+    poisonmap.seen_elsewhere(b, "Friend")
+    assert not poisonmap.leader_inside(b, "Friend")
 
 
 def test_following_never_takes_the_exit_they_took_into_the_poison() -> None:
@@ -512,11 +513,11 @@ def test_a_teleport_landing_on_the_map_leaves_it_at_once(on: bool, stones: int) 
     No Shift+P straight back in either way."""
     b = Fake(POLSON, *DEEP, [_on_beast() if on else _beast()])
     b.following = "Friend"
-    assert poisonmap.follow_round(as_bot(b), POLSON) and b.mid != POLSON
-    assert b.stones == stones and poisonmap.leader_inside(b)
+    assert poisonmap.follow_round(as_bot(b), POLSON, "Friend") and b.mid != POLSON
+    assert b.stones == stones and poisonmap.leader_inside(b, "Friend")
     assert not on or b.mid in (WILDS, PORT)
     b = Fake(POLSON, *DEEP, talent=True)
-    assert not poisonmap.follow_round(as_bot(b), POLSON)
+    assert not poisonmap.follow_round(as_bot(b), POLSON, "Friend")
 
 
 @pytest.mark.parametrize("seen_on", ["located", "said", "last seen"])
@@ -805,9 +806,9 @@ def test_no_teleport_spell_from_the_poison() -> None:
 def test_shift_p_is_tried_again_a_while_after_the_leader_was_seen_in_there() -> None:
     b = Fake(WILDS, 312, 297)
     poisonmap.wait_before(as_bot(b), "Friend")
-    assert poisonmap.leader_inside(b)
+    assert poisonmap.leader_inside(b, "Friend")
     b.clock.advance(poisonmap.LEADER_INSIDE_FOR + 1)
-    assert not poisonmap.leader_inside(b)
+    assert not poisonmap.leader_inside(b, "Friend")
 
 
 def test_come_to_the_map_they_said_not_where_they_were_seen_before() -> None:
@@ -1028,7 +1029,7 @@ def test_refused_the_character_never_goes_in(sim_env: Callable[..., simgame.SimG
 # ------------------------------------------------------------------ whole runs of a script
 
 def _run(sim_env: Callable[..., simgame.SimGame], monkeypatch: pytest.MonkeyPatch, text: str,
-         beast: str | None) -> tuple[simgame.SimGame, simgame.Soak]:
+         beast: str | None, setup: Callable[[Any], None] | None = None) -> tuple[simgame.SimGame, simgame.Soak]:
     random.seed(5)
     game = sim_env(map_id=WILDS, monsters=0, seed=5, start=1_700_000_000.0)
     w = game.world
@@ -1041,6 +1042,8 @@ def _run(sim_env: Callable[..., simgame.SimGame], monkeypatch: pytest.MonkeyPatc
     w.crowds[POLSON] = w.crowds[WILDS] = w.want_monsters = 8
     for _i in range(8):
         w._spawn(near=True)
+    if setup is not None:
+        setup(w)
     scanned = Run._profile
 
     def profile(self: Run, link: AgentLink, character: str) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -1115,6 +1118,7 @@ def test_a_stop_rule_inside_walks_out_before_the_run_ends(sim_env: Callable[...,
     "the end place is in {map}: staying out of it",
     "not going into {zone}: nothing protects us there",
     "its ground poisons everywhere - only with Poison Immunity",
+    "the talents can't be read - staying out of {zone}",
 ])
 def test_the_new_lines_are_translated(code: str, line: str) -> None:
     t = gettext.translation(catalog.DOMAIN, localedir=paths.LANG, languages=[code])
@@ -1310,3 +1314,318 @@ def test_a_death_on_the_way_out_after_the_beast_failed_blames_it(attacked: bool)
     assert poisonmap.died(as_bot(b))
     hazards.reset(as_bot(b))
     assert v.state == hazards.DISTRUST and b.zone.failed == {501} and v.failed_name == "Shadow Wolf"
+
+
+# ------------------------------------------------------------------ doors: getting unstuck, following
+
+MARION = 5261                             # Marion Sea: behind the sailing port, the far side of Polson
+
+
+def _planned_leg(here: int, dest: int) -> dict[str, Any]:
+    """The leg as the planner writes it (with its exit's number)."""
+    i, e = next((i, e) for i, e in enumerate(atlas.maps()[here]["exits"]) if e.get("dest") == dest)
+    return {"do": "exit", "map": here, "exit": i, "stand": e["stand"], "rect": e["rect"], "dest": dest}
+
+
+@pytest.mark.parametrize("on", [False, True])
+def test_getting_unstuck_on_the_way_to_a_planned_door_never_takes_the_polson_one(on: bool) -> None:
+    """The trip's own door is planned, not the one getting unstuck picks on the way to it: never into
+    the poison that way, a beast on or not."""
+    class Stuck(TravelMixin, WalkingMixin):
+        def __init__(self) -> None:
+            self.zone = hazards.ZoneState()
+            self.fake = Fake(WILDS, 312, 297, [_on_beast() if on else _beast()])
+            self.a, self.clock = self.fake.a, self.fake.clock                   # type: ignore[assignment]
+            self.stuck_in_a_row = 0
+            self.taken: list[int] = []
+
+        def map_id(self) -> int:
+            return WILDS
+
+        def me(self) -> dict[str, Any]:
+            return self.fake.me()
+
+        def log(self, line: str, speak: bool = False) -> None:
+            pass
+
+        def cross_exit(self, leg: dict[str, Any]) -> None:
+            self.taken.append(int(leg["dest"]))
+            if len(self.taken) == 1:                  # stuck on the way to the planned door
+                self.leave_by_exit(atlas.model(WILDS), self.me())
+    s = Stuck()
+    s._take_exit(_planned_leg(WILDS, 1062), set(), {})
+    assert s.taken[0] == 1062 and len(s.taken) == 2 and POLSON not in s.taken
+
+
+@pytest.mark.parametrize("talent,skipped", [(False, {"down"}), (True, set[str]())])
+def test_getting_unstuck_never_pushes_through_the_polson_door(talent: bool, skipped: set[str]) -> None:
+    pushed: list[str] = []
+
+    class Stuck(WalkingMixin):
+        def __init__(self) -> None:
+            self.zone = hazards.ZoneState()
+            self.fake = Fake(WILDS, 312, 297, [_on_beast()], talent=talent)
+            self.a, self.clock = self.fake.a, self.fake.clock                   # type: ignore[assignment]
+
+        def map_id(self) -> int:
+            return WILDS
+
+        def me(self) -> dict[str, Any]:
+            return self.fake.me()
+
+        def move_key(self, direction: str) -> str:
+            return direction
+
+        def key(self, k: str, ms: int = 60) -> None:
+            pushed.append(k)
+
+        def fight_back(self) -> None:
+            pass
+    s = Stuck()
+    assert not s._push_out(WILDS, s.me())
+    assert set(pushed) == {"up", "down", "left", "right"} - skipped
+
+
+def test_a_planned_leg_opens_its_own_door_only() -> None:
+    b = Fake(WILDS, 312, 297)
+    with poisonmap.planned(b, _planned_leg(WILDS, 1062)):
+        assert poisonmap.barred(as_bot(b), _leg(WILDS, POLSON))
+    with poisonmap.planned(b, _planned_leg(WILDS, POLSON)):
+        assert not poisonmap.barred(as_bot(b), _leg(WILDS, POLSON))
+        assert poisonmap.barred(as_bot(b), _leg(PORT, POLSON))
+
+
+def test_following_from_marion_sea_waits_at_the_ports_door() -> None:
+    """The door waited at is one reached without going into the poison."""
+    b = Fake(MARION, 390, 5)
+    b.following = "Friend"
+    b.locate = lambda name: (POLSON, 200, 25)                                      # type: ignore[attr-defined]
+    assert follow._follow_where_known(as_bot(b), "Friend", MARION, b.me()) is True
+    assert b.mid == PORT and not b.crossed and poisonmap._waiting_there(as_bot(b), _leg(PORT, POLSON))
+
+
+@pytest.mark.parametrize("beast", [None, "Shadow Wolf"])
+def test_following_from_marion_sea_never_crosses_the_poison(sim_env: Callable[..., simgame.SimGame],
+                                                            beast: str | None) -> None:
+    game, bot, said = _game(sim_env, at=(390.0, 5.0), mid=MARION, beast=beast)
+    seen: list[int] = []
+    _watch(game, 0.5, lambda: seen.append(game.world.map_id))
+    poisonmap.wait_before(bot, "Friend")
+    assert game.world.map_id == PORT and POLSON not in seen and game.world.truth["zone_hits"] == 0
+    assert not _lines(said, "can't cross")
+
+
+@pytest.mark.parametrize("who,pressed", [("Friend", []), ("friend ", []), ("Bob", ["shift+p"])])
+def test_no_shift_p_only_to_the_player_seen_in_there(who: str, pressed: list[str]) -> None:
+    b = Fake(WILDS, 290, 280)
+    poisonmap.wait_before(as_bot(b), "Friend")
+    keys: list[str] = []
+    b.key = lambda k, ms=60: keys.append(k)                                        # type: ignore[method-assign]
+    assert follow.teleport(as_bot(b), who) is False and keys == pressed
+
+
+def test_a_talent_farms_trip_stops_at_the_door_when_the_talent_is_gone() -> None:
+    """Gone during the trip itself: the door is waited at, a beast takes us in (or the farm is refused)."""
+    b = Fake(WILDS, 312, 297)
+    v = b.zone.poison
+    v.farm, v.how = POLSON, "talent"
+    assert poisonmap.gate(as_bot(b), [_leg(WILDS, POLSON)], POLSON, None) == "stop"
+    assert v.how == "beast" and v.state == hazards.OUT and v.door and b.mid == WILDS
+
+
+# ------------------------------------------------------------------ a farm held within a trip
+
+def test_a_farm_held_in_a_dungeon_leaves_the_trips_farm_as_it_was() -> None:
+    """Pulled into a dungeon on the way: the dungeon's farm sees none of the trip's zones or poisoned
+    map state, and gives it back as it was."""
+    b = Fake(1503, 10, 10)
+    b.zone.farm, b.zone.state, b.zone.loop = 5281, hazards.WANT, [(1, 1)]
+    v = b.zone.poison
+    v.farm, v.how, v.state = POLSON, "beast", hazards.RECHARGE
+    b.zone.failed.add(7)
+    seen: list[tuple[bool, bool]] = []
+
+    def farm(mid: int, until: Any = None, instance: bool = False) -> None:
+        poisonmap.start(as_bot(b), mid, instance)
+        seen.append((b.zone.blocks_beast(), 7 in b.zone.failed))
+        zonefarm.end(as_bot(b))
+        poisonmap.end(as_bot(b))
+    b.farm = farm                                                                   # type: ignore[attr-defined]
+    dungeonhold._farm_inside(as_bot(b), 1503, lambda: True)
+    assert seen == [(False, True)]
+    assert (b.zone.farm, b.zone.state, b.zone.loop) == (5281, hazards.WANT, [(1, 1)])
+    assert b.zone.poison is v and (v.farm, v.how, v.state) == (POLSON, "beast", hazards.RECHARGE)
+
+
+def test_a_run_begun_in_a_dungeon_still_farms_the_map_protected(sim_env: Callable[..., simgame.SimGame]) -> None:
+    """The dungeon is farmed till the game moves us out; the trip then waits at the door as planned."""
+    game, bot, said = _game(sim_env)
+    w = game.world
+    w.go_to(1503, (100.0, 100.0))                                  # Spider cave: a dungeon the bot stays in
+    game.at.append((game.clock.time() + 30.0, lambda: w.go_to(WILDS, (312.0, 297.0))))
+    bot.farm(POLSON, minutes=3)
+    assert w.truth["zone_hits"] == 0 and w.truth["bare_longest"] == 0, w.truth
+    assert _lines(said, "in Polson Wetland, protected by Shadow Wolf")
+
+
+# ------------------------------------------------------------------ a refusal that ends a run
+
+def _protect_nothing(w: Any) -> None:
+    w.beasts_protect = False
+
+    def still(m: simgame.Monster, now: float, dt: float) -> None:
+        pass                                                        # (no monster casts: a hit is the map's)
+    w._monster = still
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("text", ["repeat\n  farm map=5141 minutes=2\nend", "farm map=5141 minutes=30"])
+def test_a_run_ended_by_a_failed_protection_says_why_and_is_not_redone(
+        sim_env: Callable[..., simgame.SimGame], monkeypatch: pytest.MonkeyPatch, text: str) -> None:
+    """Not "every farm is already done", nor "finished": the reason, and no drop time sent on to a
+    chain, which would go back with the same beast."""
+    game, s = _run(sim_env, monkeypatch, "end_at here\n" + text, "Shadow Wolf", setup=_protect_nothing)
+    w = game.world
+    assert not s.timed_out and s.reason == "Shadow Wolf did not protect us in Polson Wetland - staying out of it", \
+        list(s.lines)[-20:]
+    assert s.run.safety_stop and s.run.ended_by_itself and s.run.end_kind == ""
+    assert w.truth["deaths"] == 0 and w.map_id != POLSON
+
+
+def _beast_expires_at_the_door(w: Any) -> None:
+    w.fusion = 0.0                                                  # waited for at the door...
+    w.beasts[0]["expires_at"] = int((w.clock.time() + 40) * 1000)   # ... and gone before it is back
+    w.monsters.clear()                                              # (nothing on Fertile Wilds to die to)
+    w.want_monsters = w.crowds[WILDS] = 0
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("text", ["repeat\n  farm map=5141 minutes=2\nend", "farm map=5141 minutes=2"])
+def test_a_refusal_at_the_door_is_no_farm_run(sim_env: Callable[..., simgame.SimGame],
+                                             monkeypatch: pytest.MonkeyPatch, text: str) -> None:
+    """Never in: the run ends refused (a chain tries the row no more today), with the reason."""
+    game, s = _run(sim_env, monkeypatch, "end_at here\n" + text, "Shadow Wolf", setup=_beast_expires_at_the_door)
+    assert not s.timed_out and s.run.end_kind == "refused" and not s.run.ended_by_itself, list(s.lines)[-20:]
+    assert s.reason.startswith("not farming Polson Wetland") and game.world.truth["zone_hits"] == 0
+
+
+# ------------------------------------------------------------------ the survey, the run's end
+
+@pytest.mark.slow
+def test_a_survey_here_begun_in_the_poison_skips_it_not_the_town(sim_env: Callable[..., simgame.SimGame],
+                                                                 monkeypatch: pytest.MonkeyPatch) -> None:
+    surveyed: list[int] = []
+
+    def surveying(b: Bot, mid: int, **kwargs: Any) -> None:
+        surveyed.append(mid)
+    monkeypatch.setattr(survey, "survey_map", surveying)
+    game, s = _run(sim_env, monkeypatch, "end_at here\nsurvey here", None,
+                   setup=lambda w: w.go_to(POLSON, DEEP))
+    assert not surveyed and s.said("skipping Polson Wetland (5141)"), (surveyed, list(s.lines)[-20:])
+    assert game.world.map_id != POLSON and s.reason == "finished"
+
+
+@pytest.mark.parametrize("at,moved", [((200.0, 100.0), True), ((312.0, 297.0), False)])
+def test_an_end_place_in_the_poison_ends_somewhere_safe(sim_env: Callable[..., simgame.SimGame],
+                                                        at: tuple[float, float], moved: bool) -> None:
+    game, bot, said = _game(sim_env, at=at, monsters=0)
+    w = game.world
+    bot.end_place = ("place", POLSON, [30.0, 30.0])
+    bot.finish()
+    assert w.map_id != POLSON and atlas.in_safe_zone(w.map_id, w.x, w.y), (w.map_id, w.x, w.y)
+    assert _lines(said, "the end place is in Polson Wetland: staying out of it")
+    assert bool(w.truth.get("stones")) is moved                       # already safe: not moved
+
+
+def test_the_daily_stop_waits_for_the_walk_out_at_the_end(sim_env: Callable[..., simgame.SimGame]) -> None:
+    game, bot, _said = _game(sim_env, at=DEEP, mid=POLSON, monsters=0)
+    w = game.world
+    w.fuse(w.beasts[0])
+    bot.end_place = ("here",)
+    bot.daily_stop_at = game.clock.time() + 5.0                       # due while walking out
+    bot.finish()
+    assert w.map_id != POLSON and w.truth["zone_hits"] == 0
+
+
+def test_a_keyboard_tool_never_moves_the_character_off_the_poison(sim_env: Callable[..., simgame.SimGame],
+                                                                  monkeypatch: pytest.MonkeyPatch) -> None:
+    game, bot, _said = _game(sim_env, at=DEEP, mid=POLSON, monsters=0)
+    w = game.world
+    w.fuse(w.beasts[0])
+    run = Run(keyboard.COMMAND + ' "Hero"', "Keyboard", os.getpid(), lambda line, speak, run: None,
+              lambda reason, run: None, clock=game.clock)
+    run.kind, run.bot = "errand", bot
+
+    def nothing(self: script.Runner) -> None:
+        pass
+    monkeypatch.setattr(script.Runner, "run", nothing)
+    assert run._play(bot) is None
+    run.guard(bot)                                        # (the same when the run stops on its own)
+    run._left_in_zone(bot)
+    assert w.map_id == POLSON and not w.truth.get("stones") and w.beasts[0]["active"]
+
+
+# ------------------------------------------------------------------ what is said
+
+@pytest.mark.parametrize("agent,old", [(40, True), (99, False)])
+def test_an_unreadable_power_refusal_names_the_power_not_a_beast(agent: int, old: bool) -> None:
+    b = Fake(WILDS, 312, 297)
+    b.agent_sheet, b.agent_version = False, agent
+    with pytest.raises(FarmRefused) as refused:
+        poisonmap.start(as_bot(b), POLSON, False)
+    assert str(refused.value) == "fusion power can't be read - staying out of Polson Wetland"
+    assert bool(b.said("fusion power can't be read (the game's agent is too old")) is old
+    assert not b.said("not farming")
+
+
+@pytest.mark.parametrize("on", [False, True])
+def test_no_minutes_in_a_message_once_the_beast_is_gone(on: bool) -> None:
+    """Walking out with no beast on (lost on the way, or none from the start)."""
+    b = Fake(POLSON, *DEEP, [_on_beast() if on else _beast()], power=30.0)
+    b.stone = False
+    v = b.zone.poison
+    v.farm, v.how, v.state, v.power = POLSON, "beast", hazards.IN, 30.0
+    b.last_combat = b.clock.time()                              # (too soon to put one back on)
+    notes: list[str] = []
+
+    def walk(leg: dict[str, Any]) -> None:
+        for r in b.rows:
+            r["active"] = False
+        b.clock.advance(2.0)
+        poisonmap.walk_check(as_bot(b))
+        if on:
+            poisonmap.beast_gone(as_bot(b))
+        notes.append(poisonmap.pm_note(b))
+        Fake.cross_exit(b, leg)
+    b.cross_exit = walk                                                              # type: ignore[method-assign]
+    poisonmap.require_out(as_bot(b), "power")
+    assert notes == [""]
+
+
+def test_the_messages_note_begins_with_a_capital() -> None:
+    b = Fake(POLSON, *DEEP, [_on_beast()])
+    b.zone.poison.farm, b.zone.poison.power = POLSON, 45.0
+
+    class Host:
+        def run_for(self, pid: int) -> Any:
+            return type("Run", (), {"bot": b})()
+
+    class Me:
+        host, pid = Host(), 1
+    note = messages.Messenger._fusion_note(cast(Any, Me()))
+    assert note == " In Polson Wetland: the fusion beast comes off in about 15 minutes"
+
+
+def test_a_talent_never_read_is_said_unreadable_not_a_beast_to_choose() -> None:
+    b = Fake(WILDS, 312, 297, fight_beast="none")
+    real = b.json
+    b.json = lambda line: {"error": "busy"} if line == "mem skills" else real(line)   # type: ignore[method-assign]
+    with pytest.raises(FarmRefused) as refused:
+        poisonmap.start(as_bot(b), POLSON, False)
+    assert str(refused.value) == "the talents can't be read - staying out of Polson Wetland"
+    assert b.said("the talents can't be read", spoken=True) and not b.said("not farming")
+    b = Fake(POLSON, *DEEP, fight_beast="none")                  # on it: said, then out
+    b.json = lambda line: {"error": "busy"} if line == "mem skills" else Fake.json(b, line)  # type: ignore[method-assign]
+    with pytest.raises(FarmRefused):
+        poisonmap.start(as_bot(b), POLSON, False)
+    assert b.mid != POLSON and len(b.said("the talents can't be read", spoken=True)) == 1
