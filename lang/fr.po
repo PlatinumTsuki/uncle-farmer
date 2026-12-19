@@ -7200,6 +7200,9 @@ msgstr "Vos tourelles"
 msgid "Zip files"
 msgstr "Fichiers zip"
 
+msgid "a big hit no monster cast, close to {zone} - moving away from it"
+msgstr "gros dégâts sans attaque d'un monstre, près de {zone} : on s'en éloigne"
+
 msgid "a chat line"
 msgstr "une ligne de chat"
 
@@ -7938,6 +7941,12 @@ msgstr ""
 msgid "couldn't get into the secret room"
 msgstr "impossible d'entrer dans la salle secrète"
 
+msgid "couldn't get out of {zone} - please take over"
+msgstr "impossible de sortir de {zone} : prenez la main"
+
+msgid "couldn't get out of {zone}: using the hearthstone"
+msgstr "impossible de sortir de {zone} : on utilise la hearthstone"
+
 msgid "couldn't get there - going to the nearest map without monsters"
 msgstr ""
 "impossible d'y aller - départ vers la carte sans monstres la plus proche"
@@ -8198,6 +8207,9 @@ msgstr "deposit equipment"
 
 msgid "died and came back outside {map}"
 msgstr "mort et réapparition hors de {map}"
+
+msgid "died in {zone}: not coming back on the spot"
+msgstr "mort dans {zone} : pas de réapparition sur place"
 
 msgid ""
 "died on the way to the talent master - farming with the talents as they are"
@@ -8723,6 +8735,9 @@ msgstr "dans {where}"
 
 msgid "in {who}'s game"
 msgstr "dans le jeu de {who}"
+
+msgid "in {zone} with nothing to protect us - leaving it"
+msgstr "dans {zone} sans aucune protection : on en sort"
 
 msgid "it didn't start"
 msgstr "la partie n'a pas démarré"
@@ -9770,6 +9785,9 @@ msgstr "plus de potions {kind} - arrêt"
 msgid "out of {map}"
 msgstr "sortie de {map}"
 
+msgid "out of {zone}"
+msgstr "hors de {zone}"
+
 msgid "outside the farming area"
 msgstr "hors de la zone de farming"
 
@@ -10310,6 +10328,9 @@ msgstr "arrêté par vous"
 
 msgid "stopped by you during the wait: the character stays logged out"
 msgstr "arrêté par vous pendant l'attente : le personnage reste déconnecté"
+
+msgid "stopped inside {zone}: leave it yourself"
+msgstr "arrêt dans {zone} : à vous d'en sortir"
 
 msgid "stopped with {n} Vitality left, as you set"
 msgstr "arrêt avec {n} de Vitality restante, comme réglé"
@@ -13556,6 +13577,9 @@ msgstr ""
 
 msgid "{w} by {h} tiles, {n} exits."
 msgstr "{w} sur {h} cases, {n} sorties."
+
+msgid "{zone} on {map} is dangerous: the bot stays out of it"
+msgstr "{zone} ({map}) est une zone dangereuse : le bot n'y entre pas"
 
 #~ msgid " (estimated: it includes shards)"
 #~ msgstr " (estimation : comprend des shards)"

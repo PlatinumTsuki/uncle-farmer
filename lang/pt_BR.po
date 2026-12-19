@@ -7075,6 +7075,9 @@ msgstr ""
 msgid "Zip files"
 msgstr "Arquivos zip"
 
+msgid "a big hit no monster cast, close to {zone} - moving away from it"
+msgstr ""
+
 msgid "a chat line"
 msgstr "uma linha de bate-papo"
 
@@ -7805,6 +7808,12 @@ msgstr ""
 msgid "couldn't get into the secret room"
 msgstr "não foi possível entrar na sala secreta"
 
+msgid "couldn't get out of {zone} - please take over"
+msgstr ""
+
+msgid "couldn't get out of {zone}: using the hearthstone"
+msgstr ""
+
 msgid "couldn't get there - going to the nearest map without monsters"
 msgstr "não foi possível chegar lá — indo para o mapa mais próximo sem monstros"
 
@@ -8059,6 +8068,9 @@ msgstr "deposit equipment"
 
 msgid "died and came back outside {map}"
 msgstr "morreu e voltou para fora de {map}"
+
+msgid "died in {zone}: not coming back on the spot"
+msgstr ""
 
 msgid ""
 "died on the way to the talent master - farming with the talents as they are"
@@ -8578,6 +8590,9 @@ msgstr "em {where}"
 
 msgid "in {who}'s game"
 msgstr "no jogo de {who}"
+
+msgid "in {zone} with nothing to protect us - leaving it"
+msgstr ""
 
 msgid "it didn't start"
 msgstr "não iniciou"
@@ -9618,6 +9633,9 @@ msgstr "acabaram as poções de {kind} — parando"
 msgid "out of {map}"
 msgstr "saída de {map}"
 
+msgid "out of {zone}"
+msgstr ""
+
 msgid "outside the farming area"
 msgstr "fora da área de coleta"
 
@@ -10150,6 +10168,9 @@ msgstr "parado por você"
 
 msgid "stopped by you during the wait: the character stays logged out"
 msgstr "parado por você durante a espera: o personagem continua desconectado"
+
+msgid "stopped inside {zone}: leave it yourself"
+msgstr ""
 
 msgid "stopped with {n} Vitality left, as you set"
 msgstr "parou com {n} de vitalidade restante, conforme definido"
@@ -13331,6 +13352,9 @@ msgstr "{why}, mas {n} chegaram na bolsa: comprados por {cost} gold coins"
 
 msgid "{w} by {h} tiles, {n} exits."
 msgstr "{w} por {h} casas, {n} saídas."
+
+msgid "{zone} on {map} is dangerous: the bot stays out of it"
+msgstr ""
 
 #~ msgid " (estimated: it includes shards)"
 #~ msgstr " (estimado: inclui fragmentos)"

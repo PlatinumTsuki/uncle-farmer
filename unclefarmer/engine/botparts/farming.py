@@ -15,8 +15,8 @@ from typing import Any
 from ... import atlas, dangerzones, travel
 from ...settings import PK_MODES, TARGET_MODES
 from ...i18n import _
-from .. import (beasts, bosses, chesthunt, chests, corpses, dungeonhold, gearthrow, keyslots, pets, refusals, restarts,
-               teamhunt, teamlead, watchdog, xpcard)
+from .. import (beasts, bosses, chesthunt, chests, corpses, dungeonhold, gearthrow, hazards, keyslots, pets, refusals,
+               restarts, teamhunt, teamlead, watchdog, xpcard)
 from .base import (MOVE_SHOT_REACH, GameLost, LosingFight, Respawned, Stopped, WrongCharacter)
 from .parts import as_bot, EndPlace, Parts
 
@@ -219,6 +219,7 @@ class FarmingMixin(Parts):
             start, start_kills = self.clock.time(), self.kills
             self.log(_("farming {map}", map=atlas.label(map_id)))
             _tell_stale_zones(self, map_id)
+            hazards.announce(as_bot(self), map_id)
             if not instance and self.p.get("shoot_while_walking", False):
                 # once a farm: a character that fights from close by can't use it, and must hear why
                 if self.reach() >= MOVE_SHOT_REACH:
@@ -239,8 +240,9 @@ class FarmingMixin(Parts):
 
             def sighted(_me: dict[str, Any]) -> bool:
                 snap = self.snap()
-                return teamhunt.interrupt_patrol(as_bot(self), snap) or self._boss_stops_walk(snap) or bool(
-                    self.targets(snap, area, only, skip, avoid, limit=chase)) or self._chest_stops_walk(snap, map_id)
+                return (hazards.must_leave(as_bot(self), snap) or teamhunt.interrupt_patrol(as_bot(self), snap)
+                        or self._boss_stops_walk(snap) or bool(self.targets(snap, area, only, skip, avoid, limit=chase))
+                        or self._chest_stops_walk(snap, map_id))
 
             last_supply_check = self.clock.time()
             was = (self.in_instance, self.pack_min)
@@ -254,7 +256,8 @@ class FarmingMixin(Parts):
             self.timing = held_timing      # (a timing it started counts no phase outside a farm)
             raise
         try:
-            self._farm_loop(map_id, area, only, skip, avoid, loop, chase, done, sighted, last_supply_check)
+            with hazards.around_farm(as_bot(self)):
+                self._farm_loop(map_id, area, only, skip, avoid, loop, chase, done, sighted, last_supply_check)
         finally:
             self._farm_ends(tally)
             self.farming_on = None
@@ -308,6 +311,8 @@ class FarmingMixin(Parts):
                 snap = self.snap()
                 self.count_kills(snap)     # what died of our hits since (area skills, damage over time)
                 self.look_after(snap["self"])
+                if hazards.guard(as_bot(self), snap):
+                    continue          # out of a danger zone: the world is read again
                 pets.keep_out(as_bot(self))
                 pets.look_after(as_bot(self), snap)
                 if self._between_fights(map_id):
@@ -467,6 +472,8 @@ class FarmingMixin(Parts):
         snap = self.snap()
         self.count_kills(snap)
         self.look_after(snap["self"])
+        if hazards.guard(as_bot(self), snap):
+            return
         pets.keep_out(as_bot(self))
         pets.look_after(as_bot(self), snap)
         xpcard.on_farm(as_bot(self))   # farming here too: the card the trip here paused runs again
@@ -789,6 +796,7 @@ class FarmingMixin(Parts):
     def _respawned(self, map_id: int, done: Callable[[], bool] | None = None) -> bool:
         """After a death: back to the map. In a dungeon there is no going back once outside (True:
         stop); back on its spawn point inside, it goes on."""
+        hazards.reset(as_bot(self))
         if self.in_instance:
             if self.map_id() != map_id:
                 self.log(_("died and came back outside {map}", map=atlas.label(map_id)), speak=True)

@@ -6956,6 +6956,9 @@ msgstr ""
 msgid "Zip files"
 msgstr "Zip dosyaları"
 
+msgid "a big hit no monster cast, close to {zone} - moving away from it"
+msgstr ""
+
 msgid "a chat line"
 msgstr "bir sohbet satırı"
 
@@ -7671,6 +7674,12 @@ msgstr ""
 msgid "couldn't get into the secret room"
 msgstr "gizli odaya girilemedi"
 
+msgid "couldn't get out of {zone} - please take over"
+msgstr ""
+
+msgid "couldn't get out of {zone}: using the hearthstone"
+msgstr ""
+
 msgid "couldn't get there - going to the nearest map without monsters"
 msgstr "oraya gidilemedi - canavarsız en yakın haritaya gidiliyor"
 
@@ -7916,6 +7925,9 @@ msgstr ""
 
 msgid "died and came back outside {map}"
 msgstr "öldüm ve {map} dışında geri geldim"
+
+msgid "died in {zone}: not coming back on the spot"
+msgstr ""
 
 msgid ""
 "died on the way to the talent master - farming with the talents as they are"
@@ -8427,6 +8439,9 @@ msgstr "{where} içinde"
 
 msgid "in {who}'s game"
 msgstr "{who} adlı oyuncunun oyununda"
+
+msgid "in {zone} with nothing to protect us - leaving it"
+msgstr ""
 
 msgid "it didn't start"
 msgstr "başlamadı"
@@ -9440,6 +9455,9 @@ msgstr "{kind} iksir bitti - duruluyor"
 msgid "out of {map}"
 msgstr "{map} dışında"
 
+msgid "out of {zone}"
+msgstr ""
+
 msgid "outside the farming area"
 msgstr "farm alanının dışında"
 
@@ -9968,6 +9986,9 @@ msgid "stopped by you"
 msgstr "sen durdurdun"
 
 msgid "stopped by you during the wait: the character stays logged out"
+msgstr ""
+
+msgid "stopped inside {zone}: leave it yourself"
 msgstr ""
 
 msgid "stopped with {n} Vitality left, as you set"
@@ -13100,6 +13121,9 @@ msgstr ""
 
 msgid "{w} by {h} tiles, {n} exits."
 msgstr "{w} x {h} kare, {n} çıkış."
+
+msgid "{zone} on {map} is dangerous: the bot stays out of it"
+msgstr ""
 
 #~ msgid " (estimated: it includes shards)"
 #~ msgstr " (tahmini: parçaları da içerir)"

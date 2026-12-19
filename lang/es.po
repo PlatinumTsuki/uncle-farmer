@@ -7005,6 +7005,9 @@ msgstr ""
 msgid "Zip files"
 msgstr "Archivos zip"
 
+msgid "a big hit no monster cast, close to {zone} - moving away from it"
+msgstr ""
+
 msgid "a chat line"
 msgstr "una línea de chat"
 
@@ -7722,6 +7725,12 @@ msgstr ""
 msgid "couldn't get into the secret room"
 msgstr "no se pudo entrar en la sala secreta"
 
+msgid "couldn't get out of {zone} - please take over"
+msgstr ""
+
+msgid "couldn't get out of {zone}: using the hearthstone"
+msgstr ""
+
 msgid "couldn't get there - going to the nearest map without monsters"
 msgstr "no se pudo llegar: voy al mapa sin monstruos más cercano"
 
@@ -7971,6 +7980,9 @@ msgstr ""
 
 msgid "died and came back outside {map}"
 msgstr "murió y volvió fuera de {map}"
+
+msgid "died in {zone}: not coming back on the spot"
+msgstr ""
 
 msgid ""
 "died on the way to the talent master - farming with the talents as they are"
@@ -8483,6 +8495,9 @@ msgstr "en {where}"
 
 msgid "in {who}'s game"
 msgstr "en el juego de {who}"
+
+msgid "in {zone} with nothing to protect us - leaving it"
+msgstr ""
 
 msgid "it didn't start"
 msgstr "no se inició"
@@ -9518,6 +9533,9 @@ msgstr "sin pociones de {kind}: me detengo"
 msgid "out of {map}"
 msgstr "fuera de {map}"
 
+msgid "out of {zone}"
+msgstr ""
+
 msgid "outside the farming area"
 msgstr "fuera de la zona de farmeo"
 
@@ -10046,6 +10064,9 @@ msgid "stopped by you"
 msgstr "detenido por ti"
 
 msgid "stopped by you during the wait: the character stays logged out"
+msgstr ""
+
+msgid "stopped inside {zone}: leave it yourself"
 msgstr ""
 
 msgid "stopped with {n} Vitality left, as you set"
@@ -13196,6 +13217,9 @@ msgstr ""
 
 msgid "{w} by {h} tiles, {n} exits."
 msgstr "{w} por {h} casillas, {n} salidas."
+
+msgid "{zone} on {map} is dangerous: the bot stays out of it"
+msgstr ""
 
 #~ msgid " (estimated: it includes shards)"
 #~ msgstr " (estimado: incluye fragmentos)"

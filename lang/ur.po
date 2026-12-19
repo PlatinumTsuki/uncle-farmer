@@ -7142,6 +7142,10 @@ msgstr ""
 msgid "Zip files"
 msgstr "Zip files"
 
+msgid "a big hit no monster cast, close to {zone} - moving away from it"
+msgstr ""
+"kisi monster ke hamle ke baghair bara damage, {zone} ke qareeb - us se door ja rahe hain"
+
 msgid "a chat line"
 msgstr "ek chat line"
 
@@ -7874,6 +7878,12 @@ msgstr "Pharmacist tak pohanchne ke liye gang ke outer hall mein nahi ja saka"
 msgid "couldn't get into the secret room"
 msgstr "secret room mein nahi ja sake"
 
+msgid "couldn't get out of {zone} - please take over"
+msgstr "{zone} se bahar nahi nikal sake - ab aap sambhalein"
+
+msgid "couldn't get out of {zone}: using the hearthstone"
+msgstr "{zone} se bahar nahi nikal sake: hearthstone istemal kar rahe hain"
+
 msgid "couldn't get there - going to the nearest map without monsters"
 msgstr ""
 "wahan nahi pohanch sake - sab se qareeb monster-free map par ja rahe hain"
@@ -8132,6 +8142,9 @@ msgstr "deposit equipment"
 
 msgid "died and came back outside {map}"
 msgstr "mar kar {map} se bahar wapas aaya"
+
+msgid "died in {zone}: not coming back on the spot"
+msgstr "{zone} mein maut: usi jagah wapas nahi aayenge"
 
 msgid ""
 "died on the way to the talent master - farming with the talents as they are"
@@ -8656,6 +8669,9 @@ msgstr "{where} mein"
 
 msgid "in {who}'s game"
 msgstr "{who} ke game mein"
+
+msgid "in {zone} with nothing to protect us - leaving it"
+msgstr "{zone} mein koi hifazat nahi - bahar nikal rahe hain"
 
 msgid "it didn't start"
 msgstr "yeh shuru nahi hua"
@@ -9704,6 +9720,9 @@ msgstr "{kind} potions khatam - rok rahe hain"
 msgid "out of {map}"
 msgstr "{map} se bahar"
 
+msgid "out of {zone}"
+msgstr "{zone} se bahar"
+
 msgid "outside the farming area"
 msgstr "farming area se bahar"
 
@@ -10242,6 +10261,9 @@ msgstr "aap ne rok diya"
 
 msgid "stopped by you during the wait: the character stays logged out"
 msgstr "intezar ke dauran aap ne roka: character logout hi rahega"
+
+msgid "stopped inside {zone}: leave it yourself"
+msgstr "{zone} ke andar ruk gaye: khud bahar niklein"
 
 msgid "stopped with {n} Vitality left, as you set"
 msgstr "aap ki tarteeb ke mutabiq {n} Vitality baqi rehte ruk gaye"
@@ -13465,6 +13487,9 @@ msgstr "{why}, lekin {n} bag mein aa gaye: {cost} gold coins mein khareede"
 
 msgid "{w} by {h} tiles, {n} exits."
 msgstr "{w} bar {h} tiles, {n} exits."
+
+msgid "{zone} on {map} is dangerous: the bot stays out of it"
+msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 
 #~ msgid " (estimated: it includes shards)"
 #~ msgstr " (andaza: is mein shards shamil hain)"

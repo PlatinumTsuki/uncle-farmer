@@ -2070,10 +2070,19 @@ bursts, so leaving fast does not save one that is not protected: the Poison Swam
 Rainforest, the lava lake of the volcanic cave and the bonfire in the courtyard of Black Forest. The
 bot treats them (and one cell round the swamp and the bonfire) as walls: it plans no step in them,
 whether it patrols, travels between ports or walks to a spot. The ready patrol loops of these
-maps are moved onto the open ground. If the character already stands in one of them, it has to
-leave it by itself. If a zone could not be closed without cutting the map apart, it is left
-walkable. If a game update moves one of these zones, the bot says that the
+maps are moved onto the open ground. If a zone could not be closed without cutting the map apart,
+it is left walkable. If a game update moves one of these zones, the bot says that the
 danger zone data doesn't match the map and ignores that zone.
+
+The game can still put a character in one of them: a run started there, a teleport, a monster that
+pulls it in, a step by hand while the run is paused. The bot then says so and walks it out by the
+shortest way; with the hearthstone when walking doesn't get it out; and if neither does, it stops
+the run and leaves the character to you. A big hit that no monster cast, right next to the swamp or
+the bonfire, makes it move further off. Walking out only limits the damage: a burst can still
+kill. After a death in one of them the character comes back in the city, never on the spot, even
+with Resurrection Crystals ticked (a follower keeps its team's order, without the spot). If you
+press Stop while the character is inside, the bot moves nothing and only tells you where it is:
+leave the zone yourself.
 
 ## Several games at once
 

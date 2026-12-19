@@ -450,9 +450,10 @@ def _big_parts(walk: npt.NDArray[np.bool_], W: int) -> list[int]:
 
 _KIND_CODE = {dangerzones.POISON: 1, dangerzones.FIRE: 2}
 _KIND_NAME = {code: kind for kind, code in _KIND_CODE.items()}
+_OPEN_LOCK = threading.Lock()     # MapModel.opened: one build of a model at a time
 
 
-def _grown(mask: npt.NDArray[np.bool_], by: int) -> npt.NDArray[np.bool_]:
+def grown(mask: npt.NDArray[np.bool_], by: int) -> npt.NDArray[np.bool_]:
     """The mask grown by `by` cells in every direction (diagonals too)."""
     out = mask.copy()
     for _ in range(by):
@@ -512,10 +513,12 @@ class MapModel(object):
     _step_offs: tuple[tuple[int, int], ...]
     _pen_arr: list[float]
     _gates_off: bool
+    _open: dict[frozenset[str], "MapModel"]     # opened(): built once, kept with this model
 
     def __init__(self, mid: int, layer_aware: bool = False, open_kinds: Collection[str] = frozenset()) -> None:
         self._route_cache: dict[Any, Any] = {}
         self._route_loose: dict[Any, Any] = {}
+        self._open = {}
         rows = all_rows().get(int(mid))
         if not rows:
             raise KeyError("map %s has no geometry" % mid)
@@ -980,7 +983,7 @@ class MapModel(object):
             self.zone_kind[where] = _KIND_CODE[zone.kind]
             if zone.kind in self.open_kinds:
                 continue
-            shut = _grown(where, zone.margin) & self.walk
+            shut = grown(where, zone.margin) & self.walk
             safe = self.walk & ~shut
             if parts < 0:
                 parts = len(_big_parts(self.walk, self.W))
@@ -1028,6 +1031,16 @@ class MapModel(object):
         if not (0 <= cy < self.zone.shape[0] and 0 <= cx < self.zone.shape[1]):
             return None
         return _KIND_NAME.get(int(self.zone_kind[cy, cx]))
+
+    def opened(self, kinds: Collection[str]) -> "MapModel":
+        """This map with the danger zones of these kinds walkable (for walking out of one,
+        engine/hazards), built once and kept with this model."""
+        key = frozenset(kinds)
+        with _OPEN_LOCK:
+            got = self._open.get(key)
+            if got is None:
+                got = self._open[key] = MapModel(self.id, layer_aware=self.layer_aware, open_kinds=key)
+        return got
 
     def comp_of(self, x: int, y: int) -> int:
         return self.comp[y * self.W + x]

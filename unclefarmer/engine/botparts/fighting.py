@@ -13,7 +13,7 @@ from typing import Any
 from ... import applog, atlas, jsonio
 from ...settings import TARGET_MODES
 from ...i18n import N_, _
-from .. import assassin, beasts, bosses, classplay, combat, fieldnotes, followopts, pets, picking, refusals, teamheal
+from .. import assassin, beasts, bosses, classplay, combat, fieldnotes, followopts, hazards, pets, picking, refusals, teamheal
 from .base import (MOVE_SHOT_REACH, STOPPING, LosingFight, Respawned, Stopped, agent_strike, note_failure,
                    skill_things, snap_map)
 from ...link import GameLink
@@ -69,6 +69,7 @@ NO_KILL = {
     "stopped": "the run was stopped",
     "error": "the fight ended in an error",
     "boss": "a boss came within the steps kept from it: the farm loop walks off first",
+    "zone": "we stood in a danger zone: out of it first",
 }
 
 # Seconds each of those leaves the monster alone (leave()). One not here either has its wait
@@ -183,6 +184,10 @@ class FightingMixin(Parts):
             self.check()
             snap = self.snap()
             self.look_after(snap["self"])
+            if hazards.must_leave(as_bot(self), snap):
+                hazards.leave(as_bot(self))       # out of a danger zone first (not managed: guard on)
+                calm = self.clock.time()
+                continue
             hitting = self.attackers()
             close = [e for e in self.targets(snap) if e["id"] in hitting]
             if close:
@@ -326,7 +331,7 @@ class FightingMixin(Parts):
         dropped = self.last_hp is not None and hp is not None and hp < self.last_hp
         self.last_hp = hp
         return (dropped and self.p.get("fight_back", True) and not self.in_fight and not self.walk_only
-                and not getattr(self, "crossing_poison", False))
+                and not getattr(self, "crossing_poison", False) and not hazards.leaving(self))
 
     def fight_back(self) -> None:
         """Something hit us while walking: fight what is attacking us, then let the walk go on.
@@ -337,12 +342,13 @@ class FightingMixin(Parts):
         it rides past on a Swift beast, which can't use skills anyway. Nor does a crossing of
         Polson Wetland without Poison Immunity: getting off the beast for a fight there poisons us
         (travel's crossing_poison)."""
-        if self.walk_only or getattr(self, "crossing_poison", False):
+        if self.walk_only or getattr(self, "crossing_poison", False) or hazards.leaving(self):
             return
         if followopts.heal_only(as_bot(self)):
             return            # a follower that only heals: a fight would hold the heals up (followopts)
         never = followopts.skip(as_bot(self)) if getattr(self, "following", None) else None
         for _round in range(6):
+            hazards.leave(as_bot(self))      # in a danger zone: out of it first, then what followed us
             snap = self.snap()
             me = snap["self"]
             hitting = self.attackers()
@@ -1197,8 +1203,8 @@ class FightingMixin(Parts):
                 return
             if f.look is not None and f.checked == now and self._pet_needs_us(f):
                 return                # the farm loop takes the pet's attacker next (attackers first)
-            if f.look is not None and f.checked == now and self._boss_coming(f):
-                return                # the farm loop walks off from it first (bosses.keep_away)
+            if f.look is not None and f.checked == now and (self._boss_coming(f) or self._zone_under_us(f)):
+                return                # walked off from first (bosses.keep_away; engine/hazards)
             casts = getattr(self.skillbook, "casts_done", 0) if self.skillbook is not None else 0
             if self._fight_hits_elsewhere(f, casts) or self._fight_no_damage(f, casts):
                 return
@@ -1296,6 +1302,14 @@ class FightingMixin(Parts):
                 told.clear()
             self.log(_("{name} is attacking our pet - fighting it first", name=biter["name"]))
         self.ended("pet")
+        return True
+
+    def _zone_under_us(self, f: "_Fight") -> bool:
+        """We stand in a danger zone (or must move off one): this fight ends, and the caller's next
+        check (hazards) walks us out before anything else."""
+        if not hazards.must_leave(as_bot(self), f.snap):
+            return False
+        self.ended("zone")
         return True
 
     BOSS_SAID_EVERY = 60.0    # seconds between two lines about the same boss breaking off fights

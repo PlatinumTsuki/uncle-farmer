@@ -12,7 +12,7 @@ from typing import Any, cast
 
 from ... import atlas, dungeons, jsonio, knowledge, travel
 from ...i18n import _
-from .. import beasts, combat, combos, dungeonhold, keyslots, ridedoor, teleskill, xpcard
+from .. import beasts, combat, combos, dungeonhold, hazards, keyslots, ridedoor, teleskill, xpcard
 from .base import (CONFIRM, STOPPING, NoWay, Stopped, note_failure)
 from .parts import as_bot, Parts
 
@@ -151,7 +151,7 @@ class TravelMixin(Parts):
             deadline = self.clock.time() + self.STONE_WAIT
             while self.clock.time() < deadline:
                 self.sleep(0.5)
-                if self.hit(self.me()):
+                if self.hit(self.me()) or hazards.leaving(self):    # (in a zone: potions whatever)
                     self.look_after()
                 if self.map_id() != start:
                     if self.settled_map() == start:
@@ -200,6 +200,7 @@ class TravelMixin(Parts):
         a teleport skill (Mage, Elf) or a travel item from the bag (teleport stones, the hearthstone). The route is planned again
         after every leg, so a wrong guess only costs a re-plan; whatever fails is left out after."""
         dst = int(dst)
+        hazards.require_out(as_bot(self))          # no route is planned from inside a danger zone
         if dst == POISON_MAP and self.map_id() != POISON_MAP:
             self._warn_poison_stay()               # before anything moves (see POISON_MAP)
         if dst != self.map_id() and (getattr(self, "on_farm_run", False) or getattr(self, "farmed", False)):

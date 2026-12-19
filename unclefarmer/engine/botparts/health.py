@@ -11,7 +11,7 @@ from typing import Any, Literal
 
 from ... import atlas, gamekeys, jsonio
 from ...i18n import _
-from .. import combat, followopts, potions, repair, teamhunt
+from .. import combat, followopts, hazards, potions, repair, teamhunt
 from .base import (CONFIRM, RESPAWN, STOPPING, LosingFight, Respawned, Stopped, is_respawn_menu, potion_kind)
 from ...link import GameLink
 from .parts import as_bot, Parts
@@ -413,6 +413,7 @@ class HealthMixin(Parts):
             self.log(_("died on {map} ({n} so far)", map=where, n=self.deaths),
                      speak=not getattr(self, "dying_on_purpose", False))
         self.let_go()
+        zone = hazards.died_inside(as_bot(self))     # (read where we fell, before anything moves)
         following = getattr(self, "following", None)
         limit = self.p.get("max_deaths", 3) if self.p.get("stop_on_deaths", True) and not following else 0
         last = bool(limit) and self.deaths >= limit
@@ -429,6 +430,9 @@ class HealthMixin(Parts):
         assert top is not None
         if following:
             order = self._follower_order(following, where, order)
+        if zone:
+            order = self._out_of_zone_order(order, bool(following))
+            self.log(_("died in {zone}: not coming back on the spot", zone=zone))
         for k in order:
             if self.find_entry(top, RESPAWN[k]) is None:
                 continue
@@ -467,6 +471,13 @@ class HealthMixin(Parts):
         else:
             order += ["map", "city"]
         return order
+
+    @staticmethod
+    def _out_of_zone_order(order: list[str], following: bool) -> list[str]:
+        """Dead in a danger zone: coming back on the spot would stand us in it again. The city first,
+        even with the crystals ticked; a follower keeps its team's order, without the spot."""
+        order = [k for k in order if k != "crystal_spot"]
+        return order if following else ["city"] + [k for k in order if k != "city"]
 
     def _follower_order(self, leader: str, where: str, order: list[str]) -> list[str]:
         """A follower's order: the leader's rule sent earlier, else their answer to our question,
@@ -809,6 +820,7 @@ class HealthMixin(Parts):
             self.last_attacked = now
             self._attack_vitals_until = now + 4.0
         self.hp_seen = me.get("hp")
+        hazards.watch_hp(as_bot(self), me)      # (a big hit nobody cast near a danger zone)
 
         # Keep HP near full: drink as soon as one potion's worth is missing (potion_plan), as
         # often as the potion's cooldown allows.

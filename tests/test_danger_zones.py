@@ -109,7 +109,7 @@ def test_the_roads_cost_about_what_they_did(models: dict[int, MapModel]) -> None
 def test_nothing_that_matters_stands_in_a_zone(models: dict[int, MapModel]) -> None:
     for z in dangerzones.ZONES:
         m = models[z.map]
-        grown = atlaslib._grown(m.zone, z.margin)
+        grown = atlaslib.grown(m.zone, z.margin)
         info = atlas.maps()[z.map]
         for e in m.exits:
             assert not m.zone[e["stand"][1], e["stand"][0]], (z.name, e["dest"])
@@ -131,7 +131,7 @@ def test_no_elite_or_boss_zone_is_cut_by_a_zone(mid: int) -> None:
         x1, y1, x2, y2 = zone["rect"]
         inside = np.zeros(m.zone.shape, dtype=bool)
         inside[y1:y2 + 1, x1:x2 + 1] = True
-        assert not (inside & atlaslib._grown(m.zone, 1)).any(), (mid, zone["rect"])
+        assert not (inside & atlaslib.grown(m.zone, 1)).any(), (mid, zone["rect"])
 
 
 def test_maps_outside_the_table_are_untouched() -> None:

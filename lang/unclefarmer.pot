@@ -6775,6 +6775,9 @@ msgstr ""
 msgid "Zip files"
 msgstr ""
 
+msgid "a big hit no monster cast, close to {zone} - moving away from it"
+msgstr ""
+
 msgid "a chat line"
 msgstr ""
 
@@ -7461,6 +7464,12 @@ msgstr ""
 msgid "couldn't get into the secret room"
 msgstr ""
 
+msgid "couldn't get out of {zone} - please take over"
+msgstr ""
+
+msgid "couldn't get out of {zone}: using the hearthstone"
+msgstr ""
+
 msgid "couldn't get there - going to the nearest map without monsters"
 msgstr ""
 
@@ -7700,6 +7709,9 @@ msgid "deposit equipment"
 msgstr ""
 
 msgid "died and came back outside {map}"
+msgstr ""
+
+msgid "died in {zone}: not coming back on the spot"
 msgstr ""
 
 msgid ""
@@ -8197,6 +8209,9 @@ msgid "in {where}"
 msgstr ""
 
 msgid "in {who}'s game"
+msgstr ""
+
+msgid "in {zone} with nothing to protect us - leaving it"
 msgstr ""
 
 msgid "it didn't start"
@@ -9183,6 +9198,9 @@ msgstr ""
 msgid "out of {map}"
 msgstr ""
 
+msgid "out of {zone}"
+msgstr ""
+
 msgid "outside the farming area"
 msgstr ""
 
@@ -9696,6 +9714,9 @@ msgid "stopped by you"
 msgstr ""
 
 msgid "stopped by you during the wait: the character stays logged out"
+msgstr ""
+
+msgid "stopped inside {zone}: leave it yourself"
 msgstr ""
 
 msgid "stopped with {n} Vitality left, as you set"
@@ -12734,4 +12755,7 @@ msgid "{why}, but {n} came into the bag: bought for {cost} gold coins"
 msgstr ""
 
 msgid "{w} by {h} tiles, {n} exits."
+msgstr ""
+
+msgid "{zone} on {map} is dangerous: the bot stays out of it"
 msgstr ""

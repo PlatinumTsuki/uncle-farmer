@@ -70,6 +70,14 @@ def model(mid: int | str) -> "MapModel":
         return _models[mid]
 
 
+def open_model(mid: int | str, kinds: frozenset[str]) -> "MapModel":
+    """model(mid) with the danger zones of these kinds walkable: for walking out of one."""
+    base = model(mid)
+    if not kinds or not base.has_zones:
+        return base
+    return base.opened(kinds)
+
+
 def zones(mid: int | str, kinds: tuple[str, ...] = ("monster", "elite", "boss")) -> list[dict[str, Any]]:
     return [z for z in maps().get(int(mid), {}).get("spawn", {}).get("zones", []) if z["kind"] in kinds]
 

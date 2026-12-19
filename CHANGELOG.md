@@ -6,6 +6,8 @@
 
 - The bot no longer plans any step in the Poison Swamp of Margit Rainforest, the lava lake of the volcanic cave or the bonfire in the courtyard of Black Forest (each hit there takes 45 % of the maximum HP). The swamp and the bonfire are also closed one cell wide around, the lava as it is (its bridges are narrow). The ready patrol loops of these maps are moved onto the open ground when a farm starts.
 - If a game update moves one of these zones (more than 5 % of its cells), the bot says so once a run, naming the zone and the map, and ignores that zone instead of walling off the wrong ground.
+- A character that finds itself in one of these zones anyway (a run started there, a teleport, a monster's pull, a step by hand while paused) is walked out at once by the shortest way, and the bot says so; it uses the hearthstone if walking fails, and if neither works the run stops and leaves the character to you. A big hit that no monster cast next to the swamp or the bonfire moves it further off.
+- A death in one of these zones is followed by a respawn in the city, never on the spot, even with Resurrection Crystals ticked (a follower keeps its team's order, without the spot). After your Stop inside a zone nothing moves: the bot only says where the character is.
 
 **Follow-up: less strict where it did not need to be**
 

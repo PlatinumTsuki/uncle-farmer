@@ -12,8 +12,9 @@ from collections.abc import Callable
 from typing import Any
 
 from ... import atlas, jsonio
+from ...atlaslib import MapModel
 from ...i18n import _
-from .. import beasts, combat, fieldnotes, followopts
+from .. import beasts, combat, fieldnotes, followopts, hazards
 from ...nearby import OWNER
 from .base import (DIRECTIONS, NPC_HP, STOPPING, GameLost, NoWay, Respawned, Stopped, WrongCharacter, note_failure,
                    snap_map)
@@ -131,7 +132,7 @@ class WalkingMixin(Parts):
         every ATTACK_EVERY seconds; never on the walking assistant (it never fights) or with
         fighting back off."""
         if (not getattr(self, "traveling", False) or self.in_fight or self.walk_only
-                or getattr(self, "crossing_poison", False)
+                or getattr(self, "crossing_poison", False) or hazards.leaving(self)
                 or not self.p.get("fight_back", True)):
             return False
         now = self.clock.time()
@@ -139,6 +140,12 @@ class WalkingMixin(Parts):
             return False
         self._attack_look_at = now + self.ATTACK_EVERY
         return bool(self.attackers())
+
+    def ground(self, mid: int) -> MapModel:
+        """The map model to walk on: atlas.model, except while walking out of a danger zone, when
+        that zone is walkable so the way out can be planned (engine/hazards)."""
+        kinds = hazards.open_kinds(self)
+        return atlas.open_model(mid, kinds) if kinds else atlas.model(mid)
 
     def walk_diag(self, target: tuple[float, float], map_before: int | None = None, tol: float = 0.5, timeout: float | None = None, near: Callable[[dict[str, Any]], bool] | None = None) -> str:
         """Hold the east-west and the north-south key together, letting go of each once its
@@ -343,7 +350,7 @@ class WalkingMixin(Parts):
     def walk_to(self, cell: tuple[float, float], map_change: bool = False, near: Callable[[dict[str, Any]], bool] | None = None) -> str:
         """Walk to a cell on this map, around walls. Returns 'arrived', 'map', 'near' or 'stuck'."""
         mid = self.map_id()
-        m = atlas.model(mid)
+        m = self.ground(mid)
         cell = self._walk_goal(m, mid, cell, map_change)
         self.walk_target = (mid, cell)
         attempt = 0
@@ -533,7 +540,10 @@ class WalkingMixin(Parts):
     def _left_map(self, mid: int) -> bool:
         """Moved on to another map (an exit crossed, a teleport, the game's own move): this map's
         walls say nothing about where we stand now, so the caller plans from there. On a trip the
-        mount is taken again first, once a fight is behind us (mounting can take a moment)."""
+        mount is taken again first, once a fight is behind us (mounting can take a moment). Standing
+        in a danger zone (a fight's pull, a pause, a respawn), it walks out of it first."""
+        if hazards.inside(as_bot(self)):
+            hazards.leave(as_bot(self))      # (engine/hazards; the hearthstone may change the map)
         if self.map_id() != mid:
             return True
         if getattr(self, "traveling", False) and not self.in_fight:
@@ -762,7 +772,7 @@ class WalkingMixin(Parts):
             if not players and not npcs:
                 return False
             here = (int(me["x"] + 0.5), int(me["y"] + 0.5))
-            model = atlas.model(snap_map(snap))
+            model = self.ground(snap_map(snap))
             if diagonal:
                 steps = model.diag_steps(here, hop)
             else:
@@ -819,8 +829,9 @@ class WalkingMixin(Parts):
             if self.walk_only:
                 self.clear_way(cell)
         if self.stuck_in_a_row >= self.p["stuck_limit"]:
-            if getattr(self, "_unsticking", False) or self.in_fight:
-                return True          # get_unstuck tries its next way out / the fight skips this monster
+            if getattr(self, "_unsticking", False) or self.in_fight or hazards.leaving(self):
+                return True          # get_unstuck tries its next way out / the fight skips this monster /
+                                     # the way out of a zone takes another cell
             if self.get_unstuck(at):
                 return True          # moved away: the caller plans again from here
             if self.world_frozen():
@@ -842,7 +853,7 @@ class WalkingMixin(Parts):
             self.log(_("stuck {n} times near {cell} - fighting, then trying to get out", n=self.stuck_in_a_row,
                        cell=at), speak=True)
             mid, start = self.map_id(), self.me()
-            m = atlas.model(mid)
+            m = self.ground(mid)
             # Never the hearthstone for a follower that only heals: it fights nothing, so a monster in
             # the way stays there, and the stone would take it out of its player's dungeon.
             home = not followopts.heal_only(as_bot(self))
@@ -988,7 +999,7 @@ class WalkingMixin(Parts):
             return math.inf
         try:
             mid = snap_map(snap)
-            m = atlas.model(mid)
+            m = self.ground(mid)
         except STOPPING:
             raise
         except Exception as exc:
@@ -1013,7 +1024,7 @@ class WalkingMixin(Parts):
         if m.ok(*here) and m.line_ok(here, cell):
             return straight
         c = self._dists
-        if not c or c[0] != mid or abs(c[1][0] - here[0]) + abs(c[1][1] - here[1]) > 2:
+        if not c or c[0] != mid or c[2] is not m or abs(c[1][0] - here[0]) + abs(c[1][1] - here[1]) > 2:
             src = here if m.ok(*here) else m.nearest_walkable(here[0], here[1], 4)
             if not src:
                 return straight
