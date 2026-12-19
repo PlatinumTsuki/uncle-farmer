@@ -1341,15 +1341,11 @@ def planned(bot: object, leg: Leg) -> Generator[None]:
 
 def barred(bot: Bot, leg: Leg) -> bool:
     """An unplanned step through a door into a poisoned map (getting unstuck, following, walking off
-    from a boss) with nothing protecting us there: not taken. A message's `home` takes no door in
-    without the talent, the planned one neither (turned off on the way to it)."""
+    from a boss) with nothing protecting us there: not taken."""
     st = _state(bot)
     dest = leg.get("dest")
-    if st is None or dangerzones.poisoned(dest) is None or leg.get("map") == dest:
-        return False
-    if getattr(bot, "home_errand", False):
-        return not immune(bot, fresh=True)
-    if st.poison.planned == (leg.get("map"), dest) or immune(bot):
+    if (st is None or st.poison.planned == (leg.get("map"), dest) or dangerzones.poisoned(dest) is None
+            or leg.get("map") == dest or immune(bot)):
         return False
     return _on(_rows(bot)) is None
 

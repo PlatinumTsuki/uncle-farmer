@@ -1632,6 +1632,18 @@ def test_a_talent_off_on_the_way_keeps_a_message_s_home_out(sim_env: Callable[..
     assert not _lines(said, "arrived on") and not _lines(said, "not going into")
 
 
+def test_a_message_s_home_only_crossing_the_map_goes_on_the_beast(sim_env: Callable[..., simgame.SimGame]) -> None:
+    """A farm begun in the water cave, past the poison: crossed on a beast, as any trip is."""
+    game, bot, said = _game(sim_env, monsters=0)
+    bot.home_errand = True
+    cell = poisonmap._arrival(CAVE, POLSON)
+    assert cell is not None
+    bot.go(CAVE, (float(cell[0]), float(cell[1])))
+    w = game.world
+    assert w.map_id == CAVE and w.truth["zone_hits"] == 0 and w.truth["bare_longest"] == 0, (w.map_id, w.truth)
+    assert _lines(said, "arrived on") and not _lines(said, "stopped outside")
+
+
 def test_a_message_s_home_from_the_water_cave_waits_at_its_way_out() -> None:
     b = Fake(CAVE, 30, 30)
     told: list[str] = []
