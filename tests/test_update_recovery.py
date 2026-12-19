@@ -422,7 +422,11 @@ def test_source_recovery_entry_cannot_select_an_arbitrary_destination(
 def native_programs(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
     """The real bootstrap.exe and a stub that stands in for UncleFarmer.exe in all three roles:
     the app (writes payload-started with its arguments), the rescue runtime (--recover-update) and
-    the update copier (--apply-update: writes copier-args.txt and copier-pid.txt beside itself)."""
+    the update copier (--apply-update: writes copier-args.txt and copier-pid.txt beside itself).
+    With --sleep it only stays running. Its environment variables:
+    UF_TEST_COPIER_SLEEP (the copier stays running), UF_TEST_COPIER_WAIT (the copier waits for a
+    copier-go file beside itself), UF_TEST_COPIER_EXIT and UF_TEST_RECOVERY_EXIT (the exit code of the
+    copier and of the rescue runtime, decimal or 0x...)."""
     import build_exe
     from build_native import compiler
     if compiler() is None:
@@ -437,6 +441,12 @@ def native_programs(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Pat
 #include <windows.h>
 #include <wchar.h>
 #include <stdio.h>
+#include <stdlib.h>
+static DWORD number(const wchar_t *name) {
+    wchar_t value[32];
+    DWORD length = GetEnvironmentVariableW(name, value, 32);
+    return length && length < 32 ? (DWORD)wcstoul(value, NULL, 0) : 0;
+}
 static int note(const wchar_t *name, const wchar_t *text) {
     HANDLE file = CreateFileW(name, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     if (file == INVALID_HANDLE_VALUE) return 0;
@@ -450,15 +460,19 @@ int WINAPI wWinMain(HINSTANCE a, HINSTANCE b, LPWSTR args, int show) {
     int recovery = wcsstr(args, L"--recover-update") != NULL;
     wchar_t marker[32768];
     wchar_t value[2];
+    if (wcsstr(args, L"--sleep") != NULL) { Sleep(60000); return 0; }
     if (wcsstr(args, L"--apply-update") != NULL) {
         wchar_t pid[32];
         swprintf(pid, 32, L"%lu", (unsigned long)GetCurrentProcessId());
         if (!note(L"copier-pid.txt", pid) || !note(L"copier-args.txt", args)) return 48;
         if (GetEnvironmentVariableW(L"UF_TEST_COPIER_SLEEP", value, 2)) Sleep(60000);
-        if (GetEnvironmentVariableW(L"UF_TEST_COPIER_EXIT", value, 2)) return value[0] - L'0';
-        return 0;
+        if (GetEnvironmentVariableW(L"UF_TEST_COPIER_WAIT", value, 2)) {
+            for (int i = 0; i < 1200 && GetFileAttributesW(L"copier-go") == INVALID_FILE_ATTRIBUTES; ++i)
+                Sleep(50);
+        }
+        return (int)number(L"UF_TEST_COPIER_EXIT");
     }
-    if (recovery && GetEnvironmentVariableW(L"UF_TEST_RECOVERY_FAIL", value, 2)) return 42;
+    if (recovery && number(L"UF_TEST_RECOVERY_EXIT")) return (int)number(L"UF_TEST_RECOVERY_EXIT");
     if (!recovery && GetEnvironmentVariableW(L"UF_TEST_REQUIRE_RECOVERY", value, 2) &&
         GetFileAttributesW(L"recovery-started") == INVALID_FILE_ATTRIBUTES) return 44;
     const wchar_t *name = L"payload-started";
@@ -514,6 +528,16 @@ def test_the_bootstrap_imports_no_application_runtime(native_programs: tuple[Pat
         assert dll not in data.lower()
 
 
+@pytest.mark.parametrize("code", [1, updater.RESTART_WITHHELD, 0xC0000005])
+def test_the_stub_exits_with_the_code_it_is_given(
+        native_programs: tuple[Path, Path], tmp_path: Path, code: int) -> None:
+    """The bench itself: a crashed copier or rescue runtime is played by a numeric exit code."""
+    stub = native_programs[1]
+    env = dict(os.environ, UF_TEST_COPIER_EXIT=hex(code), UF_TEST_RECOVERY_EXIT=str(code))
+    for role in ("--apply-update", '--recover-update "%s"' % tmp_path):
+        assert subprocess.run('"%s" %s' % (stub, role), cwd=tmp_path, env=env, timeout=15).returncode == code
+
+
 @pytest.mark.parametrize("pending,failed", [(False, False), (True, False), (True, True)])
 def test_native_bootstrap_recovers_before_loading_any_application_runtime(
         native_programs: tuple[Path, Path], tmp_path: Path, pending: bool, failed: bool) -> None:
@@ -528,7 +552,7 @@ def test_native_bootstrap_recovers_before_loading_any_application_runtime(
         (runtime.parent / recovery.JOURNAL).write_text("pending")
     env = dict(os.environ)
     if failed:
-        env["UF_TEST_RECOVERY_FAIL"] = "1"
+        env["UF_TEST_RECOVERY_EXIT"] = "42"
     if pending:
         env["UF_TEST_REQUIRE_RECOVERY"] = "1"
     result = subprocess.run([str(bootstrap), "--some-option"], cwd=tmp_path, env=env, timeout=15)
