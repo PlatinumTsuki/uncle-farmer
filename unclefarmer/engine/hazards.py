@@ -12,7 +12,7 @@ A big hit no monster cast, close to a zone whose edge isn't known to the cell (o
 by a margin), moves us further off too - a precaution: no hearthstone, never the end of a run.
 
 A character that couldn't be walked out is the player's: the run ends, says so, and never walks it
-again.
+again; what guards it then only drinks and heals.
 
 A zone the map model could not close (it would cut the map apart) is only said, never walked out of.
 
@@ -62,6 +62,7 @@ class ZoneState:
         self.said_moving_off = -math.inf          # the precaution's own line, throttled on its own
         self.gave_up_until = -math.inf            # couldn't get out: not tried again for a while
         self.handed_over = False                  # the run ended for it: the player's, never walked again
+        self.handed_zone = ""                     # ... and the zone it was left in
         self.hp: float | None = None              # the last reading, for the surprise hits
         self.drops: list[tuple[float, float]] = []   # (when, share of max HP) of the last falls
         self.alarm = -math.inf                    # when a big hit nobody cast was last seen
@@ -195,14 +196,28 @@ def stuck(bot: Bot, snap: dict[str, Any]) -> bool:
     return st.handed_over or bot.clock.time() < st.gave_up_until
 
 
-def inside(bot: Bot) -> bool:
-    """We stand where we must leave (one position read; nothing moves)."""
+def handed_over(bot: object) -> bool:
+    """A zone we couldn't leave ended the run: the character is the player's."""
     st = _state(bot)
-    if st is None or st.leaving or st.handed_over:
+    return st is not None and st.handed_over
+
+
+def in_danger(bot: Bot) -> bool:
+    """We stand where we must leave, whatever a way out or the run did before (one position read;
+    nothing moves). A walk checks this: it never goes on from there."""
+    st = _state(bot)
+    if st is None or st.leaving:
         return False
     mid = bot.map_id()
     m = _model(mid)
-    if m is None or _reason(bot, st, m, mid, bot.me()) is None:
+    return m is not None and _reason(bot, st, m, mid, bot.me()) is not None
+
+
+def inside(bot: Bot) -> bool:
+    """in_danger, and a way out may be tried now: not just after one failed, nor once the character
+    is the player's."""
+    st = _state(bot)
+    if st is None or st.handed_over or not in_danger(bot):
         return False
     return bot.clock.time() >= st.gave_up_until
 
@@ -309,22 +324,36 @@ def _walk_out(bot: Bot, closed: atlaslib.MapModel, mid: int, kind: str, clear: i
     return False
 
 
-def require_out(bot: Bot) -> None:
-    """Leave the zone we stand in, or end the run and leave the character to the player."""
-    if leave(bot, say_failure=False):
-        return
-    mid = bot.map_id()
-    zones = dangerzones.for_map(mid)
-    stop = Stopped(_("couldn't get out of {zone} - please take over", zone=zones[0].name if zones else "?"),
-                   final=True)
+def _take_over(name: str) -> Stopped:
+    """The stop of a character left to the player in a zone."""
+    stop = Stopped(_("couldn't get out of {zone} - please take over", zone=name), final=True)
     stop.stay = True              # nothing more moves: no end place, no After list, nothing closed
     stop.stuck_in_zone = True     # (a way there that fails is not tried elsewhere)
     stop.chain_end = "stuck"      # (a character chain stops and says why)
+    return stop
+
+
+def hand_over(bot: Bot, name: str) -> Stopped:
+    """The character is the player's from now on, left in the zone name: said at once, and the run
+    never walks it again (require_out, handed_over). The stop that ends the run."""
+    stop = _take_over(name)
     st = _state(bot)
     if st is not None and not st.handed_over:
-        st.handed_over = True     # said at once; the run never walks the character again
+        st.handed_over, st.handed_zone = True, name
         bot.log(str(stop), speak=True)
-    raise stop
+    return stop
+
+
+def require_out(bot: Bot) -> None:
+    """Leave the zone we stand in, or end the run and leave the character to the player. Once it is
+    theirs this raises wherever it stands: nothing that asks here walks it again."""
+    st = _state(bot)
+    if st is not None and st.handed_over:
+        raise _take_over(st.handed_zone)
+    if leave(bot, say_failure=False):
+        return
+    zones = dangerzones.for_map(bot.map_id())
+    raise hand_over(bot, zones[0].name if zones else "?")
 
 
 def require_out_at_start(bot: Bot) -> None:

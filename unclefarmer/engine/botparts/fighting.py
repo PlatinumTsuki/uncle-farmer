@@ -17,6 +17,7 @@ from .. import assassin, beasts, bosses, classplay, combat, fieldnotes, followop
 from .base import (MOVE_SHOT_REACH, STOPPING, LosingFight, Respawned, Stopped, agent_strike, note_failure,
                    skill_things, snap_map)
 from ...link import GameLink
+from .keys import game_attack_keys
 from .parts import as_bot, Parts
 
 
@@ -186,6 +187,13 @@ class FightingMixin(Parts):
             self.check()
             snap = self.snap()
             self.look_after(snap["self"])
+            if hazards.handed_over(as_bot(self)):
+                # the player's since a danger zone it couldn't leave: potions and heals only, in the
+                # zone or out of it (walked out by hand, back after a death); nothing walks it again
+                if hazards.stuck(as_bot(self), snap) or self.attackers():
+                    calm = self.clock.time()
+                self.sleep(0.5)
+                continue
             if hazards.must_leave(as_bot(self), snap):
                 hazards.leave(as_bot(self))       # out of a danger zone first (not managed: guard on)
                 calm = self.clock.time()
@@ -1668,13 +1676,19 @@ class FightingMixin(Parts):
         return ((x.get("still") or press[0]), press[1]) if x else press
 
     def _profile_key(self, key: str, f: "_Fight") -> str:
-        """The profile's own attack key (Smart skills off): on a map with zones its Alt form when the
-        plain key walks us to the target."""
-        if not hazards.stand_still_to_hit(as_bot(self), f.snap, f.m, True) or key.startswith("alt+"):
+        """The profile's own attack key (Smart skills off): on a map with zones its stationary form,
+        which the game's F1 swap decides (plain, or with Alt). Only the game's attack keys, plain or
+        with Alt, have one: Shift casts on ourselves, and Alt added to an LCtrl key is the command
+        that puts a skill on the key."""
+        mods, _sep, base = key.lower().rpartition("+")
+        if (mods not in ("", "alt") or base not in game_attack_keys(self)
+                or not hazards.stand_still_to_hit(as_bot(self), f.snap, f.m, True)):
             return key
         modes = self.a.json("mem modes")
         swap = modes.get("swap_attack") if jsonio.is_object(modes) else None
-        return "alt+" + key if swap is False else key
+        if swap is None:
+            return key            # not known: the key as typed
+        return base if swap else "alt+" + base
 
     def _may_jump_at(self, skill: dict[str, Any], m: dict[str, Any]) -> bool:
         """Not a charge or leap that would land next to a danger zone."""

@@ -141,35 +141,67 @@ class Run(threading.Thread):
         """The run stopped on its own (stuck, an error, a stop rule): never leave the character
         standing there. Fight back and drink until nothing attacks, then end somewhere safe as a
         finished run does (finish=False: stay where we are, e.g. beside the player who called us).
-        Pressing Stop (or losing the game) ends this at once."""
+        A character left to the player in a danger zone is only kept alive where it is. Pressing
+        Stop (or losing the game) ends this at once."""
         self._farming_over(bot)     # the daily stop must not cut the way to safety short
+        if not self._guard_rounds(bot, finish) and self.end_kind == "stuck":
+            self._watch_handed_over(bot)
+
+    def _guard_rounds(self, bot: Bot, finish: bool) -> bool:
+        """guard()'s two rounds. True once they did all they could; False when they left the
+        character without a whole defend() of its own (stuck in a danger zone, say)."""
         for _round in range(2):
             try:
                 bot.defend()
                 if finish:
                     bot.finish()
-                return
+                return True
             except Respawned:
                 continue            # died while guarding and came back: guard again from there
             except (GameLost, WrongCharacter) as e:
                 self._lost_while_guarding(e)
-                return
+                return True
             except Exception as e:    # stuck again, or the same bug once more
                 if self._handed_over(e):
-                    finish = False        # stuck in a danger zone: guard where it is, nothing walks it
-                    continue
+                    return False        # stuck in a danger zone: nothing walks it from now on
                 carry_on(e, "finishing safely")
                 if self.stop_event.is_set():
-                    return
+                    return True
                 self.log(_("couldn't finish safely: {err}", err=e))
                 try:
                     bot.defend()    # finishing failed (stuck again?): at least stay on guard
+                    return True
                 except (GameLost, WrongCharacter) as e2:
                     self._lost_while_guarding(e2)
+                    return True
                 except Exception as e2:
                     if not self._handed_over(e2):
                         carry_on(e2, "staying on guard")
                         self.log(_("couldn't stay on guard either: {err}", err=e2))
+                    return False
+        return False
+
+    def _watch_handed_over(self, bot: Bot) -> None:
+        """A character left to the player in a danger zone is still kept alive a while: defend() only
+        drinks and heals then, it walks nothing. Again after a death, or after a rule or a request
+        that fired meanwhile (a broken piece, `come`); Stop, or the game lost or taken, ends it."""
+        for _round in range(3):
+            try:
+                bot.defend()
+                return
+            except Respawned:
+                continue
+            except (GameLost, GameBroken, WrongCharacter, AgentError, OSError) as e:
+                self._lost_at_end(e)
+                return
+            except Stopped as e:
+                if self.stop_event.is_set():
+                    return
+                if not self._handed_over(e):
+                    self.log(str(e))
+            except Exception as e:
+                carry_on(e, "staying on guard")
+                self.log(_("couldn't stay on guard either: {err}", err=e))
                 return
 
     def _handed_over(self, e: Exception) -> bool:
@@ -181,15 +213,37 @@ class Run(threading.Thread):
 
     def _left_in_zone(self, bot: Bot) -> None:
         """Once guarded, a character still in a danger zone walks out of it, or is the player's: the
-        run isn't one that ended by itself, so nothing is closed and no chain goes on."""
+        run isn't one that ended by itself, so nothing is closed and no chain goes on, and it is kept
+        alive where it is. A game lost or taken meanwhile is noted as on any other stop."""
         if self.stop_event.is_set() or self.game_lost or self.other_character or self.end_kind == "stuck":
             return
         try:
+            self._out_or_hand_over(bot)
+            if self.end_kind == "stuck":
+                self._watch_handed_over(bot)
+        except Respawned:
+            pass                        # died on the way out: back outside every zone
+        except (GameLost, GameBroken, WrongCharacter, AgentError, OSError) as e:
+            self._lost_at_end(e)
+        except (Stopped, ValueError) as e:
+            self.log(str(e), speak=True)     # the game can't be read, nor where the character stands:
+            self._stuck_after(e)             # the player's, nothing closed
+
+    def _out_or_hand_over(self, bot: Bot) -> None:
+        try:
             hazards.require_out(bot)
+        except (GameLost, GameBroken, WrongCharacter):
+            raise
         except Stopped as e:
-            self._handed_over(e)
-        except (Respawned, AgentError, OSError):
-            pass
+            if self.stop_event.is_set() or self._handed_over(e):
+                return                  # the player's Stop (where we stand is said), or stuck (said too)
+            # the walk out was broken off (a key refused, a death too many...): the character is the
+            # player's, unless it got out all the same
+            self.log(str(e), speak=True)
+            me = bot.me()
+            name = hazards.zone_of(bot, float(me["x"]), float(me["y"]))
+            if name:
+                self._stuck_after(hazards.hand_over(bot, name))
 
     def _lost_while_guarding(self, e: Stopped) -> None:
         """The game went, or another character came in, while the run ended: noted as if the run
@@ -203,6 +257,7 @@ class Run(threading.Thread):
             self.lost_connection, self.login_refused = e.connection, e.refused
         else:
             self.other_character = True
+            self.end_kind = "player"        # the player's own character came in: a chain stops
         self.log(str(e), speak=True)
 
     def log(self, message: str, speak: bool=False) -> None:
@@ -1044,7 +1099,7 @@ class Run(threading.Thread):
             triggers.run_stage(bot, "after", self.log, self.stop_event.is_set, self.farming_window,
                                skip=self.after_done, progress=self._after_step_over)
         except (GameLost, GameBroken, WrongCharacter, AgentError) as e:
-            self._lost_in_after(e)
+            self._lost_at_end(e)
         except Stopped as e:
             if not getattr(e, "stuck_in_zone", False):
                 raise
@@ -1063,21 +1118,20 @@ class Run(threading.Thread):
         self.after_done.append(job)
         self.save_place()
 
-    def _stuck_after(self, e: Stopped) -> None:
+    def _stuck_after(self, e: Exception) -> None:
         """The character couldn't get out of a danger zone once farming was over: it is the player's
         now - nothing closed or shut down, and a character chain stops with the reason."""
         self.ended_by_itself = False
         self.why, self.end_kind = str(e), "stuck"
 
-    def _lost_in_after(self, e: Exception) -> None:
-        """The game went (or another character came in) during the After farming list: a run that did
-        not end by itself - its place is kept and the window opens the game again, nothing is closed."""
+    def _lost_at_end(self, e: Exception) -> None:
+        """The game went (or another character came in) once farming was over - on the walk out of a
+        danger zone, while watching a character left there, or during the After farming list: a run
+        that did not end by itself, so nothing is closed (a lost game keeps the run's place, and the
+        window opens it again)."""
         self.ended_by_itself = False
-        if isinstance(e, GameLost):
+        if isinstance(e, (GameLost, WrongCharacter)):
             self._lost_while_guarding(e)
-        elif isinstance(e, WrongCharacter):
-            self.failed, self.other_character, self.end_kind = True, True, "player"
-            self.log(str(e), speak=True)
         else:
             self.failed = self.game_lost = True       # frozen, or the connection gone
             self.log(str(e) if isinstance(e, GameBroken) else _("lost the connection to the game") if str(e) != "no_game"

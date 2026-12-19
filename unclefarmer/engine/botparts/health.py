@@ -769,8 +769,9 @@ class HealthMixin(Parts):
         return self._mp_refresh_due()
 
     def _check_panic(self, share: float, now: float) -> None:
-        if hazards.leaving(self):
-            return               # walking out of a danger zone comes first: the rules apply again once out
+        if hazards.leaving(self) or hazards.handed_over(self):
+            return               # walking out of a danger zone comes first: the rules apply again once out;
+                                 # a character left to the player there is theirs already: nothing to hand over
         p = self.p
         flee = share < p["panic_below"] and self.may_flee()
         if share < p["panic_below"] and (p.get("stop_on_panic", False) or flee):

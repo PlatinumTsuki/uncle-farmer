@@ -543,7 +543,7 @@ class WalkingMixin(Parts):
         walls say nothing about where we stand now, so the caller plans from there. On a trip the
         mount is taken again first, once a fight is behind us (mounting can take a moment). Standing
         in a danger zone (a fight's pull, a pause, a respawn), it walks out of it first."""
-        if hazards.inside(as_bot(self)):
+        if hazards.in_danger(as_bot(self)):      # (a way out that just failed included)
             hazards.require_out(as_bot(self))    # (engine/hazards; no walk goes on from a zone we can't leave)
         if self.map_id() != mid:
             return True

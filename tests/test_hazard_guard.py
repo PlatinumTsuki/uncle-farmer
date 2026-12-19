@@ -16,18 +16,20 @@ import os
 import re
 import threading
 from collections.abc import Callable
+from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
 import pytest
 
 import simgame
-from conftest import Clock, as_bot
+from conftest import Clock, as_bot, raising_with, returning
 from unclefarmer import atlas, atlaslib, catalog, dangerzones, paths, settings
-from unclefarmer.engine import chain, chores, crafting, follow, hazards, picking, triggers
+from unclefarmer.engine import beasts, chain, chores, crafting, follow, hazards, picking, runner, triggers
 from unclefarmer.engine.bot import Bot
 from unclefarmer.engine.botparts import fighting
-from unclefarmer.engine.botparts.base import RESPAWN, Respawned, Stopped
+from unclefarmer.engine.botparts.base import (RESPAWN, GameBroken, GameLost, Respawned, Stopped,
+                                              WrongCharacter)
 from unclefarmer.engine.botparts.farming import FarmingMixin
 from unclefarmer.engine.botparts.fighting import FightingMixin
 from unclefarmer.engine.botparts.health import HealthMixin
@@ -140,6 +142,10 @@ class Fake:
         self.stone = False
         self.stone_works = False
         self.resumed_at = 0.0
+        self.defended = 0
+
+    def defend(self) -> None:
+        self.defended += 1              # (a run's end watches a character left in a zone)
 
     def map_id(self) -> int:
         return self.mid
@@ -245,6 +251,8 @@ def test_a_bot_without_the_state_is_left_alone() -> None:
     b = NoState()
     assert hazards.leave(as_bot(b)) and not hazards.inside(as_bot(b)) and not hazards.leaving(b)
     assert hazards.open_kinds(b) == frozenset() and hazards.died_inside(as_bot(b)) is None
+    assert not hazards.in_danger(as_bot(b)) and not hazards.handed_over(b)
+    hazards.require_out(as_bot(b))                       # nothing to leave, nothing raised
     hazards.watch_hp(as_bot(b), {"hp": 1})
     hazards.stopped(as_bot(b))
     hazards.announce(as_bot(b), SWAMP)
@@ -1019,3 +1027,320 @@ def test_a_run_still_in_a_zone_once_guarded_is_the_players() -> None:
     b = Fake(SWAMP, 28, 212)
     run._left_in_zone(as_bot(b))
     assert run.end_kind == "stuck" and not run.ended_by_itself and "Poison Swamp" in run.why
+    assert b.defended == 1                                  # ... and it is watched where it is
+
+
+# ------------------------------------------------------------------ what the fourth review found
+
+def _over(end_kind: str = "", said: Said | None = None) -> Run:
+    """A run at its end; what it logs goes to said."""
+    def note(line: str, speak: bool, run: Run) -> None:
+        if said is not None:
+            said.append((line[10:], speak))          # (past the time of day)
+    run = Run("", "test", 1, note, lambda reason, run: None)
+    run.end_kind = end_kind
+    return run
+
+
+class Ending(Fake):
+    """What a run's end asks of the bot in the swamp: a game check, a guard and an end place that do
+    nothing; a test sets what the walk out does."""
+
+    daily_done = False
+    day_pending = False
+
+    def __init__(self, run: Run) -> None:
+        super().__init__(SWAMP, 28, 212)
+        self.stop_event = run.stop_event
+        run.bot = as_bot(self)
+
+    def check_game(self, force: bool = False) -> None:
+        pass
+
+    def finish(self) -> None:
+        pass
+
+    def _where(self) -> tuple[int, float, float]:
+        return self.mid, self.pos[0], self.pos[1]
+
+
+def _walk_raising(error: BaseException, then: Callable[[], None] = lambda: None) -> Callable[..., str]:
+    def walk(cell: tuple[float, float], map_change: bool = False, near: Any = None) -> str:
+        then()
+        raise error
+    return walk
+
+
+@pytest.mark.parametrize("error", [GameLost("gone", connection=True), WrongCharacter("Bob is logged in"),
+                                   GameBroken("frozen"), AgentError("closed"), OSError("reset")])
+def test_a_game_lost_on_the_walk_out_is_not_a_run_that_ended_by_itself(error: BaseException) -> None:
+    run = _over()
+    b = Ending(run)
+    b.walk_to = _walk_raising(error)                                           # type: ignore[method-assign]
+    run._stopped(Stopped("died 3 times - stopping", final=True))
+    assert run.failed and not run.ended_by_itself
+    if isinstance(error, WrongCharacter):
+        assert run.other_character and not run.game_lost and run.end_kind == "player"
+    else:
+        assert run.game_lost and not run.other_character
+
+
+def test_a_chain_stops_when_another_character_takes_the_game_on_the_walk_out() -> None:
+    run = _over("done")                                    # its drop time: nothing more today...
+    b = Ending(run)
+    b.walk_to = _walk_raising(WrongCharacter("Bob is logged in"))              # type: ignore[method-assign]
+    done = Stopped("drop time used up")
+    done.stay, done.chain_end = True, "done"
+    run._stopped(done)
+    st = chain.State(1, [chain.Row("Hero", "plan", "Ant hill")])
+    st.current = st.rows[0]
+    assert chain.after_run(st, False, run.ended_by_itself, run.game_lost, None, run.end_kind) == "stop"
+
+
+def test_another_character_while_guarding_is_the_players() -> None:
+    run = _over("done")
+    b = Ending(run)
+    b.defend = raising_with(WrongCharacter("Bob is logged in"))                # type: ignore[method-assign]
+    run.guard(as_bot(b))
+    assert run.other_character and run.end_kind == "player"
+
+
+@pytest.mark.parametrize("trouble", ["another character", "frozen"])
+def test_the_walk_out_at_the_end_notes_a_game_lost_under_it(sim_env: Callable[..., simgame.SimGame],
+                                                            monkeypatch: pytest.MonkeyPatch, trouble: str) -> None:
+    game, bot, _said = _game(sim_env, SWAMP, 28, 212)
+    bot.char_id, bot.agent_version = simgame.ME, 43
+    real_me = game.world.me
+
+    def happens() -> None:
+        if trouble == "frozen":
+            game.world.frozen = True
+        else:
+            monkeypatch.setattr(game.world, "me", lambda: dict(real_me(), id=simgame.ME + 1, name="Bob"))
+    game.at.append((game.clock.time() + 1.0, happens))
+    run = _over()
+    run._left_in_zone(bot)
+    assert run.failed and not game.held_keys()
+    assert (run.game_lost, run.other_character) == ((True, False) if trouble == "frozen" else (False, True))
+
+
+def test_a_walk_out_broken_off_at_the_end_leaves_the_character_to_the_player() -> None:
+    said: Said = []
+    run = _over(said=said)
+    b = Ending(run)
+    b.walk_to = _walk_raising(Stopped("key w didn't work", final=True))        # type: ignore[method-assign]
+    reason = run._stopped(Stopped("died 3 times - stopping", final=True))
+    assert run.end_kind == "stuck" and not run.ended_by_itself and b.zone.handed_over
+    assert reason == run.why == "couldn't get out of Poison Swamp - please take over"
+    assert ("key w didn't work", True) in said and b.defended == 2       # (the guard, then the watch)
+
+
+def test_a_walk_out_broken_off_with_the_game_unreadable_is_the_players() -> None:
+    run = _over()
+    b = Ending(run)
+
+    def unreadable() -> None:
+        b.me = raising_with(Stopped("the game can't be read", final=True))     # type: ignore[method-assign]
+    b.walk_to = _walk_raising(Stopped("key w didn't work", final=True), unreadable)   # type: ignore[method-assign]
+    run._stopped(Stopped("died 3 times - stopping", final=True))
+    assert run.end_kind == "stuck" and not run.ended_by_itself and run.why == "the game can't be read"
+
+
+@pytest.mark.parametrize("error", [Stopped("died 3 times - stopping", final=True), Respawned()])
+def test_a_walk_out_broken_off_once_out_leaves_the_end_as_it_was(error: BaseException) -> None:
+    run = _over()
+    b = Ending(run)
+
+    def out() -> None:
+        b.pos = (60.0, 212.0)                 # back in the city, or past the edge
+    b.walk_to = _walk_raising(error, out)                                      # type: ignore[method-assign]
+    run._stopped(Stopped("no kill for 30 minutes", final=True))
+    assert run.end_kind == "" and run.ended_by_itself and not b.zone.handed_over
+
+
+def test_a_stop_on_the_walk_out_at_the_end_only_says_where_we_are() -> None:
+    run = _over()
+    b = Ending(run)
+    b.walk_to = _walk_raising(Stopped("stopped by you"), run.stop)             # type: ignore[method-assign]
+    run._stopped(Stopped("no kill for 30 minutes", final=True))
+    assert run.end_kind == "" and not run.ended_by_itself and not b.zone.handed_over and b.defended == 1
+    assert ("stopped inside Poison Swamp: leave it yourself", True) in b.lines
+
+
+def _spy_beast_off(monkeypatch: pytest.MonkeyPatch) -> list[bool]:
+    """Each time the bot gets off its fusion beast."""
+    off: list[bool] = []
+
+    def note(_bot: object) -> None:
+        off.append(True)
+    monkeypatch.setattr(beasts, "off", note)
+    return off
+
+
+# the end of a run keeps a character it can't get out as it is
+
+@pytest.mark.parametrize("end", [("here",), ("check",)])
+def test_the_end_of_a_run_keeps_the_beast_on_a_character_that_cannot_get_out(
+        sim_env: Callable[..., simgame.SimGame], monkeypatch: pytest.MonkeyPatch, end: EndPlace) -> None:
+    _game_, bot, _said = _game(sim_env, SWAMP, 28, 212)
+    off = _spy_beast_off(monkeypatch)
+    monkeypatch.setattr(bot, "walk_to", returning("stuck"))          # nothing gets it out
+    bot.end_place, bot.start_place = end, (SWAMP, 28, 212)
+    with pytest.raises(Stopped) as stop:
+        bot.finish()
+    assert stop.value.stuck_in_zone and not off and bot.zone.handed_over
+
+
+def test_the_guard_leaves_a_stuck_character_on_its_beast(sim_env: Callable[..., simgame.SimGame],
+                                                         monkeypatch: pytest.MonkeyPatch) -> None:
+    game, bot, _said = _game(sim_env, SWAMP, 28, 212)
+    off = _spy_beast_off(monkeypatch)
+    monkeypatch.setattr(bot, "walk_to", returning("stuck"))
+    bot.end_place = ("here",)
+    run = _over()
+    run.guard(bot)
+    assert not off and run.end_kind == "stuck" and not game.held_keys()
+
+
+def test_a_run_that_ends_in_a_zone_it_cannot_leave_is_not_over_by_itself(
+        sim_env: Callable[..., simgame.SimGame], monkeypatch: pytest.MonkeyPatch) -> None:
+    game, bot, _said = _game(sim_env, SWAMP, 60, 212)
+    off = _spy_beast_off(monkeypatch)
+
+    class Script:
+        main: list[Any] = []
+        subs: dict[str, Any] = {}
+
+        def __init__(self, b: Any, text: str) -> None:
+            pass
+
+        def run(self) -> None:
+            game.world.x = 28.0                       # its last line left the character in the swamp
+            game.clock.advance(1.0)
+            monkeypatch.setattr(bot, "walk_to", returning("stuck"))
+    monkeypatch.setattr(runner, "Runner", Script)
+    bot.end_place = ("here",)
+    run = _over()
+    with pytest.raises(Stopped) as stop:
+        run._play(bot)
+    assert stop.value.stuck_in_zone and not run.ended_by_itself and not off
+
+
+# a character left to the player is watched, and only watched
+
+class Guarded:
+    """A bot whose guard raises what it is told to, one error each time it is called."""
+
+    daily_done = False
+    day_pending = False
+
+    def __init__(self, *errors: BaseException | None, finish: BaseException | None = None) -> None:
+        self.errors = list(errors)
+        self.finish_error = finish
+        self.calls: list[str] = []
+
+    def defend(self) -> None:
+        self.calls.append("defend")
+        error = self.errors.pop(0) if self.errors else None
+        if error is not None:
+            raise error
+
+    def finish(self) -> None:
+        self.calls.append("finish")
+        if self.finish_error is not None:
+            raise self.finish_error
+
+
+def test_the_guard_watches_on_after_a_hand_over_in_its_last_round() -> None:
+    run, b = _over(), Guarded(Respawned(), _stuck_stop())
+    run.guard(as_bot(b))
+    assert b.calls == ["defend", "defend", "defend"] and run.end_kind == "stuck"
+
+
+def test_the_guard_watches_on_after_a_hand_over_that_follows_a_failed_way_to_the_end(
+        allow_ignored_failures: None) -> None:
+    run, b = _over(), Guarded(None, _stuck_stop(), finish=Stopped("no way back"))
+    run.guard(as_bot(b))
+    assert b.calls == ["defend", "finish", "defend", "defend"] and run.end_kind == "stuck"
+
+
+def test_the_watch_goes_on_past_a_rule_and_a_death() -> None:
+    run, b = _over(), Guarded(_stuck_stop(), Stopped("gear broken, can't be repaired"), Respawned())
+    run.guard(as_bot(b))
+    assert b.calls == ["defend"] * 4 and not run.game_lost
+
+
+def test_the_watch_ends_at_a_stop_or_a_lost_game() -> None:
+    run, b = _over("stuck"), Guarded(Stopped("stopped by you"))
+    run.stop()
+    run._watch_handed_over(as_bot(b))
+    assert b.calls == ["defend"]
+    run, b = _over("stuck"), Guarded(GameLost("gone"))
+    run._watch_handed_over(as_bot(b))
+    assert b.calls == ["defend"] and run.game_lost and not run.ended_by_itself
+
+
+def test_low_hp_does_not_stop_a_watch_over_a_character_left_to_the_player() -> None:
+    class Hurt(HealthMixin):
+        def __init__(self) -> None:
+            self.zone = hazards.ZoneState()
+            self.zone.handed_over = True
+            self.p = dict(settings.PROFILE_DEFAULTS, stop_on_panic=True, panic_below=50, panic_after=0)
+            self.low_since = 1.0
+
+        def may_flee(self) -> bool:
+            return False
+    Hurt()._check_panic(10.0, 200.0)                        # it is the player's already: nothing raised
+
+
+def test_a_character_left_to_the_player_is_never_made_to_fight_again(
+        sim_env: Callable[..., simgame.SimGame]) -> None:
+    game, bot, _said = _game(sim_env, SWAMP, 60, 212)
+    bot.agent_version, bot.agent_act = 99, True             # (targets selected by id, as the runner sets it)
+    bot.zone.handed_over, bot.zone.handed_zone = True, "Poison Swamp"         # walked out by hand since
+    game.world.monsters[-101] = simgame.Monster(-101, 62.0, 212.0, (0.0, 0.0, 400.0, 400.0), 60)
+    game.world.hp = int(game.world.maxhp * 0.2)
+    bot.defend(quiet=3.0, limit=20.0)
+    assert (game.world.x, game.world.y) == (60.0, 212.0) and game.world.truth["casts"] == 0
+    assert game.world.truth["potions"] >= 1 and not game.held_keys()
+
+
+@pytest.mark.parametrize("x", [46, 28])      # by the edge (a walk would start beyond it), and deep
+def test_a_walk_does_not_go_on_from_a_zone_a_way_out_just_failed_from(
+        sim_env: Callable[..., simgame.SimGame], monkeypatch: pytest.MonkeyPatch, x: int) -> None:
+    game, bot, _said = _game(sim_env, SWAMP, x, 212)
+    walk = bot.walk_to
+    monkeypatch.setattr(bot, "walk_to", returning("stuck"))
+    assert hazards.leave(bot) is False                      # as fighting back tries it, and goes on
+    monkeypatch.setattr(bot, "walk_to", walk)
+    with pytest.raises(Stopped) as stop:
+        bot.walk_to((60, 212))
+    assert getattr(stop.value, "stuck_in_zone", False) and (game.world.x, game.world.y) == (x, 212)
+
+
+# the profile's own attack keys (Smart skills off)
+
+class Modes:
+    def __init__(self, swap: bool | None) -> None:
+        self.swap = swap
+
+    def json(self, line: str) -> dict[str, Any]:
+        return {} if self.swap is None else {"swap_attack": self.swap}
+
+
+@pytest.mark.parametrize("swap,key,pressed", [
+    (False, "j", "alt+j"), (False, "J", "alt+j"), (False, "alt+j", "alt+j"),
+    (True, "j", "j"), (True, "alt+j", "j"),            # swapped: Alt is the form that walks
+    (None, "alt+j", "alt+j"),                           # not known: as typed
+    (False, "shift+j", "shift+j"),                      # on ourselves
+    (False, "lctrl+y", "lctrl+y"),                      # with Alt, LCtrl+Y puts a skill on the key
+    (False, "f1", "f1"),                                # not one of the game's attack keys
+])
+def test_the_profiles_attack_key_is_made_stationary_the_way_the_game_reads_it(
+        swap: bool | None, key: str, pressed: str) -> None:
+    class Typed(Fake):
+        _attack_keys = ["y", "u", "h", "j", "n", "m", "i", ",", ".", "/"]
+        a = Modes(swap)
+    b = Typed(SWAMP, 55, 212)
+    f = SimpleNamespace(snap=b.snap(), m={"x": 57.0, "y": 212.0})
+    assert FightingMixin._profile_key(as_bot(b), key, f) == pressed           # type: ignore[arg-type]

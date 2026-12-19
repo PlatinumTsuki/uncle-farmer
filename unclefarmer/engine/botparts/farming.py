@@ -1015,6 +1015,9 @@ class FarmingMixin(Parts):
         held = bool(getattr(self, "daily_done", False))
         self.daily_done = True
         try:
+            # out of a danger zone before anything else: a character that can't get out stays as it
+            # is (its beast is what protects it) and the run stops for the player
+            hazards.require_out(as_bot(self))
             if gathering.going_home(as_bot(self)):
                 with gathering.homeward(as_bot(self)):
                     return self._finish_at()
