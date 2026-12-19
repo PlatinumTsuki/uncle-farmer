@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import contextlib
 import math
-from collections.abc import Generator, Sequence
+from collections.abc import Callable, Generator, Sequence
 from typing import TYPE_CHECKING, Any, NoReturn
 
 import numpy as np
@@ -1439,6 +1439,30 @@ def _front_door(bot: Bot, here: int) -> Leg | None:
         if legs is not None and cost is not None and (best is None or cost < best[0]):
             best = (cost, door)
     return None if best is None else best[1]
+
+
+def home_at_the_door(bot: Bot) -> None:
+    """A message's `home` to a spot on a poisoned map, without its talent: never into it, as `come`.
+    Out first if we are on it, then up to a door reached without going through it, and the player who
+    asked is told why."""
+    require_out(bot)
+    here = bot.map_id()
+    door = _door_to(here, PLACE.map) or _front_door(bot, here)
+    if door is not None:        # (none from the water cave: its only way out crosses the map)
+        if bot.map_id() != int(door["map"]):
+            with _keeping_out(bot):
+                bot.travel(int(door["map"]), _spot(door))
+        if bot.map_id() == int(door["map"]):
+            _walk_to_door(bot, door)
+    st = _state(bot)
+    if st is not None and st.poison.talent_unread:       # (it may well protect us: said so)
+        line = _unread_line()
+    else:
+        line = _("stopped outside {zone}: Poison Immunity isn't activated", zone=PLACE.name)
+    bot.log(line, speak=True)
+    tell: Callable[[str], None] | None = getattr(bot, "tell", None)
+    if tell:
+        tell(line)
 
 
 def wait_before(bot: Bot, name: str) -> None:

@@ -455,9 +455,10 @@ class RunsMixin(FrameParts):
         return True
 
     def errand_for(self, pid: int, text: str, title: str, tell: Callable[[str], None] | None = None,
-                   follows: str | None = None) -> str | None:
+                   follows: str | None = None, home: bool = False) -> str | None:
         """A job asked for by private message, run like the walking assistant (stays where it ends);
-        tell(text) answers the player when it ends by itself."""
+        tell(text) answers the player when it ends by itself. home: the player's `home`, which waits at
+        the door of a poisoned map without its talent."""
         if pid in self.runs:
             return _("Busy - send stop first.")
         if chain_owns(self, pid):
@@ -468,6 +469,7 @@ class RunsMixin(FrameParts):
         run.tell = tell
         run.kind = "errand"
         run.follows = follows
+        run.home_errand = home
         run.profile = self.character(pid)
         run.expected_profile = run.profile
         run.character = settings.profile_name(run.profile) or None

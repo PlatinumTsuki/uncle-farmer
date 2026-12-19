@@ -2132,7 +2132,8 @@ The same applies when a run starts on Polson Wetland with no beast on. Stop move
 how many minutes the beast will still last; Pause says it too, and a player's `pause`, `stop` or `come`
 by message gets it in the answer. While following or coming to a player, the bot never goes to them in
 Polson Wetland without the talent: it waits at a door it reaches without going in (from Marion Sea,
-the sailing port's). A way that only crosses it (to the water cave, or between the sailing port and
+the sailing port's). A player's `home` does the same when the farm it goes back to began on Polson Wetland
+and you have no talent: it stops at that door and tells them why. A way that only crosses it (to the water cave, or between the sailing port and
 Fertile Wilds) is crossed on a beast, as any trip is. If a teleport or a summons lands it there, it walks
 out on the beast to a door and waits there; the hearthstone is used first only with no beast on. Walk-offs
 from a boss go only to Fertile Wilds from there, and never into it. The map survey leaves it out.

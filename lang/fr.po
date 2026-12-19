@@ -10510,6 +10510,9 @@ msgstr ""
 msgid "stopped inside {zone}: leave it yourself ({beast} is still on)"
 msgstr "arrêt dans {zone} : à vous d'en sortir ({beast} est encore active)"
 
+msgid "stopped outside {zone}: Poison Immunity isn't activated"
+msgstr "arrêt hors de {zone} : Poison Immunity n'est pas activé"
+
 msgid "stopped with {n} Vitality left, as you set"
 msgstr "arrêt avec {n} de Vitality restante, comme réglé"
 

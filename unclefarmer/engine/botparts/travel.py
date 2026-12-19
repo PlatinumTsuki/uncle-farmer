@@ -902,7 +902,9 @@ class TravelMixin(Parts):
             swift = [r for r in beasts.owned(as_bot(self)) if r.get("kind") == "swift"]
             if not swift:
                 self.log(_("no Swift fusion beast on this character - walking on foot"), speak=True)
-            if npc:
+            if getattr(self, "home_errand", False) and poisonmap.stays_out(as_bot(self), dst):
+                poisonmap.home_at_the_door(as_bot(self))    # (never into the poison for a message, as `come`)
+            elif npc:
                 self.travel(dst)
                 if self.approach(npc, cell) is None:
                     raise Stopped(_("couldn't get to {npc}", npc=npc))

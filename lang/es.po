@@ -10236,6 +10236,9 @@ msgstr ""
 msgid "stopped inside {zone}: leave it yourself ({beast} is still on)"
 msgstr ""
 
+msgid "stopped outside {zone}: Poison Immunity isn't activated"
+msgstr ""
+
 msgid "stopped with {n} Vitality left, as you set"
 msgstr "detenido con {n} de vitalidad restante, como indicaste"
 

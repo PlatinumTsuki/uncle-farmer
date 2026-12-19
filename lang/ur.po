@@ -10447,6 +10447,9 @@ msgstr ""
 msgid "stopped inside {zone}: leave it yourself ({beast} is still on)"
 msgstr "{zone} ke andar ruk gaye: khud bahar niklein ({beast} abhi on hai)"
 
+msgid "stopped outside {zone}: Poison Immunity isn't activated"
+msgstr "{zone} se bahar ruk gaya: Poison Immunity activate nahi hai"
+
 msgid "stopped with {n} Vitality left, as you set"
 msgstr "aap ki tarteeb ke mutabiq {n} Vitality baqi rehte ruk gaye"
 

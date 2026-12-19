@@ -212,9 +212,11 @@ def test_a_run_gets_the_walk_to_window_s_leave_to_walk_into_zones(
     sim_env(map_id=LAVA, monsters=0)
     link = AgentLink(pid=os.getpid(), run_dir=paths.AGENT_RUN)
     run = Run("go 5242 at 48,92\n", "Walking", os.getpid(), returning(None), returning(None), walk=True)
-    assert not run._make_bot(link, dict(settings.PROFILE_DEFAULTS), 99, None, None, {}).walk_into_zones
-    run.walk_into_zones = True
-    assert run._make_bot(link, dict(settings.PROFILE_DEFAULTS), 99, None, None, {}).walk_into_zones
+    bot = run._make_bot(link, dict(settings.PROFILE_DEFAULTS), 99, None, None, {})
+    assert not bot.walk_into_zones and not bot.home_errand
+    run.walk_into_zones = run.home_errand = True
+    bot = run._make_bot(link, dict(settings.PROFILE_DEFAULTS), 99, None, None, {})
+    assert bot.walk_into_zones and bot.home_errand
 
 
 @pytest.mark.parametrize("hazard_farm", [False, True])

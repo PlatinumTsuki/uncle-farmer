@@ -147,6 +147,15 @@ def test_only_the_walk_to_window_s_run_may_walk_into_zones(kw: dict[str, Any], i
     assert run.walk_into_zones is into          # type: ignore[attr-defined]
 
 
+@pytest.mark.parametrize("home", [False, True])
+def test_a_message_s_home_run_is_marked(home: bool) -> None:
+    f = Frame(1, {1: LOGGED_IN}, {1: HERO})
+    assert runs_part.RunsMixin.errand_for(f, 1, "go 5141 at 30,30\n", "Home", None, None,  # type: ignore[arg-type]
+                                          home) is None
+    [run] = FakeRun.made
+    assert run.home_errand is home and run.walk          # type: ignore[attr-defined]
+
+
 def test_the_walk_to_window_asks_for_it(monkeypatch: pytest.MonkeyPatch) -> None:
     from unclefarmer.gui import walk
 
