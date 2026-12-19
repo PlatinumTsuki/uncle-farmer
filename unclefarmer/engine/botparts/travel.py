@@ -309,18 +309,15 @@ class TravelMixin(Parts):
         """Crossing Polson Wetland without Poison Immunity: get on a fusion beast (any kind) before
         the step in, waiting out the server's combat time if a fight was just over. Stopped when
         none will go on: walking through on foot would poison us the whole way. Already on it
-        (leaving): one try, and out either way - standing still waiting is worse. Returns True when we
-        cross counting on a beast, without fighting back: on one, or - a trip leaving - on foot until
-        one goes on."""
+        (leaving): one try, and out either way - standing still waiting is worse. Returns True only
+        when we actually must cross on a beast without fighting back."""
         if self.poison_immune():
             return False
         if leaving:
-            # (a trip goes on counting on a beast even on foot: poisonmap.walk_check takes the stone, or
-            # gets one on; not the walking assistant's walk, the player's own)
             on = beasts.ride_any(as_bot(self))
             if not on:
-                poisonmap.on_foot(as_bot(self))
-            return on or not getattr(self, "walk_only", False)
+                poisonmap.on_foot(as_bot(self))      # (no minutes of a beast to give a message)
+            return on
         start = self.clock.time()
         while not beasts.ride_any(as_bot(self)):
             if self.clock.time() >= max(start, getattr(self, "resumed_at", 0.0)) + POISON_MOUNT_WAIT:

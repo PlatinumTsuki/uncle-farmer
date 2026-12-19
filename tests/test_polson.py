@@ -1812,12 +1812,11 @@ def test_a_beast_that_would_expire_before_a_door_takes_the_stone() -> None:
     assert b.stones == 1 and not b.walked
 
 
-@pytest.mark.parametrize("walk_only,counted", [(False, True), (True, False)])
-def test_a_trip_off_the_map_on_foot_still_counts_on_a_beast(walk_only: bool, counted: bool) -> None:
+def test_a_trip_leaving_the_map_on_foot_fights_as_ever_and_gives_no_minutes() -> None:
     b = Fake(POLSON, *DEEP, [_beast(usable_at=4e9)])              # (none will go on)
-    b.walk_only, b.poison_immune = walk_only, lambda: False       # type: ignore[attr-defined]
-    assert TravelMixin._ride_into_poison(as_bot(b), leaving=True) is counted
-    assert b.zone.poison.bare            # (no minutes of a beast to give a message)
+    b.poison_immune = lambda: False                               # type: ignore[attr-defined]
+    assert TravelMixin._ride_into_poison(as_bot(b), leaving=True) is False
+    assert b.zone.poison.bare
 
 
 def test_a_walk_to_waits_at_the_door_for_a_beast_then_goes_in_saying_so() -> None:
