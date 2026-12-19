@@ -678,6 +678,70 @@ def test_the_bootstrap_says_that_a_linked_folder_cannot_be_used(
     assert started(app / "payload-started", 0.5) is None
 
 
+@pytest.mark.parametrize("mode", ["start", "relaunch", "update"])
+def test_a_link_above_the_installation_is_refused_by_the_bootstrap_as_by_the_app(
+        native_programs: tuple[Path, Path], tmp_path: Path, message_file: Path, mode: str) -> None:
+    """bootstrap.exe must not accept a layout the application's own path check refuses: the app would
+    hand an update to it that it then could not check, or be handed back to it again and again."""
+    app = tmp_path / "real" / "app"
+    app.mkdir(parents=True)
+    installed(native_programs, app)
+    copier = staged_copier(native_programs, app)
+    junction(tmp_path / "link", tmp_path / "real")
+    linked = tmp_path / "link" / "app"
+    with pytest.raises(recovery.RecoveryError, match="reparse point"):
+        recovery.safe(str(linked / updater.BOOTSTRAP), str(linked))
+    command = [str(linked / updater.BOOTSTRAP)]
+    if mode == "relaunch":
+        command += ["--relaunch", "4242"]
+    elif mode == "update":
+        command += ["--update", str(linked / copier.relative_to(app)), "4242", "0.5.0", "ab" * 16]
+    result = subprocess.run(command, cwd=tmp_path, timeout=15)
+    assert result.returncode != 0
+    assert "link or junction" in said(message_file)
+    assert not list(app.rglob("copier-args.txt"))
+    assert started(app / "payload-started", 0.5) is None
+
+
+def test_a_linked_staging_folder_runs_no_copier(
+        native_programs: tuple[Path, Path], tmp_path: Path) -> None:
+    app, outside = tmp_path / "app", tmp_path / "outside"
+    (app / "update").mkdir(parents=True)
+    (outside / "Uncle Farmer").mkdir(parents=True)
+    bootstrap = installed(native_programs, app)
+    (outside / "Uncle Farmer" / recovery.PAYLOAD).write_bytes(native_programs[1].read_bytes())
+    junction(app / "update" / "new", outside)
+    copier = app / "update" / "new" / "Uncle Farmer" / recovery.PAYLOAD
+    with old_app(running=False) as pid:
+        result = subprocess.run([str(bootstrap), "--update", str(copier), str(pid), "0.5.0", "ab" * 16],
+                                cwd=app, timeout=30)
+    assert result.returncode == 0
+    assert not list(tmp_path.rglob("copier-args.txt"))
+    # treated as a copier that could not run: the installed app is started again and told why
+    assert started(app / "payload-started") == ""
+    (note,) = updater.take_bootstrap_errors(str(app))
+    assert note.startswith("The update copier stopped unexpectedly (code ")
+
+
+def test_a_linked_recovery_folder_runs_nothing_from_it_and_writes_nothing_there(
+        native_programs: tuple[Path, Path], tmp_path: Path, message_file: Path) -> None:
+    import shutil
+    app, outside = tmp_path / "app", tmp_path / "outside"
+    app.mkdir()
+    (outside / "runtime").mkdir(parents=True)
+    bootstrap = installed(native_programs, app)
+    shutil.copy2(native_programs[1], outside / "runtime" / recovery.PAYLOAD)
+    (outside / "armed").write_bytes(b"armed")
+    junction(app / recovery.HERE, outside)
+    result = subprocess.run([str(bootstrap)], cwd=app, timeout=15)
+    assert result.returncode == 0
+    # the app judges for itself, and its own path check refuses the linked folder
+    assert started(app / "payload-started") == "--recovered "
+    assert not (app / "recovery-started").exists()
+    assert sorted(p.name for p in outside.iterdir()) == ["armed", "runtime"]
+    assert not message_file.exists()
+
+
 def test_the_bootstrap_names_a_folder_outside_ascii_in_its_message(
         native_programs: tuple[Path, Path], tmp_path: Path, message_file: Path) -> None:
     app = tmp_path / "Uncle Farmer é日本"
