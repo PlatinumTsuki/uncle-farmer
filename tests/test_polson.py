@@ -973,6 +973,33 @@ def test_a_protection_that_fails_keeps_us_out_for_good(sim_env: Callable[..., si
     assert bot.zone.failed == {501}
 
 
+@pytest.mark.slow
+def test_another_fierce_beast_takes_over_ten_minutes_after_one_failed(
+        sim_env: Callable[..., simgame.SimGame], monkeypatch: pytest.MonkeyPatch) -> None:
+    """With "auto" and a second Fierce beast the farm is kept: not used again, and in once more on the
+    other one when the 10 minutes are over (with one beast only it is dropped, above)."""
+    game, bot, _said = _game(sim_env)
+    w = game.world
+    w.add_beast("Werewolf", 502)
+    bot.p["fight_beast"] = "auto"
+    monkeypatch.setattr(w, "protected", lambda: any(b["active"] and b["id"] == 502 for b in w.beasts))
+
+    def still(m: simgame.Monster, now: float, dt: float) -> None:
+        pass                                             # (no monster casts: a hit is the map's)
+    monkeypatch.setattr(w, "_monster", still)
+    when: dict[str, float] = {}
+    log = bot.log
+
+    def timed(line: str, speak: bool = False) -> None:
+        when.setdefault(line, game.clock.time())
+        log(line, speak)
+    monkeypatch.setattr(bot, "log", timed)
+    bot.farm(POLSON, minutes=25)
+    failed = when["Shadow Wolf did not protect us in Polson Wetland - staying out of it"]
+    assert when["in Polson Wetland, protected by Werewolf"] - failed >= zonefarm.DISTRUST_FOR
+    assert bot.zone.failed == {501} and w.truth["deaths"] == 0 and w.map_id != POLSON, w.truth
+
+
 def test_a_death_inside_comes_back_through_the_door(sim_env: Callable[..., simgame.SimGame]) -> None:
     game, bot, said = _game(sim_env)
     w = game.world
@@ -1217,6 +1244,20 @@ def test_a_window_kept_open_on_the_way_out_sends_us_home_at_once(sim_env: Callab
     assert game.clock.time() - began < 10.0 and w.truth["zone_hits"] == 0 and not game.held_keys()
     assert _lines(said, "couldn't get out of Polson Wetland: using the hearthstone")
     assert len(_lines(said, "Polson Wetland (5141): heading for the exit")) == 1      # not tried again
+
+
+def test_a_window_kept_open_is_closed_on_the_way_out_with_no_hearthstone(
+        sim_env: Callable[..., simgame.SimGame]) -> None:
+    """No stone to use past it: the window is closed all the same (said aloud) and the walk goes on."""
+    game, bot, said = _game(sim_env, at=DEEP, mid=POLSON, monsters=0, close_popups=False)
+    w = game.world
+    w.bag.pop("Hearthstone")
+    w.fuse(w.beasts[0])
+    game.at.append((game.clock.time() + 3.0, lambda: w.open_window("notice", ["Bob invites you", "Accept"])))
+    poisonmap.require_out(bot, "end")
+    assert w.map_id != POLSON and w.dialog is None and w.truth["windows_closed"] == 1, w.truth
+    assert w.truth.get("stones", 0) == 0 and w.truth["zone_hits"] == 0 and not game.held_keys()
+    assert [speak for line, speak in said if line.startswith("closed a window the game opened")] == [True]
 
 
 @pytest.mark.parametrize("beast,power", [("Shadow Wolf", 5.0), ("Shadow Wolf", 100.0),
