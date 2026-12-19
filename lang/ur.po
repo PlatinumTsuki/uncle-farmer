@@ -8550,6 +8550,9 @@ msgstr "hearthstone se ghar ja rahe hain"
 msgid "going into the dungeons without a pet (Tools, Dungeons)"
 msgstr "pet ke baghair dungeons mein ja raha hai (Tools, Dungeons)"
 
+msgid "going into {zone} on foot: no fusion beast would go on"
+msgstr "{zone} mein paidal ja rahe hain: koi fusion beast lag nahi saki"
+
 msgid "going on"
 msgstr "jari hai"
 
@@ -13583,9 +13586,6 @@ msgid ""
 "{what} changed since it was interrupted, so it starts from the beginning"
 msgstr "{what} rukne ke baad badal gaya, is liye shuru se chalega"
 
-msgid "{what} did not protect us in {zone} - staying out of it"
-msgstr "{what} ne humein {zone} mein nahi bachaya - us se bahar hi rahenge"
-
 msgid "{what} for {name}"
 msgstr "{name} ke liye {what}"
 
@@ -14008,3 +14008,6 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 
 #~ msgid "{skill}: {seconds} s of critical hits for Relentless Slash"
 #~ msgstr "{skill}: Relentless Slash ke liye {seconds} s critical hits"
+
+#~ msgid "{what} did not protect us in {zone} - staying out of it"
+#~ msgstr "{what} ne humein {zone} mein nahi bachaya - us se bahar hi rahenge"

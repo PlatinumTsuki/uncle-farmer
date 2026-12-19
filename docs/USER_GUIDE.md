@@ -2056,8 +2056,9 @@ are on a fusion beast (any kind). Without the talent:
   across (also for a **Walk to** there), it waits at the door, off the beast, until there is enough.
 - A travel line or a **Walk to** that ends there goes, and says once that Poison Immunity isn't
   activated: every fight there is on foot, in the poison. A **Walk to** gets on a fusion beast (any
-  kind) before stepping in, when one will go on; on foot there all the same (struck a moment before,
-  say), it gets on one as soon as one will go on, without using the hearthstone for that.
+  kind) at the door before stepping in, waiting there up to 30 seconds for one that will go on; with
+  none it goes in on foot and says so, then gets on one as soon as one will, without using the
+  hearthstone for that.
 - A beast lost on the way across counts as nothing protecting you (see below).
 - Getting unstuck never walks nor pushes into it.
 - If the talents can't be read, Poison Immunity counts as off (a refused farm says the talents can't be
@@ -2077,7 +2078,9 @@ A farm of it goes in only when something protects you:
 Without either, the farm is refused and said once, and the script or plan goes on with its other
 spots. If nothing else could be farmed, the run stops where it is, and a character chain leaves that
 character out of this chain (it isn't marked done). A beast on cooldown (just after a dungeon, say) is
-not a refusal: the bot waits for it.
+not a refusal: the bot waits for it. A beast that expires must last the walk in and back with 3 minutes
+to spare; inside, it walks out in time to reach a door with 2 minutes left, with the hearthstone if the
+walk is longer than what is left.
 
 With a beast, the trip stops at the door (Fertile Wilds, the sailing port or the water cave, on the side you
 come from). There, near the door (in a safe zone when there is one), the beast stays off until the fusion power
@@ -2100,10 +2103,9 @@ use past it, the bot closes that window all the same, and says so). It walks out
 Those two lines are under **Danger zones and Polson Wetland** on Advanced's **Fighting** tab. Polson Wetland
 uses them too, and needs no box: farming it only takes the talent or the beast.
 
-With nothing protecting you (the beast gone, the talent turned off, or a big hit no monster cast, which also
-sets that beast aside for the run: the bot then keeps out for 10 minutes if another Fierce beast can take over,
-else the farm is dropped), it uses the hearthstone at once, or else gets on a beast and walks out - as soon as
-one will go on, if not at first. A beast lost on the way out, on a crossing or on a farm's trip to town counts
+A protection never fails: a big hit no monster cast, while the beast or the talent is there, changes nothing.
+With nothing protecting you (the beast gone or the talent turned off), it uses the hearthstone at once, or
+else gets on a beast and walks out - as soon as one will go on, if not at first. A beast lost on the way out, on a crossing or on a farm's trip to town counts
 too. If it cannot get out, the run stops and leaves the character to you. A death there always comes back in
 the city, then through the door.
 
@@ -2198,11 +2200,11 @@ Inside, the bot reads the fusion power and the beast every few seconds and walks
 
 - when the power reaches the leave line (a fight under way ends first while the power allows);
 - when the beast is gone or about to expire;
-- when a hit no monster cast took a fifth of your HP (that beast is not used again during that run, and
-  the zone is left alone for 10 minutes);
 - when HP is under 60 % (at once, even while a fight is being finished), or no monster has been in the zone
   for 45 seconds;
 - before a trip to town, a `wait` by message, or the end of the farm.
+
+A protection never fails: a big hit no monster cast, while the beast or the talent is there, changes nothing.
 
 On the way out, only a monster that blocks the way is fought, and only while the beast or the talent
 still protects you. The beast comes off outside. After low power it stays off until the power is back, and meanwhile no beast

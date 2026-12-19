@@ -99,11 +99,11 @@ class NoWay(Stopped):
 class FarmRefused(Stopped):
     """A farm refused: a map poisoned all over with nothing protecting us there (engine/poisonmap).
     A script passes over its line (script._do_farm). started: the farm was already under way;
-    went_in: it got onto the map first; failed: a beast didn't protect us there."""
+    went_in: it got onto the map first."""
 
-    def __init__(self, *args: object, started: bool = False, went_in: bool = False, failed: bool = False) -> None:
+    def __init__(self, *args: object, started: bool = False, went_in: bool = False) -> None:
         super().__init__(*args)
-        self.started, self.went_in, self.failed = started, went_in, failed
+        self.started, self.went_in = started, went_in
 
 
 class GameBroken(Stopped):

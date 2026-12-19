@@ -87,17 +87,13 @@ ROWS = [_row(1, "Shadow Wolf", "fierce", level=90, hp=17100), _row(2, "Iron Beet
 ])
 def test_the_zone_beast_is_a_fierce_one_of_the_fight_setting(pick: str, beast: int | None, why: str) -> None:
     b = Picker(pick)
-    got, reason = zonefarm.zone_beast(as_bot(b), b.zone, [dict(r) for r in ROWS])
+    got, reason = zonefarm.zone_beast(as_bot(b), [dict(r) for r in ROWS])
     assert (got["id"] if got else None) == beast and reason == why
 
 
-def test_a_beast_that_failed_or_expired_is_not_used_again() -> None:
-    b = Picker("auto")
-    b.zone.failed.add(1)
-    got, _why = zonefarm.zone_beast(as_bot(b), b.zone, [dict(r) for r in ROWS])
-    assert got and got["id"] == 2
+def test_an_expired_beast_is_not_used() -> None:
     old = _row(9, "Shadow Wolf", "fierce", expires_at=1)
-    assert zonefarm.zone_beast(as_bot(Picker("auto")), b.zone, [old]) == (None, "none")
+    assert zonefarm.zone_beast(as_bot(Picker("auto")), [old]) == (None, "none")
 
 
 # ------------------------------------------------------------------ nobody else touches the beast
@@ -356,7 +352,7 @@ def test_max_hp_lowered_by_a_beast_coming_off_is_no_hit() -> None:
     assert b.zone.alarm == b.clock.time()
 
 
-def test_farming_inside_a_smaller_hit_is_the_protection_failing() -> None:
+def test_farming_inside_a_hit_with_the_protection_there_changes_nothing() -> None:
     b = Visitor(SWAMP, 28, 212)
     _in_talent(b)
     b._snap_map_id = SWAMP                                                       # type: ignore[attr-defined]
@@ -365,9 +361,7 @@ def test_farming_inside_a_smaller_hit_is_the_protection_failing() -> None:
     hazards.watch_hp(as_bot(b), {"hp": 790, "maxhp": 1000})
     b.clock.advance(0.1)
     zonefarm.watch(as_bot(b), {"x": 28.0, "y": 212.0, "hp": 790, "maxhp": 1000})
-    assert b.zone.due == "hit" and "Poison Immunity did not protect us in Poison Swamp - staying out of it" in b.lines
-    hazards.guard(as_bot(b), b.snap())
-    assert b.zone.state == hazards.DISTRUST and b.zone.distrust_until > b.clock.time()
+    assert not b.zone.due and b.zone.alarm == -math.inf and b.zone.state == hazards.IN
 
 
 @pytest.mark.parametrize("sheet,power", [
@@ -494,21 +488,24 @@ def test_a_beast_dropped_inside_walks_us_out(sim_env: Callable[..., simgame.SimG
     assert [speak for line, speak in said if line == "in lava lake - leaving it"][:1] == [True]
 
 
-def test_a_protection_that_fails_sends_us_out_for_good(sim_env: Callable[..., simgame.SimGame],
-                                                       monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_big_hit_from_something_else_changes_nothing_on_the_beast(sim_env: Callable[..., simgame.SimGame],
+                                                                     monkeypatch: pytest.MonkeyPatch) -> None:
     game, bot, said = _game(sim_env, LAVA, LAVA_SIDE)
     w = game.world
-    w.beasts_protect = False
 
     def still(m: simgame.Monster, now: float, dt: float) -> None:
-        pass                                             # (no monster casts: a hit is the zone's)
+        pass                                             # (no monster casts)
     monkeypatch.setattr(w, "_monster", still)
-    bot.farm(LAVA, minutes=6)
-    assert w.truth["deaths"] == 0 and 1 <= w.truth["zone_hits"] <= 2
-    assert [speak for line, speak in said
-            if line == "Shadow Wolf did not protect us in lava lake - staying out of it"] == [True]
-    assert len(_lines(said, "in lava lake, protected")) == 1 and not w.in_zone()
-    assert bot.zone.failed == {501}
+    struck: list[float] = []
+
+    def strike() -> None:
+        if not struck and w.in_zone() and bot.zone.state == hazards.IN:
+            w.hp = int(w.hp - w.maxhp * 0.3)             # a hit no monster cast, the beast on
+            struck.append(game.clock.time())
+    _watch(game, 0.5, strike, times=1200)
+    bot.farm(LAVA, minutes=4)
+    assert struck and w.truth["deaths"] == 0 and w.truth["zone_hits"] == 0
+    assert not _lines(said, "in lava lake - leaving it") and not _lines(said, "Shadow Wolf did not protect us")
 
 
 def test_a_talent_lost_inside_walks_us_out(sim_env: Callable[..., simgame.SimGame]) -> None:
@@ -548,15 +545,14 @@ def test_a_stop_inside_with_the_beast_on_says_it(sim_env: Callable[..., simgame.
 
 # ------------------------------------------------------------------ and when things go otherwise
 
-def test_a_death_inside_with_nothing_casting_stays_out_a_while_without_blaming_the_beast() -> None:
+def test_a_death_inside_says_the_zone_and_keeps_nothing_back() -> None:
     b = Visitor(LAVA, 30, 150)
     st = b.zone
     st.state, st.how, st.mid, st.kind, st.name, st.beast = (hazards.IN, "beast", LAVA, dangerzones.FIRE,
                                                            "lava lake", (501, "Shadow Wolf"))
     assert hazards.died_inside(as_bot(b)) == "lava lake"
-    assert st.state == hazards.DISTRUST and st.failed_beast and not st.failed
     hazards.reset(as_bot(b))
-    assert st.state == hazards.DISTRUST and st.blocks_beast() and not st.holds_beast()
+    assert st.state == hazards.OUT and not st.blocks_beast() and not st.holds_beast()
 
 
 def test_a_death_among_monsters_inside_is_not_the_protection_failing() -> None:
@@ -970,40 +966,13 @@ def test_on_another_map_a_visit_inside_ends_and_a_recharge_goes_on() -> None:
     assert not b.on() and b.zone.state == hazards.WANT
 
 
-@pytest.mark.parametrize("state", [hazards.WANT, hazards.RECHARGE, hazards.DISTRUST])
+@pytest.mark.parametrize("state", [hazards.WANT, hazards.RECHARGE])
 def test_switched_off_the_cycle_stops(state: str) -> None:
     b = Keeper()
     b.zone.state = state
     b.p["hazard_farm"] = False
     b.steps(1)
     assert b.zone.state == hazards.OUT and not b.zone.blocks_beast()
-
-
-def test_switched_off_during_a_distrust_the_beast_is_free_and_the_distrust_keeps_its_time() -> None:
-    b = Keeper()
-    st = b.zone
-    st.state, st.failed_beast, st.distrust_until = hazards.DISTRUST, True, b.clock.time() + 600
-    b.p["hazard_farm"] = False
-    b.steps(1)
-    assert st.state == hazards.OUT and not st.blocks_beast()
-    b.p["hazard_farm"] = True
-    b.steps(1)
-    assert st.state == hazards.DISTRUST and st.blocks_beast()
-    b.clock.advance(601)
-    b.steps(1)
-    assert st.state != hazards.DISTRUST
-
-
-def test_after_a_distrust_the_beast_that_failed_is_never_used_again() -> None:
-    b = Keeper()
-    b.zone.state, b.zone.failed_beast, b.zone.distrust_until = hazards.DISTRUST, True, b.clock.time() + 600
-    b.zone.failed = {501}
-    b.steps(2)
-    assert b.zone.state == hazards.DISTRUST
-    b.clock.advance(601)
-    b.steps(2)
-    assert b.zone.state == hazards.OUT and not b.on()
-    assert not any("choose a Fierce" in line for line in b.lines)        # it was said when it failed
 
 
 def test_no_beast_taken_off_while_dead_or_in_a_zone() -> None:
@@ -1123,7 +1092,7 @@ def test_a_beast_gone_right_after_it_went_on_counts_as_refused() -> None:
     assert b.zone.state != hazards.IN and "Shadow Wolf wouldn't go on - staying out of lava lake" in b.lines
 
 
-def test_a_hit_with_the_beast_gone_is_the_beast_gone_not_a_failed_one() -> None:
+def test_a_hit_with_the_beast_gone_is_the_beast_gone() -> None:
     b = Keeper()
     _until_in(b)
     st = b.zone
@@ -1131,7 +1100,7 @@ def test_a_hit_with_the_beast_gone_is_the_beast_gone_not_a_failed_one() -> None:
     b.pos = b.at_the_monster()
     st.alarm = b.clock.time()
     zonefarm.watch(as_bot(b), b.me())
-    assert st.due == "beast" and not st.failed
+    assert st.due == "beast"
 
 
 def test_a_trip_while_waiting_with_the_beast_on_takes_it_off() -> None:
@@ -1219,7 +1188,6 @@ def test_a_walk_out_that_only_fights_is_given_up_in_the_end() -> None:
 @pytest.mark.parametrize("talent,due,leaving,clears", [
     (True, "power", True, True),            # the talent protects: what blocks us is fought
     (False, "talent", True, False),         # it can't be confirmed, no beast on: never
-    (True, "hit", True, False),             # the protection failed: never
     (True, "power", False, False),          # not on a way out: the farm's own fights
 ])
 def test_what_a_protected_walk_out_may_fight(talent: bool, due: str, leaving: bool, clears: bool) -> None:
@@ -1368,7 +1336,7 @@ def test_auto_passes_over_a_refused_beast_and_waits_out_a_cooldown(
     b.beast_refusals = refusals                                      # type: ignore[attr-defined]
     rows = [dict(r) for r in ROWS]
     rows[0]["usable_at"] = usable_at
-    beast, reason = zonefarm.zone_beast(as_bot(b), b.zone, rows)
+    beast, reason = zonefarm.zone_beast(as_bot(b), rows)
     assert (beast["id"] if beast else None) == got and reason == why
 
 
@@ -1463,7 +1431,7 @@ def test_a_pause_a_stop_and_a_message_say_how_long_the_beast_lasts() -> None:
     assert b.lines[-1] == "stopped inside lava lake: leave it yourself (Shadow Wolf comes off in about 10 minutes)"
 
 
-@pytest.mark.parametrize("due", ["beast", "talent", "hit"])
+@pytest.mark.parametrize("due", ["beast", "talent"])
 def test_no_minutes_in_a_message_when_nothing_protects_us_in_a_zone(due: str) -> None:
     b = Flaky()
     _until_in(b)
@@ -1530,18 +1498,6 @@ def test_the_talent_line_is_said_once_we_stand_in_the_zone() -> None:
     zonefarm.watch(as_bot(b), b.me())
     zonefarm.watch(as_bot(b), b.me())
     assert b.lines.count("in Poison Swamp, protected by Poison Immunity") == 1
-
-
-@pytest.mark.parametrize("attacked,at", [(False, (30.0, 150.0)), (True, (30.0, 150.0)), (True, LAVA_SIDE)])
-def test_a_death_after_the_beast_failed_blames_it(attacked: bool, at: tuple[float, float]) -> None:
-    b = Visitor(LAVA, *at)
-    st = b.zone
-    st.state, st.how, st.mid, st.kind, st.name, st.beast, st.due = (
-        hazards.LEAVING, "beast", LAVA, dangerzones.FIRE, "lava lake", (501, "Shadow Wolf"), "hit")
-    b.attackers = lambda: {-1} if attacked else set()                  # type: ignore[method-assign]
-    hazards.died_inside(as_bot(b))
-    hazards.reset(as_bot(b))
-    assert st.state == hazards.DISTRUST and st.failed == {501} and st.failed_beast
 
 
 @pytest.mark.parametrize("due", ["", "power"])

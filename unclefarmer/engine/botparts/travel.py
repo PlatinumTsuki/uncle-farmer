@@ -267,7 +267,6 @@ class TravelMixin(Parts):
             # a leg into Polson Wetland, or across it, on the way somewhere else: on a beast first
             crossing = dst != POISON_MAP and POISON_MAP in (mid, legs[0].get("dest"))
             self.crossing_poison = self._ride_into_poison(leaving=mid == POISON_MAP) if crossing else False
-            self._ride_to_stay(legs[0], dst)
             try:
                 if self._take_leg_noting(legs[0], avoid, failed):
                     return
@@ -315,7 +314,9 @@ class TravelMixin(Parts):
         if self.poison_immune():
             return False
         if leaving:
-            return beasts.ride_any(as_bot(self))
+            # (a trip goes on counting on a beast even on foot: poisonmap.walk_check takes the stone, or
+            # gets one on; not the walking assistant's walk, the player's own)
+            return beasts.ride_any(as_bot(self)) or not getattr(self, "walk_only", False)
         end = self.clock.time() + POISON_MOUNT_WAIT
         while not beasts.ride_any(as_bot(self)):
             if self.clock.time() >= end:
@@ -325,18 +326,6 @@ class TravelMixin(Parts):
                 raise Stopped(why)
             self.sleep(2.0)
         return True
-
-    def _ride_to_stay(self, leg: dict[str, Any], dst: int) -> None:
-        """A Walk to ending in Polson Wetland goes in on a fusion beast, any kind: ensure() would stay
-        on foot with a Fierce one only, or while the fusion power is coming back. A fight just before is
-        waited out, as before a crossing; with none that goes on, it walks in all the same."""
-        if (dst != POISON_MAP or leg.get("dest") != POISON_MAP or not getattr(self, "walk_only", False)
-                or self.map_id() == POISON_MAP or self.poison_immune()):
-            return
-        end = self.clock.time() + POISON_MOUNT_WAIT
-        while (not beasts.ride_any(as_bot(self)) and self.clock.time() < end
-               and self.clock.time() - self.last_combat < beasts.AFTER_FIGHT):
-            self.sleep(2.0)
 
     def _take_leg_noting(self, leg: dict[str, Any], avoid: set[Any], failed: dict[Any, int]) -> bool:
         """_take_leg, remembering how each map we can't plan out of (a gang base, a dungeon) was

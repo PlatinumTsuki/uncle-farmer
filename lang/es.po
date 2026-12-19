@@ -8374,6 +8374,9 @@ msgstr "yendo a casa con la Piedra de Hogar"
 msgid "going into the dungeons without a pet (Tools, Dungeons)"
 msgstr "entrando en las mazmorras sin mascota (Herramientas, Mazmorras)"
 
+msgid "going into {zone} on foot: no fusion beast would go on"
+msgstr ""
+
 msgid "going on"
 msgstr "continuando"
 
@@ -13300,9 +13303,6 @@ msgstr ""
 
 msgid ""
 "{what} changed since it was interrupted, so it starts from the beginning"
-msgstr ""
-
-msgid "{what} did not protect us in {zone} - staying out of it"
 msgstr ""
 
 msgid "{what} for {name}"

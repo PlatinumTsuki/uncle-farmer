@@ -8466,6 +8466,9 @@ msgstr "voltando para casa com a pedra de retorno"
 msgid "going into the dungeons without a pet (Tools, Dungeons)"
 msgstr "entrando nas masmorras sem mascote (Ferramentas, Masmorras)"
 
+msgid "going into {zone} on foot: no fusion beast would go on"
+msgstr ""
+
 msgid "going on"
 msgstr "continuando"
 
@@ -13436,9 +13439,6 @@ msgstr ""
 msgid ""
 "{what} changed since it was interrupted, so it starts from the beginning"
 msgstr "{what} mudou desde a interrupção, então começa do início"
-
-msgid "{what} did not protect us in {zone} - staying out of it"
-msgstr ""
 
 msgid "{what} for {name}"
 msgstr "{what} para {name}"

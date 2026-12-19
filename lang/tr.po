@@ -8318,6 +8318,9 @@ msgstr "Kalp taşıyla eve gidiliyor"
 msgid "going into the dungeons without a pet (Tools, Dungeons)"
 msgstr "zindanlara evcil hayvansız giriliyor (Araçlar, Zindanlar)"
 
+msgid "going into {zone} on foot: no fusion beast would go on"
+msgstr ""
+
 msgid "going on"
 msgstr "devam ediliyor"
 
@@ -13206,9 +13209,6 @@ msgstr ""
 
 msgid ""
 "{what} changed since it was interrupted, so it starts from the beginning"
-msgstr ""
-
-msgid "{what} did not protect us in {zone} - staying out of it"
 msgstr ""
 
 msgid "{what} for {name}"

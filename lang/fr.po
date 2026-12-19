@@ -8610,6 +8610,9 @@ msgstr "retour avec la hearthstone"
 msgid "going into the dungeons without a pet (Tools, Dungeons)"
 msgstr "entrée dans les donjons sans familier (Outils, Donjons)"
 
+msgid "going into {zone} on foot: no fusion beast would go on"
+msgstr "on entre à pied dans {zone} : aucune bête de fusion n'a pu être mise"
+
 msgid "going on"
 msgstr "reprise"
 
@@ -13670,9 +13673,6 @@ msgid ""
 "{what} changed since it was interrupted, so it starts from the beginning"
 msgstr "{what} a changé depuis l'interruption, donc la partie repart du début"
 
-msgid "{what} did not protect us in {zone} - staying out of it"
-msgstr "{what} ne nous a pas protégés dans {zone} - on n'y retourne pas"
-
 msgid "{what} for {name}"
 msgstr "{what} pour {name}"
 
@@ -14047,3 +14047,6 @@ msgstr "{zone} ({map}) est une zone dangereuse : le bot n'y entre pas"
 
 #~ msgid "{skill}: {seconds} s of critical hits for Relentless Slash"
 #~ msgstr "{skill} : {seconds} s de coups critiques pour Relentless Slash"
+
+#~ msgid "{what} did not protect us in {zone} - staying out of it"
+#~ msgstr "{what} ne nous a pas protégés dans {zone} - on n'y retourne pas"

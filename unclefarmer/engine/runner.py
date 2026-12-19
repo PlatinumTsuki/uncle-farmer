@@ -26,7 +26,7 @@ from . import (chain, chores, deadserver, hazards, keyboard, keyslots, medals, p
 from .bot import Bot, Respawned, Stopped
 from .botparts.base import AGENT_SHEET, GameBroken, GameLost, WrongCharacter
 from .botparts.parts import Sighting, Where
-from .script import Runner, ScriptError, parse
+from .script import Node, Runner, ScriptError, parse
 
 AGENT_VERSION = 5   # the agent's StateServer.VERSION this app needs (4: dialog, target; 5: typing quantities)
 AGENT_SPEECH = 14   # from here the agent can silence the game and reads the own-HP key's answer
@@ -51,6 +51,25 @@ LOGIN_MOST = 120.0   # seconds one login back may take: the agent's own steps en
 MOVE_NOBODY = frozenset({"login", "end_at", "triggers", "keep_drop", "keep_level", "set", "say", "chat", "wait",
                          "wait_until", "stop_when", "sound_watch", "sound_mute", "sound_wait", "heal",
                          keyboard.COMMAND})
+
+def _first_mover(nodes: list[Node], subs: dict[str, list[Node]], seen: set[str]) -> Node | None:
+    """The first command that goes anywhere, in the order written (a block's or a sub's body)."""
+    for n in nodes:
+        if n.kind in MOVE_NOBODY:
+            continue
+        if n.kind == "call":
+            bodies = [] if n.args in seen else [subs.get(n.args, [])]
+            seen.add(n.args)
+        elif n.kind in ("repeat", "while", "if"):
+            bodies = [n.body] + [body for _cond, body in n.branches]
+        else:
+            return n
+        for body in bodies:
+            found = _first_mover(body, subs, seen)
+            if found is not None:
+                return found
+    return None
+
 
 def _write_log(line: str) -> None:
     """Every run line to today's log; a broken log must never stop a run (applog says so once)."""
@@ -882,12 +901,12 @@ class Run(threading.Thread):
         poisonmap.out_at_start(bot, walk=self.walk)
 
     def _surveys_here_first(self) -> bool:
-        """The script's first line that goes anywhere is `survey here`."""
+        """The script's first line that goes anywhere is `survey here`, blocks and subs included."""
         try:
-            main = parse(self.text)[0]
+            main, subs, _on_stop = parse(self.text)
         except ScriptError:
             return False                          # (said when the script is read)
-        first = next((n for n in main if n.kind not in MOVE_NOBODY), None)
+        first = _first_mover(main, subs, set())
         return first is not None and first.kind == "survey" and first.opts.get("scope") == "here"
 
     def _stopped(self, e: Stopped) -> str:
