@@ -11756,6 +11756,9 @@ msgid "the {who} doesn't list {piece} ({quality}) for {cls} at level {level}"
 msgstr ""
 "{who} ki list mein {cls} ke liye level {level} par {piece} ({quality}) nahi"
 
+msgid "the {zone} data doesn't match {map}: ignoring it"
+msgstr "{map} ke {zone} ka data match nahin karta: isko ignore kar raha hoon"
+
 msgid "there are no team applications waiting"
 msgstr "team ki koi application muntazir nahi"
 

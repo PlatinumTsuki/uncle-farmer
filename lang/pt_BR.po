@@ -11646,6 +11646,9 @@ msgstr "o {who} não ofereceu fabricar equipamento"
 msgid "the {who} doesn't list {piece} ({quality}) for {cls} at level {level}"
 msgstr "o {who} não lista {piece} ({quality}) para {cls} no nível {level}"
 
+msgid "the {zone} data doesn't match {map}: ignoring it"
+msgstr ""
+
 msgid "there are no team applications waiting"
 msgstr "não há pedidos para entrar na equipe aguardando"
 

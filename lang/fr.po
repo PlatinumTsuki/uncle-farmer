@@ -11837,6 +11837,10 @@ msgstr "le {who} n'a pas proposé de fabriquer de l'équipement"
 msgid "the {who} doesn't list {piece} ({quality}) for {cls} at level {level}"
 msgstr "le {who} ne liste pas {piece} ({quality}) pour {cls} au niveau {level}"
 
+msgid "the {zone} data doesn't match {map}: ignoring it"
+msgstr ""
+"les données de la zone {zone} ne correspondent plus à {map} : zone ignorée"
+
 msgid "there are no team applications waiting"
 msgstr "aucune demande d'équipe en attente"
 

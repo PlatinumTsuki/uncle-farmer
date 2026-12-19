@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**Danger zones: the bot stays out of the three that cost 45 % of the maximum HP**
+
+- The bot no longer plans any step in the Poison Swamp of Margit Rainforest, the lava lake of the volcanic cave or the bonfire in the courtyard of Black Forest (each hit there takes 45 % of the maximum HP). The swamp and the bonfire are also closed one cell wide around, the lava as it is (its bridges are narrow). The ready patrol loops of these maps are moved onto the open ground when a farm starts.
+- If a game update moves one of these zones (more than 5 % of its cells), the bot says so once a run, naming the zone and the map, and ignores that zone instead of walling off the wrong ground.
+
 **Follow-up: less strict where it did not need to be**
 
 - Scripts, `market buy`: leaving out `max=` is still refused, but `max=0` written out now means no price limit. It buys exact item names only, unless the new word `partial` is added to accept lots whose name just holds the words.
