@@ -1009,6 +1009,8 @@ def test_a_missing_bootstrap_names_the_folder_and_what_to_do(app: Path, entry: d
 def test_after_a_recovery_that_did_not_finish_the_player_is_told_to_start_the_bootstrap(
         app: Path, entry: dict[str, list[Any]]) -> None:
     (app / recovery.BOOTSTRAP).write_bytes(b"MZ..." + updater.BOOTSTRAP_MARKER + b"...")
+    (app / recovery.HERE / "runtime").mkdir(parents=True)
+    (app / recovery.HERE / "runtime" / recovery.PAYLOAD).write_bytes(b"rescue copy")     # the one that ran
     code = hand_off(app, entry, recovered=True)
     assert entry["launched"] == []
     assert isinstance(code, str) and str(app) in code and "to try again" in code

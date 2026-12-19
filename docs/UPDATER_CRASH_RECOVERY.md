@@ -39,16 +39,18 @@ app as an ordinary argument. `--relaunch` also goes on when Windows does not let
 it wait for the process (access denied, as for a program run with administrator
 rights): the app's single-instance and update checks and the journal's owner
 check guard against one that still runs. The `--update` path does not: without
-knowing that the old app has ended, a failed copier is followed by nothing.
+knowing that the old app has ended, a failed copier is followed by no recovery
+and no start.
 
 The application's own startup check: when the journal is unfinished (or no
 journal copy can be read), `UncleFarmer.exe` starts `bootstrap.exe --relaunch`
 with its own PID and exits before it takes any lock or loads the GUI. After a
 recovery the bootstrap passes `--recovered`; an app started that way that still
-finds an unfinished update shows an error naming `bootstrap.exe` instead of
-handing it back again, so the two can never loop. If an interruption leaves
-`UncleFarmer.exe` itself unable to load, starting `bootstrap.exe` by hand runs
-the same recovery.
+finds an unfinished update never hands it back again, so the two can never loop.
+It closes a journal that never touched the installation itself, and otherwise
+shows an error (naming `bootstrap.exe`, or the missing rescue copy). If an
+interruption leaves `UncleFarmer.exe` itself unable to load, starting
+`bootstrap.exe` by hand runs the same recovery.
 
 Before the first download or application mutation, the updater prepares and
 verifies an independent runtime under `.recovery/runtime`. It copies a complete
@@ -83,8 +85,9 @@ started: the copier has said why itself. A copier that ends any other way than 0
 or 3 (killed, crashed, or not startable) is noted in a `bootstrap-error-*.txt`
 file, which the app reads out at its next start; the bootstrap then recovers and
 starts the app as above. It does so only once the app that asked for the update
-has ended (it waits 10 seconds for that): an app still open sees the bootstrap
-end and reports the failed update itself.
+has ended (it holds that process from before the copier runs, and waits 10
+seconds for it): an app still open sees the bootstrap end and reports the failed
+update itself.
 
 Neither the copier nor the recovery helper has a window or makes a sound, and an
 update or a repair can take a while. After 10 seconds of waiting for them (both
@@ -94,8 +97,8 @@ message box of a failed rollback. The recovery helper's working directory is the
 not the installation being repaired. A helper that ran and failed prevents normal launch. A helper
 that could not be started at all (missing, locked, not allowed, or reached through a link) does not:
 the bootstrap notes it in `.recovery/bootstrap-recovery-not-started.txt` and starts the app with
-`--recovered`, which reads the journal itself, opens when the update is finished and otherwise says
-that it could not be finished.
+`--recovered`, which reads the journal itself, opens when the update is finished or had not touched
+the installation, and otherwise says that it could not be finished.
 The recovery entry dispatch runs before updater, GUI, settings or normal paths
 imports; its implementation uses the Python standard library in the independent
 runtime. A normal `UncleFarmer.exe` start hands an unfinished transaction to the bootstrap.

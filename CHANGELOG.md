@@ -5,7 +5,7 @@
 **Updates: the small program that restarts Uncle Farmer no longer fails in silence**
 
 - When `bootstrap.exe` cannot repair, update or start Uncle Farmer it now says so in a message box, in English and in French, that a screen reader reads
-- A repair copy that cannot be started at all (missing or locked, for example by an antivirus) no longer keeps Uncle Farmer closed: the app starts and checks the update itself
+- A repair copy that cannot be started at all (missing or locked, for example by an antivirus) no longer keeps Uncle Farmer closed after a finished update, or one that had not yet changed your files; an update left half done is still reported
 - An update copier that crashes is followed by a repair and a restart of Uncle Farmer, which says what happened
 - During a long update or repair it beeps softly, after 10 seconds and then every 5 seconds
 - Updates now replace an older `bootstrap.exe`; these improvements apply from the first time the new one runs

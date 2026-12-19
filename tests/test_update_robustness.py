@@ -620,6 +620,39 @@ def test_an_interrupted_update_with_entries_is_still_left_to_bootstrap(app: Path
     assert said
 
 
+@pytest.mark.parametrize("rescue", [False, True])
+def test_an_app_started_by_bootstrap_settles_an_early_update_itself(
+        app: Path, monkeypatch: pytest.MonkeyPatch, rescue: bool) -> None:
+    """--recovered also means that bootstrap.exe could not start the rescue copy (missing, or present
+    and locked): an update that touched nothing must not keep the app closed."""
+    (app / recovery.BOOTSTRAP).write_bytes(b"bootstrap " + updater.BOOTSTRAP_MARKER)
+    if rescue:
+        (app / recovery.HERE / "runtime").mkdir(parents=True)
+        (app / recovery.HERE / "runtime" / recovery.PAYLOAD).write_bytes(b"locked")
+    recovery.begin(str(app), "0.4.0", "0.5.0", "DOWNLOADING")
+    monkeypatch.setattr(recovery, "owner_alive", returning(False))
+    said: list[str] = []
+    monkeypatch.setattr(entry, "_say_and_exit", said.append)
+    entry._hand_to_bootstrap(str(app), True)  # pyright: ignore[reportPrivateUsage]
+    assert said == [] and not entry._unfinished_update(str(app))  # pyright: ignore[reportPrivateUsage]
+
+
+def test_an_app_started_by_bootstrap_says_that_the_rescue_copy_is_missing(
+        app: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Starting bootstrap.exe again would only come back here: the box names what is missing."""
+    (app / recovery.BOOTSTRAP).write_bytes(b"bootstrap " + updater.BOOTSTRAP_MARKER)
+    _applying_update(app)
+    said: list[str] = []
+    def refuse(text: str) -> None:
+        said.append(text)
+        raise SystemExit(text)
+    monkeypatch.setattr(entry, "_say_and_exit", refuse)
+    with pytest.raises(SystemExit):
+        entry._hand_to_bootstrap(str(app), True)  # pyright: ignore[reportPrivateUsage]
+    [text] = said
+    assert "is missing" in text and "Start bootstrap.exe" not in text
+
+
 def test_an_early_update_whose_owner_still_runs_is_not_settled_by_the_app(app: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     recovery.begin(str(app), "0.4.0", "0.5.0", "DOWNLOADING")
     monkeypatch.setattr(recovery, "OWNER_WAIT", 0.2)

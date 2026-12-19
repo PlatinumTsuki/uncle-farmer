@@ -11,14 +11,14 @@
  *       which waits for the old app <pid> to close and replaces the files. When it exits 0, recover
  *       if needed, start the updated UncleFarmer.exe and exit. RESTART_WITHHELD: start nothing
  *       (the old app still runs, or a rollback was incomplete; the copier has said so). Any other
- *       end (killed, crashed, never started): once <pid> has ended, note it for the app, then
+ *       end (killed, crashed, never started): note it for the app, then, once <pid> has ended,
  *       recover and start as above; while <pid> still runs, start nothing.
  *   --relaunch or --update with another number of arguments is refused: nothing is started.
  *
  * Recovering is running the rescue copy, .recovery\runtime\UncleFarmer.exe. When it runs and fails,
  * the app is not started. When it cannot be started at all (missing, locked, not allowed), the app is
- * started with --recovered: it reads the journal itself, and stops and says so if the update is
- * unfinished.
+ * started with --recovered: it reads the journal itself, closes one that never touched the
+ * installation, and otherwise stops and says so if the update is unfinished.
  *
  * It has no console: what it cannot do is shown in a message box, in English and in French (it has
  * no access to the application's translations), and noted in .recovery for the app to tell too.
@@ -134,8 +134,8 @@ static void error_note(const char *text, int length) {
 static void failure(const wchar_t *english, const wchar_t *french, DWORD code, int updating) {
     static wchar_t message[CAP * 2 + 2048];
     char text[512];
-    int length = snprintf(text, sizeof(text), "%ls (Windows/process code %lu). Uncle Farmer was not started.\r\n",
-                          english, (unsigned long)code);
+    int length = snprintf(text, sizeof(text), "%ls (Windows/process code %lu). %s\r\n", english, (unsigned long)code,
+                          updating ? "The update was not applied." : "Uncle Farmer was not started.");
     /* the note first: it stays if the box is closed by force */
     if (length > 0 && length < (int)sizeof(text)) error_note(text, length);
     int known = root[0] != 0;
@@ -299,17 +299,23 @@ static int start_app(const wchar_t *args) {
 
 static int plain(const wchar_t *value, const wchar_t *allowed, size_t most);
 
-/* Whether the process <text> ends within ms (or has already). denied: the answer when Windows does
- * not let it be waited for, as for a program run with administrator rights. */
-static int wait_for(const wchar_t *text, DWORD ms, int denied) {
-    if (!plain(text, L"", 10)) return 0;
+/* A handle to wait for the process <text> on. While it is held, Windows gives that number to no
+ * other process. NULL: *error says why (ERROR_INVALID_PARAMETER: it has already ended). */
+static HANDLE waitable(const wchar_t *text, DWORD *error) {
+    *error = 0;
+    if (!plain(text, L"", 10)) return NULL;
     unsigned long pid = wcstoul(text, NULL, 10);
-    if (pid == 0 || pid == GetCurrentProcessId()) return 0;
+    if (pid == 0 || pid == GetCurrentProcessId()) return NULL;
     HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, (DWORD)pid);
-    if (!process) {
-        DWORD error = GetLastError();
+    if (!process) *error = GetLastError();
+    return process;
+}
+
+/* Whether what waitable() returned ends within ms (or had already); closes it. denied: the answer
+ * when Windows does not let it be waited for, as for a program run with administrator rights. */
+static int ends(HANDLE process, DWORD error, DWORD ms, int denied) {
+    if (!process)
         return error == ERROR_INVALID_PARAMETER /* already gone */ || (denied && error == ERROR_ACCESS_DENIED);
-    }
     DWORD status = WaitForSingleObject(process, ms);
     CloseHandle(process);
     return status == WAIT_OBJECT_0;
@@ -366,20 +372,26 @@ static int update(wchar_t **argv) {
         limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
         SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof(limits));
     }
+    /* opened now, while the old app surely runs (it waits for the copier): after the copier, its
+     * number may already be another process's */
+    DWORD old_error;
+    HANDLE old_app = waitable(pid, &old_error);
     int started;
     DWORD result = run(copier, args, working, 1, job, &started);
     if (job) CloseHandle(job);       /* the copier has ended: nothing left for the job to kill */
     /* the copier withheld the restart and logged why (started: 3 is also a CreateProcessW error) */
     if (started && result == RESTART_WITHHELD) return (int)result;
     if (result) {
-        /* It did not say whether the app may start. While the app that asked is still open there is
-         * nothing to start: it sees this bootstrap end and says that the update failed. */
-        if (!wait_for(pid, OLD_APP_MS, 0)) return (int)result;
         char text[256];
         int length = snprintf(text, sizeof(text),
                               "The update copier stopped unexpectedly (code %lu); the update may not have been "
                               "applied.\r\n", (unsigned long)result);
         if (length > 0 && length < (int)sizeof(text)) error_note(text, length);
+        /* It did not say whether the app may start. While the app that asked is still open there is
+         * nothing to start: it sees this bootstrap end and says that the update failed. */
+        if (!ends(old_app, old_error, OLD_APP_MS, 0)) return (int)result;
+    } else if (old_app) {
+        CloseHandle(old_app);
     }
     return start_app(L"");      /* puts a half-done update back first, or stays closed and says so */
 }
@@ -420,7 +432,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, LPWSTR args, int sho
         }
         /* a process that cannot be waited for does not stop the restart: the app and the journal
          * guard themselves against one that still runs */
-        if (!wait_for(argv[2], WAIT_MS, 1)) {
+        DWORD error;
+        HANDLE process = waitable(argv[2], &error);
+        if (!ends(process, error, WAIT_MS, 1)) {
             failure(L"The process to wait for did not end",
                     L"Le programme que l'on attendait ne s'est pas ferm\u00e9", WAIT_TIMEOUT, 0);
             return WAIT_TIMEOUT;

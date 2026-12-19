@@ -947,7 +947,50 @@ def test_a_failed_copier_beside_the_open_app_starts_no_second_one(
     assert result.returncode != 0
     assert not (tmp_path / "recovery-started").exists()
     assert started(tmp_path / "payload-started", 0.5) is None
-    assert updater.take_bootstrap_errors(str(tmp_path)) == [] and not message_file.exists()
+    # no box beside the open app, but the next start tells it: that app may be closing too slowly
+    (note,) = updater.take_bootstrap_errors(str(tmp_path))
+    assert note.startswith("The update copier stopped unexpectedly (code ")
+    assert not message_file.exists()
+
+
+def process_exists(pid: int) -> bool:
+    """Windows still has this process: running, or ended with a handle to it held somewhere. Waits for
+    its end."""
+    import ctypes
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.OpenProcess.restype = ctypes.c_void_p
+    handle = kernel32.OpenProcess(0x100000, False, pid)        # SYNCHRONIZE
+    if not handle:
+        return False
+    kernel32.WaitForSingleObject(ctypes.c_void_p(handle), 10000)
+    kernel32.CloseHandle(ctypes.c_void_p(handle))
+    return True
+
+
+def test_the_bootstrap_holds_the_old_app_from_before_the_copier_runs(
+        native_programs: tuple[Path, Path], tmp_path: Path) -> None:
+    """The old app may end long before the copier does, and Windows would give its number to another
+    process: the bootstrap must not look it up only then."""
+    import signal
+    bootstrap, copier = interrupted_update(native_programs, tmp_path)
+    # started by a program that ends at once, so that this test holds no handle to it
+    start = ("import subprocess, sys; print(subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'],"
+             " stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).pid)")
+    pid = int(subprocess.check_output([PYTHON, "-c", start], timeout=30))
+    process = subprocess.Popen([str(bootstrap), "--update", str(copier), str(pid), "0.5.0", "ab" * 16],
+                               cwd=tmp_path, env=dict(os.environ, UF_TEST_COPIER_WAIT="1", UF_TEST_COPIER_EXIT="1"))
+    with process:
+        try:
+            assert started(copier.parent / "copier-args.txt") is not None
+            os.kill(pid, signal.SIGTERM)
+            time.sleep(2)       # Windows forgets an ended process nobody holds within a second
+            assert process_exists(pid)
+            (copier.parent / "copier-go").write_bytes(b"")
+            assert process.wait(timeout=30) == 0
+            assert started(tmp_path / "payload-started") == "--recovered "
+        finally:
+            (copier.parent / "copier-go").write_bytes(b"")
+            process.kill()
 
 
 def test_a_copier_that_cannot_start_after_the_app_closed_restarts_it(
@@ -995,15 +1038,19 @@ def test_a_short_update_makes_no_sound(native_programs: tuple[Path, Path], tmp_p
 
 def test_a_long_copy_beeps_after_ten_seconds(native_programs: tuple[Path, Path], tmp_path: Path) -> None:
     """The shipped times: a first beep at 10 s, the next at 15 s."""
+    began = time.monotonic()
     assert update_taking(native_programs, tmp_path, UF_TEST_COPIER_MS="12000") == 0
-    assert beeps(tmp_path) == 1
+    # one more for each further 5 s, on a machine slow enough to take that long
+    assert 1 <= beeps(tmp_path) <= 1 + max(0, int((time.monotonic() - began - 10) / 5))
 
 
 @pytest.mark.parametrize("worker", ["UF_TEST_COPIER_MS", "UF_TEST_RECOVERY_MS"])
 def test_a_long_wait_beeps_again_and_again(
         native_programs: tuple[Path, Path], tmp_path: Path, worker: str) -> None:
+    began = time.monotonic()
     assert update_taking(native_programs, tmp_path, **{worker: "3000", BEEP_MS: "500,500"}) == 0
-    assert 3 <= beeps(tmp_path) <= 6
+    # no upper number of its own: a slow start of either program is waiting too
+    assert 3 <= beeps(tmp_path) <= int((time.monotonic() - began) / 0.5) + 1
 
 
 def test_the_waits_for_the_copier_and_the_rescue_runtime_add_up(
@@ -1016,9 +1063,14 @@ def test_the_waits_for_the_copier_and_the_rescue_runtime_add_up(
 
 def test_no_beep_over_a_window_of_the_program_waited_for(
         native_programs: tuple[Path, Path], tmp_path: Path) -> None:
-    """The copier's box after a failed rollback is being read out."""
-    assert update_taking(native_programs, tmp_path, UF_TEST_COPIER_MS="2000", UF_TEST_COPIER_WINDOW="1",
-                         **{BEEP_MS: "300,300"}) == 0
+    """The copier's box after a failed rollback is being read out. No journal: only the copier is
+    waited for, and it has three seconds to show its window before the first beep is due."""
+    bootstrap = installed(native_programs, tmp_path)
+    copier = staged_copier(native_programs, tmp_path)
+    result = subprocess.run([str(bootstrap), "--update", str(copier), "4242", "0.5.0", "ab" * 16], cwd=tmp_path,
+                            env=dict(os.environ, UF_TEST_COPIER_MS="5000", UF_TEST_COPIER_WINDOW="1",
+                                     **{BEEP_MS: "3000,500"}), timeout=60)
+    assert result.returncode == 0 and started(tmp_path / "payload-started") == ""
     assert beeps(tmp_path) == 0
 
 
@@ -1050,7 +1102,8 @@ def test_the_bootstrap_refuses_an_update_request_it_cannot_trust(
     assert result.returncode != 0
     assert not list(tmp_path.rglob("copier-args.txt"))
     assert started(tmp_path / "payload-started", 0.5) is None
-    assert list((tmp_path / recovery.HERE).glob("bootstrap-error-*.txt"))
+    (note,) = updater.take_bootstrap_errors(str(tmp_path))
+    assert note == "Invalid update request (Windows/process code 87). The update was not applied."
     assert "The update was not applied." in said(message_file)
     assert "La mise à jour n'a pas été appliquée." in said(message_file)
 
@@ -1072,7 +1125,8 @@ def test_a_mode_with_the_wrong_number_of_arguments_starts_nothing(
     assert result.returncode == 87          # ERROR_INVALID_PARAMETER
     assert not list(tmp_path.rglob("copier-args.txt"))
     assert started(tmp_path / "payload-started", 0.5) is None
-    assert list((tmp_path / recovery.HERE).glob("bootstrap-error-*.txt"))
+    (note,) = updater.take_bootstrap_errors(str(tmp_path))
+    assert note.endswith("(Windows/process code 87). " + sentence)
     assert sentence in said(message_file)
 
 
@@ -1313,7 +1367,10 @@ def test_the_app_never_hands_the_update_back_right_after_a_recovery(
     from unclefarmer import __main__ as entry, paths
     app, _ = trees
     (app / recovery.BOOTSTRAP).write_bytes(b"bootstrap " + updater.BOOTSTRAP_MARKER)
-    recovery.begin(str(app), "0.4.0", "0.5.0", "DOWNLOADING")
+    (app / recovery.HERE / "runtime").mkdir(parents=True)
+    (app / recovery.HERE / "runtime" / recovery.PAYLOAD).write_bytes(b"rescue copy")
+    recovery.begin(str(app), "0.4.0", "0.5.0", "DOWNLOADING")    # its owner, this process, still runs
+    monkeypatch.setattr(recovery, "OWNER_WAIT", 0.2)
     launched: list[list[str]] = []
     shown: list[str] = []
     def popen(args: list[str], **kwargs: object) -> None:

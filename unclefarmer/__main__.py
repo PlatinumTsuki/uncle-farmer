@@ -124,7 +124,8 @@ def _check_updates_state(recovered: bool, self_test: bool = False) -> None:
 
 def _hand_to_bootstrap(app: str, recovered: bool) -> None:
     """Let bootstrap.exe recover the update and start this app again; this copy ends. Never twice
-    in a row: when bootstrap.exe has just recovered and the update is still unfinished, say so."""
+    in a row: when bootstrap.exe has just started this app (--recovered: after a recovery, or when it
+    could not start its rescue copy) and the update is still unfinished, settle it here or say so."""
     import os
     import subprocess
     from . import update_recovery as recovery, updater
@@ -133,9 +134,9 @@ def _hand_to_bootstrap(app: str, recovered: bool) -> None:
     # for an app argument and start this app again, which hands back again, in a loop.
     runtime = os.path.join(app, recovery.HERE, "runtime", recovery.PAYLOAD)
     current = updater.is_bootstrap(bootstrap)
-    if not recovered and not (current and os.path.isfile(runtime)) and _settle_early_update(app):
+    if (recovered or not (current and os.path.isfile(runtime))) and _settle_early_update(app):
         return      # nothing of the installation had been touched: settled here, no copier needed
-    if not recovered and current and not os.path.isfile(runtime):
+    if current and not os.path.isfile(runtime):
         # bootstrap.exe would need this rescue copy: it could only start this app again (an older one
         # failed without a word and started nothing)
         _say_and_exit("An update of Uncle Farmer was interrupted, and the recovery copy it needs "
