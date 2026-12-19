@@ -6,8 +6,9 @@ through self whatever part they live in.
 
 from __future__ import annotations
 
+import dataclasses
 import math
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from typing import Any
 
 from ... import applog, atlas, jsonio
@@ -82,6 +83,15 @@ NO_KILL = {
 LEFT_FOR = {"stuck": 120.0, "timeout": 120.0, "no damage": 120.0, "lost target": 30.0, "no mp": 20.0,
             "out of reach": 10.0, "no hit": 10.0, "follow stall": 10.0, "behind zone": 20.0}
 NO_DAMAGE_SKIP = 1800.0     # seconds every monster of a kind that can't be attacked is left alone on its map
+
+
+def _with_zone_open(notes: picking.Notes, held: Collection[int]) -> picking.Notes:
+    """The notes for a question asked with the danger zone open (zonefarm.only_inside): what is held
+    for a while against a monster standing in it, or against one for being behind it (held), doesn't
+    leave it out."""
+    free = notes.danger | set(held)
+    return dataclasses.replace(notes, skip={k: v for k, v in notes.skip.items() if k not in free},
+                               untrackable=notes.untrackable - free, refused_again=notes.refused_again - free)
 
 
 class FightingMixin(Parts):
@@ -646,11 +656,14 @@ class FightingMixin(Parts):
             return any(row and (row[0] == me_id or row[0] in pets) for row in struck)
         return int(getattr(self, "agent_version", 0) or 0) < 44   # agent 44 names targets: none struck
 
-    def targets(self, snap: dict[str, Any], area: Sequence[float] | None = None, only: str | None = None, skip: str | None = None, avoid_rects: Sequence[tuple[float, float, float, float]] = (), limit: float | None = None) -> list[dict[str, Any]]:
+    def targets(self, snap: dict[str, Any], area: Sequence[float] | None = None, only: str | None = None, skip: str | None = None, avoid_rects: Sequence[tuple[float, float, float, float]] = (), limit: float | None = None,
+                walk: Callable[[dict[str, Any], float | None], float] | None = None) -> list[dict[str, Any]]:
         """The monsters to fight, nearest first by walking distance - those attacking us before all
         others. limit: leave out any further than that many steps (not those attacking us). The
         choice itself is picking.choose; this gathers what the bot holds against the monsters in
-        sight and keeps what the choice found (why monsters were left, the walks)."""
+        sight and keeps what the choice found (why monsters were left, the walks). walk: another way
+        to count the steps, to ask about the monsters (zonefarm.only_inside): nothing of that
+        choice is kept."""
         now = self.clock.time()
         me: dict[str, Any] = snap["self"]
         hitting = self.attackers()
@@ -666,6 +679,8 @@ class FightingMixin(Parts):
             refused_again=frozenset(e["id"] for e in held if e["id"] in hitting and self._refused_again(e, now)),
             untrackable=frozenset(e["id"] for e in held if self.untrackable(e, now)),
             reach=rng, danger=hazards.monsters_inside(as_bot(self), snap, monsters))
+        if walk is not None:
+            notes = _with_zone_open(notes, self.__dict__.get("zone_held", {}))
         rules = picking.Rules(area=area, only=only, skip=skip, avoid_rects=avoid_rects, limit=limit,
                               no_go=tuple(getattr(self, "spot_no_go", ())),
                               boss_keep=self.p.get("boss_distance", 40),
@@ -686,9 +701,11 @@ class FightingMixin(Parts):
             return key if outside is None else (key[0], key[1], outside(e), *key[2:])
 
         got = picking.choose(snap, rules, notes,
-                             walk=lambda e, lim: self.walk_dist(snap, e, lim),
+                             walk=walk or (lambda e, lim: self.walk_dist(snap, e, lim)),
                              doomed=lambda e, steps: self.doomed(e, me, steps, rng),
                              not_monsters=skill_things(), order=order)
+        if walk is not None:
+            return got.targets      # only a question: nothing of this choice is kept
         self.contested = contested   # for note_pick: a player stood nearer the target than we did
         for mid, kind in got.forgiven:
             self.skip.pop(mid, None)

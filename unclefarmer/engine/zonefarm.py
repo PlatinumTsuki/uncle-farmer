@@ -985,6 +985,26 @@ def _walk_through(snap: dict[str, Any],
     return walk
 
 
+def only_inside(bot: Bot, snap: dict[str, Any]) -> str | None:
+    """The danger zone's name when every monster in sight that the farm could otherwise fight stands
+    in one we keep out of, else None: what targets() takes with the zone open to it, the farm's
+    filters too (engine/watchdog says it). None as well with no such monster at all, and while we
+    farm the zone protected. Nothing is read on a map without a zone."""
+    zone = _zone(snap_map(snap) or 0)
+    if zone is None:
+        return None
+    monsters = [e for e in snap.get("entities", ())
+                if e.get("kind") == "monster" and isinstance(e.get("id"), int)]
+    inside = hazards.monsters_inside(bot, snap, monsters)
+    through = _walk_through(snap, zone) if inside else None
+    if through is None:
+        return None
+    area, only, skip, avoid = bot.farm_filter or (None, "", "", [])
+    mobs = bot.targets(snap, area, only, skip, avoid,
+                       walk=lambda e, lim: min(bot.walk_dist(snap, e, lim), through(e, lim)))
+    return zone.name if mobs and all(m["id"] in inside for m in mobs) else None
+
+
 # ------------------------------------------------------------------ what is said
 
 def say_once(bot: Bot, st: ZoneState, key: object, line: str) -> None:
