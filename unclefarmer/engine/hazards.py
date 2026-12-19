@@ -56,8 +56,69 @@ SPOT_SEARCH = 60          # cells searched for the open ground beside someone st
 FIGHT_FLOOR = 4.0         # low fusion power: a fight under way is finished first while there is more than this...
 FINISH_FIGHT = 45.0       # ...and for this long at most
 
-# the visit of a zone by a farm that goes into it (engine/zonefarm)
+# the visit of a zone by a farm that goes into it (engine/zonefarm), and of a map poisoned all over
+# (engine/poisonmap)
 OUT, WANT, IN, LEAVING, RECHARGE, DISTRUST = "out", "want", "in", "leaving", "recharge", "distrust"
+
+
+class PoisonVisit:
+    """What one bot knows about a map poisoned all over (dangerzones.POISONED; engine/poisonmap)."""
+
+    def __init__(self) -> None:
+        self.farm: int | None = None          # that map, while a farm of it runs
+        self.state = OUT                      # OUT, WANT, IN, LEAVING, RECHARGE, DISTRUST
+        self.how = ""                         # what the farm goes in with: "talent" or "beast"
+        self.beast: tuple[int, str] | None = None     # the fusion beast it goes in with (id, name)
+        self.free = False                     # ... which costs no fusion power
+        self.mounted = False                  # we put it on: taken off again outside
+        self.entering = False                 # going through the door with it: nothing else touches it
+        self.waiting = False                  # waiting at a door for fusion power, on the way across
+        self.take_off = False                 # still to take off, outside
+        self.take_off_at = -math.inf
+        self.door: dict[str, Any] | None = None       # the leg into it a farm's trip stopped before
+        self.planned = False                  # a trip is crossing a door it planned
+        self.loop: list[tuple[int, int]] | None = None    # the farm's ready patrol loop
+        self.due = ""                         # inside: why we must leave now
+        self.due_at = 0.0
+        self.entered_at = 0.0
+        self.entry_until = 0.0                # put on and attacked: checked again without the full power
+        self.hold_at: float | None = None     # waiting for the quiet since
+        self.block_until = -math.inf          # the beast wouldn't go on, or the door didn't open
+        self.block_for = 0.0
+        self.distrust_until = -math.inf
+        self.failed_beast = False             # the distrust is over a beast: none goes on meanwhile
+        self.failed_name = ""                 # ... the beast that didn't protect us there
+        self.power: float | None = None       # fusion power, as last read
+        self.power_at = -math.inf
+        self.power_read_at = -math.inf
+        self.read_at = -math.inf              # inside: when to read again
+        self.read_done = -math.inf
+        self.talent = False                   # the talent as last read (poisonmap.immune)
+        self.talent_at = -math.inf            # the last reading that showed it on
+        self.talent_read_at = -math.inf
+        self.alarm = -math.inf                # when a big hit nobody cast was last seen
+        self.costs: dict[int, tuple[float, float]] = {}    # door map -> (walk in, line there) in power
+        self.fields: dict[object, tuple[object, Any]] = {}    # (model, steps from the cells) by key
+        self.leader_inside_at = -math.inf     # following: when the player was last known in there
+        self.said_waiting_at = -math.inf
+        self.told_stopped = False
+
+    def holds(self) -> bool:
+        """The beast on is not to be swapped nor taken off: we farm it, walk out, or go in with it."""
+        return self.entering or self.state == LEAVING or (self.state == IN and self.how == "beast")
+
+    def blocks(self) -> bool:
+        """No beast that costs fusion power goes on: its power is being refilled, or kept, for the way in."""
+        if self.waiting:
+            return True
+        return self.farm is not None and (self.state in (WANT, RECHARGE)
+                                          or (self.state == DISTRUST and self.failed_beast))
+
+    def end_visit(self) -> None:
+        """Nothing under way any more (a death, a farm over): a distrust keeps its time."""
+        self.state = DISTRUST if self.state == DISTRUST else OUT
+        self.due, self.entry_until, self.hold_at, self.alarm = "", 0.0, None, -math.inf
+        self.mounted = self.entering = self.waiting = self.take_off = False
 
 
 class ZoneState:
@@ -119,16 +180,22 @@ class ZoneState:
         self.said: set[object] = set()            # said aloud once a run
         self.said_waiting_at = -math.inf
         self.told_chests: set[int] = set()
+        self.poison = PoisonVisit()               # a map poisoned all over (engine/poisonmap)
 
     def holds_beast(self) -> bool:
         """The fusion beast is not to be swapped or taken off now: we farm a zone it protects us
         from, walk out of one, are about to go into one with it, or the character is the player's."""
         return (self.leaving is not None or self.handed_over or self.mounting or self.state == LEAVING
-                or (self.state == IN and self.how == "beast"))
+                or (self.state == IN and self.how == "beast") or self.poison.holds())
 
     def blocks_beast(self) -> bool:
         """No beast that costs fusion power goes on: its power is being refilled, or kept, for a zone."""
-        return self.state in (WANT, RECHARGE) or (self.state == DISTRUST and self.failed_beast)
+        return (self.state in (WANT, RECHARGE) or (self.state == DISTRUST and self.failed_beast)
+                or self.poison.blocks())
+
+    def keeps_beast_on(self, bot: Bot) -> bool:
+        """On a map poisoned all over without its talent: the beast on is never swapped nor taken off."""
+        return _poison().exposed(bot)
 
     def end_visit(self, keep_distrust: bool = True) -> None:
         """Nothing under way any more (a death, a farm over): a distrust keeps its time."""
@@ -141,6 +208,7 @@ class ZoneState:
         self.hp, self.top, self.drops, self.alarm = None, None, [], -math.inf
         self.gave_up_until, self.told_stopped = -math.inf, False
         self.end_visit()
+        self.poison.end_visit()
 
 
 def _state(bot: object) -> ZoneState | None:
@@ -156,6 +224,11 @@ def state_of(bot: object) -> ZoneState | None:
 def _cycle():
     from . import zonefarm      # (the farming inside zones, which imports this module)
     return zonefarm
+
+
+def _poison():
+    from . import poisonmap     # (the maps poisoned all over, which imports this module)
+    return poisonmap
 
 
 def leaving(bot: object) -> bool:
@@ -337,9 +410,14 @@ def must_leave(bot: Bot, snap: dict[str, Any]) -> bool:
 
 
 def stuck(bot: Bot, snap: dict[str, Any]) -> bool:
-    """We stand in a zone a way out failed from: the player's, or tried again in a moment."""
+    """We stand in a zone a way out failed from (or on a map poisoned all over, left to the player):
+    the player's, or tried again in a moment."""
     st = _state(bot)
-    if st is None or st.leaving or not _standing_in(bot, st, snap):
+    if st is None or st.leaving:
+        return False
+    if st.handed_over and _poison().exposed(bot):
+        return True
+    if not _standing_in(bot, st, snap):
         return False
     return st.handed_over or bot.clock.time() < st.gave_up_until
 
@@ -600,9 +678,13 @@ def around_farm(bot: Bot, farm_map: int | None = None,
 
 
 def stopped(bot: Bot) -> None:
-    """The player pressed Stop. In a zone nothing moves: say so once, the character is theirs."""
+    """The player pressed Stop. In a zone (or on a map poisoned all over) nothing moves: say so once,
+    the character is theirs."""
     st = _state(bot)
-    if st is None or st.told_stopped or not bot.stop_event.is_set():
+    if st is None or not bot.stop_event.is_set():
+        return
+    _poison().stopped(bot)
+    if st.told_stopped:
         return
     try:
         where = bot._where()      # pyright: ignore[reportPrivateUsage]  (one read, no waiting)
@@ -683,7 +765,9 @@ def watch_hp(bot: Bot, me: dict[str, Any]) -> None:
         return
     mid: int | None = getattr(bot, "_snap_map_id", None)
     hp, top = me.get("hp"), me.get("maxhp") or 0
-    if not mid or not dangerzones.for_map(mid) or hp is None or top <= 0:
+    v = st.poison                              # (a map poisoned all over, farmed on a fusion beast)
+    wet = v.state == IN and v.how == "beast" and mid == v.farm and v.farm is not None
+    if not mid or not (wet or dangerzones.for_map(mid)) or hp is None or top <= 0:
         st.hp = st.top = None
         return
     before, st.hp = st.hp, float(hp)
@@ -694,9 +778,13 @@ def watch_hp(bot: Bot, me: dict[str, Any]) -> None:
         return
     now = bot.clock.time()
     st.drops = [d for d in st.drops if now - d[0] <= SURPRISE_WITHIN] + [(now, (before - hp) / top)]
-    limit = PROTECTION_FAIL if st.state == IN else SURPRISE
+    limit = PROTECTION_FAIL if st.state == IN or wet else SURPRISE
     if sum(share for _when, share in st.drops) >= limit and not bot.attackers():
-        st.alarm, st.drops = now, []
+        st.drops = []
+        if wet:
+            v.alarm = now
+        else:
+            st.alarm = now
 
 
 def reset(bot: Bot) -> None:

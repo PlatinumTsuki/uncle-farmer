@@ -166,6 +166,9 @@ def after_run(state: State, stopped: bool, ended_by_itself: bool, game_lost: boo
         return "stop"
     if end_kind == "day_over":
         return "over"
+    if end_kind == "refused":                    # nothing of it could be farmed: both tries at once
+        state.failed[row.profile] = TRIES
+        return "next"
     if end_kind == "done":                       # its drop time or level rule: nothing more today
         mark(row.profile, 0.0)
         return "next"

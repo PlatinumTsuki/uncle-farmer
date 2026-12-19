@@ -25,7 +25,7 @@ from typing import TYPE_CHECKING, Any
 
 from .. import gamekeys, numerals, settings
 from ..i18n import _
-from . import hazards, restarts
+from . import hazards, poisonmap, restarts
 from .botparts.base import Stopped
 
 if TYPE_CHECKING:
@@ -191,6 +191,7 @@ def wait_out(bot: Bot, minutes: int, asked_by: str, tell: Tell) -> None:
         return
     if hazards.farming_inside(bot):
         hazards.require_out(bot)    # logged out inside a zone, it would come back in it, maybe unprotected
+    poisonmap.require_out(bot)      # ... and never on a map poisoned all over
     count: Callable[[bool], None] | None = getattr(bot, "_count_pause", None)
     if count is not None:
         count(True)                 # read the bag and sheet while the character is still in

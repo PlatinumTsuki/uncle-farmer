@@ -7944,6 +7944,9 @@ msgstr ""
 msgid "died and came back outside {map}"
 msgstr "öldüm ve {map} dışında geri geldim"
 
+msgid "died in {map}: coming back in the city, the whole map is poisoned"
+msgstr ""
+
 msgid "died in {zone}: not coming back on the spot"
 msgstr ""
 
@@ -8198,6 +8201,9 @@ msgid ""
 msgstr ""
 
 msgid "fusion power can't be read - staying out of the zones"
+msgstr ""
+
+msgid "fusion power can't be read - staying out of {zone}"
 msgstr ""
 
 msgid "fusion power can't be read: leaving {zone}"
@@ -8471,6 +8477,9 @@ msgid ""
 "in {map}: not leaving the dungeon by ourselves (the day's visit would be lost) - farming it until the game moves us out, then on to {dest}"
 msgstr ""
 
+msgid "in {map}: the fusion beast comes off in about {n} minutes"
+msgstr ""
+
 msgid "in {room}; practice time left: {m} minutes"
 msgstr "{room} içinde; kalan alıştırma süresi: {m} dakika"
 
@@ -8501,6 +8510,9 @@ msgid "its Autopilot day"
 msgstr ""
 
 msgid "its game is busy with {what}"
+msgstr ""
+
+msgid "its ground poisons everywhere - only with Poison Immunity"
 msgstr ""
 
 msgid "its items aren't the verified ones (the game may have changed it)"
@@ -8577,6 +8589,9 @@ msgstr "buradaki tüm {name} canavarlarına dokunulmuyor - saldırılamıyor"
 
 msgid "leaving out the {npc} on {map} and planning again"
 msgstr "{map} üzerindeki {npc} dışarıda bırakılıp yeniden planlanıyor"
+
+msgid "leaving {map} before getting off the fusion beast"
+msgstr ""
 
 msgid "leaving {map} first, to find the nearest from outside"
 msgstr "en yakını dışarıdan bulmak için önce {map} haritasından çıkılıyor"
@@ -9207,6 +9222,9 @@ msgstr "{item} almak için yeterli arnebia yok: tanesi {price}, çantada {money}
 msgid "not enough contribution for a Contribution Chest: {have} of {cost}"
 msgstr ""
 
+msgid "not enough fusion power ({n}) to cross {map} - waiting at the entrance"
+msgstr ""
+
 msgid "not enough gold coins for {cost}"
 msgstr "{cost} için yeterli altın sikke yok"
 
@@ -9252,6 +9270,10 @@ msgid ""
 msgstr ""
 "bu arada {map} farmlanmıyor: canavarlarını değerlendirmek için farm haritasında henüz dövüş yok"
 
+msgid ""
+"not farming {map}: its ground poisons everywhere and nothing protects us there - activate Poison Immunity, or choose a Fierce beast under Fight as fusion beast"
+msgstr ""
+
 msgid "not farming {map}: the interrupted run had already done it"
 msgstr ""
 
@@ -9260,6 +9282,9 @@ msgstr "{map} farmlanmıyor: {cond} zaten doğru"
 
 msgid "not fed: {why}"
 msgstr "beslenmedi: {why}"
+
+msgid "not going into {zone}: nothing protects us there"
+msgstr ""
 
 msgid "not in sight"
 msgstr ""
@@ -9548,6 +9573,12 @@ msgstr ""
 
 msgid "paused"
 msgstr "duraklatıldı"
+
+msgid "paused in {map} with nothing protecting us - get out now"
+msgstr ""
+
+msgid "paused in {map}: the fusion beast comes off in about {n} minutes"
+msgstr ""
 
 msgid "payer"
 msgstr ""
@@ -10038,6 +10069,16 @@ msgid "stopped by you"
 msgstr "sen durdurdun"
 
 msgid "stopped by you during the wait: the character stays logged out"
+msgstr ""
+
+msgid "stopped in {map} with nothing protecting us - get out now"
+msgstr ""
+
+msgid "stopped in {map}: leave the poison yourself"
+msgstr ""
+
+msgid ""
+"stopped in {map}: the fusion beast comes off in about {n} minutes - leave the poison yourself"
 msgstr ""
 
 msgid "stopped inside {zone}: leave it yourself"
@@ -10640,6 +10681,9 @@ msgstr "bağış gerçekleşmedi: {why}"
 
 msgid "the drop time is nearly used up ({m} min left) - not starting to farm"
 msgstr "ganimet süresi neredeyse bitti ({m} dk kaldı) - farma başlanmıyor"
+
+msgid "the end place is in {map}: staying out of it"
+msgstr ""
 
 msgid ""
 "the fee or the materials went but no new piece showed - stopping; look in the bag"

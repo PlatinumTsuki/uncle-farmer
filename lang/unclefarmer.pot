@@ -7729,6 +7729,9 @@ msgstr ""
 msgid "died and came back outside {map}"
 msgstr ""
 
+msgid "died in {map}: coming back in the city, the whole map is poisoned"
+msgstr ""
+
 msgid "died in {zone}: not coming back on the spot"
 msgstr ""
 
@@ -7974,6 +7977,9 @@ msgid ""
 msgstr ""
 
 msgid "fusion power can't be read - staying out of the zones"
+msgstr ""
+
+msgid "fusion power can't be read - staying out of {zone}"
 msgstr ""
 
 msgid "fusion power can't be read: leaving {zone}"
@@ -8242,6 +8248,9 @@ msgid ""
 "in {map}: not leaving the dungeon by ourselves (the day's visit would be lost) - farming it until the game moves us out, then on to {dest}"
 msgstr ""
 
+msgid "in {map}: the fusion beast comes off in about {n} minutes"
+msgstr ""
+
 msgid "in {room}; practice time left: {m} minutes"
 msgstr ""
 
@@ -8271,6 +8280,9 @@ msgid "its Autopilot day"
 msgstr ""
 
 msgid "its game is busy with {what}"
+msgstr ""
+
+msgid "its ground poisons everywhere - only with Poison Immunity"
 msgstr ""
 
 msgid "its items aren't the verified ones (the game may have changed it)"
@@ -8341,6 +8353,9 @@ msgid "leaving every {name} here alone - it can't be attacked"
 msgstr ""
 
 msgid "leaving out the {npc} on {map} and planning again"
+msgstr ""
+
+msgid "leaving {map} before getting off the fusion beast"
 msgstr ""
 
 msgid "leaving {map} first, to find the nearest from outside"
@@ -8957,6 +8972,9 @@ msgstr ""
 msgid "not enough contribution for a Contribution Chest: {have} of {cost}"
 msgstr ""
 
+msgid "not enough fusion power ({n}) to cross {map} - waiting at the entrance"
+msgstr ""
+
 msgid "not enough gold coins for {cost}"
 msgstr ""
 
@@ -8999,6 +9017,10 @@ msgid ""
 "not farming {map} meanwhile: nothing fought on the farm yet to judge its monsters by"
 msgstr ""
 
+msgid ""
+"not farming {map}: its ground poisons everywhere and nothing protects us there - activate Poison Immunity, or choose a Fierce beast under Fight as fusion beast"
+msgstr ""
+
 msgid "not farming {map}: the interrupted run had already done it"
 msgstr ""
 
@@ -9006,6 +9028,9 @@ msgid "not farming {map}: {cond} is already true"
 msgstr ""
 
 msgid "not fed: {why}"
+msgstr ""
+
+msgid "not going into {zone}: nothing protects us there"
 msgstr ""
 
 msgid "not in sight"
@@ -9288,6 +9313,12 @@ msgid ""
 msgstr ""
 
 msgid "paused"
+msgstr ""
+
+msgid "paused in {map} with nothing protecting us - get out now"
+msgstr ""
+
+msgid "paused in {map}: the fusion beast comes off in about {n} minutes"
 msgstr ""
 
 msgid "payer"
@@ -9766,6 +9797,16 @@ msgid "stopped by you"
 msgstr ""
 
 msgid "stopped by you during the wait: the character stays logged out"
+msgstr ""
+
+msgid "stopped in {map} with nothing protecting us - get out now"
+msgstr ""
+
+msgid "stopped in {map}: leave the poison yourself"
+msgstr ""
+
+msgid ""
+"stopped in {map}: the fusion beast comes off in about {n} minutes - leave the poison yourself"
 msgstr ""
 
 msgid "stopped inside {zone}: leave it yourself"
@@ -10351,6 +10392,9 @@ msgid "the donation didn't go through: {why}"
 msgstr ""
 
 msgid "the drop time is nearly used up ({m} min left) - not starting to farm"
+msgstr ""
+
+msgid "the end place is in {map}: staying out of it"
 msgstr ""
 
 msgid ""

@@ -16,8 +16,8 @@ from ... import atlas, dangerzones, travel
 from ...atlaslib import MapModel
 from ...settings import PK_MODES, TARGET_MODES
 from ...i18n import _
-from .. import (beasts, bosses, chesthunt, chests, corpses, dungeonhold, gearthrow, hazards, keyslots, pets, refusals,
-               restarts, teamhunt, teamlead, watchdog, xpcard, zonefarm)
+from .. import (beasts, bosses, chesthunt, chests, corpses, dungeonhold, gearthrow, hazards, keyslots, pets, poisonmap,
+               refusals, restarts, teamhunt, teamlead, watchdog, xpcard, zonefarm)
 from .base import (MOVE_SHOT_REACH, GameLost, LosingFight, Respawned, Stopped, WrongCharacter)
 from .parts import as_bot, EndPlace, Parts
 
@@ -178,6 +178,8 @@ class FarmingMixin(Parts):
         map_id = int(map_id)
         if not instance and self.map_id() == map_id and dungeonhold.kept(map_id) == "dungeon":
             instance = True       # standing in a dungeon: no trip out for the bag, supplies or drop time
+        # a map poisoned all over: protected, or refused (FarmRefused) before anything moves
+        poisonmap.start(as_bot(self), map_id, instance)
         if not self.restocked_once and not instance and not restarts.put_off(as_bot(self), fresh=True):
             # Before setting out: only what is down to its min (a full top-up of everything under
             # its stock made a trip to town for 199 potions of 200). (Not with the server restarting
@@ -199,7 +201,9 @@ class FarmingMixin(Parts):
             if not instance:
                 self.on_farm_run = True       # travel checks the restock rules on the way (restock_on_the_way)
                 self.travel(map_id)
-            self.farmed = True        # only a run that got to its map closes the game or the PC when it ends
+            # only a run that got to its map closes the game or the PC when it ends (waiting at a
+            # poisoned map's door, not yet)
+            self.farmed = self.farmed or not poisonmap.waiting_to_go_in(as_bot(self))
             area = list(area) if area else atlas.monster_area(map_id)
             avoid = self._farm_avoid(map_id, avoid_elites, avoid_bosses)
             loop = atlas.patrol_loop(map_id, patrol) if patrol in ("full", "quick", "short") else None
@@ -242,8 +246,9 @@ class FarmingMixin(Parts):
 
             def sighted(_me: dict[str, Any]) -> bool:
                 snap = self.snap()
-                return (hazards.must_leave(as_bot(self), snap) or teamhunt.interrupt_patrol(as_bot(self), snap)
-                        or self._boss_stops_walk(snap) or bool(self.targets(snap, area, only, skip, avoid, limit=chase))
+                return (hazards.must_leave(as_bot(self), snap) or poisonmap.due_now(as_bot(self))
+                        or teamhunt.interrupt_patrol(as_bot(self), snap) or self._boss_stops_walk(snap)
+                        or bool(self.targets(snap, area, only, skip, avoid, limit=chase))
                         or self._chest_stops_walk(snap, map_id))
 
             last_supply_check = self.clock.time()
@@ -256,9 +261,12 @@ class FarmingMixin(Parts):
             self.on_farm_run, self.farm_filter, self.spot_no_go = held_run, held_filter, held_no_go
             self.farming_on, self.in_instance, self.pack_min = held_on, held_inside, held_pack
             self.timing = held_timing      # (a timing it started counts no phase outside a farm)
+            poisonmap.end(as_bot(self))
             raise
         try:
-            with hazards.around_farm(as_bot(self), None if instance else map_id, drawn):
+            farmed_map = None if instance else map_id
+            with hazards.around_farm(as_bot(self), farmed_map, drawn), \
+                    poisonmap.around_farm(as_bot(self), farmed_map, loop):
                 self._farm_loop(map_id, area, only, skip, avoid, loop, chase, done, sighted, last_supply_check)
         finally:
             self._farm_ends(tally)
@@ -308,12 +316,14 @@ class FarmingMixin(Parts):
                 self.day_gate()
                 self.timing_report()
                 last_supply_check = self._restock_check(map_id, last_supply_check)
-                if self.map_id() != map_id and self._off_map(map_id):
+                # a step at a poisoned map's door, or out of it (engine/poisonmap)
+                at_door = poisonmap.farm_round(as_bot(self), map_id)
+                if not at_door and self.map_id() != map_id and self._off_map(map_id):
                     break
                 snap = self.snap()
                 self.count_kills(snap)     # what died of our hits since (area skills, damage over time)
                 self.look_after(snap["self"])
-                if hazards.guard(as_bot(self), snap) or zonefarm.tick(as_bot(self), snap):
+                if at_door or hazards.guard(as_bot(self), snap) or zonefarm.tick(as_bot(self), snap):
                     continue          # out of a danger zone, or a step of a visit: the world is read again
                 pets.keep_out(as_bot(self))
                 pets.look_after(as_bot(self), snap)
@@ -474,6 +484,7 @@ class FarmingMixin(Parts):
         snap = self.snap()
         self.count_kills(snap)
         self.look_after(snap["self"])
+        poisonmap.away_round(as_bot(self))       # (off a poisoned map farmed: the visit there is over)
         if hazards.guard(as_bot(self), snap) or zonefarm.tick(as_bot(self), snap):
             return
         pets.keep_out(as_bot(self))
@@ -985,8 +996,8 @@ class FarmingMixin(Parts):
             for mid in todo:
                 for e in atlas.maps().get(int(mid), {}).get("exits", []):
                     d = e.get("dest")
-                    if d is None or d in dist:
-                        continue
+                    if d is None or d in dist or poisonmap.stays_out(as_bot(self), d):
+                        continue          # (never through a poisoned map to get there)
                     dist[d] = dist[mid] + 1
                     if not atlas.zones(d):
                         goal = d
@@ -1017,6 +1028,8 @@ class FarmingMixin(Parts):
         last map but one, and the run ended in the cave nearby instead of where it started.)"""
         from .. import gathering      # here: gathering imports the Bot, which this is part of
         hazards.require_out(as_bot(self))       # (never the end inside a danger zone: out of it first)
+        if self._out_of_the_poison_for_the_end():
+            return self._finish_off()
         held = bool(getattr(self, "daily_done", False))
         self.daily_done = True
         try:
@@ -1034,6 +1047,18 @@ class FarmingMixin(Parts):
             stop_at = float(getattr(self, "daily_stop_at", 0.0) or 0.0)
             if not held and not (stop_at and self.clock.time() >= stop_at):
                 self.daily_done = False     # not due yet: it still ends what comes after
+
+    def _out_of_the_poison_for_the_end(self) -> bool:
+        """A run's end on a map poisoned all over walks out of it first (engine/poisonmap). True when
+        there is nowhere more to go: its hearthstone end was reached that way, or its end place is in
+        there too (it then ends outside, said)."""
+        how: EndPlace = getattr(self, "end_place", None) or ("start",)
+        if poisonmap.out_for_the_end(as_bot(self), how[0]) and how[0] == "hearthstone":
+            return True
+        if how[0] != "place" or len(how) != 3 or not poisonmap.stays_out(as_bot(self), how[1]):
+            return False
+        self.log(_("the end place is in {map}: staying out of it", map=atlas.name(how[1])), speak=True)
+        return True
 
     def _finish_at(self) -> None:
         how: EndPlace = self.end_place or ("start",)

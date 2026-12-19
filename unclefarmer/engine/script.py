@@ -141,7 +141,7 @@ from ..i18n import N_, _
 from . import (activities, bosses, chores, constructionscan, dungeon, follow, keyboard, market, menus, restarts, resume,
                survey, transfer, teamlead, town, xpcard)
 from .bot import Bot, Respawned, Stopped
-from .botparts.base import GameLost, WrongCharacter
+from .botparts.base import FarmRefused, GameLost, WrongCharacter
 from collections.abc import Callable, Mapping
 
 def _at(rest: str, n: int):
@@ -1272,6 +1272,10 @@ PREPARE = {
 # ---------------------------------------------------------------- running
 class Runner:
     own_lists = False             # `triggers off`: the script does its own Before/After farming steps
+    main_run = False              # the run's own script (not a trigger list's step)
+    farmed_any = False            # a farm ran (or had run before the run was cut off)
+    refusal = ""                  # why the last farm refused wasn't farmed (FarmRefused)
+    refused_lines: frozenset[int] = frozenset()     # farm lines refused since a farm last ran
 
     def __init__(self, bot: Bot, text: str):
         self.bot = bot
@@ -1439,6 +1443,8 @@ class Runner:
     def run(self) -> None:
         try:
             self.block(self.main)
+            if self.main_run and self.refusal and not self.farmed_any:
+                raise self._refused_stop(self.refusal)     # nothing at all could be farmed
             self.bot.log(_("script finished"))
         except _End as e:
             self.bot.log(str(e) or _("script stopped itself"))
@@ -1877,6 +1883,7 @@ class Runner:
         minutes, kills = float(o.get("minutes", 0) or 0), int(o.get("kills", 0) or 0)
         if (minutes and done_minutes >= minutes) or (kills and done_kills >= kills):
             b.log(_("not farming {map}: the interrupted run had already done it", map=atlas.label(mid)))
+            self._farm_ran()
             return
         if until is not None and self.value(until, node.line):
             # Already done: no trip to it. A plan's spot whose share of the drop time is used up
@@ -1894,12 +1901,42 @@ class Runner:
                     map=atlas.label(mid), minutes=int(done_minutes), kills=done_kills))
         frame = self.trail[-1]
         frame.update(_farm_at=clock_for(b).time(), _farm_kills=b.kills, _farm_m0=done_minutes, _farm_k0=done_kills)
-        b.farm(mid, area=o.get("area"), minutes=minutes - done_minutes if minutes else 0,
-               kills=kills - done_kills if kills else 0,
-               only=o.get("only", ""), skip=o.get("skip", ""), patrol=o.get("patrol", "random"),
-               avoid_elites=o.get("elites") == "avoid",
-               until=(lambda: bool(self.value(until, node.line))) if until is not None else None,
-               nogo=o.get("nogo") or (), points=o.get("points") or ())
+        try:
+            b.farm(mid, area=o.get("area"), minutes=minutes - done_minutes if minutes else 0,
+                   kills=kills - done_kills if kills else 0,
+                   only=o.get("only", ""), skip=o.get("skip", ""), patrol=o.get("patrol", "random"),
+                   avoid_elites=o.get("elites") == "avoid",
+                   until=(lambda: bool(self.value(until, node.line))) if until is not None else None,
+                   nogo=o.get("nogo") or (), points=o.get("points") or ())
+        except FarmRefused as e:
+            if not e.started:                  # not farmed at all: the script goes on
+                self._farm_refused(node.line, str(e))
+                return
+            b.log(str(e))
+        self._farm_ran()
+
+    def _farm_ran(self) -> None:
+        self.farmed_any, self.refused_lines = True, frozenset()
+
+    def _farm_refused(self, line: int, why: str) -> None:
+        """A farm refused (a map poisoned all over, nothing protecting us). Refused again with
+        nothing farmed in between: a repeat would go round for ever, the run ends."""
+        if line in self.refused_lines:
+            raise self._refused_stop(why)
+        self.refused_lines = self.refused_lines | {line}
+        self.refusal = why
+
+    def _refused_stop(self, why: str) -> Stopped:
+        """The end of a run that has nothing left to farm: as planned when something was farmed, else
+        where it stands, a character chain counting the row as failed."""
+        if self.farmed_any:
+            done = Stopped(_("every farm of the script is already done - stopping"))
+            done.plan_rule = True
+            return done
+        stop = Stopped(why)
+        stop.stay = True
+        stop.chain_end = "refused"
+        return stop
 
 
 def best_map(b: Bot) -> int:

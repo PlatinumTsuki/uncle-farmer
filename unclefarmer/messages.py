@@ -32,7 +32,7 @@ from typing import TYPE_CHECKING, Any, Protocol, TypeVar, TypeVarTuple
 
 from . import applog, jsonio, nearby, paths, settings, stats, trust
 from .clock import CLOCK, Clock
-from .engine import follow, logout, team
+from .engine import follow, logout, poisonmap, team
 from .engine.bot import Bot, Stopped
 from .engine.botparts.parts import Where
 from .errors import carry_on
@@ -606,7 +606,13 @@ class Messenger(threading.Thread):
         if not run or not run.bot:
             return _("The bot isn't running.")
         run.bot.paused.set()
-        return _("Paused. Send resume to go on.")
+        return _("Paused. Send resume to go on.") + self._fusion_note()
+
+    def _fusion_note(self) -> str:
+        """On a map poisoned all over: how long the fusion beast lasts, after a pause, stop or come."""
+        run = self.host.run_for(self.pid)
+        note = poisonmap.pm_note(getattr(run, "bot", None)) if run else ""
+        return " " + note if note else ""
 
     def cmd_resume(self, to: int, name: str, rest: str) -> str | None:
         run = self.host.run_for(self.pid)
@@ -637,8 +643,9 @@ class Messenger(threading.Thread):
                 self.host.call(self.host.stop_bot, self.pid)     # between its two halves: the transfer itself
                 return _("Stopping the arnebia transfer.")
             return _("The bot isn't running.")
+        note = self._fusion_note()
         self.host.call(self.host.stop_bot, self.pid)
-        return _("Stopping.")
+        return _("Stopping.") + note
 
     def cmd_start(self, to: int, name: str, rest: str) -> str | None:
         if self.host.run_for(self.pid):
@@ -737,7 +744,8 @@ class Messenger(threading.Thread):
             # the following they had asked for)
             return self.chore(closer, _("Coming."), to, name)
         if run:
-            return self.chore(job, _("Coming."), to, name)    # the running bot goes, then stops there
+            answer = _("Coming.") + self._fusion_note()
+            return self.chore(job, answer, to, name)    # the running bot goes, then stops there
         # idle: a run of its own, so it can be stopped like any other and this thread stays free
         text = 'come "%s"' % name + (" %d" % mid if mid else "") + (" at %d,%d" % cell if cell and mid else "")
         busy = self.host.call(self.host.errand_for, self.pid, text, _("going to {name}", name=name), tell)

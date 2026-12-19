@@ -228,6 +228,7 @@ class Parts:
     team_at_end: bool
     walk_left: float | None     # steps still to walk on this map, on a trip (beasts.RIDE_MIN)
     walk_target: tuple[int, tuple[int, int]] | None
+    walk_leaves: bool           # the walk under way heads out of the map (walk_to's map_change)
     skillbook: "SkillBook | None"
     mob_names: dict[int, str]
     counted: dict[int, float]

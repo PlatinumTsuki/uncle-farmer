@@ -143,6 +143,7 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         self.check_only = False           # nothing but "Check only" lines: ends where it read, keeps a dungeon
         self.walk_left = None             # steps still to walk on this map, on a trip (None: not known)
         self.walk_target = None           # (map, cell) of the walk under way, for walk_left
+        self.walk_leaves = False          # ... it heads out of the map
         self.player_here = False          # this run is the walking assistant's: the player is at the keyboard
         self.walk_only = False            # the walking assistant (go): Swift beast all the way, no fights
         # Travel and supplies: what a trip and a restock know, created here in one place (master plan,

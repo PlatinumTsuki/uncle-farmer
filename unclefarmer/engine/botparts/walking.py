@@ -14,7 +14,7 @@ from typing import Any
 from ... import atlas, jsonio
 from ...atlaslib import MapModel
 from ...i18n import _
-from .. import beasts, combat, fieldnotes, followopts, hazards
+from .. import beasts, combat, fieldnotes, followopts, hazards, poisonmap
 from ...nearby import OWNER
 from .base import (DIRECTIONS, NPC_HP, STOPPING, GameLost, NoWay, Respawned, Stopped, WrongCharacter, note_failure,
                    snap_map)
@@ -113,10 +113,13 @@ class WalkingMixin(Parts):
 
     def _walk_broken(self, me: dict[str, Any], moves: int) -> str | None:
         """Why a walk round breaks the walk off: "moved" (the player moved us while paused since
-        the walk began, or we were pulled into a danger zone: plan again from here), "attacked"
+        the walk began, or we were pulled into a danger zone: plan again from here), "near" (we
+        must leave the poisoned map we farm: the caller does, engine/poisonmap), "attacked"
         (_broken_off), or None."""
         if getattr(self, "pause_moves", 0) != moves or hazards.pulled_in(as_bot(self), me):
             return "moved"      # (planned again from here; walk_to leaves a danger zone first)
+        if poisonmap.walk_due(as_bot(self)):
+            return "near"
         return "attacked" if self._broken_off(me) else None
 
     def _broken_off(self, me: dict[str, Any]) -> bool:
@@ -354,6 +357,7 @@ class WalkingMixin(Parts):
         m = self.ground(mid)
         cell = self._walk_goal(m, mid, cell, map_change)
         self.walk_target = (mid, cell)
+        self.walk_leaves = map_change      # (a walk out of the map isn't broken off to leave it)
         attempt = 0
         attacks = 0           # hits that broke this walk off (see ATTACK_LIMIT)
         # Both direction keys at once, across open ground on the slant (walk_diag) - unless the
@@ -836,7 +840,7 @@ class WalkingMixin(Parts):
                         me, cell, self.stuck_in_a_row, bool(self.in_fight))
         if not self.in_fight:
             self.fight_back()
-            if self.walk_only:
+            if self.walk_only or poisonmap.clearing(self):     # (out of a poisoned map: only what blocks us)
                 self.clear_way(cell)
         if self.stuck_in_a_row >= self.p["stuck_limit"]:
             if getattr(self, "_unsticking", False) or self.in_fight or hazards.leaving(self):
@@ -946,7 +950,7 @@ class WalkingMixin(Parts):
         here = (int(me["x"]), int(me["y"]))
         best = None
         for e in atlas.maps().get(m.id, {}).get("exits", []):
-            if e.get("dest") is None or not e.get("stand"):
+            if e.get("dest") is None or not e.get("stand") or poisonmap.barred_exit(as_bot(self), m.id, e["dest"]):
                 continue
             path = m.route(here, tuple(e["stand"]))
             if path and (best is None or len(path) < best[0]):

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**Polson Wetland: farmed only with a protection**
+
+- Polson Wetland's ground poisons everywhere (bursts of 45 % of the maximum HP). A farm of it now goes in only with the Poison Immunity talent, or with the "Fight as fusion beast" choice as a usable Fierce beast; without either it is refused, said once, and the plan goes on. If nothing else could be farmed the run stops where it is, and a character chain leaves that character unticked for the day.
+- With the beast it works by visits, as the danger zones: the trip stops at the door (Fertile Wilds, the sailing port or the water cave), waits there for the fusion power and a quiet moment, puts the beast on, fills HP and goes in. It walks out to the nearest door to Fertile Wilds or the sailing port (never into the water cave) at the leave line (higher when the door is far), at the end of the farm, before a `wait` and at the end of the run. The beast is never swapped nor taken off while on the map.
+- With nothing protecting you (beast gone, talent turned off, an unexplained big hit) it uses the hearthstone first, else walks out; a death there comes back in the city. A crossing or a **Walk to** with too little fusion power waits at the door.
+- Following and `come` never go into Polson Wetland without the talent: they wait at its door. Stop, Pause and a player's messages say how many minutes the beast still lasts.
+
 **Danger zones: farming inside them, only when protected (off by default)**
 
 - A character can farm inside the three danger zones when its settings turn it on (`hazard_farm`, off; the settings window has no boxes for it yet) and it is protected: the Poison Immunity talent in the Poison Swamp, or the "Fight as fusion beast" choice as a usable Fierce beast in all three (never a Swift, never a beast the bot doesn't know). Without protection it stays out as before, and says why once.

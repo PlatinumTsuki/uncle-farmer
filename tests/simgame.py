@@ -13,7 +13,9 @@ the scan, the setup, the script, the fights, the end. Behind the protocol is a s
   - HP and MP, potions on hotkeys, the character sheet (`ask sheet`) with contribution, experience,
     bag load, drop time and fusion power;
   - on a map with a danger zone, once a test asks for it (danger()): 45 % pulses on a character in
-    the zone that nothing protects, fusion beasts on the bag's beast panel, and their fusion power.
+    the zone that nothing protects, fusion beasts on the bag's beast panel, and their fusion power;
+  - once a test asks for them: doors to the next map (use_doors), a map poisoned all over (poison),
+    the hearthstone and the city a death goes back to.
 
 Time is the run's own clock (SimClock): waiting moves it on at once, so a night's farming runs in
 minutes. Every request also moves it on a little, as a real round trip does, so a loop that only
@@ -189,6 +191,12 @@ class World:
         self.next_pulse = 0.0
         self.home: tuple[float, float] | None = None
         self.bare_since: float | None = None     # in the zone with nothing protecting us since
+        self.poisoned: set[int] = set()          # maps whose whole ground pulses (poison())
+        self.doors = False                       # walking onto an exit goes to the next map (use_doors)
+        self.loading = False                     # just arrived: walking waits for the keys to be let go
+        self.city: tuple[int, float, float] | None = None   # the hearthstone, and a death's "city"
+        self.crowds: dict[int, int] = {}         # monsters kept on a map reached through a door...
+        self.spawn_in: dict[int, tuple[float, float, float, float]] = {}    # ... and where
         for _i in range(monsters):
             self._spawn()
 
@@ -215,22 +223,68 @@ class World:
         swamp: Poison Immunity too). A respawn comes back where we stand now."""
         self.zone = dangerzones.for_map(self.map_id)[0]
         self.model = atlas.open_model(self.map_id, frozenset({self.zone.kind}))
-        self.pulse_every, self.next_pulse = pulse, self.clock.time() + pulse
         self.home = (self.x, self.y)
+        self._pulsing(pulse)
+
+    def _pulsing(self, pulse: float) -> None:
+        self.pulse_every, self.next_pulse = pulse, self.clock.time() + pulse
         self.truth.update(zone_hits=0, bare_longest=0, beast_ran_out=0, beasts_on=0)
         self.truth["fusion_low"] = int(self.fusion)
+
+    # ------------------------------------------------------------------ doors, a poisoned map
+    def poison(self, mid: int, pulse: float = 18.0) -> None:
+        """A map whose whole ground pulses like a danger zone (Polson Wetland): any fusion beast
+        protects, or Poison Immunity."""
+        self.poisoned.add(mid)
+        self._pulsing(pulse)
+
+    def use_doors(self, city: tuple[int, float, float] | None = None) -> None:
+        """Walking onto a map's exit goes to the next map (atlas arrivals), as in the game; city:
+        where the hearthstone and a death's city respawn take us."""
+        self.doors, self.city = True, city
+        if city is not None:
+            self.bag["Hearthstone"] = 1
+
+    def go_to(self, dest: int, cell: tuple[float, float]) -> None:
+        self.map_id, self.model = dest, atlas.model(dest)
+        self.x, self.y = float(cell[0]), float(cell[1])
+        self.monsters.clear()
+        self.target = self.follow = None
+        self.loading = True
+        self.zones = [tuple(z["rect"]) for z in atlas.zones(dest, ("monster",))] or [(1, 1, self.model.w,
+                                                                                      self.model.h)]
+        if dest in self.spawn_in:
+            self.zones = [self.spawn_in[dest]]
+        self.want_monsters = self.crowds.get(dest, 0)
+        for _i in range(self.want_monsters):
+            self._spawn()
+
+    def _through_door(self) -> None:
+        at = (tile(self.x), tile(self.y))
+        for e in atlas.maps()[self.map_id].get("exits", []):
+            x0, y0, x1, y1 = e["rect"]
+            if e.get("dest") and x0 <= at[0] <= x1 and y0 <= at[1] <= y1:
+                came = self.map_id
+                point = next(a["point"] for a in atlas.maps()[e["dest"]]["arrivals"]
+                             if came in a["sources"] and a.get("point"))
+                self.go_to(int(e["dest"]), (point[0], point[1]))
+                return
 
     def add_beast(self, name: str, beast_id: int = 501) -> None:
         """One of our fusion beasts (its kind and HP from data/beasts.json), off."""
         self.beasts.append({"id": beast_id, "name": name, "active": False, "usable_at": 0, "expires_at": 0})
 
     def in_zone(self) -> bool:
+        if self.map_id in self.poisoned:
+            return True
         closed = atlas.model(self.map_id)
         return self.zone is not None and closed.in_zone(self.x, self.y) is not None
 
     def protected(self) -> bool:
         if self.beasts_protect and any(b["active"] for b in self.beasts):
             return True
+        if self.map_id in self.poisoned:
+            return "Poison Immunity" in self.talents
         return self.zone is not None and self.zone.talent is not None and self.zone.talent in self.talents
 
     def _fusion(self, now: float) -> None:
@@ -411,6 +465,9 @@ class World:
                           and not self.chat_open else set())
         dx = sum(MOVE[k][0] for k in keys if k in MOVE)
         dy = sum(MOVE[k][1] for k in keys if k in MOVE)
+        if self.loading:
+            self.loading = bool(dx or dy)     # (the new map: nothing moves until the keys are let go)
+            return
         if dx or dy:
             self.follow = None        # walking keys take over from the follow attack
         elif self.follow is not None:
@@ -424,6 +481,8 @@ class World:
             self.x = nx
         if self.model.ok(tile(self.x), tile(ny)):
             self.y = ny
+        if self.doors:
+            self._through_door()
 
     def _pet_moves(self, dt: float) -> None:
         """The pet keeps beside us, and its amiability slowly falls (food puts it back)."""
@@ -522,11 +581,14 @@ class World:
         """A game window with one entry a row; the cursor keys move it, Enter picks, Esc closes."""
         self.dialog = {"kind": kind, "rows": [[t] for t in rows], "row": row, "col": 0}
 
-    def respawn(self) -> None:
+    def respawn(self, city: bool = False) -> None:
         self.dead = False
         self.hp, self.mp = self.maxhp, self.maxmp
-        self.x, self.y = self.home or self._start_cell()
         self.dialog = None
+        if city and self.city is not None:
+            self.go_to(self.city[0], (self.city[1], self.city[2]))
+            return
+        self.x, self.y = self.home or self._start_cell()
 
     # ------------------------------------------------------------------ what the bot does
     def press(self, key: str) -> None:
@@ -571,7 +633,7 @@ class World:
         elif key == "enter":
             picked = d["rows"][d["row"]][0]
             if d["kind"] == "respawn" and "Respawn" in picked and "select" not in picked:
-                self.respawn()
+                self.respawn(city="City" in picked)
 
     def _cast(self, slot: int, now: float) -> None:
         if slot >= len(self.skills):
@@ -659,6 +721,10 @@ class World:
 
     def use(self, item: str) -> bool:
         """One of the item used, from a hotkey or the bag (agent 40 `use <uid>`)."""
+        if item == "Hearthstone" and self.city is not None:
+            self.go_to(self.city[0], (self.city[1], self.city[2]))      # (instant, never used up)
+            self.truth["stones"] = self.truth.get("stones", 0) + 1
+            return True
         if self.bag.get(item, 0) > 0:
             self.bag[item] -= 1
             if item == PET_RED:

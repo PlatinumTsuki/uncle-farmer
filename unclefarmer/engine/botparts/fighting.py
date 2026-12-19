@@ -13,8 +13,8 @@ from typing import Any
 from ... import applog, atlas, jsonio
 from ...settings import TARGET_MODES
 from ...i18n import N_, _
-from .. import (assassin, beasts, bosses, classplay, combat, fieldnotes, followopts, hazards, pets, picking, refusals,
-                teamheal, zonefarm)
+from .. import (assassin, beasts, bosses, classplay, combat, fieldnotes, followopts, hazards, pets, picking,
+                poisonmap, refusals, teamheal, zonefarm)
 from .base import (MOVE_SHOT_REACH, STOPPING, LosingFight, Respawned, Stopped, agent_strike, note_failure,
                    skill_things, snap_map)
 from ...link import GameLink
@@ -197,6 +197,9 @@ class FightingMixin(Parts):
                 continue
             if hazards.must_leave(as_bot(self), snap):
                 hazards.leave(as_bot(self))       # out of a danger zone first (not managed: guard on)
+                calm = self.clock.time()
+                continue
+            if poisonmap.get_out_now(as_bot(self), snap):    # off a poisoned map first
                 calm = self.clock.time()
                 continue
             if hazards.stuck(as_bot(self), snap):
@@ -1347,9 +1350,9 @@ class FightingMixin(Parts):
         return True
 
     def _zone_under_us(self, f: "_Fight") -> bool:
-        """We stand in a danger zone (or must move off one): this fight ends, and the caller's next
-        check (hazards) walks us out before anything else."""
-        if not hazards.must_leave(as_bot(self), f.snap):
+        """We stand in a danger zone (or must move off one, or leave the poisoned map we farm): this
+        fight ends, and the caller's next check (hazards, poisonmap) walks us out before anything else."""
+        if not (hazards.must_leave(as_bot(self), f.snap) or poisonmap.due_now(as_bot(self))):
             return False
         self.ended("zone")
         return True

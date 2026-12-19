@@ -11,7 +11,7 @@ from typing import Any, Literal
 
 from ... import atlas, gamekeys, jsonio
 from ...i18n import _
-from .. import combat, followopts, hazards, potions, repair, teamhunt, zonefarm
+from .. import combat, followopts, hazards, poisonmap, potions, repair, teamhunt, zonefarm
 from .base import (CONFIRM, RESPAWN, STOPPING, LosingFight, Respawned, Stopped, is_respawn_menu, potion_kind)
 from ...link import GameLink
 from .parts import as_bot, Parts
@@ -414,6 +414,7 @@ class HealthMixin(Parts):
                      speak=not getattr(self, "dying_on_purpose", False))
         self.let_go()
         zone = hazards.died_inside(as_bot(self))     # (read where we fell, before anything moves)
+        poisoned = poisonmap.died(as_bot(self))      # (on a map poisoned all over, without the talent)
         following = getattr(self, "following", None)
         limit = self.p.get("max_deaths", 3) if self.p.get("stop_on_deaths", True) and not following else 0
         last = bool(limit) and self.deaths >= limit
@@ -430,10 +431,7 @@ class HealthMixin(Parts):
         assert top is not None
         if following:
             order = self._follower_order(following, where, order)
-        if zone:
-            before, order = order, self._out_of_zone_order(order)
-            # (said aloud when it changes what the player chose)
-            self.log(_("died in {zone}: not coming back on the spot", zone=zone), speak=order[:1] != before[:1])
+        order = self._safe_order(order, zone, poisoned)
         for k in order:
             if self.find_entry(top, RESPAWN[k]) is None:
                 continue
@@ -478,6 +476,20 @@ class HealthMixin(Parts):
         """Dead in a danger zone: everything as the player chose, except coming back on the spot, which
         would stand us in it again (the map's start and the city are in no zone)."""
         return [k for k in order if k != "crystal_spot"]
+
+    def _safe_order(self, order: list[str], zone: str | None, poisoned: bool) -> list[str]:
+        """The order without the ways back that would kill us again: on a map poisoned all over, the
+        city first (its start and every spot on it are poisoned); in a danger zone, not the spot.
+        Said aloud when it changes what the player chose."""
+        before = order[:1]
+        if poisoned:
+            order = ["city"] + [k for k in order if k not in ("city", "crystal_spot")]
+            self.log(_("died in {map}: coming back in the city, the whole map is poisoned",
+                       map=atlas.name(self.map_id())), speak=order[:1] != before)
+        elif zone:
+            order = self._out_of_zone_order(order)
+            self.log(_("died in {zone}: not coming back on the spot", zone=zone), speak=order[:1] != before)
+        return order
 
     def _follower_order(self, leader: str, where: str, order: list[str]) -> list[str]:
         """A follower's order: the leader's rule sent earlier, else their answer to our question,
@@ -825,6 +837,7 @@ class HealthMixin(Parts):
         self.hp_seen = me.get("hp")
         hazards.watch_hp(as_bot(self), me)      # (a big hit nobody cast near a danger zone)
         zonefarm.watch(as_bot(self), me)        # (inside one: the protection, and a reason to leave)
+        poisonmap.watch(as_bot(self), me)       # (the same on a map poisoned all over)
 
         # Keep HP near full: drink as soon as one potion's worth is missing (potion_plan), as
         # often as the potion's cooldown allows.

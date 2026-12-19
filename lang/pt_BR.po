@@ -8087,6 +8087,9 @@ msgstr "deposit equipment"
 msgid "died and came back outside {map}"
 msgstr "morreu e voltou para fora de {map}"
 
+msgid "died in {map}: coming back in the city, the whole map is poisoned"
+msgstr ""
+
 msgid "died in {zone}: not coming back on the spot"
 msgstr ""
 
@@ -8344,6 +8347,9 @@ msgid ""
 msgstr ""
 
 msgid "fusion power can't be read - staying out of the zones"
+msgstr ""
+
+msgid "fusion power can't be read - staying out of {zone}"
 msgstr ""
 
 msgid "fusion power can't be read: leaving {zone}"
@@ -8622,6 +8628,9 @@ msgid ""
 msgstr ""
 "em {map}: não saio da dungeon por conta própria (a visita do dia seria perdida) - farmando nela até o jogo nos tirar, depois para {dest}"
 
+msgid "in {map}: the fusion beast comes off in about {n} minutes"
+msgstr ""
+
 msgid "in {room}; practice time left: {m} minutes"
 msgstr "em {room}; restam {m} minutos de treino"
 
@@ -8653,6 +8662,9 @@ msgstr "o dia do Autopilot dele"
 
 msgid "its game is busy with {what}"
 msgstr "o jogo dele está ocupado com {what}"
+
+msgid "its ground poisons everywhere - only with Poison Immunity"
+msgstr ""
 
 msgid "its items aren't the verified ones (the game may have changed it)"
 msgstr "os itens não correspondem aos verificados (o jogo pode ter mudado)"
@@ -8729,6 +8741,9 @@ msgstr "deixando todos os {name} daqui em paz — não é possível atacá-los"
 
 msgid "leaving out the {npc} on {map} and planning again"
 msgstr "ignorando {npc} em {map} e planejando novamente"
+
+msgid "leaving {map} before getting off the fusion beast"
+msgstr ""
 
 msgid "leaving {map} first, to find the nearest from outside"
 msgstr "saindo primeiro de {map} para localizar o mais próximo do lado de fora"
@@ -9379,6 +9394,9 @@ msgstr ""
 msgid "not enough contribution for a Contribution Chest: {have} of {cost}"
 msgstr "contribuição insuficiente para um Contribution Chest: {have} de {cost}"
 
+msgid "not enough fusion power ({n}) to cross {map} - waiting at the entrance"
+msgstr ""
+
 msgid "not enough gold coins for {cost}"
 msgstr "moedas de ouro insuficientes para {cost}"
 
@@ -9425,6 +9443,10 @@ msgid ""
 msgstr ""
 "não coletando em {map} enquanto isso: nenhuma luta no mapa de coleta ainda para avaliar os monstros de lá"
 
+msgid ""
+"not farming {map}: its ground poisons everywhere and nothing protects us there - activate Poison Immunity, or choose a Fierce beast under Fight as fusion beast"
+msgstr ""
+
 msgid "not farming {map}: the interrupted run had already done it"
 msgstr "não vou farmar {map}: a execução interrompida já tinha feito isso"
 
@@ -9433,6 +9455,9 @@ msgstr "sem farm em {map}: {cond} já é verdade"
 
 msgid "not fed: {why}"
 msgstr "não alimentado: {why}"
+
+msgid "not going into {zone}: nothing protects us there"
+msgstr ""
 
 msgid "not in sight"
 msgstr "fora de vista"
@@ -9727,6 +9752,12 @@ msgstr ""
 
 msgid "paused"
 msgstr "pausado"
+
+msgid "paused in {map} with nothing protecting us - get out now"
+msgstr ""
+
+msgid "paused in {map}: the fusion beast comes off in about {n} minutes"
+msgstr ""
 
 msgid "payer"
 msgstr "pagador"
@@ -10220,6 +10251,16 @@ msgstr "parado por você"
 
 msgid "stopped by you during the wait: the character stays logged out"
 msgstr "parado por você durante a espera: o personagem continua desconectado"
+
+msgid "stopped in {map} with nothing protecting us - get out now"
+msgstr ""
+
+msgid "stopped in {map}: leave the poison yourself"
+msgstr ""
+
+msgid ""
+"stopped in {map}: the fusion beast comes off in about {n} minutes - leave the poison yourself"
+msgstr ""
 
 msgid "stopped inside {zone}: leave it yourself"
 msgstr ""
@@ -10833,6 +10874,9 @@ msgstr "a doação não foi concluída: {why}"
 msgid "the drop time is nearly used up ({m} min left) - not starting to farm"
 msgstr ""
 "o tempo de coleta está quase acabando ({m} min restantes) — não vou começar a farmar"
+
+msgid "the end place is in {map}: staying out of it"
+msgstr ""
 
 msgid ""
 "the fee or the materials went but no new piece showed - stopping; look in the bag"

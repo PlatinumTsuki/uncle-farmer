@@ -49,3 +49,25 @@ def for_map(mid: int | str) -> tuple[Zone, ...]:
     """The zones of one map (usually none)."""
     mid = int(mid)
     return tuple(z for z in ZONES if z.map == mid)
+
+
+@dataclass(frozen=True)
+class PoisonedMap:
+    """A map whose whole ground hurts like a zone does (45 % of max HP a pulse, in bursts). Never in
+    ZONES - closing it would cut the map - but the bot goes in only protected (engine/poisonmap)."""
+    map: int
+    name: str                       # the game's own name, for messages (never translated)
+    talent: str                     # protects from it (a fusion beast does too)
+    doors_out: tuple[int, ...]      # the maps its safe ways out lead to
+    measured: str                   # when it was said (information only)
+
+
+# Polson Wetland (said by a player, 2026-12-19). Its safe ways out lead to Fertile Wilds (1061) and
+# the sailing port (5143); the Underground Water Cave (5142) has one door, which leads back in.
+POLSON = PoisonedMap(5141, "Polson Wetland", "Poison Immunity", (1061, 5143), "2026-12-19")
+POISONED: tuple[PoisonedMap, ...] = (POLSON,)
+
+
+def poisoned(mid: int | str | None) -> PoisonedMap | None:
+    """The map's entry when its whole ground is poisoned, else None."""
+    return None if mid is None else next((p for p in POISONED if p.map == int(mid)), None)

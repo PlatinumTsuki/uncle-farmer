@@ -2043,17 +2043,58 @@ You can press **Pause** to stop the journey.
 
 ### Polson Wetland and its poison
 
-Polson Wetland's poisoned ground hurts anyone on it, unless they have activated the General talent
-Poison Immunity or are on a fusion beast (any kind). Without the talent:
+Polson Wetland's poisoned ground hurts anyone on it, all over the map, with pulses of 45 % of the
+maximum HP that can come in bursts, unless they have activated the General talent Poison Immunity or
+are on a fusion beast (any kind). Without the talent:
 
 - A trip through it (the only way to the Underground Water Cave and the sailing port beyond) gets on
   a fusion beast before stepping in and stays on it all the way across, without stopping to fight.
   Your fastest Swift beast goes on first, else your strongest Fierce one, whatever your travel beast
   setting says. If no beast will go on, it waits out a fight that just ended; if there's still none,
-  the run stops before the step in, and the log says why.
-- A trip that ends there (farming, gathering) goes, and says once that Poison Immunity isn't
+  the run stops before the step in, and the log says why. With too little fusion power for the way
+  across (also for a **Walk to** there), it waits at the door, off the beast, until there is enough.
+- A travel line or a **Walk to** that ends there goes, and says once that Poison Immunity isn't
   activated: every fight there is on foot, in the poison.
-- Leaving Polson Wetland is never refused.
+- Leaving Polson Wetland is never refused. While on it, the bot never swaps the fusion beast that is on
+  nor takes it off, and casts no teleport spell from there.
+
+#### Farming Polson Wetland
+
+A farm of it goes in only when something protects you:
+
+- the Poison Immunity talent: everything then works as on any other map; or
+- the beast chosen in **Fight as fusion beast**, when it is a usable Fierce beast ("auto" takes your
+  strongest one; the game's agent must be recent enough to read the fusion power). A Swift beast
+  protects too, but your skills are off on it, so it is never used to farm.
+
+Without either, the farm is refused and said once, and the script or plan goes on with its other
+spots. If nothing else could be farmed, the run stops where it is, and a character chain leaves that
+character unticked for the day.
+
+With a beast, the trip stops at the door (Fertile Wilds, the sailing port or the water cave, on the side
+you come from). There, in a safe spot, the beast stays off until the fusion power is back to the go back
+line (`hazard_back_power` in the character's settings, 100 by default) or more when the farm is far from
+a door; then, once it has been quiet for 20 seconds, the beast goes on, red potions bring HP up to 95 %
+(without one, being at full HP before the beast is enough) and you go in. Inside, the fusion power, the
+beast and the talent are read every few seconds. It walks out to the nearest door to Fertile Wilds or
+the sailing port (never into the water cave), beast on, without fighting back:
+
+- when the power reaches the leave line (`hazard_exit_power`, 10 by default), or a higher one far from
+  a door (about 2 per 100 steps, plus 3);
+- at the end of each farm line, before a `wait` by message, and at the end of the run (with the
+  hearthstone first when the end uses it). An end place inside Polson Wetland is not walked to.
+
+With nothing protecting you (the beast gone, the talent turned off, or a big hit no monster cast, which
+also sets that beast aside for the run and keeps out for 10 minutes), it uses the hearthstone at once,
+or else gets on a beast and walks out. If it cannot get out, the run stops and leaves the character to
+you. A death there always comes back in the city, then through the door.
+
+The same applies when a run starts on Polson Wetland with no beast on. Stop moves nothing and tells you
+how many minutes the beast will still last; Pause says it too, and a player's `pause`, `stop` or `come`
+by message gets it in the answer. While following or coming to a player, the bot never goes into
+Polson Wetland without the talent: it waits at its door (if they are in the water cave, it crosses as
+any trip does). Walk-offs from a boss go only to Fertile Wilds from there, and never into it. The map
+survey leaves it out.
 
 ### Lava
 

@@ -44,7 +44,7 @@ from ..clock import clock_for
 from ..errors import carry_on
 from ..i18n import _
 from ..link import AgentError
-from . import beasts
+from . import beasts, poisonmap
 from .bot import Bot, Respawned, Stopped
 from .botparts.base import STOPPING, note_failure
 
@@ -727,7 +727,8 @@ def survey(b: Bot, scope: Scope = "cities", talk: bool = True, redo: bool = Fals
 
 def _survey(b: Bot, scope: Scope, talk: bool, redo: bool, brief: bool = False) -> None:
     if scope == "here":
-        survey_map(b, b.map_id(), talk=talk, redo=redo, go=False, brief=brief)
+        if not poisonmap.survey_skips(b, b.map_id()):
+            survey_map(b, b.map_id(), talk=talk, redo=redo, go=False, brief=brief)
         b.log(_("survey finished"), speak=True)
         return
     try:
@@ -746,8 +747,8 @@ def _survey(b: Bot, scope: Scope, talk: bool, redo: bool, brief: bool = False) -
     day_end, b.daily_stop_at = getattr(b, "daily_stop_at", 0.0), 0.0
     try:
         for mid in targets:
-            if not redo and done(mid, talk, brief):
-                continue          # finished on an earlier run: no trip there again
+            if (not redo and done(mid, talk, brief)) or poisonmap.survey_skips(b, mid):
+                continue          # finished on an earlier run, or a poisoned map: no trip there
             rect = city_rect(mid) if scope == "cities" else hint_rect(mid) if scope == "all" else None
             for attempt in range(3):
                 try:

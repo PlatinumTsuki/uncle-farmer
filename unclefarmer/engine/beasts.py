@@ -26,7 +26,8 @@ refusal is logged once until the beast is taken again.
 Farming inside a danger zone (engine/zonefarm), the beast that protects there is left as it is by
 ensure() and off() (the bot's `zone` state says when), and while its fusion power refills, or is
 kept for a zone, no beast that costs power goes on. The zone farming puts its beast on with wear()
-and takes it off with take_off().
+and takes it off with take_off(). The same for a map poisoned all over (engine/poisonmap); on one,
+without its talent, ensure() and off() never swap nor take off the beast that is on.
 """
 
 from __future__ import annotations
@@ -175,6 +176,8 @@ def ensure(b: Bot, purpose: Any = None) -> None:
         return
     if not rows:
         return
+    if zone is not None and any(r["active"] for r in rows) and zone.keeps_beast_on(b):
+        return       # on a poisoned map, it is what keeps us alive: never swapped there
     pick = _setting(b, purpose)
     want, low_power = _wanted(b, rows, purpose, pick)
     kept = want is not None and not want.get("free") and zone is not None and zone.blocks_beast()
@@ -395,10 +398,10 @@ def ride_any(b: Bot) -> bool:
 
 
 def off(b: Bot) -> None:
-    """Get off whatever beast is on (the end of a run, somewhere safe), unless a danger zone needs
-    it."""
+    """Get off whatever beast is on (the end of a run, somewhere safe), unless a danger zone or a
+    poisoned map needs it."""
     zone = getattr(b, "zone", None)
-    if zone is not None and zone.holds_beast():
+    if zone is not None and (zone.holds_beast() or zone.keeps_beast_on(b)):
         return
     take_off(b)
 

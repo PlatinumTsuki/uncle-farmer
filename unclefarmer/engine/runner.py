@@ -21,8 +21,8 @@ from ..clock import CLOCK, Clock, clock_for
 from ..errors import carry_on
 from ..i18n import _
 from ..link import agents, AgentError, AgentLink, server_name
-from . import (chain, chores, deadserver, hazards, keyboard, keyslots, medals, restarts, resume, takeback, talents, teamlead, triggers,
-               xpcard)
+from . import (chain, chores, deadserver, hazards, keyboard, keyslots, medals, poisonmap, restarts, resume, takeback, talents,
+               teamlead, triggers, xpcard)
 from .bot import Bot, Respawned, Stopped
 from .botparts.base import GameBroken, GameLost, WrongCharacter
 from .botparts.parts import Sighting, Where
@@ -233,6 +233,7 @@ class Run(threading.Thread):
     def _out_or_hand_over(self, bot: Bot) -> None:
         try:
             hazards.require_out(bot)
+            poisonmap.out_after_run(bot)      # (the same off a map poisoned all over)
         except (GameLost, GameBroken, WrongCharacter):
             raise
         except Stopped as e:
@@ -243,6 +244,8 @@ class Run(threading.Thread):
             self.log(str(e), speak=True)
             me = bot.me()
             name = hazards.zone_of(bot, float(me["x"]), float(me["y"]))
+            if name is None and poisonmap.exposed(bot):
+                name = poisonmap.PLACE.name         # (a map poisoned all over has no zone drawn on it)
             if name:
                 self._stuck_after(hazards.hand_over(bot, name))
 
@@ -809,6 +812,7 @@ class Run(threading.Thread):
         """The plan or script itself, then the end of a finished run. A reason when not "finished"."""
         if not self._keyboard_errand():
             hazards.require_out_at_start(bot)     # a run that starts inside a danger zone walks out of it first
+            poisonmap.out_at_start(bot, walk=self.walk)     # ... or off a map poisoned all over
         kind = getattr(self, "kind", "")
         if kind == "trigger":
             if not triggers.ticked(bot.p, self.text):
@@ -822,6 +826,7 @@ class Run(threading.Thread):
             from . import dungeon
             text = dungeon.script(dungeon.config(bot.p))  # preserve the tool's saved ending place too
         script = Runner(bot, text)          # read first: a script that doesn't parse does nothing
+        script.main_run = True              # (a run that could farm nothing of it stops as refused)
         self._take_place(script)
         if self.carried_in_after:
             # cut off inside the After farming list: the farming and the way to its end were done, only
@@ -1124,6 +1129,7 @@ class Run(threading.Thread):
                 self.ended_by_itself = False
         finally:
             self._farming_over(bot)
+            self._left_in_zone(bot)     # (a farm of the list stopped in a zone or a poisoned map)
             self._off_again(bot)
 
     def _after_step_over(self, job: str) -> None:
