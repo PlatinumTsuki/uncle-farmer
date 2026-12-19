@@ -31,11 +31,11 @@ def _tell_stale_zones(b: Any, map_id: int) -> None:
         stale = atlas.model(map_id).zone_stale
     except KeyError:
         return
-    told: set[Any] = b.__dict__.setdefault("told_stale_zones", set())
     for name in stale:
-        if (map_id, name) not in told:
-            told.add((map_id, name))
-            b.log(_("the danger zone data doesn't match this map: ignoring it"), speak=True)
+        if (map_id, name) not in b.told_stale_zones:
+            b.told_stale_zones.add((map_id, name))
+            b.log(_("the {zone} data doesn't match {map}: ignoring it", zone=name, map=atlas.label(map_id)),
+                  speak=True)
 
 
 def _near(lo: int, hi: int, at: int, radius: int) -> tuple[int, int]:
@@ -202,6 +202,8 @@ class FarmingMixin(Parts):
             area = list(area) if area else atlas.monster_area(map_id)
             avoid = self._farm_avoid(map_id, avoid_elites, avoid_bosses)
             loop = atlas.patrol_loop(map_id, patrol) if patrol in ("full", "quick", "short") else None
+            if loop and dangerzones.for_map(map_id):
+                loop = ground_loop(map_id, loop)
             if patrol == "points" and points:
                 loop = self._patrol_points(map_id, points)
             self.spot_no_go = [(float(c[0]), float(c[1]), float(c[2])) for c in nogo]
@@ -1224,6 +1226,24 @@ def usable_points(map_id: int, points: Sequence[Sequence[int]], me: dict[str, An
         else:
             good.append((int(at[0]), int(at[1])))
     return good, bad
+
+
+def ground_loop(map_id: int, loop: list[tuple[int, int]], near: int = 20) -> list[tuple[int, int]]:
+    """A ready patrol loop on a map with danger zones: each waypoint the model keeps off (a zone
+    closed after the loop was worked out) moved to the nearest open cell, and a waypoint that then
+    repeats the one before it left out. A waypoint with no open cell near is dropped."""
+    m = atlas.model(map_id)
+    out: list[tuple[int, int]] = []
+    for c in loop:
+        at = c if m.ok(*c) else m.nearest_walkable(c[0], c[1], near)
+        if at is None:
+            continue
+        at = (int(at[0]), int(at[1]))
+        if not out or out[-1] != at:
+            out.append(at)
+    if len(out) > 1 and out[0] == out[-1]:
+        out.pop()
+    return out or loop
 
 
 def _next_clear(loop: list[tuple[int, int]], i: int,

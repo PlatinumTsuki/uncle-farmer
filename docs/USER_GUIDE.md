@@ -2069,8 +2069,10 @@ Three places cost a character 45 % of its maximum HP at every pulse, and the pul
 bursts, so leaving fast does not save one that is not protected: the Poison Swamp of Margit
 Rainforest, the lava lake of the volcanic cave and the bonfire in the courtyard of Black Forest. The
 bot treats them (and one cell round the swamp and the bonfire) as walls: it plans no step in them,
-whether it patrols, travels between ports or walks to a spot. A walk to a cell in one of them ends
-on the nearest ground outside. If a game update moves one of these zones, the bot says that the
+whether it patrols, travels between ports or walks to a spot. The ready patrol loops of these
+maps are moved onto the open ground. If the character already stands in one of them, it has to
+leave it by itself. If a zone could not be closed without cutting the map apart, it is left
+walkable. If a game update moves one of these zones, the bot says that the
 danger zone data doesn't match the map and ignores that zone.
 
 ## Several games at once

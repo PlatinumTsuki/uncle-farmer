@@ -220,7 +220,7 @@ def test_a_zone_that_would_cut_the_map_is_left_walkable(tmp_path: Path, monkeypa
             "9001,Tiny,115,swamp,x,no,10,15,14,15,pond2,0.0\n")
     _tiny(tmp_path, monkeypatch, body, zone)
     m = MapModel(9001)
-    assert m.zone_cut and m.walk[10:15, 10:15].all() and not m.hazard.any()
+    assert m.zone_cut and m.walk[10:15, 10:15].all() and m.hazard[10:15, 10:15].all()
     assert m.has_zones and m.in_zone(12, 12) == dangerzones.POISON     # the exact shape is known anyway
 
 
@@ -238,6 +238,7 @@ def test_an_open_kind_stays_walkable(tmp_path: Path, monkeypatch: pytest.MonkeyP
 class Talker:
     def __init__(self) -> None:
         self.said: list[tuple[str, bool]] = []
+        self.told_stale_zones: set[tuple[int, str]] = set()
 
     def log(self, line: str, speak: bool = False) -> None:
         self.said.append((line, speak))
@@ -250,11 +251,15 @@ def test_a_stale_zone_is_said_once_a_run_and_a_good_one_never(monkeypatch: pytes
         _tell_stale_zones(bot, mid)
     assert bot.said == []                                          # the table matches today's map
     monkeypatch.setattr(dangerzones, "ZONES", (Zone(SWAMP, "Poison Swamp", dangerzones.POISON, "poison swamp", None, 1,
-                                                  None, 1599, "test"),))
+                                                  None, 1500, "test"),))
     monkeypatch.setattr(atlas, "_models", {})
     for _ in range(3):
         _tell_stale_zones(bot, SWAMP)
-    assert len(bot.said) == 1 and bot.said[0][1] is True and "danger zone data" in bot.said[0][0]
+    assert len(bot.said) == 1 and bot.said[0][1] is True and "Poison Swamp data" in bot.said[0][0]
+    assert "Margit" in bot.said[0][0]                              # the zone and the map are named
+    again = Talker()                                               # a new run says it again
+    _tell_stale_zones(again, SWAMP)
+    assert len(again.said) == 1
 
 
 def test_a_map_without_geometry_says_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -263,3 +268,40 @@ def test_a_map_without_geometry_says_nothing(monkeypatch: pytest.MonkeyPatch) ->
     bot = Talker()
     _tell_stale_zones(bot, 999999)
     assert bot.said == []
+
+
+# --- a small difference, the cut zone, the ready loops ---------------------------------------
+
+def test_a_cell_more_or_less_does_not_drop_the_protection(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    zone = Zone(9001, "Pond", dangerzones.POISON, "pond", None, 1, None, 26, "test")     # 25 found, 26 measured
+    _tiny(tmp_path, monkeypatch, FIELD + POND % "pond", zone)
+    m = MapModel(9001)
+    assert m.zone_ok and m.has_zones and not m.walk[10:15, 10:15].any()
+
+
+def test_a_zone_that_vanished_is_stale(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    zone = Zone(9001, "Pond", dangerzones.POISON, "pond", None, 1, None, 25, "test")
+    _tiny(tmp_path, monkeypatch, FIELD, zone)                     # the label is gone
+    assert MapModel(9001).zone_stale == ("Pond",)
+
+
+def test_a_cut_zone_still_counts_as_a_hazard_for_walk_dist(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    zone = Zone(9001, "Pond", dangerzones.POISON, "pond", None, 1, None, 25, "test")
+    body = ("9001,Tiny,105,land,x,no,1,1,30,9,field,0.0\n9001,Tiny,105,land,x,no,1,15,30,30,field,0.0\n"
+            "9001,Tiny,115,swamp,x,no,10,10,14,14,pond,0.0\n9001,Tiny,115,swamp,x,no,10,9,14,9,pond2,0.0\n"
+            "9001,Tiny,115,swamp,x,no,10,15,14,15,pond2,0.0\n")
+    _tiny(tmp_path, monkeypatch, body, zone)
+    m = MapModel(9001)
+    assert m.zone_cut and m.hazard[10:15, 10:15].all() and m.walk[10:15, 10:15].all()
+
+
+@pytest.mark.parametrize("mid,variant", [(5242, "full"), (5242, "quick"), (5281, "full"), (5281, "quick"),
+                                         (5881, "full")])
+def test_a_ready_loop_is_put_on_the_open_ground(mid: int, variant: str) -> None:
+    from unclefarmer.engine.botparts.farming import ground_loop
+    loop = atlas.patrol_loop(mid, variant)
+    assert loop
+    m = atlas.model(mid)
+    fixed = ground_loop(mid, loop)
+    assert fixed and all(m.ok(*c) for c in fixed)
+    assert all(a != b for a, b in zip(fixed, fixed[1:] + fixed[:1])) and len(fixed) <= len(loop)

@@ -70,7 +70,7 @@ import threading
 import numpy as np
 import numpy.typing as npt
 
-from . import dangerzones, lru, native as _native, numerals
+from . import applog, dangerzones, lru, native as _native, numerals
 # The map data lives in the app's data folder.
 from .paths import DATA as _APP_DATA  # noqa: E402
 
@@ -418,6 +418,12 @@ def _flat_ids(cells: Iterable[Point], W: int) -> npt.NDArray[np.int32] | None:
     if ids and not all(i == j for i, j in zip(ids, arr.tolist())):
         return None
     return arr
+
+
+def _zone_matches(found: int, expected: int) -> bool:
+    """The map table still holds the zone: its cell count is within 5 % of the measured one (a game
+    update touching other cells of the map must not drop the protection), and never empty."""
+    return found > 0 and abs(found - expected) <= max(1, expected // 20)
 
 
 def _big_parts(walk: npt.NDArray[np.bool_], W: int) -> list[int]:
@@ -960,10 +966,13 @@ class MapModel(object):
         self.hazard = np.zeros(shape, dtype=bool)
         handled: set[str] = set()
         stale: list[str] = []
+        parts = -1                             # the big parts of walk, counted once (again after each cut)
         for zone in dangerzones.for_map(self.id):
             where = self._zone_cells(zone)
-            if int(where.sum()) != zone.expected_cells:
+            if not _zone_matches(int(where.sum()), zone.expected_cells):
                 stale.append(zone.name)        # the game moved it: the old behaviour, not a wrong wall
+                applog.write("danger zone %s of map %d: %d cells where %d were measured - ignored"
+                             % (zone.name, self.id, int(where.sum()), zone.expected_cells))
                 continue
             if zone.label:
                 handled.add(zone.label)
@@ -973,11 +982,14 @@ class MapModel(object):
                 continue
             shut = _grown(where, zone.margin) & self.walk
             safe = self.walk & ~shut
-            if len(_big_parts(safe, self.W)) == len(_big_parts(self.walk, self.W)):
+            if parts < 0:
+                parts = len(_big_parts(self.walk, self.W))
+            if len(_big_parts(safe, self.W)) == parts:
                 self.walk = safe
                 self.hazard |= shut
             else:
                 self.zone_cut = True
+                self.hazard |= where & self.walk      # as before: set even where it stays walkable, for walk_dist
         self.zone_stale = tuple(stale)
         ids = [i for i, lab in enumerate(self.labels) if lab.strip().lower() in HAZARD_LABELS - handled]
         old = (np.isin(self.lab, ids) & self.walk) if ids else np.zeros(shape, dtype=bool)

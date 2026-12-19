@@ -120,6 +120,7 @@ class Parts:
     pet_hp_id: int | None       # the pet those readings are of
     pet_threat_until: float     # the pet counts as under attack until then (its HP fell fast)
     pet_suspects: set[int]      # monsters next to the pet while it is under attack
+    told_stale_zones: set[tuple[int, str]]
     told_pet_threat: bool       # "our pet is losing HP fast" said, until the threat is over
     run_pets: list[str]         # with no pet ticked, the one a dungeon run looks after
     pets_for_run: list[str] | None   # Tools, Dungeons' pet for its run ([]: none), over the ticked ones

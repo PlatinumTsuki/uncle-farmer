@@ -14,8 +14,8 @@ from unclefarmer import atlas, shortloop
 
 HAZARD_MAPS = (1745, 2003, 4691, 5242, 5281, 5881)
 
-# Loops still waiting to be built again, with the generator of farms.json (not in this repository).
-# The test says so when one of them is built again: take it off this list then.
+# Loops still holding closed waypoints in farms.json (built before the zones; farming.ground_loop moves them
+# onto open ground when a farm starts). The test says so when one is built again: take it off this list.
 WAITING = {(5242, "full"), (5242, "quick"), (5281, "full"), (5281, "quick"), (5881, "full")}
 
 

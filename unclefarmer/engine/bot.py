@@ -158,6 +158,7 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         self.warned_poison = False        # said once that crossing it needs the talent
         self.ways_out = {}                # {map we couldn't plan out of: (where its way out led, cell)}
         self.rides_too_high = {}          # {transport id: the level it needs}: left out of plans this run
+        self.told_stale_zones = set[tuple[int, str]]()   # the danger zones said not to match their map this run
         self.told_too_high = set[Any]()   # the rides above our level said so far this run
         self.restocking = False           # a restock trip is under way
         self.restock_looked = 0.0         # when the restock rules were last looked at while farming
