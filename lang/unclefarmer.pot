@@ -916,6 +916,9 @@ msgstr ""
 msgid "1 chest opened"
 msgstr ""
 
+msgid "1 entry"
+msgstr ""
+
 msgid "1 game, bot running"
 msgstr ""
 
@@ -2056,6 +2059,9 @@ msgid "Damage received: {dmg} ({hits} hits, {misses} misses)"
 msgstr ""
 
 msgid "Danger zones and Polson Wetland"
+msgstr ""
+
+msgid "Danger zones: {entries}, {time} inside, {left}"
 msgstr ""
 
 msgid "Date: write it as year-month-day, for example 2026-11-05"
@@ -3247,7 +3253,7 @@ msgstr ""
 msgid "Leads to: {maps}"
 msgstr ""
 
-msgid "Leave a zone when fusion power drops to:"
+msgid "Leave a zone when fusion power drops to (under 10, at your own risk):"
 msgstr ""
 
 msgid "Leave as it is"
@@ -6810,9 +6816,6 @@ msgstr ""
 msgid "a chest in sight, {n} steps away: going to open it"
 msgstr ""
 
-msgid "a chest in {zone}: left alone"
-msgstr ""
-
 msgid "a chest turned up on {map} - looking for it (up to {n} minutes)"
 msgstr ""
 
@@ -7869,6 +7872,9 @@ msgstr ""
 msgid "farmed {time}"
 msgstr ""
 
+msgid "farming inside zones is off in the character's settings"
+msgstr ""
+
 msgid "farming inside zones is off: leaving {zone}"
 msgstr ""
 
@@ -7992,6 +7998,9 @@ msgstr ""
 msgid "fusion beast cooling down: waiting before going into {zone}"
 msgstr ""
 
+msgid "fusion power can't be read"
+msgstr ""
+
 msgid ""
 "fusion power can't be read (the game's agent is too old: update it) - staying out of the zones"
 msgstr ""
@@ -8006,6 +8015,9 @@ msgid "fusion power can't be read: leaving {zone}"
 msgstr ""
 
 msgid "fusion power {n} - on foot until it is back to {back}"
+msgstr ""
+
+msgid "fusion power {n} isn't over the leave line {line}"
 msgstr ""
 
 msgid "fusion power {n}: leaving {zone}"
@@ -8286,6 +8298,14 @@ msgstr ""
 msgid "in {zone} - leaving it"
 msgstr ""
 
+msgid ""
+"in {zone} at {x},{y} on {beast}: it comes off in about {n} minutes - leave before then, nothing watches once Walk to has ended"
+msgstr ""
+
+msgid ""
+"in {zone} at {x},{y}, protected by {what}: leave it yourself, nothing watches once Walk to has ended"
+msgstr ""
+
 msgid "in {zone}, protected by {what}"
 msgstr ""
 
@@ -8396,6 +8416,9 @@ msgstr ""
 msgid "left alone for now (took no damage, couldn't be reached or selected)"
 msgstr ""
 
+msgid "left once for low fusion power"
+msgstr ""
+
 msgid "left out by the only-fight / never-fight names"
 msgstr ""
 
@@ -8416,6 +8439,9 @@ msgid "left {map} (died or moved?) - going back"
 msgstr ""
 
 msgid "left {map} while looking for the {name} circle"
+msgstr ""
+
+msgid "left {n} times for low fusion power"
 msgstr ""
 
 msgid "left {team}, which another player leads"
@@ -8735,6 +8761,9 @@ msgid "no farming map fits level {level}"
 msgstr ""
 
 msgid "no free rebirth left today"
+msgstr ""
+
+msgid "no fusion beast is on"
 msgstr ""
 
 msgid "no gang named {gang} in the turret's list - {entry} skipped"
@@ -9813,6 +9842,9 @@ msgstr ""
 msgid "stopped after {n} pages: there may be more lots on the list"
 msgstr ""
 
+msgid "stopped at the edge of {zone} on {map}: {why}"
+msgstr ""
+
 msgid "stopped before the next level"
 msgstr ""
 
@@ -10873,6 +10905,9 @@ msgstr ""
 msgid "the next page of {gang}'s highlands didn't show"
 msgstr ""
 
+msgid "the only monsters left are in {zone}"
+msgstr ""
+
 msgid "the open menu is {what}"
 msgstr ""
 
@@ -10932,6 +10967,9 @@ msgid "the plan's stop time isn't a time (HH:MM)"
 msgstr ""
 
 msgid "the potions asked for are already there"
+msgstr ""
+
+msgid "the protection was lost"
 msgstr ""
 
 msgid "the purchase of {item} didn't show in the bag ({said})"
@@ -11554,6 +11592,9 @@ msgid ""
 "walking into {village} first: the game brings us back at the last town we walked into"
 msgstr ""
 
+msgid "walking into {zone}, protected by {what}"
+msgstr ""
+
 msgid "walking on to {cell}"
 msgstr ""
 
@@ -11717,6 +11758,9 @@ msgstr ""
 msgid "you joined the gang today: the game allows no donation until tomorrow"
 msgstr ""
 
+msgid "zones: {entries}, {time} inside, {left}"
+msgstr ""
+
 msgid "{action} can't be used now."
 msgstr ""
 
@@ -11737,6 +11781,9 @@ msgstr ""
 
 msgid ""
 "{a}: the gang base's way out is in its outer hall, walled off from here - walk out yourself and start again"
+msgstr ""
+
+msgid "{beast} expires soon"
 msgstr ""
 
 msgid "{beast} expires soon - not used in {zone}"
@@ -11810,6 +11857,9 @@ msgid "{cave}: {n} kills in {m} minutes"
 msgstr ""
 
 msgid "{cell} can't be reached on {map}"
+msgstr ""
+
+msgid "{cell} is inside {zone} on {map}, out of reach from outside: {why}"
 msgstr ""
 
 msgid "{channel}: {room}"
@@ -12453,6 +12503,9 @@ msgstr ""
 msgid "{n} deaths"
 msgstr ""
 
+msgid "{n} entries"
+msgstr ""
+
 msgid "{n} experience"
 msgstr ""
 
@@ -12842,6 +12895,9 @@ msgstr ""
 msgid "{what} can't be negative, not {value}"
 msgstr ""
 
+msgid "{what} can't be read and no fusion beast is on"
+msgstr ""
+
 msgid ""
 "{what} changed since it was interrupted, so it starts from the beginning"
 msgstr ""
@@ -12856,6 +12912,9 @@ msgid "{what} for {who} is waiting: {why}"
 msgstr ""
 
 msgid "{what} for {who}: {outcome} ({why})"
+msgstr ""
+
+msgid "{what} isn't activated and no fusion beast is on"
 msgstr ""
 
 msgid "{what} isn't activated: staying out of {zone}"

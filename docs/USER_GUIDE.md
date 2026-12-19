@@ -530,6 +530,8 @@ On a night nobody watches, a run can go on for hours without a kill: every monst
 
 A farm that fights only some names (a rare monster) never stops for this: it only tries elsewhere.
 
+On a map with a [danger zone](#danger-zones) that the bot is keeping out of (farming inside is not ticked, or nothing protects you yet, for example while the fusion power refills), each of these warnings, the one that stops the run too, is followed by "the only monsters left are in Poison Swamp" (with the zone's name) when every monster in sight that the farm could otherwise fight stands in it.
+
 A kill starts the count again. So does a trip away from the map (town, a death, a boss left behind) or a long pause, which start the minutes again. It never applies in a dungeon, whose timer ends the visit.
 
 You can change the 10 minutes, or turn it off, in **Advanced → Fighting**: **When nothing is killed for a while, try elsewhere, then stop**.
@@ -2025,6 +2027,19 @@ Closed maps and maps inside dungeons are not included.
 
 You can also specify a particular cell on the selected map if you want to reach a more exact location.
 
+**A cell inside a danger zone.** With **Farm inside poison, lava and fire zones when protected** ticked
+(Advanced, **Fighting** tab, **Danger zones and Polson Wetland**), **Walk to** can go to a cell inside a
+[danger zone](#danger-zones). It does so when you are protected as it starts the last stretch: Poison
+Immunity in the Poison Swamp, or any fusion beast that is on (the Swift beast it rides counts) and isn't
+about to expire, with more fusion power than the leave line. A beast that costs no fusion power needs no
+power. No beast is put on because of the zone. The zone is open for that walk only. If the protection goes
+on the way, the bot walks out and stops at the zone's edge. Ending inside, it says where you are and, on a
+beast that costs fusion power, about how many minutes it still lasts. Nothing watches once **Walk to** has
+ended, so leave the zone yourself before then. Without protection, or with the box off, it stops on the open
+ground beside the cell and says why. A cell too far inside to be reached from open ground (the middle of the
+swamp) stops the walk with the reason. With the box off, a cell deep inside a zone on another map still
+gives "no way".
+
 ### Showing the route
 
 Choose **Show the route** to read, in the box below the lists, the route from where you stand to what
@@ -2032,7 +2047,9 @@ you chose, before you press **Go**. It is planned with the Travel settings of th
 logged in as (**Use cable cars and teleport circles**, **Use airships**, **I'm a VIP**,
 **Walk whenever the maps connect on foot**, and the level a ride needs), so it is the route the walk
 will take. It doesn't count what is in your bag (teleport stones, the Arnebia a ride costs) or your
-class's teleport skill, and it says so under the route; the walk itself does count them.
+class's teleport skill, and it says so under the route; the walk itself does count them. For a cell in
+a [danger zone](#danger-zones), it also follows the **Farm inside poison, lava and fire zones when
+protected** box.
 
 During travel, Uncle Farmer uses your fastest available Swift fusion beast, including when passing through towns and areas with monsters.
 
@@ -2093,8 +2110,8 @@ blocks the way is fought). With **Close windows the game opens by itself** untic
 the way out sends it home with the hearthstone at once, and the window stays for you (with no hearthstone to
 use past it, the bot closes that window all the same, and says so). It walks out:
 
-- when the power reaches the leave line (**Leave a zone when fusion power drops to:**, 10 by default), or a
-  higher one far from a door (about 2 per 100 steps, plus 3);
+- when the power reaches the leave line (**Leave a zone when fusion power drops to (under 10, at your own
+  risk):**, 10 by default), or a higher one far from a door (about 2 per 100 steps, plus 3);
 - at the end of each farm line, before a `wait` by message, and at the end of the run (with the
   hearthstone first when the end uses it). An end place inside Polson Wetland is not walked to: the run
   ends where it is if that is in a safe zone, else on a map without monsters. (A keyboard profile applied
@@ -2121,11 +2138,12 @@ from a boss go only to Fertile Wilds from there, and never into it. The map surv
 ### Lava
 
 The volcanic caves' lava lake and magma can be walked on, but a character standing in them loses
-HP. The bot treats them as walls: it walks, stands and fights only on the islands and bridges. A
-monster out in the lava is fought from the shore when it is within your attack's reach, and left
-alone when it isn't. On the two maps where lava is the only way between parts of the map (Deep
-underground and Demon Castle), it stays walkable. The lava lake of the volcanic cave is also one of the
-[danger zones](#danger-zones): with a fusion beast it can be farmed inside.
+HP. The bot treats them as walls (see the lava lake below): it walks, stands and fights only on the
+islands and bridges. A monster out in the lava is fought from the shore when it is within your attack's
+reach, and left alone when it isn't. On the two maps where lava is the only way between parts of the map
+(Deep underground and Demon Castle), it stays walkable. The lava lake of the volcanic cave is also one of
+the [danger zones](#danger-zones): with a fusion beast it can be farmed inside, or walked into with
+**Walk to**.
 
 ### Danger zones
 
@@ -2133,7 +2151,8 @@ Three places cost a character 45 % of its maximum HP at every pulse, and the pul
 bursts, so leaving fast does not save one that is not protected: the Poison Swamp of Margit
 Rainforest, the lava lake of the volcanic cave and the bonfire in the courtyard of Black Forest. The
 bot treats them (and one cell round the swamp and the bonfire) as walls: it plans no step in them,
-whether it patrols, travels between ports or walks to a spot. The ready patrol loops of these
+whether it patrols, travels between ports or walks to a spot (unless you are protected and it farms
+inside one, or **Walk to** goes to a cell in one). The ready patrol loops of these
 maps are moved onto the open ground. If a zone could not be closed without cutting the map apart,
 it is left walkable. If a game update moves one of these zones, the bot says that the
 danger zone data doesn't match the map and ignores that zone.
@@ -2177,9 +2196,11 @@ Advanced's **Fighting** tab; off by default) and only when something protects it
   to farm.
 
 The two fusion power lines under the box also serve [Polson Wetland](#polson-wetland-and-its-poison), box
-ticked or not. **Leave a zone when fusion power drops to:** goes from 6 to 90 (10 by default), and **Go back
-into a zone when fusion power is back to:** from 20 to 100 (100 by default). The go back line must be at least
-10 above the leave line: when it isn't, OK raises it and a message says so.
+ticked or not. **Leave a zone when fusion power drops to (under 10, at your own risk):** goes from 6 to 90
+(10 by default), and **Go back into a zone when fusion power is back to:** from 20 to 100 (100 by default).
+The go back line must be at least 10 above the leave line: when it isn't, OK raises it and a message says so.
+Under 10 is at your own risk: the beast comes off by itself at 0 and can't be put on again under 10, and a
+long way out, or finishing a fight first, may use up what is left.
 
 With the talent, the bot goes in once HP is at 95 % and nothing has taken any for 20 seconds, and farms
 the swamp like any other ground (it says so once you stand in it); if the talent is turned off meanwhile,
@@ -2208,9 +2229,10 @@ A protection never fails: a big hit no monster cast, while the beast or the tale
 
 On the way out, only a monster that blocks the way is fought, and only while the beast or the talent
 still protects you. The beast comes off outside. After low power it stays off until the power is back, and meanwhile no beast
-that costs fusion power is used (a free Swift still may); the farm goes on outside. Chests inside a zone
-are left alone. The protection is what keeps the character alive: a burst of pulses on an unprotected one
-can kill before it gets out.
+that costs fusion power is used (a free Swift still may); the farm goes on outside. A treasure chest in
+the zone is opened like any other while you farm there. A reason to leave comes first: no chest is started
+then, and a walk to one stops; it is tried again later. The protection is what keeps the character alive: a
+burst of pulses on an unprotected one can kill before it gets out.
 
 ## Several games at once
 
@@ -2352,6 +2374,8 @@ Results are saved separately for each character. You can review:
 - **Skills used:** Every skill your character cast, how many times, how much damage it did and its share of all your skills' damage, its critical hits and misses, and how much it healed. The skills that did the most damage come first.
 - **Healing:** At the end, for classes that heal (such as Priests and Sorcerers): how much your own healing skills healed your character, your pet, and anyone else. Potions are not counted here.
 
+- **Danger zones:** when the character farmed inside a danger zone or Polson Wetland: how many visits, the time inside and how many ended for low fusion power.
+
 Skills and healing are counted from this version on. Older runs show that they weren't counted.
 
 You can choose which period to review:
@@ -2461,6 +2485,10 @@ If the game does not provide a particular statistic, Uncle Farmer displays `null
 
 When a run farmed two maps or more, its results add a **Map by map** part: for each map, the time spent farming on it (not the trips away from it, nor a pause), its kills and kills an hour, the arnebia and the shards gained on it, the chests opened there and the deaths. A day's or a week's results add the maps up the same way. What was made on a map before the character leaves it (a trip to town, the end of a wait on another map) is counted for that map, and so is a death that sent the character to town. A run that farmed one map shows the results it always did. The Results window's "Last run" shows a run carried on after an interruption whole, its parts added up, as the end of the run does.
 
+### Danger zones in the results
+
+When a run farmed inside a [danger zone](#danger-zones) or Polson Wetland, its results add a line such as "Danger zones: 3 entries, 00:12 inside, left once for low fusion power", and the spoken summary says "zones: 3 entries, 12 min inside, left once for low fusion power". An entry is each time the bot starts farming inside: once the beast is on and it has gone in or, with Poison Immunity, as soon as the zone is open to it. In the Poison Swamp that can be before the character stands in the swamp, and the time then includes the farming around it. The time inside runs until the visit ends, without pauses, jobs or trips; the walk out of Polson Wetland counts, in the farming time too. Each visit ends once: for low fusion power (the leave line, or a trip the power would not cover), or for anything else (low HP, no monster left, the beast or the talent gone, a trip to town, the end of the farm, a death). If you press Stop while the character is inside, no leaving is counted, since it stays there. A day's or a week's results add these up; results saved by earlier versions have none.
+
 ### Quick results and spoken summaries
 
 You don't always need to open the Results window to check how things are going.
@@ -2469,7 +2497,7 @@ You don't always need to open the Results window to check how things are going.
 - Press **Ctrl+Shift+R** in Uncle Farmer to hear the same summary for the selected game.
 - When a run ends, Uncle Farmer speaks a short summary automatically.
 
-The summary starts with how long the character has farmed and how much of today's public area drop time is left, then the kills, contribution, experience and any level ups. For example: "farmed 2 h 15 min, drop time left 3 h 20 min, 340 kills, 4,183 contribution, 12,000 experience". The drop time comes from the character sheet; it is left out until the game has shown it. Damage and loot are in the Results window.
+The summary starts with how long the character has farmed and how much of today's public area drop time is left, then the kills, the chests opened and the danger zone visits (when there were any), contribution, experience and any level ups. For example: "farmed 2 h 15 min, drop time left 3 h 20 min, 340 kills, 4,183 contribution, 12,000 experience". The drop time comes from the character sheet; it is left out until the game has shown it. Damage and loot are in the Results window.
 
 You can also change the spoken results settings to hear an update every few minutes or turn these announcements off.
 

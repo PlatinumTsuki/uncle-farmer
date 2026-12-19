@@ -166,8 +166,9 @@ does not save an unprotected character. Only never standing there does.
 blocks every skill). The General talent Poison Immunity protects from the poison (the swamp and Polson
 Wetland), not from lava or fire.
 
-*For the bot:* it keeps out of the swamp, the lava lake and the bonfire, and farms inside one, or farms
-Polson Wetland, only when protected (User Guide, "Danger zones" and "Polson Wetland and its poison").
+*For the bot:* it keeps out of the swamp, the lava lake and the bonfire, and farms inside one (or walks
+into one with Walk to), or farms Polson Wetland, only when protected (User Guide, "Danger zones" and
+"Polson Wetland and its poison").
 
 
 ## Character

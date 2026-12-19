@@ -933,6 +933,9 @@ msgstr ""
 msgid "1 chest opened"
 msgstr "1 baú aberto"
 
+msgid "1 entry"
+msgstr ""
+
 msgid "1 game, bot running"
 msgstr "1 jogo, bot em execução"
 
@@ -2113,6 +2116,9 @@ msgid "Damage received: {dmg} ({hits} hits, {misses} misses)"
 msgstr "Dano recebido: {dmg} ({hits} acertos, {misses} erros)"
 
 msgid "Danger zones and Polson Wetland"
+msgstr ""
+
+msgid "Danger zones: {entries}, {time} inside, {left}"
 msgstr ""
 
 msgid "Date: write it as year-month-day, for example 2026-11-05"
@@ -3342,7 +3348,7 @@ msgstr "Liderando uma equipe"
 msgid "Leads to: {maps}"
 msgstr "Leva a: {maps}"
 
-msgid "Leave a zone when fusion power drops to:"
+msgid "Leave a zone when fusion power drops to (under 10, at your own risk):"
 msgstr ""
 
 msgid "Leave as it is"
@@ -7110,9 +7116,6 @@ msgstr "uma linha de bate-papo"
 msgid "a chest in sight, {n} steps away: going to open it"
 msgstr "baú à vista, a {n} passos: indo abri-lo"
 
-msgid "a chest in {zone}: left alone"
-msgstr ""
-
 msgid "a chest turned up on {map} - looking for it (up to {n} minutes)"
 msgstr "um baú apareceu em {map} — procurando (até {n} minutos)"
 
@@ -8235,6 +8238,9 @@ msgstr "farm não reconhece '{opt}'. Opções aceitas: {opts}"
 msgid "farmed {time}"
 msgstr "coletou por {time}"
 
+msgid "farming inside zones is off in the character's settings"
+msgstr ""
+
 msgid "farming inside zones is off: leaving {zone}"
 msgstr ""
 
@@ -8362,6 +8368,9 @@ msgstr ""
 msgid "fusion beast cooling down: waiting before going into {zone}"
 msgstr ""
 
+msgid "fusion power can't be read"
+msgstr ""
+
 msgid ""
 "fusion power can't be read (the game's agent is too old: update it) - staying out of the zones"
 msgstr ""
@@ -8377,6 +8386,9 @@ msgstr ""
 
 msgid "fusion power {n} - on foot until it is back to {back}"
 msgstr "poder de fusão {n} — a pé até voltar a {back}"
+
+msgid "fusion power {n} isn't over the leave line {line}"
+msgstr ""
 
 msgid "fusion power {n}: leaving {zone}"
 msgstr ""
@@ -8666,6 +8678,14 @@ msgstr "no jogo de {who}"
 msgid "in {zone} - leaving it"
 msgstr ""
 
+msgid ""
+"in {zone} at {x},{y} on {beast}: it comes off in about {n} minutes - leave before then, nothing watches once Walk to has ended"
+msgstr ""
+
+msgid ""
+"in {zone} at {x},{y}, protected by {what}: leave it yourself, nothing watches once Walk to has ended"
+msgstr ""
+
 msgid "in {zone}, protected by {what}"
 msgstr ""
 
@@ -8785,6 +8805,9 @@ msgid "left alone for now (took no damage, couldn't be reached or selected)"
 msgstr ""
 "deixado de lado por enquanto (não sofreu dano, não foi possível alcançar ou selecionar)"
 
+msgid "left once for low fusion power"
+msgstr ""
+
 msgid "left out by the only-fight / never-fight names"
 msgstr "ignorado pelas listas de nomes para sempre lutar / nunca lutar"
 
@@ -8807,6 +8830,9 @@ msgstr "saiu de {map} (morreu ou se moveu?) — voltando"
 
 msgid "left {map} while looking for the {name} circle"
 msgstr "saiu de {map} enquanto procurava o círculo {name}"
+
+msgid "left {n} times for low fusion power"
+msgstr ""
 
 msgid "left {team}, which another player leads"
 msgstr "saí de {team}, liderada por outro jogador"
@@ -9138,6 +9164,9 @@ msgstr "nenhum mapa de farm serve para o nível {level}"
 
 msgid "no free rebirth left today"
 msgstr "não há reencarnações gratuitas restantes hoje"
+
+msgid "no fusion beast is on"
+msgstr ""
 
 msgid "no gang named {gang} in the turret's list - {entry} skipped"
 msgstr ""
@@ -10266,6 +10295,9 @@ msgstr ""
 msgid "stopped after {n} pages: there may be more lots on the list"
 msgstr ""
 
+msgid "stopped at the edge of {zone} on {map}: {why}"
+msgstr ""
+
 msgid "stopped before the next level"
 msgstr "parou antes do próximo nível"
 
@@ -11384,6 +11416,9 @@ msgstr ""
 msgid "the next page of {gang}'s highlands didn't show"
 msgstr "a próxima página dos highlands de {gang} não apareceu"
 
+msgid "the only monsters left are in {zone}"
+msgstr ""
+
 msgid "the open menu is {what}"
 msgstr "o menu aberto é {what}"
 
@@ -11444,6 +11479,9 @@ msgid "the plan's stop time isn't a time (HH:MM)"
 msgstr ""
 
 msgid "the potions asked for are already there"
+msgstr ""
+
+msgid "the protection was lost"
 msgstr ""
 
 msgid "the purchase of {item} didn't show in the bag ({said})"
@@ -12096,6 +12134,9 @@ msgid ""
 msgstr ""
 "entrando primeiro em {village}: o jogo nos revive na última cidade visitada a pé"
 
+msgid "walking into {zone}, protected by {what}"
+msgstr ""
+
 msgid "walking on to {cell}"
 msgstr "caminhando até {cell}"
 
@@ -12268,6 +12309,9 @@ msgstr ""
 msgid "you joined the gang today: the game allows no donation until tomorrow"
 msgstr "você entrou na gangue hoje: o jogo só permite doar a partir de amanhã"
 
+msgid "zones: {entries}, {time} inside, {left}"
+msgstr ""
+
 msgid "{action} can't be used now."
 msgstr "{action} não pode ser usado agora."
 
@@ -12290,6 +12334,9 @@ msgid ""
 "{a}: the gang base's way out is in its outer hall, walled off from here - walk out yourself and start again"
 msgstr ""
 "{a}: a saída da base da guilda fica no salão externo, isolado daqui — saia manualmente e reinicie"
+
+msgid "{beast} expires soon"
+msgstr ""
 
 msgid "{beast} expires soon - not used in {zone}"
 msgstr ""
@@ -12364,6 +12411,9 @@ msgstr "{cave}: {n} eliminações em {m} minutos"
 
 msgid "{cell} can't be reached on {map}"
 msgstr "não é possível chegar a {cell} em {map}"
+
+msgid "{cell} is inside {zone} on {map}, out of reach from outside: {why}"
+msgstr ""
 
 msgid "{channel}: {room}"
 msgstr "{channel}: {room}"
@@ -13031,6 +13081,9 @@ msgstr "há {n} dias"
 msgid "{n} deaths"
 msgstr "{n} mortes"
 
+msgid "{n} entries"
+msgstr ""
+
 msgid "{n} experience"
 msgstr "{n} de experiência"
 
@@ -13436,6 +13489,9 @@ msgstr ""
 msgid "{what} can't be negative, not {value}"
 msgstr ""
 
+msgid "{what} can't be read and no fusion beast is on"
+msgstr ""
+
 msgid ""
 "{what} changed since it was interrupted, so it starts from the beginning"
 msgstr "{what} mudou desde a interrupção, então começa do início"
@@ -13451,6 +13507,9 @@ msgstr "{what} para {who} está aguardando: {why}"
 
 msgid "{what} for {who}: {outcome} ({why})"
 msgstr "{what} para {who}: {outcome} ({why})"
+
+msgid "{what} isn't activated and no fusion beast is on"
+msgstr ""
 
 msgid "{what} isn't activated: staying out of {zone}"
 msgstr ""
