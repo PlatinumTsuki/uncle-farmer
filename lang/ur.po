@@ -10383,6 +10383,11 @@ msgstr ""
 msgid "stopped inside {zone}: leave it yourself"
 msgstr "{zone} ke andar ruk gaye: khud bahar niklein"
 
+msgid ""
+"stopped inside {zone}: leave it yourself ({beast} comes off in about {n} minutes)"
+msgstr ""
+"{zone} ke andar ruk gaye: khud bahar niklein ({beast} taqreeban {n} minute mein utar jayegi)"
+
 msgid "stopped inside {zone}: leave it yourself ({beast} is still on)"
 msgstr "{zone} ke andar ruk gaye: khud bahar niklein ({beast} abhi on hai)"
 
@@ -12398,6 +12403,12 @@ msgid ""
 "{a}: the gang base's way out is in its outer hall, walled off from here - walk out yourself and start again"
 msgstr ""
 "{a}: gang base ka bahar ka rasta us ke outer hall mein hai, jo yahan se deewar se band hai - khud bahar nikal kar dobara shuru karein"
+
+msgid "{beast} expires soon - not used in {zone}"
+msgstr "{beast} jald expire ho jayegi - {zone} mein istemal nahi hogi"
+
+msgid "{beast} expires soon: leaving {zone}"
+msgstr "{beast} jald expire ho jayegi: {zone} se nikal rahe hain"
 
 msgid "{beast} is a Swift: its skills would be off - not used in {zone}"
 msgstr ""

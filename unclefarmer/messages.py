@@ -32,7 +32,7 @@ from typing import TYPE_CHECKING, Any, Protocol, TypeVar, TypeVarTuple
 
 from . import applog, jsonio, nearby, paths, settings, stats, trust
 from .clock import CLOCK, Clock
-from .engine import follow, logout, poisonmap, team
+from .engine import follow, hazards, logout, poisonmap, team
 from .engine.bot import Bot, Stopped
 from .engine.botparts.parts import Where
 from .errors import carry_on
@@ -609,9 +609,11 @@ class Messenger(threading.Thread):
         return _("Paused. Send resume to go on.") + self._fusion_note()
 
     def _fusion_note(self) -> str:
-        """On a map poisoned all over: how long the fusion beast lasts, after a pause, stop or come."""
+        """On a map poisoned all over, or farming a danger zone on it: how long the fusion beast lasts,
+        after a pause, stop or come."""
         run = self.host.run_for(self.pid)
-        note = poisonmap.pm_note(getattr(run, "bot", None)) if run else ""
+        bot = getattr(run, "bot", None) if run else None
+        note = poisonmap.pm_note(bot) or hazards.pm_note(bot)
         return " " + note if note else ""
 
     def cmd_resume(self, to: int, name: str, rest: str) -> str | None:

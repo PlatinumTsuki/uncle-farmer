@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Any
 from ... import gamemem, jsonio
 from ...errors import carry_on
 from ...i18n import _
-from .. import poisonmap, takeback
+from .. import hazards, poisonmap, takeback
 from .base import (NPC_HP, STOPPING, DayOver, GameBroken, GameLost, PausedUnread, Stopped, WrongCharacter)
 from ...clock import Flag, StopFlag
 from ...link import GameLink
@@ -133,6 +133,7 @@ class ReadingMixin(Parts):
             before = self._where()
             self.log(_("paused"))
             poisonmap.paused(as_bot(self))     # (on a poisoned map: how long the beast lasts)
+            hazards.paused(as_bot(self))       # (the same in a danger zone)
             try:
                 # The agent drops a connection that asks nothing for two minutes: a long pause
                 # used to end the run as "lost the connection" the moment it went on.

@@ -90,6 +90,15 @@ def owned(b: Bot) -> list[dict[str, Any]]:
     return rows
 
 
+def owned_again(b: Bot) -> list[dict[str, Any]]:
+    """owned(), asked once more a moment later when the list comes back empty (a busy game)."""
+    rows = owned(b)
+    if not rows:
+        b.sleep(0.3)
+        rows = owned(b)
+    return rows
+
+
 def usable(r: dict[str, Any], refused: Mapping[int, float], clock: Clock = CLOCK) -> bool:
     now = clock.time() * 1000
     return (refused.get(r["id"], 0) < clock.time()
@@ -419,13 +428,13 @@ def take_off(b: Bot) -> bool:
 def wear(b: Bot, beast_id: int) -> bool:
     """Fuse with this beast to go into a danger zone (outside it): as any beast, only after QUIET
     seconds without an attack. True once it is on."""
-    rows = owned(b)
+    rows = owned_again(b)
     want = next((r for r in rows if r["id"] == beast_id), None)
     if want is None:
         return False
     if not want["active"]:
         _put_on(b, rows, want, next((r for r in rows if r["active"]), None), FIGHT)
-    return any(r["id"] == beast_id and r["active"] for r in owned(b))
+    return any(r["id"] == beast_id and r["active"] for r in owned_again(b))
 
 
 def _press(b: Bot, rows: list[dict[str, Any]], beast: dict[str, Any], until_attacked: bool = False) -> bool:

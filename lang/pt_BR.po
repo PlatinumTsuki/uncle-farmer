@@ -10282,6 +10282,10 @@ msgstr ""
 msgid "stopped inside {zone}: leave it yourself"
 msgstr ""
 
+msgid ""
+"stopped inside {zone}: leave it yourself ({beast} comes off in about {n} minutes)"
+msgstr ""
+
 msgid "stopped inside {zone}: leave it yourself ({beast} is still on)"
 msgstr ""
 
@@ -12277,6 +12281,12 @@ msgid ""
 "{a}: the gang base's way out is in its outer hall, walled off from here - walk out yourself and start again"
 msgstr ""
 "{a}: a saída da base da guilda fica no salão externo, isolado daqui — saia manualmente e reinicie"
+
+msgid "{beast} expires soon - not used in {zone}"
+msgstr ""
+
+msgid "{beast} expires soon: leaving {zone}"
+msgstr ""
 
 msgid "{beast} is a Swift: its skills would be off - not used in {zone}"
 msgstr ""

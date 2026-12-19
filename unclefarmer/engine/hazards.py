@@ -168,6 +168,7 @@ class ZoneState:
         self.prey_at = -math.inf                  # ... and last looked for
         self.prey = False
         self.hold_at: float | None = None         # waiting for the quiet since
+        self.untold = False                       # inside: "in {zone}" still to be said
         self.block_until = -math.inf              # the beast wouldn't go on: not tried before
         self.block_for = 0.0
         self.distrust_until = -math.inf
@@ -721,12 +722,67 @@ def stopped(bot: Bot) -> None:
     name = zone_name_at(mid, x, y)
     if name:
         st.told_stopped = True
-        beast = _riding(bot)
-        if beast:
+        lasts = _beast_left(bot, st)
+        beast = None if lasts else _riding(bot)
+        if lasts:
+            bot.log(_("stopped inside {zone}: leave it yourself ({beast} comes off in about {n} minutes)",
+                      zone=name, beast=lasts[1], n=lasts[2]), speak=True)
+        elif beast:
             bot.log(_("stopped inside {zone}: leave it yourself ({beast} is still on)", zone=name, beast=beast),
                     speak=True)
         else:
             bot.log(_("stopped inside {zone}: leave it yourself", zone=name), speak=True)
+
+
+def _beast_left(bot: Bot, st: ZoneState) -> tuple[str, str, int] | None:
+    """(zone, beast, minutes it lasts) when a fusion beast that costs power is what protects us: we
+    stand in a zone, or farm one on that beast. One reading, no waiting (a Stop, a pause); None also
+    when the talent protects, or nothing can be read."""
+    if getattr(bot, "a", None) is None:
+        return None
+    try:
+        where = bot._where()      # pyright: ignore[reportPrivateUsage]
+        if where is None:
+            return None
+        mid, x, y = where
+        if mid is None:
+            return None
+        name = zone_name_at(mid, x, y)
+        if name is None:
+            if st.state not in (IN, LEAVING) or st.how != "beast" or st.mid != mid:
+                return None
+            name = st.name
+        talented = next((z for z in dangerzones.for_map(mid) if z.name == name and z.talent), None)
+        if talented is not None and _cycle().talent_active(bot, talented) is True:
+            return None
+        active = next((r for r in beasts.owned(bot) if r.get("active")), None)
+        if active is None or active.get("free"):
+            return None
+        me = bot.a.json("mem self")
+        power = _cycle().fresh_power(bot, me) if jsonio.is_object(me) else None
+        power = st.power if power is None else power
+    except (AgentError, OSError, ValueError, KeyError):
+        return None
+    return None if power is None else (name, str(active.get("name") or ""), int(power // 3))
+
+
+def paused(bot: Bot) -> None:
+    """Paused in a zone on a fusion beast that costs power: how long it lasts."""
+    st = _state(bot)
+    got = _beast_left(bot, st) if st is not None else None
+    if got:
+        bot.log(_("paused in {map}: the fusion beast comes off in about {n} minutes", map=got[0], n=got[2]),
+                speak=True)
+
+
+def pm_note(bot: object) -> str:
+    """For a player's pause, stop or come while we farm a zone on a fusion beast: how long it lasts, from
+    what was read last (no reading here: the messages have their own thread)."""
+    st = _state(bot)
+    if (st is None or st.state not in (IN, LEAVING) or st.how != "beast" or st.power is None
+            or getattr(bot, "_snap_map_id", None) != st.mid):
+        return ""
+    return _("in {map}: the fusion beast comes off in about {n} minutes", map=st.name, n=int(st.power // 3))
 
 
 def _riding(bot: Bot) -> str | None:
@@ -768,10 +824,12 @@ def _farms_inside(bot: object) -> bool:
 def died_inside(bot: Bot) -> str | None:
     """The zone we died in, or at its edge (where its hits were seen too): then never back on the
     spot. A death inside a zone farmed protected, with nothing casting at us, is its protection
-    failing."""
+    failing; so is any death after it was found failing, on the way out too."""
     st = _state(bot)
     if st is None:
         return None
+    if st.state in (IN, LEAVING) and st.due == "hit":
+        _cycle().protection_failed(bot)
     mid = bot.map_id()
     m = _model(mid)
     if m is None or _distance(m, *_cell(bot.me())) > _margin(mid):

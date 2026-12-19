@@ -2072,7 +2072,8 @@ A farm of it goes in only when something protects you:
 
 Without either, the farm is refused and said once, and the script or plan goes on with its other
 spots. If nothing else could be farmed, the run stops where it is, and a character chain leaves that
-character unticked for the day.
+character unticked for the day. A beast on cooldown (just after a dungeon, say) is not a refusal: the
+bot waits for it.
 
 With a beast, the trip stops at the door (Fertile Wilds, the sailing port or the water cave, on the side
 you come from). There, near the door (in a safe zone when there is one), the beast stays off until the
@@ -2152,8 +2153,8 @@ Walking out only limits the damage: a burst can still kill. After a death in one
 character never comes back on the spot: with Resurrection Crystals ticked it comes back at the start
 of the map with a crystal, otherwise where it would have before (a follower: on the map, unless the
 player it follows says otherwise). If you press Stop while the character is inside, the bot moves
-nothing and only tells you where it is (and that its fusion beast is still on): leave the zone
-yourself.
+nothing and only tells you where it is, and how many minutes its fusion beast still lasts: leave the
+zone yourself. Pause, and a player's `pause`, `stop` or `come` by message, say the minutes too.
 
 #### Farming inside a zone
 
@@ -2173,19 +2174,25 @@ to:** from 20 to 100 (100 by default). The go back line must be at least 10 abov
 isn't, OK raises it and a message says so.
 
 With the talent, the bot goes in once HP is at 95 % and nothing has taken any for 20 seconds, and farms
-the swamp like any other ground; if the talent is turned off meanwhile, it walks out.
+the swamp like any other ground (it says so once you stand in it); if the talent is turned off meanwhile,
+it walks out.
 
 With a beast it goes by visits. When a monster is in the zone, the bot takes the beast off and waits until
 the fusion power is back to the go back line. Then it waits for a quiet moment, a little away from the
 zone, taking on no new monster for up to 90 seconds. It puts the beast on outside, drinks red potions up to
 95 % HP (the beast raises your maximum HP, not your HP; without a red potion, being at full HP before the
-beast went on is enough) and goes in. Inside, it reads the fusion power and the beast every few seconds and
-walks out, beast still on:
+beast went on is enough) and goes in. The beast is kept off only while its power refills: if no quiet
+moment comes, no monster is left there, or your HP can't be brought up, the bot farms on with the beast and
+tries again later. A beast on cooldown is waited for, "auto" passes over a beast the game refused lately
+while another Fierce one would do, and a beast that expires within 3 minutes is not taken in.
+
+Inside, the bot reads the fusion power and the beast every few seconds and walks out, beast still on:
 
 - when the power reaches the leave line (a fight under way ends first while the power allows);
-- when the beast is gone, or a hit no monster cast took a fifth of your HP (that beast is not used again
-  that run, and the zone is left alone for 10 minutes);
-- when HP is under 60 %, or no monster has been in the zone for 45 seconds;
+- when the beast is gone or about to expire, or a hit no monster cast took a fifth of your HP (that beast
+  is not used again that run, and the zone is left alone for 10 minutes);
+- when HP is under 60 % (at once, even while a fight is being finished), or no monster has been in the zone
+  for 45 seconds;
 - before a trip to town, a `wait` by message, or the end of the farm.
 
 On the way out, only a monster that blocks the way is fought, and only while the beast or the talent

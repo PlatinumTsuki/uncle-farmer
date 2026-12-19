@@ -311,11 +311,12 @@ def start(bot: Bot, mid: int, instance: bool) -> None:
 
 
 def _why_not(bot: Bot, st: ZoneState) -> str:
-    """"" when a fusion beast can take us in, else why not (zonefarm.zone_beast's words)."""
+    """"" when a fusion beast can take us in - now, or once its cooldown is over - else why not
+    (zonefarm.zone_beast's words)."""
     if not bot.agent_sheet:
         return "agent"            # its power couldn't be read without a key
     beast, why = zonefarm.zone_beast(bot, st, _rows(bot))
-    return "" if beast is not None else why
+    return "" if beast is not None or why == "cooldown" else why
 
 
 def _refuse(bot: Bot, st: ZoneState, why: str, *, started: bool) -> NoReturn:
@@ -443,7 +444,7 @@ def _go_in(bot: Bot, st: ZoneState, beast: dict[str, Any]) -> None:
     v.beast, v.free = (beast["id"], str(beast["name"])), bool(beast.get("free"))
     v.due, v.entry_until, v.hold_at, v.block_for, v.alarm = "", 0.0, None, 0.0, -math.inf
     v.entered_at = v.power_at = v.read_done = now
-    v.read_at = now + zonefarm.READ_EVERY
+    v.read_at = now                      # (read at once, not in a few seconds)
     st.drops = []
     bot.farmed = True
     if v.farm is not None:
@@ -491,9 +492,9 @@ def _at_the_door(bot: Bot, st: ZoneState, here: int, door: Leg) -> bool:
         return True
     rows = _rows(bot)
     beast, why = zonefarm.zone_beast(bot, st, rows)
-    if beast is None:
+    if beast is None and why != "cooldown":
         _refuse(bot, st, why, started=True)      # (the only beast failed, expired, no longer chosen...)
-    if v.state == DISTRUST:
+    if v.state == DISTRUST or beast is None:     # (a beast cooling down is waited for)
         bot.sleep(WAIT_LOOK)
         return True
     active = _on(rows)
@@ -579,8 +580,10 @@ def _checked_in(bot: Bot, st: ZoneState, here: int, door: Leg, beast: dict[str, 
     elif got == "low":
         bot.log(_("not enough HP to go into {zone} yet", zone=PLACE.name))
         _abort(bot, st)
-    else:
+    elif zonefarm.riding_it(_rows(bot), beast["id"]):   # (still on: filling HP ran our other jobs too)
         _cross(bot, st, door, beast)
+    else:
+        _abort(bot, st)
 
 
 def _cross(bot: Bot, st: ZoneState, door: Leg, beast: dict[str, Any]) -> None:
@@ -659,6 +662,8 @@ def _left(bot: Bot, st: ZoneState, why: str) -> None:
             v.failed_name = v.beast[1]
     elif why in ("power", "unread", "short") and how == "beast":
         v.state, v.power_read_at = RECHARGE, now + zonefarm.RECHARGE_READ
+        if why == "unread":          # (what was read before tells nothing now: read afresh)
+            v.power, v.power_read_at = None, -math.inf
     if how == "beast" and v.beast and (mounted or why != "trip"):     # (a trip keeps a beast we didn't put on)
         v.take_off = True
         _take_off_later(bot, st, urgent=True)
@@ -784,17 +789,23 @@ def walk_due(bot: Bot) -> bool:
 
 
 def died(bot: Bot) -> bool:
-    """We died on it without the talent: never back on it. A death inside with nothing casting at us
-    is the beast failing - stay out a while (the beast isn't blamed: what was on can't be read)."""
+    """We died on it without the talent: never back on it. A death inside with nothing casting at us, or
+    on the way out once the beast was found failing, is the beast failing - stay out a while. Only a
+    beast found failing before the death is never used again (else what was on can't be read)."""
     st = _state(bot)
     if st is None or _here(bot) is None or immune(bot):
         return False
     v = st.poison
-    if v.farm is not None and v.state == IN and v.how == "beast" and not bot.attackers():
+    known = v.state in (IN, LEAVING) and v.due == "hit"
+    if v.farm is not None and v.how == "beast" and (known or (v.state == IN and not bot.attackers())):
         v.state, v.distrust_until = DISTRUST, bot.clock.time() + zonefarm.DISTRUST_FOR
         v.failed_beast = True
-        bot.log(_("{what} did not protect us in {zone} - staying out of it", what=v.beast[1] if v.beast else "?",
-                  zone=PLACE.name), speak=True)
+        if not known:
+            bot.log(_("{what} did not protect us in {zone} - staying out of it", what=v.beast[1] if v.beast else "?",
+                      zone=PLACE.name), speak=True)
+        elif v.beast:                  # (said when it failed)
+            st.failed.add(v.beast[0])
+            v.failed_name = v.beast[1]
     return True
 
 

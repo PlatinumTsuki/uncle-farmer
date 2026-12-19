@@ -1246,3 +1246,67 @@ def test_a_walk_to_the_map_right_after_a_fight_waits_for_its_beast(sim_env: Call
     bot.go(POLSON, DEEP)
     w = game.world
     assert w.map_id == POLSON and w.truth["beasts_on"] == 1 and w.truth["bare_longest"] == 0, w.truth
+
+
+# ------------------------------------------------------------------ the beast at the door, and after it
+
+class Potions(Fake):
+    """A stand-in with a red potion to fill up with on the way in."""
+
+    def potion(self, kind: str) -> tuple[str | None, str | None]:
+        return "1", "Large Red Potion"
+
+
+def _at_the_door(rows: list[dict[str, Any]]) -> Potions:
+    b = Potions(WILDS, 312, 296, rows)                       # at the waiting spot, all quiet
+    b.zone.poison.farm, b.zone.poison.how = POLSON, "beast"
+    b.farm_filter = (None, "", "", [])                                       # type: ignore[attr-defined]
+    return b
+
+
+def test_a_beast_cooling_down_lets_the_farm_start_and_is_waited_for() -> None:
+    rows = [_beast(usable_at=int((Clock().time() + 10) * 1000))]            # after a dungeon, say
+    b = _at_the_door(rows)
+    poisonmap.start(as_bot(b), POLSON, False)                              # not refused
+    b.farm_filter = (None, "", "", [])                                       # type: ignore[attr-defined]
+    for _i in range(3):
+        assert poisonmap.farm_round(as_bot(b), POLSON)
+    assert not b.crossed and not b.on() and not b.said("not farming")
+    b.clock.advance(12)
+    poisonmap.farm_round(as_bot(b), POLSON)
+    assert b.crossed and b.on() and b.zone.poison.state == hazards.IN
+
+
+def test_the_beast_gone_while_hp_fills_at_the_door_takes_no_one_in() -> None:
+    b = _at_the_door([_beast()])
+    real = b.look_after
+
+    def look_after(me: dict[str, Any] | None = None) -> dict[str, Any]:
+        for r in b.rows:                              # (a `wait` meanwhile: logged out and back in)
+            r["active"] = False
+        return real()
+    b.look_after = look_after                                              # type: ignore[method-assign]
+    poisonmap.farm_round(as_bot(b), POLSON)
+    assert not b.crossed and b.mid == WILDS
+
+
+def test_after_an_unreadable_power_the_door_reads_it_afresh() -> None:
+    b = _at_the_door([_on_beast()])
+    v = b.zone.poison
+    v.state, v.beast, v.power, v.power_read_at = hazards.IN, (501, "Shadow Wolf"), 99.8, b.clock.time() + 20
+    b.mid, b.pos, b.power = WILDS, (312.0, 296.0), 16.0
+    poisonmap._left(as_bot(b), b.zone, "unread")
+    assert v.state == hazards.RECHARGE and v.power is None
+    poisonmap.farm_round(as_bot(b), POLSON)
+    assert v.state == hazards.RECHARGE and not b.crossed
+
+
+@pytest.mark.parametrize("attacked", [False, True])
+def test_a_death_on_the_way_out_after_the_beast_failed_blames_it(attacked: bool) -> None:
+    b = Fake(POLSON, *DEEP, [_on_beast()])
+    v = b.zone.poison
+    v.farm, v.state, v.how, v.beast, v.due = POLSON, hazards.LEAVING, "beast", (501, "Shadow Wolf"), "hit"
+    b.hit_by = {-1} if attacked else set()
+    assert poisonmap.died(as_bot(b))
+    hazards.reset(as_bot(b))
+    assert v.state == hazards.DISTRUST and b.zone.failed == {501} and v.failed_name == "Shadow Wolf"

@@ -8,16 +8,17 @@ from __future__ import annotations
 import math
 import os
 import random
+import re
 import threading
 from collections.abc import Callable
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pytest
 
 import simgame
 from conftest import Clock, as_bot
-from unclefarmer import atlas, dangerzones, paths, settings
+from unclefarmer import atlas, dangerzones, messages, paths, settings
 from unclefarmer.engine import beasts, hazards, logout, zonefarm
 from unclefarmer.engine.bot import Bot
 from unclefarmer.engine.botparts.base import NoWay, Stopped
@@ -538,8 +539,10 @@ def test_a_stop_inside_with_the_beast_on_says_it(sim_env: Callable[..., simgame.
     with pytest.raises(Stopped):
         bot.farm(LAVA, minutes=8)
     assert w.in_zone() and any(b["active"] for b in w.beasts) and not game.held_keys()
-    assert [speak for line, speak in said
-            if line == "stopped inside lava lake: leave it yourself (Shadow Wolf is still on)"] == [True]
+    stops = [(line, speak) for line, speak in said if line.startswith("stopped inside lava lake")]
+    got = re.fullmatch(r"stopped inside lava lake: leave it yourself \(Shadow Wolf comes off in about (\d+) minutes\)",
+                       stops[0][0])
+    assert len(stops) == 1 and stops[0][1] and got and abs(int(got[1]) - w.fusion // 3) <= 1
     assert bot.zone.state == hazards.OUT and bot.zone.farm is None
 
 
@@ -863,10 +866,14 @@ def test_in_once_the_beast_is_on_and_hp_is_back(hp: int, red: bool) -> None:
 
 
 def test_without_potions_and_not_full_it_waits_and_never_puts_the_beast_on() -> None:
+    """The HP wait isn't for the power: the fight beast stays free meanwhile."""
     b = Keeper(hp=900, red=False)
     b.steps(8)
-    assert b.zone.state == hazards.WANT and not b.on()
+    assert b.zone.state == hazards.OUT and not b.on() and not b.zone.blocks_beast()
     assert b.lines.count("not enough HP to go into lava lake yet") == 1
+    b.hp = 1000
+    _until_in(b)
+    assert b.zone.state == hazards.IN
 
 
 def test_too_little_hp_with_the_beast_and_no_potion_to_drink_takes_it_off_again() -> None:
@@ -966,7 +973,22 @@ def test_switched_off_the_cycle_stops(state: str) -> None:
     b.zone.state = state
     b.p["hazard_farm"] = False
     b.steps(1)
-    assert b.zone.state == (hazards.DISTRUST if state == hazards.DISTRUST else hazards.OUT)
+    assert b.zone.state == hazards.OUT and not b.zone.blocks_beast()
+
+
+def test_switched_off_during_a_distrust_the_beast_is_free_and_the_distrust_keeps_its_time() -> None:
+    b = Keeper()
+    st = b.zone
+    st.state, st.failed_beast, st.distrust_until = hazards.DISTRUST, True, b.clock.time() + 600
+    b.p["hazard_farm"] = False
+    b.steps(1)
+    assert st.state == hazards.OUT and not st.blocks_beast()
+    b.p["hazard_farm"] = True
+    b.steps(1)
+    assert st.state == hazards.DISTRUST and st.blocks_beast()
+    b.clock.advance(601)
+    b.steps(1)
+    assert st.state != hazards.DISTRUST
 
 
 def test_after_a_distrust_the_beast_that_failed_is_never_used_again() -> None:
@@ -1055,9 +1077,9 @@ def test_no_prey_for_long_the_wait_to_go_in_is_given_up() -> None:
     b.steps(1)
     assert b.zone.state == hazards.WANT
     b.power, b.monsters = 100.0, []
-    b.clock.advance(zonefarm.READY_KEEP + 1)
+    b.clock.advance(zonefarm.REASON_FRESH + 1)
     b.steps(2)
-    assert b.zone.state == hazards.OUT
+    assert b.zone.state == hazards.OUT and not b.zone.blocks_beast()
 
 
 def test_the_wait_to_go_in_ends_when_the_beast_is_gone() -> None:
@@ -1205,3 +1227,299 @@ def test_what_a_protected_walk_out_may_fight(talent: bool, due: str, leaving: bo
     if leaving:
         b.zone.state, b.zone.leaving = hazards.LEAVING, dangerzones.POISON
     assert hazards.clearing(as_bot(b)) is clears
+
+
+# ------------------------------------------------------------------ what can change around the visit
+
+class Flaky(Keeper):
+    """A keeper whose beast list comes back unreadable once when asked to (fail_next)."""
+
+    def __init__(self, **kw: Any) -> None:
+        super().__init__(**kw)
+        self.fail_next = False
+
+    def json(self, line: str) -> Any:
+        if line == "mem self":
+            return self.me()
+        if line == "mem beasts" and self.fail_next:
+            self.fail_next = False
+            return {"error": "busy"}
+        return super().json(line)
+
+    def _where(self) -> tuple[int, float, float]:
+        return self.mid, self.pos[0], self.pos[1]
+
+
+def test_the_beast_gone_while_hp_fills_takes_no_one_in() -> None:
+    """Filling HP runs our other jobs too (a `wait` by message logs out and back in): looked at again."""
+    b = Keeper(hp=900)
+
+    def drink(kind: str, name: str | None, key: str | None) -> bool:
+        b.rows[0]["active"], b.maxhp, b.hp = False, 1000, 1000      # the beast comes off meanwhile
+        return True
+    b.drink = drink                                                           # type: ignore[method-assign]
+    b.steps(3)
+    assert b.zone.state != hazards.IN and not any(line.startswith("in lava lake, protected") for line in b.lines)
+
+
+def test_once_in_the_first_reading_is_at_once() -> None:
+    b = Keeper()
+    _until_in(b)
+    assert b.zone.read_at <= b.clock.time()
+
+
+def test_no_quiet_moment_gives_the_visit_up_and_the_beast_back() -> None:
+    """Monsters never let us have 20 quiet seconds: 90 s of waiting at most, then the fight beast is free
+    again; the next quiet moment is still taken."""
+    b = Keeper()
+    b.last_combat = b.clock.time()
+    free: list[bool] = []
+    for _i in range(60):                                   # three minutes, never calm
+        b.last_combat = b.clock.time()
+        b.steps()
+        free.append(not b.zone.blocks_beast())
+    assert any(free) and free.count(False) * 3.0 <= zonefarm.CALM_WAIT + 9.0
+    b.last_combat = -1e9                                   # quiet at last
+    _until_in(b)
+    assert b.zone.state == hazards.IN
+
+
+@pytest.mark.parametrize("what", ["refused", "no way"])
+def test_after_a_try_that_failed_the_beast_is_free(what: str) -> None:
+    b = Keeper()
+    if what == "refused":
+        b.works = False
+    else:
+        b.pos = (float(LAVA_SIDE[0]) - 2.0, LAVA_SIDE[1])                     # too near: step back first
+
+        def walk_to(cell: tuple[float, float], map_change: bool = False, near: Any = None) -> str:
+            raise NoWay("no way")
+        b.walk_to = walk_to                                                  # type: ignore[method-assign]
+    b.steps(8)
+    assert b.zone.block_until > b.clock.time() and b.zone.state == hazards.OUT and not b.zone.blocks_beast()
+
+
+@pytest.mark.parametrize("state", [hazards.WANT, hazards.RECHARGE])
+def test_the_beast_stays_on_while_something_attacks(state: str) -> None:
+    b = Keeper(power=40.0)
+    b.rows[0]["active"], b.maxhp, b.hit_by = True, 1100, {-1}
+    b.zone.state = state
+    b.steps(3)
+    assert b.on()
+    b.hit_by = set()
+    b.steps(3)
+    assert not b.on()
+
+
+@pytest.mark.parametrize("pick", ["auto", "Shadow Wolf"])
+def test_a_beast_about_to_expire_is_not_taken_in(pick: str) -> None:
+    b = Keeper(fight_beast=pick)
+    b.rows[0]["expires_at"] = int((b.clock.time() + 100) * 1000)
+    b.steps(4)
+    assert b.zone.state == hazards.OUT and not b.on()
+    assert b.lines.count("Shadow Wolf expires soon - not used in lava lake") == 1
+
+
+def test_inside_a_beast_about_to_expire_walks_us_out() -> None:
+    b = Keeper()
+    b.rows[0]["expires_at"] = int((b.clock.time() + 600) * 1000)
+    _until_in(b)
+    assert b.zone.state == hazards.IN
+    b.rows[0]["expires_at"] = int((b.clock.time() + 100) * 1000)
+    zonefarm.watch(as_bot(b), b.me())
+    assert b.zone.due == "expiring" and "Shadow Wolf expires soon: leaving lava lake" in b.lines
+
+
+@pytest.mark.parametrize("refusals,usable_at,got,why", [
+    ({1: 1}, 0, 2, ""),                       # refused, not taken since: the other Fierce one
+    ({1: 1, 2: 1}, 0, 1, ""),                 # both once: the strongest again
+    ({1: 2, 2: 1}, 0, 2, ""),                 # ... then the less refused one
+    ({}, 1_010_000, None, "cooldown"),        # not for ten seconds yet: waited for
+])
+def test_auto_passes_over_a_refused_beast_and_waits_out_a_cooldown(
+        refusals: dict[int, int], usable_at: int, got: int | None, why: str) -> None:
+    b = Picker("auto" if not usable_at else "Shadow Wolf")
+    b.beast_refusals = refusals                                      # type: ignore[attr-defined]
+    rows = [dict(r) for r in ROWS]
+    rows[0]["usable_at"] = usable_at
+    beast, reason = zonefarm.zone_beast(as_bot(b), b.zone, rows)
+    assert (beast["id"] if beast else None) == got and reason == why
+
+
+def test_a_beast_the_game_will_not_take_gives_way_to_the_other_fierce_one() -> None:
+    """The stronger one too high a level, say: its retries come with the zone's, each later, and it was
+    taken up again every time."""
+    b = Keeper(fight_beast="auto")
+    b.rows.append({"id": 502, "name": "Iron Beetle", "active": False, "usable_at": 0, "expires_at": 0})
+    real = b.key
+
+    def key(k: str, ms: int = 60) -> None:
+        if b.rows[b.cursor]["name"] != "Shadow Wolf":                  # the game never takes it
+            real(k, ms)
+    b.key = key                                                             # type: ignore[method-assign]
+    for _i in range(100):
+        b.steps()
+        if b.zone.state == hazards.IN:
+            break
+        b.clock.advance(30.0)
+    assert b.zone.state == hazards.IN and b.zone.beast == (502, "Iron Beetle")
+
+
+def test_a_beast_cooling_down_is_waited_for_without_a_word() -> None:
+    b = Keeper()
+    b.rows[0]["usable_at"] = int((b.clock.time() + 10) * 1000)
+    b.steps(2)
+    assert b.zone.state == hazards.OUT and not any("choose a Fierce" in line for line in b.lines)
+    _until_in(b)
+    assert b.zone.state == hazards.IN
+
+
+@pytest.mark.parametrize("where", ["want", "confirm"])
+def test_one_unreadable_beast_list_refuses_nothing(where: str) -> None:
+    b = Flaky()
+    if where == "want":
+        b.steps(1)
+        assert b.zone.state == hazards.WANT
+        b.fail_next = True
+        b.steps(1)
+    else:
+        b.ask_sheet = lambda force=False: setattr(b, "fail_next", True)       # type: ignore[method-assign]
+    _until_in(b)
+    assert b.zone.state == hazards.IN
+    assert not any(line.startswith(("choose a Fierce", "Shadow Wolf wouldn't")) for line in b.lines)
+
+
+def test_an_unreadable_beast_list_keeps_the_beast_to_take_off() -> None:
+    b = Flaky()
+    b.rows[0]["active"] = True
+    st = b.zone
+    st.take_off, st.beast = True, (501, "Shadow Wolf")
+    b.json = lambda line: [] if line == "mem beasts" else {"talents": []}      # type: ignore[method-assign]
+    zonefarm._take_off_later(as_bot(b), st, urgent=True)
+    assert st.take_off
+
+
+def test_after_an_unreadable_power_the_go_back_line_is_read_afresh() -> None:
+    b = Keeper()
+    _until_in(b)
+    st = b.zone
+    st.power, st.power_read_at, st.due = 99.8, b.clock.time() + 20, "unread"
+    zonefarm.left(as_bot(b))
+    b.power = 16.0
+    b.steps(1)
+    assert st.state == hazards.RECHARGE and any(line.startswith("fusion power 16: waiting for 100")
+                                                for line in b.lines)
+
+
+def test_a_boss_coming_ends_the_wait_for_a_quiet_moment() -> None:
+    b = Keeper()
+    b.last_combat = b.clock.time()
+    b.steps(1)
+    b.farming_on = LAVA                                              # type: ignore[attr-defined]
+    b.monsters.append({"id": -9, "kind": "monster", "name": "Death Worm", "hp": 1000, "maxhp": 1000,
+                       "x": b.pos[0] + 20, "y": b.pos[1]})
+    walked = len(b.walked)
+    assert not zonefarm.tick(as_bot(b), b.snap()) and len(b.walked) == walked
+
+
+def test_a_pause_a_stop_and_a_message_say_how_long_the_beast_lasts() -> None:
+    b = Flaky()
+    _until_in(b)
+    b.pos, b.power = b.at_the_monster(), 30.0
+    hazards.paused(as_bot(b))
+    assert b.lines[-1] == "paused in lava lake: the fusion beast comes off in about 10 minutes"
+    b.zone.power, b._snap_map_id = 27.0, LAVA                        # type: ignore[attr-defined]
+    assert hazards.pm_note(b) == "in lava lake: the fusion beast comes off in about 9 minutes"
+    assert hazards.pm_note(object()) == ""
+    b.stop_event = threading.Event()                                 # type: ignore[attr-defined]
+    b.stop_event.set()                                               # type: ignore[attr-defined]
+    hazards.stopped(as_bot(b))
+    assert b.lines[-1] == "stopped inside lava lake: leave it yourself (Shadow Wolf comes off in about 10 minutes)"
+
+
+def test_a_message_answers_with_the_minutes_left_in_a_zone() -> None:
+    b = Flaky()
+    _until_in(b)
+    b.zone.power, b._snap_map_id = 45.0, LAVA                        # type: ignore[attr-defined]
+
+    class Host:
+        def run_for(self, pid: int) -> Any:
+            return type("Run", (), {"bot": b})()
+
+    class Me:
+        host, pid = Host(), 1
+    note = messages.Messenger._fusion_note(cast(Any, Me()))
+    assert note == " in lava lake: the fusion beast comes off in about 15 minutes"
+
+
+def test_with_the_talent_a_pause_gives_no_countdown() -> None:
+    b = Flaky()
+    b.mid, b.pos = SWAMP, (28.0, 212.0)
+    b.rows[0]["active"] = True
+    b.json = lambda line: ([dict(r) for r in b.rows] if line == "mem beasts"      # type: ignore[method-assign]
+                           else {"talents": [{"id": 1, "b": 1, "name": "Poison Immunity"}]})
+    hazards.paused(as_bot(b))
+    assert not b.lines
+
+
+def test_the_pause_line_comes_on_a_pause_inside(sim_env: Callable[..., simgame.SimGame]) -> None:
+    game, bot, said = _game(sim_env, LAVA, LAVA_SIDE)
+    w = game.world
+    paused: list[float] = []
+    real = game.clock.wait
+
+    def pause() -> None:
+        if not paused and bot.zone.state == hazards.IN and w.in_zone():
+            paused.append(game.clock.time())
+            bot.paused.set()
+
+    def wait(event: Any, timeout: float | None = None) -> bool:     # (paused, only the clock moves)
+        if bot.paused.is_set() and game.clock.time() - paused[0] > 3:
+            bot.paused.clear()
+        return real(event, timeout)
+    game.clock.wait = wait                                          # type: ignore[method-assign]
+    _watch(game, 0.5, pause, times=1200)
+    bot.farm(LAVA, minutes=4)
+    assert paused and [speak for line, speak in said
+                       if line.startswith("paused in lava lake: the fusion beast comes off in about")] == [True]
+
+
+def test_the_talent_line_is_said_once_we_stand_in_the_zone() -> None:
+    b = Keeper()
+    b.mid, b.pos, b.zone.farm = SWAMP, (120.0, 60.0), SWAMP
+    b.json = lambda line: ([] if line == "mem beasts"                         # type: ignore[method-assign]
+                           else {"talents": [{"id": 1, "b": 1, "name": "Poison Immunity"}]})
+    b.steps(2)
+    assert b.zone.state == hazards.IN and not any(line.startswith("in Poison Swamp") for line in b.lines)
+    b.pos = (28.0, 212.0)
+    zonefarm.watch(as_bot(b), b.me())
+    zonefarm.watch(as_bot(b), b.me())
+    assert b.lines.count("in Poison Swamp, protected by Poison Immunity") == 1
+
+
+@pytest.mark.parametrize("attacked,at", [(False, (30.0, 150.0)), (True, (30.0, 150.0)), (True, LAVA_SIDE)])
+def test_a_death_after_the_beast_failed_blames_it(attacked: bool, at: tuple[float, float]) -> None:
+    b = Visitor(LAVA, *at)
+    st = b.zone
+    st.state, st.how, st.mid, st.kind, st.name, st.beast, st.due = (
+        hazards.LEAVING, "beast", LAVA, dangerzones.FIRE, "lava lake", (501, "Shadow Wolf"), "hit")
+    b.attackers = lambda: {-1} if attacked else set()                  # type: ignore[method-assign]
+    hazards.died_inside(as_bot(b))
+    hazards.reset(as_bot(b))
+    assert st.state == hazards.DISTRUST and st.failed == {501} and st.failed_beast
+
+
+@pytest.mark.parametrize("due", ["", "power"])
+def test_low_hp_leaves_at_once_even_while_a_low_power_exit_waits(due: str) -> None:
+    b = Keeper()
+    _until_in(b)
+    st = b.zone
+    b.in_fight = True
+    if due:
+        st.power = 30.0
+        zonefarm._leave_for(as_bot(b), st, due)
+        assert not hazards.due_now(as_bot(b), st)          # the fight is finished first...
+    b.hp = 400
+    zonefarm.watch(as_bot(b), b.me())
+    assert hazards.due_now(as_bot(b), st) and "HP is low: leaving lava lake" in b.lines
+    assert st.due == (due or "hp")                          # (a power exit still recharges)

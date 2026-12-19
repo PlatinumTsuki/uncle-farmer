@@ -8,7 +8,9 @@ look_after (watch):
   OUT       farming outside; a monster to farm in the zone asks for a visit
   WANT      still outside: no beast that costs fusion power goes on until the power is back to the
             line; then, once it is quiet, the beast goes on and is checked: the game shows it, the
-            power, HP at 95 % (red potions; without one, as full as before it went on)
+            power, HP at 95 % (red potions; without one, as full as before it went on). A wait that
+            isn't for the power (nothing to farm there, no quiet moment, too little HP) gives the
+            visit up for now instead (OUT), the beast free again
   IN        the zone is open: walks, targets and patrols go in. The power, the beast or the talent are
             read every few seconds; a reason to leave (due) ends the visit
   LEAVING   walking out with the beast on (engine/hazards)
@@ -28,9 +30,9 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from .. import atlas, dangerzones, jsonio
-from ..clock import clock_for
+from ..clock import Clock, clock_for
 from ..i18n import N_, _
-from . import beasts, combos, hazards, picking
+from . import beasts, bosses, combos, hazards, picking
 from .botparts.base import STOPPING, NoWay, note_failure, skill_things, snap_map
 from .hazards import DISTRUST, IN, LEAVING, OUT, RECHARGE, WANT, ZoneState
 
@@ -42,7 +44,8 @@ SHEET_FRESH = 12.0        # a sheet (or points key) reading older than this is n
 STALE = 15.0              # inside with no reading for this long: leave
 PREY_EVERY = 2.0          # seconds between two looks for a monster to farm in the zone
 REASON_FRESH = 10.0       # a monster seen in the zone this recently still asks for a visit
-READY_KEEP = 300.0        # ...and once the power is back, the visit waits this long for one
+EXPIRY_ENTRY = 180.0      # a beast that expires goes into a zone only with more than this left...
+EXPIRY_LEAVE = 120.0      # ...and inside, under this, we walk out
 IDLE_LEAVE = 45.0         # inside with no monster in the zone for this long: leave
 LOW_HP = 0.60             # under this share of HP inside, with a beast: leave (less time exposed)
 ENTER_HP = 0.95           # the share of HP to go in with
@@ -71,6 +74,7 @@ DUE_LINES = {
     "power": N_("fusion power {n}: leaving {zone}"),
     "unread": N_("fusion power can't be read: leaving {zone}"),
     "beast": N_("{beast} is off: leaving {zone}"),
+    "expiring": N_("{beast} expires soon: leaving {zone}"),
     "talent": N_("{what} can't be confirmed: leaving {zone}"),
     "hit": N_("{what} did not protect us in {zone} - staying out of it"),
     "hp": N_("HP is low: leaving {zone}"),
@@ -137,11 +141,14 @@ def talent_active(bot: Bot, zone: dangerzones.Zone | dangerzones.PoisonedMap) ->
     return zone.talent in combos.active_talents(sk)
 
 
-def zone_beast(bot: Bot, st: ZoneState, rows: list[dict[str, Any]]) -> tuple[dict[str, Any] | None, str]:
-    """The beast to go in with: the "fight as fusion beast" setting, a Fierce one of ours, usable and
-    never found not to protect. (beast, "") or (None, why): "swift:<name>" for a beast whose skills
-    are off in a fight, "unknown:<name>" for one the bot's list doesn't have (it can't tell),
-    "failed" for one that didn't protect us, else "none"."""
+def zone_beast(bot: Bot, st: ZoneState, rows: list[dict[str, Any]],
+               last: float = 0.0) -> tuple[dict[str, Any] | None, str]:
+    """The beast to go in with: the "fight as fusion beast" setting, a Fierce one of ours, not expired
+    (nor expiring within `last` seconds), never found not to protect, and one that can be put on now.
+    "auto" passes over one the game refused lately while another would do. (beast, "") or (None, why):
+    "swift:<name>" for a beast whose skills are off in a fight, "unknown:<name>" for one the bot's list
+    doesn't have (it can't tell), "failed" for one that didn't protect us, "expiring:<name>",
+    "cooldown" for one the game won't let on just yet (it is waited for), else "none"."""
     pick = str(bot.p.get("fight_beast", "none") or "none")
     if pick == "none":
         return None, "none"
@@ -149,11 +156,38 @@ def zone_beast(bot: Bot, st: ZoneState, rows: list[dict[str, Any]]) -> tuple[dic
     if pick != "auto" and pool and pool[0].get("kind") in ("swift", "unknown"):
         return None, "%s:%s" % (pool[0]["kind"], pick)
     clock = clock_for(bot)
-    fierce = [r for r in pool if r.get("kind") == "fierce" and beasts.usable(r, {}, clock)]
-    pool = [r for r in fierce if r["id"] not in st.failed]
-    if not pool:
+    fierce = [r for r in pool if r.get("kind") == "fierce" and _lasts(r, clock, 0.0)]
+    good = [r for r in fierce if r["id"] not in st.failed]
+    if not good:
         return None, "failed" if fierce else "none"
-    return max(pool, key=lambda r: (r.get("level", 0), r.get("hp", 0))), ""
+    lasting = [r for r in good if _lasts(r, clock, last)]
+    if not lasting:
+        return None, "expiring:%s" % max(good, key=_strength)["name"]
+    ready = [r for r in lasting if r.get("active") or beasts.usable(r, {}, clock)]
+    if not ready:
+        return None, "cooldown"
+    # refusals in a row, forgotten once it is taken (Bot.beast_refusals): a time-based one would have
+    # run out again by the next try, and the same beast be refused for ever
+    refusals: dict[int, int] = getattr(bot, "beast_refusals", {})
+    return max(ready, key=lambda r: (0 if r.get("active") else -refusals.get(r["id"], 0), *_strength(r))), ""
+
+
+def _strength(r: dict[str, Any]) -> tuple[int, int]:
+    return r.get("level", 0), r.get("hp", 0)
+
+
+def _lasts(r: dict[str, Any], clock: Clock, seconds: float) -> bool:
+    """A beast that expires (expires_at, in ms; 0: never) has more than `seconds` left."""
+    until = r.get("expires_at") or 0
+    return not until or until / 1000.0 - clock.time() > seconds
+
+
+def _rows(bot: Bot) -> list[dict[str, Any]]:
+    """Our fusion beasts. An empty list is asked for once more when the settings name one: one
+    unreadable list must not speak a refusal."""
+    if str(bot.p.get("fight_beast", "none") or "none") == "none":
+        return beasts.owned(bot)
+    return beasts.owned_again(bot)
 
 
 def _zone(mid: int) -> dangerzones.Zone | None:
@@ -229,15 +263,21 @@ def _away(bot: Bot, st: ZoneState) -> bool:
     if st.state in (IN, LEAVING):
         moved_off(bot)
         return False
-    return st.state in (WANT, RECHARGE) and _keep_off(bot, st, beasts.owned(bot))
+    return st.state in (WANT, RECHARGE) and _keep_off(bot, st, _rows(bot))
 
 
 def _switched_off(bot: Bot, st: ZoneState) -> bool:
     if st.state == IN:
         _leave_for(bot, st, "off")
-    elif st.state != DISTRUST:
-        st.state = OUT
+    elif st.state != LEAVING:
+        _give_up(st)         # (nothing is kept for a zone now; a distrust keeps its time for later)
     return False
+
+
+def _give_up(st: ZoneState) -> None:
+    """The way in is put off, not for the power: the beast is free again (one put on for the entry comes
+    off once nothing attacks us)."""
+    st.take_off, st.state, st.mounted, st.entry_until = st.take_off or st.mounted, OUT, False, 0.0
 
 
 def _first_look(bot: Bot, st: ZoneState, zone: dangerzones.Zone) -> None:
@@ -248,9 +288,9 @@ def _first_look(bot: Bot, st: ZoneState, zone: dangerzones.Zone) -> None:
         return
     why = "agent"
     if bot.agent_sheet:
-        beast, why = zone_beast(bot, st, beasts.owned(bot))
-        if beast is not None:
-            return
+        beast, why = zone_beast(bot, st, _rows(bot), EXPIRY_ENTRY)
+        if beast is not None or why == "cooldown":
+            return          # (a cooldown runs out: we go in with that beast then)
     if zone.talent and talent is False:           # (unreadable: not said to be off)
         say_once(bot, st, ("talent", zone.name),
                   _("{what} isn't activated: staying out of {zone}", what=zone.talent, zone=zone.name))
@@ -269,7 +309,7 @@ def _talent(bot: Bot, st: ZoneState, zone: dangerzones.Zone) -> bool:
 def _by_talent(bot: Bot, st: ZoneState, snap: dict[str, Any], zone: dangerzones.Zone) -> bool:
     """With the talent there is no beast and no power line: in once HP is up and it has been quiet."""
     if st.state != OUT:
-        st.take_off, st.state, st.mounted = st.mounted, OUT, False
+        _give_up(st)
     prey = _prey(bot, st, snap, zone)
     me = snap["self"]
     healthy = me.get("hp", 0) >= ENTER_HP * (me.get("maxhp") or 1)
@@ -284,24 +324,50 @@ def _by_talent(bot: Bot, st: ZoneState, snap: dict[str, Any], zone: dangerzones.
 
 
 def _out(bot: Bot, st: ZoneState, snap: dict[str, Any], zone: dangerzones.Zone) -> bool:
-    """Farming outside: a monster to farm in the zone asks for a visit with the beast."""
-    if not bot.agent_sheet or not _prey(bot, st, snap, zone):
+    """Farming outside: a monster to farm in the zone asks for a visit with the beast - not while the
+    last try is put off, nor while a wait for it would be for nothing (too little HP, no quiet moment
+    just before and none now)."""
+    if not bot.agent_sheet or bot.clock.time() < st.block_until or not _prey(bot, st, snap, zone):
         return False
-    beast, why = zone_beast(bot, st, beasts.owned(bot))
+    rows = _rows(bot)
+    beast, why = zone_beast(bot, st, rows, EXPIRY_ENTRY)
     if beast is None:
         say_why(bot, st, zone, why)
-    else:
-        st.state, st.beast, st.hold_at = WANT, (beast["id"], str(beast["name"])), None
+    elif _hp_for_entry(bot, st, snap, zone, rows, beast) and (calm(bot) or not _no_quiet(bot, st)):
+        st.state, st.beast = WANT, (beast["id"], str(beast["name"]))
     return False
+
+
+def _hp_for_entry(bot: Bot, st: ZoneState, snap: dict[str, Any], zone: dangerzones.Zone,
+                  rows: list[dict[str, Any]], beast: dict[str, Any]) -> bool:
+    """HP enough to go in with this beast: a red potion to fill up with, or full as without it (it adds
+    to the max only). Else said once."""
+    if has_red(bot):
+        return True
+    me = snap["self"]
+    top = me.get("maxhp", 0) or 1
+    if riding_it(rows, beast["id"]):
+        top -= float(beast.get("hp") or 0)
+    if me.get("hp", 0) >= top:
+        return True
+    say_once(bot, st, ("hp", zone.name), _("not enough HP to go into {zone} yet", zone=zone.name))
+    return False
+
+
+def _no_quiet(bot: Bot, st: ZoneState) -> bool:
+    """A wait for a quiet moment ran out lately: no new one for CALM_AGAIN (a quiet one is still
+    taken)."""
+    return st.hold_at is not None and CALM_WAIT < bot.clock.time() - st.hold_at <= CALM_WAIT + CALM_AGAIN
 
 
 def _want(bot: Bot, st: ZoneState, snap: dict[str, Any], zone: dangerzones.Zone) -> bool:
     """Outside, on the way in: the beast kept off until the power is back, then put on once it is
-    quiet."""
-    rows = beasts.owned(bot)
-    beast, why = zone_beast(bot, st, rows)
+    quiet. No beast is kept off for any other wait: nothing left to farm there, no way away from the
+    zone, too little HP or no quiet moment give the visit up for now."""
+    rows = _rows(bot)
+    beast, why = zone_beast(bot, st, rows, EXPIRY_ENTRY)
     if beast is None:
-        st.take_off, st.state, st.mounted = st.mounted, OUT, False
+        _give_up(st)
         say_why(bot, st, zone, why)
         return False
     st.beast = (beast["id"], str(beast["name"]))
@@ -314,17 +380,16 @@ def _want(bot: Bot, st: ZoneState, snap: dict[str, Any], zone: dangerzones.Zone)
         if not _power_back(bot, st, zone):
             return False
     _prey(bot, st, snap, zone)
-    if now - st.reason_at > REASON_FRESH:
-        if now - st.reason_at > READY_KEEP:       # nothing to farm there for long: farming as before
-            st.take_off, st.state, st.mounted = st.mounted, OUT, False
+    if (now - st.reason_at > REASON_FRESH or now < st.block_until
+            or not _hp_for_entry(bot, st, snap, zone, rows, beast)):
+        _give_up(st)
         return False
-    if now < st.block_until:
+    if calm(bot):
+        return _step_back(bot, st, snap, zone) or _enter(bot, st, zone, beast)
+    if _no_quiet(bot, st):
+        _give_up(st)
         return False
-    if not calm(bot):
-        me = snap["self"]
-        ready = has_red(bot) or me.get("hp", 0) >= (me.get("maxhp") or 1)
-        return ready and _hold(bot, st, snap, zone)
-    return _step_back(bot, st, snap, zone) or _enter(bot, st, zone, beast)
+    return _hold(bot, st, snap, zone)
 
 
 def _off_to_refill(bot: Bot, st: ZoneState, rows: list[dict[str, Any]], active: dict[str, Any] | None,
@@ -362,8 +427,8 @@ def _hold(bot: Bot, st: ZoneState, snap: dict[str, Any], zone: dangerzones.Zone)
     CALM_WAIT seconds (one striking us is still fought). True while holding (the farm loop looks
     again)."""
     now = bot.clock.time()
-    if now < st.block_until:
-        return False               # (the way away from the zone failed just before)
+    if now < st.block_until or bosses.coming(bot, snap) is not None:
+        return False               # (the way away from the zone failed just before; a boss comes first)
     if st.hold_at is None or now - st.hold_at > CALM_WAIT + CALM_AGAIN:
         st.hold_at = now
         say_once(bot, st, "quiet", _("waiting for a quiet moment"))
@@ -407,7 +472,7 @@ def _enter(bot: Bot, st: ZoneState, zone: dangerzones.Zone, beast: dict[str, Any
     """The beast on (outside), checked, and in."""
     me = bot.me()
     hp, top = me.get("hp", 0), me.get("maxhp", 0) or 1
-    if riding_it(beasts.owned(bot), beast["id"]):
+    if riding_it(_rows(bot), beast["id"]):
         full = top - float(beast.get("hp") or 0)     # on already: the max without it (the game adds its HP)
     else:
         full = top if hp >= top else None
@@ -431,7 +496,7 @@ def _confirm(bot: Bot, st: ZoneState, zone: dangerzones.Zone, beast: dict[str, A
     line and HP is at ENTER_HP (red potions), or, without one, as full as before it went on."""
     bot.ask_sheet(force=True)
     power = fresh_power(bot)
-    if not riding_it(beasts.owned(bot), beast["id"]):
+    if not riding_it(_rows(bot), beast["id"]):
         _refused(bot, st, zone, str(beast["name"]))
         return
     if power is None or power < lines(bot)[0] + ENTER_OVER_EXIT:
@@ -443,8 +508,18 @@ def _confirm(bot: Bot, st: ZoneState, zone: dangerzones.Zone, beast: dict[str, A
     elif got == "low":
         bot.log(_("not enough HP to go into {zone} yet", zone=zone.name))
         _abort(bot, st)
-    else:
+    elif _still_on(bot, beast):
         _go_in(bot, st, zone, "beast", beast)
+    else:
+        _abort(bot, st)
+
+
+def _still_on(bot: Bot, beast: dict[str, Any]) -> bool:
+    """Looked at again after filling HP (that wait runs our other jobs too, messages among them): the
+    beast still on, and the power, when it can be read, over the leave line."""
+    bot.ask_sheet(force=True)
+    power = fresh_power(bot)
+    return riding_it(_rows(bot), beast["id"]) and (power is None or power > lines(bot)[0])
 
 
 def fill_hp(bot: Bot, full: float | None) -> str:
@@ -516,9 +591,21 @@ def _go_in(bot: Bot, st: ZoneState, zone: dangerzones.Zone, how: str, beast: dic
         st.take_off = False              # (with the talent, a beast put on for an entry still comes off)
     st.due, st.entry_until, st.hold_at, st.block_for = "", 0.0, None, 0.0
     st.entered_at = st.reason_at = st.power_at = st.talent_at = st.read_done = now
-    st.read_at, st.alarm, st.drops = now + READ_EVERY, -math.inf, []
-    key = ("in", zone.name)
-    bot.log(_("in {zone}, protected by {what}", zone=zone.name, what=_what(st)), speak=key not in st.said)
+    st.read_at, st.alarm, st.drops = now, -math.inf, []       # (read at once, not in a few seconds)
+    st.untold = True
+    _tell_in(bot, st)
+
+
+def _tell_in(bot: Bot, st: ZoneState, me: dict[str, Any] | None = None) -> None:
+    """The word of going into a zone. With the talent it opens wherever we are (at a farm's start, say):
+    said once we stand in it."""
+    if st.how == "talent":
+        me = bot.me() if me is None else me
+        if st.mid is None or atlas.model(st.mid).in_zone(float(me["x"]), float(me["y"])) is None:
+            return
+    st.untold = False
+    key = ("in", st.name)
+    bot.log(_("in {zone}, protected by {what}", zone=st.name, what=_what(st)), speak=key not in st.said)
     st.said.add(key)
 
 
@@ -531,7 +618,7 @@ def _what(st: ZoneState) -> str:
 
 def _recharge(bot: Bot, st: ZoneState, snap: dict[str, Any], zone: dangerzones.Zone) -> bool:
     """After low power: the beast off until the power is back to the line."""
-    if _keep_off(bot, st, beasts.owned(bot)):
+    if _keep_off(bot, st, _rows(bot)):
         return True
     _prey(bot, st, snap, zone)
     back = lines(bot)[1]
@@ -539,7 +626,7 @@ def _recharge(bot: Bot, st: ZoneState, snap: dict[str, Any], zone: dangerzones.Z
     if power is None:
         return False
     if power >= back - POWER_TOL:
-        st.state = WANT if bot.clock.time() - st.reason_at <= READY_KEEP else OUT
+        st.state = WANT if bot.clock.time() - st.reason_at <= REASON_FRESH else OUT
         st.hold_at = None
     else:
         say_waiting(bot, st, zone, power, back)
@@ -556,10 +643,12 @@ def _read_power(bot: Bot, st: ZoneState, every: float) -> float | None:
 
 
 def _keep_off(bot: Bot, st: ZoneState, rows: list[dict[str, Any]]) -> bool:
-    """A beast that costs fusion power, on while it refills for a zone: off."""
+    """A beast that costs fusion power, on while it refills for a zone: off, once nothing attacks us (it
+    keeps our HP and damage up meanwhile)."""
     active = next((r for r in rows if r.get("active")), None)
     now = bot.clock.time()
-    if active is None or active.get("free") or now < st.take_off_at or _by_a_zone(bot):
+    if (active is None or active.get("free") or now < st.take_off_at or bot.attackers()
+            or _by_a_zone(bot)):
         return False
     st.take_off_at = now + TAKE_OFF_AGAIN
     if beasts.take_off(bot):
@@ -572,7 +661,10 @@ def _take_off_later(bot: Bot, st: ZoneState, urgent: bool = False) -> None:
     now = bot.clock.time()
     if not st.take_off or now < st.take_off_at or (not urgent and bot.attackers()) or _by_a_zone(bot):
         return
-    if st.beast is None or not riding_it(beasts.owned(bot), st.beast[0]):
+    rows = _rows(bot)
+    if not rows:
+        return                     # (the list can't be read: looked at again later)
+    if st.beast is None or not riding_it(rows, st.beast[0]):
         st.take_off = False
         return
     st.take_off_at = now + TAKE_OFF_AGAIN
@@ -625,10 +717,12 @@ def watch(bot: Bot, me: dict[str, Any]) -> None:
     mid = getattr(bot, "_snap_map_id", None)
     if mid and mid != st.mid:
         return                                # (moved off: the next round ends the visit)
+    if st.untold:
+        _tell_in(bot, st, me)
     if st.alarm >= st.entered_at:
         _surprise(bot, st, me)
     if st.how == "beast" and me.get("hp", 0) < LOW_HP * (me.get("maxhp") or 0):
-        _leave_for(bot, st, "hp")
+        _hurt(bot, st)
     now = bot.clock.time()
     if now < st.read_at and getattr(bot, "resumed_at", 0.0) <= st.read_done:
         return
@@ -656,7 +750,7 @@ def _surprise(bot: Bot, st: ZoneState, me: dict[str, Any]) -> None:
     if st.mid is None or hazards.zone_distance(atlas.model(st.mid), hazards.cell_of(me)) > hazards.NEAR:
         return
     if st.how == "beast":
-        if st.beast is None or not riding_it(beasts.owned(bot), st.beast[0]):
+        if st.beast is None or not riding_it(_rows(bot), st.beast[0]):
             _leave_for(bot, st, "beast")
             return
     else:
@@ -665,6 +759,15 @@ def _surprise(bot: Bot, st: ZoneState, me: dict[str, Any]) -> None:
             _leave_for(bot, st, "talent")
             return
     _leave_for(bot, st, "hit")
+
+
+def _hurt(bot: Bot, st: ZoneState) -> None:
+    """HP low inside on a beast: out. A walk out for low power waiting for the fight's end waits no
+    longer (and stays one for power: the recharge follows)."""
+    if st.due == "power" and st.due_at > -math.inf:
+        st.due_at = -math.inf
+        bot.log(_(DUE_LINES["hp"], zone=st.name))
+    _leave_for(bot, st, "hp")
 
 
 def _read_beast(bot: Bot, st: ZoneState, me: dict[str, Any]) -> None:
@@ -677,9 +780,12 @@ def _read_beast(bot: Bot, st: ZoneState, me: dict[str, Any]) -> None:
             _leave_for(bot, st, "power")
     elif now - max(st.power_at, bot.resumed_at) > STALE:
         _leave_for(bot, st, "unread")
-    rows = beasts.owned(bot) or beasts.owned(bot)     # (an unreadable list: asked once more)
-    if st.beast is None or not riding_it(rows, st.beast[0]):
+    rows = _rows(bot)                     # (an unreadable list: asked once more)
+    on = next((r for r in rows if st.beast is not None and r.get("active") and r.get("id") == st.beast[0]), None)
+    if on is None:
         _leave_for(bot, st, "beast")
+    elif not _lasts(on, clock_for(bot), EXPIRY_LEAVE):
+        _leave_for(bot, st, "expiring")
 
 
 def _read_talent(bot: Bot, st: ZoneState) -> None:
@@ -723,8 +829,8 @@ def adopt(bot: Bot, mid: int) -> bool:
         return True
     if not bot.agent_sheet:
         return False
-    rows = beasts.owned(bot)
-    beast, _why = zone_beast(bot, st, rows)
+    rows = _rows(bot)
+    beast, _why = zone_beast(bot, st, rows, EXPIRY_ENTRY)
     if beast is None or not riding_it(rows, beast["id"]):
         return False
     bot.ask_sheet(force=True)
@@ -748,6 +854,8 @@ def left(bot: Bot) -> None:
     st.end_visit(keep_distrust=False)
     if why in ("power", "unread"):
         st.state, st.power_read_at = RECHARGE, now + RECHARGE_READ
+        if why == "unread":          # (what was read before tells nothing now: read afresh)
+            st.power, st.power_read_at = None, -math.inf
     elif why == "hit":        # a protection that failed: out for a while, and that beast never again
         st.state, st.distrust_until, st.failed_beast = DISTRUST, now + DISTRUST_FOR, how == "beast"
         if how == "beast" and st.beast:
@@ -780,16 +888,19 @@ def moved_off(bot: Bot) -> None:
 
 
 def protection_failed(bot: Bot) -> None:
-    """A death inside with nothing casting at us: the protection failed. Stay out a while; the beast
-    isn't blamed, as what was on can't be read any more. (No key here: the character is dead, the
-    respawn menu up.)"""
+    """A death inside with nothing casting at us, or after the protection was found failing: stay out a
+    while. Only a beast found failing before the death is blamed (never used again): else what was on
+    can't be read any more. (No key here: the character is dead, the respawn menu up.)"""
     st = hazards.state_of(bot)
     if st is None or st.state not in (IN, LEAVING):
         return
+    blamed = st.beast[0] if st.due == "hit" and st.how == "beast" and st.beast else None
     _leave_for(bot, st, "hit")
     how = st.how
     st.end_visit(keep_distrust=False)
     st.state, st.distrust_until, st.failed_beast = DISTRUST, bot.clock.time() + DISTRUST_FOR, how == "beast"
+    if blamed is not None:
+        st.failed.add(blamed)
 
 
 # ------------------------------------------------------------------ the farm, inside
@@ -908,8 +1019,8 @@ def say_once(bot: Bot, st: ZoneState, key: object, line: str) -> None:
 
 def say_why(bot: Bot, st: ZoneState, zone: dangerzones.Zone | dangerzones.PoisonedMap, why: str) -> None:
     """Why no beast takes us in."""
-    if why == "failed":
-        return                    # said when it failed
+    if why in ("failed", "cooldown"):
+        return                    # a failure was said then; a cooldown just runs out
     if why == "agent":
         line = _("fusion power can't be read (the game's agent is too old: update it) - staying out of the zones")
     elif why.startswith("swift:"):
@@ -917,6 +1028,8 @@ def say_why(bot: Bot, st: ZoneState, zone: dangerzones.Zone | dangerzones.Poison
     elif why.startswith("unknown:"):
         line = _("{beast} isn't in the bot's list of fusion beasts yet - not used in {zone}", beast=why[8:],
                  zone=zone.name)
+    elif why.startswith("expiring:"):
+        line = _("{beast} expires soon - not used in {zone}", beast=why[9:], zone=zone.name)
     else:
         line = _("choose a Fierce fusion beast to fight in {zone}", zone=zone.name)
     say_once(bot, st, (why.split(":")[0], zone.name), line)
