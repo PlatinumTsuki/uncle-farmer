@@ -136,7 +136,8 @@ def _hand_to_bootstrap(app: str, recovered: bool) -> None:
     if not recovered and not (current and os.path.isfile(runtime)) and _settle_early_update(app):
         return      # nothing of the installation had been touched: settled here, no copier needed
     if not recovered and current and not os.path.isfile(runtime):
-        # bootstrap.exe would run this rescue copy, fail without a word and start nothing
+        # bootstrap.exe would need this rescue copy: it could only start this app again (an older one
+        # failed without a word and started nothing)
         _say_and_exit("An update of Uncle Farmer was interrupted, and the recovery copy it needs "
                       "(.recovery\\runtime\\UncleFarmer.exe) is missing, so it cannot be finished here. Your "
                       "files and the backups are kept in the .recovery folder: do not delete it, and send its "

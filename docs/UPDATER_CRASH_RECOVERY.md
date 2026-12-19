@@ -69,7 +69,11 @@ The bootstrap checks the persistent armed marker and journal copies before it
 starts the application. It invokes the isolated runtime with `--recover-update`
 and the installation path, waits for a successful recovery exit, then starts
 `UncleFarmer.exe`. The recovery helper's working directory is the rescue directory,
-not the installation being repaired. A failed helper prevents normal launch.
+not the installation being repaired. A helper that ran and failed prevents normal launch. A helper
+that could not be started at all (missing, locked, not allowed, or reached through a link) does not:
+the bootstrap notes it in `.recovery/bootstrap-recovery-not-started.txt` and starts the app with
+`--recovered`, which reads the journal itself, opens when the update is finished and otherwise says
+that it could not be finished.
 The recovery entry dispatch runs before updater, GUI, settings or normal paths
 imports; its implementation uses the Python standard library in the independent
 runtime. A normal `UncleFarmer.exe` start hands an unfinished transaction to the bootstrap.
@@ -184,7 +188,7 @@ box is shown even when the note cannot be written. When the environment variable
 tests and `update_compat.py` set it, since nobody is there to close a box. The app reads the notes when it next starts
 (`updater.take_bootstrap_errors`), logs and removes them, and says them in a message. An app that finds
 an unfinished update and no rescue copy to run says so at once instead of handing over to a bootstrap
-that would fail (an older one without a word). A copier whose rollback could not finish shows a message box before it
+that could only hand it back (an older one fails without a word). A copier whose rollback could not finish shows a message box before it
 ends (it is the one place where nobody else can speak).
 
 Paths in a journal do not grant write permission. Recovery derives paths from
@@ -230,7 +234,7 @@ presence of an executable.
 
 Successful recovery writes the existing `update/result.json` format for the UI.
 Recovery failures and deferred cleanup are logged to `.recovery/recovery.log`;
-native helper startup failures record their Windows/process code in a uniquely
+a native helper that ran and failed has its process code recorded in a uniquely
 created `.recovery/bootstrap-error-*.txt` file without launching the payload;
 unwritable logging also reports to stderr. A locked obsolete backup after a verified
 commit/rollback defers cleanup without preventing the verified application from

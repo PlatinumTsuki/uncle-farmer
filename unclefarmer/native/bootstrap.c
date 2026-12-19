@@ -12,6 +12,11 @@
  *       if needed, start the updated UncleFarmer.exe and exit. Any other exit code: the copier
  *       withheld the restart (the old app still runs, or a rollback was incomplete).
  *
+ * Recovering is running the rescue copy, .recovery\runtime\UncleFarmer.exe. When it runs and fails,
+ * the app is not started. When it cannot be started at all (missing, locked, not allowed), the app is
+ * started with --recovered: it reads the journal itself, and stops and says so if the update is
+ * unfinished.
+ *
  * It has no console: what it cannot do is shown in a message box, in English and in French (it has
  * no access to the application's translations), and noted in .recovery for the app to tell too.
  * UF_BOOTSTRAP_MESSAGE_FILE, when set, names a file that gets the box's text (UTF-16) instead of a
@@ -122,15 +127,20 @@ static void failure(const wchar_t *english, const wchar_t *french, DWORD code, i
 }
 
 /* Start exe with args. wait: block until it ends and return its exit code; else 0 once started.
- * job: when not NULL the child runs inside it (killed with this bootstrap if it is killed). */
-static DWORD run(const wchar_t *exe, const wchar_t *args, const wchar_t *working, int wait, HANDLE job) {
+ * job: when not NULL the child runs inside it (killed with this bootstrap if it is killed).
+ * started, when not NULL: whether the program ran, so a returned code is its own and not the reason
+ * it could not be started. */
+static DWORD run(const wchar_t *exe, const wchar_t *args, const wchar_t *working, int wait, HANDLE job,
+                 int *started) {
     STARTUPINFOW si = {0};
     PROCESS_INFORMATION pi = {0};
     si.cb = sizeof(si);
+    if (started) *started = 0;
     if (!safe_path(exe)) return ERROR_CANT_ACCESS_FILE;
     if (swprintf(command, CAP * 2, L"\"%ls\" %ls", exe, args) < 0) return ERROR_BUFFER_OVERFLOW;
     if (!CreateProcessW(exe, command, NULL, NULL, FALSE, job ? CREATE_SUSPENDED : 0, NULL, working, &si, &pi))
         return GetLastError();
+    if (started) *started = 1;
     if (job) {
         AssignProcessToJobObject(job, pi.hProcess);   /* best effort: an older Windows refuses nested jobs */
         ResumeThread(pi.hThread);
@@ -152,9 +162,10 @@ static int exists_or_unknown(const wchar_t *name) {
     return error != ERROR_FILE_NOT_FOUND && error != ERROR_PATH_NOT_FOUND;
 }
 
-/* 0: nothing pending, or the rescue runtime recovered it (*ran says which); else its failure code. */
-static DWORD recover(int *ran) {
-    *ran = 0;
+/* 0: start the app (*tried: something was pending, so the rescue runtime ran and recovered it, or
+ * could not be started and the app has to judge for itself); else the rescue runtime's failure code. */
+static DWORD recover(int *tried) {
+    *tried = 0;
     if (!exists_or_unknown(L"transaction.json") && !exists_or_unknown(L"transaction.json.prev")
             && !exists_or_unknown(L"armed"))
         return 0;
@@ -163,26 +174,36 @@ static DWORD recover(int *ran) {
     swprintf(path, CAP, L"%ls\\.recovery\\runtime\\" APP, root);
     swprintf(recovery_directory, CAP, L"%ls\\.recovery\\runtime", root);
     swprintf(recovery_args, CAP + 64, L"--recover-update \"%ls\"", root);
-    DWORD result = run(path, recovery_args, recovery_directory, 1, NULL);
-    if (result) {
+    int started;
+    DWORD result = run(path, recovery_args, recovery_directory, 1, NULL, &started);
+    if (!started) {
+        /* Refusing here would leave the app closed after every update, the finished ones too.
+         * Not a bootstrap-error note: the app would report it at every such start. */
+        char text[256];
+        int length = snprintf(text, sizeof(text),
+                              "The recovery runtime could not be started (Windows code %lu). Uncle Farmer was "
+                              "started to check the update itself.\r\n", (unsigned long)result);
+        if (length > 0 && length < (int)sizeof(text))
+            record(L"bootstrap-recovery-not-started.txt", CREATE_ALWAYS, text, length);
+    } else if (result) {
         failure(L"Recovery runtime .recovery\\runtime\\UncleFarmer.exe failed; preserve the journals and backups",
                 L"La r\u00e9paration de la mise \u00e0 jour (.recovery\\runtime\\UncleFarmer.exe) a \u00e9chou\u00e9 ; "
                 L"conservez les journaux et les sauvegardes", result, 0);
         return result;      /* Fail closed. Never launch a mixed installation. */
     }
-    *ran = 1;
+    *tried = 1;
     return 0;
 }
 
 static int start_app(const wchar_t *args) {
-    int ran;
-    DWORD result = recover(&ran);
+    int tried;
+    DWORD result = recover(&tried);
     if (result) return (int)result;
     wchar_t extra[CAP];
     /* --recovered: the app must not hand an unfinished update back to this bootstrap again */
     swprintf(path, CAP, L"%ls\\" APP, root);
-    if (swprintf(extra, CAP, L"%ls%ls", ran ? L"--recovered " : L"", args) < 0) result = ERROR_BUFFER_OVERFLOW;
-    else result = run(path, extra, root, 0, NULL);
+    if (swprintf(extra, CAP, L"%ls%ls", tried ? L"--recovered " : L"", args) < 0) result = ERROR_BUFFER_OVERFLOW;
+    else result = run(path, extra, root, 0, NULL, NULL);
     if (result) failure(L"Could not start UncleFarmer.exe", L"Impossible de d\u00e9marrer UncleFarmer.exe", result, 0);
     return (int)result;
 }
@@ -249,7 +270,7 @@ static int update(wchar_t **argv) {
         limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
         SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof(limits));
     }
-    DWORD result = run(copier, args, working, 1, job);
+    DWORD result = run(copier, args, working, 1, job, NULL);
     if (job) CloseHandle(job);       /* the copier has ended: nothing left for the job to kill */
     if (result) return (int)result;  /* the copier withheld the restart and logged why */
     return start_app(L"");

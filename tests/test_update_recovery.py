@@ -6,6 +6,8 @@ import stat
 import subprocess
 import sys
 import time
+from collections.abc import Generator
+from contextlib import AbstractContextManager, contextmanager, nullcontext
 from pathlib import Path
 from typing import Any
 
@@ -686,6 +688,82 @@ def test_no_test_starts_a_bootstrap_that_could_open_a_real_box(tmp_path: Path) -
         subprocess.Popen([str(tmp_path / updater.BOOTSTRAP)], env={})
 
 
+@contextmanager
+def locked(path: Path) -> Generator[None]:
+    """Held open without sharing, as a scanner holds a new program: Windows cannot start it."""
+    import ctypes
+    from ctypes import wintypes
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateFileW.restype = wintypes.HANDLE
+    handle = kernel32.CreateFileW(str(path), 0x80000000, 0, None, 3, 0, None)   # GENERIC_READ, OPEN_EXISTING
+    assert handle != wintypes.HANDLE(-1).value, ctypes.get_last_error()
+    try:
+        yield
+    finally:
+        kernel32.CloseHandle(wintypes.HANDLE(handle))
+
+
+NOT_STARTED = "bootstrap-recovery-not-started.txt"
+
+
+@pytest.mark.parametrize("helper", ["missing, armed", "missing, pending", "locked", "a folder"])
+def test_a_rescue_runtime_that_cannot_start_does_not_keep_the_app_closed(
+        native_programs: tuple[Path, Path], tmp_path: Path, message_file: Path, helper: str) -> None:
+    import shutil
+    bootstrap = installed(native_programs, tmp_path)
+    runtime = tmp_path / recovery.HERE / "runtime"
+    runtime.mkdir(parents=True)
+    if helper == "missing, armed":
+        (runtime.parent / "armed").write_bytes(b"armed")
+    else:
+        (runtime.parent / recovery.JOURNAL).write_text("pending")
+    hold: AbstractContextManager[None] = nullcontext()
+    if helper == "locked":
+        shutil.copy2(native_programs[1], runtime / recovery.PAYLOAD)
+        hold = locked(runtime / recovery.PAYLOAD)
+    elif helper == "a folder":
+        (runtime / recovery.PAYLOAD).mkdir()
+    with hold:
+        result = subprocess.run([str(bootstrap), "--some-option"], cwd=tmp_path, timeout=15)
+    assert result.returncode == 0
+    # the app is told not to hand the update back: it reads the journal and decides
+    assert started(tmp_path / "payload-started") == "--recovered --some-option"
+    assert not (tmp_path / "recovery-started").exists()
+    assert "could not be started" in (runtime.parent / NOT_STARTED).read_text()
+    # no box, and nothing for the app to report at its every start
+    assert not message_file.exists()
+    assert updater.take_bootstrap_errors(str(tmp_path)) == []
+    assert (runtime.parent / NOT_STARTED).exists()
+
+
+def test_the_bootstrap_speaks_when_the_app_cannot_start_either(
+        native_programs: tuple[Path, Path], tmp_path: Path, message_file: Path) -> None:
+    bootstrap = installed(native_programs, tmp_path)
+    (tmp_path / recovery.PAYLOAD).unlink()
+    (tmp_path / recovery.HERE).mkdir()
+    (tmp_path / recovery.HERE / "armed").write_bytes(b"armed")
+    result = subprocess.run([str(bootstrap)], cwd=tmp_path, timeout=15)
+    assert result.returncode != 0
+    assert "Could not start UncleFarmer.exe." in said(message_file)
+
+
+def test_a_rescue_runtime_that_refuses_after_an_update_keeps_the_app_closed(
+        native_programs: tuple[Path, Path], tmp_path: Path, message_file: Path) -> None:
+    import shutil
+    bootstrap = installed(native_programs, tmp_path)
+    copier = staged_copier(native_programs, tmp_path)
+    runtime = tmp_path / recovery.HERE / "runtime"
+    runtime.mkdir(parents=True)
+    shutil.copy2(native_programs[1], runtime / recovery.PAYLOAD)
+    (runtime.parent / recovery.JOURNAL).write_text("pending")
+    result = subprocess.run([str(bootstrap), "--update", str(copier), "4242", "0.5.0", "ab" * 16],
+                            cwd=tmp_path, env=dict(os.environ, UF_TEST_RECOVERY_EXIT="42"), timeout=15)
+    assert result.returncode == 42
+    assert started(tmp_path / "payload-started", 0.5) is None
+    assert "Code: 42" in said(message_file)
+    assert not (runtime.parent / NOT_STARTED).exists()
+
+
 def staged_copier(native_programs: tuple[Path, Path], app: Path) -> Path:
     import shutil
     staged = app / "update" / "new" / "Uncle Farmer"
@@ -906,6 +984,22 @@ def test_a_finished_or_absent_update_needs_no_bootstrap(trees: tuple[Path, Path]
     (app / recovery.HERE / recovery.JOURNAL).write_text("{torn")
     (app / recovery.HERE / (recovery.JOURNAL + ".prev")).write_text("{torn")
     assert entry._unfinished_update(str(app))  # pyright: ignore[reportPrivateUsage]
+
+
+def test_an_app_started_after_a_recovery_opens_when_the_update_is_finished(
+        trees: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch) -> None:
+    """bootstrap.exe also passes --recovered when it could not start the rescue copy."""
+    import ctypes
+    from unclefarmer import __main__ as entry, paths
+    app, _ = trees
+    record = recovery.begin(str(app), "0.4.0", "0.5.0", "DOWNLOADING")
+    recovery.save(str(app), record, "ROLLED_BACK", "test")
+    def box(owner: object, text: str, title: str, flags: int) -> None:
+        pytest.fail("a finished update needs no message: %s" % text)
+    monkeypatch.setattr(ctypes.windll.user32, "MessageBoxW", box)
+    monkeypatch.setattr(updater, "update_holder", lambda: None)
+    monkeypatch.setattr(paths, "APP", str(app))
+    entry._check_updates_state(True)  # pyright: ignore[reportPrivateUsage]
 
 
 def short_name(path: Path) -> str:
