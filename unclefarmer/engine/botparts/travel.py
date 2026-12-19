@@ -847,7 +847,8 @@ class TravelMixin(Parts):
         unplanned step into a poisoned map with nothing protecting us there (engine/poisonmap)."""
         mid = leg["map"]
         if poisonmap.barred(as_bot(self), leg):
-            self.log(_("not going into {zone}: nothing protects us there", zone=atlas.name(leg["dest"])))
+            if not getattr(self, "home_errand", False):     # (a message's home says why at the door)
+                self.log(_("not going into {zone}: nothing protects us there", zone=atlas.name(leg["dest"])))
             return
         if leg.get("dest") is None:
             self.log(_("{map}: walking out of the gang base", map=atlas.label(mid)))
@@ -914,6 +915,9 @@ class TravelMixin(Parts):
             else:
                 with zonewalk.aim(as_bot(self), dst, cell) as way:
                     self.travel(dst, cell)
+                if getattr(self, "home_errand", False) and poisonmap.stays_out(as_bot(self), dst):
+                    poisonmap.home_at_the_door(as_bot(self))     # (the talent went off on the way)
+                    return
                 said = way.line if way else ""          # (a cell in a zone: where we ended, and why)
                 self.log(said or _("arrived on {map}", map=atlas.label(dst)), speak=True)
         finally:

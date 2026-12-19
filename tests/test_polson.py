@@ -1587,11 +1587,16 @@ def test_following_from_marion_sea_never_crosses_the_poison(sim_env: Callable[..
     assert not _lines(said, "can't cross")
 
 
+HOME_FROM = [(WILDS, (290.0, 160.0), WILDS), (MARION, (390.0, 5.0), PORT)]     # start, door waited at
+
+
+@pytest.mark.parametrize("mid,at,door", HOME_FROM)
 @pytest.mark.parametrize("beast", [None, "Shadow Wolf"])
-def test_a_message_s_home_to_the_map_stops_at_its_door(sim_env: Callable[..., simgame.SimGame],
-                                                      beast: str | None) -> None:
-    """A farm begun on the map, then `home` without the talent: up to a door and no further, as `come`."""
-    game, bot, said = _game(sim_env, at=(290.0, 160.0), beast=beast)       # in town, away from the door
+def test_a_message_s_home_to_the_map_stops_at_its_door(sim_env: Callable[..., simgame.SimGame], beast: str | None,
+                                                      mid: int, at: tuple[float, float], door: int) -> None:
+    """A farm begun on the map, then `home` without the talent: up to a door reached without crossing
+    it and no further, as `come`."""
+    game, bot, said = _game(sim_env, at=at, mid=mid, beast=beast)
     bot.home_errand = True
     told: list[str] = []
     bot.tell = told.append
@@ -1599,10 +1604,41 @@ def test_a_message_s_home_to_the_map_stops_at_its_door(sim_env: Callable[..., si
     _watch(game, 0.5, lambda: seen.append(game.world.map_id))
     bot.go(POLSON, DEEP)
     w = game.world
-    assert w.map_id == WILDS and POLSON not in seen and w.truth["zone_hits"] == 0, w.truth
-    assert poisonmap._waiting_there(bot, _leg(WILDS, POLSON))
+    assert w.map_id == door and POLSON not in seen and w.truth["zone_hits"] == 0, (w.map_id, w.truth)
+    assert poisonmap._waiting_there(bot, _leg(door, POLSON))
     assert told == ["stopped outside Polson Wetland: Poison Immunity isn't activated"]
     assert _lines(said, "stopped outside Polson Wetland") and not _lines(said, "arrived on")
+
+
+@pytest.mark.parametrize("mid,at,door", HOME_FROM)
+def test_a_talent_off_on_the_way_keeps_a_message_s_home_out(sim_env: Callable[..., simgame.SimGame], mid: int,
+                                                           at: tuple[float, float], door: int) -> None:
+    """The talent on as `home` starts, off on the way (before the door's leg, or walking to it)."""
+    game, bot, said = _game(sim_env, at=at, mid=mid, beast=None, talents=("Poison Immunity",), monsters=0)
+    bot.home_errand = True
+    told: list[str] = []
+    bot.tell = told.append
+    w = game.world
+    seen: list[int] = []
+
+    def lose() -> None:
+        seen.append(w.map_id)
+        if w.talents and (w.map_id != mid or math.dist((w.x, w.y), at) > 5):
+            w.talents.clear()
+    _watch(game, 0.2, lose)
+    bot.go(POLSON, DEEP)
+    assert not w.talents and POLSON not in seen and w.map_id == door and w.truth["zone_hits"] == 0, w.truth
+    assert told == ["stopped outside Polson Wetland: Poison Immunity isn't activated"]
+    assert not _lines(said, "arrived on") and not _lines(said, "not going into")
+
+
+def test_a_message_s_home_from_the_water_cave_waits_at_its_way_out() -> None:
+    b = Fake(CAVE, 30, 30)
+    told: list[str] = []
+    b.tell = told.append                                                           # type: ignore[attr-defined]
+    poisonmap.home_at_the_door(as_bot(b))
+    assert b.mid == CAVE and not b.crossed and poisonmap._waiting_there(as_bot(b), _leg(CAVE, POLSON))
+    assert told == ["stopped outside Polson Wetland: Poison Immunity isn't activated"]
 
 
 def test_a_message_s_home_goes_in_with_the_talent(sim_env: Callable[..., simgame.SimGame]) -> None:

@@ -1190,11 +1190,18 @@ def gate(bot: Bot, legs: list[Leg], dst: int, cell: tuple[float, float] | None) 
     here = int(leg.get("map") or 0) or bot.map_id()
     if dangerzones.poisoned(here) is not None:
         return "replan" if _out_first(bot, st, leg) else ""
-    if leg.get("do") != "exit" or dangerzones.poisoned(leg.get("dest")) is None or immune(bot, fresh=True):
+    if leg.get("do") != "exit" or dangerzones.poisoned(leg.get("dest")) is None:
+        return ""
+    if getattr(bot, "home_errand", False):      # (a message's home: the talent read at the door itself,
+        _walk_to_door(bot, leg)                 # not before the walk to it)
+        if bot.map_id() != here:
+            return "replan"
+    if immune(bot, fresh=True):
         return ""       # (read anew: a door in opens on the talent)
     into = int(leg["dest"])
     v = st.poison
-    if dst == into and (getattr(bot, "following", None) or getattr(bot, "coming", False)):
+    if dst == into and (getattr(bot, "following", None) or getattr(bot, "coming", False)
+                        or getattr(bot, "home_errand", False)):
         _walk_to_door(bot, leg)
         bot.sleep(WAIT_LOOK)
         return "stop"
@@ -1334,11 +1341,15 @@ def planned(bot: object, leg: Leg) -> Generator[None]:
 
 def barred(bot: Bot, leg: Leg) -> bool:
     """An unplanned step through a door into a poisoned map (getting unstuck, following, walking off
-    from a boss) with nothing protecting us there: not taken."""
+    from a boss) with nothing protecting us there: not taken. A message's `home` takes no door in
+    without the talent, the planned one neither (turned off on the way to it)."""
     st = _state(bot)
     dest = leg.get("dest")
-    if (st is None or st.poison.planned == (leg.get("map"), dest) or dangerzones.poisoned(dest) is None
-            or leg.get("map") == dest or immune(bot)):
+    if st is None or dangerzones.poisoned(dest) is None or leg.get("map") == dest:
+        return False
+    if getattr(bot, "home_errand", False):
+        return not immune(bot, fresh=True)
+    if st.poison.planned == (leg.get("map"), dest) or immune(bot):
         return False
     return _on(_rows(bot)) is None
 
@@ -1448,7 +1459,7 @@ def home_at_the_door(bot: Bot) -> None:
     require_out(bot)
     here = bot.map_id()
     door = _door_to(here, PLACE.map) or _front_door(bot, here)
-    if door is not None:        # (none from the water cave: its only way out crosses the map)
+    if door is not None:        # (from the water cave: its own way out, waited at inside)
         if bot.map_id() != int(door["map"]):
             with _keeping_out(bot):
                 bot.travel(int(door["map"]), _spot(door))
