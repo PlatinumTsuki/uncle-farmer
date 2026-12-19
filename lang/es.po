@@ -8269,6 +8269,9 @@ msgstr ""
 msgid "fused {k} {src} into {n} {potion}"
 msgstr ""
 
+msgid "fusion beast cooling down: waiting before going into {zone}"
+msgstr ""
+
 msgid ""
 "fusion power can't be read (the game's agent is too old: update it) - staying out of the zones"
 msgstr ""

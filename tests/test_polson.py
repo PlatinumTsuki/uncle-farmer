@@ -577,6 +577,19 @@ def test_a_wait_by_message_leaves_the_map_first(monkeypatch: pytest.MonkeyPatch)
     assert b.mid != POLSON and order == ["logout"] and b.stones == 0      # walked out on the beast
 
 
+@pytest.mark.parametrize("out", [poisonmap.require_out, poisonmap.out_after_run])
+def test_a_way_out_asked_for_as_the_beast_fails_takes_the_stone_and_counts_it(
+        out: Callable[[Bot], None]) -> None:
+    """A wait, the run's end... in the same look that found the beast not protecting: the hearthstone,
+    not a walk on that beast, and it is not used again."""
+    b = Fake(POLSON, *DEEP, [_on_beast()])
+    v = b.zone.poison
+    v.farm, v.how, v.state, v.beast, v.due = POLSON, "beast", hazards.IN, (501, "Shadow Wolf"), "hit"
+    out(as_bot(b))
+    assert b.stones == 1 and not b.crossed and b.mid == TOWN
+    assert b.zone.failed == {501} and v.state == hazards.DISTRUST
+
+
 def test_a_wait_sent_to_a_character_left_to_the_player_keeps_it_in(monkeypatch: pytest.MonkeyPatch) -> None:
     """Left to the player on the map: never logged out there (it would come back in the poison)."""
     order: list[str] = []
@@ -932,6 +945,29 @@ def test_a_talent_lost_on_the_map_leaves_it(sim_env: Callable[..., simgame.SimGa
     assert w.truth.get("stones") == 1
 
 
+def test_a_talent_gone_on_the_walk_back_is_read_before_any_fight(sim_env: Callable[..., simgame.SimGame]) -> None:
+    """Moved off the map (a summons, a death) and walked back with the talent switched off on the way:
+    the next look leaves at once, before any fight by the door."""
+    game, bot, _said = _game(sim_env, at=(CITY[1], CITY[2]), beast=None, talents=("Poison Immunity",))
+    w = game.world
+    on: list[float] = []
+    moved: list[float] = []
+
+    def act() -> None:
+        now = game.clock.time()
+        if w.map_id == POLSON and not on:
+            on.append(now)
+        if on and not moved and now - on[0] >= 20:
+            w.go_to(CITY[0], (CITY[1], CITY[2]))             # moved off
+            moved.append(now)
+        if moved and now - moved[0] >= 8:
+            w.talents.clear()                                # ...and switched off on the way back
+    _watch(game, 0.5, act, times=600)
+    with pytest.raises(FarmRefused):                         # (no beast to go back in on)
+        bot.farm(POLSON, minutes=4)
+    assert moved and not w.talents and w.truth["zone_hits"] == 0 and w.truth["bare_longest"] <= 3, w.truth
+
+
 def test_a_beast_dropped_inside_uses_the_hearthstone_then_goes_back(sim_env: Callable[..., simgame.SimGame]) -> None:
     game, bot, said = _game(sim_env)
     w = game.world
@@ -1027,6 +1063,74 @@ def test_a_farm_started_on_the_map_unprotected_leaves_and_comes_back_protected(
     _safe_at_the_end(game)
     assert _lines(said, "in Polson Wetland - leaving it")
     assert _lines(said, "in Polson Wetland, protected by Shadow Wolf")
+
+
+def _logs_out_and_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`wait` by message without the login screens: out, the wait over at once, back in."""
+    def who(bot: Any) -> tuple[str, int, str]:
+        return "a@example.invalid", 1, "s1"
+
+    def gone(bot: Any) -> str:
+        return ""
+
+    def held(bot: Any, minutes: int, log: object) -> bool:
+        return True
+
+    def back(bot: Any, account: object) -> None:
+        pass
+    monkeypatch.setattr(logout, "account", who)
+    monkeypatch.setattr(logout, "log_out", gone)
+    monkeypatch.setattr(logout, "hold", held)
+    monkeypatch.setattr(logout, "_back_in", back)
+
+
+def test_a_wait_during_a_farm_there_is_looked_at_again(sim_env: Callable[..., simgame.SimGame],
+                                                       monkeypatch: pytest.MonkeyPatch) -> None:
+    """A `wait` answered between two looks of the farm loop walks us off the map first: the loop reads
+    the world again, no patrol walk from outside to a cell of the map."""
+    _logs_out_and_back(monkeypatch)
+    game, bot, said = _game(sim_env, monsters=0)
+    w = game.world
+    asked: list[float] = []
+    patrols: list[int] = []          # the map each patrol walk of the farm started on
+    count, walk = bot.count_kills, bot.walk_to
+
+    def count_kills(snap: dict[str, Any] | None = None) -> list[int]:
+        got = count(snap)
+        if not asked and patrols and w.map_id == POLSON:      # farming there for a while
+            asked.append(game.clock.time())
+            bot.requests.put(lambda b: logout.wait_out(b, 1, "Bob", lambda line: None))
+        return got
+
+    def walk_to(cell: tuple[float, float], map_change: bool = False,
+                near: Callable[[dict[str, Any]], bool] | None = None) -> str:
+        if near is not None and not map_change:
+            patrols.append(w.map_id)
+        return walk(cell, map_change=map_change, near=near)
+    monkeypatch.setattr(bot, "count_kills", count_kills)
+    monkeypatch.setattr(bot, "walk_to", walk_to)
+    bot.farm(POLSON, minutes=4)
+    assert asked and set(patrols) == {POLSON}, patrols
+    assert len(_lines(said, "in Polson Wetland, protected by Shadow Wolf")) == 2
+    _safe_at_the_end(game)
+
+
+def test_a_wait_as_a_walk_sets_off_ends_that_walk(sim_env: Callable[..., simgame.SimGame],
+                                                  monkeypatch: pytest.MonkeyPatch) -> None:
+    """Answered before the walk's first key: walked off the map and back in from the login, the walk is
+    over ("map") with no key held for the old cell."""
+    _logs_out_and_back(monkeypatch)
+    game, bot, _said = _game(sim_env, at=DEEP, mid=POLSON, monsters=0)
+    w = game.world
+    w.fuse(w.beasts[0])
+    at: list[tuple[int, float, float]] = []
+
+    def wait(b: Bot) -> None:
+        logout.wait_out(b, 1, "Bob", lambda line: None)
+        at.append((w.map_id, w.x, w.y))
+    bot.requests.put(wait)
+    assert bot.walk_to((150.0, 30.0)) == "map"
+    assert at and at[0][0] == WILDS and (w.map_id, w.x, w.y) == at[0] and not game.held_keys()
 
 
 def test_a_stop_inside_moves_nothing_and_says_the_minutes(sim_env: Callable[..., simgame.SimGame]) -> None:
@@ -1293,6 +1397,52 @@ def test_a_walk_to_the_map_right_after_a_fight_waits_for_its_beast(sim_env: Call
     assert w.map_id == POLSON and w.truth["beasts_on"] == 1 and w.truth["bare_longest"] == 0, w.truth
 
 
+@pytest.mark.parametrize("at,mid,dst,cell", [((312.0, 297.0), WILDS, POLSON, DEEP),
+                                             (DEEP, POLSON, WILDS, (300.0, 290.0))])
+def test_a_walk_to_just_after_a_hit_gets_its_beast_once_it_is_quiet(
+        sim_env: Callable[..., simgame.SimGame], at: tuple[float, float], mid: int, dst: int,
+        cell: tuple[float, float]) -> None:
+    """Struck a moment ago, no fight (the walking assistant never fights): no beast goes on for a few
+    seconds, and it walks into or out of the poison on foot - one goes on as soon as it can."""
+    game, bot, _said = _game(sim_env, at=at, mid=mid, monsters=0)
+    w = game.world
+    bot.last_attacked = game.clock.time()
+    bot.go(dst, cell)
+    assert w.map_id == dst and w.truth["beasts_on"] == 1, w.truth
+    assert w.truth["bare_longest"] <= 10 and w.truth["zone_hits"] == 0 and w.truth.get("stones", 0) == 0, w.truth
+
+
+def test_a_beast_lost_on_a_walk_to_the_map_goes_back_on(sim_env: Callable[..., simgame.SimGame]) -> None:
+    game, bot, _said = _game(sim_env, monsters=0)
+    w = game.world
+    dropped: list[float] = []
+
+    def drop() -> None:
+        if not dropped and w.map_id == POLSON and w.beasts[0]["active"]:
+            w.unfuse(w.beasts[0])
+            dropped.append(game.clock.time())
+    _watch(game, 0.5, drop)
+    bot.go(POLSON, DEEP)
+    assert dropped and w.map_id == POLSON and w.truth["beasts_on"] == 2, w.truth
+    assert w.truth["bare_longest"] <= 10 and w.truth["zone_hits"] == 0 and w.truth.get("stones", 0) == 0, w.truth
+
+
+def test_a_walk_to_on_foot_on_the_map_gets_a_beast_when_one_can_never_the_stone() -> None:
+    b = Fake(POLSON, *DEEP, [_beast()])
+    b.walk_only = True
+    b.last_attacked = b.clock.time()                        # struck: none goes on yet
+    assert poisonmap.walk_check(as_bot(b)) == ""
+    b.clock.advance(10)
+    assert poisonmap.walk_check(as_bot(b)) == "bare"
+    poisonmap.beast_gone(as_bot(b))
+    assert b.on() and b.stones == 0
+    b.clock.advance(10)
+    assert poisonmap.walk_check(as_bot(b)) == ""            # on: walked on
+    b.rows[0]["active"], b.talent = False, True
+    b.clock.advance(10)
+    assert poisonmap.walk_check(as_bot(b)) == ""            # the talent protects: nothing to see to
+
+
 # ------------------------------------------------------------------ the beast at the door, and after it
 
 class Potions(Fake):
@@ -1317,6 +1467,8 @@ def test_a_beast_cooling_down_lets_the_farm_start_and_is_waited_for() -> None:
     for _i in range(3):
         assert poisonmap.farm_round(as_bot(b), POLSON)
     assert not b.crossed and not b.on() and not b.said("not farming")
+    assert b.said("fusion beast cooling down", spoken=True) == [
+        "fusion beast cooling down: waiting before going into Polson Wetland"] == b.said("fusion beast")
     b.clock.advance(12)
     poisonmap.farm_round(as_bot(b), POLSON)
     assert b.crossed and b.on() and b.zone.poison.state == hazards.IN
@@ -1474,6 +1626,15 @@ def test_a_talent_farms_trip_stops_at_the_door_when_the_talent_is_gone() -> None
     assert v.how == "beast" and v.state == hazards.OUT and v.door and b.mid == WILDS
 
 
+def test_a_door_into_the_map_reads_the_talent_anew() -> None:
+    """Switched off within the seconds a reading is kept: the door is waited at all the same."""
+    b = Fake(WILDS, 312, 297, talent=True)
+    assert poisonmap.immune(as_bot(b))
+    b.talent = False
+    b.zone.poison.farm, b.zone.poison.how = POLSON, "talent"
+    assert poisonmap.gate(as_bot(b), [_leg(WILDS, POLSON)], POLSON, None) == "stop" and b.mid == WILDS
+
+
 # ------------------------------------------------------------------ a farm held within a trip
 
 def test_a_farm_held_in_a_dungeon_leaves_the_trips_farm_as_it_was() -> None:
@@ -1553,17 +1714,29 @@ def test_a_refusal_at_the_door_is_no_farm_run(sim_env: Callable[..., simgame.Sim
 # ------------------------------------------------------------------ the survey, the run's end
 
 @pytest.mark.slow
+@pytest.mark.parametrize("before", ["", "say surveying\n", "set n = 1\nwait 1\n"])
 def test_a_survey_here_begun_in_the_poison_skips_it_not_the_town(sim_env: Callable[..., simgame.SimGame],
-                                                                 monkeypatch: pytest.MonkeyPatch) -> None:
+                                                                 monkeypatch: pytest.MonkeyPatch,
+                                                                 before: str) -> None:
     surveyed: list[int] = []
 
     def surveying(b: Bot, mid: int, **kwargs: Any) -> None:
         surveyed.append(mid)
     monkeypatch.setattr(survey, "survey_map", surveying)
-    game, s = _run(sim_env, monkeypatch, "end_at here\nsurvey here", None,
+    game, s = _run(sim_env, monkeypatch, "end_at here\n" + before + "survey here", None,
                    setup=lambda w: w.go_to(POLSON, DEEP))
     assert not surveyed and s.said("skipping Polson Wetland (5141)"), (surveyed, list(s.lines)[-20:])
     assert game.world.map_id != POLSON and s.reason == "finished"
+
+
+@pytest.mark.parametrize("line,skips", [
+    ("login", True), ("login Hero", True), ("say hi", True), ("wait 5", True), ("set n = 1", True),
+    ("chat map hi", True), ("wait_until hp > 1", True), ("stop_when minutes > 5", True), ("heal", True),
+    ("sound_watch 1", True), ("travel 1041", False), ("walk 10 10", False), ("hearthstone", False)])
+def test_the_lines_before_survey_here_that_move_nobody(line: str, skips: bool) -> None:
+    run = Run(line + "\nsurvey here", "Hero", os.getpid(), lambda said, speak, run: None,
+              lambda reason, run: None)
+    assert run._surveys_here_first() is skips
 
 
 @pytest.mark.parametrize("at,moved", [((200.0, 100.0), True), ((312.0, 297.0), False)])

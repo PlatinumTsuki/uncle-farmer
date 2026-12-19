@@ -18,7 +18,7 @@ from ...settings import PK_MODES, TARGET_MODES
 from ...i18n import _
 from .. import (beasts, bosses, chesthunt, chests, corpses, dungeonhold, gearthrow, hazards, keyslots, pets, poisonmap,
                refusals, restarts, teamhunt, teamlead, watchdog, xpcard, zonefarm)
-from .base import (MOVE_SHOT_REACH, GameLost, LosingFight, Respawned, Stopped, WrongCharacter)
+from .base import (MOVE_SHOT_REACH, GameLost, LosingFight, Respawned, Stopped, WrongCharacter, snap_map)
 from .parts import as_bot, EndPlace, Parts
 
 
@@ -318,19 +318,19 @@ class FarmingMixin(Parts):
                 last_supply_check = self._restock_check(map_id, last_supply_check)
                 # a step at a poisoned map's door, or out of it (engine/poisonmap)
                 at_door = poisonmap.farm_round(as_bot(self), map_id)
-                if not at_door and self.map_id() != map_id and self._off_map(map_id):
-                    break
+                if not at_door and self.map_id() != map_id:
+                    if self._off_map(map_id):
+                        break
+                    continue          # back: farm_round sees to a poisoned map's protection before a fight
                 snap = self.snap()
                 self.count_kills(snap)     # what died of our hits since (area skills, damage over time)
-                self.look_after(snap["self"])
-                if at_door or hazards.guard(as_bot(self), snap) or zonefarm.tick(as_bot(self), snap):
-                    continue          # out of a danger zone, or a step of a visit: the world is read again
+                if (not self._looked_after(snap) or at_door or hazards.guard(as_bot(self), snap)
+                        or zonefarm.tick(as_bot(self), snap)):
+                    continue          # out of a danger zone, a step of a visit or moved: the world is read again
                 pets.keep_out(as_bot(self))
                 pets.look_after(as_bot(self), snap)
-                if self._between_fights(map_id):
-                    continue          # we went to town: the loop travels back first
-                if self._upkeep(map_id, area, only):
-                    continue
+                if self._between_fights(map_id) or self._upkeep(map_id, area, only):
+                    continue          # we went to town (the loop travels back first), or an upkeep step
                 bosses.announce(as_bot(self), snap, map_id)     # a boss seen: the rooms the player ticked
                 if bosses.keep_away(as_bot(self), snap, map_id, area, done):
                     continue
@@ -483,7 +483,8 @@ class FarmingMixin(Parts):
         where we came in, else a walk round there."""
         snap = self.snap()
         self.count_kills(snap)
-        self.look_after(snap["self"])
+        if not self._looked_after(snap):
+            return
         poisonmap.away_round(as_bot(self))       # (off a poisoned map farmed: the visit there is over)
         if hazards.guard(as_bot(self), snap) or zonefarm.tick(as_bot(self), snap):
             return
@@ -559,6 +560,15 @@ class FarmingMixin(Parts):
             else:
                 out.append(m)
         return out
+
+    def _looked_after(self, snap: dict[str, Any]) -> bool:
+        """look_after for the snapshot just taken. False when we moved meanwhile (a `wait` answered in
+        it walks off a poisoned map before logging out, a pause the player moved us in): the snapshot
+        is old, the caller reads the world again."""
+        moves = getattr(self, "pause_moves", 0)
+        self.look_after(snap["self"])
+        mid = snap_map(snap)
+        return getattr(self, "pause_moves", 0) == moves and (not mid or self.map_id() == mid)
 
     def _upkeep(self, map_id: int, area: Sequence[float] | None, only: str) -> bool:
         """Between fights: an empty potion key filled, the experience card, the no-kill watchdog.

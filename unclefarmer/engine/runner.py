@@ -47,6 +47,10 @@ AGENT_RECONNECT = 70 # from here `reconnect <id>` logs a dropped game back in wi
 # list or any other tool, nor a script with no farm line.
 TEAM_AT_END_TOOLS = ("dungeon",)
 LOGIN_MOST = 120.0   # seconds one login back may take: the agent's own steps end within about 60
+# Script lines that move nobody: a `survey here` after only those is still where the run began.
+MOVE_NOBODY = frozenset({"login", "end_at", "triggers", "keep_drop", "keep_level", "set", "say", "chat", "wait",
+                         "wait_until", "stop_when", "sound_watch", "sound_mute", "sound_wait", "heal",
+                         keyboard.COMMAND})
 
 def _write_log(line: str) -> None:
     """Every run line to today's log; a broken log must never stop a run (applog says so once)."""
@@ -883,7 +887,7 @@ class Run(threading.Thread):
             main = parse(self.text)[0]
         except ScriptError:
             return False                          # (said when the script is read)
-        first = next((n for n in main if n.kind not in ("end_at", "triggers", "keep_drop", "keep_level")), None)
+        first = next((n for n in main if n.kind not in MOVE_NOBODY), None)
         return first is not None and first.kind == "survey" and first.opts.get("scope") == "here"
 
     def _stopped(self, e: Stopped) -> str:

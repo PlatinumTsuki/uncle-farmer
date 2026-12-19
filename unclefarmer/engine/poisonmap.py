@@ -515,6 +515,9 @@ def _at_the_door(bot: Bot, st: ZoneState, here: int, door: Leg) -> bool:
     if beast is None and why != "cooldown":
         _refuse(bot, st, why, started=True)      # (the only beast failed, expired, no longer chosen...)
     if v.state == DISTRUST or beast is None:     # (a beast cooling down is waited for)
+        if v.state != DISTRUST:
+            zonefarm.say_once(bot, st, ("cooldown", PLACE.name),
+                              _("fusion beast cooling down: waiting before going into {zone}", zone=PLACE.name))
         bot.sleep(WAIT_LOOK)
         return True
     active = _on(rows)
@@ -861,13 +864,17 @@ def leave(bot: Bot, why: str) -> bool:
     """Out of the poisoned map we stand on without the talent. Nothing protecting us ("beast",
     "talent", "hit", "unprotected", or no beast on): the hearthstone first. Else the walk, beast on and
     without fighting back, to the nearest safe door, the hearthstone when the power won't last or the
-    walk fails. True once out; a character that can't get out is the player's (Stopped)."""
+    walk fails. A reason of those found on a visit and not acted on yet (a wait, a farm's end in the
+    same look) takes over why. True once out; a character that can't get out is the player's
+    (Stopped)."""
     st = _state(bot)
     if st is None or st.leaving or not exposed(bot):
         return True
     if st.handed_over:
         return False
     v = st.poison
+    if v.state in (IN, LEAVING) and v.due in URGENT:
+        why = v.due             # (the protection found failing: the stone, and the beast counts as failed)
     active = _on(_rows(bot))
     urgent = why in URGENT or active is None
     v.riding = None if active is None else (str(active["name"]), bot.clock.time())
@@ -1007,13 +1014,23 @@ def _can_ride(bot: Bot, rows: list[dict[str, Any]]) -> bool:
     return any(beasts.choose(rows, what, bot.beasts_refused, clock) for what in (beasts.TRAVEL, beasts.FIGHT))
 
 
+def _walking_assistant(bot: Bot, st: ZoneState) -> bool:
+    """The walking assistant's walk under way, not one out of a zone or the map: a beast goes back on
+    as soon as one can, never the hearthstone (it is the player's own walk)."""
+    return st.leaving is None and bool(getattr(bot, "walk_only", False))
+
+
 def walk_check(bot: Bot) -> str:
     """Asked as a walk goes (WalkingMixin._walk_broken): "held" when a window the player keeps open
     took the walking keys on the way out and the hearthstone goes past it; "bare" when a walk that
     counts on a fusion beast finds none on and something can be done (the stone, a beast that will
-    go on) or it has just gone; else ""."""
+    go on) or it has just gone - or the walking assistant's walk has none on and one will go on;
+    else ""."""
     st = _state(bot)
-    if st is None or not _counts_on_beast(bot, st):
+    if st is None:
+        return ""
+    counted = _counts_on_beast(bot, st)
+    if not counted and not _walking_assistant(bot, st):
         return ""
     v = st.poison
     now = bot.clock.time()
@@ -1026,6 +1043,8 @@ def walk_check(bot: Bot) -> str:
         return "held"
     rows = beasts.owned(bot)              # (an unreadable list: looked at again in a moment)
     active = _on(rows)
+    if not counted:
+        return "bare" if active is None and _can_ride(bot, rows) else ""
     if active is not None:
         v.riding, v.bare = (str(active["name"]), now), False
     elif rows and (v.riding is not None or _stone_due(bot, v) or _can_ride(bot, rows)):
@@ -1041,11 +1060,22 @@ def walk_stopped(bot: Bot, why: str) -> None:
     beast_gone(bot)
 
 
+def _ride_again(bot: Bot) -> None:
+    """A beast back on, when one will go."""
+    bot.ask_sheet(force=True)         # (run out of power, a press is refused slowly: not tried then)
+    if _can_ride(bot, beasts.owned(bot)):
+        beasts.ride_any(bot)
+
+
 def beast_gone(bot: Bot) -> None:
     """A walk that counted on a fusion beast finds none on: said, then the hearthstone first, else a
-    beast back on when one will go (asked again at a later look if it won't yet)."""
+    beast back on when one will go (asked again at a later look if it won't yet). The walking
+    assistant's walk on the map: only a beast back on."""
     st = _state(bot)
     if st is None:
+        return
+    if not _counts_on_beast(bot, st):
+        _ride_again(bot)
         return
     v = st.poison
     now = bot.clock.time()
@@ -1062,9 +1092,7 @@ def beast_gone(bot: Bot) -> None:
                 return
         finally:
             st.leaving = was
-    bot.ask_sheet(force=True)         # (run out of power, a press is refused slowly: not tried then)
-    if _can_ride(bot, beasts.owned(bot)):
-        beasts.ride_any(bot)
+    _ride_again(bot)
 
 
 def walks_homed(bot: object) -> int:
@@ -1135,8 +1163,8 @@ def gate(bot: Bot, legs: list[Leg], dst: int, cell: tuple[float, float] | None) 
     here = int(leg.get("map") or 0) or bot.map_id()
     if dangerzones.poisoned(here) is not None:
         return "replan" if _out_first(bot, st, leg) else ""
-    if leg.get("do") != "exit" or dangerzones.poisoned(leg.get("dest")) is None or immune(bot):
-        return ""
+    if leg.get("do") != "exit" or dangerzones.poisoned(leg.get("dest")) is None or immune(bot, fresh=True):
+        return ""       # (read anew: a door in opens on the talent)
     into = int(leg["dest"])
     v = st.poison
     if dst == into and (getattr(bot, "following", None) or getattr(bot, "coming", False)):

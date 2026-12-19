@@ -165,6 +165,7 @@ class ZoneState:
         self.mounting = False                     # put on and being checked: nothing else touches it
         self.take_off = False                     # still to take off, outside
         self.take_off_at = -math.inf
+        self.off_since: float | None = None       # a beast to take off for a refill since (attacks hold it)
         self.due = ""                             # inside: why we must leave now
         self.due_at = 0.0
         self.entered_at = 0.0
@@ -214,6 +215,7 @@ class ZoneState:
         self.state = DISTRUST if keep_distrust and self.state == DISTRUST else OUT
         self.how, self.due, self.entry_until, self.hold_at = "", "", 0.0, None
         self.mounted = self.mounting = self.take_off = False
+        self.off_since = None
 
     def reset(self) -> None:
         """After a death: nothing read before holds (a hand-over stands: the run has ended)."""

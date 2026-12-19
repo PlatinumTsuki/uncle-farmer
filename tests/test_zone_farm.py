@@ -1314,6 +1314,29 @@ def test_the_beast_stays_on_while_something_attacks(state: str) -> None:
     assert not b.on()
 
 
+@pytest.mark.parametrize("state", [hazards.WANT, hazards.RECHARGE])
+def test_attacks_that_never_stop_keep_a_refilling_beast_on_only_so_long(state: str) -> None:
+    b = Keeper(power=40.0)
+    b.rows[0]["active"], b.maxhp, b.hit_by = True, 1100, {-1}
+    b.zone.state = state
+    b.steps(4)                          # 9 s of attacks: still on
+    assert b.on()
+    b.steps(3)                          # past OFF_WAIT: off, though still attacked
+    assert not b.on()
+
+
+def test_a_busy_spot_still_lets_the_beast_refill(sim_env: Callable[..., simgame.SimGame]) -> None:
+    """Something nearly always strikes there: the beast comes off all the same, the power comes back and
+    we go in. (Waiting for a quiet moment to take it off, we never went in.)"""
+    game, bot, said = _game(sim_env, LAVA, LAVA_SIDE, monsters=80)
+    w = game.world
+    w.fusion = 99.0
+    w.fuse(w.beasts[0])
+    bot.farm(LAVA, minutes=5)
+    assert _lines(said, "in lava lake, protected by Shadow Wolf"), [line for line, _speak in said][-10:]
+    assert w.truth["zone_hits"] == 0 and w.truth["deaths"] == 0
+
+
 @pytest.mark.parametrize("pick", ["auto", "Shadow Wolf"])
 def test_a_beast_about_to_expire_is_not_taken_in(pick: str) -> None:
     b = Keeper(fight_beast=pick)

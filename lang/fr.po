@@ -8503,6 +8503,9 @@ msgstr "fusionner {n} {potion}"
 msgid "fused {k} {src} into {n} {potion}"
 msgstr "{k} {src} fusionnés en {n} {potion}"
 
+msgid "fusion beast cooling down: waiting before going into {zone}"
+msgstr "la bête de fusion recharge : on attend avant d'entrer dans {zone}"
+
 msgid ""
 "fusion power can't be read (the game's agent is too old: update it) - staying out of the zones"
 msgstr ""

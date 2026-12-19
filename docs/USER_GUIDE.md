@@ -2056,7 +2056,8 @@ are on a fusion beast (any kind). Without the talent:
   across (also for a **Walk to** there), it waits at the door, off the beast, until there is enough.
 - A travel line or a **Walk to** that ends there goes, and says once that Poison Immunity isn't
   activated: every fight there is on foot, in the poison. A **Walk to** gets on a fusion beast (any
-  kind) before stepping in, when one will go on.
+  kind) before stepping in, when one will go on; on foot there all the same (struck a moment before,
+  say), it gets on one as soon as one will go on, without using the hearthstone for that.
 - A beast lost on the way across counts as nothing protecting you (see below).
 - Getting unstuck never walks nor pushes into it.
 - If the talents can't be read, Poison Immunity counts as off (a refused farm says the talents can't be
@@ -2108,11 +2109,12 @@ the city, then through the door.
 
 The same applies when a run starts on Polson Wetland with no beast on. Stop moves nothing and tells you
 how many minutes the beast will still last; Pause says it too, and a player's `pause`, `stop` or `come`
-by message gets it in the answer. While following or coming to a player, the bot never goes into
+by message gets it in the answer. While following or coming to a player, the bot never goes to them in
 Polson Wetland without the talent: it waits at a door it reaches without going in (from Marion Sea,
-the sailing port's; if they are in the water cave, it crosses as any trip does). If a teleport or a summons lands it there, it walks out on the beast to a door and waits
-there; the hearthstone is used first only with no beast on. Walk-offs from a boss go only to Fertile
-Wilds from there, and never into it. The map survey leaves it out.
+the sailing port's). A way that only crosses it (to the water cave, or between the sailing port and
+Fertile Wilds) is crossed on a beast, as any trip is. If a teleport or a summons lands it there, it walks
+out on the beast to a door and waits there; the hearthstone is used first only with no beast on. Walk-offs
+from a boss go only to Fertile Wilds from there, and never into it. The map survey leaves it out.
 
 ### Lava
 
@@ -2182,7 +2184,8 @@ the swamp like any other ground (it says so once you stand in it); if the talent
 it walks out.
 
 With a beast it goes by visits. When a monster is in the zone, the bot waits until the fusion power is back to
-the go back line, the beast off meanwhile. Then it waits for a quiet moment, a little away from the zone,
+the go back line, the beast off meanwhile (taken off after 15 seconds even while monsters strike). Then it
+waits for a quiet moment, a little away from the zone,
 taking on no new monster for up to 90 seconds. It puts the beast on outside, drinks red potions up to 95 % HP
 (the beast raises your maximum HP, not your HP; without a red potion, being at full HP before the beast went on
 is enough) and goes in. The beast is kept off only while its power refills and, for 90 seconds at most, while

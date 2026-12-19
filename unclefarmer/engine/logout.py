@@ -192,6 +192,8 @@ def wait_out(bot: Bot, minutes: int, asked_by: str, tell: Tell) -> None:
     if hazards.farming_inside(bot):
         hazards.require_out(bot)    # logged out inside a zone, it would come back in it, maybe unprotected
     poisonmap.require_out(bot)      # ... and never on a map poisoned all over
+    # as after a pause: a walk or a farm's round under way is planned and read again
+    bot.pause_moves = getattr(bot, "pause_moves", 0) + 1
     count: Callable[[bool], None] | None = getattr(bot, "_count_pause", None)
     if count is not None:
         count(True)                 # read the bag and sheet while the character is still in

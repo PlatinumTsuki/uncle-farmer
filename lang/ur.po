@@ -8439,6 +8439,10 @@ msgstr "{n} {potion} fuse karna"
 msgid "fused {k} {src} into {n} {potion}"
 msgstr "{k} {src} ko {n} {potion} mein fuse kiya"
 
+msgid "fusion beast cooling down: waiting before going into {zone}"
+msgstr ""
+"fusion beast ka cooldown chal raha hai: {zone} mein jaane se pehle intezar"
+
 msgid ""
 "fusion power can't be read (the game's agent is too old: update it) - staying out of the zones"
 msgstr ""

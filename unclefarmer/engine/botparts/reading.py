@@ -65,7 +65,7 @@ class ReadingMixin(Parts):
     requests: "queue.Queue[Callable[[Bot], object]]"
     agent_state: bool
     resumed_at = 0.0      # when a pause last ended (check)
-    pause_moves = 0       # pauses the player moved the character in: walks plan again on a change
+    pause_moves = 0       # moves not our walk's (in a pause, the server back, a `wait`): walks plan again
     # a reading for the results alone (PausedUnread): "pause" on the way into a pause, "end" once the
     # farm or the run is over; "" for every other one, which waits for the game
     _once = ""

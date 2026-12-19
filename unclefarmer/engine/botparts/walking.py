@@ -112,11 +112,11 @@ class WalkingMixin(Parts):
         return solid, clearance - solid
 
     def _walk_broken(self, me: dict[str, Any], moves: int) -> str | None:
-        """Why a walk round breaks the walk off: "moved" (the player moved us while paused since
-        the walk began, or we were pulled into a danger zone: plan again from here), "near" (we
-        must leave the poisoned map we farm: the caller does, engine/poisonmap), "bare" or "held"
-        (on such a map, the fusion beast gone or the walking keys taken: poisonmap.walk_check),
-        "attacked" (_broken_off), or None."""
+        """Why a walk round breaks the walk off: "moved" (the player moved us while paused, or a
+        `wait` was answered, since the walk began, or we were pulled into a danger zone: plan again
+        from here), "near" (we must leave the poisoned map we farm: the caller does,
+        engine/poisonmap), "bare" or "held" (on such a map, the fusion beast gone or the walking keys
+        taken: poisonmap.walk_check), "attacked" (_broken_off), or None."""
         if getattr(self, "pause_moves", 0) != moves or hazards.pulled_in(as_bot(self), me):
             return "moved"      # (planned again from here; walk_to leaves a danger zone first)
         if poisonmap.walk_due(as_bot(self)):
@@ -154,19 +154,28 @@ class WalkingMixin(Parts):
         that zone is walkable so the way out can be planned, or farming inside one (engine/hazards)."""
         return hazards.ground(self, mid)
 
+    def _keys_toward(self, me: dict[str, Any], target: tuple[float, float], tol: float) -> dict[int, tuple[int, str]]:
+        """The arrow keys that walk from me to target, by axis (0 east-west, 1 north-south): (the way
+        that coordinate goes, the key); none for an axis already there."""
+        keys: dict[int, tuple[int, str]] = {}
+        for axis in (0, 1):
+            delta = target[axis] - (me["x"], me["y"])[axis]
+            if abs(delta) > tol:
+                sign = 1 if delta > 0 else -1
+                keys[axis] = (sign, self.move_key(DIRECTIONS[(sign, 0) if axis == 0 else (0, sign)]))
+        return keys
+
     def walk_diag(self, target: tuple[float, float], map_before: int | None = None, tol: float = 0.5, timeout: float | None = None, near: Callable[[dict[str, Any]], bool] | None = None) -> str:
         """Hold the east-west and the north-south key together, letting go of each once its
         coordinate is reached: on the slant while both are held, straight on after (the walk
         atlas diag_ok checked). If the game only follows one key at a time this is the old
         one-axis walk, so it never does worse. Returns what walk_axis returns. timeout: None
         works it out from the distance (walk_timeout)."""
+        moves = getattr(self, "pause_moves", 0)
         me = self.look_after()
-        held: dict[int, tuple[int, str]] = {}
-        for axis in (0, 1):
-            delta = target[axis] - (me["x"], me["y"])[axis]
-            if abs(delta) > tol:
-                sign = 1 if delta > 0 else -1
-                held[axis] = (sign, self.move_key(DIRECTIONS[(sign, 0) if axis == 0 else (0, sign)]))
+        if getattr(self, "pause_moves", 0) != moves:
+            return "moved"      # (a pause, or a `wait` answered in it: planned again from here)
+        held = self._keys_toward(me, target, tol)
         if not held:
             return "arrived"
         self.last_hp = me.get("hp")
@@ -178,7 +187,6 @@ class WalkingMixin(Parts):
             limit = self.walk_timeout(left) if timeout is None else timeout
             best, best_at = left, start
             near_at = 0.0
-            moves = getattr(self, "pause_moves", 0)
             while self.clock.time() - max(start, self.resumed_at) < limit:
                 self.clock.wait(self.stop_event, 0.04)
                 tick = self.clock.time()
@@ -303,7 +311,10 @@ class WalkingMixin(Parts):
         Returns 'arrived', 'stuck', 'map' (we changed map), 'near' (near() said stop) or 'moved'
         (the player moved us while paused: the caller plans again from here).
         timeout: None works it out from the distance (walk_timeout)."""
+        moves = getattr(self, "pause_moves", 0)
         me = self.look_after()
+        if getattr(self, "pause_moves", 0) != moves:
+            return "moved"      # (as in walk_diag)
         pos = me["x"] if axis == 0 else me["y"]
         delta = target - pos
         if abs(delta) <= tol:
@@ -318,7 +329,6 @@ class WalkingMixin(Parts):
             start = began = self.clock.time()
             best, best_at = pos, start
             near_at = 0.0
-            moves = getattr(self, "pause_moves", 0)
             while self.clock.time() - max(start, self.resumed_at) < timeout:
                 self.clock.wait(self.stop_event, 0.04)
                 tick = self.clock.time()
@@ -991,11 +1001,18 @@ class WalkingMixin(Parts):
         """Walking without fights (the walking assistant, the survey) and stuck: monsters standing
         right against us block the way as walls do, and riding past them doesn't work (corpse
         cave 2026-10-11: two zombies and two ghouls held the survey there for half an hour while
-        fight_back, off for these walks, did nothing). Fight those - only those - and walk on."""
+        fight_back, off for these walks, did nothing). Fight those - only those - and walk on.
+        Walking out of a poisoned map or a danger zone, only while it still may fight there: asked
+        again between the fights (a protection lost in one ends them)."""
+        def may_clear() -> bool:
+            return poisonmap.clearing(self) or hazards.clearing(as_bot(self))
+        on_the_way_out = may_clear()
         was = self.walk_only
         self.walk_only = False
         try:
-            for _round in range(6):
+            for fought in range(6):
+                if on_the_way_out and fought and not may_clear():
+                    return
                 snap = self.snap()
                 me = snap["self"]
                 close = [e for e in self.targets(snap) if self.blocking(me, e, toward)]

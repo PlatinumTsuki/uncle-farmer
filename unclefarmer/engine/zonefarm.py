@@ -63,6 +63,7 @@ RECHARGE_READ = 30.0      # seconds between two readings of the power while it r
 DISTRUST_FOR = 600.0      # after a protection that failed
 ADOPT_EVERY = 5.0         # found inside, protected or not: looked at this often at most
 TAKE_OFF_AGAIN = 10.0     # a beast the game didn't take off: tried again after this long
+OFF_WAIT = 15.0           # attacks keep a beast that is to refill on this long at most, then it comes off
 REACH_STEPS = 150         # steps a monster in the zone may be, with it open (walk_dist's limit)
 SAY_WAIT_EVERY = 600.0    # "waiting for the power" in the log this often
 EXIT_LEAST, EXIT_MOST = 6, 90       # the leave line's bounds...
@@ -278,6 +279,7 @@ def _give_up(st: ZoneState) -> None:
     """The way in is put off, not for the power: the beast is free again (one put on for the entry comes
     off once nothing attacks us)."""
     st.take_off, st.state, st.mounted, st.entry_until = st.take_off or st.mounted, OUT, False, 0.0
+    st.off_since = None
 
 
 def _first_look(bot: Bot, st: ZoneState, zone: dangerzones.Zone) -> None:
@@ -396,11 +398,10 @@ def _off_to_refill(bot: Bot, st: ZoneState, rows: list[dict[str, Any]], active: 
                    beast: dict[str, Any]) -> bool:
     """A beast that costs fusion power, on while it refills: off. The zone beast stays on only with the
     power back at the line."""
-    if active is None or active.get("free"):
-        return False
-    if active["id"] == beast["id"]:
+    if active is not None and not active.get("free") and active["id"] == beast["id"]:
         power = _read_power(bot, st, READ_EVERY)
         if power is not None and power >= lines(bot)[1] - POWER_TOL:
+            st.off_since = None       # (it stays on: nothing to take off)
             return False
     return _keep_off(bot, st, rows)
 
@@ -571,7 +572,7 @@ def _refused(bot: Bot, st: ZoneState, zone: dangerzones.Zone, name: str) -> None
 
 def _abort(bot: Bot, st: ZoneState) -> None:
     """Not going in after all: the beast off again, and a while before the next try."""
-    st.state, st.entry_until, st.take_off, st.mounted = OUT, 0.0, True, False
+    st.state, st.entry_until, st.take_off, st.mounted, st.off_since = OUT, 0.0, True, False, None
     _block(bot, st)
     _take_off_later(bot, st)
 
@@ -589,7 +590,7 @@ def _go_in(bot: Bot, st: ZoneState, zone: dangerzones.Zone, how: str, beast: dic
         st.beast = (beast["id"], str(beast["name"]))
     if how == "beast":
         st.take_off = False              # (with the talent, a beast put on for an entry still comes off)
-    st.due, st.entry_until, st.hold_at, st.block_for = "", 0.0, None, 0.0
+    st.due, st.entry_until, st.hold_at, st.block_for, st.off_since = "", 0.0, None, 0.0, None
     st.entered_at = st.reason_at = st.power_at = st.talent_at = st.read_done = now
     st.read_at, st.alarm, st.drops = now, -math.inf, []       # (read at once, not in a few seconds)
     st.untold = True
@@ -644,13 +645,19 @@ def _read_power(bot: Bot, st: ZoneState, every: float) -> float | None:
 
 def _keep_off(bot: Bot, st: ZoneState, rows: list[dict[str, Any]]) -> bool:
     """A beast that costs fusion power, on while it refills for a zone: off, once nothing attacks us (it
-    keeps our HP and damage up meanwhile)."""
+    keeps our HP and damage up meanwhile) - or OFF_WAIT after it first was to come off: in a busy spot
+    something nearly always attacks, and on, it would never refill."""
     active = next((r for r in rows if r.get("active")), None)
-    now = bot.clock.time()
-    if (active is None or active.get("free") or now < st.take_off_at or bot.attackers()
-            or _by_a_zone(bot)):
+    if active is None or active.get("free"):
+        if rows:                        # (an unreadable list tells nothing)
+            st.off_since = None
         return False
-    st.take_off_at = now + TAKE_OFF_AGAIN
+    now = bot.clock.time()
+    if st.off_since is None:
+        st.off_since = now
+    if now < st.take_off_at or (bot.attackers() and now - st.off_since < OFF_WAIT) or _by_a_zone(bot):
+        return False
+    st.take_off_at, st.off_since = now + TAKE_OFF_AGAIN, None
     if beasts.take_off(bot):
         forget_hp(bot, st)
     return True
