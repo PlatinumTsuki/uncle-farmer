@@ -9,6 +9,7 @@ from typing import Any
 import wx
 
 from .. import atlas, dungeons, travel
+from ..engine import zonewalk
 from ..errors import carry_on
 from ..i18n import _
 from .common import Dialog, Form, enable_label, error, labeled, ok_cancel, page, tabs
@@ -187,8 +188,11 @@ class WalkDialog(Dialog):
         try:
             # as the trip plans it (the profile's rides, VIP and walking choices); what only the
             # game can say - the bag, the class's teleport skill - is left out, and said
-            legs = travel.plan_for_profile(self.profile, here, (me["x"], me["y"]), mid, cell,
+            # (a cell in a danger zone it may walk into: planned beside it, as the trip does)
+            beside = zonewalk.beside(mid, cell) if cell and self.profile.get("hazard_farm") else None
+            legs = travel.plan_for_profile(self.profile, here, (me["x"], me["y"]), mid, beside or cell,
                                            level=travel.own_level(me), bag=[])
+            zonewalk.aim_back(legs or [], beside or cell, cell)
         except Exception as e:      # a map the atlas can't read: say so, don't crash the window
             carry_on(e, "working out a walking route")
             legs = None

@@ -12,7 +12,8 @@ from typing import Any, cast
 
 from ... import atlas, dangerzones, dungeons, jsonio, knowledge, travel
 from ...i18n import _
-from .. import beasts, combat, combos, dungeonhold, hazards, keyslots, poisonmap, ridedoor, teleskill, xpcard
+from .. import (beasts, combat, combos, dungeonhold, hazards, keyslots, poisonmap, ridedoor, teleskill, xpcard,
+                zonewalk)
 from .base import (CONFIRM, STOPPING, NoWay, Stopped, note_failure)
 from .parts import as_bot, Parts
 
@@ -361,11 +362,12 @@ class TravelMixin(Parts):
         purse = travel.arnebia_in(rows)       # no ride planned that we can't pay for
         level, too_high = travel.own_level(me), set(rides_too_high(self))
         no_spells = poisonmap.no_spells(as_bot(self), mid)     # (cast off the beast, standing in the poison)
+        plan_cell = zonewalk.planned(as_bot(self), dst, goal_cell)     # (Walk to to a cell in a zone)
         while True:
             # the profile's travel settings are read in one place (travel.plan_for_profile), the same
             # that the walking window's "Show the route" reads: walking first when asked, else the
             # rides it allows (the level-refused ones left out), VIP fares, stones from the bag
-            legs = travel.plan_for_profile(self.p, mid, (me["x"], me["y"]), dst, goal_cell, avoid=avoid,
+            legs = travel.plan_for_profile(self.p, mid, (me["x"], me["y"]), dst, plan_cell, avoid=avoid,
                                            too_high=too_high, bag=rows, arnebia=purse,
                                            spells=[] if no_spells else teleskill.options(as_bot(self)),
                                            vip=rides_free(self))
@@ -379,6 +381,7 @@ class TravelMixin(Parts):
                                 "walk out yourself and start again", a=atlas.label(mid)))
             raise NoWay(_("no way from {a} to {b} - go there yourself and start again",
                             a=atlas.label(mid), b=atlas.label(dst)))
+        zonewalk.aim_back(legs, plan_cell, goal_cell)
         return legs
 
     def _take_leg(self, leg: dict[str, Any], avoid: set[Any], failed: dict[Any, int]) -> bool:
@@ -418,7 +421,7 @@ class TravelMixin(Parts):
                 avoid.add("leave")
         else:
             # "map": something moved us off this map on the last stretch - plan again from there
-            return self.walk_to(tuple(leg["cell"])) != "map"
+            return zonewalk.last_stretch(as_bot(self), leg) != "map"
         return False
 
     def _take_exit(self, leg: dict[str, Any], avoid: set[Any], failed: dict[Any, int]) -> None:
@@ -891,7 +894,8 @@ class TravelMixin(Parts):
         near cell) the shortest way, riding the fastest Swift fusion beast the whole way - through
         towns and through monster ground alike - and never stopping to fight: a Swift beast can't
         use skills, and it outruns what it passes. Potions still keep HP up. talk: open the NPC's
-        menu on arrival (the player chooses from it)."""
+        menu on arrival (the player chooses from it). A cell in a danger zone is walked into only
+        protected (engine/zonewalk)."""
         was = self.walk_only
         self.walk_only = True
         try:
@@ -906,8 +910,10 @@ class TravelMixin(Parts):
                 if talk and not self.talk(npc, cell):
                     raise Stopped(_("couldn't talk to {npc}", npc=npc))
             else:
-                self.travel(dst, cell)
-                self.log(_("arrived on {map}", map=atlas.label(dst)), speak=True)
+                with zonewalk.aim(as_bot(self), dst, cell) as way:
+                    self.travel(dst, cell)
+                said = way.line if way else ""          # (a cell in a zone: where we ended, and why)
+                self.log(said or _("arrived on {map}", map=atlas.label(dst)), speak=True)
         finally:
             self.walk_only = was
 

@@ -16,6 +16,7 @@ DIRECTIONS: dict[tuple[int, int], str] = {(1, 0): "right", (-1, 0): "left", (0, 
 MOVE_SHOT_REACH = 8.0   # shooting while walking only for a character that hits from this far
 NPC_HP = 20000000   # town NPCs report exactly this much HP; never a target
 AGENT_SHEET = 43    # from here `ask sheet` reads the character sheet without the key or its window
+GOAL_SEARCH = 20    # cells searched for open ground round a walk's goal that is a wall (walk_to)
 CONFIRM = r"(?i)^\s*(ok|yes|confirm|sure|accept|确定|是)\b"   # the only follow-up entry ride() accepts
 
 

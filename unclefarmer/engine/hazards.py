@@ -40,6 +40,7 @@ from .botparts.base import NoWay, Respawned, Stopped, snap_map
 
 if TYPE_CHECKING:
     from .bot import Bot
+    from .zonewalk import Aim
 
 EXIT_TIMEOUT = 40.0       # seconds of walking out of a zone (a pause apart) before the hearthstone, counted
                           # anew after each fight with what stands in the way...
@@ -186,6 +187,11 @@ class ZoneState:
         self.said: set[object] = set()            # said aloud once a run
         self.said_waiting_at = -math.inf
         self.told_chests: set[int] = set()
+        # Walk to to a cell in a zone (engine/zonewalk)
+        self.aim: Aim | None = None               # that cell, while the trip to it runs
+        self.walking = False                      # the visit is Walk to's own: no beast comes off at its end
+        self.free = False                         # ... on a beast that costs no fusion power (no power line)
+        self.walk_ended = ""                      # ... why it ended, when something ended it
         self.poison = PoisonVisit()               # a map poisoned all over (engine/poisonmap)
 
     def holds_beast(self) -> bool:
@@ -206,7 +212,7 @@ class ZoneState:
         """Nothing under way any more (a death, a farm over)."""
         self.state = OUT
         self.how, self.due, self.entry_until, self.hold_at = "", "", 0.0, None
-        self.mounted = self.mounting = self.take_off = False
+        self.mounted = self.mounting = self.take_off = self.walking = self.free = False
         self.off_since = None
 
     def reset(self) -> None:
@@ -744,7 +750,7 @@ def stopped(bot: Bot) -> None:
     name = zone_name_at(mid, x, y)
     if name:
         st.told_stopped = True
-        lasts = _beast_left(bot, st)
+        lasts = beast_left(bot, st)
         beast = None if lasts else _riding(bot)
         if lasts:
             bot.log(_("stopped inside {zone}: leave it yourself ({beast} comes off in about {n} minutes)",
@@ -756,10 +762,10 @@ def stopped(bot: Bot) -> None:
             bot.log(_("stopped inside {zone}: leave it yourself", zone=name), speak=True)
 
 
-def _beast_left(bot: Bot, st: ZoneState) -> tuple[str, str, int] | None:
+def beast_left(bot: Bot, st: ZoneState) -> tuple[str, str, int] | None:
     """(zone, beast, minutes it lasts) when a fusion beast that costs power is what protects us: we
-    stand in a zone, or farm one on that beast. One reading, no waiting (a Stop, a pause); None also
-    when the talent protects, or nothing can be read."""
+    stand in a zone, or are inside one on that beast. One reading, no waiting (a Stop, a pause); None
+    also when the talent protects, or nothing can be read."""
     if getattr(bot, "a", None) is None:
         return None
     try:
@@ -791,7 +797,7 @@ def _beast_left(bot: Bot, st: ZoneState) -> tuple[str, str, int] | None:
 def paused(bot: Bot) -> None:
     """Paused in a zone on a fusion beast that costs power: how long it lasts."""
     st = _state(bot)
-    got = _beast_left(bot, st) if st is not None else None
+    got = beast_left(bot, st) if st is not None else None
     if got:
         bot.log(_("paused in {map}: the fusion beast comes off in about {n} minutes", map=got[0], n=got[2]),
                 speak=True)

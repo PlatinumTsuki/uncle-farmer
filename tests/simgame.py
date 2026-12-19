@@ -247,7 +247,9 @@ class World:
             self.bag["Hearthstone"] = 1
 
     def go_to(self, dest: int, cell: tuple[float, float]) -> None:
-        self.map_id, self.model = dest, atlas.model(dest)
+        zone = self.zone if self.zone is not None and self.zone.map == dest else None     # walkable, as in the game
+        self.map_id = dest
+        self.model = atlas.model(dest) if zone is None else atlas.open_model(dest, frozenset({zone.kind}))
         self.x, self.y = float(cell[0]), float(cell[1])
         self.monsters.clear()
         self.target = self.follow = None

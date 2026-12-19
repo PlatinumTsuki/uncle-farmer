@@ -16,8 +16,8 @@ from ...atlaslib import MapModel
 from ...i18n import _
 from .. import beasts, combat, fieldnotes, followopts, hazards, poisonmap
 from ...nearby import OWNER
-from .base import (DIRECTIONS, NPC_HP, STOPPING, GameLost, NoWay, Respawned, Stopped, WrongCharacter, note_failure,
-                   snap_map)
+from .base import (DIRECTIONS, GOAL_SEARCH, NPC_HP, STOPPING, GameLost, NoWay, Respawned, Stopped, WrongCharacter,
+                   note_failure, snap_map)
 from .parts import as_bot, Parts
 
 
@@ -665,7 +665,7 @@ class WalkingMixin(Parts):
         """The cell to walk to: a walkable one, and never a ledge unless the walk leaves the map."""
         goal: tuple[int, int] = (int(cell[0]), int(cell[1]))
         if not m.ok(*goal):
-            alt = m.nearest_walkable(goal[0], goal[1], 20)
+            alt = m.nearest_walkable(goal[0], goal[1], GOAL_SEARCH)
             if not alt:
                 raise Stopped(_("{cell} can't be reached on {map}", cell="%d,%d" % goal, map=atlas.label(mid)))
             goal = alt

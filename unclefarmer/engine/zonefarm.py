@@ -16,7 +16,9 @@ look_after (watch):
   LEAVING   walking out with the beast on (engine/hazards)
   RECHARGE  after low power: outside, the beast off, until the power is back to the line
 
-The guard (engine/hazards) and beasts.ensure and off read the visit; only this module starts one.
+The guard (engine/hazards) and beasts.ensure and off read the visit; this module starts one, and
+so does Walk to for a cell in a zone (engine/zonewalk: watched the same way here, the HP and idle
+rules apart; its beast, the travel one, stays on at the end).
 The talent needs no beast and no power: in once HP is up and it has been quiet.
 """
 
@@ -179,9 +181,10 @@ def lasts(r: dict[str, Any], clock: Clock, seconds: float) -> bool:
 
 
 def _rows(bot: Bot) -> list[dict[str, Any]]:
-    """Our fusion beasts. An empty list is asked for once more when the settings name one: one
-    unreadable list must not speak a refusal."""
-    if str(bot.p.get("fight_beast", "none") or "none") == "none":
+    """Our fusion beasts. An empty list is asked for once more when the settings name one, or Walk to
+    is inside on one: one unreadable list must not speak a refusal, nor walk us out."""
+    st = hazards.state_of(bot)
+    if str(bot.p.get("fight_beast", "none") or "none") == "none" and not (st is not None and st.walking):
         return beasts.owned(bot)
     return beasts.owned_again(bot)
 
@@ -721,8 +724,8 @@ def watch(bot: Bot, me: dict[str, Any]) -> None:
         _tell_in(bot, st, me)
     if st.alarm >= st.entered_at:
         _surprise(bot, st, me)
-    if st.how == "beast" and me.get("hp", 0) < LOW_HP * (me.get("maxhp") or 0):
-        _hurt(bot, st)
+    if st.how == "beast" and not st.walking and me.get("hp", 0) < LOW_HP * (me.get("maxhp") or 0):
+        _hurt(bot, st)      # (less time exposed in a fight; Walk to never fights)
     now = bot.clock.time()
     if now < st.read_at and getattr(bot, "resumed_at", 0.0) <= st.read_done:
         return
@@ -768,6 +771,17 @@ def _hurt(bot: Bot, st: ZoneState) -> None:
 
 
 def _read_beast(bot: Bot, st: ZoneState, me: dict[str, Any]) -> None:
+    if not st.free:                       # (a free beast never comes off for want of power)
+        _read_inside_power(bot, st, me)
+    rows = _rows(bot)                     # (an unreadable list: asked once more)
+    on = next((r for r in rows if st.beast is not None and r.get("active") and r.get("id") == st.beast[0]), None)
+    if on is None:
+        _leave_for(bot, st, "beast")
+    elif not lasts(on, clock_for(bot), EXPIRY_LEAVE):
+        _leave_for(bot, st, "expiring")
+
+
+def _read_inside_power(bot: Bot, st: ZoneState, me: dict[str, Any]) -> None:
     now = bot.clock.time()
     power = fresh_power(bot, me)
     bot.ask_sheet()                       # (its answer is read at the next look)
@@ -777,12 +791,6 @@ def _read_beast(bot: Bot, st: ZoneState, me: dict[str, Any]) -> None:
             _leave_for(bot, st, "power")
     elif now - max(st.power_at, bot.resumed_at) > STALE:
         _leave_for(bot, st, "unread")
-    rows = _rows(bot)                     # (an unreadable list: asked once more)
-    on = next((r for r in rows if st.beast is not None and r.get("active") and r.get("id") == st.beast[0]), None)
-    if on is None:
-        _leave_for(bot, st, "beast")
-    elif not lasts(on, clock_for(bot), EXPIRY_LEAVE):
-        _leave_for(bot, st, "expiring")
 
 
 def _read_talent(bot: Bot, st: ZoneState) -> None:
@@ -842,11 +850,15 @@ def adopt(bot: Bot, mid: int) -> bool:
 
 def left(bot: Bot) -> None:
     """Out of the zone (or off its map): the visit is over. The zone beast comes off; low power starts
-    a recharge."""
+    a recharge. Walk to's own visit only ends: its beast is the travel one."""
     st = hazards.state_of(bot)
     if st is None or st.state not in (IN, LEAVING):
         return
     why, how, mounted, now = st.due or "trip", st.how, st.mounted, bot.clock.time()
+    if st.walking:
+        st.walk_ended = why
+        st.end_visit()
+        return
     st.end_visit()
     stats.zone_left(bot, low_power=why == "power")
     if why in ("power", "unread"):
