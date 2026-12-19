@@ -18,7 +18,7 @@ import pytest
 
 import simgame
 from conftest import Clock, as_bot
-from unclefarmer import atlas, dangerzones, messages, paths, settings
+from unclefarmer import atlas, dangerzones, messages, paths, settings, stats
 from unclefarmer.engine import beasts, hazards, logout, zonefarm
 from unclefarmer.engine.bot import Bot
 from unclefarmer.engine.botparts.base import NoWay, Stopped
@@ -231,6 +231,7 @@ class Visitor:
         self.walked: list[tuple[float, float]] = []
         self.lines: list[str] = []
         self.agent_sheet = False
+        self.tally: stats.Tally | None = None
 
     @property
     def a(self) -> Visitor:
@@ -1514,3 +1515,155 @@ def test_low_hp_leaves_at_once_even_while_a_low_power_exit_waits(due: str) -> No
     zonefarm.watch(as_bot(b), b.me())
     assert hazards.due_now(as_bot(b), st) and "HP is low: leaving lava lake" in b.lines
     assert st.due == (due or "hp")                          # (a power exit still recharges)
+
+
+# ------------------------------------------------------------------ what the results count
+
+def _results(game: simgame.SimGame, bot: Bot) -> stats.Tally:
+    """The run's results, kept as the runner keeps them."""
+    bot.tally = stats.Tally("Hero", "farm", clock=game.clock)
+    return bot.tally
+
+
+def _counted(tally: stats.Tally) -> tuple[int, int, int]:
+    """(entries, left for low fusion power, left for anything else)."""
+    r = tally.result()
+    return r["zone_entries"], r["zone_leaves_power"], r["zone_leaves_other"]
+
+
+def test_the_results_count_each_visit_of_the_lava(sim_env: Callable[..., simgame.SimGame]) -> None:
+    game, bot, said = _game(sim_env, LAVA, LAVA_SIDE, hazard_exit_power=90)
+    tally = _results(game, bot)
+    inside: list[bool] = []                            # a second apart: is a visit under way?
+    _watch(game, 1.0, lambda: inside.append(bot.zone.state in (hazards.IN, hazards.LEAVING)))
+    bot.farm(LAVA, minutes=16)
+    visits = len(_lines(said, "in lava lake, protected"))
+    entries, power, other = _counted(tally)
+    assert entries == visits >= 2 and power >= 1 and power + other == entries
+    r = tally.result()
+    assert r["zone_minutes"] == pytest.approx(sum(inside) / 60, abs=0.6)
+    assert 0 < r["zone_minutes"] < r["farm_minutes"]
+    assert any(line.startswith("Danger zones: %d entries" % visits) for line in stats.report(r, "farm").splitlines())
+
+
+def test_the_talent_visit_of_the_swamp_is_one_entry_ended_with_the_farm(
+        sim_env: Callable[..., simgame.SimGame]) -> None:
+    game, bot, _said = _game(sim_env, SWAMP, SWAMP_SIDE, monsters=0, beast=None, talents=("Poison Immunity",))
+    for i in range(8):
+        game.world.monsters[-200 - i] = simgame.Monster(-200 - i, 38.0 + i, 205.0 + 2 * i, (8.0, 192.0, 47.0, 231.0), 55)
+    tally = _results(game, bot)
+    bot.farm(SWAMP, minutes=4)
+    assert _counted(tally) == (1, 0, 1)
+    assert 1 < tally.result()["zone_minutes"] <= tally.result()["farm_minutes"]
+
+
+@pytest.mark.parametrize("at", [hazards.IN, hazards.LEAVING])
+def test_the_results_keep_a_stopped_visit_without_a_leave(sim_env: Callable[..., simgame.SimGame], at: str) -> None:
+    """Stop inside, or on the way out for low power: the character stays in, so no leave."""
+    game, bot, _said = _game(sim_env, LAVA, LAVA_SIDE, hazard_exit_power=90)
+    tally = _results(game, bot)
+    w = game.world
+    since: list[float] = []
+
+    def stop() -> None:
+        if bot.zone.state == hazards.IN and w.in_zone() and not since:
+            since.append(game.clock.time())
+        if since and bot.zone.state == at and w.in_zone() and game.clock.time() - since[0] >= 12:
+            bot.stop_event.set()                                               # type: ignore[attr-defined]
+    _watch(game, 0.5, stop, times=2000)
+    with pytest.raises(Stopped):
+        bot.farm(LAVA, minutes=8)
+    assert w.in_zone() and _counted(tally) == (1, 0, 0) and tally.result()["zone_minutes"] >= 0.2
+
+
+def test_the_results_count_no_pause_inside(sim_env: Callable[..., simgame.SimGame]) -> None:
+    game, bot, _said = _game(sim_env, LAVA, LAVA_SIDE)
+    tally = _results(game, bot)
+    w = game.world
+    at: dict[str, float] = {}                          # when the visit began and ended, and the pause
+
+    def look() -> None:
+        now = game.clock.time()
+        if bot.zone.state in (hazards.IN, hazards.LEAVING):
+            at.setdefault("in", now)
+        elif "in" in at:
+            at.setdefault("out", now)
+        if "pause" not in at and bot.zone.state == hazards.IN and w.in_zone():
+            at["pause"] = now
+            bot.paused.set()
+    real = game.clock.wait
+
+    def wait(event: Any, timeout: float | None = None) -> bool:     # (paused, only the clock moves)
+        if bot.paused.is_set() and game.clock.time() - at["pause"] > 600:
+            at["resume"] = game.clock.time()
+            bot.paused.clear()
+        return real(event, timeout)
+    game.clock.wait = wait                                          # type: ignore[method-assign]
+    _watch(game, 1.0, look, times=2000)
+    bot.farm(LAVA, minutes=20)
+    r = tally.result()
+    assert r["paused_minutes"] >= 9.9 and r["zone_entries"] == 1
+    there = at.get("out", game.clock.time()) - at["in"] - (at["resume"] - at["pause"])
+    assert r["zone_minutes"] == pytest.approx(there / 60, abs=0.15)
+
+
+@pytest.mark.parametrize("what", ["death", "talent lost", "setting off", "trip"])
+def test_the_results_count_the_other_ends_of_a_visit(sim_env: Callable[..., simgame.SimGame], what: str) -> None:
+    swamp = what == "talent lost"
+    game, bot, said = _game(sim_env, SWAMP if swamp else LAVA, SWAMP_SIDE if swamp else LAVA_SIDE,
+                            monsters=0 if swamp else 25, beast=None if swamp else "Shadow Wolf",
+                            talents=("Poison Immunity",) if swamp else ())
+    w = game.world
+    if swamp:
+        for i in range(6):
+            w.monsters[-200 - i] = simgame.Monster(-200 - i, 30.0 + i, 210.0 + i, (8.0, 192.0, 47.0, 231.0), 55)
+    tally = _results(game, bot)
+    done: list[float] = []
+
+    def act() -> None:
+        if done or bot.zone.state != hazards.IN or not w.in_zone():
+            return
+        done.append(game.clock.time())
+        if what == "death":
+            w.die()
+        elif what == "talent lost":
+            w.talents.clear()
+        elif what == "setting off":
+            bot.p["hazard_farm"] = False
+        else:
+            bot.requests.put(lambda b: b.travel(SWAMP if swamp else LAVA))
+    _watch(game, 0.5, act, times=1500)
+    bot.farm(SWAMP if swamp else LAVA, minutes=6)
+    entries, power, other = _counted(tally)
+    assert done and power == 0 and other == entries >= 1
+    assert entries == len(_lines(said, "in Poison Swamp, protected" if swamp else "in lava lake, protected"))
+
+
+@pytest.mark.parametrize("due,counted", [("", (1, 0, 1)), ("power", (1, 1, 0))])
+def test_the_results_count_a_visit_found_over_on_another_map(due: str, counted: tuple[int, int, int]) -> None:
+    """A stone or a summons takes us off: one leave, for low power only when that was why we were going."""
+    b = Visitor(LAVA, 30, 150)
+    b.tally = stats.Tally("Hero", "farm", clock=b.clock)
+    st = b.zone
+    st.state, st.how, st.mid, st.kind, st.name, st.due = hazards.IN, "beast", LAVA, "fire", "lava lake", due
+    stats.zone_entered(as_bot(b), LAVA)
+    b.clock.advance(30)
+    b.mid = SWAMP
+    zonefarm.moved_off(as_bot(b))
+    assert _counted(b.tally) == counted and b.tally.result()["zone_minutes"] == 0.0     # (when isn't known)
+
+
+def test_the_results_count_a_death_as_no_leave_for_low_power() -> None:
+    """Dead on the way out for low power: the leave is the death's."""
+    b = Visitor(LAVA, 30, 150)
+    b.tally = stats.Tally("Hero", "farm", clock=b.clock)
+    st = b.zone
+    st.state, st.how, st.mid, st.kind, st.name, st.due = hazards.IN, "beast", LAVA, "fire", "lava lake", "power"
+    stats.zone_entered(as_bot(b), LAVA)
+    b.me = lambda: {"x": b.pos[0], "y": b.pos[1], "hp": 0, "maxhp": 1000}          # type: ignore[method-assign]
+    assert hazards.leave(as_bot(b), must=True) and st.state == hazards.RECHARGE
+    assert _counted(b.tally) == (1, 0, 1)
+    st.state, st.due = hazards.IN, ""
+    stats.zone_entered(as_bot(b), LAVA)
+    hazards.reset(as_bot(b))                                                     # a death seen by the farm
+    assert _counted(b.tally) == (2, 0, 2)

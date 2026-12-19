@@ -28,7 +28,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from .. import atlas, dangerzones, jsonio
+from .. import atlas, dangerzones, jsonio, stats
 from ..clock import Clock, clock_for
 from ..i18n import N_, _
 from . import beasts, bosses, combos, hazards, picking
@@ -214,6 +214,8 @@ def end(bot: Bot) -> None:
     """The farm is over: nothing is farmed inside any more."""
     st = hazards.state_of(bot)
     if st is not None:
+        if st.state in (IN, LEAVING):
+            stats.zone_farm_over(bot)      # (still inside: the results' visit ends with the farm)
         st.end_visit()
         st.farm, st.loop = None, None
 
@@ -584,6 +586,7 @@ def _go_in(bot: Bot, st: ZoneState, zone: dangerzones.Zone, how: str, beast: dic
     st.entered_at = st.reason_at = st.power_at = st.talent_at = st.read_done = now
     st.read_at, st.alarm, st.drops = now, -math.inf, []       # (read at once, not in a few seconds)
     st.untold = True
+    stats.zone_entered(bot, zone.map)
     _tell_in(bot, st)
 
 
@@ -845,6 +848,7 @@ def left(bot: Bot) -> None:
         return
     why, how, mounted, now = st.due or "trip", st.how, st.mounted, bot.clock.time()
     st.end_visit()
+    stats.zone_left(bot, low_power=why == "power")
     if why in ("power", "unread"):
         st.state, st.power_read_at = RECHARGE, now + RECHARGE_READ
         if why == "unread":          # (what was read before tells nothing now: read afresh)
@@ -873,6 +877,7 @@ def moved_off(bot: Bot) -> None:
     st = hazards.state_of(bot)
     if st is not None and st.state in (IN, LEAVING):
         st.due = st.due or "trip"
+        stats.zone_left(bot, low_power=st.due == "power", gone=True)     # (when we left isn't known)
         left(bot)
 
 

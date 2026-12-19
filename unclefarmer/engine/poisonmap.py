@@ -27,7 +27,7 @@ from typing import TYPE_CHECKING, Any, NoReturn
 import numpy as np
 import numpy.typing as npt
 
-from .. import atlas, atlaslib, dangerzones, jsonio, travel
+from .. import atlas, atlaslib, dangerzones, jsonio, stats, travel
 from ..clock import clock_for
 from ..i18n import _
 from ..link import AgentError
@@ -398,6 +398,8 @@ def end(bot: Bot) -> None:
     st = _state(bot)
     if st is None:
         return
+    if st.poison.state in (IN, LEAVING):
+        stats.zone_farm_over(bot)          # (still on it: the results' visit ends with the farm)
     st.poison.end_visit()
     st.poison.farm, st.poison.door, st.poison.loop = None, None, None
 
@@ -418,6 +420,7 @@ def farm_round(bot: Bot, mid: int) -> bool:
     if v.how == "talent":              # the talent is off now: only a beast protects from here on
         v.how = "beast"
         if here != mid:
+            stats.zone_left(bot, gone=True)     # (off the map already: that visit is over)
             v.state = OUT
         else:
             v.due = "talent"
@@ -433,12 +436,14 @@ def _by_talent(bot: Bot, st: ZoneState, here: int) -> None:
         v.how, v.entry_until = "talent", 0.0
     v.due = ""
     if here != v.farm:
+        stats.zone_left(bot, gone=True)     # (off the map: a visit under way is over)
         v.state = OUT
     elif v.state != IN:
         v.state, v.mounted = IN, False
         v.entered_at = v.read_done = bot.clock.time()
         v.read_at = v.entered_at + zonefarm.READ_EVERY
         bot.farmed = True
+        stats.zone_entered(bot, PLACE.map)
         _say_in(bot, st, PLACE.talent)
 
 
@@ -479,6 +484,7 @@ def _go_in(bot: Bot, st: ZoneState, beast: dict[str, Any]) -> None:
     v.read_at = now                      # (read at once, not in a few seconds)
     st.drops = []
     bot.farmed = True
+    stats.zone_entered(bot, PLACE.map)
     if v.farm is not None:
         watchdog.start(bot, v.farm)      # (the wait outside is no time without a kill)
     _say_in(bot, st, v.beast[1])
@@ -680,14 +686,17 @@ def _take_off_later(bot: Bot, st: ZoneState, urgent: bool = False) -> None:
         zonefarm.forget_hp(bot, st)
 
 
-def _left(bot: Bot, st: ZoneState, why: str) -> None:
+def _left(bot: Bot, st: ZoneState, why: str, *, walked: bool = False) -> None:
     """Off the map: the visit is over. Low power starts a recharge at the door; the beast we went in
-    with comes off."""
+    with comes off. walked: we just took ourselves off it (else found elsewhere: when isn't known)."""
     v = st.poison
     if v.state not in (IN, LEAVING):
         return
-    how, mounted, now = v.how, v.mounted, bot.clock.time()
+    how, mounted, due, now = v.how, v.mounted, v.due, bot.clock.time()
     v.state, v.due, v.mounted = OUT, "", False
+    # (low fusion power: at the line, or too little of it left for where a trip takes us)
+    low_power = how == "beast" and (why in ("power", "short") or due == "power")
+    stats.zone_left(bot, low_power=low_power, gone=not walked)
     if why in ("power", "unread", "short") and how == "beast":
         v.state, v.power_read_at = RECHARGE, now + zonefarm.RECHARGE_READ
         if why == "unread":          # (what was read before tells nothing now: read afresh)
@@ -897,7 +906,7 @@ def leave(bot: Bot, why: str) -> bool:
     key = ("out", PLACE.name)
     bot.log(_("out of {zone}", zone=PLACE.name), speak=key not in st.said)
     st.said.add(key)
-    _left(bot, st, why)
+    _left(bot, st, why, walked=True)
     return True
 
 

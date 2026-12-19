@@ -22,7 +22,7 @@ import pytest
 
 import simgame
 from conftest import Clock, as_bot, returning
-from unclefarmer import atlas, catalog, dangerzones, messages, paths, settings
+from unclefarmer import atlas, catalog, dangerzones, messages, paths, settings, stats
 from unclefarmer.engine import (beasts, chain, dungeonhold, follow, hazards, keyboard, logout, poisonmap, script, survey,
                                 zonefarm)
 from unclefarmer.engine.bot import Bot
@@ -75,6 +75,7 @@ class Fake:
         self.crossing_poison = self.farmed = False
         self.kills = 0
         self._snap_map_id = mid
+        self.tally: stats.Tally | None = None
 
     @property
     def a(self) -> Fake:
@@ -1873,3 +1874,128 @@ def test_a_short_trip_leaves_by_the_nearest_door_when_the_beast_expires_first() 
     nearest = poisonmap._doors_from(as_bot(b), b.zone, wilds_first=False)
     b.rows = [_on_beast(expires_at=int((b.clock.time() + 1) * 1000))]
     assert poisonmap._doors_from(as_bot(b), b.zone, wilds_first=True) == nearest
+
+
+# ------------------------------------------------------------------ what the results count
+
+def _results(game: simgame.SimGame, bot: Bot) -> stats.Tally:
+    """The run's results, kept as the runner keeps them."""
+    bot.tally = stats.Tally("Hero", "farm", clock=game.clock)
+    return bot.tally
+
+
+def _counted(tally: stats.Tally) -> tuple[int, int, int]:
+    """(entries, left for low fusion power, left for anything else)."""
+    r = tally.result()
+    return r["zone_entries"], r["zone_leaves_power"], r["zone_leaves_other"]
+
+
+def test_the_results_count_each_visit_on_the_beast(sim_env: Callable[..., simgame.SimGame]) -> None:
+    game, bot, said = _game(sim_env, hazard_exit_power=90)
+    tally = _results(game, bot)
+    inside: list[bool] = []                            # a second apart: is a visit under way?
+    _watch(game, 1.0, lambda: inside.append(bot.zone.poison.state in (hazards.IN, hazards.LEAVING)))
+    bot.farm(POLSON, minutes=16)
+    visits = len(_lines(said, "in Polson Wetland, protected"))
+    entries, power, other = _counted(tally)
+    assert entries == visits >= 2 and power >= 1 and power + other == entries
+    r = tally.result()
+    assert r["zone_minutes"] == pytest.approx(sum(inside) / 60, abs=0.6)
+    assert 0 < r["zone_minutes"] <= r["farm_minutes"] + 0.1          # (the walk out is farming time too)
+
+
+def test_the_talent_visit_is_one_entry_ended_with_the_farm(sim_env: Callable[..., simgame.SimGame]) -> None:
+    game, bot, _said = _game(sim_env, beast=None, talents=("Poison Immunity",))
+    tally = _results(game, bot)
+    bot.farm(POLSON, minutes=3)
+    assert _counted(tally) == (1, 0, 1)
+    assert 1 < tally.result()["zone_minutes"] <= tally.result()["farm_minutes"]
+
+
+@pytest.mark.parametrize("way", ["hearthstone", "on foot"])
+def test_a_town_trip_ends_the_visit_and_the_way_back_begins_another(sim_env: Callable[..., simgame.SimGame],
+                                                                    way: str) -> None:
+    game, bot, _said = _game(sim_env, beast=None, talents=("Poison Immunity",))
+    tally = _results(game, bot)
+    w = game.world
+    went: list[float] = []
+
+    def trip(b: Bot) -> None:
+        if way == "hearthstone":
+            b.go_home(tries=1)
+        else:
+            b.travel(CITY[0], (int(CITY[1]), int(CITY[2])))
+        went.append(game.clock.time())
+
+    asked: list[float] = []
+
+    def ask() -> None:
+        if not asked and w.map_id == POLSON and bot.zone.poison.state == hazards.IN and bot.requests.empty():
+            asked.append(game.clock.time())
+            bot.requests.put(trip)
+    _watch(game, 1.0, ask)
+    bot.farm(POLSON, minutes=6)
+    assert went and _counted(tally) == (2, 0, 2), w.truth
+
+
+@pytest.mark.parametrize("what", ["stop", "death", "beast dropped", "talent lost"])
+def test_the_results_count_how_a_visit_ends(sim_env: Callable[..., simgame.SimGame], what: str) -> None:
+    talent = what == "talent lost"
+    game, bot, said = _game(sim_env, beast=None if talent else "Shadow Wolf",
+                            talents=("Poison Immunity",) if talent else ())
+    tally = _results(game, bot)
+    w = game.world
+    since: list[float] = []
+    done: list[float] = []
+
+    def act() -> None:
+        if done or w.map_id != POLSON or bot.zone.poison.state != hazards.IN:
+            return
+        since.append(game.clock.time())
+        if game.clock.time() - since[0] < 15:
+            return
+        done.append(game.clock.time())
+        if what == "stop":
+            bot.stop_event.set()                                               # type: ignore[attr-defined]
+        elif what == "death":
+            w.die()
+        elif what == "talent lost":
+            w.talents.clear()
+        else:
+            w.unfuse(w.beasts[0])
+    _watch(game, 0.5, act)
+    if what == "stop":
+        with pytest.raises(Stopped):
+            bot.farm(POLSON, minutes=8)
+    elif what == "talent lost":
+        with pytest.raises(FarmRefused):                                       # (nothing else to go in on)
+            bot.farm(POLSON, minutes=8)
+    else:
+        bot.farm(POLSON, minutes=14 if what == "death" else 4)
+    visits = len(_lines(said, "in Polson Wetland, protected"))
+    entries, power, other = _counted(tally)
+    assert done and entries == visits and power == 0 and tally.result()["zone_minutes"] >= 0.2
+    assert other == (0 if what == "stop" else entries)
+
+
+@pytest.mark.parametrize("power,counted", [(9.0, (1, 1, 0)), (60.0, (1, 0, 0))])
+def test_a_trip_short_of_power_is_a_leave_for_low_power(power: float, counted: tuple[int, int, int]) -> None:
+    b = Fake(POLSON, 30, 390, [_on_beast()], power=power)
+    b.stone = False
+    b.tally = stats.Tally("Hero", "farm", clock=b.clock)
+    v = b.zone.poison
+    v.farm, v.how, v.state, v.beast = POLSON, "beast", hazards.IN, (501, "Shadow Wolf")
+    stats.zone_entered(as_bot(b), POLSON)
+    poisonmap.gate(as_bot(b), [_leg(POLSON, CAVE)], CAVE, None)
+    assert _counted(b.tally) == counted
+
+
+@pytest.mark.parametrize("talent", [True, False])
+def test_off_the_map_with_the_talent_or_without_the_visit_is_over(talent: bool) -> None:
+    b = Fake(WILDS, 100, 100, talent=talent)                  # far from the door: the trip is the farm's
+    b.tally = stats.Tally("Hero", "farm", clock=b.clock)
+    v = b.zone.poison
+    v.farm, v.how, v.state = POLSON, "talent", hazards.IN
+    stats.zone_entered(as_bot(b), POLSON)
+    poisonmap.farm_round(as_bot(b), POLSON)
+    assert v.state != hazards.IN and _counted(b.tally) == (1, 0, 1)

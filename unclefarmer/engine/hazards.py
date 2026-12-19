@@ -32,7 +32,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from .. import atlas, atlaslib, dangerzones, jsonio
+from .. import atlas, atlaslib, dangerzones, jsonio, stats
 from ..i18n import _
 from ..link import AgentError
 from . import beasts
@@ -539,6 +539,8 @@ def leave(bot: Bot, say_failure: bool = True, must: bool = False) -> bool:
             st.due, st.due_at = "trip", bot.clock.time()
         kind = m.in_zone(float(me["x"]), float(me["y"]))
         if kind is None or me.get("hp", 1) <= 0:
+            if me.get("hp", 1) <= 0:
+                stats.zone_left(bot, gone=True)   # (a death is no leave for low power, whatever the walk was for)
             _cycle().left(bot)
             return True
         found: tuple[str, int] | None = (kind, _margin(mid) + 1)
@@ -886,9 +888,13 @@ def watch_hp(bot: Bot, me: dict[str, Any]) -> None:
 
 
 def reset(bot: Bot) -> None:
+    """After a death."""
     st = _state(bot)
-    if st is not None:
-        st.reset()
+    if st is None:
+        return
+    if st.state in (IN, LEAVING) or st.poison.state in (IN, LEAVING):
+        stats.zone_left(bot, gone=True)      # (the results' visit ends with it)
+    st.reset()
 
 
 # ------------------------------------------------------------------ never walking into one
