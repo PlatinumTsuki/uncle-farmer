@@ -992,8 +992,8 @@ def say_once(bot: Bot, st: ZoneState, key: object, line: str) -> None:
 
 def say_why(bot: Bot, st: ZoneState, zone: dangerzones.Zone | dangerzones.PoisonedMap, why: str) -> None:
     """Why no beast takes us in."""
-    if why in ("failed", "cooldown"):
-        return                    # a failure was said then; a cooldown just runs out
+    if why == "cooldown":
+        return                    # it just runs out
     if why == "agent" and getattr(bot, "agent_version", 0) >= AGENT_SHEET:
         line = _("fusion power can't be read - staying out of {zone}", zone=zone.name)
     elif why == "agent":          # (only an agent too old is named for it)

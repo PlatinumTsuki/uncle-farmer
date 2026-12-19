@@ -26,7 +26,7 @@ from . import (chain, chores, deadserver, hazards, keyboard, keyslots, medals, p
 from .bot import Bot, Respawned, Stopped
 from .botparts.base import AGENT_SHEET, GameBroken, GameLost, WrongCharacter
 from .botparts.parts import Sighting, Where
-from .script import Node, Runner, ScriptError, parse
+from .script import Runner, ScriptError, parse
 
 AGENT_VERSION = 5   # the agent's StateServer.VERSION this app needs (4: dialog, target; 5: typing quantities)
 AGENT_SPEECH = 14   # from here the agent can silence the game and reads the own-HP key's answer
@@ -47,30 +47,6 @@ AGENT_RECONNECT = 70 # from here `reconnect <id>` logs a dropped game back in wi
 # list or any other tool, nor a script with no farm line.
 TEAM_AT_END_TOOLS = ("dungeon",)
 LOGIN_MOST = 120.0   # seconds one login back may take: the agent's own steps end within about 60
-# Script lines that move nobody: a `survey here` after only those is still where the run began.
-MOVE_NOBODY = frozenset({"login", "end_at", "triggers", "keep_drop", "keep_level", "set", "say", "chat", "wait",
-                         "wait_until", "stop_when", "sound_watch", "sound_mute", "sound_wait", "heal",
-                         keyboard.COMMAND})
-
-def _first_mover(nodes: list[Node], subs: dict[str, list[Node]], seen: set[str]) -> Node | None:
-    """The first command that goes anywhere, in the order written (a block's or a sub's body)."""
-    for n in nodes:
-        if n.kind in MOVE_NOBODY:
-            continue
-        if n.kind == "call":
-            bodies = [] if n.args in seen else [subs.get(n.args, [])]
-            seen.add(n.args)
-        elif n.kind in ("repeat", "while", "if"):
-            bodies = [n.body] + [body for _cond, body in n.branches]
-        else:
-            return n
-        for body in bodies:
-            found = _first_mover(body, subs, seen)
-            if found is not None:
-                return found
-    return None
-
-
 def _write_log(line: str) -> None:
     """Every run line to today's log; a broken log must never stop a run (applog says so once)."""
     applog.write(line)
@@ -895,19 +871,9 @@ class Run(threading.Thread):
         bot.keyboard_tool = self._keyboard_errand()
         if bot.keyboard_tool:
             return
-        if self._surveys_here_first():
-            poisonmap.survey_here_first(bot)      # said before the walk out moves us
+        poisonmap.survey_start(bot)   # (`survey here` begun on the poison: noted before the walk out)
         hazards.require_out_at_start(bot)
         poisonmap.out_at_start(bot, walk=self.walk)
-
-    def _surveys_here_first(self) -> bool:
-        """The script's first line that goes anywhere is `survey here`, blocks and subs included."""
-        try:
-            main, subs, _on_stop = parse(self.text)
-        except ScriptError:
-            return False                          # (said when the script is read)
-        first = _first_mover(main, subs, set())
-        return first is not None and first.kind == "survey" and first.opts.get("scope") == "here"
 
     def _stopped(self, e: Stopped) -> str:
         """The run stopped itself (stuck, a stop rule, the drop time...): a frozen game says so;

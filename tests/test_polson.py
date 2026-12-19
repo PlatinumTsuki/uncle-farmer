@@ -21,7 +21,7 @@ from typing import Any, cast
 import pytest
 
 import simgame
-from conftest import Clock, as_bot
+from conftest import Clock, as_bot, returning
 from unclefarmer import atlas, catalog, dangerzones, messages, paths, settings
 from unclefarmer.engine import (beasts, chain, dungeonhold, follow, hazards, keyboard, logout, poisonmap, script, survey,
                                 zonefarm)
@@ -273,7 +273,7 @@ def test_out_through_the_nearest_of_the_two_safe_doors_never_the_cave() -> None:
     assert b.mid == WILDS and b.said("out of Polson Wetland", spoken=True)
 
 
-@pytest.mark.parametrize("why,stone", [("beast", True), ("talent", True), ("power", False), ("end", False)])
+@pytest.mark.parametrize("why,stone", [("beast", True), ("talent", False), ("power", False), ("end", False)])
 def test_nothing_protecting_us_the_hearthstone_first(why: str, stone: bool) -> None:
     b = Fake(POLSON, *DEEP, [_on_beast()])
     poisonmap.require_out(as_bot(b), why)
@@ -1668,10 +1668,17 @@ def test_a_survey_here_begun_in_the_poison_skips_it_not_the_town(sim_env: Callab
     ("login", True), ("login Hero", True), ("say hi", True), ("wait 5", True), ("set n = 1", True),
     ("chat map hi", True), ("wait_until hp > 1", True), ("stop_when minutes > 5", True), ("heal", True),
     ("sound_watch 1", True), ("travel 1041", False), ("walk 10 10", False), ("hearthstone", False)])
-def test_the_lines_before_survey_here_that_move_nobody(line: str, skips: bool) -> None:
-    run = Run(line + "\nsurvey here", "Hero", os.getpid(), lambda said, speak, run: None,
-              lambda reason, run: None)
-    assert run._surveys_here_first() is skips
+def test_the_lines_before_survey_here_that_move_nobody(line: str, skips: bool,
+                                                      monkeypatch: pytest.MonkeyPatch) -> None:
+    run_of = script.Runner.__new__(script.Runner)
+    b = Fake(POLSON, *DEEP)
+    b.zone.poison.survey_left_out = True
+    run_of.bot = as_bot(b)
+    monkeypatch.setattr(script.Runner, "_holds", returning(None))
+    for node in script.parse(line)[0]:
+        monkeypatch.setattr(script.Runner, "_do_" + node.kind, returning(None), raising=False)
+        run_of.step(node)
+    assert b.zone.poison.survey_left_out is skips
 
 
 @pytest.mark.parametrize("at,moved", [((200.0, 100.0), True), ((312.0, 297.0), False)])
@@ -1810,6 +1817,7 @@ def test_a_trip_off_the_map_on_foot_still_counts_on_a_beast(walk_only: bool, cou
     b = Fake(POLSON, *DEEP, [_beast(usable_at=4e9)])              # (none will go on)
     b.walk_only, b.poison_immune = walk_only, lambda: False       # type: ignore[attr-defined]
     assert TravelMixin._ride_into_poison(as_bot(b), leaving=True) is counted
+    assert b.zone.poison.bare            # (no minutes of a beast to give a message)
 
 
 def test_a_walk_to_waits_at_the_door_for_a_beast_then_goes_in_saying_so() -> None:
@@ -1830,8 +1838,39 @@ def test_a_walk_to_puts_a_beast_on_at_the_door() -> None:
     assert b.walked == [poisonmap._spot(door)] and not b.said("going into")
 
 
-@pytest.mark.parametrize("script", ["repeat\n  survey here\nend", "sub look\n  survey here\nend\ncall look",
-                                    "say surveying\nrepeat\n  wait 1\n  survey here\nend"])
-def test_survey_here_inside_a_block_is_still_the_first_move(script: str) -> None:
-    run = Run(script, "Hero", 1, lambda line, speak, r: None, lambda reason, r: None)
-    assert run._surveys_here_first()
+@pytest.mark.slow
+@pytest.mark.parametrize("text", ["repeat 1\n  survey here\nend", "sub look\n  survey here\nend\ncall look",
+                                  "say surveying\nrepeat 1\n  wait 1\n  survey here\nend",
+                                  "if 1 == 2\n  survey here\nend\nsurvey here"])
+def test_survey_here_inside_a_block_begun_in_the_poison_is_left_out(
+        sim_env: Callable[..., simgame.SimGame], monkeypatch: pytest.MonkeyPatch, text: str) -> None:
+    surveyed: list[int] = []
+
+    def surveying(b: Bot, mid: int, **kwargs: Any) -> None:
+        surveyed.append(mid)
+    monkeypatch.setattr(survey, "survey_map", surveying)
+    game, s = _run(sim_env, monkeypatch, "end_at here\n" + text, None, setup=lambda w: w.go_to(POLSON, DEEP))
+    assert not surveyed and s.said("skipping Polson Wetland (5141)"), (surveyed, list(s.lines)[-20:])
+    assert game.world.map_id != POLSON
+
+
+def test_a_walk_to_stepped_into_the_poison_while_waiting_plans_again() -> None:
+    door = _leg(WILDS, POLSON)
+    b = Fake(WILDS, *poisonmap._spot(door), [_beast(usable_at=4e9)])
+    b.walk_only = True
+
+    def pushed_in(me: dict[str, Any] | None = None) -> dict[str, Any]:
+        b.mid, b.pos = POLSON, DEEP
+        return b.me()
+    b.look_after = pushed_in                                                       # type: ignore[method-assign]
+    assert poisonmap.gate(as_bot(b), [door], POLSON, None) == "replan"
+    assert not b.said("going into")
+
+
+def test_a_short_trip_leaves_by_the_nearest_door_when_the_beast_expires_first() -> None:
+    b = Fake(POLSON, *DEEP, [_on_beast()])
+    v = b.zone.poison
+    v.power = 100.0
+    nearest = poisonmap._doors_from(as_bot(b), b.zone, wilds_first=False)
+    b.rows = [_on_beast(expires_at=int((b.clock.time() + 1) * 1000))]
+    assert poisonmap._doors_from(as_bot(b), b.zone, wilds_first=True) == nearest

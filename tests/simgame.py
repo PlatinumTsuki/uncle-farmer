@@ -187,7 +187,6 @@ class World:
         self.panel, self.cursor = 0, 0           # the bag panel and its cursor (used once we own a beast)
         self.talents: list[str] = []             # activated talents (mem skills)
         self.zone: dangerzones.Zone | None = None     # the danger zone that hurts here (danger())
-        self.beasts_protect = True               # (a test turns it off: a protection that fails)
         self.pulse_every = 0.0
         self.next_pulse = 0.0
         self.home: tuple[float, float] | None = None
@@ -283,7 +282,7 @@ class World:
         return self.zone is not None and closed.in_zone(self.x, self.y) is not None
 
     def protected(self) -> bool:
-        if self.beasts_protect and any(b["active"] for b in self.beasts):
+        if any(b["active"] for b in self.beasts):
             return True
         if self.map_id in self.poisoned:
             return "Poison Immunity" in self.talents

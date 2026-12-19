@@ -394,7 +394,7 @@ def around_farm(bot: Bot, farm_map: int | None,
 
 
 def end(bot: Bot) -> None:
-    """The farm is over: nothing more is farmed on a poisoned map ."""
+    """The farm is over: nothing more is farmed on a poisoned map."""
     st = _state(bot)
     if st is None:
         return
@@ -681,8 +681,8 @@ def _take_off_later(bot: Bot, st: ZoneState, urgent: bool = False) -> None:
 
 
 def _left(bot: Bot, st: ZoneState, why: str) -> None:
-    """Off the map: the visit is over. Low power starts a recharge at the door, a failed protection a
-    distrust; the beast we went in with comes off."""
+    """Off the map: the visit is over. Low power starts a recharge at the door; the beast we went in
+    with comes off."""
     v = st.poison
     if v.state not in (IN, LEAVING):
         return
@@ -871,7 +871,7 @@ def leave(bot: Bot, why: str) -> bool:
     if v.state in (IN, LEAVING) and v.due in URGENT:
         why = v.due             # (the protection found gone: the stone first)
     active = _on(_rows(bot))
-    urgent = why in URGENT or active is None
+    urgent = active is None or (why in URGENT and why != "talent")     # (a beast on protects: any beast)
     v.riding = None if active is None else (str(active["name"]), bot.clock.time())
     v.bare = active is None
     if urgent and v.talent_unread:        # (it may well be on: said, not taken for off in silence)
@@ -954,7 +954,10 @@ def _doors_from(bot: Bot, st: ZoneState, *, wilds_first: bool) -> list[Leg]:
     steps = {d["dest"]: _step(m, _field(st, ("to", d["dest"]), [(int(d["stand"][0]), int(d["stand"][1]))]), here)
              for d in _doors_out()}
     wilds = PLACE.doors_out[0]
-    first = wilds_first and (v.free or (v.power or 0.0) >= steps.get(wilds, math.inf) * STEP_POWER + SPARE)
+    on = _on(_rows(bot))
+    lasting = on is None or zonefarm.lasts(on, clock_for(bot), steps.get(wilds, math.inf) * STEP_SECONDS)
+    first = (wilds_first and lasting
+             and (v.free or (v.power or 0.0) >= steps.get(wilds, math.inf) * STEP_POWER + SPARE))
     return sorted(_doors_out(), key=lambda d: (not (first and d["dest"] == wilds), steps[d["dest"]]))
 
 
@@ -1099,6 +1102,13 @@ def beast_gone(bot: Bot) -> None:
     _ride_again(bot)
 
 
+def on_foot(bot: Bot) -> None:
+    """A trip sets off on the poisoned map on foot: no minutes of a beast to give a message."""
+    st = _state(bot)
+    if st is not None:
+        st.poison.bare = True
+
+
 def walks_homed(bot: object) -> int:
     """How many walks the hearthstone has ended (beast_gone): a door walk it ended crossed no door."""
     st = _state(bot)
@@ -1197,14 +1207,16 @@ def _mount_at_door(bot: Bot, door: Leg) -> str:
     _walk_to_door(bot, door)
     if bot.map_id() != int(door["map"]):
         return "replan"
-    end = bot.clock.time() + MOUNT_WAIT
+    start = bot.clock.time()
     while not beasts.ride_any(bot):
-        if bot.clock.time() >= end:
+        if bot.map_id() != int(door["map"]):
+            return "replan"               # (stepped or pushed through meanwhile: planned from there)
+        if bot.clock.time() >= max(start, getattr(bot, "resumed_at", 0.0)) + MOUNT_WAIT:    # (no pause)
             bot.log(_("going into {zone} on foot: no fusion beast would go on", zone=PLACE.name), speak=True)
             break
         bot.look_after()
         bot.sleep(WAIT_LOOK)
-    return ""
+    return "" if bot.map_id() == int(door["map"]) else "replan"
 
 
 def _out_first(bot: Bot, st: ZoneState, leg: Leg) -> bool:
@@ -1460,12 +1472,19 @@ def come_answer() -> str:
     return _("I can't come any closer: you are in {zone}.", zone=PLACE.name)
 
 
-def survey_here_first(bot: Bot) -> None:
-    """A run that begins with `survey here`: left out on a poisoned map, said now - before the start
-    walks out, or the town it ends up in would be surveyed instead."""
+def survey_start(bot: Bot) -> None:
+    """A run begins: a `survey here` before it goes anywhere of its own means the poisoned map it began
+    on, even once walked off it."""
     st = _state(bot)
     if st is not None:
-        st.poison.survey_left_out = survey_skips(bot, bot.map_id())
+        st.poison.survey_left_out = stays_out(bot, bot.map_id())
+
+
+def left_the_start(bot: Bot) -> None:
+    """A script command that moves the character: `survey here` means where it stands again."""
+    st = _state(bot)
+    if st is not None:
+        st.poison.survey_left_out = False
 
 
 def survey_here_skips(bot: Bot) -> bool:
@@ -1473,6 +1492,7 @@ def survey_here_skips(bot: Bot) -> bool:
     st = _state(bot)
     if st is not None and st.poison.survey_left_out:
         st.poison.survey_left_out = False
+        _say_survey_skipped(bot, PLACE.map)
         return True
     return survey_skips(bot, bot.map_id())
 
@@ -1481,9 +1501,13 @@ def survey_skips(bot: Bot, mid: int) -> bool:
     """The survey leaves a poisoned map out without the talent."""
     if not stays_out(bot, mid):
         return False
+    _say_survey_skipped(bot, mid)
+    return True
+
+
+def _say_survey_skipped(bot: Bot, mid: int) -> None:
     bot.log(_("skipping {map}: {why}", map=atlas.label(mid),
               why=_("its ground poisons everywhere - only with Poison Immunity")), speak=True)
-    return True
 
 
 # ------------------------------------------------------------------ Stop, Pause

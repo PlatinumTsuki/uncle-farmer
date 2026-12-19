@@ -138,8 +138,8 @@ from ..keynames import key_ok
 from ..link import AgentError
 from ..clock import CLOCK, Clock, clock_for
 from ..i18n import N_, _
-from . import (activities, bosses, chores, constructionscan, dungeon, follow, keyboard, market, menus, restarts, resume,
-               survey, transfer, teamlead, town, xpcard)
+from . import (activities, bosses, chores, constructionscan, dungeon, follow, keyboard, market, menus, poisonmap,
+               restarts, resume, survey, transfer, teamlead, town, xpcard)
 from .bot import Bot, Respawned, Stopped
 from .botparts.base import FarmRefused, GameLost, WrongCharacter
 from collections.abc import Callable, Mapping
@@ -154,6 +154,10 @@ def _at(rest: str, n: int):
 
 BEST_MAP = "best"        # farm map=best: the best map for the character's level when the line runs
 BLOCKS = ("repeat", "while", "if", "sub", "on_stop")
+# commands that move nobody: a `survey here` after only those is still where the run began
+MOVE_NOBODY = frozenset({"login", "end_at", "triggers", "keep_drop", "keep_level", "set", "say", "chat", "wait",
+                         "wait_until", "stop_when", "sound_watch", "sound_mute", "sound_wait", "heal", "call",
+                         "break", "stop", "elif", "else", "end", keyboard.COMMAND}) | frozenset(BLOCKS)
 END_WORDS = ("start", "safe", "hearthstone", "here")
 COMMANDS = ("login", "end_at", "keep_drop", "keep_level", "travel", "go", "talk", "choose", "visit", "restock", "gem_maker", "gem_breaker", "potion_maker", "craft_equipment", "triggers", "enhance", "chores", "bounties", "construction_scan", "gather", "lose_xp", "dungeon", "sell_collection", "buy_collection", "market", "transfer", "sell_shards", "clean_bag", "update_shard_prices", "store_items", "survey", "follow", "come", "buy", "sell", "withdraw", "deposit", "walk", "farm", "key", "hold", "wait", "say", "set", "heal", "hearthstone", "manage_team",
             "stop_when", "stop", "break", "call", "elif", "else", "end",
@@ -1528,6 +1532,8 @@ class Runner:
         sub and on_stop blocks are kept aside when the script is read)."""
         do = getattr(self, "_do_" + node.kind, None)
         if do is not None:
+            if node.kind not in MOVE_NOBODY and not (node.kind == "survey" and node.opts.get("scope") == "here"):
+                poisonmap.left_the_start(self.bot)    # (`survey here` means where we stand from now)
             job = self._holds(node)
             if job:
                 restarts.hold(self.bot, _(job))      # (the Tools menu's jobs wait in activities.run)
