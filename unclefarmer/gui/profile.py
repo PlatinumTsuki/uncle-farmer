@@ -1236,8 +1236,8 @@ class AdvancedDialog(Dialog):
             _("Farm inside poison, lava and fire &zones when protected (uses your fight fusion beast, a Swift is "
               "never used; for Poison Swamp the Poison Immunity talent is enough)"), p.get("hazard_farm", False))
         leave, back = zonefarm.own_lines(p)
-        self.hazard_exit = f.number(_("Leave a zone when fusion power drops to:"), leave, zonefarm.EXIT_LEAST,
-                                    zonefarm.EXIT_MOST)
+        self.hazard_exit = f.number(_("Leave a zone when fusion power drops to (under 10, at your own risk):"),
+                                    leave, zonefarm.EXIT_LEAST, zonefarm.EXIT_MOST)
         self.hazard_back = f.number(_("Go back into a zone when fusion power is back to:"), back,
                                     zonefarm.BACK_LEAST, zonefarm.BACK_MOST)
 

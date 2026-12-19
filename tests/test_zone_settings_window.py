@@ -83,11 +83,26 @@ def test_the_box_and_the_lines_are_on_advanced_fighting_off_by_default(frame: An
         assert (d.hazard_exit.GetValue(), d.hazard_back.GetValue()) == (10, 100)
         assert (d.hazard_exit.GetMin(), d.hazard_exit.GetMax()) == (6, 90)
         assert (d.hazard_back.GetMin(), d.hazard_back.GetMax()) == (20, 100)
-        assert d.hazard_exit.GetName() == "Leave a zone when fusion power drops to"      # what NVDA reads
+        assert d.hazard_exit.GetName() == ("Leave a zone when fusion power drops to "      # what NVDA reads
+                                           "(under 10, at your own risk)")
         assert d.hazard_back.GetName() == "Go back into a zone when fusion power is back to"
         assert usable(d.hazard_exit) == usable(d.hazard_back) == (True, True)
     finally:
         d.Destroy()
+
+
+def test_the_leave_line_says_under_10_is_at_your_own_risk(frame: Any) -> None:
+    """The field still takes 6 to 9: the label, read on it, only says what that means."""
+    d, p = advanced(frame, hazard_exit_power=6)
+    try:
+        label = field_label(d.hazard_exit)
+        assert label is not None
+        assert label.GetLabel() == "Leave a zone when fusion power drops to (under 10, at your own risk):"
+        assert d.hazard_exit.GetValue() == 6
+        d.on_ok(wx.CommandEvent())
+    finally:
+        d.Destroy()
+    assert p["hazard_exit_power"] == 6
 
 
 def test_the_lines_stay_usable_for_polson_wetland_without_the_box(frame: Any, said: list[str]) -> None:
