@@ -67,6 +67,14 @@
 - Updates now replace an older `bootstrap.exe`; these improvements apply from the first time the new one runs
 - The update log now records how long each step of an update takes
 
+**Signed updates: ready, switched off**
+
+- For whoever releases: `sign_release.py` makes a password-protected key and signs a release zip, `verify_release.py` checks a zip against its two signature files, and `docs/UPDATER_SIGNING.md` says how keys are made, backed up, replaced and withdrawn. No key exists and CI signs nothing
+- A new application setting, `update_signature`: `off` (the default), `warn` or `require`. Switched off, updates behave as before, with no extra request
+- With `warn` or `require`, the download first checks the release's signed manifest (Ed25519, in plain Python, no new library in the app), then the zip against it, before the new version can run. `warn` says what didn't pass and installs all the same; `require` refuses, except for a release without a signature on a channel that never had a signed one, and acts as `warn` while the app has no key
+- When the manifest lists the zip's files, the unpacked folder is compared with them too: a missing, changed or extra file is warned about or refused the same way
+- The app ships no key, and no release is signed
+
 **Teleport skills: a skill that is on no key**
 
 - A teleport skill opened from the bag's skills panel first closes any window or text box, checks that the cursor is on the skill's row just before pressing the key, and says aloud when no menu opened and when the skill is left out of the trip

@@ -211,3 +211,17 @@ def test_the_ci_checks_the_exchanged_bootstrap(tmp_path: Path, monkeypatch: pyte
     else:
         with pytest.raises(SystemExit):
             update_compat.check_bootstrap(str(app), revision, "1.2.5")
+
+
+@pytest.mark.parametrize("version", ["2.0.0", "2.0.1-dev.7"])
+def test_the_release_offered_to_old_copies_carries_the_signature_files(tmp_path: Path, version: str) -> None:
+    import update_compat
+    zip_path = tmp_path / "new.zip"
+    zip_path.write_bytes(b"not really a zip")
+    answer: Any = update_compat.offer(version, str(zip_path))
+    names = [a["name"] for a in answer["assets"]]
+    assert names[:2] == ["UncleFarmer-%s.manifest.json" % version, "UncleFarmer-%s.manifest.sig" % version]
+    pick = updater._dev if updater.is_dev(version) else updater._stable
+    rel = pick(answer)
+    assert rel is not None and rel["asset"] == "UncleFarmer-%s.zip" % version
+    assert rel["size"] == 16 and len(rel["sha256"]) == 64

@@ -24,6 +24,9 @@ from ...clock import CLOCK, Clock
 from ...i18n import _
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+    from contextlib import AbstractContextManager
+
     from ...soundrestore import SoundRestore
     from ... import chat, messages, updater
     from ...engine import chain
@@ -391,4 +394,5 @@ class FrameParts(wx.Frame):
         def _update_progress(self, dlg: wx.ProgressDialog, state: dict[str, bool], done: int, total: int,
                              message: str | None = None) -> None: ...
         def _update_done(self, dlg: wx.ProgressDialog, rel: "updater.Release", folder: str | None,
-                         err: Exception | None) -> None: ...
+                         err: Exception | None, claim: "AbstractContextManager[None] | None" = None,
+                         warnings: "Sequence[str]" = ()) -> None: ...

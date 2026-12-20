@@ -291,7 +291,8 @@ jobs:
       # Players update from the releases they have: each of those runs its OWN updater code and
       # binaries (tagged source + published zip) against this build's zip, and this build's copier
       # and bootstrap.exe must install it and start Uncle Farmer again. A build they can't update
-      # to fails here, after its upload (to look at), and publish-dev never publishes it.
+      # to fails here, after its upload (to look at), and publish-dev never publishes it. They are
+      # offered the release with a signed one's extra assets; nothing is signed and no secret is used.
       - name: Update from the published releases to this build (update_compat.py)
         shell: bash
         env:

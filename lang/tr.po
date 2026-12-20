@@ -5832,6 +5832,12 @@ msgid ""
 msgstr ""
 "Bekleme, sonraki etkin eylemden önce işler. Sıfır hemen başlatır; son eylemin beklemesi yoktur."
 
+msgid "The description of the update has no signature file."
+msgstr ""
+
+msgid "The downloaded update is not the file that was signed."
+msgstr ""
+
 msgid ""
 "The east edge must be greater than the west edge, and the south edge greater than the north edge."
 msgstr ""
@@ -5848,6 +5854,9 @@ msgstr ""
 
 msgid "The fighting settings are back to their defaults. Save to keep them."
 msgstr "Dövüş ayarları varsayılana döndü. Saklamak için kaydet."
+
+msgid "The files of the update's signature couldn't be downloaded."
+msgstr ""
 
 msgid "The game didn't confirm {skill}."
 msgstr "Oyun {skill} becerisini onaylamadı."
@@ -6029,6 +6038,9 @@ msgstr ""
 msgid "The player's name, as the game writes it:"
 msgstr ""
 
+msgid "The release holds more than one signature for this update."
+msgstr ""
+
 msgid "The report couldn't be saved to {path}: {error}"
 msgstr "Rapor {path} konumuna kaydedilemedi: {error}"
 
@@ -6093,6 +6105,23 @@ msgstr ""
 msgid "The shards are worth about {total} arnebia at the last seen prices."
 msgstr ""
 
+msgid "The signed description is for another update."
+msgstr ""
+
+msgid "The signed description of the update can't be read."
+msgstr ""
+
+msgid ""
+"The signed description of the update has expired. It has to be published again."
+msgstr ""
+
+msgid ""
+"The signed description of the update is in a format this copy doesn't know."
+msgstr ""
+
+msgid "The signed update is older than one this copy has already seen."
+msgstr ""
+
 msgid "The sound list must be a list of sound entries."
 msgstr "Ses listesi, ses girdilerinden oluşan bir liste olmalı."
 
@@ -6145,6 +6174,9 @@ msgid ""
 "The two characters must be on the same account: the Soul Storehouse is shared by an account's characters only."
 msgstr ""
 
+msgid "The unpacked update doesn't match the files that were signed."
+msgstr ""
+
 msgid ""
 "The update can't start now, a bot is still stopping or the update program stopped. Uncle Farmer stays open: close it again in a moment."
 msgstr ""
@@ -6158,6 +6190,15 @@ msgstr "Güncelleme indirilmedi: {why}"
 msgid ""
 "The update is being prepared: Uncle Farmer closes by itself in a moment."
 msgstr "Güncelleme hazırlanıyor: Uncle Farmer birazdan kendiliğinden kapanacak."
+
+msgid "The update is signed with a key that isn't valid at this date."
+msgstr ""
+
+msgid "The update is signed with a key that was withdrawn."
+msgstr ""
+
+msgid "The update is signed with a key this copy doesn't know."
+msgstr ""
 
 msgid ""
 "The update reinstalls Uncle Farmer's agent, which the open games have loaded, so every Mist World window must close first.\n"
@@ -6174,6 +6215,12 @@ msgid ""
 msgstr ""
 "{v} sürümüne güncelleme tamamlanmadı: {why}\n"
 "Uncle Farmer {cur} hâlâ çalışıyor. Ayrıntılar: {log}"
+
+msgid "The update's signature could not be checked."
+msgstr ""
+
+msgid "The update's signature is not valid."
+msgstr ""
 
 msgid ""
 "Then fill the bag with {shard} from {source} and make them up, again and again."
@@ -6273,6 +6320,9 @@ msgstr "Bu çalışma:"
 
 msgid "This run: {r}"
 msgstr "Bu çalışma: {r}"
+
+msgid "This update has no signature."
+msgstr ""
 
 msgid "Throw awa&y:"
 msgstr "Atılacaklar (&Y):"
@@ -6755,6 +6805,9 @@ msgstr ""
 
 msgid "Wander at random"
 msgstr "Rastgele dolaş"
+
+msgid "Warning about the update: {why}"
+msgstr ""
 
 msgid "Warnings and errors"
 msgstr "Uyarılar ve hatalar"

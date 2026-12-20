@@ -5,6 +5,7 @@ from __future__ import annotations
 import threading
 import time
 import traceback
+from collections.abc import Sequence
 from contextlib import AbstractContextManager
 
 import wx
@@ -246,16 +247,22 @@ class UpdatesMixin(FrameParts):
                 return False
             return not state["cancel"]
 
+        signature = self.s.get("update_signature", "off")
+
         def work() -> None:
             folder: str | None = None
             err: Exception | None = None
+            warnings: list[str] = []
             claim = updater.claimed("update")
             held = False
             try:
                 # The completion callback owns the claim until the copier has taken it over.
                 claim.__enter__()
                 held = True
-                zip_path = updater.download(rel, progress)
+                if signature == "off":
+                    zip_path = updater.download(rel, progress)
+                else:
+                    zip_path = updater.download(rel, progress, signature=signature, warn=warnings.append)
                 wx.CallAfter(self._update_progress, dlg, state, 99, 99, _("Unpacking"))
                 folder = updater.unpack(zip_path)
             except Exception as e:
@@ -263,7 +270,10 @@ class UpdatesMixin(FrameParts):
                 updater.log("the update to %s stopped: %s\n%s" % (rel["version"], e, traceback.format_exc()),
                             "INFO" if str(e) == "cancelled" else "WARNING")
             try:
-                wx.CallAfter(self._update_done, dlg, rel, folder, err, claim if held else None)
+                if warnings:
+                    wx.CallAfter(self._update_done, dlg, rel, folder, err, claim if held else None, warnings)
+                else:
+                    wx.CallAfter(self._update_done, dlg, rel, folder, err, claim if held else None)
             except RuntimeError:
                 if held:
                     claim.__exit__(None, None, None)
@@ -285,7 +295,8 @@ class UpdatesMixin(FrameParts):
             state["cancel"] = True
 
     def _update_done(self, dlg: wx.ProgressDialog, rel: updater.Release, folder: str | None,
-                     err: Exception | None, claim: AbstractContextManager[None] | None = None) -> None:
+                     err: Exception | None, claim: AbstractContextManager[None] | None = None,
+                     warnings: Sequence[str] = ()) -> None:
         self.updating = False
         if self.destroyed:
             if claim is not None:
@@ -299,6 +310,8 @@ class UpdatesMixin(FrameParts):
                 error(self, _("The update didn't download: {why}", why=err))
             updater.clean()
             return
+        for why in warnings:        # signed updates set to "warn": said, and the update goes on
+            self.say(_("Warning about the update: {why}", why=why))
         self._apply_downloaded_update(rel, folder, claim)
 
     def _apply_downloaded_update(self, rel: updater.Release, folder: str,
