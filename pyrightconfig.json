@@ -13,6 +13,8 @@
     "chestwatch.py",
     "profile_bot.py",
     "update_compat.py",
+    "sign_release.py",
+    "verify_release.py",
     "agent"
   ],
   "exclude": [

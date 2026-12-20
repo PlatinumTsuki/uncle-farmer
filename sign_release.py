@@ -1,0 +1,256 @@
+"""Sign a release zip for the updater (docs/UPDATER_SIGNING.md). Run by hand by whoever holds the
+key: nothing in CI runs it.
+
+    python sign_release.py new-key --key-id <name> --role primary --out <key file>
+    python sign_release.py sign <zip> --channel master --sequence 12 --key <name>=<key file>
+
+sign writes UncleFarmer-<version>.manifest.json and .manifest.sig beside the zip (or into --out),
+the two files to attach to the release. The version and channel come from the zip's build.json.
+Before writing them it checks its own work with the app's code (verify_release.check). --key may
+be repeated, to sign with an old and a new key while one replaces the other.
+
+A key file is an Ed25519 private key, PEM, protected by a password, that other users of the PC
+can't read. The password is asked for and never printed. It needs the cryptography package of the
+dev dependency group (uv sync).
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import datetime
+import getpass
+import hashlib
+import json
+import os
+import re
+import stat
+import subprocess
+import sys
+import tempfile
+import zipfile
+from typing import Any
+
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, ROOT)
+
+import verify_release  # noqa: E402
+from unclefarmer import ed25519, update_trust  # noqa: E402
+from unclefarmer.update_keys import TrustedKey  # noqa: E402
+from verify_release import Problem  # noqa: E402
+
+DAYS = {"master": 400, "dev": 45}       # how long a signature lasts, by channel
+OTHERS = {"WD": "Everyone", "BU": "Users", "AU": "Authenticated Users"}      # as Windows' SDDL names them
+
+
+def readable_in(sddl: str) -> list[str]:
+    """The groups of every user that an access list (SDDL) lets read the file."""
+    found: list[str] = []
+    for ace in re.findall(r"\(([^()]*)\)", sddl):
+        parts = ace.split(";")
+        if len(parts) < 6 or parts[0] != "A" or parts[5] not in OTHERS:
+            continue
+        rights = parts[2]
+        if rights.startswith("0x"):
+            reads = bool(int(rights, 16) & 0x90000001)      # read data, generic read, generic all
+        else:
+            reads = not {rights[i:i + 2] for i in range(0, len(rights), 2)}.isdisjoint({"FA", "GA", "FR", "GR", "CC"})
+        if reads:
+            found.append(OTHERS[parts[5]])
+    return found
+
+
+def readable_by_others(path: str) -> list[str]:
+    """Who else may read this file; [] when nobody, or when that can't be found out (said then)."""
+    if sys.platform != "win32":
+        return ["other users"] if os.stat(path).st_mode & (stat.S_IRGRP | stat.S_IROTH) else []
+    with tempfile.TemporaryDirectory() as folder:
+        saved = os.path.join(folder, "acl")
+        done = subprocess.run(["icacls", os.path.abspath(path), "/save", saved], capture_output=True)
+        if done.returncode or not os.path.isfile(saved):
+            print("note: the permissions of %s can't be read; make sure nobody else can read it" % path)
+            return []
+        with open(saved, "rb") as f:
+            return readable_in(f.read().decode("utf-16", "replace"))
+
+
+def _keep_private(path: str) -> None:
+    """Only the current user may read the new key file."""
+    if sys.platform != "win32":
+        os.chmod(path, stat.S_IRUSR | stat.S_IWUSR)
+        return
+    user = "%s\\%s" % (os.environ.get("USERDOMAIN", "."), getpass.getuser())
+    done = subprocess.run(["icacls", os.path.abspath(path), "/inheritance:r", "/grant:r", user + ":F"],
+                          capture_output=True)
+    if done.returncode:
+        print("note: the permissions of %s couldn't be restricted; do it by hand" % path)
+
+
+def new_key(key_id: str, role: str, path: str) -> None:
+    password = getpass.getpass("Password for the new key: ")
+    if not password:
+        raise Problem("a key without a password is not made")
+    if getpass.getpass("The same password again: ") != password:
+        raise Problem("the two passwords differ")
+    key = Ed25519PrivateKey.generate()
+    pem = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                            serialization.BestAvailableEncryption(password.encode("utf-8")))
+    try:
+        with open(path, "xb") as f:       # never over an existing key
+            f.write(pem)
+    except OSError as e:
+        raise Problem("can't write %s: %s" % (path, e.strerror)) from e
+    _keep_private(path)
+    if os.path.abspath(path).casefold().startswith(ROOT.casefold() + os.sep):
+        print("WARNING: the private key is inside the repository's folder. Move it out: it must never be committed.")
+    print("The private key is in %s. Back it up; it can't be made again.\n"
+          "Its public entry, for unclefarmer/update_keys.py:" % path)
+    print(json.dumps(_entry(key_id, key.public_key().public_bytes_raw(), role), indent=4))
+
+
+def _entry(key_id: str, public: bytes, role: str) -> TrustedKey:
+    return {"key_id": key_id, "public_key": base64.b64encode(public).decode(), "role": role,
+            "valid_from": "", "valid_until": ""}
+
+
+def load_key(path: str) -> Ed25519PrivateKey:
+    try:
+        with open(path, "rb") as f:
+            pem = f.read()
+    except OSError as e:
+        raise Problem("can't read the key %s: %s" % (path, e.strerror)) from e
+    others = readable_by_others(path)
+    if others:
+        raise Problem("the key %s can be read by %s. Restrict it first:\n"
+                      '  icacls "%s" /inheritance:r /grant:r "%%USERNAME%%:F"' % (path, ", ".join(others), path))
+    if b"ENCRYPTED" not in pem:
+        raise Problem("the key %s is not protected by a password" % path)
+    password = getpass.getpass("Password of %s: " % path)
+    try:
+        key = serialization.load_pem_private_key(pem, password.encode("utf-8"))
+    except (ValueError, TypeError):
+        raise Problem("wrong password, or %s is not a private key" % path) from None
+    if not isinstance(key, Ed25519PrivateKey):
+        raise Problem("%s is not an Ed25519 key" % path)
+    return key
+
+
+def zip_files(zip_path: str) -> dict[str, dict[str, object]]:
+    """Each file of the zip by its name there: what the manifest's files holds."""
+    files: dict[str, dict[str, object]] = {}
+    with zipfile.ZipFile(zip_path) as z:
+        for info in z.infolist():
+            if not info.is_dir():
+                files[info.filename] = {"size": info.file_size, "sha256": hashlib.sha256(z.read(info)).hexdigest()}
+    return files
+
+
+def _utc(moment: datetime.datetime) -> str:
+    return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def manifest_for(zip_path: str, sequence: int, days: int, min_version: str, revoked: list[str]) -> dict[str, Any]:
+    version, channel = verify_release.build_info(zip_path)
+    now = datetime.datetime.now(datetime.UTC)
+    manifest: dict[str, Any] = {
+        "format": update_trust.FORMAT, "product": update_trust.PRODUCT, "version": version, "channel": channel,
+        "asset": "UncleFarmer-%s.zip" % version, "size": os.path.getsize(zip_path),
+        "sha256": verify_release.file_sha256(zip_path), "issued_at": _utc(now),
+        "expires_at": _utc(now + datetime.timedelta(days=days)), "sequence": sequence}
+    if min_version:
+        manifest["min_version"] = min_version
+    if revoked:
+        manifest["revoked_keys"] = revoked
+    manifest["files"] = zip_files(zip_path)
+    return manifest
+
+
+def _verification_keys(signers: list[tuple[str, bytes]], revoked: list[str]) -> list[TrustedKey]:
+    """What the app will check the signatures with: its own entry for a listed key_id (with its
+    role and dates), one made from the key otherwise. Says what a player's copy would not take."""
+    keys: list[TrustedKey] = []
+    for key_id, public in signers:
+        entry = _entry(key_id, public, "primary")
+        listed = [k for k in update_trust.trusted_keys(frozen=False) if k["key_id"] == key_id]
+        if not listed:
+            print("note: %s is not listed in unclefarmer/update_keys.py: no copy accepts it until it is" % key_id)
+        elif listed[0]["public_key"] != entry["public_key"]:
+            print("WARNING: unclefarmer/update_keys.py lists another public key as %s" % key_id)
+        keys.append(listed[0] if listed else entry)
+    if revoked and not any(k["role"] == "backup" for k in keys):
+        print("WARNING: keys are only withdrawn by a manifest a backup key signed, and none of these is listed as one")
+    return keys
+
+
+def sign(zip_path: str, channel: str, sequence: int, key_files: list[str], out: str = "", days: int | None = None,
+         min_version: str = "", revoked: list[str] | None = None) -> tuple[str, str]:
+    """Write the manifest and signature files and return their paths; Problem, with nothing
+    written, when they wouldn't pass the app's own check."""
+    version, built = verify_release.build_info(zip_path)
+    if channel != built:
+        raise Problem("the zip is a build of the %s channel, not %s" % (built, channel))
+    days = DAYS[channel] if days is None else days
+    if days <= 0:
+        raise Problem("--days must be above 0")
+    manifest = manifest_for(zip_path, sequence, days, min_version, revoked or [])
+    data = (json.dumps(manifest, indent=2) + "\n").encode("utf-8")
+    signers: list[tuple[str, bytes]] = []
+    signatures: list[dict[str, str]] = []
+    for spec in key_files:
+        key_id, found, path = spec.partition("=")
+        if not (key_id and found and path):
+            raise Problem("--key is <name of the key>=<key file>, not %r" % spec)
+        key = load_key(path)
+        signature, public = key.sign(data), key.public_key().public_bytes_raw()
+        if not ed25519.verify(public, data, signature):
+            raise Problem("the signature made with %s doesn't verify" % key_id)
+        signers.append((key_id, public))
+        signatures.append({"key_id": key_id, "signature": base64.b64encode(signature).decode()})
+    signature_data = (json.dumps({"signatures": signatures}, indent=2) + "\n").encode("utf-8")
+    verify_release.check(zip_path, data, signature_data, _verification_keys(signers, revoked or []))
+    folder = out or os.path.dirname(os.path.abspath(zip_path))
+    paths = (os.path.join(folder, update_trust.manifest_name(version)),
+             os.path.join(folder, update_trust.signature_name(version)))
+    try:
+        for path, content in zip(paths, (data, signature_data)):
+            with open(path, "wb") as f:
+                f.write(content)
+    except OSError as e:
+        raise Problem("can't write into %s: %s" % (folder, e.strerror)) from e
+    return paths
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    n = sub.add_parser("new-key", help="make a key pair, the private half protected by a password")
+    n.add_argument("--key-id", required=True)
+    n.add_argument("--role", required=True, choices=("primary", "backup"))
+    n.add_argument("--out", required=True, help="the private key's file, outside the repository")
+    s = sub.add_parser("sign", help="write a release zip's manifest and signature")
+    s.add_argument("zip")
+    s.add_argument("--channel", required=True, choices=sorted(DAYS))
+    s.add_argument("--sequence", required=True, type=int, help="above the channel's last one")
+    s.add_argument("--key", required=True, action="append", help="<name of the key>=<key file> (repeatable)")
+    s.add_argument("--days", type=int, help="how long the signature lasts (master 400, dev 45)")
+    s.add_argument("--min-version", default="")
+    s.add_argument("--revoke", action="append", help="withdraw this key (repeatable; needs the backup key)")
+    s.add_argument("--out", default="", help="the folder for the two files (default: the zip's)")
+    a = ap.parse_args(argv)
+    try:
+        if a.cmd == "new-key":
+            new_key(a.key_id, a.role, a.out)
+        else:
+            for path in sign(a.zip, a.channel, a.sequence, a.key, a.out, a.days, a.min_version, a.revoke):
+                print("written:", path)
+    except Problem as e:
+        print("error: %s" % e)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

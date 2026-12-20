@@ -13,6 +13,7 @@ include pyproject.toml uv.lock pyrightconfig.json .python-version
 include UncleFarmer.pyw nvdaControllerClient64.dll
 include benchmark.py build_exe.py build_native.py check.py ci_build.py docs_html.py
 include chestwatch.py nightwatch.py profile_bot.py release.py update_compat.py
+include sign_release.py verify_release.py
 include bench_after.txt bench_baseline.txt
 
 graft unclefarmer
