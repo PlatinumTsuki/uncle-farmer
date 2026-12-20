@@ -643,7 +643,7 @@ def _cross(bot: Bot, st: ZoneState, door: Leg, beast: dict[str, Any]) -> None:
 
 
 def _refused(bot: Bot, st: ZoneState, name: str) -> None:
-    _block(bot, st)
+    _block(bot, st, beasts.REFUSED_FOR)
     bot.log(_("{beast} wouldn't go on - staying out of {zone}", beast=name, zone=PLACE.name), speak=True)
 
 
@@ -654,9 +654,9 @@ def _abort(bot: Bot, st: ZoneState) -> None:
     _block(bot, st)
 
 
-def _block(bot: Bot, st: ZoneState) -> None:
+def _block(bot: Bot, st: ZoneState, at_least: float = zonefarm.ENTER_BLOCK) -> None:
     v = st.poison
-    v.block_for = min(zonefarm.ENTER_BLOCK_MOST, v.block_for * 2 or zonefarm.ENTER_BLOCK)
+    v.block_for = min(zonefarm.ENTER_BLOCK_MOST, max(v.block_for * 2, at_least))
     v.block_until = bot.clock.time() + v.block_for
 
 

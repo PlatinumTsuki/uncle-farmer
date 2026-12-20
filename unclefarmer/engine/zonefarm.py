@@ -568,7 +568,7 @@ def _top_up(bot: Bot, me: dict[str, Any]) -> None:
 
 def _refused(bot: Bot, st: ZoneState, zone: dangerzones.Zone, name: str) -> None:
     st.state = OUT
-    _block(bot, st)
+    _block(bot, st, beasts.REFUSED_FOR)
     bot.log(_("{beast} wouldn't go on - staying out of {zone}", beast=name, zone=zone.name), speak=True)
 
 
@@ -579,8 +579,10 @@ def _abort(bot: Bot, st: ZoneState) -> None:
     _take_off_later(bot, st)
 
 
-def _block(bot: Bot, st: ZoneState) -> None:
-    st.block_for = min(ENTER_BLOCK_MOST, st.block_for * 2 or ENTER_BLOCK)
+def _block(bot: Bot, st: ZoneState, at_least: float = ENTER_BLOCK) -> None:
+    """No new try for a while, twice as long each time. at_least: ENTER_BLOCK when we gave up ourselves
+    (HP and fusion power need time to come back), beasts.REFUSED_FOR when the game refused the beast."""
+    st.block_for = min(ENTER_BLOCK_MOST, max(st.block_for * 2, at_least))
     st.block_until = bot.clock.time() + st.block_for
 
 

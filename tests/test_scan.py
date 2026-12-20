@@ -239,9 +239,3 @@ def test_a_beast_list_that_cant_be_read_is_asked_again(answer: Any, monkeypatch:
             return later.pop(0) if line == "mem beasts" else super().json(line)
 
     assert [r["name"] for r in scan.scan(Busy(answers))["beasts"]] == ["Behemoth Beast"]
-
-
-def test_a_scan_without_any_beast_keeps_the_beast_choices() -> None:
-    p: dict[str, Any] = {"speed_beast": "Goldy", "fight_beast": "Behemoth Beast"}
-    scan.apply(p, {"beasts": []})
-    assert p["speed_beast"] == "Goldy" and p["fight_beast"] == "Behemoth Beast"

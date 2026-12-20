@@ -510,3 +510,59 @@ def test_keep_riding_asks_for_the_power_only_when_it_can_matter(
     b.p["points_key"] = "t"
     beasts.keep_riding(as_bot(b))
     assert ("t" in b.keys) is asked
+
+
+@pytest.mark.parametrize("taken_at", [1, 4, None])
+def test_a_press_not_taken_is_made_again_every_two_seconds(monkeypatch: pytest.MonkeyPatch,
+                                                           taken_at: int | None) -> None:
+    clock = Clock()
+    monkeypatch.setattr(CLOCK, "time", clock)
+    pressed: list[float] = []
+
+    class Slow(Bot):
+        def key(self, k: str, ms: int | None = None) -> None:
+            pressed.append(clock())
+            self.a.accept = taken_at is not None and len(pressed) >= taken_at
+            super().key(k, ms)
+
+        def sleep(self, s: float) -> None:
+            clock.sleep(s)
+
+    b = Slow([row(1, "Fast", "swift")])
+    start = clock()
+    assert beasts._press(as_bot(b), list(b.a.rows), b.a.rows[0].copy()) == (taken_at is not None)
+    count = taken_at or beasts.TRIES
+    assert len(pressed) == count
+    assert [round(t - start, 1) for t in pressed] == [2.0 * i for i in range(count)]
+    # only a change that was made starts the server's delay
+    assert (b.last_beast_change == 0.0) == (taken_at is None)
+
+
+def test_a_change_that_shows_late_is_not_undone_by_the_next_press(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = Clock()
+    monkeypatch.setattr(CLOCK, "time", clock)
+
+    class Late(Bot):
+        def key(self, k: str, ms: int | None = None) -> None:
+            self.keys.append(k)
+
+        def sleep(self, s: float) -> None:
+            clock.sleep(s)
+
+        def panel_cursor(self, panel: int, index: int, size: int) -> bool:
+            if self.keys:
+                self.a.rows[0]["active"] = True      # the first press shows only now
+            return True
+
+    b = Late([row(1, "Fast", "swift")])
+    real = b.a.json
+
+    def late(line: str) -> Any:
+        if b.keys and clock() - started >= beasts.PRESS_WATCH + 0.1:
+            b.a.rows[0]["active"] = True
+        return real(line)
+
+    started = clock()
+    b.a.json = late
+    assert beasts._press(as_bot(b), list(b.a.rows), b.a.rows[0].copy())
+    assert len(b.keys) <= 2 and b.a.rows[0]["active"] is True

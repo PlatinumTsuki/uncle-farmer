@@ -299,6 +299,17 @@ def stone_past_windows(bot: Bot) -> bool:
         (r.get("name") or "").lower() == item and r.get("count", 0) > 0 for r in bot.bag_rows())
 
 
+def standing_in(bot: Bot) -> bool:
+    """Standing in a zone this bot keeps out of, right now (never the zone it farms protected)."""
+    if _state(bot) is None:
+        return False
+    model = _keep_out(bot, bot.map_id())
+    if model is None:
+        return False
+    at = bot.me()
+    return model.in_zone(float(at["x"]), float(at["y"])) is not None
+
+
 def protected(bot: object, mid: int | None) -> bool:
     """We farm the zone of this map with a protection (engine/zonefarm): it is open to us."""
     st = _state(bot)

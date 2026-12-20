@@ -47,7 +47,10 @@ GAP = 6.4          # seconds the server wants between two fusion changes. Measur
                    # hand with a Swift beast: off after on taken at 6.0 s and refused at 5.0; on
                    # after off taken at 6.4 s and refused at 6.0. A refused press does not push the
                    # delay back: refused at 3 or 5 s, then taken from 6.5 s.
-TRIES = 3
+TRIES = 5          # presses before a change counts as refused, PRESS_WATCH apart: a refused press
+                   # doesn't push the server's delay back (measured 2026-12-20: pressed every 2 s
+                   # after a change, taken at 6.0 s; every second, at 7.0 s)
+PRESS_WATCH = 2.0  # seconds each press is given to show, which is also the time to the next one
 AFTER_FIGHT = 8    # no mounting this soon after combat: the server lets no Swift beast on while you
                    # are in combat. Measured 2026-12-20: taken 16, 12, 8 and 6 s after the last hit
                    # received (one try each, the monster killed), lower not tried; 8 keeps a margin.
@@ -327,10 +330,21 @@ def _say_why_no_mount(b: Bot, rows: list[dict[str, Any]], pick: str) -> None:
     # otherwise refused a moment ago: _refused already said so
 
 
+def _bare_in_a_zone(b: Bot, rows: list[dict[str, Any]]) -> bool:
+    """In a danger zone with no beast on: walking out comes first. The presses take several seconds in
+    which nothing else is looked at."""
+    if any(r["active"] for r in rows) or getattr(b, "zone", None) is None or not hasattr(b, "map_id"):
+        return False
+    from . import hazards        # (which imports this module's users)
+    return hazards.standing_in(b)
+
+
 def _put_on(b: Bot, rows: list[dict[str, Any]], want: dict[str, Any], active: dict[str, Any] | None,
             purpose: Any) -> None:
     """Fuse with want, once QUIET seconds have passed without an attack (see the notes). When it
     doesn't go on before a fight, a Swift beast still comes off: its skills are off."""
+    if _bare_in_a_zone(b, rows):
+        return
     if not _too_soon(b):          # (in combat the server ignores the change)
         _after_death(b)
         if _press(b, rows, want, until_attacked=True):
@@ -338,6 +352,8 @@ def _put_on(b: Bot, rows: list[dict[str, Any]], want: dict[str, Any], active: di
             b.log(_("riding {beast}", beast=want["name"]) if purpose == TRAVEL
                   else _("fighting as {beast}", beast=want["name"]))
             return
+        if _bare_in_a_zone(b, owned(b)):
+            return                # given up to walk out: not a refusal
         if attacked_since(b) < QUIET:
             _too_soon(b)          # an attack came while pressing: not a refusal, just not now
         else:
@@ -452,47 +468,66 @@ def wear(b: Bot, beast_id: int) -> bool:
     return any(r["id"] == beast_id and r["active"] for r in owned_again(b))
 
 
+def _wait_the_gap(b: Bot, until_attacked: bool) -> bool | None:
+    """Wait out the server's delay since the last change. None: attacked while about to put a beast on
+    (until_attacked), give up. True: potions and a death were seen to meanwhile."""
+    wait = getattr(b, "last_beast_change", 0) + GAP - clock_for(b).time()
+    looked = False
+    while wait > 0:                # counted down by what was slept: never longer than the gap
+        step = min(wait, 0.5)
+        b.sleep(step)
+        wait -= step
+        if attacked_since(b) >= QUIET:
+            continue
+        if until_attacked:
+            return None
+        look = getattr(b, "look_after", None)     # (a stand-in bot without it: only waits)
+        if look is not None:
+            look()
+            looked = True
+            wait = min(wait, getattr(b, "last_beast_change", 0) + GAP - clock_for(b).time())
+    return looked
+
+
 def _press(b: Bot, rows: list[dict[str, Any]], beast: dict[str, Any], until_attacked: bool = False) -> bool:
     """Put the fusion beast panel's cursor on beast and press the use key. True once the game
     shows the change (the beast became active, or stopped being active). until_attacked: give up
     as soon as something attacks us (putting a beast on), so the fight is never kept waiting.
+    A press that changes nothing is made again every PRESS_WATCH, TRIES in all.
     Getting one off under attack, potions and a death are seen to while we wait (look_after)."""
     index = next(i for i, r in enumerate(rows) if r["id"] == beast["id"])
     was = beast["active"]
     clear = getattr(b, "clear_popups", None)      # a window left open (the character sheet...) takes
     if clear is not None:                         # the panel's keys, and every press would be lost
         clear(force=True)
-    for _try in range(TRIES):
-        wait = getattr(b, "last_beast_change", 0) + GAP - clock_for(b).time()
-        looked = False
-        while wait > 0:                # counted down by what was slept: never longer than the gap
-            step = min(wait, 0.5)
-            b.sleep(step)
-            wait -= step
-            if attacked_since(b) >= QUIET:
-                continue
-            if until_attacked:
-                return False
-            look = getattr(b, "look_after", None)     # (a stand-in bot without it: only waits)
-            if look is not None:
-                look()
-                looked = True
-                wait = min(wait, getattr(b, "last_beast_change", 0) + GAP - clock_for(b).time())
+    for attempt in range(TRIES):
+        looked = _wait_the_gap(b, until_attacked)
+        if looked is None:
+            return False
         if until_attacked and attacked_since(b) < QUIET:
             return False
-        if looked:                     # it may have changed meanwhile (a death): a press would undo that
+        if attempt and not until_attacked and attacked_since(b) < QUIET:
+            look = getattr(b, "look_after", None)
+            if look is not None:
+                look()                 # potions and a death, between presses too
+        if looked or attempt:             # it may have changed meanwhile (a death, a late answer): a press
+                                       # would undo that
             now = next((r for r in owned(b) if r["id"] == beast["id"]), None)
             if now and now["active"] != was:
                 return True
+        if until_attacked and _bare_in_a_zone(b, rows):
+            return False
         if not b.panel_cursor(2, index, len(rows)):
             return False
         b.key(b.p["use_key"])
-        for _i in range(10):
+        for _i in range(round(PRESS_WATCH / 0.2)):
             b.sleep(0.2)
             now = next((r for r in owned(b) if r["id"] == beast["id"]), None)
             if now and now["active"] != was:
                 b.last_beast_change = clock_for(b).time()
                 return True
-        # Not taken: most likely a change made just before we started (by us or by hand).
-        b.last_beast_change = clock_for(b).time()
+            if until_attacked and _bare_in_a_zone(b, rows):
+                return False
+        # Not taken: most likely a change made just before we started (by us or by hand). The server's
+        # delay counts from that change, not from this press: press again at once.
     return False
