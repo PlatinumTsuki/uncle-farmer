@@ -209,7 +209,7 @@ def test_publishing_chooses_only_that_entry_and_types_the_report(typed: list[str
     g = Game()
     g.log = lambda line, speak=False: None  # type: ignore[attr-defined]
     text = hr.TITLE + ": highland 38 wall 80.0%"
-    g.chat = [{"name": "Hero", "text": text}]
+    g.chat = [ours(text, hr.CHANNELS.get(kind, 0))]
     hr.publish(as_bot(g), kind)
     assert g.chosen[0] == entry and typed == [text]
     assert "disband" not in g.chosen and "transfer the gang" not in g.chosen
@@ -220,7 +220,7 @@ def test_publishing_types_the_whole_report(typed: list[str]) -> None:
     g = Game()
     g.log = lambda line, speak=False: None  # type: ignore[attr-defined]
     whole = hr.message(biggest_report())
-    g.chat = [{"name": "Hero", "text": whole}]
+    g.chat = [ours(whole, BROADCAST)]
     hr.publish(as_bot(g), "broadcast")
     assert typed == [whole] and "more" not in whole
 
@@ -236,6 +236,18 @@ def test_a_character_without_the_rights_is_told_and_nothing_is_typed(typed: list
 def test_nothing_to_publish_before_a_scan(typed: list[str]) -> None:
     with pytest.raises(chores.Stopped, match="scan first"):
         hr.publish(as_bot(Game()), "system")
+
+
+def test_an_old_report_with_the_highlands_first_title_is_removed_too(typed: list[str]) -> None:
+    keep([["highland 38 wall", 80.0]])
+    g = Game()
+    g.log = lambda line, speak=False: None  # type: ignore[attr-defined]
+    g.said = ["sent"]
+    g.notices = [["1;New; %s: highland 38.." % hr.TITLE], ["Hero issued at Nov 18, 22:44:03, 2026", "delete"],
+                 ["2;%s: highla..; Press to see the full text" % hr.HIGHLANDS_TITLE],
+                 ["Hero issued at Nov 10, 10:00:00, 2026", "delete"]]
+    hr.publish(as_bot(g), "announcement")
+    assert g.deleted == ["Hero issued at Nov 10, 10:00:00, 2026"]
 
 
 def test_a_new_announcement_replaces_only_our_own_old_report(typed: list[str]) -> None:
@@ -263,6 +275,19 @@ def test_an_unconfirmed_send_removes_nothing(typed: list[str]) -> None:
     assert g.deleted == [] and "didn't confirm" in logged[-1]
 
 
+BROADCAST, SYSTEM = hr.CHANNELS["broadcast"], hr.CHANNELS["system"]
+
+
+def ours(text: str, channel: int) -> dict[str, Any]:
+    """Our own line back in the chat."""
+    return {"name": "Hero", "text": text, "channel": channel}
+
+
+def both(text: str) -> list[dict[str, Any]]:
+    """The line back both ways, for a test that isn't about telling them apart."""
+    return [ours(text, BROADCAST), ours(text, SYSTEM)]
+
+
 ELDER = [["Action menu; lag 80"], ["Disorder gang", "send system message", "send broadcast", "send an announcement"]]
 
 
@@ -280,7 +305,7 @@ def auto_game(monkeypatch: pytest.MonkeyPatch, percent: float, action: list[list
 def test_a_schedule_publishes_once_until_something_changes(typed: list[str], monkeypatch: pytest.MonkeyPatch) -> None:
     g, logged = auto_game(monkeypatch, 62.0, ELDER)              # an elder: no disband in the menu
     text = hr.TITLE + ": Level 5 Supply Camp 62.0%"
-    g.chat = [{"name": "Hero", "text": text}]
+    g.chat = both(text)
     hr.scan_and_publish(as_bot(g), "system")
     hr.scan_and_publish(as_bot(g), "system")
     assert typed == [text] and "nothing changed" in logged[-1]
@@ -288,7 +313,7 @@ def test_a_schedule_publishes_once_until_something_changes(typed: list[str], mon
     hr.scan_and_publish(as_bot(g), "broadcast")
     assert typed == [text, text]
     g.levels = {name: "Completed 70.0%" for name in g.levels}
-    g.chat = [{"name": "Hero", "text": hr.TITLE + ": Level 5 Supply Camp 70.0%"}]
+    g.chat = both(hr.TITLE + ": Level 5 Supply Camp 70.0%")
     hr.scan_and_publish(as_bot(g), "system")
     assert typed[-1].endswith("70.0%") and "send broadcast" in g.chosen
 
@@ -587,7 +612,7 @@ def test_highlands_first_lists_every_highland_entry_then_the_camps_each_least_co
     report = {"rows": CAMPS_ROWS}
     assert hr.message(report) == (hr.TITLE + ": Level 5 Supply Camp 20.0%; Level 5 Magic Cannon 40.0%; "
                                   "highland 80 turret 95.0%; highland 58 wall 98.0%")
-    assert hr.message(report, True) == (hr.TITLE + ": highland 80 turret 95.0%; highland 58 wall 98.0%; "
+    assert hr.message(report, True) == (hr.HIGHLANDS_TITLE + ": highland 80 turret 95.0%; highland 58 wall 98.0%; "
                                         "Level 5 Supply Camp 20.0%; Level 5 Magic Cannon 40.0%")
     assert hr.message_lines(report, True)[1:] == ["highland 80: turret 95.0%", "highland 58: wall 98.0%",
                                                   "Level 5 Supply Camp 20.0%", "Level 5 Magic Cannon 40.0%"]
@@ -597,6 +622,17 @@ def test_highlands_first_lists_every_highland_entry_then_the_camps_each_least_co
     hr.settings.update_app({"construction_highlands_first": True})
     assert hr.message(report) == hr.message(report, True) and hr.message(report, False) != hr.message(report)
     assert hr.details(report) == hr.details(report, True)
+
+
+def test_the_title_says_highlands_first_only_when_the_order_is_not_by_percent() -> None:
+    report = {"rows": CAMPS_ROWS}
+    assert hr.message(report, True).startswith(hr.HIGHLANDS_TITLE + ": highland 80")
+    assert hr.message_lines(report, True)[0] == hr.HIGHLANDS_TITLE + ":"
+    assert hr.message(report, False).startswith(hr.TITLE + ":")
+    ordered = {"rows": [["highland 9 wall", 10.0], ["Level 5 Supply Camp", 20.0]]}
+    assert hr.message(ordered, True).startswith(hr.TITLE + ":")
+    # the notices list cuts a title at 48 characters: ours must still be found whole in it
+    assert all(len(title) <= 48 for title in hr.OLD_TITLES)
 
 
 def test_highlands_first_with_no_highland_or_no_camp_changes_nothing() -> None:
@@ -632,7 +668,7 @@ def several(monkeypatch: pytest.MonkeyPatch, action: list[list[str]] | None = No
     g.log = lambda line, speak=False: logged.append(line)  # type: ignore[attr-defined]
     text = hr.message({"rows": ROWS})
     g.said = ["sent"]
-    g.chat = [{"name": "Hero", "text": text}]
+    g.chat = both(text)
     return g, logged, text
 
 
@@ -663,6 +699,15 @@ def test_only_the_announcement_goes_by_lines(typed: list[str], pasted: list[list
     assert not any("keeps line breaks" in line for line in logged)
 
 
+@pytest.mark.parametrize("asked,told", [("broadcast,system", 1), ("announcement,broadcast", 0), ("system", 1)])
+def test_one_line_without_line_breaks_is_said_once_unless_an_announcement_is_asked(
+        typed: list[str], pasted: list[list[str]], monkeypatch: pytest.MonkeyPatch, asked: str, told: int) -> None:
+    g, logged, _text = several(monkeypatch)
+    g.agent_version = 80  # type: ignore[attr-defined]
+    hr.publish(as_bot(g), asked, True)
+    assert sum("keeps line breaks" in line for line in logged) == told
+
+
 def test_a_refused_send_says_which_went_out_and_which_did_not(typed: list[str],
                                                              monkeypatch: pytest.MonkeyPatch) -> None:
     g, logged, _text = several(monkeypatch)
@@ -686,20 +731,48 @@ def test_a_way_the_menu_lacks_is_passed_over_and_told(typed: list[str], monkeypa
     assert "sent: gang announcement, broadcast" in logged[-1] and "not sent: system message" in logged[-1]
 
 
-def test_an_unconfirmed_send_is_named_and_its_late_echo_confirms_no_other(
-        typed: list[str], monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("late_in", ["pause", "system wait", "never"])
+def test_a_late_or_lost_broadcast_leaves_the_system_message_its_own_answer(
+        typed: list[str], monkeypatch: pytest.MonkeyPatch, late_in: str) -> None:
     g, logged, line = several(monkeypatch)
     g.said, g.chat = [], []
 
+    class Numbered(Agent):
+        def json(self, line: str) -> dict[str, Any]:
+            if not line.startswith("chat"):
+                return super().json(line)
+            after = int(line.split()[1])
+            return {"last": len(self.g.chat), "chat": self.g.chat[after:]}
+    g.a = Numbered(g)
+
+    def sleep(seconds: float) -> None:
+        g.clock.now += seconds
+        if late_in == "pause" and seconds == hr.SEND_GAP:
+            g.chat.append(ours(line, BROADCAST))
+
     def echo(b: Any, text: str) -> bool:
         typed.append(text)
-        if len(typed) == 2:                 # one echo only, after the first went unconfirmed: whose?
-            g.chat = [{"name": "Hero", "text": line}]
+        if len(typed) == 2:
+            if late_in == "system wait":
+                g.chat.append(ours(line, BROADCAST))
+            g.chat.append(ours(line, SYSTEM))
         return True
+    g.sleep = sleep  # type: ignore[method-assign]
     monkeypatch.setattr(town, "type_text", stand_in(town.type_text, echo))
     hr.publish(as_bot(g), "broadcast,system")
-    assert "not confirmed, check before sending it again: broadcast, system message" in logged[-1]
-    assert not (hr.load() or {}).get("sent")
+    assert "sent: system message" in logged[-1]
+    assert "not confirmed, check before sending it again: broadcast" in logged[-1]
+    assert set((hr.load() or {})["sent"]) == {"Hero|system"}
+
+
+@pytest.mark.parametrize("kind,other", [("broadcast", SYSTEM), ("system", BROADCAST)])
+def test_the_other_way_s_line_confirms_nothing(typed: list[str], kind: str, other: int) -> None:
+    keep(ROWS)
+    g, logged = elder()
+    g.said = []
+    g.chat = [ours(hr.message({"rows": ROWS}), other)]
+    hr.publish(as_bot(g), kind)
+    assert "didn't confirm" in logged[-1] and not (hr.load() or {}).get("sent")
 
 
 def test_an_unconfirmed_announcement_does_not_put_the_next_echo_in_doubt(
@@ -711,7 +784,7 @@ def test_an_unconfirmed_announcement_does_not_put_the_next_echo_in_doubt(
     def echo(b: Any, text: str) -> bool:
         typed.append(text)
         if len(typed) == 2:
-            g.chat = [{"name": "Hero", "text": line}]
+            g.chat = [ours(line, BROADCAST)]
         return True
     monkeypatch.setattr(town, "type_text", stand_in(town.type_text, echo))
     hr.publish(as_bot(g), "announcement,broadcast")
@@ -759,7 +832,7 @@ def test_a_schedule_with_several_ways_keeps_the_unchanged_rule_for_each(
         typed: list[str], monkeypatch: pytest.MonkeyPatch) -> None:
     g, logged = auto_game(monkeypatch, 62.0, ELDER)
     text = hr.TITLE + ": Level 5 Supply Camp 62.0%"
-    g.chat = [{"name": "Hero", "text": text}]
+    g.chat = both(text)
     hr.scan_and_publish(as_bot(g), "system")
     hr.scan_and_publish(as_bot(g), "system,broadcast")
     assert typed == [text, text] and g.chosen[-1] == "send broadcast"

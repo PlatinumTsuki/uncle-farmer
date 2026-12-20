@@ -1479,7 +1479,7 @@ msgid "Bring the selected game to the &front"
 msgstr "Trazer o jogo selecionado para a &frente"
 
 msgid "Broa&dcast (with a sound)"
-msgstr ""
+msgstr "Broa&dcast (com som)"
 
 msgid "Browse a category"
 msgstr ""
@@ -2660,7 +2660,7 @@ msgid "Gang"
 msgstr "Guilda"
 
 msgid "Gang &announcement"
-msgstr ""
+msgstr "&Anúncio da gangue"
 
 msgid "Gang mode"
 msgstr "Modo de guilda"
@@ -4499,7 +4499,7 @@ msgid ""
 msgstr "Gu&ardar no Storehouse em vez de vender (para vender no mercado depois)"
 
 msgid "Publish as"
-msgstr ""
+msgstr "Publicar como"
 
 msgid "Publish when the scan &finishes, without asking"
 msgstr "Publicar quando o scan &terminar, sem perguntar"
@@ -4848,7 +4848,7 @@ msgid "S&tore:"
 msgstr "&Armazenar:"
 
 msgid "S&ystem message"
-msgstr ""
+msgstr "&Mensagem de sistema"
 
 msgid "STOPPED: {why}"
 msgstr "PARADO: {why}"
@@ -7520,7 +7520,7 @@ msgid "breaking gems"
 msgstr "quebrando gemas"
 
 msgid "broadcast"
-msgstr ""
+msgstr "broadcast"
 
 msgid "broke a piece down into {n} {crystal}"
 msgstr "um item desmontado em {n} {crystal}"
@@ -8483,7 +8483,7 @@ msgstr ""
 "games funciona nas janelas do Uncle Farmer e nas janelas dos jogos, e em nenhum outro lugar: em qualquer outro programa a tecla faz o que sempre fez."
 
 msgid "gang announcement"
-msgstr ""
+msgstr "anúncio da gangue"
 
 msgid "gang construction"
 msgstr "construção da guilda"
@@ -10483,7 +10483,7 @@ msgid "surveying {map}: {n} stops"
 msgstr "verificando {map}: {n} paradas"
 
 msgid "system message"
-msgstr ""
+msgstr "mensagem de sistema"
 
 msgid "take out"
 msgstr "take out"

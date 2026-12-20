@@ -10,7 +10,8 @@ Publishing takes an elder's rights. The Action menu's gang line has "send system
 broadcast" (the same with a sound) and "send an announcement", next to "transfer the gang" and
 "disband": only those three exact entries are ever chosen. Each opens a text box. The game says
 "sent" for an announcement; the other two come back in the chat under our own name (seen live
-2026-11-18: channels 10 and 43).
+2026-11-18: channels 10 and 43). 43 is the broadcast: the game's reader takes its 32 as "a sound comes
+with it", and 10 has none. So the two lines, the same word for word, are told apart by their channel.
 
 The notices key (W_NOTICE) -> "gang announcement" lists the announcements: a title row, then a row
 "<author> issued at <date>" with "delete" beside it, then "Are you sure ...?" -> Confirm. An elder
@@ -23,6 +24,7 @@ live 2026-11-25), so only an announcement is laid out that way.
 
 The report lists the least complete first; with construction_highlands_first (or `highlands_first=yes`)
 every highland entry comes before the Magic Cannon and Supply Camp, each group least complete first.
+When that changes the order, the title says "highlands first" instead of "least complete first".
 Only the report: the bot walks the places in the same order either way.
 
 A report goes whole, up to the game's own limit (LONG_TEXT), then "and N more". All three boxes take
@@ -51,7 +53,9 @@ from . import chores, town
 from .bot import Bot, Stopped
 
 TITLE = "Gang constructions, least complete first"
-OLD_TITLES = (TITLE, "Highland components most damaged to least")     # our earlier reports too
+# said when the highlands-first order isn't least complete first; short, since the notices list cuts a title at 48
+HIGHLANDS_TITLE = "Gang constructions, highlands first"
+OLD_TITLES = (TITLE, HIGHLANDS_TITLE, "Highland components most damaged to least")     # our earlier reports too
 ALL_FINE = "All scanned constructions are at 100%."
 FILE = "_construction_scan.json"
 LONG_TEXT = 1000              # the game's own limit for the three (sent in full, live 2026-11-30), then "and N more"
@@ -60,6 +64,7 @@ SHORT = {"Crystal Turret": "turret", "Wall barricade": "wall"}
 ENTRIES = {"announcement": r"^\s*send an announcement\s*$", "broadcast": r"^\s*send broadcast\s*$",
            "system": r"^\s*send system message\s*$"}
 NAMES = {"announcement": N_("gang announcement"), "broadcast": N_("broadcast"), "system": N_("system message")}
+CHANNELS = {"broadcast": 43, "system": 10}      # the chat channel our own line comes back on
 SEND_GAP = 1.5                # seconds between two sends: the game's "you act too fast" is about 1 s
 ANNOUNCEMENTS = r"(?i)^\s*gang announcement"
 DELETE = r"(?i)^\s*delete\s*$"
@@ -115,12 +120,18 @@ def _least_first(report: dict[str, Any], first: bool | None = None) -> list[tupl
     return sorted(rows, key=lambda r: (ahead and not r[0].startswith("highland "), r[1], r[0]))
 
 
+def _title(rows: list[tuple[str, float]]) -> str:
+    """The title that is true of the places in this order."""
+    percents = [percent for _what, percent in rows]
+    return TITLE if percents == sorted(percents) else HIGHLANDS_TITLE
+
+
 def message(report: dict[str, Any], highlands_first: bool | None = None) -> str:
     """The one line to publish: what isn't finished, the least complete first, within LONG_TEXT."""
     open_rows = [r for r in _least_first(report, highlands_first) if r[1] < 100]
     if not open_rows:
         return ALL_FINE
-    text = TITLE + ":"
+    text = _title(open_rows) + ":"
     for i, (what, percent) in enumerate(open_rows):
         part = "%s %s %.1f%%" % ("" if i == 0 else ";", what, percent)
         if len(text) + len(part) + len(" and %d more" % len(open_rows)) > LONG_TEXT:
@@ -140,7 +151,7 @@ def message_lines(report: dict[str, Any], highlands_first: bool | None = None) -
     for what, percent in open_rows:
         m = re.match(r"^(highland \d+) (\w+)$", what)
         places.setdefault(m.group(1) if m else what, []).append((m.group(2) if m else "", percent))
-    lines = [TITLE + ":"]
+    lines = [_title(open_rows) + ":"]
     used = len(lines[0])
     for i, (place, parts) in enumerate(places.items()):
         if parts[0][0]:
@@ -240,16 +251,17 @@ def _chat_mark(b: Bot) -> int:
         return 0
 
 
-def _went_out(b: Bot, said_from: int, chat_from: int, text: str, late_sent: int = 0, late_line: int = 0) -> bool:
-    """The game's "sent", or our own line back in the chat. late_sent, late_line: earlier sends of this
-    run still unconfirmed, whose late answer would look the same (an announcement's "sent", a broadcast's
-    or system message's line): that many of each are not taken for this one."""
+def _went_out(b: Bot, said_from: int, chat_from: int, kind: str, text: str, late_sent: int = 0) -> bool:
+    """The game's "sent", or our own line back in the chat: a broadcast or a system message only on its
+    own channel, so the other's line, however late, is never taken for it. late_sent: announcements of
+    this run still unconfirmed, whose late "sent" would look the same: that many are not taken for this one."""
     end = b.clock.time() + SENT_WAIT
     while True:
         if sum(1 for s in chores.said_since(b, said_from) if SENT.search(s)) > late_sent:
             return True
         lines: list[dict[str, Any]] = b.a.json("chat %d" % chat_from).get("chat", [])
-        if sum(1 for m in lines if m.get("name") == _name(b) and str(m.get("text") or "").strip() == text) > late_line:
+        if any(m.get("name") == _name(b) and str(m.get("text") or "").strip() == text
+               and (kind not in CHANNELS or m.get("channel") == CHANNELS[kind]) for m in lines):
             return True
         if b.clock.time() >= end:
             return False
@@ -324,16 +336,16 @@ def _note_sent(b: Bot, report: dict[str, Any], kind: str, text: str | None) -> N
     jsonio.save(_path(), report, indent=1)
 
 
-def _per_line(b: Bot, kind: str, lines: bool | None, several: bool = False) -> bool:
+def _per_line(b: Bot, kind: str, lines: bool | None, quiet: bool = False) -> bool:
     """Whether this report goes out a line to a place. Only an announcement keeps a line break (a broadcast
     and a system message turn it into a space), so `lines=yes` for those is left unheeded. `lines` None:
-    the app setting decides (Tools, Construction scanner). several: an announcement is asked too, so the
-    others going as one line is no news."""
+    the app setting decides (Tools, Construction scanner). quiet: the others going as one line is no news (an
+    announcement is asked too, or it has been said already)."""
     wanted = settings.load_app().get("construction_lines", False) if lines is None else lines
     if not wanted:
         return False
     if kind != "announcement":
-        if not several:
+        if not quiet:
             b.log(_("construction scanner: only a gang announcement keeps line breaks, so this goes out as one line"))
         return False
     if not town.can_paste(b):
@@ -344,10 +356,10 @@ def _per_line(b: Bot, kind: str, lines: bool | None, several: bool = False) -> b
 
 
 def _outgoing(b: Bot, report: dict[str, Any], kind: str, lines: bool | None, highlands_first: bool | None = None,
-              several: bool = False) -> list[str]:
+              quiet: bool = False) -> list[str]:
     """What goes out, a line to each entry: one entry unless the report is to go a line to a place."""
     line = message(report, highlands_first)
-    if line != ALL_FINE and _per_line(b, kind, lines, several):
+    if line != ALL_FINE and _per_line(b, kind, lines, quiet):
         return message_lines(report, highlands_first)
     return [line]
 
@@ -375,8 +387,8 @@ def scan_and_publish(b: Bot, kind: str, lines: bool | None = None, taken: bool |
         b.log(_("construction scanner: everything is at 100%, nothing published"), speak=True)
         return
     sent: dict[str, str] = report.get("sent") or {}
-    same = [k for k in kinds
-            if sent.get(_sent_key(b, k)) == "\n".join(_outgoing(b, report, k, lines, highlands_first, len(kinds) > 1))]
+    same = [k for i, k in enumerate(kinds) if sent.get(_sent_key(b, k)) == "\n".join(
+        _outgoing(b, report, k, lines, highlands_first, "announcement" in kinds or i > 0))]
     changed = [k for k in kinds if k not in same]
     if not changed:
         b.log(_("construction scanner: nothing changed since the last report, nothing published"), speak=True)
@@ -388,8 +400,7 @@ def _send(b: Bot, report: dict[str, Any], kind: str, parts: list[str], state: di
     """Type the report into the box of this way of publishing, the Action menu being open, and note in
     state how it went: "unsure" from the first letter typed, so a Stop on the way never reads as unsent."""
     text = "\n".join(parts)
-    unsure = [k for k, how in state.items() if how == "unsure"]
-    late_sent = unsure.count("announcement")
+    late_sent = int(state.get("announcement") == "unsure" and kind != "announcement")
     said_from = chores.said_mark(b)
     chat_from = _chat_mark(b)
     b.choose(ENTRIES[kind])
@@ -399,7 +410,7 @@ def _send(b: Bot, report: dict[str, Any], kind: str, parts: list[str], state: di
         b.a.send("typeesc")
         b.close_dialogs()
         raise Stopped(_("the game didn't take the construction report"), final=True)
-    if not _went_out(b, said_from, chat_from, text, late_sent, len(unsure) - late_sent):
+    if not _went_out(b, said_from, chat_from, kind, text, late_sent):
         b.log(_("the construction report was typed, but the game didn't confirm it - check before sending it again"),
               speak=True)
         return
@@ -445,7 +456,8 @@ def publish(b: Bot, kind: str | Sequence[str], lines: bool | None = None, highla
         for i, k in enumerate(kinds):
             if i:
                 b.sleep(SEND_GAP)
-            parts = _outgoing(b, report, k, lines, highlands_first, several)
+            quiet = i > 0 or "announcement" in kinds or "announcement" in unchanged
+            parts = _outgoing(b, report, k, lines, highlands_first, quiet)
             if _open_action_menu(b, [k]):
                 _send(b, report, k, parts, state)
             else:

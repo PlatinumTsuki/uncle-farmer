@@ -1283,7 +1283,7 @@ This is not a daily chore, so you can run it whenever you have something to coll
 
 **Publish when the scan finishes, without asking**: tick this to publish the report as soon as the scan is done, in every way ticked under **Publish as**. It sends nothing if everything is at 100%, and leaves out each way whose report hasn't changed since you last sent it that way.
 
-**Highlands first**: tick this to list every highland entry first, the least complete first, and then the Magic Cannon and Supply Camp, the least complete first. Unticked, everything is listed by how complete it is. It changes the report in the window, what Copy gives, what is published and schedules, not the order the bot walks in. It is off by default.
+**Highlands first**: tick this to list every highland entry first, the least complete first, and then the Magic Cannon and Supply Camp, the least complete first. Unticked, everything is listed by how complete it is. It changes the report in the window, what Copy gives, what is published and schedules, not the order the bot walks in. It is off by default. When that order differs from the order by percentage, the published report starts with "Gang constructions, highlands first" instead of "Gang constructions, least complete first".
 
 The report is kept once for the whole PC, and your characters may be in different gangs, so a character publishes only the report it read itself. The window says who read the last one; to publish it with another character, scan with that character first (a script's `publish=` stops the same way). Copy works with any report.
 
