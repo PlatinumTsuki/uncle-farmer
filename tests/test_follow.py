@@ -198,7 +198,7 @@ class FakeHost:
         return "me"
 
     def errand_for(self, pid: int, text: str, title: str, tell: Callable[[str], None] | None = None,
-                   follows: str | None = None) -> str | None:
+                   follows: str | None = None, home: bool = False) -> str | None:
         return None
 
     def follow_for(self, pid: int, leader: str, tell: Callable[[str], None] | None = None) -> str | None:

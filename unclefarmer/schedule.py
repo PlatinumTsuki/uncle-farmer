@@ -33,7 +33,7 @@ import threading
 from collections.abc import Callable, Iterator
 from typing import Any, TypeGuard
 
-from . import jsonio as json, paths
+from . import jsonio as json, numerals, paths
 from .i18n import N_, _
 
 SCHEDULES = os.path.join(paths.APP, "schedules.json")
@@ -63,10 +63,10 @@ def parse_time(text: str) -> tuple[int, int]:
     """"6:30" or "06:30" -> (6, 30). ValueError with a message for the player otherwise."""
     h, sep, m = text.strip().partition(":")
     try:
-        # isdecimal: the digits int() reads (Arabic ones too), not "²" or "①", which isdigit() lets by
-        if not sep or not h.strip().isdecimal() or not m.strip().isdecimal():
+        # true decimal digits of one script (Arabic ones too), not "²" or "①", which isdigit() lets by
+        hour, minute = numerals.to_int(h.strip()), numerals.to_int(m.strip())
+        if not sep or hour is None or minute is None:
             raise ValueError
-        hour, minute = int(h), int(m)       # (a run of thousands of digits is refused by int() as well)
     except ValueError:
         raise ValueError(_("Time: write it as hours:minutes, for example 06:30")) from None
     if not (0 <= hour <= 23 and 0 <= minute <= 59):

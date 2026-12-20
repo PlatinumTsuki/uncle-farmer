@@ -114,21 +114,23 @@ def test_a_copy_whose_second_list_can_not_be_read_changes_neither_list(frame: An
 
 
 # ---------------------------------------------------------------- Advanced
-def test_advanced_refuses_an_empty_key_the_bot_always_presses(frame: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_advanced_refills_an_empty_key_the_bot_always_presses(frame: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     from unclefarmer.gui import profile as gui
     p = settings.load_profile(HERO)
     p["discard_key"] = ""                                              # a profile written by hand
     said: list[str] = []
-    monkeypatch.setattr(gui, "error", noting(said))
+    refused: list[str] = []
+    monkeypatch.setattr(gui, "info", noting(said))
+    monkeypatch.setattr(gui, "error", noting(refused))
     d = gui.AdvancedDialog(frame, HERO, p)
     ended: list[int] = []
     d.EndModal = ended.append                                          # type: ignore[method-assign]
     try:
+        d.keys["discard_key"] = "  "                                   # emptied in the window
         d.on_ok(wx.CommandEvent())
-        assert said and "Discard item" in said[0] and ended == []
-        d.keys["discard_key"] = "shift+delete"
-        d.on_ok(wx.CommandEvent())
-        assert ended and p["discard_key"] == "shift+delete"
+        # not a refusal: the default comes back, the player is told, and OK goes through
+        assert refused == [] and len(said) == 1 and "Discard item" in said[0]
+        assert ended and p["discard_key"] == settings.PROFILE_DEFAULTS["discard_key"]
     finally:
         d.Destroy()
 

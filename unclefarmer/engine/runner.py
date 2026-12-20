@@ -21,10 +21,10 @@ from ..clock import CLOCK, Clock, clock_for
 from ..errors import carry_on
 from ..i18n import _
 from ..link import agents, AgentError, AgentLink, server_name
-from . import (chain, chores, deadserver, keyboard, keyslots, medals, restarts, resume, takeback, talents, teamlead, triggers,
-               xpcard)
+from . import (chain, chores, deadserver, hazards, keyboard, keyslots, medals, poisonmap, restarts, resume, takeback, talents,
+               teamlead, triggers, xpcard)
 from .bot import Bot, Respawned, Stopped
-from .botparts.base import GameBroken, GameLost, WrongCharacter
+from .botparts.base import AGENT_SHEET, GameBroken, GameLost, WrongCharacter
 from .botparts.parts import Sighting, Where
 from .script import Runner, ScriptError, parse
 
@@ -37,14 +37,16 @@ AGENT_STATE = 37    # from here `mem state` gives the lean map+self+entities sna
 AGENT_KEYS = 38     # from here `keysup` releases only the keys this connection holds, not the whole game's
 AGENT_ASK = 39      # from here `ask vitals` / `ask petvitals` get HP and MP from the server without the R key
 AGENT_ACT = 40      # from here `use <uid>` uses a bag item and `select <id>` picks the target, no arrow or target keys
-AGENT_SHEET = 43    # from here `ask sheet` reads the character sheet without the key or its window
 AGENT_SLOTS = 46    # from here `slot <n>` presses an attack key through the game's own key method, no keyboard
                     # (45 had it too, but never let the key go: the game then refused every walk)
 AGENT_SERVER = 58   # from here `server` identifies the live S1/S2 route without a game packet
 AGENT_LOGIN = 69    # from here automatic login also selects the profile's saved server
 AGENT_RECONNECT = 70 # from here `reconnect <id>` logs a dropped game back in with its saved account
+# The runs that end with the Team tab's end gestures (hand the team over, stay in town): the ones that
+# farm, and the one tool that fights for real, Dungeons. Not a job of walking, nor an errand, a trigger
+# list or any other tool, nor a script with no farm line.
+TEAM_AT_END_TOOLS = ("dungeon",)
 LOGIN_MOST = 120.0   # seconds one login back may take: the agent's own steps end within about 60
-
 def _write_log(line: str) -> None:
     """Every run line to today's log; a broken log must never stop a run (applog says so once)."""
     applog.write(line)
@@ -94,6 +96,8 @@ class Run(threading.Thread):
         self.clock = clock
         self.started = self.clock.time()
         self.walk = walk
+        self.walk_into_zones = False  # the Walk to window's run: its walk may end inside a danger zone
+        self.home_errand = False      # a message's `home`: it waits at the door of a poisoned map
         self.why = ""                 # why the run ended, as the end will tell it (set as the run closes)
         self.done_called = False      # on_done() has run: it runs once, however the end went
         self.end_failures: list[tuple[str, Exception]] = []   # what failed on the way out (the end goes on regardless)
@@ -137,32 +141,113 @@ class Run(threading.Thread):
         """The run stopped on its own (stuck, an error, a stop rule): never leave the character
         standing there. Fight back and drink until nothing attacks, then end somewhere safe as a
         finished run does (finish=False: stay where we are, e.g. beside the player who called us).
-        Pressing Stop (or losing the game) ends this at once."""
+        A character left to the player in a danger zone is only kept alive where it is. Pressing
+        Stop (or losing the game) ends this at once."""
         self._farming_over(bot)     # the daily stop must not cut the way to safety short
+        if not self._guard_rounds(bot, finish) and self.end_kind == "stuck":
+            self._watch_handed_over(bot)
+
+    def _guard_rounds(self, bot: Bot, finish: bool) -> bool:
+        """guard()'s two rounds. True once they did all they could; False when they left the
+        character without a whole defend() of its own (stuck in a danger zone, say)."""
         for _round in range(2):
             try:
                 bot.defend()
                 if finish:
                     bot.finish()
-                return
+                return True
             except Respawned:
                 continue            # died while guarding and came back: guard again from there
             except (GameLost, WrongCharacter) as e:
                 self._lost_while_guarding(e)
-                return
+                return True
             except Exception as e:    # stuck again, or the same bug once more
+                if self._handed_over(e):
+                    return False        # stuck in a danger zone: nothing walks it from now on
                 carry_on(e, "finishing safely")
                 if self.stop_event.is_set():
-                    return
+                    return True
                 self.log(_("couldn't finish safely: {err}", err=e))
                 try:
                     bot.defend()    # finishing failed (stuck again?): at least stay on guard
+                    return True
                 except (GameLost, WrongCharacter) as e2:
                     self._lost_while_guarding(e2)
+                    return True
                 except Exception as e2:
-                    carry_on(e2, "staying on guard")
-                    self.log(_("couldn't stay on guard either: {err}", err=e2))
+                    if not self._handed_over(e2):
+                        carry_on(e2, "staying on guard")
+                        self.log(_("couldn't stay on guard either: {err}", err=e2))
+                    return False
+        return False
+
+    def _watch_handed_over(self, bot: Bot) -> None:
+        """A character left to the player in a danger zone is still kept alive a while: defend() only
+        drinks and heals then, it walks nothing. Again after a death, or after a rule or a request
+        that fired meanwhile (a broken piece, `come`); Stop, or the game lost or taken, ends it."""
+        self._farming_over(bot)     # the daily stop must not cut it short
+        for _round in range(3):
+            try:
+                bot.defend()
                 return
+            except Respawned:
+                continue
+            except (GameLost, GameBroken, WrongCharacter, AgentError, OSError) as e:
+                self._lost_at_end(e)
+                return
+            except Stopped as e:
+                if self.stop_event.is_set():
+                    return
+                if not self._handed_over(e):
+                    self.log(str(e))
+            except Exception as e:
+                carry_on(e, "staying on guard")
+                self.log(_("couldn't stay on guard either: {err}", err=e))
+                return
+
+    def _handed_over(self, e: Exception) -> bool:
+        """The stop of a character that couldn't get out of a danger zone, kept as the run's end."""
+        if not isinstance(e, Stopped) or not getattr(e, "stuck_in_zone", False):
+            return False
+        self._stuck_after(e)
+        return True
+
+    def _left_in_zone(self, bot: Bot) -> None:
+        """Once guarded, a character still in a danger zone walks out of it, or is the player's: the
+        run isn't one that ended by itself, so nothing is closed and no chain goes on, and it is kept
+        alive where it is. A game lost or taken meanwhile is noted as on any other stop."""
+        if self.stop_event.is_set() or self.game_lost or self.other_character or self.end_kind == "stuck":
+            return
+        try:
+            self._out_or_hand_over(bot)
+            if self.end_kind == "stuck":
+                self._watch_handed_over(bot)
+        except Respawned:
+            pass                        # died on the way out: back outside every zone
+        except (GameLost, GameBroken, WrongCharacter, AgentError, OSError) as e:
+            self._lost_at_end(e)
+        except (Stopped, ValueError) as e:
+            self.log(str(e), speak=True)     # the game can't be read, nor where the character stands:
+            self._stuck_after(e)             # the player's, nothing closed
+
+    def _out_or_hand_over(self, bot: Bot) -> None:
+        try:
+            hazards.require_out(bot)
+            poisonmap.out_after_run(bot)      # (the same off a map poisoned all over)
+        except (GameLost, GameBroken, WrongCharacter):
+            raise
+        except Stopped as e:
+            if self.stop_event.is_set() or self._handed_over(e):
+                return                  # the player's Stop (where we stand is said), or stuck (said too)
+            # the walk out was broken off (a key refused, a death too many...): the character is the
+            # player's, unless it got out all the same
+            self.log(str(e), speak=True)
+            me = bot.me()
+            name = hazards.zone_of(bot, float(me["x"]), float(me["y"]))
+            if name is None and poisonmap.exposed(bot):
+                name = poisonmap.PLACE.name         # (a map poisoned all over has no zone drawn on it)
+            if name:
+                self._stuck_after(hazards.hand_over(bot, name))
 
     def _lost_while_guarding(self, e: Stopped) -> None:
         """The game went, or another character came in, while the run ended: noted as if the run
@@ -176,6 +261,7 @@ class Run(threading.Thread):
             self.lost_connection, self.login_refused = e.connection, e.refused
         else:
             self.other_character = True
+            self.end_kind = "player"        # the player's own character came in: a chain stops
         self.log(str(e), speak=True)
 
     def log(self, message: str, speak: bool=False) -> None:
@@ -209,6 +295,7 @@ class Run(threading.Thread):
             # carrying on later, no opening the game again)
             reason = str(e)
             self.failed = True
+            self.other_character = True
             self.end_kind = "player"         # the player's own character came in: the game is theirs
             self.log(reason, speak=True)
         except Stopped as e:
@@ -543,6 +630,9 @@ class Run(threading.Thread):
         bot = Bot(link, profile, self.log, self.stop_event, clock=self.clock)
         bot.agent_version = agent
         bot.player_here = self.walk
+        bot.walk_into_zones = self.walk_into_zones
+        bot.home_errand = self.home_errand
+        bot.keyboard_tool = self._keyboard_errand()     # (from the start: a run stopped while setting up too)
         bot.agent_state = agent >= AGENT_STATE
         bot.agent_keys = agent >= AGENT_KEYS
         bot.agent_ask = agent >= AGENT_ASK
@@ -723,6 +813,7 @@ class Run(threading.Thread):
     # ---------------------------------------------------------------- running and stopping
     def _play(self, bot: Bot) -> str | None:
         """The plan or script itself, then the end of a finished run. A reason when not "finished"."""
+        self._out_of_danger_at_start(bot)
         kind = getattr(self, "kind", "")
         if kind == "trigger":
             if not triggers.ticked(bot.p, self.text):
@@ -736,6 +827,7 @@ class Run(threading.Thread):
             from . import dungeon
             text = dungeon.script(dungeon.config(bot.p))  # preserve the tool's saved ending place too
         script = Runner(bot, text)          # read first: a script that doesn't parse does nothing
+        script.main_run = True              # (a run that could farm nothing of it stops as refused)
         self._take_place(script)
         if self.carried_in_after:
             # cut off inside the After farming list: the farming and the way to its end were done, only
@@ -763,6 +855,7 @@ class Run(threading.Thread):
                 bot.log(_("the day's chores first"))
                 with stats.doing(bot, "chores"):
                     chores.run(bot, cfg)
+        bot.team_at_end = self._team_at_end(script)
         self._keep_place()
         script.run()
         if self.walk:
@@ -776,6 +869,16 @@ class Run(threading.Thread):
         self.ended_by_itself = True
         return None
 
+    def _out_of_danger_at_start(self, bot: Bot) -> None:
+        """A run that starts inside a danger zone, or on a map poisoned all over, walks out of it first.
+        Not a keyboard tool's: the character stays where the player put it."""
+        bot.keyboard_tool = self._keyboard_errand()
+        if bot.keyboard_tool:
+            return
+        poisonmap.survey_start(bot)   # (`survey here` begun on the poison: noted before the walk out)
+        hazards.require_out_at_start(bot)
+        poisonmap.out_at_start(bot, walk=self.walk)
+
     def _stopped(self, e: Stopped) -> str:
         """The run stopped itself (stuck, a stop rule, the drop time...): a frozen game says so;
         otherwise guard, and end somewhere safe unless asked to stay."""
@@ -785,6 +888,8 @@ class Run(threading.Thread):
             self.lost_connection, self.login_refused = e.connection, e.refused
             return reason
         bot = self.bot
+        if bot is not None:
+            hazards.stopped(bot)          # (the player's Stop inside a danger zone: where we are is said)
         if bot is not None and not self.stop_event.is_set() and not self.walk:
             try:
                 bot.check_game(force=True)   # a frozen game looks like a stuck walk, or any other failure
@@ -798,13 +903,15 @@ class Run(threading.Thread):
                 return reason
             if not broken:
                 self.guard(bot, finish=not getattr(e, "stay", False))
+                hazards.stopped(bot)          # (a Stop pressed while guarding in a zone)
+                self._left_in_zone(bot)
                 # called away by a player (come, follow, home): not the end of farming, so no
                 # closing the game or the PC; nor a game lost (or another character) meanwhile
                 self.ended_by_itself = (not self.stop_event.is_set() and not getattr(e, "stay", False)
                                         and not getattr(e, "asked", False)
                                         and not self.game_lost and not self.other_character
-                                        and not getattr(bot, "held_inside", False))
-        return reason
+                                        and not getattr(bot, "held_inside", False) and self.end_kind != "stuck")
+        return self.why if self.end_kind == "stuck" and self.why else reason
 
     def _server_was_dead(self, bot: Bot, e: Stopped) -> bool:
         """Did the run stop because the server is dead (no NPC answers, no door opens)? It gives up on
@@ -824,6 +931,15 @@ class Run(threading.Thread):
             return False
         self.failed = self.game_lost = True
         return True
+
+    def _team_at_end(self, script: Runner) -> bool:
+        """Does this run end with the Team tab's end gestures? (TEAM_AT_END_TOOLS above.)"""
+        if self.walk or self._checks_only():     # a check changes nothing, so it hands nothing over
+            return False
+        kind = getattr(self, "kind", "")
+        if kind == "tool":
+            return self.text.strip() in TEAM_AT_END_TOOLS
+        return kind not in ("errand", "trigger") and triggers.farms(script.main, script.subs)
 
     @staticmethod
     def _level_first(bot: Bot, main: list[Any], public: bool = True) -> None:
@@ -903,15 +1019,21 @@ class Run(threading.Thread):
         p: dict[str, Any] = getattr(bot, "p", None) or {}
         if (getattr(self, "medals_back_done", False) or bot is None or self.walk or not self.ended_by_itself
                 or not self.farmed() or self.stop_event.is_set() or not p.get("farm_medals", False)
-                or not p.get("medals_back", False) or self._dead(bot)):
+                or not p.get("medals_back", False) or getattr(self, "other_character", False)
+                or self._dead(bot)):
             return
         self.medals_back_done = True
         try:
             medals.put_back(bot)
         except Stopped as e:
-            if getattr(e, "final", False) and not (getattr(e, "asked", False) or getattr(e, "stay", False)):
+            stuck = getattr(e, "stuck_in_zone", False)
+            if stuck:
+                self._stuck_after(e)
+            elif getattr(e, "final", False) and not (getattr(e, "asked", False) or getattr(e, "stay", False)):
                 raise
             self.log(_("the usual medals weren't put back: {err}", err=e))
+            if stuck:
+                self._watch_handed_over(bot)
         except Exception as e:
             carry_on(e, "putting the usual medals back")
             self.log(_("the usual medals weren't put back: {err}", err=e))
@@ -931,10 +1053,18 @@ class Run(threading.Thread):
         # character in it, is passed on: the end handles those as it always does.
         try:
             talents.put_back(bot)
+        except WrongCharacter:
+            self.other_character, self.end_kind = True, "player"     # (before the finally: hands off)
+            raise
         except Stopped as e:
-            if getattr(e, "final", False) and not (getattr(e, "asked", False) or getattr(e, "stay", False)):
+            stuck = getattr(e, "stuck_in_zone", False)
+            if stuck:
+                self._stuck_after(e)
+            elif getattr(e, "final", False) and not (getattr(e, "asked", False) or getattr(e, "stay", False)):
                 raise
             self.log(_("the usual talents weren't put back: {err}", err=e))
+            if stuck:
+                self._watch_handed_over(bot)
         except Respawned:
             self.log(_("the usual talents weren't put back: died on the way"))
         except Exception as e:
@@ -997,7 +1127,12 @@ class Run(threading.Thread):
             triggers.run_stage(bot, "after", self.log, self.stop_event.is_set, self.farming_window,
                                skip=self.after_done, progress=self._after_step_over)
         except (GameLost, GameBroken, WrongCharacter, AgentError) as e:
-            self._lost_in_after(e)
+            self._lost_at_end(e)
+        except Stopped as e:
+            if not getattr(e, "stuck_in_zone", False):
+                raise
+            self._stuck_after(e)
+            self._watch_handed_over(bot)     # left in a zone: potions and heals where it is, as after guard()
         else:
             if self.stop_event.is_set():
                 # Stop pressed on the list (or Uncle Farmer closing on it, carried on there): the run
@@ -1005,6 +1140,7 @@ class Run(threading.Thread):
                 self.ended_by_itself = False
         finally:
             self._farming_over(bot)
+            self._left_in_zone(bot)     # (a farm of the list stopped in a zone or a poisoned map)
             self._off_again(bot)
 
     def _after_step_over(self, job: str) -> None:
@@ -1012,15 +1148,20 @@ class Run(threading.Thread):
         self.after_done.append(job)
         self.save_place()
 
-    def _lost_in_after(self, e: Exception) -> None:
-        """The game went (or another character came in) during the After farming list: a run that did
-        not end by itself - its place is kept and the window opens the game again, nothing is closed."""
+    def _stuck_after(self, e: Exception) -> None:
+        """The character couldn't get out of a danger zone once farming was over: it is the player's
+        now - nothing closed or shut down, and a character chain stops with the reason."""
         self.ended_by_itself = False
-        if isinstance(e, GameLost):
+        self.why, self.end_kind = str(e), "stuck"
+
+    def _lost_at_end(self, e: Exception) -> None:
+        """The game went (or another character came in) once farming was over - on the walk out of a
+        danger zone, while watching a character left there, or during the After farming list: a run
+        that did not end by itself, so nothing is closed (a lost game keeps the run's place, and the
+        window opens it again)."""
+        self.ended_by_itself = False
+        if isinstance(e, (GameLost, WrongCharacter)):
             self._lost_while_guarding(e)
-        elif isinstance(e, WrongCharacter):
-            self.failed, self.other_character, self.end_kind = True, True, "player"
-            self.log(str(e), speak=True)
         else:
             self.failed = self.game_lost = True       # frozen, or the connection gone
             self.log(str(e) if isinstance(e, GameBroken) else _("lost the connection to the game") if str(e) != "no_game"
@@ -1036,8 +1177,8 @@ class Run(threading.Thread):
         """The run's end got off the beast (and put the pet away when asked) before the list, and
         the list's trips get back on to travel: off again once it is over, so the run still ends
         on foot (seen: both characters left riding in town after a shard sale). Not after Stop."""
-        if self.stop_event.is_set():
-            return
+        if self.stop_event.is_set() or self.end_kind == "stuck" or self.other_character:
+            return      # (stuck in a danger zone: its beast stays on; another character: not ours to touch)
         from . import beasts, pets
         try:
             beasts.off(bot)
@@ -1272,11 +1413,17 @@ class Run(threading.Thread):
     def _pause_card(self, bot: Bot | None) -> None:
         """A farming run over: its running experience card paused (xp_card_pause), so the minutes
         aren't spent standing in town. Not after Stop: the player is there, and every wait would
-        end at once. Best effort - the game may already be gone."""
-        if bot is None or self.walk or self.stop_event.is_set() or not getattr(bot, "farmed", False):
+        end at once. Never another character's card. Best effort - the game may already be gone."""
+        if (bot is None or self.walk or self.stop_event.is_set() or getattr(self, "other_character", False)
+                or not getattr(bot, "farmed", False)):
             return
         try:
+            same = getattr(bot, "same_character", None)     # (another may have come in since the last look)
+            if same is not None:
+                same(bot.a.json("mem self"))
             xpcard.away(bot, _("farming is over"))
+        except WrongCharacter:
+            pass                                            # that character's card is theirs
         except Exception as e:
             carry_on(e, "pausing the experience card at the end")
 

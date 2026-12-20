@@ -14,6 +14,9 @@ in the same corner. The farm loop asks this module each time round (check):
 Only time spent farming this map counts: a trip away (town, a boss left behind, a death), a long
 pause or a new farm starts the minutes again, and a kill starts everything again. Never in a
 dungeon (its timer ends the visit) nor on the walking assistant. 0 minutes: off.
+
+Both warnings, on a map with a danger zone, also say so when the only monsters left are in it and
+we keep out of it (zonefarm.only_inside).
 """
 
 from __future__ import annotations
@@ -22,9 +25,10 @@ import math
 from collections.abc import Sequence
 from typing import Any, TYPE_CHECKING
 
+from .. import dangerzones
 from ..i18n import _
-from . import restarts
-from .botparts.base import Stopped
+from . import restarts, zonefarm
+from .botparts.base import STOPPING, Stopped, note_failure, snap_map
 
 if TYPE_CHECKING:
     from .bot import Bot
@@ -63,6 +67,7 @@ def check(bot: Bot, map_id: int, area: Sequence[float] | None, hunting: bool = F
     st["since"] = now
     if st["warned"] >= STOP_AFTER and not hunting:
         bot.log(_("no kill for {n} minutes - stopping the run", n=int(minutes * STOP_AFTER)), speak=True)
+        _say_zone(bot, map_id)
         bot.finish()
         raise Stopped(_("no kill for {n} minutes", n=int(minutes * STOP_AFTER)))
     warned: int = st["warned"]
@@ -71,12 +76,29 @@ def check(bot: Bot, map_id: int, area: Sequence[float] | None, hunting: bool = F
         bot.log(_("the server has sent nothing for {n} seconds", n=int(silent)))
     bot.log(_("no kill for {n} minutes - trying another part of the map", n=int(minutes * warned)),
             speak=True)
+    _say_zone(bot, map_id)
     cell = elsewhere(bot, map_id, area)
     if cell is None:
         return False
     with bot.timed("search"):
         bot.walk_to(cell)
     return True
+
+
+def _say_zone(bot: Bot, map_id: int) -> None:
+    """With a warning, on a map with a danger zone: that the only monsters left are in it."""
+    if not dangerzones.for_map(map_id):
+        return                              # nothing more is read on a map without zones
+    try:
+        snap = bot.snap()
+        name = zonefarm.only_inside(bot, snap) if snap_map(snap) == map_id else None
+    except STOPPING:
+        raise
+    except Exception as exc:                # one line more only: the warning's own work goes on
+        note_failure(bot, "looking at the monsters in a danger zone", exc)
+        return
+    if name:
+        bot.log(_("the only monsters left are in {zone}", zone=name), speak=True)
 
 
 def elsewhere(bot: Bot, map_id: int, area: Sequence[float] | None) -> tuple[int, int] | None:

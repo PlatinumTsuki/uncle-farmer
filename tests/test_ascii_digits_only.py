@@ -19,8 +19,8 @@ def test_a_wait_with_a_superscript_digit_is_not_a_number(odd: str) -> None:
     assert logout.minutes_in(odd, 30) is None
 
 
-def test_a_wait_in_arabic_digits_is_still_not_read() -> None:
-    assert logout.minutes_in("٣٤", 30) is None
+def test_a_wait_in_arabic_digits_is_read() -> None:
+    assert logout.minutes_in("٣٤", 30) == 34
     assert logout.minutes_in("45", 30) == 45
 
 

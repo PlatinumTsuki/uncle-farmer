@@ -25,7 +25,7 @@ from typing import TYPE_CHECKING, Any, NoReturn
 
 from .. import atlas
 from ..i18n import _
-from . import xpcard
+from . import hazards, xpcard
 from .botparts.base import Stopped
 
 if TYPE_CHECKING:
@@ -139,12 +139,14 @@ def _stay(bot: Bot, why: str, final: bool = False) -> NoReturn:
 
 def _farm_inside(bot: Bot, mid: int, over: Callable[[], bool]) -> None:
     """The dungeon farmed as a dungeon, not as a trip (a trip walks on a Swift beast and stops for
-    what attacks it), and the farm's own state put back as the trip had it."""
+    what attacks it), and the farm's own state put back as the trip had it - its danger zones' and
+    poisoned map's too (hazards.aside): the farm the trip is for keeps its protection."""
     held = {name: getattr(bot, name, None) for name in FARM_STATE if hasattr(bot, name)}
     bot.traveling = False
     bot.timing = None       # its own hourly timing: the trip's farm reported once, not twice
     try:
-        bot.farm(mid, until=over, instance=True)
+        with hazards.aside(bot):
+            bot.farm(mid, until=over, instance=True)
     finally:
         for name, value in held.items():
             setattr(bot, name, value)

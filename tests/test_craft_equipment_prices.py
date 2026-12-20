@@ -182,3 +182,31 @@ def test_choosing_another_material_with_nothing_typed_changes_no_price(frame: An
         assert d.prices == {second: 9}
     finally:
         d.Destroy()
+
+
+def test_starting_asks_only_about_materials_the_bag_lacks(frame: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    from unclefarmer.gui.crafting import START
+    shown = _asked(monkeypatch, wx.NO)
+    d = _dialog(frame, buy=True)
+    try:
+        first = d.material.GetString(0)
+        d.bag = {first: 10 ** 6}                  # type: ignore[attr-defined]  (the last scan: plenty of the first)
+        _start_names = d.materials_to_buy()
+        assert first not in _start_names and len(_start_names) == d.material.GetCount() - 1
+        d.done(START)
+        assert len(shown) == 1 and first not in shown[0]
+        d.bag = {m: 10 ** 6 for m in d.materials()}
+        shown.clear()
+        d.done(START)
+        assert shown == [] and d.codes == [START]  # type: ignore[attr-defined]
+    finally:
+        d.Destroy()
+
+
+def test_a_line_of_as_many_as_it_can_always_lacks_its_materials(frame: Any) -> None:
+    d = _dialog(frame, lines=[dict(LINE, count=0)])
+    try:
+        d.bag = {m: 10 ** 6 for m in d.materials()}  # type: ignore[attr-defined]
+        assert d.materials_to_buy() == d.materials()
+    finally:
+        d.Destroy()

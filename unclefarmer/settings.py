@@ -209,6 +209,11 @@ PROFILE_DEFAULTS: dict[str, Any] = {
     "use_transport": True,    # cable cars and teleport circles when travelling
     "speed_beast": "auto",    # fusion beast to travel on: "auto" the fastest Swift one, "none", or its name
     "fight_beast": "none",    # fusion beast to fight as: "none" (most players, for long farms), "auto", or its name
+    # Farming inside a danger zone (engine/zonefarm), only when protected: the Poison Immunity talent
+    # in the swamp, or fight_beast as a Fierce fusion beast.
+    "hazard_farm": False,
+    "hazard_exit_power": 10,  # leave the zone when fusion power drops to this (6 to 90)
+    "hazard_back_power": 100,  # go back in once it is back to this (20 to 100, at least 10 above the leave line)
     "pets": [],               # pets in order, [{"name", "use"}]: the first ticked one that is ready comes out
     # Talents (engine/talents.py): off until the player ticks it - every reset costs 200 arnebia a point.
     "farm_talents": False,    # put on farm_talent_list at a talent master before a run farms
@@ -467,6 +472,9 @@ class Profile(BaseModel):
     use_transport: bool = PROFILE_DEFAULTS["use_transport"]
     speed_beast: str | bool = PROFILE_DEFAULTS["speed_beast"]
     fight_beast: str | bool = PROFILE_DEFAULTS["fight_beast"]
+    hazard_farm: bool = PROFILE_DEFAULTS["hazard_farm"]
+    hazard_exit_power: int = PROFILE_DEFAULTS["hazard_exit_power"]
+    hazard_back_power: int = PROFILE_DEFAULTS["hazard_back_power"]
     pets: list[Any] = PROFILE_DEFAULTS["pets"]
     farm_talents: bool = PROFILE_DEFAULTS["farm_talents"]
     farm_talent_list: list[str] = PROFILE_DEFAULTS["farm_talent_list"]
@@ -1023,6 +1031,18 @@ def _upgrade_xp_cards(p: dict[str, Any]) -> None:
         p["xp_cards"] = [s] if s else []
 
 
+# Keys the bot presses whenever it needs them: an empty one would press nothing (or fail) in the middle of a run.
+ALWAYS_PRESSED_KEYS = ("enter_key", "esc_key", "discard_key", "action_menu_key", "teleport_key")
+
+
+def _upgrade_empty_keys(p: dict[str, Any]) -> None:
+    """A key the bot always presses that was saved or imported empty (or not text) goes back to its default."""
+    for key in ALWAYS_PRESSED_KEYS:
+        v = p.get(key)
+        if not isinstance(v, str) or not v.strip():
+            p[key] = PROFILE_DEFAULTS[key]
+
+
 def _upgrade(p: dict[str, Any]) -> dict[str, Any]:
     """A profile saved by an older version, brought up to date: each step below once, in order."""
     for step in UPGRADES:
@@ -1170,6 +1190,7 @@ UPGRADES: list[Callable[[dict[str, Any]], None]] = [
     _upgrade_once("skip_before_ticked", "skip_before_on_farm", (False, None), True),
     _upgrade_low_hp,
     _fill_empty_numbers,
+    _upgrade_empty_keys,
 ]
 
 
@@ -1215,7 +1236,14 @@ def export_profile(character: str, path: str) -> None:
 
 
 def read_profile_export(path: str) -> tuple[str, dict[str, Any]]:
+    """The character name and the settings of a file to import (see read_profile_import)."""
+    source, profile, _left_out = read_profile_import(path)
+    return source, profile
+
+
+def read_profile_import(path: str) -> tuple[str, dict[str, Any], bool]:
     """Read a portable export or an ordinary existing profile without changing a profile.
+    The third value is True when the file leaves some player choices out: they take their defaults.
 
     Before this feature existed, profiles were the portable format: players naturally keep and
     share ``profiles\\<character>.json``.  Those files remain supported.  An envelope is still
@@ -1240,15 +1268,12 @@ def read_profile_export(path: str) -> tuple[str, dict[str, Any]]:
         if not json.is_object(data):
             raise ValueError(_("the character-settings file has no settings"))
     else:
-        # A plain profile must actually contain at least one recognised profile choice.  Without
-        # this a settings.json or any unrelated JSON object would silently become default profile
-        # settings at import time.
-        # One shared name is not enough (the app's settings.json and the plans share a few): a
-        # saved profile holds the keys every profile is saved with (see _a_profile).
-        if not _a_profile(raw):
-            raise ValueError(_("this JSON file doesn't contain character settings: it must be an export from Uncle Farmer "
-                               "or a whole saved profile (its identity, attack keys or PK mode in it), not a few settings "
-                               "alone, which would reset all the others"))
+        # A plain profile must contain at least one recognised profile choice: without that a
+        # settings.json or any unrelated JSON object would silently become default profile settings.
+        # A file with only a few of the choices is accepted; the import question says that every
+        # other choice goes back to its default (see import_confirmation).
+        if not set(raw).intersection(PROFILE_DEFAULTS):
+            raise ValueError(_("this JSON file doesn't contain any character settings"))
         data = raw
         base = os.path.basename(path)
         source = base[:-len(".unclefarmer-profile.json")] if base.endswith(".unclefarmer-profile.json") \
@@ -1264,7 +1289,8 @@ def read_profile_export(path: str) -> tuple[str, dict[str, Any]]:
         raise ValueError(_("the character-settings file has an invalid setting: {fields}",
                            fields=fields or _("data"))) from None
     _drop_character_specific(profile)
-    return str(source).strip(), _upgrade(profile)
+    left_out = set(PROFILE_DEFAULTS) - CHARACTER_SPECIFIC_PROFILE_KEYS - set(data)
+    return str(source).strip(), _upgrade(profile), bool(left_out)
 
 
 def import_profile(character: str, imported: dict[str, Any]) -> None:

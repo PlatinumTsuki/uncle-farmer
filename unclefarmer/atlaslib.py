@@ -70,7 +70,7 @@ import threading
 import numpy as np
 import numpy.typing as npt
 
-from . import lru, native as _native
+from . import applog, dangerzones, lru, native as _native, numerals
 # The map data lives in the app's data folder.
 from .paths import DATA as _APP_DATA  # noqa: E402
 
@@ -244,8 +244,9 @@ def safe(name: str) -> str:
 def resolve(query: object) -> list[int]:
     """Map id or (case-insensitive) name -> list of matching ids."""
     q = str(query).strip()
-    if q.isascii() and q.isdigit():          # "\u00b2" is a digit to isdigit() and a ValueError to int()
-        return [int(q)] if int(q) in all_rows() else []
+    number = numerals.to_int(q)              # "\u00b2" is a digit to isdigit() and no number at all
+    if number is not None:
+        return [number] if number in all_rows() else []
     ql = q.lower()
     names = map_names()
     exact = [m for m, n in names.items() if n.lower() == ql]
@@ -419,6 +420,12 @@ def _flat_ids(cells: Iterable[Point], W: int) -> npt.NDArray[np.int32] | None:
     return arr
 
 
+def _zone_matches(found: int, expected: int) -> bool:
+    """The map table still holds the zone: its cell count is within 5 % of the measured one (a game
+    update touching other cells of the map must not drop the protection), and never empty."""
+    return found > 0 and abs(found - expected) <= max(1, expected // 20)
+
+
 def _big_parts(walk: npt.NDArray[np.bool_], W: int) -> list[int]:
     """Sizes of the 4-connected parts of walk with at least HAZARD_PART cells."""
     flat = walk.ravel().tolist()
@@ -438,6 +445,24 @@ def _big_parts(walk: npt.NDArray[np.bool_], W: int) -> list[int]:
                     stack.append(nb)
         if n >= HAZARD_PART:
             out.append(n)
+    return out
+
+
+_KIND_CODE = {dangerzones.POISON: 1, dangerzones.FIRE: 2}
+_KIND_NAME = {code: kind for kind, code in _KIND_CODE.items()}
+_OPEN_LOCK = threading.Lock()     # MapModel.opened: one build of a model at a time
+
+
+def grown(mask: npt.NDArray[np.bool_], by: int) -> npt.NDArray[np.bool_]:
+    """The mask grown by `by` cells in every direction (diagonals too)."""
+    out = mask.copy()
+    for _ in range(by):
+        was = out.copy()
+        out[1:, :] |= was[:-1, :]
+        out[:-1, :] |= was[1:, :]
+        was = out.copy()
+        out[:, 1:] |= was[:, :-1]
+        out[:, :-1] |= was[:, 1:]
     return out
 
 
@@ -462,7 +487,12 @@ class MapModel(object):
     zmask: npt.NDArray[np.int32]
     solid: npt.NDArray[np.bool_]
     walk: npt.NDArray[np.bool_]
-    hazard: npt.NDArray[np.bool_]      # walkable cells that hurt (HAZARD_LABELS)
+    hazard: npt.NDArray[np.bool_]      # walkable cells taken out of walk because they hurt
+    zone: npt.NDArray[np.bool_]        # the exact cells of the danger zones (dangerzones.ZONES)
+    zone_kind: npt.NDArray[np.int8]    # 0 none, 1 poison, 2 fire
+    zone_cut: bool
+    zone_stale: tuple[str, ...]
+    open_kinds: frozenset[str]
     directional: npt.NDArray[np.bool_]
     oneway: npt.NDArray[np.bool_]
     gate: npt.NDArray[np.int32]
@@ -483,16 +513,19 @@ class MapModel(object):
     _step_offs: tuple[tuple[int, int], ...]
     _pen_arr: list[float]
     _gates_off: bool
+    _open: dict[frozenset[str], "MapModel"]     # opened(): built once, kept with this model
 
-    def __init__(self, mid: int, layer_aware: bool = False) -> None:
+    def __init__(self, mid: int, layer_aware: bool = False, open_kinds: Collection[str] = frozenset()) -> None:
         self._route_cache: dict[Any, Any] = {}
         self._route_loose: dict[Any, Any] = {}
+        self._open = {}
         rows = all_rows().get(int(mid))
         if not rows:
             raise KeyError("map %s has no geometry" % mid)
         self.id = int(mid)
         self.name = rows[0]["map_name"].strip()
         self.layer_aware = layer_aware
+        self.open_kinds = frozenset(open_kinds)     # danger-zone kinds left walkable (a protected walk)
         self.w = max(int(r["x2"]) for r in rows)
         self.h = max(int(r["y2"]) for r in rows)
         W, H = self.w + 2, self.h + 2
@@ -920,16 +953,94 @@ class MapModel(object):
         self.comp_sizes = sizes
 
     def _keep_off_hazards(self) -> None:
-        """hazard: walkable cells that hurt (HAZARD_LABELS). They are taken out of walk when the
-        rest of the ground still holds together - the same big parts, each as connected as before
-        - so routes, patrols and fights stay on the safe ground; else they stay walkable."""
-        ids = [i for i, lab in enumerate(self.labels) if lab.strip().lower() in HAZARD_LABELS]
-        self.hazard = (np.isin(self.lab, ids) & self.walk) if ids else np.zeros(self.walk.shape, dtype=bool)
-        if not self.hazard.any():
+        """hazard: walkable cells that hurt. They are taken out of walk when the rest of the
+        ground still holds together - the same big parts, each as connected as before - so routes,
+        patrols and fights stay on the safe ground; else they stay walkable.
+
+        Two sources: the danger zones of dangerzones.ZONES (the swamp, the lava lake and the bonfire
+        that cost 45 % of the maximum HP, each grown by its margin; the kinds in open_kinds are
+        left walkable) and, on every other map, the cells labelled in HAZARD_LABELS.
+        zone/zone_kind: the exact shape of the table's zones, whatever is taken out of walk."""
+        shape = self.walk.shape
+        self.zone = np.zeros(shape, dtype=bool)
+        self.zone_kind = np.zeros(shape, dtype=np.int8)
+        self.zone_cut = False                  # a zone that would cut the map apart was left walkable
+        self.zone_stale = ()  # names of the zones the map table no longer matches
+        self.hazard = np.zeros(shape, dtype=bool)
+        handled: set[str] = set()
+        stale: list[str] = []
+        parts = -1                             # the big parts of walk, counted once (again after each cut)
+        for zone in dangerzones.for_map(self.id):
+            where = self._zone_cells(zone)
+            if not _zone_matches(int(where.sum()), zone.expected_cells):
+                stale.append(zone.name)        # the game moved it: the old behaviour, not a wrong wall
+                applog.write("danger zone %s of map %d: %d cells where %d were measured - ignored"
+                             % (zone.name, self.id, int(where.sum()), zone.expected_cells))
+                continue
+            if zone.label:
+                handled.add(zone.label)
+            self.zone |= where
+            self.zone_kind[where] = _KIND_CODE[zone.kind]
+            if zone.kind in self.open_kinds:
+                continue
+            shut = grown(where, zone.margin) & self.walk
+            safe = self.walk & ~shut
+            if parts < 0:
+                parts = len(_big_parts(self.walk, self.W))
+            if len(_big_parts(safe, self.W)) == parts:
+                self.walk = safe
+                self.hazard |= shut
+            else:
+                self.zone_cut = True
+                self.hazard |= where & self.walk      # as before: set even where it stays walkable, for walk_dist
+        self.zone_stale = tuple(stale)
+        ids = [i for i, lab in enumerate(self.labels) if lab.strip().lower() in HAZARD_LABELS - handled]
+        old = (np.isin(self.lab, ids) & self.walk) if ids else np.zeros(shape, dtype=bool)
+        if not old.any():
             return
-        safe = self.walk & ~self.hazard
+        self.hazard |= old          # (as before: set even where it stays walkable, for walk_dist)
+        safe = self.walk & ~old
         if len(_big_parts(safe, self.W)) == len(_big_parts(self.walk, self.W)):
             self.walk = safe
+
+    def _zone_cells(self, zone: dangerzones.Zone) -> npt.NDArray[np.bool_]:
+        """The walkable cells of a table zone, before anything is taken out of walk."""
+        if zone.label:
+            ids = [i for i, lab in enumerate(self.labels) if lab.strip().lower() == zone.label]
+            where = np.isin(self.lab, ids) if ids else np.zeros(self.walk.shape, dtype=bool)
+        else:
+            where = np.zeros(self.walk.shape, dtype=bool)
+            if zone.rect:
+                x1, y1, x2, y2 = zone.rect
+                where[max(0, y1):y2 + 1, max(0, x1):x2 + 1] = True
+        return where & self.walk
+
+    @property
+    def zone_ok(self) -> bool:
+        """False when the map table no longer matches a zone of the table (a game update moved it)."""
+        return not self.zone_stale
+
+    @property
+    def has_zones(self) -> bool:
+        return bool(self.zone.any())
+
+    def in_zone(self, x: float, y: float) -> str | None:
+        """The kind of danger zone (dangerzones.POISON or FIRE) the point is in, else None. The
+        client rounds a position to the nearest cell (int(v + 0.5)), so that is the cell looked at."""
+        cx, cy = int(x + 0.5), int(y + 0.5)
+        if not (0 <= cy < self.zone.shape[0] and 0 <= cx < self.zone.shape[1]):
+            return None
+        return _KIND_NAME.get(int(self.zone_kind[cy, cx]))
+
+    def opened(self, kinds: Collection[str]) -> "MapModel":
+        """This map with the danger zones of these kinds walkable (for walking out of one,
+        engine/hazards), built once and kept with this model."""
+        key = frozenset(kinds)
+        with _OPEN_LOCK:
+            got = self._open.get(key)
+            if got is None:
+                got = self._open[key] = MapModel(self.id, layer_aware=self.layer_aware, open_kinds=key)
+        return got
 
     def comp_of(self, x: int, y: int) -> int:
         return self.comp[y * self.W + x]

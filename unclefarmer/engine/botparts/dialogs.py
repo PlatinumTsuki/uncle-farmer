@@ -10,10 +10,10 @@ import math
 import time
 from typing import Any
 
-from ... import applog, atlas, jsonio as json, knowledge, settings, travel
+from ... import applog, jsonio as json, knowledge, settings, travel
 from ...atlaslib import MapModel
 from ...i18n import _
-from .. import menus, npccheck, team
+from .. import hazards, menus, npccheck, team
 from .base import (Stopped, is_respawn_menu, note_failure, snap_map, steps)
 from ...link import GameLink
 from .parts import as_bot, Parts
@@ -50,8 +50,11 @@ class DialogsMixin(Parts):
         """A window the bot didn't open - a team or trade invite, a notice - turns the walking keys
         into its cursor keys, so the character stops dead (in testing, "<name> invites you to join
         the team" ended a run as six stucks in a row). Close it with Escape; an invite is
-        declined. Only called where no dialog of ours can be open: walking and fighting."""
-        if not self.p.get("close_popups", True):
+        declined. Only called where no dialog of ours can be open: walking and fighting. With
+        the player's close_popups off they are left to them - but on the way out of a danger zone
+        with no hearthstone to use past them, they are closed all the same."""
+        kept = not self.p.get("close_popups", True)
+        if kept and not hazards.leaving(self):
             return False
         now = self.clock.time()
         if not force and now - self.last_popup_check < 2.0:
@@ -60,6 +63,8 @@ class DialogsMixin(Parts):
         d = self.dialog()
         if not d.get("open"):
             return False
+        if kept and hazards.stone_past_windows(as_bot(self)):
+            return False  # the hearthstone takes us out, and the window stays for the player
         from .. import repair
         if repair.owns_question(as_bot(self), d):
             return False  # look_after will resume the pending repair, not press Escape
@@ -77,8 +82,10 @@ class DialogsMixin(Parts):
                 self.log(_("joined {who}'s team ({team}): {who} is trusted", who=inv[0], team=inv[1]), speak=True)
                 return True
         self.note_dialog(d, "popup closed")
-        self.log(_("closed a window the game opened: {what}", what=(texts[0] if texts else "?")[:90]))
-        self.close_dialogs()
+        self.log(_("closed a window the game opened: {what}", what=(texts[0] if texts else "?")[:90]),
+                 speak=kept)      # (said aloud when the player meant to keep it)
+        if self.close_dialogs() and d.get("open", 1) > 1:
+            repair.forget_question(as_bot(self))     # our toolbox question may have been under it
         return True
 
     def dialog(self) -> dict[str, Any]:
@@ -454,7 +461,7 @@ class DialogsMixin(Parts):
         if not spots:
             return None
         self.log(_("{npc} isn't in sight - looking for it", npc=name))
-        m = atlas.model(mid)
+        m = hazards.ground(self, mid)         # (a danger zone we farm is open: we may stand in it)
         def seen(_me: Any) -> bool:
             return self.find_npc(name, at, within) is not None
         for spot in spots:
@@ -542,7 +549,8 @@ class DialogsMixin(Parts):
 
     def approach(self, name: str, at: tuple[float, float] | None = None, stand: tuple[float, float] | None = None) -> dict[str, Any] | None:
         """Walk up to the NPC on this map, into talking range. The NPC as the game sees it, or None
-        (said aloud) when it can't be found or reached."""
+        (said aloud) when it can't be found or reached - or, silently, when an errand begun inside a
+        danger zone (a chest) has to stop for the walk out (hazards.errand)."""
         within = self.NPC_SPOT if at else None
         npc = self.find_npc(name, at, within)
         if npc is None and at:
@@ -554,12 +562,14 @@ class DialogsMixin(Parts):
             spot = stand or at
             self.walk_to((spot[0], spot[1]), near=in_view)
             npc = self.find_npc(name, at, within)
+        if hazards.errand_over(self):
+            return None
         if npc is None:
             npc = self.look_for_npc(name, at, within)
         if npc is None:
             self.log(_("can't find {npc} here", npc=name), speak=True)
             return None
-        m = atlas.model(self.map_id())
+        m = hazards.ground(self, self.map_id())     # (a danger zone we farm is open: we may stand in it)
         if not stand or math.hypot(stand[0] - npc["x"], stand[1] - npc["y"]) > 3:
             me = self.me()
             stand = m.nearest_walkable(int(round(npc["x"])), int(round(npc["y"])) + 1, 4,
@@ -573,4 +583,4 @@ class DialogsMixin(Parts):
             return in_npc_talking_range(me, npc, m)
         if self.walk_to((stand[0], stand[1]), near=in_range) == "stuck":
             self.stuck_in_a_row = 0   # a near miss by a counter is not a lost bot
-        return npc
+        return None if hazards.errand_over(self) else npc

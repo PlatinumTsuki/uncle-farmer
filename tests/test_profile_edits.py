@@ -133,13 +133,40 @@ def test_an_unreadable_mark_list_is_ignored() -> None:
 
 
 # ---------------------------------------------------------------- importing a character
-def test_only_a_character_file_can_be_imported(tmp_path: Path) -> None:
-    for name, raw in (("settings.json", {"language": "en", "game_speech": "always", "speak": True}),
-                      ("plan.json", {"drop_keep_minutes": 5, "level_keep_xp": 100})):
+def test_a_file_with_no_known_choice_cannot_be_imported(tmp_path: Path) -> None:
+    for name, raw in (("app.json", {"language": "en", "speak": True}), ("empty.json", {}), ("other.json", {"x": 1})):
         path = tmp_path / name
         path.write_text(json.dumps(raw), encoding="utf-8")
-        with pytest.raises(ValueError, match="doesn't contain character settings"):
+        with pytest.raises(ValueError, match="doesn't contain any character settings"):
             settings.read_profile_export(str(path))
+
+
+def test_a_file_with_a_few_choices_imports_and_says_the_rest_goes_back_to_defaults(tmp_path: Path) -> None:
+    path = tmp_path / "friend.json"
+    path.write_text(json.dumps({"hp_potion": "Small", "attack_gap": 0.8}), encoding="utf-8")
+    name, got, left_out = settings.read_profile_import(str(path))
+    assert name == "friend" and got["attack_gap"] == 0.8 and left_out
+    assert got["bag_rules"] == settings.PROFILE_DEFAULTS["bag_rules"]      # what the file left out: the default
+    assert settings.read_profile_export(str(path))[1] == got
+    whole = tmp_path / "whole.json"
+    whole.write_text(json.dumps(dict(settings.PROFILE_DEFAULTS)), encoding="utf-8")
+    assert settings.read_profile_import(str(whole))[2] is False
+    envelope = tmp_path / "e.unclefarmer-profile.json"
+    envelope.write_text(json.dumps({"format": settings.PROFILE_EXPORT_FORMAT, "version": 1, "character": "Src",
+                                    "settings": {}}), encoding="utf-8")
+    assert settings.read_profile_import(str(envelope))[2] is True
+
+
+def test_a_few_choices_replace_the_rest_with_defaults_but_keep_the_destinations_own_facts(tmp_path: Path) -> None:
+    settings.save_profile(BOB, dict(settings.PROFILE_DEFAULTS, attack_gap=0.3, autopilot_schedule="bobs",
+                                    scan={"class": "Priest"}))
+    path = tmp_path / "few.json"
+    path.write_text(json.dumps({"hp_potion": "Small"}), encoding="utf-8")
+    _name, got, _left = settings.read_profile_import(str(path))
+    settings.import_profile(BOB, got)
+    saved = settings.load_profile(BOB)
+    assert saved["attack_gap"] == settings.PROFILE_DEFAULTS["attack_gap"] and saved["hp_potion"] == "Small"
+    assert saved["autopilot_schedule"] == "bobs" and saved["scan"] == {"class": "Priest"}
 
 
 def test_a_profile_file_and_a_trimmed_one_with_an_identity_still_import(tmp_path: Path) -> None:

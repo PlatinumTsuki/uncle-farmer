@@ -95,6 +95,7 @@ class FakeHost:
         self.started: list[tuple[int, str | None]] = []
         self.stopped: list[int] = []
         self.errands: list[tuple[int, str, str]] = []
+        self.home_errands: list[bool] = []             # ... and whether each was a player's `home`
         self.follow_asks: list[tuple[int, str]] = []
         self.unfollow_asks: list[int] = []
         self.calls: list[tuple[object, tuple[object, ...]]] = []
@@ -128,8 +129,9 @@ class FakeHost:
         self.speech_choices.append((pid, want))
 
     def errand_for(self, pid: int, text: str, title: str, tell: Callable[[str], None] | None = None,
-                   follows: str | None = None) -> str | None:
+                   follows: str | None = None, home: bool = False) -> str | None:
         self.errands.append((pid, text, title))
+        self.home_errands.append(home)
         return self.errand_result
 
     def follow_for(self, pid: int, leader: str, tell: Callable[[str], None] | None = None) -> str:
@@ -729,6 +731,21 @@ def test_cmd_home_with_nothing_running_goes_where_the_last_farm_started(monkeypa
     m = make(host)
     assert m.cmd_home(1, "Ann", "") == "Going back to where farming started."
     assert host.errands and host.errands[-1][1] == "go 1503 at 40,60"
+    assert host.home_errands == [True]             # (it waits at the door of a poisoned map)
+
+
+def test_cmd_home_to_a_start_inside_a_danger_zone_goes_to_its_edge() -> None:
+    """A farm begun in the lava (walked out first): a message never sends the character back in."""
+    from unclefarmer import atlas
+    host = FakeHost(errand_result="")
+    host.farm_start_for = lambda pid: (5242, 48, 92)
+    m = make(host)
+    assert m.cmd_home(1, "Ann", "") == "Going back to where farming started, to the edge of lava lake."
+    words = host.errands[-1][1].split()
+    assert words[:3] == ["go", "5242", "at"]
+    x, y = (int(v) for v in words[3].split(","))
+    closed = atlas.model(5242)
+    assert closed.ok(x, y) and closed.in_zone(x, y) is None
 
 
 def test_cmd_home_raises_stopped_when_a_run_is_going(monkeypatch: pytest.MonkeyPatch) -> None:

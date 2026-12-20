@@ -114,3 +114,83 @@ def test_a_busy_spot_does_not_pass_for_our_own_casts_when_our_id_was_not_known_a
     monkeypatch.setattr(g, "sleep", sleep)
     why = gathering.gather_here(as_bot(g), _cfg(), "Fishing", dict(own(), label="north bank"), g.clock.time() + 600)
     assert why == "refused" and getattr(g, "gather_casts", 0) == 0
+
+
+def _spoken(g: Game) -> list[str]:
+    spoken: list[str] = []
+
+    def log(line: str, speak: bool = False) -> None:
+        g.lines.append(line)
+        if speak:
+            spoken.append(line)
+    g.log = log  # type: ignore[method-assign]
+    return spoken
+
+
+def test_a_named_place_the_way_to_fails_once_is_tried_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    from unclefarmer.engine.bot import Stopped
+    _quiet_beasts(monkeypatch)
+    g = Game(map_id=1041)
+    real_travel = g.travel
+    tries: list[int] = []
+
+    def travel(mid: int, cell: tuple[float, float] | None = None) -> None:
+        if cell == (15, 397):
+            tries.append(1)
+            if len(tries) == 1:
+                raise Stopped("no way there")
+        real_travel(mid, cell)
+    monkeypatch.setattr(g, "travel", travel)
+    spoken = _spoken(g)
+    cfg = _cfg(place="south shore", places=[own(x=15, y=397, name="south shore"), own(name="north bank")])
+    notes = gathering.run(as_bot(g), cfg)
+    assert len(tries) == 2 and g.starts >= 1
+    assert "couldn't get to the place you chose - not gathering anywhere else" not in notes
+    assert any("couldn't get to south shore" in line for line in spoken)
+
+
+def test_a_named_place_the_way_to_fails_twice_stops_after_two_tries(monkeypatch: pytest.MonkeyPatch) -> None:
+    from unclefarmer.engine.bot import Stopped
+    _quiet_beasts(monkeypatch)
+    g = Game(map_id=1041)
+    tries: list[int] = []
+
+    def travel(mid: int, cell: tuple[float, float] | None = None) -> None:
+        tries.append(1)
+        raise Stopped("no way there")
+    monkeypatch.setattr(g, "travel", travel)
+    spoken = _spoken(g)
+    cfg = _cfg(place="south shore", places=[own(x=15, y=397, name="south shore"), own(name="north bank")])
+    notes = gathering.run(as_bot(g), cfg)
+    assert len(tries) == 2 and g.starts == 0
+    assert notes == ["couldn't get to the place you chose - not gathering anywhere else"]
+    assert "couldn't get to the place you chose - not gathering anywhere else" in spoken
+
+
+def test_an_unnamed_place_the_way_to_fails_is_left_after_one_try(monkeypatch: pytest.MonkeyPatch) -> None:
+    from unclefarmer.engine.bot import Stopped
+    _quiet_beasts(monkeypatch)
+    g = Game(map_id=1041)
+    real_travel = g.travel
+    tries: list[tuple[float, float] | None] = []
+
+    def travel(mid: int, cell: tuple[float, float] | None = None) -> None:
+        if cell == (15, 397):
+            tries.append(cell)
+            raise Stopped("no way there")
+        real_travel(mid, cell)
+    monkeypatch.setattr(g, "travel", travel)
+    cfg = _cfg(places=[own(x=15, y=397, name="south shore")])
+    gathering.run(as_bot(g), cfg)
+    assert len(tries) == 1 and g.starts == 0
+
+
+def test_a_named_place_missing_from_the_list_is_said_once_when_another_is_used(monkeypatch: pytest.MonkeyPatch) -> None:
+    _quiet_beasts(monkeypatch)
+    g = Game(map_id=1041)
+    spoken = _spoken(g)
+    cfg = _cfg(place="old pier", places=[own(name="north bank")])
+    gathering.run(as_bot(g), cfg)
+    said = [line for line in spoken if "isn't in the list" in line]
+    assert said == ["the place you chose isn't in the list - gathering at north bank instead"]
+    assert g.starts >= 1

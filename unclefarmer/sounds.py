@@ -11,7 +11,7 @@ import math
 import re
 from typing import Any, TypedDict
 
-from . import jsonio
+from . import jsonio, numerals
 from .i18n import _
 from .link import AgentError, JsonLink
 
@@ -19,10 +19,14 @@ from .link import AgentError, JsonLink
 def _number(digits: str) -> int:
     """A run of digits as a number. A longer run than any sound ID is out of range without being
     converted: Python refuses a very long digit string with a message of its own."""
-    digits = digits.lstrip("0")
-    if len(digits) > 5:
+    if len(numerals.significant(digits)) > 5:
         raise ValueError(_("Sound IDs must be between 1 and 99999; ranges must go upwards."))
-    return int(digits or "0")
+    number = numerals.to_int(digits)
+    if number is None:      # two scripts in one number
+        raise ValueError(_("Enter sound IDs, ranges, all, or off."))
+    if number > 99999:
+        raise ValueError(_("Sound IDs must be between 1 and 99999; ranges must go upwards."))
+    return number
 
 
 @dataclass(frozen=True)
@@ -40,7 +44,7 @@ class IdSet:
             raise ValueError(_("Enter sound IDs, ranges, all, or off."))
         spans: list[tuple[int, int]] = []
         for part in re.split(r"[,|;]", text):
-            match = re.fullmatch(r"\s*([0-9]+)\s*(?:-\s*([0-9]+))?\s*", part)
+            match = re.fullmatch(r"\s*(\d+)\s*(?:-\s*(\d+))?\s*", part)
             if match is None:
                 raise ValueError(_("Enter sound IDs, ranges, all, or off."))
             low = _number(match[1])

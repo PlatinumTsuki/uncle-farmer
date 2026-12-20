@@ -49,7 +49,7 @@ def test_add_move_rename_remove_update_draft_only(editor: Any) -> None:
     assert frame.ids[True] == [10]
 
 
-@pytest.mark.parametrize("text", ["", " ", "0", "100000", "-1", "unknown", "1.5", "9", "5", "7", "١٠", "9" * 5000])
+@pytest.mark.parametrize("text", ["", " ", "0", "100000", "-1", "unknown", "1.5", "9", "5", "7", "١0", "9" * 5000])
 def test_add_rejects_invalid_unknown_and_duplicate_ids(editor: Any, text: str) -> None:
     frame, _parent, _closed = editor
     before = [dict(row) for row in frame.rows]
@@ -362,3 +362,10 @@ def test_a_saved_list_that_cannot_be_read_is_told_and_cannot_be_overwritten(monk
         frame.Destroy()
         parent.Destroy()
         app.ProcessPendingEvents()
+
+
+def test_add_reads_an_arabic_indic_sound_id(editor: Any) -> None:
+    frame, _parent, _closed = editor
+    frame.entry.SetValue("\u0661\u0660")
+    frame.add()
+    assert 10 in frame.ids[False]

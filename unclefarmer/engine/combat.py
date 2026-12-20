@@ -1447,8 +1447,9 @@ class SkillBook:
                     continue
                 self.buff_tried[name] = now
                 self.pressed(x, now)
-                # a trap goes down where we stand (the stationary key); the rest at the selected target
-                key: str = (x.get("still") or x["key"]) if self.trap(x) else x["key"]
+                # the stationary key: a trap goes down where we stand, and the rest is within reach
+                # already, so no walk to the target (a follow attack's plain key would walk)
+                key: str = x.get("still") or x["key"]
                 return key, name
         return None
 
@@ -1946,6 +1947,7 @@ class SkillBook:
                           and math.hypot(e["x"] - target["x"], e["y"] - target["y"]) <= PACK_RADIUS)
         up = self.page()
         skills, wanted = self._usable(up, self.low_hp(me), now)
+        skills, wanted = self._away_from_zones(me, target, skills, wanted)
         self._last_big = tgt_big
         skills = [s for s in skills if not self.held_back(s, tgt_big)]
         ignition = next((s for s in skills if s["name"] in self.class_play.releases), None)
@@ -1998,6 +2000,21 @@ class SkillBook:
         press = self._press_pick(choice, skills, up, now, v.in_range, ignition=ignition, target_check=target_check)
         self._note_counted(choice, v, press, now)
         return press
+
+    def _away_from_zones(self, me: dict[str, Any], target: dict[str, Any], skills: list[Skill],
+                         wanted: list[Skill]) -> tuple[list[Skill], list[Skill]]:
+        """Without the jumps that would take us into a danger zone: a charge or leap at a target next
+        to one, the Escape straight back into one."""
+        from . import hazards
+        from .botparts.parts import as_bot
+        if hazards.lands_by_zone(as_bot(self.b), target):
+            skills = [s for s in skills if s.get("role") != "engage"]
+            wanted = [s for s in wanted if s.get("role") != "engage"]
+        if any(map(self.jump_back_skill, (*skills, *wanted))) and hazards.jumps_into_zone(as_bot(self.b), me,
+                                                                                       target, JUMP_BACK):
+            skills = [s for s in skills if not self.jump_back_skill(s)]
+            wanted = [s for s in wanted if not self.jump_back_skill(s)]
+        return skills, wanted
 
     def held_back(self, s: Skill, big: bool) -> bool:
         """An attack its class profile keeps for a long fight (long_fight_only), and this isn't one.

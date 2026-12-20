@@ -916,6 +916,9 @@ msgstr ""
 msgid "1 chest opened"
 msgstr ""
 
+msgid "1 entry"
+msgstr ""
+
 msgid "1 game, bot running"
 msgstr ""
 
@@ -947,10 +950,13 @@ msgstr ""
 msgid "; these keys hold a skill that is also on another key: {keys}"
 msgstr ""
 
-msgid "A bot is running. Stop every running bot, then use Install or Remove."
+msgid "A bot is running. Stop it and quit?"
 msgstr ""
 
-msgid "A bot is running. Stop it and quit?"
+msgid ""
+"A bot, a character chain or a transfer is going (or a run is waiting to carry on). The update has to stop it first.\n"
+"\n"
+"Stop everything and update?"
 msgstr ""
 
 msgid "A character chain is already going."
@@ -1981,6 +1987,10 @@ msgstr ""
 msgid "Couldn't start the game: {err}"
 msgstr ""
 
+msgid ""
+"Couldn't stop the bots, so the update didn't start. Stop them, then update."
+msgstr ""
+
 msgid "Couldn't work out a route: {err}"
 msgstr ""
 
@@ -2046,6 +2056,15 @@ msgid "Damage given: {dmg} ({hits} hits, {misses} misses)"
 msgstr ""
 
 msgid "Damage received: {dmg} ({hits} hits, {misses} misses)"
+msgstr ""
+
+msgid "Danger zones and Polson Wetland"
+msgstr ""
+
+msgid "Danger zones: {entries}, {time} inside"
+msgstr ""
+
+msgid "Danger zones: {entries}, {time} inside, {left}"
 msgstr ""
 
 msgid "Date: write it as year-month-day, for example 2026-11-05"
@@ -2394,6 +2413,10 @@ msgstr ""
 msgid "Falling"
 msgstr ""
 
+msgid ""
+"Farm inside poison, lava and fire &zones when protected (farming uses your fight fusion beast, never a Swift; for Poison Swamp the Poison Immunity talent is enough; Walk to may then go into them too)"
+msgstr ""
+
 msgid "Farming"
 msgstr ""
 
@@ -2662,6 +2685,13 @@ msgstr ""
 msgid "Go anyway"
 msgstr ""
 
+msgid "Go back into a zone when fusion power is back to:"
+msgstr ""
+
+msgid ""
+"Go back value raised to {n}: it must be at least 10 above the leave value"
+msgstr ""
+
 msgid "Go round them in turn until the plan stops"
 msgstr ""
 
@@ -2687,6 +2717,9 @@ msgid "Goes through the spots once, sharing out the day's drop time."
 msgstr ""
 
 msgid "Goes through the spots once."
+msgstr ""
+
+msgid "Going back to where farming started, to the edge of {zone}."
 msgstr ""
 
 msgid "Going back to where farming started."
@@ -2720,6 +2753,9 @@ msgid "HP"
 msgstr ""
 
 msgid "HP and MP are read with the key again: {why}"
+msgstr ""
+
+msgid "HP is low: leaving {zone}"
 msgstr ""
 
 msgid "HP isn't coming back while resting ({pct}%) - fighting on"
@@ -2869,6 +2905,9 @@ msgid "Hunting bount&ies"
 msgstr ""
 
 msgid "Hunting bounties"
+msgstr ""
+
+msgid "I can't come any closer: you are in {zone}."
 msgstr ""
 
 msgid ""
@@ -3024,6 +3063,10 @@ msgid ""
 msgstr ""
 
 msgid "Installed. Start Mist World: it loads the agent as it starts."
+msgstr ""
+
+msgid ""
+"Installed. The open games load the agent only when they start again, and a bot is running, so no game is closed. Stop the bot, then close and start Mist World yourself."
 msgstr ""
 
 msgid ""
@@ -3214,6 +3257,9 @@ msgid "Leading a team"
 msgstr ""
 
 msgid "Leads to: {maps}"
+msgstr ""
+
+msgid "Leave a zone when fusion power drops to (under 10, at your own risk):"
 msgstr ""
 
 msgid "Leave as it is"
@@ -4483,7 +4529,8 @@ msgstr ""
 msgid "Replace the saved plan {name}? Nothing changes until you choose Yes."
 msgstr ""
 
-msgid "Replace this character's lists with theirs"
+msgid ""
+"Replace this character's lists with theirs (an item only here goes back to Keep)"
 msgstr ""
 
 msgid "Reply lines"
@@ -5190,9 +5237,6 @@ msgstr ""
 msgid "Stop every day"
 msgstr ""
 
-msgid "Stop every running bot first, then update."
-msgstr ""
-
 msgid "Stop if broken gear can't be repaired"
 msgstr ""
 
@@ -5571,6 +5615,10 @@ msgstr ""
 msgid "The bot stops buying before it would spend more than {cap}."
 msgstr ""
 
+msgid ""
+"The bots didn't stop within {s} seconds, so the update didn't start. Stop them, then update."
+msgstr ""
+
 msgid "The cave (a character goes into one cave a game day)"
 msgstr ""
 
@@ -5619,6 +5667,9 @@ msgid "The character chain stopped: logging out didn't answer"
 msgstr ""
 
 msgid "The character chain stopped: logging out didn't work ({why})"
+msgstr ""
+
+msgid "The character chain stopped: {why}"
 msgstr ""
 
 msgid "The character is on {here}, not on {map}: go to this spot's map first."
@@ -6002,6 +6053,11 @@ msgstr ""
 msgid "There's no plan to run."
 msgstr ""
 
+msgid ""
+"These keys were empty and are back to their defaults:\n"
+"{items}"
+msgstr ""
+
 msgid "These runs didn't finish:"
 msgstr ""
 
@@ -6035,6 +6091,10 @@ msgid ""
 msgstr ""
 
 msgid "This copy runs from its source code: update it with git pull."
+msgstr ""
+
+msgid ""
+"This file doesn't contain every choice: all the others go back to their default values."
 msgstr ""
 
 msgid "This game"
@@ -6753,6 +6813,9 @@ msgstr ""
 msgid "Zip files"
 msgstr ""
 
+msgid "a big hit no monster cast, close to {zone} - moving away from it"
+msgstr ""
+
 msgid "a chat line"
 msgstr ""
 
@@ -6957,7 +7020,8 @@ msgstr ""
 msgid "at the nearest village (you respawn next to its guards)"
 msgstr ""
 
-msgid "at what price at most? write max=<gold coins a unit>"
+msgid ""
+"at what price at most? write max=<gold coins a unit>, or max=0 for no limit"
 msgstr ""
 
 msgid "at {time}"
@@ -7271,6 +7335,9 @@ msgstr ""
 msgid "chests on {map} stay unopened longer now - looking for them again"
 msgstr ""
 
+msgid "choose a Fierce fusion beast to fight in {zone}"
+msgstr ""
+
 msgid "choose the officers first: Tools, Hunting bounties"
 msgstr ""
 
@@ -7436,6 +7503,15 @@ msgid "couldn't get into the gang's outer hall to reach the Pharmacist"
 msgstr ""
 
 msgid "couldn't get into the secret room"
+msgstr ""
+
+msgid "couldn't get out of {zone}"
+msgstr ""
+
+msgid "couldn't get out of {zone} - please take over"
+msgstr ""
+
+msgid "couldn't get out of {zone}: using the hearthstone"
 msgstr ""
 
 msgid "couldn't get there - going to the nearest map without monsters"
@@ -7679,6 +7755,12 @@ msgstr ""
 msgid "died and came back outside {map}"
 msgstr ""
 
+msgid "died in {map}: coming back in the city, the whole map is poisoned"
+msgstr ""
+
+msgid "died in {zone}: not coming back on the spot"
+msgstr ""
+
 msgid ""
 "died on the way to the talent master - farming with the talents as they are"
 msgstr ""
@@ -7794,6 +7876,12 @@ msgid "farm doesn't know '{opt}'. It takes: {opts}"
 msgstr ""
 
 msgid "farmed {time}"
+msgstr ""
+
+msgid "farming inside zones is off in the character's settings"
+msgstr ""
+
+msgid "farming inside zones is off: leaving {zone}"
 msgstr ""
 
 msgid "farming is over"
@@ -7913,7 +8001,35 @@ msgstr ""
 msgid "fused {k} {src} into {n} {potion}"
 msgstr ""
 
+msgid "fusion beast cooling down: waiting before going into {zone}"
+msgstr ""
+
+msgid "fusion power can't be read"
+msgstr ""
+
+msgid ""
+"fusion power can't be read (the game's agent is too old: update it) - staying out of the zones"
+msgstr ""
+
+msgid "fusion power can't be read - staying out of the zones"
+msgstr ""
+
+msgid "fusion power can't be read - staying out of {zone}"
+msgstr ""
+
+msgid "fusion power can't be read: leaving {zone}"
+msgstr ""
+
 msgid "fusion power {n} - on foot until it is back to {back}"
+msgstr ""
+
+msgid "fusion power {n} isn't over the leave line {line}"
+msgstr ""
+
+msgid "fusion power {n}: leaving {zone}"
+msgstr ""
+
+msgid "fusion power {n}: waiting for {back} before going into {zone}"
 msgstr ""
 
 msgid "game"
@@ -7994,6 +8110,9 @@ msgid "going home with the hearthstone"
 msgstr ""
 
 msgid "going into the dungeons without a pet (Tools, Dungeons)"
+msgstr ""
+
+msgid "going into {zone} on foot: no fusion beast would go on"
 msgstr ""
 
 msgid "going on"
@@ -8126,6 +8245,9 @@ msgstr ""
 msgid "in Uncle Farmer and in the games only"
 msgstr ""
 
+msgid "in a danger zone, out of reach from safe ground"
+msgstr ""
+
 msgid "in a no-go circle of this farming spot"
 msgstr ""
 
@@ -8167,6 +8289,9 @@ msgid ""
 "in {map}: not leaving the dungeon by ourselves (the day's visit would be lost) - farming it until the game moves us out, then on to {dest}"
 msgstr ""
 
+msgid "in {map}: the fusion beast comes off in about {n} minutes"
+msgstr ""
+
 msgid "in {room}; practice time left: {m} minutes"
 msgstr ""
 
@@ -8174,6 +8299,20 @@ msgid "in {where}"
 msgstr ""
 
 msgid "in {who}'s game"
+msgstr ""
+
+msgid "in {zone} - leaving it"
+msgstr ""
+
+msgid ""
+"in {zone} at {x},{y} on {beast}: it comes off in about {n} minutes - leave before then, nothing watches once Walk to has ended"
+msgstr ""
+
+msgid ""
+"in {zone} at {x},{y}, protected by {what}: leave it yourself, nothing watches once Walk to has ended"
+msgstr ""
+
+msgid "in {zone}, protected by {what}"
 msgstr ""
 
 msgid "it didn't start"
@@ -8190,6 +8329,9 @@ msgid "its Autopilot day"
 msgstr ""
 
 msgid "its game is busy with {what}"
+msgstr ""
+
+msgid "its ground poisons everywhere - only with Poison Immunity"
 msgstr ""
 
 msgid "its items aren't the verified ones (the game may have changed it)"
@@ -8262,6 +8404,9 @@ msgstr ""
 msgid "leaving out the {npc} on {map} and planning again"
 msgstr ""
 
+msgid "leaving {map} before getting off the fusion beast"
+msgstr ""
+
 msgid "leaving {map} first, to find the nearest from outside"
 msgstr ""
 
@@ -8275,6 +8420,9 @@ msgid "leaving {skill} out of this trip and planning again"
 msgstr ""
 
 msgid "left alone for now (took no damage, couldn't be reached or selected)"
+msgstr ""
+
+msgid "left once for low fusion power"
 msgstr ""
 
 msgid "left out by the only-fight / never-fight names"
@@ -8297,6 +8445,9 @@ msgid "left {map} (died or moved?) - going back"
 msgstr ""
 
 msgid "left {map} while looking for the {name} circle"
+msgstr ""
+
+msgid "left {n} times for low fusion power"
 msgstr ""
 
 msgid "left {team}, which another player leads"
@@ -8618,6 +8769,9 @@ msgstr ""
 msgid "no free rebirth left today"
 msgstr ""
 
+msgid "no fusion beast is on"
+msgstr ""
+
 msgid "no gang named {gang} in the turret's list - {entry} skipped"
 msgstr ""
 
@@ -8666,6 +8820,9 @@ msgid "no menu entry like \"{want}\""
 msgstr ""
 
 msgid "no menu is open, nothing to choose"
+msgstr ""
+
+msgid "no monster left in {zone}: leaving it"
 msgstr ""
 
 msgid "no more lots on the list"
@@ -8784,9 +8941,6 @@ msgstr ""
 msgid "no {item} in the storehouse"
 msgstr ""
 
-msgid "no {item} left - drinking {other} instead"
-msgstr ""
-
 msgid "no {kind} Enhance Crystal Shards to make crystals from"
 msgstr ""
 
@@ -8855,6 +9009,9 @@ msgid ""
 "not choosing in the menu directly ({why}) - moving to the entry with the keys"
 msgstr ""
 
+msgid "not enough HP to go into {zone} yet"
+msgstr ""
+
 msgid "not enough MP for {skill} ({mp} of {top}) - going another way"
 msgstr ""
 
@@ -8871,6 +9028,9 @@ msgid "not enough arnebia to buy {item}: {price} each, {money} in the bag"
 msgstr ""
 
 msgid "not enough contribution for a Contribution Chest: {have} of {cost}"
+msgstr ""
+
+msgid "not enough fusion power ({n}) to cross {map} - waiting at the entrance"
 msgstr ""
 
 msgid "not enough gold coins for {cost}"
@@ -8915,6 +9075,10 @@ msgid ""
 "not farming {map} meanwhile: nothing fought on the farm yet to judge its monsters by"
 msgstr ""
 
+msgid ""
+"not farming {map}: its ground poisons everywhere and nothing protects us there - activate Poison Immunity, or choose a Fierce beast under Fight as fusion beast"
+msgstr ""
+
 msgid "not farming {map}: the interrupted run had already done it"
 msgstr ""
 
@@ -8922,6 +9086,9 @@ msgid "not farming {map}: {cond} is already true"
 msgstr ""
 
 msgid "not fed: {why}"
+msgstr ""
+
+msgid "not going into {zone}: nothing protects us there"
 msgstr ""
 
 msgid "not in sight"
@@ -9002,9 +9169,6 @@ msgid ""
 "nothing in the bag is on the throw-away list (or only what its rules keep)"
 msgstr ""
 
-msgid "nothing is left on key {key} - drinking {other} instead"
-msgstr ""
-
 msgid "nothing is ticked to buy"
 msgstr ""
 
@@ -9070,6 +9234,9 @@ msgstr ""
 msgid "on foot: the fusion beast list couldn't be read"
 msgstr ""
 
+msgid "on foot: the fusion power is kept for the danger zone"
+msgstr ""
+
 msgid "on foot: the game won't let {beast} on for {secs} s more"
 msgstr ""
 
@@ -9085,6 +9252,9 @@ msgid "on foot: {beast} isn't among our fusion beasts"
 msgstr ""
 
 msgid "on the Forger's screen: {screen}"
+msgstr ""
+
+msgid "on the way into {zone}: the fusion beast comes off in about {n} minutes"
 msgstr ""
 
 msgid "on this map"
@@ -9109,6 +9279,9 @@ msgid "one cave only: a character goes into one cave a day"
 msgstr ""
 
 msgid "only in Uncle Farmer"
+msgstr ""
+
+msgid "only the Walk to window walks into zones"
 msgstr ""
 
 msgid "only {names}"
@@ -9166,6 +9339,9 @@ msgstr ""
 msgid "out of {map}"
 msgstr ""
 
+msgid "out of {zone}"
+msgstr ""
+
 msgid "outside the farming area"
 msgstr ""
 
@@ -9201,6 +9377,12 @@ msgid ""
 msgstr ""
 
 msgid "paused"
+msgstr ""
+
+msgid "paused in {map} with nothing protecting us - get out now"
+msgstr ""
+
+msgid "paused in {map}: the fusion beast comes off in about {n} minutes"
 msgstr ""
 
 msgid "payer"
@@ -9672,6 +9854,9 @@ msgstr ""
 msgid "stopped after {n} pages: there may be more lots on the list"
 msgstr ""
 
+msgid "stopped at the edge of {zone} on {map}: {why}"
+msgstr ""
+
 msgid "stopped before the next level"
 msgstr ""
 
@@ -9679,6 +9864,29 @@ msgid "stopped by you"
 msgstr ""
 
 msgid "stopped by you during the wait: the character stays logged out"
+msgstr ""
+
+msgid "stopped in {map} with nothing protecting us - get out now"
+msgstr ""
+
+msgid "stopped in {map}: leave the poison yourself"
+msgstr ""
+
+msgid ""
+"stopped in {map}: the fusion beast comes off in about {n} minutes - leave the poison yourself"
+msgstr ""
+
+msgid "stopped inside {zone}: leave it yourself"
+msgstr ""
+
+msgid ""
+"stopped inside {zone}: leave it yourself ({beast} comes off in about {n} minutes)"
+msgstr ""
+
+msgid "stopped inside {zone}: leave it yourself ({beast} is still on)"
+msgstr ""
+
+msgid "stopped outside {zone}: Poison Immunity isn't activated"
 msgstr ""
 
 msgid "stopped with {n} Vitality left, as you set"
@@ -10260,6 +10468,9 @@ msgstr ""
 msgid "the drop time is nearly used up ({m} min left) - not starting to farm"
 msgstr ""
 
+msgid "the end place is in {map}: staying out of it"
+msgstr ""
+
 msgid ""
 "the fee or the materials went but no new piece showed - stopping; look in the bag"
 msgstr ""
@@ -10709,6 +10920,9 @@ msgstr ""
 msgid "the next page of {gang}'s highlands didn't show"
 msgstr ""
 
+msgid "the only monsters left are in {zone}"
+msgstr ""
+
 msgid "the open menu is {what}"
 msgstr ""
 
@@ -10739,6 +10953,9 @@ msgstr ""
 msgid "the piece is still in the bag after the Breakdown"
 msgstr ""
 
+msgid "the place you chose isn't in the list - gathering at {place} instead"
+msgstr ""
+
 msgid "the plan export has no plan"
 msgstr ""
 
@@ -10765,6 +10982,9 @@ msgid "the plan's stop time isn't a time (HH:MM)"
 msgstr ""
 
 msgid "the potions asked for are already there"
+msgstr ""
+
+msgid "the protection was lost"
 msgstr ""
 
 msgid "the purchase of {item} didn't show in the bag ({said})"
@@ -10952,6 +11172,9 @@ msgstr ""
 msgid "the talent master's menu has no Reset Talents"
 msgstr ""
 
+msgid "the talents can't be read - staying out of {zone}"
+msgstr ""
+
 msgid "the talents can't be read - they stay as they are"
 msgstr ""
 
@@ -11097,6 +11320,9 @@ msgstr ""
 msgid "the {who} doesn't list {piece} ({quality}) for {cls} at level {level}"
 msgstr ""
 
+msgid "the {zone} data doesn't match {map}: ignoring it"
+msgstr ""
+
 msgid "there are no team applications waiting"
 msgstr ""
 
@@ -11113,8 +11339,7 @@ msgstr ""
 msgid "this JSON file doesn't contain a plan"
 msgstr ""
 
-msgid ""
-"this JSON file doesn't contain character settings: it must be an export from Uncle Farmer or a whole saved profile (its identity, attack keys or PK mode in it), not a few settings alone, which would reset all the others"
+msgid "this JSON file doesn't contain any character settings"
 msgstr ""
 
 msgid "this character can't publish that: it takes a gang elder's rights"
@@ -11366,6 +11591,9 @@ msgstr ""
 msgid "wait_until: timeout= is from 1 to {most} seconds, not {value}"
 msgstr ""
 
+msgid "waiting for a quiet moment"
+msgstr ""
+
 msgid "waiting for the game opened for {name} to start"
 msgstr ""
 
@@ -11377,6 +11605,9 @@ msgstr ""
 
 msgid ""
 "walking into {village} first: the game brings us back at the last town we walked into"
+msgstr ""
+
+msgid "walking into {zone}, protected by {what}"
 msgstr ""
 
 msgid "walking on to {cell}"
@@ -11488,7 +11719,7 @@ msgid "write it as: login  or  login <character>"
 msgstr ""
 
 msgid ""
-"write it as: market scan [sellers] | market search [item=\"<name>\"] [cheapest] [max=<price>] [category=<name>] [pages=<n>] | market search mylist [pages=<n>] | market seller <id>[,<id>] | market buy [check] [item=\"<name>\" count=<n> max=<price> [cap=<gold>]]"
+"write it as: market scan [sellers] | market search [item=\"<name>\"] [cheapest] [max=<price>] [category=<name>] [pages=<n>] | market search mylist [pages=<n>] | market seller <id>[,<id>] | market buy [check] [item=\"<name>\" count=<n> max=<price> [partial] [cap=<gold>]]"
 msgstr ""
 
 msgid ""
@@ -11542,10 +11773,19 @@ msgstr ""
 msgid "you joined the gang today: the game allows no donation until tomorrow"
 msgstr ""
 
+msgid "zones: {entries}, {time} inside"
+msgstr ""
+
+msgid "zones: {entries}, {time} inside, {left}"
+msgstr ""
+
 msgid "{action} can't be used now."
 msgstr ""
 
 msgid "{action} has no key now: {keys} is {other}'s."
+msgstr ""
+
+msgid "{action}: '{value}'"
 msgstr ""
 
 msgid "{action}: '{value}' isn't a key the bot can press."
@@ -11561,7 +11801,29 @@ msgid ""
 "{a}: the gang base's way out is in its outer hall, walled off from here - walk out yourself and start again"
 msgstr ""
 
+msgid "{beast} expires soon"
+msgstr ""
+
+msgid "{beast} expires soon - not used in {zone}"
+msgstr ""
+
+msgid "{beast} expires soon: leaving {zone}"
+msgstr ""
+
+msgid "{beast} is a Swift: its skills would be off - not used in {zone}"
+msgstr ""
+
+msgid "{beast} is off: leaving {zone}"
+msgstr ""
+
+msgid ""
+"{beast} isn't in the bot's list of fusion beasts yet - not used in {zone}"
+msgstr ""
+
 msgid "{beast} taken after {n} refusals"
+msgstr ""
+
+msgid "{beast} wouldn't go on - staying out of {zone}"
 msgstr ""
 
 msgid "{better} is ready again - putting {pet} away for it"
@@ -11613,6 +11875,9 @@ msgid "{cave}: {n} kills in {m} minutes"
 msgstr ""
 
 msgid "{cell} can't be reached on {map}"
+msgstr ""
+
+msgid "{cell} is inside {zone} on {map}, out of reach from outside: {why}"
 msgstr ""
 
 msgid "{channel}: {room}"
@@ -11756,6 +12021,9 @@ msgid ""
 msgstr ""
 
 msgid "{item} is no longer on key {key} - the game put something else there"
+msgstr ""
+
+msgid "{item} is used up - no other potion will be drunk in its place"
 msgstr ""
 
 msgid ""
@@ -12025,6 +12293,9 @@ msgstr ""
 msgid "{name} is in the way - fighting it"
 msgstr ""
 
+msgid "{name} is in {zone}: waiting at its edge"
+msgstr ""
+
 msgid ""
 "{name} is logged in, not {who}: the transfer's {side} is that character's"
 msgstr ""
@@ -12250,6 +12521,9 @@ msgstr ""
 msgid "{n} deaths"
 msgstr ""
 
+msgid "{n} entries"
+msgstr ""
+
 msgid "{n} experience"
 msgstr ""
 
@@ -12436,6 +12710,10 @@ msgid "{potion} (you have {n}):"
 msgstr ""
 
 msgid "{potion}:"
+msgstr ""
+
+msgid ""
+"{potion}: its price page couldn't be read, so only what the bag holds is used and nothing is bought"
 msgstr ""
 
 msgid "{price} a unit is over the most you set ({most})"
@@ -12629,7 +12907,13 @@ msgstr ""
 msgid "{what} are worn"
 msgstr ""
 
+msgid "{what} can't be confirmed: leaving {zone}"
+msgstr ""
+
 msgid "{what} can't be negative, not {value}"
+msgstr ""
+
+msgid "{what} can't be read and no fusion beast is on"
 msgstr ""
 
 msgid ""
@@ -12646,6 +12930,12 @@ msgid "{what} for {who} is waiting: {why}"
 msgstr ""
 
 msgid "{what} for {who}: {outcome} ({why})"
+msgstr ""
+
+msgid "{what} isn't activated and no fusion beast is on"
+msgstr ""
+
+msgid "{what} isn't activated: staying out of {zone}"
 msgstr ""
 
 msgid "{what} must be a number, not {value}"
@@ -12702,4 +12992,10 @@ msgid "{why}, but {n} came into the bag: bought for {cost} gold coins"
 msgstr ""
 
 msgid "{w} by {h} tiles, {n} exits."
+msgstr ""
+
+msgid "{zone} on {map} couldn't be walled off: the bot can walk into it"
+msgstr ""
+
+msgid "{zone} on {map} is dangerous: the bot stays out of it"
 msgstr ""

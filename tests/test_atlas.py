@@ -500,7 +500,7 @@ def test_the_model_cache_drops_the_map_unused_the_longest(monkeypatch: pytest.Mo
 
 def test_a_text_that_is_not_plain_digits_is_no_map_number() -> None:
     assert atlas.resolve("\u00b2") is None            # superscript two: isdigit() says yes, int() refuses
-    assert atlas.resolve("\u0663") is None            # an Arabic-Indic three
+    assert atlas.resolve("1\u0663") is None          # digits of two scripts in one number
     assert atlaslib.resolve("\u00b2") == []
     assert atlas.resolve(" 5121 ") == 5121
 

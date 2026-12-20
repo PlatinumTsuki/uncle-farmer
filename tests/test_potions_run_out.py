@@ -66,18 +66,19 @@ def watch_twice(bot: Bot, game: simgame.SimGame) -> None:
 
 
 # ---- the chosen potion runs out
-def test_chosen_chosen_red_runs_out_another_red_on_a_hotkey_is_drunk(sim_env: SimEnv) -> None:
+def test_chosen_chosen_red_runs_out_no_other_red_on_a_hotkey_is_drunk(sim_env: SimEnv) -> None:
     game = sim_env(monsters=0)
     w = game.world
     w.hotkeys.update({"4": MEDIUM})
     w.bag = {MEDIUM: 100, BLUE: 100}                     # the Large Red is used up, its hotkey stays
-    bot, _lines = real_bot(game, hp_potion=LARGE)
+    bot, lines = real_bot(game, hp_potion=LARGE)
     hurt(game)
     bot.look_after()
-    assert w.bag[MEDIUM] == 99, "HP at 30% with 100 red potions in the bag: none drunk"
+    assert w.bag[MEDIUM] == 100, "another potion was drunk in the chosen one's place"
+    assert said(lines, "Large Red Potion is used up") == 1
 
 
-def test_chosen_chosen_red_runs_out_another_red_in_the_bag_only_is_drunk(sim_env: SimEnv) -> None:
+def test_chosen_chosen_red_runs_out_no_other_red_in_the_bag_is_drunk(sim_env: SimEnv) -> None:
     game = sim_env(monsters=0)
     w = game.world
     w.bag = {MEDIUM: 100, BLUE: 100}
@@ -85,21 +86,22 @@ def test_chosen_chosen_red_runs_out_another_red_in_the_bag_only_is_drunk(sim_env
     bot.agent_act = True                                 # agent 40: `use <uid>`
     hurt(game)
     bot.look_after()
-    assert w.bag[MEDIUM] == 99
+    assert w.bag[MEDIUM] == 100
 
 
-def test_chosen_chosen_blue_runs_out_another_blue_is_drunk(sim_env: SimEnv) -> None:
+def test_chosen_chosen_blue_runs_out_no_other_blue_is_drunk(sim_env: SimEnv) -> None:
     game = sim_env(monsters=0)
     w = game.world
     w.hotkeys.update({"4": "Medium Blue Potion"})
     w.bag = {LARGE: 100, "Medium Blue Potion": 100}
-    bot, _lines = real_bot(game, mp_potion=BLUE)
+    bot, lines = real_bot(game, mp_potion=BLUE)
     game.clock.advance(100)
     bot._mp_potion({"sheet": {"mp": 4000, "maxmp": 40000, "age": 0}}, game.clock.time())  # pyright: ignore[reportPrivateUsage]
-    assert w.bag["Medium Blue Potion"] == 99
+    assert w.bag["Medium Blue Potion"] == 100
+    assert said(lines, "Large Blue Potion is used up") == 1
 
 
-def test_chosen_chosen_pet_red_runs_out_the_pet_still_gets_one(sim_env: SimEnv) -> None:
+def test_chosen_chosen_pet_red_runs_out_the_pet_gets_no_other(sim_env: SimEnv) -> None:
     game = sim_env(monsters=0)
     w = game.world
     w.with_pet()
@@ -107,15 +109,15 @@ def test_chosen_chosen_pet_red_runs_out_the_pet_still_gets_one(sim_env: SimEnv) 
     w.hotkeys["4"] = PET_MEDIUM
     w.bag = {PET_MEDIUM: 50, LARGE: 100, BLUE: 100}
     w.use = lambda item: bool(w.bag.__setitem__(item, w.bag[item] - 1) or True) if w.bag.get(item) else False  # type: ignore[method-assign]
-    bot, lines = real_bot(game, pet_hp_potion=PET_LARGE)
+    bot, _lines = real_bot(game, pet_hp_potion=PET_LARGE)
     game.clock.advance(100)
-    assert pets._drink(bot, "pet_hp", 30.0, 120000, "HP"), lines  # pyright: ignore[reportPrivateUsage]
-    assert w.bag[PET_MEDIUM] == 49
+    assert not pets._drink(bot, "pet_hp", 30.0, 120000, "HP")  # pyright: ignore[reportPrivateUsage]
+    assert w.bag[PET_MEDIUM] == 50
 
 
 def test_chosen_used_up_since_the_last_reading_is_noticed_in_seconds(sim_env: SimEnv) -> None:
-    """The bag is read once a minute: a chosen potion that runs out right after a reading must not
-    leave a minute with nothing drunk."""
+    """The bag is read once a minute: a chosen potion that runs out right after a reading is
+    drunk until it is gone, then nothing else is drunk in its place."""
     game = sim_env(monsters=0)
     w = game.world
     w.hotkeys.update({"4": MEDIUM})
@@ -125,10 +127,10 @@ def test_chosen_used_up_since_the_last_reading_is_noticed_in_seconds(sim_env: Si
         hurt(game)
         bot.look_after()
         game.clock.advance(10)
-    assert w.bag[MEDIUM] <= 99
+    assert w.bag[LARGE] == 0 and w.bag[MEDIUM] == 100
 
 
-def test_chosen_end_to_end_a_farm_drinks_on_after_the_chosen_potion(sim_env: SimEnv) -> None:
+def test_chosen_end_to_end_a_farm_drinks_nothing_else_after_the_chosen_potion(sim_env: SimEnv) -> None:
     settings.save_profile(simgame.NAME, dict(settings.PROFILE_DEFAULTS, hp_potion=LARGE))
     game = sim_env()
     w = game.world
@@ -140,7 +142,7 @@ def test_chosen_end_to_end_a_farm_drinks_on_after_the_chosen_potion(sim_env: Sim
         s.mark(half / 2.0, lambda: hurt(game))
     s.go()
     assert w.bag[LARGE] == 0
-    assert w.bag[MEDIUM] < 300, (s.reason, list(s.lines)[-15:])
+    assert w.bag[MEDIUM] == 300, (s.reason, list(s.lines)[-15:])
 
 
 def test_chosen_dungeon_supplies_still_name_the_chosen_potion(sim_env: SimEnv) -> None:
@@ -153,14 +155,17 @@ def test_chosen_dungeon_supplies_still_name_the_chosen_potion(sim_env: SimEnv) -
 
 
 def test_chosen_old_profile_with_a_typed_key_whose_potion_ran_out(sim_env: SimEnv) -> None:
+    """A typed key is pressed as typed (the old way): nothing else is drunk in its place."""
     game = sim_env(monsters=0)
     w = game.world
     w.hotkeys.update({"4": MEDIUM})
     w.bag = {MEDIUM: 100, BLUE: 100}                     # hotkey 1 still points at the used-up Large Red
-    bot, _lines = real_bot(game, hp_key="1")
+    bot, lines = real_bot(game, hp_key="1")
+    assert bot.potion("hp") == ("1", None)
     hurt(game)
     bot.look_after()
-    assert w.bag[MEDIUM] == 99
+    assert w.bag[MEDIUM] == 100
+    assert said(lines, "used up") == 0
 
 
 def test_a_potion_of_ours_is_never_taken_for_the_pet_s(sim_env: SimEnv) -> None:
@@ -280,16 +285,48 @@ def test_what_if_the_chosen_potion_comes_back_and_runs_out_again(sim_env: SimEnv
     w.bag = {MEDIUM: 100, BLUE: 100}
     bot, lines = real_bot(game, hp_potion=LARGE)
     hurt_look(bot, game)
-    assert said(lines, "drinking Medium Red Potion instead") == 1          # said once, not at each drink
+    assert said(lines, "Large Red Potion is used up") == 1                 # said once, not at each look
+    assert w.bag[MEDIUM] == 100
     w.bag[LARGE] = 50
     game.clock.advance(100)
-    before = w.bag[MEDIUM]
     hurt_look(bot, game, 2)
-    assert w.bag[LARGE] == 48 and w.bag[MEDIUM] == before                  # the chosen one again
+    assert w.bag[LARGE] == 48 and w.bag[MEDIUM] == 100                     # the chosen one again
     w.bag[LARGE] = 0
     game.clock.advance(100)
     hurt_look(bot, game, 2)
-    assert said(lines, "drinking Medium Red Potion instead") == 2
+    assert said(lines, "Large Red Potion is used up") == 2                 # said again after it came back
+
+
+def named_red_gone(sim_env: SimEnv, rules: list[dict[str, Any]]) -> tuple[Bot, simgame.SimGame]:
+    """A farm whose player named the Large Red Potion: it ran out, but the bag still holds Medium ones."""
+    game = sim_env(monsters=0)
+    w = game.world
+    w.bag = {LARGE: 5, MEDIUM: 9, BLUE: 100, "Arnebia": 5000}
+    bot, _lines = real_bot(game, restock=rules, hp_potion=LARGE)
+    farming(bot)
+    watch_twice(bot, game)
+    w.bag[LARGE] = 0
+    bot.potion_slots = None
+    return bot, game
+
+
+def test_what_if_the_named_potion_is_gone_but_others_of_the_kind_remain_it_stops(sim_env: SimEnv) -> None:
+    bot, game = named_red_gone(sim_env, [])
+    assert stops(bot, game)
+
+
+def test_what_if_the_named_potion_is_gone_a_restock_that_can_bring_it_does_not_stop(sim_env: SimEnv) -> None:
+    bot, game = named_red_gone(sim_env, BUY)
+    assert not stops(bot, game)
+
+
+def test_what_if_the_named_potion_is_in_the_bag_in_another_case_it_is_counted(sim_env: SimEnv) -> None:
+    game = sim_env(monsters=0)
+    game.world.bag = {LARGE: 4, MEDIUM: 9, BLUE: 100}
+    bot, _lines = real_bot(game, hp_potion=LARGE.upper())
+    farming(bot)
+    watch_twice(bot, game)
+    assert bot.potion_stock("hp") == 4
 
 
 def test_what_if_no_red_potion_at_all_is_left(sim_env: SimEnv) -> None:
@@ -303,9 +340,8 @@ def test_what_if_only_the_pet_has_red_potions_left(sim_env: SimEnv) -> None:
     game = sim_env(monsters=0)
     game.world.bag = {PET_LARGE: 100, BLUE: 100}
     game.world.hotkeys["4"] = PET_LARGE
-    bot, lines = real_bot(game, hp_potion=LARGE)
+    bot, _lines = real_bot(game, hp_potion=LARGE)
     assert bot.potion("hp") == (None, None)
-    assert said(lines, "instead") == 0
 
 
 def test_what_if_the_bag_can_t_be_read(sim_env: SimEnv) -> None:
@@ -313,7 +349,7 @@ def test_what_if_the_bag_can_t_be_read(sim_env: SimEnv) -> None:
     bot, lines = real_bot(game, hp_potion=LARGE)
     game.world.bag_full_rows = lambda: {"error": "nolist"}  # type: ignore[assignment,return-value]
     assert bot.potion("hp") == (None, None)
-    assert said(lines, "instead") == 0
+    assert said(lines, "used up") == 0                   # an unreadable bag is not "used up"
 
 
 def test_what_if_the_name_is_written_in_another_case_and_in_two_rows(sim_env: SimEnv) -> None:
@@ -324,11 +360,10 @@ def test_what_if_the_name_is_written_in_another_case_and_in_two_rows(sim_env: Si
     w.bag_full_rows = lambda: rows() + [dict(rows()[0], uid=1, count=4)]  # type: ignore[method-assign]
     bot, lines = real_bot(game, hp_potion="large red potion")
     assert bot.potion("hp") == ("1", "large red potion")
-    assert said(lines, "instead") == 0 and bot.potion_stock("hp") == 7
+    assert said(lines, "used up") == 0 and bot.potion_stock("hp") == 7
 
 
-def test_what_if_the_stand_in_is_in_the_bag_only_during_a_fight(sim_env: SimEnv) -> None:
-    """Without `use` in the agent the bag waits for the fight to end, as for the chosen potion."""
+def test_what_if_a_stand_in_would_sit_in_the_bag_during_a_fight(sim_env: SimEnv) -> None:
     game = sim_env(monsters=0)
     w = game.world
     w.bag = {MEDIUM: 100, BLUE: 100}
@@ -340,12 +375,12 @@ def test_what_if_the_stand_in_is_in_the_bag_only_during_a_fight(sim_env: SimEnv)
 
 
 def test_what_if_the_keys_are_refilled_after_the_chosen_potion(sim_env: SimEnv) -> None:
-    """keyslots.wanted_items: the stand-in that is on no hotkey is the one to put on an empty one."""
+    """keyslots.wanted_items: no stand-in is put on a hotkey for the chosen potion that ran out."""
     from unclefarmer.engine import keyslots
     game = sim_env(monsters=0)
     game.world.bag = {MEDIUM: 100, BLUE: 100}
     bot, _lines = real_bot(game, hp_potion=LARGE)
-    assert MEDIUM in keyslots.wanted_items(bot)
+    assert MEDIUM not in keyslots.wanted_items(bot)
 
 
 @pytest.mark.parametrize(("row", "stop"), [
@@ -413,7 +448,7 @@ def test_what_if_a_teleport_needs_mp_and_the_chosen_blue_is_gone(sim_env: SimEnv
     w.sheet = {"mp": 4000, "maxmp": 40000}
     w.sheet_seen = game.clock.time()
     bot.mp_up_to(0.3)
-    assert w.bag["Medium Blue Potion"] < 100
+    assert w.bag["Medium Blue Potion"] == 100
 
 
 @pytest.mark.parametrize(("want", "name", "yes"), [

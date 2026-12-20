@@ -5,14 +5,15 @@ pause starts the minutes again; never in a dungeon nor on the walking assistant;
 from __future__ import annotations
 
 import contextlib
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Any
 
 import pytest
-from conftest import as_bot, Clock, ME
+from conftest import as_bot, Clock, ME, raising_with
 
-from unclefarmer.engine import watchdog
-from unclefarmer.engine.botparts.base import Stopped
+from unclefarmer.engine import watchdog, zonefarm
+from unclefarmer.engine.botparts.base import Respawned, Stopped
+from unclefarmer.link import AgentError
 
 
 class Farmer:
@@ -129,3 +130,114 @@ def test_a_farm_of_only_some_names_never_stops_for_it() -> None:
         watchdog.check(as_bot(b), 5361, None, hunting=True)
     assert len(b.walked) == 5 and b.finished == 0
     assert b.lines[-1] == "no kill for 50 minutes - trying another part of the map"
+
+
+# ------------------------------------------------------------------ a map with a danger zone
+
+SWAMP = 5281
+
+
+class InSwamp(Farmer):
+    """On Margit Rainforest: the snapshot says which map, and lines are kept with whether spoken."""
+
+    def __init__(self, map_id: int = SWAMP) -> None:
+        super().__init__()
+        self.map = map_id
+        self.spoken: list[str] = []
+        self.snaps = 0
+
+    def log(self, line: str, speak: bool = False) -> None:
+        super().log(line, speak)
+        if speak:
+            self.spoken.append(line)
+
+    def snap(self) -> dict[str, Any]:
+        self.snaps += 1
+        return dict(super().snap(), map={"id": self.map})
+
+
+ZONE = "the only monsters left are in Poison Swamp"
+RETRY = "no kill for {} minutes - trying another part of the map"
+
+
+def _only_inside(monkeypatch: pytest.MonkeyPatch, answer: Callable[[Any, dict[str, Any]], str | None]) -> None:
+    monkeypatch.setattr(zonefarm, "only_inside", answer)
+
+
+def test_the_zone_is_named_with_every_retry_and_the_stop(monkeypatch: pytest.MonkeyPatch) -> None:
+    _only_inside(monkeypatch, lambda _b, _s: "Poison Swamp")
+    b = InSwamp()
+    watchdog.start(as_bot(b), SWAMP)
+    run(b, 20 * 60, map_id=SWAMP)
+    with pytest.raises(Stopped):
+        run(b, 10 * 60, map_id=SWAMP)
+    assert b.spoken == [RETRY.format(10), ZONE, RETRY.format(20), ZONE,
+                        "no kill for 30 minutes - stopping the run", ZONE]
+    assert b.finished == 1 and len(b.walked) == 2       # the retries walk on as before
+
+
+def test_a_farm_of_only_some_names_hears_it_each_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    _only_inside(monkeypatch, lambda _b, _s: "Poison Swamp")
+    b = InSwamp()
+    watchdog.start(as_bot(b), SWAMP)
+    for _i in range(3 * 20):
+        b.clock.advance(30)
+        watchdog.check(as_bot(b), SWAMP, None, hunting=True)
+    assert b.spoken.count(ZONE) == 3 and b.finished == 0
+
+
+def test_nothing_more_said_with_monsters_outside_the_zone(monkeypatch: pytest.MonkeyPatch) -> None:
+    _only_inside(monkeypatch, lambda _b, _s: None)
+    b = InSwamp()
+    watchdog.start(as_bot(b), SWAMP)
+    run(b, 10 * 60, map_id=SWAMP)
+    assert b.spoken == [RETRY.format(10)]
+
+
+def test_a_map_without_zones_is_not_looked_at(monkeypatch: pytest.MonkeyPatch) -> None:
+    def no(_b: Any, _s: dict[str, Any]) -> str | None:
+        raise AssertionError("asked")
+    _only_inside(monkeypatch, no)
+    b = InSwamp(5361)
+    watchdog.start(as_bot(b), 5361)
+    run(b, 20 * 60)
+    with pytest.raises(Stopped):
+        run(b, 10 * 60)
+    assert b.spoken == [RETRY.format(10), RETRY.format(20), "no kill for 30 minutes - stopping the run"]
+    assert b.snaps == 2                             # the two looks for another part of the map, as ever
+
+
+def test_taken_to_another_map_nothing_is_asked(monkeypatch: pytest.MonkeyPatch) -> None:
+    def no(_b: Any, _s: dict[str, Any]) -> str | None:
+        raise AssertionError("asked")
+    _only_inside(monkeypatch, no)
+    b = InSwamp(1041)                               # the farm's map is 5281
+    watchdog.start(as_bot(b), SWAMP)
+    run(b, 10 * 60, map_id=SWAMP)
+    assert b.spoken == [RETRY.format(10)] and len(b.walked) == 1
+
+
+def test_a_reading_that_fails_leaves_the_warning_and_its_walk(monkeypatch: pytest.MonkeyPatch) -> None:
+    def broken(_b: Any, _s: dict[str, Any]) -> str | None:
+        raise KeyError("entities")
+    _only_inside(monkeypatch, broken)
+    monkeypatch.delenv("UNCLEFARMER_TESTING")      # as the player runs it: said once, carried on
+    b = InSwamp()
+    watchdog.start(as_bot(b), SWAMP)
+    run(b, 20 * 60, map_id=SWAMP)
+    with pytest.raises(Stopped):
+        run(b, 10 * 60, map_id=SWAMP)
+    assert len(b.walked) == 2 and b.finished == 1
+    failed = [line for line in b.lines if line.startswith("looking at the monsters in a danger zone failed")]
+    assert len(failed) == 1 and failed[0] not in b.spoken
+
+
+@pytest.mark.parametrize("lost", [AgentError("the game is gone"), Respawned()])
+def test_a_lost_game_or_a_death_while_looking_is_not_swallowed(monkeypatch: pytest.MonkeyPatch,
+                                                               lost: Exception) -> None:
+    _only_inside(monkeypatch, raising_with(lost))
+    b = InSwamp()
+    watchdog.start(as_bot(b), SWAMP)
+    with pytest.raises(type(lost)):
+        run(b, 10 * 60, map_id=SWAMP)
+    assert b.walked == []

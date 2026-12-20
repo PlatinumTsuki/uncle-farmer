@@ -227,6 +227,20 @@ class CraftGearDialog(ToolDialog):
                     out.append(m)
         return out
 
+    def materials_to_buy(self) -> list[str]:
+        """The materials the list still lacks in the bag (from the last scan; a line of "as many as it can" always
+        lacks): only those can be bought, so only those need a most price."""
+        need: dict[str, int | None] = {}
+        for line in self.lines:
+            r = cg.find(self.book, line)
+            if r is None:
+                continue
+            n = cg.count_of(line)
+            for m, k in r.needs.items():
+                have = need.get(m, 0)
+                need[m] = None if (have is None or n == 0) else have + k * n
+        return [m for m, k in need.items() if k is None or k > self.bag_count(m)]
+
     def fill_materials(self) -> None:
         was = self.chosen_material()
         self.keep_typed_for(was)            # the list is rebuilt: a price typed and not set stays with its material
@@ -295,7 +309,7 @@ class CraftGearDialog(ToolDialog):
                           wx.OK | wx.ICON_INFORMATION, self)
             return
         priced = {cg.squeeze(m).lower() for m, n in now["prices"].items() if n}      # as the run matches them
-        unpriced = [m for m in self.materials() if cg.squeeze(m).lower() not in priced]
+        unpriced = [m for m in self.materials_to_buy() if cg.squeeze(m).lower() not in priced]
         if code == START and now["buy"] and unpriced \
                 and wx.MessageBox(_("No most price is set for {items}, so the market's cheapest lots of these are "
                                     "bought at any price. Go on?", items=", ".join(unpriced)), _("Craft equipment"),

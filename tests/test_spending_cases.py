@@ -71,7 +71,7 @@ def test_with_no_load_on_the_sheet_the_arnebia_cap_holds(monkeypatch: pytest.Mon
 
 # ---------------------------------------------------------------- the script's market buy
 @pytest.mark.parametrize("line", [
-    'market buy item="Lesser Blood" count=5 max=0', 'market buy item="Lesser Blood" count=0 max=5',
+    'market buy item="Lesser Blood" count=0 max=5',
     'market buy item="" count=5 max=5', 'market buy item="|" count=5 max=5', "market buy max=10",
     "market buy count=5 max=10", "market buy cap=100", "market buy category=materials", "market buy cheapest"])
 def test_incomplete_buys_are_refused_when_read(line: str) -> None:
@@ -182,3 +182,34 @@ def test_check_only_reports_the_piece_in_the_bag(monkeypatch: pytest.MonkeyPatch
     walk_to(monkeypatch, w, b)
     crafting.enhance(b, {"items": ["Sniper Belt"], "where": "city", "up_to": 12, "make_crystals": False}, True)
     assert any("Sniper Belt: +2 to +3" in s for s in lines) and w.forged == []
+
+
+# ---------------------------------------------------------------- no price limit, partial names (written out)
+def test_a_written_max_of_zero_is_a_choice_of_no_limit(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
+    main, _subs, _stop = script.parse('market buy item="Small Red Potion" count=5 max=0')
+    assert main[0].opts["max_price"] == 0
+    w = script_buy(monkeypatch, tmp_path, 'market buy item="Small Red Potion" count=5 max=0')
+    assert sum(n for _i, n in w.market.bought) == 5               # 12000 a unit: no limit, so it is bought
+
+
+def test_no_max_at_all_is_still_refused_when_read_and_when_run(monkeypatch: pytest.MonkeyPatch,
+                                                              tmp_path: Any) -> None:
+    with pytest.raises(script.ScriptError, match="max=0 for no limit"):
+        script.parse('market buy item="Small Red Potion" count=5')
+    w = World({"Arnebia": 0}, {101: []})
+    monkeypatch.setattr(market, "folder", lambda: str(tmp_path))
+    b, _lines = real_bot(w)
+    with pytest.raises(Stopped):
+        market.run(b, "buy", {"names": ["Small Red Potion"], "count": 5})
+
+
+def test_the_word_partial_buys_lots_that_only_hold_the_words(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
+    w = script_buy(monkeypatch, tmp_path, 'market buy item="Potion" count=5 max=20000 partial')
+    assert sum(n for _i, n in w.market.bought) == 5               # the same line without it buys nothing
+
+
+def test_partial_is_only_for_buying_with_an_item() -> None:
+    for line in ('market buy partial', 'market buy check partial', 'market search item="A" partial'):
+        with pytest.raises(script.ScriptError):
+            script.parse(line)
+    assert script.parse('market buy item="A" count=1 max=0 partial check')[0][0].opts["partial"] is True

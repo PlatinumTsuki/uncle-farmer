@@ -32,7 +32,7 @@ from typing import TYPE_CHECKING, Any, Protocol, TypeVar, TypeVarTuple
 
 from . import applog, jsonio, nearby, paths, settings, stats, trust
 from .clock import CLOCK, Clock
-from .engine import follow, logout, team
+from .engine import follow, hazards, logout, poisonmap, team, zonewalk
 from .engine.bot import Bot, Stopped
 from .engine.botparts.parts import Where
 from .errors import carry_on
@@ -236,7 +236,7 @@ class Host(Protocol):
     def log(self, line: str, speak: bool = False, who: str | None = None, private: bool = False) -> None: ...
     def character(self, pid: int) -> str | None: ...
     def errand_for(self, pid: int, text: str, title: str, tell: Callable[[str], None] | None = None,
-                   follows: str | None = None) -> str | None: ...
+                   follows: str | None = None, home: bool = False) -> str | None: ...
     def follow_for(self, pid: int, leader: str, tell: Callable[[str], None] | None = None) -> str | None: ...
     def unfollow(self, pid: int) -> str | None: ...
 
@@ -606,7 +606,15 @@ class Messenger(threading.Thread):
         if not run or not run.bot:
             return _("The bot isn't running.")
         run.bot.paused.set()
-        return _("Paused. Send resume to go on.")
+        return _("Paused. Send resume to go on.") + self._fusion_note()
+
+    def _fusion_note(self) -> str:
+        """On a map poisoned all over, or farming a danger zone on it: how long the fusion beast lasts,
+        after a pause, stop or come."""
+        run = self.host.run_for(self.pid)
+        bot = getattr(run, "bot", None) if run else None
+        note = poisonmap.pm_note(bot) or hazards.pm_note(bot)
+        return " " + note[:1].upper() + note[1:] if note else ""   # (after a full stop)
 
     def cmd_resume(self, to: int, name: str, rest: str) -> str | None:
         run = self.host.run_for(self.pid)
@@ -637,8 +645,9 @@ class Messenger(threading.Thread):
                 self.host.call(self.host.stop_bot, self.pid)     # between its two halves: the transfer itself
                 return _("Stopping the arnebia transfer.")
             return _("The bot isn't running.")
+        note = self._fusion_note()
         self.host.call(self.host.stop_bot, self.pid)
-        return _("Stopping.")
+        return _("Stopping.") + note
 
     def cmd_start(self, to: int, name: str, rest: str) -> str | None:
         if self.host.run_for(self.pid):
@@ -697,10 +706,18 @@ class Messenger(threading.Thread):
         if place:
             def tell(text: str):
                 self.send(to, name, text, first=True)
-            text = "go %d at %d,%d" % (place[0], place[1], place[2])
+            spot: tuple[float, float] = (place[1], place[2])
+            zone = zonewalk.zone_at(place[0], spot)        # (the farm began inside a danger zone)
+            if zone is not None:                           # a message never walks in: nothing would watch
+                spot = zonewalk.beside(place[0], spot) or spot
+            text = "go %d at %d,%d" % (place[0], spot[0], spot[1])
             busy = self.host.call(self.host.errand_for, self.pid, text, _("going back to where farming started"),
-                                  tell)
-            return busy or _("Going back to where farming started.")
+                                  tell, None, True)        # (home: never into Polson without the talent)
+            if busy:
+                return busy
+            if zone is not None:
+                return _("Going back to where farming started, to the edge of {zone}.", zone=zone.name)
+            return _("Going back to where farming started.")
 
         def job(b: Bot):
             ok = b.go_home(tries=2)
@@ -737,7 +754,8 @@ class Messenger(threading.Thread):
             # the following they had asked for)
             return self.chore(closer, _("Coming."), to, name)
         if run:
-            return self.chore(job, _("Coming."), to, name)    # the running bot goes, then stops there
+            answer = _("Coming.") + self._fusion_note()
+            return self.chore(job, answer, to, name)    # the running bot goes, then stops there
         # idle: a run of its own, so it can be stopped like any other and this thread stays free
         text = 'come "%s"' % name + (" %d" % mid if mid else "") + (" at %d,%d" % cell if cell and mid else "")
         busy = self.host.call(self.host.errand_for, self.pid, text, _("going to {name}", name=name), tell)

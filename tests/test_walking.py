@@ -20,11 +20,12 @@ import pytest
 
 from unclefarmer.clock import CLOCK, Waitable
 from unclefarmer import atlas
+from unclefarmer.engine import hazards
 from unclefarmer.engine.botparts.base import NPC_HP, GameLost, Respawned, Stopped
 from unclefarmer.engine.botparts.parts import Rect
 from unclefarmer.engine.botparts.walking import WalkingMixin
 from collections.abc import Callable, Iterable, Sequence
-from typing import Any
+from typing import Any, cast
 from conftest import as_kind, stand_in
 from unclefarmer.atlaslib import Cell, MapModel
 
@@ -1021,6 +1022,31 @@ def test_clear_way_does_nothing_when_the_path_is_clear() -> None:
     b = ClearBot(Map(), [{"id": -1, "name": "Ghoul", "x": 20.0, "y": 20.0, "alive": True}])
     b.clear_way((10.0, 0.0))
     assert b.fight_count == 0
+
+
+class ProtectedOutBot(ClearBot):
+    """Walking out of the lava on a fusion beast, which the first fight loses."""
+
+    def __init__(self, m: Map, targets: list[dict[str, Any]]) -> None:
+        super().__init__(m, targets)
+        self.zone = hazards.ZoneState()
+        self.zone.leaving, self.zone.state = "lava", hazards.LEAVING
+        self.riding = True
+        self.a = cast(Any, self)              # (only the beast list is asked)
+
+    def json(self, line: str) -> Any:
+        return [{"id": 1, "name": "Shadow Wolf", "active": self.riding}] if line == "mem beasts" else []
+
+    def fight(self, mob: dict[str, Any]) -> None:
+        super().fight(mob)
+        self.riding = False
+
+
+def test_clear_way_stops_fighting_once_the_protection_is_lost() -> None:
+    blockers = [{"id": -i, "name": "Zombie", "x": float(i), "y": 0.0, "alive": True} for i in (1, 2)]
+    b = ProtectedOutBot(Map(), blockers)
+    b.clear_way((10.0, 0.0))
+    assert b.fight_count == 1 and blockers[1]["alive"]
 
 
 def test_a_hung_game_counts_as_no_stuck(clock: Clock) -> None:

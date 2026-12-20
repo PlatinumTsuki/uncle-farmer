@@ -41,6 +41,7 @@ from .. import jsonio
 from ..clock import clock_for
 from ..errors import carry_on
 from ..i18n import _
+from . import hazards
 
 if TYPE_CHECKING:
     from .bot import Bot
@@ -213,6 +214,9 @@ def check(bot: Bot) -> bool:
     nothing to repair it ends the run safely, if the profile says so (stop_when_gear_broken):
     broken gear makes every fight harder until the character dies."""
     p = bot.p
+    if hazards.leaving(bot):     # out of a danger zone first: nothing is mended or stopped on the way
+        _put_off(bot)
+        return False
     if (p.get("repair_with") or "toolbox") == "off" or bot.held or getattr(bot, "repairing", False):
         return False
     if getattr(bot, "dying_on_purpose", False):
@@ -258,6 +262,24 @@ def check(bot: Bot) -> bool:
     if not done:
         stop_if_stuck(bot)
     return done
+
+
+def _put_off(bot: Bot) -> None:
+    """Walking out of a danger zone, a question of ours that came late takes the walking keys: close
+    it (nothing is spent unconfirmed) and ask again once out."""
+    if bot.gear.pending is None or not owns_question(bot, bot.dialog()) or not bot.close_dialogs():
+        return
+    forget_question(bot)
+
+
+def forget_question(bot: Bot) -> None:
+    """A toolbox question of ours was closed unanswered: nothing was spent, and it is asked again
+    without the wait a question that never came gets."""
+    g = getattr(bot, "gear", None)
+    if g is None or g.pending is None:
+        return
+    g.pending = g.tried = None
+    g.failed_at = 0.0
 
 
 def _cannot_repair(bot: Bot) -> None:

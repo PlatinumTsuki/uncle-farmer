@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Any
 from ... import gamemem, jsonio
 from ...errors import carry_on
 from ...i18n import _
-from .. import takeback
+from .. import hazards, poisonmap, takeback
 from .base import (NPC_HP, STOPPING, DayOver, GameBroken, GameLost, PausedUnread, Stopped, WrongCharacter)
 from ...clock import Flag, StopFlag
 from ...link import GameLink
@@ -65,7 +65,7 @@ class ReadingMixin(Parts):
     requests: "queue.Queue[Callable[[Bot], object]]"
     agent_state: bool
     resumed_at = 0.0      # when a pause last ended (check)
-    pause_moves = 0       # pauses the player moved the character in: walks plan again on a change
+    pause_moves = 0       # moves not our walk's (in a pause, the server back, a `wait`): walks plan again
     # a reading for the results alone (PausedUnread): "pause" on the way into a pause, "end" once the
     # farm or the run is over; "" for every other one, which waits for the game
     _once = ""
@@ -132,6 +132,8 @@ class ReadingMixin(Parts):
             self._count_pause(True)
             before = self._where()
             self.log(_("paused"))
+            poisonmap.paused(as_bot(self))     # (on a poisoned map: how long the beast lasts)
+            hazards.paused(as_bot(self))       # (the same in a danger zone)
             try:
                 # The agent drops a connection that asks nothing for two minutes: a long pause
                 # used to end the run as "lost the connection" the moment it went on.

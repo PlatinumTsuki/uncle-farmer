@@ -24,6 +24,7 @@ if TYPE_CHECKING:
     from ..bot import Bot
     from ..combat import SkillBook
     from ..corpses import Harvest
+    from ..hazards import ZoneState
     from ..xpcard import Cards
     from ..kills import KillTracker
 
@@ -120,6 +121,9 @@ class Parts:
     pet_hp_id: int | None       # the pet those readings are of
     pet_threat_until: float     # the pet counts as under attack until then (its HP fell fast)
     pet_suspects: set[int]      # monsters next to the pet while it is under attack
+    told_stale_zones: set[tuple[int, str]]
+    zone: ZoneState              # the danger zones: walking out, what was said (engine/hazards)
+    zone_held: dict[int, float]  # monsters held behind a danger zone: id -> until (fighting.targets)
     told_pet_threat: bool       # "our pet is losing HP fast" said, until the threat is over
     run_pets: list[str]         # with no pet ticked, the one a dungeon run looks after
     pets_for_run: list[str] | None   # Tools, Dungeons' pet for its run ([]: none), over the ticked ones
@@ -177,7 +181,7 @@ class Parts:
     away_reason: str | None     # why we left the farm's map ourselves (the bag trip), for the way back
     started: float
     resumed_at: float
-    pause_moves: int            # pauses the player moved us in (check): a walk plans again on a change
+    pause_moves: int            # moves not our walk's (in a pause, a `wait`...): a walk plans again
     daily_stop_at: float
     daily_reset: str
     daily_done: bool
@@ -221,8 +225,10 @@ class Parts:
     farm_filter: FarmFilter | None
     spot_no_go: list[tuple[float, float, float]]
     walk_only: bool
+    team_at_end: bool
     walk_left: float | None     # steps still to walk on this map, on a trip (beasts.RIDE_MIN)
     walk_target: tuple[int, tuple[int, int]] | None
+    walk_leaves: bool           # the walk under way heads out of the map (walk_to's map_change)
     skillbook: "SkillBook | None"
     mob_names: dict[int, str]
     counted: dict[int, float]

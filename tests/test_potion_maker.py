@@ -452,3 +452,22 @@ def test_the_gold_limit_counts_every_round(game: Any) -> None:
     # 4 Lesser Pelt a bagful for 40 gold: two bagfuls fit under 100, the third doesn't
     assert [q for _n, q, _p in seen["bought"]] == [4, 4]
     assert ph.made == ["Small Blue Potion"] * 4
+
+
+def test_a_recipe_whose_price_page_wont_read_is_said_once_and_buys_nothing(game: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    b, ph, seen = game({"Lesser Blood": 4}, lots=[lot(1, "Lesser Blood", 500, 10)])
+    spoken: list[str] = []
+    plain = b.log
+
+    def log(line: str, speak: bool = False) -> None:
+        plain(line, speak)
+        if speak:
+            spoken.append(line)
+    b.log = log                                         # type: ignore[method-assign]
+    def unread(*_a: object, **_k: object) -> None:
+        return None
+    monkeypatch.setattr(pm, "read_page", unread)
+    pm.run(b, job(targets={"Small Red Potion": 100}, supply="both"))
+    said = [x for x in spoken if "price page couldn't be read" in x]
+    assert len(said) == len(set(said)) and said and "Small Red Potion" in said[0]
+    assert seen["bought"] == [] and ph.made == []

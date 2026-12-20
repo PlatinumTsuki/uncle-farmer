@@ -931,6 +931,9 @@ msgstr ""
 msgid "1 chest opened"
 msgstr "1 chest khola"
 
+msgid "1 entry"
+msgstr "1 dafa dakhil"
+
 msgid "1 game, bot running"
 msgstr "1 game, bot chal raha hai"
 
@@ -963,12 +966,17 @@ msgstr "24 ghante (16:05)"
 msgid "; these keys hold a skill that is also on another key: {keys}"
 msgstr "; in keys par wohi skill hai jo doosri key par bhi hai: {keys}"
 
-msgid "A bot is running. Stop every running bot, then use Install or Remove."
-msgstr ""
-"Ek bot chal raha hai. Pehle har chalta hua bot band karein, phir Install ya Hataayein istemal karein."
-
 msgid "A bot is running. Stop it and quit?"
 msgstr "Ek bot chal raha hai. Rok kar bahar niklein?"
+
+msgid ""
+"A bot, a character chain or a transfer is going (or a run is waiting to carry on). The update has to stop it first.\n"
+"\n"
+"Stop everything and update?"
+msgstr ""
+"Ek bot, character chain ya transfer chal raha hai (ya ek run carry on ke liye intezar mein hai). Update ko pehle isay rokna hoga.\n"
+"\n"
+"Sab kuch rok kar update karein?"
 
 msgid "A character chain is already going."
 msgstr "Kirdaaron ki ek chain pehle se chal rahi hai."
@@ -2035,6 +2043,11 @@ msgstr "Computer band nahi kar saka: {err}"
 msgid "Couldn't start the game: {err}"
 msgstr "Game shuru nahi kar saka: {err}"
 
+msgid ""
+"Couldn't stop the bots, so the update didn't start. Stop them, then update."
+msgstr ""
+"Bots ko rok nahi saka, is liye update shuru nahi hua. Unhein rokein, phir update karein."
+
 msgid "Couldn't work out a route: {err}"
 msgstr "Raasta nahi nikal saka: {err}"
 
@@ -2106,6 +2119,15 @@ msgstr "Diya gaya damage: {dmg} ({hits} hits, {misses} misses)"
 
 msgid "Damage received: {dmg} ({hits} hits, {misses} misses)"
 msgstr "Mila damage: {dmg} ({hits} hits, {misses} misses)"
+
+msgid "Danger zones and Polson Wetland"
+msgstr "Khatarnak zones aur Polson Wetland"
+
+msgid "Danger zones: {entries}, {time} inside"
+msgstr "Khatarnak zones: {entries}, {time} andar"
+
+msgid "Danger zones: {entries}, {time} inside, {left}"
+msgstr "Khatarnak zones: {entries}, {time} andar, {left}"
 
 msgid "Date: write it as year-month-day, for example 2026-11-05"
 msgstr "Tareekh: saal-mahina-din likhein, masalan 2026-11-05"
@@ -2460,6 +2482,11 @@ msgstr "Mansooba export karein"
 msgid "Falling"
 msgstr "Utarti awaaz"
 
+msgid ""
+"Farm inside poison, lava and fire &zones when protected (farming uses your fight fusion beast, never a Swift; for Poison Swamp the Poison Immunity talent is enough; Walk to may then go into them too)"
+msgstr ""
+"Protection hone par zeher, lava aur aag wale &zones ke andar farm karein (farming aap ki ladne wali fusion beast istemal karti hai, Swift kabhi nahi; Poison Swamp mein Poison Immunity talent kaafi hai; Yahan tak chalna bhi phir un ke andar ja sakta hai)"
+
 msgid "Farming"
 msgstr "Kheti"
 
@@ -2738,6 +2765,14 @@ msgstr "Jari &rakho"
 msgid "Go anyway"
 msgstr "Phir bhi jaayein"
 
+msgid "Go back into a zone when fusion power is back to:"
+msgstr "Zone mein tab wapas jayein jab fusion power itni ho jaye:"
+
+msgid ""
+"Go back value raised to {n}: it must be at least 10 above the leave value"
+msgstr ""
+"Wapsi ki value barha kar {n} kar di gayi: yeh nikalne ki value se kam az kam 10 zyada honi chahiye"
+
 msgid "Go round them in turn until the plan stops"
 msgstr "Jab tak mansooba rukta hai, unke ird gird baari baari jate rahein"
 
@@ -2765,6 +2800,10 @@ msgstr "Spots se ek baar guzarta hai, din ka drop time baant kar."
 
 msgid "Goes through the spots once."
 msgstr "Jagahein ek baar tay karta hai."
+
+msgid "Going back to where farming started, to the edge of {zone}."
+msgstr ""
+"Wahan wapas ja raha hoon jahan farming shuru hui thi, {zone} ke kinare tak."
 
 msgid "Going back to where farming started."
 msgstr "Wahan wapas ja raha hoon jahan farming shuru hui thi."
@@ -2798,6 +2837,9 @@ msgstr "HP"
 
 msgid "HP and MP are read with the key again: {why}"
 msgstr "HP aur MP ab phir key se padhe ja rahe hain: {why}"
+
+msgid "HP is low: leaving {zone}"
+msgstr "HP kam hai: {zone} se nikal rahe hain"
 
 msgid "HP isn't coming back while resting ({pct}%) - fighting on"
 msgstr "aaram karte hue HP wapas nahi aa rahi ({pct}%) - ladai jari"
@@ -2953,6 +2995,9 @@ msgstr "Hunting bount&ies"
 
 msgid "Hunting bounties"
 msgstr "Hunting bounties"
+
+msgid "I can't come any closer: you are in {zone}."
+msgstr "Main aur qareeb nahi aa sakta: aap {zone} mein hain."
 
 msgid ""
 "I can't see you. Press E in the game, copy it with Shift+C and send: come <what you copied>"
@@ -3122,6 +3167,11 @@ msgstr ""
 msgid "Installed. Start Mist World: it loads the agent as it starts."
 msgstr ""
 "Install ho gaya. Mist World chalayein: woh shuru hote hi agent load karti hai."
+
+msgid ""
+"Installed. The open games load the agent only when they start again, and a bot is running, so no game is closed. Stop the bot, then close and start Mist World yourself."
+msgstr ""
+"Install ho gaya. Khule games agent ko sirf dobara shuru hone par load karte hain, aur ek bot chal raha hai, is liye koi game band nahi kiya gaya. Bot ko rokein, phir Mist World ko khud band karke dobara shuru karein."
 
 msgid ""
 "Installed. The open games load the agent only when they start again.\n"
@@ -3318,6 +3368,10 @@ msgstr "Team ki qayadat"
 
 msgid "Leads to: {maps}"
 msgstr "Yahan se jaata hai: {maps}"
+
+msgid "Leave a zone when fusion power drops to (under 10, at your own risk):"
+msgstr ""
+"Zone se tab niklein jab fusion power itni reh jaye (10 se kam par apni zimmedari par):"
 
 msgid "Leave as it is"
 msgstr "Jaisa hai waisa hi chhorein"
@@ -4652,8 +4706,10 @@ msgstr ""
 msgid "Replace the saved plan {name}? Nothing changes until you choose Yes."
 msgstr "Mehfooz mansooba {name} badal dein? Yes chunne tak kuch nahi badlega."
 
-msgid "Replace this character's lists with theirs"
-msgstr "Is character ki lists ko unki lists se badal dein"
+msgid ""
+"Replace this character's lists with theirs (an item only here goes back to Keep)"
+msgstr ""
+"Is character ki lists ko unki lists se replace karo (jo item sirf yahan hai woh wapas Keep mein chala jata hai)"
 
 msgid "Reply lines"
 msgstr "Jawab ki lines"
@@ -5396,9 +5452,6 @@ msgstr "Khareedna band karein"
 msgid "Stop every day"
 msgstr "Har roz rok"
 
-msgid "Stop every running bot first, then update."
-msgstr "Pehle har chalte bot ko rokein, phir update karein."
-
 msgid "Stop if broken gear can't be repaired"
 msgstr "Agar toota gear repair na ho sake to rukein"
 
@@ -5801,6 +5854,11 @@ msgstr ""
 msgid "The bot stops buying before it would spend more than {cap}."
 msgstr "Bot {cap} se zyada kharch hone se pehle khareedna rok deta hai."
 
+msgid ""
+"The bots didn't stop within {s} seconds, so the update didn't start. Stop them, then update."
+msgstr ""
+"Bots {s} seconds mein nahi ruke, is liye update shuru nahi hua. Unhein rokein, phir update karein."
+
 msgid "The cave (a character goes into one cave a game day)"
 msgstr "Ghaar (har kirdaar game ke ek din mein ek hi ghaar mein jata hai)"
 
@@ -5856,6 +5914,9 @@ msgstr "Kirdaaron ki chain ruk gayi: log out ka jawab nahin aaya"
 
 msgid "The character chain stopped: logging out didn't work ({why})"
 msgstr "Kirdaaron ki chain ruk gayi: log out nahin hua ({why})"
+
+msgid "The character chain stopped: {why}"
+msgstr "Kirdaaron ki chain ruk gayi: {why}"
 
 msgid "The character is on {here}, not on {map}: go to this spot's map first."
 msgstr ""
@@ -6289,6 +6350,13 @@ msgstr ""
 msgid "There's no plan to run."
 msgstr "Chalane ke liye koi plan nahi."
 
+msgid ""
+"These keys were empty and are back to their defaults:\n"
+"{items}"
+msgstr ""
+"Yeh keys khali thin aur ab apni default value par wapas aa gayi hain:\n"
+"{items}"
+
 msgid "These runs didn't finish:"
 msgstr "Yeh runs mukammal nahi hue:"
 
@@ -6327,6 +6395,11 @@ msgstr ""
 
 msgid "This copy runs from its source code: update it with git pull."
 msgstr "Yeh copy source code se chal rahi hai: git pull se update karein."
+
+msgid ""
+"This file doesn't contain every choice: all the others go back to their default values."
+msgstr ""
+"Is file mein tamam choices nahin hain: baqi sab apni default values par wapas aa jati hain."
 
 msgid "This game"
 msgstr "Yeh game"
@@ -7111,6 +7184,10 @@ msgstr ""
 msgid "Zip files"
 msgstr "Zip files"
 
+msgid "a big hit no monster cast, close to {zone} - moving away from it"
+msgstr ""
+"kisi monster ke hamle ke baghair bara damage, {zone} ke qareeb - us se door ja rahe hain"
+
 msgid "a chat line"
 msgstr "ek chat line"
 
@@ -7324,8 +7401,10 @@ msgstr "qareebi guard ke paas"
 msgid "at the nearest village (you respawn next to its guards)"
 msgstr "qareebi gaon mein (aap us ke guards ke paas dobara zinda hote hain)"
 
-msgid "at what price at most? write max=<gold coins a unit>"
-msgstr "zyada se zyada kis qeemat par? max=<gold coins ek unit> likhein"
+msgid ""
+"at what price at most? write max=<gold coins a unit>, or max=0 for no limit"
+msgstr ""
+"ziyada se ziyada kis qeemat par? likhain max=<gold coins ek unit>, ya max=0 baghair hadd ke"
 
 msgid "at {time}"
 msgstr "{time} par"
@@ -7660,6 +7739,9 @@ msgstr ""
 msgid "chests on {map} stay unopened longer now - looking for them again"
 msgstr "{map} par chests ab der tak band rehte hain - phir se dhoond rahe hain"
 
+msgid "choose a Fierce fusion beast to fight in {zone}"
+msgstr "{zone} mein larne ke liye koi Fierce fusion beast chunein"
+
 msgid "choose the officers first: Tools, Hunting bounties"
 msgstr "pehle officers chuno: Tools, Hunting bounties"
 
@@ -7840,6 +7922,15 @@ msgstr "Pharmacist tak pohanchne ke liye gang ke outer hall mein nahi ja saka"
 
 msgid "couldn't get into the secret room"
 msgstr "secret room mein nahi ja sake"
+
+msgid "couldn't get out of {zone}"
+msgstr "{zone} se bahar nahi nikal sake"
+
+msgid "couldn't get out of {zone} - please take over"
+msgstr "{zone} se bahar nahi nikal sake - ab aap sambhalein"
+
+msgid "couldn't get out of {zone}: using the hearthstone"
+msgstr "{zone} se bahar nahi nikal sake: hearthstone istemal kar rahe hain"
 
 msgid "couldn't get there - going to the nearest map without monsters"
 msgstr ""
@@ -8100,6 +8191,13 @@ msgstr "deposit equipment"
 msgid "died and came back outside {map}"
 msgstr "mar kar {map} se bahar wapas aaya"
 
+msgid "died in {map}: coming back in the city, the whole map is poisoned"
+msgstr ""
+"{map} mein maut hui: shehar mein wapas aa rahe hain, poora map zehreela hai"
+
+msgid "died in {zone}: not coming back on the spot"
+msgstr "{zone} mein maut: usi jagah wapas nahi aayenge"
+
 msgid ""
 "died on the way to the talent master - farming with the talents as they are"
 msgstr ""
@@ -8226,6 +8324,12 @@ msgstr "farm '{opt}' nahi jaanta. Ye leta hai: {opts}"
 msgid "farmed {time}"
 msgstr "{time} farming ki"
 
+msgid "farming inside zones is off in the character's settings"
+msgstr "kirdaar ki settings mein zones ke andar farming band hai"
+
+msgid "farming inside zones is off: leaving {zone}"
+msgstr "zones ke andar farming band hai: {zone} se nikal rahe hain"
+
 msgid "farming is over"
 msgstr "farming khatam"
 
@@ -8349,8 +8453,38 @@ msgstr "{n} {potion} fuse karna"
 msgid "fused {k} {src} into {n} {potion}"
 msgstr "{k} {src} ko {n} {potion} mein fuse kiya"
 
+msgid "fusion beast cooling down: waiting before going into {zone}"
+msgstr ""
+"fusion beast ka cooldown chal raha hai: {zone} mein jaane se pehle intezar"
+
+msgid "fusion power can't be read"
+msgstr "fusion power parhi nahi ja sakti"
+
+msgid ""
+"fusion power can't be read (the game's agent is too old: update it) - staying out of the zones"
+msgstr ""
+"fusion power parhi nahi ja sakti (game ka agent bohat purana hai: use update karein) - zones se bahar hi rahenge"
+
+msgid "fusion power can't be read - staying out of the zones"
+msgstr "fusion power parhi nahi ja sakti - zones se bahar hi rahenge"
+
+msgid "fusion power can't be read - staying out of {zone}"
+msgstr "fusion power parhi nahi ja sakti - {zone} se bahar hi rahenge"
+
+msgid "fusion power can't be read: leaving {zone}"
+msgstr "fusion power parhi nahi ja sakti: {zone} se nikal rahe hain"
+
 msgid "fusion power {n} - on foot until it is back to {back}"
 msgstr "fusion power {n} - {back} tak wapas aane tak paidal"
+
+msgid "fusion power {n} isn't over the leave line {line}"
+msgstr "fusion power {n} nikalne ki hadd {line} se upar nahi hai"
+
+msgid "fusion power {n}: leaving {zone}"
+msgstr "fusion power {n}: {zone} se nikal rahe hain"
+
+msgid "fusion power {n}: waiting for {back} before going into {zone}"
+msgstr "fusion power {n}: {zone} mein jaane se pehle {back} ka intezar"
 
 msgid "game"
 msgstr "game"
@@ -8435,6 +8569,9 @@ msgstr "hearthstone se ghar ja rahe hain"
 
 msgid "going into the dungeons without a pet (Tools, Dungeons)"
 msgstr "pet ke baghair dungeons mein ja raha hai (Tools, Dungeons)"
+
+msgid "going into {zone} on foot: no fusion beast would go on"
+msgstr "{zone} mein paidal ja rahe hain: koi fusion beast lag nahi saki"
 
 msgid "going on"
 msgstr "jari hai"
@@ -8569,6 +8706,9 @@ msgstr "hunting bounties: {list}"
 msgid "in Uncle Farmer and in the games only"
 msgstr "sirf Uncle Farmer aur games mein"
 
+msgid "in a danger zone, out of reach from safe ground"
+msgstr "khatarnak jagah mein, mehfooz zameen se pahunch se bahar"
+
 msgid "in a no-go circle of this farming spot"
 msgstr "is farming spot ke no-go circle mein"
 
@@ -8615,6 +8755,9 @@ msgid ""
 msgstr ""
 "{map} mein: dungeon se khud bahar nahin ja rahe (aaj ki visit zaya ho jayegi) - jab tak game bahar na nikale us mein farm karte hain, phir {dest} ki taraf"
 
+msgid "in {map}: the fusion beast comes off in about {n} minutes"
+msgstr "{map} mein: fusion beast taqreeban {n} minute mein utar jayegi"
+
 msgid "in {room}; practice time left: {m} minutes"
 msgstr "{room} mein; mashq ka baqi waqt: {m} minute"
 
@@ -8623,6 +8766,22 @@ msgstr "{where} mein"
 
 msgid "in {who}'s game"
 msgstr "{who} ke game mein"
+
+msgid "in {zone} - leaving it"
+msgstr "{zone} mein - bahar nikal rahe hain"
+
+msgid ""
+"in {zone} at {x},{y} on {beast}: it comes off in about {n} minutes - leave before then, nothing watches once Walk to has ended"
+msgstr ""
+"{zone} mein {x},{y} par, {beast} par: yeh taqreeban {n} minute mein utar jayegi - us se pehle nikal jayein, 'Yahan tak chalna' khatam hone ke baad koi nigrani nahi karta"
+
+msgid ""
+"in {zone} at {x},{y}, protected by {what}: leave it yourself, nothing watches once Walk to has ended"
+msgstr ""
+"{zone} mein {x},{y} par, {what} se mehfooz: khud bahar niklein, 'Yahan tak chalna' khatam hone ke baad koi nigrani nahi karta"
+
+msgid "in {zone}, protected by {what}"
+msgstr "{zone} mein, {what} se mehfooz"
 
 msgid "it didn't start"
 msgstr "yeh shuru nahi hua"
@@ -8640,6 +8799,9 @@ msgstr "us ka Autopilot din"
 
 msgid "its game is busy with {what}"
 msgstr "is ka game {what} mein masroof hai"
+
+msgid "its ground poisons everywhere - only with Poison Immunity"
+msgstr "us ki zameen har jagah zehar deti hai - sirf Poison Immunity ke saath"
 
 msgid "its items aren't the verified ones (the game may have changed it)"
 msgstr "is ki cheezein tasdeeq shuda nahi (shayad game ne ise badal diya hai)"
@@ -8717,6 +8879,9 @@ msgstr "yahan har {name} ko chhor rahe hain - is par hamla nahi ho sakta"
 msgid "leaving out the {npc} on {map} and planning again"
 msgstr "{map} par {npc} ko chhor kar dobara mansooba bana rahe hain"
 
+msgid "leaving {map} before getting off the fusion beast"
+msgstr "fusion beast se utarne se pehle {map} se nikal rahe hain"
+
 msgid "leaving {map} first, to find the nearest from outside"
 msgstr ""
 "pehle {map} se nikal rahe hain, taake bahar se sab se qareeb dhoonda ja sake"
@@ -8732,6 +8897,9 @@ msgstr "is safar se {skill} ko chhor kar dobara mansooba bana rahe hain"
 
 msgid "left alone for now (took no damage, couldn't be reached or selected)"
 msgstr "abhi ke liye chhora (damage nahi hua, pohanch ya select nahi ho saka)"
+
+msgid "left once for low fusion power"
+msgstr "ek dafa fusion power kam hone par nikle"
 
 msgid "left out by the only-fight / never-fight names"
 msgstr "sirf-larna / kabhi-nahi-larna naamon ki wajah se chhora"
@@ -8756,6 +8924,9 @@ msgstr "{map} chhor diya (mar gaye ya hil gaye?) - wapas ja rahe hain"
 
 msgid "left {map} while looking for the {name} circle"
 msgstr "{name} circle dhoondte hue {map} chhor diya"
+
+msgid "left {n} times for low fusion power"
+msgstr "fusion power kam hone par {n} dafa nikle"
 
 msgid "left {team}, which another player leads"
 msgstr "{team} chhor di, jise koi aur khilari chalata hai"
@@ -9090,6 +9261,9 @@ msgstr "level {level} ke liye koi farming map nahi"
 msgid "no free rebirth left today"
 msgstr "aaj koi muft rebirth baqi nahi"
 
+msgid "no fusion beast is on"
+msgstr "koi fusion beast on nahi hai"
+
 msgid "no gang named {gang} in the turret's list - {entry} skipped"
 msgstr ""
 
@@ -9143,6 +9317,9 @@ msgstr "aisa koi menu entry nahi: \"{want}\""
 
 msgid "no menu is open, nothing to choose"
 msgstr "koi menu khula nahi hai, choose karne ke liye kuch nahi"
+
+msgid "no monster left in {zone}: leaving it"
+msgstr "{zone} mein koi monster nahi bacha: bahar nikal rahe hain"
 
 msgid "no more lots on the list"
 msgstr "list mein aur koi lot nahin"
@@ -9272,9 +9449,6 @@ msgstr "bag mein koi {card} nahi - experience card ke baghair farming jaari"
 msgid "no {item} in the storehouse"
 msgstr "storehouse mein koi {item} nahi"
 
-msgid "no {item} left - drinking {other} instead"
-msgstr "{item} khatam - is ki jagah {other} pi rahe hain"
-
 msgid "no {kind} Enhance Crystal Shards to make crystals from"
 msgstr "{kind} Enhance Crystal Shards nahi hain jin se crystals banayein"
 
@@ -9349,6 +9523,9 @@ msgid ""
 msgstr ""
 "menu mein seedha nahi chun rahe ({why}) - keys se entry tak ja rahe hain"
 
+msgid "not enough HP to go into {zone} yet"
+msgstr "{zone} mein jaane ke liye abhi HP kaafi nahi"
+
 msgid "not enough MP for {skill} ({mp} of {top}) - going another way"
 msgstr ""
 "{skill} ke liye MP kafi nahi ({top} mein se {mp}) - doosre raste se ja rahe hain"
@@ -9370,6 +9547,10 @@ msgstr ""
 
 msgid "not enough contribution for a Contribution Chest: {have} of {cost}"
 msgstr "Contribution Chest ke liye contribution kam hai: {cost} mein se {have}"
+
+msgid "not enough fusion power ({n}) to cross {map} - waiting at the entrance"
+msgstr ""
+"{map} paar karne ke liye fusion power kaafi nahi ({n}) - darwaze par intezar"
 
 msgid "not enough gold coins for {cost}"
 msgstr "{cost} ke liye gold coins kaafi nahin"
@@ -9418,6 +9599,11 @@ msgid ""
 msgstr ""
 "is dauran {map} par farming nahin: farm par abhi tak koi larai nahin hui jis se is ke monsters ko parkha ja sake"
 
+msgid ""
+"not farming {map}: its ground poisons everywhere and nothing protects us there - activate Poison Immunity, or choose a Fierce beast under Fight as fusion beast"
+msgstr ""
+"{map} par farm nahi: us ki zameen har jagah zehar deti hai aur wahan kuch humein nahi bachata - Poison Immunity activate karein, ya 'Fusion beast bator ladein' mein koi Fierce beast chunein"
+
 msgid "not farming {map}: the interrupted run had already done it"
 msgstr "{map} par farming nahi: ruka hua run yeh pehle hi kar chuka tha"
 
@@ -9426,6 +9612,9 @@ msgstr "{map} par farming nahin: {cond} pehle se sach hai"
 
 msgid "not fed: {why}"
 msgstr "nahi khilaya: {why}"
+
+msgid "not going into {zone}: nothing protects us there"
+msgstr "{zone} mein nahi ja rahe: wahan kuch humein nahi bachata"
 
 msgid "not in sight"
 msgstr "nazar mein nahi"
@@ -9509,9 +9698,6 @@ msgid ""
 msgstr ""
 "baste mein kuch bhi phenkne wali list par nahi (ya sirf woh jo us ke qaide rakhte hain)"
 
-msgid "nothing is left on key {key} - drinking {other} instead"
-msgstr "key {key} par kuch nahi bacha - is ki jagah {other} pi rahe hain"
-
 msgid "nothing is ticked to buy"
 msgstr "khareedne ke liye kisi par nishan nahi"
 
@@ -9579,6 +9765,9 @@ msgstr "paidal: hamara Swift fusion beast expire ho chuka hai"
 msgid "on foot: the fusion beast list couldn't be read"
 msgstr "paidal: fusion beast ki list parhi nahi ja saki"
 
+msgid "on foot: the fusion power is kept for the danger zone"
+msgstr "paidal: fusion power khatarnak zone ke liye bacha rahe hain"
+
 msgid "on foot: the game won't let {beast} on for {secs} s more"
 msgstr "paidal: game mazeed {secs} s tak {beast} par sawaar nahi hone dega"
 
@@ -9596,6 +9785,10 @@ msgstr "paidal: {beast} hamare fusion beasts mein nahi hai"
 
 msgid "on the Forger's screen: {screen}"
 msgstr "Forger ki screen par: {screen}"
+
+msgid "on the way into {zone}: the fusion beast comes off in about {n} minutes"
+msgstr ""
+"{zone} ki taraf ja raha hoon: fusion beast taqreeban {n} minute mein utar jayegi"
 
 msgid "on this map"
 msgstr "is map par"
@@ -9620,6 +9813,9 @@ msgstr "sirf ek ghaar: kirdaar din mein ek hi ghaar mein jata hai"
 
 msgid "only in Uncle Farmer"
 msgstr "sirf Uncle Farmer mein"
+
+msgid "only the Walk to window walks into zones"
+msgstr "sirf Yahan tak chalna wali window zones ke andar jati hai"
 
 msgid "only {names}"
 msgstr "sirf {names}"
@@ -9677,6 +9873,9 @@ msgstr "{kind} potions khatam - rok rahe hain"
 msgid "out of {map}"
 msgstr "{map} se bahar"
 
+msgid "out of {zone}"
+msgstr "{zone} se bahar"
+
 msgid "outside the farming area"
 msgstr "farming area se bahar"
 
@@ -9716,6 +9915,12 @@ msgstr ""
 
 msgid "paused"
 msgstr "waqfa"
+
+msgid "paused in {map} with nothing protecting us - get out now"
+msgstr "{map} mein pause aur kuch humein nahi bacha raha - abhi bahar niklein"
+
+msgid "paused in {map}: the fusion beast comes off in about {n} minutes"
+msgstr "{map} mein pause: fusion beast taqreeban {n} minute mein utar jayegi"
 
 msgid "payer"
 msgstr "dene wala"
@@ -10207,6 +10412,9 @@ msgstr "{n} safhon ke baad ruk gaya"
 msgid "stopped after {n} pages: there may be more lots on the list"
 msgstr "{n} safhon ke baad ruk gaya: fehrist mein aur lots ho sakte hain"
 
+msgid "stopped at the edge of {zone} on {map}: {why}"
+msgstr "{map} par {zone} ke kinare ruk gaye: {why}"
+
 msgid "stopped before the next level"
 msgstr "agle level se pehle ruk gaye"
 
@@ -10215,6 +10423,32 @@ msgstr "aap ne rok diya"
 
 msgid "stopped by you during the wait: the character stays logged out"
 msgstr "intezar ke dauran aap ne roka: character logout hi rahega"
+
+msgid "stopped in {map} with nothing protecting us - get out now"
+msgstr ""
+"{map} mein ruk gaye aur kuch humein nahi bacha raha - abhi bahar niklein"
+
+msgid "stopped in {map}: leave the poison yourself"
+msgstr "{map} mein ruk gaye: zehar se khud bahar niklein"
+
+msgid ""
+"stopped in {map}: the fusion beast comes off in about {n} minutes - leave the poison yourself"
+msgstr ""
+"{map} mein ruk gaye: fusion beast taqreeban {n} minute mein utar jayegi - zehar se khud bahar niklein"
+
+msgid "stopped inside {zone}: leave it yourself"
+msgstr "{zone} ke andar ruk gaye: khud bahar niklein"
+
+msgid ""
+"stopped inside {zone}: leave it yourself ({beast} comes off in about {n} minutes)"
+msgstr ""
+"{zone} ke andar ruk gaye: khud bahar niklein ({beast} taqreeban {n} minute mein utar jayegi)"
+
+msgid "stopped inside {zone}: leave it yourself ({beast} is still on)"
+msgstr "{zone} ke andar ruk gaye: khud bahar niklein ({beast} abhi on hai)"
+
+msgid "stopped outside {zone}: Poison Immunity isn't activated"
+msgstr "{zone} se bahar ruk gaya: Poison Immunity activate nahi hai"
 
 msgid "stopped with {n} Vitality left, as you set"
 msgstr "aap ki tarteeb ke mutabiq {n} Vitality baqi rehte ruk gaye"
@@ -10829,6 +11063,9 @@ msgid "the drop time is nearly used up ({m} min left) - not starting to farm"
 msgstr ""
 "drop time taqreeban khatam hai ({m} min baqi) - farming shuru nahi kar rahe"
 
+msgid "the end place is in {map}: staying out of it"
+msgstr "end place {map} mein hai: us se bahar hi rahenge"
+
 msgid ""
 "the fee or the materials went but no new piece showed - stopping; look in the bag"
 msgstr ""
@@ -11318,6 +11555,9 @@ msgstr ""
 msgid "the next page of {gang}'s highlands didn't show"
 msgstr "{gang} ke highlands ka agla page nahin aaya"
 
+msgid "the only monsters left are in {zone}"
+msgstr "baqi monsters sirf {zone} mein hain"
+
 msgid "the open menu is {what}"
 msgstr "khula menu {what} hai"
 
@@ -11348,6 +11588,10 @@ msgstr "pet ki amiability {n} hai lekin baste mein {item} nahi"
 msgid "the piece is still in the bag after the Breakdown"
 msgstr "Breakdown ke baad bhi cheez baste mein hai"
 
+msgid "the place you chose isn't in the list - gathering at {place} instead"
+msgstr ""
+"jo place aap ne chuna wo list mein nahin hai - us ki jagah {place} par gathering hogi"
+
 msgid "the plan export has no plan"
 msgstr "plan export mein koi plan nahin hai"
 
@@ -11376,6 +11620,9 @@ msgstr "plan ka rukne ka waqt waqt nahin hai (HH:MM)"
 
 msgid "the potions asked for are already there"
 msgstr "maange gaye potions pehle se maujood hain"
+
+msgid "the protection was lost"
+msgstr "hifazat khatam ho gayi"
 
 msgid "the purchase of {item} didn't show in the bag ({said})"
 msgstr "{item} ki khareed baste mein nazar nahi aayi ({said})"
@@ -11571,6 +11818,9 @@ msgstr "storehouse, phir Shard Market"
 msgid "the talent master's menu has no Reset Talents"
 msgstr "talent master ke menu mein Reset Talents nahin hai"
 
+msgid "the talents can't be read - staying out of {zone}"
+msgstr "talents parhe nahin ja sakte - {zone} se bahar hi rahenge"
+
 msgid "the talents can't be read - they stay as they are"
 msgstr "talents parhe nahin ja sakte - jaise hain waise rahenge"
 
@@ -11725,6 +11975,9 @@ msgid "the {who} doesn't list {piece} ({quality}) for {cls} at level {level}"
 msgstr ""
 "{who} ki list mein {cls} ke liye level {level} par {piece} ({quality}) nahi"
 
+msgid "the {zone} data doesn't match {map}: ignoring it"
+msgstr "{map} ke {zone} ka data match nahin karta: isko ignore kar raha hoon"
+
 msgid "there are no team applications waiting"
 msgstr "team ki koi application muntazir nahi"
 
@@ -11742,10 +11995,8 @@ msgstr ""
 msgid "this JSON file doesn't contain a plan"
 msgstr "is JSON file mein koi plan nahin hai"
 
-msgid ""
-"this JSON file doesn't contain character settings: it must be an export from Uncle Farmer or a whole saved profile (its identity, attack keys or PK mode in it), not a few settings alone, which would reset all the others"
-msgstr ""
-"is JSON file mein character settings nahin hain: yeh Uncle Farmer ka export ya poora mehfooz profile hona chahiye (us ki pehchan, attack keys ya PK mode ke saath), chand settings akeli nahin, jo baaqi sab reset kar dein"
+msgid "this JSON file doesn't contain any character settings"
+msgstr "is JSON file mein character ke koi settings nahin hain"
 
 msgid "this character can't publish that: it takes a gang elder's rights"
 msgstr "yeh character publish nahi kar sakta: gang elder ke rights chahiye"
@@ -12008,6 +12259,9 @@ msgstr ""
 msgid "wait_until: timeout= is from 1 to {most} seconds, not {value}"
 msgstr "wait_until: timeout= 1 se {most} seconds tak hai, {value} nahin"
 
+msgid "waiting for a quiet moment"
+msgstr "sukoon ke lamhe ka intezar"
+
 msgid "waiting for the game opened for {name} to start"
 msgstr "{name} ke liye khole gaye game ke shuru hone ka intezar"
 
@@ -12021,6 +12275,9 @@ msgid ""
 "walking into {village} first: the game brings us back at the last town we walked into"
 msgstr ""
 "pehle {village} ke andar ja raha hai: game humein us aakhri shehar mein wapas lata hai jis mein hum dakhil hue the"
+
+msgid "walking into {zone}, protected by {what}"
+msgstr "{zone} mein ja rahe hain, {what} se mehfooz"
 
 msgid "walking on to {cell}"
 msgstr "{cell} ki taraf aage chal rahe hain"
@@ -12136,9 +12393,9 @@ msgid "write it as: login  or  login <character>"
 msgstr "ise yun likhein: login  ya  login <character>"
 
 msgid ""
-"write it as: market scan [sellers] | market search [item=\"<name>\"] [cheapest] [max=<price>] [category=<name>] [pages=<n>] | market search mylist [pages=<n>] | market seller <id>[,<id>] | market buy [check] [item=\"<name>\" count=<n> max=<price> [cap=<gold>]]"
+"write it as: market scan [sellers] | market search [item=\"<name>\"] [cheapest] [max=<price>] [category=<name>] [pages=<n>] | market search mylist [pages=<n>] | market seller <id>[,<id>] | market buy [check] [item=\"<name>\" count=<n> max=<price> [partial] [cap=<gold>]]"
 msgstr ""
-"aise likhein: market scan [sellers] | market search [item=\"<name>\"] [cheapest] [max=<price>] [category=<name>] [pages=<n>] | market search mylist [pages=<n>] | market seller <id>[,<id>] | market buy [check] [item=\"<name>\" count=<n> max=<price> [cap=<gold>]]"
+"isay is tarah likhain: market scan [sellers] | market search [item=\"<name>\"] [cheapest] [max=<price>] [category=<name>] [pages=<n>] | market search mylist [pages=<n>] | market seller <id>[,<id>] | market buy [check] [item=\"<name>\" count=<n> max=<price> [partial] [cap=<gold>]]"
 
 msgid ""
 "write it as: sell_collection  or  sell_collection fish (fish, ore or herb)"
@@ -12195,11 +12452,20 @@ msgstr "aap aaj gang mein aaye: game kal tak build nahi karne deta"
 msgid "you joined the gang today: the game allows no donation until tomorrow"
 msgstr "aap aaj gang mein aaye: game kal tak donation nahi karne deta"
 
+msgid "zones: {entries}, {time} inside"
+msgstr "zones: {entries}, {time} andar"
+
+msgid "zones: {entries}, {time} inside, {left}"
+msgstr "zones: {entries}, {time} andar, {left}"
+
 msgid "{action} can't be used now."
 msgstr "{action} abhi istemal nahin ho sakta."
 
 msgid "{action} has no key now: {keys} is {other}'s."
 msgstr "{action} ki ab koi key nahin: {keys} {other} ki hai."
+
+msgid "{action}: '{value}'"
+msgstr "{action}: '{value}'"
 
 msgid "{action}: '{value}' isn't a key the bot can press."
 msgstr "{action}: '{value}' aisi key nahi hai jo bot daba sakta ho."
@@ -12215,8 +12481,32 @@ msgid ""
 msgstr ""
 "{a}: gang base ka bahar ka rasta us ke outer hall mein hai, jo yahan se deewar se band hai - khud bahar nikal kar dobara shuru karein"
 
+msgid "{beast} expires soon"
+msgstr "{beast} jald expire ho jayegi"
+
+msgid "{beast} expires soon - not used in {zone}"
+msgstr "{beast} jald expire ho jayegi - {zone} mein istemal nahi hogi"
+
+msgid "{beast} expires soon: leaving {zone}"
+msgstr "{beast} jald expire ho jayegi: {zone} se nikal rahe hain"
+
+msgid "{beast} is a Swift: its skills would be off - not used in {zone}"
+msgstr ""
+"{beast} Swift hai: uski skills band ho jaayengi - {zone} mein istemal nahi hogi"
+
+msgid "{beast} is off: leaving {zone}"
+msgstr "{beast} off hai: {zone} se nikal rahe hain"
+
+msgid ""
+"{beast} isn't in the bot's list of fusion beasts yet - not used in {zone}"
+msgstr ""
+"{beast} abhi bot ki fusion beast list mein nahi - {zone} mein istemal nahi hogi"
+
 msgid "{beast} taken after {n} refusals"
 msgstr "{n} baar inkaar ke baad {beast} le liya gaya"
+
+msgid "{beast} wouldn't go on - staying out of {zone}"
+msgstr "{beast} lag nahi saki - {zone} se bahar hi rahenge"
 
 msgid "{better} is ready again - putting {pet} away for it"
 msgstr "{better} phir tayyar hai - iske liye {pet} ko wapas bhej rahe hain"
@@ -12271,6 +12561,10 @@ msgstr "{cave}: {m} minute mein {n} kills"
 
 msgid "{cell} can't be reached on {map}"
 msgstr "{map} par {cell} tak nahi pohanch sakte"
+
+msgid "{cell} is inside {zone} on {map}, out of reach from outside: {why}"
+msgstr ""
+"{cell} {map} par {zone} ke andar hai, bahar se wahan nahi pohancha ja sakta: {why}"
 
 msgid "{channel}: {room}"
 msgstr "{channel}: {room}"
@@ -12419,6 +12713,9 @@ msgstr ""
 
 msgid "{item} is no longer on key {key} - the game put something else there"
 msgstr "{item} ab key {key} par nahi hai - game ne wahan kuch aur rakh diya"
+
+msgid "{item} is used up - no other potion will be drunk in its place"
+msgstr "{item} khatam ho gayi - is ki jagah koi aur potion nahin pi jayegi"
 
 msgid ""
 "{item} is worn and the Forger doesn't enhance worn pieces: take it off first - nothing was touched"
@@ -12708,6 +13005,9 @@ msgstr "{name} gayab ho gaya, aur hamara koi hit us par nahi laga"
 msgid "{name} is in the way - fighting it"
 msgstr "{name} raaste mein hai - is se lar rahe hain"
 
+msgid "{name} is in {zone}: waiting at its edge"
+msgstr "{name} {zone} mein hai: kinare par intezar"
+
 msgid ""
 "{name} is logged in, not {who}: the transfer's {side} is that character's"
 msgstr ""
@@ -12945,6 +13245,9 @@ msgstr "{n} din pehle"
 msgid "{n} deaths"
 msgstr "{n} maut"
 
+msgid "{n} entries"
+msgstr "{n} dafa dakhil"
+
 msgid "{n} experience"
 msgstr "{n} tajurba"
 
@@ -13140,6 +13443,11 @@ msgstr "{potion} (aapke paas {n}):"
 
 msgid "{potion}:"
 msgstr "{potion}:"
+
+msgid ""
+"{potion}: its price page couldn't be read, so only what the bag holds is used and nothing is bought"
+msgstr ""
+"{potion}: iska price page parha nahin ja saka, is liye sirf bag mein jo hai wohi istemal hoga aur kuch kharida nahin jayega"
 
 msgid "{price} a unit is over the most you set ({most})"
 msgstr "ek ki {price} qeemat aap ki rakhi hui had ({most}) se zyada hai"
@@ -13345,8 +13653,14 @@ msgstr "{what} pehle se pehne hue hain"
 msgid "{what} are worn"
 msgstr "{what} pehna diye gaye"
 
+msgid "{what} can't be confirmed: leaving {zone}"
+msgstr "{what} ki tasdeeq nahi ho sakti: {zone} se nikal rahe hain"
+
 msgid "{what} can't be negative, not {value}"
 msgstr "{what} manfi nahi ho sakta, {value} nahi"
+
+msgid "{what} can't be read and no fusion beast is on"
+msgstr "{what} parhi nahi ja sakti aur koi fusion beast on nahi hai"
 
 msgid ""
 "{what} changed since it was interrupted, so it starts from the beginning"
@@ -13363,6 +13677,12 @@ msgstr "{who} ke liye {what} intezar mein hai: {why}"
 
 msgid "{what} for {who}: {outcome} ({why})"
 msgstr "{who} ke liye {what}: {outcome} ({why})"
+
+msgid "{what} isn't activated and no fusion beast is on"
+msgstr "{what} activate nahi hai aur koi fusion beast on nahi hai"
+
+msgid "{what} isn't activated: staying out of {zone}"
+msgstr "{what} activate nahi hai: {zone} se bahar hi rahenge"
 
 msgid "{what} must be a number, not {value}"
 msgstr "{what} number hona chahiye, {value} nahi"
@@ -13423,6 +13743,12 @@ msgstr "{why}, lekin {n} bag mein aa gaye: {cost} gold coins mein khareede"
 msgid "{w} by {h} tiles, {n} exits."
 msgstr "{w} bar {h} tiles, {n} exits."
 
+msgid "{zone} on {map} couldn't be walled off: the bot can walk into it"
+msgstr "{zone} ({map}) band nahi ho saki: bot is mein ja sakta hai"
+
+msgid "{zone} on {map} is dangerous: the bot stays out of it"
+msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
+
 #~ msgid " (estimated: it includes shards)"
 #~ msgstr " (andaza: is mein shards shamil hain)"
 
@@ -13454,6 +13780,10 @@ msgstr "{w} bar {h} tiles, {n} exits."
 
 #~ msgid "({n} fused)"
 #~ msgstr "({n} fuse hue)"
+
+#~ msgid "A bot is running. Stop every running bot, then use Install or Remove."
+#~ msgstr ""
+#~ "Ek bot chal raha hai. Pehle har chalta hua bot band karein, phir Install ya Hataayein istemal karein."
 
 #~ msgid ""
 #~ "A key that works from anywhere acts on the game in front when it is one of yours (the Games list selects it), and from any other program on the game selected in the list."
@@ -13494,8 +13824,16 @@ msgstr "{w} bar {h} tiles, {n} exits."
 #~ msgid "Damage data: null (no hit data for this run)"
 #~ msgstr "Damage data: null (is run ka hit data nahi)"
 
+#~ msgid "Danger zones"
+#~ msgstr "Khatarnak zones"
+
 #~ msgid "Every character of the chain can farm again today."
 #~ msgstr "Chain ka har kirdaar aaj dobara farm kar sakta hai."
+
+#~ msgid ""
+#~ "Farm inside poison, lava and fire &zones when protected (uses your fight fusion beast, a Swift is never used; for Poison Swamp the Poison Immunity talent is enough)"
+#~ msgstr ""
+#~ "Protection hone par zeher, lava aur aag wale &zones ke andar farm karein (aap ki ladne wali fusion beast istemal hoti hai, Swift kabhi nahi; Poison Swamp mein Poison Immunity talent kaafi hai)"
 
 #~ msgid "Gangs, in &order (the bot goes to each in turn):"
 #~ msgstr "Gangs, &tarteeb se (bot baari baari har ek mein jata hai):"
@@ -13526,6 +13864,9 @@ msgstr "{w} bar {h} tiles, {n} exits."
 #~ msgid "Keep away from bosses"
 #~ msgstr "Bosses se door rahein"
 
+#~ msgid "Leave a zone when fusion power drops to:"
+#~ msgstr "Zone se tab niklein jab fusion power itni reh jaye:"
+
 #~ msgid "No Gem Maker, Equipment Enhancer or chores runs."
 #~ msgstr "Gem Maker, Equipment Enhancer ya roz ke kaam ka koi run nahi."
 
@@ -13551,6 +13892,9 @@ msgstr "{w} bar {h} tiles, {n} exits."
 #~ "\n"
 #~ "Is se combat, keys, potions, bag, pet, travel aur restock ki choices badalengi. {character} ka apna scan aur seekha hua hearthstone ka maqam rahega. Yes chunne tak kuch nahi badlega."
 
+#~ msgid "Replace this character's lists with theirs"
+#~ msgstr "Is character ki lists ko unki lists se badal dein"
+
 #~ msgid ""
 #~ "Saved bindings replace their game slots. Slots marked Leave unchanged keep their current bindings."
 #~ msgstr ""
@@ -13559,6 +13903,9 @@ msgstr "{w} bar {h} tiles, {n} exits."
 #~ msgid "Shard prices change at the Shard Market, so these prices are estimated:"
 #~ msgstr ""
 #~ "Shard Market mein shards ki qeematein badalti rehti hain, is liye yeh qeematein andaza hain:"
+
+#~ msgid "Stop every running bot first, then update."
+#~ msgstr "Pehle har chalte bot ko rokein, phir update karein."
 
 #~ msgid "Tell the Gang chat of each boss seen (in English)"
 #~ msgstr "Har nazar aane wale boss ki khabar Gang chat mein dein (English mein)"
@@ -13645,8 +13992,14 @@ msgstr "{w} bar {h} tiles, {n} exits."
 #~ msgstr ""
 #~ "Jab chest, airship, cable car ya dungeon ka menu kuch na kare, to arrow keys aur Enter se ek baar &dobara koshish karein"
 
+#~ msgid "a chest in {zone}: left alone"
+#~ msgstr "{zone} mein ek chest: chhor rahe hain"
+
 #~ msgid "about {price}"
 #~ msgstr "taqreeban {price}"
+
+#~ msgid "at what price at most? write max=<gold coins a unit>"
+#~ msgstr "zyada se zyada kis qeemat par? max=<gold coins ek unit> likhein"
 
 #~ msgid "demonized elites, left alone as the character settings say"
 #~ msgstr "demonized elites, character settings ke mutabiq chhor diye"
@@ -13659,14 +14012,23 @@ msgstr "{w} bar {h} tiles, {n} exits."
 #~ msgid "going into a dungeon"
 #~ msgstr "dungeon mein ja rahe hain"
 
+#~ msgid "in {zone} with nothing to protect us - leaving it"
+#~ msgstr "{zone} mein koi hifazat nahi - bahar nikal rahe hain"
+
 #~ msgid "made {n} batches of potions"
 #~ msgstr "potions ke {n} batch banaye"
 
 #~ msgid "no way to walk there"
 #~ msgstr "wahan paidal jaane ka koi rasta nahi"
 
+#~ msgid "no {item} left - drinking {other} instead"
+#~ msgstr "{item} khatam - is ki jagah {other} pi rahe hain"
+
 #~ msgid "not bought: the game's quantity box didn't take the number"
 #~ msgstr "nahi khareeda: game ke tadaad wale khane ne number nahi liya"
+
+#~ msgid "nothing is left on key {key} - drinking {other} instead"
+#~ msgstr "key {key} par kuch nahi bacha - is ki jagah {other} pi rahe hain"
 
 #~ msgid "patrol is random, full, quick or short"
 #~ msgstr "patrol random, full, quick ya short hai"
@@ -13698,6 +14060,11 @@ msgstr "{w} bar {h} tiles, {n} exits."
 #~ msgstr "{item} ke baare mein game ne kuch nahin kaha - bag dekhein"
 
 #~ msgid ""
+#~ "this JSON file doesn't contain character settings: it must be an export from Uncle Farmer or a whole saved profile (its identity, attack keys or PK mode in it), not a few settings alone, which would reset all the others"
+#~ msgstr ""
+#~ "is JSON file mein character settings nahin hain: yeh Uncle Farmer ka export ya poora mehfooz profile hona chahiye (us ki pehchan, attack keys ya PK mode ke saath), chand settings akeli nahin, jo baaqi sab reset kar dein"
+
+#~ msgid ""
 #~ "write it as: construction_scan, construction_scan publish=broadcast or construction_scan auto=broadcast (announcement, broadcast or system)"
 #~ msgstr ""
 #~ "aise likho: construction_scan, construction_scan publish=broadcast ya construction_scan auto=broadcast (announcement, broadcast ya system)"
@@ -13706,6 +14073,11 @@ msgstr "{w} bar {h} tiles, {n} exits."
 #~ "write it as: construction_scan, construction_scan publish=broadcast or construction_scan auto=broadcast (announcement, broadcast or system), and for an announcement add lines=yes or lines=no to choose a line to each highland or one line"
 #~ msgstr ""
 #~ "aise likhein: construction_scan, construction_scan publish=broadcast ya construction_scan auto=broadcast (announcement, broadcast ya system), aur announcement ke liye lines=yes ya lines=no jodein taake har highland ki apni line ho ya sirf ek line"
+
+#~ msgid ""
+#~ "write it as: market scan [sellers] | market search [item=\"<name>\"] [cheapest] [max=<price>] [category=<name>] [pages=<n>] | market search mylist [pages=<n>] | market seller <id>[,<id>] | market buy [check] [item=\"<name>\" count=<n> max=<price> [cap=<gold>]]"
+#~ msgstr ""
+#~ "aise likhein: market scan [sellers] | market search [item=\"<name>\"] [cheapest] [max=<price>] [category=<name>] [pages=<n>] | market search mylist [pages=<n>] | market seller <id>[,<id>] | market buy [check] [item=\"<name>\" count=<n> max=<price> [cap=<gold>]]"
 
 #~ msgid ""
 #~ "write it as: market scan [sellers] | market search [item=\"<name>\"] [cheapest] [max=<price>] [category=<name>] [pages=<n>] | market seller <id>[,<id>] | market buy [check] [item=\"<name>\" count=<n> max=<price> [cap=<gold>]]"
@@ -13730,3 +14102,6 @@ msgstr "{w} bar {h} tiles, {n} exits."
 
 #~ msgid "{skill}: {seconds} s of critical hits for Relentless Slash"
 #~ msgstr "{skill}: Relentless Slash ke liye {seconds} s critical hits"
+
+#~ msgid "{what} did not protect us in {zone} - staying out of it"
+#~ msgstr "{what} ne humein {zone} mein nahi bachaya - us se bahar hi rahenge"

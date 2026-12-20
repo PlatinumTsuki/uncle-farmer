@@ -63,6 +63,9 @@ TOOLS: dict[str, str] = {"buy_collection": N_("Buying collection items"), "gem_m
 # The jobs that turn a farming run's loot into arnebia: what they bring counts in its earnings.
 SELLING = ("sell_shards", "clean_bag")
 RESTOCK = "restock"          # the job that buys supplies: a farming run's own counts in its expenses
+# the danger zones (and the map poisoned all over) farmed inside, as a record counts them: the visits, the
+# minutes inside, and how each visit ended (for low fusion power, or for anything else)
+ZONE_COUNTS = ("zone_entries", "zone_minutes", "zone_leaves_power", "zone_leaves_other")
 MOVES = ("thrown", "sold", "stored", "bought", "withdrawn")
 OUT = ("thrown", "sold", "stored")      # left the bag after being picked up
 IN = ("bought", "withdrawn")            # came into the bag without being picked up
@@ -358,6 +361,9 @@ class _Part:
         self.xp_lost = 0                      # what the next level needs went up: a death, the XP loser
         self.kills = self.deaths = 0
         self.chests = 0                       # treasure chests opened while farming
+        self.zone_entries = 0                 # visits of a danger zone farmed inside...
+        self.zone_seconds = 0.0               # ... the time inside them...
+        self.zone_leaves_power = self.zone_leaves_other = 0     # ... and why they ended (ZONE_COUNTS)
 
     def add_changes(self, was: Mapping[str, int], now: Mapping[str, int]) -> None:
         """One bag reading's change since the last: into the net changes, and the arnebia also
@@ -376,7 +382,7 @@ class _Part:
     def busy(self) -> bool:
         return bool(any(self.changes.values()) or any(any(v.values()) for v in self.moved.values())
                     or any(self.gains.values()) or self.xp or self.xp_lost or self.kills or self.deaths
-                    or self.chests)
+                    or self.chests or self.zone_entries)
 
 
 class _MapPart:
@@ -394,6 +400,12 @@ class _MapPart:
         return {"minutes": round(self.seconds / 60.0, 1), "kills": self.kills, "deaths": self.deaths,
                 "chests": self.chests, "arnebia": self.arnebia,
                 "shards": {n: v for n, v in self.shards.items() if v}}
+
+
+def _not_the_runs(bot: object, me: Mapping[str, Any]) -> bool:
+    """Is another character in the game than the run's (by the game's id; no id says nothing)?"""
+    want: object = getattr(bot, "char_id", None)
+    return bool(want and me.get("id") and me.get("id") != want)
 
 
 class Tally:
@@ -451,6 +463,9 @@ class Tally:
         self.farm_map: int | None = None         # the map being farmed now, None between farms
         self.map_since = self.started            # when farm_map's time was last counted
         self.map_on = False                      # ... and whether we were on it, farming, then
+        self.zone_map: int | None = None         # the map of the danger zone visit under way (note_zone_in)
+        self.zone_since = self.started           # when its time was last counted...
+        self.zone_on = False                     # ... and whether we were on that map then
         self.combat = CombatStats(clock)
         self.combat.on = self.main == FARMING
         self.last_update = 0.0
@@ -521,23 +536,32 @@ class Tally:
         return self.parts.get(self.doing) if self.doing is not None else None
 
     # ------------------------------------------------------------ reading
+    def _reading(self, bot: Parts) -> tuple[list[dict[str, Any]], dict[str, Any], int] | None:
+        """The bag, the character and the map, read now; None when they can't be, or when another
+        character is in the game: none of that is the run's."""
+        try:
+            rows = bot.bag_rows()
+            me = bot.me()               # (after the bag: a switch in between shows here too)
+            mid = bot.map_id()
+        except STOPPING:
+            raise                       # a stop, a death or a lost agent must not read as "no stats"
+        except PausedUnread:
+            return None                 # the game gone as the run pauses or ends: no reading, no failure
+        except Exception as e:          # a reading is a convenience; never stop a run for it
+            note_failure(bot, "the run's statistics", e)
+            return None
+        return None if _not_the_runs(bot, me) else (rows, me, mid)
+
     def update(self, bot: Parts, force: bool = False) -> None:
         now = self.clock.time()
         if not force and now - self.last_update < UPDATE_EVERY:
             return
         self.last_update = now
         self._keep(now)
-        try:
-            rows = bot.bag_rows()
-            me = bot.me()
-            mid = bot.map_id()
-        except STOPPING:
-            raise                       # a stop, a death or a lost agent must not read as "no stats"
-        except PausedUnread:
-            return                      # the game gone as the run pauses or ends: no reading, no failure
-        except Exception as e:          # a reading is a convenience; never stop a run for it
-            note_failure(bot, "the run's statistics", e)
+        read = self._reading(bot)
+        if read is None:
             return
+        rows, me, mid = read
         bag: dict[str, int] = {}
         for r in rows:
             n = (r.get("name") or "").strip()
@@ -552,6 +576,7 @@ class Tally:
             # the map's time up to later already. On the map whatever we do there: a pause or a job
             # on it is no trip away from it
             self._count_map_time(self.clock.time(), self.farm_map is not None and mid == self.farm_map)
+            self._count_zone_time(self.clock.time(), mid == self.zone_map)
             if bag:
                 if self.bag0 is None:
                     self.bag0 = dict(bag)
@@ -619,10 +644,12 @@ class Tally:
     def leave_map(self, mid: int | None) -> None:
         """A trip sets out from map mid: the farmed map's time is counted up to now if we were on it,
         and none of the trip is (nothing may be read on the way: a death's way back, a flight to town,
-        then the first reading back on the map)."""
+        then the first reading back on the map). The same for a danger zone visit under way."""
         with self.lock:
-            self._count_map_time(self.clock.time(), mid is not None and mid == self.farm_map)
-            self.map_on = False
+            now = self.clock.time()
+            self._count_map_time(now, mid is not None and mid == self.farm_map)
+            self._count_zone_time(now, mid is not None and mid == self.zone_map)
+            self.map_on = self.zone_on = False
 
     def _on_the_farm(self, mid: int | None, left: bool = False) -> _MapPart | None:
         """The farmed map's part when a reading made on map mid counts for it: farming, on it. left:
@@ -644,6 +671,54 @@ class Tally:
         if self.farm_map is not None and self.doing == FARMING and on_it and self.map_on:
             self.by_map.setdefault(self.farm_map, _MapPart()).seconds += now - self.map_since
         self.map_since, self.map_on = now, on_it
+
+    # ------------------------------------------------------------ danger zones
+    def note_zone_in(self, mid: int) -> None:
+        """A visit of a danger zone on map mid begins: the character farms inside it (engine/zonefarm),
+        or on a map poisoned all over (engine/poisonmap). One already under way goes on (its
+        protection changed: the talent's beast, or back)."""
+        with self.lock:
+            if self.zone_map is not None:
+                return
+            now = self.clock.time()
+            self._count_map_time(now, mid == self.farm_map)     # (a look too: on it from here)
+            self.zone_map, self.zone_since, self.zone_on = mid, now, True
+            self.parts.setdefault(FARMING, _Part()).zone_entries += 1
+
+    def note_zone_out(self, low_power: bool = False, gone: bool = False) -> None:
+        """The visit under way ends (none: nothing): one leave, for low fusion power or for anything
+        else. gone: the time since the last look isn't counted (a death: when it came isn't known)."""
+        with self.lock:
+            if self.zone_map is None:
+                return
+            now = self.clock.time()
+            self._count_zone_time(now, self.zone_on and not gone)
+            if self.zone_map == self.farm_map and not gone:
+                # the visit was on the farmed map up to here: the map's time too (the walk off a
+                # poisoned map ends on another, with no look on the way)
+                self._count_map_time(now, self.map_on)
+            part = self.parts.setdefault(FARMING, _Part())
+            if low_power:
+                part.zone_leaves_power += 1
+            else:
+                part.zone_leaves_other += 1
+            self.zone_map = None
+
+    def note_zone_stop(self) -> None:
+        """The player's Stop during a visit: its time up to now, and no leave - the character is
+        left inside."""
+        with self.lock:
+            self._count_zone_time(self.clock.time(), self.zone_on)
+            self.zone_map = None
+
+    def _count_zone_time(self, now: float, on_it: bool) -> None:
+        """As _count_map_time, for the time of a danger zone visit: the time since the last count,
+        when we were on its map at both ends and farming (no pause, job or trip), never backwards."""
+        if now < self.zone_since:
+            return
+        if self.zone_map is not None and self.doing == FARMING and on_it and self.zone_on:
+            self.parts.setdefault(FARMING, _Part()).zone_seconds += now - self.zone_since
+        self.zone_since, self.zone_on = now, on_it
 
     def note_sheet(self, sheet: dict[str, Any] | None) -> None:
         with self.lock:
@@ -743,6 +818,7 @@ class Tally:
         with self.lock:
             now = self.clock.time()
             self._count_map_time(now, self.map_on)       # (where we are hasn't changed)
+            self._count_zone_time(now, self.zone_on)
             if self.doing is None:
                 self.paused_s += now - self.since
             else:
@@ -814,6 +890,9 @@ class Tally:
                 used[n] = -v
         s1: dict[str, Any] = self.sheet or {}
         farming = key == FARMING
+        inside = part.zone_seconds
+        if farming and self.doing == FARMING and self.zone_map is not None and self.zone_on:
+            inside += max(0.0, end - self.zone_since)        # (the visit under way, as by_map's map)
         rec: Record = {
             "character": self.character,
             **({"profile": self.profile} if self.profile else {}),
@@ -822,6 +901,8 @@ class Tally:
             "start": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(self.started)),
             "minutes": round(seconds / 60.0, 1),
             "kills": part.kills, "deaths": part.deaths, "chests": part.chests,
+            "zone_entries": part.zone_entries, "zone_minutes": round(inside / 60.0, 1),
+            "zone_leaves_power": part.zone_leaves_power, "zone_leaves_other": part.zone_leaves_other,
             "arnebia": sum(d for n, d in changes.items() if n.lower() == ARNEBIA),
             "shards": {n: d for n, d in changes.items() if is_shard(n)},
             "items": {n: d for n, d in changes.items() if n.lower() != ARNEBIA and not is_shard(n)},
@@ -935,7 +1016,7 @@ def _worth(records: list[Record]) -> list[Record]:
     for r in records:
         empty = not (r.get("kills") or r.get("deaths") or r.get("arnebia") or r.get("picked") or r.get("used")
                      or r.get("contribution") or r.get("experience") or r.get("experience_lost")
-                     or r.get("merit") or r.get("chests") or r.get("levels"))
+                     or r.get("merit") or r.get("chests") or r.get("levels") or r.get("zone_entries"))
         if empty and (_num(r.get("minutes")) < 0.5 or len(records) > 1):
             continue
         out.append(r)
@@ -1043,6 +1124,35 @@ def doing(bot: Parts, name: str) -> contextlib.AbstractContextManager[None]:
     farming (a run that keeps no results: nothing)."""
     tally: Tally | None = getattr(bot, "tally", None)
     return tally.activity(bot, name) if tally is not None else contextlib.nullcontext()
+
+
+def zone_entered(bot: Parts, mid: int) -> None:
+    """The bot farms inside a danger zone of map mid from now on (or on a map poisoned all over):
+    tell the results (a run that keeps none: nothing)."""
+    tally: Tally | None = getattr(bot, "tally", None)
+    if tally is not None:
+        tally.note_zone_in(mid)
+
+
+def zone_left(bot: Parts, low_power: bool = False, gone: bool = False) -> None:
+    """The visit of a danger zone under way, if any, is over (Tally.note_zone_out)."""
+    tally: Tally | None = getattr(bot, "tally", None)
+    if tally is not None:
+        tally.note_zone_out(low_power, gone)
+
+
+def zone_farm_over(bot: Parts) -> None:
+    """The farm ends with a danger zone visit under way: a leave, for other than low power. A player's
+    Stop counts none while the character is on the zone's map (it is left inside), only the time. Read
+    where we are first: fled to town meanwhile, the time there is no time inside."""
+    tally: Tally | None = getattr(bot, "tally", None)
+    if tally is None or tally.zone_map is None:
+        return
+    tally.settle(bot, quiet=True)
+    if bot.stop_event.is_set() and tally.zone_on:
+        tally.note_zone_stop()
+    else:
+        tally.note_zone_out()
 
 
 def moved(bot: Parts, how: str, item: str, n: int) -> None:
@@ -1295,7 +1405,7 @@ def _combat_sound(c: object) -> bool:
 
 
 NUMBERS = ("contribution", "merit", "experience", "experience_lost", "levels", "arnebia", "paused_minutes",
-           "shard_value")         # the report adds and compares these
+           "shard_value", *ZONE_COUNTS)         # the report adds and compares these
 
 
 def _sound(r: Record) -> bool:
@@ -1360,6 +1470,8 @@ def upgrade(r: Record) -> Record:
         r["restock_apart"] = True
     if r["kind"] == FARMING:
         _farm_time(r)
+    for k in ZONE_COUNTS:
+        r.setdefault(k, 0)       # (from before the danger zones were counted)
     return r
 
 
@@ -1490,10 +1602,10 @@ def add_up(results: Iterable[Record]) -> Record:
              "arnebia": 0, "arnebia_in": 0, "arnebia_out": 0, "sales": 0,
              "shards": {}, "shard_value": 0, "contribution": 0, "merit": 0, "experience": 0, "experience_lost": 0,
              "levels": 0, "items": {}, "picked": {}, "used": {}, "moved": {}, "purchases": {}, "level": -1, "xp_needed": -1,
-             "combat": None, "kind": results[0]["kind"] if results else FARMING}
+             "combat": None, "kind": results[0]["kind"] if results else FARMING, **dict.fromkeys(ZONE_COUNTS, 0)}
     for r in results:
         for k in ("minutes", "paused_minutes", "kills", "deaths", "chests", "arnebia", "arnebia_in", "arnebia_out", "sales",
-                  "shard_value", "contribution", "merit", "experience", "experience_lost", "levels"):
+                  "shard_value", "contribution", "merit", "experience", "experience_lost", "levels", *ZONE_COUNTS):
             v = r.get(k, 0)
             total[k] += v if isinstance(v, (int, float)) and not isinstance(v, bool) else 0
         for k in ("shards", "items", "picked", "used"):
@@ -1520,6 +1632,7 @@ def add_up(results: Iterable[Record]) -> Record:
                 combat["last_kill"] = c["last_kill"]
     total["minutes"] = round(total["minutes"], 1)
     total["paused_minutes"] = round(total["paused_minutes"], 1)
+    total["zone_minutes"] = round(total["zone_minutes"], 1)
     if total["kind"] == FARMING:
         total["farm_minutes"] = round(sum(_num(r.get("farm_minutes")) for r in results), 1)
         # the drop time used by the runs that say it (older ones didn't keep it), and how many don't
@@ -1637,6 +1750,10 @@ def _time_lines(r: Record) -> list[str]:
         out.append(_("Drop time used: {used} (the game gives {day} a day)", used=_clock(drop), day=_clock(DROP_DAY)))
     if r.get("chests"):
         out.append(_("Chests opened: {n}", n=r["chests"]))
+    if r.get("zone_entries"):
+        words = _zone_words(r, _clock(r.get("zone_minutes")))
+        out.append(_("Danger zones: {entries}, {time} inside, {left}", **words) if words["left"]
+                   else _("Danger zones: {entries}, {time} inside", **words))
     if "runs" in r:
         out.append(_("Runs: {n}", n=r["runs"]))
     elif "remaining_minutes" in r:
@@ -1646,6 +1763,15 @@ def _time_lines(r: Record) -> list[str]:
     if r.get("paused_minutes"):
         out.append(_("Paused: {n} min, not counted", n=_n(r["paused_minutes"])))
     return out
+
+
+def _zone_words(r: Record, time_inside: str) -> dict[str, str]:
+    """The parts of a record's danger zones line: the visits, the time inside, and how many of them
+    ended for low fusion power ("" when none did: nothing about it then, the talent uses none)."""
+    n, low = int(_num(r.get("zone_entries"))), int(_num(r.get("zone_leaves_power")))
+    left = "" if low == 0 else (_("left once for low fusion power") if low == 1 else
+                                _("left {n} times for low fusion power", n=_n(low)))
+    return {"entries": _("1 entry") if n == 1 else _("{n} entries", n=_n(n)), "time": time_inside, "left": left}
 
 
 def _earnings_lines(r: Record) -> list[str]:
@@ -1986,6 +2112,10 @@ def short(r: Record, drop: int | None = None) -> str:
     bits.append(_("{n} kills", n=r.get("kills", 0)))
     if r.get("chests"):
         bits.append(_("1 chest opened") if r["chests"] == 1 else _("{n} chests opened", n=r["chests"]))
+    if r.get("zone_entries"):
+        words = _zone_words(r, spoken_time(60 * _num(r.get("zone_minutes"))))
+        bits.append(_("zones: {entries}, {time} inside, {left}", **words) if words["left"]
+                    else _("zones: {entries}, {time} inside", **words))
     if r.get("contribution"):
         bits.append(_("{n} contribution", n=_n(r["contribution"])))
     if r.get("experience"):

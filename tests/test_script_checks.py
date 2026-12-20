@@ -89,8 +89,8 @@ def test_the_usual_limits_stay_accepted(line: str) -> None:
 
 
 def test_a_hold_has_a_longest_time() -> None:
-    assert "hold: seconds is from 0 to 3600" in refused("hold up 99999999")
-    assert S.check("hold up 3600") is None
+    assert "hold: seconds is from 0 to 86400" in refused("hold up 99999999")
+    assert S.check("hold up 86400") is None and "from 0 to 86400" in refused("hold up 86401")
 
 
 def test_exponent_digits_are_a_script_error_not_a_crash() -> None:

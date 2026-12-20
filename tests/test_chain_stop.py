@@ -128,6 +128,20 @@ class Window:
     reinstall_agent = editing.EditingMixin.reinstall_agent
     install_update = updates.UpdatesMixin.install_update
     _update_checked = updates.UpdatesMixin._update_checked  # pyright: ignore[reportPrivateUsage]
+    _stop_bots_for_update = updates.UpdatesMixin._stop_bots_for_update  # pyright: ignore[reportPrivateUsage]
+    _wait_bots_stopped = updates.UpdatesMixin._wait_bots_stopped  # pyright: ignore[reportPrivateUsage]
+    _close_games_then_download = updates.UpdatesMixin._close_games_then_download  # pyright: ignore[reportPrivateUsage]
+    stops = 0
+    stop_fails = False
+
+    def stop_all(self) -> None:
+        self.stops += 1
+        if self.stop_fails:
+            raise RuntimeError("no")
+        self.runs.clear()
+        for field in ("chain_state", "transfer_job"):
+            setattr(self, field, None)
+        self.carry_queue = []
 
     def _download_update(self, rel: Any) -> None:
         self.downloads.append(rel)
@@ -140,6 +154,7 @@ def told(monkeypatch: pytest.MonkeyPatch, update_inline: None) -> list[str]:
     monkeypatch.setattr(updates, "error", lambda parent, message, title=None: shown.append(message))
     monkeypatch.setattr(editing, "ask_ok", lambda *a, **k: shown.append("asked") or False)
     monkeypatch.setattr(updates, "ask_ok", lambda *a, **k: shown.append("asked") or False)
+    monkeypatch.setattr(updates, "ask_warning", lambda *a, **k: shown.append("update question") or True)
     monkeypatch.setattr(updates.updater, "frozen", lambda: True)
     monkeypatch.setattr(updates.updater, "preflight", lambda rel: None)     # (hashes the whole copy)
     monkeypatch.setattr(updates.agentfix, "running_pids", lambda *a, **k: [])
@@ -147,25 +162,83 @@ def told(monkeypatch: pytest.MonkeyPatch, update_inline: None) -> list[str]:
     return shown
 
 
-BUSY = {
-    "a run": {"runs": {7: object()}},
-    "a chain between two runs": {"chain_state": chain.State(7, [], "stay")},
-    "a transfer between its halves": {"transfer_job": object()},
-    "a lost run waiting to carry on": {"carry_queue": [object()]},
+BUSY = {     # made afresh for each test: stop_all clears what the window holds
+    "a run": lambda: {"runs": {7: object()}},
+    "a chain between two runs": lambda: {"chain_state": chain.State(7, [], "stay")},
+    "a transfer between its halves": lambda: {"transfer_job": object()},
+    "a lost run waiting to carry on": lambda: {"carry_queue": [object()]},
 }
 
 
 @pytest.mark.parametrize("busy", list(BUSY))
 def test_the_agent_is_not_reinstalled_while_any_bot_is_going(told: list[str], busy: str) -> None:
-    Window(**BUSY[busy]).reinstall_agent("C:/Games/Mist World", "an old agent")
+    Window(**BUSY[busy]()).reinstall_agent("C:/Games/Mist World", "an old agent")
     assert len(told) == 1 and "Stop every running bot" in told[0]
 
 
 @pytest.mark.parametrize("busy", list(BUSY))
-def test_an_update_is_not_started_while_any_bot_is_going(told: list[str], busy: str) -> None:
+def test_an_update_while_any_bot_is_going_asks_then_stops_it_and_goes_on(told: list[str], busy: str) -> None:
     from test_built_copy import REL
-    Window(**BUSY[busy]).install_update(REL)
-    assert told == ["Stop every running bot first, then update."]
+    w = Window(**BUSY[busy]())
+    w.install_update(REL)
+    assert told == ["update question"] and w.stops == 1 and w.downloads == [REL] and not w.updating
+
+
+@pytest.mark.parametrize("busy", list(BUSY))
+def test_refusing_the_question_leaves_everything_going(told: list[str], busy: str,
+                                                       monkeypatch: pytest.MonkeyPatch) -> None:
+    from test_built_copy import REL
+    monkeypatch.setattr(updates, "ask_warning", lambda *a, **k: told.append("update question") or False)
+    w = Window(**BUSY[busy]())
+    w.install_update(REL)
+    assert told == ["update question"] and w.stops == 0 and w.downloads == [] and w.bots_going() and not w.updating
+
+
+def test_bots_that_ended_during_the_question_are_not_stopped_again(told: list[str],
+                                                                   monkeypatch: pytest.MonkeyPatch) -> None:
+    from test_built_copy import REL
+    w = Window(runs={7: object()})
+
+    def answer(*a: Any, **k: Any) -> bool:
+        w.runs.clear()                          # the run finished while the box was open
+        return True
+    monkeypatch.setattr(updates, "ask_warning", answer)
+    w.install_update(REL)
+    assert w.stops == 0 and w.downloads == [REL]
+
+
+def test_a_stop_that_fails_is_said_and_the_update_does_not_start(told: list[str]) -> None:
+    from test_built_copy import REL
+    w = Window(runs={7: object()}, stop_fails=True)
+    w.install_update(REL)
+    assert w.downloads == [] and not w.updating and w.bots_going()
+    assert len(told) == 2 and "Couldn't stop the bots" in told[1]
+
+
+def test_bots_that_do_not_end_in_time_stop_the_update_with_a_message(told: list[str],
+                                                                     monkeypatch: pytest.MonkeyPatch) -> None:
+    from test_built_copy import REL
+    monkeypatch.setattr(updates, "BOTS_STOP_WAIT", 0)
+    monkeypatch.setattr(updates.wx, "CallLater", lambda ms, fn, *a: fn(*a))
+    w = Window(runs={7: object()})
+    w.stop_all = lambda: None                   # type: ignore[method-assign]   # the run stays
+    w.install_update(REL)
+    assert w.downloads == [] and not w.updating
+    assert len(told) == 2 and "didn't stop within" in told[1]
+
+
+def test_bots_that_end_a_little_later_let_the_update_go_on(told: list[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    from test_built_copy import REL
+    later_calls: list[Any] = []
+    monkeypatch.setattr(updates.wx, "CallLater", lambda ms, fn, *a: later_calls.append((fn, a)))
+    w = Window(runs={7: object()})
+    w.stop_all = lambda: None                   # type: ignore[method-assign]
+    w.install_update(REL)
+    assert w.updating and w.downloads == [] and len(later_calls) == 1       # waits, nothing else may start
+    w.runs.clear()
+    fn, args = later_calls[0]
+    fn(*args)
+    assert w.downloads == [REL] and not w.updating
 
 
 def test_with_no_bot_going_the_agent_and_the_update_go_on_to_their_question(told: list[str]) -> None:

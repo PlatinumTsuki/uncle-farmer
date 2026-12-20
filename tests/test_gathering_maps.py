@@ -62,7 +62,8 @@ def test_an_unreachable_explicit_destination_does_not_fall_back(
 
     monkeypatch.setattr(g, "travel", travel)
     gathering.run(as_bot(g), dict(gathering.DEFAULTS, gang=False, sell=False, place=chosen["label"]))
-    assert g.travelled == [(chosen["map"], (chosen["x"], chosen["y"]))]
+    # the named place is tried twice (gathering.WAY_TRIES), then the run stops: no other place is used
+    assert g.travelled == [(chosen["map"], (chosen["x"], chosen["y"]))] * gathering.WAY_TRIES
     assert g.starts == 0
 
 

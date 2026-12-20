@@ -155,6 +155,14 @@ def test_profile_import_confirmation_distinguishes_create_from_replace() -> None
     assert "doesn't create or log in to a Mist World character" in create
 
 
+def test_the_import_question_says_the_choices_a_file_leaves_out_go_back_to_defaults() -> None:
+    note = "all the others go back to their default values"
+    for exists in (True, False):
+        assert note in editing.import_confirmation("Atomix", "Bob", exists, left_out=True)
+        assert note not in editing.import_confirmation("Atomix", "Bob", exists)
+        assert editing.import_confirmation("Atomix", "Bob", exists, True).endswith("values.")
+
+
 def test_the_import_question_says_what_is_replaced_and_what_is_kept() -> None:
     from unclefarmer import settings
     text = editing.import_confirmation("Atomix", "Bob", exists=True)

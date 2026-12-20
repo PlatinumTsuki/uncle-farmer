@@ -25,7 +25,7 @@ from __future__ import annotations
 import os
 from typing import TYPE_CHECKING
 
-from . import gamekeys
+from . import gamekeys, numerals
 from .engine.botparts.base import STOPPING
 from .errors import carry_on
 from .i18n import _
@@ -86,8 +86,9 @@ def read(game_folder: str, char_id: int | None, *, strict: bool = False) -> dict
     out: dict[int, str] = {}
     for line in lines:
         slot, sep, text = line.partition(",")
-        if sep and slot.strip().isascii() and slot.strip().isdigit() and 1 <= int(slot) <= 12 and text.strip():
-            out[int(slot)] = text.strip()
+        number = numerals.to_int(slot.strip())
+        if sep and number is not None and 1 <= number <= 12 and text.strip():
+            out[number] = text.strip()
     return out
 
 

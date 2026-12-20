@@ -14,7 +14,7 @@ from typing import Any, TypedDict, cast
 import wx
 
 from .. import gamekeys, scan, settings, speech
-from ..engine import bosses, combat, keyboard, medals, potions, profilecopy, triggers, xpcard
+from ..engine import bosses, combat, keyboard, medals, potions, profilecopy, triggers, xpcard, zonefarm
 from ..i18n import N_, _
 from ..link import AgentError, AgentLink, games
 from .common import (CONTROL_GAP, Dialog, Form, Handler, KeyDialog, ask, buttons, enable_label, error, first_selected, group, info,
@@ -68,7 +68,7 @@ REQUIRED = {"move.up", "move.down", "move.left", "move.right", "target.west", "t
             "use_key", "category_key"}
 # The bot presses these without checking that they are set, and a value saved empty replaces the default:
 # it would send a key line with no key and stop. So Change key never offers "none" for them.
-ALWAYS_PRESSED = {"discard_key", "enter_key", "esc_key", "action_menu_key", "teleport_key"}
+ALWAYS_PRESSED = set(settings.ALWAYS_PRESSED_KEYS)
 
 
 class PotionTiming(TypedDict):
@@ -1219,11 +1219,38 @@ class AdvancedDialog(Dialog):
             _("Minutes without a kill:"), no_kill or 10, 3, 120)
         self.target_mode = f.choice(_("&Target keys pick:"), [_(n) for n in TARGET_MODE_LABELS],
                                     pick(list(range(len(settings.TARGET_MODES))), p.get("target_mode"), 0))
+        self.zones_group(panel, box)
         f = group(panel, box, _("Walking"))
         self.stuck = f.number(_("Stop after this many &stuck walks in a row:"), p["stuck_limit"], 1, 50)
         reset = wx.Button(panel, label=_("Reset the &fighting settings to their defaults"))
         reset.Bind(wx.EVT_BUTTON, lambda e: self.on_reset_fighting())
         box.Add(reset, 0, wx.TOP, 10)
+
+    def zones_group(self, panel: wx.Window, box: wx.Sizer) -> None:
+        """The box for farming inside the danger zones (engine/zonefarm) and the two fusion power
+        lines. Polson Wetland (engine/poisonmap) uses the lines too, with or without the box, so they
+        are never greyed out. (The reset button leaves all three as they are.)"""
+        p = self.p
+        f = group(panel, box, _("Danger zones and Polson Wetland"))
+        self.hazard_farm = f.check(
+            _("Farm inside poison, lava and fire &zones when protected (farming uses your fight fusion beast, never "
+              "a Swift; for Poison Swamp the Poison Immunity talent is enough; Walk to may then go into them "
+              "too)"), p.get("hazard_farm", False))
+        leave, back = zonefarm.own_lines(p)
+        self.hazard_exit = f.number(_("Leave a zone when fusion power drops to (under 10, at your own risk):"),
+                                    leave, zonefarm.EXIT_LEAST, zonefarm.EXIT_MOST)
+        self.hazard_back = f.number(_("Go back into a zone when fusion power is back to:"), back,
+                                    zonefarm.BACK_LEAST, zonefarm.BACK_MOST)
+
+    def save_zones(self) -> None:
+        """The danger zone choices into the profile (the lines also while unticked). A go back line
+        under 10 above the leave line is raised, and said."""
+        leave, back = self.hazard_exit.GetValue(), self.hazard_back.GetValue()
+        if back < leave + zonefarm.LINES_APART:
+            back = leave + zonefarm.LINES_APART
+            info(self, _("Go back value raised to {n}: it must be at least 10 above the leave value", n=back))
+        self.p["hazard_farm"] = self.hazard_farm.GetValue()
+        self.p["hazard_exit_power"], self.p["hazard_back_power"] = leave, back
 
     def health_page(self, nb: wx.Notebook) -> None:
         p = self.p
@@ -1342,6 +1369,13 @@ class AdvancedDialog(Dialog):
         p["keys_by_hand"] = sorted(typed)
 
     def on_ok(self, _evt: wx.Event) -> None:
+        refilled: list[str] = []
+        for k, label in KEYS:
+            if k in ALWAYS_PRESSED and not (self.keys[k] or "").strip():
+                self.keys[k] = settings.PROFILE_DEFAULTS[k]      # the bot never presses an empty key
+                refilled.append(_("{action}: '{value}'", action=_(label), value=self.keys[k]))
+        if refilled:
+            info(self, _("These keys were empty and are back to their defaults:\n{items}", items="\n".join(refilled)))
         for k, label in KEYS:
             v = (self.keys[k] or "").strip().lower()
             if (k in REQUIRED or k in ALWAYS_PRESSED or v not in ("", "auto")) and not key_ok(v):
@@ -1417,6 +1451,7 @@ class AdvancedDialog(Dialog):
         p["sheet_every"] = self.sheet_every.GetValue()
         p["drop_tail_seconds"] = self.drop_tail.GetValue()
         p["close_popups"] = self.close_popups.GetValue()
+        self.save_zones()
         if self.fighting_reset:
             for key in MAIN_FIGHTING:      # the character window's own boxes (it shows them again)
                 p[key] = copy.deepcopy(settings.PROFILE_DEFAULTS[key])

@@ -1263,10 +1263,10 @@ def run(b: Bot, what: str, opts: Mapping[str, Any]) -> object:
         if "names" in opts:
             names: list[str] = list(opts["names"])
             most = int(opts.get("max_price") or 0)
-            if not names or most <= 0:
-                raise Stopped(_("at what price at most? write max=<gold coins a unit>"))
+            if not names or opts.get("max_price") is None:      # (max=0 written out means no limit)
+                raise Stopped(_("at what price at most? write max=<gold coins a unit>, or max=0 for no limit"))
             found = search(b, Search(kind="cheapest", names=names, cat=opts.get("cat"), max_price=most))
-            exact = [x for x in found if is_named(x, names)]
+            exact = list(found) if opts.get("partial") else [x for x in found if is_named(x, names)]
             orders = cheapest_orders(exact, int(opts.get("count") or 1), most)
             if not orders:
                 others = sorted({x.label for x in found if not is_named(x, names)})[:LIST_NAMES_SAID]

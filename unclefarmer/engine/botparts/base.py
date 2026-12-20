@@ -15,6 +15,8 @@ from ...link import AgentError
 DIRECTIONS: dict[tuple[int, int], str] = {(1, 0): "right", (-1, 0): "left", (0, 1): "down", (0, -1): "up"}  # y grows south
 MOVE_SHOT_REACH = 8.0   # shooting while walking only for a character that hits from this far
 NPC_HP = 20000000   # town NPCs report exactly this much HP; never a target
+AGENT_SHEET = 43    # from here `ask sheet` reads the character sheet without the key or its window
+GOAL_SEARCH = 20    # cells searched for open ground round a walk's goal that is a wall (walk_to)
 CONFIRM = r"(?i)^\s*(ok|yes|confirm|sure|accept|确定|是)\b"   # the only follow-up entry ride() accepts
 
 
@@ -68,8 +70,10 @@ class Stopped(Exception):
 
     stay: bool      # a follow/come run ends beside the player, not at its end place
     asked: bool     # a player asked for it (home): not farming ending by itself, so no after-stop action
-    chain_end: str  # for a character chain (Run.end_kind): "done" (nothing more today), "day_over"
+    chain_end: str  # for a character chain (Run.end_kind): "done" (nothing more today), "day_over",
+    #                 "stuck" (it needs its player), "refused" (nothing of it could be farmed: not ticked)
     plan_rule: bool  # the run ended the way the plan said (its stop_when rule, the next level, every farm done): no trouble
+    stuck_in_zone: bool  # couldn't get out of a danger zone: the player takes over, nowhere else is walked to
 
     def __init__(self, *args: object, final: bool = False) -> None:
         super().__init__(*args)
@@ -91,6 +95,16 @@ class NoWay(Stopped):
     """No way there that the bot knows: a map it can't plan its way to (a dungeon entered through
     an NPC), or no walk across this map. A run stops on it like any Stopped; following catches it
     and waits for a teleport to the team leader instead (follow._wait_for_leader)."""
+
+
+class FarmRefused(Stopped):
+    """A farm refused: a map poisoned all over with nothing protecting us there (engine/poisonmap).
+    A script passes over its line (script._do_farm). started: the farm was already under way;
+    went_in: it got onto the map first."""
+
+    def __init__(self, *args: object, started: bool = False, went_in: bool = False) -> None:
+        super().__init__(*args)
+        self.started, self.went_in = started, went_in
 
 
 class GameBroken(Stopped):

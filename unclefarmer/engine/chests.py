@@ -20,6 +20,10 @@ even in the middle of a fight, and out of sight since - and, when there is one w
 with no boss near it and nothing hitting us, goes and opens it the way talk() opens an NPC. A chest
 that wouldn't open is left alone for a while, so a chest behind a wall can't hold up the farm. A
 player who'd rather not can turn it off (profile open_chests).
+
+Farming inside a danger zone (engine/zonefarm), a chest is opened there like any other. A reason to
+leave the zone comes first: none is started then, and one under way stops, to be tried later
+(hazards.errand).
 """
 
 from __future__ import annotations
@@ -28,7 +32,7 @@ import math
 from typing import TYPE_CHECKING, Any
 
 from ..i18n import _
-from . import bosses, transactions
+from . import bosses, hazards, transactions
 
 if TYPE_CHECKING:
     from .bot import Bot
@@ -109,7 +113,8 @@ def stops_walk(bot: Bot, snap: dict[str, Any]) -> bool:
 
 def pick(bot: Bot, snap: dict[str, Any]) -> dict[str, Any] | None:
     """The chest to open now: the nearest one in sight we can walk to, no boss near it and not
-    left alone. None when there is none, or when something is hitting us (that fight first)."""
+    left alone. None when there is none, when something is hitting us (that fight first), or when a
+    danger zone we farm must be left first."""
     found = in_sight(snap)
     known: Chests | None = getattr(bot, "chests", None)
     if (not found and not (known and known.seen)) or not bot.p.get("open_chests", True) or bot.in_instance:
@@ -117,7 +122,7 @@ def pick(bot: Bot, snap: dict[str, Any]) -> dict[str, Any] | None:
     now = bot.clock.time()
     where: dict[str, Any] = snap.get("map") or {}
     found += bot.chests.remembered(where.get("id"), now, {e["id"] for e in found})
-    if not found or bot.attackers():
+    if not found or bot.attackers() or hazards.leave_due(bot):
         return None
     keep = bot.p.get("boss_distance", 40)
     boss_list = bosses.in_sight(snap) if keep else []
@@ -140,6 +145,13 @@ def open_nearby(bot: Bot, snap: dict[str, Any]) -> bool:
     chest = pick(bot, snap)
     if chest is None:
         return False
+    with hazards.errand(bot):     # (inside a zone: a reason to leave it stops the chest)
+        _go_for(bot, snap, chest)
+    return True
+
+
+def _go_for(bot: Bot, snap: dict[str, Any], chest: dict[str, Any]) -> None:
+    """open_nearby's walk, opening and words for the chest picked."""
     me = snap["self"]
     n = int(round(math.hypot(chest["x"] - me["x"], chest["y"] - me["y"])))
     if chest.get("remembered"):
@@ -149,7 +161,9 @@ def open_nearby(bot: Bot, snap: dict[str, Any]) -> bool:
     before = _bag(bot)
     if chest.get("remembered") and _gone_on_the_way(bot, chest):
         bot.log(_("the chest is gone: someone else opened it"))
-        return True
+        return
+    if hazards.errand_over(bot):
+        return                    # the walk out comes first; the chest is tried later
     try:
         with bot.timed("approach"):
             opened = _open(bot, chest)
@@ -157,6 +171,8 @@ def open_nearby(bot: Bot, snap: dict[str, Any]) -> bool:
         bot.close_dialogs()
         bot.set_modes()           # talk() left the target key on NPCs
         bot.modes_done = True
+    if not opened and hazards.errand_over(bot):
+        return                    # stopped to walk out: neither left alone nor taken for gone
     c = bot.chests
     if opened or not in_sight(bot.snap(), chest["id"]):
         c.forget(cid=chest["id"])
@@ -170,7 +186,6 @@ def open_nearby(bot: Bot, snap: dict[str, Any]) -> bool:
         c.skip[chest["id"]] = bot.clock.time() + GIVE_UP
     else:
         bot.log(_("the chest is gone: someone else opened it"))
-    return True
 
 
 def _gone_on_the_way(bot: Bot, chest: dict[str, Any]) -> bool:

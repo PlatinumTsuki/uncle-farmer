@@ -1,3 +1,4 @@
+# pyright: reportUnknownLambdaType=false, reportUnknownArgumentType=false
 """Updates on a real NTFS folder: what a declined or repeated update leaves behind, a damaged rescue
 copy, an installation reached through a junction, and what the player is told."""
 from __future__ import annotations
@@ -824,8 +825,9 @@ def test_a_second_press_while_the_installation_is_read_starts_nothing(monkeypatc
     assert calls == [1] and len(handed_back) == 1
 
 
-def test_a_bot_started_while_the_installation_was_read_stops_the_update(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_bot_started_while_the_installation_was_read_asks_before_the_update(monkeypatch: pytest.MonkeyPatch) -> None:
     from test_built_copy import REL
+    from unclefarmer.gui.mainparts import updates
     w, messages, handed_back = _checking_window(monkeypatch)
     monkeypatch.setattr(updater, "preflight", returning(None))
     w.install_update(REL)
@@ -833,9 +835,11 @@ def test_a_bot_started_while_the_installation_was_read_stops_the_update(monkeypa
     while not handed_back and time.monotonic() < deadline:
         time.sleep(0.01)
     w.runs[7] = object()                       # the player started a run meanwhile
+    asked: list[str] = []
+    monkeypatch.setattr(updates, "ask_warning", lambda parent, message, *more: asked.append(message) or False)
     handed_back[0][0](*handed_back[0][1:])
-    assert w.downloads == [] and not w.updating
-    assert messages == ["Stop every running bot first, then update."]
+    assert w.downloads == [] and not w.updating and w.runs         # asked; refused: nothing stopped, nothing started
+    assert len(asked) == 1 and not messages
 
 
 def test_a_download_under_way_is_reported_at_once_not_after_the_wait(app: Path) -> None:

@@ -613,6 +613,8 @@ def hand_over(b: Bot) -> str | None:
 def at_end(b: Bot) -> None:
     """The run's last gestures, on its last map: the team handed over, or (still ours) managed
     from the town until the player stops the run."""
+    if state(b).handed:
+        return                        # already handed over (the end ran twice): nothing left to give
     if b.p.get("team_hand_over", False) and hand_over(b):
         return
     if b.p.get("team_stay_in_town", False) and not state(b).off:

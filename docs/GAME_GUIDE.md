@@ -31,7 +31,7 @@ who wants to automate more of the game.
 | 30 | Central Plains: Giant Rock City (first capital: weddings, competitions, Gang Tournament), Mettle Village, Starlight Village |
 | 30 | Beauty of River and Mountain (fishing), Abundant Green Hills (herbs), Underground Mine (mining, by cable car) |
 | 31-35 | Wolf Prairie |
-| 36-40 | Polson Wetland |
+| 36-40 | Polson Wetland (poisoned all over: see Ground that hurts) |
 | 41-45 | Vincent Snowfields |
 | 45 | Fertile Wilds: White Sand City, Traveler Camp, Tari Village |
 | 46-50 | Carter Plain |
@@ -148,6 +148,27 @@ following a player), the card is paused at once with the pause tick.
 - **Morality:** starts at 0, from -2000 to 2000, and sets the name's colour. Killing players costs
   morality; red and black names can drop items when killed, and black names risk 20% equipment
   wreck on every death. Farming monsters on public maps gives +5 every 10 minutes.
+
+
+## Ground that hurts
+
+Some ground takes HP by itself, with no monster casting anything. The worst takes 45% of the maximum
+HP at a time, in pulses that can also come in bursts (65 to 85% gone within 2 seconds), so running out
+does not save an unprotected character. Only never standing there does.
+
+- **Margit Rainforest, the Poison Swamp:** a square in the middle of the mud. The mud round it is
+  harmless.
+- **The volcanic cave, the lava lake,** and **Black Forest, the bonfire** in the courtyard of the dark
+  enclosure.
+- **Polson Wetland:** the whole map is poisoned the same way. Nothing can be gathered there.
+
+**What protects:** a fusion beast, any kind, protects from all of them (a Swift one too, though it
+blocks every skill). The General talent Poison Immunity protects from the poison (the swamp and Polson
+Wetland), not from lava or fire.
+
+*For the bot:* it keeps out of the swamp, the lava lake and the bonfire, and farms inside one (or walks
+into one with Walk to), or farms Polson Wetland, only when protected (User Guide, "Danger zones" and
+"Polson Wetland and its poison").
 
 
 ## Character

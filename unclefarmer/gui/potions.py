@@ -130,10 +130,10 @@ class PotionMakerDialog(ToolDialog):
         return True
 
     def unpriced(self, now: dict[str, Any]) -> list[str]:
-        """The materials the plan needs (from the last scan of the bag, whatever it already holds) that have no
-        most price: the market's cheapest lots of those are bought at any price."""
+        """The materials the plan still lacks (from the last scan of the bag: what the bag already holds enough of
+        is not bought) that have no most price: the market's cheapest lots of those are bought at any price."""
         priced = {m.lower() for m, n in now["prices"].items() if n}
-        needed = {m.lower() for m in pm.plan(self.bag, now).materials}
+        needed = {m.lower() for m, k in pm.plan(self.bag, now).missing.items() if k > 0}
         return [m for m in pm.MATERIALS if m.lower() in needed and m.lower() not in priced]
 
     def done(self, code: int) -> None:

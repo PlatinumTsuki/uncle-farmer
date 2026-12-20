@@ -18,7 +18,7 @@ from typing import Any
 from .. import trust
 from ..clock import CLOCK, Clock, StopFlag
 from ..link import GameLink
-from . import chests, fieldnotes, repair
+from . import chests, fieldnotes, hazards, repair
 from .kills import KillTracker
 from .botparts.base import (CONFIRM, DIRECTIONS, NPC_HP, Respawned, Stopped, potion_kind, skill_things,
                             snap_map)
@@ -143,8 +143,12 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         self.check_only = False           # nothing but "Check only" lines: ends where it read, keeps a dungeon
         self.walk_left = None             # steps still to walk on this map, on a trip (None: not known)
         self.walk_target = None           # (map, cell) of the walk under way, for walk_left
+        self.walk_leaves = False          # ... it heads out of the map
         self.player_here = False          # this run is the walking assistant's: the player is at the keyboard
         self.walk_only = False            # the walking assistant (go): Swift beast all the way, no fights
+        self.walk_into_zones = False      # the Walk to window's run: it may walk into a danger zone
+        self.home_errand = False          # a message's `home`: never into a poisoned map without its talent
+        self.keyboard_tool = False        # a keyboard tool's run: never walked off a poisoned map
         # Travel and supplies: what a trip and a restock know, created here in one place (master plan,
         # Phase 5). Readers that still pass getattr a default must pass these same values
         # (tests/test_run_state.py).
@@ -152,11 +156,14 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         self.chest_hunting = False        # a chest hunt's walk: a trip's mount, but the farm map's boss stop and flight
         self.readying_dungeon = False     # at a dungeon's door: long buffs go up (combat.buffs_between_fights)
         self.on_farm_run = False          # this run is a farming one (travel checks restocking on the way)
-        self.farmed = False               # it got to its farming map: the after-stop actions may run
+        self.team_at_end = False          # the run ends with the Team tab's gestures (runner.TEAM_AT_END_TOOLS)
+        self.farmed = False             # it got to its farming map: the after-stop actions may run
         self.crossing_poison = False      # walking through Polson Wetland's poison right now
         self.warned_poison = False        # said once that crossing it needs the talent
         self.ways_out = {}                # {map we couldn't plan out of: (where its way out led, cell)}
         self.rides_too_high = {}          # {transport id: the level it needs}: left out of plans this run
+        self.told_stale_zones = set[tuple[int, str]]()   # the danger zones said not to match their map this run
+        self.zone = hazards.ZoneState()   # the danger zones: walking out of one, what was said
         self.told_too_high = set[Any]()   # the rides above our level said so far this run
         self.restocking = False           # a restock trip is under way
         self.restock_looked = 0.0         # when the restock rules were last looked at while farming

@@ -274,9 +274,11 @@ class ChainMixin(FrameParts):
             what = "next"
         st.phase = ""
         if what == "stop":
-            # Stop pressed: the player's own answer. Called away, or another player in the game: by itself
-            self.cancel_chain(None if run.stop_event.is_set() else
-                              _("The character chain stopped: its character was called away, or a player took its game."))
+            # Stop pressed: the player's own answer. Called away, another player in the game, or stuck in a
+            # danger zone: by itself
+            why = (_("The character chain stopped: {why}", why=run.why) if run.end_kind == "stuck" else
+                   _("The character chain stopped: its character was called away, or a player took its game."))
+            self.cancel_chain(None if run.stop_event.is_set() else why)
         elif what == "over":
             gathering = [row for row in st.rows if row.do == "gather"]
             if chain.next_row(gathering, chain.done_today(), st.failed) is not None:

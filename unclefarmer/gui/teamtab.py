@@ -9,6 +9,7 @@ from typing import Any, TypedDict, cast
 
 import wx
 
+from .. import numerals
 from ..engine import teamhunt
 from ..i18n import N_, _
 from .common import enable_label, group, show_control
@@ -64,7 +65,12 @@ def names_text(values: object) -> str:
 def names_list(text: str) -> list[str | int]:
     """The text box's names and ids (spaces, commas or semicolons between them: a player's name has no
     space); a number is an id."""
-    return [int(part) if part.isascii() and part.isdigit() else part for part in re.split(r"[\s,;]+", text) if part]
+    out: list[str | int] = []
+    for part in re.split(r"[\s,;]+", text):
+        if part:
+            number = numerals.to_int(part)
+            out.append(part if number is None else number)
+    return out
 
 
 def _below(v: object, default: int) -> int:

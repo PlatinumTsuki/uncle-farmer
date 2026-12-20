@@ -53,6 +53,7 @@ class Notes:
     untrackable: Set[int] = frozenset()      # the target keys won't take it where it stands
     refused_again: Set[int] = frozenset()    # ... after more than one refusal there
     reach: float = 0.0                       # how far we hit from
+    danger: Set[int] = frozenset()           # standing in a danger zone (engine/hazards)
 
 
 @dataclass
@@ -132,9 +133,13 @@ def choose(snap: dict[str, Any], rules: Rules, notes: Notes,
         if why is None:
             hitting_us = e["id"] in notes.hitting
             steps[e["id"]] = walk(e, None if hitting_us else rules.limit)
-            if steps[e["id"]] == math.inf and not hitting_us:
-                # no walkable way to it, or further than the chase: never picked, whatever the patrol mode
-                why = "far" if rules.limit is not None and walk(e, None) < math.inf else "no way"
+            unreached = steps[e["id"]] == math.inf
+            if unreached and not hitting_us and rules.limit is not None and walk(e, None) < math.inf:
+                why = "far"         # further than the chase: never picked, whatever the patrol mode
+            elif unreached and e["id"] in notes.danger:
+                why = "danger"      # in a danger zone with no safe ground within reach: not even an attacker
+            elif unreached and not hitting_us:
+                why = "no way"      # no walkable way to it
             elif doomed(e, steps[e["id"]]):
                 # it will be dead before we get there. One attacking us too, when someone else is killing
                 # it (doomed() keeps one attacking us that nobody else claims): the walk to it would turn it

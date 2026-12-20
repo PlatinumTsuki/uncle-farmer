@@ -152,7 +152,8 @@ def after_run(state: State, stopped: bool, ended_by_itself: bool, game_lost: boo
               end_kind: str = "") -> str:
     """What the chain does once the run of its current row has ended: "next" (go on), "wait" (its
     lost game is being opened again: the carried-on run's end decides), "stop" (the player stopped
-    it, called the character away, or took the game), or "over" (the day's farming is over). The
+    it, called the character away, or took the game, or it is stuck in a danger zone), or "over" (the
+    day's farming is over). The
     row's mark is made here."""
     row = state.current
     advance, state.advance = state.advance, False
@@ -161,10 +162,13 @@ def after_run(state: State, stopped: bool, ended_by_itself: bool, game_lost: boo
     if advance:
         mark(row.profile, 0.0)
         return "next"
-    if stopped or end_kind in ("player", "called_away"):
+    if stopped or end_kind in ("player", "called_away", "stuck"):
         return "stop"
     if end_kind == "day_over":
         return "over"
+    if end_kind == "refused":                    # nothing of it could be farmed: both tries at once
+        state.failed[row.profile] = TRIES
+        return "next"
     if end_kind == "done":                       # its drop time or level rule: nothing more today
         mark(row.profile, 0.0)
         return "next"
