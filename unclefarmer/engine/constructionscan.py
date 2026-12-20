@@ -131,18 +131,37 @@ def _title(rows: list[tuple[str, float]]) -> str:
     return TITLE if percents == sorted(percents) else HIGHLANDS_TITLE
 
 
+def unread(report: dict[str, Any]) -> int:
+    """How many places couldn't be read: never counted as finished."""
+    return sum(1 for row in report["rows"] if row[1] is None)
+
+
+def nothing_to_tell(report: dict[str, Any]) -> bool:
+    """Every place that was read is at 100%, but some weren't read: nothing true to publish."""
+    return unread(report) > 0 and all(row[1] is None or float(row[1]) >= 100 for row in report["rows"])
+
+
+def nothing_to_tell_line(report: dict[str, Any]) -> str:
+    return _("construction scanner: every place that was read is at 100%, but {unread} couldn't be read, "
+             "so nothing is published", unread=unread(report))
+
+
 def message(report: dict[str, Any], highlands_first: bool | None = None) -> str:
     """The one line to publish: what isn't finished, the least complete first, within LONG_TEXT."""
     open_rows = [r for r in _least_first(report, highlands_first) if r[1] < 100]
+    missing = unread(report)
+    tail = "%d couldn't be read" % missing if missing else ""
     if not open_rows:
-        return ALL_FINE
+        return "%s: %s" % (TITLE, tail) if missing else ALL_FINE
+    tail = "; " + tail if tail else ""
+    most = LONG_TEXT - len(tail)
     text = _title(open_rows) + ":"
     for i, (what, percent) in enumerate(open_rows):
         part = "%s %s %.1f%%" % ("" if i == 0 else ";", what, percent)
-        if len(text) + len(part) + len(" and %d more" % len(open_rows)) > LONG_TEXT:
-            return text + " and %d more" % (len(open_rows) - i)
+        if len(text) + len(part) + len(" and %d more" % len(open_rows)) > most:
+            return text + " and %d more" % (len(open_rows) - i) + tail
         text += part
-    return text
+    return text + tail
 
 
 def message_lines(report: dict[str, Any], highlands_first: bool | None = None) -> list[str]:
@@ -150,8 +169,11 @@ def message_lines(report: dict[str, Any], highlands_first: bool | None = None) -
     the title, then each camp, and each highland with its open turret and wall together, the least
     complete first, within LONG_TEXT counting the line breaks. No line ends in a space."""
     open_rows = [r for r in _least_first(report, highlands_first) if r[1] < 100]
+    missing = unread(report)
+    tail = ["%d couldn't be read" % missing] if missing else []
     if not open_rows:
-        return [ALL_FINE]
+        return [TITLE + ":"] + tail if missing else [ALL_FINE]
+    most = LONG_TEXT - sum(1 + len(line) for line in tail)
     places: dict[str, list[tuple[str, float]]] = {}      # in order of the least complete part of each
     for what, percent in open_rows:
         m = re.match(r"^(highland \d+) (\w+)$", what)
@@ -164,12 +186,12 @@ def message_lines(report: dict[str, Any], highlands_first: bool | None = None) -
             line = "%s: %s" % (place, ", ".join("%s %.1f%%" % (name, percent) for name, percent in ordered))
         else:
             line = "%s %.1f%%" % (place, parts[0][1])
-        if used + 1 + len(line) + len(" and %d more" % (len(places) - i)) > LONG_TEXT:
+        if used + 1 + len(line) + len(" and %d more" % (len(places) - i)) > most:
             lines.append("and %d more" % (len(places) - i))
             break
         lines.append(line)
         used += 1 + len(line)
-    return lines
+    return lines + tail
 
 
 def details(report: dict[str, Any], highlands_first: bool | None = None) -> str:
@@ -251,8 +273,14 @@ def scan(b: Bot, taken: bool | None = None) -> dict[str, Any]:
                               "rows": rows, "sent": before.get("sent") or {}}
     jsonio.save(_path(), report, indent=1)
     unfinished = sum(1 for _what, percent in rows if percent is not None and percent < 100)
-    b.log(_("construction scanner: {n} places read, {open} under 100%; open Tools, Construction scanner "
-            "to read the report", n=len(rows), open=unfinished), speak=True)
+    missing = unread(report)
+    if missing:
+        b.log(_("construction scanner: {n} places read, {open} under 100%, {unread} couldn't be read; open Tools, "
+                "Construction scanner to read the report", n=len(rows) - missing, open=unfinished, unread=missing),
+              speak=True)
+    else:
+        b.log(_("construction scanner: {n} places read, {open} under 100%; open Tools, Construction scanner "
+                "to read the report", n=len(rows), open=unfinished), speak=True)
     return report
 
 
@@ -429,6 +457,9 @@ def scan_and_publish(b: Bot, kind: str, lines: bool | None = None, taken: bool |
         return
     b.close_dialogs()
     report = scan(b, taken)
+    if nothing_to_tell(report):           # what was sent last stays remembered: nothing is known to be finished
+        b.log(nothing_to_tell_line(report), speak=True)
+        return
     if message(report, highlands_first) == ALL_FINE:
         for k in kinds:
             _note_sent(b, report, k, None)
@@ -496,6 +527,9 @@ def publish(b: Bot, kind: str | Sequence[str], lines: bool | None = None, highla
     if not written_by(report, chores.who(b)):
         raise Stopped(_("the kept construction report was read by {who}, not by this character, and may be another "
                         "gang's: scan with this character first", who=report.get("by") or "?"), final=True)
+    if nothing_to_tell(report):
+        b.log(nothing_to_tell_line(report), speak=True)
+        return
     kinds = kinds_of(kind)
     several = len(kinds) + len(unchanged) > 1
     state = {k: "unsent" for k in kinds}

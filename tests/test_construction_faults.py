@@ -357,3 +357,54 @@ def test_noting_a_send_keeps_the_scan_another_game_saved_meanwhile(typed: list[s
     kept = hr.load() or {}
     assert kept["by"] == "Bob" and kept["rows"] == newer["rows"]
     assert kept["sent"] == {"Bob|system": "old", "Hero|broadcast": hr.message({"rows": ROWS})}
+
+
+def _unread_report(*percents: float | None) -> dict[str, object]:
+    return {"rows": [["highland %d wall" % (i + 1), p] for i, p in enumerate(percents)], "by": "Hero", "by_key": "Hero"}
+
+
+def test_an_unread_place_is_never_reported_as_finished() -> None:
+    from unclefarmer.engine import constructionscan
+    for percents in [(None, None), (100.0, None)]:
+        report = _unread_report(*percents)
+        assert constructionscan.nothing_to_tell(report)
+        assert constructionscan.message(report) != constructionscan.ALL_FINE
+        assert constructionscan.ALL_FINE not in constructionscan.message_lines(report)
+    report = _unread_report(40.0, None, None)
+    assert not constructionscan.nothing_to_tell(report)
+    assert constructionscan.message(report).endswith("40.0%; 2 couldn't be read")
+    assert constructionscan.message_lines(report)[-1] == "2 couldn't be read"
+    assert constructionscan.message(_unread_report(100.0)) == constructionscan.ALL_FINE
+
+
+def test_a_long_report_keeps_room_for_the_unread_places() -> None:
+    from unclefarmer.engine import constructionscan
+    report = _unread_report(*([50.0] * 80 + [None]))
+    line = constructionscan.message(report)
+    assert len(line) <= constructionscan.LONG_TEXT and line.endswith("1 couldn't be read")
+    lines = constructionscan.message_lines(report)
+    assert len("\n".join(lines)) <= constructionscan.LONG_TEXT and lines[-1] == "1 couldn't be read"
+
+
+def test_nothing_is_published_when_only_unread_places_are_left(monkeypatch: pytest.MonkeyPatch) -> None:
+    from unclefarmer.engine import constructionscan
+    said: list[str] = []
+
+    class Quiet:
+        def log(self, text: str, speak: bool = False) -> None:
+            said.append(text)
+
+    def kept() -> dict[str, object]:
+        return _unread_report(100.0, None)
+
+    def mine(report: object, character: object) -> bool:
+        return True
+
+    def nobody(bot: object) -> str:
+        return "Hero"
+
+    monkeypatch.setattr(constructionscan, "load", kept)
+    monkeypatch.setattr(constructionscan, "written_by", mine)
+    monkeypatch.setattr(constructionscan.chores, "who", nobody)
+    constructionscan.publish(Quiet(), "announcement")  # pyright: ignore[reportArgumentType]
+    assert len(said) == 1 and "1 couldn't be read" in said[0]

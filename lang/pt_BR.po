@@ -7803,6 +7803,10 @@ msgstr "relatório publicado; {n} relatórios antigos seus removidos"
 msgid "construction report: {summary}"
 msgstr ""
 
+msgid ""
+"construction scanner: every place that was read is at 100%, but {unread} couldn't be read, so nothing is published"
+msgstr ""
+
 msgid "construction scanner: everything is at 100%, nothing published"
 msgstr "scanner de construções: tudo em 100%, nada publicado"
 
@@ -7826,6 +7830,10 @@ msgstr ""
 
 msgid ""
 "construction scanner: the game's agent is too old for line breaks, so this goes out as one line; restart Mist World so it loads the new one"
+msgstr ""
+
+msgid ""
+"construction scanner: {n} places read, {open} under 100%, {unread} couldn't be read; open Tools, Construction scanner to read the report"
 msgstr ""
 
 msgid ""

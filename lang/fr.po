@@ -7944,6 +7944,11 @@ msgstr "rapport de construction publié ; {n} de vos anciens rapports supprimés
 msgid "construction report: {summary}"
 msgstr "rapport de construction : {summary}"
 
+msgid ""
+"construction scanner: every place that was read is at 100%, but {unread} couldn't be read, so nothing is published"
+msgstr ""
+"scanner de construction : tous les lieux lus sont à 100 %, mais {unread} n'ont pas pu être lus, donc rien n'est publié"
+
 msgid "construction scanner: everything is at 100%, nothing published"
 msgstr "Construction scanner : tout est à 100 %, rien de publié"
 
@@ -7971,6 +7976,11 @@ msgid ""
 "construction scanner: the game's agent is too old for line breaks, so this goes out as one line; restart Mist World so it loads the new one"
 msgstr ""
 "Construction scanner : l'agent du jeu est trop ancien pour les retours à la ligne, le texte part donc sur une seule ligne ; redémarrez Mist World pour charger le nouveau"
+
+msgid ""
+"construction scanner: {n} places read, {open} under 100%, {unread} couldn't be read; open Tools, Construction scanner to read the report"
+msgstr ""
+"scanner de construction : {n} lieux lus, {open} sous les 100 %, {unread} illisibles ; ouvrez Tools, Construction scanner pour lire le rapport"
 
 msgid ""
 "construction scanner: {n} places read, {open} under 100%; open Tools, Construction scanner to read the report"

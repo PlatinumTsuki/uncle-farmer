@@ -7880,6 +7880,11 @@ msgstr ""
 msgid "construction report: {summary}"
 msgstr "construction report: {summary}"
 
+msgid ""
+"construction scanner: every place that was read is at 100%, but {unread} couldn't be read, so nothing is published"
+msgstr ""
+"construction scanner: jitni jagahein parhi gayin sab 100% par hain, lekin {unread} parhi nahi ja sakin, is liye kuch publish nahi hua"
+
 msgid "construction scanner: everything is at 100%, nothing published"
 msgstr "construction scanner: sab 100% par hai, kuch publish nahi hua"
 
@@ -7907,6 +7912,11 @@ msgid ""
 "construction scanner: the game's agent is too old for line breaks, so this goes out as one line; restart Mist World so it loads the new one"
 msgstr ""
 "construction scanner: game ka agent line break ke liye purana hai, is liye yeh ek line mein jayegi; Mist World dobara shuru karein taake naya load ho"
+
+msgid ""
+"construction scanner: {n} places read, {open} under 100%, {unread} couldn't be read; open Tools, Construction scanner to read the report"
+msgstr ""
+"construction scanner: {n} jagahein parhi gayin, {open} 100% se kam, {unread} parhi nahi ja sakin; report parhne ke liye Tools, Construction scanner kholen"
 
 msgid ""
 "construction scanner: {n} places read, {open} under 100%; open Tools, Construction scanner to read the report"

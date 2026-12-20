@@ -164,7 +164,7 @@ def keep(rows: list[Any]) -> None:
 def test_the_line_lists_what_is_unfinished_the_least_complete_first() -> None:
     text = hr.message({"rows": [["highland 38 turret", 90.0], ["Level 5 Magic Cannon", 62.0],
                                 ["highland 41 turret", 100.0], ["highland 38 wall", None]]})
-    assert text == hr.TITLE + ": Level 5 Magic Cannon 62.0%; highland 38 turret 90.0%"
+    assert text == hr.TITLE + ": Level 5 Magic Cannon 62.0%; highland 38 turret 90.0%; 1 couldn't be read"
 
 
 def test_everything_at_100_percent_says_so() -> None:
@@ -371,7 +371,9 @@ def test_each_highland_is_one_line_with_its_turret_and_wall_together() -> None:
 
 
 def test_a_finished_report_is_still_the_one_line_that_says_so() -> None:
-    assert hr.message_lines({"rows": [["highland 38 turret", 100.0], ["highland 38 wall", None]]}) == [hr.ALL_FINE]
+    assert hr.message_lines({"rows": [["highland 38 turret", 100.0]]}) == [hr.ALL_FINE]
+    unread = {"rows": [["highland 38 turret", 100.0], ["highland 38 wall", None]]}
+    assert hr.message_lines(unread) == [hr.TITLE + ":", "1 couldn't be read"]
 
 
 def test_a_long_report_by_lines_counts_the_places_left_out() -> None:
@@ -611,11 +613,12 @@ CAMPS_ROWS = [["Level 5 Magic Cannon", 40.0], ["highland 80 turret", 95.0], ["Le
 def test_highlands_first_lists_every_highland_entry_then_the_camps_each_least_complete_first() -> None:
     report = {"rows": CAMPS_ROWS}
     assert hr.message(report) == (hr.TITLE + ": Level 5 Supply Camp 20.0%; Level 5 Magic Cannon 40.0%; "
-                                  "highland 80 turret 95.0%; highland 58 wall 98.0%")
+                                  "highland 80 turret 95.0%; highland 58 wall 98.0%; 1 couldn't be read")
     assert hr.message(report, True) == (hr.HIGHLANDS_TITLE + ": highland 80 turret 95.0%; highland 58 wall 98.0%; "
-                                        "Level 5 Supply Camp 20.0%; Level 5 Magic Cannon 40.0%")
+                                        "Level 5 Supply Camp 20.0%; Level 5 Magic Cannon 40.0%; 1 couldn't be read")
     assert hr.message_lines(report, True)[1:] == ["highland 80: turret 95.0%", "highland 58: wall 98.0%",
-                                                  "Level 5 Supply Camp 20.0%", "Level 5 Magic Cannon 40.0%"]
+                                                  "Level 5 Supply Camp 20.0%", "Level 5 Magic Cannon 40.0%",
+                                                  "1 couldn't be read"]
     shown = hr.details(report, True).splitlines()
     assert shown[0].startswith("highland 80") and shown[2].startswith("Level 5 Supply Camp")
     assert shown[-1] == "highland 67 turret: couldn't be read"      # the unreadable stay at the end

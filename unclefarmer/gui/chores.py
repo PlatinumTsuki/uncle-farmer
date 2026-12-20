@@ -630,6 +630,10 @@ class ConstructionScanDialog(Dialog):
             wx.MessageBox(_("Tick at least one way of publishing: gang announcement, broadcast or system message."),
                           _("Construction scanner"), wx.OK | wx.ICON_INFORMATION, self)
             return
+        if constructionscan.nothing_to_tell(self.report):
+            wx.MessageBox(constructionscan.nothing_to_tell_line(self.report), _("Construction scanner"),
+                          wx.OK | wx.ICON_INFORMATION, self)
+            return
         self.kinds = ",".join(kinds)
         ask = self.confirmation(kinds)
         if wx.MessageBox(ask, _("Construction scanner"), wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION, self) == wx.YES:

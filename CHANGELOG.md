@@ -4,6 +4,7 @@
 
 **Construction scanner: highlands first, several ways of publishing at once, the report always whole**
 
+- A place that couldn't be read is no longer counted as finished. The scan says how many; a published report ends with "N couldn't be read"; when everything that was read is at 100% but places are missing, nothing is published.
 - New checkbox in Tools, Construction scanner: **Highlands first** (off by default, remembered). Every highland entry is listed first, the least complete first, then the Magic Cannon and Supply Camp. It applies to the window, Copy, Publish and schedules; the bot walks as before. When the order differs from the order by percentage, the published report is headed "Gang constructions, highlands first". In a script: `highlands_first=yes` or `no`.
 - **Publish as** is now three checkboxes: gang announcement (ticked at first), broadcast and system message. Those ticked are sent one after the other, and the log says which went out, which the game didn't confirm and which weren't sent. Script lines take several kinds too (`publish=announcement,broadcast`, `auto=`, `then=`); "nothing changed" still counts for each kind on its own. Existing script lines and schedules work as before.
 - The "Send the whole report, up to 1000 characters" box is gone: a report always goes whole, up to the game's 1000 characters. A schedule whose report used to be cut at 180 characters sends it once more, whole.
