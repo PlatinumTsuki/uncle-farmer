@@ -1063,12 +1063,13 @@ def test_no_beep_over_a_window_of_the_program_waited_for(
         native_programs: tuple[Path, Path], tmp_path: Path) -> None:
     """The copier's box after a failed rollback is being read out. No journal: only the copier is
     waited for, and it has eight seconds to show its window before the first beep is due (a new
-    program can take several seconds to start where it is scanned first)."""
+    program can take several seconds to start where it is scanned first). No second beep falls due:
+    one could land while the ending program's window is already gone."""
     bootstrap = installed(native_programs, tmp_path)
     copier = staged_copier(native_programs, tmp_path)
     result = subprocess.run([str(bootstrap), "--update", str(copier), "4242", "0.5.0", "ab" * 16], cwd=tmp_path,
                             env=dict(os.environ, UF_TEST_COPIER_MS="11000", UF_TEST_COPIER_WINDOW="1",
-                                     **{BEEP_MS: "8000,500"}), timeout=60)
+                                     **{BEEP_MS: "8000,60000"}), timeout=60)
     assert result.returncode == 0 and started(tmp_path / "payload-started") == ""
     assert beeps(tmp_path) == 0
 

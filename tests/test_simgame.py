@@ -106,6 +106,9 @@ def test_another_character_at_the_end_is_left_alone(sim_env: Callable[..., simga
     def switch() -> None:
         switched.append(True)
         game.world.sheet = game.world.sheet_seen = game.world.sheet_due = None
+        # a real switch takes seconds: the bot's 0.15 s memory of who is in the game is long gone
+        if s.run.bot is not None:
+            s.run.bot._snap_at = float("-inf")  # pyright: ignore[reportPrivateUsage]
     monkeypatch.setattr(simgame.World, "me", me)
     monkeypatch.setattr(simgame.World, "bag_rows", bag_rows)
     monkeypatch.setattr(simgame.World, "_sheet_arrives", sheet_arrives)
