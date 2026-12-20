@@ -5947,6 +5947,12 @@ msgid ""
 msgstr ""
 "Le délai s'écoule avant la prochaine action activée. Zéro la lance immédiatement ; la dernière action n'a pas de délai."
 
+msgid "The description of the update has no signature file."
+msgstr "La description de la mise à jour n'a pas de fichier de signature."
+
+msgid "The downloaded update is not the file that was signed."
+msgstr "La mise à jour téléchargée n'est pas le fichier qui a été signé."
+
 msgid ""
 "The east edge must be greater than the west edge, and the south edge greater than the north edge."
 msgstr ""
@@ -5965,6 +5971,10 @@ msgstr ""
 msgid "The fighting settings are back to their defaults. Save to keep them."
 msgstr ""
 "Les réglages de combat sont revenus à leurs valeurs par défaut. Enregistrer pour les garder."
+
+msgid "The files of the update's signature couldn't be downloaded."
+msgstr ""
+"Les fichiers de signature de la mise à jour n'ont pas pu être téléchargés."
 
 msgid "The game didn't confirm {skill}."
 msgstr "Le jeu n'a pas confirmé {skill}."
@@ -6160,6 +6170,9 @@ msgstr ""
 msgid "The player's name, as the game writes it:"
 msgstr "Le nom du joueur, comme le jeu l'écrit :"
 
+msgid "The release holds more than one signature for this update."
+msgstr "La publication contient plus d'une signature pour cette mise à jour."
+
 msgid "The report couldn't be saved to {path}: {error}"
 msgstr "Impossible d'enregistrer le rapport dans {path} : {error}"
 
@@ -6234,6 +6247,26 @@ msgstr "Les réglages n'ont pas pu être enregistrés : {err}"
 msgid "The shards are worth about {total} arnebia at the last seen prices."
 msgstr "Les shards valent environ {total} arnebia aux derniers prix vus."
 
+msgid "The signed description is for another update."
+msgstr "La description signée concerne une autre mise à jour."
+
+msgid "The signed description of the update can't be read."
+msgstr "La description signée de la mise à jour est illisible."
+
+msgid ""
+"The signed description of the update has expired. It has to be published again."
+msgstr ""
+"La description signée de la mise à jour a expiré. Elle doit être publiée à nouveau."
+
+msgid ""
+"The signed description of the update is in a format this copy doesn't know."
+msgstr ""
+"La description signée de la mise à jour est dans un format que cette copie ne connaît pas."
+
+msgid "The signed update is older than one this copy has already seen."
+msgstr ""
+"La mise à jour signée est plus ancienne qu'une mise à jour déjà vue par cette copie."
+
 msgid "The sound list must be a list of sound entries."
 msgstr "La liste de sons doit être une liste d'entrées de sons."
 
@@ -6289,6 +6322,9 @@ msgid ""
 msgstr ""
 "Les deux persos doivent être sur le même compte : le Soul Storehouse n'est partagé qu'entre les persos d'un compte."
 
+msgid "The unpacked update doesn't match the files that were signed."
+msgstr "La mise à jour décompressée ne correspond pas aux fichiers signés."
+
 msgid ""
 "The update can't start now, a bot is still stopping or the update program stopped. Uncle Farmer stays open: close it again in a moment."
 msgstr ""
@@ -6304,6 +6340,16 @@ msgid ""
 "The update is being prepared: Uncle Farmer closes by itself in a moment."
 msgstr ""
 "La mise à jour est en préparation : Uncle Farmer va se fermer tout seul dans un instant."
+
+msgid "The update is signed with a key that isn't valid at this date."
+msgstr ""
+"La mise à jour est signée avec une clé qui n'est pas valable à cette date."
+
+msgid "The update is signed with a key that was withdrawn."
+msgstr "La mise à jour est signée avec une clé qui a été retirée."
+
+msgid "The update is signed with a key this copy doesn't know."
+msgstr "La mise à jour est signée avec une clé que cette copie ne connaît pas."
 
 msgid ""
 "The update reinstalls Uncle Farmer's agent, which the open games have loaded, so every Mist World window must close first.\n"
@@ -6323,6 +6369,12 @@ msgid ""
 msgstr ""
 "La mise à jour vers {v} n'a pas abouti : {why}\n"
 "Uncle Farmer {cur} fonctionne toujours. Les détails sont dans {log}."
+
+msgid "The update's signature could not be checked."
+msgstr "La signature de la mise à jour n'a pas pu être vérifiée."
+
+msgid "The update's signature is not valid."
+msgstr "La signature de la mise à jour n'est pas valide."
 
 msgid ""
 "Then fill the bag with {shard} from {source} and make them up, again and again."
@@ -6421,6 +6473,9 @@ msgstr "Cette partie :"
 
 msgid "This run: {r}"
 msgstr "Cette partie : {r}"
+
+msgid "This update has no signature."
+msgstr "Cette mise à jour n'a pas de signature."
 
 msgid "Throw awa&y:"
 msgstr "&Jeter :"
@@ -6923,6 +6978,9 @@ msgstr ""
 
 msgid "Wander at random"
 msgstr "Errer au hasard"
+
+msgid "Warning about the update: {why}"
+msgstr "Avertissement sur la mise à jour : {why}"
 
 msgid "Warnings and errors"
 msgstr "Avertissements et erreurs"

@@ -5900,6 +5900,12 @@ msgid ""
 msgstr ""
 "Waqfa aglay chalu kaam se pehle hota hai. Zero par foran shuru hota hai; aakhri kaam ke baad waqfa nahin hota."
 
+msgid "The description of the update has no signature file."
+msgstr "Update ki description ke saath signature file nahi hai."
+
+msgid "The downloaded update is not the file that was signed."
+msgstr "Download hui update woh file nahi hai jo sign ki gayi thi."
+
 msgid ""
 "The east edge must be greater than the west edge, and the south edge greater than the north edge."
 msgstr ""
@@ -5918,6 +5924,9 @@ msgstr ""
 msgid "The fighting settings are back to their defaults. Save to keep them."
 msgstr ""
 "Fighting settings default par wapas aa gayi hain. Rakhne ke liye mahfooz karein."
+
+msgid "The files of the update's signature couldn't be downloaded."
+msgstr "Update ke signature ki files download nahi ho sakin."
 
 msgid "The game didn't confirm {skill}."
 msgstr "Game ne {skill} ki tasdeeq nahi ki."
@@ -6112,6 +6121,9 @@ msgstr ""
 msgid "The player's name, as the game writes it:"
 msgstr ""
 
+msgid "The release holds more than one signature for this update."
+msgstr "Release mein is update ke liye ek se zyada signature hain."
+
 msgid "The report couldn't be saved to {path}: {error}"
 msgstr "Report {path} mein save nahin ho saki: {error}"
 
@@ -6183,6 +6195,25 @@ msgstr "Tarteeb mahfooz nahi ho saki: {err}"
 msgid "The shards are worth about {total} arnebia at the last seen prices."
 msgstr "Aakhri dekhi qeemat par shards taqreeban {total} arnebia ke hain."
 
+msgid "The signed description is for another update."
+msgstr "Signed description kisi aur update ki hai."
+
+msgid "The signed description of the update can't be read."
+msgstr "Update ki signed description parhi nahi ja sakti."
+
+msgid ""
+"The signed description of the update has expired. It has to be published again."
+msgstr ""
+"Update ki signed description expire ho chuki hai. Isay dobara publish karna hoga."
+
+msgid ""
+"The signed description of the update is in a format this copy doesn't know."
+msgstr ""
+"Update ki signed description aise format mein hai jo yeh copy nahi jaanti."
+
+msgid "The signed update is older than one this copy has already seen."
+msgstr "Signed update us se purani hai jo yeh copy pehle dekh chuki hai."
+
 msgid "The sound list must be a list of sound entries."
 msgstr "Sound list sound entries ki list honi chahiye."
 
@@ -6238,6 +6269,9 @@ msgid ""
 msgstr ""
 "Dono characters ek hi account par hone chahiyein: Soul Storehouse sirf ek account ke characters mein saanjha hai."
 
+msgid "The unpacked update doesn't match the files that were signed."
+msgstr "Unpack hui update signed files se match nahi karti."
+
 msgid ""
 "The update can't start now, a bot is still stopping or the update program stopped. Uncle Farmer stays open: close it again in a moment."
 msgstr ""
@@ -6253,6 +6287,15 @@ msgid ""
 "The update is being prepared: Uncle Farmer closes by itself in a moment."
 msgstr ""
 "Update tayyar ho raha hai: Uncle Farmer thori der mein khud band ho jaye ga."
+
+msgid "The update is signed with a key that isn't valid at this date."
+msgstr "Update aisi key se sign hui hai jo is tareekh par valid nahi hai."
+
+msgid "The update is signed with a key that was withdrawn."
+msgstr "Update aisi key se sign hui hai jo wapas le li gayi hai."
+
+msgid "The update is signed with a key this copy doesn't know."
+msgstr "Update aisi key se sign hui hai jo yeh copy nahi jaanti."
 
 msgid ""
 "The update reinstalls Uncle Farmer's agent, which the open games have loaded, so every Mist World window must close first.\n"
@@ -6272,6 +6315,12 @@ msgid ""
 msgstr ""
 "{v} ka update mukammal nahi hua: {why}\n"
 "Uncle Farmer {cur} abhi bhi chalega. Tafseel {log} mein hai."
+
+msgid "The update's signature could not be checked."
+msgstr "Update ka signature check nahi ho saka."
+
+msgid "The update's signature is not valid."
+msgstr "Update ka signature valid nahi hai."
 
 msgid ""
 "Then fill the bag with {shard} from {source} and make them up, again and again."
@@ -6369,6 +6418,9 @@ msgstr "Is run:"
 
 msgid "This run: {r}"
 msgstr "Yeh run: {r}"
+
+msgid "This update has no signature."
+msgstr "Is update par koi signature nahi hai."
 
 msgid "Throw awa&y:"
 msgstr "Phen&kein:"
@@ -6869,6 +6921,9 @@ msgstr ""
 
 msgid "Wander at random"
 msgstr "Random idhar udhar ghoomna"
+
+msgid "Warning about the update: {why}"
+msgstr "Update ke bare mein warning: {why}"
 
 msgid "Warnings and errors"
 msgstr "Warnings aur errors"
