@@ -4,9 +4,9 @@ What the game showed in testing:
   - Using a beast on the fusion beast panel (panel 2, the use key) fuses it; using the active one
     un-fuses. Using another one while fused swaps in one press.
   - Fusing, swapping and un-fusing cost nothing that showed: no per-beast cooldown, no fusion
-    power message. BUT the server allows one change per ~6.2 s: a use pressed sooner is sent and
-    silently ignored (11 ignored presses per toggle in the test). So we wait out that gap and press
-    once - never spam the server.
+    power message. BUT the server allows one change per 6.0 to 6.4 s: a use pressed sooner is sent
+    and silently ignored (11 ignored presses per toggle in the test). So we wait out that gap and
+    press once - never spam the server.
   - Nightmare Beast took us from 4.14 to 5.83 tiles/s (the server sends the new speed, IN op=39) and
     added its max HP; Werewolf added its +6000 max HP.
   - Swift beasts disable every skill (the game's own description), so they must come off before a
@@ -43,12 +43,17 @@ if TYPE_CHECKING:
     from .bot import Bot
 
 FIGHT, TRAVEL = "fight", "travel"
-GAP = 6.4          # seconds the server wants between two fusion changes (measured 6.2)
+GAP = 6.4          # seconds the server wants between two fusion changes. Measured 2026-12-20, by
+                   # hand with a Swift beast: off after on taken at 6.0 s and refused at 5.0; on
+                   # after off taken at 6.4 s and refused at 6.0. A refused press does not push the
+                   # delay back: refused at 3 or 5 s, then taken from 6.5 s.
 TRIES = 3
-AFTER_FIGHT = 20   # no mounting this soon after combat (Orcus 2026-10-04: 3 presses ignored in the
-                   # 20 s after a fight - the server lets no Swift beast on while you're in combat)
-REFUSED_FOR = 60   # a beast the game wouldn't take is tried again after this long, not never
-WALK_REFUSED_FOR = 15   # the walking assistant asks again sooner: riding is all it does
+AFTER_FIGHT = 8    # no mounting this soon after combat: the server lets no Swift beast on while you
+                   # are in combat. Measured 2026-12-20: taken 16, 12, 8 and 6 s after the last hit
+                   # received (one try each, the monster killed), lower not tried; 8 keeps a margin.
+                   # Seen 2026-10-04 and not explained: 3 presses ignored in the 20 s after a fight.
+REFUSED_FOR = 10   # a beast the game wouldn't take is tried again after this long, not never
+WALK_REFUSED_FOR = 10   # the walking assistant's first wait: riding is all it does
 REFUSED_MAX = 600  # each refusal in a row doubles the wait, up to this (WALK_REFUSED_MAX walking)
 WALK_REFUSED_MAX = 60
 QUIET = 6.0        # seconds with no attack on us or our pet before a beast is put on

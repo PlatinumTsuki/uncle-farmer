@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**Fusion beasts: back on sooner**
+
+- After a fight, a beast goes back on once 8 seconds have passed, instead of 20 (measured in the game: a Swift beast was taken 6 seconds after the last hit). The other waits before a beast goes on are unchanged: 6 seconds without an attack, and 20 quiet seconds before going into a danger zone or Polson Wetland.
+- A beast the game refuses is tried again after 10 seconds instead of a minute, then 20, 40 and so on, up to ten minutes as before. The walking assistant starts at 10 seconds instead of 15, up to a minute as before.
+
 **Construction scanner: highlands first, several ways of publishing at once, the report always whole**
 
 - A place that couldn't be read is no longer counted as finished. The scan says how many; a published report ends with "N couldn't be read"; when everything that was read is at 100% but places are missing, nothing is published.

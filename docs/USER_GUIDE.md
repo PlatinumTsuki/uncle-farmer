@@ -1077,12 +1077,12 @@ Sometimes the game refuses a transformation. When that happens, the bot continue
 
 The retry intervals increase over time:
 
-- After one minute.
-- Then after two minutes.
-- Then four minutes.
-- This continues up to a maximum interval of ten minutes.
+- After 10 seconds.
+- Then after 20 seconds.
+- Then 40 seconds.
+- This continues to double, up to a maximum interval of ten minutes.
 
-The walking assistant uses shorter retry intervals, starting at 15 seconds and increasing to one minute.
+The walking assistant also starts at 10 seconds, but never waits more than one minute.
 
 The Log tab reports the failed attempt and reports again when the beast is finally activated.
 

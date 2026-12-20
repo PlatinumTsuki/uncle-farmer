@@ -383,7 +383,23 @@ def test_on_foot_after_a_fight_says_why_once(monkeypatch: pytest.MonkeyPatch) ->
     beasts.ensure(as_bot(b), beasts.TRAVEL)
     beasts.ensure(as_bot(b), beasts.TRAVEL)
     said = [line for line in b.lines if line.startswith("on foot")]
-    assert len(said) == 1 and "15 s" in said[0]
+    assert len(said) == 1 and "3 s" in said[0]
+
+
+@pytest.mark.parametrize("since,rides", [(7.9, False), (8.0, True)])
+def test_a_beast_goes_on_eight_seconds_after_a_fight(monkeypatch: pytest.MonkeyPatch, since: float,
+                                                     rides: bool) -> None:
+    clock = Clock()
+    monkeypatch.setattr(CLOCK, "time", clock)
+    for crossing in (False, True):               # a trip, then poisoned ground (ride_any)
+        b = Bot([row(1, "Swift", "swift", speed=5.0)])
+        b.last_combat = clock.now - since
+        if crossing:
+            beasts.ride_any(as_bot(b))
+        else:
+            beasts.ensure(as_bot(b), beasts.TRAVEL)
+        assert b.a.rows[0]["active"] is rides
+        assert not b.beasts_refused              # waiting out the fight is no refusal
 
 
 def test_on_foot_says_the_games_cooldown(monkeypatch: pytest.MonkeyPatch) -> None:

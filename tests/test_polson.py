@@ -1321,7 +1321,7 @@ def test_a_walk_out_on_foot_mounts_once_the_fight_delay_is_over(sim_env: Callabl
     game, bot, _said = _game(sim_env, at=(150.0, 100.0), mid=POLSON, monsters=0)
     w = game.world
     w.bag.pop("Hearthstone")
-    bot.last_combat = game.clock.time()                  # just after a fight: no beast for 20 s
+    bot.last_combat = game.clock.time()                  # just after a fight: no beast for 8 s
     poisonmap.require_out(bot, "unprotected")
     assert w.map_id != POLSON and w.truth["beasts_on"] == 1 and w.truth["bare_longest"] <= 30, w.truth
     assert w.truth["deaths"] == 0 and not game.held_keys()
