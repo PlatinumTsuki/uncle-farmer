@@ -353,6 +353,9 @@ msgstr "Niveau de gemme le plus &haut à casser :"
 msgid "&Highland number:"
 msgstr "Numéro du &highland :"
 
+msgid "&Highlands first"
+msgstr "Les highlands d'&abord"
+
 msgid "&History"
 msgstr "&Historique"
 
@@ -1485,8 +1488,8 @@ msgstr "Casse {n} {item}."
 msgid "Bring the selected game to the &front"
 msgstr "Mettre le jeu sélectionné au premier pla&n"
 
-msgid "Broadcast (with a sound)"
-msgstr "Diffusion (avec un son)"
+msgid "Broa&dcast (with a sound)"
+msgstr "&Diffusion (avec un son)"
 
 msgid "Browse a category"
 msgstr "Parcourir une catégorie"
@@ -2679,8 +2682,8 @@ msgstr "Son des jeux rétabli."
 msgid "Gang"
 msgstr "Gang"
 
-msgid "Gang announcement"
-msgstr "Annonce du gang"
+msgid "Gang &announcement"
+msgstr "A&nnonce du gang"
 
 msgid "Gang mode"
 msgstr "Mode gang"
@@ -4030,6 +4033,9 @@ msgid "No way found from {map} - travel part of the way yourself first."
 msgstr ""
 "Aucun chemin trouvé depuis {map} - faites d'abord vous-même une partie du trajet."
 
+msgid "No way of publishing is ticked, so this scan publishes nothing."
+msgstr "Aucune façon de publier n'est cochée : ce scan ne publiera rien."
+
 msgid ""
 "No {what} potion on your hotkeys. Put one on a hotkey and scan, or choose one from the bag."
 msgstr ""
@@ -4545,8 +4551,8 @@ msgid ""
 msgstr ""
 "Mettre la récolte au &Storehouse au lieu de la vendre (pour la vendre au marché plus tard)"
 
-msgid "Publish &as:"
-msgstr "Publier &comme :"
+msgid "Publish as"
+msgstr "Publier sous forme de"
 
 msgid "Publish when the scan &finishes, without asking"
 msgstr "Publier à la &fin du scan, sans demander"
@@ -4907,6 +4913,9 @@ msgstr "Ranger les objets main&tenant"
 msgid "S&tore:"
 msgstr "S&tocker :"
 
+msgid "S&ystem message"
+msgstr "Message &système"
+
 msgid "STOPPED: {why}"
 msgstr "ARRÊTÉ : {why}"
 
@@ -5092,9 +5101,6 @@ msgstr ""
 
 msgid "Send respawn crystal, respawn map or respawn city."
 msgstr "Envoyez respawn crystal, respawn map ou respawn city."
-
-msgid "Send the &whole report, up to 1000 characters"
-msgstr "Envoyer le rapport &entier, jusqu'à 1000 caractères"
 
 msgid ""
 "Send this to the whole gang as: {where}?\n"
@@ -5589,9 +5595,6 @@ msgstr "Provisions"
 
 msgid "Supplies: {added} put in, {same} already there"
 msgstr "Ravitaillement : {added} ajoutés, {same} déjà présents"
-
-msgid "System message"
-msgstr "Message système"
 
 msgid "Take every piece off the list?"
 msgstr "Retirer toutes les pièces de la liste ?"
@@ -6588,6 +6591,11 @@ msgstr "Cochez au moins un objet, ou tapez son nom."
 
 msgid "Tick at least one thing to copy."
 msgstr "Cocher au moins une chose à copier."
+
+msgid ""
+"Tick at least one way of publishing: gang announcement, broadcast or system message."
+msgstr ""
+"Cochez au moins une façon de publier : annonce du gang, diffusion ou message système."
 
 msgid "Tick the lots to buy in Results first (Space)."
 msgstr "Cochez d'abord les lots à acheter dans Résultats (Espace)."
@@ -7649,6 +7657,9 @@ msgstr "{n} {shard} achetés : l'arnebia disponible n'en paie pas plus"
 msgid "breaking gems"
 msgstr "casse des gemmes"
 
+msgid "broadcast"
+msgstr "diffusion"
+
 msgid "broke a piece down into {n} {crystal}"
 msgstr "un objet cassé en {n} {crystal}"
 
@@ -7929,6 +7940,9 @@ msgstr "rapport de construction publié"
 
 msgid "construction report published; {n} older reports of yours removed"
 msgstr "rapport de construction publié ; {n} de vos anciens rapports supprimés"
+
+msgid "construction report: {summary}"
+msgstr "rapport de construction : {summary}"
 
 msgid "construction scanner: everything is at 100%, nothing published"
 msgstr "Construction scanner : tout est à 100 %, rien de publié"
@@ -8620,6 +8634,9 @@ msgid ""
 "games works in Uncle Farmer's windows and in the games' windows, and nowhere else: in any other program the key does what it always did."
 msgstr ""
 "games fonctionne dans les fenêtres d'Uncle Farmer et dans celles des jeux, et nulle part ailleurs : dans tout autre programme, la touche fait ce qu'elle a toujours fait."
+
+msgid "gang announcement"
+msgstr "annonce du gang"
 
 msgid "gang construction"
 msgstr "construction du gang"
@@ -9641,6 +9658,9 @@ msgid ""
 msgstr ""
 "pas de choix direct dans le menu ({why}) - déplacement vers la ligne avec les touches"
 
+msgid "not confirmed, check before sending it again: {kinds}"
+msgstr "non confirmé, vérifiez avant de le renvoyer : {kinds}"
+
 msgid "not enough HP to go into {zone} yet"
 msgstr "pas encore assez de PV pour entrer dans {zone}"
 
@@ -9765,6 +9785,9 @@ msgstr "pas de réapprovisionnement en {item} : {why}"
 
 msgid "not selling {item}: the Shard Market doesn't buy it"
 msgstr "{item} pas vendu : le Shard Market ne l'achète pas"
+
+msgid "not sent: {kinds}"
+msgstr "non envoyé : {kinds}"
 
 msgid "not set"
 msgstr "non défini"
@@ -10312,6 +10335,9 @@ msgstr "vente de la collection"
 msgid "selling to the nearest {role}"
 msgstr "vente au {role} le plus proche"
 
+msgid "sent: {kinds}"
+msgstr "envoyé : {kinds}"
+
 msgid "set after {k} deaths"
 msgstr "fixé après {k} morts"
 
@@ -10632,6 +10658,9 @@ msgstr "relevé de {n} cartes"
 
 msgid "surveying {map}: {n} stops"
 msgstr "relevé de {map} : {n} arrêts"
+
+msgid "system message"
+msgstr "message système"
 
 msgid "take out"
 msgstr "take out"
@@ -12321,6 +12350,9 @@ msgstr "indisponible"
 msgid "unbalanced quotes"
 msgstr "guillemets non fermés"
 
+msgid "unchanged, not sent again: {kinds}"
+msgstr "inchangé, pas renvoyé : {kinds}"
+
 msgid "unexpected error: {err}"
 msgstr "erreur inattendue : {err}"
 
@@ -12522,9 +12554,9 @@ msgid "write it as: chores [check] [only=bank,donation]"
 msgstr "écrivez : chores [check] [only=bank,donation]"
 
 msgid ""
-"write it as: construction_scan, construction_scan publish=broadcast or construction_scan auto=broadcast (announcement, broadcast or system), and for an announcement add lines=yes or lines=no to choose a line to each highland or one line; add taken=yes or taken=no to a scan to choose whether the highlands taken from other gangs are read too"
+"write it as: construction_scan, construction_scan publish=broadcast or construction_scan auto=broadcast (announcement, broadcast or system, or several with commas and no space: announcement,broadcast), and for an announcement add lines=yes or lines=no to choose a line to each highland or one line; add taken=yes or taken=no to a scan to choose whether the highlands taken from other gangs are read too; add highlands_first=yes or highlands_first=no to choose the order of the report"
 msgstr ""
-"écrivez : construction_scan, construction_scan publish=broadcast ou construction_scan auto=broadcast (announcement, broadcast ou system) ; pour une annonce, ajoutez lines=yes ou lines=no pour choisir une ligne par highland ou une seule ligne ; ajoutez taken=yes ou taken=no à un scan pour choisir si les highlands pris à d'autres gangs sont lus aussi"
+"écrivez : construction_scan, construction_scan publish=broadcast ou construction_scan auto=broadcast (announcement, broadcast ou system, ou plusieurs avec des virgules et sans espace : announcement,broadcast) ; pour une annonce, ajoutez lines=yes ou lines=no pour choisir une ligne par highland ou une seule ligne ; ajoutez taken=yes ou taken=no à un scan pour choisir si les highlands pris à d'autres gangs sont lus aussi ; ajoutez highlands_first=yes ou highlands_first=no pour choisir l'ordre du rapport"
 
 msgid "write it as: hold key seconds"
 msgstr "écrivez : hold key seconds"
@@ -13950,6 +13982,9 @@ msgstr "{zone} ({map}) est une zone dangereuse : le bot n'y entre pas"
 #~ msgid "At the shops' fixed prices:"
 #~ msgstr "Aux prix fixes des boutiques :"
 
+#~ msgid "Broadcast (with a sound)"
+#~ msgstr "Diffusion (avec un son)"
+
 #~ msgid "Check health, mana and pet vitals at start and during &combat only"
 #~ msgstr ""
 #~ "Vérifier santé, mana et état du familier au début et en &combat uniquement"
@@ -13973,6 +14008,9 @@ msgstr "{zone} ({map}) est une zone dangereuse : le bot n'y entre pas"
 #~ "Farm inside poison, lava and fire &zones when protected (uses your fight fusion beast, a Swift is never used; for Poison Swamp the Poison Immunity talent is enough)"
 #~ msgstr ""
 #~ "Farmer dans les &zones de poison, de lave et de feu quand on est protégé (avec votre fusion beast de combat, jamais une Swift ; au Poison Swamp le talent Poison Immunity suffit)"
+
+#~ msgid "Gang announcement"
+#~ msgstr "Annonce du gang"
 
 #~ msgid "Gangs, in &order (the bot goes to each in turn):"
 #~ msgstr "Gangs, dans l'&ordre (le bot va dans chacun tour à tour) :"
@@ -14019,6 +14057,9 @@ msgstr "{zone} ({map}) est une zone dangereuse : le bot n'y entre pas"
 #~ msgstr ""
 #~ "Mettre la carte en pause &hors des combats : trajets en ville, retour après une mort, fin du farming (chaque pause coûte une minute de la carte ; jamais dans un donjon)"
 
+#~ msgid "Publish &as:"
+#~ msgstr "Publier &comme :"
+
 #~ msgid ""
 #~ "Replace the saved Uncle Farmer settings for {character} with those exported from {source}?\n"
 #~ "\n"
@@ -14036,12 +14077,18 @@ msgstr "{zone} ({map}) est une zone dangereuse : le bot n'y entre pas"
 #~ msgstr ""
 #~ "Les affectations enregistrées remplacent celles des emplacements du jeu. Les emplacements marqués Laisser inchangé gardent leur affectation actuelle."
 
+#~ msgid "Send the &whole report, up to 1000 characters"
+#~ msgstr "Envoyer le rapport &entier, jusqu'à 1000 caractères"
+
 #~ msgid "Shard prices change at the Shard Market, so these prices are estimated:"
 #~ msgstr ""
 #~ "Les prix des shards changent au Shard Market, ces prix sont donc estimés :"
 
 #~ msgid "Stop every running bot first, then update."
 #~ msgstr "Arrêtez d'abord tous les bots en cours, puis faites la mise à jour."
+
+#~ msgid "System message"
+#~ msgstr "Message système"
 
 #~ msgid "Tell the Gang chat of each boss seen (in English)"
 #~ msgstr "Prévenir le chat Gang de chaque boss vu (en anglais)"
@@ -14176,6 +14223,11 @@ msgstr "{zone} ({map}) est une zone dangereuse : le bot n'y entre pas"
 #~ "write it as: construction_scan, construction_scan publish=broadcast or construction_scan auto=broadcast (announcement, broadcast or system)"
 #~ msgstr ""
 #~ "écrivez : construction_scan, construction_scan publish=broadcast ou construction_scan auto=broadcast (announcement, broadcast ou system)"
+
+#~ msgid ""
+#~ "write it as: construction_scan, construction_scan publish=broadcast or construction_scan auto=broadcast (announcement, broadcast or system), and for an announcement add lines=yes or lines=no to choose a line to each highland or one line; add taken=yes or taken=no to a scan to choose whether the highlands taken from other gangs are read too"
+#~ msgstr ""
+#~ "écrivez : construction_scan, construction_scan publish=broadcast ou construction_scan auto=broadcast (announcement, broadcast ou system) ; pour une annonce, ajoutez lines=yes ou lines=no pour choisir une ligne par highland ou une seule ligne ; ajoutez taken=yes ou taken=no à un scan pour choisir si les highlands pris à d'autres gangs sont lus aussi"
 
 #~ msgid ""
 #~ "write it as: market scan [sellers] | market search [item=\"<name>\"] [cheapest] [max=<price>] [category=<name>] [pages=<n>] | market search mylist [pages=<n>] | market seller <id>[,<id>] | market buy [check] [item=\"<name>\" count=<n> max=<price> [cap=<gold>]]"

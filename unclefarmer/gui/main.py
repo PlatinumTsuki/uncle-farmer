@@ -713,7 +713,7 @@ Tools, Hunting bounties: after your character landed the killing blow on a boss,
 you tick for what they pay. Each officer pays for bosses of his own.
 Tools, Construction scanner: read how far your gang's Magic Cannon, Supply Camp and highland defences
 are, without repairing anything; a gang elder can publish it as an announcement, a broadcast or a
-system message.
+system message, or several of them at once. "Highlands first" lists the highlands before the camps.
 Tools, Gathering (Ctrl+Shift+F): fishing, mining or collecting herbs, whichever skill the character
 has. First gangs' Lakes, Mining Areas or Herbal Gardens: your own gang's and other gangs' by name,
 in the order you list them (each once a game day, half an hour inside), then outside: at a place of your own (stand where you gather by hand and press "Add where I stand")

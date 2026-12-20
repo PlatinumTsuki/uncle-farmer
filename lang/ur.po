@@ -350,6 +350,9 @@ msgstr "Torne ka sab se ooncha gem level (&H):"
 msgid "&Highland number:"
 msgstr ""
 
+msgid "&Highlands first"
+msgstr "Pehle &highlands"
+
 msgid "&History"
 msgstr "Ta&reekhcha"
 
@@ -1477,8 +1480,8 @@ msgstr "{n} {item} tootenge."
 msgid "Bring the selected game to the &front"
 msgstr "Select kiye gaye game ko saamne &layein"
 
-msgid "Broadcast (with a sound)"
-msgstr "Broadcast (awaz ke saath)"
+msgid "Broa&dcast (with a sound)"
+msgstr "&Broadcast (awaaz ke saath)"
 
 msgid "Browse a category"
 msgstr "Ek qism dekhein"
@@ -2662,8 +2665,8 @@ msgstr "Games ki awaaz chalu ho gayi."
 msgid "Gang"
 msgstr "Gang"
 
-msgid "Gang announcement"
-msgstr "Gang announcement"
+msgid "Gang &announcement"
+msgstr "Gang &announcement"
 
 msgid "Gang mode"
 msgstr "Gang mode"
@@ -4005,6 +4008,10 @@ msgstr ""
 msgid "No way found from {map} - travel part of the way yourself first."
 msgstr "{map} se koi raasta nahi mila - pehle thoda safar khud karein."
 
+msgid "No way of publishing is ticked, so this scan publishes nothing."
+msgstr ""
+"Publish karne ka koi tareeqa tick nahi hai, is liye yeh scan kuch publish nahi karega."
+
 msgid ""
 "No {what} potion on your hotkeys. Put one on a hotkey and scan, or choose one from the bag."
 msgstr ""
@@ -4517,8 +4524,8 @@ msgid ""
 msgstr ""
 "Bechne ke bajaye Storehouse mein &daalein (baad mein market par bechne ke liye)"
 
-msgid "Publish &as:"
-msgstr "Publish &kis tarah:"
+msgid "Publish as"
+msgstr "Is tarah publish karein"
 
 msgid "Publish when the scan &finishes, without asking"
 msgstr "Scan &mukammal hone par baghair poochhe publish karein"
@@ -4870,6 +4877,9 @@ msgstr "Cheezen abhi s&tore karein"
 msgid "S&tore:"
 msgstr "&Jama karein:"
 
+msgid "S&ystem message"
+msgstr "S&ystem message"
+
 msgid "STOPPED: {why}"
 msgstr "RUK GAYA: {why}"
 
@@ -5054,9 +5064,6 @@ msgstr ""
 
 msgid "Send respawn crystal, respawn map or respawn city."
 msgstr "respawn crystal, respawn map ya respawn city bhejein."
-
-msgid "Send the &whole report, up to 1000 characters"
-msgstr ""
 
 msgid ""
 "Send this to the whole gang as: {where}?\n"
@@ -5549,9 +5556,6 @@ msgstr "Supplies"
 
 msgid "Supplies: {added} put in, {same} already there"
 msgstr "Supplies: {added} daale, {same} pehle se the"
-
-msgid "System message"
-msgstr "System message"
 
 msgid "Take every piece off the list?"
 msgstr "List se saare pieces hataayein?"
@@ -6534,6 +6538,11 @@ msgstr "Kam az kam ek item tick karein, ya us ka naam likhein."
 
 msgid "Tick at least one thing to copy."
 msgstr "Copy karne ke liye kam az kam ek cheez tick karein."
+
+msgid ""
+"Tick at least one way of publishing: gang announcement, broadcast or system message."
+msgstr ""
+"Publish karne ka kam az kam ek tareeqa tick karein: gang announcement, broadcast ya system message."
 
 msgid "Tick the lots to buy in Results first (Space)."
 msgstr "Pehle Nataij mein khareedne wale lots par nishan lagayein (Space)."
@@ -7587,6 +7596,9 @@ msgstr "{n} {shard} kharide: spare arnebia mazeed ke liye kaafi nahi"
 msgid "breaking gems"
 msgstr "gems torna"
 
+msgid "broadcast"
+msgstr "broadcast"
+
 msgid "broke a piece down into {n} {crystal}"
 msgstr "ek cheez tor kar {n} {crystal} mile"
 
@@ -7864,6 +7876,9 @@ msgstr "construction report publish ho gayi"
 msgid "construction report published; {n} older reports of yours removed"
 msgstr ""
 "construction report publish ho gayi; aap ki {n} purani reports hata di gayin"
+
+msgid "construction report: {summary}"
+msgstr "construction report: {summary}"
 
 msgid "construction scanner: everything is at 100%, nothing published"
 msgstr "construction scanner: sab 100% par hai, kuch publish nahi hua"
@@ -8554,6 +8569,9 @@ msgid ""
 "games works in Uncle Farmer's windows and in the games' windows, and nowhere else: in any other program the key does what it always did."
 msgstr ""
 "games Uncle Farmer ki windows aur games ki windows mein chalta hai, aur kahin nahin: kisi aur program mein key wahi karti hai jo hamesha karti thi."
+
+msgid "gang announcement"
+msgstr "gang announcement"
 
 msgid "gang construction"
 msgstr "gang ki tameer"
@@ -9578,6 +9596,9 @@ msgid ""
 msgstr ""
 "menu mein seedha nahi chun rahe ({why}) - keys se entry tak ja rahe hain"
 
+msgid "not confirmed, check before sending it again: {kinds}"
+msgstr "confirm nahi hua, dobara bhejne se pehle check karein: {kinds}"
+
 msgid "not enough HP to go into {zone} yet"
 msgstr "{zone} mein jaane ke liye abhi HP kaafi nahi"
 
@@ -9701,6 +9722,9 @@ msgstr "{item} dobara stock nahi kar rahe: {why}"
 
 msgid "not selling {item}: the Shard Market doesn't buy it"
 msgstr "{item} nahi bech rahe: Shard Market isay nahi khareedti"
+
+msgid "not sent: {kinds}"
+msgstr "nahi bheja gaya: {kinds}"
 
 msgid "not set"
 msgstr "set nahi"
@@ -10245,6 +10269,9 @@ msgstr "Collection bechna"
 msgid "selling to the nearest {role}"
 msgstr "sab se qareebi {role} ko bech rahe hain"
 
+msgid "sent: {kinds}"
+msgstr "bhej diya gaya: {kinds}"
+
 msgid "set after {k} deaths"
 msgstr "{k} maut ke baad tay hoga"
 
@@ -10566,6 +10593,9 @@ msgstr "{n} maps ka survey"
 
 msgid "surveying {map}: {n} stops"
 msgstr "{map} ka survey: {n} stops"
+
+msgid "system message"
+msgstr "system message"
 
 msgid "take out"
 msgstr "take out"
@@ -12237,6 +12267,9 @@ msgstr "dastiyab nahi"
 msgid "unbalanced quotes"
 msgstr "quotes balance mein nahi hain"
 
+msgid "unchanged, not sent again: {kinds}"
+msgstr "koi tabdeeli nahi, dobara nahi bheja: {kinds}"
+
 msgid "unexpected error: {err}"
 msgstr "ghair mutawaqqa error: {err}"
 
@@ -12438,8 +12471,9 @@ msgid "write it as: chores [check] [only=bank,donation]"
 msgstr "aise likhein: chores [check] [only=bank,donation]"
 
 msgid ""
-"write it as: construction_scan, construction_scan publish=broadcast or construction_scan auto=broadcast (announcement, broadcast or system), and for an announcement add lines=yes or lines=no to choose a line to each highland or one line; add taken=yes or taken=no to a scan to choose whether the highlands taken from other gangs are read too"
+"write it as: construction_scan, construction_scan publish=broadcast or construction_scan auto=broadcast (announcement, broadcast or system, or several with commas and no space: announcement,broadcast), and for an announcement add lines=yes or lines=no to choose a line to each highland or one line; add taken=yes or taken=no to a scan to choose whether the highlands taken from other gangs are read too; add highlands_first=yes or highlands_first=no to choose the order of the report"
 msgstr ""
+"is tarah likhein: construction_scan, construction_scan publish=broadcast ya construction_scan auto=broadcast (announcement, broadcast ya system, ya kai commas ke saath aur bagair space: announcement,broadcast); announcement ke liye lines=yes ya lines=no likh kar har highland ki alag line ya ek line chunein; scan mein taken=yes ya taken=no likh kar chunein ke doosre gangs se liye gaye highlands bhi parhe jayein; report ki tarteeb ke liye highlands_first=yes ya highlands_first=no likhein"
 
 msgid "write it as: hold key seconds"
 msgstr "aise likhein: hold key seconds"
@@ -13867,6 +13901,9 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 #~ msgid "At the shops' fixed prices:"
 #~ msgstr "Dukaanon ki muqarrar qeematon par:"
 
+#~ msgid "Broadcast (with a sound)"
+#~ msgstr "Broadcast (awaz ke saath)"
+
 #~ msgid "Check health, mana and pet vitals at start and during &combat only"
 #~ msgstr "Health, mana aur pet ke vitals sirf shuru aur &combat mein check karein"
 
@@ -13889,6 +13926,9 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 #~ "Farm inside poison, lava and fire &zones when protected (uses your fight fusion beast, a Swift is never used; for Poison Swamp the Poison Immunity talent is enough)"
 #~ msgstr ""
 #~ "Protection hone par zeher, lava aur aag wale &zones ke andar farm karein (aap ki ladne wali fusion beast istemal hoti hai, Swift kabhi nahi; Poison Swamp mein Poison Immunity talent kaafi hai)"
+
+#~ msgid "Gang announcement"
+#~ msgstr "Gang announcement"
 
 #~ msgid "Gangs, in &order (the bot goes to each in turn):"
 #~ msgstr "Gangs, &tarteeb se (bot baari baari har ek mein jata hai):"
@@ -13938,6 +13978,9 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 #~ msgstr ""
 #~ "Monsters se d&oor hon to card rok dein: shehar ke chakkar, maut ke baad wapsi, farming ka khatma (har rokne par card ka ek minute jata hai; dungeon mein kabhi nahi)"
 
+#~ msgid "Publish &as:"
+#~ msgstr "Publish &kis tarah:"
+
 #~ msgid ""
 #~ "Replace the saved Uncle Farmer settings for {character} with those exported from {source}?\n"
 #~ "\n"
@@ -13961,6 +14004,9 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 
 #~ msgid "Stop every running bot first, then update."
 #~ msgstr "Pehle har chalte bot ko rokein, phir update karein."
+
+#~ msgid "System message"
+#~ msgstr "System message"
 
 #~ msgid "Tell the Gang chat of each boss seen (in English)"
 #~ msgstr "Har nazar aane wale boss ki khabar Gang chat mein dein (English mein)"

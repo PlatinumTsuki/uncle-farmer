@@ -308,12 +308,12 @@ class EditingMixin(FrameParts):
         can_act = pid is not None and pid not in self.runs and bool(name)
         with ConstructionScanDialog(self, can_act, name) as d:
             code = d.ShowModal()
-            kind = d.kind
+            kinds = d.kinds
             scan_line = d.scan_command()
         if code == SCAN_CONSTRUCTIONS:
             self.run_errand(scan_line + "\n", _("Construction scanner"), pid=pid, expect=name)
         elif code == PUBLISH_REPORT:
-            self.run_errand("construction_scan publish=%s\n" % kind, _("Construction scanner"), pid=pid, expect=name)
+            self.run_errand("construction_scan publish=%s\n" % kinds, _("Construction scanner"), pid=pid, expect=name)
 
     def edit_bag(self) -> None:
         name = active_profile(self)

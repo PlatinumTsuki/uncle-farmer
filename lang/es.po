@@ -348,6 +348,9 @@ msgstr ""
 msgid "&Highland number:"
 msgstr ""
 
+msgid "&Highlands first"
+msgstr ""
+
 msgid "&History"
 msgstr "&Historial"
 
@@ -1460,7 +1463,7 @@ msgstr ""
 msgid "Bring the selected game to the &front"
 msgstr "Traer el juego seleccionado al &frente"
 
-msgid "Broadcast (with a sound)"
+msgid "Broa&dcast (with a sound)"
 msgstr ""
 
 msgid "Browse a category"
@@ -2633,7 +2636,7 @@ msgstr "Sonido de los juegos activado."
 msgid "Gang"
 msgstr "Pandilla"
 
-msgid "Gang announcement"
+msgid "Gang &announcement"
 msgstr ""
 
 msgid "Gang mode"
@@ -3954,6 +3957,9 @@ msgid "No way found from {map} - travel part of the way yourself first."
 msgstr ""
 "No se encontró camino desde {map}: recorre tú mismo parte del trayecto primero."
 
+msgid "No way of publishing is ticked, so this scan publishes nothing."
+msgstr ""
+
 msgid ""
 "No {what} potion on your hotkeys. Put one on a hotkey and scan, or choose one from the bag."
 msgstr ""
@@ -4457,7 +4463,7 @@ msgid ""
 "Pu&t it in the Storehouse instead of selling it (to sell at the market later)"
 msgstr ""
 
-msgid "Publish &as:"
+msgid "Publish as"
 msgstr ""
 
 msgid "Publish when the scan &finishes, without asking"
@@ -4803,6 +4809,9 @@ msgstr "Guardar obje&tos ahora"
 msgid "S&tore:"
 msgstr "Guardar (&t):"
 
+msgid "S&ystem message"
+msgstr ""
+
 msgid "STOPPED: {why}"
 msgstr "DETENIDO: {why}"
 
@@ -4984,9 +4993,6 @@ msgstr ""
 "Envía help y el nombre de un comando para saber qué hace, por ejemplo: help follow"
 
 msgid "Send respawn crystal, respawn map or respawn city."
-msgstr ""
-
-msgid "Send the &whole report, up to 1000 characters"
 msgstr ""
 
 msgid ""
@@ -5476,9 +5482,6 @@ msgstr "Suministros"
 
 msgid "Supplies: {added} put in, {same} already there"
 msgstr "Suministros: {added} añadidos, {same} ya estaban"
-
-msgid "System message"
-msgstr ""
 
 msgid "Take every piece off the list?"
 msgstr ""
@@ -6410,6 +6413,10 @@ msgstr "Marca al menos un objeto, o escribe su nombre."
 
 msgid "Tick at least one thing to copy."
 msgstr "Marca al menos una cosa para copiar."
+
+msgid ""
+"Tick at least one way of publishing: gang announcement, broadcast or system message."
+msgstr ""
 
 msgid "Tick the lots to buy in Results first (Space)."
 msgstr ""
@@ -7438,6 +7445,9 @@ msgstr "se compraron {n} {shard}: la arnebia de sobra no alcanza para más"
 msgid "breaking gems"
 msgstr ""
 
+msgid "broadcast"
+msgstr ""
+
 msgid "broke a piece down into {n} {crystal}"
 msgstr ""
 
@@ -7708,6 +7718,9 @@ msgid "construction report published"
 msgstr ""
 
 msgid "construction report published; {n} older reports of yours removed"
+msgstr ""
+
+msgid "construction report: {summary}"
 msgstr ""
 
 msgid "construction scanner: everything is at 100%, nothing published"
@@ -8376,6 +8389,9 @@ msgstr "juego {pid}"
 
 msgid ""
 "games works in Uncle Farmer's windows and in the games' windows, and nowhere else: in any other program the key does what it always did."
+msgstr ""
+
+msgid "gang announcement"
 msgstr ""
 
 msgid "gang construction"
@@ -9381,6 +9397,9 @@ msgid ""
 msgstr ""
 "no se elige directamente en el menú ({why}): moviéndose a la opción con las teclas"
 
+msgid "not confirmed, check before sending it again: {kinds}"
+msgstr ""
+
 msgid "not enough HP to go into {zone} yet"
 msgstr ""
 
@@ -9502,6 +9521,9 @@ msgstr "no se repone {item}: {why}"
 
 msgid "not selling {item}: the Shard Market doesn't buy it"
 msgstr "no se vende {item}: el Mercado de fragmentos no lo compra"
+
+msgid "not sent: {kinds}"
+msgstr ""
 
 msgid "not set"
 msgstr "sin fijar"
@@ -10041,6 +10063,9 @@ msgstr "vendiendo la colección"
 msgid "selling to the nearest {role}"
 msgstr "vendiendo al {role} más cercano"
 
+msgid "sent: {kinds}"
+msgstr ""
+
 msgid "set after {k} deaths"
 msgstr ""
 
@@ -10353,6 +10378,9 @@ msgstr "exploración de {n} mapas"
 
 msgid "surveying {map}: {n} stops"
 msgstr "explorando {map}: {n} paradas"
+
+msgid "system message"
+msgstr ""
 
 msgid "take out"
 msgstr ""
@@ -11987,6 +12015,9 @@ msgstr "no disponible"
 msgid "unbalanced quotes"
 msgstr "comillas sin cerrar"
 
+msgid "unchanged, not sent again: {kinds}"
+msgstr ""
+
 msgid "unexpected error: {err}"
 msgstr "error inesperado: {err}"
 
@@ -12184,7 +12215,7 @@ msgid "write it as: chores [check] [only=bank,donation]"
 msgstr "escríbelo así: chores [check] [only=bank,donation]"
 
 msgid ""
-"write it as: construction_scan, construction_scan publish=broadcast or construction_scan auto=broadcast (announcement, broadcast or system), and for an announcement add lines=yes or lines=no to choose a line to each highland or one line; add taken=yes or taken=no to a scan to choose whether the highlands taken from other gangs are read too"
+"write it as: construction_scan, construction_scan publish=broadcast or construction_scan auto=broadcast (announcement, broadcast or system, or several with commas and no space: announcement,broadcast), and for an announcement add lines=yes or lines=no to choose a line to each highland or one line; add taken=yes or taken=no to a scan to choose whether the highlands taken from other gangs are read too; add highlands_first=yes or highlands_first=no to choose the order of the report"
 msgstr ""
 
 msgid "write it as: hold key seconds"

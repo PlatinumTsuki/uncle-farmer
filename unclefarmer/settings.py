@@ -37,7 +37,10 @@ APP_DEFAULTS: dict[str, Any] = {
     "construction_lines": False,  # Construction scanner: a gang announcement puts each highland on its own line
     "construction_taken": False,  # Construction scanner: highlands taken from other gangs are scanned too
     "construction_publish": False,  # Construction scanner window: a scan publishes when it ends (as a schedule does)
-    "construction_long": False,  # Construction scanner: up to the game's 1000 characters instead of 180
+    "construction_highlands_first": False,  # Construction scanner: the report lists the highlands before the camps
+    "construction_announcement": True,  # Construction scanner window: publish as a gang announcement,
+    "construction_broadcast": False,  # as a broadcast,
+    "construction_system": False,     # and as a system message
     "check_updates": True,    # look for a new release on GitHub when the app starts
     "skip_version": "",       # a release the player said no to: not offered again at start
     "update_channel": "master",  # where updates come from: "master" (stable releases) or "dev" (development builds)
@@ -335,7 +338,10 @@ class AppSettings(BaseModel):
     construction_lines: bool = APP_DEFAULTS["construction_lines"]
     construction_taken: bool = APP_DEFAULTS["construction_taken"]
     construction_publish: bool = APP_DEFAULTS["construction_publish"]
-    construction_long: bool = APP_DEFAULTS["construction_long"]
+    construction_highlands_first: bool = APP_DEFAULTS["construction_highlands_first"]
+    construction_announcement: bool = APP_DEFAULTS["construction_announcement"]
+    construction_broadcast: bool = APP_DEFAULTS["construction_broadcast"]
+    construction_system: bool = APP_DEFAULTS["construction_system"]
     check_updates: bool = APP_DEFAULTS["check_updates"]
     skip_version: str = APP_DEFAULTS["skip_version"]
     update_channel: Literal["master", "dev"] = APP_DEFAULTS["update_channel"]

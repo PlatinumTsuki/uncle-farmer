@@ -1338,12 +1338,14 @@ Use this section when you need a quick reminder of a command or its syntax.
     enhance [check]
     chores [check] [only=...]
     bounties [check]
-    construction_scan [publish=<kind>|auto=<kind>|then=<kind>] [lines=yes|no] [taken=yes|no]
-                                    kind: announcement, broadcast or system;
+    construction_scan [publish=<kind>|auto=<kind>|then=<kind>] [lines=yes|no] [taken=yes|no] [highlands_first=yes|no]
+                                    kind: announcement, broadcast or system, or several with commas and no
+                                          space (publish=announcement,system), sent one after the other;
                                     auto: scan, then publish (a character without a gang elder's rights stops at once);
                                     then: the same, but such a character still scans and only publishing is left out;
                                     lines: an announcement with a line to each highland (default: Tools, Construction scanner)
                                     taken: also scan highlands taken from other gangs (default: Tools, Construction scanner)
+                                    highlands_first: the report lists the highlands before the camps (same default)
     gather [check]
     lose_xp [check]
     sell_collection [fish|ore|herb|all]

@@ -1279,19 +1279,23 @@ This is not a daily chore, so you can run it whenever you have something to coll
 
 **Include highlands taken from other gangs**: tick this to also scan the highlands your gang took from other gangs. It is off by default. Daily chores still repairs only your gang's own highlands.
 
-**Publish when the scan finishes, without asking**: tick this to publish the report as soon as the scan is done. It uses the **Publish as** choice. It sends nothing if everything is at 100%, or if nothing changed since the last report.
+**Publish as**: three checkboxes, **Gang announcement**, **Broadcast (with a sound)** and **System message**. Tick one or several; the announcement is ticked at first, and your ticks are kept for all your characters. They are sent one after the other. If one of them fails or the game doesn't confirm it, the log says which went out, which weren't confirmed and which weren't sent, so that you don't send one twice. **Publish** with none ticked asks you to tick one and sends nothing.
+
+**Publish when the scan finishes, without asking**: tick this to publish the report as soon as the scan is done, in every way ticked under **Publish as**. It sends nothing if everything is at 100%, and leaves out each way whose report hasn't changed since you last sent it that way.
+
+**Highlands first**: tick this to list every highland entry first, the least complete first, and then the Magic Cannon and Supply Camp, the least complete first. Unticked, everything is listed by how complete it is. It changes the report in the window, what Copy gives, what is published and schedules, not the order the bot walks in. It is off by default.
 
 The report is kept once for the whole PC, and your characters may be in different gangs, so a character publishes only the report it read itself. The window says who read the last one; to publish it with another character, scan with that character first (a script's `publish=` stops the same way). Copy works with any report.
 
-**Copy** puts the short report on the clipboard. A gang elder can also **Publish** it as a gang announcement, a broadcast (which plays a sound) or a system message. The bot always asks first. A new announcement replaces only the older reports published by the same character, never another elder's.
+**Copy** puts the report on the clipboard. A gang elder can also **Publish** it. The bot always asks first, naming every way it will go out and showing the text of each. A new announcement replaces only the older reports published by the same character, never another elder's.
+
+A report goes whole, up to the game's own limit of 1000 characters, which fits every camp and highland a gang can have. Beyond that it would end with "and 2 more" (or how many places were left out).
 
 Tick **Put each highland on its own line** to publish a gang announcement as a list: the title first, then a line for each camp and each highland, with a highland's turret and wall together ("highland 80: turret 95.0%, wall 98.0%"). The setting is kept for all your characters and also applies to a scheduled announcement. A script can choose for one line with `lines=yes` or `lines=no` after `publish=announcement` or `auto=announcement`. A broadcast and a system message turn a line break into a space, so they are always one line. The game's agent must be up to date; if it is too old, the announcement goes out as one line and the log says so.
 
-**Send the whole report, up to 1000 characters**: a published report stops at 180 characters. What doesn't fit is left out, and the report ends with "and 2 more" (or how many places were left out). Tick this to send up to 1000 characters, the game's own limit. That fits every camp and highland a gang can have. It is off by default, it is kept for all your characters, and it also applies to Copy and to schedules.
-
 To do this automatically, open **Run, Schedules**, go to the **Tools** tab and add one of the three "scanning the constructions" tasks for your elder. At the set time the bot scans and publishes without asking. It publishes nothing when everything is at 100%, or when the report is the same as the last one this character sent that way.
 
-In a script, use `construction_scan`, `construction_scan publish=broadcast` to send the last report, or `construction_scan auto=broadcast` to scan and send it if there is something new. The kinds are `announcement`, `broadcast` and `system`. Add `taken=yes` to also scan highlands taken from other gangs, or `taken=no` to skip them. Without it, the checkbox in the window decides. Schedules follow the checkbox too.
+In a script, use `construction_scan`, `construction_scan publish=broadcast` to send the last report, or `construction_scan auto=broadcast` to scan and send it if there is something new. The kinds are `announcement`, `broadcast` and `system`; give several with commas and no space, such as `publish=announcement,system`. Add `taken=yes` to also scan highlands taken from other gangs, or `taken=no` to skip them, and `highlands_first=yes` or `highlands_first=no` for the order of the report. Without them, the checkboxes in the window decide. Schedules follow the checkboxes **Highlands first**, **Put each highland on its own line** and **Include highlands taken from other gangs** too; each scheduled task keeps its own way of publishing.
 
 ### Daily chores
 

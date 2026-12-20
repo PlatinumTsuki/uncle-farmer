@@ -497,33 +497,37 @@ class ConstructionScanDialog(Dialog):
         self.report = constructionscan.load()
         # a report read by someone else is read and copied here, and published after this character scans
         theirs = bool(can_act and self.report is not None and not constructionscan.written_by(self.report, character))
-        self.kind = PUBLISH_KINDS[0]
+        self.kinds = ""
+        app = settings.load_app()
         root = wx.BoxSizer(wx.VERTICAL)
         if self.report is None:
             shown = _("No report yet. Scan the constructions: the bot visits each one and repairs nothing.")
         else:
-            shown = "\n".join((_("Read {at} by {who}", at=self.report.get("at", "?"), who=self.report.get("by", "?")),
-                               constructionscan.details(self.report)))
+            shown = self.shown(app.get("construction_highlands_first", False))
         root.Add(wx.StaticText(self, label=_("&Report:")), 0, wx.LEFT | wx.RIGHT | wx.TOP, 12)
         self.text = wx.TextCtrl(self, value=shown, style=wx.TE_MULTILINE | wx.TE_READONLY, size=wx.Size(520, 240))
         root.Add(self.text, 1, wx.EXPAND | wx.ALL, 12)
+        ways = group(self, root, _("Publish as"))
+        self.where: dict[str, wx.CheckBox] = {}
+        for kind, label in zip(PUBLISH_KINDS, (_("Gang &announcement"), _("Broa&dcast (with a sound)"),
+                                               _("S&ystem message"))):
+            key = "construction_" + kind
+            box = ways.check(label, app.get(key, kind == "announcement"))
+            box.Bind(wx.EVT_CHECKBOX, self.on_where)
+            box.Enable(can_act)
+            self.where[kind] = box
         form = Form(self)
-        self.where = form.choice(_("Publish &as:"), [_("Gang announcement"), _("Broadcast (with a sound)"),
-                                                     _("System message")], 0)
-        self.where.Enable(can_act)
-        enable_label(self.where, can_act)
+        self.highlands = form.check(_("&Highlands first"), app.get("construction_highlands_first", False))
+        self.highlands.Bind(wx.EVT_CHECKBOX, self.on_highlands)
         self.per_line = form.check(_("Put each highland on its own &line (gang announcement only)"),
-                                   settings.load_app().get("construction_lines", False))
+                                   app.get("construction_lines", False))
         self.per_line.Bind(wx.EVT_CHECKBOX, self.on_per_line)
-        app = settings.load_app()
         self.taken = form.check(_("Include highlands taken from other &gangs"), app.get("construction_taken", False))
         self.taken.Bind(wx.EVT_CHECKBOX, self.on_taken)
         self.publish_after = form.check(_("Publish when the scan &finishes, without asking"),
                                         app.get("construction_publish", False))
         self.publish_after.Bind(wx.EVT_CHECKBOX, self.on_publish_after)
         self.publish_after.Enable(can_act)
-        self.long = form.check(_("Send the &whole report, up to 1000 characters"), app.get("construction_long", False))
-        self.long.Bind(wx.EVT_CHECKBOX, self.on_long)
         root.Add(form.grid, 0, wx.LEFT | wx.RIGHT, 12)
         if not can_act:
             root.Add(wx.StaticText(self, label=_("To scan or publish, log in to the character in the game and stop "
@@ -546,15 +550,29 @@ class ConstructionScanDialog(Dialog):
         root.Add(buttons, 0, wx.ALL | wx.ALIGN_RIGHT, 12)
         self.SetSizerAndFit(root)
 
+    def shown(self, highlands_first: bool) -> str:
+        """The kept report as the window reads it."""
+        assert self.report is not None
+        return "\n".join((_("Read {at} by {who}", at=self.report.get("at", "?"), who=self.report.get("by", "?")),
+                          constructionscan.details(self.report, highlands_first)))
+
+    def ticked(self) -> list[str]:
+        """The ways of publishing that are ticked, in the order they go out."""
+        return [kind for kind, box in self.where.items() if box.GetValue()]
+
     def on_scan(self, _event: wx.CommandEvent) -> None:
-        self.kind = PUBLISH_KINDS[self.where.GetSelection()]
+        self.kinds = ",".join(self.ticked())
+        if self.publish_after.GetValue() and not self.kinds:
+            wx.MessageBox(_("No way of publishing is ticked, so this scan publishes nothing."),
+                          _("Construction scanner"), wx.OK | wx.ICON_INFORMATION, self)
         self.EndModal(SCAN_CONSTRUCTIONS)
 
     def scan_command(self) -> str:
         """The script line a scan runs: it publishes as chosen when it ends, if ticked (as a schedule does:
         not when everything is at 100% or nothing changed). The box is a setting of the whole PC, so a
         character without a gang elder's rights still scans (then=), and only the publishing is left out."""
-        return "construction_scan then=%s" % self.kind if self.publish_after.GetValue() else "construction_scan"
+        kinds = ",".join(self.ticked())
+        return "construction_scan then=%s" % kinds if self.publish_after.GetValue() and kinds else "construction_scan"
 
     def on_per_line(self, _event: wx.CommandEvent) -> None:
         save_file(self, settings.update_app, {"construction_lines": self.per_line.GetValue()})
@@ -565,18 +583,36 @@ class ConstructionScanDialog(Dialog):
     def on_publish_after(self, _event: wx.CommandEvent) -> None:
         save_file(self, settings.update_app, {"construction_publish": self.publish_after.GetValue()})
 
-    def on_long(self, _event: wx.CommandEvent) -> None:
-        save_file(self, settings.update_app, {"construction_long": self.long.GetValue()})
+    def on_where(self, _event: wx.CommandEvent) -> None:
+        save_file(self, settings.update_app,
+                  {"construction_" + kind: box.GetValue() for kind, box in self.where.items()})
+
+    def on_highlands(self, _event: wx.CommandEvent) -> None:
+        save_file(self, settings.update_app, {"construction_highlands_first": self.highlands.GetValue()})
+        if self.report is not None:
+            self.text.SetValue(self.shown(self.highlands.GetValue()))
 
     def report_text(self, announcement: bool = True) -> str:
-        """The report as it would go out: a line to a place when ticked (and it is an announcement), and
-        cut at 180 characters or the game's 1000 as ticked."""
+        """The report as it would go out: a line to a place when ticked (and it is an announcement), the
+        highlands first when ticked."""
         if self.report is None:
             return ""
-        long = self.long.GetValue()
+        first = self.highlands.GetValue()
         if announcement and self.per_line.GetValue():
-            return "\n".join(constructionscan.message_lines(self.report, long))
-        return constructionscan.message(self.report, long)
+            return "\n".join(constructionscan.message_lines(self.report, first))
+        return constructionscan.message(self.report, first)
+
+    def confirmation(self, kinds: list[str]) -> str:
+        """What Publish asks before sending: every way it goes out, and the text of each."""
+        texts: dict[str, list[str]] = {}              # text -> the ways it goes out as
+        for kind in kinds:
+            texts.setdefault(self.report_text(kind == "announcement"), []).append(_(constructionscan.NAMES[kind]))
+        where = ", ".join(name for names in texts.values() for name in names)
+        if len(texts) == 1:
+            report = next(iter(texts))
+        else:
+            report = "\n\n".join("%s:\n%s" % (", ".join(names), text) for text, names in texts.items())
+        return _("Send this to the whole gang as: {where}?\n\n{report}", where=where, report=report)
 
     def on_copy(self, _event: wx.CommandEvent) -> None:
         if self.report is not None and not copy_text(self.report_text()):
@@ -585,8 +621,12 @@ class ConstructionScanDialog(Dialog):
     def on_publish(self, _event: wx.CommandEvent) -> None:
         if self.report is None:
             return
-        self.kind = PUBLISH_KINDS[self.where.GetSelection()]
-        ask = _("Send this to the whole gang as: {where}?\n\n{report}", where=self.where.GetStringSelection(),
-                report=self.report_text(self.kind == "announcement"))
+        kinds = self.ticked()
+        if not kinds:
+            wx.MessageBox(_("Tick at least one way of publishing: gang announcement, broadcast or system message."),
+                          _("Construction scanner"), wx.OK | wx.ICON_INFORMATION, self)
+            return
+        self.kinds = ",".join(kinds)
+        ask = self.confirmation(kinds)
         if wx.MessageBox(ask, _("Construction scanner"), wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION, self) == wx.YES:
             self.EndModal(PUBLISH_REPORT)

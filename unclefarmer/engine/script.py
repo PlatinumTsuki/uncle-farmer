@@ -31,8 +31,11 @@ One command per line; `#` starts a comment. Blocks end with `end`.
                                      day: bank, pet_rebirth, contribution_chests, donation, construction, feed, secret_room
     bounties [check]                 ask the officers ticked in Tools, Hunting bounties for what they pay
     construction_scan [publish=<kind>]  read how far the gang's constructions are; or send the last report
-                                     (announcement, broadcast or system: it takes a gang elder);
+                                     (announcement, broadcast or system, or several such as
+                                     announcement,system: it takes a gang elder);
                                      auto=<kind> scans and publishes if there is something new;
+                                     add highlands_first=yes or highlands_first=no: the highlands
+                                     listed before the camps in the report;
                                      add lines=yes or lines=no for an announcement: a line to each highland
                                      or one line (without it, Tools, Construction scanner decides);
                                      add taken=yes or taken=no: the highlands taken from other gangs too
@@ -907,7 +910,8 @@ def _prep_chores(node: Node, rest: str, n: int):
 
 def _construction_scan_words(words: list[str]) -> dict[str, str] | None:
     """construction_scan's words as {word: value}, or None when they don't make sense: at most one of
-    publish= / auto= / then= (a kind), lines= (publishing only) and taken= (scanning only), each once.
+    publish= / auto= / then= (a kind, or several with commas), lines= (publishing only), taken= (scanning
+    only) and highlands_first=, each once.
     then= is auto= that still scans when the character can't publish (the scanner window's box)."""
     got: dict[str, str] = {}
     for word in words:
@@ -917,9 +921,11 @@ def _construction_scan_words(words: list[str]) -> dict[str, str] | None:
         got[key] = value
     hows = [h for h in ("publish", "auto", "then") if h in got]
     kinds = tuple(constructionscan.ENTRIES)
-    if set(got) - {"publish", "auto", "then", "lines", "taken"} or len(hows) > 1 or any(got[h] not in kinds for h in hows):
+    if set(got) - {"publish", "auto", "then", "lines", "taken", "highlands_first"} or len(hows) > 1:
         return None
-    if any(got[w] not in ("yes", "no") for w in ("lines", "taken") if w in got):
+    if any(k not in kinds for h in hows for k in got[h].split(",")):
+        return None
+    if any(got[w] not in ("yes", "no") for w in ("lines", "taken", "highlands_first") if w in got):
         return None
     if ("lines" in got and not hows) or ("taken" in got and "publish" in got):
         return None
@@ -930,14 +936,16 @@ def _prep_construction_scan(node: Node, rest: str, n: int):
     got = _construction_scan_words(rest.split())
     if got is None:
         raise ScriptError(n, _("write it as: construction_scan, construction_scan publish=broadcast or "
-                               "construction_scan auto=broadcast (announcement, broadcast or system), "
+                               "construction_scan auto=broadcast (announcement, broadcast or system, or "
+                               "several with commas and no space: announcement,broadcast), "
                                "and for an announcement add lines=yes or lines=no to choose a line to each "
                                "highland or one line; add taken=yes or taken=no to a scan to choose whether "
-                               "the highlands taken from other gangs are read too"))
+                               "the highlands taken from other gangs are read too; add highlands_first=yes "
+                               "or highlands_first=no to choose the order of the report"))
     for how in ("publish", "auto", "then"):
         if how in got:
             node.opts[how] = got[how]
-    for word in ("lines", "taken"):
+    for word in ("lines", "taken", "highlands_first"):
         if word in got:
             node.opts[word] = got[word] == "yes"
 

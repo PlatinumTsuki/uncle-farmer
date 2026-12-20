@@ -350,6 +350,9 @@ msgstr "Nível mais alto de gema a quebrar (&H):"
 msgid "&Highland number:"
 msgstr ""
 
+msgid "&Highlands first"
+msgstr ""
+
 msgid "&History"
 msgstr "&Histórico"
 
@@ -1475,8 +1478,8 @@ msgstr "Quebra {n} {item}."
 msgid "Bring the selected game to the &front"
 msgstr "Trazer o jogo selecionado para a &frente"
 
-msgid "Broadcast (with a sound)"
-msgstr "Broadcast (com som)"
+msgid "Broa&dcast (with a sound)"
+msgstr ""
 
 msgid "Browse a category"
 msgstr ""
@@ -2656,8 +2659,8 @@ msgstr "Som dos jogos ativado."
 msgid "Gang"
 msgstr "Guilda"
 
-msgid "Gang announcement"
-msgstr "Anúncio da gangue"
+msgid "Gang &announcement"
+msgstr ""
 
 msgid "Gang mode"
 msgstr "Modo de guilda"
@@ -3981,6 +3984,9 @@ msgid "No way found from {map} - travel part of the way yourself first."
 msgstr ""
 "Nenhuma rota encontrada a partir de {map} - percorra parte do caminho manualmente primeiro."
 
+msgid "No way of publishing is ticked, so this scan publishes nothing."
+msgstr ""
+
 msgid ""
 "No {what} potion on your hotkeys. Put one on a hotkey and scan, or choose one from the bag."
 msgstr ""
@@ -4492,8 +4498,8 @@ msgid ""
 "Pu&t it in the Storehouse instead of selling it (to sell at the market later)"
 msgstr "Gu&ardar no Storehouse em vez de vender (para vender no mercado depois)"
 
-msgid "Publish &as:"
-msgstr "Publicar &como:"
+msgid "Publish as"
+msgstr ""
 
 msgid "Publish when the scan &finishes, without asking"
 msgstr "Publicar quando o scan &terminar, sem perguntar"
@@ -4841,6 +4847,9 @@ msgstr "&Guardar itens agora"
 msgid "S&tore:"
 msgstr "&Armazenar:"
 
+msgid "S&ystem message"
+msgstr ""
+
 msgid "STOPPED: {why}"
 msgstr "PARADO: {why}"
 
@@ -5023,9 +5032,6 @@ msgstr ""
 "Envie help e o nome de um comando para saber o que ele faz, por exemplo: help follow"
 
 msgid "Send respawn crystal, respawn map or respawn city."
-msgstr ""
-
-msgid "Send the &whole report, up to 1000 characters"
 msgstr ""
 
 msgid ""
@@ -5519,9 +5525,6 @@ msgstr "Suprimentos"
 
 msgid "Supplies: {added} put in, {same} already there"
 msgstr "Suprimentos: {added} colocados, {same} já estavam"
-
-msgid "System message"
-msgstr "Mensagem de sistema"
 
 msgid "Take every piece off the list?"
 msgstr "Tirar todas as peças da lista?"
@@ -6472,6 +6475,10 @@ msgstr "Marque pelo menos um item, ou digite o nome dele."
 
 msgid "Tick at least one thing to copy."
 msgstr "Marque pelo menos uma coisa para copiar."
+
+msgid ""
+"Tick at least one way of publishing: gang announcement, broadcast or system message."
+msgstr ""
 
 msgid "Tick the lots to buy in Results first (Space)."
 msgstr ""
@@ -7512,6 +7519,9 @@ msgstr "{n} {shard} comprado(s): a Arnebia restante não permite comprar mais"
 msgid "breaking gems"
 msgstr "quebrando gemas"
 
+msgid "broadcast"
+msgstr ""
+
 msgid "broke a piece down into {n} {crystal}"
 msgstr "um item desmontado em {n} {crystal}"
 
@@ -7789,6 +7799,9 @@ msgstr "relatório publicado"
 
 msgid "construction report published; {n} older reports of yours removed"
 msgstr "relatório publicado; {n} relatórios antigos seus removidos"
+
+msgid "construction report: {summary}"
+msgstr ""
 
 msgid "construction scanner: everything is at 100%, nothing published"
 msgstr "scanner de construções: tudo em 100%, nada publicado"
@@ -8468,6 +8481,9 @@ msgid ""
 "games works in Uncle Farmer's windows and in the games' windows, and nowhere else: in any other program the key does what it always did."
 msgstr ""
 "games funciona nas janelas do Uncle Farmer e nas janelas dos jogos, e em nenhum outro lugar: em qualquer outro programa a tecla faz o que sempre fez."
+
+msgid "gang announcement"
+msgstr ""
 
 msgid "gang construction"
 msgstr "construção da guilda"
@@ -9481,6 +9497,9 @@ msgid ""
 msgstr ""
 "não foi possível escolher diretamente no menu ({why}) — movendo até a opção com as teclas"
 
+msgid "not confirmed, check before sending it again: {kinds}"
+msgstr ""
+
 msgid "not enough HP to go into {zone} yet"
 msgstr ""
 
@@ -9601,6 +9620,9 @@ msgstr "não reabastecendo {item}: {why}"
 
 msgid "not selling {item}: the Shard Market doesn't buy it"
 msgstr "não vendendo {item}: o Mercado de Fragmentos não compra esse item"
+
+msgid "not sent: {kinds}"
+msgstr ""
 
 msgid "not set"
 msgstr "não definido"
@@ -10142,6 +10164,9 @@ msgstr "vendendo os itens coletados"
 msgid "selling to the nearest {role}"
 msgstr "vendendo ao {role} mais próximo"
 
+msgid "sent: {kinds}"
+msgstr ""
+
 msgid "set after {k} deaths"
 msgstr "definido depois de {k} mortes"
 
@@ -10456,6 +10481,9 @@ msgstr "verificação de {n} mapas"
 
 msgid "surveying {map}: {n} stops"
 msgstr "verificando {map}: {n} paradas"
+
+msgid "system message"
+msgstr ""
 
 msgid "take out"
 msgstr "take out"
@@ -12110,6 +12138,9 @@ msgstr "indisponível"
 msgid "unbalanced quotes"
 msgstr "aspas sem par"
 
+msgid "unchanged, not sent again: {kinds}"
+msgstr ""
+
 msgid "unexpected error: {err}"
 msgstr "erro inesperado: {err}"
 
@@ -12308,7 +12339,7 @@ msgid "write it as: chores [check] [only=bank,donation]"
 msgstr "escreva assim: chores [check] [only=bank,donation]"
 
 msgid ""
-"write it as: construction_scan, construction_scan publish=broadcast or construction_scan auto=broadcast (announcement, broadcast or system), and for an announcement add lines=yes or lines=no to choose a line to each highland or one line; add taken=yes or taken=no to a scan to choose whether the highlands taken from other gangs are read too"
+"write it as: construction_scan, construction_scan publish=broadcast or construction_scan auto=broadcast (announcement, broadcast or system, or several with commas and no space: announcement,broadcast), and for an announcement add lines=yes or lines=no to choose a line to each highland or one line; add taken=yes or taken=no to a scan to choose whether the highlands taken from other gangs are read too; add highlands_first=yes or highlands_first=no to choose the order of the report"
 msgstr ""
 
 msgid "write it as: hold key seconds"
@@ -13705,6 +13736,9 @@ msgstr ""
 #~ msgid "At the shops' fixed prices:"
 #~ msgstr "Aos preços fixos das lojas:"
 
+#~ msgid "Broadcast (with a sound)"
+#~ msgstr "Broadcast (com som)"
+
 #~ msgid "Couldn't assign {binding} to {key}."
 #~ msgstr "Não foi possível atribuir {binding} a {key}."
 
@@ -13716,6 +13750,9 @@ msgstr ""
 
 #~ msgid "Every character of the chain can farm again today."
 #~ msgstr "Todos os personagens da corrente podem farmar de novo hoje."
+
+#~ msgid "Gang announcement"
+#~ msgstr "Anúncio da gangue"
 
 #~ msgid "Gangs, in &order (the bot goes to each in turn):"
 #~ msgstr "Guildas, em &ordem (o bot visita cada uma em sequência):"
@@ -13758,6 +13795,9 @@ msgstr ""
 #~ msgstr ""
 #~ "&Pausar o cartão quando estiver longe dos monstros: viagens à cidade, retorno após morrer e fim da coleta (cada pausa custa um minuto do cartão; nunca em masmorras)"
 
+#~ msgid "Publish &as:"
+#~ msgstr "Publicar &como:"
+
 #~ msgid ""
 #~ "Replace the saved Uncle Farmer settings for {character} with those exported from {source}?\n"
 #~ "\n"
@@ -13781,6 +13821,9 @@ msgstr ""
 
 #~ msgid "Stop every running bot first, then update."
 #~ msgstr "Primeiro, pare todos os bots em execução e depois atualize."
+
+#~ msgid "System message"
+#~ msgstr "Mensagem de sistema"
 
 #~ msgid "Tell the Gang chat of each boss seen (in English)"
 #~ msgstr "Avisar o chat Gang de cada chefe visto (em inglês)"
