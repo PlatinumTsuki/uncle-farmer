@@ -42,6 +42,8 @@
 #endif
 #include <windows.h>
 #include <shellapi.h>
+#include <mmsystem.h>
+#include <math.h>
 #include <wchar.h>
 #include <wctype.h>
 #include <stdio.h>
@@ -58,7 +60,10 @@
 #define BEEP_AFTER_MS 10000
 #define BEEP_EVERY_MS 5000
 #define BEEP_HZ 880
-#define BEEP_LENGTH_MS 100
+#define BEEP_LENGTH_MS 250
+#define BEEP_RATE 22050      /* samples a second, mono, 16 bits */
+#define BEEP_SAMPLES (BEEP_RATE * BEEP_LENGTH_MS / 1000)
+#define BEEP_VOLUME 9000     /* of 32767 */
 #define RESTART_WITHHELD 3      /* updater.RESTART_WITHHELD: the copier's "do not start the app" */
 /* updater.BOOTSTRAP_MARKER, the protocol (the arguments and exit codes above): without it, the
  * application takes this file for a missing bootstrap. A change of protocol needs a new one. */
@@ -183,9 +188,25 @@ static void beep_setup(void) {
     }
 }
 
+/* The tone as a WAV file in memory, played as any program's sound: Beep() goes where Windows puts its
+ * system beeps, which is silent on some computers. */
+static void play_tone(void) {
+    static struct {
+        char riff[4]; DWORD size; char wave[8]; DWORD format_size; WORD format, channels;
+        DWORD rate, bytes_a_second; WORD block, bits; char data[4]; DWORD data_size; short samples[BEEP_SAMPLES];
+    } tone = {{'R', 'I', 'F', 'F'}, 36 + 2 * BEEP_SAMPLES, {'W', 'A', 'V', 'E', 'f', 'm', 't', ' '}, 16, 1, 1,
+              BEEP_RATE, 2 * BEEP_RATE, 2, 16, {'d', 'a', 't', 'a'}, 2 * BEEP_SAMPLES, {0}};
+    for (int i = 0; i < BEEP_SAMPLES; i++) {
+        int edge = i < BEEP_SAMPLES - i ? i : BEEP_SAMPLES - i;    /* faded at both ends: no click */
+        double fade = edge < 200 ? edge / 200.0 : 1.0;
+        tone.samples[i] = (short)(BEEP_VOLUME * fade * sin(6.283185307179586 * BEEP_HZ * i / BEEP_RATE));
+    }
+    PlaySoundW((const wchar_t *)&tone, NULL, SND_MEMORY | SND_SYNC | SND_NODEFAULT);
+}
+
 static void beep(void) {
     if (!beep_hook[0]) {
-        Beep(BEEP_HZ, BEEP_LENGTH_MS);      /* no sound device: it just fails */
+        play_tone();                        /* no sound device: it just fails */
         return;
     }
     HANDLE file = CreateFileW(beep_hook, FILE_APPEND_DATA, FILE_SHARE_READ, NULL, OPEN_ALWAYS,

@@ -10,7 +10,7 @@ flush requests or loses/corrupts every recovery copy.
 `bootstrap.exe` is a small native Windows updater/bootstrapper built from
 `unclefarmer/native/bootstrap.c`. The Nuitka application is `UncleFarmer.exe`,
 beside its normal flat runtime DLLs and data, and is what players start. The
-bootstrap imports Windows system DLLs only (kernel32, user32, shell32, the C runtime) and never
+bootstrap imports Windows system DLLs only (kernel32, user32, shell32, winmm, the C runtime) and never
 loads the application's Python runtime. Both executables are required by the
 build/release verifier.
 
