@@ -625,6 +625,7 @@ def _back_to(b: Bot, place: dict[str, Any]) -> bool:
             raise
         b.log(_("couldn't get back to {place}: {why}", place=place["label"], why=e))
         return False
+    beasts.off(b)          # the way back may have put the Swift one on: its skills are off
     return True
 
 

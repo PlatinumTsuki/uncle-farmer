@@ -267,6 +267,9 @@ def test_walking_up_to_an_npc_is_as_before(monkeypatch: pytest.MonkeyPatch) -> N
             seen.append(self.zone.aim)
             return {"name": name}
 
+        def sleep(self, seconds: float) -> None:
+            pass
+
         def log(self, line: str, speak: bool = False) -> None:
             pass
     monkeypatch.setattr(beasts, "owned", returning(list[dict[str, Any]]()))

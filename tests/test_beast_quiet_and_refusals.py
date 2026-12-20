@@ -172,3 +172,64 @@ def test_attacked_since_counts_from_the_last_strike(clock: Clock) -> None:
     assert beasts.attacked_since(as_bot(b)) >= beasts.QUIET            # never attacked
     b.strikes = [clock.now - 2.5]
     assert beasts.attacked_since(as_bot(b)) == pytest.approx(2.5)
+
+
+# ---------------------------------------------------------------- off the Swift one all the same
+def test_a_refused_fight_beast_still_gets_us_off_the_swift_one(clock: Clock) -> None:
+    b = fierce(clock)
+    b.a.rows[0]["active"] = True
+    press = b.key
+
+    def key(k: str, ms: int | None = None) -> None:
+        if b.cursor != 1:                                # the game refuses the Bear only
+            press(k, ms)
+
+    b.key = key                                          # type: ignore[method-assign]
+    beasts.ensure(as_bot(b), beasts.FIGHT)
+    assert active(b) == [] and 2 in b.beasts_refused
+    assert any("got off Swift for the fight" in line for line in b.lines)
+
+
+def test_an_attack_while_swapping_still_gets_us_off_the_swift_one(clock: Clock) -> None:
+    b = fierce(clock)
+    b.a.rows[0]["active"] = True
+    b.last_beast_change = clock.now - 1.0
+    b.strikes = [clock.now + 2.0]
+    beasts.ensure(as_bot(b), beasts.FIGHT)
+    assert active(b) == [] and b.beasts_refused == {}
+    assert len(b.keys) == 1                              # the Bear never pressed, only the Swift one off
+
+
+class Looking(Bot):
+    """With look_after, as the real bot."""
+
+    def __init__(self, rows: list[Any], clock: Clock) -> None:
+        super().__init__(rows, clock)
+        self.looks = 0
+        self.dies = False
+
+    def look_after(self) -> None:
+        self.looks += 1
+        if self.dies:                                    # a death takes the beast off
+            for r in self.a.rows:
+                r["active"] = False
+
+
+@pytest.mark.parametrize("dies", [False, True])
+def test_getting_off_under_attack_looks_after_us_while_it_waits(clock: Clock, dies: bool) -> None:
+    b = Looking([row(1, "Swift", "swift", speed=5.0, active=True)], clock)
+    b.dies = dies
+    b.last_beast_change = clock.now
+    b.strikes = [clock.now + 1.0]
+    start = clock.now
+    assert beasts.take_off(as_bot(b)) is True
+    assert b.looks >= 1 and active(b) == []
+    assert len(b.keys) == (0 if dies else 1)             # off already: a press would put it back on
+    assert clock.now - start <= beasts.GAP + 0.3         # no longer than the server's gap
+
+
+def test_getting_off_in_peace_does_not_look_after_us(clock: Clock) -> None:
+    b = Looking([row(1, "Swift", "swift", speed=5.0, active=True)], clock)
+    b.last_beast_change = clock.now
+    assert beasts.take_off(as_bot(b)) is True
+    assert b.looks == 0

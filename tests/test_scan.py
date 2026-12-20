@@ -225,3 +225,23 @@ def test_summary_reads_the_scan_back(monkeypatch: pytest.MonkeyPatch):
     assert "Quick phrases: shift+1 /6" in text and "empty:" in text
     assert "Fusion beasts: Behemoth Beast (swift, speed +2.6)" in text
     assert "Pets: Little Cat" in text
+
+
+# ---------------------------------------------------------------- an empty beast list
+@pytest.mark.parametrize("answer", [[], {"error": "busy"}])
+def test_a_beast_list_that_cant_be_read_is_asked_again(answer: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(scan.time, "sleep", stand_in(scan.time.sleep, lambda s: None))
+    answers = hunter_answers()
+    later = [answer, answers["mem beasts"]]
+
+    class Busy(FakeLink):
+        def json(self, line: str) -> Any:
+            return later.pop(0) if line == "mem beasts" else super().json(line)
+
+    assert [r["name"] for r in scan.scan(Busy(answers))["beasts"]] == ["Behemoth Beast"]
+
+
+def test_a_scan_without_any_beast_keeps_the_beast_choices() -> None:
+    p: dict[str, Any] = {"speed_beast": "Goldy", "fight_beast": "Behemoth Beast"}
+    scan.apply(p, {"beasts": []})
+    assert p["speed_beast"] == "Goldy" and p["fight_beast"] == "Behemoth Beast"

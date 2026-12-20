@@ -1395,3 +1395,12 @@ def test_a_hearthstone_the_game_didn_t_take_is_given_up_after_a_few_seconds(cloc
     began = clock.time()
     assert b.go_home() is False
     assert clock.time() - began <= 3 * (b.STONE_WAIT + 1)
+
+
+def test_one_unread_beast_list_is_not_no_swift_beast(monkeypatch: pytest.MonkeyPatch) -> None:
+    b = Bot()
+    lists: list[list[dict[str, Any]]] = [[], [{"kind": "swift"}]]
+    monkeypatch.setattr(beasts, "owned", stand_in(beasts.owned, lambda b: lists.pop(0)))
+    b.travel = lambda dst, cell=None: None
+    b.go(1041, (5, 6))
+    assert not any("no Swift fusion beast" in line for line in b.lines)

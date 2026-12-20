@@ -320,7 +320,7 @@ def test_press_waits_out_the_gap(monkeypatch: pytest.MonkeyPatch) -> None:
     b.last_beast_change = clock.now                          # a change just happened
     rows = beasts.owned(as_bot(b))
     assert beasts._press(as_bot(b), rows, rows[0]) is True
-    assert any(s == pytest.approx(beasts.GAP) for s in b.sleeps)
+    assert sum(b.sleeps[:13]) == pytest.approx(beasts.GAP)       # waited in half-second steps
     assert b.last_beast_change == clock.now
 
 
@@ -492,3 +492,21 @@ def test_ride_any_waits_out_the_fight_and_says_no_without_a_beast(monkeypatch: p
     b.last_combat = clock.now - 5
     assert beasts.ride_any(as_bot(b)) is False and b.keys == []
     assert beasts.ride_any(as_bot(Bot([]))) is False
+
+
+# ---------------------------------------------------------------- the points key while walking
+@pytest.mark.parametrize("rows,asked", [
+    ([row(1, "Wolf", "fierce")], False),                               # no Swift beast: on foot all the way
+    ([row(1, "Horse", "swift", free=True)], False),                    # costs nothing
+    ([row(1, "Horse", "swift", free=True), row(2, "Fast", "swift")], True),   # one that costs could go on
+    ([row(1, "Wolf", "fierce", active=True)], True),                   # worn for a zone: it costs
+    ([], True),                                                        # unreadable list
+])
+def test_keep_riding_asks_for_the_power_only_when_it_can_matter(
+        monkeypatch: pytest.MonkeyPatch, rows: list[dict[str, Any]], asked: bool) -> None:
+    monkeypatch.setattr(CLOCK, "time", Clock())
+    monkeypatch.setattr(beasts, "known", stand_in(beasts.known, lambda: {}))
+    b = Bot([dict(r) for r in rows])
+    b.p["points_key"] = "t"
+    beasts.keep_riding(as_bot(b))
+    assert ("t" in b.keys) is asked

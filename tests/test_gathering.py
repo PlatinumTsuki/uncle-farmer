@@ -1108,3 +1108,13 @@ def test_an_area_dearer_than_the_limit_is_left_for_the_day(monkeypatch: pytest.M
     assert said and "70000" in said
     assert gathering.too_dear_today(as_bot(g), {"gang_fee_max": 80000}, "StormRiders", "Fishing") is None  # limit raised
     assert gathering.too_dear_today(as_bot(g), cfg, "StormRiders", "Mining") is None                      # another area
+
+
+def test_the_way_back_from_a_fight_ends_off_the_beast(monkeypatch: pytest.MonkeyPatch) -> None:
+    g = Game()
+    off_at: list[tuple[float, float]] = []
+    monkeypatch.setattr(gathering.beasts, "off", stand_in(gathering.beasts.off, lambda b: off_at.append((g.x, g.y))))
+    g.x += 30                                          # the fight took us away
+    place = own()
+    assert gathering._back_to(as_bot(g), place) is True
+    assert off_at == [(float(place["x"]), float(place["y"]))]   # after the trip, not before it

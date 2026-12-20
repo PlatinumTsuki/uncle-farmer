@@ -329,21 +329,23 @@ def _say_why_no_mount(b: Bot, rows: list[dict[str, Any]], pick: str) -> None:
 
 def _put_on(b: Bot, rows: list[dict[str, Any]], want: dict[str, Any], active: dict[str, Any] | None,
             purpose: Any) -> None:
-    """Fuse with want, once QUIET seconds have passed without an attack (see the notes)."""
-    if _too_soon(b):
-        # In combat the server ignores the change. A Swift beast still comes off for a fight.
-        if purpose == FIGHT and active and active["kind"] == "swift" and _press(b, rows, active):
-            b.log(_("got off {beast} for the fight", beast=active["name"]))
-        return
-    _after_death(b)
-    if _press(b, rows, want, until_attacked=True):
-        _taken(b, want)
-        b.log(_("riding {beast}", beast=want["name"]) if purpose == TRAVEL
-              else _("fighting as {beast}", beast=want["name"]))
-    elif attacked_since(b) < QUIET:
-        _too_soon(b)              # an attack came while pressing: not a refusal, just not now
-    else:
-        _refused(b, want)         # level, combat the agent didn't see...: try again later
+    """Fuse with want, once QUIET seconds have passed without an attack (see the notes). When it
+    doesn't go on before a fight, a Swift beast still comes off: its skills are off."""
+    if not _too_soon(b):          # (in combat the server ignores the change)
+        _after_death(b)
+        if _press(b, rows, want, until_attacked=True):
+            _taken(b, want)
+            b.log(_("riding {beast}", beast=want["name"]) if purpose == TRAVEL
+                  else _("fighting as {beast}", beast=want["name"]))
+            return
+        if attacked_since(b) < QUIET:
+            _too_soon(b)          # an attack came while pressing: not a refusal, just not now
+        else:
+            _refused(b, want)     # level, combat the agent didn't see...: try again later
+        if purpose == FIGHT:
+            rows = owned(b)       # (looked at again: a press may have been taken late)
+            active = next((r for r in rows if r["active"]), None)
+    _off_the_swift_one(b, rows, active, purpose)
 
 
 def _after_death(b: Bot) -> None:
@@ -378,7 +380,8 @@ def keep_riding(b: Bot, read_power: bool = True) -> None:
     """While travelling: back onto the Swift beast if we came off it, the game refused it a moment
     ago, or a fight just before the walk kept it off (AFTER_FIGHT: a dungeon that puts us out
     seconds after the last kill), checked every few seconds so it costs almost nothing. The walking
-    assistant (read_power) reads fusion power with the T key every POWER_EVERY, so once it runs
+    assistant (read_power) reads fusion power with the T key every POWER_EVERY while it can matter
+    (_power_matters), so once it runs
     out, ensure() waits on foot until it has come back to REFILL_POWER instead of asking the game
     every few seconds; other travel leaves the T key alone (what it does differs by class)."""
     now = clock_for(b).time()
@@ -388,9 +391,16 @@ def keep_riding(b: Bot, read_power: bool = True) -> None:
     key = b.p.get("points_key")
     if read_power and key and now - getattr(b, "last_points_key", 0) >= POWER_EVERY:
         b.last_points_key = now
-        b.key(key, 30)
-        b.sleep(0.4)          # the answer is a round trip away
+        if _power_matters(owned(b)):
+            b.key(key, 30)
+            b.sleep(0.4)      # the answer is a round trip away
     ensure(b, TRAVEL)
+
+
+def _power_matters(rows: list[dict[str, Any]]) -> bool:
+    """Can a fusion power reading change anything on a walk: a Swift beast that costs power is ours
+    to ride, or a beast that costs it is on (or the list couldn't be read)."""
+    return not rows or any(not r.get("free") and (r["kind"] == "swift" or r["active"]) for r in rows)
 
 
 def ride_any(b: Bot) -> bool:
@@ -445,7 +455,8 @@ def wear(b: Bot, beast_id: int) -> bool:
 def _press(b: Bot, rows: list[dict[str, Any]], beast: dict[str, Any], until_attacked: bool = False) -> bool:
     """Put the fusion beast panel's cursor on beast and press the use key. True once the game
     shows the change (the beast became active, or stopped being active). until_attacked: give up
-    as soon as something attacks us (putting a beast on), so the fight is never kept waiting."""
+    as soon as something attacks us (putting a beast on), so the fight is never kept waiting.
+    Getting one off under attack, potions and a death are seen to while we wait (look_after)."""
     index = next(i for i, r in enumerate(rows) if r["id"] == beast["id"])
     was = beast["active"]
     clear = getattr(b, "clear_popups", None)      # a window left open (the character sheet...) takes
@@ -453,14 +464,26 @@ def _press(b: Bot, rows: list[dict[str, Any]], beast: dict[str, Any], until_atta
         clear(force=True)
     for _try in range(TRIES):
         wait = getattr(b, "last_beast_change", 0) + GAP - clock_for(b).time()
+        looked = False
         while wait > 0:                # counted down by what was slept: never longer than the gap
-            step = min(wait, 0.5) if until_attacked else wait
+            step = min(wait, 0.5)
             b.sleep(step)
             wait -= step
-            if until_attacked and attacked_since(b) < QUIET:
+            if attacked_since(b) >= QUIET:
+                continue
+            if until_attacked:
                 return False
+            look = getattr(b, "look_after", None)     # (a stand-in bot without it: only waits)
+            if look is not None:
+                look()
+                looked = True
+                wait = min(wait, getattr(b, "last_beast_change", 0) + GAP - clock_for(b).time())
         if until_attacked and attacked_since(b) < QUIET:
             return False
+        if looked:                     # it may have changed meanwhile (a death): a press would undo that
+            now = next((r for r in owned(b) if r["id"] == beast["id"]), None)
+            if now and now["active"] != was:
+                return True
         if not b.panel_cursor(2, index, len(rows)):
             return False
         b.key(b.p["use_key"])

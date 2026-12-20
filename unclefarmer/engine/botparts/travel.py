@@ -899,7 +899,7 @@ class TravelMixin(Parts):
         was = self.walk_only
         self.walk_only = True
         try:
-            swift = [r for r in beasts.owned(as_bot(self)) if r.get("kind") == "swift"]
+            swift = [r for r in beasts.owned_again(as_bot(self)) if r.get("kind") == "swift"]
             if not swift:
                 self.log(_("no Swift fusion beast on this character - walking on foot"), speak=True)
             if getattr(self, "home_errand", False) and poisonmap.stays_out(as_bot(self), dst):
@@ -932,7 +932,7 @@ class TravelMixin(Parts):
         was = self.walk_only
         self.walk_only = True
         try:
-            if not [r for r in beasts.owned(as_bot(self)) if r.get("kind") == "swift"]:
+            if not [r for r in beasts.owned_again(as_bot(self)) if r.get("kind") == "swift"]:
                 self.log(_("no Swift fusion beast on this character - walking on foot"), speak=True)
             mid = entry["map"]
             self.travel(mid)

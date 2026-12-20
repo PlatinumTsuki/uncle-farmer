@@ -1084,6 +1084,8 @@ The retry intervals increase over time:
 
 The walking assistant also starts at 10 seconds, but never waits more than one minute.
 
+Going into a danger zone or Polson Wetland is different: when the game refuses the beast there, the next try waits one minute, then two, and so on, up to ten minutes.
+
 The Log tab reports the failed attempt and reports again when the beast is finally activated.
 
 **Protecting your pet**

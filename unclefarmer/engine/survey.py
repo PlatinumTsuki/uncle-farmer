@@ -718,7 +718,7 @@ def survey(b: Bot, scope: Scope = "cities", talk: bool = True, redo: bool = Fals
     was = b.walk_only
     b.walk_only = True
     try:
-        if not [r for r in beasts.owned(b) if r.get("kind") == "swift"]:
+        if not [r for r in beasts.owned_again(b) if r.get("kind") == "swift"]:
             b.log(_("no Swift fusion beast on this character - walking on foot"), speak=True)
         _survey(b, scope, talk, redo, brief)
     finally:
