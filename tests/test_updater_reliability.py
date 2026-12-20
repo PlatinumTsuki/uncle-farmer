@@ -545,7 +545,7 @@ def test_a_transient_replace_refusal_is_retried(ntfs_app: Path, monkeypatch: pyt
         real(source, destination)
     monkeypatch.setattr(recovery.os, "replace", refuse_twice)
     monkeypatch.setattr(recovery.time, "sleep", returning(None))
-    recovery.atomic(str(target), {"n": 1}, envelope=False)
+    recovery.atomic(str(target), {"n": 1}, str(ntfs_app), envelope=False)
     assert len(calls) == 3 and updater.json.loads(target.read_bytes()) == {"n": 1}
     assert [p.name for p in ntfs_app.iterdir() if p.suffix == ".tmp"] == []
 

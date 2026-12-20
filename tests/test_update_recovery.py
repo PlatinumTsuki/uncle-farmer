@@ -252,9 +252,9 @@ def test_journal_cannot_redirect_recovery_into_user_files(trees: tuple[Path, Pat
     assert record is not None
     record["entries"][0]["name"] = "settings.json"
     for suffix in ("", ".prev"):
-        recovery.atomic(str(app / recovery.HERE / (recovery.JOURNAL + suffix)), record)
+        recovery.atomic(str(app / recovery.HERE / (recovery.JOURNAL + suffix)), record, str(app))
     (plan,) = (app / recovery.HERE).glob("*/plan.json")
-    recovery.atomic(str(plan), record)
+    recovery.atomic(str(plan), record, str(app))
     before = contents(app)
     fresh_recovery(app, False)
     assert contents(app) == before
@@ -270,7 +270,7 @@ def test_journal_cannot_change_nested_keep_in_data(trees: tuple[Path, Path]) -> 
     for path in [app / recovery.HERE / recovery.JOURNAL,
                  app / recovery.HERE / (recovery.JOURNAL + ".prev"),
                  Path(record["backup"]).parent / "plan.json"]:
-        recovery.atomic(str(path), record)
+        recovery.atomic(str(path), record, str(app))
     before = contents(app)
     fresh_recovery(app, False)
     assert contents(app) == before
@@ -401,7 +401,7 @@ def test_uninspectable_journal_parent_is_never_written(
         return original(path)
     monkeypatch.setattr(recovery.os, "lstat", denied)
     with pytest.raises(PermissionError, match="cannot be inspected"):
-        recovery.atomic(str(parent / recovery.JOURNAL), {"unused": True})
+        recovery.atomic(str(parent / recovery.JOURNAL), {"unused": True}, str(app))
     assert list(parent.iterdir()) == []
 
 
@@ -679,28 +679,26 @@ def test_the_bootstrap_says_that_a_linked_folder_cannot_be_used(
 
 
 @pytest.mark.parametrize("mode", ["start", "relaunch", "update"])
-def test_a_link_above_the_installation_is_refused_by_the_bootstrap_as_by_the_app(
+def test_a_link_above_the_installation_is_accepted_by_the_bootstrap_as_by_the_app(
         native_programs: tuple[Path, Path], tmp_path: Path, message_file: Path, mode: str) -> None:
-    """bootstrap.exe must not accept a layout the application's own path check refuses: the app would
-    hand an update to it that it then could not check, or be handed back to it again and again."""
+    """C:\\Games leading to another disk is the player's own business, for both path checks."""
     app = tmp_path / "real" / "app"
     app.mkdir(parents=True)
     installed(native_programs, app)
     copier = staged_copier(native_programs, app)
     junction(tmp_path / "link", tmp_path / "real")
     linked = tmp_path / "link" / "app"
-    with pytest.raises(recovery.RecoveryError, match="reparse point"):
-        recovery.safe(str(linked / updater.BOOTSTRAP), str(linked))
+    recovery.safe(str(linked / updater.BOOTSTRAP), str(linked))
     command = [str(linked / updater.BOOTSTRAP)]
     if mode == "relaunch":
         command += ["--relaunch", "4242"]
     elif mode == "update":
         command += ["--update", str(linked / copier.relative_to(app)), "4242", "0.5.0", "ab" * 16]
-    result = subprocess.run(command, cwd=tmp_path, timeout=15)
-    assert result.returncode != 0
-    assert "link or junction" in said(message_file)
-    assert not list(app.rglob("copier-args.txt"))
-    assert started(app / "payload-started", 0.5) is None
+    result = subprocess.run(command, cwd=tmp_path, timeout=30)
+    assert result.returncode == 0
+    assert started(app / "payload-started") is not None
+    assert bool(list(app.rglob("copier-args.txt"))) == (mode == "update")
+    assert not message_file.exists()
 
 
 def test_a_linked_staging_folder_runs_no_copier(

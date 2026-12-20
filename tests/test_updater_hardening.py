@@ -317,6 +317,11 @@ def test_game_started_during_download_blocks_application(app: Path, monkeypatch:
 
 @pytest.fixture
 def copier(app: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, list[list[str]]]:
+    return staged(app, monkeypatch)
+
+
+def staged(app: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, list[list[str]]]:
+    """An installed 0.4.0 with 0.5.0 unpacked in it, ready for run_apply."""
     executable = (app / updater.EXE).read_bytes()
     flat(app, "old")
     (app / updater.EXE).write_bytes(executable)
@@ -332,6 +337,24 @@ def copier(app: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, list[list[
         return types.SimpleNamespace(pid=12345, poll=returning(None), terminate=returning(None))
     monkeypatch.setattr(updater.subprocess, "Popen", launch)
     return src, launches
+
+
+def test_a_whole_update_applies_through_a_junction_above_the_installation(
+        app: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / "elsewhere").mkdir()
+    junction(tmp_path / "elsewhere" / "games", tmp_path)
+    linked = tmp_path / "elsewhere" / "games" / app.name
+    for target, name, value in ((updater.paths, "APP", linked), (updater.paths, "LOGS", linked / "logs"),
+                                (updater, "UPDATE", linked / "update"), (updater, "NEW", linked / "update/new"),
+                                (updater, "RESULT", linked / "update/result.json")):
+        monkeypatch.setattr(target, name, str(value))
+    staged(linked, monkeypatch)
+    assert updater.run_apply([str(linked), "4242", "0.5.0"]) == 0
+    result = updater.json.loads((app / "update/result.json").read_bytes())
+    assert result["ok"] is True, result
+    record = updater.recovery.load(str(linked))
+    assert record is not None and record["state"] == "COMMITTED"
+    assert (app / "numpy/__init__.py").read_bytes() == b"new"
 
 
 @pytest.mark.parametrize("arguments", [[], ["app"], ["app", "x", "0.5.0"], ["app", "4", "invalid"]])
@@ -1039,6 +1062,28 @@ def test_a_copier_run_alone_restarts_through_the_bootstrap_it_installed(app: Pat
     assert launches == [[str(app / updater.BOOTSTRAP), "--relaunch", str(updater.os.getpid())]]
 
 
+@pytest.mark.parametrize("linked_above", [True, False])
+def test_an_old_rescue_copy_is_renewed_only_where_it_would_refuse_the_folder(
+        app: Path, tmp_path: Path, linked_above: bool) -> None:
+    flat(app, "old")
+    (tmp_path / "elsewhere").mkdir()
+    junction(tmp_path / "elsewhere" / "games", tmp_path)
+    folder = str(tmp_path / "elsewhere" / "games" / app.name if linked_above else app)
+    updater.ensure_recovery_runtime(folder, folder)
+    stamp = app / updater.recovery.HERE / updater.RUNTIME_STAMP
+    runtime = app / updater.recovery.HERE / "runtime" / "numpy/__init__.py"
+    stamp.unlink()                                       # a copy made by an earlier version
+    flat(app, "new")
+    updater.ensure_recovery_runtime(folder, folder, renew=False)     # the copier never renews
+    assert runtime.read_bytes() == b"old"
+    updater.ensure_recovery_runtime(folder, folder)
+    assert runtime.read_bytes() == (b"new" if linked_above else b"old")
+    assert stamp.exists() == linked_above
+    flat(app, "newer")
+    updater.ensure_recovery_runtime(folder, folder)      # once is enough
+    assert runtime.read_bytes() == (b"new" if linked_above else b"old")
+
+
 def test_a_legacy_recovery_runtime_is_renewed(app: Path) -> None:
     flat(app, "old")
     root = app / updater.recovery.HERE
@@ -1046,13 +1091,13 @@ def test_a_legacy_recovery_runtime_is_renewed(app: Path) -> None:
     runtime.mkdir(parents=True)
     (runtime / updater.EXE).write_bytes(OLD_FRONT_DOOR)
     (runtime / updater.LEGACY_APP).write_bytes(b"old nuitka app")
-    updater.json.save(str(root / "runtime-manifest.json"), updater.recovery.fingerprint(str(runtime)))
+    updater.json.save(str(root / "runtime-manifest.json"), updater.recovery.fingerprint(str(runtime), str(app)))
     updater.ensure_recovery_runtime(str(app), str(app))
     assert (runtime / updater.EXE).read_bytes() == b"old"
     assert not (runtime / updater.LEGACY_APP).exists()
     assert not (runtime / updater.BOOTSTRAP).exists()
     assert not list(root.glob("runtime-preparing-*"))
-    assert updater.json.loads((root / "runtime-manifest.json").read_bytes()) == updater.recovery.fingerprint(str(runtime))
+    assert updater.json.loads((root / "runtime-manifest.json").read_bytes()) == updater.recovery.fingerprint(str(runtime), str(app))
 
 
 def test_a_journal_from_the_front_door_layout_still_validates(app: Path) -> None:

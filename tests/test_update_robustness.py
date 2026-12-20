@@ -190,7 +190,7 @@ def test_a_damaged_rescue_copy_is_not_renewed_while_an_update_is_unfinished(app:
 
 def test_a_rescue_copy_that_is_only_in_use_is_not_taken_for_damaged(app: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     updater.ensure_recovery_runtime(str(app), str(app))
-    def in_use(path: str) -> Any:
+    def in_use(path: str, app: str) -> Any:
         raise PermissionError("in use")
     monkeypatch.setattr(recovery, "fingerprint", in_use)
     with pytest.raises(PermissionError):
@@ -198,28 +198,17 @@ def test_a_rescue_copy_that_is_only_in_use_is_not_taken_for_damaged(app: Path, m
 
 
 # ------------------------------------------------------------ a path through a junction
-def test_an_installation_reached_through_a_junction_is_refused_like_bootstrap_does(tmp_path: Path) -> None:
-    # bootstrap.exe refuses a link on any component from the drive letter, so the app must not be more
-    # permissive than it: it would download an update that the copier then cannot apply
+def test_a_junction_above_the_installation_is_the_players_own_business(tmp_path: Path) -> None:
     real = tmp_path / "real"
     folder = release(real / "app", "0.4.0", b"old")
     link = tmp_path / "link"
     junction(link, real)
     through = str(link / folder.name)
-    with pytest.raises(recovery.RecoveryError, match="reparse point"):
-        recovery.load(through)
-    assert entry._unfinished_update(through)  # pyright: ignore[reportPrivateUsage]
-
-
-def test_a_journal_is_not_written_through_a_junction_above_the_installation(tmp_path: Path) -> None:
-    real = tmp_path / "real"
-    folder = release(real / "app", "0.4.0", b"old")
-    link = tmp_path / "link"
-    junction(link, real)
-    through = str(link / folder.name)
-    with pytest.raises(recovery.RecoveryError, match="reparse point"):
-        recovery.begin(through, "0.4.0", "0.5.0", "DOWNLOADING")
-    assert recovery.load(str(folder)) is None
+    assert recovery.load(through) is None
+    assert not entry._unfinished_update(through)  # pyright: ignore[reportPrivateUsage]
+    recovery.begin(through, "0.4.0", "0.5.0", "DOWNLOADING")
+    written = recovery.load(str(folder))
+    assert written is not None and written["state"] == "DOWNLOADING"
 
 
 def test_a_link_inside_the_installation_or_as_the_installation_is_still_refused(tmp_path: Path) -> None:

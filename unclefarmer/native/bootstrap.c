@@ -68,17 +68,26 @@ __attribute__((used)) static const char bootstrap_marker[] = "UNCLEFARMER-BOOTST
 __attribute__((used)) static const char bootstrap_revision[] = "UNCLEFARMER-BOOTSTRAP-REV-3";
 static wchar_t root[CAP], path[CAP], command[CAP * 2];
 
+/* No link or junction on the installation folder (root) or anywhere below it on the way to value.
+ * What lies above root is the player's own business, as for update_recovery.safe(). A value outside
+ * root is checked from the drive letter. */
 static int safe_path(const wchar_t *value) {
     wchar_t buffer[CAP];
     if (wcslen(value) >= CAP || wcslen(value) < 3) return 0;
     wcscpy(buffer, value);
+    const wchar_t *slash = wcsrchr(root, L'\\');
+    size_t above = slash ? (size_t)(slash - root) : 0;       /* the length of root's parent folder */
+    size_t length = wcslen(root);
+    if (_wcsnicmp(value, root, length) != 0 || (value[length] != L'\\' && value[length] != 0)) above = 0;
     for (wchar_t *p = buffer + 3; ; ++p) {
         if (*p == L'\\' || *p == 0) {
             wchar_t saved = *p;
-            *p = 0;
-            DWORD attr = GetFileAttributesW(buffer);
-            *p = saved;
-            if (attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_REPARSE_POINT)) return 0;
+            if ((size_t)(p - buffer) > above) {
+                *p = 0;
+                DWORD attr = GetFileAttributesW(buffer);
+                *p = saved;
+                if (attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_REPARSE_POINT)) return 0;
+            }
             if (saved == 0) break;
         }
     }
@@ -406,12 +415,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, LPWSTR args, int sho
                 ERROR_BAD_PATHNAME, 0);
         return ERROR_BAD_PATHNAME;
     }
-    int usable = safe_path(root);
+    static wchar_t program[CAP];
+    wcscpy(program, root);
     wchar_t *slash = wcsrchr(root, L'\\');
     if (slash) *slash = 0;
-    if (!usable || !slash) {
-        failure(L"This folder cannot be used: it is reached through a link or junction",
-                L"Ce dossier ne peut pas \u00eatre utilis\u00e9 : on y acc\u00e8de par un lien ou une jonction",
+    if (!slash || !safe_path(program)) {
+        failure(L"This folder cannot be used: it is a link or junction",
+                L"Ce dossier ne peut pas \u00eatre utilis\u00e9 : c'est un lien ou une jonction",
                 ERROR_BAD_PATHNAME, 0);
         return ERROR_BAD_PATHNAME;
     }

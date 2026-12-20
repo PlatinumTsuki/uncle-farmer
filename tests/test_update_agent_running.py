@@ -151,7 +151,7 @@ def test_installed_files_in_use_are_not_flushed(tmp_path: Path, monkeypatch: pyt
         flushed.append(os.path.basename(path))
 
     monkeypatch.setattr(recovery, "flush", flush)
-    recovery.durable_tree(str(folder), in_use_ok=True)
+    recovery.durable_tree(str(folder), str(folder), in_use_ok=True)
     assert flushed == ["other.pyd"]
     with pytest.raises(PermissionError):
-        recovery.durable_tree(str(folder))
+        recovery.durable_tree(str(folder), str(folder))

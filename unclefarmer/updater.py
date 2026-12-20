@@ -972,6 +972,10 @@ def clean(wait: float = 0.0) -> bool:
 
 
 # ---------------------------------------------------------------------------------------- download
+# Beside the rescue copy: written when it is made by a version that accepts a link above the folder.
+RUNTIME_STAMP = "runtime-stamp.json"
+
+
 def ensure_recovery_runtime(app: str, source: str, *, renew: bool = True) -> None:
     """Publish once, before any journal or install mutation; never update this rescue copy in place.
     renew: a copy that no longer matches its manifest is built again from `source`; the copier, whose
@@ -990,30 +994,39 @@ def _ensure_recovery_runtime_locked(app: str, source: str, renew: bool = True) -
     manifest = os.path.join(root, "runtime-manifest.json")
     recovery.safe(runtime, app)
     recovery.safe(manifest, app)
+    stamp = os.path.join(root, RUNTIME_STAMP)
+    recovery.safe(stamp, app)
     def arm() -> None:
         armed = os.path.join(root, "armed")
         recovery.safe(armed, app)
-        recovery.atomic(armed, {"protocol": 1}, envelope=False)
+        recovery.atomic(armed, {"protocol": 1}, app, envelope=False)
     if os.path.isdir(runtime) and _legacy_runtime(runtime):
         _retire_runtime(app, root, runtime, manifest)
     damaged, retired = False, ""
     if os.path.isdir(runtime):
-        if _runtime_intact(runtime, manifest):
-            arm()
-            return
-        # Altered, half deleted (an antivirus quarantine) or without its manifest: a rescue copy that
-        # can't be trusted is built again from this known-working copy, never left to block every
-        # update. The damaged one stays until the new one is complete (see below).
-        if not renew:
-            raise UpdateError("the independent recovery runtime failed verification")
-        _refuse_renewal_during_update(app)
-        recovery.fingerprint(runtime)       # reject nested reparse points before moving or removing it
+        if _runtime_intact(runtime, manifest, app):
+            if not (renew and _refuses_this_folder(app, manifest, stamp)):
+                arm()
+                return
+            try:
+                _refuse_renewal_during_update(app)
+            except UpdateError:          # it may be the one needed by that update: left in place
+                arm()
+                return
+        else:
+            # Altered, half deleted (an antivirus quarantine) or without its manifest: a rescue copy
+            # that can't be trusted is built again from this known-working copy, never left to block
+            # every update. The damaged one stays until the new one is complete (see below).
+            if not renew:
+                raise UpdateError("the independent recovery runtime failed verification")
+            _refuse_renewal_during_update(app)
+        recovery.fingerprint(runtime, app)       # reject nested reparse points before moving or removing it
         damaged = True
     for name in os.listdir(root):
         if name.startswith("runtime-preparing-"):
             abandoned = os.path.join(root, name)
             recovery.safe(abandoned, app)
-            recovery.fingerprint(abandoned)
+            recovery.fingerprint(abandoned, app)
             recovery.remove_private_tree(abandoned, app)
     # bootstrap.exe runs the rescue copy's UncleFarmer.exe; the copy needs no bootstrap of its own
     files = _verify_release(source, bootstrap=False, skip=NEVER)      # the copy below takes nothing of NEVER
@@ -1028,15 +1041,16 @@ def _ensure_recovery_runtime_locked(app: str, source: str, renew: bool = True) -
         if name.casefold() not in NEVER:
             _copy_entry(os.path.join(source, name), os.path.join(temporary, name), log, deadline)
     _verify_release(temporary, bootstrap=False)
-    recovery.durable_tree(temporary)
+    recovery.durable_tree(temporary, app)
     if damaged:
         retired = os.path.join(root, "runtime-preparing-retired-%s" % secrets.token_hex(8))
         recovery.safe(retired, app)
         recovery.rename(runtime, retired)   # a killed removal leaves only a private "preparing" leftover
-        log("the damaged recovery runtime was renewed")
-    json.save(manifest, recovery.fingerprint(temporary))
+        log("the recovery runtime was renewed")
+    json.save(manifest, recovery.fingerprint(temporary, app))
     recovery.flush(manifest)
     recovery.rename(temporary, runtime)
+    recovery.atomic(stamp, {"manifest": _stamped_digest(manifest)}, app, envelope=False)
     arm()
     if damaged:
         recovery.remove_private_tree(retired, app)
@@ -1072,7 +1086,28 @@ def preflight(rel: Release) -> None:
         raise UpdateError("not enough free space for the update (%d MB needed)" % (needed // 2 ** 20))
 
 
-def _runtime_intact(runtime: str, manifest: str) -> bool:
+def _stamped_digest(path: str) -> str:
+    with open(path, "rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def _refuses_this_folder(app: str, manifest: str, stamp: str) -> bool:
+    """The installation is reached through a link above it, and the rescue copy was made by a version
+    whose path check refused that: it could repair nothing and every restart through it would fail. A
+    copy made since then has its manifest's digest in the stamp."""
+    folder = os.path.dirname(os.path.abspath(app))
+    while not (os.path.islink(folder) or _junction(folder)):
+        if os.path.dirname(folder) == folder:
+            return False
+        folder = os.path.dirname(folder)
+    try:
+        with open(stamp, encoding="utf-8") as stream:
+            return json.load(stream) != {"manifest": _stamped_digest(manifest)}
+    except (OSError, ValueError):
+        return True
+
+
+def _runtime_intact(runtime: str, manifest: str, app: str) -> bool:
     """The rescue copy is what its manifest says. A missing or unreadable manifest is not intact;
     a copy that can't be read (a file in use) raises its OSError instead: that is not damage."""
     try:
@@ -1080,7 +1115,7 @@ def _runtime_intact(runtime: str, manifest: str) -> bool:
             expected = json.load(stream)
     except (FileNotFoundError, ValueError):
         return False
-    return recovery.fingerprint(runtime) == expected
+    return recovery.fingerprint(runtime, app) == expected
 
 
 def _refuse_renewal_during_update(app: str) -> None:
@@ -1100,7 +1135,7 @@ def _retire_runtime(app: str, root: str, runtime: str, manifest: str) -> None:
     _refuse_renewal_during_update(app)
     retired = os.path.join(root, "runtime-preparing-retired-%s" % secrets.token_hex(8))
     recovery.safe(retired, app)
-    recovery.fingerprint(runtime)       # reject nested reparse points before moving or removing it
+    recovery.fingerprint(runtime, app)       # reject nested reparse points before moving or removing it
     recovery.rename(runtime, retired)   # a killed removal leaves only a private "preparing" leftover
     if os.path.exists(manifest):
         os.remove(manifest)
@@ -1709,9 +1744,9 @@ def _install_tree(app: str, src: str, prepared: str, backup: str, report: Callab
                 _copy_entry(destination, saved, report, deadline)
                 recovery.checkpoint("backup-copied:" + name)
                 entry = next(e for e in transaction["entries"] if e["name"] == name)
-                if recovery.fingerprint(saved) != entry["old"]:
+                if recovery.fingerprint(saved, app) != entry["old"]:
                     raise UpdateError("backup verification failed: " + name)
-                recovery.durable_tree(saved)
+                recovery.durable_tree(saved, app)
                 times.lap("backup")
                 transaction["backed_up"].append(name)
                 recovery.save(app, transaction, "BACKING_UP", "backup-verified:" + name)
