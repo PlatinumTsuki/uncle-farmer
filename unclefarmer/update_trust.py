@@ -7,10 +7,13 @@ A signed release carries two files beside its zip:
   UncleFarmer-<version>.manifest.json   what was signed: the product, version, channel, the zip's
                                         name, size and SHA-256, when it was issued and expires, a
                                         sequence number that grows with each release of a channel,
-                                        optionally min_version and revoked_keys
+                                        optionally min_version, revoked_keys and files (the size
+                                        and SHA-256 of each file in the zip, by its name there)
   UncleFarmer-<version>.manifest.sig    {"signatures": [{"key_id": "...", "signature": "<base64>"}]},
                                         Ed25519 signatures of the manifest file's exact bytes; one
                                         good one is enough
+
+When files is there, the unpacked tree is compared with it too (check_files).
 
 verify() checks the signature over the bytes as received and only then reads them. It raises a
 TrustError, and nothing else, for everything it refuses.
@@ -24,6 +27,7 @@ from __future__ import annotations
 
 import base64
 import datetime
+import hashlib
 import os
 import re
 import time
@@ -50,7 +54,7 @@ _SHA256 = re.compile(r"[0-9a-fA-F]{64}")
 
 Mode = Literal["off", "warn", "require"]
 Reason = Literal["unreadable", "format", "invalid", "unknown_key", "revoked", "key_window", "expired",
-                 "mismatch", "rollback", "zip", "broken", "absent", "unsigned", "unreachable", "ambiguous"]
+                 "mismatch", "rollback", "zip", "tree", "broken", "absent", "unsigned", "unreachable", "ambiguous"]
 MISSING: tuple[Reason, ...] = ("absent", "unsigned")    # the release simply carries no (whole) signature
 
 
@@ -63,35 +67,25 @@ class TrustError(Exception):
 
 
 def _message(reason: Reason) -> str:
-    if reason == "unreadable":
-        return _("The signed description of the update can't be read.")
-    if reason == "format":
-        return _("The signed description of the update is in a format this copy doesn't know.")
-    if reason == "invalid":
-        return _("The update's signature is not valid.")
-    if reason == "unknown_key":
-        return _("The update is signed with a key this copy doesn't know.")
-    if reason == "revoked":
-        return _("The update is signed with a key that was withdrawn.")
-    if reason == "key_window":
-        return _("The update is signed with a key that isn't valid at this date.")
-    if reason == "expired":
-        return _("The signed description of the update has expired. It has to be published again.")
-    if reason == "mismatch":
-        return _("The signed description is for another update.")
-    if reason == "rollback":
-        return _("The signed update is older than one this copy has already seen.")
-    if reason == "zip":
-        return _("The downloaded update is not the file that was signed.")
-    if reason == "absent":
-        return _("This update has no signature.")
-    if reason == "unsigned":
-        return _("The description of the update has no signature file.")
-    if reason == "unreachable":
-        return _("The files of the update's signature couldn't be downloaded.")
-    if reason == "ambiguous":
-        return _("The release holds more than one signature for this update.")
-    return _("The update's signature could not be checked.")
+    messages: dict[Reason, str] = {
+        "unreadable": _("The signed description of the update can't be read."),
+        "format": _("The signed description of the update is in a format this copy doesn't know."),
+        "invalid": _("The update's signature is not valid."),
+        "unknown_key": _("The update is signed with a key this copy doesn't know."),
+        "revoked": _("The update is signed with a key that was withdrawn."),
+        "key_window": _("The update is signed with a key that isn't valid at this date."),
+        "expired": _("The signed description of the update has expired. It has to be published again."),
+        "mismatch": _("The signed description is for another update."),
+        "rollback": _("The signed update is older than one this copy has already seen."),
+        "zip": _("The downloaded update is not the file that was signed."),
+        "tree": _("The unpacked update doesn't match the files that were signed."),
+        "absent": _("This update has no signature."),
+        "unsigned": _("The description of the update has no signature file."),
+        "unreachable": _("The files of the update's signature couldn't be downloaded."),
+        "ambiguous": _("The release holds more than one signature for this update."),
+        "broken": _("The update's signature could not be checked."),
+    }
+    return messages[reason]
 
 
 def manifest_name(version: str) -> str:
@@ -100,6 +94,14 @@ def manifest_name(version: str) -> str:
 
 def signature_name(version: str) -> str:
     return "%s-%s.manifest.sig" % (PRODUCT, version)
+
+
+class SignedFile(BaseModel):
+    """One file of the zip, as the manifest's files lists it."""
+    model_config = ConfigDict(strict=True, extra="ignore", frozen=True)
+
+    size: int
+    sha256: str
 
 
 class Manifest(BaseModel):
@@ -119,6 +121,7 @@ class Manifest(BaseModel):
     sequence: int
     min_version: str = ""
     revoked_keys: list[str] = []
+    files: dict[str, SignedFile] | None = None      # by the name in the zip, "/" between folders
 
 
 @dataclass(frozen=True)
@@ -257,7 +260,8 @@ def _read_manifest(data: bytes) -> Manifest:
         raise TrustError("unreadable") from None
     if (manifest.size <= 0 or manifest.sequence < 0 or not _SHA256.fullmatch(manifest.sha256)
             or not _VERSION.fullmatch(manifest.version)
-            or (manifest.min_version and not _VERSION.fullmatch(manifest.min_version))):
+            or (manifest.min_version and not _VERSION.fullmatch(manifest.min_version))
+            or any(f.size < 0 or not _SHA256.fullmatch(f.sha256) for f in (manifest.files or {}).values())):
         raise TrustError("unreadable")
     return manifest
 
@@ -310,6 +314,26 @@ def check_download(manifest: Manifest, size: int, sha256: str) -> None:
     if size != manifest.size or sha256.lower() != manifest.sha256.lower():
         raise TrustError("zip")
 
+
+def check_files(files: dict[str, SignedFile], folder: str) -> None:
+    """The unpacked zip in folder holds exactly the signed files, each with its size and SHA-256.
+    The TrustError's cause names what differs, for the log."""
+    def stop(error: OSError) -> None:
+        raise error                  # a folder that can't be read is not an empty one
+
+    found: dict[str, str] = {}
+    for parent, _dirs, names in os.walk(folder, onerror=stop):
+        for name in names:
+            path = os.path.join(parent, name)
+            found[os.path.relpath(path, folder).replace(os.sep, "/")] = path
+    if found.keys() != files.keys():
+        raise TrustError("tree") from ValueError("missing %s, not signed %s" % (
+            sorted(files.keys() - found.keys())[:3], sorted(found.keys() - files.keys())[:3]))
+    for name, path in found.items():
+        with open(path, "rb") as f:
+            digest = hashlib.file_digest(f, "sha256").hexdigest()
+        if os.path.getsize(path) != files[name].size or digest != files[name].sha256.lower():
+            raise TrustError("tree") from ValueError("changed %s" % name)
 
 
 def load_state(path: str) -> State:
@@ -375,8 +399,8 @@ Fetch = Callable[[object, str], "tuple[bytes, float | None]"]
 
 class SignedDownload:
     """The signature checking of one download, for the setting "warn" or "require": manifest()
-    before the zip is asked for, check_zip() on what arrived, then remember(). In "require" a refusal
-    raises TrustError; in "warn" it goes to warn() and the update goes on."""
+    before the zip is asked for, check_zip() on what arrived, then remember(), and check_tree() on
+    what was unpacked from it. In "require" a refusal raises TrustError; in "warn" it goes to warn() and the update goes on."""
 
     def __init__(self, setting: str, *, keys: list[TrustedKey], state_path: str, version: str, channel: str,
                  asset: str, size: int, warn: Callable[[str], object] | None,
@@ -399,7 +423,6 @@ class SignedDownload:
     def refuse(self, error: TrustError) -> None:
         """Raise it, or only say it: in "warn", and for a release without a signature on a channel
         that has never had a signed one (signing not set up yet, not an attack)."""
-        self.passed = False
         refused = (missing_is_refused(self.mode, self.state, self.channel) if error.reason in MISSING
                    else self.mode == "require")
         cause = " (%r)" % error.__cause__ if error.__cause__ else ""
@@ -450,7 +473,23 @@ class SignedDownload:
         try:
             check_download(self.verified.manifest, size, sha256)
         except TrustError as e:
+            self.passed = False
             self.refuse(e)
+
+    def check_tree(self, folder: str) -> None:
+        """The unpacked zip against the signed files. Nothing to compare when the manifest lists
+        none, or when it or the zip didn't pass (already refused or warned about). A refusal leaves
+        passed as it is, so unpacking the same zip again is checked again."""
+        if self.verified is None or not self.passed or self.verified.manifest.files is None:
+            return
+        try:
+            check_files(self.verified.manifest.files, folder)
+        except TrustError as e:
+            self.refuse(e)
+        except Exception as e:
+            broken = TrustError("broken")
+            broken.__cause__ = e
+            self.refuse(broken)
 
     def remember(self) -> None:
         """Keep what was accepted, only when the manifest and the zip both passed. A state that can't

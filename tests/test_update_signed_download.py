@@ -8,10 +8,12 @@ from __future__ import annotations
 import datetime
 import email.utils
 import hashlib
+import io
 import json
 import os
 import types
 import urllib.error
+import zipfile
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -306,6 +308,100 @@ def test_test_keys_only_from_source(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     assert update_trust.trusted_keys(True) == []
     path.write_text("not json")
     assert update_trust.trusted_keys(False) == []
+
+
+# ---------------------------------------------------------------- the unpacked files
+CONTENT = {"Uncle Farmer/UncleFarmer.exe": b"program", "Uncle Farmer/data/atlas.json": b"{}"}
+
+
+def listed(content: dict[str, bytes]) -> dict[str, Any]:
+    return {name: {"size": len(data), "sha256": hashlib.sha256(data).hexdigest()} for name, data in content.items()}
+
+
+def publish(server: Server, files: object, content: dict[str, bytes] = CONTENT) -> updater.Release:
+    """A real zip of content behind the links, with a signed manifest that lists files (None: none)."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as z:
+        for name, data in content.items():
+            z.writestr(name, data)
+    body = buffer.getvalue()
+    extra = {} if files is None else {"files": files}
+    manifest = encode(fields(size=len(body), sha256=hashlib.sha256(body).hexdigest(), **extra))
+    server.files = {ZIP_NAME: body, MANIFEST: manifest, SIGNATURE: sign(manifest)}
+    rel = offer(digest=False)
+    rel["size"] = len(body)
+    return rel
+
+
+def unpacked(mode: str, rel: updater.Release) -> tuple[str, list[str]]:
+    warnings: list[str] = []
+    return updater.unpack(updater.download(rel, signature=mode, warn=warnings.append)), warnings
+
+
+@pytest.mark.parametrize("mode", ["off", "warn", "require"])
+@pytest.mark.parametrize("files", [listed(CONTENT), None])
+def test_the_signed_files_unpack(server: Server, mode: str, files: object) -> None:
+    folder, warnings = unpacked(mode, publish(server, files))
+    assert Path(folder, "UncleFarmer.exe").read_bytes() == b"program" and warnings == []
+
+
+EXE_NAME, ATLAS = "Uncle Farmer/UncleFarmer.exe", "Uncle Farmer/data/atlas.json"
+OTHER_TREES = [
+    listed({**CONTENT, ATLAS: b"[]"}),                          # same size, other bytes
+    listed({**CONTENT, ATLAS: b"{ }"}),                         # other size
+    listed({EXE_NAME: b"program"}),                             # a file nobody signed
+    listed({**CONTENT, "Uncle Farmer/python3.dll": b"dll"}),    # a signed file that isn't there
+    listed({EXE_NAME: b"program", "Uncle Farmer/data/Atlas.json": b"{}"}),
+    {},
+]
+
+
+@pytest.mark.parametrize("files", OTHER_TREES)
+def test_require_refuses_other_files(server: Server, home: Path, files: object) -> None:
+    rel = publish(server, files)
+    path = updater.download(rel, signature="require")
+    for _again in range(2):        # a second try on the same zip is checked too
+        with pytest.raises(updater.UpdateError, match="doesn't match the files"):
+            updater.unpack(path)
+        assert not os.path.exists(updater.NEW)
+    assert "tree, refused" in update_log(home)
+
+
+@pytest.mark.parametrize("files", OTHER_TREES)
+def test_warn_says_other_files_and_goes_on(server: Server, files: object) -> None:
+    folder, warnings = unpacked("warn", publish(server, files))
+    assert Path(folder, "UncleFarmer.exe").is_file()
+    assert len(warnings) == 1 and "doesn't match the files" in warnings[0]
+
+
+def test_off_forgets_an_earlier_signed_download(server: Server, monkeypatch: pytest.MonkeyPatch) -> None:
+    rel = publish(server, {})
+    updater.download(rel, signature="require")
+    path = updater.download(rel)
+
+    def never(*args: object) -> None:
+        raise AssertionError("the files were checked while switched off")
+    monkeypatch.setattr(update_trust, "check_files", never)
+    assert updater.unpack(path)
+
+
+def test_a_fault_while_comparing_the_files(server: Server, monkeypatch: pytest.MonkeyPatch) -> None:
+    def locked(*args: object) -> None:
+        raise PermissionError("in use")
+    monkeypatch.setattr(update_trust, "check_files", locked)
+    rel = publish(server, listed(CONTENT))
+    with pytest.raises(updater.UpdateError, match="could not be checked"):
+        unpacked("require", rel)
+    assert "could not be checked" in unpacked("warn", rel)[1][0]
+
+
+@pytest.mark.parametrize("files", [
+    [], "all", {"a": 3}, {"a": {"size": "1", "sha256": "0" * 64}}, {"a": {"size": -1, "sha256": "0" * 64}},
+    {"a": {"size": 1, "sha256": "zz"}}, {"a": {"size": 1}}])
+def test_a_misshapen_file_list_is_unreadable(server: Server, files: object) -> None:
+    with pytest.raises(updater.UpdateError, match="can't be read"):
+        updater.download(publish(server, files), signature="require")
+    assert ZIP_NAME not in server.asked
 
 
 # ---------------------------------------------------------------- the release's assets

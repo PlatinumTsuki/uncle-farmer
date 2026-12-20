@@ -6,6 +6,7 @@
 
 - A new application setting, `update_signature`: `off` (the default), `warn` or `require`. Switched off, updates behave as before, with no extra request
 - With `warn` or `require`, the download first checks the release's signed manifest (Ed25519, in plain Python, no new library in the app), then the zip against it, before the new version can run. `warn` says what didn't pass and installs all the same; `require` refuses, except for a release without a signature on a channel that never had a signed one, and acts as `warn` while the app has no key
+- When the manifest lists the zip's files, the unpacked folder is compared with them too: a missing, changed or extra file is warned about or refused the same way
 - The app ships no key, and no release is signed
 
 **Teleport skills: a skill that is on no key**

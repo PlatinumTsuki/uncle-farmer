@@ -1203,6 +1203,10 @@ def _signed_download(rel: Release, setting: str,
         size=int(rel.get("size") or 0), warn=warn, log=log)
 
 
+# zip path -> the signature checking it was downloaded with, for unpack(); empty while switched off
+_signed_zips: dict[str, update_trust.SignedDownload] = {}
+
+
 def download(rel: Release, progress: Callable[[int, int], object] | None = None, *, signature: str = "off",
              warn: Callable[[str], object] | None = None) -> str:
     """Download the release's zip into update/; progress(done, total) -> False cancels. Returns
@@ -1224,6 +1228,7 @@ def download(rel: Release, progress: Callable[[int, int], object] | None = None,
         path = os.path.join(UPDATE, rel["asset"])
         _safe_entry(path, UPDATE)
         _safe_entry(path + ".part", UPDATE)
+        _signed_zips.pop(path, None)
         log("download of %s (%s) started" % (rel["asset"], rel["version"]))
         try:
             signed = _signed_download(rel, signature, warn) if signature in ("warn", "require") else None
@@ -1245,6 +1250,7 @@ def download(rel: Release, progress: Callable[[int, int], object] | None = None,
             raise
         if signed is not None:
             signed.remember()
+            _signed_zips[path] = signed
         log("download of %s done: %d bytes, %s" % (rel["asset"], got,
                                                    "checksum ok" if rel.get("sha256") else "no checksum given"))
         return path
@@ -1314,6 +1320,19 @@ def _check_archive_size(entries: list[zipfile.ZipInfo], folder: str) -> None:
         raise UpdateError("not enough free space to unpack the update (%d MB needed)" % ((total + SPACE_MARGIN) // 2 ** 20))
 
 
+def _check_signed_tree(zip_path: str) -> None:
+    """What was unpacked into update/new against the signed list of files, for a zip downloaded
+    with its signature checked."""
+    signed = _signed_zips.get(zip_path)
+    if signed is None:
+        return
+    try:
+        signed.check_tree(NEW)
+    except update_trust.TrustError as e:
+        _remove(NEW, UPDATE, [])        # a refused tree doesn't stay
+        raise UpdateError(str(e)) from e
+
+
 def unpack(zip_path: str) -> str:
     """Unpack the release into update/new and return the folder holding the new exe."""
     _staging()
@@ -1360,6 +1379,7 @@ def unpack(zip_path: str) -> str:
                                 raise UpdateError("incomplete extracted file: %s" % name)
             except zipfile.BadZipFile:
                 raise UpdateError("the downloaded file is not a zip")
+            _check_signed_tree(zip_path)
             for folder, _dirs, files in os.walk(NEW):
                 if EXE in files:
                     log("unpacked %s" % os.path.basename(zip_path))
