@@ -43,6 +43,7 @@ still works for a private fork's releases; without one, a private repository has
 
 from __future__ import annotations
 
+import contextlib
 import ctypes
 import datetime
 import glob
@@ -105,9 +106,15 @@ CHANNELS = ("master", "dev")
 DEFAULT_CHANNEL = "master"
 EXE = recovery.PAYLOAD             # UncleFarmer.exe: the application, which an update replaces
 BOOTSTRAP = recovery.BOOTSTRAP     # bootstrap.exe: runs the update and starts the app again
-# In bootstrap.exe (native/bootstrap.c): its protocol version. A missing bootstrap, or one without
-# this marker, is put in place after a committed update; a current one is never replaced.
+# In bootstrap.exe (native/bootstrap.c): its protocol version. A bootstrap without this marker is
+# taken for a missing one.
 BOOTSTRAP_MARKER = b"UNCLEFARMER-BOOTSTRAP-2"
+# Also in it: its revision, of the same protocol. A committed update puts the release's bootstrap.exe
+# in place of a missing one or of an older revision (_install_bootstrap), never of the same or a newer.
+BOOTSTRAP_REVISION = 3
+BOOTSTRAP_REVISION_MARKER = b"UNCLEFARMER-BOOTSTRAP-REV-"
+# in .recovery: the staged copy of an exchange, and the replaced bootstrap.exe
+BOOTSTRAP_LEFTOVER = re.compile(r"bootstrap-(?:old-)?[0-9a-f]{16}\.tmp")
 BOOTSTRAP_SECONDS = 60.0
 BOOTSTRAP_MOST = 4 * 1024 * 1024   # a larger file is the application, never the bootstrap
 # For a while (dev builds of 2026-11-14 on) the native front door was UncleFarmer.exe and the app
@@ -965,6 +972,10 @@ def clean(wait: float = 0.0) -> bool:
 
 
 # ---------------------------------------------------------------------------------------- download
+# Beside the rescue copy: written when it is made by a version that accepts a link above the folder.
+RUNTIME_STAMP = "runtime-stamp.json"
+
+
 def ensure_recovery_runtime(app: str, source: str, *, renew: bool = True) -> None:
     """Publish once, before any journal or install mutation; never update this rescue copy in place.
     renew: a copy that no longer matches its manifest is built again from `source`; the copier, whose
@@ -978,34 +989,44 @@ def _ensure_recovery_runtime_locked(app: str, source: str, renew: bool = True) -
     root = os.path.join(app, recovery.HERE)
     recovery.safe(root, app)
     os.makedirs(root, exist_ok=True)
+    _sweep_bootstrap_leftovers(app)
     runtime = os.path.join(root, "runtime")
     manifest = os.path.join(root, "runtime-manifest.json")
     recovery.safe(runtime, app)
     recovery.safe(manifest, app)
+    stamp = os.path.join(root, RUNTIME_STAMP)
+    recovery.safe(stamp, app)
     def arm() -> None:
         armed = os.path.join(root, "armed")
         recovery.safe(armed, app)
-        recovery.atomic(armed, {"protocol": 1}, envelope=False)
+        recovery.atomic(armed, {"protocol": 1}, app, envelope=False)
     if os.path.isdir(runtime) and _legacy_runtime(runtime):
         _retire_runtime(app, root, runtime, manifest)
     damaged, retired = False, ""
     if os.path.isdir(runtime):
-        if _runtime_intact(runtime, manifest):
-            arm()
-            return
-        # Altered, half deleted (an antivirus quarantine) or without its manifest: a rescue copy that
-        # can't be trusted is built again from this known-working copy, never left to block every
-        # update. The damaged one stays until the new one is complete (see below).
-        if not renew:
-            raise UpdateError("the independent recovery runtime failed verification")
-        _refuse_renewal_during_update(app)
-        recovery.fingerprint(runtime)       # reject nested reparse points before moving or removing it
+        if _runtime_intact(runtime, manifest, app):
+            if not (renew and _refuses_this_folder(app, manifest, stamp)):
+                arm()
+                return
+            try:
+                _refuse_renewal_during_update(app)
+            except UpdateError:          # it may be the one needed by that update: left in place
+                arm()
+                return
+        else:
+            # Altered, half deleted (an antivirus quarantine) or without its manifest: a rescue copy
+            # that can't be trusted is built again from this known-working copy, never left to block
+            # every update. The damaged one stays until the new one is complete (see below).
+            if not renew:
+                raise UpdateError("the independent recovery runtime failed verification")
+            _refuse_renewal_during_update(app)
+        recovery.fingerprint(runtime, app)       # reject nested reparse points before moving or removing it
         damaged = True
     for name in os.listdir(root):
         if name.startswith("runtime-preparing-"):
             abandoned = os.path.join(root, name)
             recovery.safe(abandoned, app)
-            recovery.fingerprint(abandoned)
+            recovery.fingerprint(abandoned, app)
             recovery.remove_private_tree(abandoned, app)
     # bootstrap.exe runs the rescue copy's UncleFarmer.exe; the copy needs no bootstrap of its own
     files = _verify_release(source, bootstrap=False, skip=NEVER)      # the copy below takes nothing of NEVER
@@ -1020,15 +1041,16 @@ def _ensure_recovery_runtime_locked(app: str, source: str, renew: bool = True) -
         if name.casefold() not in NEVER:
             _copy_entry(os.path.join(source, name), os.path.join(temporary, name), log, deadline)
     _verify_release(temporary, bootstrap=False)
-    recovery.durable_tree(temporary)
+    recovery.durable_tree(temporary, app)
     if damaged:
         retired = os.path.join(root, "runtime-preparing-retired-%s" % secrets.token_hex(8))
         recovery.safe(retired, app)
         recovery.rename(runtime, retired)   # a killed removal leaves only a private "preparing" leftover
-        log("the damaged recovery runtime was renewed")
-    json.save(manifest, recovery.fingerprint(temporary))
+        log("the recovery runtime was renewed")
+    json.save(manifest, recovery.fingerprint(temporary, app))
     recovery.flush(manifest)
     recovery.rename(temporary, runtime)
+    recovery.atomic(stamp, {"manifest": _stamped_digest(manifest)}, app, envelope=False)
     arm()
     if damaged:
         recovery.remove_private_tree(retired, app)
@@ -1064,7 +1086,28 @@ def preflight(rel: Release) -> None:
         raise UpdateError("not enough free space for the update (%d MB needed)" % (needed // 2 ** 20))
 
 
-def _runtime_intact(runtime: str, manifest: str) -> bool:
+def _stamped_digest(path: str) -> str:
+    with open(path, "rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def _refuses_this_folder(app: str, manifest: str, stamp: str) -> bool:
+    """The installation is reached through a link above it, and the rescue copy was made by a version
+    whose path check refused that: it could repair nothing and every restart through it would fail. A
+    copy made since then has its manifest's digest in the stamp."""
+    folder = os.path.dirname(os.path.abspath(app))
+    while not (os.path.islink(folder) or _junction(folder)):
+        if os.path.dirname(folder) == folder:
+            return False
+        folder = os.path.dirname(folder)
+    try:
+        with open(stamp, encoding="utf-8") as stream:
+            return json.load(stream) != {"manifest": _stamped_digest(manifest)}
+    except (OSError, ValueError):
+        return True
+
+
+def _runtime_intact(runtime: str, manifest: str, app: str) -> bool:
     """The rescue copy is what its manifest says. A missing or unreadable manifest is not intact;
     a copy that can't be read (a file in use) raises its OSError instead: that is not damage."""
     try:
@@ -1072,7 +1115,7 @@ def _runtime_intact(runtime: str, manifest: str) -> bool:
             expected = json.load(stream)
     except (FileNotFoundError, ValueError):
         return False
-    return recovery.fingerprint(runtime) == expected
+    return recovery.fingerprint(runtime, app) == expected
 
 
 def _refuse_renewal_during_update(app: str) -> None:
@@ -1092,7 +1135,7 @@ def _retire_runtime(app: str, root: str, runtime: str, manifest: str) -> None:
     _refuse_renewal_during_update(app)
     retired = os.path.join(root, "runtime-preparing-retired-%s" % secrets.token_hex(8))
     recovery.safe(retired, app)
-    recovery.fingerprint(runtime)       # reject nested reparse points before moving or removing it
+    recovery.fingerprint(runtime, app)       # reject nested reparse points before moving or removing it
     recovery.rename(runtime, retired)   # a killed removal leaves only a private "preparing" leftover
     if os.path.exists(manifest):
         os.remove(manifest)
@@ -1634,8 +1677,39 @@ def _rename_entry(source: str, target: str, report: Callable[[str], None], deadl
             time.sleep(min(0.2, max(0, deadline - time.monotonic())))
 
 
+class _Timings:
+    """How long each phase of one update took, for the updater log. Measurement only: nothing is
+    decided by it. A lap gives the time since the one before to a phase; a phase met again (once
+    for each entry) adds up."""
+
+    def __init__(self) -> None:
+        self.started = self._last = time.perf_counter()
+        self.spent: dict[str, float] = {}
+
+    def lap(self, phase: str) -> None:
+        now = time.perf_counter()
+        self.spent[phase] = self.spent.get(phase, 0.0) + now - self._last
+        self._last = now
+
+    def since(self, before: dict[str, float]) -> str:
+        """The phases that went on since `before`, a copy of spent."""
+        return ", ".join("%s %.2f s" % (phase, spent - before.get(phase, 0.0))
+                         for phase, spent in self.spent.items() if spent != before.get(phase))
+
+    def line(self) -> str:
+        phases = self.since({})
+        total = time.perf_counter() - self.started
+        return "timing: %s%.2f s in all" % (phases + "; " if phases else "", total)
+
+
+def _note(report: Callable[[str], None], text: str) -> None:
+    """A line that only informs: failing to write it must never change how the update ends."""
+    with contextlib.suppress(Exception):
+        report(text)
+
+
 def _install_tree(app: str, src: str, prepared: str, backup: str, report: Callable[[str], None], deadline: float,
-                  transaction: dict[str, Any]) -> None:
+                  transaction: dict[str, Any], times: _Timings) -> None:
     incoming = {name.casefold(): name for name in os.listdir(prepared)}
     existing = {name.casefold(): name for name in os.listdir(app)}
     keys = (set(incoming) | _old_managed(app)) - NEVER
@@ -1647,6 +1721,7 @@ def _install_tree(app: str, src: str, prepared: str, backup: str, report: Callab
             os.rename(os.path.join(prepared, new_name), os.path.join(prepared, existing[key]))
             incoming[key] = existing[key]
     recovery.plan(app, transaction, names)
+    times.lap("plan")
     try:
         for key in ordered:
             _before_deadline(deadline)
@@ -1661,30 +1736,39 @@ def _install_tree(app: str, src: str, prepared: str, backup: str, report: Callab
                 raise UpdateError("invalid managed application entry")
             _safe_entry(destination, app)
             saved: str | None = None
+            before = dict(times.spent)
             if old_name is not None:
                 saved = os.path.join(backup, old_name)
                 recovery.save(app, transaction, "BACKING_UP", "backup-intent:" + name)
+                times.lap("journal")
                 _copy_entry(destination, saved, report, deadline)
                 recovery.checkpoint("backup-copied:" + name)
                 entry = next(e for e in transaction["entries"] if e["name"] == name)
-                if recovery.fingerprint(saved) != entry["old"]:
+                if recovery.fingerprint(saved, app) != entry["old"]:
                     raise UpdateError("backup verification failed: " + name)
-                recovery.durable_tree(saved)
+                recovery.durable_tree(saved, app)
+                times.lap("backup")
                 transaction["backed_up"].append(name)
                 recovery.save(app, transaction, "BACKING_UP", "backup-verified:" + name)
                 retired = os.path.join(os.path.dirname(backup), "retired")
                 os.makedirs(retired, exist_ok=True)
                 recovery.save(app, transaction, "APPLYING", "retire-intent:" + name)
+                times.lap("journal")
                 _rename_entry(destination, os.path.join(retired, name), report, deadline)
                 recovery.checkpoint("original-retired:" + name)
+                times.lap("swap")
             if new_name is not None:
                 recovery.save(app, transaction, "APPLYING", "replace-intent:" + name)
+                times.lap("journal")
                 _rename_entry(os.path.join(prepared, new_name), destination, report, deadline)
                 recovery.checkpoint("replacement-moved:" + name)
+                times.lap("swap")
             transaction["replaced"].append(name)
             transaction["waiting"].remove(name)
             recovery.save(app, transaction, "APPLYING", "replacement-recorded:" + name)
+            times.lap("journal")
             report(("updated " if key in KEEP_IN or not os.path.isdir(destination) else "replaced ") + name)
+            _note(report, "timing of %s: %s" % (name, times.since(before)))
             _before_deadline(deadline)
         recovery.save(app, transaction, "VERIFYING", "verify-installed")
         _verify_release(app, transaction["target"], deadline, bootstrap=False)
@@ -1693,34 +1777,44 @@ def _install_tree(app: str, src: str, prepared: str, backup: str, report: Callab
         recovery.durable_tree_for_entries(app, transaction)
         recovery.save(app, transaction, "COMMITTING", "installation-verified")
         recovery.save(app, transaction, "COMMITTED", "committed")
+        times.lap("verification")
     except Exception as failure:
+        times.lap("failed step")
         recovery_deadline = time.monotonic() + APPLY_SECONDS
         try:
             recovery.rollback(app, transaction, lambda a, b: _rename_entry(a, b, report, recovery_deadline, rollback=True))
         except Exception as error:
+            times.lap("rollback")
             try:
                 recovery.save(app, transaction, "RECOVERY_REQUIRED", "rollback-incomplete")
             except Exception:
                 report("could not record rollback failure: " + traceback.format_exc())
             raise RollbackError("%s; rollback incomplete; backup retained at %s: %s" % (
                 failure, backup, error)) from failure
+        times.lap("rollback")
         raise
 
 
 def apply(app: str, src: str, log: Callable[[str], None], *, deadline: float | None = None) -> None:
     if not os.path.isdir(app) or not os.path.isfile(os.path.join(app, EXE)) or _link(app) or _same(app, src):
         raise UpdateError("invalid destination application directory")
+    times = _Timings()
     try:
         with recovery.locked(app):
-            _apply_locked(os.path.abspath(app), src, log, deadline=deadline)
+            times.lap("lock")
+            _apply_locked(os.path.abspath(app), src, log, times, deadline=deadline)
             durable = recovery.load(os.path.abspath(app))
             if durable and durable["state"] == "COMMITTED":
                 _install_bootstrap(os.path.abspath(app), src, log)
+                times.lap("bootstrap")
     except recovery.RecoveryError as error:
         raise UpdateError(str(error)) from error
+    finally:
+        _note(log, times.line())
 
 
-def _apply_locked(app: str, src: str, log: Callable[[str], None], *, deadline: float | None = None) -> None:
+def _apply_locked(app: str, src: str, log: Callable[[str], None], times: _Timings, *,
+                  deadline: float | None = None) -> None:
     """Prepare on the same volume, swap entries, and roll every swap back on failure."""
     deadline = deadline if deadline is not None else time.monotonic() + APPLY_SECONDS
     if not os.path.isdir(app) or not os.path.isfile(os.path.join(app, EXE)) or _link(app) or _same(app, src):
@@ -1757,6 +1851,7 @@ def _apply_locked(app: str, src: str, log: Callable[[str], None], *, deadline: f
             previous = _obj(json.load(f))
     except (OSError, ValueError):
         previous = None
+    times.lap("checks")
     transaction = recovery.begin(app, str(previous.get("version", "?")) if previous else "?", str(target["version"]))
     work = os.path.dirname(transaction["backup"])
     prepared, backup = os.path.join(work, "new"), os.path.join(work, "old")
@@ -1765,8 +1860,10 @@ def _apply_locked(app: str, src: str, log: Callable[[str], None], *, deadline: f
         os.mkdir(backup)
         _prepare_tree(app, src, prepared, log, deadline)
         _verify_release(prepared, deadline=deadline)
-        _install_tree(app, src, prepared, backup, log, deadline, transaction)
+        times.lap("preparation")
+        _install_tree(app, src, prepared, backup, log, deadline, transaction, times)
     except Exception:
+        times.lap("failed step")
         if not transaction["entries"] or recovery.unchanged(app, transaction):
             recovery.save(app, transaction, "ROLLED_BACK", "preparation-failed")
         raise
@@ -1777,16 +1874,22 @@ def _apply_locked(app: str, src: str, log: Callable[[str], None], *, deadline: f
                 recovery.cleanup(app, durable)
             except OSError as error:
                 log("temporary update files retained at %s: %s" % (work, error))
+            times.lap("cleanup")
+
+
+def _small_program(path: str) -> bytes:
+    """The file's bytes, or none when it is missing, unreadable or too large to be a bootstrap."""
+    try:
+        if os.path.getsize(path) > BOOTSTRAP_MOST:
+            return b""
+        with open(path, "rb") as f:
+            return f.read()
+    except OSError:
+        return b""
 
 
 def _has_marker(path: str, marker: bytes) -> bool:
-    try:
-        if os.path.getsize(path) > BOOTSTRAP_MOST:
-            return False
-        with open(path, "rb") as f:
-            return marker in f.read()
-    except OSError:
-        return False
+    return marker in _small_program(path)
 
 
 def is_bootstrap(path: str) -> bool:
@@ -1794,39 +1897,102 @@ def is_bootstrap(path: str) -> bool:
     return _has_marker(path, BOOTSTRAP_MARKER)
 
 
-def _install_bootstrap(app: str, src: str, log: Callable[[str], None]) -> None:
-    """Put the release's bootstrap.exe in place when the copy has none, or an older one.
+def bootstrap_revision(path: str) -> int:
+    """0: not a bootstrap.exe of this protocol; 2: one from before revisions; else its revision."""
+    data = _small_program(path)
+    if BOOTSTRAP_MARKER not in data:
+        return 0
+    found = re.search(re.escape(BOOTSTRAP_REVISION_MARKER) + rb"(\d+)", data)
+    return int(found.group(1)) if found else 2
 
-    The transaction never touches bootstrap.exe (it is protected: a running bootstrap is never
-    replaced), so a copy from before it, or from before this protocol, gets it here, once, after
-    the commit. A failure costs only the automatic restart through it: the update is installed,
-    and the copier then starts UncleFarmer.exe directly."""
+
+def _install_bootstrap(app: str, src: str, log: Callable[[str], None]) -> None:
+    """Put the release's bootstrap.exe in place when the copy has none, or an older revision.
+
+    The transaction never touches bootstrap.exe (it is protected), so it is done here, after the
+    commit, under the recovery lock. The installed one may be running (it runs this very copier):
+    Windows refuses to overwrite a running program but lets it be renamed, so the old one is moved
+    into .recovery and the new one takes its name. The running one goes on as before; the new one
+    serves from the next start. A failure never fails the update: the previous file stays, and the
+    next update tries again."""
+    _sweep_bootstrap_leftovers(app)
     installed, shipped = os.path.join(app, BOOTSTRAP), os.path.join(src, BOOTSTRAP)
-    if is_bootstrap(installed) or not is_bootstrap(shipped):
+    if not is_bootstrap(shipped) or bootstrap_revision(installed) >= bootstrap_revision(shipped):
         return
     try:
         _safe_entry(installed, app)
-        staged = os.path.join(app, recovery.HERE, "bootstrap-%s.tmp" % secrets.token_hex(8))
+        mark = secrets.token_hex(8)
+        staged = os.path.join(app, recovery.HERE, "bootstrap-%s.tmp" % mark)
+        old = os.path.join(app, recovery.HERE, "bootstrap-old-%s.tmp" % mark)
         recovery.safe(staged, app)
-        shutil.copyfile(shipped, staged)
-        recovery.flush(staged)
-        deadline = time.monotonic() + BOOTSTRAP_SECONDS
+        recovery.safe(old, app)
         try:
-            while True:
-                try:
-                    os.replace(staged, installed)       # one same-volume rename
-                    break
-                except PermissionError:
-                    if time.monotonic() >= deadline:
-                        raise
-                    time.sleep(0.2)
+            shutil.copyfile(shipped, staged)
+            recovery.flush(staged)
+            _exchange_bootstrap(installed, staged, old, log)
         finally:
-            if os.path.exists(staged):
-                os.remove(staged)
+            _discard(staged)
+        _discard(old)       # refused while it is still running: a later sweep removes it
         recovery.flush(installed)
         log("installed %s" % BOOTSTRAP)
     except Exception as error:
-        log("could not install %s (the app restarts without it): %s: %s" % (BOOTSTRAP, type(error).__name__, error))
+        log("could not install %s: %s: %s" % (BOOTSTRAP, type(error).__name__, error))
+
+
+def _exchange_bootstrap(installed: str, staged: str, old: str, log: Callable[[str], None]) -> None:
+    """staged takes installed's name, and installed (if there is one) is kept as old. When the second
+    rename fails, the first is undone."""
+    deadline = time.monotonic() + BOOTSTRAP_SECONDS
+    replaced = os.path.lexists(installed)
+    if replaced:
+        _replace_when_free(installed, old, deadline)
+    try:
+        _replace_when_free(staged, installed, deadline)
+    except OSError:
+        if replaced:
+            try:
+                _replace_when_free(old, installed, time.monotonic() + BOOTSTRAP_SECONDS)
+            except OSError as error:
+                log("could not put the previous %s back: %s" % (BOOTSTRAP, error))
+        raise
+
+
+def _replace_when_free(source: str, target: str, deadline: float) -> None:
+    """One same-volume rename, tried again while another program (an antivirus) holds a file."""
+    while True:
+        try:
+            os.replace(source, target)
+            return
+        except PermissionError:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(0.2)
+
+
+def _discard(path: str) -> None:
+    try:
+        os.remove(path)
+    except OSError:
+        pass
+
+
+def _sweep_bootstrap_leftovers(app: str) -> None:
+    """Remove what an exchange of bootstrap.exe left in .recovery: a staged copy (a killed install),
+    or the replaced one, which Windows keeps while it runs. Called under the recovery lock; never an
+    error of its own."""
+    root = os.path.join(app, recovery.HERE)
+    try:
+        names = os.listdir(root)
+    except OSError:
+        return
+    for name in names:
+        if BOOTSTRAP_LEFTOVER.fullmatch(name):
+            path = os.path.join(root, name)
+            try:
+                recovery.safe(path, app)
+            except (OSError, recovery.RecoveryError):
+                continue
+            _discard(path)
 
 
 def _copier_app(src: str) -> str | None:
@@ -1957,6 +2123,7 @@ def run_apply(argv: list[str]) -> int:
     safe_restart = True
     restart = False
     result: UpdateResult = {"version": "?", "ok": False, "error": ""}
+    times = _Timings()
     try:
         src = os.path.dirname(os.path.abspath(sys.executable))
         app = _copier_app(src)
@@ -1988,19 +2155,26 @@ def run_apply(argv: list[str]) -> int:
                 signal["launcher"] = os.getppid()     # the process the app started and watches
             # one write: the app is polling this file, and each replace races its reads
             _save_shared(os.path.join(update, BUSY), signal)
+            times.lap("request checks")
             _await_activation(update, token)
+            times.lap("waiting for the app's go-ahead")
         else:
             _mark_busy(update, "update copier")
+            times.lap("request checks")
         def report(text: str) -> None:
             applog.update("copier: " + text, logs=os.path.join(app or "", "logs"))
         report("updating %s to %s" % (app, result["version"]))
         _wait_for_exit(pid)
         if _alive(pid):
             raise UpdateError("the old app is still running")
+        times.lap("waiting for the app to close")
         ensure_recovery_runtime(app, src, renew=False)     # src is not yet known to boot: it never replaces a rescue copy
+        times.lap("recovery copy")
         apply(app, src, report)
+        times.lap("installation")
         result["ok"] = True
     except Exception as error:
+        times.lap("failed step")
         safe_restart = not isinstance(error, RollbackError)
         result["error"] = _reason(error)
         applog.update("copier: FAILED " + result["error"] + "\n" + traceback.format_exc(), "ERROR",
@@ -2008,6 +2182,9 @@ def run_apply(argv: list[str]) -> int:
     finally:
         if app is not None:
             restart = _finish_copier(app, pid, result, safe_restart=safe_restart, launch=not by_bootstrap)
+            times.lap("result and restart")
+            with contextlib.suppress(Exception):      # measurement only: the exit code stands
+                applog.update("copier: " + times.line(), logs=os.path.join(app, "logs"))
     return 0 if restart else RESTART_WITHHELD
 
 
@@ -2017,8 +2194,8 @@ BOOTSTRAP_ERROR_MOST = 4096        # bytes read of one such note
 
 def take_bootstrap_errors(app: str | None = None) -> list[str]:
     """What bootstrap.exe wrote when it could not recover or start the app, once: .recovery holds a
-    bootstrap-error-<pid>-<tick>.txt for each, and bootstrap.exe has no window and no voice of its
-    own. Each note is read (what it says is returned), logged, and removed. A note that is a link,
+    bootstrap-error-<pid>-<tick>.txt for each; its own message box may have been missed, or not shown
+    at all. Each note is read (what it says is returned), logged, and removed. A note that is a link,
     or that can't be read or removed, is left alone."""
     app = app or paths.APP
     root = os.path.join(app, recovery.HERE)

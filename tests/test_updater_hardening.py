@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import http.client
+import os
 from pathlib import Path
+import re
 import shutil
 import types
 from collections.abc import Callable
@@ -315,6 +317,11 @@ def test_game_started_during_download_blocks_application(app: Path, monkeypatch:
 
 @pytest.fixture
 def copier(app: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, list[list[str]]]:
+    return staged(app, monkeypatch)
+
+
+def staged(app: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, list[list[str]]]:
+    """An installed 0.4.0 with 0.5.0 unpacked in it, ready for run_apply."""
     executable = (app / updater.EXE).read_bytes()
     flat(app, "old")
     (app / updater.EXE).write_bytes(executable)
@@ -330,6 +337,24 @@ def copier(app: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, list[list[
         return types.SimpleNamespace(pid=12345, poll=returning(None), terminate=returning(None))
     monkeypatch.setattr(updater.subprocess, "Popen", launch)
     return src, launches
+
+
+def test_a_whole_update_applies_through_a_junction_above_the_installation(
+        app: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / "elsewhere").mkdir()
+    junction(tmp_path / "elsewhere" / "games", tmp_path)
+    linked = tmp_path / "elsewhere" / "games" / app.name
+    for target, name, value in ((updater.paths, "APP", linked), (updater.paths, "LOGS", linked / "logs"),
+                                (updater, "UPDATE", linked / "update"), (updater, "NEW", linked / "update/new"),
+                                (updater, "RESULT", linked / "update/result.json")):
+        monkeypatch.setattr(target, name, str(value))
+    staged(linked, monkeypatch)
+    assert updater.run_apply([str(linked), "4242", "0.5.0"]) == 0
+    result = updater.json.loads((app / "update/result.json").read_bytes())
+    assert result["ok"] is True, result
+    record = updater.recovery.load(str(linked))
+    assert record is not None and record["state"] == "COMMITTED"
+    assert (app / "numpy/__init__.py").read_bytes() == b"new"
 
 
 @pytest.mark.parametrize("arguments", [[], ["app"], ["app", "x", "0.5.0"], ["app", "4", "invalid"]])
@@ -767,14 +792,143 @@ def test_the_front_door_layout_gets_its_app_back_as_unclefarmer_exe(app: Path, t
     assert not (app / updater.LEGACY_APP).exists()
 
 
-def test_an_installed_bootstrap_is_never_replaced(app: Path, tmp_path: Path) -> None:
+def revision(number: int, body: bytes = b"MZ native bootstrap ") -> bytes:
+    """A bootstrap.exe stand-in of this revision (2: from before revisions were written in it)."""
+    mark = b"" if number == 2 else b"\0" + updater.BOOTSTRAP_REVISION_MARKER + b"%d\0" % number
+    return body + updater.BOOTSTRAP_MARKER + mark
+
+
+@pytest.mark.parametrize("mine,shipped", [(2, 2), (3, 3), (3, 2), (4, 3), (10, 9)])
+def test_a_bootstrap_of_the_same_or_a_newer_revision_is_never_replaced(app: Path, tmp_path: Path,
+                                                                       mine: int, shipped: int) -> None:
     flat(app, "old")
-    mine = b"MZ an older build of the same protocol " + updater.BOOTSTRAP_MARKER
-    (app / updater.BOOTSTRAP).write_bytes(mine)
+    installed = revision(mine, b"MZ my own build ")
+    (app / updater.BOOTSTRAP).write_bytes(installed)
     src = release_with_bootstrap(tmp_path)
+    (src / updater.BOOTSTRAP).write_bytes(revision(shipped))
     updater.apply(str(app), str(src), lambda text: None)
-    assert (app / updater.BOOTSTRAP).read_bytes() == mine
+    assert (app / updater.BOOTSTRAP).read_bytes() == installed
     assert (app / updater.EXE).read_bytes() == b"new"
+
+
+@pytest.mark.parametrize("mine,shipped", [(2, 3), (3, 4), (9, 10)])
+def test_an_older_bootstrap_is_replaced_after_the_commit(app: Path, tmp_path: Path, mine: int, shipped: int) -> None:
+    flat(app, "old")
+    (app / updater.BOOTSTRAP).write_bytes(revision(mine))
+    src = release_with_bootstrap(tmp_path)
+    (src / updater.BOOTSTRAP).write_bytes(revision(shipped))
+    lines: list[str] = []
+    updater.apply(str(app), str(src), lines.append)
+    assert (app / updater.BOOTSTRAP).read_bytes() == revision(shipped)
+    assert "installed bootstrap.exe" in lines
+    assert not list((app / updater.recovery.HERE).glob("bootstrap-*.tmp"))
+
+
+def test_a_release_without_a_bootstrap_of_this_protocol_replaces_nothing(app: Path, tmp_path: Path) -> None:
+    flat(app, "old")
+    (app / updater.BOOTSTRAP).write_bytes(revision(2))
+    src = release_with_bootstrap(tmp_path)
+    (src / updater.BOOTSTRAP).write_bytes(b"MZ another program " + updater.BOOTSTRAP_REVISION_MARKER + b"3")
+    updater.apply(str(app), str(src), lambda text: None)
+    assert (app / updater.BOOTSTRAP).read_bytes() == revision(2)
+
+
+def test_a_rolled_back_update_keeps_the_older_bootstrap(app: Path, tmp_path: Path,
+                                                        monkeypatch: pytest.MonkeyPatch) -> None:
+    flat(app, "old")
+    (app / updater.BOOTSTRAP).write_bytes(revision(2))
+    src = release_with_bootstrap(tmp_path)
+    (src / updater.BOOTSTRAP).write_bytes(revision(3))
+    def fail(*args: object, **kwargs: object) -> None:
+        raise updater.UpdateError("injected")
+    monkeypatch.setattr(updater, "_install_tree", fail)
+    with pytest.raises(updater.UpdateError):
+        updater.apply(str(app), str(src), lambda text: None)
+    assert (app / updater.BOOTSTRAP).read_bytes() == revision(2)
+
+
+@pytest.mark.parametrize("refused", ["the old one's move", "the new one's move", "the new one's move and the return"])
+def test_a_refused_exchange_keeps_the_previous_bootstrap_and_the_update(
+        app: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, refused: str) -> None:
+    flat(app, "old")
+    installed = app / updater.BOOTSTRAP
+    installed.write_bytes(revision(2))
+    src = release_with_bootstrap(tmp_path)
+    (src / updater.BOOTSTRAP).write_bytes(revision(3))
+    original = updater.os.replace
+    def replace(source: str, target: str) -> None:
+        name, goal = os.path.basename(source), os.path.basename(target)
+        held = (goal.startswith("bootstrap-old-") if refused == "the old one's move"
+                else goal == updater.BOOTSTRAP and (not name.startswith("bootstrap-old-") or "return" in refused))
+        if held:
+            raise PermissionError("held")
+        original(source, target)
+    monkeypatch.setattr(updater.os, "replace", replace)
+    monkeypatch.setattr(updater, "BOOTSTRAP_SECONDS", 0.0)
+    lines: list[str] = []
+    updater.apply(str(app), str(src), lines.append)
+    assert (app / updater.EXE).read_bytes() == b"new"
+    assert any(line.startswith("could not install bootstrap.exe") for line in lines)
+    durable = updater.recovery.load(str(app))
+    assert durable is not None and durable["state"] == "COMMITTED"
+    leftovers = sorted((app / updater.recovery.HERE).glob("bootstrap-*.tmp"))
+    if "return" in refused:
+        # nothing under the name (the app then starts without it); the previous one is still there
+        assert not installed.exists() and [p.read_bytes() for p in leftovers] == [revision(2)]
+        assert any(line.startswith("could not put the previous bootstrap.exe back") for line in lines)
+    else:
+        assert installed.read_bytes() == revision(2) and leftovers == []
+
+
+def test_the_exchange_leftovers_are_swept_with_the_recovery_runtime(app: Path) -> None:
+    flat(app, "old")
+    root = app / updater.recovery.HERE
+    root.mkdir()
+    gone = ["bootstrap-0123456789abcdef.tmp", "bootstrap-old-0123456789abcdef.tmp"]
+    kept = ["bootstrap-error-1-2.txt", "bootstrap-recovery-not-started.txt", "bootstrap-notes.tmp"]
+    for name in gone + kept:
+        (root / name).write_bytes(b"x")
+    # the second time, the rescue copy is already there and intact: the sweep still runs
+    for _ in range(2):
+        updater.ensure_recovery_runtime(str(app), str(app))
+        assert sorted(p.name for p in root.glob("bootstrap-*")) == sorted(kept)
+        (root / gone[1]).write_bytes(b"x")
+
+
+def test_a_leftover_that_cannot_be_removed_stops_nothing(app: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    flat(app, "old")
+    root = app / updater.recovery.HERE
+    root.mkdir()
+    held = root / "bootstrap-old-0123456789abcdef.tmp"
+    held.write_bytes(b"still running")
+    original = updater.os.remove
+    def remove(path: str) -> None:
+        if os.path.basename(path) == held.name:
+            raise PermissionError("running")
+        original(path)
+    monkeypatch.setattr(updater.os, "remove", remove)
+    updater.ensure_recovery_runtime(str(app), str(app))
+    assert held.exists() and (root / "runtime" / updater.EXE).exists()
+
+
+@pytest.mark.parametrize("content,expected", [
+    (b"MZ another program", 0),
+    (updater.BOOTSTRAP_REVISION_MARKER + b"3", 0),            # a revision without the protocol
+    (revision(2), 2),
+    (revision(3), 3),
+    (revision(12), 12),
+    (b"\0" * updater.BOOTSTRAP_MOST + revision(3), 0),
+])
+def test_the_bootstrap_revision_is_read_from_the_file(tmp_path: Path, content: bytes, expected: int) -> None:
+    program = tmp_path / "some.exe"
+    program.write_bytes(content)
+    assert updater.bootstrap_revision(str(program)) == expected
+    assert updater.is_bootstrap(str(program)) == (expected != 0)
+
+
+def test_a_missing_or_unreadable_bootstrap_has_no_revision(tmp_path: Path) -> None:
+    assert updater.bootstrap_revision(str(tmp_path / "missing.exe")) == 0
+    assert updater.bootstrap_revision(str(tmp_path)) == 0      # a folder: it cannot be read as a file
 
 
 def test_a_rolled_back_update_installs_no_bootstrap(app: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -812,6 +966,16 @@ def test_the_built_bootstrap_carries_the_marker() -> None:
     source = (Path(updater.__file__).parent / "native" / "bootstrap.c").read_text(encoding="utf-8")
     assert '"%s"' % updater.BOOTSTRAP_MARKER.decode() in source and "__attribute__((used))" in source
     assert 'L"%s"' % updater.EXE in source
+
+
+def test_the_c_source_and_the_updater_agree_on_the_numbers() -> None:
+    source = (Path(updater.__file__).parent / "native" / "bootstrap.c").read_text(encoding="utf-8")
+    (revision_in_c,) = re.findall('"%s([0-9]+)"' % updater.BOOTSTRAP_REVISION_MARKER.decode(), source)
+    assert int(revision_in_c) == updater.BOOTSTRAP_REVISION
+    (withheld,) = re.findall(r"^#define RESTART_WITHHELD ([0-9]+)", source, re.MULTILINE)
+    assert int(withheld) == updater.RESTART_WITHHELD
+    # the revision marker must not be taken for the protocol one
+    assert updater.BOOTSTRAP_MARKER not in updater.BOOTSTRAP_REVISION_MARKER + revision_in_c.encode()
 
 
 def test_the_app_is_too_large_to_pass_for_the_bootstrap(tmp_path: Path) -> None:
@@ -898,6 +1062,28 @@ def test_a_copier_run_alone_restarts_through_the_bootstrap_it_installed(app: Pat
     assert launches == [[str(app / updater.BOOTSTRAP), "--relaunch", str(updater.os.getpid())]]
 
 
+@pytest.mark.parametrize("linked_above", [True, False])
+def test_an_old_rescue_copy_is_renewed_only_where_it_would_refuse_the_folder(
+        app: Path, tmp_path: Path, linked_above: bool) -> None:
+    flat(app, "old")
+    (tmp_path / "elsewhere").mkdir()
+    junction(tmp_path / "elsewhere" / "games", tmp_path)
+    folder = str(tmp_path / "elsewhere" / "games" / app.name if linked_above else app)
+    updater.ensure_recovery_runtime(folder, folder)
+    stamp = app / updater.recovery.HERE / updater.RUNTIME_STAMP
+    runtime = app / updater.recovery.HERE / "runtime" / "numpy/__init__.py"
+    stamp.unlink()                                       # a copy made by an earlier version
+    flat(app, "new")
+    updater.ensure_recovery_runtime(folder, folder, renew=False)     # the copier never renews
+    assert runtime.read_bytes() == b"old"
+    updater.ensure_recovery_runtime(folder, folder)
+    assert runtime.read_bytes() == (b"new" if linked_above else b"old")
+    assert stamp.exists() == linked_above
+    flat(app, "newer")
+    updater.ensure_recovery_runtime(folder, folder)      # once is enough
+    assert runtime.read_bytes() == (b"new" if linked_above else b"old")
+
+
 def test_a_legacy_recovery_runtime_is_renewed(app: Path) -> None:
     flat(app, "old")
     root = app / updater.recovery.HERE
@@ -905,13 +1091,13 @@ def test_a_legacy_recovery_runtime_is_renewed(app: Path) -> None:
     runtime.mkdir(parents=True)
     (runtime / updater.EXE).write_bytes(OLD_FRONT_DOOR)
     (runtime / updater.LEGACY_APP).write_bytes(b"old nuitka app")
-    updater.json.save(str(root / "runtime-manifest.json"), updater.recovery.fingerprint(str(runtime)))
+    updater.json.save(str(root / "runtime-manifest.json"), updater.recovery.fingerprint(str(runtime), str(app)))
     updater.ensure_recovery_runtime(str(app), str(app))
     assert (runtime / updater.EXE).read_bytes() == b"old"
     assert not (runtime / updater.LEGACY_APP).exists()
     assert not (runtime / updater.BOOTSTRAP).exists()
     assert not list(root.glob("runtime-preparing-*"))
-    assert updater.json.loads((root / "runtime-manifest.json").read_bytes()) == updater.recovery.fingerprint(str(runtime))
+    assert updater.json.loads((root / "runtime-manifest.json").read_bytes()) == updater.recovery.fingerprint(str(runtime), str(app))
 
 
 def test_a_journal_from_the_front_door_layout_still_validates(app: Path) -> None:

@@ -545,7 +545,7 @@ def test_a_transient_replace_refusal_is_retried(ntfs_app: Path, monkeypatch: pyt
         real(source, destination)
     monkeypatch.setattr(recovery.os, "replace", refuse_twice)
     monkeypatch.setattr(recovery.time, "sleep", returning(None))
-    recovery.atomic(str(target), {"n": 1}, envelope=False)
+    recovery.atomic(str(target), {"n": 1}, str(ntfs_app), envelope=False)
     assert len(calls) == 3 and updater.json.loads(target.read_bytes()) == {"n": 1}
     assert [p.name for p in ntfs_app.iterdir() if p.suffix == ".tmp"] == []
 
@@ -1009,6 +1009,8 @@ def test_a_missing_bootstrap_names_the_folder_and_what_to_do(app: Path, entry: d
 def test_after_a_recovery_that_did_not_finish_the_player_is_told_to_start_the_bootstrap(
         app: Path, entry: dict[str, list[Any]]) -> None:
     (app / recovery.BOOTSTRAP).write_bytes(b"MZ..." + updater.BOOTSTRAP_MARKER + b"...")
+    (app / recovery.HERE / "runtime").mkdir(parents=True)
+    (app / recovery.HERE / "runtime" / recovery.PAYLOAD).write_bytes(b"rescue copy")     # the one that ran
     code = hand_off(app, entry, recovered=True)
     assert entry["launched"] == []
     assert isinstance(code, str) and str(app) in code and "to try again" in code

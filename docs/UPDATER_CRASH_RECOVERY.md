@@ -10,7 +10,7 @@ flush requests or loses/corrupts every recovery copy.
 `bootstrap.exe` is a small native Windows updater/bootstrapper built from
 `unclefarmer/native/bootstrap.c`. The Nuitka application is `UncleFarmer.exe`,
 beside its normal flat runtime DLLs and data, and is what players start. The
-bootstrap imports Windows system DLLs only (kernel32, shell32, msvcrt) and never
+bootstrap imports Windows system DLLs only (kernel32, user32, shell32, the C runtime) and never
 loads the application's Python runtime. Both executables are required by the
 build/release verifier.
 
@@ -33,14 +33,24 @@ The bootstrap has three modes:
   does an app that finds an unfinished update at startup.
 - `bootstrap.exe [args]`: recovers if needed, then starts `UncleFarmer.exe [args]`.
 
+`--update` or `--relaunch` with any other number of arguments is refused
+(Windows code 87): nothing is started, and the mode is never passed on to the
+app as an ordinary argument. `--relaunch` also goes on when Windows does not let
+it wait for the process (access denied, as for a program run with administrator
+rights): the app's single-instance and update checks and the journal's owner
+check guard against one that still runs. The `--update` path does not: without
+knowing that the old app has ended, a failed copier is followed by no recovery
+and no start.
+
 The application's own startup check: when the journal is unfinished (or no
 journal copy can be read), `UncleFarmer.exe` starts `bootstrap.exe --relaunch`
 with its own PID and exits before it takes any lock or loads the GUI. After a
 recovery the bootstrap passes `--recovered`; an app started that way that still
-finds an unfinished update shows an error naming `bootstrap.exe` instead of
-handing it back again, so the two can never loop. If an interruption leaves
-`UncleFarmer.exe` itself unable to load, starting `bootstrap.exe` by hand runs
-the same recovery.
+finds an unfinished update never hands it back again, so the two can never loop.
+It closes a journal that never touched the installation itself, and otherwise
+shows an error (naming `bootstrap.exe`, or the missing rescue copy). If an
+interruption leaves `UncleFarmer.exe` itself unable to load, starting
+`bootstrap.exe` by hand runs the same recovery.
 
 Before the first download or application mutation, the updater prepares and
 verifies an independent runtime under `.recovery/runtime`. It copies a complete
@@ -68,8 +78,27 @@ One full rescue runtime remains on disk after successful updates.
 The bootstrap checks the persistent armed marker and journal copies before it
 starts the application. It invokes the isolated runtime with `--recover-update`
 and the installation path, waits for a successful recovery exit, then starts
-`UncleFarmer.exe`. The recovery helper's working directory is the rescue directory,
-not the installation being repaired. A failed helper prevents normal launch.
+`UncleFarmer.exe`.
+
+When the bootstrap ran the copier, only exit code 3 means that nothing is to be
+started: the copier has said why itself. A copier that ends any other way than 0
+or 3 (killed, crashed, or not startable) is noted in a `bootstrap-error-*.txt`
+file, which the app reads out at its next start; the bootstrap then recovers and
+starts the app as above. It does so only once the app that asked for the update
+has ended (it holds that process from before the copier runs, and waits 10
+seconds for it): an app still open sees the bootstrap end and reports the failed
+update itself.
+
+Neither the copier nor the recovery helper has a window or makes a sound, and an
+update or a repair can take a while. After 10 seconds of waiting for them (both
+together) the bootstrap gives a short beep, then one every 5 seconds until they
+end. It stays quiet while the program it waits for shows a window, such as the
+message box of a failed rollback. The recovery helper's working directory is the rescue directory,
+not the installation being repaired. A helper that ran and failed prevents normal launch. A helper
+that could not be started at all (missing, locked, not allowed, or reached through a link) does not:
+the bootstrap notes it in `.recovery/bootstrap-recovery-not-started.txt` and starts the app with
+`--recovered`, which reads the journal itself, opens when the update is finished or had not touched
+the installation, and otherwise says that it could not be finished.
 The recovery entry dispatch runs before updater, GUI, settings or normal paths
 imports; its implementation uses the Python standard library in the independent
 runtime. A normal `UncleFarmer.exe` start hands an unfinished transaction to the bootstrap.
@@ -80,16 +109,25 @@ cleanup. The replaceable application executable is installed immediately before
 New installations need a build containing both executables. An older updater
 cannot retroactively gain crash protection during the initial migration to this
 packaging. Bootstrap protocol changes need a deliberate compatible migration
-(a new `BOOTSTRAP_MARKER`); ordinary updates do not replace a current bootstrap or
-the rescue runtime in place.
+(a new `BOOTSTRAP_MARKER`); ordinary updates do not replace the rescue runtime in
+place.
+
+`bootstrap.exe` also carries a revision (`BOOTSTRAP_REVISION`, the same number in
+`bootstrap.c`). Raise it with every change of the program that players must get. A
+committed update, and only a committed one, puts the release's bootstrap in place
+of a missing one or of an older revision, never of the same or a newer one. The
+installed one may be running, since it runs the copier: it cannot be overwritten
+but it can be renamed, so it is moved into `.recovery` and the new file takes its
+name. A failed exchange puts the previous file back and leaves the update
+committed. The replaced copy is removed once it is no longer running.
 
 The one migration that does happen: a copy from before `bootstrap.exe` (1.1.0
 and older) has no bootstrap. Its old updater starts the new release's
 `UncleFarmer.exe` copier directly; the transaction replaces `UncleFarmer.exe` like
 any other application entry, and once it is `COMMITTED` the copier copies the
-release's `bootstrap.exe` into place with one same-volume rename, only when the
-installed file is missing or lacks `updater.BOOTSTRAP_MARKER`, which `bootstrap.c`
-embeds. A failure there is logged and costs only the restart path: the copier
+release's `bootstrap.exe` into place with a same-volume rename, when the installed
+file is missing or lacks `updater.BOOTSTRAP_MARKER`, which `bootstrap.c` embeds (an
+older revision is replaced too, as above). A failure there is logged and costs only the restart path: the copier
 then starts `UncleFarmer.exe` directly. A new app whose folder has no current
 bootstrap also runs the copier directly.
 
@@ -135,7 +173,9 @@ journal, so every update rolled back. `tests/test_update_compat.py` loads 1.2.0'
 `update_recovery.py` (kept in `tests/data/compat/`) and checks every journal the
 current code writes with it. In CI, `update_compat.py` lets the latest release,
 the newest dev pre-release and 1.1.0 really update to each new build, with their
-own code and binaries, before that build is published.
+own code and binaries, before that build is published. It also checks that the
+updated copy then has the build's `bootstrap.exe` revision (or a newer one) and that
+a sweep leaves nothing of the exchange in `.recovery`.
 
 States include DOWNLOADING, EXTRACTING, STAGING, STAGED, BACKING_UP, APPLYING,
 VERIFYING, COMMITTING, COMMITTED, ROLLING_BACK, ROLLED_BACK and RECOVERY_REQUIRED.
@@ -162,16 +202,23 @@ A second start of the app while another process downloads, unpacks or installs a
 (`update/busy.json` names a live process that is not this one) says so in a message box and ends,
 before any recovery is attempted. A copier that is only finishing gets five seconds.
 
-`update_recovery.safe()` looks at every component from the drive letter down to the checked entry,
-exactly as `bootstrap.exe` does (`safe_path()` in `bootstrap.c`): a link or junction anywhere on the way,
-above the installation folder included (`C:\Games` to `D:\Games`), is refused. The two must stay
-equally strict: the app must never accept a layout that the copier then refuses.
+`update_recovery.safe()` looks at every component from the installation folder down to the checked
+entry, exactly as `bootstrap.exe` does (`safe_path()` in `bootstrap.c`): the installation folder and
+everything inside it must be real folders and files. A link or junction above the installation folder
+(`C:\Games` leading to `D:\Games`) is accepted. The two must stay equally strict: the app must never
+accept a layout that the copier then refuses. A rescue copy made by an earlier version still checks
+from the drive letter: where a link lies above the installation, it is renewed before the next
+download or update (`.recovery/runtime-stamp.json` marks the copies that need no renewal).
 
-`bootstrap.exe` has no window. What it could not do (the rescue copy failed, the restart failed) it
-writes to `.recovery/bootstrap-error-<pid>-<tick>.txt`; the app reads those notes when it next starts
+`bootstrap.exe` has no window of its own. What it could not do (the rescue copy failed, the restart
+failed, a request it refuses) it says in a message box, in English and in French, so that a screen
+reader reads it, and writes to `.recovery/bootstrap-error-<pid>-<tick>.txt` before the box opens. The
+box is shown even when the note cannot be written. When the environment variable
+`UF_BOOTSTRAP_MESSAGE_FILE` is set, the box's text is written to that file (UTF-16) instead: the
+tests and `update_compat.py` set it, since nobody is there to close a box. The app reads the notes when it next starts
 (`updater.take_bootstrap_errors`), logs and removes them, and says them in a message. An app that finds
 an unfinished update and no rescue copy to run says so at once instead of handing over to a bootstrap
-that would fail without a word. A copier whose rollback could not finish shows a message box before it
+that could only hand it back (an older one fails without a word). A copier whose rollback could not finish shows a message box before it
 ends (it is the one place where nobody else can speak).
 
 Paths in a journal do not grant write permission. Recovery derives paths from
@@ -217,7 +264,7 @@ presence of an executable.
 
 Successful recovery writes the existing `update/result.json` format for the UI.
 Recovery failures and deferred cleanup are logged to `.recovery/recovery.log`;
-native helper startup failures record their Windows/process code in a uniquely
+a native helper that ran and failed has its process code recorded in a uniquely
 created `.recovery/bootstrap-error-*.txt` file without launching the payload;
 unwritable logging also reports to stderr. A locked obsolete backup after a verified
 commit/rollback defers cleanup without preventing the verified application from
@@ -290,6 +337,12 @@ Covered boundaries include:
 12. Rollback preparation, and termination/restart during recovery itself.
 13. All files installed and verified before commit.
 14. Immediately after commit.
+
+The native tests also run the built `bootstrap.exe` through every way it can fail
+(a copier or rescue runtime that exits, crashes, is locked or is missing, wrong
+requests, links, folders outside ASCII or with very long paths, a running program
+being replaced). The message box itself and its reading by a screen reader, a
+session without a desktop and a real antivirus quarantine are not covered.
 
 Additional tests cover one/two/all corrupted journal/plan copies, missing journals,
 missing backups, invalid protected-path instructions, junctions, live owners/PID

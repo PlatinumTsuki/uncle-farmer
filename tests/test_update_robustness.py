@@ -191,7 +191,7 @@ def test_a_damaged_rescue_copy_is_not_renewed_while_an_update_is_unfinished(app:
 
 def test_a_rescue_copy_that_is_only_in_use_is_not_taken_for_damaged(app: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     updater.ensure_recovery_runtime(str(app), str(app))
-    def in_use(path: str) -> Any:
+    def in_use(path: str, app: str) -> Any:
         raise PermissionError("in use")
     monkeypatch.setattr(recovery, "fingerprint", in_use)
     with pytest.raises(PermissionError):
@@ -199,28 +199,17 @@ def test_a_rescue_copy_that_is_only_in_use_is_not_taken_for_damaged(app: Path, m
 
 
 # ------------------------------------------------------------ a path through a junction
-def test_an_installation_reached_through_a_junction_is_refused_like_bootstrap_does(tmp_path: Path) -> None:
-    # bootstrap.exe refuses a link on any component from the drive letter, so the app must not be more
-    # permissive than it: it would download an update that the copier then cannot apply
+def test_a_junction_above_the_installation_is_the_players_own_business(tmp_path: Path) -> None:
     real = tmp_path / "real"
     folder = release(real / "app", "0.4.0", b"old")
     link = tmp_path / "link"
     junction(link, real)
     through = str(link / folder.name)
-    with pytest.raises(recovery.RecoveryError, match="reparse point"):
-        recovery.load(through)
-    assert entry._unfinished_update(through)  # pyright: ignore[reportPrivateUsage]
-
-
-def test_a_journal_is_not_written_through_a_junction_above_the_installation(tmp_path: Path) -> None:
-    real = tmp_path / "real"
-    folder = release(real / "app", "0.4.0", b"old")
-    link = tmp_path / "link"
-    junction(link, real)
-    through = str(link / folder.name)
-    with pytest.raises(recovery.RecoveryError, match="reparse point"):
-        recovery.begin(through, "0.4.0", "0.5.0", "DOWNLOADING")
-    assert recovery.load(str(folder)) is None
+    assert recovery.load(through) is None
+    assert not entry._unfinished_update(through)  # pyright: ignore[reportPrivateUsage]
+    recovery.begin(through, "0.4.0", "0.5.0", "DOWNLOADING")
+    written = recovery.load(str(folder))
+    assert written is not None and written["state"] == "DOWNLOADING"
 
 
 def test_a_link_inside_the_installation_or_as_the_installation_is_still_refused(tmp_path: Path) -> None:
@@ -456,6 +445,8 @@ def test_the_window_tells_what_bootstrap_could_not_say(monkeypatch: pytest.Monke
     monkeypatch.setattr(updates, "error", error)
     Window().after_update()
     assert len(told) == 1 and "Recovery runtime failed." in told[0]
+    # also said for a copier that crashed, after which the app was started again
+    assert told[0].startswith("Uncle Farmer's update helper reported a problem: ")
 
 
 # ------------------------------------------------------------ the app started while an update runs
@@ -617,6 +608,39 @@ def test_an_interrupted_update_with_entries_is_still_left_to_bootstrap(app: Path
     with pytest.raises(SystemExit):
         entry._hand_to_bootstrap(str(app), False)  # pyright: ignore[reportPrivateUsage]
     assert said
+
+
+@pytest.mark.parametrize("rescue", [False, True])
+def test_an_app_started_by_bootstrap_settles_an_early_update_itself(
+        app: Path, monkeypatch: pytest.MonkeyPatch, rescue: bool) -> None:
+    """--recovered also means that bootstrap.exe could not start the rescue copy (missing, or present
+    and locked): an update that touched nothing must not keep the app closed."""
+    (app / recovery.BOOTSTRAP).write_bytes(b"bootstrap " + updater.BOOTSTRAP_MARKER)
+    if rescue:
+        (app / recovery.HERE / "runtime").mkdir(parents=True)
+        (app / recovery.HERE / "runtime" / recovery.PAYLOAD).write_bytes(b"locked")
+    recovery.begin(str(app), "0.4.0", "0.5.0", "DOWNLOADING")
+    monkeypatch.setattr(recovery, "owner_alive", returning(False))
+    said: list[str] = []
+    monkeypatch.setattr(entry, "_say_and_exit", said.append)
+    entry._hand_to_bootstrap(str(app), True)  # pyright: ignore[reportPrivateUsage]
+    assert said == [] and not entry._unfinished_update(str(app))  # pyright: ignore[reportPrivateUsage]
+
+
+def test_an_app_started_by_bootstrap_says_that_the_rescue_copy_is_missing(
+        app: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Starting bootstrap.exe again would only come back here: the box names what is missing."""
+    (app / recovery.BOOTSTRAP).write_bytes(b"bootstrap " + updater.BOOTSTRAP_MARKER)
+    _applying_update(app)
+    said: list[str] = []
+    def refuse(text: str) -> None:
+        said.append(text)
+        raise SystemExit(text)
+    monkeypatch.setattr(entry, "_say_and_exit", refuse)
+    with pytest.raises(SystemExit):
+        entry._hand_to_bootstrap(str(app), True)  # pyright: ignore[reportPrivateUsage]
+    [text] = said
+    assert "is missing" in text and "Start bootstrap.exe" not in text
 
 
 def test_an_early_update_whose_owner_still_runs_is_not_settled_by_the_app(app: Path, monkeypatch: pytest.MonkeyPatch) -> None:

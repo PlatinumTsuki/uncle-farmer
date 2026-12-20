@@ -95,6 +95,14 @@ jobs:
       - name: Install the locked dependencies
         run: uv sync --locked
 
+      # Diagnostic only: which gcc the native bootstrap tests and the build compile bootstrap.c with.
+      - name: C compiler of the runner
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          where.exe gcc
+          gcc --version
+
       # The same tests and floors as on a developer's PC (python check.py): the whole suite with
       # coverage of unclefarmer/, a report of the lines missed, and a failure under
       # [tool.coverage.report] fail_under (78%). Then the engine's own floor (check.py CORE_FLOOR,

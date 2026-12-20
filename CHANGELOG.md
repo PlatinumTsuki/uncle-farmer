@@ -57,6 +57,16 @@
 - Potion Maker and Craft equipment: the "no most price" question is asked only for the materials that have to be bought, not for those the bag already holds enough of; Potion Maker says aloud, once per recipe, when a recipe is made from the bag alone because its price page couldn't be read.
 - When another of your characters comes into the game during a run, the end of the run leaves them alone: their experience card is not paused, their beast, pet and medals are not touched, and their bag no longer counts in the run's results.
 
+**Updates: the small program that restarts Uncle Farmer no longer fails in silence**
+
+- When `bootstrap.exe` cannot repair, update or start Uncle Farmer it now says so in a message box, in English and in French, that a screen reader reads
+- A repair copy that cannot be started at all (missing or locked, for example by an antivirus) no longer keeps Uncle Farmer closed after a finished update, or one that had not yet changed your files; an update left half done is still reported
+- An update copier that crashes is followed by a repair and a restart of Uncle Farmer, which says what happened
+- During a long update or repair it beeps softly, after 10 seconds and then every 5 seconds
+- Uncle Farmer installed under a folder that is a link or junction (`C:\Games` leading to another disk) now opens and updates; the installation folder itself and everything in it must still be real files
+- Updates now replace an older `bootstrap.exe`; these improvements apply from the first time the new one runs
+- The update log now records how long each step of an update takes
+
 **Teleport skills: a skill that is on no key**
 
 - A teleport skill opened from the bag's skills panel first closes any window or text box, checks that the cursor is on the skill's row just before pressing the key, and says aloud when no menu opened and when the skill is left out of the trip

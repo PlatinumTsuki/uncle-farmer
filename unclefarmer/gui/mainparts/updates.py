@@ -34,10 +34,11 @@ class UpdatesMixin(FrameParts):
                           "in {log}.", v=result.get("version"), why=result.get("error"), cur=mine,
                           log=updater.LOG))
         if updater.frozen():
-            # bootstrap.exe has no window: what stopped it from recovering or restarting the app is told here
+            # bootstrap.exe has no window: what it noted (a copier that crashed, a failed recovery or
+            # restart) is told here; the app may well have been started again since
             for why in updater.take_bootstrap_errors():
-                error(self, _("Uncle Farmer could not restart by itself after an update: {why}\nThe details are "
-                              "in {log}.", why=why, log=updater.LOG))
+                error(self, _("Uncle Farmer's update helper reported a problem: {why}\nThe details are in {log}.",
+                              why=why, log=updater.LOG))
         ch = updater.channel(self.s.get("update_channel"))
         if not updater.frozen():
             applog.bootup.note("no update check: this copy runs from source")

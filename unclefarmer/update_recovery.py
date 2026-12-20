@@ -64,9 +64,10 @@ def same_path(a: str, b: str) -> bool:
 
 
 def safe(path: str, root: str) -> None:
-    """path must lie inside root, and no component from the drive letter down to path (what lies above
-    root included) may be a link or junction, nor a hard-linked file. This is exactly what
-    bootstrap.exe's safe_path() refuses; this check must never be more permissive than it."""
+    """path must lie inside root, the installation folder, and no component from root down to path
+    may be a link or junction, nor a hard-linked file. What lies above root is the player's own
+    business (C:\\Games may lead to D:\\Games). bootstrap.exe's safe_path() draws the same line: the
+    two must stay equally strict."""
     root, path = os.path.abspath(root), os.path.abspath(path)
     if os.path.commonpath([root, path]) != root:
         raise RecoveryError("recovery path outside installation: " + path)
@@ -81,7 +82,7 @@ def safe(path: str, root: str) -> None:
                 raise RecoveryError("reparse point in recovery path: " + current)
             if stat.S_ISREG(info.st_mode) and info.st_nlink > 1:
                 raise RecoveryError("hard-linked recovery file: " + current)
-        if os.path.dirname(current) == current:
+        if len(current) <= len(root) or os.path.dirname(current) == current:
             break
         current = os.path.dirname(current)
 
@@ -92,7 +93,7 @@ def ntfs(app: str) -> None:
     kernel: Any = ctypes.windll.kernel32
     volume = ctypes.create_unicode_buffer(32768)
     filesystem = ctypes.create_unicode_buffer(64)
-    if not kernel.GetVolumePathNameW(app, volume, len(volume)) or not kernel.GetVolumeInformationW(
+    if not kernel.GetVolumePathNameW(os.path.realpath(app), volume, len(volume)) or not kernel.GetVolumeInformationW(
             volume.value, None, 0, None, None, None, filesystem, len(filesystem)):
         raise ctypes.WinError()
     if filesystem.value.upper() != "NTFS":
@@ -108,8 +109,8 @@ def flush(path: str) -> None:
         os.fsync(stream.fileno())  # Windows CRT _commit -> FlushFileBuffers.
 
 
-def atomic(path: str, value: dict[str, Any], *, envelope: bool = True) -> None:
-    safe(path, os.path.dirname(path))
+def atomic(path: str, value: dict[str, Any], app: str, *, envelope: bool = True) -> None:
+    safe(path, app)
     body = json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
     data = (json.dumps({"sha256": hashlib.sha256(body).hexdigest(), "payload": value},
                        sort_keys=True, separators=(",", ":")).encode() if envelope else body)
@@ -144,8 +145,8 @@ def _replace(source: str, target: str) -> None:
             time.sleep(min(0.01 * 2 ** attempt, 0.5))
 
 
-def fingerprint(path: str) -> dict[str, str] | None:
-    safe(path, path)
+def fingerprint(path: str, app: str) -> dict[str, str] | None:
+    safe(path, app)
     if not os.path.lexists(path):
         return None
     if not os.path.isdir(path):
@@ -154,7 +155,7 @@ def fingerprint(path: str) -> dict[str, str] | None:
     result: dict[str, str] = {"/": "directory"}
     for parent, dirs, files in os.walk(path):
         for name in dirs + files:
-            safe(os.path.join(parent, name), path)
+            safe(os.path.join(parent, name), app)
         for name in dirs:
             result[os.path.relpath(os.path.join(parent, name), path).replace(os.sep, "/") + "/"] = "directory"
         for name in files:
@@ -164,16 +165,16 @@ def fingerprint(path: str) -> dict[str, str] | None:
     return result
 
 
-def durable_tree(path: str, *, in_use_ok: bool = False) -> None:
+def durable_tree(path: str, app: str, *, in_use_ok: bool = False) -> None:
     """Flush every file under path. in_use_ok (the installed files, before an update): a file
     another program has open as it runs (a DLL still loaded by a closing app, a game's agent jar)
     can't be opened for writing, so it can't be flushed, and it needs no flush: nothing of ours
     was written to it lately. Such a file is skipped instead of failing the update."""
-    safe(path, path)
+    safe(path, app)
     files = [os.path.join(parent, name) for parent, _, names in os.walk(path) for name in names] \
         if os.path.isdir(path) else [path]
     for file in files:
-        safe(file, path)
+        safe(file, app)
         try:
             flush(file)
         except PermissionError:
@@ -185,7 +186,7 @@ def durable_tree_for_entries(app: str, record: dict[str, Any]) -> None:
     for entry in record["entries"]:
         path = os.path.join(app, entry["name"])
         if os.path.exists(path):
-            durable_tree(path)
+            durable_tree(path, app)
 
 
 def _name(value: object) -> bool:
@@ -325,10 +326,10 @@ def save(app: str, record: dict[str, Any], state: str, operation: str) -> None:
     # previous operation, then recovery reconciles it with actual file hashes.
     old = load(app)
     if old is not None and old["id"] == record["id"]:
-        atomic(os.path.join(root, JOURNAL + ".prev"), old)
-    atomic(os.path.join(root, JOURNAL), record)
+        atomic(os.path.join(root, JOURNAL + ".prev"), old, app)
+    atomic(os.path.join(root, JOURNAL), record, app)
     if old is None or old["id"] != record["id"] or state in TERMINAL:
-        atomic(os.path.join(root, JOURNAL + ".prev"), record)
+        atomic(os.path.join(root, JOURNAL + ".prev"), record, app)
     checkpoint(operation)
 
 
@@ -384,15 +385,15 @@ def begin(app: str, previous: str, target: str, phase: str = "STAGING") -> dict[
 
 
 def plan(app: str, record: dict[str, Any], names: list[str]) -> None:
-    record["entries"] = [{"name": n, "old": fingerprint(os.path.join(app, n)),
-                           "new": fingerprint(os.path.join(record["staging"], n))} for n in names]
+    record["entries"] = [{"name": n, "old": fingerprint(os.path.join(app, n), app),
+                           "new": fingerprint(os.path.join(record["staging"], n), app)} for n in names]
     record["waiting"] = names.copy()
-    durable_tree(record["staging"])
+    durable_tree(record["staging"], app)
     for n in names:
         old = os.path.join(app, n)
         if os.path.exists(old):
-            durable_tree(old, in_use_ok=True)
-    atomic(os.path.join(os.path.dirname(record["backup"]), "plan.json"), record)
+            durable_tree(old, app, in_use_ok=True)
+    atomic(os.path.join(os.path.dirname(record["backup"]), "plan.json"), record, app)
     save(app, record, "STAGED", "plan-durable")
 
 
@@ -404,7 +405,7 @@ def complete(app: str, record: dict[str, Any]) -> bool:
     except (OSError, ValueError):
         return False
     return version_matches and bool(record["entries"]) and all(
-        fingerprint(os.path.join(app, e["name"])) == e["new"] for e in record["entries"])
+        fingerprint(os.path.join(app, e["name"]), app) == e["new"] for e in record["entries"])
 
 
 def cleanup(app: str, record: dict[str, Any]) -> None:
@@ -413,7 +414,7 @@ def cleanup(app: str, record: dict[str, Any]) -> None:
     work = os.path.dirname(record["backup"])
     safe(work, app)
     if os.path.isdir(work):
-        fingerprint(work)  # Reject nested reparse points before recursive cleanup.
+        fingerprint(work, app)  # Reject nested reparse points before recursive cleanup.
         checkpoint("cleanup-started")
         _remove_private_tree(work, app)
         checkpoint("cleanup-finished")
@@ -461,12 +462,12 @@ def never_moved(app: str, record: dict[str, Any], entry: dict[str, Any]) -> bool
     if old is None or not os.path.lexists(destination):
         return False
     retired = os.path.join(os.path.dirname(str(record["backup"])), "retired", name)
-    return not os.path.lexists(retired) and fingerprint(destination) != entry["new"]
+    return not os.path.lexists(retired) and fingerprint(destination, app) != entry["new"]
 
 
 def unchanged(app: str, record: dict[str, Any]) -> bool:
     """Every entry is as it was before the transaction (or was never moved)."""
-    return all(never_moved(app, record, e) or fingerprint(os.path.join(app, e["name"])) == e["old"]
+    return all(never_moved(app, record, e) or fingerprint(os.path.join(app, e["name"]), app) == e["old"]
                for e in record["entries"])
 
 
@@ -476,10 +477,10 @@ def rollback(app: str, record: dict[str, Any], rename: Callable[[str, str], None
         name, old = entry["name"], entry["old"]
         if never_moved(app, record, entry):
             continue
-        actual = fingerprint(os.path.join(app, name))
+        actual = fingerprint(os.path.join(app, name), app)
         if actual == old:
             continue
-        if old is not None and recovery_source(record, str(name), old) is None:
+        if old is not None and recovery_source(record, str(name), old, app) is None:
             raise RecoveryError("cannot safely restore " + name + "; preserve backups")
     save(app, record, "ROLLING_BACK", "rollback-started")
     work = os.path.dirname(record["backup"])
@@ -487,10 +488,10 @@ def rollback(app: str, record: dict[str, Any], rename: Callable[[str, str], None
         name, old = entry["name"], entry["old"]
         destination = os.path.join(app, name)
         safe(destination, app)
-        if never_moved(app, record, entry) or fingerprint(destination) == old:
+        if never_moved(app, record, entry) or fingerprint(destination, app) == old:
             continue
         if os.path.exists(destination):
-            actual = fingerprint(destination)
+            actual = fingerprint(destination, app)
             if actual != entry["new"]:
                 # A genuinely torn replacement (or an external edit) must not
                 # prevent restoring a verified old version, nor may it be deleted.
@@ -507,7 +508,7 @@ def rollback(app: str, record: dict[str, Any], rename: Callable[[str, str], None
             # Copy, never consume the only verified backup. Interrupted partial
             # restoration lives at a fresh private path, not at the destination.
             restored = os.path.join(work, "restore-" + uuid.uuid4().hex)
-            backup = recovery_source(record, str(name), old)
+            backup = recovery_source(record, str(name), old, app)
             if backup is None:
                 raise RecoveryError("verified recovery source disappeared: " + name)
             safe(backup, app)
@@ -515,8 +516,8 @@ def rollback(app: str, record: dict[str, Any], rename: Callable[[str, str], None
                 shutil.copytree(backup, restored)
             else:
                 shutil.copy2(backup, restored)
-            durable_tree(restored)
-            if fingerprint(restored) != old:
+            durable_tree(restored, app)
+            if fingerprint(restored, app) != old:
                 raise RecoveryError("incomplete restored copy: " + name)
             checkpoint("rollback-prepared:" + name)
             rename(restored, destination)
@@ -527,11 +528,11 @@ def rollback(app: str, record: dict[str, Any], rename: Callable[[str, str], None
     save(app, record, "ROLLED_BACK", "rollback-verified")
 
 
-def recovery_source(record: dict[str, Any], name: str, expected: dict[str, str]) -> str | None:
+def recovery_source(record: dict[str, Any], name: str, expected: dict[str, str], app: str) -> str | None:
     work = os.path.dirname(str(record["backup"]))
     for directory in (str(record["backup"]), os.path.join(work, "retired")):
         candidate = os.path.join(directory, name)
-        if fingerprint(candidate) == expected:
+        if fingerprint(candidate, app) == expected:
             return candidate
     return None
 
@@ -602,7 +603,7 @@ def _recover_locked(app: str, record: dict[str, Any]) -> str:
                 if name == "new" or name.endswith(".part"):
                     path = os.path.join(staging, name)
                     safe(path, app)
-                    fingerprint(path)  # reject nested reparse points before recursive removal
+                    fingerprint(path, app)  # reject nested reparse points before recursive removal
                     shutil.rmtree(path) if os.path.isdir(path) else os.remove(path)
         save(app, record, "ROLLED_BACK", "incomplete-staging-discarded")
     elif record["state"] not in {"ROLLING_BACK", "RECOVERY_REQUIRED"} and complete(app, record):
@@ -635,7 +636,7 @@ def finish_recovery(app: str, record: dict[str, Any], *, report: bool) -> None:
             atomic(os.path.join(staging, "result.json"), {
                 "version": record["target"], "ok": record["state"] == "COMMITTED",
                 "error": "" if record["state"] == "COMMITTED" else
-                    "interrupted update recovered; previous version restored: " + record["previous"]}, envelope=False)
+                    "interrupted update recovered; previous version restored: " + record["previous"]}, app, envelope=False)
         except Exception as error:
             log_error(app, "Could not report recovered transaction: " + str(error))
     try:

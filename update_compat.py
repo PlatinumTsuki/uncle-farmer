@@ -8,7 +8,8 @@ release's own updater code from its tagged source, with its paths pointed at the
 the new zip through its normal steps: download (from a file:// link, size and SHA-256 checked),
 unpack, start_apply, then the window "closes". The new build's copier (and bootstrap.exe) must
 then install the update and start Uncle Farmer again. The check passes when build.json is the
-new version, the journal is COMMITTED, and the restarted app logs that the update finished.
+new version, the journal is COMMITTED, the restarted app logs that the update finished, and the
+copy has the build's bootstrap.exe (by its revision) with nothing of the exchange left behind.
 
 This is the check unit tests cannot be: the old code and the old binaries are the real ones that
 players run. A build that the last release can't update to never reaches a player. CI runs it
@@ -135,6 +136,11 @@ def stop(app: str) -> None:
 def report(app: str) -> None:
     for name in (*UPDATE_LOGS, "logs/bootup.log", ".recovery/transaction.json"):
         print("----- %s -----\n%s" % (name, read(os.path.join(app, name))[-6000:]))
+    try:
+        box = pathlib.Path(os.path.dirname(app), "bootstrap-message.txt").read_bytes()
+        print("----- bootstrap.exe's message -----\n%s" % ascii(box.decode("utf-16-le", "replace")))
+    except OSError:
+        pass
     recovery = os.path.join(app, ".recovery")
     if os.path.isdir(recovery):
         print("----- .recovery: %s" % sorted(os.listdir(recovery)))
@@ -164,6 +170,36 @@ def journal_state(app: str) -> str:
         return ""
 
 
+def shipped_revision(new_zip: str, here: str) -> int:
+    """The revision of the bootstrap.exe in the new build's zip."""
+    with zipfile.ZipFile(new_zip) as z:
+        name = next(n for n in z.namelist() if n.endswith("/" + BOOTSTRAP) and n.count("/") == 1)
+        revision = updater.bootstrap_revision(z.extract(name, os.path.join(here, "shipped")))
+    if not revision:
+        raise SystemExit("FAILED: the new build's %s carries no marker" % BOOTSTRAP)
+    return revision
+
+
+def exchange_leftovers(app: str) -> list[str]:
+    """What the exchange of bootstrap.exe still has in .recovery after a sweep, as the app's next
+    update does one: the replaced copy was running, so it can only go once it has ended."""
+    updater._sweep_bootstrap_leftovers(app)  # pyright: ignore[reportPrivateUsage]
+    try:
+        names = os.listdir(os.path.join(app, ".recovery"))
+    except FileNotFoundError:
+        return []
+    return [n for n in names if updater.BOOTSTRAP_LEFTOVER.fullmatch(n)]
+
+
+def check_bootstrap(app: str, revision: int, version: str) -> None:
+    """The old copy now has the release's bootstrap.exe (or a newer one), and nothing of the
+    exchange stays behind."""
+    installed = os.path.join(app, BOOTSTRAP)
+    wait("%s is revision %d or newer" % (BOOTSTRAP, revision),
+         lambda: updater.bootstrap_revision(installed) >= revision, app, version)
+    wait("nothing of the exchange is left in .recovery", lambda: not exchange_leftovers(app), app, version)
+
+
 def update_from(tag: str, new_zip: str, new_version: str, work: str) -> None:
     print("== %s -> %s" % (tag, new_version), flush=True)
     here = os.path.join(work, tag)
@@ -185,6 +221,9 @@ def update_from(tag: str, new_zip: str, new_version: str, work: str) -> None:
             json.dump({"check_updates": False, "language_prompted": True}, f)
         sha = hashlib.sha256(pathlib.Path(new_zip).read_bytes()).hexdigest()
         began = time.time()
+        # no one is there to close bootstrap.exe's message box: its text goes to a file instead
+        os.environ["UF_BOOTSTRAP_MESSAGE_FILE"] = os.path.join(here, "bootstrap-message.txt")
+        os.environ["UF_BOOTSTRAP_BEEP_FILE"] = os.path.join(here, "bootstrap-beeps.txt")    # no sounds
         script = OLD_APP.replace("pathlib_uri", repr(pathlib.Path(new_zip).resolve().as_uri()))
         old = subprocess.run([sys.executable, "-c", script, source, app, new_zip, new_version, sha,
                               str(os.path.getsize(new_zip))], capture_output=True, text=True, timeout=WAIT)
@@ -199,6 +238,7 @@ def update_from(tag: str, new_zip: str, new_version: str, work: str) -> None:
             wait("the update journal is COMMITTED", lambda: journal_state(app) == "COMMITTED", app, new_version)
         wait("Uncle Farmer started again", lambda: bool(processes(os.path.join(app, EXE))), app, new_version)
         wait("the restarted app says the update finished", lambda: update_finished(app, new_version), app, new_version)
+        check_bootstrap(app, shipped_revision(new_zip, here), new_version)
         print("  passed in %.0f s" % (time.time() - began), flush=True)
         stop(app)
     finally:
