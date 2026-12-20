@@ -124,8 +124,21 @@ def test_a_key_everyone_can_read_is_refused(tmp_path: Path) -> None:
     spec = key_file(tmp_path)
     path = spec.partition("=")[2]
     subprocess.run(["icacls", path, "/grant", "*S-1-1-0:R"], check=True, capture_output=True)
-    with pytest.raises(verify_release.Problem, match="can be read by Everyone"):
-        sign_release.sign(release_zip(tmp_path), "master", 1, [spec])
+    zip_path = release_zip(tmp_path)
+    with pytest.raises(verify_release.Problem, match="can be read by Everyone") as refused:
+        sign_release.sign(zip_path, "master", 1, [spec])
+    command = str(refused.value).splitlines()[-1].strip()
+    assert "%" not in command          # cmd's variables mean nothing to PowerShell
+    subprocess.run(command, check=True, capture_output=True)      # the command it gives does restrict it
+    assert not sign_release.readable_by_others(path)
+    sign_release.sign(zip_path, "master", 1, [spec])      # and signing goes through
+
+
+def test_a_key_made_inside_the_repository_is_warned_about_last(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                              capsys: pytest.CaptureFixture[str]) -> None:
+    monkeypatch.setattr(sign_release, "ROOT", str(tmp_path))
+    sign_release.new_key("TEST-ONLY-NEW", "primary", str(tmp_path / "new.pem"))
+    assert capsys.readouterr().out.rstrip().splitlines()[-1].startswith("WARNING: the private key is inside")
 
 
 @pytest.mark.parametrize("sddl, expected", [

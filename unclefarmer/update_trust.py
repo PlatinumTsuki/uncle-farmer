@@ -184,7 +184,8 @@ def _in_window(key: TrustedKey, now: float, grace: float) -> bool:
 
 def effective_mode(setting: str, keys: list[TrustedKey], state: State, now: float) -> Mode:
     """The mode to act on. "require" with no usable key in the app acts as "warn": a mistake in
-    what was shipped never stops every player's updates."""
+    what was shipped never stops every player's updates. now is the PC's clock until the server's
+    Date is known (SignedDownload.server_date)."""
     if setting == "warn":
         return "warn"
     if setting != "require":
@@ -355,9 +356,13 @@ def load_state(path: str) -> State:
                     channels[name] = Seen(sequence, version)
     revoked: object = raw.get("revoked_keys")
     last: object = raw.get("last_ok")
+    try:
+        last_ok = float(last) if isinstance(last, (int, float)) else 0.0
+    except OverflowError:       # an integer too large to be a time
+        last_ok = 0.0
     return State(channels,
                  frozenset(k for k in revoked if isinstance(k, str)) if json.is_array(revoked) else frozenset[str](),
-                 float(last) if isinstance(last, (int, float)) else 0.0)
+                 last_ok)
 
 
 def accepted(state: State, verified: Verified, now: float) -> State:
@@ -406,7 +411,7 @@ class SignedDownload:
                  asset: str, size: int, warn: Callable[[str], object] | None,
                  log: Callable[[str, str], object]) -> None:
         self.state_path = state_path
-        self.keys = keys
+        self.setting, self.keys = setting, keys
         self.version, self.channel, self.asset, self.size = version, channel, asset, size
         self._warn, self._log = warn, log
         self.state = load_state(state_path)
@@ -433,6 +438,16 @@ class SignedDownload:
         if self._warn is not None:
             self._warn(str(error))
 
+    def server_date(self, server: float | None) -> None:
+        """Look for a usable key again at the server's date, so that a wrong PC clock doesn't turn
+        "require" into "warn". It only ever turns "warn" into "require": the Date isn't signed."""
+        if server is None or self.setting != "require" or self.mode == "require":
+            return
+        now = judged_time(time.time(), server)[0]
+        if effective_mode(self.setting, self.keys, self.state, now) == "require":
+            self.mode = "require"
+            self._log('signed update: a key is usable at the server\'s date, "require" applies', "WARNING")
+
     def manifest(self, manifests: list[object], signatures: list[object], fetch: Fetch) -> None:
         """Get and check the manifest; manifests and signatures are the links of the release's
         assets of those names."""
@@ -455,7 +470,9 @@ class SignedDownload:
             raise TrustError("unsigned")
         try:
             manifest, date = fetch(manifests[0], manifest_name(self.version))
+            self.server_date(date)
             signature, later = fetch(signatures[0], signature_name(self.version))
+            self.server_date(later)
         except Exception as e:
             raise TrustError("unreachable") from e
         verified = verify(manifest, signature, keys=self.keys, state=self.state, version=self.version,

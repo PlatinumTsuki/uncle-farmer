@@ -285,6 +285,33 @@ def test_require_without_a_key_blocks_nothing(server: Server, home: Path, monkey
     assert 'acting as "warn"' in update_log(home)
 
 
+DATED = [trusted(valid_from="2030-01-01T00:00:00Z", valid_until="2031-01-01T00:00:00Z")]
+YEAR = 365 * 86400
+
+
+@pytest.mark.parametrize("clock", [NOW - YEAR, NOW + YEAR])
+def test_a_wrong_clock_does_not_turn_require_into_warn(server: Server, home: Path, clock: float,
+                                                       monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(update_trust, "KEYS", DATED)
+    monkeypatch.setattr(update_trust, "time", types.SimpleNamespace(time=lambda: clock))
+    bad_signature(server)
+    refused(match="signature is not valid")
+    assert '"require" applies' in update_log(home)
+
+
+def test_the_servers_date_never_turns_require_into_warn(server: Server, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(update_trust, "KEYS", DATED)
+    server.date = email.utils.formatdate(NOW + 5 * YEAR, usegmt=True)
+    bad_signature(server)
+    refused(match="isn't valid at this date")
+
+
+def test_keys_past_their_date_by_both_clocks_block_nothing(server: Server, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(update_trust, "KEYS", [trusted(valid_until="2029-01-01T00:00:00Z")])
+    path, warnings = run("require")
+    assert Path(path).read_bytes() == ZIP and "isn't valid at this date" in warnings[0]
+
+
 def test_a_fault_of_the_checking(server: Server, home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     def broken(*args: object, **kwargs: object) -> Any:
         raise TypeError("injected")

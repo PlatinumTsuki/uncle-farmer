@@ -13,6 +13,9 @@
 /agent/run/
 /data/game_texts.json
 
+# Private signing keys (sign_release.py): never committed
+*.pem
+
 # Build output
 *.egg-info/
 /agent/build/

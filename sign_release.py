@@ -77,13 +77,26 @@ def readable_by_others(path: str) -> list[str]:
             return readable_in(f.read().decode("utf-16", "replace"))
 
 
+def _account() -> str:
+    """The current Windows account, as icacls takes it in any shell."""
+    return "%s\\%s" % (os.environ.get("USERDOMAIN", "."), getpass.getuser())
+
+
+def restrict_command(path: str) -> str:
+    """The command that leaves a key file to the current user only. It works in PowerShell and cmd."""
+    if sys.platform != "win32":
+        return 'chmod 600 "%s"' % path
+    # /inheritance:r drops what the folder gave; /remove:g what was granted to everyone's groups on the file
+    return ('icacls "%s" /inheritance:r /grant:r "%s:F" /remove:g "*S-1-1-0" "*S-1-5-32-545" "*S-1-5-11"'
+            % (path, _account()))
+
+
 def _keep_private(path: str) -> None:
     """Only the current user may read the new key file."""
     if sys.platform != "win32":
         os.chmod(path, stat.S_IRUSR | stat.S_IWUSR)
         return
-    user = "%s\\%s" % (os.environ.get("USERDOMAIN", "."), getpass.getuser())
-    done = subprocess.run(["icacls", os.path.abspath(path), "/inheritance:r", "/grant:r", user + ":F"],
+    done = subprocess.run(["icacls", os.path.abspath(path), "/inheritance:r", "/grant:r", _account() + ":F"],
                           capture_output=True)
     if done.returncode:
         print("note: the permissions of %s couldn't be restricted; do it by hand" % path)
@@ -104,11 +117,11 @@ def new_key(key_id: str, role: str, path: str) -> None:
     except OSError as e:
         raise Problem("can't write %s: %s" % (path, e.strerror)) from e
     _keep_private(path)
-    if os.path.abspath(path).casefold().startswith(ROOT.casefold() + os.sep):
-        print("WARNING: the private key is inside the repository's folder. Move it out: it must never be committed.")
     print("The private key is in %s. Back it up; it can't be made again.\n"
           "Its public entry, for unclefarmer/update_keys.py:" % path)
     print(json.dumps(_entry(key_id, key.public_key().public_bytes_raw(), role), indent=4))
+    if os.path.abspath(path).casefold().startswith(ROOT.casefold() + os.sep):     # last, so it isn't missed
+        print("WARNING: the private key is inside the repository's folder. Move it out: it must never be committed.")
 
 
 def _entry(key_id: str, public: bytes, role: str) -> TrustedKey:
@@ -124,8 +137,8 @@ def load_key(path: str) -> Ed25519PrivateKey:
         raise Problem("can't read the key %s: %s" % (path, e.strerror)) from e
     others = readable_by_others(path)
     if others:
-        raise Problem("the key %s can be read by %s. Restrict it first:\n"
-                      '  icacls "%s" /inheritance:r /grant:r "%%USERNAME%%:F"' % (path, ", ".join(others), path))
+        raise Problem("the key %s can be read by %s. Restrict it first:\n  %s"
+                      % (path, ", ".join(others), restrict_command(path)))
     if b"ENCRYPTED" not in pem:
         raise Problem("the key %s is not protected by a password" % path)
     password = getpass.getpass("Password of %s: " % path)

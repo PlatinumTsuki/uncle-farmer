@@ -13,6 +13,12 @@ private key leaks or the signing PC is compromised, it does not replace TLS or W
 (SmartScreen, antivirus), and it does not cover the first download of the app or a zip installed by
 hand (check those with `verify_release.py`).
 
+Expiry dates do not hold against someone who controls the server's answers (a proxy whose
+certificate authority is installed on the PC, for instance). The server's `Date` header is not
+signed, and it replaces a PC clock more than a day away from it, so it can bring back an expired
+manifest or an expired key date. The signature itself, the withdrawn keys and the highest version
+already seen still apply.
+
 ## The files of a signed release
 
 Beside `UncleFarmer-<version>.zip`:
@@ -57,8 +63,10 @@ Set `valid_from` and `valid_until` there if the key should have dates.
 - Keep two copies of each private key file, on separate offline media, and the passwords apart from
   them (a password manager).
 - A key that is lost cannot be made again.
-- A key file other users of the PC can read is refused. After copying one back, restrict it:
-  `icacls <key file> /inheritance:r /grant:r "%USERNAME%:F"`.
+- A key file other users of the PC can read is refused. After copying one back, restrict it, in
+  PowerShell: `icacls <key file> /inheritance:r /grant:r "$($env:USERNAME):F"`. The refusal message
+  gives the full command.
+- `.gitignore` leaves out `*.pem`, but keep key files outside the repository all the same.
 
 ## Signing a release
 
@@ -96,7 +104,13 @@ If the primary key leaks:
 1. Make a new primary key, replace the leaked entry with it in `update_keys.py`, and build.
 2. Sign that release with the **backup** key and `--revoke <leaked key id>`. Copies remember the
    withdrawal.
-3. Tell the players.
+3. For a transition period, sign **every** following release with both the new primary and the
+   backup key (`--key` twice), and repeat `--revoke <leaked key id>` on each. A copy that skipped
+   the release of step 2 doesn't know the new key: it accepts these through the backup key and
+   remembers the withdrawal from them.
+4. Only after that period, sign with the new primary alone. A copy that skipped all of those
+   releases has to be updated by hand, or with `update_signature` set to `off`.
+5. Tell the players.
 
 If both keys are lost or leaked, the checking can't recover by itself: players set
 `update_signature` to `off`, or install a new version by hand.

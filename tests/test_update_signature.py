@@ -257,7 +257,8 @@ def test_accepting_raises_the_marks() -> None:
 
 
 @pytest.mark.parametrize("content", [b"", b"{", b"[]", b"\xff", b'{"channels": 3, "revoked_keys": "x"}',
-                                     b'{"channels": {"master": {"sequence": "9", "version": 1}}, "last_ok": "x"}'])
+                                     b'{"channels": {"master": {"sequence": "9", "version": 1}}, "last_ok": "x"}',
+                                     b'{"last_ok": 1' + b"0" * 400 + b"}"])
 def test_a_broken_state_file_is_an_empty_state(tmp_path: Path, content: bytes) -> None:
     path = tmp_path / update_trust.STATE_NAME
     path.write_bytes(content)
