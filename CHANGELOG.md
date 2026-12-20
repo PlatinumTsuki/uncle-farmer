@@ -8,6 +8,16 @@
 - **Publish as** is now three checkboxes: gang announcement (ticked at first), broadcast and system message. Those ticked are sent one after the other, and the log says which went out, which the game didn't confirm and which weren't sent. Script lines take several kinds too (`publish=announcement,broadcast`, `auto=`, `then=`); "nothing changed" still counts for each kind on its own. Existing script lines and schedules work as before.
 - The "Send the whole report, up to 1000 characters" box is gone: a report always goes whole, up to the game's 1000 characters. A schedule whose report used to be cut at 180 characters sends it once more, whole.
 
+**Construction scanner: slow menus, deaths and old announcements**
+
+- The list of highlands that doesn't come (its first page or a next one) is asked again, 3 asks in all. After that the scan stops and says so, and the report kept before stays: it is no longer saved without those highlands. Daily construction and turret firing read the same list, so they do the same.
+- An Action menu that doesn't come is asked again, 3 asks in all, and is then reported as such, not as a missing elder's right.
+- A late menu of the other camp is no longer taken for the Magic Cannon's or the Supply Camp's percentage: it is closed and the camp asked again.
+- Dying inside a highland no longer ends with "couldn't get back from the highland". A run stopped inside a highland can be started again from there: the bot leaves by the Teleportation circle first.
+- The "All scanned constructions are at 100%." announcement is now replaced like the other reports, and replaces them. An announcement you wrote yourself that only quotes a report's title is left alone.
+- An old announcement counts as removed only once it is gone from the list, and saving what was sent no longer overwrites a scan saved meanwhile by another game.
+- The window's Copy says "Copied".
+
 **Settings: farming inside the danger zones**
 
 - **Advanced → Fighting** has a new **Danger zones and Polson Wetland** group: **Farm inside poison, lava and fire zones when protected** (off by default), and the fusion power to **Leave a zone** at (6 to 90, 10; its label says that under 10 is at your own risk) and to **Go back into a zone** at (20 to 100, 100). Polson Wetland uses those two values too, so they can be changed with the box ticked or not.

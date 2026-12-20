@@ -12,7 +12,7 @@ from typing import Any, Generic, TypeVar
 
 import wx
 
-from .. import settings
+from .. import settings, speech
 from ..engine import chores, constructionscan, turretfire
 from ..i18n import _
 from .common import (Dialog, buttons, copy_text, enable_label, error, info, labeled, modal, opens, popup_actions,
@@ -615,7 +615,11 @@ class ConstructionScanDialog(Dialog):
         return _("Send this to the whole gang as: {where}?\n\n{report}", where=where, report=report)
 
     def on_copy(self, _event: wx.CommandEvent) -> None:
-        if self.report is not None and not copy_text(self.report_text()):
+        if self.report is None:
+            return
+        if copy_text(self.report_text()):
+            speech.speak(_("Copied"))
+        else:
             wx.MessageBox(_("The clipboard couldn't be opened."), _("Construction scanner"), wx.OK | wx.ICON_ERROR, self)
 
     def on_publish(self, _event: wx.CommandEvent) -> None:

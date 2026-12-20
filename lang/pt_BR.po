@@ -7816,6 +7816,10 @@ msgid ""
 msgstr ""
 
 msgid ""
+"construction scanner: scanned; the Action menu didn't open, so nothing was sent"
+msgstr ""
+
+msgid ""
 "construction scanner: scanned; this character can't publish (it takes a gang elder's rights), so nothing was sent"
 msgstr ""
 "scanner de construções: scan feito; este personagem não pode publicar (precisa dos direitos de um ancião da gang), nada foi enviado"
@@ -10572,6 +10576,9 @@ msgstr "isso não funcionou: {err}"
 msgid "that would leave {n} {item}"
 msgstr "isso deixaria {n} {item}"
 
+msgid "the Action menu didn't open"
+msgstr ""
+
 msgid "the Animal Shed has nothing to feed now"
 msgstr "o Abrigo de Animais não tem nada para alimentar agora"
 
@@ -11380,6 +11387,12 @@ msgstr "o limite de {most} mortes vai parar a execução antes disso"
 
 msgid ""
 "the list Uncle Farmer came with (from {made}) - press Refresh for today's"
+msgstr ""
+
+msgid "the list of highlands didn't come"
+msgstr ""
+
+msgid "the list of highlands didn't come - asking once more"
 msgstr ""
 
 msgid "the list of players at the {area} didn't show"

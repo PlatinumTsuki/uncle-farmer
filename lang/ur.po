@@ -7894,6 +7894,11 @@ msgstr ""
 "construction scanner: line break sirf gang announcement mein rehta hai, is liye yeh ek line mein jayegi"
 
 msgid ""
+"construction scanner: scanned; the Action menu didn't open, so nothing was sent"
+msgstr ""
+"construction scanner: scan ho gaya; Amal menu nahi khula, is liye kuch nahi bheja gaya"
+
+msgid ""
 "construction scanner: scanned; this character can't publish (it takes a gang elder's rights), so nothing was sent"
 msgstr ""
 "construction scanner: scan ho gaya; yeh character publish nahin kar sakta (gang elder ke haqooq chahiye), is liye kuch nahin bheja gaya"
@@ -10683,6 +10688,9 @@ msgstr "yeh kaam nahi kiya: {err}"
 msgid "that would leave {n} {item}"
 msgstr "is se {n} {item} bachenge"
 
+msgid "the Action menu didn't open"
+msgstr "Amal menu nahi khula"
+
 msgid "the Animal Shed has nothing to feed now"
 msgstr "Animal Shed par abhi khilane ko kuch nahi"
 
@@ -11509,6 +11517,12 @@ msgid ""
 "the list Uncle Farmer came with (from {made}) - press Refresh for today's"
 msgstr ""
 "Uncle Farmer ke saath aayi fehrist ({made} ki) - aaj ki ke liye taaza karein dabayein"
+
+msgid "the list of highlands didn't come"
+msgstr "highlands ki list nahi aayi"
+
+msgid "the list of highlands didn't come - asking once more"
+msgstr "highlands ki list nahi aayi - dobara poochha ja raha hai"
 
 msgid "the list of players at the {area} didn't show"
 msgstr "{area} mein players ki list nahin aayi"

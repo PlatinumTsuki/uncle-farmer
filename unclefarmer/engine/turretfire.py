@@ -700,7 +700,5 @@ def _visit(b: Bot, s: Settings, number: int, check_only: bool, day: Day) -> None
             raise
         day.record(b, number, TROUBLE, _("turret {n}: {why}", n=number, why=e), check_only)
         return
-    try:
+    with chores.leaving_highland(b):
         day.fire(b, s, number, check_only)
-    finally:
-        chores.leave_highland(b)

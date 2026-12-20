@@ -73,11 +73,12 @@ Menus as the game shows them (logged sessions and the survey, 2026-10-11):
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import os
 import re
 import time
-from collections.abc import Callable, Collection, Iterable
+from collections.abc import Callable, Collection, Generator, Iterable, Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -86,7 +87,7 @@ from ..clock import clock_for
 from ..i18n import _
 from . import crafting, town, turretfire
 from .bot import CONFIRM, Bot, Stopped
-from .botparts.base import GameLost, WrongCharacter
+from .botparts.base import GameLost, Respawned, WrongCharacter
 
 CHORES = ("bank", "pet_rebirth", "contribution_chests", "donation", "construction", "firing", "feed", "secret_room")
 DEFAULTS: dict[str, Any] = {
@@ -161,6 +162,8 @@ REWARD = re.compile(r"each time (?:of repair )?can get[^;]*;[^;]*;\s*(\d+)\s*Arn
 HIGHLAND_GATE = ("Highland Entrance", (41, 2))
 HIGHLAND_HOME = ("Teleportation circle", r"Return to Main mansion")
 HIGHLAND_HOME_STAND = (29, 4)
+HIGHLAND_MAP = 3701
+LIST_ASKS = 3                     # asks for the Occupied Highlands list, as for the other NPC menus
 # Every highland is the same map. Where a player stands to repair: the Wall barricade (31,55) answers
 # from its south side only (hand runs stood at 31,57-59); from the north the game won't select it.
 HIGHLAND_SITES = (("Crystal Turret", (30, 26)), ("Wall barricade", (31, 58)))
@@ -458,6 +461,8 @@ def inner_hall(b: Bot) -> None:
     no_hall = _("the Gang Entrance has no way into a gang's inner hall - is this character in a gang?")
     if crafting.is_gangless(b):
         raise Stopped(no_hall)
+    if b.map_id() == HIGHLAND_MAP:
+        _out_of_highland(b)                      # (a run stopped in there: the atlas has no way out)
     if crafting.in_gang(b) and crafting.reachable_cell(b, HEAD[1]):
         crafting.note_own(b)                     # (an inner hall is only ever our own gang's)
         return
@@ -491,6 +496,16 @@ def inner_hall(b: Bot) -> None:
             b.log(_("the Gang Entrance didn't let us in - asking once more"))
             b.sleep(crafting.ENTRANCE_RETRY_GAP)
     raise Stopped(why)
+
+
+def _out_of_highland(b: Bot) -> None:
+    """Out of a highland by its Teleportation circle; when that doesn't work, the ordinary way to the
+    hall is still tried."""
+    try:
+        leave_highland(b)
+    except Stopped as e:
+        if b.stop_event.is_set() or getattr(e, "final", False):
+            raise
 
 
 def _in_the_hall(mid: int, cell: tuple[int, int]) -> bool:
@@ -922,16 +937,11 @@ def _into_highland(b: Bot, pick: Callable[[list[int]], int | None], pattern: str
     """Into the highland pick() takes from a page of the highlands like pattern (the gang's own ones
     by default), turning the pages. whole: as next_highland's."""
     inner_hall(b)
-    _talk(b, *HIGHLAND_GATE)
     mid = b.map_id()
-    if b.choose(r"^\s*Occupied Highlands") is None:
-        b.close_dialogs()
-        raise Stopped(_("the Highland Entrance offers no Occupied Highlands"))
     listed: list[int] = []
     if whole is not None:
         whole.clear()
-    for _page in range(MOST_PAGES):
-        b.wait_dialog(3.0)
+    for _page in _highland_pages(b):
         numbers = [int(n) for t in _texts(b, pattern) for n in re.findall(pattern, t, re.I)]
         listed += numbers
         if pattern == HELD_HIGHLAND:
@@ -947,29 +957,45 @@ def _into_highland(b: Bot, pick: Callable[[list[int]], int | None], pattern: str
                 raise Stopped(_("couldn't get into highland {n}", n=number))
             b.log(_("in highland {n}", n=number))
             return number
-        if not _has(b, NEXT_PAGE):
-            break
-        b.choose(NEXT_PAGE)
     b.close_dialogs()
     return None
+
+
+def _highland_pages(b: Bot) -> Iterator[None]:
+    """The pages of Occupied Highlands at the Highland Entrance, one by one, each on screen when
+    yielded. A list that doesn't come is asked again from the Highland Entrance (LIST_ASKS asks in
+    all), and then it is an error: never taken for a list with no highland left on it. A first page
+    that is up with nothing on it is a list: a gang with no highland."""
+    for attempt in range(1, LIST_ASKS + 1):
+        _talk(b, *HIGHLAND_GATE)
+        if b.choose(r"^\s*Occupied Highlands") is None:
+            b.close_dialogs()
+            raise Stopped(_("the Highland Entrance offers no Occupied Highlands"))
+        for page in range(MOST_PAGES):
+            if b.wait_dialog(3.0) is None and (page or not b.dialog()["open"]):
+                break
+            yield
+            if not _has(b, NEXT_PAGE):
+                return
+            b.choose(NEXT_PAGE)
+        else:
+            return
+        b.close_dialogs()
+        if attempt < LIST_ASKS:
+            b.log(_("the list of highlands didn't come - asking once more"))
+            b.sleep(crafting.ENTRANCE_RETRY_GAP)
+    raise Stopped(_("the list of highlands didn't come"))
 
 
 def read_held(b: Bot) -> set[int]:
     """Every highland our gang holds (its own and those it occupies), from all the pages of
     Occupied Highlands at the Highland Entrance, then back out of the menu."""
     inner_hall(b)
-    _talk(b, *HIGHLAND_GATE)
-    if b.choose(r"^\s*Occupied Highlands") is None:
-        b.close_dialogs()
-        raise Stopped(_("the Highland Entrance offers no Occupied Highlands"))
     held = held_highlands(b)
-    for _page in range(MOST_PAGES):
-        b.wait_dialog(3.0)
+    for _page in _highland_pages(b):
         held.update(int(n) for t in _texts(b, HELD_HIGHLAND) for n in re.findall(HELD_HIGHLAND, t, re.I))
         if not _has(b, NEXT_PAGE):
             b.__dict__["held_complete"] = True
-            break
-        b.choose(NEXT_PAGE)
     b.close_dialogs()
     return held
 
@@ -1000,6 +1026,20 @@ def leave_highland(b: Bot) -> None:
     b.close_dialogs()
     if b.map_id() == mid:
         raise Stopped(_("couldn't get back from the highland"))
+
+
+@contextlib.contextmanager
+def leaving_highland(b: Bot) -> Generator[None]:
+    """What is done inside a highland, then back out by leave_highland, however it ended - except
+    after a death: we are no longer in there, and Respawned has to reach whoever starts over."""
+    try:
+        yield
+    except Respawned:
+        raise
+    except BaseException:
+        leave_highland(b)
+        raise
+    leave_highland(b)
 
 
 def gang_camps(b: Bot, allowed: Collection[str] = BUILD_PLACES) -> list[str]:
@@ -1039,12 +1079,10 @@ def _build_highlands(b: Bot, t: _Builds, check_only: bool, even_complete: bool =
         if number is None:
             return
         seen.add(number)
-        try:
+        with leaving_highland(b):
             _try_places(b, t, [(name, None, stand) for name, stand in HIGHLAND_SITES], check_only, even_complete)
             if fire is not None:
                 fire(number)
-        finally:
-            leave_highland(b)
 
 
 def _build_steps(b: Bot, t: _Builds, cfg: dict[str, Any], check_only: bool,

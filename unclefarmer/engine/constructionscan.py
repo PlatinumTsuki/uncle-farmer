@@ -70,6 +70,11 @@ ANNOUNCEMENTS = r"(?i)^\s*gang announcement"
 DELETE = r"(?i)^\s*delete\s*$"
 SENT = re.compile(r"^\s*sent\s*[.!]?\s*$", re.I)
 SENT_WAIT = 3.0               # seconds the game gets to show that a message went out
+ASKS = 3                      # asks for a menu that doesn't come, or comes for another camp
+CAMP_KINDS = ("magic cannon", "supply camp")
+# a title at the start of a listed announcement, after its number and "New"
+OUR_TITLE = re.compile(r"^\s*(?:\d+\s*;\s*)?(?:New\s*;\s*)?(?:%s|%s\.*\s*(?:;|$))"
+                       % ("|".join(map(re.escape, OLD_TITLES)), re.escape(ALL_FINE)))
 
 Row = tuple[str, float | None]      # (what it is, percent; None: couldn't be read)
 
@@ -177,14 +182,27 @@ def details(report: dict[str, Any], highlands_first: bool | None = None) -> str:
 def _read_place(b: Bot, name: str, stand: tuple[float, float] | None = None) -> float | None:
     if stand is not None:
         b.walk_to(stand)
-    try:
-        if not b.talk(name, None, stand):
-            return None
-        b.wait_dialog(3.0)
-        m = chores.COMPLETE.search(town.menu_text(b))
-        return float(m.group(1)) if m else None
-    finally:
-        b.close_dialogs()
+    for _ask in range(ASKS):
+        try:
+            if not b.talk(name, None, stand):
+                return None
+            b.wait_dialog(3.0)
+            text = town.menu_text(b)
+            if _other_camp(name, text):
+                continue           # a late answer of the other camp's: closed, and this one asked again
+            m = chores.COMPLETE.search(text)
+            return float(m.group(1)) if m else None
+        finally:
+            b.close_dialogs()
+    return None
+
+
+def _other_camp(name: str, text: str) -> bool:
+    """The menu names the other camp and not the one being read."""
+    mine = " ".join(name.split()).casefold()
+    shown = " ".join(text.split()).casefold()
+    return any(kind in mine and other in shown and kind not in shown
+               for kind, other in (CAMP_KINDS, CAMP_KINDS[::-1]))
 
 
 def _camp_label(name: str) -> str:
@@ -214,11 +232,9 @@ def _read_highlands(b: Bot, held: bool) -> list[Row]:
         if number is None:
             return rows
         seen.add(number)
-        try:
+        with chores.leaving_highland(b):
             rows += [("highland %d %s" % (number, SHORT[name]), _read_place(b, name, stand))
                      for name, stand in chores.HIGHLAND_SITES]
-        finally:
-            chores.leave_highland(b)
         if whole and whole <= seen:
             return rows
 
@@ -276,26 +292,43 @@ def _own_reports(b: Bot, top: dict[str, Any]) -> list[str]:
     def first(row: list[dict[str, Any] | None]) -> str:
         return next(iter(b.entry_texts(row[0])), "") if row and row[0] else ""
     return [first(after) for row, after in zip(rows, rows[1:])
-            if any(t in first(row) for t in OLD_TITLES) and re.match(who + r"\s+issued at\b", first(after))]
+            if OUR_TITLE.match(first(row)) and re.match(who + r"\s+issued at\b", first(after))]
+
+
+def _announcements(b: Bot) -> dict[str, Any] | None:
+    """The list of the gang's announcements, open; None when it doesn't come."""
+    for _ask in range(ASKS):
+        b.close_dialogs()
+        b.key(gamekeys.notice_key())
+        if b.wait_dialog(3.0) is None:
+            continue
+        if b.choose(ANNOUNCEMENTS) is None:
+            break                           # the menu came, without the entry
+        d = b.wait_dialog(3.0)
+        if d:
+            return d.get("top") or {}
+    return None
 
 
 def _drop_old_reports(b: Bot) -> int:
-    """This character's older reports, keeping the newest (the one just sent). How many went."""
+    """This character's older reports, keeping the newest (the one just sent). How many went: only
+    those seen gone from the list read again."""
     gone = 0
-    for _try in range(OLD_REPORTS_MOST):
-        b.close_dialogs()
-        b.key(gamekeys.notice_key())
-        if b.wait_dialog(3.0) is None or b.choose(ANNOUNCEMENTS) is None:
+    asked: str | None = None               # the row whose removal was asked
+    while True:
+        top = _announcements(b)
+        own = _own_reports(b, top) if top is not None else []
+        if asked is not None:
+            if not own or asked in own:
+                break
+            gone += 1
+        if len(own) < 2 or gone >= OLD_REPORTS_MOST:
             break
-        d = b.wait_dialog(3.0)
-        own = _own_reports(b, d.get("top") or {}) if d else []
-        if len(own) < 2:
-            break
-        if b.choose(DELETE, row="^%s$" % re.escape(own[-1])) is None:
+        asked = own[-1]
+        if b.choose(DELETE, row="^%s$" % re.escape(asked)) is None:
             break
         chores.confirm(b)
         b.sleep(0.5)
-        gone += 1
     b.close_dialogs()
     return gone
 
@@ -310,17 +343,26 @@ def _no_rights() -> Stopped:
     return Stopped(_("this character can't publish that: it takes a gang elder's rights"), final=True)
 
 
-def _open_action_menu(b: Bot, kinds: Sequence[str]) -> bool:
-    """Open the Action menu; True when it has one of these ways of publishing, else it is closed again.
-    Other characters' menus differ (only the gang's leader has "disband"): an entry is found by its
-    own name."""
-    b.close_dialogs()
-    b.key(b.p.get("action_menu_key", "lctrl+enter"))
-    d = b.wait_dialog(3.0)
-    if d is None or all(b.find_entry(d.get("top"), ENTRIES[k]) is None for k in kinds):
+def _no_menu() -> Stopped:
+    return Stopped(_("the Action menu didn't open"))
+
+
+def _open_action_menu(b: Bot, kinds: Sequence[str]) -> bool | None:
+    """Open the Action menu; True when it has one of these ways of publishing, else it is closed again:
+    False for a menu without them, None when no menu came (asked ASKS times). Other characters' menus
+    differ (only the gang's leader has "disband"): an entry is found by its own name."""
+    for _ask in range(ASKS):
         b.close_dialogs()
-        return False
-    return True
+        b.key(b.p.get("action_menu_key", "lctrl+enter"))
+        d = b.wait_dialog(3.0)
+        if d is None:
+            continue
+        if all(b.find_entry(d.get("top"), ENTRIES[k]) is None for k in kinds):
+            b.close_dialogs()
+            return False
+        return True
+    b.close_dialogs()
+    return None
 
 
 def _sent_key(b: Bot, kind: str) -> str:
@@ -328,12 +370,14 @@ def _sent_key(b: Bot, kind: str) -> str:
 
 
 def _note_sent(b: Bot, report: dict[str, Any], kind: str, text: str | None) -> None:
-    sent: dict[str, str] = report.setdefault("sent", {})
-    if text is None:
-        sent.pop(_sent_key(b, kind), None)
-    else:
-        sent[_sent_key(b, kind)] = text
-    jsonio.save(_path(), report, indent=1)
+    kept = load() or report          # another game may have scanned meanwhile: only "sent" is ours to change
+    for target in (report, kept):
+        sent: dict[str, str] = target.setdefault("sent", {})
+        if text is None:
+            sent.pop(_sent_key(b, kind), None)
+        else:
+            sent[_sent_key(b, kind)] = text
+    jsonio.save(_path(), kept, indent=1)
 
 
 def _per_line(b: Bot, kind: str, lines: bool | None, quiet: bool = False) -> bool:
@@ -372,12 +416,16 @@ def scan_and_publish(b: Bot, kind: str, lines: bool | None = None, taken: bool |
     highlands for nothing. The scanner's own "publish when the scan finishes" (need_rights False, a
     setting of the whole PC) still scans with such a character, and only the publishing is left out."""
     kinds = kinds_of(kind)
-    if not _open_action_menu(b, kinds):
+    menu = _open_action_menu(b, kinds)
+    if not menu:
         if need_rights:
-            raise _no_rights()
+            raise _no_menu() if menu is None else _no_rights()
         scan(b, taken)
-        b.log(_("construction scanner: scanned; this character can't publish (it takes a gang elder's rights), "
-                "so nothing was sent"), speak=True)
+        if menu is None:
+            b.log(_("construction scanner: scanned; the Action menu didn't open, so nothing was sent"), speak=True)
+        else:
+            b.log(_("construction scanner: scanned; this character can't publish (it takes a gang elder's rights), "
+                    "so nothing was sent"), speak=True)
         return
     b.close_dialogs()
     report = scan(b, taken)
@@ -451,15 +499,18 @@ def publish(b: Bot, kind: str | Sequence[str], lines: bool | None = None, highla
     kinds = kinds_of(kind)
     several = len(kinds) + len(unchanged) > 1
     state = {k: "unsent" for k in kinds}
-    refused = False
+    refused = unopened = False
     try:
         for i, k in enumerate(kinds):
             if i:
                 b.sleep(SEND_GAP)
             quiet = i > 0 or "announcement" in kinds or "announcement" in unchanged
             parts = _outgoing(b, report, k, lines, highlands_first, quiet)
-            if _open_action_menu(b, [k]):
+            menu = _open_action_menu(b, [k])
+            if menu:
                 _send(b, report, k, parts, state)
+            elif menu is None:
+                unopened = True
             else:
                 refused = True
     finally:
@@ -467,3 +518,5 @@ def publish(b: Bot, kind: str | Sequence[str], lines: bool | None = None, highla
             _summary(b, state, unchanged)
     if refused:
         raise _no_rights()
+    if unopened:
+        raise _no_menu()

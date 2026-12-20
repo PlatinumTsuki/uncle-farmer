@@ -7479,6 +7479,10 @@ msgid ""
 msgstr ""
 
 msgid ""
+"construction scanner: scanned; the Action menu didn't open, so nothing was sent"
+msgstr ""
+
+msgid ""
 "construction scanner: scanned; this character can't publish (it takes a gang elder's rights), so nothing was sent"
 msgstr ""
 
@@ -10116,6 +10120,9 @@ msgstr ""
 msgid "that would leave {n} {item}"
 msgstr ""
 
+msgid "the Action menu didn't open"
+msgstr ""
+
 msgid "the Animal Shed has nothing to feed now"
 msgstr ""
 
@@ -10878,6 +10885,12 @@ msgstr ""
 
 msgid ""
 "the list Uncle Farmer came with (from {made}) - press Refresh for today's"
+msgstr ""
+
+msgid "the list of highlands didn't come"
+msgstr ""
+
+msgid "the list of highlands didn't come - asking once more"
 msgstr ""
 
 msgid "the list of players at the {area} didn't show"
