@@ -69,11 +69,11 @@ from collections.abc import Callable, Collection, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from email.utils import parsedate_to_datetime
-from typing import IO, Any, TypedDict, cast
+from typing import IO, Any, NotRequired, TypedDict, cast
 
 import certifi
 
-from . import __version__, applog, jsonio as json, paths, update_recovery as recovery
+from . import __version__, applog, jsonio as json, paths, update_recovery as recovery, update_trust
 from .i18n import _
 
 # Where releases are published ("owner/name" on GitHub). Empty: there is no place to look, so the
@@ -193,6 +193,9 @@ class Release(TypedDict):
     size: int
     url: str
     sha256: str         # "" when GitHub gives no digest
+    # the links of the assets that sign this zip (update_trust.py), only read by a signed download
+    manifests: NotRequired[list[object]]
+    signatures: NotRequired[list[object]]
 
 
 class UpdateResult(TypedDict):
@@ -457,12 +460,26 @@ def _download_url(url: object) -> str:
     return cast(str, url)
 
 
+def _links(rel: dict[str, Any], name: str) -> list[object]:
+    """The links of the release's uploaded assets of this name, as GitHub gives them: they are
+    checked (_download_url) only when a signed download asks for them."""
+    return [a.get("url") if _token() else a.get("browser_download_url") for a in _assets(rel)
+            if a.get("name") == name and a.get("state") == "uploaded"]
+
+
 def _release(rel: dict[str, Any], version: str, asset: dict[str, Any]) -> Release:
-    return {"version": version, "tag": rel.get("tag_name"),
+    found: Release = {"version": version, "tag": rel.get("tag_name"),
             "notes": (rel.get("body") or "").strip(), "asset": asset["name"], "size": asset.get("size", 0),
             # with a token the API's own asset link (a private repository has no public one)
             "url": _download_url(asset.get("url") if _token() else asset.get("browser_download_url")),
             "sha256": _digest(asset)}
+    manifests = _links(rel, update_trust.manifest_name(version))
+    signatures = _links(rel, update_trust.signature_name(version))
+    if manifests:
+        found["manifests"] = manifests
+    if signatures:
+        found["signatures"] = signatures
+    return found
 
 
 def _obj(value: object) -> dict[str, Any] | None:
@@ -1143,10 +1160,57 @@ def _end_early(record: dict[str, Any]) -> None:
             time.sleep(0.1)
 
 
-def download(rel: Release, progress: Callable[[int, int], object] | None = None) -> str:
+SIGNATURE_SECONDS = 60.0    # all of one signature file, however slowly it comes
+
+
+def _fetch_signature(url: object, name: str) -> tuple[bytes, float | None]:
+    """A manifest or signature file, into update/: its bytes (at most one more than allowed, which
+    the checking then refuses) and the server's Date."""
+    deadline = time.monotonic() + SIGNATURE_SECONDS
+    pieces: list[bytes] = []
+    size = 0
+    with _open(_download_url(url), "application/octet-stream", 30) as r:
+        take: Callable[[int], bytes] = getattr(r, "read1", r.read)
+        while size <= update_trust.MOST:
+            piece = take(update_trust.MOST + 1 - size)
+            if not piece:
+                break
+            pieces.append(piece)
+            size += len(piece)
+            if time.monotonic() > deadline:
+                raise UpdateError("the signature file took too long to arrive")
+        length, date = r.headers.get("Content-Length"), r.headers.get("Date")
+    if size <= update_trust.MOST and length is not None and size != int(length):
+        raise UpdateError("the signature file stopped at %d of %s bytes" % (size, length))
+    data = b"".join(pieces)
+    path = os.path.join(UPDATE, name)
+    _staging()
+    _safe_entry(path, UPDATE)
+    with open(path, "wb") as f:
+        f.write(data)
+    try:
+        return data, _http_time(date) if date else None
+    except (ValueError, TypeError, OverflowError, OSError):
+        return data, None
+
+
+def _signed_download(rel: Release, setting: str,
+                     warn: Callable[[str], object] | None) -> update_trust.SignedDownload:
+    return update_trust.SignedDownload(
+        setting, keys=update_trust.trusted_keys(frozen()),
+        state_path=os.path.join(paths.LOGS, update_trust.STATE_NAME), version=rel["version"],
+        channel="dev" if is_dev(rel["version"]) else "master", asset=rel["asset"],
+        size=int(rel.get("size") or 0), warn=warn, log=log)
+
+
+def download(rel: Release, progress: Callable[[int, int], object] | None = None, *, signature: str = "off",
+             warn: Callable[[str], object] | None = None) -> str:
     """Download the release's zip into update/; progress(done, total) -> False cancels. Returns
     the zip's path. Checks the size and, when GitHub gives one, the SHA-256. Older downloads in
-    the staging folder go first; a failed or cancelled one leaves no partial file behind."""
+    the staging folder go first; a failed or cancelled one leaves no partial file behind.
+    signature is the update_signature setting. With "warn" or "require" the release's signature is
+    checked before the zip is asked for and the zip against it; warn(why) gets what didn't pass
+    without stopping the update."""
     _staging()
     if os.path.basename(rel["asset"]) != rel["asset"] or any(c in rel["asset"] for c in "\\/:"):
         raise UpdateError("invalid release asset name")
@@ -1162,7 +1226,10 @@ def download(rel: Release, progress: Callable[[int, int], object] | None = None)
         _safe_entry(path + ".part", UPDATE)
         log("download of %s (%s) started" % (rel["asset"], rel["version"]))
         try:
-            got = _fetch(rel, path, progress)
+            signed = _signed_download(rel, signature, warn) if signature in ("warn", "require") else None
+            if signed is not None:
+                signed.manifest(rel.get("manifests", []), rel.get("signatures", []), _fetch_signature)
+            got = _fetch(rel, path, progress, None if signed is None else signed.check_zip)
         except Exception as e:
             try:
                 _staging()
@@ -1173,13 +1240,18 @@ def download(rel: Release, progress: Callable[[int, int], object] | None = None)
                     log("partial download cleanup failed: %s" % cleanup_error, "WARNING")
             log("download of %s %s" % (rel["asset"], "cancelled" if str(e) == "cancelled" else "FAILED: %s" % e),
                 "INFO" if str(e) == "cancelled" else "WARNING")
+            if isinstance(e, update_trust.TrustError):
+                raise UpdateError(str(e)) from e
             raise
+        if signed is not None:
+            signed.remember()
         log("download of %s done: %d bytes, %s" % (rel["asset"], got,
                                                    "checksum ok" if rel.get("sha256") else "no checksum given"))
         return path
 
 
-def _fetch(rel: Release, path: str, progress: Callable[[int, int], object] | None) -> int:
+def _fetch(rel: Release, path: str, progress: Callable[[int, int], object] | None,
+           check: Callable[[int, str], object] | None = None) -> int:
     sha, done, listed = hashlib.sha256(), 0, int(rel.get("size") or 0)
     total = listed
     try:
@@ -1215,6 +1287,8 @@ def _fetch(rel: Release, path: str, progress: Callable[[int, int], object] | Non
         raise UpdateError("the download stopped at %d of %d bytes" % (done, total))
     if rel.get("sha256") and sha.hexdigest() != rel["sha256"]:
         raise UpdateError("the downloaded file is damaged (its checksum is wrong)")
+    if check is not None:
+        check(done, sha.hexdigest())        # before the zip takes its name: a refused one never does
     _staging()
     _safe_entry(path, UPDATE)
     _safe_entry(path + ".part", UPDATE)

@@ -1,0 +1,372 @@
+# pyright: reportPrivateUsage=false
+"""Signed updates in the download (updater.download): off asks and writes nothing more; warn and
+require check the manifest before the zip and the zip against it. No network: _open is replaced,
+and the keys are the TEST ONLY ones of update_test_key."""
+
+from __future__ import annotations
+
+import datetime
+import email.utils
+import hashlib
+import json
+import os
+import types
+import urllib.error
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from conftest import returning
+from test_updater import Resp, home, update_log    # pyright: ignore[reportUnusedImport]
+from unclefarmer import update_keys, update_trust, updater
+from update_test_key import BACKUP, KEYS, OTHER, PRIMARY, ZIP, encode, fields, sign, trusted
+
+__all__ = ["home"]       # the autouse fixture: the app folder in the test's own temp folder
+
+VERSION = "2.0.0"
+BASE = "https://github.com/o/r/releases/download/v2.0.0/"
+NOW = datetime.datetime(2030, 6, 1, tzinfo=datetime.timezone.utc).timestamp()
+
+
+class Server:
+    """The files behind the release's links, and every address asked for."""
+
+    def __init__(self) -> None:
+        self.files: dict[str, bytes | Exception] = {}
+        self.asked: list[str] = []
+        self.date = email.utils.formatdate(NOW, usegmt=True)
+
+    def open(self, url: str, accept: str, timeout: float) -> Resp:
+        name = url.rsplit("/", 1)[1]
+        self.asked.append(name)
+        body = self.files[name]
+        if isinstance(body, Exception):
+            raise body
+        return Resp(body, {"Date": self.date, "Content-Length": str(len(body))})
+
+
+ZIP_NAME = "UncleFarmer-2.0.0.zip"
+MANIFEST = update_trust.manifest_name(VERSION)
+SIGNATURE = update_trust.signature_name(VERSION)
+
+
+@pytest.fixture
+def server(monkeypatch: pytest.MonkeyPatch) -> Server:
+    s = Server()
+    manifest = encode(fields())
+    s.files = {ZIP_NAME: ZIP, MANIFEST: manifest, SIGNATURE: sign(manifest)}
+    monkeypatch.setattr(updater, "_open", s.open)
+    monkeypatch.setattr(update_keys, "KEYS", list(KEYS))
+    monkeypatch.setattr(update_trust, "KEYS", list(KEYS))
+    monkeypatch.setattr(update_trust, "time", types.SimpleNamespace(time=lambda: NOW))
+    monkeypatch.delenv(update_trust.TEST_KEYS_VARIABLE, raising=False)
+    return s
+
+
+def offer(manifest: bool = True, signature: bool = True, digest: bool = True) -> updater.Release:
+    rel: updater.Release = {"version": VERSION, "tag": "v" + VERSION, "notes": "", "asset": ZIP_NAME,
+                            "size": len(ZIP), "url": BASE + ZIP_NAME,
+                            "sha256": hashlib.sha256(ZIP).hexdigest() if digest else ""}
+    if manifest:
+        rel["manifests"] = [BASE + MANIFEST]
+    if signature:
+        rel["signatures"] = [BASE + SIGNATURE]
+    return rel
+
+
+def state_file(home: Path) -> Path:
+    return home / "logs" / update_trust.STATE_NAME
+
+
+def signed_before(home: Path, sequence: int = 1, version: str = "1.0.0") -> None:
+    state_file(home).write_text(json.dumps({"channels": {"master": {"sequence": sequence, "version": version}}}))
+
+
+def run(mode: str, rel: updater.Release | None = None) -> tuple[str, list[str]]:
+    warnings: list[str] = []
+    return updater.download(rel or offer(), signature=mode, warn=warnings.append), warnings
+
+
+def refused(rel: updater.Release | None = None, match: str = "") -> None:
+    with pytest.raises(updater.UpdateError, match=match):
+        run("require", rel)
+    assert not os.path.exists(os.path.join(updater.UPDATE, ZIP_NAME))
+    assert not os.path.exists(os.path.join(updater.UPDATE, ZIP_NAME + ".part"))
+
+
+# ---------------------------------------------------------------- off
+@pytest.mark.parametrize("mode", ["off", "", "Require", "no such mode"])
+def test_off_asks_for_the_zip_only_and_touches_no_state(server: Server, home: Path, mode: str,
+                                                        monkeypatch: pytest.MonkeyPatch) -> None:
+    def never(*args: object, **kwargs: object) -> Any:
+        raise AssertionError("the checking ran while switched off")
+    for name in ("SignedDownload", "load_state", "save_state", "trusted_keys"):
+        monkeypatch.setattr(update_trust, name, never)
+    signed_before(home)
+    before = state_file(home).read_bytes()
+    server.files[MANIFEST] = b"rubbish"
+    path, warnings = run(mode)
+    assert Path(path).read_bytes() == ZIP and warnings == []
+    assert server.asked == [ZIP_NAME] and state_file(home).read_bytes() == before
+    assert "signed" not in update_log(home)
+
+
+def test_off_is_the_default(server: Server, home: Path) -> None:
+    updater.download(offer())
+    assert server.asked == [ZIP_NAME] and not state_file(home).exists()
+
+
+# ---------------------------------------------------------------- a good signed release
+@pytest.mark.parametrize("mode", ["warn", "require"])
+def test_a_signed_release_passes_and_is_remembered(server: Server, home: Path, mode: str) -> None:
+    path, warnings = run(mode)
+    assert Path(path).read_bytes() == ZIP and warnings == []
+    assert server.asked == [MANIFEST, SIGNATURE, ZIP_NAME]
+    state = update_trust.load_state(str(state_file(home)))
+    assert state.channels["master"] == update_trust.Seen(7, VERSION) and state.last_ok == NOW
+
+
+def test_an_unwritable_state_never_stops_the_update(server: Server, home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def full(*args: object) -> None:
+        raise OSError("disk full")
+    monkeypatch.setattr(update_trust, "save_state", full)
+    assert Path(run("require")[0]).read_bytes() == ZIP
+    assert "can't be remembered" in update_log(home)
+
+
+def test_a_broken_state_file_never_refuses(server: Server, home: Path) -> None:
+    state_file(home).write_bytes(b"\xff{")
+    assert run("require")[1] == []
+
+
+# ---------------------------------------------------------------- refusals
+def bad_signature(s: Server) -> None:
+    s.files[SIGNATURE] = sign(b"something else")
+
+
+def unknown_key(s: Server) -> None:
+    s.files[SIGNATURE] = sign(s.files[MANIFEST], OTHER)     # type: ignore[arg-type]
+
+
+def signed_as(**changed: Any) -> Any:
+    def change(s: Server) -> None:
+        manifest = encode(fields(**changed))
+        s.files[MANIFEST], s.files[SIGNATURE] = manifest, sign(manifest)
+    return change
+
+
+def lost(name: str, error: Exception) -> Any:
+    def change(s: Server) -> None:
+        s.files[name] = error
+    return change
+
+
+def truncated(s: Server) -> None:
+    s.files[MANIFEST] = b'{"format": 1'
+
+
+def enormous(s: Server) -> None:
+    s.files[MANIFEST] = b" " * (update_trust.MOST + 10)
+
+
+REFUSALS = [
+    (bad_signature, "signature is not valid", True),
+    (unknown_key, "doesn't know", True),
+    (truncated, "not valid", True),
+    (enormous, "can't be read", True),
+    (signed_as(expires_at="2030-02-01T00:00:00Z"), "expired", True),
+    (signed_as(channel="dev"), "for another update", True),
+    (signed_as(version="2.0.1"), "for another update", True),
+    (signed_as(asset="other.zip"), "for another update", True),
+    (signed_as(size=len(ZIP) + 1), "for another update", True),
+    (signed_as(min_version="3.0.0"), "older than one", True),
+    (lost(MANIFEST, urllib.error.URLError("blocked by a proxy")), "couldn't be downloaded", True),
+    (lost(SIGNATURE, urllib.error.HTTPError(BASE, 403, "rate limit", None, None)),   # type: ignore[arg-type]
+     "couldn't be downloaded", True),
+    (signed_as(sha256="0" * 64), "not the file that was signed", False),
+]
+
+
+@pytest.mark.parametrize("change, message, before_the_zip", REFUSALS)
+def test_require_refuses(server: Server, home: Path, change: Any, message: str, before_the_zip: bool) -> None:
+    change(server)
+    refused(match=message)
+    assert (ZIP_NAME in server.asked) is not before_the_zip
+    assert not state_file(home).exists()
+    assert "FAILED" in update_log(home)
+
+
+@pytest.mark.parametrize("change, message, before_the_zip", REFUSALS)
+def test_warn_says_it_and_goes_on(server: Server, home: Path, change: Any, message: str,
+                                  before_the_zip: bool) -> None:
+    change(server)
+    path, warnings = run("warn")
+    assert Path(path).read_bytes() == ZIP
+    assert len(warnings) == 1 and message in warnings[0]
+    assert not state_file(home).exists()
+    assert "continuing" in update_log(home)
+
+
+def test_a_zip_other_than_the_signed_one_is_refused_even_with_githubs_digest(server: Server) -> None:
+    swapped = bytes(reversed(ZIP))
+    server.files[ZIP_NAME] = swapped
+    rel = offer()
+    rel["sha256"] = hashlib.sha256(swapped).hexdigest()
+    refused(rel, "not the file that was signed")
+
+
+def test_an_older_sequence_or_version_is_refused(server: Server, home: Path) -> None:
+    signed_before(home, sequence=8, version="1.0.0")
+    refused(match="older than one")
+    signed_before(home, sequence=1, version="2.0.1")
+    refused(match="older than one")
+
+
+def test_the_servers_date_wins_over_a_wrong_clock(server: Server, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(update_trust, "time", types.SimpleNamespace(time=lambda: NOW + 5 * 365 * 86400))
+    assert run("require")[1] == []
+
+
+def test_without_a_date_a_week_of_leeway(server: Server) -> None:
+    server.date = ""
+    signed_as(expires_at="2030-05-28T00:00:00Z")(server)
+    assert run("require")[1] == []
+
+
+def test_two_manifests_are_ambiguous(server: Server, home: Path) -> None:
+    rel = offer()
+    rel["manifests"] = [BASE + MANIFEST, BASE + MANIFEST]
+    refused(rel, "more than one")
+    assert server.asked == []
+
+
+@pytest.mark.parametrize("url", ["file:///etc/passwd", "https://example.com/" + MANIFEST, None])
+def test_a_manifest_link_elsewhere_is_never_opened(server: Server, url: object) -> None:
+    rel = offer()
+    rel["manifests"] = [url]
+    refused(rel, "couldn't be downloaded")
+    assert server.asked == []
+
+
+def test_a_cancel_stays_a_cancel(server: Server) -> None:
+    with pytest.raises(updater.UpdateError, match="cancelled"):
+        updater.download(offer(), progress=lambda done, total: False, signature="require")
+
+
+# ---------------------------------------------------------------- no signature
+@pytest.mark.parametrize("has_manifest, has_signature, message", [
+    (False, False, "has no signature"), (False, True, "has no signature"), (True, False, "no signature file")])
+def test_a_channel_never_signed_only_warns(server: Server, home: Path, has_manifest: bool, has_signature: bool,
+                                           message: str) -> None:
+    for mode in ("warn", "require"):
+        path, warnings = run(mode, offer(has_manifest, has_signature, digest=False))
+        assert Path(path).read_bytes() == ZIP and len(warnings) == 1 and message in warnings[0]
+    assert not state_file(home).exists() and server.asked == [ZIP_NAME, ZIP_NAME]
+
+
+@pytest.mark.parametrize("has_manifest, has_signature", [(False, False), (True, False)])
+def test_once_signed_a_channel_must_stay_signed(server: Server, home: Path, has_manifest: bool,
+                                                has_signature: bool) -> None:
+    signed_before(home)
+    refused(offer(has_manifest, has_signature), "signature")
+    assert server.asked == []
+    assert run("warn", offer(has_manifest, has_signature))[1]
+
+
+# ---------------------------------------------------------------- configuration and faults
+def test_require_without_a_key_blocks_nothing(server: Server, home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(update_trust, "KEYS", [])
+    path, warnings = run("require")
+    assert Path(path).read_bytes() == ZIP and "doesn't know" in warnings[0]
+    assert 'acting as "warn"' in update_log(home)
+
+
+def test_a_fault_of_the_checking(server: Server, home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def broken(*args: object, **kwargs: object) -> Any:
+        raise TypeError("injected")
+    monkeypatch.setattr(update_trust, "verify", broken)
+    refused(match="could not be checked")
+    path, warnings = run("warn")
+    assert Path(path).read_bytes() == ZIP and "could not be checked" in warnings[0]
+    assert "injected" in update_log(home) and not state_file(home).exists()
+
+
+def test_a_backup_key_signs_too(server: Server) -> None:
+    server.files[SIGNATURE] = sign(server.files[MANIFEST], PRIMARY, BACKUP)    # type: ignore[arg-type]
+    assert run("require")[1] == []
+
+
+def test_test_keys_only_from_source(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = tmp_path / "keys.json"
+    path.write_text(json.dumps([trusted(OTHER), {"key_id": "half"}, 3]))
+    monkeypatch.setenv(update_trust.TEST_KEYS_VARIABLE, str(path))
+    assert update_trust.trusted_keys(False) == [trusted(OTHER)]
+    assert update_trust.trusted_keys(True) == []
+    path.write_text("not json")
+    assert update_trust.trusted_keys(False) == []
+
+
+# ---------------------------------------------------------------- the release's assets
+def asset(name: str, state: str = "uploaded") -> dict[str, Any]:
+    return {"name": name, "state": state, "size": 1, "browser_download_url": BASE + name}
+
+
+@pytest.mark.parametrize("extra, manifests, signatures", [
+    ([], None, None),
+    ([asset(MANIFEST), asset(SIGNATURE)], 1, 1),
+    ([asset(MANIFEST), asset(SIGNATURE, "starter")], 1, None),
+    ([asset(MANIFEST), asset(MANIFEST)], 2, None),
+    ([asset("UncleFarmer-1.0.0.manifest.json")], None, None),
+])
+def test_the_release_carries_the_links(extra: Sequence[dict[str, Any]], manifests: int | None,
+                                       signatures: int | None) -> None:
+    got = updater._stable({"tag_name": "v2.0.0", "assets": [asset(ZIP_NAME), *extra]})
+    assert got is not None and got["url"] == BASE + ZIP_NAME
+    assert (len(got["manifests"]) if "manifests" in got else None) == manifests
+    assert (len(got["signatures"]) if "signatures" in got else None) == signatures
+
+
+# ---------------------------------------------------------------- the window
+@pytest.mark.parametrize("setting", ["off", "warn"])
+def test_the_window_passes_the_setting_and_says_the_warnings(monkeypatch: pytest.MonkeyPatch, setting: str) -> None:
+    pytest.importorskip("wx")
+    from unclefarmer.gui.mainparts import updates
+    from test_built_copy import REL, Started, Window
+    frame = Window()
+    frame.s["update_signature"] = setting
+    said: list[str] = []
+    calls: list[dict[str, Any]] = []
+    applied: list[str] = []
+
+    def download(rel: updater.Release, progress: object, **kwargs: Any) -> str:
+        calls.append(kwargs)
+        if "warn" in kwargs:
+            kwargs["warn"]("Not signed.")
+        return "download.zip"
+
+    def call_after(callback: Any, *args: Any) -> None:
+        if callback.__name__ == "_update_done":
+            callback(*args)
+
+    def say(line: str) -> None:
+        said.append(line)
+
+    def apply(rel: object, folder: str, claim: Any) -> None:
+        applied.append(folder)
+        claim.__exit__(None, None, None)
+
+    monkeypatch.setattr(updates.wx, "ProgressDialog", returning(types.SimpleNamespace(Destroy=lambda: None)))
+    monkeypatch.setattr(updates.threading, "Thread", Started)
+    monkeypatch.setattr(updates.wx, "CallAfter", call_after)
+    monkeypatch.setattr(updater, "download", download)
+    monkeypatch.setattr(updater, "unpack", returning("stage"))
+    monkeypatch.setattr(frame, "say", say, raising=False)
+    monkeypatch.setattr(frame, "_apply_downloaded_update", apply, raising=False)
+    updates.UpdatesMixin._download_update(frame, REL)  # type: ignore[arg-type]
+    assert applied == ["stage"]
+    if setting == "off":
+        assert calls == [{}] and said == []
+    else:
+        assert calls[0]["signature"] == "warn" and said == ["Warning about the update: Not signed."]

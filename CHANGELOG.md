@@ -2,10 +2,11 @@
 
 ## Unreleased
 
-**Signed updates: the checking, not yet used**
+**Signed updates: ready, switched off**
 
-- A new application setting, `update_signature` (`off` by default, `warn` or `require` later); nothing reads it yet, so updates behave as before
-- The verification of a signed update manifest (Ed25519, in plain Python, no new library in the app) is written and tested; the app ships no key, and no release is signed
+- A new application setting, `update_signature`: `off` (the default), `warn` or `require`. Switched off, updates behave as before, with no extra request
+- With `warn` or `require`, the download first checks the release's signed manifest (Ed25519, in plain Python, no new library in the app), then the zip against it, before the new version can run. `warn` says what didn't pass and installs all the same; `require` refuses, except for a release without a signature on a channel that never had a signed one, and acts as `warn` while the app has no key
+- The app ships no key, and no release is signed
 
 **Teleport skills: a skill that is on no key**
 
