@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**Signed updates: the checking, not yet used**
+
+- A new application setting, `update_signature` (`off` by default, `warn` or `require` later); nothing reads it yet, so updates behave as before
+- The verification of a signed update manifest (Ed25519, in plain Python, no new library in the app) is written and tested; the app ships no key, and no release is signed
+
 **Teleport skills: a skill that is on no key**
 
 - A teleport skill opened from the bag's skills panel first closes any window or text box, checks that the cursor is on the skill's row just before pressing the key, and says aloud when no menu opened and when the skill is left out of the trip

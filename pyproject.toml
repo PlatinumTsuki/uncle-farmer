@@ -28,6 +28,7 @@ dev = [
     "pyright>=1.1.400",
     "pip-audit>=2.10",
     "check-manifest>=0.50",
+    "cryptography>=44",
 ]
 # Building the shareable folder: build_exe.py and release.py.
 build = ["nuitka"]
