@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**Treasure chests: chosen again at once, and no five minutes of giving up**
+
+- Players race for a chest, and the bot chose **Open the chest** once: a chest still there two seconds later was left alone for five minutes. It now chooses again at once, three times in all (with **When menus do nothing** ticked, the second and third with the arrow keys and Enter). A fight or a boss comes first, and it goes back to the chest right after
+- A chest that still won't open, or that the bot can't talk to, is left for 20 seconds, then tried again for as long as it is there
+- What the bot says aloud about one chest ("Chest didn't answer") is spoken once, not at every new try; the log keeps every line
+- A chest seen earlier that the bot couldn't get to is kept, instead of being reported as opened by someone else
+
 **Teleport skills: a skill that is on no key**
 
 - A teleport skill opened from the bag's skills panel first closes any window or text box, checks that the cursor is on the skill's row just before pressing the key, and says aloud when no menu opened and when the skill is left out of the trip

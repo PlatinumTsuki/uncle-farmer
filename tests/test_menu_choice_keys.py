@@ -117,17 +117,17 @@ def test_a_chest_the_direct_choice_left_is_opened_with_the_keys() -> None:
 def test_a_chest_that_stays_either_way_is_left_and_what_the_game_said_is_logged() -> None:
     b = StubbornChest([chest(x=110, y=104)], opens_by_keys=False)
     assert go(b)
-    assert b.ways == [False, True]                           # no third try
+    assert b.ways == [False, True, True]                     # no fourth try
     assert b.chests.opened == 0 and -129 in b.chests.skip
     lines = [line for line, _speak in b.lines]
     assert any(line.endswith("still there") for line in lines)
     assert any("the game said: You are too far away" in line for line in lines)
 
 
-def test_without_the_setting_a_chest_that_stays_takes_one_try() -> None:
+def test_without_the_setting_a_chest_that_stays_is_never_chosen_with_the_keys() -> None:
     b = StubbornChest([chest(x=110, y=104)], retry=False)
     assert go(b)
-    assert b.ways == [False] and len(b.talks) == 1
+    assert b.ways == [False, False, False] and len(b.talks) == 3
     assert b.chests.opened == 0 and -129 in b.chests.skip
     lines = [line for line, _speak in b.lines]
     assert not any("once more with the keys" in line for line in lines)

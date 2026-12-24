@@ -197,25 +197,25 @@ def test_a_chest_that_wont_answer_is_left_alone_a_while() -> None:
     b.answers = False
     assert go(b)
     assert b.chests.opened == 0
-    assert b.chests.skip == {-129: b.clock.time() + chests.GIVE_UP}
+    assert b.chests.skip == {-129: b.clock.time() + chests.PAUSE}
     assert b.closed == 1 and b.modes_set == 1
     assert chests.pick(as_bot(b), b.snap()) is None           # not again straight away
-    b.clock.advance(chests.GIVE_UP + 1)
-    assert chests.pick(as_bot(b), b.snap()) is not None       # but later
+    b.clock.advance(chests.PAUSE + 1)
+    assert chests.pick(as_bot(b), b.snap()) is not None       # but soon
 
 
-def test_a_menu_without_the_entry_leaves_it_alone() -> None:
+def test_a_menu_without_the_entry_is_asked_again_then_left_alone() -> None:
     b = Bot([chest(x=110, y=104)])
     b.menu_has_open = False
     assert go(b)
-    assert b.chests.opened == 0 and -129 in b.chests.skip
+    assert b.chests.opened == 0 and -129 in b.chests.skip and len(b.talks) == chests.TRIES
 
 
 def test_a_chest_still_there_after_choosing_is_not_counted() -> None:
     b = Bot([chest(x=110, y=104)])
     b.opens = False
     assert go(b)
-    assert b.chests.opened == 0 and -129 in b.chests.skip
+    assert b.chests.opened == 0 and -129 in b.chests.skip and len(b.chosen) == chests.TRIES
     assert any("still there" in line for line, _speak in b.lines)
     assert b.clock.time() >= 1000.0 + chests.GONE_WAIT          # it gave the game its time
 
