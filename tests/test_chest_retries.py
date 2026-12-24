@@ -1,7 +1,7 @@
 """A chest is raced for: still there after "Open the chest", it is chosen again at once, three
 times in all; then, or when it can't be talked to, left only 20 seconds and tried again for as long
-as it is there. A fight, a boss or chests turned off come first, and a sentence said aloud about one
-chest is not said again at every new try."""
+as it is there. A fight, a boss or chests turned off come first, one gone before the choice is
+someone else's, and why a chest didn't open is not said aloud again at every new try."""
 
 from __future__ import annotations
 
@@ -13,13 +13,17 @@ from conftest import JsonOnly, as_bot
 from test_chests import Bot, chest, go, wolf
 
 from unclefarmer.engine import chests
+from unclefarmer.engine.botparts.dialogs import DialogsMixin
 
 MAP = 5281
 
 
 class Racer(Bot):
     """A chest that is still there after the first `stays` choices; talk() and choose() say aloud
-    what failed, as the real ones do, and every look notes the chests, as the real snap."""
+    what failed as the real ones do (say_trouble), and every look notes the chests, as the real
+    snap."""
+
+    trouble_heard: set[str] | None = None
 
     def __init__(self, entities: list[dict[str, Any]] | None = None, p: dict[str, Any] | None = None,
                  stays: int = 99) -> None:
@@ -29,7 +33,8 @@ class Racer(Bot):
         self.at: tuple[float, float] | None = None     # the chest talked to last
         self.stuck_in_a_row = 0
         self.on_choice: list[Any] = []          # what happens after the n-th choice
-        self.on_talk: list[Any] = []            # ... and at the n-th talk, before it answers
+        self.on_talk: list[Any] = []            # ... at the n-th talk, before it answers
+        self.on_menu: list[Any] = []            # ... and once the n-th menu is up
 
     def snap(self) -> dict[str, Any]:
         s = super().snap()
@@ -40,20 +45,28 @@ class Racer(Bot):
         """Someone opens every chest."""
         self.entities = [e for e in self.entities if not chests.is_chest(e)]
 
+    def trouble(self, line: str) -> None:
+        DialogsMixin.say_trouble(as_bot(self), line)
+
     def talk(self, name: str, at: Any = None, stand: Any = None) -> bool:
         self.talks.append((name, at))
         self.at = at
         if self.on_talk:
             self.on_talk.pop(0)(self)
         if not self.answers or not any(chests.is_chest(e) and (e["x"], e["y"]) == at for e in self.entities):
-            self.log("Chest didn't answer", speak=True)
+            self.trouble("Chest didn't answer")
             return False
+        if self.on_menu:
+            self.on_menu.pop(0)(self)
         return True
 
-    def choose(self, pattern: str, row: str | None = None, keys: bool = False) -> dict[str, Any] | None:
+    def choose(self, pattern: str, row: str | None = None, keys: bool = False,
+               still: Any = None) -> dict[str, Any] | None:
+        if still is not None and not still():
+            return None
         self.ways.append(keys)
         if not self.menu_has_open:
-            self.log("the menu has no entry like \"open the chest\"", speak=True)
+            self.trouble("the menu has no entry like \"open the chest\"")
             return None
         if len(self.ways) > self.stays:
             self.entities = [e for e in self.entities if not (chests.is_chest(e) and (e["x"], e["y"]) == self.at)]
@@ -158,7 +171,40 @@ def test_talk_failing_while_attacked_leaves_no_pause() -> None:
     assert b.chests.skip == {} and len(b.talks) == 1
 
 
+def test_one_we_cannot_talk_to_while_attacked_every_time_is_left_after_three_talks() -> None:
+    # a map where something casts at us during every talk: without a count it was gone back to
+    # after every lull, with no pause ever
+    b = Racer()
+    b.answers = False
+
+    def hit(bot: Racer) -> None:
+        bot.hitting = {-1}
+    b.on_talk = [hit] * 6
+    for _i in range(chests.TRIES - 1):
+        assert go(b)
+        assert b.chests.skip == {}
+        b.hitting = set()                                       # the fight is over
+    assert go(b)
+    assert b.chests.skip == {-129: b.clock.time() + chests.PAUSE} and b.chests.unanswered == {}
+    b.hitting = set()
+    assert not go(b)                                            # the pause, lull or not
+    b.clock.advance(chests.PAUSE + 0.1)
+    for _i in range(chests.TRIES - 1):                          # counted afresh after it
+        assert go(b)
+        assert b.chests.skip.get(-129, 0) <= b.clock.time()
+        b.hitting = set()
+    assert go(b)
+    assert b.chests.skip[-129] > b.clock.time() and len(b.talks) == 2 * chests.TRIES
+
+
 # ---------------------------------------------------------------- someone else's
+@pytest.mark.parametrize("keys", [False, True])
+def test_one_gone_once_the_menu_is_up_is_not_chosen_nor_counted(keys: bool) -> None:
+    b = Racer(p={"menu_keys_retry": keys}, stays=0)             # choosing would "open" it
+    b.on_menu = [Racer.take]
+    assert go(b)
+    assert b.ways == [] and b.chests.opened == 0 and b.chests.skip == {} and b.chests.seen == {}
+    assert b.logged("someone else opened it") == 1 and not go(b)
 def test_taken_by_someone_between_two_tries_is_not_counted() -> None:
     def still_there(bot: Racer) -> None:
         pass
@@ -172,18 +218,23 @@ def test_taken_by_someone_between_two_tries_is_not_counted() -> None:
 
 def test_taken_as_we_choose_again_after_a_menu_without_the_entry() -> None:
     b = Racer()
-    b.menu_has_open = False
+    asked: list[str] = []
 
-    def choose(pattern: str, row: str | None = None, keys: bool = False) -> dict[str, Any] | None:
-        b.take()
+    def choose(pattern: str, row: str | None = None, keys: bool = False,
+               still: Any = None) -> dict[str, Any] | None:
+        asked.append(pattern)
+        if len(asked) == 2:
+            b.take()                                            # as the second menu is read
         return None
     b.choose = choose
     assert go(b)
+    assert len(asked) == 2 and len(b.talks) == 2
     assert b.chests.opened == 0 and b.chests.skip == {} and b.logged("someone else opened it") == 1
 
 
+@pytest.mark.parametrize("nth", [1, 2])
 @pytest.mark.parametrize(("after", "ours"), [(chests.GONE_WAIT, True), (chests.GONE_WAIT + 0.1, False)])
-def test_a_slow_game_counts_within_the_wait_only(after: float, ours: bool) -> None:
+def test_a_slow_game_counts_within_the_wait_only(after: float, ours: bool, nth: int) -> None:
     class Slow(Racer):
         gone_at = float("inf")
 
@@ -201,9 +252,12 @@ def test_a_slow_game_counts_within_the_wait_only(after: float, ours: bool) -> No
 
     def later(bot: Slow) -> None:
         bot.gone_at = bot.clock.time() + after
-    b.on_choice = [later]
+
+    def nothing(bot: Slow) -> None:
+        pass
+    b.on_choice = [nothing] * (nth - 1) + [later]
     assert go(b)
-    assert b.chests.opened == int(ours) and len(b.ways) == 1
+    assert b.chests.opened == int(ours) and len(b.ways) == nth
     assert b.logged("someone else opened it") == int(not ours)
 
 
@@ -246,7 +300,21 @@ def test_another_chest_under_the_same_id_is_spoken_of_again() -> None:
     assert b.spoken("didn't answer") == 2
 
 
-def test_the_log_speaks_as_before_once_the_try_is_over_even_after_an_error() -> None:
+def test_a_warning_on_the_way_is_said_at_every_try() -> None:
+    # the walk inside talk() warns of its own things (potions, stuck, repairs): only why the chest
+    # didn't open is said once
+    class Warned(Racer):
+        def talk(self, name: str, at: Any = None, stand: Any = None) -> bool:
+            self.log("no blue potions left", speak=True)
+            return super().talk(name, at, stand)
+
+    b = Warned()
+    b.answers = False
+    rounds(b, 3)
+    assert b.spoken("no blue potions left") == 3 and b.spoken("didn't answer") == 1
+
+
+def test_trouble_is_said_as_before_once_the_try_is_over_even_after_an_error() -> None:
     b = Racer()
 
     def broken(bot: Racer) -> None:
@@ -254,9 +322,9 @@ def test_the_log_speaks_as_before_once_the_try_is_over_even_after_an_error() -> 
     b.on_talk = [broken]
     with pytest.raises(RuntimeError):
         go(b)
-    assert b.closed == 1 and b.modes_set == 1
-    b.log("Chest didn't answer", speak=True)
-    b.log("Chest didn't answer", speak=True)
+    assert b.closed == 1 and b.modes_set == 1 and b.trouble_heard is None
+    b.trouble("Chest didn't answer")
+    b.trouble("Chest didn't answer")
     assert b.spoken("didn't answer") == 2
 
 

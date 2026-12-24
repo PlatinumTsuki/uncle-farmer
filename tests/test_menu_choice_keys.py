@@ -100,10 +100,11 @@ class StubbornChest(ChestBot):
         self.ways: list[bool] = []
         self.a = JsonOnly(lambda line: {"now": 7, "said": [{"text": "You are too far away"}]})
 
-    def choose(self, pattern: str, row: str | None = None, keys: bool = False) -> dict[str, Any] | None:
+    def choose(self, pattern: str, row: str | None = None, keys: bool = False,
+               still: Any = None) -> dict[str, Any] | None:
         self.ways.append(keys)
         self.opens = keys and self.opens_by_keys
-        return super().choose(pattern, row, keys)
+        return super().choose(pattern, row, keys, still)
 
 
 def test_a_chest_the_direct_choice_left_is_opened_with_the_keys() -> None:
@@ -143,7 +144,8 @@ def test_a_chest_opened_at_once_takes_one_try() -> None:
     b = StubbornChest([chest(x=110, y=104)])
     b.opens_by_keys = True
 
-    def at_once(pattern: str, row: str | None = None, keys: bool = False) -> dict[str, Any] | None:
+    def at_once(pattern: str, row: str | None = None, keys: bool = False,
+                still: Any = None) -> dict[str, Any] | None:
         b.ways.append(keys)
         b.entities = [e for e in b.entities if not chests.is_chest(e)]
         return {"options": ["Open the chest"]}

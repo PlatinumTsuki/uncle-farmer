@@ -22,6 +22,10 @@ race for it, so a chest still there after "Open the chest" is chosen again at on
 all. One that still stays, or that we can't talk to, is left alone only PAUSE seconds - the farm
 goes on meanwhile, so a chest behind a wall can't hold it up - and then tried again for as long as
 it is there. A player who'd rather not can turn it off (profile open_chests).
+
+A chest is counted as ours when it leaves sight within GONE_WAIT of our choice. The game doesn't say
+who opened it: one another player opens in that wait, when our own choice did nothing, is counted as
+ours too.
 """
 
 from __future__ import annotations
@@ -56,8 +60,9 @@ class Chests:
     def __init__(self) -> None:
         self.opened = 0
         self.skip: dict[int, float] = {}     # chest id -> left alone until (clock time)
-        self.failed: dict[int, int] = {}     # chest id -> tries that left it there, since its last pause
-        self.said: dict[int, set[str]] = {}  # chest id -> what was said aloud while we tried it
+        self.failed: dict[int, int] = {}     # chest id -> choices that left it there, since its last pause
+        self.unanswered: dict[int, int] = {}  # chest id -> talks that failed with it there, since its last pause
+        self.said: dict[int, set[str]] = {}  # chest id -> why it didn't open, as said aloud already
         self.seen: dict[int, tuple[Any, float, float, float]] = {}   # chest id -> (map, x, y, when)
         self.empty: dict[int, float] = {}    # chest id -> since when its place is seen without it
 
@@ -102,6 +107,7 @@ class Chests:
         """Leave a chest that wouldn't open alone for PAUSE seconds; it is tried afresh after."""
         self.skip[cid] = now + PAUSE
         self.failed.pop(cid, None)
+        self.unanswered.pop(cid, None)
 
     def _drop(self, cid: int) -> None:
         """A chest gone, or not seen for long: nothing of it is kept (the game may use its id for
@@ -109,6 +115,7 @@ class Chests:
         self.seen.pop(cid, None)
         self.empty.pop(cid, None)
         self.failed.pop(cid, None)
+        self.unanswered.pop(cid, None)
         self.said.pop(cid, None)
 
 
@@ -167,18 +174,17 @@ def open_nearby(bot: Bot, snap: dict[str, Any]) -> bool:
     else:
         bot.log(_("a chest in sight, {n} steps away: going to open it", n=n))
     before = _bag(bot)
+    if chest.get("remembered") and _gone_on_the_way(bot, chest):
+        bot.log(_("the chest is gone: someone else opened it"))
+        return True
+    try:
+        with bot.timed("approach"):
+            opened = _open(bot, chest)
+    finally:
+        bot.close_dialogs()
+        bot.set_modes()           # talk() left the target key on NPCs
+        bot.modes_done = True
     c = bot.chests
-    with _said_once(bot, c.said.setdefault(chest["id"], set())):
-        if chest.get("remembered") and _gone_on_the_way(bot, chest):
-            bot.log(_("the chest is gone: someone else opened it"))
-            return True
-        try:
-            with bot.timed("approach"):
-                opened = _open(bot, chest)
-        finally:
-            bot.close_dialogs()
-            bot.set_modes()           # talk() left the target key on NPCs
-            bot.modes_done = True
     if opened:
         c.forget(cid=chest["id"])
         c.opened += 1
@@ -202,21 +208,14 @@ def _gone(bot: Bot, chest: dict[str, Any]) -> bool:
 
 @contextmanager
 def _said_once(bot: Bot, heard: set[str]) -> Generator[None]:
-    """While we try one chest, a sentence already said aloud for it only goes to the log: a chest
-    that stays is tried again as long as it is there, and talk() and choose() would tell the player
-    the same thing every time."""
-    log = bot.log
-
-    def once(line: str, /, speak: bool = False) -> None:
-        log(line, speak=speak and line not in heard)
-        if speak:
-            heard.add(line)
-
-    bot.log = once
+    """Around talk() and choose() for one chest: why they got nowhere is said aloud once for that
+    chest (dialogs.say_trouble), as one that stays is tried again for as long as it is there.
+    Everything else - a warning on the walk there, health, repairs - is said as ever."""
+    bot.trouble_heard = heard
     try:
         yield
     finally:
-        bot.log = log
+        bot.trouble_heard = None
 
 
 def _gone_on_the_way(bot: Bot, chest: dict[str, Any]) -> bool:
@@ -276,22 +275,36 @@ def _open(bot: Bot, chest: dict[str, Any]) -> bool:
     to open (_still): a fight or a boss comes first, and it is taken up again right after. With
     the character's menu_keys_retry ticked (off by default), the tries after the first choose with
     the keys (bot.choose keys): on one player's computer the direct choice was made and the chest
-    stayed, 24 times in 25, while the same menu opened chests on another computer. A chest that
-    used up its tries, or that we couldn't talk to, is left alone a moment (Chests.pause). What the
-    game said meanwhile goes to the log when it didn't open."""
+    stayed, 24 times in 25, while the same menu opened chests on another computer. One gone before
+    we choose is not chosen (someone else's). A chest that used up its tries, or that we couldn't
+    talk to, is left alone a moment (Chests.pause); while something is attacking, one we couldn't
+    talk to is taken up again right after the fight, TRIES such talks at most before that pause.
+    What the game said meanwhile goes to the log when it didn't open."""
     from . import chores           # chores uses the town errands, which use the whole Bot
     since = chores.said_mark(bot)
     c, cid = bot.chests, chest["id"]
+    heard = c.said.setdefault(cid, set())
+
+    def there() -> bool:
+        return bool(in_sight(bot.snap(), cid))
+
     while True:
-        if not bot.talk(NAME, at=(chest["x"], chest["y"])):
-            if not _gone(bot, chest) and not bot.attackers():   # attacked: fight, come back at once
-                c.pause(cid, bot.clock.time())
+        with _said_once(bot, heard):
+            talked = bot.talk(NAME, at=(chest["x"], chest["y"]))
+        if not talked:
+            if not _gone(bot, chest):
+                missed = c.unanswered[cid] = c.unanswered.get(cid, 0) + 1
+                # attacked: fight, come back at once - but not for ever, where something is casting
+                # at us at every talk
+                if missed >= TRIES or not bot.attackers():
+                    c.pause(cid, bot.clock.time())
             return False
         keys = c.failed.get(cid, 0) > 0 and bot.p.get("menu_keys_retry", False)
-        chosen = bot.choose(OPEN, keys=True) if keys else bot.choose(OPEN)
+        with _said_once(bot, heard):
+            chosen = bot.choose(OPEN, keys=True, still=there) if keys else bot.choose(OPEN, still=there)
         if chosen is not None and _went(bot, cid):
             return True
-        if not in_sight(bot.snap(), cid):
+        if not there():
             return False           # gone, and not by a choice of ours: someone else's
         failed = c.failed[cid] = c.failed.get(cid, 0) + 1
         again = failed < TRIES and _still(bot, cid)
