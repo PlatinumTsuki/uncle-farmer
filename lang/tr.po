@@ -10509,8 +10509,10 @@ msgstr ""
 msgid "the character-settings file has no settings"
 msgstr ""
 
-msgid "the chest gave nothing that reached the bag"
+msgid ""
+"the chest gave nothing: someone else opened it, or your level is too high for this area"
 msgstr ""
+"sandık hiçbir şey vermedi: başkası açtı ya da seviyeniz bu bölge için fazla yüksek"
 
 msgid "the chest gave: {loot}"
 msgstr ""

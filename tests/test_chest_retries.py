@@ -234,7 +234,7 @@ def test_taken_as_we_choose_again_after_a_menu_without_the_entry() -> None:
 
 @pytest.mark.parametrize("nth", [1, 2])
 @pytest.mark.parametrize(("after", "ours"), [(chests.GONE_WAIT, True), (chests.GONE_WAIT + 0.1, False)])
-def test_a_slow_game_counts_within_the_wait_only(after: float, ours: bool, nth: int) -> None:
+def test_with_no_bag_to_read_a_slow_game_counts_within_the_wait_only(after: float, ours: bool, nth: int) -> None:
     class Slow(Racer):
         gone_at = float("inf")
 

@@ -7,7 +7,7 @@ import math
 from contextlib import nullcontext
 from typing import Any
 
-from conftest import as_bot, Clock
+from conftest import as_bot, Clock, JsonOnly
 
 from unclefarmer import settings, stats
 from unclefarmer.engine import chests
@@ -239,6 +239,7 @@ class LootBot(Bot):
         super().__init__(entities)
         self.bag: list[dict[str, Any]] = [{"name": "arnebia", "count": 1000}, {"name": "Small Fish", "count": 2}]
         self.reads = 0
+        self.a = JsonOnly(lambda line: [])      # mem equipment: none
 
     def choose(self, pattern: str, row: str | None = None, keys: bool = False,
                still: Any = None) -> dict[str, Any] | None:

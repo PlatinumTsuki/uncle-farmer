@@ -23,9 +23,18 @@ all. One that still stays, or that we can't talk to, is left alone only PAUSE se
 goes on meanwhile, so a chest behind a wall can't hold it up - and then tried again for as long as
 it is there. A player who'd rather not can turn it off (profile open_chests).
 
-A chest is counted as ours when it leaves sight within GONE_WAIT of our choice. The game doesn't say
-who opened it: one another player opens in that wait, when our own choice did nothing, is counted as
-ours too.
+The game doesn't say who opened a chest, but one we open always gives something (arnebia, items,
+some only shards): only a character too high in level for the area gets nothing. So a chest that
+leaves sight after we chose "Open the chest" - in the wait, between two tries or a little later, on a
+slow game - is ours when the bag gained anything since just before our first choice: counted, with
+what it gave. Nothing gained: not ours, someone else's or that level (the maps' monster levels
+aren't known, so the two can't be told apart) - said so, and not counted.
+
+The bag can't tell when it couldn't be read, or once something else may have filled it: a kill, a
+corpse worked on, another chest of ours, another map, or JUDGED_FOR gone by since our last choice.
+Then a chest gone right after our choice is counted as ours, any other as someone else's. A kill's
+drop that came in during the few seconds spent on the chest itself would pass for its loot: none
+is expected, as nothing is fought then.
 """
 
 from __future__ import annotations
@@ -33,8 +42,10 @@ from __future__ import annotations
 import math
 from collections.abc import Generator
 from contextlib import contextmanager
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from .. import jsonio
 from ..i18n import _
 from . import bosses, transactions
 
@@ -52,6 +63,22 @@ GONE_WAIT = 2.0               # seconds the game is given to take the opened che
 SPOT_SEEN = 30.0              # steps: a chest's place this close is surely in view (the agent sees ~60)
 EMPTY_FOR = 1.5               # seconds it stays empty there before the chest is taken for gone (a map
                               # just entered may not have shown everything yet)
+LOOT_WAIT = 3.0               # seconds the chest's arnebia and items get to reach the bag
+JUDGED_FOR = PAUSE            # seconds after our last choice the bag still says whose the chest was
+
+WENT = "went"                 # how a chest was found gone: right after our choice,
+TAKEN = "taken"               # as we got to it or talked to it,
+LATER = "later"               # or seen to leave some time after we left it
+
+
+@dataclass
+class Choice:
+    """Our "Open the chest" on a chest not settled yet."""
+    before: dict[str, int] | None     # the bag just before the first one (None: it couldn't be read)
+    fed: tuple[int, int, int]         # what else had filled it by then (_fed)
+    mid: Any                          # the map
+    at: float = 0.0                   # when we chose last
+    gone: bool = False                # seen to leave: judged at the next look (_to_judge)
 
 
 class Chests:
@@ -63,6 +90,7 @@ class Chests:
         self.failed: dict[int, int] = {}     # chest id -> choices that left it there, since its last pause
         self.unanswered: dict[int, int] = {}  # chest id -> talks that failed with it there, since its last pause
         self.said: dict[int, set[str]] = {}  # chest id -> why it didn't open, as said aloud already
+        self.chose: dict[int, Choice] = {}   # chest id -> our choice on it, until it is judged
         self.seen: dict[int, tuple[Any, float, float, float]] = {}   # chest id -> (map, x, y, when)
         self.empty: dict[int, float] = {}    # chest id -> since when its place is seen without it
 
@@ -88,7 +116,7 @@ class Chests:
             if m != mid or k in sight or math.hypot(x - me["x"], y - me["y"]) > SPOT_SEEN:
                 self.empty.pop(k, None)
             elif now - self.empty.setdefault(k, now) >= EMPTY_FOR:
-                self._drop(k)
+                self._left(k)
 
     def remembered(self, mid: Any, now: float, sight: set[int]) -> list[dict[str, Any]]:
         """Chests seen on this map within REMEMBER seconds that are out of sight now, as entities
@@ -100,8 +128,11 @@ class Chests:
 
     def forget(self, mid: Any = None, cid: int | None = None) -> None:
         """A chest opened (by us or, as the game announces, by someone): no going back for it."""
-        for k in [cid] if cid is not None else [k for k, v in self.seen.items() if v[0] == mid]:
-            self._drop(k)
+        if cid is not None:
+            self._drop(cid)
+            return
+        for k in [k for k, v in self.seen.items() if v[0] == mid]:
+            self._left(k)
 
     def pause(self, cid: int, now: float) -> None:
         """Leave a chest that wouldn't open alone for PAUSE seconds; it is tried afresh after."""
@@ -109,9 +140,15 @@ class Chests:
         self.failed.pop(cid, None)
         self.unanswered.pop(cid, None)
 
+    def _left(self, cid: int) -> None:
+        """A chest seen to leave: a choice of ours on it is still to be judged."""
+        if cid in self.chose:
+            self.chose[cid].gone = True
+        self._drop(cid)
+
     def _drop(self, cid: int) -> None:
         """A chest gone, or not seen for long: nothing of it is kept (the game may use its id for
-        another one)."""
+        another one). Our choice on it stays until it is judged or too old (_to_judge)."""
         self.seen.pop(cid, None)
         self.empty.pop(cid, None)
         self.failed.pop(cid, None)
@@ -124,14 +161,20 @@ def is_chest(e: dict[str, Any]) -> bool:
             and e.get("hp", 0) > 0)
 
 
+def _map_of(snap: dict[str, Any]) -> Any:
+    where: dict[str, Any] = snap.get("map") or {}
+    return where.get("id")
+
+
 def in_sight(snap: dict[str, Any], cid: int | None = None) -> list[dict[str, Any]]:
     """The chests in this look; cid: only that one."""
     return [e for e in snap.get("entities", ()) if is_chest(e) and (cid is None or e["id"] == cid)]
 
 
 def stops_walk(bot: Bot, snap: dict[str, Any]) -> bool:
-    """A patrol walk ends here: a chest has come into view and we would go and open it."""
-    return bool(in_sight(snap)) and pick(bot, snap) is not None
+    """A patrol walk ends here: a chest has come into view and we would go and open it, or one we
+    chose on has left and is to be judged while the bag can still tell."""
+    return _to_judge(bot, snap) is not None or bool(in_sight(snap)) and pick(bot, snap) is not None
 
 
 def pick(bot: Bot, snap: dict[str, Any]) -> dict[str, Any] | None:
@@ -162,8 +205,12 @@ def pick(bot: Bot, snap: dict[str, Any]) -> dict[str, Any] | None:
 
 
 def open_nearby(bot: Bot, snap: dict[str, Any]) -> bool:
-    """Open the chest pick() finds. True when it went for one (opened or not): the farm loop
-    looks again before anything else."""
+    """Open the chest pick() finds. True when it went for one (opened or not), or judged one left
+    earlier: the farm loop looks again before anything else."""
+    left = _to_judge(bot, snap)
+    if left is not None:
+        _settle(bot, left, LATER)
+        return True
     chest = pick(bot, snap)
     if chest is None:
         return False
@@ -173,29 +220,71 @@ def open_nearby(bot: Bot, snap: dict[str, Any]) -> bool:
         bot.log(_("going back to the chest seen {n} steps away: going to open it", n=n))
     else:
         bot.log(_("a chest in sight, {n} steps away: going to open it", n=n))
-    before = _bag(bot)
     if chest.get("remembered") and _gone_on_the_way(bot, chest):
-        bot.log(_("the chest is gone: someone else opened it"))
+        _settle(bot, chest["id"], TAKEN)
         return True
     try:
         with bot.timed("approach"):
-            opened = _open(bot, chest)
+            opened = _open(bot, chest, _map_of(snap))
     finally:
         bot.close_dialogs()
         bot.set_modes()           # talk() left the target key on NPCs
         bot.modes_done = True
-    c = bot.chests
     if opened:
-        c.forget(cid=chest["id"])
+        _settle(bot, chest["id"], WENT)
+    elif _gone(bot, chest):
+        _settle(bot, chest["id"], TAKEN)
+    return True
+
+
+def _fed(bot: Bot) -> tuple[int, int, int]:
+    """What else puts things in the bag, counted: our kills, the corpses harvested, the chests."""
+    return (getattr(bot, "kills", 0), getattr(bot, "harvests", 0), bot.chests.opened)
+
+
+def _can_tell(bot: Bot, choice: Choice) -> bool:
+    """Whether what the bag gained since our choice can only be the chest's (no look at the game
+    here: one can end the run, and our chest must be counted first)."""
+    return bot.clock.time() - choice.at <= JUDGED_FOR and choice.fed == _fed(bot)
+
+
+def _to_judge(bot: Bot, snap: dict[str, Any]) -> int | None:
+    """A chest we chose on and left, seen to leave since (Chests.note, the game's announcement):
+    to be judged now, before anything else fills the bag - not in the middle of an attack. A choice
+    grown too old to be judged, or made on another map, is forgotten."""
+    c: Chests | None = getattr(bot, "chests", None)
+    if not c or not c.chose:
+        return None
+    now = bot.clock.time()
+    for cid, choice in list(c.chose.items()):
+        if now - choice.at > JUDGED_FOR or choice.mid != _map_of(snap):
+            del c.chose[cid]
+        elif choice.gone and not in_sight(snap, cid) and not bot.attackers():
+            return cid
+    return None
+
+
+def _settle(bot: Bot, cid: int, found: str) -> None:
+    """A chest has left sight (found: WENT, TAKEN or LATER): ours when the bag gained something
+    since our choice on it. When the bag can't tell (we never chose, or the cases the module's
+    text lists), one that WENT is counted, one TAKEN is someone else's and nothing is said of one
+    LATER."""
+    c = bot.chests
+    choice = c.chose.pop(cid, None)
+    c.forget(cid=cid)
+    got = _gained(bot, choice.before) if choice is not None and _can_tell(bot, choice) else None
+    if got or (got is None and found == WENT):
         c.opened += 1
         if bot.tally is not None:
             bot.tally.note_chest()
         bot.log(_("opened a chest ({n} this run)", n=c.opened), speak=True)
-        _say_loot(bot, before)
-    elif _gone(bot, chest):
-        c.forget(cid=chest["id"])
+        if got:
+            bot.log(_("the chest gave: {loot}", loot=", ".join("+{:,} {}".format(d, n) for n, d in got)))
+    elif got is not None:
+        bot.log(_("the chest gave nothing: someone else opened it, or your level is too high for this area"),
+                speak=True)
+    elif found == TAKEN:
         bot.log(_("the chest is gone: someone else opened it"))
-    return True
 
 
 def _gone(bot: Bot, chest: dict[str, Any]) -> bool:
@@ -234,43 +323,61 @@ def _gone_on_the_way(bot: Bot, chest: dict[str, Any]) -> bool:
     return cid not in bot.chests.seen
 
 
-LOOT_WAIT = 3.0               # seconds the chest's arnebia and items get to reach the bag
+def _rows(bot: Bot) -> list[dict[str, Any]] | None:
+    """Everything the bag holds: the rows of its items, and one for each piece of equipment, which
+    the game lists apart (worn ones too: putting one on is no change). None when the game answered
+    either with an error."""
+    rows = bot.bag_rows()
+    if getattr(bot, "bag_unread", False):
+        return None
+    pieces = bot.a.json("mem equipment")
+    if not jsonio.is_array(pieces):
+        return None
+    return rows + [{"name": p.get("name"), "count": 1} for p in pieces]
 
 
 def _bag(bot: Bot) -> dict[str, int] | None:
-    """The bag before a chest is opened (None when it can't be read: no loot line then)."""
+    """What the bag holds before a chest is opened, by name (None when it can't be read: the bag
+    can't tell then)."""
     try:
-        return transactions.read(bot)       # None too when the game answered with an error
+        rows = _rows(bot)
     except Exception:          # a reading that fails must never stop the opening
         return None
+    return None if rows is None else transactions.counts_of(rows)
 
 
-def _say_loot(bot: Bot, before: dict[str, int] | None) -> None:
-    """What the chest gave, into the log: the game puts it in the bag at once, the arnebia a
-    moment later (as a sale's). Kept to measure what a chest is worth against the time a hunt
-    costs (a night of 15 hunts on Margit Rainforest could only be judged on two old readings)."""
+def _gained(bot: Bot, before: dict[str, int] | None) -> list[tuple[str, int]] | None:
+    """What reached the bag since `before`, arnebia first: the game puts it there at once, the
+    arnebia a moment later (as a sale's), and LOOT_WAIT is given for each. [] when nothing did,
+    None when the bag can't be read. Logged, to measure what a chest is worth against the time a
+    hunt costs."""
     if before is None:
-        return
+        return None
     try:
         deal = transactions.InventoryTransaction(before)
-        rows = bot.bag_rows()
+        end = bot.clock.time() + LOOT_WAIT
+        while True:
+            rows = _rows(bot)          # None: an error reply, which is not an empty bag
+            if rows is not None:
+                after = transactions.counts_of(rows)
+                if any(n > before.get(name, 0) for name, n in after.items()):
+                    break
+            if bot.clock.time() >= end:
+                return None if rows is None else []
+            bot.sleep(transactions.SETTLE_POLL)
         names = transactions.spellings_of(rows)      # as the game spells them, from the first reading
-        after = deal.paid(bot, transactions.counts_of(rows), LOOT_WAIT)
-        if not after and getattr(bot, "bag_unread", False):
-            return                          # no bag to compare with: no loot line, never a wrong one
+        after = {**after, **deal.paid(bot, after, LOOT_WAIT)}       # (which reads the items alone)
         names.update(transactions.spellings_of(bot.bag_rows()))     # a later reading may know more
     except Exception:
-        return
+        return None
     got = [(names.get(n) or n, after[n] - before.get(n, 0)) for n in after if after[n] > before.get(n, 0)]
     got.sort(key=lambda g: (g[0].lower() != transactions.ARNEBIA, g[0].lower()))
-    if got:
-        bot.log(_("the chest gave: {loot}", loot=", ".join("+{:,} {}".format(d, n) for n, d in got)))
-    else:
-        bot.log(_("the chest gave nothing that reached the bag"))
+    return got
 
 
-def _open(bot: Bot, chest: dict[str, Any]) -> bool:
+def _open(bot: Bot, chest: dict[str, Any], mid: Any) -> bool:
     """Walk up to it, Enter, "Open the chest"; True once it has gone from sight after our choice.
+    The bag as it was before the first choice made here is kept with it (Chests.chose).
     A chest still there is tried again at once, TRIES times in all, as long as it is still the one
     to open (_still): a fight or a boss comes first, and it is taken up again right after. With
     the character's menu_keys_retry ticked (off by default), the tries after the first choose with
@@ -288,6 +395,7 @@ def _open(bot: Bot, chest: dict[str, Any]) -> bool:
     def there() -> bool:
         return bool(in_sight(bot.snap(), cid))
 
+    first: Choice | None = None
     while True:
         with _said_once(bot, heard):
             talked = bot.talk(NAME, at=(chest["x"], chest["y"]))
@@ -300,10 +408,14 @@ def _open(bot: Bot, chest: dict[str, Any]) -> bool:
                     c.pause(cid, bot.clock.time())
             return False
         keys = c.failed.get(cid, 0) > 0 and bot.p.get("menu_keys_retry", False)
+        choice = first or Choice(_bag(bot), _fed(bot), mid)
         with _said_once(bot, heard):
             chosen = bot.choose(OPEN, keys=True, still=there) if keys else bot.choose(OPEN, still=there)
-        if chosen is not None and _went(bot, cid):
-            return True
+        if chosen is not None:
+            first = c.chose[cid] = choice
+            choice.at, choice.gone = bot.clock.time(), False
+            if _went(bot, cid):
+                return True
         if not there():
             return False           # gone, and not by a choice of ours: someone else's
         failed = c.failed[cid] = c.failed.get(cid, 0) + 1
