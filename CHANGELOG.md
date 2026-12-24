@@ -10,6 +10,7 @@
 - Why a chest didn't open ("Chest didn't answer") is spoken once for that chest, not at every new try; the log keeps every line, and other warnings are spoken as before
 - A chest seen earlier that the bot couldn't get to is kept, instead of being reported as opened by someone else
 - A chest counts as opened only when something reached the bag (arnebia, items or equipment) since just before **Open the chest**. With nothing gained it isn't counted, and the bot says "the chest gave nothing: someone else opened it, or your level is too high for this area". On a slow game, a chest that leaves a few seconds after the choice is now counted when its loot arrived
+- A chest that goes after the bot's own choice and gives nothing isn't reported as opened by someone else by the chest search, nor counted when the search decides whether a map's chests go too fast to look for
 
 **Teleport skills: a skill that is on no key**
 

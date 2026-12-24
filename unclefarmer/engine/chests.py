@@ -30,11 +30,13 @@ slow game - is ours when the bag gained anything since just before our first cho
 what it gave. Nothing gained: not ours, someone else's or that level (the maps' monster levels
 aren't known, so the two can't be told apart) - said so, and not counted.
 
-The bag can't tell when it couldn't be read, or once something else may have filled it: a kill, a
-corpse worked on, another chest of ours, another map, or JUDGED_FOR gone by since our last choice.
-Then a chest gone right after our choice is counted as ours, any other as someone else's. A kill's
-drop that came in during the few seconds spent on the chest itself would pass for its loot: none
-is expected, as nothing is fought then.
+A bag that gained nothing settles it, whatever else happened. It can't tell when it couldn't be
+read, or when it gained something that may not be the chest's: after a kill, a corpse worked on or
+another chest of ours, or JUDGED_FOR after our last choice. Then a chest gone right after our choice
+is counted as ours, one found gone as we get back to it is someone else's, and of one that leaves
+later nothing is said. A choice not judged within JUDGED_FOR, or before we are on another map, is
+forgotten. A kill's drop that came in during the few seconds spent on the chest itself would pass
+for its loot: none is expected, as nothing is fought then.
 """
 
 from __future__ import annotations
@@ -86,6 +88,7 @@ class Chests:
 
     def __init__(self) -> None:
         self.opened = 0
+        self.gave_nothing = 0                # chests gone after our choice that put nothing in the bag
         self.skip: dict[int, float] = {}     # chest id -> left alone until (clock time)
         self.failed: dict[int, int] = {}     # chest id -> choices that left it there, since its last pause
         self.unanswered: dict[int, int] = {}  # chest id -> talks that failed with it there, since its last pause
@@ -104,6 +107,8 @@ class Chests:
         for e in snap.get("entities", ()):
             if is_chest(e):
                 self.seen[e["id"]] = (mid, e["x"], e["y"], now)
+                if e["id"] in self.chose:     # in sight: it hasn't left, whatever was announced
+                    self.chose[e["id"]].gone = False
         self._drop_gone(snap, mid, now)
 
     def _drop_gone(self, snap: dict[str, Any], mid: Any, now: float) -> None:
@@ -133,6 +138,16 @@ class Chests:
             return
         for k in [k for k, v in self.seen.items() if v[0] == mid]:
             self._left(k)
+
+    @property
+    def gone_after_choice(self) -> int:
+        """Chests judged gone after our choice on them: those counted and those that gave nothing
+        (the chest hunt takes neither for one the others opened)."""
+        return self.opened + self.gave_nothing
+
+    def undecided(self, mid: Any, now: float) -> bool:
+        """Whether a choice of ours on a chest of this map is still to be judged."""
+        return any(c.mid == mid and now - c.at <= JUDGED_FOR for c in self.chose.values())
 
     def pause(self, cid: int, now: float) -> None:
         """Leave a chest that wouldn't open alone for PAUSE seconds; it is tried afresh after."""
@@ -266,13 +281,18 @@ def _to_judge(bot: Bot, snap: dict[str, Any]) -> int | None:
 
 def _settle(bot: Bot, cid: int, found: str) -> None:
     """A chest has left sight (found: WENT, TAKEN or LATER): ours when the bag gained something
-    since our choice on it. When the bag can't tell (we never chose, or the cases the module's
-    text lists), one that WENT is counted, one TAKEN is someone else's and nothing is said of one
-    LATER."""
+    since our choice on it, not ours when it gained nothing. When the bag can't tell (we never
+    chose, or the cases the module's text lists), one that WENT is counted, one TAKEN is someone
+    else's and nothing is said of one LATER."""
     c = bot.chests
     choice = c.chose.pop(cid, None)
     c.forget(cid=cid)
-    got = _gained(bot, choice.before) if choice is not None and _can_tell(bot, choice) else None
+    got: list[tuple[str, int]] | None = None
+    if choice is not None:
+        sure = _can_tell(bot, choice)      # asked first: reading the bag takes a while
+        got = _gained(bot, choice.before)  # [] is certain, whatever else went on
+        if got and not sure:
+            got = None                     # something else may have put that there
     if got or (got is None and found == WENT):
         c.opened += 1
         if bot.tally is not None:
@@ -281,6 +301,7 @@ def _settle(bot: Bot, cid: int, found: str) -> None:
         if got:
             bot.log(_("the chest gave: {loot}", loot=", ".join("+{:,} {}".format(d, n) for n, d in got)))
     elif got is not None:
+        c.gave_nothing += 1
         bot.log(_("the chest gave nothing: someone else opened it, or your level is too high for this area"),
                 speak=True)
     elif found == TAKEN:

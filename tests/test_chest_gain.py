@@ -1,7 +1,9 @@
 """A chest is ours when the bag gained something from it: arnebia or any item since just before our
 first "Open the chest". One that leaves with nothing gained was someone else's, or we are too high
-in level for the area. When the bag can't tell (unread, or filled meanwhile by something else), a
-chest gone right after our choice still counts, and any other was someone else's."""
+in level for the area, whatever else went on meanwhile. When the bag can't tell (unread, or a gain
+that something else may have caused), a chest gone right after our choice still counts, and any
+other isn't counted. The chest hunt takes neither a counted nor an empty-handed one for a chest the
+others opened."""
 
 from __future__ import annotations
 
@@ -309,6 +311,61 @@ def test_one_announced_but_still_there_is_not_judged() -> None:
     assert go(b) and b.chests.opened == 1
 
 
+def far_off(b: Looter) -> dict[str, Any]:
+    """A look from too far to see the chest or its place."""
+    snap: dict[str, Any] = {"self": {"x": 400.0, "y": 400.0}, "map": {"id": 5281}, "entities": []}
+    b.chests.note(snap, b.clock.time())
+    return snap
+
+
+def test_one_seen_again_after_an_announcement_is_not_judged_once_out_of_view() -> None:
+    b = Looter(stays=99)
+    left(b)
+    b.chests.forget(5281)                                       # another chest of the map was opened
+    b.snap()                                                    # ours is still there
+    assert not b.chests.chose[-129].gone
+    snap = far_off(b)
+    assert not chests.stops_walk(as_bot(b), snap) and not chests.open_nearby(as_bot(b), snap)
+    assert b.chests.opened == 0 and b.chests.gave_nothing == 0 and b.logged(NOTHING) == 0
+    assert -129 in b.chests.seen and -129 in b.chests.chose
+
+
+@pytest.mark.parametrize("what", ["kill", "harvest", "long after"])
+@pytest.mark.parametrize("loot", [ARNEBIA, {}])
+def test_gone_at_once_an_unchanged_bag_settles_it_whatever_else_happened(what: str, loot: dict[str, int]) -> None:
+    b = Looter(loot=loot)
+    close = b.close_dialogs
+
+    def meanwhile() -> None:                                    # between the chest going and its judging
+        close()
+        if what == "kill":
+            b.kills += 1
+        elif what == "harvest":
+            b.harvests += 1
+        else:
+            b.clock.advance(chests.JUDGED_FOR + 1)              # (a pause during the wait)
+    b.close_dialogs = meanwhile  # type: ignore[method-assign]
+    assert go(b)
+    if loot:                  # counted as ever; what came in may not be the chest's, so it isn't listed
+        assert b.chests.opened == 1 and b.logged("the chest gave") == 0 and b.logged(NOTHING) == 0
+    else:
+        not_ours(b)
+
+
+@pytest.mark.parametrize("seen_leaving", [True, False])
+def test_gone_later_an_unchanged_bag_settles_it_even_after_a_kill(seen_leaving: bool) -> None:
+    b = Looter(stays=99)
+    left(b)
+    b.kills += 1
+    if seen_leaving:
+        leaves(b, {})
+    else:
+        b.take()                                                # found gone as we get back to it
+        b.chests.skip = {}
+    assert go(b)
+    not_ours(b)
+
+
 @pytest.mark.parametrize("what", ["kill", "harvest", "another chest", "another map", "long after"])
 def test_once_something_else_may_have_filled_the_bag_it_is_not_counted(what: str) -> None:
     b = Looter(stays=99)
@@ -445,8 +502,9 @@ def test_two_chests_of_which_one_gives_nothing() -> None:
 class HuntLooter(Hunter):
     """A chest hunt with a bag, which the chest our choice takes away fills with `loot`."""
 
-    def __init__(self, loot: dict[str, int]) -> None:
+    def __init__(self, loot: dict[str, int], opens: bool = True) -> None:
         super().__init__([])
+        self.opens = opens
         self.loot = loot
         self.rows: list[dict[str, Any]] = [{"name": "arnebia", "count": 1000}]
         self.chat = Link()
@@ -455,31 +513,115 @@ class HuntLooter(Hunter):
     def bag_rows(self) -> list[dict[str, Any]]:
         return [dict(r) for r in self.rows]
 
+    def snap(self) -> dict[str, Any]:
+        s = super().snap()
+        self.chests.note(s, self.clock.time())
+        return s
+
+    def fill(self) -> None:
+        self.rows += [{"name": name, "count": count} for name, count in self.loot.items() if name != "arnebia"]
+        self.rows[0]["count"] += self.loot.get("arnebia", 0)
+
     def choose(self, pattern: str, row: str | None = None, keys: bool = False,
                still: Any = None) -> dict[str, Any] | None:
         got = super().choose(pattern, row, keys, still)
-        self.rows += [{"name": name, "count": count} for name, count in self.loot.items() if name != "arnebia"]
-        self.rows[0]["count"] += self.loot.get("arnebia", 0)
+        if got is not None and not chests.in_sight({"entities": self.entities}):
+            self.fill()
         return got
 
     def logged(self, part: str) -> int:
         return sum(1 for line, _speak in self.lines if part in line)
 
 
-@pytest.mark.parametrize("loot", [ARNEBIA, {}])
-def test_the_chest_hunt_ends_either_way(loot: dict[str, int]) -> None:
-    b = HuntLooter(loot)
+def sweep(b: HuntLooter) -> bool:
+    return chesthunt.hunt(as_bot(b), b.snap(), 5281, None)
 
-    def hunt() -> bool:
-        return chesthunt.hunt(as_bot(b), b.snap(), 5281, None)
-    hunt()
+
+def hunting(b: HuntLooter) -> None:
+    """Our map's chest announced, and the sweep for it under way."""
     b.chat.say(APPEARS)
     b.clock.advance(chesthunt.LISTEN_EVERY)
-    assert hunt()                                               # sweeping
+    assert sweep(b)
+
+
+def comes_into_sight(b: HuntLooter) -> None:
     b.entities = [chest(x=b.at[0] + 10, y=b.at[1])]
-    assert chests.open_nearby(as_bot(b), b.snap())
-    assert b.chests.opened == int(bool(loot)) and b.logged(NOTHING) == int(not loot)
+
+
+def announced_opened(b: HuntLooter) -> None:
     b.chat.say(OPENED)
     b.clock.advance(chesthunt.LISTEN_EVERY)
-    assert not hunt()
-    assert b.logged("opened by someone else - back to farming") == int(not loot)
+    assert not sweep(b)
+
+
+def lives(b: HuntLooter) -> list[float]:
+    """How long each chest timed on the map stayed unopened."""
+    return chesthunt._state(as_bot(b))["lives"].get(5281, [])  # pyright: ignore[reportPrivateUsage]
+
+
+SOMEONE = "opened by someone else - back to farming"
+
+
+@pytest.mark.parametrize("loot", [ARNEBIA, {}])
+def test_a_chest_gone_after_our_choice_ends_the_hunt_and_is_not_timed(loot: dict[str, int]) -> None:
+    b = HuntLooter(loot)
+    sweep(b)
+    hunting(b)
+    comes_into_sight(b)
+    assert chests.open_nearby(as_bot(b), b.snap())
+    assert b.chests.opened == int(bool(loot)) and b.logged(NOTHING) == int(not loot)
+    announced_opened(b)
+    assert b.logged(SOMEONE) == 0 and lives(b) == []
+
+
+@pytest.mark.parametrize("loot", [ARNEBIA, {}])
+def test_the_hunt_ends_on_it_without_an_announcement(loot: dict[str, int]) -> None:
+    b = HuntLooter(loot)
+    sweep(b)
+    hunting(b)
+    comes_into_sight(b)
+    assert chests.open_nearby(as_bot(b), b.snap())
+    walks = len(b.walks)
+    b.clock.advance(5)
+    assert not sweep(b) and len(b.walks) == walks
+
+
+def test_chests_that_gave_nothing_do_not_make_the_map_look_too_quick() -> None:
+    b = HuntLooter({})
+    sweep(b)
+    for _i in range(chesthunt.QUICK_OF):
+        hunting(b)
+        comes_into_sight(b)
+        assert chests.open_nearby(as_bot(b), b.snap())
+        announced_opened(b)
+    assert b.logged(NOTHING) == chesthunt.QUICK_OF and b.logged(SOMEONE) == 0
+    assert b.logged("not looking for them here") == 0 and chesthunt.worth(as_bot(b), 5281)
+    hunting(b)                                                  # the next one is looked for
+
+
+@pytest.mark.parametrize("loot", [ARNEBIA, {}])
+def test_an_announcement_heard_before_our_chest_is_judged_times_nothing(loot: dict[str, int]) -> None:
+    b = HuntLooter(loot, opens=False)
+    sweep(b)
+    hunting(b)
+    comes_into_sight(b)
+    assert chests.open_nearby(as_bot(b), b.snap())              # it stays: left a moment
+    assert -129 in b.chests.chose
+    b.entities = []                                             # then it goes (a slow game, or another player)
+    b.fill()
+    announced_opened(b)
+    assert b.logged(SOMEONE) == 0 and lives(b) == []
+    assert chests.open_nearby(as_bot(b), b.snap())              # judged by the bag
+    assert b.chests.opened == int(bool(loot)) and b.logged(NOTHING) == int(not loot)
+
+
+def test_a_choice_too_old_to_judge_leaves_the_chest_timed() -> None:
+    b = HuntLooter({}, opens=False)
+    sweep(b)
+    hunting(b)
+    comes_into_sight(b)
+    assert chests.open_nearby(as_bot(b), b.snap())
+    b.entities = []
+    b.clock.advance(chests.JUDGED_FOR)
+    announced_opened(b)
+    assert b.logged(SOMEONE) == 1 and len(lives(b)) == 1
