@@ -14,7 +14,7 @@ import pytest
 from conftest import as_bot, Clock, JsonOnly
 from test_chest_hunt import APPEARS, OPENED, Hunter, Link
 from test_chest_retries import Racer
-from test_chests import chest, go
+from test_chests import Bot, chest, go
 
 from unclefarmer import stats
 from unclefarmer.engine import chesthunt, chests
@@ -298,6 +298,8 @@ def test_the_announcement_of_its_opening_leaves_it_to_be_judged() -> None:
     b.take()
     b.gain()
     b.chests.forget(5281)                                       # the game says it was opened
+    assert not go(b)                                            # its place is in view: what we see there first
+    b.clock.advance(chests.EMPTY_FOR)
     assert go(b)
     assert b.chests.opened == 1
 
@@ -323,11 +325,152 @@ def test_one_seen_again_after_an_announcement_is_not_judged_once_out_of_view() -
     left(b)
     b.chests.forget(5281)                                       # another chest of the map was opened
     b.snap()                                                    # ours is still there
-    assert not b.chests.chose[-129].gone
+    assert not b.chests.chose[-129].gone and not b.chests.chose[-129].heard
     snap = far_off(b)
     assert not chests.stops_walk(as_bot(b), snap) and not chests.open_nearby(as_bot(b), snap)
     assert b.chests.opened == 0 and b.chests.gave_nothing == 0 and b.logged(NOTHING) == 0
     assert -129 in b.chests.seen and -129 in b.chests.chose
+
+
+# ---------------------------------------------------------------- an opening announced: which chest isn't said
+def walks_away(b: Looter) -> None:
+    """The farm goes on far from the chest: neither it nor its place is in view (it stays in b.entities)."""
+    def snap() -> dict[str, Any]:
+        s: dict[str, Any] = {"self": {"x": 400.0, "y": 400.0}, "map": {"id": 5281}, "entities": []}
+        b.chests.note(s, b.clock.time())
+        return s
+    b.snap = snap
+
+
+def walks_back(b: Looter) -> None:
+    del b.snap  # pyright: ignore[reportAttributeAccessIssue]
+
+
+def kept(b: Looter) -> None:
+    """Nothing said, nothing counted: the chest is still one to go back to, its choice still to be judged."""
+    assert b.chests.opened == 0 and b.chests.gave_nothing == 0
+    assert b.logged(NOTHING) == 0 and b.logged(ELSE) == 0 and b.logged("opened a chest") == 0
+    assert -129 in b.chests.seen and -129 in b.chests.chose
+
+
+def test_an_opening_announced_while_ours_is_out_of_view_does_not_write_it_off() -> None:
+    b = Looter(stays=99)
+    left(b)
+    walks_away(b)
+    b.chests.forget(5281)                                       # another chest of the map: ours stands
+    assert chests.stops_walk(as_bot(b), b.snap())               # the bag is looked at
+    assert go(b)
+    kept(b)
+    before = b.clock.time()
+    assert not chests.stops_walk(as_bot(b), b.snap()) and not go(b)
+    assert b.clock.time() == before                             # asked once for that line, not at every look
+    b.clock.advance(chests.PAUSE + 0.1)
+    walks_back(b)
+    b.stays = 0
+    assert go(b)                                                # still there: opened now
+    assert b.chests.opened == 1 and b.logged("the chest gave:") == 1
+
+
+@pytest.mark.parametrize("loot", [ARNEBIA, SHARDS])
+def test_an_opening_announced_out_of_view_with_its_loot_in_the_bag_is_ours(loot: dict[str, int]) -> None:
+    b = Looter(stays=99)
+    left(b)
+    walks_away(b)
+    b.take()                                                    # a slow game: our choice acts at last
+    b.gain(loot)
+    b.chests.forget(5281)
+    assert go(b)
+    assert b.chests.opened == 1 and b.logged("the chest gave:") == 1 and b.logged(NOTHING) == 0
+    assert b.chests.chose == {} and b.chests.seen == {} and not go(b)
+
+
+@pytest.mark.parametrize("what", ["kill", "unreadable"])
+def test_an_opening_announced_out_of_view_that_the_bag_cannot_answer_for_is_kept(what: str) -> None:
+    b = Looter(stays=99)
+    left(b)
+    walks_away(b)
+    if what == "kill":
+        b.kills += 1
+        b.gain({"arnebia": 35})
+    else:
+        b.unreadable = True
+    b.chests.forget(5281)
+    assert go(b)
+    kept(b)
+
+
+def test_an_opening_announced_with_its_place_in_view_is_settled_by_what_we_see() -> None:
+    b = Looter(stays=99)
+    left(b)
+    b.take()
+    b.chests.forget(5281)
+    before = b.clock.time()
+    assert not go(b) and b.clock.time() == before               # the bag isn't waited on yet
+    b.clock.advance(chests.EMPTY_FOR)
+    assert go(b)
+    not_ours(b)
+
+
+def test_an_announced_chest_we_never_chose_on_is_still_forgotten() -> None:
+    b = Looter(stays=99)
+    b.answers = False
+    assert go(b)
+    b.chests.forget(5281)
+    assert b.chests.seen == {} and b.chests.skip == {} and b.chests.chose == {}
+
+
+# ---------------------------------------------------------------- an id is a chest of one map
+class Mapped(Looter):
+    mid = 5281
+
+    def snap(self) -> dict[str, Any]:
+        s = Bot.snap(self)
+        s["map"] = {"id": self.mid}
+        self.chests.note(s, self.clock.time())
+        return s
+
+
+def test_the_same_id_on_another_map_is_tried_and_spoken_of_afresh() -> None:
+    b = Mapped(stays=99)
+    b.answers = False
+    assert go(b)                                                # left a moment, and said
+    assert -129 in b.chests.skip
+    b.mid = 5300
+    assert go(b)                                                # no pause carried over
+    assert len(b.talks) == 2 and b.spoken("didn't answer") == 2
+
+
+def test_the_tries_on_one_map_do_not_count_for_the_same_id_on_another() -> None:
+    b = Mapped(stays=99, p={"menu_keys_retry": True})
+
+    def hit(bot: Looter) -> None:
+        bot.hitting = {-1}
+    b.on_choice = [hit]
+    assert go(b)                                                # one try, then attacked
+    b.hitting = set()
+    b.mid = 5300
+    assert go(b)
+    assert b.ways == [False] + [False, True, True]              # its own three, the first without the keys
+
+
+def test_a_look_in_the_middle_of_a_map_change_drops_nothing() -> None:
+    b = Mapped(stays=99)
+    left(b)
+    b.mid = 0                                                   # the game reports no map for a moment
+    b.snap()
+    assert -129 in b.chests.chose and -129 in b.chests.skip and b.chests.seen[-129][0] == 5281
+
+
+def test_a_choice_does_not_follow_the_id_to_another_map() -> None:
+    b = Mapped(stays=99)
+    left(b)
+    b.mid = 5300
+    b.snap()
+    assert b.chests.chose == {} and b.chests.skip == {} and b.chests.failed == {}
+    b.mid = 5281
+    b.take()
+    assert not go(b)                                            # nothing of ours left to judge
+    assert b.logged(NOTHING) == 0 and b.logged(ELSE) == 0 and b.chests.opened == 0
 
 
 @pytest.mark.parametrize("what", ["kill", "harvest", "long after"])
@@ -611,8 +754,82 @@ def test_an_announcement_heard_before_our_chest_is_judged_times_nothing(loot: di
     b.fill()
     announced_opened(b)
     assert b.logged(SOMEONE) == 0 and lives(b) == []
-    assert chests.open_nearby(as_bot(b), b.snap())              # judged by the bag
+    b.clock.advance(chests.EMPTY_FOR)
+    assert chests.open_nearby(as_bot(b), b.snap())              # its place empty: judged by the bag
     assert b.chests.opened == int(bool(loot)) and b.logged(NOTHING) == int(not loot)
+
+
+# ---------------------------------------------------------------- opened before its line was read
+def read(b: HuntLooter, line: str, said: float) -> None:
+    """A line the game said at `said`, read at the next look at the chat."""
+    b.chat.say(line, age=b.clock.time() + chesthunt.LISTEN_EVERY - said)
+
+
+def opened_in_sight(b: HuntLooter) -> float:
+    """A chest that turns up in sight is opened before the chat is read again. Returns when it turned up."""
+    sweep(b)                                                    # the first read only marks where the chat is
+    appeared = b.clock.time()
+    comes_into_sight(b)
+    b.clock.advance(3)
+    assert chests.open_nearby(as_bot(b), b.snap())
+    return appeared
+
+
+@pytest.mark.parametrize("later", [False, True])                # the opening's line read with it, or afterwards
+@pytest.mark.parametrize("loot", [ARNEBIA, {}])
+def test_a_chest_opened_before_its_line_was_read_is_neither_timed_nor_looked_for(loot: dict[str, int],
+                                                                                 later: bool) -> None:
+    b = HuntLooter(loot)
+    appeared = opened_in_sight(b)
+    opened = b.clock.time()
+    read(b, APPEARS, appeared)
+    if not later:
+        read(b, OPENED, opened)
+    b.clock.advance(chesthunt.LISTEN_EVERY)
+    assert not sweep(b) and b.walks == [] and b.logged("looking for it") == 0
+    if later:
+        announced_opened(b)
+    assert b.logged(SOMEONE) == 0 and lives(b) == []
+
+
+def test_one_we_opened_whose_opening_was_never_read_is_not_timed_at_the_next() -> None:
+    b = HuntLooter(ARNEBIA)
+    sweep(b)
+    hunting(b)
+    comes_into_sight(b)
+    assert chests.open_nearby(as_bot(b), b.snap())
+    b.clock.advance(1200)
+    hunting(b)                                                  # the next one, looked for
+    assert lives(b) == []
+
+
+def test_a_chest_we_opened_before_an_announcement_hides_nothing_of_it() -> None:
+    b = HuntLooter(ARNEBIA)
+    opened_in_sight(b)
+    b.clock.advance(60)
+    hunting(b)                                                  # another one turns up: looked for
+    b.clock.advance(20)
+    announced_opened(b)
+    assert b.logged(SOMEONE) == 1 and len(lives(b)) == 1
+    assert not b.chests.ours_since(5000, 0.0)                   # nothing of ours on another map
+
+
+def test_an_older_chest_judged_late_does_not_pass_for_the_one_announced() -> None:
+    b = HuntLooter(ARNEBIA, opens=False)
+    sweep(b)
+    comes_into_sight(b)
+    assert chests.open_nearby(as_bot(b), b.snap())              # chosen: it stays
+    b.clock.advance(1)
+    appeared = b.clock.time()                                   # another chest of the map turns up
+    b.entities = []                                             # then the first one goes, with its loot
+    b.fill()
+    b.snap()
+    b.clock.advance(chests.EMPTY_FOR)
+    assert chests.open_nearby(as_bot(b), b.snap())
+    assert b.chests.opened == 1
+    read(b, APPEARS, appeared)
+    b.clock.advance(chesthunt.LISTEN_EVERY)
+    assert sweep(b)                                             # the new one is looked for
 
 
 def test_a_choice_too_old_to_judge_leaves_the_chest_timed() -> None:

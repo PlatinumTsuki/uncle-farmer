@@ -13,8 +13,9 @@ What the game does (chestwatch.py, Margit Rainforest, 2026-11-14 and 2026-11-20)
 Live on Underwater World (2026-11-20, a crowded map), a chest came every 3 to 5 minutes and was
 opened 3 seconds to 3 minutes after its announcement: a hunt never got there first. Both lines are
 heard whether we hunt or not, so the bot times every chest of the map it is on (not those it opens
-itself: that says nothing of how fast the others are; nor one that left after its own choice with
-nothing for it, or has yet to be judged: the game doesn't say who opened it): when the last
+itself, even before it has read their announcement: that says nothing of how fast the others are;
+nor one that left after its own choice with nothing for it, or has yet to be judged: the game
+doesn't say who opened it): when the last
 QUICK_OF were opened under MIN_LIFE seconds after their announcement on average, it doesn't hunt
 there (said once), and takes it up again once chests stay unopened longer (a quiet hour).
 
@@ -125,17 +126,22 @@ def listen(bot: Bot, mid: int) -> Hunt | None:
         m = APPEARED.search(text)
         if m and m.group(1).strip().lower() == here:
             before = st["appeared"].get(mid)
-            if before is not None:
+            if before is not None and not bot.chests.ours_since(mid, before[0]):
                 _timed(bot, mid, said - before[0])   # never opened: at least that long
             st["appeared"][mid] = (said, bot.chests.gone_after_choice)
-            hunt = st["hunt"] = Hunt(mid, now, bot.chests.gone_after_choice) if worth(bot, mid) else None
+            # one in sight can be opened before its line is read: nothing left to look for then
+            wanted = worth(bot, mid) and not bot.chests.ours_since(mid, said)
+            hunt = st["hunt"] = Hunt(mid, now, bot.chests.gone_after_choice) if wanted else None
             continue
         m = OPENED.search(text)
         if m and m.group(1).strip().lower() == here:
             began = st["appeared"].pop(mid, None)
             unjudged = bot.chests.undecided(mid, now)     # it may be the one we have yet to judge
-            if began is not None and not unjudged and bot.chests.gone_after_choice == began[1]:
-                _timed(bot, mid, said - began[0])    # one we chose on says nothing of the others
+            # one we chose on says nothing of the others: counted since its announcement was read
+            # (began[1]), or chosen since it was said (opened before it was read)
+            if began is not None and not unjudged and bot.chests.gone_after_choice == began[1] \
+                    and not bot.chests.ours_since(mid, began[0]):
+                _timed(bot, mid, said - began[0])
             if hunt is not None and not unjudged and bot.chests.gone_after_choice == hunt.ours \
                     and hunt.points is not None:
                 bot.log(_("the chest was opened by someone else - back to farming"))

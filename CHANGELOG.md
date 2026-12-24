@@ -9,8 +9,11 @@
 - A chest that is gone by the time the bot would choose in its menu is not chosen, nor counted as opened
 - Why a chest didn't open ("Chest didn't answer") is spoken once for that chest, not at every new try; the log keeps every line, and other warnings are spoken as before
 - A chest seen earlier that the bot couldn't get to is kept, instead of being reported as opened by someone else
-- A chest counts as opened only when something reached the bag (arnebia, items or equipment) since just before **Open the chest**. With nothing gained it isn't counted, and the bot says "the chest gave nothing: someone else opened it, or your level is too high for this area". On a slow game, a chest that leaves a few seconds after the choice is now counted when its loot arrived
+- A chest counts as opened only when something reached the bag (arnebia, items or equipment) since just before **Open the chest**. With nothing gained it isn't counted, and the bot says "the chest gave nothing: someone else opened it, or your level is too high for this area". When the bag can't tell (it couldn't be read, or what came in may be from something else), a chest gone right after the choice still counts. On a slow game, a chest that leaves a few seconds after the choice is now counted when its loot arrived
+- The game's line that a chest was opened doesn't say which one, so it no longer writes off a chest the bot chose **Open the chest** on in the last 20 seconds and can't see: with nothing new in the bag, that chest is still gone back to
 - A chest that goes after the bot's own choice and gives nothing isn't reported as opened by someone else by the chest search, nor counted when the search decides whether a map's chests go too fast to look for
+- A chest opened as soon as it came into sight, before the bot had read the game's line about it, is no longer timed by the chest search as one the others opened, and no search starts for it
+- A chest no longer takes over the pause, the tries or the line already spoken of a chest on another map
 
 **Teleport skills: a skill that is on no key**
 

@@ -37,6 +37,12 @@ is counted as ours, one found gone as we get back to it is someone else's, and o
 later nothing is said. A choice not judged within JUDGED_FOR, or before we are on another map, is
 forgotten. A kill's drop that came in during the few seconds spent on the chest itself would pass
 for its loot: none is expected, as nothing is fought then.
+
+The game's line that a chest was opened names the map, not the chest, and a map can hold two. So it
+doesn't write off a chest whose choice is still to be judged: with the chest's place in view, what we
+see there says; out of view, it is ours when the bag gained from it, and otherwise nothing is said
+and it is still one to go back to. A chest's id is its place in one map's list: nothing held against
+it on one map counts on another.
 """
 
 from __future__ import annotations
@@ -70,7 +76,8 @@ JUDGED_FOR = PAUSE            # seconds after our last choice the bag still says
 
 WENT = "went"                 # how a chest was found gone: right after our choice,
 TAKEN = "taken"               # as we got to it or talked to it,
-LATER = "later"               # or seen to leave some time after we left it
+LATER = "later"               # or seen to leave some time after we left it,
+HEARD = "heard"               # or a line says one was opened here while ours is out of view
 
 
 @dataclass
@@ -81,6 +88,7 @@ class Choice:
     mid: Any                          # the map
     at: float = 0.0                   # when we chose last
     gone: bool = False                # seen to leave: judged at the next look (_to_judge)
+    heard: bool = False               # one of its map announced as opened: this one, maybe
 
 
 class Chests:
@@ -96,6 +104,7 @@ class Chests:
         self.chose: dict[int, Choice] = {}   # chest id -> our choice on it, until it is judged
         self.seen: dict[int, tuple[Any, float, float, float]] = {}   # chest id -> (map, x, y, when)
         self.empty: dict[int, float] = {}    # chest id -> since when its place is seen without it
+        self.ours_at: dict[Any, float] = {}  # map -> our last choice on a chest of it that went after one
 
     def note(self, snap: dict[str, Any], now: float) -> None:
         """Every look at the game (snap): the chests in sight, kept with where and when. A chest
@@ -105,11 +114,21 @@ class Chests:
         where: dict[str, Any] = snap.get("map") or {}
         mid = where.get("id")
         for e in snap.get("entities", ()):
-            if is_chest(e):
-                self.seen[e["id"]] = (mid, e["x"], e["y"], now)
-                if e["id"] in self.chose:     # in sight: it hasn't left, whatever was announced
-                    self.chose[e["id"]].gone = False
+            if is_chest(e) and mid != 0:      # 0: a map change under way, no map to keep it for
+                self._note_one(e, mid, now)
         self._drop_gone(snap, mid, now)
+
+    def _note_one(self, e: dict[str, Any], mid: Any, now: float) -> None:
+        """A chest in sight. Under the id of one of another map it is another chest."""
+        cid: int = e["id"]
+        if cid in self.seen and self.seen[cid][0] != mid:
+            self._drop(cid)
+        self.seen[cid] = (mid, e["x"], e["y"], now)
+        choice = self.chose.get(cid)
+        if choice is not None and choice.mid != mid:
+            del self.chose[cid]               # another map's: forgotten, as _to_judge does
+        elif choice is not None:              # in sight: it hasn't left, whatever was announced
+            choice.gone = choice.heard = False
 
     def _drop_gone(self, snap: dict[str, Any], mid: Any, now: float) -> None:
         """Forget the chests of this map whose place has been in view and empty for EMPTY_FOR."""
@@ -132,12 +151,30 @@ class Chests:
                 for k, (m, x, y, _t) in self.seen.items() if m == mid and k not in sight]
 
     def forget(self, mid: Any = None, cid: int | None = None) -> None:
-        """A chest opened (by us or, as the game announces, by someone): no going back for it."""
+        """A chest opened, by us (cid) or, as the game announces, by someone on a map (mid): no
+        going back for it. That line doesn't say which chest, so one whose choice is still to be
+        judged is kept, for what we see of it or the bag to say (_to_judge)."""
         if cid is not None:
             self._drop(cid)
             return
         for k in [k for k, v in self.seen.items() if v[0] == mid]:
-            self._left(k)
+            if k in self.chose:
+                self.chose[k].heard = True
+            else:
+                self._drop(k)
+
+    def ours_since(self, mid: Any, when: float) -> bool:
+        """Whether we chose, at `when` or later, on a chest of this map that then went: the one
+        announced at `when` may be that one, opened before its line was read (chesthunt.py)."""
+        return self.ours_at.get(mid, -math.inf) >= when
+
+    def place_in_view(self, cid: int, snap: dict[str, Any]) -> bool:
+        """Whether this chest's place is close enough to see whether it is there (SPOT_SEEN)."""
+        me: dict[str, Any] | None = snap.get("self")
+        if not me or cid not in self.seen:
+            return False
+        _mid, x, y, _when = self.seen[cid]
+        return math.hypot(x - me["x"], y - me["y"]) <= SPOT_SEEN
 
     @property
     def gone_after_choice(self) -> int:
@@ -166,6 +203,7 @@ class Chests:
         another one). Our choice on it stays until it is judged or too old (_to_judge)."""
         self.seen.pop(cid, None)
         self.empty.pop(cid, None)
+        self.skip.pop(cid, None)
         self.failed.pop(cid, None)
         self.unanswered.pop(cid, None)
         self.said.pop(cid, None)
@@ -224,7 +262,7 @@ def open_nearby(bot: Bot, snap: dict[str, Any]) -> bool:
     earlier: the farm loop looks again before anything else."""
     left = _to_judge(bot, snap)
     if left is not None:
-        _settle(bot, left, LATER)
+        _settle(bot, left, LATER if bot.chests.chose[left].gone else HEARD)
         return True
     chest = pick(bot, snap)
     if chest is None:
@@ -264,9 +302,10 @@ def _can_tell(bot: Bot, choice: Choice) -> bool:
 
 
 def _to_judge(bot: Bot, snap: dict[str, Any]) -> int | None:
-    """A chest we chose on and left, seen to leave since (Chests.note, the game's announcement):
-    to be judged now, before anything else fills the bag - not in the middle of an attack. A choice
-    grown too old to be judged, or made on another map, is forgotten."""
+    """A chest we chose on and left, seen to leave since (Chests.note), or out of view when a line
+    says one was opened (Chests.forget): to be judged now, before anything else fills the bag - not
+    in the middle of an attack. A choice grown too old to be judged, or made on another map, is
+    forgotten."""
     c: Chests | None = getattr(bot, "chests", None)
     if not c or not c.chose:
         return None
@@ -274,25 +313,33 @@ def _to_judge(bot: Bot, snap: dict[str, Any]) -> int | None:
     for cid, choice in list(c.chose.items()):
         if now - choice.at > JUDGED_FOR or choice.mid != _map_of(snap):
             del c.chose[cid]
-        elif choice.gone and not in_sight(snap, cid) and not bot.attackers():
+        elif (choice.gone or choice.heard and not c.place_in_view(cid, snap)) \
+                and not in_sight(snap, cid) and not bot.attackers():
             return cid
     return None
 
 
 def _settle(bot: Bot, cid: int, found: str) -> None:
-    """A chest has left sight (found: WENT, TAKEN or LATER): ours when the bag gained something
-    since our choice on it, not ours when it gained nothing. When the bag can't tell (we never
+    """A chest has left sight (found: WENT, TAKEN or LATER), or may have (HEARD): ours when the bag
+    gained something since our choice on it, not ours when it gained nothing - but the line HEARD
+    may be of another chest, so then only a gain settles it. When the bag can't tell (we never
     chose, or the cases the module's text lists), one that WENT is counted, one TAKEN is someone
     else's and nothing is said of one LATER."""
     c = bot.chests
-    choice = c.chose.pop(cid, None)
-    c.forget(cid=cid)
+    choice = c.chose.get(cid)
     got: list[tuple[str, int]] | None = None
     if choice is not None:
         sure = _can_tell(bot, choice)      # asked first: reading the bag takes a while
         got = _gained(bot, choice.before)  # [] is certain, whatever else went on
         if got and not sure:
             got = None                     # something else may have put that there
+        if found == HEARD and not got:
+            choice.heard = False           # asked once for that line; the chest is kept
+            return
+        c.chose.pop(cid, None)
+        if got is not None or found == WENT:       # counted, or gone with nothing for us
+            c.ours_at[choice.mid] = max(choice.at, c.ours_at.get(choice.mid, choice.at))
+    c.forget(cid=cid)
     if got or (got is None and found == WENT):
         c.opened += 1
         if bot.tally is not None:
