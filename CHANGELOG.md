@@ -119,6 +119,19 @@
 - Some boxes still have no letter. The experience cards (their names come from the game), "Copy from another character...", "Fight monsters another player is already killing", "Stop if broken gear can't be repaired" and Save in Gathering have no letter free on every page they are on. **Return Leadership to Original Leader Between Encounters** could only take b on the Team tab, which goes to **Subscribe to Team Hunting** (a letter reaches one box). Save in Daily chores and Dungeons could only take v, the letter of the Save that Autopilot, Hunting bounties, the XP loser and Transfer already share, and that text is translated "Enregistrer" in French with the letter i, which those two French pages already use. The Close buttons of Chat and Script are left without a letter on purpose, like the standard Close buttons
 - The Alt-letter test lists the boxes and buttons that could have a letter, in each language (run it with `-n0 -s`); it never fails for it, and says when only the translation could take a letter and there is nothing to do
 
+**Treasure chests: chosen again at once, and no five minutes of giving up**
+
+- Players race for a chest, and the bot chose **Open the chest** once: a chest still there two seconds later was left alone for five minutes. It now chooses again at once, three times in all (with **When menus do nothing** ticked, the second and third with the arrow keys and Enter). A fight or a boss comes first, and it goes back to the chest right after
+- A chest that still won't open, or that the bot can't talk to, is left for 20 seconds, then tried again for as long as it is there. While something is attacking, a chest the bot couldn't talk to is taken up again right after the fight, and left for the 20 seconds only the third time
+- A chest that is gone by the time the bot would choose in its menu is not chosen, nor counted as opened
+- Why a chest didn't open ("Chest didn't answer") is spoken once for that chest, not at every new try; the log keeps every line, and other warnings are spoken as before
+- A chest seen earlier that the bot couldn't get to is kept, instead of being reported as opened by someone else
+- A chest counts as opened only when something reached the bag (arnebia, items or equipment) since just before **Open the chest**. With nothing gained it isn't counted, and the bot says "the chest gave nothing: someone else opened it, or your level is too high for this area". When the bag can't tell (it couldn't be read, or what came in may be from something else), a chest gone right after the choice still counts. On a slow game, a chest that leaves a few seconds after the choice is now counted when its loot arrived
+- The game's line that a chest was opened doesn't say which one, so it no longer writes off a chest the bot chose **Open the chest** on in the last 20 seconds and can't see: with nothing new in the bag, that chest is still gone back to
+- A chest that goes after the bot's own choice and gives nothing isn't reported as opened by someone else by the chest search, nor counted when the search decides whether a map's chests go too fast to look for
+- A chest opened as soon as it came into sight, before the bot had read the game's line about it, is no longer timed by the chest search as one the others opened, and no search starts for it
+- A chest no longer takes over the pause, the tries or the line already spoken of a chest on another map
+
 **Teleport skills: a skill that is on no key**
 
 - A teleport skill opened from the bag's skills panel first closes any window or text box, checks that the cursor is on the skill's row just before pressing the key, and says aloud when no menu opened and when the skill is left out of the trip

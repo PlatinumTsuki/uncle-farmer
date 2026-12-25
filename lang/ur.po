@@ -11351,8 +11351,10 @@ msgstr "character settings file mein character ka naam nahin hai"
 msgid "the character-settings file has no settings"
 msgstr "character settings file mein koi settings nahin hain"
 
-msgid "the chest gave nothing that reached the bag"
-msgstr "chest se bag mein kuch nahi aaya"
+msgid ""
+"the chest gave nothing: someone else opened it, or your level is too high for this area"
+msgstr ""
+"chest se kuch nahin mila: kisi aur ne khol liya, ya aap ka level is ilaqe ke liye bohat zyada hai"
 
 msgid "the chest gave: {loot}"
 msgstr "chest se mila: {loot}"
@@ -14623,6 +14625,9 @@ msgstr "{w} bar {h} tiles, {n} exits."
 
 #~ msgid "the bag already has the potions asked for"
 #~ msgstr "baste mein maange gaye potions pehle se hain"
+
+#~ msgid "the chest gave nothing that reached the bag"
+#~ msgstr "chest se bag mein kuch nahi aaya"
 
 #~ msgid "the game didn't start {skill} in the gang's area"
 #~ msgstr "game ne gang ke ilaqe mein {skill} shuru nahi ki"

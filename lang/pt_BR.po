@@ -11264,8 +11264,10 @@ msgstr ""
 msgid "the character-settings file has no settings"
 msgstr ""
 
-msgid "the chest gave nothing that reached the bag"
-msgstr "o baú não deu nada que chegasse à bolsa"
+msgid ""
+"the chest gave nothing: someone else opened it, or your level is too high for this area"
+msgstr ""
+"o baú não deu nada: outra pessoa o abriu, ou seu nível é alto demais para esta área"
 
 msgid "the chest gave: {loot}"
 msgstr "o baú deu: {loot}"
@@ -14435,6 +14437,9 @@ msgstr "{w} por {h} casas, {n} saídas."
 
 #~ msgid "the Forger didn't list {item} (is it equipped or in the bag?)"
 #~ msgstr "o Ferreiro não listou {item} (está equipado ou na bolsa?)"
+
+#~ msgid "the chest gave nothing that reached the bag"
+#~ msgstr "o baú não deu nada que chegasse à bolsa"
 
 #~ msgid "the game didn't start {skill} in the gang's area"
 #~ msgstr "o jogo não iniciou {skill} na área da guilda"

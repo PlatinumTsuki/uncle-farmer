@@ -100,10 +100,11 @@ class StubbornChest(ChestBot):
         self.ways: list[bool] = []
         self.a = JsonOnly(lambda line: {"now": 7, "said": [{"text": "You are too far away"}]})
 
-    def choose(self, pattern: str, row: str | None = None, keys: bool = False) -> dict[str, Any] | None:
+    def choose(self, pattern: str, row: str | None = None, keys: bool = False,
+               still: Any = None) -> dict[str, Any] | None:
         self.ways.append(keys)
         self.opens = keys and self.opens_by_keys
-        return super().choose(pattern, row, keys)
+        return super().choose(pattern, row, keys, still)
 
 
 def test_a_chest_the_direct_choice_left_is_opened_with_the_keys() -> None:
@@ -117,17 +118,17 @@ def test_a_chest_the_direct_choice_left_is_opened_with_the_keys() -> None:
 def test_a_chest_that_stays_either_way_is_left_and_what_the_game_said_is_logged() -> None:
     b = StubbornChest([chest(x=110, y=104)], opens_by_keys=False)
     assert go(b)
-    assert b.ways == [False, True]                           # no third try
+    assert b.ways == [False, True, True]                     # no fourth try
     assert b.chests.opened == 0 and -129 in b.chests.skip
     lines = [line for line, _speak in b.lines]
     assert any(line.endswith("still there") for line in lines)
     assert any("the game said: You are too far away" in line for line in lines)
 
 
-def test_without_the_setting_a_chest_that_stays_takes_one_try() -> None:
+def test_without_the_setting_a_chest_that_stays_is_never_chosen_with_the_keys() -> None:
     b = StubbornChest([chest(x=110, y=104)], retry=False)
     assert go(b)
-    assert b.ways == [False] and len(b.talks) == 1
+    assert b.ways == [False, False, False] and len(b.talks) == 3
     assert b.chests.opened == 0 and -129 in b.chests.skip
     lines = [line for line, _speak in b.lines]
     assert not any("once more with the keys" in line for line in lines)
@@ -143,7 +144,8 @@ def test_a_chest_opened_at_once_takes_one_try() -> None:
     b = StubbornChest([chest(x=110, y=104)])
     b.opens_by_keys = True
 
-    def at_once(pattern: str, row: str | None = None, keys: bool = False) -> dict[str, Any] | None:
+    def at_once(pattern: str, row: str | None = None, keys: bool = False,
+                still: Any = None) -> dict[str, Any] | None:
         b.ways.append(keys)
         b.entities = [e for e in b.entities if not chests.is_chest(e)]
         return {"options": ["Open the chest"]}

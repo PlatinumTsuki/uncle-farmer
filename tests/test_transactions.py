@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from conftest import Clock, as_bot
+from conftest import Clock, JsonOnly, as_bot
 
 from unclefarmer.engine import chests, transactions
 from unclefarmer.engine.transactions import InventoryTransaction
@@ -24,6 +24,7 @@ class Bag:
         self.bag_unread = False
         self.lines: list[str] = []
         self.reads = 0
+        self.a = JsonOnly(lambda line: [])      # mem equipment: none (a chest's loot reads it too)
 
     def bag_rows(self) -> list[dict[str, Any]]:
         self.reads += 1
@@ -97,26 +98,32 @@ def test_rebase_takes_the_bag_again_but_keeps_the_old_one_when_it_cannot() -> No
 def test_a_chests_money_is_waited_for_through_error_replies() -> None:
     """An error reply while the chest's arnebia comes in is not read as "no change" nor as a bag."""
     b = Bag([{"Arnebia": 100}, {"Arnebia": 100}, None, {"Arnebia": 150}], then={"Arnebia": 150})
-    chests._say_loot(as_bot(b), {"arnebia": 100})      # type: ignore[arg-type]
-    assert b.lines == ["the chest gave: +50 Arnebia"]
+    assert chests._gained(as_bot(b), {"arnebia": 100}) == [("Arnebia", 50)]  # pyright: ignore[reportPrivateUsage]
 
 
-def test_a_chest_with_an_unreadable_bag_gives_no_loot_line() -> None:
+def test_a_chest_with_an_unreadable_bag_cannot_tell() -> None:
     """The bag before the chest could not be read: an empty base would make the whole bag its gift."""
     b = Bag([None], then={"Opal": 10})
     assert chests._bag(as_bot(b)) is None          # type: ignore[arg-type]
-    chests._say_loot(as_bot(b), None)              # type: ignore[arg-type]
-    assert b.lines == []
+    assert chests._gained(as_bot(b), None) is None  # pyright: ignore[reportPrivateUsage]
 
 
-def test_a_chest_with_an_unreadable_bag_after_it_gives_no_loot_line() -> None:
+def test_a_chest_with_an_unreadable_bag_after_it_cannot_tell() -> None:
     b = Bag([], then=None)
-    chests._say_loot(as_bot(b), {"opal": 10})      # type: ignore[arg-type]
-    assert b.lines == []
+    assert chests._gained(as_bot(b), {"opal": 10}) is None  # pyright: ignore[reportPrivateUsage]
+
+
+def test_a_chest_that_gave_nothing_is_told_from_a_bag_that_cannot_be_read() -> None:
+    b = Bag([], then={"Opal": 10})
+    start = b.clock.time()
+    assert chests._gained(as_bot(b), {"opal": 10}) == []  # pyright: ignore[reportPrivateUsage]
+    assert b.clock.time() - start >= chests.LOOT_WAIT          # the loot was given its time
+    b = Bag([{"Opal": 10}], then=None)                         # good, then errors to the end
+    assert chests._gained(as_bot(b), {"opal": 10}) is None  # pyright: ignore[reportPrivateUsage]
 
 
 def test_a_chest_measures_on_the_reading_that_checked_the_bag() -> None:
     """The bag was read once and was good: a later error reply must not turn it into "nothing"."""
     b = Bag([{"Opal": 15}], then=None)
-    chests._say_loot(as_bot(b), {"opal": 10})      # type: ignore[arg-type]
-    assert b.lines == ["the chest gave: +5 Opal"]      # the first reading's spelling, the second one failed
+    # the first reading's spelling, the second one failed
+    assert chests._gained(as_bot(b), {"opal": 10}) == [("Opal", 5)]  # pyright: ignore[reportPrivateUsage]

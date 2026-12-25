@@ -11157,8 +11157,10 @@ msgstr ""
 msgid "the character-settings file has no settings"
 msgstr ""
 
-msgid "the chest gave nothing that reached the bag"
+msgid ""
+"the chest gave nothing: someone else opened it, or your level is too high for this area"
 msgstr ""
+"el cofre no dio nada: lo abrió otro, o tu nivel es demasiado alto para esta zona"
 
 msgid "the chest gave: {loot}"
 msgstr ""

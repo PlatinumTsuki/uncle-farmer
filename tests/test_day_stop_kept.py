@@ -161,7 +161,7 @@ def test_a_reading_that_never_stops_a_run_does_not_eat_the_daily_stop(clock: Clo
     b.sleep = ReadingMixin.sleep.__get__(b)              # the real wait, which checks the stops
     b.daily_stop_at = clock.now + 0.5                    # due while the chest's loot is waited for
     b.bag_rows = lambda: [{"name": "Wolf Fur", "count": 1}, {"name": "Arnebia", "count": 5}]
-    chests._say_loot(as_bot(b), {"wolf fur": 1})  # pyright: ignore[reportPrivateUsage]
+    chests._gained(as_bot(b), {"wolf fur": 1})  # pyright: ignore[reportPrivateUsage]
     assert clock.now > b.daily_stop_at
     with pytest.raises(Stopped, match=OVER):             # before farming goes on
         getattr(b, "day_gate", b.check)()
