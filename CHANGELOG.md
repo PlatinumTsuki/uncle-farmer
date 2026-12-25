@@ -41,6 +41,7 @@
 - With nothing protecting you (beast gone, talent turned off) it uses the hearthstone first (with the stones box ticked), else walks out; a death there comes back in the city. That goes for a beast lost on the way out, on a crossing or on a farm's trip too; walking on foot, it gets on a beast as soon as one will go on. A crossing or a **Walk to** with too little fusion power waits at the door, and a **Walk to** that ends there puts a beast on at the door (any kind), waiting up to 30 seconds for one that will go on; with none it goes in on foot and says so, then gets on one as soon as one will, without the hearthstone. A beast that expires must last the walk in and back with 3 minutes to spare, and it walks out in time to reach a door with 2 minutes left. A protection never fails: a big hit no monster cast, with the beast or the talent there, changes nothing.
 - Without the talent, following and `come` never go to a player in Polson Wetland: they wait at a door they reach without going in (from Marion Sea, the sailing port's; landed there on a beast by a teleport or a summons, they walk out to a door; the hearthstone is for when nothing protects you). A way that only crosses it (to the water cave, or between the sailing port and Fertile Wilds) is crossed on a beast, as any trip is. Stop, Pause and a player's messages say how many minutes the beast still lasts.
 - Without the talent, getting unstuck never walks nor pushes into it, and an end place there isn't walked to (the run ends where it is if that is in a safe zone, else on a map without monsters). A keyboard profile applied there never moves the character. If the talents can't be read, a refused farm says so instead of asking for a beast.
+- Without the talent, no teleport skill is cast from its ground: the walk goes out first and casts it from the next map, and **Show the route** shows that way.
 
 **Danger zones: farming inside them, only when protected (off by default)**
 
@@ -71,7 +72,7 @@
 
 - Scripts, `market buy`: leaving out `max=` is still refused, but `max=0` written out now means no price limit. It buys exact item names only, unless the new word `partial` is added to accept lots whose name just holds the words.
 - Scripts, `hold` now accepts up to 24 hours (86400 seconds), like `wait_until`; holding a key combination is still refused.
-- A settings file that holds only some of the choices can now be imported. The question before the import says that every choice the file leaves out goes back to its default value. A file with no character setting at all, the application's `settings.json` and a plan are still refused.
+- A settings file that holds only some of the choices can now be imported. The question before the import says that every choice the file leaves out goes back to its default value, and what the file does name is taken as written. A file with no choice in it (nothing of a character, or only what one character learned, such as its hearthstone place), the application's `settings.json` and a plan are still refused.
 - Arabic and Persian digits are accepted wherever you type a number: `wait`/`go` minutes in private messages, script limits (`keep_drop`, `keep_level`, `max=`), plan cell lists, team ids, map numbers, phrase slots, schedule times and sound IDs. Superscripts such as `²` and numbers that mix two scripts are still refused.
 - Settings: Remove of the agent works while a bot is running; Install also works, and only does not close the open games while a bot is running (it tells you to close and restart Mist World yourself).
 - Updating while a bot, a character chain, a transfer or a run waiting to carry on is going no longer just refuses: Uncle Farmer asks (No is the default) whether to stop everything and update, stops it as Stop every bot does, waits up to a minute for it to end, then goes on with the update.
@@ -802,12 +803,12 @@
 - Start (F5, and the Run menu) on the Plans tab starts the plan or script highlighted there, not the one chosen
   on the Bot tab. The Start button on the Bot tab and F5 from any other tab are as before.
 
-**Potions: a chosen potion that runs out is stood in for**
+**Potions: when the one in use runs out**
 
 - A red or blue potion chosen by name, once used up, left the character drinking nothing, and the run
-  did not stop while another potion of that colour was in the bag. The best other one of its kind is now
-  drunk (said once), and the run stops only when none of that colour is left. The same holds for a key
-  typed in an old profile that has nothing left on it.
+  did not stop while another potion of that colour was in the bag. Running out of the chosen potion now
+  stops the run, or brings a restock trip. A key typed in an old profile that has nothing left on it,
+  with the potion left on automatic, drinks the best other one of its kind (said once).
 - A ticked or unticked supply row naming a potion switched off **Stop when the potions run out** for that
   colour. Only a row that can still bring potions on this run (not in a dungeon, not when following)
   holds the stop back now.

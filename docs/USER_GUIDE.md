@@ -509,7 +509,7 @@ The bot fills the keys from the game's own key settings each time it scans the c
 
 ### Exporting and importing a character's settings
 
-**Character → Export character settings** writes a character's choices to a file, and **Import character settings** reads one into a character once you confirm. The file must be a character-settings file of Uncle Farmer: an export, a saved profile from the `profiles` folder, or a file that holds only some of a character's choices - every choice it leaves out goes back to its default value, and the question before the import says so. Any other file is refused, and nothing changes. When the file is the application's `settings.json`, a plan or a plan's export, the message says so, and says where a file that can be imported comes from: **Character → Export character settings** for a character, and **Import** in the menu of the Plans tab for a plan. A file saved with Notepad is read whichever way it was saved (UTF-8, with or without its byte order mark, or Unicode); a file that is not text is refused with a message that says how to save it as UTF-8, a file that is empty or is not valid JSON with a message that says so (and the line and column where the text stops making sense), and a file with objects and lists nested more than 64 levels deep, which no character's settings are, is refused as not being a character-settings file. An import replaces every choice of the character (combat, keys, potions, bag, pets, travel, restock, the team, the talents, the medals, the Before farming and After farming lists and the Autopilot's choices) but keeps what belongs to that character alone: its scan, the hearthstone place it learned, the gathering places it learned, its saved account, and the daily schedule its Autopilot made. The question before the import says both. A bot that is already running for that character keeps the choices it started with: stop it and start it again to use the imported ones.
+**Character → Export character settings** writes a character's choices to a file, and **Import character settings** reads one into a character once you confirm. The file must be a character-settings file of Uncle Farmer: an export, a saved profile from the `profiles` folder, or a file that holds only some of a character's choices - what it names is taken as written, every choice it leaves out goes back to its default value, and the question before the import says so. Any other file is refused, and nothing changes. When the file is the application's `settings.json`, a plan or a plan's export, the message says so, and says where a file that can be imported comes from: **Character → Export character settings** for a character, and **Import** in the menu of the Plans tab for a plan. A file saved with Notepad is read whichever way it was saved (UTF-8, with or without its byte order mark, or Unicode); a file that is not text is refused with a message that says how to save it as UTF-8, a file that is empty or is not valid JSON with a message that says so (and the line and column where the text stops making sense), and a file with objects and lists nested more than 64 levels deep, which no character's settings are, is refused as not being a character-settings file. An import replaces every choice of the character (combat, keys, potions, bag, pets, travel, restock, the team, the talents, the medals, the Before farming and After farming lists and the Autopilot's choices) but keeps what belongs to that character alone: its scan, the hearthstone place it learned, the gathering places it learned, its saved account, and the daily schedule its Autopilot made. The question before the import says both. A bot that is already running for that character keeps the choices it started with: stop it and start it again to use the imported ones.
 
 ### Copying settings from another character
 
@@ -1089,7 +1089,7 @@ If the red or blue potion assigned to a hotkey runs out, or the game replaces it
 
 If it finds more, it announces the change and assigns them to an empty hotkey between fights.
 
-A potion you chose by name that has run out is not replaced by another one: the bot says so once, and with none of that potion left the run stops, or a restock trip brings it. A key typed in an old profile that has nothing left on it is different: with the potion left on automatic, the best other potion of its kind is drunk instead, and the bot says so once. While one of your red or blue potion stacks is down to 20 or fewer, the bot reads the hotkeys and the backpack every few seconds instead of once a minute, so it notices the last one being used. **Stop when the potions run out** stops the run only when no potion of that colour is left, and not when a supply row can still bring some on this run (never inside a dungeon, and never when following a player). A class that heals with its own skill (Sorceress, Priest) with **Heal with the class's own heal skill** ticked never stops for red potions: it says "no red potions left - healing with skills only" and goes on; blue potions still stop it. A potion that is only in the bag, on no hotkey, is listed as "in the bag, not on a hotkey": with agent 40 or later the bot drinks it in a fight too, and with an older one between fights.
+A potion you chose by name that has run out is not replaced by another one: the bot says so once, and with none of that potion left the run stops, or a restock trip brings it. A key typed in an old profile that has nothing left on it is different: with the potion left on automatic, the best other potion of its kind is drunk instead, and the bot says so once. While one of your red or blue potion stacks is down to 20 or fewer, the bot reads the hotkeys and the backpack every few seconds instead of once a minute, so it notices the last one being used. **Stop when the potions run out** stops the run only when no potion of that colour is left (with a potion chosen by name: none of that potion), and not when a supply row can still bring some on this run (never inside a dungeon, and never when following a player). A class that heals with its own skill (Sorceress, Priest) with **Heal with the class's own heal skill** ticked never stops for red potions: it says "no red potions left - healing with skills only" and goes on; blue potions still stop it. A potion that is only in the bag, on no hotkey, is listed as "in the bag, not on a hotkey": with agent 40 or later the bot drinks it in a fight too, and with an older one between fights.
 
 If no empty hotkey is available, the bot uses items directly from the backpack between fights.
 
@@ -2175,8 +2175,8 @@ circles**, **Use airships**) is ticked and your Arnebia pays its fare (**I'm a V
 and the walk goes on foot whenever it can if **Walk whenever the maps connect on foot** is ticked. A
 ride that needs a higher level than your last character sheet shows is left out too. For a cell in a
 [danger zone](#danger-zones), the route also follows the **Farm inside poison, lava and fire zones when
-protected** box, and standing on Polson Wetland without Poison Immunity it counts no teleport skill (the
-walk casts none there).
+protected** box. From Polson Wetland without Poison Immunity it casts no teleport skill on that ground, as
+the walk casts none there: it walks out first and may cast it from the next map.
 
 Under the route it says what it counted and what your settings left out:
 
@@ -2324,15 +2324,15 @@ The game can still put a character in one of them: a run started there, a telepo
 pulls it in, a step by hand while the run is paused. The bot then says so and walks it out by the
 shortest way, and with the hearthstone when walking doesn't get it out. If neither does, it says so
 at once, ends the run and leaves the character to you, never walking it again; a character chain
-stops and says why.
+stops and says why. It doesn't fight with it any more either (at most it drinks potions and heals
+while the run ends), and its fusion beast stays on. A big hit that no monster cast, right next to the
+swamp or the bonfire, makes it move further off.
 
 The hearthstone is the bot's own way out here, so it follows **Use teleport stones and the hearthstone
 from the bag in routes and when stuck** (Advanced, Travel; unticked until you tick it): unticked, the bot
 never uses a stone to get out of a zone or off Polson Wetland, not even with nothing protecting you - it
 only walks, says that the hearthstone was not used, and if it cannot get out leaves the character to you.
-Tick the box if you would rather spend the stone than risk the character. It doesn't fight with it any more either (at most it drinks potions and heals
-while the run ends), and its fusion beast stays on. A big hit that no monster cast, right next to the
-swamp or the bonfire, makes it move further off.
+Tick the box if you would rather spend the stone than risk the character.
 
 A window the game opens (a team invite, a notice) takes the walking keys. With **Close windows the
 game opens by itself** unticked, one that comes up while the character walks out of a zone doesn't

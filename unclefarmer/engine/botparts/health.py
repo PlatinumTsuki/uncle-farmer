@@ -82,8 +82,8 @@ class HealthMixin(Parts):
         puts it on an empty hotkey. A <kind>_key typed in an old profile still wins, unless nothing
         is left on it: the game then does nothing when it is pressed, so with "auto" the best other
         one is drunk, said once. A named potion the bag has none of comes back as (None, None) - no
-        other potion is drunk in its place, and that is said once. Only with none of the kind left
-        does the run stop (watch_potions)."""
+        other potion is drunk in its place, and that is said once. The run stops when what is drunk
+        here runs out: the named potion, else every potion of the kind (watch_potions)."""
         want = (self.p.get(kind + "_potion") or "auto").strip()
         key = self.p.get(kind + "_key", "auto") or ""
         named = want.lower() != "auto"
