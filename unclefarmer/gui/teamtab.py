@@ -99,8 +99,11 @@ def team_page(panel: wx.Window, box: wx.Sizer, p: dict[str, Any]) -> TeamUI:
     heal_below = f.number(_("Heal a teammate when their HP is below (%):"), _below(p.get("team_heal_below"), 70), 1, 99)
     follow = _follow_controls(f, p)
     f = group(panel, box, _("Team Monster Hunting"))
-    hunt = f.check(_("Enable Team Monster Hunting"), p.get("team_hunt", False))
-    hunt_subscribe = f.check(_("Subscribe to Team Hunting"), p.get("team_hunt_subscribe", False))
+    # (a note in a box of its own, not in the group's title: a screen reader reads the title again each time the
+    # focus comes into the group)
+    f.readonly(_("When it is used:"), _("only while farming; never while following a player or in a dungeon"), lines=2)
+    hunt = f.check(_("Enable Team Monster H&unting"), p.get("team_hunt", False))
+    hunt_subscribe = f.check(_("Su&bscribe to Team Hunting"), p.get("team_hunt_subscribe", False))
     hunt_threshold = f.number(_("Call the team when there are more monsters than:"),
                               p.get("team_hunt_threshold", 0), 0, teamhunt.MAX_THRESHOLD)
     hunt_message = f.text(_("Monster encounter message:"), p.get("team_hunt_message", ""))
@@ -124,7 +127,7 @@ def _follow_controls(f: Any, p: dict[str, Any]) -> FollowUI:
         int(p.get("follow_pull_range", 10) or 10), 1, followopts.PULL_MOST)
     help_team = f.check(_("Help with the team's fi&ghts (off: only what attacks me)"),
                         p.get("follow_help_team", True))
-    distance = f.number(_("&Keep this many tiles from the player (no further than my heal reaches):"),
+    distance = f.number(_("&Keep this many tiles from the player (a healer keeps within its heal's reach minus 1):"),
                         int(p.get("follow_distance", followopts.NEAR) or followopts.NEAR), 1, followopts.DISTANCE_MOST)
     skip = f.text(_("Never attack these monsters while following (names, by co&mmas):"),
                   str(p.get("follow_skip", "") or ""))

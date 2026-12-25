@@ -11,18 +11,26 @@ from collections.abc import Callable, Sequence
 
 import wx
 
-from .. import schedule, settings
-from ..i18n import _
-from .common import (ContextAction, Dialog, Form, MARGIN, ask, buttons, error, first_selected, labeled, ok_cancel,
-                     opens, page, pick, popup_actions, select_row, show_text, tabs)
+from .. import lostmark, schedule, settings, speech
+from ..engine import lost
+from ..i18n import N_, _
+from .common import (Dialog, Form, MARGIN, ask, buttons, error, first_selected, labeled, ok_cancel,
+                     opens, page, pick, select_row, show_text, tabs)
+from .listgestures import Act, ListGestures
 
 Item = tuple[str, str]          # ("plan" | "script", name), as the Plans tab lists them
 Now = Callable[[], dt.datetime]
+# The weekday boxes of a schedule, in the order of schedule.DAY_NAMES. The names themselves also write the
+# schedule's sentence ("Monday, Friday"), which must not carry an Alt letter, so each box has its own text.
+DAY_BOXES = (N_("&Monday"), N_("T&uesday"), N_("&Wednesday"), N_("T&hursday"), N_("&Friday"), N_("Saturda&y"),
+             N_("Su&nday"))
 
 
 def when_next(s: schedule.Schedule, now: dt.datetime) -> str:
     t = schedule.next_due(s, now)
     if t is None:
+        if not s.get("enabled") and lostmark.valid(s.get(schedule.LOST)):
+            return _("disabled: {what} was deleted", what=lost.thing(str(s[schedule.LOST])))
         return _("never again") if s.get("enabled") else _("off")
     if t <= now:
         return _("now (waiting to start)")
@@ -36,7 +44,10 @@ def history_text(s: schedule.Schedule) -> str:
     out: list[str] = []
     for h in rows:
         outcome = schedule.OUTCOMES.get(str(h.get("outcome")), str(h.get("outcome")))
-        line = _("{at}: {outcome} (due {due})", at=h.get("at"), outcome=_(outcome), due=h.get("due"))
+        if h.get("outcome") in (schedule.DISABLED, schedule.ENABLED):       # (not an occurrence: nothing was due)
+            line = _("{at}: {outcome}", at=h.get("at"), outcome=_(outcome))
+        else:
+            line = _("{at}: {outcome} (due {due})", at=h.get("at"), outcome=_(outcome), due=h.get("due"))
         if h.get("detail"):
             line += " - " + str(h["detail"])
         out.append(line)
@@ -73,10 +84,19 @@ class EditScheduleDialog(Dialog):
         f = Form(self)
         saved = schedule.item_of(s) if s.get("item") else ("", "")
         names = [label(i) for i in self.items]
+        self.missing: Item | None = None
+        # turned off because what it named was deleted (it stays off, with its mark, until it is repaired)
+        self.lost = str(s.get(schedule.LOST) or "") if editing and not s.get("enabled", True) else ""
         if editing and saved not in self.items:
             self.items.append(saved)
+            self.missing = saved
             names.append(_("{what} (no longer exists)", what=label(saved)))
+        if self.lost:
+            f.readonly(_("Why it is off:"), _("{what} was deleted. Choose another action, or make it again, and "
+                                              "turn it on.", what=lost.thing(self.lost)), lines=2)
         self.what = f.choice(_("&Action:"), names, pick(self.items, saved))
+        if self.lost:
+            self.what.Bind(wx.EVT_CHOICE, lambda e: self.on_action())
         current = str(s.get("character") or "")
         self.character_keys = list(characters)
         selected = character_index(self.character_keys, current)
@@ -89,7 +109,7 @@ class EditScheduleDialog(Dialog):
                                pick(list(schedule.REPEATS), s.get("repeat"), 1))
         self.date = f.text(_("&Date (year-month-day):"), s.get("date") or start.strftime("%Y-%m-%d"))
         self.time = f.text(_("&Time (hours:minutes):"), s.get("time") or "")
-        self.days = [f.check(_(name), i in (s.get("days") or [])) for i, name in enumerate(schedule.DAY_NAMES)]
+        self.days = [f.check(_(name), i in (s.get("days") or [])) for i, name in enumerate(DAY_BOXES)]
         self.enabled = f.check(_("Turned &on"), s.get("enabled", True))
         root.Add(f.grid, 0, wx.EXPAND | wx.ALL, 12)
         ok_cancel(self, root, _("&Save"))
@@ -103,6 +123,14 @@ class EditScheduleDialog(Dialog):
         self.date.Enable(repeat == schedule.ONCE)
         for c in self.days:
             c.Enable(repeat == schedule.WEEKLY)
+
+    def on_action(self) -> None:
+        """A schedule that is off because its plan or script was deleted, pointed at one that is there: that
+        is the repair, so it is turned on with it (said, and the box can be unticked)."""
+        i = self.what.GetSelection()
+        if self.lost and 0 <= i < len(self.items) and self.items[i] != self.missing and not self.enabled.GetValue():
+            self.enabled.SetValue(True)
+            speech.speak(_("{label} is ticked: it names something that is there.", label=self.enabled.GetLabelText()))
 
     def read(self) -> schedule.Schedule:
         """The fields, checked; ValueError with a message for the player otherwise."""
@@ -148,6 +176,7 @@ class SchedulesDialog(Dialog):
         box = wx.BoxSizer(wx.VERTICAL)
         self.nb = tabs(self)
         self.lists: list[wx.ListCtrl] = []
+        self.gestures: list[ListGestures] = []
         self.views: list[list[schedule.Schedule]] = [[], [], []]
         for title in (_("Plans and scripts"), _("Tools"), _("Triggers")):
             panel, body = page(self.nb, title)
@@ -157,9 +186,11 @@ class SchedulesDialog(Dialog):
                                                (_("Next"), 150), (_("On"), 50))):
                 control.InsertColumn(i, name, width=width)
             self.lists.append(control)
-            control.Bind(wx.EVT_LIST_ITEM_ACTIVATED, lambda e: self.edit())
             control.Bind(wx.EVT_LIST_ITEM_SELECTED, lambda e: self.sync())
-            control.Bind(wx.EVT_CONTEXT_MENU, self.context_menu)
+            # the keys and the menu every list has: Enter edits (a double click does too), Delete deletes,
+            # Ctrl+Space turns it on or off, Ctrl+N adds one
+            tab = len(self.lists) - 1
+            self.gestures.append(ListGestures(control, self.actions(tab), size=lambda tab=tab: len(self.views[tab])))
         box.Add(self.nb, 1, wx.EXPAND)
         self.nb.Bind(wx.EVT_NOTEBOOK_PAGE_CHANGED, lambda e: (self.sync(), e.Skip()))
         self.add_btn = buttons(self, box, (opens(_("&Add")), lambda e: self.add()))[0]
@@ -177,7 +208,6 @@ class SchedulesDialog(Dialog):
         root.Add(row, 0, wx.EXPAND | wx.ALL, MARGIN)
         self.SetSizerAndFit(root)
         self.SetMinSize(wx.Size(640, 400))
-        self.Bind(wx.EVT_CHAR_HOOK, self.on_key)
         self.fill()
 
     @property
@@ -188,27 +218,16 @@ class SchedulesDialog(Dialog):
         kinds = (("plan", "script"), ("tool",), ("trigger",))[max(0, self.nb.GetSelection())]
         return [item for item in self.items if item[0] in kinds]
 
-    def on_key(self, evt: wx.KeyEvent) -> None:
-        if wx.Window.FindFocus() is self.list and evt.GetKeyCode() == wx.WXK_DELETE:
-            self.delete()
-        else:
-            evt.Skip()
-
-    def context_menu(self, event: wx.ContextMenuEvent) -> None:
-        pos = event.GetPosition()
-        if pos != wx.DefaultPosition:
-            index, _flags = self.list.HitTest(self.list.ScreenToClient(pos))
-            if index != wx.NOT_FOUND:
-                state = wx.LIST_STATE_SELECTED | wx.LIST_STATE_FOCUSED
-                self.list.SetItemState(index, state, state)
-        selected = self.selected() is not None
-        entries: list[ContextAction] = [
-                (opens(_("&Add")), lambda e: self.add(), bool(self.available())),
-                (opens(_("&Edit")), lambda e: self.edit(), selected),
-                (_("Turn on or o&ff"), lambda e: self.toggle(), selected),
-                (opens(_("&History")), lambda e: self.history(), selected),
-                (_("&Delete"), lambda e: self.delete(), selected)]
-        popup_actions(self.list, entries)
+    def actions(self, tab: int) -> list[Act]:
+        """What the list of one tab can do (its keys and its menu)."""
+        return [
+            Act("add", _("&Add"), lambda: self.add(), opens=True, can=lambda: bool(self.available())),
+            Act("edit", _("&Edit"), lambda: self.edit(), opens=True),
+            Act("toggle", _("Turn on or o&ff"), lambda: self.toggle(),
+                state=lambda i: bool(self.views[tab][i].get("enabled"))),
+            Act("", _("&History"), lambda: self.history(), opens=True),
+            Act("remove", _("&Delete"), lambda: self.delete()),
+        ]
 
     def selected(self) -> schedule.Schedule | None:
         i = first_selected(self.list)
@@ -264,26 +283,34 @@ class SchedulesDialog(Dialog):
                 return
         self.fill(s["id"])
 
-    def toggle(self) -> None:
+    def toggle(self) -> bool:
+        """Turn the selected schedule on or off; False when that wasn't done (the list's keys say nothing then)."""
         s = self.selected()
         if s is None:
-            return
+            return False
+        done = True
         try:
             self.scheduler.set_enabled(s["id"], not s.get("enabled"), self.now())
         except OSError as e:
             error(self, _("Couldn't save: {err}", err=e))
+            done = False
         self.fill(s["id"])
+        return done
 
-    def delete(self) -> None:
+    def delete(self) -> bool:
+        """Delete the selected schedule after asking; False when it wasn't done (a No, or a save that failed)."""
         s = self.selected()
         if s is None or not ask(self, _("Delete the schedule for {what} ({who})?", what=schedule.item_of(s)[1],
                                         who=s["character"])):
-            return
+            return False
+        done = True
         try:
             self.scheduler.remove(s["id"])
         except OSError as e:
             error(self, _("Couldn't save: {err}", err=e))
+            done = False
         self.fill()
+        return done
 
     def history(self) -> None:
         s = self.selected()

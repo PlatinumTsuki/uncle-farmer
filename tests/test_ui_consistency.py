@@ -16,7 +16,7 @@ wx = pytest.importorskip("wx")
 
 from unclefarmer.gui import (  # noqa: E402
     autopilot, bagmanager, carryon, chain, changelog, chat, chat_filters, common,
-    contact, copyfrom, gathering, keyboard, messages, results, schedules, scripts,
+    contact, copyfrom, disabled, gathering, keyboard, messages, results, schedules, scripts,
     setup, silencer, triggers, walk,
 )
 
@@ -102,6 +102,7 @@ def _dialogs(top: Any) -> list[common.Dialog]:
         chat_filters.FilterManager(top, [], returning(None), lambda _line: "", returning(True)),
         contact.ContactDialog(top),
         copyfrom.CopyFromDialog(top, ["A", "B"], [("combat", "Combat")]),
+        disabled.DisabledDialog(top, None, dt.datetime.now),
         common.KeyDialog(top, "Attack", "1"),
         gathering.GatheringDialog(top, "Hero", returning(None)),
         keyboard.KeyboardDialog(top, "Hero", 42),

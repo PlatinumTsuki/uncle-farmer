@@ -22,15 +22,19 @@ class Link:
 
 
 class Bot:
+    """A game whose agent sends no item numbers (agent_version 0: bag_items are bag_rows, by name):
+    the numbers are in test_run_bag.py."""
+
     def __init__(self, replies: list[Any], p: dict[str, Any] | None = None) -> None:
         self.a = Link(replies)
         self.p: dict[str, Any] = dict(p or {})
         self.clock = Clock()
         self.lines: list[str] = []
-        self.bag_start: dict[str, int] | None = None
+        self.bag_start: dict[int | str, int] | None = None
         self.bag_unread = False
 
     bag_rows = BagMixin.bag_rows
+    bag_items = BagMixin.bag_items
 
     def log(self, text: str, speak: bool = False) -> None:
         self.lines.append(text)
@@ -60,22 +64,22 @@ def test_the_start_is_read_again_until_the_game_sends_the_bag() -> None:
 
 
 def test_a_start_never_read_counts_nothing_as_picked_up() -> None:
-    b = Bot([ERROR])
+    b = Bot([ERROR], {"only_this_run": True})                 # (the warning is for a ticked box)
     town.note_bag_start(as_bot(b))
     assert b.bag_start == {} and getattr(b, "bag_start_unknown", False)
     assert any("couldn't read the bag before farming" in line for line in b.lines)
     bag = {"Wolf Fur": 40, "Medium Red Potion": 200}
-    assert town.run_gains(as_bot(b), bag) == {"wolf fur": 0, "medium red potion": 0}
+    assert town.run_gains(as_bot(b)) == {}                  # nothing is known to be the run's
     p: dict[str, Any] = {"only_this_run": True, "bag_rules": {}}
-    assert bagrules.plan(p, bag, gained=town.run_gains(as_bot(b), bag)) == []      # nothing touched
+    assert bagrules.plan(p, bag, gained=town.run_gains(as_bot(b))) == []      # nothing touched
 
 
 def test_gains_as_before_with_a_start_and_outside_a_run() -> None:
-    b = Bot([BAG])
+    b = Bot([[{"name": "Wolf Fur", "count": 40}]])
     b.bag_start = {"wolf fur": 10}
-    assert town.run_gains(as_bot(b), {"Wolf Fur": 40}) == {"wolf fur": 30}
+    assert town.run_gains(as_bot(b)) == {"wolf fur": 30}
     b.bag_start = None                                       # a tool, no run: the whole bag counts
-    assert town.run_gains(as_bot(b), {"Wolf Fur": 40}) == {"wolf fur": 40}
+    assert town.run_gains(as_bot(b)) is None
 
 
 def piece(uid: int, name: str = "Firestorm Tabard", rarity: str = "crude") -> dict[str, Any]:

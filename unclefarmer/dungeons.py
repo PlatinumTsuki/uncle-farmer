@@ -34,7 +34,7 @@ def _read_learned() -> dict[str, dict[str, Any]]:
     """The learned file as it is: {} when there is none yet. OSError when it is there but can't be
     read, ValueError when it is broken - never an empty answer for those, since learn() saves what
     it gets back and would write every earlier entrance out of the file."""
-    raw: object = json.read(LEARNED, {}, encoding="utf-8")
+    raw: object = json.read(LEARNED, {})
     if not json.is_object(raw):
         raise ValueError("%s isn't a JSON object" % LEARNED)
     return raw

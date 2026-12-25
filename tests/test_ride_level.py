@@ -13,7 +13,7 @@ import pytest
 
 from conftest import as_bot
 from unclefarmer import travel
-from unclefarmer.engine import town
+from unclefarmer.engine import teleskill, town
 from unclefarmer.engine.botparts import travel as bottravel
 from unclefarmer.engine.botparts.travel import TravelMixin
 
@@ -159,7 +159,7 @@ def test_the_nearest_npcs_way_is_planned_with_our_level(level: int, flies: bool,
     def no_spells(_b: object) -> list[Any]:
         return []
     monkeypatch.setattr(travel, "plan", plan)
-    monkeypatch.setattr(town.teleskill, "options", no_spells)
+    monkeypatch.setattr(teleskill, "options", no_spells)
     planner: Any = town._planner
     planner(as_bot(Traveller(level)))(TULIP, (0.0, 0.0), VIOLET, None)
     assert (airship(TULIP, VIOLET)["id"] not in asked[0]) is flies

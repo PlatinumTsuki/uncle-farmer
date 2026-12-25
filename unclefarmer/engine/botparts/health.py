@@ -7,7 +7,7 @@ through self whatever part they live in.
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any, Literal
+from typing import Any, Literal, NoReturn
 
 from ... import atlas, gamekeys, jsonio
 from ...i18n import _
@@ -269,8 +269,16 @@ class HealthMixin(Parts):
                     self._potions_warned_out.add(kind)
                     self.log(_("no red potions left - healing with skills only"), speak=True)
                 continue
-            self._potions_stopped = True
-            raise Stopped(_("out of {kind} potions - stopping", kind=label), final=True)
+            self._stop_out_of(kind, label)
+
+    def _stop_out_of(self, kind: str, label: str) -> NoReturn:
+        """End the run for want of potions of that kind. When the arnebia reserve is what kept a
+        restock from refilling them, that is said first (once: the stop is once): the player can
+        change it, and a stop with no cause given reads as a fault."""
+        if self._reserve_blocks(kind):
+            self.log(_("{kind} potions can't be refilled: the arnebia reserve would be used", kind=label), speak=True)
+        self._potions_stopped = True
+        raise Stopped(_("out of {kind} potions - stopping", kind=label), final=True)
 
     def _fights_on(self) -> bool:
         """Does this run fight on, so that running out of potions must stop it? A farm (a dungeon too),
@@ -286,6 +294,15 @@ class HealthMixin(Parts):
             return False
         from .. import town
         return town.brings_potions(as_bot(self), kind)
+
+    def _reserve_blocks(self, kind: str) -> bool:
+        """The arnebia reserve is what keeps a restock from refilling potions of that kind. Asked on
+        the path _restock_brings takes - a farm, outside a dungeon - and no other: in a dungeon or a
+        follow no restock could have helped whatever the reserve is."""
+        if getattr(self, "farm_filter", None) is None or getattr(self, "in_instance", False):
+            return False
+        from .. import town
+        return town.reserve_blocks(as_bot(self), kind)
 
     def potion_plan(self, kind: str, top: float) -> tuple[float, float, dict[str, Any] | None]:
         """(drink below percent, seconds between, potion info or None) for "hp"/"mp": the profile's

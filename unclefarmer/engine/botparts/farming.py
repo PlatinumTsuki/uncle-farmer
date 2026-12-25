@@ -62,7 +62,7 @@ class _Away:
 class FarmingMixin(Parts):
     restocked_once: bool
     farmed: bool
-    bag_start: dict[str, int] | None
+    bag_start: dict[int | str, int] | None
     said_drop: bool
     said_level: bool
     said_level_inside: bool
@@ -606,6 +606,7 @@ class FarmingMixin(Parts):
         self.fleeing = True
         try:
             with self.timed("town"):
+                # stone: asked - the player chose "Go to town with the hearthstone" (When HP stays low): no stones box
                 if not self.go_home():
                     # the hearthstone didn't take us: no flee - counted, two of them and one real
                     # flee ended the night with "fled 3 times"
@@ -1007,6 +1008,7 @@ class FarmingMixin(Parts):
             if kind == "here":
                 pass
             elif kind == "hearthstone":
+                # stone: asked - the end the player named, "Home, with the hearthstone": no stones box
                 if not (self.has_hearthstone() and self.go_home(tries=1)):
                     self.leave_monsters()
             elif kind in ("start", "place"):
@@ -1095,13 +1097,18 @@ class FarmingMixin(Parts):
         """The ending on a map where no monster spawns, chosen by the plan or the tool ("safe"), or fallen back
         on (fallback) when the way to the start or the place can't be taken. The hearthstone is the shortest way
         there (the home city counts as safe); if it doesn't work, walk. "End on a map without monsters"
-        (Advanced) is only the player's say over a fallback: a "safe" ending they chose is always done."""
+        (Advanced) is only the player's say over a fallback: a "safe" ending they chose is always done.
+        The hearthstone here is the player's own box, "To end on a map without monsters, go home with the hearthstone first", and not the stones
+        box (travel.stones_allowed): a run that stopped on a stuck walk the stones box kept from the stone
+        ends the way this box says, like any other run."""
         if fallback and not self.p.get("end_safe", True):
             self.log(_("staying here: \"End on a map without monsters\" is unticked"), speak=True)
         elif atlas.zones(self.map_id()):
             if self._in_town():
                 self.leave_monsters()         # (says so, and stays)
             elif self.p.get("end_with_hearthstone", True) and self.has_hearthstone():
+                # stone: end-box - its own box "To end on a map without monsters, go home with the hearthstone first" (ticked unless changed), not the
+                # stones box
                 self.log(_("going home with the hearthstone"))
                 if not self.go_home(tries=1):
                     self.leave_monsters()

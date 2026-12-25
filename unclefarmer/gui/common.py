@@ -114,6 +114,13 @@ def opens(label: str) -> str:
     return label + "..."
 
 
+def literal(text: str) -> str:
+    """Text that came from the game or the player (a name, a chat line) as part of a label: wx reads a single & in a
+    label as the Alt letter of the control, so the & would vanish and the letter after it would become a shortcut
+    of the window. Each & is doubled, which shows it as it is."""
+    return wx.Control.EscapeMnemonics(text)
+
+
 def shortcut_label(label: str, shortcut: str) -> str:
     """Show a menu shortcut without making it part of the translated label."""
     return label + ("\t" + shortcut if shortcut else "")

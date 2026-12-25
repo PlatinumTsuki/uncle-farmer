@@ -107,6 +107,22 @@ A few rules are especially important when working on Uncle Farmer.
 - Keep labels short.
 - Put units in brackets.
 - Avoid special numeric codes such as `0 = off`. If a setting is optional, give it a checkbox.
+- Never give two labels of one page the same Alt letter (the `&` in a label; the tab titles count as part of each
+  page), and never two entries of one menu. Every entry of a menu has a letter (it is how a keyboard player reaches
+  it without the arrow keys); a box on a page may go without one, but a check box or a button should have one when a
+  letter of its own words is free on every page it is on (a text that is also said or written, such as a channel or a
+  day, gets a lettered text of its own for the box, so the sentence stays plain).
+  `uv run pytest tests/test_alt_letters.py tests/test_alt_letters_languages.py -k could_have -n0 -s` lists the boxes
+  and buttons that could have a letter and have none, in each language; it is a report and never fails.
+  `tests/test_alt_letters.py` and `tests/test_alt_letters_languages.py` check every window, menu and message box in
+  every language. A new window class goes in `windows()` of `tests/alt_letters.py` (the test fails and says so
+  when one is missing; `tests/test_ui_consistency.py` has a list of its own for margins and tab order); a box that
+  is hidden until something happens, or a label that changes while the window is open, needs its states in `STATES`
+  of `tests/alt_survey.py`. The menu of a list with the common keys (`ListGestures`) is read from the window, so
+  each of its entries needs its letter too.
+- Text that comes from the game or from a player (a name, a chat line) and goes into a label passes through
+  `literal()` of `gui/common.py`: wx reads a single `&` in a label as an Alt letter, so the `&` would vanish and the
+  next letter would become a shortcut.
 
 **Make every player-facing string translatable.**
 
@@ -219,6 +235,35 @@ These tests normally include CPU measurements and searches for real map routes.
 Bot fights and waits use an injected clock, making them deterministic and fast.
 
 Test data must remain anonymous. Use made-up player names and IDs.
+
+#### The freeze tests: what a save must never lose
+
+Everything the app keeps for a player (character profiles, plans, scripts, schedules, the character chain, the
+transfer files, `settings.json`, `shortcuts.txt`, the results, the runs to carry on, the learned files, the market's
+files, ...) is pinned by three test files, so that a change to the engine or to a window cannot lose or alter a player's
+data without a test saying so:
+
+- `tests/test_freeze_files.py` and `tests/test_freeze_learned.py` build each file the way a player's comes (written by
+  the app, written by an older version with keys missing, edited in Notepad with a byte order mark and Windows line
+  ends, written by a newer version with keys this one does not know) and check what a load followed by a save may
+  change: a file the app wrote is the same bytes after another load and save, no value is lost or renamed except by a
+  documented upgrade step, and the keys of a newer version stay. Every file the app writes again from its own model
+  (schedules, the chain, the transfer files, the market list, the Before/After lists, the chat filters, the reply and
+  goodbye lists and `shortcuts.txt`) carries over what it does not know: unknown keys of the file and of each row, rows
+  it cannot use (a Before/After step of an action this version does not have stays in the list and fails when a run
+  reaches it), the player's own comments (`unclefarmer/keepkeys.py` does it; tests/test_keepkeys*.py has the cases). A
+  new file that is rebuilt from a model has to do the same, and its fixture here has a key and a row this version does
+  not know. A file read just before it is written is waited for when another program holds it (`keepkeys.patiently`).
+  Where a file deliberately drops something, that is pinned as it is, in a test whose docstring says "PINNED AS IT IS"
+  (the lists of piece numbers of the transfer's state, a block of the wrong type).
+- `tests/test_freeze_windows.py` opens each window that edits a file on the player's real choices (values that are not
+  the defaults, a key a newer version wrote), presses its OK or Save without changing anything, and checks the file
+  is the same, key set included. A window that must add something on a first OK has a test that says what.
+- `tests/freeze_support.py` holds what they share (`put` writes a fixture with a byte order mark or Windows line ends;
+  `differences` lists what a save lost or changed, all the way down).
+
+A failing freeze test means a format changed. If the change is wanted, change the test in the same commit and say why;
+a new kind of file, or a new key in an existing one, gets its fixture here.
 
 ### 6. Long-running tests
 
@@ -840,7 +885,13 @@ Keep these rules in mind:
 - A translation whose string was reworded or removed moves to the `#~` lines at the end of the file; it comes
   back by itself if the English text returns.
 - A `&` marks the letter used with Alt. Keep it in each label that has one, and give two labels of the same
-  window or tab different letters; `tests/test_alt_letters_languages.py` fails when a letter is used twice.
+  window or tab different letters; `tests/test_alt_letters_languages.py` fails when a letter is used twice, and says
+  which letters of each label no other label of the page uses. A translation of a label that has a `&` has one `&`
+  too, or none when no letter of the translated words is free on every page the label is on (a letter used twice is
+  a failure, a box without a letter is not; a translation never adds a `&` to a text that has none). Spanish and
+  Turkish keep the English letter (in the word when it has it, else `(&X)` at the end); the same test file lists the
+  check boxes and buttons that could still take a letter (`-k could_have -n0 -s`), and says when only the translation
+  could take it and there is nothing to do.
 
 ### 4. Refresh the translation files
 

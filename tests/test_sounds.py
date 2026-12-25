@@ -183,7 +183,9 @@ def test_a_wait_keeps_the_runs_own_sounds_and_puts_them_back():
     assert "soundlisten 7,1023" in link.commands and link.commands[-1] == "soundlisten 1023"
 
 
-def test_global_script_commands_persist():
+def test_a_watch_filter_persists_and_a_mute_lasts_to_the_end_of_the_script():
+    """The WATCH filter is the game's and stays as the script left it. The MUTE list is the script's only while it
+    runs: the Sound Silencer's saved list (none here: "off") goes back when it ends (test_sound_mute_end.py)."""
     link = SoundLink()
     script.Runner(as_bot(SoundBot(link)), "sound_watch 1-5\nsound_mute 7").run()
-    assert link.commands == ["soundwatch 1-5", "soundmute 7"]
+    assert link.commands == ["soundwatch 1-5", "soundmute 7", "soundmute off"]

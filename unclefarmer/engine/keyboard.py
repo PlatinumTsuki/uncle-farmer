@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import BaseModel, Field, ValidationInfo, field_validator
 
-from .. import gameids, gameinstall, gamekeys, jsonio, paths, phrases, settings
+from .. import gameids, gameinstall, gamekeys, jsonio, keepkeys, paths, phrases, settings
 from ..clock import clock_for
 from ..i18n import _
 from ..link import JsonLink
@@ -110,6 +110,16 @@ def _read_shared(strict: bool = False) -> dict[str, Any]:
             "all": dict(every) if jsonio.is_object(every) else {}}
 
 
+def shared_readable() -> bool:
+    """The shared layouts file can be read (held() and layouts() read it as empty when it can't, which
+    would make a profile look like nobody has it)."""
+    try:
+        _read_shared(strict=True)
+    except ValueError:
+        return False
+    return True
+
+
 def layouts(p: dict[str, Any], cls: str | None = None) -> list[tuple[str, str]]:
     """(scope, name) of every layout this character may use: its own, its class's, everyone's. A
     name is listed once, the closest one winning (its own before its class's before everyone's)."""
@@ -189,8 +199,28 @@ def store(character: str, scope: str, name: str, layout: dict[str, Any] | None, 
         else:
             table[name] = layout
         shared["class"] = {c: t for c, t in shared["class"].items() if t}
-        jsonio.save(_shared_path(), shared, indent=1)
+        jsonio.save(_shared_path(), _with_unread(shared), indent=1)
     return cfg
+
+
+def _with_unread(shared: dict[str, Any]) -> dict[str, Any]:
+    """The shared layouts to write, with what the file holds that this version doesn't read: its other keys (a newer
+    version's), and a class whose table isn't one this version can use. The file as it is now, under the lock store()
+    holds: _read_shared() just read it, so a failure here can only be another program in the way, and then what is
+    read is all there is."""
+    try:
+        got: object = keepkeys.patiently(lambda: jsonio.read(_shared_path(), None))    # (waited for: a write without it loses the keys)
+    except (OSError, ValueError):
+        return shared
+    if not jsonio.is_object(got):
+        return shared
+    out = dict(shared)
+    classes = got.get("class")
+    if jsonio.is_object(classes):
+        out["class"] = {**shared["class"], **{c: t for c, t in classes.items()
+                                              if c not in shared["class"] and not jsonio.is_object(t)}}
+    out.update(keepkeys.unknown(got, ("class", "all")))
+    return out
 
 
 def command(name: str) -> str:

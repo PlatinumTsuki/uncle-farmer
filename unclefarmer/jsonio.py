@@ -184,6 +184,9 @@ def update_object(path: str, change: Callable[[dict[str, Any]], bool], indent: i
         return True
 
 
+JSONDecodeError = json.JSONDecodeError      # what loads() and load() raise on text that isn't JSON (a ValueError)
+
+
 def loads(text: str | bytes) -> Any:
     """Text or bytes to Python objects. Any: JSON holds whatever the file or the agent wrote; the
     callers check its shape (or validate it with Pydantic) where they use it. A file's or the

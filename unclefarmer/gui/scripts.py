@@ -7,7 +7,7 @@ import os
 import wx
 
 from .. import filelock, jsonio
-from ..engine import plan as plans, uses
+from ..engine import lost, plan as plans, uses
 from ..engine import script as lang
 from ..i18n import _
 from .common import (
@@ -56,9 +56,10 @@ end
 
 
 class ScriptDialog(Dialog):
-    def __init__(self, parent: wx.Window, name: str = "") -> None:
+    def __init__(self, parent: wx.Window, name: str = "", follower: lost.Follower | None = None) -> None:
         super().__init__(parent, title=_("Script: {name}", name=name or _("new")), size=wx.Size(820, 640),
                          style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        self.follower = follower        # the main window: what names this script follows it when it is renamed
         self.original: str = name
         root = wx.BoxSizer(wx.VERTICAL)
         f = Form(self)
@@ -159,12 +160,16 @@ class ScriptDialog(Dialog):
         if self.original and self.original != name and \
                 not plans.same_file(plans.script_path(self.original), plans.script_path(name)) and \
                 os.path.exists(plans.script_path(self.original)):
+            named = self.follower.lost_found(uses.SCRIPT, self.original) if self.follower is not None else None
             try:
                 filelock.delete(plans.script_path(self.original))
             except OSError as e:
                 error(self, _("The script was saved, but the old file couldn't be removed: {err}", err=e))
             else:
-                still = uses.renamed(uses.SCRIPT, self.original, name)
+                # what names the old name follows the new one (the main window does it), else it is only told
+                still = (self.follower.lost_after_rename(uses.SCRIPT, self.original, name, named, self)
+                         if self.follower is not None and named is not None
+                         else uses.renamed(uses.SCRIPT, self.original, name))
                 if still:
                     warn(self, still)
         self.original = name

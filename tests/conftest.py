@@ -198,6 +198,15 @@ def no_message_boxes(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(ctypes.windll.user32, "MessageBoxW", no_box)
 
 
+@pytest.fixture(autouse=True)
+def silencer_memory_clean(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The Sound Silencer remembers, in memory, which games a script holds the mute list of (HELD) and which
+    still wait for the saved list (STALE), by process number: a test never sees what another left there."""
+    from unclefarmer import silencer
+    monkeypatch.setattr(silencer, "_state", {})
+    monkeypatch.setattr(silencer, "_turns", {})
+
+
 def _wx_app() -> Any | None:
     """The real wx module and its app, when a test has made them: wx is never imported just for this, and a
     test that puts a stand-in module of its own in sys.modules (no GetApp) has no window to look after."""
@@ -285,7 +294,7 @@ def user_dirs(_user_base: str, monkeypatch: pytest.MonkeyPatch) -> None:
     """Every folder the app writes to, inside this test's own temp folder.
 
     The app is portable and writes next to itself (plans, profiles, logs, settings, message
-    files). A test that forgets to point one of those at a temp folder used to write into the
+    files, results). A test that forgets to point one of those at a temp folder used to write into the
     checkout: harmless for git (they are ignored) but it pollutes the developer's own data.
     Individual test files can still redirect a folder further (a test's monkeypatch runs after
     this one)."""
@@ -299,6 +308,8 @@ def user_dirs(_user_base: str, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(messages, "MESSAGES_DIR", os.path.join(app, "messages"))
     monkeypatch.setattr(messages, "REPLIES_FILE", os.path.join(app, "messages", "replies.txt"))
     monkeypatch.setattr(messages, "GOODBYES_FILE", os.path.join(app, "messages", "goodbyes.txt"))
+    from unclefarmer import stats
+    monkeypatch.setattr(stats, "RESULTS", os.path.join(app, "results"))     # (made when a result is written, as in the app)
     from unclefarmer import errors
     monkeypatch.setattr(errors, "_noted", set[tuple[str, str]]())     # carried-on failures are noted per test
     from unclefarmer import gameids, learnids

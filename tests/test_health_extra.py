@@ -414,7 +414,7 @@ def test_handle_death_too_many_deaths_stops_in_the_city(clock: Clock, monkeypatc
 
 
 def test_a_death_before_the_last_one_still_carries_on(clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
-    # "Deaths before stopping: 3": the third death ends the run, the first two go on
+    # "Stop at death number: 3": the third death ends the run, the first two go on
     monkeypatch.setattr(health.atlas, "label", stand_in(health.atlas.label, lambda mid: "Field"))
     h = H({"max_deaths": 3, "stop_on_deaths": True, "respawn": "map"})
     h.deaths = 1
@@ -423,6 +423,35 @@ def test_a_death_before_the_last_one_still_carries_on(clock: Clock, monkeypatch:
     with pytest.raises(Respawned):
         h.handle_death()
     assert h.deaths == 2
+
+
+def test_a_death_while_following_never_ends_the_run_whatever_the_number(clock: Clock,
+                                                                        monkeypatch: pytest.MonkeyPatch) -> None:
+    # "Stop at death number" counts deaths of a farm only: the guide says a follower isn't stopped by it
+    monkeypatch.setattr(health.atlas, "label", stand_in(health.atlas.label, lambda mid: "Field"))
+    h = H({"max_deaths": 3, "stop_on_deaths": True, "respawn": "map"})
+    h.following = "Leader"
+    h.deaths = 5
+    h._dlg = {"open": 1, "top": {"rows": [[{"text": "Map Respawn"}]]}}
+    h._me = {"hp": 100}
+    with pytest.raises(Respawned):
+        h.handle_death()
+    assert h.deaths == 6
+
+
+def test_a_death_while_called_by_come_still_counts_for_the_death_number(clock: Clock,
+                                                                        monkeypatch: pytest.MonkeyPatch) -> None:
+    # only `follow` lifts the limit (the guide says so): a character walking up to a caller (`come`) is not
+    # following, and the death number ends the run as on any farm
+    monkeypatch.setattr(health.atlas, "label", stand_in(health.atlas.label, lambda mid: "Field"))
+    h = H({"max_deaths": 3, "stop_on_deaths": True, "respawn": "map"})
+    h.coming = True
+    h.deaths = 2
+    h._dlg = {"open": 1, "top": {"rows": [[{"text": "back to the City"}]]}}
+    h._me = {"hp": 100}
+    with pytest.raises(Stopped) as e:
+        h.handle_death()
+    assert "died 3 times" in str(e.value)
 
 
 def test_handle_death_menu_never_opens_stops(clock: Clock) -> None:

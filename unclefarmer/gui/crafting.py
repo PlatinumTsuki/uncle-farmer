@@ -177,7 +177,7 @@ class GemMakerDialog(ToolDialog):
         # ------------------------------------------------------------ combining, craftsman, plan
         panel, box = page(nb, _("Combining and craftsman"))
         f = group(panel, box, _("Combining gems (3 make 1, 50% chance)"))
-        self.boost = f.check(_("Add a leftover matching shard for +20% (level 2 and up)"), c.get("boost", True))
+        self.boost = f.check(_("&Add a leftover matching shard for +20% (level 2 and up)"), c.get("boost", True))
         self.protect = f.check(_("Use Gem &Protection Runes (a failure breaks no gem)"), c.get("protect", False))
         f = group(panel, box, _("Craftsman and spending"))
         self.common(f)
@@ -603,7 +603,8 @@ class EnhancerDialog(ToolDialog):
         self.protect_from = f.number(_("From (+):"), min(MAX_ENHANCE, c.get("protect_from", 8)), 1, MAX_ENHANCE)
         self.boost = f.check(_("Use &boost runes when I have enough (+5%)"), c.get("boost", False))
         f = group(panel, box, _("Limits"))
-        self.max_fails = f.number(_("Stop after this many failures &in a row:"), c.get("max_fails", 5), 1, 100)
+        self.max_fails = f.number(_("Give up a piece after this many failures &in a row (then the next piece):"),
+                                  c.get("max_fails", 5), 1, 100)
         f = group(panel, box, _("Craftsman and spending"))
         self.common(f)
         for choice in (self.protect, self.supply):

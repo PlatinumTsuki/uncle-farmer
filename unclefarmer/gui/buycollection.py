@@ -13,7 +13,8 @@ from ..i18n import N_, _
 from .common import Dialog, Form, labeled, ok_cancel, save_file
 from .crafting import CHECK, START
 
-HEAVY_LABELS = (N_("Stop buying"), N_("Sell the collection to the town's buyers, then buy on"))   # WHEN_HEAVY's order
+HEAVY_LABELS = (N_("Stop buying"),
+                N_("Sell all the bag's collection of the kinds bought (except what you keep), then buy on"))   # WHEN_HEAVY's order
 
 
 class BuyCollectionDialog(Dialog):
@@ -45,7 +46,8 @@ class BuyCollectionDialog(Dialog):
                               c["daily"], 1, buycollection.DAILY_MOST)
         self.today = f.number(_("&Bought today (the game's day, from 00:00 GMT):"),
                               buycollection.bought_today(self.key()), 0, buycollection.DAILY_MOST)
-        self.sell_after = f.check(_("&Sell the collection to the town's buyers when done"), c["sell_after"])
+        self.sell_after = f.check(_("&Sell all the bag's collection of the kinds bought to the town's buyers when done (except "
+                                    "what you keep)"), c["sell_after"])
         heavy = buycollection.WHEN_HEAVY.index(c["when_heavy"])
         self.when_heavy = f.choice(_("When the bag is too &heavy:"), [_(t) for t in HEAVY_LABELS], heavy)
         root.Add(f.grid, 0, wx.EXPAND | wx.TOP, 8)

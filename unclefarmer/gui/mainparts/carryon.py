@@ -9,7 +9,7 @@ from typing import Any
 import wx
 
 from ... import gameinstall, settings
-from ...engine import chain, resume
+from ...engine import chain, lost, resume
 from ...engine.runner import Run
 from ...i18n import _
 from .. import agentfix
@@ -41,6 +41,13 @@ def _ours(frame: Any) -> set[str]:
     return ours
 
 
+def _say_gone(frame: Any, item: Item, key: str) -> None:
+    """A run that would have carried on has no plan or script to carry on with any more: said, where it used to
+    be forgotten in silence."""
+    frame.say(_("{what} for {name} won't carry on: its {kind} isn't there any more.", what=frame.item_label(item),
+                name=settings.profile_display(key), kind=lost.kind_word(item[0])))
+
+
 def _row_of(run: Run, key: str, item: Item) -> dict[str, Any]:
     """The place a lost run carries on from: the saved one, else its start - with what its Before
     farming list had fixed when it was lost in the middle of it."""
@@ -52,7 +59,14 @@ def _row_of(run: Run, key: str, item: Item) -> dict[str, Any]:
     place: Any = getattr(getattr(run, "bot", None), "start_place", None)
     if place and "start" not in row:       # lost before its first save: it still started where it started
         row = {**row, "start": [int(place[0]), int(place[1]), int(place[2]), getattr(run.bot, "start_name", None)]}
-    return row
+    return {**row, **_bag_of(run)}         # (the bag it holds now is newer than the saved one: purchases)
+
+
+def _bag_of(run: Run) -> dict[str, Any]:
+    """The bag the lost run began with (only_this_run), for the run that carries it on: it is the same
+    run, so what the first part picked up stays its own. A chain's Gathering keeps no place, but keeps this."""
+    bag = resume.bag_row(getattr(run, "bot", None))
+    return {} if bag is None else {"bag_start": bag}
 
 
 class CarryOnMixin(FrameParts):
@@ -91,6 +105,8 @@ class CarryOnMixin(FrameParts):
             item = resume.item_of(row)
             if item is None or item not in self.items:
                 resume.clear(key)
+                if item is not None:         # the plan or script isn't there any more: said, not forgotten in silence
+                    _say_gone(self, item, key)
                 continue
             out.append((key, row, item))
         return out
@@ -187,7 +203,10 @@ class CarryOnMixin(FrameParts):
             return                # (refused: no login is to be tried, the game opened again or not)
         key = run.profile
         item: Item = (run.kind, run.title)
-        if not key or (not gather and (item not in self.items or (run.script is None and run.resume_row is None))):
+        if key and not gather and item not in self.items:
+            _say_gone(self, item, key)          # its plan or script was deleted meanwhile: said
+            return
+        if not key or (not gather and (run.script is None and run.resume_row is None)):
             return                # it never got going: nothing to carry on
         name = settings.profile_display(key)
         if not any(settings.same_character(known, key) for known, _email in settings.automatic_login_profiles()):
@@ -200,7 +219,7 @@ class CarryOnMixin(FrameParts):
             # counted as one, and used up the day's RESTARTS_MOST)
             self.say(_("{name}'s game is back on line by itself: carrying on in it",
                        name=settings.profile_display(key)), event=True)
-            self.carry_on([(key, {} if gather else _row_of(run, key, item), item)])
+            self.carry_on([(key, _bag_of(run) if gather else _row_of(run, key, item), item)])
             return
         if resume.restarts_today(key) >= resume.RESTARTS_MOST:
             self.say(_("{name}'s game was lost again. It was opened again {n} times today already, so the "
@@ -208,7 +227,7 @@ class CarryOnMixin(FrameParts):
             resume.clear(key)
             return
         n = resume.note_restart(key)
-        row = {} if gather else _row_of(run, key, item)
+        row = _bag_of(run) if gather else _row_of(run, key, item)
         self.say(_("{name}'s game was lost: opening it again and carrying on where the run was "
                    "({n} of {most} today). Stop every bot (Ctrl+Shift+S) keeps it closed.",
                    name=name, n=n, most=resume.RESTARTS_MOST), event=True)

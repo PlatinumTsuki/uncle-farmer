@@ -228,7 +228,7 @@ def _tell_already_open() -> None:
         from . import i18n, paths
         from .i18n import _
         try:
-            with open(paths.SETTINGS, encoding="utf-8") as f:
+            with open(paths.SETTINGS, encoding="utf-8-sig") as f:       # (a file saved in Notepad starts with a mark)
                 i18n.load(str(json.load(f).get("language", "en")))
         except (OSError, ValueError, AttributeError):
             pass                # English

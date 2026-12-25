@@ -44,6 +44,7 @@ class Frame:
     """Just what the chain methods use; start() as RunsMixin.start does for the chain's checks."""
     destroyed = False
     chain_starting = False
+    lost_pending = False        # nothing is disabled by a deletion (gui/mainparts/lostitems.py)
 
     def __init__(self, showing: str | None) -> None:
         self.games: list[tuple[int, str | None, Any]] = [(7, showing, None)]
@@ -105,7 +106,7 @@ class Frame:
 
 for name in ("start_chain", "cancel_chain", "chain_next", "chain_step", "chain_item", "chain_logged_out",
              "chain_run_ended", "chain_tick", "chain_over", "chain_owns", "chain_adopt", "chain_later",
-             "chain_active", "chain_revived", "chain_log"):
+             "chain_active", "chain_revived", "chain_log", "chain_row_off"):
     setattr(Frame, name, getattr(part.ChainMixin, name))
 
 

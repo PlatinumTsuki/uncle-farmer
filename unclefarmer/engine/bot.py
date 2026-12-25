@@ -165,6 +165,9 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         self.restock_skipped = set()      # items a restock left out this run (said once)
         self.storehouse_lacks = set()     # items the storehouse had none of this run
         self.supply_told = set()          # supply problems already said this run
+        self.reserve_told = set()         # what the arnebia reserve has been said about this run (town._say_reserve)
+        self.restock_cut = set()          # items whose purchase the reserve cut or refused in the restock under way
+        self.restock_unread = False       # the restock under way found the bag unreadable at a shop
         self.potion_slots = None          # (when, keys...) the potion hotkeys were last read
         self._dists = None                # (map, cell, model, steps from that cell): walk_dist's search
         self.farm_filter = None           # (area, only, skip, avoid) while farming: what counts as a target

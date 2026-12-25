@@ -13,6 +13,22 @@ from conftest import stand_in
 from unclefarmer import i18n
 from unclefarmer.gui import main
 
+# What the three action menus hold, in order. A list, not a count: an entry added or taken away names itself in the
+# failure, and this is the one place to change.
+TOOLS_MENU = [
+    "Gem Maker", "Gem Breaker", "Potion Maker", "Craft equipment", "Equipment Enhancer", "Daily chores", "Gathering",
+    "Dungeons", "XP loser", "Market searcher and buyer", "Buy collection items", "Arnebia transfer", "Hunting bounties",
+    "Construction scanner", "Sell the collection now", "Sell shards now", "Clean the bag now", "Store items now",
+    "Restock now", "Update shard prices", "Sound Silencer", "Keyboard Manager"]
+CHARACTER_MENU = ["Settings", "Bag and supplies", "Scan now", "Another character", "Export character settings",
+                  "Import character settings"]
+RUN_MENU = ["Start", "Stop", "Pause or go on", "Stop every bot", "Walk to a dungeon or map", "Schedules",
+            "Autopilot: the whole day", "Character chain", "Disabled items", "Results", "Speak the results"]
+
+
+def labels_of(frame: Any, group: str) -> list[str]:
+    return [item.GetItemLabelText() for item in frame.action_menus[group].GetMenuItems()]
+
 
 class MenuFrame(wx.Frame):
     """Real menus with harmless command spies, without scanning games or registering hotkeys."""
@@ -56,6 +72,10 @@ class MenuFrame(wx.Frame):
     def active_item(self) -> tuple[str, str] | None:
         return self.items[0] if self.items else None
 
+    def force_close_game(self, ask: bool = False) -> None:
+        """Ends the selected game in the window: here only noted, with whether it asked first."""
+        self.calls.append(("force_close_game", (), {"ask": ask} if ask else {}))
+
 
 def command_spy(name: str) -> Callable[..., None]:
     def action(frame: MenuFrame, *args: Any, **kwargs: Any) -> None:
@@ -67,7 +87,7 @@ def command_spy(name: str) -> Callable[..., None]:
 for _name in ("open_tool", "sell_collection_now", "sell_shards_now", "clean_bag_now", "store_items_now",
               "restock_now", "update_shard_prices_now", "edit_profile", "edit_bag", "scan_now",
               "edit_other_profile", "export_character_settings", "import_character_settings", "start_from_tab", "stop",
-              "toggle_pause", "stop_all", "walk", "open_schedules", "show_results", "speak_results",
+              "toggle_pause", "stop_all", "walk", "open_schedules", "open_disabled", "show_results", "speak_results",
               "go_tab", "open_chat", "open_silencer", "open_market", "open_construction_scan"):
     setattr(MenuFrame, _name, command_spy(_name))
 
@@ -82,20 +102,21 @@ def frame() -> Iterator[Any]:
     app.ProcessPendingEvents()
 
 
-def test_only_three_context_groups_and_no_standalone_duplicates(frame: Any) -> None:
-    assert [item.GetItemLabelText() for item in frame.context_menu.GetMenuItems()] == ["Tools", "Character", "Run"]
+def test_three_context_groups_and_the_force_close_command_and_no_standalone_duplicates(frame: Any) -> None:
+    assert [item.GetItemLabelText() for item in frame.context_menu.GetMenuItems()] == [
+        "Tools", "Character", "Run", "Force-close this game"]
     bar = frame.GetMenuBar()
     assert [bar.GetMenuLabelText(index) for index in range(bar.GetMenuCount())] == [
         "File", "View", "Game", "Messages", "Help"]
-    assert frame.action_menus["tools"].GetMenuItemCount() == 22       # + Arnebia transfer, Craft equipment
-    tool_labels = [item.GetItemLabelText() for item in frame.action_menus["tools"].GetMenuItems()]
+    assert labels_of(frame, "tools") == TOOLS_MENU
+    tool_labels = labels_of(frame, "tools")
     assert tool_labels.count("Sound Silencer") == 1
     assert tool_labels.count("Keyboard Manager") == 1
     assert "Sound controls" not in tool_labels
-    assert frame.action_menus["character"].GetMenuItemCount() == 6
-    assert frame.action_menus["run"].GetMenuItemCount() == 10       # + Character chain
+    assert labels_of(frame, "character") == CHARACTER_MENU
+    assert labels_of(frame, "run") == RUN_MENU
     for group in ("tools", "character", "run"):
-        labels = [item.GetItemLabelText() for item in frame.action_menus[group].GetMenuItems()]
+        labels = labels_of(frame, group)
         assert len(labels) == len(set(labels))
     ids = [item.GetId() for item in frame.action_items.values()]
     assert len(ids) == len(set(ids))
@@ -118,7 +139,7 @@ def test_only_three_context_groups_and_no_standalone_duplicates(frame: Any) -> N
     ("character_other", "edit_other_profile", ()), ("character_export", "export_character_settings", ()),
     ("character_import", "import_character_settings", ()), ("run_start", "start_from_tab", ()),
     ("run_stop", "stop", ()), ("run_pause", "toggle_pause", ()), ("run_stop_all", "stop_all", ()),
-    ("run_walk", "walk", ()), ("run_schedules", "open_schedules", ()),
+    ("run_walk", "walk", ()), ("run_schedules", "open_schedules", ()), ("run_disabled", "open_disabled", ()),
     ("run_results", "show_results", ()), ("run_speak_results", "speak_results", ()),
 ])
 def test_each_moved_command_calls_its_original_handler(frame: Any, key: str, handler: str, args: tuple[str, ...]) -> None:
@@ -182,9 +203,10 @@ def test_popup_reopens_without_duplicating_or_destroying_its_submenus(
         event.SetPosition(wx.DefaultPosition)
         frame.game_context_menu(event)
     assert shown == [frame.context_menu] * 3
-    assert frame.context_menu.GetMenuItemCount() == 3
-    assert frame.action_menus["tools"].GetMenuItemCount() == 22       # + Arnebia transfer, Craft equipment
-    tool_labels = [item.GetItemLabelText() for item in frame.action_menus["tools"].GetMenuItems()]
+    assert [item.GetItemLabelText() for item in frame.context_menu.GetMenuItems()] == [
+        "Tools", "Character", "Run", "Force-close this game"]       # the three groups and the game's own command
+    assert labels_of(frame, "tools") == TOOLS_MENU
+    tool_labels = labels_of(frame, "tools")
     assert tool_labels.count("Sound Silencer") == 1
     assert tool_labels.count("Keyboard Manager") == 1
     assert "Sound controls" not in tool_labels

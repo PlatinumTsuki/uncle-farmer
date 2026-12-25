@@ -67,7 +67,7 @@ def _path() -> str:
 def load() -> dict[str, Any] | None:
     """The last report kept, or None."""
     try:
-        got: object = jsonio.read(_path(), None, encoding="utf-8")
+        got: object = jsonio.read(_path(), None)
     except (OSError, ValueError):
         return None
     return got if jsonio.is_object(got) and got.get("rows") is not None else None

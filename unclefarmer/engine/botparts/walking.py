@@ -11,8 +11,8 @@ import random
 from collections.abc import Callable
 from typing import Any
 
-from ... import atlas, jsonio
-from ...i18n import _
+from ... import atlas, jsonio, travel
+from ...i18n import _, label_name
 from .. import beasts, combat, fieldnotes, followopts
 from ...nearby import OWNER
 from .base import (DIRECTIONS, NPC_HP, STOPPING, GameLost, NoWay, Respawned, Stopped, WrongCharacter, note_failure,
@@ -50,6 +50,7 @@ class WalkingMixin(Parts):
     ATTACK_EVERY = 0.5    # seconds between "is anything casting at us?" looks while travelling
     _dists: tuple[int, tuple[int, int], Any, Any, bool] | None
     _unsticking: bool
+    _stone_withheld = ""    # the last get_unstuck kept the hearthstone back (the stones box is unticked): what it said
     _attack_look_at: float
     _attacks_ignored_until: float
 
@@ -827,6 +828,12 @@ class WalkingMixin(Parts):
                 # nothing moves in the game at all: the game froze, not the character stuck
                 # (the window closes it, opens it again and the run carries on)
                 raise GameLost(_("the game seems frozen: nothing in it has moved - it is opened again"))
+            if self._stone_withheld:
+                # one way out was kept from us on purpose: the stop says so (its reason is what the run, the
+                # results and the player who asked for it are told)
+                held = Stopped(self._stone_withheld)
+                held.told = True        # (_stone_out said it aloud already: the run's end writes it down only)
+                raise held
             raise Stopped(_("stuck near {cell} and every way out failed - stopping", cell=at))
         self.log(_("stuck near {cell}, stepping aside", cell=at))
         self.key(self.move_key(random.choice(list(DIRECTIONS.values()))), 400)
@@ -835,9 +842,11 @@ class WalkingMixin(Parts):
     def get_unstuck(self, at: str) -> bool:
         """Stuck again and again in one place: fight what is near, then try every way out before
         giving up - push each way, walk to another spot on the map, leave the map by its nearest
-        exit, and last the hearthstone (neither where we must stay: _must_stay; no stone in a town).
-        True once we are away from here (or on another map)."""
+        exit, and last the hearthstone, only when the stones box is ticked (_stone_out; neither where
+        we must stay: _must_stay; no stone in a town). True once we are away from here (or on another
+        map); False when every way out failed - _walk_stuck then stops the run."""
         self._unsticking = True
+        self._stone_withheld = ""
         try:
             self.log(_("stuck {n} times near {cell} - fighting, then trying to get out", n=self.stuck_in_a_row,
                        cell=at), speak=True)
@@ -855,7 +864,7 @@ class WalkingMixin(Parts):
             if not stay:
                 ways.append(lambda: self.leave_by_exit(m, start) and self._away(mid, start))
             if not stay and not in_town:
-                ways.append(lambda: home and self.has_hearthstone() and self.go_home(tries=1))
+                ways.append(lambda: home and self._stone_out(at))
             steps = tuple(ways)
             for step in steps:
                 self.fight_back()
@@ -872,6 +881,24 @@ class WalkingMixin(Parts):
         finally:
             self._unsticking = False
             self.stuck_in_a_row = 0
+
+    def _stone_out(self, at: str) -> bool:
+        """The hearthstone, the very last way out of a stuck walk - and only when the player lets the bot
+        use stones on its own (travel.stones_allowed: the stones box, travel.STONES_BOX). Unticked it stays
+        where it is, however stuck the character is: said aloud at once (the guard that ends the run may be
+        minutes at its work), and kept in _stone_withheld, which _walk_stuck turns into the reason of the
+        stop. With no hearthstone at hand there is nothing held back, and nothing to say (a hotkey set for
+        it counts as one at hand: has_hearthstone). True once the stone took us away."""
+        if not self.has_hearthstone():
+            return False
+        if not travel.stones_allowed(self.p):
+            said = _("stuck near {cell}; the hearthstone was not used because \"{box}\" is unticked", cell=at,
+                     box=label_name(_(travel.STONES_BOX)))
+            self._stone_withheld = said
+            self.log(said, speak=True)
+            return False
+        # stone: box - the stones box (travel.stones_allowed), asked just above
+        return self.go_home(tries=1)
 
     def _must_stay(self, mid: int) -> bool:
         """Stuck here, must the way out stay on this map (no exit, no hearthstone)? In a dungeon or a

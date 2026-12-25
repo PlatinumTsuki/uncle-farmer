@@ -209,3 +209,276 @@ def test_applying_the_saved_list_never_unmutes_on_a_failed_read(app_file: Path, 
     with pytest.raises(OSError):
         silencer.apply_saved(link)
     assert link.commands == []
+
+
+# ---------------------------------------------------------------- a script holds the game's one mute list
+GAME = 7
+
+
+class Game(Link):
+    """A link to a game with a process number, which says why it broke as a real one does."""
+    pid: int | None = GAME
+
+    def __init__(self, error: Exception | None = None, hooked: bool = True):
+        super().__init__(error, hooked)
+        self.broken: str | None = None
+
+    def json(self, line: str) -> Any:
+        if self.broken:
+            raise AgentError(self.broken)
+        return super().json(line)
+
+    def __enter__(self) -> "Game":
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        pass
+
+
+class Opener:
+    """What AgentLink makes in silencer.py: a new connection, or the error it fails with."""
+
+    def __init__(self, link: Game | None = None, error: str = "no_game") -> None:
+        self.link, self.error, self.made = link, error, 0
+
+    def __call__(self, pid: int | None = None, **kwargs: Any) -> Game:
+        self.made += 1
+        if self.link is None:
+            raise AgentError(self.error)
+        return self.link
+
+
+def held(pid: int | None = GAME) -> None:
+    silencer.script_takes(pid)
+
+
+def test_a_save_while_a_script_holds_the_game_keeps_the_list_and_sends_nothing(app_file: Path):
+    held()
+    link = Game()
+    assert silencer.save([row(8)], link, pid=GAME) is False
+    assert silencer.load() == [row(8)] and link.commands == []         # saved, not applied
+    assert silencer.script_holds(GAME)
+
+
+def go_stale() -> None:
+    """A script held the game and its put back failed (the game answered, with an error)."""
+    held()
+    with pytest.raises(AgentError):
+        silencer.put_back(Game(AgentError("no sound")))
+    assert silencer.needs_putting_back(GAME)
+
+
+def test_a_save_is_applied_and_settles_a_game_that_waited_for_the_list(app_file: Path):
+    go_stale()
+    link = Game()
+    assert silencer.save([row(8)], link, pid=GAME) is True
+    assert link.commands == ["soundmute 8"] and not silencer.needs_putting_back(GAME)
+
+
+def test_a_save_without_a_pid_is_applied_as_before(app_file: Path):
+    link = Link()
+    assert silencer.save([row()], link) is True and link.commands == ["soundmute 7"]
+
+
+def test_a_save_that_cannot_be_applied_is_still_reported_and_keeps_the_game_stale(app_file: Path):
+    go_stale()
+    with pytest.raises(AgentError, match="could not be confirmed"):
+        silencer.save([row()], Game(AgentError("timed out")), pid=GAME)
+    assert silencer.needs_putting_back(GAME) and silencer.load() == [row()]
+
+
+def test_put_back_sends_the_saved_list_and_lets_the_game_go(app_file: Path):
+    silencer.save([row(7), row(9, muted=False)], Game())
+    held()
+    link = Game()
+    assert silencer.put_back(link) is True
+    assert link.commands == ["soundmute 7"] and not silencer.script_holds(GAME) and not silencer.needs_putting_back(GAME)
+
+
+@pytest.mark.parametrize("saved", [None, [], [row(muted=False)]], ids=["none saved", "empty", "nothing muted"])
+def test_put_back_with_nothing_to_restore_unmutes_the_game(app_file: Path, saved: list[dict[str, Any]] | None):
+    if saved is not None:
+        settings.update_app({silencer.KEY: saved})
+    held()
+    link = Game()
+    assert silencer.put_back(link) is True and link.commands == ["soundmute off"]
+
+
+def test_put_back_never_takes_an_unreadable_list_for_empty(app_file: Path, monkeypatch: pytest.MonkeyPatch):
+    silencer.save([row(7)], Game())
+    unreadable(monkeypatch, app_file)
+    held()
+    link = Game()
+    with pytest.raises(OSError):
+        silencer.put_back(link)
+    assert link.commands == [] and silencer.needs_putting_back(GAME) and not silencer.script_holds(GAME)
+
+
+def test_put_back_does_not_apply_an_invalid_list_either(app_file: Path):
+    jsonio.save(str(app_file), {"sound_silencer": [row(), row()]})
+    held()
+    link = Game()
+    with pytest.raises(ValueError, match="already in the list"):
+        silencer.put_back(link)
+    assert link.commands == [] and silencer.needs_putting_back(GAME)
+
+
+def test_put_back_uses_a_new_connection_when_the_runs_link_broke(app_file: Path, monkeypatch: pytest.MonkeyPatch):
+    silencer.save([row(7)], Game())
+    fresh = Game()
+    opener = Opener(fresh)
+    monkeypatch.setattr(silencer, "AgentLink", opener)
+    link = Game()
+    link.broken = "timed out"
+    held()
+    assert silencer.put_back(link) is True
+    assert fresh.commands == ["soundmute 7"] and opener.made == 1 and not silencer.needs_putting_back(GAME)
+
+
+def test_a_quick_put_back_asks_over_a_new_connection_first(app_file: Path, monkeypatch: pytest.MonkeyPatch):
+    silencer.save([row(7)], Game())
+    fresh = Game()
+    monkeypatch.setattr(silencer, "AgentLink", Opener(fresh))
+    link = Game()
+    held()
+    assert silencer.put_back(link, quick=True) is True
+    assert fresh.commands == ["soundmute 7"] and link.commands == []
+
+
+def test_a_quick_put_back_that_finds_no_game_does_not_wait_on_the_runs_link(app_file: Path, monkeypatch: pytest.MonkeyPatch):
+    silencer.save([row(7)], Game())
+    monkeypatch.setattr(silencer, "AgentLink", Opener())
+    link = Game()
+    held()
+    assert silencer.put_back(link, quick=True) is False
+    assert link.commands == [] and silencer.stale_games() == [] and not silencer.script_holds(GAME)
+
+
+def test_a_game_that_is_gone_leaves_no_trace(app_file: Path, monkeypatch: pytest.MonkeyPatch):
+    silencer.save([row(7)], Game())
+    monkeypatch.setattr(silencer, "AgentLink", Opener())
+    link = Game()
+    link.broken = "closed"
+    held()
+    assert silencer.put_back(link) is False
+    assert not silencer.script_holds(GAME) and not silencer.needs_putting_back(GAME)
+
+
+def test_both_connections_failing_leaves_the_game_stale(app_file: Path, monkeypatch: pytest.MonkeyPatch):
+    silencer.save([row(7)], Game())
+    monkeypatch.setattr(silencer, "AgentLink", Opener(error="refused"))
+    link = Game()
+    link.broken = "closed"
+    held()
+    with pytest.raises(AgentError, match="refused"):
+        silencer.put_back(link)
+    assert silencer.needs_putting_back(GAME) and silencer.stale_games() == [GAME]
+
+
+def test_an_answer_from_the_game_is_not_asked_again_over_a_new_connection(app_file: Path, monkeypatch: pytest.MonkeyPatch):
+    silencer.save([row(7)], Game())
+    opener = Opener(Game())
+    monkeypatch.setattr(silencer, "AgentLink", opener)
+    link = Game(hooked=False)
+    held()
+    with pytest.raises(AgentError, match="observer is unavailable"):
+        silencer.put_back(link)
+    assert opener.made == 0 and silencer.needs_putting_back(GAME)
+
+
+def test_whatever_goes_wrong_the_script_no_longer_holds_the_game(app_file: Path):
+    silencer.save([row(7)], Game())
+    held()
+    link = Game(RuntimeError("a bug"))                 # not an AgentError: nothing here expects it
+    with pytest.raises(RuntimeError, match="a bug"):
+        silencer.put_back(link)
+    assert not silencer.script_holds(GAME) and silencer.needs_putting_back(GAME)
+
+
+def test_give_back_says_what_happened_and_never_raises_what_it_expects(app_file: Path):
+    said: list[str] = []
+    silencer.give_back(Game(), said.append)                     # no script held the game: nothing, not a word
+    assert said == []
+    silencer.save([row(7)], Game())
+    held()
+    silencer.give_back(Game(), said.append)
+    assert said == ["the Sound Silencer's list is back in the game"]
+    held()
+    silencer.give_back(Game(AgentError("no sound")), said.append)
+    assert said[-1] == "the Sound Silencer's list wasn't put back: no sound" and silencer.needs_putting_back(GAME)
+
+
+def test_give_back_lets_a_bug_reach_carry_on_but_still_releases_the_game(app_file: Path):
+    silencer.save([row(7)], Game())
+    held()
+    said: list[str] = []
+    with pytest.raises(RuntimeError, match="a bug"):             # (the tests make a carried-on failure fatal)
+        silencer.give_back(Game(RuntimeError("a bug")), said.append)
+    assert said == ["the Sound Silencer's list wasn't put back: a bug"]
+    assert not silencer.script_holds(GAME) and silencer.needs_putting_back(GAME)
+
+
+def test_two_games_are_independent(app_file: Path):
+    other = GAME + 1
+    held()
+    second = Game()
+    second.pid = other
+    assert silencer.save([row(5)], second, pid=other) is True and second.commands == ["soundmute 5"]
+    assert silencer.script_holds(GAME) and not silencer.script_holds(other)
+
+
+def test_game_turn_is_one_at_a_time_per_game():
+    import threading
+    inside = threading.Event()
+    release = threading.Event()
+    order: list[str] = []
+
+    def first() -> None:
+        with silencer.game_turn(GAME):
+            order.append("first in")
+            inside.set()
+            release.wait(5)
+            order.append("first out")
+
+    def second() -> None:
+        with silencer.game_turn(GAME):
+            order.append("second")
+    one = threading.Thread(target=first)
+    one.start()
+    assert inside.wait(5)
+    two = threading.Thread(target=second)
+    two.start()
+    with silencer.game_turn(GAME + 1) as free:          # another game has its own turn
+        assert free is True
+    with silencer.game_turn(GAME, wait=False) as taken:          # one that won't wait is told so
+        assert taken is False
+    two.join(0.2)
+    assert order == ["first in"]                          # the second waits its turn
+    release.set()
+    one.join(5)
+    two.join(5)
+    assert order == ["first in", "first out", "second"]
+
+
+def test_a_game_without_a_known_number_still_has_a_turn_and_a_state():
+    with silencer.game_turn(None) as taken:
+        assert taken is True
+        silencer.script_takes(None)
+    assert silencer.script_holds(None) and silencer.stale_games() == []
+    silencer.settled(None)
+    assert not silencer.script_holds(None)
+
+
+def test_an_old_saved_list_loads_and_saves_unchanged(app_file: Path):
+    """The file's format is the one the Silencer always had: a list of {id, name, muted}."""
+    old = [dict(id=7, name="Fireball", muted=True), dict(id=8, name="", muted=False)]
+    settings.save_app(dict(language="ur", sound_silencer=old, unrelated={"keep": 1}))
+    assert silencer.load(strict=True) == old
+    link = Game()
+    silencer.save(silencer.load(), link, pid=GAME)
+    assert silencer.load() == old and link.commands == ["soundmute 7"]
+    app = settings.load_app()
+    assert app["language"] == "ur" and app["unrelated"] == {"keep": 1}
+    held()
+    silencer.put_back(link)
+    assert silencer.load() == old and settings.load_app()["language"] == "ur"

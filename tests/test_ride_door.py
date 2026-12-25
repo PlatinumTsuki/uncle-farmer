@@ -159,7 +159,7 @@ def test_a_script_waiting_for_every_sound_or_none_still_works() -> None:
 
 def test_a_door_that_keeps_refusing_never_sets_off_the_ways_out() -> None:
     """Walks in the cabin are no place to be stuck at: the stuck count starts over after them, and
-    while they last get_unstuck (another door back, the hearthstone) is never tried."""
+    while they last get_unstuck (another door back, the hearthstone if the stones box is ticked) is never tried."""
     cabin = Cabin(Clock())
     b = Rider(cabin)
     seen: list[bool] = []
@@ -199,6 +199,20 @@ def test_a_walk_that_fails_gives_the_door_up_and_waits() -> None:
     assert b.wait_ride(CAB) == TO
     assert len(b.walks) == 1 and cabin.since() >= cabin.put_out
     assert any("couldn't walk to the cable car's door" in line for line in b.lines)
+
+
+def test_a_stuck_stop_for_the_stones_box_passed_over_keeps_its_cause() -> None:
+    """A non-final stop is swallowed here and the ride goes on: the run did not end on it, and the line that
+    gave the door up carries the cause."""
+    cabin = Cabin(Clock())
+    b = Rider(cabin)
+    why = ('stuck near 8,4; the hearthstone was not used because "Use teleport stones and the hearthstone from the '
+           'bag in routes and when stuck" is unticked')
+    stop = Stopped(why)
+    stop.told = True
+    b.walk_error = stop
+    assert b.wait_ride(CAB) == TO
+    assert any(why in line and "couldn't walk to the cable car's door" in line for line in b.lines)
 
 
 def test_the_players_stop_is_never_swallowed() -> None:

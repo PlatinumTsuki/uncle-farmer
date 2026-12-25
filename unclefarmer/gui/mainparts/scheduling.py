@@ -33,6 +33,7 @@ class SchedulingMixin(FrameParts):
         self.schedule_timer.Start(TICK_MS)
         applog.bootup.note("schedules: %d, looked at every %d s" % (len(self.scheduler.items), TICK_MS // 1000))
         wx.CallAfter(self.schedule_tick)     # times missed while the app was closed are written down now
+        self.restore_lost(start=True)        # what a deleted plan had disabled, and its thing made again meanwhile
 
     @staticmethod
     def now() -> dt.datetime:
@@ -98,7 +99,9 @@ class SchedulingMixin(FrameParts):
         mark: tuple[str, str] | None = getattr(run, "schedule", None)
         if mark is None:
             return
-        if getattr(run, "failed", False) or reason.startswith(_("unexpected error: {err}", err="").rstrip()):
+        if getattr(run, "closed_by_force", False):
+            outcome = "stopped"         # the player ended its game's program: not an error, whatever the run saw
+        elif getattr(run, "failed", False) or reason.startswith(_("unexpected error: {err}", err="").rstrip()):
             outcome = schedule.FAILED
         elif run.ended_by_itself:
             outcome = "finished"

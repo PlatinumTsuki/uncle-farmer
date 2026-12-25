@@ -239,6 +239,9 @@ class Carried(FarmingRunner):
     def position(self) -> dict[str, Any] | None:
         return None
 
+    def phase(self) -> tuple[bool, bool]:
+        return False, False
+
 
 def after_run(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, **kw: Any) -> Any:
     run, logs, jobs = farming_run(monkeypatch, tmp_path, True, True, runner=Carried, **kw)

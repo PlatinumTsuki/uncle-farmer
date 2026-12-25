@@ -169,6 +169,23 @@ def test_the_import_question_says_what_is_replaced_and_what_is_kept() -> None:
         assert replaced_key not in settings.CHARACTER_SPECIFIC_PROFILE_KEYS
 
 
+def test_the_import_question_names_the_source_as_the_windows_do_not_by_its_file_key() -> None:
+    # an export carries the character's profile key (name, server and id joined by a control character)
+    from unclefarmer import settings
+    key = settings._PROFILE_ID_SEPARATOR.join(("Hero", "S1", "5"))
+    shown = settings.profile_display(key)
+    assert shown == "Hero - S1"
+    for exists in (True, False):
+        text = editing.import_confirmation("Bob", key, exists=exists)
+        assert shown in text and "\x1f" not in text and key not in text
+    # a plain name, as older exports and ordinary profile files give, reads as it did
+    assert "exported from Bob?" in editing.import_confirmation("Hero", "Bob", exists=True)
+    # a profile known by its name and id only (no server)
+    by_id = settings._PROFILE_ID_SEPARATOR.join(("Bob", "", "7"))
+    both = editing.import_confirmation(key, by_id, exists=True)
+    assert "\x1f" not in both and settings.profile_display(by_id) in both
+
+
 def test_profile_import_uses_existing_case_insensitive_destination_name() -> None:
     names, suggested = editing.import_destinations("Atomix", ["atomix", "Baker"])
     assert names == ["atomix", "Baker"]

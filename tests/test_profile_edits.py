@@ -134,11 +134,13 @@ def test_an_unreadable_mark_list_is_ignored() -> None:
 
 # ---------------------------------------------------------------- importing a character
 def test_only_a_character_file_can_be_imported(tmp_path: Path) -> None:
-    for name, raw in (("settings.json", {"language": "en", "game_speech": "always", "speak": True}),
-                      ("plan.json", {"drop_keep_minutes": 5, "level_keep_xp": 100})):
+    for name, raw, message in (("settings.json", {"language": "en", "game_speech": "always", "speak": True},
+                                "application's settings file"),
+                               ("plan.json", {"drop_keep_minutes": 5, "level_keep_xp": 100},
+                                "doesn't contain character settings")):         # (a plan with nothing of its own filled in)
         path = tmp_path / name
         path.write_text(json.dumps(raw), encoding="utf-8")
-        with pytest.raises(ValueError, match="doesn't contain character settings"):
+        with pytest.raises(ValueError, match=message):
             settings.read_profile_export(str(path))
 
 

@@ -21,8 +21,8 @@ from ..clock import CLOCK, Clock, clock_for
 from ..errors import carry_on
 from ..i18n import _
 from ..link import agents, AgentError, AgentLink, server_name
-from . import (chain, chores, deadserver, keyboard, keyslots, medals, restarts, resume, takeback, talents, teamlead, triggers,
-               xpcard)
+from . import (chain, chores, deadserver, keyboard, keyslots, medals, restarts, resume, takeback, talents, teamlead, town,
+               triggers, xpcard)
 from .bot import Bot, Respawned, Stopped
 from .botparts.base import GameBroken, GameLost, WrongCharacter
 from .botparts.parts import Sighting, Where
@@ -63,6 +63,10 @@ class Run(threading.Thread):
     last_seen: Callable[[str], Sighting | None] | None
     tell: Callable[[str], None] | None
     kind: str = ""          # plan, script, errand, tool or trigger; "" until the window says
+    # The player ended this game's program (Shift+Delete, Force-close this game): the window says so itself, so the
+    # run's own "stopped: lost the connection to the game" is written down but not spoken as well. Set by the window
+    # (gui/mainparts/games.py) before the program is ended, and put back if the game could not be closed.
+    closed_by_force: bool = False
     follows: str | None
 
     def __init__(self, text: str, title: str, pid: int, on_log: Callable[[str, bool, "Run"], None],
@@ -95,6 +99,7 @@ class Run(threading.Thread):
         self.started = self.clock.time()
         self.walk = walk
         self.why = ""                 # why the run ended, as the end will tell it (set as the run closes)
+        self.told_why = ""            # a reason the bot already said aloud when the run stopped on it (Stopped.told)
         self.done_called = False      # on_done() has run: it runs once, however the end went
         self.end_failures: list[tuple[str, Exception]] = []   # what failed on the way out (the end goes on regardless)
         # Where this plan or script is (engine/resume.py): kept when the run doesn't end - the game
@@ -119,6 +124,15 @@ class Run(threading.Thread):
         self.stage = ""                  # "after" once the After farming list is under way (kept with the run's place)
         self.after_done: list[str] = []  # the After farming steps that are over, in order (kept with the place)
         self.carried_in_after = False    # carried on from inside the After list: no farming, only what is left of it
+        # carried on once the script's own lines were over (inside on_stop, or on the way to the end place
+        # after it): no farming and none of the preamble, only what is left of the end
+        self.carried_in_on_stop = False
+        # the last place kept while the script's own lines ran, and whether the end took one of their Stops
+        # for a symptom of a lost game (a dead server, a frozen game; a game found lost at on_stop's very
+        # first check counts too, _lost_as_on_stop_began): then it is the place the run carries on from,
+        # not the one on_stop kept after it (_body_place_back)
+        self.body_row: dict[str, Any] | None = None
+        self.symptom = False
         # how the run ended, for a character chain: "" (as the flags say), "done" (its drop time or level
         # rule kept it from farming: nothing more today), "day_over" (the daily stop), "called_away"
         # (come, home), "player" (another character came in, or the game went while paused)
@@ -172,11 +186,11 @@ class Run(threading.Thread):
         lost game keeps to carry on from, was cleared."""
         self.failed = True
         if isinstance(e, GameLost):
-            self.game_lost = True
+            self.game_lost = self.symptom = True
             self.lost_connection, self.login_refused = e.connection, e.refused
         else:
             self.other_character = True
-        self.log(str(e), speak=True)
+        self.log(str(e), speak=not (self.closed_by_force and isinstance(e, GameLost)))
 
     def log(self, message: str, speak: bool=False) -> None:
         line = "%s  %s" % (time.strftime("%H:%M:%S"), message)
@@ -200,7 +214,7 @@ class Run(threading.Thread):
             # or the PC as if farming had ended hides what happened. The player restarts the game.
             reason = str(e)
             self.failed = True
-            self.game_lost = True
+            self.game_lost = self.symptom = True
         except triggers.TriggerFailed as e:
             reason = str(e)
             self.failed = True
@@ -357,9 +371,7 @@ class Run(threading.Thread):
                                    "wrong character", other=character, name=settings.profile_display(self.profile)))
         # The Games list may already know this client's server.  Keep that confirmed identity if
         # one server lookup briefly fails while starting the run.
-        if not (self.profile and settings.same_character(self.profile, observed)
-                and settings.profile_server(self.profile)):
-            self.profile = observed
+        self.profile = settings.run_key(self.profile, observed)
         applog.thread("run %d %s" % (self.pid, character))
         profile, found = self._profile(link, self.profile)
         if self.log_path is None and found.get("id") == entity_id and found.get("name") == character:
@@ -382,6 +394,10 @@ class Run(threading.Thread):
             main, subs, on_stop = parse(self.text)
         except (ScriptError, ValueError):
             return True
+        if self._carrying_on_on_stop():
+            # only what is left of on_stop runs: it spends the drop time only when it, or a sub it calls,
+            # farms (else a day's stop passed since would keep the end of the run from being finished)
+            return triggers.farms_public(triggers.called_from(on_stop, subs))
         return triggers.farms_public(main + on_stop, subs)
 
     def _checks_only(self) -> bool:
@@ -748,8 +764,11 @@ class Run(threading.Thread):
         if getattr(script, "own_lists", False):     # (a test's stand-in runner has none)
             # `triggers off` (Run, Autopilot's script of the day): its steps are written into it
             self.before_farming_done = self.after_farming_done = True
+        if self.carried_in_on_stop:
+            # cut off once the script's own lines were over: the farming is done, none of the preamble comes again
+            self._carry_on_stop_state(bot, script)
         # (nothing but "Check only" lines: none of a run's preamble, a "dungeon check" counted as farming)
-        if kind not in ("errand", "tool") and not self.walk and not getattr(bot, "check_only", False):
+        elif kind not in ("errand", "tool") and not self.walk and not getattr(bot, "check_only", False):
             if triggers.farms(script.main, script.subs):
                 bot.team_at_end = True         # the Team tab's end, for the runs its start is for
                 self._level_first(bot, script.main, triggers.farms_public(script.main, script.subs))
@@ -780,6 +799,8 @@ class Run(threading.Thread):
         """The run stopped itself (stuck, a stop rule, the drop time...): a frozen game says so;
         otherwise guard, and end somewhere safe unless asked to stay."""
         reason = str(e)
+        if getattr(e, "told", False):
+            self.told_why = reason        # said aloud when it was decided: the end writes it down, and says no more
         if isinstance(e, GameLost):
             self.failed = self.game_lost = True     # nothing to guard: our character isn't in the game
             self.lost_connection, self.login_refused = e.connection, e.refused
@@ -791,7 +812,7 @@ class Run(threading.Thread):
                 broken = False
             except GameBroken as why:
                 reason, broken = str(why), True
-                self.failed = self.game_lost = True      # opened again (the window's revive)
+                self.failed = self.game_lost = self.symptom = True      # opened again (the window's revive)
             except Exception:      # the game gone: guard finds that out itself
                 broken = False
             if not broken and self._server_was_dead(bot, e):
@@ -819,10 +840,10 @@ class Run(threading.Thread):
             self.lost_connection = True
         except GameLost as lost:
             self.lost_connection, self.login_refused = lost.connection, lost.refused
-            self.log(str(lost), speak=True)
+            self.log(str(lost), speak=not self.closed_by_force)
         except Stopped:                 # stopped by the player, or another character is in: guard sees to it
             return False
-        self.failed = self.game_lost = True
+        self.failed = self.game_lost = self.symptom = True
         return True
 
     @staticmethod
@@ -1024,7 +1045,7 @@ class Run(threading.Thread):
         else:
             self.failed = self.game_lost = True       # frozen, or the connection gone
             self.log(str(e) if isinstance(e, GameBroken) else _("lost the connection to the game") if str(e) != "no_game"
-                     else _("the game isn't running with the agent"), speak=True)
+                     else _("the game isn't running with the agent"), speak=not self.closed_by_force)
 
     @staticmethod
     def _farming_over(bot: Bot) -> None:
@@ -1077,8 +1098,11 @@ class Run(threading.Thread):
         """Carrying on an interrupted run (the window set resume_row): its place, when it is the
         same plan or script as then; an edited one starts from its beginning."""
         if not self.keeps_place():
+            if self.chain_gathering() and self.resume_row is not None:
+                self._take_bag(self.resume_row)     # no place to go back to, but it is the same run
             return
         self.script = script
+        script.on_place = self.save_place      # once its own lines are over, each line of on_stop is kept as it begins
         row = self.resume_row
         if row is None:
             return
@@ -1087,6 +1111,7 @@ class Run(threading.Thread):
             self.log(_("{what} changed since it was interrupted, so it starts from the beginning", what=self.title))
             return
         self._take_start(row)
+        self._take_bag(row)
         if self._carrying_on_after_list():
             self.carried_in_after, self.stage = True, "after"
             saved: Any = row.get("after_done")
@@ -1094,9 +1119,16 @@ class Run(threading.Thread):
                 if isinstance(saved, list) else []
         else:
             script.resume_from(row)
+            self.carried_in_on_stop = bool(getattr(script, "carrying_ending", False))
+            if not self.carried_in_on_stop:
+                self.body_row = dict(row)         # (what a Stop taken for a lost game goes back to: _body_place_back)
         if self.tally is not None and isinstance(row.get("chain"), str):
             self.tally.chain = row["chain"]      # the results add the parts up at the end
-        self.log(_("carrying on the interrupted run of {what}", what=self.title), speak=True)
+        if self.carried_in_on_stop:
+            self.log(_("carrying on the end of {what}: only the steps after farming are left", what=self.title),
+                     speak=True)
+        else:
+            self.log(_("carrying on the interrupted run of {what}", what=self.title), speak=True)
 
     def _carrying_on_after_list(self) -> bool:
         """The row this run is carried on from was saved inside the After farming list (and is of this
@@ -1104,6 +1136,28 @@ class Run(threading.Thread):
         row = self.resume_row
         return (row is not None and row.get("stage") == "after" and self.keeps_place()
                 and row.get("text") == resume.fingerprint(self.text))
+
+    def _carrying_on_on_stop(self) -> bool:
+        """The row this run is carried on from was saved once the script's own lines were over - in on_stop
+        or on the way to the end place after it (resume.ON_STOP) - and is of this very plan or script.
+        The After list comes first: a row saved in it says so ("stage") whatever else it holds."""
+        row = self.resume_row
+        return (row is not None and row.get("stage") != "after" and resume.on_stop_cause(row) is not None
+                and self.keeps_place() and row.get("text") == resume.fingerprint(self.text))
+
+    def _carry_on_stop_state(self, bot: Bot, script: Runner) -> None:
+        """What the end of a run reads of the part before it, set without doing anything of it: the run had
+        farmed (or not: the after-stop action and the After list are for a run that did), its Before list is
+        done, the Team tab's end is due. The Before farming list, the talents, the medals, the chores and
+        the team come before farming, which is over: none of them comes again."""
+        cause: dict[str, Any] = getattr(script, "ending", None) or {}
+        self.before_farming_done = True
+        places: Any = (self.resume_row or {}).get("before_places")
+        if isinstance(places, dict):
+            self.before_places.update(cast("dict[str, Any]", places))     # (kept in the next row too)
+        bot.farmed = cause.get("farmed") is True
+        if triggers.farms(script.main, script.subs):
+            bot.team_at_end = True
 
     def _take_start(self, row: dict[str, Any]) -> None:
         """Where the first part of this run started - "back to start" and `home` mean that place, not
@@ -1118,6 +1172,19 @@ class Run(threading.Thread):
         bot.start_place = (where[0], where[1], where[2])
         name = where[3] if len(where) > 3 else None
         bot.start_name = name if isinstance(name, str) else None
+
+    def _take_bag(self, row: dict[str, Any]) -> None:
+        """The bag the first part of this run began with (only_this_run: what was ours, not the run's):
+        a run carried on is the same run, so what its first part picked up is still its own - taken up
+        again from the bag now, all of it would be "before the run" and never sold or stored. A row
+        that has none (an older version's), a damaged one, or one saved by an agent that numbered the
+        items differently changes nothing: the run reads its start itself, at its first farm."""
+        bot = self.bot
+        start = resume.bag_from_row(row.get("bag_start"))
+        if bot is None or start is None or getattr(bot, "bag_start", None) is not None:
+            return
+        if town.start_fits(bot, start):
+            bot.bag_start = start
 
     def _carried_on_past_before(self) -> bool:
         """The interrupted run had done its Before farming list: not again."""
@@ -1142,9 +1209,10 @@ class Run(threading.Thread):
         if script is None or not key:
             return
         try:
+            phase = script.phase()      # (this may be the thread that keeps the place now and then: see below)
             where: dict[str, Any] | None = script.position()
             after = self.stage == "after"
-            if where is None and after:
+            if after:
                 where = {"path": [], "vars": {}, "minutes": 0.0, "kills": 0}   # the script is over: only its list is left
             if where is None:
                 return
@@ -1154,6 +1222,9 @@ class Run(threading.Thread):
             place: Where | None = getattr(self.bot, "start_place", None)
             if place:                  # the whole run's start, kept through every part carried on
                 row["start"] = [int(place[0]), int(place[1]), int(place[2]), getattr(self.bot, "start_name", None)]
+            bag = resume.bag_row(self.bot)
+            if bag is not None:        # the bag the run began with: what was already in it is not the run's
+                row["bag_start"] = bag
             if after:
                 row["stage"] = "after"
                 row["after_done"] = list(self.after_done)
@@ -1163,7 +1234,11 @@ class Run(threading.Thread):
             if tally is not None:      # the first part's start names the whole run's parts
                 row["chain"] = tally.chain or stats.start_stamp(tally.started)
             with self.place_lock:
-                if not self.place_done:
+                # A place read as the script's own lines ended (or on_stop did) is older than the one the
+                # script's thread keeps itself at that moment: writing it would put the run back where it was.
+                if not self.place_done and script.phase() == phase:
+                    if not after and resume.ON_STOP not in row:
+                        self.body_row = dict(row, day=daily.game_day())      # (see _body_place_back)
                     resume.save(key, row)
         except Exception as e:      # a place that can't be kept must never stop the run
             carry_on(e, "keeping the run's place")
@@ -1181,11 +1256,42 @@ class Run(threading.Thread):
                 and self.login_refused not in takeback.BANNED)
         try:
             if keep:
+                self._body_place_back()
                 self.log(_("the run's place is kept: it can carry on from there"))
             else:
                 resume.clear(self.profile)
         except Exception as e:
             carry_on(e, "settling the run's place")
+
+    def _body_place_back(self) -> None:
+        """The script's own lines ended on a Stop of trouble (not a rule, the day's stop or a call), and the end
+        took that Stop for a symptom of a lost game (the server was dead, the game frozen, the game gone as
+        the run guarded its way out): the run carries on in its lines, where it was, as it did before on_stop
+        kept a place of its own - not in the on_stop that followed the Stop, which would go on to end the
+        run for good, with no more farming. A game found lost at the very first check of on_stop (GameLost, a
+        lost connection) is the same symptom: nothing of on_stop had run to lose it, so it was gone as the
+        script stopped. The place on_stop kept stays when the game was lost for itself, later in on_stop, when
+        the lines ended by themselves or on purpose, in After list rows, and in a run that is only carrying
+        on the end of another (it has no lines of its own: the row it began from is the place)."""
+        script = self.script
+        cause: Any = getattr(script, "ending", None)
+        if (not (self.symptom or self._lost_as_on_stop_began(script)) or self.stage == "after"
+                or not isinstance(cause, dict) or not self.profile
+                or cast("dict[str, Any]", cause).get("why") != "stopped"
+                or cast("dict[str, Any]", cause).get(resume.ON_PURPOSE) or getattr(script, "carrying_ending", False)):
+            return
+        if self.body_row is not None:
+            bag = resume.bag_row(self.bot)
+            if bag is not None:     # the bag the run began with, as known now (a row saved before its first farm has none)
+                self.body_row["bag_start"] = bag
+            resume.save(self.profile, self.body_row)
+        else:
+            resume.clear(self.profile)            # no place was kept yet: the run begins again, as with none
+
+    def _lost_as_on_stop_began(self, script: Any) -> bool:
+        """The game was found lost at the very first check of the script's on_stop block (it has lines, and the
+        first of them never got past that check): it was already gone as the script stopped."""
+        return bool(self.game_lost and getattr(script, "on_stop", None) and not getattr(script, "ending_begun", True))
 
     # ---------------------------------------------------------------- the end
     def _end(self, app: dict[str, Any], reason: str) -> None:
@@ -1242,7 +1348,10 @@ class Run(threading.Thread):
         if self.link:
             self._pause_card(bot)
             self._let_go(app, bot, self.link)
-        self.log(_("stopped: {why}", why=reason), speak=True)
+        # (a reason the bot said aloud when it stopped on it is written down here, not said a second time;
+        # nor is one when the player closed the game by force: the window says that itself)
+        self.log(_("stopped: {why}", why=reason),
+                 speak=not (self.closed_by_force or (self.told_why and reason == self.told_why)))
         tell = getattr(self, "tell", None)
         if tell and not self.stop_event.is_set() and reason != _("arrived"):
             try:
@@ -1297,7 +1406,8 @@ class Run(threading.Thread):
             carry_on(e, "the last readings for the results")
 
     def _let_go(self, app: dict[str, Any], bot: Bot | None, link: AgentLink) -> None:
-        """The keys let go, the game's speech back, and the after-stop action, then the link closed."""
+        """The keys let go, the game's speech back, and the after-stop action, then the link closed. (The
+        sounds a script muted are not the run's to give back: each script does, as it ends.)"""
         try:
             if bot is not None and hasattr(bot, "let_go"):
                 bot.let_go()      # only this run's keys; a `keysup` could drop another controller's

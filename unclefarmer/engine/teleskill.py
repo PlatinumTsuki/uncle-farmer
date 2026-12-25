@@ -18,10 +18,12 @@ from __future__ import annotations
 
 import os
 import threading
+from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
 from .. import applog, jsonio as json, paths, travel
 from ..errors import carry_on
+from . import combat
 
 if TYPE_CHECKING:
     from .bot import Bot
@@ -45,6 +47,17 @@ def _who(b: Bot) -> str:
     return str(getattr(b, "profile_key", None) or getattr(b, "character", None) or "")
 
 
+def listed(reply: object) -> list[str] | None:
+    """The teleport skills a `mem skills` reply lists (those of travel.SPELLS, in its order), or None
+    when the reply isn't a skills list at all (an error reply, an agent with no such section): a
+    character that lists no teleport skill is [], one whose list can't be read is None."""
+    rows: object = reply.get("combat") if json.is_object(reply) else None
+    if not json.is_array(rows):
+        return None
+    names = {str(r.get("name")) for r in rows if json.is_object(r)}
+    return [s for s in travel.SPELLS if s in names]
+
+
 def skills(b: Bot) -> list[str]:
     """The teleport skills this character has learned (`mem skills`), read once a run."""
     have: list[str] | None = b.__dict__.get("teleport_skills")
@@ -52,21 +65,50 @@ def skills(b: Bot) -> list[str]:
         link = getattr(b, "a", None)
         if link is None:               # no game link (a stand-in with no agent): nothing to cast
             return []
-        sk = link.json("mem skills")
-        rows: list[dict[str, Any]] = sk.get("combat", []) if json.is_object(sk) else []
-        names = {str(r.get("name")) for r in rows}
-        have = [s for s in travel.SPELLS if s in names]
+        have = listed(link.json("mem skills")) or []
         b.__dict__["teleport_skills"] = have
     return have
 
 
-def places(b: Bot, skill: str) -> list[str]:
-    """The places this character's skill lists: learned from its menu, else the recorded ones."""
-    row: object = _read().get(_who(b))
+def places_of(who: str, skill: str) -> list[str]:
+    """The places the skill lists for the character kept under the profile key who: learned from its
+    menu, else the recorded ones. Reads the learned file only."""
+    row: object = _read().get(who)
     mine: object = row.get(skill) if json.is_object(row) else None     # (a row of another shape is no note)
     if mine and json.is_array(mine):
         return [p for p in mine if travel.spell_landing(skill, p)]
     return list(travel.SPELLS.get(skill, {}))
+
+
+def places(b: Bot, skill: str) -> list[str]:
+    """The places this character's skill lists: learned from its menu, else the recorded ones."""
+    return places_of(_who(b), skill)
+
+
+def skills_allowed(p: Mapping[str, Any] | None) -> bool:
+    """May travel plan with the class's teleport skill? The player's box (use_teleport_skills, on when
+    a profile never had the key). The one place that reads it."""
+    return bool((p or {}).get("use_teleport_skills", True))
+
+
+def could_teleport(p: Mapping[str, Any] | None) -> bool:
+    """Can this character's class have a teleport skill? Told by the class its last scan recorded
+    (profile["scan"]["class"]); True when that isn't known - no scan yet, a class the skill data
+    doesn't have - so only a class known to have none is spared a look at the game."""
+    scan: object = (p or {}).get("scan")
+    cls: object = scan.get("class") if json.is_object(scan) else None
+    know = combat.knowledge().get(cls) if isinstance(cls, str) else None
+    if know is None:
+        return True
+    return any(row["name"] in travel.SPELLS for row in know)
+
+
+def options_for(p: Mapping[str, Any] | None, who: str, have: Sequence[str]) -> list[travel.Spell]:
+    """(skill, place) pairs travel may plan with for a character that has learned the skills `have`, its
+    learned places kept under the profile key who: none when the profile switches the skills off."""
+    if not skills_allowed(p):
+        return []
+    return [(s, place) for s in have for place in places_of(who, s)]
 
 
 def options(b: Bot) -> list[travel.Spell]:
@@ -75,10 +117,10 @@ def options(b: Bot) -> list[travel.Spell]:
     is to get there, and the cast gets off the Swift beast first (cast_teleport), the way on gets
     back on it. (Seen: an Elf walked 4 minutes to White Bone Cave, West Sealing Tower lands 40
     cells from its entrance.)"""
-    if not b.p.get("use_teleport_skills", True):
+    if not skills_allowed(b.p):
         return []
     try:
-        return [(s, p) for s in skills(b) for p in places(b, s)]
+        return options_for(b.p, _who(b), skills(b))
     except Exception as e:                  # a skill list that can't be read: plan without them
         carry_on(e, "reading the teleport skills")
         return []

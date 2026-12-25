@@ -87,6 +87,85 @@ def test_a_run_lost_before_its_first_save_starts_its_plan_again(can_log_in: None
     assert row["item"] == "plan:Night" and row["text"] == resume.fingerprint(run.text) and "path" not in row
 
 
+def marked_row(text: str, why: str = "end") -> dict[str, Any]:
+    """The place a run cut inside its script's on_stop block keeps (engine/resume.py, ON_STOP)."""
+    return {"item": "plan:Night", "text": resume.fingerprint(text), "path": [{"i": 1}], "before_done": True,
+            "start": [5121, 10, 20, "Wolf Prairie"], "before_places": {"1:lose_xp": {"xp_goal": {"goal": 1}}},
+            resume.ON_STOP: {"why": why, "farmed": True, "upto": 1, "path": [{"i": 0}]}}
+
+
+def test_a_game_lost_inside_on_stop_is_opened_again_with_the_marked_row(can_log_in: None) -> None:
+    run = lost_run()
+    resume.save(HERO, marked_row(run.text))
+    frame = window()
+    revive(frame, run)
+    assert len(frame.reopened) == 1
+    _key, row, _item = frame.reopened[0]
+    cause = resume.on_stop_cause(row)
+    assert cause is not None and cause["why"] == "end" and cause["path"] == [{"i": 0}] and cause["farmed"] is True
+    assert row["start"] == [5121, 10, 20, "Wolf Prairie"] and row["before_places"] == marked_row(run.text)["before_places"]
+    assert resume.restarts_today(HERO) == 1                      # one of the day's three, as for any lost game
+
+
+def test_the_fourth_loss_of_the_day_inside_on_stop_ends_the_run_there(can_log_in: None) -> None:
+    for _n in range(resume.RESTARTS_MOST):
+        resume.note_restart(HERO)
+    run = lost_run()
+    resume.save(HERO, marked_row(run.text))
+    frame = window()
+    revive(frame, run)
+    assert frame.reopened == [] and resume.get(HERO) is None
+
+
+def test_a_game_lost_just_after_the_reset_still_carries_the_marked_row_on_in_the_same_session(
+        can_log_in: None) -> None:
+    """The offer made when the app starts keeps to the game day; a game lost while the app runs does not (the
+    cleaning up begun before the reset is carried on, not forgotten)."""
+    run = lost_run()
+    resume.save(HERO, dict(marked_row(run.text), day="2026-11-01"))
+    frame = window()
+    revive(frame, run)
+    assert len(frame.reopened) == 1 and resume.on_stop_cause(frame.reopened[0][1]) is not None
+
+
+def test_a_marked_row_is_offered_again_when_the_app_starts_and_the_day_is_the_same() -> None:
+    resume.save(HERO, marked_row("farm map=5121\n"))
+    resume.save(settings.character_profile("Bob", 2, "S1"), dict(marked_row("farm map=5121\n"), day="2026-11-01"))
+    frame = Window(items=[("plan", "Night")])
+    rows = carry_part.CarryOnMixin.carry_on_rows(cast(Any, frame))
+    assert [key for key, _row, _item in rows] == [HERO]
+
+
+def test_a_lost_plan_is_opened_again_with_the_bag_it_began_with(can_log_in: None) -> None:
+    """What the first part of a run picked up stays its own (only_this_run): the new game's run is the same run."""
+    frame = window()
+    revive(frame, lost_run(bot=SimpleNamespace(bag_start={101: 40})))
+    assert frame.reopened[0][1]["bag_start"] == {"#101": 40}
+
+
+def test_a_chain_s_gathering_lost_is_opened_again_with_the_bag_it_began_with(can_log_in: None) -> None:
+    """It keeps no place, but is carried on up to three times a day: each time with its start of the bag."""
+    frame = window()
+    run = lost_run(kind="tool", title="gather", in_chain=True, bot=SimpleNamespace(bag_start={101: 40}))
+    assert run.chain_gathering()
+    revive(frame, run)
+    key, row, item = frame.reopened[0]
+    assert key == HERO and item == ("tool", "gather") and row == {"bag_start": {"#101": 40}}
+    again = window()
+    revive(again, lost_run(kind="tool", title="gather", in_chain=True, bot=SimpleNamespace(bag_start=None)))
+    assert again.reopened[0][1] == {}                          # no start yet (it never farmed or gathered): none given
+
+
+def test_a_game_that_comes_back_by_itself_carries_on_with_its_bag_start(can_log_in: None) -> None:
+    carried: list[Any] = []
+    frame = window()
+    frame.back_on_line = returning(True)                         # type: ignore[method-assign]
+    frame.carry_on = lambda rows, ours_only=False: carried.extend(rows)      # type: ignore[attr-defined]
+    run = lost_run(kind="tool", title="gather", in_chain=True, bot=SimpleNamespace(bag_start={102: 3}))
+    revive(frame, run)
+    assert carried == [(HERO, {"bag_start": {"#102": 3}}, ("tool", "gather"))] and frame.reopened == []
+
+
 def test_after_three_restarts_in_a_day_the_run_ends(can_log_in: None) -> None:
     for _n in range(resume.RESTARTS_MOST):
         resume.note_restart(HERO)

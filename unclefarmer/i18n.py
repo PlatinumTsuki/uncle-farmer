@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import gettext
 import os
+import re
 from typing import TYPE_CHECKING, Any
 
 from . import paths
@@ -48,6 +49,23 @@ def _(text: str, **values: Any) -> str:
 def N_(text: str) -> str:
     """Marks a string kept in a table for translation; _() translates it where it is shown."""
     return text
+
+
+_TRAILING_MARK = re.compile(r"\s*\(&[^&)]\)(?=\s*:?\s*(?:\.\.\.|\u2026)?\s*$)")    # "Ekle (&A)", "Ekle (&A)...", "Sesler (&M):"
+
+
+def without_mark(label: str) -> str:
+    """A label as it is read out, without its Alt letter: the & before a letter ("&Add") and the
+    "(&A)" some translations put at the end ("Ekle (&A)", also before "..." or a colon). A real
+    ampersand is written &&."""
+    text = _TRAILING_MARK.sub("", label)
+    return text.replace("&&", "\0").replace("&", "").replace("\0", "&")
+
+
+def label_name(label: str) -> str:
+    """What a field's label names, as it is read out: without its Alt letter, its colon and the space some
+    languages put before the colon ("&Muted Sounds:" -> "Muted Sounds", "Sons &muets :" -> "Sons muets")."""
+    return without_mark(label).strip().rstrip(":").strip()
 
 
 def languages() -> list[tuple[str, str]]:

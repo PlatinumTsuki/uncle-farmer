@@ -28,7 +28,8 @@ One command per line; `#` starts a comment. Blocks end with `end`.
                                      Triggers lists don't run around it (Run, Autopilot writes it)
     enhance [check]                  run the Equipment Enhancer as set in Tools (check: only look)
     chores [check] [only=a,b]        the day's chores as set in Tools, Daily chores, each once a game
-                                     day: bank, pet_rebirth, contribution_chests, donation, construction, feed, secret_room
+                                     day: bank, pet_rebirth, contribution_chests, donation, construction, firing, feed,
+                                     secret_room
     bounties [check]                 ask the officers ticked in Tools, Hunting bounties for what they pay
     construction_scan [publish=<kind>]  read how far the gang's constructions are; or send the last report
                                      (announcement, broadcast or system: it takes a gang elder);
@@ -37,11 +38,14 @@ One command per line; `#` starts a comment. Blocks end with `end`.
                                      or one line (without it, Tools, Construction scanner decides);
                                      add taken=yes or taken=no: the highlands taken from other gangs too
     gather [check]                   fish, mine or collect herbs as set in Tools, Gathering: the
-                                     gang's area once a day, then outside; sells the collection
+                                     gang's area once a day, then outside; sells the collection (only
+                                     what it gathered with "only what this run picked up" ticked)
     lose_xp [check]                  die to guards until the next level needs the experience set
-                                     in Tools, XP loser (check: only read the numbers and look)
-    dungeon [check] [<cave>]         the cave named (Spider cave, Scorpion Cave), else the one chosen in
-                                     Tools, Dungeons - one a game day: supplies first, then all 15 minutes inside
+                                     in Tools, XP loser, or until the amount set there is lost - again
+                                     each time the line runs (check: only read the numbers and look)
+    dungeon [check] [<cave>]         the cave named (Spider cave, Scorpion Cave, Bottomless pit, White Bone
+                                     Cave), else the one chosen in Tools, Dungeons - one a game day:
+                                     supplies first, then all 15 minutes inside
     sell_collection [fish|ore|herb|all]   sell the collection in the bag: the buyer for the character's
                                      gathering skill first, then those for the other goods in it (bought
                                      or got any other way), never what the bag manager keeps; or only
@@ -86,9 +90,11 @@ One command per line; `#` starts a comment. Blocks end with `end`.
     hold <key> <seconds>             hold a key down
     wait <seconds>
     sound_watch <ids>                set the game's WATCH filter: IDs/ranges, all, or off
-                                     (stays until changed or the game exits)
+                                     (stays until changed or the game exits; not put back when the script ends)
     sound_mute <ids>                 set the game's MUTE filter, in place of the Sound Silencer's list
-                                     (stays until changed, the Silencer saves, or the game restarts)
+                                     until this script ends (finished, Stop or an error): then the Silencer's
+                                     saved list is put back - a Before or After farming step's too, at its
+                                     own end (a Save in the Silencer waits for that end)
     sound_wait <ids> [timeout=N]     wait for a new matching sound request; seconds, default 30
                                      sets sound_received, sound_id, sound_x, sound_y, sound_muted
                                      temporary listening ends after the wait; WATCH stays unchanged
@@ -132,16 +138,16 @@ import shlex
 import time
 from typing import Any
 
-from .. import atlas, chat, dungeons, jsonio, knowledge, sounds, stats
+from .. import atlas, chat, dungeons, jsonio, knowledge, silencer, sounds, stats
 from ..settings import LEVEL_KEEP_MOST
 from ..keynames import key_ok
 from ..link import AgentError
 from ..clock import CLOCK, Clock, clock_for
 from ..i18n import N_, _
 from . import (activities, bosses, chores, constructionscan, dungeon, follow, keyboard, market, menus, restarts, resume,
-               survey, transfer, teamlead, town, xpcard)
+               survey, transfer, teamlead, town, triggers, xpcard)
 from .bot import Bot, Respawned, Stopped
-from .botparts.base import GameLost, WrongCharacter
+from .botparts.base import DayOver, GameBroken, GameLost, WrongCharacter
 from collections.abc import Callable, Mapping
 
 def _at(rest: str, n: int):
@@ -1270,6 +1276,22 @@ PREPARE = {
 # ---------------------------------------------------------------- running
 class Runner:
     own_lists = False             # `triggers off`: the script does its own Before/After farming steps
+    # Once the script's own lines are over (engine/resume.py, ON_STOP): why they ended (None while they
+    # run), whether the on_stop block that follows is done, whether this run is carrying on from inside
+    # it (then none of the own lines run again), and who is told as each of its lines begins (the run's
+    # place is kept then, not at the next tick). Class attributes: a stand-in or a bare Runner has them.
+    ending: dict[str, Any] | None = None
+    ending_done = False
+    carrying_ending = False
+    on_place: Callable[[], None] | None = None
+    reached = 0                   # the top-level line the script's own lines are on (or were, when they ended)
+    # Has on_stop's first top-level line got past its check (the game was still there as on_stop began)?
+    # A game found lost at that very check is what the script's Stop was a symptom of (Run._body_place_back).
+    ending_begun = False
+    # Did this script take the game's mute list (sound_mute, while no script held it)? Then its end puts the
+    # Sound Silencer's saved list back (_give_mute_back). A script run inside one that already holds the
+    # list shares that hold and leaves it to the one that began it. Class attribute: a bare Runner has it.
+    began_mute = False
 
     def __init__(self, bot: Bot, text: str):
         self.bot = bot
@@ -1397,23 +1419,35 @@ class Runner:
 
     # ------------------------------------------------------------ the run's place
     def resume_from(self, row: dict[str, Any]) -> None:
-        """Carry on an interrupted run (engine/resume.py): its place, its values, its minutes and kills."""
-        path: list[Any] = row.get("path") or []
+        """Carry on an interrupted run (engine/resume.py): its place, its values, its minutes and kills.
+        A row saved once the script's own lines were over carries on inside on_stop: none of those
+        lines runs again (run), whatever the row's own "path" says."""
+        cause = resume.on_stop_cause(row)
+        path: list[Any] = cause["path"] if cause is not None else row.get("path") or []
         self.ahead = [dict(f) for f in path if jsonio.is_object(f)]
         saved: dict[str, Any] = row.get("vars") or {}
         self.vars.update({k: v for k, v in saved.items() if isinstance(v, (int, float, str, bool))})
         self.minutes_before = float(row.get("minutes") or 0.0)
         self.kills_before = int(row.get("kills") or 0)
+        if cause is not None:
+            self.ending, self.carrying_ending = cause, True
 
     def position(self) -> dict[str, Any] | None:
         """Where the run is now, to save (engine/resume.py); None when it can't be told (the blocks
-        are being left, or another thread changed a frame while it was read: the next save will do)."""
-        if self.unwinding or not self.trail:
+        are being left, or another thread changed a frame while it was read: the next save will do).
+        Once the script's own lines are over the place is in on_stop (resume.ON_STOP says why they
+        ended); its "path" then says that those lines are all done, for a version that doesn't know the
+        key. Between the end of the lines and the first line of on_stop there is none to tell.
+        It runs on the thread that keeps the place now and then, while the script's own thread goes on:
+        the cause is read once, so a row built from the lines' frames is never marked as one from on_stop."""
+        ending = self.ending
+        past = ending is not None and self.ending_done           # on_stop is done too: the way to the end place is left
+        if self.unwinding or not (self.trail or past):
             return None
         b = self.bot
         now = clock_for(b).time()
         try:
-            frames: list[dict[str, Any]] = []
+            frames: list[dict[str, Any]] = [{"i": len(self.on_stop)}] if past and not self.trail else []
             for f in list(self.trail):
                 g = {k: v for k, v in list(f.items()) if not k.startswith("_")}
                 if "_farm_at" in f:
@@ -1423,8 +1457,21 @@ class Runner:
         except (RuntimeError, KeyError, TypeError, ValueError):
             return None
         values = {k: v for k, v in list(self.vars.items()) if isinstance(v, (int, float, str, bool))}
-        return {"path": frames, "vars": values, "minutes": round(b.minutes() + self.minutes_before, 2),
-                "kills": b.kills + self.kills_before}
+        row: dict[str, Any] = {"path": frames, "vars": values, "minutes": round(b.minutes() + self.minutes_before, 2),
+                               "kills": b.kills + self.kills_before}
+        if ending is not None:
+            row["path"] = [{"i": len(self.main)}]
+            # (a farm line of on_stop itself makes it a run that farmed, whatever it had done before)
+            row[resume.ON_STOP] = dict(ending, path=frames,
+                                       farmed=ending.get("farmed") is True or bool(getattr(b, "farmed", False)))
+        return row
+
+    def phase(self) -> tuple[bool, bool]:
+        """How far the script has come: (its own lines are over, on_stop is done too). It only moves
+        forward, and the run keeps its place itself at each step (the first line of on_stop, on_stop's
+        end), so a place read while it moved is one the next save replaces (Run.save_place)."""
+        ending = self.ending
+        return ending is not None, ending is not None and self.ending_done
 
     def _arrive(self, node: Node) -> dict[str, Any] | None:
         """The saved frame of this line when the run is carrying on into it (once), else None."""
@@ -1436,34 +1483,163 @@ class Runner:
 
     def run(self) -> None:
         try:
+            if self.carrying_ending:
+                self._finish_again()        # (it replays the lines that set the mute, so it puts it back too)
+            else:
+                self._run_lines()
+        finally:
+            self._give_mute_back()
+
+    def _give_mute_back(self) -> None:
+        """The end of a script that took the game's mute list (sound_mute): the Sound Silencer's saved list goes
+        back, however the script ended (finished, a stop rule, Stop, an error, a lost connection) and after its
+        on_stop - the script is master of the list while it runs, and no longer. A script used as a Before or
+        After farming step is a script like any other: its list goes back when the step ends, not at the end of
+        the run. One that never muted does nothing, nor does one that shares the hold of a script it was run
+        inside (began_mute is off): that one gives the list back when it ends."""
+        if not self.began_mute:
+            return
+        self.began_mute = False
+        b = self.bot
+        link = getattr(b, "a", None)
+        if link is None:
+            return
+        stop = getattr(b, "stop_event", None)
+        silencer.give_back(link, b.log, quick=stop is not None and stop.is_set())
+
+    def _run_lines(self) -> None:
+        try:
             self.block(self.main)
             self.bot.log(_("script finished"))
         except _End as e:
+            self._lines_over(None, self.reached)
             self.bot.log(str(e) or _("script stopped itself"))
         except (GameLost, WrongCharacter):
             raise                 # no on_stop: the game is gone, or another character is in it
         except Stopped as e:
             if self.bot.stop_event.is_set():
                 raise
+            self._lines_over(e, self.reached)
             self.bot.log(_("STOPPED: {why}", why=e))
             self.finish()
             raise
+        else:
+            self._lines_over(None, len(self.main))
         self.finish()
 
+    def _lines_over(self, stop: Stopped | None, upto: int) -> None:
+        """The script's own lines are over - they ended (stop: None), or this Stopped ended them, the line
+        `upto` being the one they were on: a cut from here on is a cut in on_stop or after it, which
+        carries on there (resume.ON_STOP), never in the lines."""
+        cause: dict[str, Any] = {"why": "end" if stop is None else "stopped",
+                                 "farmed": bool(getattr(self.bot, "farmed", False)), "upto": upto}
+        if stop is not None:
+            words = str(stop)[:resume.MESSAGE_MOST]
+            if words:
+                cause["message"] = words
+            for flag in resume.STOP_FLAGS:
+                if getattr(stop, flag, False) is True:
+                    cause[flag] = True
+            end: Any = getattr(stop, "chain_end", "")
+            if isinstance(end, str) and end:
+                cause["chain_end"] = end
+            # ended on purpose - a rule, the day's stop, a player's call - not on trouble that may be a
+            # sign of a game gone bad (a dead server, a frozen game): see Run._body_place_back
+            if isinstance(stop, DayOver) or cause.get("plan_rule") or cause.get("stay") or cause.get("asked") or end:
+                cause[resume.ON_PURPOSE] = True
+        self.ending = cause
+
+    @staticmethod
+    def _stop_again(cause: dict[str, Any]) -> Stopped:
+        """The Stopped that ended the script's lines, made again from a row (its class is not kept: the end of a
+        run only reads its words and flags)."""
+        again = Stopped(cause.get("message") or _("script stopped itself"), final=cause.get("final") is True)
+        for flag in ("stay", "asked", "plan_rule"):
+            if cause.get(flag) is True:
+                setattr(again, flag, True)
+        end = cause.get("chain_end")
+        if isinstance(end, str) and end:
+            again.chain_end = end
+        return again
+
+    def _finish_again(self) -> None:
+        """Carrying on a run cut off once the script's own lines were over: they don't run again. What sets
+        how the run ends (stop_when, end_at, keep_drop... on the lines they had reached) is read again, as
+        for any run carried on; then what is left of on_stop, and the end the lines had. A line of the
+        script inside a block they had left stays unread, as it is when they end by themselves. One that
+        fails now (the game just opened again) is said and left, not the end of the cleaning up."""
+        cause: dict[str, Any] = self.ending or {}
+        upto = cause.get("upto")
+        lines = self.main if not isinstance(upto, int) else self.main[:upto]
+        try:
+            for node in lines:
+                if node.kind in resume.KEPT:
+                    self._line(node)
+        except (GameLost, GameBroken, WrongCharacter):
+            raise
+        except Stopped as e:
+            if self.bot.stop_event.is_set():
+                raise
+            self.bot.log(_("STOPPED: {why}", why=e))
+        self.finish()
+        if cause.get("why") == "stopped":
+            raise self._stop_again(cause)
+
     def finish(self) -> None:
+        """on_stop, after the script's own lines; then its place says that it is done (_on_stop_over)."""
         if not self.on_stop:
+            self._on_stop_over()
             return
-        self.bot.log(_("running on_stop"))
+        if not self._resumed_past_on_stop():
+            self.bot.log(_("running on_stop"))
         self.bot.watches = []
         # its lines run past the daily stop; put back after them: this may be a Before farming step's
         # script, and farming comes after it
         pending, self.bot.day_pending = self.bot.day_pending, False
+        # The daily stop is there to stop the farming, and cuts no sale or tidying that has begun (as in
+        # Bot.finish): on_stop that doesn't farm a public map goes on to its end, whenever the stop falls
+        held = bool(getattr(self.bot, "daily_done", False))
+        quiet = not self._on_stop_farms()
+        if quiet:
+            self.bot.daily_done = True
         try:
-            self.block(self.on_stop)
-        except (_End, _Break):
-            pass
+            try:
+                self.block(self.on_stop)
+            except (_End, _Break):
+                pass
+            self._on_stop_over()
         finally:
             self.bot.day_pending = self.bot.day_pending or pending
+            if quiet:
+                # Back as it was, whether the stop time fell meanwhile or not: a stop that is due still ends what
+                # comes after at its next check (a Before farming step's script is not the end of the run:
+                # the farming that follows is held to the stop). The end of a run spends it itself
+                # (Run.guard, Bot.finish).
+                self.bot.daily_done = held
+
+    def _on_stop_farms(self) -> bool:
+        """Does on_stop, or a sub it calls, farm a public map? Then the daily stop still cuts it."""
+        return triggers.farms_public(triggers.called_from(self.on_stop, self.subs))
+
+    def _resumed_past_on_stop(self) -> bool:
+        """Carrying on from a row saved after on_stop's last line: nothing of it is left to run."""
+        if not self.carrying_ending or not self.ahead:
+            return False
+        last = self.ahead[0].get("i")
+        return isinstance(last, int) and last >= len(self.on_stop)
+
+    def _on_stop_over(self) -> None:
+        """on_stop is done: the place kept says so, so a cut on the way to the end place or in the After
+        list carries on there, not in its last line again."""
+        self.unwinding = False        # (`stop` inside on_stop left its blocks by an exception that is dealt with)
+        self.ending_done = True
+        self._place()
+
+    def _place(self) -> None:
+        """Tell the run to keep its place now (the hook of Run.save_place, when it has set one)."""
+        hook = self.on_place
+        if hook is not None:
+            hook()
 
     def block(self, nodes: list[Node]) -> None:
         saved = self.ahead.pop(0) if self.ahead else None
@@ -1472,27 +1648,40 @@ class Runner:
         self.trail.append(frame)
         try:
             for i, node in enumerate(nodes):
+                if nodes is self.main:
+                    self.reached = i
                 if i < start:
                     if node.kind in resume.KEPT:
                         self._line(node)    # carrying on: what sets how the run ends still counts
                     continue
                 frame.clear()
                 frame["i"] = i
+                arrives = False
                 if saved is not None and i == start:
+                    arrives = True
                     self.arriving = (node, saved)
                     if node.kind not in resume.OPENS:
                         self.ahead.clear()    # nothing deeper to reach
                 self.unwinding = False
-                self._line(node)
+                self._line(node, begins=not arrives)
         except BaseException:
             self.unwinding = True     # the place to keep is the last one saved, not this
             raise
         finally:
             self.trail.pop()
 
-    def _line(self, node: Node) -> None:
+    def _line(self, node: Node, begins: bool = False) -> None:
+        """One line. begins: a line of the script that is about to begin, not one read again on the way to
+        the saved place. Once the script's own lines are over a top-level line of on_stop is kept in the
+        run's place as it begins (not at the next tick): a cut then runs again that line only. The line
+        carried on into is not: the place it was saved with is in the row, and a first save would lose
+        the progress of a farm or a loop."""
+        if begins and self.ending is not None and len(self.trail) == 1:
+            self._place()
         self.bot.day_gate()
         self.bot.check()
+        if self.ending is not None and len(self.trail) == 1:
+            self.ending_begun = True
         deaths = 0
         while True:
             try:
@@ -1626,10 +1815,17 @@ class Runner:
             raise Stopped(str(error)) from error
 
     def _do_sound_mute(self, node: Node, b: Bot, o: dict[str, Any]):
-        try:
-            sounds.mute(b.a, o["ids"])
-        except AgentError as error:
-            raise Stopped(str(error)) from error
+        pid = getattr(b.a, "pid", None)
+        with silencer.game_turn(pid):
+            # the script that begins the hold gives the list back at its end (a second sound_mute of its own finds
+            # the game held and leaves it so); a script run inside one that holds it shares that hold
+            if not silencer.script_holds(pid):
+                self.began_mute = True
+            silencer.script_takes(pid)      # before the send: one that fails half way is put back too
+            try:
+                sounds.mute(b.a, o["ids"])
+            except AgentError as error:
+                raise Stopped(str(error)) from error
 
     def _do_sound_wait(self, node: Node, b: Bot, o: dict[str, Any]):
         self.vars.update(sound_received=False, sound_id=0, sound_x=0.0, sound_y=0.0,
@@ -1826,6 +2022,7 @@ class Runner:
 
     def _do_use(self, node: Node, b: Bot, o: dict[str, Any]):
         """An item from the bag; `used` says whether it went."""
+        # stone: asked - the script names the item it uses, a stone too: no stones box
         ok = bool(b.use_item(o["item"]))
         self.vars["used"] = ok
         if not ok:
@@ -1852,6 +2049,7 @@ class Runner:
         b.drink("hp", name, key)
 
     def _do_hearthstone(self, node: Node, b: Bot, o: dict[str, Any]):
+        # stone: asked - the script says `hearthstone`: no stones box
         b.go_home()
 
     def _do_manage_team(self, node: Node, b: Bot, o: dict[str, Any]):

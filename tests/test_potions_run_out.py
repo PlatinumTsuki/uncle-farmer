@@ -204,7 +204,7 @@ def out_of_red(sim_env: SimEnv, rules: list[dict[str, Any]], **bag: int) -> tupl
     game = sim_env(monsters=0)
     w = game.world
     w.bag = dict({LARGE: 5, BLUE: 100, "Arnebia": 5000}, **bag)
-    bot, _lines = real_bot(game, restock=rules)
+    bot, _lines = real_bot(game, restock=rules, gem_keep_arnebia=0)      # (the reserve has its own tests)
     farming(bot)
     watch_twice(bot, game)
     w.bag[LARGE] = 0
@@ -224,6 +224,43 @@ def stops(bot: Bot, game: simgame.SimGame) -> bool:
 def test_stop_control_a_rule_that_can_bring_more_does_not_stop(sim_env: SimEnv) -> None:
     bot, game = out_of_red(sim_env, BUY)
     assert not stops(bot, game)
+
+
+def out_of_red_with_the_reserve(sim_env: SimEnv, arnebia: int, **profile: Any) -> tuple[Bot, simgame.SimGame, list[str]]:
+    """out_of_red with the profile's own reserve (20 000) and the lines the bot wrote."""
+    game = sim_env(monsters=0)
+    w = game.world
+    w.bag = {LARGE: 5, BLUE: 100, "Arnebia": arnebia}
+    bot, lines = real_bot(game, restock=BUY, **profile)
+    farming(bot)
+    watch_twice(bot, game)
+    w.bag[LARGE] = 0
+    bot.potion_slots = None
+    return bot, game, lines
+
+
+def test_stop_the_reserve_keeps_the_shop_from_refilling(sim_env: SimEnv) -> None:
+    """The arnebia is there for a potion (5 000) but not above the reserve: the restock row brings nothing, the
+    run stops as ever and the player is told why, once, before the stop."""
+    bot, game, lines = out_of_red_with_the_reserve(sim_env, 5000)
+    assert stops(bot, game)
+    assert said(lines, "red potions can't be refilled: the arnebia reserve would be used") == 1
+
+
+def test_stop_the_option_decides_and_off_there_is_no_stop(sim_env: SimEnv) -> None:
+    bot, game, lines = out_of_red_with_the_reserve(sim_env, 5000, stop_when_out_of_potions=False)
+    assert not stops(bot, game)
+    assert said(lines, "can't be refilled") == 0
+
+
+def test_stop_with_the_arnebia_above_the_reserve_a_restock_can_still_bring_more(sim_env: SimEnv) -> None:
+    bot, game, lines = out_of_red_with_the_reserve(sim_env, 21000)
+    assert not stops(bot, game) and said(lines, "can't be refilled") == 0
+
+
+def test_stop_a_reserve_of_0_is_the_old_behaviour(sim_env: SimEnv) -> None:
+    bot, game, lines = out_of_red_with_the_reserve(sim_env, 5000, gem_keep_arnebia=0)
+    assert not stops(bot, game) and said(lines, "can't be refilled") == 0
 
 
 def test_stop_no_arnebia_to_buy_stops(sim_env: SimEnv) -> None:
@@ -390,7 +427,7 @@ def test_what_if_blue_potions_run_out(sim_env: SimEnv, mp_use: bool, row: dict[s
     game = sim_env(monsters=0)
     w = game.world
     w.bag = {LARGE: 100, BLUE: 5, "Arnebia": 5000}
-    bot, _lines = real_bot(game, restock=[row], mp_use=mp_use)
+    bot, _lines = real_bot(game, restock=[row], mp_use=mp_use, gem_keep_arnebia=0)
     farming(bot)
     watch_twice(bot, game)
     w.bag[BLUE] = 0

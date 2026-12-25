@@ -124,6 +124,8 @@ Both can take your character to different maps, but they work a little different
 
 The `travel` command works out the entire route for you. It can handle walking, cable cars, airships, and teleport circles.
 
+It follows the character's Travel settings, so it uses teleport stones and the hearthstone from the bag only when **Use teleport stones and the hearthstone from the bag in routes and when stuck** (Advanced, Travel) is ticked. The `hearthstone` command and `end_at hearthstone` are different: you wrote them, so they use the hearthstone whatever that box says.
+
 Here are the available forms:
 
     travel <map>                 go to a map from anywhere
@@ -154,7 +156,7 @@ The `go` command uses the same walking assistant available in the main window:
 
 **Run → Walk to**, or press **Ctrl+W**.
 
-It follows the same route as `travel`, but there's an important difference: your character rides their fastest Swift fusion beast for the entire journey.
+It follows the same route as `travel` - the very same calculation, over the same settings and the same bag - but there's an important difference: your character rides their fastest Swift fusion beast for the entire journey. **Show the route** in the **Walk to** window reads that route before you press **Go**.
 
 That includes towns and areas filled with monsters. Your character won't stop to fight along the way. Potions still keep your HP up, so the journey can continue without getting distracted by battles.
 
@@ -390,7 +392,7 @@ Here are the available destinations:
     end_at safe                          go to the nearest map where no monsters spawn
     end_at here                          stay where you are
 
-There is one special detail about `start`: if the run began on a map where monsters spawn, the bot ends on the nearest map without monsters instead (only while **End on a map without monsters**, in Character, Advanced, Travel, is ticked, as it is by default: unticked, it stays where it is and says so; `end_at safe` is always done, whatever that box says). If returning to the starting location fails for any reason, it also ends there.
+There is one special detail about `start`: if the run began on a map where monsters spawn, the bot ends on the nearest map without monsters instead (only while **End on a map without monsters when the run began in a dungeon, at an unread place or where monsters spawn**, in Character, Advanced, Travel, is ticked, as it is by default: unticked, it stays where it is and says so; `end_at safe` is always done, whatever that box says). To reach a map without monsters the bot uses the hearthstone first while **To end on a map without monsters, go home with the hearthstone first** (Character, Travel and pets) is ticked, and walks otherwise. If returning to the starting location fails for any reason, it also ends there.
 
 ### Saving some drop time for later
 
@@ -441,7 +443,13 @@ For example:
 
 This sends your character home and writes the number of kills to the log.
 
-**One important exception:** `on_stop` does not run when you press the Stop key yourself. In that case, the bot simply releases all keys at once.
+**One important exception:** `on_stop` does not run when you press the Stop key yourself. In that case, the bot simply releases all keys at once (and puts the Sound Silencer's list back if a script had muted sounds: see Sounds in the Quick reference).
+
+If the game is lost, or Uncle Farmer is closed, while the `on_stop` block is running, the run carries on later with what was left of that block: the script's own lines do not run again, and neither do the lines of `on_stop` that were already done. The line that was under way starts again from its beginning. Whatever ended the script (its end, `stop`, a stop rule, the daily stop, `come` or `home`) still ends the run the same way once `on_stop` is done. The same goes for the way to the end place that follows `on_stop`. A script with no `on_stop` carries on from the end of its lines in the same way. A command that is not safe to repeat, such as `buy` with a fixed number, buys that number again if it was cut in the middle, as it does in the body of a script.
+
+There is one exception. When the script ended on a problem (a stop that is not one of your rules, the daily stop, `come` or `home`) and the game is then found frozen, the server dead, or the game already gone as the end began (even at the first check of `on_stop`), the problem was most likely a symptom of that. The run then carries on from where the script was, as it always did, and `on_stop` runs after it again.
+
+The daily stop is there to stop the farming, so it never cuts an `on_stop` block that does not farm (a `farm` or `follow` line, in the block or in a `sub` it calls): the block goes on to its end, even when the stop time falls while it runs. A block that does farm is still held to the stop time. A stop time that fell while the block ran is not lost: whatever farming comes after it (for a script that is a step of the Before farming list, the farming of the run) is still stopped by it.
 
 With these commands, you can decide not only when a script finishes, but also what happens when it does.
 
@@ -812,6 +820,8 @@ These commands handle common shopping and storehouse tasks:
 
 For `sell` and `deposit`, leaving out the count means the bot handles all available items.
 
+`buy` buys what you write: it is an order, and it does not hold back your arnebia reserve. `restock` is the supply restock of Bag and supplies: it buys potions only with the arnebia above your reserve (the box *Never spend arnebia below*), says so when that is why it buys fewer or none, and leaves the rest to **Stop when the potions run out**.
+
 The `buy`, `sell`, `withdraw`, and `deposit` commands take care of finding the right NPC, selecting the correct menu entries, and entering the quantity for you.
 
 ### NPC types recognized by `visit`
@@ -860,7 +870,9 @@ A farming script normally gets the character's **Before farming** and **After fa
 
     triggers off
 
-**Run → Autopilot** writes the day this way when you choose "One script of the day": the Before steps first, then the farming, then the After steps inside an `on_stop` block (which runs when the farming ends by itself or at the daily stop, never after you press Stop).
+**Run → Autopilot** writes the day this way when you choose "One script of the day": the Before steps first, then the farming, then the After steps inside an `on_stop` block (which runs when the farming ends by itself or at the daily stop, never after you press Stop). If the game is lost while those steps run, the day carries on with the steps that were left, without farming again.
+
+A saved script used as a step of those lists is a script like any other. If it uses `sound_mute`, the mute lasts to the end of that step, and the Sound Silencer's saved list is put back then: the next step and the farm that follows hear the saved list again, not the step's mute (see "Sounds" for how to mute a whole run).
 
 ### Running daily chores
 
@@ -891,7 +903,7 @@ This runs only the bank and donation chores.
 
 ### Losing experience
 
-The `lose_xp` command dies to guards on purpose, as set under **Tools → XP loser**, until the next level needs at least the experience you set (or until it has lost as much as you set). Where it dies, at the nearest village or at the nearest guard, is that window's choice too. It also stops when the level can't reach the goal and, if you ticked it there, when a death costs too little. With **as much as is worth it**, the bot sets the goal and the number of deaths itself: it stops where a death would take less than 0.05% of the level.
+The `lose_xp` command dies to guards on purpose, as set under **Tools → XP loser**, until the next level needs at least the experience you set (a goal in total: a line that finds it already reached does nothing), or until it has lost as much as you set (in that mode every pass loses the amount again: each time the line runs, whether in a loop, in a second run of the script or on the next day of a schedule). Where it dies, at the nearest village or at the nearest guard, is that window's choice too. It also stops when the level can't reach the goal and, if you ticked it there, when a death costs too little. With **as much as is worth it**, the bot sets the goal and the number of deaths itself: it stops where a death would take less than 0.05% of the level.
 
     lose_xp          die to guards until the goal is met
     lose_xp check    only read the experience and look for guards; nothing changes
@@ -905,7 +917,7 @@ The `gather` command handles fishing, mining, or herb collecting according to yo
     gather          gather using the configured settings
     gather check    only look at the planned gathering actions
 
-Gathering works in the gang's area once per game day, then outside that area. The character fights back when needed and sells the collection afterward.
+Gathering works in the gang's area once per game day, then outside that area. The character fights back when needed and sells the collection afterward: with **Items with no rule: touch only what this run picked up** ticked in the character's settings (it is off until you tick it), an item you never set a rule for that was already in the bag when the run began stays there. A rule you chose for an item always applies.
 
 The `gather check` option only looks at the skill, the gang area's entrance, and the place the bot would use.
 
@@ -918,6 +930,8 @@ If you want to sell the gathered items separately, use:
     sell_collection all          visit all three types of buyer
 
 The available types are `fish`, `ore`, and `herb`. If the character has no gathering skill and no type is specified, the bot chooses buyers for the goods it recognizes in the bag.
+
+`sell_collection` sells the bag as it is, whatever came into it and whenever: the limit to what the run gathered applies only to what `gather` sells and stores by itself.
 
 To buy collection items at the player market instead, as set in **Tools, Buy collection items** (the items, the most gold coins a unit, the day's count, and what to do afterwards), use:
 
@@ -1341,14 +1355,24 @@ Use this section when you need a quick reminder of a command or its syntax.
                                     lines: an announcement with a line to each highland (default: Tools, Construction scanner)
                                     taken: also scan highlands taken from other gangs (default: Tools, Construction scanner)
     gather [check]
-    lose_xp [check]
+    lose_xp [check]                 each time the line runs: until the goal set in Tools, XP loser is met,
+                                    or the amount set there is lost again (mode "lose")
     sell_collection [fish|ore|herb|all]
     buy_collection [check]
+    potion_maker [check]
+    craft_equipment [check]
+    transfer give | transfer take
+    survey [cities|all|everything|here|<map>] [brief]
+    market scan|search|seller|buy ...   the Market searcher and buyer, as set in Tools, Market
     sell_shards
     clean_bag
     update_shard_prices
     store_items
-    dungeon [check] [<cave>]
+    dungeon [check] [<cave>]        Spider cave, Scorpion Cave, Bottomless pit or White Bone Cave
+
+### Signing in
+
+    login [<character>]             select this saved character before the script runs (first line only)
 
 ### Following players
 
@@ -1361,8 +1385,8 @@ The `follow` options are this follow's own choices; any left out comes from the 
 
 - `role=heal` heals only: the character never attacks, not even what attacks it. `role=attack` never
   heals the team. `role=both` (the default) helps the fights and heals.
-- `distance=N` keeps N tiles (1 to 30) from the player; a character that heals never goes further than
-  its heal reaches.
+- `distance=N` keeps N tiles (1 to 30) from the player; a character that heals keeps within
+  its heal's reach minus 1 tile.
 - `pull=N` also attacks what comes within N tiles (1 to 30) of the player, before anyone hits it;
   `pull=off` waits until the team is fighting it.
 - `help=off` fights only what attacks the character, not the team's fights.
@@ -1396,7 +1420,7 @@ time ran out. Stop and Pause work while it waits; `stop_when` rules are looked a
 `use` uses an item from the bag, by its name (a potion, a scroll, a card); then `used` is `true` if it
 went, `false` if the item isn't there or the game didn't take it, and the log says so.
 
-`keyboard_profile` applies a named layout saved in **Tools → Keyboard Manager** for the character running the script: its own, its class's or everyone's (in that order when two have the same name). Quote names with spaces. The command applies saved slots, leaves omitted slots alone, and casts any selected preparation skills; what the character can't have (a skill not learned, an item, beast or pet it hasn't got) is left alone and named in the log. Place the command before the activity that needs the layout. Run it out of combat with game menus closed.
+`keyboard_profile` applies a named layout saved in **Tools → Keyboard Manager** for the character running the script: its own, its class's or everyone's (in that order when two have the same name). Quote names with spaces. The command applies saved slots, leaves omitted slots alone, and casts any selected preparation skills; what the character can't have (a skill not learned, an item, beast or pet it hasn't got) is left alone and named in the log. Place the command before the activity that needs the layout. Run it out of combat with game menus closed. A script is never changed when a profile it names is deleted: deleting the profile asks first and names the script, and the script then stops at that line with "Keyboard profile ... was not found" (Run, Disabled items lists it too). What the Triggers lists and the schedules name is disabled instead, not changed.
 
 ### Messages and values
 
@@ -1414,11 +1438,44 @@ waits its turn), and a line is cut to 300 characters.
 
     chat team {boss} on {map_name} at {x}, {y}
 
+### Sounds
+
+    sound_watch <ids>               set the game's watch filter: IDs/ranges, all, or off
+    sound_mute <ids>                set the game's mute list, in place of the Sound Silencer's list
+    sound_wait <ids> [timeout=<s>]  wait for a new matching sound request (30 seconds unless you give one)
+
+`<ids>` are sound numbers (`7`), ranges (`1000-1010`), a list (`7,9-12`), `all` or `off`.
+
+`sound_watch` sets the game's watch filter, the sounds the game reports to the bot. It stays as the script leaves it until it is changed or the game closes: the end of a script does not put it back.
+
+`sound_mute` sets the game's mute list, in place of the Sound Silencer's saved list (the game has one list). It lasts to the end of the script that ran it, and then the Silencer's saved list is put back, however that script ended: finished, a stop rule, `stop`, the Stop key, an error, a lost connection or Uncle Farmer closing. After `on_stop`, when there is one. A `sub` is part of its script: a `sound_mute` inside one lasts to the end of the script, not of the `call`. If nothing is saved in the Silencer, or nothing is muted in it, the sounds the script muted play again. While the script holds the list, a Save in the Sound Silencer keeps your new list but does not apply it until that script ends, and the main window says so. A script that never uses `sound_mute` leaves the Silencer alone. So a script that does nothing but `sound_mute` changes nothing for long: put the line in the script that farms.
+
+A saved script used as a Before or After farming step is a script like any other: its mute ends with the step, and the Silencer's saved list is back before the next step and before the farm that follows. A mute set by a Before step no longer covers the farm. To mute a whole run, by how the run starts:
+
+- A script you write that farms: put `sound_mute` before the `farm` line, at the top of the script. If the script starts with `login` (a scheduled script does), `login` stays the first line and `sound_mute` comes right below it: `sound_mute` above `login` is refused.
+- A plan: open it in the plan editor, use **Save as script**, add the `sound_mute` line to that script and run the script in place of the plan.
+- Run, Autopilot with "One script of the day": the Before steps are lines of that one script and the After steps are in its `on_stop`, so a `sound_mute` in a step lasts to the end of the day's script. With the Triggers lists around the farming, the farming is one of your plans or a script Autopilot writes again each time it starts (`farm map=best`), so there is no script of yours to put the line in.
+- Any of them: save the sounds you want muted in the Sound Silencer. Its list goes into every game when Uncle Farmer or the game starts, and stays until you change it.
+
+A script that mutes for its whole run:
+
+    sound_mute 1000-1010
+    farm map=best
+
+`sound_wait` waits for a new request for one of the sounds, at most the timeout (30 seconds unless you give one), and sets `sound_received`, `sound_id`, `sound_x`, `sound_y`, `sound_muted` and `sound_positioned`. It listens by its own connection and does not change the watch filter.
+
+    sound_mute 1000-1010
+    sound_wait 7 timeout=30
+    if sound_received
+      say heard sound {sound_id}
+    end
+
 ### Stopping and ending a run
 
     stop_when <condition> [: message]
     stop [message]
     on_stop ... end
+    end_at start|safe|hearthstone|here|<map> [at x,y]
     keep_drop <minutes>
     keep_level <experience>
 

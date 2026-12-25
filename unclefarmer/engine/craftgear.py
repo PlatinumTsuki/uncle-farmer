@@ -858,7 +858,7 @@ def run(b: Bot, cfg: Mapping[str, Any], check_only: bool = False) -> None:
         _check(b, cfg, book, where)
         return
     start = town.start_counts(b)
-    st = Run(where, int(b.p.get("gem_keep_arnebia", 20000)),
+    st = Run(where, town.arnebia_reserve(b),
              {k.lower(): v for k, v in start.items()} if start is not None else None)
     ended: BaseException | None = None
     try:
