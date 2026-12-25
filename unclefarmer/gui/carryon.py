@@ -9,7 +9,7 @@ from __future__ import annotations
 import wx
 
 from ..i18n import _
-from .common import Dialog, MARGIN, buttons
+from .common import Dialog, MARGIN, buttons, literal
 
 
 class CarryOnDialog(Dialog):
@@ -17,7 +17,7 @@ class CarryOnDialog(Dialog):
         super().__init__(parent, title=_("Carry on the interrupted runs"))
         root = wx.BoxSizer(wx.VERTICAL)
         box = wx.BoxSizer(wx.VERTICAL)
-        text = "\n".join([_("These runs didn't finish:"), *lines, "",
+        text = "\n".join([_("These runs didn't finish:"), *map(literal, lines), "",
                           _("They carry on where they were in {n} seconds.", n=seconds)])
         box.Add(wx.StaticText(self, label=text), 0)
         go, no = buttons(self, box, (_("&Carry on now"), lambda e: self.EndModal(wx.ID_OK)),

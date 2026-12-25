@@ -28,6 +28,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from unclefarmer import atlas, atlaslib, shortloop, travel
 from unclefarmer.atlaslib import Cell
+from unclefarmer.engine import tripplan
 from unclefarmer.engine.botparts.walking import WalkingMixin
 
 MID = 1041            # Giant Rock: 400x400, open field, no gates worth caching around
@@ -416,6 +417,12 @@ def main() -> None:
                                                            (225, 230))), n=10)
     bench("plan far, same question cached",
           lambda: travel.plan(MID, src, 1181, (225, 230)))
+    asked = tripplan.Reading(
+        rows=[{"name": "Giant rock City Teleportation stone", "count": 2}, {"name": "Arnebia", "count": 340}],
+        spells=tuple(("Elven Teleportation", p) for p in travel.SPELLS["Elven Teleportation"]))
+    bench("trip plan as Show the route asks it (stones, an Elf's skill), caches cold",
+          lambda: (clear_plan(), tripplan.trip({"use_travel_items": True}, MID, {"x": src[0], "y": src[1]}, 1181,
+                                               (225, 230), set(), lambda: asked)), n=5)
     bench("steps_from 1 target, cold",
           lambda: (travel._steps_cache.clear(), travel._steps_from(MID, src, [tgt])), n=10)
     bench("steps_from 1 target, cached", lambda: travel._steps_from(MID, src, [tgt]))

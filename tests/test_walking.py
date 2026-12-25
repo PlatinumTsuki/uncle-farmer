@@ -22,6 +22,7 @@ from unclefarmer.clock import CLOCK, Waitable
 from unclefarmer import atlas
 from unclefarmer.engine.botparts.base import NPC_HP, GameLost, Respawned, Stopped
 from unclefarmer.engine.botparts.parts import Rect
+from unclefarmer.engine.botparts.travel import TravelMixin
 from unclefarmer.engine.botparts.walking import WalkingMixin
 from collections.abc import Callable, Iterable, Sequence
 from typing import Any
@@ -814,12 +815,27 @@ class AlwaysRunning(threading.Event):
 
 
 class UnstuckBot(MapBot):
-    def __init__(self, m: Map, moved: bool=False) -> None:
+    """stones: the player's box "Use teleport stones and the hearthstone from the bag in routes and when
+    stuck" (None: the key is not in the profile at all, as in a profile older than the box). home: a
+    hearthstone is at hand. go_result: whether the stone takes us away (False: the game refused it, or it
+    is still cooling down)."""
+
+    def __init__(self, m: Map, moved: bool=False, stones: bool | None=None) -> None:
         super().__init__(m, pos=(1, 1))
         self.moved = moved
         self.home = False
         self.leave_result = False
+        self.go_result = True
         self.stop_event = AlwaysRunning()
+        self.said: list[str] = []                  # the lines said aloud
+        self.go_home_calls: list[int] = []
+        if stones is not None:
+            self.p["use_travel_items"] = stones
+
+    def log(self, line: str, speak: bool=False) -> None:
+        super().log(line, speak)
+        if speak:
+            self.said.append(line)
 
     def me(self) -> dict[str, Any]:
         return {"x": 20.0 if self.moved else 1.0, "y": 20.0 if self.moved else 1.0, "hp": 100}
@@ -836,8 +852,15 @@ class UnstuckBot(MapBot):
         return self.home
 
     def go_home(self, tries: int=1) -> bool:
-        self.moved = True
-        return True
+        self.go_home_calls.append(tries)
+        if self.go_result:
+            self.moved = True
+        return self.go_result
+
+
+# what the player hears when a stuck walk is kept from the hearthstone (the box's own text, as the window shows it)
+KEPT = ('stuck near 1,1; the hearthstone was not used because "Use teleport stones and the hearthstone from the bag '
+        'in routes and when stuck" is unticked')
 
 
 def test_get_unstuck_returns_once_a_push_moves_us(model: Map) -> None:
@@ -878,18 +901,22 @@ def test_get_unstuck_falls_through_to_leaving_the_map(model: Map) -> None:
 
 
 def test_get_unstuck_falls_through_to_the_hearthstone(model: Map) -> None:
-    b = UnstuckBot(model)
+    b = UnstuckBot(model, stones=True)
     b.home = True
     assert b.get_unstuck("1,1") is True
+    assert b.go_home_calls == [1]            # tried once, as the last way out
+    assert KEPT not in b.said and b._stone_withheld == ""
 
 
+@pytest.mark.parametrize("stones", [None, False, True])
 @pytest.mark.parametrize("where", ["dungeon", "wedding", "instance"])
 def test_get_unstuck_never_leaves_the_map_where_it_must_stay(model: Map, monkeypatch: pytest.MonkeyPatch,
-                                                            where: str) -> None:
+                                                            where: str, stones: bool | None) -> None:
     """A dungeon or wedding hall (the day's visit), an instance: neither the map's exit nor the
-    hearthstone, only the pushes and a walk elsewhere on the map."""
+    hearthstone, only the pushes and a walk elsewhere on the map - the stones box changes nothing
+    there, and nothing is said about a stone that could never have been used."""
     from unclefarmer.engine import dungeonhold
-    b = UnstuckBot(model)
+    b = UnstuckBot(model, stones=stones)
     b.leave_result = True
     b.home = True
     if where in ("dungeon", "wedding"):
@@ -898,17 +925,21 @@ def test_get_unstuck_never_leaves_the_map_where_it_must_stay(model: Map, monkeyp
         b.in_instance = True
     assert b.get_unstuck("1,1") is False
     assert not b.moved                       # no exit walked, no stone used
+    assert b.go_home_calls == [] and b._stone_withheld == "" and KEPT not in b.said
     assert b.stuck_in_a_row == 0
 
 
-def test_get_unstuck_in_a_town_takes_its_exit_but_never_the_stone(model: Map, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("stones", [None, False, True])
+def test_get_unstuck_in_a_town_takes_its_exit_but_never_the_stone(model: Map, monkeypatch: pytest.MonkeyPatch,
+                                                                  stones: bool | None) -> None:
     """A trip crossing a town plans again from its exit; the stone would only land us in a town again."""
     from unclefarmer.engine import dungeonhold
     monkeypatch.setattr(dungeonhold, "kept", stand_in(dungeonhold.kept, lambda mid: None))
     monkeypatch.setattr(atlas, "in_town", stand_in(atlas.in_town, lambda mid, x, y: True))
-    b = UnstuckBot(model)
+    b = UnstuckBot(model, stones=stones)
     b.home = True
     assert b.get_unstuck("1,1") is False and not b.moved     # no exit worked: no stone either
+    assert b.go_home_calls == [] and b._stone_withheld == "" and KEPT not in b.said
     b.leave_result = True
     assert b.get_unstuck("1,1") is True                       # the exit still does
 
@@ -925,13 +956,209 @@ def test_get_unstuck_following_outside_a_dungeon_may_still_leave(model: Map, mon
     assert b.get_unstuck("1,1") is True
 
 
-def test_get_unstuck_still_leaves_an_ordinary_field(model: Map, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.fixture
+def field(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An ordinary field: not a dungeon, a wedding hall or a town, where every way out is open."""
     from unclefarmer.engine import dungeonhold
     monkeypatch.setattr(dungeonhold, "kept", stand_in(dungeonhold.kept, lambda mid: None))
     monkeypatch.setattr(atlas, "in_town", stand_in(atlas.in_town, lambda mid, x, y: False))
+
+
+def test_get_unstuck_still_leaves_an_ordinary_field(model: Map, field: None) -> None:
+    b = UnstuckBot(model, stones=True)
+    b.home = True
+    assert b.get_unstuck("1,1") is True       # the hearthstone, with the box ticked
+    assert b.go_home_calls == [1]
+
+
+# ---- the stones box: unticked, the hearthstone is never a way out, however stuck
+@pytest.mark.parametrize("profile", [{}, {"use_travel_items": None}, {"use_travel_items": False}],
+                         ids=["a profile older than the box", "empty", "unticked"])
+def test_get_unstuck_unticked_keeps_the_stone_and_says_so(model: Map, field: None, profile: dict[str, Any]) -> None:
+    b = UnstuckBot(model)
+    b.p.update(profile)
+    b.home = True
+    assert b.get_unstuck("1,1") is False
+    assert b.go_home_calls == [] and not b.moved          # the stone stays in the bag
+    assert b.said.count(KEPT) == 1 and b._stone_withheld == KEPT
+    assert b.said.index(KEPT) > 0                         # after "stuck 0 times near 1,1 - fighting ..."
+    assert b.stuck_in_a_row == 0 and not b._unsticking
+
+
+def test_get_unstuck_unticked_without_a_stone_says_nothing(model: Map, field: None) -> None:
+    b = UnstuckBot(model)
+    assert b.get_unstuck("1,1") is False
+    assert b._stone_withheld == "" and not any("hearthstone" in line for line in b.logs)
+    assert b.go_home_calls == []
+
+
+class BagBot(UnstuckBot):
+    """UnstuckBot with the real has_hearthstone, reading a bag, the hotkeys and the profile."""
+
+    has_hearthstone = TravelMixin.has_hearthstone      # type: ignore[assignment]
+
+    def __init__(self, m: Map, stones: bool | None = None) -> None:
+        super().__init__(m, stones=stones)
+        self.rows: list[dict[str, Any]] = []
+        self.hotkeys: dict[str, str] = {}
+        self.bag_error: Exception | None = None
+
+    def hotkey_of(self, name: str) -> str | None:
+        return self.hotkeys.get(name)
+
+    def bag_rows(self) -> list[dict[str, Any]]:
+        if self.bag_error is not None:
+            raise self.bag_error
+        return self.rows
+
+
+@pytest.mark.parametrize(("rows", "profile", "hotkeys", "said"), [
+    ([], {}, {}, False),                                                              # no stone anywhere
+    ([{"name": "Hearthstone", "count": 0}], {}, {}, False),                           # a row at 0
+    ([{"name": "Black Gold Teleportation stone", "count": 1}], {}, {}, False),        # another stone is no hearthstone
+    ([{"name": "Hearthstone", "count": 1}], {}, {}, True),
+    ([{"name": "Home Stone", "count": 1}], {"hearthstone_item": "Home Stone"}, {}, True),          # under the name it has
+    ([{"name": "Hearthstone", "count": 1}], {"hearthstone_item": "Home Stone"}, {}, False),        # not the one named
+    ([], {"hearthstone_key": "F5"}, {}, True),                                        # a key set for it counts as at hand
+    ([], {}, {"Hearthstone": "h"}, True),                                             # on a hotkey of the bag
+], ids=["none", "at 0", "another stone", "in the bag", "own name", "other name", "key", "bag hotkey"])
+def test_the_stone_is_said_to_be_kept_only_when_one_is_at_hand(model: Map, field: None, rows: list[dict[str, Any]],
+                                                               profile: dict[str, Any], hotkeys: dict[str, str],
+                                                               said: bool) -> None:
+    b = BagBot(model)                                     # the box unticked (no key in the profile)
+    b.rows, b.hotkeys = rows, hotkeys
+    b.p.update(profile)
+    assert b.get_unstuck("1,1") is False
+    assert (KEPT in b.said) is said and (b._stone_withheld == KEPT) is said
+    assert b.go_home_calls == []
+    assert "F5" not in b.keys and "h" not in b.keys       # the key set for the stone is never pressed either
+
+
+def test_an_unreadable_bag_says_nothing_uses_nothing_and_is_noted_once(model: Map, field: None,
+                                                                       allow_ignored_failures: None) -> None:
+    b = BagBot(model)
+    b.bag_error = RuntimeError("no bag")
+    assert b.get_unstuck("1,1") is False
+    assert KEPT not in b.said and b.go_home_calls == []
+    assert len([line for line in b.logs if "reading the bag failed" in line]) == 1
+
+
+def test_get_unstuck_ticked_but_the_stone_does_not_take_us(model: Map, field: None) -> None:
+    """The game refused the stone, or it is still cooling down: the same end as ever, and no word about
+    a box (the box is ticked)."""
+    b = UnstuckBot(model, stones=True)
+    b.home = True
+    b.go_result = False
+    assert b.get_unstuck("1,1") is False
+    assert b.go_home_calls == [1] and KEPT not in b.said and b._stone_withheld == ""
+
+
+@pytest.mark.parametrize("stones", [None, False, True])
+@pytest.mark.parametrize("way", ["push", "walk elsewhere", "exit"])
+def test_an_earlier_way_out_leaves_the_stone_in_the_bag(model: Map, field: None, way: str, stones: bool | None) -> None:
+    b = UnstuckBot(model, stones=stones)
+    b.home = True
+    if way == "push":
+        def press(k: str, ms: int = 60) -> None:
+            b.moved = True
+        b.key = press
+    elif way == "walk elsewhere":
+        def walk_to(cell: tuple[float, float], map_change: bool = False,
+                    near: Callable[[dict[str, Any]], bool] | None = None) -> str:
+            b.moved = True
+            return "arrived"
+        b.escape_cell = lambda m, me, near=10, far=30: (30, 30)
+        b.walk_to = walk_to
+    else:
+        b.leave_result = True
+    assert b.get_unstuck("1,1") is True
+    assert b.go_home_calls == [] and KEPT not in b.said and b._stone_withheld == ""
+
+
+@pytest.mark.parametrize("stones", [None, True])
+def test_a_healer_that_only_follows_never_uses_a_stone_and_says_nothing(model: Map, field: None,
+                                                                         stones: bool | None) -> None:
+    """It fights nothing, so a monster in the way stays there, and the stone would take it out of its
+    player's dungeon: no stone with the box ticked, and nothing to say about one it could never use."""
+    b = UnstuckBot(model, stones=stones)
+    b.following = "Bob"
+    b.p["follow_role"] = "heal"
+    b.home = True
+    assert b.get_unstuck("1,1") is False
+    assert b.go_home_calls == [] and KEPT not in b.said and b._stone_withheld == ""
+
+
+def test_each_character_follows_its_own_stones_box(model: Map, field: None) -> None:
+    ticked, unticked = UnstuckBot(model, stones=True), UnstuckBot(model, stones=False)
+    for b in (ticked, unticked):
+        b.home = True
+    assert ticked.get_unstuck("1,1") is True and ticked.go_home_calls == [1]
+    assert unticked.get_unstuck("1,1") is False and unticked.go_home_calls == []
+    assert KEPT in unticked.said and KEPT not in ticked.said
+
+
+def test_the_word_about_a_kept_stone_is_for_the_ladder_that_kept_it(model: Map, field: None) -> None:
+    """The next ladder starts without it: a player who ticked the box between two stucks is not told
+    that the stone was kept again."""
+    b = UnstuckBot(model, stones=False)
+    b.home = True
+    assert b.get_unstuck("1,1") is False and b._stone_withheld == KEPT
+    b.p["use_travel_items"] = True
+    assert b.get_unstuck("1,1") is True and b._stone_withheld == "" and b.go_home_calls == [1]
+
+
+# ---- a walk that gets stuck for good: the stop says why
+def stuck_for_good(b: UnstuckBot, walk_only: bool = False) -> None:
+    b.p["stuck_limit"] = 1
+    b.walk_only = walk_only
+    b.clear_way = lambda cell: None               # type: ignore[method-assign]
+    b.walk_diag = lambda target, map_before=None, tol=0.5, timeout=60.0, near=None: "stuck"
+    b.walk_axis = lambda axis, target, map_before=None, tol=0.5, timeout=60.0, near=None: "stuck"
+
+
+@pytest.mark.parametrize("walk_only", [False, True], ids=["a run's walk", "the walking assistant"])
+def test_a_stuck_walk_with_the_stones_box_unticked_stops_and_says_why(model: Map, field: None, walk_only: bool,
+                                                                      monkeypatch: pytest.MonkeyPatch) -> None:
+    """Stuck at the very start of the walk, every way out failed and the hearthstone kept back: the
+    reason of the stop is that, not the ordinary 'every way out failed' (it is what the results, the
+    player who asked for the run and the chain are told), and it is marked as said aloud already (the run's
+    end writes it down and doesn't say it a second time)."""
+    _riding_calls(monkeypatch)
     b = UnstuckBot(model)
     b.home = True
-    assert b.get_unstuck("1,1") is True       # the hearthstone, as before
+    stuck_for_good(b, walk_only)
+    with pytest.raises(Stopped) as stop:
+        b.walk_to((10, 10))
+    assert str(stop.value) == KEPT
+    assert stop.value.told is True and not stop.value.final      # (a way that is open to being passed over)
+    assert b.go_home_calls == [] and b.said.count(KEPT) == 1
+
+
+def test_the_same_walk_with_the_box_ticked_gets_out_by_the_stone(model: Map, field: None) -> None:
+    b = UnstuckBot(model, stones=True)
+    b.home = True
+    stuck_for_good(b)
+    assert b.walk_to((10, 10)) == "stuck"                  # moved away: the caller plans again from here
+    assert b.go_home_calls == [1] and KEPT not in b.said
+
+
+def test_a_stuck_walk_with_no_stone_stops_as_it_always_did(model: Map, field: None) -> None:
+    b = UnstuckBot(model)
+    stuck_for_good(b)
+    with pytest.raises(Stopped) as stop:
+        b.walk_to((10, 10))
+    assert str(stop.value) == "stuck near 1,1 and every way out failed - stopping"
+    assert getattr(stop.value, "told", False) is False        # nothing was said before it: the end says it
+
+
+def test_the_end_of_a_run_stopped_for_it_meets_the_same_stuck_and_says_it_again(model: Map, field: None) -> None:
+    """The run's guard walks on from where it stands and gets stuck there too: that is another decision, said
+    aloud as the first was (the stop's own end then writes it down only)."""
+    b = UnstuckBot(model)
+    b.home = True
+    assert b.get_unstuck("1,1") is False
+    assert b.get_unstuck("1,1") is False
+    assert b.said.count(KEPT) == 2 and b.go_home_calls == []
 
 
 def test_get_unstuck_returns_false_when_every_way_out_fails(model: Map) -> None:

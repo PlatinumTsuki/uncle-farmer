@@ -12,7 +12,7 @@ from typing import Any, cast
 
 from ... import atlas, dungeons, jsonio, knowledge, travel
 from ...i18n import _
-from .. import beasts, combat, combos, dungeonhold, keyslots, ridedoor, teleskill, xpcard
+from .. import beasts, combat, combos, dungeonhold, keyslots, ridedoor, teleskill, tripplan, xpcard
 from .base import (CONFIRM, STOPPING, NoWay, Stopped, note_failure)
 from .parts import as_bot, Parts
 
@@ -71,18 +71,26 @@ def rides_too_high(b: object) -> dict[int, int]:
     return cast("dict[int, int]", got)
 
 
+def reading_of(b: Any) -> tripplan.Reading:
+    """What a trip's plan reads from the game for this bot: the bag, the teleport skills (and the
+    places learned for them), the VIP fares still on and the rides that turned us away. The one reading
+    every trip plan of the bot is made from (the walk and the nearest-NPC choice), and the form of the
+    window's preview of it (tripplan.from_game)."""
+    return tripplan.Reading(rows=b.bag_rows(), spells=tuple(teleskill.options(as_bot(b))), vip=rides_free(b),
+                            too_high=frozenset(rides_too_high(b)))
+
+
 def rides_above(b: Any, legs: list[dict[str, Any]], level: int) -> set[Any]:
     """The rides on this way that take only a higher level than ours (0: not known), each said once a
     run. They are left out of the plan being made alone: a level gained opens them."""
-    if level <= 0:
-        return set()
-    needs = {t["id"]: travel.ride_level(t) for t in travel.transports()}
-    above = [leg for leg in legs if leg["do"] == "npc" and needs.get(leg["id"], 0) > level]
-    told: set[Any] = b.__dict__.setdefault("told_too_high", set())
-    for leg in above:
-        if leg["id"] not in told:
-            told.add(leg["id"])
-            say_too_high(b, leg, needs[leg["id"]])
+    above = tripplan.above_level(legs, level)
+    if above:
+        needs = {t["id"]: travel.ride_level(t) for t in travel.transports()}
+        told: set[Any] = b.__dict__.setdefault("told_too_high", set())
+        for leg in above:
+            if leg["id"] not in told:
+                told.add(leg["id"])
+                say_too_high(b, leg, needs[leg["id"]])
     return {leg["id"] for leg in above}
 
 
@@ -138,6 +146,7 @@ class TravelMixin(Parts):
         for _attempt in range(tries):
             start = self.map_id()
             was = self.me()
+            # stone: funnel - the one place the stone is pressed for a go_home; each caller carries its own note
             if key:
                 self.log(_("using the hearthstone key"))
                 self.key(key)
@@ -211,7 +220,7 @@ class TravelMixin(Parts):
             if getattr(tally, "map_on", False):
                 tally.settle(self)               # what the farmed map made so far is counted for it
             tally.leave_map(self.map_id())       # the results: no trip is farming time
-        avoid: set[Any] = set(travel.kept_off(self.p))      # the rides the profile switches off
+        avoid: set[Any] = tripplan.start_avoid(self.p)      # the rides the profile switches off
         was = getattr(self, "traveling", False)   # a chores run or a survey keeps it on round this
         self.traveling = True
         try:
@@ -337,25 +346,12 @@ class TravelMixin(Parts):
         a gang base on foot first: its exit has no destination in the map data (the game puts us
         back where we came in), so a plan from inside could only teleport away, however near the
         goal is. The next leg is planned from outside."""
-        me = self.me()
-        if dst != mid and travel.gang_exit(mid) is not None:
-            out, _cost = travel.way_out(mid, (me["x"], me["y"]), avoid)
-            if out:
-                return out
-        rows = self.bag_rows()
-        purse = travel.arnebia_in(rows)       # no ride planned that we can't pay for
-        level, too_high = travel.own_level(me), set(rides_too_high(self))
-        while True:
-            # the profile's travel settings are read in one place (travel.plan_for_profile), the same
-            # that the walking window's "Show the route" reads: walking first when asked, else the
-            # rides it allows (the level-refused ones left out), VIP fares, stones from the bag
-            legs = travel.plan_for_profile(self.p, mid, (me["x"], me["y"]), dst, goal_cell, avoid=avoid,
-                                           too_high=too_high, bag=rows, arnebia=purse,
-                                           spells=teleskill.options(as_bot(self)), vip=rides_free(self))
-            above = rides_above(self, legs or [], level)
-            if above <= too_high:       # none, or a plan that takes them all the same
-                break
-            too_high |= above       # each time round leaves out one more ride at least
+        # one calculation (tripplan.trip), the same that the walking window's "Show the route" asks over
+        # what its own reading of the game gives: the gang base's way out first, then the profile's
+        # travel settings (travel.plan_for_profile) over the bag, the Arnebia in it, the class's
+        # teleport skill and the rides the level or the game turned away
+        legs = tripplan.trip(self.p, mid, self.me(), dst, goal_cell, avoid, lambda: reading_of(self),
+                             above=lambda legs, level: rides_above(self, legs, level)).legs
         if legs is None:
             if travel.gang_exit(mid) is not None:
                 raise Stopped(_("{a}: the gang base's way out is in its outer hall, walled off from here - "
@@ -503,8 +499,8 @@ class TravelMixin(Parts):
 
     def _cab_walk(self, cell: tuple[float, float], door: bool) -> str:
         """A walk in the cabin: a door that refuses is no place to be stuck at - the stuck count never
-        reaches the ways out (get_unstuck: another door back where we came from, the hearthstone),
-        and it starts over after."""
+        reaches the ways out (get_unstuck: another door back where we came from, and the hearthstone
+        when the stones box is ticked), and it starts over after."""
         was = getattr(self, "_unsticking", False)
         self._unsticking = True
         try:
@@ -540,6 +536,7 @@ class TravelMixin(Parts):
         # the hearthstone under whatever name the profile gives it (the plan names the leg so)
         hearth = str(leg["item"]).lower() == travel.hearth_name(self.p).lower()
         self.log(_("using {item} to go to {map}", item=leg["item"], map=atlas.label(leg["dest"])))
+        # stone: plan - a leg of a plan the profile's travel settings made (travel.plan_for_profile: the stones box)
         if hearth and self.p.get("hearthstone_key"):
             self.key(self.p["hearthstone_key"])
         elif not self.use_item(leg["item"]):
@@ -873,15 +870,16 @@ class TravelMixin(Parts):
             swift = [r for r in beasts.owned(as_bot(self)) if r.get("kind") == "swift"]
             if not swift:
                 self.log(_("no Swift fusion beast on this character - walking on foot"), speak=True)
+            # the trip plans to the cell only when there is no NPC to go up to: the window's preview
+            # plans to the same goal (tripplan.go_goal, entrance_goal)
+            self.travel(dst, tripplan.go_goal(cell, npc))
             if npc:
-                self.travel(dst)
                 if self.approach(npc, cell) is None:
                     raise Stopped(_("couldn't get to {npc}", npc=npc))
                 self.log(_("arrived next to {npc}", npc=npc), speak=True)
                 if talk and not self.talk(npc, cell):
                     raise Stopped(_("couldn't talk to {npc}", npc=npc))
             else:
-                self.travel(dst, cell)
                 self.log(_("arrived on {map}", map=atlas.label(dst)), speak=True)
         finally:
             self.walk_only = was
@@ -898,8 +896,8 @@ class TravelMixin(Parts):
         try:
             if not [r for r in beasts.owned(as_bot(self)) if r.get("kind") == "swift"]:
                 self.log(_("no Swift fusion beast on this character - walking on foot"), speak=True)
-            mid = entry["map"]
-            self.travel(mid)
+            mid, goal = tripplan.entrance_goal(entry)       # (the map alone: the walk looks for the circle there)
+            self.travel(mid, goal)
             m = atlas.model(mid)
 
             circles: set[str] = set()   # other circles passed, named if none of them is this one

@@ -850,6 +850,32 @@ def test_run_commands_reach_the_bot() -> None:
     assert bot.end_place == ("start",)
 
 
+@pytest.mark.parametrize("stones", [False, True])
+def test_a_hearthstone_line_needs_no_stones_box(stones: bool) -> None:
+    """The player wrote it: it goes home with the hearthstone, whatever "Use teleport stones and the
+    hearthstone from the bag in routes and when stuck" says."""
+    bot = FakeBot()
+    bot.p["use_travel_items"] = stones
+    S.Runner(as_bot(bot), "hearthstone").run()
+    assert bot.calls.count(("go_home",)) == 1
+
+
+def test_a_use_line_names_its_stone_and_needs_no_stones_box() -> None:
+    bot = FakeBot()
+    bot.p["use_travel_items"] = False
+    used: list[str] = []
+    bot.use_item = lambda name: used.append(name) or True                    # type: ignore[attr-defined]
+    S.Runner(as_bot(bot), 'use "Giant rock City Teleportation stone"').run()
+    assert used == ["Giant rock City Teleportation stone"]
+
+
+def test_the_end_at_hearthstone_line_is_kept_for_the_end_whatever_the_stones_box_says() -> None:
+    bot = FakeBot()
+    bot.p["use_travel_items"] = False
+    S.Runner(as_bot(bot), "end_at hearthstone").run()
+    assert bot.end_place == ("hearthstone",)
+
+
 def test_run_farm_passes_its_options() -> None:
     bot = FakeBot()
     S.Runner(as_bot(bot), "farm map=5121 minutes=5 kills=10 area=1,2,3,4").run()

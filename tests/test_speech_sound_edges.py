@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 
 from conftest import returning
+from gesture_tools import held, listen
 from unclefarmer import paths, sounds, speech
 from unclefarmer.engine import listening, script
 
@@ -94,9 +95,13 @@ def test_a_system_without_windll_just_does_not_speak(monkeypatch: pytest.MonkeyP
 
 
 # ---------------------------------------------------------------- the script help
-def test_the_script_help_says_a_mute_replaces_the_silencers_list() -> None:
+def test_the_script_help_says_a_mute_ends_with_the_script_that_set_it() -> None:
     text = " ".join((script.__doc__ or "").split())
     assert "set the game's MUTE filter, in place of the Sound Silencer's list" in text
+    assert "until this script ends (finished, Stop or an error): then the Silencer's saved list is put back" in text
+    assert "a Before or After farming step's too, at its own end" in text
+    assert "until the run ends" not in text
+    assert "(stays until changed or the game exits; not put back when the script ends)" in text      # sound_watch
 
 
 # ---------------------------------------------------------------- no game left: nothing to look at
@@ -123,6 +128,7 @@ def test_the_main_window_says_the_sound_settings_were_saved(monkeypatch: pytest.
 
     class Dialog:
         result = wx.ID_OK
+        deferred = False
 
         def __init__(self, *args: Any, **kwargs: Any) -> None:
             pass
@@ -148,6 +154,59 @@ def test_the_main_window_says_the_sound_settings_were_saved(monkeypatch: pytest.
     Dialog.result = wx.ID_CANCEL
     w.open_silencer()
     assert w.said == ["Sound settings saved and mute rules applied."]
+
+
+def test_the_main_window_says_the_save_waits_for_the_script(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A script is muting this game's sounds: the list is saved, and goes in when the script ends - not "applied"."""
+    wx = pytest.importorskip("wx")
+    from test_main_window import Win
+    from unclefarmer.gui import main
+
+    class Dialog:
+        deferred = True
+
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            pass
+
+        def ShowModal(self) -> int:
+            return Dialog.result
+
+        result = wx.ID_OK
+
+        def finish(self) -> None:
+            pass
+
+        def Destroy(self) -> None:
+            pass
+
+        def __bool__(self) -> bool:
+            return True
+    monkeypatch.setattr(main, "SilencerDialog", Dialog)
+    w = Win(games=[(1, "", "")])
+    monkeypatch.setattr(w, "silencer_windows", {}, raising=False)
+    w.selected_pid = lambda: 1                              # type: ignore[method-assign]
+    w.character = lambda pid: ""                            # type: ignore[method-assign]
+    w.open_silencer()
+    assert w.said == ["Sound settings saved. A script is muting this game's sounds: the mute rules are applied when it ends."]
+    Dialog.result = wx.ID_CANCEL                            # closed without saving: nothing to say
+    w.open_silencer()
+    assert len(w.said) == 1
+
+
+def test_the_main_window_tells_a_game_whose_sounds_a_script_muted_and_could_not_be_put_back(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    wx = pytest.importorskip("wx")
+    from test_main_window import Win
+    def at_once(f: Callable[..., object], *a: object) -> None:
+        f(*a)
+    monkeypatch.setattr(wx, "CallAfter", at_once)
+    w = Win(games=[(1, "", "")])
+    w.sound_put_back_failed(1)
+    w.sound_restore_failed(1)
+    assert w.said == ["The sounds a script muted couldn't be put back on game 1: some may stay silent. Open the Sound "
+                      "Silencer and save to try again.",
+                      "The saved muted sounds couldn't be applied to game 1: its sounds may still play. Open the Sound "
+                      "Silencer to try again."]
 
 
 # ---------------------------------------------------------------- Ctrl+M on a game that does not answer
@@ -206,54 +265,69 @@ def editor(monkeypatch: pytest.MonkeyPatch):
     app.ProcessPendingEvents()
 
 
-class Key:
-    def __init__(self, code: int, modifiers: bool = False, shift: bool = False) -> None:
-        self.code, self.modifiers, self.shift, self.skipped = code, modifiers, shift, False
-
-    def GetKeyCode(self) -> int:
-        return self.code
-
-    def HasModifiers(self) -> bool:
-        return self.modifiers                   # as wx's: Control or Alt, never Shift
-
-    def ShiftDown(self) -> bool:
-        return self.shift
-
-    def Skip(self) -> None:
-        self.skipped = True
-
-
 def test_enter_f2_and_delete_work_the_selected_sound_of_a_list(editor: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     frame, wx = editor
     frame.discovered({5, 6, 7})
     frame.lists[False].SetSelection(0)
-    key = Key(wx.WXK_RETURN)
-    frame.list_key(False, key)                              # Enter: to the other list
-    assert not key.skipped and frame.ids == {False: [6], True: [5, 7]}
+    key = held(wx.WXK_RETURN)
+    frame.gestures[False].on_key(key)                       # Enter: to the other list
+    assert not key.GetSkipped() and frame.ids == {False: [6], True: [5, 7]}
     assert frame.lists[False].GetSelection() == 0           # the next sound is selected now
     asked: list[int] = []
     monkeypatch.setattr(frame, "ask_rename", asked.append)
-    frame.list_key(False, Key(wx.WXK_F2))
+    frame.gestures[False].on_key(held(wx.WXK_F2))
     assert asked == [6]
-    key = Key(wx.WXK_DELETE)
-    frame.list_key(False, key)
-    assert not key.skipped and frame.ids == {False: [], True: [5, 7]}
+    key = held(wx.WXK_DELETE)
+    frame.gestures[False].on_key(key)
+    assert not key.GetSkipped() and frame.ids == {False: [], True: [5, 7]}
     frame.lists[True].SetSelection(1)
-    frame.list_key(True, Key(wx.WXK_DELETE))
+    frame.gestures[True].on_key(held(wx.WXK_DELETE))
     assert frame.ids[True] == [5] and frame.lists[True].GetSelection() == 0
+
+
+def test_alt_right_and_left_move_a_sound_to_the_list_beside_it_and_it_is_said(
+        editor: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    said = listen(monkeypatch).said
+    frame, wx = editor
+    frame.lists[False].SetSelection(0)
+    frame.gestures[False].on_key(held(wx.WXK_RIGHT, alt=True))
+    assert frame.ids == {False: [6], True: [5, 7]} and said == ["Bell (5) moved to Muted Sounds"]
+    frame.lists[True].SetSelection(0)
+    frame.gestures[True].on_key(held(wx.WXK_LEFT, alt=True))
+    assert frame.ids == {False: [5, 6], True: [7]} and said[-1] == "Bell (5) moved to Sounds"
+    frame.gestures[False].on_key(held(wx.WXK_LEFT, alt=True))            # the first list has nothing on its left
+    assert frame.ids == {False: [5, 6], True: [7]}
 
 
 def test_other_keys_and_an_empty_selection_are_left_to_the_list(editor: Any) -> None:
     frame, wx = editor
-    for key in (Key(wx.WXK_DOWN), Key(wx.WXK_DELETE, modifiers=True), Key(wx.WXK_DELETE, shift=True),
-                Key(wx.WXK_RETURN, shift=True), Key(wx.WXK_F2, shift=True)):
+    for key in (held(wx.WXK_DOWN), held(wx.WXK_DELETE, ctrl=True), held(wx.WXK_DELETE, alt=True),
+                held(wx.WXK_DELETE, shift=True), held(wx.WXK_RETURN, shift=True), held(wx.WXK_F2, shift=True)):
         frame.lists[False].SetSelection(0)
-        frame.list_key(False, key)
-        assert key.skipped and frame.ids[False] == [5, 6]
+        frame.gestures[False].on_key(key)
+        assert key.GetSkipped() and frame.ids[False] == [5, 6]
     frame.lists[False].SetSelection(wx.NOT_FOUND)
-    key = Key(wx.WXK_DELETE)
-    frame.list_key(False, key)
-    assert key.skipped and frame.ids[False] == [5, 6]
+    key = held(wx.WXK_RETURN)
+    frame.gestures[False].on_key(key)                       # nothing selected: Enter is left alone
+    assert key.GetSkipped() and frame.ids[False] == [5, 6]
+    key = held(wx.WXK_DELETE)
+    frame.gestures[False].on_key(key)                       # Delete is said not to be usable, and does nothing
+    assert not key.GetSkipped() and frame.ids[False] == [5, 6]
+
+
+def test_the_silencer_refuses_every_key_while_it_saves(editor: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    said = listen(monkeypatch).said
+    frame, wx = editor
+    frame.lists[False].SetSelection(0)
+    frame.saving = True                                     # (while saving the lists are disabled too)
+    enter = held(wx.WXK_RETURN)
+    frame.gestures[False].on_key(enter)                     # Enter is left alone while nothing can be done, as before
+    assert enter.GetSkipped() and said == []
+    for code, name in ((wx.WXK_F2, "Rename"), (wx.WXK_DELETE, "Remove"), (wx.WXK_RIGHT, "Move to Mute List")):
+        key = held(code, alt=code == wx.WXK_RIGHT)
+        frame.gestures[False].on_key(key)
+        assert not key.GetSkipped() and said[-1] == "%s can't be used now." % name
+    assert frame.ids == {False: [5, 6], True: [7]}
 
 
 # ---------------------------------------------------------------- saving when the game's sounds cannot be listed

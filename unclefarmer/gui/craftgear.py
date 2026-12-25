@@ -17,6 +17,7 @@ from ..engine import craftgear as cg, gearthrow
 from ..i18n import _
 from .common import Form, buttons, group, labeled, page, tabs
 from .crafting import CHECK, START, ToolDialog
+from .listgestures import Act, ListGestures
 
 
 def grade_labels() -> list[str]:
@@ -82,6 +83,15 @@ class CraftGearDialog(ToolDialog):
         buttons(panel, box, (_("A&dd to the list"), self.on_add), (_("Change the &number"), self.on_count),
                 (_("Remo&ve"), self.on_remove), (_("Move &up"), lambda e: self.on_move(-1)),
                 (_("Move do&wn"), lambda e: self.on_move(1)), (_("Empty the l&ist"), self.on_clear))
+        # the keys and the menu every list has (Enter stays the window's own: the list has nothing to edit)
+        self.gestures = ListGestures(self.list, [
+            Act("add", _("A&dd to the list"), lambda: self.on_add()),
+            Act("", _("Change the &number"), lambda: self.on_count()),
+            Act("up", _("Move &up"), lambda: self.on_move(-1)),
+            Act("down", _("Move do&wn"), lambda: self.on_move(1)),
+            Act("remove", _("Remo&ve"), lambda: self.on_remove()),
+            Act("", _("Empty the l&ist"), lambda: self.on_clear(), needs_row=False, can=lambda: bool(self.lines)),
+        ], size=lambda: len(self.lines))
 
         panel, box = page(nb, _("Materials"))
         f = group(panel, box, _("Equipment Maker and spending"))
@@ -182,7 +192,7 @@ class CraftGearDialog(ToolDialog):
         i = self.list.GetSelection()
         return i if 0 <= i < len(self.lines) else -1
 
-    def on_add(self, _evt: wx.Event) -> None:
+    def on_add(self, _evt: wx.Event | None = None) -> None:
         r = self.chosen_recipe()
         if r is None:
             return
@@ -190,13 +200,13 @@ class CraftGearDialog(ToolDialog):
                            "count": self.count.GetValue(), "id": r.id})
         self.show_lines(len(self.lines) - 1)
 
-    def on_count(self, _evt: wx.Event) -> None:
+    def on_count(self, _evt: wx.Event | None = None) -> None:
         i = self.selected()
         if i >= 0:
             self.lines[i]["count"] = self.count.GetValue()
             self.show_lines(i)
 
-    def on_remove(self, _evt: wx.Event) -> None:
+    def on_remove(self, _evt: wx.Event | None = None) -> None:
         i = self.selected()
         if i >= 0:
             del self.lines[i]
@@ -209,7 +219,7 @@ class CraftGearDialog(ToolDialog):
             self.lines[i], self.lines[j] = self.lines[j], self.lines[i]
             self.show_lines(j)
 
-    def on_clear(self, _evt: wx.Event) -> None:
+    def on_clear(self, _evt: wx.Event | None = None) -> None:
         if self.lines and wx.MessageBox(_("Take every piece off the list?"), _("Craft equipment"),
                                         wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION, self) == wx.YES:
             self.lines = []

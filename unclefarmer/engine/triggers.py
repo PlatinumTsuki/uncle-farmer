@@ -18,15 +18,23 @@ Each stage runs at most once a run, however often it is asked.
 
 A deterministic preparation failure also prevents farming from starting. The player's Stop,
 a frozen game or a lost connection always ends the sequence. Scheduled stages use the same
-executor independently of the farming cycle."""
+executor independently of the farming cycle.
+
+A step whose script or keyboard profile was deleted is turned off (not removed) and keeps a "lost_item"
+mark saying what it named (engine/lost.py): it is an ordinary step that isn't enabled, so the run goes on
+without it - even a deterministic one, which no longer stops the run.
+
+A step of an action this version doesn't have (one a newer version added) stays in the list as it is, with the
+keys it has: it is shown in the lists, and when it is enabled and the run reaches it, it fails like any step
+(run_action says why): the list goes on, unless the step must succeed. Nothing is lost by saving the list."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 import math
 from typing import TYPE_CHECKING, Any
 
-from .. import jsonio
+from .. import jsonio, keepkeys, lostmark
 from ..errors import carry_on
 from ..i18n import N_, _
 from ..link import AgentError
@@ -50,23 +58,51 @@ TOOLS = tuple((a.key, a.label) for a in activities.ACTIVITIES if a.listed) + (
 
 
 MAX_DELAY = 3600.0       # seconds: a longer wait is a typo, not a plan (a schedule does long gaps)
+# The keys of a step this version reads and writes. A step read from a profile keeps any other key it holds (one a
+# newer version added), after these, so that editing and saving the list never loses it (keepkeys.py).
+STEP_KEYS = ("action", "delay", "enabled", "deterministic", lostmark.KEY)
 
 
 class TriggerFailed(Stopped):
     """A deterministic dependency failed; farming must not start after failed preparation."""
 
 
-def step(action: str, delay: object = 0, enabled: object = True, deterministic: object = False) -> dict[str, Any]:
+def check_action(action: str) -> None:
+    """ValueError (said) when this version has no such action: a tool, a saved script or a keyboard profile."""
     if action.startswith(keyboard.ACTION_PREFIX):
         keyboard.profile_name(action.removeprefix(keyboard.ACTION_PREFIX))
     elif action not in dict(TOOLS) and not (action.startswith("script:") and action[7:].strip()):
         raise ValueError(_("Choose a tool or a saved script."))
+
+
+def known(action: str) -> bool:
+    """This version has the action (it can run it, or say that the script it names is gone). A step of any other
+    action - one a newer version has - is kept in the list as it is, and not run (see sequence() and run_action())."""
+    try:
+        check_action(action)
+    except ValueError:
+        return False
+    return True
+
+
+def step(action: str, delay: object = 0, enabled: object = True, deterministic: object = False,
+         lost: object = "", foreign: bool = False) -> dict[str, Any]:
+    """One step as it is saved. lost: the step was turned off because the script or keyboard profile it
+    names was deleted (engine/lost.py): that "script:Name" or "keyboard:Name", kept only on a step that is
+    off. A value that isn't a usable mark (a hand-edited file) is no mark, never an error. foreign: the
+    action is one this version doesn't have (known() says so): the step is kept as it is, for the version
+    that has it; the rest of it is checked all the same."""
+    if not foreign:
+        check_action(action)
     if (isinstance(delay, bool) or not isinstance(delay, (int, float)) or not math.isfinite(delay) or delay < 0
             or delay > MAX_DELAY):
         raise ValueError(_("The delay must be between 0 and {most} seconds.", most=int(MAX_DELAY)))
     if not isinstance(enabled, bool) or not isinstance(deterministic, bool):
         raise ValueError(_("The trigger's enabled setting must be true or false."))
-    return {"action": action, "delay": float(delay), "enabled": enabled, "deterministic": deterministic}
+    row: dict[str, Any] = {"action": action, "delay": float(delay), "enabled": enabled, "deterministic": deterministic}
+    if not enabled and lostmark.valid(lost):
+        row[lostmark.KEY] = lost
+    return row
 
 
 def sequence(p: dict[str, Any], stage: str) -> dict[str, Any]:
@@ -85,8 +121,20 @@ def sequence(p: dict[str, Any], stage: str) -> dict[str, Any]:
     for row in cfg["steps"]:
         if not jsonio.is_object(row) or not isinstance(row.get("action"), str):
             raise ValueError(_("The trigger sequence settings are invalid."))
-        rows.append(step(row["action"], row.get("delay", 0), row.get("enabled", True), row.get("deterministic", False)))
-    return {"steps": rows}
+        # (a step of an action this version doesn't have stays in the list, shown and not run: a newer version
+        # added it. Its other keys are checked as any step's are)
+        got = step(row["action"], row.get("delay", 0), row.get("enabled", True), row.get("deterministic", False),
+                   row.get(lostmark.KEY, ""), foreign=not known(row["action"]))
+        got.update(keepkeys.unknown(row, STEP_KEYS))        # (after the keys it knows: they keep their checks)
+        rows.append(got)
+    return {"steps": rows, **keepkeys.unknown(cfg, ("steps",))}     # (a key of the list itself a newer version added)
+
+
+def lists(p: dict[str, Any], stages: Mapping[str, dict[str, Any]]) -> dict[str, Any]:
+    """The profile's trigger_sequences with these stages in it (the lists as a window holds them: sequence() and
+    the window give them back with the keys they had), and what else the profile has there kept as it is: a key of
+    the container, or a stage, that a newer version added."""
+    return {**stages, **keepkeys.unknown(p.get("trigger_sequences"), STAGES)}
 
 
 def setting(job: str, stage: str) -> str:
@@ -158,6 +206,11 @@ def step_farms(b: Bot, action: str) -> bool:
 
 
 def run_action(b: Bot, action: str) -> None:
+    if not known(action):
+        # a step a newer version put in the list: it stays there, and this version says it can't run it - an
+        # ordinary failure of that step, which stops the list only when the step must succeed
+        raise Stopped(_("this version doesn't have the action {action} (a newer version added it): turn the step off "
+                        "in Character settings, Triggers, or run it with the version that has it", action=action))
     if action in dict(JOBS):
         # Existing returns are counts, summaries or 'a trip was made', not success booleans.
         run_job(b, action)
@@ -215,6 +268,26 @@ def farms_public(nodes: list[Any], subs: dict[str, list[Any]] | None = None) -> 
         for _cond, body in getattr(node, "branches", []) or []:
             todo.extend(body)
     return False
+
+
+def called_from(nodes: list[Any], subs: dict[str, list[Any]]) -> list[Any]:
+    """Lines and every sub they call (a `call` line, however deep in its blocks, and the calls those
+    subs make in turn): a sub no line reaches isn't in it, and a sub that calls itself is read once."""
+    out: list[Any] = list(nodes)
+    seen: set[str] = set()
+    todo: list[Any] = list(nodes)
+    while todo:
+        node = todo.pop()
+        if getattr(node, "kind", "") == "call":
+            name = getattr(node, "args", None)
+            if isinstance(name, str) and name in subs and name not in seen:
+                seen.add(name)
+                out.extend(subs[name])
+                todo.extend(subs[name])
+        todo.extend(getattr(node, "body", []) or [])
+        for _cond, body in getattr(node, "branches", []) or []:
+            todo.extend(body)
+    return out
 
 
 HERE = 0                 # first_farm_map: the first farm line names no map, so it farms where it stands

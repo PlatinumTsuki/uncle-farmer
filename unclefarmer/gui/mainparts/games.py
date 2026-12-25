@@ -6,7 +6,7 @@ import threading
 
 import wx
 
-from ... import applog, jsonio, nearby, scan, settings, stats
+from ... import applog, jsonio, nearby, scan, settings, speech, stats
 from ...engine import logout
 from ...engine.runner import Run
 from ...errors import carry_on
@@ -28,6 +28,15 @@ def _same_person(before: str, now: str) -> bool:
         return True
     return settings.profile_name(before) == settings.profile_name(now) and not (
         settings.profile_id(before) and settings.profile_id(now))
+
+
+def closing_game(frame: object, pid: int | None) -> bool:
+    """That game is being closed by force (its program is being ended), or was, and its run is still ending:
+    a second Shift+Delete or menu choice has nothing to do there, and the menu entry is greyed meanwhile."""
+    if pid is None:
+        return False
+    run = getattr(frame, "runs", {}).get(pid)
+    return pid in getattr(frame, "killing_games", ()) or bool(getattr(run, "closed_by_force", False))
 
 
 def _answers(pid: int) -> bool:
@@ -57,16 +66,28 @@ class GamesMixin(FrameParts):
             event.Skip()
             return
         if event.IsAutoRepeat() or self.destroyed:
+            return                  # (a key held down closes one game, not each game the selection passes on to)
+        # Delete asks first. Shift+Delete is a deliberate chord, by design: it doesn't ask, and it says what it did
+        # (_game_killed). The menu entry Force-close this game asks, as Delete does (see build_menu).
+        self.force_close_game(ask=modifiers == wx.MOD_NONE)
+
+    def force_close_game(self, ask: bool = False) -> None:
+        """Close the selected game: its program is ended, for a game that no longer answers. The Games list's
+        Delete and the menu entry Force-close this game (in the game's menu and in Game, or a key given to it) come
+        here with ask (a question first, answered No unless the player chooses Yes); Shift+Delete comes without.
+        When it is done, _game_killed says so."""
+        if self.destroyed:
             return
         index = self.selected_index()
         if index is None:
+            speech.speak(_("No game with the agent is running.") if not self.games else _("Select a game first."))
             return
         pid, profile, _where = self.games[index]
-        if pid in self.killing_games:
-            return
+        if closing_game(self, pid):
+            return                  # already on its way (or just done, its bot still ending): once is enough
         name = settings.profile_display(profile) if profile else _("Not logged in (process {pid})", pid=pid)
-        if modifiers == wx.MOD_NONE and wx.MessageBox(
-            _("Are you sure you want to kill this game?\n\n{name}", name=name), _("Kill game"),
+        if ask and wx.MessageBox(
+            _("Are you sure you want to close this game by force?\n\n{name}", name=name), _("Force-close game"),
             wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION, self,
         ) != wx.YES:
             return
@@ -74,23 +95,39 @@ class GamesMixin(FrameParts):
         if self.destroyed or not any(game[:2] == (pid, profile) for game in self.games):
             return
         self.killing_games.add(pid)
+        run = self.runs.get(pid)
+        if run is not None:
+            run.closed_by_force = True      # its own "stopped: lost the connection" isn't spoken: _game_killed says it
         try:
-            agentfix.close_then([pid], lambda left: self._game_killed(pid, name, left), force=True)
+            agentfix.close_then([pid], lambda left: self._game_killed(pid, name, left, run), force=True)
         except (OSError, RuntimeError) as e:
             carry_on(e, "starting the game termination worker")
-            self._game_killed(pid, name, [pid])
+            self._game_killed(pid, name, [pid], run)
 
-    def _game_killed(self, pid: int, name: str, left: list[int]) -> None:
+    def _game_killed(self, pid: int, name: str, left: list[int], run: Run | None = None) -> None:
+        """The close ended (left: the games it could not close). Said once, and only when it worked. The list is
+        made again first, and what NVDA is saying (the reading of the row that took the selection) is cut off
+        for the line, as the keys that move the selection do, so that it is heard; the bot of the game is
+        stopped after it ("Stopping"). The run's own "stopped: lost the connection" isn't spoken (closed_by_force)."""
         self.killing_games.discard(pid)
+        if run is not None and left:
+            run.closed_by_force = False     # the game is still there, or went by itself: the run speaks for itself
         if self.destroyed:
             return
         if left:
-            error(self, _("Couldn't kill {name}. It may have already closed.", name=name))
-        else:
-            if self.snap is not None and self.snap[0] == pid:
-                self.snap = None
-            self.stop(pid)
+            error(self, _("Couldn't close {name} by force. It may have already closed.", name=name))
+            self.refresh_games()
+            return
+        if self.snap is not None and self.snap[0] == pid:
+            self.snap = None
         self.refresh_games()
+        said = _("Game closed by force: {name}.", name=name)
+        speech.cancel()
+        self.say(said)
+        path = getattr(run, "log_path", None)
+        if run is not None and path is not None:
+            applog.character(path, said, who=run.character or "")      # (the character's own log: why it ended)
+        self.stop(pid)
 
     def selected_character(self) -> str | None:
         i = self.selected_index()
@@ -123,9 +160,21 @@ class GamesMixin(FrameParts):
 
     def sound_restore_failed(self, pid: int) -> None:
         """The saved Sound Silencer list can't be applied to a game (called from the restore's worker)."""
-        who = next((name for game_pid, name, _where in self.games if game_pid == pid and name), "")
-        text = _("The saved muted sounds couldn't be applied to {game}: its sounds may still play. Open the Sound "
-                 "Silencer to try again.", game=settings.profile_display(who) if who else _("game {pid}", pid=pid))
+        who = self.game_name(pid)
+        self.say_later(_("The saved muted sounds couldn't be applied to {game}: its sounds may still play. Open the "
+                         "Sound Silencer to try again.", game=settings.profile_display(who) if who else _("game {pid}", pid=pid)))
+
+    def sound_put_back_failed(self, pid: int) -> None:
+        """A script muted sounds in a game and the saved list can't be put back after it (the restore's worker)."""
+        who = self.game_name(pid)
+        self.say_later(_("The sounds a script muted couldn't be put back on {game}: some may stay silent. Open the "
+                         "Sound Silencer and save to try again.", game=settings.profile_display(who) if who else _("game {pid}", pid=pid)))
+
+    def game_name(self, pid: int) -> str:
+        return next((name for game_pid, name, _where in self.games if game_pid == pid and name), "")
+
+    def say_later(self, text: str) -> None:
+        """Said by the window's own thread (the restore calls from a worker)."""
         try:
             wx.CallAfter(self.say, text)
         except RuntimeError:            # the app is closing

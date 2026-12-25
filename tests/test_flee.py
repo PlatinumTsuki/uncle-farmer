@@ -105,6 +105,16 @@ def test_a_flee_goes_home_heals_restocks_and_goes_back(clock: Clock) -> None:
     assert b.mode_sets == 1
 
 
+@pytest.mark.parametrize("stones", [False, True])
+def test_the_flight_to_town_is_the_players_own_choice_and_needs_no_stones_box(stones: bool) -> None:
+    """"Go to town with the hearthstone, heal and come back" is asked for by name: the stones box (for the
+    routes and the stuck walks) changes nothing, and the box unticked still lets the character flee."""
+    b = Fleer([40, 60, 80, 95], {"use_travel_items": stones})
+    assert b.may_flee() is True
+    b._flee(5281)                                    # pyright: ignore[reportPrivateUsage]
+    assert b.go_home_calls == [3] and b.travels == [(5281, None)]
+
+
 def test_healing_in_town_takes_the_skills_off_and_ends_at_the_potions_mark(clock: Clock) -> None:
     b = Fleer([40, 60, 83, 85])
     b.red = ("1", "Large Red Potion")

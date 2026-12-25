@@ -15,8 +15,10 @@ import wx
 from .. import shortcuts
 from ..i18n import _
 from .common import Dialog, Form, buttons, error, first_selected, labeled, ok_cancel, select_row
+from .listgestures import Act, ListGestures
 
 WHERE = shortcuts.WHERE
+DESTRUCTIVE = ("game_force_close",)         # the actions whose key ends a game's program: what it does is said beside it
 _MODIFIER_KEYS = {wx.WXK_CONTROL, wx.WXK_SHIFT, wx.WXK_ALT, wx.WXK_WINDOWS_LEFT, wx.WXK_WINDOWS_RIGHT,
                   wx.WXK_WINDOWS_MENU, wx.WXK_CAPITAL, wx.WXK_NUMLOCK, wx.WXK_SCROLL, wx.WXK_RAW_CONTROL}
 _KEY_NAMES: dict[int, str] = {wx.WXK_PAUSE: "Pause", wx.WXK_SPACE: "Space", wx.WXK_INSERT: "Insert", wx.WXK_DELETE: "Delete",
@@ -104,6 +106,14 @@ class ShortcutsDialog(Dialog):
         ok_cancel(self, root, _("Save"))
         self.SetSizerAndFit(root)
         self.fill()
+        # the keys and the menu every list has: Enter (or a double click) takes the keys to give to the action
+        self.gestures = ListGestures(self.rows, [
+            Act("edit", _("&Press the keys..."), lambda: self.catch_keys(), moves_focus=True),
+            Act("", _("Default for &this one"), lambda: self.default_one(), moves_focus=True),
+            Act("", _("&All the defaults"), lambda: self.all_defaults(), needs_row=False),
+            Act("", _("&Open the file"), lambda: self.open_file(), needs_row=False),
+            Act("", _("&Read the file again"), lambda: self.read_file(), needs_row=False),
+        ], size=lambda: len(shortcuts.ACTIONS))
         self.rows.Bind(wx.EVT_LIST_ITEM_SELECTED, lambda e: self.show())
         self.keys.Bind(wx.EVT_TEXT, lambda e: self.typed_keys())
         self.where.Bind(wx.EVT_CHOICE, lambda e: self.chose_where())
@@ -179,14 +189,25 @@ class ShortcutsDialog(Dialog):
         keys = self.keys_of(action_id)
         if not keys:
             return _("No key: use the menu.")
-        if self.table[action_id].where == shortcuts.EVERYWHERE:
-            return _("Works everywhere: while Uncle Farmer runs, {keys} no longer reaches the game, NVDA or any "
+        where = self.table[action_id].where
+        if where == shortcuts.EVERYWHERE:
+            note = _("Works everywhere: while Uncle Farmer runs, {keys} no longer reaches the game, NVDA or any "
                      "other program. A key no program uses is best, such as Pause or a key from F7 to F12 with "
                      "Ctrl or Shift.", keys=keys)
-        if self.table[action_id].where == shortcuts.IN_GAMES:
-            return _("Works while an Uncle Farmer window or one of the games is in front: in a game, {keys} no "
+        elif where == shortcuts.IN_GAMES:
+            note = _("Works while an Uncle Farmer window or one of the games is in front: in a game, {keys} no "
                      "longer reaches the game. In any other program, {keys} does what it always did.", keys=keys)
-        return _("Works while an Uncle Farmer window is in front.")
+        else:
+            note = _("Works while an Uncle Farmer window is in front.")
+        if action_id in DESTRUCTIVE:
+            # a key that ends a game's program: said beside it, with the question it asks first (as the menu entry does)
+            # (a key that works in Uncle Farmer's windows only has no game in front: it acts on the one selected)
+            if where == shortcuts.IN_APP:
+                note = _("{keys} closes the game selected in the list by force, after a question.", keys=keys) + " " + note
+            else:
+                note = _("{keys} closes a game by force, after a question: the game in front when it is one of yours, "
+                         "otherwise the game selected in the list.", keys=keys) + " " + note
+        return note
 
     def keys_of(self, action_id: str) -> str:
         """The keys as typed, written the bot's way; "" when they can't be read."""

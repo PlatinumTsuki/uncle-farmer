@@ -250,6 +250,43 @@ def test_a_range_of_five_set_by_hand_is_kept() -> None:
     assert settings.load_profile("Old")["attack_range"] == 5.0      # and again on the next read
 
 
+@pytest.mark.parametrize(("saved", "ticked"), [
+    ({"attack_gap": 0.7, "future_key": 7}, False),                          # a profile older than the stones box
+    ({"attack_gap": 0.7, "use_travel_items": False, "future_key": 7}, False),
+    ({"attack_gap": 0.7, "use_travel_items": True, "future_key": 7}, True),
+], ids=["no key", "unticked", "ticked"])
+def test_the_stones_box_of_an_old_or_new_profile_loads_and_survives_a_save_unchanged(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, saved: dict[str, Any], ticked: bool) -> None:
+    from unclefarmer import travel
+    monkeypatch.setattr(paths, "PROFILES", str(tmp_path))
+    path = tmp_path / "Hero.json"
+    path.write_text(json.dumps(saved), encoding="utf-8")
+    p = settings.load_profile("Hero")
+    assert p["use_travel_items"] is ticked and travel.stones_allowed(p) is ticked
+    settings.save_profile("Hero", p)                                       # saved without a change
+    after = json.loads(path.read_text(encoding="utf-8"))
+    assert {k: after[k] for k in saved} == saved                           # nothing lost, nothing renamed, the unknown key kept
+    assert after["use_travel_items"] is ticked                             # (a profile with no key is now written with its default)
+    settings.save_profile("Hero", settings.load_profile("Hero"))
+    assert json.loads(path.read_text(encoding="utf-8")) == after           # and a second save changes nothing
+
+
+def test_two_characters_keep_their_own_stones_box(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from unclefarmer import travel
+    monkeypatch.setattr(paths, "PROFILES", str(tmp_path))
+    settings.save_profile("Hero", dict(settings.PROFILE_DEFAULTS, use_travel_items=True))
+    settings.save_profile("Bob", dict(settings.PROFILE_DEFAULTS, use_travel_items=False))
+    assert travel.stones_allowed(settings.load_profile("Hero")) is True
+    assert travel.stones_allowed(settings.load_profile("Bob")) is False
+
+
+def test_the_stones_box_keeps_its_key_type_and_default() -> None:
+    """The key a profile file, an export and an older version all share: never renamed, off unless ticked."""
+    assert settings.PROFILE_DEFAULTS["use_travel_items"] is False
+    assert settings.Profile.model_fields["use_travel_items"].annotation is bool
+    assert "use_travel_items" not in settings.CHARACTER_SPECIFIC_PROFILE_KEYS      # a copy or an import carries it
+
+
 def test_character_settings_export_round_trips_choices_but_not_game_facts(tmp_path: Path,
                                                                           monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(paths, "PROFILES", str(tmp_path / "profiles"))
@@ -294,6 +331,9 @@ def test_plain_existing_profile_can_be_imported(tmp_path: Path, monkeypatch: pyt
 def test_unrelated_plain_json_cannot_be_imported(tmp_path: Path) -> None:
     path = tmp_path / "settings.json"
     path.write_text(json.dumps({"language": "en", "speak": True}), encoding="utf-8")
+    with pytest.raises(ValueError, match="application's settings file"):          # (two keys that are the app's alone)
+        settings.read_profile_export(str(path))
+    path.write_text(json.dumps({"colour": "red", "speak": True}), encoding="utf-8")
     with pytest.raises(ValueError, match="doesn't contain character settings"):
         settings.read_profile_export(str(path))
 

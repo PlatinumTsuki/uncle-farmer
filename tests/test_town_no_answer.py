@@ -49,7 +49,7 @@ def test_a_storehouse_that_doesn_t_answer_leaves_the_item_to_the_shop(monkeypatc
     monkeypatch.setattr(town, "withdraw", stand_in(town.withdraw, silent))
     bought: list[int] = []
 
-    def buy(b: Any, item: str, n: int) -> int:
+    def buy(b: Any, item: str, n: int, *, stock: int | None = None, keep: int = 0) -> int:
         bought.append(n)
         return n
     monkeypatch.setattr(town, "buy", stand_in(town.buy, buy))

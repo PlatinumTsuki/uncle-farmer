@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
+import datetime as dt
 from collections import Counter
+from collections.abc import Callable
 from typing import Any
 
 import wx
 
-from .. import settings
-from ..engine import keyboard, uses
+from .. import applog, settings
+from ..engine import keyboard, lost, uses
 from ..i18n import _
 from ..link import AgentError, AgentLink
-from .common import Dialog, Form, ask, ask_warning, buttons, error, labeled, page, tabs
+from .common import Dialog, Form, ask, ask_warning, buttons, error, labeled, page, tabs, warn
+from .listgestures import Act, ListGestures
 
 
 def binding_text(binding: keyboard.Binding) -> str:
@@ -24,9 +27,14 @@ def binding_text(binding: keyboard.Binding) -> str:
 
 
 class KeyboardDialog(Dialog):
-    def __init__(self, parent: wx.Window | None, character: str, pid: int) -> None:
+    def __init__(self, parent: wx.Window | None, character: str, pid: int,
+                 after_delete: Callable[[str, str, uses.Found, wx.Window], None] | None = None,
+                 after_save: Callable[[], object] | None = None) -> None:
         super().__init__(parent, title=_("Keyboard Manager"), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.character, self.pid = character, pid
+        # what the main window does about what named a deleted profile, and about steps waiting for a profile
+        # that was saved again
+        self.after_delete, self.after_save = after_delete, after_save
         self.keys = keyboard.Keys.read(keyboard.client_folder(pid))
         self.apply_name = ""
         self.selected = ""
@@ -34,6 +42,7 @@ class KeyboardDialog(Dialog):
         self.entries: list[tuple[str, str]] = []
         self.draft = keyboard.Profile()
         self.controls: dict[str, wx.ListBox] = {}
+        self.gestures: dict[str, ListGestures] = {}
         self.cfg = settings.load_profile(character)
         self.cls = keyboard.class_of(self.cfg)
         box = wx.BoxSizer(wx.VERTICAL)
@@ -42,11 +51,16 @@ class KeyboardDialog(Dialog):
                             ("items", _("Number keys")), ("phrases", _("Quick phrases"))):
             panel, body = page(notebook, title)
             slots = labeled(panel, body, _("Key &bindings:"), lambda w: wx.ListBox(w, size=wx.Size(500, 235)), 1)
-            slots.Bind(wx.EVT_LISTBOX_DCLICK, lambda e, k=kind: self._edit(k))
             self.controls[kind] = slots
             buttons(panel, body, (_("&Edit binding..."), lambda e, k=kind: self._edit(k)))
             if kind == "skills":
                 buttons(panel, body, (_("Toggle p&reparation"), self._toggle_prepare))
+            # the keys and the menu every list has: Enter (or a double click) edits the binding
+            acts = [Act("edit", _("&Edit binding..."), lambda k=kind: self._edit(k))]
+            if kind == "skills":
+                acts.append(Act("toggle", _("Toggle p&reparation"), lambda: self._toggle_prepare(), can=self._can_prepare,
+                                state=lambda i: i + 1 in self.draft.prepare))
+            self.gestures[kind] = ListGestures(slots, acts, size=lambda k=kind: keyboard.SLOT_COUNTS[k])
         box.Add(notebook, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 12)
 
         profile = wx.Panel(self)
@@ -218,7 +232,14 @@ class KeyboardDialog(Dialog):
         if kind == "skills" and slot in self.draft.prepare and bindings.get(slot) != current:
             self.draft.prepare.remove(slot)
 
-    def _toggle_prepare(self, _event: wx.Event) -> None:
+    def _can_prepare(self) -> bool:
+        """Whether Toggle preparation would do something for the chosen skill slot: take it off, or put on a
+        bound self-buff or shield (any other slot would only say so in a message box)."""
+        slot = self.controls["skills"].GetSelection() + 1
+        binding = self.draft.skills.get(slot)
+        return slot in self.draft.prepare or bool(binding and keyboard.can_prepare(binding.name))
+
+    def _toggle_prepare(self, _event: wx.Event | None = None) -> None:
         slot = self.controls["skills"].GetSelection() + 1
         if slot in self.draft.prepare:
             self.draft.prepare.remove(slot)
@@ -253,30 +274,66 @@ class KeyboardDialog(Dialog):
         except (OSError, ValueError) as e:
             error(self, str(e))
             return
+        # Moved to another scope (a class's profile made this character's own, say): the characters that don't
+        # find it there any more lose it as if it were deleted, so what names it for them is disabled - and the
+        # player is asked first, as for a deletion.
+        gone = self._found(name, self.selected_scope, moved_to=scope) if moved else None
+        if gone is not None and gone.worth_asking and not self._move_ok(name, scope, gone):
+            return
+        stored = False
         try:
             keyboard.store(self.character, scope, name, self.draft.model_dump(mode="json"), self.cls)
             for old_scope, old_name in hiding + ([(self.selected_scope, name)] if moved else []):
                 keyboard.store(self.character, old_scope, old_name, None, self.cls)
+            stored = True
         except (OSError, ValueError) as e:
             error(self, str(e))
         finally:
             self.cfg = settings.load_profile(self.character)
             self._load(scope, name)
+        if stored and gone:
+            self._lost(name, gone)
+        if stored and self.after_save is not None:
+            self.after_save()         # steps disabled when this profile was deleted are enabled again
 
     def _delete(self, _event: wx.Event) -> None:
         if not self.selected:
             return
         question = _("Delete keyboard profile {name}?", name=self._entry_label(self.selected_scope, self.selected))
-        found = uses.of(uses.KEYBOARD, self.selected, character=self.character, scope=self.selected_scope,
-                        cls=self.cls)
-        if not (ask_warning(self, uses.question(question, found)) if found else ask(self, question)):
+        name = self.selected
+        found = self._found(name, self.selected_scope)
+        if not (ask_warning(self, uses.question(question, found)) if found.worth_asking else ask(self, question)):
             return
         try:
-            self.cfg = keyboard.store(self.character, self.selected_scope, self.selected, None, self.cls)
+            self.cfg = keyboard.store(self.character, self.selected_scope, name, None, self.cls)
         except (OSError, ValueError) as e:
             error(self, str(e))
             return
         self._load("character", "")
+        self._lost(name, found)
+
+    def _move_ok(self, name: str, scope: str, gone: uses.Found) -> bool:
+        """The player agrees to the move, knowing what it disables for the characters that lose the profile."""
+        question = _("Move keyboard profile {name}? It will be saved as: {scope}.",
+                     name=self._entry_label(self.selected_scope, name),
+                     scope=self._scope_labels()[keyboard.SCOPES.index(scope)])
+        return ask_warning(self, uses.question(question, gone))
+
+    def _found(self, name: str, scope: str, moved_to: str = "") -> uses.Found:
+        """What names the profile, for the characters that stop finding it once it leaves that scope."""
+        return uses.found(uses.KEYBOARD, name, character=self.character, scope=scope, cls=self.cls, moved_to=moved_to)
+
+    def _lost(self, name: str, found: uses.Found) -> None:
+        """What named the profile is disabled, and the player is told (the main window, which keeps the schedules
+        and what is disabled, does it when it opened this window)."""
+        if self.after_delete is not None:
+            self.after_delete(uses.KEYBOARD, name, found, self)
+            return
+        res = lost.disable(uses.KEYBOARD, name, found, None, dt.datetime.now())
+        for line in res.lines:
+            applog.write(line)
+        if text := res.spoken(uses.KEYBOARD, name):
+            warn(self, text)
 
     def _apply(self, _event: wx.Event) -> None:
         saved = self._saved(self.selected_scope, self.selected)

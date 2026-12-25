@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from alt_rules import ampersand_problem
 
 from unclefarmer import catalog, i18n, paths, stats
 from unclefarmer.engine import town
@@ -206,6 +207,30 @@ def fields(text: str) -> list[str]:
     return sorted(re.findall(r"\{[^{}]*\}", text))
 
 
+def keeps_the_ampersands(msgid: str, msgstr: str) -> bool:
+    """A translation has the same & as its text, with one exception: a text that has one Alt letter may be translated
+    with none, for a language in which no letter of the translated words is free on every page the text is on (a
+    letterless box is no failure, a letter used twice on a page is; an & can never be added to a text without one)."""
+    return msgid.count("&") == msgstr.count("&") or (msgid.count("&") == 1 and msgstr.count("&") == 0)
+
+
+@pytest.mark.parametrize("msgid, msgstr, fine", [
+    ("&Save", "&Speichern", True),
+    ("Sa&ve", "Enregistrer", True),                               # no letter of the words is free in that language
+    ("Save", "Speichern", True),
+    ("Save", "&Speichern", False),                                # a letter cannot be added to a text without one
+    ("&Save", "&Spei&chern", False),
+    ("&Save && quit", "&Speichern && beenden", True),
+    ("Save && quit", "Speichern && beenden", True),               # a visible & is kept
+    ("Save && quit", "Speichern und beenden", False),             # ...and never dropped
+    ("&Save && quit", "Speichern && beenden", False),             # (only a text with a single & may lose it)
+    ("&Save", "Speichern &&", False),                             # a visible & is no letter
+])
+def test_a_translation_keeps_the_ampersands_of_its_text_or_drops_its_only_letter(
+        msgid: str, msgstr: str, fine: bool) -> None:
+    assert keeps_the_ampersands(msgid, msgstr) is fine
+
+
 @pytest.mark.parametrize("code", CODES)
 def test_every_shipped_translation_keeps_the_placeholders_and_the_layout(code: str) -> None:
     with open(os.path.join(paths.LANG, code + ".po"), encoding="utf-8") as f:
@@ -216,7 +241,8 @@ def test_every_shipped_translation_keeps_the_placeholders_and_the_layout(code: s
         if not msgstr:
             continue                      # English until someone translates it
         if (fields(msgid) != fields(msgstr)
-                or msgid.count("&") != msgstr.count("&")
+                or not keeps_the_ampersands(msgid, msgstr)
+                or (ampersand_problem(msgstr) and not ampersand_problem(msgid))     # the & must stay a letter
                 or msgid.count("\n") != msgstr.count("\n")
                 or msgid.count("\t") != msgstr.count("\t")
                 or ("\t" in msgid and msgstr.split("\t", 1)[1] != msgid.split("\t", 1)[1])):

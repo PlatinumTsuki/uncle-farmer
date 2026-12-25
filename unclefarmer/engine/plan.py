@@ -264,8 +264,9 @@ def names() -> list[str]:
 
 
 def load(name: str) -> dict[str, Any]:
-    with open(path(name), encoding="utf-8") as f:
-        checked = Plan.model_validate(json.load(f)).model_dump()
+    # json.read: a plan saved in Notepad starts with a byte order mark (utf-8-sig), as import reads it too; with a
+    # plain UTF-8 read such a plan was listed in the Plans tab and then couldn't be opened or run
+    checked = Plan.model_validate(json.read(path(name))).model_dump()
     p = dict(PLAN_DEFAULTS)
     p.update(upgrade(checked))
     p["spots"] = [dict(STEP_DEFAULTS, **s) for s in p["spots"]]

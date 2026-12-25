@@ -337,6 +337,7 @@ class Shopper:
         self.logged: list[str] = []
         self.p: dict[str, Any] = {}
         self.bag_unread = False
+        self.bag_start: dict[int | str, int] | None = None     # a run's start of the bag (only_this_run)
 
     def dialog(self) -> dict[str, Any]:
         top = self.m.top()
@@ -345,6 +346,10 @@ class Shopper:
     def bag_rows(self) -> list[dict[str, Any]]:
         self.bag_unread = self.m.bag_gone
         return [] if self.m.bag_gone else [{"name": n, "count": k} for n, k in self.m.bag.items()]
+
+    def bag_items(self) -> list[dict[str, Any]]:
+        rows = self.bag_rows()          # (this agent numbers the items: a row's number is its place in the bag)
+        return [dict(r, uid=i, type=1000 + i) for i, r in enumerate(rows, 1)]
 
     def sleep(self, seconds: float) -> None:
         self.clock.now += seconds
@@ -529,6 +534,20 @@ def test_an_item_lot_is_bought_through_the_quantity_box() -> None:
     assert [(o.lot.id, outcome) for o, outcome, _w in done] == [(lot.id, market.BOUGHT)]
     assert b.m.bought == [(lot.id, 3)]
     assert market.read_file(market.job_file(market.STATUS_FILE, 0))["summary"].startswith("bought 1 of 1 lots for %d" % (3 * lot.price))
+
+
+def test_what_the_market_sold_is_not_what_a_run_picked_up() -> None:
+    """A lot bought at the player market during a run is the player's stock (only_this_run), not its pick-up;
+    a piece of equipment, which is not in the bag's item rows, changes nothing."""
+    b = shopper({100: lots_of("Lesser Blood", 5, 9000, qty=8)})
+    b.bag_start = {}
+    lot = first(b, 100)[2]
+    market.buy(b, [Order(lot, 3)])  # type: ignore[arg-type]
+    assert b.bag_start == {1001: 3}
+    bow = shopper({0: lots_of("Bow", 3, 5000, price=50, equip="common")})
+    bow.bag_start = {}
+    done = market.buy(bow, [Order(first(bow, 0)[0], 1)])  # type: ignore[arg-type]
+    assert done[0][1] == market.BOUGHT and bow.bag_start == {}      # (a piece is no row of the bag's items)
 
 
 def test_a_lot_that_moved_pages_is_found_again_by_its_listing_id() -> None:

@@ -33,6 +33,20 @@ def test_only_plans_are_offered_and_the_last_choice_comes_first() -> None:
     assert default_plan({"autopilot_plan": "plan:margit"}, plans, "plan:turkey cave") == 1
     assert default_plan({"autopilot_plan": ""}, plans, "plan:margit") == 1       # the last run
     assert default_plan({"autopilot_plan": "plan:gone"}, plans, None) == 0
+    assert default_plan({"autopilot_plan": "plan:MARGIT"}, plans, "plan:turkey cave") == 1     # the same name in another case
+
+
+def test_a_day_names_a_plan_that_is_not_there_only_when_it_farms_with_one() -> None:
+    from unclefarmer.gui.autopilot import missing_plan
+    plans = [("plan", "Night"), ("plan", "Dawn")]
+    assert missing_plan({"autopilot_plan": "plan:Gone"}, plans) == "plan:Gone"
+    assert missing_plan({"autopilot_plan": "plan:Gone", "autopilot_farm": "plan"}, []) == "plan:Gone"
+    assert missing_plan({"autopilot_plan": "plan:Gone", "autopilot_farm": "best"}, plans) == ""   # farms on the best map
+    assert missing_plan({"autopilot_plan": "plan:night"}, plans) == ""                       # there, in another case
+    assert missing_plan({"autopilot_plan": "plan:Dawn"}, plans) == ""
+    assert missing_plan({"autopilot_plan": ""}, plans) == "" and missing_plan({}, plans) == ""     # names none
+    assert missing_plan({"autopilot_plan": "plan: "}, plans) == ""
+    assert missing_plan({"autopilot_plan": "script:Chores"}, plans) == ""                    # (not a plan: not this window's)
 
 
 def test_the_menu_entry_needs_a_game_a_plan_and_no_run() -> None:

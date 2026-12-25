@@ -32,9 +32,12 @@ RULE = {"item": "Large Red Potion", "min": 30, "stock": 200, "source": "both", "
 
 
 def bot(potions: int, arnebia: int | None = 50000, **kw: Any) -> TownBot:
+    """A bot with the potions and the arnebia. Its reserve is 0 unless the test says (profile=...): these
+    tests are about triggers, trips and fallbacks; the reserve has tests/test_restock_reserve.py."""
     bag = [{"name": "Large Red Potion", "count": potions}]
     if arnebia is not None:
         bag.append({"name": "Arnebia", "count": arnebia})
+    kw["profile"] = {"gem_keep_arnebia": 0, **(kw.get("profile") or {})}
     return TownBot(bag=bag, **kw)
 
 

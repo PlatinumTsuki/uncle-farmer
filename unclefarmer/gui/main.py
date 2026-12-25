@@ -10,21 +10,24 @@ ours.
 from __future__ import annotations
 
 import os
+from collections.abc import Callable
 
 import wx
 
 from .. import applog, messages, paths, settings, shortcuts
 from ..clock import CLOCK, Clock
 from ..i18n import _
-from .common import Handler, MARGIN, ask, buttons, error, group, guide_text, info, labeled, opens, popup_actions, shortcut_label, show_text, tabs
+from .common import Handler, MARGIN, ask, buttons, error, group, guide_text, info, labeled, opens, popup_actions, show_text, tabs
+from .listgestures import Act, ListGestures
 from .mainparts import keys
 from .mainparts.carryon import CarryOnMixin
 from .mainparts.chain import ChainMixin
 from .mainparts.editing import EditingMixin, active_profile
-from .mainparts.games import GamesMixin
+from .mainparts.games import GamesMixin, closing_game
 from .mainparts.gamespeech import GameSpeechMixin
 from .mainparts.keys import KeysMixin
 from .mainparts.logpane import LogMixin
+from .mainparts.lostitems import LostItemsMixin
 from .mainparts.results import ResultsMixin
 from .mainparts.runs import RunsMixin, stoppable
 from .mainparts.scheduling import SchedulingMixin
@@ -49,18 +52,22 @@ def about_text() -> str:
 
 def action_menu_states(*, available: bool, running: bool, any_running: bool, has_items: bool,
                        has_messengers: bool, selected: tuple[str, str] | None, stoppable: bool = False,
-                       waiting: bool = False) -> dict[str, bool]:
+                       waiting: bool = False, closing: bool = False) -> dict[str, bool]:
     """The menu availability matrix, kept separate from wx so every game and plan state is testable.
     waiting: the game's character is logged out for a private message's wait, with no run: Pause or go
-    on then logs it back in, as the Log back in now button does."""
+    on then logs it back in, as the Log back in now button does.
+    closing: the selected game is being closed by force already (or was, and its bot is still ending):
+    the entry that does it again is greyed meanwhile. It is available with a bot running: that is a game
+    it is for."""
     plan = bool(selected and selected[0] == "plan")
     return {
         "run_start": available and not running and has_items, "run_stop": running or stoppable,
         "run_pause": running or waiting, "run_stop_all": any_running or stoppable, "run_walk": available and not running,
         "run_schedules": True, "run_autopilot": available and not running and has_items, "run_chain": True,
-        "run_results": True, "run_speak_results": True,
+        "run_disabled": True, "run_results": True, "run_speak_results": True,
         "game_mute": available, "game_unmute": available, "game_mute_all": True, "game_unmute_all": True,
-        "game_open": True, "messages_private": True, "messages_chat": available,
+        "game_open": True, "game_force_close": available and not closing,
+        "messages_private": True, "messages_chat": available,
         "messages_reset": has_messengers, "character_settings": available, "character_bag": available,
         "character_scan": available and not running, "character_other": True,
         "character_export": True, "character_import": True,
@@ -84,7 +91,7 @@ def action_menu_states(*, available: bool, running: bool, any_running: bool, has
 
 class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, EditingMixin,
                 UpdatesMixin, SchedulingMixin, CarryOnMixin, ChainMixin, TransferMixin, KeysMixin, GameSpeechMixin,
-                wx.Frame):
+                LostItemsMixin, wx.Frame):
     """The window, its three tabs and its menus; what each part does is in gui/mainparts."""
     clock: Clock = CLOCK
 
@@ -99,7 +106,7 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
         self.chat_windows = {}   # pid -> its open Chat window
         self.silencer_windows: dict[int, SilencerDialog] = {}
         self.market_windows: dict[int, MarketFrame] = {}
-        self.sound_restorer = SoundRestore(self.sound_restore_failed)
+        self.sound_restorer = SoundRestore(self.sound_restore_failed, self.sound_put_back_failed)
         self.pending_update: updater.ApplyProcess | None = None
         self.games = []          # [(pid, character, map name)]
         self.game_instances = {}
@@ -208,9 +215,8 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
         buttons(panel, box, (opens(_("&New plan")), lambda e: self.new_plan()),
                 (opens(_("New sc&ript")), lambda e: self.new_script()))
         self.plan_list.Bind(wx.EVT_LISTBOX, lambda e: self.show_summary())
-        self.plan_list.Bind(wx.EVT_LISTBOX_DCLICK, lambda e: self.edit_selected())
-        self.plan_list.Bind(wx.EVT_CONTEXT_MENU, self.plan_context_menu)
-        self.Bind(wx.EVT_CHAR_HOOK, self.on_plan_key)
+        self.plan_gestures = ListGestures(self.plan_list, self.plan_actions(), hold_enter=True,
+                                          empty_enter=lambda: self.new_plan())
         outer = wx.BoxSizer(wx.VERTICAL)
         outer.Add(box, 1, wx.EXPAND | wx.ALL, 12)
         panel.SetSizer(outer)
@@ -248,6 +254,10 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
         self.action_handlers: dict[str, Handler] = {}
         self.action_ids: dict[str, int] = {}
         self.menu_bases: dict[str, tuple[wx.MenuItem, str]] = {}
+        # an action can have a second entry in another menu (Force-close this game is in the game's menu and in
+        # Game): action id -> [(entry, its label without keys)]. The first entry made is the action's own (its
+        # command id takes the keys); the others only look and do the same.
+        self.action_copies: dict[str, list[tuple[wx.MenuItem, str]]] = {}
         dialog_opens = {"help_changelog", "file_shortcuts"}
 
         def command(action_id: str, handler: Handler) -> tuple[str, Handler]:
@@ -263,6 +273,9 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
                 item = menu.Append(wx.ID_ANY, keys.menu_label(self, action_id, base))
                 bound = self.context_handler(item, handler, action_id) if context else handler
                 self.Bind(wx.EVT_MENU, bound, item)
+                if action_id in self.action_items:
+                    self.action_copies.setdefault(action_id, []).append((item, base))
+                    continue
                 self.action_items[action_id] = item
                 self.action_handlers[action_id] = bound
                 self.action_ids[action_id] = item.GetId()
@@ -325,9 +338,21 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
                          command("run_schedules", lambda e: self.open_schedules()),
                          command("run_autopilot", lambda e: self.open_autopilot()),
                          command("run_chain", lambda e: self.open_chain()),
+                         command("run_disabled", lambda e: self.open_disabled()),
                          command("run_results", lambda e: self.show_results()),
                          command("run_speak_results", lambda e: self.speak_results())],
                         context=True)
+        # The game's own command, last in its menu (the submenus are about what to do with it). It ends the game's
+        # program, as the Games list's Delete and Shift+Delete do, but it ASKS first, as Delete does, wherever it is
+        # reached from (both menu entries and a key given to it): a popup menu opens with nothing chosen, so Up (the
+        # last entry) or its letter followed by Enter, or a slip of a key given to it, must not end a game with no
+        # question. Shift+Delete in the list is the one way that doesn't ask: a deliberate chord, by design, and it
+        # says what it did. The Game menu has the command too. The letter of a command in a popup menu does it at
+        # once, so its letter (I) is one no other entry of either menu has in any language, and none that a player
+        # types to reach T, C or R.
+        def close_game(_event: wx.CommandEvent) -> None:
+            self.force_close_game(ask=True)
+        add(self.context_menu, [command("game_force_close", close_game)], context=True)
         game_menu = menu(_("&Game"), [command("game_mute", lambda e: self.set_game_speech(False)),
                          command("game_unmute", lambda e: self.set_game_speech(True)),
                          command("game_mute_all", lambda e: self.set_game_speech(False, every=True)),
@@ -336,6 +361,7 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
                          command("game_previous", lambda e: self.next_game(-1)),
                          command("game_status", lambda e: self.speak_status()),
                          command("game_show", lambda e: self.show_game()),
+                         command("game_force_close", close_game),
                          command("game_open", lambda e: self.open_client())])
         messages_menu = menu(_("&Messages"), [command("messages_private", lambda e: self.edit_messages()),
                          command("messages_chat", lambda e: self.open_chat()),
@@ -410,10 +436,14 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
                                      has_items=bool(self.items), has_messengers=bool(self.messengers), selected=selected,
                                      stoppable=stoppable(self, pid) or getattr(self, "chain_state", None) is not None
                                      or getattr(self, "transfer_job", None) is not None,
-                                     waiting=waiting_bot is not None and waiting_bot(pid) is not None)
+                                     waiting=waiting_bot is not None and waiting_bot(pid) is not None,
+                                     closing=closing_game(self, pid))
+        copies = getattr(self, "action_copies", {})        # (a stand-in window has none)
         for key, value in enabled.items():
             if key in self.action_items:
                 self.action_items[key].Enable(value)
+            for entry, _base in copies.get(key, ()):
+                entry.Enable(value)
         if event is not None:
             event.Skip()
 
@@ -431,25 +461,32 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
             if not self.game_list.IsBeingDeleted():
                 self.game_list.SetFocus()
 
-    def plan_context_menu(self, event: wx.ContextMenuEvent) -> None:
-        pos = event.GetPosition()
-        if pos != wx.DefaultPosition:
-            index = self.plan_list.HitTest(self.plan_list.ScreenToClient(pos))
-            if index != wx.NOT_FOUND:
-                self.plan_list.SetSelection(index)
-        item = self.listed_item()
-        plan = bool(item and item[0] == "plan")
-        can_run = self.selected_pid() is not None and self.selected_pid() not in self.runs
-        popup_actions(self.plan_list, [
-            (_("&Run selected"), lambda e: self.start(item=self.listed_item()), bool(item) and can_run),
-            (shortcut_label(_("&Edit"), self.shortcut_table["plans_edit"].keys), lambda e: self.edit_selected(), bool(item)),
-            (shortcut_label(_("D&uplicate"), self.shortcut_table["plans_duplicate"].keys), lambda e: self.copy_plan(), plan),
-            (_("E&xport"), lambda e: self.export_plan(), plan),
-            (_("&Delete"), lambda e: self.delete_selected(), bool(item)),
-            (shortcut_label(_("&New plan"), self.shortcut_table["plans_new"].keys), lambda e: self.new_plan(), True),
-            (shortcut_label(_("New &script"), self.shortcut_table["plans_new_script"].keys), lambda e: self.new_script(), True),
-            (_("&Import"), lambda e: self.import_plan(), True),
-        ])
+    def plan_actions(self) -> list[Act]:
+        """What the Plans list can do, for its keys and its menu (Applications key). The keys written beside
+        an entry are the ones the player gave the action, read when the menu opens (they can change at any
+        time); Enter, Delete and the double click are the list's own."""
+        def keys(action_id: str) -> Callable[[], str | None]:
+            return lambda: self.shortcut_table[action_id].keys or None      # none given: the list's own key
+
+        def is_plan() -> bool:
+            item = self.listed_item()
+            return bool(item and item[0] == "plan")
+
+        def can_run() -> bool:
+            return self.selected_pid() is not None and self.selected_pid() not in self.runs
+        return [
+            Act("", _("&Run selected"), lambda: self.start(item=self.listed_item()), can=can_run, shown=""),
+            Act("edit", _("&Edit"), lambda: self.edit_selected(), shown=keys("plans_edit")),
+            Act("", _("D&uplicate"), lambda: self.copy_plan(), can=is_plan,
+                shown=lambda: self.shortcut_table["plans_duplicate"].keys),
+            Act("", _("E&xport"), lambda: self.export_plan(), can=is_plan, shown=""),
+            Act("remove", _("&Delete"), lambda: self.delete_selected()),
+            Act("add", _("&New plan"), lambda: self.new_plan(), bound=False,
+                shown=lambda: self.shortcut_table["plans_new"].keys),
+            Act("", _("New &script"), lambda: self.new_script(), needs_row=False,
+                shown=lambda: self.shortcut_table["plans_new_script"].keys),
+            Act("", _("&Import"), lambda: self.import_plan(), needs_row=False, shown=""),
+        ]
 
     def log_context_menu(self, _event: wx.ContextMenuEvent) -> None:
         start, end = self.log_box.GetSelection()
@@ -483,14 +520,18 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
                 self.silencer_windows.pop(pid, None)
             window = SilencerDialog(self, pid, settings.profile_display(name) if name else None, closed)
             self.silencer_windows[pid] = window
-        saved = False
+        saved = waits = False
         try:
             saved = window.ShowModal() == wx.ID_OK
+            waits = saved and bool(getattr(window, "deferred", False))     # (read before the window goes)
         finally:
             if window:
                 window.finish()
                 window.Destroy()
-        if saved:       # the dialog only closes with OK once the list is saved and applied: say so
+        if waits:       # saved, but a script is muting this game's sounds: the rules go in when it ends
+            self.say(_("Sound settings saved. A script is muting this game's sounds: the mute rules are applied "
+                       "when it ends."))
+        elif saved:     # the dialog only closes with OK once the list is saved and applied: say so
             self.say(_("Sound settings saved and mute rules applied."))
 
     def open_market(self) -> None:
@@ -617,9 +658,9 @@ def shortcuts_text(table: shortcuts.Table) -> str:
 
 
 SHORTCUTS = """Games list
-  Delete              Confirm killing the selected game
-  Shift+Delete        Kill the selected game immediately
-  Applications key    The game's menu: Tools, Character and Run submenus
+  Delete              Ask, then close the selected game by force
+  Shift+Delete        Close the selected game by force at once, without asking (it says "Game closed by force")
+  Applications key    The game's menu: Tools, Character and Run submenus, and Force-close this game (it asks first)
   Shift+F10           The same context menu; arrows open submenus, Escape closes them
 
 Plans tab
@@ -630,6 +671,17 @@ Plans tab
 Log tab
   Applications key    Copy the selected text
 
+Every list you edit (the same keys in all of them)
+  Enter               The list's main action: edit the entry (or what the list is for)
+  Delete              Remove the entry (it asks first where the removal is saved at once)
+  F2                  Rename the entry, where it can be renamed
+  Ctrl+N              Add an entry
+  Alt+Up, Alt+Down    Move the entry up or down
+  Alt+Left, Alt+Right Move the entry to the list beside it (the bag's lists, the Sound Silencer)
+  Ctrl+Space          Turn the entry on or off, where it has that choice
+  Applications key    The list's menu, with every action of the list and its key
+  A key that can't be used now says so, and a removal, a move or a switch is said aloud.
+
 Plan editor, Farming spots
   Enter               Edit the selected spot
   Delete              Remove it
@@ -638,14 +690,22 @@ Plan editor, Farming spots
 Schedules
   Enter               Edit the selected schedule
   Delete              Delete it
+  Ctrl+Space          Turn it on or off
   Applications key    Its menu: Add, Edit, Turn on or off, History, Delete
+
+Disabled items
+  Enter               Enable the selected item again
+  Delete              Keep it disabled
+  Applications key    Its menu: Enable again, Choose another, Open where it is set, Keep disabled
 
 Gathering, Gangs and Your places
   Delete              Remove the selected gang or place
-  Applications key    Its menu: move a gang up or down, rename or remove a place
+  Ctrl+N              Add a gang by its name, or the place where you stand
+  Applications key    Its menu: add, move a gang up or down, rename or remove a place
 
 Bag and supplies, Shards and Other items
-  Applications key    Move the selected item to another list
+  Alt+Left, Alt+Right Move the selected item to the list beside it
+  Applications key    Move the selected item to any other list
 
 Script editor
   F1                  Script commands
@@ -662,25 +722,35 @@ runs), then press Install and restart the game. Do this once per computer.
 
 2. YOUR CHARACTER
 Select your game in the Games list and press the Applications key or Shift+F10, or right-click it.
-Its context menu holds Tools, Character and Run. These submenu names are used throughout this
-guide. Their keyboard shortcuts still work without opening the menu. Game and Messages stay in
-the menu bar for sound, chat and private messages.
+Its context menu holds Tools, Character and Run, and the command Force-close this game (it ends
+the program of a game that no longer answers, after a question, as Delete in the list does;
+Shift+Delete in the list does it with no question). These submenu names are used throughout this
+guide. Their keyboard shortcuts still work without opening the menu. Game and Messages stay in the
+menu bar for sound, chat and private messages; Game has Force-close this game too.
 Log in to the game. The bot scans the character by itself: class, skills, keys, potions, fusion
 beasts and pets. Character, Settings (Ctrl+P) holds the choices that are yours to make: how to
 fight, which potion, which beast, which pets. Keys and timings are under Advanced; most players
 never need them.
 
 3. THE BAG
-Character, Bag and supplies (Ctrl+B). Shards tab: sort every shard into Throw away, Keep or Sell
-with the Move buttons (or the Applications key). To make gems, use Tools, Gem Maker. Other items: Keep, Store, Sell or Throw away.
-Supplies: tick the potions and food to refill, and from where. Full bag: what happens when the bag
-is full, and stopping when the day's drop time runs out.
+Character, Bag and supplies (Ctrl+B). Shards tab: sort every shard into Throw away, Keep, Store or
+Sell with the Move to entries of each list's menu (the Applications key or Shift+F10; there are no
+buttons for it). To make gems, use Tools, Gem Maker. Other items: Keep, Store, Sell or Throw away.
+Supplies: tick the potions and food to refill, and from where; potions are bought only with the
+arnebia above your reserve ("Never spend arnebia below", on that page, the same number the tools
+use). Full bag: what happens when the bag is full, and stopping when the day's drop time runs out.
+
+EVERY LIST
+The lists you edit all answer to the same keys: Enter edits, Delete removes, F2 renames, Ctrl+N adds,
+Alt+Up and Alt+Down move, Ctrl+Space turns on or off, and the Applications key opens a menu with every
+action of the list (Help, Keyboard shortcuts has the table). A key that can't be used now says so.
 
 TOOLS
 Tools, Buy collection items (Ctrl+Shift+L): at the market, the collection lots of the items you tick
 (fish, ore, herbs), cheapest first, never above the most a unit you set, up to your day's count (the
-game allows 500 a day, counted from 00:00 GMT). Check only says what it would buy. It can sell them
-to the town's buyers when done, and when the bag is too heavy.
+game allows 500 a day, counted from 00:00 GMT). Check only says what it would buy. It can sell all the
+bag's collection of the kinds bought (except what you keep) to the town's buyers when done, and when
+the bag is too heavy.
 Tools, Gem Breaker (Ctrl+Shift+B): break the gem colours you tick, up to the level you allow, into
 shards, and if you want the Weapon or Equipment Enhance Crystals too (they cost arnebia). It can't be
 undone: the window shows what would go, and asks before it starts.
@@ -708,7 +778,8 @@ rebirths of the pet you choose, the gang donation, and construction builds at
 every place the gang has to build (what it is building now, the inner hall's posts, its highlands). Sharing arnebia in a
 secret room: once in each half hour, 5 a day; the bot goes in just before a half hour, shares, shares
 again as it starts, and leaves, and while farming it leaves for that and comes back by itself. Tick
-"at the start of the first farming run" and a farming run does the chores first.
+"Do the day's chores at the start of the first plan or script run each game day" and that run does
+the chores first.
 Tools, Hunting bounties: after your character landed the killing blow on a boss, ask the officers
 you tick for what they pay. Each officer pays for bosses of his own.
 Tools, Construction scanner: read how far your gang's Magic Cannon, Supply Camp and highland defences
@@ -718,8 +789,9 @@ Tools, Gathering (Ctrl+Shift+F): fishing, mining or collecting herbs, whichever 
 has. First gangs' Lakes, Mining Areas or Herbal Gardens: your own gang's and other gangs' by name,
 in the order you list them (each once a game day, half an hour inside), then outside: at a place of your own (stand where you gather by hand and press "Add where I stand")
 or one the bot knows, the best area for your level. It fights whatever attacks it, starts again,
-sells the collection to the Aquaculture, Ore or Herb Buyer when the bag is full and comes back, and
-stops when Vitality runs out.
+sells what it gathered to the Aquaculture, Ore or Herb Buyer when the bag is full and comes back (with
+the "Items with no rule" box ticked in the character's settings, an item you never set a rule for stays
+in the bag when it was there before the run began), and stops when Vitality runs out.
 The game's Tools submenu (select it in the Games list, then the Applications key or Shift+F10) runs these
 jobs right away. Sell the collection now: sells it from wherever you are. Sell shards now: sells
 the shards the bag manager says to sell, at this city's Shard Market (or the nearest one). Clean
@@ -730,17 +802,23 @@ items now: puts into the storehouse what is on the bag manager's storage list (M
 storehouse), keeping what each rule keeps, and nothing else. Restock now: fills the enabled
 supplies to their targets, withdrawing or buying only what is missing, even when they are not
 down to their refill points yet.
-Character, Settings, Triggers: tick any of these jobs (and Gathering) to run by themselves before
-farming starts, after farming ends, or both - each stage has its own ticks.
+Character, Settings, Triggers: two ordered lists of jobs, Before farming and After farming. Add a
+job (any of these, Gathering, a script of yours), put the jobs in the order you want and switch each
+one on or off: the enabled ones run by themselves, in that order, before farming starts and after
+it ends.
 Tools, Dungeons (Ctrl+Shift+G): Spider cave, Scorpion Cave, Bottomless pit or White Bone Cave,
 one a game day, for as many
 kills as their 15 minutes give. Before setting out it tops up what you set on the Supplies tab (the
-pet's blue potions and Rice Rolls, your blue and red potions) from the storehouse or the shop; then
-it rides to the entrance, goes in, goes round the whole cave fighting whatever is in reach (area
-skills on two or more close together, potions instead of resting, the pet kept out and fed) until
+pet's blue potions and Rice Rolls, your blue and red potions) from the storehouse or the shop (potions only with
+the arnebia above your reserve; what is still short is said, and the Supplies tab says whether to go anyway); then
+it rides to the entrance, goes in, goes round the whole cave fighting whatever is in reach (the
+attack that does the most damage, area skills counted for every monster they hit; only the few area
+skills with no damage figure, Blizzard and Icicle, wait for the number of monsters you set;
+potions instead of resting, the pet kept out and fed) until
 the game moves it out, and ends where the Where to end tab says, as a plan does.
 Tools, XP loser (Ctrl+Shift+X): for a character that shouldn't level up. Say how much experience
-the next level should need at least (or how much to lose); the bot finds a guard - in sight, where
+the next level should need at least (a goal in total), or how much to lose on each pass (each
+time the tool runs: its Start, a list step, a script line, a scheduled day); the bot finds a guard - in sight, where
 one was seen before, or in the nearest town - switches the PK mode to all mode, hits the guard once
 and lets it kill the character (no potions, heals or fighting back), respawns in the city and goes
 again until the character sheet says so, or after the most deaths you allow. Each death costs a
@@ -771,7 +849,7 @@ monster ground alike, and it doesn't stop to fight; potions still keep your HP u
 Plans tab, New plan (Ctrl+N). Three tabs, three questions. Where to farm: one or more farming spots
 (a map, how to move around, which monsters); with several, it goes round them in turn or through
 them once. When to stop: a time, a clock time, a kill count or an item running low (the drop time,
-a full bag and deaths stop it by themselves). Where to end: back where you started it (the
+a full bag, deaths and the daily stop time stop it by themselves). Where to end: back where you started it (the
 default), a place you choose, home with the hearthstone, the nearest map without monsters, or
 where it is - every end goes there. In the Plans list, a plan's own menu (the Applications key)
 has Run selected, Edit, Duplicate, Export and Delete.
@@ -789,11 +867,14 @@ Ctrl+Shift+S stops them all. Each game needs about 1 GB of memory.
 Run, Schedules (Ctrl+Shift+H) starts a plan or script for a character at a set time: once, every
 day or on chosen days. Each time runs once; a time missed while Uncle Farmer was closed doesn't run
 later, and a game busy with another run waits up to 15 minutes. History says what happened.
+Deleting a plan or script that a schedule, the character chain, an Autopilot day or a Before or After
+farming list names disables them instead of leaving them to fail; Run, Disabled items lists them,
+and making the plan or script again with the same name enables them again.
 
 7. RESULTS
 Run, Results (Ctrl+R): arnebia, shards, contribution, experience, levels and items, for this run,
-today, a week, a month or ever, and the arnebia the items used up cost (shop items at their fixed
-price, shards at the last Shard Market price, an estimate). Shift+Pause speaks a short summary from
+today, a week, a month or ever, and the arnebia spent on what the run bought at the shops (items
+used up or taken out of the storehouse aren't counted). Shift+Pause speaks a short summary from
 anywhere.
 
 8. PRIVATE MESSAGES

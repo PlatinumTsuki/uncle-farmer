@@ -1,7 +1,7 @@
 """Equipment picked up while farming, thrown away by its rarity (the bag manager's Full bag page).
 
 Farming fills the bag with equipment nobody keeps: the player ticks the rarities to throw away
-(none by default) and every gear_throw_minutes of farming, and whenever the bag is full, the
+(none by default) and every gear_throw_minutes (on the clock, trips included), and whenever the bag is full, the
 pieces of those rarities are thrown away where the character stands, as a bag rule's throw is
 (the agent's direct discard, no menu).
 
@@ -176,7 +176,7 @@ def sweep(bot: Bot) -> int:
 
 
 def due(bot: Bot) -> bool:
-    """Whether gear_throw_minutes of farming have passed since the last sweep."""
+    """Whether gear_throw_minutes (on the clock, trips included) have passed since the last sweep."""
     minutes = int(bot.p.get("gear_throw_minutes") or 0)
     last: float | None = getattr(bot, "gear_swept", None)
     return bool(chosen(bot.p) and minutes > 0 and last is not None and bot.clock.time() - last >= minutes * 60)

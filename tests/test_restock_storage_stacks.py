@@ -65,7 +65,7 @@ class StorageBot(TownBot):
             self.add(ITEM, self.delivery[1])
             self.delivery = None
 
-    def buy(self, b: Any, item: str, n: int, *, stock: int | None = None) -> int:
+    def buy(self, b: Any, item: str, n: int, *, stock: int | None = None, keep: int = 0) -> int:
         self.purchases.append(n)
         self.add(item, n)
         return n

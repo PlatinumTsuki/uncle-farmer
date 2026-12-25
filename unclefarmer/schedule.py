@@ -18,9 +18,14 @@ The rules:
     run the player started, the walking assistant) the occurrence waits; if it still can't start
     after LATE it is written down as skipped, with why. The same goes for a game that isn't open.
   - A plan or script that no longer exists, or doesn't pass its check, is an error for that
-    occurrence (written down, not retried).
-  - Every start, end, miss, skip and error goes into the schedule's history: when it was due,
-    when it happened, what happened.
+    occurrence (written down, not retried). Deleting a plan or script a schedule names turns the
+    schedule off at once instead (engine/lost.py: the "lost_item" mark below), so there is no
+    error every night; one made again with the same name turns it back on.
+  - Every start, end, miss, skip, error, turning off and turning on goes into the schedule's
+    history: when it was due, when it happened, what happened.
+  - What the file holds that this version can't use stays in it when it is saved (keepkeys.py): a key
+    of the file or of an entry it doesn't know, an entry it can't use (a newer kind of repeat, say).
+    Such an entry is never loaded or run.
 """
 
 from __future__ import annotations
@@ -30,10 +35,10 @@ import datetime as dt
 import os
 import secrets
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from typing import Any, TypeGuard
 
-from . import jsonio as json, paths
+from . import jsonio as json, keepkeys, lostmark, paths
 from .i18n import N_, _
 
 SCHEDULES = os.path.join(paths.APP, "schedules.json")
@@ -50,9 +55,19 @@ DAY_NAMES = (N_("Monday"), N_("Tuesday"), N_("Wednesday"), N_("Thursday"), N_("F
 STARTED = "started"     # the run is going
 WAIT = "wait"           # can't now (the game is busy or not open): try again until LATE
 FAILED = "error"        # can't ever (the plan is gone, the script is broken): written down, not retried
-# what the history says
+# what the history says ("disabled" and "enabled" are not occurrences: no "due" time, nothing ran)
+DISABLED, ENABLED = "disabled", "enabled"
 OUTCOMES = {STARTED: N_("started"), "finished": N_("finished"), "stopped": N_("stopped"), FAILED: N_("error"),
-            "missed": N_("missed"), "skipped": N_("skipped")}
+            "missed": N_("missed"), "skipped": N_("skipped"), DISABLED: N_("disabled"), ENABLED: N_("enabled again")}
+# A schedule turned off because the plan or script it names was deleted keeps what it named under LOST, as
+# it wrote it ("plan:Night", see lostmark.py): every other field stays, so making the thing again (or
+# choosing another) repairs it. Only on a schedule that is off; an older version drops it when it
+# saves, and the schedule then stays off like one the player turned off.
+LOST = lostmark.KEY
+KIND_WORDS = {"plan": N_("plan"), "script": N_("script")}
+# The keys of a schedule this version reads and writes. Any other key an entry holds (one a newer version
+# or the other interface added) stays on the entry, after these, and in the file when it is saved (keepkeys.py).
+KNOWN = ("id", "item", "character", "repeat", "time", "date", "days", "enabled", "handled", "history", LOST)
 
 Schedule = dict[str, Any]
 Starter = Callable[[Schedule, dt.datetime], "tuple[str, str]"]     # (STARTED | WAIT | FAILED, detail)
@@ -193,11 +208,17 @@ def clean(raw: object) -> Schedule | None:
     kept: object = raw.get("history")
     history: list[Any] = kept if json.is_array(kept) else []
     days: object = raw.get("days")
-    return {"id": sid, "item": item, "character": who.strip(), "repeat": repeat, "time": str(raw["time"]).strip(),
-            "date": str(raw.get("date") or ""), "days": sorted({d for d in days if _day(d)}) if json.is_array(days) else [],
-            "enabled": bool(raw.get("enabled", True)),
-            "handled": raw.get("handled") if unstamp(raw.get("handled")) else None,
-            "history": [h for h in history if json.is_object(h)][-HISTORY_KEEP:]}
+    out: Schedule = {
+        "id": sid, "item": item, "character": who.strip(), "repeat": repeat, "time": str(raw["time"]).strip(),
+        "date": str(raw.get("date") or ""), "days": sorted({d for d in days if _day(d)}) if json.is_array(days) else [],
+        "enabled": bool(raw.get("enabled", True)),
+        "handled": raw.get("handled") if unstamp(raw.get("handled")) else None,
+        "history": [h for h in history if json.is_object(h)][-HISTORY_KEEP:]}
+    lost: object = raw.get(LOST)
+    if not out["enabled"] and lostmark.valid(lost):
+        out[LOST] = lost            # (written after these, and only when there is one: a file without it is written as it was)
+    out.update(keepkeys.unknown(raw, KNOWN))      # what this version doesn't know: after every key it does, as the file has it
+    return out
 
 
 def load(path: str = SCHEDULES) -> list[Schedule]:
@@ -211,13 +232,36 @@ def read(path: str = SCHEDULES) -> list[Schedule]:
     """The schedules in the file ([] when there is none yet). OSError when it is there but can't be
     read, ValueError when it is broken: the Scheduler must not save over those as if empty."""
     raw: object = json.read(path, {})
-    rows: list[Any] = raw.get("schedules", []) if json.is_object(raw) else []
-    out = [s for s in (clean(r) for r in rows) if s is not None]
+    rows: object = raw.get("schedules") if json.is_object(raw) else None
+    out = [s for s in (clean(r) for r in (rows if json.is_array(rows) else [])) if s is not None]
     return out
 
 
+def _id(row: object) -> str | None:
+    sid = row.get("id") if json.is_object(row) else None
+    return sid if isinstance(sid, str) else None
+
+
 def save(items: list[Schedule], path: str = SCHEDULES) -> None:
-    json.save(path, {"format": 1, "schedules": items}, indent=2)
+    """Write the schedules (atomically). What the file holds now that this version can't use stays in it:
+    a key of the file or of an entry it doesn't know (an entry's own keys come with the entry, and what
+    the file has for the same entry now wins), an entry it can't use (kept where it was: next to the entry
+    that came before it), the file's format number when it is a newer one. A file it can't read just now
+    is written from the schedules held; a broken one, or one of another shape, is copied aside first."""
+    with json.lock_for(path):
+        old = keepkeys.on_file(path, ("schedules",))
+        kept: object = old.get("schedules") if old else None
+        same: dict[str, Any] = {}
+        for entry in kept if json.is_array(kept) else []:
+            c = clean(entry)
+            if c is not None:
+                same.setdefault(str(c["id"]), entry)
+        rows = [keepkeys.carry(s, same.get(_id(s) or ""), KNOWN) for s in items]
+        body: dict[str, Any] = {"format": keepkeys.format_of(old),
+                                "schedules": keepkeys.weave(rows, kept, lambda e: clean(e) is not None,
+                                                            keepkeys.homes(rows, _id))}
+        body.update(keepkeys.unknown(old, ("format", "schedules")))
+        keepkeys.write(path, body, indent=2)
 
 
 # ---------------------------------------------------------------- the schedules
@@ -225,6 +269,13 @@ def item_of(s: Schedule) -> tuple[str, str]:
     """(kind, name) of what a schedule runs. A script is named as the Plans tab lists it (its file's name)."""
     kind, _sep, name = str(s["item"]).partition(":")
     return kind, paths.script_name(name) if kind == "script" and name else name
+
+
+def same_item(first: str, second: str) -> bool:
+    """Whether two "kind:name" item texts run the same plan or script, as item_of reads them (a script
+    named with a dot or a long dash is the one the file's name says), in any case."""
+    a, b = item_of({"item": first}), item_of({"item": second})
+    return a[0] == b[0] and a[1].casefold() == b[1].casefold()
 
 
 def describe_when(s: Schedule) -> str:
@@ -294,6 +345,19 @@ class Scheduler:
             self.waiting.update(waiting)
             raise
 
+    def _save_batch(self, changed: list[Schedule], before: list[Schedule], waiting: dict[str, str]) -> None:
+        """_save_or_undo for several schedules changed together: one save, and all of them put back when
+        it fails."""
+        try:
+            self.save()
+        except BaseException:
+            for s, was in zip(changed, before):
+                s.clear()
+                s.update(was)
+            self.waiting.clear()
+            self.waiting.update(waiting)
+            raise
+
     def _save_after_start(self) -> None:
         """Save what a start did. It has happened, so memory keeps it whatever the file says: a
         failed save leaves it dirty for the next tick to write first, and is raised."""
@@ -321,12 +385,18 @@ class Scheduler:
 
     def update(self, sid: str, fields: Schedule, now: dt.datetime) -> Schedule:
         """Change a schedule (its history stays). From now on its new times count: an occurrence
-        the change puts in the past is not run."""
+        the change puts in the past is not run. A schedule turned off because what it named was
+        deleted (LOST) stays marked while it is saved off and still names that: its time can be changed
+        without losing the pointer to what is missing. Turned on, or pointed at something else, it is the
+        player's own again."""
         with self.lock:
             old = self.get(sid)
             if old is None:
                 raise ValueError(_("That schedule is gone"))
-            s = clean({**old, **fields, "id": sid, "history": old.get("history") or []})
+            merged: Schedule = {**old, **fields, "id": sid, "history": old.get("history") or []}
+            if LOST in merged and not same_item(str(merged.get("item", "")), str(old[LOST])):
+                del merged[LOST]
+            s = clean(merged)       # (a schedule that is on carries no mark)
             if s is None:
                 raise ValueError(_("The schedule isn't complete"))
             s["handled"] = stamp(max(now, unstamp(old.get("handled")) or now))
@@ -345,8 +415,103 @@ class Scheduler:
             s["enabled"] = on
             if on:
                 s["handled"] = stamp(now)
+                s.pop(LOST, None)       # the player turned it on: it is theirs again
             self.waiting.pop(sid, None)
             self.save()
+
+    # ------------------------------------------------------------ what a deleted plan or script leaves
+    def current(self) -> list[Schedule]:
+        """The schedules as they are now. When the file couldn't be read at the start it is read again
+        first (OSError while it still can't be): what names a plan must not be looked for in an empty
+        list that only stands for a file nobody could read."""
+        with self.lock:
+            if self.unread is not None:
+                self._reread()
+            return list(self.items)
+
+    def turn_off_lost(self, sids: Iterable[str], now: dt.datetime) -> list[str]:
+        """The plan or script these schedules name was deleted: turn each one that is on off, marking it
+        with what it named (LOST), and write it in its history. One that is off already (the player's own
+        doing, or marked before) isn't touched. The ids turned off; nothing is changed when the save fails
+        (OSError)."""
+        with self.lock:
+            picked = [s for s in (self.get(i) for i in dict.fromkeys(sids)) if s is not None and s.get("enabled")]
+            if not picked:
+                return []
+            before, waiting = [copy.deepcopy(s) for s in picked], dict(self.waiting)
+            for s in picked:
+                kind, name = item_of(s)
+                s["enabled"] = False
+                s[LOST] = str(s["item"])
+                self.waiting.pop(s["id"], None)
+                self.note(s, "", DISABLED, _("the {kind} {name} was deleted", kind=_(KIND_WORDS.get(kind, kind)),
+                                             name=name), now)
+            self._save_batch(picked, before, waiting)
+            return [s["id"] for s in picked]
+
+    def turn_on_found(self, sids: Iterable[str], now: dt.datetime) -> tuple[list[str], list[str]]:
+        """What they named is there again: turn each marked schedule back on, counting from now (what came
+        round while it was off is not made up). One that would never run again (a "once" whose day has
+        passed) is left as it is, marked. (the ids turned on, the ids left off); OSError and nothing changed
+        when the save fails."""
+        with self.lock:
+            on: list[Schedule] = []
+            left: list[str] = []
+            for sid in dict.fromkeys(sids):
+                s = self.get(sid)
+                if s is None or s.get("enabled") or LOST not in s:
+                    continue
+                if next_due({**s, "enabled": True, "handled": stamp(now)}, now) is None:
+                    left.append(sid)
+                else:
+                    on.append(s)
+            if not on:
+                return [], left
+            before, waiting = [copy.deepcopy(s) for s in on], dict(self.waiting)
+            for s in on:
+                kind, name = item_of(s)
+                del s[LOST]
+                s["enabled"] = True
+                s["handled"] = stamp(now)
+                self.waiting.pop(s["id"], None)
+                self.note(s, "", ENABLED, _("the {kind} {name} is there again", kind=_(KIND_WORDS.get(kind, kind)),
+                                            name=name), now)
+            self._save_batch(on, before, waiting)
+            return [s["id"] for s in on], left
+
+    def keep_off(self, sids: Iterable[str]) -> None:
+        """"Keep it off": the mark goes, the schedule stays off as if the player had turned it off."""
+        with self.lock:
+            picked = [s for s in (self.get(i) for i in dict.fromkeys(sids)) if s is not None and LOST in s]
+            if not picked:
+                return
+            before, waiting = [copy.deepcopy(s) for s in picked], dict(self.waiting)
+            for s in picked:
+                del s[LOST]
+            self._save_batch(picked, before, waiting)
+
+    def retarget(self, changes: dict[str, str], now: dt.datetime, *, enable: bool) -> list[str]:
+        """Make these schedules (id -> the new "kind:name" they run) name another plan or script, the way
+        the editor would; a mark goes. enable: turn them on too, counting from now (the repair of one
+        that was turned off); without it each keeps being on or off as it is (a rename). The ids changed."""
+        with self.lock:
+            picked = [(s, item) for s, item in ((self.get(i), item) for i, item in changes.items())
+                      if s is not None]
+            if not picked:
+                return []
+            before, waiting = [copy.deepcopy(s) for s, _item in picked], dict(self.waiting)
+            for s, item in picked:
+                s["item"] = item
+                s.pop(LOST, None)
+                if enable and not s.get("enabled"):
+                    s["enabled"] = True
+                    s["handled"] = stamp(now)
+                    self.waiting.pop(s["id"], None)
+                    kind, name = item_of(s)
+                    self.note(s, "", ENABLED, _("it runs the {kind} {name} now", kind=_(KIND_WORDS.get(kind, kind)),
+                                                name=name), now)
+            self._save_batch([s for s, _item in picked], before, waiting)
+            return [s["id"] for s, _item in picked]
 
     def remove(self, sid: str) -> None:
         with self.lock:

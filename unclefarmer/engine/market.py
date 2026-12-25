@@ -32,7 +32,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from .. import applog, gamelang, jsonio as json, paths
+from .. import applog, gamelang, jsonio as json, keepkeys, paths
 from ..i18n import N_, _
 from ..link import server_name
 from . import menus, town
@@ -491,6 +491,51 @@ def read_file(name: str) -> dict[str, Any]:
 
 def write_file(name: str, data: Mapping[str, Any]) -> None:
     json.save(os.path.join(folder(), name), dict(data), indent=1)
+
+
+def usable_item(x: object) -> bool:
+    """An entry of "my list" this version can use: an object with a name."""
+    return json.is_object(x) and bool(x.get("name"))
+
+
+def usable_seller(x: object) -> bool:
+    """An entry of "my sellers" this version can use: an object with a whole-number id."""
+    return json.is_object(x) and isinstance(x.get("id"), int)
+
+
+def _item_name(x: object) -> str | None:
+    name = x.get("name") if json.is_object(x) else None
+    return str(name).casefold() if name else None
+
+
+def _seller_id(x: object) -> int | None:
+    sid = x.get("id") if json.is_object(x) else None
+    return sid if isinstance(sid, int) else None
+
+
+def save_saved(saved: Mapping[str, Any]) -> None:
+    """Write my list and my sellers (saved["items"], saved["sellers"]: the entries this version can use, as the
+    window holds them) into the file, atomically. What the file holds now that this version can't use stays in
+    it: a key of the file, a key of an entry it doesn't know (the file's value wins), an entry it can't use
+    (kept where it was: next to the entry that came before it). A file it can't read just now is written
+    from what is held; a broken one, or one of another shape, is copied aside first."""
+    path = os.path.join(folder(), SAVED_FILE)
+    with json.lock_for(path):
+        old = keepkeys.on_file(path, ("items", "sellers"))
+        body: dict[str, Any] = {}
+        for key, ident, usable, known in (("items", _item_name, usable_item, ("name", "max")),
+                                          ("sellers", _seller_id, usable_seller, ("id", "note"))):
+            kept: object = old.get(key) if old else None
+            held: list[Any] = list(saved.get(key) or [])
+            same: dict[Any, Any] = {}
+            for entry in kept if json.is_array(kept) else []:
+                if usable(entry):
+                    same.setdefault(ident(entry), entry)
+            rows = [keepkeys.carry(r, same.get(ident(r)), known) if json.is_object(r) else r for r in held]
+            body[key] = keepkeys.weave(rows, kept, usable, keepkeys.homes(rows, ident))
+        body.update(keepkeys.unknown(saved, ("items", "sellers")))
+        body.update(keepkeys.unknown(old, ("items", "sellers")))
+        keepkeys.write(path, body, indent=1)
 
 
 class SellerCache:
@@ -1208,6 +1253,8 @@ def buy_batch(b: Bot, orders: Sequence[Order], cap: int = 0, check: bool = False
             outcome, words, got, price = _try_order(b, o, spent, cap, check)
             if outcome in (BOUGHT, WOULD):
                 spent += got * price
+            if outcome == BOUGHT and not o.lot.equip:
+                town.took_in(b, o.lot.name, got)    # yours, not what a run picked up (only_this_run)
             note(o, outcome, words)
             if outcome == UNKNOWN:
                 unsure = o

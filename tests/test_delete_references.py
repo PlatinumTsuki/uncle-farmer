@@ -153,11 +153,20 @@ def fake_frame(item: tuple[str, str] | None) -> Any:
     class Frame:
         refilled = 0
 
+        def __init__(self) -> None:
+            self.disabled: list[tuple[str, str, list[Any]]] = []
+
         def active_item(self) -> tuple[str, str] | None:
             return item
 
         def fill_runs(self, *a: Any) -> None:
             self.refilled += 1
+
+        def lost_found(self, kind: str, name: str, **where: Any) -> Any:         # (LostItemsMixin)
+            return uses.found(kind, name, **where)
+
+        def lost_after_delete(self, kind: str, name: str, refs: Any, parent: Any = None) -> None:
+            self.disabled.append((kind, name, list(refs)))
     return Frame()
 
 
@@ -171,10 +180,54 @@ def test_deleting_a_plan_that_is_used_asks_with_the_users_and_no_by_default(monk
     seen.answer = False
     editing.EditingMixin.delete_selected(f)
     assert "Night" in seen.warned[0] and "schedule" in seen.warned[0] and seen.asked == []
+    assert "disabled, not deleted" in seen.warned[0]      # the question says what will be turned off
     assert "Night" in plans.names()                       # declined: kept
+    assert f.disabled == []                               # declined: nothing was turned off either
     seen.answer = True
     editing.EditingMixin.delete_selected(f)
     assert "Night" not in plans.names() and f.refilled == 1
+    assert [(kind, name, len(refs)) for kind, name, refs in f.disabled] == [("plan", "Night", 1)]
+
+
+def test_a_file_that_cannot_be_read_makes_the_window_warn_even_when_nothing_else_names_the_plan(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """An empty list is not "nothing names it" when the schedules could not be looked in: the question that says so
+    is asked (never the plain one), and nothing is disabled."""
+    plans.save(dict(plans.PLAN_DEFAULTS, name="Night", spots=[]))
+    Path(schedule.SCHEDULES).write_text("{ this is not json", encoding="utf-8")
+    seen = Seen()
+    monkeypatch.setattr(editing, "ask", seen.ask)
+    monkeypatch.setattr(editing, "ask_warning", seen.warn)
+    f = fake_frame(("plan", "Night"))
+    refs = f.lost_found("plan", "Night")
+    assert list(refs) == [] and refs.unreadable == ["schedule"] and refs.worth_asking
+    seen.answer = False
+    editing.EditingMixin.delete_selected(f)
+    assert seen.asked == [] and len(seen.warned) == 1
+    assert "Couldn't look in: the schedules" in seen.warned[0] and "Night" in plans.names()      # declined: kept
+    seen.answer = True
+    editing.EditingMixin.delete_selected(f)
+    assert "Night" not in plans.names()
+    assert [(kind, name, len(refs)) for kind, name, refs in f.disabled] == [("plan", "Night", 0)]
+
+
+def test_a_keyboard_window_warns_too_when_a_place_could_not_be_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    app = wx.GetApp() or wx.App(False)
+    keyboard.store(HERO, "character", "Mounts", keyboard.Profile(phrases={1: "x"}).model_dump(mode="json"))
+
+    def broken(*_a: object, **_k: object) -> list[uses.Ref]:
+        raise OSError("held by another program")
+    monkeypatch.setattr(uses, "_lists", broken)
+    seen = Seen()
+    seen.answer = False
+    monkeypatch.setattr("unclefarmer.gui.keyboard.ask_warning", seen.warn)
+    monkeypatch.setattr("unclefarmer.gui.keyboard.ask", seen.ask)
+    with KeyboardDialog(None, HERO, 42) as dialog:
+        dialog._load("character", "Mounts")
+        dialog._delete(wx.CommandEvent())
+    assert seen.asked == [] and len(seen.warned) == 1 and "Couldn't look in: the Before and After farming lists" in seen.warned[0]
+    assert keyboard.find(settings.load_profile(HERO), "Mounts") is not None        # declined: kept
+    app.ProcessPendingEvents()
 
 
 def test_deleting_a_plan_nobody_uses_asks_the_old_question(monkeypatch: pytest.MonkeyPatch) -> None:

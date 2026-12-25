@@ -77,6 +77,9 @@ class Bot:
     def bag_rows(self) -> list[dict[str, Any]]:
         return [{"name": n, "count": c} for n, c in self.bag.items()]
 
+    def bag_items(self) -> list[dict[str, Any]]:
+        return self.bag_rows()
+
 
 @pytest.fixture
 def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
@@ -159,6 +162,14 @@ def test_it_reads_every_page(world: Any) -> None:
     assert bc.run(as_bot(b), cfg()) == 6
     assert m.bought == [(1, 2), (3, 4)]
     assert any("no more lots on the list" in line for line in b.lines)
+
+
+def test_what_is_bought_is_not_what_a_run_picked_up(world: Any) -> None:
+    b, _m, _sales = world([[lot(1, "Milkfish", 10, 50)]])
+    start: dict[int | str, int] = {}                       # a run's start (only_this_run): an empty bag
+    b.bag_start = start
+    assert bc.run(as_bot(b), cfg()) == 10
+    assert b.bag_start == {"milkfish": 10}                 # theirs, not the run's: gathering won't sell them
 
 
 def test_what_arrives_is_counted_from_the_bag(world: Any, monkeypatch: pytest.MonkeyPatch) -> None:

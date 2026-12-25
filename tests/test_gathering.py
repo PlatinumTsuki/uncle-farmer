@@ -114,7 +114,7 @@ class Game:
         self.stopped = 0
         self.drank = 0
         self.looked = 0
-        self.bag_start = None
+        self.bag_start: dict[int | str, int] | None = None
         self.walk_only = False
         self.kills = 0
         self.travel_walk_only: list[bool] = []   # walk_only on each travel (no fights on the way)
@@ -213,6 +213,9 @@ class Game:
 
     def bag_rows(self) -> list[dict[str, Any]]:
         return [{"name": n, "count": c} for n, c in self.bag.items()]
+
+    def bag_items(self) -> list[dict[str, Any]]:
+        return self.bag_rows()          # (no agent version: the rows by name, as for an old agent)
 
     # menus
     def entries(self) -> list[Entry]:
@@ -621,6 +624,7 @@ def test_a_run_uses_the_gang_area_then_sells(inner_hall: None, market: None, mon
 def test_gang_collection_is_sold_before_outside_in_each_city(city: int, inner_hall: None,
                                                              monkeypatch: pytest.MonkeyPatch) -> None:
     g = Game(map_id=4004)
+    g.p["only_this_run"] = False        # the sale's own checks: the whole bag is for sale (the box: test_run_bag.py)
     gang_pages(g)
     goods = {"fish_buyer": ("Milkfish", 670), "ore_buyer": ("Silver ore", 600), "herb_buyer": ("Strange bark", 240)}
     assert knowledge.buyer_role("Strange bark") is None    # only the simulated buyer's menu identifies it
@@ -669,6 +673,7 @@ def test_gang_collection_is_sold_before_outside_in_each_city(city: int, inner_ha
 def test_outside_requires_verified_sale_when_enabled(
         enabled: bool, sale_sizes: list[int], outside: bool, market: None, monkeypatch: pytest.MonkeyPatch) -> None:
     g = Game(map_id=1041)
+    g.p["only_this_run"] = False        # the sale's own checks: the whole bag is for sale (the box: test_run_bag.py)
     g.bag["Milkfish"] = 5
     buyer(g, [("Milkfish", 670)])
     offered = iter(sale_sizes)
@@ -694,6 +699,7 @@ def test_outside_requires_verified_sale_when_enabled(
 
 def test_a_menu_only_gathering_item_also_blocks_departure(market: None, monkeypatch: pytest.MonkeyPatch) -> None:
     g = Game(map_id=1041)
+    g.p["only_this_run"] = False        # the sale's own checks: the whole bag is for sale (the box: test_run_bag.py)
     g.bag["Strange shell"] = 5
     buyer(g, [("Strange shell", 670)])
     monkeypatch.setattr(town, "pick", stand_in(town.pick, returning(False)))
@@ -713,7 +719,8 @@ def test_gathering_selling_checkbox_is_saved(monkeypatch: pytest.MonkeyPatch) ->
     dlg = GatheringDialog(frame, "Hero", lambda: None)
     try:
         box = dlg.sell_before_outside
-        assert box.GetLabel() == "Always Sell Gathering Before Going Outside"
+        assert box.GetLabelText() == ("Always sell the gathering before going outside (stored instead when the "
+                                      "Storehouse box above is ticked)")           # (its Alt letter is not part of it)
         assert not box.GetValue()
         box.SetValue(True)
         done: list[int] = []
@@ -725,6 +732,32 @@ def test_gathering_selling_checkbox_is_saved(monkeypatch: pytest.MonkeyPatch) ->
             assert reopened.sell_before_outside.GetValue()
         finally:
             reopened.Destroy()
+    finally:
+        dlg.Destroy()
+        frame.Destroy()
+        app.Yield()
+
+
+def test_the_selling_page_says_what_the_only_this_run_box_does() -> None:
+    """Gathering sells only what it gathered (only_this_run): the page says so, quoting the box by its label."""
+    import wx
+    from unclefarmer.gui.gathering import GatheringDialog
+
+    app = wx.GetApp() or wx.App(False)
+    frame = wx.Frame(None)
+    dlg = GatheringDialog(frame, "Hero", lambda: None)
+    try:
+        texts: list[str] = []
+
+        def collect(window: wx.Window) -> None:
+            for child in window.GetChildren():
+                if isinstance(child, wx.StaticText):
+                    texts.append(child.GetLabel())
+                collect(child)
+        collect(dlg)
+        note = next(t for t in texts if t.startswith("Everything the buyer lists is sold"))
+        assert '"Items with no rule: touch only what this run picked up"' in note and "&" not in note
+        assert "already in the bag when the run began" in note
     finally:
         dlg.Destroy()
         frame.Destroy()
@@ -875,6 +908,7 @@ def test_the_gang_list_keeps_the_players_order_once_each() -> None:
 def test_gangless_gatherer_skips_own_gang_without_an_npc_detour(
         configured: list[str], check_only: bool, monkeypatch: pytest.MonkeyPatch) -> None:
     g = Game(map_id=1041)
+    g.p["only_this_run"] = False        # the sale's own checks: the whole bag is for sale (the box: test_run_bag.py)
     g.bag["Milkfish"] = 5
     me = g.me
     monkeypatch.setattr(g, "me", stand_in(g.me, lambda: dict(me(), side=0)))
@@ -887,7 +921,7 @@ def test_gangless_gatherer_skips_own_gang_without_an_npc_detour(
             raise Stopped("couldn't get into the gang's inner hall")
         return False, "checked the configured area", False
 
-    def sell(b: town.Bot, kinds: tuple[str, ...] = ("fish", "ore", "herb")) -> int:
+    def sell(b: town.Bot, kinds: tuple[str, ...] = ("fish", "ore", "herb"), **how: bool) -> int:
         assert kinds == ("fish",)
         trips.append("fish buyer")
         g.bag["Milkfish"] = 0

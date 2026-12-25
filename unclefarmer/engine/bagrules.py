@@ -14,7 +14,7 @@ What makes the suggestions smart, all from the game itself:
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any, TypedDict
 import os
 import re
@@ -77,7 +77,7 @@ _last_weights: dict[str, float] = {}     # the last good reading, for a moment t
 def _read_weights() -> dict[str, float]:
     """The weights file as it is ({} when there is none yet); OSError when it can't be read and
     ValueError when it is broken, never {} for those (learn_weight saves what it gets back)."""
-    raw: object = json.read(WEIGHTS, {}, encoding="utf-8")
+    raw: object = json.read(WEIGHTS, {})
     if not json.is_object(raw):
         raise ValueError("%s isn't a JSON object" % WEIGHTS)
     return raw
@@ -175,19 +175,37 @@ def rule(p: dict[str, Any], name: str, hotkey: bool = False) -> BagRule:
     return {"action": a, "keep": k, "chosen": False}
 
 
-def plan(p: dict[str, Any], bag: dict[str, int], hotkeys: Sequence[str] = (), gained: dict[str, int] | None = None) -> list[tuple[str, str, int]]:
+Gained = Mapping[str, int] | None
+
+
+def in_run(p: dict[str, Any], r: BagRule, name: str, n: int, gained: Gained) -> int:
+    """How many of n the bot may touch: with only_this_run (the default) an item the player set no rule
+    for is touched only as far as this run picked it up (gained: {item, lower case: how many}, as
+    town.run_gains tells it); every other case - a rule the player chose, the box off, no run that
+    noted its bag (gained is None) - n whole. The one place this is decided: the bag trip (plan), the
+    collection sales and the gathering's storehouse all ask it."""
+    if p.get("only_this_run", True) and not r["chosen"] and gained is not None:
+        return max(0, min(n, gained.get(name.strip().lower(), 0)))
+    return n
+
+
+def plan(p: dict[str, Any], bag: dict[str, int], hotkeys: Sequence[str] = (),
+         gained: Gained | Callable[[], Gained] = None) -> list[tuple[str, str, int]]:
     """What a bag trip would do: [(name, action, how_many)]. bag: {name: count}. With
     only_this_run (the default) nothing beyond what this run picked up (gained) is touched,
-    unless the player chose a rule for that item themselves."""
+    unless the player chose a rule for that item themselves (in_run). gained can be given as a
+    function, called at most once and only when an item with no rule of the player's asks."""
     hot = {h.lower() for h in hotkeys}
     out: list[tuple[str, str, int]] = []
+    later = gained if callable(gained) else None
+    known: Gained = None if callable(gained) else gained
     for name, count in sorted(bag.items()):
         r = rule(p, name, name.lower() in hot)
         if r["action"] == "keep":
             continue
-        n = count - r["keep"]
-        if p.get("only_this_run", True) and not r["chosen"] and gained is not None:
-            n = min(n, gained.get(name.lower(), 0))
+        if later is not None and p.get("only_this_run", True) and not r["chosen"]:
+            known, later = later(), None
+        n = in_run(p, r, name, count - r["keep"], known)
         if n > 0:
             out.append((name, r["action"], n))
     return out
