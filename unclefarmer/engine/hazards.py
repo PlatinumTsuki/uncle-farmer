@@ -753,13 +753,15 @@ def hand_over(bot: Bot, name: str) -> Stopped:
     """The character is the player's from now on, left in the zone name: said at once, and the run
     never walks it again (require_out, handed_over). The stop that ends the run."""
     st = _state(bot)
-    if st is not None and st.handed_over:
-        return _take_over(name, st.handed_kept)
-    kept = st is not None and st.stone_kept
-    stop = _take_over(name, kept)
-    if st is not None:
-        st.handed_over, st.handed_zone, st.handed_kept = True, name, kept
+    if st is None:
+        return _take_over(name)
+    first = not st.handed_over
+    if first:
+        st.handed_over, st.handed_zone, st.handed_kept = True, name, st.stone_kept
+    stop = _take_over(name, st.handed_kept)
+    if first:
         bot.log(str(stop), speak=True)
+    stop.told = True          # said once, at the hand-over: the run's end writes it down only
     return stop
 
 
@@ -768,7 +770,7 @@ def require_out(bot: Bot) -> None:
     theirs this raises wherever it stands: nothing that asks here walks it again."""
     st = _state(bot)
     if st is not None and st.handed_over:
-        raise _take_over(st.handed_zone, st.handed_kept)
+        raise hand_over(bot, st.handed_zone)
     if leave(bot, say_failure=False, must=True):
         if st is not None and st.state == WANT:
             _cycle().interrupted(bot)      # (on its way elsewhere: the wait to go in starts over)

@@ -243,6 +243,7 @@ class Run(threading.Thread):
         except (Stopped, ValueError) as e:
             self.log(str(e), speak=True)     # the game can't be read, nor where the character stands:
             self._stuck_after(e)             # the player's, nothing closed
+            self.told_why = self.why         # (said just above)
 
     def _out_or_hand_over(self, bot: Bot) -> None:
         try:
@@ -1174,6 +1175,8 @@ class Run(threading.Thread):
         now - nothing closed or shut down, and a character chain stops with the reason."""
         self.ended_by_itself = False
         self.why, self.end_kind = str(e), "stuck"
+        if getattr(e, "told", False):
+            self.told_why = self.why      # said at the hand-over: the end writes it down only
 
     def _lost_at_end(self, e: Exception) -> None:
         """The game went (or another character came in) once farming was over - on the walk out of a

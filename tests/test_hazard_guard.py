@@ -1167,6 +1167,33 @@ def test_a_walk_out_broken_off_with_the_game_unreadable_is_the_players() -> None
     b.walk_to = _walk_raising(Stopped("key w didn't work", final=True), unreadable)   # type: ignore[method-assign]
     run._stopped(Stopped("died 3 times - stopping", final=True))
     assert run.end_kind == "stuck" and not run.ended_by_itself and run.why == "the game can't be read"
+    assert run.told_why == run.why                  # said when found: the end writes it down only
+
+
+@pytest.mark.parametrize("kept", [False, True], ids=["no stone", "stone kept by the box"])
+@pytest.mark.parametrize("earlier", [None, "died 3 times - stopping"],
+                         ids=["handed over on the farm", "handed over at the end"])
+def test_the_hand_over_reason_is_spoken_once(monkeypatch: pytest.MonkeyPatch, earlier: str | None,
+                                             kept: bool) -> None:
+    said: Said = []
+    run = _over(said=said)
+    b = Ending(run)
+    if kept:
+        b.p["use_travel_items"] = False
+        b.stone = b.stone_works = True
+
+    def play(bot: Any) -> str | None:
+        if earlier:
+            raise Stopped(earlier, final=True)      # (a stop of its own: then the walk out at the end fails)
+        hazards.require_out(bot)
+        return None
+    monkeypatch.setattr(run, "_start", returning(as_bot(b)))
+    monkeypatch.setattr(run, "_play", play)
+    run.run()
+    assert run.end_kind == "stuck" and run.why.startswith("couldn't get out of Poison Swamp - please take over")
+    assert ("the hearthstone was not used" in run.why) is kept
+    assert [line for line, speak in b.lines + said if speak and "please take over" in line] == [run.why]
+    assert ("stopped: %s" % run.why, False) in said                    # written down all the same
 
 
 @pytest.mark.parametrize("error", [Stopped("died 3 times - stopping", final=True), Respawned()])
