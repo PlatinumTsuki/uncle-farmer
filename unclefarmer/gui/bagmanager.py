@@ -425,8 +425,8 @@ class BagManagerDialog(Dialog):
         # the one number the tools read as well (profile gem_keep_arnebia): what the restock may spend on potions
         # is what is above it. Its facts are in the group's title and the field's label, which a screen reader says.
         shown = _clamped(self.p.get("gem_keep_arnebia"), settings.PROFILE_DEFAULTS["gem_keep_arnebia"])
-        keep = group(panel, box, _("Arnebia reserve: supply potions and the tools never spend below it "
-                                   "(a change counts from the next run)"))
+        keep = group(panel, box, _("Arnebia reserve: supply potions and the tools never spend below it, except "
+                                   "the Arnebia transfer, which has its own (a change counts from the next run)"))
         self.keep_arnebia = keep.number(_("&Never spend arnebia below:"), shown, 0, KEEP_MAX)
         self.keep_shown = shown            # what the field was opened with: saved only if it was changed
         box.Add(wx.StaticText(panel, label=_("Potions are bought only with the arnebia above this amount: if it "

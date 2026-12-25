@@ -917,7 +917,7 @@ The `gather` command handles fishing, mining, or herb collecting according to yo
     gather          gather using the configured settings
     gather check    only look at the planned gathering actions
 
-Gathering works in the gang's area once per game day, then outside that area. The character fights back when needed and sells what it gathered afterward: with **Items with no rule: touch only what this run picked up** ticked in the character's settings (it is off until you tick it), an item you never set a rule for that was already in the bag when the run began stays there. A rule you chose for an item always applies.
+Gathering works in the gang's area once per game day, then outside that area. The character fights back when needed and sells the collection afterward: with **Items with no rule: touch only what this run picked up** ticked in the character's settings (it is off until you tick it), an item you never set a rule for that was already in the bag when the run began stays there. A rule you chose for an item always applies.
 
 The `gather check` option only looks at the skill, the gang area's entrance, and the place the bot would use.
 

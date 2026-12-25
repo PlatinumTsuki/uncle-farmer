@@ -38,7 +38,8 @@ One command per line; `#` starts a comment. Blocks end with `end`.
                                      or one line (without it, Tools, Construction scanner decides);
                                      add taken=yes or taken=no: the highlands taken from other gangs too
     gather [check]                   fish, mine or collect herbs as set in Tools, Gathering: the
-                                     gang's area once a day, then outside; sells what it gathered
+                                     gang's area once a day, then outside; sells the collection (only
+                                     what it gathered with "only what this run picked up" ticked)
     lose_xp [check]                  die to guards until the next level needs the experience set
                                      in Tools, XP loser, or until the amount set there is lost - again
                                      each time the line runs (check: only read the numbers and look)

@@ -789,7 +789,7 @@ Tools, Gathering (Ctrl+Shift+F): fishing, mining or collecting herbs, whichever 
 has. First gangs' Lakes, Mining Areas or Herbal Gardens: your own gang's and other gangs' by name,
 in the order you list them (each once a game day, half an hour inside), then outside: at a place of your own (stand where you gather by hand and press "Add where I stand")
 or one the bot knows, the best area for your level. It fights whatever attacks it, starts again,
-sells what it gathered to the Aquaculture, Ore or Herb Buyer when the bag is full and comes back (with
+sells the collection to the Aquaculture, Ore or Herb Buyer when the bag is full and comes back (with
 the "Items with no rule" box ticked in the character's settings, an item you never set a rule for stays
 in the bag when it was there before the run began), and stops when Vitality runs out.
 The game's Tools submenu (select it in the Games list, then the Applications key or Shift+F10) runs these

@@ -1419,9 +1419,9 @@ msgid "Arnebia paid out while farming, fares included: {n}"
 msgstr "Arnebia payés pendant le farming, trajets compris : {n}"
 
 msgid ""
-"Arnebia reserve: supply potions and the tools never spend below it (a change counts from the next run)"
+"Arnebia reserve: supply potions and the tools never spend below it, except the Arnebia transfer, which has its own (a change counts from the next run)"
 msgstr ""
-"Réserve d'arnebia : les potions de provisions et les outils ne dépensent jamais en dessous (un changement compte à partir de la prochaine partie)"
+"Réserve d'arnebia : les potions de provisions et les outils ne dépensent jamais en dessous, sauf le transfert d'arnebia, qui a la sienne (un changement compte à partir de la prochaine partie)"
 
 msgid "Arnebia the payer always &keeps:"
 msgstr "Arnebia que le payeur &garde toujours :"

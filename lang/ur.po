@@ -1413,9 +1413,9 @@ msgid "Arnebia paid out while farming, fares included: {n}"
 msgstr "Farming ke dauran diye gaye arnebia, kiraye samet: {n}"
 
 msgid ""
-"Arnebia reserve: supply potions and the tools never spend below it (a change counts from the next run)"
+"Arnebia reserve: supply potions and the tools never spend below it, except the Arnebia transfer, which has its own (a change counts from the next run)"
 msgstr ""
-"Arnebia reserve: supply potions aur tools is se neeche kabhi kharch nahi karte (tabdeeli agli run se lagu hoti hai)"
+"Arnebia reserve: supply potions aur tools is se neeche kabhi kharch nahi karte, Arnebia transfer ke siwa, jis ka apna reserve hai (tabdeeli agli run se lagu hoti hai)"
 
 msgid "Arnebia the payer always &keeps:"
 msgstr "Dene wala hamesha itni arnebia &rakhe:"
