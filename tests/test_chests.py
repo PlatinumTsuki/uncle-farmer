@@ -7,7 +7,7 @@ import math
 from contextlib import nullcontext
 from typing import Any
 
-from conftest import as_bot, Clock
+from conftest import as_bot, Clock, JsonOnly
 
 from unclefarmer import settings, stats
 from unclefarmer.engine import chests
@@ -68,7 +68,10 @@ class Bot:
             return False
         return self.answers
 
-    def choose(self, pattern: str, row: str | None = None, keys: bool = False) -> dict[str, Any] | None:
+    def choose(self, pattern: str, row: str | None = None, keys: bool = False,
+               still: Any = None) -> dict[str, Any] | None:
+        if still is not None and not still():
+            return None
         self.chosen.append(pattern)
         if not self.menu_has_open:
             return None
@@ -197,25 +200,25 @@ def test_a_chest_that_wont_answer_is_left_alone_a_while() -> None:
     b.answers = False
     assert go(b)
     assert b.chests.opened == 0
-    assert b.chests.skip == {-129: b.clock.time() + chests.GIVE_UP}
+    assert b.chests.skip == {-129: b.clock.time() + chests.PAUSE}
     assert b.closed == 1 and b.modes_set == 1
     assert chests.pick(as_bot(b), b.snap()) is None           # not again straight away
-    b.clock.advance(chests.GIVE_UP + 1)
-    assert chests.pick(as_bot(b), b.snap()) is not None       # but later
+    b.clock.advance(chests.PAUSE + 1)
+    assert chests.pick(as_bot(b), b.snap()) is not None       # but soon
 
 
-def test_a_menu_without_the_entry_leaves_it_alone() -> None:
+def test_a_menu_without_the_entry_is_asked_again_then_left_alone() -> None:
     b = Bot([chest(x=110, y=104)])
     b.menu_has_open = False
     assert go(b)
-    assert b.chests.opened == 0 and -129 in b.chests.skip
+    assert b.chests.opened == 0 and -129 in b.chests.skip and len(b.talks) == chests.TRIES
 
 
 def test_a_chest_still_there_after_choosing_is_not_counted() -> None:
     b = Bot([chest(x=110, y=104)])
     b.opens = False
     assert go(b)
-    assert b.chests.opened == 0 and -129 in b.chests.skip
+    assert b.chests.opened == 0 and -129 in b.chests.skip and len(b.chosen) == chests.TRIES
     assert any("still there" in line for line, _speak in b.lines)
     assert b.clock.time() >= 1000.0 + chests.GONE_WAIT          # it gave the game its time
 
@@ -236,9 +239,11 @@ class LootBot(Bot):
         super().__init__(entities)
         self.bag: list[dict[str, Any]] = [{"name": "arnebia", "count": 1000}, {"name": "Small Fish", "count": 2}]
         self.reads = 0
+        self.a = JsonOnly(lambda line: [])      # mem equipment: none
 
-    def choose(self, pattern: str, row: str | None = None, keys: bool = False) -> dict[str, Any] | None:
-        got = super().choose(pattern)
+    def choose(self, pattern: str, row: str | None = None, keys: bool = False,
+               still: Any = None) -> dict[str, Any] | None:
+        got = super().choose(pattern, row, keys, still)
         self.bag = [{"name": "arnebia", "count": 1000}, {"name": "Small Fish", "count": 2},
                     {"name": "Level 1 Obsidian Shard", "count": 24}]
         return got

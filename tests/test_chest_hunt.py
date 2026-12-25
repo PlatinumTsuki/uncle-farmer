@@ -24,8 +24,10 @@ class Link:
     def __init__(self) -> None:
         self.lines: list[dict[str, Any]] = []
 
-    def say(self, text: str, channel: int = 37, name: str = "") -> None:
-        self.lines.append({"n": len(self.lines) + 1, "channel": channel, "name": name, "text": text})
+    def say(self, text: str, channel: int = 37, name: str = "", age: float = 0.0) -> None:
+        """age: how long ago the game said it, by the time the line is read."""
+        self.lines.append({"n": len(self.lines) + 1, "channel": channel, "name": name, "text": text,
+                           "age_ms": int(age * 1000)})
 
     def json(self, line: str) -> dict[str, Any]:
         after = int(line.split()[1])

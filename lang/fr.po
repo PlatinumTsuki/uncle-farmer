@@ -10859,8 +10859,10 @@ msgstr "le fichier de réglages du personnage n'a pas de nom de personnage"
 msgid "the character-settings file has no settings"
 msgstr "le fichier de réglages du personnage ne contient aucun réglage"
 
-msgid "the chest gave nothing that reached the bag"
-msgstr "le coffre n'a rien donné qui soit arrivé dans le sac"
+msgid ""
+"the chest gave nothing: someone else opened it, or your level is too high for this area"
+msgstr ""
+"le coffre n'a rien donné : quelqu'un d'autre l'a ouvert, ou votre niveau est trop élevé pour cette zone"
 
 msgid "the chest gave: {loot}"
 msgstr "le coffre a donné : {loot}"
@@ -13734,6 +13736,9 @@ msgstr "{w} sur {h} cases, {n} sorties."
 
 #~ msgid "the Forger didn't list {item} (is it equipped or in the bag?)"
 #~ msgstr "le Forger n'a pas listé {item} (est-il équipé ou dans le sac ?)"
+
+#~ msgid "the chest gave nothing that reached the bag"
+#~ msgstr "le coffre n'a rien donné qui soit arrivé dans le sac"
 
 #~ msgid "the game didn't start {skill} in the gang's area"
 #~ msgstr "le jeu n'a pas lancé {skill} dans la zone du gang"

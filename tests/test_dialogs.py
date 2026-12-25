@@ -715,6 +715,81 @@ def test_talk_when_the_npc_never_answers() -> None:
     assert b.by_keys == [False, False, True]     # the last try with the game's own target keys
 
 
+def test_why_talk_or_choose_failed_is_said_once_while_a_caller_keeps_what_was_heard() -> None:
+    spoken: list[str] = []
+
+    class Heard(FakeNpcBot):
+        def log(self, line: str, speak: bool = False) -> None:
+            super().log(line, speak)
+            if speak:
+                spoken.append(line)
+
+    b = Heard()
+    b.approach_result = {"name": "Guard", "x": 2.0, "y": 0.0}
+    b.wait_dialog = lambda seconds=3.0, want_open=True: None
+
+    def fail_twice() -> None:
+        for _i in range(2):
+            assert DialogsMixin.talk(b, "Guard") is False
+            b.open, b.top = True, menu([entry("Alpha")])
+            assert b.choose(r"^Nope$") is None
+
+    def times(lines: list[str], part: str) -> int:
+        return sum(part in line for line in lines)
+
+    b.trouble_heard = set()
+    fail_twice()
+    assert times(spoken, "didn't answer") == 1 and times(spoken, "no entry like") == 1
+    assert times(b.logs, "didn't answer") == 2 and times(b.logs, "no entry like") == 2
+    b.trouble_heard = None                  # nobody keeps it: aloud every time, as ever
+    spoken.clear()
+    fail_twice()
+    assert times(spoken, "didn't answer") == 2 and times(spoken, "no entry like") == 2
+
+
+def test_what_goes_wrong_on_the_walk_to_an_npc_is_said_every_time() -> None:
+    spoken: list[str] = []
+
+    class Walker(DlgBot):
+        def log(self, line: str, speak: bool = False) -> None:
+            if speak:
+                spoken.append(line)
+
+        def walk_to(self, cell: tuple[float, float], map_change: bool = False,
+                    near: Callable[[dict[str, Any]], bool] | None = None) -> str:
+            self.say_trouble("the menu has no entry like \"yes\"")      # a repair on the way, say
+            return "arrived"
+
+        def look_for_npc(self, name: str, at: tuple[float, float] | None = None,
+                         within: float | None = None) -> dict[str, Any] | None:
+            self.say_trouble("a text box is open")
+            return None
+
+    b = Walker()
+    heard: set[str] = set()
+    b.trouble_heard = heard
+    assert b.approach("Guard", at=(5.0, 5.0)) is None and b.approach("Guard", at=(5.0, 5.0)) is None
+    assert sum("no entry like" in s for s in spoken) == 2 and sum("text box" in s for s in spoken) == 2
+    assert sum("can't find Guard" in s for s in spoken) == 1           # the talk's own: once
+    assert b.trouble_heard is heard and len(heard) == 1
+
+
+@pytest.mark.parametrize("retry", [False, True])
+def test_choose_asks_still_after_the_menu_wait_and_then_chooses_nothing(retry: bool, clock: Clock) -> None:
+    b = DlgBot(clock=clock, top=menu([entry("Alpha")]))
+    b.p["menu_keys_retry"] = retry
+    start = clock.time()
+    asked: list[float] = []
+
+    def gone() -> bool:
+        asked.append(clock.time() - start)
+        return False
+    assert b.choose(r"^Alpha$", keys=True, still=gone) is None
+    assert asked == [dialogs_mod.MENU_WAIT if retry else 0.0]
+    assert b.keys == [] and b.closed == 0   # nothing pressed, the menu is the caller's to close
+    assert b.choose(r"^Alpha$", keys=True, still=lambda: True) is not None and b.keys == ["enter"]
+
+
 def test_approach_walks_to_a_cell_beside_the_npc(fake_model: None) -> None:
     b = FakeNpcBot()
     b.npc = {"name": "Guard", "x": 5.0, "y": 5.0}

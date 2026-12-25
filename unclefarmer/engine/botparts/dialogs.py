@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import math
 import time
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from typing import Any
 
 from ... import applog, atlas, jsonio as json, knowledge, settings, travel
@@ -41,10 +43,29 @@ class DialogsMixin(Parts):
     last_popup_check: float
     talk_problem: str | None
     modes_done: bool
+    trouble_heard: set[str] | None = None     # what say_trouble said aloud, while a caller keeps it (chests.py)
 
     @property
     def _game(self) -> GameLink:
         return self.a
+
+    def say_trouble(self, line: str) -> None:
+        """Why talk() or choose() got nowhere, aloud: every time, but once only while a caller that
+        tries the same thing again and again keeps trouble_heard (the log has every one)."""
+        heard = self.trouble_heard
+        self.log(line, speak=heard is None or line not in heard)
+        if heard is not None:
+            heard.add(line)
+
+    @contextmanager
+    def _on_the_way(self) -> Generator[None]:
+        """A walk to an NPC: what goes wrong during it (a repair's menu, say) is not this talk's
+        trouble, so it is said as ever (say_trouble)."""
+        heard, self.trouble_heard = self.trouble_heard, None
+        try:
+            yield
+        finally:
+            self.trouble_heard = heard
 
     def clear_popups(self, force: bool = False) -> bool:
         """A window the bot didn't open - a team or trade invite, a notice - turns the walking keys
@@ -196,7 +217,8 @@ class DialogsMixin(Parts):
                     return r, c
         return None
 
-    def choose(self, pattern: str, row: str | None = None, keys: bool = False) -> dict[str, Any] | None:
+    def choose(self, pattern: str, row: str | None = None, keys: bool = False,
+               still: Callable[[], bool] | None = None) -> dict[str, Any] | None:
         """Pick the entry matching pattern in the open dialog, then Enter. row: only in the row
         whose first entry matches it (find_in_row). Returns the entry, or None if nothing was
         chosen - and then the reason is in the log (spoken when it is one the player can act on).
@@ -215,9 +237,14 @@ class DialogsMixin(Parts):
 
         With the character's menu_keys_retry ticked, the menu is given MENU_WAIT first: that
         player's menus work by hand, a second or more after they open, and the bot chose in the
-        same instant."""
+        same instant.
+
+        still: asked just before choosing, after that wait; False (what the menu is about is gone):
+        nothing is chosen, and the caller says why."""
         if self.p.get("menu_keys_retry", False):
             self.sleep(MENU_WAIT)
+        if still is not None and not still():
+            return None
         reading = 0
         while True:
             reading += 1
@@ -233,7 +260,7 @@ class DialogsMixin(Parts):
                 self.close_dialogs()
                 return None
             if where is None:
-                self.log(_("the menu has no entry like \"{want}\"", want=menus.readable(pattern)), speak=True)
+                self.say_trouble(_("the menu has no entry like \"{want}\"", want=menus.readable(pattern)))
                 self.close_dialogs()
                 return None
             r, c = where
@@ -261,7 +288,7 @@ class DialogsMixin(Parts):
         another menu took the place of the one being waited on."""
         input_state = self.a.json("input")
         if input_state.get("ok") and input_state.get("open"):
-            self.log(_("a text box is open, so nothing can be chosen in the menu"), speak=True)
+            self.say_trouble(_("a text box is open, so nothing can be chosen in the menu"))
             return None
         d = self.dialog()
         top = d.get("top")
@@ -281,12 +308,11 @@ class DialogsMixin(Parts):
             d = self.dialog()
             top = d.get("top")
             if not top:
-                self.log(_("the menu closed while waiting for \"{want}\" - nothing chosen", want=menus.readable(pattern)), speak=True)
+                self.say_trouble(_("the menu closed while waiting for \"{want}\" - nothing chosen", want=menus.readable(pattern)))
                 return None
             if top.get("instance") != instance:
                 if menus.has_entries(before):
-                    self.log(_("the menu changed while waiting for \"{want}\" - nothing chosen", want=menus.readable(pattern)),
-                             speak=True)
+                    self.say_trouble(_("the menu changed while waiting for \"{want}\" - nothing chosen", want=menus.readable(pattern)))
                     return None
                 instance = top.get("instance")      # a menu that was still empty, replaced by the real one
 
@@ -295,7 +321,7 @@ class DialogsMixin(Parts):
         """Move the cursor to row r, column c of the menu read as `top` and press Enter - when it is
         still that menu, with the cursor on that entry. Else nothing is chosen, and it is said."""
         if self._move_to(top, r, c) is None:
-            self.log(_("couldn't move to the menu entry"), speak=True)
+            self.say_trouble(_("couldn't move to the menu entry"))
             self._close_if_ours(top, depth)
             return None
         input_state = self.a.json("input")
@@ -304,7 +330,7 @@ class DialogsMixin(Parts):
         box = bool(input_state.get("ok") and input_state.get("open"))
         same = current.get("open") == depth and menus.same_menu(top, ready)
         if box or not same or (ready.get("row"), ready.get("col")) != (r, c):
-            self.log(_("the menu changed while moving to \"{entry}\" - nothing chosen", entry=name), speak=True)
+            self.say_trouble(_("the menu changed while moving to \"{entry}\" - nothing chosen", entry=name))
             if same and not box:
                 self.close_dialogs()
             return None
@@ -516,14 +542,14 @@ class DialogsMixin(Parts):
             # the walk ended short of it (stuck): from here the target keys only reach the NPCs
             # round us, and three rounds of them were wasted before every "didn't answer"
             self.talk_problem = "out of reach"
-            self.log(_("couldn't get to {npc}", npc=name), speak=True)
+            self.say_trouble(_("couldn't get to {npc}", npc=name))
             return None
         self.close_dialogs()
         # The target keys must pick NPCs now; whoever called talk() puts the mode back once the
         # dialog is closed (set_modes() runs again before the next fight).
         self.modes_done = False
         if not self.set_target_mode(3):
-            self.log(_("couldn't switch the target key to NPCs"), speak=True)
+            self.say_trouble(_("couldn't switch the target key to NPCs"))
         for attempt in range(3):
             npc = self.find_npc(name, at, self.NPC_SPOT if at else None) or npc
             self.__dict__["_talked_to"] = npc          # for the blind test: whom a "no answer" is about
@@ -537,7 +563,7 @@ class DialogsMixin(Parts):
                 npccheck.note(as_bot(self), npc, name, at, d)
                 return npc, d
         self.talk_problem = "no answer"
-        self.log(_("{npc} didn't answer", npc=name), speak=True)
+        self.say_trouble(_("{npc} didn't answer", npc=name))
         return None
 
     def approach(self, name: str, at: tuple[float, float] | None = None, stand: tuple[float, float] | None = None) -> dict[str, Any] | None:
@@ -552,12 +578,14 @@ class DialogsMixin(Parts):
             def in_view(_me: dict[str, Any]) -> bool:
                 return self.find_npc(name, at, within) is not None
             spot = stand or at
-            self.walk_to((spot[0], spot[1]), near=in_view)
+            with self._on_the_way():
+                self.walk_to((spot[0], spot[1]), near=in_view)
             npc = self.find_npc(name, at, within)
         if npc is None:
-            npc = self.look_for_npc(name, at, within)
+            with self._on_the_way():
+                npc = self.look_for_npc(name, at, within)
         if npc is None:
-            self.log(_("can't find {npc} here", npc=name), speak=True)
+            self.say_trouble(_("can't find {npc} here", npc=name))
             return None
         m = atlas.model(self.map_id())
         if not stand or math.hypot(stand[0] - npc["x"], stand[1] - npc["y"]) > 3:
@@ -565,12 +593,13 @@ class DialogsMixin(Parts):
             stand = m.nearest_walkable(int(round(npc["x"])), int(round(npc["y"])) + 1, 4,
                                        m.comp_of(int(me["x"]), int(me["y"])))
             if not stand:
-                self.log(_("can't get next to {npc}", npc=name), speak=True)
+                self.say_trouble(_("can't get next to {npc}", npc=name))
                 return None
         # Stop once in talking range: the cells right by an NPC are often blocked by the NPC or its
         # counter (live 2026-10-04: four stucks in a row walking up to Apothecary Phillips).
         def in_range(me: dict[str, Any]) -> bool:
             return in_npc_talking_range(me, npc, m)
-        if self.walk_to((stand[0], stand[1]), near=in_range) == "stuck":
-            self.stuck_in_a_row = 0   # a near miss by a counter is not a lost bot
+        with self._on_the_way():
+            if self.walk_to((stand[0], stand[1]), near=in_range) == "stuck":
+                self.stuck_in_a_row = 0   # a near miss by a counter is not a lost bot
         return npc
