@@ -1241,6 +1241,13 @@ UPGRADES: list[Callable[[dict[str, Any]], None]] = [
     _upgrade_empty_keys,
 ]
 
+# The marks the one-time changes of a default above leave in a profile. A file that holds only some of a
+# character's choices is not a profile an older version saved: what it names was chosen, so its import
+# starts with those changes marked as made (read_profile_import).
+ONE_TIME_MARKS = ("shard_lists", "potions_auto", "pet_potions_auto", "sheet_quiet", "no_damage_quick",
+                  "bag_really_full", "class_reach", "skip_before_ticked", "low_hp_defaults",
+                  "only_this_run_unticked")
+
 
 def save_profile(character: str, data: dict[str, Any]) -> None:
     """Save a profile. One from load_profile() writes only the values changed in it since it was
@@ -1360,9 +1367,10 @@ def _like_a_plan(raw: dict[str, Any]) -> bool:
 
 def _some_choices(raw: dict[str, Any]) -> bool:
     """A plain file with only some of a character's choices: at least one that neither the app's settings
-    nor a plan has, and not looking like either of them."""
+    nor a plan has, and not looking like either of them. What one character learnt
+    (CHARACTER_SPECIFIC_PROFILE_KEYS) is no choice: an import leaves it out."""
     from .engine.plan import PLAN_DEFAULTS
-    own = PROFILE_DEFAULTS.keys() - APP_DEFAULTS.keys() - PLAN_DEFAULTS.keys()
+    own = PROFILE_DEFAULTS.keys() - APP_DEFAULTS.keys() - PLAN_DEFAULTS.keys() - CHARACTER_SPECIFIC_PROFILE_KEYS
     return bool(raw.keys() & own) and not _like_the_apps_settings(raw) and not _like_a_plan(raw)
 
 
@@ -1404,7 +1412,8 @@ def read_profile_import(path: str) -> tuple[str, dict[str, Any], bool]:
     like when it is another file of the app (settings.json, a plan).  An import replaces all of a
     character's choices: a file must not be taken for a profile because it shares a name with one (the
     app's settings share game_speech, a plan drop_keep_minutes and level_keep_xp), and the choices a
-    file doesn't name go back to their defaults.
+    file doesn't name go back to their defaults. What a file with only some choices does name is taken
+    as written (ONE_TIME_MARKS): a saved profile or an export is brought up to date as when it is loaded.
 
     A file that cannot be read (missing, empty, not text, not JSON) or that nests more than
     MAX_NESTING levels is refused in plain words as well, never with the parser's own text and never
@@ -1456,6 +1465,8 @@ def read_profile_import(path: str) -> tuple[str, dict[str, Any], bool]:
         raise ValueError(_("this isn't a character-settings file")) from None
     _drop_character_specific(profile)
     left_out = set(PROFILE_DEFAULTS) - CHARACTER_SPECIFIC_PROFILE_KEYS - set(data)
+    if "format" not in raw and not _a_profile(raw):
+        profile.update(dict.fromkeys(ONE_TIME_MARKS, True))      # (only some choices: kept as written)
     return str(source).strip(), _upgrade(profile), bool(left_out)
 
 

@@ -11,6 +11,7 @@ read again."""
 from __future__ import annotations
 
 import codecs
+import copy
 import json
 import os
 from collections.abc import Callable
@@ -225,6 +226,47 @@ def test_a_file_with_a_few_settings_is_taken_and_resets_the_rest(tmp_path: Path)
         _source, got, left_out = settings.read_profile_import(str(put(tmp_path, raw)))
         assert got["hp_potion"] == raw.get("hp_potion", settings.PROFILE_DEFAULTS["hp_potion"]) and left_out
         assert got["attack_gap"] == raw.get("attack_gap", settings.PROFILE_DEFAULTS["attack_gap"])
+
+
+@pytest.mark.parametrize("named", [
+    {"only_this_run": True}, {"skip_before_on_farm": False}, {"attack_range": 7}, {"mp_use": False},
+    {"hp_below": 80}, {"mp_below": 40}, {"hp_cooldown": 3.0}, {"pet_hp_below": 50}, {"pet_hp_cooldown": 10.0},
+    {"sheet_every": 60}, {"no_damage_timeout": 15.0}, {"bag_full_at": 90},
+    {"panic_below": 25, "panic_after": 10.0}], ids=lambda named: "+".join(named))
+def test_what_a_file_with_a_few_settings_names_is_kept_as_written(tmp_path: Path, named: dict[str, Any]) -> None:
+    """Each of these is an old default that a saved profile of an older version gets changed once. A file
+    with only some choices is no such profile: the player named them."""
+    path = put(tmp_path, dict(named, attack_gap=0.8))
+    _source, got, _left = settings.read_profile_import(str(path))
+    assert {key: got[key] for key in named} == named
+    settings.import_profile(hero(), got)
+    saved = settings.load_profile(hero())                       # ... and still once saved and loaded again
+    assert {key: saved[key] for key in named} == named
+
+
+def test_an_older_saved_profile_is_still_brought_up_to_date_on_import(tmp_path: Path) -> None:
+    old = {"pk_mode": 2, "only_this_run": True, "skip_before_on_farm": False}
+    _source, got, _left = settings.read_profile_import(str(put(tmp_path, old)))
+    assert got["only_this_run"] is False and got["skip_before_on_farm"] is True
+    export = {"format": settings.PROFILE_EXPORT_FORMAT, "version": 1, "character": "Old",
+              "settings": {"only_this_run": True}}
+    assert settings.read_profile_import(str(put(tmp_path, export, "old.json")))[1]["only_this_run"] is False
+
+
+def test_every_one_time_change_of_a_default_has_its_mark_listed() -> None:
+    upgraded = settings._upgrade(copy.deepcopy(settings.PROFILE_DEFAULTS))     # pyright: ignore[reportPrivateUsage]
+    assert set(upgraded) - set(settings.PROFILE_DEFAULTS) == set(settings.ONE_TIME_MARKS)
+
+
+def test_a_file_that_holds_only_what_one_character_learnt_is_refused(tmp_path: Path) -> None:
+    facts: tuple[dict[str, Any], ...] = ({"hearth_home": "Rose Town"},
+                                         {"login_email": "me@example.com", "scan": {"class": "Mage"}},
+                                         {"autopilot_schedule": "abc123", "gathering_areas": {}})
+    for raw in facts:
+        assert GENERAL_TEXT in refused(put(tmp_path, raw)), raw
+    _source, got, _left = settings.read_profile_import(str(put(tmp_path, {"hearth_home": "Rose Town",
+                                                                           "attack_gap": 0.8})))
+    assert got["attack_gap"] == 0.8 and got.get("hearth_home") != "Rose Town"
 
 
 def test_a_few_settings_in_a_file_that_looks_like_the_apps_or_a_plan_are_refused(tmp_path: Path) -> None:
