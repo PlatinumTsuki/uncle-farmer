@@ -29,7 +29,7 @@ class CopyFromDialog(Dialog):
         f = Form(self)
         self.who = f.choice(_("Copy &from:"), [settings.profile_display(k) for k in self.others], 0)
         self.how = f.choice(_("&How:"), [_("Add to this character's lists (what is only here stays)"),
-                                          _("Replace this character's lists with theirs (an item only here goes back to Keep)")], 0)
+                                          _("Replace this character's lists with theirs")], 0)
         body.Add(f.grid, 0, wx.EXPAND | wx.BOTTOM, SECTION_GAP)
         self.parts = labeled(self, body, _("&What to copy:"),
                              lambda w: wx.CheckListBox(w, choices=[_(label) for _k, label in parts],

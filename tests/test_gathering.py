@@ -72,17 +72,6 @@ Entry: TypeAlias = "tuple[str, str | Action | None]"
 Page: TypeAlias = "list[Entry] | Callable[[Game], list[Entry]]"
 
 
-class SellAll(dict[str, dict[str, Any]]):
-    """Bag rules that sell everything the player never sorted: these tests are about the selling, and an item
-    the bag manager shows under Keep (no rule at all is Keep too) is never sold."""
-
-    def __bool__(self) -> bool:
-        return True                  # an empty dict would read as "no rules"
-
-    def get(self, key: str, default: Any = None) -> Any:     # type: ignore[override]
-        return super().get(key) or {"action": "sell", "keep": 0}
-
-
 class Game:
     """What gathering and selling use of the Bot, with a game that gathers once started."""
 
@@ -92,8 +81,7 @@ class Game:
     def __init__(self, map_id: int=1561, vitality: int=20, catches_on: bool=True, *,
                  profession: str = "Fishing", gathered_item: str = "Milkfish") -> None:
         self.clock = Clock()
-        self.p: dict[str, Any] = {"use_key": "rctrl", "bag_full_at": 100, "gem_keep_arnebia": 20000,
-                                  "bag_rules": SellAll()}
+        self.p: dict[str, Any] = {"use_key": "rctrl", "bag_full_at": 100, "gem_keep_arnebia": 20000}
         self.a = Agent(self)
         self.profession, self.gathered_item = profession, gathered_item
         self.skills: dict[str, Any] = (SKILLS if profession == "Fishing" else
@@ -531,7 +519,7 @@ def market(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_the_collection_is_sold_row_by_row_but_never_what_is_kept(market: None) -> None:
     g = Game()
     g.bag.update({"Milkfish": 101, "Crystal Fish": 96, "Lobster": 47})
-    g.p["bag_rules"] = {"milkfish": {"action": "sell", "keep": 0}, "crystal fish": {"action": "keep", "keep": 0}, "lobster": {"action": "sell", "keep": 7}}
+    g.p["bag_rules"] = {"crystal fish": {"action": "keep", "keep": 0}, "lobster": {"action": "sell", "keep": 7}}
     buyer(g, [("Milkfish", 670), ("Crystal Fish", 350), ("Lobster", 1150)])
     earned = town.sell_collection(as_bot(g), ("fish",))
     assert g.bag["Milkfish"] == 0 and g.bag["Crystal Fish"] == 96 and g.bag["Lobster"] == 7
@@ -581,8 +569,7 @@ def test_a_bare_sale_leaves_the_kinds_the_bag_manager_keeps_and_goes_nowhere_for
     g = Game()
     g.skills = {"profession": [{"id": 13, "name": "Fishing"}]}
     g.bag.update({"Milkfish": 3, "Silver ore": 4, "Sunflower": 5})
-    g.p["bag_rules"] = {"milkfish": {"action": "sell", "keep": 0}, "silver ore": {"action": "keep", "keep": 0},
-                        "sunflower": {"action": "sell", "keep": 5}}
+    g.p["bag_rules"] = {"silver ore": {"action": "keep", "keep": 0}, "sunflower": {"action": "sell", "keep": 5}}
     assert town._collection_kinds(as_bot(g)) == ("fish",)          # pyright: ignore[reportPrivateUsage]
     g.p["bag_rules"]["sunflower"] = {"action": "sell", "keep": 2}
     assert town._collection_kinds(as_bot(g)) == ("fish", "herb")  # pyright: ignore[reportPrivateUsage]
@@ -640,8 +627,7 @@ def test_gang_collection_is_sold_before_outside_in_each_city(city: int, inner_ha
     for role, item_price in goods.items():
         for _mid, npc, _x, _y in knowledge.service_npcs(role):
             buyer(g, [item_price], npc)
-    g.p["bag_rules"] = {"milkfish": {"action": "sell", "keep": 1}, "silver ore": {"action": "sell", "keep": 0},
-                        "strange bark": {"action": "sell", "keep": 0}}
+    g.p["bag_rules"] = {"milkfish": {"action": "sell", "keep": 1}}
     g.bag.update({"Silver ore": 5, "Strange bark": 5})
 
     def leave() -> bool:

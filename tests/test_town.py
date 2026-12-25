@@ -203,8 +203,7 @@ def test_sell_collection_refreshes_the_buyer_menu_without_reopening_the_conversa
         monkeypatch: pytest.MonkeyPatch) -> None:
     b = TownBot(bag=[{"name": "Milkfish", "count": 4}, {"name": "Blue Crab", "count": 3},
                      {"name": "Arnebia", "count": 0}],
-                profile={"bag_rules": {"blue crab": {"action": "sell", "keep": 1},
-                                       "milkfish": {"action": "sell", "keep": 0}}})
+                profile={"bag_rules": {"blue crab": {"action": "sell", "keep": 1}}})
     b._dialog = {"ok": True, "open": 1, "top": menu(
         opt("4 Milkfish; Unit price 100 arnebia"), opt("3 Blue Crab; Unit price 200 arnebia"))}
     visits: list[str] = []
@@ -278,8 +277,7 @@ def test_sell_collection_require_empty_skips_buyers_for_all_noncollection_items(
 def test_sell_collection_require_empty_keeps_unclassified_item_even_with_supplies(
         monkeypatch: pytest.MonkeyPatch) -> None:
     b = TownBot(bag=[{"name": "Large Red Potion", "count": 20}, {"name": "Gold Coin", "count": 500},
-                     {"name": "Strange bark", "count": 3}, {"name": "Arnebia", "count": 0}],
-                profile={"bag_rules": {"strange bark": {"action": "sell", "keep": 0}}})
+                     {"name": "Strange bark", "count": 3}, {"name": "Arnebia", "count": 0}])
     looked: list[str] = []
 
     def services(role: str) -> list[town.Npc]:
@@ -303,8 +301,7 @@ def test_sell_collection_require_empty_keeps_unclassified_item_even_with_supplie
 def test_sell_collection_require_empty_visits_only_needed_known_buyers(
         monkeypatch: pytest.MonkeyPatch) -> None:
     b = TownBot(bag=[{"name": "Milkfish", "count": 4}, {"name": "Large Red Potion", "count": 10},
-                     {"name": "Bash Skill Crystal Shard", "count": 2}, {"name": "Arnebia", "count": 0}],
-                profile={"bag_rules": {"milkfish": {"action": "sell", "keep": 0}}})
+                     {"name": "Bash Skill Crystal Shard", "count": 2}, {"name": "Arnebia", "count": 0}])
     b._dialog = {"ok": True, "open": 1, "top": menu(opt("4 Milkfish; Unit price 100 arnebia"))}
     looked: list[str] = []
 
@@ -1873,8 +1870,7 @@ def test_a_purchase_with_no_bag_before_it_counts_nothing(monkeypatch: pytest.Mon
 
 
 def test_a_collection_sale_does_not_count_the_arnebia_won_on_the_way(monkeypatch: pytest.MonkeyPatch) -> None:
-    held = TownBot(bag=[{"name": "Milkfish", "count": 4}, {"name": "Arnebia", "count": 0}],
-                    profile={"bag_rules": {"milkfish": {"action": "sell", "keep": 0}}})
+    held = TownBot(bag=[{"name": "Milkfish", "count": 4}, {"name": "Arnebia", "count": 0}])
     held._dialog = {"ok": True, "open": 1, "top": menu(opt("4 Milkfish; Unit price 100 arnebia"))}
     monkeypatch.setattr(knowledge, "service_npcs", stand_in(knowledge.service_npcs, lambda role: [(1, "Buyer", 0, 0)]))
 

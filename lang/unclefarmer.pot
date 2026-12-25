@@ -4535,8 +4535,7 @@ msgstr ""
 msgid "Replace the saved plan {name}? Nothing changes until you choose Yes."
 msgstr ""
 
-msgid ""
-"Replace this character's lists with theirs (an item only here goes back to Keep)"
+msgid "Replace this character's lists with theirs"
 msgstr ""
 
 msgid "Reply lines"

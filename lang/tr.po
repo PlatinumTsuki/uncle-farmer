@@ -4624,9 +4624,8 @@ msgid "Replace the saved plan {name}? Nothing changes until you choose Yes."
 msgstr ""
 "Kayıtlı {name} planı değiştirilsin mi? Evet'i seçene kadar hiçbir şey değişmez."
 
-msgid ""
-"Replace this character's lists with theirs (an item only here goes back to Keep)"
-msgstr ""
+msgid "Replace this character's lists with theirs"
+msgstr "Bu karakterin listelerini onunkilerle değiştir"
 
 msgid "Reply lines"
 msgstr "Yanıt satırları"
@@ -13577,9 +13576,6 @@ msgstr ""
 #~ "{character} için kayıtlı Uncle Farmer ayarları, {source} kaynağından dışa aktarılanlarla değiştirilsin mi?\n"
 #~ "\n"
 #~ "Bu; dövüş, tuş, iksir, çanta, evcil hayvan, yolculuk ve stok seçimlerini değiştirir. {character} karakterinin kendi taraması ve öğrenilmiş Kalp taşı konumu korunur. Evet'i seçene kadar hiçbir şey değişmez."
-
-#~ msgid "Replace this character's lists with theirs"
-#~ msgstr "Bu karakterin listelerini onunkilerle değiştir"
 
 #~ msgid ""
 #~ "Saved bindings replace their game slots. Slots marked Leave unchanged keep their current bindings."

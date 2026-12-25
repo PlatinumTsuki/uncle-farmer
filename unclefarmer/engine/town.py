@@ -953,13 +953,12 @@ def buyer_rows(b: Bot) -> list[tuple[int, str, int]]:
 
 
 def collection_left(p: dict[str, Any], rows: list[tuple[int, str, int]]) -> list[tuple[str, int]]:
-    """[(item, how many to sell)] of a buyer's rows: what the bag manager lists to sell, never an item it
-    shows under Keep (a chosen Keep, or no choice at all: that is Keep too), and never below the number
-    the player leaves in the bag."""
+    """[(item, how many to sell)] of a buyer's rows: everything it lists, but never what the player
+    told the bag manager to keep, and never below the number they keep of an item."""
     out: list[tuple[str, int]] = []
     for count, item, _price in rows:
         r = bagrules.rule(p, item)
-        if r["action"] == "keep":
+        if r["chosen"] and r["action"] == "keep":
             continue
         n = count - (r["keep"] if r["chosen"] else 0)
         if n > 0:

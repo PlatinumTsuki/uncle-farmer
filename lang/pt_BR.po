@@ -4684,9 +4684,8 @@ msgid "Replace the saved plan {name}? Nothing changes until you choose Yes."
 msgstr ""
 "Substituir o plano salvo {name}? Nada será alterado até você escolher Sim."
 
-msgid ""
-"Replace this character's lists with theirs (an item only here goes back to Keep)"
-msgstr ""
+msgid "Replace this character's lists with theirs"
+msgstr "Trocar as listas deste personagem pelas dele"
 
 msgid "Reply lines"
 msgstr "Linhas de resposta"
@@ -13827,9 +13826,6 @@ msgstr ""
 #~ "Substituir as configurações salvas do Uncle Farmer para {character} pelas exportadas de {source}?\n"
 #~ "\n"
 #~ "Isso substitui as opções de combate, teclas, poções, mochila, mascote, viagem e reposição. A análise do próprio {character} e o local conhecido da pedra de retorno serão mantidos. Nada será alterado até você escolher Sim."
-
-#~ msgid "Replace this character's lists with theirs"
-#~ msgstr "Trocar as listas deste personagem pelas dele"
 
 #~ msgid ""
 #~ "Saved bindings replace their game slots. Slots marked Leave unchanged keep their current bindings."
