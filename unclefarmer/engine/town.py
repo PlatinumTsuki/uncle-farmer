@@ -1196,9 +1196,12 @@ def possible(b: Bot, r: dict[str, Any], why: list[str], *, retry: bool = False) 
 
 def brings_potions(b: Bot, kind: str) -> bool:
     """Whether restocking can still bring potions of that kind ("hp", "mp"): a ticked row that
-    refills (not "just tell me"), set to be triggered, and one a trip could get something for."""
+    refills (not "just tell me"), set to be triggered, and one a trip could get something for. With
+    a potion named in the profile, only its own rows count: no other is drunk in its place."""
     rules: list[dict[str, Any]] = b.p.get("restock") or []
+    want = str(b.p.get(kind + "_potion") or "auto").strip().lower()
     return any(potion_kind(str(r.get("item") or "")) == kind and r.get("on", True)
+               and (want == "auto" or str(r.get("item") or "").strip().lower() == want)
                and bagrules.supply_rule(r) != "tell" and int(r.get("min") or 0) > 0
                and int(r.get("stock") or 0) > 0 and possible(b, r, []) for r in rules)
 

@@ -320,6 +320,12 @@ def test_what_if_the_named_potion_is_gone_a_restock_that_can_bring_it_does_not_s
     assert not stops(bot, game)
 
 
+def test_what_if_the_named_potion_is_gone_and_only_another_size_is_restocked_it_stops(sim_env: SimEnv) -> None:
+    """The other size is never drunk in the named one's place, so its row can't keep the run going."""
+    bot, game = named_red_gone(sim_env, [dict(BUY[0], item=MEDIUM)])
+    assert stops(bot, game)
+
+
 def test_what_if_the_named_potion_is_in_the_bag_in_another_case_it_is_counted(sim_env: SimEnv) -> None:
     game = sim_env(monsters=0)
     game.world.bag = {LARGE: 4, MEDIUM: 9, BLUE: 100}
