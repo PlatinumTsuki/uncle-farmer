@@ -485,6 +485,27 @@ def wrong_landing(mid: int, exit_i: int, landed_map: int, cell: Sequence[float])
     return (p["x"], p["y"]), _arrival_json(int(landed_map), marker, mid, at)
 
 
+def arrival_of(leg: Mapping[str, Any]) -> tuple[int, Point] | None:
+    """(map, cell) a leg puts us on, as far as the data or what was learned says: a stone's or a
+    skill's landing, an exit's arrival point. None for any other leg, and for an exit whose landing
+    isn't known."""
+    do, dest = leg.get("do"), leg.get("dest")
+    if dest is None:
+        return None
+    if do in ("item", "skill"):
+        x, y = leg["lands"]
+        return int(dest), (x, y)
+    if do != "exit":
+        return None
+    marker = atlas.maps()[int(leg["map"])]["exits"][int(leg["exit"])].get("marker")
+    k = _arrival_port(int(dest), marker)
+    if k is not None:
+        port = _ports(int(dest))[k]
+        return int(dest), (port["x"], port["y"])
+    seen = landing(int(dest), marker)
+    return None if seen is None else (int(dest), seen)
+
+
 def _static_graph() -> Graph:
     """Edges that don't depend on where we start: node -> [(cost, node, leg)]."""
     global _static, _static_for

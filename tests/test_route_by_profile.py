@@ -1346,16 +1346,50 @@ def test_the_window_reads_its_game_s_skills_and_lean_state(monkeypatch: pytest.M
     assert jobs == [42, -42, 4200]
 
 
-@pytest.mark.parametrize("talents, counted", [({"Poison Immunity"}, True), (set[str](), False), (None, False)],
+POLSON_GROUND = (200.0, 25.0)           # open ground of Polson Wetland
+TO_SQUARE = "Teleportation to giant rock square (central plains (1041))"
+
+
+@pytest.mark.parametrize("talents, immune", [({"Poison Immunity"}, True), (set[str](), False), (None, False)],
                          ids=["immune", "not immune", "unread"])
-def test_on_polson_wetland_the_route_counts_the_teleport_skill_only_when_immune(
-        talents: set[str] | None, counted: bool) -> None:
+def test_on_polson_wetland_the_route_casts_the_teleport_skill_only_off_the_poison_unless_immune(
+        talents: set[str] | None, immune: bool) -> None:
     """The trip casts no teleport skill from the poisoned ground without the talent (it would cast off the
-    fusion beast): the route shown counts none either."""
+    fusion beast): it walks out, plans again and casts it from there. The route shown says the same."""
     dlg, box = window(CENTRAL, {"use_transport": False, "use_airships": False}, here=dangerzones.POLSON.map,
-                      at=(100.0, 100.0), skills=lambda: ["Teleportation"], talents=lambda: talents)
+                      at=POLSON_GROUND, skills=lambda: ["Teleportation"], talents=lambda: talents)
     press_route(dlg)
-    assert ("Teleportation" in box.text) is counted, box.text
+    walk_out = [] if immune else ["Polson Wetland (5141): walk out to Fertile Wilds (1061)"]
+    assert lines_of(box.text) == walk_out + [TO_SQUARE], box.text
+    assert any(note.startswith("Counted from your game:") and "Teleportation" in note
+               for note in notes_of(box.text)), box.text
+
+
+def test_a_route_that_stays_on_polson_wetland_counts_no_teleport_skill_without_the_talent() -> None:
+    dlg, box = window(dangerzones.POLSON.map, {}, here=dangerzones.POLSON.map, at=POLSON_GROUND, cell=(260, 30),
+                      skills=lambda: ["Teleportation"], talents=lambda: set[str]())
+    press_route(dlg)
+    assert lines_of(box.text) == ["Polson Wetland (5141): walk to 260,30"], box.text
+    assert "Teleportation" not in box.text
+
+
+def test_the_way_off_polson_wetland_is_the_one_the_walk_takes() -> None:
+    """Each leg of the trip is planned where the walk then stands: the preview's first leg is the walk's
+    first one, and what follows is the walk's plan from where that leg puts it."""
+    p: dict[str, Any] = {}
+    bag = [{"name": "Arnebia", "count": 50000}]
+    goal = (260.0, 130.0)
+    dlg, box = window(MARIO, p, here=dangerzones.POLSON.map, at=POLSON_GROUND, cell=(260, 130), bag=bag,
+                      skills=lambda: ["Teleportation"], talents=lambda: set[str]())
+    press_route(dlg)
+    spells = tuple(teleskill.options_for(p, "Hero", ["Teleportation"]))
+    first = travel.plan_for_profile(p, dangerzones.POLSON.map, POLSON_GROUND, MARIO, goal, bag=bag, arnebia=50000)
+    assert first
+    land = travel.arrival_of(first[0])
+    assert land is not None and land[0] != dangerzones.POLSON.map
+    rest = travel.plan_for_profile(p, land[0], land[1], MARIO, goal, bag=bag, arnebia=50000, spells=spells)
+    assert rest and rest[0]["do"] == "skill"
+    assert lines_of(box.text) == travel.describe([first[0], *rest]), box.text
 
 
 @pytest.mark.parametrize("frame_args", [dict(pid=None), dict(runs={42: object()}), dict(profile=None, named=None)],

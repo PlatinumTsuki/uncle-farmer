@@ -452,7 +452,8 @@ class WalkDialog(Dialog):
         found = tripplan.trip(profile, here, me, goal.map, plan_cell, tripplan.start_avoid(profile), lambda: reading)
         zonewalk.aim_back(found.legs or [], plan_cell, goal.cell)
         other = None if mine else (settings.profile_display(observed or ""), settings.profile_display(self.character or ""))
-        return route_lines(found, here, goal, tripplan.account(profile, reading, found.how), gaps, other)
+        acct = tripplan.account(profile, reading, found.how, found.skills_weighed)
+        return route_lines(found, here, goal, acct, gaps, other)
 
     def on_ok(self, _evt: wx.Event) -> None:
         g = self.goal()

@@ -153,6 +153,19 @@ def trip_from(profile: dict[str, Any], goal: int, rd: tripplan.Reading, here: in
     return tripplan.trip(profile, here, {"x": at[0], "y": at[1]}, goal, None, tripplan.start_avoid(profile), lambda: rd, **kw)
 
 
+def test_where_a_leg_puts_us() -> None:
+    assert travel.arrival_of({"do": "item", "item": "Stone", "dest": CENTRAL, "lands": [5, 6]}) == (CENTRAL, (5, 6))
+    assert travel.arrival_of({"do": "skill", "skill": "Teleportation", "dest": TULIP, "lands": [7, 8]}) == (TULIP, (7, 8))
+    ways = travel.atlas.maps()[CENTRAL]["exits"]
+    known = next((i, e) for i, e in enumerate(ways) if e.get("dest") is not None
+                 and travel.arrival_of({"do": "exit", "map": CENTRAL, "exit": i, "dest": e["dest"]}) is not None)
+    got = travel.arrival_of({"do": "exit", "map": CENTRAL, "exit": known[0], "dest": known[1]["dest"]})
+    assert got is not None and got[0] == known[1]["dest"]
+    for leg in ({"do": "leave", "map": 4001}, {"do": "walk", "map": CENTRAL, "cell": [1, 2]},
+                {"do": "exit", "map": 4001, "exit": 0, "dest": None}):
+        assert travel.arrival_of(leg) is None
+
+
 def test_the_way_is_the_profile_plan_over_the_reading() -> None:
     rd = reading([row("Arnebia", 5000)])
     got = trip_from({}, MOON, rd)
