@@ -9511,6 +9511,9 @@ msgid ""
 msgstr ""
 "çantadaki hiçbir şey atılacaklar listesinde değil (ya da yalnızca kurallarının sakladıkları var)"
 
+msgid "nothing is left on key {key} - drinking {other} instead"
+msgstr ""
+
 msgid "nothing is ticked to buy"
 msgstr ""
 

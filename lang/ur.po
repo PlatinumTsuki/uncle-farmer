@@ -9790,6 +9790,9 @@ msgid ""
 msgstr ""
 "baste mein kuch bhi phenkne wali list par nahi (ya sirf woh jo us ke qaide rakhte hain)"
 
+msgid "nothing is left on key {key} - drinking {other} instead"
+msgstr "key {key} par kuch nahi bacha - is ki jagah {other} pi rahe hain"
+
 msgid "nothing is ticked to buy"
 msgstr "khareedne ke liye kisi par nishan nahi"
 
@@ -14158,9 +14161,6 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 
 #~ msgid "not bought: the game's quantity box didn't take the number"
 #~ msgstr "nahi khareeda: game ke tadaad wale khane ne number nahi liya"
-
-#~ msgid "nothing is left on key {key} - drinking {other} instead"
-#~ msgstr "key {key} par kuch nahi bacha - is ki jagah {other} pi rahe hain"
 
 #~ msgid "patrol is random, full, quick or short"
 #~ msgstr "patrol random, full, quick ya short hai"

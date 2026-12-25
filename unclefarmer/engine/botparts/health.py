@@ -39,6 +39,7 @@ class HealthMixin(Parts):
     agent_sheet: bool = False
     keys_to_fill: bool
     potion_slots: tuple[float, dict[str, tuple[str, str]], dict[str, str], dict[str, int]] | None
+    potion_held: set[str]        # every hotkey with something on it at the last reading (not only the first per item)
     _heals: bool
     _support_at: float
     _potions_stopped: bool
@@ -78,19 +79,31 @@ class HealthMixin(Parts):
         pet potion for us; with none on a hotkey, the strongest one in the bag. Slot keys come from
         input.ini (W_USE1..12 = 1..0 - =). A potion that isn't on a hotkey comes back as
         (None, name): look_after then uses it from the bag between fights, and keyslots.refill
-        puts it on an empty hotkey. A <kind>_key typed in an old profile still wins. A named potion
-        the bag has none of comes back as (None, None) - no other potion is drunk in its place, and
-        that is said once. Only with none of the kind left does the run stop (watch_potions)."""
+        puts it on an empty hotkey. A <kind>_key typed in an old profile still wins, unless nothing
+        is left on it: the game then does nothing when it is pressed, so with "auto" the best other
+        one is drunk, said once. A named potion the bag has none of comes back as (None, None) - no
+        other potion is drunk in its place, and that is said once. Only with none of the kind left
+        does the run stop (watch_potions)."""
         want = (self.p.get(kind + "_potion") or "auto").strip()
         key = self.p.get(kind + "_key", "auto") or ""
-        if key != "auto":
-            return key, (None if want.lower() == "auto" else want)
+        named = want.lower() != "auto"
+        key_empty = key != "auto" and self._typed_key_empty(kind, key)
+        if key != "auto" and not key_empty:
+            return key, (want if named else None)
         cache = self._potion_cache()
-        if want.lower() == "auto":
+        if not named:
             hit = cache[1].get(kind)
-            if hit or kind not in ("hp", "mp", "pet_hp", "pet_mp"):
-                return hit or (None, None)
-            return None, self.strongest_in_bag(kind, cache[3])
+            if not hit and kind in ("hp", "mp", "pet_hp", "pet_mp"):
+                hit = None, self.strongest_in_bag(kind, cache[3])
+            hit_key, hit_name = hit or (None, None)
+            stood: set[str] = self.__dict__.setdefault("_stood_in", set[str]())
+            if not key_empty:
+                stood.discard(kind)
+            elif hit_name and kind not in stood:
+                stood.add(kind)
+                self.log(_("nothing is left on key {key} - drinking {other} instead", key=key, other=hit_name),
+                         speak=True)
+            return hit_key, hit_name
         low = want.lower()
         hit = cache[2].get(low)
         gone: set[str] = self.__dict__.setdefault("_chosen_gone", set[str]())
@@ -112,6 +125,14 @@ class HealthMixin(Parts):
                 return cache
         return self._read_potion_slots(cache)
 
+    def _typed_key_empty(self, kind: str, key: str) -> bool:
+        """An old profile's typed potion key that has nothing left on it while the bag still holds a
+        potion of that kind: that key is then worth nothing."""
+        if key not in gamekeys.slot_key_list():
+            return False
+        cache = self._potion_cache()
+        return key not in getattr(self, "potion_held", set[str]()) and self.strongest_in_bag(kind, cache[3]) is not None
+
     def hotkey_of(self, name: str) -> str | None:
         """The key (1 .. =) of the hotkey slot holding this item, or None. Read with the potion
         slots, again at most every minute."""
@@ -127,6 +148,7 @@ class HealthMixin(Parts):
         raw_rows = self._game.json("mem bagfull")
         found: dict[str, tuple[int, str, str]] = {}
         by_name: dict[str, str] = {}
+        held: set[str] = set()
         bag: dict[str, int] = {}
         if jsonio.is_object(raw_slots) and jsonio.is_array(raw_rows):
             slots = raw_slots
@@ -151,6 +173,7 @@ class HealthMixin(Parts):
                 if not r or not r.get("count") or not 0 <= i < len(keys):
                     continue
                 name = r["name"].lower()
+                held.add(keys[i])
                 by_name.setdefault(name, keys[i])    # any item: toolboxes are looked up here too
                 k = potion_kind(name)
                 if not k:
@@ -164,6 +187,7 @@ class HealthMixin(Parts):
                 self.log(_("{what} potion: {item} on key {key}", what=k.upper(), item=v[2], key=v[1]))
             if old:
                 self.potion_keys_lost(old[1], picked, bag)
+        self.potion_held = held
         self.potion_slots = (now, picked, by_name, bag)
         return self.potion_slots
 

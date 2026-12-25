@@ -154,18 +154,31 @@ def test_chosen_dungeon_supplies_still_name_the_chosen_potion(sim_env: SimEnv) -
     assert dungeon.supply_item(bot, "hp", dungeon.config(bot.p)) == LARGE
 
 
-def test_chosen_old_profile_with_a_typed_key_whose_potion_ran_out(sim_env: SimEnv) -> None:
-    """A typed key is pressed as typed (the old way): nothing else is drunk in its place."""
+def test_old_profile_with_a_typed_key_whose_potion_ran_out(sim_env: SimEnv) -> None:
+    """A typed key with nothing on it does nothing in the game: the best other one is drunk, said once."""
     game = sim_env(monsters=0)
     w = game.world
     w.hotkeys.update({"4": MEDIUM})
     w.bag = {MEDIUM: 100, BLUE: 100}                     # hotkey 1 still points at the used-up Large Red
     bot, lines = real_bot(game, hp_key="1")
-    assert bot.potion("hp") == ("1", None)
+    assert bot.potion("hp") == ("4", MEDIUM)
     hurt(game)
     bot.look_after()
-    assert w.bag[MEDIUM] == 100
-    assert said(lines, "used up") == 0
+    assert w.bag[MEDIUM] == 99
+    bot.potion("hp")
+    assert said(lines, "nothing is left on key 1") == 1
+
+
+def test_an_empty_typed_key_never_replaces_a_potion_chosen_by_name(sim_env: SimEnv) -> None:
+    game = sim_env(monsters=0)
+    w = game.world
+    w.hotkeys.update({"4": MEDIUM})
+    w.bag = {MEDIUM: 100, BLUE: 100}
+    bot, _lines = real_bot(game, hp_key="1", hp_potion=LARGE)
+    assert bot.potion("hp") == (None, None)
+    w.bag[LARGE] = 5
+    bot.potion_slots = None
+    assert bot.potion("hp") == ("1", LARGE)               # the slot keeps its potion's kind: on the key again
 
 
 def test_a_potion_of_ours_is_never_taken_for_the_pet_s(sim_env: SimEnv) -> None:

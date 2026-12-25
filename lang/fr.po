@@ -9854,6 +9854,9 @@ msgid ""
 msgstr ""
 "rien dans le sac n'est sur la liste à jeter (ou seulement ce que ses règles gardent)"
 
+msgid "nothing is left on key {key} - drinking {other} instead"
+msgstr "plus rien sur la touche {key} - {other} est bu à la place"
+
 msgid "nothing is ticked to buy"
 msgstr "rien n'est coché pour l'achat"
 
@@ -14211,9 +14214,6 @@ msgstr "{zone} ({map}) est une zone dangereuse : le bot n'y entre pas"
 
 #~ msgid "not bought: the game's quantity box didn't take the number"
 #~ msgstr "pas acheté : la zone de quantité du jeu n'a pas pris le nombre"
-
-#~ msgid "nothing is left on key {key} - drinking {other} instead"
-#~ msgstr "plus rien sur la touche {key} - {other} est bu à la place"
 
 #~ msgid "patrol is random, full, quick or short"
 #~ msgstr "patrol vaut random, full, quick ou short"

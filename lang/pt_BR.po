@@ -9685,6 +9685,9 @@ msgid ""
 msgstr ""
 "nenhum item da bolsa está na lista para descartar (ou só restaram itens mantidos pelas regras)"
 
+msgid "nothing is left on key {key} - drinking {other} instead"
+msgstr ""
+
 msgid "nothing is ticked to buy"
 msgstr ""
 
