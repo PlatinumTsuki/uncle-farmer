@@ -506,7 +506,7 @@ def test_the_urgent_first_order_is_for_a_reserve_the_rows_share_not_for_every_re
 
 
 def test_a_trip_for_each_450_earned_is_what_a_character_at_its_reserve_makes(shop: Callable[..., Shopper]) -> None:
-    """DOCUMENTED, not decided: no smallest purchase is asked of a trip, so a character that holds its arnebia
+    """Pinned as it is: no smallest purchase is asked of a trip, so a character that holds its arnebia
     at the reserve goes for one potion each time it has earned the price of one. The alert is not repeated aloud
     at each of these (once a run); it is in the log each time."""
     b = shop(RESERVE + 450, potions=30)

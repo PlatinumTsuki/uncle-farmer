@@ -1035,8 +1035,8 @@ def test_the_end_run_with_the_hearthstone_box_decides_a_safe_ending_not_the_ston
 
 def test_a_fallback_ending_goes_home_with_the_stone_whatever_the_stones_box_says(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """Pinned as it is (flagged for the player to decide, not decided here): a start that was not read falls back
-    on the nearest map without monsters, and "To end on a map without monsters, go home with the hearthstone first" (ticked unless changed) takes the
+    """Pinned as it is: a start that was not read falls back on the nearest map without monsters, and
+    "To end on a map without monsters, go home with the hearthstone first" (ticked unless changed) takes the
     stone for it, the stones box unticked or not and the run's stop whatever it was, a stuck walk the stones box
     kept from the stone included (tests/test_stone_stop.py)."""
     labels(monkeypatch)

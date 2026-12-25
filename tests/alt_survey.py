@@ -42,8 +42,8 @@ MAIN = "main window"
 # translations of these boxes are never shown: they open before the language is loaded (the language
 # question is asked of a player whose Uncle Farmer still speaks English)
 ENGLISH_ONLY = ("__main__.py",)
-# a window that nothing opens: written, tested, but no menu, button or key leads to it (a decision for the
-# program's author: use it or delete it); it is built here so that its labels stay checked until then
+# a window that nothing opens: written and tested, but no menu, button or key leads to it; it is built here
+# so that its labels stay checked
 NOT_REACHABLE = "live sounds (no window opens it today)"
 
 REGISTER_HELP = """

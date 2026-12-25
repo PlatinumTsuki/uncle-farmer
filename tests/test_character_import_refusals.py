@@ -216,10 +216,10 @@ def test_a_profile_of_an_identified_character_is_read_as_it_is(tmp_path: Path) -
 
 
 def test_a_file_with_one_mark_and_a_few_settings_is_taken_and_resets_the_rest(tmp_path: Path) -> None:
-    """Pins today's behaviour, which nobody has decided on yet: a hand-reduced file is taken when it holds
-    a mark (here pk_mode) and every other choice of the character goes back to its default, which is what
-    an import does ("replaces every choice"). Without any mark it is refused. Whoever changes this changes
-    what the question before an import promises, so it is a choice for the player, not a side effect."""
+    """PINNED AS IT IS: a hand-reduced file is taken when it holds a mark (here pk_mode) and every other
+    choice of the character goes back to its default, which is what an import does ("replaces every
+    choice"). Without any mark it is refused. A change here changes what the question before an import
+    promises."""
     for raw in ({"pk_mode": 2, "attack_gap": 0.8}, {"pk_mode": 2}, {"_unclefarmer_character_identity": "Hero\x1fS1\x1f7"}):
         _source, got = settings.read_profile_export(str(put(tmp_path, raw)))
         assert got["hp_potion"] == settings.PROFILE_DEFAULTS["hp_potion"]
@@ -281,10 +281,9 @@ def test_an_import_of_one_character_into_another_keeps_the_other_ones_own_and_br
 
 
 def test_an_import_replaces_the_destination_so_what_this_version_doesnt_know_of_it_goes_too() -> None:
-    """Pins today's behaviour, awaiting the player's choice (the compatibility law says to write by
-    merging): import_profile writes the file's choices over the destination and keeps only what is the
-    character's alone, so a key of a newer version, or a fact the bot learnt for it (gem_fees), is
-    gone unless the file carries it. Changing that is a decision, not a fix on the way."""
+    """PINNED AS IT IS: import_profile replaces the destination. It writes the file's choices over it and
+    keeps only what is the character's alone, so a key of a newer version, or a fact the bot learnt for
+    it (gem_fees), is gone unless the file carries it."""
     settings.save_profile("Dest", dict(settings.PROFILE_DEFAULTS, future_key=9, gem_fees={"ruby": 3}))
     settings.import_profile("Dest", dict(settings.PROFILE_DEFAULTS, attack_gap=0.8))
     after = settings.load_profile("Dest")

@@ -1438,9 +1438,9 @@ def arnebia_reserve(b: Bot) -> int:
 
 
 def reserve_covers(item: str) -> bool:
-    """Whether the restock's shop purchases of this item stay within the reserve. Potions: the
-    decision of 2026-12-21 (the reserve limits what the bot buys of them); food, toolboxes, pliers
-    and the Hearthstone are bought as before. This is the one place that says it."""
+    """Whether the restock's shop purchases of this item stay within the reserve. Potions only: the
+    reserve limits what the bot buys of them; food, toolboxes, pliers and the Hearthstone are bought
+    as before. This is the one place that says it."""
     return "potion" in (item or "").lower()
 
 
