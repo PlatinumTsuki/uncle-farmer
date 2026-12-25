@@ -12,6 +12,8 @@ cut keeps its start.
 
 from __future__ import annotations
 
+import json
+import os
 import re
 from collections.abc import Callable
 from pathlib import Path
@@ -23,7 +25,7 @@ from conftest import as_bot, returning, stand_in
 
 from test_gathering import Game, buyer, own
 from unclefarmer import errors, paths, settings
-from unclefarmer.engine import bagrules, chain, gathering, resume, script as S, town
+from unclefarmer.engine import bagcopy, bagrules, chain, gathering, profilecopy, resume, script as S, town
 from unclefarmer.engine.botparts.base import LosingFight, Respawned, Stopped
 from unclefarmer.engine.botparts.bag import BagMixin
 from unclefarmer.engine.runner import Run
@@ -41,11 +43,12 @@ def row(number: int, name: str, count: int) -> dict[str, Any]:
 
 
 class Bag:
-    """The least of a bot the start and the gains need: a bag read through bag_items."""
+    """The least of a bot the start and the gains need: a bag read through bag_items. The box is
+    ticked unless a test gives its own profile."""
 
     def __init__(self, rows: list[dict[str, Any]], p: dict[str, Any] | None = None, agent: int = 88) -> None:
         self.rows = rows
-        self.p: dict[str, Any] = dict(p or {})
+        self.p: dict[str, Any] = dict({"only_this_run": True} if p is None else p)
         self.agent_version = agent
         self.bag_start: dict[int | str, int] | None = None
         self.bag_unread = False
@@ -304,11 +307,19 @@ def test_the_start_is_read_again_until_the_game_sends_the_bag() -> None:
     assert b.bag_start == {MILKFISH: 40} and b.slept == [town.START_WAIT, town.START_WAIT] and b.lines == []
 
 
-def test_the_warning_for_a_start_never_read_is_not_said_with_the_box_off() -> None:
-    b = Bag([], p={"only_this_run": False})
+@pytest.mark.parametrize("p", [{"only_this_run": False}, {}])      # unticked, or a profile that doesn't say
+def test_the_warning_for_a_start_never_read_is_not_said_with_the_box_off(p: dict[str, Any]) -> None:
+    b = Bag([], p=p)
     b.errors = 99
     town.note_bag_start(as_bot(b))
     assert getattr(b, "bag_start_unknown", False) and b.lines == []
+
+
+def test_a_profile_that_does_not_say_has_the_box_off() -> None:
+    b = started([row(MILKFISH, "Milkfish", 40)], p={})
+    reads = b.reads
+    assert town.cut_to_run(as_bot(b), [("Milkfish", 40)]) == ([("Milkfish", 40)], [], True) and b.reads == reads
+    assert bagrules.in_run({}, bagrules.rule({}, "Wolf Fur"), "Wolf Fur", 9, {}) == 9
 
 
 def test_a_stop_while_the_start_is_read_leaves_it_unnoted() -> None:
@@ -608,8 +619,10 @@ def shop(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, int]]:
 
 
 def gathering_game(stock: dict[str, int], **kw: Any) -> Numbered:
-    """A fisher in a city with `stock` already in the bag, who gathers where there is a catch."""
+    """A fisher in a city with `stock` already in the bag, who gathers where there is a catch, with the
+    box ticked (it is off until the player ticks it)."""
     g = Numbered(map_id=1041, **kw)
+    g.p["only_this_run"] = True
     g.bag.update(stock)
     buyer(g, [("Milkfish", 670), ("Grass carp", 300)])
     return g
@@ -1064,21 +1077,167 @@ def test_a_stop_taken_for_a_lost_game_goes_back_to_the_body_place_with_the_start
     assert again is not None and "bag_start" not in again
 
 
-# ================================================================ old data
-@pytest.mark.parametrize("saved", [None, True, False])
-def test_only_this_run_is_saved_unchanged(saved: bool | None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """The profile's key, its place and its default are as they were: an old profile loads and is saved back
-    with the same value (a missing one reads as the default, which is ticked)."""
-    import json
+# ================================================================ saved profiles: the box is off until ticked
+MARK = "only_this_run_unticked"          # a profile holding it has been looked at once: its box is the player's
+
+
+@pytest.fixture
+def saved_profiles(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(paths, "PROFILES", str(tmp_path))
-    old = {"chase_range": 25} if saved is None else {"chase_range": 25, "only_this_run": saved}
-    (tmp_path / "Hero.json").write_text(json.dumps(old), encoding="utf-8")
+    return tmp_path
+
+
+def put_file(path: Path, data: dict[str, Any]) -> Path:
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return path
+
+
+def on_file(path: Path) -> dict[str, Any]:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def box_of(character: str) -> bool:
+    return settings.load_profile(character)["only_this_run"]
+
+
+def tick(character: str, ticked: bool = True) -> None:
+    """What the Advanced window and then the character window's Save do."""
+    p = settings.load_profile(character)
+    p["only_this_run"] = ticked
+    settings.save_profile(character, p)
+
+
+def test_a_new_character_has_the_box_off(saved_profiles: Path) -> None:
+    assert settings.PROFILE_DEFAULTS["only_this_run"] is False and settings.Profile().only_this_run is False
     p = settings.load_profile("Hero")
-    assert p["only_this_run"] is (True if saved is None else saved) and p["chase_range"] == 25
+    assert p["only_this_run"] is False
     settings.save_profile("Hero", p)
-    again = json.loads((tmp_path / "Hero.json").read_text(encoding="utf-8"))
-    assert again["only_this_run"] is (True if saved is None else saved) and again["chase_range"] == 25
-    assert settings.PROFILE_DEFAULTS["only_this_run"] is True
+    assert on_file(saved_profiles / "Hero.json")["only_this_run"] is False
+    assert on_file(saved_profiles / "Hero.json")[MARK] is True
+
+
+@pytest.mark.parametrize("saved", [None, True, False, 1, "yes"])
+def test_a_profile_saved_before_is_unticked(saved: object, saved_profiles: Path) -> None:
+    """A profile holds every value it was saved with, the old default too: a ticked box in one is no
+    choice of the player's (the box did nothing then), and it is unticked."""
+    old: dict[str, Any] = {"chase_range": 25} if saved is None else {"chase_range": 25, "only_this_run": saved}
+    path = put_file(saved_profiles / "Hero.json", old)
+    p = settings.load_profile("Hero")
+    assert p["only_this_run"] is False and p["chase_range"] == 25
+    settings.save_profile("Hero", p)
+    assert on_file(path)["only_this_run"] is False and on_file(path)[MARK] is True
+    assert on_file(path)["chase_range"] == 25 and box_of("Hero") is False
+
+
+def test_a_box_ticked_afterwards_stays_ticked(saved_profiles: Path) -> None:
+    path = put_file(saved_profiles / "Hero.json", {"only_this_run": True})
+    tick("Hero")
+    for _again in range(3):
+        assert box_of("Hero") is True
+        settings.save_profile("Hero", settings.load_profile("Hero"))
+    assert on_file(path)["only_this_run"] is True and on_file(path)[MARK] is True
+    tick("Hero", False)
+    assert box_of("Hero") is False and on_file(path)["only_this_run"] is False
+
+
+def test_a_run_that_saves_something_else_leaves_the_tick_made_meanwhile(saved_profiles: Path) -> None:
+    """A run holds the profile as it read it (the box off); the player ticks the box in the window
+    while it goes on; what the run then saves (its hearthstone square) doesn't untick it."""
+    path = put_file(saved_profiles / "Hero.json", {"only_this_run": True})
+    run = settings.load_profile("Hero")
+    tick("Hero")
+    run["hearth_home"] = "Town"
+    settings.save_profile("Hero", run)
+    assert on_file(path)["only_this_run"] is True and on_file(path)["hearth_home"] == "Town"
+
+
+def test_an_old_name_only_profile_is_unticked_for_its_character_and_left_as_it_was(saved_profiles: Path) -> None:
+    legacy = put_file(saved_profiles / "Hero.json", {"only_this_run": True, "chase_range": 25})
+    key = settings.character_profile("Hero", 7, "S1")
+    assert box_of(key) is False
+    tick(key)
+    assert box_of(key) is True and settings.load_profile(key)["chase_range"] == 25
+    assert on_file(legacy) == {"only_this_run": True, "chase_range": 25}
+
+
+def test_an_exported_tick_is_kept_and_an_old_default_is_not(saved_profiles: Path) -> None:
+    put_file(saved_profiles / "Hero.json", {"only_this_run": True})
+    out = str(saved_profiles / "out" / "hero.unclefarmer-profile.json")
+    os.mkdir(saved_profiles / "out")
+    for ticked in (False, True):
+        if ticked:
+            tick("Hero")
+        settings.export_profile("Hero", out)
+        _name, imported = settings.read_profile_export(out)
+        assert imported["only_this_run"] is ticked and imported[MARK] is True
+        tick("Bob", not ticked)                             # an import replaces the destination's choice
+        settings.import_profile("Bob", imported)
+        assert box_of("Bob") is ticked
+
+
+@pytest.mark.parametrize("envelope", [False, True])
+def test_a_file_exported_before_comes_in_unticked(envelope: bool, saved_profiles: Path) -> None:
+    """A profile file or an export from before holds the old default: it imports unticked, over a
+    destination that had the box ticked too."""
+    data: dict[str, Any] = {"attack_keys": ["j"], "only_this_run": True}
+    if envelope:
+        data = {"format": settings.PROFILE_EXPORT_FORMAT, "version": settings.PROFILE_EXPORT_VERSION,
+                "character": "Hero", "settings": data}
+    os.mkdir(saved_profiles / "in")
+    path = put_file(saved_profiles / "in" / "hero.unclefarmer-profile.json", data)
+    _name, imported = settings.read_profile_export(str(path))
+    assert imported["only_this_run"] is False and imported[MARK] is True
+    tick("Bob")
+    settings.import_profile("Bob", imported)
+    assert box_of("Bob") is False
+
+
+def test_the_advanced_window_shows_the_box_as_the_profile_has_it(saved_profiles: Path) -> None:
+    wx = pytest.importorskip("wx")
+    from unclefarmer.gui.profile import AdvancedDialog
+
+    app = wx.GetApp() or wx.App(False)
+    frame = wx.Frame(None)
+    put_file(saved_profiles / "Hero.json", {"only_this_run": True})
+    try:
+        for ticked in (False, True):
+            if ticked:
+                tick("Hero")
+            dialog = AdvancedDialog(frame, "Hero", settings.load_profile("Hero"))
+            try:
+                assert dialog.only_this_run.GetValue() is ticked
+            finally:
+                dialog.Destroy()
+    finally:
+        frame.Destroy()
+        app.Yield()
+
+
+def test_copying_from_another_character_does_not_bring_its_box() -> None:
+    theirs = dict(settings.PROFILE_DEFAULTS, only_this_run=True)
+    for part in (bagcopy.full_settings(theirs), profilecopy.fighting(theirs, True), profilecopy.team(theirs)):
+        assert part and "only_this_run" not in part
+
+
+@pytest.mark.parametrize("ticked", [False, True])
+def test_an_older_version_saving_the_profile_again_changes_nothing(
+        ticked: bool, saved_profiles: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A published version without this step keeps the mark, as it keeps any key it doesn't know."""
+    path = put_file(saved_profiles / "Hero.json", {"only_this_run": True})
+    tick("Hero", ticked)
+
+    def adds_the_mark(step: Callable[[dict[str, Any]], None]) -> bool:
+        p: dict[str, Any] = {}
+        step(p)
+        return MARK in p
+    with monkeypatch.context() as older:
+        older.setattr(settings, "UPGRADES", [s for s in settings.UPGRADES if not adds_the_mark(s)])
+        p = settings.load_profile("Hero")
+        assert p["only_this_run"] is ticked
+        p["chase_range"] = 31
+        settings.save_profile("Hero", p)
+    assert on_file(path)[MARK] is True and on_file(path)["only_this_run"] is ticked
+    assert box_of("Hero") is ticked and settings.load_profile("Hero")["chase_range"] == 31
 
 
 def test_the_planner_is_given_a_function_by_the_bag_trip_and_the_throw(monkeypatch: pytest.MonkeyPatch) -> None:

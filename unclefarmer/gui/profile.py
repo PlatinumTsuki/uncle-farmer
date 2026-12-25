@@ -1319,7 +1319,7 @@ class AdvancedDialog(Dialog):
                                    "(seconds):"), p.get("mp_check_every", 10), 2, 120)
         f = group(panel, box, _("Bag"))
         self.only_this_run = f.check(_("Items with no rule: touch &only what this run picked up"),
-                                     p.get("only_this_run", True))
+                                     p.get("only_this_run", False))
         self.restock_every = f.number(_("Check the bag for restocking every (seconds):"),
                                       p.get("restock_check_every", 30), 5, 600)
 

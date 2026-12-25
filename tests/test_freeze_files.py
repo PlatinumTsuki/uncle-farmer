@@ -37,7 +37,7 @@ from unclefarmer.engine import chain, plan as plans, resume, transfer
 # What an old profile gains when it is read and saved, besides every default: the marks of the upgrade
 # steps (settings.UPGRADES), each written once so that a step never runs twice.
 UPGRADE_MARKS = {"potions_auto", "pet_potions_auto", "shard_lists", "sheet_quiet", "no_damage_quick",
-                 "bag_really_full", "class_reach", "skip_before_ticked", "low_hp_defaults"}
+                 "bag_really_full", "class_reach", "skip_before_ticked", "low_hp_defaults", "only_this_run_unticked"}
 
 
 def profile_file(character: str) -> str:

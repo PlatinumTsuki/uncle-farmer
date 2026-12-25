@@ -2599,9 +2599,9 @@ msgid "Everything (debug)"
 msgstr "Todo (depuración)"
 
 msgid ""
-"Everything the buyer lists is sold, except what you keep in Character, Bag and supplies (an item set to Keep, or the number you keep of it). With \"{box}\" ticked, an item you never set a rule for is sold only as far as this run gathered it: what was already in the bag when the run began stays. Before the gang's area the bot sells what it carries, since that half hour can't be left and taken up again."
+"Everything the buyer lists is sold, except what you keep in Character, Bag and supplies (an item set to Keep, or the number you keep of it). With \"{box}\" ticked (Character settings, Advanced, Other; it is off until you tick it), an item you never set a rule for is sold only as far as this run gathered it: what was already in the bag when the run began stays. Before the gang's area the bot sells what it carries, since that half hour can't be left and taken up again."
 msgstr ""
-"Se vende todo lo que lista el comprador, salvo lo que conservas en Personaje, Bolsa y suministros (un objeto marcado como Conservar, o la cantidad que conservas de él). Con «{box}» marcado, un objeto para el que nunca fijaste una regla solo se vende en la medida en que esta ejecución lo reunió: lo que ya estaba en la bolsa al empezar la ejecución se queda. Antes del territorio de la pandilla, el bot vende lo que lleva, ya que esa media hora no se puede dejar y retomar."
+"Se vende todo lo que lista el comprador, salvo lo que conservas en Personaje, Bolsa y suministros (un objeto marcado como Conservar, o la cantidad que conservas de él). Con «{box}» marcado (Ajustes del personaje, Avanzado, Otro; la casilla está desmarcada hasta que la marques), un objeto para el que nunca fijaste una regla solo se vende en la medida en que esta ejecución lo reunió: lo que ya estaba en la bolsa al empezar la ejecución se queda. Antes del territorio de la pandilla, el bot vende lo que lleva, ya que esa media hora no se puede dejar y retomar."
 
 msgid "Exact message"
 msgstr "Mensaje exacto"

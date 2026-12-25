@@ -758,6 +758,7 @@ def test_the_selling_page_says_what_the_only_this_run_box_does() -> None:
         note = next(t for t in texts if t.startswith("Everything the buyer lists is sold"))
         assert '"Items with no rule: touch only what this run picked up"' in note and "&" not in note
         assert "already in the bag when the run began" in note
+        assert "off until you tick it" in note and "Advanced, Other" in note      # where it is, and that it is off
     finally:
         dlg.Destroy()
         frame.Destroy()

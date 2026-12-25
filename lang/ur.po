@@ -2620,9 +2620,9 @@ msgid "Everything (debug)"
 msgstr "Sab kuch (debug)"
 
 msgid ""
-"Everything the buyer lists is sold, except what you keep in Character, Bag and supplies (an item set to Keep, or the number you keep of it). With \"{box}\" ticked, an item you never set a rule for is sold only as far as this run gathered it: what was already in the bag when the run began stays. Before the gang's area the bot sells what it carries, since that half hour can't be left and taken up again."
+"Everything the buyer lists is sold, except what you keep in Character, Bag and supplies (an item set to Keep, or the number you keep of it). With \"{box}\" ticked (Character settings, Advanced, Other; it is off until you tick it), an item you never set a rule for is sold only as far as this run gathered it: what was already in the bag when the run began stays. Before the gang's area the bot sells what it carries, since that half hour can't be left and taken up again."
 msgstr ""
-"Kharidaar ki list ki har cheez bech di jaati hai, siwaye us ke jo aap Character, Bag and supplies mein rakhte hain (Keep par rakhi cheez, ya uski woh tadaad jo aap rakhte hain). \"{box}\" ka nishan laga ho to jis cheez ka aap ne koi rule nahi chuna woh sirf utni bechi jaati hai jitni is run ne jama ki: jo cheez run shuru hone se pehle bag mein thi woh wahin rehti hai. Gang ke ilaqe se pehle bot jo uthaye hue hai bech deta hai, kyun ke woh aadha ghanta chhor kar dobara shuru nahi kiya ja sakta."
+"Kharidaar ki list ki har cheez bech di jaati hai, siwaye us ke jo aap Character, Bag and supplies mein rakhte hain (Keep par rakhi cheez, ya uski woh tadaad jo aap rakhte hain). \"{box}\" ka nishan laga ho to (Kirdaar ki tarteeb, Mazeed, Deegar; jab tak aap nishan na lagayein yeh bina nishan rehta hai) jis cheez ka aap ne koi rule nahi chuna woh sirf utni bechi jaati hai jitni is run ne jama ki: jo cheez run shuru hone se pehle bag mein thi woh wahin rehti hai. Gang ke ilaqe se pehle bot jo uthaye hue hai bech deta hai, kyun ke woh aadha ghanta chhor kar dobara shuru nahi kiya ja sakta."
 
 msgid "Exact message"
 msgstr "Bilkul wohi paighaam"

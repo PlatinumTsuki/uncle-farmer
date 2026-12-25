@@ -2588,9 +2588,9 @@ msgid "Everything (debug)"
 msgstr "Her şey (hata ayıklama)"
 
 msgid ""
-"Everything the buyer lists is sold, except what you keep in Character, Bag and supplies (an item set to Keep, or the number you keep of it). With \"{box}\" ticked, an item you never set a rule for is sold only as far as this run gathered it: what was already in the bag when the run began stays. Before the gang's area the bot sells what it carries, since that half hour can't be left and taken up again."
+"Everything the buyer lists is sold, except what you keep in Character, Bag and supplies (an item set to Keep, or the number you keep of it). With \"{box}\" ticked (Character settings, Advanced, Other; it is off until you tick it), an item you never set a rule for is sold only as far as this run gathered it: what was already in the bag when the run began stays. Before the gang's area the bot sells what it carries, since that half hour can't be left and taken up again."
 msgstr ""
-"Alıcının listelediği her şey satılır; Karakter, Çanta ve sarf malzemeleri'nde sakladıkların hariç (Sakla olarak ayarlı bir eşya ya da ondan sakladığın sayı). \"{box}\" işaretliyken, hiç kural belirlemediğin bir eşya yalnızca bu çalışmanın topladığı kadarıyla satılır: çalışma başlarken çantada olan kalır. Çetenin alanından önce bot taşıdıklarını satar, çünkü o yarım saat bırakılıp sonra yeniden başlatılamaz."
+"Alıcının listelediği her şey satılır; Karakter, Çanta ve sarf malzemeleri'nde sakladıkların hariç (Sakla olarak ayarlı bir eşya ya da ondan sakladığın sayı). \"{box}\" işaretliyken (Karakter ayarları, Gelişmiş, Diğer; sen işaretleyene kadar işaretsizdir), hiç kural belirlemediğin bir eşya yalnızca bu çalışmanın topladığı kadarıyla satılır: çalışma başlarken çantada olan kalır. Çetenin alanından önce bot taşıdıklarını satar, çünkü o yarım saat bırakılıp sonra yeniden başlatılamaz."
 
 msgid "Exact message"
 msgstr "Tam mesaj"

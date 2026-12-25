@@ -100,10 +100,11 @@ class GatheringDialog(Dialog):
         only_run = label_name(_("Items with no rule: touch &only what this run picked up"))
         box.Add(wx.StaticText(panel, label=_(
             "Everything the buyer lists is sold, except what you keep in Character, Bag and supplies "
-            "(an item set to Keep, or the number you keep of it). With \"{box}\" ticked, an item you "
-            "never set a rule for is sold only as far as this run gathered it: what was already in the "
-            "bag when the run began stays. Before the gang's area the bot sells what it carries, since "
-            "that half hour can't be left and taken up again.", box=only_run)), 0, wx.TOP, 10)
+            "(an item set to Keep, or the number you keep of it). With \"{box}\" ticked (Character "
+            "settings, Advanced, Other; it is off until you tick it), an item you never set a rule for "
+            "is sold only as far as this run gathered it: what was already in the bag when the run "
+            "began stays. Before the gang's area the bot sells what it carries, since that half hour "
+            "can't be left and taken up again.", box=only_run)), 0, wx.TOP, 10)
 
         panel, box = page(nb, _("When to stop"))
         f = Form(panel)

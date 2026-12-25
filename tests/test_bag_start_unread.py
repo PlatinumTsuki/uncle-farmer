@@ -64,7 +64,7 @@ def test_the_start_is_read_again_until_the_game_sends_the_bag() -> None:
 
 
 def test_a_start_never_read_counts_nothing_as_picked_up() -> None:
-    b = Bot([ERROR])
+    b = Bot([ERROR], {"only_this_run": True})                 # (the warning is for a ticked box)
     town.note_bag_start(as_bot(b))
     assert b.bag_start == {} and getattr(b, "bag_start_unknown", False)
     assert any("couldn't read the bag before farming" in line for line in b.lines)

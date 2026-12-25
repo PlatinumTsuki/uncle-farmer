@@ -51,12 +51,13 @@
 - With no list saved, a game that a script left muted (Uncle Farmer closed in the middle of the run) is now told "no muted sounds" once when Uncle Farmer sees it, asked again a few times if the game is slow to answer, and never reported to you. The game's sounds play again; a game that never muted anything is not affected
 - A script that never uses `sound_mute` leaves the Sound Silencer alone
 
-**Items with no rule: "touch only what this run picked up" now works in Gathering** (untested in game)
+**Items with no rule: "touch only what this run picked up" now works in Gathering, and is off until you tick it** (untested in game)
 
-- With the box ticked (the default), Gathering's sales (full bag, "Always sell the gathering before going outside", the end of the run) and its storehouse mode sell or store only what the run picked up. An item you never set a rule for that was already in the bag when the run began stays, however much of it there is, and so does the part of an item you bought or took out of the storehouse during the run. Items are told apart by the game's item number, not by name
+- The box (Character settings, Advanced, Other) is now off until you tick it. It used to be ticked by default and had no effect, so it is unticked once in every saved profile, and in an imported settings file made before this change; a box you tick after that stays ticked. With it off, Gathering sells and stores as before
+- With the box ticked, Gathering's sales (full bag, "Always sell the gathering before going outside", the end of the run) and its storehouse mode sell or store only what the run picked up. An item you never set a rule for that was already in the bag when the run began stays, however much of it there is, and so does the part of an item you bought or took out of the storehouse during the run. Items are told apart by the game's item number, not by name
 - Whatever stays is said once with the remedy (give the item a Sell or Store rule in Bag and supplies, or untick the box). A rule you chose is never limited. A sale you ask for yourself (Tools, a trigger list, a script's `sell_collection`, Buy collection) still sells the whole bag
-- When the bag can't be read, only the items you chose a rule for are sold or stored that time, and it says so; before, one failed reading ended the whole sale, including the items with a rule
-- A run keeps its own start of the bag across a lost game or a restart of Uncle Farmer; a run you stop and start again begins from the bag as it is then. The setting and its default are unchanged
+- With the box ticked, when the bag can't be read to tell what the run picked up, only the items you chose a rule for are sold or stored that time, and it says so; the items with a rule are not held up by it
+- A run keeps its own start of the bag across a lost game or a restart of Uncle Farmer; a run you stop and start again begins from the bag as it is then
 
 **Hearthstone and stones: the box is respected when a walk is stuck** (untested in game)
 

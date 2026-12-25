@@ -2621,9 +2621,9 @@ msgid "Everything (debug)"
 msgstr "Tudo (depuração)"
 
 msgid ""
-"Everything the buyer lists is sold, except what you keep in Character, Bag and supplies (an item set to Keep, or the number you keep of it). With \"{box}\" ticked, an item you never set a rule for is sold only as far as this run gathered it: what was already in the bag when the run began stays. Before the gang's area the bot sells what it carries, since that half hour can't be left and taken up again."
+"Everything the buyer lists is sold, except what you keep in Character, Bag and supplies (an item set to Keep, or the number you keep of it). With \"{box}\" ticked (Character settings, Advanced, Other; it is off until you tick it), an item you never set a rule for is sold only as far as this run gathered it: what was already in the bag when the run began stays. Before the gang's area the bot sells what it carries, since that half hour can't be left and taken up again."
 msgstr ""
-"Tudo que estiver na lista do comprador será vendido, exceto o que você definir para manter em Personagem, Mochila e suprimentos (um item marcado como Manter ou a quantidade reservada). Com \"{box}\" marcada, um item para o qual você nunca definiu uma regra só é vendido na medida em que esta sessão o coletou: o que já estava na mochila quando a sessão começou fica. Antes da área da guilda, o bot vende o que estiver carregando, pois não é possível interromper e retomar aquele período de meia hora."
+"Tudo que estiver na lista do comprador será vendido, exceto o que você definir para manter em Personagem, Mochila e suprimentos (um item marcado como Manter ou a quantidade reservada). Com \"{box}\" marcada (Configurações do personagem, Avançado, Outro; fica desmarcada até você marcá-la), um item para o qual você nunca definiu uma regra só é vendido na medida em que esta sessão o coletou: o que já estava na mochila quando a sessão começou fica. Antes da área da guilda, o bot vende o que estiver carregando, pois não é possível interromper e retomar aquele período de meia hora."
 
 msgid "Exact message"
 msgstr "Mensagem exata"

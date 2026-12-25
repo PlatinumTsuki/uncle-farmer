@@ -142,7 +142,8 @@ PROFILE_DEFAULTS: dict[str, Any] = {
     "autopilot_schedule": "",   # ... the id of the daily schedule the window made ("" = none)
     "gem_keep_arnebia": 20000,  # never spend arnebia below this: the tools (Gem Maker, Potion Maker, ...), the gang donation and fee, and the supply restock's potions; fares are not held back
     "bag_rules": {},          # the bag manager: item (lower case) -> {"action": keep|store|sell|throw, "keep": n}
-    "only_this_run": True,    # items without a rule of the player's: touch only what this run picked up
+    "only_this_run": False,   # items without a rule of the player's: touch only what this run picked up
+                              # (off until the player ticks it)
     "discard_key": "shift+delete",  # the game's "discard item" key
     "sheet_every": 600,       # seconds between sheet readings by its key (bag load, drop time), sooner near a full bag; only
                               # when the agent can't ask for the sheet itself (agent 43, ask_sheet): then it is read every few seconds
@@ -1203,6 +1204,10 @@ UPGRADES: list[Callable[[dict[str, Any]], None]] = [
     # a supply or a bag that needs a town is seen to by the farm loop itself anyway.
     _upgrade_once("skip_before_ticked", "skip_before_on_farm", (False, None), True),
     _upgrade_low_hp,
+    # "Items with no rule: touch only what this run picked up" was ticked by default while it had no
+    # effect. Gathering follows it now, so it is off until the player ticks it: a profile saves every
+    # value, so a saved true is only that old default. Unticked once; a tick made after this stays.
+    _upgrade_once("only_this_run_unticked", "only_this_run", (True,), False),
     _fill_empty_numbers,
 ]
 

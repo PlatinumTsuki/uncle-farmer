@@ -2636,9 +2636,9 @@ msgid "Everything (debug)"
 msgstr "Tout (débogage)"
 
 msgid ""
-"Everything the buyer lists is sold, except what you keep in Character, Bag and supplies (an item set to Keep, or the number you keep of it). With \"{box}\" ticked, an item you never set a rule for is sold only as far as this run gathered it: what was already in the bag when the run began stays. Before the gang's area the bot sells what it carries, since that half hour can't be left and taken up again."
+"Everything the buyer lists is sold, except what you keep in Character, Bag and supplies (an item set to Keep, or the number you keep of it). With \"{box}\" ticked (Character settings, Advanced, Other; it is off until you tick it), an item you never set a rule for is sold only as far as this run gathered it: what was already in the bag when the run began stays. Before the gang's area the bot sells what it carries, since that half hour can't be left and taken up again."
 msgstr ""
-"Tout ce que l'acheteur propose est vendu, sauf ce que vous gardez dans Personnage, Sac et provisions (un objet réglé sur Garder, ou le nombre que vous en gardez). Avec « {box} » coché, un objet sans règle de votre part n'est vendu que dans la mesure où cette partie l'a récolté : ce qui était déjà dans le sac au début de la partie y reste. Avant la zone du gang, le bot vend ce qu'il porte, car cette demi-heure ne peut pas être quittée puis reprise."
+"Tout ce que l'acheteur propose est vendu, sauf ce que vous gardez dans Personnage, Sac et provisions (un objet réglé sur Garder, ou le nombre que vous en gardez). Avec « {box} » coché (Réglages du personnage, Avancé, Autre ; la case reste décochée tant que vous ne la cochez pas), un objet sans règle de votre part n'est vendu que dans la mesure où cette partie l'a récolté : ce qui était déjà dans le sac au début de la partie y reste. Avant la zone du gang, le bot vend ce qu'il porte, car cette demi-heure ne peut pas être quittée puis reprise."
 
 msgid "Exact message"
 msgstr "Message exact"

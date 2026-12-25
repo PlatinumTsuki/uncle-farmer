@@ -131,7 +131,7 @@ def note_bag_start(b: Bot) -> None:
     start = start_bag(b)
     if start is None:
         b.__dict__["bag_start_unknown"] = True
-        if b.p.get("only_this_run", True):       # (box ticked off: everything is touched, nothing to warn of)
+        if b.p.get("only_this_run", False):      # (box unticked: everything is touched, nothing to warn of)
             b.log(_("couldn't read the bag before farming: only the items you chose a rule for are sold, "
                     "stored or thrown away this run"), speak=True)
     b.bag_start = start or {}
@@ -223,7 +223,7 @@ def cut_to_run(b: Bot, items: Sequence[tuple[str, int]]) -> tuple[list[tuple[str
     item with no rule of the player's is in the list (as bagrules.plan does), and then now - it changes
     while a sale goes on. A bag that can't be read: the items with a rule of the player's pass whole, the
     others are left alone (the third answer says so)."""
-    if not b.p.get("only_this_run", True):
+    if not b.p.get("only_this_run", False):
         return list(items), [], True
     rules = [bagrules.rule(b.p, item) for item, _n in items]
     if all(r["chosen"] for r in rules):
