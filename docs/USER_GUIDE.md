@@ -1262,7 +1262,7 @@ When using another gang's craftsmen, enter that gang's name. The bot looks for i
 
 A run started in an ally's or another gang's outer hall comes back to it at its end by that gang's name (the first time, before the bot knows your own gang, it may go into your gang's base first and on from there); one started in your own gang's base, either hall, comes back by your own way in (other gangs' inner halls are for their members only).
 
-The tools, and the potions of the supply restock, respect your arnebia reserve (the Arnebia transfer uses its own). Talent changes, paid rides and the other supplies are bought as before, whatever the reserve says.
+The tools, and the potions of the supply restock, respect your arnebia reserve (the Arnebia transfer uses its own). The reserve does not hold back talent changes, ride fares or the other supplies.
 
 Most tools also have a **Check only** option. This sends your character to the relevant NPCs, reads the actual prices and chances, and tells you what the tool would do. It does not spend anything or perform the task. The character stays where the check ends (if the check walked it among monsters, it goes on to the nearest map without them), and a check made inside a dungeon neither farms it nor leaves it.
 
