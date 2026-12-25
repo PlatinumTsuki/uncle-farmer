@@ -54,7 +54,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import asdict, dataclass, field
 from typing import TYPE_CHECKING, Any, cast
 
-from .. import jsonio as json, paths, settings
+from .. import jsonio as json, keepkeys, paths, settings
 from ..i18n import N_, _
 from . import chores, crafting, gembreak, menus, town
 from .botparts.base import Stopped
@@ -283,7 +283,14 @@ def load_settings() -> dict[str, Any]:
 
 
 def save_settings(cfg: Mapping[str, Any]) -> None:
-    json.save(settings_path(), {k: cfg.get(k, v) for k, v in DEFAULTS.items()}, indent=1)
+    """Write the settings (atomically). A key the file holds that this version doesn't know (one a newer
+    version or the other interface added) stays in it, after the ones it does."""
+    path = settings_path()
+    with json.lock_for(path):
+        old = keepkeys.on_file(path)
+        body = {k: cfg.get(k, v) for k, v in DEFAULTS.items()}
+        body.update(keepkeys.unknown(old, DEFAULTS))
+        keepkeys.write(path, body, indent=1)
 
 
 def pair_key(payer: str, receiver: str) -> str:
@@ -349,10 +356,13 @@ class State:
 
 
 PENDING_KINDS = ("buy", "deposit", "take", "breakdown")
+PENDING_KEYS = ("kind", "before", "uid", "number", "had", "crystal")      # (the ones this version reads and writes)
 
 
 def _pending(raw: object) -> dict[str, Any]:
-    """An action in hand from the state file: one of PENDING_KINDS with its numbers, else nothing."""
+    """An action in hand from the state file: one of PENDING_KINDS with its numbers, else nothing. Any other
+    key the action has (one a newer version added) stays on it, as it is, after these: it goes back into the
+    file with the action, and leaves with it when the action is seen through."""
     if not json.is_object(raw) or raw.get("kind") not in PENDING_KINDS:
         return {}
     out: dict[str, Any] = {"kind": str(raw["kind"])}
@@ -364,7 +374,55 @@ def _pending(raw: object) -> dict[str, Any]:
             out[key] = v
         elif key == "crystal" and isinstance(v, str):
             out[key] = v
+        elif key not in PENDING_KEYS:
+            out[key] = v
     return out
+
+
+def _is_count(value: object) -> bool:
+    """What a count in the state is read from: a whole number (counts() keeps the ones above 0)."""
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _counts_over(mine: dict[str, Any], old: object) -> dict[str, Any]:
+    """mine - a map of names to counts, as it is written - with the entries of old (the same map in the file now)
+    that this version can't read as counts, as they are: an entry it doesn't understand is never lost by saving."""
+    if not json.is_object(old):
+        return mine
+    return {**mine, **{k: v for k, v in old.items() if k not in mine and not _is_count(v)}}
+
+
+def _learned_over(mine: dict[str, Any], old: object) -> dict[str, Any]:
+    """The same for what the transfer learned (a map of maps of counts): the entries of the file's maps this
+    version can't read, and the file's entries that aren't maps."""
+    if not json.is_object(old):
+        return mine
+    out = {k: _counts_over(m, old.get(k)) for k, m in mine.items()}
+    out.update({k: v for k, v in old.items() if k not in mine and not json.is_object(v)})
+    return out
+
+
+def _foreign_action(old: object) -> dict[str, Any]:
+    """The action in hand the file holds that this version can't take up (of a kind it doesn't have, say), to stay
+    in the file as it is: {} when there is none."""
+    if json.is_object(old) and old and old.get("kind") not in PENDING_KINDS:
+        return dict(old)
+    return {}
+
+
+def _row_over(mine: dict[str, Any], old: object) -> dict[str, Any]:
+    """The pair's row as it is written: the fields of the State, then every key the file's row has that this version
+    doesn't know (one a newer version added), and, inside the row, what it can't read of the counts and of an
+    action in hand (_pending() keeps the keys of one it can take up). Lists of numbers are this version's own."""
+    row = {**mine, **keepkeys.unknown(old, mine)}
+    if not json.is_object(old):
+        return row
+    for block in ("crystals", "shards"):
+        row[block] = _counts_over(row[block], old.get(block))
+    row["learned"] = _learned_over(row["learned"], old.get("learned"))
+    if not row["pending"]:
+        row["pending"] = _foreign_action(old.get("pending")) or row["pending"]
+    return row
 
 
 def state_path() -> str:
@@ -383,11 +441,19 @@ def load_state(pair: str) -> State:
 
 
 def save_state(pair: str, st: State) -> None:
+    """Write the pair's state (atomically); the other pairs stay as they are. A key the pair's row holds that
+    a State has no field for (one a newer version added) stays in it, after the fields, and so do the keys of the
+    action in hand, the entries of the counts this version can't read and an action in hand of a kind it doesn't
+    have (_row_over). A file that isn't a list of pairs, or a row of this pair that isn't an object, is kept aside
+    (a copy of the file) before it is written over."""
     st.updated = time.time()
-    with _lock:
-        every = _all_states()
-        every[pair] = asdict(st)
-        json.save(state_path(), every, indent=1)
+    with _lock, json.lock_for(state_path()):
+        data: object = json.read(state_path(), None)
+        every: dict[str, Any] = dict(data) if json.is_object(data) else {}
+        if (data is not None and not json.is_object(data)) or (pair in every and not json.is_object(every[pair])):
+            keepkeys.aside(state_path())
+        every[pair] = _row_over(asdict(st), every.get(pair))
+        keepkeys.write(state_path(), every, indent=1)
 
 
 def fresh_start(pair: str) -> None:
@@ -1303,8 +1369,11 @@ def give(b: Bot) -> str:
     lap = _lap(b, "give")
     st, cfg, g = lap.st, lap.cfg, lap.g
     start = _purse(b)
+    back: Callable[[], None] = lambda: None
     try:
-        settings.set_not_saved(b.p, "gem_keep_arnebia", int(cfg["reserve"]))   # this run's reserve, not the Gem Maker's
+        # this half's reserve, not the Gem Maker's - and only this half's: a script's restock after it reads the
+        # character's own
+        back = settings.set_for_now(b.p, {"gem_keep_arnebia": int(cfg["reserve"])})
         stored_before = len(st.stored)
         settle(b, lap, "give")
         cls, scanned = payer_info(b.p)
@@ -1319,10 +1388,13 @@ def give(b: Bot) -> str:
             st.note = str(e)
         raise
     finally:
-        end = _purse(b)
-        if start is not None and end is not None:
-            st.spent += max(0, start - end)
-        lap.save()
+        try:
+            end = _purse(b)
+            if start is not None and end is not None:
+                st.spent += max(0, start - end)
+            lap.save()
+        finally:
+            back()
 
 
 def _give(b: Bot, lap: Lap, stored_before: int) -> str:
@@ -1404,10 +1476,11 @@ def take(b: Bot) -> str:
     lap = _lap(b, "take")
     st = lap.st
     start = _purse(b)
+    back: Callable[[], None] = lambda: None
     try:
         # the Gem Craftsman's fees come out of what the shards bring: none of the main character's
-        # own reserve (the Gem Maker's, 20 000 by default) holds the crystals back
-        settings.set_not_saved(b.p, "gem_keep_arnebia", 0)
+        # own reserve (the Gem Maker's, 20 000 by default) holds the crystals back - during this half only
+        back = settings.set_for_now(b.p, {"gem_keep_arnebia": 0})
         settle(b, lap, "take")
         for _round in range(3):                       # a bag too heavy: sell, then take out the rest
             heavy = take_out(b, lap)
@@ -1426,10 +1499,13 @@ def take(b: Bot) -> str:
         st.note = str(e)
         raise
     finally:
-        end = _purse(b)
-        if start is not None and end is not None:
-            st.received += max(0, end - start)
-        lap.save()
+        try:
+            end = _purse(b)
+            if start is not None and end is not None:
+                st.received += max(0, end - start)
+            lap.save()
+        finally:
+            back()
 
 
 def run(b: Bot, what: str) -> str:

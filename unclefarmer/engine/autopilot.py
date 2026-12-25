@@ -53,6 +53,10 @@ def _steps_text(p: dict[str, Any], stage: str, read: Callable[[str], str]) -> li
         if not row.get("enabled", True):
             continue
         action = str(row["action"])
+        if not triggers.known(action):         # (a newer version's step: it stays in the list, and out of the script)
+            out.append(pad + "# " + _("left out: {step} is an action this version doesn't have",
+                                      step=triggers.what(action)))
+            continue
         text = read(action).rstrip("\n")
         if stage == "after" and farms(text):
             out.append(pad + "# " + _("left out: {step} farms, and the day's farming may be over by then",

@@ -1004,7 +1004,7 @@ def _sell(b: Bot, cfg: dict[str, Any], skill: str) -> int:
     if not cfg.get("sell", True):
         return 0
     try:
-        return town.sell_collection(b, (kind_of(skill),))
+        return town.sell_collection(b, (kind_of(skill),), run_only=True)
     except Stopped as e:
         if b.stop_event.is_set() or getattr(e, "final", False):
             raise
@@ -1012,35 +1012,49 @@ def _sell(b: Bot, cfg: dict[str, Any], skill: str) -> int:
         return 0
 
 
-def _collection(b: Bot, skill: str) -> list[str]:
-    """The bag's rows of the skill's kind: by the item's name, or because the game has shown that
-    kind's buyer buying it ("Butterfly shell" is no fish by its name)."""
+def _collection(b: Bot, skill: str) -> list[tuple[str, int]]:
+    """[(name, how many)] of the bag's items of the skill's kind: by the item's name, or because the
+    game has shown that kind's buyer buying it ("Butterfly shell" is no fish by its name)."""
     from .. import knowledge
     kind = kind_of(skill)
     role = town.COLLECTION_BUYERS[kind]
     buyers = {n["name"] for n in knowledge.data().get("npcs", []) if n.get("role") == role}
-    out: list[str] = []
+    held: dict[str, int] = {}
     for r in b.bag_rows():
         name = r.get("name")
-        if not r.get("count") or not name or name in out:
+        if not r.get("count") or not name:
             continue
-        if knowledge.category(name) == kind or any(t[1] in buyers for t in knowledge.traders(name, "buy")):
-            out.append(str(name))
-    return out
+        if name in held or knowledge.category(name) == kind or any(t[1] in buyers for t in knowledge.traders(name, "buy")):
+            held[str(name)] = held.get(str(name), 0) + int(r["count"])
+    return list(held.items())
+
+
+def _to_dispose(b: Bot, skill: str) -> list[tuple[str, int]]:
+    """[(name, how many)] of _collection that the run may sell or store: what it picked up, as far as
+    only_this_run says (town.cut_to_run). What stays in the bag is said, once for each kind of item in
+    a run - and a bag that can't be read now gives only the items with a rule you chose, and says
+    that (aloud once in a run)."""
+    todo, held, readable = town.cut_to_run(b, _collection(b, skill))
+    town.kept_in_bag(b, held)
+    if not readable:
+        town.bag_unread_note(b)
+    return todo
 
 
 def _holding(b: Bot, skill: str) -> bool:
-    """The bag holds something of the skill's kind (_collection)."""
-    return bool(_collection(b, skill))
+    """The bag holds something of the skill's kind that the run may sell or store (_to_dispose): what
+    stays in it as not picked up this run is no reason for a trip to the buyer."""
+    return bool(_to_dispose(b, skill))
 
 
 def _store(b: Bot, skill: str) -> int:
-    """Put what is gathered into the nearest storehouse. What it won't take stays in the bag (said);
-    nothing is sold instead. How many items went in."""
+    """Put what is gathered into the nearest storehouse - what the run picked up, with only_this_run
+    on (_to_dispose). What it won't take stays in the bag (said); nothing is sold instead. How many
+    items went in."""
     stored = 0
-    for name in _collection(b, skill):
+    for name, n in _to_dispose(b, skill):
         try:
-            stored += town.deposit(b, name) or 0
+            stored += town.deposit(b, name, n) or 0
         except Stopped as e:
             if b.stop_event.is_set() or getattr(e, "final", False):
                 raise
@@ -1335,7 +1349,7 @@ def _ready(b: Bot, cfg: dict[str, Any], skill: str, notes: list[str], end_at: fl
         _store(b, skill)                  # the storehouse wins: what was gathered isn't sold
     elif cfg.get("sell_before_outside"):
         try:
-            town.sell_collection(b, (kind_of(skill),), require_empty=True)
+            town.sell_collection(b, (kind_of(skill),), require_empty=True, run_only=True)
         except Stopped as e:
             if b.stop_event.is_set() or e.final:
                 raise

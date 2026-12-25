@@ -18,8 +18,9 @@ from typing import TYPE_CHECKING, Any, Literal
 import wx
 
 from .. import chat, chat_filters, nearby, settings, tones
-from ..i18n import _
-from .common import CONTROL_GAP, Dialog, Handler, MARGIN, buttons, labeled, ok_cancel, opens, page, save_file, tabs
+from ..i18n import N_, _
+from .common import (
+    CONTROL_GAP, Dialog, Handler, MARGIN, buttons, labeled, literal, ok_cancel, opens, page, save_file, tabs)
 from .chat_filters import FilterManager
 
 if TYPE_CHECKING:
@@ -38,6 +39,12 @@ def channel_buffers() -> list[tuple[str, str]]:
     return [(ALL, _("All")), ("4", _("Team")), ("3", _("Gang")), ("2", _("Nearby")), ("1", _("Map")),
             ("0", _("Global")), ("5", _("International")), ("6", _("Private channel")),
             (chat.NOTICE, _("Notices"))]
+
+
+# The chat settings' box for each channel: the channel's name with an Alt letter. The plain names are also said and
+# listed as the channels' names (the buffers above, the leaders' announcements), which must not carry a letter.
+CHANNEL_BOXES = {"4": N_("Te&am"), "3": N_("&Gang"), "2": N_("&Nearby"), "1": N_("&Map"), "0": N_("Glo&bal"),
+                 "5": N_("&International"), "6": N_("&Private channel"), chat.NOTICE: N_("N&otices")}
 
 
 def stamp(when: float, clock: str | None) -> str:
@@ -80,9 +87,11 @@ def clock_of(s: dict[str, Any]) -> str | None:
 
 
 def set_label(label_ctrl: wx.StaticText, ctrl: wx.Window, text: str) -> None:
+    """text is a label with its Alt letter; a name or place in it comes through literal() (a player's or room's
+    name may hold an &). The control is named as the label reads."""
     if label_ctrl.GetLabel() != text:
         label_ctrl.SetLabel(text)
-        ctrl.SetName(text.replace("&", "").rstrip(":"))
+        ctrl.SetName(label_ctrl.GetLabelText().rstrip(":"))
 
 
 class ChatFrame(wx.Frame):
@@ -219,7 +228,7 @@ class ChatFrame(wx.Frame):
         control = self.pm_text if private else self.ch_text
         control.SetValue(chat_filters.reply_text(line["name"], control.GetValue()))
         label, cancel = self.reply_controls[private]
-        label.SetLabel(_("Replying to {name}: {message}", name=line["name"], message=line["text"][:100]))
+        label.SetLabelText(_("Replying to {name}: {message}", name=line["name"], message=line["text"][:100]))
         label.Wrap(500)
         label.Show()
         cancel.Show()
@@ -256,7 +265,8 @@ class ChatFrame(wx.Frame):
             self.host.say(_("Message added to the filter list."))
 
     def save_filters(self, rules: list[chat_filters.Filter]) -> bool:
-        updated = {"chat_filters": chat_filters.dump(rules)}
+        # (the rows of the saved list that this version can't read stay in it, where they were)
+        updated = {"chat_filters": chat_filters.dump_over(rules, settings.load_app().get("chat_filters"))}
         if not save_file(self, settings.update_app, updated):    # only the filters, on the file as it is now
             return False
         settings.set_not_saved(self.s, "chat_filters", updated["chat_filters"])   # already saved
@@ -353,7 +363,7 @@ class ChatFrame(wx.Frame):
         k = self.channel_target()
         f = self.feed()
         set_label(self.ch_label, self.ch_text,
-                  _("Messa&ge to {where}:", where=f.place(k) if f else chat.channel_name(k)))
+                  _("Messa&ge to {where}:", where=literal(f.place(k) if f else chat.channel_name(k))))
 
     # ---------------------------------------------------------------- private chats
     def conversations(self) -> list[dict[str, Any]]:
@@ -422,8 +432,8 @@ class ChatFrame(wx.Frame):
         if c and self.on_private() and self.pm_unread.pop(c["key"], 0):
             self.people.SetString(self.people.GetSelection(), c["name"])
         set_label(self.pm_label, self.pm_text,
-                  _("Messa&ge to {where}:", where=self.replies[True]["peer"]) if True in self.replies else
-                  _("Messa&ge to {where}:", where=c["name"]) if c else _("Messa&ge:"))
+                  _("Messa&ge to {where}:", where=literal(self.replies[True]["peer"])) if True in self.replies else
+                  _("Messa&ge to {where}:", where=literal(c["name"])) if c else _("Messa&ge:"))
 
     def on_tab(self, evt: wx.BookCtrlEvent) -> None:
         if self.on_private():
@@ -704,7 +714,8 @@ class ChatSettings(Dialog):
         self.checks: dict[str, wx.CheckBox] = {}
         channel_keys = [item for item in channel_buffers() if item[0] != ALL]
         for idx, (k, name) in enumerate(channel_keys):
-            c = wx.CheckBox(sb, label=name)
+            label = _(CHANNEL_BOXES[k]) if k in CHANNEL_BOXES else name         # (a channel added later: no letter yet)
+            c = wx.CheckBox(sb, label=label)
             c.SetValue(k in speak)
             flags = wx.LEFT | wx.RIGHT | wx.TOP | (wx.BOTTOM if idx == len(channel_keys) - 1 else 0)
             read.Add(c, 0, flags, CONTROL_GAP)

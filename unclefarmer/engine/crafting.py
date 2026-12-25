@@ -495,7 +495,7 @@ def tick(b: Bot, pattern: str, want: bool = True) -> bool:
 
 
 def spare_arnebia(b: Bot) -> int:
-    return town.counts(b).get("arnebia", 0) - int(b.p.get("gem_keep_arnebia", 20000))
+    return town.counts(b).get("arnebia", 0) - town.arnebia_reserve(b)
 
 
 def wait_text(b: Bot, pattern: str, seconds: float) -> tuple[re.Match[str] | None, str]:

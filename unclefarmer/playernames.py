@@ -104,6 +104,10 @@ class Store:
             except ValueError:
                 jsonio.copy_aside(path)          # not JSON: kept aside, a fresh file begun
                 got = None
+            if got and not (jsonio.is_object(got) and (jsonio.is_object(got.get("servers"))
+                                                       or isinstance(got.get("format"), int) and got["format"] > FORMAT)):
+                jsonio.copy_aside(path)          # JSON, but not our table (a list, an object with no servers): kept
+                got = None                       # aside before the first save writes over it
             with self.lock:
                 if jsonio.is_object(got):
                     made = got.get("format")

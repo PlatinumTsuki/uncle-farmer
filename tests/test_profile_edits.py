@@ -134,10 +134,15 @@ def test_an_unreadable_mark_list_is_ignored() -> None:
 
 # ---------------------------------------------------------------- importing a character
 def test_a_file_with_no_known_choice_cannot_be_imported(tmp_path: Path) -> None:
-    for name, raw in (("app.json", {"language": "en", "speak": True}), ("empty.json", {}), ("other.json", {"x": 1})):
+    for name, raw, message in (
+            ("settings.json", {"language": "en", "game_speech": "always", "speak": True}, "application's settings file"),
+            ("app.json", {"language": "en", "speak": True}, "application's settings file"),
+            ("plan.json", {"drop_keep_minutes": 5, "level_keep_xp": 100}, "doesn't contain any character settings"),
+            ("empty.json", {}, "doesn't contain any character settings"),
+            ("other.json", {"x": 1}, "doesn't contain any character settings")):
         path = tmp_path / name
         path.write_text(json.dumps(raw), encoding="utf-8")
-        with pytest.raises(ValueError, match="doesn't contain any character settings"):
+        with pytest.raises(ValueError, match=message):
             settings.read_profile_export(str(path))
 
 

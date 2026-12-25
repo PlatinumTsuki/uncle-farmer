@@ -10,7 +10,9 @@ there stops at the door (gate), waits there for the fusion power and a quiet mom
 on, fills HP and goes in (farm_round); inside, the power, the beast and the talent are read every few
 seconds (watch); out through the nearest door to Fertile Wilds or the sailing port (leave), never to
 the Underground Water Cave, whose only door leads back in. With nothing protecting us on it, the
-hearthstone first. A walk that counts on the beast looks for it as it goes (walk_check).
+hearthstone first. A walk that counts on the beast looks for it as it goes (walk_check). The hearthstone
+is used here only with the stones box ticked (travel.stones_allowed); unticked, the bot walks, and says
+so.
 
 Other trips: a crossing or a Walk to with too little fusion power waits at the door (gate);
 following and `come` never go in without the talent; a death there never comes back on the map.
@@ -928,22 +930,28 @@ def _say_leaving(bot: Bot, st: ZoneState, urgent: bool) -> None:
 
 
 def _stone(bot: Bot, v: PoisonVisit) -> bool:
+    """The hearthstone off the poison, with the stones box ticked; else it is kept, and that is said."""
+    if not travel.stones_allowed(bot.p):
+        hazards.say_stone_kept(bot, PLACE.name)
+        return False
     v.stone_at = bot.clock.time()
+    # stone: box - the stones box (travel.stones_allowed), asked just above
     return bot.go_home(tries=1)
 
 
 def _get_out(bot: Bot, st: ZoneState, urgent: bool, *, wilds_first: bool) -> bool:
-    v = st.poison
-    if urgent:
-        if bot.has_hearthstone() and _stone(bot, v):
-            return True
-    elif bot.has_hearthstone() and _wont_last(bot, st) and _stone(bot, v):
-        return True                           # the power or the beast won't last to a door
+    st.stone_kept = False
+    # the stone first: nothing protects us, or the power or the beast won't last to a door
+    if bot.has_hearthstone() and (urgent or _wont_last(bot, st)) and _stone(bot, st.poison):
+        return True
     if _walk_out(bot, st, wilds_first=wilds_first):
         return True
     if bot.has_hearthstone():
-        bot.log(_("couldn't get out of {zone}: using the hearthstone", zone=PLACE.name), speak=True)
-        return bot.go_home(tries=1)
+        if travel.stones_allowed(bot.p):
+            bot.log(_("couldn't get out of {zone}: using the hearthstone", zone=PLACE.name), speak=True)
+            # stone: box - the stones box (travel.stones_allowed), asked just above
+            return bot.go_home(tries=1)
+        hazards.say_stone_kept(bot, PLACE.name)
     return False
 
 
@@ -1019,7 +1027,8 @@ def _counts_on_beast(bot: Bot, st: ZoneState) -> bool:
 
 
 def _stone_due(bot: Bot, v: PoisonVisit) -> bool:
-    return bot.clock.time() - v.stone_at >= STONE_AGAIN and bot.has_hearthstone()
+    return (travel.stones_allowed(bot.p) and bot.clock.time() - v.stone_at >= STONE_AGAIN
+            and bot.has_hearthstone())
 
 
 def _can_ride(bot: Bot, rows: list[dict[str, Any]]) -> bool:
@@ -1104,6 +1113,8 @@ def beast_gone(bot: Bot) -> None:
         if v.state == IN:
             v.due, v.due_at = "beast", now     # (a farm's walk off it: the visit ends as for a lost beast)
     v.riding, v.bare = None, True
+    if not travel.stones_allowed(bot.p) and bot.has_hearthstone():
+        hazards.say_stone_kept(bot, PLACE.name)
     if _stone_due(bot, v):
         was, st.leaving = st.leaving, dangerzones.POISON    # (as on the way out: past a kept window)
         try:
@@ -1169,6 +1180,8 @@ def out_for_the_end(bot: Bot, how: str) -> bool:
     if st is None or not exposed(bot):
         return False
     bot.log(_("leaving {map} before getting off the fusion beast", map=atlas.name(PLACE.map)), speak=True)
+    # stone: end-box - the end "Home, with the hearthstone", or the box "To end on a map without monsters,
+    # go home with the hearthstone first": the player's own choice of an end, not the stones box
     if (how == "hearthstone" or (how == "safe" and bot.p.get("end_with_hearthstone", True))) \
             and bot.has_hearthstone() and bot.go_home(tries=1):
         return True

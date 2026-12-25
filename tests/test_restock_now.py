@@ -33,7 +33,7 @@ class SupplyBot(TownBot):
 @pytest.fixture
 def supplies(monkeypatch: pytest.MonkeyPatch) -> tuple[SupplyBot, list[int]]:
     tb = SupplyBot(bag=[{"name": ITEM, "count": 60}, {"name": "Arnebia", "count": 10000}],
-                  profile={"restock": [dict(RULE)]})
+                  profile={"restock": [dict(RULE)], "gem_keep_arnebia": 0})   # these are about the top-up itself
     requested: list[int] = []
     shop = (1, "Apothecary", 0.0, 0.0)
     monkeypatch.setattr(town, "shops_for", stand_in(town.shops_for, lambda item: [shop]))

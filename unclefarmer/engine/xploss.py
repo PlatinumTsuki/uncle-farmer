@@ -57,7 +57,10 @@ from . import beasts, combat, keyslots, pets, teleskill, town
 from .bot import Bot, Respawned, Stopped
 
 MODES = ("until", "lose", "worth")
-MODE_NAMES = (N_("until the next level needs at least"), N_("lose this much experience"),
+# (what the window shows: "lose" starts again at every pass - a Start, a list step, a script line, a
+# scheduled day - while "until" is a goal in total, so a pass that finds it reached does nothing)
+MODE_NAMES = (N_("until the next level needs at least this much (a goal in total)"),
+              N_("lose this much experience on each pass (each time the tool runs)"),
               N_("as much as is worth it (the bot decides the goal and the deaths)"))
 # "worth": the bot sets the goal itself, from what a death takes and what the level holds (fit_rate,
 # top_of, or what an earlier run learned): it stops where a death would take less than WORTH_SHARE

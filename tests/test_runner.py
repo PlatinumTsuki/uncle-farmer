@@ -113,6 +113,9 @@ class FakeBot:
     def bag_rows(self) -> list[dict[str, Any]]:
         return []
 
+    def bag_items(self) -> list[dict[str, Any]]:
+        return []
+
     def me(self) -> dict[str, Any]:
         return {"sheet": {"level": 1}}
 

@@ -8,7 +8,7 @@ import subprocess
 import wx
 
 from ... import applog, filelock, gameinstall, i18n, paths, settings
-from ...engine import dungeon, plan as plans, script, town, uses
+from ...engine import dungeon, plan as plans, script, town, tripplan, uses
 from ...i18n import _
 from .. import agentfix
 from ..common import ask, ask_ok, ask_warning, error, info, save_file, show_text, modal
@@ -20,9 +20,11 @@ from .base import FrameParts, character_of
 
 
 def import_confirmation(character: str, source: str, exists: bool, left_out: bool = False) -> str:
-    """The last clear warning before an import creates or replaces a profile file. *left_out*: the
-    file doesn't hold every choice, so the others take their default values."""
+    """The last clear warning before an import creates or replaces a profile file. Both names are
+    shown as the windows show a profile (the file's own key, with its server and id, is not a text).
+    *left_out*: the file doesn't hold every choice, so the others take their default values."""
     character = settings.profile_display(character)
+    source = settings.profile_display(source)       # (a character's key holds a separator a screen reader would read out)
     note = "\n\n" + _("This file doesn't contain every choice: all the others go back to their default values.") \
         if left_out else ""
     if exists:
@@ -58,6 +60,17 @@ def import_destinations(source: str, profiles: list[str]) -> tuple[list[str], st
         names.append(character)
     names.sort(key=str.casefold)
     return names, character
+
+
+def export_done(character: str, path: str) -> str:
+    """What the window says after an export: where the file is, what travels in it and what stays
+    with the character (settings.export_profile drops CHARACTER_SPECIFIC_PROFILE_KEYS)."""
+    character = settings.profile_display(character)
+    return _("Settings for {character} were exported to:\n{path}\n\nThe file has every choice of "
+             "{character}: combat, key, potion, bag, pet, travel and restock choices, the team, the talents "
+             "and the medals, the Before farming and After farming lists, and the Autopilot's choices. It "
+             "doesn't contain {character}'s own scan, learned hearthstone location, gathering places, "
+             "saved account or the Autopilot's daily schedule.", character=character, path=path)
 
 
 class EditingMixin(FrameParts):
@@ -119,7 +132,7 @@ class EditingMixin(FrameParts):
                 self.fill_runs(("plan", d.plan["name"]))
 
     def new_script(self) -> None:
-        with ScriptDialog(self) as d:
+        with ScriptDialog(self, follower=self) as d:
             d.ShowModal()
             name = d.original
         self.fill_runs(("script", name) if name else None)
@@ -130,11 +143,11 @@ class EditingMixin(FrameParts):
             self.new_plan()
             return
         if item[0] == "plan":
-            with PlanDialog(self, plans.load(item[1]), self.snapshot, self.selected_pid) as d:
+            with PlanDialog(self, plans.load(item[1]), self.snapshot, self.selected_pid, follower=self) as d:
                 if d.ShowModal() == wx.ID_OK:
                     self.fill_runs(("plan", d.plan["name"]))
         else:
-            with ScriptDialog(self, item[1]) as d:
+            with ScriptDialog(self, item[1], follower=self) as d:
                 d.ShowModal()
                 name = d.original
             self.fill_runs(("script", name))
@@ -144,8 +157,8 @@ class EditingMixin(FrameParts):
         if not item:
             return
         question = _("Delete {name}? This can't be undone.", name=item[1])
-        found = uses.of(item[0], item[1])
-        if not (ask_warning(self, uses.question(question, found)) if found else ask(self, question)):
+        found = self.lost_found(item[0], item[1])
+        if not (ask_warning(self, uses.question(question, found)) if found.worth_asking else ask(self, question)):
             return
         try:
             if item[0] == "plan":
@@ -156,6 +169,7 @@ class EditingMixin(FrameParts):
             error(self, _("Couldn't delete it: {err}", err=e))
             return
         self.fill_runs()
+        self.lost_after_delete(item[0], item[1], found)       # what named it is disabled, not deleted
 
     def export_plan(self) -> None:
         """Plans, Export: make a portable copy of the selected saved plan."""
@@ -234,7 +248,13 @@ class EditingMixin(FrameParts):
         if not name:                        # asked before the destination, not after it (run_errand)
             self.say(_("Log in to the character in the game first."))
             return
-        with WalkDialog(self, self.snapshot, settings.load_profile(name)) as d:
+        # the window is bound to this game and this character: "Show the route" reads that game (not
+        # whichever one is selected at the press) and says whose route it shows. The window calls these
+        # readers on a worker thread: with a pid given, snapshot() only reads the game, never a window.
+        with WalkDialog(self, lambda: self.snapshot(pid), settings.load_profile(name), character=name,
+                        skills=lambda: tripplan.game_skills(pid) if pid is not None else None,
+                        state=lambda: tripplan.game_state(pid) if pid is not None else None,
+                        talents=lambda: tripplan.game_talents(pid) if pid is not None else None) as d:
             if d.ShowModal() != wx.ID_OK:
                 return
             text, title = d.script, d.title
@@ -255,7 +275,7 @@ class EditingMixin(FrameParts):
             pid = self.selected_pid()
             if pid is None or pid in self.runs:
                 return
-            with KeyboardDialog(self, name, pid) as d:
+            with KeyboardDialog(self, name, pid, self.lost_after_delete, self.restore_lost) as d:
                 if d.ShowModal() != wx.ID_OK or not d.apply_name:
                     return
                 profile_name = d.apply_name
@@ -425,9 +445,7 @@ class EditingMixin(FrameParts):
         except (OSError, ValueError) as e:
             error(self, _("Couldn't export the settings: {err}", err=e))
             return
-        info(self, _("Settings for {character} were exported to:\n{path}\n\nThe file has combat, keys, potions, "
-                     "bag, pet, travel and restock choices. It doesn't contain scans or the learned hearthstone "
-                     "location.", character=settings.profile_display(character), path=path))
+        info(self, export_done(character, path))
 
     def import_character_settings(self) -> None:
         """Character, Import settings: validate first, confirm, then atomically replace choices."""

@@ -19,8 +19,8 @@ from typing import Any
 
 import wx
 
-from .. import schedule, settings
-from ..engine import autopilot, keyboard, plan as plans, triggers
+from .. import lostmark, schedule, settings
+from ..engine import autopilot, keyboard, lost, plan as plans, triggers
 from ..i18n import N_, _
 from .common import CONTROL_GAP, Dialog, Form, MARGIN, error, page, save_file, show_control, tabs, with_code
 from .mainparts.base import Item, saved_item
@@ -37,13 +37,35 @@ def plan_choices(items: list[Item]) -> list[Item]:
     return [it for it in items if it[0] == "plan"]
 
 
+def plan_index(saved: str, plans_: list[Item]) -> int | None:
+    """Where the plan a profile names ("plan:Night") is among the plans: exactly, else under the same name in
+    another case (Windows doesn't tell a file called Night from one called night); None when it isn't there."""
+    want = saved_item(saved)
+    if want in plans_:
+        return plans_.index(want)
+    return next((i for i, (kind, name) in enumerate(plans_)
+                 if kind == want[0] and name.casefold() == want[1].casefold()), None)
+
+
 def default_plan(p: dict[str, Any], plans_: list[Item], last: str | None) -> int:
     """Which plan the window offers first: the one the autopilot used before, else the one the
     character ran last, else the first."""
     for saved in (str(p.get("autopilot_plan") or ""), last or ""):
-        if saved and saved_item(saved) in plans_:
-            return plans_.index(saved_item(saved))
+        found = plan_index(saved, plans_) if saved else None
+        if found is not None:
+            return found
     return 0
+
+
+def missing_plan(p: dict[str, Any], plans_: list[Item]) -> str:
+    """The plan ("plan:Night") a day that farms with its plan names while none of that name is there, in any
+    case: the window never puts another in its place unasked. "" for a day that names none, or farms
+    some other way. (A day marked as having lost its plan is the mark's: lost.day_lost.)"""
+    c = autopilot.choices(p)
+    kind, name = lostmark.split(c["plan"])
+    if c["farm"] != "plan" or kind != lostmark.PLAN or not name.strip():
+        return ""
+    return "" if plan_index(c["plan"], plans_) is not None else c["plan"]
 
 
 def plan_text(item: Item | None) -> str | None:
@@ -96,11 +118,28 @@ class AutopilotDialog(Dialog):
         c = autopilot.choices(self.p)
         self.plans = plan_choices(items)
         self.item: Item | None = None
+        # The plan this day farms with was deleted (engine/lost.py), or is simply not there (a day an older
+        # version left, or a plan deleted by hand): the window never puts another one in its place unasked -
+        # it starts on "choose", and Save needs a plan (or the best map) to repair the day.
+        self.lost = lost.day_lost(self.p, items)
+        self.missing = "" if self.lost else missing_plan(self.p, self.plans)
+        self.unset = bool(self.lost or self.missing)
         root = wx.BoxSizer(wx.VERTICAL)
         f = Form(self)
+        if self.lost:
+            f.readonly(_("Why it is off:"), _("{what} was deleted, so this day's daily start is off and the chain "
+                                              "leaves it out. Choose a plan and save to repair it.",
+                                              what=lost.thing(self.lost)), lines=2)
+        elif self.missing:
+            f.readonly(_("Why choose a plan:"), _("{what} doesn't exist. Choose a plan and save to repair this day.",
+                                                  what=lost.thing(self.missing)), lines=2)
+        names = [name for _kind, name in self.plans] or [_("(no plan yet)")]
+        if self.lost:
+            names.insert(0, _("(choose a plan: {lost} was deleted)", lost=lost.thing(self.lost)))
+        elif self.missing:
+            names.insert(0, _("(choose a plan: {lost} doesn't exist)", lost=lost.thing(self.missing)))
         self.farm = f.choice(_("&Farm with:"), [_(n) for n in FARM_NAMES], autopilot.FARMS.index(c["farm"]))
-        self.plan = f.choice(_("&Plan:"), [name for _kind, name in self.plans] or [_("(no plan yet)")],
-                             default_plan(self.p, self.plans, last))
+        self.plan = f.choice(_("&Plan:"), names, 0 if self.unset else default_plan(self.p, self.plans, last))
         self.how = f.choice(_("Ru&n the day as:"), [_(n) for n in HOW_NAMES], autopilot.HOWS.index(c["how"]))
         self.start = f.choice(_("&Start:"), [_(n) for n in START_NAMES], autopilot.STARTS.index(c["start"]))
         self.time = f.text(_("&Time (HH:MM, this computer's clock):"), c["time"])
@@ -128,7 +167,7 @@ class AutopilotDialog(Dialog):
         write.Bind(wx.EVT_BUTTON, lambda e: self.write_script())
         row.Add(write, 0, wx.RIGHT, CONTROL_GAP)
         row.AddStretchSpacer()
-        for label, code in ((_("Save"), wx.ID_OK), (_("Sta&rt the day"), wx.ID_YES)):
+        for label, code in ((_("Sa&ve"), wx.ID_OK), (_("Sta&rt the day"), wx.ID_YES)):
             btn = wx.Button(self, label=label)
             btn.Bind(wx.EVT_BUTTON, with_code(self.done, code))
             row.Add(btn, 0, wx.RIGHT, CONTROL_GAP)
@@ -145,7 +184,7 @@ class AutopilotDialog(Dialog):
         self.time.Enable(autopilot.STARTS[self.start.GetSelection()] == "daily")
 
     def chosen(self) -> Item | None:
-        i = self.plan.GetSelection()
+        i = self.plan.GetSelection() - (1 if self.unset else 0)      # (the first entry is "choose")
         return self.plans[i] if self.plans and 0 <= i < len(self.plans) else None
 
     def gather(self) -> dict[str, Any] | None:
@@ -155,7 +194,9 @@ class AutopilotDialog(Dialog):
         item = self.chosen()
         if farm == "plan" and item is None:
             show_control(self.plan)
-            error(self, _("Make a plan first (the Plans tab), or farm on the best map for the level."))
+            error(self, _("Choose a plan: the one this day farmed with was deleted.") if self.lost
+                  else _("Choose a plan: the one this day farmed with doesn't exist.") if self.missing
+                  else _("Make a plan first (the Plans tab), or farm on the best map for the level."))
             return None
         time = self.time.GetValue().strip()
         if start == "daily":
@@ -167,9 +208,10 @@ class AutopilotDialog(Dialog):
                 return None
             time = "%02d:%02d" % (h, m)
         p = settings.working_copy(self.p)       # saved as what it changes, not as all it was read with
-        p["trigger_sequences"] = {stage: editor.value() for stage, editor in self.editors.items()}
+        p["trigger_sequences"] = triggers.lists(self.p, {stage: editor.value() for stage, editor in self.editors.items()})
         p.update(autopilot_farm=farm, autopilot_how=autopilot.HOWS[self.how.GetSelection()], autopilot_start=start,
                  autopilot_time=time or "06:00", autopilot_plan="%s:%s" % item if item else "")
+        p.pop(lostmark.DAY_KEY, None)            # saved with a plan (or the best map) chosen: the day is repaired
         return p
 
     def write_script(self) -> None:

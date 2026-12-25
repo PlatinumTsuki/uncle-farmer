@@ -9,14 +9,16 @@ from __future__ import annotations
 import fnmatch
 import re
 import uuid
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, field, replace
 from functools import lru_cache
 from typing import Any, cast
 
+from . import keepkeys
 from .i18n import N_, _
 
 MODES = ("exact", "contains", "wildcard")
 MODE_NAMES = (N_("Exact message"), N_("Contains text"), N_("Wildcard"))
+ROW_KEYS = ("id", "mode", "text", "enabled", "case_sensitive")
 
 
 @dataclass(frozen=True)
@@ -26,6 +28,9 @@ class Filter:
     text: str
     enabled: bool = True
     case_sensitive: bool = True
+    # the keys the saved row had that this version doesn't know (a newer version's): written back with the rule,
+    # and not part of what makes two rules the same
+    extra: tuple[tuple[str, Any], ...] = field(default=(), compare=False, repr=False)
 
     def matches(self, text: str) -> bool:
         if not self.enabled:
@@ -82,6 +87,9 @@ def load(s: dict[str, Any]) -> list[Filter]:
             continue
         if rule.id in ids:
             rule = replace(rule, id=uuid.uuid4().hex)
+        extra = keepkeys.unknown(row, ROW_KEYS)
+        if extra:
+            rule = replace(rule, extra=tuple(extra.items()))
         keys.add(rule.key())
         ids.add(rule.id)
         out.append(rule)
@@ -89,14 +97,28 @@ def load(s: dict[str, Any]) -> list[Filter]:
 
 
 def dump(rules: list[Filter]) -> list[dict[str, Any]]:
-    return [asdict(rule) for rule in rules]
+    """The rules as the file holds them: their own keys, then the ones a newer version added to the rule."""
+    return [{**{k: v for k, v in asdict(rule).items() if k != "extra"}, **dict(rule.extra)} for rule in rules]
+
+
+def dump_over(rules: list[Filter], on_file: object) -> list[Any]:
+    """dump(rules) with the rows of the list the file holds now (on_file) that this version can't read put back
+    where they were - a rule of a kind a newer version has, say - so that saving the list never loses one."""
+    rows = dump(rules)
+
+    def ident(row: Any) -> str | None:
+        got: object = cast(dict[str, Any], row).get("id") if isinstance(row, dict) else None
+        return got if isinstance(got, str) else None
+    return keepkeys.weave(rows, on_file, lambda row: bool(load({"chat_filters": [row]})), keepkeys.homes(rows, ident))
 
 
 def add(rules: list[Filter], rule: Filter) -> list[Filter]:
-    """Add/edit a rule, rejecting duplicates instead of silently replacing another rule."""
+    """Add/edit a rule, rejecting duplicates instead of silently replacing another rule. An edited rule keeps the
+    keys the saved one had that this version doesn't know."""
     if any(r.id != rule.id and r.key() == rule.key() for r in rules):
         raise ValueError(_("That filter already exists."))
-    return [rule if r.id == rule.id else r for r in rules] if any(r.id == rule.id for r in rules) else [*rules, rule]
+    return [(replace(rule, extra=r.extra) if not rule.extra else rule) if r.id == rule.id else r for r in rules] \
+        if any(r.id == rule.id for r in rules) else [*rules, rule]
 
 
 def matching(rules: list[Filter], text: str) -> list[Filter]:

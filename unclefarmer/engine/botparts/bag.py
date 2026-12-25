@@ -15,6 +15,7 @@ from .base import (CONFIRM, Stopped, agent_strike, potion_kind)
 from .parts import as_bot, Parts
 
 DIRECT_DISCARD_AGENT = 57
+NUMBERED_AGENT = 9    # from this agent on `mem bagfull` gives each row the game's item number (type)
 BAG_SETTLE = 3.0      # seconds the load may take to drop on the sheet after an on-map throw
 
 
@@ -28,7 +29,7 @@ def names_item(want: str, name: str) -> bool:
 class BagMixin(Parts):
     agent_act: bool = False
     said_bag_full: bool = False
-    bag_start: dict[str, int] | None = None
+    bag_start: dict[int | str, int] | None = None    # the bag when the run began, by item number (town.bag_by_key)
     bag_unread: bool = False        # the last bag_rows was an error reply, not the bag
     load_seen: list[tuple[float, int, int]]
 
@@ -291,6 +292,17 @@ class BagMixin(Parts):
         self.bag_unread = not jsonio.is_array(b)
         return b if jsonio.is_array(b) else []
 
+    def bag_items(self) -> list[dict[str, Any]]:
+        """The bag's rows with each item's number (`type`: `mem bagfull`, agent 9 and later), which is
+        what tells one item from another across a run - not its name. An agent older than that gives no
+        number: the rows then are bag_rows' (name and count), and town.item_key goes by the name. An
+        error reply reads as none and bag_unread says it was one, as for bag_rows."""
+        if int(getattr(self, "agent_version", 0) or 0) < NUMBERED_AGENT:
+            return self.bag_rows()
+        got = self.a.json("mem bagfull")
+        self.bag_unread = not jsonio.is_array(got)
+        return got if jsonio.is_array(got) else []
+
     def bag_check(self) -> bool:
         """Between fights: read the sheet now and then; end the run when the drop time is used up;
         when the bag passes bag_full_at percent of its load, first throw away what the bag manager
@@ -383,8 +395,9 @@ class BagMixin(Parts):
             if r.get("name") and r.get("count"):
                 bag[r["name"]] = bag.get(r["name"], 0) + int(r["count"])
         from .. import town
-        gained = town.run_gains(as_bot(self), bag)
-        todo = [(name, n) for name, action, n in bagrules.plan(self.p, bag, hot, gained) if action == "throw"]
+        bot = as_bot(self)
+        todo = [(name, n) for name, action, n in bagrules.plan(self.p, bag, hot, lambda: town.run_gains(bot))
+                if action == "throw"]
         moved = self.throw_items(todo)
         if moved is not None:
             from ... import stats

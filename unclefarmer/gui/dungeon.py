@@ -77,7 +77,7 @@ class DungeonDialog(Dialog):
             if item and item not in names:
                 names.append(item)
             label = _(dungeon.SUPPLY_NAMES[kind])
-            first = _("Pet Rice Roll, or the pet food in Character, Settings") if kind == "pet_food" else auto
+            first = _("The character's usual pet food") if kind == "pet_food" else auto
             choice = f.choice(_("{what}:", what=label), [first] + names, names.index(item) + 1 if item else 0)
             count = f.number(_("{what}, at least:", what=label), int(row.get("min") or 0), 0, 9999)
             self.rows[kind] = (choice, count, names)
@@ -90,6 +90,10 @@ class DungeonDialog(Dialog):
         box.Add(wx.StaticText(panel, label=_(
             "The pet's rows count only with a pet ticked in Character, Settings, and the blue potions "
             "only for a character that uses MP. Between two caves the bot tops up again.")), 0, wx.TOP, 10)
+        box.Add(wx.StaticText(panel, label=_(
+            "Potions are bought only with the arnebia above the reserve of Character, Bag and supplies, "
+            "Supplies page. When that is why some are short, the bot says so, and the choice above decides "
+            "whether it goes anyway.")), 0, wx.TOP, 10)
 
         panel, box = page(nb, _("Where to end"))
         f = group(panel, box, _("When the last cave is done"))

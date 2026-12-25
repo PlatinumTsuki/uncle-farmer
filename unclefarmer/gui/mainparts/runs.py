@@ -145,6 +145,7 @@ class RunsMixin(FrameParts):
             self.plan_list.SetSelection(self.items.index(select) if select in self.items else
                                         max(0, min(self.plan_list.GetSelection(), len(self.items) - 1)))
         self.show_summary()
+        self.restore_lost()          # a plan or script made again enables what its deletion had disabled
 
     def selected_item(self) -> Item | None:
         """The plan chosen to run on the Bot tab."""
@@ -179,18 +180,6 @@ class RunsMixin(FrameParts):
         except (OSError, ValueError) as e:
             text = _("Couldn't open it: {err}", err=e)
         self.summary.ChangeValue(text)
-
-    def on_plan_key(self, evt: wx.KeyEvent) -> None:
-        if wx.Window.FindFocus() is not self.plan_list:
-            evt.Skip()
-            return
-        k = evt.GetKeyCode()
-        if k in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
-            self.edit_selected()
-        elif k == wx.WXK_DELETE:
-            self.delete_selected()
-        else:
-            evt.Skip()
 
     def item_text(self, item: Item) -> str:
         kind, name = item

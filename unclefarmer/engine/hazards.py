@@ -3,8 +3,9 @@
 The map model (atlaslib.MapModel) closes those zones, so the bot plans no step in them; but the
 game can still put the character inside one: a run started there, a teleport, a monster's pull, a
 step by hand while paused, a respawn on the spot. Then it leaves at once, walking on the model with
-that zone open, and says so; with the hearthstone when walking doesn't get it out. A player's Stop
-moves nothing: the character is theirs again, and is only told where it stands. Nothing walks into a
+that zone open, and says so; with the hearthstone when walking doesn't get it out, only with the stones
+box ticked (travel.stones_allowed). A player's Stop moves nothing: the character is theirs again, and is
+only told where it stands. Nothing walks into a
 zone either: no follow attack through one, no monster in one chased from too far, no teleport and no
 walk to a player standing in one.
 
@@ -32,8 +33,8 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from .. import atlas, atlaslib, dangerzones, jsonio, stats
-from ..i18n import _
+from .. import atlas, atlaslib, dangerzones, jsonio, stats, travel
+from ..i18n import _, label_name
 from ..link import AgentError
 from . import beasts
 from .botparts.base import NoWay, Respawned, Stopped, snap_map
@@ -142,6 +143,8 @@ class ZoneState:
         self.gave_up_until = -math.inf            # couldn't get out: not tried again for a while
         self.handed_over = False                  # the run ended for it: the player's, never walked again
         self.handed_zone = ""                     # ... and the zone it was left in
+        self.stone_kept = False                   # the stones box kept the hearthstone back on the last way out
+        self.handed_kept = False                  # ... and that is how it was left there
         self.hp: float | None = None              # the last reading, for the surprise hits
         self.top: float | None = None             # ... and its max (a beast coming off lowers it: no hit)
         self.drops: list[tuple[float, float]] = []   # (when, share of max HP) of the last falls
@@ -250,7 +253,7 @@ def aside(bot: Bot) -> Generator[None]:
         yield
     finally:
         if inner.handed_over:
-            st.handed_over, st.handed_zone = True, inner.handed_zone
+            st.handed_over, st.handed_zone, st.handed_kept = True, inner.handed_zone, inner.handed_kept
         st.hp, st.top, st.drops = None, None, []      # (HP read before the dungeon is no HP now)
         bot.zone = st
 
@@ -293,10 +296,27 @@ def clearing(bot: Bot) -> bool:
 
 def stone_past_windows(bot: Bot) -> bool:
     """A hearthstone that takes us out past an open window: used by its id (agent 40 on), which a
-    window doesn't stop."""
+    window doesn't stop. Never with the stones box unticked (travel.stones_allowed): the bot uses no
+    stone of its own then."""
+    if not travel.stones_allowed(bot.p):
+        return False
     item = (bot.p.get("hearthstone_item") or "Hearthstone").lower()
     return bool(getattr(bot, "agent_act", False)) and any(
         (r.get("name") or "").lower() == item and r.get("count", 0) > 0 for r in bot.bag_rows())
+
+
+def say_stone_kept(bot: Bot, zone: str) -> None:
+    """The hearthstone was the way out of zone, but the stones box is unticked (travel.STONES_BOX): the
+    log says so every time, aloud once a run for each zone."""
+    st = _state(bot)
+    key = ("stone kept", zone)
+    speak = True
+    if st is not None:
+        st.stone_kept = True
+        speak = key not in st.said
+        st.said.add(key)
+    bot.log(_("the hearthstone was not used to leave {zone} because \"{box}\" is unticked", zone=zone,
+              box=label_name(_(travel.STONES_BOX))), speak=speak)
 
 
 def standing_in(bot: Bot) -> bool:
@@ -625,14 +645,18 @@ def _get_out(bot: Bot, st: ZoneState, m: atlaslib.MapModel, mid: int, me: dict[s
     _say_leaving(bot, st, name, in_it, farming)
     if farming:
         st.state = LEAVING
-    st.leaving, st.through = kind, in_it
+    st.leaving, st.through, st.stone_kept = kind, in_it, False
     target = getattr(bot, "walk_target", None)     # (a walk under way keeps its goal: beasts.keep_riding)
     out = False
     try:
         out = _walk_out(bot, m, mid, kind, clear, through=in_it)
         if not out and in_it and bot.has_hearthstone():
-            bot.log(_("couldn't get out of {zone}: using the hearthstone", zone=name), speak=True)
-            out = bot.go_home(tries=1)
+            if travel.stones_allowed(bot.p):
+                bot.log(_("couldn't get out of {zone}: using the hearthstone", zone=name), speak=True)
+                # stone: box - the stones box (travel.stones_allowed), asked just above
+                out = bot.go_home(tries=1)
+            else:
+                say_stone_kept(bot, name)
     except Stopped:
         stopped(bot)           # (the player's Stop: nothing more moves)
         raise
@@ -710,9 +734,15 @@ def _walk_out(bot: Bot, closed: atlaslib.MapModel, mid: int, kind: str, clear: i
     return False
 
 
-def _take_over(name: str) -> Stopped:
-    """The stop of a character left to the player in a zone."""
-    stop = Stopped(_("couldn't get out of {zone} - please take over", zone=name), final=True)
+def _take_over(name: str, kept: bool = False) -> Stopped:
+    """The stop of a character left to the player in a zone (kept: the stones box kept the hearthstone,
+    said in its reason)."""
+    if kept:
+        why = _("couldn't get out of {zone} - please take over (the hearthstone was not used because "
+                "\"{box}\" is unticked)", zone=name, box=label_name(_(travel.STONES_BOX)))
+    else:
+        why = _("couldn't get out of {zone} - please take over", zone=name)
+    stop = Stopped(why, final=True)
     stop.stay = True              # nothing more moves: no end place, no After list, nothing closed
     stop.stuck_in_zone = True     # (a way there that fails is not tried elsewhere)
     stop.chain_end = "stuck"      # (a character chain stops and says why)
@@ -722,10 +752,13 @@ def _take_over(name: str) -> Stopped:
 def hand_over(bot: Bot, name: str) -> Stopped:
     """The character is the player's from now on, left in the zone name: said at once, and the run
     never walks it again (require_out, handed_over). The stop that ends the run."""
-    stop = _take_over(name)
     st = _state(bot)
-    if st is not None and not st.handed_over:
-        st.handed_over, st.handed_zone = True, name
+    if st is not None and st.handed_over:
+        return _take_over(name, st.handed_kept)
+    kept = st is not None and st.stone_kept
+    stop = _take_over(name, kept)
+    if st is not None:
+        st.handed_over, st.handed_zone, st.handed_kept = True, name, kept
         bot.log(str(stop), speak=True)
     return stop
 
@@ -735,7 +768,7 @@ def require_out(bot: Bot) -> None:
     theirs this raises wherever it stands: nothing that asks here walks it again."""
     st = _state(bot)
     if st is not None and st.handed_over:
-        raise _take_over(st.handed_zone)
+        raise _take_over(st.handed_zone, st.handed_kept)
     if leave(bot, say_failure=False, must=True):
         if st is not None and st.state == WANT:
             _cycle().interrupted(bot)      # (on its way elsewhere: the wait to go in starts over)

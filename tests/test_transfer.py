@@ -614,6 +614,40 @@ def test_the_main_character_s_own_reserve_doesn_t_hold_the_crystals_back(world: 
     assert seen and seen[0] == 500 and state().pieces == 2
 
 
+def test_a_half_s_reserve_is_put_back_when_the_half_ends(world: World) -> None:
+    """The payer's give and the main character's take set the reserve for their own half only: what a script's
+    restock reads after them is the character's own number (the supply restock reads it too)."""
+    w = world
+    p = payer(w)
+    p.p["gem_keep_arnebia"] = 31000
+    transfer.give(as_bot(p))
+    assert p.p["gem_keep_arnebia"] == 31000
+    m = main(w)
+    m.p["gem_keep_arnebia"] = 50000
+    transfer.take(as_bot(m))
+    assert m.p["gem_keep_arnebia"] == 50000
+
+
+def test_a_half_that_stops_puts_the_reserve_back_too(world: World) -> None:
+    w = world
+    w.class_ok = False
+    p = payer(w)
+    p.p["gem_keep_arnebia"] = 31000
+    with pytest.raises(Stopped):
+        transfer.give(as_bot(p))
+    assert p.p["gem_keep_arnebia"] == 31000
+
+
+def test_a_half_s_reserve_leaves_no_trace_in_a_saved_profile(world: World) -> None:
+    from unclefarmer import settings
+    w = world
+    p = payer(w)
+    p.p = settings.Saved(dict(settings.PROFILE_DEFAULTS, gem_keep_arnebia=31000, scan={"class": "Witcher", "level": 85}))
+    transfer.give(as_bot(p))
+    assert p.p["gem_keep_arnebia"] == 31000
+    assert p.p.base["gem_keep_arnebia"] == 31000
+
+
 def test_a_payer_whose_class_isn_t_known_buys_nothing(world: World) -> None:
     w = world
     b = Character(w, PAYER, scan={"level": 85})

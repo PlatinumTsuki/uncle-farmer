@@ -4,6 +4,7 @@ control only, so a repeated letter leaves the other out of reach or makes the fo
 
 from __future__ import annotations
 
+import ast
 import datetime as dt
 import os
 import tempfile
@@ -12,43 +13,89 @@ from collections.abc import Callable, Iterator
 from typing import Any
 
 import wx
+from alt_rules import ampersand_problem, free_letters, letter_of
+from alt_sources import msgid_of, popup_calls
 
 ASSERTION: type[Exception] = getattr(wx, "wxAssertionError", RuntimeError)     # wx's "no handle left" error
-LABELLED = (wx.CheckBox, wx.Button, wx.RadioButton, wx.StaticText, wx.StaticBox, wx.ToggleButton)
+# what carries a label Alt reads (a RadioBox: its title and each of its choices)
+LABELLED = (wx.CheckBox, wx.Button, wx.RadioButton, wx.StaticText, wx.StaticBox, wx.ToggleButton, wx.RadioBox)
+# what lists entries that are text, not labels: an & in one shows as it is and gives no letter
+ENTRIES = (wx.Choice, wx.ComboBox, wx.ListBox, wx.CheckListBox)
 
 
-def letter_of(label: str) -> str | None:
-    """The letter Alt reaches in a label: the one after the first single &."""
-    text = label.replace("&&", "")
-    at = text.find("&")
-    return text[at + 1].lower() if 0 <= at < len(text) - 1 else None
+# the buttons wx and our windows label as the standard ones (OK renamed Save, Cancel, Close...): no Alt letter is asked of them
+STANDARD_IDS = (wx.ID_OK, wx.ID_CANCEL, wx.ID_CLOSE, wx.ID_APPLY, wx.ID_YES, wx.ID_NO, wx.ID_HELP)
+# what a player ticks or presses: the controls whose label the Alt-letter report looks at
+BOXES = (wx.CheckBox, wx.Button, wx.RadioButton, wx.ToggleButton)
 
 
-def _walk(window: Any, found: list[str]) -> Iterator[Any]:
-    """The notebooks under window, after noting the labels of everything else that is shown."""
+class Box(str):
+    """The label of a check box or a button, as a string in every way: it tells the Alt-letter report (alt_survey.py,
+    lettering_report) which labels are a box's or a button's, among the menu entries and the texts of fields."""
+
+
+def labels_of(control: Any) -> list[str]:
+    """The labels a control gives: its own, and for a RadioBox each of its choices too (they have Alt letters).
+    The label of a check box or of a button that is not a standard one comes as a Box."""
+    if isinstance(control, wx.RadioBox):
+        return [control.GetLabel(), *(control.GetString(i) for i in range(control.GetCount()))]
+    if isinstance(control, BOXES) and control.GetId() not in STANDARD_IDS:
+        return [Box(control.GetLabel())]
+    return [control.GetLabel()]
+
+
+def entries_with_ampersand(window: Any) -> list[str]:
+    """The entries of the window's lists and choices (below it, hidden ones too) that look like a label with a
+    letter: the & of a list entry is shown as it is, so the player would see '&Hello' and no Alt letter."""
+    found: list[str] = []
+    for child in window.GetChildren():
+        if isinstance(child, ENTRIES):
+            found.extend(text for text in (child.GetString(i) for i in range(child.GetCount()))
+                         if letter_of(text) is not None)
+        found.extend(entries_with_ampersand(child))
+    return found
+
+
+def _walk(window: Any, found: list[str], hidden: list[str] | None = None) -> Iterator[Any]:
+    """The notebooks under window, after noting the labels of everything else that is shown (and, in hidden when
+    it is given, those of everything that is hidden: a box the window shows only in some state)."""
     for child in window.GetChildren():
         if not child.IsShown():
+            if hidden is not None:
+                hidden.extend(_every_label(child))
             continue
         if isinstance(child, wx.Notebook):
             yield child
             continue
         if isinstance(child, LABELLED):
-            found.append(child.GetLabel())
-        yield from _walk(child, found)
+            found.extend(labels_of(child))
+        if not isinstance(child, wx.RadioBox):           # its own buttons are the choices labels_of() gave
+            yield from _walk(child, found, hidden)
 
 
-def views(window: Any, name: str = "") -> Iterator[tuple[str, list[str]]]:
-    """Every view of window: (where, the labels shown there). One per tab of each notebook, with
-    the labels outside the notebook (the buttons at the bottom) added to each."""
+def _every_label(window: Any) -> list[str]:
+    """The labels of a window and of everything under it, shown or not."""
+    found = labels_of(window) if isinstance(window, LABELLED) else []
+    if not isinstance(window, wx.RadioBox):
+        for child in window.GetChildren():
+            found.extend(_every_label(child))
+    return found
+
+
+def views(window: Any, name: str = "", hidden: list[str] | None = None) -> Iterator[tuple[str, list[str]]]:
+    """Every view of window: (where, the labels shown there). One per tab of each notebook, with the labels outside
+    the notebook (the buttons at the bottom) and the notebook's tab titles added to each: a title with an & is
+    an Alt letter of the page too. hidden, when given, collects the labels of what is hidden."""
     around: list[str] = []
-    notebooks = list(_walk(window, around))
+    notebooks = list(_walk(window, around, hidden))
     if not notebooks:
         yield name or type(window).__name__, around
         return
     for nb in notebooks:
+        titles = [nb.GetPageText(i) for i in range(nb.GetPageCount())]
         for i in range(nb.GetPageCount()):
-            for where, labels in views(nb.GetPage(i), "%s / %s" % (name or type(window).__name__, nb.GetPageText(i))):
-                yield where, around + labels
+            for where, labels in views(nb.GetPage(i), "%s / %s" % (name or type(window).__name__, titles[i]), hidden):
+                yield where, around + titles + labels
 
 
 def repeated(labels: list[str]) -> dict[str, list[str]]:
@@ -72,7 +119,7 @@ def windows(top: Any) -> dict[str, Callable[[], Any]]:
     from unclefarmer.engine import plan as plans
     from unclefarmer.gui import (
         autopilot, bagmanager, buycollection, carryon, chain, changelog, chat, chat_filters, chores, common,
-        contact, copyfrom, craftgear, crafting, dungeon, gathering, keyboard, market, messages, plan, potions,
+        contact, copyfrom, craftgear, crafting, disabled, dungeon, gathering, keyboard, market, messages, plan, potions,
         profile, results, schedules, scripts, setup, shortcutkeys, silencer, transfer, triggers, walk, xploss)
 
     def nothing(*_a: Any, **_k: Any) -> None:       # a game reader that sees nothing
@@ -107,6 +154,7 @@ def windows(top: Any) -> dict[str, Callable[[], Any]]:
         "filter manager": lambda: chat_filters.FilterManager(top, [], nothing, lambda _line: "", saved),
         "contact": lambda: contact.ContactDialog(top),
         "copy from": lambda: copyfrom.CopyFromDialog(top, ["A", "B"], [("combat", "Combat")]),
+        "disabled items": lambda: disabled.DisabledDialog(top, scheduler, lambda: at(12)),
         "key": lambda: common.KeyDialog(top, "Attack", "1"),
         "gathering": lambda: gathering.GatheringDialog(top, "Hero", nothing),
         "keyboard": lambda: keyboard.KeyboardDialog(top, "Hero", 42),
@@ -145,13 +193,25 @@ def windows(top: Any) -> dict[str, Callable[[], Any]]:
     }
 
 
+def list_menu_views(name: str, window: Any) -> list[tuple[str, list[str]]]:
+    """The menu of every list of the window that has the common keys (unclefarmer/gui/listgestures.py), as a
+    view each: the entries of a list's menu are read from the list itself, so a new list or a new entry
+    is looked at without being written down here."""
+    from unclefarmer.gui import listgestures
+    return [("list menu %s: %s" % (name, g.control.GetName() or type(g.control).__name__), g.labels())
+            for g in listgestures.lists_in(window)]
+
+
 def main_views(frame: Any) -> list[tuple[str, list[str]]]:
     """What the main window shows at once (each tab, with the menu bar's titles) and each menu."""
     bar = frame.GetMenuBar()
     titles = [bar.GetMenuLabel(i) for i in range(bar.GetMenuCount())]
     out = [(where + " and the menu bar", labels + titles) for where, labels in views(frame, "main window")]
+    out += list_menu_views("main window", frame)
     for i, title in enumerate(titles):
         out.append(("menu " + title.replace("&", ""), menu_labels(bar.GetMenu(i))))
+    # the game's menu itself: its submenus' titles and its own command (the Alt letters of the first level)
+    out.append(("context menu", menu_labels(frame.context_menu)))
     for item in frame.context_menu.GetMenuItems():
         sub = item.GetSubMenu()
         if sub is not None:
@@ -172,16 +232,32 @@ def built(make: Callable[[], Any]) -> Any:
             time.sleep(1 + attempt)
 
 
-def window_views(top: Any, only: list[str] | None = None) -> list[tuple[str, list[str]]]:
-    """Every view of every window (or of the ones named), as (where, labels)."""
+def named(name: str, where: str) -> str:
+    """A view's name for window name: 'name' for a window with one view, 'name: tab' for one of its tabs."""
+    return name + (": " + where.split(" / ", 1)[1] if " / " in where else "")
+
+
+def window_views(top: Any, only: list[str] | None = None, extra: dict[str, Callable[[], Any]] | None = None,
+                 inspect: Callable[[str, Any], list[tuple[str, list[str]]]] | None = None
+                 ) -> list[tuple[str, list[str]]]:
+    """Every view of every window (or of the ones named), as (where, labels). extra: more windows to build, by
+    name (a name windows() has is refused). inspect(name, window), when given, is called with each built window
+    before it is destroyed and gives more views (the window in another state)."""
+    makers = windows(top)
+    for name, make in (extra or {}).items():
+        if name in makers:
+            raise ValueError("two windows are called %r: windows() and the extra ones" % name)
+        makers[name] = make
     found: list[tuple[str, list[str]]] = []
-    for name, make in windows(top).items():
+    for name, make in makers.items():
         if only is not None and name not in only:
             continue
         window = built(make)
         try:
-            found.extend((name + (": " + where.split(" / ", 1)[1] if " / " in where else ""), labels)
-                         for where, labels in views(window))
+            found.extend((named(name, where), labels) for where, labels in views(window))
+            found.extend(list_menu_views(name, window))
+            if inspect is not None:
+                found.extend(inspect(name, window))
         finally:
             window.Destroy()
             wx.SafeYield()
@@ -189,9 +265,23 @@ def window_views(top: Any, only: list[str] | None = None) -> list[tuple[str, lis
 
 
 def clash_lines(found: list[tuple[str, list[str]]]) -> list[str]:
-    """One line for each letter two or more labels of a view share."""
-    return ["%s: Alt+%s is %s" % (where, letter.upper(), " and ".join(repr(u) for u in used))
-            for where, labels in found for letter, used in sorted(repeated(labels).items())]
+    """One line for each letter two or more labels of a view share, with the letters each of them could take
+    instead (those of its own words that no label of the view uses)."""
+    lines: list[str] = []
+    for where, labels in found:
+        used = {letter for letter in map(letter_of, labels) if letter is not None}
+        for letter, labels_using in sorted(repeated(labels).items()):
+            hints = "; ".join("%r could use %s" % (label, ", ".join(free_letters(label, used)) or "no free letter")
+                              for label in labels_using)
+            lines.append("%s: Alt+%s is %s (%s)" % (where, letter.upper(), " and ".join(repr(u) for u in labels_using),
+                                                    hints))
+    return lines
+
+
+def ampersand_lines(found: list[tuple[str, list[str]]]) -> list[str]:
+    """One line for each label of a view whose & gives no letter, or more than one (see alt_rules)."""
+    return sorted({"%s: %r %s" % (where, label, problem) for where, labels in found for label in labels
+                   for problem in [ampersand_problem(label)] if problem})
 
 
 def open_main_window(monkeypatch: Any, folder: Any) -> Any:
@@ -218,64 +308,26 @@ def close_main_window(frame: Any) -> None:
     wx.SafeYield()
 
 
-def every_view(code: str, folder: Any, monkeypatch: Any) -> list[tuple[str, list[str]]]:
-    """All the views of the main window and of every window, in the language code ('en' or a catalog)."""
-    from unclefarmer import i18n
-    app = wx.GetApp() or wx.App(False)
-    i18n.load(code)
-    try:
-        frame = open_main_window(monkeypatch, folder)
-        try:
-            found = main_views(frame)
-        finally:
-            close_main_window(frame)
-        top = wx.Frame(None)
-        try:
-            found += window_views(top)
-            found += popup_views()
-        finally:
-            top.Destroy()
-            app.ProcessPendingEvents()
-        return found
-    finally:
-        i18n.load("en")
-
-
 # the popup menus that popup_actions() is given a list that is not written in the call itself:
 # file -> the entries (msgids). A new one of those makes test_every_popup_menu_is_checked fail until it is added.
 BUILT_ELSEWHERE: dict[str, list[str]] = {
-    "plan.py": ["&Add", "&Edit", "Move &up", "Move do&wn", "&Remove"],
-    "schedules.py": ["&Add", "&Edit", "Turn on or o&ff", "&History", "&Delete"],
-    "triggers.py": ["&Edit", "Enable/&disable", "&Remove"],
-    "bagmanager.py": [],            # the titles of the move buttons, which are no popup letters
+    "listgestures.py": [],          # every list's menu: read from the lists themselves (list_menu_views)
 }
 
 
 def popup_menus() -> tuple[dict[str, list[str]], set[str]]:
     """The entries (msgids) of each popup menu written as a list in a popup_actions() call, by
     'file:line', and the files that call it with a list built elsewhere."""
-    import ast
-    import glob
-
-    from unclefarmer import gui
     found: dict[str, list[str]] = {}
     elsewhere: set[str] = set()
-    folder = os.path.dirname(gui.__file__)
-    for path in sorted(glob.glob(os.path.join(folder, "**", "*.py"), recursive=True)):
-        with open(path, encoding="utf-8") as f:
-            tree = ast.parse(f.read())
-        for node in ast.walk(tree):
-            if not (isinstance(node, ast.Call) and getattr(node.func, "id", getattr(node.func, "attr", "")) == "popup_actions"):
-                continue
-            entries = node.args[1] if len(node.args) > 1 else None
-            if not isinstance(entries, ast.List):
-                elsewhere.add(os.path.basename(path))
-                continue
-            ids = [call.args[0].value for entry in entries.elts if isinstance(entry, ast.Tuple) and entry.elts
-                   for call in ast.walk(entry.elts[0])
-                   if isinstance(call, ast.Call) and getattr(call.func, "id", "") == "_" and call.args
-                   and isinstance(call.args[0], ast.Constant) and isinstance(call.args[0].value, str)]
-            found["%s:%d" % (os.path.basename(path), node.lineno)] = ids
+    for path, node in popup_calls():
+        entries = node.args[1] if len(node.args) > 1 else None
+        if not isinstance(entries, ast.List):
+            elsewhere.add(os.path.basename(path))
+            continue
+        ids = [msgid for entry in entries.elts if isinstance(entry, ast.Tuple) and entry.elts
+               for msgid in map(msgid_of, ast.walk(entry.elts[0])) if msgid is not None]
+        found["%s:%d" % (os.path.basename(path), node.lineno)] = ids
     return found, elsewhere
 
 

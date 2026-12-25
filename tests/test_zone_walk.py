@@ -13,21 +13,19 @@ import random
 import re
 import threading
 from collections.abc import Callable
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
-import wx
 
 import simgame
 from conftest import Clock, as_bot, as_kind, returning
+from test_route_by_profile import press_route, quiet_window, window
 from unclefarmer import atlas, dangerzones, paths, settings
 from unclefarmer.engine import beasts, hazards, zonefarm, zonewalk
 from unclefarmer.engine.bot import Bot
 from unclefarmer.engine.botparts.base import NoWay, Respawned, Stopped
 from unclefarmer.engine.botparts.travel import TravelMixin
 from unclefarmer.engine.runner import Run
-from unclefarmer.gui import walk
 from unclefarmer.link import AgentLink
 
 SWAMP, LAVA, FIRE = 5281, 5242, 5881
@@ -381,17 +379,13 @@ def test_from_another_map_with_the_box_off_it_is_refused_as_before(sim_env: Call
 
 
 @pytest.mark.parametrize("hazard_farm", [False, True])
-def test_show_the_route_plans_a_zone_cell_as_the_trip_does(hazard_farm: bool) -> None:
+def test_show_the_route_plans_a_zone_cell_as_the_trip_does(hazard_farm: bool, monkeypatch: pytest.MonkeyPatch) -> None:
     """The walking window's "Show the route": the way to the middle of the swamp is found when the
     settings let Walk to go in, and it ends at the cell chosen."""
-    shown: list[str] = []
-    box = SimpleNamespace(SetValue=shown.append, SetFocus=returning(None))
-    reading = {"self": {"x": 55, "y": 5}, "map": {"id": ABOVE_SWAMP}}
-    window = as_kind(walk.WalkDialog, SimpleNamespace(goal=lambda: (SWAMP, MIDDLE, None, "there"),
-                                                      game=lambda: reading, profile={"hazard_farm": hazard_farm},
-                                                      route=box))
-    walk.WalkDialog.on_route(window, wx.CommandEvent())
-    text = shown[-1]
+    quiet_window(monkeypatch)
+    dlg, box = window(SWAMP, {"hazard_farm": hazard_farm}, here=ABOVE_SWAMP, at=(55.0, 5.0), cell=MIDDLE)
+    press_route(dlg)
+    text = box.text
     assert ("28,212" in text) is hazard_farm and ("No way found" in text) is not hazard_farm, text
 
 

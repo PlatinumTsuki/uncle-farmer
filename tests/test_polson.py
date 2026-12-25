@@ -55,7 +55,8 @@ class Fake:
         self.mid, self.pos, self.clock = mid, (float(x), float(y)), Clock()
         self.zone = hazards.ZoneState()
         self.rows = rows if rows is not None else [_beast()]
-        self.p = dict(settings.PROFILE_DEFAULTS, **dict({"fight_beast": "Shadow Wolf"}, **profile))
+        self.p = dict(settings.PROFILE_DEFAULTS,       # (the stones box ticked: the stone may be used)
+                      **dict({"fight_beast": "Shadow Wolf", "use_travel_items": True}, **profile))
         self.talent, self.power = talent, power
         self.agent_sheet, self.walk_only, self.coming = True, False, False
         self.following: str | None = None
@@ -279,6 +280,33 @@ def test_nothing_protecting_us_the_hearthstone_first(why: str, stone: bool) -> N
     b = Fake(POLSON, *DEEP, [_on_beast()])
     poisonmap.require_out(as_bot(b), why)
     assert (b.stones == 1) is stone and b.mid == (TOWN if stone else WILDS)
+
+
+@pytest.mark.parametrize("why, on", [("beast", True), ("end", False), ("short", True)])
+def test_with_the_stones_box_unticked_polson_is_left_on_foot_or_on_a_beast_never_by_the_stone(
+        why: str, on: bool) -> None:
+    b = Fake(POLSON, *DEEP, [_on_beast() if on else _beast()], use_travel_items=False)
+    poisonmap.require_out(as_bot(b), why)
+    assert b.stones == 0 and b.mid != POLSON and b.crossed
+    if why == "beast" or not on:
+        assert b.said("the hearthstone was not used to leave Polson Wetland", spoken=True)
+
+
+def test_with_the_stones_box_unticked_a_way_out_that_fails_leaves_the_character_and_says_why() -> None:
+    b = Fake(POLSON, *DEEP, [_on_beast()], use_travel_items=False)
+    b.stuck = True
+    with pytest.raises(Stopped) as stop:
+        poisonmap.require_out(as_bot(b), "end")
+    assert b.stones == 0 and stop.value.stuck_in_zone and "the hearthstone was not used because" in str(stop.value)
+
+
+def test_with_the_stones_box_unticked_a_walk_is_not_broken_off_for_a_stone() -> None:
+    b = Fake(POLSON, *DEEP, [_beast()], use_travel_items=False)
+    b.crossing_poison = True
+    b.zone.poison.stone_at = -math.inf
+    b.last_attacked = b.clock.time()                  # (no beast goes on right after an attack)
+    b.last_combat = b.clock.time()
+    assert poisonmap.walk_check(as_bot(b)) == ""
 
 
 def test_without_a_beast_or_a_stone_a_beast_goes_on_then_the_walk() -> None:
@@ -900,7 +928,7 @@ def _game(sim_env: Callable[..., simgame.SimGame], at: tuple[float, float] = (31
 
     def log(line: str, speak: bool = False) -> None:
         said.append((line, speak))
-    p = dict(settings.PROFILE_DEFAULTS, fight_beast=beast or "none")
+    p = dict(settings.PROFILE_DEFAULTS, fight_beast=beast or "none", use_travel_items=True)
     p.update(profile)
     bot = Bot(AgentLink(pid=os.getpid(), run_dir=paths.AGENT_RUN), p, log, threading.Event(), clock=game.clock)
     bot.agent_version, bot.agent_act, bot.agent_sheet = 99, True, True

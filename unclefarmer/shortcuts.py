@@ -19,6 +19,10 @@ File, Keyboard shortcuts edits the same file. A line that can't be used (an unkn
 bot doesn't take, two actions on one key) is reported and left out: that action keeps its default,
 and the rest of the file still counts. No file: every default, as the bot always had them. The file
 is the player's own, never shipped, so an update leaves it alone.
+
+Saving writes into the file as it is: the player's comments and blank lines stay, and so does every
+line that can't be used (it is said at every load, until the player corrects or removes it), so a line a
+newer version wrote is never lost. Only the action a change was made to gets its line replaced.
 """
 
 from __future__ import annotations
@@ -27,8 +31,8 @@ import os
 import re
 from dataclasses import dataclass
 
-from . import jsonio, paths
-from .i18n import N_, _
+from . import applog, jsonio, keepkeys, paths
+from .i18n import N_, _, without_mark
 
 EVERYWHERE, IN_GAMES, IN_APP = "global", "games", "inapp"
 WHERE = (EVERYWHERE, IN_GAMES, IN_APP)
@@ -66,6 +70,7 @@ ACTIONS: tuple[Action, ...] = (
     Action("run_schedules", R, N_("Sche&dules"), "Ctrl+Shift+H"),
     Action("run_autopilot", R, N_("&Autopilot: the whole day"), "Ctrl+Shift+A"),
     Action("run_chain", R, N_("&Character chain"), "Ctrl+Shift+C"),
+    Action("run_disabled", R, N_("Disa&bled items")),
     Action("run_results", R, N_("&Results"), "Ctrl+R"),
     Action("run_speak_results", R, N_("Spea&k the results"), "Ctrl+Shift+R", quiet=True),
     # the Game menu
@@ -77,6 +82,10 @@ ACTIONS: tuple[Action, ...] = (
     Action("game_previous", G, N_("Select the &previous game"), "", EVERYWHERE, True),
     Action("game_status", G, N_("Speak the selected game's st&atus"), "", EVERYWHERE, True),
     Action("game_show", G, N_("Bring the selected game to the &front"), "", EVERYWHERE, True),
+    # ends the game's program, after a question (the Games list's Delete asks too; its Shift+Delete does it without):
+    # the game's menu and Game (no key by default: a key that works from anywhere would close a game from inside
+    # it, so the player picks it)
+    Action("game_force_close", G, N_("Force-close th&is game")),
     Action("game_open", G, N_("Open another game &window"), "Ctrl+O", quiet=True),
     # the Tools menu
     Action("tools_gem", T, N_("&Gem Maker"), "Ctrl+G"),
@@ -97,9 +106,9 @@ ACTIONS: tuple[Action, ...] = (
     Action("tools_shards", T, N_("Sell s&hards now")),
     Action("tools_clean", T, N_("Clean the &bag now")),
     Action("tools_store", T, N_("S&tore items now")),
-    Action("tools_restock", T, N_("Restock &now")),
+    Action("tools_restock", T, N_("Restock no&w")),
     Action("tools_prices", T, N_("Update shard &prices")),
-    Action("tools_silencer", T, N_("Sound Silencer")),
+    Action("tools_silencer", T, N_("Sou&nd Silencer")),
     Action("tools_keyboard", T, N_("Ke&yboard Manager")),
     # the Character menu
     Action("character_settings", C, N_("&Settings"), "Ctrl+P"),
@@ -238,7 +247,7 @@ def defaults() -> Table:
 
 def label(action: Action) -> str:
     """The action as the player reads it, without its & letter: "Run, Start"."""
-    return "%s, %s" % (_(action.group).replace("&", ""), _(action.label).replace("&", ""))
+    return "%s, %s" % (without_mark(_(action.group)), without_mark(_(action.label)))
 
 
 def where_label(where: str) -> str:
@@ -276,29 +285,36 @@ def parse(text: str) -> tuple[Table, list[str]]:
         line = line.strip().lstrip("\ufeff")
         if not line or line.startswith("#"):
             continue
-        parts = [p.strip() for p in line.split("=")]
-        if len(parts) != 3:
-            problems.append(_("shortcuts.txt line {n}: write action = keys = where, for example run_start = F5 = inapp.",
-                              n=n))
-            continue
-        name, keys, where = parts[0].lower(), parts[1], parts[2].lower()
-        if name not in BY_ID:
-            problems.append(_("shortcuts.txt line {n}: there is no action called {name}.", n=n, name=parts[0]))
-            continue
-        if where not in WHERE:
-            problems.append(_("shortcuts.txt line {n}: {where} isn't global, games or inapp.", n=n, where=parts[2]))
-            continue
-        try:
-            table[name] = Shortcut(canonical(keys), where)
-        except BadKeys as e:
-            problems.append(_("shortcuts.txt line {n}: {why}", n=n, why=e))
+        name, got = _read_line(n, line)
+        if isinstance(got, str):
+            problems.append(got)
             continue
         if name in named:
             problems.append(_("shortcuts.txt line {n}: {name} is on line {first} too; this line counts.",
                               n=n, name=name, first=named[name]))
+        table[name] = got
         named[name] = n
     problems += _settle(table, set(named))
     return table, problems
+
+
+def _read_line(n: int, line: str) -> tuple[str, Shortcut | str]:
+    """One line of the file (line n, trimmed, not blank and not a comment): the action it names (lower case; what
+    comes before its first = when it isn't an action), and what it says - the Shortcut, or why it can't be used
+    (the sentence for the player)."""
+    parts = [p.strip() for p in line.split("=")]
+    name = parts[0].lower()
+    if len(parts) != 3:
+        return name, _("shortcuts.txt line {n}: write action = keys = where, for example run_start = F5 = inapp.", n=n)
+    keys, where = parts[1], parts[2].lower()
+    if name not in BY_ID:
+        return name, _("shortcuts.txt line {n}: there is no action called {name}.", n=n, name=parts[0])
+    if where not in WHERE:
+        return name, _("shortcuts.txt line {n}: {where} isn't global, games or inapp.", n=n, where=parts[2])
+    try:
+        return name, Shortcut(canonical(keys), where)
+    except BadKeys as e:
+        return name, _("shortcuts.txt line {n}: {why}", n=n, why=e)
 
 
 def _settle(table: Table, named: set[str]) -> list[str]:
@@ -345,13 +361,74 @@ def render(table: Table) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _line_for(action: Action, table: Table) -> str:
+    s = table[action.id]
+    return "%s = %s = %s" % (action.id, s.keys or NONE, s.where)
+
+
+def render_over(table: Table, text: str) -> str:
+    """The shortcuts file `text` with `table` written into it, and nothing else changed: the player's comments,
+    blank lines, the order and the spelling of every line (RUN_START=f7=InApp) stay, and so does every line
+    this version can't use (an action a newer version has, text of the player's own, a key the bot doesn't
+    take) - such a line is still said at the next load, as it was. A line is replaced only for an action whose
+    keys or place in `table` are not what the file gives it when loaded: with its canonical text, and, when the
+    line wasn't used as written (it couldn't be, or two actions were on its key), the old text kept above it as
+    a comment. A line of an action this version has that is followed, further down, by a line of the same action
+    that counts (a duplicate, a mistake corrected below) is made a comment as it stands: an action named twice
+    takes its last line, in any version, so nothing is lost, and it is no longer said at every start. A line of such
+    an action that comes after the one that counts, or that is the only one, stays: it may be one a newer version
+    reads. The actions the file doesn't name are added at the end, under their menus' names, as render()
+    writes them. A file with nothing in it (or only blanks) is render()'s."""
+    if not text.replace("\ufeff", "").strip():
+        return render(table)
+    lines = text.splitlines()
+    loaded = parse(text)[0]
+    lines_of: dict[str, list[int]] = {}         # action -> the lines naming it
+    own: dict[str, tuple[int, Shortcut]] = {}   # action -> its last line that can be used, and what it says by itself
+    for i, line in enumerate(lines):
+        body = line.strip().lstrip("\ufeff")
+        if not body or body.startswith("#"):
+            continue
+        name, got = _read_line(i + 1, body)
+        if name not in BY_ID:
+            continue
+        lines_of.setdefault(name, []).append(i)
+        if not isinstance(got, str):
+            own[name] = (i, got)
+    replace: dict[int, list[str]] = {}
+    for name, at in lines_of.items():
+        by_itself = own[name][1] if name in own else None
+        for i in at:
+            if name in own and i < own[name][0]:       # (an action named again below, by a line that counts: no version
+                replace[i] = ["# " + lines[i].strip().lstrip("\ufeff")]     # reads this one, and it keeps being said)
+        if table[name] == loaded[name] and (by_itself is None or by_itself == table[name]):
+            continue                            # as the file gives it: the line stays as the player wrote it
+        target = own[name][0] if name in own else at[-1]
+        old = lines[target].strip().lstrip("\ufeff")
+        replace[target] = ([] if by_itself is not None and by_itself == loaded[name] else ["# " + old]) \
+            + [_line_for(BY_ID[name], table)]
+    out: list[str] = []
+    for i, line in enumerate(lines):
+        out += replace.get(i, [line])
+    missing = [a for a in ACTIONS if a.id not in lines_of]
+    if missing and out and out[-1].strip():
+        out.append("")
+    group = ""
+    for a in missing:
+        if a.group != group:
+            group = a.group
+            out.append("# --- " + _(group).replace("&", ""))
+        out.append("# " + _(a.label).replace("&", ""))
+        out.append(_line_for(a, table))
+    return "\n".join(out) + "\n"
+
+
 def load(path: str | None = None) -> tuple[Table, list[str]]:
     """The player's shortcuts and what in their file couldn't be used; every default without a file.
     A file that can't be read is said, and the defaults are used."""
     path = path or file_path()
     try:
-        with open(path, encoding="utf-8-sig") as f:
-            text = f.read()
+        text = jsonio.read_text(path, "utf-8-sig")     # (waits out a file another program holds for a moment)
     except FileNotFoundError:
         return defaults(), []
     except (OSError, UnicodeDecodeError) as e:
@@ -360,5 +437,20 @@ def load(path: str | None = None) -> tuple[Table, list[str]]:
 
 
 def save(table: Table, path: str | None = None) -> None:
-    """Write the table (atomically). OSError when it can't be written."""
-    jsonio.save_text(path or file_path(), render(table), newline="\r\n")
+    """Write the table (atomically), into the file as it is now when there is one (render_over: the
+    player's comments, blank lines and the lines this version can't use stay). A file that isn't text
+    (UTF-8) is copied aside as .corrupt and written again; one that can't be read just now is written
+    again from the table, and the log says so. OSError when it can't be written."""
+    target = path or file_path()
+    with jsonio.lock_for(target):
+        text: str | None = None
+        try:
+            text = keepkeys.patiently(lambda: jsonio.read_text(target, "utf-8-sig"))     # (a file in use is waited for)
+        except FileNotFoundError:
+            pass
+        except UnicodeDecodeError:
+            keepkeys.aside(target)
+        except OSError as e:
+            applog.write("%s can't be read to keep what is in it (%s): it is written from the table" % (target, e),
+                         "WARNING")
+        jsonio.save_text(target, render(table) if text is None else render_over(table, text), newline="\r\n")

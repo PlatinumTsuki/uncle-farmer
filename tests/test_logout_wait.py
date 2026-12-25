@@ -243,7 +243,7 @@ def answers(m: messages.Messenger) -> list[str]:
 def test_wait_is_off_unless_ticked(monkeypatch: pytest.MonkeyPatch) -> None:
     m = messenger(FakeRun(), monkeypatch, allowed=False)
     m.command(5, "Bob", "wait", "")
-    assert answers(m) == ["That command is turned off on this character."]
+    assert answers(m) == ["That command is turned off in Uncle Farmer's Private messages settings."]
 
 
 def test_a_number_out_of_range_is_explained(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -19,7 +19,7 @@ from unclefarmer.engine.script import Runner
 
 def test_a_before_script_whose_last_line_passed_over_the_stop_does_not_farm_past_it(
         sim_env: Callable[..., simgame.SimGame], monkeypatch: pytest.MonkeyPatch) -> None:
-    """The safety net: a line that passes over a failure (chests._say_loot, the construction
+    """The safety net: a line that passes over a failure (chests._gained, the construction
     scanner without rights) is the last one of a Before farming script."""
     def passes_over(_self: Runner, _node: Any, b: Any, _o: dict[str, Any]) -> None:
         with contextlib.suppress(Exception):

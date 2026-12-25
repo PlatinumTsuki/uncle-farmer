@@ -82,7 +82,7 @@ from collections.abc import Callable, Collection, Generator, Iterable, Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
-from .. import atlas, daily, jsonio, knowledge, paths, settings
+from .. import atlas, daily, jsonio, keepkeys, knowledge, paths, settings
 from ..clock import clock_for
 from ..i18n import _
 from . import crafting, town, turretfire
@@ -277,7 +277,7 @@ def _done_today(name: str | None, day: str) -> dict[str, Any]:
             path = _ledger(display_name)
     with jsonio.lock_for(path):
         try:
-            data: object = jsonio.read(path, {}, encoding="utf-8")
+            data: object = jsonio.read(path, {})
         except ValueError:
             return {}
     if not jsonio.is_object(data):
@@ -301,7 +301,20 @@ def put(name: str | None, key: str, value: object, day: str | None = None) -> No
     with jsonio.lock_for(path):
         done = _done_today(name, day)
         done[key] = value
-        jsonio.save(path, {"day": day, "done": done}, indent=1)
+        jsonio.save(path, {"day": day, "done": done, **_day_extras(path, day)}, indent=1)
+
+
+def _day_extras(path: str, day: str) -> dict[str, Any]:
+    """The keys this game day's list holds that this version doesn't know (a newer version's), to be written back
+    with it. Only while the list is this day's: a new day starts a list of its own (what it held was about
+    another day), and a list that can't be read or isn't an object gives none."""
+    try:
+        got: object = keepkeys.patiently(lambda: jsonio.read(path, {}))     # (waited for: a write without it loses the keys)
+    except (OSError, ValueError):
+        return {}
+    if not jsonio.is_object(got) or got.get("day") != day:
+        return {}
+    return keepkeys.unknown(got, ("day", "done"))
 
 
 def due(name: str | None, cfg: dict[str, Any]) -> list[str]:

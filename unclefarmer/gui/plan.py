@@ -10,12 +10,13 @@ from typing import Any
 import wx
 
 from .. import atlas, jsonio, numerals, settings, travel
-from ..engine import plan as plans, uses
+from ..engine import lost, plan as plans, uses
 from ..engine.script import check as check_script
 from ..i18n import _
 from ..link import AgentError, AgentLink
-from .common import (CONTROL_GAP, ContextAction, Dialog, Form, Reader, ask, buttons, enable_label, error, group, info, labeled,
-                     modal, opens, ok_cancel, page, pick, popup_actions, save_file, show_control, show_text, standing, tabs, warn)
+from .common import (CONTROL_GAP, Dialog, Form, Reader, ask, buttons, enable_label, error, group, info, labeled,
+                     modal, opens, ok_cancel, page, pick, save_file, show_control, show_text, standing, tabs, warn)
+from .listgestures import Act, ListGestures
 
 PATROLS = ("random", "full", "quick", "short", "points")
 MOST_POINTS = 10
@@ -450,8 +451,9 @@ class PlanDialog(Dialog):
     """A plan in three questions: where to farm, when to stop, where to end."""
 
     def __init__(self, parent: wx.Window, plan: dict[str, Any], game: Reader,
-                 game_pid: Callable[[], int | None] | None = None) -> None:
+                 game_pid: Callable[[], int | None] | None = None, follower: lost.Follower | None = None) -> None:
         super().__init__(parent, title=_("Farming plan"), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        self.follower = follower        # the main window: what names this plan follows it when it is renamed
         self.plan: dict[str, Any] = dict(plan)
         spots: list[dict[str, Any]] = plan.get("spots", [])
         self.plan["spots"] = [dict(s) for s in spots]
@@ -504,11 +506,11 @@ class PlanDialog(Dialog):
         self.watch(self.item_on, (self.item, self.item_below))
         labeled(panel, box, _("It also stops by itself:"),
                 lambda w: wx.TextCtrl(w, value=_(
-                    "when the day's drop time is used up; before the next level, if you asked for it; when "
-                    "the bag is full of things you keep; after the last death you allow; when broken gear "
-                    "can't be repaired. Those are set per character, in Character, Settings and Bag and "
-                    "supplies."),
-                    style=wx.TE_MULTILINE | wx.TE_READONLY, size=wx.Size(-1, 70)))
+                    "at the daily stop time, set in File, Settings, Farming day; when the day's drop time is "
+                    "used up; before the next level, if you asked for it; when the bag is full of things you "
+                    "keep; after the last death you allow; when broken gear can't be repaired. All but the "
+                    "daily stop are set per character, in Character, Settings and Bag and supplies."),
+                    style=wx.TE_MULTILINE | wx.TE_READONLY, size=wx.Size(-1, 90)))
 
         # 3. where to end
         panel, box = page(nb, _("Where to end"))
@@ -542,9 +544,16 @@ class PlanDialog(Dialog):
         root.Add(row, 0, wx.LEFT | wx.TOP, 12)
         ok_cancel(self, root, _("Save"))
         self.SetSizerAndFit(root)
-        self.steps.Bind(wx.EVT_LISTBOX_DCLICK, self.on_edit)
-        self.steps.Bind(wx.EVT_CONTEXT_MENU, self.steps_context_menu)
-        self.Bind(wx.EVT_CHAR_HOOK, self.on_steps_key)
+        # The keys and the menu every list has (Enter would press Save, so the list takes it): Enter edits
+        # the selected spot, Delete removes it, Alt+Up and Down move it, Ctrl+N adds one. Enter with no
+        # spot to edit is kept here as it always was, not given to Save.
+        self.gestures = ListGestures(self.steps, [
+            Act("add", _("&Add"), lambda: self.on_add(), opens=True),
+            Act("edit", _("&Edit"), lambda: self.on_edit(), opens=True),
+            Act("up", _("Move &up"), lambda: self.move(-1)),
+            Act("down", _("Move do&wn"), lambda: self.move(1)),
+            Act("remove", _("&Remove"), lambda: self.on_remove()),
+        ], size=lambda: len(self.plan["spots"]), hold_enter=True)
         # Bound on the dialog, not the button: Enter in a text box sends OK to the dialog directly,
         # skipping a handler bound on the button (that saved steps with the wrong map).
         self.Bind(wx.EVT_BUTTON, self.on_ok, id=wx.ID_OK)
@@ -610,33 +619,6 @@ class PlanDialog(Dialog):
         self.end_x.SetValue(x)
         self.end_y.SetValue(y)
 
-    def on_steps_key(self, evt: wx.KeyEvent) -> None:
-        if wx.Window.FindFocus() is not self.steps:
-            evt.Skip()
-        elif evt.GetKeyCode() in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
-            self.on_edit(evt)
-        elif evt.GetKeyCode() == wx.WXK_DELETE:
-            self.on_remove(evt)
-        else:
-            evt.Skip()
-
-    def steps_context_menu(self, event: wx.ContextMenuEvent) -> None:
-        """Keep spot actions beside the selected spot as well as on their buttons."""
-        pos = event.GetPosition()
-        if pos != wx.DefaultPosition:
-            index = self.steps.HitTest(self.steps.ScreenToClient(pos))
-            if index != wx.NOT_FOUND:
-                self.steps.SetSelection(index)
-        i = self.steps.GetSelection()
-        selected = 0 <= i < len(self.plan["spots"])
-        entries: list[ContextAction] = [
-            (opens(_("&Add")), self.on_add, True), (opens(_("&Edit")), self.on_edit, selected),
-            (_("Move &up"), lambda e: self.move(-1), selected and i > 0),
-            (_("Move do&wn"), lambda e: self.move(1), selected and i + 1 < len(self.plan["spots"])),
-            (_("&Remove"), self.on_remove, selected),
-        ]
-        popup_actions(self.steps, entries)
-
     def bag_items(self) -> list[str]:
         snap = self.game() or {}
         rows: list[dict[str, Any]] = snap.get("bag", [])
@@ -653,7 +635,7 @@ class PlanDialog(Dialog):
         self.one_note.SetLabel(_("With one spot, the bot farms there until the plan stops (When to stop).")
                                if len(spots) == 1 else "")
 
-    def on_add(self, _evt: wx.Event) -> None:
+    def on_add(self, _evt: wx.Event | None = None) -> None:
         snap = self.game() or {}
         where: dict[str, Any] = snap.get("map") or {}
         mid: int | None = where.get("id")
@@ -664,7 +646,7 @@ class PlanDialog(Dialog):
                 self.refresh(len(self.plan["spots"]) - 1)
         self.steps.SetFocus()
 
-    def on_edit(self, _evt: wx.Event) -> None:
+    def on_edit(self, _evt: wx.Event | None = None) -> None:
         i = self.steps.GetSelection()
         if i < 0:
             return
@@ -674,7 +656,7 @@ class PlanDialog(Dialog):
                 self.refresh(i)
         self.steps.SetFocus()
 
-    def on_remove(self, _evt: wx.Event) -> None:
+    def on_remove(self, _evt: wx.Event | None = None) -> None:
         i = self.steps.GetSelection()
         if i >= 0:
             del self.plan["spots"][i]
@@ -768,12 +750,16 @@ class PlanDialog(Dialog):
         if self.original_name and self.original_name != p["name"] and \
                 not plans.same_file(plans.path(self.original_name), plans.path(p["name"])) and \
                 self.original_name in plans.names():
+            named = self.follower.lost_found(uses.PLAN, self.original_name) if self.follower is not None else None
             try:
                 plans.delete(self.original_name)
             except OSError as e:
                 error(self, _("The plan was saved, but the old file couldn't be removed: {err}", err=e))
             else:
-                still = uses.renamed(uses.PLAN, self.original_name, p["name"])
+                # what names the old name follows the new one (the main window does it), else it is only told
+                still = (self.follower.lost_after_rename(uses.PLAN, self.original_name, p["name"], named, self)
+                         if self.follower is not None and named is not None
+                         else uses.renamed(uses.PLAN, self.original_name, p["name"]))
                 if still:
                     warn(self, still)
         self.EndModal(wx.ID_OK)

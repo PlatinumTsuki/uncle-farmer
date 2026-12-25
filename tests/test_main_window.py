@@ -205,25 +205,39 @@ def test_shift_delete_kills_without_asking_and_refreshes_after_the_worker(monkey
     frame.on_game_key(game_key(wx.MOD_SHIFT))
     frame.on_game_key(game_key(wx.MOD_SHIFT))      # the same game is already being killed
     assert len(finished) == 1 and frame.killing_games == {9}
-    assert not frame.stopped and not refreshed
+    assert not frame.stopped and not refreshed and not frame.said
     finished[0]([])
     assert frame.stopped == [9] and refreshed == [True] and not frame.killing_games
     assert frame.snap is None
+    assert frame.said == ["Game closed by force: Second."]        # said once, now that it is done
 
 
-def test_game_shortcuts_ignore_repeat_other_modifiers_and_no_game(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_game_shortcuts_ignore_repeat_other_modifiers_and_no_game(
+        monkeypatch: pytest.MonkeyPatch, spoken: list[str]) -> None:
     def unexpected(*_args: object, **_kwargs: object) -> None:
         pytest.fail("no game should be killed or confirmed")
 
     monkeypatch.setattr(wx, "MessageBox", unexpected)
     monkeypatch.setattr(games_part.agentfix, "close_then", unexpected)
+    # no game in the list: the keys say why nothing happens (they were silent)
     Win().on_game_key(game_key())
     Win().on_game_key(game_key(wx.MOD_SHIFT))
+    assert spoken == ["No game with the agent is running."] * 2
     frame = Win([(4, "First", "Town"), (9, "Second", "Town")])
-    frame.on_game_key(game_key(wx.MOD_SHIFT, repeat=True))
-    frame.on_game_key(game_key(wx.MOD_CONTROL))
-    frame.on_game_key(game_key(wx.MOD_SHIFT | wx.MOD_CONTROL))
-    frame.on_game_key(game_key(key=wx.WXK_BACK))
+    skipped: list[int] = []
+
+    def pressed(modifiers: int = wx.MOD_NONE, repeat: bool = False, key: int = wx.WXK_DELETE) -> None:
+        event = game_key(modifiers, repeat, key)
+        event.Skip = lambda: skipped.append(key)
+        frame.on_game_key(event)
+
+    pressed(wx.MOD_SHIFT, repeat=True)             # a key held down: swallowed, not passed on
+    assert skipped == [] and len(spoken) == 2
+    pressed(wx.MOD_CONTROL)                        # Ctrl+Delete, Ctrl+Shift+Delete, Alt+Delete, Backspace: the
+    pressed(wx.MOD_SHIFT | wx.MOD_CONTROL)         # system's, nothing is closed, asked or said
+    pressed(wx.MOD_ALT)
+    pressed(key=wx.WXK_BACK)
+    assert skipped == [wx.WXK_DELETE] * 3 + [wx.WXK_BACK] and len(spoken) == 2 and not frame.said
 
 
 def test_failed_game_kill_reports_the_error_and_refreshes_without_stopping_the_bot(
@@ -238,8 +252,9 @@ def test_failed_game_kill_reports_the_error_and_refreshes_without_stopping_the_b
     monkeypatch.setattr(games_part, "error", report)
     monkeypatch.setattr(frame, "refresh_games", lambda: messages.append("refreshed"))
     frame._game_killed(4, "Target", [4])
-    assert "Couldn't kill Target." in messages[0] and messages[1:] == ["refreshed"]
+    assert "Couldn't close Target by force." in messages[0] and messages[1:] == ["refreshed"]
     assert not frame.killing_games and not frame.stopped
+    assert frame.said == []                    # nothing was closed, so nothing is announced as closed
 
 
 def test_force_close_worker_checks_game_identity_and_keeps_the_requested_scope(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -361,6 +376,11 @@ def test_menu_actions_follow_the_selected_game_and_plan_state() -> None:
     assert running["run_stop"] and running["run_pause"] and running["run_stop_all"]
     assert not running["run_start"] and not running["run_walk"] and not running["character_scan"]
     assert not running["tools_dungeon"] and not running["plans_duplicate"] and not running["plans_export"]
+    # Force-close this game: needs a game, and is there for a game whose bot runs (that is when it is wanted)
+    closing = main.action_menu_states(available=True, running=True, any_running=True, has_items=True,
+                                      has_messengers=True, selected=("script", "daily"), closing=True)
+    assert not none["game_force_close"] and stopped["game_force_close"] and running["game_force_close"]
+    assert not closing["game_force_close"]            # greyed while that game is being closed
 
 
 def test_a_reading_is_reused_only_for_its_game_and_while_fresh() -> None:

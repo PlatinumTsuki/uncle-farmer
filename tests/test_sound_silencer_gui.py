@@ -77,8 +77,8 @@ def test_context_menu_offers_correct_opposite_list(editor: Any, monkeypatch: pyt
         monkeypatch.setattr(control, "PopupMenu", popup)
         event = wx.ContextMenuEvent(wx.EVT_CONTEXT_MENU.typeId)
         event.SetPosition(wx.DefaultPosition)
-        frame.context_menu(event, muted)
-        assert labels == [destination, "Rename", "Remove"]
+        frame.gestures[muted].on_menu(event)
+        assert labels == ["Add", "Rename", destination, "Remove"]        # (Add is greyed until the sounds are read)
 
 
 def test_close_discards_draft_without_applying(editor: Any) -> None:
@@ -194,6 +194,51 @@ def test_successful_save_ends_modal_dialog_with_ok(editor: Any) -> None:
     assert frame.closed and closed == [True]
     assert parent.s["sound_silencer"] == rows
     frame.Destroy()
+
+
+def test_a_save_that_waits_for_a_script_closes_the_dialog_and_says_so(editor: Any) -> None:
+    frame, _parent, _closed = editor
+    assert frame.deferred is False
+    wx.CallAfter(frame.saved, "", [dict(row) for row in frame.rows], True)
+    assert frame.ShowModal() == wx.ID_OK and frame.deferred is True
+    frame.Destroy()
+
+
+def test_an_error_never_counts_as_a_save_that_waits(editor: Any) -> None:
+    frame, _parent, _closed = editor
+    frame.saved("Sound settings were saved, but active muting could not be confirmed: closed", None, True)
+    assert frame.deferred is False and not frame.closed
+
+
+def test_the_save_worker_tells_whether_a_script_held_the_game(editor: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """silencer.save is False while a script holds the game's mute list: the dialog's save worker says so."""
+    frame, _parent, _closed = editor
+    told: list[tuple[Any, ...]] = []
+
+    def call_after(callback: Any, *args: Any) -> None:
+        told.append(args)
+    monkeypatch.setattr(gui.wx, "CallAfter", call_after)
+    for answer in (False, True, None):                        # (None: a stand-in that returns nothing is not "waiting")
+        def save(rows: Any, link: Any, pid: int | None = None, answer: bool | None = answer) -> bool | None:
+            return answer
+        monkeypatch.setattr(gui.silencer, "save", save)
+        frame.save_worker([dict(row) for row in frame.rows])
+    assert [args[2] for args in told] == [True, False, False]
+
+
+def test_the_save_worker_passes_the_game_it_saves_for(editor: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    frame, _parent, _closed = editor
+    seen: list[int | None] = []
+
+    def save(rows: Any, link: Any, pid: int | None = None) -> bool:
+        seen.append(pid)
+        return True
+    def call_after(callback: Any, *args: Any) -> None:
+        pass
+    monkeypatch.setattr(gui.silencer, "save", save)
+    monkeypatch.setattr(gui.wx, "CallAfter", call_after)
+    frame.save_worker([dict(row) for row in frame.rows])
+    assert seen == [42]
 
 
 def test_draft_edits_discard_on_reopen_then_save_restores_lists_and_names(editor: Any,

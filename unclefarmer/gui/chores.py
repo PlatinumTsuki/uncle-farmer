@@ -15,9 +15,10 @@ import wx
 from .. import settings, speech
 from ..engine import chores, constructionscan, turretfire
 from ..i18n import _
-from .common import (Dialog, buttons, copy_text, enable_label, error, info, labeled, modal, opens, popup_actions,
+from .common import (Dialog, buttons, copy_text, enable_label, error, info, labeled, literal, modal, opens,
                      ok_cancel, with_code, Form, group, page, save_file, show_control, tabs)
 from .crafting import CHECK, START
+from .listgestures import Act, ListGestures
 
 T = TypeVar("T")
 
@@ -46,14 +47,22 @@ def part_names() -> list[str]:
 Action = tuple[str, Callable[[wx.Event], None]]
 
 
+def occupied(target: turretfire.Target) -> bool:
+    """Whether a target is fired at even when another gang occupies the highland (what Ctrl+Space turns)."""
+    return target.occupied
+
+
 class EditList(Generic[T]):
-    """A labelled list in order, with an Add button (and extra ones); the list's context menu adds,
-    moves, removes (and does the extra actions), and Delete removes the selected entry. ask() asks
-    for a new entry (None: nothing added); show() is its line in the list."""
+    """A labelled list in order, with an Add button (and extra ones). It has the keys and the menu every
+    list has: Ctrl+N adds, Alt+Up and Down move the selected entry, Delete removes it, the Applications
+    key opens a menu with all of those and the extra actions. ask() asks for a new entry (None: nothing
+    added); show() is its line in the list. An entry of menu_only is on the list's menu and has no
+    button: it turns something on or off for the selected entry (Ctrl+Space), and state(entry) says
+    whether it is on."""
 
     def __init__(self, form: Form, label: str, add_label: str, items: list[T],
                  ask: Callable[[], T | None], show: Callable[[T], str], extra: Sequence[Action] = (),
-                 menu_only: Sequence[Action] = ()) -> None:
+                 menu_only: Sequence[Action] = (), state: Callable[[T], bool] | None = None) -> None:
         self.items, self.ask, self.show = list(items), ask, show
         self.extra, self.menu_only = list(extra), list(menu_only)
         self.changed: Callable[[], None] = lambda: None      # after every change of the list
@@ -61,9 +70,25 @@ class EditList(Generic[T]):
         self.label = label_before(self.list)
         self.buttons = buttons(form.parent, form.box, (opens(add_label), self.on_add),
                                *((opens(text), handler) for text, handler in self.extra))
-        self.list.Bind(wx.EVT_CONTEXT_MENU, self.on_menu)
-        self.list.Bind(wx.EVT_KEY_DOWN, self.on_key)
+        self.gestures = ListGestures(self.list, self.actions(state), size=lambda: len(self.items))
         self.fill(0)
+
+    def actions(self, state: Callable[[T], bool] | None) -> list[Act]:
+        """The list's actions, in the order of its menu."""
+        def doing(handler: Callable[[wx.Event], None]) -> Callable[[], object]:
+            return lambda: handler(wx.CommandEvent())
+
+        def on(i: int) -> bool:
+            return state(self.items[i]) if state is not None else False
+        return [
+            Act("add", _("&Add"), lambda: self.on_add(), opens=True),
+            *(Act("", text, doing(handler), opens=True) for text, handler in self.extra),
+            *(Act("toggle" if n == 0 else "", text, doing(handler), state=on if state is not None else None)
+              for n, (text, handler) in enumerate(self.menu_only)),
+            Act("up", _("Move u&p"), lambda: self.move(-1)),
+            Act("down", _("Move do&wn"), lambda: self.move(1)),
+            Act("remove", _("&Remove"), lambda: self.on_remove()),
+        ]
 
     def fill(self, select: int | None = None) -> None:
         self.list.Set([self.show(x) for x in self.items])
@@ -78,7 +103,7 @@ class EditList(Generic[T]):
         if self.items and selected != wx.NOT_FOUND:
             self.list.SetSelection(min(selected, len(self.items) - 1))
 
-    def on_add(self, _evt: wx.Event) -> None:
+    def on_add(self, _evt: wx.Event | None = None) -> None:
         item = self.ask()
         if item is None:
             return
@@ -102,32 +127,11 @@ class EditList(Generic[T]):
         self.items[i], self.items[j] = self.items[j], self.items[i]
         self.fill(j)
 
-    def on_remove(self, _evt: wx.Event) -> None:
+    def on_remove(self, _evt: wx.Event | None = None) -> None:
         i = self.list.GetSelection()
         if 0 <= i < len(self.items):
             del self.items[i]
             self.fill(i)
-
-    def on_key(self, event: wx.KeyEvent) -> None:
-        if event.GetKeyCode() == wx.WXK_DELETE:
-            self.on_remove(event)
-        else:
-            event.Skip()
-
-    def on_menu(self, event: wx.ContextMenuEvent) -> None:
-        pos = event.GetPosition()
-        if pos != wx.DefaultPosition:
-            index = self.list.HitTest(self.list.ScreenToClient(pos))
-            if index != wx.NOT_FOUND:
-                self.list.SetSelection(index)
-        i = self.selected()
-        popup_actions(self.list, [
-            (opens(_("&Add")), self.on_add, True),
-            (_("Move u&p"), lambda _e: self.move(-1), i > 0),
-            (_("Move do&wn"), lambda _e: self.move(1), 0 <= i < len(self.items) - 1),
-            *((opens(text), handler, i >= 0) for text, handler in self.extra),
-            *((text, handler, i >= 0) for text, handler in self.menu_only),
-            (_("&Remove"), self.on_remove, i >= 0)])
 
     def enable(self, on: bool) -> None:
         for w in (self.list, self.label, *self.buttons):
@@ -247,7 +251,7 @@ class ChoresDialog(Dialog):
 
         panel, box = page(nb, _("When"))
         f = Form(panel)
-        self.before = f.check(_("Do the day's chores at the start of the &first farming run each game day"),
+        self.before = f.check(_("Do the day's chores at the start of the &first plan or script run each game day"),
                               c["before_farming"])
         done = chores.done_today(character)
         lines = ["%s: %s (%s)" % (chores.label(k), v.get("note", ""), v.get("at", "")[11:16])
@@ -291,22 +295,25 @@ class ChoresDialog(Dialog):
         f = group(panel, box, _("Firing at other gangs' highlands"))
         self.part = f.choice(_("&Part to hit:"), part_names(), turretfire.PARTS.index(s.part))
         self.limit = f.number(_("Don't fire at a highland at or be&low this percent:"), s.limit, 1, 100)
-        self.targets = EditList(f, _("Tar&gets, tried in order:"),
+        self.targets: EditList[turretfire.Target] = EditList(f, _("Tar&gets, tried in order:"),
                                 _("A&dd a target"), s.targets, self.ask_target, turretfire.target_line,
                                 [(_("Pair with a t&urret"), self.on_pair)],
-                                [(_("Fire even when &occupied (on or off)"), lambda _e: self.toggle(self.targets))])
+                                [(_("Fire even when &occupied (on or off)"), lambda _e: self.toggle(self.targets))],
+                                state=occupied)
         self.targets.changed = self.turrets.refill        # the turret list shows each turret's pairs
         self.turrets.changed = self.unpair_gone           # a turret taken off: its pairs go, and show it
         self.turrets.refill()
-        self.fallback = EditList(f, _("Ra&ndom gangs, when every target is at the limit (no limit):"),
+        self.fallback: EditList[turretfire.Target] = EditList(f, _("Ra&ndom gangs, when every target is at the limit (no limit):"),
                                  _("Add a random gang's &highland"), s.fallback, self.ask_target, turretfire.target_line,
                                  menu_only=[(_("Fire even when &occupied (on or off)"),
-                                             lambda _e: self.toggle(self.fallback))])
+                                             lambda _e: self.toggle(self.fallback))],
+                                 state=occupied)
         box.Add(wx.StaticText(panel, label=_(
-            "A list's context menu moves the selected entry up or down, or removes it; Delete removes it too. "
+            "In a list, Alt+Up and Alt+Down move the selected entry, Delete removes it, Ctrl+N adds one, and the "
+            "Applications key opens a menu with every action of the list. "
             "A turret fires at the targets paired with it, then at the targets with no pair, then at the "
             "random gangs. A highland another gang occupies is left alone, unless its entry says to fire even "
-            "when occupied (the context menu turns that on or off).")), 0, wx.TOP, 10)
+            "when occupied (Ctrl+Space turns that on or off).")), 0, wx.TOP, 10)
         self.sync_aim()
 
     def pairs(self) -> list[turretfire.Target]:
@@ -464,7 +471,7 @@ class BountiesDialog(Dialog):
         self.officers = {n: f.check(self.LABELS[n], n in chosen) for n in chores.BOUNTY_OFFICERS}
         root.Add(inner, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, 12)
         buttons = wx.BoxSizer(wx.HORIZONTAL)
-        for label, code in ((_("Save"), wx.ID_OK), (_("&Check only"), CHECK), (_("Sta&rt"), START)):
+        for label, code in ((_("Sa&ve"), wx.ID_OK), (_("&Check only"), CHECK), (_("Sta&rt"), START)):
             btn = wx.Button(self, label=label)
             btn.Bind(wx.EVT_BUTTON, with_code(self.done, code))
             buttons.Add(btn, 0, wx.RIGHT, 8)
@@ -534,7 +541,7 @@ class ConstructionScanDialog(Dialog):
                                                  "its bot first.")), 0, wx.LEFT | wx.RIGHT | wx.TOP, 12)
         if theirs and self.report is not None:
             root.Add(wx.StaticText(self, label=_("This report was read by {who}. To publish, scan with this "
-                                                 "character first.", who=self.report.get("by") or "?")),
+                                                 "character first.", who=literal(self.report.get("by") or "?"))),
                      0, wx.LEFT | wx.RIGHT | wx.TOP, 12)
         buttons = wx.BoxSizer(wx.HORIZONTAL)
         self.buttons: dict[str, wx.Button] = {}

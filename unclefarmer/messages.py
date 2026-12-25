@@ -1,24 +1,30 @@
-"""Private messages: polite replies to strangers, commands and answers for trusted players.
+"""Private messages: polite replies to strangers, and commands and answers for trusted players.
 
-One Messenger thread per game client (the main window starts and stops them). It reads the
-private messages the agent collects (agent v15 `pms`) and answers through the game's own private
-chat (`pm`) at once - the only wait is the game's own rule of one line per 2 s, which matters only
-when several answers are due together. Nothing is checked on a timer: the messenger keeps a request
-open (`pms <after> <ms>`) that the agent answers the instant a private message packet arrives - the
-game's own data, so it works with the game's speech silenced too.
+Set them up in Messages, Private messages (Ctrl+Shift+M). Each game answers its own private
+messages the moment they arrive, through the game's own private chat, so it works with the game's
+speech silenced too. The only wait is the game's own rule of one line every 2 seconds, which
+matters only when several answers are due together.
 
-Strangers: while a bot runs (or always, or never - Setup), each gets a few lines from the reply
-list at once, never the same line twice, then one goodbye line and silence for a while. Several messages in a row get one answer, not several.
+Strangers: while a bot runs (or always, or never - you choose), each gets a few lines from the
+reply list at once, never the same line twice, then one goodbye line and silence for a while.
+Several messages in a row get one answer, not several.
 
-Trusted players (names in the list) can instead send a command as the whole message:
+Trusted players (the names or ids you list) can instead send a command as the whole message:
     help [command]  status  where  players  pet  results  today  bag  drop  pause  resume  stop
     start [plan]  home  come [map]  follow  unfollow  buff [off]  respawn crystal|map|city  add
     leader  leave  mute  unmute  next  quit game  wait [minutes]
-One action at a time: while one is under way (a wait, a walk home...), another is answered "Busy"
-- the questions (status, where, results...) and stop, pause, resume and quit game always work.
-Anything else they write is treated as a chat between people and answered at most with a short
-"away" note while a bot runs. Team invites from trusted players are accepted (engine/team.py).
+Send "help" to get this list from the character, or "help follow" (a command's name) to know what
+that one does. wait works only once you tick the box that lets them log the character out, in the
+same window. One action at a time: while one is under way (a wait, a walk home...), another is
+answered "Busy" - the questions (status, where, results...) and stop, pause, resume and quit game
+always work. Anything else they write is treated as a chat between people and answered at most
+with a short "away" note while a bot runs. Team invites from trusted players are accepted.
 """
+# (How it works, for the developer: one Messenger thread per game client, started and stopped by the
+# main window. It reads the private messages the agent collects (agent v15 `pms`) and answers through
+# the game's own private chat (`pm`). Nothing is checked on a timer: the messenger keeps a request
+# open (`pms <after> <ms>`) that the agent answers the instant a private message packet arrives.
+# Team invites are accepted in engine/team.py.)
 
 from __future__ import annotations
 
@@ -30,7 +36,7 @@ import time
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, Protocol, TypeVar, TypeVarTuple
 
-from . import applog, jsonio, nearby, paths, settings, stats, trust
+from . import applog, jsonio, keepkeys, nearby, paths, settings, stats, trust
 from .clock import CLOCK, Clock
 from .engine import follow, hazards, logout, poisonmap, team, zonewalk
 from .engine.bot import Bot, Stopped
@@ -159,11 +165,17 @@ def config():
     return {k: s.get(k, v) for k, v in DEFAULTS.items()}
 
 
+def _is_note(line: str) -> bool:
+    """A line of a replies/goodbyes file that is no reply: a blank line, or a # comment."""
+    return not line.strip() or line.lstrip().startswith("#")
+
+
 def _lines(path: str, default: str):
     if not os.path.exists(path):
         jsonio.save_text(path, default)
-    with open(path, encoding="utf-8") as f:
-        return [l.strip() for l in f if l.strip() and not l.lstrip().startswith("#")]
+    with open(path, encoding="utf-8-sig") as f:      # (utf-8-sig: a list saved in Notepad starts with a byte order mark,
+        # which would be part of the first reply, or make a first line of notes look like a reply)
+        return [l.strip() for l in f if not _is_note(l)]
 
 
 def address(line: str, name: str, cfg: dict[str, Any]):
@@ -185,8 +197,32 @@ def goodbyes():
 
 
 def save_lines(path: str, lines: Iterable[str]):
-    """Rewrite a replies/goodbyes file in one atomic step: the message thread may be reading it."""
-    jsonio.save_text(path, "\n".join(l.strip() for l in lines if l.strip()) + "\n")
+    """Rewrite a replies/goodbyes file in one atomic step: the message thread may be reading it. The player's own
+    notes in the file (a blank line, a # comment) stay where they were: the window lists the replies only, so it
+    gives them back without the notes (keepkeys.notes_kept). A file that can't be read just now, or isn't text,
+    is written from the lines given (the log says so, and a copy of one that isn't text is kept aside)."""
+    mine = [l.strip() for l in lines if l.strip()]
+    with jsonio.lock_for(path):
+        old: list[str] = []
+        try:
+            old = _file_lines(path)
+        except FileNotFoundError:
+            pass
+        except UnicodeDecodeError:
+            keepkeys.aside(path)
+        except OSError as e:
+            applog.write("%s can't be read to keep its notes (%s): it is written from the lines given" % (path, e),
+                         "WARNING")
+        jsonio.save_text(path, "\n".join(keepkeys.notes_kept(old, mine, _is_note)) + "\n")
+
+
+def _file_lines(path: str) -> list[str]:
+    """The lines of the file as _lines() reads them (the line ends of any kind a text file has, the byte order mark
+    of Notepad dropped), notes included, without their line ends."""
+    lines = keepkeys.patiently(lambda: jsonio.read_text(path, "utf-8-sig")).split("\n")
+    if lines and not lines[-1]:
+        lines.pop()                     # (nothing after the last line end)
+    return lines
 
 
 def why_it_failed(error: BaseException) -> str:
@@ -720,6 +756,7 @@ class Messenger(threading.Thread):
             return _("Going back to where farming started.")
 
         def job(b: Bot):
+            # stone: asked - a trusted player sent `home`: no stones box
             ok = b.go_home(tries=2)
             self.send(to, name, _("Home.") if ok else _("The hearthstone didn't work."))
             if ok and b is not self.idle_bot_ref:
@@ -833,7 +870,7 @@ class Messenger(threading.Thread):
     def cmd_wait(self, to: int, name: str, rest: str) -> str | None:
         cfg = config()
         if not cfg["pm_wait"]:
-            return _("That command is turned off on this character.")
+            return _("That command is turned off in Uncle Farmer's Private messages settings.")
         minutes = logout.minutes_in(rest, int(cfg["pm_wait_minutes"]))
         if minutes is None:
             return _("Send wait and 1 to 999 minutes, for example: wait 45")

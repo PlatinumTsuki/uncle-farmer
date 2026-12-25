@@ -162,7 +162,7 @@ def test_the_walk_to_window_asks_for_it(monkeypatch: pytest.MonkeyPatch) -> None
     class Dialog:
         script, title = "go 5242 at 48,92\n", "Walking to the lava"
 
-        def __init__(self, *_args: Any) -> None: ...
+        def __init__(self, *_args: Any, **_kwargs: Any) -> None: ...
 
         def __enter__(self) -> "Dialog":
             return self

@@ -4,7 +4,9 @@ Saved in the character's profile. The character's own gathering skill decides wh
 window says which skill and rank the last scan found. Places: gangs' production areas, each once a
 game day in the player's order (our own gang's, other gangs' by name), and outside places - the
 player's own, added where they stand in the game, and the ones the bot knows. Check only reads the gang area's entrance and says where it would gather; Start
-gathers, fights what attacks, and sells the collection.
+gathers, fights what attacks, and sells what it gathered (with the bag settings' "Items with no rule"
+box ticked, an item you never set a rule for that was already in the bag when the run began is left
+there).
 """
 
 from __future__ import annotations
@@ -13,10 +15,11 @@ import wx
 
 from .. import atlas, settings
 from ..engine import gathering
-from ..i18n import _
+from ..i18n import _, label_name
 from .common import (CONTROL_GAP, Dialog, Reader, standing, with_code, Form, buttons, error, group, info, labeled, modal, opens,
-                     page, popup_actions, save_file, show_control, tabs)
+                     page, save_file, show_control, tabs)
 from .crafting import CHECK, START
+from .listgestures import Act, ListGestures
 from .plan import NOT_SEEN
 from typing import Any
 
@@ -87,16 +90,21 @@ class GatheringDialog(Dialog):
         self.sell = f.check(_("&Sell what is gathered to the Aquaculture, Ore or Herb Buyer"), c["sell"])
         self.store = f.check(_("Pu&t it in the Storehouse instead of selling it (to sell at the market later)"),
                              bool(c.get("store")))
-        self.sell_before_outside = f.check(_("Always Sell Gathering Before Going Outside"), c["sell_before_outside"])
+        self.sell_before_outside = f.check(_("&Always sell the gathering before going outside (stored instead when "
+                                             "the Storehouse box above is ticked)"), c["sell_before_outside"])
         self.full = f.choice(_("When the bag is &full outside:"),
                              [_("Sell it and come back"), _("Stop")], WHEN_FULL.index(c["when_full"])
                              if c["when_full"] in WHEN_FULL else 0)
         self.free = f.number(_("Before setting out, the bag is full with less than this much load &left (900 to 1000 is safe):"),
                              c["free_load"], 0, 100000)
+        only_run = label_name(_("Items with no rule: touch &only what this run picked up"))
         box.Add(wx.StaticText(panel, label=_(
             "Everything the buyer lists is sold, except what you keep in Character, Bag and supplies "
-            "(an item set to Keep, or the number you keep of it). Before the gang's area the bot "
-            "sells what it carries, since that half hour can't be left and taken up again.")), 0, wx.TOP, 10)
+            "(an item set to Keep, or the number you keep of it). With \"{box}\" ticked (Character "
+            "settings, Advanced, Other; it is off until you tick it), an item you never set a rule for "
+            "is sold only as far as this run gathered it: what was already in the bag when the run "
+            "began stays. Before the gang's area the bot sells what it carries, since that half hour "
+            "can't be left and taken up again.", box=only_run)), 0, wx.TOP, 10)
 
         panel, box = page(nb, _("When to stop"))
         f = Form(panel)
@@ -118,31 +126,26 @@ class GatheringDialog(Dialog):
         root.Add(row, 0, wx.ALL | wx.ALIGN_RIGHT, 12)
         self.SetSizerAndFit(root)
         self.SetMinSize(wx.Size(640, 560))
-        self.gang_list.Bind(wx.EVT_CONTEXT_MENU, self.gang_context_menu)
-        self.list.Bind(wx.EVT_LISTBOX_DCLICK, self.on_rename)
-        self.list.Bind(wx.EVT_CONTEXT_MENU, self.place_context_menu)
-        self.Bind(wx.EVT_CHAR_HOOK, self.on_list_key)
+        # the keys and the menu every list has (Ctrl+N adds a gang by its name, Alt+Up and Down move it,
+        # Delete removes it; a double click or Enter renames a place)
+        self.gang_gestures = ListGestures(self.gang_list, [
+            Act("add", _("Add a gang by &name"), lambda: self.on_add_gang(), opens=True),
+            Act("", _("Add our &own gang"), lambda: self.on_add_own(), needs_row=False),
+            Act("up", _("Move &up"), lambda: self.move_gang(-1)),
+            Act("down", _("Move &down"), lambda: self.move_gang(1)),
+            Act("remove", _("&Remove"), lambda: self.on_remove_gang()),
+        ], size=lambda: len(self.gangs))
+        self.place_gestures = ListGestures(self.list, [
+            Act("add", _("&Add where I stand"), lambda: self.on_add()),
+            Act("rename", _("Re&name"), lambda: self.on_rename(), opens=True, enter=True),
+            Act("remove", _("Re&move"), lambda: self.on_remove()),
+        ], size=lambda: len(self.own))
 
     # ------------------------------------------------------------ gangs
     def fill_gangs(self, select: int | None = None) -> None:
         self.gang_list.Set([g or _("Our own gang") for g in self.gangs])
         if self.gangs and select is not None:
             self.gang_list.SetSelection(max(0, min(select, len(self.gangs) - 1)))
-
-    def gang_context_menu(self, event: wx.ContextMenuEvent) -> None:
-        pos = event.GetPosition()
-        if pos != wx.DefaultPosition:
-            index = self.gang_list.HitTest(self.gang_list.ScreenToClient(pos))
-            if index != wx.NOT_FOUND:
-                self.gang_list.SetSelection(index)
-        i = self.gang_list.GetSelection()
-        selected = 0 <= i < len(self.gangs)
-        popup_actions(self.gang_list, [
-            (_("Add our &own gang"), self.on_add_own, True), (opens(_("Add a gang by &name")), self.on_add_gang, True),
-            (_("Move &up"), lambda _event: self.move_gang(-1), selected and i > 0),
-            (_("Move &down"), lambda _event: self.move_gang(1), selected and i + 1 < len(self.gangs)),
-            (_("&Remove"), self.on_remove_gang, selected),
-        ])
 
     def _add_gang(self, gang: str) -> None:
         if gang.lower() in [g.lower() for g in self.gangs]:
@@ -151,10 +154,10 @@ class GatheringDialog(Dialog):
         self.gangs.append(gang)
         self.fill_gangs(len(self.gangs) - 1)
 
-    def on_add_own(self, _evt: wx.Event) -> None:
+    def on_add_own(self, _evt: wx.Event | None = None) -> None:
         self._add_gang("")
 
-    def on_add_gang(self, _evt: wx.Event) -> None:
+    def on_add_gang(self, _evt: wx.Event | None = None) -> None:
         with modal(wx.TextEntryDialog(self, _("The gang's name, as the Gang Entrance's list shows it:"),
                                 _("Add a gang"))) as d:
             if d.ShowModal() != wx.ID_OK:
@@ -171,7 +174,7 @@ class GatheringDialog(Dialog):
         self.gangs[i], self.gangs[j] = self.gangs[j], self.gangs[i]
         self.fill_gangs(j)
 
-    def on_remove_gang(self, _evt: wx.Event) -> None:
+    def on_remove_gang(self, _evt: wx.Event | None = None) -> None:
         i = self.gang_list.GetSelection()
         if i < 0:
             return
@@ -194,31 +197,7 @@ class GatheringDialog(Dialog):
         self.where.SetSelection(self.choices.index(chosen) if chosen in self.choices else 0)
         self.list.Set(["%s - %s" % (gathering.label(p), _(p["skill"])) for p in self.own])
 
-    def place_context_menu(self, event: wx.ContextMenuEvent) -> None:
-        pos = event.GetPosition()
-        if pos != wx.DefaultPosition:
-            index = self.list.HitTest(self.list.ScreenToClient(pos))
-            if index != wx.NOT_FOUND:
-                self.list.SetSelection(index)
-        selected = 0 <= self.list.GetSelection() < len(self.own)
-        popup_actions(self.list, [
-            (_("&Add where I stand"), self.on_add, True), (opens(_("Re&name")), self.on_rename, selected),
-            (_("Re&move"), self.on_remove, selected),
-        ])
-
-    def on_list_key(self, event: wx.KeyEvent) -> None:
-        """Give list controls reliable Delete behavior without taking keys from fields or buttons."""
-        focus = wx.Window.FindFocus()
-        if event.GetKeyCode() != wx.WXK_DELETE:
-            event.Skip()
-        elif focus is self.gang_list:
-            self.on_remove_gang(event)
-        elif focus is self.list:
-            self.on_remove(event)
-        else:
-            event.Skip()
-
-    def on_add(self, _evt: wx.Event) -> None:
+    def on_add(self, _evt: wx.Event | None = None) -> None:
         here = standing(self.game())
         if here is None:
             error(self, NOT_SEEN)
@@ -246,7 +225,7 @@ class GatheringDialog(Dialog):
         info(self, _("Added {place} on {map}. Stand where you gather by hand: the bot stands on that very spot.",
                      place=gathering.label(p), map=atlas.label(int(mid))))
 
-    def on_rename(self, _evt: wx.Event) -> None:
+    def on_rename(self, _evt: wx.Event | None = None) -> None:
         i = self.list.GetSelection()
         if i < 0:
             return
@@ -261,7 +240,7 @@ class GatheringDialog(Dialog):
         self.fill_places()
         self.list.SetSelection(i)
 
-    def on_remove(self, _evt: wx.Event) -> None:
+    def on_remove(self, _evt: wx.Event | None = None) -> None:
         i = self.list.GetSelection()
         if i < 0:
             return

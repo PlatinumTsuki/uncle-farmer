@@ -25,7 +25,7 @@ import pytest
 
 import simgame
 from conftest import Clock, as_bot, raising_with, returning
-from unclefarmer import atlas, atlaslib, catalog, dangerzones, paths, settings
+from unclefarmer import atlas, atlaslib, catalog, dangerzones, paths, settings, travel
 from unclefarmer.engine import (beasts, chain, chores, crafting, follow, hazards, medals, picking, repair,
                                 runner, talents, triggers, xpcard)
 from unclefarmer.engine.bot import Bot
@@ -39,6 +39,7 @@ from unclefarmer.engine.botparts.parts import EndPlace
 from unclefarmer.engine.botparts.walking import WalkingMixin
 from unclefarmer.engine.runner import Run
 from unclefarmer.engine.script import Runner
+from unclefarmer.i18n import label_name
 from unclefarmer.link import AgentError, AgentLink
 
 SWAMP, LAVA, FIRE = 5281, 5242, 5881
@@ -57,8 +58,8 @@ def _game(sim_env: Callable[..., simgame.SimGame], mid: int, x: float, y: float,
 
     def log(line: str, speak: bool = False) -> None:
         said.append((line, speak))
-    bot = Bot(AgentLink(pid=os.getpid(), run_dir=paths.AGENT_RUN), dict(settings.PROFILE_DEFAULTS), log,
-              threading.Event(), clock=game.clock)
+    profile = dict(settings.PROFILE_DEFAULTS, use_travel_items=True)       # (the stones box: the stone may be used)
+    bot = Bot(AgentLink(pid=os.getpid(), run_dir=paths.AGENT_RUN), profile, log, threading.Event(), clock=game.clock)
     return game, bot, said
 
 
@@ -136,6 +137,7 @@ class Fake:
     def __init__(self, mid: int, x: float, y: float, clock: Clock | None = None) -> None:
         self.mid, self.pos, self.clock = mid, (x, y), clock or Clock()
         self.zone = hazards.ZoneState()
+        self.p = dict(settings.PROFILE_DEFAULTS, use_travel_items=True)     # (the stones box: ticked here)
         self.stop_event = threading.Event()
         self._snap_map_id = mid
         self.lines: Said = []
@@ -214,6 +216,23 @@ def test_the_hearthstone_when_walking_fails() -> None:
     b.stone = b.stone_works = True
     assert hazards.leave(as_bot(b))
     assert ("couldn't get out of Poison Swamp: using the hearthstone", True) in b.lines and b.mid == 1041
+
+
+def test_with_the_stones_box_unticked_no_stone_takes_us_out_and_the_stop_says_so() -> None:
+    b = Fake(SWAMP, 28, 212)
+    b.p["use_travel_items"] = False
+    b.stone = b.stone_works = True
+    with pytest.raises(Stopped) as stop:
+        hazards.require_out(as_bot(b))
+    kept = label_name(travel.STONES_BOX)
+    assert b.mid == SWAMP and stop.value.stuck_in_zone
+    assert str(stop.value) == ("couldn't get out of Poison Swamp - please take over (the hearthstone was not used "
+                               "because \"%s\" is unticked)" % kept)
+    said = ('the hearthstone was not used to leave Poison Swamp because "%s" is unticked' % kept)
+    assert [speak for line, speak in b.lines if line == said] == [True]
+    with pytest.raises(Stopped) as again:                       # (the player's now: the same words)
+        hazards.require_out(as_bot(b))
+    assert str(again.value) == str(stop.value)
 
 
 def test_leaving_is_spoken_at_most_once_a_minute() -> None:
@@ -472,6 +491,8 @@ def test_a_farmed_zone_map_is_said_once_a_run() -> None:
     "out of {zone}",
     "couldn't get out of {zone}: using the hearthstone",
     "couldn't get out of {zone} - please take over",
+    "couldn't get out of {zone} - please take over (the hearthstone was not used because \"{box}\" is unticked)",
+    "the hearthstone was not used to leave {zone} because \"{box}\" is unticked",
     "stopped inside {zone}: leave it yourself",
     "died in {zone}: not coming back on the spot",
     "{zone} on {map} couldn't be walled off: the bot can walk into it",

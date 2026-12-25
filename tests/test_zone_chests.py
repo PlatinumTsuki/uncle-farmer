@@ -96,6 +96,34 @@ def test_a_leave_due_on_the_way_back_to_a_chest_keeps_it_for_later(monkeypatch: 
     assert not [line for line, _s in b.lines if "gone" in line]
 
 
+class Talker(Picker):
+    """A talk cut short: a reason to leave comes on the way to the chest, and it stays in sight."""
+
+    def timed(self, phase: str) -> AbstractContextManager[None]:
+        return nullcontext()
+
+    def talk(self, name: str, at: tuple[float, float] | None = None, stand: tuple[float, float] | None = None) -> bool:
+        self.zone.due = "beast"
+        return False
+
+    def close_dialogs(self) -> bool:
+        return True
+
+    def set_modes(self) -> None:
+        pass
+
+
+def test_a_talk_cut_short_by_a_walk_out_is_no_failure_of_the_chest_s(monkeypatch: pytest.MonkeyPatch) -> None:
+    b = Talker()
+    b.farming()
+    monkeypatch.setattr(chests, "_bag", returning(None))
+    for _ in range(chests.TRIES + 1):
+        assert chests.open_nearby(as_bot(b), b.snap())
+        assert not b.chests.unanswered and not b.chests.failed and not b.chests.skip and b.chests.opened == 0
+        b.zone.due = ""                                          # back to farming the zone
+    assert not [line for line, _s in b.lines if "gone" in line]
+
+
 def _chest_deep(w: simgame.World, deep: int = 5) -> None:
     """A chest in the lava a few cells from where the character stands, the monsters gone (with them
     about, the farm never gets a quiet moment for it)."""

@@ -78,7 +78,7 @@ class XpLoserDialog(Dialog):
             "the level: after three deaths, or at once when an earlier run learned it."), lines=3)
         root.Add(f.grid, 1, wx.EXPAND | wx.ALL, 12)
         buttons = wx.BoxSizer(wx.HORIZONTAL)
-        for label, code in ((_("Save"), wx.ID_OK), (_("&Check only"), CHECK), (_("Sta&rt"), START)):
+        for label, code in ((_("Sa&ve"), wx.ID_OK), (_("&Check only"), CHECK), (_("Sta&rt"), START)):
             btn = wx.Button(self, label=label)
             btn.Bind(wx.EVT_BUTTON, with_code(self.done, code))
             buttons.Add(btn, 0, wx.RIGHT, 8)

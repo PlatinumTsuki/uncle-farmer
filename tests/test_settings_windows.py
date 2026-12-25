@@ -83,8 +83,36 @@ def test_travel_and_pets_keeps_only_travel_and_pets(frame: Any) -> None:
     try:
         travel = labels(tab(d, "Travel and pets"))
         assert not any("farming" in t.lower() or "Tools," in t for t in travel)
-        assert "End the run with the hearthstone" in travel
+        assert any(t.startswith("To end on a map without monsters, go home with the hearthstone first") for t in travel)
         assert all(editor.list.GetCount() == len(triggers.JOBS) for editor in d.trigger_editors.values())
+    finally:
+        d.Destroy()
+
+
+def test_the_stones_box_says_where_it_applies_and_saves_its_own_tick(frame: Any) -> None:
+    """"Use teleport stones and the hearthstone from the bag in routes and when stuck" (Advanced, Travel): its
+    text is the one the bot quotes when it keeps the hearthstone back; it is unticked unless ticked, and OK
+    writes the tick under the same key as ever."""
+    from conftest import returning
+    from unclefarmer import travel
+    from unclefarmer.gui.profile import AdvancedDialog
+    p = settings.load_profile("Hero")
+    d = AdvancedDialog(frame, "Hero", p)
+    d.EndModal = returning(None)                                       # type: ignore[method-assign]
+    try:
+        boxes = [c for c in checkboxes(tab(d, "Travel")) if "teleport stones" in c.GetLabel()]
+        assert len(boxes) == 1
+        box = boxes[0]
+        assert box.GetLabel().replace("&", "") == ("Use teleport stones and the hearthstone from the bag in routes "
+                                                   "and when stuck")
+        assert box.GetLabel().replace("&", "") == travel.STONES_BOX.replace("&", "")
+        assert box.GetValue() is False                                 # (the default, and a profile older than the box)
+        box.SetValue(True)
+        d.on_ok(wx.CommandEvent())
+        assert p["use_travel_items"] is True
+        box.SetValue(False)
+        d.on_ok(wx.CommandEvent())
+        assert p["use_travel_items"] is False
     finally:
         d.Destroy()
 

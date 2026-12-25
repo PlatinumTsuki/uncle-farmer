@@ -14,7 +14,8 @@ from test_triggers import triggered
 from test_schedule import Window, daily, fresh, T0, outcomes
 from unclefarmer import paths, settings, schedule
 from unclefarmer.engine import triggers, runner, dungeon
-from unclefarmer.gui import triggers as gui, schedules
+from unclefarmer.gui import listgestures, triggers as gui, schedules
+from unclefarmer.gui.common import ContextAction
 from unclefarmer.gui.mainparts.runs import RunsMixin
 from unclefarmer.gui.mainparts import runs as runs_gui
 
@@ -382,9 +383,9 @@ def test_trigger_context_actions_edit_toggle_and_remove_selected_row(monkeypatch
     parent = wx.Frame(None)
     editor = gui.SequenceEditor(parent, profile(triggers.step("restock"), triggers.step("clean_bag", 7, deterministic=True))["trigger_sequences"]["before"])
     entries: list[Any] = []
-    def capture_actions(owner: wx.Window, actions: list[gui.ContextAction]) -> None:
+    def capture_actions(owner: wx.Window, actions: list[ContextAction], *, restore_focus: bool = True) -> None:
         entries.extend(actions)
-    monkeypatch.setattr(gui, "popup_actions", capture_actions)
+    monkeypatch.setattr(listgestures, "popup_actions", capture_actions)
     editor.list.SetSelection(0 if mouse else 1)
     event = wx.ContextMenuEvent(wx.EVT_CONTEXT_MENU.typeId)
     if mouse:
@@ -392,9 +393,11 @@ def test_trigger_context_actions_edit_toggle_and_remove_selected_row(monkeypatch
         event.SetPosition(editor.list.ClientToScreen(wx.Point(5, 5)))
     else:
         event.SetPosition(wx.DefaultPosition)
-    editor.context_menu(event)
+    editor.gestures.on_menu(event)
     assert editor.list.GetSelection() == 1
-    assert len(entries) == 3 and all(action[2] for action in entries)
+    # Add, Edit, Enable/disable, Move up, Move down, Remove: the last of two rows can't move down
+    assert [action[2] for action in entries] == [True, True, True, True, False, True]
+    assert [action[0].split("\t")[1] for action in entries] == ["Ctrl+N", "Enter", "Ctrl+Space", "Alt+Up", "Alt+Down", "Delete"]
     rows = editor.value()["steps"]
     class EditDialog:
         def __init__(self, parent: Any, row: dict[str, Any], *, keyboard_names: tuple[str, ...] = ()) -> None:
@@ -407,11 +410,11 @@ def test_trigger_context_actions_edit_toggle_and_remove_selected_row(monkeypatch
         def ShowModal(self) -> int:
             return wx.ID_OK
     monkeypatch.setattr(gui, "StepEditor", EditDialog)
-    entries[0][1](wx.CommandEvent())
-    assert editor.rows[1]["delay"] == 12 and editor.rows[1]["deterministic"]
     entries[1][1](wx.CommandEvent())
-    assert not editor.rows[1]["enabled"] and editor.rows[0] == rows[0]
+    assert editor.rows[1]["delay"] == 12 and editor.rows[1]["deterministic"]
     entries[2][1](wx.CommandEvent())
+    assert not editor.rows[1]["enabled"] and editor.rows[0] == rows[0]
+    entries[5][1](wx.CommandEvent())
     assert editor.value()["steps"] == [rows[0]]
     buttons = [child.GetLabel() for child in editor.GetChildren() if isinstance(child, wx.Button)]
     assert len(buttons) == 3  # Add, Move up, Move down
@@ -424,13 +427,14 @@ def test_empty_trigger_context_actions_are_disabled(monkeypatch: pytest.MonkeyPa
     parent = wx.Frame(None)
     editor = gui.SequenceEditor(parent, {"steps": []})
     entries: list[Any] = []
-    def capture_actions(owner: wx.Window, actions: list[gui.ContextAction]) -> None:
+    def capture_actions(owner: wx.Window, actions: list[ContextAction], *, restore_focus: bool = True) -> None:
         entries.extend(actions)
-    monkeypatch.setattr(gui, "popup_actions", capture_actions)
+    monkeypatch.setattr(listgestures, "popup_actions", capture_actions)
     event = wx.ContextMenuEvent(wx.EVT_CONTEXT_MENU.typeId)
     event.SetPosition(wx.DefaultPosition)
-    editor.context_menu(event)
-    assert len(entries) == 3 and not any(action[2] for action in entries)
+    editor.gestures.on_menu(event)
+    # on an empty list only Add can be used (the others are greyed)
+    assert len(entries) == 6 and [action[2] for action in entries] == [True, False, False, False, False, False]
     parent.Destroy()
     app.ProcessPendingEvents()
 

@@ -74,6 +74,7 @@ class Stopped(Exception):
     #                 "stuck" (it needs its player), "refused" (nothing of it could be farmed: not ticked)
     plan_rule: bool  # the run ended the way the plan said (its stop_when rule, the next level, every farm done): no trouble
     stuck_in_zone: bool  # couldn't get out of a danger zone: the player takes over, nowhere else is walked to
+    told: bool      # its reason was said aloud when it was decided: the run's end writes it down but doesn't say it again
 
     def __init__(self, *args: object, final: bool = False) -> None:
         super().__init__(*args)

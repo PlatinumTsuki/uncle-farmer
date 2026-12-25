@@ -24,14 +24,13 @@ what arrives is counted from the bag, what was bought today is kept per characte
 from __future__ import annotations
 
 import copy
-import json
 import os
 import re
 import threading
 from collections.abc import Mapping, Sequence
 from typing import Any, TYPE_CHECKING, cast
 
-from .. import daily, gamelang, jsonio, knowledge, paths, stats
+from .. import daily, gamelang, jsonio, keepkeys, knowledge, paths, stats
 from ..i18n import _
 from . import market, town
 from .botparts.base import Stopped
@@ -101,8 +100,7 @@ def _path() -> str:
 
 def _today() -> dict[str, int]:
     try:
-        with open(_path(), encoding="utf-8") as f:
-            got = json.load(f)
+        got: object = jsonio.read(_path(), None)         # (utf-8-sig: a file saved in Notepad starts with a byte order mark)
     except (OSError, ValueError):
         return {}
     if not jsonio.is_object(got) or got.get("day") != daily.game_day():
@@ -119,13 +117,28 @@ def bought_today(character: str) -> int:
         return _today().get(character, 0)
 
 
+def _file_today() -> dict[str, Any]:
+    """The file's object while it is today's ({} for another day's, one that isn't an object, or one that can't be
+    read): what the next write starts from, to keep what it holds that this version doesn't read."""
+    try:
+        got: object = keepkeys.patiently(lambda: jsonio.read(_path(), None))      # (waited for: a write without it loses the keys)
+    except (OSError, ValueError):
+        return {}
+    return got if jsonio.is_object(got) and got.get("day") == daily.game_day() else {}
+
+
 def set_bought_today(character: str, n: int) -> None:
-    """Keep what this character bought today (the player may set it in the tool's window too)."""
-    with _lock:
-        data = _today()
-        data[character] = max(0, min(DAILY_MOST, int(n)))
+    """Keep what this character bought today (the player may set it in the tool's window too). What the file
+    holds for the other characters stays as it is whatever it is (a count this version can't read too), and
+    so do the keys a newer version added - for today only: a new day starts a file of its own."""
+    with _lock, jsonio.lock_for(_path()):
+        on_file = _file_today()
+        kept: object = on_file.get("bought")
+        bought: dict[str, Any] = dict(kept) if jsonio.is_object(kept) else {}
+        bought[character] = max(0, min(DAILY_MOST, int(n)))
+        body = {"day": daily.game_day(), "bought": bought, **keepkeys.unknown(on_file, ("day", "bought"))}
         try:
-            jsonio.save(_path(), {"day": daily.game_day(), "bought": data}, indent=1)   # (atomic: a crash keeps the old)
+            jsonio.save(_path(), body, indent=1)   # (atomic: a crash keeps the old)
         except OSError:
             pass
 
@@ -283,6 +296,7 @@ class _Run:
         self.fails = 0
         set_bought_today(self.who, bought_today(self.who) + got)
         stats.moved(self.b, "bought", lot.name, got)
+        town.took_in(self.b, lot.name, got)       # yours, not what a run picked up (only_this_run)
         self.b.log(_("bought {n} {item} for {cost} gold coins - {left} left to buy today",
                      n=got, item=lot.name, cost=got * lot.price, left=self.left))
         if self.left <= 0:

@@ -13,6 +13,18 @@ only repeat what ended them.
 
 A row is only taken up by the same plan or script, unchanged: script.Runner skips straight to the
 saved line, still reading the lines on the way that set how the run ends (stop_when, keep_drop...).
+
+A row saved once the script's own lines are over - while its on_stop block runs, or on the way to the
+end place that follows it - carries one more key, ON_STOP: why the lines ended (the end, or a Stop
+rule, with what the end of the run needs of it), whether the run had farmed, the last line the
+script's own lines reached and where on_stop is. Such a row's own "path" says the script's lines are
+all done, so a version that knows nothing of the key skips them and runs on_stop from its start.
+A run carried on from one runs what is left of on_stop and ends the way the script ended: it never
+runs the script's own lines again (on_stop_cause).
+
+A row also keeps the bag the run began with ("bag_start", by item number: what only_this_run leaves
+alone), so that a run carried on is the same run: what its first part picked up is still its own.
+A row saved once the script's own lines are over carries it too.
 """
 
 from __future__ import annotations
@@ -20,7 +32,8 @@ from __future__ import annotations
 import hashlib
 import os
 import threading
-from typing import Any
+from collections.abc import Mapping
+from typing import Any, cast
 
 from .. import daily, jsonio, paths
 
@@ -34,6 +47,10 @@ RESTARTS_MOST = 3                   # ... at most this many times a game day: a 
 KEPT = frozenset({"stop_when", "end_at", "keep_drop", "keep_level", "triggers", "sound_watch", "sound_mute",
                   "login"})
 OPENS = frozenset({"repeat", "while", "if", "call"})   # lines with a block of their own to go into
+ON_STOP = "on_stop"                 # the key of a row saved once the script's own lines are over (on_stop_cause)
+STOP_FLAGS = ("final", "stay", "asked", "plan_rule")     # what a Stopped says of how the run ends (botparts.base)
+ON_PURPOSE = "on_purpose"           # in the ON_STOP key: the script's lines were ended by a rule, the day's stop or a call
+MESSAGE_MOST = 300                  # characters of the stop's words kept in a row
 
 _lock = threading.Lock()
 
@@ -146,6 +163,98 @@ def note_restart(key: str, day: str | None = None) -> int:
         except OSError:
             pass
     return count
+
+
+def _frame(saved: dict[str, Any]) -> dict[str, Any]:
+    """A saved frame of a block, each number read as a number: a row edited by hand (a line "x", a turn of
+    2.5 minutes) must not end a run that carries on from it. What a line keeps in its frame besides
+    (an XP loser's goal is an object) stays as it was."""
+    got = dict(saved)
+    for key, kind in (("i", int), ("turn", int), ("branch", int), ("farm_kills", int), ("farm_minutes", float)):
+        if key in got:
+            try:
+                got[key] = kind(got[key])
+            except (TypeError, ValueError, OverflowError):
+                del got[key]
+    return got
+
+
+def on_stop_cause(row: dict[str, Any]) -> dict[str, Any] | None:
+    """What a row saved once the script's own lines were over says (ON_STOP), read defensively: None for
+    any other row - every row an older version wrote, and every row saved while the lines ran - and
+    for a key that isn't an object (a hand-edited file never gets further than here). Else:
+      why     "end" (the lines finished, or `stop` ended them) or "stopped" (a Stopped did)
+      farmed  the run had farmed (the after-stop action and the After list are for those)
+      upto    the top-level line the lines had reached (what set how the run ends, before it, is
+              read again); None when the row doesn't say: every one of them is
+      path    where in on_stop the run was: its frames (the lines of an on_stop block that is done
+              give one frame, past its last line)
+      and, for "stopped" only and each only when it was so: message (what the stop said), final,
+      stay, asked, plan_rule (the stop's own flags), chain_end (what a character chain does next) and
+      on_purpose (the lines were ended by a rule, the day's stop or a call, not by trouble)."""
+    raw: Any = row.get(ON_STOP)
+    if not isinstance(raw, dict):
+        return None
+    saying = cast("dict[str, Any]", raw)
+    stopped = saying.get("why") == "stopped"
+    cause: dict[str, Any] = {"why": "stopped" if stopped else "end", "farmed": saying.get("farmed") is True,
+                             "upto": None, "path": []}
+    upto = saying.get("upto")
+    if isinstance(upto, int) and not isinstance(upto, bool) and upto >= 0:
+        cause["upto"] = upto
+    where: Any = saying.get("path")
+    if isinstance(where, list):
+        cause["path"] = [_frame(cast("dict[str, Any]", f)) for f in cast("list[Any]", where) if isinstance(f, dict)]
+    if stopped:
+        message = saying.get("message")
+        if isinstance(message, str) and message:
+            cause["message"] = message[:MESSAGE_MOST]
+        for flag in STOP_FLAGS + (ON_PURPOSE,):
+            if saying.get(flag) is True:
+                cause[flag] = True
+        end = saying.get("chain_end")
+        if isinstance(end, str) and end:
+            cause["chain_end"] = end
+    return cause
+
+
+def bag_to_row(start: Mapping[int | str, int]) -> dict[str, int]:
+    """What a run's start of the bag (town.bag_by_key's keys) is saved as: "#101" for the game's item
+    number, "n:wolf fur" for an item only a name tells (an agent older than 9)."""
+    return {("#%d" % key) if isinstance(key, int) else "n:" + key: n for key, n in start.items()}
+
+
+def bag_row(bot: object) -> dict[str, int] | None:
+    """The start of the bag a run's bot holds, as a row keeps it - None while it has none (a run that
+    hasn't farmed yet, a tool) or never could read it (the run then reads its start again)."""
+    start: Mapping[int | str, int] | None = getattr(bot, "bag_start", None)
+    if start is None or getattr(bot, "bag_start_unknown", False):
+        return None
+    return bag_to_row(start)
+
+
+def bag_from_row(raw: object) -> dict[int | str, int] | None:
+    """The start of the bag a saved row holds, all of it or nothing: one damaged entry (a key that is
+    neither "#<number>" nor "n:<name>", a count that isn't a whole number of 0 or more) throws the
+    whole start away, for a lost entry would read as "none at the start" - the whole stock the player
+    had counted as picked up. None too when the row has none (a row of an older version): the run
+    reads its start again."""
+    if not jsonio.is_object(raw):
+        return None
+    out: dict[int | str, int] = {}
+    for text, n in raw.items():
+        if type(n) is not int or n < 0:
+            return None
+        key: int | str
+        number = text[1:]
+        if text.startswith("#") and number.isascii() and number.isdecimal() and int(number) > 0:      # (not "²" or "①": int() has none)
+            key = int(number)
+        elif text.startswith("n:") and text[2:].strip():
+            key = text[2:]
+        else:
+            return None
+        out[key] = n
+    return out
 
 
 def item_of(row: dict[str, Any]) -> tuple[str, str] | None:

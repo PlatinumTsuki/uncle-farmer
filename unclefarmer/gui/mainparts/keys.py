@@ -292,6 +292,7 @@ class KeysMixin(FrameParts):
     action_handlers: dict[str, Handler]      # action id -> what it does (the menus' own handlers)
     action_ids: dict[str, int]               # action id -> its command id (a menu item's, or its own)
     menu_bases: dict[str, tuple[wx.MenuItem, str]]   # action id -> its menu item and label without keys
+    action_copies: dict[str, list[tuple[wx.MenuItem, str]]]   # action id -> its entries in other menus, likewise
     hotkeys_refused: set[str]                # actions whose everywhere keys another program holds
     game_hotkeys: list[int]                  # the hotkeys held while a game is in front (IN_GAMES)
     game_keys_on: bool
@@ -405,6 +406,9 @@ class KeysMixin(FrameParts):
         self.shortcut_table = table
         for action_id, (item, base) in self.menu_bases.items():
             item.SetItemLabel(menu_label(self, action_id, base))
+        for action_id, copies in getattr(self, "action_copies", {}).items():
+            for entry, base in copies:
+                entry.SetItemLabel(menu_label(self, action_id, base))
         install_accelerators(self)
         self.register_hotkeys()
 

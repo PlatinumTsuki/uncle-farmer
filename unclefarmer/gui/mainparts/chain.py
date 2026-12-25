@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING, Any
 import wx
 
 from ... import daily, settings
-from ...engine import autopilot, chain, logout
+from ...engine import autopilot, chain, logout, lost
 from ...i18n import _
 from ...link import AgentError, AgentLink
 from ..autopilot import plan_text
@@ -102,6 +102,9 @@ class ChainMixin(FrameParts):
             self.Bind(wx.EVT_TIMER, lambda e: self.chain_tick(), self.chain_timer)
         self.chain_timer.Start(TICK_MS)
         self.say(_("Character chain: {n} characters, one after the other", n=len(rows)))
+        if all(row.lost for row in rows):
+            self.say(_("Character chain: every row is disabled, its plan was deleted. Run, Disabled items lists "
+                       "them."), event=True)
         self.chain_later(st, 0)
         return _("Starting the character chain.")
 
@@ -149,6 +152,10 @@ class ChainMixin(FrameParts):
         st = self.chain_state
         if st is None or self.destroyed or st.phase == "logout":
             return
+        if self.lost_pending and self.restore_lost():
+            # a plan made again meanwhile enabled what its deletion disabled: the lists show what is there now
+            # (only then: the lists are not rebuilt, and the player's choice in them is not reset, at every step)
+            self.fill_runs()
         _end, blocked = daily.plan(settings.load_app())
         st.advance = False
         rows = [row for row in st.rows if row.do == "gather"] if blocked else st.rows
@@ -175,6 +182,12 @@ class ChainMixin(FrameParts):
             self.cancel_chain(_("The character chain stopped: another bot is running in its game."))
             return
         st.current, st.since = row, self.clock.time()
+        why = self.chain_row_off(row)
+        if why is not None:              # said before the game's character is changed for a row with nothing to run
+            st.failed[row.profile] = chain.TRIES
+            self.say(why, event=True)
+            self.chain_later(st)
+            return
         if who and not settings.is_profile_of(who, row.profile):
             st.phase = "logout"
             self.say(_("Character chain: logging {old} out for {new}", old=settings.profile_display(who),
@@ -204,6 +217,27 @@ class ChainMixin(FrameParts):
             return
         self.say(_("Character chain: {name}, {what}", name=settings.profile_display(row.profile),
                    what=self.item_label(item)), event=True)
+
+    def chain_row_off(self, row: chain.Row) -> str | None:
+        """Why the row has nothing to run today, as the line to say (None: it has something). A row whose plan
+        was deleted is disabled (engine/lost.py), and one whose plan or Autopilot day isn't there has nothing:
+        either is left out, before anything is done to the game's character."""
+        name = settings.profile_display(row.profile)
+        nothing = _("Character chain: {name} has nothing to run (its plan or its Autopilot day isn't there) - "
+                    "left out today", name=name)
+        if row.do == "plan":
+            if row.lost:
+                return _("Character chain: {name} is disabled, {lost} was deleted - left out today", name=name,
+                         lost=lost.thing(row.lost))
+            return nothing if ("plan", row.plan) not in self.items else None
+        if row.do != "autopilot":
+            return None
+        p = settings.load_profile(row.profile)
+        gone = lost.day_lost(p, self.items)
+        if gone:
+            return _("Character chain: {name} is disabled, {lost} was deleted - left out today", name=name,
+                     lost=lost.thing(gone))
+        return nothing if lost.day_dead(p, row.profile, self.items, named=False) else None
 
     def chain_item(self, row: chain.Row) -> Item | None:
         """Resolve the row to the same item a standalone run would start."""
