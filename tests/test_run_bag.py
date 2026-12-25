@@ -1179,7 +1179,7 @@ def test_an_exported_tick_is_kept_and_an_old_default_is_not(saved_profiles: Path
 def test_a_file_exported_before_comes_in_unticked(envelope: bool, saved_profiles: Path) -> None:
     """A profile file or an export from before holds the old default: it imports unticked, over a
     destination that had the box ticked too."""
-    data: dict[str, Any] = {"attack_keys": ["j"], "only_this_run": True}
+    data: dict[str, Any] = {"attack_keys": ["j"], "hp_key": "auto", "sheet_every": 600, "only_this_run": True}
     if envelope:
         data = {"format": settings.PROFILE_EXPORT_FORMAT, "version": settings.PROFILE_EXPORT_VERSION,
                 "character": "Hero", "settings": data}

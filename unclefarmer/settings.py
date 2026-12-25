@@ -1241,12 +1241,16 @@ UPGRADES: list[Callable[[dict[str, Any]], None]] = [
     _upgrade_empty_keys,
 ]
 
-# The marks the one-time changes of a default above leave in a profile. A file that holds only some of a
-# character's choices is not a profile an older version saved: what it names was chosen, so its import
-# starts with those changes marked as made (read_profile_import).
+# The marks the one-time changes of a default above leave in a profile. A plain file without one of the
+# SAVED_PROFILE_KEYS is no profile an older version saved: what it names was chosen, so its import starts
+# with those changes marked as made (read_profile_import).
 ONE_TIME_MARKS = ("shard_lists", "potions_auto", "pet_potions_auto", "sheet_quiet", "no_damage_quick",
                   "bag_really_full", "class_reach", "skip_before_ticked", "low_hp_defaults",
                   "only_this_run_unticked")
+# What tells a profile as the app saved it from a file written by hand for a few choices: the app saves
+# every value, these three since its first version, and a hand-made file hardly names them all. One of
+# them proves nothing: the attack keys or the PK mode alone (PROFILE_MARKS) are a likely thing to write.
+SAVED_PROFILE_KEYS = ("attack_keys", "hp_key", "sheet_every")
 
 
 def save_profile(character: str, data: dict[str, Any]) -> None:
@@ -1406,14 +1410,15 @@ def read_profile_import(path: str) -> tuple[str, dict[str, Any], bool]:
 
     What is accepted: a JSON object that is either an export (the format and the version of
     PROFILE_EXPORT_FORMAT, a character name and its settings: no mark of a profile needed, it is
-    ours) or a plain file, which has no ``format``: a saved profile (it holds one of the
+    ours) or a plain file, which has no ``format``: one that holds a mark of a profile (one of the
     PROFILE_MARKS, whatever else it holds) or one with only some of a character's choices
     (_some_choices).  Anything else is refused with a ValueError, whose text says what the file looks
     like when it is another file of the app (settings.json, a plan).  An import replaces all of a
     character's choices: a file must not be taken for a profile because it shares a name with one (the
     app's settings share game_speech, a plan drop_keep_minutes and level_keep_xp), and the choices a
-    file doesn't name go back to their defaults. What a file with only some choices does name is taken
-    as written (ONE_TIME_MARKS): a saved profile or an export is brought up to date as when it is loaded.
+    file doesn't name go back to their defaults. What a plain file does name is taken as written
+    (ONE_TIME_MARKS), unless it is a profile as the app saved it (it holds all the SAVED_PROFILE_KEYS):
+    that one, like an export, is brought up to date as when it is loaded.
 
     A file that cannot be read (missing, empty, not text, not JSON) or that nests more than
     MAX_NESTING levels is refused in plain words as well, never with the parser's own text and never
@@ -1434,9 +1439,9 @@ def read_profile_import(path: str) -> tuple[str, dict[str, Any], bool]:
         if not json.is_object(data):
             raise ValueError(_("the character-settings file has no settings"))
     else:
-        # A plain file: a saved profile (it holds one of the PROFILE_MARKS), or one with only some of a
-        # character's choices (_some_choices): the import question then says that every other choice goes
-        # back to its default (see import_confirmation). The app's settings.json and plans are refused:
+        # A plain file: one with a mark of a profile (PROFILE_MARKS), or with only some of a character's
+        # choices (_some_choices): the import question says when every other choice goes back to its
+        # default (see import_confirmation). The app's settings.json and plans are refused:
         # they share a few names with a profile (game_speech, drop_keep_minutes, level_keep_xp), and
         # without this an unrelated JSON object would silently become default profile settings.
         if not _a_profile(raw) and not _some_choices(raw):
@@ -1465,8 +1470,8 @@ def read_profile_import(path: str) -> tuple[str, dict[str, Any], bool]:
         raise ValueError(_("this isn't a character-settings file")) from None
     _drop_character_specific(profile)
     left_out = set(PROFILE_DEFAULTS) - CHARACTER_SPECIFIC_PROFILE_KEYS - set(data)
-    if "format" not in raw and not _a_profile(raw):
-        profile.update(dict.fromkeys(ONE_TIME_MARKS, True))      # (only some choices: kept as written)
+    if "format" not in raw and not all(key in raw for key in SAVED_PROFILE_KEYS):
+        profile.update(dict.fromkeys(ONE_TIME_MARKS, True))      # (written by hand: kept as written)
     return str(source).strip(), _upgrade(profile), bool(left_out)
 
 

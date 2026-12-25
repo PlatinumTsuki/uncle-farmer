@@ -51,9 +51,10 @@ def resave(character: str) -> None:
 
 # ---------------------------------------------------------------- profiles
 OLD_PROFILE: dict[str, Any] = {
-    # the two keys every profile the app ever wrote has (settings.PROFILE_MARKS), and a few values of a version
-    # that knew far fewer settings: most keys are simply not there
-    "attack_keys": ["j", "y"], "pk_mode": 2, "attack_gap": 0.5, "hp_potion": "Large Red Potion",
+    # keys every profile the app ever wrote has (settings.PROFILE_MARKS, settings.SAVED_PROFILE_KEYS), and a
+    # few values of a version that knew far fewer settings: most keys are simply not there
+    "attack_keys": ["j", "y"], "pk_mode": 2, "hp_key": "auto", "sheet_every": 600,
+    "attack_gap": 0.5, "hp_potion": "Large Red Potion",
     "bag_rules": {"wolf fur": {"action": "sell", "keep": 3}},
     "restock": [{"item": "Large Red Potion", "to": 20}],
     # what a newer version wrote, that this one has never heard of

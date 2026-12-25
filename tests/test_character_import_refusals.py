@@ -244,13 +244,42 @@ def test_what_a_file_with_a_few_settings_names_is_kept_as_written(tmp_path: Path
     assert {key: saved[key] for key in named} == named
 
 
+@pytest.mark.parametrize("marks", [
+    {"attack_keys": ["q"]}, {"pk_mode": 2}, {"_unclefarmer_character_identity": "Hero\x1fS1\x1f7"},
+    {"attack_keys": ["q"], "pk_mode": 2}, {"attack_keys": ["q"], "hp_key": "auto"},
+    {"attack_keys": ["q"], "sheet_every": 300}, {"hp_key": "auto", "sheet_every": 300}],
+    ids=lambda marks: "+".join(marks))
+def test_a_hand_made_file_keeps_what_it_names_even_beside_a_mark_of_a_profile(
+        tmp_path: Path, marks: dict[str, Any]) -> None:
+    """The attack keys or the PK mode make a file a character's, not a profile an older version saved."""
+    named = {"only_this_run": True, "skip_before_on_farm": False, "attack_range": 7}
+    _source, got, _left = settings.read_profile_import(str(put(tmp_path, {**marks, **named})))
+    assert {key: got[key] for key in named} == named
+    settings.import_profile(hero(), got)
+    saved = settings.load_profile(hero())                       # ... and still once saved and loaded again
+    assert {key: saved[key] for key in named} == named
+
+
 def test_an_older_saved_profile_is_still_brought_up_to_date_on_import(tmp_path: Path) -> None:
-    old = {"pk_mode": 2, "only_this_run": True, "skip_before_on_farm": False}
-    _source, got, _left = settings.read_profile_import(str(put(tmp_path, old)))
-    assert got["only_this_run"] is False and got["skip_before_on_farm"] is True
-    export = {"format": settings.PROFILE_EXPORT_FORMAT, "version": 1, "character": "Old",
-              "settings": {"only_this_run": True}}
-    assert settings.read_profile_import(str(put(tmp_path, export, "old.json")))[1]["only_this_run"] is False
+    # as a version of the app saved it: every value it knew, its old defaults among them, and no mark
+    # of a one-time change
+    saved: dict[str, Any] = {"attack_keys": ["j"], "hp_key": "auto", "sheet_every": 60, "pk_mode": 2,
+                             "only_this_run": True, "skip_before_on_farm": False, "attack_range": 7}
+    export = {"format": settings.PROFILE_EXPORT_FORMAT, "version": 1, "character": "Old", "settings": saved}
+    for raw in (saved, export, {"format": export["format"], "version": 1, "character": "Old",
+                                "settings": {"only_this_run": True}}):
+        _source, got, _left = settings.read_profile_import(str(put(tmp_path, raw)))
+        assert got["only_this_run"] is False, raw
+    _source, got, _left = settings.read_profile_import(str(put(tmp_path, saved)))
+    assert got["skip_before_on_farm"] is True and got["attack_range"] == "auto" and got["sheet_every"] == 600
+
+
+def test_every_saved_profile_holds_what_tells_it_from_a_hand_made_file() -> None:
+    """An import brings a plain file up to date only when it holds all of SAVED_PROFILE_KEYS: no step of
+    an upgrade may take one out of a profile, and an export keeps them."""
+    upgraded = settings._upgrade(copy.deepcopy(settings.PROFILE_DEFAULTS))     # pyright: ignore[reportPrivateUsage]
+    keys = set(settings.SAVED_PROFILE_KEYS)
+    assert keys <= set(upgraded) and not keys & settings.CHARACTER_SPECIFIC_PROFILE_KEYS
 
 
 def test_every_one_time_change_of_a_default_has_its_mark_listed() -> None:
@@ -532,7 +561,7 @@ def test_the_apps_settings_and_a_plan_each_have_keys_of_their_own_to_be_told_by(
 def test_every_profile_the_app_saves_holds_a_mark_so_it_can_be_imported_again(tmp_path: Path) -> None:
     def marked(key: str) -> bool:
         data = json.loads(Path(settings.profile_path(key)).read_text(encoding="utf-8"))
-        return any(mark in data for mark in settings.PROFILE_MARKS)
+        return any(mark in data for mark in settings.PROFILE_MARKS) and set(settings.SAVED_PROFILE_KEYS) <= set(data)
 
     settings.save_profile("Plain", dict(settings.PROFILE_DEFAULTS))                     # from the defaults
     settings.save_profile("Fresh", settings.load_profile("Fresh"))                      # a new character, as a run makes it
