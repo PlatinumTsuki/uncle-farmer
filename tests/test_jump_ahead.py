@@ -142,6 +142,14 @@ def test_a_slanted_jump_lands_on_a_slanted_way(grid: Map) -> None:
     assert b.pos[0] == pytest.approx(10.0 + 12 / math.sqrt(2)) and b.pos[1] == pytest.approx(10.0 + 12 / math.sqrt(2))
 
 
+def test_no_jump_while_the_skills_are_held(grid: Map) -> None:
+    b = JumpBot()
+    b.skills_blocked = True                                     # a walk to a corpse in a secret room
+    assert not b._jump_ahead([(40, 10)]) and b.keys == []
+    b.skills_blocked = False
+    assert b._jump_ahead([(40, 10)]) and len(b.keys) == 1       # the same walk otherwise jumps
+
+
 def test_no_press_with_nothing_selected_or_a_dead_one(grid: Map) -> None:
     b = JumpBot(selected=False)
     assert not b._jump_ahead([(40, 10)]) and b.keys == []       # the game wouldn't jump: no press at all
