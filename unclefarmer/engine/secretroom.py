@@ -2,7 +2,8 @@
 
 The assistant does the killing; the character can walk but not attack. So one look (tick) is: the
 usual Stop, pause and daily stop; a death or a hit (a red potion); popups; what players asked by
-private message (home, come...); while practising, the drop time kept in reserve; a full bag
+private message (home, come...); while practising, the drop time kept in reserve and the stop
+before the next level; a full bag
 (thrown away and stored on the spot, at the room's own storehouse - there is no shop, and nothing
 is ever sold); the fresh corpses the assistants leave; and now and then the Manager's count of the
 assistant's kills and of the practice time left. Game facts: menus and NPCs as seen in room 205.
@@ -148,6 +149,16 @@ def drop_reached(b: Bot, force: bool = False) -> bool:
     return got is not None and got[1] <= 0
 
 
+def level_near(b: Bot, force: bool = False) -> int | None:
+    """The experience the next level still needs, when that is under what "Stop before the next level" (or the
+    plan's keep_level) keeps: the assistant's kills give experience. None when there is no such stop."""
+    goal = b.level_goal()
+    if not goal:
+        return None
+    need = (b.refresh_sheet(force=force) or {}).get("xp_needed")
+    return int(need) if isinstance(need, (int, float)) and 0 <= need < goal else None
+
+
 def house(b: Bot) -> tuple[int, str, float, float]:
     """The storehouse in the room we stand in, as an NPC town.visit can go to."""
     mid = b.map_id()
@@ -237,7 +248,7 @@ def every(b: Bot) -> float:
 
 def tick(b: Bot, visit: Visit) -> str:
     """One look around in the room. "" to go on, else why the stay is over: "out" (the game moved
-    us, or a request did), "drop", "full", "unload" or "time"."""
+    us, or a request did), "drop", "level", "full", "unload" or "time"."""
     b.check()
     if not in_secret_room(b):
         return "out"
@@ -253,6 +264,10 @@ def tick(b: Bot, visit: Visit) -> str:
         if drop_reached(b):
             b.log(_("the drop time is down to what you keep - leaving the secret room"), speak=True)
             return "drop"
+        need = level_near(b)
+        if need is not None:
+            b.log(_("the next level needs only {n} experience - leaving the secret room", n=need), speak=True)
+            return "level"
     if now >= visit.bag_next:
         why = look_bag(b, visit, practising)
         if why:

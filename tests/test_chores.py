@@ -151,6 +151,9 @@ class Game:
     def drop_to_farm(self, sheet: dict[str, Any]) -> tuple[float, float] | None:
         return None
 
+    def level_goal(self) -> int | None:
+        return None
+
     def leave_instance(self) -> bool:
         self.left = True
         self.mid = 1041

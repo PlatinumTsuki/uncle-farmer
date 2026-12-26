@@ -12002,6 +12002,13 @@ msgid ""
 msgstr ""
 "sonraki seviye için yalnızca {n} deneyim gerekiyor - güvenli bir yere gidip duruluyor"
 
+msgid "the next level needs only {n} experience - leaving the secret room"
+msgstr ""
+
+msgid ""
+"the next level needs only {n} experience - no practice in the secret room"
+msgstr ""
+
 msgid "the next level needs only {n} experience - not going into {cave}"
 msgstr ""
 "sonraki seviye için yalnızca {n} deneyim gerekiyor - {cave} içine girilmiyor"

@@ -596,6 +596,37 @@ def test_no_practice_for_potions_with_a_restart_near_or_no_drop_time(
     assert not any("town" in ln for ln in g.lines)                  # no word of a town trip
 
 
+def near_level(g: Game, after: float = 0.0) -> None:
+    """"Stop before the next level" at 100000, reached once the clock is past `after`."""
+    g.level_goal = lambda: 100000  # type: ignore[method-assign]
+    g.refresh_sheet = lambda force=False: {"xp_needed": 50000 if g.clock.now >= after else 500000}  # type: ignore
+
+
+def test_practice_leaves_the_room_before_the_next_level(world: type[Game]) -> None:
+    g, c = waiting(world)
+    near_level(g, after=1000 * HALF + 200)
+    chores.share_visit(as_bot(g), c, practise=60)
+    assert g.left is True and g.clock.now < 1000 * HALF + 300
+    assert any("needs only 50000" in ln and "leaving" in ln for ln in g.lines)
+
+
+def test_a_next_level_already_near_means_a_share_only(world: type[Game]) -> None:
+    g, state = room_game(world)
+    g.clock.now = 1000 * HALF + 300
+    near_level(g)
+    chores.share_visit(as_bot(g), cfg(secret_room=True), practise=60)
+    assert len(state.shared) == 1 and g.left is True and g.clock.now < 1000 * HALF + 400
+    assert any("no practice" in ln for ln in g.lines)
+
+
+def test_no_practice_for_potions_next_to_a_level(world: type[Game]) -> None:
+    g, _state = room_game(world)
+    near_level(g)
+    with pytest.raises(Stopped, match="next level"):
+        chores.practise_for_potions(as_bot(g))
+    assert g.talked == []
+
+
 @pytest.mark.parametrize("ticked", [False, True])
 def test_practice_for_potions_shares_only_when_that_chore_is_ticked(world: type[Game], ticked: bool) -> None:
     g, state = room_game(world)

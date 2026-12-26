@@ -12410,6 +12410,13 @@ msgid ""
 msgstr ""
 "il ne manque que {n} d'expérience pour le niveau suivant - départ vers un lieu sûr et arrêt"
 
+msgid "the next level needs only {n} experience - leaving the secret room"
+msgstr ""
+
+msgid ""
+"the next level needs only {n} experience - no practice in the secret room"
+msgstr ""
+
 msgid "the next level needs only {n} experience - not going into {cave}"
 msgstr ""
 "le prochain niveau ne demande plus que {n} d'expérience : pas d'entrée dans {cave}"

@@ -12338,6 +12338,13 @@ msgid ""
 msgstr ""
 "agle level ko sirf {n} experience chahiye - kisi mahfooz jagah ja kar ruk rahe hain"
 
+msgid "the next level needs only {n} experience - leaving the secret room"
+msgstr ""
+
+msgid ""
+"the next level needs only {n} experience - no practice in the secret room"
+msgstr ""
+
 msgid "the next level needs only {n} experience - not going into {cave}"
 msgstr "agle level ko sirf {n} experience chahiye - {cave} mein nahin ja rahe"
 

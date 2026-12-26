@@ -1551,6 +1551,9 @@ def _unload_trip(b: Bot, visit: secretroom.Visit) -> bool:
     if secretroom.drop_reached(b, force=True):
         b.log(_("the drop time is down to what you keep - no more practice in the secret room"), speak=True)
         return False
+    if (need := secretroom.level_near(b, force=True)) is not None:
+        b.log(_("the next level needs only {n} experience - no practice in the secret room", n=need), speak=True)
+        return False
     return True
 
 
@@ -1574,6 +1577,11 @@ def _visit(b: Bot, cfg: dict[str, Any], seconds: float, back_to: town.Place | No
         if until_done:
             raise Stopped(_("drop time used up"))
         b.log(_("the drop time is down to what you keep - no practice in the secret room"), speak=True)
+        seconds = 0.0
+    if seconds and (need := secretroom.level_near(b, force=True)) is not None:
+        if until_done:
+            raise Stopped(_("stopped before the next level"))
+        b.log(_("the next level needs only {n} experience - no practice in the secret room", n=need), speak=True)
         seconds = 0.0
     visit = secretroom.Visit(left=seconds, read=_read_manager)
     back = False
