@@ -16,8 +16,9 @@ from ... import atlas, dangerzones, travel
 from ...atlaslib import MapModel
 from ...settings import PK_MODES, TARGET_MODES
 from ...i18n import _
+from ... import stats
 from .. import (beasts, bosses, chesthunt, chests, corpses, dungeonhold, gearthrow, hazards, keyslots, pets, poisonmap,
-               refusals, restarts, teamhunt, teamlead, watchdog, xpcard, zonefarm)
+               refusals, restarts, secretroom, teamhunt, teamlead, watchdog, xpcard, zonefarm)
 from .base import (MOVE_SHOT_REACH, GameLost, LosingFight, Respawned, Stopped, WrongCharacter, snap_map)
 from .parts import as_bot, EndPlace, Parts
 
@@ -267,7 +268,8 @@ class FarmingMixin(Parts):
             farmed_map = None if instance else map_id
             with hazards.around_farm(as_bot(self), farmed_map, drawn), \
                     poisonmap.around_farm(as_bot(self), farmed_map, loop):
-                self._farm_loop(map_id, area, only, skip, avoid, loop, chase, done, sighted, last_supply_check)
+                gone = self._farm_loop_or_potions(
+                    map_id, area, only, skip, avoid, loop, chase, done, sighted, last_supply_check)
         finally:
             self._farm_ends(tally)
             self.farming_on = None
@@ -277,7 +279,53 @@ class FarmingMixin(Parts):
             self.spot_no_go = []
             self.timing_report(final=True)
             self.timing = None
-        self.log(_("finished farming {map}", map=atlas.label(map_id)))
+        self._farm_over(map_id, gone)
+
+    def _farm_loop_or_potions(
+            self, map_id: int, area: Sequence[float] | None, only: str, skip: str,
+            avoid: list[tuple[float, float, float, float]], loop: list[tuple[int, int]] | None,
+            chase: float | None, done: Callable[[], bool], sighted: Callable[[dict[str, Any]], bool],
+            last_supply_check: float) -> Stopped | None:
+        """The farm loop. A stop for want of potions with practice in the secret room wanted first
+        is given back instead of raised, so that the farm is over before we leave for it."""
+        try:
+            self._farm_loop(map_id, area, only, skip, avoid, loop, chase, done, sighted, last_supply_check)
+        except Stopped as e:
+            if not getattr(e, "practise", ""):
+                raise
+            return e
+        return None
+
+    def _farm_over(self, map_id: int, gone: Stopped | None) -> None:
+        """The farm is over. gone: out of potions - practise first, then the run ends as for any
+        potion stop (on_stop, the end place...)."""
+        if gone is None:
+            self.log(_("finished farming {map}", map=atlas.label(map_id)))
+            return
+        self._practise_instead(gone.practise)
+        raise gone
+
+    def _practise_instead(self, kind: str) -> None:
+        """Out of potions: practise in the secret room, which needs none, before the run ends. A
+        death on the way or in there is tried again, twice at most; a visit that can't be made is
+        told and left, so that nothing ever farms on without potions. A stop of its own (Stop, the
+        daily stop, home or come) takes the potion stop's place."""
+        from .. import chores          # chores uses the town errands, which use the whole Bot
+        self.practising_without = [kind]      # kept in the run's place: a run carried on stops again
+        self.log(_("out of potions - practising in the secret room instead"), speak=True)
+        with stats.doing(self, "secret_room"):
+            for _try in range(3):
+                try:
+                    as_bot(self).defend()
+                    chores.practise_for_potions(as_bot(self))
+                    return
+                except Respawned:
+                    self.log(_("died on the way to the secret room or in it"))
+                except Stopped as e:
+                    if secretroom.ends_the_run(as_bot(self), e):
+                        raise
+                    self.log(_("couldn't practise in the secret room: {why}", why=e), speak=True)
+                    return
 
     @staticmethod
     def _farm_avoid(map_id: int, elites: bool, bosses: bool) -> list[tuple[float, float, float, float]]:

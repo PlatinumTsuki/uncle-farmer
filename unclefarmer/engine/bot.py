@@ -82,6 +82,7 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         self._potions_out = {}    # kind -> when the bag first read none
         self._potions_warned = set()
         self._potions_warned_out = set()
+        self.practising_without: list[str] = []   # out of these, practising in a secret room (runner's place)
         self._potions_stopped = False
         self.watches = []         # (condition callable, message) checked all the time
         self.last_me = None

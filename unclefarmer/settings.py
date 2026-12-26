@@ -190,6 +190,8 @@ PROFILE_DEFAULTS: dict[str, Any] = {
     "max_deaths": 3,          # the run goes on after each death but the last: it stops at this one (0 also means never)
     "panic_after": 3.0,       # ...for this many seconds
     "stop_when_out_of_potions": True,  # the last red (or blue) potion is gone: end the run (restocked ones excepted)
+    # ... and, farming outside a dungeon, practise in the secret room (no potions needed there) before ending it
+    "practise_when_out_of_potions": False,
     "walk_diagonal": True,    # walk on the slant across open ground (both direction keys held at once)
     "chase_range": 40,        # on a patrol loop: chase monsters at most this many walking steps away
     "boss_distance": 40,      # steps kept from a boss in sight (engine/bosses.py); 0: no keeping away
@@ -467,6 +469,7 @@ class Profile(BaseModel):
     max_deaths: int = PROFILE_DEFAULTS["max_deaths"]
     panic_after: float = PROFILE_DEFAULTS["panic_after"]
     stop_when_out_of_potions: bool = PROFILE_DEFAULTS["stop_when_out_of_potions"]
+    practise_when_out_of_potions: bool = PROFILE_DEFAULTS["practise_when_out_of_potions"]
     walk_diagonal: bool = PROFILE_DEFAULTS["walk_diagonal"]
     chase_range: int = PROFILE_DEFAULTS["chase_range"]
     rest_below: int = PROFILE_DEFAULTS["rest_below"]

@@ -222,6 +222,7 @@ class Parts:
     load_share: float | None
     mp_share: float | None
     _potions_had: dict[str, bool]
+    practising_without: list[str]
     _potions_out: dict[str, float]
     _potions_warned: set[str]
     _potions_warned_out: set[str]

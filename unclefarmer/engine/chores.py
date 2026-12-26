@@ -1514,7 +1514,8 @@ def _in_room(b: Bot, cfg: dict[str, Any], visit: secretroom.Visit, share: bool) 
         press = False
         raise
     except Stopped as e:
-        press = not getattr(e, "beside", False)
+        from . import follow        # (a `come` that brought us beside a player in here: we stay)
+        press = not follow.next_to(b, getattr(e, "friend", ""))
         raise
     finally:
         visit.leave(b.clock.time())

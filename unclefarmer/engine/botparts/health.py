@@ -285,7 +285,11 @@ class HealthMixin(Parts):
         if self._reserve_blocks(kind):
             self.log(_("{kind} potions can't be refilled: the arnebia reserve would be used", kind=label), speak=True)
         self._potions_stopped = True
-        raise Stopped(_("out of {kind} potions - stopping", kind=label), final=True)
+        stop = Stopped(_("out of {kind} potions - stopping", kind=label), final=True)
+        if (self.p.get("practise_when_out_of_potions", False) and getattr(self, "farm_filter", None) is not None
+                and not getattr(self, "in_instance", False)):
+            stop.practise = kind          # farm() practises in the secret room, then the run ends as it says
+        raise stop
 
     def _fights_on(self) -> bool:
         """Does this run fight on, so that running out of potions must stop it? A farm (a dungeon too),

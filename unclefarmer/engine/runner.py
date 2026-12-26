@@ -1256,6 +1256,7 @@ class Run(threading.Thread):
             return
         self._take_start(row)
         self._take_bag(row)
+        self._take_potions(row)
         if self._carrying_on_after_list():
             self.carried_in_after, self.stage = True, "after"
             saved: Any = row.get("after_done")
@@ -1317,6 +1318,14 @@ class Run(threading.Thread):
         name = where[3] if len(where) > 3 else None
         bot.start_name = name if isinstance(name, str) else None
 
+    def _take_potions(self, row: dict[str, Any]) -> None:
+        """A run cut while it practised in the secret room for want of potions: the empty bag still
+        stops it at its farm, rather than be taken for a bag that never had any. A row without it,
+        or a damaged one, changes nothing."""
+        out: Any = row.get("potions_out")
+        if self.bot is not None and isinstance(out, list):
+            self.bot.had_potions([k for k in cast("list[Any]", out) if isinstance(k, str)])
+
     def _take_bag(self, row: dict[str, Any]) -> None:
         """The bag the first part of this run began with (only_this_run: what was ours, not the run's):
         a run carried on is the same run, so what its first part picked up is still its own - taken up
@@ -1366,6 +1375,9 @@ class Run(threading.Thread):
             place: Where | None = getattr(self.bot, "start_place", None)
             if place:                  # the whole run's start, kept through every part carried on
                 row["start"] = [int(place[0]), int(place[1]), int(place[2]), getattr(self.bot, "start_name", None)]
+            without: list[str] = getattr(self.bot, "practising_without", [])
+            if without:                # out of potions, practising: a run carried on stops for them again
+                row["potions_out"] = list(without)
             bag = resume.bag_row(self.bot)
             if bag is not None:        # the bag the run began with: what was already in it is not the run's
                 row["bag_start"] = bag

@@ -260,6 +260,8 @@ def parse_location(text: str):
 
 def next_to(bot: Bot, name: str) -> bool:
     """The player is in sight and within a few steps: we are beside them."""
+    if not name:
+        return False
     snap = bot.snap()
     p = find_player(snap, name)
     return p is not None and _dist(snap["self"], p) <= 2 * NEAR
