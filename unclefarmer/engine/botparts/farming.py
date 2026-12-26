@@ -302,6 +302,7 @@ class FarmingMixin(Parts):
         if gone is None:
             self.log(_("finished farming {map}", map=atlas.label(map_id)))
             return
+        self.farm_over_at = self.clock.time()     # (the line's farmed minutes stop here: script.position)
         self._practise_instead(gone.practise)
         raise gone
 

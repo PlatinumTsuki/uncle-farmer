@@ -15,11 +15,10 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from .. import atlas
 from ..i18n import _
 from . import corpses
 from .botparts.bag import load_stalled
-from .botparts.base import Stopped
+from .botparts.base import Stopped, in_secret_room
 
 if TYPE_CHECKING:
     from .bot import Bot
@@ -216,15 +215,18 @@ def harvest(b: Bot) -> None:
     """The fresh corpses of the assistants, ours and the others'."""
     if not harvesting(b):
         return
-    was = getattr(b, "skills_blocked", False)
-    b.skills_blocked = True                   # nothing is cast on the way to a corpse
+    was_blocked, was_busy = getattr(b, "skills_blocked", False), getattr(b, "doing_request", False)
+    b.skills_blocked = True                   # no heal or support skill on the way to a corpse
+    # A private message (home, come...) waits for the next look: the walk to a corpse must not carry
+    # it out half way, with the trip it asks made with the skills held.
+    b.doing_request = True
     try:
         for _try in range(HARVEST_MOST):
-            if not corpses.harvest(b, b.snap(), room=True):
+            if not b.requests.empty() or not corpses.harvest(b, b.snap(), room=True):
                 return
             b.check()
     finally:
-        b.skills_blocked = was
+        b.skills_blocked, b.doing_request = was_blocked, was_busy
 
 
 def every(b: Bot) -> float:
@@ -232,20 +234,16 @@ def every(b: Bot) -> float:
     return HARVEST_EVERY if harvesting(b) else WATCH_EVERY
 
 
-def _inside(b: Bot) -> bool:
-    return atlas.kind(b.map_id()) == "secret_room"
-
-
 def tick(b: Bot, visit: Visit) -> str:
     """One look around in the room. "" to go on, else why the stay is over: "out" (the game moved
     us, or a request did), "drop", "full", "unload" or "time"."""
     b.check()
-    if not _inside(b):
+    if not in_secret_room(b):
         return "out"
     b.heal_in_room()
     b.clear_popups()
     b.run_requests()                 # home, come, wait...: now, not after the visit
-    if not _inside(b):
+    if not in_secret_room(b):
         return "out"
     now = b.clock.time()
     practising = visit.remaining(now) > 0

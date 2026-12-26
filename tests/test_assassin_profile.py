@@ -264,6 +264,9 @@ class StuckBot(walking.WalkingMixin):
         self.keys: list[str] = []
         self.logs: list[str] = []
 
+    def map_id(self) -> int:
+        return 5281                        # an ordinary map, not a secret room
+
     def me(self) -> dict[str, Any]:
         out: dict[str, Any] = {"x": 5.0, "y": 5.0}
         if self.speed is not None:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import queue
 import threading
 from collections.abc import Callable
 from types import SimpleNamespace
@@ -13,12 +14,14 @@ import test_chores
 from conftest import Clock, as_bot, returning
 from test_chores import Game, cfg, room_game
 from test_corpses import Game as CorpseGame, theirs
+from test_fighting import Bot as Fighter, profile
 
 from unclefarmer import atlas, stats
 from unclefarmer.engine import chores, corpses, secretroom, town
 from unclefarmer.engine.botparts.base import DayOver, GameBroken, GameLost, Respawned, Stopped, WrongCharacter
 from unclefarmer.engine.botparts.farming import FarmingMixin
 from unclefarmer.engine.botparts.health import HealthMixin
+from unclefarmer.engine.botparts.reading import ReadingMixin
 
 HALF = 1800.0
 world = test_chores.world      # the pretend town, instructor and room (a fixture)
@@ -291,15 +294,144 @@ def test_in_a_room_every_fresh_corpse_is_taken_though_monsters_hit() -> None:
     assert corpses.harvest(as_bot(g), g.snap()) is False               # back on the farm: today's rules
 
 
-def test_in_a_room_a_corpse_further_off_is_walked_to_with_no_fight_back() -> None:
+def test_in_a_room_a_corpse_further_off_is_walked_to_as_any_walk() -> None:
     g = CorpseGame()
     g.spot_no_go = [(115.0, 100.0, 5.0)]  # type: ignore[attr-defined]  # a farm spot's circle: it has no map
     theirs(g, -40, x=115.0)
     modes: list[bool] = []
     g.on_walk = lambda: modes.append(getattr(g, "walk_only", False))
     assert corpses.harvest(as_bot(g), g.snap(), room=True)
-    assert g.walks == [(115.0, 100.0)] and modes == [True]
-    assert g.casts_sent() == ["cast 21 -40"] and getattr(g, "walk_only", None) is False
+    # (never walk_only: that is the walking assistant, which puts a Swift beast on, and then no skill goes off)
+    assert g.walks == [(115.0, 100.0)] and modes == [False]
+    assert g.casts_sent() == ["cast 21 -40"]
+
+
+def test_the_farm_after_a_room_keeps_its_own_rules() -> None:
+    g = CorpseGame()
+    theirs(g, -40)
+    assert corpses.harvest(as_bot(g), g.snap(), room=True)
+    theirs(g, -41, x=115.0)                                # another player's, further than a farm goes for
+    assert corpses.harvest(as_bot(g), g.snap()) is False and not corpses.state(as_bot(g)).room
+
+
+def test_a_message_waits_while_a_corpse_is_walked_to() -> None:
+    """A `come` or `home` half way to a corpse would make its trip with the room's flags on."""
+    g: Any = CorpseGame()
+    g.requests, g.doing_request, g.held, g.skills_blocked = queue.Queue(), False, set(), False
+    done: list[str] = []
+    held: list[bool] = []
+
+    def come(_b: object) -> None:
+        done.append("come")
+
+    def walking_there() -> None:
+        held.append(g.skills_blocked)
+        g.requests.put(come)
+        ReadingMixin.run_requests(as_bot(g))               # (a walk looks at the messages as it goes)
+    g.on_walk = walking_there
+    theirs(g, -40, x=115.0)
+    theirs(g, -41, x=116.0)
+    secretroom.harvest(as_bot(g))
+    assert done == [] and held == [True] and len(g.walks) == 1         # not mid-walk; the next corpse waits too
+    assert g.skills_blocked is False and g.doing_request is False       # ... and both are put back
+    ReadingMixin.run_requests(as_bot(g))
+    assert done == ["come"]
+
+
+# ------------------------------------------------------------------------------- nothing is fought in a room
+WOLF = {"id": -1, "name": "Wolf", "kind": "monster", "x": 101.0, "y": 100.0, "hp": 50.0, "maxhp": 50.0}
+
+
+def fighter(map_id: int = 205) -> tuple[Any, list[Any]]:
+    """The real fighting and walking code, a monster right against us; what it fights is kept."""
+    b: Any = Fighter(prof=profile(fight_back=True, stuck_limit=3), map_id=map_id, entities=[dict(WOLF)])
+    fought: list[Any] = []
+    def got_unstuck(_at: str) -> bool:
+        fought.append("got unstuck")
+        return True
+    b.stuck_in_a_row = 0
+    b.check_game = returning(None)
+    b.world_frozen = returning(False)
+    b.move_key = str
+    b.attackers = returning({-1})
+    b.fight = fought.append
+    b.targets = returning([dict(WOLF)])
+    b.get_unstuck = got_unstuck
+    return b, fought
+
+
+@pytest.mark.parametrize("walk_only", [False, True])
+def test_a_stuck_walk_in_a_room_fights_nothing_and_is_left(walk_only: bool) -> None:
+    b, fought = fighter()
+    b.walk_only = walk_only
+    out = [b._walk_stuck((120, 100)) for _n in range(3)]  # pyright: ignore[reportPrivateUsage]
+    assert out == [False, False, True] and fought == []    # two steps aside, then the walk is left
+    assert len(b.keys_pressed) == 2 and b.stuck_in_a_row == 0
+    assert any("leaving that walk" in ln for ln in b.lines)
+
+
+def test_a_stuck_walk_outside_a_room_still_clears_the_way() -> None:
+    b, fought = fighter(map_id=5281)
+    b.walk_only = True
+    b._walk_stuck((120, 100))  # pyright: ignore[reportPrivateUsage]
+    assert fought
+
+
+def test_a_frozen_game_is_still_told_from_a_room() -> None:
+    b, _fought = fighter()
+    b.stuck_in_a_row = 2
+    b.world_frozen = returning(True)
+    with pytest.raises(GameLost):
+        b._walk_stuck((120, 100))  # pyright: ignore[reportPrivateUsage]
+
+
+def test_in_a_room_nothing_is_fought_whatever_hits() -> None:
+    b, fought = fighter()
+    b.last_hp = 100.0
+    assert b.hit({"hp": 40.0}) is False                    # no walk is broken off
+    b.traveling = True                                     # (the walk to the storehouse is a trip)
+    assert b.attacked_on_the_way() is False
+    b.fight_back()
+    b.clear_way((120, 100))
+    assert fought == []
+    assert b._must_stay(205) is True                       # pyright: ignore[reportPrivateUsage]
+
+
+def test_standing_guard_in_a_room_fights_nothing(clock: Clock) -> None:
+    b, fought = fighter()
+    hits = iter([{-1}])
+    b.attackers = lambda: next(hits, set[int]())
+    b.sleep = clock.advance
+    b.defend(quiet=1.0, limit=100.0)
+    assert fought == []
+
+
+# ------------------------------------------------------------------------------- the run's own end
+def home() -> Stopped:
+    stop = Stopped("went home as Bob asked", final=True)
+    stop.asked = True
+    return stop
+
+
+def broken_gear() -> Stopped:
+    stop = Stopped("gear broken, no toolbox")
+    stop.gear_broken = True
+    return stop
+
+
+@pytest.mark.parametrize("own", [home(), broken_gear(), Stopped("stopped by you", final=True)])
+def test_a_share_while_practising_never_swallows_the_runs_own_end(
+        monkeypatch: pytest.MonkeyPatch, own: Stopped) -> None:
+    def shared(*_a: Any) -> int:
+        raise own
+    monkeypatch.setattr(chores, "_share_here", shared)
+    b: Any = Bag()
+    b.stop_event = threading.Event()
+    visit = secretroom.Visit(left=3600.0)
+    visit.begin(b.clock.time())                            # an hour of practice still to do
+    with pytest.raises(Stopped) as e:
+        chores._share_while(as_bot(b), {}, visit)  # pyright: ignore[reportPrivateUsage]
+    assert e.value is own
 
 
 def test_in_a_room_with_walking_off_only_the_corpses_in_reach_are_taken() -> None:
@@ -330,6 +462,7 @@ class Practiser:
         self.lines: list[str] = []
         self.practising_without: list[str] = []
         self.stop_event = threading.Event()
+        self.clock = Clock()
         self.tally = None
         self.defended = 0
 
@@ -369,7 +502,7 @@ def stuck_in_a_zone() -> Stopped:
     return stop
 
 
-@pytest.mark.parametrize("own", [Stopped("day over", final=True), stuck_in_a_zone()])
+@pytest.mark.parametrize("own", [Stopped("day over", final=True), stuck_in_a_zone(), broken_gear()])
 def test_the_daily_stop_or_a_stuck_character_takes_the_potion_stops_place(
         monkeypatch: pytest.MonkeyPatch, own: Stopped) -> None:
     def practise(_b: Any) -> None:
@@ -507,6 +640,7 @@ def full_bag(world: type[Game], monkeypatch: pytest.MonkeyPatch, after_town: int
 
     def unload(_b: Any) -> int:
         trips.append(1)
+        assert len(trips) <= 3, "a town trip made over and over"      # (else the visit goes round for ever)
         load[0] = after_town
         if town_trip is not None:
             town_trip(g)

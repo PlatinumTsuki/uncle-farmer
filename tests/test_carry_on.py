@@ -8,10 +8,12 @@ from typing import Any
 
 import pytest
 
-from conftest import as_bot, returning
+from conftest import Clock, as_bot, returning
 from test_script import FakeBot
 from unclefarmer.engine import resume, script as S
 from unclefarmer.engine.botparts.base import GameLost, Stopped, WrongCharacter
+from unclefarmer.engine.botparts.farming import FarmingMixin
+from unclefarmer.engine.botparts.health import HealthMixin
 from unclefarmer.engine.runner import Run
 
 LOOP = """stop_when minutes >= 300 : time limit reached
@@ -276,3 +278,81 @@ def test_the_potions_a_practice_was_for_are_kept_in_the_place(
     row = resume.get("Hero--S1--1")
     assert row is not None
     assert row.get("potions_out") == (without or None)
+
+
+class PractisingBot(FakeBot):
+    """A farm runs 20 minutes, the potions run out, two hours are practised in a secret room through
+    the real end of a farm, and the run is cut there."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.clock = Clock()
+        self.farm_over_at: float | None = None
+        self.runner: S.Runner | None = None
+        self.place: dict[str, Any] | None = None
+
+    def farm(self, mid: int, **kw: Any) -> None:
+        super().farm(mid, **kw)
+        self.clock.now += 20 * 60
+        gone = Stopped("out of red potions - stopping", final=True)
+        gone.practise = "hp"
+        FarmingMixin._farm_over(as_bot(self), mid, gone)  # pyright: ignore[reportPrivateUsage, reportArgumentType]
+
+    def _practise_instead(self, kind: str) -> None:
+        self.clock.now += 120 * 60
+        assert self.runner is not None
+        self.place = self.runner.position()
+        raise Halt()
+
+
+def test_the_practice_after_a_farm_is_no_farming_time() -> None:
+    """Carried on, the line still has what was left to farm: it isn't passed over as done."""
+    text = "farm map=5121 minutes=60\n"
+    bot = PractisingBot()
+    bot.runner = S.Runner(as_bot(bot), text)
+    with pytest.raises(Halt):
+        bot.runner.run()
+    assert bot.place is not None and bot.place["path"][0]["farm_minutes"] == pytest.approx(20.0)
+    carried = FakeBot()
+    runner = S.Runner(as_bot(carried), text)
+    runner.resume_from(bot.place)
+    runner.run()
+    assert farms(carried)[0][1]["minutes"] == pytest.approx(40.0)
+
+
+def test_an_earlier_farms_practice_doesnt_cut_a_later_farms_minutes() -> None:
+    bot = PractisingBot()
+    bot.farm_over_at = bot.clock.time() - 500.0          # (left from a farm before this line began)
+    bot.farm = returning(None)                           # type: ignore[method-assign]
+    runner = S.Runner(as_bot(bot), "farm map=5121 minutes=60\n")
+    seen: list[dict[str, Any]] = []
+
+    def farming(_mid: int, **_kw: Any) -> None:
+        bot.clock.now += 10 * 60
+        place = runner.position()
+        assert place is not None
+        seen.append(place)
+    bot.farm = farming                                   # type: ignore[method-assign]
+    runner.run()
+    assert seen[0]["path"][0]["farm_minutes"] == pytest.approx(10.0)
+
+
+def test_the_potions_mark_outlives_a_carry_on_cut_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A run carried on and cut again before the potion stop (a server restarting twice): the place
+    still says which potions it carried, so the empty bag still stops it."""
+    run = make_run()
+    assert run.script is not None
+    bot = SimpleNamespace(_potions_had={}, practising_without=[])
+
+    def had_potions(kinds: list[str]) -> None:
+        HealthMixin.had_potions(as_bot(bot), kinds)  # pyright: ignore[reportArgumentType]
+    bot.had_potions = had_potions
+    run.bot = as_bot(bot)
+    run.resume_row = {"item": "plan:Night", "text": resume.fingerprint(run.text), "path": [{"i": 0}],
+                      "potions_out": ["hp"]}
+    run._take_place(run.script)  # pyright: ignore[reportPrivateUsage]
+    assert bot._potions_had == {"hp": True}
+    monkeypatch.setattr(run.script, "position", returning({"path": [{"i": 0}]}))
+    run.save_place()
+    row = resume.get("Hero--S1--1")
+    assert row is not None and row.get("potions_out") == ["hp"]

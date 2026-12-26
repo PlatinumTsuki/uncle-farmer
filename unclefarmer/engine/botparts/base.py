@@ -7,7 +7,7 @@ import math
 import re
 from typing import Any
 
-from ... import jsonio
+from ... import atlas, jsonio
 from ...errors import carry_on
 from ...i18n import _
 from ...link import AgentError
@@ -39,6 +39,13 @@ def snap_map(snap: dict[str, Any]) -> Any:
     number is accepted too. The id itself, not the dict, is what keys a lookup."""
     m = snap.get("map")
     return m.get("id") if jsonio.is_object(m) else m
+
+
+def in_secret_room(bot: Any) -> bool:
+    """In a secret room the character walks and harvests but cannot attack: nothing there is fought,
+    no walk is broken off for a hit, and a walk that stays stuck is left, never fought out of nor got
+    out of by an exit or a stone (the stay is one of the day's entries)."""
+    return atlas.kind(bot.map_id()) == "secret_room"
 
 
 def steps(lo: int, hi: int, most: int) -> list[int]:

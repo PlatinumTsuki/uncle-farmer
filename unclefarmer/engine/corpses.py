@@ -442,13 +442,8 @@ def _walk_up(b: Bot, st: Harvest, got: dict[str, Any]) -> tuple[dict[str, Any], 
     def close(me: dict[str, Any]) -> bool:
         return math.hypot(me["x"] - cx, me["y"] - cy) <= CLOSE
 
-    was = getattr(b, "walk_only", False)
-    b.walk_only = was or st.room          # a room: no fight back on the way, nothing can be attacked
-    try:
-        with b.timed("approach"):
-            b.walk_to((cx, cy), near=close)
-    finally:
-        b.walk_only = was
+    with b.timed("approach"):
+        b.walk_to((cx, cy), near=close)     # (in a secret room the walk fights nothing: in_secret_room)
     snap = b.snap()
     me: dict[str, Any] = snap.get("self") or {}
     now_e = next((e for e in snap.get("entities", []) if e.get("id") == got["id"]), None)

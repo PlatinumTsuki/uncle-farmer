@@ -15,8 +15,8 @@ from ...settings import TARGET_MODES
 from ...i18n import N_, _
 from .. import (assassin, beasts, bosses, classplay, combat, fieldnotes, followopts, hazards, pets, picking,
                 poisonmap, refusals, teamheal, zonefarm)
-from .base import (MOVE_SHOT_REACH, STOPPING, LosingFight, Respawned, Stopped, agent_strike, note_failure,
-                   skill_things, snap_map)
+from .base import (MOVE_SHOT_REACH, STOPPING, LosingFight, Respawned, Stopped, agent_strike, in_secret_room,
+                   note_failure, skill_things, snap_map)
 from ...link import GameLink
 from .keys import game_attack_keys
 from .parts import as_bot, Parts
@@ -207,7 +207,8 @@ class FightingMixin(Parts):
                 self.sleep(0.5)
                 continue
             hitting = self.attackers()
-            close = [e for e in self.targets(snap) if e["id"] in hitting]
+            # (in a secret room nothing can be attacked: potions only, while it goes on hitting)
+            close = [] if in_secret_room(self) else [e for e in self.targets(snap) if e["id"] in hitting]
             if close:
                 if not said:
                     said = True
@@ -349,7 +350,8 @@ class FightingMixin(Parts):
         dropped = self.last_hp is not None and hp is not None and hp < self.last_hp
         self.last_hp = hp
         return (dropped and self.p.get("fight_back", True) and not self.in_fight and not self.walk_only
-                and not getattr(self, "crossing_poison", False) and not hazards.leaving(self))
+                and not getattr(self, "crossing_poison", False) and not hazards.leaving(self)
+                and not in_secret_room(self))     # (asked last: a map reading, only on a hit)
 
     def fight_back(self) -> None:
         """Something hit us while walking: fight what is attacking us, then let the walk go on.
@@ -359,8 +361,10 @@ class FightingMixin(Parts):
         (an old agent) whatever is close is the best guess. The walking assistant never fights:
         it rides past on a Swift beast, which can't use skills anyway. Nor does a crossing of
         Polson Wetland without Poison Immunity: getting off the beast for a fight there poisons us
-        (travel's crossing_poison)."""
+        (travel's crossing_poison). Nor in a secret room, where nothing can be attacked."""
         if self.walk_only or getattr(self, "crossing_poison", False) or hazards.leaving(self):
+            return
+        if in_secret_room(self):
             return
         if followopts.heal_only(as_bot(self)):
             return            # a follower that only heals: a fight would hold the heals up (followopts)

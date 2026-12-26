@@ -935,10 +935,13 @@ class HealthMixin(Parts):
 
     def had_potions(self, kinds: Sequence[str]) -> None:
         """This run carried potions of these kinds (kept in its place, when they ran out and the run
-        was cut while practising in the secret room): an empty bag still stops it."""
+        was cut while practising in the secret room): an empty bag still stops it. They stay in the
+        place saved from now on, so that another cut before the stop doesn't lose them."""
         for kind in kinds:
             if kind in ("hp", "mp"):
                 self._potions_had[kind] = True
+                if kind not in self.practising_without:
+                    self.practising_without.append(kind)
 
     def _hp_potion(self, hp: float, top: float, share: float, now: float, healer: Any) -> None:
         if getattr(self, "dying_on_purpose", False):

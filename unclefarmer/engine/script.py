@@ -1469,7 +1469,12 @@ class Runner:
             for f in list(self.trail):
                 g = {k: v for k, v in list(f.items()) if not k.startswith("_")}
                 if "_farm_at" in f:
-                    g["farm_minutes"] = round(float(f.get("_farm_m0", 0.0)) + (now - float(f["_farm_at"])) / 60.0, 2)
+                    # (a farm over for want of potions is followed by practice in a secret room, inside the
+                    # same line: that time isn't farmed, else a run carried on took the line for done)
+                    at = float(f["_farm_at"])
+                    over: float | None = getattr(b, "farm_over_at", None)
+                    end = over if over is not None and over >= at else now
+                    g["farm_minutes"] = round(float(f.get("_farm_m0", 0.0)) + (end - at) / 60.0, 2)
                     g["farm_kills"] = int(f.get("_farm_k0", 0)) + b.kills - int(f["_farm_kills"])
                 frames.append(g)
         except (RuntimeError, KeyError, TypeError, ValueError):
