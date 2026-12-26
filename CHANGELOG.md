@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Practising in the secret room
+
+- While practising or waiting in the secret room, a full bag is thrown away and stored at the room's own storehouse
+  (then "When the bag is full" while practising), corpses are harvested when that is on (the assistants' and other
+  players'), private messages such as "home" or "come" are obeyed at once, and practising stops at the drop time kept.
+- A new setting, off by default: out of potions while farming, practise in the secret room before stopping.
+- The bot says how many monsters the secret room assistant killed and keeps it in the results.
+
 **Secret room trips**
 
 - Broken gear that no toolbox can mend, or a player's "home" or "come", now ends the run during a trip to the secret room too. Before, the trip took it for a visit that had failed: the bot walked back to the farm and went on (with broken gear, for about ten more minutes).
