@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**Gear repair: the blacksmith when no toolbox can** (untested in game)
+
+- **Repair gear** (Character → Settings → Fighting) is now a choice: toolboxes from the bag, else the blacksmith (the new default); toolboxes from the bag only (as before); or no repair. A profile with the old box ticked takes the new default once; an unticked one stays at no repair.
+- With the new default, when gear is about to break or breaks and no toolbox can repair it, the bot finishes its fight, goes to the nearest city blacksmith, repairs just the warned and broken pieces (1,000 Arnebia each, never diamonds) and goes back to what it was doing. From a dungeon, a wedding hall, a secret room or a gang's area it waits until it is out.
+- **Stop if broken gear can't be repaired** now comes only when the blacksmith can't either, and it ends the whole run, including from a trip to the bag, a chore or a tool: before, the bot said it was stopping and went on. The Before farming and After farming lists and the chores still to do end with it.
+
 **Secret room: practising there is watched over** (untested in game)
 
 - While the bot practises or waits in the secret room, a full bag is thrown away and stored at the room's own storehouse, by the lists of Bag and supplies. Nothing is ever sold there. If it is still full while practising, **When the bag is full** applies: stop the practice, go to town and come back, or keep practising.

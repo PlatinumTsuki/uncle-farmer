@@ -1111,6 +1111,12 @@ You can turn off this automatic key assignment behavior on the **Fighting** page
 
 ### Repairs
 
+**Repair gear** (**Character → Settings → Fighting**) says how your equipment is repaired:
+
+- **Toolboxes from the bag, else the blacksmith** (the default): a toolbox, and when no toolbox can do it, a city blacksmith.
+- **Toolboxes from the bag only**: the bot never goes to a blacksmith.
+- **No repair**: nothing is repaired, and **Stop if broken gear can't be repaired** has no effect.
+
 When the game first warns that your equipment is about to break, Uncle Farmer repairs everything your character is wearing.
 
 It uses one toolbox, choosing the cheapest type that can repair equipment at your level:
@@ -1137,9 +1143,26 @@ If a toolbox is assigned to a hotkey from **1** to **=**, the bot uses it immedi
 
 If the toolbox is only in your backpack, the bot waits until the fight is over before using it.
 
-If you have no toolbox, the bot tells you. If equipment is already broken and cannot be repaired, it moves to a safe location and stops. The same goes when you do have a toolbox but no toolbox you carry can repair the gear (the game turns them down, or a piece is still broken after the last one). If that comes up during a fight, the stop follows as soon as the fight is over. The stop only happens with **Stop if broken gear can't be repaired** ticked.
+**The blacksmith**
 
-You can configure repair behavior on the **Fighting** page under **Character, Settings**.
+With **Toolboxes from the bag, else the blacksmith**, the bot goes to a blacksmith when no toolbox can do it: you carry none, the game turns them down, or a piece is still broken after the last one. It finishes its fight, goes to the nearest city blacksmith, chooses **Repair equipment**, and repairs only the pieces the game warned about and the broken ones, at 1,000 Arnebia each. Then it goes back to what it was doing. Nothing is ever paid in diamonds. It goes at the warning already, so that the piece doesn't have to break first.
+
+A toolbox whose level limit is under your character's level is still used once. If the same piece warns again and no toolbox you carry covers your level, the bot goes to the blacksmith instead of spending another one.
+
+When it goes:
+
+- between fights while farming, on the way of a trip, between two gathering spots, or before entering a dungeon;
+- never from a dungeon, a wedding hall, a secret room or a gang's area: it waits until you are out;
+- not while a server restart is close;
+- while a run is already ending, it neither goes nor stops for the gear: the next run repairs it.
+
+The walking assistant, keyboard tools, **Check only**, following a player and losing experience on purpose never go to the blacksmith: they behave as with **Toolboxes from the bag only**. So does a map you can't walk back to, such as a gang base.
+
+If the blacksmith can't do it (not enough Arnebia, his menu doesn't come, the piece isn't on his list), the bot says why. A passing problem is tried again after ten minutes, three times in all. A piece that is already broken stops the run at the first failure, when **Stop if broken gear can't be repaired** is ticked.
+
+**When the gear can't be repaired**
+
+If equipment is already broken and nothing can repair it (no toolbox, and with the blacksmith choice, not the blacksmith either), the bot moves to a safe location and stops. It ends the whole run, also from a trip to sell or restock, a daily chore or a tool. If that comes up during a fight, the stop follows as soon as the fight is over. The stop only happens with **Stop if broken gear can't be repaired** ticked. With it unticked, the bot goes on.
 
 **About old equipment warnings**
 
