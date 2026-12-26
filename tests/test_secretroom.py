@@ -16,7 +16,7 @@ from test_corpses import Game as CorpseGame, theirs
 
 from unclefarmer import atlas, stats
 from unclefarmer.engine import chores, corpses, secretroom, town
-from unclefarmer.engine.botparts.base import GameLost, Respawned, Stopped
+from unclefarmer.engine.botparts.base import DayOver, GameLost, Respawned, Stopped
 from unclefarmer.engine.botparts.farming import FarmingMixin
 from unclefarmer.engine.botparts.health import HealthMixin
 
@@ -251,6 +251,17 @@ def test_in_a_room_every_fresh_corpse_is_taken_though_monsters_hit() -> None:
     assert corpses.harvest(as_bot(g), g.snap()) is False               # back on the farm: today's rules
 
 
+def test_in_a_room_a_corpse_further_off_is_walked_to_with_no_fight_back() -> None:
+    g = CorpseGame()
+    g.spot_no_go = [(115.0, 100.0, 5.0)]  # type: ignore[attr-defined]  # a farm spot's circle: it has no map
+    theirs(g, -40, x=115.0)
+    modes: list[bool] = []
+    g.on_walk = lambda: modes.append(getattr(g, "walk_only", False))
+    assert corpses.harvest(as_bot(g), g.snap(), room=True)
+    assert g.walks == [(115.0, 100.0)] and modes == [True]
+    assert g.casts_sent() == ["cast 21 -40"] and getattr(g, "walk_only", None) is False
+
+
 # ---------------------------------------------------------------------------------------- out of potions
 @pytest.mark.parametrize("on, farming, instance, wanted", [
     (False, True, False, False), (True, True, False, True), (True, False, False, False), (True, True, True, False)])
@@ -327,6 +338,101 @@ def test_a_run_cut_while_practising_stops_for_the_potions_again() -> None:
 
 def test_the_room_is_known_by_its_map_kind() -> None:
     assert atlas.kind(205) == "secret_room"
+
+
+# ------------------------------------------------------------------------------- stops and the way out
+def day_over() -> Stopped:
+    return DayOver("day over")
+
+
+@pytest.mark.parametrize("stop", [Stopped("stopped by you", final=True), day_over()])
+def test_stop_and_the_daily_stop_end_the_watch_and_leave_the_room(world: type[Game], stop: Stopped) -> None:
+    g, c = waiting(world)
+
+    def ask() -> None:
+        raise stop
+    g.run_requests = ask  # type: ignore[method-assign]
+    with pytest.raises(Stopped) as e:
+        chores.share_visit(as_bot(g), c, practise=60)
+    assert e.value is stop and g.left is True
+
+
+def test_leaving_the_room_by_hand_ends_the_visit_with_nothing_pressed(world: type[Game]) -> None:
+    g, c = waiting(world)
+
+    def walked_out() -> None:
+        g.mid = 1041
+    g.run_requests = walked_out  # type: ignore[method-assign]
+    chores.share_visit(as_bot(g), c, practise=60)
+    assert g.left is False and g.clock.now < 1000 * HALF
+
+
+@pytest.mark.parametrize("says", [
+    "The assistant has killed 4 monsters for you; You still have 0 seconds of practice time.",
+    "Your remaining practice time for today is 0 seconds; Please select the assistant"])
+def test_the_practice_ends_when_the_manager_says_the_time_is_used_up(world: type[Game], says: str) -> None:
+    g, c = waiting(world)
+    before: Any = g.pages[chores.MANAGER]
+    rows: list[Any] = [(says, None)] + ([("Summoned ice prince", None)] if "select" in says else [])
+    start = g.clock.now
+
+    def manager(game: Game) -> list[Any]:
+        return rows if game.chosen.count("Summoned snowflake prince") else before(game)
+    g.pages[chores.MANAGER] = manager
+    chores.share_visit(as_bot(g), c, practise=60)
+    assert any("practice time is used up" in ln for ln in g.lines)
+    assert g.left is True and g.clock.now < start + 60
+
+
+@pytest.mark.parametrize("restart, left, why", [(True, 100.0, "restarts"), (False, 0.0, "drop time")])
+def test_no_practice_for_potions_with_a_restart_near_or_no_drop_time(
+        world: type[Game], monkeypatch: pytest.MonkeyPatch, restart: bool, left: float, why: str) -> None:
+    from unclefarmer.engine import restarts
+    g, _state = room_game(world)
+    monkeypatch.setattr(restarts, "put_off", returning(restart))
+    g.drop_to_farm = lambda sheet: (600.0, left)  # type: ignore[method-assign]
+    with pytest.raises(Stopped, match=why):
+        chores.practise_for_potions(as_bot(g))
+    assert g.talked == []                                           # nowhere walked to
+
+
+@pytest.mark.parametrize("ticked", [False, True])
+def test_practice_for_potions_shares_only_when_that_chore_is_ticked(world: type[Game], ticked: bool) -> None:
+    g, state = room_game(world)
+    g.p["chores"] = {"secret_room": ticked}
+    end = g.clock.now + 600
+    g.drop_to_farm = lambda sheet: (600.0, end - g.clock.now)  # type: ignore[method-assign]
+    chores.practise_for_potions(as_bot(g))
+    assert state.assistant is not None and bool(state.shared) is ticked
+    assert g.left is True and g.clock.now >= end
+
+
+@pytest.mark.parametrize("hp, stock, drinks", [(500, 10, True), (1000, 10, False), (500, 0, False)])
+def test_hurt_in_a_room_a_red_potion_is_drunk_when_one_is_left(hp: int, stock: int, drinks: bool) -> None:
+    drunk: list[float] = []
+
+    def drink(now_hp: float, *_rest: object) -> None:
+        drunk.append(now_hp)
+    b = SimpleNamespace(clock=Clock(), me=lambda: {"hp": hp, "maxhp": 1000}, potion_stock=returning(stock),
+                        _hp_potion=drink, handle_death=returning(None))
+    HealthMixin.heal_in_room(as_bot(b))  # pyright: ignore[reportArgumentType]
+    assert bool(drunk) is drinks
+
+
+def test_a_death_in_a_room_is_handled() -> None:
+    def died() -> None:
+        raise Respawned()
+    b = SimpleNamespace(me=lambda: {"hp": 0, "maxhp": 1000}, handle_death=died)
+    with pytest.raises(Respawned):
+        HealthMixin.heal_in_room(as_bot(b))  # pyright: ignore[reportArgumentType]
+
+
+def test_the_room_s_storehouse_is_the_one_in_sight_or_where_it_was_seen() -> None:
+    seen = {"entities": [{"name": "Ansible space-time storehouse", "x": 5, "y": 6}]}
+    b = SimpleNamespace(map_id=returning(205), snap=returning(seen))
+    assert secretroom.house(as_bot(b)) == (205, "Ansible space-time storehouse", 5.0, 6.0)
+    b.snap = returning({"entities": [{"name": "Item storage Manager", "x": 1, "y": 1}]})
+    assert secretroom.house(as_bot(b)) == (205, secretroom.STORE, 111.0, 100.0)
 
 
 # ------------------------------------------------------------------------------- the town trip and back

@@ -198,7 +198,7 @@ def _full_bag(b: Bot, visit: Visit, share: int) -> str:
         b.log(_("the bag is {pct}% full with things you keep - no more practice in the secret room", pct=share),
               speak=True)
         return "full"
-    if what == "unload":
+    if what != "nothing":                                  # (as bag_check reads the setting)
         from . import restarts
         return "" if restarts.put_off(b) else "unload"    # (within minutes: the trip is made after it)
     if not visit.said_full:
