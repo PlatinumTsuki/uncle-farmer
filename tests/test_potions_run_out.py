@@ -213,6 +213,24 @@ def test_stop_end_to_end_a_farm_stops_when_the_row_brings_nothing(sim_env: SimEn
     assert s.reason == "out of red potions - stopping", (s.reason, list(s.lines)[-15:])
 
 
+def test_stop_end_to_end_practice_wanted_but_out_of_reach_still_ends_as_a_potion_stop(sim_env: SimEnv) -> None:
+    """"Practise in the secret room instead": from a map no instructor can be reached from, the
+    run tries, says why it couldn't and ends for want of potions, never farming on."""
+    settings.save_profile(simgame.NAME, dict(settings.PROFILE_DEFAULTS, restock=NOTHING_COMES["unticked"],
+                                             practise_when_out_of_potions=True))
+    game = sim_env()
+    w = game.world
+    w.bag[LARGE] = 40
+    s = simgame.Soak(game, "end_at here\nfarm minutes=4", watchdog=120)
+    s.mark(1.0, lambda: w.bag.__setitem__(LARGE, 0))
+    s.go()
+    lines = list(s.lines)
+    assert not s.timed_out and s.reason == "out of red potions - stopping", (s.reason, lines[-20:])
+    assert any("practising in the secret room instead" in line for line in lines), lines[-20:]
+    assert any("couldn't practise in the secret room" in line for line in lines), lines[-20:]
+    assert not any("finished farming" in line for line in lines)
+
+
 BUY = [{"item": LARGE, "min": 30, "stock": 200, "source": "buy", "on": True}]
 STORE = [{"item": LARGE, "min": 30, "stock": 200, "source": "storage", "on": True}]
 

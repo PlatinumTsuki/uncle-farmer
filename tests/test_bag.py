@@ -435,6 +435,17 @@ def test_bag_check_throws_first_and_carries_on_when_that_frees_room() -> None:
     assert b._sheet_calls == [False, True]
 
 
+@pytest.mark.parametrize("thrown", [True, False])
+def test_lighten_bag_throws_where_we_stand_and_waits_for_the_new_load(thrown: bool) -> None:
+    b = Bot()
+    b.throw_by_rules = lambda: thrown
+    b._sheet_queue = [{"load": 80, "maxload": 100}, {"load": 10, "maxload": 100}]
+    sheet, share, threw = b.lighten_bag({"load": 80, "maxload": 100}, 50)
+    assert threw is thrown
+    assert (sheet["load"], share, b.load_share) == ((10, 10.0, 10.0) if thrown else (80, 80.0, 80.0))
+    assert b._sheet_calls == ([True, True] if thrown else [])       # nothing thrown: nothing to wait for
+
+
 def test_bag_check_trips_to_town_and_reports_success(monkeypatch: pytest.MonkeyPatch) -> None:
     b = Bot()
     b.p["when_bag_full"] = "trip"

@@ -666,3 +666,41 @@ def test_a_game_day_runs_from_midnight_gmt_to_midnight_gmt() -> None:
     assert stats.game_day_of(late + 3600) == "2026-11-09"       # past 00:00 GMT: the next day
     since, until = stats.day_bounds("2026-11-09")
     assert since == late + 1800 and until == since + 86400
+
+
+def test_the_secret_room_assistant_s_kills_are_saved_apart_from_ours(
+        clock: Clock, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """A practice that brought nothing else is still recorded, as a job of its own."""
+    monkeypatch.setattr(stats, "RESULTS", str(tmp_path))
+    b = FakeBot(rows=bag(Arnebia=1000), me={"sheet": sheet()})
+    t = stats.Tally("Hero", "Wolves", clock=clock)
+    t.update(as_parts(b), force=True)
+    with t.activity(as_parts(b), "secret_room"):
+        clock.advance(600)
+        t.note_assistant_kills(30)
+        t.note_assistant_kills(10)
+    t.finish(as_parts(b))
+    t.save()
+    jobs = stats.runs("Hero", kind=stats.TOOL)
+    assert len(jobs) == 1 and jobs[0]["tool"] == "secret_room"
+    assert jobs[0]["assistant_kills"] == 40 and jobs[0]["kills"] == 0
+    assert "Monsters killed by the secret room assistant: 40" in stats.report(jobs[0], "Secret room practice")
+    assert "40 assistant kills" in stats.short(jobs[0])
+    text = stats.report_tools(jobs, "Hero, today")
+    assert "Secret room practice" in text
+
+
+def test_assistant_kills_add_up_and_an_older_record_has_none(clock: Clock) -> None:
+    b = FakeBot(rows=bag(Arnebia=0), me={"sheet": sheet()}, kills=3)
+    t = stats.Tally("Hero", "Wolves", clock=clock)
+    t.update(as_parts(b), force=True)
+    t.note_assistant_kills(7)
+    clock.advance(600)
+    t.finish(as_parts(b))
+    new = t.results()[0]
+    old = {k: v for k, v in new.items() if k != "assistant_kills"}      # written before the field
+    total = stats.add_up([old, new, new])
+    assert total["assistant_kills"] == 14
+    assert "14 assistant kills" in stats.short(total)
+    assert stats.add_up([old])["assistant_kills"] == 0
+    assert "assistant" not in stats.short(old) and "assistant" not in stats.report(old, "Wolves")

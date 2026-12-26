@@ -3,6 +3,7 @@ a loop's turn, an if's branch, a farm's progress) and the run's end deciding whe
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -260,3 +261,18 @@ def test_the_places_of_the_before_farming_list_are_kept_in_the_file(monkeypatch:
     row = resume.get("Hero--S1--1")
     assert row is not None
     assert row.get("before_places") == run.before_places
+
+
+@pytest.mark.parametrize("without", [["hp"], []])
+def test_the_potions_a_practice_was_for_are_kept_in_the_place(
+        monkeypatch: pytest.MonkeyPatch, without: list[str]) -> None:
+    """Cut while practising in a secret room for want of potions: the place says so, for the run
+    carried on to stop for them again."""
+    run = make_run()
+    assert run.script is not None
+    monkeypatch.setattr(run.script, "position", returning({"path": [{"i": 2}]}))
+    run.bot = as_bot(SimpleNamespace(practising_without=without))
+    run.save_place()
+    row = resume.get("Hero--S1--1")
+    assert row is not None
+    assert row.get("potions_out") == (without or None)

@@ -2034,6 +2034,9 @@ def _tool_report(r: Record, title: str) -> str:
     lines.append(_("Time: {h} h {m} min", h=hours, m=mins))
     if "runs" in r:
         lines.append(_("Runs: {n}", n=r["runs"]))
+    if r.get("assistant_kills"):
+        lines.append(_("Monsters killed by the secret room assistant: {n}", n=r["assistant_kills"]))
+    head = len(lines)
     for label, k in ((_("Arnebia"), "arnebia"), (_("Contribution"), "contribution"),
                      (_("Experience"), "experience")):
         v = r.get(k, 0)
@@ -2052,7 +2055,7 @@ def _tool_report(r: Record, title: str) -> str:
         lines.append(_("Used up:"))
         lines += ["    %s %s" % (_n(v), n) for n, v in used]
     lines += _moved_lines(r.get("moved") or {}, IN + OUT)
-    if len(lines) <= 2 + ("runs" in r):
+    if len(lines) == head:
         lines.append(_("Nothing changed in the bag."))
     return "\n".join(lines)
 

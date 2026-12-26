@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import threading
+from collections.abc import Callable
 from types import SimpleNamespace
 from typing import Any
 
@@ -326,3 +327,75 @@ def test_a_run_cut_while_practising_stops_for_the_potions_again() -> None:
 
 def test_the_room_is_known_by_its_map_kind() -> None:
     assert atlas.kind(205) == "secret_room"
+
+
+# ------------------------------------------------------------------------------- the town trip and back
+def full_bag(world: type[Game], monkeypatch: pytest.MonkeyPatch, after_town: int,
+             town_trip: Callable[[Game], None] | None = None) -> tuple[Game, Any, list[int]]:
+    """A visit to a room with a full bag and "go to town and come back": the trip leaves the bag
+    at after_town percent."""
+    from unclefarmer.engine import restarts
+    g, c = waiting(world)
+    load = [100]
+    trips: list[int] = []
+    g.p.update(when_bag_full="unload", bag_full_at=100)
+    g.last_sheet = 0.0  # type: ignore[attr-defined]
+    g.refresh_sheet = lambda force=False: {"level": 79, "load": load[0], "maxload": 100}  # type: ignore[method-assign]
+    g.lighten_bag = lambda sheet, full: (sheet, float(load[0]), False)  # type: ignore[attr-defined]
+
+    def unload(_b: Any) -> int:
+        trips.append(1)
+        load[0] = after_town
+        if town_trip is not None:
+            town_trip(g)
+        return 1
+    monkeypatch.setattr(town, "unload", unload)
+    monkeypatch.setattr(town, "store_at", returning(0))
+    monkeypatch.setattr(secretroom, "house", returning((209, secretroom.STORE, 111.0, 100.0)))
+    monkeypatch.setattr(restarts, "put_off", returning(False))
+    return g, c, trips
+
+
+def test_a_town_trip_that_frees_the_bag_goes_back_and_practises_on(
+        world: type[Game], monkeypatch: pytest.MonkeyPatch) -> None:
+    g, c, trips = full_bag(world, monkeypatch, after_town=40)
+    start = g.clock.now
+    chores.share_visit(as_bot(g), c, practise=5)
+    assert trips == [1] and g.talked.count("instructor") == 2          # out once, back once
+    assert g.left is True and g.clock.now >= start + 5 * 60            # the practice asked for was done
+    assert not any("no more practice" in ln or "couldn't go back" in ln for ln in g.lines)
+
+
+def test_a_town_trip_that_frees_nothing_is_made_once_only(world: type[Game], monkeypatch: pytest.MonkeyPatch) -> None:
+    g, c, trips = full_bag(world, monkeypatch, after_town=100)
+    chores.share_visit(as_bot(g), c, practise=60)
+    assert trips == [1] and g.talked.count("instructor") == 1          # never in again
+    assert any("still full after the town trip" in ln for ln in g.lines)
+
+
+def test_a_room_refused_after_the_town_trip_ends_the_visit_quietly(
+        world: type[Game], monkeypatch: pytest.MonkeyPatch) -> None:
+    def closed(g: Game) -> None:
+        g.pages["instructor"] = [("Young one, you must train yourself", None)]
+    g, c, trips = full_bag(world, monkeypatch, after_town=40, town_trip=closed)
+    chores.share_visit(as_bot(g), c, practise=60)                     # (no error: what was done stands)
+    assert trips == [1] and g.talked.count("instructor") == 2
+    assert any("couldn't go back to the secret room" in ln for ln in g.lines)
+
+
+@pytest.mark.parametrize("before, inside", [(None, {1}), ({7}, {7})])
+def test_the_gear_noted_in_a_room_is_forgotten_with_the_visit(
+        world: type[Game], monkeypatch: pytest.MonkeyPatch, before: set[int] | None, inside: set[int]) -> None:
+    """A farm that follows notes its own start: what the room brought is not "already there"."""
+    g, c = waiting(world)
+    g.gear_start = before  # type: ignore[attr-defined]
+
+    def note(b: Any) -> None:
+        if b.gear_start is None:
+            b.__dict__["gear_start"] = {1}
+    monkeypatch.setattr(chores.gearthrow, "note_start", note)
+    seen: list[Any] = []
+    g.run_requests = lambda: seen.append(g.gear_start)  # type: ignore[method-assign, attr-defined]
+    chores.share_visit(as_bot(g), c)
+    assert seen and all(s == inside for s in seen)
+    assert g.gear_start == before  # type: ignore[attr-defined]
