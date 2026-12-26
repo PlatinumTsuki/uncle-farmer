@@ -212,6 +212,27 @@ def test_the_potions_run_out_box_says_what_a_class_that_heals_does_and_saves_as_
     assert save_unchanged(d)["stop_when_out_of_potions"] is False
 
 
+def test_practising_before_the_potion_stop_is_off_in_an_old_profile_and_saves_as_before(frame: Any) -> None:
+    d = character(frame)
+    assert not d.practise_out.GetValue() and d.practise_out.IsEnabled()
+    label = plain(d.practise_out.GetLabel())
+    assert "secret room" in label and "no potions needed" in label and "Daily chores" in label
+    assert save_unchanged(d)["practise_when_out_of_potions"] is False
+
+
+def test_practising_follows_the_potion_stop_box_and_is_saved_when_ticked(frame: Any) -> None:
+    d = character(frame, stop_when_out_of_potions=False, practise_when_out_of_potions=True)
+    assert d.practise_out.GetValue() and not d.practise_out.IsEnabled()     # nothing to do without the stop
+    for on in (True, False, True):
+        d.potions_out.SetValue(on)
+        tick = wx.CommandEvent(wx.wxEVT_CHECKBOX, d.potions_out.GetId())
+        tick.SetEventObject(d.potions_out)
+        d.potions_out.GetEventHandler().ProcessEvent(tick)
+        assert d.practise_out.IsEnabled() is on
+    saved = save_unchanged(d)
+    assert saved["practise_when_out_of_potions"] is True and saved["stop_when_out_of_potions"] is True
+
+
 # ---------------------------------------------------------------- travel and the end of a run
 @pytest.mark.parametrize("end_safe", [True, False])
 @pytest.mark.parametrize("hearth", [True, False])

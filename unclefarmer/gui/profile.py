@@ -459,6 +459,11 @@ class ProfileDialog(Dialog):
         self.potions_out = f.check(_("Stop when the potions run &out (not red ones for a class that heals with its "
                                      "own skill, nor while a restock rule brings more)"),
                                    p.get("stop_when_out_of_potions", True))
+        self.practise_out = f.check(_("Before stopping, practise in the secret &room (no potions needed there; room "
+                                      "and assistant: Tools, Daily chores, Secret room)"),
+                                    p.get("practise_when_out_of_potions", False))
+        self.potions_out.Bind(wx.EVT_CHECKBOX, lambda e: (e.Skip(), self.enable_practise()))
+        self.enable_practise()
         f = group(panel, box, _("Checking vitals"))
         self.health_only_in_combat = f.check(
             _("Ask for HP, MP and the pet's vitals only at the start and in &combat"),
@@ -782,6 +787,10 @@ class ProfileDialog(Dialog):
             c.Enable(on)
             enable_label(c, on)
 
+    def enable_practise(self) -> None:
+        """Practising comes at the stop for want of potions: with no such stop there is nothing to choose."""
+        self.practise_out.Enable(self.potions_out.GetValue())
+
     def show_potion(self, kind: str) -> None:
         ui = self.potion_ui[kind]
         what = kind.upper()
@@ -998,6 +1007,7 @@ class ProfileDialog(Dialog):
         p["mp_use"] = self.mp_use.GetValue()
         p["heal_with_skill"] = self.heal_skill.GetValue()
         p["stop_when_out_of_potions"] = self.potions_out.GetValue()
+        p["practise_when_out_of_potions"] = self.practise_out.GetValue()
         p["health_only_in_combat"] = self.health_only_in_combat.GetValue()
         p["speed_beast"] = self.speed_values[max(0, self.speed_beast.GetSelection())]
         p["end_with_hearthstone"] = self.end_hearth.GetValue()

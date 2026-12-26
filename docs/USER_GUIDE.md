@@ -815,7 +815,7 @@ The window then says what changed, for example "Throw-away list: 23 put in, 4 al
 
 A full bag means the bag has reached its carrying limit. By default, the bot keeps farming until the load reaches that limit. It can also treat the bag as full if the load stops increasing just below the limit while monsters continue to die.
 
-You can set a lower limit if you want the bot to stop or handle the bag before it reaches full capacity. That is **The bag is full at (% of its load; crafting and gathering outside use it too)**: farming, the crafting tools (Gem Maker, Potion Maker, Craft equipment, the Enhancer) and gathering outside a gang's area all go by it (in a gang's area, only a bag at its whole load counts as full).
+You can set a lower limit if you want the bot to stop or handle the bag before it reaches full capacity. That is **The bag is full at (% of its load; crafting and gathering outside use it too)**: farming, the crafting tools (Gem Maker, Potion Maker, Craft equipment, the Enhancer) and gathering outside a gang's area all go by it (in a gang's area, only a bag at its whole load counts as full). In the secret room it goes by it too, but sells nothing there: see **Practising in the secret room**, under Daily chores.
 
 **Equipment picked up while farming** has one box per rarity, as the game names them: Crude, Common, Sophisticated, Perfect, Rare and Legendary. None is ticked. The pieces of the ticked rarities are thrown away where the character stands, every so many minutes (30 by default, counted on the clock, so a trip to town counts too) and whenever the bag is full. Only pieces picked up during the run are thrown: a piece that was already in the bag when the run began is never thrown, whatever its rarity. Each piece thrown is written in the log with its rarity. With **Keep pieces with a bonus** ticked (the default), the bot first asks for each piece's details, as the G key does, and keeps one that has a "plus:" bonus. However many pieces with a bonus are kept, the pieces behind them are still looked at: a pass asks about at most 30 pieces it has not asked about yet (kept ones are remembered and cost no question) and throws at most 30 pieces without a bonus, and what is left waits for the next pass. This needs the agent that comes with this version: restart the game once after updating.
 
@@ -951,7 +951,7 @@ The bot checks the available points before using skills that require them. For e
 
 ### Potions and deaths
 
-When you use your last red or blue potion, Uncle Farmer stops the run and takes your character to the plan's ending destination.
+When you use your last red or blue potion, Uncle Farmer stops the run and takes your character to the plan's ending destination. With **Before stopping, practise in the secret room** ticked, a farm goes to practise there first, where no potions are needed: see **Practising in the secret room**, under Daily chores.
 
 There is one exception: if a restock rule can refill the potion, the bot can restock instead of stopping. A rule that your arnebia reserve keeps from buying (the arnebia above the reserve does not pay for one potion) cannot refill it: the bot says "red potions can't be refilled: the arnebia reserve would be used" and then stops as usual. With **Stop when the potions run out** switched off it does not stop, and only the restock's "not restocking ..." line tells you.
 
@@ -1533,9 +1533,21 @@ While farming, the bot can handle this automatically. It leaves the farming area
 
 It tries to share with the players whose names you have entered first. If none of them are available, it can share with someone else in the room.
 
-Practising in the secret room is a separate setting. This allows an assistant to kill monsters for you. It is set to zero minutes by default.
+**Practising in the secret room**
 
-Remember that time spent in the secret room counts against your daily drop time in public areas.
+Practising is a separate setting from sharing: **Practise for (minutes; 0: in, share, out; time inside uses drop time)** on the **Secret room** page, zero by default. An assistant, summoned from the Secret room Manager, kills monsters for you. Your character can walk in the room but cannot attack, so no potions are needed there. Time spent in the room counts against your daily drop time in public areas.
+
+While the bot is in the room, practising or waiting for the next half hour, it looks after it:
+
+- **Full bag:** at the level set in **The bag is full at**, it throws away what Bag and supplies says (and the equipment of the ticked rarities), then puts the **Store** list away at the room's own storehouse, the Ansible Space-Time Storehouse. Only what is on the **Store** list goes in, and nothing is ever sold in there. If the bag is still full while practising, **When the bag is full** decides: **Go somewhere safe and stop** ends the practice and leaves the room; **Sell and store by these lists, then come back** goes to town and, while there is still an entry, practice time and drop time, goes back into a room and summons the assistant again; **Keep farming, just tell me** says it once and goes on practising. A visit that only waits to share leaves a full bag to the farm, which deals with it once it is back. Close to a server restart, the bot makes no town trip from the room.
+- **Corpses:** with **Harvest the monsters we kill with the learned Draw Blood, Skinning or Cut Flesh** ticked (Character → Settings → Fighting), the bot harvests every fresh corpse in the room, those left by your assistant and by other players' assistants, while your Vitality lasts and down to the Vitality you keep. With **Walk up to corpses further off** it walks up to them; without it, only those beside you are harvested.
+- **Private messages:** a trusted player's commands are obeyed at once, not after the visit. `home` leaves the room and ends the run. `come` leaves for that player, or, when the player is already beside you in the room, stays there. A `wait` logs out, which ends the visit.
+- **Stops:** **Stop**, pause, the farming day's stop time and, while practising, the drop time you save are all heeded. A plan's own stops (time, kills) and the stop before the next level are not looked at in there.
+- **Kills:** as the visit ends, the bot says "secret room: the assistant killed 120 monsters", and keeps the number in the results.
+
+**Out of potions: practise before stopping**
+
+With **Before stopping, practise in the secret room** ticked (Character → Settings → Potions; off by default, and greyed while **Stop when the potions run out** is unticked), running out of potions while farming does not end the run at once. The character goes to the secret room and practises until the day's practice time or the drop time you save is used up, then the run ends as it would have, with **After farming** included. The room and the assistant are those of the **Secret room** page of Daily chores. Arnebia is shared there only when **Share arnebia in a secret room** is ticked; **Practise for** is not used. It never happens in a dungeon or while following a player. When there is no free room, no entry, no practice time or no drop time left, or the server is about to restart, the run stops as usual and says why.
 
 **Check only and automatic chores**
 
