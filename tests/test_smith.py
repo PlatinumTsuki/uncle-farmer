@@ -11,7 +11,7 @@ import pytest
 from conftest import Clock, as_bot
 
 from unclefarmer import settings, stats
-from unclefarmer.engine import chores, menus, repair, smith, town, transfer
+from unclefarmer.engine import chores, follow, menus, repair, smith, town, transfer
 from unclefarmer.engine.bot import Stopped
 from unclefarmer.engine.botparts import travel as travel_part
 from unclefarmer.engine.botparts.base import DayOver, Respawned
@@ -86,6 +86,14 @@ class Bot:
         self.tools: list[tuple[str, str | None, int]] = []
         self.last_me = {"sheet": {"level": 90}}
         self.a = SimpleNamespace(json=self._json)
+        self.following: str | None = None
+        self.went: list[Any] = []
+
+    def me(self) -> dict[str, Any]:
+        return {"x": 12, "y": 34}
+
+    def travel(self, dst: int, cell: Any = None) -> None:
+        self.went.append((dst, cell))
 
     def _json(self, line: str) -> Any:
         if line == "mem equipment":
@@ -287,7 +295,7 @@ def test_on_a_closed_map_nothing_takes_us_out_of_the_stop_stays_as_it_was() -> N
     assert bot.gear.stuck and not bot.gear.smith_wanted
 
 
-@pytest.mark.parametrize("what", ["player_here", "keyboard_tool", "check_only", "following", "dying_on_purpose"])
+@pytest.mark.parametrize("what", ["player_here", "keyboard_tool", "check_only", "dying_on_purpose"])
 def test_runs_that_never_go_to_a_blacksmith(what: str) -> None:
     bot = Bot(Smithy({1: ("Sword", -1)}))
     setattr(bot, what, True)
@@ -990,3 +998,26 @@ def test_a_warned_piece_not_on_his_list_is_said() -> None:
     bot = wanting(shop, {1: "low"})
     smith.trip(as_bot(bot))
     assert any("couldn't repair Ring: it isn't on the blacksmith's list" in line for line in bot.lines)
+
+
+# ------------------------------------------------------------------------------- following a player
+def following(pieces: dict[int, tuple[str, int]], **p: Any) -> Bot:
+    bot = Bot(Smithy(pieces), **p)
+    bot.following = "Ann"
+    return bot
+
+
+def test_following_he_is_gone_to_only_instead_of_the_stop() -> None:
+    assert smith.usable(as_bot(following({1: ("Sword", -1)})))
+    assert not smith.usable(as_bot(following({1: ("Sword", 1)})))                      # a warning only
+    assert not smith.usable(as_bot(following({1: ("Sword", -1)}, stop_when_gear_broken=False)))
+    assert not smith.usable(as_bot(following({1: ("Sword", -1)}, repair_with="toolbox")))
+
+
+def test_following_the_trip_repairs_and_comes_back_to_where_we_were() -> None:
+    bot = following({1: ("Sword", -1)})
+    assert smith.ask(as_bot(bot))
+    assert follow._to_the_blacksmith(as_bot(bot))  # pyright: ignore[reportPrivateUsage]
+    assert bot.visits == 1 and bot.shop.worn[1]["equipped"] == 1 and not bot.finished
+    assert bot.went == [(FIELD, (12.0, 34.0))]
+    assert not follow._to_the_blacksmith(as_bot(bot))  # pyright: ignore[reportPrivateUsage]

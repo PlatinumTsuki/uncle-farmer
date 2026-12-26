@@ -740,6 +740,22 @@ def test_follow_walks_up_when_the_player_moves_off() -> None:
     assert b.walks == [(10, 1)]
 
 
+def test_follow_goes_to_the_blacksmith_between_two_looks(monkeypatch: pytest.MonkeyPatch) -> None:
+    went: list[object] = []
+
+    def trip(bot: object) -> bool:
+        if went:
+            return False
+        went.append(bot)
+        return True
+    monkeypatch.setattr(follow, "_to_the_blacksmith", trip)
+    p = other(x=10.0, y=0.0)
+    b = FollowBot([world(0.0, 0.0, entities=[p]), world(0.0, 0.0, entities=[p])])
+    with pytest.raises(Stop):
+        follow._follow(as_bot(b), "Friend")
+    assert went == [b] and b.walks == [(10, 1)]        # back from him, then up to them as before
+
+
 def test_follow_sleeps_when_beside_the_player() -> None:
     b = FollowBot([world(0.0, 0.0, entities=[other(x=2.0, y=0.0)])])
     with pytest.raises(Stop):

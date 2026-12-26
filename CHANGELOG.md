@@ -6,6 +6,8 @@
 
 - **Repair gear** (Character → Settings → Fighting) is now a choice: toolboxes from the bag, else the blacksmith (the new default); toolboxes from the bag only (as before); or no repair. A profile with the old box ticked takes the new default once; an unticked one stays at no repair.
 - With the new default, when gear is about to break or breaks and no toolbox can repair it, the bot finishes its fight, goes to the nearest city blacksmith, repairs just the warned and broken pieces (1,000 Arnebia each, never diamonds) and goes back to what it was doing. It also goes at the end of a run, before the end place, for what is still to repair. From a dungeon, a wedding hall, a secret room or a gang's area it waits until it is out.
+- A toolbox's level limit is now checked against each damaged piece's own level, read from its details (your screen reader may read them), instead of your character's level. A toolbox that reaches none of the damaged pieces is not used (no Small Toolbox spent on level 70 gear), one that covers a low piece is used even on a high-level character, and the pieces above its limit go to the blacksmith.
+- While following a player, a broken piece that no toolbox can repair now sends the bot to the blacksmith instead of stopping (with the box below ticked); it then goes back and looks for the player again.
 - **Stop if broken gear can't be repaired** now comes only when no toolbox, and with the new default no blacksmith either, can mend it, and it ends the whole run, including from a trip to the bag, a chore or a tool: before, the bot said it was stopping and went on. The Before farming and After farming lists and the chores still to do end with it.
 
 **Secret room: practising there is watched over** (untested in game)

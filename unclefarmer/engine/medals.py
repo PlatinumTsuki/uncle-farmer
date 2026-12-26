@@ -98,8 +98,10 @@ def bonus_of(text: str) -> str:
     return ("plus: " + m.group(1).strip()) if m else ""
 
 
-def details(b: Bot, uid: int, name: str) -> str | None:
-    """A piece's details as the game says them for the details key, or None when none came."""
+def details(b: Bot, uid: int, name: str, having: str = "") -> str | None:
+    """A piece's details as the game says them for the details key, or None when none came. having: a
+    word the line must hold too, for a caller that reads it while the game says other things of the
+    piece."""
     from .chores import said_mark, said_since
     mark = said_mark(b)
     if not mark:                     # no clock from the agent: every old line would count as the answer
@@ -110,7 +112,7 @@ def details(b: Bot, uid: int, name: str) -> str | None:
     start = name.strip().lower()
     while True:
         for text in said_since(b, mark):
-            if text.strip().lower().startswith(start):
+            if text.strip().lower().startswith(start) and having in text.lower():
                 return text
         if b.clock.time() >= end:
             return None

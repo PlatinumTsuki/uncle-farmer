@@ -34,7 +34,7 @@ from .. import atlas, gamekeys
 from .. import phrases as phrase_book
 from ..clock import clock_for
 from ..i18n import N_, _
-from . import followopts, hazards, pets, poisonmap, teamheal, xpcard
+from . import followopts, hazards, pets, poisonmap, smith, teamheal, xpcard
 from .botparts.base import STOPPING, NoWay, note_failure, snap_map
 from .botparts.parts import Sighting
 
@@ -506,15 +506,14 @@ def _follow(bot: Bot, name: str):
             if poisonmap.follow_round(bot, here, name):    # (a teleport landed us on a poisoned map: out)
                 continue
             dungeon = _out_of_dungeon(bot, dungeon, here)
+            if _to_the_blacksmith(bot):
+                seen, lost_since, searched = None, None, False     # look for them afresh
+                continue
             p = find_player(snap, name)
             if teamheal.look_after(bot, snap):
                 continue
             teamheal.learn(bot)
-            if not followopts.heal_only(bot):
-                # a follower that fights has its pet out, as a farm does; one that only heals doesn't
-                # (the pet would pull monsters onto the group)
-                pets.keep_out(bot)
-                pets.look_after(bot, snap)
+            _keep_its_pet(bot, snap)
             if p:
                 poisonmap.seen_elsewhere(bot, name)
                 lost_since = None
@@ -550,6 +549,29 @@ def _follow(bot: Bot, name: str):
             # never the end of the follow - wait for the game to let us teleport to the leader
             _wait_for_leader(bot, name, str(e))
             lost_since, seen, searched = None, None, False
+
+
+def _keep_its_pet(bot: Bot, snap: dict[str, Any]) -> None:
+    """A follower that fights has its pet out, as a farm does; one that only heals doesn't (the pet would
+    pull monsters onto the group)."""
+    if not followopts.heal_only(bot):
+        pets.keep_out(bot)
+        pets.look_after(bot, snap)
+
+
+def _to_the_blacksmith(bot: Bot) -> bool:
+    """A piece broke that no toolbox can mend (engine/smith.py says when a follow goes): to the
+    blacksmith instead of stopping, then back to where we were, to look for the player again. True when
+    we went."""
+    if not smith.now(bot):
+        return False
+    mid, me = bot.map_id(), bot.me()
+    if not smith.trip(bot):
+        return False
+    bot.log(_("back to {map}", map=atlas.label(mid)))
+    bot.travel(mid, (float(me.get("x", 0)), float(me.get("y", 0))))
+    bot.set_modes()
+    return True
 
 
 def _out_of_dungeon(bot: Bot, was: Any, here: Any) -> Any:
@@ -588,6 +610,8 @@ def _wait_for_leader(bot: Bot, name: str, why: str) -> None:
             # then on to the teleport and the sleep: one it won't fight (a boss, a skip name) still
             # hitting us would otherwise make this a loop that never rests
             bot.fight_back()
+        if _to_the_blacksmith(bot):
+            return                  # back from him: the follow looks for them again
         if bot.map_id() != start_map:
             return
         snap = bot.snap()

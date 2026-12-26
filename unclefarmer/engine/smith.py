@@ -47,11 +47,21 @@ class _Miss(Exception):
 
 def usable(bot: Bot) -> bool:
     """Can this kind of run go to a blacksmith, sooner or later? Not one with the player at the keyboard
-    (the walking assistant, a keyboard tool), one that changes nothing (Check only), one that follows a
-    player (it may not find them again) or one dying on purpose."""
-    return bot.p.get("repair_with") == "toolbox_smith" and not any(
-        getattr(bot, what, None) for what in
-        ("player_here", "keyboard_tool", "check_only", "following", "dying_on_purpose"))
+    (the walking assistant, a keyboard tool), one that changes nothing (Check only) or one dying on
+    purpose. One that follows a player goes only instead of the stop for broken gear."""
+    if bot.p.get("repair_with") != "toolbox_smith" or any(
+            getattr(bot, what, None) for what in
+            ("player_here", "keyboard_tool", "check_only", "dying_on_purpose")):
+        return False
+    return not getattr(bot, "following", None) or _would_stop(bot)
+
+
+def _would_stop(bot: Bot) -> bool:
+    """Is a piece broken, with the stop for broken gear ticked? Following a player, a warning, or the
+    stop unticked, is no reason to leave them."""
+    from .repair import equipment
+    return bool(bot.p.get("stop_when_gear_broken", True)) and any(
+        (r.get("equipped") or 0) < 0 for r in equipment(bot))
 
 
 def game_leads_out(mid: int) -> bool:
@@ -127,13 +137,13 @@ def ask(bot: Bot) -> bool:
 
 def look(bot: Bot) -> bool:
     """Before a toolbox is looked for. A piece that broke since the last look is seen to at once, not
-    after the wait of an earlier failure. A piece that warns again soon after a toolbox too low for the
-    character's level mended it goes to the blacksmith, and so does one a toolbox left broken while he
-    can't be had yet (a dungeon): True then, and no other toolbox is spent. Nothing for a run that never
-    goes to one."""
+    after the wait of an earlier failure. A piece above a toolbox's limit, or one that warns again soon
+    after a toolbox too low for the character's level mended it (where the piece's level isn't known),
+    goes to the blacksmith, and so does one a toolbox left broken while he can't be had yet (a dungeon):
+    True then, and no other toolbox is spent. Nothing for a run that never goes to one."""
     if not usable(bot):
         return False
-    from .repair import covers, equipment, level, limit_of, toolboxes
+    from .repair import covers, equipment, level, limit_of, piece_level, toolboxes
     g = bot.gear
     broke = {r.get("uid", -1) for r in equipment(bot) if (r.get("equipped") or 0) < 0}
     if broke - g.broken_seen:
@@ -145,8 +155,13 @@ def look(bot: Bot) -> bool:
     held = g.unmended.intersection(uid for uid, _name, _state in pending(bot))
     if not held:
         return False
-    if any(covers(limit_of(name), level(bot)) for name, _key, _n in toolboxes(bot)):
+    need = max(g.levels.get(uid) or level(bot) for uid in held)     # (the piece's level, where known)
+    if any(covers(limit_of(name), need) for name, _key, _n in toolboxes(bot)):
         return False             # a toolbox that does cover the level has turned up
+    for uid, piece, _state in pending(bot):
+        at = 0 if uid in held else piece_level(bot, uid, piece)
+        if at and any(covers(limit_of(name), at) for name, _key, _n in toolboxes(bot)):
+            return False         # another piece a toolbox does mend: used for it, the rest stay held
     if broke - g.box_failed and closed(bot.map_id()):
         return False             # broken, not tried, and no blacksmith to be had from here: the toolbox
     return ask(bot)

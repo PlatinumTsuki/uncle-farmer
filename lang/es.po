@@ -9893,6 +9893,9 @@ msgid "no toolbox can repair the gear - to the blacksmith as soon as we can"
 msgstr ""
 "ninguna caja de herramientas puede reparar el equipo: al herrero en cuanto se pueda"
 
+msgid "no toolbox in the bag repairs gear of this level"
+msgstr "ninguna caja de herramientas de la bolsa repara equipo de este nivel"
+
 msgid ""
 "no village with a guard to fight nearby - dying at the nearest guard instead"
 msgstr ""
@@ -10540,6 +10543,9 @@ msgstr "quita debilitamientos"
 
 msgid "repaired at the blacksmith: {items} ({fee} arnebia)"
 msgstr "reparado en el herrero: {items} ({fee} arnebia)"
+
+msgid "repaired with a {tool}, except {items}: above level {limit}"
+msgstr "reparado con {tool}, salvo {items}: por encima del nivel {limit}"
 
 msgid "repairing all the gear with a {tool} from {where} ({n} left)"
 msgstr "reparando todo el equipo con {tool} de {where} (quedan {n})"
@@ -12547,6 +12553,11 @@ msgid ""
 "the {tool} is still in the bag after the repair ({n}) - the game may not have used it"
 msgstr ""
 "{tool} sigue en la bolsa tras la reparación ({n}): puede que el juego no la usara"
+
+msgid ""
+"the {tool} only repairs gear up to level {limit}, and a piece here is level {level}"
+msgstr ""
+"{tool} solo repara equipo hasta el nivel {limit}, y una pieza aquí es de nivel {level}"
 
 msgid ""
 "the {tool} only repairs gear up to level {limit}, and this character is level {level}"
