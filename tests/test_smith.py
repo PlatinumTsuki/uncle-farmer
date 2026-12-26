@@ -478,6 +478,64 @@ def test_stop_and_the_day_s_stop_on_the_way_are_passed_on(monkeypatch: pytest.Mo
     assert raised.value is stop and not bot.repairing and not bot.gear.smith_failed_at
 
 
+@pytest.mark.parametrize("mid", [206, 4401, 4201])         # a secret room, a wedding hall, a gang's area
+def test_from_a_place_the_game_leads_out_of_the_trip_waits(mid: int) -> None:
+    bot = Bot(Smithy({1: ("Sword", -1)}))
+    bot.here = mid
+    assert smith.ask(as_bot(bot)) and not smith.trip(as_bot(bot)) and bot.gear.smith_wanted
+    bot.here = FIELD
+    assert smith.trip(as_bot(bot))
+
+
+def test_a_confirmation_that_never_comes_is_asked_three_times() -> None:
+    shop = Smithy({1: ("Ring", 1)})
+    answer = shop.choose
+
+    def no_question(cmd: tuple[int, ...]) -> None:
+        if len(cmd) == 2:
+            shop.chosen.append(cmd)                        # picked, and nothing comes
+            return
+        answer(cmd)
+    shop.choose = no_question  # type: ignore[method-assign]
+    bot = wanting(shop, {1: "low"})
+    assert smith.trip(as_bot(bot))
+    assert shop.chosen.count((1, 1)) == smith.ASKS and (-1,) not in shop.chosen
+    assert any("didn't ask to confirm" in line for line in bot.lines)
+    assert bot.gear.smith_wanted and not bot.gear.smith_given_up          # tried again later
+
+
+def test_nothing_repairable_with_a_broken_piece_is_a_failure() -> None:
+    shop = Smithy({1: ("Sword", -1)})
+    shop.listed = set()                                    # "No repairable equipment" at the first choice
+    bot = wanting(shop)
+    with pytest.raises(Stopped) as raised:
+        smith.trip(as_bot(bot))
+    assert raised.value.gear_broken and bot.gear.smith_given_up == {1: "broken"}
+
+
+def test_a_piece_brings_one_trip_at_its_warning_and_one_when_it_breaks_no_more() -> None:
+    shop = Smithy({1: ("Ring", 1)})
+    shop.mends = False                                     # still listed after every Confirm
+    bot = wanting(shop, {1: "low"}, stop_when_gear_broken=False)
+    assert smith.trip(as_bot(bot))
+    assert not smith.ask(as_bot(bot)) and not smith.trip(as_bot(bot))      # the same warning: no second trip
+    shop.worn[1]["equipped"] = -1
+    assert smith.ask(as_bot(bot)) and smith.trip(as_bot(bot))
+    assert not smith.ask(as_bot(bot)) and not smith.trip(as_bot(bot)) and bot.visits == 2
+
+
+def test_the_gear_state_starts_empty_for_each_run() -> None:
+    g = repair.Gear()
+    assert (g.smith_wanted, g.smith_given_up, g.smith_misses, g.weak_mended, g.paid) == (False, {}, 0, set(), 0)
+
+
+def test_a_file_written_by_hand_that_says_toolbox_stays_toolboxes_only() -> None:
+    step = next(s for s in settings.UPGRADES if _marks(s))
+    p: dict[str, Any] = {"repair_with": "toolbox", **dict.fromkeys(settings.ONE_TIME_MARKS, True)}
+    step(p)                                                # (as an import of such a file marks it)
+    assert p["repair_with"] == "toolbox"
+
+
 # ------------------------------------------------------------------ the places the trip is made from
 class Farmer(FarmingMixin):
     def __init__(self) -> None:
