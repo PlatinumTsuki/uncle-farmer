@@ -819,6 +819,36 @@ def test_outside_a_full_bag_is_sold_and_it_comes_back(market: None, monkeypatch:
     assert g.bag["Milkfish"] == 0 and g.bag["Arnebia"] == 50000 + 12 * 670
 
 
+def test_outside_gathering_goes_to_the_blacksmith_and_comes_back(market: None,
+                                                                 monkeypatch: pytest.MonkeyPatch) -> None:
+    g = Game(map_id=1041, vitality=6)
+    monkeypatch.setattr(gathering.beasts, "off", stand_in(gathering.beasts.off, lambda b: None))
+    due, trips = [True], list[int]()
+
+    def now(b: Any) -> bool:
+        return bool(due)
+
+    def trip(b: Any) -> bool:
+        due.clear()
+        trips.append(g.map_id())
+        g.travel(1041, (10.0, 10.0))                      # the blacksmith's city
+        return True
+    monkeypatch.setattr(gathering.smith, "now", now)
+    monkeypatch.setattr(gathering.smith, "trip", trip)
+    cfg = dict(gathering.DEFAULTS, gang=False, known_places=False, places=[own(name="north bank")])
+    gathering.run(as_bot(g), cfg)
+    assert trips == [1561]                                # from the gathering spot, once
+    assert [t[0] for t in g.travelled if t[0] in (1561, 1041)][-2:] == [1041, 1561] and g.bag["Milkfish"]
+
+
+def test_in_a_gang_s_area_gathering_is_not_left_for_the_blacksmith(monkeypatch: pytest.MonkeyPatch) -> None:
+    def yes(b: Any) -> bool:
+        return True
+    monkeypatch.setattr(gathering.smith, "now", yes)
+    g = Game(vitality=10)
+    assert gathering.gather_here(as_bot(g), dict(gathering.DEFAULTS), "Fishing", None, None) == "vitality"
+
+
 def test_outside_does_not_report_catch_when_time_expires_before_first_cast(
         monkeypatch: pytest.MonkeyPatch) -> None:
     g = Game(map_id=1041, catches_on=False)

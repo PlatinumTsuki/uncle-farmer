@@ -245,6 +245,21 @@ def test_a_character_without_mp_and_a_potion_it_has_none_of() -> None:
     assert len(unknown) == 2                          # the pet's blues and our reds: nothing to go by
 
 
+@pytest.mark.parametrize("check_only", [False, True])
+def test_the_blacksmith_is_seen_before_the_door_never_on_a_check_only(
+        shop: None, monkeypatch: pytest.MonkeyPatch, check_only: bool) -> None:
+    seen: list[Any] = []
+
+    def trip(b: Any) -> bool:
+        seen.append(b)
+        return True
+    monkeypatch.setattr(dungeon.smith, "trip", trip)
+    g = Game(bag={"pet large blue potion": 50, "pet rice roll": 30, "large blue potion": 80,
+                  "large red potion": 40})
+    dungeon.get_supplies(as_bot(g), dungeon.config({}), check_only=check_only)
+    assert len(seen) == (0 if check_only else 1)
+
+
 def test_short_supplies_are_topped_up_before_setting_out(shop: None) -> None:
     g = Game(bag={"pet large blue potion": 5, "pet rice roll": 3, "large blue potion": 80, "large red potion": 40})
     assert dungeon.get_supplies(as_bot(g), dungeon.config({})) == []

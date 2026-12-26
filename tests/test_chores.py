@@ -235,6 +235,20 @@ def bank_pages() -> tuple[Pages, dict[str, Any]]:
     return {"bank": main, "value": value}, collected
 
 
+def test_the_chores_do_not_go_on_past_gear_that_cannot_be_repaired(
+        world: type[Game], monkeypatch: pytest.MonkeyPatch) -> None:
+    from unclefarmer.engine import repair
+
+    def broken(*_a: Any, **_k: Any) -> Any:
+        raise repair.gear_stop("gear broken, can't be repaired")
+    monkeypatch.setitem(chores.DO, "bank", broken)
+    pages, _got = bank_pages()
+    g = world(pages, {"bank": "bank"})
+    with pytest.raises(town.Stopped) as raised:
+        chores.run(as_bot(g), cfg(bank=True, donation="20000"))
+    assert raised.value.gear_broken and not g.talked      # the donation is not gone for
+
+
 def test_the_bank_collects_the_deposit_and_every_value_product(world: type[Game]) -> None:
     pages, got = bank_pages()
     g = world(pages, {"bank": "bank"})

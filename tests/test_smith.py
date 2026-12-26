@@ -13,7 +13,9 @@ from conftest import Clock, as_bot
 from unclefarmer import settings, stats
 from unclefarmer.engine import chores, menus, repair, smith, town, transfer
 from unclefarmer.engine.bot import Stopped
-from unclefarmer.engine.botparts.base import Respawned
+from unclefarmer.engine.botparts import travel as travel_part
+from unclefarmer.engine.botparts.base import DayOver, Respawned
+from unclefarmer.engine.botparts.farming import FarmingMixin
 
 FIELD = 5281          # an ordinary farming map
 DUNGEON = 1792        # White Bone Cave: the game moves us out
@@ -34,6 +36,8 @@ class Smithy:
         self.opens = True                       # the list comes when asked for
         self.question = "Are you sure you want to repair this equipment?"
         self.mends = True
+        self.wear: list[dict[str, Any]] = []    # the game's warnings, as the agent gives them
+        self.old_agent = False                  # an agent that knows no warnings
 
     def top(self) -> dict[str, Any] | None:
         if self.menu == "npc":
@@ -86,7 +90,7 @@ class Bot:
     def _json(self, line: str) -> Any:
         if line == "mem equipment":
             return [dict(r) for r in self.shop.worn.values()]
-        return {"wear": []}
+        return {} if self.shop.old_agent else {"wear": [dict(w) for w in self.shop.wear]}
 
     def log(self, line: str, speak: bool = False) -> None:
         self.lines.append(line)
@@ -391,3 +395,184 @@ def _marks(step: Any) -> bool:
     except Exception:
         return False
     return bool(probe.get("repair_smith"))
+
+
+def test_a_warning_that_comes_on_the_way_is_mended_in_the_same_visit(monkeypatch: pytest.MonkeyPatch) -> None:
+    shop = Smithy({1: ("Ring", 1), 2: ("Cape", 1)})
+    arrive = town.visit
+
+    def visit(b: Any, role: str, candidates: Any = None, back_to: Any = None) -> str | None:
+        shop.wear = [{"uid": 2, "t": 1_000_000, "broken": False}]
+        return arrive(b, role, candidates=candidates, back_to=back_to)
+    monkeypatch.setattr(town, "visit", visit)
+    bot = wanting(shop, {1: "low"})
+    assert smith.trip(as_bot(bot)) and bot.visits == 1
+    assert [c for c in shop.chosen if len(c) == 2] == [(1, 1), (1, 2)] and not bot.gear.warned
+
+
+def test_a_piece_that_is_not_worn_any_more_is_left_alone() -> None:
+    shop = Smithy({1: ("Ring", 1)})
+    bot = wanting(shop, {1: "low", 9: "low"})               # 9: taken off since it was warned
+    assert smith.trip(as_bot(bot)) and [c for c in shop.chosen if len(c) == 2] == [(1, 1)]
+
+
+def test_a_bag_that_cannot_be_read_does_not_hold_the_trip_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    def unread(b: Any) -> int:
+        raise RuntimeError("the bag isn't read yet")
+    monkeypatch.setattr(transfer, "arnebia", unread)
+    shop = Smithy({1: ("Ring", 1)})
+    bot = wanting(shop, {1: "low"})
+    assert smith.trip(as_bot(bot)) and bot.gear.paid == 1000
+
+
+@pytest.mark.parametrize("module,name", [("hazards", "leaving"), ("restarts", "put_off")])
+def test_a_danger_zone_or_a_restart_puts_the_trip_off(monkeypatch: pytest.MonkeyPatch, module: str,
+                                                      name: str) -> None:
+    bot = wanting(Smithy({1: ("Sword", -1)}))
+
+    def yes(*_a: Any, **_k: Any) -> bool:
+        return True
+    with monkeypatch.context() as m:
+        m.setattr(getattr(smith, module), name, yes)
+        assert not smith.trip(as_bot(bot)) and bot.visits == 0 and bot.gear.smith_wanted
+    assert smith.trip(as_bot(bot))
+
+
+def test_a_run_carried_on_finds_the_broken_piece_and_goes() -> None:
+    bot = Bot(Smithy({1: ("Sword", -1)}))                  # nothing kept from before the cut
+    assert repair.check(as_bot(bot)) is False
+    assert bot.gear.smith_wanted and not bot.finished
+    assert smith.trip(as_bot(bot)) and bot.shop.worn[1]["equipped"] == 1
+
+
+def test_an_agent_without_warnings_still_sends_a_broken_piece_to_him() -> None:
+    shop = Smithy({1: ("Sword", -1), 2: ("Cape", 1)})
+    shop.old_agent = True
+    bot = Bot(shop)
+    repair.check(as_bot(bot))
+    assert smith.trip(as_bot(bot)) and [c for c in shop.chosen if len(c) == 2] == [(1, 1)]
+
+
+def test_a_menu_that_cannot_be_chosen_in_is_said_and_tried_again_later(monkeypatch: pytest.MonkeyPatch) -> None:
+    def cannot(b: Any, top: dict[str, Any], row: int, col: int) -> bool:
+        return False
+    monkeypatch.setattr(menus, "choose_at", cannot)
+    bot = wanting(Smithy({1: ("Ring", 1)}), {1: "low"})
+    assert smith.trip(as_bot(bot))
+    assert any("couldn't choose" in line for line in bot.lines)
+    assert bot.gear.smith_wanted and not bot.gear.smith_given_up
+
+
+@pytest.mark.parametrize("how", ["stopped", "day over"])
+def test_stop_and_the_day_s_stop_on_the_way_are_passed_on(monkeypatch: pytest.MonkeyPatch, how: str) -> None:
+    bot = wanting(Smithy({1: ("Ring", 1)}), {1: "low"})
+    stop = DayOver("the day is over") if how == "day over" else Stopped("stopped by you")
+
+    def visit(*_a: Any, **_k: Any) -> str:
+        if how == "stopped":
+            bot.stop_event.set()
+        raise stop
+    monkeypatch.setattr(town, "visit", visit)
+    with pytest.raises(Stopped) as raised:
+        smith.trip(as_bot(bot))
+    assert raised.value is stop and not bot.repairing and not bot.gear.smith_failed_at
+
+
+# ------------------------------------------------------------------ the places the trip is made from
+class Farmer(FarmingMixin):
+    def __init__(self) -> None:
+        self.went: list[Any] = []
+        self.in_instance = False
+
+    def me(self) -> dict[str, Any]:
+        return {"x": 40.0, "y": 50.0}
+
+    def travel(self, dst: int | str, cell: tuple[float, float] | None = None) -> None:
+        self.went.append((dst, cell))
+
+    def set_modes(self) -> None:
+        self.went.append("modes")
+
+    def log(self, line: str, speak: bool = False) -> None:
+        pass
+
+    def timed(self, phase: str) -> Any:
+        return nullcontext()
+
+    def bag_check(self) -> bool:
+        raise AssertionError("the blacksmith comes first")
+
+
+def test_between_fights_the_farm_goes_to_him_and_back_to_its_spot(monkeypatch: pytest.MonkeyPatch) -> None:
+    def yes(b: Any) -> bool:
+        return True
+
+    def no(b: Any) -> bool:
+        return False
+    monkeypatch.setattr(smith, "now", yes)
+    monkeypatch.setattr(smith, "trip", yes)
+    farmer = Farmer()
+    assert farmer._between_fights(FIELD)  # pyright: ignore[reportPrivateUsage]
+    assert farmer.went == [(FIELD, (40.0, 50.0)), "modes"]
+    monkeypatch.setattr(smith, "trip", no)                # no money, a toolbox turned up: no going back
+    farmer.went.clear()
+    assert not farmer.smith_trip(FIELD) and farmer.went == []
+
+
+def test_a_repair_on_a_trip_s_way_is_planned_from_where_it_ends(monkeypatch: pytest.MonkeyPatch) -> None:
+    class Road:
+        def __init__(self) -> None:
+            self.where, self.p = FIELD, dict[str, Any]()
+            self.planned: list[int] = []
+            self.walk_left = self.walk_target = None
+
+        def map_id(self) -> int:
+            return self.where
+
+        def restock_on_the_way(self) -> None:
+            pass
+
+        def _plan_legs(self, mid: int, dst: int, cell: Any, avoid: set[Any]) -> list[dict[str, Any]]:
+            self.planned.append(mid)
+            self.where = dst
+            return []
+
+    road = Road()
+    detours = [1041]
+
+    def detour(b: Any) -> bool:
+        if not detours:
+            return False
+        road.where = detours.pop()                        # the blacksmith's city
+        return True
+
+    def no_ride(mid: int) -> bool:
+        return False
+    monkeypatch.setattr(travel_part.smith, "trip", detour)
+    monkeypatch.setattr(travel_part.atlas, "is_ride", no_ride)
+    travel_part.TravelMixin._travel(as_bot(road), 5121, None, set())  # pyright: ignore[reportPrivateUsage, reportArgumentType]
+    assert road.planned == [1041]
+
+
+@pytest.mark.parametrize("fails", [False, True])
+def test_the_end_of_the_run_is_marked_as_finishing_and_put_back(fails: bool) -> None:
+    class Ending(FarmingMixin):
+        def __init__(self) -> None:
+            self.seen: list[bool] = []
+            self.finishing = False
+
+        def _finish_run(self) -> None:
+            self.seen.append(self.finishing)
+            if len(self.seen) == 1:
+                self.finish()                            # (a stop on the way back can finish again)
+            elif fails:
+                raise Stopped("the way failed")
+            self.seen.append(self.finishing)
+
+    ending = Ending()
+    if fails:
+        with pytest.raises(Stopped):
+            ending.finish()
+    else:
+        ending.finish()
+    assert all(ending.seen) and not ending.finishing
