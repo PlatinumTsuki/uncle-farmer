@@ -16,7 +16,7 @@ from test_corpses import Game as CorpseGame, theirs
 
 from unclefarmer import atlas, stats
 from unclefarmer.engine import chores, corpses, secretroom, town
-from unclefarmer.engine.botparts.base import DayOver, GameLost, Respawned, Stopped
+from unclefarmer.engine.botparts.base import DayOver, GameBroken, GameLost, Respawned, Stopped, WrongCharacter
 from unclefarmer.engine.botparts.farming import FarmingMixin
 from unclefarmer.engine.botparts.health import HealthMixin
 
@@ -187,15 +187,55 @@ def test_a_come_keeps_us_in_the_room_only_beside_them(world: type[Game], seen: l
     assert g.left is left
 
 
-def test_nothing_is_pressed_once_the_game_is_lost(world: type[Game]) -> None:
+@pytest.mark.parametrize("gone", [GameLost("gone"), WrongCharacter("another one"), GameBroken("out of memory")])
+def test_nothing_is_pressed_once_the_game_is_lost(world: type[Game], gone: Stopped) -> None:
     g, c = waiting(world)
 
     def lost() -> None:
-        raise GameLost("gone")
+        raise gone
     g.run_requests = lost  # type: ignore[method-assign]
-    with pytest.raises(GameLost):
+    with pytest.raises(Stopped) as e:
         chores.share_visit(as_bot(g), c)
-    assert g.left is False
+    assert e.value is gone and g.left is False
+
+
+def test_a_call_home_is_done_while_practising_too(world: type[Game]) -> None:
+    g, c = waiting(world)
+    home = Stopped("went home as Bob asked", final=True)
+    home.asked = True
+
+    def ask() -> None:
+        if g.clock.now > 1000 * HALF + 200:          # both shares made: the plain practice now
+            raise home
+    g.run_requests = ask  # type: ignore[method-assign]
+    with pytest.raises(Stopped) as e:
+        chores.share_visit(as_bot(g), c, practise=10)
+    assert e.value is home and g.left is True and g.clock.now < 1000 * HALF + 300
+
+
+def test_already_in_the_room_no_instructor_is_asked(world: type[Game]) -> None:
+    g, c = waiting(world)
+    g.mid = 209
+    chores.share_visit(as_bot(g), c)
+    assert "instructor" not in g.talked and g.left is True
+
+
+def test_no_assistant_means_out_again_with_the_reason(world: type[Game]) -> None:
+    g, c = waiting(world)
+    g.pages[chores.MANAGER] = [("The assistants are resting", None)]
+    with pytest.raises(Stopped, match="summoned no assistant"):
+        chores.share_visit(as_bot(g), c, practise=60)
+    assert g.left is True
+
+
+def test_with_no_practice_time_left_the_room_is_not_entered_for_potions(world: type[Game]) -> None:
+    g, state = room_game(world)
+    rows: Any = g.pages["rooms"]
+    g.pages["rooms"] = [("Today's secret room training time is 0 seconds, and you can enter 3 more times", None),
+                        *rows[1:]]
+    with pytest.raises(Stopped, match="training time is 0 seconds"):
+        chores.practise_for_potions(as_bot(g))
+    assert state.entered is None
 
 
 def test_practice_stops_at_the_drop_time_kept(world: type[Game]) -> None:
@@ -262,6 +302,16 @@ def test_in_a_room_a_corpse_further_off_is_walked_to_with_no_fight_back() -> Non
     assert g.casts_sent() == ["cast 21 -40"] and getattr(g, "walk_only", None) is False
 
 
+def test_in_a_room_with_walking_off_only_the_corpses_in_reach_are_taken() -> None:
+    g = CorpseGame()
+    g.p["corpse_walk"] = False
+    theirs(g, -40, x=115.0)
+    theirs(g, -41, x=103.0)
+    assert corpses.harvest(as_bot(g), g.snap(), room=True)
+    assert not corpses.harvest(as_bot(g), g.snap(), room=True)
+    assert g.walks == [] and g.casts_sent() == ["cast 21 -41"]
+
+
 # ---------------------------------------------------------------------------------------- out of potions
 @pytest.mark.parametrize("on, farming, instance, wanted", [
     (False, True, False, False), (True, True, False, True), (True, False, False, False), (True, True, True, False)])
@@ -313,18 +363,24 @@ def test_out_of_potions_tries_the_room_and_gives_up_without_farming_on(
     assert len(tries) == (3 if isinstance(failure, Respawned) else 1)
 
 
-def test_the_daily_stop_takes_the_potion_stops_place(monkeypatch: pytest.MonkeyPatch) -> None:
-    day = Stopped("day over", final=True)
+def stuck_in_a_zone() -> Stopped:
+    stop = Stopped("couldn't get out of the zone - please take over", final=True)
+    stop.stay = stop.stuck_in_zone = True
+    return stop
 
+
+@pytest.mark.parametrize("own", [Stopped("day over", final=True), stuck_in_a_zone()])
+def test_the_daily_stop_or_a_stuck_character_takes_the_potion_stops_place(
+        monkeypatch: pytest.MonkeyPatch, own: Stopped) -> None:
     def practise(_b: Any) -> None:
-        raise day
+        raise own
     monkeypatch.setattr(chores, "practise_for_potions", practise)
     b = Practiser()
     gone = Stopped("out of red potions - stopping", final=True)
     gone.practise = "hp"
     with pytest.raises(Stopped) as e:
         FarmingMixin._farm_over(as_bot(b), 5302, gone)  # pyright: ignore[reportPrivateUsage, reportArgumentType]
-    assert e.value is day
+    assert e.value is own
 
 
 def test_a_run_cut_while_practising_stops_for_the_potions_again() -> None:
