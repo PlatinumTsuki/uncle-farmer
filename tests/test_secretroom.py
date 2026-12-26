@@ -341,7 +341,8 @@ def test_a_message_waits_while_a_corpse_is_walked_to() -> None:
     theirs(g, -40, x=115.0)
     theirs(g, -41, x=116.0)
     secretroom.harvest(as_bot(g))
-    assert done == [] and held == [True] and len(g.walks) == 1         # not mid-walk; the next corpse waits too
+    assert done == [] and held == [True] and len(g.walks) == 1         # not mid-walk
+    assert g.casts_sent() == ["cast 21 -40"]                            # the next corpse, in reach, waits too
     assert g.skills_blocked is False and g.doing_request is False       # ... and both are put back
     ReadingMixin.run_requests(as_bot(g))
     assert done == ["come"]
