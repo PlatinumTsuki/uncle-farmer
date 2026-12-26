@@ -780,6 +780,7 @@ class Messenger(threading.Thread):
             closer(bot)
             done = Stopped(_("went to {name} as they asked", name=name))
             done.stay = True              # the run ends beside them, not at its end place
+            done.beside = follow.next_to(bot, name)     # (a secret room isn't left when they are in it)
             done.final = True             # asked once: no task may pass over it and go on
             raise done
 

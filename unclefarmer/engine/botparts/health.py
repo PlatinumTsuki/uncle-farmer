@@ -6,7 +6,7 @@ through self whatever part they live in.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any, Literal, NoReturn
 
 from ... import atlas, gamekeys, jsonio
@@ -916,6 +916,25 @@ class HealthMixin(Parts):
                 raise rule
         assert me is not None
         return me
+
+    def heal_in_room(self) -> None:
+        """In a secret room nothing is fought and no skill is cast: a death is handled (Respawned)
+        and a red potion is drunk when hurt and one is left - the rest of look_after is for farming
+        (skills, repairs, stop rules of a fight), and the room needs no potions."""
+        me = self.me()
+        if me.get("hp", 1) <= 0:
+            self.handle_death()
+        top = me.get("maxhp") or 0
+        if top and me.get("hp", 0) < top and self.potion_stock("hp") != 0:
+            hp = me.get("hp", 0)
+            self._hp_potion(hp, top, 100.0 * hp / top, self.clock.time(), False)
+
+    def had_potions(self, kinds: Sequence[str]) -> None:
+        """This run carried potions of these kinds (kept in its place, when they ran out and the run
+        was cut while practising in the secret room): an empty bag still stops it."""
+        for kind in kinds:
+            if kind in ("hp", "mp"):
+                self._potions_had[kind] = True
 
     def _hp_potion(self, hp: float, top: float, share: float, now: float, healer: Any) -> None:
         if getattr(self, "dying_on_purpose", False):

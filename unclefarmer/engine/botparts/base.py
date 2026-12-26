@@ -76,6 +76,7 @@ class Stopped(Exception):
     stuck_in_zone: bool  # couldn't get out of a danger zone: the player takes over, nowhere else is walked to
     gear_broken: bool  # gear nothing can mend: the run ends, also from a trip that passes over its own failures
     told: bool      # its reason was said aloud when it was decided: the run's end writes it down but doesn't say it again
+    beside: bool    # a player called us and we are next to them: a secret room visit isn't left
 
     def __init__(self, *args: object, final: bool = False) -> None:
         super().__init__(*args)

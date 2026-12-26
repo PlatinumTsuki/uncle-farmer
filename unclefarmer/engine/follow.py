@@ -258,6 +258,13 @@ def parse_location(text: str):
     return None, cell
 
 
+def next_to(bot: Bot, name: str) -> bool:
+    """The player is in sight and within a few steps: we are beside them."""
+    snap = bot.snap()
+    p = find_player(snap, name)
+    return p is not None and _dist(snap["self"], p) <= 2 * NEAR
+
+
 def come_to(bot: Bot, name: str, map_id: int | None = None, cell: tuple[int, int] | None = None) -> str:
     """Walk up to the player. map_id / cell: where they said they are (`come <map>`, or the
     location key E's text). Returns a short answer for them."""

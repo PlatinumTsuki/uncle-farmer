@@ -380,21 +380,26 @@ class BagMixin(Parts):
         share = 100.0 * sheet["load"] / sheet["maxload"]
         threw = self.throw_by_rules() or gear
         if threw:
-            # Item removal can arrive before the sheet's new load. Give it time to settle
-            # before deciding that the remaining items require a town trip: up to 12 readings
-            # within BAG_SETTLE seconds (a reading by the sheet key alone takes up to 3 s).
-            end = self.clock.time() + BAG_SETTLE
-            for _attempt in range(12):
-                fresh = self.refresh_sheet(force=True)
-                if fresh and fresh.get("maxload", 0) > 0 and fresh.get("load", -1) >= 0:
-                    sheet = fresh
-                share = 100.0 * sheet["load"] / sheet["maxload"]
-                self.load_share = share
-                if share < full or self.clock.time() >= end:
-                    break
-                self.sleep(0.25)
+            sheet, share = self.settle_load(sheet, full)
         self.load_share = share
         return sheet, share, threw
+
+    def settle_load(self, sheet: dict[str, Any], full: float) -> tuple[dict[str, Any], float]:
+        """Items just left the bag, which can show before the sheet's new load does: read it until
+        it is under full percent of the load, up to 12 readings within BAG_SETTLE seconds (a
+        reading by the sheet key alone takes up to 3 s). (the last sheet read, its percent)."""
+        share = 100.0 * sheet["load"] / sheet["maxload"]
+        end = self.clock.time() + BAG_SETTLE
+        for _attempt in range(12):
+            fresh = self.refresh_sheet(force=True)
+            if fresh and fresh.get("maxload", 0) > 0 and fresh.get("load", -1) >= 0:
+                sheet = fresh
+            share = 100.0 * sheet["load"] / sheet["maxload"]
+            self.load_share = share
+            if share < full or self.clock.time() >= end:
+                break
+            self.sleep(0.25)
+        return sheet, share
 
     def bag_stalled(self, sheet: dict[str, Any], full: float) -> bool:
         """Full in practice, by our own kills (load_stalled)."""

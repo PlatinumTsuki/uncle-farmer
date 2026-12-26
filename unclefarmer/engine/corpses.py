@@ -97,6 +97,8 @@ class Harvest:
     map_id: Any = None            # the map these ids are of (ids mean nothing on another map)
     others: int = 0               # other players' corpses tried since our last kill
     kills_at: int = 0             # our kill count when `others` was last reset
+    room: bool = False            # harvesting in a secret room: every corpse, and nothing there is fought
+    told_room: bool = False       # ... and its first line was said
 
 
 def state(b: Bot) -> Harvest:
@@ -154,7 +156,7 @@ def _fresh(b: Bot, snap: dict[str, Any], st: Harvest, now: float) -> list[tuple[
     this fight's OTHERS_MOST aren't used up)."""
     me: dict[str, Any] = snap["self"]
     counted: dict[int, float] = getattr(b, "counted", {}) or {}
-    others = every(b) and st.others < OTHERS_MOST
+    others = st.room or (every(b) and st.others < OTHERS_MOST)
     out: list[tuple[float, dict[str, Any]]] = []
     rows: list[dict[str, Any]] = snap.get("entities", [])
     for e in rows:
@@ -163,7 +165,7 @@ def _fresh(b: Bot, snap: dict[str, Any], st: Harvest, now: float) -> list[tuple[
         mid = int(e["id"])
         if e.get("hp") != 0:
             st.seen_dead.pop(mid, None)         # alive (an id the game gave a new monster): not a corpse
-            if every(b) and (e.get("hp") or 0) > 0:
+            if (every(b) or st.room) and (e.get("hp") or 0) > 0:
                 st.alive[mid] = now
             continue
         if e.get("kind") == "npc":
@@ -172,7 +174,7 @@ def _fresh(b: Bot, snap: dict[str, Any], st: Harvest, now: float) -> list[tuple[
         if since is None or now - since > FRESH:
             continue
         d = math.hypot(e["x"] - me["x"], e["y"] - me["y"])
-        if not ours(b, mid) and d > OTHERS_REACH:
+        if not ours(b, mid) and d > OTHERS_REACH and not st.room:
             continue
         if st.done.get(mid, -math.inf) >= since:
             continue              # tried since this kill (an id the game reuses dies again later)
@@ -209,8 +211,9 @@ def _to_walk_to(b: Bot, snap: dict[str, Any], st: Harvest, now: float,
     walk = walks(b)
     counted: dict[int, float] = getattr(b, "counted", {}) or {}
     keep = b.p.get("boss_distance", 40)
-    boss_list = bosses.in_sight(snap) if walk and keep else []
-    mine = bosses.player_no_go(b)
+    # (a room has no bosses to keep from, and a farm spot's circles have no map: not the room's)
+    boss_list = bosses.in_sight(snap) if walk and keep and not st.room else []
+    mine = [] if st.room else bosses.player_no_go(b)
     near: tuple[tuple[bool, float], dict[str, Any]] | None = None     # (not ours, steps): ours first
     for d, e in further:
         if not walk:
@@ -273,10 +276,16 @@ def _ready(b: Bot, st: Harvest, now: float) -> bool:
         if v <= keep:
             _over(b, st, _("Vitality is down to {n}", n=v) if keep else _("Vitality is used up for today"))
             return False
-        if b.attackers() or b.pet_attackers():
+        if not st.room and (b.attackers() or b.pet_attackers()):
             return False
     else:
         st.unread = 0
+    if st.room:
+        if not st.told_room:
+            st.told_room = True
+            b.log(_("{skill} on every fresh corpse in the secret room, while Vitality lasts ({n} now)",
+                    skill=_(st.skill), n=v if v is not None else _("unknown")))
+        return True
     if not st.told:
         st.told = True
         n = v if v is not None else _("unknown")
@@ -345,19 +354,23 @@ def timed_dungeon(b: Bot) -> bool:
     return dungeon.cave_of(b.map_id()) is not None
 
 
-def harvest(b: Bot, snap: dict[str, Any]) -> bool:
+def harvest(b: Bot, snap: dict[str, Any], room: bool = False) -> bool:
     """Between fights: the corpse skill on the nearest fresh corpse of ours, when the profile
-    says (corpse_skill). True when a corpse was tried (the farm loop looks again)."""
+    says (corpse_skill). True when a corpse was tried (the farm loop looks again).
+    room: in a secret room, where the assistants kill and the player can only harvest - every
+    fresh corpse in sight, whoever's assistant made it, no cap, no ring of bosses or no-go circles,
+    and monsters hitting don't hold it back (nothing there can be fought)."""
     p = b.p
     if not p.get("corpse_skill", False):
         return False
     if timed_dungeon(b):
         return False              # its minutes are its experience: kills, not corpses
     st = state(b)
+    st.room = room
     now = b.clock.time()
     if st.off or now < st.rest_until:
         return False
-    if b.attackers() or b.pet_attackers():
+    if not room and (b.attackers() or b.pet_attackers()):
         return False              # fights first
     _new_kill_or_map(b, st, snap)
     got = corpse(b, snap, st, now)
@@ -404,7 +417,7 @@ def _await(b: Bot, st: Harvest, got: dict[str, Any], since: int, me_id: int | No
             b.harvests = getattr(b, "harvests", 0) + 1
             b.log(_("{skill}: {name}", skill=_(skill), name=got.get("name") or _("a monster")))
             return
-        if b.attackers():
+        if not st.room and b.attackers():
             return                # something came at us: the fight first, this corpse is left
     now_e = next((e for e in b.snap().get("entities", []) if e.get("id") == got["id"]), None)
     if now_e is None or now_e.get("hp") != 0:
@@ -429,8 +442,13 @@ def _walk_up(b: Bot, st: Harvest, got: dict[str, Any]) -> tuple[dict[str, Any], 
     def close(me: dict[str, Any]) -> bool:
         return math.hypot(me["x"] - cx, me["y"] - cy) <= CLOSE
 
-    with b.timed("approach"):
-        b.walk_to((cx, cy), near=close)
+    was = getattr(b, "walk_only", False)
+    b.walk_only = was or st.room          # a room: no fight back on the way, nothing can be attacked
+    try:
+        with b.timed("approach"):
+            b.walk_to((cx, cy), near=close)
+    finally:
+        b.walk_only = was
     snap = b.snap()
     me: dict[str, Any] = snap.get("self") or {}
     now_e = next((e for e in snap.get("entities", []) if e.get("id") == got["id"]), None)

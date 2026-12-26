@@ -141,6 +141,16 @@ class Game:
     def clear_popups(self) -> bool:
         return False
 
+    # what a look around a secret room asks of the bot: nobody hurt, nothing asked, no drop rule
+    def heal_in_room(self) -> None:
+        pass
+
+    def run_requests(self) -> None:
+        pass
+
+    def drop_to_farm(self, sheet: dict[str, Any]) -> tuple[float, float] | None:
+        return None
+
     def leave_instance(self) -> bool:
         self.left = True
         self.mid = 1041
