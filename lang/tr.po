@@ -1023,6 +1023,9 @@ msgid ""
 "- stopped after {lot}: the game didn't say whether it was bought; look in the bag"
 msgstr ""
 
+msgid "1 assistant kill"
+msgstr "1 asistan öldürmesi"
+
 msgid "1 chest opened"
 msgstr "1 sandık açıldı"
 
@@ -10541,6 +10544,9 @@ msgid "secret room: the Manager didn't answer ({why}) - asked again later"
 msgstr ""
 "gizli oda: yönetici cevap vermedi ({why}) - daha sonra yeniden sorulacak"
 
+msgid "secret room: the assistant killed 1 monster"
+msgstr "gizli oda: asistan 1 canavar öldürdü"
+
 msgid "secret room: the assistant killed {n} monsters"
 msgstr "gizli oda: asistan {n} canavar öldürdü"
 
@@ -10865,6 +10871,9 @@ msgstr "depolanıyor: {list}"
 
 msgid "stuck near {cell} and every way out failed - stopping"
 msgstr "{cell} yakınında takıldım ve her çıkış yolu başarısız oldu - duruyorum"
+
+msgid "stuck near {cell} in the secret room - leaving that walk"
+msgstr ""
 
 msgid "stuck near {cell}, stepping aside"
 msgstr "{cell} yakınında takıldım, kenara çekiliyorum"

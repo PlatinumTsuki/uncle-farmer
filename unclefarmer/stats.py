@@ -2123,7 +2123,8 @@ def short(r: Record, drop: int | None = None) -> str:
         if r.get("experience_lost"):
             bits.append(_("{n} experience lost", n=_n(r["experience_lost"])))
         if r.get("assistant_kills"):
-            bits.append(_("{n} assistant kills", n=_n(r["assistant_kills"])))
+            bits.append(_("1 assistant kill") if r["assistant_kills"] == 1
+                        else _("{n} assistant kills", n=_n(r["assistant_kills"])))
         return ", ".join(bits)
     bits = [_("farmed {time}", time=spoken_time(60 * _num(r.get("farm_minutes"))))]
     if drop is not None:
@@ -2132,7 +2133,8 @@ def short(r: Record, drop: int | None = None) -> str:
     if r.get("chests"):
         bits.append(_("1 chest opened") if r["chests"] == 1 else _("{n} chests opened", n=r["chests"]))
     if r.get("assistant_kills"):
-        bits.append(_("{n} assistant kills", n=r["assistant_kills"]))
+        bits.append(_("1 assistant kill") if r["assistant_kills"] == 1
+                    else _("{n} assistant kills", n=r["assistant_kills"]))
     if r.get("zone_entries"):
         words = _zone_words(r, spoken_time(60 * _num(r.get("zone_minutes"))))
         bits.append(_("zones: {entries}, {time} inside, {left}", **words) if words["left"]

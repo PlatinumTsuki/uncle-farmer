@@ -1029,6 +1029,9 @@ msgid ""
 msgstr ""
 "- {lot} ke baad ruk gaya: game ne nahin bataya ke khareeda gaya ya nahin; bag dekhein"
 
+msgid "1 assistant kill"
+msgstr "madadgar ka 1 kill"
+
 msgid "1 chest opened"
 msgstr "1 chest khola"
 
@@ -10824,6 +10827,9 @@ msgid "secret room: the Manager didn't answer ({why}) - asked again later"
 msgstr ""
 "secret room: Manager ne jawab nahi diya ({why}) - baad mein dobara poochein ge"
 
+msgid "secret room: the assistant killed 1 monster"
+msgstr "secret room: madadgar ne 1 monster maara"
+
 msgid "secret room: the assistant killed {n} monsters"
 msgstr "secret room: madadgar ne {n} monsters maare"
 
@@ -11157,6 +11163,9 @@ msgstr "storehouse mein rakh rahe hain: {list}"
 
 msgid "stuck near {cell} and every way out failed - stopping"
 msgstr "{cell} ke paas atak gaye aur nikalne ke sab raste fail - rok rahe hain"
+
+msgid "stuck near {cell} in the secret room - leaving that walk"
+msgstr ""
 
 msgid "stuck near {cell}, stepping aside"
 msgstr "{cell} ke paas atak gaye, ek taraf hat rahe hain"

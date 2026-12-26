@@ -135,7 +135,8 @@ def report(b: Bot, visit: Visit) -> None:
     if not visit.counted:
         return
     n = visit.kills()
-    b.log(_("secret room: the assistant killed {n} monsters", n=n), speak=n > 0)
+    b.log(_("secret room: the assistant killed 1 monster") if n == 1
+          else _("secret room: the assistant killed {n} monsters", n=n), speak=n > 0)
     tally = getattr(b, "tally", None)
     if tally is not None and n > 0:
         tally.note_assistant_kills(n)

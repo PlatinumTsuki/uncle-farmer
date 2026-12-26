@@ -1600,7 +1600,7 @@ def practise_for_potions(b: Bot) -> None:
     today's practice time or the drop time kept is used. The room and the assistant are the daily
     chores'; arnebia is shared only when that chore is on."""
     from . import restarts
-    if restarts.put_off(b):
+    if restarts.holding(b) is not None:     # (not put_off: its line is about trips to town)
         raise Stopped(_("the server restarts within minutes"))
     cfg = config(b.p)
     _visit(b, cfg, secretroom.PRACTICE_MOST, until_done=True, share=bool(cfg.get("secret_room")))

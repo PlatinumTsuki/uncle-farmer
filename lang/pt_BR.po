@@ -1032,6 +1032,9 @@ msgid ""
 msgstr ""
 "- parou depois de {lot}: o jogo não disse se foi comprado; veja na bolsa"
 
+msgid "1 assistant kill"
+msgstr "1 eliminação do assistente"
+
 msgid "1 chest opened"
 msgstr "1 baú aberto"
 
@@ -10717,7 +10720,10 @@ msgstr "sala secreta: Arnebia compartilhada com {name}"
 
 msgid "secret room: the Manager didn't answer ({why}) - asked again later"
 msgstr ""
-"sala secreta: o Gerente não respondeu ({why}) - será perguntado de novo mais tarde"
+"sala secreta: o Gerente não respondeu ({why}) - nova tentativa mais tarde"
+
+msgid "secret room: the assistant killed 1 monster"
+msgstr "sala secreta: o assistente derrotou 1 monstro"
 
 msgid "secret room: the assistant killed {n} monsters"
 msgstr "sala secreta: o assistente derrotou {n} monstros"
@@ -11045,6 +11051,9 @@ msgstr "guardando: {list}"
 
 msgid "stuck near {cell} and every way out failed - stopping"
 msgstr "preso perto de {cell}; todas as tentativas de saída falharam — parando"
+
+msgid "stuck near {cell} in the secret room - leaving that walk"
+msgstr ""
 
 msgid "stuck near {cell}, stepping aside"
 msgstr "preso perto de {cell}, desviando para o lado"

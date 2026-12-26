@@ -1033,6 +1033,9 @@ msgid ""
 msgstr ""
 "- arrêt après {lot} : le jeu n'a pas dit si l'achat a eu lieu ; regardez dans le sac"
 
+msgid "1 assistant kill"
+msgstr "1 kill de l'assistant"
+
 msgid "1 chest opened"
 msgstr "1 coffre ouvert"
 
@@ -10887,7 +10890,10 @@ msgstr "salle secrète : arnebia partagé avec {name}"
 
 msgid "secret room: the Manager didn't answer ({why}) - asked again later"
 msgstr ""
-"salle secrète : le Manager n'a pas répondu ({why}) - il sera redemandé plus tard"
+"salle secrète : le Manager n'a pas répondu ({why}) - nouvel essai plus tard"
+
+msgid "secret room: the assistant killed 1 monster"
+msgstr "salle secrète : l'assistant a tué 1 monstre"
 
 msgid "secret room: the assistant killed {n} monsters"
 msgstr "salle secrète : l'assistant a tué {n} monstres"
@@ -11221,6 +11227,9 @@ msgstr "stockage : {list}"
 
 msgid "stuck near {cell} and every way out failed - stopping"
 msgstr "bloqué près de {cell} et aucune sortie n'a marché - arrêt"
+
+msgid "stuck near {cell} in the secret room - leaving that walk"
+msgstr ""
 
 msgid "stuck near {cell}, stepping aside"
 msgstr "bloqué près de {cell}, pas de côté"

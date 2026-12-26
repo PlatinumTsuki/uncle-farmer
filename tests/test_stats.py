@@ -704,3 +704,9 @@ def test_assistant_kills_add_up_and_an_older_record_has_none(clock: Clock) -> No
     assert "14 assistant kills" in stats.short(total)
     assert stats.add_up([old])["assistant_kills"] == 0
     assert "assistant" not in stats.short(old) and "assistant" not in stats.report(old, "Wolves")
+
+
+@pytest.mark.parametrize("kind", [stats.TOOL, stats.FARMING])
+def test_one_assistant_kill_is_said_in_the_singular(kind: str) -> None:
+    said = stats.short({"kind": kind, "assistant_kills": 1})
+    assert "1 assistant kill" in said and "1 assistant kills" not in said

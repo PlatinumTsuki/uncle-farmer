@@ -6,14 +6,15 @@
 
 - While the bot practises or waits in the secret room, a full bag is thrown away and stored at the room's own storehouse, by the lists of Bag and supplies. Nothing is ever sold there. If it is still full while practising, **When the bag is full** applies: stop the practice, go to town and come back, or keep practising.
 - Corpses are harvested there when harvesting is on: every fresh one, including those left by other players' assistants.
-- "home", "come" and the other private message commands are obeyed at once, no longer after the visit.
+- "home", "come" and the other private message commands are obeyed within seconds, no longer after the visit.
+- Nothing is fought in the room, where the character cannot attack: a walk that stays stuck there is left, without using an exit or the hearthstone.
 - Practising stops at the drop time you keep.
-- New setting, off by default (Character → Settings → Potions): out of potions while farming, practise in the secret room before stopping, until the day's practice time or the drop time you keep is used.
+- New setting, off by default (Character → Settings → Potions): out of potions while farming, practise in the secret room before stopping, until the day's practice time is used up or the drop time is down to what you keep.
 - The bot says how many monsters the assistant killed, and keeps the number in the results.
 
 **Secret room trips**
 
-- Broken gear that no toolbox can mend, or a player's "home" or "come", now ends the run during a trip to the secret room too. Before, the trip took it for a visit that had failed: the bot walked back to the farm and went on (with broken gear, for about ten more minutes).
+- Broken gear that no toolbox can mend now ends the run during a trip to the secret room too. Before, the trip took it for a visit that had failed: the bot walked back to the farm and went on for about ten more minutes.
 
 **Fusion beasts: back on sooner**
 

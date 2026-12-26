@@ -1006,6 +1006,9 @@ msgid ""
 "- stopped after {lot}: the game didn't say whether it was bought; look in the bag"
 msgstr ""
 
+msgid "1 assistant kill"
+msgstr ""
+
 msgid "1 chest opened"
 msgstr ""
 
@@ -10208,6 +10211,9 @@ msgstr ""
 msgid "secret room: the Manager didn't answer ({why}) - asked again later"
 msgstr ""
 
+msgid "secret room: the assistant killed 1 monster"
+msgstr ""
+
 msgid "secret room: the assistant killed {n} monsters"
 msgstr ""
 
@@ -10522,6 +10528,9 @@ msgid "storing: {list}"
 msgstr ""
 
 msgid "stuck near {cell} and every way out failed - stopping"
+msgstr ""
+
+msgid "stuck near {cell} in the secret room - leaving that walk"
 msgstr ""
 
 msgid "stuck near {cell}, stepping aside"

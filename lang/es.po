@@ -1026,6 +1026,9 @@ msgid ""
 "- stopped after {lot}: the game didn't say whether it was bought; look in the bag"
 msgstr ""
 
+msgid "1 assistant kill"
+msgstr "1 monstruo eliminado por el asistente"
+
 msgid "1 chest opened"
 msgstr "1 cofre abierto"
 
@@ -10623,6 +10626,9 @@ msgid "secret room: the Manager didn't answer ({why}) - asked again later"
 msgstr ""
 "sala secreta: el gestor no respondió ({why}); se le preguntará más tarde"
 
+msgid "secret room: the assistant killed 1 monster"
+msgstr "sala secreta: el asistente mató 1 monstruo"
+
 msgid "secret room: the assistant killed {n} monsters"
 msgstr "sala secreta: el asistente mató {n} monstruos"
 
@@ -10947,6 +10953,9 @@ msgstr "guardando: {list}"
 
 msgid "stuck near {cell} and every way out failed - stopping"
 msgstr "atascado cerca de {cell} y fallaron todas las salidas: me detengo"
+
+msgid "stuck near {cell} in the secret room - leaving that walk"
+msgstr ""
 
 msgid "stuck near {cell}, stepping aside"
 msgstr "atascado cerca de {cell}, me aparto"

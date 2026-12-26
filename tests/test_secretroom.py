@@ -267,6 +267,15 @@ def test_the_assistants_kills_are_told_and_kept(world: type[Game]) -> None:
     assert kept == [] or kept[0] > 0
 
 
+@pytest.mark.parametrize("killed, said", [(1, "killed 1 monster"), (2, "killed 2 monsters"), (0, "killed 0 monsters")])
+def test_the_kill_count_is_said_in_the_right_number(killed: int, said: str) -> None:
+    b, visit = Bag(), secretroom.Visit()
+    visit.note("The assistant has killed 0 monsters for you", 0.0)
+    visit.note("The assistant has killed %d monsters for you" % killed, 1.0)
+    secretroom.report(as_bot(b), visit)
+    assert b.lines[-1].endswith(said)
+
+
 def test_a_death_on_the_way_is_a_chore_note_not_a_crash(world: type[Game], monkeypatch: pytest.MonkeyPatch) -> None:
     def died(*_a: Any, **_kw: Any) -> None:
         raise Respawned()
@@ -573,16 +582,17 @@ def test_the_practice_ends_when_the_manager_says_the_time_is_used_up(world: type
     assert g.left is True and g.clock.now < start + 60
 
 
-@pytest.mark.parametrize("restart, left, why", [(True, 100.0, "restarts"), (False, 0.0, "drop time")])
+@pytest.mark.parametrize("restart, left, why", [(5000.0, 100.0, "restarts"), (None, 0.0, "drop time")])
 def test_no_practice_for_potions_with_a_restart_near_or_no_drop_time(
-        world: type[Game], monkeypatch: pytest.MonkeyPatch, restart: bool, left: float, why: str) -> None:
+        world: type[Game], monkeypatch: pytest.MonkeyPatch, restart: float | None, left: float, why: str) -> None:
     from unclefarmer.engine import restarts
     g, _state = room_game(world)
-    monkeypatch.setattr(restarts, "put_off", returning(restart))
+    monkeypatch.setattr(restarts, "holding", returning(restart))
     g.drop_to_farm = lambda sheet: (600.0, left)  # type: ignore[method-assign]
     with pytest.raises(Stopped, match=why):
         chores.practise_for_potions(as_bot(g))
     assert g.talked == []                                           # nowhere walked to
+    assert not any("town" in ln for ln in g.lines)                  # no word of a town trip
 
 
 @pytest.mark.parametrize("ticked", [False, True])
