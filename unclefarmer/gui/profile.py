@@ -25,6 +25,7 @@ from .teamtab import load_team, save_team, team_page
 from .triggers import SequenceEditor
 
 STYLES = ("auto", "follow", "stationary")
+REPAIR_WITH = ("toolbox_smith", "toolbox", "off")      # the "Repair gear" choice, in its list's order
 # The fighting choices of the character window's own page, put back to their defaults by Advanced
 # settings' "Reset the fighting settings" (with its own pages' fine tuning and the skills' uses).
 MAIN_FIGHTING = ("attack_style", "fight_back", "nearest_monster", "fight_locked", "shoot_while_walking",
@@ -380,7 +381,9 @@ class ProfileDialog(Dialog):
             _("Stop when the next level needs less than (experience):"),
             max(1, int(p.get("level_keep_xp", 100000) or 100000)), 1, settings.LEVEL_KEEP_MOST)
         f = group(panel, box, _("Gear"))
-        self.repair = f.check(_("Repair &gear with toolboxes from the bag"), p.get("repair_with", "toolbox") != "off")
+        self.repair = f.choice(_("Repair &gear:"), [
+            _("Toolboxes from the bag, else the blacksmith"), _("Toolboxes from the bag only"), _("No repair")],
+            pick(REPAIR_WITH, p.get("repair_with"), 1))      # a value of no choice: toolboxes only, as the bot reads it
         self.gear_stop = f.check(_("Stop if broken gear can't be repaired"), p.get("stop_when_gear_broken", True))
 
     def bosses_page(self, nb: wx.Notebook) -> None:
@@ -997,7 +1000,7 @@ class ProfileDialog(Dialog):
         p["drop_keep_minutes"] = self.drop_keep.GetValue()
         p["stop_before_level"] = self.level_stop.GetValue()
         p["level_keep_xp"] = self.level_keep.GetValue()
-        p["repair_with"] = "toolbox" if self.repair.GetValue() else "off"
+        p["repair_with"] = REPAIR_WITH[self.repair.GetSelection()]
         p["stop_when_gear_broken"] = self.gear_stop.GetValue()
         for kind, ui in self.potion_ui.items():
             chosen = ui["values"][max(0, ui["choice"].GetSelection())]

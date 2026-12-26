@@ -123,6 +123,42 @@ def test_a_death_number_out_of_range_written_by_hand_still_opens_the_window(fram
         d.Destroy()
 
 
+# ---------------------------------------------------------------- fighting page: how gear is repaired
+REPAIR_ENTRIES = ["Toolboxes from the bag, else the blacksmith", "Toolboxes from the bag only", "No repair"]
+
+
+@pytest.mark.parametrize("saved, shown, kept", [
+    ("toolbox_smith", 0, "toolbox_smith"),
+    ("toolbox", 1, "toolbox"),
+    ("off", 2, "off"),
+    ("hammer", 1, "toolbox"),       # a value of no choice: toolboxes only, as the bot reads it
+])
+def test_the_repair_choice_shows_the_saved_value_and_keeps_it(
+        frame: Any, saved: str, shown: int, kept: str) -> None:
+    d = character(frame, repair_with=saved)
+    assert field(d.repair) == "Repair gear:"
+    assert [d.repair.GetString(i) for i in range(d.repair.GetCount())] == REPAIR_ENTRIES
+    assert d.repair.GetSelection() == shown
+    assert save_unchanged(d)["repair_with"] == kept
+
+
+@pytest.mark.parametrize("chosen, value", [(0, "toolbox_smith"), (1, "toolbox"), (2, "off")])
+def test_the_repair_choice_saves_what_is_chosen(frame: Any, chosen: int, value: str) -> None:
+    d = character(frame, repair_with="off" if chosen != 2 else "toolbox_smith")
+    d.repair.SetSelection(chosen)
+    assert save_unchanged(d)["repair_with"] == value
+
+
+@pytest.mark.parametrize("old, shown", [("toolbox", 0), ("off", 2)])
+def test_an_older_profiles_repair_box_opens_as_its_choice(frame: Any, old: str, shown: int) -> None:
+    settings.save_profile(HERO, {"repair_with": old})        # as saved by a version with the check box
+    d = character(frame)
+    try:
+        assert d.repair.GetSelection() == shown
+    finally:
+        d.Destroy()
+
+
 # ---------------------------------------------------------------- fighting page: corpses, fight back
 def test_the_corpse_labels_carry_the_engines_own_numbers(frame: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     d = character(frame)
