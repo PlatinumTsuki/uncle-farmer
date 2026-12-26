@@ -877,6 +877,85 @@ def test_a_toolbox_that_left_it_broken_in_a_dungeon_is_not_spent_again(boxes_com
     assert smith.trip(as_bot(bot)) and bot.shop.worn[1]["equipped"] == 1     # out of it: the blacksmith
 
 
+def one_held_back() -> Boxed:
+    """The Ring warned again after a toolbox, so it waits for the blacksmith. The Sword is still whole."""
+    bot = Boxed(Smithy({1: ("Ring", 1), 2: ("Sword", 1)}))
+    bot.look_after(warned=1)
+    bot.look_after(warned=1)
+    assert bot.used == 1 and bot.gear.unmended == {1}
+    return bot
+
+
+def another_breaks_and_he_fails(why: str) -> Boxed:
+    """... then the Sword breaks, and the trip made for both does not mend it."""
+    bot = one_held_back()
+    if why == "no money":
+        bot.shop.money = 0
+    elif why == "no menu":
+        bot.shop.opens = False
+    else:
+        bot.shop.listed = {1}
+    bot.look_after(broke=2)
+    assert bot.used == 1 and bot.gear.smith_wanted                  # the blacksmith first: both at once
+    smith.trip(as_bot(bot))
+    return bot
+
+
+@pytest.mark.parametrize("why", ["no money", "no menu", "not on his list"])
+def test_another_piece_that_breaks_gets_a_toolbox_before_any_stop(why: str) -> None:
+    bot = another_breaks_and_he_fails(why)
+    assert not bot.finished and not bot.gear.stuck and bot.shop.worn[2]["equipped"] == -1
+    bot.look_after()
+    assert bot.used == 2 and bot.shop.worn[2]["equipped"] == 1 and not bot.finished
+
+
+def test_the_stop_comes_when_that_toolbox_leaves_it_broken_too() -> None:
+    bot = another_breaks_and_he_fails("no money")
+    bot.mends_broken = False
+    with pytest.raises(Stopped) as raised:
+        bot.look_after()
+    assert bot.used == 2 and raised.value.gear_broken
+
+
+@pytest.mark.parametrize("mends", [True, False])
+def test_another_piece_that_breaks_in_a_dungeon_gets_one_toolbox_at_once(mends: bool) -> None:
+    bot = one_held_back()
+    bot.here, bot.mends_broken = DUNGEON, mends
+    bot.look_after(broke=2)
+    assert bot.used == 2 and bot.shop.worn[2]["equipped"] == (1 if mends else -1)
+    for _wait in range(3):
+        bot.clock.sleep(600.0)
+        bot.look_after()
+    assert bot.used == 2 and not bot.finished
+
+
+def test_a_piece_he_mended_counts_as_not_tried_when_it_breaks_again() -> None:
+    bot = one_held_back()
+    bot.here, bot.mends_broken = DUNGEON, False
+    bot.look_after(broke=2)                                  # its toolbox leaves the Sword broken
+    bot.here, bot.shop.money, bot.mends_broken = FIELD, smith.FEE, True
+    assert smith.trip(as_bot(bot)) and bot.shop.worn[2]["equipped"] == 1      # the Ring waits for money
+    bot.clock.sleep(smith.RETRY)
+    bot.look_after(broke=2)
+    smith.trip(as_bot(bot))
+    assert not bot.finished
+    bot.look_after()
+    assert bot.shop.worn[2]["equipped"] == 1 and not bot.finished
+
+
+def test_with_the_stop_unticked_he_is_asked_again_for_what_the_toolbox_left_broken() -> None:
+    bot = one_held_back()
+    bot.p["stop_when_gear_broken"] = False
+    bot.shop.money, bot.mends_broken = 0, False
+    bot.look_after(broke=2)
+    smith.trip(as_bot(bot))                       # he can't be paid: the toolbox, which leaves it broken
+    bot.look_after()
+    assert bot.used == 2 and bot.shop.worn[2]["equipped"] == -1 and not bot.finished
+    bot.shop.money = 50000
+    bot.clock.sleep(smith.RETRY)
+    assert smith.trip(as_bot(bot)) and bot.shop.worn[2]["equipped"] == 1
+
+
 def test_a_toolbox_already_tried_on_it_does_not_put_the_stop_off() -> None:
     bot = held_back_and_broken()
     bot.gear.unmended, bot.gear.box_failed, bot.gear.smith_given_up = {1}, {1}, {}

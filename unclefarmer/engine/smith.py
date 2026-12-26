@@ -11,7 +11,8 @@ repair.py decides that the blacksmith is needed (ask, look). The trip (trip) is 
 moments: between fights on the farm, on a trip's way, between two gathering spots, before a dungeon's door
 and at the end of a run, before the way to its end place (at_end) - never from a place that can't be left
 and come back to. A broken piece the blacksmith can't mend either ends the run, as one without a toolbox
-did (stop_when_gear_broken), unless a toolbox was held back for him: that one is tried first.
+did (stop_when_gear_broken), unless there is a toolbox that hasn't been tried on it: that one is tried
+first.
 """
 
 from __future__ import annotations
@@ -146,8 +147,8 @@ def look(bot: Bot) -> bool:
         return False
     if any(covers(limit_of(name), level(bot)) for name, _key, _n in toolboxes(bot)):
         return False             # a toolbox that does cover the level has turned up
-    if held & broke and closed(bot.map_id()):
-        return False             # broken, and no blacksmith to be had from here: the toolbox after all
+    if broke - g.box_failed and closed(bot.map_id()):
+        return False             # broken, not tried, and no blacksmith to be had from here: the toolbox
     return ask(bot)
 
 
@@ -266,8 +267,8 @@ def trip(bot: Bot, ending: bool = False) -> bool:
 
 def _failed(bot: Bot, pieces: list[Piece], why: str, for_good: bool) -> None:
     """The blacksmith didn't mend these. for_good: he can't; else it is tried again later. A broken
-    one leaves the stop due (stop_when_gear_broken), unless a toolbox was held back for him: that one is
-    tried first, and the stop comes if it can't either."""
+    one leaves the stop due (stop_when_gear_broken), unless there is a toolbox that hasn't been tried on
+    it: that one is tried first, and the stop comes if it can't either."""
     if not pieces:
         return
     g = bot.gear
@@ -280,11 +281,13 @@ def _failed(bot: Bot, pieces: list[Piece], why: str, for_good: bool) -> None:
     if for_good:
         g.smith_given_up.update({uid: state for uid, _name, state in pieces})
     broke = {uid for uid, _name, state in pieces if state == "broken"}
-    if (g.unmended - g.box_failed) & broke and _toolbox_count(bot):
-        g.smith_given_up.update(dict.fromkeys(broke, "broken"))     # not asked for again: the toolbox now
+    stops = bool(bot.p.get("stop_when_gear_broken", True))
+    if broke - g.box_failed and _toolbox_count(bot):
+        if stops:       # a stop at once if the toolbox can't either; with the stop unticked, asked again
+            g.smith_given_up.update(dict.fromkeys(broke, "broken"))
         g.unmended.difference_update(uid for uid, _name, _state in pieces)
         g.failed_at = 0.0
-    elif broke and bot.p.get("stop_when_gear_broken", True):
+    elif broke and stops:
         g.stuck = g.smith_stuck = True
     if not pending(bot):
         g.smith_wanted = False
@@ -312,6 +315,7 @@ def _visit(bot: Bot) -> None:
                 g.smith_given_up.pop(uid, None)
                 g.weak_mended.discard(uid)
                 g.unmended.discard(uid)
+                g.box_failed.discard(uid)                 # whole again: not tried, the next time it breaks
             g.repaired_at = clock_for(bot).time()
             g.failed_at, g.tried = 0.0, None
             g.paid += FEE * len(done)
