@@ -1446,7 +1446,10 @@ def _put_right(b: Bot, cfg: dict[str, Any], skill: str, p: dict[str, Any], why: 
     """A trip that lets gathering go on: to the blacksmith, or off with a full bag. False for a bag
     that stays full."""
     if why == "repair":
-        smith.trip(b)
+        try:
+            smith.trip(b)
+        except Respawned:
+            pass                        # died on the way: back to the place, the trip still wanted
         return True
     if not (disposes(cfg) and cfg.get("when_full", "sell") == "sell"):
         return False

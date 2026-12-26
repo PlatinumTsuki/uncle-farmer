@@ -819,8 +819,9 @@ def test_outside_a_full_bag_is_sold_and_it_comes_back(market: None, monkeypatch:
     assert g.bag["Milkfish"] == 0 and g.bag["Arnebia"] == 50000 + 12 * 670
 
 
-def test_outside_gathering_goes_to_the_blacksmith_and_comes_back(market: None,
-                                                                 monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("dies", [False, True])
+def test_outside_gathering_goes_to_the_blacksmith_and_comes_back(market: None, monkeypatch: pytest.MonkeyPatch,
+                                                                 dies: bool) -> None:
     g = Game(map_id=1041, vitality=6)
     monkeypatch.setattr(gathering.beasts, "off", stand_in(gathering.beasts.off, lambda b: None))
     due, trips = [True], list[int]()
@@ -832,6 +833,8 @@ def test_outside_gathering_goes_to_the_blacksmith_and_comes_back(market: None,
         due.clear()
         trips.append(g.map_id())
         g.travel(1041, (10.0, 10.0))                      # the blacksmith's city
+        if dies:
+            raise gathering.Respawned()
         return True
     monkeypatch.setattr(gathering.smith, "now", now)
     monkeypatch.setattr(gathering.smith, "trip", trip)
