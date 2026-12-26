@@ -4183,6 +4183,9 @@ msgstr "Aún no hay planes. Pulsa Nuevo plan para crear uno."
 msgid "No release of Uncle Farmer can be seen on GitHub yet."
 msgstr "Aún no se ve ninguna versión de Uncle Farmer en GitHub."
 
+msgid "No repair"
+msgstr "No reparar"
+
 msgid ""
 "No report yet. Scan the constructions: the bot visits each one and repairs nothing."
 msgstr ""
@@ -4904,8 +4907,8 @@ msgstr "Cambiar nombre"
 msgid "Rename sound"
 msgstr "Renombrar sonido"
 
-msgid "Repair &gear with toolboxes from the bag"
-msgstr "Reparar el equipo con cajas de herramientas de la bolsa (&g)"
+msgid "Repair &gear:"
+msgstr "Reparar el equipo (&g):"
 
 msgid "Repair it in {where}."
 msgstr "Repáralo en {where}."
@@ -6920,6 +6923,12 @@ msgstr "&Tono para los jugadores de confianza:"
 msgid "Too little &means under this much experience:"
 msgstr ""
 
+msgid "Toolboxes from the bag only"
+msgstr "Solo cajas de herramientas de la bolsa"
+
+msgid "Toolboxes from the bag, else the blacksmith"
+msgstr "Cajas de herramientas de la bolsa y, si no, el herrero"
+
 msgid "Tools"
 msgstr "Herramientas"
 
@@ -8282,6 +8291,9 @@ msgstr "no se pudo lanzar {skill} ({why}): se reintenta en 5 minutos"
 msgid "couldn't change these medals: {names}"
 msgstr ""
 
+msgid "couldn't choose in the blacksmith's menu"
+msgstr "no se pudo elegir en el menú del herrero"
+
 msgid "couldn't choose {piece} on the {who}'s list"
 msgstr ""
 
@@ -9061,6 +9073,9 @@ msgstr ""
 msgid "harvested by someone else, or dried, before we got there"
 msgstr "otro lo recolectó, o se secó, antes de que llegáramos"
 
+msgid "he asked something else: {what}"
+msgstr "preguntó otra cosa: {what}"
+
 msgid "heal"
 msgstr "curar"
 
@@ -9221,6 +9236,9 @@ msgstr "no es un archivo JSON válido"
 msgid "it isn't a valid JSON file (line {line}, column {column})"
 msgstr "no es un archivo JSON válido (línea {line}, columna {column})"
 
+msgid "it isn't on the blacksmith's list"
+msgstr "no está en la lista del herrero"
+
 msgid ""
 "it isn't text saved as UTF-8. In Notepad, use Save As and choose UTF-8 in the Encoding box"
 msgstr ""
@@ -9231,6 +9249,9 @@ msgstr "nunca terminó ({step})"
 
 msgid "it runs the {kind} {name} now"
 msgstr "ahora ejecuta el {kind} {name}"
+
+msgid "it's still on the list after confirming"
+msgstr "sigue en la lista después de confirmar"
 
 msgid ""
 "it's {time} - the day's farming is over (the drop time resets at {reset})"
@@ -9868,6 +9889,10 @@ msgstr "no existe esa mazmorra: {name} (existen: {all})"
 msgid "no such recipe in the list: {piece}"
 msgstr ""
 
+msgid "no toolbox can repair the gear - to the blacksmith as soon as we can"
+msgstr ""
+"ninguna caja de herramientas puede reparar el equipo: al herrero en cuanto se pueda"
+
 msgid ""
 "no village with a guard to fight nearby - dying at the nearest guard instead"
 msgstr ""
@@ -9975,6 +10000,9 @@ msgstr ""
 msgid "not enough MP for {skill} ({mp} of {top}) - going another way"
 msgstr ""
 "no hay mana suficiente para {skill} ({mp} de {top}): voy por otro camino"
+
+msgid "not enough arnebia"
+msgstr "no hay suficiente arnebia"
 
 msgid "not enough arnebia above your reserve for a {n} arnebia donation"
 msgstr ""
@@ -10510,8 +10538,14 @@ msgstr ""
 msgid "removes debuffs"
 msgstr "quita debilitamientos"
 
+msgid "repaired at the blacksmith: {items} ({fee} arnebia)"
+msgstr "reparado en el herrero: {items} ({fee} arnebia)"
+
 msgid "repairing all the gear with a {tool} from {where} ({n} left)"
 msgstr "reparando todo el equipo con {tool} de {where} (quedan {n})"
+
+msgid "repairing at the blacksmith: {items}"
+msgstr "reparando en el herrero: {items}"
 
 msgid ""
 "respawn crystal, map or city: how I come back when I die following you. I ask and wait; sent early it counts for every death. respawn ask: ask again."
@@ -11493,6 +11527,15 @@ msgstr "las gemas de la bolsa están tan altas como pueden llegar"
 
 msgid "the best map for level {level}: {map}"
 msgstr ""
+
+msgid "the blacksmith couldn't repair {items}: {why}"
+msgstr "el herrero no pudo reparar {items}: {why}"
+
+msgid "the blacksmith didn't ask to confirm"
+msgstr "el herrero no pidió confirmar"
+
+msgid "the blacksmith's menu didn't open"
+msgstr "el menú del herrero no se abrió"
 
 msgid "the cable car has arrived - out through its door"
 msgstr "el teleférico ha llegado - saliendo por su puerta"
@@ -13233,6 +13276,11 @@ msgid ""
 "{items} still broken and no toolbox can repair it - going somewhere safe and stopping"
 msgstr ""
 
+msgid ""
+"{items} still broken: no toolbox and the blacksmith couldn't repair it - going somewhere safe and stopping"
+msgstr ""
+"{items} sigue roto: no hay caja de herramientas y el herrero no pudo repararlo: voy a un lugar seguro y me detengo"
+
 msgid "{item} (you have {n}):"
 msgstr ""
 
@@ -14595,6 +14643,9 @@ msgstr ""
 
 #~ msgid "Remove"
 #~ msgstr "Quitar"
+
+#~ msgid "Repair &gear with toolboxes from the bag"
+#~ msgstr "Reparar el equipo con cajas de herramientas de la bolsa (&g)"
 
 #~ msgid ""
 #~ "Replace the saved Uncle Farmer settings for {character} with those exported from {source}?\n"

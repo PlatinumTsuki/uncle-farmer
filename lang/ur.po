@@ -4232,6 +4232,9 @@ msgstr "Abhi koi plan nahi. Naya plan banane ke liye New plan dabayein."
 msgid "No release of Uncle Farmer can be seen on GitHub yet."
 msgstr "GitHub par Uncle Farmer ka koi release abhi nahi dikh raha."
 
+msgid "No repair"
+msgstr "Repair na karein"
+
 msgid ""
 "No report yet. Scan the constructions: the bot visits each one and repairs nothing."
 msgstr ""
@@ -4965,8 +4968,8 @@ msgstr "Naam badlein"
 msgid "Rename sound"
 msgstr "Sound ka naam badlein"
 
-msgid "Repair &gear with toolboxes from the bag"
-msgstr "Basta ke toolboxes se &gear repair karein"
+msgid "Repair &gear:"
+msgstr "&Gear repair karein:"
 
 msgid "Repair it in {where}."
 msgstr "Isay {where} mein theek karein."
@@ -7043,6 +7046,12 @@ msgstr "&Bharosemand khilariyon ki awaaz:"
 msgid "Too little &means under this much experience:"
 msgstr "Bohat kam ka &matlab is experience se kam:"
 
+msgid "Toolboxes from the bag only"
+msgstr "Sirf basta ke toolboxes"
+
+msgid "Toolboxes from the bag, else the blacksmith"
+msgstr "Basta ke toolboxes, warna blacksmith"
+
 msgid "Tools"
 msgstr "Auzar"
 
@@ -8439,6 +8448,9 @@ msgstr "{skill} cast nahi ho saki ({why}) - 5 minute baad dobara koshish"
 msgid "couldn't change these medals: {names}"
 msgstr "ye medals nahin badal sake: {names}"
 
+msgid "couldn't choose in the blacksmith's menu"
+msgstr "blacksmith ke menu mein chuna nahi ja saka"
+
 msgid "couldn't choose {piece} on the {who}'s list"
 msgstr "{who} ki list mein {piece} chuna nahi ja saka"
 
@@ -9238,6 +9250,9 @@ msgstr "gale ke zewar"
 msgid "harvested by someone else, or dried, before we got there"
 msgstr "hamare pohanchne se pehle kisi aur ne nikal li, ya sookh gayi"
 
+msgid "he asked something else: {what}"
+msgstr "us ne kuch aur poocha: {what}"
+
 msgid "heal"
 msgstr "shifa"
 
@@ -9403,6 +9418,9 @@ msgstr "yeh durust JSON file nahin hai"
 msgid "it isn't a valid JSON file (line {line}, column {column})"
 msgstr "yeh durust JSON file nahin hai (line {line}, column {column})"
 
+msgid "it isn't on the blacksmith's list"
+msgstr "yeh blacksmith ki list mein nahi hai"
+
 msgid ""
 "it isn't text saved as UTF-8. In Notepad, use Save As and choose UTF-8 in the Encoding box"
 msgstr ""
@@ -9413,6 +9431,9 @@ msgstr "yeh kabhi khatam nahi hua ({step})"
 
 msgid "it runs the {kind} {name} now"
 msgstr "ab yeh {kind} {name} chalata hai"
+
+msgid "it's still on the list after confirming"
+msgstr "tasdeeq ke baad bhi yeh list mein hai"
 
 msgid ""
 "it's {time} - the day's farming is over (the drop time resets at {reset})"
@@ -10057,6 +10078,10 @@ msgstr "aisa koi dungeon nahi: {name} (yeh hain: {all})"
 msgid "no such recipe in the list: {piece}"
 msgstr "list mein aisi koi recipe nahi: {piece}"
 
+msgid "no toolbox can repair the gear - to the blacksmith as soon as we can"
+msgstr ""
+"koi toolbox equipment ki marammat nahi kar sakta - jaise hi ho sake blacksmith ke paas"
+
 msgid ""
 "no village with a guard to fight nearby - dying at the nearest guard instead"
 msgstr ""
@@ -10168,6 +10193,9 @@ msgstr "{zone} mein jaane ke liye abhi HP kaafi nahi"
 msgid "not enough MP for {skill} ({mp} of {top}) - going another way"
 msgstr ""
 "{skill} ke liye MP kafi nahi ({top} mein se {mp}) - doosre raste se ja rahe hain"
+
+msgid "not enough arnebia"
+msgstr "kaafi arnebia nahi hai"
 
 msgid "not enough arnebia above your reserve for a {n} arnebia donation"
 msgstr "{n} arnebia ke chande ke liye aap ke reserve se upar kaafi arnebia nahi"
@@ -10709,8 +10737,14 @@ msgstr "{name} ko team se nikal diya: offline"
 msgid "removes debuffs"
 msgstr "debuffs hataata hai"
 
+msgid "repaired at the blacksmith: {items} ({fee} arnebia)"
+msgstr "blacksmith se marammat hui: {items} ({fee} arnebia)"
+
 msgid "repairing all the gear with a {tool} from {where} ({n} left)"
 msgstr "{where} se {tool} se saara equipment repair kar rahe hain ({n} baqi)"
+
+msgid "repairing at the blacksmith: {items}"
+msgstr "blacksmith se marammat ho rahi hai: {items}"
 
 msgid ""
 "respawn crystal, map or city: how I come back when I die following you. I ask and wait; sent early it counts for every death. respawn ask: ask again."
@@ -11717,6 +11751,15 @@ msgstr "baste ke gems apni aakhri had tak hain"
 
 msgid "the best map for level {level}: {map}"
 msgstr "level {level} ke liye sab se achha map: {map}"
+
+msgid "the blacksmith couldn't repair {items}: {why}"
+msgstr "blacksmith {items} ki marammat nahi kar saka: {why}"
+
+msgid "the blacksmith didn't ask to confirm"
+msgstr "blacksmith ne tasdeeq nahi poochi"
+
+msgid "the blacksmith's menu didn't open"
+msgstr "blacksmith ka menu nahi khula"
 
 msgid "the cable car has arrived - out through its door"
 msgstr "cable car pohanch gayi - us ke darwaze se bahar"
@@ -13496,6 +13539,11 @@ msgid ""
 msgstr ""
 "{items} abhi bhi toot gaye hain aur koi toolbox marammat nahi kar sakta - kisi mehfooz jagah jaakar ruk rahe hain"
 
+msgid ""
+"{items} still broken: no toolbox and the blacksmith couldn't repair it - going somewhere safe and stopping"
+msgstr ""
+"{items} abhi bhi toota hua hai: na toolbox aur na blacksmith marammat kar saka - kisi mehfooz jagah jaakar ruk rahe hain"
+
 msgid "{item} (you have {n}):"
 msgstr "{item} (aapke paas {n}):"
 
@@ -14973,6 +15021,9 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 
 #~ msgid "Remove"
 #~ msgstr "Hatayein"
+
+#~ msgid "Repair &gear with toolboxes from the bag"
+#~ msgstr "Basta ke toolboxes se &gear repair karein"
 
 #~ msgid ""
 #~ "Replace the saved Uncle Farmer settings for {character} with those exported from {source}?\n"
