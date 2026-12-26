@@ -13622,7 +13622,7 @@ msgstr ""
 "{items} toujours cassé et aucune toolbox ne peut le réparer - mise à l'abri et arrêt"
 
 msgid ""
-"{items} still broken: no toolbox and the blacksmith couldn't repair it - going somewhere safe and stopping"
+"{items} still broken: neither a toolbox nor the blacksmith could repair it - going somewhere safe and stopping"
 msgstr ""
 "{items} toujours cassé : ni toolbox ni forgeron n'ont pu réparer - mise à l'abri et arrêt"
 

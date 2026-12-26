@@ -13540,7 +13540,7 @@ msgstr ""
 "{items} abhi bhi toot gaye hain aur koi toolbox marammat nahi kar sakta - kisi mehfooz jagah jaakar ruk rahe hain"
 
 msgid ""
-"{items} still broken: no toolbox and the blacksmith couldn't repair it - going somewhere safe and stopping"
+"{items} still broken: neither a toolbox nor the blacksmith could repair it - going somewhere safe and stopping"
 msgstr ""
 "{items} abhi bhi toota hua hai: na toolbox aur na blacksmith marammat kar saka - kisi mehfooz jagah jaakar ruk rahe hain"
 

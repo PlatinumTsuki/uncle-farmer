@@ -161,6 +161,23 @@ def test_nothing_runs_when_called_away_or_the_walk_ends(monkeypatch: pytest.Monk
     assert jobs2.ran == []
 
 
+@pytest.mark.parametrize("asked", [True, False])
+def test_a_run_a_player_calls_away_makes_no_trip_to_a_blacksmith(monkeypatch: pytest.MonkeyPatch,
+                                                                 tmp_path: Path, asked: bool) -> None:
+    gear = SimpleNamespace()
+
+    class CalledAway(FarmingRunner):
+        def run(self) -> None:
+            super().run()
+            self.bot.gear = gear                           # type: ignore[attr-defined]
+            e = Stopped("Ali asked us to go back")
+            e.asked = asked                                # type: ignore[attr-defined]
+            raise e
+    run, _logs, _jobs = farming_run(monkeypatch, tmp_path, True, True, runner=CalledAway)
+    run.run()
+    assert getattr(gear, "no_end_trip", False) is asked
+
+
 def test_a_stop_rule_ending_farming_counts_as_its_end(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     class DropTimeUsed(FarmingRunner):
         def run(self) -> None:

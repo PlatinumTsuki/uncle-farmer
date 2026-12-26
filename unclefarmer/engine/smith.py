@@ -8,9 +8,10 @@ pieces are repaired, found by uid, never by name. The question is read before it
 confirms any question, and nothing is ever paid in diamonds.
 
 repair.py decides that the blacksmith is needed (ask, look). The trip (trip) is made only at the safe
-moments: between fights on the farm, on a trip's way, between two gathering spots and before a dungeon's
-door - never from a place that can't be left and come back to. A broken piece the blacksmith can't mend
-either ends the run, as one without a toolbox did (stop_when_gear_broken).
+moments: between fights on the farm, on a trip's way, between two gathering spots, before a dungeon's door
+and at the end of a run, before the way to its end place (at_end) - never from a place that can't be left
+and come back to. A broken piece the blacksmith can't mend either ends the run, as one without a toolbox
+did (stop_when_gear_broken), unless a toolbox was held back for him: that one is tried first.
 """
 
 from __future__ import annotations
@@ -32,6 +33,7 @@ ASKS = 3                    # a menu that doesn't come is asked for this many ti
 RETRY = 600.0               # a trip that failed for a passing reason is made again after this
 MISSES = 3                  # ... this many times in a run, then the piece is given up
 WAIT = 3.0
+WEAK_AGAIN = 600.0          # warned again this soon after a toolbox under the character's level: not mended
 ASK = re.compile(r"repair this equipment", re.I)
 DIAMOND = re.compile(r"diamond", re.I)
 
@@ -86,7 +88,7 @@ def pending(bot: Bot) -> list[Piece]:
     return sorted(out, key=lambda piece: piece[2] != "broken")
 
 
-def _given_up_broken(bot: Bot) -> bool:
+def failed_on_broken(bot: Bot) -> bool:
     """Is a piece broken that the blacksmith has already failed to mend?"""
     from .repair import equipment
     return any((r.get("equipped") or 0) < 0 and bot.gear.smith_given_up.get(r.get("uid", -1)) == "broken"
@@ -100,21 +102,23 @@ def _toolbox_count(bot: Bot) -> int:
 
 def ask(bot: Bot) -> bool:
     """No toolbox can mend the gear: ask for the blacksmith. True when the stop must not come now - the
-    blacksmith will be tried, or the run is at its end already (the next one mends it)."""
+    blacksmith will be tried, or the run is ending already: then what he doesn't get to (at_end) is left to
+    the next run, which mends a broken piece, and a piece only warned of once the game warns again or it
+    breaks."""
     if not usable(bot):
         return False
-    if getattr(bot, "finishing", False):
-        return True
-    here = bot.map_id()
-    if closed(here) and not game_leads_out(here):
-        return False             # nothing would take us out of here: as without a blacksmith
-    if _given_up_broken(bot) or not pending(bot):
-        return False
+    ending = bool(getattr(bot, "finishing", False))
+    if not ending:
+        here = bot.map_id()
+        if closed(here) and not game_leads_out(here):
+            return False         # nothing would take us out of here: as without a blacksmith
+    if failed_on_broken(bot) or not pending(bot):
+        return ending
     g = bot.gear
     if not g.smith_wanted:
         g.smith_had = _toolbox_count(bot)
     g.smith_wanted = True
-    if not g.said_smith:
+    if not ending and not g.said_smith:       # (on the last way nothing is promised)
         g.said_smith = True
         bot.log(_("no toolbox can repair the gear - to the blacksmith as soon as we can"), speak=True)
     return True
@@ -122,9 +126,11 @@ def ask(bot: Bot) -> bool:
 
 def look(bot: Bot) -> bool:
     """Before a toolbox is looked for. A piece that broke since the last look is seen to at once, not
-    after the wait of an earlier failure. A piece that warns again after a toolbox too low for the
-    character's level mended it goes to the blacksmith: True then, and no other toolbox is spent."""
-    if bot.p.get("repair_with") != "toolbox_smith":
+    after the wait of an earlier failure. A piece that warns again soon after a toolbox too low for the
+    character's level mended it goes to the blacksmith, and so does one a toolbox left broken while he
+    can't be had yet (a dungeon): True then, and no other toolbox is spent. Nothing for a run that never
+    goes to one."""
+    if not usable(bot):
         return False
     from .repair import covers, equipment, level, limit_of, toolboxes
     g = bot.gear
@@ -132,11 +138,30 @@ def look(bot: Bot) -> bool:
     if broke - g.broken_seen:
         g.failed_at = g.smith_failed_at = 0.0
     g.broken_seen = broke
-    if not g.weak_mended.intersection(uid for uid, _name, _state in pending(bot)):
+    _weigh_weak_repair(bot, broke)
+    if g.smith_wanted and broke and broke <= g.box_failed and _toolbox_count(bot) <= g.smith_had:
+        return True              # a toolbox already left these broken: no more spent while he is waited for
+    held = g.unmended.intersection(uid for uid, _name, _state in pending(bot))
+    if not held:
         return False
     if any(covers(limit_of(name), level(bot)) for name, _key, _n in toolboxes(bot)):
         return False             # a toolbox that does cover the level has turned up
+    if held & broke and closed(bot.map_id()):
+        return False             # broken, and no blacksmith to be had from here: the toolbox after all
     return ask(bot)
+
+
+def _weigh_weak_repair(bot: Bot, broke: set[int]) -> None:
+    """Did a toolbox under the character's level mend what it was used on? An unmended piece warns again
+    within a few hits: one that does is held back for the blacksmith. One that stays quiet that long was
+    mended, and its next warning is ordinary wear."""
+    g = bot.gear
+    if clock_for(bot).time() >= g.weak_until:
+        g.weak_mended.clear()
+        return
+    again = g.weak_mended & (broke | set(g.warned))
+    g.unmended |= again
+    g.weak_mended -= again
 
 
 def mended(bot: Bot, weak: set[int] | None = None) -> None:
@@ -145,7 +170,10 @@ def mended(bot: Bot, weak: set[int] | None = None) -> None:
     g = bot.gear
     g.smith_wanted = g.smith_stuck = False
     g.smith_given_up.clear()
+    g.unmended.clear()
+    g.box_failed.clear()
     g.weak_mended = set(weak or ())
+    g.weak_until = clock_for(bot).time() + WEAK_AGAIN
 
 
 def paid(bot: Bot) -> int:
@@ -153,13 +181,16 @@ def paid(bot: Bot) -> int:
     return int(getattr(getattr(bot, "gear", None), "paid", 0))
 
 
-def now(bot: Bot) -> bool:
-    """Is this the moment for the trip?"""
+def now(bot: Bot, ending: bool = False) -> bool:
+    """Is this the moment for the trip? ending: asked by the end of the run itself (at_end). The walking
+    assistant is kept out by usable(); a survey, and the walk home after gathering, go as they go (walk_only),
+    and may stop at a blacksmith."""
     g = getattr(bot, "gear", None)
     if g is None or not getattr(g, "smith_wanted", False) or not usable(bot):
         return False
-    if any(getattr(bot, what, False) for what in
-           ("finishing", "repairing", "held", "in_fight", "walk_only", "coming")) or g.pending is not None:
+    if any(getattr(bot, what, False) for what in ("repairing", "held", "in_fight", "coming")) or g.pending is not None:
+        return False
+    if getattr(bot, "finishing", False) and not ending:
         return False
     if g.smith_failed_at and clock_for(bot).time() - g.smith_failed_at < RETRY:
         return False
@@ -174,10 +205,27 @@ def _money(bot: Bot) -> int | None:
         return None
 
 
-def trip(bot: Bot) -> bool:
+def at_end(bot: Bot) -> bool:
+    """The run is ending, before the way to its end place: what is warned or broken is mended now, as the
+    next run would ignore a warning given before it. Not after Stop, and not once the run has stopped for the
+    gear or a player has called the character (not_at_the_end). True when the character went."""
+    g = getattr(bot, "gear", None)
+    if g is None or getattr(g, "no_end_trip", False) or bot.stop_event.is_set():
+        return False
+    return trip(bot, ending=True)
+
+
+def not_at_the_end(bot: Bot) -> None:
+    """This run's end makes no trip to a blacksmith."""
+    g = getattr(bot, "gear", None)
+    if g is not None:
+        g.no_end_trip = True
+
+
+def trip(bot: Bot, ending: bool = False) -> bool:
     """Go to the nearest city blacksmith and repair the warned and broken pieces, when this is the moment.
     True when the character went: the caller goes back to what it was doing."""
-    if not now(bot):
+    if not now(bot, ending):
         return False
     g = bot.gear
     pieces = pending(bot)
@@ -218,7 +266,8 @@ def trip(bot: Bot) -> bool:
 
 def _failed(bot: Bot, pieces: list[Piece], why: str, for_good: bool) -> None:
     """The blacksmith didn't mend these. for_good: he can't; else it is tried again later. A broken
-    one leaves the stop due (stop_when_gear_broken)."""
+    one leaves the stop due (stop_when_gear_broken), unless a toolbox was held back for him: that one is
+    tried first, and the stop comes if it can't either."""
     if not pieces:
         return
     g = bot.gear
@@ -230,7 +279,12 @@ def _failed(bot: Bot, pieces: list[Piece], why: str, for_good: bool) -> None:
         for_good = g.smith_misses >= MISSES
     if for_good:
         g.smith_given_up.update({uid: state for uid, _name, state in pieces})
-    if any(state == "broken" for _u, _n, state in pieces) and bot.p.get("stop_when_gear_broken", True):
+    broke = {uid for uid, _name, state in pieces if state == "broken"}
+    if (g.unmended - g.box_failed) & broke and _toolbox_count(bot):
+        g.smith_given_up.update(dict.fromkeys(broke, "broken"))     # not asked for again: the toolbox now
+        g.unmended.difference_update(uid for uid, _name, _state in pieces)
+        g.failed_at = 0.0
+    elif broke and bot.p.get("stop_when_gear_broken", True):
         g.stuck = g.smith_stuck = True
     if not pending(bot):
         g.smith_wanted = False
@@ -257,6 +311,7 @@ def _visit(bot: Bot) -> None:
                 g.warned.pop(uid, None)
                 g.smith_given_up.pop(uid, None)
                 g.weak_mended.discard(uid)
+                g.unmended.discard(uid)
             g.repaired_at = clock_for(bot).time()
             g.failed_at, g.tried = 0.0, None
             g.paid += FEE * len(done)
@@ -316,10 +371,8 @@ def _mend(bot: Bot, npc: str, piece: Piece) -> bool:
     for _asked in range(ASKS):
         top = _list(bot, npc)
         if top is None or transfer.find_cmd(top, lambda c: c == (1, uid)) is None:
-            if state == "broken":
-                _failed(bot, [piece], _("it isn't on the blacksmith's list"), for_good=True)
-            else:                                         # not worn after all: warned of again, not gone for
-                bot.gear.smith_given_up[uid] = state
+            _failed(bot, [piece], _("it isn't on the blacksmith's list"), for_good=True)
+            if state != "broken":                         # not worn after all: warned of again, not gone for
                 bot.gear.warned.pop(uid, None)
             return False
         money = _money(bot)

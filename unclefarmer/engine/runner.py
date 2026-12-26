@@ -21,8 +21,8 @@ from ..clock import CLOCK, Clock, clock_for
 from ..errors import carry_on
 from ..i18n import _
 from ..link import agents, AgentError, AgentLink, server_name
-from . import (chain, chores, deadserver, hazards, keyboard, keyslots, medals, poisonmap, restarts, resume, takeback, talents,
-               teamlead, town, triggers, xpcard)
+from . import (chain, chores, deadserver, hazards, keyboard, keyslots, medals, poisonmap, restarts, resume, smith, takeback,
+               talents, teamlead, town, triggers, xpcard)
 from .bot import Bot, Respawned, Stopped
 from .botparts.base import AGENT_SHEET, GameBroken, GameLost, WrongCharacter
 from .botparts.parts import Sighting, Where
@@ -924,6 +924,8 @@ class Run(threading.Thread):
             if not broken and self._server_was_dead(bot, e):
                 return reason
             if not broken:
+                if getattr(e, "asked", False):
+                    smith.not_at_the_end(bot)      # a player called: no detour to a blacksmith on the way
                 self.guard(bot, finish=not getattr(e, "stay", False))
                 hazards.stopped(bot)          # (a Stop pressed while guarding in a zone)
                 self._left_in_zone(bot)

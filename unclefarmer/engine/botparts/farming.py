@@ -1145,11 +1145,22 @@ class FarmingMixin(Parts):
             return self._finish_off()
         return self._finish_safe(fallback=True)
 
+    def _mend_before_the_end(self, stay: bool) -> None:
+        """The blacksmith before the way to the end place, for what is still warned or broken
+        (smith.at_end). stay ("here"): back to where we were afterwards."""
+        if not getattr(getattr(self, "gear", None), "smith_wanted", False):
+            return
+        mid, me = self.map_id(), self.me()
+        if smith.at_end(as_bot(self)) and stay:
+            self.log(_("back to {map}", map=atlas.label(mid)))
+            self.travel(mid, (float(me.get("x", 0)), float(me.get("y", 0))))
+
     def _finish_at(self) -> None:
         how: EndPlace = self.end_place or ("start",)
         kind = how[0]
         self._out_of_the_dungeon_first()
         try:
+            self._mend_before_the_end(kind == "here")
             if kind == "here":
                 pass
             elif kind == "hearthstone":

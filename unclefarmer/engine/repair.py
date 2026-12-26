@@ -105,6 +105,10 @@ class Gear:
         self.said_smith = False
         self.broken_seen: set[int] = set()         # the pieces broken at the last look
         self.weak_mended: set[int] = set()         # mended with a toolbox under the character's level
+        self.weak_until = 0.0       # ... one of them warning again before this wasn't mended
+        self.unmended: set[int] = set()            # those: held back from toolboxes, for the blacksmith
+        self.no_end_trip = False    # the run's end makes no trip to him: the gear stop, a player's call
+        self.box_failed: set[int] = set()          # broken pieces a toolbox couldn't mend
         self.paid = 0               # Arnebia paid to blacksmiths
 
 
@@ -298,9 +302,14 @@ def _cannot_repair(bot: Bot) -> None:
     """Gear that no toolbox in the bag can mend (the game turned it down, or it is still broken after
     the repair): to the blacksmith when the run can; else, for broken gear, the stop is due as soon as
     no fight is on (stop_if_stuck)."""
+    bot.gear.box_failed.update(r.get("uid", -1) for r in equipment(bot) if (r.get("equipped") or 0) < 0)
     if smith.ask(bot):
         return
-    bot.gear.stuck = bool(bot.p.get("stop_when_gear_broken", True))
+    g = bot.gear
+    g.stuck = bool(bot.p.get("stop_when_gear_broken", True))
+    if g.stuck and smith.usable(bot) and smith.failed_on_broken(bot):
+        g.smith_stuck = True      # he couldn't either; only a toolbox that comes now puts the stop off
+        g.smith_had = sum(n for _name, _key, n in toolboxes(bot))
 
 
 def gear_stop(message: str) -> Stopped:
@@ -334,11 +343,12 @@ def stop_if_stuck(bot: Bot) -> None:
         g.stuck = g.smith_stuck = False
         g.failed_at = 0.0         # a toolbox came meanwhile (a restock): the next look uses it
         return
-    bot.log(_("{items} still broken: no toolbox and the blacksmith couldn't repair it - going somewhere safe "
+    bot.log(_("{items} still broken: neither a toolbox nor the blacksmith could repair it - going somewhere safe "
               "and stopping", items=", ".join(items)) if g.smith_stuck else
             _("{items} still broken and no toolbox can repair it - going somewhere safe and stopping",
               items=", ".join(items)), speak=True)
     g.stuck = False             # the way to safety runs look_after, which comes back here: stop once
+    smith.not_at_the_end(bot)
     bot.repairing = True        # and, as with the stop for no toolbox at all, no repair on that way
     try:
         bot.finish()
@@ -396,10 +406,11 @@ def repair(bot: Bot, gone: list[str] | None = None) -> bool:
         tools = [(pending.name, pending.key, pending.count)] + [t for t in tools if t[0] != pending.name]
     if not tools:
         g.failed_at = clock_for(bot).time()
-        if not g.said_no_tool:
+        asked = smith.ask(bot)
+        if not g.said_no_tool and not (asked and g.said_smith):     # (what ask said says it already)
             g.said_no_tool = True
             bot.log(_("the gear needs repairing, but there's no toolbox on a hotkey or in the bag"), speak=True)
-        if smith.ask(bot):
+        if asked:
             return False
         if gone and bot.p.get("stop_when_gear_broken", True):
             if bot.in_fight:
@@ -407,6 +418,7 @@ def repair(bot: Bot, gone: list[str] | None = None) -> bool:
                 return False
             bot.log(_("{items} broken and nothing to repair it with - going somewhere safe and stopping",
                       items=", ".join(gone)), speak=True)
+            smith.not_at_the_end(bot)
             bot.finish()
             raise gear_stop(_("gear broken, no toolbox"))
         return False

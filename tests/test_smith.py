@@ -207,7 +207,7 @@ def test_a_broken_piece_not_on_the_list(ticked: bool) -> None:
         with pytest.raises(Stopped) as raised:
             smith.trip(as_bot(bot))
         assert raised.value.gear_broken and raised.value.final and bot.finished
-        assert any("the blacksmith couldn't repair it" in line for line in bot.lines)
+        assert any("neither a toolbox nor the blacksmith could repair it" in line for line in bot.lines)
     else:
         assert smith.trip(as_bot(bot)) and not bot.finished
     assert not smith.ask(as_bot(bot))                       # given up: no toolbox left is then the old stop
@@ -261,7 +261,7 @@ def test_still_listed_after_confirming_is_not_a_repair() -> None:
     assert bot.gear.warned == {1: "low"} and bot.gear.paid == 0 and not bot.gear.smith_wanted
 
 
-@pytest.mark.parametrize("what", ["in_fight", "held", "repairing", "finishing", "walk_only", "coming"])
+@pytest.mark.parametrize("what", ["in_fight", "held", "repairing", "finishing", "coming"])
 def test_not_the_moment(what: str) -> None:
     bot = wanting(Smithy({1: ("Sword", -1)}))
     setattr(bot, what, True)
@@ -367,13 +367,25 @@ def test_a_way_that_fails_is_tried_again_later(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setattr(town, "visit", visit)
     bot = wanting(Smithy({1: ("Ring", 1)}), {1: "low"})
     assert smith.trip(as_bot(bot)) and bot.gear.smith_wanted and not bot.gear.smith_given_up
+    tried: list[str] = []
+
+    def again(*_a: Any, **_k: Any) -> str:
+        tried.append("there")
+        raise Stopped("couldn't talk to Smith Ann")
+    monkeypatch.setattr(town, "visit", again)
+    bot.clock.sleep(smith.RETRY - 1)
+    assert not smith.trip(as_bot(bot)) and not tried             # no second way there before the wait
+    bot.clock.sleep(1)
+    assert smith.trip(as_bot(bot)) and tried == ["there"]
 
 
 def test_no_gear_stop_on_the_last_way_of_the_run() -> None:
     bot = Bot(Smithy({1: ("Sword", -1)}))
     bot.finishing, bot.gear.stuck = True, True
     repair.stop_if_stuck(as_bot(bot))
-    assert smith.ask(as_bot(bot)) and not bot.finished and not bot.gear.smith_wanted
+    assert smith.ask(as_bot(bot)) and not bot.finished
+    assert bot.gear.smith_wanted                                  # the end's own trip takes it (at_end)
+    assert not any("as soon as we can" in line for line in bot.lines)
 
 
 @pytest.mark.parametrize("saved,now", [("toolbox", "toolbox_smith"), ("off", "off"), (None, "toolbox_smith")])
@@ -527,6 +539,7 @@ def test_a_piece_brings_one_trip_at_its_warning_and_one_when_it_breaks_no_more()
 def test_the_gear_state_starts_empty_for_each_run() -> None:
     g = repair.Gear()
     assert (g.smith_wanted, g.smith_given_up, g.smith_misses, g.weak_mended, g.paid) == (False, {}, 0, set(), 0)
+    assert (g.unmended, g.no_end_trip, g.box_failed) == (set(), False, set())
 
 
 def test_a_file_written_by_hand_that_says_toolbox_stays_toolboxes_only() -> None:
@@ -634,3 +647,255 @@ def test_the_end_of_the_run_is_marked_as_finishing_and_put_back(fails: bool) -> 
     else:
         ending.finish()
     assert all(ending.seen) and not ending.finishing
+
+
+# ------------------------------------------------------------- walking runs, and the end of a run
+def test_a_survey_or_the_walk_home_goes_to_him() -> None:
+    bot = Bot(Smithy({1: ("Sword", -1)}))
+    bot.walk_only = True                                  # a survey: no fights, but no player either
+    assert repair.check(as_bot(bot)) is False and bot.gear.smith_wanted
+    assert smith.trip(as_bot(bot)) and bot.shop.worn[1]["equipped"] == 1
+
+
+def test_no_trip_from_inside_the_trip(monkeypatch: pytest.MonkeyPatch) -> None:
+    inner: list[bool] = []
+    arrive = town.visit
+
+    def visit(b: Any, role: str, candidates: Any = None, back_to: Any = None) -> str | None:
+        inner.append(smith.trip(as_bot(b)))              # as travel does on the way there
+        return arrive(b, role, candidates=candidates, back_to=back_to)
+    monkeypatch.setattr(town, "visit", visit)
+    bot = wanting(Smithy({1: ("Ring", 1)}), {1: "low"})
+    assert smith.trip(as_bot(bot)) and inner == [False] and bot.visits == 1
+
+
+def test_the_end_of_the_run_takes_what_is_warned_to_him() -> None:
+    bot = Bot(Smithy({1: ("Ring", 1)}))
+    bot.finishing, bot.gear.warned = True, {1: "low"}
+    assert smith.ask(as_bot(bot)) and not smith.trip(as_bot(bot)) and bot.visits == 0
+    assert smith.at_end(as_bot(bot)) and bot.visits == 1 and not bot.gear.warned
+
+
+@pytest.mark.parametrize("why", ["stop", "marked", "repairing", "walking"])
+def test_no_trip_at_the_end(why: str) -> None:
+    bot = wanting(Smithy({1: ("Sword", -1)}))
+    bot.finishing = True
+    if why == "stop":
+        bot.stop_event.set()
+    elif why == "marked":
+        smith.not_at_the_end(as_bot(bot))
+    else:
+        setattr(bot, "repairing" if why == "repairing" else "player_here", True)
+    assert not smith.at_end(as_bot(bot)) and bot.visits == 0
+
+
+def test_no_trip_at_the_end_of_a_run_stopped_for_the_gear() -> None:
+    bot = wanting(Smithy({1: ("Sword", -1), 2: ("Cape", 1)}))
+    bot.gear.warned, bot.gear.stuck = {2: "low"}, True
+    with pytest.raises(Stopped):
+        repair.stop_if_stuck(as_bot(bot))
+    assert bot.finished and not smith.at_end(as_bot(bot)) and bot.visits == 0
+
+
+def test_no_trip_at_the_end_after_the_stop_without_a_toolbox() -> None:
+    bot = wanting(Smithy({1: ("Sword", -1), 2: ("Cape", 1)}))
+    bot.gear.warned, bot.gear.smith_given_up = {2: "low"}, {1: "broken"}
+    with pytest.raises(Stopped):
+        repair.repair(as_bot(bot), ["Sword"])
+    assert bot.finished and not smith.at_end(as_bot(bot)) and bot.visits == 0
+
+
+class Ender(Bot):
+    """The end of a run (FarmingMixin._finish_at), from a spot of a farming map."""
+
+    def __init__(self, shop: Smithy, end: tuple[Any, ...]) -> None:
+        super().__init__(shop)
+        self.end_place = end
+        self.went: list[Any] = []
+        self.finishing = True
+
+    def me(self) -> dict[str, Any]:
+        return {"x": 40.0, "y": 50.0}
+
+    def travel(self, dst: int, cell: Any = None) -> None:
+        self.went.append((dst, cell))
+        self.here = dst
+
+    def _out_of_the_dungeon_first(self) -> None:
+        pass
+
+    def _mend_before_the_end(self, stay: bool) -> None:
+        FarmingMixin._mend_before_the_end(as_bot(self), stay)  # pyright: ignore[reportPrivateUsage, reportArgumentType]
+
+    def _finish_safe(self) -> None:
+        self.went.append("safe")
+
+    def _finish_off(self) -> None:
+        self.went.append("off")
+
+
+@pytest.mark.parametrize("end,then", [(("here",), [(FIELD, (40.0, 50.0)), "off"]), (("safe",), ["safe"])])
+def test_the_way_to_the_end_place_starts_at_the_blacksmith(monkeypatch: pytest.MonkeyPatch, end: tuple[Any, ...],
+                                                          then: list[Any]) -> None:
+    arrive = town.visit
+
+    def visit(b: Any, role: str, candidates: Any = None, back_to: Any = None) -> str | None:
+        b.here = 1041                                     # his city
+        return arrive(b, role, candidates=candidates, back_to=back_to)
+    monkeypatch.setattr(town, "visit", visit)
+    bot = Ender(Smithy({1: ("Ring", 1)}), end)
+    bot.gear.warned = {1: "low"}
+    assert smith.ask(as_bot(bot))
+    FarmingMixin._finish_at(as_bot(bot))  # pyright: ignore[reportPrivateUsage, reportArgumentType]
+    assert bot.visits == 1 and not bot.gear.warned and bot.went == then
+
+
+def test_an_end_with_nothing_for_him_goes_straight_there() -> None:
+    bot = Ender(Smithy({1: ("Ring", 1)}), ("here",))
+    FarmingMixin._finish_at(as_bot(bot))  # pyright: ignore[reportPrivateUsage, reportArgumentType]
+    assert bot.visits == 0 and bot.went == ["off"]
+
+
+def test_a_walking_assistant_is_not_stopped_any_sooner() -> None:
+    bot = Bot(Smithy({1: ("Ring", 1)}))
+    bot.player_here = True  # pyright: ignore[reportAttributeAccessIssue]
+    bot.gear.warned, bot.gear.failed_at = {1: "low"}, bot.clock.time()
+    bot.shop.worn[1]["equipped"] = -1
+    assert not smith.look(as_bot(bot)) and bot.gear.failed_at == bot.clock.time()
+
+
+# ------------------------------------------------- a toolbox under the character's level
+QUESTION_60 = "Do you want to repair all the equipment that is already equipped?Restrict repairable equipment level: 60 "
+
+
+class Boxed(Bot):
+    """A level-69 character with Small Toolboxes (up to level 60): the game uses one up and mends."""
+
+    def __init__(self, shop: Smithy, boxes: int = 3) -> None:
+        super().__init__(shop)
+        self.last_me = {"sheet": {"level": 69}}
+        self.boxes, self.used, self.mends_broken = boxes, 0, True
+
+    def _json(self, line: str) -> Any:
+        return self.bag_rows() if line == "mem bag" else super()._json(line)
+
+    def bag_rows(self) -> list[dict[str, Any]]:
+        return [{"name": "Small Toolbox", "count": self.boxes}]
+
+    def use_item(self, name: str) -> bool:
+        return True
+
+    def wait_dialog(self, t: float) -> dict[str, Any] | None:
+        return {"open": True, "top": {"rows": [[{"text": QUESTION_60}]]}}
+
+    def note_dialog(self, d: dict[str, Any], why: str) -> None:
+        pass
+
+    def choose(self, pattern: str) -> dict[str, Any] | None:
+        self.boxes -= 1
+        self.used += 1
+        for row in self.shop.worn.values():
+            if self.mends_broken:
+                row["equipped"] = 1
+        return {"text": "Confirm"}
+
+    def look_after(self, warned: int | None = None, broke: int | None = None) -> None:
+        """A check a minute later, with a new warning or a piece broken."""
+        self.clock.sleep(60.0)
+        if warned:
+            self.shop.wear = [{"uid": warned, "t": int(self.clock.time() * 1000), "broken": False}]
+        if broke:
+            self.shop.worn[broke]["equipped"] = -1
+        repair.check(as_bot(self))
+
+
+def test_a_piece_that_warns_again_soon_after_a_weak_toolbox_goes_to_him() -> None:
+    bot = Boxed(Smithy({1: ("Ring", 1)}))
+    bot.look_after(warned=1)
+    assert bot.used == 1 and bot.gear.weak_mended == {1} and not bot.gear.smith_wanted
+    bot.look_after(warned=1)
+    assert bot.used == 1 and bot.gear.smith_wanted and bot.gear.unmended == {1}
+
+
+def test_a_warning_long_after_a_weak_toolbox_is_ordinary_wear() -> None:
+    bot = Boxed(Smithy({1: ("Ring", 1)}))
+    bot.look_after(warned=1)
+    bot.clock.sleep(4 * 3600.0)
+    bot.look_after(warned=1)
+    assert bot.used == 2 and not bot.gear.smith_wanted and not bot.gear.unmended
+
+
+def held_back_and_broken(money: int = 0) -> Boxed:
+    """The toolbox mended it, it warned again, then broke: it waits for a blacksmith we can't pay."""
+    bot = Boxed(Smithy({1: ("Ring", 1)}, money=money))
+    bot.look_after(warned=1)
+    bot.look_after(warned=1)
+    bot.look_after(broke=1)
+    assert bot.used == 1 and bot.gear.smith_wanted
+    assert smith.trip(as_bot(bot)) is False
+    return bot
+
+
+def test_the_toolbox_held_back_is_tried_before_any_stop() -> None:
+    bot = held_back_and_broken()
+    assert not bot.finished and not bot.gear.stuck and not bot.gear.smith_wanted
+    bot.look_after()
+    assert bot.used == 2 and bot.shop.worn[1]["equipped"] == 1 and not bot.finished
+
+
+def test_the_stop_comes_when_the_toolbox_held_back_cannot_either() -> None:
+    bot = held_back_and_broken()
+    bot.mends_broken = False
+    with pytest.raises(Stopped) as raised:
+        bot.look_after()
+    assert bot.used == 2 and raised.value.gear_broken and bot.visits == 0
+    assert any("neither a toolbox nor the blacksmith" in line for line in bot.lines)
+
+
+def test_broken_where_no_blacksmith_can_be_had_the_toolbox_is_used() -> None:
+    bot = Boxed(Smithy({1: ("Ring", 1)}))
+    bot.look_after(warned=1)
+    bot.look_after(warned=1)
+    bot.here = DUNGEON
+    bot.look_after(broke=1)
+    assert bot.used == 2 and bot.shop.worn[1]["equipped"] == 1 and not bot.finished
+
+
+@pytest.mark.parametrize("boxes_come", [False, True])
+def test_a_toolbox_that_left_it_broken_in_a_dungeon_is_not_spent_again(boxes_come: bool) -> None:
+    bot = Boxed(Smithy({1: ("Ring", 1)}))
+    bot.here, bot.mends_broken = DUNGEON, False
+    bot.look_after(broke=1)
+    assert bot.used == 1 and bot.gear.smith_wanted and not bot.gear.stuck
+    if boxes_come:
+        bot.boxes += 1                                    # one that turns up is still tried
+    for _wait in range(3):
+        bot.clock.sleep(600.0)
+        bot.look_after()
+    assert bot.used == (2 if boxes_come else 1) and not bot.finished
+    bot.here = FIELD
+    assert smith.trip(as_bot(bot)) and bot.shop.worn[1]["equipped"] == 1     # out of it: the blacksmith
+
+
+def test_a_toolbox_already_tried_on_it_does_not_put_the_stop_off() -> None:
+    bot = held_back_and_broken()
+    bot.gear.unmended, bot.gear.box_failed, bot.gear.smith_given_up = {1}, {1}, {}
+    bot.gear.smith_wanted, bot.gear.smith_failed_at = True, 0.0
+    with pytest.raises(Stopped):
+        smith.trip(as_bot(bot))
+
+
+# ------------------------------------------------------------------------------- what is said
+def test_no_toolbox_at_all_is_said_once() -> None:
+    bot = Bot(Smithy({1: ("Sword", -1)}))
+    repair.repair(as_bot(bot), ["Sword"])
+    repair.repair(as_bot(bot), ["Sword"])
+    assert bot.lines == ["no toolbox can repair the gear - to the blacksmith as soon as we can"]
+
+
+def test_a_warned_piece_not_on_his_list_is_said() -> None:
+    shop = Smithy({1: ("Ring", 1), 2: ("Cape", 1)})
+    shop.listed = {2}
+    bot = wanting(shop, {1: "low"})
+    smith.trip(as_bot(bot))
+    assert any("couldn't repair Ring: it isn't on the blacksmith's list" in line for line in bot.lines)

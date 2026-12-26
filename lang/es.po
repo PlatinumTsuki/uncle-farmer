@@ -13277,9 +13277,9 @@ msgid ""
 msgstr ""
 
 msgid ""
-"{items} still broken: no toolbox and the blacksmith couldn't repair it - going somewhere safe and stopping"
+"{items} still broken: neither a toolbox nor the blacksmith could repair it - going somewhere safe and stopping"
 msgstr ""
-"{items} sigue roto: no hay caja de herramientas y el herrero no pudo repararlo: voy a un lugar seguro y me detengo"
+"{items} sigue roto: ni una caja de herramientas ni el herrero pudieron repararlo: voy a un lugar seguro y me detengo"
 
 msgid "{item} (you have {n}):"
 msgstr ""

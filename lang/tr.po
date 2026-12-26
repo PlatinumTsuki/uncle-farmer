@@ -13178,9 +13178,9 @@ msgid ""
 msgstr ""
 
 msgid ""
-"{items} still broken: no toolbox and the blacksmith couldn't repair it - going somewhere safe and stopping"
+"{items} still broken: neither a toolbox nor the blacksmith could repair it - going somewhere safe and stopping"
 msgstr ""
-"{items} hâlâ bozuk: alet kutusu yok ve demirci onaramadı - güvenli bir yere gidip duruluyor"
+"{items} hâlâ bozuk: ne alet kutusu ne de demirci onarabildi - güvenli bir yere gidip duruluyor"
 
 msgid "{item} (you have {n}):"
 msgstr ""
