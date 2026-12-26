@@ -861,7 +861,9 @@ class FarmingMixin(Parts):
             made, _where = chores.share_visit(as_bot(self), chores.config(self.p), back_to=farm)
             self.log(_("shared arnebia {n} of {all} times today", n=made, all=chores.SHARES_A_DAY))
         except Stopped as e:
-            if self.stop_event.is_set() or getattr(e, "final", False):
+            # the run's own end, not a visit that failed: Stop, gear nothing can mend, a player's home or come
+            if (self.stop_event.is_set() or getattr(e, "final", False) or getattr(e, "gear_broken", False)
+                    or getattr(e, "asked", False) or getattr(e, "stay", False)):
                 raise
             self.log(_("no arnebia shared this time: {why}", why=e))
         self.log(_("back to {map}", map=atlas.label(map_id)))

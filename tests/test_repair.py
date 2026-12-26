@@ -240,9 +240,9 @@ def test_repair_no_toolbox_logs_once() -> None:
 def test_repair_no_toolbox_with_broken_gear_finishes_and_stops() -> None:
     b = Bot(Link())
     b.in_fight = False
-    with pytest.raises(Stopped):
+    with pytest.raises(Stopped) as raised:
         repair.repair(as_bot(b), gone=["Sword"])
-    assert b.finished is True
+    assert b.finished is True and raised.value.gear_broken
 
 
 def test_repair_broken_gear_in_a_fight_does_not_stop() -> None:
@@ -558,9 +558,9 @@ def test_the_stop_waits_for_the_fight_but_not_for_ten_minutes(monkeypatch: pytes
     assert b.finished is False
     b.in_fight = False
     clock.advance(repair.CHECK_EVERY + 1)         # the fight is over: the next look stops, well before 600 s
-    with pytest.raises(Stopped):
+    with pytest.raises(Stopped) as raised:
         repair.check(as_bot(b))
-    assert b.finished is True
+    assert b.finished is True and raised.value.gear_broken
 
 
 def test_a_turned_down_toolbox_in_a_fight_stops_after_it(monkeypatch: pytest.MonkeyPatch) -> None:

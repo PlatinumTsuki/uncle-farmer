@@ -315,7 +315,9 @@ def stop_if_stuck(bot: Bot) -> None:
         bot.finish()
     finally:
         bot.repairing = False
-    raise Stopped(_("gear broken, can't be repaired"))
+    stop = Stopped(_("gear broken, can't be repaired"))
+    stop.gear_broken = True
+    raise stop
 
 
 def _used_meanwhile(bot: Bot, g: Gear, now: float, gone: list[str]) -> bool:
@@ -377,7 +379,9 @@ def repair(bot: Bot, gone: list[str] | None = None) -> bool:
             bot.log(_("{items} broken and nothing to repair it with - going somewhere safe and stopping",
                       items=", ".join(gone)), speak=True)
             bot.finish()
-            raise Stopped(_("gear broken, no toolbox"))
+            stop = Stopped(_("gear broken, no toolbox"))
+            stop.gear_broken = True
+            raise stop
         return False
     i = 0
     while i < len(tools):

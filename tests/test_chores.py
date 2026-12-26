@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import re
 import threading
+from types import SimpleNamespace
 from typing import Any, TypeAlias
 from pathlib import Path
 
@@ -1012,6 +1013,34 @@ def test_a_farming_run_goes_to_share_and_comes_back(monkeypatch: pytest.MonkeyPa
     assert went == [(5302, (40.0, 50.0))]          # the instructor is chosen for the way back to the farm too
     monkeypatch.setattr(chores, "trip_due", stand_in(chores.trip_due, lambda b: False))
     assert t.share_trip(5302) is False
+
+
+@pytest.mark.parametrize("flag", [None, "final", "gear_broken", "asked", "stay"])
+def test_a_share_trip_passes_over_a_failed_visit_but_not_the_run_s_own_end(monkeypatch: pytest.MonkeyPatch,
+                                                                           flag: str | None) -> None:
+    from unclefarmer.engine.bot import Stopped
+    from unclefarmer.engine.botparts.farming import FarmingMixin
+    stop = Stopped("why")
+    if flag:
+        setattr(stop, flag, True)
+
+    def visit(b: object, cfg: dict[str, Any], practise: int = 0, back_to: object = None) -> tuple[int, str]:
+        raise stop
+    monkeypatch.setattr(chores, "trip_due", stand_in(chores.trip_due, lambda b: True))
+    monkeypatch.setattr(chores, "share_visit", stand_in(chores.share_visit, visit))
+    trips: list[int] = []
+
+    def log(line: str, speak: bool = False) -> None:
+        pass
+    bot = SimpleNamespace(p={}, stop_event=threading.Event(), log=log, me=lambda: {"x": 40.0, "y": 50.0},
+                          travel=trips.append, set_modes=lambda: None, clock=Clock())
+    if flag:
+        with pytest.raises(Stopped) as raised:
+            FarmingMixin.share_trip(as_bot(bot), 5302)
+        assert raised.value is stop and not trips          # the run ends here: no walk back to the farm
+    else:
+        assert FarmingMixin.share_trip(as_bot(bot), 5302) is True
+        assert trips == [5302]
 
 
 def test_check_only_never_enters_the_room(world: type[Game]) -> None:

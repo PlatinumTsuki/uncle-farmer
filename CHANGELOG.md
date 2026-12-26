@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Secret room trips**
+
+- Broken gear that no toolbox can mend, or a player's "home" or "come", now ends the run during a trip to the secret room too. Before, the trip took it for a visit that had failed: the bot walked back to the farm and went on (with broken gear, for about ten more minutes).
+
 **Fusion beasts: back on sooner**
 
 - After a fight, a beast goes back on once 8 seconds have passed, instead of 20 (measured in the game: a Swift beast was taken 6 seconds after the last hit). The other waits before a beast goes on are unchanged: 6 seconds without an attack, and 20 quiet seconds before going into a danger zone or Polson Wetland.
