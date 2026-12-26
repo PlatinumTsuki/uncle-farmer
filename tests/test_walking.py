@@ -1211,6 +1211,9 @@ class ClearBot(WalkingMixin):
         self.logs: list[str] = []
         self.set_modes_count = 0
 
+    def map_id(self) -> int:
+        return 5281                  # an ordinary map, not a secret room
+
     def me(self) -> dict[str, Any]:
         return {"x": 0.0, "y": 0.0, "hp": 100}
 
