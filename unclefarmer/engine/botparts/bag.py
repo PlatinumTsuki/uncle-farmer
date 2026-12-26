@@ -26,6 +26,26 @@ def names_item(want: str, name: str) -> bool:
     return want in name and (kind is None or potion_kind(name) == kind)
 
 
+def load_stalled(before: list[tuple[float, int, int]], sheet: dict[str, Any], full: float, now: float,
+                 stamp: float, kills: int) -> tuple[list[tuple[float, int, int]], bool]:
+    """Full in practice: the last bit of room is smaller than what drops (the game gives no
+    item weights), so the load stops rising a hair under the limit while monsters keep dying.
+    True when, within 3% of the mark, the load hasn't moved over the last five minutes'
+    readings although five or more kills were made. The readings must span a minute or more:
+    read without the key (agent 43) they come every few seconds, and three of them 15 s apart
+    say nothing about a full bag. before: the readings kept so far, as (stamp: when the sheet was
+    read, kills then, load); (the readings to keep, stalled). Whose kills they are is the caller's:
+    ours on a farm, the assistant's in a secret room - never both in one list."""
+    if full < 100 or 100.0 * sheet["load"] / sheet["maxload"] < full - 3:
+        return [], False
+    seen = [r for r in before if now - r[0] <= 300]
+    if not seen or seen[-1][0] != stamp:      # a new reading, not the same one again
+        seen.append((stamp, kills, sheet["load"]))
+    same = [r for r in seen if r[2] == sheet["load"]]
+    return seen, (len(seen) >= 3 and len(same) == len(seen) and kills - seen[0][1] >= 5
+                  and seen[-1][0] - seen[0][0] >= 60)
+
+
 class BagMixin(Parts):
     agent_act: bool = False
     said_bag_full: bool = False
@@ -323,23 +343,9 @@ class BagMixin(Parts):
         self.load_share = share
         if share < full and not self.bag_stalled(sheet, full):
             return False
-        gear = gearthrow.sweep(as_bot(self)) > 0       # the equipment of the rarities thrown away first
-        if self.throw_by_rules() or gear:
-            # Item removal can arrive before the sheet's new load. Give it time to settle
-            # before deciding that the remaining items require a town trip: up to 12 readings
-            # within BAG_SETTLE seconds (a reading by the sheet key alone takes up to 3 s).
-            end = self.clock.time() + BAG_SETTLE
-            for _attempt in range(12):
-                fresh = self.refresh_sheet(force=True)
-                if fresh and fresh.get("maxload", 0) > 0 and fresh.get("load", -1) >= 0:
-                    sheet = fresh
-                share = 100.0 * sheet["load"] / sheet["maxload"]
-                self.load_share = share
-                if share < full:
-                    return False
-                if self.clock.time() >= end:
-                    break
-                self.sleep(0.25)
+        sheet, share, threw = self.lighten_bag(sheet, full)
+        if threw and share < full:     # (nothing thrown: a stalled bag, a hair under the mark, is full)
+            return False
         what = self.p.get("when_bag_full", "stop")
         if what == "nothing":
             if not self.said_bag_full:
@@ -365,24 +371,36 @@ class BagMixin(Parts):
             raise Stopped(_("the bag is still full and nothing could be sold or stored - stopping"))
         return True
 
+    def lighten_bag(self, sheet: dict[str, Any], full: float) -> tuple[dict[str, Any], float, bool]:
+        """Throw away, where we stand, what the bag manager says to (equipment of the rarities
+        thrown first) and wait for the load to settle. (the last sheet read, its load in percent
+        - also kept in self.load_share -, whether anything left the bag). Nothing thrown: the sheet
+        given."""
+        gear = gearthrow.sweep(as_bot(self)) > 0       # the equipment of the rarities thrown away first
+        share = 100.0 * sheet["load"] / sheet["maxload"]
+        threw = self.throw_by_rules() or gear
+        if threw:
+            # Item removal can arrive before the sheet's new load. Give it time to settle
+            # before deciding that the remaining items require a town trip: up to 12 readings
+            # within BAG_SETTLE seconds (a reading by the sheet key alone takes up to 3 s).
+            end = self.clock.time() + BAG_SETTLE
+            for _attempt in range(12):
+                fresh = self.refresh_sheet(force=True)
+                if fresh and fresh.get("maxload", 0) > 0 and fresh.get("load", -1) >= 0:
+                    sheet = fresh
+                share = 100.0 * sheet["load"] / sheet["maxload"]
+                self.load_share = share
+                if share < full or self.clock.time() >= end:
+                    break
+                self.sleep(0.25)
+        self.load_share = share
+        return sheet, share, threw
+
     def bag_stalled(self, sheet: dict[str, Any], full: float) -> bool:
-        """Full in practice: the last bit of room is smaller than what drops (the game gives no
-        item weights), so the load stops rising a hair under the limit while monsters keep dying.
-        True when, within 3% of the mark, the load hasn't moved over the last five minutes'
-        readings although five or more kills were made. The readings must span a minute or more:
-        read without the key (agent 43) they come every few seconds, and three of them 15 s apart
-        say nothing about a full bag."""
-        if full < 100 or 100.0 * sheet["load"] / sheet["maxload"] < full - 3:
-            self.load_seen = []
-            return False
-        now = self.clock.time()
-        seen = [r for r in self.load_seen if now - r[0] <= 300]
-        if not seen or seen[-1][0] != self.last_sheet:      # a new reading, not the same one again
-            seen.append((self.last_sheet, self.kills, sheet["load"]))
-        self.load_seen = seen
-        same = [r for r in seen if r[2] == sheet["load"]]
-        return (len(seen) >= 3 and len(same) == len(seen) and self.kills - seen[0][1] >= 5
-                and seen[-1][0] - seen[0][0] >= 60)
+        """Full in practice, by our own kills (load_stalled)."""
+        self.load_seen, stalled = load_stalled(self.load_seen, sheet, full, self.clock.time(),
+                                               self.last_sheet, self.kills)
+        return stalled
 
     def throw_by_rules(self) -> bool:
         """Throw away, in place, everything the bag manager's rules say to throw (keeping the
