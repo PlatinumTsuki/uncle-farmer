@@ -11053,7 +11053,7 @@ msgid "stuck near {cell} and every way out failed - stopping"
 msgstr "preso perto de {cell}; todas as tentativas de saída falharam — parando"
 
 msgid "stuck near {cell} in the secret room - leaving that walk"
-msgstr ""
+msgstr "preso perto de {cell} na sala secreta - esse trajeto é abandonado"
 
 msgid "stuck near {cell}, stepping aside"
 msgstr "preso perto de {cell}, desviando para o lado"

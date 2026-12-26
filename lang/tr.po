@@ -10873,7 +10873,7 @@ msgid "stuck near {cell} and every way out failed - stopping"
 msgstr "{cell} yakınında takıldım ve her çıkış yolu başarısız oldu - duruyorum"
 
 msgid "stuck near {cell} in the secret room - leaving that walk"
-msgstr ""
+msgstr "gizli odada {cell} yakınında sıkışıldı - o yürüyüş bırakılıyor"
 
 msgid "stuck near {cell}, stepping aside"
 msgstr "{cell} yakınında takıldım, kenara çekiliyorum"

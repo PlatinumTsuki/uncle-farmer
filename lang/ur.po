@@ -11165,7 +11165,7 @@ msgid "stuck near {cell} and every way out failed - stopping"
 msgstr "{cell} ke paas atak gaye aur nikalne ke sab raste fail - rok rahe hain"
 
 msgid "stuck near {cell} in the secret room - leaving that walk"
-msgstr ""
+msgstr "secret room mein {cell} ke paas phans gaye - yeh raasta chhor rahe hain"
 
 msgid "stuck near {cell}, stepping aside"
 msgstr "{cell} ke paas atak gaye, ek taraf hat rahe hain"
