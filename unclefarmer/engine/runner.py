@@ -1051,8 +1051,9 @@ class Run(threading.Thread):
             stuck = getattr(e, "stuck_in_zone", False)
             if stuck:
                 self._stuck_after(e)
-            elif getattr(e, "final", False) and not (getattr(e, "asked", False) or getattr(e, "stay", False)):
-                raise
+            elif getattr(e, "final", False) and not (getattr(e, "asked", False) or getattr(e, "stay", False)
+                                                      or getattr(e, "gear_broken", False)):
+                raise       # (gear: the run is at its end already - only said)
             self.log(_("the usual medals weren't put back: {err}", err=e))
             if stuck:
                 self._watch_handed_over(bot)
@@ -1082,8 +1083,9 @@ class Run(threading.Thread):
             stuck = getattr(e, "stuck_in_zone", False)
             if stuck:
                 self._stuck_after(e)
-            elif getattr(e, "final", False) and not (getattr(e, "asked", False) or getattr(e, "stay", False)):
-                raise
+            elif getattr(e, "final", False) and not (getattr(e, "asked", False) or getattr(e, "stay", False)
+                                                      or getattr(e, "gear_broken", False)):
+                raise       # (gear: the run is at its end already - only said)
             self.log(_("the usual talents weren't put back: {err}", err=e))
             if stuck:
                 self._watch_handed_over(bot)

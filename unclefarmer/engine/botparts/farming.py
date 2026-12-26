@@ -1169,8 +1169,10 @@ class FarmingMixin(Parts):
         except (Respawned, GameLost, WrongCharacter):
             raise           # the game gone, or another character in it: no way, nothing more to do there
         except Stopped as why:
-            if self.stop_event.is_set() or getattr(why, "stuck_in_zone", False):
-                raise               # (stuck in a danger zone: the player takes over, nowhere else is walked to)
+            if (self.stop_event.is_set() or getattr(why, "stuck_in_zone", False)
+                    or getattr(why, "gear_broken", False)):
+                raise               # (stuck in a danger zone: the player takes over, nowhere else is walked to;
+                                    # gear nothing can mend: the run ends, the after-farming lists too)
             self._way_failed(why)
         self._finish_off()
 

@@ -878,7 +878,8 @@ def run(b: Bot, cfg: Mapping[str, Any], check_only: bool = False) -> None:
         try:
             # the daily stop and a player's "home" or "come" are no trouble: what was made is put away
             calm = ended is None or (isinstance(ended, Stopped) and not isinstance(ended, Unsure)
-                                     and (isinstance(ended, DayOver) or _asked(ended) or not ended.final))
+                                     and (isinstance(ended, DayOver) or _asked(ended) or not ended.final
+                                          or getattr(ended, "gear_broken", False)))
             if calm and not b.stop_event.is_set():
                 _tidy(b, cfg, st)
         finally:

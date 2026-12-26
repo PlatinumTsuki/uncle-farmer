@@ -44,7 +44,7 @@ from ..i18n import _
 from . import hazards
 
 if TYPE_CHECKING:
-    from .bot import Bot
+    from .bot import Bot, Stopped
 
 # (name, highest equipment level it repairs, None: every level), cheapest first - the item texts:
 # "...not higher than level 60", "...level 80 and below", "Can repair all the currently outfitted equipment"
@@ -288,6 +288,15 @@ def _cannot_repair(bot: Bot) -> None:
     bot.gear.stuck = bool(bot.p.get("stop_when_gear_broken", True))
 
 
+def gear_stop(message: str) -> Stopped:
+    """The end of the run for gear nothing can mend. final, so that a task that goes on past a failed
+    part (a trip to the bag, a chore, a tool) ends too; gear_broken for the few that read more."""
+    from .bot import Stopped
+    stop = Stopped(message, final=True)
+    stop.gear_broken = True
+    return stop
+
+
 def stop_if_stuck(bot: Bot) -> None:
     """End the run safely when gear is broken and no toolbox can mend it, if the profile says so
     (stop_when_gear_broken). Not in a fight (the stop waits for it, with no ten minutes' wait of its own),
@@ -306,7 +315,6 @@ def stop_if_stuck(bot: Bot) -> None:
     if not items:
         g.stuck = False
         return
-    from .bot import Stopped
     bot.log(_("{items} still broken and no toolbox can repair it - going somewhere safe and stopping",
               items=", ".join(items)), speak=True)
     g.stuck = False             # the way to safety runs look_after, which comes back here: stop once
@@ -315,9 +323,7 @@ def stop_if_stuck(bot: Bot) -> None:
         bot.finish()
     finally:
         bot.repairing = False
-    stop = Stopped(_("gear broken, can't be repaired"))
-    stop.gear_broken = True
-    raise stop
+    raise gear_stop(_("gear broken, can't be repaired"))
 
 
 def _used_meanwhile(bot: Bot, g: Gear, now: float, gone: list[str]) -> bool:
@@ -375,13 +381,10 @@ def repair(bot: Bot, gone: list[str] | None = None) -> bool:
             if bot.in_fight:
                 _cannot_repair(bot)       # the stop comes when the fight is over, not ten minutes later
                 return False
-            from .bot import Stopped
             bot.log(_("{items} broken and nothing to repair it with - going somewhere safe and stopping",
                       items=", ".join(gone)), speak=True)
             bot.finish()
-            stop = Stopped(_("gear broken, no toolbox"))
-            stop.gear_broken = True
-            raise stop
+            raise gear_stop(_("gear broken, no toolbox"))
         return False
     i = 0
     while i < len(tools):

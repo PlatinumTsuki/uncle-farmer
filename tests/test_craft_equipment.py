@@ -16,7 +16,7 @@ import pytest
 
 from conftest import Clock
 from unclefarmer import settings
-from unclefarmer.engine import bagrules, crafting, craftgear as cg, gearthrow, potionmaker, town
+from unclefarmer.engine import bagrules, crafting, craftgear as cg, gearthrow, potionmaker, repair, town
 from unclefarmer.engine.bot import Stopped
 
 CAMEL, CLAW, SCALES, HORN, SAC = ("Bactrian camel's metatarsal", "Vulture's Claw", "Sand Snake's Scales",
@@ -733,6 +733,24 @@ def test_after_an_unsure_piece_nothing_is_tidied(world: Any) -> None:
         cg.run(b, cfg(lines=lines, store=True, storage=True))
     assert g.store_visits == 0 and g.deposits == []
     assert any("1 pieces made" in line for line in b.lines)
+
+
+def test_gear_beyond_repair_still_puts_the_pieces_away(world: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    b, g = world(camel=30, claw=30)
+    real = cg.craft_line
+
+    def then_the_gear_breaks(*a: Any) -> Any:
+        real(*a)
+        raise repair.gear_stop("gear broken, can't be repaired")
+    monkeypatch.setattr(cg, "craft_line", then_the_gear_breaks)
+    tidied: list[bool] = []
+
+    def tidy(*a: Any) -> None:
+        tidied.append(True)
+    monkeypatch.setattr(cg, "_tidy", tidy)
+    with pytest.raises(Stopped) as raised:
+        cg.run(b, cfg(store=True, storage=True))
+    assert raised.value.gear_broken and tidied == [True]
 
 
 def test_a_failure_while_tidying_does_not_hide_the_run(world: Any, monkeypatch: pytest.MonkeyPatch) -> None:
