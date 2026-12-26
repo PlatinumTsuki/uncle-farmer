@@ -943,6 +943,18 @@ def test_a_piece_he_mended_counts_as_not_tried_when_it_breaks_again() -> None:
     assert bot.shop.worn[2]["equipped"] == 1 and not bot.finished
 
 
+def test_a_piece_mended_by_hand_counts_as_not_tried_when_it_breaks_again() -> None:
+    bot = one_held_back()
+    bot.here, bot.mends_broken = DUNGEON, False
+    bot.look_after(broke=2)                                  # its toolbox leaves the Sword broken
+    assert bot.gear.box_failed == {2}
+    bot.look_after()
+    assert bot.gear.box_failed == {2}                        # still broken: still tried
+    bot.shop.worn[2]["equipped"] = 1
+    bot.look_after()
+    assert not bot.gear.box_failed
+
+
 def test_with_the_stop_unticked_he_is_asked_again_for_what_the_toolbox_left_broken() -> None:
     bot = one_held_back()
     bot.p["stop_when_gear_broken"] = False

@@ -261,6 +261,7 @@ def check(bot: Bot) -> bool:
     if g.warned or now - g.broken_checked_at >= BROKEN_EVERY:
         g.broken_checked_at = now
         gone = broken(bot)
+        _forget_whole(bot, g)
     if not g.warned and not gone and g.pending is None:
         g.tried = None                # what it was for is gone: a later warning is a new one
         return False
@@ -278,6 +279,16 @@ def check(bot: Bot) -> bool:
     if not done:
         stop_if_stuck(bot)
     return done
+
+
+def _forget_whole(bot: Bot, g: Gear) -> None:
+    """A piece a toolbox left broken and seen whole again, whoever mended it, counts as not tried the
+    next time it breaks. An unreadable equipment list changes nothing."""
+    if not g.box_failed:
+        return
+    rows = equipment(bot)
+    if rows:
+        g.box_failed &= {r.get("uid", -1) for r in rows if (r.get("equipped") or 0) < 0}
 
 
 def _put_off(bot: Bot) -> None:
