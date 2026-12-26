@@ -1536,6 +1536,11 @@ msgid ""
 msgstr ""
 "&Nikalne se pehle, basta bhara samjha jaye jab is se kam load baqi ho (900 se 1000 mehfooz hai):"
 
+msgid ""
+"Before stopping, practise in the secret &room (no potions needed there; room and assistant: Tools, Daily chores, Secret room)"
+msgstr ""
+"Rukne se pehle secret &room mein mashq karein (wahan potions ki zaroorat nahin; kamra aur madadgar: Auzar, Roz ke kaam, Secret room)"
+
 msgid "Best hit: {hit}"
 msgstr "Behtareen hit: {hit}"
 
@@ -3928,6 +3933,9 @@ msgstr "Monster levels: {lv}"
 msgid "Monsters"
 msgstr "Monsters"
 
+msgid "Monsters killed by the secret room assistant: {n}"
+msgstr "Secret room ke madadgar ke maare hue monsters: {n}"
+
 msgid "Monsters near you"
 msgstr "Aap ke qareeb monsters"
 
@@ -5288,6 +5296,9 @@ msgstr "Meri &poori fehrist dhoondein"
 
 msgid "Secret room"
 msgstr "Secret room"
+
+msgid "Secret room practice"
+msgstr "Secret room mein mashq"
 
 msgid "Select a game first."
 msgstr "Pehle game chunein."
@@ -8527,6 +8538,9 @@ msgstr "{npc} tak nahi pohanch sake"
 msgid "couldn't get to {place}: {why}"
 msgstr "{place} tak nahi pohanch sake: {why}"
 
+msgid "couldn't go back to the secret room: {why}"
+msgstr "secret room mein wapas nahi ja sake: {why}"
+
 msgid "couldn't leave the gang's area - waiting for its half hour to end"
 msgstr ""
 "gang ke ilaqe se nahi nikal sake - us ka aadha ghanta khatam hone ka intezar"
@@ -8545,6 +8559,9 @@ msgstr "Gem Craftsman ki shard synthesis khol nahi sake"
 
 msgid "couldn't open the collection buyer's list"
 msgstr "collection buyer ki list nahin khul saki"
+
+msgid "couldn't practise in the secret room: {why}"
+msgstr "secret room mein mashq nahi kar sake: {why}"
 
 msgid "couldn't put the PK mode back ({why})"
 msgstr "PK mode wapas nahi ho saka ({why})"
@@ -8632,6 +8649,9 @@ msgstr "shards ki qeematein mahfooz nahi ho sakin: {err}"
 
 msgid "couldn't scan {name}: {err}"
 msgstr "{name} scan nahi kar sake: {err}"
+
+msgid "couldn't sell and store: {why} - no more practice in the secret room"
+msgstr "bech aur store nahi kar sake: {why} - secret room mein mashq khatam"
 
 msgid "couldn't sell the collection: {why}"
 msgstr "collection nahi bech sake: {why}"
@@ -8761,6 +8781,12 @@ msgstr ""
 
 msgid "died in {zone}: not coming back on the spot"
 msgstr "{zone} mein maut: usi jagah wapas nahi aayenge"
+
+msgid "died on the secret room visit"
+msgstr "secret room ke daure mein maut"
+
+msgid "died on the way to the secret room or in it"
+msgstr "secret room ke raaste mein ya andar maut"
 
 msgid ""
 "died on the way to the talent master - farming with the talents as they are"
@@ -10489,6 +10515,9 @@ msgstr "hamara pet"
 msgid "out of Level {lv} {kind} Enhance Crystals - stopping"
 msgstr "Level {lv} {kind} Enhance Crystals khatam - rok rahe hain"
 
+msgid "out of potions - practising in the secret room instead"
+msgstr "potions khatam - is ki jagah secret room mein mashq kar rahe hain"
+
 msgid "out of {cave}"
 msgstr "{cave} se bahar"
 
@@ -10782,11 +10811,24 @@ msgstr "secret room"
 msgid "secret room (timed practice)"
 msgstr "khufiya kamra (waqt ke sath mashq)"
 
+msgid "secret room storehouse: {items}"
+msgstr "secret room ka storehouse: {items}"
+
 msgid "secret room: nobody to share arnebia with yet"
 msgstr "secret room: abhi arnebia share karne ke liye koi nahi"
 
 msgid "secret room: shared arnebia with {name}"
 msgstr "secret room: {name} ke saath arnebia share kiya"
+
+msgid "secret room: the Manager didn't answer ({why}) - asked again later"
+msgstr ""
+"secret room: Manager ne jawab nahi diya ({why}) - baad mein dobara poochein ge"
+
+msgid "secret room: the assistant killed {n} monsters"
+msgstr "secret room: madadgar ne {n} monsters maare"
+
+msgid "secret room: today's practice time is used up"
+msgstr "secret room: aaj ka mashq ka waqt khatam ho gaya"
 
 msgid "secret room: {who}"
 msgstr "secret room: {who}"
@@ -11570,6 +11612,11 @@ msgstr "basta khaali hai - phenkne ko kuch nahi"
 msgid "the bag is full"
 msgstr "basta bhara hua hai"
 
+msgid ""
+"the bag is full - going to sell and store by the bag manager's rules, then back to the secret room"
+msgstr ""
+"bag bhar gaya - bag manager ke rules ke mutabiq bechne aur store karne ja rahe hain, phir secret room wapas"
+
 msgid "the bag is full - leaving the gang's area"
 msgstr "basta bhara hua hai - gang ke ilaqe se nikal rahe hain"
 
@@ -11586,6 +11633,11 @@ msgid ""
 "the bag is heavy, but no rule says to store, sell or throw anything in it - open the bag manager to choose"
 msgstr ""
 "basta bhaari hai, lekin koi rule nahi kehta ke is mein se kuch store karein, bechein ya phenkein - chunne ke liye basta manager kholein"
+
+msgid ""
+"the bag is still full after the town trip - no more practice in the secret room"
+msgstr ""
+"shehar ke chakkar ke baad bhi bag bhara hai - secret room mein mashq khatam"
 
 msgid "the bag is still full and nothing could be sold or stored - stopping"
 msgstr ""
@@ -11621,10 +11673,18 @@ msgid ""
 msgstr ""
 "basta {pct}% bhara hai - bag manager ke qawaid ke mutabiq bechne aur store karne ja rahe hain"
 
+msgid "the bag is {pct}% full - practising on in the secret room"
+msgstr "bag {pct}% bhara hai - secret room mein mashq jaari"
+
 msgid ""
 "the bag is {pct}% full with things you keep - going somewhere safe and stopping"
 msgstr ""
 "basta {pct}% bhara hai un cheezon se jo aap rakhte hain - kisi mehfooz jagah ja kar ruk rahe hain"
+
+msgid ""
+"the bag is {pct}% full with things you keep - no more practice in the secret room"
+msgstr ""
+"bag un cheezon se {pct}% bhara hai jo aap rakhte hain - secret room mein mashq khatam"
 
 msgid "the bag showed no change after breaking {item}"
 msgstr "{item} torne ke baad basta nahi badla"
@@ -11732,6 +11792,19 @@ msgstr "deposit ki aamdani li ja sakti hai"
 
 msgid "the donation didn't go through: {why}"
 msgstr "donation nahi hui: {why}"
+
+msgid "the drop time is down to what you keep - leaving the secret room"
+msgstr ""
+"drop time utna reh gaya jitna aap bachate hain - secret room se bahar ja rahe hain"
+
+msgid ""
+"the drop time is down to what you keep - no more practice in the secret room"
+msgstr ""
+"drop time utna reh gaya jitna aap bachate hain - secret room mein mashq khatam"
+
+msgid "the drop time is down to what you keep - no practice in the secret room"
+msgstr ""
+"drop time utna reh gaya jitna aap bachate hain - secret room mein mashq nahi"
 
 msgid "the drop time is nearly used up ({m} min left) - not starting to farm"
 msgstr ""
@@ -12412,6 +12485,9 @@ msgstr ""
 
 msgid "the server restarts at {time}: {job} waits until it is back"
 msgstr "server {time} par restart hoga: {job} uske wapas aane tak ruka hai"
+
+msgid "the server restarts within minutes"
+msgstr "server chand minute mein restart hoga"
 
 msgid "the server sent nothing"
 msgstr "server ne kuch nahi bheja"
@@ -14006,6 +14082,9 @@ msgstr "ausatan {n} har hit"
 msgid "{n} arnebia"
 msgstr "{n} arnebia"
 
+msgid "{n} assistant kills"
+msgstr "madadgar ke {n} kills"
+
 msgid "{n} at level {lv}"
 msgstr "level {lv} par {n}"
 
@@ -14363,6 +14442,11 @@ msgid ""
 "{skill} on every fresh corpse in sight, ours first and up to {most} others after each kill, while Vitality lasts ({n} now)"
 msgstr ""
 "{skill} nazar mein har taaza laash par, pehle apne aur har kill ke baad {most} doosron tak, jab tak Vitality hai ({n} abhi)"
+
+msgid ""
+"{skill} on every fresh corpse in the secret room, while Vitality lasts ({n} now)"
+msgstr ""
+"{skill} secret room ki har taaza laash par, jab tak Vitality hai ({n} abhi)"
 
 msgid "{skill} on our kills while Vitality lasts ({n} now)"
 msgstr "{skill} hamare shikar par, jab tak Vitality hai (abhi {n})"

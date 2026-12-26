@@ -1515,6 +1515,11 @@ msgid ""
 msgstr ""
 "Yo&la çıkmadan önce, kalan yük bundan azsa çanta dolu sayılır (900 ile 1000 arası güvenli):"
 
+msgid ""
+"Before stopping, practise in the secret &room (no potions needed there; room and assistant: Tools, Daily chores, Secret room)"
+msgstr ""
+"Durmadan önce &gizli odada alıştırma yap (orada iksir gerekmez; oda ve asistan: Araçlar, Günlük işler, Gizli oda)"
+
 msgid "Best hit: {hit}"
 msgstr "En iyi vuruş: {hit}"
 
@@ -3868,6 +3873,9 @@ msgstr "Canavar seviyeleri: {lv}"
 msgid "Monsters"
 msgstr "Canavarlar"
 
+msgid "Monsters killed by the secret room assistant: {n}"
+msgstr "Gizli oda asistanının öldürdüğü canavarlar: {n}"
+
 msgid "Monsters near you"
 msgstr "Yakınındaki canavarlar"
 
@@ -5196,6 +5204,9 @@ msgstr ""
 
 msgid "Secret room"
 msgstr "Gizli oda"
+
+msgid "Secret room practice"
+msgstr "Gizli odada alıştırma"
 
 msgid "Select a game first."
 msgstr "Önce bir oyun seçin."
@@ -8313,6 +8324,9 @@ msgstr "{npc} yanına ulaşılamadı"
 msgid "couldn't get to {place}: {why}"
 msgstr "{place} yerine ulaşılamadı: {why}"
 
+msgid "couldn't go back to the secret room: {why}"
+msgstr "gizli odaya geri dönülemedi: {why}"
+
 msgid "couldn't leave the gang's area - waiting for its half hour to end"
 msgstr "çetenin alanından çıkılamadı - yarım saatinin bitmesi bekleniyor"
 
@@ -8330,6 +8344,9 @@ msgstr "Mücevher Ustasının parça sentezi açılamadı"
 
 msgid "couldn't open the collection buyer's list"
 msgstr ""
+
+msgid "couldn't practise in the secret room: {why}"
+msgstr "gizli odada alıştırma yapılamadı: {why}"
 
 msgid "couldn't put the PK mode back ({why})"
 msgstr "PK modu eski haline getirilemedi ({why})"
@@ -8413,6 +8430,9 @@ msgstr "parça fiyatları kaydedilemedi: {err}"
 
 msgid "couldn't scan {name}: {err}"
 msgstr "{name} taranamadı: {err}"
+
+msgid "couldn't sell and store: {why} - no more practice in the secret room"
+msgstr "satılıp depolanamadı: {why} - gizli odada alıştırma bitti"
 
 msgid "couldn't sell the collection: {why}"
 msgstr "koleksiyon satılamadı: {why}"
@@ -8537,6 +8557,12 @@ msgstr ""
 
 msgid "died in {zone}: not coming back on the spot"
 msgstr ""
+
+msgid "died on the secret room visit"
+msgstr "gizli oda ziyaretinde ölüm"
+
+msgid "died on the way to the secret room or in it"
+msgstr "gizli odaya giderken ya da içinde ölüm"
 
 msgid ""
 "died on the way to the talent master - farming with the talents as they are"
@@ -10209,6 +10235,9 @@ msgstr "evcil hayvanımız"
 msgid "out of Level {lv} {kind} Enhance Crystals - stopping"
 msgstr "Seviye {lv} {kind} Geliştirme Kristali bitti - duruluyor"
 
+msgid "out of potions - practising in the secret room instead"
+msgstr "iksir bitti - bunun yerine gizli odada alıştırma yapılıyor"
+
 msgid "out of {cave}"
 msgstr "{cave} dışında"
 
@@ -10499,11 +10528,24 @@ msgstr "gizli oda"
 msgid "secret room (timed practice)"
 msgstr "gizli oda (süreli alıştırma)"
 
+msgid "secret room storehouse: {items}"
+msgstr "gizli oda deposu: {items}"
+
 msgid "secret room: nobody to share arnebia with yet"
 msgstr "gizli oda: henüz arnebia paylaşılacak kimse yok"
 
 msgid "secret room: shared arnebia with {name}"
 msgstr "gizli oda: {name} ile arnebia paylaşıldı"
+
+msgid "secret room: the Manager didn't answer ({why}) - asked again later"
+msgstr ""
+"gizli oda: yönetici cevap vermedi ({why}) - daha sonra yeniden sorulacak"
+
+msgid "secret room: the assistant killed {n} monsters"
+msgstr "gizli oda: asistan {n} canavar öldürdü"
+
+msgid "secret room: today's practice time is used up"
+msgstr "gizli oda: bugünkü alıştırma süresi bitti"
 
 msgid "secret room: {who}"
 msgstr "gizli oda: {who}"
@@ -11265,6 +11307,11 @@ msgstr "çanta boş - atılacak bir şey yok"
 msgid "the bag is full"
 msgstr "çanta dolu"
 
+msgid ""
+"the bag is full - going to sell and store by the bag manager's rules, then back to the secret room"
+msgstr ""
+"çanta dolu - çanta yöneticisinin kurallarına göre satıp depolamaya gidiliyor, sonra gizli odaya dönülecek"
+
 msgid "the bag is full - leaving the gang's area"
 msgstr "çanta dolu - çetenin alanından çıkılıyor"
 
@@ -11281,6 +11328,10 @@ msgid ""
 "the bag is heavy, but no rule says to store, sell or throw anything in it - open the bag manager to choose"
 msgstr ""
 "çanta ağır ama hiçbir kural içindekilerin depolanmasını, satılmasını ya da atılmasını söylemiyor - seçmek için çanta yöneticisini aç"
+
+msgid ""
+"the bag is still full after the town trip - no more practice in the secret room"
+msgstr "kasabaya gidişten sonra çanta hâlâ dolu - gizli odada alıştırma bitti"
 
 msgid "the bag is still full and nothing could be sold or stored - stopping"
 msgstr "çanta hâlâ dolu ve hiçbir şey satılamadı ya da depolanamadı - duruluyor"
@@ -11314,10 +11365,17 @@ msgid ""
 msgstr ""
 "çanta %{pct} dolu - çanta yöneticisinin kurallarına göre satıp depolamaya gidiliyor"
 
+msgid "the bag is {pct}% full - practising on in the secret room"
+msgstr "çanta %{pct} dolu - gizli odada alıştırmaya devam ediliyor"
+
 msgid ""
 "the bag is {pct}% full with things you keep - going somewhere safe and stopping"
 msgstr ""
 "çanta sakladığın şeylerle %{pct} dolu - güvenli bir yere gidip duruluyor"
+
+msgid ""
+"the bag is {pct}% full with things you keep - no more practice in the secret room"
+msgstr "çanta sakladığın şeylerle %{pct} dolu - gizli odada alıştırma bitti"
 
 msgid "the bag showed no change after breaking {item}"
 msgstr ""
@@ -11423,6 +11481,17 @@ msgstr "mevduat geliri toplanabilir"
 
 msgid "the donation didn't go through: {why}"
 msgstr "bağış gerçekleşmedi: {why}"
+
+msgid "the drop time is down to what you keep - leaving the secret room"
+msgstr "ganimet süresi ayırdığın miktara indi - gizli odadan çıkılıyor"
+
+msgid ""
+"the drop time is down to what you keep - no more practice in the secret room"
+msgstr "ganimet süresi ayırdığın miktara indi - gizli odada alıştırma bitti"
+
+msgid "the drop time is down to what you keep - no practice in the secret room"
+msgstr ""
+"ganimet süresi ayırdığın miktara indi - gizli odada alıştırma yapılmayacak"
 
 msgid "the drop time is nearly used up ({m} min left) - not starting to farm"
 msgstr "ganimet süresi neredeyse bitti ({m} dk kaldı) - farma başlanmıyor"
@@ -12079,6 +12148,9 @@ msgstr ""
 
 msgid "the server restarts at {time}: {job} waits until it is back"
 msgstr ""
+
+msgid "the server restarts within minutes"
+msgstr "sunucu birkaç dakika içinde yeniden başlıyor"
 
 msgid "the server sent nothing"
 msgstr "sunucu hiçbir şey göndermedi"
@@ -13628,6 +13700,9 @@ msgstr "vuruş başına ortalama {n}"
 msgid "{n} arnebia"
 msgstr "{n} arnebia"
 
+msgid "{n} assistant kills"
+msgstr "{n} asistan öldürmesi"
+
 msgid "{n} at level {lv}"
 msgstr "{lv}. seviyede {n}"
 
@@ -13975,6 +14050,11 @@ msgid ""
 "{skill} on every fresh corpse in sight, ours first and up to {most} others after each kill, while Vitality lasts ({n} now)"
 msgstr ""
 "{skill} görüşteki tüm taze cesetlerde, önce bizimkiler ve her öldürmeden sonra en fazla {most} başkası, Vitality bitene dek ({n} şimdi)"
+
+msgid ""
+"{skill} on every fresh corpse in the secret room, while Vitality lasts ({n} now)"
+msgstr ""
+"{skill} gizli odadaki tüm taze cesetlerde, Vitality bitene dek ({n} şimdi)"
 
 msgid "{skill} on our kills while Vitality lasts ({n} now)"
 msgstr "Canlılık yettikçe öldürdüklerimize {skill} (şu an {n})"

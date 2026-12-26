@@ -1483,6 +1483,10 @@ msgid ""
 "Before setting out, the bag is full with less than this much load &left (900 to 1000 is safe):"
 msgstr ""
 
+msgid ""
+"Before stopping, practise in the secret &room (no potions needed there; room and assistant: Tools, Daily chores, Secret room)"
+msgstr ""
+
 msgid "Best hit: {hit}"
 msgstr ""
 
@@ -3779,6 +3783,9 @@ msgstr ""
 msgid "Monsters"
 msgstr ""
 
+msgid "Monsters killed by the secret room assistant: {n}"
+msgstr ""
+
 msgid "Monsters near you"
 msgstr ""
 
@@ -5068,6 +5075,9 @@ msgid "Search my &whole list"
 msgstr ""
 
 msgid "Secret room"
+msgstr ""
+
+msgid "Secret room practice"
 msgstr ""
 
 msgid "Select a game first."
@@ -8040,6 +8050,9 @@ msgstr ""
 msgid "couldn't get to {place}: {why}"
 msgstr ""
 
+msgid "couldn't go back to the secret room: {why}"
+msgstr ""
+
 msgid "couldn't leave the gang's area - waiting for its half hour to end"
 msgstr ""
 
@@ -8056,6 +8069,9 @@ msgid "couldn't open the Gem Craftsman's shard synthesis"
 msgstr ""
 
 msgid "couldn't open the collection buyer's list"
+msgstr ""
+
+msgid "couldn't practise in the secret room: {why}"
 msgstr ""
 
 msgid "couldn't put the PK mode back ({why})"
@@ -8135,6 +8151,9 @@ msgid "couldn't save the shard prices: {err}"
 msgstr ""
 
 msgid "couldn't scan {name}: {err}"
+msgstr ""
+
+msgid "couldn't sell and store: {why} - no more practice in the secret room"
 msgstr ""
 
 msgid "couldn't sell the collection: {why}"
@@ -8257,6 +8276,12 @@ msgid "died in {map}: coming back in the city, the whole map is poisoned"
 msgstr ""
 
 msgid "died in {zone}: not coming back on the spot"
+msgstr ""
+
+msgid "died on the secret room visit"
+msgstr ""
+
+msgid "died on the way to the secret room or in it"
 msgstr ""
 
 msgid ""
@@ -9885,6 +9910,9 @@ msgstr ""
 msgid "out of Level {lv} {kind} Enhance Crystals - stopping"
 msgstr ""
 
+msgid "out of potions - practising in the secret room instead"
+msgstr ""
+
 msgid "out of {cave}"
 msgstr ""
 
@@ -10168,10 +10196,22 @@ msgstr ""
 msgid "secret room (timed practice)"
 msgstr ""
 
+msgid "secret room storehouse: {items}"
+msgstr ""
+
 msgid "secret room: nobody to share arnebia with yet"
 msgstr ""
 
 msgid "secret room: shared arnebia with {name}"
+msgstr ""
+
+msgid "secret room: the Manager didn't answer ({why}) - asked again later"
+msgstr ""
+
+msgid "secret room: the assistant killed {n} monsters"
+msgstr ""
+
+msgid "secret room: today's practice time is used up"
 msgstr ""
 
 msgid "secret room: {who}"
@@ -10913,6 +10953,10 @@ msgstr ""
 msgid "the bag is full"
 msgstr ""
 
+msgid ""
+"the bag is full - going to sell and store by the bag manager's rules, then back to the secret room"
+msgstr ""
+
 msgid "the bag is full - leaving the gang's area"
 msgstr ""
 
@@ -10927,6 +10971,10 @@ msgstr ""
 
 msgid ""
 "the bag is heavy, but no rule says to store, sell or throw anything in it - open the bag manager to choose"
+msgstr ""
+
+msgid ""
+"the bag is still full after the town trip - no more practice in the secret room"
 msgstr ""
 
 msgid "the bag is still full and nothing could be sold or stored - stopping"
@@ -10960,8 +11008,15 @@ msgid ""
 "the bag is {pct}% full - going to sell and store by the bag manager's rules"
 msgstr ""
 
+msgid "the bag is {pct}% full - practising on in the secret room"
+msgstr ""
+
 msgid ""
 "the bag is {pct}% full with things you keep - going somewhere safe and stopping"
+msgstr ""
+
+msgid ""
+"the bag is {pct}% full with things you keep - no more practice in the secret room"
 msgstr ""
 
 msgid "the bag showed no change after breaking {item}"
@@ -11062,6 +11117,16 @@ msgid "the deposit income can be collected"
 msgstr ""
 
 msgid "the donation didn't go through: {why}"
+msgstr ""
+
+msgid "the drop time is down to what you keep - leaving the secret room"
+msgstr ""
+
+msgid ""
+"the drop time is down to what you keep - no more practice in the secret room"
+msgstr ""
+
+msgid "the drop time is down to what you keep - no practice in the secret room"
 msgstr ""
 
 msgid "the drop time is nearly used up ({m} min left) - not starting to farm"
@@ -11693,6 +11758,9 @@ msgid "the server restarts at {time}: no trip to town until it is back"
 msgstr ""
 
 msgid "the server restarts at {time}: {job} waits until it is back"
+msgstr ""
+
+msgid "the server restarts within minutes"
 msgstr ""
 
 msgid "the server sent nothing"
@@ -13194,6 +13262,9 @@ msgstr ""
 msgid "{n} arnebia"
 msgstr ""
 
+msgid "{n} assistant kills"
+msgstr ""
+
 msgid "{n} at level {lv}"
 msgstr ""
 
@@ -13530,6 +13601,10 @@ msgstr ""
 
 msgid ""
 "{skill} on every fresh corpse in sight, ours first and up to {most} others after each kill, while Vitality lasts ({n} now)"
+msgstr ""
+
+msgid ""
+"{skill} on every fresh corpse in the secret room, while Vitality lasts ({n} now)"
 msgstr ""
 
 msgid "{skill} on our kills while Vitality lasts ({n} now)"

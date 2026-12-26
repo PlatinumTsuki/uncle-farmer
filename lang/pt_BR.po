@@ -1537,6 +1537,11 @@ msgid ""
 msgstr ""
 "Antes de partir, considerar a mochila cheia se restar menos desta capacidade &livre (900 a 1000 é seguro):"
 
+msgid ""
+"Before stopping, practise in the secret &room (no potions needed there; room and assistant: Tools, Daily chores, Secret room)"
+msgstr ""
+"Antes de parar, treinar na &sala secreta (lá não são necessárias poções; sala e assistente: Ferramentas, Tarefas diárias, Sala secreta)"
+
 msgid "Best hit: {hit}"
 msgstr "Maior dano: {hit}"
 
@@ -3911,6 +3916,9 @@ msgstr "Níveis dos monstros: {lv}"
 msgid "Monsters"
 msgstr "Monstros"
 
+msgid "Monsters killed by the secret room assistant: {n}"
+msgstr "Monstros derrotados pelo assistente da sala secreta: {n}"
+
 msgid "Monsters near you"
 msgstr "Monstros próximos"
 
@@ -5256,6 +5264,9 @@ msgstr ""
 
 msgid "Secret room"
 msgstr "Sala secreta"
+
+msgid "Secret room practice"
+msgstr "Treino na sala secreta"
 
 msgid "Select a game first."
 msgstr "Selecione um jogo primeiro."
@@ -8445,6 +8456,9 @@ msgstr "não foi possível chegar até {npc}"
 msgid "couldn't get to {place}: {why}"
 msgstr "não foi possível chegar a {place}: {why}"
 
+msgid "couldn't go back to the secret room: {why}"
+msgstr "não foi possível voltar à sala secreta: {why}"
+
 msgid "couldn't leave the gang's area - waiting for its half hour to end"
 msgstr "não foi possível sair da área da guilda — aguardando o fim da meia hora"
 
@@ -8462,6 +8476,9 @@ msgstr "não foi possível abrir a síntese de fragmentos do Artesão de Gemas"
 
 msgid "couldn't open the collection buyer's list"
 msgstr ""
+
+msgid "couldn't practise in the secret room: {why}"
+msgstr "não foi possível treinar na sala secreta: {why}"
 
 msgid "couldn't put the PK mode back ({why})"
 msgstr "não foi possível restaurar o modo PK ({why})"
@@ -8548,6 +8565,10 @@ msgstr "não foi possível salvar os preços dos fragmentos: {err}"
 
 msgid "couldn't scan {name}: {err}"
 msgstr "não foi possível verificar {name}: {err}"
+
+msgid "couldn't sell and store: {why} - no more practice in the secret room"
+msgstr ""
+"não foi possível vender e guardar: {why} - fim do treino na sala secreta"
 
 msgid "couldn't sell the collection: {why}"
 msgstr "não foi possível vender os itens coletados: {why}"
@@ -8676,6 +8697,12 @@ msgstr ""
 
 msgid "died in {zone}: not coming back on the spot"
 msgstr ""
+
+msgid "died on the secret room visit"
+msgstr "morte durante a visita à sala secreta"
+
+msgid "died on the way to the secret room or in it"
+msgstr "morte a caminho da sala secreta ou dentro dela"
 
 msgid ""
 "died on the way to the talent master - farming with the talents as they are"
@@ -10385,6 +10412,9 @@ msgstr "nosso mascote"
 msgid "out of Level {lv} {kind} Enhance Crystals - stopping"
 msgstr "acabaram os cristais de aprimoramento de {kind} nível {lv} — parando"
 
+msgid "out of potions - practising in the secret room instead"
+msgstr "acabaram as poções - em vez disso, treinando na sala secreta"
+
 msgid "out of {cave}"
 msgstr "saída de {cave}"
 
@@ -10676,11 +10706,24 @@ msgstr "sala secreta"
 msgid "secret room (timed practice)"
 msgstr "sala secreta (treino cronometrado)"
 
+msgid "secret room storehouse: {items}"
+msgstr "armazém da sala secreta: {items}"
+
 msgid "secret room: nobody to share arnebia with yet"
 msgstr "sala secreta: ainda não há ninguém com quem compartilhar Arnebia"
 
 msgid "secret room: shared arnebia with {name}"
 msgstr "sala secreta: Arnebia compartilhada com {name}"
+
+msgid "secret room: the Manager didn't answer ({why}) - asked again later"
+msgstr ""
+"sala secreta: o Gerente não respondeu ({why}) - será perguntado de novo mais tarde"
+
+msgid "secret room: the assistant killed {n} monsters"
+msgstr "sala secreta: o assistente derrotou {n} monstros"
+
+msgid "secret room: today's practice time is used up"
+msgstr "sala secreta: o tempo de treino de hoje acabou"
 
 msgid "secret room: {who}"
 msgstr "sala secreta: {who}"
@@ -11453,6 +11496,11 @@ msgstr "a bolsa está vazia — nada para descartar"
 msgid "the bag is full"
 msgstr "a bolsa está cheia"
 
+msgid ""
+"the bag is full - going to sell and store by the bag manager's rules, then back to the secret room"
+msgstr ""
+"a bolsa está cheia - indo vender e guardar conforme as regras do gerenciador da bolsa e depois voltando à sala secreta"
+
 msgid "the bag is full - leaving the gang's area"
 msgstr "a bolsa está cheia — saindo da área da guilda"
 
@@ -11469,6 +11517,11 @@ msgid ""
 "the bag is heavy, but no rule says to store, sell or throw anything in it - open the bag manager to choose"
 msgstr ""
 "a bolsa está pesada, mas nenhuma regra define o que guardar, vender ou descartar — abra o gerenciador da bolsa para escolher"
+
+msgid ""
+"the bag is still full after the town trip - no more practice in the secret room"
+msgstr ""
+"a bolsa continua cheia depois da ida à cidade - fim do treino na sala secreta"
 
 msgid "the bag is still full and nothing could be sold or stored - stopping"
 msgstr ""
@@ -11504,10 +11557,18 @@ msgid ""
 msgstr ""
 "a bolsa está {pct}% cheia — indo vender e guardar conforme as regras do gerenciador"
 
+msgid "the bag is {pct}% full - practising on in the secret room"
+msgstr "a bolsa está {pct}% cheia - o treino continua na sala secreta"
+
 msgid ""
 "the bag is {pct}% full with things you keep - going somewhere safe and stopping"
 msgstr ""
 "a bolsa está {pct}% cheia de itens que você mantém — indo para um local seguro e parando"
+
+msgid ""
+"the bag is {pct}% full with things you keep - no more practice in the secret room"
+msgstr ""
+"a bolsa está {pct}% cheia de coisas que você guarda - fim do treino na sala secreta"
 
 msgid "the bag showed no change after breaking {item}"
 msgstr "a mochila não mudou depois de quebrar {item}"
@@ -11613,6 +11674,18 @@ msgstr "os rendimentos do depósito podem ser coletados"
 
 msgid "the donation didn't go through: {why}"
 msgstr "a doação não foi concluída: {why}"
+
+msgid "the drop time is down to what you keep - leaving the secret room"
+msgstr "o tempo de coleta chegou ao que você reserva - saindo da sala secreta"
+
+msgid ""
+"the drop time is down to what you keep - no more practice in the secret room"
+msgstr ""
+"o tempo de coleta chegou ao que você reserva - fim do treino na sala secreta"
+
+msgid "the drop time is down to what you keep - no practice in the secret room"
+msgstr ""
+"o tempo de coleta chegou ao que você reserva - sem treino na sala secreta"
 
 msgid "the drop time is nearly used up ({m} min left) - not starting to farm"
 msgstr ""
@@ -12281,6 +12354,9 @@ msgstr ""
 
 msgid "the server restarts at {time}: {job} waits until it is back"
 msgstr ""
+
+msgid "the server restarts within minutes"
+msgstr "o servidor reinicia em poucos minutos"
 
 msgid "the server sent nothing"
 msgstr "o servidor não enviou nada"
@@ -13852,6 +13928,9 @@ msgstr "média de {n} por acerto"
 msgid "{n} arnebia"
 msgstr "{n} Arnebia"
 
+msgid "{n} assistant kills"
+msgstr "{n} eliminações do assistente"
+
 msgid "{n} at level {lv}"
 msgstr "{n} no nível {lv}"
 
@@ -14203,6 +14282,11 @@ msgid ""
 "{skill} on every fresh corpse in sight, ours first and up to {most} others after each kill, while Vitality lasts ({n} now)"
 msgstr ""
 "{skill} em todos os cadáveres frescos à vista, os nossos primeiro e até {most} de outros após cada morte, enquanto durar a Vitality ({n} agora)"
+
+msgid ""
+"{skill} on every fresh corpse in the secret room, while Vitality lasts ({n} now)"
+msgstr ""
+"{skill} em todos os cadáveres frescos da sala secreta, enquanto durar a Vitality ({n} agora)"
 
 msgid "{skill} on our kills while Vitality lasts ({n} now)"
 msgstr "{skill} nas nossas eliminações enquanto houver vitalidade ({n} agora)"
