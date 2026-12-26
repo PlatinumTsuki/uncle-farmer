@@ -1,0 +1,359 @@
+"""Repairing at a city blacksmith when no toolbox can (profile repair_with "toolbox_smith").
+
+The blacksmith's menu is [1] Repair equipment, [2] Craft Equipment, [3] Breakdown. The repair list shows
+every worn piece with the command [1, uid] (the uids of `mem equipment`), 1000 Arnebia a piece; picking
+one asks "Are you sure you want to repair this equipment?" (Confirm [-1], cancel [-2]) and the list comes
+back without it; with nothing left the game says "No repairable equipment". Only the warned and broken
+pieces are repaired, found by uid, never by name. The question is read before it is confirmed: [-1]
+confirms any question, and nothing is ever paid in diamonds.
+
+repair.py decides that the blacksmith is needed (ask, look). The trip (trip) is made only at the safe
+moments: between fights on the farm, on a trip's way, between two gathering spots and before a dungeon's
+door - never from a place that can't be left and come back to. A broken piece the blacksmith can't mend
+either ends the run, as one without a toolbox did (stop_when_gear_broken).
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
+
+from .. import atlas, knowledge, travel
+from ..clock import clock_for
+from ..i18n import _
+from . import hazards, restarts
+
+if TYPE_CHECKING:
+    from .bot import Bot
+
+FEE = 1000                  # Arnebia a piece
+ASKS = 3                    # a menu that doesn't come is asked for this many times
+RETRY = 600.0               # a trip that failed for a passing reason is made again after this
+MISSES = 3                  # ... this many times in a run, then the piece is given up
+WAIT = 3.0
+ASK = re.compile(r"repair this equipment", re.I)
+DIAMOND = re.compile(r"diamond", re.I)
+
+Piece = tuple[int, str, str]                       # (uid, name, "low" or "broken")
+
+
+class _Miss(Exception):
+    """This trip failed for a reason that may pass: a menu that didn't come, not enough Arnebia."""
+
+
+def usable(bot: Bot) -> bool:
+    """Can this kind of run go to a blacksmith, sooner or later? Not one with the player at the keyboard
+    (the walking assistant, a keyboard tool), one that changes nothing (Check only), one that follows a
+    player (it may not find them again) or one dying on purpose."""
+    return bot.p.get("repair_with") == "toolbox_smith" and not any(
+        getattr(bot, what, None) for what in
+        ("player_here", "keyboard_tool", "check_only", "following", "dying_on_purpose"))
+
+
+def game_leads_out(mid: int) -> bool:
+    """A place the game takes us out of by itself (a dungeon, a wedding hall, a secret room, a gang's
+    area): the trip waits until we are out."""
+    from . import dungeonhold
+    return (dungeonhold.kept(mid) is not None or atlas.kind(mid) == "secret_room"
+            or int(mid) in travel.GANG_AREAS)
+
+
+def closed(mid: int) -> bool:
+    """A map no trip to a blacksmith starts from: it couldn't be come back to."""
+    from . import crafting
+    return game_leads_out(mid) or travel.is_instance(mid) or crafting.gang_map(mid)
+
+
+def pending(bot: Bot) -> list[Piece]:
+    """The worn pieces that need the blacksmith, the broken ones first: warned or broken, and not
+    already given up in that state."""
+    from .repair import equipment
+    g = bot.gear
+    out: list[Piece] = []
+    for r in equipment(bot):
+        uid = r.get("uid")
+        if uid is None:
+            continue
+        if (r.get("equipped") or 0) < 0:
+            state = "broken"
+        elif uid in g.warned:
+            state = "low"
+        else:
+            continue
+        if g.smith_given_up.get(uid) not in (state, "broken"):
+            out.append((uid, r.get("name") or "?", state))
+    return sorted(out, key=lambda piece: piece[2] != "broken")
+
+
+def _given_up_broken(bot: Bot) -> bool:
+    """Is a piece broken that the blacksmith has already failed to mend?"""
+    from .repair import equipment
+    return any((r.get("equipped") or 0) < 0 and bot.gear.smith_given_up.get(r.get("uid", -1)) == "broken"
+               for r in equipment(bot))
+
+
+def _toolbox_count(bot: Bot) -> int:
+    from .repair import toolboxes
+    return sum(n for _name, _key, n in toolboxes(bot))
+
+
+def ask(bot: Bot) -> bool:
+    """No toolbox can mend the gear: ask for the blacksmith. True when the stop must not come now - the
+    blacksmith will be tried, or the run is at its end already (the next one mends it)."""
+    if not usable(bot):
+        return False
+    if getattr(bot, "finishing", False):
+        return True
+    here = bot.map_id()
+    if closed(here) and not game_leads_out(here):
+        return False             # nothing would take us out of here: as without a blacksmith
+    if _given_up_broken(bot) or not pending(bot):
+        return False
+    g = bot.gear
+    if not g.smith_wanted:
+        g.smith_had = _toolbox_count(bot)
+    g.smith_wanted = True
+    if not g.said_smith:
+        g.said_smith = True
+        bot.log(_("no toolbox can repair the gear - to the blacksmith as soon as we can"), speak=True)
+    return True
+
+
+def look(bot: Bot) -> bool:
+    """Before a toolbox is looked for. A piece that broke since the last look is seen to at once, not
+    after the wait of an earlier failure. A piece that warns again after a toolbox too low for the
+    character's level mended it goes to the blacksmith: True then, and no other toolbox is spent."""
+    if bot.p.get("repair_with") != "toolbox_smith":
+        return False
+    from .repair import covers, equipment, level, limit_of, toolboxes
+    g = bot.gear
+    broke = {r.get("uid", -1) for r in equipment(bot) if (r.get("equipped") or 0) < 0}
+    if broke - g.broken_seen:
+        g.failed_at = g.smith_failed_at = 0.0
+    g.broken_seen = broke
+    if not g.weak_mended.intersection(uid for uid, _name, _state in pending(bot)):
+        return False
+    if any(covers(limit_of(name), level(bot)) for name, _key, _n in toolboxes(bot)):
+        return False             # a toolbox that does cover the level has turned up
+    return ask(bot)
+
+
+def mended(bot: Bot, weak: set[int] | None = None) -> None:
+    """A toolbox (or a hand) mended the gear: nothing is wanted of the blacksmith. weak: the pieces
+    warned, when the toolbox's level limit was under the character's level."""
+    g = bot.gear
+    g.smith_wanted = g.smith_stuck = False
+    g.smith_given_up.clear()
+    g.weak_mended = set(weak or ())
+
+
+def paid(bot: Bot) -> int:
+    """The Arnebia paid to blacksmiths in this run, for a tool that counts its money around a trip."""
+    return int(getattr(getattr(bot, "gear", None), "paid", 0))
+
+
+def now(bot: Bot) -> bool:
+    """Is this the moment for the trip?"""
+    g = getattr(bot, "gear", None)
+    if g is None or not getattr(g, "smith_wanted", False) or not usable(bot):
+        return False
+    if any(getattr(bot, what, False) for what in
+           ("finishing", "repairing", "held", "in_fight", "walk_only", "coming")) or g.pending is not None:
+        return False
+    if g.smith_failed_at and clock_for(bot).time() - g.smith_failed_at < RETRY:
+        return False
+    return not (hazards.leaving(bot) or restarts.put_off(bot) or closed(bot.map_id()))
+
+
+def _money(bot: Bot) -> int | None:
+    from . import transfer
+    try:
+        return transfer.arnebia(bot)
+    except Exception:            # a bag not read yet: the blacksmith says what he says
+        return None
+
+
+def trip(bot: Bot) -> bool:
+    """Go to the nearest city blacksmith and repair the warned and broken pieces, when this is the moment.
+    True when the character went: the caller goes back to what it was doing."""
+    if not now(bot):
+        return False
+    g = bot.gear
+    pieces = pending(bot)
+    if not pieces:
+        g.smith_wanted = False
+        return False
+    if _toolbox_count(bot) > g.smith_had:
+        g.smith_wanted, g.failed_at = False, 0.0          # one came meanwhile: the next look uses it
+        return False
+    from .botparts.base import GameLost, Stopped, WrongCharacter
+    from .repair import stop_if_stuck
+    went = False
+    bot.repairing = True                                  # no toolbox, no second trip on the way
+    try:
+        money = _money(bot)
+        if money is not None and money < FEE:
+            _failed(bot, pieces, _("not enough arnebia"), for_good=False)
+        else:
+            bot.log(_("repairing at the blacksmith: {items}", items=", ".join(n for _u, n, _s in pieces)))
+            went = True
+            try:
+                with bot.timed("town"):
+                    _visit(bot)
+            except _Miss as e:
+                _failed(bot, pending(bot), str(e), for_good=False)
+            except Stopped as e:
+                if (bot.stop_event.is_set() or e.final or isinstance(e, (GameLost, WrongCharacter))
+                        or any(getattr(e, what, False) for what in ("asked", "stay", "gear_broken"))):
+                    raise
+                _failed(bot, pending(bot), str(e), for_good=False)
+            bot.close_dialogs()
+            bot.set_modes()
+    finally:
+        bot.repairing = False
+    stop_if_stuck(bot)
+    return went
+
+
+def _failed(bot: Bot, pieces: list[Piece], why: str, for_good: bool) -> None:
+    """The blacksmith didn't mend these. for_good: he can't; else it is tried again later. A broken
+    one leaves the stop due (stop_when_gear_broken)."""
+    if not pieces:
+        return
+    g = bot.gear
+    bot.log(_("the blacksmith couldn't repair {items}: {why}", items=", ".join(n for _u, n, _s in pieces),
+              why=why), speak=True)
+    if not for_good:
+        g.smith_failed_at = clock_for(bot).time()
+        g.smith_misses += 1
+        for_good = g.smith_misses >= MISSES
+    if for_good:
+        g.smith_given_up.update({uid: state for uid, _name, state in pieces})
+    if any(state == "broken" for _u, _n, state in pieces) and bot.p.get("stop_when_gear_broken", True):
+        g.stuck = g.smith_stuck = True
+    if not pending(bot):
+        g.smith_wanted = False
+
+
+def _visit(bot: Bot) -> None:
+    """To the blacksmith, and repair what needs it there."""
+    from .. import stats
+    from . import crafting, town
+    from .repair import read_wear
+    city = [n for n in knowledge.service_npcs("blacksmith") if not crafting.gang_map(n[0])]
+    npc = town.visit(bot, "blacksmith", candidates=city or None, back_to=(bot.map_id(), None))
+    g = bot.gear
+    read_wear(bot, g)                                     # a warning that came on the way is mended too
+    pieces = pending(bot)
+    done: list[Piece] = []
+    try:
+        for piece in pieces:
+            if _mend(bot, npc, piece):
+                done.append(piece)
+    finally:
+        if done:                                          # what was paid for stays repaired, whatever came after
+            for uid, _name, _state in done:
+                g.warned.pop(uid, None)
+                g.smith_given_up.pop(uid, None)
+                g.weak_mended.discard(uid)
+            g.repaired_at = clock_for(bot).time()
+            g.failed_at, g.tried = 0.0, None
+            g.paid += FEE * len(done)
+            bot.log(_("repaired at the blacksmith: {items} ({fee} arnebia)",
+                      items=", ".join(n for _u, n, _s in done), fee=FEE * len(done)))
+        stats.reading(bot)
+    if not pending(bot):
+        g.smith_wanted, g.smith_failed_at, g.smith_misses = False, 0.0, 0
+
+
+def _is_list(top: dict[str, Any]) -> bool:
+    from . import transfer
+    return transfer.has_cmd(top, lambda c: len(c) == 2 and c[0] == 1)
+
+
+def _choose(bot: Bot, top: dict[str, Any], want: Callable[[tuple[int, ...]], bool]) -> None:
+    from . import menus, transfer
+    cell = transfer.find_cmd(top, want)
+    if cell is None or not menus.choose_at(bot, top, cell[0], cell[1]):
+        raise _Miss(_("couldn't choose in the blacksmith's menu"))
+
+
+def _said_nothing_left(bot: Bot, since: int) -> bool:
+    from .chores import said_since
+    from .repair import NONE_TO_DO
+    return any(re.search(NONE_TO_DO, line, re.I) for line in said_since(bot, since))
+
+
+def _list(bot: Bot, npc: str) -> dict[str, Any] | None:
+    """The repair list, None when the game says there is nothing to repair."""
+    from . import transfer
+    from .chores import said_mark
+    for asked in range(ASKS):
+        if asked:
+            bot.close_dialogs()
+            bot.talk(npc)
+        top = transfer.wait_for(bot, lambda t: _is_list(t) or transfer.has_cmd(t, lambda c: c == (1,)), WAIT)
+        if top is None:
+            continue
+        if _is_list(top):
+            return top
+        since = said_mark(bot)
+        _choose(bot, top, lambda c: c == (1,))
+        listed = transfer.wait_for(bot, _is_list, WAIT, before=top)
+        if listed is not None:
+            return listed
+        if _said_nothing_left(bot, since):
+            return None
+    raise _Miss(_("the blacksmith's menu didn't open"))
+
+
+def _mend(bot: Bot, npc: str, piece: Piece) -> bool:
+    """One piece, by its uid. True when it is repaired."""
+    from . import transfer
+    from .chores import said_mark
+    uid, _name, state = piece
+    for _asked in range(ASKS):
+        top = _list(bot, npc)
+        if top is None or transfer.find_cmd(top, lambda c: c == (1, uid)) is None:
+            if state == "broken":
+                _failed(bot, [piece], _("it isn't on the blacksmith's list"), for_good=True)
+            else:                                         # not worn after all: warned of again, not gone for
+                bot.gear.smith_given_up[uid] = state
+                bot.gear.warned.pop(uid, None)
+            return False
+        money = _money(bot)
+        if money is not None and money < FEE:
+            raise _Miss(_("not enough arnebia"))
+        since = said_mark(bot)
+        _choose(bot, top, lambda c: c == (1, uid))
+        question = transfer.wait_for(bot, lambda t: transfer.has_cmd(t, lambda c: c == (-1,)), WAIT, before=top)
+        if question is None:
+            bot.close_dialogs()
+            continue
+        texts = [t for _row, _col, e in transfer.cells(question) for t in bot.entry_texts(e)]
+        if not any(ASK.search(t) for t in texts) or any(DIAMOND.search(t) for t in texts):
+            bot.close_dialogs()                           # not our question: nothing is confirmed
+            _failed(bot, [piece], _("he asked something else: {what}", what=" ".join(texts)[:90]), for_good=True)
+            return False
+        _choose(bot, question, lambda c: c == (-1,))
+        if _proof(bot, uid, since):
+            return True
+        _failed(bot, [piece], _("it's still on the list after confirming"), for_good=True)
+        return False
+    raise _Miss(_("the blacksmith didn't ask to confirm"))
+
+
+def _proof(bot: Bot, uid: int, since: int) -> bool:
+    """The list back without the piece (or nothing left to repair), and the piece no longer broken."""
+    from . import transfer
+    from .repair import equipment
+    for attempt in range(20):
+        top = transfer.top_of(bot)
+        gone = (top is not None and _is_list(top)
+                and not transfer.has_cmd(top, lambda c: c == (1, uid))) or _said_nothing_left(bot, since)
+        if gone and any(r.get("uid") == uid and (r.get("equipped") or 0) >= 0 for r in equipment(bot)):
+            return True
+        if attempt < 19:
+            bot.sleep(0.2)
+    return False

@@ -34,7 +34,8 @@ def test_a_trip_that_passes_over_its_failures_does_not_pass_over_it() -> None:
     def action() -> int:
         raise gear_stop()
     with pytest.raises(Stopped) as raised:
-        town._try_trip(as_bot(bot), "couldn't store {item}: {why}", "Sword", action)
+        town._try_trip(as_bot(bot), "couldn't store {item}: {why}", "Sword",  # pyright: ignore[reportPrivateUsage]
+                       action)
     assert raised.value.gear_broken
 
 
@@ -64,7 +65,7 @@ def test_the_way_to_the_end_place_does_not_swallow_it() -> None:
         def _way_failed(self, why: Stopped) -> None:
             failed.append(why)
     with pytest.raises(Stopped) as raised:
-        Finisher()._finish_at()
+        Finisher()._finish_at()  # pyright: ignore[reportPrivateUsage]
     assert raised.value.gear_broken and not failed
 
 
@@ -79,7 +80,9 @@ def test_the_way_back_to_a_gang_base_does_not_swallow_it(monkeypatch: pytest.Mon
     monkeypatch.setattr(chores, "inner_hall", hall)
     bot = SimpleNamespace(stop_event=threading.Event(), log=quiet, map_id=lambda: 1041,
                           close_dialogs=lambda: True)
-    monkeypatch.setattr(crafting, "reachable_cell", lambda b, cell: False)
+    def nowhere(b: object, cell: tuple[int, int]) -> bool:
+        return False
+    monkeypatch.setattr(crafting, "reachable_cell", nowhere)
     with pytest.raises(Stopped) as raised:
         chores.back_to_gang_base(as_bot(bot), 1041, (1, 1), None)
     assert raised.value.gear_broken

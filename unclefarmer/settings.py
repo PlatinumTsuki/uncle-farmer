@@ -208,7 +208,9 @@ PROFILE_DEFAULTS: dict[str, Any] = {
     "no_kill_minutes": 10,    # farming: no kill for this long -> another part of the map, the third time stop (engine/watchdog.py); 0: off
     "rest_below": 60,         # HP % under which we rest (drinking) before taking on the next monster
     "rest_until": 90,         # HP % a rest waits for
-    "repair_with": "toolbox",  # repair the gear when the game warns: "toolbox" (from the bag) or "off"
+    # repair the gear when the game warns: "toolbox_smith" (a toolbox from the bag, else a city blacksmith),
+    # "toolbox" (from the bag only) or "off"
+    "repair_with": "toolbox_smith",
     "stop_when_gear_broken": True,  # gear broke and nothing can repair it: go somewhere safe and stop
     "stuck_limit": 6,         # stop after this many stuck walks in a row
     "fight_back": True,       # when hit while walking or travelling, fight back, then go on
@@ -1240,6 +1242,9 @@ UPGRADES: list[Callable[[dict[str, Any]], None]] = [
     # effect. Gathering follows it now, so it is off until the player ticks it: a profile saves every
     # value, so a saved true is only that old default. Unticked once; a tick made after this stays.
     _upgrade_once("only_this_run_unticked", "only_this_run", (True,), False),
+    # Before the blacksmith, "toolbox" was the ticked box's only value: it becomes the new default once;
+    # "off" stays, and "toolboxes only" chosen after this stays too.
+    _upgrade_once("repair_smith", "repair_with", ("toolbox", None), "toolbox_smith"),
     _fill_empty_numbers,
     _upgrade_empty_keys,
 ]
@@ -1249,7 +1254,7 @@ UPGRADES: list[Callable[[dict[str, Any]], None]] = [
 # with those changes marked as made (read_profile_import).
 ONE_TIME_MARKS = ("shard_lists", "potions_auto", "pet_potions_auto", "sheet_quiet", "no_damage_quick",
                   "bag_really_full", "class_reach", "skip_before_ticked", "low_hp_defaults",
-                  "only_this_run_unticked")
+                  "only_this_run_unticked", "repair_smith")
 # What tells a profile as the app saved it from a file written by hand for a few choices: the app saves
 # every value, these three since its first version, and a hand-made file hardly names them all. One of
 # them proves nothing: the attack keys or the PK mode alone (PROFILE_MARKS) are a likely thing to write.

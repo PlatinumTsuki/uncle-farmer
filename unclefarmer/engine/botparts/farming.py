@@ -18,7 +18,7 @@ from ...settings import PK_MODES, TARGET_MODES
 from ...i18n import _
 from ... import stats
 from .. import (beasts, bosses, chesthunt, chests, corpses, dungeonhold, gearthrow, hazards, keyslots, pets, poisonmap,
-               refusals, restarts, secretroom, teamhunt, teamlead, watchdog, xpcard, zonefarm)
+               refusals, restarts, secretroom, smith, teamhunt, teamlead, watchdog, xpcard, zonefarm)
 from .base import (MOVE_SHOT_REACH, GameLost, LosingFight, Respawned, Stopped, WrongCharacter, snap_map)
 from .parts import as_bot, EndPlace, Parts
 
@@ -685,7 +685,7 @@ class FarmingMixin(Parts):
             self.instance_reads()
             return False
         with self.timed("town"):
-            return self.bag_check() or self.share_trip(map_id)
+            return self.smith_trip(map_id) or self.bag_check() or self.share_trip(map_id)
 
     FLEE_WINDOW = 30 * 60   # seconds: this many flees within it and the map is too hard (FLEE_MOST)
     FLEE_MOST = 3
@@ -896,6 +896,20 @@ class FarmingMixin(Parts):
         if sheet:
             self.level_check(sheet, inside=True)
 
+    def smith_trip(self, map_id: int) -> bool:
+        """To the blacksmith between fights, when the gear needs him (engine/smith.py), and back."""
+        bot = as_bot(self)
+        if not smith.now(bot):
+            return False
+        me = self.me()
+        spot = (float(me.get("x", 0)), float(me.get("y", 0)))
+        if not smith.trip(bot):
+            return False
+        self.log(_("back to {map}", map=atlas.label(map_id)))
+        self.travel(map_id, spot)
+        self.set_modes()
+        return True
+
     def share_trip(self, map_id: int) -> bool:
         """Leave the farm for a short secret room visit when one is due (chores.trip_due: just
         before a half hour, so one visit shares arnebia in two of them), then go back. True when
@@ -1088,6 +1102,14 @@ class FarmingMixin(Parts):
         The daily stop doesn't cut the way short: it is there to stop the farming before the drop
         time resets, and the farming is over. (Seen: back from a dungeon, the stop time came on the
         last map but one, and the run ended in the cave nearby instead of where it started.)"""
+        was_finishing = getattr(self, "finishing", False)
+        self.finishing = True         # (finish can come inside a finish: put back as it was)
+        try:
+            self._finish_run()
+        finally:
+            self.finishing = was_finishing
+
+    def _finish_run(self) -> None:
         from .. import gathering      # here: gathering imports the Bot, which this is part of
         if poisonmap.stays_put(as_bot(self)):
             return self._finish_off()     # a keyboard tool on a poisoned map moves nothing

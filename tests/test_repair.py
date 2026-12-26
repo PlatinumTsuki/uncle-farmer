@@ -39,7 +39,8 @@ class Bot:
         self.repairing = False
         self.a = link
         self.gear = repair.Gear()
-        self.p = dict(settings.PROFILE_DEFAULTS, **(p or {}))
+        # (these tests are the toolboxes' own: the blacksmith's are in test_smith.py)
+        self.p = {**settings.PROFILE_DEFAULTS, "repair_with": "toolbox", **(p or {})}
         self.held: set[str] = set()
         self.in_fight = False
         self.last_me = {}

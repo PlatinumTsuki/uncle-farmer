@@ -10,6 +10,7 @@ What the game says, all from its own data:
     up to level 60, Large Toolbox up to level 80, Alloy Toolbox any level. Used, the game asks
     "Do you want to repair all the equipment that is already equipped?" -> Confirm. Pliers mend one
     item at a time, so they are never used: one toolbox mends everything.
+  - A city blacksmith repairs one piece at a time (engine/smith.py), where no toolbox can.
 
 So at the first warning the bot repairs everything with the cheapest toolbox that covers the
 character's level. The Alloy Toolbox covers every level, and it is the one a high-level character
@@ -41,7 +42,7 @@ from .. import jsonio
 from ..clock import clock_for
 from ..errors import carry_on
 from ..i18n import _
-from . import hazards
+from . import hazards, smith
 
 if TYPE_CHECKING:
     from .bot import Bot, Stopped
@@ -94,6 +95,17 @@ class Gear:
                                                      # toolboxes, we had) of a request that didn't
                                                      # end in a confirmed repair
         self.tried_checked_at = 0.0
+        # the blacksmith (engine/smith.py)
+        self.smith_wanted = False   # no toolbox can: to the blacksmith at the next safe moment
+        self.smith_given_up: dict[int, str] = {}   # uid -> the state ("low", "broken") he didn't mend it in
+        self.smith_failed_at = 0.0
+        self.smith_misses = 0       # trips that failed for a passing reason
+        self.smith_had = 0          # toolboxes we had when he was asked for: more means one came
+        self.smith_stuck = False    # the stop that is due: he couldn't mend a broken piece either
+        self.said_smith = False
+        self.broken_seen: set[int] = set()         # the pieces broken at the last look
+        self.weak_mended: set[int] = set()         # mended with a toolbox under the character's level
+        self.paid = 0               # Arnebia paid to blacksmiths
 
 
 def owns_question(bot: Bot, dialog: dict[str, Any]) -> bool:
@@ -248,7 +260,7 @@ def check(bot: Bot) -> bool:
     if not g.warned and not gone and g.pending is None:
         g.tried = None                # what it was for is gone: a later warning is a new one
         return False
-    if g.pending is None and _used_meanwhile(bot, g, now, gone):
+    if g.pending is None and (_used_meanwhile(bot, g, now, gone) or smith.look(bot)):
         return False
     if now - g.failed_at < 600 and g.pending is None:
         return False
@@ -283,8 +295,11 @@ def forget_question(bot: Bot) -> None:
 
 
 def _cannot_repair(bot: Bot) -> None:
-    """Broken gear that no toolbox in the bag can mend (the game turned it down, or it is still broken after
-    the repair): the stop is due, as soon as no fight is on (stop_if_stuck)."""
+    """Gear that no toolbox in the bag can mend (the game turned it down, or it is still broken after
+    the repair): to the blacksmith when the run can; else, for broken gear, the stop is due as soon as
+    no fight is on (stop_if_stuck)."""
+    if smith.ask(bot):
+        return
     bot.gear.stuck = bool(bot.p.get("stop_when_gear_broken", True))
 
 
@@ -303,7 +318,7 @@ def stop_if_stuck(bot: Bot) -> None:
     and only for what is still broken now: gear the player mended by hand meanwhile cancels it. An
     unreadable equipment list changes nothing."""
     g = bot.gear
-    if not g.stuck or bot.in_fight:
+    if not g.stuck or bot.in_fight or (getattr(bot, "finishing", False) and smith.usable(bot)):
         return
     if not bot.p.get("stop_when_gear_broken", True):
         g.stuck = False
@@ -315,7 +330,13 @@ def stop_if_stuck(bot: Bot) -> None:
     if not items:
         g.stuck = False
         return
-    bot.log(_("{items} still broken and no toolbox can repair it - going somewhere safe and stopping",
+    if g.smith_stuck and sum(n for _n, _k, n in toolboxes(bot)) > g.smith_had:
+        g.stuck = g.smith_stuck = False
+        g.failed_at = 0.0         # a toolbox came meanwhile (a restock): the next look uses it
+        return
+    bot.log(_("{items} still broken: no toolbox and the blacksmith couldn't repair it - going somewhere safe "
+              "and stopping", items=", ".join(items)) if g.smith_stuck else
+            _("{items} still broken and no toolbox can repair it - going somewhere safe and stopping",
               items=", ".join(items)), speak=True)
     g.stuck = False             # the way to safety runs look_after, which comes back here: stop once
     bot.repairing = True        # and, as with the stop for no toolbox at all, no repair on that way
@@ -353,6 +374,7 @@ def _used_meanwhile(bot: Bot, g: Gear, now: float, gone: list[str]) -> bool:
     g.tried = None
     g.stuck = False
     g.warned.clear()
+    smith.mended(bot)
     g.repaired_at = now
     g.failed_at = 0.0
     g.said_wait = False
@@ -377,6 +399,8 @@ def repair(bot: Bot, gone: list[str] | None = None) -> bool:
         if not g.said_no_tool:
             g.said_no_tool = True
             bot.log(_("the gear needs repairing, but there's no toolbox on a hotkey or in the bag"), speak=True)
+        if smith.ask(bot):
+            return False
         if gone and bot.p.get("stop_when_gear_broken", True):
             if bot.in_fight:
                 _cannot_repair(bot)       # the stop comes when the fight is over, not ten minutes later
@@ -458,6 +482,7 @@ def _use_toolbox(bot: Bot, name: str, key: str | None, count: int, can_hand_over
             g.warned.clear()
             g.tried = None            # nothing was used: nothing to count
             g.stuck = False
+            smith.mended(bot)
         else:
             # the warnings stay, so check() would ask again in CHECK_EVERY seconds: wait instead
             g.failed_at = clock_for(bot).time()
@@ -514,6 +539,8 @@ def _use_toolbox(bot: Bot, name: str, key: str | None, count: int, can_hand_over
             g.warned.clear()
         bot.log(_("couldn't confirm the repair with a {tool} - not marked repaired", tool=name), speak=True)
         return FAILED
+    top = limit or limit_of(name)
+    smith.mended(bot, weak=set(g.warned) if top and lv > top else None)
     g.warned.clear()
     g.repaired_at = clock_for(bot).time()
     g.failed_at = 0.0

@@ -12,7 +12,7 @@ from typing import Any, cast
 
 from ... import atlas, dangerzones, dungeons, jsonio, knowledge, travel
 from ...i18n import _
-from .. import (beasts, combat, combos, dungeonhold, hazards, keyslots, poisonmap, ridedoor, teleskill,
+from .. import (beasts, combat, combos, dungeonhold, hazards, keyslots, poisonmap, ridedoor, smith, teleskill,
                 tripplan, xpcard, zonewalk)
 from .base import (CONFIRM, STOPPING, NoWay, Stopped, note_failure)
 from .parts import as_bot, Parts
@@ -258,8 +258,9 @@ class TravelMixin(Parts):
                 said = None
                 continue
             self.restock_on_the_way()
+            smith.trip(as_bot(self))  # gear only the blacksmith can mend
             if self.map_id() != mid:
-                continue          # the restock walked us elsewhere: plan from there
+                continue          # a restock or a repair walked us elsewhere: plan from there
             legs = self._plan_legs(mid, dst, goal_cell, avoid)
             if not legs:
                 return

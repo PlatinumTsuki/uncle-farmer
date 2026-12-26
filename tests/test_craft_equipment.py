@@ -736,7 +736,7 @@ def test_after_an_unsure_piece_nothing_is_tidied(world: Any) -> None:
 
 
 def test_gear_beyond_repair_still_puts_the_pieces_away(world: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    b, g = world(camel=30, claw=30)
+    b, _g = world(camel=30, claw=30)
     real = cg.craft_line
 
     def then_the_gear_breaks(*a: Any) -> Any:

@@ -1415,6 +1415,7 @@ def test_broken_gear_on_the_way_out_of_a_zone_waits_until_out(
         off.append(_in_zone(SWAMP, game.world.x, game.world.y))
     monkeypatch.setattr(beasts, "off", note)
     _break_gear(monkeypatch)
+    bot.p["repair_with"] = "toolbox"          # (no blacksmith: the stop is what is put off here)
     bot.end_place, bot.gear.stuck = ("here",), due
     hazards.require_out(bot)                  # the walk out is neither broken off nor ends the run
     assert not off and not _in_zone(SWAMP, game.world.x, game.world.y)

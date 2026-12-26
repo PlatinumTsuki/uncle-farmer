@@ -56,7 +56,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from .. import jsonio as json, keepkeys, paths, settings
 from ..i18n import N_, _
-from . import chores, crafting, gembreak, menus, town
+from . import chores, crafting, gembreak, menus, smith, town
 from .botparts.base import Stopped
 
 if TYPE_CHECKING:
@@ -1368,7 +1368,7 @@ def give(b: Bot) -> str:
     """The payer's half of a lap. What it ended on (the window says it)."""
     lap = _lap(b, "give")
     st, cfg, g = lap.st, lap.cfg, lap.g
-    start = _purse(b)
+    start, fees = _purse(b), smith.paid(b)
     back: Callable[[], None] = lambda: None
     try:
         # this half's reserve, not the Gem Maker's - and only this half's: a script's restock after it reads the
@@ -1391,7 +1391,7 @@ def give(b: Bot) -> str:
         try:
             end = _purse(b)
             if start is not None and end is not None:
-                st.spent += max(0, start - end)
+                st.spent += max(0, start - end - (smith.paid(b) - fees))    # a repair on the way isn't given
             lap.save()
         finally:
             back()
@@ -1475,7 +1475,7 @@ def take(b: Bot) -> str:
     """The main character's half of a lap. What it ended on."""
     lap = _lap(b, "take")
     st = lap.st
-    start = _purse(b)
+    start, fees = _purse(b), smith.paid(b)
     back: Callable[[], None] = lambda: None
     try:
         # the Gem Craftsman's fees come out of what the shards bring: none of the main character's
@@ -1493,8 +1493,8 @@ def take(b: Bot) -> str:
             st.gear = 0                               # nothing in hand: the next lap takes the setting's piece
         st.note = ""
         now = _purse(b)
-        return _("the main character has {n} arnebia from the transfer so far",
-                 n=st.received + max(0, (now or 0) - (start or 0)))
+        more = (now or 0) - (start or 0) + smith.paid(b) - fees      # (a repair on the way was not the transfer's)
+        return _("the main character has {n} arnebia from the transfer so far", n=st.received + max(0, more))
     except Stopped as e:
         st.note = str(e)
         raise
@@ -1502,7 +1502,7 @@ def take(b: Bot) -> str:
         try:
             end = _purse(b)
             if start is not None and end is not None:
-                st.received += max(0, end - start)
+                st.received += max(0, end - start + smith.paid(b) - fees)
             lap.save()
         finally:
             back()
