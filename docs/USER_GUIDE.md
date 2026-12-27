@@ -957,9 +957,9 @@ There is one exception: if a restock rule can refill the potion, the bot can res
 
 The bot also warns you when only 20 potions remain.
 
-While a speed fusion is on, the bot goes by your character's own maximum HP and MP: what the beast adds starts empty and goes when you get off, so no potion is drunk to fill it, and it neither rests nor counts as low HP. In a danger zone or on a poisoned map, where the beast stays on, its HP is filled as before.
-
 You can configure this behavior under **Character → Settings → Potions**.
+
+While a speed fusion is on, the bot goes by your character's own maximum HP and MP: what the beast adds starts empty and goes when you get off, so no potion is drunk to fill it, and it neither rests nor counts as low HP. A script's `hp_pct` and the **status** reply go by it too. No heal or support skill is pressed meanwhile, as the game takes none. In a danger zone or on a poisoned map, where the beast stays on, its HP is filled as before.
 
 **Stopping after deaths**
 
@@ -1555,7 +1555,7 @@ A turret is written down for the day when the shot is made, when the game says i
 
 **The secret room: what it is used for**
 
-The **Secret room** list at the top of the **Secret room** page of Daily chores says what the room is for, and only the settings that use needs can be changed:
+The **Secret room** list at the top of the **Secret room** page of Daily chores says what the room is for, and the sharing and practice settings that use doesn't need are greyed (the room and the assistant stay, as practising when the potions run out uses them too):
 
 - **Don't use the room**
 - **Share arnebia only**
@@ -1586,8 +1586,8 @@ While the bot is in the room, practising or waiting for the next half hour, it l
 - **Corpses:** with **Harvest the monsters we kill with the learned Draw Blood, Skinning or Cut Flesh** ticked (Character → Settings → Fighting), the bot harvests every fresh corpse it can reach in the room, those left by your assistant and by other players' assistants, while your Vitality lasts and down to the Vitality you keep. With **Walk up to corpses further off** it walks up to them, up to 20 steps away; without it, only those beside you are harvested.
 - **Nothing is fought:** you cannot attack there, so monsters that hit you do not stop a walk; hurt, the bot drinks a red potion if one is left. A walk that stays stuck in the room is left after a few steps aside; no exit and no hearthstone is used to get out of it.
 - **Private messages:** a trusted player's commands are obeyed within seconds, not after the visit (a corpse being walked to is finished first). `home` leaves the room and ends the run. `come` leaves for that player, or, when the player is already beside you in the room, stays there. A `wait` logs out; the assistant and the entry are probably lost then (not tried yet).
-- **Stop:** pressing **Stop** hands the character back to you where it is, in the room: the bot says that the assistant keeps going and the drop time runs.
-- **Other stops:** pause, the farming day's stop time and, while practising, the drop time you save and **Stop before the next level** are all heeded (the assistant's kills give experience: practice ends once the drop time is down to what you save, or before the next level). A plan's own stops (time, kills) are not looked at in there.
+- **Stop:** pressing **Stop** hands the character back to you where it is, in the room: the bot says that the assistant keeps going and the drop time runs. If Daily chores run while the character is still in there and nothing is left to do in the room, the bot says so and goes out.
+- **Other stops:** pause, the farming day's stop time and, while practising or waiting to share, the drop time you save and **Stop before the next level** are all heeded (the assistant's kills give experience: practice ends once the drop time is down to what you save, or before the next level). A plan's own stops (time, kills) are not looked at in there.
 - **Kills:** as the visit ends, the bot says "secret room: the assistant killed 120 monsters", and keeps the number in the results.
 
 **Out of potions: practise before stopping**

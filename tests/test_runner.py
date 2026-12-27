@@ -119,6 +119,9 @@ class FakeBot:
     def me(self) -> dict[str, Any]:
         return {"sheet": {"level": 1}}
 
+    def own_hp_share(self, me: dict[str, Any]) -> float:
+        return 100.0 * me.get("hp", 0) / (me.get("maxhp") or 1)     # (a script's hp_pct; no Swift beast here)
+
     def map_id(self) -> int:
         return 1
 

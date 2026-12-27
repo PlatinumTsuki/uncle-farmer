@@ -254,7 +254,7 @@ class ChoresDialog(Dialog):
         self.assistant = f.choice(_("Assistant (it &kills for you; you can't fight in there):"), assistant_names(),
                                   int(c["assistant"]) - 1)
         self.minutes = f.number(_("&Practise for (minutes; time inside uses drop time):"),
-                                c["practice_minutes"], 0, 180)
+                                c["practice_minutes"] or c["practice_kept"], 0, 180)
         self.use.Bind(wx.EVT_CHOICE, lambda e: (e.Skip(), self.sync_room()))
         self.trips.Bind(wx.EVT_CHECKBOX, lambda e: (e.Skip(), self.sync_room()))
         self.sync_room()
@@ -467,7 +467,11 @@ class ChoresDialog(Dialog):
                         feed=self.feed.GetValue(), contribution_chests=self.chests.GetValue(),
                         chest_count=self.chest_count.GetValue(),
                         room_use=use, secret_room=use in chores.SHARING, room=self.room.GetValue().strip(),
-                        assistant=self.assistant.GetSelection() + 1, practice_minutes=self.minutes.GetValue(),
+                        assistant=self.assistant.GetSelection() + 1,
+                        # (an older version practises whenever it shares and minutes are set: with sharing
+                        # only, none are written for it, and they are kept here for later)
+                        practice_minutes=0 if use == "share" else self.minutes.GetValue(),
+                        practice_kept=self.minutes.GetValue() if use == "share" else 0,
                         share_with=self.share_with.GetValue().strip(), share_anyone=self.share_anyone.GetValue(),
                         share_trips=self.trips.GetValue(), trip_lead=self.lead.GetValue(),
                         before_farming=self.before.GetValue(), **fire)

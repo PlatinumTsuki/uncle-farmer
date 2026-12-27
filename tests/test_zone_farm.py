@@ -220,6 +220,9 @@ def test_the_zone_farming_puts_its_beast_on_after_a_quiet_moment() -> None:
 class Visitor:
     """What engine/hazards and zonefarm read of a bot farming inside a zone."""
 
+    def own_hp(self, me: dict[str, Any]) -> tuple[float, float]:
+        return me.get("hp", 0), me.get("maxhp") or 1       # (no Swift beast's HP to take off here)
+
     def __init__(self, mid: int, x: float, y: float) -> None:
         self.mid, self.pos, self.clock = mid, (x, y), Clock()
         self.zone = hazards.ZoneState()

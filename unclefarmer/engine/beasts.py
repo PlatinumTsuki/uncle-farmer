@@ -38,6 +38,7 @@ from typing import Any, TYPE_CHECKING
 from .. import datafile, jsonio as json
 from ..clock import CLOCK, Clock, clock_for
 from ..i18n import _
+from .botparts.base import in_secret_room
 
 if TYPE_CHECKING:
     from .bot import Bot
@@ -65,6 +66,7 @@ AFTER_DEATH = 6.5  # seconds after a death before a beast is put on: the server 
                    # (live 2026-11-16, XP loser: pressed 4 s after the death and refused, the beast
                    # came 10 s after the respawn; pressed 6 s after it, on at once)
 RIDE_CHECK = 4.0   # seconds between "still on the Swift beast?" checks while walking
+FRESH = 3.0        # a reading of the panel older than this is made again before HP or MP go by it
 MIN_POWER = 15     # fusion power under which only "costs no fusion power" beasts are used
 REFILL_POWER = 50  # ... and up to which it comes back before one is put on again. Measured
                    # 2026-11-18: a beast on costs 3 a minute, moving or not; off, it comes back at
@@ -95,19 +97,41 @@ def owned(b: Bot) -> list[dict[str, Any]]:
         about: dict[str, Any] = info.get(r["name"], {})
         r.update({k: v for k, v in about.items() if k != "text"})
         r.setdefault("kind", "unknown")
-    if rows:       # (every mount, dismount and walk reads the panel: the potions go by this)
-        b.beast_seen = (next((r for r in rows if r.get("active")), None),)
+    if rows:       # (every mount, dismount and walk reads the panel: HP and MP go by this)
+        _note_beast_on(b, next((r for r in rows if r.get("active")), None))
     return rows
+
+
+def _note_beast_on(b: Bot, active: dict[str, Any] | None) -> None:
+    """Keep what the panel shows is on, and when that was last seen to change."""
+    now = clock_for(b).time()
+    seen: tuple[dict[str, Any] | None, float] | None = getattr(b, "beast_seen", None)
+    if seen is not None and (seen[0] or {}).get("id") != (active or {}).get("id"):
+        b.beast_changed_at = now
+    b.beast_seen = (active, now)
+
+
+def swift_ridden(b: Bot) -> dict[str, Any] | None:
+    """The Swift beast we ride, or None. Goes by the panel as last read; one that said so more than
+    FRESH seconds ago is read again first, as a beast also comes off without us (a death, no fusion
+    power left, by hand)."""
+    seen: tuple[dict[str, Any] | None, float] | None = getattr(b, "beast_seen", None)
+    if seen is None or seen[0] is None or seen[0].get("kind") != "swift":
+        return None
+    if clock_for(b).time() - seen[1] <= FRESH:
+        return seen[0]
+    if not owned(b):
+        return None          # it can't be read: taken as on foot, so that potions aren't held back
+    active = b.beast_seen[0] if b.beast_seen else None
+    return active if active is not None and active.get("kind") == "swift" else None
 
 
 def speed_bonus(b: Bot) -> tuple[int, int] | None:
     """(HP, MP) the Swift beast we ride adds to our maximums, as the game's texts say (0 for one they
     don't describe): what a potion would fill for nothing, as it goes when we get off. None on no Swift
-    beast, and where its bonus protects us (a danger zone, a poisoned map). Goes by the panel as last
-    read: nothing is asked of the game."""
-    seen: tuple[dict[str, Any] | None] | None = getattr(b, "beast_seen", None)
-    active = seen[0] if seen else None
-    if active is None or active.get("kind") != "swift":
+    beast, and where its bonus protects us (a danger zone, a poisoned map)."""
+    active = swift_ridden(b)
+    if active is None:
         return None
     zone = getattr(b, "zone", None)     # (asked only on a Swift one: the poison's check reads the game)
     if zone is not None and (zone.holds_beast() or zone.keeps_beast_on(b)):
@@ -421,6 +445,8 @@ def keep_riding(b: Bot, read_power: bool = True) -> None:
     if now - getattr(b, "last_ride_check", 0) < RIDE_CHECK:
         return
     b.last_ride_check = now
+    if in_secret_room(b):
+        return       # no beast goes on in there: it would spend its fusion, and turn harvesting off
     key = b.p.get("points_key")
     if read_power and key and now - getattr(b, "last_points_key", 0) >= POWER_EVERY:
         b.last_points_key = now

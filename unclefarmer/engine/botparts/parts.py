@@ -103,6 +103,7 @@ class Parts:
     before_places: dict[str, Any] | None   # the Before farming list's steps (triggers.run_stage)
     step_place: dict[str, Any] | None
     share_tried: int            # the half hour of the last secret room share try (engine/chores.py)
+    room_ended: str             # why the last stay in a secret room ended early (engine/chores.py)
     trip_checked: float
     traveling: bool
     chest_hunting: bool
@@ -224,7 +225,10 @@ class Parts:
     mp_share: float | None
     _potions_had: dict[str, bool]
     practising_without: list[str]
-    beast_seen: tuple[dict[str, Any] | None] | None   # the fusion beast on at the panel's last reading
+    beast_seen: tuple[dict[str, Any] | None, float] | None   # (the fusion beast on at the panel's last reading, when)
+    beast_changed_at: float
+    swift_hp: int
+    _panel_looked: bool
     farm_over_at: float | None
     _potions_out: dict[str, float]
     _potions_warned: set[str]

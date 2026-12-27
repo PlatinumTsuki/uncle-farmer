@@ -10281,6 +10281,9 @@ msgstr ""
 msgid "secret room: nobody to share arnebia with yet"
 msgstr ""
 
+msgid "secret room: nothing to do in there - going out"
+msgstr ""
+
 msgid "secret room: practising ({n} min)"
 msgstr ""
 

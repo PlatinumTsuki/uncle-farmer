@@ -10615,6 +10615,9 @@ msgstr "gizli oda: paylaşılacak herkes az önce paylaşım aldı"
 msgid "secret room: nobody to share arnebia with yet"
 msgstr "gizli oda: henüz arnebia paylaşılacak kimse yok"
 
+msgid "secret room: nothing to do in there - going out"
+msgstr "gizli oda: içeride yapılacak bir şey yok - çıkılıyor"
+
 msgid "secret room: practising ({n} min)"
 msgstr "gizli oda: antrenman ({n} dk)"
 

@@ -67,7 +67,9 @@ class Fleer(Farm):
     may_flee = HealthMixin.may_flee
     own_hp = HealthMixin.own_hp
     own_hp_share = HealthMixin.own_hp_share
-    _own_max_hp = HealthMixin._own_max_hp  # pyright: ignore[reportPrivateUsage]
+    beast_seen = None
+    _panel_looked = True
+    swift_hp = 0
 
 
 def test_it_may_flee_only_farming_on_the_farm_map_with_a_hearthstone() -> None:

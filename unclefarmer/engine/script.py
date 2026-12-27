@@ -1346,7 +1346,8 @@ class Runner:
         else:
             mp, maxmp = -1, sheet.get("maxmp", -1)      # an old sheet's MP says nothing of now
         names: dict[str, Any] = dict(self.vars)
-        names.update(hp=hp, maxhp=top, hp_pct=round(100.0 * hp / top, 1), mp=mp, maxmp=maxmp,
+        # (hp_pct by our own maximum, as potions go: a Swift beast's empty HP is no injury)
+        names.update(hp=hp, maxhp=top, hp_pct=round(b.own_hp_share(me), 1), mp=mp, maxmp=maxmp,
                      mp_pct=round(100.0 * mp / maxmp, 1) if maxmp > 0 and mp >= 0 else -1, level=sheet.get("level", -1),
                      map=snap_map.get("id"), map_name=snap_map.get("name"), x=me["x"], y=me["y"],
                      kills=b.kills + self.kills_before, minutes=round(b.minutes() + self.minutes_before, 2),

@@ -253,7 +253,7 @@ def every(b: Bot) -> float:
 
 def tick(b: Bot, visit: Visit) -> str:
     """One look around in the room. "" to go on, else why the stay is over: "out" (the game moved
-    us, or a request did), "drop", "level", "full", "unload" or "time"."""
+    us, or a request did), "drop", "level", "full", "unload", "time" or "gone" (the assistant)."""
     b.check()
     if not in_secret_room(b):
         over = visit.over_at is not None and b.clock.time() >= visit.over_at - WATCH_EVERY
@@ -287,7 +287,7 @@ def tick(b: Bot, visit: Visit) -> str:
     if practising and visit.over_at is not None and b.clock.time() >= visit.over_at:
         b.log(_("secret room: the assistant is gone - practice over") if visit.gone else
               _("secret room: today's practice time is used up"), speak=True)
-        return "time"
+        return "gone" if visit.gone else "time"
     return ""
 
 

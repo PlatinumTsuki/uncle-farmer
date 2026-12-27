@@ -17,7 +17,7 @@ from test_corpses import Game as CorpseGame, theirs
 from test_fighting import Bot as Fighter, profile
 
 from unclefarmer import atlas, stats
-from unclefarmer.engine import chores, corpses, secretroom, town
+from unclefarmer.engine import beasts, chores, corpses, secretroom, town
 from unclefarmer.engine.botparts.base import DayOver, GameBroken, GameLost, Respawned, Stopped, WrongCharacter
 from unclefarmer.engine.botparts.farming import FarmingMixin
 from unclefarmer.engine.botparts.health import HealthMixin
@@ -751,13 +751,15 @@ def answering(world: type[Game], answer: str | None, menu: str = "Choose a playe
         if answer:
             _g.say(answer)
     g.pages["players"] = [("Ally; Sorceress; female ; level 79", pick)]
-    g.pages["share"] = lambda _g: [("Share arnebia with other players.", None), (menu % len(state.shared), "players")]
+    counted = 1 if answer and "You got" in answer else 0             # the game counts what it confirmed
+    g.pages["share"] = lambda _g: [("Share arnebia with other players.", None),
+                                   (menu % (len(state.shared) * counted), "players")]
     return g, state
 
 
 ANSWERS: list[tuple[str | None, int, list[int]]] = [
     ("You got 36323 Arnebia for Ally and yourself.", 1, [1000]),
-    ("Action cooldown", 0, [1000]),          # this half hour has had its share: not one more of the five
+    ("Action cooldown", 0, []),              # reopened too fast, or too soon: not counted, tried again
     (None, 0, []),                           # the game didn't say: not counted, tried again
 ]
 
@@ -925,6 +927,7 @@ def test_a_run_carried_on_out_of_potions_does_not_walk_back_to_its_farm(
     ({"room_use": "share", "secret_room": True, "practice_minutes": 30}, "share"),   # minutes kept, not used
     ({"room_use": "share", "secret_room": False}, "off"),                    # unticked since by an older version
     ({"room_use": "train", "secret_room": True}, "share"),                   # ticked since by an older version
+    ({"room_use": "both", "secret_room": True, "practice_minutes": 0}, "share"),   # an older "in, share, out"
 ])
 def test_the_rooms_use_agrees_with_what_an_older_version_saved(own: dict[str, Any], use: str) -> None:
     assert chores.room_use(chores.config({"chores": own})) == use
@@ -1092,3 +1095,171 @@ def test_two_trips_that_share_nothing_pause_the_trips(world: type[Game], shared:
     g.trip_checked = 0.0  # type: ignore[attr-defined]
     g.clock.now = (g.clock.now // HALF + 1) * HALF - 9 * 60
     assert chores.trip_due(as_bot(g))
+
+
+# ---------------------------------------------------------------------------------------- nothing wasted
+def test_no_beast_goes_back_on_inside_a_room(world: type[Game], monkeypatch: pytest.MonkeyPatch) -> None:
+    g, _state = room_game(world)
+    asked: list[str] = []
+
+    def ensure(b: Any, purpose: Any = None) -> None:
+        asked.append(str(purpose))
+    monkeypatch.setattr(beasts, "ensure", ensure)
+    g.mid = 209
+    beasts.keep_riding(as_bot(g), read_power=False)
+    assert asked == []
+    g.mid = 1041
+    g.clock.now += 60
+    beasts.keep_riding(as_bot(g), read_power=False)
+    assert asked == [beasts.TRAVEL]
+
+
+def test_being_put_out_by_the_game_is_told_as_such(world: type[Game]) -> None:
+    g, _state = room_game(world)
+    g.mid = 1041
+    assert secretroom.tick(as_bot(g), secretroom.Visit()) == "out"
+    assert any("the game moved us out" in ln for ln in g.lines)
+
+
+def test_nobody_yet_far_from_the_half_hour_is_still_waited_for(world: type[Game]) -> None:
+    """The entry is spent: stayed, the list read again, one last try as the next half hour starts."""
+    g, state = room_game(world)
+    g.clock.now = 1000 * HALF + 300
+    g.pages["players"] = []
+    chores.share_visit(as_bot(g), cfg(secret_room=True))
+    assert state.shared == [] and g.left is True
+    assert 1001 * HALF <= g.clock.now < 1001 * HALF + 90
+
+
+def test_the_days_last_share_found_while_waiting_ends_the_wait(world: type[Game]) -> None:
+    g, state = room_game(world)
+    g.clock.now = 1000 * HALF + 300
+    chores.put("Hero", "_shares", {"count": 4, "slots": [1, 2, 3, 4]})
+    players: Any = g.pages["players"]
+    g.pages["players"] = lambda game: players if game.clock.now >= 1000 * HALF + 400 else []
+    g.pages["share"] = lambda _g: [("Choose a player; %d/5" % (4 + len(state.shared)), "players")]
+    chores.share_visit(as_bot(g), cfg(secret_room=True))
+    assert len(state.shared) == 1 and g.left is True and g.clock.now < 1000 * HALF + 700
+
+
+def test_an_assistant_gone_does_not_count_as_the_days_practice(world: type[Game]) -> None:
+    g, state = room_game(world)
+    g.clock.now = 1000 * HALF + 300
+
+    def lose() -> None:
+        if g.clock.now > 1000 * HALF + 400:
+            state.assistant = None
+    g.run_requests = lose  # type: ignore[method-assign]
+    chores.run(as_bot(g), cfg(room_use="train", practice_minutes=60))
+    done = chores.done_today("Hero")
+    assert "secret_room" not in done and 0 < int(done.get(chores.PRACTISED, 0)) < 1200
+    assert any("assistant is gone" in ln for ln in g.lines)
+
+
+def test_a_practice_past_the_games_midnight_leaves_the_new_day_due(world: type[Game],
+                                                                  monkeypatch: pytest.MonkeyPatch) -> None:
+    g, _state = room_game(world)
+    g.clock.now = 1000 * HALF + 300
+
+    def game_day(now: Any = None) -> str:
+        return "2026-01-01" if g.clock.now < 1000 * HALF + 600 else "2026-01-02"
+    monkeypatch.setattr(chores.daily, "game_day", game_day)
+    chores.run(as_bot(g), cfg(room_use="train", practice_minutes=30))
+    assert g.left is True
+    assert not {"secret_room", chores.PRACTISED} & set(chores.done_today("Hero"))
+
+
+def test_with_no_share_left_a_refused_practice_spends_no_entry(world: type[Game]) -> None:
+    g, state = room_game(world)
+    chores.put("Hero", "_shares", {"count": 5, "slots": [1, 2, 3, 4, 5]})
+    g.drop_to_farm = lambda sheet: (100.0, -5.0)  # type: ignore[method-assign]
+    out = chores.run(as_bot(g), cfg(secret_room=True, room_use="both", practice_minutes=60))
+    assert state.entered is None and "shared arnebia 5 of 5 times today" in out[0][1]
+    assert "secret_room" in chores.done_today("Hero")
+
+
+def test_only_practising_with_no_practice_time_left_enters_no_room(world: type[Game]) -> None:
+    g, state = room_game(world)
+    rows: Any = g.pages["rooms"]
+    g.pages["rooms"] = [("Today's secret room training time is 0 seconds, and you can enter 3 more times", None),
+                        *rows[1:]]
+    c = cfg(room_use="train", practice_minutes=30)
+    out = chores.run(as_bot(g), c)
+    assert state.entered is None and "practice in the secret room is done" in out[0][1]
+    assert "secret_room" in chores.done_today("Hero")
+
+
+@pytest.mark.parametrize("made, crowd", [(0, "company"), (5, "empty")])
+def test_with_the_days_shares_made_the_emptiest_room_is_taken(world: type[Game], monkeypatch: pytest.MonkeyPatch,
+                                                             made: int, crowd: str) -> None:
+    g, _state = room_game(world)
+    g.clock.now = 1000 * HALF + 300
+    chores.put("Hero", "_shares", {"count": made, "slots": []})
+    asked: list[str] = []
+    real = chores.pick_room
+
+    def pick(found: Any, level: int, want: str, how: str = "empty") -> Any:
+        asked.append(how)
+        return real(found, level, want, how)
+    monkeypatch.setattr(chores, "pick_room", pick)
+    chores.share_visit(as_bot(g), cfg(secret_room=True), practise=1)
+    assert asked == [crowd]
+
+
+def test_a_level_alone_names_no_room() -> None:
+    assert chores.pick_room(chores.rooms(test_chores.ROOM_LIST), 79, "Level 60") is None
+
+
+@pytest.mark.parametrize("answer", ["holding", "mp off"])
+def test_a_carried_on_run_waits_for_a_restart_and_minds_mp_potions_turned_off(
+        monkeypatch: pytest.MonkeyPatch, answer: str) -> None:
+    from unclefarmer.engine import restarts
+    monkeypatch.setattr(restarts, "holding", returning(100.0 if answer == "holding" else None))
+    b = SimpleNamespace(p={"mp_use": False}, practising_without=["mp"], _potions_stopped=False,
+                        _potion_cache=lambda: None, potion_stock=returning(0))
+    FarmingMixin._still_out_of_potions(as_bot(b), 5302, False)  # type: ignore  # pyright: ignore
+    assert b._potions_stopped is False
+
+
+# ---------------------------------------------------------------- started in the room (a Stop had left us there)
+@pytest.mark.parametrize("own, shared, note", [
+    ({"secret_room": True}, {"count": 1, "slots": [1000]}, "the next one in"),
+    ({"secret_room": True}, {"count": 5, "slots": [1, 2, 3, 4, 5]}, "5 of 5"),
+    ({"room_use": "train", "practice_minutes": 30}, None, "practice in the secret room is done"),
+])
+def test_nothing_to_do_in_the_room_means_out_of_it(world: type[Game], own: dict[str, Any],
+                                                   shared: dict[str, Any] | None, note: str) -> None:
+    g, _state = room_game(world)
+    g.clock.now, g.mid = 1000 * HALF + 300, 209
+    if shared:
+        chores.put("Hero", "_shares", shared)
+    else:
+        chores.put("Hero", chores.PRACTISED, 1800)
+    out = chores.run(as_bot(g), cfg(**own))
+    assert note in out[0][1] and g.left is True and any("going out" in ln for ln in g.lines)
+
+
+def test_a_check_only_run_leaves_us_in_the_room(world: type[Game]) -> None:
+    g, _state = room_game(world)
+    g.clock.now, g.mid = 1000 * HALF + 300, 209
+    chores.put("Hero", "_shares", {"count": 5, "slots": [1, 2, 3, 4, 5]})
+    chores.run(as_bot(g), cfg(secret_room=True), True)
+    assert g.left is False
+
+
+def test_inside_with_the_days_last_entry_used_we_still_share(world: type[Game]) -> None:
+    g, state = room_game(world)
+    g.clock.now, g.mid = 1000 * HALF + 300, 209
+    chores.put("Hero", chores.NO_ENTRY_LEFT, True)
+    chores.run(as_bot(g), cfg(secret_room=True))
+    assert len(state.shared) == 1 and g.left is True and "instructor" not in g.talked
+
+
+@pytest.mark.parametrize("use", ["train", "both"])
+def test_in_the_room_with_practice_still_to_do_we_stay_for_it(world: type[Game], use: str) -> None:
+    g, _state = room_game(world)
+    g.clock.now, g.mid = 1000 * HALF + 300, 209
+    chores.put("Hero", chores.PRACTISED, 600)               # a Stop cut it after 10 of 15 minutes
+    start = g.clock.now
+    chores.run(as_bot(g), cfg(room_use=use, secret_room=use in chores.SHARING, practice_minutes=15))
+    assert g.clock.now - start >= 300 and g.left is True and not any("going out" in ln for ln in g.lines)

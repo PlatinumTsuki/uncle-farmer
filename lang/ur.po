@@ -10897,6 +10897,9 @@ msgstr "secret room: jin se share ho sakta tha sab ko abhi share mil chuka hai"
 msgid "secret room: nobody to share arnebia with yet"
 msgstr "secret room: abhi arnebia share karne ke liye koi nahi"
 
+msgid "secret room: nothing to do in there - going out"
+msgstr "secret room: andar karne ko kuch nahi - bahar ja rahe hain"
+
 msgid "secret room: practising ({n} min)"
 msgstr "secret room: practice ho rahi hai ({n} min)"
 

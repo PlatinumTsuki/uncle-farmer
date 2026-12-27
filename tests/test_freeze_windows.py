@@ -191,7 +191,14 @@ def test_the_secret_room_shows_what_its_use_needs(frame: Any, use: str, share: b
         d.Destroy()
     kept = parsed(profile_path())["chores"]                   # a greyed choice is kept, not lost
     assert kept["room_use"] == use and kept["secret_room"] is share
-    assert kept["share_trips"] is True and kept["trip_lead"] == 10 and kept["practice_minutes"] == 30
+    assert kept["share_trips"] is True and kept["trip_lead"] == 10
+    # sharing only: no minutes for an older version to practise, kept for when practising is chosen again
+    assert (kept["practice_minutes"], kept["practice_kept"]) == ((0, 30) if use == "share" else (30, 0))
+    d = chores.ChoresDialog(frame, "Hero")
+    try:
+        assert d.minutes.GetValue() == 30
+    finally:
+        d.Destroy()
 
 
 def test_practising_with_no_minutes_is_not_saved(frame: Any) -> None:

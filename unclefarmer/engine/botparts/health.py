@@ -33,8 +33,10 @@ STARTUP_VITALS_WAIT = 3.0  # seconds to wait for the first async ask vitals repl
 
 class HealthMixin(Parts):
     POTIONS_LOW = 20      # warn once when this few are left
-    _own_maxhp = 0.0      # max HP with no Swift beast on
-    _rode_at = 0.0        # last seen riding one: a sheet read then holds its bonus
+    beast_seen: tuple[dict[str, Any] | None, float] | None = None    # (beasts.owned: what the panel showed on)
+    beast_changed_at = 0.0       # ... and when that last changed
+    swift_hp = 0                 # the max HP the Swift beast we ride adds, as last looked
+    _panel_looked = False
     POTIONS_READ = 60.0      # seconds a reading of the hotkeys and potions stands
     POTIONS_READ_LOW = 5.0   # ... with a potion stack at POTIONS_LOW or under
     agent_ask: bool = False
@@ -385,6 +387,8 @@ class HealthMixin(Parts):
             return False     # (a Swift beast turns every skill off)
         if self.skills_off(me):
             return False     # a safe zone (towns, villages): the game takes no skill there, the red potions heal
+        if beasts.swift_ridden(as_bot(self)) is not None:
+            return False     # (a Swift beast on any other walk: the same)
         if self.skillbook is None:
             if share >= p.get("heal_below", 85) and not self.resting:
                 return bool(getattr(self, "_heals", False))
@@ -403,7 +407,8 @@ class HealthMixin(Parts):
         """Out of a fight the skill picker doesn't run, so heal, dispel and keep long buffs up here
         (every class: buffs and dispels aren't only for healers). Never into a menu of ours."""
         p = self.p
-        if self.walk_only or not p.get("smart_skills", True) or self.skills_off(me):
+        if self.walk_only or not p.get("smart_skills", True) or self.skills_off(me) \
+                or beasts.swift_ridden(as_bot(self)) is not None:
             return           # a Swift beast turns every skill off; a safe zone takes none
         # Inside a fight the skill picker presses everything - except while we walk up to the
         # target: then only shields and big heals, here. Walking into a pack is when a melee
@@ -670,10 +675,11 @@ class HealthMixin(Parts):
         from the highest MP read this run."""
         sheet: dict[str, Any] = me.get("sheet") or {}
         if sheet.get("maxmp"):
-            if now - sheet.get("age", 999) > self._rode_at + 1.5:
-                self.maxmp = sheet["maxmp"]
-            elif not self.maxmp and (bonus := beasts.speed_bonus(as_bot(self))):   # only read riding
-                self.maxmp = max(1, sheet["maxmp"] - bonus[1])
+            bonus = beasts.speed_bonus(as_bot(self))     # (our own maximum: without a Swift beast's)
+            if now - sheet.get("age", 999) > self.beast_changed_at + 1.5:     # it shows the beast that is on
+                self.maxmp = max(1, sheet["maxmp"] - (bonus[1] if bonus and bonus[1] < sheet["maxmp"] else 0))
+            elif bonus:
+                return None    # what we hold may be another beast's: nothing by it until a sheet shows this ride
         best = None          # (arrived at, mp)
         v: dict[str, Any] = me.get("vitals") or {}
         if v and v.get("mp", -1) >= 0 and v.get("age_ms", 1e9) < 120000:
@@ -956,26 +962,18 @@ class HealthMixin(Parts):
         hp, top = me.get("hp") or 0, me.get("maxhp") or 0
         if not top:
             return hp, 1
-        own = self._own_max_hp(top)
+        if self.beast_seen is None and not self._panel_looked and hp < top:
+            self._panel_looked = True     # (a run that began on a beast: nothing has read the panel yet)
+            beasts.owned(as_bot(self))
+        bonus = beasts.speed_bonus(as_bot(self))
+        self.swift_hp = bonus[0] if bonus and bonus[0] < top else 0    # (the status reply takes it off too)
+        own = top - self.swift_hp
         return min(hp, own), own
 
     def own_hp_share(self, me: dict[str, Any]) -> float:
         """own_hp, in percent."""
         hp, top = self.own_hp(me)
         return 100.0 * hp / top
-
-    def _own_max_hp(self, top: float) -> float:
-        """The maximum own_hp goes by."""
-        bonus = beasts.speed_bonus(as_bot(self))
-        if bonus is None:
-            if getattr(self, "beast_seen", None) is not None:      # (the panel read: we are on foot)
-                self._own_maxhp = top
-            return top
-        if top <= self._own_maxhp:
-            return top                       # got off by hand since the panel was read
-        self._rode_at = self.clock.time()
-        # (what it was before we got on; a run that began riding goes by the beast's own figures)
-        return self._own_maxhp if 0 < self._own_maxhp < top else max(1.0, top - bonus[0])
 
     def _hp_potion(self, hp: float, top: float, share: float, now: float, healer: Any) -> None:
         if getattr(self, "dying_on_purpose", False):

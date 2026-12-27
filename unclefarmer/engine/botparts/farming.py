@@ -191,7 +191,7 @@ class FarmingMixin(Parts):
             from .. import town
             town.note_bag_start(as_bot(self))   # what was ours before the run: never sold or stored
         gearthrow.note_start(as_bot(self))       # and its equipment, piece by piece: never thrown
-        self._still_out_of_potions(map_id, instance)
+        self._no_farm_without_potions(map_id, instance)
         # What the farm sets for itself before its loop: a death, a stop or a trip that fails on the way
         # (the travel below) must not leave them set for what the run does next (after-farming lists,
         # on_stop blocks, tools: restock_on_the_way, the experience card, the fight-back rules).
@@ -288,6 +288,10 @@ class FarmingMixin(Parts):
         kinds: list[str] = getattr(self, "practising_without", [])
         if instance or not kinds or self._potions_stopped or not self.p.get("stop_when_out_of_potions", True):
             return
+        if restarts.holding(as_bot(self)) is not None:
+            return                  # (no restock was made yet: the farm's own checks do once it is back)
+        if not self.p.get("mp_use", True):
+            kinds = [k for k in kinds if k != "mp"]      # (MP potions turned off since)
         self._potion_cache()                     # read the bag now: stock is what was last read
         kind = next((k for k in kinds if self.potion_stock(k) == 0), None)
         if kind is None:
@@ -299,6 +303,14 @@ class FarmingMixin(Parts):
             raise gone
         gone.practise = kind
         self._farm_over(map_id, gone)
+
+    def _no_farm_without_potions(self, map_id: int, instance: bool) -> None:
+        """_still_out_of_potions, letting go of a poisoned map's farm when it ends the run."""
+        try:
+            self._still_out_of_potions(map_id, instance)
+        except BaseException:
+            poisonmap.end(as_bot(self))
+            raise
 
     def _farm_loop_or_potions(
             self, map_id: int, area: Sequence[float] | None, only: str, skip: str,

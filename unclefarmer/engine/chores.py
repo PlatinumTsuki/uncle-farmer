@@ -116,6 +116,7 @@ DEFAULTS: dict[str, Any] = {
     "fire_spare": [],                 # ... players never shot in our area
     "secret_room": False, "room": "", "assistant": 1,
     "share_with": "", "share_anyone": True,
+    "practice_kept": 0,               # the window's minutes while the use chosen doesn't practise
     "practice_minutes": 0,            # stay this long to practise (0: in, share, out)
     "share_trips": True,              # a farming run leaves to share just before a half hour
     "trip_lead": 10,                  # ... this many minutes before it (the walk there included)
@@ -185,6 +186,7 @@ WAIT_MAX = 6 * 60             # in the room, wait this long at most for the next
 SHARE_ANSWER = 3.0            # seconds the game is given to say what became of a share
 ASKS = 3                      # an assistant or the way out that doesn't come is asked for this many times
 NO_ENTRY_LEFT = "_no_entry"   # in the day's list: the game gives no secret room entry any more today
+NO_TIME_LEFT = "_no_practice"  # ... nor any practice time
 # what the secret room is used for (the chores' "room_use"): not at all, to share arnebia, to practise, or both
 ROOM_USES = ("off", "share", "train", "both")
 SHARING = ("share", "both")
@@ -225,6 +227,8 @@ def room_use(cfg: dict[str, Any]) -> str:
     use = cfg.get("room_use")
     share = bool(cfg.get("secret_room"))
     if use in ROOM_USES and (use in SHARING) == share:
+        if use == "both" and not int(cfg.get("practice_minutes") or 0):
+            return "share"       # (an older version's "in, share, out")
         return str(use)
     if not share:
         return "off"
@@ -1340,7 +1344,9 @@ def pick_room(found: Iterable[Room], level: int, want: str = "", crowd: str = "e
     """The room to enter: one whose name has want in it (the player's choice) or else the highest
     level the character can take, and among those by crowd (CROWD); only rooms with a free place."""
     free = [r for r in found if r[3] < r[4] and (not level or r[0] <= level)]
-    want = " ".join(re.sub(r"(?i)\bsecret room\b|\blevel\s+\d+\b", " ", want).split())
+    named = " ".join(re.sub(r"(?i)\bsecret room\b|\blevel\s+\d+\b", " ", want).split())
+    # (a level alone, "Level 60", names no room: none is taken for it rather than the highest)
+    want = named or (want.strip() if re.search(r"(?i)\blevel\s+\d", want) else "")
     if want:
         free = [r for r in free if want.lower() in ("%s %s" % (r[1], r[2])).lower()
                 or want.lower() in r[1].lower()]
@@ -1375,7 +1381,7 @@ def _read_manager(b: Bot) -> tuple[str, bool]:
 
 SHARED, USED, NOT = "shared", "used", "not"    # what became of one share (_share)
 RECEIVING = "receiving"      # ... the player chosen has just received one (answered while choosing)
-GOT = r"You got \d+ Arnebia"
+GOT = r"You got \d+ Arnebia for .+ and yourself"
 COOLDOWN = r"Action cooldown"
 RECEIVING_SAID = r"receiving cooldown"
 
@@ -1453,7 +1459,7 @@ def _share_answer(b: Bot, mark: int) -> str:
         if any(re.search(RECEIVING_SAID, line, re.I) for line in lines):
             return RECEIVING
         if any(re.search(COOLDOWN, line, re.I) for line in lines):
-            return USED
+            return NOT      # (also said when reopened too fast: the menu tells a half hour's share made)
         if b.clock.time() >= end:
             return NOT
         b.sleep(0.3)
@@ -1489,8 +1495,10 @@ def _enter_room(b: Bot, cfg: dict[str, Any], check_only: bool, back_to: town.Pla
     if out_of_entries:
         put(who(b), NO_ENTRY_LEFT, True)        # no more trips today
         return False, say
-    if need_time and today and _no_time(today.group(1)):
-        return False, say
+    if today and _no_time(today.group(1)):
+        put(who(b), NO_TIME_LEFT, True)         # nothing more to practise today
+        if need_time:
+            return False, say
     if room is None:
         return False, none_free
     mid = b.map_id()
@@ -1566,7 +1574,8 @@ def _wait_slot(b: Bot, cfg: dict[str, Any], visit: secretroom.Visit) -> str:
         if why:
             return why
         if b.clock.time() >= look:
-            _share_while(b, cfg, visit, later=True)       # (nothing is asked once this one is made)
+            if _share_while(b, cfg, visit, later=True) >= SHARES_A_DAY:     # (nothing asked once this one is made)
+                return ""                                                   # (the day's last: nothing to wait for)
             look = b.clock.time() + RECHECK
         _pause(b, min(end, look) - b.clock.time())
     return ""
@@ -1590,9 +1599,15 @@ def _practise(b: Bot, cfg: dict[str, Any], visit: secretroom.Visit, share: bool)
     """The shares (waiting for each half hour), then the rest of the practice asked for. "" when
     it is all done, else why the stay is over (secretroom.tick)."""
     made = _share_while(b, cfg, visit) if share else shares(who(b))[0]
+    waited = False
     while share and made < SHARES_A_DAY:
-        if to_next_slot(b.clock.time()) > max(WAIT_MAX, visit.wait, visit.remaining(b.clock.time())):
+        now = b.clock.time()
+        # The next half hour too far to wait for: still stayed for while nothing was shared in this one
+        # (somebody may come; one last try as the next starts), since the entry is spent already.
+        if to_next_slot(now) > max(WAIT_MAX, visit.wait, visit.remaining(now)) \
+                and (waited or slot(now) in shares(who(b))[1]):
             break
+        waited = True
         why = _wait_slot(b, cfg, visit)
         if why:
             return why                  # (practice time ran out: the game sent us out...)
@@ -1657,6 +1672,14 @@ def _leave_room(b: Bot) -> None:
         if b.leave_instance() or atlas.kind(b.map_id()) != "secret_room":
             return
     b.log(_("couldn't leave the secret room - the character is still inside"), speak=True)
+
+
+def _out_if_inside(b: Bot) -> None:
+    """Nothing to do in the room we stand in: out of it, as a visit ends, or the drop time would run on."""
+    if atlas.kind(b.map_id()) == "secret_room":
+        b.log(_("secret room: nothing to do in there - going out"), speak=True)
+        b.close_dialogs()
+        _leave_room(b)
 
 
 def _unload_trip(b: Bot, visit: secretroom.Visit) -> bool:
@@ -1736,7 +1759,9 @@ def _visit(b: Bot, cfg: dict[str, Any], seconds: float, back_to: town.Place | No
     the drop time kept is used. share: False to practise only. wait: how far off the next half hour
     may be for its share to be waited for."""
     name = who(b)                  # the key _share_here writes the shares under
+    day = daily.game_day()
     b.share_tried = slot(b.clock.time())
+    b.room_ended = ""              # why the last stay ended early (secretroom.tick), if it did
     where = atlas.label(b.map_id())
     if seconds and secretroom.drop_reached(b, force=True):
         if until_done:
@@ -1748,9 +1773,11 @@ def _visit(b: Bot, cfg: dict[str, Any], seconds: float, back_to: town.Place | No
             raise Stopped(_("the next level needs only {n} experience", n=need))
         b.log(_("the next level needs only {n} experience - no practice in the secret room", n=need), speak=True)
         seconds = 0.0
-    if not share and not seconds:
+    left = share and shares(name)[0] < SHARES_A_DAY         # a share still to make today
+    if not seconds and not (left and _share_due(name, b.clock.time(), wait)):
+        _out_if_inside(b)
         return shares(name)[0], ""                  # nothing to practise or share: no entry spent
-    crowd = ("company" if share else "empty") if seconds else "full"
+    crowd = ("company" if left else "empty") if seconds else "full"
     visit = secretroom.Visit(left=seconds, read=_read_manager, wait=wait)
     back = False
     why = ""
@@ -1758,7 +1785,7 @@ def _visit(b: Bot, cfg: dict[str, Any], seconds: float, back_to: town.Place | No
         while True:
             if atlas.kind(b.map_id()) != "secret_room":
                 try:
-                    entered, said = _enter_room(b, cfg, False, back_to, need_time=until_done or back,
+                    entered, said = _enter_room(b, cfg, False, back_to, need_time=until_done or back or not share,
                                                 crowd=crowd)
                     if not entered:
                         raise Stopped(said)
@@ -1768,13 +1795,18 @@ def _visit(b: Bot, cfg: dict[str, Any], seconds: float, back_to: town.Place | No
                     b.log(_("couldn't go back to the secret room: {why}", why=e), speak=True)
                     break
                 where = said
+                if done_today(name).get(NO_TIME_LEFT):
+                    visit.left = 0.0        # the instructor says none is left: the shares only
             why = _in_room(b, cfg, visit, share)
             if why != "unload" or not _unload_trip(b, visit):
                 break
             back = True
     finally:
         secretroom.report(b, visit)
-        if not until_done:          # the daily chore's practice; "time": the game has no more today
+        b.room_ended = why
+        # the daily chore's practice; "time": the game has no more today. (A visit past the game's
+        # midnight is left out: it would count against the new day's.)
+        if not until_done and daily.game_day() == day:
             _note_practised(name, seconds - (0.0 if why == "time" else visit.left))
     return shares(name)[0], where
 
@@ -1811,14 +1843,43 @@ def trip_due(b: Bot) -> bool:
             and to_next_slot(now) <= trip_lead(cfg))
 
 
+def _share_due(name: str | None, now: float, wait: float) -> bool:
+    """This half hour's share is still to make, or the next half hour is near enough to wait for."""
+    return slot(now) not in shares(name)[1] or to_next_slot(now) <= wait
+
+
+def _nothing_to_share(name: str | None, now: float) -> tuple[str, bool] | None:
+    """(what to say, done for the day) when a chore has no share to make now."""
+    made = shares(name)[0]
+    if made >= SHARES_A_DAY:
+        return _("shared arnebia {n} of {all} times today", n=made, all=SHARES_A_DAY), True
+    if not _share_due(name, now, WAIT_MAX):
+        return _("this half hour's share is already made - the next one in {n} min",
+                 n=max(1, round(to_next_slot(now) / 60))), False
+    return None
+
+
+def _nothing_in_the_room(b: Bot, use: str, minutes: int, practise: int) -> tuple[str, bool] | None:
+    """(what to say, done for the day) when the chore has nothing to do in a room now."""
+    if done_today(who(b)).get(NO_ENTRY_LEFT) and atlas.kind(b.map_id()) != "secret_room":   # (inside: it goes on)
+        return _("no secret room entry left today"), True
+    if use in PRACTISING and not minutes:
+        return _("no practice minutes set"), False
+    if use == "train" and not practise:
+        return _("today's practice in the secret room is done"), True
+    return None if practise else _nothing_to_share(who(b), b.clock.time())
+
+
 def secret_room(b: Bot, cfg: dict[str, Any], check_only: bool):
     """A visit to share arnebia, to practise, or both (room_use). Done for the day once the day's
     five shares are made; a practice without sharing once it is done."""
     use = room_use(cfg)
     share = use in SHARING
     minutes = max(0, int(cfg.get("practice_minutes") or 0)) if use in PRACTISING else 0
-    # (what was practised earlier today isn't done again)
+    # (what was practised earlier today isn't done again, and nothing once the game has no more time)
     practise = max(0, minutes * 60 - int(done_today(who(b)).get(PRACTISED) or 0)) // 60
+    if done_today(who(b)).get(NO_TIME_LEFT):
+        practise = 0
     if check_only:
         if atlas.kind(b.map_id()) == "secret_room":
             _manager(b)
@@ -1826,30 +1887,28 @@ def secret_room(b: Bot, cfg: dict[str, Any], check_only: bool):
             return _("in {room}; practice time left: {m} minutes", room=atlas.label(b.map_id()),
                      m="?" if left is None else left // 60), False
         return _enter_room(b, cfg, True, crowd=("company" if share else "empty") if practise else "full")[1], False
-    if done_today(who(b)).get(NO_ENTRY_LEFT):
-        return _("no secret room entry left today"), True
-    if use in PRACTISING and not minutes:
-        return _("no practice minutes set"), False
-    if use == "train" and not practise:
-        return _("today's practice in the secret room is done"), True
-    if not practise:
-        made, used = shares(who(b))
-        if made >= SHARES_A_DAY:
-            return _("shared arnebia {n} of {all} times today", n=made, all=SHARES_A_DAY), True
-        now = b.clock.time()
-        if slot(now) in used and to_next_slot(now) > WAIT_MAX:
-            return _("this half hour's share is already made - the next one in {n} min",
-                     n=max(1, round(to_next_slot(now) / 60))), False
+    if nothing := _nothing_in_the_room(b, use, minutes, practise):
+        _out_if_inside(b)           # (left in there by a Stop: the drop time would run on)
+        return nothing
+    day = daily.game_day()
     try:
         made, where = share_visit(b, cfg, practise, share=share)
     except Respawned:           # (on the way or in the room: the chore is told, the others go on)
         raise Stopped(_("died on the secret room visit")) from None
+    except Stopped as e:
+        if use != "train" or secretroom.ends_the_run(b, e) or not done_today(who(b)).get(NO_TIME_LEFT):
+            raise
+        return _("today's practice in the secret room is done"), True
+    same_day = daily.game_day() == day            # (past the game's midnight, the new day's is still due)
     if not share:
         if not where:
             return _("no practice in the secret room this time"), False
-        return _("{room}: practised in the secret room", room=where), True
+        # (an assistant gone before its time: the rest is still to practise)
+        return _("{room}: practised in the secret room", room=where), same_day and b.room_ended != "gone"
+    if not where:               # (the practice was refused, with no share to make: nowhere was gone)
+        return _nothing_to_share(who(b), b.clock.time()) or (_("no practice in the secret room this time"), False)
     return _("{room}: shared arnebia {n} of {all} times today", room=where, n=made, all=SHARES_A_DAY), \
-        made >= SHARES_A_DAY
+        same_day and made >= SHARES_A_DAY
 
 
 def firing(b: Bot, cfg: dict[str, Any], check_only: bool) -> tuple[str, bool]:
