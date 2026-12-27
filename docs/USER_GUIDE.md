@@ -957,6 +957,8 @@ There is one exception: if a restock rule can refill the potion, the bot can res
 
 The bot also warns you when only 20 potions remain.
 
+While a speed fusion is on, the bot goes by your character's own maximum HP and MP: what the beast adds starts empty and goes when you get off, so no potion is drunk to fill it, and it neither rests nor counts as low HP. In a danger zone or on a poisoned map, where the beast stays on, its HP is filled as before.
+
 You can configure this behavior under **Character → Settings → Potions**.
 
 **Stopping after deaths**

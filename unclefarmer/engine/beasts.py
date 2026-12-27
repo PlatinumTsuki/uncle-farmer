@@ -95,7 +95,24 @@ def owned(b: Bot) -> list[dict[str, Any]]:
         about: dict[str, Any] = info.get(r["name"], {})
         r.update({k: v for k, v in about.items() if k != "text"})
         r.setdefault("kind", "unknown")
+    if rows:       # (every mount, dismount and walk reads the panel: the potions go by this)
+        b.beast_seen = (next((r for r in rows if r.get("active")), None),)
     return rows
+
+
+def speed_bonus(b: Bot) -> tuple[int, int] | None:
+    """(HP, MP) the Swift beast we ride adds to our maximums, as the game's texts say (0 for one they
+    don't describe): what a potion would fill for nothing, as it goes when we get off. None on no Swift
+    beast, and where its bonus protects us (a danger zone, a poisoned map). Goes by the panel as last
+    read: nothing is asked of the game."""
+    seen: tuple[dict[str, Any] | None] | None = getattr(b, "beast_seen", None)
+    active = seen[0] if seen else None
+    if active is None or active.get("kind") != "swift":
+        return None
+    zone = getattr(b, "zone", None)     # (asked only on a Swift one: the poison's check reads the game)
+    if zone is not None and (zone.holds_beast() or zone.keeps_beast_on(b)):
+        return None
+    return int(active.get("hp") or 0), int(active.get("mp") or 0)
 
 
 def owned_again(b: Bot) -> list[dict[str, Any]]:

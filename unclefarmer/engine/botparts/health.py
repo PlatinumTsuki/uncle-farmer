@@ -11,7 +11,7 @@ from typing import Any, Literal, NoReturn
 
 from ... import atlas, gamekeys, jsonio
 from ...i18n import _
-from .. import combat, followopts, hazards, poisonmap, potions, repair, teamhunt, zonefarm
+from .. import beasts, combat, followopts, hazards, poisonmap, potions, repair, teamhunt, zonefarm
 from .base import (CONFIRM, RESPAWN, STOPPING, LosingFight, Respawned, Stopped, is_respawn_menu, potion_kind)
 from ...link import GameLink
 from .parts import as_bot, Parts
@@ -33,6 +33,8 @@ STARTUP_VITALS_WAIT = 3.0  # seconds to wait for the first async ask vitals repl
 
 class HealthMixin(Parts):
     POTIONS_LOW = 20      # warn once when this few are left
+    _own_maxhp = 0.0      # max HP with no Swift beast on
+    _rode_at = 0.0        # last seen riding one: a sheet read then holds its bonus
     POTIONS_READ = 60.0      # seconds a reading of the hotkeys and potions stands
     POTIONS_READ_LOW = 5.0   # ... with a potion stack at POTIONS_LOW or under
     agent_ask: bool = False
@@ -668,7 +670,10 @@ class HealthMixin(Parts):
         from the highest MP read this run."""
         sheet: dict[str, Any] = me.get("sheet") or {}
         if sheet.get("maxmp"):
-            self.maxmp = sheet["maxmp"]
+            if now - sheet.get("age", 999) > self._rode_at + 1.5:
+                self.maxmp = sheet["maxmp"]
+            elif not self.maxmp and (bonus := beasts.speed_bonus(as_bot(self))):   # only read riding
+                self.maxmp = max(1, sheet["maxmp"] - bonus[1])
         best = None          # (arrived at, mp)
         v: dict[str, Any] = me.get("vitals") or {}
         if v and v.get("mp", -1) >= 0 and v.get("age_ms", 1e9) < 120000:
@@ -870,8 +875,7 @@ class HealthMixin(Parts):
         if getattr(self, "farming_on", None) is not None:
             teamhunt.observe(as_bot(self), me)
         now = self.clock.time()
-        hp, top = me.get("hp", 0), me.get("maxhp", 0) or 1
-        share = 100.0 * hp / top
+        hp = me.get("hp", 0)
         p = self.p
         # Any fall in our HP is an attack as far as the fusion beast is concerned (beasts.QUIET),
         # whatever the cast reports say: a hit they missed still keeps us in combat.
@@ -888,9 +892,12 @@ class HealthMixin(Parts):
         # often as the potion's cooldown allows.
         # (heal_with_skill says no in a safe zone too; asked here as well, cheaply, so the rule stands
         # whatever heal_with_skill is - skills_off reads the map once every few seconds)
+        # (by our own maximum HP: what a Swift beast adds is empty, and goes when we get off)
+        own_hp, own_top = self.own_hp(me)
+        share = 100.0 * own_hp / own_top
         healer = self.heal_with_skill(me, share, now) and not self.skills_off(me)
         self.support_between_fights(me, now)
-        self._hp_potion(hp, top, share, now, healer)
+        self._hp_potion(own_hp, own_top, share, now, healer)
         self._mp_potion(me, now)
         # Asking the game for our HP and MP (check_mp): with health_only_in_combat, at the start and in
         # fights only - and between fights while a debuff waits for our dispel, MP is below the blue
@@ -942,6 +949,33 @@ class HealthMixin(Parts):
                 self._potions_had[kind] = True
                 if kind not in self.practising_without:
                     self.practising_without.append(kind)
+
+    def own_hp(self, me: dict[str, Any]) -> tuple[float, float]:
+        """(HP, max HP) by our own maximum, without what the Swift beast we ride adds: a potion or a
+        rest would fill that for nothing, as it goes when we get off."""
+        hp, top = me.get("hp") or 0, me.get("maxhp") or 0
+        if not top:
+            return hp, 1
+        own = self._own_max_hp(top)
+        return min(hp, own), own
+
+    def own_hp_share(self, me: dict[str, Any]) -> float:
+        """own_hp, in percent."""
+        hp, top = self.own_hp(me)
+        return 100.0 * hp / top
+
+    def _own_max_hp(self, top: float) -> float:
+        """The maximum own_hp goes by."""
+        bonus = beasts.speed_bonus(as_bot(self))
+        if bonus is None:
+            if getattr(self, "beast_seen", None) is not None:      # (the panel read: we are on foot)
+                self._own_maxhp = top
+            return top
+        if top <= self._own_maxhp:
+            return top                       # got off by hand since the panel was read
+        self._rode_at = self.clock.time()
+        # (what it was before we got on; a run that began riding goes by the beast's own figures)
+        return self._own_maxhp if 0 < self._own_maxhp < top else max(1.0, top - bonus[0])
 
     def _hp_potion(self, hp: float, top: float, share: float, now: float, healer: Any) -> None:
         if getattr(self, "dying_on_purpose", False):
@@ -1025,7 +1059,7 @@ class HealthMixin(Parts):
     def _rest_up(self, me: dict[str, Any]) -> bool:
         """Nothing on us but HP well down: drink and wait before taking on the next monster,
         instead of pulling a new one (and its friends) at half HP."""
-        share = combat.hp_pct(me)
+        share = self.own_hp_share(me)
         if share >= self.p.get("rest_below", 60) or self.attackers():
             return False
         if self.clock.time() < getattr(self, "no_rest_until", 0):
@@ -1038,7 +1072,7 @@ class HealthMixin(Parts):
         while self.clock.time() < end:
             self.sleep(0.5)
             me = self.look_after()
-            now = combat.hp_pct(me)
+            now = self.own_hp_share(me)
             if now >= until or self.attackers() or hazards.inside(as_bot(self)):
                 break
             best = max(best, now)

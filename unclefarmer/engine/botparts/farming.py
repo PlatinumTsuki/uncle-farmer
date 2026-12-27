@@ -772,12 +772,11 @@ class FarmingMixin(Parts):
         try:
             while self.clock.time() < end:
                 me = self.look_after()
-                top = me.get("maxhp") or 1
-                share = 100.0 * me.get("hp", 0) / top
+                hp, top = self.own_hp(me)
                 key, name = self.potion("hp")
                 if not (key or name):
                     return              # no red potion and no skill here: nothing to wait for
-                if share >= min(float(self.FLEE_HEALED), self.potion_plan("hp", top)[0]):
+                if 100.0 * hp / top >= min(float(self.FLEE_HEALED), self.potion_plan("hp", top)[0]):
                     return
                 self.sleep(1.0)
         finally:
@@ -791,7 +790,7 @@ class FarmingMixin(Parts):
             return False                  # no skill heals us (a Swift beast's ride turns them off)
         mid = self.map_id()
         me = self.look_after()
-        if 100.0 * me.get("hp", 0) / (me.get("maxhp") or 1) >= self.FLEE_HEALED:
+        if self.own_hp_share(me) >= self.FLEE_HEALED:
             return True
         x, y = me.get("x"), me.get("y")
         if not isinstance(x, (int, float)) or not isinstance(y, (int, float)):
@@ -817,7 +816,7 @@ class FarmingMixin(Parts):
             best, best_at = -1.0, self.clock.time()
             while self.clock.time() < end:
                 me = self.look_after()
-                share = 100.0 * me.get("hp", 0) / (me.get("maxhp") or 1)
+                share = self.own_hp_share(me)
                 if share >= self.FLEE_HEALED:
                     healed = True
                     return True

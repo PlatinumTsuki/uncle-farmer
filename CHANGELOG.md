@@ -42,6 +42,10 @@
 - Practising stops before the next level as well as at the drop time you keep.
 - Broken gear that no toolbox can mend now ends the run during a trip to the secret room too. Before, the trip took it for a visit that had failed: the bot walked back to the farm and went on for about ten more minutes.
 
+**Speed fusion: no potion for its empty HP and MP**
+
+- While a speed fusion is on, potions, resting and the low HP stop go by your character's own maximum HP and MP. Before, the bot drank as soon as the beast went on, to fill a bonus that is lost on getting off. Danger zones and poisoned maps, where the beast stays on, are unchanged.
+
 **Fusion beasts: back on sooner**
 
 - After a fight, a beast goes back on once 8 seconds have passed, instead of 20 (measured in the game: a Swift beast was taken 6 seconds after the last hit). The other waits before a beast goes on are unchanged: 6 seconds without an attack, and 20 quiet seconds before going into a danger zone or Polson Wetland.

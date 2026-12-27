@@ -9,14 +9,17 @@ from collections.abc import Generator
 
 import contextlib
 import queue
+from types import SimpleNamespace
 
 import pytest
-from conftest import returning, stand_in, Clock
+from conftest import as_bot, returning, stand_in, Clock
 
 from unclefarmer.clock import CLOCK
 from unclefarmer import gamekeys, settings
+from unclefarmer.engine import beasts
 from unclefarmer.engine.botparts import health
 from unclefarmer.engine.botparts.base import Stopped
+from unclefarmer.engine.botparts.farming import FarmingMixin
 from unclefarmer.engine.botparts.health import HealthMixin
 from typing import Any
 
@@ -1051,3 +1054,93 @@ def test_the_heal_skill_mark_of_a_rest_follows_the_same_goal() -> None:
     assert combat.rest_goal({"rest_below": 60, "rest_until": 40}) == 60.0
     assert combat.rest_goal({"rest_below": 60, "rest_until": 90}) == 90.0
     assert combat.rest_goal({}) == 90.0
+
+
+# ---------------------------------------------------------------- what a speed fusion adds is not filled
+def on_beast(h: H, on: bool, kind: str = "swift") -> None:
+    """The fusion beast panel as last read: on a beast of that kind (it adds 500 HP and 600 MP), or not."""
+    h.beast_seen = ({"name": "Horse", "kind": kind, "hp": 500, "mp": 600, "active": True} if on else None,)
+
+
+def test_no_potion_for_the_hp_a_speed_fusion_adds(clock: Clock) -> None:
+    h = low_red(H(), hp=1000)
+    on_beast(h, False)
+    h.look_after()                                    # on foot, full
+    on_beast(h, True)
+    h._me = {"hp": 1000, "maxhp": 1500}                # getting on: the maximum goes up, not our HP
+    h.look_after()
+    assert h.keys_pressed == []
+    h._me = {"hp": 700, "maxhp": 1500}                 # hit on the way: missing what we keep
+    h.look_after()
+    assert h.keys_pressed == ["5"]
+
+
+@pytest.mark.parametrize("hp, drinks", [(1000, False), (700, True)])
+def test_a_run_that_began_riding_goes_by_the_beast_s_figures(clock: Clock, hp: int, drinks: bool) -> None:
+    h = low_red(H(), hp=hp, top=1500)
+    on_beast(h, True)
+    h.look_after()
+    assert bool(h.keys_pressed) is drinks
+
+
+BIG_SPEED = ({"name": "Horse", "kind": "swift", "hp": 4000, "mp": 0, "active": True},)
+
+
+def test_no_rest_and_no_panic_stop_for_the_hp_a_speed_fusion_adds(clock: Clock) -> None:
+    h = low_red(H({"stop_on_panic": True, "panic_below": 30, "panic_after": 3, "rest_below": 60}), hp=1000)
+    on_beast(h, False)
+    h.look_after()
+    h.beast_seen = BIG_SPEED
+    h._me = {"hp": 1000, "maxhp": 5000}               # full, and 20% of the figure with the beast's
+    assert h._rest_up(h._me) is False and h.sleeps == []
+    for _ in range(3):
+        clock.advance(5)
+        h.look_after()                                # would have stopped the run
+    h._me = {"hp": 200, "maxhp": 5000}                # really hurt: 20% of our own
+    h.look_after()
+    clock.advance(5)
+    with pytest.raises(Stopped):
+        h.look_after()
+
+
+class Town(H, FarmingMixin):
+    """H, with the farm's healing up after a flee."""
+
+
+def test_healing_up_in_town_waits_for_none_of_a_speed_fusion_s_hp(clock: Clock) -> None:
+    h = Town()
+    low_red(h, hp=1000)
+    on_beast(h, False)
+    h.look_after()
+    h.beast_seen = BIG_SPEED
+    h._me = {"hp": 1000, "maxhp": 5000}
+    h._heal_in_town()
+    assert h.sleeps == [] and h.keys_pressed == []
+
+
+def test_a_fight_fusion_and_a_protecting_one_are_filled_as_before(clock: Clock) -> None:
+    h = low_red(H(), hp=1000, top=1500)
+    on_beast(h, True, "fierce")
+    h.look_after()
+    assert h.keys_pressed == ["5"]
+    h = low_red(H(), hp=1000, top=1500)
+    on_beast(h, True)
+    h.zone = SimpleNamespace(holds_beast=lambda: True, keeps_beast_on=lambda b: False)  # type: ignore[attr-defined]
+    assert beasts.speed_bonus(as_bot(h)) is None
+
+
+def test_a_sheet_read_while_riding_does_not_raise_our_own_mp(clock: Clock) -> None:
+    h = H({"mp_key": "6", "mp_potion": "Large Blue Potion", "mp_below": 80, "mp_cooldown": 3})
+    on_beast(h, False)
+    h._me = {"hp": 1000, "maxhp": 1000, "sheet": {"maxmp": 1000, "mp": 1000, "age": 0}}
+    h.look_after()
+    on_beast(h, True)
+    clock.advance(5)
+    h._me = {"hp": 1000, "maxhp": 1500, "sheet": {"maxmp": 1600, "mp": 1000, "age": 0}}
+    h.look_after()
+    assert h.maxmp == 1000 and h.keys_pressed == []
+    on_beast(h, False)
+    clock.advance(5)
+    h._me = {"hp": 1000, "maxhp": 1000, "sheet": {"maxmp": 1600, "mp": 1000, "age": 5}}   # that same reading
+    h.look_after()
+    assert h.maxmp == 1000 and h.keys_pressed == []
