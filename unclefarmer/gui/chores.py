@@ -27,6 +27,11 @@ SCAN_CONSTRUCTIONS, PUBLISH_REPORT = wx.ID_HIGHEST + 111, wx.ID_HIGHEST + 112
 PUBLISH_KINDS = ("announcement", "broadcast", "system")
 
 
+def room_use_names() -> list[str]:
+    """The secret room's uses, in the order of chores.ROOM_USES."""
+    return [_("Don't use the room"), _("Share arnebia only"), _("Practise only"), _("Practise and share arnebia")]
+
+
 def donation_names():
     return [_("Don't donate"), _("10,000 arnebia (1,500 gang contribution)"),
             _("20,000 arnebia (3,000 gang contribution)"), _("20 diamonds (5,000 gang contribution)")]
@@ -233,8 +238,10 @@ class ChoresDialog(Dialog):
         self.turret_page(nb, c)
 
         panel, box = page(nb, _("Secret room"))
+        f = Form(panel)
+        self.use = f.choice(_("&Secret room:"), room_use_names(), chores.ROOM_USES.index(chores.room_use(c)))
+        box.Add(f.grid, 0, wx.EXPAND)
         f = group(panel, box, _("Sharing arnebia (both players get some; once in each half hour, 5 times a day)"))
-        self.room_on = f.check(_("Share arnebia in a &secret room"), c["secret_room"])
         self.share_with = f.text(_("Share &with (names, commas between, first one in the room first):"),
                                  c["share_with"])
         self.share_anyone = f.check(_("If none of them is in the room, share with &anyone there"), c["share_anyone"])
@@ -246,11 +253,11 @@ class ChoresDialog(Dialog):
         self.room = f.text(_("Room (part of its &name; empty: the highest level free room):"), c["room"])
         self.assistant = f.choice(_("Assistant (it &kills for you; you can't fight in there):"), assistant_names(),
                                   int(c["assistant"]) - 1)
-        self.minutes = f.number(_("&Practise for (minutes; 0: in, share, out; time inside uses drop time):"),
+        self.minutes = f.number(_("&Practise for (minutes; time inside uses drop time):"),
                                 c["practice_minutes"], 0, 180)
-        self.room_on.Bind(wx.EVT_CHECKBOX, lambda e: (e.Skip(), self.sync_sharing()))
-        self.trips.Bind(wx.EVT_CHECKBOX, lambda e: (e.Skip(), self.sync_sharing()))
-        self.sync_sharing()
+        self.use.Bind(wx.EVT_CHOICE, lambda e: (e.Skip(), self.sync_room()))
+        self.trips.Bind(wx.EVT_CHECKBOX, lambda e: (e.Skip(), self.sync_room()))
+        self.sync_room()
 
         panel, box = page(nb, _("When"))
         f = Form(panel)
@@ -280,13 +287,15 @@ class ChoresDialog(Dialog):
         self.SetSizerAndFit(root)
         self.SetMinSize(wx.Size(620, 520))
 
-    def sync_sharing(self) -> None:
-        """The daily visit (practising too) and the trips from the farm are for sharing: with no sharing
-        there is nothing to choose. The room and the assistant stay: practising for want of potions
-        uses them."""
-        share = self.room_on.GetValue()
+    def room_use(self) -> str:
+        return chores.ROOM_USES[max(0, self.use.GetSelection())]
+
+    def sync_room(self) -> None:
+        """Only what the chosen use of the room needs can be changed. The room and the assistant stay:
+        practising for want of potions uses them too."""
+        share, train = self.room_use() in chores.SHARING, self.room_use() in chores.PRACTISING
         for ctrl, on in ((self.share_with, share), (self.share_anyone, share), (self.trips, share),
-                         (self.lead, share and self.trips.GetValue()), (self.minutes, share)):
+                         (self.lead, share and self.trips.GetValue()), (self.minutes, train)):
             ctrl.Enable(on)
             enable_label(ctrl, on)
 
@@ -442,6 +451,12 @@ class ChoresDialog(Dialog):
                           wx.OK | wx.ICON_INFORMATION, self)
             self.pet.SetFocus()
             return
+        use = self.room_use()
+        if use in chores.PRACTISING and not self.minutes.GetValue():
+            wx.MessageBox(_("Choose how many minutes to practise in the secret room."), _("Secret room"),
+                          wx.OK | wx.ICON_INFORMATION, self)
+            show_control(self.minutes)
+            return
         self.cfg.update(bank=self.bank.GetValue(),
                         pet_rebirth=self.rebirth.GetValue(), pet=pet, rebirths=self.rebirths.GetValue(),
                         donation=DONATIONS[self.donation.GetSelection()],
@@ -451,7 +466,7 @@ class ChoresDialog(Dialog):
                         build_supply=self.build_supply.GetValue(), build_posts=self.build_posts.GetValue(),
                         feed=self.feed.GetValue(), contribution_chests=self.chests.GetValue(),
                         chest_count=self.chest_count.GetValue(),
-                        secret_room=self.room_on.GetValue(), room=self.room.GetValue().strip(),
+                        room_use=use, secret_room=use in chores.SHARING, room=self.room.GetValue().strip(),
                         assistant=self.assistant.GetSelection() + 1, practice_minutes=self.minutes.GetValue(),
                         share_with=self.share_with.GetValue().strip(), share_anyone=self.share_anyone.GetValue(),
                         share_trips=self.trips.GetValue(), trip_lead=self.lead.GetValue(),

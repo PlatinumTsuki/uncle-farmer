@@ -345,6 +345,19 @@ def test_travel_returns_at_once_when_already_on_the_goal_with_no_cell(monkeypatc
     b._travel(1041, None, set())
 
 
+@pytest.mark.parametrize("mid, mounted", [(1001, True), (205, False)])     # 205: a secret room
+def test_a_walk_inside_a_secret_room_takes_no_beast(monkeypatch: pytest.MonkeyPatch, mid: int,
+                                                    mounted: bool) -> None:
+    b = Bot()
+    b._map = mid
+    asked: list[str] = []
+    monkeypatch.setattr(beasts, "ensure", stand_in(beasts.ensure, lambda b, purpose: asked.append(purpose)))
+    monkeypatch.setattr(travel_mod, "plan",
+                        stand_in(travel_mod.plan, returning([{"do": "walk", "map": 1041, "cell": [7, 8]}])))
+    b._travel(1041, None, set())
+    assert b.walked == [(7, 8)] and bool(asked) is mounted
+
+
 def test_travel_walks_the_last_stretch_and_stops(monkeypatch: pytest.MonkeyPatch) -> None:
     b = Bot()
     monkeypatch.setattr(travel_mod, "plan",

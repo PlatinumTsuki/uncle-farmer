@@ -14,7 +14,7 @@ from ... import atlas, dangerzones, dungeons, jsonio, knowledge, travel
 from ...i18n import _
 from .. import (beasts, combat, combos, dungeonhold, hazards, keyslots, poisonmap, ridedoor, smith, teleskill,
                 tripplan, xpcard, zonewalk)
-from .base import (CONFIRM, STOPPING, NoWay, Stopped, note_failure)
+from .base import (CONFIRM, STOPPING, NoWay, Stopped, in_secret_room, note_failure)
 from .parts import as_bot, Parts
 
 
@@ -265,7 +265,8 @@ class TravelMixin(Parts):
             if not legs:
                 return
             self.walk_left = self._leg_walk(mid, legs[0])
-            beasts.ensure(as_bot(self), beasts.TRAVEL)   # again each leg: mounting waits out combat
+            if not in_secret_room(self):                  # (a walk to the room's storehouse: none in there)
+                beasts.ensure(as_bot(self), beasts.TRAVEL)   # again each leg: mounting waits out combat
             steps = travel.describe(legs)
             if steps != said and len(legs) > 1:
                 self.log(_("route to {map}: {steps}", map=atlas.label(dst), steps=" / ".join(steps)))

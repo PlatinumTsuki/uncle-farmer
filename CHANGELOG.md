@@ -24,6 +24,10 @@
 
 - A trip from the farm now waits in the room for the next half hour as long as it left before one (10 minutes by default), so one trip shares twice. Before, it waited six minutes at most: after a short way there it shared once and had to make a second trip.
 - **Daily chores → Secret room:** the trip from the farm and its minutes are greyed while sharing is unticked, and the minutes now say that the way to the instructor in town is included and that time in the room uses drop time.
+- **Daily chores → Secret room** has one list instead of the sharing box: don't use the room, share arnebia only, practise only, or practise and share. Practising no longer needs sharing. Saved settings are carried over.
+- The room taken follows why we go: the fullest to share, the emptiest to practise, the least crowded with someone in it for both.
+- A player who has just received a share is passed over for the next one.
+- The bot gets off its fusion beast on entering a secret room.
 - A share is counted only when the game confirms it: one it refused for its cooldown was counted, losing one of the day's five.
 - The drop time you keep and **Stop before the next level** are also heeded while the bot waits in the room for a share.
 - A room can be named as the game writes it ("... secret room"), and a name no free room has is said.

@@ -171,29 +171,42 @@ def gained_keys(before: dict[str, Any], after: dict[str, Any]) -> set[str]:
     return set(after) - set(before)
 
 
-def test_the_trip_from_the_farm_is_greyed_while_nothing_is_shared(frame: Any) -> None:
+@pytest.mark.parametrize("use, share, train", [("off", False, False), ("share", True, False),
+                                              ("train", False, True), ("both", True, True)])
+def test_the_secret_room_shows_what_its_use_needs(frame: Any, use: str, share: bool, train: bool) -> None:
+    from unclefarmer.engine import chores as engine
     from unclefarmer.gui import chores
-    stable("Hero", {"attack_keys": ["j"], "pk_mode": 2, "chores": {"secret_room": False, "share_trips": True}})
+    stable("Hero", {"attack_keys": ["j"], "pk_mode": 2,
+                    "chores": {"secret_room": False, "share_trips": True, "practice_minutes": 30}})
     d = chores.ChoresDialog(frame, "Hero")
     try:
-        def toggle(box: Any, on: bool) -> None:
-            box.SetValue(on)
-            box.GetEventHandler().ProcessEvent(wx.CommandEvent(wx.wxEVT_CHECKBOX, box.GetId()))
-
-        for ctrl in (d.share_with, d.share_anyone, d.trips, d.lead, d.minutes):
-            assert not ctrl.IsThisEnabled()
+        d.use.SetSelection(engine.ROOM_USES.index(use))
+        d.use.GetEventHandler().ProcessEvent(wx.CommandEvent(wx.wxEVT_CHOICE, d.use.GetId()))
+        for ctrl in (d.share_with, d.share_anyone, d.trips, d.lead):
+            assert ctrl.IsThisEnabled() is share
+        assert d.minutes.IsThisEnabled() is train
         assert d.room.IsThisEnabled() and d.assistant.IsThisEnabled()     # practising for want of potions uses them
-        toggle(d.room_on, True)
-        assert d.trips.IsThisEnabled() and d.lead.IsThisEnabled() and d.minutes.IsThisEnabled()
-        toggle(d.trips, False)
-        assert d.trips.IsThisEnabled() and not d.lead.IsThisEnabled()
-        toggle(d.room_on, False)
-        assert not d.trips.IsThisEnabled() and not d.lead.IsThisEnabled()
         save(d)
     finally:
         d.Destroy()
     kept = parsed(profile_path())["chores"]                   # a greyed choice is kept, not lost
-    assert kept["share_trips"] is False and kept["trip_lead"] == 10
+    assert kept["room_use"] == use and kept["secret_room"] is share
+    assert kept["share_trips"] is True and kept["trip_lead"] == 10 and kept["practice_minutes"] == 30
+
+
+def test_practising_with_no_minutes_is_not_saved(frame: Any) -> None:
+    from unclefarmer.engine import chores as engine
+    from unclefarmer.gui import chores
+    stable("Hero", {"attack_keys": ["j"], "pk_mode": 2})
+    SAID.clear()
+    d = chores.ChoresDialog(frame, "Hero")
+    try:
+        d.use.SetSelection(engine.ROOM_USES.index("train"))
+        save(d)
+    finally:
+        d.Destroy()
+    assert any("how many minutes" in str(line) for line in SAID)
+    assert "chores" not in parsed(profile_path())
 
 
 def test_the_button_these_tests_press_really_saves(frame: Any) -> None:

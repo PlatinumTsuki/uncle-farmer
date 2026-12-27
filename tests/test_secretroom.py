@@ -12,7 +12,7 @@ import pytest
 import test_chores
 
 from conftest import Clock, as_bot, returning
-from test_chores import Game, cfg, room_game
+from test_chores import Game, cfg, room_game, trip_bot
 from test_corpses import Game as CorpseGame, theirs
 from test_fighting import Bot as Fighter, profile
 
@@ -913,3 +913,104 @@ def test_a_run_carried_on_out_of_potions_does_not_walk_back_to_its_farm(
         return
     with pytest.raises(Stopped, match="out of red potions"):
         check(as_bot(b), 5302, False)  # pyright: ignore[reportArgumentType]
+
+
+# ---------------------------------------------------------------------------------------- the room's four uses
+@pytest.mark.parametrize("own, use", [
+    ({}, "off"),
+    ({"secret_room": True}, "share"),                                        # as published versions save it
+    ({"secret_room": True, "practice_minutes": 30}, "both"),
+    ({"secret_room": False, "practice_minutes": 30}, "off"),
+    ({"room_use": "train", "secret_room": False, "practice_minutes": 30}, "train"),
+    ({"room_use": "share", "secret_room": True, "practice_minutes": 30}, "share"),   # minutes kept, not used
+    ({"room_use": "share", "secret_room": False}, "off"),                    # unticked since by an older version
+    ({"room_use": "train", "secret_room": True}, "share"),                   # ticked since by an older version
+])
+def test_the_rooms_use_agrees_with_what_an_older_version_saved(own: dict[str, Any], use: str) -> None:
+    assert chores.room_use(chores.config({"chores": own})) == use
+
+
+@pytest.mark.parametrize("crowd, picked", [("full", 1), ("empty", 3), ("company", 2)])
+def test_the_room_among_the_highest_follows_why_we_go(crowd: str, picked: int) -> None:
+    found = chores.rooms(["Level 80 Orcs shard secret room %d Number of people %d/12" % (n, people)
+                          for n, people in ((1, 6), (2, 1), (3, 0))]
+                         + ["Level 60 tomb shard secret room 1 Number of people 11/12"])
+    got = chores.pick_room(found, 89, crowd=crowd)
+    assert got is not None and (got[0], got[2]) == (80, picked)
+
+
+@pytest.mark.parametrize("over, crowd", [
+    ({"secret_room": True}, "full"), ({"secret_room": True, "practice_minutes": 30}, "company"),
+    ({"room_use": "train", "practice_minutes": 30}, "empty")])
+def test_a_visit_asks_for_the_room_that_suits_it(world: type[Game], monkeypatch: pytest.MonkeyPatch,
+                                                 over: dict[str, Any], crowd: str) -> None:
+    asked: list[str] = []
+    real = chores.pick_room
+
+    def pick(found: Any, level: int, want: str = "", crowd: str = "empty") -> Any:
+        asked.append(crowd)
+        return real(found, level, want, crowd)
+    monkeypatch.setattr(chores, "pick_room", pick)
+    g, _state = room_game(world)
+    g.clock.now = 1000 * HALF + 300
+    chores.run(as_bot(g), cfg(**over))
+    assert asked[:1] == [crowd]
+
+
+def test_practising_alone_shares_nothing_and_is_done_for_the_day(world: type[Game]) -> None:
+    g, state = room_game(world)
+    g.clock.now = 1000 * HALF + 300
+    out = chores.run(as_bot(g), cfg(room_use="train", practice_minutes=5))
+    assert state.shared == [] and state.assistant is not None and g.left is True
+    assert "practised" in out[0][1] and "secret_room" in chores.done_today("Hero")
+
+
+def test_practising_with_no_minutes_goes_nowhere(world: type[Game]) -> None:
+    g, state = room_game(world)
+    out = chores.run(as_bot(g), cfg(room_use="train", practice_minutes=0))
+    assert state.entered is None and "minutes" in out[0][1]
+
+
+def test_off_is_neither_a_chore_nor_a_trip(world: type[Game]) -> None:
+    g = trip_bot(world, 1000 * HALF - 9 * 60)
+    g.p["chores"] = cfg(room_use="off", share_trips=True)
+    assert not chores.wanted(g.p["chores"], "secret_room") and not chores.trip_due(as_bot(g))
+
+
+def test_who_has_just_received_a_share_is_passed_over(world: type[Game]) -> None:
+    g, state = room_game(world)
+    g.clock.now = 1000 * HALF + 300
+    g.say("Welcome")
+
+    def refused(_g: Game) -> None:
+        _g.say("Operation failed. The player is in the receiving cooldown.")
+
+    def takes(_g: Game) -> None:
+        state.shared.append("Ally")
+        _g.say("You got 36323 Arnebia for Ally and yourself.")
+    g.pages["players"] = [("Stranger; Warrior; male ; level 79", refused),
+                          ("Ally; Sorceress; female ; level 79", takes)]
+    chores.share_visit(as_bot(g), cfg(secret_room=True))
+    assert state.shared == ["Ally"] and chores.shares("Hero") == (1, {1000})
+    assert any("Stranger has just received a share" in ln for ln in g.lines)
+
+
+def test_everyone_having_just_received_one_is_said_and_not_counted(world: type[Game]) -> None:
+    g, _state = room_game(world)
+    g.clock.now = 1000 * HALF + 300
+    g.say("Welcome")
+    g.pages["players"] = [("Stranger; Warrior; male ; level 79",
+                           lambda _g: _g.say("Operation failed. The player is in the receiving cooldown."))]
+    chores.share_visit(as_bot(g), cfg(secret_room=True))
+    assert chores.shares("Hero") == (0, set())
+    assert any("everyone to share with has just received a share" in ln for ln in g.lines)
+
+
+def test_the_beast_is_taken_off_on_entering(world: type[Game], monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[int] = []
+    def take_off(b: Any) -> None:
+        seen.append(b.map_id())
+    monkeypatch.setattr(chores.beasts, "take_off", take_off)
+    g, _state = room_game(world)
+    chores.share_visit(as_bot(g), cfg(secret_room=True))
+    assert seen == [209]                                 # once, in the room

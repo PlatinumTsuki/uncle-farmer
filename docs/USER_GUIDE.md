@@ -1551,23 +1551,32 @@ A turret is written down for the day when the shot is made, when the game says i
 
 **Check only** opens each turret's Fire menu and says what it would hit, but never fires.
 
+**The secret room: what it is used for**
+
+The **Secret room** list at the top of the **Secret room** page of Daily chores says what the room is for, and only the settings that use needs can be changed:
+
+- **Don't use the room**
+- **Share arnebia only**
+- **Practise only**
+- **Practise and share arnebia**
+
+The bot takes the highest level room the character can enter, and among those: the fullest to share, so that there is someone to share with; the emptiest to practise, for the best drop; and for both, the least crowded one that still has someone. It gets off its fusion beast on entering, so that the fusion is not spent in there.
+
 **Secret room: sharing arnebia**
 
 The secret room allows players to share arnebia. Sharing is available once during each half-hour period, at :00 and :30. You can do this five times per day, and both players receive arnebia.
 
 Uncle Farmer handles the timing by entering shortly before the half-hour mark. For example, it may enter at 10:28, share, wait until 10:30, share again, and then leave.
 
-While farming, the bot can handle this automatically, when **Share arnebia in a secret room** is ticked and so is **While farming, go and share just before each half hour, then come back** (greyed while sharing is unticked). It leaves the farming area a few minutes before a half-hour sharing opportunity that has not yet been completed, goes to an instructor in town, shares, waits in the room for the half hour to start, shares again, and walks back to the farm. The default is 10 minutes before, the way there included, and it waits in the room for up to as long. Time in the room uses drop time. It continues until all five daily shares are completed.
+While farming, the bot can handle this automatically, when the room is used to share and **While farming, go and share just before each half hour, then come back** is ticked. It leaves the farming area a few minutes before a half-hour sharing opportunity that has not yet been completed, goes to an instructor in town, shares, waits in the room for the half hour to start, shares again, and walks back to the farm. The default is 10 minutes before, the way there included, and it waits in the room for up to as long. Time in the room uses drop time. It continues until all five daily shares are completed.
 
-It tries to share with the players whose names you have entered first. If none of them are available, it can share with someone else in the room.
+It tries to share with the players whose names you have entered first. If none of them are available, it can share with someone else in the room. A player who has just received a share cannot receive another for about a quarter of an hour: the bot then tries the next one.
 
 A share counts only when the game confirms it; when the game says this half hour has had its share, nothing is counted. The bot says aloud what became of each share, and when it starts waiting. When the game gives no entry any more that day, it stops going. A daily visit with no practice asked is not made when there is nothing left to share.
 
 **Practising in the secret room**
 
-Practising with the daily chores needs **Share arnebia in a secret room** ticked: the visit is made for sharing. The **Room** and **Assistant** settings are also used when practising for want of potions. A room name may be typed as the game shows it.
-
-Practising is a separate setting from sharing: **Practise for (minutes; 0: in, share, out; time inside uses drop time)** on the **Secret room** page, zero by default. An assistant, summoned from the Secret room Manager, kills monsters for you. Your character can walk in the room but cannot attack, so no potions are needed there. Time spent in the room counts against your daily drop time in public areas.
+Practising is chosen with the **Secret room** list, with or without sharing, and lasts the minutes of **Practise for (minutes; time inside uses drop time)**. The **Room** and **Assistant** settings are also used when practising for want of potions. A room name may be typed as the game shows it. An assistant, summoned from the Secret room Manager, kills monsters for you. Your character can walk in the room but cannot attack, so no potions are needed there. Time spent in the room counts against your daily drop time in public areas.
 
 While the bot is in the room, practising or waiting for the next half hour, it looks after it:
 
@@ -1580,7 +1589,7 @@ While the bot is in the room, practising or waiting for the next half hour, it l
 
 **Out of potions: practise before stopping**
 
-With **Before stopping, practise in the secret room** ticked (Character → Settings → Potions; off by default, and greyed while **Stop when the potions run out** is unticked), running out of potions while farming does not end the run at once. The character goes to the secret room and practises until the day's practice time is used up or the drop time is down to what you save, then the run ends as it would have, with **After farming** included. The room and the assistant are those of the **Secret room** page of Daily chores. Arnebia is shared there only when **Share arnebia in a secret room** is ticked; **Practise for** is not used. It never happens in a dungeon or while following a player. When there is no free room, no entry, no practice time or no drop time left, or the server is about to restart, the run stops as usual and says why.
+With **Before stopping, practise in the secret room** ticked (Character → Settings → Potions; off by default, and greyed while **Stop when the potions run out** is unticked), running out of potions while farming does not end the run at once. The character goes to the secret room and practises until the day's practice time is used up or the drop time is down to what you save, then the run ends as it would have, with **After farming** included. The room and the assistant are those of the **Secret room** page of Daily chores. Arnebia is shared there only when the **Secret room** list includes sharing; **Practise for** is not used. It never happens in a dungeon or while following a player. When there is no free room, no entry, no practice time or no drop time left, or the server is about to restart, the run stops as usual and says why.
 
 **Check only and automatic chores**
 

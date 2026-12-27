@@ -579,7 +579,7 @@ class WalkingMixin(Parts):
             hazards.require_out(as_bot(self))    # (engine/hazards; no walk goes on from a zone we can't leave)
         if self.map_id() != mid:
             return True
-        if getattr(self, "traveling", False) and not self.in_fight:
+        if getattr(self, "traveling", False) and not self.in_fight and not in_secret_room(self):
             self._note_walk_left()
             beasts.ensure(as_bot(self), beasts.TRAVEL)
             return self.map_id() != mid

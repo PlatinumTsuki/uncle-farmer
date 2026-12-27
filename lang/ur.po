@@ -654,9 +654,8 @@ msgstr "&Plan:"
 msgid "&Plans"
 msgstr "&Mansoobe"
 
-msgid "&Practise for (minutes; 0: in, share, out; time inside uses drop time):"
-msgstr ""
-"Mashq kitni &der (minute; 0: andar, share, bahar; andar ka waqt drop time leta hai):"
+msgid "&Practise for (minutes; time inside uses drop time):"
+msgstr "Mashq kitni &der (minute; andar ka waqt drop time leta hai):"
 
 msgid "&Prepare a report for the developers"
 msgstr "Developers ke liye &report tayyar karein"
@@ -760,6 +759,9 @@ msgstr "&Script ke commands"
 
 msgid "&Search"
 msgstr "&Dhoondein"
+
+msgid "&Secret room:"
+msgstr "&Secret room:"
 
 msgid ""
 "&Sell all the bag's collection of the kinds bought to the town's buyers when done (except what you keep)"
@@ -1897,6 +1899,9 @@ msgstr "Doosra chunein"
 msgid "Choose at least one officer."
 msgstr "Kam az kam ek officer chuno."
 
+msgid "Choose how many minutes to practise in the secret room."
+msgstr "Secret room mein kitne minute mashq karni hai, chunein."
+
 msgid "Choose in a dialog"
 msgstr "Dialog mein chunein"
 
@@ -2393,6 +2398,9 @@ msgstr "Na jaayein"
 
 msgid "Don't refill, just tell me"
 msgstr "Dobara na bharein, sirf batayein"
+
+msgid "Don't use the room"
+msgstr "Room istemaal na karein"
 
 msgid "Done this game day (it starts at 00:00 GMT):"
 msgstr "Is game din mein ho chuka (din 00:00 GMT par shuru hota hai):"
@@ -4736,6 +4744,12 @@ msgid ""
 msgstr ""
 "Potions sirf is raqam se upar ke arnebia se khareedi jati hain: agar kaafi na ho to bot kam ya koi nahi khareedta, aur bata deta hai."
 
+msgid "Practise and share arnebia"
+msgstr "Mashq karein aur arnebia share karein"
+
+msgid "Practise only"
+msgstr "Sirf mashq"
+
 msgid "Prepare a report"
 msgstr "Report tayyar karein"
 
@@ -5447,8 +5461,8 @@ msgid "Share &with (names, commas between, first one in the room first):"
 msgstr ""
 "Kis ke saath share karein (&naam, beech mein comma; kamre mein jo pehle mile):"
 
-msgid "Share arnebia in a &secret room"
-msgstr "Secret room mein &arnebia share karein"
+msgid "Share arnebia only"
+msgstr "Sirf arnebia share karein"
 
 msgid ""
 "Sharing arnebia (both players get some; once in each half hour, 5 times a day)"
@@ -10034,6 +10048,12 @@ msgstr ""
 msgid "no potions"
 msgstr "koi potion nahi"
 
+msgid "no practice in the secret room this time"
+msgstr "is baar secret room mein mashq nahi"
+
+msgid "no practice minutes set"
+msgstr "mashq ke minute set nahi"
+
 msgid "no reason given"
 msgstr "koi wajah nahi batayi"
 
@@ -10871,6 +10891,9 @@ msgstr "khufiya kamra (waqt ke sath mashq)"
 msgid "secret room storehouse: {items}"
 msgstr "secret room ka storehouse: {items}"
 
+msgid "secret room: everyone to share with has just received a share"
+msgstr "secret room: jin se share ho sakta tha sab ko abhi share mil chuka hai"
+
 msgid "secret room: nobody to share arnebia with yet"
 msgstr "secret room: abhi arnebia share karne ke liye koi nahi"
 
@@ -10907,6 +10930,9 @@ msgstr "secret room: aaj ka mashq ka waqt khatam ho gaya"
 
 msgid "secret room: waiting for the next half hour ({n} min)"
 msgstr "secret room: agle aadhe ghante ka intezaar ({n} min)"
+
+msgid "secret room: {name} has just received a share - trying someone else"
+msgstr "secret room: {name} ko abhi share mila hai - kisi aur se koshish"
 
 msgid "secret room: {who}"
 msgstr "secret room: {who}"
@@ -14461,6 +14487,9 @@ msgstr "{query}: {pages} safhe, {lots} lots parhe"
 msgid "{role} while following"
 msgstr "follow karte waqt {role}"
 
+msgid "{room}: practised in the secret room"
+msgstr "{room}: secret room mein mashq ho gayi"
+
 msgid "{room}: shared arnebia {n} of {all} times today"
 msgstr "{room}: aaj {all} mein se {n} baar arnebia share kiya"
 
@@ -14841,6 +14870,10 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 #~ msgid "&Pause between attack keys (seconds):"
 #~ msgstr "Attack keys ke darmiyan &waqfa (second):"
 
+#~ msgid "&Practise for (minutes; 0: in, share, out; time inside uses drop time):"
+#~ msgstr ""
+#~ "Mashq kitni &der (minute; 0: andar, share, bahar; andar ka waqt drop time leta hai):"
+
 #~ msgid "&Sell the collection to the town's buyers when done"
 #~ msgstr "Kaam ke baad collection shehar ke buyers ko &bechein"
 
@@ -15136,6 +15169,9 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 #~ msgid "Shard prices change at the Shard Market, so these prices are estimated:"
 #~ msgstr ""
 #~ "Shard Market mein shards ki qeematein badalti rehti hain, is liye yeh qeematein andaza hain:"
+
+#~ msgid "Share arnebia in a &secret room"
+#~ msgstr "Secret room mein &arnebia share karein"
 
 #~ msgid "Sound Silencer"
 #~ msgstr "Sound khamosh karne wala"

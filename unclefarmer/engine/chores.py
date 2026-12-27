@@ -85,7 +85,7 @@ from typing import Any
 from .. import atlas, daily, jsonio, keepkeys, knowledge, paths, settings
 from ..clock import clock_for
 from ..i18n import _
-from . import crafting, gearthrow, secretroom, town, turretfire
+from . import beasts, crafting, gearthrow, secretroom, town, turretfire
 from .bot import CONFIRM, Bot, Stopped
 from .botparts.base import GameBroken, GameLost, Respawned, WrongCharacter
 from .secretroom import practice_left
@@ -185,6 +185,12 @@ WAIT_MAX = 6 * 60             # in the room, wait this long at most for the next
 SHARE_ANSWER = 3.0            # seconds the game is given to say what became of a share
 ASKS = 3                      # an assistant or the way out that doesn't come is asked for this many times
 NO_ENTRY_LEFT = "_no_entry"   # in the day's list: the game gives no secret room entry any more today
+# what the secret room is used for (the chores' "room_use"): not at all, to share arnebia, to practise, or both
+ROOM_USES = ("off", "share", "train", "both")
+SHARING = ("share", "both")
+PRACTISING = ("train", "both")
+PASS_MOST = 5                 # players who have just received a share passed over in one go, at most
+REOPEN = 1.5                  # seconds before the Manager is asked again (too soon: "Action cooldown")
 TRIP_CHECK = 20.0             # seconds between a farming run's looks at whether a share trip is due
 ROOM = re.compile(r"Level\s+(\d+)\s+(.+?)\s+secret room\s+(\d+).*?Number of people\s*(\d+)\s*/\s*(\d+)", re.I)
 PLAYER = re.compile(r"^\s*([^;]+?)\s*;\s*[A-Za-z]+\s*;\s*(?:male|female)\b", re.I)
@@ -206,7 +212,22 @@ def config(p: dict[str, Any]) -> dict[str, Any]:
     return {**copy.deepcopy(DEFAULTS), **own}     # never the defaults' own lists and dicts
 
 
+def room_use(cfg: dict[str, Any]) -> str:
+    """What the secret room is for (ROOM_USES). The choice the window saves stands while it agrees with
+    the older keys, which a published version still reads and writes ("secret_room": sharing is on);
+    else they say it: sharing with minutes of practice is both, without it sharing only."""
+    use = cfg.get("room_use")
+    share = bool(cfg.get("secret_room"))
+    if use in ROOM_USES and (use in SHARING) == share:
+        return str(use)
+    if not share:
+        return "off"
+    return "both" if int(cfg.get("practice_minutes") or 0) > 0 else "share"
+
+
 def wanted(cfg: dict[str, Any], chore: str) -> bool:
+    if chore == "secret_room":
+        return room_use(cfg) != "off"
     if chore == "donation":
         return cfg.get("donation", "off") in DONATIONS
     if chore == "construction":
@@ -1300,15 +1321,24 @@ def rooms(texts: Iterable[str]) -> list[Room]:
     return out
 
 
-def pick_room(found: Iterable[Room], level: int, want: str = "") -> Room | None:
+# among rooms of the same level: the emptiest to practise (the best drop), the fullest to share (someone
+# to share with), the least crowded that still has someone for both
+CROWD: dict[str, Callable[[Room], tuple[int, ...]]] = {
+    "empty": lambda r: (r[0], -r[3]),
+    "full": lambda r: (r[0], r[3]),
+    "company": lambda r: (r[0], r[3] > 0, -r[3]),
+}
+
+
+def pick_room(found: Iterable[Room], level: int, want: str = "", crowd: str = "empty") -> Room | None:
     """The room to enter: one whose name has want in it (the player's choice) or else the highest
-    level the character can take, the emptier first among equals; only rooms with a free place."""
+    level the character can take, and among those by crowd (CROWD); only rooms with a free place."""
     free = [r for r in found if r[3] < r[4] and (not level or r[0] <= level)]
     want = " ".join(re.sub(r"(?i)\bsecret room\b|\blevel\s+\d+\b", " ", want).split())
     if want:
         free = [r for r in free if want.lower() in ("%s %s" % (r[1], r[2])).lower()
                 or want.lower() in r[1].lower()]
-    return max(free, key=lambda r: (r[0], -r[3]), default=None)
+    return max(free, key=CROWD[crowd], default=None)
 
 
 def _manager(b: Bot) -> None:
@@ -1338,49 +1368,69 @@ def _read_manager(b: Bot) -> tuple[str, bool]:
 
 
 SHARED, USED, NOT = "shared", "used", "not"    # what became of one share (_share)
+RECEIVING = "receiving"      # ... the player chosen has just received one (answered while choosing)
 GOT = r"You got \d+ Arnebia"
 COOLDOWN = r"Action cooldown"
+RECEIVING_SAID = r"receiving cooldown"
 
 
 def _share(b: Bot, cfg: dict[str, Any], visit: secretroom.Visit | None = None) -> tuple[int | None, str]:
     """Share arnebia once, with the first of the player's names in the room (or anyone, if they
-    allow it). (the shares made today as the game counts them, or None when it didn't say; SHARED,
-    USED when the game says this half hour has had its share, or NOT)."""
+    allow it), passing over whoever has just received a share. (the shares made today as the game
+    counts them, or None when it didn't say; SHARED, USED when the game says this half hour has had
+    its share, or NOT)."""
+    passed: list[str] = []
+    while True:
+        made, got, name = _share_once(b, cfg, visit, passed)
+        if got != RECEIVING or len(passed) >= PASS_MOST:
+            return made, NOT if got == RECEIVING else got
+        b.log(_("secret room: {name} has just received a share - trying someone else", name=name))
+        passed.append(name)
+        b.close_dialogs()
+        b.sleep(REOPEN)
+
+
+def _share_once(b: Bot, cfg: dict[str, Any], visit: secretroom.Visit | None,
+                passed: list[str]) -> tuple[int | None, str, str]:
+    """One try of _share: (the game's count, what became of it, the player chosen)."""
     _manager(b)
     if visit is not None:
         visit.note(town.menu_text(b), b.clock.time())
     if b.choose(r"^\s*Share Arnebia") is None:
-        return None, NOT
+        return None, NOT, ""
     b.wait_dialog(3.0)
     text = town.menu_text(b)
     m = re.search(r"Choose a player;\s*(\d+)\s*/\s*(\d+)", text)
     made = int(m.group(1)) if m else None
     if m and int(m.group(1)) >= int(m.group(2)):
-        return made, NOT
+        return made, NOT, ""
     if re.search(r"CD\s+\d[^|]*remaining", text, re.I):
         b.log(_("secret room: this half hour's share is already made"), speak=True)
-        return made, USED
+        return made, USED, ""
     if b.choose(r"^\s*Choose a player") is None:
-        return made, NOT
+        return made, NOT, ""
     b.wait_dialog(3.0)
     players = [(p.group(1), t) for t in _texts(b, PLAYER.pattern) for p in [PLAYER.match(t)] if p]
     names = [w.strip().lower() for w in (cfg.get("share_with") or "").split(",") if w.strip()]
+    players = [p for p in players if p[0] not in passed]
     pick = next((p for w in names for p in players if p[0].lower() == w), None)
     if pick is None and cfg.get("share_anyone", True) and players:
         pick = players[0]
     if pick is None:
-        b.log(_("secret room: nobody to share arnebia with yet"), speak=True)
-        return made, NOT
+        b.log(_("secret room: everyone to share with has just received a share") if passed else
+              _("secret room: nobody to share arnebia with yet"), speak=True)
+        return made, NOT, ""
     mark = said_mark(b)
     b.choose(r"^\s*%s\s*;" % re.escape(pick[0]))
     confirm(b)
     got = _share_answer(b, mark)
     if got == SHARED:
         b.log(_("secret room: shared arnebia with {name}", name=pick[0]), speak=True)
-        return (made or 0) + 1, SHARED
-    b.log(_("secret room: this half hour's share is already made") if got == USED else
-          _("secret room: the game didn't confirm the share with {name}", name=pick[0]), speak=True)
-    return made, got
+        return (made or 0) + 1, SHARED, pick[0]
+    if got != RECEIVING:
+        b.log(_("secret room: this half hour's share is already made") if got == USED else
+              _("secret room: the game didn't confirm the share with {name}", name=pick[0]), speak=True)
+    return made, got, pick[0]
 
 
 def _share_answer(b: Bot, mark: int) -> str:
@@ -1392,6 +1442,8 @@ def _share_answer(b: Bot, mark: int) -> str:
         lines = said_since(b, mark)
         if any(re.search(GOT, line, re.I) for line in lines):
             return SHARED
+        if any(re.search(RECEIVING_SAID, line, re.I) for line in lines):
+            return RECEIVING
         if any(re.search(COOLDOWN, line, re.I) for line in lines):
             return USED
         if b.clock.time() >= end:
@@ -1400,10 +1452,11 @@ def _share_answer(b: Bot, mark: int) -> str:
 
 
 def _enter_room(b: Bot, cfg: dict[str, Any], check_only: bool, back_to: town.Place | None = None,
-                need_time: bool = False):
+                need_time: bool = False, crowd: str = "empty"):
     """From an instructor into the chosen secret room. (entered, what to say). back_to: where the
     trip goes afterwards (a farming run's farm): the instructor cheapest there and back is chosen.
-    need_time: we go in to practise only, so not when today's practice time is used up."""
+    need_time: we go in to practise only, so not when today's practice time is used up. crowd: which
+    of the rooms (pick_room)."""
     town.visit(b, "instructor", back_to=back_to)
     if b.choose(r"^\s*Secret room training") is None:
         return False, _("the instructor offers no secret room training")
@@ -1414,7 +1467,7 @@ def _enter_room(b: Bot, cfg: dict[str, Any], check_only: bool, back_to: town.Pla
     text = town.menu_text(b)
     today = re.search(r"training time is ([^,|]+), and you can enter (\d+) more times", text, re.I)
     found = rooms(_texts(b, r"secret room"))
-    room = pick_room(found, char_level(b), (cfg.get("room") or "").strip())
+    room = pick_room(found, char_level(b), (cfg.get("room") or "").strip(), crowd)
     say = today.group(0) if today else ""
     out_of_entries = bool(today) and int(today.group(2)) <= 0
     wanted_room = (cfg.get("room") or "").strip()
@@ -1552,6 +1605,7 @@ def _in_room(b: Bot, cfg: dict[str, Any], visit: secretroom.Visit, share: bool) 
     visit.begin(b.clock.time())
     press = True
     try:
+        beasts.take_off(b)        # no beast is needed in there, and it would spend its fusion
         for _asked in range(ASKS):
             if not _summon(b, cfg):
                 raise Stopped(_("the Secret room Manager summoned no assistant"))
@@ -1621,7 +1675,7 @@ def _unload_trip(b: Bot, visit: secretroom.Visit) -> bool:
 
 
 def share_visit(b: Bot, cfg: dict[str, Any], practise: int = 0,
-                back_to: town.Place | None = None) -> tuple[int, str]:
+                back_to: town.Place | None = None, share: bool = True) -> tuple[int, str]:
     """One visit: into a room, an assistant out (the game lets us share only then), a share in this
     half hour, another as the next one starts when that is near (or every half hour while
     practising for `practise` minutes), then out. (shares made today, where). back_to: where the
@@ -1629,7 +1683,7 @@ def share_visit(b: Bot, cfg: dict[str, Any], practise: int = 0,
     A farm's trip waits for the next half hour as long as it leaves before one (trip_lead): a short
     way there would otherwise share once and mean a second trip."""
     wait = WAIT_MAX if back_to is None else trip_lead(cfg)
-    return _visit(b, cfg, 60.0 * practise, back_to, wait=wait)
+    return _visit(b, cfg, 60.0 * practise, back_to, share=share, wait=wait)
 
 
 def trip_lead(cfg: dict[str, Any]) -> float:
@@ -1655,13 +1709,17 @@ def _visit(b: Bot, cfg: dict[str, Any], seconds: float, back_to: town.Place | No
             raise Stopped(_("the next level needs only {n} experience", n=need))
         b.log(_("the next level needs only {n} experience - no practice in the secret room", n=need), speak=True)
         seconds = 0.0
+    if not share and not seconds:
+        return shares(name)[0], ""                  # nothing to practise or share: no entry spent
+    crowd = ("company" if share else "empty") if seconds else "full"
     visit = secretroom.Visit(left=seconds, read=_read_manager, wait=wait)
     back = False
     try:
         while True:
             if atlas.kind(b.map_id()) != "secret_room":
                 try:
-                    entered, said = _enter_room(b, cfg, False, back_to, need_time=until_done or back)
+                    entered, said = _enter_room(b, cfg, False, back_to, need_time=until_done or back,
+                                                crowd=crowd)
                     if not entered:
                         raise Stopped(said)
                 except Stopped as e:
@@ -1686,7 +1744,7 @@ def practise_for_potions(b: Bot) -> None:
     if restarts.holding(b) is not None:     # (not put_off: its line is about trips to town)
         raise Stopped(_("the server restarts within minutes"))
     cfg = config(b.p)
-    _visit(b, cfg, secretroom.PRACTICE_MOST, until_done=True, share=bool(cfg.get("secret_room")))
+    _visit(b, cfg, secretroom.PRACTICE_MOST, until_done=True, share=room_use(cfg) in SHARING)
 
 
 def trip_due(b: Bot) -> bool:
@@ -1698,7 +1756,7 @@ def trip_due(b: Bot) -> bool:
         return False
     b.trip_checked = now
     cfg = config(b.p)
-    if not (cfg.get("secret_room") and cfg.get("share_trips")):
+    if not (room_use(cfg) in SHARING and cfg.get("share_trips")):
         return False
     if getattr(b, "share_tried", None) == slot(now):
         return False
@@ -1710,18 +1768,22 @@ def trip_due(b: Bot) -> bool:
 
 
 def secret_room(b: Bot, cfg: dict[str, Any], check_only: bool):
-    """A visit to share arnebia (and practise, when practice_minutes is set). Done for the day once
-    the day's five shares are made."""
+    """A visit to share arnebia, to practise, or both (room_use). Done for the day once the day's
+    five shares are made; a practice without sharing once it is done."""
+    use = room_use(cfg)
+    share = use in SHARING
+    practise = max(0, int(cfg.get("practice_minutes") or 0)) if use in PRACTISING else 0
     if check_only:
         if atlas.kind(b.map_id()) == "secret_room":
             _manager(b)
             left = practice_left(town.menu_text(b))
             return _("in {room}; practice time left: {m} minutes", room=atlas.label(b.map_id()),
                      m="?" if left is None else left // 60), False
-        return _enter_room(b, cfg, True)[1], False
-    practise = max(0, int(cfg.get("practice_minutes") or 0))
+        return _enter_room(b, cfg, True, crowd=("company" if share else "empty") if practise else "full")[1], False
     if done_today(who(b)).get(NO_ENTRY_LEFT):
         return _("no secret room entry left today"), True
+    if use in PRACTISING and not practise:
+        return _("no practice minutes set"), False
     if not practise:
         made, used = shares(who(b))
         if made >= SHARES_A_DAY:
@@ -1731,9 +1793,13 @@ def secret_room(b: Bot, cfg: dict[str, Any], check_only: bool):
             return _("this half hour's share is already made - the next one in {n} min",
                      n=max(1, round(to_next_slot(now) / 60))), False
     try:
-        made, where = share_visit(b, cfg, practise)
+        made, where = share_visit(b, cfg, practise, share=share)
     except Respawned:           # (on the way or in the room: the chore is told, the others go on)
         raise Stopped(_("died on the secret room visit")) from None
+    if not share:
+        if not where:
+            return _("no practice in the secret room this time"), False
+        return _("{room}: practised in the secret room", room=where), True
     return _("{room}: shared arnebia {n} of {all} times today", room=where, n=made, all=SHARES_A_DAY), \
         made >= SHARES_A_DAY
 

@@ -656,9 +656,9 @@ msgstr "&Plan :"
 msgid "&Plans"
 msgstr "&Plans"
 
-msgid "&Practise for (minutes; 0: in, share, out; time inside uses drop time):"
+msgid "&Practise for (minutes; time inside uses drop time):"
 msgstr ""
-"S'entraîner &pendant (minutes ; 0 : entrer, partager, sortir ; le temps passé dedans compte dans le temps de drop) :"
+"S'entraîner &pendant (minutes ; le temps passé dedans compte dans le temps de drop) :"
 
 msgid "&Prepare a report for the developers"
 msgstr "Préparer un r&apport pour les développeurs"
@@ -762,6 +762,9 @@ msgstr "Commandes de &script"
 
 msgid "&Search"
 msgstr "&Rechercher"
+
+msgid "&Secret room:"
+msgstr "&Salle secrète :"
 
 msgid ""
 "&Sell all the bag's collection of the kinds bought to the town's buyers when done (except what you keep)"
@@ -1909,6 +1912,10 @@ msgstr "Choisir un autre"
 msgid "Choose at least one officer."
 msgstr "Choisissez au moins un officier."
 
+msgid "Choose how many minutes to practise in the secret room."
+msgstr ""
+"Choisissez combien de minutes vous voulez vous entraîner dans la salle secrète."
+
 msgid "Choose in a dialog"
 msgstr "Choisir dans un dialogue"
 
@@ -2407,6 +2414,9 @@ msgstr "Ne pas partir"
 
 msgid "Don't refill, just tell me"
 msgstr "Ne pas réapprovisionner, seulement prévenir"
+
+msgid "Don't use the room"
+msgstr "Ne pas utiliser la salle"
 
 msgid "Done this game day (it starts at 00:00 GMT):"
 msgstr "Fait ce jour de jeu (il commence à 00:00 GMT) :"
@@ -4760,6 +4770,12 @@ msgid ""
 msgstr ""
 "Les potions ne sont achetées qu'avec l'arnebia au-dessus de ce montant : s'il n'y en a pas assez, le bot en achète moins ou aucune, et le dit."
 
+msgid "Practise and share arnebia"
+msgstr "S'entraîner et partager l'arnebia"
+
+msgid "Practise only"
+msgstr "S'entraîner seulement"
+
 msgid "Prepare a report"
 msgstr "Préparer un rapport"
 
@@ -5479,8 +5495,8 @@ msgid "Share &with (names, commas between, first one in the room first):"
 msgstr ""
 "Partager a&vec (noms séparés par des virgules, le premier présent dans la salle d'abord) :"
 
-msgid "Share arnebia in a &secret room"
-msgstr "Partager l'arnebia dans une salle &secrète"
+msgid "Share arnebia only"
+msgstr "Partager l'arnebia seulement"
 
 msgid ""
 "Sharing arnebia (both players get some; once in each half hour, 5 times a day)"
@@ -10099,6 +10115,12 @@ msgstr ""
 msgid "no potions"
 msgstr "aucune potion"
 
+msgid "no practice in the secret room this time"
+msgstr "pas d'entraînement dans la salle secrète cette fois"
+
+msgid "no practice minutes set"
+msgstr "aucune durée d'entraînement réglée"
+
 msgid "no reason given"
 msgstr "aucune raison donnée"
 
@@ -10937,6 +10959,10 @@ msgstr "salle secrète (entraînement chronométré)"
 msgid "secret room storehouse: {items}"
 msgstr "Storehouse de la salle secrète : {items}"
 
+msgid "secret room: everyone to share with has just received a share"
+msgstr ""
+"salle secrète : tous ceux avec qui partager viennent de recevoir un partage"
+
 msgid "secret room: nobody to share arnebia with yet"
 msgstr "salle secrète : personne avec qui partager l'arnebia pour l'instant"
 
@@ -10973,6 +10999,10 @@ msgstr "salle secrète : le temps d'entraînement du jour est épuisé"
 
 msgid "secret room: waiting for the next half hour ({n} min)"
 msgstr "salle secrète : attente de la prochaine demi-heure ({n} min)"
+
+msgid "secret room: {name} has just received a share - trying someone else"
+msgstr ""
+"salle secrète : {name} vient de recevoir un partage - essai avec quelqu'un d'autre"
 
 msgid "secret room: {who}"
 msgstr "salle secrète : {who}"
@@ -14548,6 +14578,9 @@ msgstr "{query} : {pages} pages, {lots} lots lus"
 msgid "{role} while following"
 msgstr "{role} pendant le suivi"
 
+msgid "{room}: practised in the secret room"
+msgstr "{room} : entraînement fait dans la salle secrète"
+
 msgid "{room}: shared arnebia {n} of {all} times today"
 msgstr "{room} : arnebia partagé {n} fois sur {all} aujourd'hui"
 
@@ -14928,6 +14961,10 @@ msgstr "{zone} ({map}) est une zone dangereuse : le bot n'y entre pas"
 #~ msgid "&Pause between attack keys (seconds):"
 #~ msgstr "&Pause entre les touches d'attaque (secondes) :"
 
+#~ msgid "&Practise for (minutes; 0: in, share, out; time inside uses drop time):"
+#~ msgstr ""
+#~ "S'entraîner &pendant (minutes ; 0 : entrer, partager, sortir ; le temps passé dedans compte dans le temps de drop) :"
+
 #~ msgid "&Sell the collection to the town's buyers when done"
 #~ msgstr "&Vendre la collection aux acheteurs de la ville à la fin"
 
@@ -15231,6 +15268,9 @@ msgstr "{zone} ({map}) est une zone dangereuse : le bot n'y entre pas"
 #~ msgid "Shard prices change at the Shard Market, so these prices are estimated:"
 #~ msgstr ""
 #~ "Les prix des shards changent au Shard Market, ces prix sont donc estimés :"
+
+#~ msgid "Share arnebia in a &secret room"
+#~ msgstr "Partager l'arnebia dans une salle &secrète"
 
 #~ msgid "Sound Silencer"
 #~ msgstr "Sound Silencer"

@@ -1050,7 +1050,8 @@ def test_a_farming_run_goes_to_share_and_comes_back(monkeypatch: pytest.MonkeyPa
     monkeypatch.setattr(chores, "trip_due", stand_in(chores.trip_due, lambda b: True))
     went: list[object] = []
 
-    def visit(b: object, cfg: dict[str, Any], practise: int = 0, back_to: object = None) -> tuple[int, str]:
+    def visit(b: object, cfg: dict[str, Any], practise: int = 0, back_to: object = None,
+              share: bool = True) -> tuple[int, str]:
         went.append(back_to)
         return 3, "ocean shard 2"
     monkeypatch.setattr(chores, "share_visit", stand_in(chores.share_visit, visit))
@@ -1071,7 +1072,8 @@ def test_a_share_trip_passes_over_a_failed_visit_but_not_the_run_s_own_end(monke
     if flag:
         setattr(stop, flag, True)
 
-    def visit(b: object, cfg: dict[str, Any], practise: int = 0, back_to: object = None) -> tuple[int, str]:
+    def visit(b: object, cfg: dict[str, Any], practise: int = 0, back_to: object = None,
+              share: bool = True) -> tuple[int, str]:
         raise stop
     monkeypatch.setattr(chores, "trip_due", stand_in(chores.trip_due, lambda b: True))
     monkeypatch.setattr(chores, "share_visit", stand_in(chores.share_visit, visit))

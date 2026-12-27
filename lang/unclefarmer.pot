@@ -639,7 +639,7 @@ msgstr ""
 msgid "&Plans"
 msgstr ""
 
-msgid "&Practise for (minutes; 0: in, share, out; time inside uses drop time):"
+msgid "&Practise for (minutes; time inside uses drop time):"
 msgstr ""
 
 msgid "&Prepare a report for the developers"
@@ -742,6 +742,9 @@ msgid "&Script commands"
 msgstr ""
 
 msgid "&Search"
+msgstr ""
+
+msgid "&Secret room:"
 msgstr ""
 
 msgid ""
@@ -1836,6 +1839,9 @@ msgstr ""
 msgid "Choose at least one officer."
 msgstr ""
 
+msgid "Choose how many minutes to practise in the secret room."
+msgstr ""
+
 msgid "Choose in a dialog"
 msgstr ""
 
@@ -2313,6 +2319,9 @@ msgid "Don't go"
 msgstr ""
 
 msgid "Don't refill, just tell me"
+msgstr ""
+
+msgid "Don't use the room"
 msgstr ""
 
 msgid "Done this game day (it starts at 00:00 GMT):"
@@ -4542,6 +4551,12 @@ msgid ""
 "Potions are bought only with the arnebia above this amount: if it isn't enough, the bot buys fewer or none, and says so."
 msgstr ""
 
+msgid "Practise and share arnebia"
+msgstr ""
+
+msgid "Practise only"
+msgstr ""
+
 msgid "Prepare a report"
 msgstr ""
 
@@ -5216,7 +5231,7 @@ msgstr ""
 msgid "Share &with (names, commas between, first one in the room first):"
 msgstr ""
 
-msgid "Share arnebia in a &secret room"
+msgid "Share arnebia only"
 msgstr ""
 
 msgid ""
@@ -9462,6 +9477,12 @@ msgstr ""
 msgid "no potions"
 msgstr ""
 
+msgid "no practice in the secret room this time"
+msgstr ""
+
+msgid "no practice minutes set"
+msgstr ""
+
 msgid "no reason given"
 msgstr ""
 
@@ -10254,6 +10275,9 @@ msgstr ""
 msgid "secret room storehouse: {items}"
 msgstr ""
 
+msgid "secret room: everyone to share with has just received a share"
+msgstr ""
+
 msgid "secret room: nobody to share arnebia with yet"
 msgstr ""
 
@@ -10288,6 +10312,9 @@ msgid "secret room: today's practice time is used up"
 msgstr ""
 
 msgid "secret room: waiting for the next half hour ({n} min)"
+msgstr ""
+
+msgid "secret room: {name} has just received a share - trying someone else"
 msgstr ""
 
 msgid "secret room: {who}"
@@ -13622,6 +13649,9 @@ msgid "{query}: {pages} pages, {lots} lots read"
 msgstr ""
 
 msgid "{role} while following"
+msgstr ""
+
+msgid "{room}: practised in the secret room"
 msgstr ""
 
 msgid "{room}: shared arnebia {n} of {all} times today"

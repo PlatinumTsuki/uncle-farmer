@@ -651,9 +651,9 @@ msgstr ""
 msgid "&Plans"
 msgstr "&Planlar"
 
-msgid "&Practise for (minutes; 0: in, share, out; time inside uses drop time):"
+msgid "&Practise for (minutes; time inside uses drop time):"
 msgstr ""
-"Alıştırma süresi (dakika; 0: gir, &paylaş, çık; içeride geçen süre ganimet süresinden düşer):"
+"Alıştırma süresi (&P, dakika; içeride geçen süre ganimet süresinden düşer):"
 
 msgid "&Prepare a report for the developers"
 msgstr "Geliştiriciler için &rapor hazırla"
@@ -756,6 +756,9 @@ msgstr "Betik komutları (&S)"
 
 msgid "&Search"
 msgstr ""
+
+msgid "&Secret room:"
+msgstr "Gizli oda (&S):"
 
 msgid ""
 "&Sell all the bag's collection of the kinds bought to the town's buyers when done (except what you keep)"
@@ -1874,6 +1877,9 @@ msgstr "Başkasını seç"
 msgid "Choose at least one officer."
 msgstr ""
 
+msgid "Choose how many minutes to practise in the secret room."
+msgstr "Gizli odada kaç dakika alıştırma yapılacağını seçin."
+
 msgid "Choose in a dialog"
 msgstr "Bir iletişim kutusunda seç"
 
@@ -2359,6 +2365,9 @@ msgstr "Gitme"
 
 msgid "Don't refill, just tell me"
 msgstr "Doldurma, yalnızca bana söyle"
+
+msgid "Don't use the room"
+msgstr "Odayı kullanma"
 
 msgid "Done this game day (it starts at 00:00 GMT):"
 msgstr "Bu oyun gününde yapılanlar (gün 00:00 GMT'de başlar):"
@@ -4658,6 +4667,12 @@ msgid ""
 msgstr ""
 "İksirler yalnızca bu miktarın üzerindeki arnebia ile alınır: yetmezse bot daha az alır ya da hiç almaz ve bunu söyler."
 
+msgid "Practise and share arnebia"
+msgstr "Alıştırma yap ve arnebia paylaş"
+
+msgid "Practise only"
+msgstr "Yalnızca alıştırma"
+
 msgid "Prepare a report"
 msgstr "Rapor hazırla"
 
@@ -5353,8 +5368,8 @@ msgid "Share &with (names, commas between, first one in the room first):"
 msgstr ""
 "Paylaşılacaklar (adlar, aralarında virgül; odada olan ilk kişi önce) (&W):"
 
-msgid "Share arnebia in a &secret room"
-msgstr "Gizli odada arnebia paylaş (&S)"
+msgid "Share arnebia only"
+msgstr "Yalnızca arnebia paylaş"
 
 msgid ""
 "Sharing arnebia (both players get some; once in each half hour, 5 times a day)"
@@ -9776,6 +9791,12 @@ msgstr ""
 msgid "no potions"
 msgstr "iksir yok"
 
+msgid "no practice in the secret room this time"
+msgstr "bu sefer gizli odada alıştırma yok"
+
+msgid "no practice minutes set"
+msgstr "alıştırma süresi ayarlanmamış"
+
 msgid "no reason given"
 msgstr "sebep belirtilmedi"
 
@@ -10588,6 +10609,9 @@ msgstr "gizli oda (süreli alıştırma)"
 msgid "secret room storehouse: {items}"
 msgstr "gizli oda deposu: {items}"
 
+msgid "secret room: everyone to share with has just received a share"
+msgstr "gizli oda: paylaşılacak herkes az önce paylaşım aldı"
+
 msgid "secret room: nobody to share arnebia with yet"
 msgstr "gizli oda: henüz arnebia paylaşılacak kimse yok"
 
@@ -10624,6 +10648,9 @@ msgstr "gizli oda: bugünkü alıştırma süresi bitti"
 
 msgid "secret room: waiting for the next half hour ({n} min)"
 msgstr "gizli oda: sonraki yarım saat bekleniyor ({n} dk)"
+
+msgid "secret room: {name} has just received a share - trying someone else"
+msgstr "gizli oda: {name} az önce paylaşım aldı - başka biri deneniyor"
 
 msgid "secret room: {who}"
 msgstr "gizli oda: {who}"
@@ -14070,6 +14097,9 @@ msgstr ""
 msgid "{role} while following"
 msgstr "takip ederken {role}"
 
+msgid "{room}: practised in the secret room"
+msgstr "{room}: gizli odada alıştırma yapıldı"
+
 msgid "{room}: shared arnebia {n} of {all} times today"
 msgstr "{room}: bugün arnebia {all} seferin {n} tanesinde paylaşıldı"
 
@@ -14423,6 +14453,10 @@ msgstr ""
 #~ msgid "&Pause between attack keys (seconds):"
 #~ msgstr "Saldırı tuşları arasında duraklama (saniye): (&P)"
 
+#~ msgid "&Practise for (minutes; 0: in, share, out; time inside uses drop time):"
+#~ msgstr ""
+#~ "Alıştırma süresi (dakika; 0: gir, &paylaş, çık; içeride geçen süre ganimet süresinden düşer):"
+
 #~ msgid "&Sell the collection to the town's buyers when done"
 #~ msgstr "Bitince koleksiyonu şehrin alıcılarına sa&t"
 
@@ -14633,6 +14667,9 @@ msgstr ""
 
 #~ msgid "Shard prices change at the Shard Market, so these prices are estimated:"
 #~ msgstr "Parça fiyatları Parça pazarında değiştiği için bu fiyatlar tahminidir:"
+
+#~ msgid "Share arnebia in a &secret room"
+#~ msgstr "Gizli odada arnebia paylaş (&S)"
 
 #~ msgid "Sound Silencer"
 #~ msgstr "Ses Susturucu"
