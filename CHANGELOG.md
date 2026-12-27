@@ -24,6 +24,9 @@
 
 - A trip from the farm now waits in the room for the next half hour as long as it left before one (10 minutes by default), so one trip shares twice. Before, it waited six minutes at most: after a short way there it shared once and had to make a second trip.
 - **Daily chores → Secret room:** the trip from the farm and its minutes are greyed while sharing is unticked, and the minutes now say that the way to the instructor in town is included and that time in the room uses drop time.
+- The daily chore's practice is done once a day: later runs only share.
+- **Stop** in the room keeps the character there and says so (it used to say it was leaving, and stayed).
+- With nobody to share with, the bot looks again every two minutes; after two farm trips in a row that shared nothing, none for two hours.
 - **Daily chores → Secret room** has one list instead of the sharing box: don't use the room, share arnebia only, practise only, or practise and share. Practising no longer needs sharing. Saved settings are carried over.
 - The room taken follows why we go: the fullest to share, the emptiest to practise, the least crowded with someone in it for both.
 - A player who has just received a share is passed over for the next one.

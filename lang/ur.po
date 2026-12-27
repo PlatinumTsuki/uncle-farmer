@@ -761,7 +761,7 @@ msgid "&Search"
 msgstr "&Dhoondein"
 
 msgid "&Secret room:"
-msgstr "&Secret room:"
+msgstr "S&ecret room:"
 
 msgid ""
 "&Sell all the bag's collection of the kinds bought to the town's buyers when done (except what you keep)"
@@ -10928,6 +10928,11 @@ msgstr "secret room: is aadhe ghante ka share pehle hi ho chuka hai"
 msgid "secret room: today's practice time is used up"
 msgstr "secret room: aaj ka mashq ka waqt khatam ho gaya"
 
+msgid ""
+"secret room: two trips in a row shared nothing - no more trips for two hours"
+msgstr ""
+"secret room: lagatar do chakkar mein share nahi hua - do ghante tak koi chakkar nahi"
+
 msgid "secret room: waiting for the next half hour ({n} min)"
 msgstr "secret room: agle aadhe ghante ka intezaar ({n} min)"
 
@@ -11136,6 +11141,11 @@ msgid ""
 "still in the gang's area after {n} minutes and its way out didn't take us"
 msgstr ""
 "{n} minute baad bhi gang ke area mein, aur us ke raaste ne bahar nahin nikala"
+
+msgid ""
+"still in the secret room: the assistant keeps going and the drop time runs"
+msgstr ""
+"abhi secret room mein hain: assistant chal raha hai aur drop time ja raha hai"
 
 msgid ""
 "still in {map} after {h} hours - the game hasn't moved us out; leave it yourself"
@@ -13024,6 +13034,9 @@ msgstr "{name} ko"
 
 msgid "today"
 msgstr "aaj"
+
+msgid "today's practice in the secret room is done"
+msgstr "aaj ki secret room mashq ho chuki hai"
 
 msgid "today's {n} are bought"
 msgstr "aaj ke {n} khareede ja chuke"

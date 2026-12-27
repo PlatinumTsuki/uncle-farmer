@@ -939,6 +939,7 @@ class FarmingMixin(Parts):
         self.log(_("off to the secret room to share arnebia"))
         me = self.me()
         farm = (map_id, (float(me.get("x", 0)), float(me.get("y", 0))))     # where the trip comes back to
+        used = chores.shares(chores.who(as_bot(self)))[1]
         try:
             made, _where = chores.share_visit(as_bot(self), chores.config(self.p), back_to=farm)
             self.log(_("shared arnebia {n} of {all} times today", n=made, all=chores.SHARES_A_DAY))
@@ -948,6 +949,7 @@ class FarmingMixin(Parts):
                     or getattr(e, "asked", False) or getattr(e, "stay", False)):
                 raise
             self.log(_("no arnebia shared this time: {why}", why=e))
+        chores.trip_over(as_bot(self), used)
         self.log(_("back to {map}", map=atlas.label(map_id)))
         self.travel(map_id)
         self.set_modes()

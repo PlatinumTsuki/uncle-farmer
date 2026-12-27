@@ -1014,3 +1014,81 @@ def test_the_beast_is_taken_off_on_entering(world: type[Game], monkeypatch: pyte
     g, _state = room_game(world)
     chores.share_visit(as_bot(g), cfg(secret_room=True))
     assert seen == [209]                                 # once, in the room
+
+
+# ---------------------------------------------------------------------------------------- once a day, Stop, nobody
+@pytest.mark.parametrize("done, asked", [(0, 30), (600, 20), (1795, 0), (3600, 0)])
+def test_the_daily_practice_is_not_done_again(world: type[Game], monkeypatch: pytest.MonkeyPatch, done: int,
+                                              asked: int) -> None:
+    got: list[int] = []
+
+    def visit(b: Any, c: dict[str, Any], practise: int = 0, back_to: Any = None, share: bool = True) -> tuple[int, str]:
+        got.append(practise)
+        return 1, "ocean shard 2"
+    monkeypatch.setattr(chores, "share_visit", visit)
+    g, _state = room_game(world)
+    g.clock.now = 1000 * HALF + 300
+    if done:
+        chores.put("Hero", "_practised", done)
+    chores.run(as_bot(g), cfg(secret_room=True, practice_minutes=30))
+    assert got == [asked]
+
+
+def test_what_was_practised_is_kept(world: type[Game]) -> None:
+    g, _state = room_game(world)
+    g.clock.now = 1000 * HALF + 300
+    chores.share_visit(as_bot(g), cfg(room_use="train"), practise=5, share=False)
+    assert 290 <= chores.done_today("Hero")["_practised"] <= 310
+
+
+def test_practising_alone_already_done_is_done(world: type[Game]) -> None:
+    g, state = room_game(world)
+    chores.put("Hero", "_practised", 600)
+    out = chores.run(as_bot(g), cfg(room_use="train", practice_minutes=10))
+    assert state.entered is None and "is done" in out[0][1] and "secret_room" in chores.done_today("Hero")
+
+
+def test_stop_in_the_room_stays_there_and_says_so(world: type[Game]) -> None:
+    g, c = waiting(world)
+
+    def ask() -> None:
+        g.stop_event.set()
+        raise Stopped("stopped by you", final=True)
+    g.run_requests = ask  # type: ignore[method-assign]
+    with pytest.raises(Stopped):
+        chores.share_visit(as_bot(g), c, practise=60)
+    assert g.left is False and any("still in the secret room" in ln for ln in g.lines)
+
+
+def test_someone_coming_in_is_shared_with_before_the_half_hour(world: type[Game]) -> None:
+    g, state = room_game(world)
+    g.clock.now = 1000 * HALF - 9 * 60               # a farm's trip, nine minutes early
+    g.say("Welcome")
+
+    def takes(_g: Game) -> None:
+        state.shared.append("Ally")
+        _g.say("You got 36323 Arnebia for Ally and yourself.")
+    there = 1000 * HALF - 5 * 60
+    g.pages["players"] = lambda _g: ([("Ally; Sorceress; female ; level 79", takes)]
+                                     if _g.clock.now >= there else [])
+    chores.share_visit(as_bot(g), cfg(secret_room=True, trip_lead=10), back_to=(g.map_id(), (10.0, 10.0)))
+    assert state.shared == ["Ally", "Ally"]          # before the half hour and after it
+    assert chores.shares("Hero") == (2, {999, 1000})
+    assert sum("nobody to share" in ln for ln in g.lines) >= 2       # looked again while waiting
+
+
+@pytest.mark.parametrize("shared", [False, True])
+def test_two_trips_that_share_nothing_pause_the_trips(world: type[Game], shared: bool) -> None:
+    g = trip_bot(world, 1000 * HALF - 9 * 60)
+    chores.trip_over(as_bot(g), set())                # one trip that shared nothing
+    if shared:
+        chores.put("Hero", "_shares", {"count": 1, "slots": [7]})
+        chores.trip_over(as_bot(g), set())            # this one shared: the count starts over
+    chores.trip_over(as_bot(g), chores.shares("Hero")[1])
+    g.trip_checked, g.share_tried = 0.0, -1  # type: ignore[attr-defined]
+    assert chores.trip_due(as_bot(g)) is shared
+    assert any("two trips in a row" in ln for ln in g.lines) is not shared
+    g.clock.now += 2 * 3600 + 60
+    g.trip_checked = 0.0  # type: ignore[attr-defined]
+    g.clock.now = (g.clock.now // HALF + 1) * HALF - 9 * 60
+    assert chores.trip_due(as_bot(g))

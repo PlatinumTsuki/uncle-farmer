@@ -61,6 +61,7 @@ class Visit:
     earlier: int = 0              # ... of the stays already left
     counted: bool = False         # the Manager told a count at all
     gone: bool = False            # no assistant out though the day's practice time isn't used up
+    told_nobody: bool = False     # "nobody to share with" has been said aloud in this visit
     over_at: float | None = None  # the day's practice time runs out then (the last reading)
     bag_next: float = 0.0
     drop_next: float = 0.0

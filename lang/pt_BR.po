@@ -761,7 +761,7 @@ msgid "&Search"
 msgstr ""
 
 msgid "&Secret room:"
-msgstr "&Sala secreta:"
+msgstr "Sa&la secreta:"
 
 msgid ""
 "&Sell all the bag's collection of the kinds bought to the town's buyers when done (except what you keep)"
@@ -10822,6 +10822,11 @@ msgstr "sala secreta: o compartilhamento desta meia hora já foi feito"
 msgid "secret room: today's practice time is used up"
 msgstr "sala secreta: o tempo de treino de hoje acabou"
 
+msgid ""
+"secret room: two trips in a row shared nothing - no more trips for two hours"
+msgstr ""
+"sala secreta: duas idas seguidas sem compartilhar - sem mais idas por duas horas"
+
 msgid "secret room: waiting for the next half hour ({n} min)"
 msgstr "sala secreta: esperando a próxima meia hora ({n} min)"
 
@@ -11026,6 +11031,11 @@ msgstr ""
 msgid ""
 "still in the gang's area after {n} minutes and its way out didn't take us"
 msgstr ""
+
+msgid ""
+"still in the secret room: the assistant keeps going and the drop time runs"
+msgstr ""
+"ainda na sala secreta: o assistente continua e o tempo de drop está correndo"
 
 msgid ""
 "still in {map} after {h} hours - the game hasn't moved us out; leave it yourself"
@@ -12892,6 +12902,9 @@ msgstr "para {name}"
 
 msgid "today"
 msgstr "hoje"
+
+msgid "today's practice in the secret room is done"
+msgstr "o treino de hoje na sala secreta já foi feito"
 
 msgid "today's {n} are bought"
 msgstr "os {n} de hoje foram comprados"

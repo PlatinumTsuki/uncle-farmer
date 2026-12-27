@@ -191,6 +191,12 @@ SHARING = ("share", "both")
 PRACTISING = ("train", "both")
 PASS_MOST = 5                 # players who have just received a share passed over in one go, at most
 REOPEN = 1.5                  # seconds before the Manager is asked again (too soon: "Action cooldown")
+RECHECK = 120.0               # in the room with this half hour unshared: looked again for someone this often
+PRACTISED = "_practised"      # in the day's list: seconds the daily chore has practised already
+TRIP_MISSES = "_room_misses"  # ... farm trips in a row that shared nothing
+TRIP_PAUSE = "_room_pause"    # ... no farm trip before this time
+PAUSE_AFTER = 2               # this many such trips
+PAUSE = 2 * 3600              # ... and this long without one
 TRIP_CHECK = 20.0             # seconds between a farming run's looks at whether a share trip is due
 ROOM = re.compile(r"Level\s+(\d+)\s+(.+?)\s+secret room\s+(\d+).*?Number of people\s*(\d+)\s*/\s*(\d+)", re.I)
 PLAYER = re.compile(r"^\s*([^;]+?)\s*;\s*[A-Za-z]+\s*;\s*(?:male|female)\b", re.I)
@@ -1418,7 +1424,9 @@ def _share_once(b: Bot, cfg: dict[str, Any], visit: secretroom.Visit | None,
         pick = players[0]
     if pick is None:
         b.log(_("secret room: everyone to share with has just received a share") if passed else
-              _("secret room: nobody to share arnebia with yet"), speak=True)
+              _("secret room: nobody to share arnebia with yet"), speak=not (visit and visit.told_nobody))
+        if visit is not None:
+            visit.told_nobody = True
         return made, NOT, ""
     mark = said_mark(b)
     b.choose(r"^\s*%s\s*;" % re.escape(pick[0]))
@@ -1545,17 +1553,22 @@ def _pause(b: Bot, most: float) -> None:
         raise Stopped(_("stopped by you"), final=True)
 
 
-def _wait_slot(b: Bot, visit: secretroom.Visit) -> str:
+def _wait_slot(b: Bot, cfg: dict[str, Any], visit: secretroom.Visit) -> str:
     """Wait in the room for the next half hour to start (and a few seconds more), watching over
-    the room meanwhile. "" once it has, else why the stay is over (secretroom.tick)."""
+    the room meanwhile, and looking every RECHECK seconds for someone to share with while this half
+    hour's share isn't made. "" once it has, else why the stay is over (secretroom.tick)."""
     end = b.clock.time() + to_next_slot(b.clock.time()) + 5
     b.log(_("secret room: waiting for the next half hour ({n} min)",
             n=max(1, round((end - b.clock.time()) / 60))), speak=True)
+    look = b.clock.time() + RECHECK
     while b.clock.time() < end:
         why = secretroom.tick(b, visit)
         if why:
             return why
-        _pause(b, end - b.clock.time())
+        if b.clock.time() >= look:
+            _share_while(b, cfg, visit, later=True)       # (nothing is asked once this one is made)
+            look = b.clock.time() + RECHECK
+        _pause(b, min(end, look) - b.clock.time())
     return ""
 
 
@@ -1580,7 +1593,7 @@ def _practise(b: Bot, cfg: dict[str, Any], visit: secretroom.Visit, share: bool)
     while share and made < SHARES_A_DAY:
         if to_next_slot(b.clock.time()) > max(WAIT_MAX, visit.wait, visit.remaining(b.clock.time())):
             break
-        why = _wait_slot(b, visit)
+        why = _wait_slot(b, cfg, visit)
         if why:
             return why                  # (practice time ran out: the game sent us out...)
         made = _share_while(b, cfg, visit, later=True)
@@ -1631,8 +1644,11 @@ def _in_room(b: Bot, cfg: dict[str, Any], visit: secretroom.Visit, share: bool) 
         if noted:
             b.__dict__["gear_start"] = None    # (a farm that follows notes its own start)
         if press and atlas.kind(b.map_id()) == "secret_room":
-            b.close_dialogs()
-            _leave_room(b)
+            if b.stop_event.is_set():       # Stop hands back to the player, who is moved nowhere
+                b.log(_("still in the secret room: the assistant keeps going and the drop time runs"), speak=True)
+            else:
+                b.close_dialogs()
+                _leave_room(b)
 
 
 def _leave_room(b: Bot) -> None:
@@ -1672,6 +1688,29 @@ def _unload_trip(b: Bot, visit: secretroom.Visit) -> bool:
         b.log(_("the next level needs only {n} experience - no practice in the secret room", n=need), speak=True)
         return False
     return True
+
+
+def _note_practised(name: str | None, seconds: float) -> None:
+    if seconds >= 1:
+        with contextlib.suppress(OSError):
+            put(name, PRACTISED, int(done_today(name).get(PRACTISED) or 0) + int(seconds))
+
+
+def trip_over(b: Bot, used_before: set[int]) -> None:
+    """A farm's trip is over (used_before: the half hours shared in as it left). After PAUSE_AFTER in
+    a row that shared nothing, no trip for PAUSE: each one costs one of the day's entries."""
+    name = who(b)
+    _made, used = shares(name)
+    with contextlib.suppress(OSError):
+        if used != used_before:
+            put(name, TRIP_MISSES, 0)
+            return
+        misses = int(done_today(name).get(TRIP_MISSES) or 0) + 1
+        if misses >= PAUSE_AFTER:
+            put(name, TRIP_PAUSE, clock_for(b).time() + PAUSE)
+            b.log(_("secret room: two trips in a row shared nothing - no more trips for two hours"), speak=True)
+            misses = 0
+        put(name, TRIP_MISSES, misses)
 
 
 def share_visit(b: Bot, cfg: dict[str, Any], practise: int = 0,
@@ -1714,6 +1753,7 @@ def _visit(b: Bot, cfg: dict[str, Any], seconds: float, back_to: town.Place | No
     crowd = ("company" if share else "empty") if seconds else "full"
     visit = secretroom.Visit(left=seconds, read=_read_manager, wait=wait)
     back = False
+    why = ""
     try:
         while True:
             if atlas.kind(b.map_id()) != "secret_room":
@@ -1728,11 +1768,14 @@ def _visit(b: Bot, cfg: dict[str, Any], seconds: float, back_to: town.Place | No
                     b.log(_("couldn't go back to the secret room: {why}", why=e), speak=True)
                     break
                 where = said
-            if _in_room(b, cfg, visit, share) != "unload" or not _unload_trip(b, visit):
+            why = _in_room(b, cfg, visit, share)
+            if why != "unload" or not _unload_trip(b, visit):
                 break
             back = True
     finally:
         secretroom.report(b, visit)
+        if not until_done:          # the daily chore's practice; "time": the game has no more today
+            _note_practised(name, seconds - (0.0 if why == "time" else visit.left))
     return shares(name)[0], where
 
 
@@ -1760,7 +1803,8 @@ def trip_due(b: Bot) -> bool:
         return False
     if getattr(b, "share_tried", None) == slot(now):
         return False
-    if done_today(who(b)).get(NO_ENTRY_LEFT):
+    today = done_today(who(b))
+    if today.get(NO_ENTRY_LEFT) or now < float(today.get(TRIP_PAUSE) or 0):
         return False
     made, used = shares(who(b))
     return (made < SHARES_A_DAY and slot(now) not in used
@@ -1772,7 +1816,9 @@ def secret_room(b: Bot, cfg: dict[str, Any], check_only: bool):
     five shares are made; a practice without sharing once it is done."""
     use = room_use(cfg)
     share = use in SHARING
-    practise = max(0, int(cfg.get("practice_minutes") or 0)) if use in PRACTISING else 0
+    minutes = max(0, int(cfg.get("practice_minutes") or 0)) if use in PRACTISING else 0
+    # (what was practised earlier today isn't done again)
+    practise = max(0, minutes * 60 - int(done_today(who(b)).get(PRACTISED) or 0)) // 60
     if check_only:
         if atlas.kind(b.map_id()) == "secret_room":
             _manager(b)
@@ -1782,8 +1828,10 @@ def secret_room(b: Bot, cfg: dict[str, Any], check_only: bool):
         return _enter_room(b, cfg, True, crowd=("company" if share else "empty") if practise else "full")[1], False
     if done_today(who(b)).get(NO_ENTRY_LEFT):
         return _("no secret room entry left today"), True
-    if use in PRACTISING and not practise:
+    if use in PRACTISING and not minutes:
         return _("no practice minutes set"), False
+    if use == "train" and not practise:
+        return _("today's practice in the secret room is done"), True
     if not practise:
         made, used = shares(who(b))
         if made >= SHARES_A_DAY:

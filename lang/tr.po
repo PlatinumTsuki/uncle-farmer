@@ -10646,6 +10646,11 @@ msgstr "gizli oda: bu yarım saatin paylaşımı zaten yapıldı"
 msgid "secret room: today's practice time is used up"
 msgstr "gizli oda: bugünkü alıştırma süresi bitti"
 
+msgid ""
+"secret room: two trips in a row shared nothing - no more trips for two hours"
+msgstr ""
+"gizli oda: art arda iki gidişte paylaşım olmadı - iki saat boyunca gidilmeyecek"
+
 msgid "secret room: waiting for the next half hour ({n} min)"
 msgstr "gizli oda: sonraki yarım saat bekleniyor ({n} dk)"
 
@@ -10849,6 +10854,10 @@ msgstr ""
 msgid ""
 "still in the gang's area after {n} minutes and its way out didn't take us"
 msgstr ""
+
+msgid ""
+"still in the secret room: the assistant keeps going and the drop time runs"
+msgstr "hâlâ gizli odadasınız: yardımcı devam ediyor ve drop süresi işliyor"
 
 msgid ""
 "still in {map} after {h} hours - the game hasn't moved us out; leave it yourself"
@@ -12677,6 +12686,9 @@ msgstr "{name} kişisine"
 
 msgid "today"
 msgstr "bugün"
+
+msgid "today's practice in the secret room is done"
+msgstr "bugünkü gizli oda alıştırması tamamlandı"
 
 msgid "today's {n} are bought"
 msgstr "bugünün {n} eşyası alındı"

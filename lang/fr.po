@@ -10997,6 +10997,11 @@ msgstr "salle secrète : le partage de cette demi-heure est déjà fait"
 msgid "secret room: today's practice time is used up"
 msgstr "salle secrète : le temps d'entraînement du jour est épuisé"
 
+msgid ""
+"secret room: two trips in a row shared nothing - no more trips for two hours"
+msgstr ""
+"salle secrète : deux trajets de suite sans partage - plus de trajet pendant deux heures"
+
 msgid "secret room: waiting for the next half hour ({n} min)"
 msgstr "salle secrète : attente de la prochaine demi-heure ({n} min)"
 
@@ -11205,6 +11210,11 @@ msgid ""
 "still in the gang's area after {n} minutes and its way out didn't take us"
 msgstr ""
 "toujours dans la zone du gang après {n} minutes, et sa sortie ne nous a pas fait sortir"
+
+msgid ""
+"still in the secret room: the assistant keeps going and the drop time runs"
+msgstr ""
+"toujours dans la salle secrète : l'assistant continue et le temps de drop s'écoule"
 
 msgid ""
 "still in {map} after {h} hours - the game hasn't moved us out; leave it yourself"
@@ -13109,6 +13119,9 @@ msgstr "à {name}"
 
 msgid "today"
 msgstr "aujourd'hui"
+
+msgid "today's practice in the secret room is done"
+msgstr "l'entraînement du jour dans la salle secrète est fait"
 
 msgid "today's {n} are bought"
 msgstr "les {n} du jour sont achetés"

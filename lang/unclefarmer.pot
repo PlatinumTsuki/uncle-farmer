@@ -10311,6 +10311,10 @@ msgstr ""
 msgid "secret room: today's practice time is used up"
 msgstr ""
 
+msgid ""
+"secret room: two trips in a row shared nothing - no more trips for two hours"
+msgstr ""
+
 msgid "secret room: waiting for the next half hour ({n} min)"
 msgstr ""
 
@@ -10506,6 +10510,10 @@ msgstr ""
 
 msgid ""
 "still in the gang's area after {n} minutes and its way out didn't take us"
+msgstr ""
+
+msgid ""
+"still in the secret room: the assistant keeps going and the drop time runs"
 msgstr ""
 
 msgid ""
@@ -12268,6 +12276,9 @@ msgid "to {name}"
 msgstr ""
 
 msgid "today"
+msgstr ""
+
+msgid "today's practice in the secret room is done"
 msgstr ""
 
 msgid "today's {n} are bought"
