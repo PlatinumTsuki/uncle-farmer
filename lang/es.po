@@ -3570,9 +3570,9 @@ msgstr ""
 "No atacar a las élites demon&izadas (se pelea con ellas igualmente si atacan)"
 
 msgid ""
-"Leave the farm this many &minutes before the half hour (the walk there included):"
+"Leave the farm this many &minutes before the half hour (the way to the instructor in town included; time in the room uses drop time):"
 msgstr ""
-"Salir del farmeo esta cantidad de &minutos antes de la media hora (incluido el camino):"
+"Salir del farmeo esta cantidad de &minutos antes de la media hora (incluido el camino hasta el Instructor de la ciudad; el tiempo en la sala gasta tiempo de drop):"
 
 msgid "Leave unchanged"
 msgstr "Dejar sin cambios"
@@ -14619,6 +14619,11 @@ msgstr ""
 
 #~ msgid "Keep away from bosses"
 #~ msgstr "Mantenerse lejos de los jefes"
+
+#~ msgid ""
+#~ "Leave the farm this many &minutes before the half hour (the walk there included):"
+#~ msgstr ""
+#~ "Salir del farmeo esta cantidad de &minutos antes de la media hora (incluido el camino):"
 
 #~ msgid "Listen for sounds"
 #~ msgstr "Escuchar sonidos"

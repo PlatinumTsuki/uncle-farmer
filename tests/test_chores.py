@@ -954,6 +954,23 @@ def test_a_visit_far_from_the_half_hour_shares_once(world: type[Game]) -> None:
     assert len(state.shared) == 1 and g.left is True
 
 
+@pytest.mark.parametrize(("lead", "shares"), [(10, 2), (8, 1)])
+def test_a_farm_s_trip_waits_for_the_half_hour_it_left_early_for(world: type[Game], lead: int, shares: int) -> None:
+    """Nine minutes before the half hour is more than the six a visit waits: a farm's trip that left ten
+    minutes early waits for it all the same, instead of making a second trip."""
+    g, state = room_game(world)
+    g.clock.now = 1000 * HALF - 9 * 60
+    chores.share_visit(as_bot(g), cfg(secret_room=True, trip_lead=lead), back_to=(g.map_id(), (10.0, 10.0)))
+    assert len(state.shared) == shares and g.left is True
+
+
+def test_a_chore_s_visit_still_waits_six_minutes_at_most(world: type[Game]) -> None:
+    g, state = room_game(world)
+    g.clock.now = 1000 * HALF - 9 * 60
+    chores.run(as_bot(g), cfg(secret_room=True, trip_lead=29))
+    assert len(state.shared) == 1
+
+
 def test_the_fifth_share_finishes_the_day(world: type[Game]) -> None:
     g, state = room_game(world)
     state.shared = ["x"] * 4                       # the game counts 4 made

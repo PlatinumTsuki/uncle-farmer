@@ -240,8 +240,11 @@ class ChoresDialog(Dialog):
         self.share_anyone = f.check(_("If none of them is in the room, share with &anyone there"), c["share_anyone"])
         self.trips = f.check(_("While farming, go and share just before each half &hour, then come back"),
                              c["share_trips"])
-        self.lead = f.number(_("Leave the farm this many &minutes before the half hour (the walk there included):"),
-                             c["trip_lead"], 1, 29)
+        self.lead = f.number(_("Leave the farm this many &minutes before the half hour (the way to the instructor "
+                               "in town included; time in the room uses drop time):"), c["trip_lead"], 1, 29)
+        self.room_on.Bind(wx.EVT_CHECKBOX, lambda e: (e.Skip(), self.sync_trips()))
+        self.trips.Bind(wx.EVT_CHECKBOX, lambda e: (e.Skip(), self.sync_trips()))
+        self.sync_trips()
         f = group(panel, box, _("The room"))
         self.room = f.text(_("Room (part of its &name; empty: the highest level free room):"), c["room"])
         self.assistant = f.choice(_("Assistant (it &kills for you; you can't fight in there):"), assistant_names(),
@@ -276,6 +279,13 @@ class ChoresDialog(Dialog):
         root.Add(buttons, 0, wx.ALL | wx.ALIGN_RIGHT, 12)
         self.SetSizerAndFit(root)
         self.SetMinSize(wx.Size(620, 520))
+
+    def sync_trips(self) -> None:
+        """The trips from the farm are for sharing: with no sharing there is nothing to choose."""
+        share = self.room_on.GetValue()
+        self.trips.Enable(share)
+        self.lead.Enable(share and self.trips.GetValue())
+        enable_label(self.lead, share and self.trips.GetValue())
 
     def turret_page(self, nb: wx.Notebook, c: dict[str, Any]) -> None:
         """The Turret firing page: the daily shot of each turret this character keeps."""

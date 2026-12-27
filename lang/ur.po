@@ -3607,9 +3607,9 @@ msgid "Leave demon&ized elites alone (they still get fought when they attack)"
 msgstr "Demon&ized elites ko chhor dein (hamla karein to phir bhi larenge)"
 
 msgid ""
-"Leave the farm this many &minutes before the half hour (the walk there included):"
+"Leave the farm this many &minutes before the half hour (the way to the instructor in town included; time in the room uses drop time):"
 msgstr ""
-"Aadhe ghante se itne &minute pehle farm chhodein (wahan tak ka rasta shamil):"
+"Aadhe ghante se itne &minute pehle farm chhodein (shehar ke Instructor tak ka rasta shamil; room mein guzra waqt drop time mein ginta hai):"
 
 msgid "Leave unchanged"
 msgstr "Jaisa hai rehne dein"
@@ -14983,6 +14983,11 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 
 #~ msgid "Leave a zone when fusion power drops to:"
 #~ msgstr "Zone se tab niklein jab fusion power itni reh jaye:"
+
+#~ msgid ""
+#~ "Leave the farm this many &minutes before the half hour (the walk there included):"
+#~ msgstr ""
+#~ "Aadhe ghante se itne &minute pehle farm chhodein (wahan tak ka rasta shamil):"
 
 #~ msgid "Listen for sounds"
 #~ msgstr "Sounds sunen"

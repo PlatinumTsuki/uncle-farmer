@@ -22,6 +22,8 @@
 
 **Secret room trips**
 
+- A trip from the farm now waits in the room for the next half hour as long as it left before one (10 minutes by default), so one trip shares twice. Before, it waited six minutes at most: after a short way there it shared once and had to make a second trip.
+- **Daily chores → Secret room:** the trip from the farm and its minutes are greyed while sharing is unticked, and the minutes now say that the way to the instructor in town is included and that time in the room uses drop time.
 - Broken gear that no toolbox can mend now ends the run during a trip to the secret room too. Before, the trip took it for a visit that had failed: the bot walked back to the farm and went on for about ten more minutes.
 
 **Fusion beasts: back on sooner**

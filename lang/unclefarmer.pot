@@ -3475,7 +3475,7 @@ msgid "Leave demon&ized elites alone (they still get fought when they attack)"
 msgstr ""
 
 msgid ""
-"Leave the farm this many &minutes before the half hour (the walk there included):"
+"Leave the farm this many &minutes before the half hour (the way to the instructor in town included; time in the room uses drop time):"
 msgstr ""
 
 msgid "Leave unchanged"

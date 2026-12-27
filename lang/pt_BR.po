@@ -3593,9 +3593,9 @@ msgid "Leave demon&ized elites alone (they still get fought when they attack)"
 msgstr "Deixar os elites demon&izados em paz (ainda luta se eles atacarem)"
 
 msgid ""
-"Leave the farm this many &minutes before the half hour (the walk there included):"
+"Leave the farm this many &minutes before the half hour (the way to the instructor in town included; time in the room uses drop time):"
 msgstr ""
-"Sair da área de coleta com esta antecedência em &minutos da meia hora (incluindo o trajeto):"
+"Sair da área de coleta com esta antecedência em &minutos da meia hora (incluindo o trajeto até o Instructor na cidade; o tempo na sala gasta tempo de drop):"
 
 msgid "Leave unchanged"
 msgstr "Manter sem alteração"
@@ -14775,6 +14775,11 @@ msgstr ""
 
 #~ msgid "Keep away from bosses"
 #~ msgstr "Manter distância dos chefes"
+
+#~ msgid ""
+#~ "Leave the farm this many &minutes before the half hour (the walk there included):"
+#~ msgstr ""
+#~ "Sair da área de coleta com esta antecedência em &minutos da meia hora (incluindo o trajeto):"
 
 #~ msgid "Listen for sounds"
 #~ msgstr "Escutar sons"

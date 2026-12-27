@@ -171,6 +171,29 @@ def gained_keys(before: dict[str, Any], after: dict[str, Any]) -> set[str]:
     return set(after) - set(before)
 
 
+def test_the_trip_from_the_farm_is_greyed_while_nothing_is_shared(frame: Any) -> None:
+    from unclefarmer.gui import chores
+    stable("Hero", {"attack_keys": ["j"], "pk_mode": 2, "chores": {"secret_room": False, "share_trips": True}})
+    d = chores.ChoresDialog(frame, "Hero")
+    try:
+        def toggle(box: Any, on: bool) -> None:
+            box.SetValue(on)
+            box.GetEventHandler().ProcessEvent(wx.CommandEvent(wx.wxEVT_CHECKBOX, box.GetId()))
+
+        assert not d.trips.IsThisEnabled() and not d.lead.IsThisEnabled()
+        toggle(d.room_on, True)
+        assert d.trips.IsThisEnabled() and d.lead.IsThisEnabled()
+        toggle(d.trips, False)
+        assert d.trips.IsThisEnabled() and not d.lead.IsThisEnabled()
+        toggle(d.room_on, False)
+        assert not d.trips.IsThisEnabled() and not d.lead.IsThisEnabled()
+        save(d)
+    finally:
+        d.Destroy()
+    kept = parsed(profile_path())["chores"]                   # a greyed choice is kept, not lost
+    assert kept["share_trips"] is False and kept["trip_lead"] == 10
+
+
 def test_the_button_these_tests_press_really_saves(frame: Any) -> None:
     """The control of the other tests: a value changed in a window before the same button is pressed is in the
     file afterwards (so "nothing changed" above is not a window that never wrote)."""

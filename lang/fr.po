@@ -3624,9 +3624,9 @@ msgstr ""
 "Ignorer les élites démon&iaques (elles sont quand même combattues si elles attaquent)"
 
 msgid ""
-"Leave the farm this many &minutes before the half hour (the walk there included):"
+"Leave the farm this many &minutes before the half hour (the way to the instructor in town included; time in the room uses drop time):"
 msgstr ""
-"Quitter le lieu de farm ce nombre de &minutes avant la demi-heure (trajet compris) :"
+"Quitter le lieu de farm ce nombre de &minutes avant la demi-heure (trajet jusqu'à l'Instructor en ville compris ; le temps passé dans la salle compte dans le temps de drop) :"
 
 msgid "Leave unchanged"
 msgstr "Laisser inchangé"
@@ -15072,6 +15072,11 @@ msgstr "{zone} ({map}) est une zone dangereuse : le bot n'y entre pas"
 
 #~ msgid "Leave a zone when fusion power drops to:"
 #~ msgstr "Sortir d'une zone quand la puissance de fusion descend à :"
+
+#~ msgid ""
+#~ "Leave the farm this many &minutes before the half hour (the walk there included):"
+#~ msgstr ""
+#~ "Quitter le lieu de farm ce nombre de &minutes avant la demi-heure (trajet compris) :"
 
 #~ msgid "Listen for sounds"
 #~ msgstr "Écouter les sons"

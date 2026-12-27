@@ -1481,7 +1481,7 @@ def _practise(b: Bot, cfg: dict[str, Any], visit: secretroom.Visit, share: bool)
     it is all done, else why the stay is over (secretroom.tick)."""
     made = _share_while(b, cfg, visit) if share else shares(who(b))[0]
     while share and made < SHARES_A_DAY:
-        if to_next_slot(b.clock.time()) > max(WAIT_MAX, visit.remaining(b.clock.time())):
+        if to_next_slot(b.clock.time()) > max(WAIT_MAX, visit.wait, visit.remaining(b.clock.time())):
             break
         why = _wait_slot(b, visit)
         if why:
@@ -1562,14 +1562,23 @@ def share_visit(b: Bot, cfg: dict[str, Any], practise: int = 0,
     """One visit: into a room, an assistant out (the game lets us share only then), a share in this
     half hour, another as the next one starts when that is near (or every half hour while
     practising for `practise` minutes), then out. (shares made today, where). back_to: where the
-    trip goes afterwards (a farming run's farm), so the instructor is chosen for there and back."""
-    return _visit(b, cfg, 60.0 * practise, back_to)
+    trip goes afterwards (a farming run's farm), so the instructor is chosen for there and back.
+    A farm's trip waits for the next half hour as long as it leaves before one (trip_lead): a short
+    way there would otherwise share once and mean a second trip."""
+    wait = WAIT_MAX if back_to is None else trip_lead(cfg)
+    return _visit(b, cfg, 60.0 * practise, back_to, wait=wait)
+
+
+def trip_lead(cfg: dict[str, Any]) -> float:
+    """How long before a half hour a farming run leaves for the secret room, in seconds."""
+    return 60.0 * max(1, int(cfg.get("trip_lead") or 10))
 
 
 def _visit(b: Bot, cfg: dict[str, Any], seconds: float, back_to: town.Place | None = None,
-           until_done: bool = False, share: bool = True) -> tuple[int, str]:
+           until_done: bool = False, share: bool = True, wait: float = WAIT_MAX) -> tuple[int, str]:
     """share_visit, practising for seconds in the room. until_done: until today's practice time or
-    the drop time kept is used. share: False to practise only."""
+    the drop time kept is used. share: False to practise only. wait: how far off the next half hour
+    may be for its share to be waited for."""
     name = who(b)                  # the key _share_here writes the shares under
     b.share_tried = slot(b.clock.time())
     where = atlas.label(b.map_id())
@@ -1583,7 +1592,7 @@ def _visit(b: Bot, cfg: dict[str, Any], seconds: float, back_to: town.Place | No
             raise Stopped(_("stopped before the next level"))
         b.log(_("the next level needs only {n} experience - no practice in the secret room", n=need), speak=True)
         seconds = 0.0
-    visit = secretroom.Visit(left=seconds, read=_read_manager)
+    visit = secretroom.Visit(left=seconds, read=_read_manager, wait=wait)
     back = False
     try:
         while True:
@@ -1632,7 +1641,7 @@ def trip_due(b: Bot) -> bool:
         return False
     made, used = shares(who(b))
     return (made < SHARES_A_DAY and slot(now) not in used
-            and to_next_slot(now) <= 60 * max(1, int(cfg.get("trip_lead") or 10)))
+            and to_next_slot(now) <= trip_lead(cfg))
 
 
 def secret_room(b: Bot, cfg: dict[str, Any], check_only: bool):

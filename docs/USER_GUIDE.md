@@ -1557,7 +1557,7 @@ The secret room allows players to share arnebia. Sharing is available once durin
 
 Uncle Farmer handles the timing by entering shortly before the half-hour mark. For example, it may enter at 10:28, share, wait until 10:30, share again, and then leave.
 
-While farming, the bot can handle this automatically. It leaves the farming area a few minutes before a half-hour sharing opportunity that has not yet been completed. The default is 10 minutes before, including travel time. It returns to farming afterwards and continues until all five daily shares are completed.
+While farming, the bot can handle this automatically, when **Share arnebia in a secret room** is ticked and so is **While farming, go and share just before each half hour, then come back** (greyed while sharing is unticked). It leaves the farming area a few minutes before a half-hour sharing opportunity that has not yet been completed, goes to an instructor in town, shares, waits in the room for the half hour to start, shares again, and walks back to the farm. The default is 10 minutes before, the way there included, and it waits in the room for up to as long. Time in the room uses drop time. It continues until all five daily shares are completed.
 
 It tries to share with the players whose names you have entered first. If none of them are available, it can share with someone else in the room.
 

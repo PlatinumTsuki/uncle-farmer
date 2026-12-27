@@ -3553,8 +3553,9 @@ msgid "Leave demon&ized elites alone (they still get fought when they attack)"
 msgstr "Şeytanlaşmış el&itlere dokunma (saldırırlarsa yine dövüşülür)"
 
 msgid ""
-"Leave the farm this many &minutes before the half hour (the walk there included):"
-msgstr "Yarı&m saatten şu kadar dakika önce farmı bırak (oraya yürüyüş dahil):"
+"Leave the farm this many &minutes before the half hour (the way to the instructor in town included; time in the room uses drop time):"
+msgstr ""
+"Yarı&m saatten şu kadar dakika önce farmı bırak (şehirdeki Instructor'a yol dahil; odada geçen süre drop süresinden düşer):"
 
 msgid "Leave unchanged"
 msgstr "Değiştirme"
@@ -14503,6 +14504,10 @@ msgstr ""
 
 #~ msgid "Keep away from bosses"
 #~ msgstr "Patronlardan uzak dur"
+
+#~ msgid ""
+#~ "Leave the farm this many &minutes before the half hour (the walk there included):"
+#~ msgstr "Yarı&m saatten şu kadar dakika önce farmı bırak (oraya yürüyüş dahil):"
 
 #~ msgid "Listen for sounds"
 #~ msgstr "Sesleri dinle"

@@ -54,6 +54,7 @@ class Visit:
     left: float = 0.0             # seconds of practice still to do, counted only in a room
     read: Callable[[Bot], tuple[str, bool]] | None = None   # (the Manager's words, no assistant out any more)
     end: float = 0.0              # while in a room: the practice asked for is done then
+    wait: float = 0.0             # a farm's trip left this long before a half hour: it waits that long for it
     first: int | None = None      # the assistant's kills, first and last reading of this stay
     last: int | None = None
     earlier: int = 0              # ... of the stays already left
