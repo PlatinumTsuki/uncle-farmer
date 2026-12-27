@@ -627,9 +627,8 @@ class Tally:
     def note_assistant_kills(self, n: int) -> None:
         """A secret room visit's assistant killed n monsters (not kills of ours: counted apart)."""
         with self.lock:
-            part = self._part()
-            if part is not None:
-                part.assistant_kills += n
+            part = self._part() or self.parts[self.main]     # (a Stop during a pause leaves no activity)
+            part.assistant_kills += n
 
     def note_chest(self) -> None:
         """The bot opened a treasure chest (its loot comes in with the bag's next reading)."""

@@ -6496,8 +6496,8 @@ msgstr ""
 msgid "The report couldn't be saved to {path}: {error}"
 msgstr "Não foi possível salvar o relatório em {path}: {error}"
 
-msgid "The room"
-msgstr "A sala"
+msgid "The room (also used to practise when the potions run out)"
+msgstr "A sala (também usada para treinar quando as poções acabam)"
 
 msgid ""
 "The route doesn't use your hearthstone yet: the bot learns where it takes you the first time it uses it."
@@ -8477,6 +8477,9 @@ msgstr "não foi possível voltar à sala secreta: {why}"
 msgid "couldn't leave the gang's area - waiting for its half hour to end"
 msgstr "não foi possível sair da área da guilda — aguardando o fim da meia hora"
 
+msgid "couldn't leave the secret room - the character is still inside"
+msgstr "não foi possível sair da sala secreta - o personagem continua lá dentro"
+
 msgid "couldn't look for the {npc} all over the hall"
 msgstr ""
 
@@ -8596,6 +8599,9 @@ msgstr "não foi possível definir uma frase: {why}"
 
 msgid "couldn't set the mode to {mode} with the {key} key"
 msgstr "não foi possível mudar para o modo {mode} usando a tecla {key}"
+
+msgid "couldn't share in this half hour: {why}"
+msgstr "não foi possível compartilhar nesta meia hora: {why}"
 
 msgid "couldn't start {skill} from the bag's Profession skills panel"
 msgstr ""
@@ -9824,6 +9830,9 @@ msgstr "nenhum mapa de farm serve para o nível {level}"
 msgid "no free rebirth left today"
 msgstr "não há reencarnações gratuitas restantes hoje"
 
+msgid "no free secret room called {name} for this level"
+msgstr "nenhuma sala secreta livre chamada {name} para este nível"
+
 msgid "no fusion beast is on"
 msgstr ""
 
@@ -9935,9 +9944,6 @@ msgstr "nenhum motivo informado"
 msgid "no red potions left - healing with skills only"
 msgstr "não restam poções vermelhas — usando apenas habilidades de cura"
 
-msgid "no room with a free place for this level"
-msgstr "nenhuma sala tem vaga livre para este nível"
-
 msgid "no runs yet"
 msgstr "nenhuma execução ainda"
 
@@ -9946,6 +9952,9 @@ msgstr "nenhuma conta salva"
 
 msgid "no search yet"
 msgstr ""
+
+msgid "no secret room entry left today"
+msgstr "não restam entradas na sala secreta hoje"
 
 msgid "no secret room for this level has a free place"
 msgstr "nenhuma sala secreta deste nível tem vaga livre"
@@ -10278,6 +10287,10 @@ msgstr ""
 
 msgid "nothing is ticked to buy"
 msgstr ""
+
+msgid ""
+"nothing left the bag on the town trip - no more practice in the secret room"
+msgstr "nada saiu da bolsa na ida à cidade - sem mais treino na sala secreta"
 
 msgid "nothing left to make {gem} from"
 msgstr "não restam materiais para criar {gem}"
@@ -10755,6 +10768,9 @@ msgstr "armazém da sala secreta: {items}"
 msgid "secret room: nobody to share arnebia with yet"
 msgstr "sala secreta: ainda não há ninguém com quem compartilhar Arnebia"
 
+msgid "secret room: practising ({n} min)"
+msgstr "sala secreta: treinando ({n} min)"
+
 msgid "secret room: shared arnebia with {name}"
 msgstr "sala secreta: Arnebia compartilhada com {name}"
 
@@ -10762,14 +10778,29 @@ msgid "secret room: the Manager didn't answer ({why}) - asked again later"
 msgstr ""
 "sala secreta: o Gerente não respondeu ({why}) - nova tentativa mais tarde"
 
+msgid "secret room: the assistant is gone - practice over"
+msgstr "sala secreta: o assistente sumiu - treino encerrado"
+
 msgid "secret room: the assistant killed 1 monster"
 msgstr "sala secreta: o assistente derrotou 1 monstro"
 
 msgid "secret room: the assistant killed {n} monsters"
 msgstr "sala secreta: o assistente derrotou {n} monstros"
 
+msgid "secret room: the game didn't confirm the share with {name}"
+msgstr "sala secreta: o jogo não confirmou o compartilhamento com {name}"
+
+msgid "secret room: the game moved us out"
+msgstr "sala secreta: o jogo nos tirou de lá"
+
+msgid "secret room: this half hour's share is already made"
+msgstr "sala secreta: o compartilhamento desta meia hora já foi feito"
+
 msgid "secret room: today's practice time is used up"
 msgstr "sala secreta: o tempo de treino de hoje acabou"
+
+msgid "secret room: waiting for the next half hour ({n} min)"
+msgstr "sala secreta: esperando a próxima meia hora ({n} min)"
 
 msgid "secret room: {who}"
 msgstr "sala secreta: {who}"
@@ -11733,6 +11764,9 @@ msgstr "os rendimentos do depósito podem ser coletados"
 msgid "the donation didn't go through: {why}"
 msgstr "a doação não foi concluída: {why}"
 
+msgid "the drop time is down to what you keep"
+msgstr "o tempo de drop chegou ao que você guarda"
+
 msgid "the drop time is down to what you keep - leaving the secret room"
 msgstr "o tempo de coleta chegou ao que você reserva - saindo da sala secreta"
 
@@ -12209,6 +12243,9 @@ msgid ""
 msgstr ""
 "o próximo nível já exige {xp} de experiência (meta {goal}) — nada a perder"
 
+msgid "the next level needs only {n} experience"
+msgstr "o próximo nível precisa só de {n} de experiência"
+
 msgid ""
 "the next level needs only {n} experience - going somewhere safe and stopping"
 msgstr ""
@@ -12216,10 +12253,12 @@ msgstr ""
 
 msgid "the next level needs only {n} experience - leaving the secret room"
 msgstr ""
+"o próximo nível precisa só de {n} de experiência - saindo da sala secreta"
 
 msgid ""
 "the next level needs only {n} experience - no practice in the secret room"
 msgstr ""
+"o próximo nível precisa só de {n} de experiência - sem treino na sala secreta"
 
 msgid "the next level needs only {n} experience - not going into {cave}"
 msgstr ""
@@ -12744,6 +12783,9 @@ msgid ""
 "this game's agent can't warn before gear breaks - restart Mist World so the new agent loads; until then gear is repaired only once something breaks"
 msgstr ""
 "o agente desta versão do jogo não consegue avisar antes de o equipamento quebrar — reinicie o Mist World para carregar o novo agente; até lá, o equipamento só será reparado depois de quebrar"
+
+msgid "this half hour's share is already made - the next one in {n} min"
+msgstr "o compartilhamento desta meia hora já foi feito - o próximo em {n} min"
 
 msgid "this isn't a character-settings file"
 msgstr ""
@@ -14934,6 +14976,9 @@ msgstr ""
 #~ msgstr ""
 #~ "Os personagens farmam um depois do outro no jogo selecionado quando a corrente começa. Cada um entra sozinho (a conta salva), faz o plano ou o dia do Autopilot, e conta como feito no dia do jogo quando a sessão termina sozinha; depois vem o próximo. Stop para a corrente inteira. Um personagem feito com mais de 10 minutos de tempo de drop sobrando é feito de novo depois dos outros."
 
+#~ msgid "The room"
+#~ msgstr "A sala"
+
 #~ msgid ""
 #~ "The update reinstalls Uncle Farmer's agent, which the open games have loaded, so every Mist World window must close first.\n"
 #~ "\n"
@@ -15015,6 +15060,9 @@ msgstr ""
 
 #~ msgid "lose this much experience"
 #~ msgstr "perder esta quantidade de experiência"
+
+#~ msgid "no room with a free place for this level"
+#~ msgstr "nenhuma sala tem vaga livre para este nível"
 
 #~ msgid "no way to walk there"
 #~ msgstr "não há caminho a pé até lá"

@@ -32,6 +32,7 @@ DROP_EVERY = 30.0        # seconds between two looks at the drop time
 MANAGER_EVERY = 300.0    # seconds between two questions to the Manager
 HARVEST_MOST = 10        # corpses tried in one look, before the rest of the look gets its turn
 PRACTICE_MOST = 3 * 3600 + 600   # practising until the day's 3 hours are used: never longer in there
+MANAGER_AT = (101.0, 100.0)    # the room's Manager, seen there in rooms 205 and 209
 STORE = "Ansible Space-Time Storehouse"      # the room's own, seen at (111, 100)
 STORE_AT = (111.0, 100.0)
 
@@ -59,6 +60,7 @@ class Visit:
     last: int | None = None
     earlier: int = 0              # ... of the stays already left
     counted: bool = False         # the Manager told a count at all
+    gone: bool = False            # no assistant out though the day's practice time isn't used up
     over_at: float | None = None  # the day's practice time runs out then (the last reading)
     bag_next: float = 0.0
     drop_next: float = 0.0
@@ -128,6 +130,7 @@ def read(b: Bot, visit: Visit) -> None:
         return
     now = b.clock.time()
     visit.note(text, now)
+    visit.gone = gone and (practice_left(text) or 0) > 0
     if gone:
         visit.over_at = now          # no assistant out any more: nothing more is practised
 
@@ -252,6 +255,9 @@ def tick(b: Bot, visit: Visit) -> str:
     us, or a request did), "drop", "level", "full", "unload" or "time"."""
     b.check()
     if not in_secret_room(b):
+        over = visit.over_at is not None and b.clock.time() >= visit.over_at - WATCH_EVERY
+        b.log(_("secret room: today's practice time is used up") if over else
+              _("secret room: the game moved us out"), speak=True)
         return "out"
     b.heal_in_room()
     b.clear_popups()
@@ -260,7 +266,7 @@ def tick(b: Bot, visit: Visit) -> str:
         return "out"
     now = b.clock.time()
     practising = visit.remaining(now) > 0
-    if practising and now >= visit.drop_next:
+    if now >= visit.drop_next:
         visit.drop_next = now + DROP_EVERY
         if drop_reached(b):
             b.log(_("the drop time is down to what you keep - leaving the secret room"), speak=True)
@@ -278,7 +284,8 @@ def tick(b: Bot, visit: Visit) -> str:
         visit.manager_next = b.clock.time() + MANAGER_EVERY
         read(b, visit)
     if practising and visit.over_at is not None and b.clock.time() >= visit.over_at:
-        b.log(_("secret room: today's practice time is used up"), speak=True)
+        b.log(_("secret room: the assistant is gone - practice over") if visit.gone else
+              _("secret room: today's practice time is used up"), speak=True)
         return "time"
     return ""
 

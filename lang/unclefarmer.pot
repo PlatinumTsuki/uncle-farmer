@@ -6234,7 +6234,7 @@ msgstr ""
 msgid "The report couldn't be saved to {path}: {error}"
 msgstr ""
 
-msgid "The room"
+msgid "The room (also used to practise when the potions run out)"
 msgstr ""
 
 msgid ""
@@ -8071,6 +8071,9 @@ msgstr ""
 msgid "couldn't leave the gang's area - waiting for its half hour to end"
 msgstr ""
 
+msgid "couldn't leave the secret room - the character is still inside"
+msgstr ""
+
 msgid "couldn't look for the {npc} all over the hall"
 msgstr ""
 
@@ -8181,6 +8184,9 @@ msgid "couldn't set a phrase: {why}"
 msgstr ""
 
 msgid "couldn't set the mode to {mode} with the {key} key"
+msgstr ""
+
+msgid "couldn't share in this half hour: {why}"
 msgstr ""
 
 msgid "couldn't start {skill} from the bag's Profession skills panel"
@@ -9357,6 +9363,9 @@ msgstr ""
 msgid "no free rebirth left today"
 msgstr ""
 
+msgid "no free secret room called {name} for this level"
+msgstr ""
+
 msgid "no fusion beast is on"
 msgstr ""
 
@@ -9459,9 +9468,6 @@ msgstr ""
 msgid "no red potions left - healing with skills only"
 msgstr ""
 
-msgid "no room with a free place for this level"
-msgstr ""
-
 msgid "no runs yet"
 msgstr ""
 
@@ -9469,6 +9475,9 @@ msgid "no saved account"
 msgstr ""
 
 msgid "no search yet"
+msgstr ""
+
+msgid "no secret room entry left today"
 msgstr ""
 
 msgid "no secret room for this level has a free place"
@@ -9780,6 +9789,10 @@ msgid "nothing is left on key {key} - drinking {other} instead"
 msgstr ""
 
 msgid "nothing is ticked to buy"
+msgstr ""
+
+msgid ""
+"nothing left the bag on the town trip - no more practice in the secret room"
 msgstr ""
 
 msgid "nothing left to make {gem} from"
@@ -10244,10 +10257,16 @@ msgstr ""
 msgid "secret room: nobody to share arnebia with yet"
 msgstr ""
 
+msgid "secret room: practising ({n} min)"
+msgstr ""
+
 msgid "secret room: shared arnebia with {name}"
 msgstr ""
 
 msgid "secret room: the Manager didn't answer ({why}) - asked again later"
+msgstr ""
+
+msgid "secret room: the assistant is gone - practice over"
 msgstr ""
 
 msgid "secret room: the assistant killed 1 monster"
@@ -10256,7 +10275,19 @@ msgstr ""
 msgid "secret room: the assistant killed {n} monsters"
 msgstr ""
 
+msgid "secret room: the game didn't confirm the share with {name}"
+msgstr ""
+
+msgid "secret room: the game moved us out"
+msgstr ""
+
+msgid "secret room: this half hour's share is already made"
+msgstr ""
+
 msgid "secret room: today's practice time is used up"
+msgstr ""
+
+msgid "secret room: waiting for the next half hour ({n} min)"
 msgstr ""
 
 msgid "secret room: {who}"
@@ -11176,6 +11207,9 @@ msgstr ""
 msgid "the donation didn't go through: {why}"
 msgstr ""
 
+msgid "the drop time is down to what you keep"
+msgstr ""
+
 msgid "the drop time is down to what you keep - leaving the secret room"
 msgstr ""
 
@@ -11622,6 +11656,9 @@ msgstr ""
 
 msgid ""
 "the next level already needs {xp} experience (goal {goal}) - nothing to lose"
+msgstr ""
+
+msgid "the next level needs only {n} experience"
 msgstr ""
 
 msgid ""
@@ -12128,6 +12165,9 @@ msgstr ""
 
 msgid ""
 "this game's agent can't warn before gear breaks - restart Mist World so the new agent loads; until then gear is repaired only once something breaks"
+msgstr ""
+
+msgid "this half hour's share is already made - the next one in {n} min"
 msgstr ""
 
 msgid "this isn't a character-settings file"

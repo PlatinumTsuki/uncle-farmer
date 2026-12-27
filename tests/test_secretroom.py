@@ -737,3 +737,179 @@ def test_the_gear_noted_in_a_room_is_forgotten_with_the_visit(
     chores.share_visit(as_bot(g), c)
     assert seen and all(s == inside for s in seen)
     assert g.gear_start == before  # type: ignore[attr-defined]
+
+
+# ---------------------------------------------------------------------------------------- what a share came to
+def answering(world: type[Game], answer: str | None, menu: str = "Choose a player; %d/5") -> tuple[Game, Any]:
+    """A room whose game says answer (None: nothing) when a player is chosen for a share."""
+    g, state = room_game(world)
+    g.clock.now = 1000 * HALF + 300                  # far from the next half hour: one try
+    g.say("Welcome")                                 # the agent's clock is running, as in the game
+
+    def pick(_g: Game) -> None:
+        state.shared.append("Ally")
+        if answer:
+            _g.say(answer)
+    g.pages["players"] = [("Ally; Sorceress; female ; level 79", pick)]
+    g.pages["share"] = lambda _g: [("Share arnebia with other players.", None), (menu % len(state.shared), "players")]
+    return g, state
+
+
+ANSWERS: list[tuple[str | None, int, list[int]]] = [
+    ("You got 36323 Arnebia for Ally and yourself.", 1, [1000]),
+    ("Action cooldown", 0, [1000]),          # this half hour has had its share: not one more of the five
+    (None, 0, []),                           # the game didn't say: not counted, tried again
+]
+
+
+@pytest.mark.parametrize("answer, made, used", ANSWERS)
+def test_a_share_is_counted_when_the_game_says_so(world: type[Game], answer: str | None, made: int,
+                                                  used: list[int]) -> None:
+    g, _state = answering(world, answer)
+    chores.share_visit(as_bot(g), cfg(secret_room=True))
+    assert chores.shares("Hero") == (made, set(used)) and g.left is True
+
+
+def test_a_cooldown_in_the_menu_chooses_nobody(world: type[Game]) -> None:
+    g, state = answering(world, None, menu="Choose a player; %d/5; CD 26 minutes 6 seconds  remaining")
+    chores.share_visit(as_bot(g), cfg(secret_room=True))
+    assert state.shared == [] and chores.shares("Hero") == (0, {1000})
+
+
+def test_a_later_share_that_fails_is_not_a_visit_that_shared_nothing(world: type[Game],
+                                                                     monkeypatch: pytest.MonkeyPatch) -> None:
+    g, state = room_game(world)
+    g.clock.now = 1000 * HALF - 120
+    real = chores._share  # pyright: ignore[reportPrivateUsage]
+
+    def share(b: Any, c: dict[str, Any], visit: Any = None) -> tuple[int | None, str]:
+        if state.shared:
+            raise Stopped("couldn't talk to Secret room Manager")
+        return real(b, c, visit)
+    monkeypatch.setattr(chores, "_share", share)
+    made, _where = chores.share_visit(as_bot(g), cfg(secret_room=True))
+    assert made == 1 and any("couldn't share in this half hour" in ln for ln in g.lines)
+
+
+# ---------------------------------------------------------------------------------------- the room and the way in
+def test_the_room_can_be_named_as_the_game_writes_it() -> None:
+    found = chores.rooms(test_chores.ROOM_LIST)
+    for want in ("tomb shard", "tomb shard secret room", "Level 60 tomb shard secret room 1"):
+        picked = chores.pick_room(found, 79, want)
+        assert picked is not None and picked[1] == "tomb shard", want
+
+
+def test_a_name_no_room_has_is_said(world: type[Game]) -> None:
+    g, _state = room_game(world)
+    with pytest.raises(Stopped, match="no free secret room called moon for this level"):
+        chores.share_visit(as_bot(g), cfg(secret_room=True, room="moon"))
+
+
+@pytest.mark.parametrize("check_only", [True, False])
+def test_with_no_entry_left_nothing_is_promised_and_no_more_trips(world: type[Game], check_only: bool) -> None:
+    g, state = room_game(world)
+    g.pages["rooms"] = [("Today's secret room training time is 3 hours, and you can enter 0 more times", None)]
+    c = cfg(secret_room=True, trip_lead=10)
+    g.p["chores"] = c
+    out = chores.run(as_bot(g), c, check_only)
+    assert state.entered is None and "enter 0 more times" in out[0][1] and "would enter" not in out[0][1]
+    g.clock.now = 1001 * HALF - 9 * 60
+    assert chores.trip_due(as_bot(g)) is check_only          # a real try noted it for the day; a check didn't
+
+
+def test_nothing_to_share_spends_no_entry(world: type[Game]) -> None:
+    g, state = room_game(world)
+    g.clock.now = 1000 * HALF + 300
+    chores.put("Hero", "_shares", {"count": 1, "slots": [1000]})     # this half hour's is made
+    out = chores.run(as_bot(g), cfg(secret_room=True))
+    assert state.entered is None and "the next one in" in out[0][1]
+    assert "secret_room" not in chores.done_today("Hero")
+    chores.put("Hero", "_shares", {"count": 5, "slots": [1, 2, 3, 4, 5]})
+    chores.run(as_bot(g), cfg(secret_room=True))
+    assert state.entered is None and "secret_room" in chores.done_today("Hero")
+
+
+# ---------------------------------------------------------------------------------------- in the room
+def test_the_level_stop_is_heeded_while_waiting_for_a_share(world: type[Game]) -> None:
+    g, state = room_game(world)
+    g.clock.now = 1000 * HALF - 300
+    g.level_goal = lambda: 1000  # type: ignore[method-assign]
+    g.refresh_sheet = lambda force=False: {"level": 79, "xp_needed": 500}  # type: ignore[method-assign]
+    chores.share_visit(as_bot(g), cfg(secret_room=True))
+    assert len(state.shared) == 1 and g.left is True and g.clock.now < 1000 * HALF - 250
+    assert any("needs only 500 experience - leaving" in ln for ln in g.lines)
+
+
+def test_the_drop_time_kept_is_heeded_while_waiting_for_a_share(world: type[Game]) -> None:
+    g, state = room_game(world)
+    g.clock.now = 1000 * HALF - 300
+    g.drop_to_farm = lambda sheet: (60.0, 0.0)  # type: ignore[method-assign]
+    chores.share_visit(as_bot(g), cfg(secret_room=True))
+    assert len(state.shared) == 1 and g.clock.now < 1000 * HALF - 250
+    assert any("drop time is down to what you keep" in ln for ln in g.lines)
+
+
+def test_an_assistant_that_does_not_come_is_asked_three_times_and_not_called_no_time(world: type[Game]) -> None:
+    g, state = room_game(world)
+    asked: list[str] = []
+    state.summon = asked.append  # type: ignore[method-assign]  # the choice is lost: none comes out
+    with pytest.raises(Stopped, match="summoned no assistant"):
+        chores.share_visit(as_bot(g), cfg(secret_room=True))
+    assert len(asked) == 3 and g.left is True and not any("used up" in ln for ln in g.lines)
+
+
+def test_being_put_out_of_the_room_by_the_game_is_said(world: type[Game]) -> None:
+    g, c = waiting(world)
+
+    def ask() -> None:
+        g.mid = 1041
+    g.run_requests = ask  # type: ignore[method-assign]
+    g.clear_popups = lambda: bool(setattr(g, "mid", 1041))  # type: ignore[method-assign]
+    chores.share_visit(as_bot(g), c)
+    assert g.left is False
+
+
+def test_a_way_out_that_does_not_come_is_asked_three_times_and_said(world: type[Game]) -> None:
+    g, c = waiting(world)
+    tried: list[int] = []
+    g.leave_instance = lambda: bool(tried.append(1))  # type: ignore[method-assign]
+    chores.share_visit(as_bot(g), c)
+    assert len(tried) == 3 and any("still inside" in ln for ln in g.lines)
+
+
+def test_a_town_trip_that_takes_nothing_off_ends_the_practice(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(town, "unload", returning(0))
+    lines: list[str] = []
+    def log(line: str, speak: bool = False) -> None:
+        lines.append(line)
+
+    def refresh_sheet(force: bool = False) -> dict[str, int]:
+        return {"load": 98, "maxload": 100}
+    b = SimpleNamespace(log=log, p={"bag_full_at": 100}, refresh_sheet=refresh_sheet)
+    assert chores._unload_trip(as_bot(b), secretroom.Visit(left=60.0)) is False  # pyright: ignore[reportPrivateUsage]
+    assert any("nothing left the bag" in ln for ln in lines)
+
+
+# ---------------------------------------------------------------------------------------- a run carried on
+@pytest.mark.parametrize("stock, practise, travels", [(0, True, False), (0, False, False), (4, True, True)])
+def test_a_run_carried_on_out_of_potions_does_not_walk_back_to_its_farm(
+        stock: int, practise: bool, travels: bool) -> None:
+    went: list[str] = []
+
+    def nothing() -> None:
+        pass
+
+    def potion_stock(kind: str) -> int:
+        return stock
+
+    def farm_over(mid: int, gone: Any) -> None:
+        went.append(gone.practise)
+    b = SimpleNamespace(p={"practise_when_out_of_potions": practise}, practising_without=["hp"],
+                        _potions_stopped=False, _potion_cache=nothing, potion_stock=potion_stock, _farm_over=farm_over)
+    check = FarmingMixin._still_out_of_potions  # pyright: ignore[reportPrivateUsage]
+    if travels or practise:
+        check(as_bot(b), 5302, False)  # pyright: ignore[reportArgumentType]
+        assert went == ([] if travels else ["hp"])
+        return
+    with pytest.raises(Stopped, match="out of red potions"):
+        check(as_bot(b), 5302, False)  # pyright: ignore[reportArgumentType]

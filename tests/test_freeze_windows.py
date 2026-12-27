@@ -180,9 +180,11 @@ def test_the_trip_from_the_farm_is_greyed_while_nothing_is_shared(frame: Any) ->
             box.SetValue(on)
             box.GetEventHandler().ProcessEvent(wx.CommandEvent(wx.wxEVT_CHECKBOX, box.GetId()))
 
-        assert not d.trips.IsThisEnabled() and not d.lead.IsThisEnabled()
+        for ctrl in (d.share_with, d.share_anyone, d.trips, d.lead, d.minutes):
+            assert not ctrl.IsThisEnabled()
+        assert d.room.IsThisEnabled() and d.assistant.IsThisEnabled()     # practising for want of potions uses them
         toggle(d.room_on, True)
-        assert d.trips.IsThisEnabled() and d.lead.IsThisEnabled()
+        assert d.trips.IsThisEnabled() and d.lead.IsThisEnabled() and d.minutes.IsThisEnabled()
         toggle(d.trips, False)
         assert d.trips.IsThisEnabled() and not d.lead.IsThisEnabled()
         toggle(d.room_on, False)

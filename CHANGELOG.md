@@ -24,6 +24,15 @@
 
 - A trip from the farm now waits in the room for the next half hour as long as it left before one (10 minutes by default), so one trip shares twice. Before, it waited six minutes at most: after a short way there it shared once and had to make a second trip.
 - **Daily chores → Secret room:** the trip from the farm and its minutes are greyed while sharing is unticked, and the minutes now say that the way to the instructor in town is included and that time in the room uses drop time.
+- A share is counted only when the game confirms it: one it refused for its cooldown was counted, losing one of the day's five.
+- The drop time you keep and **Stop before the next level** are also heeded while the bot waits in the room for a share.
+- A room can be named as the game writes it ("... secret room"), and a name no free room has is said.
+- With no entry left that day, no more trips; with nothing left to share, the daily chore doesn't go.
+- An assistant that doesn't come is asked for again, not announced as "no practice time left"; a way out that doesn't come is asked for again, and said.
+- A bag that a town trip takes nothing off ends the practice instead of making the same trip again.
+- A run carried on after a cut during potion practice goes to practise without first walking back to its farm.
+- What became of each share, waiting and practising are said aloud; being put out of the room by the game is said.
+- Practising stops before the next level as well as at the drop time you keep.
 - Broken gear that no toolbox can mend now ends the run during a trip to the secret room too. Before, the trip took it for a visit that had failed: the bot walked back to the farm and went on for about ten more minutes.
 
 **Fusion beasts: back on sooner**

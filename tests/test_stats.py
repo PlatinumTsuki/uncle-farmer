@@ -690,6 +690,14 @@ def test_the_secret_room_assistant_s_kills_are_saved_apart_from_ours(
     assert "Secret room practice" in text
 
 
+def test_assistant_kills_told_with_no_activity_are_the_run_s(clock: Clock) -> None:
+    """Stop pressed during a pause in the room: no activity is under way when the count is told."""
+    t = stats.Tally("Hero", "Wolves", clock=clock)
+    t.doing = None
+    t.note_assistant_kills(7)
+    assert t.parts[t.main].assistant_kills == 7
+
+
 def test_assistant_kills_add_up_and_an_older_record_has_none(clock: Clock) -> None:
     b = FakeBot(rows=bag(Arnebia=0), me={"sheet": sheet()}, kills=3)
     t = stats.Tally("Hero", "Wolves", clock=clock)

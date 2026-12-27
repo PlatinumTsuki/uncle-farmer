@@ -917,7 +917,10 @@ def room_game(world: type[Game]) -> tuple[Game, Room]:
                 ("Choose a player; %d/5" % len(state.shared), "players"), ("Rankings", None)]
 
     def pick(name: str) -> Action:
-        return lambda g: state.shared.append(name)
+        def act(g: Game) -> None:
+            state.shared.append(name)
+            g.say("You got 36323 Arnebia for %s and yourself." % name)
+        return act
 
     pages: Pages = {
         "instructor": [("Young one, you must train yourself", None), ("Secret room training", "training")],

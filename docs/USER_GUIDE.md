@@ -1561,7 +1561,11 @@ While farming, the bot can handle this automatically, when **Share arnebia in a 
 
 It tries to share with the players whose names you have entered first. If none of them are available, it can share with someone else in the room.
 
+A share counts only when the game confirms it; when the game says this half hour has had its share, nothing is counted. The bot says aloud what became of each share, and when it starts waiting. When the game gives no entry any more that day, it stops going. A daily visit with no practice asked is not made when there is nothing left to share.
+
 **Practising in the secret room**
+
+Practising with the daily chores needs **Share arnebia in a secret room** ticked: the visit is made for sharing. The **Room** and **Assistant** settings are also used when practising for want of potions. A room name may be typed as the game shows it.
 
 Practising is a separate setting from sharing: **Practise for (minutes; 0: in, share, out; time inside uses drop time)** on the **Secret room** page, zero by default. An assistant, summoned from the Secret room Manager, kills monsters for you. Your character can walk in the room but cannot attack, so no potions are needed there. Time spent in the room counts against your daily drop time in public areas.
 

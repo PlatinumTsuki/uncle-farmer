@@ -6402,8 +6402,8 @@ msgstr ""
 msgid "The report couldn't be saved to {path}: {error}"
 msgstr "Rapor {path} konumuna kaydedilemedi: {error}"
 
-msgid "The room"
-msgstr "Oda"
+msgid "The room (also used to practise when the potions run out)"
+msgstr "Oda (iksirler bitince antrenman için de kullanılır)"
 
 msgid ""
 "The route doesn't use your hearthstone yet: the bot learns where it takes you the first time it uses it."
@@ -8346,6 +8346,9 @@ msgstr "gizli odaya geri dönülemedi: {why}"
 msgid "couldn't leave the gang's area - waiting for its half hour to end"
 msgstr "çetenin alanından çıkılamadı - yarım saatinin bitmesi bekleniyor"
 
+msgid "couldn't leave the secret room - the character is still inside"
+msgstr "gizli odadan çıkılamadı - karakter hâlâ içeride"
+
 msgid "couldn't look for the {npc} all over the hall"
 msgstr ""
 
@@ -8461,6 +8464,9 @@ msgstr "bir ifade ayarlanamadı: {why}"
 
 msgid "couldn't set the mode to {mode} with the {key} key"
 msgstr "{key} tuşuyla mod {mode} yapılamadı"
+
+msgid "couldn't share in this half hour: {why}"
+msgstr "bu yarım saatte paylaşılamadı: {why}"
 
 msgid "couldn't start {skill} from the bag's Profession skills panel"
 msgstr ""
@@ -9666,6 +9672,9 @@ msgstr ""
 msgid "no free rebirth left today"
 msgstr "bugün ücretsiz yeniden doğuş kalmadı"
 
+msgid "no free secret room called {name} for this level"
+msgstr "bu seviye için {name} adında boş gizli oda yok"
+
 msgid "no fusion beast is on"
 msgstr ""
 
@@ -9773,9 +9782,6 @@ msgstr "sebep belirtilmedi"
 msgid "no red potions left - healing with skills only"
 msgstr "kırmızı iksir kalmadı - yalnızca becerilerle iyileştirme"
 
-msgid "no room with a free place for this level"
-msgstr "bu seviye için boş yeri olan oda yok"
-
 msgid "no runs yet"
 msgstr "henüz çalışma yok"
 
@@ -9784,6 +9790,9 @@ msgstr "kayıtlı hesap yok"
 
 msgid "no search yet"
 msgstr ""
+
+msgid "no secret room entry left today"
+msgstr "bugün gizli odaya giriş hakkı kalmadı"
 
 msgid "no secret room for this level has a free place"
 msgstr "bu seviyenin hiçbir gizli odasında boş yer yok"
@@ -10106,6 +10115,11 @@ msgstr ""
 
 msgid "nothing is ticked to buy"
 msgstr ""
+
+msgid ""
+"nothing left the bag on the town trip - no more practice in the secret room"
+msgstr ""
+"şehir turunda çantadan hiçbir şey çıkmadı - gizli odada artık antrenman yok"
 
 msgid "nothing left to make {gem} from"
 msgstr "{gem} yapmak için bir şey kalmadı"
@@ -10577,6 +10591,9 @@ msgstr "gizli oda deposu: {items}"
 msgid "secret room: nobody to share arnebia with yet"
 msgstr "gizli oda: henüz arnebia paylaşılacak kimse yok"
 
+msgid "secret room: practising ({n} min)"
+msgstr "gizli oda: antrenman ({n} dk)"
+
 msgid "secret room: shared arnebia with {name}"
 msgstr "gizli oda: {name} ile arnebia paylaşıldı"
 
@@ -10584,14 +10601,29 @@ msgid "secret room: the Manager didn't answer ({why}) - asked again later"
 msgstr ""
 "gizli oda: yönetici cevap vermedi ({why}) - daha sonra yeniden sorulacak"
 
+msgid "secret room: the assistant is gone - practice over"
+msgstr "gizli oda: yardımcı gitti - antrenman bitti"
+
 msgid "secret room: the assistant killed 1 monster"
 msgstr "gizli oda: asistan 1 canavar öldürdü"
 
 msgid "secret room: the assistant killed {n} monsters"
 msgstr "gizli oda: asistan {n} canavar öldürdü"
 
+msgid "secret room: the game didn't confirm the share with {name}"
+msgstr "gizli oda: oyun {name} ile paylaşımı onaylamadı"
+
+msgid "secret room: the game moved us out"
+msgstr "gizli oda: oyun bizi dışarı çıkardı"
+
+msgid "secret room: this half hour's share is already made"
+msgstr "gizli oda: bu yarım saatin paylaşımı zaten yapıldı"
+
 msgid "secret room: today's practice time is used up"
 msgstr "gizli oda: bugünkü alıştırma süresi bitti"
+
+msgid "secret room: waiting for the next half hour ({n} min)"
+msgstr "gizli oda: sonraki yarım saat bekleniyor ({n} dk)"
 
 msgid "secret room: {who}"
 msgstr "gizli oda: {who}"
@@ -11540,6 +11572,9 @@ msgstr "mevduat geliri toplanabilir"
 msgid "the donation didn't go through: {why}"
 msgstr "bağış gerçekleşmedi: {why}"
 
+msgid "the drop time is down to what you keep"
+msgstr "drop süresi sakladığınız miktara indi"
+
 msgid "the drop time is down to what you keep - leaving the secret room"
 msgstr "ganimet süresi ayırdığın miktara indi - gizli odadan çıkılıyor"
 
@@ -12004,17 +12039,20 @@ msgid ""
 msgstr ""
 "sonraki seviye zaten {xp} deneyim istiyor (hedef {goal}) - kaybedilecek bir şey yok"
 
+msgid "the next level needs only {n} experience"
+msgstr "sonraki seviyeye yalnızca {n} deneyim kaldı"
+
 msgid ""
 "the next level needs only {n} experience - going somewhere safe and stopping"
 msgstr ""
 "sonraki seviye için yalnızca {n} deneyim gerekiyor - güvenli bir yere gidip duruluyor"
 
 msgid "the next level needs only {n} experience - leaving the secret room"
-msgstr ""
+msgstr "sonraki seviyeye yalnızca {n} deneyim kaldı - gizli odadan çıkılıyor"
 
 msgid ""
 "the next level needs only {n} experience - no practice in the secret room"
-msgstr ""
+msgstr "sonraki seviyeye yalnızca {n} deneyim kaldı - gizli odada antrenman yok"
 
 msgid "the next level needs only {n} experience - not going into {cave}"
 msgstr ""
@@ -12532,6 +12570,9 @@ msgid ""
 "this game's agent can't warn before gear breaks - restart Mist World so the new agent loads; until then gear is repaired only once something breaks"
 msgstr ""
 "bu oyunun ajanı ekipman bozulmadan önce uyaramıyor - yeni ajanın yüklenmesi için Mist World'ü yeniden başlat; o zamana kadar ekipman ancak bir şey bozulunca onarılır"
+
+msgid "this half hour's share is already made - the next one in {n} min"
+msgstr "bu yarım saatin paylaşımı yapıldı - sonraki {n} dk sonra"
 
 msgid "this isn't a character-settings file"
 msgstr ""
@@ -14637,6 +14678,9 @@ msgstr ""
 #~ msgid "The character hasn't learned {skill}."
 #~ msgstr "Karakter {skill} becerisini öğrenmemiş."
 
+#~ msgid "The room"
+#~ msgstr "Oda"
+
 #~ msgid ""
 #~ "The update reinstalls Uncle Farmer's agent, which the open games have loaded, so every Mist World window must close first.\n"
 #~ "\n"
@@ -14709,6 +14753,9 @@ msgstr ""
 
 #~ msgid "lose this much experience"
 #~ msgstr "bu kadar deneyim kaybet"
+
+#~ msgid "no room with a free place for this level"
+#~ msgstr "bu seviye için boş yeri olan oda yok"
 
 #~ msgid "no way to walk there"
 #~ msgstr "oraya yürüyerek gidilecek yol yok"

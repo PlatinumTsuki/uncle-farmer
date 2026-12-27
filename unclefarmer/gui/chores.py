@@ -242,15 +242,15 @@ class ChoresDialog(Dialog):
                              c["share_trips"])
         self.lead = f.number(_("Leave the farm this many &minutes before the half hour (the way to the instructor "
                                "in town included; time in the room uses drop time):"), c["trip_lead"], 1, 29)
-        self.room_on.Bind(wx.EVT_CHECKBOX, lambda e: (e.Skip(), self.sync_trips()))
-        self.trips.Bind(wx.EVT_CHECKBOX, lambda e: (e.Skip(), self.sync_trips()))
-        self.sync_trips()
-        f = group(panel, box, _("The room"))
+        f = group(panel, box, _("The room (also used to practise when the potions run out)"))
         self.room = f.text(_("Room (part of its &name; empty: the highest level free room):"), c["room"])
         self.assistant = f.choice(_("Assistant (it &kills for you; you can't fight in there):"), assistant_names(),
                                   int(c["assistant"]) - 1)
         self.minutes = f.number(_("&Practise for (minutes; 0: in, share, out; time inside uses drop time):"),
                                 c["practice_minutes"], 0, 180)
+        self.room_on.Bind(wx.EVT_CHECKBOX, lambda e: (e.Skip(), self.sync_sharing()))
+        self.trips.Bind(wx.EVT_CHECKBOX, lambda e: (e.Skip(), self.sync_sharing()))
+        self.sync_sharing()
 
         panel, box = page(nb, _("When"))
         f = Form(panel)
@@ -280,12 +280,15 @@ class ChoresDialog(Dialog):
         self.SetSizerAndFit(root)
         self.SetMinSize(wx.Size(620, 520))
 
-    def sync_trips(self) -> None:
-        """The trips from the farm are for sharing: with no sharing there is nothing to choose."""
+    def sync_sharing(self) -> None:
+        """The daily visit (practising too) and the trips from the farm are for sharing: with no sharing
+        there is nothing to choose. The room and the assistant stay: practising for want of potions
+        uses them."""
         share = self.room_on.GetValue()
-        self.trips.Enable(share)
-        self.lead.Enable(share and self.trips.GetValue())
-        enable_label(self.lead, share and self.trips.GetValue())
+        for ctrl, on in ((self.share_with, share), (self.share_anyone, share), (self.trips, share),
+                         (self.lead, share and self.trips.GetValue()), (self.minutes, share)):
+            ctrl.Enable(on)
+            enable_label(ctrl, on)
 
     def turret_page(self, nb: wx.Notebook, c: dict[str, Any]) -> None:
         """The Turret firing page: the daily shot of each turret this character keeps."""

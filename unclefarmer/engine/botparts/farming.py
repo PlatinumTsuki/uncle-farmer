@@ -191,6 +191,7 @@ class FarmingMixin(Parts):
             from .. import town
             town.note_bag_start(as_bot(self))   # what was ours before the run: never sold or stored
         gearthrow.note_start(as_bot(self))       # and its equipment, piece by piece: never thrown
+        self._still_out_of_potions(map_id, instance)
         # What the farm sets for itself before its loop: a death, a stop or a trip that fails on the way
         # (the travel below) must not leave them set for what the run does next (after-farming lists,
         # on_stop blocks, tools: restock_on_the_way, the experience card, the fight-back rules).
@@ -279,6 +280,24 @@ class FarmingMixin(Parts):
             self.spot_no_go = []
             self.timing_report(final=True)
             self.timing = None
+        self._farm_over(map_id, gone)
+
+    def _still_out_of_potions(self, map_id: int, instance: bool) -> None:
+        """A run carried on after a cut during potion practice (had_potions): with the bag still
+        without them, it practises and ends from where it is, not after walking back to its farm."""
+        kinds: list[str] = getattr(self, "practising_without", [])
+        if instance or not kinds or self._potions_stopped or not self.p.get("stop_when_out_of_potions", True):
+            return
+        self._potion_cache()                     # read the bag now: stock is what was last read
+        kind = next((k for k in kinds if self.potion_stock(k) == 0), None)
+        if kind is None:
+            return                               # there are some again: farm on
+        self._potions_stopped = True
+        gone = Stopped(_("out of {kind} potions - stopping", kind=_("red") if kind == "hp" else _("blue")),
+                       final=True)
+        if not self.p.get("practise_when_out_of_potions", False):
+            raise gone
+        gone.practise = kind
         self._farm_over(map_id, gone)
 
     def _farm_loop_or_potions(
