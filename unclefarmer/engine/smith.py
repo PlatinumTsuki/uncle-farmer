@@ -354,7 +354,7 @@ def _visit(bot: Bot) -> None:
                 done.append(piece)
                 cost += price
     finally:
-        if done:                                          # what was paid for stays repaired, whatever came after
+        if done:                                          # what was bought stays repaired, whatever came after
             for uid, _name, _state in done:
                 g.warned.pop(uid, None)
                 g.smith_given_up.pop(uid, None)

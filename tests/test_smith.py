@@ -1114,7 +1114,7 @@ def test_with_the_stop_unticked_he_is_asked_again_for_what_the_toolbox_left_brok
     bot.p["stop_when_gear_broken"] = False
     bot.shop.money, bot.mends_broken = 0, False
     bot.look_after(broke=2)
-    smith.trip(as_bot(bot))                       # he can't be paid: the toolbox, which leaves it broken
+    smith.trip(as_bot(bot))                       # no money for him: the toolbox, which leaves it broken
     bot.look_after()
     assert bot.used == 2 and bot.shop.worn[2]["equipped"] == -1 and not bot.finished
     bot.shop.money = 50000
