@@ -569,7 +569,12 @@ def _to_the_blacksmith(bot: Bot) -> bool:
     if not smith.trip(bot):
         return False
     bot.log(_("back to {map}", map=atlas.label(mid)))
-    bot.travel(mid, (float(me.get("x", 0)), float(me.get("y", 0))))
+    try:
+        bot.travel(mid, (float(me.get("x", 0)), float(me.get("y", 0))))
+    except NoWay as e:
+        # no way back there (a place entered through an NPC, a door shut meanwhile): the follow goes on
+        # from here. (Raised out of the follow's own handling of a NoWay it would end it.)
+        bot.log(str(e))
     bot.set_modes()
     return True
 

@@ -756,6 +756,20 @@ def test_follow_goes_to_the_blacksmith_between_two_looks(monkeypatch: pytest.Mon
     assert went == [b] and b.walks == [(10, 1)]        # back from him, then up to them as before
 
 
+def test_no_way_back_from_the_blacksmith_does_not_end_the_follow(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(follow.smith, "now", stand_in(follow.smith.now, returning(True)))
+    monkeypatch.setattr(follow.smith, "trip", stand_in(follow.smith.trip, returning(True)))
+
+    def no_way(mid: int, cell: object = None) -> None:
+        raise NoWay("no way back there")
+    b = FollowBot([world(0.0, 0.0)])
+    monkeypatch.setattr(b, "travel", no_way)
+    monkeypatch.setattr(b, "set_modes", returning(None), raising=False)
+    monkeypatch.setattr(b, "me", returning({"x": 1.0, "y": 2.0}), raising=False)
+    assert follow._to_the_blacksmith(as_bot(b)) is True  # pyright: ignore[reportPrivateUsage]
+    assert any("no way back there" in line for line in b.logs)
+
+
 def test_follow_sleeps_when_beside_the_player() -> None:
     b = FollowBot([world(0.0, 0.0, entities=[other(x=2.0, y=0.0)])])
     with pytest.raises(Stop):
