@@ -26,8 +26,11 @@ Menus as the game shows them (logged sessions and the survey, 2026-10-11):
                                         from the trainer again, and the count on the page is what
                                         says the last one was made. Once the free ones are used it reads
                                         "fee 50 diamonds": never pressed
-  gang donation (Head of inner hall, 40,40)   "Donation" -> "Are you sure you want to donate 10000
-                                        Arnebia to the gang?" (20000 Arnebia, 20 diamonds); once a day
+  gang donation (Head of inner hall, 40,40)   "Donation" -> "donate 10000 Arnebia, can get ..."
+                                        (20000 Arnebia, 20 diamonds; still offered once donated) ->
+                                        "Are you sure you want to donate 10000 Arnebia to the gang?" ->
+                                        "Thank you for your donation", or "already donated today" (once
+                                        a day). Written down only on those words, or the arnebia gone
   gang construction                     building costs nothing: it PAYS ("construction general, When
                                         build, each time can get 3000gang contributions; 3000gang
                                         points; 6000 Arnebia" - a soldier's rank gets 1000/1000/0).
@@ -51,11 +54,15 @@ Menus as the game shows them (logged sessions and the survey, 2026-10-11):
                                         character joins a gang it can neither donate nor build. A
                                         refusal is said (IN op=60); the reward comes as
                                         another message the agent doesn't keep. A day without building
-                                        lowers the player's gang construction level.
+                                        lowers the player's gang construction level. A place that pays
+                                        no arnebia (a soldier's rank) gives nothing to see, so it is
+                                        asked again until it says it was built at today.
   breed beast (Animal Shed, 29,50)      "Breeding King beetle; 85.0% complete; press to feed" ("each
                                         feed can get 500 gang contributions, 500 gang points and 2000
                                         arnebia. Are you sure you want to feed?"): free, apart from
-                                        the two builds.
+                                        the two builds. Once fed: "You have fed today". A feed is
+                                        written down on its arnebia or on those words, else asked
+                                        again.
   contribution chests (Guard Captain Suke, who patrols near 302,129 on Tuneful Wetland 1081)
                                         "Exchange Contribution Chest" -> a question that "requires 5000
                                         contributions" -> Confirm; two a day, then "Exceeded times"; "Not
@@ -90,7 +97,7 @@ from collections.abc import Callable, Collection, Generator, Iterable, Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
-from .. import atlas, daily, jsonio, keepkeys, knowledge, paths, settings
+from .. import atlas, daily, jsonio, keepkeys, knowledge, paths, settings, travel
 from ..clock import clock_for
 from ..i18n import _
 from . import beasts, crafting, gearthrow, secretroom, town, transactions, turretfire
@@ -153,6 +160,7 @@ CHESTS_OVER = re.compile(r"exceeded times", re.I)
 CHEST_POOR = re.compile(r"not enough gang contributions|insufficient contributions", re.I)
 FEED = r"press to feed|want to feed"
 FED_TODAY = re.compile(r"you have fed today", re.I)
+THANKS = re.compile(r"thank you for your donation", re.I)
 DAILY_BUILDS = 2              # builds and repairs together, wherever they are made
 TWICE = re.compile(r"built twice today", re.I)
 ALREADY = re.compile(r"repaired the .+ today|participated in this construction today", re.I)
@@ -172,7 +180,7 @@ REWARD = re.compile(r"each time (?:of repair )?can get[^;]*;[^;]*;\s*(\d+)\s*Arn
 HIGHLAND_GATE = ("Highland Entrance", (41, 2))
 HIGHLAND_HOME = ("Teleportation circle", r"Return to Main mansion")
 HIGHLAND_HOME_STAND = (29, 4)
-HIGHLAND_MAP = 3701
+HIGHLAND_MAP = travel.HIGHLAND_MAP
 LIST_ASKS = 3                     # asks for the Occupied Highlands list, as for the other NPC menus
 # Every highland is the same map. Where a player stands to repair: the Wall barricade (31,55) answers
 # from its south side only (hand runs stood at 31,57-59); from the north the game won't select it.
@@ -1194,13 +1202,10 @@ def _donation_answer(lines: Iterable[str]) -> str | None:
     return None
 
 
-def donation(b: Bot, cfg: dict[str, Any], check_only: bool) -> tuple[str, bool]:
-    """The once-a-day gang donation the player chose, never below the arnebia reserve."""
-    kind = cfg.get("donation", "off")
-    pattern, cost = DONATIONS[kind]
-    if cost and not check_only and crafting.spare_arnebia(b) < cost:
-        return _("not enough arnebia above your reserve for a {n} arnebia donation", n=cost), False
-    inner_hall(b)
+def _donation_list(b: Bot, pattern: str) -> tuple[str, bool] | None:
+    """The Head of the inner hall's list of donations, with the chosen one on it: None once it is up,
+    else (what to say, done for the day). Done only on the game's words: the list offers the amounts
+    after a donation too, so one that lacks ours says nothing about today's."""
     _talk(b, *HEAD)
     t0 = said_mark(b)
     opened = town.open_section_asked(b, r"^\s*Donation", lambda: _talk(b, *HEAD), HEAD[0],
@@ -1211,28 +1216,67 @@ def donation(b: Bot, cfg: dict[str, Any], check_only: bool) -> tuple[str, bool]:
         if opened == town.SECTION_ABSENT:
             return _("the Head of the inner hall offers no donation"), False
         return _("the Head of the inner hall's donation list didn't come"), False
-    if not _has(b, pattern):
-        b.sleep(ANSWER_WAIT)
-        if answer := _donation_answer(_shown_or_said(b, t0)):
+    if _has(b, pattern):
+        return None
+    b.sleep(ANSWER_WAIT)
+    if answer := _donation_answer(_shown_or_said(b, t0)):
+        return answer, True
+    return _("the chosen donation isn't offered now"), False
+
+
+def _donation_result(b: Bot, since: int, cost: int, before: int | None, what: str) -> tuple[str, bool] | None:
+    """What came of the donation chosen, within REWARD_WAIT: the game's thanks or its reason for
+    taking none today, or the arnebia gone from the bag. None when neither came."""
+    end = b.clock.time() + REWARD_WAIT
+    while True:
+        heard = said_since(b, since)
+        if answer := _donation_answer(heard):
             return answer, True
-        return _("no donation offered now - already donated today?"), True
+        now = _arnebia_in(b)
+        gone = cost and before is not None and now is not None and before - now >= cost
+        if gone or any(THANKS.search(s) for s in heard):
+            return _("done: {what}", what=what), True
+        if b.clock.time() >= end:
+            return None
+        b.sleep(0.25)
+
+
+def _donate(b: Bot, pattern: str, cost: int, what: str) -> tuple[str, bool]:
+    """Choose the donation and confirm it. A confirmation that doesn't come is asked for again, 3 asks
+    in all; once confirmed it is not pressed a second time. Without the game's answer it stays due."""
+    heard: list[str] = []
+    for ask in range(town.SECTION_ASKS):
+        if ask:
+            b.log(_("the donation's confirmation didn't come - asking once more"))
+            b.close_dialogs()
+            b.sleep(town.SECTION_ASK_GAP)
+            if other := _donation_list(b, pattern):
+                return other
+        before, since = _arnebia_in(b), said_mark(b)
+        confirmed = b.choose(pattern) is not None and confirm(b)
+        if result := _donation_result(b, since, cost, before, what):
+            return result
+        heard = said_since(b, since)
+        if confirmed or any(REFUSED.search(s) for s in heard):
+            break
+    return _("the donation couldn't be confirmed: {why}",
+             why="; ".join(heard) or _("no answer from the game")), False
+
+
+def donation(b: Bot, cfg: dict[str, Any], check_only: bool) -> tuple[str, bool]:
+    """The once-a-day gang donation the player chose, never below the arnebia reserve."""
+    kind = cfg.get("donation", "off")
+    pattern, cost = DONATIONS[kind]
+    short = _("not enough arnebia above your reserve for a {n} arnebia donation", n=cost)
+    if cost and not check_only and crafting.spare_arnebia(b) < cost:
+        return short, False
+    inner_hall(b)
+    if other := _donation_list(b, pattern):
+        return other
     what = re.sub(r"(?i)^\s*are you sure you want to\s*|\?\s*$", "", _texts(b, pattern)[0])
-    if check_only:
-        return _("would {what}", what=what), False
-    before = _arnebia(b)
-    t0 = said_mark(b)
-    b.choose(pattern)
-    confirm(b)
-    b.sleep(1.0)
-    heard = said_since(b, t0)
-    if _new_member(heard):
-        return _("you joined the gang today: the game allows no donation until tomorrow"), True
-    if any(re.search(r"already donated", s, re.I) for s in heard):
-        return _("already donated today"), True
-    if cost and _arnebia(b) >= before:
-        return _("the donation didn't go through: {why}",
-                 why="; ".join(heard) or _("no answer from the game")), False
-    return _("done: {what}", what=what), True
+    if check_only:            # (read first: the reserve would stop Start, "already donated" wouldn't show)
+        return (short if cost and crafting.spare_arnebia(b) < cost else _("would {what}", what=what)), False
+    return _donate(b, pattern, cost, what)
 
 
 REFUSED = re.compile(r"not enough|can'?t|cannot|already|no more|limit|today|insufficient|closed", re.I)
@@ -1245,14 +1289,22 @@ def reward(b: Bot) -> int | None:
     return int(m.group(1)) if m else None
 
 
-def _reward_came(b: Bot, before: int, since: int | None = None) -> bool:
-    """The arnebia came in (within REWARD_WAIT). since: a refusal said after it ("You have fed today")
-    ends the wait at once."""
+def _arnebia_in(b: Bot) -> int | None:
+    """The arnebia in the bag; None when the bag can't be read (an unread bag is not an empty one:
+    what it held before would then seem to have left, or all of it to have come in)."""
+    got = _money(b)
+    return None if got is None else got.get("arnebia", 0)
+
+
+def _reward_came(b: Bot, before: int | None, since: int | None = None) -> bool:
+    """The arnebia came in (within REWARD_WAIT). since: "You have fed today" said after it ends the
+    wait at once; any other line could be about something else, so the arnebia is still waited for."""
     end = b.clock.time() + REWARD_WAIT
     while True:
-        if _arnebia(b) > before:
+        now = _arnebia_in(b)
+        if before is not None and now is not None and now > before:
             return True
-        if b.clock.time() >= end or (since is not None and any(REFUSED.search(s) for s in said_since(b, since))):
+        if b.clock.time() >= end or (since is not None and any(FED_TODAY.search(s) for s in said_since(b, since))):
             return False
         b.sleep(0.25)
 
@@ -1271,6 +1323,7 @@ class _Builds:
     places: list[str] = field(default_factory=list[str])
     took: set[str] = field(default_factory=set[str])    # one build a day each, in any highland
     trouble: list[str] = field(default_factory=list[str])    # what didn't answer, refused or failed
+    shut: set[int] = field(default_factory=set[int])         # highlands that didn't let us in this run
 
     @property
     def finished(self) -> bool:
@@ -1286,10 +1339,16 @@ def _build_answer(lines: Iterable[str]) -> str:
     return ""
 
 
+def _completeness(text: str) -> float | None:
+    """How complete the menu says this place is, in percent."""
+    m = COMPLETE.search(text)
+    return float(m.group(1)) if m else None
+
+
 def _is_complete(text: str) -> bool:
     """The menu says this place stands at 100%: nothing to build or repair on it."""
-    m = COMPLETE.search(text)
-    return m is not None and float(m.group(1)) >= 100
+    percent = _completeness(text)
+    return percent is not None and percent >= 100
 
 
 def _trouble(b: Bot, trouble: list[str], line: str) -> None:
@@ -1299,63 +1358,118 @@ def _trouble(b: Bot, trouble: list[str], line: str) -> None:
         trouble.append(line)
 
 
+def _ask_place(b: Bot, place: Place, since: int) -> tuple[bool, str]:
+    """Talk to a construction place and leave up what it shows: (whether it answered with a menu,
+    what the game's words mean: _build_answer)."""
+    name, cell, stand = place
+    talked = b.talk(name, cell, stand)
+    if talked:
+        b.wait_dialog(3.0)
+    answer = _build_answer(_shown_or_said(b, since))
+    if not answer and not _has(b, BUILD):
+        b.sleep(ANSWER_WAIT)                # a refusal can come just after the menu
+        answer = _build_answer(_shown_or_said(b, since))
+    return talked, answer
+
+
+def _nothing_offered(b: Bot, trouble: list[str], name: str, talked: bool, complete: bool,
+                     heard: list[str]) -> None:
+    """A place that offers no build and gave no known answer: said, and construction stays due,
+    unless it stands at 100%."""
+    refused = [s for s in heard if REFUSED.search(s)]
+    if refused:
+        _trouble(b, trouble, _("the {post}: {what}", post=name, what="; ".join(refused)))
+    elif not talked:
+        _trouble(b, trouble, _("the {post} didn't answer", post=name))
+    elif not complete:
+        _trouble(b, trouble, _("the {post}: {what}", post=name,
+                               what="; ".join(heard) or _("it offers nothing to build or repair")))
+
+
 def _build_at(b: Bot, place: Place, check_only: bool, trouble: list[str], even_complete: bool = False) -> str:
     """One build (or repair) at one place. BUILT (check only: it would be), MADE_TODAY, TWICE_MADE,
     JOINED, CLOSED, or NOTHING; a place that didn't answer or refused is added to trouble. Building
     costs nothing - it pays."""
-    name, cell, stand = place
+    name, _cell, stand = place
     if stand is not None:
         b.walk_to(stand)
     t0 = said_mark(b)
-    talked = b.talk(name, cell, stand)
-    if talked:
-        b.wait_dialog(3.0)
-    answer = _build_answer(_shown_or_said(b, t0))
-    if not answer and not _has(b, BUILD):
-        b.sleep(ANSWER_WAIT)                # a refusal can come just after the menu
-        answer = _build_answer(_shown_or_said(b, t0))
-    if not answer and not even_complete and _is_complete(town.menu_text(b)):
+    talked, answer = _ask_place(b, place, t0)
+    text = town.menu_text(b)
+    if not answer and not even_complete and _is_complete(text):
         b.log(_("the {post} is at 100%: leaving it for now", post=name))
         b.close_dialogs()
         return NOTHING
     if answer or not _has(b, BUILD):
         b.close_dialogs()
-        refused = [] if answer else [s for s in said_since(b, t0) if REFUSED.search(s)]
-        if refused:
-            _trouble(b, trouble, _("the {post}: {what}", post=name, what="; ".join(refused)))
-        elif not answer and not talked:
-            _trouble(b, trouble, _("the {post} didn't answer", post=name))
+        if not answer:
+            _nothing_offered(b, trouble, name, talked, _is_complete(text), said_since(b, t0))
         return answer or NOTHING
-    pays = reward(b)
     if check_only:
         b.close_dialogs()
         return BUILT
-    before = _arnebia(b)
+    return _press_build(b, place, trouble, t0)
+
+
+def _press_build(b: Bot, place: Place, trouble: list[str], since: int) -> str:
+    """Choose build (or repair) in the place's open menu (_build_at's answers). Counted as built only
+    on the arnebia it pays, or on the game saying so."""
+    name = place[0]
+    pays = reward(b)
+    level = _completeness(town.menu_text(b))
+    before = _arnebia_in(b)
+    shows = bool(pays) and before is not None            # the arnebia will tell
     day = daily.game_day()
     with _counted_if_cut(b, "construction", day, name):
         chosen = b.choose(BUILD) is not None
         confirm(b)
-        if pays:
+        if shows:
             got = _reward_came(b, before)
         else:
             b.sleep(1.5)                       # time for a refusal to be said
-            got = chosen
+            got = False
         b.close_dialogs()
-        heard = said_since(b, t0)
-    answer = _build_answer(heard)
-    rewarded = bool(pays and got)
-    if answer in (TWICE_MADE, JOINED) or (answer and not rewarded):
+        heard = said_since(b, since)
+        answer = _build_answer(heard)
+        refused = [s for s in heard if REFUSED.search(s)]
+        if chosen and not shows and not answer and not refused:
+            answer = _ask_until_built(b, place, level)
+            if answer == BUILT:
+                got, answer = True, ""
+    if answer in (TWICE_MADE, JOINED) or (answer and not got):
         return answer
-    refused = [s for s in heard if REFUSED.search(s)]
-    if refused and not rewarded:
-        _trouble(b, trouble, _("the {post}: {what}", post=name, what="; ".join(refused)))
-        return NOTHING
     if not got:                             # no reward and no word: not known to be built
-        _trouble(b, trouble, _("no reward came from the {post}", post=name))
+        said = "; ".join(refused or heard)
+        _trouble(b, trouble, _("the {post}: {what}", post=name, what=said) if said else
+                 _("no reward came from the {post}", post=name) if shows else
+                 _("the build at the {post} couldn't be confirmed", post=name))
         return NOTHING
     note_made(b, "construction", day, name)
     b.log(_("built at the {post}", post=name))
     return BUILT
+
+
+def _ask_until_built(b: Bot, place: Place, level: float | None) -> str:
+    """A build no arnebia can show (a place that pays none, or an unread bag): the place is asked
+    again, and chosen again while it still offers it (the game takes one a day at each), 3 asks in
+    all with the first. BUILT once it says it was built at today, or its completeness rose; else the
+    game's other answer, "" when it gave none."""
+    for _ask in range(town.SECTION_ASKS - 1):
+        since = said_mark(b)
+        answer = _ask_place(b, place, since)[1]
+        now = _completeness(town.menu_text(b))
+        rose = level is not None and now is not None and now > level
+        if not (answer or rose) and _has(b, BUILD):
+            b.choose(BUILD)
+            confirm(b)
+            b.sleep(1.5)
+            answer = _build_answer(said_since(b, since))
+            if not answer:
+                b.close_dialogs()
+                continue
+        b.close_dialogs()
+        return BUILT if answer == MADE_TODAY or (rose and not answer) else answer
+    return NOTHING
 
 
 def _try_places(b: Bot, t: _Builds, places: Iterable[Place], check_only: bool, even_complete: bool = False) -> None:
@@ -1363,10 +1477,12 @@ def _try_places(b: Bot, t: _Builds, places: Iterable[Place], check_only: bool, e
         name = place[0]
         if t.finished:
             return
-        if name in t.took:
+        if name in t.took and not check_only:
             continue
         if name not in t.places:
             t.places.append(name)
+        if name in t.took:
+            continue                # (check only still lists it among the places it looked at)
         got = _build_at(b, place, check_only, t.trouble, even_complete)
         if got == BUILT and check_only:
             t.can = name
@@ -1404,6 +1520,22 @@ def enter_highland(b: Bot, number: int) -> bool:
     return _into_highland(b, lambda numbers: number if number in numbers else None, HELD_HIGHLAND) is not None
 
 
+class HighlandShut(Stopped):
+    """A highland of the list that didn't let us in; the others can still be visited."""
+
+    def __init__(self, number: int) -> None:
+        super().__init__(_("couldn't get into highland {n}", n=number))
+        self.number = number
+
+
+def _left_in_highland(b: Bot) -> None:
+    """Stop hands back to the player, who is moved nowhere: said when that is inside a highland."""
+    with contextlib.suppress(Exception):
+        if b.stop_event.is_set() and b.map_id() == HIGHLAND_MAP:
+            b.log(_("still in the highland: its Teleportation circle leads back to the gang's main mansion"),
+                  speak=True)
+
+
 def _into_highland(b: Bot, pick: Callable[[list[int]], int | None], pattern: str = OWN_HIGHLAND,
                    whole: set[int] | None = None) -> int | None:
     """Into the highland pick() takes from a page of the highlands like pattern (the gang's own ones
@@ -1424,9 +1556,14 @@ def _into_highland(b: Bot, pick: Callable[[list[int]], int | None], pattern: str
                 whole.update(listed)
             b.choose(highland_entry(number))
             confirm(b)
-            if not b.wait_map_change(mid, 15):
+            try:
+                entered = b.wait_map_change(mid, 15)
+            except Stopped:
+                _left_in_highland(b)
+                raise
+            if not entered:
                 b.close_dialogs()
-                raise Stopped(_("couldn't get into highland {n}", n=number))
+                raise HighlandShut(number)
             b.log(_("in highland {n}", n=number))
             return number
     b.close_dialogs()
@@ -1503,15 +1640,20 @@ def leave_highland(b: Bot) -> None:
 @contextlib.contextmanager
 def leaving_highland(b: Bot) -> Generator[None]:
     """What is done inside a highland, then back out by leave_highland, however it ended - except
-    after a death: we are no longer in there, and Respawned has to reach whoever starts over."""
+    after a death: we are no longer in there, and Respawned has to reach whoever starts over. After
+    Stop nothing is pressed: the character stays, and is told where it is."""
     try:
-        yield
-    except Respawned:
-        raise
-    except BaseException:
+        try:
+            yield
+        except Respawned:
+            raise
+        except BaseException:
+            if not b.stop_event.is_set():
+                leave_highland(b)
+            raise
         leave_highland(b)
-        raise
-    leave_highland(b)
+    finally:
+        _left_in_highland(b)
 
 
 def gang_camps(b: Bot, allowed: Collection[str] = BUILD_PLACES) -> list[str]:
@@ -1542,12 +1684,18 @@ def _build_highlands(b: Bot, t: _Builds, check_only: bool, even_complete: bool =
     took from other gangs too. Once every highland on the list has been visited, no last trip to the
     Highland Entrance to find nothing left (only when the whole list was seen: see next_highland).
     fire(number): turret firing's turn in each highland visited, after the repairs."""
-    seen: set[int] = set()
+    seen = set(t.shut)          # (one that didn't let us in isn't tried again by the 100% pass)
     whole: set[int] = set()
     while not t.finished and any(name not in t.took for name, _stand in HIGHLAND_SITES):
         if whole and whole <= seen:
             return
-        number = next_highland(b, seen, taken, whole)
+        try:
+            number = next_highland(b, seen, taken, whole)
+        except HighlandShut as e:
+            seen.add(e.number)
+            t.shut.add(e.number)
+            _trouble(b, t.trouble, str(e))
+            continue
         if number is None:
             return
         seen.add(number)
@@ -1584,16 +1732,16 @@ def _construction_note(t: _Builds, trouble: list[str], check_only: bool) -> tupl
     if t.over == JOINED:
         return _("you joined the gang today: the game allows no building until tomorrow"), True
     if t.over == TWICE_MADE:
-        return _("built {n} times; the game's two builds a day are made", n=t.built), True
+        return _("builds made: {n}; the game's two builds a day are made", n=t.built), True
     if t.built + t.used >= t.want:
         if t.used:
-            return _("built {n} times; {made} already made today", n=t.built, made=t.used), True
-        return _("built {n} times", n=t.built), True
+            return _("builds made: {n}; {made} already made today", n=t.built, made=t.used), True
+        return _("builds made: {n}", n=t.built), True
     if trouble:
-        return _("built {n} times; {why}", n=t.built, why="; ".join(trouble)), False
+        return _("builds made: {n}; {why}", n=t.built, why="; ".join(trouble)), False
     if not t.places:
         return _("found no place to build"), False
-    return _("built {n} times; no place took more today (places: {places})", n=t.built, places=places), True
+    return _("builds made: {n}; no place took more today (places: {places})", n=t.built, places=places), True
 
 
 def construction(b: Bot, cfg: dict[str, Any], check_only: bool,
@@ -1603,10 +1751,10 @@ def construction(b: Bot, cfg: dict[str, Any], check_only: bool,
     Builds made earlier today (a run cut short, a smaller number then) count.
     fire: turret firing's turn in each highland visited (turretfire.Day.along)."""
     t = _Builds(quota(cfg, "construction"))
+    made = made_today(who(b), "construction")
+    t.took.update(made.places, made.used)       # (check only names a place Start would still use)
     if not check_only:
-        made = made_today(who(b), "construction")
         t.built, t.used = made.n, len(made.used)
-        t.took.update(made.places, made.used)
     for step in _build_steps(b, t, cfg, check_only, fire):
         if t.finished:
             break
@@ -1639,17 +1787,46 @@ def feed(b: Bot, cfg: dict[str, Any], check_only: bool) -> tuple[str, bool]:
         return _("the Animal Shed has nothing to feed now"), False
     if check_only:
         return _("would feed: {beast}", beast=beast or "?"), False
-    before = _arnebia(b)
-    t0 = said_mark(b)
-    b.choose(FEED)
-    confirm(b)
-    came = _reward_came(b, before, t0)
-    heard = [s for s in said_since(b, t0) if REFUSED.search(s)]
-    if heard:
-        return _("not fed: {why}", why="; ".join(heard)), bool(re.search(r"today", " ".join(heard), re.I))
-    if not came:
-        return _("fed {beast}, but no arnebia came in", beast=beast or "?"), True
-    return _("fed {beast}", beast=beast or "?"), True
+    return _feed(b, beast or "?")
+
+
+def _fed(beast: str, ours: bool) -> tuple[str, bool]:
+    """The game says the day's feed is made: ours when we had confirmed one just before."""
+    return (_("fed {beast}", beast=beast) if ours else _("already fed today")), True
+
+
+def _feed(b: Bot, beast: str) -> tuple[str, bool]:
+    """Choose "press to feed" and confirm. The feed is known by the arnebia it pays or by "You have
+    fed today"; with neither, the Animal Shed is asked again, 3 asks in all, and it stays due."""
+    heard: list[str] = []
+    confirmed = False               # an earlier ask of ours was confirmed
+    for ask in range(town.SECTION_ASKS):
+        if ask:
+            b.log(_("the feeding isn't confirmed - asking the Animal Shed once more"))
+            b.close_dialogs()
+            b.sleep(town.SECTION_ASK_GAP)
+            since = said_mark(b)
+            if not b.talk(*SHED):
+                break
+            b.wait_dialog(3.0)
+            if any(FED_TODAY.search(s) for s in _shown_or_said(b, since)):
+                return _fed(beast, confirmed)
+            if not _has(b, FEED):
+                break
+        before, since = _arnebia_in(b), said_mark(b)
+        pressed = b.choose(FEED) is not None and confirm(b)
+        came = _reward_came(b, before, since)
+        heard = said_since(b, since)
+        if came:                    # (whatever else was said meanwhile)
+            return _("fed {beast}", beast=beast), True
+        if any(FED_TODAY.search(s) for s in heard):
+            return _fed(beast, confirmed)
+        refused = [s for s in heard if REFUSED.search(s)]
+        if refused:
+            return _("not fed: {why}", why="; ".join(refused)), False
+        confirmed = confirmed or pressed
+    return _("the feeding of {beast} couldn't be confirmed: {why}", beast=beast,
+             why="; ".join(heard) or _("no answer from the game")), False
 
 
 def _chests_held(b: Bot) -> int | None:

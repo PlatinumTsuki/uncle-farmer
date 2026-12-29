@@ -394,8 +394,8 @@ def npc(name: str, x: int, y: int) -> dict[str, Any]:
 
 
 def site_pages(takes: dict[str, int], pays: int = 6000, verb: str = "build") -> tuple[Pages, dict[str, int]]:
-    """Each place takes takes[name] builds today, then pays no more. Building costs nothing: as
-    the game's menu says, each one pays (a general's 3000 contribution, 3000 points, 6000 arnebia)."""
+    """Each place takes takes[name] builds today, then says it was built at. Building costs nothing:
+    as the game's menu says, each one pays (a general's 3000 contribution, 3000 points, 6000 arnebia)."""
     builds: dict[str, int] = {}
 
     def build(name: str) -> Action:
@@ -403,6 +403,8 @@ def site_pages(takes: dict[str, int], pays: int = 6000, verb: str = "build") -> 
             if builds.get(name, 0) < takes[name]:
                 builds[name] = builds.get(name, 0) + 1
                 g.arnebia += pays
+            else:
+                g.say("You have participated in this construction today")
         return act
     pages: Pages = {name: [(name, None),
                            ("construction general, When %s, each time can get 3000gang contributions; "
@@ -419,7 +421,7 @@ def test_the_two_posts_are_built_and_pay_for_it(world: type[Game]) -> None:
     g = world(pages, {"gang_entrance": "gate"}, arnebia=5000)          # building costs nothing
     out = chores.run(as_bot(g), cfg(construction=2))
     assert builds == {WEST: 1, EAST: 1} and g.arnebia == 5000 + 2 * 6000
-    assert out[0][1] == "built 2 times" and g.walked == []            # straight to them: no walk round
+    assert out[0][1] == "builds made: 2" and g.walked == []            # straight to them: no walk round
 
 
 def test_the_game_s_two_builds_a_day_end_construction(world: type[Game]) -> None:
@@ -428,7 +430,7 @@ def test_the_game_s_two_builds_a_day_end_construction(world: type[Game]) -> None
                     EAST: [(EAST, None), ("build", None)]}
     g = world(pages, {"gang_entrance": "gate"})
     out = chores.run(as_bot(g), cfg(construction=2))
-    assert out[0][1] == "built 0 times; the game's two builds a day are made"
+    assert out[0][1] == "builds made: 0; the game's two builds a day are made"
     assert "construction" in chores.done_today("Hero") and EAST not in g.talked
 
 
@@ -436,23 +438,24 @@ def test_one_build_a_place_and_never_more_than_the_game_s_two(world: type[Game])
     # each place takes one a day ("You've repaired the crystal turret today"): on to the next
     pages, builds = site_pages({WEST: 5, EAST: 5})
     g = world(pages, {"gang_entrance": "gate"}, arnebia=0)
-    assert chores.run(as_bot(g), cfg(construction=9))[0][1] == "built 2 times"
+    assert chores.run(as_bot(g), cfg(construction=9))[0][1] == "builds made: 2"
     assert builds == {WEST: 1, EAST: 1}
 
 
 def test_a_place_that_pays_no_arnebia_is_built_at_once_a_run(world: type[Game]) -> None:
-    # a soldier's rank gets 0 arnebia: nothing tells a second build took, so one per place
-    pages, builds = site_pages({WEST: 5, EAST: 5}, pays=0)
+    # a soldier's rank gets 0 arnebia: the place is asked again, and its "built today" is the proof
+    pages, builds = site_pages({WEST: 1, EAST: 1}, pays=0)
     g = world(pages, {"gang_entrance": "gate"})
-    assert chores.run(as_bot(g), cfg(construction=2))[0][1] == "built 2 times"
-    assert builds == {WEST: 1, EAST: 1}
+    assert chores.run(as_bot(g), cfg(construction=2))[0][1] == "builds made: 2"
+    assert builds == {WEST: 1, EAST: 1} and "construction" in chores.done_today("Hero")
+    assert g.talked.count(WEST) == 2 and g.talked.count(EAST) == 2
 
 
 def test_a_refusal_the_game_says_stops_building_there(world: type[Game]) -> None:
     pages: Pages = {WEST: [(WEST, None), ("build", lambda g: g.say("Not enough gang contributions"))]}
     g = world(pages, {"gang_entrance": "gate"})
     out = chores.run(as_bot(g), cfg(construction=2))
-    assert "built 0 times" in out[0][1]
+    assert "builds made: 0" in out[0][1]
     assert any("Not enough gang contributions" in ln for ln in g.lines)
 
 
@@ -505,7 +508,7 @@ def test_both_defences_of_a_highland_are_repaired(world: type[Game]) -> None:
     assert repairs == [(38, TURRET), (38, WALL)] and g.arnebia == 12000
     assert g.chosen[:2] == ["Occupied Highlands", "the own Gang's Highland 38"]
     assert g.mid == INNER and "Return to Main mansion" in g.chosen
-    assert WEST not in g.talked and out[0][1] == "built 2 times"
+    assert WEST not in g.talked and out[0][1] == "builds made: 2"
     assert dict(chores.HIGHLAND_SITES)[WALL] in g.walked      # its south side, where it answers
     assert g.walked[-1] == chores.HIGHLAND_HOME_STAND
 
@@ -517,7 +520,7 @@ CLOSED = ("There are corresponding construction mission, and the construction of
 def test_a_highland_at_100_percent_is_left_for_the_next_one(world: type[Game]) -> None:
     g, repairs = highland_game(world, {38: {TURRET: 100.0, WALL: 100.0}, 41: {TURRET: 50.0, WALL: 75.5}})
     out = chores.run(as_bot(g), cfg(construction=2))
-    assert repairs == [(41, TURRET), (41, WALL)] and out[0][1] == "built 2 times"
+    assert repairs == [(41, TURRET), (41, WALL)] and out[0][1] == "builds made: 2"
     assert g.mid == INNER
 
 
@@ -582,7 +585,7 @@ def test_repairs_already_made_today_count_and_end_the_trip(world: type[Game]) ->
     g, repairs = highland_game(world, {38: {TURRET: 90.0, WALL: 90.0}, 41: {TURRET: 90.0, WALL: 90.0}})
     g.pages.update(extra)
     out = chores.run(as_bot(g), cfg(construction=2))
-    assert repairs == [] and out[0][1] == "built 0 times; 2 already made today"
+    assert repairs == [] and out[0][1] == "builds made: 0; 2 already made today"
     assert "the own Gang's Highland 41" not in g.chosen and "construction" in chores.done_today("Hero")
 
 
@@ -590,14 +593,14 @@ def test_no_highland_left_goes_on_to_the_posts(world: type[Game]) -> None:
     posts, builds = site_pages({WEST: 1, EAST: 1})
     g, repairs = highland_game(world, {38: {TURRET: 100.0, WALL: 100.0}}, posts)
     out = chores.run(as_bot(g), cfg(construction=2))
-    assert repairs == [] and builds == {WEST: 1, EAST: 1} and out[0][1] == "built 2 times"
+    assert repairs == [] and builds == {WEST: 1, EAST: 1} and out[0][1] == "builds made: 2"
 
 
 def test_closed_posts_go_on_to_the_highlands(world: type[Game]) -> None:
     posts: Pages = {WEST: [(CLOSED, None)], EAST: [(CLOSED.replace("West", "East"), None)]}
     g, repairs = highland_game(world, {38: {TURRET: 100.0, WALL: 100.0}}, posts)
     out = chores.run(as_bot(g), cfg(construction=2))
-    assert repairs == [(38, TURRET), (38, WALL)] and out[0][1] == "built 2 times"   # at 100%, last of all
+    assert repairs == [(38, TURRET), (38, WALL)] and out[0][1] == "builds made: 2"   # at 100%, last of all
     assert EAST in g.talked
 
 
@@ -635,7 +638,7 @@ def test_what_the_gang_is_building_now_comes_first(world: type[Game]) -> None:
     g = world(pages, {"gang_entrance": "gate"}, map_id=INNER)
     g.view = [npc(camp, 43, 15), npc("Sentry Tower", 38, 15)]
     out = chores.run(as_bot(g), cfg(construction=2))
-    assert builds == {camp: 1, WEST: 1} and out[0][1] == "built 2 times"
+    assert builds == {camp: 1, WEST: 1} and out[0][1] == "builds made: 2"
 
 
 def test_a_finished_camp_is_passed_over(world: type[Game]) -> None:
@@ -1249,7 +1252,7 @@ def test_repairing_taken_highlands_is_off_by_default() -> None:
 
 def test_fed_today_said_after_the_confirm_ends_the_wait_for_arnebia(monkeypatch: pytest.MonkeyPatch) -> None:
     from conftest import Clock, returning
-    monkeypatch.setattr(chores, "_arnebia", returning(0))
+    monkeypatch.setattr(chores, "_arnebia_in", returning(0))
     monkeypatch.setattr(chores, "said_since", returning(["You have fed today"]))
 
     class B:

@@ -249,6 +249,9 @@ LEAVE_COST = 500.0      # leaving an instance: where it puts us isn't known, so 
 # gang base's OUTER hall beside the area's entrance (seen 2026-12-11 in a mine valley). The game itself puts us
 # back in the city, beside the Gang Entrance, when the half hour ends.
 GANG_AREAS = range(4201, 4224)
+# A gang's highland (every highland is this one map) has the same circle, back to the inner hall; the
+# daily chores walk in and out by it, and a run started in one (after a Stop) leaves by it too.
+HIGHLAND_MAP = 3701
 GANG_AREA_EXIT = "Teleportation circle"
 GANG_AREA_RETURN = r"(?i)return\s+to\s+main\s+mansion"
 GANG_AREA_CIRCLES = {4201: (150.0, 199.0)}    # where the circle was seen, by area map (beside the arrival)

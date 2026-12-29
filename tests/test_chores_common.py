@@ -286,7 +286,7 @@ def test_a_build_of_an_earlier_run_counts_and_its_place_is_left(world: type[Game
     assert builds == {WEST: 1} and out == [("construction", "already done today")]
     g.talked.clear()
     out = chores.run(as_bot(g), cfg(construction=2, build_highlands=False))
-    assert builds == {WEST: 1, EAST: 1} and out[0][1] == "built 2 times" and WEST not in g.talked
+    assert builds == {WEST: 1, EAST: 1} and out[0][1] == "builds made: 2" and WEST not in g.talked
 
 
 def test_check_only_says_what_is_already_done(world: type[Game]) -> None:

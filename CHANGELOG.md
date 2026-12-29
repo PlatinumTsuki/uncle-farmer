@@ -14,6 +14,16 @@
 - The Daily chores window: Alt letters for Save and the daily numbers, the arnebia reserve presented as shared by every tool (beside the donation), "0 for none" on construction builds, and the pet, chest and construction settings greyed while their chore is off. The box on the **When** page says what it does: the day's chores not done yet, at the start of every plan or script run.
 - "No daily chores to do" and "the day's chores first" are spoken.
 
+**Daily chores: gang donation, construction and Animal Shed** (untested in game)
+
+- A donation is written down only when the game thanks you, when the arnebia has left the bag, or when it says you have already donated today. Before, a diamond donation was always announced done, and a list without your amount was taken for "already donated". A confirmation that doesn't come is asked for again, 3 asks in all.
+- A feed is written down only when its arnebia arrives or the game says you have fed today; otherwise the Animal Shed is asked again, 3 asks in all, and the feed stays due. An unrelated line said by the game no longer turns a feed whose arnebia came in into "not fed".
+- A construction place that pays no arnebia (your rank) counts only once the game says you built there today. A place that offers nothing to build leaves construction due.
+- A highland that won't let you in no longer stops the repairs of the others.
+- Stop inside a highland says the character is still there; a later run leaves by the highland's Teleportation circle.
+- Check only says when the arnebia reserve would stop a donation, and names a construction place not yet used today.
+- Clearer words: "builds made: 1" instead of "built 1 times", and the arnebia a build pays depends on your rank.
+
 **Daily chores: bank income and pet rebirth** (untested in game)
 
 - Every Value Product card's income is collected. Before, only the first card was ever chosen.

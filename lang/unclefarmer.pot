@@ -1977,7 +1977,7 @@ msgid "Connecting..."
 msgstr ""
 
 msgid ""
-"Construction &builds a day, 0 for none (the game allows 2; free, each pays contribution and arnebia):"
+"Construction &builds a day, 0 for none (the game allows 2; free, each pays gang contribution, and arnebia if your rank gets any):"
 msgstr ""
 
 msgid "Construction &scanner"
@@ -7696,22 +7696,22 @@ msgid ""
 "buff: while I follow you I keep my buffs up. buff off stops them again. Each new follow starts without buffs."
 msgstr ""
 
+msgid "builds made: {n}"
+msgstr ""
+
+msgid "builds made: {n}; no place took more today (places: {places})"
+msgstr ""
+
+msgid "builds made: {n}; the game's two builds a day are made"
+msgstr ""
+
+msgid "builds made: {n}; {made} already made today"
+msgstr ""
+
+msgid "builds made: {n}; {why}"
+msgstr ""
+
 msgid "built at the {post}"
-msgstr ""
-
-msgid "built {n} times"
-msgstr ""
-
-msgid "built {n} times; no place took more today (places: {places})"
-msgstr ""
-
-msgid "built {n} times; the game's two builds a day are made"
-msgstr ""
-
-msgid "built {n} times; {made} already made today"
-msgstr ""
-
-msgid "built {n} times; {why}"
 msgstr ""
 
 msgid "buying"
@@ -8512,9 +8512,6 @@ msgstr ""
 msgid "fed {beast}"
 msgstr ""
 
-msgid "fed {beast}, but no arnebia came in"
-msgstr ""
-
 msgid "fighting"
 msgstr ""
 
@@ -8933,6 +8930,9 @@ msgid ""
 msgstr ""
 
 msgid "it never ended ({step})"
+msgstr ""
+
+msgid "it offers nothing to build or repair"
 msgstr ""
 
 msgid "it runs the {kind} {name} now"
@@ -9384,9 +9384,6 @@ msgid "no deposit income came in, and the game said nothing"
 msgstr ""
 
 msgid "no deposit income came in: {why}"
-msgstr ""
-
-msgid "no donation offered now - already donated today?"
 msgstr ""
 
 msgid "no empty hotkey for {items}: used from the backpack between fights"
@@ -10555,6 +10552,10 @@ msgid ""
 msgstr ""
 
 msgid ""
+"still in the highland: its Teleportation circle leads back to the gang's main mansion"
+msgstr ""
+
+msgid ""
 "still in the secret room: the assistant keeps going and the drop time runs"
 msgstr ""
 
@@ -11224,6 +11225,9 @@ msgstr ""
 msgid "the blacksmith's menu didn't open"
 msgstr ""
 
+msgid "the build at the {post} couldn't be confirmed"
+msgstr ""
+
 msgid "the cable car has arrived - out through its door"
 msgstr ""
 
@@ -11282,6 +11286,9 @@ msgstr ""
 msgid "the choice of turret or wall didn't open for {entry}"
 msgstr ""
 
+msgid "the chosen donation isn't offered now"
+msgstr ""
+
 msgid ""
 "the construction report was typed, but the game didn't confirm it - check before sending it again"
 msgstr ""
@@ -11299,7 +11306,10 @@ msgstr ""
 msgid "the deposit income couldn't be chosen"
 msgstr ""
 
-msgid "the donation didn't go through: {why}"
+msgid "the donation couldn't be confirmed: {why}"
+msgstr ""
+
+msgid "the donation's confirmation didn't come - asking once more"
 msgstr ""
 
 msgid "the drop time is down to what you keep"
@@ -11326,6 +11336,12 @@ msgstr ""
 
 msgid ""
 "the fee or the materials went but no new piece showed - stopping; look in the bag"
+msgstr ""
+
+msgid "the feeding isn't confirmed - asking the Animal Shed once more"
+msgstr ""
+
+msgid "the feeding of {beast} couldn't be confirmed: {why}"
 msgstr ""
 
 msgid "the fees come to {total} arnebia; {spare} is spare"

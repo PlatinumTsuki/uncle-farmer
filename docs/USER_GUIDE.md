@@ -1475,13 +1475,15 @@ For the donation, you can choose:
 - 20,000 arnebia.
 - 20 diamonds.
 
-Arnebia donations still respect your reserve.
+Arnebia donations still respect your reserve. **Check only** says when the reserve would stop one.
+
+A donation is written down only when the game thanks you for it, when the arnebia has left your bag, or when the game says you have already donated today. If the game doesn't ask you to confirm, the bot asks again, 3 asks in all. Without an answer, or when the chosen amount isn't on the list, the donation stays due and the bot says why.
 
 The game allows two construction jobs per day. Building and repairing share this same daily limit.
 
-Construction does not cost anything. Each completed job gives gang contribution and gang points. It can also give arnebia depending on your rank. A general receives 3,000, 3,000, or 6,000 arnebia, depending on the construction.
+Construction does not cost anything. Each completed job gives gang contribution and gang points. It can also give arnebia, depending on your rank: a general receives 3,000 gang contribution, 3,000 gang points and 6,000 arnebia for a job, and a soldier receives no arnebia.
 
-Choose how many builds a day (0 for none) and tick the places the bot may use. A place that doesn't answer, or refuses the build, leaves construction due for the next run. It goes through the places in this order and stops once the day's builds are made:
+Choose how many builds a day (0 for none) and tick the places the bot may use. A job counts only when its arnebia arrives or the game says you built there today. Where your rank earns no arnebia, the bot speaks to the same place again, and builds there again if it still offers it (the game takes one job a day at each place), until the game says so. A place that doesn't answer, offers nothing to build or repair, or refuses, leaves construction due for the next run; so does a highland that won't let you in, and the bot goes on to the next highland. It goes through the places in this order and stops once the day's builds are made:
 
 1. **Gang highlands, under 100%:** It goes through every highland of your gang listed under **Occupied Highlands**, so there is no number to type, and repairs a Crystal Turret or Wall barricade that is damaged. It returns through the Teleportation circle. Each of the two takes one repair a day, in whichever highland.
 2. **Magic Cannon:** if your gang is building one.
@@ -1490,6 +1492,8 @@ Choose how many builds a day (0 for none) and tick the places the bot may use. A
 5. **Gang highlands, at 100%:** The game accepts and rewards these repairs too, so they use whatever builds are left.
 
 The highlands are your gang's own. Tick **Also repair highlands taken from other gangs** to repair those too. It is off by default, and it needs the highlands ticked as well.
+
+If you press Stop while the character is inside a highland, it stays there and the bot says so. The Teleportation circle there leads back to your gang's main mansion, and a later run or travel leaves by it.
 
 On the day a character joins a gang, the game allows neither donating nor building, so the bot leaves both for the next day.
 
@@ -1502,6 +1506,8 @@ This gives:
 - 500 gang contribution.
 - 500 gang points.
 - 2,000 arnebia.
+
+The feed is written down when its arnebia arrives or the game says you have fed today. Otherwise the bot asks the Animal Shed again, 3 asks in all, and the feed stays due for the next run.
 
 Feeding the beast is separate from the two daily construction jobs.
 

@@ -2024,9 +2024,9 @@ msgid "Connecting..."
 msgstr "Conectando..."
 
 msgid ""
-"Construction &builds a day, 0 for none (the game allows 2; free, each pays contribution and arnebia):"
+"Construction &builds a day, 0 for none (the game allows 2; free, each pays gang contribution, and arnebia if your rank gets any):"
 msgstr ""
-"C&onstrucciones al día, 0 para ninguna (el juego permite 2; gratis, cada una da contribución y arnebia):"
+"C&onstrucciones al día, 0 para ninguna (el juego permite 2; gratis, cada una da contribución de gang, y arnebia si tu rango la recibe):"
 
 msgid "Construction &scanner"
 msgstr ""
@@ -7998,25 +7998,25 @@ msgid ""
 msgstr ""
 "buff: mientras te sigo mantengo mis mejoras activas. buff off las detiene de nuevo. Cada nuevo follow empieza sin mejoras."
 
+msgid "builds made: {n}"
+msgstr "construcciones hechas: {n}"
+
+msgid "builds made: {n}; no place took more today (places: {places})"
+msgstr ""
+"construcciones hechas: {n}; hoy no admitió más ningún lugar (lugares: {places})"
+
+msgid "builds made: {n}; the game's two builds a day are made"
+msgstr ""
+"construcciones hechas: {n}; ya se hicieron las dos construcciones del día del juego"
+
+msgid "builds made: {n}; {made} already made today"
+msgstr "construcciones hechas: {n}; ya hechas hoy: {made}"
+
+msgid "builds made: {n}; {why}"
+msgstr "construcciones hechas: {n}; {why}"
+
 msgid "built at the {post}"
 msgstr "construido en {post}"
-
-msgid "built {n} times"
-msgstr "construido {n} veces"
-
-msgid "built {n} times; no place took more today (places: {places})"
-msgstr ""
-"construido {n} veces; hoy no admitió más ningún lugar (lugares: {places})"
-
-msgid "built {n} times; the game's two builds a day are made"
-msgstr ""
-"construido {n} veces; ya se hicieron las dos construcciones del día del juego"
-
-msgid "built {n} times; {made} already made today"
-msgstr "construido {n} veces; {made} ya hechas hoy"
-
-msgid "built {n} times; {why}"
-msgstr "construido {n} veces; {why}"
 
 msgid "buying"
 msgstr ""
@@ -8858,9 +8858,6 @@ msgstr "farmeando {map} mientras tanto, hasta {n} pasos de donde llegamos"
 msgid "fed {beast}"
 msgstr "se alimentó a {beast}"
 
-msgid "fed {beast}, but no arnebia came in"
-msgstr "se alimentó a {beast}, pero no entró arnebia"
-
 msgid "fighting"
 msgstr "peleando"
 
@@ -9289,6 +9286,9 @@ msgstr ""
 
 msgid "it never ended ({step})"
 msgstr "nunca terminó ({step})"
+
+msgid "it offers nothing to build or repair"
+msgstr "no ofrece nada que construir ni reparar"
 
 msgid "it runs the {kind} {name} now"
 msgstr "ahora ejecuta el {kind} {name}"
@@ -9760,9 +9760,6 @@ msgstr "no entró ningún ingreso del depósito y el juego no dijo nada"
 
 msgid "no deposit income came in: {why}"
 msgstr "no entró ningún ingreso del depósito: {why}"
-
-msgid "no donation offered now - already donated today?"
-msgstr "ahora no se ofrece ninguna donación: ¿ya donaste hoy?"
 
 msgid "no empty hotkey for {items}: used from the backpack between fights"
 msgstr ""
@@ -10982,6 +10979,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"still in the highland: its Teleportation circle leads back to the gang's main mansion"
+msgstr ""
+"sigues en las Tierras altas: su Teleportation circle lleva de vuelta al main mansion del gang"
+
+msgid ""
 "still in the secret room: the assistant keeps going and the drop time runs"
 msgstr ""
 "sigues en la sala secreta: el asistente continúa y el tiempo de drop corre"
@@ -11674,6 +11676,9 @@ msgstr "el herrero no pidió confirmar"
 msgid "the blacksmith's menu didn't open"
 msgstr "el menú del herrero no se abrió"
 
+msgid "the build at the {post} couldn't be confirmed"
+msgstr "no se pudo confirmar la construcción en {post}"
+
 msgid "the cable car has arrived - out through its door"
 msgstr "el teleférico ha llegado - saliendo por su puerta"
 
@@ -11735,6 +11740,9 @@ msgstr "otra persona abrió el cofre - de vuelta a farmear"
 msgid "the choice of turret or wall didn't open for {entry}"
 msgstr ""
 
+msgid "the chosen donation isn't offered now"
+msgstr "ahora no se ofrece la donación elegida"
+
 msgid ""
 "the construction report was typed, but the game didn't confirm it - check before sending it again"
 msgstr ""
@@ -11753,8 +11761,11 @@ msgstr ""
 msgid "the deposit income couldn't be chosen"
 msgstr "no se pudieron elegir los ingresos del depósito"
 
-msgid "the donation didn't go through: {why}"
-msgstr "la donación no se realizó: {why}"
+msgid "the donation couldn't be confirmed: {why}"
+msgstr "no se pudo confirmar la donación: {why}"
+
+msgid "the donation's confirmation didn't come - asking once more"
+msgstr "la confirmación de la donación no llegó - se pide otra vez"
 
 msgid "the drop time is down to what you keep"
 msgstr "el tiempo de drop ha bajado a lo que conservas"
@@ -11785,6 +11796,12 @@ msgstr "no se pudo confirmar el canje"
 msgid ""
 "the fee or the materials went but no new piece showed - stopping; look in the bag"
 msgstr ""
+
+msgid "the feeding isn't confirmed - asking the Animal Shed once more"
+msgstr "la alimentación no está confirmada - se pide otra vez a Animal Shed"
+
+msgid "the feeding of {beast} couldn't be confirmed: {why}"
+msgstr "no se pudo confirmar la alimentación de {beast}: {why}"
 
 msgid "the fees come to {total} arnebia; {spare} is spare"
 msgstr ""
@@ -14736,6 +14753,11 @@ msgstr ""
 #~ msgstr ""
 #~ "C&onstrucciones al día (el juego permite 2; gratis, cada una da contribución y arnebia):"
 
+#~ msgid ""
+#~ "Construction &builds a day, 0 for none (the game allows 2; free, each pays contribution and arnebia):"
+#~ msgstr ""
+#~ "C&onstrucciones al día, 0 para ninguna (el juego permite 2; gratis, cada una da contribución y arnebia):"
+
 #~ msgid "Couldn't assign {binding} to {key}."
 #~ msgstr "No se pudo asignar {binding} a {key}."
 
@@ -15024,6 +15046,23 @@ msgstr ""
 #~ msgid "bag only, used between fights"
 #~ msgstr "solo bolsa, se usa entre combates"
 
+#~ msgid "built {n} times"
+#~ msgstr "construido {n} veces"
+
+#~ msgid "built {n} times; no place took more today (places: {places})"
+#~ msgstr ""
+#~ "construido {n} veces; hoy no admitió más ningún lugar (lugares: {places})"
+
+#~ msgid "built {n} times; the game's two builds a day are made"
+#~ msgstr ""
+#~ "construido {n} veces; ya se hicieron las dos construcciones del día del juego"
+
+#~ msgid "built {n} times; {made} already made today"
+#~ msgstr "construido {n} veces; {made} ya hechas hoy"
+
+#~ msgid "built {n} times; {why}"
+#~ msgstr "construido {n} veces; {why}"
+
 #~ msgid "collected the deposit income"
 #~ msgstr "cobrados los ingresos del depósito"
 
@@ -15033,6 +15072,9 @@ msgstr ""
 #~ msgid "demonized elites, left alone as the character settings say"
 #~ msgstr "élites demonizadas, no se atacan como dicen los ajustes del personaje"
 
+#~ msgid "fed {beast}, but no arnebia came in"
+#~ msgstr "se alimentó a {beast}, pero no entró arnebia"
+
 #~ msgid ""
 #~ "follow: I stay with you, help with your fights and go where you go. A Priest or Sorceress heals you and the team. No buffs unless you send buff. After a minute without seeing you I stop."
 #~ msgstr ""
@@ -15040,6 +15082,9 @@ msgstr ""
 
 #~ msgid "lose this much experience"
 #~ msgstr "perder esta cantidad de experiencia"
+
+#~ msgid "no donation offered now - already donated today?"
+#~ msgstr "ahora no se ofrece ninguna donación: ¿ya donaste hoy?"
 
 #~ msgid "no room with a free place for this level"
 #~ msgstr "ninguna sala tiene un hueco libre para este nivel"
@@ -15063,6 +15108,9 @@ msgstr ""
 
 #~ msgid "the deposit income can be collected"
 #~ msgstr "se pueden cobrar los ingresos del depósito"
+
+#~ msgid "the donation didn't go through: {why}"
+#~ msgstr "la donación no se realizó: {why}"
 
 #~ msgid "the game didn't start {skill} in the gang's area"
 #~ msgstr "el juego no inició {skill} en la zona de la pandilla"

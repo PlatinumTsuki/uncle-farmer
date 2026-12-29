@@ -4,6 +4,8 @@ taken for our own old reports."""
 
 from __future__ import annotations
 
+import threading
+from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
@@ -101,9 +103,10 @@ def test_a_highland_is_left_however_it_ends_except_by_dying(monkeypatch: pytest.
                                                             error: type[Exception] | None, left: int) -> None:
     went: list[int] = []
     monkeypatch.setattr(chores, "leave_highland", stand_in(chores.leave_highland, lambda b: went.append(1)))
+    bot = SimpleNamespace(stop_event=threading.Event())        # no Stop pressed
 
     def inside() -> None:
-        with chores.leaving_highland(as_bot(object())):
+        with chores.leaving_highland(as_bot(bot)):
             if error is not None:
                 raise error("x")
     if error is None:

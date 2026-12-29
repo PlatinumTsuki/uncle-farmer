@@ -229,7 +229,8 @@ class ChoresDialog(Dialog):
         self.keep_arnebia = f.number(_("Never spend arnebia belo&w (the donation and every other tool):"),
                                      self.p.get("gem_keep_arnebia", 20000), 0, 1000000000)
         self.construction = f.number(_("Construction &builds a day, 0 for none (the game allows 2; free, each pays "
-                                       "contribution and arnebia):"), min(int(c["construction"] or 0), 2), 0, 2)
+                                       "gang contribution, and arnebia if your rank gets any):"),
+                                     min(int(c["construction"] or 0), 2), 0, 2)
         self.build_highlands = f.check(_("Repair our gang's &highlands (first what is under 100%, what is at 100% last)"),
                                        c["build_highlands"])
         self.build_taken = f.check(_("Also repair highlands taken from other &gangs"), c["build_taken_highlands"])

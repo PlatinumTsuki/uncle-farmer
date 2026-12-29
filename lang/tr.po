@@ -2017,9 +2017,9 @@ msgid "Connecting..."
 msgstr "Bağlanıyor..."
 
 msgid ""
-"Construction &builds a day, 0 for none (the game allows 2; free, each pays contribution and arnebia):"
+"Construction &builds a day, 0 for none (the game allows 2; free, each pays gang contribution, and arnebia if your rank gets any):"
 msgstr ""
-"Günlük inşaa&t sayısı, 0 hiç demek (oyun 2'ye izin verir; ücretsiz, her biri katkı ve arnebia kazandırır):"
+"Günlük inşaa&t sayısı, 0 hiç demek (oyun 2'ye izin verir; ücretsiz, her biri gang katkısı, rütbeniz alıyorsa arnebia da kazandırır):"
 
 msgid "Construction &scanner"
 msgstr ""
@@ -7947,23 +7947,23 @@ msgid ""
 msgstr ""
 "buff: Seni takip ederken bufflarımı açık tutarım. buff off onları yeniden durdurur. Her yeni follow buffsız başlar."
 
+msgid "builds made: {n}"
+msgstr "yapılan inşaat: {n}"
+
+msgid "builds made: {n}; no place took more today (places: {places})"
+msgstr "yapılan inşaat: {n}; bugün başka yer kabul etmedi (yerler: {places})"
+
+msgid "builds made: {n}; the game's two builds a day are made"
+msgstr "yapılan inşaat: {n}; oyunun günlük iki inşaatı yapıldı"
+
+msgid "builds made: {n}; {made} already made today"
+msgstr "yapılan inşaat: {n}; bugün zaten yapılmış: {made}"
+
+msgid "builds made: {n}; {why}"
+msgstr "yapılan inşaat: {n}; {why}"
+
 msgid "built at the {post}"
 msgstr "{post} noktasında inşa edildi"
-
-msgid "built {n} times"
-msgstr "{n} kez inşa edildi"
-
-msgid "built {n} times; no place took more today (places: {places})"
-msgstr "{n} kez inşa edildi; bugün başka yer kabul etmedi (yerler: {places})"
-
-msgid "built {n} times; the game's two builds a day are made"
-msgstr "{n} kez inşa edildi; oyunun günlük iki inşaatı yapıldı"
-
-msgid "built {n} times; {made} already made today"
-msgstr "{n} kez inşa edildi; {made} tanesi bugün zaten yapılmış"
-
-msgid "built {n} times; {why}"
-msgstr "{n} kez inşa edildi; {why}"
 
 msgid "buying"
 msgstr ""
@@ -8800,9 +8800,6 @@ msgstr "bu arada {map} farmlanıyor, girilen yerden {n} adıma kadar"
 msgid "fed {beast}"
 msgstr "{beast} beslendi"
 
-msgid "fed {beast}, but no arnebia came in"
-msgstr "{beast} beslendi ama arnebia gelmedi"
-
 msgid "fighting"
 msgstr "dövüş"
 
@@ -9230,6 +9227,9 @@ msgstr ""
 
 msgid "it never ended ({step})"
 msgstr "hiç bitmedi ({step})"
+
+msgid "it offers nothing to build or repair"
+msgstr "inşa edilecek ya da onarılacak bir şey sunmuyor"
 
 msgid "it runs the {kind} {name} now"
 msgstr "artık {kind} {name} öğesini çalıştırıyor"
@@ -9692,9 +9692,6 @@ msgstr "mevduat geliri gelmedi ve oyun hiçbir şey söylemedi"
 
 msgid "no deposit income came in: {why}"
 msgstr "mevduat geliri gelmedi: {why}"
-
-msgid "no donation offered now - already donated today?"
-msgstr "şu anda bağış seçeneği yok - bugün zaten bağış yapıldı mı?"
 
 msgid "no empty hotkey for {items}: used from the backpack between fights"
 msgstr ""
@@ -10898,6 +10895,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"still in the highland: its Teleportation circle leads back to the gang's main mansion"
+msgstr ""
+"hâlâ yayladasınız: oradaki Teleportation circle sizi gang'in main mansion'ına geri götürür"
+
+msgid ""
 "still in the secret room: the assistant keeps going and the drop time runs"
 msgstr "hâlâ gizli odadasınız: yardımcı devam ediyor ve drop süresi işliyor"
 
@@ -11586,6 +11588,9 @@ msgstr "demirci onay istemedi"
 msgid "the blacksmith's menu didn't open"
 msgstr "demircinin menüsü açılmadı"
 
+msgid "the build at the {post} couldn't be confirmed"
+msgstr "{post} noktasındaki inşaat doğrulanamadı"
+
 msgid "the cable car has arrived - out through its door"
 msgstr "teleferik vardı - kapısından çıkılıyor"
 
@@ -11647,6 +11652,9 @@ msgstr "sandığı başkası açtı - farma dönülüyor"
 msgid "the choice of turret or wall didn't open for {entry}"
 msgstr ""
 
+msgid "the chosen donation isn't offered now"
+msgstr "seçilen bağış şu anda sunulmuyor"
+
 msgid ""
 "the construction report was typed, but the game didn't confirm it - check before sending it again"
 msgstr ""
@@ -11665,8 +11673,11 @@ msgstr ""
 msgid "the deposit income couldn't be chosen"
 msgstr "mevduat geliri seçilemedi"
 
-msgid "the donation didn't go through: {why}"
-msgstr "bağış gerçekleşmedi: {why}"
+msgid "the donation couldn't be confirmed: {why}"
+msgstr "bağış doğrulanamadı: {why}"
+
+msgid "the donation's confirmation didn't come - asking once more"
+msgstr "bağış onayı gelmedi - bir kez daha soruluyor"
 
 msgid "the drop time is down to what you keep"
 msgstr "drop süresi sakladığınız miktara indi"
@@ -11694,6 +11705,12 @@ msgstr "takas onaylanamadı"
 msgid ""
 "the fee or the materials went but no new piece showed - stopping; look in the bag"
 msgstr ""
+
+msgid "the feeding isn't confirmed - asking the Animal Shed once more"
+msgstr "besleme doğrulanmadı - Animal Shed'e bir kez daha soruluyor"
+
+msgid "the feeding of {beast} couldn't be confirmed: {why}"
+msgstr "{beast} beslemesi doğrulanamadı: {why}"
 
 msgid "the fees come to {total} arnebia; {spare} is spare"
 msgstr ""
@@ -14623,6 +14640,11 @@ msgstr ""
 #~ msgstr ""
 #~ "Günlük inşaa&t sayısı (oyun 2'ye izin verir; ücretsiz, her biri katkı ve arnebia kazandırır):"
 
+#~ msgid ""
+#~ "Construction &builds a day, 0 for none (the game allows 2; free, each pays contribution and arnebia):"
+#~ msgstr ""
+#~ "Günlük inşaa&t sayısı, 0 hiç demek (oyun 2'ye izin verir; ücretsiz, her biri katkı ve arnebia kazandırır):"
+
 #~ msgid "Couldn't assign {binding} to {key}."
 #~ msgstr "{binding}, {key} tuşuna atanamadı."
 
@@ -14899,6 +14921,21 @@ msgstr ""
 #~ msgid "bag only, used between fights"
 #~ msgstr "yalnızca çantada, dövüşler arasında kullanılır"
 
+#~ msgid "built {n} times"
+#~ msgstr "{n} kez inşa edildi"
+
+#~ msgid "built {n} times; no place took more today (places: {places})"
+#~ msgstr "{n} kez inşa edildi; bugün başka yer kabul etmedi (yerler: {places})"
+
+#~ msgid "built {n} times; the game's two builds a day are made"
+#~ msgstr "{n} kez inşa edildi; oyunun günlük iki inşaatı yapıldı"
+
+#~ msgid "built {n} times; {made} already made today"
+#~ msgstr "{n} kez inşa edildi; {made} tanesi bugün zaten yapılmış"
+
+#~ msgid "built {n} times; {why}"
+#~ msgstr "{n} kez inşa edildi; {why}"
+
 #~ msgid "collected the deposit income"
 #~ msgstr "mevduat geliri toplandı"
 
@@ -14908,6 +14945,9 @@ msgstr ""
 #~ msgid "demonized elites, left alone as the character settings say"
 #~ msgstr "şeytanlaşmış elitler, karakter ayarlarının dediği gibi dokunulmuyor"
 
+#~ msgid "fed {beast}, but no arnebia came in"
+#~ msgstr "{beast} beslendi ama arnebia gelmedi"
+
 #~ msgid ""
 #~ "follow: I stay with you, help with your fights and go where you go. A Priest or Sorceress heals you and the team. No buffs unless you send buff. After a minute without seeing you I stop."
 #~ msgstr ""
@@ -14915,6 +14955,9 @@ msgstr ""
 
 #~ msgid "lose this much experience"
 #~ msgstr "bu kadar deneyim kaybet"
+
+#~ msgid "no donation offered now - already donated today?"
+#~ msgstr "şu anda bağış seçeneği yok - bugün zaten bağış yapıldı mı?"
 
 #~ msgid "no room with a free place for this level"
 #~ msgstr "bu seviye için boş yeri olan oda yok"
@@ -14938,6 +14981,9 @@ msgstr ""
 
 #~ msgid "the deposit income can be collected"
 #~ msgstr "mevduat geliri toplanabilir"
+
+#~ msgid "the donation didn't go through: {why}"
+#~ msgstr "bağış gerçekleşmedi: {why}"
 
 #~ msgid "the game didn't start {skill} in the gang's area"
 #~ msgstr "oyun çetenin alanında {skill} başlatmadı"
