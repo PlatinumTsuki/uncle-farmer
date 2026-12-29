@@ -15,9 +15,9 @@ import wx
 from .. import settings, speech
 from ..engine import chores, constructionscan, turretfire
 from ..i18n import _
+from .checkonly import CHECK, START, ToolWindow
 from .common import (Dialog, buttons, copy_text, enable_label, error, info, labeled, literal, modal, opens,
                      ok_cancel, with_code, Form, group, page, save_file, show_control, tabs)
-from .crafting import CHECK, START
 from .listgestures import Act, ListGestures
 
 T = TypeVar("T")
@@ -234,14 +234,14 @@ def assistant_names():
             _("Ice prince"), _("Ice princess")]
 
 
-class ChoresDialog(Dialog):
+class ChoresDialog(ToolWindow):
     def __init__(self, parent: wx.Window, character: str) -> None:
         super().__init__(parent, title=_("{tool} - {name}", tool=_("Daily chores"), name=settings.profile_display(character)),
                          style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
-        self.character = character
-        self.p = settings.load_profile(character)
+        self.p = self.load_settings(parent, character)
         c = self.cfg = chores.config(self.p)
-        self.firing_saved = turretfire.firing_settings(c)     # as saved, to tell when they change
+        # as saved (not as a Check only left them), to tell when they change
+        self.firing_saved = turretfire.firing_settings(chores.config(settings.load_profile(character)))
         root = wx.BoxSizer(wx.VERTICAL)
         nb = tabs(self)
 
@@ -388,6 +388,7 @@ class ChoresDialog(Dialog):
         panel, box = page(nb, _("Turret firing"))
         f = group(panel, box, _("Your turrets"))
         self.fire = f.check(_("&Fire each turret once a game day"), c["fire"])
+        self.fire.Bind(wx.EVT_CHECKBOX, lambda e: (e.Skip(), self.sync_aim()))
         self.turrets = EditList(f, _("Highlands where this character is the &turret administrator:"), _("&Add a turret"),
                                 s.turrets, self.ask_turret,
                                 lambda n: turretfire.turret_line(n, self.pairs(), self.nothing_for(n)))
@@ -431,16 +432,18 @@ class ChoresDialog(Dialog):
         return targets.items if targets is not None else []
 
     def sync_aim(self) -> None:
-        own = self.aim.GetSelection() == 0
-        for ctrl in (self.area, self.who):
-            ctrl.Enable(own)
-            enable_label(ctrl, own)
-        for ctrl in (self.part, self.limit):
-            ctrl.Enable(not own)
-            enable_label(ctrl, not own)
+        """What the page's choices leave to set: nothing while firing is unticked (the values are kept)."""
+        fire = self.fire.GetValue()
+        own = fire and self.aim.GetSelection() == 0
+        others = fire and not own
+        for ctrl, on in ((self.aim, fire), (self.area, own), (self.who, own),
+                         (self.part, others), (self.limit, others)):
+            ctrl.Enable(on)
+            enable_label(ctrl, on)
+        self.turrets.enable(fire)
         self.spare.enable(own)
-        self.targets.enable(not own)
-        self.fallback.enable(not own)
+        self.targets.enable(others)
+        self.fallback.enable(others)
         self.turrets.refill()
 
     def nothing_for(self, n: int) -> bool:
@@ -586,8 +589,8 @@ class ChoresDialog(Dialog):
             self.cfg.pop(old, None)
         self.p["chores"] = self.cfg
         self.p["gem_keep_arnebia"] = self.keep_arnebia.GetValue()
-        if save_file(self, settings.save_profile, self.character, self.p):
-            if turretfire.firing_settings(self.cfg) != self.firing_saved:
+        if self.keep_settings(code, self.p):
+            if code != CHECK and turretfire.firing_settings(self.cfg) != self.firing_saved:
                 self.try_turrets_again()
             self.tell_idle_turrets()
             self.EndModal(code)
@@ -606,7 +609,7 @@ class ChoresDialog(Dialog):
             info(self, "\n".join(turretfire.turret_line(n, (), True) for n in idle), _("Turret firing"))
 
 
-class BountiesDialog(Dialog):
+class BountiesDialog(ToolWindow):
     """Tools, Hunting bounties: which officers to ask. Each pays for bosses of his own, and only
     after the character landed the killing blow, so this runs when the player asks."""
 
@@ -616,8 +619,7 @@ class BountiesDialog(Dialog):
     def __init__(self, parent: wx.Window, character: str) -> None:
         super().__init__(parent, title=_("{tool} - {name}", tool=_("Hunting bounties"),
                                          name=settings.profile_display(character)))
-        self.character = character
-        self.p = settings.load_profile(character)
+        self.p = self.load_settings(parent, character)
         self.cfg = chores.config(self.p)
         root = wx.BoxSizer(wx.VERTICAL)
         inner = wx.BoxSizer(wx.VERTICAL)
@@ -642,8 +644,7 @@ class BountiesDialog(Dialog):
         self.cfg["bounty_officers"] = chosen
         self.cfg.pop("bounty", None)
         self.p["chores"] = self.cfg
-        if save_file(self, settings.save_profile, self.character, self.p):
-            self.EndModal(code)
+        self.close_window(code, self.p)
 
 
 class ConstructionScanDialog(Dialog):

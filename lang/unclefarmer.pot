@@ -1797,6 +1797,9 @@ msgstr ""
 msgid "Check o&nly"
 msgstr ""
 
+msgid "Check only: nothing was saved or bought."
+msgstr ""
+
 msgid "Check the bag for restocking every (seconds):"
 msgstr ""
 

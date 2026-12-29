@@ -145,7 +145,7 @@ PROFILE_DEFAULTS: dict[str, Any] = {
     "autopilot_start": "manual",  # ... only when Start is pressed, or "daily" at autopilot_time (Run, Schedules)
     "autopilot_time": "06:00",
     "autopilot_schedule": "",   # ... the id of the daily schedule the window made ("" = none)
-    "gem_keep_arnebia": 20000,  # never spend arnebia below this: the tools (Gem Maker, Potion Maker, ...), the gang donation and fee, and the supply restock's potions; fares are not held back
+    "gem_keep_arnebia": 20000,  # never spend arnebia below this: the tools (Gem Maker, Potion Maker, ...), the gang donation and fee, the supply restock's potions and the blacksmith; fares are not held back
     "bag_rules": {},          # the bag manager: item (lower case) -> {"action": keep|store|sell|throw, "keep": n}
     "only_this_run": False,   # items without a rule of the player's: touch only what this run picked up
                               # (off until the player ticks it)
@@ -671,6 +671,16 @@ def _changes(data: Mapping[str, Any]) -> tuple[dict[str, Any], list[str]] | None
         return None
     changed = {k: copy.deepcopy(v) for k, v in data.items() if k not in base or base[k] != v}
     return changed, [k for k in base if k not in data]
+
+
+def unsaved_changes(p: Mapping[str, Any]) -> dict[str, tuple[Any, Any]]:
+    """{key: (as read, as it is now)} for the values p's holder changed since it was read, the ones
+    a save would write (see Saved)."""
+    changes = _changes(p)
+    if changes is None:
+        return {}
+    base = cast(Saved, p).base
+    return {key: (copy.deepcopy(base.get(key)), value) for key, value in changes[0].items()}
 
 
 def _aside_name(path: str) -> str:

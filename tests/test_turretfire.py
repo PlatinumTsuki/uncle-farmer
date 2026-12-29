@@ -573,13 +573,14 @@ def test_the_gang_turrets_page_saves_what_was_set(monkeypatch: pytest.MonkeyPatc
     dlg = ChoresDialog(frame, "Hero")
     try:
         assert not dlg.fire.GetValue() and dlg.aim.GetSelection() == 1    # other gangs' highlands
-        assert not dlg.area.IsEnabled() and dlg.limit.IsEnabled()
+        assert not dlg.aim.IsEnabled() and not dlg.limit.IsEnabled()      # greyed until firing is ticked
         answers = iter([80, tf.Target("Northwind", 7), tf.Target("Northwind", 7)])
         monkeypatch.setattr(dlg, "ask_turret", lambda: next(answers))
         monkeypatch.setattr(dlg, "ask_target", lambda: next(answers))
         dlg.turrets.ask, dlg.targets.ask = dlg.ask_turret, dlg.ask_target
         monkeypatch.setattr("unclefarmer.gui.chores.info", quiet)
-        dlg.fire.SetValue(True)
+        ticked(dlg, True)
+        assert not dlg.area.IsEnabled() and dlg.limit.IsEnabled()
         dlg.turrets.on_add(wx.CommandEvent())
         dlg.targets.on_add(wx.CommandEvent())
         dlg.targets.on_add(wx.CommandEvent())                       # the same one again: not added twice
@@ -625,6 +626,61 @@ def test_the_gang_turrets_page_saves_what_was_set(monkeypatch: pytest.MonkeyPatc
         dlg.aim.SetSelection(0)
         dlg.sync_aim()
         assert dlg.area.IsEnabled() and not dlg.limit.IsEnabled() and not dlg.targets.list.IsEnabled()
+    finally:
+        dlg.Destroy()
+        frame.Destroy()
+        app.Yield()
+
+
+def ticked(dlg: Any, on: bool) -> None:
+    """The box pressed, as the player does it (SetValue alone tells nobody)."""
+    import wx
+    dlg.fire.SetValue(on)
+    event = wx.CommandEvent(wx.wxEVT_CHECKBOX, dlg.fire.GetId())
+    event.SetInt(int(on))
+    dlg.fire.GetEventHandler().ProcessEvent(event)
+
+
+def test_the_turret_settings_are_greyed_while_firing_is_unticked_and_kept(monkeypatch: pytest.MonkeyPatch) -> None:
+    wx = pytest.importorskip("wx")
+    from unclefarmer import settings
+    from unclefarmer.gui.chores import ChoresDialog
+
+    p = settings.load_profile("Hero")
+    p["chores"] = fire_cfg(fire=False, fire_turrets=[80], fire_part="highest", fire_limit=30, fire_area="herbal garden",
+                           fire_spare=["typed"], fire_spare_who="friends",
+                           fire_targets=[{"gang": "Northwind", "highland": 7}],
+                           fire_fallback=[{"gang": "Wild", "highland": 3}])
+    settings.save_profile("Hero", p)
+    before = chores.config(settings.load_profile("Hero"))
+    app = wx.GetApp() or wx.App(False)
+    frame = wx.Frame(None)
+    dlg = ChoresDialog(frame, "Hero")
+
+    def fields() -> list[bool]:
+        lists = (dlg.turrets, dlg.targets, dlg.fallback, dlg.spare)
+        return [w.IsEnabled() for w in (dlg.aim, dlg.area, dlg.who, dlg.part, dlg.limit)] + [
+            w.IsEnabled() for each in lists for w in (each.list, *each.buttons)]
+    try:
+        assert dlg.fire.IsEnabled() and not any(fields())
+        ticked(dlg, True)                                # aimed at other gangs: all but the area's own
+        assert dlg.aim.IsEnabled() and dlg.part.IsEnabled() and dlg.targets.list.IsEnabled()
+        assert dlg.turrets.list.IsEnabled() and not dlg.area.IsEnabled() and not dlg.spare.list.IsEnabled()
+        dlg.aim.SetSelection(0)
+        dlg.sync_aim()
+        assert dlg.area.IsEnabled() and dlg.who.IsEnabled() and dlg.spare.list.IsEnabled()
+        assert not dlg.part.IsEnabled() and not dlg.targets.list.IsEnabled()
+        ticked(dlg, False)
+        assert not any(fields())
+        dlg.aim.SetSelection(1)
+        done: list[int] = []
+        monkeypatch.setattr(dlg, "EndModal", done.append)
+        dlg.done(wx.ID_OK)
+        assert done == [wx.ID_OK]
+        saved = chores.config(settings.load_profile("Hero"))
+        for key in ("fire", "fire_turrets", "fire_aim", "fire_part", "fire_limit", "fire_area", "fire_spare",
+                    "fire_spare_who", "fire_targets", "fire_fallback"):
+            assert saved[key] == before[key], key
     finally:
         dlg.Destroy()
         frame.Destroy()

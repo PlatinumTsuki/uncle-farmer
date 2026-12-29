@@ -372,11 +372,11 @@ class MarketFrame(wx.Frame):
             return True
         return False
 
-    def run(self, line: str, title: str) -> bool:
+    def run(self, line: str, title: str, for_now: dict[str, Any] | None = None) -> bool:
         if self.busy():
             return False
         # this window's game, not the selected one; refused (no character logged in): nothing waited on
-        if not self.host.run_errand(STAY + line + "\n", title, pid=self.pid, expect=self.profile):
+        if not self.host.run_errand(STAY + line + "\n", title, pid=self.pid, expect=self.profile, for_now=for_now):
             return False
         self.job = line.split()[1] if len(line.split()) > 1 else line
         self.status_seen = time.time()
@@ -610,7 +610,8 @@ class MarketFrame(wx.Frame):
             if not ask(self, text, _("Market searcher and buyer")):
                 return
         market.write_file(market.job_file(market.BUY_FILE, self.pid), {"orders": [o.to_json() for o in orders], "cap": cap})
-        if self.run("market buy" + (" check" if check else ""), _("Market check") if check else _("Market buying")):
+        if self.run("market buy" + (" check" if check else ""), _("Market check") if check else _("Market buying"),
+                    for_now={} if check else None):      # (a check saves nothing, and says so)
             self.detail.ChangeValue("")
             self.progress.SetValue(_("checking the ticked lots...") if check else _("buying the ticked lots..."))
 

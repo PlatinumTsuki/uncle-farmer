@@ -8,6 +8,10 @@ pieces are repaired, found by uid, never by name. The price is read on the piece
 question carries none) and the question is read before it is confirmed: [-1] confirms any question, and
 nothing is ever spent in diamonds.
 
+Nothing is spent below the player's arnebia reserve (profile gem_keep_arnebia, "Never spend arnebia
+below"): no trip is made then, and a piece that would take from the reserve is not confirmed. A broken
+one then stops the run as any piece he can't mend does.
+
 repair.py decides that the blacksmith is needed (ask, look). The trip (trip) is made only at the safe
 moments: between fights on the farm, on a trip's way, between two gathering spots, before a dungeon's door
 and at the end of a run, before the way to its end place (at_end) - never from a place that can't be left
@@ -46,7 +50,12 @@ Piece = tuple[int, str, str]                       # (uid, name, "low" or "broke
 
 
 class _Miss(Exception):
-    """This trip failed for a reason that may pass: a menu that didn't come, not enough Arnebia."""
+    """This trip failed for a reason that may pass: a menu that didn't come, not enough Arnebia.
+    stops: a broken piece stops the run at once (a bag that can't be read says nothing of the money)."""
+
+    def __init__(self, why: str, stops: bool = True) -> None:
+        super().__init__(why)
+        self.stops = stops
 
 
 def usable(bot: Bot) -> bool:
@@ -227,6 +236,23 @@ def _money(bot: Bot) -> int | None:
         return None
 
 
+def _short(bot: Bot, money: int | None, price: int) -> _Miss | None:
+    """Why this much arnebia can't be spent at the blacksmith, None when it can: not in the bag, or
+    below the player's reserve. A bag that can't be read: nothing is spent while there is a reserve to
+    keep (without one, the blacksmith says what he says)."""
+    from . import town
+    keep = town.arnebia_reserve(bot)
+    if money is None:
+        return _Miss(_("your arnebia couldn't be read, so the reserve can't be kept"), stops=False) if keep else None
+    if money < price:
+        return _Miss(_("not enough arnebia"))
+    if money - price >= keep:
+        return None
+    town.say_reserve_hint(bot)
+    return _Miss(_("the arnebia reserve would be used ({money} arnebia in the bag, {keep} kept, {price} each)",
+                   money=money, keep=keep, price=price))
+
+
 def at_end(bot: Bot) -> bool:
     """The run is ending, before the way to its end place: what is warned or broken is mended now, as the
     next run would ignore a warning given before it. Not after Stop, and not once the run has stopped for the
@@ -261,9 +287,9 @@ def trip(bot: Bot, ending: bool = False) -> bool:
     went = False
     bot.repairing = True                                  # no toolbox, no second trip on the way
     try:
-        money = _money(bot)
-        if money is not None and money < FEE:
-            _failed(bot, pieces, _("not enough arnebia"), for_good=False)
+        short = _short(bot, _money(bot), FEE)
+        if short is not None:
+            _failed(bot, pieces, str(short), for_good=False, stops_now=short.stops)
         else:
             bot.log(_("repairing at the blacksmith: {items}", items=", ".join(n for _u, n, _s in pieces)))
             went = True
@@ -282,7 +308,7 @@ def _go(bot: Bot, ending: bool) -> None:
         with bot.timed("town"):
             _visit(bot)
     except _Miss as e:
-        _failed(bot, pending(bot), str(e), for_good=False)
+        _failed(bot, pending(bot), str(e), for_good=False, stops_now=e.stops)
     except Respawned:
         _died(bot, ending)
         raise
@@ -307,10 +333,11 @@ def _died(bot: Bot, last: bool) -> None:
     _failed(bot, pending(bot), _("died on the way to him"), for_good=last)
 
 
-def _failed(bot: Bot, pieces: list[Piece], why: str, for_good: bool) -> None:
+def _failed(bot: Bot, pieces: list[Piece], why: str, for_good: bool, stops_now: bool = True) -> None:
     """The blacksmith didn't mend these. for_good: he can't; else it is tried again later. A broken
     one leaves the stop due (stop_when_gear_broken), unless there is a toolbox that hasn't been tried on
-    it: that one is tried first, and the stop comes if it can't either."""
+    it: that one is tried first, and the stop comes if it can't either. Not stops_now: the stop waits
+    for the last try."""
     if not pieces:
         return
     g = bot.gear
@@ -323,7 +350,7 @@ def _failed(bot: Bot, pieces: list[Piece], why: str, for_good: bool) -> None:
     if for_good:
         g.smith_given_up.update({uid: state for uid, _name, state in pieces})
     broke = {uid for uid, _name, state in pieces if state == "broken"}
-    stops = bool(bot.p.get("stop_when_gear_broken", True))
+    stops = bool(bot.p.get("stop_when_gear_broken", True)) and (stops_now or for_good)
     if broke - g.box_failed and _toolbox_count(bot):
         if stops:       # a stop at once if the toolbox can't either; with the stop unticked, asked again
             g.smith_given_up.update(dict.fromkeys(broke, "broken"))
@@ -347,9 +374,10 @@ def _visit(bot: Bot) -> None:
     pieces = pending(bot)
     done: list[Piece] = []
     cost = 0
+    had = _money(bot)
     try:
         for piece in pieces:
-            price = _mend(bot, npc, piece)
+            price = _mend(bot, npc, piece, None if had is None else had - cost)
             if price is not None:
                 done.append(piece)
                 cost += price
@@ -412,8 +440,9 @@ def _list(bot: Bot, npc: str) -> dict[str, Any] | None:
     raise _Miss(_("the blacksmith's menu didn't open"))
 
 
-def _mend(bot: Bot, npc: str, piece: Piece) -> int | None:
-    """One piece, by its uid. What he asked for it when it is repaired, else None."""
+def _mend(bot: Bot, npc: str, piece: Piece, left: int | None) -> int | None:
+    """One piece, by its uid. What he asked for it when it is repaired, else None. left: what the bag
+    held on arriving less what this visit spent, as the bag may lag behind a repair just made."""
     from . import transfer
     from .chores import said_mark
     uid, _name, state = piece
@@ -436,8 +465,10 @@ def _mend(bot: Bot, npc: str, piece: Piece) -> int | None:
             return None
         price = max(prices)
         money = _money(bot)
-        if money is not None and money < price:
-            raise _Miss(_("not enough arnebia"))
+        short = _short(bot, money if money is None or left is None else min(money, left), price)
+        if short is not None:
+            bot.close_dialogs()
+            raise short
         since = said_mark(bot)
         _choose(bot, top, lambda c: c == (1, uid))
         question = transfer.wait_for(bot, lambda t: transfer.has_cmd(t, lambda c: c == (-1,)), WAIT, before=top)

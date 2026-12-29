@@ -1858,6 +1858,9 @@ msgstr "Offline members ko sirf tab check karein jab run kisi shehar se &guzre"
 msgid "Check o&nly"
 msgstr "Sirf che&ck"
 
+msgid "Check only: nothing was saved or bought."
+msgstr "Sirf check: kuch save ya kharida nahi gaya."
+
 msgid "Check the bag for restocking every (seconds):"
 msgstr "Basta restock ke liye har (second) check karein:"
 

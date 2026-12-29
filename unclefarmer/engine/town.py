@@ -1509,10 +1509,11 @@ def _say_reserve(b: Bot, key: str, text: str, *, loud: bool) -> None:
     told.add(key)
     b.log(text, speak=speak)
     if speak:
-        _say_reserve_hint(b)
+        say_reserve_hint(b)
 
 
-def _say_reserve_hint(b: Bot) -> None:
+def say_reserve_hint(b: Bot) -> None:
+    """Where the reserve is set, told once a run."""
     told = _told(b)
     if HINT_KEY not in told:
         told.add(HINT_KEY)
@@ -1820,7 +1821,7 @@ def _say_held(b: Bot, held: Sequence[tuple[Need, ReserveWhy]], start: bool) -> N
         b.log(_("not restocking {items}: the arnebia reserve would be used ({money} arnebia in the bag, {keep} kept)",
                 items=", ".join(loud), money=first.money, keep=first.keep), speak=True)
     if loud:
-        _say_reserve_hint(b)
+        say_reserve_hint(b)
 
 
 def _restock_quantity(b: Bot, item: str, stock: int) -> int:

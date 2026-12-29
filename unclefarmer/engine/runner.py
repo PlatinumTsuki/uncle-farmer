@@ -116,6 +116,8 @@ class Run(threading.Thread):
         self.started = self.clock.time()
         self.walk = walk
         self.walk_into_zones = False  # the Walk to window's run: its walk may end inside a danger zone
+        # a tool window's Check only: the window's settings it didn't save, read by this run alone
+        self.for_now: dict[str, Any] | None = None
         self.home_errand = False      # a message's `home`: it waits at the door of a poisoned map
         self.why = ""                 # why the run ended, as the end will tell it (set as the run closes)
         self.told_why = ""            # a reason the bot already said aloud when the run stopped on it (Stopped.told)
@@ -367,6 +369,8 @@ class Run(threading.Thread):
         paused, farming over, the After farming list, the talents and medals put back. The
         reason the run ended with is self.why, which an After step that failed replaces."""
         self._paused_game_lost()
+        if self.for_now is not None:      # however it went: the check is what the player waits for
+            self.log(_("Check only: nothing was saved or bought."), speak=True)
         if self.bot is not None:
             self._farming_over(self.bot)
         try:
@@ -480,6 +484,8 @@ class Run(threading.Thread):
         self.profile = settings.run_key(self.profile, observed)
         applog.thread("run %d %s" % (self.pid, character))
         profile, found = self._profile(link, self.profile)
+        if self.for_now:
+            settings.set_for_now(profile, self.for_now)      # (no save of the run writes these)
         if self.log_path is None and found.get("id") == entity_id and found.get("name") == character:
             self.log_path = applog.character_path(server, entity_id, character, found.get("class"))
             applog.ensure_character(self.log_path)

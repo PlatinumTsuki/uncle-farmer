@@ -1846,6 +1846,9 @@ msgstr ""
 msgid "Check o&nly"
 msgstr ""
 
+msgid "Check only: nothing was saved or bought."
+msgstr "Solo comprobación: no se ha guardado ni comprado nada."
+
 msgid "Check the bag for restocking every (seconds):"
 msgstr "Revisar la bolsa para reponer suministros cada (segundos):"
 

@@ -1838,6 +1838,9 @@ msgstr ""
 msgid "Check o&nly"
 msgstr ""
 
+msgid "Check only: nothing was saved or bought."
+msgstr "Yalnızca kontrol: hiçbir şey kaydedilmedi veya satın alınmadı."
+
 msgid "Check the bag for restocking every (seconds):"
 msgstr "Yeniden stoklama için çantayı şu aralıkla kontrol et (saniye):"
 

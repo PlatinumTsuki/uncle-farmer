@@ -790,7 +790,7 @@ A supply is one line for one item: adding a name that is already in the list sel
 Every town's pharmacist sells the Small, Medium and Large potions, yours and the pet's, except
 Sunset City's: it has no Large potions, and the bot doesn't go there for them.
 
-**Arnebia reserve** (the box *Never spend arnebia below*, at the bottom of this page): potions are bought only with the arnebia above this amount.
+**Arnebia reserve** (the box *Never spend arnebia below*, at the bottom of this page): potions are bought, and gear is repaired at the blacksmith, only with the arnebia above this amount.
 
 - It is the same number the tools use (the Gem Maker, the Potion Maker, Gathering, the daily chores and the others), so changing it here changes it there, and the other way round. Each character has its own. It is 20,000 unless you changed it, and **0 buys as before**.
 - When the arnebia above the reserve cannot pay for even one potion, the bot makes no trip for it and says why, for example "not restocking Large Red Potion: the arnebia reserve would be used (20200 arnebia in the bag, 20000 kept, 450 each)". It says it aloud once for each potion in a run (every time for **Restock now**), writes it in the log each time, and tells you once where the reserve is set. Several potions held back for the same reason are one spoken line.
@@ -1154,7 +1154,7 @@ If the toolbox is only in your backpack, the bot waits until the fight is over b
 
 **The blacksmith**
 
-With **Toolboxes from the bag, else the blacksmith**, the bot goes to a blacksmith when no toolbox can do it: you carry none, the game turns them down, or a piece is still broken after the last one. It finishes its fight, goes to the nearest city blacksmith, chooses **Repair equipment**, and repairs only the pieces the game warned about and the broken ones, at 1,000 Arnebia each. Then it goes back to what it was doing. It confirms a piece only when his list asks 1,000 Arnebia or less for it, and no diamonds are ever spent. It goes at the warning already, so that the piece doesn't have to break first.
+With **Toolboxes from the bag, else the blacksmith**, the bot goes to a blacksmith when no toolbox can do it: you carry none, the game turns them down, or a piece is still broken after the last one. It finishes its fight, goes to the nearest city blacksmith, chooses **Repair equipment**, and repairs only the pieces the game warned about and the broken ones, at 1,000 Arnebia each. It never goes below your arnebia reserve (*Never spend arnebia below*, 20,000 unless you changed it): with less than the reserve and one piece's fee it doesn't go at all, and there it repairs only what fits above the reserve, broken pieces first. A broken piece the reserve keeps it from repairing stops the run, when **Stop if broken gear can't be repaired** is ticked. Then it goes back to what it was doing. It confirms a piece only when his list asks 1,000 Arnebia or less for it, and no diamonds are ever spent. It goes at the warning already, so that the piece doesn't have to break first.
 
 When a toolbox covers only some of the damaged pieces, it is used for those, and the pieces above its limit go to the blacksmith. Where a piece's level can't be read, a toolbox whose limit is under your character's level is used once: if the same piece warns again within ten minutes (it wasn't mended) and no toolbox you carry covers your level, the bot goes to the blacksmith instead of spending another one. If a piece breaks that no toolbox has been used on yet, and the blacksmith can't mend it or can't be reached from where you are, a toolbox is used after all. A toolbox that left a piece broken is not spent again while the bot waits to get to the blacksmith, in a dungeon for instance.
 
@@ -1170,7 +1170,7 @@ The walking assistant, keyboard tools, **Check only** and losing experience on p
 
 While following a player, the bot leaves them for the blacksmith only where it would otherwise stop: a piece is broken, no toolbox can repair it, and **Stop if broken gear can't be repaired** is ticked. It repairs, goes back to where it left, and looks for the player again, teleporting to the team leader if it can't find them. For a piece that is only warned about, or with that box unticked, it keeps following.
 
-If the blacksmith can't do it (not enough Arnebia, his menu doesn't come, the piece isn't on his list, his list asks more than 1,000 Arnebia, or your character dies on the way), the bot says why. A passing problem, a death included, is tried again after ten minutes, three times in all. A piece that is already broken stops the run at the first failure, when **Stop if broken gear can't be repaired** is ticked, unless you carry a toolbox that hasn't been used on it yet: that one is used first.
+If the blacksmith can't do it (not enough Arnebia above your reserve, his menu doesn't come, the piece isn't on his list, his list asks more than 1,000 Arnebia, or your character dies on the way), the bot says why. A passing problem, a death included, is tried again after ten minutes, three times in all. A piece that is already broken stops the run at the first failure (a bag the game didn't send, so that the reserve can't be checked, only at the third), when **Stop if broken gear can't be repaired** is ticked, unless you carry a toolbox that hasn't been used on it yet: that one is used first.
 
 **When the gear can't be repaired**
 
@@ -1305,6 +1305,8 @@ A run started in an ally's or another gang's outer hall comes back to it at its 
 The tools, and the potions of the supply restock, respect your arnebia reserve (the Arnebia transfer uses its own). The reserve does not hold back talent changes, ride fares or the other supplies.
 
 Most tools also have a **Check only** option. This sends your character to the relevant NPCs, reads the actual prices and chances, and tells you what the tool would do. It does not spend anything or perform the task. The character stays where the check ends (if the check walked it among monsters, it goes on to the nearest map without them), and a check made inside a dungeon neither farms it nor leaves it.
+
+**Check only** saves nothing: what the window shows is used for that check alone, and the bot ends it with "Check only: nothing was saved or bought." The window shows the same again when you open it, until Uncle Farmer is closed or you press **Cancel**: **Save** or **Start** keeps it. Schedules, triggers and scripts go by what is saved.
 
 ### Gem Maker
 
@@ -1531,6 +1533,8 @@ Set this up on the **Turret firing** tab:
 - Tick **Fire each turret once a game day**.
 - In **Highlands where this character is the turret administrator**, add the highlands' numbers. For example, add 80 for highland 80. This can be one of our gang's own highlands, or one our gang occupies from another gang.
 - Choose what to aim at: **Our gang's area**, or **Other gangs' highlands**.
+
+While **Fire each turret once a game day** is unticked, the rest of the tab is greyed; what you set is kept.
 
 **Our gang's area**
 

@@ -318,6 +318,8 @@ def test_the_window_offers_the_four_choices_and_saves_one() -> None:
     try:
         assert d.who.GetCount() == len(tf.WHO) and d.who.GetSelection() == 0
         assert not d.who.IsThisEnabled()                        # aimed at other gangs' highlands
+        d.fire.SetValue(True)                                   # (greyed while firing is unticked)
+        d.turrets.items[:] = [67]
         d.aim.SetSelection(tf.AIMS.index("own"))
         d.sync_aim()
         assert d.who.IsThisEnabled()

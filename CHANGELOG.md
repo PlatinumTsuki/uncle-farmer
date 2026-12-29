@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**Check only saves nothing, the blacksmith keeps your reserve** (untested in game)
+
+- **Check only** in the Tools windows no longer saves what the window shows. It checks with it, says "Check only: nothing was saved or bought.", and the window shows it again until Uncle Farmer is closed, so **Save** or **Start** can keep it. Cancel drops it.
+- **The blacksmith now respects *Never spend arnebia below***, as the potions do: under the reserve and the fee it makes no trip, and a broken piece then stops the run (with **Stop if broken gear can't be repaired** ticked), saying why. **This stops more runs than before:** with the reserve at 20,000 as it is unless you changed it, a character with less than 21,000 arnebia is no longer repaired there.
+- Turret firing: the settings are greyed while **Fire each turret once a game day** is unticked. Their values are kept.
+
 **Daily chores at the start of a run, and tools that stay put** (untested in game)
 
 - At the start of plans and scripts, a chore that can't finish is tried 3 times a game day at most, then left until the next day. **Tools, Daily chores** always tries it.
