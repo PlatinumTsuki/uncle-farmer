@@ -48,11 +48,17 @@ class Turrets:
         self.per_page = per_page
         self.here = 0
         self.fired: dict[int, str] = {}           # turret -> what it hit
+        # the Action menu (who is spared in our area): the game's friends, and our team's members
+        # ([]: in no team)
+        self.friends: list[tuple[str, int]] = [("Pal", 44)]
+        self.team: list[tuple[str, int]] = []
+        self.opened = 0                           # times the Action menu was opened
         pages: Pages = {TURRET: self.turret, "aim": [("Aim at %s gang area" % OWN_GANG, "own"),
                                                     ("Aim at other highlands", "gangs1")],
                         "own": [("Aim at the main mansion", "area"), ("Aim at the mining area", "area"),
                                 ("Aim at the lake", "area"), ("Aim at the herb garden", "area")],
                         "area": self.area_page,
+                        "action": self.action_page, "friends": self.friends_page, "members": self.members_page,
                         "Highland Entrance": [("Occupied Highlands", "occupied"), ("Gang Highlands", None)],
                         "occupied": [("the own Gang's Highland %d" % n, self.into(n)) for n in ours]
                         + [("Sunfield Gang's Highland %d" % n, self.into(n)) for n in held or []],
@@ -76,6 +82,30 @@ class Turrets:
         self.g = world(pages, {"gang_entrance": "gate"}, arnebia=0, map_id=INNER)
         self.g.a = Agent(self.g)       # type: ignore[assignment]
         self.g.chat = []               # type: ignore[attr-defined]
+        self.g.key = self.key          # type: ignore[attr-defined]
+        self.plain_dialog = self.g.dialog
+        self.g.dialog = self.dialog    # type: ignore[method-assign]
+
+    def key(self, k: str, ms: int = 60) -> None:
+        self.opened += 1
+        self.g.page = "action"
+
+    def action_page(self, g: Game) -> list[Entry]:
+        return [("Action menu; lag 120", None),
+                ("Wolves team", "members") if self.team else ("Create a team", None), ("friends", "friends")]
+
+    def friends_page(self, g: Game) -> list[Entry]:
+        return [("%s; Elf; female ; level 69" % name, None) for name, _pid in self.friends]
+
+    def members_page(self, g: Game) -> list[Entry]:
+        return [("%s;%d" % member, None) for member in self.team]
+
+    def dialog(self) -> dict[str, Any]:
+        d = self.plain_dialog()
+        if self.g.page == "friends":          # a friend's row carries their id in its cmd
+            for row, (_name, pid) in zip(d["top"]["rows"], self.friends):
+                row[0]["cmd"] = [32, 10, pid, 0]
+        return d
 
     def into(self, number: int) -> Any:
         def act(g: Game) -> None:

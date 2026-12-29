@@ -907,6 +907,9 @@ msgstr "Nerede ölünsün (&W):"
 msgid "&Who may join:"
 msgstr ""
 
+msgid "&Who to spare:"
+msgstr "Korunacak ki&mler:"
+
 msgid "&Works:"
 msgstr "&Çalıştığı yer:"
 
@@ -2631,6 +2634,11 @@ msgstr ""
 msgid "Everyone can get replies again."
 msgstr "Herkes tekrar yanıt alabilir."
 
+msgid ""
+"Everyone close to me: my other characters, team, trusted players and game friends"
+msgstr ""
+"Bana yakın herkes: diğer karakterlerim, takımım, güvenilen oyuncular ve oyundaki arkadaşlarım"
+
 msgid "Everything"
 msgstr "Her şey"
 
@@ -4007,6 +4015,9 @@ msgstr "Bu karakterin oyun &sesini kapat:"
 msgid "My friends in the game"
 msgstr ""
 
+msgid "My friends in the game and my other characters"
+msgstr "Oyundaki arkadaşlarım ve diğer karakterlerim"
+
 msgid "My list ({n})"
 msgstr ""
 
@@ -4403,6 +4414,9 @@ msgstr ""
 msgid ""
 "Only pieces picked up during the run are thrown away: never one that was in the bag when it began."
 msgstr ""
+
+msgid "Only the names below"
+msgstr "Yalnızca aşağıdaki isimler"
 
 msgid "Only what is in the bag"
 msgstr ""
@@ -6948,6 +6962,9 @@ msgstr "Güvenilir oyuncular"
 
 msgid "Trusted players (Private messages)"
 msgstr ""
+
+msgid "Trusted players (Private messages) and my other characters"
+msgstr "Güvenilen oyuncular (Özel mesajlar) ve diğer karakterlerim"
 
 msgid ""
 "Trusted players are the names and ids in Private messages (Ctrl+Shift+M), where reading private messages out is set too."
@@ -10362,6 +10379,9 @@ msgstr "kendi çetemiz"
 msgid "our pet"
 msgstr "evcil hayvanımız"
 
+msgid "our team's member list can't be read"
+msgstr "takımımızın üye listesi okunamıyor"
+
 msgid "out of Level {lv} {kind} Enhance Crystals - stopping"
 msgstr "Seviye {lv} {kind} Geliştirme Kristali bitti - duruluyor"
 
@@ -11928,6 +11948,11 @@ msgstr ""
 msgid "the game sent no bag to check the result against"
 msgstr ""
 
+msgid ""
+"the game showed no friends list. A character with no friends in the game needs another choice in \"Who to spare\""
+msgstr ""
+"oyun bir arkadaş listesi göstermedi. Oyunda arkadaşı olmayan bir karakter \"Korunacak kimler\" için başka bir seçenek seçmeli"
+
 msgid "the game shows: {shown}"
 msgstr ""
 
@@ -12541,6 +12566,9 @@ msgstr ""
 msgid "the top level - nothing to lose"
 msgstr "en üst seviye - kaybedilecek bir şey yok"
 
+msgid "the trusted players can't be read ({err})"
+msgstr "güvenilen oyuncular okunamıyor ({err})"
+
 msgid "the turret's list of gangs didn't show"
 msgstr "kulenin gang listesi görünmedi"
 
@@ -12715,6 +12743,9 @@ msgstr ""
 msgid "this character-settings file is from an unsupported version"
 msgstr ""
 
+msgid "this computer's character profiles can't be read ({err})"
+msgstr "bu bilgisayardaki karakter profilleri okunamıyor ({err})"
+
 msgid "this expression is too complex (over {n} parts or {d} deep)"
 msgstr "bu ifade çok karmaşık ({n} parça ya da {d} derinlik üstü)"
 
@@ -12886,6 +12917,9 @@ msgstr "kule {n}: henüz ateş etmedi"
 
 msgid "turret {n}: not fired yet - tried {k} of {most} times today"
 msgstr "kule {n}: henüz ateş etmedi - bugün {most} denemeden {k} yapıldı"
+
+msgid "turret {n}: not fired, {why}"
+msgstr "kule {n}: ateş edilmedi, {why}"
 
 msgid ""
 "turret {n}: nothing to fire at - every target is paired with another turret"

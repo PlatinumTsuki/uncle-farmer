@@ -1527,9 +1527,23 @@ Choose the main mansion, the mining area, the lake or the herbal garden. A gang 
 
 A shot at our gang's area kills the player it hits.
 
-The bot only shoots a player the game marks as a **Foreign player** who **can be bombarded**. It never shoots a player of our own gang, or one the game protects. It shoots the first such player in the list.
+The bot only shoots a player the game marks as a **Foreign player** who **can be bombarded**. It never shoots a player of our own gang, or one the game protects. It shoots the first such player in the list who isn't spared, and says so at once.
 
-Add the names of players you never want shot, such as players from an allied gang, to **Players never to shoot**.
+**Who to spare** says who is close to you and never shot:
+
+- **Everyone close to me** (the choice unless you change it, for profiles saved before too): your other characters, your team, your trusted players and your friends in the game.
+- **Trusted players (Private messages) and my other characters**.
+- **My friends in the game and my other characters**.
+- **Only the names below**.
+
+Whatever you choose, the names in **Players never to shoot** are spared too. Add there the players you never want shot who aren't covered, such as players from an allied gang.
+
+- **Your other characters** are those with a profile on this computer. They are recognised by the game's number for the character, and by their server; a profile saved without that number is recognised by name.
+- **Trusted players** are those listed in Private messages, by name or number. An entry with a server, such as Kim@S1, counts on that server (and on any server if the bot doesn't know which one you play on).
+- **Friends in the game** are those of the game's own friends list, online or not.
+- **Your team** is the team's member list at the time of the shot.
+
+If a list your choice needs can't be read, the turret doesn't fire and the bot says why. This doesn't count as one of the turret's tries: the next chores run tries again. The bot can't tell an empty friends list from one that didn't show, so with no friends in the game, choose another option.
 
 If nobody can be shot, the bot doesn't fire. It tries again on the next chores run that day (see "When the shots are made" for how many times).
 

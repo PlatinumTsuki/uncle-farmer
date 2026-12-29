@@ -274,26 +274,31 @@ def allowed(b: Bot, name: str, pid: int | None) -> bool:
     return b.trusted.has(name, pid, link=b.a)
 
 
-def friends(b: Bot) -> trust.Trusted:
-    """The game's friends list (Action menu, "friends"), read once a run: "<name>; <class>; ..."
-    rows whose cmd is [32, 10, <id>, 0]."""
-    lead = state(b)
-    if lead.friends is not None:
-        return lead.friends
-    names: list[str | int] = []
+def friend_rows(b: Bot) -> list[tuple[int, str]]:
+    """(id, name) of each row of the game's friends list (Action menu, "friends"): "<name>;
+    <class>; ..." rows whose cmd is [32, 10, <id>, 0], offline friends too. Empty when there are
+    none or the list didn't come. Closes the menus."""
+    found: list[tuple[int, str]] = []
     if open_action_menu(b) is not None and b.choose(FRIENDS) is not None:
         d = b.wait_dialog(3.0)
         for row in rows((d or {}).get("top")):
             e = row[0] if row else None
             cmd = cmd_of(e)
             if len(cmd) >= 3 and cmd[:2] == [32, 10]:
-                names.append(int(cmd[2]))
                 texts = b.entry_texts(e or {})
-                if texts:
-                    names.append(texts[0].split(";")[0].strip())
+                found.append((int(cmd[2]), texts[0].split(";")[0].strip() if texts else ""))
     b.close_dialogs()
-    lead.friends = trust.Trusted(names)
-    b.log(_("read {n} friends from the game for team requests", n=len(names) // 2))
+    return found
+
+
+def friends(b: Bot) -> trust.Trusted:
+    """The game's friends list (friend_rows), read once a run."""
+    lead = state(b)
+    if lead.friends is not None:
+        return lead.friends
+    found = friend_rows(b)
+    lead.friends = trust.Trusted([entry for row in found for entry in row])
+    b.log(_("read {n} friends from the game for team requests", n=len(found)))
     return lead.friends
 
 

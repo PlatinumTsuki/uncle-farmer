@@ -129,6 +129,7 @@ DEFAULTS: dict[str, Any] = {
     "fire_targets": [],               # ... [{"gang", "highland"}], with the limit
     "fire_fallback": [],              # ... the same, when no target can be hit, without the limit
     "fire_spare": [],                 # ... players never shot in our area
+    "fire_spare_who": "everyone",     # ... and who else there: turretfire.WHO
     "secret_room": False, "room": "", "assistant": 1,
     "share_with": "", "share_anyone": True,
     "practice_kept": 0,               # the window's minutes while the use chosen doesn't practise

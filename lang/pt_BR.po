@@ -914,6 +914,9 @@ msgstr "&Onde morrer:"
 msgid "&Who may join:"
 msgstr "&Quem pode entrar:"
 
+msgid "&Who to spare:"
+msgstr "&Quem poupar:"
+
 msgid "&Works:"
 msgstr "&Funciona:"
 
@@ -2663,6 +2666,11 @@ msgstr "Todos os personagens {cls}"
 msgid "Everyone can get replies again."
 msgstr "Todos podem receber respostas novamente."
 
+msgid ""
+"Everyone close to me: my other characters, team, trusted players and game friends"
+msgstr ""
+"Todos os próximos a mim: meus outros personagens, minha equipe, jogadores confiáveis e amigos no jogo"
+
 msgid "Everything"
 msgstr "Tudo"
 
@@ -4049,6 +4057,9 @@ msgstr "&Silenciar a fala do próprio jogo deste personagem:"
 msgid "My friends in the game"
 msgstr "Meus amigos no jogo"
 
+msgid "My friends in the game and my other characters"
+msgstr "Meus amigos no jogo e meus outros personagens"
+
 msgid "My list ({n})"
 msgstr ""
 
@@ -4452,6 +4463,9 @@ msgid ""
 "Only pieces picked up during the run are thrown away: never one that was in the bag when it began."
 msgstr ""
 "Só as peças pegas durante a execução são jogadas fora: nunca uma que já estava na bolsa no começo."
+
+msgid "Only the names below"
+msgstr "Só os nomes abaixo"
 
 msgid "Only what is in the bag"
 msgstr ""
@@ -7056,6 +7070,9 @@ msgstr "Jogadores confiáveis"
 
 msgid "Trusted players (Private messages)"
 msgstr "Jogadores confiáveis (Mensagens privadas)"
+
+msgid "Trusted players (Private messages) and my other characters"
+msgstr "Jogadores confiáveis (Mensagens privadas) e meus outros personagens"
 
 msgid ""
 "Trusted players are the names and ids in Private messages (Ctrl+Shift+M), where reading private messages out is set too."
@@ -10541,6 +10558,9 @@ msgstr "nossa própria guilda"
 msgid "our pet"
 msgstr "nosso mascote"
 
+msgid "our team's member list can't be read"
+msgstr "não foi possível ler a lista de membros da nossa equipe"
+
 msgid "out of Level {lv} {kind} Enhance Crystals - stopping"
 msgstr "acabaram os cristais de aprimoramento de {kind} nível {lv} — parando"
 
@@ -12134,6 +12154,11 @@ msgstr ""
 msgid "the game sent no bag to check the result against"
 msgstr ""
 
+msgid ""
+"the game showed no friends list. A character with no friends in the game needs another choice in \"Who to spare\""
+msgstr ""
+"o jogo não mostrou nenhuma lista de amigos. Um personagem sem amigos no jogo precisa de outra opção em \"Quem poupar\""
+
 msgid "the game shows: {shown}"
 msgstr "o jogo mostra: {shown}"
 
@@ -12755,6 +12780,9 @@ msgstr ""
 msgid "the top level - nothing to lose"
 msgstr "nível máximo — nada a perder"
 
+msgid "the trusted players can't be read ({err})"
+msgstr "não foi possível ler os jogadores confiáveis ({err})"
+
 msgid "the turret's list of gangs didn't show"
 msgstr "a lista de gangs da torre não apareceu"
 
@@ -12932,6 +12960,9 @@ msgstr "este personagem está em {team}, liderada por outro jogador"
 msgid "this character-settings file is from an unsupported version"
 msgstr ""
 
+msgid "this computer's character profiles can't be read ({err})"
+msgstr "não foi possível ler os perfis de personagem deste computador ({err})"
+
 msgid "this expression is too complex (over {n} parts or {d} deep)"
 msgstr "esta expressão é complexa demais (mais de {n} partes ou {d} níveis)"
 
@@ -13107,6 +13138,9 @@ msgstr "torre {n}: ainda não atirou"
 
 msgid "turret {n}: not fired yet - tried {k} of {most} times today"
 msgstr "torre {n}: ainda não atirou - {k} de {most} tentativas hoje"
+
+msgid "turret {n}: not fired, {why}"
+msgstr "torre {n}: não atirou, {why}"
 
 msgid ""
 "turret {n}: nothing to fire at - every target is paired with another turret"

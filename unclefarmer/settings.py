@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import glob
 import os
+import re
 import shutil
 import threading
 from collections.abc import Callable, Collection, Mapping
@@ -1006,11 +1007,14 @@ def profile_path(character: str) -> str:
     return os.path.join(paths.PROFILES, stem + ".json")
 
 
-def profiles() -> list[str]:
+def profiles(strict: bool = False) -> list[str]:
     """Known profile keys, including the identity stored by newer profile files.
 
     Old name-only files remain selectable.  A newer file carries its key inside the JSON because
     filenames are deliberately safe and cannot retain the private separator used by the key.
+
+    strict: OSError when a character's file is there but can't be read right now (else it is listed
+    by its file name), for a reader that must know every character.
     """
     found: list[str] = []
     for filename in os.listdir(paths.PROFILES):
@@ -1021,8 +1025,12 @@ def profiles() -> list[str]:
         try:
             data = json.read(path)          # (utf-8-sig: a profile saved with Notepad starts with a byte order mark)
             identity: object = data.get(_PROFILE_ID_KEY) if json.is_object(data) else None
-        except (OSError, ValueError):
+        except (OSError, ValueError) as e:
             identity = None
+            # (of the bot's own "_" files, only one named like a character's counts: "--<id>.json")
+            if strict and isinstance(e, OSError) and not isinstance(e, FileNotFoundError) and (
+                    not filename.startswith(PRIVATE_PREFIX) or re.search(r"--\d+\.json$", filename)):
+                raise
         if filename.startswith(PRIVATE_PREFIX) and not _a_profile(data):
             # the bot's own files beside the profiles (the interrupted runs, the game restarts, the
             # day's chain and purchases): "_game_restarts" showed among the characters to copy from.

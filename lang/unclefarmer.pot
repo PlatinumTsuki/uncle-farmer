@@ -892,6 +892,9 @@ msgstr ""
 msgid "&Who may join:"
 msgstr ""
 
+msgid "&Who to spare:"
+msgstr ""
+
 msgid "&Works:"
 msgstr ""
 
@@ -2580,6 +2583,10 @@ msgstr ""
 msgid "Everyone can get replies again."
 msgstr ""
 
+msgid ""
+"Everyone close to me: my other characters, team, trusted players and game friends"
+msgstr ""
+
 msgid "Everything"
 msgstr ""
 
@@ -3911,6 +3918,9 @@ msgstr ""
 msgid "My friends in the game"
 msgstr ""
 
+msgid "My friends in the game and my other characters"
+msgstr ""
+
 msgid "My list ({n})"
 msgstr ""
 
@@ -4294,6 +4304,9 @@ msgstr ""
 
 msgid ""
 "Only pieces picked up during the run are thrown away: never one that was in the bag when it began."
+msgstr ""
+
+msgid "Only the names below"
 msgstr ""
 
 msgid "Only what is in the bag"
@@ -6742,6 +6755,9 @@ msgid "Trusted players"
 msgstr ""
 
 msgid "Trusted players (Private messages)"
+msgstr ""
+
+msgid "Trusted players (Private messages) and my other characters"
 msgstr ""
 
 msgid ""
@@ -10029,6 +10045,9 @@ msgstr ""
 msgid "our pet"
 msgstr ""
 
+msgid "our team's member list can't be read"
+msgstr ""
+
 msgid "out of Level {lv} {kind} Enhance Crystals - stopping"
 msgstr ""
 
@@ -11546,6 +11565,10 @@ msgstr ""
 msgid "the game sent no bag to check the result against"
 msgstr ""
 
+msgid ""
+"the game showed no friends list. A character with no friends in the game needs another choice in \"Who to spare\""
+msgstr ""
+
 msgid "the game shows: {shown}"
 msgstr ""
 
@@ -12136,6 +12159,9 @@ msgstr ""
 msgid "the top level - nothing to lose"
 msgstr ""
 
+msgid "the trusted players can't be read ({err})"
+msgstr ""
+
 msgid "the turret's list of gangs didn't show"
 msgstr ""
 
@@ -12304,6 +12330,9 @@ msgstr ""
 msgid "this character-settings file is from an unsupported version"
 msgstr ""
 
+msgid "this computer's character profiles can't be read ({err})"
+msgstr ""
+
 msgid "this expression is too complex (over {n} parts or {d} deep)"
 msgstr ""
 
@@ -12466,6 +12495,9 @@ msgid "turret {n}: not fired yet"
 msgstr ""
 
 msgid "turret {n}: not fired yet - tried {k} of {most} times today"
+msgstr ""
+
+msgid "turret {n}: not fired, {why}"
 msgstr ""
 
 msgid ""

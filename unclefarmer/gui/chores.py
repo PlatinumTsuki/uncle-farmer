@@ -45,6 +45,13 @@ def area_names() -> list[str]:
     return [_("Main mansion"), _("Mining area"), _("Lake"), _("Herbal garden")]
 
 
+def spare_names() -> list[str]:
+    """In the order of turretfire.WHO."""
+    return [_("Everyone close to me: my other characters, team, trusted players and game friends"),
+            _("Trusted players (Private messages) and my other characters"),
+            _("My friends in the game and my other characters"), _("Only the names below")]
+
+
 def part_names() -> list[str]:
     return [_("Hit the turret"), _("Hit the wall"), _("Hit the highest")]
 
@@ -350,6 +357,7 @@ class ChoresDialog(Dialog):
         self.aim.Bind(wx.EVT_CHOICE, lambda _e: self.sync_aim())
         f = group(panel, box, _("Firing at our gang's area (a shot kills the player it hits)"))
         self.area = f.choice(_("Ar&ea:"), area_names(), turretfire.AREAS.index(s.area))
+        self.who = f.choice(_("&Who to spare:"), spare_names(), turretfire.WHO.index(s.who))
         self.spare = EditList(f, _("Players never to &shoot (allies):"), _("Add a pla&yer"),
                               s.spare, self.ask_player, str)
         f = group(panel, box, _("Firing at other gangs' highlands"))
@@ -385,7 +393,7 @@ class ChoresDialog(Dialog):
 
     def sync_aim(self) -> None:
         own = self.aim.GetSelection() == 0
-        for ctrl in (self.area,):
+        for ctrl in (self.area, self.who):
             ctrl.Enable(own)
             enable_label(ctrl, own)
         for ctrl in (self.part, self.limit):
@@ -492,7 +500,7 @@ class ChoresDialog(Dialog):
                 "fire_area": turretfire.AREAS[self.area.GetSelection()],
                 "fire_part": turretfire.PARTS[self.part.GetSelection()], "fire_limit": self.limit.GetValue(),
                 "fire_targets": saved(self.targets.items), "fire_fallback": saved(self.fallback.items),
-                "fire_spare": list(self.spare.items)}
+                "fire_spare": list(self.spare.items), "fire_spare_who": turretfire.WHO[self.who.GetSelection()]}
 
     def done(self, code: int) -> None:
         fire = self.fire_settings()
