@@ -1149,14 +1149,16 @@ def _rebirths(b: Bot, pet: str, name: str, most: int, left: int) -> tuple[int, i
     assets = _assets(b)
     while n < most and left > 0:
         day, since = daily.game_day(), said_mark(b)
-        if b.choose(FREE_REBIRTH) is None:
-            return n, assets, _("the rebirth couldn't be chosen")
-        confirm(b)
-        b.sleep(0.6)
-        why = _pet_page_after(b, pet)
+        with _counted_if_cut(b, "pet_rebirth", day):      # (a re-roll can't be undone: never one too many)
+            if b.choose(FREE_REBIRTH) is None:
+                return n, assets, _("the rebirth couldn't be chosen")
+            confirm(b)
+            b.sleep(0.6)
+            why = _pet_page_after(b, pet)
         if why is None and daily.game_day() != day:
             why = _("a new game day began meanwhile")     # (the page's count is the new day's now)
         if why is not None:
+            note_made(b, "pet_rebirth", day)              # (pressed: taken as made)
             return n, None, _("a rebirth of {pet} was pressed but couldn't be checked: {why}", pet=name, why=why)
         now = _free_left(b)
         assets = _assets(b)
@@ -1169,14 +1171,14 @@ def _rebirths(b: Bot, pet: str, name: str, most: int, left: int) -> tuple[int, i
 
 
 def _used_up(pet: str, n: int) -> str:
-    """The number set is reached without a press now: by hand (on any pet) or by a run cut short."""
+    """The number set is reached without a press now: by an earlier run today, or one cut short."""
     return _("{pet}: nothing rebirthed now - free rebirths already used today: {n}", pet=pet, n=n)
 
 
 def pet_rebirth(b: Bot, cfg: dict[str, Any], check_only: bool) -> tuple[str, bool]:
-    """The day's free rebirths of the pet the player chose (pet_rank). How many are left is read on
-    the pet's own page, so those made by hand, or by a run cut short, count in the number set. A
-    rebirth closes the trainer's menu, so each one starts from the trainer again."""
+    """The day's free rebirths of the pet the player chose (pet_rank): as many as set, those the
+    bot made or had pressed today counted, while the pet's page offers a free one. A rebirth closes
+    the trainer's menu, so each one starts from the trainer again."""
     pet = (cfg.get("pet") or "").strip()
     want = quota(cfg, "pet_rebirth")
     made = 0 if check_only else made_today(who(b), "pet_rebirth").n
@@ -1193,9 +1195,6 @@ def pet_rebirth(b: Bot, cfg: dict[str, Any], check_only: bool) -> tuple[str, boo
         free = _texts(b, FREE_REBIRTH)
         return (_("{pet}: assets {assets}; {free}", pet=name, assets=_shown(before),
                   free=free[0] if left else _("no free rebirth left today")), False)
-    for _used in range(FREE_A_DAY - left - made):     # used by hand, or by a run cut short: counted
-        note_made(b, "pet_rebirth", daily.game_day())
-    made = max(made, FREE_A_DAY - left)
     if not left:
         return _("{pet}: no free rebirth left today", pet=name), True
     if made >= want:

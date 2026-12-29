@@ -28,7 +28,7 @@
 
 - Every Value Product card's income is collected. Before, only the first card was ever chosen.
 - The bot says what reached the bag from the deposit and the cards, and writes the bank down as done only when the game answered each of them. Before, "collected the deposit income" was said and the day written off whatever happened. If nothing arrives and the game says nothing, the bank stays due.
-- A rebirth counts only when the pet's page then shows one fewer free rebirth, so a refused one is no longer counted. The free rebirths already used that day, by hand on any pet or by a run cut short, count in your number; when it is already used, the bot says nothing was rebirthed now.
+- A rebirth counts only when the pet's page then shows one fewer free rebirth, so a refused one is no longer counted. One pressed and cut short, by Stop, a death or a lost game, counts in your number, so a later run doesn't re-roll once more than you asked.
 - A pet page or a list of pets that doesn't come is no longer "no free rebirth left today" or "no pet called".
 - With several pets fitting your choice, the full name now comes first, then the given name, then the kind, and the bot says which pet it takes. An unnamed pet whose kind the character scan shortens (**Eagle** for **Wild Eagle**) is found, and is no longer listed twice in the window; picked from that list, it comes before a named pet whose kind is **Eagle**.
 - A failed last visit to the Pet Trainer keeps the count and says the new assets were not read.

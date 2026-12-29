@@ -1455,7 +1455,7 @@ The bot says what reached your bag. The bank is written down as done only when t
 
 Uses the free daily rebirths for the pet you choose. A rebirth re-rolls the pet's assets at random, so they can come out lower than before.
 
-The number of free rebirths you set counts all of the day's, including those you made by hand on any pet: the bot reads how many are left on the pet's page. When your number is already used, it presses nothing and says so. A rebirth counts only when that page then shows one fewer.
+The number of free rebirths you set counts those the bot made that day, one cut short by Stop, a death or a lost game included; those you make by hand are not counted. When your number is already used, it presses nothing and says so. A rebirth counts only when the pet's page then shows one fewer free rebirth.
 
 The pet name found during the character scan should work, although the Pet Trainer may use a slightly different name for the same pet. For example, the character scan may identify a pet as **Eagle**, while the Pet Trainer calls it **Wild Eagle**. If more than one of your pets fits what you chose, the pet's full name comes first, then the name you gave it, then its kind. The bot says which one it takes. A name picked from the window's list is that pet's full name: **Eagle** from the list is your unnamed **Wild Eagle**, even when you also have a named pet whose kind is Eagle.
 

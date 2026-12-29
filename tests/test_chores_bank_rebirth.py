@@ -303,7 +303,7 @@ def test_an_empty_pet_list_is_not_a_missing_pet(world: type[Game]) -> None:
 def test_the_fee_entry_alone_means_none_is_left(world: type[Game]) -> None:
     g, state = trainer(world, free=0)
     assert rebirth(g) == "Pixie mimi: no free rebirth left today" and reborn() and state["rebirths"] == 0
-    assert chores.made_today("Hero", "pet_rebirth").n == 2
+    assert chores.made_today("Hero", "pet_rebirth").n == 0      # none of them the bot's
 
 
 def test_a_page_that_says_none_are_free_is_never_pressed(world: type[Game]) -> None:
@@ -312,13 +312,11 @@ def test_a_page_that_says_none_are_free_is_never_pressed(world: type[Game]) -> N
     assert rebirth(g) == "Pixie mimi: no free rebirth left today" and len(g.chosen) == 2
 
 
-@pytest.mark.parametrize("want,made", [(1, 0), (2, 1)])
-def test_a_rebirth_made_by_hand_counts_in_the_number_set(world: type[Game], want: int, made: int) -> None:
-    g, state = trainer(world, free=1)                 # one of the two is used already
-    note = rebirth(g, rebirths=want)
-    assert state["rebirths"] == made and reborn()
-    assert note == ("Pixie mimi: nothing rebirthed now - free rebirths already used today: 1" if want == 1 else
-                    "Pixie mimi: free rebirths used: 1, assets 200 -> 201")
+@pytest.mark.parametrize("want", [1, 2])
+def test_a_rebirth_made_by_hand_is_not_counted_in_the_number_set(world: type[Game], want: int) -> None:
+    g, state = trainer(world, free=1)                 # one of the two is used already, by hand
+    assert rebirth(g, rebirths=want) == "Pixie mimi: free rebirths used: 1, assets 200 -> 201"
+    assert state["rebirths"] == 1 and reborn()
 
 
 def test_one_wanted_never_becomes_two_after_a_death_between_press_and_check(world: type[Game]) -> None:
