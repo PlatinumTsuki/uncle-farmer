@@ -12,8 +12,8 @@ from typing import Any, cast
 
 from ... import atlas, dangerzones, dungeons, jsonio, knowledge, travel
 from ...i18n import _
-from .. import (beasts, combat, combos, dungeonhold, hazards, keyslots, poisonmap, ridedoor, smith, teleskill,
-                tripplan, xpcard, zonewalk)
+from .. import (beasts, combat, combos, dungeonhold, hazards, keyslots, poisonmap, ridedoor, smith, teleshield,
+                teleskill, tripplan, xpcard, zonewalk)
 from .base import (CONFIRM, STOPPING, NoWay, Stopped, in_secret_room, note_failure)
 from .parts import as_bot, Parts
 
@@ -370,10 +370,14 @@ class TravelMixin(Parts):
         # travel settings (travel.plan_for_profile) over the bag, the Arnebia in it, the class's
         # teleport skill and the rides the level or the game turned away
         plan_cell = zonewalk.planned(as_bot(self), dst, goal_cell)     # (Walk to to a cell in a zone)
-        # no teleport skill from a poisoned map without its talent (cast off the beast, standing)
+        # no teleport skill from a poisoned map without its talent (cast off the beast, standing), nor
+        # after one had to be given up among monsters, until a map without them (teleshield)
         legs = tripplan.trip(self.p, mid, self.me(), dst, plan_cell, avoid,
-                             lambda: reading_of(self, skills=not poisonmap.no_spells(as_bot(self), mid)),
+                             lambda: reading_of(self, skills=not (poisonmap.no_spells(as_bot(self), mid)
+                                                                  or teleshield.on_foot(as_bot(self), mid, avoid))),
                              above=lambda legs, level: rides_above(self, legs, level)).legs
+        if legs is None and teleshield.no_way_on_foot(as_bot(self), avoid):
+            return self._plan_legs(mid, dst, goal_cell, avoid)
         if legs is None:
             if travel.gang_exit(mid) is not None:
                 raise Stopped(_("{a}: the gang base's way out is in its outer hall, walled off from here - "
@@ -585,9 +589,13 @@ class TravelMixin(Parts):
 
     def _take_spell(self, leg: dict[str, Any], avoid: set[Any], failed: dict[Any, int]) -> None:
         """A teleport skill leg; what can't work is left out of the next plan: a place the skill
-        can't reach is left out at once, and the whole skill after SPELL_TRIES broken channels."""
-        got = self.cast_teleport(leg)
-        if got is False:
+        can't reach is left out at once, and the whole skill after SPELL_TRIES broken channels.
+        Among monsters with no shield left, or broken off behind one: on foot (teleshield)."""
+        mid = self.map_id()
+        got = self.cast_teleport(leg, or_walk=teleshield.NO_OTHER_WAY not in avoid)
+        if got == teleshield.WALK:
+            teleshield.go_on_foot(avoid, mid)
+        elif got is False:
             avoid.add((leg["skill"], leg["place"]))
         elif got is None:
             key = ("skill", leg["skill"])
@@ -614,19 +622,25 @@ class TravelMixin(Parts):
         finally:
             keyslots.drop_book_unless_smart(as_bot(self))     # (the caller keeps the one it was given)
 
-    def cast_teleport(self, leg: dict[str, Any]) -> bool | None:
+    def cast_teleport(self, leg: dict[str, Any], or_walk: bool = True) -> bool | str | None:
         """A teleport skill leg (travel "skill"): out of the safe zone, nothing attacking, off the
-        beast, open the skill's menu, choose the place, and wait for the new map. An unbound
-        teleport opens with Space on its combat skills row.
+        beast, the class's shield up where monsters are (teleshield), open the skill's menu, choose
+        the place, and wait for the new map. An unbound teleport opens with Space on its combat
+        skills row.
         True: arrived. False: this place or skill can't be used (no MP, not in the menu, not in the
         skills panel) - left out of the trip. None: broken off (a hit during the channel, no menu,
         a window or the panel that wouldn't let the cursor reach the skill): another try after the
-        fight. A teleport is done only when the map changes: nothing says a channel broke."""
+        fight. teleshield.WALK (only with or_walk): no shield among monsters, or broken off behind
+        it: on foot for now. A teleport is done only when the map changes: nothing says a channel
+        broke."""
         skill, place, mid = leg["skill"], leg["place"], self.map_id()
         slot = self.spell_slot(skill, bind=False)
         ready = self._prepare_teleport(skill, mid)
         if ready is not True:
             return ready
+        guard = teleshield.before_cast(as_bot(self), skill, self._select_in_panel, or_walk)
+        if guard == teleshield.WALK:
+            return guard
         previous_panel = None
         try:
             if slot is None:
@@ -668,7 +682,10 @@ class TravelMixin(Parts):
             self.log(_("{skill} was broken off before it ended (something hit us) - fighting first",
                        skill=skill))
             self.fight_back()
-            return None
+            if not (guard and or_walk):
+                return None
+            self.log(_("walking on to a map without monsters before casting {skill} again", skill=skill), speak=True)
+            return teleshield.WALK
         finally:
             if slot is not None:
                 slot[0].flip_to(0)
@@ -714,7 +731,8 @@ class TravelMixin(Parts):
             if self.map_id() != mid or atlas.in_safe_zone(mid, me["x"], me["y"]):
                 return None
         mp = self.mp_now(me, self.clock.time())
-        if mp is not None and mp[0] < teleskill.MANA * mp[1] and not self.mp_up_to(teleskill.MANA):
+        need = teleshield.mana_needed(as_bot(self), skill)
+        if mp is not None and mp[0] < need * mp[1] and not self.mp_up_to(need):
             self.log(_("not enough MP for {skill} ({mp} of {top}) - going another way",
                        skill=skill, mp=int(mp[0]), top=int(mp[1])))
             return False

@@ -1317,9 +1317,9 @@ class FarmingMixin(Parts):
         elif atlas.zones(self.map_id()):
             if self._in_town():
                 self.leave_monsters()         # (says so, and stays)
-            elif self.p.get("end_with_hearthstone", True) and self.has_hearthstone():
-                # stone: end-box - its own box "To end on a map without monsters, go home with the hearthstone first" (ticked unless changed), not the
-                # stones box
+            elif self.p.get("end_with_hearthstone", False) and self.has_hearthstone():
+                # stone: end-box - its own box "To end on a map without monsters, go home with the hearthstone first" (unticked unless changed),
+                # not the stones box
                 self.log(_("going home with the hearthstone"))
                 if not self.go_home(tries=1):
                     self.leave_monsters()

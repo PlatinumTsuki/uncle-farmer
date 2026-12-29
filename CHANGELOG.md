@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**Teleport skills among monsters, the hearthstone box, results after farming** (untested in game)
+
+- **A Mage or an Elf raises its shield before teleporting among monsters**: **Ice Shield** for a Mage, **Magic Shield** for an Elf. While a shield holds, a hit doesn't break the 10-second cast. With no shield to cast, or the cast broken off all the same, the bot walks on to a map without monsters and teleports from there only if that is still shorter. Where there are no monsters, it teleports at once, as before. When nothing but the skill gets there, it casts it anyway.
+- **To end on a map without monsters, go home with the hearthstone first** (Character, Travel and pets) is now **off** by default, and is **unticked once in your saved settings** too: tick it again if you want it. The other hearthstone choices are unchanged.
+- The farm's results now count, among its shards **sold** and **stored**, what the After farming list then sells or stores of what that farm picked up.
+- French, Spanish, Brazilian Portuguese and Urdu: the end choice **Where it is** now reads "stay where you are", not a question of location.
+
 **Check only saves nothing, the blacksmith keeps your reserve** (untested in game)
 
 - **Check only** in the Tools windows no longer saves what the window shows. It checks with it, says "Check only: nothing was saved or bought.", and the window shows it again until Uncle Farmer is closed, so **Save** or **Start** can keep it. Cancel drops it.

@@ -7628,7 +7628,7 @@ msgid "Where"
 msgstr "Kahan"
 
 msgid "Where it is"
-msgstr "Yeh kahan hai"
+msgstr "Jahan hai wahin rahein"
 
 msgid "Where the transfer i&s:"
 msgstr "Muntaqili kahan &tak hai:"
@@ -9909,6 +9909,11 @@ msgstr "chook gaya"
 msgid "mode set: {mode}"
 msgstr "mode set: {mode}"
 
+msgid ""
+"monsters about and {shield} can't be cast - walking on to a map without monsters before {skill}"
+msgstr ""
+"qareeb monsters hain aur {shield} cast nahi ho sakta - {skill} se pehle monster-free map tak paidal ja rahe hain"
+
 msgid "monsters in sight, none to fight ({map}): {why}"
 msgstr "monsters nazar mein hain, larne ko koi nahi ({map}): {why}"
 
@@ -10233,6 +10238,10 @@ msgstr "{map} par {a} se {b} tak koi rasta nahi"
 msgid "no way out of the safe zone on {map} to cast {skill}"
 msgstr ""
 "{map} par {skill} chalane ke liye safe zone se bahar nikalne ka koi rasta nahi"
+
+msgid "no way there on foot - the teleport is cast even without its shield"
+msgstr ""
+"wahan paidal ka koi rasta nahi - teleport shield ke baghair bhi cast kiya ja raha hai"
 
 msgid "no way to walk there, or only a very long way round"
 msgstr "wahan paidal jaane ka koi rasta nahi, ya sirf bohat lamba chakkar"
@@ -13459,6 +13468,10 @@ msgstr ""
 msgid "walking into {zone}, protected by {what}"
 msgstr "{zone} mein ja rahe hain, {what} se mehfooz"
 
+msgid "walking on to a map without monsters before casting {skill} again"
+msgstr ""
+"{skill} dobara cast karne se pehle monster-free map tak paidal ja rahe hain"
+
 msgid "walking on to {cell}"
 msgstr "{cell} ki taraf aage chal rahe hain"
 
@@ -14816,6 +14829,9 @@ msgstr "{shard}: {old} -> {new} arnebia"
 
 msgid "{shard}: {was} before, {now} after, {used} used"
 msgstr "{shard}: pehle {was}, baad mein {now}, {used} istemal hue"
+
+msgid "{shield} up first, so a hit doesn't break {skill}"
+msgstr "pehle {shield}, taake hit se {skill} na toote"
 
 msgid "{skill} (prepare when applied)"
 msgstr "{skill} (profile lagate waqt tayar karein)"

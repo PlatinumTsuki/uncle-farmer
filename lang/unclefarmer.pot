@@ -9346,6 +9346,10 @@ msgstr ""
 msgid "mode set: {mode}"
 msgstr ""
 
+msgid ""
+"monsters about and {shield} can't be cast - walking on to a map without monsters before {skill}"
+msgstr ""
+
 msgid "monsters in sight, none to fight ({map}): {why}"
 msgstr ""
 
@@ -9642,6 +9646,9 @@ msgid "no way from {a} to {b} on {map}"
 msgstr ""
 
 msgid "no way out of the safe zone on {map} to cast {skill}"
+msgstr ""
+
+msgid "no way there on foot - the teleport is cast even without its shield"
 msgstr ""
 
 msgid "no way to walk there, or only a very long way round"
@@ -12673,6 +12680,9 @@ msgstr ""
 msgid "walking into {zone}, protected by {what}"
 msgstr ""
 
+msgid "walking on to a map without monsters before casting {skill} again"
+msgstr ""
+
 msgid "walking on to {cell}"
 msgstr ""
 
@@ -13945,6 +13955,9 @@ msgid "{shard}: {old} -> {new} arnebia"
 msgstr ""
 
 msgid "{shard}: {was} before, {now} after, {used} used"
+msgstr ""
+
+msgid "{shield} up first, so a hit doesn't break {skill}"
 msgstr ""
 
 msgid "{skill} (prepare when applied)"

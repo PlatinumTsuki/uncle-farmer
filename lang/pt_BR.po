@@ -7553,7 +7553,7 @@ msgid "Where"
 msgstr "Onde"
 
 msgid "Where it is"
-msgstr "Onde está"
+msgstr "Ficar onde está"
 
 msgid "Where the transfer i&s:"
 msgstr "Onde a transferência e&stá:"
@@ -9815,6 +9815,11 @@ msgstr "errou"
 msgid "mode set: {mode}"
 msgstr "modo definido: {mode}"
 
+msgid ""
+"monsters about and {shield} can't be cast - walking on to a map without monsters before {skill}"
+msgstr ""
+"há monstros por perto e não dá para usar {shield} - a pé até um mapa sem monstros antes de {skill}"
+
 msgid "monsters in sight, none to fight ({map}): {why}"
 msgstr "monstros à vista, nenhum para lutar ({map}): {why}"
 
@@ -10134,6 +10139,9 @@ msgstr "não há caminho de {a} a {b} em {map}"
 
 msgid "no way out of the safe zone on {map} to cast {skill}"
 msgstr "não há saída da área segura em {map} para lançar {skill}"
+
+msgid "no way there on foot - the teleport is cast even without its shield"
+msgstr "não há caminho a pé até lá - o teleporte é usado mesmo sem o escudo"
 
 msgid "no way to walk there, or only a very long way round"
 msgstr "não há caminho até lá, ou só uma volta muito longa"
@@ -13326,6 +13334,9 @@ msgstr ""
 msgid "walking into {zone}, protected by {what}"
 msgstr ""
 
+msgid "walking on to a map without monsters before casting {skill} again"
+msgstr "a pé até um mapa sem monstros antes de usar {skill} de novo"
+
 msgid "walking on to {cell}"
 msgstr "caminhando até {cell}"
 
@@ -14656,6 +14667,9 @@ msgstr "{shard}: {old} -> {new} Arnebia"
 
 msgid "{shard}: {was} before, {now} after, {used} used"
 msgstr "{shard}: {was} antes, {now} depois, {used} usados"
+
+msgid "{shield} up first, so a hit doesn't break {skill}"
+msgstr "{shield} primeiro, para que um golpe não interrompa {skill}"
 
 msgid "{skill} (prepare when applied)"
 msgstr "{skill} (preparar ao aplicar)"

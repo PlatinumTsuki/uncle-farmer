@@ -485,7 +485,7 @@ class ProfileDialog(Dialog):
         f = group(panel, box, _("Travel"))
         self.speed_beast = f.choice(_("&Travel on fusion beast (None: Walk to and poisoned ground still ride):"), [""])
         self.end_hearth = f.check(_("To end on a map without monsters, go home with the &hearthstone first (off: walk "
-                                    "there)"), p.get("end_with_hearthstone", True))
+                                    "there)"), p.get("end_with_hearthstone", False))
         self.pet_list = labeled(panel, box, _("P&ets (ticked ones come out, first ready one first):"),
                                 lambda w: wx.CheckListBox(w, size=wx.Size(-1, 120)), 1)
         buttons(panel, box, (_("Move &up"), lambda e: self.move_pet(-1)),

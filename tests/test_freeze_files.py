@@ -38,7 +38,7 @@ from unclefarmer.engine import chain, plan as plans, resume, transfer
 # steps (settings.UPGRADES), each written once so that a step never runs twice.
 UPGRADE_MARKS = {"potions_auto", "pet_potions_auto", "shard_lists", "sheet_quiet", "no_damage_quick",
                  "bag_really_full", "class_reach", "skip_before_ticked", "low_hp_defaults", "only_this_run_unticked",
-                 "repair_smith"}
+                 "repair_smith", "end_hearthstone_off"}
 
 
 def profile_file(character: str) -> str:

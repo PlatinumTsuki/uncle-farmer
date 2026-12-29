@@ -154,7 +154,9 @@ def test_a_job_that_did_not_move_the_character_leaves_it_there(sim_env: Callable
 
 
 def test_a_job_that_moved_the_character_still_ends_as_before(sim_env: Callable[..., simgame.SimGame]) -> None:
-    s = with_stone(errand(sim_env, "chores\n"))
+    # (the box "go home with the hearthstone first", ticked by the player: nothing else in the pretend
+    # game leads to a map without monsters)
+    s = with_stone(errand(sim_env, "chores\n", end_with_hearthstone=True, end_hearthstone_off=True))
     x, y = s.game.world.x, s.game.world.y
     s.run.text = "walk %d %d\nchores\n" % (x + 8, y)
     s.go()

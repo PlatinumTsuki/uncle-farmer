@@ -56,7 +56,9 @@ class Farm(FarmingMixin):
     def __init__(self, profile: dict[str, Any] | None=None, modes: dict[str, int] | dict[str, Any] | None=None) -> None:
         self.link = Link(modes)
         self.a = self.link
-        self.p = dict(settings.PROFILE_DEFAULTS)
+        # (the endings on a map without monsters are told apart by the stone: the box "go home with
+        # the hearthstone first" is ticked here, though it is off unless the player ticks it)
+        self.p = dict(settings.PROFILE_DEFAULTS, end_with_hearthstone=True)
         self.p.update(profile or {})
         self.lines: list[str] = []
         self.spoken: list[str] = []
@@ -1076,7 +1078,7 @@ def test_an_end_on_the_hearthstone_needs_no_stones_box(monkeypatch: pytest.Monke
 
 def test_the_end_run_with_the_hearthstone_box_decides_a_safe_ending_not_the_stones_box(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """Pinned as it is: the player's own box "To end on a map without monsters, go home with the hearthstone first" (ticked unless changed) is what
+    """Pinned as it is: the player's own box "To end on a map without monsters, go home with the hearthstone first" is what
     sends a "safe" ending home with the stone, the stones box unticked or not."""
     labels(monkeypatch)
     monkeypatch.setattr(farming.beasts, "off", stand_in(farming.beasts.off, lambda b: None))
@@ -1093,7 +1095,7 @@ def test_the_end_run_with_the_hearthstone_box_decides_a_safe_ending_not_the_ston
 def test_a_fallback_ending_goes_home_with_the_stone_whatever_the_stones_box_says(
         monkeypatch: pytest.MonkeyPatch) -> None:
     """Pinned as it is: a start that was not read falls back on the nearest map without monsters, and
-    "To end on a map without monsters, go home with the hearthstone first" (ticked unless changed) takes the
+    "To end on a map without monsters, go home with the hearthstone first", ticked, takes the
     stone for it, the stones box unticked or not and the run's stop whatever it was, a stuck walk the stones box
     kept from the stone included (tests/test_stone_stop.py)."""
     labels(monkeypatch)

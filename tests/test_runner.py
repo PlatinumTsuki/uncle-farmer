@@ -135,12 +135,16 @@ class FakeTally:
         self.saved = False
         self.drop_left: int | None = None
         self.kept = False
+        self.after_list = False
 
     def keep_going(self, every: float = 120.0) -> None:
         self.kept = True
 
     def deadline(self, when: float) -> None:
         pass
+
+    def after_list_begins(self) -> None:
+        self.after_list = True
 
     def update(self, bot: Parts, force: bool=False) -> None:
         self.updates.append(force)

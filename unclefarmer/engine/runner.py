@@ -1281,6 +1281,7 @@ class Run(threading.Thread):
         try:
             self.stage = "after"
             self.save_place()           # a game lost from now on is carried on in this list, not in the script
+            stats.after_list(bot)       # what its jobs sell or store of the farm's shards counts for the farm too
             triggers.run_stage(bot, "after", self.log, self.stop_event.is_set, self.farming_window,
                                skip=self.after_done, progress=self._after_step_over)
         except (GameLost, GameBroken, WrongCharacter, AgentError) as e:

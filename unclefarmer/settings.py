@@ -159,7 +159,7 @@ PROFILE_DEFAULTS: dict[str, Any] = {
     "mp_check_every": 10,     # seconds between MP readings with that key when MP is near the potion mark (30 otherwise); only
                               # when the agent can't ask for HP and MP itself (agent 39, check_mp)
     "close_popups": True,     # close windows the game opens on its own (team invites...) with Escape
-    "end_with_hearthstone": True,   # to end on a map without monsters (_finish_safe only), go home with the hearthstone first
+    "end_with_hearthstone": False,  # to end on a map without monsters (_finish_safe only), go home with the hearthstone first
                                     # when one is at hand (off: walk there); every other ending ignores it
     # Character settings, Triggers (engine/triggers.py): Tools jobs run by themselves before a farming
     # run starts / after one finished. Every job has a tick per stage, the two independent.
@@ -1263,6 +1263,10 @@ UPGRADES: list[Callable[[dict[str, Any]], None]] = [
     # Before the blacksmith, "toolbox" was the ticked box's only value: it becomes the new default once;
     # "off" stays, and "toolboxes only" chosen after this stays too.
     _upgrade_once("repair_smith", "repair_with", ("toolbox", None), "toolbox_smith"),
+    # "To end on a map without monsters, go home with the hearthstone first" is off unless the player
+    # ticks it: switched off once for everyone (a profile saves every value, so a saved true is only
+    # the old default). A tick made after this stays.
+    _upgrade_once("end_hearthstone_off", "end_with_hearthstone", (True,), False),
     _fill_empty_numbers,
     _upgrade_empty_keys,
 ]
@@ -1272,7 +1276,7 @@ UPGRADES: list[Callable[[dict[str, Any]], None]] = [
 # with those changes marked as made (read_profile_import).
 ONE_TIME_MARKS = ("shard_lists", "potions_auto", "pet_potions_auto", "sheet_quiet", "no_damage_quick",
                   "bag_really_full", "class_reach", "skip_before_ticked", "low_hp_defaults",
-                  "only_this_run_unticked", "repair_smith")
+                  "only_this_run_unticked", "repair_smith", "end_hearthstone_off")
 # What tells a profile as the app saved it from a file written by hand for a few choices: the app saves
 # every value, these three since its first version, and a hand-made file hardly names them all. One of
 # them proves nothing: the attack keys or the PK mode alone (PROFILE_MARKS) are a likely thing to write.

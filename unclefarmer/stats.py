@@ -70,6 +70,8 @@ ZONE_COUNTS = ("zone_entries", "zone_minutes", "zone_leaves_power", "zone_leaves
 MOVES = ("thrown", "sold", "stored", "bought", "withdrawn")
 OUT = ("thrown", "sold", "stored")      # left the bag after being picked up
 IN = ("bought", "withdrawn")            # came into the bag without being picked up
+# what the After farming list's jobs do with a farm's shards that its own record counts too
+AFTER = ("sold", "stored")
 DROP_RESET = 600             # the day's drop time back up by more than this: the game day began again
 
 DODGE = 2                    # hit result & 7: the game's own codes (the combat announcer reads them)
@@ -473,6 +475,10 @@ class Tally:
         self.last_update = 0.0
         self.prices = _prices()
         self.shop_prices = shop_prices()
+        # the After farming list: what each activity had sold and stored when it began (None: not begun),
+        # and the shards (lower case) the earlier parts of a run carried on picked up and still had
+        self.after_base: dict[str, dict[str, dict[str, int]]] | None = None
+        self.left_over: dict[str, int] = {}
         self.saved = False                 # save() writes a run's records once, however often it is called
         self.saving = False                # ... and one save is under way (a second, on another thread, waits for nothing)
         self.spoken = self.clock.time()    # for the spoken progress lines (results_every)
@@ -804,6 +810,47 @@ class Tally:
             if n > 0 and how in part.moved:
                 part.moved[how][item] = part.moved[how].get(item, 0) + int(n)
 
+    def after_list_begins(self) -> None:
+        """The After farming list starts: from now on the shards its jobs sell or store also count in
+        the farm's record, never more than the farm picked up (in all its parts, for a run carried
+        on). Once a run; what the farm's record says before is not changed."""
+        left = _left_over(self.profile or self.character, self.chain, start_stamp(self.started))
+        with self.lock:
+            if self.after_base is None:
+                self.after_base = {key: {how: dict(part.moved[how]) for how in AFTER}
+                                   for key, part in self.parts.items()}
+                self.left_over = left
+
+    def _count_after(self, record: str, moved: dict[str, dict[str, int]], picked: Mapping[str, int]) -> None:
+        """Into the farm record's own moved: the shards the other activities sold or stored since the
+        After farming list began, as far as what was picked up and not yet thrown, sold or stored
+        goes. Their arnebia stays with the job that sold."""
+        if record != FARMING or self.after_base is None:
+            return
+        room = dict(self.left_over)           # shard (lower case) -> how many of the farm's are left
+        names: dict[str, str] = {}
+        for n, v in picked.items():
+            if is_shard(n):
+                names[n.lower()] = n
+                room[n.lower()] = room.get(n.lower(), 0) + v
+        for how in OUT:
+            for n, v in moved.get(how, {}).items():
+                if n.lower() in room:
+                    room[n.lower()] -= v
+        for how in AFTER:
+            for key, part in self.parts.items():
+                if key == FARMING:
+                    continue                  # (its own moves are in `moved` already)
+                before = self.after_base.get(key, {}).get(how, {})
+                for n, v in part.moved[how].items():
+                    low = n.lower()
+                    take = min(v - before.get(n, 0), room.get(low, 0))
+                    if take > 0:
+                        items = moved.setdefault(how, {})
+                        name = names.get(low, n)
+                        items[name] = items.get(name, 0) + take
+                        room[low] -= take
+
     def deadline(self, at: float) -> None:
         """The run ends at clock time `at` at the latest: its time limit, the clock time its plan
         stops at, or the daily stop. The earliest one is what Time remaining counts down to."""
@@ -898,6 +945,7 @@ class Tally:
                 used[n] = -v
         s1: dict[str, Any] = self.sheet or {}
         farming = key == FARMING
+        self._count_after(key, moved, picked)     # (after `picked`: that is the farm's own)
         inside = part.zone_seconds
         if farming and self.doing == FARMING and self.zone_map is not None and self.zone_on:
             inside += max(0.0, end - self.zone_since)        # (the visit under way, as by_map's map)
@@ -1018,6 +1066,11 @@ class Tally:
             return self.results()
 
 
+def _sold_or_stored(r: Record) -> bool:
+    moved: dict[str, dict[str, int]] = r.get("moved") or {}
+    return any(moved.get(how) for how in AFTER)
+
+
 def _worth(records: list[Record]) -> list[Record]:
     """The records worth keeping: not one of a run where nothing happened (a script that only ran
     the chores), which would only clutter the history."""
@@ -1026,7 +1079,9 @@ def _worth(records: list[Record]) -> list[Record]:
         empty = not (r.get("kills") or r.get("deaths") or r.get("arnebia") or r.get("picked") or r.get("used")
                      or r.get("contribution") or r.get("experience") or r.get("experience_lost")
                      or r.get("merit") or r.get("chests") or r.get("levels") or r.get("zone_entries")
-                     or r.get("assistant_kills"))
+                     or r.get("assistant_kills")
+                     # (a run carried on inside its After list farms nothing: what it sold or stored)
+                     or (r.get("kind") == FARMING and _sold_or_stored(r)))
         if empty and (_num(r.get("minutes")) < 0.5 or len(records) > 1):
             continue
         out.append(r)
@@ -1589,6 +1644,38 @@ def _add(dst: dict[str, int], src: Mapping[str, int] | None) -> None:
 def start_stamp(t: float) -> str:
     """A clock time as a record's "start" says it."""
     return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(t))
+
+
+def after_list(bot: Parts) -> None:
+    """The After farming list starts (a run that keeps no results: nothing)."""
+    tally: Tally | None = getattr(bot, "tally", None)
+    if tally is not None:
+        tally.after_list_begins()
+
+
+def _left_over(who: str, chain: str | None, start: str) -> dict[str, int]:
+    """The shards (lower case) the saved parts of a run carried on picked up and neither threw away,
+    sold nor stored: what its After farming list may still be selling. A run of one part: none."""
+    if not chain:
+        return {}
+    left: dict[str, int] = {}
+    try:
+        for r in runs(who):
+            if (r.get("chain") != chain and r.get("start") != chain) or r.get("start") == start:
+                continue
+            picked: dict[str, int] = r.get("picked") or {}
+            moved: dict[str, dict[str, int]] = r.get("moved") or {}
+            for n, v in picked.items():
+                if is_shard(n):
+                    left[n.lower()] = left.get(n.lower(), 0) + v
+            for how in OUT:
+                for n, v in (moved.get(how) or {}).items():
+                    if is_shard(n):
+                        left[n.lower()] = left.get(n.lower(), 0) - v
+    except Exception as e:  # noqa: BLE001 - a count of the results: never in the way of the list
+        carry_on(e, "reading the run's earlier parts")
+        return {}
+    return {n: v for n, v in left.items() if v > 0}
 
 
 def whole_run(r: Record) -> tuple[Record, int]:

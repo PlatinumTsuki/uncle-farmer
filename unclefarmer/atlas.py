@@ -82,6 +82,22 @@ def zones(mid: int | str, kinds: tuple[str, ...] = ("monster", "elite", "boss"))
     return [z for z in maps().get(int(mid), {}).get("spawn", {}).get("zones", []) if z["kind"] in kinds]
 
 
+# The city maps' spawn areas with nothing in them on most days: the town's ducks and hens ("inside the
+# city") and the events' beasts (Jade Rabbit, Nian). Nothing is assumed from them: what is there is seen.
+OCCASIONAL_ZONES = ("城内", "玉兔", "年兽")
+
+
+def spawn_near(mid: int | str, x: float, y: float, margin: float) -> bool:
+    """True when the tile at (x, y) is in, or within margin of, an area where monsters spawn all year."""
+    for zone in zones(mid):
+        if any(word in zone.get("label", "") for word in OCCASIONAL_ZONES):
+            continue
+        x1, y1, x2, y2 = zone["rect"]
+        if x1 - margin <= x <= x2 + margin and y1 - margin <= y <= y2 + margin:
+            return True
+    return False
+
+
 _safe: dict[int, list[list[Any]]] | None = None
 
 
