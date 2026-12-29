@@ -14,6 +14,15 @@
 - The Daily chores window: Alt letters for Save and the daily numbers, the arnebia reserve presented as shared by every tool (beside the donation), "0 for none" on construction builds, and the pet, chest and construction settings greyed while their chore is off. The box on the **When** page says what it does: the day's chores not done yet, at the start of every plan or script run.
 - "No daily chores to do" and "the day's chores first" are spoken.
 
+**Daily chores: bank income and pet rebirth** (untested in game)
+
+- Every Value Product card's income is collected. Before, only the first card was ever chosen.
+- The bot says what reached the bag from the deposit and the cards, and writes the bank down as done only when the game answered each of them. Before, "collected the deposit income" was said and the day written off whatever happened. If nothing arrives and the game says nothing, the bank stays due.
+- A rebirth counts only when the pet's page then shows one fewer free rebirth, so a refused one is no longer counted. The free rebirths already used that day, by hand or by a run cut short, count in your number.
+- A pet page or a list of pets that doesn't come is no longer "no free rebirth left today" or "no pet called".
+- With several pets fitting your choice, the full name now comes first, then the given name, then the kind, and the bot says which pet it takes. An unnamed pet whose kind the character scan shortens (**Eagle** for **Wild Eagle**) is found, and is no longer listed twice in the window.
+- A failed last visit to the Pet Trainer keeps the count and says the new assets were not read.
+
 **Gear repair: the blacksmith when no toolbox can** (untested in game)
 
 - **Repair gear** (Character → Settings → Fighting) is now a choice: toolboxes from the bag, else the blacksmith (the new default); toolboxes from the bag only (as before); or no repair. A profile with the old box ticked takes the new default once; an unticked one stays at no repair.

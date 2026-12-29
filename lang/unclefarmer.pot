@@ -981,6 +981,9 @@ msgstr ""
 msgid "+{n} arnebia"
 msgstr ""
 
+msgid "+{n} gold coins"
+msgstr ""
+
 msgid ", +20% with {shard}"
 msgstr ""
 
@@ -6964,6 +6967,18 @@ msgstr ""
 msgid "Usual"
 msgstr ""
 
+msgid "Value Product incomes already collected today: {n}"
+msgstr ""
+
+msgid "Value Product incomes collected: {n} ({what})"
+msgstr ""
+
+msgid "Value Product incomes not collected: {n} ({why})"
+msgstr ""
+
+msgid "Value Product incomes on the menu: {n}"
+msgstr ""
+
 msgid "Vitality is down to {n}"
 msgstr ""
 
@@ -7338,6 +7353,9 @@ msgstr ""
 msgid "a monster"
 msgstr ""
 
+msgid "a new game day began meanwhile"
+msgstr ""
+
 msgid "a number the Gem Craftsman will tell"
 msgstr ""
 
@@ -7359,6 +7377,9 @@ msgstr ""
 
 msgid ""
 "a piece went into the Soul Storehouse, and {k} new ones of that name are there: none is taken for the transfer's - take it out by hand"
+msgstr ""
+
+msgid "a rebirth of {pet} was pressed but couldn't be checked: {why}"
 msgstr ""
 
 msgid ""
@@ -7884,10 +7905,7 @@ msgstr ""
 msgid "closed map - no way in or out on foot"
 msgstr ""
 
-msgid "collected the deposit income"
-msgstr ""
-
-msgid "collected {n} Value Product incomes"
+msgid "collected the deposit income: {what}"
 msgstr ""
 
 msgid ""
@@ -8930,6 +8948,9 @@ msgstr ""
 msgid "its Autopilot day"
 msgstr ""
 
+msgid "its entry couldn't be chosen"
+msgstr ""
+
 msgid "its game is busy with {what}"
 msgstr ""
 
@@ -9356,6 +9377,15 @@ msgstr ""
 msgid "no daily chores to do: turn some on in Tools, Daily chores"
 msgstr ""
 
+msgid "no deposit in the bank, so no deposit income"
+msgstr ""
+
+msgid "no deposit income came in, and the game said nothing"
+msgstr ""
+
+msgid "no deposit income came in: {why}"
+msgstr ""
+
 msgid "no donation offered now - already donated today?"
 msgstr ""
 
@@ -9747,6 +9777,9 @@ msgid "not learned by this character, left out: {names}"
 msgstr ""
 
 msgid "not reached on foot"
+msgstr ""
+
+msgid "not read"
 msgstr ""
 
 msgid "not read, old price kept: {list}"
@@ -11073,6 +11106,9 @@ msgstr ""
 msgid "the bag"
 msgstr ""
 
+msgid "the bag couldn't be read, so what came in isn't known"
+msgstr ""
+
 msgid "the bag cursor is out of range"
 msgstr ""
 
@@ -11170,6 +11206,12 @@ msgstr ""
 msgid "the bag's gems are as high as they go"
 msgstr ""
 
+msgid "the bank offers the deposit income"
+msgstr ""
+
+msgid "the bank's menu didn't come"
+msgstr ""
+
 msgid "the best map for level {level}: {map}"
 msgstr ""
 
@@ -11254,7 +11296,7 @@ msgid ""
 "the day's farming is over - the drop time resets at {reset}; start again after that"
 msgstr ""
 
-msgid "the deposit income can be collected"
+msgid "the deposit income couldn't be chosen"
 msgstr ""
 
 msgid "the donation didn't go through: {why}"
@@ -11323,6 +11365,9 @@ msgid "the game didn't ask to confirm the shot"
 msgstr ""
 
 msgid "the game didn't ask to confirm the talent reset - nothing changed"
+msgstr ""
+
+msgid "the game didn't make the rebirth of {pet}: {why}"
 msgstr ""
 
 msgid "the game didn't offer to agree"
@@ -13442,12 +13487,6 @@ msgstr ""
 msgid "{n} Before or After list steps"
 msgstr ""
 
-msgid "{n} Value Product incomes can be collected"
-msgstr ""
-
-msgid "{n} Value Product incomes were already collected today"
-msgstr ""
-
 msgid "{n} a hit on average"
 msgstr ""
 
@@ -13560,6 +13599,10 @@ msgstr ""
 msgid "{n} own points"
 msgstr ""
 
+msgid ""
+"{n} pets answer to \"{pet}\": taking {name}, the first in the Pet Trainer's list"
+msgstr ""
+
 msgid "{n} pieces are in the Soul Storehouse for the main character"
 msgstr ""
 
@@ -13670,10 +13713,10 @@ msgstr ""
 msgid "{pet}: free rebirths made today: {n}"
 msgstr ""
 
-msgid "{pet}: no free rebirth left today"
+msgid "{pet}: free rebirths used: {n}, assets {before} -> {after}"
 msgstr ""
 
-msgid "{pet}: {n} free rebirths, assets {before} -> {after}"
+msgid "{pet}: no free rebirth left today"
 msgstr ""
 
 msgid "{piece} ({quality}): {fee} arnebia; needs {needs}; the bag makes {n}"

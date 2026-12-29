@@ -1001,6 +1001,9 @@ msgstr ""
 msgid "+{n} arnebia"
 msgstr ""
 
+msgid "+{n} gold coins"
+msgstr "+{n} monedas de oro"
+
 msgid ", +20% with {shard}"
 msgstr ", +20 % con {shard}"
 
@@ -7233,6 +7236,18 @@ msgstr ""
 msgid "Usual"
 msgstr ""
 
+msgid "Value Product incomes already collected today: {n}"
+msgstr "ingresos de Value Product ya cobrados hoy: {n}"
+
+msgid "Value Product incomes collected: {n} ({what})"
+msgstr "ingresos de Value Product cobrados: {n} ({what})"
+
+msgid "Value Product incomes not collected: {n} ({why})"
+msgstr "ingresos de Value Product sin cobrar: {n} ({why})"
+
+msgid "Value Product incomes on the menu: {n}"
+msgstr "ingresos de Value Product en el menú: {n}"
+
 msgid "Vitality is down to {n}"
 msgstr "La vitalidad bajó a {n}"
 
@@ -7631,6 +7646,9 @@ msgstr "hay un inicio de sesión a mano en curso"
 msgid "a monster"
 msgstr "un monstruo"
 
+msgid "a new game day began meanwhile"
+msgstr "empezó un nuevo día del juego entretanto"
+
 msgid "a number the Gem Craftsman will tell"
 msgstr "un número que dirá el sintetizador de gemas"
 
@@ -7653,6 +7671,9 @@ msgstr ""
 msgid ""
 "a piece went into the Soul Storehouse, and {k} new ones of that name are there: none is taken for the transfer's - take it out by hand"
 msgstr ""
+
+msgid "a rebirth of {pet} was pressed but couldn't be checked: {why}"
+msgstr "se pulsó un renacimiento de {pet} pero no se pudo comprobar: {why}"
 
 msgid ""
 "a rune is ticked on the Forger's page and wouldn't come off - nothing was forged"
@@ -8203,11 +8224,8 @@ msgstr "cerrada una ventana que abrió el juego: {what}"
 msgid "closed map - no way in or out on foot"
 msgstr "mapa cerrado: no hay entrada ni salida a pie"
 
-msgid "collected the deposit income"
-msgstr "cobrados los ingresos del depósito"
-
-msgid "collected {n} Value Product incomes"
-msgstr "cobrados {n} ingresos de Productos de valor"
+msgid "collected the deposit income: {what}"
+msgstr "ingresos del depósito cobrados: {what}"
 
 msgid ""
 "collection: bought {n} items for {spent} gold coins; {left} left to buy today. {why}"
@@ -9286,6 +9304,9 @@ msgstr ""
 msgid "its Autopilot day"
 msgstr ""
 
+msgid "its entry couldn't be chosen"
+msgstr "no se pudo elegir su entrada"
+
 msgid "its game is busy with {what}"
 msgstr ""
 
@@ -9731,6 +9752,15 @@ msgid "no daily chores to do: turn some on in Tools, Daily chores"
 msgstr ""
 "no hay tareas diarias que hacer: activa alguna en Herramientas, Tareas diarias"
 
+msgid "no deposit in the bank, so no deposit income"
+msgstr "no hay depósito en el banco, así que no hay ingresos del depósito"
+
+msgid "no deposit income came in, and the game said nothing"
+msgstr "no entró ningún ingreso del depósito y el juego no dijo nada"
+
+msgid "no deposit income came in: {why}"
+msgstr "no entró ningún ingreso del depósito: {why}"
+
 msgid "no donation offered now - already donated today?"
 msgstr "ahora no se ofrece ninguna donación: ¿ya donaste hoy?"
 
@@ -10149,6 +10179,9 @@ msgstr ""
 
 msgid "not reached on foot"
 msgstr "no se pudo llegar a pie"
+
+msgid "not read"
+msgstr "sin leer"
 
 msgid "not read, old price kept: {list}"
 msgstr "no se leyó, se conserva el precio antiguo: {list}"
@@ -11517,6 +11550,9 @@ msgstr ""
 msgid "the bag"
 msgstr "la bolsa"
 
+msgid "the bag couldn't be read, so what came in isn't known"
+msgstr "no se pudo leer la bolsa, así que no se sabe qué entró"
+
 msgid "the bag cursor is out of range"
 msgstr "el cursor de la bolsa está fuera de rango"
 
@@ -11620,6 +11656,12 @@ msgstr "el viaje de bolsa"
 msgid "the bag's gems are as high as they go"
 msgstr "las gemas de la bolsa están tan altas como pueden llegar"
 
+msgid "the bank offers the deposit income"
+msgstr "el banco ofrece los ingresos del depósito"
+
+msgid "the bank's menu didn't come"
+msgstr "el menú del banco no llegó"
+
 msgid "the best map for level {level}: {map}"
 msgstr ""
 
@@ -11708,8 +11750,8 @@ msgid ""
 msgstr ""
 "el farmeo del día terminó: el tiempo de caída de recompensas se reinicia a las {reset}; empieza de nuevo después"
 
-msgid "the deposit income can be collected"
-msgstr "se pueden cobrar los ingresos del depósito"
+msgid "the deposit income couldn't be chosen"
+msgstr "no se pudieron elegir los ingresos del depósito"
 
 msgid "the donation didn't go through: {why}"
 msgstr "la donación no se realizó: {why}"
@@ -11785,6 +11827,9 @@ msgstr ""
 
 msgid "the game didn't ask to confirm the talent reset - nothing changed"
 msgstr ""
+
+msgid "the game didn't make the rebirth of {pet}: {why}"
+msgstr "el juego no hizo el renacimiento de {pet}: {why}"
 
 msgid "the game didn't offer to agree"
 msgstr "el juego no ofreció aceptar"
@@ -13994,12 +14039,6 @@ msgstr "{n} paso de las listas Antes o Después"
 msgid "{n} Before or After list steps"
 msgstr "{n} pasos de las listas Antes o Después"
 
-msgid "{n} Value Product incomes can be collected"
-msgstr "se pueden cobrar {n} ingresos de Productos de valor"
-
-msgid "{n} Value Product incomes were already collected today"
-msgstr "hoy ya se cobraron {n} ingresos de Productos de valor"
-
 msgid "{n} a hit on average"
 msgstr "{n} por golpe de media"
 
@@ -14114,6 +14153,11 @@ msgstr ""
 msgid "{n} own points"
 msgstr ""
 
+msgid ""
+"{n} pets answer to \"{pet}\": taking {name}, the first in the Pet Trainer's list"
+msgstr ""
+"{n} mascotas responden a \"{pet}\": se toma {name}, la primera de la lista del Pet Trainer"
+
 msgid "{n} pieces are in the Soul Storehouse for the main character"
 msgstr ""
 
@@ -14227,11 +14271,11 @@ msgstr "{pet}: bienes {assets}; {free}"
 msgid "{pet}: free rebirths made today: {n}"
 msgstr "{pet}: renacimientos gratis hechos hoy: {n}"
 
+msgid "{pet}: free rebirths used: {n}, assets {before} -> {after}"
+msgstr "{pet}: renacimientos gratis usados: {n}, bienes {before} -> {after}"
+
 msgid "{pet}: no free rebirth left today"
 msgstr "{pet}: hoy no queda ningún renacimiento gratuito"
-
-msgid "{pet}: {n} free rebirths, assets {before} -> {after}"
-msgstr "{pet}: {n} renacimientos gratuitos, bienes {before} -> {after}"
 
 msgid "{piece} ({quality}): {fee} arnebia; needs {needs}; the bag makes {n}"
 msgstr ""
@@ -14980,6 +15024,12 @@ msgstr ""
 #~ msgid "bag only, used between fights"
 #~ msgstr "solo bolsa, se usa entre combates"
 
+#~ msgid "collected the deposit income"
+#~ msgstr "cobrados los ingresos del depósito"
+
+#~ msgid "collected {n} Value Product incomes"
+#~ msgstr "cobrados {n} ingresos de Productos de valor"
+
 #~ msgid "demonized elites, left alone as the character settings say"
 #~ msgstr "élites demonizadas, no se atacan como dicen los ajustes del personaje"
 
@@ -15011,6 +15061,9 @@ msgstr ""
 #~ msgid "the Forger didn't list {item} (is it equipped or in the bag?)"
 #~ msgstr "el forjador no listó {item} (¿está equipado o en la bolsa?)"
 
+#~ msgid "the deposit income can be collected"
+#~ msgstr "se pueden cobrar los ingresos del depósito"
+
 #~ msgid "the game didn't start {skill} in the gang's area"
 #~ msgstr "el juego no inició {skill} en la zona de la pandilla"
 
@@ -15031,5 +15084,14 @@ msgstr ""
 #~ msgid "{item}: {n} used x {price} = {cost} arnebia"
 #~ msgstr "{item}: {n} usados x {price} = {cost} arnebia"
 
+#~ msgid "{n} Value Product incomes can be collected"
+#~ msgstr "se pueden cobrar {n} ingresos de Productos de valor"
+
+#~ msgid "{n} Value Product incomes were already collected today"
+#~ msgstr "hoy ya se cobraron {n} ingresos de Productos de valor"
+
 #~ msgid "{n}. {action} — {state}; delay {seconds} s; deterministic: {strict}"
 #~ msgstr "{n}. {action} — {state}; espera {seconds} s; determinista: {strict}"
+
+#~ msgid "{pet}: {n} free rebirths, assets {before} -> {after}"
+#~ msgstr "{pet}: {n} renacimientos gratuitos, bienes {before} -> {after}"

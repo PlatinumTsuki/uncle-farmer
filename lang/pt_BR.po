@@ -1005,6 +1005,9 @@ msgstr ""
 msgid "+{n} arnebia"
 msgstr "+{n} arnebia"
 
+msgid "+{n} gold coins"
+msgstr "+{n} moedas de ouro"
+
 msgid ", +20% with {shard}"
 msgstr ", +20% com {shard}"
 
@@ -7293,6 +7296,18 @@ msgstr ""
 msgid "Usual"
 msgstr ""
 
+msgid "Value Product incomes already collected today: {n}"
+msgstr "rendimentos de Value Product já coletados hoje: {n}"
+
+msgid "Value Product incomes collected: {n} ({what})"
+msgstr "rendimentos de Value Product coletados: {n} ({what})"
+
+msgid "Value Product incomes not collected: {n} ({why})"
+msgstr "rendimentos de Value Product não coletados: {n} ({why})"
+
+msgid "Value Product incomes on the menu: {n}"
+msgstr "rendimentos de Value Product no menu: {n}"
+
 msgid "Vitality is down to {n}"
 msgstr "A vitalidade caiu para {n}"
 
@@ -7694,6 +7709,9 @@ msgstr "há um login manual em andamento"
 msgid "a monster"
 msgstr "um monstro"
 
+msgid "a new game day began meanwhile"
+msgstr "um novo dia do jogo começou nesse meio-tempo"
+
 msgid "a number the Gem Craftsman will tell"
 msgstr "um número informado pelo Artesão de Gemas"
 
@@ -7720,6 +7738,9 @@ msgid ""
 "a piece went into the Soul Storehouse, and {k} new ones of that name are there: none is taken for the transfer's - take it out by hand"
 msgstr ""
 "um item entrou no Soul Storehouse, e há {k} novos com esse nome lá: nenhum é tomado como o da transferência - retire-o à mão"
+
+msgid "a rebirth of {pet} was pressed but couldn't be checked: {why}"
+msgstr "um renascimento de {pet} foi pedido, mas não pôde ser conferido: {why}"
 
 msgid ""
 "a rune is ticked on the Forger's page and wouldn't come off - nothing was forged"
@@ -8276,11 +8297,8 @@ msgstr "fechou uma janela aberta pelo jogo: {what}"
 msgid "closed map - no way in or out on foot"
 msgstr "mapa fechado — não há entrada ou saída a pé"
 
-msgid "collected the deposit income"
-msgstr "coletou os rendimentos do depósito"
-
-msgid "collected {n} Value Product incomes"
-msgstr "coletou {n} rendimentos de produtos de valor"
+msgid "collected the deposit income: {what}"
+msgstr "rendimentos do depósito coletados: {what}"
 
 msgid ""
 "collection: bought {n} items for {spent} gold coins; {left} left to buy today. {why}"
@@ -9374,6 +9392,9 @@ msgstr ""
 msgid "its Autopilot day"
 msgstr "o dia do Autopilot dele"
 
+msgid "its entry couldn't be chosen"
+msgstr "não foi possível escolher a sua opção"
+
 msgid "its game is busy with {what}"
 msgstr "o jogo dele está ocupado com {what}"
 
@@ -9820,6 +9841,15 @@ msgid "no daily chores to do: turn some on in Tools, Daily chores"
 msgstr ""
 "não há tarefas diárias para fazer: ative algumas em Ferramentas, Tarefas diárias"
 
+msgid "no deposit in the bank, so no deposit income"
+msgstr "não há depósito no banco, então não há rendimento do depósito"
+
+msgid "no deposit income came in, and the game said nothing"
+msgstr "nenhum rendimento do depósito entrou, e o jogo não disse nada"
+
+msgid "no deposit income came in: {why}"
+msgstr "nenhum rendimento do depósito entrou: {why}"
+
 msgid "no donation offered now - already donated today?"
 msgstr "nenhuma doação disponível agora — já doou hoje?"
 
@@ -10241,6 +10271,9 @@ msgstr "não aprendidos por este personagem, deixados de fora: {names}"
 
 msgid "not reached on foot"
 msgstr "não alcançado a pé"
+
+msgid "not read"
+msgstr "não lidos"
 
 msgid "not read, old price kept: {list}"
 msgstr "não foi possível ler; preços antigos mantidos: {list}"
@@ -11619,6 +11652,9 @@ msgstr ""
 msgid "the bag"
 msgstr "a bolsa"
 
+msgid "the bag couldn't be read, so what came in isn't known"
+msgstr "não foi possível ler a bolsa, então não se sabe o que entrou"
+
 msgid "the bag cursor is out of range"
 msgstr "o cursor da bolsa está fora do intervalo"
 
@@ -11724,6 +11760,12 @@ msgstr "ida à bolsa"
 msgid "the bag's gems are as high as they go"
 msgstr "as gemas da bolsa já estão no nível máximo"
 
+msgid "the bank offers the deposit income"
+msgstr "o banco oferece o rendimento do depósito"
+
+msgid "the bank's menu didn't come"
+msgstr "o menu do banco não veio"
+
 msgid "the best map for level {level}: {map}"
 msgstr "o melhor mapa para o nível {level}: {map}"
 
@@ -11813,8 +11855,8 @@ msgid ""
 msgstr ""
 "a coleta de hoje terminou — o tempo de coleta reinicia às {reset}; comece novamente depois desse horário"
 
-msgid "the deposit income can be collected"
-msgstr "os rendimentos do depósito podem ser coletados"
+msgid "the deposit income couldn't be chosen"
+msgstr "não foi possível escolher o rendimento do depósito"
 
 msgid "the donation didn't go through: {why}"
 msgstr "a doação não foi concluída: {why}"
@@ -11891,6 +11933,9 @@ msgstr ""
 
 msgid "the game didn't ask to confirm the talent reset - nothing changed"
 msgstr "o jogo não pediu para confirmar o reset de talentos - nada mudou"
+
+msgid "the game didn't make the rebirth of {pet}: {why}"
+msgstr "o jogo não fez o renascimento de {pet}: {why}"
 
 msgid "the game didn't offer to agree"
 msgstr "o jogo não ofereceu a opção de aceitar"
@@ -14116,12 +14161,6 @@ msgstr "{n} etapa das listas Antes ou Depois"
 msgid "{n} Before or After list steps"
 msgstr "{n} etapas das listas Antes ou Depois"
 
-msgid "{n} Value Product incomes can be collected"
-msgstr "{n} rendimentos de Produtos de Valor podem ser coletados"
-
-msgid "{n} Value Product incomes were already collected today"
-msgstr "{n} rendimentos de Produtos de Valor já foram coletados hoje"
-
 msgid "{n} a hit on average"
 msgstr "média de {n} por acerto"
 
@@ -14234,6 +14273,11 @@ msgstr ""
 
 msgid "{n} own points"
 msgstr "{n} pontos próprios"
+
+msgid ""
+"{n} pets answer to \"{pet}\": taking {name}, the first in the Pet Trainer's list"
+msgstr ""
+"{n} mascotes atendem por \"{pet}\": pegando {name}, o primeiro da lista do Pet Trainer"
 
 msgid "{n} pieces are in the Soul Storehouse for the main character"
 msgstr "{n} itens estão no Soul Storehouse para o personagem principal"
@@ -14352,11 +14396,11 @@ msgstr "{pet}: recursos {assets}; {free}"
 msgid "{pet}: free rebirths made today: {n}"
 msgstr "{pet}: reencarnações gratuitas feitas hoje: {n}"
 
+msgid "{pet}: free rebirths used: {n}, assets {before} -> {after}"
+msgstr "{pet}: renascimentos grátis usados: {n}, recursos {before} -> {after}"
+
 msgid "{pet}: no free rebirth left today"
 msgstr "{pet}: nenhuma reencarnação gratuita restante hoje"
-
-msgid "{pet}: {n} free rebirths, assets {before} -> {after}"
-msgstr "{pet}: {n} reencarnações gratuitas, recursos {before} -> {after}"
 
 msgid "{piece} ({quality}): {fee} arnebia; needs {needs}; the bag makes {n}"
 msgstr "{piece} ({quality}): {fee} arnebia; precisa de {needs}; a bolsa faz {n}"
@@ -15161,6 +15205,12 @@ msgstr ""
 #~ msgid "bag only, used between fights"
 #~ msgstr "somente bolsa, usado entre lutas"
 
+#~ msgid "collected the deposit income"
+#~ msgstr "coletou os rendimentos do depósito"
+
+#~ msgid "collected {n} Value Product incomes"
+#~ msgstr "coletou {n} rendimentos de produtos de valor"
+
 #~ msgid "demonized elites, left alone as the character settings say"
 #~ msgstr ""
 #~ "elites demonizados, deixados em paz como dizem as configurações do personagem"
@@ -15214,6 +15264,9 @@ msgstr ""
 #~ msgid "the chest gave nothing that reached the bag"
 #~ msgstr "o baú não deu nada que chegasse à bolsa"
 
+#~ msgid "the deposit income can be collected"
+#~ msgstr "os rendimentos do depósito podem ser coletados"
+
 #~ msgid "the game didn't start {skill} in the gang's area"
 #~ msgstr "o jogo não iniciou {skill} na área da guilda"
 
@@ -15244,8 +15297,17 @@ msgstr ""
 #~ msgstr ""
 #~ "O jogo de {name} foi perdido: reabrindo e continuando de onde a execução parou ({n} de {most} hoje)."
 
+#~ msgid "{n} Value Product incomes can be collected"
+#~ msgstr "{n} rendimentos de Produtos de Valor podem ser coletados"
+
+#~ msgid "{n} Value Product incomes were already collected today"
+#~ msgstr "{n} rendimentos de Produtos de Valor já foram coletados hoje"
+
 #~ msgid "{n}. {action} — {state}; delay {seconds} s; deterministic: {strict}"
 #~ msgstr "{n}. {action} — {state}; atraso {seconds} s; determinística: {strict}"
+
+#~ msgid "{pet}: {n} free rebirths, assets {before} -> {after}"
+#~ msgstr "{pet}: {n} reencarnações gratuitas, recursos {before} -> {after}"
 
 #~ msgid "{skill}: {seconds} s of critical hits for Relentless Slash"
 #~ msgstr "{skill}: {seconds} s de acertos críticos para Relentless Slash"

@@ -1447,13 +1447,17 @@ A chore is written down only once the game has answered. A menu that doesn't com
 
 **Bank**
 
-Deposits your bank income and the daily income from every Value Product card.
+Collects the income on your deposit and the daily income of each of your Value Product cards, at the nearest bank. It never deposits or withdraws anything.
+
+The bot says what reached your bag. The bank is written down as done only when the game has answered each thing asked for: money arrived, or the game said there is nothing more today. If nothing arrives and the game says nothing, the bot says so, and the bank stays due for the next run.
 
 **Pet rebirth**
 
-Uses the free daily rebirths for the pet you choose.
+Uses the free daily rebirths for the pet you choose. A rebirth re-rolls the pet's assets at random, so they can come out lower than before.
 
-The pet name found during the character scan should work, although the Pet Trainer may use a slightly different name for the same pet. For example, the character scan may identify a pet as **Eagle**, while the Pet Trainer calls it **Wild Eagle**.
+The number of free rebirths you set counts all of the day's, including those you made by hand: the bot reads how many are left on the pet's page. A rebirth counts only when that page then shows one fewer.
+
+The pet name found during the character scan should work, although the Pet Trainer may use a slightly different name for the same pet. For example, the character scan may identify a pet as **Eagle**, while the Pet Trainer calls it **Wild Eagle**. If more than one of your pets fits what you chose, the pet's full name comes first, then the name you gave it, then its kind. The bot says which one it takes.
 
 Uncle Farmer never spends diamonds on pet rebirths.
 

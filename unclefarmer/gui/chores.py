@@ -208,10 +208,13 @@ class ChoresDialog(Dialog):
         f = group(panel, box, _("Pet rebirth (free ones only, never for diamonds)"))
         self.rebirth = f.check(_("&Use the day's free rebirths on one pet"), c["pet_rebirth"])
         scan: dict[str, Any] = self.p.get("scan") or {}
-        pets: list[str] = list(scan.get("pets") or [])
-        if c["pet"] and c["pet"] not in pets:
-            pets.append(c["pet"])
-        self.pet = f.add(_("&Pet:"), lambda w: wx.ComboBox(w, value=c["pet"], choices=pets))
+        # (an unnamed pet's name in the scan ends in a space, which saving takes off: one entry for both)
+        scanned: list[str] = list(scan.get("pets") or [])
+        pets = list(dict.fromkeys(" ".join(name.split()) for name in scanned if name.strip()))
+        chosen = " ".join(str(c["pet"] or "").split())
+        if chosen and chosen not in pets:
+            pets.append(chosen)
+        self.pet = f.add(_("&Pet:"), lambda w: wx.ComboBox(w, value=chosen, choices=pets))
         self.rebirths = f.number(_("&Free rebirths a day (the game gives 2):"), c["rebirths"], 1, 2)
         f = group(panel, box, _("Contribution Chests"))
         self.chests = f.check(_("E&xchange contribution for Contribution Chests (5,000 each, at Guard Captain Suke)"),

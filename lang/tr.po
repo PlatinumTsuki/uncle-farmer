@@ -998,6 +998,9 @@ msgstr ""
 msgid "+{n} arnebia"
 msgstr ""
 
+msgid "+{n} gold coins"
+msgstr "+{n} altın sikke"
+
 msgid ", +20% with {shard}"
 msgstr ", {shard} ile +%20"
 
@@ -7184,6 +7187,18 @@ msgstr "Kalp taşını kullanır; kullanamazsa canavarsız en yakın haritada bi
 msgid "Usual"
 msgstr ""
 
+msgid "Value Product incomes already collected today: {n}"
+msgstr "bugün zaten alınmış Value Product gelirleri: {n}"
+
+msgid "Value Product incomes collected: {n} ({what})"
+msgstr "alınan Value Product gelirleri: {n} ({what})"
+
+msgid "Value Product incomes not collected: {n} ({why})"
+msgstr "alınamayan Value Product gelirleri: {n} ({why})"
+
+msgid "Value Product incomes on the menu: {n}"
+msgstr "menüdeki Value Product gelirleri: {n}"
+
 msgid "Vitality is down to {n}"
 msgstr "Canlılık {n} değerine düştü"
 
@@ -7580,6 +7595,9 @@ msgstr "elle giriş yapılıyor"
 msgid "a monster"
 msgstr "bir canavar"
 
+msgid "a new game day began meanwhile"
+msgstr "bu arada yeni bir oyun günü başladı"
+
 msgid "a number the Gem Craftsman will tell"
 msgstr "Mücevher Ustasının söyleyeceği bir sayı"
 
@@ -7602,6 +7620,9 @@ msgstr ""
 msgid ""
 "a piece went into the Soul Storehouse, and {k} new ones of that name are there: none is taken for the transfer's - take it out by hand"
 msgstr ""
+
+msgid "a rebirth of {pet} was pressed but couldn't be checked: {why}"
+msgstr "{pet} için yeniden doğuş istendi ama kontrol edilemedi: {why}"
 
 msgid ""
 "a rune is ticked on the Forger's page and wouldn't come off - nothing was forged"
@@ -8152,11 +8173,8 @@ msgstr "oyunun açtığı bir pencere kapatıldı: {what}"
 msgid "closed map - no way in or out on foot"
 msgstr "kapalı harita - yürüyerek giriş çıkış yok"
 
-msgid "collected the deposit income"
-msgstr "mevduat geliri toplandı"
-
-msgid "collected {n} Value Product incomes"
-msgstr "{n} Değer Ürünü geliri toplandı"
+msgid "collected the deposit income: {what}"
+msgstr "mevduat geliri alındı: {what}"
 
 msgid ""
 "collection: bought {n} items for {spent} gold coins; {left} left to buy today. {why}"
@@ -9227,6 +9245,9 @@ msgstr ""
 msgid "its Autopilot day"
 msgstr ""
 
+msgid "its entry couldn't be chosen"
+msgstr "menüdeki satırı seçilemedi"
+
 msgid "its game is busy with {what}"
 msgstr ""
 
@@ -9663,6 +9684,15 @@ msgstr ""
 msgid "no daily chores to do: turn some on in Tools, Daily chores"
 msgstr "yapılacak günlük iş yok: Araçlar, Günlük işler'den bazılarını aç"
 
+msgid "no deposit in the bank, so no deposit income"
+msgstr "bankada mevduat yok, bu yüzden mevduat geliri de yok"
+
+msgid "no deposit income came in, and the game said nothing"
+msgstr "mevduat geliri gelmedi ve oyun hiçbir şey söylemedi"
+
+msgid "no deposit income came in: {why}"
+msgstr "mevduat geliri gelmedi: {why}"
+
 msgid "no donation offered now - already donated today?"
 msgstr "şu anda bağış seçeneği yok - bugün zaten bağış yapıldı mı?"
 
@@ -10069,6 +10099,9 @@ msgstr ""
 
 msgid "not reached on foot"
 msgstr "yürüyerek ulaşılamadı"
+
+msgid "not read"
+msgstr "okunamadı"
 
 msgid "not read, old price kept: {list}"
 msgstr "okunmadı, eski fiyat tutuldu: {list}"
@@ -11430,6 +11463,9 @@ msgstr ""
 msgid "the bag"
 msgstr "çanta"
 
+msgid "the bag couldn't be read, so what came in isn't known"
+msgstr "çanta okunamadı, bu yüzden ne geldiği bilinmiyor"
+
 msgid "the bag cursor is out of range"
 msgstr "çanta imleci menzil dışında"
 
@@ -11532,6 +11568,12 @@ msgstr "çanta yolculuğu"
 msgid "the bag's gems are as high as they go"
 msgstr "çantadaki mücevherler gidebilecekleri en yüksek seviyede"
 
+msgid "the bank offers the deposit income"
+msgstr "banka mevduat gelirini sunuyor"
+
+msgid "the bank's menu didn't come"
+msgstr "bankanın menüsü gelmedi"
+
 msgid "the best map for level {level}: {map}"
 msgstr ""
 
@@ -11620,8 +11662,8 @@ msgid ""
 msgstr ""
 "günün farmı bitti - ganimet süresi {reset} saatinde sıfırlanır; ondan sonra yeniden başlat"
 
-msgid "the deposit income can be collected"
-msgstr "mevduat geliri toplanabilir"
+msgid "the deposit income couldn't be chosen"
+msgstr "mevduat geliri seçilemedi"
 
 msgid "the donation didn't go through: {why}"
 msgstr "bağış gerçekleşmedi: {why}"
@@ -11693,6 +11735,9 @@ msgstr ""
 
 msgid "the game didn't ask to confirm the talent reset - nothing changed"
 msgstr ""
+
+msgid "the game didn't make the rebirth of {pet}: {why}"
+msgstr "oyun {pet} için yeniden doğuşu yapmadı: {why}"
 
 msgid "the game didn't offer to agree"
 msgstr "oyun kabul seçeneği sunmadı"
@@ -13886,12 +13931,6 @@ msgstr "{n} Önce ya da Sonra listesi adımı"
 msgid "{n} Before or After list steps"
 msgstr "{n} Önce ya da Sonra listesi adımı"
 
-msgid "{n} Value Product incomes can be collected"
-msgstr "{n} Değer Ürünü geliri toplanabilir"
-
-msgid "{n} Value Product incomes were already collected today"
-msgstr "bugün {n} Değer Ürünü geliri zaten toplandı"
-
 msgid "{n} a hit on average"
 msgstr "vuruş başına ortalama {n}"
 
@@ -14004,6 +14043,11 @@ msgstr ""
 
 msgid "{n} own points"
 msgstr ""
+
+msgid ""
+"{n} pets answer to \"{pet}\": taking {name}, the first in the Pet Trainer's list"
+msgstr ""
+"\"{pet}\" adına {n} evcil hayvan uyuyor: Pet Trainer listesinde ilk sıradaki {name} alınıyor"
 
 msgid "{n} pieces are in the Soul Storehouse for the main character"
 msgstr ""
@@ -14118,11 +14162,12 @@ msgstr "{pet}: değer {assets}; {free}"
 msgid "{pet}: free rebirths made today: {n}"
 msgstr "{pet}: bugün yapılan ücretsiz yeniden doğuş: {n}"
 
+msgid "{pet}: free rebirths used: {n}, assets {before} -> {after}"
+msgstr ""
+"{pet}: kullanılan ücretsiz yeniden doğuş: {n}, değer {before} -> {after}"
+
 msgid "{pet}: no free rebirth left today"
 msgstr "{pet}: bugün ücretsiz yeniden doğuş kalmadı"
-
-msgid "{pet}: {n} free rebirths, assets {before} -> {after}"
-msgstr "{pet}: {n} ücretsiz yeniden doğuş, değer {before} -> {after}"
 
 msgid "{piece} ({quality}): {fee} arnebia; needs {needs}; the bag makes {n}"
 msgstr ""
@@ -14854,6 +14899,12 @@ msgstr ""
 #~ msgid "bag only, used between fights"
 #~ msgstr "yalnızca çantada, dövüşler arasında kullanılır"
 
+#~ msgid "collected the deposit income"
+#~ msgstr "mevduat geliri toplandı"
+
+#~ msgid "collected {n} Value Product incomes"
+#~ msgstr "{n} Değer Ürünü geliri toplandı"
+
 #~ msgid "demonized elites, left alone as the character settings say"
 #~ msgstr "şeytanlaşmış elitler, karakter ayarlarının dediği gibi dokunulmuyor"
 
@@ -14885,6 +14936,9 @@ msgstr ""
 #~ msgid "the Forger didn't list {item} (is it equipped or in the bag?)"
 #~ msgstr "Dökümcü {item} eşyasını listelemedi (kuşanılmış mı, çantada mı?)"
 
+#~ msgid "the deposit income can be collected"
+#~ msgstr "mevduat geliri toplanabilir"
+
 #~ msgid "the game didn't start {skill} in the gang's area"
 #~ msgstr "oyun çetenin alanında {skill} başlatmadı"
 
@@ -14905,5 +14959,14 @@ msgstr ""
 #~ msgid "{item}: {n} used x {price} = {cost} arnebia"
 #~ msgstr "{item}: {n} kullanıldı x {price} = {cost} arnebia"
 
+#~ msgid "{n} Value Product incomes can be collected"
+#~ msgstr "{n} Değer Ürünü geliri toplanabilir"
+
+#~ msgid "{n} Value Product incomes were already collected today"
+#~ msgstr "bugün {n} Değer Ürünü geliri zaten toplandı"
+
 #~ msgid "{n}. {action} — {state}; delay {seconds} s; deterministic: {strict}"
 #~ msgstr "{n}. {action} — {state}; bekleme {seconds} sn; zorunlu: {strict}"
+
+#~ msgid "{pet}: {n} free rebirths, assets {before} -> {after}"
+#~ msgstr "{pet}: {n} ücretsiz yeniden doğuş, değer {before} -> {after}"

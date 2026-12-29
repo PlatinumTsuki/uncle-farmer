@@ -10,7 +10,10 @@ asked for again, 3 asks in all (town.open_section_asked). "check only" walks to 
 menu and says what it would do, pressing nothing that collects, spends or enters.
 
 Menus as the game shows them (logged sessions and the survey, 2026-10-11):
-  bank (any city's Bank receptionist)   "get deposit income"; "Value Product" -> "get income" per card
+  bank (any city's Bank receptionist)   "get deposit income"; "Value Product" -> "get income" per card,
+                                        each card's entry with a command of its own. Both stay listed
+                                        once collected: only the money in the bag or the game's words
+                                        tell what came of one
   hunting bounties (Guard Captain Suke, Chancellor Bren, General Paul, Colonel Demar): "Collect hunting
                                         bountie". No daily chore: each officer pays for bosses of his
                                         own, and only after the player landed the killing blow, so it
@@ -20,7 +23,8 @@ Menus as the game shows them (logged sessions and the survey, 2026-10-11):
                                         so the character scan shorten the kind: "Eagle max") -> "You
                                         still have 2 free Pet Rebirth times today; press here to
                                         Rebirth". Each rebirth closes the menu: the next one starts
-                                        from the trainer again. Once the free ones are used it reads
+                                        from the trainer again, and the count on the page is what
+                                        says the last one was made. Once the free ones are used it reads
                                         "fee 50 diamonds": never pressed
   gang donation (Head of inner hall, 40,40)   "Donation" -> "Are you sure you want to donate 10000
                                         Arnebia to the gang?" (20000 Arnebia, 20 diamonds); once a day
@@ -89,7 +93,7 @@ from typing import Any
 from .. import atlas, daily, jsonio, keepkeys, knowledge, paths, settings
 from ..clock import clock_for
 from ..i18n import _
-from . import beasts, crafting, gearthrow, secretroom, town, turretfire
+from . import beasts, crafting, gearthrow, secretroom, town, transactions, turretfire
 from .bot import CONFIRM, Bot, Stopped
 from .botparts.base import GameBroken, GameLost, Respawned, WrongCharacter
 from .secretroom import practice_left
@@ -206,7 +210,17 @@ PAUSE = 2 * 3600              # ... and this long without one
 TRIP_CHECK = 20.0             # seconds between a farming run's looks at whether a share trip is due
 ROOM = re.compile(r"Level\s+(\d+)\s+(.+?)\s+secret room\s+(\d+).*?Number of people\s*(\d+)\s*/\s*(\d+)", re.I)
 PLAYER = re.compile(r"^\s*([^;]+?)\s*;\s*[A-Za-z]+\s*;\s*(?:male|female)\b", re.I)
-FREE_REBIRTH = r"free Pet Rebirth times today"
+BANK_MENU = r"in the bank|get deposit income|Value Product|deposit diamonds|withdraw the diamonds"
+DEPOSIT = r"^\s*get deposit income"
+VALUE_PRODUCT = r"^\s*Value Product"
+GET_INCOME = r"^\s*get income"      # one for each card, all worded alike
+NO_DEPOSIT = re.compile(r"you have (?:no deposit|0 diamonds?) in the bank", re.I)
+NOTHING_MORE = re.compile(r"gotten the income|already|today|no (?:deposit|income)|nothing", re.I)    # said by the bank
+NO_CARD = re.compile(r"no value product|(?:do not|don'?t|haven'?t|have not)\b.{0,40}?(?:value product|card)", re.I)
+FREE_REBIRTH = r"(\d+)\s+free Pet Rebirth times today"      # the pet page's own count of what is left today
+FEE_REBIRTH = r"rebirth,?\s*fee\b"  # "Press to  rebirth, fee 50 diamonds": the free ones are used
+FREE_A_DAY = 2
+SHORT_KIND = 4                      # pet_rank: an unnamed pet's kind, shortened as the character scan has it
 MADE = "_made"                # in the day's list: {chore: what has been made of it today}
 COUNTED = ("pet_rebirth", "contribution_chests", "construction")      # done as many times as set
 
@@ -558,15 +572,19 @@ def _texts(b: Bot, pattern: str) -> list[str]:
     return out
 
 
-def _count(b: Bot, pattern: str) -> int:
-    """How many of the open menu's entries match pattern: each card's "get income" is its own
-    entry, worded the same."""
+def _each(b: Bot, pattern: str) -> list[tuple[dict[str, Any], str]]:
+    """Each of the open menu's entries that matches pattern, in order, with its matching text: two
+    worded alike (two cards, two unnamed pets) are two."""
     d = b.dialog()
     rx = re.compile(pattern, re.I)
     top: dict[str, Any] = d.get("top") or {}
     rows: list[list[Any]] = top.get("rows", [])
-    return sum(1 for row in rows for e in row
-               if e and any(rx.search(t) for t in b.entry_texts(e)))
+    out: list[tuple[dict[str, Any], str]] = []
+    for row in rows:
+        for e in row:
+            if e and (text := next((t for t in b.entry_texts(e) if rx.search(t)), None)) is not None:
+                out.append((e, text))
+    return out
 
 
 def confirm(b: Bot) -> bool:
@@ -752,51 +770,182 @@ def back_to_gang_base(b: Bot, mid: int, cell: tuple[int, int], name: str | None)
 
 
 # ---------------------------------------------------------------------------------------- the chores
-def _bank_menu(b: Bot) -> None:
-    town.visit(b, "bank")
-    b.wait_dialog(3.0)
+def _bank_menu(b: Bot) -> str:
+    """The menu of the nearest bank's receptionist, asked for 3 times in all: "" once it is up, else
+    why not (another window is no bank's menu)."""
+    for ask in range(town.SECTION_ASKS):
+        if ask:
+            b.log(_("the {what}'s menu didn't come - asking once more", what="Bank"))
+            b.close_dialogs()
+            b.sleep(town.SECTION_ASK_GAP)
+        try:
+            town.visit(b, "bank")
+        except Stopped as e:
+            if b.stop_event.is_set() or getattr(e, "final", False):
+                raise
+            return str(e)              # (what was collected before is still reported)
+        b.wait_dialog(3.0)
+        if _has(b, BANK_MENU):
+            return ""
+    return _("the bank's menu didn't come")
+
+
+def _money(b: Bot) -> dict[str, int] | None:
+    """The arnebia, gold coins and diamonds in the bag; None when the bag can't be read."""
+    for _try in range(3):
+        got = transactions.read(b)
+        if got is not None:
+            return {name: n for name, n in got.items() if name in ("arnebia", "gold coin") or "diamond" in name}
+        b.sleep(0.25)
+    return None
+
+
+def _came(before: dict[str, int] | None, now: dict[str, int] | None) -> dict[str, int]:
+    if before is None or now is None:
+        return {}
+    return {name: n - before.get(name, 0) for name, n in now.items() if n > before.get(name, 0)}
+
+
+def _money_text(came: dict[str, int]) -> str:
+    return ", ".join(_("+{n} arnebia", n=n) if name == "arnebia" else
+                     _("+{n} gold coins", n=n) if name == "gold coin" else "+%d %s" % (n, name)
+                     for name, n in sorted(came.items()))
+
+
+def _bank_answer(b: Bot, before: dict[str, int] | None, since: int) -> tuple[dict[str, int], list[str]]:
+    """What came of a press at the bank: the money that reached the bag within REWARD_WAIT, and what
+    the game said."""
+    end = b.clock.time() + REWARD_WAIT
+    came = _came(before, _money(b))
+    while not came and b.clock.time() < end:
+        b.sleep(0.25)
+        came = _came(before, _money(b))
+    if came:
+        b.sleep(0.5)                   # (the coins and the arnebia can come one after the other)
+        came = _came(before, _money(b)) or came
+    return came, said_since(b, since)
+
+
+def _deposit(b: Bot) -> tuple[str, bool]:
+    """Press "get deposit income": (what came of it, whether the game answered)."""
+    empty = NO_DEPOSIT.search(town.menu_text(b)) is not None
+    before, since = _money(b), said_mark(b)
+    if b.choose(DEPOSIT) is None:
+        return _("the deposit income couldn't be chosen"), False
+    confirm(b)
+    came, heard = _bank_answer(b, before, since)
+    if came:
+        return _("collected the deposit income: {what}", what=_money_text(came)), True
+    if heard:
+        return (_("no deposit income came in: {why}", why="; ".join(heard)),
+                empty or any(NOTHING_MORE.search(s) for s in heard))
+    if empty:
+        return _("no deposit in the bank, so no deposit income"), True
+    if before is None:
+        return _("the bag couldn't be read, so what came in isn't known"), False
+    return _("no deposit income came in, and the game said nothing"), False
+
+
+def _value_page(b: Bot, final: Callable[[], bool] | None = None) -> str:
+    """The Value Product page, from the bank's menu that is up: "" once it is open. A question in its
+    place (a team invite, say) is not the page."""
+    opened = town.open_section_asked(b, VALUE_PRODUCT, lambda: _bank_menu(b), "Value Product", final=final)
+    if opened == town.SECTION_OPENED and (_has(b, GET_INCOME) or not _has(b, CONFIRM)):
+        return ""
+    return _("the Value Product list didn't come")
+
+
+def _cards(b: Bot) -> list[str]:
+    """Each card's "get income" on the open page, as the game's command for it tells them apart ("" when
+    it gives none)."""
+    return [str(e.get("cmd") or "") for e, _text in _each(b, GET_INCOME)]
+
+
+def _card_at(now: list[str], first: list[str], k: int) -> int:
+    """Where the k-th card of the first look is on the page now, -1 when it can't be there."""
+    if first[k] and first.count(first[k]) == 1 and now.count(first[k]) == 1:
+        return now.index(first[k])
+    at = k - max(0, len(first) - len(now))      # (cards collected before it may be off the page)
+    return at if 0 <= at < len(now) else -1
+
+
+def _card_income(b: Bot, at: int) -> tuple[dict[str, int], list[str]] | None:
+    """Press the "get income" of the card at place `at` (_bank_answer), None when it couldn't be chosen."""
+    before, since = _money(b), said_mark(b)
+    if at < 0 or (b.choose(GET_INCOME, nth=at) if at else b.choose(GET_INCOME)) is None:
+        return None
+    confirm(b)
+    return _bank_answer(b, before, since)
+
+
+def _value_products(b: Bot, check_only: bool) -> tuple[list[str], bool]:
+    """Each Value Product card's daily income: (what to say, whether the game answered for every card)."""
+    since = said_mark(b)
+
+    def no_card() -> list[str]:
+        return [s for s in said_since(b, since) if NO_CARD.search(s)]
+    if why := _value_page(b, lambda: bool(no_card())):
+        heard = no_card()
+        return (heard, True) if heard else ([why], False)
+    first = _cards(b)
+    if check_only:
+        return ([_("Value Product incomes on the menu: {n}", n=len(first))] if first else []), True
+    total: dict[str, int] = {}
+    collected = taken = 0
+    missed: list[str] = []             # for each card the game didn't answer for: why
+    cut = ""                           # the bank or its page didn't come back
+    for k in range(len(first)):
+        if k:                          # each income closes the page: from the bank again
+            b.close_dialogs()
+            cut = _bank_menu(b) or _value_page(b)
+            if cut:
+                break
+        got = _card_income(b, _card_at(_cards(b), first, k))
+        if got is None:
+            missed.append(_("its entry couldn't be chosen"))
+        elif got[0]:
+            collected += 1
+            for name, n in got[0].items():
+                total[name] = total.get(name, 0) + n
+        elif any(NOTHING_MORE.search(s) for s in got[1]):
+            taken += 1                 # "You have gotten the income of this value product today"
+        else:
+            missed.append("; ".join(got[1]) or _("no answer from the game"))
+    lines: list[str] = []
+    if collected:
+        lines.append(_("Value Product incomes collected: {n} ({what})", n=collected, what=_money_text(total)))
+    if taken:
+        lines.append(_("Value Product incomes already collected today: {n}", n=taken))
+    if missed:
+        lines.append(_("Value Product incomes not collected: {n} ({why})", n=len(missed),
+                       why="; ".join(dict.fromkeys(missed))))
+    if cut:
+        lines.append(cut)
+    return lines, not (missed or cut)
 
 
 def bank(b: Bot, cfg: dict[str, Any], check_only: bool) -> tuple[str, bool]:
-    """Deposit income, then each Value Product card's daily income, at the nearest bank."""
-    _bank_menu(b)
+    """The deposit income, then each Value Product card's daily income, at the nearest bank. Done only
+    when the bank's menu was seen and the game answered each thing asked for: money that reached the
+    bag, or its words that there is nothing more."""
+    if why := _bank_menu(b):
+        return why, False
     got: list[str] = []
-    if _has(b, r"^\s*get deposit income"):
+    answered = True
+    if _has(b, DEPOSIT):
         if check_only:
-            got.append(_("the deposit income can be collected"))
+            got.append(_("the bank offers the deposit income"))
         else:
-            b.choose(r"^\s*get deposit income")
-            confirm(b)
-            got.append(_("collected the deposit income"))
+            line, answered = _deposit(b)
+            got.append(line)
             b.close_dialogs()
-            _bank_menu(b)
-    if _has(b, r"^\s*Value Product"):
-        opened = town.open_section_asked(b, r"^\s*Value Product", lambda: _bank_menu(b), "Value Product")
-        if opened != town.SECTION_OPENED:
-            got.append(_("the Value Product list didn't come"))
-            return "; ".join(got), False
-        cards = _count(b, r"^\s*get income")
-        if cards and check_only:
-            got.append(_("{n} Value Product incomes can be collected", n=cards))
-        n = taken = 0
-        for _i in range(0 if check_only else cards):
-            if not _has(b, r"^\s*get income"):
-                break
-            t0 = said_mark(b)
-            b.choose(r"^\s*get income")
-            confirm(b)
-            b.sleep(0.5)
-            if any(re.search(r"gotten the income", s, re.I) for s in said_since(b, t0)):
-                taken += 1                 # "You have gotten the income of this value product today"
-            else:
-                n += 1
-            if b.wait_dialog(1.5) is None:
-                break
-        if n:
-            got.append(_("collected {n} Value Product incomes", n=n))
-        if taken:
-            got.append(_("{n} Value Product incomes were already collected today", n=taken))
-    return ("; ".join(got) or _("nothing to collect today")), not check_only
+            if why := _bank_menu(b):
+                return "; ".join((*got, why)), False
+    if _has(b, VALUE_PRODUCT):
+        lines, ok = _value_products(b, check_only)
+        got += lines
+        answered = answered and ok
+    return ("; ".join(got) or _("nothing to collect today")), answered and not check_only
 
 
 def _one_bounty(b: Bot, npc: str, check_only: bool) -> str:
@@ -858,22 +1007,53 @@ def _assets(b: Bot) -> int | None:
     return int(m.group(1)) if m else None
 
 
-def same_pet(entry: str, pet: str) -> bool:
-    """The Pet Trainer's "Pixie>><< mimi" is the pet the player chose as "Pixie mimi" (the scan's
-    name), "mimi" (the name they gave it) or "Pixie" (its kind). The pet panel, and so the scan,
-    shortens some kinds: the trainer's "Wild Eagle>><< max" is the scan's "Eagle max" - the given
-    name the same, and every other word of the choice one of the kind's."""
+def _shown(assets: int | None) -> object:
+    return _("not read") if assets is None else assets
+
+
+def _words(text: str) -> str:
+    return " ".join(text.split()).lower()
+
+
+def pet_rank(entry: str, pet: str) -> int | None:
+    """How well the Pet Trainer's "Pixie>><< mimi" answers the pet the player chose: 0 its full name
+    ("Pixie mimi"; an unnamed pet's is its kind), 1 its full name as the character scan has it, 2 the
+    name the player gave it, 3 its kind, SHORT_KIND an unnamed pet's shortened kind; None when it
+    doesn't. The pet panel, and so the scan, shortens some kinds: the trainer's "Wild Eagle>><< max"
+    is the scan's "Eagle max" (the given name the same, every other word of the choice one of the
+    kind's), and an unnamed Wild Eagle is its "Eagle"."""
     kind, _sep, given = entry.partition(">><<")
-    kind, given, pet = " ".join(kind.split()).lower(), " ".join(given.split()).lower(), " ".join(pet.split()).lower()
+    kind, given, pet = _words(kind), _words(given), _words(pet)
     if not pet:
-        return False
-    if pet in ((kind + " " + given).strip(), given, kind):
-        return True
+        return None
+    if pet == (kind + " " + given).strip():
+        return 0
     words, own = pet.split(), given.split()
-    if own and words[-len(own):] == own:
-        rest = words[:-len(own)]
-        return bool(rest) and all(w in kind.split() for w in rest)
-    return False
+    rest = words[:-len(own)] if own and words[-len(own):] == own else []
+    if rest and all(w in kind.split() for w in rest):
+        return 1
+    if pet == given:
+        return 2
+    if pet == kind:
+        return 3
+    return SHORT_KIND if not own and all(w in kind.split() for w in words) else None
+
+
+def pick_pet(entries: Iterable[str], pet: str) -> tuple[str | None, int]:
+    """The entry of the Pet Trainer's list to rebirth - the best answer to the choice, the first of
+    those - and how many answer it as well. A shortened kind that two kinds answer picks none."""
+    ranked = [(rank, e) for e in entries if (rank := pet_rank(e, pet)) is not None]
+    if not ranked:
+        return None, 0
+    best = min(rank for rank, _e in ranked)
+    found = [e for rank, e in ranked if rank == best]
+    if best == SHORT_KIND and len({_words(e) for e in found}) > 1:
+        return None, 0
+    return found[0], len(found)
+
+
+def _pet_name(entry: str) -> str:
+    return " ".join(entry.replace(">><<", " ").split())
 
 
 def _trainer(b: Bot) -> None:
@@ -887,69 +1067,110 @@ def _pet_list(b: Bot) -> None:
     town.open_section(b, r"^\s*Get Rebirth")
 
 
-def _pet_page(b: Bot, pet: str) -> str | None:
-    """Open the chosen pet's rebirth page at the trainer: None when it is up, else why not. A list
-    or a page that doesn't come is asked for again (town.open_section_asked)."""
+def _free_left(b: Bot) -> int | None:
+    """The free rebirths the open pet page says are left today: 0 when only the one for diamonds is offered,
+    None when this is no pet page."""
+    for _entry, text in _each(b, FREE_REBIRTH):
+        if m := re.search(FREE_REBIRTH, text, re.I):
+            return int(m.group(1))
+    return 0 if _has(b, FEE_REBIRTH) else None
+
+
+def _pet_page(b: Bot, pet: str) -> tuple[str | None, str, int]:
+    """Open the chosen pet's rebirth page at the trainer: (why it isn't up, None when it is; the name
+    of the pet taken; how many of the list answer the choice as well). A list or a page that doesn't
+    come is asked for again (town.open_section_asked)."""
     _trainer(b)
     opened = town.open_section_asked(b, r"^\s*Get Rebirth", lambda: _trainer(b), "Pet Trainer")
     if opened == town.SECTION_ABSENT:
-        return _("the Pet Trainer offers no rebirth")
-    if opened != town.SECTION_OPENED:
-        return _("the Pet Trainer's list of pets didn't come")
-    listed = _texts(b, r">><<")
-    entry = next((t for t in listed if same_pet(t, pet)), None)
+        return _("the Pet Trainer offers no rebirth"), "", 0
+    listed = [text for _entry, text in _each(b, r">><<")] if opened == town.SECTION_OPENED else []
+    if not listed:
+        return _("the Pet Trainer's list of pets didn't come"), "", 0
+    entry, alike = pick_pet(listed, pet)
     if entry is None:
-        pets = [" ".join(t.replace(">><<", " ").split()) for t in listed]
-        return _("no pet called {pet} (pets: {pets})", pet=pet, pets=", ".join(pets) or "-")
+        pets = ", ".join(dict.fromkeys(_pet_name(t) for t in listed))
+        return _("no pet called {pet} (pets: {pets})", pet=pet, pets=pets), "", 0
+    name = _pet_name(entry)
     chosen = r"^\s*%s\s*$" % re.escape(entry)
-    if town.open_section_asked(b, chosen, lambda: _pet_list(b), "Pet Trainer") != town.SECTION_OPENED:
-        return _("{pet}'s rebirth page didn't come", pet=pet)
-    return None
+    if (town.open_section_asked(b, chosen, lambda: _pet_list(b), "Pet Trainer") != town.SECTION_OPENED
+            or _free_left(b) is None):
+        return _("{pet}'s rebirth page didn't come", pet=name), "", 0
+    return None, name, alike
 
 
-def _rebirths(b: Bot, pet: str, most: int) -> tuple[int, str]:
-    """Up to `most` free rebirths of the pet whose page is open: (how many, why it stopped short of
-    them when something went wrong, else ""). Each one is written down as it is made."""
+def _pet_page_after(b: Bot, pet: str) -> str | None:
+    """The pet's page again, to see what a press did: why not when it can't be had, so that what was
+    made before is still reported."""
+    try:
+        return _pet_page(b, pet)[0]
+    except Stopped as e:
+        if b.stop_event.is_set() or getattr(e, "final", False):
+            raise
+        return str(e)
+
+
+def _rebirths(b: Bot, pet: str, name: str, most: int, left: int) -> tuple[int, int | None, str]:
+    """Up to `most` free rebirths of the pet whose page is open, which says `left` free ones remain.
+    Each closes the menu, and counts only once the page, opened again, says fewer are left. (how many
+    were made, the assets on the last page - None when it couldn't be seen, why it stopped short when
+    something went wrong, else "")."""
     n = 0
-    while n < most:
-        if n and (why := _pet_page(b, pet)) is not None:
-            return n, why
-        if not _has(b, FREE_REBIRTH):     # what is left costs diamonds: never
-            break
-        day = daily.game_day()
-        with _counted_if_cut(b, "pet_rebirth", day):
-            chosen = b.choose(FREE_REBIRTH)
-            confirm(b)
-        if chosen is None:
-            return n, _("the rebirth couldn't be chosen")
-        note_made(b, "pet_rebirth", day)
-        n += 1
+    assets = _assets(b)
+    while n < most and left > 0:
+        day, since = daily.game_day(), said_mark(b)
+        if b.choose(FREE_REBIRTH) is None:
+            return n, assets, _("the rebirth couldn't be chosen")
+        confirm(b)
         b.sleep(0.6)
-    return n, ""
+        why = _pet_page_after(b, pet)
+        if why is None and daily.game_day() != day:
+            why = _("a new game day began meanwhile")     # (the page's count is the new day's now)
+        if why is not None:
+            return n, None, _("a rebirth of {pet} was pressed but couldn't be checked: {why}", pet=name, why=why)
+        now = _free_left(b)
+        assets = _assets(b)
+        if now is None or now >= left:
+            heard = "; ".join(said_since(b, since)) or _("no answer from the game")
+            return n, assets, _("the game didn't make the rebirth of {pet}: {why}", pet=name, why=heard)
+        note_made(b, "pet_rebirth", day)
+        n, left = n + 1, now
+    return n, assets, ""
 
 
 def pet_rebirth(b: Bot, cfg: dict[str, Any], check_only: bool) -> tuple[str, bool]:
-    """The day's free rebirths of the pet the player chose (by the name they gave it, or its kind).
-    A rebirth closes the trainer's menu, so each one starts from the trainer again."""
+    """The day's free rebirths of the pet the player chose (pet_rank). How many are left is read on
+    the pet's own page, so those made by hand, or by a run cut short, count in the number set. A
+    rebirth closes the trainer's menu, so each one starts from the trainer again."""
     pet = (cfg.get("pet") or "").strip()
     want = quota(cfg, "pet_rebirth")
     made = 0 if check_only else made_today(who(b), "pet_rebirth").n
     if made and made >= want:
         return _("{pet}: free rebirths made today: {n}", pet=pet, n=made), True
-    why = _pet_page(b, pet)
+    why, name, alike = _pet_page(b, pet)
     if why is not None:
         return why, False
+    if alike > 1:
+        b.log(_("{n} pets answer to \"{pet}\": taking {name}, the first in the Pet Trainer's list",
+                n=alike, pet=pet, name=name), speak=True)
+    left = _free_left(b) or 0
     before = _assets(b)
     if check_only:
         free = _texts(b, FREE_REBIRTH)
-        return (_("{pet}: assets {assets}; {free}", pet=pet, assets=before, free=free[0] if free
-                  else _("no free rebirth left today")), False)
-    n, why = _rebirths(b, pet, want - made)
-    if not n:
-        return (why, False) if why else (_("{pet}: no free rebirth left today", pet=pet), True)
-    after = _assets(b) if _pet_page(b, pet) is None else None      # what the rebirths made of it
-    note = _("{pet}: {n} free rebirths, assets {before} -> {after}", pet=pet, n=n, before=before,
-             after=after)
+        return (_("{pet}: assets {assets}; {free}", pet=name, assets=_shown(before),
+                  free=free[0] if left else _("no free rebirth left today")), False)
+    for _used in range(FREE_A_DAY - left - made):     # used by hand, or by a run cut short: counted
+        note_made(b, "pet_rebirth", daily.game_day())
+    made = max(made, FREE_A_DAY - left)
+    if not left:
+        return _("{pet}: no free rebirth left today", pet=name), True
+    if made >= want:
+        return _("{pet}: free rebirths made today: {n}", pet=name, n=made), True
+    n, after, why = _rebirths(b, pet, name, want - made, left)
+    if why and not n:
+        return why, False
+    note = _("{pet}: free rebirths used: {n}, assets {before} -> {after}", pet=name, n=n, before=_shown(before),
+             after=_shown(after))
     return ("; ".join((note, why)), False) if why else (note, True)
 
 

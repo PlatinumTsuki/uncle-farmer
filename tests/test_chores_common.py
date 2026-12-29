@@ -47,8 +47,8 @@ def test_a_value_product_list_that_comes_late_is_collected(world: type[Game], lo
     g = world(pages, {"bank": "bank"})
     asked = lost_menu(g, "bank", "Value Product", lost)
     out = chores.run(as_bot(g), cfg(bank=True))
-    assert len(asked) == lost + 1 and got["cards"] == 2
-    assert "2 Value Product incomes" in out[0][1] and "bank" in chores.done_today("Hero")
+    assert len(asked) == lost + 2 and got["cards"] == 2           # (the second card: from the bank again)
+    assert "Value Product incomes collected: 2" in out[0][1] and "bank" in chores.done_today("Hero")
 
 
 def test_a_value_product_list_that_never_comes_leaves_the_bank_due(world: type[Game]) -> None:
@@ -95,7 +95,7 @@ def test_a_pet_page_lost_after_the_first_rebirth_leaves_the_second_due(world: ty
     pets = cast("list[Entry]", g.pages["pets"])
     g.pages["pets"] = lambda h: [(t, None if state["rebirths"] and t.startswith("Pixie") else n) for t, n in pets]
     out = chores.run(as_bot(g), cfg(pet_rebirth=True, pet="Pixie mimi"))
-    assert state["rebirths"] == 1 and "1 free rebirths" in out[0][1] and "didn't come" in out[0][1]
+    assert state["rebirths"] == 1 and "couldn't be checked" in out[0][1] and "didn't come" in out[0][1]
     assert "pet_rebirth" not in chores.done_today("Hero")
     g.pages["pets"] = pets
     chores.run(as_bot(g), cfg(pet_rebirth=True, pet="Pixie mimi"))       # the one left, and no more

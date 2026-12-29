@@ -96,9 +96,12 @@ class Game:
                 return r, 0
         return None
 
-    def choose(self, pattern: str) -> dict[str, Any] | None:
+    def choose(self, pattern: str, nth: int = 0) -> dict[str, Any] | None:
         for text, action in self.entries():
             if re.search(pattern, text, re.I):
+                if nth:
+                    nth -= 1
+                    continue
                 self.chosen.append(text)
                 nxt = action(self) if callable(action) else action
                 self.page = nxt
@@ -226,17 +229,25 @@ def test_only_what_is_turned_on_is_due() -> None:
 def bank_pages() -> tuple[Pages, dict[str, Any]]:
     collected: dict[str, Any] = {"deposit": False, "cards": 0}
 
+    def deposit(g: Game) -> None:
+        collected["deposit"] = True
+        g.arnebia += 2500
+
+    def card(g: Game) -> str:
+        collected["cards"] += 1
+        g.arnebia += 200000
+        return "value"
+
     def main(g: Game) -> list[Entry]:
         rows: list[Entry] = [("Hero, welcome, you have 327 diamonds in the bank", None)]
         if not collected["deposit"]:
-            rows.append(("get deposit income", lambda g: collected.__setitem__("deposit", True)))
+            rows.append(("get deposit income", deposit))
         rows.append(("Value Product", "value"))
         return rows
 
     def value(g: Game) -> list[Entry]:
         rows: list[Entry] = [("VIP And Income monthly card | After purchase ...", None)]
-        rows.extend(("get income", lambda g: collected.__setitem__("cards", collected["cards"] + 1) or "value")
-                    for _i in range(2 - collected["cards"]))
+        rows.extend(("get income", card) for _i in range(2 - collected["cards"]))
         return rows
     return {"bank": main, "value": value}, collected
 
@@ -260,7 +271,8 @@ def test_the_bank_collects_the_deposit_and_every_value_product(world: type[Game]
     g = world(pages, {"bank": "bank"})
     out = chores.run(as_bot(g), cfg(bank=True))
     assert got == {"deposit": True, "cards": 2}
-    assert "collected the deposit income" in out[0][1] and "2 Value Product incomes" in out[0][1]
+    assert "collected the deposit income: +2500 arnebia" in out[0][1]
+    assert "Value Product incomes collected: 2 (+400000 arnebia)" in out[0][1]
     again = chores.run(as_bot(g), cfg(bank=True))
     assert again == [("bank", "already done today")]                 # written down: not twice
 
@@ -271,8 +283,8 @@ def test_a_value_product_already_collected_today_is_not_counted(world: type[Game
                               ("get income", lambda g: g.say("You have gotten the income of this value product today"))]}
     g = world(pages, {"bank": "bank"})
     out = chores.run(as_bot(g), cfg(bank=True))
-    assert "1 Value Product incomes were already collected today" in out[0][1]
-    assert "collected 1 Value Product" not in out[0][1]
+    assert "Value Product incomes already collected today: 1" in out[0][1]
+    assert "incomes collected:" not in out[0][1] and "bank" in chores.done_today("Hero")
 
 
 def test_check_only_collects_nothing(world: type[Game]) -> None:
@@ -280,7 +292,7 @@ def test_check_only_collects_nothing(world: type[Game]) -> None:
     g = world(pages, {"bank": "bank"})
     out = chores.run(as_bot(g), cfg(bank=True), check_only=True)
     assert got == {"deposit": False, "cards": 0}
-    assert "can be collected" in out[0][1]
+    assert out[0][1] == "the bank offers the deposit income; Value Product incomes on the menu: 2"
     assert chores.done_today("Hero") == {}
 
 
@@ -308,7 +320,7 @@ def test_pet_rebirth_uses_the_free_ones_on_the_chosen_pet_and_never_pays(world: 
     g = world(pages, {"pet_trainer": "trainer"})
     out = chores.run(as_bot(g), cfg(pet_rebirth=True, pet="Pixie mimi", rebirths=2))
     assert state == {"free": 0, "rebirths": 2, "paid": 0}
-    assert "2 free rebirths, assets 200 -> 202" in out[0][1]
+    assert "free rebirths used: 2, assets 200 -> 202" in out[0][1]
 
 
 def test_pet_rebirth_names_the_pets_when_the_chosen_one_isnt_there(world: type[Game]) -> None:
@@ -320,15 +332,18 @@ def test_pet_rebirth_names_the_pets_when_the_chosen_one_isnt_there(world: type[G
 
 
 def test_a_pet_is_known_by_its_scan_name_its_own_name_or_its_kind() -> None:
-    assert chores.same_pet("Wild Eagle>><< max", "Eagle max")         # the scan shortens the kind
-    assert chores.same_pet("Wild Eagle>><< max", "wild eagle max")
-    assert not chores.same_pet("Wild Eagle>><< max", "Frog max")
-    assert not chores.same_pet("Wild Eagle>><< max", "Eagle maxi")
-    assert chores.same_pet("Pixie>><< mimi", "Pixie mimi")
-    assert chores.same_pet("Pixie>><< mimi", "mimi")
-    assert chores.same_pet("Pixie>><< mimi", "PIXIE")
-    assert not chores.same_pet("Pixie>><< mimi", "mim")
-    assert not chores.same_pet("Frog>><< ", "")
+    rank = chores.pet_rank
+    assert rank("Wild Eagle>><< max", "wild eagle max") == 0
+    assert rank("Wild Eagle>><< max", "Eagle max") == 1               # the scan shortens the kind
+    assert rank("Wild Eagle>><< max", "max") == 2 and rank("Wild Eagle>><< max", "wild eagle") == 3
+    assert rank("Wild Eagle>><< max", "Frog max") is None
+    assert rank("Wild Eagle>><< max", "Eagle maxi") is None
+    assert rank("Wild Eagle>><< max", "Eagle") is None                # not the whole kind of a named pet
+    assert rank("Pixie>><< mimi", "Pixie mimi") == 0 and rank("Pixie>><< mimi", "mimi") == 2
+    assert rank("Pixie>><< mimi", "PIXIE") == 3 and rank("Pixie>><< mimi", "mim") is None
+    assert rank("Frog>><< ", "") is None and rank("Frog>><< ", "frog") == 0
+    assert rank("Wild Eagle>><< ", "Eagle") == chores.SHORT_KIND      # an unnamed pet, as the scan has it
+    assert rank("Wild Eagle>><< ", "Frog") is None
 
 
 # ---------------------------------------------------------------------------------------- gang
