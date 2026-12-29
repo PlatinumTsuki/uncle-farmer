@@ -49,6 +49,9 @@ class Bot:
     def me(self) -> dict[str, Any]:
         return self._me
 
+    def map_id(self) -> int:
+        return 1041                        # a city: not a secret room, where no beast goes on
+
     def panel_cursor(self, panel: int, index: int, size: int) -> bool:
         self.cursor, self.panel = index, panel
         return 0 <= index < len(self.a.rows)

@@ -46,7 +46,7 @@ msgid "\"{keys}\": {part} isn't Ctrl, Alt or Shift."
 msgstr "\"{keys}\": {part} Ctrl, Alt veya Shift değil."
 
 msgid "\"{typed}\" isn't a highland number."
-msgstr ""
+msgstr "\"{typed}\" bir highland numarası değil."
 
 msgid "&About Uncle Farmer"
 msgstr "Uncle F&armer Hakkında"
@@ -67,7 +67,7 @@ msgid "&Add a supply"
 msgstr "S&arf malzemesi ekle"
 
 msgid "&Add a turret"
-msgstr ""
+msgstr "Kule &ekle"
 
 msgid "&Add an item"
 msgstr "Eşy&a ekle"
@@ -296,13 +296,16 @@ msgid "&Find:"
 msgstr "Bul: (&F)"
 
 msgid "&Fire at it even when another gang occupies it"
-msgstr ""
+msgstr "Başka bir gang işgal etse de ateş et (&F)"
 
 msgid "&Fire each turret once a game day"
-msgstr ""
+msgstr "Her kuleyi oyun gününde bir kez ateşle (&F)"
 
 msgid "&Fix the speed of voice messages the game plays by itself"
 msgstr "Oyunun kendi çaldığı sesli mesajların hızını düzelt (&F)"
+
+msgid "&Free rebirths a day (the game gives 2):"
+msgstr "Günlük ücretsiz ye&niden doğuş (oyun 2 verir):"
 
 msgid "&Friday"
 msgstr "Cuma (&F)"
@@ -324,7 +327,7 @@ msgstr "Çete adı (başka bir çetenin) (&G):"
 
 msgid ""
 "&Gang's name, exactly as the turret's list of gangs shows it, capitals too:"
-msgstr ""
+msgstr "&Gang adı, kulenin gang listesinde göründüğü gibi, büyük harfleriyle:"
 
 msgid "&Gem Maker"
 msgstr "Mücevher Yapıcı (&G)"
@@ -377,7 +380,7 @@ msgid "&Highest gem level to break:"
 msgstr ""
 
 msgid "&Highland number:"
-msgstr ""
+msgstr "&Highland numarası:"
 
 msgid "&Highlands first"
 msgstr ""
@@ -605,7 +608,7 @@ msgid "&Pages at most (0 = all):"
 msgstr ""
 
 msgid "&Part to hit:"
-msgstr ""
+msgstr "Vurulacak &kısım:"
 
 msgid "&Patrol points (x,y; x,y; ... up to 10):"
 msgstr ""
@@ -651,9 +654,9 @@ msgstr ""
 msgid "&Plans"
 msgstr "&Planlar"
 
-msgid "&Practise for (minutes; 0: in, share, out; time inside uses drop time):"
+msgid "&Practise for (minutes; time inside uses drop time):"
 msgstr ""
-"Alıştırma süresi (dakika; 0: gir, &paylaş, çık; içeride geçen süre ganimet süresinden düşer):"
+"Alıştırma süresi (&P, dakika; içeride geçen süre ganimet süresinden düşer):"
 
 msgid "&Prepare a report for the developers"
 msgstr "Geliştiriciler için &rapor hazırla"
@@ -756,6 +759,9 @@ msgstr "Betik komutları (&S)"
 
 msgid "&Search"
 msgstr ""
+
+msgid "&Secret room:"
+msgstr "Gizli oda (&S):"
 
 msgid ""
 "&Sell all the bag's collection of the kinds bought to the town's buyers when done (except what you keep)"
@@ -992,6 +998,9 @@ msgstr ""
 msgid "+{n} arnebia"
 msgstr ""
 
+msgid "+{n} gold coins"
+msgstr "+{n} altın sikke"
+
 msgid ", +20% with {shard}"
 msgstr ", {shard} ile +%20"
 
@@ -1022,6 +1031,9 @@ msgstr ", {n} iş parçacığı"
 msgid ""
 "- stopped after {lot}: the game didn't say whether it was bought; look in the bag"
 msgstr ""
+
+msgid "1 assistant kill"
+msgstr "1 asistan öldürmesi"
 
 msgid "1 chest opened"
 msgstr "1 sandık açıldı"
@@ -1144,7 +1156,7 @@ msgid "A {kind} called {other} exists."
 msgstr "{other} adında bir {kind} var."
 
 msgid "A&dd a target"
-msgstr ""
+msgstr "&Hedef ekle"
 
 msgid "A&dd to the list"
 msgstr ""
@@ -1153,7 +1165,7 @@ msgid "A&dd..."
 msgstr ""
 
 msgid "A&im at:"
-msgstr ""
+msgstr "&Nişan alınacak yer:"
 
 msgid "About the skill:"
 msgstr "Beceri hakkında:"
@@ -1205,6 +1217,9 @@ msgstr ""
 msgid "Add a circle aro&und me"
 msgstr ""
 
+msgid "Add a fallback &highland"
+msgstr "Yedek hi&ghland ekle"
+
 msgid "Add a gang"
 msgstr "Bir çete ekle"
 
@@ -1216,35 +1231,34 @@ msgstr ""
 "İçinde toplanacak bir çete ekle ya da çete alanlarında toplamanın işaretini kaldır."
 
 msgid "Add a highland"
-msgstr ""
+msgstr "Highland ekle"
 
 msgid "Add a highland to fire at, or aim at our gang's area."
 msgstr ""
+"Ateş edilecek bir highland ekleyin ya da gang'imizin bölgesine nişan alın."
 
 msgid ""
 "Add a patrol point first (Add where I stand), or choose another movement."
 msgstr ""
 
 msgid "Add a pla&yer"
-msgstr ""
+msgstr "&Oyuncu ekle"
 
 msgid "Add a place"
 msgstr "Bir yer ekle"
-
-msgid "Add a random gang's &highland"
-msgstr ""
 
 msgid "Add a supply"
 msgstr "Sarf malzemesi ekle"
 
 msgid "Add a turret"
-msgstr ""
+msgstr "Kule ekle"
 
 msgid "Add a turret first."
-msgstr ""
+msgstr "Önce bir kule ekleyin."
 
 msgid "Add a turret this character keeps, or untick firing."
 msgstr ""
+"Bu karakterin yönettiği bir kule ekleyin ya da ateşin işaretini kaldırın."
 
 msgid "Add an item"
 msgstr "Eşya ekle"
@@ -1386,7 +1400,7 @@ msgid "Apply keyboard profile {name}"
 msgstr "{name} klavye profilini uygula"
 
 msgid "Ar&ea:"
-msgstr ""
+msgstr "A&lan:"
 
 msgid ""
 "Are you sure you want to close this game by force?\n"
@@ -1451,6 +1465,11 @@ msgstr "Seçtiğim bir yerde"
 msgid "At the &end of the chain:"
 msgstr ""
 
+msgid ""
+"At the start of every plan or script run, &first do the day's chores not done yet"
+msgstr ""
+"Her &plan ya da betik çalışmasının başında önce henüz yapılmamış günlük işleri yap"
+
 msgid "Attack keys: enter keys separated by spaces, for example: j y . h"
 msgstr "Saldırı tuşları: tuşları boşlukla ayırarak gir, örneğin: j y . h"
 
@@ -1514,6 +1533,11 @@ msgid ""
 "Before setting out, the bag is full with less than this much load &left (900 to 1000 is safe):"
 msgstr ""
 "Yo&la çıkmadan önce, kalan yük bundan azsa çanta dolu sayılır (900 ile 1000 arası güvenli):"
+
+msgid ""
+"Before stopping, practise in the secret &room (no potions needed there; room and assistant: Tools, Daily chores, Secret room)"
+msgstr ""
+"Durmadan önce &gizli odada alıştırma yap (orada iksir gerekmez; oda ve asistan: Araçlar, Günlük işler, Gizli oda)"
 
 msgid "Best hit: {hit}"
 msgstr "En iyi vuruş: {hit}"
@@ -1866,6 +1890,9 @@ msgstr "Başkasını seç"
 msgid "Choose at least one officer."
 msgstr ""
 
+msgid "Choose how many minutes to practise in the secret room."
+msgstr "Gizli odada kaç dakika alıştırma yapılacağını seçin."
+
 msgid "Choose in a dialog"
 msgstr "Bir iletişim kutusunda seç"
 
@@ -1992,9 +2019,9 @@ msgid "Connecting..."
 msgstr "Bağlanıyor..."
 
 msgid ""
-"Construction &builds a day (the game allows 2; free, each pays contribution and arnebia):"
+"Construction &builds a day, 0 for none (the game allows 2; free, each pays gang contribution, and arnebia if your rank gets any):"
 msgstr ""
-"Günlük inşaa&t sayısı (oyun 2'ye izin verir; ücretsiz, her biri katkı ve arnebia kazandırır):"
+"Günlük inşaa&t sayısı, 0 hiç demek (oyun 2'ye izin verir; ücretsiz, her biri gang katkısı, rütbeniz alıyorsa arnebia da kazandırır):"
 
 msgid "Construction &scanner"
 msgstr ""
@@ -2017,8 +2044,11 @@ msgstr "Katkı"
 msgid "Contribution Chests"
 msgstr ""
 
-msgid "Contribution Chests a day (the game allows 2):"
-msgstr ""
+msgid "Contribution Chests a &day (the game allows 2):"
+msgstr "Günlük Contribution Chest sayısı (oyun 2'ye izin verir) (&d):"
+
+msgid "Contribution Chests exchanged today: {n}"
+msgstr "Bugün takas edilen Contribution Chest: {n}"
 
 msgid "Cop&y all"
 msgstr "Tümünü kop&yala"
@@ -2329,11 +2359,6 @@ msgstr "Eşyayı at"
 msgid "Do nothing"
 msgstr "Hiçbir şey yapma"
 
-msgid ""
-"Do the day's chores at the start of the &first plan or script run each game day"
-msgstr ""
-"Her oyun gününün ilk &plan ya da betik çalışmasının başında günün işlerini yap"
-
 msgid "Does not match"
 msgstr "Eşleşmiyor"
 
@@ -2341,7 +2366,7 @@ msgid "Don't donate"
 msgstr "Bağış yapma"
 
 msgid "Don't fire at a highland at or be&low this percent:"
-msgstr ""
+msgstr "Bu yüzdede veya al&tında olan highland'a ateş etme:"
 
 msgid "Don't fuse"
 msgstr ""
@@ -2351,6 +2376,9 @@ msgstr "Gitme"
 
 msgid "Don't refill, just tell me"
 msgstr "Doldurma, yalnızca bana söyle"
+
+msgid "Don't use the room"
+msgstr "Odayı kullanma"
 
 msgid "Done this game day (it starts at 00:00 GMT):"
 msgstr "Bu oyun gününde yapılanlar (gün 00:00 GMT'de başlar):"
@@ -2640,6 +2668,11 @@ msgstr "Karakter ayarlarını dışa aktar"
 msgid "Export plan"
 msgstr "Planı dışa aktar"
 
+msgid ""
+"Fallback highlands, tried in order whe&n no target can be hit (no limit):"
+msgstr ""
+"Hiçbir hedef vurulamadığında sırayla denenen yedek highland'lar (&sınırsız):"
+
 msgid "Falling"
 msgstr "Düşme"
 
@@ -2708,13 +2741,13 @@ msgid "Filter text or &pattern:"
 msgstr "Filtre metni ya da desen (&P):"
 
 msgid "Fire even when &occupied (on or off)"
-msgstr ""
+msgstr "İşgal edilmiş olsa da ateş et (açık veya kapalı) (&D)"
 
 msgid "Firing at other gangs' highlands"
-msgstr ""
+msgstr "Diğer gang'lerin highland'larına ateş"
 
 msgid "Firing at our gang's area (a shot kills the player it hits)"
-msgstr ""
+msgstr "Gang'imizin bölgesine ateş (bir atış isabet ettiği oyuncuyu öldürür)"
 
 msgid "First &wait away from the map (seconds):"
 msgstr "Harita dışında ilk &bekleme (saniye):"
@@ -2739,9 +2772,6 @@ msgstr "Oyunu zorla kapat"
 
 msgid "Force-close th&is game"
 msgstr "Bu oyunu zorla kapat (&Z)"
-
-msgid "Free rebirths a day (the game gives 2):"
-msgstr "Günlük ücretsiz yeniden doğuş (oyun 2 verir):"
 
 msgid "Friday"
 msgstr "Cuma"
@@ -3085,7 +3115,7 @@ msgid "Help with the team's fi&ghts (off: only what attacks me)"
 msgstr "Takımın dövüşlerine yardım &et (kapalı: yalnızca bana saldıranlar)"
 
 msgid "Herbal garden"
-msgstr ""
+msgstr "Şifalı bitki bahçesi"
 
 msgid "Here, next to you."
 msgstr "Burada, yanında."
@@ -3105,25 +3135,30 @@ msgid "Highest l&evel to make:"
 msgstr "Yapılabil&ecek en yüksek seviye:"
 
 msgid "Highland {n}"
+msgstr "Highland {n}"
+
+msgid ""
+"Highland {n} - nothing to fire at: every target is paired with another turret"
 msgstr ""
+"Highland {n} - ateş edilecek hedef yok: her hedef başka bir kuleyle eşleştirilmiş"
 
 msgid "Highland {n} - paired with: {targets}"
-msgstr ""
+msgstr "Highland {n} - eşleştirilenler: {targets}"
 
 msgid "Highlands where this character is the &turret administrator:"
-msgstr ""
+msgstr "Bu karakterin kule &yöneticisi olduğu highland'lar:"
 
 msgid "History of {what} for {who}"
 msgstr "{who} için {what} geçmişi"
 
 msgid "Hit the highest"
-msgstr ""
+msgstr "Daha yüksek olanı vur"
 
 msgid "Hit the turret"
-msgstr ""
+msgstr "Kuleyi vur"
 
 msgid "Hit the wall"
-msgstr ""
+msgstr "Duvarı vur"
 
 msgid "Ho&w the game works"
 msgstr "Oyun nasıl işler (&W)"
@@ -3287,9 +3322,9 @@ msgid "In Uncle Farmer's main window"
 msgstr "Uncle Farmer'ın ana penceresinde"
 
 msgid ""
-"In a list, Alt+Up and Alt+Down move the selected entry, Delete removes it, Ctrl+N adds one, and the Applications key opens a menu with every action of the list. A turret fires at the targets paired with it, then at the targets with no pair, then at the random gangs. A highland another gang occupies is left alone, unless its entry says to fire even when occupied (Ctrl+Space turns that on or off)."
+"In a list, Alt+Up and Alt+Down move the selected entry, Delete removes it, Ctrl+N adds one, and the Applications key opens a menu with every action of the list. A turret fires at the targets paired with it, then at the targets with no pair, then at the fallback highlands. A highland another gang occupies is left alone, unless its entry says to fire even when occupied (Ctrl+Space turns that on or off)."
 msgstr ""
-"Bir listede Alt+Yukarı ok ve Alt+Aşağı ok seçili girişi taşır, Delete onu kaldırır, Ctrl+N bir giriş ekler ve Uygulamalar tuşu listenin her eylemini içeren bir menü açar. Bir taret kendisiyle eşleştirilmiş hedeflere, sonra eşi olmayan hedeflere, sonra rastgele çetelere ateş eder. Başka bir çetenin işgal ettiği bir highland, girişi işgal altındayken bile ateş etmesini söylemiyorsa rahat bırakılır (Ctrl+Boşluk bunu açar ya da kapatır)."
+"Bir listede Alt+Yukarı ve Alt+Aşağı seçili girdiyi taşır, Delete siler, Ctrl+N yeni girdi ekler, Uygulamalar tuşu listenin tüm işlemlerini içeren bir menü açar. Bir kule önce kendisiyle eşleştirilen hedeflere, sonra eşleştirilmemiş hedeflere, sonra da yedek highland'lara ateş eder. Başka bir gang'in işgal ettiği highland, girdisinde işgal edilmiş olsa da ateş edileceği belirtilmedikçe rahat bırakılır (Ctrl+Boşluk bunu açar veya kapatır)."
 
 msgid "In all"
 msgstr ""
@@ -3488,7 +3523,7 @@ msgid "Kind: {what}"
 msgstr "Tür: {what}"
 
 msgid "Lake"
-msgstr ""
+msgstr "Göl"
 
 msgid "Language"
 msgstr "Dil"
@@ -3545,8 +3580,9 @@ msgid "Leave demon&ized elites alone (they still get fought when they attack)"
 msgstr "Şeytanlaşmış el&itlere dokunma (saldırırlarsa yine dövüşülür)"
 
 msgid ""
-"Leave the farm this many &minutes before the half hour (the walk there included):"
-msgstr "Yarı&m saatten şu kadar dakika önce farmı bırak (oraya yürüyüş dahil):"
+"Leave the farm this many &minutes before the half hour (the way to the instructor in town included; time in the room uses drop time):"
+msgstr ""
+"Yarı&m saatten şu kadar dakika önce farmı bırak (şehirdeki Instructor'a yol dahil; odada geçen süre drop süresinden düşer):"
 
 msgid "Leave unchanged"
 msgstr "Değiştirme"
@@ -3677,7 +3713,7 @@ msgid "Made or received:"
 msgstr "Yapılan veya alınan:"
 
 msgid "Main mansion"
-msgstr ""
+msgstr "Ana konak"
 
 msgid "Make a gem"
 msgstr "Bir mücevher yap"
@@ -3794,7 +3830,7 @@ msgid "Mining"
 msgstr "Madencilik"
 
 msgid "Mining area"
-msgstr ""
+msgstr "Maden bölgesi"
 
 msgid "Minutes of drop time on this spot:"
 msgstr "Bu noktadaki drop süresi (dakika):"
@@ -3867,6 +3903,9 @@ msgstr "Canavar seviyeleri: {lv}"
 
 msgid "Monsters"
 msgstr "Canavarlar"
+
+msgid "Monsters killed by the secret room assistant: {n}"
+msgstr "Gizli oda asistanının öldürdüğü canavarlar: {n}"
 
 msgid "Monsters near you"
 msgstr "Yakınındaki canavarlar"
@@ -3944,7 +3983,7 @@ msgid "Move to throw a&way"
 msgstr "Atılacaklara taşı (&W)"
 
 msgid "Move u&p"
-msgstr ""
+msgstr "Y&ukarı taşı"
 
 msgid "Moved to place {n} of {total}: {item}."
 msgstr "{total} içinde {n}. sıraya taşındı: {item}."
@@ -4003,7 +4042,10 @@ msgid "Never attack these monsters while following (names, by co&mmas):"
 msgstr "Takip ederken bu canavarlara asla saldır&ma (adlar, virgülle ayrılmış):"
 
 msgid "Never shoot"
-msgstr ""
+msgstr "Asla vurulmayacak"
+
+msgid "Never spend arnebia belo&w (the donation and every other tool):"
+msgstr "&Arnebia'yı asla şunun altına düşürme (bağış ve diğer tüm araçlar):"
 
 msgid "Never spend arnebia belo&w:"
 msgstr "Arnebia'yı asla şunun altına düşürme (&W):"
@@ -4152,6 +4194,9 @@ msgstr "Henüz plan yok. Oluşturmak için Yeni plan'a bas."
 msgid "No release of Uncle Farmer can be seen on GitHub yet."
 msgstr "GitHub'da henüz Uncle Farmer sürümü görünmüyor."
 
+msgid "No repair"
+msgstr "Onarım yapma"
+
 msgid ""
 "No report yet. Scan the constructions: the bot visits each one and repairs nothing."
 msgstr ""
@@ -4171,7 +4216,7 @@ msgid "No tone"
 msgstr "Ton yok"
 
 msgid "No turret"
-msgstr ""
+msgstr "Kule yok"
 
 msgid "No way found from {map} - travel part of the way yourself first."
 msgstr "{map} haritasından yol bulunamadı - önce yolun bir kısmını kendin git."
@@ -4421,7 +4466,7 @@ msgid "Other"
 msgstr "Diğer"
 
 msgid "Other gangs' highlands"
-msgstr ""
+msgstr "Diğer gang'lerin highland'ları"
 
 msgid "Other items"
 msgstr "Diğer eşyalar"
@@ -4437,7 +4482,7 @@ msgid "Our blue potions"
 msgstr "Mavi iksirlerimiz"
 
 msgid "Our gang's area"
-msgstr ""
+msgstr "Gang'imizin bölgesi"
 
 msgid "Our own gang"
 msgstr "Kendi çetemiz"
@@ -4487,10 +4532,10 @@ msgid "Page {page}, {key}"
 msgstr "Sayfa {page}, {key}"
 
 msgid "Pair with a t&urret"
-msgstr ""
+msgstr "Bir kuleyle eşleştir (&B)"
 
 msgid "Pair with a turret"
-msgstr ""
+msgstr "Bir kuleyle eşleştir"
 
 msgid "Patrol loops: {loops}"
 msgstr "Devriye döngüleri: {loops}"
@@ -4617,7 +4662,7 @@ msgid "Players near:"
 msgstr "Yakındaki oyuncular:"
 
 msgid "Players never to &shoot (allies):"
-msgstr ""
+msgstr "Asla v&urulmayacak oyuncular (müttefikler):"
 
 msgid "Point {n} added at {x}, {y}. Movement is now My own points."
 msgstr ""
@@ -4642,6 +4687,12 @@ msgid ""
 "Potions are bought only with the arnebia above this amount: if it isn't enough, the bot buys fewer or none, and says so."
 msgstr ""
 "İksirler yalnızca bu miktarın üzerindeki arnebia ile alınır: yetmezse bot daha az alır ya da hiç almaz ve bunu söyler."
+
+msgid "Practise and share arnebia"
+msgstr "Alıştırma yap ve arnebia paylaş"
+
+msgid "Practise only"
+msgstr "Yalnızca alıştırma"
 
 msgid "Prepare a report"
 msgstr "Rapor hazırla"
@@ -4778,9 +4829,6 @@ msgstr "{key} için hızlı ifade (boş bırakılırsa değişmez)"
 msgid "Quick phrases"
 msgstr "Hızlı ifadeler"
 
-msgid "Ra&ndom gangs, when every target is at the limit (no limit):"
-msgstr ""
-
 msgid "Radius of a new c&ircle:"
 msgstr ""
 
@@ -4871,8 +4919,8 @@ msgstr "Yeniden adlandır"
 msgid "Rename sound"
 msgstr "Sesi yeniden adlandır"
 
-msgid "Repair &gear with toolboxes from the bag"
-msgstr "Ekipmanı çantadaki alet kutularıyla onar (&G)"
+msgid "Repair &gear:"
+msgstr "Ekipmanı onar (&G):"
 
 msgid "Repair it in {where}."
 msgstr "Bunu {where} içinde onar."
@@ -5197,6 +5245,9 @@ msgstr ""
 msgid "Secret room"
 msgstr "Gizli oda"
 
+msgid "Secret room practice"
+msgstr "Gizli odada alıştırma"
+
 msgid "Select a game first."
 msgstr "Önce bir oyun seçin."
 
@@ -5335,8 +5386,8 @@ msgid "Share &with (names, commas between, first one in the room first):"
 msgstr ""
 "Paylaşılacaklar (adlar, aralarında virgül; odada olan ilk kişi önce) (&W):"
 
-msgid "Share arnebia in a &secret room"
-msgstr "Gizli odada arnebia paylaş (&S)"
+msgid "Share arnebia only"
+msgstr "Yalnızca arnebia paylaş"
 
 msgid ""
 "Sharing arnebia (both players get some; once in each half hour, 5 times a day)"
@@ -5789,7 +5840,7 @@ msgid "Talk with other players and the developer in the Telegram group: {link}"
 msgstr "Telegram grubunda diğer oyuncular ve geliştiriciyle konuş: {link}"
 
 msgid "Tar&gets, tried in order:"
-msgstr ""
+msgstr "He&defler, sırayla:"
 
 msgid "Target east"
 msgstr "Doğuyu hedefle"
@@ -6337,7 +6388,7 @@ msgid "The nearest map where no monsters spawn."
 msgstr "Canavar çıkmayan en yakın harita."
 
 msgid "The number of a highland whose turret this character keeps:"
-msgstr ""
+msgstr "Bu karakterin kulesini yönettiği bir highland'ın numarası:"
 
 msgid "The p&iece to enhance:"
 msgstr ""
@@ -6376,7 +6427,7 @@ msgid ""
 msgstr ""
 
 msgid "The player's name, as the game writes it:"
-msgstr ""
+msgstr "Oyuncunun adı, oyunun yazdığı gibi:"
 
 msgid "The release holds more than one signature for this update."
 msgstr ""
@@ -6384,8 +6435,8 @@ msgstr ""
 msgid "The report couldn't be saved to {path}: {error}"
 msgstr "Rapor {path} konumuna kaydedilemedi: {error}"
 
-msgid "The room"
-msgstr "Oda"
+msgid "The room (also used to practise when the potions run out)"
+msgstr "Oda (iksirler bitince antrenman için de kullanılır)"
 
 msgid ""
 "The route doesn't use your hearthstone yet: the bot learns where it takes you the first time it uses it."
@@ -6829,6 +6880,11 @@ msgstr ""
 "Canavarsız bir haritada bitirmek için önce Kalp taşıyla eve git (kapalı: yürüyerek git) (&H)"
 
 msgid ""
+"To fire at it even when another gang occupies it, press Ctrl+Space on it in the list."
+msgstr ""
+"Başka bir gang işgal etse de ateş etmek için listede üzerindeyken Ctrl+Boşluk tuşlarına basın."
+
+msgid ""
 "To scan or publish, log in to the character in the game and stop its bot first."
 msgstr ""
 "Taramak ya da yayımlamak için önce oyunda karakterle giriş yap ve botunu durdur."
@@ -6856,6 +6912,12 @@ msgstr "Güvenilir oyunculardan gelen ses (&T):"
 
 msgid "Too little &means under this much experience:"
 msgstr ""
+
+msgid "Toolboxes from the bag only"
+msgstr "Yalnızca çantadaki alet kutuları"
+
+msgid "Toolboxes from the bag, else the blacksmith"
+msgstr "Çantadaki alet kutuları, olmazsa demirci"
 
 msgid "Tools"
 msgstr "Araçlar"
@@ -6913,10 +6975,10 @@ msgid "Turned on: {item}."
 msgstr "Açıldı: {item}."
 
 msgid "Turret firing"
-msgstr ""
+msgstr "Kule ateşi"
 
 msgid "Turret {n}"
-msgstr ""
+msgstr "Kule {n}"
 
 msgid "Type a message first."
 msgstr "Önce bir mesaj yaz."
@@ -6933,7 +6995,7 @@ msgid "Type the gang's name, or choose another place."
 msgstr ""
 
 msgid "Type the gang's name."
-msgstr ""
+msgstr "Gang'in adını yazın."
 
 msgid "Type the name of the gang whose craftsmen to use."
 msgstr "Ustaları kullanılacak çetenin adını yaz."
@@ -7139,6 +7201,18 @@ msgstr "Kalp taşını kullanır; kullanamazsa canavarsız en yakın haritada bi
 msgid "Usual"
 msgstr ""
 
+msgid "Value Product incomes already collected today: {n}"
+msgstr "bugün zaten alınmış Value Product gelirleri: {n}"
+
+msgid "Value Product incomes collected: {n} ({what})"
+msgstr "alınan Value Product gelirleri: {n} ({what})"
+
+msgid "Value Product incomes not collected: {n} ({why})"
+msgstr "alınamayan Value Product gelirleri: {n} ({why})"
+
+msgid "Value Product incomes on the menu: {n}"
+msgstr "menüdeki Value Product gelirleri: {n}"
+
 msgid "Vitality is down to {n}"
 msgstr "Canlılık {n} değerine düştü"
 
@@ -7264,7 +7338,7 @@ msgid "What to break"
 msgstr ""
 
 msgid "What to fire at"
-msgstr ""
+msgstr "Neye ateş edilecek"
 
 msgid ""
 "What's in the bag should be enough (a combine works half the time, so maybe not)."
@@ -7506,7 +7580,7 @@ msgstr ""
 "Sistem dilin destekleniyor. Uncle Farmer'da {language} kullanmak ister misin?"
 
 msgid "Your turrets"
-msgstr ""
+msgstr "Kuleleriniz"
 
 msgid "Zip files"
 msgstr "Zip dosyaları"
@@ -7535,6 +7609,9 @@ msgstr "elle giriş yapılıyor"
 msgid "a monster"
 msgstr "bir canavar"
 
+msgid "a new game day began meanwhile"
+msgstr "bu arada yeni bir oyun günü başladı"
+
 msgid "a number the Gem Craftsman will tell"
 msgstr "Mücevher Ustasının söyleyeceği bir sayı"
 
@@ -7557,6 +7634,9 @@ msgstr ""
 msgid ""
 "a piece went into the Soul Storehouse, and {k} new ones of that name are there: none is taken for the transfer's - take it out by hand"
 msgstr ""
+
+msgid "a rebirth of {pet} was pressed but couldn't be checked: {why}"
+msgstr "{pet} için yeniden doğuş istendi ama kontrol edilemedi: {why}"
 
 msgid ""
 "a rune is ticked on the Forger's page and wouldn't come off - nothing was forged"
@@ -7881,23 +7961,23 @@ msgid ""
 msgstr ""
 "buff: Seni takip ederken bufflarımı açık tutarım. buff off onları yeniden durdurur. Her yeni follow buffsız başlar."
 
+msgid "builds made: {n}"
+msgstr "yapılan inşaat: {n}"
+
+msgid "builds made: {n}; no place took more today (places: {places})"
+msgstr "yapılan inşaat: {n}; bugün başka yer kabul etmedi (yerler: {places})"
+
+msgid "builds made: {n}; the game's two builds a day are made"
+msgstr "yapılan inşaat: {n}; oyunun günlük iki inşaatı yapıldı"
+
+msgid "builds made: {n}; {made} already made today"
+msgstr "yapılan inşaat: {n}; bugün zaten yapılmış: {made}"
+
+msgid "builds made: {n}; {why}"
+msgstr "yapılan inşaat: {n}; {why}"
+
 msgid "built at the {post}"
 msgstr "{post} noktasında inşa edildi"
-
-msgid "built {n} times"
-msgstr "{n} kez inşa edildi"
-
-msgid "built {n} times; no place took more today (places: {places})"
-msgstr "{n} kez inşa edildi; bugün başka yer kabul etmedi (yerler: {places})"
-
-msgid "built {n} times; the game's two builds a day are made"
-msgstr "{n} kez inşa edildi; oyunun günlük iki inşaatı yapıldı"
-
-msgid "built {n} times; {made} already made today"
-msgstr "{n} kez inşa edildi; {made} tanesi bugün zaten yapılmış"
-
-msgid "built {n} times; {why}"
-msgstr "{n} kez inşa edildi; {why}"
 
 msgid "buying"
 msgstr ""
@@ -8107,11 +8187,8 @@ msgstr "oyunun açtığı bir pencere kapatıldı: {what}"
 msgid "closed map - no way in or out on foot"
 msgstr "kapalı harita - yürüyerek giriş çıkış yok"
 
-msgid "collected the deposit income"
-msgstr "mevduat geliri toplandı"
-
-msgid "collected {n} Value Product incomes"
-msgstr "{n} Değer Ürünü geliri toplandı"
+msgid "collected the deposit income: {what}"
+msgstr "mevduat geliri alındı: {what}"
 
 msgid ""
 "collection: bought {n} items for {spent} gold coins; {left} left to buy today. {why}"
@@ -8216,6 +8293,9 @@ msgstr "{skill} kullanılamadı ({why}) - 5 dakika sonra yeniden denenecek"
 msgid "couldn't change these medals: {names}"
 msgstr ""
 
+msgid "couldn't choose in the blacksmith's menu"
+msgstr "demircinin menüsünde seçim yapılamadı"
+
 msgid "couldn't choose {piece} on the {who}'s list"
 msgstr ""
 
@@ -8313,8 +8393,14 @@ msgstr "{npc} yanına ulaşılamadı"
 msgid "couldn't get to {place}: {why}"
 msgstr "{place} yerine ulaşılamadı: {why}"
 
+msgid "couldn't go back to the secret room: {why}"
+msgstr "gizli odaya geri dönülemedi: {why}"
+
 msgid "couldn't leave the gang's area - waiting for its half hour to end"
 msgstr "çetenin alanından çıkılamadı - yarım saatinin bitmesi bekleniyor"
+
+msgid "couldn't leave the secret room - the character is still inside"
+msgstr "gizli odadan çıkılamadı - karakter hâlâ içeride"
 
 msgid "couldn't look for the {npc} all over the hall"
 msgstr ""
@@ -8330,6 +8416,9 @@ msgstr "Mücevher Ustasının parça sentezi açılamadı"
 
 msgid "couldn't open the collection buyer's list"
 msgstr ""
+
+msgid "couldn't practise in the secret room: {why}"
+msgstr "gizli odada alıştırma yapılamadı: {why}"
 
 msgid "couldn't put the PK mode back ({why})"
 msgstr "PK modu eski haline getirilemedi ({why})"
@@ -8414,6 +8503,9 @@ msgstr "parça fiyatları kaydedilemedi: {err}"
 msgid "couldn't scan {name}: {err}"
 msgstr "{name} taranamadı: {err}"
 
+msgid "couldn't sell and store: {why} - no more practice in the secret room"
+msgstr "satılıp depolanamadı: {why} - gizli odada alıştırma bitti"
+
 msgid "couldn't sell the collection: {why}"
 msgstr "koleksiyon satılamadı: {why}"
 
@@ -8425,6 +8517,9 @@ msgstr "bir ifade ayarlanamadı: {why}"
 
 msgid "couldn't set the mode to {mode} with the {key} key"
 msgstr "{key} tuşuyla mod {mode} yapılamadı"
+
+msgid "couldn't share in this half hour: {why}"
+msgstr "bu yarım saatte paylaşılamadı: {why}"
 
 msgid "couldn't start {skill} from the bag's Profession skills panel"
 msgstr ""
@@ -8480,6 +8575,9 @@ msgstr "{village} içine yürünemedi - başka bir köy deneniyor"
 msgid "couldn't walk to the cable car's door ({why}) - waiting to be put out"
 msgstr "teleferiğin kapısına yürünemedi ({why}) - dışarı çıkarılmayı bekleniyor"
 
+msgid "couldn't write down what was done today: {err}"
+msgstr "bugün yapılanlar kaydedilemedi: {err}"
+
 msgid "couldn't {what} the experience card: {why} - trying again in a minute"
 msgstr ""
 "deneyim kartı için şu yapılamadı: {what}: {why} - bir dakika sonra yeniden denenecek"
@@ -8532,11 +8630,26 @@ msgstr ""
 msgid "died and came back outside {map}"
 msgstr "öldüm ve {map} dışında geri geldim"
 
+msgid "died during the day's chores - going on with them"
+msgstr "günlük işler sırasında ölündü - işlere devam ediliyor"
+
+msgid "died every time during the day's chores - leaving them for now"
+msgstr "günlük işler sırasında her denemede ölündü - işler şimdilik bırakılıyor"
+
 msgid "died in {map}: coming back in the city, the whole map is poisoned"
 msgstr ""
 
 msgid "died in {zone}: not coming back on the spot"
 msgstr ""
+
+msgid "died on the secret room visit"
+msgstr "gizli oda ziyaretinde ölüm"
+
+msgid "died on the way to him"
+msgstr "ona giderken ölüm"
+
+msgid "died on the way to the secret room or in it"
+msgstr "gizli odaya giderken ya da içinde ölüm"
 
 msgid ""
 "died on the way to the talent master - farming with the talents as they are"
@@ -8642,7 +8755,7 @@ msgid "every farm of the script is already done - stopping"
 msgstr "betiğin bütün farm satırları zaten bitti - duruluyor"
 
 msgid "every turret has fired today"
-msgstr ""
+msgstr "bugün her kule ateş etti"
 
 msgid "everything"
 msgstr "her şey"
@@ -8703,9 +8816,6 @@ msgstr "bu arada {map} farmlanıyor, girilen yerden {n} adıma kadar"
 
 msgid "fed {beast}"
 msgstr "{beast} beslendi"
-
-msgid "fed {beast}, but no arnebia came in"
-msgstr "{beast} beslendi ama arnebia gelmedi"
 
 msgid "fighting"
 msgstr "dövüş"
@@ -8952,18 +9062,6 @@ msgstr "{way} yönüne itilerek çıkıldı"
 msgid "got out: walked to {cell}"
 msgstr "çıkıldı: {cell} hücresine yürüdüm"
 
-msgid "got {n} Contribution Chests"
-msgstr ""
-
-msgid "got {n} Contribution Chests; not enough contribution for another"
-msgstr ""
-
-msgid "got {n} Contribution Chests; the game allows no more today"
-msgstr ""
-
-msgid "got {n} Contribution Chests; {why}"
-msgstr ""
-
 msgid "handwears"
 msgstr ""
 
@@ -8972,6 +9070,9 @@ msgstr ""
 
 msgid "harvested by someone else, or dried, before we got there"
 msgstr "biz varmadan başkası topladı ya da kurudu"
+
+msgid "he asked something else: {what}"
+msgstr "başka bir şey sordu: {what}"
 
 msgid "heal"
 msgstr "iyileştirme"
@@ -9017,12 +9118,16 @@ msgstr "burada, Diriliş Kristalleriyle"
 msgid ""
 "highland {n} is occupied by the {occupier} gang: its owner has changed - skipped"
 msgstr ""
+"highland {n}, {occupier} gang'i tarafından işgal edilmiş: sahibi değişti - atlandı"
 
 msgid "highland {n} is one our gang holds - never fired at"
 msgstr "highland {n} gang'imizin elinde - asla ateş edilmez"
 
-msgid "highland {n} isn't {gang}'s any more: its owner has changed - skipped"
-msgstr ""
+msgid "highland {n} isn't in {gang}'s list - skipped"
+msgstr "highland {n}, {gang} listesinde yok - atlandı"
+
+msgid "his list doesn't ask {fee} arnebia or less for it: {what}"
+msgstr "listesi bunun için {fee} arnebia veya daha azını istemiyor: {what}"
 
 msgid "hit {n} times on the way - giving up this walk"
 msgstr "yolda {n} kez vuruldum - bu yürüyüşten vazgeçiyorum"
@@ -9133,6 +9238,9 @@ msgstr "geçerli bir JSON dosyası değil"
 msgid "it isn't a valid JSON file (line {line}, column {column})"
 msgstr "geçerli bir JSON dosyası değil (satır {line}, sütun {column})"
 
+msgid "it isn't on the blacksmith's list"
+msgstr "demircinin listesinde yok"
+
 msgid ""
 "it isn't text saved as UTF-8. In Notepad, use Save As and choose UTF-8 in the Encoding box"
 msgstr ""
@@ -9141,8 +9249,14 @@ msgstr ""
 msgid "it never ended ({step})"
 msgstr "hiç bitmedi ({step})"
 
+msgid "it offers nothing to build or repair"
+msgstr "inşa edilecek ya da onarılacak bir şey sunmuyor"
+
 msgid "it runs the {kind} {name} now"
 msgstr "artık {kind} {name} öğesini çalıştırıyor"
+
+msgid "it's still on the list after confirming"
+msgstr "onayladıktan sonra hâlâ listede"
 
 msgid ""
 "it's {time} - the day's farming is over (the drop time resets at {reset})"
@@ -9151,6 +9265,9 @@ msgstr ""
 
 msgid "its Autopilot day"
 msgstr ""
+
+msgid "its entry couldn't be chosen"
+msgstr "menüdeki satırı seçilemedi"
 
 msgid "its game is busy with {what}"
 msgstr ""
@@ -9573,8 +9690,9 @@ msgid "no cave lets in level {n} yet (the lowest needs level {low})"
 msgstr ""
 "henüz hiçbir mağara {n}. seviyeyi kabul etmiyor (en düşüğü {low}. seviye istiyor)"
 
-msgid "no chest came into the bag"
-msgstr ""
+msgid ""
+"no chest came and no contribution was spent, so that exchange isn't counted"
+msgstr "sandık gelmedi ve katkı harcanmadı, bu yüzden o takas sayılmıyor"
 
 msgid "no chest found in {n} minutes - back to farming"
 msgstr "{n} dakikada sandık bulunamadı - farma dönülüyor"
@@ -9591,8 +9709,14 @@ msgstr ""
 msgid "no daily chores to do: turn some on in Tools, Daily chores"
 msgstr "yapılacak günlük iş yok: Araçlar, Günlük işler'den bazılarını aç"
 
-msgid "no donation offered now - already donated today?"
-msgstr "şu anda bağış seçeneği yok - bugün zaten bağış yapıldı mı?"
+msgid "no deposit in the bank, so no deposit income"
+msgstr "bankada mevduat yok, bu yüzden mevduat geliri de yok"
+
+msgid "no deposit income came in, and the game said nothing"
+msgstr "mevduat geliri gelmedi ve oyun hiçbir şey söylemedi"
+
+msgid "no deposit income came in: {why}"
+msgstr "mevduat geliri gelmedi: {why}"
 
 msgid "no empty hotkey for {items}: used from the backpack between fights"
 msgstr ""
@@ -9615,11 +9739,14 @@ msgstr ""
 msgid "no free rebirth left today"
 msgstr "bugün ücretsiz yeniden doğuş kalmadı"
 
+msgid "no free secret room called {name} for this level"
+msgstr "bu seviye için {name} adında boş gizli oda yok"
+
 msgid "no fusion beast is on"
 msgstr ""
 
 msgid "no gang named {gang} in the turret's list - {entry} skipped"
-msgstr ""
+msgstr "kulenin listesinde {gang} adlı bir gang yok - {entry} atlandı"
 
 msgid ""
 "no guard found here, at the spots where guards were seen, or in the nearest town"
@@ -9716,14 +9843,20 @@ msgstr ""
 msgid "no potions"
 msgstr "iksir yok"
 
+msgid "no practice in the secret room this time"
+msgstr "bu sefer gizli odada alıştırma yok"
+
+msgid "no practice minutes set"
+msgstr "alıştırma süresi ayarlanmamış"
+
 msgid "no reason given"
 msgstr "sebep belirtilmedi"
 
 msgid "no red potions left - healing with skills only"
 msgstr "kırmızı iksir kalmadı - yalnızca becerilerle iyileştirme"
 
-msgid "no room with a free place for this level"
-msgstr "bu seviye için boş yeri olan oda yok"
+msgid "no reward came from the {post}"
+msgstr "{post} noktasından ödül gelmedi"
 
 msgid "no runs yet"
 msgstr "henüz çalışma yok"
@@ -9733,6 +9866,9 @@ msgstr "kayıtlı hesap yok"
 
 msgid "no search yet"
 msgstr ""
+
+msgid "no secret room entry left today"
+msgstr "bugün gizli odaya giriş hakkı kalmadı"
 
 msgid "no secret room for this level has a free place"
 msgstr "bu seviyenin hiçbir gizli odasında boş yer yok"
@@ -9768,6 +9904,12 @@ msgstr "böyle bir zindan yok: {name} (olanlar: {all})"
 
 msgid "no such recipe in the list: {piece}"
 msgstr ""
+
+msgid "no toolbox can repair the gear - to the blacksmith as soon as we can"
+msgstr "hiçbir alet kutusu ekipmanı onaramıyor - ilk fırsatta demirciye"
+
+msgid "no toolbox in the bag repairs gear of this level"
+msgstr "çantadaki hiçbir alet kutusu bu seviyedeki ekipmanı onarmıyor"
 
 msgid ""
 "no village with a guard to fight nearby - dying at the nearest guard instead"
@@ -9872,6 +10014,9 @@ msgstr ""
 msgid "not enough MP for {skill} ({mp} of {top}) - going another way"
 msgstr "{skill} için yeterli MP yok ({mp}/{top}) - başka yoldan gidiliyor"
 
+msgid "not enough arnebia"
+msgstr "yeterli arnebia yok"
+
 msgid "not enough arnebia above your reserve for a {n} arnebia donation"
 msgstr "{n} arnebia bağış için yedeğinin üstünde yeterli arnebia yok"
 
@@ -9887,6 +10032,9 @@ msgstr "{item} almak için yeterli arnebia yok: tanesi {price}, çantada {money}
 
 msgid "not enough contribution for a Contribution Chest: {have} of {cost}"
 msgstr ""
+
+msgid "not enough contribution for another"
+msgstr "bir tane daha için katkı yetmiyor"
 
 msgid "not enough fusion power ({n}) to cross {map} - waiting at the entrance"
 msgstr ""
@@ -9974,6 +10122,9 @@ msgstr ""
 msgid "not reached on foot"
 msgstr "yürüyerek ulaşılamadı"
 
+msgid "not read"
+msgstr "okunamadı"
+
 msgid "not read, old price kept: {list}"
 msgstr "okunmadı, eski fiyat tutuldu: {list}"
 
@@ -10046,6 +10197,11 @@ msgstr ""
 
 msgid "nothing is ticked to buy"
 msgstr ""
+
+msgid ""
+"nothing left the bag on the town trip - no more practice in the secret room"
+msgstr ""
+"şehir turunda çantadan hiçbir şey çıkmadı - gizli odada artık antrenman yok"
 
 msgid "nothing left to make {gem} from"
 msgstr "{gem} yapmak için bir şey kalmadı"
@@ -10208,6 +10364,9 @@ msgstr "evcil hayvanımız"
 
 msgid "out of Level {lv} {kind} Enhance Crystals - stopping"
 msgstr "Seviye {lv} {kind} Geliştirme Kristali bitti - duruluyor"
+
+msgid "out of potions - practising in the secret room instead"
+msgstr "iksir bitti - bunun yerine gizli odada alıştırma yapılıyor"
 
 msgid "out of {cave}"
 msgstr "{cave} dışında"
@@ -10396,8 +10555,17 @@ msgstr ""
 msgid "removes debuffs"
 msgstr "zayıflatıcıları kaldırır"
 
+msgid "repaired at the blacksmith: {items} ({fee} arnebia)"
+msgstr "demircide onarıldı: {items} ({fee} arnebia)"
+
+msgid "repaired with a {tool}, except {items}: above level {limit}"
+msgstr "{tool} ile onarıldı, {items} hariç: {limit}. seviyenin üstünde"
+
 msgid "repairing all the gear with a {tool} from {where} ({n} left)"
 msgstr "tüm ekipman {where} içindeki {tool} ile onarılıyor ({n} kaldı)"
+
+msgid "repairing at the blacksmith: {items}"
+msgstr "demircide onarılıyor: {items}"
 
 msgid ""
 "respawn crystal, map or city: how I come back when I die following you. I ask and wait; sent early it counts for every death. respawn ask: ask again."
@@ -10499,11 +10667,59 @@ msgstr "gizli oda"
 msgid "secret room (timed practice)"
 msgstr "gizli oda (süreli alıştırma)"
 
+msgid "secret room storehouse: {items}"
+msgstr "gizli oda deposu: {items}"
+
+msgid "secret room: everyone to share with has just received a share"
+msgstr "gizli oda: paylaşılacak herkes az önce paylaşım aldı"
+
 msgid "secret room: nobody to share arnebia with yet"
 msgstr "gizli oda: henüz arnebia paylaşılacak kimse yok"
 
+msgid "secret room: nothing to do in there - going out"
+msgstr "gizli oda: içeride yapılacak bir şey yok - çıkılıyor"
+
+msgid "secret room: practising ({n} min)"
+msgstr "gizli oda: antrenman ({n} dk)"
+
 msgid "secret room: shared arnebia with {name}"
 msgstr "gizli oda: {name} ile arnebia paylaşıldı"
+
+msgid "secret room: the Manager didn't answer ({why}) - asked again later"
+msgstr ""
+"gizli oda: yönetici cevap vermedi ({why}) - daha sonra yeniden sorulacak"
+
+msgid "secret room: the assistant is gone - practice over"
+msgstr "gizli oda: yardımcı gitti - antrenman bitti"
+
+msgid "secret room: the assistant killed 1 monster"
+msgstr "gizli oda: asistan 1 canavar öldürdü"
+
+msgid "secret room: the assistant killed {n} monsters"
+msgstr "gizli oda: asistan {n} canavar öldürdü"
+
+msgid "secret room: the game didn't confirm the share with {name}"
+msgstr "gizli oda: oyun {name} ile paylaşımı onaylamadı"
+
+msgid "secret room: the game moved us out"
+msgstr "gizli oda: oyun bizi dışarı çıkardı"
+
+msgid "secret room: this half hour's share is already made"
+msgstr "gizli oda: bu yarım saatin paylaşımı zaten yapıldı"
+
+msgid "secret room: today's practice time is used up"
+msgstr "gizli oda: bugünkü alıştırma süresi bitti"
+
+msgid ""
+"secret room: two trips in a row shared nothing - no more trips for two hours"
+msgstr ""
+"gizli oda: art arda iki gidişte paylaşım olmadı - iki saat boyunca gidilmeyecek"
+
+msgid "secret room: waiting for the next half hour ({n} min)"
+msgstr "gizli oda: sonraki yarım saat bekleniyor ({n} dk)"
+
+msgid "secret room: {name} has just received a share - trying someone else"
+msgstr "gizli oda: {name} az önce paylaşım aldı - başka biri deneniyor"
 
 msgid "secret room: {who}"
 msgstr "gizli oda: {who}"
@@ -10704,6 +10920,15 @@ msgid ""
 msgstr ""
 
 msgid ""
+"still in the highland: its Teleportation circle leads back to the gang's main mansion"
+msgstr ""
+"hâlâ yayladasınız: oradaki Teleportation circle sizi gang'in main mansion'ına geri götürür"
+
+msgid ""
+"still in the secret room: the assistant keeps going and the drop time runs"
+msgstr "hâlâ gizli odadasınız: yardımcı devam ediyor ve drop süresi işliyor"
+
+msgid ""
 "still in {map} after {h} hours - the game hasn't moved us out; leave it yourself"
 msgstr ""
 
@@ -10823,6 +11048,9 @@ msgstr "depolanıyor: {list}"
 
 msgid "stuck near {cell} and every way out failed - stopping"
 msgstr "{cell} yakınında takıldım ve her çıkış yolu başarısız oldu - duruyorum"
+
+msgid "stuck near {cell} in the secret room - leaving that walk"
+msgstr "gizli odada {cell} yakınında sıkışıldı - o yürüyüş bırakılıyor"
 
 msgid "stuck near {cell}, stepping aside"
 msgstr "{cell} yakınında takıldım, kenara çekiliyorum"
@@ -10984,11 +11212,12 @@ msgid "the Blacksmith's menu didn't open"
 msgstr ""
 
 msgid "the Fire menu has no \"Aim at other highlands\""
-msgstr ""
+msgstr "Fire menüsünde \"Aim at other highlands\" yok"
 
 msgid ""
 "the Fire menu has no \"Aim at the {area}\": our gang may not have that area"
 msgstr ""
+"Fire menüsünde \"Aim at the {area}\" yok: gang'imizin o bölgesi olmayabilir"
 
 msgid ""
 "the Forger asks for Level {lv} {kind} Enhance Crystals for {item}, not the ones the transfer makes - nothing was forged"
@@ -11096,6 +11325,9 @@ msgstr "Mücevher Yapıcı {n} turdan sonra durdu"
 msgid "the Head of the inner hall offers no donation"
 msgstr "İç salon başkanı bağış seçeneği sunmuyor"
 
+msgid "the Head of the inner hall's donation list didn't come"
+msgstr "Head of inner hall'un bağış listesi gelmedi"
+
 msgid "the Highland Entrance offers no Occupied Highlands"
 msgstr "Yayla Girişi İşgal Edilmiş Yaylalar sunmuyor"
 
@@ -11119,6 +11351,9 @@ msgstr ""
 
 msgid "the Pet Trainer offers no rebirth"
 msgstr "Evcil Hayvan Eğitmeni yeniden doğuş sunmuyor"
+
+msgid "the Pet Trainer's list of pets didn't come"
+msgstr "Pet Trainer'ın evcil hayvan listesi gelmedi"
 
 msgid "the Pharmacist didn't ask how many {potion} to fuse"
 msgstr ""
@@ -11223,6 +11458,9 @@ msgstr "Ses Susturucu listesi oyuna geri konuldu"
 msgid "the Sound Silencer's list wasn't put back: {err}"
 msgstr "Ses Susturucu listesi geri konulamadı: {err}"
 
+msgid "the Value Product list didn't come"
+msgstr "Value Product listesi gelmedi"
+
 msgid "the account is banned or may not log in"
 msgstr "hesap yasaklı veya giriş yapamıyor"
 
@@ -11253,6 +11491,9 @@ msgstr ""
 msgid "the bag"
 msgstr "çanta"
 
+msgid "the bag couldn't be read, so what came in isn't known"
+msgstr "çanta okunamadı, bu yüzden ne geldiği bilinmiyor"
+
 msgid "the bag cursor is out of range"
 msgstr "çanta imleci menzil dışında"
 
@@ -11264,6 +11505,11 @@ msgstr "çanta boş - atılacak bir şey yok"
 
 msgid "the bag is full"
 msgstr "çanta dolu"
+
+msgid ""
+"the bag is full - going to sell and store by the bag manager's rules, then back to the secret room"
+msgstr ""
+"çanta dolu - çanta yöneticisinin kurallarına göre satıp depolamaya gidiliyor, sonra gizli odaya dönülecek"
 
 msgid "the bag is full - leaving the gang's area"
 msgstr "çanta dolu - çetenin alanından çıkılıyor"
@@ -11281,6 +11527,10 @@ msgid ""
 "the bag is heavy, but no rule says to store, sell or throw anything in it - open the bag manager to choose"
 msgstr ""
 "çanta ağır ama hiçbir kural içindekilerin depolanmasını, satılmasını ya da atılmasını söylemiyor - seçmek için çanta yöneticisini aç"
+
+msgid ""
+"the bag is still full after the town trip - no more practice in the secret room"
+msgstr "kasabaya gidişten sonra çanta hâlâ dolu - gizli odada alıştırma bitti"
 
 msgid "the bag is still full and nothing could be sold or stored - stopping"
 msgstr "çanta hâlâ dolu ve hiçbir şey satılamadı ya da depolanamadı - duruluyor"
@@ -11314,10 +11564,17 @@ msgid ""
 msgstr ""
 "çanta %{pct} dolu - çanta yöneticisinin kurallarına göre satıp depolamaya gidiliyor"
 
+msgid "the bag is {pct}% full - practising on in the secret room"
+msgstr "çanta %{pct} dolu - gizli odada alıştırmaya devam ediliyor"
+
 msgid ""
 "the bag is {pct}% full with things you keep - going somewhere safe and stopping"
 msgstr ""
 "çanta sakladığın şeylerle %{pct} dolu - güvenli bir yere gidip duruluyor"
+
+msgid ""
+"the bag is {pct}% full with things you keep - no more practice in the secret room"
+msgstr "çanta sakladığın şeylerle %{pct} dolu - gizli odada alıştırma bitti"
 
 msgid "the bag showed no change after breaking {item}"
 msgstr ""
@@ -11339,8 +11596,26 @@ msgstr "çanta yolculuğu"
 msgid "the bag's gems are as high as they go"
 msgstr "çantadaki mücevherler gidebilecekleri en yüksek seviyede"
 
+msgid "the bank offers the deposit income"
+msgstr "banka mevduat gelirini sunuyor"
+
+msgid "the bank's menu didn't come"
+msgstr "bankanın menüsü gelmedi"
+
 msgid "the best map for level {level}: {map}"
 msgstr ""
+
+msgid "the blacksmith couldn't repair {items}: {why}"
+msgstr "demirci {items} onaramadı: {why}"
+
+msgid "the blacksmith didn't ask to confirm"
+msgstr "demirci onay istemedi"
+
+msgid "the blacksmith's menu didn't open"
+msgstr "demircinin menüsü açılmadı"
+
+msgid "the build at the {post} couldn't be confirmed"
+msgstr "{post} noktasındaki inşaat doğrulanamadı"
 
 msgid "the cable car has arrived - out through its door"
 msgstr "teleferik vardı - kapısından çıkılıyor"
@@ -11401,7 +11676,10 @@ msgid "the chest was opened by someone else - back to farming"
 msgstr "sandığı başkası açtı - farma dönülüyor"
 
 msgid "the choice of turret or wall didn't open for {entry}"
-msgstr ""
+msgstr "{entry} için kule ya da duvar seçimi açılmadı"
+
+msgid "the chosen donation isn't offered now"
+msgstr "seçilen bağış şu anda sunulmuyor"
 
 msgid ""
 "the construction report was typed, but the game didn't confirm it - check before sending it again"
@@ -11418,11 +11696,28 @@ msgid ""
 msgstr ""
 "günün farmı bitti - ganimet süresi {reset} saatinde sıfırlanır; ondan sonra yeniden başlat"
 
-msgid "the deposit income can be collected"
-msgstr "mevduat geliri toplanabilir"
+msgid "the deposit income couldn't be chosen"
+msgstr "mevduat geliri seçilemedi"
 
-msgid "the donation didn't go through: {why}"
-msgstr "bağış gerçekleşmedi: {why}"
+msgid "the donation couldn't be confirmed: {why}"
+msgstr "bağış doğrulanamadı: {why}"
+
+msgid "the donation's confirmation didn't come - asking once more"
+msgstr "bağış onayı gelmedi - bir kez daha soruluyor"
+
+msgid "the drop time is down to what you keep"
+msgstr "drop süresi sakladığınız miktara indi"
+
+msgid "the drop time is down to what you keep - leaving the secret room"
+msgstr "ganimet süresi ayırdığın miktara indi - gizli odadan çıkılıyor"
+
+msgid ""
+"the drop time is down to what you keep - no more practice in the secret room"
+msgstr "ganimet süresi ayırdığın miktara indi - gizli odada alıştırma bitti"
+
+msgid "the drop time is down to what you keep - no practice in the secret room"
+msgstr ""
+"ganimet süresi ayırdığın miktara indi - gizli odada alıştırma yapılmayacak"
 
 msgid "the drop time is nearly used up ({m} min left) - not starting to farm"
 msgstr "ganimet süresi neredeyse bitti ({m} dk kaldı) - farma başlanmıyor"
@@ -11430,9 +11725,18 @@ msgstr "ganimet süresi neredeyse bitti ({m} dk kaldı) - farma başlanmıyor"
 msgid "the end place is in {map}: staying out of it"
 msgstr ""
 
+msgid "the exchange couldn't be confirmed"
+msgstr "takas onaylanamadı"
+
 msgid ""
 "the fee or the materials went but no new piece showed - stopping; look in the bag"
 msgstr ""
+
+msgid "the feeding isn't confirmed - asking the Animal Shed once more"
+msgstr "besleme doğrulanmadı - Animal Shed'e bir kez daha soruluyor"
+
+msgid "the feeding of {beast} couldn't be confirmed: {why}"
+msgstr "{beast} beslemesi doğrulanamadı: {why}"
 
 msgid "the fees come to {total} arnebia; {spare} is spare"
 msgstr ""
@@ -11445,6 +11749,9 @@ msgid ""
 "the fusion beast waits {secs} s: the game refuses one this soon after a death"
 msgstr ""
 "füzyon canavarı {secs} sn bekliyor: oyun ölümden bu kadar kısa süre sonra izin vermiyor"
+
+msgid "the game allows no more today"
+msgstr "oyun bugün daha fazlasına izin vermiyor"
 
 msgid "the game asked another price ({words})"
 msgstr ""
@@ -11467,10 +11774,13 @@ msgid "the game didn't ask to confirm"
 msgstr "oyun onay istemedi"
 
 msgid "the game didn't ask to confirm the shot"
-msgstr ""
+msgstr "oyun atışı onaylamayı istemedi"
 
 msgid "the game didn't ask to confirm the talent reset - nothing changed"
 msgstr ""
+
+msgid "the game didn't make the rebirth of {pet}: {why}"
+msgstr "oyun {pet} için yeniden doğuşu yapmadı: {why}"
 
 msgid "the game didn't offer to agree"
 msgstr "oyun kabul seçeneği sunmadı"
@@ -11758,6 +12068,9 @@ msgstr "son 30 gün"
 msgid "the last 7 days"
 msgstr "son 7 gün"
 
+msgid "the last exchange was confirmed but no chest was seen in the bag"
+msgstr "son takas onaylandı ama çantada sandık görülmedi"
+
 msgid ""
 "the last purchase went through before the stop: the piece is the transfer's"
 msgstr ""
@@ -11776,11 +12089,14 @@ msgid ""
 "the list Uncle Farmer came with (from {made}) - press Refresh for today's"
 msgstr ""
 
+msgid "the list of areas didn't show"
+msgstr "bölge listesi görünmedi"
+
 msgid "the list of highlands didn't come"
-msgstr ""
+msgstr "highland listesi gelmedi"
 
 msgid "the list of highlands didn't come - asking once more"
-msgstr ""
+msgstr "highland listesi gelmedi - bir kez daha soruluyor"
 
 msgid "the list of players at the {area} didn't show"
 msgstr "{area} oyuncu listesi görünmedi"
@@ -11877,10 +12193,20 @@ msgid ""
 msgstr ""
 "sonraki seviye zaten {xp} deneyim istiyor (hedef {goal}) - kaybedilecek bir şey yok"
 
+msgid "the next level needs only {n} experience"
+msgstr "sonraki seviyeye yalnızca {n} deneyim kaldı"
+
 msgid ""
 "the next level needs only {n} experience - going somewhere safe and stopping"
 msgstr ""
 "sonraki seviye için yalnızca {n} deneyim gerekiyor - güvenli bir yere gidip duruluyor"
+
+msgid "the next level needs only {n} experience - leaving the secret room"
+msgstr "sonraki seviyeye yalnızca {n} deneyim kaldı - gizli odadan çıkılıyor"
+
+msgid ""
+"the next level needs only {n} experience - no practice in the secret room"
+msgstr "sonraki seviyeye yalnızca {n} deneyim kaldı - gizli odada antrenman yok"
 
 msgid "the next level needs only {n} experience - not going into {cave}"
 msgstr ""
@@ -11983,6 +12309,9 @@ msgstr ""
 msgid "the quick phrase"
 msgstr ""
 
+msgid "the rebirth couldn't be chosen"
+msgstr "yeniden doğuş seçilemedi"
+
 msgid "the ride from {map} never arrived"
 msgstr "{map} haritasından binilen araç hiç varmadı"
 
@@ -12079,6 +12408,9 @@ msgstr ""
 
 msgid "the server restarts at {time}: {job} waits until it is back"
 msgstr ""
+
+msgid "the server restarts within minutes"
+msgstr "sunucu birkaç dakika içinde yeniden başlıyor"
 
 msgid "the server sent nothing"
 msgstr "sunucu hiçbir şey göndermedi"
@@ -12214,7 +12546,7 @@ msgstr "kulenin gang listesi görünmedi"
 
 msgid ""
 "the turret's menu didn't show what was expected and the game said nothing"
-msgstr ""
+msgstr "kulenin menüsü beklenen şeyi göstermedi ve oyun bir şey demedi"
 
 msgid "the usual medals"
 msgstr ""
@@ -12280,7 +12612,7 @@ msgid "the {npc} didn't take us out - asking once more"
 msgstr ""
 
 msgid "the {npc} has no Fire entry"
-msgstr ""
+msgstr "{npc} içinde Fire seçeneği yok"
 
 msgid "the {npc} offers no way in ({about})"
 msgstr "{npc} hiçbir giriş yolu sunmuyor ({about})"
@@ -12294,6 +12626,9 @@ msgstr "{npc} hayır dedi - bkz. logs\\dialogs.log"
 
 msgid "the {npc}'s next menu didn't open"
 msgstr "{npc} için sonraki menü açılmadı"
+
+msgid "the {post} didn't answer"
+msgstr "{post} yanıt vermedi"
 
 msgid "the {post} is at 100%: leaving it for now"
 msgstr ""
@@ -12322,12 +12657,17 @@ msgstr ""
 "onarımdan sonra {tool} hâlâ çantada ({n}) - oyun onu kullanmamış olabilir"
 
 msgid ""
+"the {tool} only repairs gear up to level {limit}, and a piece here is level {level}"
+msgstr ""
+"{tool} yalnızca {limit}. seviyeye kadar ekipman onarır, buradaki bir parça ise {level}. seviye"
+
+msgid ""
 "the {tool} only repairs gear up to level {limit}, and this character is level {level}"
 msgstr ""
 "{tool} yalnızca {limit}. seviyeye kadar ekipman onarır, bu karakter ise {level}. seviye"
 
 msgid "the {what}'s menu didn't come - asking once more"
-msgstr ""
+msgstr "{what} menüsü gelmedi - bir kez daha soruluyor"
 
 msgid "the {who} didn't offer to craft equipment"
 msgstr ""
@@ -12390,6 +12730,9 @@ msgid ""
 "this game's agent can't warn before gear breaks - restart Mist World so the new agent loads; until then gear is repaired only once something breaks"
 msgstr ""
 "bu oyunun ajanı ekipman bozulmadan önce uyaramıyor - yeni ajanın yüklenmesi için Mist World'ü yeniden başlat; o zamana kadar ekipman ancak bir şey bozulunca onarılır"
+
+msgid "this half hour's share is already made - the next one in {n} min"
+msgstr "bu yarım saatin paylaşımı yapıldı - sonraki {n} dk sonra"
 
 msgid "this isn't a character-settings file"
 msgstr ""
@@ -12468,6 +12811,9 @@ msgstr "{name} kişisine"
 msgid "today"
 msgstr "bugün"
 
+msgid "today's practice in the secret room is done"
+msgstr "bugünkü gizli oda alıştırması tamamlandı"
+
 msgid "today's {n} are bought"
 msgstr "bugünün {n} eşyası alındı"
 
@@ -12518,38 +12864,48 @@ msgid "trying the {tool} instead"
 msgstr "onun yerine {tool} deneniyor"
 
 msgid "turret firing"
-msgstr ""
+msgstr "kule ateşi"
 
 msgid "turret {n}: already fired today"
-msgstr ""
+msgstr "kule {n}: bugün zaten ateş etti"
 
 msgid "turret {n}: fired at {what}"
-msgstr ""
+msgstr "kule {n}: {what} hedefine ateş edildi"
 
 msgid "turret {n}: highland {n} isn't in our gang's list"
-msgstr ""
+msgstr "kule {n}: highland {n} gang'imizin listesinde yok"
 
-msgid "turret {n}: no highland in the lists can be hit today"
-msgstr ""
+msgid "turret {n}: no highland in the lists can be hit today ({why})"
+msgstr "kule {n}: listelerdeki hiçbir highland bugün vurulamaz ({why})"
 
 msgid "turret {n}: nobody at the {area} can be shot now"
-msgstr ""
+msgstr "kule {n}: {area} bölgesinde şu anda kimse vurulamaz"
+
+msgid "turret {n}: not fired yet"
+msgstr "kule {n}: henüz ateş etmedi"
+
+msgid "turret {n}: not fired yet - tried {k} of {most} times today"
+msgstr "kule {n}: henüz ateş etmedi - bugün {most} denemeden {k} yapıldı"
 
 msgid ""
-"turret {n}: shot at {what}, but the game didn't confirm it - tried again next time"
+"turret {n}: nothing to fire at - every target is paired with another turret"
 msgstr ""
+"kule {n}: ateş edilecek hedef yok - her hedef başka bir kuleyle eşleştirilmiş"
+
+msgid "turret {n}: shot at {what}, but the game didn't confirm it"
+msgstr "kule {n}: {what} hedefine ateş edildi ama oyun onaylamadı"
 
 msgid "turret {n}: this character isn't its keeper"
-msgstr ""
+msgstr "kule {n}: bu karakter onun yöneticisi değil"
 
 msgid "turret {n}: would hit {what}"
-msgstr ""
+msgstr "kule {n}: {what} hedefini vururdu"
 
 msgid "turret {n}: would shoot {what}"
-msgstr ""
+msgstr "kule {n}: {what} hedefine ateş ederdi"
 
 msgid "turret {n}: {why}"
-msgstr ""
+msgstr "kule {n}: {why}"
 
 msgid "unavailable"
 msgstr "kullanılamıyor"
@@ -12940,6 +13296,10 @@ msgstr ""
 msgid "{channel}: {room}"
 msgstr "{channel}: {room}"
 
+msgid "{chore}: a new game day began meanwhile - not written down as done"
+msgstr ""
+"{chore}: bu arada yeni bir oyun günü başladı - yapıldı olarak kaydedilmedi"
+
 msgid "{chore}: {note}"
 msgstr "{chore}: {note}"
 
@@ -12980,19 +13340,19 @@ msgstr ""
 "{elite} (demonized elit) {n} adım uzakta - ondan {keep} adım uzak duruluyor"
 
 msgid "{entry} ({part})"
-msgstr ""
+msgstr "{entry} ({part})"
 
 msgid "{entry} - fires even if occupied"
-msgstr ""
+msgstr "{entry} - işgal edilmiş olsa da ateş eder"
 
 msgid "{entry} - paired with our turret in highland {turret}"
-msgstr ""
+msgstr "{entry} - highland {turret} içindeki kulemizle eşleştirildi"
 
 msgid "{entry} is at or below {limit}% - not fired at"
-msgstr ""
+msgstr "{entry} yüzde {limit} veya altında - ateş edilmedi"
 
 msgid "{entry} is in the list already."
-msgstr ""
+msgstr "{entry} zaten listede."
 
 msgid "{field}: enter a number from {lo} to {hi}"
 msgstr "{field}: {lo} ile {hi} arası bir sayı gir"
@@ -13013,7 +13373,7 @@ msgid "{games} games, {bots} bots running"
 msgstr "{games} oyun, {bots} bot çalışıyor"
 
 msgid "{gang} highland {n}"
-msgstr ""
+msgstr "{gang} highland {n}"
 
 msgid "{gang} is in the list already."
 msgstr "{gang} zaten listede."
@@ -13022,7 +13382,7 @@ msgid "{gang}'s list of highlands didn't show"
 msgstr "{gang} highland listesi görünmedi"
 
 msgid "{gang}, highland {n}"
-msgstr ""
+msgstr "{gang}, highland {n}"
 
 msgid "{gang}: already today ({note})"
 msgstr "{gang}: bugün zaten yapıldı ({note})"
@@ -13053,6 +13413,11 @@ msgstr ""
 msgid ""
 "{items} still broken and no toolbox can repair it - going somewhere safe and stopping"
 msgstr ""
+
+msgid ""
+"{items} still broken: neither a toolbox nor the blacksmith could repair it - going somewhere safe and stopping"
+msgstr ""
+"{items} hâlâ bozuk: ne alet kutusu ne de demirci onarabildi - güvenli bir yere gidip duruluyor"
 
 msgid "{item} (you have {n}):"
 msgstr ""
@@ -13548,8 +13913,16 @@ msgstr "{name}: {results}"
 msgid "{name}: {what}"
 msgstr ""
 
+msgid ""
+"{note} - tried {n} of {most} times today; the next chores run tries again"
+msgstr ""
+"{note} - bugün {most} denemeden {n} yapıldı; sonraki günlük işlerde yeniden denenir"
+
 msgid "{note} - tried {n} times today, left until the next game day"
 msgstr "{note} - bugün {n} kez denendi, bir sonraki oyun gününe bırakıldı"
+
+msgid "{note}; already done today, so Start would leave it"
+msgstr "{note}; bugün zaten yapıldı, Başlat tekrar yapmaz"
 
 msgid "{now} of {top} ({pct}%)"
 msgstr "{now}/{top} (%{pct})"
@@ -13584,6 +13957,9 @@ msgstr ""
 msgid "{npc} was {far}; menu open: {menu}"
 msgstr ""
 
+msgid "{npc}'s exchange question didn't come"
+msgstr "{npc} takas sorusunu göstermedi"
+
 msgid "{npc}'s menu didn't open its list - trying the next nearest shop"
 msgstr "{npc} menüsü listesini açmadı - sonraki en yakın dükkan deneniyor"
 
@@ -13616,17 +13992,14 @@ msgstr "{n} Önce ya da Sonra listesi adımı"
 msgid "{n} Before or After list steps"
 msgstr "{n} Önce ya da Sonra listesi adımı"
 
-msgid "{n} Value Product incomes can be collected"
-msgstr "{n} Değer Ürünü geliri toplanabilir"
-
-msgid "{n} Value Product incomes were already collected today"
-msgstr "bugün {n} Değer Ürünü geliri zaten toplandı"
-
 msgid "{n} a hit on average"
 msgstr "vuruş başına ortalama {n}"
 
 msgid "{n} arnebia"
 msgstr "{n} arnebia"
+
+msgid "{n} assistant kills"
+msgstr "{n} asistan öldürmesi"
 
 msgid "{n} at level {lv}"
 msgstr "{lv}. seviyede {n}"
@@ -13732,6 +14105,14 @@ msgstr ""
 msgid "{n} own points"
 msgstr ""
 
+msgid "{n} pets answer to \"{pet}\": taking {name}"
+msgstr "\"{pet}\" adına {n} evcil hayvan uyuyor: {name} alınıyor"
+
+msgid ""
+"{n} pets answer to \"{pet}\": taking {name}, the first in the Pet Trainer's list"
+msgstr ""
+"\"{pet}\" adına {n} evcil hayvan uyuyor: Pet Trainer listesinde ilk sıradaki {name} alınıyor"
+
 msgid "{n} pieces are in the Soul Storehouse for the main character"
 msgstr ""
 
@@ -13836,14 +14217,22 @@ msgstr "{pet} artık HP kaybetmiyor"
 msgid "{pet} is out, but not in sight - its potions wait until it is"
 msgstr "{pet} dışarıda ama görünmüyor - iksirleri görünene kadar bekliyor"
 
+msgid "{pet}'s rebirth page didn't come"
+msgstr "{pet} için yeniden doğuş sayfası gelmedi"
+
 msgid "{pet}: assets {assets}; {free}"
 msgstr "{pet}: değer {assets}; {free}"
+
+msgid "{pet}: free rebirths used: {n}, assets {before} -> {after}"
+msgstr ""
+"{pet}: kullanılan ücretsiz yeniden doğuş: {n}, değer {before} -> {after}"
 
 msgid "{pet}: no free rebirth left today"
 msgstr "{pet}: bugün ücretsiz yeniden doğuş kalmadı"
 
-msgid "{pet}: {n} free rebirths, assets {before} -> {after}"
-msgstr "{pet}: {n} ücretsiz yeniden doğuş, değer {before} -> {after}"
+msgid "{pet}: nothing rebirthed now - free rebirths already used today: {n}"
+msgstr ""
+"{pet}: şimdi yeniden doğuş yapılmadı - bugün zaten kullanılan ücretsiz yeniden doğuş: {n}"
 
 msgid "{piece} ({quality}): {fee} arnebia; needs {needs}; the bag makes {n}"
 msgstr ""
@@ -13858,7 +14247,7 @@ msgid "{piece} has a bonus: {bonus}"
 msgstr ""
 
 msgid "{player} at the {area}"
-msgstr ""
+msgstr "{area} bölgesindeki {player}"
 
 msgid "{potion} (you have {n}):"
 msgstr ""
@@ -13878,6 +14267,9 @@ msgstr ""
 
 msgid "{role} while following"
 msgstr "takip ederken {role}"
+
+msgid "{room}: practised in the secret room"
+msgstr "{room}: gizli odada alıştırma yapıldı"
 
 msgid "{room}: shared arnebia {n} of {all} times today"
 msgstr "{room}: bugün arnebia {all} seferin {n} tanesinde paylaşıldı"
@@ -13975,6 +14367,11 @@ msgid ""
 "{skill} on every fresh corpse in sight, ours first and up to {most} others after each kill, while Vitality lasts ({n} now)"
 msgstr ""
 "{skill} görüşteki tüm taze cesetlerde, önce bizimkiler ve her öldürmeden sonra en fazla {most} başkası, Vitality bitene dek ({n} şimdi)"
+
+msgid ""
+"{skill} on every fresh corpse in the secret room, while Vitality lasts ({n} now)"
+msgstr ""
+"{skill} gizli odadaki tüm taze cesetlerde, Vitality bitene dek ({n} şimdi)"
 
 msgid "{skill} on our kills while Vitality lasts ({n} now)"
 msgstr "Canlılık yettikçe öldürdüklerimize {skill} (şu an {n})"
@@ -14227,6 +14624,10 @@ msgstr ""
 #~ msgid "&Pause between attack keys (seconds):"
 #~ msgstr "Saldırı tuşları arasında duraklama (saniye): (&P)"
 
+#~ msgid "&Practise for (minutes; 0: in, share, out; time inside uses drop time):"
+#~ msgstr ""
+#~ "Alıştırma süresi (dakika; 0: gir, &paylaş, çık; içeride geçen süre ganimet süresinden düşer):"
+
 #~ msgid "&Sell the collection to the town's buyers when done"
 #~ msgstr "Bitince koleksiyonu şehrin alıcılarına sa&t"
 
@@ -14282,6 +14683,16 @@ msgstr ""
 #~ msgid "At the shops' fixed prices:"
 #~ msgstr "Dükkanların sabit fiyatlarıyla:"
 
+#~ msgid ""
+#~ "Construction &builds a day (the game allows 2; free, each pays contribution and arnebia):"
+#~ msgstr ""
+#~ "Günlük inşaa&t sayısı (oyun 2'ye izin verir; ücretsiz, her biri katkı ve arnebia kazandırır):"
+
+#~ msgid ""
+#~ "Construction &builds a day, 0 for none (the game allows 2; free, each pays contribution and arnebia):"
+#~ msgstr ""
+#~ "Günlük inşaa&t sayısı, 0 hiç demek (oyun 2'ye izin verir; ücretsiz, her biri katkı ve arnebia kazandırır):"
+
 #~ msgid "Couldn't assign {binding} to {key}."
 #~ msgstr "{binding}, {key} tuşuna atanamadı."
 
@@ -14297,6 +14708,11 @@ msgstr ""
 #~ msgid ""
 #~ "Do the day's chores at the start of the &first farming run each game day"
 #~ msgstr "Her oyun gününün ilk &farm çalışmasının başında günün işlerini yap"
+
+#~ msgid ""
+#~ "Do the day's chores at the start of the &first plan or script run each game day"
+#~ msgstr ""
+#~ "Her oyun gününün ilk &plan ya da betik çalışmasının başında günün işlerini yap"
 
 #~ msgid "End the run with the &hearthstone"
 #~ msgstr "Çalışmayı Kalp taşıyla bitir (&H)"
@@ -14321,6 +14737,9 @@ msgstr ""
 #~ msgid "Fighting settings: set as theirs, but not each skill's use"
 #~ msgstr "Dövüş ayarları: onunki gibi, her yeteneğin kullanımı hariç"
 
+#~ msgid "Free rebirths a day (the game gives 2):"
+#~ msgstr "Günlük ücretsiz yeniden doğuş (oyun 2 verir):"
+
 #~ msgid "Gangs, in &order (the bot goes to each in turn):"
 #~ msgstr "Sırayla çeteler (b&ot her birine sırayla gider):"
 
@@ -14336,6 +14755,11 @@ msgstr ""
 #~ msgstr "Takip ederken takım arkadaşlarını iyileştirme"
 
 #~ msgid ""
+#~ "In a list, Alt+Up and Alt+Down move the selected entry, Delete removes it, Ctrl+N adds one, and the Applications key opens a menu with every action of the list. A turret fires at the targets paired with it, then at the targets with no pair, then at the random gangs. A highland another gang occupies is left alone, unless its entry says to fire even when occupied (Ctrl+Space turns that on or off)."
+#~ msgstr ""
+#~ "Bir listede Alt+Yukarı ok ve Alt+Aşağı ok seçili girişi taşır, Delete onu kaldırır, Ctrl+N bir giriş ekler ve Uygulamalar tuşu listenin her eylemini içeren bir menü açar. Bir taret kendisiyle eşleştirilmiş hedeflere, sonra eşi olmayan hedeflere, sonra rastgele çetelere ateş eder. Başka bir çetenin işgal ettiği bir highland, girişi işgal altındayken bile ateş etmesini söylemiyorsa rahat bırakılır (Ctrl+Boşluk bunu açar ya da kapatır)."
+
+#~ msgid ""
 #~ "Installed. The open games load the agent only when they start again.\n"
 #~ "\n"
 #~ "Press OK to close every Mist World window ({n} open) now, then start Mist World again."
@@ -14349,6 +14773,10 @@ msgstr ""
 
 #~ msgid "Keep away from bosses"
 #~ msgstr "Patronlardan uzak dur"
+
+#~ msgid ""
+#~ "Leave the farm this many &minutes before the half hour (the walk there included):"
+#~ msgstr "Yarı&m saatten şu kadar dakika önce farmı bırak (oraya yürüyüş dahil):"
 
 #~ msgid "Listen for sounds"
 #~ msgstr "Sesleri dinle"
@@ -14391,6 +14819,9 @@ msgstr ""
 #~ msgid "Remove"
 #~ msgstr "Kaldır"
 
+#~ msgid "Repair &gear with toolboxes from the bag"
+#~ msgstr "Ekipmanı çantadaki alet kutularıyla onar (&G)"
+
 #~ msgid ""
 #~ "Replace the saved Uncle Farmer settings for {character} with those exported from {source}?\n"
 #~ "\n"
@@ -14430,6 +14861,9 @@ msgstr ""
 
 #~ msgid "Shard prices change at the Shard Market, so these prices are estimated:"
 #~ msgstr "Parça fiyatları Parça pazarında değiştiği için bu fiyatlar tahminidir:"
+
+#~ msgid "Share arnebia in a &secret room"
+#~ msgstr "Gizli odada arnebia paylaş (&S)"
 
 #~ msgid "Sound Silencer"
 #~ msgstr "Ses Susturucu"
@@ -14474,6 +14908,9 @@ msgstr ""
 
 #~ msgid "The character hasn't learned {skill}."
 #~ msgstr "Karakter {skill} becerisini öğrenmemiş."
+
+#~ msgid "The room"
+#~ msgstr "Oda"
 
 #~ msgid ""
 #~ "The update reinstalls Uncle Farmer's agent, which the open games have loaded, so every Mist World window must close first.\n"
@@ -14537,8 +14974,32 @@ msgstr ""
 #~ msgid "bag only, used between fights"
 #~ msgstr "yalnızca çantada, dövüşler arasında kullanılır"
 
+#~ msgid "built {n} times"
+#~ msgstr "{n} kez inşa edildi"
+
+#~ msgid "built {n} times; no place took more today (places: {places})"
+#~ msgstr "{n} kez inşa edildi; bugün başka yer kabul etmedi (yerler: {places})"
+
+#~ msgid "built {n} times; the game's two builds a day are made"
+#~ msgstr "{n} kez inşa edildi; oyunun günlük iki inşaatı yapıldı"
+
+#~ msgid "built {n} times; {made} already made today"
+#~ msgstr "{n} kez inşa edildi; {made} tanesi bugün zaten yapılmış"
+
+#~ msgid "built {n} times; {why}"
+#~ msgstr "{n} kez inşa edildi; {why}"
+
+#~ msgid "collected the deposit income"
+#~ msgstr "mevduat geliri toplandı"
+
+#~ msgid "collected {n} Value Product incomes"
+#~ msgstr "{n} Değer Ürünü geliri toplandı"
+
 #~ msgid "demonized elites, left alone as the character settings say"
 #~ msgstr "şeytanlaşmış elitler, karakter ayarlarının dediği gibi dokunulmuyor"
+
+#~ msgid "fed {beast}, but no arnebia came in"
+#~ msgstr "{beast} beslendi ama arnebia gelmedi"
 
 #~ msgid ""
 #~ "follow: I stay with you, help with your fights and go where you go. A Priest or Sorceress heals you and the team. No buffs unless you send buff. After a minute without seeing you I stop."
@@ -14547,6 +15008,12 @@ msgstr ""
 
 #~ msgid "lose this much experience"
 #~ msgstr "bu kadar deneyim kaybet"
+
+#~ msgid "no donation offered now - already donated today?"
+#~ msgstr "şu anda bağış seçeneği yok - bugün zaten bağış yapıldı mı?"
+
+#~ msgid "no room with a free place for this level"
+#~ msgstr "bu seviye için boş yeri olan oda yok"
 
 #~ msgid "no way to walk there"
 #~ msgstr "oraya yürüyerek gidilecek yol yok"
@@ -14564,6 +15031,12 @@ msgstr ""
 
 #~ msgid "the Forger didn't list {item} (is it equipped or in the bag?)"
 #~ msgstr "Dökümcü {item} eşyasını listelemedi (kuşanılmış mı, çantada mı?)"
+
+#~ msgid "the deposit income can be collected"
+#~ msgstr "mevduat geliri toplanabilir"
+
+#~ msgid "the donation didn't go through: {why}"
+#~ msgstr "bağış gerçekleşmedi: {why}"
 
 #~ msgid "the game didn't start {skill} in the gang's area"
 #~ msgstr "oyun çetenin alanında {skill} başlatmadı"
@@ -14585,5 +15058,17 @@ msgstr ""
 #~ msgid "{item}: {n} used x {price} = {cost} arnebia"
 #~ msgstr "{item}: {n} kullanıldı x {price} = {cost} arnebia"
 
+#~ msgid "{n} Value Product incomes can be collected"
+#~ msgstr "{n} Değer Ürünü geliri toplanabilir"
+
+#~ msgid "{n} Value Product incomes were already collected today"
+#~ msgstr "bugün {n} Değer Ürünü geliri zaten toplandı"
+
 #~ msgid "{n}. {action} — {state}; delay {seconds} s; deterministic: {strict}"
 #~ msgstr "{n}. {action} — {state}; bekleme {seconds} sn; zorunlu: {strict}"
+
+#~ msgid "{pet}: free rebirths made today: {n}"
+#~ msgstr "{pet}: bugün yapılan ücretsiz yeniden doğuş: {n}"
+
+#~ msgid "{pet}: {n} free rebirths, assets {before} -> {after}"
+#~ msgstr "{pet}: {n} ücretsiz yeniden doğuş, değer {before} -> {after}"

@@ -12,9 +12,9 @@ from typing import Any, cast
 
 from ... import atlas, dangerzones, dungeons, jsonio, knowledge, travel
 from ...i18n import _
-from .. import (beasts, combat, combos, dungeonhold, hazards, keyslots, poisonmap, ridedoor, teleskill,
+from .. import (beasts, combat, combos, dungeonhold, hazards, keyslots, poisonmap, ridedoor, smith, teleskill,
                 tripplan, xpcard, zonewalk)
-from .base import (CONFIRM, STOPPING, NoWay, Stopped, note_failure)
+from .base import (CONFIRM, STOPPING, NoWay, Stopped, in_secret_room, note_failure)
 from .parts import as_bot, Parts
 
 
@@ -258,13 +258,15 @@ class TravelMixin(Parts):
                 said = None
                 continue
             self.restock_on_the_way()
+            smith.trip(as_bot(self))  # gear only the blacksmith can mend
             if self.map_id() != mid:
-                continue          # the restock walked us elsewhere: plan from there
+                continue          # a restock or a repair walked us elsewhere: plan from there
             legs = self._plan_legs(mid, dst, goal_cell, avoid)
             if not legs:
                 return
             self.walk_left = self._leg_walk(mid, legs[0])
-            beasts.ensure(as_bot(self), beasts.TRAVEL)   # again each leg: mounting waits out combat
+            if not in_secret_room(self):                  # (a walk to the room's storehouse: none in there)
+                beasts.ensure(as_bot(self), beasts.TRAVEL)   # again each leg: mounting waits out combat
             steps = travel.describe(legs)
             if steps != said and len(legs) > 1:
                 self.log(_("route to {map}: {steps}", map=atlas.label(dst), steps=" / ".join(steps)))
@@ -731,6 +733,8 @@ class TravelMixin(Parts):
             return self.leave_here()
         if mid in travel.GANG_AREAS:
             return self._leave_gang_area(mid)
+        if mid == travel.HIGHLAND_MAP and self._leave_gang_area(mid):
+            return True                     # (a highland's circle; else the Action menu, below)
         if self._open_own_chest(mid):
             return True
         self.log(_("{map}: leaving through the Action menu", map=atlas.label(mid)))
@@ -749,9 +753,9 @@ class TravelMixin(Parts):
     GANG_AREA_ASKS = 3          # the circle asked this many times (an NPC's menu sometimes doesn't come)
 
     def _leave_gang_area(self, mid: int) -> bool:
-        """Out of a gang's production area through its Teleportation circle (travel.GANG_AREAS): its
-        menu's "Return to Main mansion", then Confirm. True once the map changed (the half hour ending
-        meanwhile counts too)."""
+        """Out of a gang's production area (travel.GANG_AREAS) or highland through its Teleportation
+        circle: its menu's "Return to Main mansion", then Confirm. True once the map changed (an
+        area's half hour ending meanwhile counts too)."""
         self.log(_("{map}: leaving through the {npc}", map=atlas.label(mid), npc=travel.GANG_AREA_EXIT))
         try:
             for attempt in range(self.GANG_AREA_ASKS):

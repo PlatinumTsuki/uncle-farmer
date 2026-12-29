@@ -41,7 +41,7 @@ from typing import Any
 
 from .. import atlas, daily, datafile, jsonio as json, travel
 from ..i18n import N_, _
-from . import beasts, chores, crafting, pets, town
+from . import beasts, chores, crafting, pets, smith, town
 from .bot import Bot, CONFIRM, Respawned, Stopped
 from .botparts.health import SHEET_WAIT
 
@@ -505,6 +505,8 @@ def gather_here(b: Bot, cfg: dict[str, Any], skill: str, place: dict[str, Any] |
         if why:
             return why
         _tend(b, place)
+        if place is not None and smith.now(b):
+            return "repair"                   # outside only: to the blacksmith and back
         why = _stop_reason(b, cfg, place, said_from)
         said_from = _ms(b)
         if why:
@@ -1433,16 +1435,27 @@ def _outside(b: Bot, cfg: dict[str, Any], skill: str, rank: int | None, level: i
                 notes.append(_("moved off {place} too often", place=p["label"]))
                 return why
             continue
-        if why == "full":
-            if disposes(cfg) and cfg.get("when_full", "sell") == "sell":
-                b.log(_("the bag is full - off to the storehouse, then back to {place}", place=p["label"])
-                      if cfg.get("store") else
-                      _("the bag is full - off to sell, then back to {place}", place=p["label"]))
-                if _sell(b, cfg, skill) > 0:
-                    continue
+        if why in ("repair", "full"):
+            if _put_right(b, cfg, skill, p, why):
+                continue                      # (the next turn walks back to the place)
             notes.append(_("the bag is full"))
-            return why
         return why
+
+
+def _put_right(b: Bot, cfg: dict[str, Any], skill: str, p: dict[str, Any], why: str) -> bool:
+    """A trip that lets gathering go on: to the blacksmith, or off with a full bag. False for a bag
+    that stays full."""
+    if why == "repair":
+        try:
+            smith.trip(b)
+        except Respawned:
+            pass                        # died on the way: back to the place, the trip still wanted
+        return True
+    if not (disposes(cfg) and cfg.get("when_full", "sell") == "sell"):
+        return False
+    b.log(_("the bag is full - off to the storehouse, then back to {place}", place=p["label"])
+          if cfg.get("store") else _("the bag is full - off to sell, then back to {place}", place=p["label"]))
+    return _sell(b, cfg, skill) > 0
 
 
 def _way_failed(cfg: dict[str, Any], p: dict[str, Any], way_failed: dict[str, int], unreachable: set[str]) -> None:

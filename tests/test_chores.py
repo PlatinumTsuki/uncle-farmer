@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import re
 import threading
+from types import SimpleNamespace
 from typing import Any, TypeAlias
 from pathlib import Path
 
@@ -95,9 +96,12 @@ class Game:
                 return r, 0
         return None
 
-    def choose(self, pattern: str) -> dict[str, Any] | None:
+    def choose(self, pattern: str, nth: int = 0) -> dict[str, Any] | None:
         for text, action in self.entries():
             if re.search(pattern, text, re.I):
+                if nth:
+                    nth -= 1
+                    continue
                 self.chosen.append(text)
                 nxt = action(self) if callable(action) else action
                 self.page = nxt
@@ -108,6 +112,9 @@ class Game:
     def wait_dialog(self, seconds: float=3.0, want_open: bool=True) -> dict[str, Any] | None:
         d = self.dialog()
         return d if bool(d["open"]) == want_open else None
+
+    def wait_menu_change(self, before: dict[str, Any] | None, seconds: float = 0.4, depth: int = 1) -> dict[str, Any]:
+        return self.dialog()
 
     def close_dialogs(self) -> None:
         self.page = None
@@ -139,6 +146,19 @@ class Game:
 
     def clear_popups(self) -> bool:
         return False
+
+    # what a look around a secret room asks of the bot: nobody hurt, nothing asked, no drop rule
+    def heal_in_room(self) -> None:
+        pass
+
+    def run_requests(self) -> None:
+        pass
+
+    def drop_to_farm(self, sheet: dict[str, Any]) -> tuple[float, float] | None:
+        return None
+
+    def level_goal(self) -> int | None:
+        return None
 
     def leave_instance(self) -> bool:
         self.left = True
@@ -209,19 +229,41 @@ def test_only_what_is_turned_on_is_due() -> None:
 def bank_pages() -> tuple[Pages, dict[str, Any]]:
     collected: dict[str, Any] = {"deposit": False, "cards": 0}
 
+    def deposit(g: Game) -> None:
+        collected["deposit"] = True
+        g.arnebia += 2500
+
+    def card(g: Game) -> str:
+        collected["cards"] += 1
+        g.arnebia += 200000
+        return "value"
+
     def main(g: Game) -> list[Entry]:
         rows: list[Entry] = [("Hero, welcome, you have 327 diamonds in the bank", None)]
         if not collected["deposit"]:
-            rows.append(("get deposit income", lambda g: collected.__setitem__("deposit", True)))
+            rows.append(("get deposit income", deposit))
         rows.append(("Value Product", "value"))
         return rows
 
     def value(g: Game) -> list[Entry]:
         rows: list[Entry] = [("VIP And Income monthly card | After purchase ...", None)]
-        rows.extend(("get income", lambda g: collected.__setitem__("cards", collected["cards"] + 1) or "value")
-                    for _i in range(2 - collected["cards"]))
+        rows.extend(("get income", card) for _i in range(2 - collected["cards"]))
         return rows
     return {"bank": main, "value": value}, collected
+
+
+def test_the_chores_do_not_go_on_past_gear_that_cannot_be_repaired(
+        world: type[Game], monkeypatch: pytest.MonkeyPatch) -> None:
+    from unclefarmer.engine import repair
+
+    def broken(*_a: Any, **_k: Any) -> Any:
+        raise repair.gear_stop("gear broken, can't be repaired")
+    monkeypatch.setitem(chores.DO, "bank", broken)
+    pages, _got = bank_pages()
+    g = world(pages, {"bank": "bank"})
+    with pytest.raises(town.Stopped) as raised:
+        chores.run(as_bot(g), cfg(bank=True, donation="20000"))
+    assert raised.value.gear_broken and not g.talked      # the donation is not gone for
 
 
 def test_the_bank_collects_the_deposit_and_every_value_product(world: type[Game]) -> None:
@@ -229,7 +271,8 @@ def test_the_bank_collects_the_deposit_and_every_value_product(world: type[Game]
     g = world(pages, {"bank": "bank"})
     out = chores.run(as_bot(g), cfg(bank=True))
     assert got == {"deposit": True, "cards": 2}
-    assert "collected the deposit income" in out[0][1] and "2 Value Product incomes" in out[0][1]
+    assert "collected the deposit income: +2500 arnebia" in out[0][1]
+    assert "Value Product incomes collected: 2 (+400000 arnebia)" in out[0][1]
     again = chores.run(as_bot(g), cfg(bank=True))
     assert again == [("bank", "already done today")]                 # written down: not twice
 
@@ -240,8 +283,8 @@ def test_a_value_product_already_collected_today_is_not_counted(world: type[Game
                               ("get income", lambda g: g.say("You have gotten the income of this value product today"))]}
     g = world(pages, {"bank": "bank"})
     out = chores.run(as_bot(g), cfg(bank=True))
-    assert "1 Value Product incomes were already collected today" in out[0][1]
-    assert "collected 1 Value Product" not in out[0][1]
+    assert "Value Product incomes already collected today: 1" in out[0][1]
+    assert "incomes collected:" not in out[0][1] and "bank" in chores.done_today("Hero")
 
 
 def test_check_only_collects_nothing(world: type[Game]) -> None:
@@ -249,7 +292,7 @@ def test_check_only_collects_nothing(world: type[Game]) -> None:
     g = world(pages, {"bank": "bank"})
     out = chores.run(as_bot(g), cfg(bank=True), check_only=True)
     assert got == {"deposit": False, "cards": 0}
-    assert "can be collected" in out[0][1]
+    assert out[0][1] == "the bank offers the deposit income; Value Product incomes on the menu: 2"
     assert chores.done_today("Hero") == {}
 
 
@@ -277,7 +320,7 @@ def test_pet_rebirth_uses_the_free_ones_on_the_chosen_pet_and_never_pays(world: 
     g = world(pages, {"pet_trainer": "trainer"})
     out = chores.run(as_bot(g), cfg(pet_rebirth=True, pet="Pixie mimi", rebirths=2))
     assert state == {"free": 0, "rebirths": 2, "paid": 0}
-    assert "2 free rebirths, assets 200 -> 202" in out[0][1]
+    assert "free rebirths used: 2, assets 200 -> 202" in out[0][1]
 
 
 def test_pet_rebirth_names_the_pets_when_the_chosen_one_isnt_there(world: type[Game]) -> None:
@@ -289,15 +332,18 @@ def test_pet_rebirth_names_the_pets_when_the_chosen_one_isnt_there(world: type[G
 
 
 def test_a_pet_is_known_by_its_scan_name_its_own_name_or_its_kind() -> None:
-    assert chores.same_pet("Wild Eagle>><< max", "Eagle max")         # the scan shortens the kind
-    assert chores.same_pet("Wild Eagle>><< max", "wild eagle max")
-    assert not chores.same_pet("Wild Eagle>><< max", "Frog max")
-    assert not chores.same_pet("Wild Eagle>><< max", "Eagle maxi")
-    assert chores.same_pet("Pixie>><< mimi", "Pixie mimi")
-    assert chores.same_pet("Pixie>><< mimi", "mimi")
-    assert chores.same_pet("Pixie>><< mimi", "PIXIE")
-    assert not chores.same_pet("Pixie>><< mimi", "mim")
-    assert not chores.same_pet("Frog>><< ", "")
+    rank = chores.pet_rank
+    assert rank("Wild Eagle>><< max", "wild eagle max") == 0
+    assert rank("Wild Eagle>><< max", "Eagle max") == 1               # the scan shortens the kind
+    assert rank("Wild Eagle>><< max", "max") == 2 and rank("Wild Eagle>><< max", "wild eagle") == 3
+    assert rank("Wild Eagle>><< max", "Frog max") is None
+    assert rank("Wild Eagle>><< max", "Eagle maxi") is None
+    assert rank("Wild Eagle>><< max", "Eagle") is None                # not the whole kind of a named pet
+    assert rank("Pixie>><< mimi", "Pixie mimi") == 0 and rank("Pixie>><< mimi", "mimi") == 2
+    assert rank("Pixie>><< mimi", "PIXIE") == 3 and rank("Pixie>><< mimi", "mim") is None
+    assert rank("Frog>><< ", "") is None and rank("Frog>><< ", "frog") == 0
+    assert rank("Wild Eagle>><< ", "Eagle") == chores.SHORT_KIND      # an unnamed pet, as the scan has it
+    assert rank("Wild Eagle>><< ", "Frog") is None
 
 
 # ---------------------------------------------------------------------------------------- gang
@@ -348,8 +394,8 @@ def npc(name: str, x: int, y: int) -> dict[str, Any]:
 
 
 def site_pages(takes: dict[str, int], pays: int = 6000, verb: str = "build") -> tuple[Pages, dict[str, int]]:
-    """Each place takes takes[name] builds today, then pays no more. Building costs nothing: as
-    the game's menu says, each one pays (a general's 3000 contribution, 3000 points, 6000 arnebia)."""
+    """Each place takes takes[name] builds today, then says it was built at. Building costs nothing:
+    as the game's menu says, each one pays (a general's 3000 contribution, 3000 points, 6000 arnebia)."""
     builds: dict[str, int] = {}
 
     def build(name: str) -> Action:
@@ -357,6 +403,8 @@ def site_pages(takes: dict[str, int], pays: int = 6000, verb: str = "build") -> 
             if builds.get(name, 0) < takes[name]:
                 builds[name] = builds.get(name, 0) + 1
                 g.arnebia += pays
+            else:
+                g.say("You have participated in this construction today")
         return act
     pages: Pages = {name: [(name, None),
                            ("construction general, When %s, each time can get 3000gang contributions; "
@@ -373,7 +421,7 @@ def test_the_two_posts_are_built_and_pay_for_it(world: type[Game]) -> None:
     g = world(pages, {"gang_entrance": "gate"}, arnebia=5000)          # building costs nothing
     out = chores.run(as_bot(g), cfg(construction=2))
     assert builds == {WEST: 1, EAST: 1} and g.arnebia == 5000 + 2 * 6000
-    assert out[0][1] == "built 2 times" and g.walked == []            # straight to them: no walk round
+    assert out[0][1] == "builds made: 2" and g.walked == []            # straight to them: no walk round
 
 
 def test_the_game_s_two_builds_a_day_end_construction(world: type[Game]) -> None:
@@ -382,7 +430,7 @@ def test_the_game_s_two_builds_a_day_end_construction(world: type[Game]) -> None
                     EAST: [(EAST, None), ("build", None)]}
     g = world(pages, {"gang_entrance": "gate"})
     out = chores.run(as_bot(g), cfg(construction=2))
-    assert out[0][1] == "built 0 times; the game's two builds a day are made"
+    assert out[0][1] == "builds made: 0; the game's two builds a day are made"
     assert "construction" in chores.done_today("Hero") and EAST not in g.talked
 
 
@@ -390,23 +438,24 @@ def test_one_build_a_place_and_never_more_than_the_game_s_two(world: type[Game])
     # each place takes one a day ("You've repaired the crystal turret today"): on to the next
     pages, builds = site_pages({WEST: 5, EAST: 5})
     g = world(pages, {"gang_entrance": "gate"}, arnebia=0)
-    assert chores.run(as_bot(g), cfg(construction=9))[0][1] == "built 2 times"
+    assert chores.run(as_bot(g), cfg(construction=9))[0][1] == "builds made: 2"
     assert builds == {WEST: 1, EAST: 1}
 
 
 def test_a_place_that_pays_no_arnebia_is_built_at_once_a_run(world: type[Game]) -> None:
-    # a soldier's rank gets 0 arnebia: nothing tells a second build took, so one per place
-    pages, builds = site_pages({WEST: 5, EAST: 5}, pays=0)
+    # a soldier's rank gets 0 arnebia: the place is asked again, and its "built today" is the proof
+    pages, builds = site_pages({WEST: 1, EAST: 1}, pays=0)
     g = world(pages, {"gang_entrance": "gate"})
-    assert chores.run(as_bot(g), cfg(construction=2))[0][1] == "built 2 times"
-    assert builds == {WEST: 1, EAST: 1}
+    assert chores.run(as_bot(g), cfg(construction=2))[0][1] == "builds made: 2"
+    assert builds == {WEST: 1, EAST: 1} and "construction" in chores.done_today("Hero")
+    assert g.talked.count(WEST) == 2 and g.talked.count(EAST) == 2
 
 
 def test_a_refusal_the_game_says_stops_building_there(world: type[Game]) -> None:
     pages: Pages = {WEST: [(WEST, None), ("build", lambda g: g.say("Not enough gang contributions"))]}
     g = world(pages, {"gang_entrance": "gate"})
     out = chores.run(as_bot(g), cfg(construction=2))
-    assert "built 0 times" in out[0][1]
+    assert "builds made: 0" in out[0][1]
     assert any("Not enough gang contributions" in ln for ln in g.lines)
 
 
@@ -459,7 +508,7 @@ def test_both_defences_of_a_highland_are_repaired(world: type[Game]) -> None:
     assert repairs == [(38, TURRET), (38, WALL)] and g.arnebia == 12000
     assert g.chosen[:2] == ["Occupied Highlands", "the own Gang's Highland 38"]
     assert g.mid == INNER and "Return to Main mansion" in g.chosen
-    assert WEST not in g.talked and out[0][1] == "built 2 times"
+    assert WEST not in g.talked and out[0][1] == "builds made: 2"
     assert dict(chores.HIGHLAND_SITES)[WALL] in g.walked      # its south side, where it answers
     assert g.walked[-1] == chores.HIGHLAND_HOME_STAND
 
@@ -471,7 +520,7 @@ CLOSED = ("There are corresponding construction mission, and the construction of
 def test_a_highland_at_100_percent_is_left_for_the_next_one(world: type[Game]) -> None:
     g, repairs = highland_game(world, {38: {TURRET: 100.0, WALL: 100.0}, 41: {TURRET: 50.0, WALL: 75.5}})
     out = chores.run(as_bot(g), cfg(construction=2))
-    assert repairs == [(41, TURRET), (41, WALL)] and out[0][1] == "built 2 times"
+    assert repairs == [(41, TURRET), (41, WALL)] and out[0][1] == "builds made: 2"
     assert g.mid == INNER
 
 
@@ -536,7 +585,7 @@ def test_repairs_already_made_today_count_and_end_the_trip(world: type[Game]) ->
     g, repairs = highland_game(world, {38: {TURRET: 90.0, WALL: 90.0}, 41: {TURRET: 90.0, WALL: 90.0}})
     g.pages.update(extra)
     out = chores.run(as_bot(g), cfg(construction=2))
-    assert repairs == [] and out[0][1] == "built 0 times; 2 already made today"
+    assert repairs == [] and out[0][1] == "builds made: 0; 2 already made today"
     assert "the own Gang's Highland 41" not in g.chosen and "construction" in chores.done_today("Hero")
 
 
@@ -544,14 +593,14 @@ def test_no_highland_left_goes_on_to_the_posts(world: type[Game]) -> None:
     posts, builds = site_pages({WEST: 1, EAST: 1})
     g, repairs = highland_game(world, {38: {TURRET: 100.0, WALL: 100.0}}, posts)
     out = chores.run(as_bot(g), cfg(construction=2))
-    assert repairs == [] and builds == {WEST: 1, EAST: 1} and out[0][1] == "built 2 times"
+    assert repairs == [] and builds == {WEST: 1, EAST: 1} and out[0][1] == "builds made: 2"
 
 
 def test_closed_posts_go_on_to_the_highlands(world: type[Game]) -> None:
     posts: Pages = {WEST: [(CLOSED, None)], EAST: [(CLOSED.replace("West", "East"), None)]}
     g, repairs = highland_game(world, {38: {TURRET: 100.0, WALL: 100.0}}, posts)
     out = chores.run(as_bot(g), cfg(construction=2))
-    assert repairs == [(38, TURRET), (38, WALL)] and out[0][1] == "built 2 times"   # at 100%, last of all
+    assert repairs == [(38, TURRET), (38, WALL)] and out[0][1] == "builds made: 2"   # at 100%, last of all
     assert EAST in g.talked
 
 
@@ -589,7 +638,7 @@ def test_what_the_gang_is_building_now_comes_first(world: type[Game]) -> None:
     g = world(pages, {"gang_entrance": "gate"}, map_id=INNER)
     g.view = [npc(camp, 43, 15), npc("Sentry Tower", 38, 15)]
     out = chores.run(as_bot(g), cfg(construction=2))
-    assert builds == {camp: 1, WEST: 1} and out[0][1] == "built 2 times"
+    assert builds == {camp: 1, WEST: 1} and out[0][1] == "builds made: 2"
 
 
 def test_a_finished_camp_is_passed_over(world: type[Game]) -> None:
@@ -746,7 +795,7 @@ def test_two_contribution_chests_are_exchanged_and_counted_from_the_bag(world: t
     g = chest_game()
     out = chores.run(as_bot(g), cfg(contribution_chests=True))
     assert g.chests == 2 and g.went == (chores.CHEST_MAP, chores.CHEST_SPOT)
-    assert out == [("contribution_chests", "got 2 Contribution Chests")]
+    assert out == [("contribution_chests", "Contribution Chests exchanged today: 2")]
     assert "contribution_chests" in chores.done_today("Hero")
 
 
@@ -759,7 +808,7 @@ def test_the_chest_count_is_kept_to_what_the_player_set(world: type[Game]) -> No
 def test_the_game_s_daily_limit_ends_the_chests_for_today(world: type[Game]) -> None:
     g = chest_game(left=1)
     out = chores.run(as_bot(g), cfg(contribution_chests=True))
-    assert g.chests == 1 and out[0][1] == "got 1 Contribution Chests; the game allows no more today"
+    assert g.chests == 1 and out[0][1] == "Contribution Chests exchanged today: 1; the game allows no more today"
     assert "contribution_chests" in chores.done_today("Hero")
 
 
@@ -791,7 +840,7 @@ def test_the_sheet_limits_the_chests_to_what_it_can_pay_for(world: type[Game]) -
     g = chest_game()
     g.contribution = 9999
     out = chores.run(as_bot(g), cfg(contribution_chests=True))
-    assert g.chests == 1 and out[0][1] == "got 1 Contribution Chests; not enough contribution for another"
+    assert g.chests == 1 and out[0][1] == "Contribution Chests exchanged today: 1; not enough contribution for another"
 
 
 def test_check_only_exchanges_nothing(world: type[Game]) -> None:
@@ -889,7 +938,10 @@ def room_game(world: type[Game]) -> tuple[Game, Room]:
                 ("Choose a player; %d/5" % len(state.shared), "players"), ("Rankings", None)]
 
     def pick(name: str) -> Action:
-        return lambda g: state.shared.append(name)
+        def act(g: Game) -> None:
+            state.shared.append(name)
+            g.say("You got 36323 Arnebia for %s and yourself." % name)
+        return act
 
     pages: Pages = {
         "instructor": [("Young one, you must train yourself", None), ("Secret room training", "training")],
@@ -924,6 +976,23 @@ def test_a_visit_far_from_the_half_hour_shares_once(world: type[Game]) -> None:
     g.clock.now = 1000 * HALF + 300                  # 10:35: the next half hour is 25 minutes off
     chores.run(as_bot(g), cfg(secret_room=True))
     assert len(state.shared) == 1 and g.left is True
+
+
+@pytest.mark.parametrize(("lead", "shares"), [(10, 2), (8, 1)])
+def test_a_farm_s_trip_waits_for_the_half_hour_it_left_early_for(world: type[Game], lead: int, shares: int) -> None:
+    """Nine minutes before the half hour is more than the six a visit waits: a farm's trip that left ten
+    minutes early waits for it all the same, instead of making a second trip."""
+    g, state = room_game(world)
+    g.clock.now = 1000 * HALF - 9 * 60
+    chores.share_visit(as_bot(g), cfg(secret_room=True, trip_lead=lead), back_to=(g.map_id(), (10.0, 10.0)))
+    assert len(state.shared) == shares and g.left is True
+
+
+def test_a_chore_s_visit_still_waits_six_minutes_at_most(world: type[Game]) -> None:
+    g, state = room_game(world)
+    g.clock.now = 1000 * HALF - 9 * 60
+    chores.run(as_bot(g), cfg(secret_room=True, trip_lead=29))
+    assert len(state.shared) == 1
 
 
 def test_the_fifth_share_finishes_the_day(world: type[Game]) -> None:
@@ -1002,7 +1071,8 @@ def test_a_farming_run_goes_to_share_and_comes_back(monkeypatch: pytest.MonkeyPa
     monkeypatch.setattr(chores, "trip_due", stand_in(chores.trip_due, lambda b: True))
     went: list[object] = []
 
-    def visit(b: object, cfg: dict[str, Any], practise: int = 0, back_to: object = None) -> tuple[int, str]:
+    def visit(b: object, cfg: dict[str, Any], practise: int = 0, back_to: object = None,
+              share: bool = True) -> tuple[int, str]:
         went.append(back_to)
         return 3, "ocean shard 2"
     monkeypatch.setattr(chores, "share_visit", stand_in(chores.share_visit, visit))
@@ -1012,6 +1082,35 @@ def test_a_farming_run_goes_to_share_and_comes_back(monkeypatch: pytest.MonkeyPa
     assert went == [(5302, (40.0, 50.0))]          # the instructor is chosen for the way back to the farm too
     monkeypatch.setattr(chores, "trip_due", stand_in(chores.trip_due, lambda b: False))
     assert t.share_trip(5302) is False
+
+
+@pytest.mark.parametrize("flag", [None, "final", "gear_broken", "asked", "stay"])
+def test_a_share_trip_passes_over_a_failed_visit_but_not_the_run_s_own_end(monkeypatch: pytest.MonkeyPatch,
+                                                                           flag: str | None) -> None:
+    from unclefarmer.engine.bot import Stopped
+    from unclefarmer.engine.botparts.farming import FarmingMixin
+    stop = Stopped("why")
+    if flag:
+        setattr(stop, flag, True)
+
+    def visit(b: object, cfg: dict[str, Any], practise: int = 0, back_to: object = None,
+              share: bool = True) -> tuple[int, str]:
+        raise stop
+    monkeypatch.setattr(chores, "trip_due", stand_in(chores.trip_due, lambda b: True))
+    monkeypatch.setattr(chores, "share_visit", stand_in(chores.share_visit, visit))
+    trips: list[int] = []
+
+    def log(line: str, speak: bool = False) -> None:
+        pass
+    bot = SimpleNamespace(p={}, stop_event=threading.Event(), log=log, me=lambda: {"x": 40.0, "y": 50.0},
+                          travel=trips.append, set_modes=lambda: None, clock=Clock())
+    if flag:
+        with pytest.raises(Stopped) as raised:
+            FarmingMixin.share_trip(as_bot(bot), 5302)
+        assert raised.value is stop and not trips          # the run ends here: no walk back to the farm
+    else:
+        assert FarmingMixin.share_trip(as_bot(bot), 5302) is True
+        assert trips == [5302]
 
 
 def test_check_only_never_enters_the_room(world: type[Game]) -> None:
@@ -1153,7 +1252,7 @@ def test_repairing_taken_highlands_is_off_by_default() -> None:
 
 def test_fed_today_said_after_the_confirm_ends_the_wait_for_arnebia(monkeypatch: pytest.MonkeyPatch) -> None:
     from conftest import Clock, returning
-    monkeypatch.setattr(chores, "_arnebia", returning(0))
+    monkeypatch.setattr(chores, "_arnebia_in", returning(0))
     monkeypatch.setattr(chores, "said_since", returning(["You have fed today"]))
 
     class B:
@@ -1163,8 +1262,8 @@ def test_fed_today_said_after_the_confirm_ends_the_wait_for_arnebia(monkeypatch:
             self.clock.advance(s)
     b = B()
     start = b.clock.time()
-    assert chores._paid(as_bot(b), 0, 3) is False and b.clock.time() == start     # pyright: ignore[reportPrivateUsage]
-    assert chores._paid(as_bot(b), 0) is False and b.clock.time() - start >= chores.PAID_WAIT  # pyright: ignore[reportPrivateUsage]
+    assert chores._reward_came(as_bot(b), 0, 3) is False and b.clock.time() == start     # pyright: ignore[reportPrivateUsage]
+    assert chores._reward_came(as_bot(b), 0) is False and b.clock.time() - start >= chores.REWARD_WAIT  # pyright: ignore[reportPrivateUsage]
 
 
 def test_no_entry_at_another_gangs_guard_is_heard_at_once(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -1346,7 +1346,8 @@ class Runner:
         else:
             mp, maxmp = -1, sheet.get("maxmp", -1)      # an old sheet's MP says nothing of now
         names: dict[str, Any] = dict(self.vars)
-        names.update(hp=hp, maxhp=top, hp_pct=round(100.0 * hp / top, 1), mp=mp, maxmp=maxmp,
+        # (hp_pct by our own maximum, as potions go: a Swift beast's empty HP is no injury)
+        names.update(hp=hp, maxhp=top, hp_pct=round(b.own_hp_share(me), 1), mp=mp, maxmp=maxmp,
                      mp_pct=round(100.0 * mp / maxmp, 1) if maxmp > 0 and mp >= 0 else -1, level=sheet.get("level", -1),
                      map=snap_map.get("id"), map_name=snap_map.get("name"), x=me["x"], y=me["y"],
                      kills=b.kills + self.kills_before, minutes=round(b.minutes() + self.minutes_before, 2),
@@ -1469,7 +1470,12 @@ class Runner:
             for f in list(self.trail):
                 g = {k: v for k, v in list(f.items()) if not k.startswith("_")}
                 if "_farm_at" in f:
-                    g["farm_minutes"] = round(float(f.get("_farm_m0", 0.0)) + (now - float(f["_farm_at"])) / 60.0, 2)
+                    # (a farm over for want of potions is followed by practice in a secret room, inside the
+                    # same line: that time isn't farmed, else a run carried on took the line for done)
+                    at = float(f["_farm_at"])
+                    over: float | None = getattr(b, "farm_over_at", None)
+                    end = over if over is not None and over >= at else now
+                    g["farm_minutes"] = round(float(f.get("_farm_m0", 0.0)) + (end - at) / 60.0, 2)
                     g["farm_kills"] = int(f.get("_farm_k0", 0)) + b.kills - int(f["_farm_kills"])
                 frames.append(g)
         except (RuntimeError, KeyError, TypeError, ValueError):

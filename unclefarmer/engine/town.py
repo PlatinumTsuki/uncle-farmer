@@ -595,13 +595,15 @@ SECTION_ASKS = 3        # an NPC's second menu that doesn't come is asked for th
 SECTION_ASK_GAP = 2.0   # seconds the game is given before the NPC is spoken to again
 
 
-def open_section_asked(b: Bot, pattern: str, again: Callable[[], object], what: str) -> str:
+def open_section_asked(b: Bot, pattern: str, again: Callable[[], object], what: str,
+                       final: Callable[[], bool] | None = None) -> str:
     """open_section, asked again when the game closed its menu and showed no sub-menu (seen live
     2026-11-29: the next ask worked at once). SECTION_OPENED; SECTION_ABSENT when a menu is up that
     has no such entry (the game's own answer: no second ask; a menu still showing the entry means
     the choice went unheard, and is asked again); SECTION_SILENT when no menu came after
     SECTION_ASKS asks (or the map changed meanwhile: never spoken to again from elsewhere). `again`
-    speaks to the NPC once more and leaves its first menu open."""
+    speaks to the NPC once more and leaves its first menu open. final: True once the game has
+    answered in words instead of a menu (a refusal): no further ask."""
     start = b.map_id()
     for ask in range(SECTION_ASKS):
         if open_section(b, pattern):
@@ -611,7 +613,7 @@ def open_section_asked(b: Bot, pattern: str, again: Callable[[], object], what: 
         if int(shown.get("open") or 0) and not (top and b.find_entry(top, pattern) is not None):
             return SECTION_ABSENT       # a menu without that entry. With the entry still listed the
                                         # game ignored the choice: that is a menu that didn't come
-        if ask + 1 >= SECTION_ASKS or b.map_id() != start:
+        if ask + 1 >= SECTION_ASKS or b.map_id() != start or (final is not None and final()):
             break
         b.log(_("the {what}'s menu didn't come - asking once more", what=what))
         b.close_dialogs()
@@ -703,9 +705,10 @@ def _heard_full(b: Bot, since: int) -> bool:
         b.sleep(0.25)
 
 
-def deposit(b: Bot, item: str, n: int | None=None) -> int:
-    """Put n (default: all) of item into the storehouse. One the storehouse turned away as full
-    this run isn't taken there again (refused)."""
+def deposit(b: Bot, item: str, n: int | None=None, house: Npc | None=None) -> int:
+    """Put n (default: all) of item into the storehouse: the nearest, or house (a secret room's
+    own, used at the first visit, when the menu is asked again and for the rest on another row).
+    One the storehouse turned away as full this run isn't taken there again (refused)."""
     have = counts(b).get(item.lower(), 0)
     if have <= 0:
         return 0
@@ -713,12 +716,18 @@ def deposit(b: Bot, item: str, n: int | None=None) -> int:
         b.log(_("not taking {item} to the storehouse: it is full and holds none yet", item=item))
         return 0
     n = have if n is None else min(n, have)
-    visit(b, "storehouse")
+
+    def go() -> str:
+        if house is None:
+            return visit(b, "storehouse")
+        return visit(b, "storehouse", candidates=[house])
+
+    go()
     transaction = InventoryTransaction.begin(b)         # the base is read here, after the trip: an
     from .chores import said_mark                       # item drunk on the way is not "put" in
     since = said_mark(b)
     try:
-        opened = open_section_asked(b, r"^\s*deposit item", lambda: visit(b, "storehouse"), "storehouse")
+        opened = open_section_asked(b, r"^\s*deposit item", go, "storehouse")
         if opened != SECTION_OPENED:
             b.log(_("the storehouse menu has no deposit") if opened == SECTION_ABSENT
                   else _("the storehouse didn't open its menu"), speak=True)
@@ -742,7 +751,7 @@ def deposit(b: Bot, item: str, n: int | None=None) -> int:
     b.log(_("put {n} {item} into the storehouse", n=put, item=item))
     stats.moved(b, "stored", item, put)
     if held is not None and held < n and put > 0:       # the rest is on another row
-        put += deposit(b, item, n - put)
+        put += deposit(b, item, n - put, house)
     return put
 
 
@@ -2210,12 +2219,8 @@ def load_now(b: Bot) -> int | None:
     return sheet.get("load") if sheet.get("maxload", 0) > 0 else None
 
 
-def unload(b: Bot) -> int:
-    """A bag trip by the bag manager's rules (engine/bagrules.py): for each item, keep / store /
-    sell / throw away, keeping the number the player set. Shards are sold at the Shard Market,
-    other things to an NPC the game has shown buying them; what can't be sold is stored instead.
-    Every action is weighed (sheet load before and after) so the bag manager learns item weights.
-    Returns how many kinds of item left the bag."""
+def _by_the_rules(b: Bot) -> tuple[dict[str, int], list[str]]:
+    """What bagrules.plan is given: ({item: how many} in the bag, the hotkey items)."""
     scan: dict[str, Any] = b.p.get("scan") or {}
     hotkeys: list[dict[str, Any]] = scan.get("hotkeys", [])
     hot: list[str] = [h["item"] for h in hotkeys if h.get("item")]
@@ -2223,6 +2228,44 @@ def unload(b: Bot) -> int:
     for r in b.bag_rows():
         if r.get("name") and r.get("count"):
             bag[r["name"]] = bag.get(r["name"], 0) + int(r["count"])
+    return bag, hot
+
+
+def _say_full(b: Bot, store: Sequence[tuple[str, int]]) -> None:
+    full = [name for name, _n in store if name.lower() in refused(b)]
+    if full:
+        b.log(_("the storehouse is full - these stay in the bag until there is room in it: {list}",
+                list=", ".join(full)), speak=True)
+
+
+def store_at(b: Bot, house: Npc) -> int:
+    """Only the storehouse part of a bag trip, at house (the secret room's own): what the bag
+    manager says to store goes in; what it says to sell or throw away is left for the town trip,
+    and nothing is ever sold or taken to another storehouse from here. Returns how many kinds of
+    item were stored."""
+    bag, hot = _by_the_rules(b)
+    turned = refused(b)         # (said once already: not asked for, nor told again, every few minutes)
+    store = [(k, n) for k, a, n in bagrules.plan(b.p, bag, hot, lambda: run_gains(b))
+             if a == "store" and k.strip().lower() not in turned]
+    if not store:
+        return 0
+    b.log(_("secret room storehouse: {items}", items=", ".join("%d %s" % (n, k) for k, n in store)), speak=True)
+    done = 0
+    for name, n in store:
+        if _try_trip(b, N_("couldn't store {item}: {why}"), name,
+                     lambda name=name, n=n: _weighed(b, name, lambda: deposit(b, name, n, house))):
+            done += 1
+    _say_full(b, store)
+    return done
+
+
+def unload(b: Bot) -> int:
+    """A bag trip by the bag manager's rules (engine/bagrules.py): for each item, keep / store /
+    sell / throw away, keeping the number the player set. Shards are sold at the Shard Market,
+    other things to an NPC the game has shown buying them; what can't be sold is stored instead.
+    Every action is weighed (sheet load before and after) so the bag manager learns item weights.
+    Returns how many kinds of item left the bag."""
+    bag, hot = _by_the_rules(b)
     todo = bagrules.plan(b.p, bag, hot, lambda: run_gains(b))
     if not todo:
         b.log(_("the bag is heavy, but no rule says to store, sell or throw anything in it - "
@@ -2247,10 +2290,7 @@ def unload(b: Bot) -> int:
         if _try_trip(b, N_("couldn't store {item}: {why}"), name,
                      lambda name=name, n=n: _weighed(b, name, lambda: deposit(b, name, n))):
             done += 1
-    full = [name for name, _n in store if name.lower() in refused(b)]
-    if full:
-        b.log(_("the storehouse is full - these stay in the bag until there is room in it: {list}",
-                list=", ".join(full)), speak=True)
+    _say_full(b, store)
     # 4. throwing away, last, only what the player said
     for name, a, n in todo:
         if a == "throw":

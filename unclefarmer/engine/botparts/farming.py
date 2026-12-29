@@ -16,8 +16,9 @@ from ... import atlas, dangerzones, travel
 from ...atlaslib import MapModel
 from ...settings import PK_MODES, TARGET_MODES
 from ...i18n import _
+from ... import stats
 from .. import (beasts, bosses, chesthunt, chests, corpses, dungeonhold, gearthrow, hazards, keyslots, pets, poisonmap,
-               refusals, restarts, teamhunt, teamlead, watchdog, xpcard, zonefarm)
+               refusals, restarts, secretroom, smith, teamhunt, teamlead, watchdog, xpcard, zonefarm)
 from .base import (MOVE_SHOT_REACH, GameLost, LosingFight, Respawned, Stopped, WrongCharacter, snap_map)
 from .parts import as_bot, EndPlace, Parts
 
@@ -190,6 +191,7 @@ class FarmingMixin(Parts):
             from .. import town
             town.note_bag_start(as_bot(self))   # what was ours before the run: never sold or stored
         gearthrow.note_start(as_bot(self))       # and its equipment, piece by piece: never thrown
+        self._no_farm_without_potions(map_id, instance)
         # What the farm sets for itself before its loop: a death, a stop or a trip that fails on the way
         # (the travel below) must not leave them set for what the run does next (after-farming lists,
         # on_stop blocks, tools: restock_on_the_way, the experience card, the fight-back rules).
@@ -267,7 +269,8 @@ class FarmingMixin(Parts):
             farmed_map = None if instance else map_id
             with hazards.around_farm(as_bot(self), farmed_map, drawn), \
                     poisonmap.around_farm(as_bot(self), farmed_map, loop):
-                self._farm_loop(map_id, area, only, skip, avoid, loop, chase, done, sighted, last_supply_check)
+                gone = self._farm_loop_or_potions(
+                    map_id, area, only, skip, avoid, loop, chase, done, sighted, last_supply_check)
         finally:
             self._farm_ends(tally)
             self.farming_on = None
@@ -277,7 +280,84 @@ class FarmingMixin(Parts):
             self.spot_no_go = []
             self.timing_report(final=True)
             self.timing = None
-        self.log(_("finished farming {map}", map=atlas.label(map_id)))
+        self._farm_over(map_id, gone)
+
+    def _still_out_of_potions(self, map_id: int, instance: bool) -> None:
+        """A run carried on after a cut during potion practice (had_potions): with the bag still
+        without them, it practises and ends from where it is, not after walking back to its farm."""
+        kinds: list[str] = getattr(self, "practising_without", [])
+        if instance or not kinds or self._potions_stopped or not self.p.get("stop_when_out_of_potions", True):
+            return
+        if restarts.holding(as_bot(self)) is not None:
+            return                  # (no restock was made yet: the farm's own checks do once it is back)
+        if not self.p.get("mp_use", True):
+            kinds = [k for k in kinds if k != "mp"]      # (MP potions turned off since)
+        self._potion_cache()                     # read the bag now: stock is what was last read
+        kind = next((k for k in kinds if self.potion_stock(k) == 0), None)
+        if kind is None:
+            return                               # there are some again: farm on
+        self._potions_stopped = True
+        gone = Stopped(_("out of {kind} potions - stopping", kind=_("red") if kind == "hp" else _("blue")),
+                       final=True)
+        if not self.p.get("practise_when_out_of_potions", False):
+            raise gone
+        gone.practise = kind
+        self._farm_over(map_id, gone)
+
+    def _no_farm_without_potions(self, map_id: int, instance: bool) -> None:
+        """_still_out_of_potions, letting go of a poisoned map's farm when it ends the run."""
+        try:
+            self._still_out_of_potions(map_id, instance)
+        except BaseException:
+            poisonmap.end(as_bot(self))
+            raise
+
+    def _farm_loop_or_potions(
+            self, map_id: int, area: Sequence[float] | None, only: str, skip: str,
+            avoid: list[tuple[float, float, float, float]], loop: list[tuple[int, int]] | None,
+            chase: float | None, done: Callable[[], bool], sighted: Callable[[dict[str, Any]], bool],
+            last_supply_check: float) -> Stopped | None:
+        """The farm loop. A stop for want of potions with practice in the secret room wanted first
+        is given back instead of raised, so that the farm is over before we leave for it."""
+        try:
+            self._farm_loop(map_id, area, only, skip, avoid, loop, chase, done, sighted, last_supply_check)
+        except Stopped as e:
+            if not getattr(e, "practise", ""):
+                raise
+            return e
+        return None
+
+    def _farm_over(self, map_id: int, gone: Stopped | None) -> None:
+        """The farm is over. gone: out of potions - practise first, then the run ends as for any
+        potion stop (on_stop, the end place...)."""
+        if gone is None:
+            self.log(_("finished farming {map}", map=atlas.label(map_id)))
+            return
+        self.farm_over_at = self.clock.time()     # (the line's farmed minutes stop here: script.position)
+        self._practise_instead(gone.practise)
+        raise gone
+
+    def _practise_instead(self, kind: str) -> None:
+        """Out of potions: practise in the secret room, which needs none, before the run ends. A
+        death on the way or in there is tried again, twice at most; a visit that can't be made is
+        told and left, so that nothing ever farms on without potions. A stop of its own (Stop, the
+        daily stop, home or come) takes the potion stop's place."""
+        from .. import chores          # chores uses the town errands, which use the whole Bot
+        self.practising_without = [kind]      # kept in the run's place: a run carried on stops again
+        self.log(_("out of potions - practising in the secret room instead"), speak=True)
+        with stats.doing(self, "secret_room"):
+            for _try in range(3):
+                try:
+                    as_bot(self).defend()
+                    chores.practise_for_potions(as_bot(self))
+                    return
+                except Respawned:
+                    self.log(_("died on the way to the secret room or in it"))
+                except Stopped as e:
+                    if secretroom.ends_the_run(as_bot(self), e):
+                        raise
+                    self.log(_("couldn't practise in the secret room: {why}", why=e), speak=True)
+                    return
 
     @staticmethod
     def _farm_avoid(map_id: int, elites: bool, bosses: bool) -> list[tuple[float, float, float, float]]:
@@ -636,7 +716,7 @@ class FarmingMixin(Parts):
             self.instance_reads()
             return False
         with self.timed("town"):
-            return self.bag_check() or self.share_trip(map_id)
+            return self.smith_trip(map_id) or self.bag_check() or self.share_trip(map_id)
 
     FLEE_WINDOW = 30 * 60   # seconds: this many flees within it and the map is too hard (FLEE_MOST)
     FLEE_MOST = 3
@@ -704,12 +784,11 @@ class FarmingMixin(Parts):
         try:
             while self.clock.time() < end:
                 me = self.look_after()
-                top = me.get("maxhp") or 1
-                share = 100.0 * me.get("hp", 0) / top
+                hp, top = self.own_hp(me)
                 key, name = self.potion("hp")
                 if not (key or name):
                     return              # no red potion and no skill here: nothing to wait for
-                if share >= min(float(self.FLEE_HEALED), self.potion_plan("hp", top)[0]):
+                if 100.0 * hp / top >= min(float(self.FLEE_HEALED), self.potion_plan("hp", top)[0]):
                     return
                 self.sleep(1.0)
         finally:
@@ -723,7 +802,7 @@ class FarmingMixin(Parts):
             return False                  # no skill heals us (a Swift beast's ride turns them off)
         mid = self.map_id()
         me = self.look_after()
-        if 100.0 * me.get("hp", 0) / (me.get("maxhp") or 1) >= self.FLEE_HEALED:
+        if self.own_hp_share(me) >= self.FLEE_HEALED:
             return True
         x, y = me.get("x"), me.get("y")
         if not isinstance(x, (int, float)) or not isinstance(y, (int, float)):
@@ -749,7 +828,7 @@ class FarmingMixin(Parts):
             best, best_at = -1.0, self.clock.time()
             while self.clock.time() < end:
                 me = self.look_after()
-                share = 100.0 * me.get("hp", 0) / (me.get("maxhp") or 1)
+                share = self.own_hp_share(me)
                 if share >= self.FLEE_HEALED:
                     healed = True
                     return True
@@ -847,6 +926,20 @@ class FarmingMixin(Parts):
         if sheet:
             self.level_check(sheet, inside=True)
 
+    def smith_trip(self, map_id: int) -> bool:
+        """To the blacksmith between fights, when the gear needs him (engine/smith.py), and back."""
+        bot = as_bot(self)
+        if not smith.now(bot):
+            return False
+        me = self.me()
+        spot = (float(me.get("x", 0)), float(me.get("y", 0)))
+        if not smith.trip(bot):
+            return False
+        self.log(_("back to {map}", map=atlas.label(map_id)))
+        self.travel(map_id, spot)
+        self.set_modes()
+        return True
+
     def share_trip(self, map_id: int) -> bool:
         """Leave the farm for a short secret room visit when one is due (chores.trip_due: just
         before a half hour, so one visit shares arnebia in two of them), then go back. True when
@@ -857,13 +950,17 @@ class FarmingMixin(Parts):
         self.log(_("off to the secret room to share arnebia"))
         me = self.me()
         farm = (map_id, (float(me.get("x", 0)), float(me.get("y", 0))))     # where the trip comes back to
+        used = chores.shares(chores.who(as_bot(self)))[1]
         try:
             made, _where = chores.share_visit(as_bot(self), chores.config(self.p), back_to=farm)
             self.log(_("shared arnebia {n} of {all} times today", n=made, all=chores.SHARES_A_DAY))
         except Stopped as e:
-            if self.stop_event.is_set() or getattr(e, "final", False):
+            # the run's own end, not a visit that failed: Stop, gear nothing can mend, a player's home or come
+            if (self.stop_event.is_set() or getattr(e, "final", False) or getattr(e, "gear_broken", False)
+                    or getattr(e, "asked", False) or getattr(e, "stay", False)):
                 raise
             self.log(_("no arnebia shared this time: {why}", why=e))
+        chores.trip_over(as_bot(self), used)
         self.log(_("back to {map}", map=atlas.label(map_id)))
         self.travel(map_id)
         self.set_modes()
@@ -1037,6 +1134,14 @@ class FarmingMixin(Parts):
         The daily stop doesn't cut the way short: it is there to stop the farming before the drop
         time resets, and the farming is over. (Seen: back from a dungeon, the stop time came on the
         last map but one, and the run ended in the cave nearby instead of where it started.)"""
+        was_finishing = getattr(self, "finishing", False)
+        self.finishing = True         # (finish can come inside a finish: put back as it was)
+        try:
+            self._finish_run()
+        finally:
+            self.finishing = was_finishing
+
+    def _finish_run(self) -> None:
         from .. import gathering      # here: gathering imports the Bot, which this is part of
         if poisonmap.stays_put(as_bot(self)):
             return self._finish_off()     # a keyboard tool on a poisoned map moves nothing
@@ -1072,11 +1177,22 @@ class FarmingMixin(Parts):
             return self._finish_off()
         return self._finish_safe(fallback=True)
 
+    def _mend_before_the_end(self, stay: bool) -> None:
+        """The blacksmith before the way to the end place, for what is still warned or broken
+        (smith.at_end). stay ("here"): back to where we were afterwards."""
+        if not getattr(getattr(self, "gear", None), "smith_wanted", False):
+            return
+        mid, me = self.map_id(), self.me()
+        if smith.at_end(as_bot(self)) and stay:
+            self.log(_("back to {map}", map=atlas.label(mid)))
+            self.travel(mid, (float(me.get("x", 0)), float(me.get("y", 0))))
+
     def _finish_at(self) -> None:
         how: EndPlace = self.end_place or ("start",)
         kind = how[0]
         self._out_of_the_dungeon_first()
         try:
+            self._mend_before_the_end(kind == "here")
             if kind == "here":
                 pass
             elif kind == "hearthstone":
@@ -1118,8 +1234,10 @@ class FarmingMixin(Parts):
         except (Respawned, GameLost, WrongCharacter):
             raise           # the game gone, or another character in it: no way, nothing more to do there
         except Stopped as why:
-            if self.stop_event.is_set() or getattr(why, "stuck_in_zone", False):
-                raise               # (stuck in a danger zone: the player takes over, nowhere else is walked to)
+            if (self.stop_event.is_set() or getattr(why, "stuck_in_zone", False)
+                    or getattr(why, "gear_broken", False)):
+                raise               # (stuck in a danger zone: the player takes over, nowhere else is walked to;
+                                    # gear nothing can mend: the run ends for that, not for a way that failed)
             self._way_failed(why)
         self._finish_off()
 

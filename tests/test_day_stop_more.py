@@ -69,7 +69,7 @@ def test_home_during_crafting_still_puts_the_pieces_away(world: Any) -> None:  #
 
 
 @pytest.mark.parametrize("back", ["_talents_back", "_medals_back"])
-@pytest.mark.parametrize("flag", ["asked", "stay"])
+@pytest.mark.parametrize("flag", ["asked", "stay", "gear_broken"])
 def test_home_or_come_while_the_usual_ones_go_back_on_does_not_fail_the_run(
         monkeypatch: pytest.MonkeyPatch, back: str, flag: str) -> None:
     from unclefarmer.engine import medals, talents

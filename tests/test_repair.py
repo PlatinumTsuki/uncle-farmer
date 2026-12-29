@@ -8,7 +8,7 @@ from conftest import as_bot, Clock
 
 from unclefarmer.clock import CLOCK
 from unclefarmer import settings
-from unclefarmer.engine import repair
+from unclefarmer.engine import medals, repair, smith
 from unclefarmer.engine.botparts.base import Stopped
 from typing import Any
 from collections.abc import Callable
@@ -39,7 +39,8 @@ class Bot:
         self.repairing = False
         self.a = link
         self.gear = repair.Gear()
-        self.p = dict(settings.PROFILE_DEFAULTS, **(p or {}))
+        # (these tests are the toolboxes' own: the blacksmith's are in test_smith.py)
+        self.p = {**settings.PROFILE_DEFAULTS, "repair_with": "toolbox", **(p or {})}
         self.held: set[str] = set()
         self.in_fight = False
         self.last_me = {}
@@ -56,10 +57,15 @@ class Bot:
         self.choose_ret: dict[str, Any] | None = {"text": "picked"}
         self.closed = 0
         self.notes: list[str] = []
+        self.agent_version = 0              # one that gives no piece's details
+        self.finishing = False
         link.bag_reader = self.bag_rows
 
     def log(self, line: str, speak: bool=False) -> None:
         self.lines.append(line)
+
+    def map_id(self) -> int:
+        return 5281
 
     def bag_rows(self) -> list[dict[str, Any]]:
         return [dict(r) for r in self.bag]
@@ -183,15 +189,15 @@ def test_level_from_the_sheet_then_the_scan() -> None:
     assert repair.level(as_bot(b)) == 0
 
 
-def test_toolboxes_orders_by_fit_then_hotkey() -> None:
+def test_toolboxes_orders_by_fit_then_price_not_by_hotkey() -> None:
     b = Bot(Link())
     b.last_me = {"sheet": {"level": 50}}
     b.bag = [{"name": "Small Toolbox", "count": 1},
              {"name": "Large Toolbox", "count": 2},
              {"name": "Alloy Toolbox", "count": 1}]
     b.hotkeys = {"large toolbox": "3"}
-    assert repair.toolboxes(as_bot(b)) == [("Large Toolbox", "3", 2),
-                                   ("Small Toolbox", None, 1),
+    assert repair.toolboxes(as_bot(b)) == [("Small Toolbox", None, 1),
+                                   ("Large Toolbox", "3", 2),
                                    ("Alloy Toolbox", None, 1)]
 
 
@@ -240,9 +246,9 @@ def test_repair_no_toolbox_logs_once() -> None:
 def test_repair_no_toolbox_with_broken_gear_finishes_and_stops() -> None:
     b = Bot(Link())
     b.in_fight = False
-    with pytest.raises(Stopped):
+    with pytest.raises(Stopped) as raised:
         repair.repair(as_bot(b), gone=["Sword"])
-    assert b.finished is True
+    assert b.finished is True and raised.value.gear_broken
 
 
 def test_repair_broken_gear_in_a_fight_does_not_stop() -> None:
@@ -558,9 +564,9 @@ def test_the_stop_waits_for_the_fight_but_not_for_ten_minutes(monkeypatch: pytes
     assert b.finished is False
     b.in_fight = False
     clock.advance(repair.CHECK_EVERY + 1)         # the fight is over: the next look stops, well before 600 s
-    with pytest.raises(Stopped):
+    with pytest.raises(Stopped) as raised:
         repair.check(as_bot(b))
-    assert b.finished is True
+    assert b.finished is True and raised.value.gear_broken
 
 
 def test_a_turned_down_toolbox_in_a_fight_stops_after_it(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -661,3 +667,156 @@ def test_no_stop_when_the_equipment_cannot_be_read_after_nothing_to_repair(monke
     link.json = once                                            # type: ignore[method-assign]
     assert repair.check(as_bot(b)) is False
     assert b.gear.stuck is False and b.finished is False
+
+
+# ---------------------------------------------------------------- each damaged piece's own level
+ASKED_60 = ("Do you want to repair all the equipment that is already equipped?",
+            "Restrict repairable equipment level: 60")
+
+
+def pieces(monkeypatch: pytest.MonkeyPatch, levels: dict[int, int | None]) -> list[int]:
+    """The game says these levels for the pieces' details; returns the uids asked for."""
+    asked: list[int] = []
+
+    def details(b: Any, uid: int, name: str, having: str = "") -> str | None:
+        asked.append(uid)
+        at = levels[uid]
+        return None if at is None else ("%s; durability 1.0 of 30.0; enhance Level 0; quality common ; available for "
+                                        "elf ; level %d; weight 1" % (name, at))
+    monkeypatch.setattr(medals, "details", details)
+    return asked
+
+
+def levelled(rows: list[dict[str, Any]], toolboxes: list[str], **p: Any) -> Bot:
+    """A level-90 character, on an agent that gives a piece's details."""
+    b = Bot(Link(rows, None), p)
+    b.agent_version = repair.DETAILS_AGENT
+    b.last_me = {"sheet": {"level": 90}}
+    b.bag = [{"name": name, "count": 2} for name in toolboxes]
+    return b
+
+
+def test_a_pieces_level_is_read_once_and_is_not_its_enhance_level(monkeypatch: pytest.MonkeyPatch) -> None:
+    asked = pieces(monkeypatch, {1: 70, 2: None})
+    b = levelled([], [])
+    for _twice in range(2):
+        assert repair.piece_level(as_bot(b), 1, "Ring") == 70
+        assert repair.piece_level(as_bot(b), 2, "Cape") == 0       # the game didn't say: not asked again
+    assert asked == [1, 2]
+    old = levelled([], [])
+    old.agent_version = repair.DETAILS_AGENT - 1
+    assert repair.piece_level(as_bot(old), 1, "Ring") == 0 and asked == [1, 2]
+
+
+def test_a_toolbox_that_reaches_no_damaged_piece_is_not_used(monkeypatch: pytest.MonkeyPatch) -> None:
+    pieces(monkeypatch, {1: 70})
+    b = levelled([{"uid": 1, "name": "Sword", "equipped": -1}], ["Small Toolbox"])
+    with pytest.raises(Stopped):
+        repair.repair(as_bot(b), gone=["Sword"])
+    assert b.used is None and b.keys == [] and b.bag[0]["count"] == 2 and b.finished
+    assert "no toolbox in the bag repairs gear of this level" in b.lines
+
+
+def test_with_a_blacksmith_a_piece_above_every_toolbox_waits_for_him(monkeypatch: pytest.MonkeyPatch) -> None:
+    pieces(monkeypatch, {1: 70})
+    b = levelled([{"uid": 1, "name": "Sword", "equipped": -1}], ["Small Toolbox"], repair_with="toolbox_smith")
+    assert repair.repair(as_bot(b), gone=["Sword"]) is False
+    assert b.used is None and b.gear.smith_wanted and not b.finished
+
+
+def test_a_small_toolbox_mends_a_low_piece_of_a_high_character(monkeypatch: pytest.MonkeyPatch) -> None:
+    pieces(monkeypatch, {1: 60})
+    b = levelled([{"uid": 1, "name": "Ring", "equipped": 1}], ["Small Toolbox"])
+    b.gear.warned = {1: "low"}
+    b.wait_dialog_out = dlg(*ASKED_60)
+    assert repair.repair(as_bot(b)) is True
+    assert b.used == "Small Toolbox" and b.gear.warned == {}
+    assert b.gear.weak_mended == set()                     # its level is within the limit: mended for sure
+
+
+def test_the_strongest_toolbox_is_used_at_once_for_a_high_piece(monkeypatch: pytest.MonkeyPatch) -> None:
+    pieces(monkeypatch, {1: 70})
+    b = levelled([{"uid": 1, "name": "Sword", "equipped": 1}], ["Small Toolbox", "Alloy Toolbox"])
+    b.gear.warned = {1: "low"}
+    b.wait_dialog_out = dlg("Do you want to repair all the equipment that is already equipped?")
+    assert repair.repair(as_bot(b)) is True
+    assert b.used == "Alloy Toolbox"
+
+
+def test_what_a_toolbox_leaves_above_its_limit_goes_to_the_blacksmith(monkeypatch: pytest.MonkeyPatch) -> None:
+    pieces(monkeypatch, {1: 60, 2: 80})
+    b = levelled([{"uid": 1, "name": "Ring", "equipped": -1}, {"uid": 2, "name": "Sword", "equipped": -1}],
+                 ["Small Toolbox"], repair_with="toolbox_smith")
+    b.wait_dialog_out = dlg(*ASKED_60)
+    confirm = b.choose
+
+    def mends_the_ring(pat: str) -> dict[str, Any] | None:
+        b.a.equipment[0]["equipped"] = 1
+        return confirm(pat)
+
+    b.choose = mends_the_ring                              # type: ignore[method-assign]
+    assert repair.repair(as_bot(b), gone=["Ring", "Sword"]) is True
+    assert b.used == "Small Toolbox" and b.gear.unmended == {2} and b.gear.smith_wanted
+    assert not b.gear.box_failed and not b.finished
+    assert "repaired with a Small Toolbox, except Sword: above level 60" in b.lines
+    assert smith.look(as_bot(b))                           # no other toolbox is spent on the Sword
+    b.a.equipment[0]["equipped"] = -1                      # the Ring breaks again: that one a toolbox mends
+    assert not smith.look(as_bot(b))
+
+
+def test_a_level_the_game_does_not_say_leaves_the_characters_level(monkeypatch: pytest.MonkeyPatch) -> None:
+    pieces(monkeypatch, {1: None})
+    b = levelled([{"uid": 1, "name": "Sword", "equipped": 1}], ["Small Toolbox", "Alloy Toolbox"])
+    b.gear.warned = {1: "low"}
+    b.wait_dialog_out = dlg("Do you want to repair all the equipment that is already equipped?")
+    assert repair.repair(as_bot(b)) is True
+    assert b.used == "Alloy Toolbox"                       # the one that covers a level-90 character
+
+
+def test_a_dearer_toolbox_on_a_key_is_not_used_for_lower_pieces(monkeypatch: pytest.MonkeyPatch) -> None:
+    pieces(monkeypatch, {1: 70})                            # (the Alloy was put on a key for a level-90 character)
+    b = levelled([{"uid": 1, "name": "Sword", "equipped": -1}], ["Large Toolbox", "Alloy Toolbox"])
+    b.hotkeys = {"alloy toolbox": "4"}
+    b.wait_dialog_out = dlg("Do you want to repair all the equipment that is already equipped?",
+                            "Restrict repairable equipment level: 80")
+
+    def mends(pat: str) -> dict[str, Any] | None:
+        b.a.equipment[0]["equipped"] = 1
+        return Bot.choose(b, pat)
+    b.choose = mends                                        # type: ignore[method-assign]
+    assert repair.repair(as_bot(b), gone=["Sword"]) is True
+    assert b.used == "Large Toolbox" and b.keys == []
+
+
+@pytest.mark.parametrize("name, head", [
+    ("Sunfire boots", "Great  Sunfire boots"), ("Sunfire boots", "Refined Sunfire boots"),
+    ("Sunfire boots", "Heavenly  Sunfire boots"), ("Sunfire boots", "Sunfire boots"),
+    ("lzs0lzs2243lzs1lzsdiamond wedding ring", "Blessed lzs0lzs2243lzs1lzsdiamond wedding ring")])
+def test_the_level_of_an_enhanced_piece_is_read_past_its_prefix(monkeypatch: pytest.MonkeyPatch, name: str,
+                                                               head: str) -> None:
+    from unclefarmer.engine import chores
+    said = ["Great  Flame boots; durability 1.0 of 50.0; level 60; another piece's",
+            head + "; durability 45.8 of 50.0; enhance Level 8; quality rare ; available for elf ; level 100; "
+            "weight 215; A pair of orange boots."]
+
+    def mark(b: Any) -> int:
+        return 1
+
+    def since(b: Any, n: int) -> list[str]:
+        return said
+    monkeypatch.setattr(chores, "said_mark", mark)
+    monkeypatch.setattr(chores, "said_since", since)
+    b = levelled([], [])
+    b.clock = Clock()  # type: ignore[attr-defined]
+
+    def asked(line: str) -> str:
+        return "asked 9"
+    b.a.send = asked                                        # type: ignore[method-assign, attr-defined]
+    assert repair.piece_level(as_bot(b), 9, name) == 100 and b.sleeps == []
+
+
+def test_only_a_details_line_is_taken_by_the_name_at_its_end() -> None:
+    assert medals._is_of("Great  Sunfire boots; durability 45.8 of 50.0", "Sunfire boots")  # pyright: ignore[reportPrivateUsage]
+    assert medals._is_of("Contribution Medal", "Contribution Medal")  # pyright: ignore[reportPrivateUsage]
+    assert not medals._is_of("Hero has obtained a Contribution Medal", "Contribution Medal")  # pyright: ignore[reportPrivateUsage]
+    assert not medals._is_of("Great  Flame boots; durability 45.8 of 50.0", "Sunfire boots")  # pyright: ignore[reportPrivateUsage]

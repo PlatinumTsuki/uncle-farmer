@@ -82,10 +82,13 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         self._potions_out = {}    # kind -> when the bag first read none
         self._potions_warned = set()
         self._potions_warned_out = set()
+        self.practising_without: list[str] = []   # out of these, practising in a secret room (runner's place)
+        self.farm_over_at: float | None = None    # ... when that farm ended: its minutes are counted to there
         self._potions_stopped = False
         self.watches = []         # (condition callable, message) checked all the time
         self.last_me = None
         self.in_fight = False     # fighting now: walking inside a fight must not trigger fight-back
+        self.finishing = False    # on the run's last way (finish): no trip to a blacksmith, no gear stop
         self.last_hp = None       # HP at the previous step of a walk, to notice being hit
         self.modes_done = False   # set_modes() has run at least once this run
         self.save_profile = None  # set by the runner: saves what the bot learns (hearthstone home)

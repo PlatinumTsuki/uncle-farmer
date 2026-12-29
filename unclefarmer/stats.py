@@ -53,6 +53,7 @@ TOOL = "tool"
 # Tools menu, or inside a farming run (chores before farming, `gem_maker` in a script).
 SCRIPT = "script"            # a run that never farmed (a survey, a plan stopped on its way): kept apart, by name
 TOOLS: dict[str, str] = {"buy_collection": N_("Buying collection items"), "gem_maker": N_("Gem Maker"), "gem_breaker": N_("Gem Breaker"), "potion_maker": N_("Potion Maker"), "craft_equipment": N_("Craft equipment"), "enhance": N_("Equipment Enhancer"), "chores": N_("Daily chores"),
+                         "secret_room": N_("Secret room practice"),
                          "gather": N_("Gathering"), "sell_collection": N_("Selling the collection"),
                          "sell_shards": N_("Selling shards"), "clean_bag": N_("Cleaning the bag"),
                          "update_shard_prices": N_("Updating shard prices"), "store_items": N_("Storing items"),
@@ -361,6 +362,7 @@ class _Part:
         self.xp_lost = 0                      # what the next level needs went up: a death, the XP loser
         self.kills = self.deaths = 0
         self.chests = 0                       # treasure chests opened while farming
+        self.assistant_kills = 0              # monsters our secret room assistant killed (the Manager's count)
         self.zone_entries = 0                 # visits of a danger zone farmed inside...
         self.zone_seconds = 0.0               # ... the time inside them...
         self.zone_leaves_power = self.zone_leaves_other = 0     # ... and why they ended (ZONE_COUNTS)
@@ -382,7 +384,7 @@ class _Part:
     def busy(self) -> bool:
         return bool(any(self.changes.values()) or any(any(v.values()) for v in self.moved.values())
                     or any(self.gains.values()) or self.xp or self.xp_lost or self.kills or self.deaths
-                    or self.chests or self.zone_entries)
+                    or self.chests or self.zone_entries or self.assistant_kills)
 
 
 class _MapPart:
@@ -621,6 +623,12 @@ class Tally:
         finally:
             if quiet:
                 vars(bot)["_once"] = held
+
+    def note_assistant_kills(self, n: int) -> None:
+        """A secret room visit's assistant killed n monsters (not kills of ours: counted apart)."""
+        with self.lock:
+            part = self._part() or self.parts[self.main]     # (a Stop during a pause leaves no activity)
+            part.assistant_kills += n
 
     def note_chest(self) -> None:
         """The bot opened a treasure chest (its loot comes in with the bag's next reading)."""
@@ -901,6 +909,7 @@ class Tally:
             "start": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(self.started)),
             "minutes": round(seconds / 60.0, 1),
             "kills": part.kills, "deaths": part.deaths, "chests": part.chests,
+            "assistant_kills": part.assistant_kills,
             "zone_entries": part.zone_entries, "zone_minutes": round(inside / 60.0, 1),
             "zone_leaves_power": part.zone_leaves_power, "zone_leaves_other": part.zone_leaves_other,
             "arnebia": sum(d for n, d in changes.items() if n.lower() == ARNEBIA),
@@ -1016,7 +1025,8 @@ def _worth(records: list[Record]) -> list[Record]:
     for r in records:
         empty = not (r.get("kills") or r.get("deaths") or r.get("arnebia") or r.get("picked") or r.get("used")
                      or r.get("contribution") or r.get("experience") or r.get("experience_lost")
-                     or r.get("merit") or r.get("chests") or r.get("levels") or r.get("zone_entries"))
+                     or r.get("merit") or r.get("chests") or r.get("levels") or r.get("zone_entries")
+                     or r.get("assistant_kills"))
         if empty and (_num(r.get("minutes")) < 0.5 or len(records) > 1):
             continue
         out.append(r)
@@ -1599,13 +1609,14 @@ def add_up(results: Iterable[Record]) -> Record:
     """One result from many (a day, a week) of one kind."""
     results = [upgrade(dict(r)) for r in results]
     total: Record = {"runs": len(results), "minutes": 0.0, "paused_minutes": 0.0, "kills": 0, "deaths": 0, "chests": 0,
+             "assistant_kills": 0,
              "arnebia": 0, "arnebia_in": 0, "arnebia_out": 0, "sales": 0,
              "shards": {}, "shard_value": 0, "contribution": 0, "merit": 0, "experience": 0, "experience_lost": 0,
              "levels": 0, "items": {}, "picked": {}, "used": {}, "moved": {}, "purchases": {}, "level": -1, "xp_needed": -1,
              "combat": None, "kind": results[0]["kind"] if results else FARMING, **dict.fromkeys(ZONE_COUNTS, 0)}
     for r in results:
-        for k in ("minutes", "paused_minutes", "kills", "deaths", "chests", "arnebia", "arnebia_in", "arnebia_out", "sales",
-                  "shard_value", "contribution", "merit", "experience", "experience_lost", "levels", *ZONE_COUNTS):
+        for k in ("minutes", "paused_minutes", "kills", "deaths", "chests", "assistant_kills", "arnebia", "arnebia_in",
+                  "arnebia_out", "sales", "shard_value", "contribution", "merit", "experience", "experience_lost", "levels", *ZONE_COUNTS):
             v = r.get(k, 0)
             total[k] += v if isinstance(v, (int, float)) and not isinstance(v, bool) else 0
         for k in ("shards", "items", "picked", "used"):
@@ -1750,6 +1761,8 @@ def _time_lines(r: Record) -> list[str]:
         out.append(_("Drop time used: {used} (the game gives {day} a day)", used=_clock(drop), day=_clock(DROP_DAY)))
     if r.get("chests"):
         out.append(_("Chests opened: {n}", n=r["chests"]))
+    if r.get("assistant_kills"):
+        out.append(_("Monsters killed by the secret room assistant: {n}", n=r["assistant_kills"]))
     if r.get("zone_entries"):
         words = _zone_words(r, _clock(r.get("zone_minutes")))
         out.append(_("Danger zones: {entries}, {time} inside, {left}", **words) if words["left"]
@@ -2020,6 +2033,9 @@ def _tool_report(r: Record, title: str) -> str:
     lines.append(_("Time: {h} h {m} min", h=hours, m=mins))
     if "runs" in r:
         lines.append(_("Runs: {n}", n=r["runs"]))
+    if r.get("assistant_kills"):
+        lines.append(_("Monsters killed by the secret room assistant: {n}", n=r["assistant_kills"]))
+    head = len(lines)
     for label, k in ((_("Arnebia"), "arnebia"), (_("Contribution"), "contribution"),
                      (_("Experience"), "experience")):
         v = r.get(k, 0)
@@ -2038,7 +2054,7 @@ def _tool_report(r: Record, title: str) -> str:
         lines.append(_("Used up:"))
         lines += ["    %s %s" % (_n(v), n) for n, v in used]
     lines += _moved_lines(r.get("moved") or {}, IN + OUT)
-    if len(lines) <= 2 + ("runs" in r):
+    if len(lines) == head:
         lines.append(_("Nothing changed in the bag."))
     return "\n".join(lines)
 
@@ -2105,6 +2121,9 @@ def short(r: Record, drop: int | None = None) -> str:
             bits.append(_("{n} deaths", n=_n(r["deaths"])))
         if r.get("experience_lost"):
             bits.append(_("{n} experience lost", n=_n(r["experience_lost"])))
+        if r.get("assistant_kills"):
+            bits.append(_("1 assistant kill") if r["assistant_kills"] == 1
+                        else _("{n} assistant kills", n=_n(r["assistant_kills"])))
         return ", ".join(bits)
     bits = [_("farmed {time}", time=spoken_time(60 * _num(r.get("farm_minutes"))))]
     if drop is not None:
@@ -2112,6 +2131,9 @@ def short(r: Record, drop: int | None = None) -> str:
     bits.append(_("{n} kills", n=r.get("kills", 0)))
     if r.get("chests"):
         bits.append(_("1 chest opened") if r["chests"] == 1 else _("{n} chests opened", n=r["chests"]))
+    if r.get("assistant_kills"):
+        bits.append(_("1 assistant kill") if r["assistant_kills"] == 1
+                    else _("{n} assistant kills", n=r["assistant_kills"]))
     if r.get("zone_entries"):
         words = _zone_words(r, spoken_time(60 * _num(r.get("zone_minutes"))))
         bits.append(_("zones: {entries}, {time} inside, {left}", **words) if words["left"]

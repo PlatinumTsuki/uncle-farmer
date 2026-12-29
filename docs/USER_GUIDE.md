@@ -442,7 +442,7 @@ A slow game is waited for while it starts (up to 4 minutes) instead of a second 
 
 The **Farming day** tab also lets you choose what Uncle Farmer should do after farming stops automatically.
 
-This applies when a run ends because of the daily stopping time, the plan's time limit, exhausted drop time, a full bag, or the last death allowed.
+This applies when a run ends because of the daily stopping time, the plan's time limit, exhausted drop time, a full bag, the last death allowed, or broken gear that nothing can repair.
 
 It does not apply when you press **Stop** yourself, nor to the stop that leaves the character for you to take over (when HP stays low). It also does not apply to runs that did not involve farming, such as Gem Maker, Equipment Enhancer, Walk to, `come`, or `follow`. The runs of a character chain and of an Arnebia transfer don't use this choice either: a chain has its own **At the end of the chain** choice, and when a transfer ends this choice isn't used for it.
 
@@ -815,7 +815,7 @@ The window then says what changed, for example "Throw-away list: 23 put in, 4 al
 
 A full bag means the bag has reached its carrying limit. By default, the bot keeps farming until the load reaches that limit. It can also treat the bag as full if the load stops increasing just below the limit while monsters continue to die.
 
-You can set a lower limit if you want the bot to stop or handle the bag before it reaches full capacity. That is **The bag is full at (% of its load; crafting and gathering outside use it too)**: farming, the crafting tools (Gem Maker, Potion Maker, Craft equipment, the Enhancer) and gathering outside a gang's area all go by it (in a gang's area, only a bag at its whole load counts as full).
+You can set a lower limit if you want the bot to stop or handle the bag before it reaches full capacity. That is **The bag is full at (% of its load; crafting and gathering outside use it too)**: farming, the crafting tools (Gem Maker, Potion Maker, Craft equipment, the Enhancer) and gathering outside a gang's area all go by it (in a gang's area, only a bag at its whole load counts as full). In the secret room it goes by it too, but sells nothing there: see **Practising in the secret room**, under Daily chores.
 
 **Equipment picked up while farming** has one box per rarity, as the game names them: Crude, Common, Sophisticated, Perfect, Rare and Legendary. None is ticked. The pieces of the ticked rarities are thrown away where the character stands, every so many minutes (30 by default, counted on the clock, so a trip to town counts too) and whenever the bag is full. Only pieces picked up during the run are thrown: a piece that was already in the bag when the run began is never thrown, whatever its rarity. Each piece thrown is written in the log with its rarity. With **Keep pieces with a bonus** ticked (the default), the bot first asks for each piece's details, as the G key does, and keeps one that has a "plus:" bonus. However many pieces with a bonus are kept, the pieces behind them are still looked at: a pass asks about at most 30 pieces it has not asked about yet (kept ones are remembered and cost no question) and throws at most 30 pieces without a bonus, and what is left waits for the next pass. This needs the agent that comes with this version: restart the game once after updating.
 
@@ -951,13 +951,15 @@ The bot checks the available points before using skills that require them. For e
 
 ### Potions and deaths
 
-When you use your last red or blue potion, Uncle Farmer stops the run and takes your character to the plan's ending destination.
+When you use your last red or blue potion, Uncle Farmer stops the run and takes your character to the plan's ending destination. With **Before stopping, practise in the secret room** ticked, a farm goes to practise there first, where no potions are needed: see **Practising in the secret room**, under Daily chores.
 
 There is one exception: if a restock rule can refill the potion, the bot can restock instead of stopping. A rule that your arnebia reserve keeps from buying (the arnebia above the reserve does not pay for one potion) cannot refill it: the bot says "red potions can't be refilled: the arnebia reserve would be used" and then stops as usual. With **Stop when the potions run out** switched off it does not stop, and only the restock's "not restocking ..." line tells you.
 
 The bot also warns you when only 20 potions remain.
 
 You can configure this behavior under **Character → Settings → Potions**.
+
+While a speed fusion is on, the bot goes by your character's own maximum HP and MP: what the beast adds starts empty and goes when you get off, so no potion is drunk to fill it, and it neither rests nor counts as low HP. A script's `hp_pct` and the **status** reply go by it too. No heal or support skill is pressed meanwhile, as the game takes none. In a danger zone or on a poisoned map, where the beast stays on, its HP is filled as before.
 
 **Stopping after deaths**
 
@@ -1111,24 +1113,32 @@ You can turn off this automatic key assignment behavior on the **Fighting** page
 
 ### Repairs
 
+**Repair gear** (**Character → Settings → Fighting**) says how your equipment is repaired:
+
+- **Toolboxes from the bag, else the blacksmith** (the default): a toolbox, and when no toolbox can do it, a city blacksmith.
+- **Toolboxes from the bag only**: the bot never goes to a blacksmith.
+- **No repair**: nothing is repaired, and **Stop if broken gear can't be repaired** has no effect (it is greyed, and keeps what you had set).
+
 When the game first warns that your equipment is about to break, Uncle Farmer repairs everything your character is wearing.
 
-It uses one toolbox, choosing the cheapest type that can repair equipment at your level:
+A toolbox's level limit is the level of the equipment it repairs, not your character's:
 
-- **Small Toolbox:** Works up to level 60.
-- **Large Toolbox:** Works up to level 80.
-- **Alloy Toolbox:** Works at any level.
+- **Small Toolbox:** equipment up to level 60.
+- **Large Toolbox:** equipment up to level 80.
+- **Alloy Toolbox:** equipment of any level.
+
+The bot asks the game for the details of each damaged piece, once per piece and run, to know its level (your screen reader may read those details). It uses one toolbox, the cheapest one that covers the damaged pieces, whether it is on a hotkey or only in your backpack: a dearer one on a hotkey is not used instead. A toolbox that reaches none of them is not used, so a Small Toolbox is never spent on a level 70 sword.
 
 The bot does not use pliers.
 
-If it does not know your character's level, it first reads the character sheet. If the level is still unknown, it uses an Alloy Toolbox.
+If a piece's level can't be read, your character's level is used instead. If that is unknown too, the bot first reads the character sheet, and if it still doesn't know, it uses an Alloy Toolbox.
 
 **When a toolbox cannot repair everything**
 
 Sometimes a toolbox cannot do the job. For example:
 
 - The game refuses to use it.
-- Its level limit is too low for your character.
+- Its level limit is too low for a damaged piece.
 - Some equipment remains broken after using it.
 
 In these cases, the bot immediately tries the next stronger toolbox you carry.
@@ -1137,9 +1147,29 @@ If a toolbox is assigned to a hotkey from **1** to **=**, the bot uses it immedi
 
 If the toolbox is only in your backpack, the bot waits until the fight is over before using it.
 
-If you have no toolbox, the bot tells you. If equipment is already broken and cannot be repaired, it moves to a safe location and stops. The same goes when you do have a toolbox but no toolbox you carry can repair the gear (the game turns them down, or a piece is still broken after the last one). If that comes up during a fight, the stop follows as soon as the fight is over. The stop only happens with **Stop if broken gear can't be repaired** ticked.
+**The blacksmith**
 
-You can configure repair behavior on the **Fighting** page under **Character, Settings**.
+With **Toolboxes from the bag, else the blacksmith**, the bot goes to a blacksmith when no toolbox can do it: you carry none, the game turns them down, or a piece is still broken after the last one. It finishes its fight, goes to the nearest city blacksmith, chooses **Repair equipment**, and repairs only the pieces the game warned about and the broken ones, at 1,000 Arnebia each. Then it goes back to what it was doing. It confirms a piece only when his list asks 1,000 Arnebia or less for it, and no diamonds are ever spent. It goes at the warning already, so that the piece doesn't have to break first.
+
+When a toolbox covers only some of the damaged pieces, it is used for those, and the pieces above its limit go to the blacksmith. Where a piece's level can't be read, a toolbox whose limit is under your character's level is used once: if the same piece warns again within ten minutes (it wasn't mended) and no toolbox you carry covers your level, the bot goes to the blacksmith instead of spending another one. If a piece breaks that no toolbox has been used on yet, and the blacksmith can't mend it or can't be reached from where you are, a toolbox is used after all. A toolbox that left a piece broken is not spent again while the bot waits to get to the blacksmith, in a dungeon for instance.
+
+When it goes:
+
+- between fights while farming, on the way of a trip, between two gathering spots, or before entering a dungeon;
+- at the end of a run, for what is still warned about or broken, before it goes to the end place (with **Stay where you are** it comes back afterwards). Not after you press Stop, after a stop for the gear, when a player called your character, or after dying on the way to him at the end or with the death that ends the run;
+- never from a dungeon, a wedding hall, a secret room or a gang's area: it waits until you are out;
+- not while a server restart is close;
+- once the run is on its way to the end place, it neither goes nor stops for the gear: the next run repairs a broken piece, and a piece that was only warned about is repaired when the game warns again or it breaks.
+
+The walking assistant, keyboard tools, **Check only** and losing experience on purpose never go to the blacksmith: they behave as with **Toolboxes from the bag only**. So does a map you can't walk back to, such as a gang base.
+
+While following a player, the bot leaves them for the blacksmith only where it would otherwise stop: a piece is broken, no toolbox can repair it, and **Stop if broken gear can't be repaired** is ticked. It repairs, goes back to where it left, and looks for the player again, teleporting to the team leader if it can't find them. For a piece that is only warned about, or with that box unticked, it keeps following.
+
+If the blacksmith can't do it (not enough Arnebia, his menu doesn't come, the piece isn't on his list, his list asks more than 1,000 Arnebia, or your character dies on the way), the bot says why. A passing problem, a death included, is tried again after ten minutes, three times in all. A piece that is already broken stops the run at the first failure, when **Stop if broken gear can't be repaired** is ticked, unless you carry a toolbox that hasn't been used on it yet: that one is used first.
+
+**When the gear can't be repaired**
+
+If equipment is already broken and nothing can repair it (no toolbox, and with the blacksmith choice, not the blacksmith either), the bot moves to a safe location and stops. It ends the run, also from a trip to sell or restock, a daily chore or a tool: a **Before farming** list and the chores still to do are left. When it comes while farming, the **After farming** list still runs and your **After farming** choice (close the game, shut down the computer) still applies, as after any farming that ends by itself; a step of that list that runs into the same stop ends the list there. If that comes up during a fight, the stop follows as soon as the fight is over. The stop only happens with **Stop if broken gear can't be repaired** ticked. With it unticked, the bot goes on.
 
 **About old equipment warnings**
 
@@ -1385,7 +1415,7 @@ This is not a daily chore, so you can run it whenever you have something to coll
 
 **Tools, Construction scanner** shows how far your gang's constructions are: the Magic Cannon and Supply Camp being built, and the Crystal Turret and Wall barricade of each of your gang's own highlands. **Scan the constructions** visits each one without repairing or building anything. Open the window again afterwards to read the result, the least complete first. The window shows everything. What you publish shows only what is under 100%.
 
-**Include highlands taken from other gangs**: tick this to also scan the highlands your gang took from other gangs. It is off by default. Daily chores still repairs only your gang's own highlands.
+**Include highlands taken from other gangs**: tick this to also scan the highlands your gang took from other gangs. It is off by default. Daily chores repair only your gang's own highlands unless you tick **Also repair highlands taken from other gangs** there.
 
 **Publish as**: three checkboxes, **Gang announcement**, **Broadcast (with a sound)** and **System message**. Tick one or several; the announcement is ticked at first, and your ticks are kept for all your characters. They are sent one after the other. If one of them fails or the game doesn't confirm it, the log says which went out, which weren't confirmed and which weren't sent, so that you don't send one twice. **Publish** with none ticked asks you to tick one and sends nothing.
 
@@ -1413,21 +1443,27 @@ Daily chores handles tasks that each character can complete once per game day. T
 
 Uncle Farmer keeps a record of completed chores. This prevents it from repeating a donation or another daily task if you run the tool again.
 
+A chore is written down only once the game has answered. A menu that doesn't come is asked for again, 3 asks in all; if it still doesn't, or the game refuses, the chore stays due and is tried again at the next run. Contribution Chests, pet rebirths and builds are counted as they are made, so a run cut short by Stop, a death or a lost game never makes more than you set, and raising a number later the same day lets the next run make the rest. A chore that runs on past 00:00 GMT is not written down, so the new day's is still due. On the **City** and **Gang** tabs, the settings of a chore that is off are greyed, and keep their values.
+
 **Bank**
 
-Deposits your bank income and the daily income from every Value Product card.
+Collects the income on your deposit and the daily income of each of your Value Product cards, at the nearest bank. It never deposits or withdraws anything.
+
+The bot says what reached your bag. The bank is written down as done only when the game has answered each thing asked for: money arrived, or the game said there is nothing more today. If nothing arrives and the game says nothing, the bot says so, and the bank stays due for the next run.
 
 **Pet rebirth**
 
-Uses the free daily rebirths for the pet you choose.
+Uses the free daily rebirths for the pet you choose. A rebirth re-rolls the pet's assets at random, so they can come out lower than before.
 
-The pet name found during the character scan should work, although the Pet Trainer may use a slightly different name for the same pet. For example, the character scan may identify a pet as **Eagle**, while the Pet Trainer calls it **Wild Eagle**.
+The number of free rebirths you set counts those the bot made that day, one cut short by Stop, a death or a lost game included; those you make by hand are not counted. When your number is already used, it presses nothing and says so. A rebirth counts only when the pet's page then shows one fewer free rebirth.
+
+The pet name found during the character scan should work, although the Pet Trainer may use a slightly different name for the same pet. For example, the character scan may identify a pet as **Eagle**, while the Pet Trainer calls it **Wild Eagle**. If more than one of your pets fits what you chose, the pet's full name comes first, then the name you gave it, then its kind. The bot says which one it takes. A name picked from the window's list is that pet's full name: **Eagle** from the list is your unnamed **Wild Eagle**, even when you also have a named pet whose kind is Eagle.
 
 Uncle Farmer never spends diamonds on pet rebirths.
 
 **Contribution Chests**
 
-The bot goes to Guard Captain Suke on Tuneful Wetland and exchanges contribution for Contribution Chests. This is the contribution earned at the top level, not the gang contribution used in the gang. Each chest costs 5,000, and the game allows two a day. This is off until you tick it on the **City** tab. A chest counts only once it is in the bag.
+The bot goes to Guard Captain Suke on Tuneful Wetland and exchanges contribution for Contribution Chests. This is the contribution earned at the top level, not the gang contribution used in the gang. Each chest costs 5,000, and the game allows two a day. This is off until you tick it on the **City** tab. When a confirmed exchange shows no chest in the bag, the bot reads your Contribution again. If nothing was spent (the game refused it, say because your bag is too heavy), the exchange isn't counted, and the chore stays due. If it was spent, or can't be read, it counts toward your number for the day even though the chest is slow: the bot says it saw no chest, and never exchanges an extra one.
 
 **Gang**
 
@@ -1439,13 +1475,15 @@ For the donation, you can choose:
 - 20,000 arnebia.
 - 20 diamonds.
 
-Arnebia donations still respect your reserve.
+Arnebia donations still respect your reserve. **Check only** says when the reserve would stop one.
+
+A donation is written down only when the game thanks you for it, when the arnebia has left your bag, or when the game says you have already donated today. If the game doesn't ask you to confirm, the bot asks again, 3 asks in all. Without an answer, or when the chosen amount isn't on the list, the donation stays due and the bot says why.
 
 The game allows two construction jobs per day. Building and repairing share this same daily limit.
 
-Construction does not cost anything. Each completed job gives gang contribution and gang points. It can also give arnebia depending on your rank. A general receives 3,000, 3,000, or 6,000 arnebia, depending on the construction.
+Construction does not cost anything. Each completed job gives gang contribution and gang points. It can also give arnebia, depending on your rank: a general receives 3,000 gang contribution, 3,000 gang points and 6,000 arnebia for a job, and a soldier receives no arnebia.
 
-Tick the places the bot may use. It goes through them in this order and stops once the day's builds are made:
+Choose how many builds a day (0 for none) and tick the places the bot may use. A job counts only when its arnebia arrives or the game says you built there today (a higher completeness alone proves nothing, as other members build there too). Where your rank earns no arnebia, the bot speaks to the same place again, and builds there again if it still offers it (the game takes one job a day at each place), until the game says so. A place that doesn't answer, offers nothing to build or repair, or refuses, leaves construction due for the next run; so does a highland that won't let you in, and the bot goes on to the next highland. It goes through the places in this order and stops once the day's builds are made:
 
 1. **Gang highlands, under 100%:** It goes through every highland of your gang listed under **Occupied Highlands**, so there is no number to type, and repairs a Crystal Turret or Wall barricade that is damaged. It returns through the Teleportation circle. Each of the two takes one repair a day, in whichever highland.
 2. **Magic Cannon:** if your gang is building one.
@@ -1454,6 +1492,8 @@ Tick the places the bot may use. It goes through them in this order and stops on
 5. **Gang highlands, at 100%:** The game accepts and rewards these repairs too, so they use whatever builds are left.
 
 The highlands are your gang's own. Tick **Also repair highlands taken from other gangs** to repair those too. It is off by default, and it needs the highlands ticked as well.
+
+If you press Stop while the character is inside a highland, it stays there and the bot says so. The Teleportation circle there leads back to your gang's main mansion, and a later run or travel leaves by it.
 
 On the day a character joins a gang, the game allows neither donating nor building, so the bot leaves both for the next day.
 
@@ -1466,6 +1506,8 @@ This gives:
 - 500 gang contribution.
 - 500 gang points.
 - 2,000 arnebia.
+
+The feed is written down when its arnebia arrives or the game says you have fed today. Otherwise the bot asks the Animal Shed again, 3 asks in all, and the feed stays due for the next run.
 
 Feeding the beast is separate from the two daily construction jobs.
 
@@ -1489,7 +1531,7 @@ The bot only shoots a player the game marks as a **Foreign player** who **can be
 
 Add the names of players you never want shot, such as players from an allied gang, to **Players never to shoot**.
 
-If nobody can be shot, the bot doesn't fire. It tries again on the next chores run that day.
+If nobody can be shot, the bot doesn't fire. It tries again on the next chores run that day (see "When the shots are made" for how many times).
 
 **Other gangs' highlands**
 
@@ -1499,19 +1541,19 @@ Each entry is a gang's name and one of its highlands, such as "Northwind, highla
 - **Targets:** the highlands to fire at, in order.
 - **Pair with a turret:** a target can be paired with one of your turrets. A turret can have several paired targets, and each target has one turret at most. The target then shows "paired with our turret in highland 80", and the turret shows all its pairs, for example "Highland 80 - paired with: Northwind highland 7, Riverfolk highland 12".
 - **Don't fire at a highland at or below this percent:** the bot leaves a target alone once it is at or below this percent. With **Hit the highest**, the limit is checked on the higher part.
-- **Random gangs:** used when no target can be hit. The limit doesn't apply here.
+- **Fallback highlands:** tried in the order listed when no target can be hit, whatever the reason: at or below the limit, taken by another gang, or a gang or number not found. The limit doesn't apply here.
 
 Each turret fires at the first of these it can hit:
 
 1. The targets paired with it, in list order.
 2. The targets with no pair, in list order.
-3. The random gangs, in list order.
+3. The fallback highlands, in list order.
 
-A turret never fires at a target paired with another turret.
+A turret never fires at a target paired with another turret. If every target is paired with another turret and there is no fallback highland, that turret has nothing to fire at: the window says so, and the bot doesn't go there.
 
-In each list, the context menu (Applications key or Shift+F10) has **Add**, **Move up**, **Move down** and **Remove**; Alt+Up and Alt+Down move the selected entry, **Delete** removes it and Ctrl+N adds one (see "Editing lists"). A target or random gang that is fired at even when occupied can be turned on or off with Ctrl+Space.
+In each list, the context menu (Applications key or Shift+F10) has **Add**, **Move up**, **Move down** and **Remove**; Alt+Up and Alt+Down move the selected entry, **Delete** removes it and Ctrl+N adds one (see "Editing lists"). A target or fallback highland that is fired at even when occupied can be turned on or off with Ctrl+Space.
 
-If a highland isn't under the gang you named any more, the bot skips it and says in the log that its owner has changed.
+If the number isn't in the list of the gang you named (a mistyped number, or a highland the gang no longer has), the bot skips it. When no highland at all can be hit, the turret's result says why each one was left.
 
 When another gang takes a highland, the game still lists it under the old gang, but adds "Occupied by" and the new gang's name. The bot leaves such a highland alone and says in the log that its owner has changed. To fire at it anyway, tick **Fire at it even when another gang occupies it** when you add it. To change this later, use **Fire even when occupied (on or off)** in the list's context menu. The list then shows "fires even if occupied" after the entry.
 
@@ -1521,7 +1563,24 @@ If construction is on and visits one of your turrets' highlands to repair, the b
 
 A turret is written down for the day when the shot is made, when the game says it already fired today, or when the game says this character isn't its keeper. When the game doesn't confirm a shot, the bot tries again on the next run. A second try costs nothing, because the game refuses a second shot.
 
+A turret that doesn't fire (nobody to shoot, a gang or number not found, a menu that doesn't come) is tried on **3 chores runs a game day**, then written down too, with the reason, until the next game day. Nothing tries again by itself: a later chores run has to start (the next plan or script start with "first do the day's chores", or **Start**). **Check only** never counts as a try. A menu that doesn't come is asked for 3 times in all before it counts as one try, and one chores run counts one try at most for each turret, also when construction visits it first.
+
+Saving a change to the firing settings makes the turrets that didn't fire today due again: the next chores run tries them. **Check only** also looks again at them, without firing.
+
+The result names every listed turret and what happened to it. "every turret has fired today" is only said when each of them did fire. The **When** page lists each turret's result, and those still to be tried.
+
 **Check only** opens each turret's Fire menu and says what it would hit, but never fires.
+
+**The secret room: what it is used for**
+
+The **Secret room** list at the top of the **Secret room** page of Daily chores says what the room is for, and the sharing and practice settings that use doesn't need are greyed (the room and the assistant stay, as practising when the potions run out uses them too):
+
+- **Don't use the room**
+- **Share arnebia only**
+- **Practise only**
+- **Practise and share arnebia**
+
+The bot takes the highest level room the character can enter, and among those: the fullest to share, so that there is someone to share with; the emptiest to practise, for the best drop; and for both, the least crowded one that still has someone. It gets off its fusion beast on entering, so that the fusion is not spent in there.
 
 **Secret room: sharing arnebia**
 
@@ -1529,19 +1588,35 @@ The secret room allows players to share arnebia. Sharing is available once durin
 
 Uncle Farmer handles the timing by entering shortly before the half-hour mark. For example, it may enter at 10:28, share, wait until 10:30, share again, and then leave.
 
-While farming, the bot can handle this automatically. It leaves the farming area a few minutes before a half-hour sharing opportunity that has not yet been completed. The default is 10 minutes before, including travel time. It returns to farming afterwards and continues until all five daily shares are completed.
+While farming, the bot can handle this automatically, when the room is used to share and **While farming, go and share just before each half hour, then come back** is ticked. It leaves the farming area a few minutes before a half-hour sharing opportunity that has not yet been completed, goes to an instructor in town, shares, waits in the room for the half hour to start, shares again, and walks back to the farm. The default is 10 minutes before, the way there included, and it waits in the room for up to as long. Time in the room uses drop time. It continues until all five daily shares are completed.
 
-It tries to share with the players whose names you have entered first. If none of them are available, it can share with someone else in the room.
+It tries to share with the players whose names you have entered first. If none of them are available, it can share with someone else in the room. A player who has just received a share cannot receive another for about a quarter of an hour: the bot then tries the next one. With nobody to share with, the bot stays and looks at the list again every two minutes, then tries once more as the half hour starts. The game lets you into a room 8 times a day, so after two trips from the farm in a row that shared nothing, it says so and makes no trip for two hours.
 
-Practising in the secret room is a separate setting. This allows an assistant to kill monsters for you. It is set to zero minutes by default.
+A share counts only when the game confirms it; when the game says this half hour has had its share, nothing is counted. The bot says aloud what became of each share, and when it starts waiting. When the game gives no entry any more that day, it stops going. A daily visit with no practice asked is not made when there is nothing left to share.
 
-Remember that time spent in the secret room counts against your daily drop time in public areas.
+**Practising in the secret room**
+
+Practising is chosen with the **Secret room** list, with or without sharing, and lasts the minutes of **Practise for (minutes; time inside uses drop time)**, once a day: later runs of the daily chores only share. The **Room** and **Assistant** settings are also used when practising for want of potions. A room name may be typed as the game shows it. An assistant, summoned from the Secret room Manager, kills monsters for you. Your character can walk in the room but cannot attack, so no potions are needed there. Time spent in the room counts against your daily drop time in public areas.
+
+While the bot is in the room, practising or waiting for the next half hour, it looks after it:
+
+- **Full bag:** at the level set in **The bag is full at**, it throws away what Bag and supplies says (and the equipment of the ticked rarities), then puts the **Store** list away at the room's own storehouse, the Ansible Space-Time Storehouse. Only what is on the **Store** list goes in, and nothing is ever sold in there. If the bag is still full while practising, **When the bag is full** decides: **Go somewhere safe and stop** ends the practice and leaves the room; **Sell and store by these lists, then come back** goes to town and, while there is still an entry, practice time and drop time, goes back into a room and summons the assistant again; **Keep farming, just tell me** says it once and goes on practising. A visit that only waits to share leaves a full bag to the farm, which deals with it once it is back. Close to a server restart, the bot makes no town trip from the room.
+- **Corpses:** with **Harvest the monsters we kill with the learned Draw Blood, Skinning or Cut Flesh** ticked (Character → Settings → Fighting), the bot harvests every fresh corpse it can reach in the room, those left by your assistant and by other players' assistants, while your Vitality lasts and down to the Vitality you keep. With **Walk up to corpses further off** it walks up to them, up to 20 steps away; without it, only those beside you are harvested.
+- **Nothing is fought:** you cannot attack there, so monsters that hit you do not stop a walk; hurt, the bot drinks a red potion if one is left. A walk that stays stuck in the room is left after a few steps aside; no exit and no hearthstone is used to get out of it.
+- **Private messages:** a trusted player's commands are obeyed within seconds, not after the visit (a corpse being walked to is finished first). `home` leaves the room and ends the run. `come` leaves for that player, or, when the player is already beside you in the room, stays there. A `wait` logs out; the assistant and the entry are probably lost then (not tried yet).
+- **Stop:** pressing **Stop** hands the character back to you where it is, in the room: the bot says that the assistant keeps going and the drop time runs. If Daily chores run while the character is still in there and nothing is left to do in the room, the bot says so and goes out.
+- **Other stops:** pause, the farming day's stop time and, while practising or waiting to share, the drop time you save and **Stop before the next level** are all heeded (the assistant's kills give experience: practice ends once the drop time is down to what you save, or before the next level). A plan's own stops (time, kills) are not looked at in there.
+- **Kills:** as the visit ends, the bot says "secret room: the assistant killed 120 monsters", and keeps the number in the results.
+
+**Out of potions: practise before stopping**
+
+With **Before stopping, practise in the secret room** ticked (Character → Settings → Potions; off by default, and greyed while **Stop when the potions run out** is unticked), running out of potions while farming does not end the run at once. The character goes to the secret room and practises until the day's practice time is used up or the drop time is down to what you save, then the run ends as it would have, with **After farming** included. The room and the assistant are those of the **Secret room** page of Daily chores. Arnebia is shared there only when the **Secret room** list includes sharing; **Practise for** is not used. It never happens in a dungeon or while following a player. When there is no free room, no entry, no practice time or no drop time left, or the server is about to restart, the run stops as usual and says why.
 
 **Check only and automatic chores**
 
-The **Check only** option visits the relevant NPCs and reads their menus. It does not collect rewards, spend money, or enter the secret room.
+The **Check only** option visits the relevant NPCs and reads their menus. It does not collect rewards, spend money, or enter the secret room. For a chore already done that day it says so, as Start would leave it.
 
-You can also enable **Do the day's chores at the start of the first plan or script run each game day** (the **When** page). When enabled, Uncle Farmer performs the daily chores at the start of the first plan or script run of each game day, even a script with no `farm` line. A run started from a Tools window, and a **Check only**, don't do them.
+You can also enable **At the start of every plan or script run, first do the day's chores not done yet** (the **When** page). When enabled, Uncle Farmer performs, at the start of each plan or script run, the chores not yet done that game day, even for a script with no `farm` line: one that couldn't finish is tried again by the next run. If the character dies during them they go on, and after three deaths the run goes on without them. A server restart due within minutes is waited for first. A run started from a Tools window, and a **Check only**, don't do them.
 
 You can run daily chores from a script with these commands:
 

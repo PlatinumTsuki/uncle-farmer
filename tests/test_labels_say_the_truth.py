@@ -123,6 +123,42 @@ def test_a_death_number_out_of_range_written_by_hand_still_opens_the_window(fram
         d.Destroy()
 
 
+# ---------------------------------------------------------------- fighting page: how gear is repaired
+REPAIR_ENTRIES = ["Toolboxes from the bag, else the blacksmith", "Toolboxes from the bag only", "No repair"]
+
+
+@pytest.mark.parametrize("saved, shown, kept", [
+    ("toolbox_smith", 0, "toolbox_smith"),
+    ("toolbox", 1, "toolbox"),
+    ("off", 2, "off"),
+    ("hammer", 1, "toolbox"),       # a value of no choice: toolboxes only, as the bot reads it
+])
+def test_the_repair_choice_shows_the_saved_value_and_keeps_it(
+        frame: Any, saved: str, shown: int, kept: str) -> None:
+    d = character(frame, repair_with=saved)
+    assert field(d.repair) == "Repair gear:"
+    assert [d.repair.GetString(i) for i in range(d.repair.GetCount())] == REPAIR_ENTRIES
+    assert d.repair.GetSelection() == shown
+    assert save_unchanged(d)["repair_with"] == kept
+
+
+@pytest.mark.parametrize("chosen, value", [(0, "toolbox_smith"), (1, "toolbox"), (2, "off")])
+def test_the_repair_choice_saves_what_is_chosen(frame: Any, chosen: int, value: str) -> None:
+    d = character(frame, repair_with="off" if chosen != 2 else "toolbox_smith")
+    d.repair.SetSelection(chosen)
+    assert save_unchanged(d)["repair_with"] == value
+
+
+@pytest.mark.parametrize("old, shown", [("toolbox", 0), ("off", 2)])
+def test_an_older_profiles_repair_box_opens_as_its_choice(frame: Any, old: str, shown: int) -> None:
+    settings.save_profile(HERO, {"repair_with": old})        # as saved by a version with the check box
+    d = character(frame)
+    try:
+        assert d.repair.GetSelection() == shown
+    finally:
+        d.Destroy()
+
+
 # ---------------------------------------------------------------- fighting page: corpses, fight back
 def test_the_corpse_labels_carry_the_engines_own_numbers(frame: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     d = character(frame)
@@ -210,6 +246,27 @@ def test_the_potions_run_out_box_says_what_a_class_that_heals_does_and_saves_as_
     assert "not red ones for a class that heals with its own skill" in label
     assert "while a restock rule brings more" in label
     assert save_unchanged(d)["stop_when_out_of_potions"] is False
+
+
+def test_practising_before_the_potion_stop_is_off_in_an_old_profile_and_saves_as_before(frame: Any) -> None:
+    d = character(frame)
+    assert not d.practise_out.GetValue() and d.practise_out.IsEnabled()
+    label = plain(d.practise_out.GetLabel())
+    assert "secret room" in label and "no potions needed" in label and "Daily chores" in label
+    assert save_unchanged(d)["practise_when_out_of_potions"] is False
+
+
+def test_practising_follows_the_potion_stop_box_and_is_saved_when_ticked(frame: Any) -> None:
+    d = character(frame, stop_when_out_of_potions=False, practise_when_out_of_potions=True)
+    assert d.practise_out.GetValue() and not d.practise_out.IsEnabled()     # nothing to do without the stop
+    for on in (True, False, True):
+        d.potions_out.SetValue(on)
+        tick = wx.CommandEvent(wx.wxEVT_CHECKBOX, d.potions_out.GetId())
+        tick.SetEventObject(d.potions_out)
+        d.potions_out.GetEventHandler().ProcessEvent(tick)
+        assert d.practise_out.IsEnabled() is on
+    saved = save_unchanged(d)
+    assert saved["practise_when_out_of_potions"] is True and saved["stop_when_out_of_potions"] is True
 
 
 # ---------------------------------------------------------------- travel and the end of a run
@@ -560,7 +617,7 @@ def test_the_chores_box_says_a_plan_or_script_run_and_keeps_its_key(frame: Any) 
     d = ChoresDialog(frame, HERO)
     try:
         assert plain(d.before.GetLabel()) == (
-            "Do the day's chores at the start of the first plan or script run each game day")
+            "At the start of every plan or script run, first do the day's chores not done yet")
         assert d.before.GetValue() is True
     finally:
         d.Destroy()

@@ -190,6 +190,8 @@ PROFILE_DEFAULTS: dict[str, Any] = {
     "max_deaths": 3,          # the run goes on after each death but the last: it stops at this one (0 also means never)
     "panic_after": 3.0,       # ...for this many seconds
     "stop_when_out_of_potions": True,  # the last red (or blue) potion is gone: end the run (restocked ones excepted)
+    # ... and, farming outside a dungeon, practise in the secret room (no potions needed there) before ending it
+    "practise_when_out_of_potions": False,
     "walk_diagonal": True,    # walk on the slant across open ground (both direction keys held at once)
     "chase_range": 40,        # on a patrol loop: chase monsters at most this many walking steps away
     "boss_distance": 40,      # steps kept from a boss in sight (engine/bosses.py); 0: no keeping away
@@ -206,7 +208,9 @@ PROFILE_DEFAULTS: dict[str, Any] = {
     "no_kill_minutes": 10,    # farming: no kill for this long -> another part of the map, the third time stop (engine/watchdog.py); 0: off
     "rest_below": 60,         # HP % under which we rest (drinking) before taking on the next monster
     "rest_until": 90,         # HP % a rest waits for
-    "repair_with": "toolbox",  # repair the gear when the game warns: "toolbox" (from the bag) or "off"
+    # repair the gear when the game warns: "toolbox_smith" (a toolbox from the bag, else a city blacksmith),
+    # "toolbox" (from the bag only) or "off"
+    "repair_with": "toolbox_smith",
     "stop_when_gear_broken": True,  # gear broke and nothing can repair it: go somewhere safe and stop
     "stuck_limit": 6,         # stop after this many stuck walks in a row
     "fight_back": True,       # when hit while walking or travelling, fight back, then go on
@@ -467,6 +471,7 @@ class Profile(BaseModel):
     max_deaths: int = PROFILE_DEFAULTS["max_deaths"]
     panic_after: float = PROFILE_DEFAULTS["panic_after"]
     stop_when_out_of_potions: bool = PROFILE_DEFAULTS["stop_when_out_of_potions"]
+    practise_when_out_of_potions: bool = PROFILE_DEFAULTS["practise_when_out_of_potions"]
     walk_diagonal: bool = PROFILE_DEFAULTS["walk_diagonal"]
     chase_range: int = PROFILE_DEFAULTS["chase_range"]
     rest_below: int = PROFILE_DEFAULTS["rest_below"]
@@ -1237,6 +1242,9 @@ UPGRADES: list[Callable[[dict[str, Any]], None]] = [
     # effect. Gathering follows it now, so it is off until the player ticks it: a profile saves every
     # value, so a saved true is only that old default. Unticked once; a tick made after this stays.
     _upgrade_once("only_this_run_unticked", "only_this_run", (True,), False),
+    # Before the blacksmith, "toolbox" was the ticked box's only value: it becomes the new default once;
+    # "off" stays, and "toolboxes only" chosen after this stays too.
+    _upgrade_once("repair_smith", "repair_with", ("toolbox", None), "toolbox_smith"),
     _fill_empty_numbers,
     _upgrade_empty_keys,
 ]
@@ -1246,7 +1254,7 @@ UPGRADES: list[Callable[[dict[str, Any]], None]] = [
 # with those changes marked as made (read_profile_import).
 ONE_TIME_MARKS = ("shard_lists", "potions_auto", "pet_potions_auto", "sheet_quiet", "no_damage_quick",
                   "bag_really_full", "class_reach", "skip_before_ticked", "low_hp_defaults",
-                  "only_this_run_unticked")
+                  "only_this_run_unticked", "repair_smith")
 # What tells a profile as the app saved it from a file written by hand for a few choices: the app saves
 # every value, these three since its first version, and a hand-made file hardly names them all. One of
 # them proves nothing: the attack keys or the PK mode alone (PROFILE_MARKS) are a likely thing to write.

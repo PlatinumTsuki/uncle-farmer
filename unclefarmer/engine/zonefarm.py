@@ -316,7 +316,8 @@ def _by_talent(bot: Bot, st: ZoneState, snap: dict[str, Any], zone: dangerzones.
         _give_up(st)
     prey = _prey(bot, st, snap, zone)
     me = snap["self"]
-    healthy = me.get("hp", 0) >= ENTER_HP * (me.get("maxhp") or 1)
+    hp, top = bot.own_hp(me)          # (no beast goes in here: a Swift one's empty HP isn't waited for)
+    healthy = hp >= ENTER_HP * top
     if healthy and beasts.attacked_since(bot) >= ENTER_QUIET:
         _go_in(bot, st, zone, "talent", None)
         return False

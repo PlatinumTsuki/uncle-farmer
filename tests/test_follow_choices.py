@@ -146,6 +146,9 @@ class Walker:
         self.lines: list[str] = []
         self.clock = Clock()
 
+    def map_id(self) -> int:
+        return 5281                        # an ordinary map: fighting is possible
+
     def fresh_attackers(self) -> set[int]:
         return set()
 

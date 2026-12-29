@@ -17,7 +17,7 @@ from ...i18n import _, label_name
 from .. import beasts, combat, fieldnotes, followopts, hazards, poisonmap
 from ...nearby import OWNER
 from .base import (DIRECTIONS, GOAL_SEARCH, NPC_HP, STOPPING, GameLost, NoWay, Respawned, Stopped, WrongCharacter,
-                   note_failure, snap_map)
+                   in_secret_room, note_failure, snap_map)
 from .parts import as_bot, Parts
 
 
@@ -148,6 +148,8 @@ class WalkingMixin(Parts):
         if now < getattr(self, "_attacks_ignored_until", 0.0) or now < getattr(self, "_attack_look_at", 0.0):
             return False
         self._attack_look_at = now + self.ATTACK_EVERY
+        if in_secret_room(self):
+            return False      # nothing there can be fought: the walk goes on
         return bool(self.attackers())
 
     def ground(self, mid: int) -> MapModel:
@@ -449,9 +451,10 @@ class WalkingMixin(Parts):
 
     def _speed_up(self, here: tuple[int, int], hops: list[tuple[int, int]]) -> None:
         """A long walk on foot starts with a speed skill when one is up (Phase 1b item 4). Not on a
-        beast (a Swift beast casts nothing and is faster anyway), not while a fight holds us."""
+        beast (a Swift beast casts nothing and is faster anyway), not while a fight holds us, nor
+        while the skills are held (skills_blocked: a walk to a corpse in a secret room)."""
         sb = getattr(self, "skillbook", None)
-        if sb is None or not sb.ok or self.in_fight or self.walk_only:
+        if sb is None or not sb.ok or self.in_fight or self.walk_only or getattr(self, "skills_blocked", False):
             return
         if self.hops_length(here, hops) < combat.SPEED_WALK_MIN:
             return
@@ -479,9 +482,10 @@ class WalkingMixin(Parts):
         2026-12-09): so only with a living monster selected that stands so that the landing,
         12 tiles away from it, lies on the planned way at least JUMP_GAIN steps on, the line there
         walkable. Turning to face away did nothing: 5,654 presses of a week's walks gave 424
-        jumps. True when we jumped."""
+        jumps. Not while the skills are held (skills_blocked). True when we jumped."""
         sb = getattr(self, "skillbook", None)
-        if sb is None or not sb.ok or self.in_fight or self.walk_only or not hops:
+        if (sb is None or not sb.ok or self.in_fight or self.walk_only or not hops
+                or getattr(self, "skills_blocked", False)):
             return False
         now = self.clock.time()
         if now < self.__dict__.get("jump_refused_until", 0.0):
@@ -575,7 +579,7 @@ class WalkingMixin(Parts):
             hazards.require_out(as_bot(self))    # (engine/hazards; no walk goes on from a zone we can't leave)
         if self.map_id() != mid:
             return True
-        if getattr(self, "traveling", False) and not self.in_fight:
+        if getattr(self, "traveling", False) and not self.in_fight and not in_secret_room(self):
             self._note_walk_left()
             beasts.ensure(as_bot(self), beasts.TRAVEL)
             return self.map_id() != mid
@@ -856,6 +860,8 @@ class WalkingMixin(Parts):
                 read()          # the casts of the last seconds noted first (at most every 0.5 s)
             notes.stuck(self.clock.time(), getattr(self, "character", None), getattr(self, "_snap_map_id", None),
                         me, cell, self.stuck_in_a_row, bool(self.in_fight))
+        if in_secret_room(self):
+            return self._stuck_in_a_room(at)
         if not self.in_fight:
             self.fight_back()
             # (on the way out of a poisoned map, or of a zone still protected: only what blocks us)
@@ -878,9 +884,25 @@ class WalkingMixin(Parts):
                 held.told = True        # (_stone_out said it aloud already: the run's end writes it down only)
                 raise held
             raise Stopped(_("stuck near {cell} and every way out failed - stopping", cell=at))
+        self._step_aside(at)
+        return False
+
+    def _step_aside(self, at: str) -> None:
         self.log(_("stuck near {cell}, stepping aside", cell=at))
         self.key(self.move_key(random.choice(list(DIRECTIONS.values()))), 400)
-        return False
+
+    def _stuck_in_a_room(self, at: str) -> bool:
+        """A stuck walk in a secret room (a corpse, the Manager, the storehouse): a step aside, and after
+        stuck_limit stucks in a row the walk is left - nothing is fought, and no exit or hearthstone
+        takes us out. True when the walk ends here."""
+        if self.stuck_in_a_row < self.p["stuck_limit"]:
+            self._step_aside(at)
+            return False
+        if self.world_frozen():
+            raise GameLost(_("the game seems frozen: nothing in it has moved - it is opened again"))
+        self.stuck_in_a_row = 0
+        self.log(_("stuck near {cell} in the secret room - leaving that walk", cell=at))
+        return True
 
     def get_unstuck(self, at: str) -> bool:
         """Stuck again and again in one place: fight what is near, then try every way out before
@@ -944,10 +966,11 @@ class WalkingMixin(Parts):
         return self.go_home(tries=1)
 
     def _must_stay(self, mid: int) -> bool:
-        """Stuck here, must the way out stay on this map (no exit, no hearthstone)? In a dungeon or a
-        wedding hall, or inside an instance (a follower in its player's dungeon too)."""
+        """Stuck here, must the way out stay on this map (no exit, no hearthstone)? In a dungeon, a
+        wedding hall or a secret room, or inside an instance (a follower in its player's dungeon too)."""
         from .. import dungeonhold
-        return bool(dungeonhold.kept(mid) or getattr(self, "in_instance", False))
+        return bool(dungeonhold.kept(mid) or getattr(self, "in_instance", False)
+                    or atlas.kind(mid) == "secret_room")
 
     def _away(self, mid: int, start: dict[str, Any]) -> bool:
         """On another map, or 6 tiles or more from where the stuck was."""
@@ -1031,6 +1054,8 @@ class WalkingMixin(Parts):
         fight_back, off for these walks, did nothing). Fight those - only those - and walk on.
         Walking out of a poisoned map or a danger zone, only while it still may fight there: asked
         again between the fights (a protection lost in one ends them)."""
+        if in_secret_room(self):
+            return              # nothing there can be fought
         def may_clear() -> bool:
             return poisonmap.clearing(self) or hazards.clearing(as_bot(self))
         on_the_way_out = may_clear()

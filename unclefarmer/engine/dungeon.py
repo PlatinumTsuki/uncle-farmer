@@ -61,7 +61,7 @@ from .. import atlas, dungeons, jsonio, knowledge
 from ..clock import clock_for
 from ..link import AgentError
 from ..i18n import N_, _
-from . import beasts, chores, combat, keyslots, pets, restarts, town, xpcard
+from . import beasts, chores, combat, keyslots, pets, restarts, smith, town, xpcard
 from .bot import Bot, Stopped
 from .botparts.base import potion_kind
 
@@ -231,6 +231,8 @@ def get_supplies(b: Bot, cfg: dict[str, Any], check_only: bool = False) -> list[
               speak=True)
     if not check_only and town.needs(b, rules, True):
         town.restock(b, rules, start=True)
+    if not check_only:
+        smith.trip(b)                   # before the door: from inside there is no going
     short = ["%s %d/%d" % (r["item"], have, want) for r, have, want in town.needs(b, rules, True)]
     if short:
         b.log(_("short of supplies for the dungeon: {what}", what=", ".join(short)), speak=True)

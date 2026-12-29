@@ -169,7 +169,7 @@ def test_the_limit_shown_stops_a_weak_box_for_a_higher_character(monkeypatch: py
     b = GameBot(85, {"Small Toolbox": 1, "Alloy Toolbox": 1})
     tools = [("Small Toolbox", None, 1), ("Alloy Toolbox", None, 1)]   # as if the Small one came first
 
-    def first_small(bot: Any) -> list[tuple[str, str | None, int]]:
+    def first_small(bot: Any, need: Any = ()) -> list[tuple[str, str | None, int]]:
         return list(tools)
     monkeypatch.setattr(repair, "toolboxes", first_small)
     assert repair.repair(as_bot(b)) is True

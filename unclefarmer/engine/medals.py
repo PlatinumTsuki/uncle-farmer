@@ -98,8 +98,20 @@ def bonus_of(text: str) -> str:
     return ("plus: " + m.group(1).strip()) if m else ""
 
 
-def details(b: Bot, uid: int, name: str) -> str | None:
-    """A piece's details as the game says them for the details key, or None when none came."""
+def _is_of(text: str, name: str) -> bool:
+    """Is a details line that piece's? It starts with the piece's name; an enhanced piece's has its prefix
+    before it ("Great  Sunfire boots; durability ..."), which `mem equipment` leaves out."""
+    name = display(name).lower()
+    first, more, _rest = text.partition(";")
+    head = display(first).lower()
+    # (the name at the end only for a line of that shape: the game says other lines that end with one)
+    return head.startswith(name) or (bool(more) and head.endswith(" " + name))
+
+
+def details(b: Bot, uid: int, name: str, having: str = "") -> str | None:
+    """A piece's details as the game says them for the details key, or None when none came. having: a
+    word the line must hold too, for a caller that reads it while the game says other things of the
+    piece."""
     from .chores import said_mark, said_since
     mark = said_mark(b)
     if not mark:                     # no clock from the agent: every old line would count as the answer
@@ -107,10 +119,9 @@ def details(b: Bot, uid: int, name: str) -> str | None:
     if not b.a.send("gearinfo %d" % uid).startswith("asked"):
         return None
     end = b.clock.time() + DETAILS_WAIT
-    start = name.strip().lower()
     while True:
         for text in said_since(b, mark):
-            if text.strip().lower().startswith(start):
+            if _is_of(text, name) and having in text.lower():
                 return text
         if b.clock.time() >= end:
             return None

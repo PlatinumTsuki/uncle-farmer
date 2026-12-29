@@ -21,8 +21,8 @@ from ..clock import CLOCK, Clock, clock_for
 from ..errors import carry_on
 from ..i18n import _
 from ..link import agents, AgentError, AgentLink, server_name
-from . import (chain, chores, deadserver, hazards, keyboard, keyslots, medals, poisonmap, restarts, resume, takeback, talents,
-               teamlead, town, triggers, xpcard)
+from . import (activities, chain, chores, deadserver, hazards, keyboard, keyslots, medals, poisonmap, restarts, resume,
+               smith, takeback, talents, teamlead, town, triggers, xpcard)
 from .bot import Bot, Respawned, Stopped
 from .botparts.base import AGENT_SHEET, GameBroken, GameLost, WrongCharacter
 from .botparts.parts import Sighting, Where
@@ -47,6 +47,7 @@ AGENT_RECONNECT = 70 # from here `reconnect <id>` logs a dropped game back in wi
 # list or any other tool, nor a script with no farm line.
 TEAM_AT_END_TOOLS = ("dungeon",)
 LOGIN_MOST = 120.0   # seconds one login back may take: the agent's own steps end within about 60
+CHORE_DEATHS = 3     # deaths during the chores before farming, then the run goes on without them
 def _write_log(line: str) -> None:
     """Every run line to today's log; a broken log must never stop a run (applog says so once)."""
     applog.write(line)
@@ -870,11 +871,7 @@ class Run(threading.Thread):
                     self._before_farming()
                 self._farming_talents(bot, script)
                 self._farming_medals(bot)
-            cfg = chores.config(bot.p)
-            if cfg.get("before_farming") and chores.due(self.profile or self.character, cfg):
-                bot.log(_("the day's chores first"))
-                with stats.doing(bot, "chores"):
-                    chores.run(bot, cfg)
+            self._chores_first(bot, script)
         bot.team_at_end = self._team_at_end(script)
         self._keep_place()
         script.run()
@@ -888,6 +885,24 @@ class Run(threading.Thread):
                 continue
         self.ended_by_itself = True
         return None
+
+    def _chores_first(self, bot: Bot, script: Runner) -> None:
+        """Character settings: the day's chores not done yet, before the plan or script begins. After
+        a death they go on (what is done isn't done again); after CHORE_DEATHS the run goes on
+        without them."""
+        cfg = chores.config(bot.p)
+        if not cfg.get("before_farming") or not chores.due(self.profile or self.character, cfg):
+            return
+        bot.log(_("the day's chores first"), speak=True)
+        self._keep_before_script(script)
+        for attempt in range(1, CHORE_DEATHS + 1):
+            try:
+                activities.run(bot, "chores")       # (waits for a restart due within minutes)
+                return
+            except Respawned:
+                if attempt < CHORE_DEATHS:
+                    bot.log(_("died during the day's chores - going on with them"), speak=True)
+        bot.log(_("died every time during the day's chores - leaving them for now"), speak=True)
 
     def _out_of_danger_at_start(self, bot: Bot) -> None:
         """A run that starts inside a danger zone, or on a map poisoned all over, walks out of it first.
@@ -924,6 +939,8 @@ class Run(threading.Thread):
             if not broken and self._server_was_dead(bot, e):
                 return reason
             if not broken:
+                if getattr(e, "asked", False):
+                    smith.not_at_the_end(bot)      # a player called: no detour to a blacksmith on the way
                 self.guard(bot, finish=not getattr(e, "stay", False))
                 hazards.stopped(bot)          # (a Stop pressed while guarding in a zone)
                 self._left_in_zone(bot)
@@ -1051,8 +1068,9 @@ class Run(threading.Thread):
             stuck = getattr(e, "stuck_in_zone", False)
             if stuck:
                 self._stuck_after(e)
-            elif getattr(e, "final", False) and not (getattr(e, "asked", False) or getattr(e, "stay", False)):
-                raise
+            elif getattr(e, "final", False) and not (getattr(e, "asked", False) or getattr(e, "stay", False)
+                                                      or getattr(e, "gear_broken", False)):
+                raise       # (gear: the run is at its end already - only said)
             self.log(_("the usual medals weren't put back: {err}", err=e))
             if stuck:
                 self._watch_handed_over(bot)
@@ -1082,8 +1100,9 @@ class Run(threading.Thread):
             stuck = getattr(e, "stuck_in_zone", False)
             if stuck:
                 self._stuck_after(e)
-            elif getattr(e, "final", False) and not (getattr(e, "asked", False) or getattr(e, "stay", False)):
-                raise
+            elif getattr(e, "final", False) and not (getattr(e, "asked", False) or getattr(e, "stay", False)
+                                                      or getattr(e, "gear_broken", False)):
+                raise       # (gear: the run is at its end already - only said)
             self.log(_("the usual talents weren't put back: {err}", err=e))
             if stuck:
                 self._watch_handed_over(bot)
@@ -1256,6 +1275,7 @@ class Run(threading.Thread):
             return
         self._take_start(row)
         self._take_bag(row)
+        self._take_potions(row)
         if self._carrying_on_after_list():
             self.carried_in_after, self.stage = True, "after"
             saved: Any = row.get("after_done")
@@ -1317,6 +1337,14 @@ class Run(threading.Thread):
         name = where[3] if len(where) > 3 else None
         bot.start_name = name if isinstance(name, str) else None
 
+    def _take_potions(self, row: dict[str, Any]) -> None:
+        """A run cut while it practised in the secret room for want of potions: the empty bag still
+        stops it at its farm, rather than be taken for a bag that never had any. A row without it,
+        or a damaged one, changes nothing."""
+        out: Any = row.get("potions_out")
+        if self.bot is not None and isinstance(out, list):
+            self.bot.had_potions([k for k in cast("list[Any]", out) if isinstance(k, str)])
+
     def _take_bag(self, row: dict[str, Any]) -> None:
         """The bag the first part of this run began with (only_this_run: what was ours, not the run's):
         a run carried on is the same run, so what its first part picked up is still its own - taken up
@@ -1360,23 +1388,7 @@ class Run(threading.Thread):
                 where = {"path": [], "vars": {}, "minutes": 0.0, "kills": 0}   # the script is over: only its list is left
             if where is None:
                 return
-            row = dict(where, item="%s:%s" % (getattr(self, "kind", ""), self.title), title=self.title,
-                       text=resume.fingerprint(self.text), before_done=self.before_farming_done,
-                       saved=time.time())
-            place: Where | None = getattr(self.bot, "start_place", None)
-            if place:                  # the whole run's start, kept through every part carried on
-                row["start"] = [int(place[0]), int(place[1]), int(place[2]), getattr(self.bot, "start_name", None)]
-            bag = resume.bag_row(self.bot)
-            if bag is not None:        # the bag the run began with: what was already in it is not the run's
-                row["bag_start"] = bag
-            if after:
-                row["stage"] = "after"
-                row["after_done"] = list(self.after_done)
-            if self.before_places:     # what the Before farming list's steps fixed (XP loser: what is lost)
-                row["before_places"] = copy.deepcopy(self.before_places)
-            tally = self.tally
-            if tally is not None:      # the first part's start names the whole run's parts
-                row["chain"] = tally.chain or stats.start_stamp(tally.started)
+            row = self._row_of(where, after)
             with self.place_lock:
                 # A place read as the script's own lines ended (or on_stop did) is older than the one the
                 # script's thread keeps itself at that moment: writing it would put the run back where it was.
@@ -1385,6 +1397,47 @@ class Run(threading.Thread):
                         self.body_row = dict(row, day=daily.game_day())      # (see _body_place_back)
                     resume.save(key, row)
         except Exception as e:      # a place that can't be kept must never stop the run
+            carry_on(e, "keeping the run's place")
+
+    def _row_of(self, where: dict[str, Any], after: bool) -> dict[str, Any]:
+        """The row the run's place is saved as: where the script is, and what the run keeps with it."""
+        row = dict(where, item="%s:%s" % (getattr(self, "kind", ""), self.title), title=self.title,
+                   text=resume.fingerprint(self.text), before_done=self.before_farming_done,
+                   saved=time.time())
+        place: Where | None = getattr(self.bot, "start_place", None)
+        if place:                  # the whole run's start, kept through every part carried on
+            row["start"] = [int(place[0]), int(place[1]), int(place[2]), getattr(self.bot, "start_name", None)]
+        without: list[str] = getattr(self.bot, "practising_without", [])
+        if without:                # out of potions, practising: a run carried on stops for them again
+            row["potions_out"] = list(without)
+        bag = resume.bag_row(self.bot)
+        if bag is not None:        # the bag the run began with: what was already in it is not the run's
+            row["bag_start"] = bag
+        if after:
+            row["stage"] = "after"
+            row["after_done"] = list(self.after_done)
+        if self.before_places:     # what the Before farming list's steps fixed (XP loser: what is lost)
+            row["before_places"] = copy.deepcopy(self.before_places)
+        tally = self.tally
+        if tally is not None:      # the first part's start names the whole run's parts
+            row["chain"] = tally.chain or stats.start_stamp(tally.started)
+        return row
+
+    def _keep_before_script(self, script: Runner) -> None:
+        """The run's place saved before the day's chores: the Before farming list is over (or was
+        skipped), and a game lost during them must not bring it back. A run carried on keeps the
+        place it carries on from."""
+        key = self.profile
+        if script is not self.script or not key:     # (only a plan or a script keeps its place)
+            return
+        self.before_farming_done = True
+        try:
+            where: dict[str, Any] = {"path": [], "vars": {}, "minutes": 0.0, "kills": 0}
+            row = self._row_of(dict(self.resume_row or where), False)
+            with self.place_lock:
+                if not self.place_done:
+                    resume.save(key, row)
+        except Exception as e:
             carry_on(e, "keeping the run's place")
 
     def _settle_place(self) -> None:

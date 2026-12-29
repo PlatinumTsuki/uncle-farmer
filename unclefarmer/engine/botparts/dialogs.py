@@ -147,13 +147,16 @@ class DialogsMixin(Parts):
         out = [e.get("text"), e.get("raw")] + [e.get(k) for k in ("f", "g", "h", "i")]
         return [t for t in out + list(e.get("options") or []) if t]
 
-    def find_entry(self, top: dict[str, Any] | None, pattern: str) -> tuple[int, int] | None:
+    def find_entry(self, top: dict[str, Any] | None, pattern: str, nth: int = 0) -> tuple[int, int] | None:
+        """nth: pass over that many matching entries, for entries worded alike."""
         if not top:
             return None
         for r, row in enumerate(top["rows"]):
             for c, e in enumerate(row):
                 if e and any(travel.matches(pattern, t) for t in self.entry_texts(e)):
-                    return r, c
+                    if not nth:
+                        return r, c
+                    nth -= 1
         return None
 
     def wait_dialog(self, seconds: float = 3.0, want_open: bool = True) -> dict[str, Any] | None:
@@ -225,7 +228,7 @@ class DialogsMixin(Parts):
         return None
 
     def choose(self, pattern: str, row: str | None = None, keys: bool = False,
-               still: Callable[[], bool] | None = None) -> dict[str, Any] | None:
+               still: Callable[[], bool] | None = None, nth: int = 0) -> dict[str, Any] | None:
         """Pick the entry matching pattern in the open dialog, then Enter. row: only in the row
         whose first entry matches it (find_in_row). Returns the entry, or None if nothing was
         chosen - and then the reason is in the log (spoken when it is one the player can act on).
@@ -247,7 +250,9 @@ class DialogsMixin(Parts):
         same instant.
 
         still: asked just before choosing, after that wait; False (what the menu is about is gone):
-        nothing is chosen, and the caller says why."""
+        nothing is chosen, and the caller says why.
+
+        nth (without row): the entry after nth matching ones, where several are worded alike."""
         if self.p.get("menu_keys_retry", False):
             self.sleep(MENU_WAIT)
         if still is not None and not still():
@@ -255,7 +260,7 @@ class DialogsMixin(Parts):
         reading = 0
         while True:
             reading += 1
-            seen = self._entry_in_menu(pattern, row)
+            seen = self._entry_in_menu(pattern, row, nth)
             if seen is None:
                 return None
             d, top, where = seen
@@ -288,7 +293,8 @@ class DialogsMixin(Parts):
             # the menu was sent again between the reading and the choice: nothing was chosen, read it again
         return self._choose_with_keys(top, r, c, depth, name, entry)
 
-    def _entry_in_menu(self, pattern: str, row: str | None) -> tuple[dict[str, Any], dict[str, Any], tuple[int, int] | None] | None:
+    def _entry_in_menu(self, pattern: str, row: str | None,
+                       nth: int = 0) -> tuple[dict[str, Any], dict[str, Any], tuple[int, int] | None] | None:
         """The open dialog, its top menu and where the entry is in it (None for "not in it"), waiting
         briefly for it to fill: a menu opened a moment ago may still be empty or
         partly there. None when there is nothing to choose in: a text box is open, no menu is open, or
@@ -306,7 +312,10 @@ class DialogsMixin(Parts):
         wait = MENU_RESPONSE_WAIT if menus.has_entries(top) else MENU_PLACEHOLDER_WAIT
         end = self.clock.time() + wait
         while True:
-            where = self.find_entry(top, pattern) if row is None else self.find_in_row(top, row, pattern)
+            if row is not None:
+                where = self.find_in_row(top, row, pattern)
+            else:
+                where = self.find_entry(top, pattern, nth) if nth else self.find_entry(top, pattern)
             remaining = end - self.clock.time()
             if where is not None or instance is None or remaining <= 0:
                 return d, top, where

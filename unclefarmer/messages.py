@@ -558,11 +558,14 @@ class Messenger(threading.Thread):
             return _("Not logged in.")
         me = s["self"]
         run = self.host.run_for(self.pid)
-        hp = int(100 * me.get("hp", 0) / max(1, me.get("maxhp", 1)))
+        # (by our own maximum, as the bot's potions go: what a Swift beast adds is empty)
+        bot = run.bot if run else None
+        hp = min(100, int(100 * me.get("hp", 0) / max(1, me.get("maxhp", 1) - getattr(bot, "swift_hp", 0))))
         vit: dict[str, Any] = me.get("vitals") or {}
         sheet: dict[str, Any] = me.get("sheet") or {}
         mp: int = vit.get("mp", sheet.get("mp", -1))
-        mp_part = ", MP %d%%" % int(100 * mp / sheet["maxmp"]) if mp >= 0 and sheet.get("maxmp") else ""
+        maxmp: int = getattr(bot, "maxmp", 0) or sheet.get("maxmp", 0)
+        mp_part = ", MP %d%%" % min(100, int(100 * mp / maxmp)) if mp >= 0 and maxmp else ""
         where = s["map"]["name"]
         p = nearby.pet(s)
         if p and p["maxhp"]:
@@ -780,6 +783,7 @@ class Messenger(threading.Thread):
             closer(bot)
             done = Stopped(_("went to {name} as they asked", name=name))
             done.stay = True              # the run ends beside them, not at its end place
+            done.friend = name            # (a secret room isn't left when they are in it with us)
             done.final = True             # asked once: no task may pass over it and go on
             raise done
 

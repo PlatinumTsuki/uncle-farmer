@@ -25,6 +25,7 @@ from .teamtab import load_team, save_team, team_page
 from .triggers import SequenceEditor
 
 STYLES = ("auto", "follow", "stationary")
+REPAIR_WITH = ("toolbox_smith", "toolbox", "off")      # the "Repair gear" choice, in its list's order
 # The fighting choices of the character window's own page, put back to their defaults by Advanced
 # settings' "Reset the fighting settings" (with its own pages' fine tuning and the skills' uses).
 MAIN_FIGHTING = ("attack_style", "fight_back", "nearest_monster", "fight_locked", "shoot_while_walking",
@@ -380,8 +381,16 @@ class ProfileDialog(Dialog):
             _("Stop when the next level needs less than (experience):"),
             max(1, int(p.get("level_keep_xp", 100000) or 100000)), 1, settings.LEVEL_KEEP_MOST)
         f = group(panel, box, _("Gear"))
-        self.repair = f.check(_("Repair &gear with toolboxes from the bag"), p.get("repair_with", "toolbox") != "off")
+        self.repair = f.choice(_("Repair &gear:"), [
+            _("Toolboxes from the bag, else the blacksmith"), _("Toolboxes from the bag only"), _("No repair")],
+            pick(REPAIR_WITH, p.get("repair_with"), 1))      # a value of no choice: toolboxes only, as the bot reads it
         self.gear_stop = f.check(_("Stop if broken gear can't be repaired"), p.get("stop_when_gear_broken", True))
+        self.repair.Bind(wx.EVT_CHOICE, lambda e: (e.Skip(), self.enable_gear_stop()))
+        self.enable_gear_stop()
+
+    def enable_gear_stop(self) -> None:
+        """With no repair there is no stop for broken gear either: the box is greyed, its value kept."""
+        self.gear_stop.Enable(REPAIR_WITH[max(0, self.repair.GetSelection())] != "off")
 
     def bosses_page(self, nb: wx.Notebook) -> None:
         """The Bosses tab (engine/bosses.py): the steps kept from a boss, what to do about one that
@@ -459,6 +468,11 @@ class ProfileDialog(Dialog):
         self.potions_out = f.check(_("Stop when the potions run &out (not red ones for a class that heals with its "
                                      "own skill, nor while a restock rule brings more)"),
                                    p.get("stop_when_out_of_potions", True))
+        self.practise_out = f.check(_("Before stopping, practise in the secret &room (no potions needed there; room "
+                                      "and assistant: Tools, Daily chores, Secret room)"),
+                                    p.get("practise_when_out_of_potions", False))
+        self.potions_out.Bind(wx.EVT_CHECKBOX, lambda e: (e.Skip(), self.enable_practise()))
+        self.enable_practise()
         f = group(panel, box, _("Checking vitals"))
         self.health_only_in_combat = f.check(
             _("Ask for HP, MP and the pet's vitals only at the start and in &combat"),
@@ -782,6 +796,10 @@ class ProfileDialog(Dialog):
             c.Enable(on)
             enable_label(c, on)
 
+    def enable_practise(self) -> None:
+        """Practising comes at the stop for want of potions: with no such stop there is nothing to choose."""
+        self.practise_out.Enable(self.potions_out.GetValue())
+
     def show_potion(self, kind: str) -> None:
         ui = self.potion_ui[kind]
         what = kind.upper()
@@ -988,7 +1006,7 @@ class ProfileDialog(Dialog):
         p["drop_keep_minutes"] = self.drop_keep.GetValue()
         p["stop_before_level"] = self.level_stop.GetValue()
         p["level_keep_xp"] = self.level_keep.GetValue()
-        p["repair_with"] = "toolbox" if self.repair.GetValue() else "off"
+        p["repair_with"] = REPAIR_WITH[self.repair.GetSelection()]
         p["stop_when_gear_broken"] = self.gear_stop.GetValue()
         for kind, ui in self.potion_ui.items():
             chosen = ui["values"][max(0, ui["choice"].GetSelection())]
@@ -998,6 +1016,7 @@ class ProfileDialog(Dialog):
         p["mp_use"] = self.mp_use.GetValue()
         p["heal_with_skill"] = self.heal_skill.GetValue()
         p["stop_when_out_of_potions"] = self.potions_out.GetValue()
+        p["practise_when_out_of_potions"] = self.practise_out.GetValue()
         p["health_only_in_combat"] = self.health_only_in_combat.GetValue()
         p["speed_beast"] = self.speed_values[max(0, self.speed_beast.GetSelection())]
         p["end_with_hearthstone"] = self.end_hearth.GetValue()

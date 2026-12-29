@@ -264,6 +264,9 @@ class StuckBot(walking.WalkingMixin):
         self.keys: list[str] = []
         self.logs: list[str] = []
 
+    def map_id(self) -> int:
+        return 5281                        # an ordinary map, not a secret room
+
     def me(self) -> dict[str, Any]:
         out: dict[str, Any] = {"x": 5.0, "y": 5.0}
         if self.speed is not None:
@@ -415,6 +418,10 @@ def test_a_long_walks_shadow_steps_is_heard_at_once(monkeypatch: pytest.MonkeyPa
         return []
     monkeypatch.setattr(walking.beasts, "owned", no_beasts)
     w = SpeedWalker(clock, sb)
+    w.skills_blocked = True                        # held (a walk to a corpse in a secret room): no press
+    w._speed_up((0, 0), [(60, 0)])
+    assert w.pressed == [] and heard == []
+    w.skills_blocked = False
     w._speed_up((0, 0), [(60, 0)])
     assert len(w.pressed) == 1 and heard == ["Shadow Steps"]
     assert any("Shadow Steps for a long walk" in line for line in w.logs)

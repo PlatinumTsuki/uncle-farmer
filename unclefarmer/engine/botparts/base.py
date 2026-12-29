@@ -7,7 +7,7 @@ import math
 import re
 from typing import Any
 
-from ... import jsonio
+from ... import atlas, jsonio
 from ...errors import carry_on
 from ...i18n import _
 from ...link import AgentError
@@ -39,6 +39,13 @@ def snap_map(snap: dict[str, Any]) -> Any:
     number is accepted too. The id itself, not the dict, is what keys a lookup."""
     m = snap.get("map")
     return m.get("id") if jsonio.is_object(m) else m
+
+
+def in_secret_room(bot: Any) -> bool:
+    """In a secret room the character walks and harvests but cannot attack: nothing there is fought,
+    no walk is broken off for a hit, and a walk that stays stuck is left, never fought out of nor got
+    out of by an exit or a stone (the stay is one of the day's entries)."""
+    return atlas.kind(bot.map_id()) == "secret_room"
 
 
 def steps(lo: int, hi: int, most: int) -> list[int]:
@@ -74,7 +81,10 @@ class Stopped(Exception):
     #                 "stuck" (it needs its player), "refused" (nothing of it could be farmed: not ticked)
     plan_rule: bool  # the run ended the way the plan said (its stop_when rule, the next level, every farm done): no trouble
     stuck_in_zone: bool  # couldn't get out of a danger zone: the player takes over, nowhere else is walked to
+    gear_broken: bool  # gear nothing can mend: the run ends, also from a trip that passes over its own failures
     told: bool      # its reason was said aloud when it was decided: the run's end writes it down but doesn't say it again
+    friend: str     # the player whose `come` ended the run: a secret room isn't left when we are beside them
+    practise: str   # out of potions of this kind, and the player wants practice in the secret room first
 
     def __init__(self, *args: object, final: bool = False) -> None:
         super().__init__(*args)

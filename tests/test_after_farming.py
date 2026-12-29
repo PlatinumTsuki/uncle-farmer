@@ -18,7 +18,7 @@ from types import SimpleNamespace
 from conftest import as_bot, stand_in
 from test_runner import FakeRunner, FarmingRunner, bot_of, make
 from unclefarmer import settings, stats
-from unclefarmer.engine import runner as R, town
+from unclefarmer.engine import repair, runner as R, town
 from unclefarmer.engine.bot import Stopped
 
 
@@ -161,6 +161,23 @@ def test_nothing_runs_when_called_away_or_the_walk_ends(monkeypatch: pytest.Monk
     assert jobs2.ran == []
 
 
+@pytest.mark.parametrize("asked", [True, False])
+def test_a_run_a_player_calls_away_makes_no_trip_to_a_blacksmith(monkeypatch: pytest.MonkeyPatch,
+                                                                 tmp_path: Path, asked: bool) -> None:
+    gear = SimpleNamespace()
+
+    class CalledAway(FarmingRunner):
+        def run(self) -> None:
+            super().run()
+            self.bot.gear = gear                           # type: ignore[attr-defined]
+            e = Stopped("Ali asked us to go back")
+            e.asked = asked                                # type: ignore[attr-defined]
+            raise e
+    run, _logs, _jobs = farming_run(monkeypatch, tmp_path, True, True, runner=CalledAway)
+    run.run()
+    assert getattr(gear, "no_end_trip", False) is asked
+
+
 def test_a_stop_rule_ending_farming_counts_as_its_end(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     class DropTimeUsed(FarmingRunner):
         def run(self) -> None:
@@ -296,3 +313,18 @@ def test_no_getting_off_after_stop(monkeypatch: pytest.MonkeyPatch, tmp_path: Pa
     run.stop_event.set()
     run._off_again(as_bot(SimpleNamespace(p={})))
     assert offs == []
+
+
+# ---------------------------------------------------------------- broken gear
+def test_broken_gear_ends_the_farming_and_a_list_that_meets_it_again_but_not_the_run_s_end(
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    class GearBroken(FarmingRunner):
+        def run(self) -> None:
+            super().run()
+            raise repair.gear_stop("gear broken, can't be repaired")
+    run, logs, jobs = farming_run(monkeypatch, tmp_path, True, True, runner=GearBroken,
+                                  app={"after_stop": "close_game"})
+    jobs.raises["sell"] = repair.gear_stop("gear broken, can't be repaired")
+    run.run()
+    assert jobs.ran == ["sell"]                             # the list runs, and ends at the same stop
+    assert run.ended_by_itself is True and said(logs, "closing the game") == 1
