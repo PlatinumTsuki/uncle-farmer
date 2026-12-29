@@ -686,12 +686,24 @@ def forget_tries(name: str | None) -> None:
         chores.put(name, "_fire_tries", {})
 
 
-def day_lines(name: str | None) -> list[str]:
-    """One line for each turret this game day: what happened, or that it is still to fire."""
-    done = fired_today(name)
-    return list(done.values()) + [
-        _("turret {n}: not fired yet - tried {k} of {most} times today", n=number, k=k, most=MOST_TRIES)
-        for number, k in tries_today(name).items() if number not in done]
+def day_lines(name: str | None, cfg: dict[str, Any]) -> list[str]:
+    """The turrets of this game day, a line each: the listed ones while firing is on (what happened,
+    or that it is still to fire), then those written down or tried that aren't listed now."""
+    done, tries = fired_today(name), tries_today(name)
+    s = settings_of(cfg)
+    listed = [str(n) for n in s.turrets] if wanted(cfg) else []
+    lines: list[str] = []
+    for key in dict.fromkeys([*listed, *done, *tries]):
+        if key in done:
+            lines.append(done[key])
+        elif key in tries:
+            lines.append(_("turret {n}: not fired yet - tried {k} of {most} times today", n=key, k=tries[key],
+                           most=MOST_TRIES))
+        elif aimless(s, int(key)):
+            lines.append(nothing_to_fire(int(key)))
+        else:
+            lines.append(_("turret {n}: not fired yet", n=key))
+    return lines
 
 
 def tries_today(name: str | None) -> dict[str, int]:
@@ -715,6 +727,9 @@ class Day:
     results: dict[int, str] = field(default_factory=dict[int, str])
     notes: dict[int, str] = field(default_factory=dict[int, str])
     over: set[int] = field(default_factory=set[int])       # written down without a shot in this run
+    # (turret, game day) -> the day's count with this run's try: one run is one try, however often
+    # it comes to the turret (construction's visit, then the chore's)
+    counted: dict[tuple[int, str], int] = field(default_factory=dict[tuple[int, str], int])
 
     def record(self, b: Bot, number: int, outcome: str, note: str, check_only: bool, began: str | None = None) -> None:
         """began: the game day the turret was tried in (now, when not given): a shot made just before
@@ -726,9 +741,12 @@ class Day:
         if outcome in FINAL:
             self._write_down(b, name, number, note, outcome, began)
             return
-        tries = tries_today(name)
-        n = tries[str(number)] = tries.get(str(number), 0) + 1
-        chores.save_day(b, lambda: chores.put(name, "_fire_tries", tries, began))
+        key = (number, began or daily.game_day())
+        n = self.counted.get(key, 0)
+        if not n:
+            tries = tries_today(name)
+            n = self.counted[key] = tries[str(number)] = tries.get(str(number), 0) + 1
+            chores.save_day(b, lambda: chores.put(name, "_fire_tries", tries, began))
         if n >= MOST_TRIES:
             self.over.add(number)
             note = _("{note} - tried {n} times today, left until the next game day", note=note, n=n)

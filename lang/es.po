@@ -4066,7 +4066,7 @@ msgstr "No disparar nunca"
 
 msgid "Never spend arnebia belo&w (the donation and every other tool):"
 msgstr ""
-"No gastar nunca arnebia por debajo de (&w; la donación y todas las herramientas):"
+"No g&astar nunca arnebia por debajo de (la donación y todas las herramientas):"
 
 msgid "Never spend arnebia belo&w:"
 msgstr "No gastar nunca arnebia por debajo de (&w):"
@@ -9752,6 +9752,11 @@ msgid "no cave lets in level {n} yet (the lowest needs level {low})"
 msgstr ""
 "ninguna cueva admite aún el nivel {n} (la más baja necesita nivel {low})"
 
+msgid ""
+"no chest came and no contribution was spent, so that exchange isn't counted"
+msgstr ""
+"no llegó ningún cofre ni se gastó contribución, así que ese canje no se cuenta"
+
 msgid "no chest found in {n} minutes - back to farming"
 msgstr "ningún cofre encontrado en {n} minutos - de vuelta a farmear"
 
@@ -12978,6 +12983,9 @@ msgstr ""
 msgid "turret {n}: nobody at the {area} can be shot now"
 msgstr "torreta {n}: ahora no se puede disparar a nadie en {area}"
 
+msgid "turret {n}: not fired yet"
+msgstr "torreta {n}: aún no ha disparado"
+
 msgid "turret {n}: not fired yet - tried {k} of {most} times today"
 msgstr "torreta {n}: aún no ha disparado - {k} de {most} intentos hoy"
 
@@ -14204,6 +14212,9 @@ msgstr ""
 msgid "{n} own points"
 msgstr ""
 
+msgid "{n} pets answer to \"{pet}\": taking {name}"
+msgstr "{n} mascotas responden a \"{pet}\": se toma {name}"
+
 msgid ""
 "{n} pets answer to \"{pet}\": taking {name}, the first in the Pet Trainer's list"
 msgstr ""
@@ -14319,14 +14330,15 @@ msgstr "la página de renacimiento de {pet} no llegó"
 msgid "{pet}: assets {assets}; {free}"
 msgstr "{pet}: bienes {assets}; {free}"
 
-msgid "{pet}: free rebirths made today: {n}"
-msgstr "{pet}: renacimientos gratis hechos hoy: {n}"
-
 msgid "{pet}: free rebirths used: {n}, assets {before} -> {after}"
 msgstr "{pet}: renacimientos gratis usados: {n}, bienes {before} -> {after}"
 
 msgid "{pet}: no free rebirth left today"
 msgstr "{pet}: hoy no queda ningún renacimiento gratuito"
+
+msgid "{pet}: nothing rebirthed now - free rebirths already used today: {n}"
+msgstr ""
+"{pet}: ningún renacimiento ahora - renacimientos gratis ya usados hoy: {n}"
 
 msgid "{piece} ({quality}): {fee} arnebia; needs {needs}; the bag makes {n}"
 msgstr ""
@@ -15179,6 +15191,9 @@ msgstr ""
 
 #~ msgid "{n}. {action} — {state}; delay {seconds} s; deterministic: {strict}"
 #~ msgstr "{n}. {action} — {state}; espera {seconds} s; determinista: {strict}"
+
+#~ msgid "{pet}: free rebirths made today: {n}"
+#~ msgstr "{pet}: renacimientos gratis hechos hoy: {n}"
 
 #~ msgid "{pet}: {n} free rebirths, assets {before} -> {after}"
 #~ msgstr "{pet}: {n} renacimientos gratuitos, bienes {before} -> {after}"

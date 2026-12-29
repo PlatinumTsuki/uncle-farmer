@@ -9999,6 +9999,11 @@ msgid "no cave lets in level {n} yet (the lowest needs level {low})"
 msgstr ""
 "aucune grotte n'accepte encore le niveau {n} (la plus basse demande le niveau {low})"
 
+msgid ""
+"no chest came and no contribution was spent, so that exchange isn't counted"
+msgstr ""
+"aucun coffre n'est arrivé et aucune contribution n'a été dépensée, cet échange n'est donc pas compté"
+
 msgid "no chest found in {n} minutes - back to farming"
 msgstr "aucun coffre trouvé en {n} minutes - retour au farming"
 
@@ -13303,6 +13308,9 @@ msgstr ""
 msgid "turret {n}: nobody at the {area} can be shot now"
 msgstr "tourelle {n} : personne ne peut être visé en ce moment ({area})"
 
+msgid "turret {n}: not fired yet"
+msgstr "tourelle {n} : n'a pas encore tiré"
+
 msgid "turret {n}: not fired yet - tried {k} of {most} times today"
 msgstr ""
 "tourelle {n} : n'a pas encore tiré - {k} essai(s) sur {most} aujourd'hui"
@@ -14564,6 +14572,9 @@ msgstr ""
 msgid "{n} own points"
 msgstr "{n} points à soi"
 
+msgid "{n} pets answer to \"{pet}\": taking {name}"
+msgstr "{n} familiers répondent à « {pet} » : {name} est pris"
+
 msgid ""
 "{n} pets answer to \"{pet}\": taking {name}, the first in the Pet Trainer's list"
 msgstr ""
@@ -14684,15 +14695,16 @@ msgstr "la page de renaissance de {pet} n'est pas venue"
 msgid "{pet}: assets {assets}; {free}"
 msgstr "{pet} : atouts {assets} ; {free}"
 
-msgid "{pet}: free rebirths made today: {n}"
-msgstr "{pet} : renaissances gratuites faites aujourd'hui : {n}"
-
 msgid "{pet}: free rebirths used: {n}, assets {before} -> {after}"
 msgstr ""
 "{pet} : renaissances gratuites utilisées : {n}, atouts {before} -> {after}"
 
 msgid "{pet}: no free rebirth left today"
 msgstr "{pet} : plus de renaissance gratuite aujourd'hui"
+
+msgid "{pet}: nothing rebirthed now - free rebirths already used today: {n}"
+msgstr ""
+"{pet} : aucune renaissance maintenant - renaissances gratuites déjà utilisées aujourd'hui : {n}"
 
 msgid "{piece} ({quality}): {fee} arnebia; needs {needs}; the bag makes {n}"
 msgstr ""
@@ -15768,6 +15780,9 @@ msgstr "{zone} ({map}) est une zone dangereuse : le bot n'y entre pas"
 
 #~ msgid "{n}. {action} — {state}; delay {seconds} s; deterministic: {strict}"
 #~ msgstr "{n}. {action} — {state} ; délai {seconds} s ; déterministe : {strict}"
+
+#~ msgid "{pet}: free rebirths made today: {n}"
+#~ msgstr "{pet} : renaissances gratuites faites aujourd'hui : {n}"
 
 #~ msgid "{pet}: {n} free rebirths, assets {before} -> {after}"
 #~ msgstr "{pet} : {n} renaissances gratuites, atouts {before} -> {after}"

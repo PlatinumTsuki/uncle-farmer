@@ -289,9 +289,10 @@ class ChoresDialog(Dialog):
         self.before = f.check(_("At the start of every plan or script run, &first do the day's chores not done yet"),
                               c["before_farming"])
         done = chores.done_today(character)
-        turrets = turretfire.day_lines(character)       # (each turret's line says more than the chore's own)
+        turrets = turretfire.day_lines(character, c)    # (each turret's line says more than the chore's own)
+        listed = bool(turrets or turretfire.settings_of(c).turrets)
         lines = ["%s: %s (%s)" % (chores.label(k), v.get("note", ""), v.get("at", "")[11:16])
-                 for k, v in done.items() if k in chores.CHORES and not (k == "firing" and turrets)]
+                 for k, v in done.items() if k in chores.CHORES and not (k == "firing" and listed)]
         lines += turrets
         made, _used = chores.shares(character)
         if made:

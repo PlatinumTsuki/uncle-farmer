@@ -4045,7 +4045,7 @@ msgid "Never shoot"
 msgstr "Asla vurulmayacak"
 
 msgid "Never spend arnebia belo&w (the donation and every other tool):"
-msgstr "Arnebia'yı asla şunun altına düşürme (&W; bağış ve diğer tüm araçlar):"
+msgstr "&Arnebia'yı asla şunun altına düşürme (bağış ve diğer tüm araçlar):"
 
 msgid "Never spend arnebia belo&w:"
 msgstr "Arnebia'yı asla şunun altına düşürme (&W):"
@@ -9684,6 +9684,10 @@ msgid "no cave lets in level {n} yet (the lowest needs level {low})"
 msgstr ""
 "henüz hiçbir mağara {n}. seviyeyi kabul etmiyor (en düşüğü {low}. seviye istiyor)"
 
+msgid ""
+"no chest came and no contribution was spent, so that exchange isn't counted"
+msgstr "sandık gelmedi ve katkı harcanmadı, bu yüzden o takas sayılmıyor"
+
 msgid "no chest found in {n} minutes - back to farming"
 msgstr "{n} dakikada sandık bulunamadı - farma dönülüyor"
 
@@ -12871,6 +12875,9 @@ msgstr "kule {n}: listelerdeki hiçbir highland bugün vurulamaz ({why})"
 msgid "turret {n}: nobody at the {area} can be shot now"
 msgstr "kule {n}: {area} bölgesinde şu anda kimse vurulamaz"
 
+msgid "turret {n}: not fired yet"
+msgstr "kule {n}: henüz ateş etmedi"
+
 msgid "turret {n}: not fired yet - tried {k} of {most} times today"
 msgstr "kule {n}: henüz ateş etmedi - bugün {most} denemeden {k} yapıldı"
 
@@ -14092,6 +14099,9 @@ msgstr ""
 msgid "{n} own points"
 msgstr ""
 
+msgid "{n} pets answer to \"{pet}\": taking {name}"
+msgstr "\"{pet}\" adına {n} evcil hayvan uyuyor: {name} alınıyor"
+
 msgid ""
 "{n} pets answer to \"{pet}\": taking {name}, the first in the Pet Trainer's list"
 msgstr ""
@@ -14207,15 +14217,16 @@ msgstr "{pet} için yeniden doğuş sayfası gelmedi"
 msgid "{pet}: assets {assets}; {free}"
 msgstr "{pet}: değer {assets}; {free}"
 
-msgid "{pet}: free rebirths made today: {n}"
-msgstr "{pet}: bugün yapılan ücretsiz yeniden doğuş: {n}"
-
 msgid "{pet}: free rebirths used: {n}, assets {before} -> {after}"
 msgstr ""
 "{pet}: kullanılan ücretsiz yeniden doğuş: {n}, değer {before} -> {after}"
 
 msgid "{pet}: no free rebirth left today"
 msgstr "{pet}: bugün ücretsiz yeniden doğuş kalmadı"
+
+msgid "{pet}: nothing rebirthed now - free rebirths already used today: {n}"
+msgstr ""
+"{pet}: şimdi yeniden doğuş yapılmadı - bugün zaten kullanılan ücretsiz yeniden doğuş: {n}"
 
 msgid "{piece} ({quality}): {fee} arnebia; needs {needs}; the bag makes {n}"
 msgstr ""
@@ -15049,6 +15060,9 @@ msgstr ""
 
 #~ msgid "{n}. {action} — {state}; delay {seconds} s; deterministic: {strict}"
 #~ msgstr "{n}. {action} — {state}; bekleme {seconds} sn; zorunlu: {strict}"
+
+#~ msgid "{pet}: free rebirths made today: {n}"
+#~ msgstr "{pet}: bugün yapılan ücretsiz yeniden doğuş: {n}"
 
 #~ msgid "{pet}: {n} free rebirths, assets {before} -> {after}"
 #~ msgstr "{pet}: {n} ücretsiz yeniden doğuş, değer {before} -> {after}"

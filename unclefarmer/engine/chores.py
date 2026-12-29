@@ -158,6 +158,7 @@ EXCHANGE = r"^\s*Exchange Contribution Chest"
 CHEST_PRICE = re.compile(r"requires 5000 contributions", re.I)   # nothing is confirmed without it
 CHESTS_OVER = re.compile(r"exceeded times", re.I)
 CHEST_POOR = re.compile(r"not enough gang contributions|insufficient contributions", re.I)
+CHEST_HEAVY = re.compile(r"\boverweight\b", re.I)        # the game's weight refusal, after Confirm
 FEED = r"press to feed|want to feed"
 FED_TODAY = re.compile(r"you have fed today", re.I)
 THANKS = re.compile(r"thank you for your donation", re.I)
@@ -1050,17 +1051,23 @@ def pet_rank(entry: str, pet: str) -> int | None:
     return SHORT_KIND if not own and all(w in kind.split() for w in words) else None
 
 
-def pick_pet(entries: Iterable[str], pet: str) -> tuple[str | None, int]:
+def pick_pet(entries: Iterable[str], pet: str, scanned: Iterable[str] = ()) -> tuple[str | None, int, int]:
     """The entry of the Pet Trainer's list to rebirth - the best answer to the choice, the first of
-    those - and how many answer it as well. A shortened kind that two kinds answer picks none."""
+    those -, how many answer it as well, and how many could be meant by it (a kind, whole or
+    shortened, can name several pets). A shortened kind that two kinds answer picks none.
+    scanned: the pets' names as the character scan has them. A choice among them is one pet's full
+    name, so an unnamed pet's shortened kind then comes before another pet's kind or given name."""
     ranked = [(rank, e) for e in entries if (rank := pet_rank(e, pet)) is not None]
     if not ranked:
-        return None, 0
+        return None, 0, 0
     best = min(rank for rank, _e in ranked)
     found = [e for rank, e in ranked if rank == best]
+    short = [e for rank, e in ranked if rank == SHORT_KIND]
+    if best > 1 and len({_words(e) for e in short}) == 1 and _words(pet) in {_words(n) for n in scanned}:
+        best, found = SHORT_KIND, short
     if best == SHORT_KIND and len({_words(e) for e in found}) > 1:
-        return None, 0
-    return found[0], len(found)
+        return None, 0, 0
+    return found[0], len(found), len(ranked) if best >= 3 else len(found)
 
 
 def _pet_name(entry: str) -> str:
@@ -1087,27 +1094,39 @@ def _free_left(b: Bot) -> int | None:
     return 0 if _has(b, FEE_REBIRTH) else None
 
 
-def _pet_page(b: Bot, pet: str) -> tuple[str | None, str, int]:
+def _several(pet: str, name: str, alike: int, could: int) -> str:
+    """What to tell when more than one pet fits the choice ("" for one): an irreversible re-roll."""
+    if could > alike:
+        return _("{n} pets answer to \"{pet}\": taking {name}", n=could, pet=pet, name=name)
+    if alike > 1:
+        return _("{n} pets answer to \"{pet}\": taking {name}, the first in the Pet Trainer's list",
+                 n=alike, pet=pet, name=name)
+    return ""
+
+
+def _pet_page(b: Bot, pet: str) -> tuple[str | None, str, str]:
     """Open the chosen pet's rebirth page at the trainer: (why it isn't up, None when it is; the name
-    of the pet taken; how many of the list answer the choice as well). A list or a page that doesn't
+    of the pet taken; what to tell when more pets answer the choice). A list or a page that doesn't
     come is asked for again (town.open_section_asked)."""
     _trainer(b)
     opened = town.open_section_asked(b, r"^\s*Get Rebirth", lambda: _trainer(b), "Pet Trainer")
     if opened == town.SECTION_ABSENT:
-        return _("the Pet Trainer offers no rebirth"), "", 0
+        return _("the Pet Trainer offers no rebirth"), "", ""
     listed = [text for _entry, text in _each(b, r">><<")] if opened == town.SECTION_OPENED else []
     if not listed:
-        return _("the Pet Trainer's list of pets didn't come"), "", 0
-    entry, alike = pick_pet(listed, pet)
+        return _("the Pet Trainer's list of pets didn't come"), "", ""
+    scan: dict[str, Any] = b.p.get("scan") or {}
+    scanned: list[str] = list(scan.get("pets") or [])
+    entry, alike, could = pick_pet(listed, pet, scanned)
     if entry is None:
         pets = ", ".join(dict.fromkeys(_pet_name(t) for t in listed))
-        return _("no pet called {pet} (pets: {pets})", pet=pet, pets=pets), "", 0
+        return _("no pet called {pet} (pets: {pets})", pet=pet, pets=pets), "", ""
     name = _pet_name(entry)
     chosen = r"^\s*%s\s*$" % re.escape(entry)
     if (town.open_section_asked(b, chosen, lambda: _pet_list(b), "Pet Trainer") != town.SECTION_OPENED
             or _free_left(b) is None):
-        return _("{pet}'s rebirth page didn't come", pet=name), "", 0
-    return None, name, alike
+        return _("{pet}'s rebirth page didn't come", pet=name), "", ""
+    return None, name, _several(pet, name, alike, could)
 
 
 def _pet_page_after(b: Bot, pet: str) -> str | None:
@@ -1149,6 +1168,11 @@ def _rebirths(b: Bot, pet: str, name: str, most: int, left: int) -> tuple[int, i
     return n, assets, ""
 
 
+def _used_up(pet: str, n: int) -> str:
+    """The number set is reached without a press now: by hand (on any pet) or by a run cut short."""
+    return _("{pet}: nothing rebirthed now - free rebirths already used today: {n}", pet=pet, n=n)
+
+
 def pet_rebirth(b: Bot, cfg: dict[str, Any], check_only: bool) -> tuple[str, bool]:
     """The day's free rebirths of the pet the player chose (pet_rank). How many are left is read on
     the pet's own page, so those made by hand, or by a run cut short, count in the number set. A
@@ -1157,13 +1181,12 @@ def pet_rebirth(b: Bot, cfg: dict[str, Any], check_only: bool) -> tuple[str, boo
     want = quota(cfg, "pet_rebirth")
     made = 0 if check_only else made_today(who(b), "pet_rebirth").n
     if made and made >= want:
-        return _("{pet}: free rebirths made today: {n}", pet=pet, n=made), True
-    why, name, alike = _pet_page(b, pet)
+        return _used_up(pet, made), True
+    why, name, several = _pet_page(b, pet)
     if why is not None:
         return why, False
-    if alike > 1:
-        b.log(_("{n} pets answer to \"{pet}\": taking {name}, the first in the Pet Trainer's list",
-                n=alike, pet=pet, name=name), speak=True)
+    if several:
+        b.log(several, speak=True)
     left = _free_left(b) or 0
     before = _assets(b)
     if check_only:
@@ -1176,7 +1199,7 @@ def pet_rebirth(b: Bot, cfg: dict[str, Any], check_only: bool) -> tuple[str, boo
     if not left:
         return _("{pet}: no free rebirth left today", pet=name), True
     if made >= want:
-        return _("{pet}: free rebirths made today: {n}", pet=name, n=made), True
+        return _used_up(name, made), True
     n, after, why = _rebirths(b, pet, name, want - made, left)
     if why and not n:
         return why, False
@@ -1419,7 +1442,6 @@ def _press_build(b: Bot, place: Place, trouble: list[str], since: int) -> str:
     on the arnebia it pays, or on the game saying so."""
     name = place[0]
     pays = reward(b)
-    level = _completeness(town.menu_text(b))
     before = _arnebia_in(b)
     shows = bool(pays) and before is not None            # the arnebia will tell
     day = daily.game_day()
@@ -1436,7 +1458,7 @@ def _press_build(b: Bot, place: Place, trouble: list[str], since: int) -> str:
         answer = _build_answer(heard)
         refused = [s for s in heard if REFUSED.search(s)]
         if chosen and not shows and not answer and not refused:
-            answer = _ask_until_built(b, place, level)
+            answer = _ask_until_built(b, place)
             if answer == BUILT:
                 got, answer = True, ""
     if answer in (TWICE_MADE, JOINED) or (answer and not got):
@@ -1452,17 +1474,15 @@ def _press_build(b: Bot, place: Place, trouble: list[str], since: int) -> str:
     return BUILT
 
 
-def _ask_until_built(b: Bot, place: Place, level: float | None) -> str:
+def _ask_until_built(b: Bot, place: Place) -> str:
     """A build no arnebia can show (a place that pays none, or an unread bag): the place is asked
     again, and chosen again while it still offers it (the game takes one a day at each), 3 asks in
-    all with the first. BUILT once it says it was built at today, or its completeness rose; else the
-    game's other answer, "" when it gave none."""
+    all with the first. BUILT once it says it was built at today; else the game's other answer, ""
+    when it gave none. (A completeness that rose proves nothing: other members build there too.)"""
     for _ask in range(town.SECTION_ASKS - 1):
         since = said_mark(b)
         answer = _ask_place(b, place, since)[1]
-        now = _completeness(town.menu_text(b))
-        rose = level is not None and now is not None and now > level
-        if not (answer or rose) and _has(b, BUILD):
+        if not answer and _has(b, BUILD):
             b.choose(BUILD)
             confirm(b)
             b.sleep(1.5)
@@ -1471,7 +1491,7 @@ def _ask_until_built(b: Bot, place: Place, level: float | None) -> str:
                 b.close_dialogs()
                 continue
         b.close_dialogs()
-        return BUILT if answer == MADE_TODAY or (rose and not answer) else answer
+        return BUILT if answer == MADE_TODAY else answer
     return NOTHING
 
 
@@ -1889,7 +1909,9 @@ def _at_officer(b: Bot) -> bool:
 
 def _exchange_chest(b: Bot, check_only: bool) -> str:
     """One exchange, from the officer on: got, would, over, poor, or what went wrong (silent, no
-    offer, no question, no price, no confirm, unseen: confirmed but no chest seen)."""
+    offer, no question, no price, no confirm, unseen: confirmed, no chest seen, and the
+    contribution may be spent; kept or heavy: confirmed, no chest and nothing spent)."""
+    had = None if check_only else _contribution_now(b)     # (before the talk: tells whether it is spent)
     t0 = said_mark(b)
     talked = _at_officer(b)
     if not _has(b, EXCHANGE):
@@ -1908,20 +1930,39 @@ def _exchange_chest(b: Bot, check_only: bool) -> str:
         return "no question"
     if not any(CHEST_PRICE.search(s) for s in _shown_or_said(b, t0)):
         return "no price"
-    return _confirm_chest(b, t0, before)
+    return _confirm_chest(b, t0, before, had)
 
 
-def _confirm_chest(b: Bot, t0: int, before: int | None) -> str:
+def _confirm_chest(b: Bot, t0: int, before: int | None, had: int | None) -> str:
     """The question confirmed, then the chest waited for. An exchange the game didn't refuse is
-    written down as made, seen in the bag or not: it may have cost the contribution."""
-    day = daily.game_day()
+    written down as made when the chest is seen, or when it may have cost the contribution
+    (_unseen_chest; had: the contribution before it)."""
+    day, since = daily.game_day(), said_mark(b)
     with _counted_if_cut(b, "contribution_chests", day):
         if not confirm(b):
             return "no confirm"
         got = _chest_arrives(b, t0, before)
+        if got == "unseen":
+            got = _unseen_chest(b, since, had)
     if got in ("got", "unseen"):
         note_made(b, "contribution_chests", day)
     return got
+
+
+def _unseen_chest(b: Bot, since: int, had: int | None) -> str:
+    """Confirmed and no chest seen: the game may refuse in words of its own, so the character sheet
+    says whether the contribution was spent. "unseen" (spent, or it can't be told: counted), "kept"
+    (nothing spent) or "heavy" (the bag too heavy): those two are not counted, and stay due."""
+    heard = said_since(b, since)
+    heavy = any(CHEST_HEAVY.search(s) for s in heard)
+    b.close_dialogs()
+    now = _contribution_now(b)
+    spent = None if had is None or now is None else now < had
+    if spent or (spent is None and not heavy):
+        return "unseen"
+    if heard:
+        b.log(_("{npc}: {what}", npc=CHEST_OFFICER, what="; ".join(heard)))
+    return "heavy" if heavy else "kept"
 
 
 def _chest_arrives(b: Bot, t0: int, before: int | None) -> str:
@@ -1945,6 +1986,14 @@ def _contribution(b: Bot) -> int | None:
     return have if isinstance(have, int) else None
 
 
+def _contribution_now(b: Bot) -> int | None:
+    """The Contribution of a sheet read just now; None when no fresh one came (an older sheet would
+    show nothing spent)."""
+    sheet: dict[str, Any] = b.refresh_sheet(force=True) or {}
+    have = sheet.get("contribution")
+    return have if isinstance(have, int) and sheet.get("age", 0) < CHEST_WAIT else None
+
+
 def _chest_why(what: str) -> str:
     return {"silent": _("{npc} didn't answer", npc=CHEST_OFFICER),
             "no offer": _("{npc} offers no exchange", npc=CHEST_OFFICER),
@@ -1953,6 +2002,8 @@ def _chest_why(what: str) -> str:
             "no confirm": _("the exchange couldn't be confirmed"),
             "poor": _("not enough contribution for another"),
             "over": _("the game allows no more today"),
+            "heavy": _("the bag is too heavy for more"),
+            "kept": _("no chest came and no contribution was spent, so that exchange isn't counted"),
             "unseen": _("the last exchange was confirmed but no chest was seen in the bag")}[what]
 
 

@@ -249,6 +249,22 @@ def test_a_build_nothing_ever_confirms_is_not_counted(world: type[Game]) -> None
     assert chores.made_today("Hero", "construction").n == 0 and "construction" not in chores.done_today("Hero")
 
 
+def test_another_member_s_build_is_never_taken_for_ours(world: type[Game]) -> None:
+    pages, _builds = site_pages({WEST: 1}, pays=0)
+    percent = [40]
+    rows = cast("list[Entry]", pages[WEST])
+
+    def page(_g: Game) -> list[Entry]:
+        percent[0] += 1                              # others build between our asks; our press is lost
+        return [("the completeness is %d%%" % percent[0], None),
+                *((text, None) if text == "build" else (text, nxt) for text, nxt in rows)]
+    pages[WEST] = page
+    g = world(pages, {"gang_entrance": "gate"})
+    out = chores.run(as_bot(g), posts_only(construction=1))
+    assert "couldn't be confirmed" in out[0][1] and g.chosen.count("build") == 3
+    assert chores.made_today("Hero", "construction").n == 0 and "construction" not in chores.done_today("Hero")
+
+
 def test_stop_while_a_build_is_asked_about_counts_it(world: type[Game]) -> None:
     pages, _builds = site_pages({WEST: 1}, pays=0)
     g = world(pages, {"gang_entrance": "gate"})

@@ -9935,6 +9935,11 @@ msgid "no cave lets in level {n} yet (the lowest needs level {low})"
 msgstr ""
 "abhi koi ghaar level {n} ko andar nahi jaane deta (sab se neeche wale ko level {low} chahiye)"
 
+msgid ""
+"no chest came and no contribution was spent, so that exchange isn't counted"
+msgstr ""
+"koi chest nahi aaya aur koi contribution kharch nahi hui, is liye woh exchange gina nahi gaya"
+
 msgid "no chest found in {n} minutes - back to farming"
 msgstr "{n} minutes mein koi chest nahin mila - wapas farming"
 
@@ -13222,6 +13227,9 @@ msgstr "turret {n}: lists mein se koi highland aaj nahin mara ja sakta ({why})"
 msgid "turret {n}: nobody at the {area} can be shot now"
 msgstr "turret {n}: {area} par abhi kisi ko goli nahin mari ja sakti"
 
+msgid "turret {n}: not fired yet"
+msgstr "turret {n}: abhi tak fire nahin hua"
+
 msgid "turret {n}: not fired yet - tried {k} of {most} times today"
 msgstr "turret {n}: abhi tak fire nahin hua - aaj {most} mein se {k} koshish"
 
@@ -14478,6 +14486,9 @@ msgstr ""
 msgid "{n} own points"
 msgstr "{n} apne points"
 
+msgid "{n} pets answer to \"{pet}\": taking {name}"
+msgstr "\"{pet}\" par {n} pets poore utarte hain: {name} liya ja raha hai"
+
 msgid ""
 "{n} pets answer to \"{pet}\": taking {name}, the first in the Pet Trainer's list"
 msgstr ""
@@ -14598,14 +14609,15 @@ msgstr "{pet} ka rebirth page nahi aaya"
 msgid "{pet}: assets {assets}; {free}"
 msgstr "{pet}: assets {assets}; {free}"
 
-msgid "{pet}: free rebirths made today: {n}"
-msgstr "{pet}: aaj kiye gaye muft rebirth: {n}"
-
 msgid "{pet}: free rebirths used: {n}, assets {before} -> {after}"
 msgstr "{pet}: muft rebirth istemal kiye: {n}, assets {before} -> {after}"
 
 msgid "{pet}: no free rebirth left today"
 msgstr "{pet}: aaj koi muft rebirth baqi nahi"
+
+msgid "{pet}: nothing rebirthed now - free rebirths already used today: {n}"
+msgstr ""
+"{pet}: abhi koi rebirth nahi kiya - aaj pehle se istemal hue muft rebirth: {n}"
 
 msgid "{piece} ({quality}): {fee} arnebia; needs {needs}; the bag makes {n}"
 msgstr ""
@@ -15681,6 +15693,9 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 
 #~ msgid "{n}. {action} — {state}; delay {seconds} s; deterministic: {strict}"
 #~ msgstr "{n}. {action} — {state}; waqfa {seconds} s; deterministic: {strict}"
+
+#~ msgid "{pet}: free rebirths made today: {n}"
+#~ msgstr "{pet}: aaj kiye gaye muft rebirth: {n}"
 
 #~ msgid "{pet}: {n} free rebirths, assets {before} -> {after}"
 #~ msgstr "{pet}: {n} muft rebirth, assets {before} -> {after}"

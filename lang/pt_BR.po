@@ -9842,6 +9842,11 @@ msgid "no cave lets in level {n} yet (the lowest needs level {low})"
 msgstr ""
 "nenhuma caverna permite o nível {n} ainda (a mais fácil exige nível {low})"
 
+msgid ""
+"no chest came and no contribution was spent, so that exchange isn't counted"
+msgstr ""
+"nenhum baú chegou e nenhuma contribuição foi gasta, então essa troca não é contada"
+
 msgid "no chest found in {n} minutes - back to farming"
 msgstr "nenhum baú encontrado em {n} minutos — de volta ao farm"
 
@@ -13091,6 +13096,9 @@ msgstr "torre {n}: nenhuma highland das listas pode ser atingida hoje ({why})"
 msgid "turret {n}: nobody at the {area} can be shot now"
 msgstr "torre {n}: ninguém em {area} pode ser atingido agora"
 
+msgid "turret {n}: not fired yet"
+msgstr "torre {n}: ainda não atirou"
+
 msgid "turret {n}: not fired yet - tried {k} of {most} times today"
 msgstr "torre {n}: ainda não atirou - {k} de {most} tentativas hoje"
 
@@ -14324,6 +14332,9 @@ msgstr ""
 msgid "{n} own points"
 msgstr "{n} pontos próprios"
 
+msgid "{n} pets answer to \"{pet}\": taking {name}"
+msgstr "{n} mascotes atendem por \"{pet}\": pegando {name}"
+
 msgid ""
 "{n} pets answer to \"{pet}\": taking {name}, the first in the Pet Trainer's list"
 msgstr ""
@@ -14443,14 +14454,15 @@ msgstr "a página de reencarnação de {pet} não veio"
 msgid "{pet}: assets {assets}; {free}"
 msgstr "{pet}: recursos {assets}; {free}"
 
-msgid "{pet}: free rebirths made today: {n}"
-msgstr "{pet}: reencarnações gratuitas feitas hoje: {n}"
-
 msgid "{pet}: free rebirths used: {n}, assets {before} -> {after}"
 msgstr "{pet}: renascimentos grátis usados: {n}, recursos {before} -> {after}"
 
 msgid "{pet}: no free rebirth left today"
 msgstr "{pet}: nenhuma reencarnação gratuita restante hoje"
+
+msgid "{pet}: nothing rebirthed now - free rebirths already used today: {n}"
+msgstr ""
+"{pet}: nenhuma reencarnação agora - reencarnações gratuitas já usadas hoje: {n}"
 
 msgid "{piece} ({quality}): {fee} arnebia; needs {needs}; the bag makes {n}"
 msgstr "{piece} ({quality}): {fee} arnebia; precisa de {needs}; a bolsa faz {n}"
@@ -15389,6 +15401,9 @@ msgstr ""
 
 #~ msgid "{n}. {action} — {state}; delay {seconds} s; deterministic: {strict}"
 #~ msgstr "{n}. {action} — {state}; atraso {seconds} s; determinística: {strict}"
+
+#~ msgid "{pet}: free rebirths made today: {n}"
+#~ msgstr "{pet}: reencarnações gratuitas feitas hoje: {n}"
 
 #~ msgid "{pet}: {n} free rebirths, assets {before} -> {after}"
 #~ msgstr "{pet}: {n} reencarnações gratuitas, recursos {before} -> {after}"

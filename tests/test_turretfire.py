@@ -1115,6 +1115,75 @@ def test_saving_new_firing_settings_tries_the_written_off_turrets_again(monkeypa
     frame.Destroy()
 
 
+def done_box(dlg: Any) -> str:
+    """The When page's list of what is done this game day."""
+    import wx
+
+    def walk(win: Any) -> list[str]:
+        here = [win.GetValue()] if isinstance(win, wx.TextCtrl) and win.HasFlag(wx.TE_READONLY) else []
+        return here + [text for child in win.GetChildren() for text in walk(child)]
+    return "\n".join(walk(dlg))
+
+
+def test_the_when_page_has_every_listed_turret_after_a_setting_is_corrected(
+        monkeypatch: pytest.MonkeyPatch, world: type[Game]) -> None:
+    from unclefarmer import settings
+    pytest.importorskip("wx")
+    t = Turrets(world, ours=[80, 67], keeps=[80, 67])
+    wrong = fire_cfg(fire_turrets=[80, 67], fire_targets=[{"gang": "northwind", "highland": 7, "turret": 80},
+                                                          {"gang": "Northwind", "highland": 7, "turret": 67}])
+    written_off(t, wrong)                                  # 67 fires, 80 is given up: the chore is marked done
+    assert "firing" in chores.done_today("Hero") and set(t.fired) == {67}
+    tf.forget_tries("Hero")                                # (the window's Save, the name corrected)
+    gui, frame, _told = window(monkeypatch)
+    for cfg_, want in ((fire_cfg(fire_turrets=[80, 67, 12]), ["turret 80: not fired yet", "turret 67: fired at",
+                                                             "turret 12: not fired yet"]),
+                       (fire_cfg(fire=False), ["turret 67: fired at"])):
+        p = settings.load_profile("Hero")
+        p["chores"] = cfg_
+        settings.save_profile("Hero", p)
+        dlg = gui.ChoresDialog(frame, "Hero")
+        try:
+            shown = done_box(dlg)
+            assert [line for line in want if line in shown] == want, shown
+            assert "turret firing:" not in shown and ("turret 80" in shown) is cfg_["fire"], shown
+        finally:
+            dlg.Destroy()
+    frame.Destroy()
+
+
+def test_the_day_s_turret_lines(world: type[Game]) -> None:
+    assert tf.day_lines("Hero", fire_cfg()) == ["turret 80: not fired yet"]          # no run yet
+    assert tf.day_lines("Hero", fire_cfg(fire=False)) == tf.day_lines("Hero", fire_cfg(fire_targets=[])) == []
+    paired = fire_cfg(fire_turrets=[80, 67], fire_targets=[{"gang": "Northwind", "highland": 7, "turret": 80}])
+    assert tf.day_lines("Hero", paired) == ["turret 80: not fired yet", tf.nothing_to_fire(67)]
+
+
+def test_construction_s_visit_and_the_chore_s_are_one_try_a_run(world: type[Game]) -> None:
+    t = Turrets(world, ours=[80], keeps=[80])
+    t.g.pages[TURRET] = repairable(t)
+    t.g.pages["aim"] = []                                          # "Fire" opens a menu with nothing in it
+    out = chores.run(as_bot(t.g), fire_cfg(construction=1))
+    assert t.g.chosen.count("Fire") == 2 * tf.ASKS and tf.tries_today("Hero") == {"80": 1}, out
+    assert "tried 1 of 3 times today" in out[1][1] and tf.fired_today("Hero") == {}
+    chores.run(as_bot(t.g), fire_cfg(construction=1))
+    out = chores.run(as_bot(t.g), fire_cfg(construction=1))
+    assert tf.tries_today("Hero") == {"80": 3} and "tried 3 times today" in out[-1][1], out
+
+
+def test_a_try_after_the_reset_is_the_new_day_s_own(world: type[Game], monkeypatch: pytest.MonkeyPatch) -> None:
+    today = ["2026-11-01"]
+    monkeypatch.setattr(chores.daily, "game_day", lambda: today[0])
+    t = Turrets(world, ours=[80], keeps=[80])
+    day = tf.Day()
+    day.record(as_bot(t.g), 80, tf.TROUBLE, "turret 80: x", False)
+    day.record(as_bot(t.g), 80, tf.TROUBLE, "turret 80: x", False)
+    assert tf.tries_today("Hero") == {"80": 1}
+    today[0] = "2026-11-02"
+    day.record(as_bot(t.g), 80, tf.TROUBLE, "turret 80: x", False)
+    assert tf.tries_today("Hero") == {"80": 1} and "tried 1 of 3" in day.notes[80]
+
+
 def test_the_when_page_lists_each_turret_once(monkeypatch: pytest.MonkeyPatch, world: type[Game]) -> None:
     wx = pytest.importorskip("wx")
     t = Turrets(world, ours=[80], keeps=[80])

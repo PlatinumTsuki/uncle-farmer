@@ -201,6 +201,75 @@ def test_a_bag_that_cannot_be_read_never_counts_an_old_chest_as_new(world: type[
     assert "no chest was seen" in out[0][1] and "contribution_chests" not in chores.done_today("Hero")
 
 
+def silent_chests(spends: int = 0, says: str = "", age: int = 0) -> ChestGame:
+    """A Confirm that gives no chest: it may take `spends` contribution, and say `says`. The sheet the
+    bot reads after it is `age` seconds old."""
+    g = chest_game(left=9)
+    g.contribution = 12000
+
+    def confirm(h: Game) -> None:
+        assert isinstance(h, ChestGame) and h.contribution is not None
+        h.contribution -= spends
+        if says:
+            h.say(says)
+    question = cast("list[Entry]", g.pages["question"])
+    g.pages["question"] = [question[0], ("Confirm", confirm), question[2]]
+    if age:
+        read = g.refresh_sheet
+        g.refresh_sheet = lambda force=False: {**(read(force) or {}), "age": age}  # type: ignore[method-assign]
+    return g
+
+
+@pytest.mark.parametrize("said,why", [("", "no chest came and no contribution was spent"),
+                                      ("Your level is too low", "no chest came and no contribution was spent"),
+                                      ("overweight", "the bag is too heavy for more")])
+def test_an_exchange_that_spent_nothing_is_not_counted(world: type[Game], said: str, why: str) -> None:
+    g = silent_chests(says=said)
+    for _run in range(3):                        # never "exchanged", however often it is run
+        out = chores.run(as_bot(g), cfg(contribution_chests=True))
+        assert out[0][1].startswith("Contribution Chests exchanged today: 0; " + why), out
+    assert chores.made_today("Hero", "contribution_chests").n == 0
+    assert "contribution_chests" not in chores.done_today("Hero") and g.chosen.count("Confirm") == 3
+
+
+@pytest.mark.parametrize("spends,says,age", [(5000, "", 0),            # spent, the chest still to come
+                                             (5000, "overweight", 0),
+                                             (0, "", 60)])              # an old sheet tells nothing
+def test_an_exchange_that_may_have_cost_is_counted(world: type[Game], spends: int, says: str, age: int) -> None:
+    g = silent_chests(spends=spends, says=says, age=age)
+    out = chores.run(as_bot(g), cfg(contribution_chests=True, chest_count=1))
+    assert "no chest was seen" in out[0][1] and chores.made_today("Hero", "contribution_chests").n == 1
+    chores.run(as_bot(g), cfg(contribution_chests=True, chest_count=1))
+    assert g.chosen.count("Confirm") == 1
+
+
+def test_a_heavy_bag_is_heeded_when_the_sheet_cannot_be_read(world: type[Game]) -> None:
+    g = silent_chests(says="overweight")
+    g.refresh_sheet = lambda force=False: None  # type: ignore[method-assign]
+    out = chores.run(as_bot(g), cfg(contribution_chests=True, chest_count=1))
+    assert "too heavy" in out[0][1] and chores.made_today("Hero", "contribution_chests").n == 0
+
+
+@pytest.mark.parametrize("cut", ["stop", "death", "lost game"])
+def test_a_cut_while_the_sheet_says_what_was_spent_counts_the_exchange(world: type[Game], cut: str) -> None:
+    g = silent_chests(spends=5000)
+    read = g.refresh_sheet
+
+    def sheet(force: bool = False) -> dict[str, Any] | None:
+        if "Confirm" in g.chosen:
+            if cut == "death":
+                raise Respawned()
+            if cut == "lost game":
+                raise GameLost("gone")
+            g.stop_event.set()
+            raise chores.Stopped("stopped by you", final=True)
+        return read(force)
+    g.refresh_sheet = sheet  # type: ignore[method-assign]
+    with pytest.raises((chores.Stopped, Respawned)):
+        chores.run(as_bot(g), cfg(contribution_chests=True, chest_count=1))
+    assert chores.made_today("Hero", "contribution_chests").n == 1
+
+
 @pytest.mark.parametrize("cut", ["stop", "death", "lost game"])
 def test_a_chest_run_cut_after_confirm_never_makes_one_too_many(world: type[Game], cut: str) -> None:
     g = chest_game()
@@ -272,7 +341,8 @@ def test_a_rebirth_made_before_a_stop_is_not_made_twice(world: type[Game]) -> No
     g.stop_event.clear()
     g.pages["pet"] = pet
     out = chores.run(as_bot(g), cfg(pet_rebirth=True, pet="Pixie mimi", rebirths=1))
-    assert state["rebirths"] == 1 and out[0][1] == "Pixie mimi: free rebirths made today: 1"
+    assert state["rebirths"] == 1
+    assert out[0][1] == "Pixie mimi: nothing rebirthed now - free rebirths already used today: 1"
     chores.run(as_bot(g), cfg(pet_rebirth=True, pet="Pixie mimi", rebirths=2))
     assert state["rebirths"] == 2
 

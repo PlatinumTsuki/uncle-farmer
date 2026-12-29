@@ -9371,6 +9371,10 @@ msgstr ""
 msgid "no cave lets in level {n} yet (the lowest needs level {low})"
 msgstr ""
 
+msgid ""
+"no chest came and no contribution was spent, so that exchange isn't counted"
+msgstr ""
+
 msgid "no chest found in {n} minutes - back to farming"
 msgstr ""
 
@@ -12452,6 +12456,9 @@ msgstr ""
 msgid "turret {n}: nobody at the {area} can be shot now"
 msgstr ""
 
+msgid "turret {n}: not fired yet"
+msgstr ""
+
 msgid "turret {n}: not fired yet - tried {k} of {most} times today"
 msgstr ""
 
@@ -13637,6 +13644,9 @@ msgstr ""
 msgid "{n} own points"
 msgstr ""
 
+msgid "{n} pets answer to \"{pet}\": taking {name}"
+msgstr ""
+
 msgid ""
 "{n} pets answer to \"{pet}\": taking {name}, the first in the Pet Trainer's list"
 msgstr ""
@@ -13748,13 +13758,13 @@ msgstr ""
 msgid "{pet}: assets {assets}; {free}"
 msgstr ""
 
-msgid "{pet}: free rebirths made today: {n}"
-msgstr ""
-
 msgid "{pet}: free rebirths used: {n}, assets {before} -> {after}"
 msgstr ""
 
 msgid "{pet}: no free rebirth left today"
+msgstr ""
+
+msgid "{pet}: nothing rebirthed now - free rebirths already used today: {n}"
 msgstr ""
 
 msgid "{piece} ({quality}): {fee} arnebia; needs {needs}; the bag makes {n}"
