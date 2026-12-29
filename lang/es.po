@@ -1438,9 +1438,9 @@ msgid "Arnebia paid out while farming, fares included: {n}"
 msgstr ""
 
 msgid ""
-"Arnebia reserve: supply potions and the tools never spend below it, except the Arnebia transfer, which has its own (a change counts from the next run)"
+"Arnebia reserve: supply potions, the tools and the blacksmith never spend below it, except the Arnebia transfer, which has its own (a change counts from the next run)"
 msgstr ""
-"Reserva de arnebia: las pociones de suministros y las herramientas nunca gastan por debajo de ella, salvo la transferencia de arnebia, que tiene la suya (un cambio cuenta desde la próxima ejecución)"
+"Reserva de arnebia: las pociones de suministros, las herramientas y el herrero nunca gastan por debajo de ella, salvo la transferencia de arnebia, que tiene la suya (un cambio cuenta desde la próxima ejecución)"
 
 msgid "Arnebia the payer always &keeps:"
 msgstr ""
@@ -14907,6 +14907,11 @@ msgstr ""
 #~ "Arnebia paid out at shops and for fares: {n} (a bought item is an expense once it is used up)"
 #~ msgstr ""
 #~ "Arnebia pagada en tiendas y pasajes: {n} (un objeto comprado cuenta como gasto cuando se consume)"
+
+#~ msgid ""
+#~ "Arnebia reserve: supply potions and the tools never spend below it, except the Arnebia transfer, which has its own (a change counts from the next run)"
+#~ msgstr ""
+#~ "Reserva de arnebia: las pociones de suministros y las herramientas nunca gastan por debajo de ella, salvo la transferencia de arnebia, que tiene la suya (un cambio cuenta desde la próxima ejecución)"
 
 #~ msgid ""
 #~ "Arnebia spent on items used up (from the stored prices; bought items are not counted here):"

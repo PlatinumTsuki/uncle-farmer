@@ -1454,9 +1454,9 @@ msgid "Arnebia paid out while farming, fares included: {n}"
 msgstr "Arnebia payés pendant le farming, trajets compris : {n}"
 
 msgid ""
-"Arnebia reserve: supply potions and the tools never spend below it, except the Arnebia transfer, which has its own (a change counts from the next run)"
+"Arnebia reserve: supply potions, the tools and the blacksmith never spend below it, except the Arnebia transfer, which has its own (a change counts from the next run)"
 msgstr ""
-"Réserve d'arnebia : les potions de provisions et les outils ne dépensent jamais en dessous, sauf le transfert d'arnebia, qui a la sienne (un changement compte à partir de la prochaine partie)"
+"Réserve d'arnebia : les potions de provisions, les outils et le forgeron ne dépensent jamais en dessous, sauf le transfert d'arnebia, qui a la sienne (un changement compte à partir de la prochaine partie)"
 
 msgid "Arnebia the payer always &keeps:"
 msgstr "Arnebia que le payeur &garde toujours :"
@@ -15318,6 +15318,11 @@ msgstr "{zone} ({map}) est une zone dangereuse : le bot n'y entre pas"
 #~ "Arnebia paid out at shops and for fares: {n} (a bought item is an expense once it is used up)"
 #~ msgstr ""
 #~ "Arnebia dépensés en boutique et en transports : {n} (un objet acheté devient une dépense une fois utilisé)"
+
+#~ msgid ""
+#~ "Arnebia reserve: supply potions and the tools never spend below it, except the Arnebia transfer, which has its own (a change counts from the next run)"
+#~ msgstr ""
+#~ "Réserve d'arnebia : les potions de provisions et les outils ne dépensent jamais en dessous, sauf le transfert d'arnebia, qui a la sienne (un changement compte à partir de la prochaine partie)"
 
 #~ msgid ""
 #~ "Arnebia spent on items used up (from the stored prices; bought items are not counted here):"

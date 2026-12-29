@@ -30,8 +30,17 @@ def no_bank(game: type[Game]) -> Game:
 
 
 def start(g: Game, **over: Any) -> str:
-    """The first chore's note, run as at the start of a plan."""
+    """The first chore's note, run as at the start of a plan (each call a new run, with its own bot)."""
+    vars(g).pop("chores_tried", None)
     return chores.run(as_bot(g), cfg(**(over or {"bank": True})), start=True)[0][1]
+
+
+def test_one_start_counts_one_try_however_often_its_chores_run(world: type[Game]) -> None:
+    g = no_bank(world)
+    for _step_then_box in range(2):                       # a Before farming step, then the box
+        chores.run(as_bot(g), cfg(bank=True), start=True)
+    assert chores.start_tries("Hero", cfg(bank=True), "bank") == 1
+    assert "didn't come" in start(g) and chores.start_tries("Hero", cfg(bank=True), "bank") == 2
 
 
 # ---------------------------------------------------------------------------------------- the tries
@@ -289,6 +298,42 @@ def test_a_stop_time_already_passed_is_not_put_off(world: type[Game], monkeypatc
     assert done == []
 
 
+@pytest.mark.parametrize("before", [1, 10])              # the stop passes during the practice, or before it
+def test_the_practice_in_the_secret_room_gets_no_time_past_the_stop(
+        world: type[Game], monkeypatch: pytest.MonkeyPatch, before: int) -> None:
+    long_chores(monkeypatch, before)
+    practised: list[int] = []
+
+    def visit(b: Any, _cfg: dict[str, Any], practise: int = 0, share: bool = True) -> tuple[int, str]:
+        for _i in range(practise):
+            b.sleep(60)
+            practised.append(1)
+        return 1, "ocean shard"
+    monkeypatch.setattr(chores, "share_visit", visit)
+    g = dated(world, 5 * 60)
+    stop = g.daily_stop_at
+    with pytest.raises(DayOver):
+        chores.run(as_bot(g), cfg(bank=True, secret_room=True, practice_minutes=60))
+    assert g.clock.time() <= max(stop, stop - 5 * 60 + before * 60) + 60 and len(practised) <= 5
+    assert g.daily_stop_at == stop and not any("30 minutes after" in line for line in g.lines)
+
+
+def test_sharing_without_practice_under_way_finishes_past_the_stop(
+        world: type[Game], monkeypatch: pytest.MonkeyPatch) -> None:
+    shared: list[int] = []
+
+    def visit(b: Any, _cfg: dict[str, Any], practise: int = 0, share: bool = True) -> tuple[int, str]:
+        for _i in range(10):
+            b.sleep(60)
+        shared.append(practise)
+        return 1, "ocean shard"
+    monkeypatch.setattr(chores, "share_visit", visit)
+    g = dated(world, 5 * 60)
+    with pytest.raises(DayOver):
+        chores.run(as_bot(g), cfg(secret_room=True))
+    assert shared == [0]
+
+
 def test_a_stop_time_already_spent_is_left_alone(world: type[Game], monkeypatch: pytest.MonkeyPatch) -> None:
     done = long_chores(monkeypatch, 90)
     g = dated(world, 60)
@@ -331,6 +376,27 @@ def test_a_start_after_the_stop_time_does_the_chores_then_is_refused(
     assert run.end_kind == "day_over" and not run.ended_by_itself and not run.failed and len(links) == 1
     assert bot.end_place == ("check",) and bot.finish_calls == 1 and bot.defend_calls == 1
     assert any("the day's farming is over" in line for line, _speak in logs)
+
+
+def test_a_start_after_the_stop_time_knows_the_plan_s_next_level_stop(
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    run, _links, _asked, _logs = refused(monkeypatch, tmp_path)
+    run.text = "keep_level 50000\nkeep_drop 10\n" + FARM
+    kept: list[tuple[object, object]] = []
+
+    def chores_run(b: Any, key: str, check: bool = False, options: Any = None) -> None:
+        kept.append((b.level_keep, b.drop_keep))       # what the secret room's assistant goes by
+    monkeypatch.setattr(activities, "run", stand_in(activities.run, chores_run))
+    run.run()
+    assert kept == [(50000, 10)] and run.end_kind == "day_over"
+
+
+def test_a_plan_that_can_t_be_read_is_refused_at_once_after_the_stop_time(
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    run, _links, asked, _logs = refused(monkeypatch, tmp_path)
+    run.text = "no such command\n"
+    run.run()
+    assert asked == [] and run.end_kind == "day_over"
 
 
 @pytest.mark.parametrize("profile", [

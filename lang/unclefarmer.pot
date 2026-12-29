@@ -1400,7 +1400,7 @@ msgid "Arnebia paid out while farming, fares included: {n}"
 msgstr ""
 
 msgid ""
-"Arnebia reserve: supply potions and the tools never spend below it, except the Arnebia transfer, which has its own (a change counts from the next run)"
+"Arnebia reserve: supply potions, the tools and the blacksmith never spend below it, except the Arnebia transfer, which has its own (a change counts from the next run)"
 msgstr ""
 
 msgid "Arnebia the payer always &keeps:"

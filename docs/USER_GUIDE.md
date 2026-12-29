@@ -884,7 +884,8 @@ game or pressing Stop ends the sequence regardless of this setting. Actions use 
 tools' completion/error contracts: zero items processed or no refill trip needed is not an error.
 A **Daily chores** action set to **Must succeed** fails only when something went wrong with a chore
 (a menu that didn't come, a refusal, something that couldn't be confirmed), after the other chores
-are done; a chore with nothing to do doesn't fail it.
+are done; a chore with nothing to do doesn't fail it, and neither does a bank that gives no money
+and says nothing (the bank stays due).
 Scripts run synchronously in the existing script interpreter; a missing or broken script is a
 failed action, and its stop conditions do not leak into the surrounding workflow. Nor do the sounds it
 mutes (`sound_mute`): the Sound Silencer's saved list is put back when the step ends, so the next step and
@@ -1302,7 +1303,7 @@ When using another gang's craftsmen, enter that gang's name. The bot looks for i
 
 A run started in an ally's or another gang's outer hall comes back to it at its end by that gang's name (the first time, before the bot knows your own gang, it may go into your gang's base first and on from there); one started in your own gang's base, either hall, comes back by your own way in (other gangs' inner halls are for their members only).
 
-The tools, and the potions of the supply restock, respect your arnebia reserve (the Arnebia transfer uses its own). The reserve does not hold back talent changes, ride fares or the other supplies.
+The tools, the potions of the supply restock and the blacksmith respect your arnebia reserve (the Arnebia transfer uses its own). With less than the reserve and the blacksmith's fee, he repairs nothing, and a broken piece then stops the run (with **Stop if broken gear can't be repaired** ticked). The reserve does not hold back talent changes, ride fares or the other supplies.
 
 Most tools also have a **Check only** option. This sends your character to the relevant NPCs, reads the actual prices and chances, and tells you what the tool would do. It does not spend anything or perform the task. The character stays where the check ends (if the check walked it among monsters, it goes on to the nearest map without them), and a check made inside a dungeon neither farms it nor leaves it.
 
@@ -1450,7 +1451,7 @@ Daily chores handles tasks that each character can complete once per game day. T
 
 Uncle Farmer keeps a record of completed chores. This prevents it from repeating a donation or another daily task if you run the tool again.
 
-A chore is written down only once the game has answered. A menu that doesn't come is asked for again, 3 asks in all; if it still doesn't, or the game refuses, the chore stays due and is tried again at the next run. Contribution Chests, pet rebirths and builds are counted as they are made, so a run cut short by Stop, a death or a lost game never makes more than you set, and raising a number later the same day lets the next run make the rest. A chore that runs on past 00:00 GMT is not written down, so the new day's is still due. On the **City** and **Gang** tabs, pet rebirths, Contribution Chests and construction builds each have one list: **None**, **1 a day** or **2 a day**. The settings of a chore that is off or set to **None** are greyed, and keep their values.
+A chore is written down only once the game has answered. A menu that doesn't come is asked for again, 3 asks in all; if it still doesn't, or the game refuses, the chore stays due and is tried again at the next run (at the start of plans and scripts, 3 times a game day at most: see **A chore that can't finish** below). Contribution Chests, pet rebirths and builds are counted as they are made, so a run cut short by Stop, a death or a lost game never makes more than you set, and raising a number later the same day lets the next run make the rest. A chore that runs on past 00:00 GMT is not written down, so the new day's is still due. On the **City** and **Gang** tabs, pet rebirths, Contribution Chests and construction builds each have one list: **None**, **1 a day** or **2 a day**. The settings of a chore that is off or set to **None** are greyed, and keep their values.
 
 The chores run in this order: bank, pet rebirth, Contribution Chests, construction, turret firing, Animal Shed, gang donation, secret room. The donation comes after construction and feeding, so the arnebia they pay counts for it.
 
@@ -1464,7 +1465,7 @@ The bot says what reached your bag. The bank is written down as done only when t
 
 Uses the free daily rebirths for the pet you choose: choose how many a day in **Free rebirths a day**. A rebirth re-rolls the pet's assets at random, so they can come out lower than before.
 
-**Stop when the pet's assets reach** is empty unless you type a number, and then nothing changes. With a number, the bot reads the assets on the pet's page before every rebirth and makes none once they have reached it. When the assets can't be read, it makes none either, and the chore stays due. Once the pet is there, the chore is over for the day; raising or emptying the number, or choosing another pet, makes it due again.
+**Stop when the pet's assets reach** is empty unless you type a number. Left empty, nothing changes. With a number, the bot reads the assets on the pet's page before every rebirth and makes none once they have reached it. When the assets can't be read, it makes none either, and the chore stays due. Once the pet is there, the chore is over for the day; raising or emptying the number, or choosing another pet, makes it due again.
 
 The number of free rebirths you set counts those the bot made that day, one cut short by Stop, a death or a lost game included; those you make by hand are not counted. When your number is already used, it presses nothing and says so. A rebirth counts only when the pet's page then shows one fewer free rebirth.
 
@@ -1558,7 +1559,7 @@ Whatever you choose, the names in **Players never to shoot** are spared too. Add
 - **Friends in the game** are those of the game's own friends list, online or not.
 - **Your team** is the team's member list at the time of the shot.
 
-If a list your choice needs can't be read, the turret doesn't fire and the bot says why. This doesn't count as one of the turret's tries: the next chores run tries again.
+If a list your choice needs can't be read, the turret doesn't fire and the bot says why. This doesn't count as one of the turret's tries: the next chores run tries again. At the start of plans and scripts it is still one of the 3 tries a day of the turret firing chore (see **A chore that can't finish** below); **Tools, Daily chores** always tries.
 
 If nobody can be shot, the bot doesn't fire. It tries again on the next chores run that day (see "When the shots are made" for how many times).
 
@@ -1647,9 +1648,9 @@ The **Check only** option visits the relevant NPCs and reads their menus. It doe
 
 You can also enable **At the start of every plan or script run, first do the day's chores not done yet** (the **When** page). When enabled, Uncle Farmer performs, at the start of each plan or script run, the chores not yet done that game day, even for a script with no `farm` line. If the character dies during them they go on, and after three deaths the run goes on without them. A server restart due within minutes is waited for first. A run started from a Tools window, and a **Check only**, don't do them.
 
-**A chore that can't finish.** At the start of plans and scripts (this box, or a Daily chores step of the Before farming list), a chore that couldn't finish (a menu that didn't come, a bank that said nothing, a construction place that didn't answer, a death on the way) is tried 3 times a game day at most, then left until the next game day. **Tools, Daily chores** always tries it, and so does a `chores` line of your own script. Changing that chore's settings (a pet's name, say) starts its tries over. A try that walked nowhere (not enough above your arnebia reserve, this half hour's secret room share already made) isn't counted.
+**A chore that can't finish.** At the start of plans and scripts (this box, or a Daily chores step of the Before farming list), a chore that couldn't finish (a menu that didn't come, a bank that said nothing, a construction place that didn't answer, a death on the way) is tried 3 times a game day at most, one try a start at most, then left until the next game day. **Tools, Daily chores** always tries it, and so does a `chores` line of your own script. Changing that chore's settings (a pet's name, say) starts its tries over. A try that walked nowhere (not enough above your arnebia reserve, this half hour's secret room share already made) isn't counted.
 
-**The stop time and a refused start.** A daily stop time that comes while chores are under way lets them finish, then the run stops without farming; 30 minutes past the stop time they are stopped all the same, and the bot says so. A plan or script refused at its start (the stop time has passed, the drop time is used up, or the next level is too close) still does the day's chores first, if it does them at its start (this box, or a Daily chores step of the Before farming list). It doesn't practise in the secret room then (that spends drop time and gives experience), and with the next level near it doesn't go into the room at all, even to share. Nothing else of the run happens.
+**The stop time and a refused start.** A daily stop time that comes while chores are under way lets them finish, then the run stops without farming; 30 minutes past the stop time they are stopped all the same, and the bot says so. Practising in the secret room is the exception: it spends drop time and gives experience, so it ends at the stop time itself. A plan or script refused at its start (the stop time has passed, the drop time is used up, or the next level is too close) still does the day's chores first, if it does them at its start (this box, or a Daily chores step of the Before farming list). It doesn't practise in the secret room then (that spends drop time and gives experience), and with the next level near it doesn't go into the room at all, even to share. Nothing else of the run happens.
 
 You can run daily chores from a script with these commands:
 

@@ -1,6 +1,7 @@
 """How the daily chores behave around a run: the tries a chore that can't finish gets at the start of
 plans and scripts (STARTS_MOST a game day), what a chore's words mean for the run that asked for it
-(Note), and the day's stop time, which lets chores under way finish (at most LATE_MOST past it)."""
+(Note), and the day's stop time, which lets chores under way finish (at most LATE_MOST past it) -
+all but practising in the secret room (at_the_stop)."""
 
 from __future__ import annotations
 
@@ -55,16 +56,34 @@ def past_the_stop(b: Bot) -> Generator[None]:
         yield
         return
     b.daily_stop_at = due + LATE_MOST
+    b.chores_due = due
     try:
         yield
     except Respawned:
         b.chores_cut = due
         raise
     except DayOver:
-        b.log(_("the chores were still going {n} minutes after the day's stop time - stopping anyway",
-                n=LATE_MOST // 60), speak=True)
+        if b.clock.time() >= due + LATE_MOST:      # (not the practice's own stop, at the time itself)
+            b.log(_("the chores were still going {n} minutes after the day's stop time - stopping anyway",
+                    n=LATE_MOST // 60), speak=True)
         raise
     finally:
-        b.daily_stop_at = due
+        b.daily_stop_at, b.chores_due = due, 0.0
     if b.clock.time() >= due:
         b.check()            # the stop time passed meanwhile: DayOver, no farming
+
+
+@contextlib.contextmanager
+def at_the_stop(b: Bot) -> Generator[None]:
+    """No time past the day's stop for this part of the chores: practising in the secret room spends
+    the drop time and gives experience, as farming does, so it ends at the stop time itself."""
+    due = float(getattr(b, "chores_due", 0.0) or 0.0)
+    if not due:
+        yield
+        return
+    later = b.daily_stop_at
+    b.daily_stop_at = due
+    try:
+        yield
+    finally:
+        b.daily_stop_at = later

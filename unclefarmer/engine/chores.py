@@ -105,7 +105,7 @@ from ..i18n import _
 from . import beasts, crafting, gearthrow, secretroom, town, transactions, turretfire
 from .bot import CONFIRM, Bot, Stopped
 from .botparts.base import GameBroken, GameLost, Respawned, WrongCharacter
-from .chorerules import STARTS_MOST, past_the_stop, problem, untried
+from .chorerules import STARTS_MOST, at_the_stop, past_the_stop, problem, untried
 from .secretroom import practice_left
 
 # (run in this order: the donation after construction and the feeding, so that what they pay is there for it)
@@ -446,10 +446,15 @@ def start_tries(name: str | None, cfg: dict[str, Any], chore: str) -> int:
 
 
 def _count_start_try(b: Bot, cfg: dict[str, Any], chore: str, began: str) -> None:
-    """One more start that didn't finish the chore (of the game day it began in)."""
+    """One more start that didn't finish the chore (of the game day it began in). One start counts
+    one try at most, however often its chores run (a Before farming step, the box, after a death)."""
     if daily.game_day() != began:
         return
     name = who(b)
+    counted: set[tuple[str | None, str, str]] = getattr(b, "chores_tried", None) or set()
+    if (name, chore, began) in counted:
+        return
+    b.chores_tried = counted | {(name, chore, began)}
     n = start_tries(name, cfg, chore) + 1
 
     def write() -> None:
@@ -2811,7 +2816,9 @@ def secret_room(b: Bot, cfg: dict[str, Any], check_only: bool):
         return nothing
     day, was = daily.game_day(), _room_got(who(b))
     try:
-        made, where = share_visit(b, cfg, practise, share=share)
+        # (practising spends the drop time and gives experience: no time past the day's stop for it)
+        with at_the_stop(b) if practise else contextlib.nullcontext():
+            made, where = share_visit(b, cfg, practise, share=share)
     except Respawned:           # (on the way or in the room: the chore is told, the others go on)
         raise Stopped(_("died on the secret room visit")) from None
     except Stopped as e:

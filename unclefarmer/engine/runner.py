@@ -977,6 +977,13 @@ class Run(threading.Thread):
         cfg = chores.without_practice(chores.config(bot.p))
         if (self._fresh_plan() and chores_at_start(bot.p)
                 and chores.due(self.profile or self.character, cfg, start=True)):
+            # the plan's own keep_level too: the secret room's assistant gives experience (a start
+            # refused for the stop time hasn't read the plan yet)
+            try:
+                self._plan_keeps(bot, parse(self.text)[0])
+            except (ScriptError, ValueError) as e:      # (what it keeps can't be told: refused at once)
+                self.log(str(e))
+                raise refusal from None
             bot.log(_("doing the day's chores all the same, then this run stops: {why}", why=refusal), speak=True)
             bot.team_at_end = False          # (a run refused hands no team over)
             self._settle_place()             # nor leaves a place to carry on from, whatever happens now
@@ -1080,17 +1087,23 @@ class Run(threading.Thread):
         return kind not in ("errand", "trigger") and triggers.farms(script.main, script.subs)
 
     @staticmethod
+    def _plan_keeps(bot: Bot, main: list[Any]) -> None:
+        """The plan's own keep_level and keep_drop (its script's top-level lines), in force before
+        the lines run."""
+        for node in main:
+            if getattr(node, "kind", "") == "keep_level":
+                bot.level_keep = node.opts["xp"]
+            if getattr(node, "kind", "") == "keep_drop":
+                bot.drop_keep = node.opts["minutes"]
+
+    @staticmethod
     def _level_first(bot: Bot, main: list[Any], public: bool = True) -> None:
         """Before anything else in a run that farms: the plan's own keep_level (its script's
         top-level line, which only runs after the Before farming list), then "Stop before the
         next level" checked from where we stand - a run that would stop on its first sheet at
         the farm doesn't set out. The drop time left only for a run that farms public maps
         (public): a dungeon spends none."""
-        for node in main:
-            if getattr(node, "kind", "") == "keep_level":
-                bot.level_keep = node.opts["xp"]
-            if getattr(node, "kind", "") == "keep_drop":
-                bot.drop_keep = node.opts["minutes"]
+        Run._plan_keeps(bot, main)
         bot.level_before_start()
         if public:
             bot.drop_before_start()      # nor with the day's drop time already used up

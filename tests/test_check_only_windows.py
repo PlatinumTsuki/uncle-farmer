@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 import wx
-from conftest import as_bot
+from conftest import as_bot, stand_in
 from test_runner import FakeRunner, bot_of, make
 
 from unclefarmer import paths, scan, settings
@@ -145,6 +145,35 @@ def test_the_bought_today_count_typed_for_a_check_is_not_written(frame: Any) -> 
         d.Destroy()
 
 
+@pytest.mark.parametrize("since", ["a new game day", "something bought"])
+def test_a_count_typed_for_a_check_is_dropped_once_it_is_out_of_date(
+        frame: Any, monkeypatch: pytest.MonkeyPatch, since: str) -> None:
+    from unclefarmer import daily
+    day = ["2026-10-26"]
+    monkeypatch.setattr(daily, "game_day", stand_in(daily.game_day, lambda now=None: day[0]))
+    buycollection.set_bought_today("Hero", 20)
+    d = window(frame, "buycoll")
+    try:
+        d.today.SetValue(150)
+        press(d, "&Check only")
+    finally:
+        d.Destroy()
+    if since == "a new game day":
+        day[0], now = "2026-10-27", 0
+    else:
+        now = 60
+        buycollection.set_bought_today("Hero", now)             # a script or a schedule bought meanwhile
+    d = window(frame, "buycoll")
+    try:
+        assert d.today.GetValue() == now
+        press(d, "Save")
+        assert buycollection.bought_today("Hero") == now
+        assert set(settings.load_profile("Hero")["buy_collection"]) == {"items", "max_price", "daily", "sell_after",
+                                                                        "when_heavy"}
+    finally:
+        d.Destroy()
+
+
 def test_a_count_left_alone_is_read_by_the_check_itself(frame: Any) -> None:
     buycollection.set_bought_today("Hero", 20)
     d = window(frame, "buycoll")
@@ -190,6 +219,70 @@ def test_the_window_shows_what_was_checked_again_until_saved_or_cancelled(frame:
         assert d.keep_arnebia.GetValue() == 20000
     finally:
         d.Destroy()
+
+
+@pytest.mark.parametrize("saved_before", [False, True])     # a profile whose chores were never saved, or were
+def test_what_was_checked_in_daily_chores_outlives_a_save_of_the_bounties(frame: Any, saved_before: bool) -> None:
+    from unclefarmer.gui.checkonly import CHECK, START
+    if saved_before:
+        d = window(frame, "chores")
+        try:
+            press(d, "Sa&ve")
+        finally:
+            d.Destroy()
+    d = window(frame, "chores")
+    try:
+        d.donation.SetSelection(1)
+        d.construction.SetSelection(2)
+        press(d, "&Check only")
+    finally:
+        d.Destroy()
+    d = window(frame, "bounties")                                      # its Start saves the same setting
+    try:
+        assert press(d, "Sta&rt") == [START]
+    finally:
+        d.Destroy()
+    d = window(frame, "chores")
+    try:
+        assert (d.donation.GetSelection(), d.construction.GetSelection()) == (1, 2)
+        press(d, "Sa&ve")
+        saved = chores.config(settings.load_profile("Hero"))
+        assert saved["construction"] == 2 and saved["donation"] != "off" and saved["bounty_officers"]
+    finally:
+        d.Destroy()
+    d = window(frame, "bounties")                                      # ... and the other way about
+    try:
+        for box in d.officers.values():
+            box.SetValue(True)
+        assert press(d, "&Check only") == [CHECK]
+    finally:
+        d.Destroy()
+    d = window(frame, "chores")
+    try:
+        d.construction.SetSelection(1)
+        press(d, "Sa&ve")
+    finally:
+        d.Destroy()
+    from unclefarmer.gui import chores as chores_gui
+    d = chores_gui.BountiesDialog(frame, "Hero")
+    try:
+        assert all(box.GetValue() for box in d.officers.values())
+        assert d.cfg["construction"] == 1                              # saved since: that stands
+    finally:
+        d.Destroy()
+
+
+@pytest.mark.parametrize("saved, was, checked, shown", [
+    ({"a": 1}, {"a": 1}, {"a": 2}, {"a": 2}),                          # untouched since: the checked value
+    ({"a": 3}, {"a": 1}, {"a": 2}, {"a": 3}),                          # saved since: that stands
+    ({"a": 1, "b": 5}, {"a": 1}, {"a": 2}, {"a": 2, "b": 5}),          # another entry saved since
+    ({"a": 1, "old": 1}, {"a": 1, "old": 1}, {"a": 1}, {"a": 1}),      # an entry the window dropped
+    ({"a": 1}, None, {"a": 2, "b": 3}, {"a": 1, "b": 3}),              # never saved when it was checked
+    (7, 7, 8, 8), (9, 7, 8, 9),
+])
+def test_put_back_looks_entry_by_entry(saved: object, was: object, checked: object, shown: object) -> None:
+    from unclefarmer.gui.checkonly import put_back
+    assert put_back(saved, was, checked, {}) == shown
 
 
 def test_a_value_saved_elsewhere_since_the_check_stands(frame: Any) -> None:
