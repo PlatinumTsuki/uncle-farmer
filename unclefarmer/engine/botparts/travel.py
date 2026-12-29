@@ -733,6 +733,8 @@ class TravelMixin(Parts):
             return self.leave_here()
         if mid in travel.GANG_AREAS:
             return self._leave_gang_area(mid)
+        if mid == travel.HIGHLAND_MAP and self._leave_gang_area(mid):
+            return True                     # (a highland's circle; else the Action menu, below)
         if self._open_own_chest(mid):
             return True
         self.log(_("{map}: leaving through the Action menu", map=atlas.label(mid)))
@@ -751,9 +753,9 @@ class TravelMixin(Parts):
     GANG_AREA_ASKS = 3          # the circle asked this many times (an NPC's menu sometimes doesn't come)
 
     def _leave_gang_area(self, mid: int) -> bool:
-        """Out of a gang's production area through its Teleportation circle (travel.GANG_AREAS): its
-        menu's "Return to Main mansion", then Confirm. True once the map changed (the half hour ending
-        meanwhile counts too)."""
+        """Out of a gang's production area (travel.GANG_AREAS) or highland through its Teleportation
+        circle: its menu's "Return to Main mansion", then Confirm. True once the map changed (an
+        area's half hour ending meanwhile counts too)."""
         self.log(_("{map}: leaving through the {npc}", map=atlas.label(mid), npc=travel.GANG_AREA_EXIT))
         try:
             for attempt in range(self.GANG_AREA_ASKS):

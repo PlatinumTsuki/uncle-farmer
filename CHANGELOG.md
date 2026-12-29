@@ -2,6 +2,52 @@
 
 ## Unreleased
 
+**Daily chores: only what the game confirms is written down** (untested in game)
+
+- A second menu that doesn't come (the bank's Value Product list, the donation amounts, the Pet Trainer's pets and pet page, Guard Captain Suke's question) is asked for again, 3 asks in all. Before, it was often written down as done for the day with nothing done.
+- A construction place that doesn't answer or refuses keeps construction due, with the game's reason, instead of "no place took more today".
+- Contribution Chests, pet rebirths and builds are counted as they are made: a run cut short never makes more than you set, a confirmed chest exchange counts even when the chest is slow, and raising a number later the same day lets the next run make the rest. A confirmed exchange that brought no chest and spent no contribution (a refusal in other words, such as a bag too heavy) isn't counted, and stays due.
+- A chore that runs past 00:00 GMT is no longer written down for the new day.
+- A death during "the day's chores first" no longer ends the run as an unexpected error: the chores go on, and after three deaths the run goes on without them. A game lost during them no longer makes the Before farming list run again, and a server restart due within minutes is waited for first.
+- A list of done chores that can't be saved is said, and is no longer taken for a lost game.
+- Check only says when a chore is already done today.
+- The Daily chores window: Alt letters for Save and the daily numbers, the arnebia reserve presented as shared by every tool (beside the donation), "0 for none" on construction builds, and the pet, chest and construction settings greyed while their chore is off. The box on the **When** page says what it does: the day's chores not done yet, at the start of every plan or script run.
+- "No daily chores to do" and "the day's chores first" are spoken.
+
+**Daily chores: gang donation, construction and Animal Shed** (untested in game)
+
+- A donation is written down only when the game thanks you, when the arnebia has left the bag, or when it says you have already donated today. Before, a diamond donation was always announced done, and a list without your amount was taken for "already donated". A confirmation that doesn't come is asked for again, 3 asks in all.
+- A feed is written down only when its arnebia arrives or the game says you have fed today; otherwise the Animal Shed is asked again, 3 asks in all, and the feed stays due. An unrelated line said by the game no longer turns a feed whose arnebia came in into "not fed".
+- A construction place that pays no arnebia (your rank) counts only once the game says you built there today. A place that offers nothing to build leaves construction due.
+- A highland that won't let you in no longer stops the repairs of the others.
+- Stop inside a highland says the character is still there; a later run leaves by the highland's Teleportation circle.
+- Check only says when the arnebia reserve would stop a donation, and names a construction place not yet used today.
+- Clearer words: "builds made: 1" instead of "built 1 times", and the arnebia a build pays depends on your rank.
+
+**Daily chores: bank income and pet rebirth** (untested in game)
+
+- Every Value Product card's income is collected. Before, only the first card was ever chosen.
+- The bot says what reached the bag from the deposit and the cards, and writes the bank down as done only when the game answered each of them. Before, "collected the deposit income" was said and the day written off whatever happened. If nothing arrives and the game says nothing, the bank stays due.
+- A rebirth counts only when the pet's page then shows one fewer free rebirth, so a refused one is no longer counted. One pressed and cut short, by Stop, a death or a lost game, counts in your number, so a later run doesn't re-roll once more than you asked.
+- A pet page or a list of pets that doesn't come is no longer "no free rebirth left today" or "no pet called".
+- With several pets fitting your choice, the full name now comes first, then the given name, then the kind, and the bot says which pet it takes. An unnamed pet whose kind the character scan shortens (**Eagle** for **Wild Eagle**) is found, and is no longer listed twice in the window; picked from that list, it comes before a named pet whose kind is **Eagle**.
+- A failed last visit to the Pet Trainer keeps the count and says the new assets were not read.
+
+**Daily chores: turret firing** (untested in game)
+
+- A turret that didn't fire is no longer announced as "every turret has fired today": the result says what happened to each listed turret. Saving a change to the firing settings makes the ones that didn't fire due again: the next chores run tries them. Check only looks at them too, without firing.
+- A turret menu that doesn't come is asked for 3 times in all before it counts as one of the day's three tries, and one chores run counts one try at most for each turret, also when construction visits it first. The result says how many tries are used, and that nothing tries again until another chores run starts.
+- The When page lists each listed turret, also one not tried yet, instead of the day's old result after you change the settings.
+- A turret with nothing to hit says why (a gang or number not found, at or below the limit, taken by another gang). A number that isn't in the gang's list is no longer called a change of owner.
+- A turret whose targets are all paired with another turret, with no fallback highland, is no longer visited, and the window says so.
+- A "come" or "home" obeyed inside a highland no longer ends with "couldn't get back from the highland" and the chores going on.
+- A failed way out of a highland no longer hides the shot or stops the other turrets.
+- With "fire even when occupied", the shot is made on construction's visit, as meant. Our own gang's highlands are read again on each chores run.
+- A slow next page of a gang's highlands is no longer read as the end of the list, and a list of areas that doesn't come is no longer "our gang may not have that area".
+- A highland added again with "fire even when occupied" ticked says how to turn it on for the one listed, and the When page lists each turret once.
+- "Random gangs" are now called fallback highlands: they are tried in order, when no target can be hit.
+- Turret firing is translated into Urdu, Spanish, Portuguese and Turkish.
+
 **Gear repair: the blacksmith when no toolbox can** (untested in game)
 
 - **Repair gear** (Character → Settings → Fighting) is now a choice: toolboxes from the bag, else the blacksmith (the new default); toolboxes from the bag only (as before); or no repair. A profile with the old box ticked takes the new default once; an unticked one stays at no repair.

@@ -42,7 +42,7 @@ def test_the_quick_guide_no_longer_says_what_the_code_does_not_do() -> None:
     for gone in ("Move buttons", "items used up cost", "each stage has its own ticks", "first farming run",
                  "area skills on two or more close together", "shop items at their fixed price"):
         assert gone not in QUICK, gone
-    for said in ("Move to", "each pass", "daily stop time", "first plan or script run", "ordered lists of jobs",
+    for said in ("Move to", "each pass", "daily stop time", "every plan or script run", "ordered lists of jobs",
                  "Blizzard and Icicle"):
         assert said in QUICK, said
 
@@ -179,8 +179,8 @@ def test_the_user_guide_quotes_the_labels_as_they_are_shown(frame: Any) -> None:
                   (plain(character.heal_skill.GetLabel()), "Heal with the class's own heal skill")]
         for window, attribute, phrase in (
                 (BagManagerDialog(frame, "Hero"), "full_at", "The bag is full at (% of its load"),
-                (ChoresDialog(frame, "Hero"), "before", "Do the day's chores at the start of the first plan or "
-                                                         "script run each game day"),
+                (ChoresDialog(frame, "Hero"), "before", "At the start of every plan or script run, first do the "
+                                                         "day's chores not done yet"),
                 (GatheringDialog(frame, "Hero", lambda: None), "sell_before_outside",
                  "Always sell the gathering before going outside"),
                 (BuyCollectionDialog(frame, "Hero"), "sell_after", "Sell all the bag's collection of the kinds bought to the "

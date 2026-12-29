@@ -159,6 +159,14 @@ def test_choose_walks_to_the_entry_and_enters() -> None:
     assert any('choosing "Beta"' in line for line in b.logs)
 
 
+def test_choose_takes_the_nth_of_entries_worded_alike() -> None:
+    top = menu([entry("get income", 1)], [entry("Valid until")], [entry("get income", 2)])
+    b = DlgBot(top=top)
+    assert b.find_entry(top, r"^get income", 1) == (2, 0) and b.find_entry(top, r"^get income", 2) is None
+    chosen = b.choose(r"^get income", nth=1)
+    assert chosen is not None and chosen["cmd"] == [2] and b.keys[-1] == "enter"
+
+
 def test_choose_already_on_the_entry_only_enters() -> None:
     b = DlgBot(top=menu([entry("Alpha")]))
     chosen = b.choose(r"^Alpha$")

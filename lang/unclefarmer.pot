@@ -297,6 +297,9 @@ msgstr ""
 msgid "&Fix the speed of voice messages the game plays by itself"
 msgstr ""
 
+msgid "&Free rebirths a day (the game gives 2):"
+msgstr ""
+
 msgid "&Friday"
 msgstr ""
 
@@ -978,6 +981,9 @@ msgstr ""
 msgid "+{n} arnebia"
 msgstr ""
 
+msgid "+{n} gold coins"
+msgstr ""
+
 msgid ", +20% with {shard}"
 msgstr ""
 
@@ -1189,6 +1195,9 @@ msgstr ""
 msgid "Add a circle aro&und me"
 msgstr ""
 
+msgid "Add a fallback &highland"
+msgstr ""
+
 msgid "Add a gang"
 msgstr ""
 
@@ -1212,9 +1221,6 @@ msgid "Add a pla&yer"
 msgstr ""
 
 msgid "Add a place"
-msgstr ""
-
-msgid "Add a random gang's &highland"
 msgstr ""
 
 msgid "Add a supply"
@@ -1425,6 +1431,10 @@ msgid "At a place I choose"
 msgstr ""
 
 msgid "At the &end of the chain:"
+msgstr ""
+
+msgid ""
+"At the start of every plan or script run, &first do the day's chores not done yet"
 msgstr ""
 
 msgid "Attack keys: enter keys separated by spaces, for example: j y . h"
@@ -1967,7 +1977,7 @@ msgid "Connecting..."
 msgstr ""
 
 msgid ""
-"Construction &builds a day (the game allows 2; free, each pays contribution and arnebia):"
+"Construction &builds a day, 0 for none (the game allows 2; free, each pays gang contribution, and arnebia if your rank gets any):"
 msgstr ""
 
 msgid "Construction &scanner"
@@ -1991,7 +2001,10 @@ msgstr ""
 msgid "Contribution Chests"
 msgstr ""
 
-msgid "Contribution Chests a day (the game allows 2):"
+msgid "Contribution Chests a &day (the game allows 2):"
+msgstr ""
+
+msgid "Contribution Chests exchanged today: {n}"
 msgstr ""
 
 msgid "Cop&y all"
@@ -2299,10 +2312,6 @@ msgstr ""
 msgid "Do nothing"
 msgstr ""
 
-msgid ""
-"Do the day's chores at the start of the &first plan or script run each game day"
-msgstr ""
-
 msgid "Does not match"
 msgstr ""
 
@@ -2606,6 +2615,10 @@ msgstr ""
 msgid "Export plan"
 msgstr ""
 
+msgid ""
+"Fallback highlands, tried in order whe&n no target can be hit (no limit):"
+msgstr ""
+
 msgid "Falling"
 msgstr ""
 
@@ -2702,9 +2715,6 @@ msgid "Force-close game"
 msgstr ""
 
 msgid "Force-close th&is game"
-msgstr ""
-
-msgid "Free rebirths a day (the game gives 2):"
 msgstr ""
 
 msgid "Friday"
@@ -3059,6 +3069,10 @@ msgstr ""
 msgid "Highland {n}"
 msgstr ""
 
+msgid ""
+"Highland {n} - nothing to fire at: every target is paired with another turret"
+msgstr ""
+
 msgid "Highland {n} - paired with: {targets}"
 msgstr ""
 
@@ -3233,7 +3247,7 @@ msgid "In Uncle Farmer's main window"
 msgstr ""
 
 msgid ""
-"In a list, Alt+Up and Alt+Down move the selected entry, Delete removes it, Ctrl+N adds one, and the Applications key opens a menu with every action of the list. A turret fires at the targets paired with it, then at the targets with no pair, then at the random gangs. A highland another gang occupies is left alone, unless its entry says to fire even when occupied (Ctrl+Space turns that on or off)."
+"In a list, Alt+Up and Alt+Down move the selected entry, Delete removes it, Ctrl+N adds one, and the Applications key opens a menu with every action of the list. A turret fires at the targets paired with it, then at the targets with no pair, then at the fallback highlands. A highland another gang occupies is left alone, unless its entry says to fire even when occupied (Ctrl+Space turns that on or off)."
 msgstr ""
 
 msgid "In all"
@@ -3932,6 +3946,9 @@ msgid "Never attack these monsters while following (names, by co&mmas):"
 msgstr ""
 
 msgid "Never shoot"
+msgstr ""
+
+msgid "Never spend arnebia belo&w (the donation and every other tool):"
 msgstr ""
 
 msgid "Never spend arnebia belo&w:"
@@ -4685,9 +4702,6 @@ msgid "Quick phrase for {key} (blank leaves it unchanged)"
 msgstr ""
 
 msgid "Quick phrases"
-msgstr ""
-
-msgid "Ra&ndom gangs, when every target is at the limit (no limit):"
 msgstr ""
 
 msgid "Radius of a new c&ircle:"
@@ -6663,6 +6677,10 @@ msgid ""
 msgstr ""
 
 msgid ""
+"To fire at it even when another gang occupies it, press Ctrl+Space on it in the list."
+msgstr ""
+
+msgid ""
 "To scan or publish, log in to the character in the game and stop its bot first."
 msgstr ""
 
@@ -6956,6 +6974,18 @@ msgid ""
 msgstr ""
 
 msgid "Usual"
+msgstr ""
+
+msgid "Value Product incomes already collected today: {n}"
+msgstr ""
+
+msgid "Value Product incomes collected: {n} ({what})"
+msgstr ""
+
+msgid "Value Product incomes not collected: {n} ({why})"
+msgstr ""
+
+msgid "Value Product incomes on the menu: {n}"
 msgstr ""
 
 msgid "Vitality is down to {n}"
@@ -7332,6 +7362,9 @@ msgstr ""
 msgid "a monster"
 msgstr ""
 
+msgid "a new game day began meanwhile"
+msgstr ""
+
 msgid "a number the Gem Craftsman will tell"
 msgstr ""
 
@@ -7353,6 +7386,9 @@ msgstr ""
 
 msgid ""
 "a piece went into the Soul Storehouse, and {k} new ones of that name are there: none is taken for the transfer's - take it out by hand"
+msgstr ""
+
+msgid "a rebirth of {pet} was pressed but couldn't be checked: {why}"
 msgstr ""
 
 msgid ""
@@ -7669,22 +7705,22 @@ msgid ""
 "buff: while I follow you I keep my buffs up. buff off stops them again. Each new follow starts without buffs."
 msgstr ""
 
+msgid "builds made: {n}"
+msgstr ""
+
+msgid "builds made: {n}; no place took more today (places: {places})"
+msgstr ""
+
+msgid "builds made: {n}; the game's two builds a day are made"
+msgstr ""
+
+msgid "builds made: {n}; {made} already made today"
+msgstr ""
+
+msgid "builds made: {n}; {why}"
+msgstr ""
+
 msgid "built at the {post}"
-msgstr ""
-
-msgid "built {n} times"
-msgstr ""
-
-msgid "built {n} times; no place took more today (places: {places})"
-msgstr ""
-
-msgid "built {n} times; the game's two builds a day are made"
-msgstr ""
-
-msgid "built {n} times; {made} already made today"
-msgstr ""
-
-msgid "built {n} times; {why}"
 msgstr ""
 
 msgid "buying"
@@ -7878,10 +7914,7 @@ msgstr ""
 msgid "closed map - no way in or out on foot"
 msgstr ""
 
-msgid "collected the deposit income"
-msgstr ""
-
-msgid "collected {n} Value Product incomes"
+msgid "collected the deposit income: {what}"
 msgstr ""
 
 msgid ""
@@ -8258,6 +8291,9 @@ msgstr ""
 msgid "couldn't walk to the cable car's door ({why}) - waiting to be put out"
 msgstr ""
 
+msgid "couldn't write down what was done today: {err}"
+msgstr ""
+
 msgid "couldn't {what} the experience card: {why} - trying again in a minute"
 msgstr ""
 
@@ -8306,6 +8342,12 @@ msgid "deposit equipment"
 msgstr ""
 
 msgid "died and came back outside {map}"
+msgstr ""
+
+msgid "died during the day's chores - going on with them"
+msgstr ""
+
+msgid "died every time during the day's chores - leaving them for now"
 msgstr ""
 
 msgid "died in {map}: coming back in the city, the whole map is poisoned"
@@ -8480,9 +8522,6 @@ msgid "farming {map} meanwhile, up to {n} steps from where we came in"
 msgstr ""
 
 msgid "fed {beast}"
-msgstr ""
-
-msgid "fed {beast}, but no arnebia came in"
 msgstr ""
 
 msgid "fighting"
@@ -8728,18 +8767,6 @@ msgstr ""
 msgid "got out: walked to {cell}"
 msgstr ""
 
-msgid "got {n} Contribution Chests"
-msgstr ""
-
-msgid "got {n} Contribution Chests; not enough contribution for another"
-msgstr ""
-
-msgid "got {n} Contribution Chests; the game allows no more today"
-msgstr ""
-
-msgid "got {n} Contribution Chests; {why}"
-msgstr ""
-
 msgid "handwears"
 msgstr ""
 
@@ -8797,7 +8824,7 @@ msgstr ""
 msgid "highland {n} is one our gang holds - never fired at"
 msgstr ""
 
-msgid "highland {n} isn't {gang}'s any more: its owner has changed - skipped"
+msgid "highland {n} isn't in {gang}'s list - skipped"
 msgstr ""
 
 msgid "his list doesn't ask {fee} arnebia or less for it: {what}"
@@ -8920,6 +8947,9 @@ msgstr ""
 msgid "it never ended ({step})"
 msgstr ""
 
+msgid "it offers nothing to build or repair"
+msgstr ""
+
 msgid "it runs the {kind} {name} now"
 msgstr ""
 
@@ -8931,6 +8961,9 @@ msgid ""
 msgstr ""
 
 msgid "its Autopilot day"
+msgstr ""
+
+msgid "its entry couldn't be chosen"
 msgstr ""
 
 msgid "its game is busy with {what}"
@@ -9344,7 +9377,8 @@ msgstr ""
 msgid "no cave lets in level {n} yet (the lowest needs level {low})"
 msgstr ""
 
-msgid "no chest came into the bag"
+msgid ""
+"no chest came and no contribution was spent, so that exchange isn't counted"
 msgstr ""
 
 msgid "no chest found in {n} minutes - back to farming"
@@ -9362,7 +9396,13 @@ msgstr ""
 msgid "no daily chores to do: turn some on in Tools, Daily chores"
 msgstr ""
 
-msgid "no donation offered now - already donated today?"
+msgid "no deposit in the bank, so no deposit income"
+msgstr ""
+
+msgid "no deposit income came in, and the game said nothing"
+msgstr ""
+
+msgid "no deposit income came in: {why}"
 msgstr ""
 
 msgid "no empty hotkey for {items}: used from the backpack between fights"
@@ -9493,6 +9533,9 @@ msgid "no reason given"
 msgstr ""
 
 msgid "no red potions left - healing with skills only"
+msgstr ""
+
+msgid "no reward came from the {post}"
 msgstr ""
 
 msgid "no runs yet"
@@ -9666,6 +9709,9 @@ msgstr ""
 msgid "not enough contribution for a Contribution Chest: {have} of {cost}"
 msgstr ""
 
+msgid "not enough contribution for another"
+msgstr ""
+
 msgid "not enough fusion power ({n}) to cross {map} - waiting at the entrance"
 msgstr ""
 
@@ -9747,6 +9793,9 @@ msgid "not learned by this character, left out: {names}"
 msgstr ""
 
 msgid "not reached on foot"
+msgstr ""
+
+msgid "not read"
 msgstr ""
 
 msgid "not read, old price kept: {list}"
@@ -10522,6 +10571,10 @@ msgid ""
 msgstr ""
 
 msgid ""
+"still in the highland: its Teleportation circle leads back to the gang's main mansion"
+msgstr ""
+
+msgid ""
 "still in the secret room: the assistant keeps going and the drop time runs"
 msgstr ""
 
@@ -10914,6 +10967,9 @@ msgstr ""
 msgid "the Head of the inner hall offers no donation"
 msgstr ""
 
+msgid "the Head of the inner hall's donation list didn't come"
+msgstr ""
+
 msgid "the Highland Entrance offers no Occupied Highlands"
 msgstr ""
 
@@ -10934,6 +10990,9 @@ msgid ""
 msgstr ""
 
 msgid "the Pet Trainer offers no rebirth"
+msgstr ""
+
+msgid "the Pet Trainer's list of pets didn't come"
 msgstr ""
 
 msgid "the Pharmacist didn't ask how many {potion} to fuse"
@@ -11037,6 +11096,9 @@ msgstr ""
 msgid "the Sound Silencer's list wasn't put back: {err}"
 msgstr ""
 
+msgid "the Value Product list didn't come"
+msgstr ""
+
 msgid "the account is banned or may not log in"
 msgstr ""
 
@@ -11062,6 +11124,9 @@ msgid ""
 msgstr ""
 
 msgid "the bag"
+msgstr ""
+
+msgid "the bag couldn't be read, so what came in isn't known"
 msgstr ""
 
 msgid "the bag cursor is out of range"
@@ -11161,6 +11226,12 @@ msgstr ""
 msgid "the bag's gems are as high as they go"
 msgstr ""
 
+msgid "the bank offers the deposit income"
+msgstr ""
+
+msgid "the bank's menu didn't come"
+msgstr ""
+
 msgid "the best map for level {level}: {map}"
 msgstr ""
 
@@ -11171,6 +11242,9 @@ msgid "the blacksmith didn't ask to confirm"
 msgstr ""
 
 msgid "the blacksmith's menu didn't open"
+msgstr ""
+
+msgid "the build at the {post} couldn't be confirmed"
 msgstr ""
 
 msgid "the cable car has arrived - out through its door"
@@ -11231,6 +11305,9 @@ msgstr ""
 msgid "the choice of turret or wall didn't open for {entry}"
 msgstr ""
 
+msgid "the chosen donation isn't offered now"
+msgstr ""
+
 msgid ""
 "the construction report was typed, but the game didn't confirm it - check before sending it again"
 msgstr ""
@@ -11245,10 +11322,13 @@ msgid ""
 "the day's farming is over - the drop time resets at {reset}; start again after that"
 msgstr ""
 
-msgid "the deposit income can be collected"
+msgid "the deposit income couldn't be chosen"
 msgstr ""
 
-msgid "the donation didn't go through: {why}"
+msgid "the donation couldn't be confirmed: {why}"
+msgstr ""
+
+msgid "the donation's confirmation didn't come - asking once more"
 msgstr ""
 
 msgid "the drop time is down to what you keep"
@@ -11270,8 +11350,17 @@ msgstr ""
 msgid "the end place is in {map}: staying out of it"
 msgstr ""
 
+msgid "the exchange couldn't be confirmed"
+msgstr ""
+
 msgid ""
 "the fee or the materials went but no new piece showed - stopping; look in the bag"
+msgstr ""
+
+msgid "the feeding isn't confirmed - asking the Animal Shed once more"
+msgstr ""
+
+msgid "the feeding of {beast} couldn't be confirmed: {why}"
 msgstr ""
 
 msgid "the fees come to {total} arnebia; {spare} is spare"
@@ -11283,6 +11372,9 @@ msgstr ""
 
 msgid ""
 "the fusion beast waits {secs} s: the game refuses one this soon after a death"
+msgstr ""
+
+msgid "the game allows no more today"
 msgstr ""
 
 msgid "the game asked another price ({words})"
@@ -11308,6 +11400,9 @@ msgid "the game didn't ask to confirm the shot"
 msgstr ""
 
 msgid "the game didn't ask to confirm the talent reset - nothing changed"
+msgstr ""
+
+msgid "the game didn't make the rebirth of {pet}: {why}"
 msgstr ""
 
 msgid "the game didn't offer to agree"
@@ -11585,6 +11680,9 @@ msgstr ""
 msgid "the last 7 days"
 msgstr ""
 
+msgid "the last exchange was confirmed but no chest was seen in the bag"
+msgstr ""
+
 msgid ""
 "the last purchase went through before the stop: the piece is the transfer's"
 msgstr ""
@@ -11600,6 +11698,9 @@ msgstr ""
 
 msgid ""
 "the list Uncle Farmer came with (from {made}) - press Refresh for today's"
+msgstr ""
+
+msgid "the list of areas didn't show"
 msgstr ""
 
 msgid "the list of highlands didn't come"
@@ -11810,6 +11911,9 @@ msgid "the purchase of {item} didn't show in the bag ({said})"
 msgstr ""
 
 msgid "the quick phrase"
+msgstr ""
+
+msgid "the rebirth couldn't be chosen"
 msgstr ""
 
 msgid "the ride from {map} never arrived"
@@ -12116,6 +12220,9 @@ msgstr ""
 msgid "the {npc}'s next menu didn't open"
 msgstr ""
 
+msgid "the {post} didn't answer"
+msgstr ""
+
 msgid "the {post} is at 100%: leaving it for now"
 msgstr ""
 
@@ -12349,14 +12456,23 @@ msgstr ""
 msgid "turret {n}: highland {n} isn't in our gang's list"
 msgstr ""
 
-msgid "turret {n}: no highland in the lists can be hit today"
+msgid "turret {n}: no highland in the lists can be hit today ({why})"
 msgstr ""
 
 msgid "turret {n}: nobody at the {area} can be shot now"
 msgstr ""
 
+msgid "turret {n}: not fired yet"
+msgstr ""
+
+msgid "turret {n}: not fired yet - tried {k} of {most} times today"
+msgstr ""
+
 msgid ""
-"turret {n}: shot at {what}, but the game didn't confirm it - tried again next time"
+"turret {n}: nothing to fire at - every target is paired with another turret"
+msgstr ""
+
+msgid "turret {n}: shot at {what}, but the game didn't confirm it"
 msgstr ""
 
 msgid "turret {n}: this character isn't its keeper"
@@ -12749,6 +12865,9 @@ msgid "{cell} is inside {zone} on {map}, out of reach from outside: {why}"
 msgstr ""
 
 msgid "{channel}: {room}"
+msgstr ""
+
+msgid "{chore}: a new game day began meanwhile - not written down as done"
 msgstr ""
 
 msgid "{chore}: {note}"
@@ -13342,7 +13461,14 @@ msgstr ""
 msgid "{name}: {what}"
 msgstr ""
 
+msgid ""
+"{note} - tried {n} of {most} times today; the next chores run tries again"
+msgstr ""
+
 msgid "{note} - tried {n} times today, left until the next game day"
+msgstr ""
+
+msgid "{note}; already done today, so Start would leave it"
 msgstr ""
 
 msgid "{now} of {top} ({pct}%)"
@@ -13378,6 +13504,9 @@ msgstr ""
 msgid "{npc} was {far}; menu open: {menu}"
 msgstr ""
 
+msgid "{npc}'s exchange question didn't come"
+msgstr ""
+
 msgid "{npc}'s menu didn't open its list - trying the next nearest shop"
 msgstr ""
 
@@ -13407,12 +13536,6 @@ msgid "{n} Before or After list step"
 msgstr ""
 
 msgid "{n} Before or After list steps"
-msgstr ""
-
-msgid "{n} Value Product incomes can be collected"
-msgstr ""
-
-msgid "{n} Value Product incomes were already collected today"
 msgstr ""
 
 msgid "{n} a hit on average"
@@ -13527,6 +13650,13 @@ msgstr ""
 msgid "{n} own points"
 msgstr ""
 
+msgid "{n} pets answer to \"{pet}\": taking {name}"
+msgstr ""
+
+msgid ""
+"{n} pets answer to \"{pet}\": taking {name}, the first in the Pet Trainer's list"
+msgstr ""
+
 msgid "{n} pieces are in the Soul Storehouse for the main character"
 msgstr ""
 
@@ -13628,13 +13758,19 @@ msgstr ""
 msgid "{pet} is out, but not in sight - its potions wait until it is"
 msgstr ""
 
+msgid "{pet}'s rebirth page didn't come"
+msgstr ""
+
 msgid "{pet}: assets {assets}; {free}"
+msgstr ""
+
+msgid "{pet}: free rebirths used: {n}, assets {before} -> {after}"
 msgstr ""
 
 msgid "{pet}: no free rebirth left today"
 msgstr ""
 
-msgid "{pet}: {n} free rebirths, assets {before} -> {after}"
+msgid "{pet}: nothing rebirthed now - free rebirths already used today: {n}"
 msgstr ""
 
 msgid "{piece} ({quality}): {fee} arnebia; needs {needs}; the bag makes {n}"

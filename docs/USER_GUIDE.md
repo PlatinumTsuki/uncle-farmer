@@ -1415,7 +1415,7 @@ This is not a daily chore, so you can run it whenever you have something to coll
 
 **Tools, Construction scanner** shows how far your gang's constructions are: the Magic Cannon and Supply Camp being built, and the Crystal Turret and Wall barricade of each of your gang's own highlands. **Scan the constructions** visits each one without repairing or building anything. Open the window again afterwards to read the result, the least complete first. The window shows everything. What you publish shows only what is under 100%.
 
-**Include highlands taken from other gangs**: tick this to also scan the highlands your gang took from other gangs. It is off by default. Daily chores still repairs only your gang's own highlands.
+**Include highlands taken from other gangs**: tick this to also scan the highlands your gang took from other gangs. It is off by default. Daily chores repair only your gang's own highlands unless you tick **Also repair highlands taken from other gangs** there.
 
 **Publish as**: three checkboxes, **Gang announcement**, **Broadcast (with a sound)** and **System message**. Tick one or several; the announcement is ticked at first, and your ticks are kept for all your characters. They are sent one after the other. If one of them fails or the game doesn't confirm it, the log says which went out, which weren't confirmed and which weren't sent, so that you don't send one twice. **Publish** with none ticked asks you to tick one and sends nothing.
 
@@ -1443,21 +1443,27 @@ Daily chores handles tasks that each character can complete once per game day. T
 
 Uncle Farmer keeps a record of completed chores. This prevents it from repeating a donation or another daily task if you run the tool again.
 
+A chore is written down only once the game has answered. A menu that doesn't come is asked for again, 3 asks in all; if it still doesn't, or the game refuses, the chore stays due and is tried again at the next run. Contribution Chests, pet rebirths and builds are counted as they are made, so a run cut short by Stop, a death or a lost game never makes more than you set, and raising a number later the same day lets the next run make the rest. A chore that runs on past 00:00 GMT is not written down, so the new day's is still due. On the **City** and **Gang** tabs, the settings of a chore that is off are greyed, and keep their values.
+
 **Bank**
 
-Deposits your bank income and the daily income from every Value Product card.
+Collects the income on your deposit and the daily income of each of your Value Product cards, at the nearest bank. It never deposits or withdraws anything.
+
+The bot says what reached your bag. The bank is written down as done only when the game has answered each thing asked for: money arrived, or the game said there is nothing more today. If nothing arrives and the game says nothing, the bot says so, and the bank stays due for the next run.
 
 **Pet rebirth**
 
-Uses the free daily rebirths for the pet you choose.
+Uses the free daily rebirths for the pet you choose. A rebirth re-rolls the pet's assets at random, so they can come out lower than before.
 
-The pet name found during the character scan should work, although the Pet Trainer may use a slightly different name for the same pet. For example, the character scan may identify a pet as **Eagle**, while the Pet Trainer calls it **Wild Eagle**.
+The number of free rebirths you set counts those the bot made that day, one cut short by Stop, a death or a lost game included; those you make by hand are not counted. When your number is already used, it presses nothing and says so. A rebirth counts only when the pet's page then shows one fewer free rebirth.
+
+The pet name found during the character scan should work, although the Pet Trainer may use a slightly different name for the same pet. For example, the character scan may identify a pet as **Eagle**, while the Pet Trainer calls it **Wild Eagle**. If more than one of your pets fits what you chose, the pet's full name comes first, then the name you gave it, then its kind. The bot says which one it takes. A name picked from the window's list is that pet's full name: **Eagle** from the list is your unnamed **Wild Eagle**, even when you also have a named pet whose kind is Eagle.
 
 Uncle Farmer never spends diamonds on pet rebirths.
 
 **Contribution Chests**
 
-The bot goes to Guard Captain Suke on Tuneful Wetland and exchanges contribution for Contribution Chests. This is the contribution earned at the top level, not the gang contribution used in the gang. Each chest costs 5,000, and the game allows two a day. This is off until you tick it on the **City** tab. A chest counts only once it is in the bag.
+The bot goes to Guard Captain Suke on Tuneful Wetland and exchanges contribution for Contribution Chests. This is the contribution earned at the top level, not the gang contribution used in the gang. Each chest costs 5,000, and the game allows two a day. This is off until you tick it on the **City** tab. When a confirmed exchange shows no chest in the bag, the bot reads your Contribution again. If nothing was spent (the game refused it, say because your bag is too heavy), the exchange isn't counted, and the chore stays due. If it was spent, or can't be read, it counts toward your number for the day even though the chest is slow: the bot says it saw no chest, and never exchanges an extra one.
 
 **Gang**
 
@@ -1469,13 +1475,15 @@ For the donation, you can choose:
 - 20,000 arnebia.
 - 20 diamonds.
 
-Arnebia donations still respect your reserve.
+Arnebia donations still respect your reserve. **Check only** says when the reserve would stop one.
+
+A donation is written down only when the game thanks you for it, when the arnebia has left your bag, or when the game says you have already donated today. If the game doesn't ask you to confirm, the bot asks again, 3 asks in all. Without an answer, or when the chosen amount isn't on the list, the donation stays due and the bot says why.
 
 The game allows two construction jobs per day. Building and repairing share this same daily limit.
 
-Construction does not cost anything. Each completed job gives gang contribution and gang points. It can also give arnebia depending on your rank. A general receives 3,000, 3,000, or 6,000 arnebia, depending on the construction.
+Construction does not cost anything. Each completed job gives gang contribution and gang points. It can also give arnebia, depending on your rank: a general receives 3,000 gang contribution, 3,000 gang points and 6,000 arnebia for a job, and a soldier receives no arnebia.
 
-Tick the places the bot may use. It goes through them in this order and stops once the day's builds are made:
+Choose how many builds a day (0 for none) and tick the places the bot may use. A job counts only when its arnebia arrives or the game says you built there today (a higher completeness alone proves nothing, as other members build there too). Where your rank earns no arnebia, the bot speaks to the same place again, and builds there again if it still offers it (the game takes one job a day at each place), until the game says so. A place that doesn't answer, offers nothing to build or repair, or refuses, leaves construction due for the next run; so does a highland that won't let you in, and the bot goes on to the next highland. It goes through the places in this order and stops once the day's builds are made:
 
 1. **Gang highlands, under 100%:** It goes through every highland of your gang listed under **Occupied Highlands**, so there is no number to type, and repairs a Crystal Turret or Wall barricade that is damaged. It returns through the Teleportation circle. Each of the two takes one repair a day, in whichever highland.
 2. **Magic Cannon:** if your gang is building one.
@@ -1484,6 +1492,8 @@ Tick the places the bot may use. It goes through them in this order and stops on
 5. **Gang highlands, at 100%:** The game accepts and rewards these repairs too, so they use whatever builds are left.
 
 The highlands are your gang's own. Tick **Also repair highlands taken from other gangs** to repair those too. It is off by default, and it needs the highlands ticked as well.
+
+If you press Stop while the character is inside a highland, it stays there and the bot says so. The Teleportation circle there leads back to your gang's main mansion, and a later run or travel leaves by it.
 
 On the day a character joins a gang, the game allows neither donating nor building, so the bot leaves both for the next day.
 
@@ -1496,6 +1506,8 @@ This gives:
 - 500 gang contribution.
 - 500 gang points.
 - 2,000 arnebia.
+
+The feed is written down when its arnebia arrives or the game says you have fed today. Otherwise the bot asks the Animal Shed again, 3 asks in all, and the feed stays due for the next run.
 
 Feeding the beast is separate from the two daily construction jobs.
 
@@ -1519,7 +1531,7 @@ The bot only shoots a player the game marks as a **Foreign player** who **can be
 
 Add the names of players you never want shot, such as players from an allied gang, to **Players never to shoot**.
 
-If nobody can be shot, the bot doesn't fire. It tries again on the next chores run that day.
+If nobody can be shot, the bot doesn't fire. It tries again on the next chores run that day (see "When the shots are made" for how many times).
 
 **Other gangs' highlands**
 
@@ -1529,19 +1541,19 @@ Each entry is a gang's name and one of its highlands, such as "Northwind, highla
 - **Targets:** the highlands to fire at, in order.
 - **Pair with a turret:** a target can be paired with one of your turrets. A turret can have several paired targets, and each target has one turret at most. The target then shows "paired with our turret in highland 80", and the turret shows all its pairs, for example "Highland 80 - paired with: Northwind highland 7, Riverfolk highland 12".
 - **Don't fire at a highland at or below this percent:** the bot leaves a target alone once it is at or below this percent. With **Hit the highest**, the limit is checked on the higher part.
-- **Random gangs:** used when no target can be hit. The limit doesn't apply here.
+- **Fallback highlands:** tried in the order listed when no target can be hit, whatever the reason: at or below the limit, taken by another gang, or a gang or number not found. The limit doesn't apply here.
 
 Each turret fires at the first of these it can hit:
 
 1. The targets paired with it, in list order.
 2. The targets with no pair, in list order.
-3. The random gangs, in list order.
+3. The fallback highlands, in list order.
 
-A turret never fires at a target paired with another turret.
+A turret never fires at a target paired with another turret. If every target is paired with another turret and there is no fallback highland, that turret has nothing to fire at: the window says so, and the bot doesn't go there.
 
-In each list, the context menu (Applications key or Shift+F10) has **Add**, **Move up**, **Move down** and **Remove**; Alt+Up and Alt+Down move the selected entry, **Delete** removes it and Ctrl+N adds one (see "Editing lists"). A target or random gang that is fired at even when occupied can be turned on or off with Ctrl+Space.
+In each list, the context menu (Applications key or Shift+F10) has **Add**, **Move up**, **Move down** and **Remove**; Alt+Up and Alt+Down move the selected entry, **Delete** removes it and Ctrl+N adds one (see "Editing lists"). A target or fallback highland that is fired at even when occupied can be turned on or off with Ctrl+Space.
 
-If a highland isn't under the gang you named any more, the bot skips it and says in the log that its owner has changed.
+If the number isn't in the list of the gang you named (a mistyped number, or a highland the gang no longer has), the bot skips it. When no highland at all can be hit, the turret's result says why each one was left.
 
 When another gang takes a highland, the game still lists it under the old gang, but adds "Occupied by" and the new gang's name. The bot leaves such a highland alone and says in the log that its owner has changed. To fire at it anyway, tick **Fire at it even when another gang occupies it** when you add it. To change this later, use **Fire even when occupied (on or off)** in the list's context menu. The list then shows "fires even if occupied" after the entry.
 
@@ -1550,6 +1562,12 @@ When another gang takes a highland, the game still lists it under the old gang, 
 If construction is on and visits one of your turrets' highlands to repair, the bot fires there during the same visit. After construction, the bot goes to each listed turret that hasn't fired yet that day.
 
 A turret is written down for the day when the shot is made, when the game says it already fired today, or when the game says this character isn't its keeper. When the game doesn't confirm a shot, the bot tries again on the next run. A second try costs nothing, because the game refuses a second shot.
+
+A turret that doesn't fire (nobody to shoot, a gang or number not found, a menu that doesn't come) is tried on **3 chores runs a game day**, then written down too, with the reason, until the next game day. Nothing tries again by itself: a later chores run has to start (the next plan or script start with "first do the day's chores", or **Start**). **Check only** never counts as a try. A menu that doesn't come is asked for 3 times in all before it counts as one try, and one chores run counts one try at most for each turret, also when construction visits it first.
+
+Saving a change to the firing settings makes the turrets that didn't fire today due again: the next chores run tries them. **Check only** also looks again at them, without firing.
+
+The result names every listed turret and what happened to it. "every turret has fired today" is only said when each of them did fire. The **When** page lists each turret's result, and those still to be tried.
 
 **Check only** opens each turret's Fire menu and says what it would hit, but never fires.
 
@@ -1596,9 +1614,9 @@ With **Before stopping, practise in the secret room** ticked (Character → Sett
 
 **Check only and automatic chores**
 
-The **Check only** option visits the relevant NPCs and reads their menus. It does not collect rewards, spend money, or enter the secret room.
+The **Check only** option visits the relevant NPCs and reads their menus. It does not collect rewards, spend money, or enter the secret room. For a chore already done that day it says so, as Start would leave it.
 
-You can also enable **Do the day's chores at the start of the first plan or script run each game day** (the **When** page). When enabled, Uncle Farmer performs the daily chores at the start of the first plan or script run of each game day, even a script with no `farm` line. A run started from a Tools window, and a **Check only**, don't do them.
+You can also enable **At the start of every plan or script run, first do the day's chores not done yet** (the **When** page). When enabled, Uncle Farmer performs, at the start of each plan or script run, the chores not yet done that game day, even for a script with no `farm` line: one that couldn't finish is tried again by the next run. If the character dies during them they go on, and after three deaths the run goes on without them. A server restart due within minutes is waited for first. A run started from a Tools window, and a **Check only**, don't do them.
 
 You can run daily chores from a script with these commands:
 

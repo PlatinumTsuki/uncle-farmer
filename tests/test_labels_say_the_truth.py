@@ -617,7 +617,7 @@ def test_the_chores_box_says_a_plan_or_script_run_and_keeps_its_key(frame: Any) 
     d = ChoresDialog(frame, HERO)
     try:
         assert plain(d.before.GetLabel()) == (
-            "Do the day's chores at the start of the first plan or script run each game day")
+            "At the start of every plan or script run, first do the day's chores not done yet")
         assert d.before.GetValue() is True
     finally:
         d.Destroy()

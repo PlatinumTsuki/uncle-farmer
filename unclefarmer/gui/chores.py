@@ -57,6 +57,13 @@ def occupied(target: turretfire.Target) -> bool:
     return target.occupied
 
 
+def occupied_hint(listed: turretfire.Target, asked: turretfire.Target) -> str:
+    """The box was ticked for a highland listed without it: how to turn it on there."""
+    if asked.occupied and not listed.occupied:
+        return _("To fire at it even when another gang occupies it, press Ctrl+Space on it in the list.")
+    return ""
+
+
 class EditList(Generic[T]):
     """A labelled list in order, with an Add button (and extra ones). It has the keys and the menu every
     list has: Ctrl+N adds, Alt+Up and Down move the selected entry, Delete removes it, the Applications
@@ -67,8 +74,10 @@ class EditList(Generic[T]):
 
     def __init__(self, form: Form, label: str, add_label: str, items: list[T],
                  ask: Callable[[], T | None], show: Callable[[T], str], extra: Sequence[Action] = (),
-                 menu_only: Sequence[Action] = (), state: Callable[[T], bool] | None = None) -> None:
+                 menu_only: Sequence[Action] = (), state: Callable[[T], bool] | None = None,
+                 again: Callable[[T, T], str] | None = None) -> None:
         self.items, self.ask, self.show = list(items), ask, show
+        self.again = again                      # what to say more when the entry asked for is listed already
         self.extra, self.menu_only = list(extra), list(menu_only)
         self.changed: Callable[[], None] = lambda: None      # after every change of the list
         self.list = labeled(form.parent, form.box, label, lambda w: wx.ListBox(w, size=wx.Size(-1, 80)))
@@ -113,7 +122,13 @@ class EditList(Generic[T]):
         if item is None:
             return
         if item in self.items:
-            info(self.list, _("{entry} is in the list already.", entry=self.show(item)))
+            at = self.items.index(item)
+            listed = self.items[at]             # (told with its own options, not those just asked for)
+            self.list.SetSelection(at)
+            line = _("{entry} is in the list already.", entry=self.show(listed))
+            more = self.again(listed, item) if self.again else ""
+            info(self.list, "%s %s" % (line, more) if more else line)
+            self.list.SetFocus()                # on the listed one, where its options are changed
             return
         self.items.append(item)
         self.fill(len(self.items) - 1)
@@ -199,6 +214,7 @@ class ChoresDialog(Dialog):
         self.character = character
         self.p = settings.load_profile(character)
         c = self.cfg = chores.config(self.p)
+        self.firing_saved = turretfire.firing_settings(c)     # as saved, to tell when they change
         root = wx.BoxSizer(wx.VERTICAL)
         nb = tabs(self)
 
@@ -208,22 +224,28 @@ class ChoresDialog(Dialog):
         f = group(panel, box, _("Pet rebirth (free ones only, never for diamonds)"))
         self.rebirth = f.check(_("&Use the day's free rebirths on one pet"), c["pet_rebirth"])
         scan: dict[str, Any] = self.p.get("scan") or {}
-        pets: list[str] = list(scan.get("pets") or [])
-        if c["pet"] and c["pet"] not in pets:
-            pets.append(c["pet"])
-        self.pet = f.add(_("&Pet:"), lambda w: wx.ComboBox(w, value=c["pet"], choices=pets))
-        self.rebirths = f.number(_("Free rebirths a day (the game gives 2):"), c["rebirths"], 1, 2)
+        # (an unnamed pet's name in the scan ends in a space, which saving takes off: one entry for both)
+        scanned: list[str] = list(scan.get("pets") or [])
+        pets = list(dict.fromkeys(" ".join(name.split()) for name in scanned if name.strip()))
+        chosen = " ".join(str(c["pet"] or "").split())
+        if chosen and chosen not in pets:
+            pets.append(chosen)
+        self.pet = f.add(_("&Pet:"), lambda w: wx.ComboBox(w, value=chosen, choices=pets))
+        self.rebirths = f.number(_("&Free rebirths a day (the game gives 2):"), c["rebirths"], 1, 2)
         f = group(panel, box, _("Contribution Chests"))
         self.chests = f.check(_("E&xchange contribution for Contribution Chests (5,000 each, at Guard Captain Suke)"),
                               c["contribution_chests"])
-        self.chest_count = f.number(_("Contribution Chests a day (the game allows 2):"),
+        self.chest_count = f.number(_("Contribution Chests a &day (the game allows 2):"),
                                     max(1, min(int(c["chest_count"] or 2), 2)), 1, 2)
 
         panel, box = page(nb, _("Gang"))
         f = group(panel, box, _("Inner hall"))
         self.donation = f.choice(_("&Donation, once a day:"), donation_names(),
                                  DONATIONS.index(c["donation"]) if c["donation"] in DONATIONS else 0)
-        self.construction = f.number(_("Construction &builds a day (the game allows 2; free, each pays contribution and arnebia):"),
+        self.keep_arnebia = f.number(_("Never spend arnebia belo&w (the donation and every other tool):"),
+                                     self.p.get("gem_keep_arnebia", 20000), 0, 1000000000)
+        self.construction = f.number(_("Construction &builds a day, 0 for none (the game allows 2; free, each pays "
+                                       "gang contribution, and arnebia if your rank gets any):"),
                                      min(int(c["construction"] or 0), 2), 0, 2)
         self.build_highlands = f.check(_("Repair our gang's &highlands (first what is under 100%, what is at 100% last)"),
                                        c["build_highlands"])
@@ -232,8 +254,11 @@ class ChoresDialog(Dialog):
         self.build_supply = f.check(_("Build the S&upply Camp under construction"), c["build_supply"])
         self.build_posts = f.check(_("Build at the East and West &posts"), c["build_posts"])
         self.feed = f.check(_("&Feed the gang's breed beast at the Animal Shed"), c["feed"])
-        self.keep_arnebia = f.number(_("Never spend arnebia belo&w:"), self.p.get("gem_keep_arnebia", 20000),
-                                     0, 1000000000)
+        for box_ in (self.rebirth, self.chests, self.build_highlands):
+            box_.Bind(wx.EVT_CHECKBOX, lambda e: (e.Skip(), self.sync_chores()))
+        self.construction.Bind(wx.EVT_SPINCTRL, lambda e: (e.Skip(), self.sync_chores()))     # the arrows
+        self.construction.Bind(wx.EVT_TEXT, lambda e: (e.Skip(), self.sync_chores()))         # typed
+        self.sync_chores()
 
         self.turret_page(nb, c)
 
@@ -261,12 +286,14 @@ class ChoresDialog(Dialog):
 
         panel, box = page(nb, _("When"))
         f = Form(panel)
-        self.before = f.check(_("Do the day's chores at the start of the &first plan or script run each game day"),
+        self.before = f.check(_("At the start of every plan or script run, &first do the day's chores not done yet"),
                               c["before_farming"])
         done = chores.done_today(character)
+        turrets = turretfire.day_lines(character, c)    # (each turret's line says more than the chore's own)
+        listed = bool(turrets or turretfire.settings_of(c).turrets)
         lines = ["%s: %s (%s)" % (chores.label(k), v.get("note", ""), v.get("at", "")[11:16])
-                 for k, v in done.items() if k in chores.CHORES]
-        lines += list(turretfire.fired_today(character).values())
+                 for k, v in done.items() if k in chores.CHORES and not (k == "firing" and listed)]
+        lines += turrets
         made, _used = chores.shares(character)
         if made:
             lines.append(_("arnebia shared {n} of {all} times", n=made, all=chores.SHARES_A_DAY))
@@ -277,7 +304,7 @@ class ChoresDialog(Dialog):
 
         root.Add(nb, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 12)
         buttons = wx.BoxSizer(wx.HORIZONTAL)
-        for label, code in ((_("Save"), wx.ID_OK), (_("&Check only"), CHECK), (_("Sta&rt"), START)):
+        for label, code in ((_("Sa&ve"), wx.ID_OK), (_("&Check only"), CHECK), (_("Sta&rt"), START)):
             btn = wx.Button(self, label=label)
             btn.Bind(wx.EVT_BUTTON, with_code(self.done, code))
             buttons.Add(btn, 0, wx.RIGHT, 8)
@@ -286,6 +313,16 @@ class ChoresDialog(Dialog):
         root.Add(buttons, 0, wx.ALL | wx.ALIGN_RIGHT, 12)
         self.SetSizerAndFit(root)
         self.SetMinSize(wx.Size(620, 520))
+
+    def sync_chores(self) -> None:
+        """What belongs to a chore that is off is greyed (and keeps its value)."""
+        building = self.construction.GetValue() > 0
+        for ctrl, on in ((self.pet, self.rebirth.GetValue()), (self.rebirths, self.rebirth.GetValue()),
+                         (self.chest_count, self.chests.GetValue()), (self.build_highlands, building),
+                         (self.build_taken, building and self.build_highlands.GetValue()),
+                         (self.build_cannon, building), (self.build_supply, building), (self.build_posts, building)):
+            ctrl.Enable(on)
+            enable_label(ctrl, on)
 
     def room_use(self) -> str:
         return chores.ROOM_USES[max(0, self.use.GetSelection())]
@@ -306,7 +343,8 @@ class ChoresDialog(Dialog):
         f = group(panel, box, _("Your turrets"))
         self.fire = f.check(_("&Fire each turret once a game day"), c["fire"])
         self.turrets = EditList(f, _("Highlands where this character is the &turret administrator:"), _("&Add a turret"),
-                                s.turrets, self.ask_turret, lambda n: turretfire.turret_line(n, self.pairs()))
+                                s.turrets, self.ask_turret,
+                                lambda n: turretfire.turret_line(n, self.pairs(), self.nothing_for(n)))
         f = group(panel, box, _("What to fire at"))
         self.aim = f.choice(_("A&im at:"), aim_names(), turretfire.AIMS.index(s.aim))
         self.aim.Bind(wx.EVT_CHOICE, lambda _e: self.sync_aim())
@@ -321,20 +359,22 @@ class ChoresDialog(Dialog):
                                 _("A&dd a target"), s.targets, self.ask_target, turretfire.target_line,
                                 [(_("Pair with a t&urret"), self.on_pair)],
                                 [(_("Fire even when &occupied (on or off)"), lambda _e: self.toggle(self.targets))],
-                                state=occupied)
+                                state=occupied, again=occupied_hint)
         self.targets.changed = self.turrets.refill        # the turret list shows each turret's pairs
         self.turrets.changed = self.unpair_gone           # a turret taken off: its pairs go, and show it
         self.turrets.refill()
-        self.fallback: EditList[turretfire.Target] = EditList(f, _("Ra&ndom gangs, when every target is at the limit (no limit):"),
-                                 _("Add a random gang's &highland"), s.fallback, self.ask_target, turretfire.target_line,
+        self.fallback: EditList[turretfire.Target] = EditList(f,
+                                 _("Fallback highlands, tried in order whe&n no target can be hit (no limit):"),
+                                 _("Add a fallback &highland"), s.fallback, self.ask_target, turretfire.target_line,
                                  menu_only=[(_("Fire even when &occupied (on or off)"),
                                              lambda _e: self.toggle(self.fallback))],
-                                 state=occupied)
+                                 state=occupied, again=occupied_hint)
+        self.fallback.changed = self.turrets.refill       # (a turret with nothing to fire at says so)
         box.Add(wx.StaticText(panel, label=_(
             "In a list, Alt+Up and Alt+Down move the selected entry, Delete removes it, Ctrl+N adds one, and the "
             "Applications key opens a menu with every action of the list. "
             "A turret fires at the targets paired with it, then at the targets with no pair, then at the "
-            "random gangs. A highland another gang occupies is left alone, unless its entry says to fire even "
+            "fallback highlands. A highland another gang occupies is left alone, unless its entry says to fire even "
             "when occupied (Ctrl+Space turns that on or off).")), 0, wx.TOP, 10)
         self.sync_aim()
 
@@ -354,6 +394,19 @@ class ChoresDialog(Dialog):
         self.spare.enable(own)
         self.targets.enable(not own)
         self.fallback.enable(not own)
+        self.turrets.refill()
+
+    def nothing_for(self, n: int) -> bool:
+        """Turret n has no highland to fire at: every target is paired with another turret."""
+        aim: wx.Choice | None = getattr(self, "aim", None)
+        fallback: EditList[turretfire.Target] | None = getattr(self, "fallback", None)
+        turrets: EditList[int] | None = getattr(self, "turrets", None)
+        targets = self.pairs()
+        if aim is None or fallback is None or turrets is None or not targets or fallback.items:
+            return False
+        if turretfire.AIMS[aim.GetSelection()] != "other":
+            return False
+        return all(t.turret is not None and t.turret != n and t.turret in turrets.items for t in targets)
 
     def ask_text(self, prompt: str, title: str) -> str | None:
         with modal(wx.TextEntryDialog(self, prompt, title)) as d:
@@ -449,7 +502,7 @@ class ChoresDialog(Dialog):
         if self.rebirth.GetValue() and not pet:
             wx.MessageBox(_("Choose the pet to rebirth, or untick pet rebirth."), _("Pet rebirth"),
                           wx.OK | wx.ICON_INFORMATION, self)
-            self.pet.SetFocus()
+            show_control(self.pet)
             return
         use = self.room_use()
         if use in chores.PRACTISING and not self.minutes.GetValue():
@@ -480,7 +533,23 @@ class ChoresDialog(Dialog):
         self.p["chores"] = self.cfg
         self.p["gem_keep_arnebia"] = self.keep_arnebia.GetValue()
         if save_file(self, settings.save_profile, self.character, self.p):
+            if turretfire.firing_settings(self.cfg) != self.firing_saved:
+                self.try_turrets_again()
+            self.tell_idle_turrets()
             self.EndModal(code)
+
+    def try_turrets_again(self) -> None:
+        """The firing settings changed: what was given up today for lack of them is tried again."""
+        try:
+            turretfire.forget_tries(self.character)
+        except OSError as e:
+            error(self, _("couldn't write down what was done today: {err}", err=e), _("Turret firing"))
+
+    def tell_idle_turrets(self) -> None:
+        """Say which turrets have nothing to fire at (saved all the same)."""
+        idle = [n for n in self.turrets.items if self.nothing_for(n)] if self.fire.GetValue() else []
+        if idle:
+            info(self, "\n".join(turretfire.turret_line(n, (), True) for n in idle), _("Turret firing"))
 
 
 class BountiesDialog(Dialog):
