@@ -1531,7 +1531,7 @@ The bot only shoots a player the game marks as a **Foreign player** who **can be
 
 Add the names of players you never want shot, such as players from an allied gang, to **Players never to shoot**.
 
-If nobody can be shot, the bot doesn't fire. It tries again on the next chores run that day.
+If nobody can be shot, the bot doesn't fire. It tries again on the next chores run that day (see "When the shots are made" for how many times).
 
 **Other gangs' highlands**
 
@@ -1541,19 +1541,19 @@ Each entry is a gang's name and one of its highlands, such as "Northwind, highla
 - **Targets:** the highlands to fire at, in order.
 - **Pair with a turret:** a target can be paired with one of your turrets. A turret can have several paired targets, and each target has one turret at most. The target then shows "paired with our turret in highland 80", and the turret shows all its pairs, for example "Highland 80 - paired with: Northwind highland 7, Riverfolk highland 12".
 - **Don't fire at a highland at or below this percent:** the bot leaves a target alone once it is at or below this percent. With **Hit the highest**, the limit is checked on the higher part.
-- **Random gangs:** used when no target can be hit. The limit doesn't apply here.
+- **Fallback highlands:** tried in the order listed when no target can be hit, whatever the reason: at or below the limit, taken by another gang, or a gang or number not found. The limit doesn't apply here.
 
 Each turret fires at the first of these it can hit:
 
 1. The targets paired with it, in list order.
 2. The targets with no pair, in list order.
-3. The random gangs, in list order.
+3. The fallback highlands, in list order.
 
-A turret never fires at a target paired with another turret.
+A turret never fires at a target paired with another turret. If every target is paired with another turret and there is no fallback highland, that turret has nothing to fire at: the window says so, and the bot doesn't go there.
 
-In each list, the context menu (Applications key or Shift+F10) has **Add**, **Move up**, **Move down** and **Remove**; Alt+Up and Alt+Down move the selected entry, **Delete** removes it and Ctrl+N adds one (see "Editing lists"). A target or random gang that is fired at even when occupied can be turned on or off with Ctrl+Space.
+In each list, the context menu (Applications key or Shift+F10) has **Add**, **Move up**, **Move down** and **Remove**; Alt+Up and Alt+Down move the selected entry, **Delete** removes it and Ctrl+N adds one (see "Editing lists"). A target or fallback highland that is fired at even when occupied can be turned on or off with Ctrl+Space.
 
-If a highland isn't under the gang you named any more, the bot skips it and says in the log that its owner has changed.
+If the number isn't in the list of the gang you named (a mistyped number, or a highland the gang no longer has), the bot skips it. When no highland at all can be hit, the turret's result says why each one was left.
 
 When another gang takes a highland, the game still lists it under the old gang, but adds "Occupied by" and the new gang's name. The bot leaves such a highland alone and says in the log that its owner has changed. To fire at it anyway, tick **Fire at it even when another gang occupies it** when you add it. To change this later, use **Fire even when occupied (on or off)** in the list's context menu. The list then shows "fires even if occupied" after the entry.
 
@@ -1562,6 +1562,12 @@ When another gang takes a highland, the game still lists it under the old gang, 
 If construction is on and visits one of your turrets' highlands to repair, the bot fires there during the same visit. After construction, the bot goes to each listed turret that hasn't fired yet that day.
 
 A turret is written down for the day when the shot is made, when the game says it already fired today, or when the game says this character isn't its keeper. When the game doesn't confirm a shot, the bot tries again on the next run. A second try costs nothing, because the game refuses a second shot.
+
+A turret that doesn't fire (nobody to shoot, a gang or number not found, a menu that doesn't come) is tried on **3 chores runs a game day**, then written down too, with the reason, until the next game day. Nothing tries again by itself: a later chores run has to start (the next plan or script start with "first do the day's chores", **Start** or **Check only**). A menu that doesn't come is asked for 3 times in all before it counts as one try.
+
+Saving a change to the firing settings makes the turrets that didn't fire today due again. **Check only** also looks again at them.
+
+The result names every listed turret and what happened to it. "every turret has fired today" is only said when each of them did fire. The **When** page lists each turret's result, and those still to be tried.
 
 **Check only** opens each turret's Fire menu and says what it would hit, but never fires.
 

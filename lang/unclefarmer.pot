@@ -1195,6 +1195,9 @@ msgstr ""
 msgid "Add a circle aro&und me"
 msgstr ""
 
+msgid "Add a fallback &highland"
+msgstr ""
+
 msgid "Add a gang"
 msgstr ""
 
@@ -1218,9 +1221,6 @@ msgid "Add a pla&yer"
 msgstr ""
 
 msgid "Add a place"
-msgstr ""
-
-msgid "Add a random gang's &highland"
 msgstr ""
 
 msgid "Add a supply"
@@ -2615,6 +2615,10 @@ msgstr ""
 msgid "Export plan"
 msgstr ""
 
+msgid ""
+"Fallback highlands, tried in order whe&n no target can be hit (no limit):"
+msgstr ""
+
 msgid "Falling"
 msgstr ""
 
@@ -3065,6 +3069,10 @@ msgstr ""
 msgid "Highland {n}"
 msgstr ""
 
+msgid ""
+"Highland {n} - nothing to fire at: every target is paired with another turret"
+msgstr ""
+
 msgid "Highland {n} - paired with: {targets}"
 msgstr ""
 
@@ -3239,7 +3247,7 @@ msgid "In Uncle Farmer's main window"
 msgstr ""
 
 msgid ""
-"In a list, Alt+Up and Alt+Down move the selected entry, Delete removes it, Ctrl+N adds one, and the Applications key opens a menu with every action of the list. A turret fires at the targets paired with it, then at the targets with no pair, then at the random gangs. A highland another gang occupies is left alone, unless its entry says to fire even when occupied (Ctrl+Space turns that on or off)."
+"In a list, Alt+Up and Alt+Down move the selected entry, Delete removes it, Ctrl+N adds one, and the Applications key opens a menu with every action of the list. A turret fires at the targets paired with it, then at the targets with no pair, then at the fallback highlands. A highland another gang occupies is left alone, unless its entry says to fire even when occupied (Ctrl+Space turns that on or off)."
 msgstr ""
 
 msgid "In all"
@@ -4694,9 +4702,6 @@ msgid "Quick phrase for {key} (blank leaves it unchanged)"
 msgstr ""
 
 msgid "Quick phrases"
-msgstr ""
-
-msgid "Ra&ndom gangs, when every target is at the limit (no limit):"
 msgstr ""
 
 msgid "Radius of a new c&ircle:"
@@ -6669,6 +6674,10 @@ msgstr ""
 
 msgid ""
 "To end on a map without monsters, go home with the &hearthstone first (off: walk there)"
+msgstr ""
+
+msgid ""
+"To fire at it even when another gang occupies it, press Ctrl+Space on it in the list."
 msgstr ""
 
 msgid ""
@@ -8812,7 +8821,7 @@ msgstr ""
 msgid "highland {n} is one our gang holds - never fired at"
 msgstr ""
 
-msgid "highland {n} isn't {gang}'s any more: its owner has changed - skipped"
+msgid "highland {n} isn't in {gang}'s list - skipped"
 msgstr ""
 
 msgid "hit {n} times on the way - giving up this walk"
@@ -11681,6 +11690,9 @@ msgid ""
 "the list Uncle Farmer came with (from {made}) - press Refresh for today's"
 msgstr ""
 
+msgid "the list of areas didn't show"
+msgstr ""
+
 msgid "the list of highlands didn't come"
 msgstr ""
 
@@ -12434,14 +12446,20 @@ msgstr ""
 msgid "turret {n}: highland {n} isn't in our gang's list"
 msgstr ""
 
-msgid "turret {n}: no highland in the lists can be hit today"
+msgid "turret {n}: no highland in the lists can be hit today ({why})"
 msgstr ""
 
 msgid "turret {n}: nobody at the {area} can be shot now"
 msgstr ""
 
+msgid "turret {n}: not fired yet - tried {k} of {most} times today"
+msgstr ""
+
 msgid ""
-"turret {n}: shot at {what}, but the game didn't confirm it - tried again next time"
+"turret {n}: nothing to fire at - every target is paired with another turret"
+msgstr ""
+
+msgid "turret {n}: shot at {what}, but the game didn't confirm it"
 msgstr ""
 
 msgid "turret {n}: this character isn't its keeper"
@@ -13428,6 +13446,10 @@ msgid "{name}: {results}"
 msgstr ""
 
 msgid "{name}: {what}"
+msgstr ""
+
+msgid ""
+"{note} - tried {n} of {most} times today; the next chores run tries again"
 msgstr ""
 
 msgid "{note} - tried {n} times today, left until the next game day"

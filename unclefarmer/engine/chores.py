@@ -510,6 +510,7 @@ def run(b: Bot, cfg: dict[str, Any], check_only: bool = False, only: Collection[
 def _run(b: Bot, cfg: dict[str, Any], check_only: bool, only: Collection[str] | None,
          out: list[tuple[str, str]]) -> None:
     name = who(b)
+    forget_held(b)                    # (our gang takes and loses highlands: read again for this run)
     day = turretfire.Day()            # the turrets fired this run, on construction's visits or by the chore
     fire_along = wanted(cfg, "firing") and (not only or "firing" in only)
     for chore in CHORES:
@@ -525,6 +526,8 @@ def _run(b: Bot, cfg: dict[str, Any], check_only: bool, only: Collection[str] | 
             continue
         try:
             if chore == "construction":
+                if fire_along:
+                    day.before_construction(b, cfg)
                 note, finished = construction(b, cfg, check_only, day.along(b, cfg, check_only) if fire_along else None)
             elif chore == "firing":
                 note, finished = turretfire.firing(b, cfg, check_only, day)
@@ -1614,6 +1617,12 @@ def held_complete(b: Bot) -> bool:
     return bool(b.__dict__.get("held_complete"))
 
 
+def forget_held(b: Bot) -> None:
+    """A new chores run reads which highlands our gang holds again: it may have taken one since."""
+    for key in ("held_highlands", "held_complete"):
+        b.__dict__.pop(key, None)
+
+
 def held_highlands(b: Bot) -> set[int]:
     """The highlands our gang holds (its own and those it occupies) that Occupied Highlands listed in
     this run: turret firing never aims at one of them."""
@@ -1647,13 +1656,35 @@ def leaving_highland(b: Bot) -> Generator[None]:
             yield
         except Respawned:
             raise
-        except BaseException:
+        except BaseException as e:
             if not b.stop_event.is_set():
-                leave_highland(b)
+                _leave_after_trouble(b, e)
             raise
         leave_highland(b)
     finally:
         _left_in_highland(b)
+
+
+def _leave_after_trouble(b: Bot, why: BaseException) -> None:
+    """Out of the highland with a failure or a stop already on its way. Only while we are still in
+    there: a "come" or "home" obeyed inside has taken us elsewhere, or beside a player in there, where
+    we stay. A way out that fails never takes the place of what is on its way (the run's end, a lost
+    game, another character); a death, or the run's end met on the way out, does, unless the run was
+    ending already."""
+    from . import follow
+    final = bool(getattr(why, "final", False))
+    try:
+        if b.map_id() != HIGHLAND_MAP or follow.next_to(b, getattr(why, "friend", "")):
+            return
+        leave_highland(b)
+    except Respawned:
+        if not final:
+            raise
+    except Stopped as later:
+        if later.final and not final:
+            raise
+    except Exception:           # (the way out failed: what is on its way says more)
+        pass
 
 
 def gang_camps(b: Bot, allowed: Collection[str] = BUILD_PLACES) -> list[str]:

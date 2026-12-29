@@ -3,14 +3,15 @@ a pretend game serves the turret's Fire menus, and each shot tells of itself in 
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 import pytest
-from conftest import as_bot
+from conftest import as_bot, stand_in
 from test_chores import INNER, HIGHLAND, TURRET, Entry, Game, Page, Pages, cfg, npc
 from test_chores import world as world     # the pretend world's fixture
 
-from unclefarmer.engine import chores, turretfire as tf
+from unclefarmer.engine import chores, crafting, turretfire as tf
 
 OWN_GANG = "Sunfield"
 ROW = "highland %d, the completeness of crystal turret is %.1f%%; the completeness of Wall barricade is %.1f%%"
@@ -134,6 +135,7 @@ def fire_cfg(**over: Any) -> dict[str, Any]:
 FOREIGN = "Visitor;22; can be bombarded; Priest;male ; level 16; Foreign player"
 SHELTERED = "Stranger;33; in non-shelled areas; Mage;female ; level 40; Foreign player"
 OUR_OWN = "Friend;11; in non-shelled areas; Mage;female ; level 89; own gang player"
+FIRST_TRY = " - tried 1 of 3 times today; the next chores run tries again"
 
 
 # ---------------------------------------------------------------------------------------- settings
@@ -270,15 +272,18 @@ def test_every_target_at_the_limit_goes_to_the_random_gangs(world: type[Game]) -
 def test_a_highland_with_another_owner_is_skipped_and_said(world: type[Game]) -> None:
     t = Turrets(world, ours=[80], keeps=[80], gangs={"Northwind": {57: (90.0, 90.0)}})
     out = chores.run(as_bot(t.g), fire_cfg())
-    assert t.fired == {} and out[0][1] == "turret 80: no highland in the lists can be hit today"
-    assert any("its owner has changed" in ln for ln in t.g.lines)
+    assert t.fired == {} and out[0][1] == (
+        "turret 80: no highland in the lists can be hit today (highland 7 isn't in Northwind's list - skipped)"
+        + FIRST_TRY)
+    assert any("highland 7 isn't in Northwind's list" in ln for ln in t.g.lines)
     assert tf.fired_today("Hero") == {}                           # tried again on the next run
 
 
 def test_the_gang_name_must_match_its_capitals(world: type[Game]) -> None:
     t = Turrets(world, ours=[80], keeps=[80])
     out = chores.run(as_bot(t.g), fire_cfg(fire_targets=[{"gang": "northwind", "highland": 7}]))
-    assert t.fired == {} and out[0][1] == "turret 80: no highland in the lists can be hit today"
+    assert t.fired == {} and out[0][1].startswith("turret 80: no highland in the lists can be hit today (")
+    assert "no gang named northwind" in out[0][1]
     assert any("no gang named northwind" in ln for ln in t.g.lines)
 
 
@@ -319,7 +324,7 @@ def test_an_area_our_gang_doesnt_have_is_said(world: type[Game]) -> None:
 def test_nobody_to_shoot_fires_nothing_and_tries_again_later(world: type[Game]) -> None:
     t = Turrets(world, ours=[67], keeps=[67], area=[OUR_OWN, FOREIGN])
     out = chores.run(as_bot(t.g), cfg(fire=True, fire_turrets=[67], fire_aim="own", fire_spare=["Visitor"]))
-    assert t.fired == {} and out[0][1] == "turret 67: nobody at the lake can be shot now"
+    assert t.fired == {} and out[0][1] == "turret 67: nobody at the lake can be shot now" + FIRST_TRY
     assert tf.fired_today("Hero") == {} and chores.due("Hero", cfg(fire=True, fire_turrets=[67], fire_aim="own"))
 
 
@@ -366,7 +371,8 @@ def test_a_typed_highland_number() -> None:
 def test_a_turret_not_in_our_gangs_list_is_said(world: type[Game]) -> None:
     t = Turrets(world, ours=[80], keeps=[80])
     out = chores.run(as_bot(t.g), fire_cfg(fire_turrets=[55]))
-    assert out[0][1] == "turret 55: highland 55 isn't in our gang's list" and tf.fired_today("Hero") == {}
+    assert out[0][1] == "turret 55: highland 55 isn't in our gang's list" + FIRST_TRY
+    assert tf.fired_today("Hero") == {}
 
 
 def test_no_way_into_the_highlands_is_said_and_tried_again(world: type[Game]) -> None:
@@ -388,14 +394,15 @@ def test_a_gang_already_read_is_not_opened_again_to_skip(world: type[Game]) -> N
     c = fire_cfg(fire_targets=[{"gang": "Northwind", "highland": 7}, {"gang": "Northwind", "highland": 8}])
     chores.run(as_bot(t.g), c)
     assert t.g.chosen.count("Aim at other highlands") == 1 and t.fired == {}
-    assert any("highland 8 isn't Northwind's" in ln for ln in t.g.lines)
+    assert any("highland 8 isn't in Northwind's list" in ln for ln in t.g.lines)
 
 
 def test_fire_that_opens_nothing_and_says_nothing_is_trouble(world: type[Game]) -> None:
     t = Turrets(world, ours=[80], keeps=[80])
     t.g.pages["aim"] = []
     out = chores.run(as_bot(t.g), fire_cfg())
-    assert out[0][1] == "turret 80: the turret's menu didn't show what was expected and the game said nothing"
+    assert out[0][1] == ("turret 80: the turret's menu didn't show what was expected and the game said nothing"
+                         + FIRST_TRY)
     assert tf.fired_today("Hero") == {} and "firing" not in chores.done_today("Hero")
 
 
@@ -415,6 +422,7 @@ def test_a_shot_without_the_agents_chat_is_unknown(world: type[Game]) -> None:
 def test_the_chore_with_every_turret_fired_today_is_finished(world: type[Game]) -> None:
     t = Turrets(world, ours=[80], keeps=[80])
     chores.put("Hero", "_fired", {"80": "turret 80: fired"})
+    chores.put("Hero", "_fire_how", {"80": tf.FIRED})
     assert tf.firing(as_bot(t.g), fire_cfg(), False) == ("every turret has fired today", True)
     assert t.g.talked == []
 
@@ -685,7 +693,9 @@ def test_a_turret_that_keeps_failing_is_left_for_the_day_after_three_runs(world:
         assert tf.fired_today("Hero") == {}                       # tried again on the next run
     out = chores.run(as_bot(t.g), c)
     assert "left until the next game day" in out[0][1] and "55" in tf.fired_today("Hero")
-    assert chores.run(as_bot(t.g), c)[0][1] == "every turret has fired today"     # no more trips today
+    talked = len(t.g.talked)
+    assert chores.run(as_bot(t.g), c)[0][1] == out[0][1]          # never "every turret has fired": it didn't
+    assert len(t.g.talked) == talked                              # and no more trips today
 
 
 def test_check_only_never_counts_a_try(world: type[Game]) -> None:
@@ -741,3 +751,388 @@ def listed_rows(t: Turrets, key: str) -> list[Entry]:
     got = t.g.pages[key]
     assert not callable(got)
     return got
+
+
+# ---------------------------------------------------------------------------------------- written off
+def test_a_turret_written_off_says_what_happened_not_that_it_fired(world: type[Game]) -> None:
+    t = Turrets(world, ours=[80], keeps=[80])
+    c = fire_cfg(fire_targets=[{"gang": "northwind", "highland": 7}])     # wrong capitals
+    for _ in range(tf.MOST_TRIES):
+        chores.run(as_bot(t.g), c)
+    note = chores.run(as_bot(t.g), c)[0][1]
+    assert "no gang named northwind" in note and "left until the next game day" in note
+    assert "every turret" not in note
+    assert chores.done_today("Hero")["firing"]["note"] == note
+
+
+def test_a_turret_that_isnt_ours_is_never_called_fired(world: type[Game]) -> None:
+    t = Turrets(world, ours=[80, 67], keeps=[80])
+    c = fire_cfg(fire_turrets=[67, 80])
+    first = chores.run(as_bot(t.g), c)[0][1]
+    again = chores.run(as_bot(t.g), c)[0][1]
+    assert again == first and "isn't its keeper" in again and "every turret" not in again
+
+
+def test_an_older_list_without_why_is_told_as_it_was(world: type[Game]) -> None:
+    t = Turrets(world, ours=[80], keeps=[80])
+    chores.put("Hero", "_fired", {"80": "turret 80: written by an older version"})
+    assert tf.firing(as_bot(t.g), fire_cfg(), False) == ("turret 80: written by an older version", True)
+    assert t.g.talked == []
+
+
+def written_off(t: Turrets, cfg_: dict[str, Any]) -> None:
+    for _ in range(tf.MOST_TRIES):
+        chores.run(as_bot(t.g), cfg_)
+
+
+def test_check_only_looks_again_at_a_turret_written_off(world: type[Game]) -> None:
+    t = Turrets(world, ours=[80], keeps=[80])
+    written_off(t, fire_cfg(fire_targets=[{"gang": "northwind", "highland": 7}]))
+    before = tf.fired_today("Hero")
+    out = chores.run(as_bot(t.g), fire_cfg(), check_only=True)        # the name corrected
+    assert out[0][1] == "turret 80: would hit Northwind, highland 7 (Crystal Turret)" and t.fired == {}
+    assert tf.fired_today("Hero") == before
+
+
+def test_check_only_doesnt_go_back_to_a_turret_that_fired(world: type[Game]) -> None:
+    t = Turrets(world, ours=[80], keeps=[80])
+    chores.run(as_bot(t.g), fire_cfg())
+    talked = len(t.g.talked)
+    out = chores.run(as_bot(t.g), fire_cfg(), check_only=True)
+    assert out[0][1].startswith("every turret has fired today") and len(t.g.talked) == talked
+
+
+def test_new_settings_make_written_off_turrets_due_again_but_not_fired_ones(world: type[Game]) -> None:
+    t = Turrets(world, ours=[80, 67], keeps=[80])
+    c = fire_cfg(fire_turrets=[67, 80, 55])                          # 67 isn't ours to fire, 55 isn't listed
+    chores.run(as_bot(t.g), c)
+    assert set(tf.fired_today("Hero")) == {"67", "80"} and tf.tries_today("Hero") == {"55": 1}
+    tf.forget_tries("Hero")
+    assert set(tf.fired_today("Hero")) == {"80"} and set(tf.how_today("Hero")) == {"80"}
+    assert tf.tries_today("Hero") == {} and "firing" in chores.due("Hero", c)
+
+
+def test_the_firing_settings_tell_when_they_change() -> None:
+    base = fire_cfg()
+    assert tf.firing_settings(base) == tf.firing_settings(dict(base, bank=True))
+    for change in ({"fire_targets": [{"gang": "Northwind", "highland": 7, "occupied": True}]},
+                   {"fire_limit": 20}, {"fire": False}, {"fire_turrets": [80, 67]}, {"fire_spare": ["Bob"]},
+                   {"fire_targets": [{"gang": "Northwind", "highland": 7, "turret": 80}]}):
+        assert tf.firing_settings(base) != tf.firing_settings(dict(base, **change)), change
+
+
+# ---------------------------------------------------------------------------------------- menus that don't come
+def lose(t: Turrets, page: str, prefix: str, lost: int) -> list[int]:
+    """The entry of page that starts with prefix answers with nothing the first lost times."""
+    asked: list[int] = []
+
+    def wrap(nxt: Any) -> Any:
+        def act(g: Game) -> Any:
+            asked.append(1)
+            if len(asked) <= lost:
+                return None
+            return nxt(g) if callable(nxt) else nxt
+        return act
+    t.g.pages[page] = [(text, wrap(nxt) if text.startswith(prefix) else nxt) for text, nxt in listed_rows(t, page)]
+    return asked
+
+
+def lose_fire(t: Turrets, lost: int) -> list[int]:
+    asked: list[int] = []
+    real = t.fire
+
+    def fire(g: Game) -> str | None:
+        asked.append(1)
+        return None if len(asked) <= lost else real(g)
+    t.fire = fire                                                   # type: ignore[method-assign]
+    return asked
+
+
+def lose_confirm(t: Turrets, lost: int) -> list[int]:
+    asked: list[int] = []
+    real = t.confirm
+
+    def confirm(player: str) -> Any:
+        ask = real(player)
+
+        def act(g: Game) -> Any:
+            asked.append(1)
+            return None if len(asked) <= lost else ask(g)
+        return act
+    t.confirm = confirm                                             # type: ignore[method-assign]
+    return asked
+
+
+LOSERS: dict[str, Callable[[Turrets, int], list[int]]] = {
+    "aim": lose_fire,
+    "gangs": lambda t, lost: lose(t, "aim", "Aim at other", lost),
+    "highlands": lambda t, lost: lose(t, "gangs1", "1;", lost),
+    "popup": lambda t, lost: lose(t, "gang:Northwind", "highland 7", lost),
+    "areas": lambda t, lost: lose(t, "aim", "Aim at Sunfield", lost),
+    "players": lambda t, lost: lose(t, "own", "Aim at the lake", lost),
+    "confirm": lose_confirm,
+}
+
+
+@pytest.mark.parametrize("menu", list(LOSERS))
+@pytest.mark.parametrize("lost, comes", [(2, True), (3, False)])
+def test_a_turret_menu_that_doesnt_come_is_asked_for_three_times(world: type[Game], menu: str, lost: int,
+                                                                 comes: bool) -> None:
+    own = menu in ("areas", "players", "confirm")
+    t = Turrets(world, ours=[80], keeps=[80], area=[FOREIGN])
+    asked = LOSERS[menu](t, lost)
+    c = cfg(fire=True, fire_turrets=[80], fire_aim="own") if own else fire_cfg()
+    out = chores.run(as_bot(t.g), c)
+    assert len(asked) == tf.ASKS == 3, out
+    pressed = t.g.chosen.count("Confirm" if own else "Hit Crystal Turret")
+    if comes:
+        assert t.fired and pressed == 1 and "fired at" in out[0][1], out
+        assert tf.tries_today("Hero") == {}
+    else:
+        assert not t.fired and pressed == 0 and tf.tries_today("Hero") == {"80": 1}, out   # one try, not three
+    assert any("menu didn't come - asking once more" in ln for ln in t.g.lines)
+
+
+def test_a_turret_is_not_asked_again_from_another_map(world: type[Game]) -> None:
+    t = Turrets(world, ours=[80], keeps=[80])
+    asked: list[int] = []
+
+    def moved(g: Game) -> None:
+        asked.append(1)
+        g.mid = INNER                                              # out of the highland meanwhile
+    t.fire = moved                                                 # type: ignore[method-assign]
+    out = chores.run(as_bot(t.g), fire_cfg())
+    assert len(asked) == 1 and t.fired == {}, out
+
+
+def test_a_refusal_is_never_asked_about_again(world: type[Game]) -> None:
+    t = Turrets(world, ours=[80], keeps=[])
+    out = chores.run(as_bot(t.g), fire_cfg())
+    assert "isn't its keeper" in out[0][1] and t.g.chosen.count("Fire") == 1
+
+
+def test_stop_while_a_turret_menu_is_awaited_stops(world: type[Game]) -> None:
+    t = Turrets(world, ours=[80], keeps=[80])
+    asked = lose_fire(t, 99)
+
+    def sleep(s: float) -> None:
+        if asked:
+            t.g.stop_event.set()
+            raise chores.Stopped("stopped by you")
+        t.g.clock.now += s
+    t.g.sleep = sleep                                              # type: ignore[method-assign]
+    with pytest.raises(chores.Stopped, match="stopped by you"):
+        chores.run(as_bot(t.g), fire_cfg())
+    assert len(asked) == 1 and t.fired == {} and tf.tries_today("Hero") == {}
+
+
+def test_a_next_page_of_highlands_that_comes_late_is_not_the_end_of_the_list(world: type[Game]) -> None:
+    t = Turrets(world, ours=[80], keeps=[80], gangs={"Northwind": {57: (90.0, 90.0), 7: (99.0, 100.0)}})
+    first = listed_rows(t, "gang:Northwind")
+    due: list[float] = []
+
+    def late(g: Game) -> None:
+        due.append(g.clock.now + 2.5)
+    t.g.pages["gang:Northwind"] = [e for e in first if "highland 7," not in e[0]] + [("Next page: 2", late)]
+    t.g.pages["gang:Northwind:2"] = [first[0]] + [e for e in first if "highland 7," in e[0]]
+
+    def sleep(s: float) -> None:
+        t.g.clock.now += s
+        if due and t.g.page is None and t.g.clock.now >= due[0]:
+            t.g.page = "gang:Northwind:2"
+            due.clear()
+    t.g.sleep = sleep                                              # type: ignore[method-assign]
+    out = chores.run(as_bot(t.g), fire_cfg())
+    assert t.fired == {80: "7 crystal turret"}, out
+
+
+def test_a_next_page_of_highlands_that_never_comes_is_not_a_changed_owner(world: type[Game]) -> None:
+    t = Turrets(world, ours=[80], keeps=[80], gangs={"Northwind": {57: (90.0, 90.0)}})
+    first = listed_rows(t, "gang:Northwind")
+    t.g.pages["gang:Northwind"] = first + [("Next page: 2", None)]
+    out = chores.run(as_bot(t.g), fire_cfg())
+    assert "the next page of Northwind's highlands didn't show" in out[0][1] and t.fired == {}
+    assert not any("isn't in Northwind's list" in ln for ln in t.g.lines)
+
+
+def test_a_list_of_areas_that_doesnt_come_is_said_as_such(world: type[Game]) -> None:
+    t = Turrets(world, ours=[67], keeps=[67], area=[FOREIGN])
+    t.g.pages["own"] = []
+    out = chores.run(as_bot(t.g), cfg(fire=True, fire_turrets=[67], fire_aim="own"))
+    assert "the list of areas didn't show" in out[0][1] and "may not have" not in out[0][1], out
+
+
+def test_an_unconfirmed_shot_on_the_third_try_doesnt_promise_another(world: type[Game]) -> None:
+    t = Turrets(world, ours=[80], keeps=[80])
+    t.g.pages["pick:7"] = [("Please select", None), ("Hit Crystal Turret", None)]     # nothing tells of it
+    out: list[tuple[str, str]] = []
+    for _ in range(tf.MOST_TRIES):
+        out = chores.run(as_bot(t.g), fire_cfg())
+    assert out[0][1] == ("turret 80: shot at Northwind, highland 7 (Crystal Turret), but the game didn't "
+                         "confirm it - tried 3 times today, left until the next game day")
+
+
+def test_a_turret_written_off_on_constructions_visit_is_not_tried_again(world: type[Game]) -> None:
+    t = Turrets(world, ours=[80], keeps=[80])
+    chores.put("Hero", "_fire_tries", {"80": tf.MOST_TRIES - 1})
+    t.g.pages[TURRET] = repairable(t)
+    t.g.pages["aim"] = []                                          # "Fire" opens a menu with nothing in it
+    out = chores.run(as_bot(t.g), fire_cfg(construction=1))
+    assert t.g.chosen.count("Fire") == tf.ASKS and t.g.chosen.count("the own Gang's Highland 80") == 1
+    assert "tried 3 times today" in out[1][1] and tf.tries_today("Hero") == {"80": 3}
+
+
+# ---------------------------------------------------------------------------------------- the rest
+def test_a_shot_made_just_before_the_reset_is_not_written_for_the_new_day(world: type[Game]) -> None:
+    t = Turrets(world, ours=[80], keeps=[80])
+    chores.put("Hero", "_shares", 1)                               # the new day's list is there
+    tf.Day().record(as_bot(t.g), 80, tf.FIRED, "turret 80: fired", False, began="2000-01-01")
+    assert tf.fired_today("Hero") == {} and tf.how_today("Hero") == {}
+
+
+def test_our_own_new_highland_is_never_shelled_on_a_second_run(world: type[Game]) -> None:
+    t = Turrets(world, ours=[80, 67], keeps=[80, 67])
+    c = fire_cfg(fire_targets=[{"gang": "Northwind", "highland": 7, "occupied": True}])
+    chores.run(as_bot(t.g), c)
+    assert t.fired == {80: "7 crystal turret"}
+    ours = listed_rows(t, "occupied")
+    t.g.pages["occupied"] = ours + [("Next page: 2", "occupied2")]          # we took highland 7 since
+    t.g.pages["occupied2"] = [("Sunfield Gang's Highland 7", t.into(7))]
+    out = chores.run(as_bot(t.g), dict(c, fire_turrets=[80, 67]))
+    assert 67 not in t.fired, out
+    assert any("highland 7 is one our gang holds" in ln for ln in t.g.lines)
+
+
+def test_construction_fires_on_its_visit_with_fire_even_when_occupied(world: type[Game]) -> None:
+    t = Turrets(world, ours=[80], keeps=[80])
+    t.g.pages[TURRET] = repairable(t)
+    out = chores.run(as_bot(t.g), fire_cfg(construction=1,
+                                           fire_targets=[{"gang": "Northwind", "highland": 7, "occupied": True}]))
+    assert t.fired == {80: "7 crystal turret"} and t.g.chosen.count("the own Gang's Highland 80") == 1, out
+
+
+def test_a_way_out_that_fails_keeps_the_shot_and_the_other_turrets(world: type[Game],
+                                                                  monkeypatch: pytest.MonkeyPatch) -> None:
+    t = Turrets(world, ours=[80, 67], keeps=[80, 67])
+    t.g.pages["Teleportation circle"] = []                          # the circle offers no way back
+    t.g.pages["gate"] = [("enter the inner hall", t.home)]          # ... but the Gang Entrance does
+    monkeypatch.setattr(crafting, "reachable_cell", stand_in(crafting.reachable_cell,
+                                                             lambda b, cell: b.map_id() != HIGHLAND))
+    out = chores.run(as_bot(t.g), fire_cfg(fire_turrets=[80, 67]))
+    assert set(t.fired) == {80, 67}, out
+    assert "turret 80: fired at" in out[0][1] and "turret 67: fired at" in out[0][1]
+    assert "couldn't get back from the highland" in out[0][1] and set(tf.fired_today("Hero")) == {"80", "67"}
+
+
+def test_a_turret_with_every_target_paired_elsewhere_is_not_visited(world: type[Game]) -> None:
+    t = Turrets(world, ours=[80, 67], keeps=[80, 67])
+    c = fire_cfg(fire_turrets=[80, 67], fire_targets=[{"gang": "Northwind", "highland": 7, "turret": 80}],
+                 construction=1)
+    t.g.pages[TURRET] = repairable(t)
+    out = chores.run(as_bot(t.g), c)
+    assert "turret 67: nothing to fire at" in out[1][1], out
+    assert t.g.chosen.count("the own Gang's Highland 67") == 0 and tf.tries_today("Hero") == {}
+    assert "firing" not in chores.due("Hero", c)
+
+
+# ---------------------------------------------------------------------------------------- the window, reviewed
+APPS: list[Any] = []
+
+
+def window(monkeypatch: pytest.MonkeyPatch) -> tuple[Any, Any, list[str]]:
+    wx = pytest.importorskip("wx")
+    from unclefarmer.gui import chores as gui
+
+    APPS.append(wx.GetApp() or wx.App(False))      # (kept: an App no one holds is destroyed)
+    frame = wx.Frame(None)
+    told: list[str] = []
+
+    def into_told(parent: object, message: str, *_a: object) -> None:
+        told.append(message)
+    monkeypatch.setattr(gui, "info", into_told)
+    return gui, frame, told
+
+
+def test_adding_a_listed_highland_with_fire_when_occupied_says_how(monkeypatch: pytest.MonkeyPatch) -> None:
+    gui, frame, told = window(monkeypatch)
+    dlg = gui.ChoresDialog(frame, "Hero")
+    try:
+        dlg.targets.items = [tf.Target("Northwind", 7), tf.Target("Riverfolk", 12)]
+        dlg.targets.fill(1)
+        dlg.targets.ask = lambda: tf.Target("Northwind", 7, occupied=True)
+        dlg.targets.on_add()
+        assert told == ["Northwind, highland 7 is in the list already. To fire at it even when another gang "
+                        "occupies it, press Ctrl+Space on it in the list."]
+        assert dlg.targets.list.GetSelection() == 0 and not dlg.targets.items[0].occupied
+    finally:
+        dlg.Destroy()
+        frame.Destroy()
+
+
+def test_the_window_says_which_turret_has_nothing_to_fire_at(monkeypatch: pytest.MonkeyPatch) -> None:
+    wx = pytest.importorskip("wx")
+    gui, frame, told = window(monkeypatch)
+    dlg = gui.ChoresDialog(frame, "Hero")
+    try:
+        dlg.turrets.items = [80, 67]
+        dlg.turrets.fill(0)
+        dlg.targets.items = [tf.Target("Northwind", 7, turret=80)]
+        dlg.targets.fill(0)
+        idle = "Highland 67 - nothing to fire at: every target is paired with another turret"
+        assert dlg.turrets.list.GetStrings()[1] == idle
+        dlg.fire.SetValue(True)
+        monkeypatch.setattr(dlg, "EndModal", quiet)
+        dlg.done(wx.ID_OK)
+        assert told == [idle]                                        # said, and saved all the same
+        dlg.fallback.items = [tf.Target("Riverfolk", 12)]
+        dlg.fallback.fill(0)
+        assert dlg.turrets.list.GetStrings()[1] == "Highland 67"
+    finally:
+        dlg.Destroy()
+        frame.Destroy()
+
+
+def test_saving_new_firing_settings_tries_the_written_off_turrets_again(monkeypatch: pytest.MonkeyPatch,
+                                                                        world: type[Game]) -> None:
+    wx = pytest.importorskip("wx")
+    t = Turrets(world, ours=[80], keeps=[80])
+    gui, frame, _told = window(monkeypatch)
+    written_off(t, fire_cfg(fire_targets=[{"gang": "northwind", "highland": 7}]))
+    from unclefarmer import settings
+    p = settings.load_profile("Hero")
+    p["chores"] = fire_cfg(fire_targets=[{"gang": "northwind", "highland": 7}])
+    settings.save_profile("Hero", p)
+    for change, kept in ((False, True), (True, False)):
+        dlg = gui.ChoresDialog(frame, "Hero")
+        try:
+            if change:
+                dlg.targets.items = [tf.Target("Northwind", 7)]
+            monkeypatch.setattr(dlg, "EndModal", quiet)
+            dlg.done(wx.ID_OK)
+            assert bool(tf.fired_today("Hero")) is kept
+        finally:
+            dlg.Destroy()
+    frame.Destroy()
+
+
+def test_the_when_page_lists_each_turret_once(monkeypatch: pytest.MonkeyPatch, world: type[Game]) -> None:
+    wx = pytest.importorskip("wx")
+    t = Turrets(world, ours=[80], keeps=[80])
+    gui, frame, _told = window(monkeypatch)
+    chores.run(as_bot(t.g), fire_cfg(fire_turrets=[80, 55]))
+    dlg = gui.ChoresDialog(frame, "Hero")
+    try:
+        texts: list[str] = []
+
+        def walk(win: Any) -> None:
+            if isinstance(win, wx.TextCtrl) and win.HasFlag(wx.TE_READONLY):
+                texts.append(win.GetValue())
+            for child in win.GetChildren():
+                walk(child)
+        walk(dlg)
+        done = next(x for x in texts if "turret 80" in x)
+        assert done.count("turret 80: fired at") == 1 and "turret firing:" not in done, done
+        assert "turret 55: not fired yet - tried 1 of 3 times today" in done, done
+    finally:
+        dlg.Destroy()
+        frame.Destroy()

@@ -1237,6 +1237,9 @@ msgstr "Ajouter un personnage à la chaîne"
 msgid "Add a circle aro&und me"
 msgstr "Ajouter un cercle a&utour de moi"
 
+msgid "Add a fallback &highland"
+msgstr "Ajouter un &highland de secours"
+
 msgid "Add a gang"
 msgstr "Ajouter un gang"
 
@@ -1263,9 +1266,6 @@ msgstr "Ajouter un jo&ueur"
 
 msgid "Add a place"
 msgstr "Ajouter un lieu"
-
-msgid "Add a random gang's &highland"
-msgstr "Ajouter un &highland d'un gang au hasard"
 
 msgid "Add a supply"
 msgstr "Ajouter une provision"
@@ -2718,6 +2718,11 @@ msgstr "Exporter les réglages du personnage"
 msgid "Export plan"
 msgstr "Exporter le plan"
 
+msgid ""
+"Fallback highlands, tried in order whe&n no target can be hit (no limit):"
+msgstr ""
+"Highlands de &secours, essayés dans l'ordre quand aucune cible ne peut être touchée (sans limite) :"
+
 msgid "Falling"
 msgstr "Descendant"
 
@@ -3192,6 +3197,11 @@ msgstr "Niv&eau le plus haut à fabriquer :"
 msgid "Highland {n}"
 msgstr "Highland {n}"
 
+msgid ""
+"Highland {n} - nothing to fire at: every target is paired with another turret"
+msgstr ""
+"Highland {n} - rien à viser : toutes les cibles sont associées à une autre tourelle"
+
 msgid "Highland {n} - paired with: {targets}"
 msgstr "Highland {n} - associé à : {targets}"
 
@@ -3374,9 +3384,9 @@ msgid "In Uncle Farmer's main window"
 msgstr "Dans la fenêtre principale d'Uncle Farmer"
 
 msgid ""
-"In a list, Alt+Up and Alt+Down move the selected entry, Delete removes it, Ctrl+N adds one, and the Applications key opens a menu with every action of the list. A turret fires at the targets paired with it, then at the targets with no pair, then at the random gangs. A highland another gang occupies is left alone, unless its entry says to fire even when occupied (Ctrl+Space turns that on or off)."
+"In a list, Alt+Up and Alt+Down move the selected entry, Delete removes it, Ctrl+N adds one, and the Applications key opens a menu with every action of the list. A turret fires at the targets paired with it, then at the targets with no pair, then at the fallback highlands. A highland another gang occupies is left alone, unless its entry says to fire even when occupied (Ctrl+Space turns that on or off)."
 msgstr ""
-"Dans une liste, Alt+Flèche haut et Alt+Flèche bas déplacent l'entrée sélectionnée, Suppr la retire, Ctrl+N en ajoute une et la touche Applications ouvre un menu avec toutes les actions de la liste. Une tourelle tire sur les cibles qui lui sont associées, puis sur les cibles sans tourelle associée, puis sur les gangs au hasard. Un highland occupé par un autre gang est laissé tranquille, sauf si son entrée dit de tirer même s'il est occupé (Ctrl+Espace l'active ou le désactive)."
+"Dans une liste, Alt+Flèche haut et Alt+Flèche bas déplacent l'entrée sélectionnée, Suppr la retire, Ctrl+N en ajoute une et la touche Applications ouvre un menu avec toutes les actions de la liste. Une tourelle tire sur les cibles qui lui sont associées, puis sur les cibles sans tourelle associée, puis sur les highlands de secours. Un highland occupé par un autre gang est laissé tranquille, sauf si son entrée dit de tirer même s'il est occupé (Ctrl+Espace l'active ou le désactive)."
 
 msgid "In all"
 msgstr "En tout"
@@ -4924,10 +4934,6 @@ msgstr "Phrase rapide pour {key} (vide pour la laisser inchangée)"
 
 msgid "Quick phrases"
 msgstr "Phrases rapides"
-
-msgid "Ra&ndom gangs, when every target is at the limit (no limit):"
-msgstr ""
-"&Gangs au hasard, quand toutes les cibles sont à la limite (sans limite) :"
 
 msgid "Radius of a new c&ircle:"
 msgstr "Rayon d'un nouveau cerc&le :"
@@ -7094,6 +7100,11 @@ msgid ""
 "To end on a map without monsters, go home with the &hearthstone first (off: walk there)"
 msgstr ""
 "Pour finir sur une carte sans monstres, rentrer d'abord avec la &hearthstone (décoché : y aller à pied)"
+
+msgid ""
+"To fire at it even when another gang occupies it, press Ctrl+Space on it in the list."
+msgstr ""
+"Pour tirer même quand un autre gang l'occupe, appuyez sur Ctrl+Espace sur lui dans la liste."
 
 msgid ""
 "To scan or publish, log in to the character in the game and stop its bot first."
@@ -9407,9 +9418,8 @@ msgstr ""
 msgid "highland {n} is one our gang holds - never fired at"
 msgstr "le highland {n} appartient à notre gang : jamais visé"
 
-msgid "highland {n} isn't {gang}'s any more: its owner has changed - skipped"
-msgstr ""
-"le highland {n} n'appartient plus à {gang} : il a changé de propriétaire - passé"
+msgid "highland {n} isn't in {gang}'s list - skipped"
+msgstr "le highland {n} n'est pas dans la liste de {gang} - ignoré"
 
 msgid "hit {n} times on the way - giving up this walk"
 msgstr "touché {n} fois en chemin - abandon de cette marche"
@@ -12473,6 +12483,9 @@ msgid ""
 msgstr ""
 "la liste fournie avec Uncle Farmer (du {made}) - appuyez sur Actualiser pour celle du jour"
 
+msgid "the list of areas didn't show"
+msgstr "la liste des zones n'est pas apparue"
+
 msgid "the list of highlands didn't come"
 msgstr "la liste des highlands n'est pas apparue"
 
@@ -13283,17 +13296,24 @@ msgstr "tourelle {n} : tir sur {what}"
 msgid "turret {n}: highland {n} isn't in our gang's list"
 msgstr "tourelle {n} : le highland {n} n'est pas dans la liste de notre gang"
 
-msgid "turret {n}: no highland in the lists can be hit today"
+msgid "turret {n}: no highland in the lists can be hit today ({why})"
 msgstr ""
-"tourelle {n} : aucun highland des listes ne peut être touché aujourd'hui"
+"tourelle {n} : aucun highland des listes ne peut être touché aujourd'hui ({why})"
 
 msgid "turret {n}: nobody at the {area} can be shot now"
 msgstr "tourelle {n} : personne ne peut être visé en ce moment ({area})"
 
-msgid ""
-"turret {n}: shot at {what}, but the game didn't confirm it - tried again next time"
+msgid "turret {n}: not fired yet - tried {k} of {most} times today"
 msgstr ""
-"tourelle {n} : tir sur {what}, mais le jeu ne l'a pas confirmé - nouvel essai la prochaine fois"
+"tourelle {n} : n'a pas encore tiré - {k} essai(s) sur {most} aujourd'hui"
+
+msgid ""
+"turret {n}: nothing to fire at - every target is paired with another turret"
+msgstr ""
+"tourelle {n} : rien à viser - toutes les cibles sont associées à une autre tourelle"
+
+msgid "turret {n}: shot at {what}, but the game didn't confirm it"
+msgstr "tourelle {n} : tir sur {what}, mais le jeu ne l'a pas confirmé"
 
 msgid "turret {n}: this character isn't its keeper"
 msgstr "tourelle {n} : ce personnage ne la gère pas"
@@ -14347,6 +14367,11 @@ msgstr "{name} : {results}"
 msgid "{name}: {what}"
 msgstr "{name} : {what}"
 
+msgid ""
+"{note} - tried {n} of {most} times today; the next chores run tries again"
+msgstr ""
+"{note} - essai {n} sur {most} aujourd'hui ; le prochain passage des tâches réessaiera"
+
 msgid "{note} - tried {n} times today, left until the next game day"
 msgstr ""
 "{note} - essayé {n} fois aujourd'hui, laissé jusqu'au prochain jour du jeu"
@@ -15123,6 +15148,9 @@ msgstr "{zone} ({map}) est une zone dangereuse : le bot n'y entre pas"
 #~ msgid "Add a leftover matching shard for +20% (level 2 and up)"
 #~ msgstr "Ajouter un shard restant assorti pour +20 % (niveau 2 et plus)"
 
+#~ msgid "Add a random gang's &highland"
+#~ msgstr "Ajouter un &highland d'un gang au hasard"
+
 #~ msgid "Add selected to Saved Sounds"
 #~ msgstr "Ajouter la sélection aux sons enregistrés"
 
@@ -15275,6 +15303,11 @@ msgstr "{zone} ({map}) est une zone dangereuse : le bot n'y entre pas"
 #~ "&Soigner avec le sort de soin de la classe (Sorceress, Priest) ; potions rouges seulement sous la moitié des HP"
 
 #~ msgid ""
+#~ "In a list, Alt+Up and Alt+Down move the selected entry, Delete removes it, Ctrl+N adds one, and the Applications key opens a menu with every action of the list. A turret fires at the targets paired with it, then at the targets with no pair, then at the random gangs. A highland another gang occupies is left alone, unless its entry says to fire even when occupied (Ctrl+Space turns that on or off)."
+#~ msgstr ""
+#~ "Dans une liste, Alt+Flèche haut et Alt+Flèche bas déplacent l'entrée sélectionnée, Suppr la retire, Ctrl+N en ajoute une et la touche Applications ouvre un menu avec toutes les actions de la liste. Une tourelle tire sur les cibles qui lui sont associées, puis sur les cibles sans tourelle associée, puis sur les gangs au hasard. Un highland occupé par un autre gang est laissé tranquille, sauf si son entrée dit de tirer même s'il est occupé (Ctrl+Espace l'active ou le désactive)."
+
+#~ msgid ""
 #~ "Installed. The open games load the agent only when they start again.\n"
 #~ "\n"
 #~ "Press OK to close every Mist World window ({n} open) now, then start Mist World again."
@@ -15357,6 +15390,10 @@ msgstr "{zone} ({map}) est une zone dangereuse : le bot n'y entre pas"
 #~ "Put the fighting settings back to their defaults? The pause between attack keys, the times and casts to give up a fight, the skill pressing, the attack range, the chase, the target keys, each skill's use, the fight readings, and the fighting boxes of the character window. Keys, bag, supplies and everything else stay as they are. Nothing is kept until you save."
 #~ msgstr ""
 #~ "Remettre les réglages de combat à leurs valeurs par défaut ? La pause entre les touches d'attaque, les temps et les sorts avant d'abandonner un combat, l'appui des sorts, la portée d'attaque, la poursuite, les touches de ciblage, l'usage de chaque sort, les lectures en combat et les cases de combat de la fenêtre du personnage. Les touches, le sac, le ravitaillement et tout le reste ne changent pas. Rien n'est gardé avant l'enregistrement."
+
+#~ msgid "Ra&ndom gangs, when every target is at the limit (no limit):"
+#~ msgstr ""
+#~ "&Gangs au hasard, quand toutes les cibles sont à la limite (sans limite) :"
 
 #~ msgid "Read MP near the potion mark every (seconds):"
 #~ msgstr "Lire les MP près du seuil des potions toutes les (secondes) :"
@@ -15608,6 +15645,10 @@ msgstr "{zone} ({map}) est une zone dangereuse : le bot n'y entre pas"
 #~ msgid "got {n} Contribution Chests; {why}"
 #~ msgstr "{n} Contribution Chests obtenus ; {why}"
 
+#~ msgid "highland {n} isn't {gang}'s any more: its owner has changed - skipped"
+#~ msgstr ""
+#~ "le highland {n} n'appartient plus à {gang} : il a changé de propriétaire - passé"
+
 #~ msgid "in {zone} with nothing to protect us - leaving it"
 #~ msgstr "dans {zone} sans aucune protection : on en sort"
 
@@ -15665,6 +15706,15 @@ msgstr "{zone} ({map}) est une zone dangereuse : le bot n'y entre pas"
 #~ "this JSON file doesn't contain character settings: it must be an export from Uncle Farmer or a whole saved profile (its identity, attack keys or PK mode in it), not a few settings alone, which would reset all the others"
 #~ msgstr ""
 #~ "ce fichier JSON ne contient pas de réglages de personnage : il faut un export d'Uncle Farmer ou un profil enregistré complet (avec son identité, ses touches d'attaque ou son mode PK), pas quelques réglages seuls, qui remettraient tous les autres à zéro"
+
+#~ msgid "turret {n}: no highland in the lists can be hit today"
+#~ msgstr ""
+#~ "tourelle {n} : aucun highland des listes ne peut être touché aujourd'hui"
+
+#~ msgid ""
+#~ "turret {n}: shot at {what}, but the game didn't confirm it - tried again next time"
+#~ msgstr ""
+#~ "tourelle {n} : tir sur {what}, mais le jeu ne l'a pas confirmé - nouvel essai la prochaine fois"
 
 #~ msgid "until the next level needs at least"
 #~ msgstr "jusqu'à ce que le prochain niveau demande au moins"

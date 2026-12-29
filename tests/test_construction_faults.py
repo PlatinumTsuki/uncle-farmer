@@ -14,7 +14,7 @@ from conftest import as_bot, stand_in
 from test_chores import HIGHLAND, INNER, TURRET, WALL, Entry, Game as World, highland_game, world as world  # noqa: F401
 from test_construction_scan import (ELDER, ROWS, Game, auto_game, both, keep, typed as typed)  # noqa: F401
 from unclefarmer.engine import chores, constructionscan as hr, turretfire
-from unclefarmer.engine.botparts.base import Respawned
+from unclefarmer.engine.botparts.base import Respawned, Stopped
 
 NO_RIGHTS = [["Action menu"], ["Disorder gang", "quit"]]
 
@@ -103,7 +103,7 @@ def test_a_highland_is_left_however_it_ends_except_by_dying(monkeypatch: pytest.
                                                             error: type[Exception] | None, left: int) -> None:
     went: list[int] = []
     monkeypatch.setattr(chores, "leave_highland", stand_in(chores.leave_highland, lambda b: went.append(1)))
-    bot = SimpleNamespace(stop_event=threading.Event())        # no Stop pressed
+    bot = SimpleNamespace(stop_event=threading.Event(), map_id=lambda: HIGHLAND)        # no Stop pressed
 
     def inside() -> None:
         with chores.leaving_highland(as_bot(bot)):
@@ -115,6 +115,68 @@ def test_a_highland_is_left_however_it_ends_except_by_dying(monkeypatch: pytest.
         with pytest.raises(error):
             inside()
     assert len(went) == left
+
+
+def _inside(b: Any, raised: BaseException) -> None:
+    with chores.leaving_highland(as_bot(b)):
+        raise raised
+
+
+def _said(text: str, **marks: Any) -> Stopped:
+    e = Stopped(text)
+    for key, value in marks.items():
+        setattr(e, key, value)
+    return e
+
+
+@pytest.mark.parametrize("moved_to", [1041, 3001])
+def test_a_request_obeyed_in_a_highland_is_not_replaced_by_the_way_back(monkeypatch: pytest.MonkeyPatch,
+                                                                        moved_to: int) -> None:
+    """ "come" or "home" inside a highland: we are elsewhere when the run ends, so nothing is pressed."""
+    monkeypatch.setattr(chores, "leave_highland", stand_in(chores.leave_highland, lambda b: pytest.fail("walked")))
+    bot = SimpleNamespace(stop_event=threading.Event(), map_id=lambda: moved_to)
+    call = _said("went to Bob as they asked", final=True, friend="Bob", stay=True)
+    with pytest.raises(Stopped) as got:
+        _inside(bot, call)
+    assert got.value is call
+
+
+def test_a_come_beside_a_player_in_the_highland_stays_there(monkeypatch: pytest.MonkeyPatch) -> None:
+    from unclefarmer.engine import follow
+    monkeypatch.setattr(follow, "next_to", stand_in(follow.next_to, lambda bot, name: name == "Bob"))
+    monkeypatch.setattr(chores, "leave_highland", stand_in(chores.leave_highland, lambda b: pytest.fail("walked")))
+    bot = SimpleNamespace(stop_event=threading.Event(), map_id=lambda: HIGHLAND)
+    with pytest.raises(Stopped, match="Bob"):
+        _inside(bot, _said("went to Bob as they asked", final=True, friend="Bob"))
+
+
+@pytest.mark.parametrize("why", [_said("lost", final=True), ValueError("bug"), _said("menu missing")])
+def test_a_way_out_that_fails_never_replaces_what_is_on_its_way(monkeypatch: pytest.MonkeyPatch,
+                                                                why: BaseException) -> None:
+    def stuck(b: Any) -> None:
+        raise chores.Stopped("couldn't get back from the highland")
+    monkeypatch.setattr(chores, "leave_highland", stand_in(chores.leave_highland, stuck))
+    bot = SimpleNamespace(stop_event=threading.Event(), map_id=lambda: HIGHLAND)
+    with pytest.raises(type(why)) as got:
+        _inside(bot, why)
+    assert got.value is why
+
+
+@pytest.mark.parametrize("met,final,wins", [
+    ("death", False, "death"), ("death", True, "first"),        # dying on the way out, unless the run ends
+    ("lost", False, "lost"), ("lost", True, "first")])          # the game lost on the way out
+def test_a_death_or_the_runs_end_met_on_the_way_out(monkeypatch: pytest.MonkeyPatch, met: str, final: bool,
+                                                    wins: str) -> None:
+    later: BaseException = Respawned() if met == "death" else _said("the game is gone", final=True)
+
+    def out(b: Any) -> None:
+        raise later
+    monkeypatch.setattr(chores, "leave_highland", stand_in(chores.leave_highland, out))
+    bot = SimpleNamespace(stop_event=threading.Event(), map_id=lambda: HIGHLAND)
+    first = _said("first", final=final)
+    with pytest.raises(BaseException) as got:
+        _inside(bot, first)
+    assert got.value is (first if wins == "first" else later)
 
 
 @pytest.mark.parametrize("who", ["scan", "repairs", "firing"])

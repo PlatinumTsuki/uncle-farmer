@@ -438,7 +438,7 @@ MENUS: dict[str, list[tuple[str, list[str]]]] = {
     "daily chores": [("Highlands where this character is the turret administrator", TURRETS),
                      ("Players never to shoot (allies)", TURRETS),
                      ("Targets, tried in order", TARGETS),
-                     ("Random gangs, when every target is at the limit (no limit)",
+                     ("Fallback highlands, tried in order when no target can be hit (no limit)",
                       ["&Add...", "Fire even when &occupied (on or off)", "Move u&p", "Move do&wn", "&Remove"])],
     "craft equipment": [("To craft, top to bottom", ["A&dd to the list", "Change the &number", "Move &up", "Move do&wn",
                                                      "Remo&ve", "Empty the l&ist"])],

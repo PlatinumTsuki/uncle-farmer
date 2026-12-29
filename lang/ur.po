@@ -46,7 +46,7 @@ msgid "\"{keys}\": {part} isn't Ctrl, Alt or Shift."
 msgstr "\"{keys}\": {part} na Ctrl hai, na Alt, na Shift."
 
 msgid "\"{typed}\" isn't a highland number."
-msgstr ""
+msgstr "\"{typed}\" highland ka number nahin hai."
 
 msgid "&About Uncle Farmer"
 msgstr "Uncle Farmer ke &baare mein"
@@ -68,7 +68,7 @@ msgid "&Add a supply"
 msgstr "&Supply shamil karein"
 
 msgid "&Add a turret"
-msgstr ""
+msgstr "Turret sh&amil karein"
 
 msgid "&Add an item"
 msgstr "&Cheez shamil karein"
@@ -298,10 +298,10 @@ msgid "&Find:"
 msgstr "&Dhoondna:"
 
 msgid "&Fire at it even when another gang occupies it"
-msgstr ""
+msgstr "Doosre gang ka qabza ho tab bhi &fire karein"
 
 msgid "&Fire each turret once a game day"
-msgstr ""
+msgstr "Har turret se game ke din mein ek baar &fire karein"
 
 msgid "&Fix the speed of voice messages the game plays by itself"
 msgstr "Game ke khud bajaaye voice messages ki &raftaar theek karein"
@@ -330,6 +330,7 @@ msgstr "&Gang ka naam (kisi doosre gang ka):"
 msgid ""
 "&Gang's name, exactly as the turret's list of gangs shows it, capitals too:"
 msgstr ""
+"&Gang ka naam, bilkul waisa jaisa turret ki gangs ki list mein hai, bare huroof bhi:"
 
 msgid "&Gem Maker"
 msgstr "&Gem Maker"
@@ -382,7 +383,7 @@ msgid "&Highest gem level to break:"
 msgstr "Torne ka sab se ooncha gem level (&H):"
 
 msgid "&Highland number:"
-msgstr ""
+msgstr "Highland ka &number:"
 
 msgid "&Highlands first"
 msgstr "Pehle &highlands"
@@ -611,7 +612,7 @@ msgid "&Pages at most (0 = all):"
 msgstr "Zyada se zyada &safhe (0 = sab):"
 
 msgid "&Part to hit:"
-msgstr ""
+msgstr "Kis &hisse par maarein:"
 
 msgid "&Patrol points (x,y; x,y; ... up to 10):"
 msgstr "&Patrol points (x,y; x,y; ... zyada se zyada 10):"
@@ -1169,7 +1170,7 @@ msgid "A {kind} called {other} exists."
 msgstr "{other} naam ka {kind} maujood hai."
 
 msgid "A&dd a target"
-msgstr ""
+msgstr "Target sha&mil karein"
 
 msgid "A&dd to the list"
 msgstr "List mein &daalein"
@@ -1178,7 +1179,7 @@ msgid "A&dd..."
 msgstr "Sh&amil karein..."
 
 msgid "A&im at:"
-msgstr ""
+msgstr "&Nishana:"
 
 msgid "About the skill:"
 msgstr "Skill ke baare mein:"
@@ -1230,6 +1231,9 @@ msgstr "Chain mein kirdaar shamil karein"
 msgid "Add a circle aro&und me"
 msgstr "Mere gird circle shamil kar&ein"
 
+msgid "Add a fallback &highland"
+msgstr "Ba&dal highland shamil karein"
+
 msgid "Add a gang"
 msgstr "Gang shamil karein"
 
@@ -1241,10 +1245,11 @@ msgstr ""
 "Jama karne ke liye koi gang shamil karein, ya gangs ke ilaqon mein jama karne ka tick hata dein."
 
 msgid "Add a highland"
-msgstr ""
+msgstr "Highland shamil karein"
 
 msgid "Add a highland to fire at, or aim at our gang's area."
 msgstr ""
+"Fire karne ke liye koi highland shamil karein, ya hamare gang ke area ko nishana banayein."
 
 msgid ""
 "Add a patrol point first (Add where I stand), or choose another movement."
@@ -1252,25 +1257,23 @@ msgstr ""
 "Pehle ek patrol point shamil karein (Jahan main khara hoon), ya koi aur movement chunein."
 
 msgid "Add a pla&yer"
-msgstr ""
+msgstr "&Player shamil karein"
 
 msgid "Add a place"
 msgstr "Jagah shamil karein"
-
-msgid "Add a random gang's &highland"
-msgstr ""
 
 msgid "Add a supply"
 msgstr "Supply shamil karein"
 
 msgid "Add a turret"
-msgstr ""
+msgstr "Turret shamil karein"
 
 msgid "Add a turret first."
-msgstr ""
+msgstr "Pehle turret shamil karein."
 
 msgid "Add a turret this character keeps, or untick firing."
 msgstr ""
+"Is character ke paas wala turret shamil karein, ya fire ka tick hataayein."
 
 msgid "Add an item"
 msgstr "Cheez shamil karein"
@@ -1414,7 +1417,7 @@ msgid "Apply keyboard profile {name}"
 msgstr "Keyboard profile {name} lagayen"
 
 msgid "Ar&ea:"
-msgstr ""
+msgstr "&Ilaqa:"
 
 msgid ""
 "Are you sure you want to close this game by force?\n"
@@ -2396,7 +2399,7 @@ msgid "Don't donate"
 msgstr "Chanda na dein"
 
 msgid "Don't fire at a highland at or be&low this percent:"
-msgstr ""
+msgstr "Is percent ya is se kam wale highland par fire na &karein:"
 
 msgid "Don't fuse"
 msgstr "Fuse na karein"
@@ -2699,6 +2702,11 @@ msgstr "Character settings export karein"
 msgid "Export plan"
 msgstr "Mansooba export karein"
 
+msgid ""
+"Fallback highlands, tried in order whe&n no target can be hit (no limit):"
+msgstr ""
+"&Badal highlands, tarteeb se, jab koi target na mara ja sake (koi hadd nahin):"
+
 msgid "Falling"
 msgstr "Utarti awaaz"
 
@@ -2769,13 +2777,13 @@ msgid "Filter text or &pattern:"
 msgstr "&Filter ka matn ya pattern:"
 
 msgid "Fire even when &occupied (on or off)"
-msgstr ""
+msgstr "&Qabze mein ho tab bhi fire (on ya off)"
 
 msgid "Firing at other gangs' highlands"
-msgstr ""
+msgstr "Doosre gangs ke highlands par fire"
 
 msgid "Firing at our gang's area (a shot kills the player it hits)"
-msgstr ""
+msgstr "Hamare gang ke area par fire (goli jise lagti hai woh mar jata hai)"
 
 msgid "First &wait away from the map (seconds):"
 msgstr "Map se bahar pehla i&ntezar (seconds):"
@@ -3149,7 +3157,7 @@ msgid "Help with the team's fi&ghts (off: only what attacks me)"
 msgstr "Team ki &laraiyon mein madad karein (warna sirf jo mujh par hamla kare)"
 
 msgid "Herbal garden"
-msgstr ""
+msgstr "Herbal garden"
 
 msgid "Here, next to you."
 msgstr "Yahan, tumhare paas."
@@ -3169,25 +3177,30 @@ msgid "Highest l&evel to make:"
 msgstr "Banane ka sab se &ooncha level:"
 
 msgid "Highland {n}"
+msgstr "Highland {n}"
+
+msgid ""
+"Highland {n} - nothing to fire at: every target is paired with another turret"
 msgstr ""
+"Highland {n} - fire karne ko kuch nahin: har target kisi aur turret ke saath jora hua hai"
 
 msgid "Highland {n} - paired with: {targets}"
-msgstr ""
+msgstr "Highland {n} - ke saath jore gaye: {targets}"
 
 msgid "Highlands where this character is the &turret administrator:"
-msgstr ""
+msgstr "Highlands jin ka &turret administrator yeh character hai:"
 
 msgid "History of {what} for {who}"
 msgstr "{who} ke liye {what} ka tareekhcha"
 
 msgid "Hit the highest"
-msgstr ""
+msgstr "Jo zyada ho use maarein"
 
 msgid "Hit the turret"
-msgstr ""
+msgstr "Turret ko maarein"
 
 msgid "Hit the wall"
-msgstr ""
+msgstr "Wall ko maarein"
 
 msgid "Ho&w the game works"
 msgstr "Game kaise kaam karti &hai"
@@ -3355,9 +3368,9 @@ msgid "In Uncle Farmer's main window"
 msgstr "Uncle Farmer ki main window mein"
 
 msgid ""
-"In a list, Alt+Up and Alt+Down move the selected entry, Delete removes it, Ctrl+N adds one, and the Applications key opens a menu with every action of the list. A turret fires at the targets paired with it, then at the targets with no pair, then at the random gangs. A highland another gang occupies is left alone, unless its entry says to fire even when occupied (Ctrl+Space turns that on or off)."
+"In a list, Alt+Up and Alt+Down move the selected entry, Delete removes it, Ctrl+N adds one, and the Applications key opens a menu with every action of the list. A turret fires at the targets paired with it, then at the targets with no pair, then at the fallback highlands. A highland another gang occupies is left alone, unless its entry says to fire even when occupied (Ctrl+Space turns that on or off)."
 msgstr ""
-"List mein Alt+Up aur Alt+Down chuni hui entry ko upar ya neeche le jate hain, Delete use hata deta hai, Ctrl+N nayi entry jodta hai, aur Applications key list ke har kaam ka menu kholti hai. Turret un targets par fire karta hai jo us ke saath jore gaye hain, phir un targets par jin ka koi turret nahi, phir random gangs par. Jis highland par doosra gang qabiz ho use chhor diya jata hai, siwaye is ke ke uski entry mein likha ho ke occupied hone par bhi fire karein (Ctrl+Space ise on ya off karta hai)."
+"List mein Alt+Up aur Alt+Down chuni hui entry ko hilate hain, Delete use hataata hai, Ctrl+N nayi entry jorta hai, aur Applications key list ke har kaam wala menu kholti hai. Turret pehle apne saath jore gaye targets par fire karta hai, phir bagair jore targets par, phir badal highlands par. Jis highland par doosre gang ka qabza ho use chhor diya jata hai, jab tak us ki entry qabze mein hone par bhi fire karne ko na kahe (Ctrl+Space se on ya off)."
 
 msgid "In all"
 msgstr "Kul"
@@ -3562,7 +3575,7 @@ msgid "Kind: {what}"
 msgstr "Qism: {what}"
 
 msgid "Lake"
-msgstr ""
+msgstr "Jheel"
 
 msgid "Language"
 msgstr "Zaban"
@@ -3753,7 +3766,7 @@ msgid "Made or received:"
 msgstr "Banaya ya mila:"
 
 msgid "Main mansion"
-msgstr ""
+msgstr "Main mansion"
 
 msgid "Make a gem"
 msgstr "Gem banayein"
@@ -3872,7 +3885,7 @@ msgid "Mining"
 msgstr "Mining (kaan kani)"
 
 msgid "Mining area"
-msgstr ""
+msgstr "Mining area"
 
 msgid "Minutes of drop time on this spot:"
 msgstr "Is spot par drop time ke minutes:"
@@ -4030,7 +4043,7 @@ msgid "Move to throw a&way"
 msgstr "Phenkne mein le ja&yein"
 
 msgid "Move u&p"
-msgstr ""
+msgstr "&Upar le jayein"
 
 msgid "Moved to place {n} of {total}: {item}."
 msgstr "List mein jagah {n} (kul {total}) par le jaya gaya: {item}."
@@ -4092,7 +4105,7 @@ msgstr ""
 "Follow karte waqt in monsters par kabhi hamla na karein (naam, co&mma se alag):"
 
 msgid "Never shoot"
-msgstr ""
+msgstr "Kabhi goli na chalayein"
 
 msgid "Never spend arnebia belo&w (the donation and every other tool):"
 msgstr ""
@@ -4272,7 +4285,7 @@ msgid "No tone"
 msgstr "Koi awaaz nahi"
 
 msgid "No turret"
-msgstr ""
+msgstr "Koi turret nahin"
 
 msgid "No way found from {map} - travel part of the way yourself first."
 msgstr "{map} se koi raasta nahi mila - pehle thoda safar khud karein."
@@ -4530,7 +4543,7 @@ msgid "Other"
 msgstr "Deegar"
 
 msgid "Other gangs' highlands"
-msgstr ""
+msgstr "Doosre gangs ke highlands"
 
 msgid "Other items"
 msgstr "Doosri cheezein"
@@ -4547,7 +4560,7 @@ msgid "Our blue potions"
 msgstr "Hamare neele potions"
 
 msgid "Our gang's area"
-msgstr ""
+msgstr "Hamare gang ka area"
 
 msgid "Our own gang"
 msgstr "Hamara apna gang"
@@ -4597,10 +4610,10 @@ msgid "Page {page}, {key}"
 msgstr "Page {page}, {key}"
 
 msgid "Pair with a t&urret"
-msgstr ""
+msgstr "Turret ke saath &jorein"
 
 msgid "Pair with a turret"
-msgstr ""
+msgstr "Turret ke saath jorein"
 
 msgid "Patrol loops: {loops}"
 msgstr "Patrol loops: {loops}"
@@ -4896,9 +4909,6 @@ msgstr "{key} ka quick phrase (khaali chhorne se jaisa hai waisa rahega)"
 
 msgid "Quick phrases"
 msgstr "Quick phrases"
-
-msgid "Ra&ndom gangs, when every target is at the limit (no limit):"
-msgstr ""
 
 msgid "Radius of a new c&ircle:"
 msgstr "Naye c&ircle ka radius:"
@@ -5933,7 +5943,7 @@ msgid "Talk with other players and the developer in the Telegram group: {link}"
 msgstr "Doosre players aur developer se Telegram group mein baat karein: {link}"
 
 msgid "Tar&gets, tried in order:"
-msgstr ""
+msgstr "Tar&gets, tarteeb se:"
 
 msgid "Target east"
 msgstr "Mashriq ko target karein"
@@ -6514,7 +6524,7 @@ msgid "The nearest map where no monsters spawn."
 msgstr "Sab se qareebi map jahan koi monster paida nahi hota."
 
 msgid "The number of a highland whose turret this character keeps:"
-msgstr ""
+msgstr "Us highland ka number jis ka turret is character ke paas hai:"
 
 msgid "The p&iece to enhance:"
 msgstr "Behtar karne wali &cheez:"
@@ -6557,7 +6567,7 @@ msgstr ""
 "In ko {new} par badal dein, warna yeh mansooba nahi dhoond sakenge."
 
 msgid "The player's name, as the game writes it:"
-msgstr ""
+msgstr "Player ka naam, jaise game likhta hai:"
 
 msgid "The release holds more than one signature for this update."
 msgstr "Release mein is update ke liye ek se zyada signature hain."
@@ -7041,6 +7051,11 @@ msgstr ""
 "Aise map par khatam karne ke liye pehle &hearthstone se ghar jayein (band: paidal jayein)"
 
 msgid ""
+"To fire at it even when another gang occupies it, press Ctrl+Space on it in the list."
+msgstr ""
+"Doosre gang ka qabza ho tab bhi fire karne ke liye list mein us par Ctrl+Space dabayein."
+
+msgid ""
 "To scan or publish, log in to the character in the game and stop its bot first."
 msgstr ""
 "Scan ya publish karne ke liye pehle game mein character se login karein aur uska bot rokein."
@@ -7131,10 +7146,10 @@ msgid "Turned on: {item}."
 msgstr "Chalu kar diya gaya: {item}."
 
 msgid "Turret firing"
-msgstr ""
+msgstr "Turret se fire"
 
 msgid "Turret {n}"
-msgstr ""
+msgstr "Turret {n}"
 
 msgid "Type a message first."
 msgstr "Pehle paigham likhein."
@@ -7151,7 +7166,7 @@ msgid "Type the gang's name, or choose another place."
 msgstr "Gang ka naam likhein, ya koi aur jagah chunein."
 
 msgid "Type the gang's name."
-msgstr ""
+msgstr "Gang ka naam likhein."
 
 msgid "Type the name of the gang whose craftsmen to use."
 msgstr "Us gang ka naam likhein jiske karigar istemal karne hain."
@@ -7508,7 +7523,7 @@ msgid "What to break"
 msgstr "Kya torna hai"
 
 msgid "What to fire at"
-msgstr ""
+msgstr "Kis par fire karein"
 
 msgid ""
 "What's in the bag should be enough (a combine works half the time, so maybe not)."
@@ -7753,7 +7768,7 @@ msgstr ""
 "Aap ke system ki zaban dastiyab hai. Kya aap Uncle Farmer mein {language} istemal karna chahein ge?"
 
 msgid "Your turrets"
-msgstr ""
+msgstr "Aap ke turrets"
 
 msgid "Zip files"
 msgstr "Zip files"
@@ -8964,7 +8979,7 @@ msgid "every farm of the script is already done - stopping"
 msgstr "script ka har farm pehle hi poora ho chuka hai - ruk rahe hain"
 
 msgid "every turret has fired today"
-msgstr ""
+msgstr "aaj har turret fire kar chuka hai"
 
 msgid "everything"
 msgstr "sab kuch"
@@ -9335,12 +9350,13 @@ msgstr "yahin, Resurrection Crystals ke sath"
 msgid ""
 "highland {n} is occupied by the {occupier} gang: its owner has changed - skipped"
 msgstr ""
+"highland {n} par {occupier} gang ka qabza hai: malik badal gaya hai - chhora gaya"
 
 msgid "highland {n} is one our gang holds - never fired at"
 msgstr "highland {n} hamare gang ke paas hai - us par kabhi fire nahin"
 
-msgid "highland {n} isn't {gang}'s any more: its owner has changed - skipped"
-msgstr ""
+msgid "highland {n} isn't in {gang}'s list - skipped"
+msgstr "highland {n} {gang} ki list mein nahin hai - chhora gaya"
 
 msgid "hit {n} times on the way - giving up this walk"
 msgstr "raste mein {n} dafa hit hua - yeh chal chhod rahe hain"
@@ -9973,7 +9989,7 @@ msgid "no fusion beast is on"
 msgstr "koi fusion beast on nahi hai"
 
 msgid "no gang named {gang} in the turret's list - {entry} skipped"
-msgstr ""
+msgstr "turret ki list mein {gang} naam ka koi gang nahin - {entry} chhora gaya"
 
 msgid ""
 "no guard found here, at the spots where guards were seen, or in the nearest town"
@@ -11481,11 +11497,12 @@ msgid "the Blacksmith's menu didn't open"
 msgstr "Blacksmith ka menu nahi khula"
 
 msgid "the Fire menu has no \"Aim at other highlands\""
-msgstr ""
+msgstr "Fire menu mein \"Aim at other highlands\" nahin hai"
 
 msgid ""
 "the Fire menu has no \"Aim at the {area}\": our gang may not have that area"
 msgstr ""
+"Fire menu mein \"Aim at the {area}\" nahin hai: shayad hamare gang ke paas woh area nahin"
 
 msgid ""
 "the Forger asks for Level {lv} {kind} Enhance Crystals for {item}, not the ones the transfer makes - nothing was forged"
@@ -11961,7 +11978,7 @@ msgid "the chest was opened by someone else - back to farming"
 msgstr "chest kisi aur ne khol diya - wapas farming"
 
 msgid "the choice of turret or wall didn't open for {entry}"
-msgstr ""
+msgstr "{entry} ke liye turret ya wall ka chunao nahin khula"
 
 msgid "the chosen donation isn't offered now"
 msgstr "chuni hui donation abhi nahi di ja rahi"
@@ -12065,7 +12082,7 @@ msgid "the game didn't ask to confirm"
 msgstr "game ne confirm karne ko nahi kaha"
 
 msgid "the game didn't ask to confirm the shot"
-msgstr ""
+msgstr "game ne goli confirm karne ko nahin kaha"
 
 msgid "the game didn't ask to confirm the talent reset - nothing changed"
 msgstr "game ne talent reset ki tasdeeq nahin maangi - kuch nahin badla"
@@ -12395,6 +12412,9 @@ msgid ""
 "the list Uncle Farmer came with (from {made}) - press Refresh for today's"
 msgstr ""
 "Uncle Farmer ke saath aayi fehrist ({made} ki) - aaj ki ke liye taaza karein dabayein"
+
+msgid "the list of areas didn't show"
+msgstr "areas ki list nahin aayi"
 
 msgid "the list of highlands didn't come"
 msgstr "highlands ki list nahi aayi"
@@ -12859,6 +12879,7 @@ msgstr "turret ki gangs ki list nahin aayi"
 msgid ""
 "the turret's menu didn't show what was expected and the game said nothing"
 msgstr ""
+"turret ke menu ne woh nahin dikhaya jo chahiye tha aur game ne kuch nahin kaha"
 
 msgid "the usual medals"
 msgstr "aam medals"
@@ -12926,7 +12947,7 @@ msgid "the {npc} didn't take us out - asking once more"
 msgstr "{npc} ne bahar nahin nikala - dobara pooch rahe hain"
 
 msgid "the {npc} has no Fire entry"
-msgstr ""
+msgstr "{npc} mein Fire ka option nahin hai"
 
 msgid "the {npc} offers no way in ({about})"
 msgstr "{npc} andar jaane ka koi rasta nahi deta ({about})"
@@ -13184,38 +13205,45 @@ msgid "trying the {tool} instead"
 msgstr "us ke bajaye {tool} aazma rahe hain"
 
 msgid "turret firing"
-msgstr ""
+msgstr "turret se fire"
 
 msgid "turret {n}: already fired today"
-msgstr ""
+msgstr "turret {n}: aaj pehle hi fire kar chuka hai"
 
 msgid "turret {n}: fired at {what}"
-msgstr ""
+msgstr "turret {n}: {what} par fire kiya"
 
 msgid "turret {n}: highland {n} isn't in our gang's list"
-msgstr ""
+msgstr "turret {n}: highland {n} hamare gang ki list mein nahin hai"
 
-msgid "turret {n}: no highland in the lists can be hit today"
-msgstr ""
+msgid "turret {n}: no highland in the lists can be hit today ({why})"
+msgstr "turret {n}: lists mein se koi highland aaj nahin mara ja sakta ({why})"
 
 msgid "turret {n}: nobody at the {area} can be shot now"
-msgstr ""
+msgstr "turret {n}: {area} par abhi kisi ko goli nahin mari ja sakti"
+
+msgid "turret {n}: not fired yet - tried {k} of {most} times today"
+msgstr "turret {n}: abhi tak fire nahin hua - aaj {most} mein se {k} koshish"
 
 msgid ""
-"turret {n}: shot at {what}, but the game didn't confirm it - tried again next time"
+"turret {n}: nothing to fire at - every target is paired with another turret"
 msgstr ""
+"turret {n}: fire karne ko kuch nahin - har target kisi aur turret ke saath jora hua hai"
+
+msgid "turret {n}: shot at {what}, but the game didn't confirm it"
+msgstr "turret {n}: {what} par fire kiya, lekin game ne confirm nahin kiya"
 
 msgid "turret {n}: this character isn't its keeper"
-msgstr ""
+msgstr "turret {n}: yeh character is ka administrator nahin hai"
 
 msgid "turret {n}: would hit {what}"
-msgstr ""
+msgstr "turret {n}: {what} ko maarta"
 
 msgid "turret {n}: would shoot {what}"
-msgstr ""
+msgstr "turret {n}: {what} par goli chalata"
 
 msgid "turret {n}: {why}"
-msgstr ""
+msgstr "turret {n}: {why}"
 
 msgid "unavailable"
 msgstr "dastiyab nahi"
@@ -13663,19 +13691,19 @@ msgstr ""
 "{elite} (demonized elite) {n} qadam door hai - us se {keep} qadam door reh rahe hain"
 
 msgid "{entry} ({part})"
-msgstr ""
+msgstr "{entry} ({part})"
 
 msgid "{entry} - fires even if occupied"
-msgstr ""
+msgstr "{entry} - qabze mein ho tab bhi fire hoga"
 
 msgid "{entry} - paired with our turret in highland {turret}"
-msgstr ""
+msgstr "{entry} - highland {turret} mein hamare turret ke saath jora hua"
 
 msgid "{entry} is at or below {limit}% - not fired at"
-msgstr ""
+msgstr "{entry} {limit}% ya is se kam hai - fire nahin kiya"
 
 msgid "{entry} is in the list already."
-msgstr ""
+msgstr "{entry} pehle hi list mein hai."
 
 msgid "{field}: enter a number from {lo} to {hi}"
 msgstr "{field}: {lo} se {hi} tak number likhein"
@@ -13696,7 +13724,7 @@ msgid "{games} games, {bots} bots running"
 msgstr "{games} games, {bots} bots chal rahe hain"
 
 msgid "{gang} highland {n}"
-msgstr ""
+msgstr "{gang} highland {n}"
 
 msgid "{gang} is in the list already."
 msgstr "{gang} pehle se list mein hai."
@@ -13705,7 +13733,7 @@ msgid "{gang}'s list of highlands didn't show"
 msgstr "{gang} ke highlands ki list nahin aayi"
 
 msgid "{gang}, highland {n}"
-msgstr ""
+msgstr "{gang}, highland {n}"
 
 msgid "{gang}: already today ({note})"
 msgstr "{gang}: aaj pehle hi ({note})"
@@ -14256,6 +14284,11 @@ msgstr "{name}: {results}"
 msgid "{name}: {what}"
 msgstr "{name}: {what}"
 
+msgid ""
+"{note} - tried {n} of {most} times today; the next chores run tries again"
+msgstr ""
+"{note} - aaj {most} mein se {n} koshish; roz ke kaam agli baar phir koshish karenge"
+
 msgid "{note} - tried {n} times today, left until the next game day"
 msgstr "{note} - aaj {n} baar koshish hui, agle game din tak chhor diya"
 
@@ -14588,7 +14621,7 @@ msgid "{piece} has a bonus: {bonus}"
 msgstr "{piece} mein bonus hai: {bonus}"
 
 msgid "{player} at the {area}"
-msgstr ""
+msgstr "{area} par {player}"
 
 msgid "{potion} (you have {n}):"
 msgstr "{potion} (aapke paas {n}):"
@@ -15175,6 +15208,11 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 
 #~ msgid "Healing teammates while following"
 #~ msgstr "Peeche chalte hue teammates ki shifa"
+
+#~ msgid ""
+#~ "In a list, Alt+Up and Alt+Down move the selected entry, Delete removes it, Ctrl+N adds one, and the Applications key opens a menu with every action of the list. A turret fires at the targets paired with it, then at the targets with no pair, then at the random gangs. A highland another gang occupies is left alone, unless its entry says to fire even when occupied (Ctrl+Space turns that on or off)."
+#~ msgstr ""
+#~ "List mein Alt+Up aur Alt+Down chuni hui entry ko upar ya neeche le jate hain, Delete use hata deta hai, Ctrl+N nayi entry jodta hai, aur Applications key list ke har kaam ka menu kholti hai. Turret un targets par fire karta hai jo us ke saath jore gaye hain, phir un targets par jin ka koi turret nahi, phir random gangs par. Jis highland par doosra gang qabiz ho use chhor diya jata hai, siwaye is ke ke uski entry mein likha ho ke occupied hone par bhi fire karein (Ctrl+Space ise on ya off karta hai)."
 
 #~ msgid ""
 #~ "Installed. The open games load the agent only when they start again.\n"

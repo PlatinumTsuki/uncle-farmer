@@ -33,6 +33,20 @@
 - With several pets fitting your choice, the full name now comes first, then the given name, then the kind, and the bot says which pet it takes. An unnamed pet whose kind the character scan shortens (**Eagle** for **Wild Eagle**) is found, and is no longer listed twice in the window.
 - A failed last visit to the Pet Trainer keeps the count and says the new assets were not read.
 
+**Daily chores: turret firing** (untested in game)
+
+- A turret that didn't fire is no longer announced as "every turret has fired today": the result says what happened to each listed turret. Saving a change to the firing settings tries the ones that didn't fire again, and Check only looks at them.
+- A turret menu that doesn't come is asked for 3 times in all before it counts as one of the day's three tries. The result says how many tries are used, and that nothing tries again until another chores run starts.
+- A turret with nothing to hit says why (a gang or number not found, at or below the limit, taken by another gang). A number that isn't in the gang's list is no longer called a change of owner.
+- A turret whose targets are all paired with another turret is no longer visited, and the window says so.
+- A "come" or "home" obeyed inside a highland no longer ends with "couldn't get back from the highland" and the chores going on.
+- A failed way out of a highland no longer hides the shot or stops the other turrets.
+- With "fire even when occupied", the shot is made on construction's visit, as meant. Our own gang's highlands are read again on each chores run.
+- A slow next page of a gang's highlands is no longer read as the end of the list, and a list of areas that doesn't come is no longer "our gang may not have that area".
+- A highland added again with "fire even when occupied" ticked says how to turn it on for the one listed, and the When page lists each turret once.
+- "Random gangs" are now called fallback highlands: they are tried in order, when no target can be hit.
+- Turret firing is translated into Urdu, Spanish, Portuguese and Turkish.
+
 **Gear repair: the blacksmith when no toolbox can** (untested in game)
 
 - **Repair gear** (Character → Settings → Fighting) is now a choice: toolboxes from the bag, else the blacksmith (the new default); toolboxes from the bag only (as before); or no repair. A profile with the old box ticked takes the new default once; an unticked one stays at no repair.

@@ -46,7 +46,7 @@ msgid "\"{keys}\": {part} isn't Ctrl, Alt or Shift."
 msgstr "\"{keys}\": {part} no es Ctrl, Alt ni Shift."
 
 msgid "\"{typed}\" isn't a highland number."
-msgstr ""
+msgstr "\"{typed}\" no es un número de highland."
 
 msgid "&About Uncle Farmer"
 msgstr "&Acerca de Uncle Farmer"
@@ -67,7 +67,7 @@ msgid "&Add a supply"
 msgstr "&Añadir un suministro"
 
 msgid "&Add a turret"
-msgstr ""
+msgstr "&Añadir una torreta"
 
 msgid "&Add an item"
 msgstr "&Añadir un objeto"
@@ -296,10 +296,10 @@ msgid "&Find:"
 msgstr "Buscar (&F):"
 
 msgid "&Fire at it even when another gang occupies it"
-msgstr ""
+msgstr "&Disparar aunque la ocupe otra gang"
 
 msgid "&Fire each turret once a game day"
-msgstr ""
+msgstr "&Disparar cada torreta una vez por día de juego"
 
 msgid "&Fix the speed of voice messages the game plays by itself"
 msgstr ""
@@ -329,6 +329,7 @@ msgstr "Nombre de la pandilla (de otra pandilla) (&G):"
 msgid ""
 "&Gang's name, exactly as the turret's list of gangs shows it, capitals too:"
 msgstr ""
+"Nombre de la &gang, exactamente como lo muestra la lista de gangs de la torreta, con sus mayúsculas:"
 
 msgid "&Gem Maker"
 msgstr "Creador de &gemas"
@@ -381,7 +382,7 @@ msgid "&Highest gem level to break:"
 msgstr ""
 
 msgid "&Highland number:"
-msgstr ""
+msgstr "Número de la &highland:"
 
 msgid "&Highlands first"
 msgstr ""
@@ -609,7 +610,7 @@ msgid "&Pages at most (0 = all):"
 msgstr ""
 
 msgid "&Part to hit:"
-msgstr ""
+msgstr "&Parte que golpear:"
 
 msgid "&Patrol points (x,y; x,y; ... up to 10):"
 msgstr ""
@@ -1160,7 +1161,7 @@ msgid "A {kind} called {other} exists."
 msgstr "Ya existe un {kind} llamado {other}."
 
 msgid "A&dd a target"
-msgstr ""
+msgstr "Añadir un &objetivo"
 
 msgid "A&dd to the list"
 msgstr ""
@@ -1169,7 +1170,7 @@ msgid "A&dd..."
 msgstr ""
 
 msgid "A&im at:"
-msgstr ""
+msgstr "Ap&untar a:"
 
 msgid "About the skill:"
 msgstr "Sobre la habilidad:"
@@ -1221,6 +1222,9 @@ msgstr ""
 msgid "Add a circle aro&und me"
 msgstr ""
 
+msgid "Add a fallback &highland"
+msgstr "Añadir una high&land de reserva"
+
 msgid "Add a gang"
 msgstr "Añadir una pandilla"
 
@@ -1232,35 +1236,33 @@ msgstr ""
 "Añade una pandilla en cuyo territorio recolectar, o desmarca la recolección en territorios de pandillas."
 
 msgid "Add a highland"
-msgstr ""
+msgstr "Añadir una highland"
 
 msgid "Add a highland to fire at, or aim at our gang's area."
 msgstr ""
+"Añade una highland a la que disparar, o apunta a la zona de nuestra gang."
 
 msgid ""
 "Add a patrol point first (Add where I stand), or choose another movement."
 msgstr ""
 
 msgid "Add a pla&yer"
-msgstr ""
+msgstr "Añadir un ju&gador"
 
 msgid "Add a place"
 msgstr "Añadir un lugar"
-
-msgid "Add a random gang's &highland"
-msgstr ""
 
 msgid "Add a supply"
 msgstr "Añadir un suministro"
 
 msgid "Add a turret"
-msgstr ""
+msgstr "Añadir una torreta"
 
 msgid "Add a turret first."
-msgstr ""
+msgstr "Añade primero una torreta."
 
 msgid "Add a turret this character keeps, or untick firing."
-msgstr ""
+msgstr "Añade una torreta que administre este personaje, o desmarca el disparo."
 
 msgid "Add an item"
 msgstr "Añadir un objeto"
@@ -1404,7 +1406,7 @@ msgid "Apply keyboard profile {name}"
 msgstr "Aplicar perfil de teclado {name}"
 
 msgid "Ar&ea:"
-msgstr ""
+msgstr "Ár&ea:"
 
 msgid ""
 "Are you sure you want to close this game by force?\n"
@@ -2374,7 +2376,7 @@ msgid "Don't donate"
 msgstr "No donar"
 
 msgid "Don't fire at a highland at or be&low this percent:"
-msgstr ""
+msgstr "No disparar a una highland con este porcentaje o &menos:"
 
 msgid "Don't fuse"
 msgstr ""
@@ -2677,6 +2679,11 @@ msgstr "Exportar ajustes del personaje"
 msgid "Export plan"
 msgstr "Exportar plan"
 
+msgid ""
+"Fallback highlands, tried in order whe&n no target can be hit (no limit):"
+msgstr ""
+"&Highlands de reserva, en orden, cuando no se puede disparar a ningún objetivo (sin límite):"
+
 msgid "Falling"
 msgstr "Caída"
 
@@ -2745,13 +2752,14 @@ msgid "Filter text or &pattern:"
 msgstr "Texto o &patrón del filtro:"
 
 msgid "Fire even when &occupied (on or off)"
-msgstr ""
+msgstr "Disparar aunque esté &ocupada (sí o no)"
 
 msgid "Firing at other gangs' highlands"
-msgstr ""
+msgstr "Disparo a las highlands de otras gangs"
 
 msgid "Firing at our gang's area (a shot kills the player it hits)"
 msgstr ""
+"Disparo a la zona de nuestra gang (un disparo mata al jugador alcanzado)"
 
 msgid "First &wait away from the map (seconds):"
 msgstr "Primera espera &fuera del mapa (segundos):"
@@ -3123,7 +3131,7 @@ msgid "Help with the team's fi&ghts (off: only what attacks me)"
 msgstr "Ayudar en los com&bates del equipo (si no: solo lo que me ataca)"
 
 msgid "Herbal garden"
-msgstr ""
+msgstr "Jardín de hierbas"
 
 msgid "Here, next to you."
 msgstr "Aquí, a tu lado."
@@ -3143,25 +3151,30 @@ msgid "Highest l&evel to make:"
 msgstr "Niv&el máximo a fabricar:"
 
 msgid "Highland {n}"
+msgstr "Highland {n}"
+
+msgid ""
+"Highland {n} - nothing to fire at: every target is paired with another turret"
 msgstr ""
+"Highland {n} - nada a lo que disparar: todos los objetivos están emparejados con otra torreta"
 
 msgid "Highland {n} - paired with: {targets}"
-msgstr ""
+msgstr "Highland {n} - emparejada con: {targets}"
 
 msgid "Highlands where this character is the &turret administrator:"
-msgstr ""
+msgstr "Highlands donde este personaje es administrador de la &torreta:"
 
 msgid "History of {what} for {who}"
 msgstr "Historial de {what} de {who}"
 
 msgid "Hit the highest"
-msgstr ""
+msgstr "Golpear lo que esté más alto"
 
 msgid "Hit the turret"
-msgstr ""
+msgstr "Golpear la torreta"
 
 msgid "Hit the wall"
-msgstr ""
+msgstr "Golpear el muro"
 
 msgid "Ho&w the game works"
 msgstr "Cómo funciona el juego (&w)"
@@ -3325,9 +3338,9 @@ msgid "In Uncle Farmer's main window"
 msgstr "En la ventana principal de Uncle Farmer"
 
 msgid ""
-"In a list, Alt+Up and Alt+Down move the selected entry, Delete removes it, Ctrl+N adds one, and the Applications key opens a menu with every action of the list. A turret fires at the targets paired with it, then at the targets with no pair, then at the random gangs. A highland another gang occupies is left alone, unless its entry says to fire even when occupied (Ctrl+Space turns that on or off)."
+"In a list, Alt+Up and Alt+Down move the selected entry, Delete removes it, Ctrl+N adds one, and the Applications key opens a menu with every action of the list. A turret fires at the targets paired with it, then at the targets with no pair, then at the fallback highlands. A highland another gang occupies is left alone, unless its entry says to fire even when occupied (Ctrl+Space turns that on or off)."
 msgstr ""
-"En una lista, Alt+Flecha arriba y Alt+Flecha abajo mueven la entrada seleccionada, Supr la quita, Ctrl+N añade una y la tecla Aplicaciones abre un menú con todas las acciones de la lista. Una torreta dispara a los objetivos emparejados con ella, luego a los objetivos sin pareja, luego a las pandillas al azar. Un highland ocupado por otra pandilla se deja en paz, salvo que su entrada diga que dispare aunque esté ocupado (Ctrl+Espacio lo activa o lo desactiva)."
+"En una lista, Alt+Flecha arriba y Alt+Flecha abajo mueven la entrada seleccionada, Supr la quita, Ctrl+N añade una y la tecla Aplicaciones abre un menú con todas las acciones de la lista. Una torreta dispara a los objetivos emparejados con ella, luego a los objetivos sin pareja y luego a las highlands de reserva. Una highland ocupada por otra gang se deja en paz, salvo que su entrada diga que se dispare aunque esté ocupada (Ctrl+Espacio lo activa o desactiva)."
 
 msgid "In all"
 msgstr ""
@@ -3527,7 +3540,7 @@ msgid "Kind: {what}"
 msgstr "Tipo: {what}"
 
 msgid "Lake"
-msgstr ""
+msgstr "Lago"
 
 msgid "Language"
 msgstr "Idioma"
@@ -3718,7 +3731,7 @@ msgid "Made or received:"
 msgstr "Fabricado o recibido:"
 
 msgid "Main mansion"
-msgstr ""
+msgstr "Mansión principal"
 
 msgid "Make a gem"
 msgstr "Fabricar una gema"
@@ -3835,7 +3848,7 @@ msgid "Mining"
 msgstr "Minería"
 
 msgid "Mining area"
-msgstr ""
+msgstr "Zona minera"
 
 msgid "Minutes of drop time on this spot:"
 msgstr "Minutos de tiempo de drop en este sitio:"
@@ -3989,7 +4002,7 @@ msgid "Move to throw a&way"
 msgstr "Mover a tirar (&w)"
 
 msgid "Move u&p"
-msgstr ""
+msgstr "S&ubir"
 
 msgid "Moved to place {n} of {total}: {item}."
 msgstr "Movido al puesto {n} de {total}: {item}."
@@ -4049,7 +4062,7 @@ msgstr ""
 "No atacar nunca estos &monstruos al seguir (nombres, separados por comas):"
 
 msgid "Never shoot"
-msgstr ""
+msgstr "No disparar nunca"
 
 msgid "Never spend arnebia belo&w (the donation and every other tool):"
 msgstr ""
@@ -4224,7 +4237,7 @@ msgid "No tone"
 msgstr "Sin tono"
 
 msgid "No turret"
-msgstr ""
+msgstr "Ninguna torreta"
 
 msgid "No way found from {map} - travel part of the way yourself first."
 msgstr ""
@@ -4475,7 +4488,7 @@ msgid "Other"
 msgstr "Otro"
 
 msgid "Other gangs' highlands"
-msgstr ""
+msgstr "Highlands de otras gangs"
 
 msgid "Other items"
 msgstr "Otros objetos"
@@ -4491,7 +4504,7 @@ msgid "Our blue potions"
 msgstr "Nuestras pociones azules"
 
 msgid "Our gang's area"
-msgstr ""
+msgstr "La zona de nuestra gang"
 
 msgid "Our own gang"
 msgstr "Nuestra propia pandilla"
@@ -4541,10 +4554,10 @@ msgid "Page {page}, {key}"
 msgstr "Página {page}, {key}"
 
 msgid "Pair with a t&urret"
-msgstr ""
+msgstr "Emparejar co&n una torreta"
 
 msgid "Pair with a turret"
-msgstr ""
+msgstr "Emparejar con una torreta"
 
 msgid "Patrol loops: {loops}"
 msgstr "Rutas de patrulla: {loops}"
@@ -4671,7 +4684,7 @@ msgid "Players near:"
 msgstr "Jugadores cerca:"
 
 msgid "Players never to &shoot (allies):"
-msgstr ""
+msgstr "Jugadores a los que no &se dispara nunca (aliados):"
 
 msgid "Point {n} added at {x}, {y}. Movement is now My own points."
 msgstr ""
@@ -4837,9 +4850,6 @@ msgstr "Frase rápida para {key} (en blanco la deja sin cambios)"
 
 msgid "Quick phrases"
 msgstr "Frases rápidas"
-
-msgid "Ra&ndom gangs, when every target is at the limit (no limit):"
-msgstr ""
 
 msgid "Radius of a new c&ircle:"
 msgstr ""
@@ -5865,7 +5875,7 @@ msgstr ""
 "Habla con otros jugadores y con el desarrollador en el grupo de Telegram: {link}"
 
 msgid "Tar&gets, tried in order:"
-msgstr ""
+msgstr "Ob&jetivos, en orden:"
 
 msgid "Target east"
 msgstr "Objetivo al este"
@@ -6421,7 +6431,7 @@ msgid "The nearest map where no monsters spawn."
 msgstr "El mapa más cercano donde no aparecen monstruos."
 
 msgid "The number of a highland whose turret this character keeps:"
-msgstr ""
+msgstr "Número de una highland cuya torreta administra este personaje:"
 
 msgid "The p&iece to enhance:"
 msgstr ""
@@ -6461,7 +6471,7 @@ msgid ""
 msgstr ""
 
 msgid "The player's name, as the game writes it:"
-msgstr ""
+msgstr "Nombre del jugador, tal como lo escribe el juego:"
 
 msgid "The release holds more than one signature for this update."
 msgstr ""
@@ -6919,6 +6929,11 @@ msgstr ""
 "Para terminar en un mapa sin monstruos, volver primero con la Piedra de &Hogar (desactivado: ir a pie)"
 
 msgid ""
+"To fire at it even when another gang occupies it, press Ctrl+Space on it in the list."
+msgstr ""
+"Para disparar aunque la ocupe otra gang, pulsa Ctrl+Espacio sobre ella en la lista."
+
+msgid ""
 "To scan or publish, log in to the character in the game and stop its bot first."
 msgstr ""
 "Para escanear o publicar, inicia sesión primero con el personaje en el juego y detén su bot."
@@ -7010,10 +7025,10 @@ msgid "Turned on: {item}."
 msgstr "Activado: {item}."
 
 msgid "Turret firing"
-msgstr ""
+msgstr "Disparo de torretas"
 
 msgid "Turret {n}"
-msgstr ""
+msgstr "Torreta {n}"
 
 msgid "Type a message first."
 msgstr "Escribe primero un mensaje."
@@ -7030,7 +7045,7 @@ msgid "Type the gang's name, or choose another place."
 msgstr ""
 
 msgid "Type the gang's name."
-msgstr ""
+msgstr "Escribe el nombre de la gang."
 
 msgid "Type the name of the gang whose craftsmen to use."
 msgstr "Escribe el nombre de la pandilla cuyos artesanos usar."
@@ -7374,7 +7389,7 @@ msgid "What to break"
 msgstr ""
 
 msgid "What to fire at"
-msgstr ""
+msgstr "A qué disparar"
 
 msgid ""
 "What's in the bag should be enough (a combine works half the time, so maybe not)."
@@ -7617,7 +7632,7 @@ msgstr ""
 "El idioma de tu sistema es compatible. ¿Quieres usar {language} en Uncle Farmer?"
 
 msgid "Your turrets"
-msgstr ""
+msgstr "Tus torretas"
 
 msgid "Zip files"
 msgstr "Archivos zip"
@@ -8795,7 +8810,7 @@ msgid "every farm of the script is already done - stopping"
 msgstr "todos los farm del script ya están hechos - deteniendo"
 
 msgid "every turret has fired today"
-msgstr ""
+msgstr "hoy han disparado todas las torretas"
 
 msgid "everything"
 msgstr "todo"
@@ -9160,12 +9175,13 @@ msgstr "aquí, con Cristales de resurrección"
 msgid ""
 "highland {n} is occupied by the {occupier} gang: its owner has changed - skipped"
 msgstr ""
+"la highland {n} está ocupada por la gang {occupier}: ha cambiado de dueño - se omite"
 
 msgid "highland {n} is one our gang holds - never fired at"
 msgstr "el highland {n} es de nuestra gang: nunca se le dispara"
 
-msgid "highland {n} isn't {gang}'s any more: its owner has changed - skipped"
-msgstr ""
+msgid "highland {n} isn't in {gang}'s list - skipped"
+msgstr "la highland {n} no está en la lista de {gang} - se omite"
 
 msgid "hit {n} times on the way - giving up this walk"
 msgstr "golpeado {n} veces por el camino: abandono esta caminata"
@@ -9791,6 +9807,7 @@ msgstr ""
 
 msgid "no gang named {gang} in the turret's list - {entry} skipped"
 msgstr ""
+"no hay ninguna gang llamada {gang} en la lista de la torreta - se omite {entry}"
 
 msgid ""
 "no guard found here, at the spots where guards were seen, or in the nearest town"
@@ -11272,11 +11289,12 @@ msgid "the Blacksmith's menu didn't open"
 msgstr ""
 
 msgid "the Fire menu has no \"Aim at other highlands\""
-msgstr ""
+msgstr "el menú Fire no tiene \"Aim at other highlands\""
 
 msgid ""
 "the Fire menu has no \"Aim at the {area}\": our gang may not have that area"
 msgstr ""
+"el menú Fire no tiene \"Aim at the {area}\": puede que nuestra gang no tenga esa zona"
 
 msgid ""
 "the Forger asks for Level {lv} {kind} Enhance Crystals for {item}, not the ones the transfer makes - nothing was forged"
@@ -11738,7 +11756,7 @@ msgid "the chest was opened by someone else - back to farming"
 msgstr "otra persona abrió el cofre - de vuelta a farmear"
 
 msgid "the choice of turret or wall didn't open for {entry}"
-msgstr ""
+msgstr "no se abrió la elección entre torreta y muro para {entry}"
 
 msgid "the chosen donation isn't offered now"
 msgstr "ahora no se ofrece la donación elegida"
@@ -11840,7 +11858,7 @@ msgid "the game didn't ask to confirm"
 msgstr "el juego no pidió confirmación"
 
 msgid "the game didn't ask to confirm the shot"
-msgstr ""
+msgstr "el juego no pidió confirmar el disparo"
 
 msgid "the game didn't ask to confirm the talent reset - nothing changed"
 msgstr ""
@@ -12158,11 +12176,14 @@ msgid ""
 "the list Uncle Farmer came with (from {made}) - press Refresh for today's"
 msgstr ""
 
+msgid "the list of areas didn't show"
+msgstr "la lista de zonas no apareció"
+
 msgid "the list of highlands didn't come"
-msgstr ""
+msgstr "la lista de highlands no llegó"
 
 msgid "the list of highlands didn't come - asking once more"
-msgstr ""
+msgstr "la lista de highlands no llegó - se pide otra vez"
 
 msgid "the list of players at the {area} didn't show"
 msgstr "la lista de jugadores en {area} no apareció"
@@ -12618,7 +12639,7 @@ msgstr "la lista de gangs de la torreta no apareció"
 
 msgid ""
 "the turret's menu didn't show what was expected and the game said nothing"
-msgstr ""
+msgstr "el menú de la torreta no mostró lo esperado y el juego no dijo nada"
 
 msgid "the usual medals"
 msgstr ""
@@ -12684,7 +12705,7 @@ msgid "the {npc} didn't take us out - asking once more"
 msgstr ""
 
 msgid "the {npc} has no Fire entry"
-msgstr ""
+msgstr "{npc} no tiene la opción Fire"
 
 msgid "the {npc} offers no way in ({about})"
 msgstr "el {npc} no ofrece ninguna entrada ({about})"
@@ -12939,38 +12960,46 @@ msgid "trying the {tool} instead"
 msgstr "probando {tool} en su lugar"
 
 msgid "turret firing"
-msgstr ""
+msgstr "disparo de torretas"
 
 msgid "turret {n}: already fired today"
-msgstr ""
+msgstr "torreta {n}: ya disparó hoy"
 
 msgid "turret {n}: fired at {what}"
-msgstr ""
+msgstr "torreta {n}: disparó a {what}"
 
 msgid "turret {n}: highland {n} isn't in our gang's list"
-msgstr ""
+msgstr "torreta {n}: la highland {n} no está en la lista de nuestra gang"
 
-msgid "turret {n}: no highland in the lists can be hit today"
+msgid "turret {n}: no highland in the lists can be hit today ({why})"
 msgstr ""
+"torreta {n}: hoy no se puede disparar a ninguna highland de las listas ({why})"
 
 msgid "turret {n}: nobody at the {area} can be shot now"
-msgstr ""
+msgstr "torreta {n}: ahora no se puede disparar a nadie en {area}"
+
+msgid "turret {n}: not fired yet - tried {k} of {most} times today"
+msgstr "torreta {n}: aún no ha disparado - {k} de {most} intentos hoy"
 
 msgid ""
-"turret {n}: shot at {what}, but the game didn't confirm it - tried again next time"
+"turret {n}: nothing to fire at - every target is paired with another turret"
 msgstr ""
+"torreta {n}: nada a lo que disparar - todos los objetivos están emparejados con otra torreta"
+
+msgid "turret {n}: shot at {what}, but the game didn't confirm it"
+msgstr "torreta {n}: disparo a {what}, pero el juego no lo confirmó"
 
 msgid "turret {n}: this character isn't its keeper"
-msgstr ""
+msgstr "torreta {n}: este personaje no es su administrador"
 
 msgid "turret {n}: would hit {what}"
-msgstr ""
+msgstr "torreta {n}: dispararía a {what}"
 
 msgid "turret {n}: would shoot {what}"
-msgstr ""
+msgstr "torreta {n}: dispararía a {what}"
 
 msgid "turret {n}: {why}"
-msgstr ""
+msgstr "torreta {n}: {why}"
 
 msgid "unavailable"
 msgstr "no disponible"
@@ -13404,19 +13433,19 @@ msgstr ""
 "{elite} (un élite demonizado) está a {n} pasos - manteniéndose a {keep} pasos"
 
 msgid "{entry} ({part})"
-msgstr ""
+msgstr "{entry} ({part})"
 
 msgid "{entry} - fires even if occupied"
-msgstr ""
+msgstr "{entry} - dispara aunque esté ocupada"
 
 msgid "{entry} - paired with our turret in highland {turret}"
-msgstr ""
+msgstr "{entry} - emparejada con nuestra torreta de la highland {turret}"
 
 msgid "{entry} is at or below {limit}% - not fired at"
-msgstr ""
+msgstr "{entry} está al {limit}% o menos - no se le dispara"
 
 msgid "{entry} is in the list already."
-msgstr ""
+msgstr "{entry} ya está en la lista."
 
 msgid "{field}: enter a number from {lo} to {hi}"
 msgstr "{field}: escribe un número de {lo} a {hi}"
@@ -13437,7 +13466,7 @@ msgid "{games} games, {bots} bots running"
 msgstr "{games} juegos, {bots} bots en marcha"
 
 msgid "{gang} highland {n}"
-msgstr ""
+msgstr "{gang} highland {n}"
 
 msgid "{gang} is in the list already."
 msgstr "{gang} ya está en la lista."
@@ -13446,7 +13475,7 @@ msgid "{gang}'s list of highlands didn't show"
 msgstr "la lista de highlands de {gang} no apareció"
 
 msgid "{gang}, highland {n}"
-msgstr ""
+msgstr "{gang}, highland {n}"
 
 msgid "{gang}: already today ({note})"
 msgstr "{gang}: ya hoy ({note})"
@@ -13980,6 +14009,11 @@ msgstr "{name}: {results}"
 msgid "{name}: {what}"
 msgstr ""
 
+msgid ""
+"{note} - tried {n} of {most} times today; the next chores run tries again"
+msgstr ""
+"{note} - {n} de {most} intentos hoy; la próxima ronda de tareas lo vuelve a intentar"
+
 msgid "{note} - tried {n} times today, left until the next game day"
 msgstr ""
 "{note} - intentado {n} veces hoy, se deja hasta el próximo día del juego"
@@ -14307,7 +14341,7 @@ msgid "{piece} has a bonus: {bonus}"
 msgstr ""
 
 msgid "{player} at the {area}"
-msgstr ""
+msgstr "{player} en {area}"
 
 msgid "{potion} (you have {n}):"
 msgstr ""
@@ -14824,6 +14858,11 @@ msgstr ""
 
 #~ msgid "Healing teammates while following"
 #~ msgstr "Curando a compañeros mientras sigo"
+
+#~ msgid ""
+#~ "In a list, Alt+Up and Alt+Down move the selected entry, Delete removes it, Ctrl+N adds one, and the Applications key opens a menu with every action of the list. A turret fires at the targets paired with it, then at the targets with no pair, then at the random gangs. A highland another gang occupies is left alone, unless its entry says to fire even when occupied (Ctrl+Space turns that on or off)."
+#~ msgstr ""
+#~ "En una lista, Alt+Flecha arriba y Alt+Flecha abajo mueven la entrada seleccionada, Supr la quita, Ctrl+N añade una y la tecla Aplicaciones abre un menú con todas las acciones de la lista. Una torreta dispara a los objetivos emparejados con ella, luego a los objetivos sin pareja, luego a las pandillas al azar. Un highland ocupado por otra pandilla se deja en paz, salvo que su entrada diga que dispare aunque esté ocupado (Ctrl+Espacio lo activa o lo desactiva)."
 
 #~ msgid ""
 #~ "Installed. The open games load the agent only when they start again.\n"

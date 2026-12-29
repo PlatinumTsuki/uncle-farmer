@@ -46,7 +46,7 @@ msgid "\"{keys}\": {part} isn't Ctrl, Alt or Shift."
 msgstr "\"{keys}\": {part} Ctrl, Alt veya Shift değil."
 
 msgid "\"{typed}\" isn't a highland number."
-msgstr ""
+msgstr "\"{typed}\" bir highland numarası değil."
 
 msgid "&About Uncle Farmer"
 msgstr "Uncle F&armer Hakkında"
@@ -67,7 +67,7 @@ msgid "&Add a supply"
 msgstr "S&arf malzemesi ekle"
 
 msgid "&Add a turret"
-msgstr ""
+msgstr "Kule &ekle"
 
 msgid "&Add an item"
 msgstr "Eşy&a ekle"
@@ -296,10 +296,10 @@ msgid "&Find:"
 msgstr "Bul: (&F)"
 
 msgid "&Fire at it even when another gang occupies it"
-msgstr ""
+msgstr "Başka bir gang işgal etse de ateş et (&F)"
 
 msgid "&Fire each turret once a game day"
-msgstr ""
+msgstr "Her kuleyi oyun gününde bir kez ateşle (&F)"
 
 msgid "&Fix the speed of voice messages the game plays by itself"
 msgstr "Oyunun kendi çaldığı sesli mesajların hızını düzelt (&F)"
@@ -327,7 +327,7 @@ msgstr "Çete adı (başka bir çetenin) (&G):"
 
 msgid ""
 "&Gang's name, exactly as the turret's list of gangs shows it, capitals too:"
-msgstr ""
+msgstr "&Gang adı, kulenin gang listesinde göründüğü gibi, büyük harfleriyle:"
 
 msgid "&Gem Maker"
 msgstr "Mücevher Yapıcı (&G)"
@@ -380,7 +380,7 @@ msgid "&Highest gem level to break:"
 msgstr ""
 
 msgid "&Highland number:"
-msgstr ""
+msgstr "&Highland numarası:"
 
 msgid "&Highlands first"
 msgstr ""
@@ -608,7 +608,7 @@ msgid "&Pages at most (0 = all):"
 msgstr ""
 
 msgid "&Part to hit:"
-msgstr ""
+msgstr "Vurulacak &kısım:"
 
 msgid "&Patrol points (x,y; x,y; ... up to 10):"
 msgstr ""
@@ -1156,7 +1156,7 @@ msgid "A {kind} called {other} exists."
 msgstr "{other} adında bir {kind} var."
 
 msgid "A&dd a target"
-msgstr ""
+msgstr "&Hedef ekle"
 
 msgid "A&dd to the list"
 msgstr ""
@@ -1165,7 +1165,7 @@ msgid "A&dd..."
 msgstr ""
 
 msgid "A&im at:"
-msgstr ""
+msgstr "&Nişan alınacak yer:"
 
 msgid "About the skill:"
 msgstr "Beceri hakkında:"
@@ -1217,6 +1217,9 @@ msgstr ""
 msgid "Add a circle aro&und me"
 msgstr ""
 
+msgid "Add a fallback &highland"
+msgstr "Yedek hi&ghland ekle"
+
 msgid "Add a gang"
 msgstr "Bir çete ekle"
 
@@ -1228,35 +1231,34 @@ msgstr ""
 "İçinde toplanacak bir çete ekle ya da çete alanlarında toplamanın işaretini kaldır."
 
 msgid "Add a highland"
-msgstr ""
+msgstr "Highland ekle"
 
 msgid "Add a highland to fire at, or aim at our gang's area."
 msgstr ""
+"Ateş edilecek bir highland ekleyin ya da gang'imizin bölgesine nişan alın."
 
 msgid ""
 "Add a patrol point first (Add where I stand), or choose another movement."
 msgstr ""
 
 msgid "Add a pla&yer"
-msgstr ""
+msgstr "&Oyuncu ekle"
 
 msgid "Add a place"
 msgstr "Bir yer ekle"
-
-msgid "Add a random gang's &highland"
-msgstr ""
 
 msgid "Add a supply"
 msgstr "Sarf malzemesi ekle"
 
 msgid "Add a turret"
-msgstr ""
+msgstr "Kule ekle"
 
 msgid "Add a turret first."
-msgstr ""
+msgstr "Önce bir kule ekleyin."
 
 msgid "Add a turret this character keeps, or untick firing."
 msgstr ""
+"Bu karakterin yönettiği bir kule ekleyin ya da ateşin işaretini kaldırın."
 
 msgid "Add an item"
 msgstr "Eşya ekle"
@@ -1398,7 +1400,7 @@ msgid "Apply keyboard profile {name}"
 msgstr "{name} klavye profilini uygula"
 
 msgid "Ar&ea:"
-msgstr ""
+msgstr "A&lan:"
 
 msgid ""
 "Are you sure you want to close this game by force?\n"
@@ -2364,7 +2366,7 @@ msgid "Don't donate"
 msgstr "Bağış yapma"
 
 msgid "Don't fire at a highland at or be&low this percent:"
-msgstr ""
+msgstr "Bu yüzdede veya al&tında olan highland'a ateş etme:"
 
 msgid "Don't fuse"
 msgstr ""
@@ -2666,6 +2668,11 @@ msgstr "Karakter ayarlarını dışa aktar"
 msgid "Export plan"
 msgstr "Planı dışa aktar"
 
+msgid ""
+"Fallback highlands, tried in order whe&n no target can be hit (no limit):"
+msgstr ""
+"Hiçbir hedef vurulamadığında sırayla denenen yedek highland'lar (&sınırsız):"
+
 msgid "Falling"
 msgstr "Düşme"
 
@@ -2734,13 +2741,13 @@ msgid "Filter text or &pattern:"
 msgstr "Filtre metni ya da desen (&P):"
 
 msgid "Fire even when &occupied (on or off)"
-msgstr ""
+msgstr "İşgal edilmiş olsa da ateş et (açık veya kapalı) (&D)"
 
 msgid "Firing at other gangs' highlands"
-msgstr ""
+msgstr "Diğer gang'lerin highland'larına ateş"
 
 msgid "Firing at our gang's area (a shot kills the player it hits)"
-msgstr ""
+msgstr "Gang'imizin bölgesine ateş (bir atış isabet ettiği oyuncuyu öldürür)"
 
 msgid "First &wait away from the map (seconds):"
 msgstr "Harita dışında ilk &bekleme (saniye):"
@@ -3108,7 +3115,7 @@ msgid "Help with the team's fi&ghts (off: only what attacks me)"
 msgstr "Takımın dövüşlerine yardım &et (kapalı: yalnızca bana saldıranlar)"
 
 msgid "Herbal garden"
-msgstr ""
+msgstr "Şifalı bitki bahçesi"
 
 msgid "Here, next to you."
 msgstr "Burada, yanında."
@@ -3128,25 +3135,30 @@ msgid "Highest l&evel to make:"
 msgstr "Yapılabil&ecek en yüksek seviye:"
 
 msgid "Highland {n}"
+msgstr "Highland {n}"
+
+msgid ""
+"Highland {n} - nothing to fire at: every target is paired with another turret"
 msgstr ""
+"Highland {n} - ateş edilecek hedef yok: her hedef başka bir kuleyle eşleştirilmiş"
 
 msgid "Highland {n} - paired with: {targets}"
-msgstr ""
+msgstr "Highland {n} - eşleştirilenler: {targets}"
 
 msgid "Highlands where this character is the &turret administrator:"
-msgstr ""
+msgstr "Bu karakterin kule &yöneticisi olduğu highland'lar:"
 
 msgid "History of {what} for {who}"
 msgstr "{who} için {what} geçmişi"
 
 msgid "Hit the highest"
-msgstr ""
+msgstr "Daha yüksek olanı vur"
 
 msgid "Hit the turret"
-msgstr ""
+msgstr "Kuleyi vur"
 
 msgid "Hit the wall"
-msgstr ""
+msgstr "Duvarı vur"
 
 msgid "Ho&w the game works"
 msgstr "Oyun nasıl işler (&W)"
@@ -3310,9 +3322,9 @@ msgid "In Uncle Farmer's main window"
 msgstr "Uncle Farmer'ın ana penceresinde"
 
 msgid ""
-"In a list, Alt+Up and Alt+Down move the selected entry, Delete removes it, Ctrl+N adds one, and the Applications key opens a menu with every action of the list. A turret fires at the targets paired with it, then at the targets with no pair, then at the random gangs. A highland another gang occupies is left alone, unless its entry says to fire even when occupied (Ctrl+Space turns that on or off)."
+"In a list, Alt+Up and Alt+Down move the selected entry, Delete removes it, Ctrl+N adds one, and the Applications key opens a menu with every action of the list. A turret fires at the targets paired with it, then at the targets with no pair, then at the fallback highlands. A highland another gang occupies is left alone, unless its entry says to fire even when occupied (Ctrl+Space turns that on or off)."
 msgstr ""
-"Bir listede Alt+Yukarı ok ve Alt+Aşağı ok seçili girişi taşır, Delete onu kaldırır, Ctrl+N bir giriş ekler ve Uygulamalar tuşu listenin her eylemini içeren bir menü açar. Bir taret kendisiyle eşleştirilmiş hedeflere, sonra eşi olmayan hedeflere, sonra rastgele çetelere ateş eder. Başka bir çetenin işgal ettiği bir highland, girişi işgal altındayken bile ateş etmesini söylemiyorsa rahat bırakılır (Ctrl+Boşluk bunu açar ya da kapatır)."
+"Bir listede Alt+Yukarı ve Alt+Aşağı seçili girdiyi taşır, Delete siler, Ctrl+N yeni girdi ekler, Uygulamalar tuşu listenin tüm işlemlerini içeren bir menü açar. Bir kule önce kendisiyle eşleştirilen hedeflere, sonra eşleştirilmemiş hedeflere, sonra da yedek highland'lara ateş eder. Başka bir gang'in işgal ettiği highland, girdisinde işgal edilmiş olsa da ateş edileceği belirtilmedikçe rahat bırakılır (Ctrl+Boşluk bunu açar veya kapatır)."
 
 msgid "In all"
 msgstr ""
@@ -3511,7 +3523,7 @@ msgid "Kind: {what}"
 msgstr "Tür: {what}"
 
 msgid "Lake"
-msgstr ""
+msgstr "Göl"
 
 msgid "Language"
 msgstr "Dil"
@@ -3701,7 +3713,7 @@ msgid "Made or received:"
 msgstr "Yapılan veya alınan:"
 
 msgid "Main mansion"
-msgstr ""
+msgstr "Ana konak"
 
 msgid "Make a gem"
 msgstr "Bir mücevher yap"
@@ -3818,7 +3830,7 @@ msgid "Mining"
 msgstr "Madencilik"
 
 msgid "Mining area"
-msgstr ""
+msgstr "Maden bölgesi"
 
 msgid "Minutes of drop time on this spot:"
 msgstr "Bu noktadaki drop süresi (dakika):"
@@ -3971,7 +3983,7 @@ msgid "Move to throw a&way"
 msgstr "Atılacaklara taşı (&W)"
 
 msgid "Move u&p"
-msgstr ""
+msgstr "Y&ukarı taşı"
 
 msgid "Moved to place {n} of {total}: {item}."
 msgstr "{total} içinde {n}. sıraya taşındı: {item}."
@@ -4030,7 +4042,7 @@ msgid "Never attack these monsters while following (names, by co&mmas):"
 msgstr "Takip ederken bu canavarlara asla saldır&ma (adlar, virgülle ayrılmış):"
 
 msgid "Never shoot"
-msgstr ""
+msgstr "Asla vurulmayacak"
 
 msgid "Never spend arnebia belo&w (the donation and every other tool):"
 msgstr "Arnebia'yı asla şunun altına düşürme (&W; bağış ve diğer tüm araçlar):"
@@ -4204,7 +4216,7 @@ msgid "No tone"
 msgstr "Ton yok"
 
 msgid "No turret"
-msgstr ""
+msgstr "Kule yok"
 
 msgid "No way found from {map} - travel part of the way yourself first."
 msgstr "{map} haritasından yol bulunamadı - önce yolun bir kısmını kendin git."
@@ -4454,7 +4466,7 @@ msgid "Other"
 msgstr "Diğer"
 
 msgid "Other gangs' highlands"
-msgstr ""
+msgstr "Diğer gang'lerin highland'ları"
 
 msgid "Other items"
 msgstr "Diğer eşyalar"
@@ -4470,7 +4482,7 @@ msgid "Our blue potions"
 msgstr "Mavi iksirlerimiz"
 
 msgid "Our gang's area"
-msgstr ""
+msgstr "Gang'imizin bölgesi"
 
 msgid "Our own gang"
 msgstr "Kendi çetemiz"
@@ -4520,10 +4532,10 @@ msgid "Page {page}, {key}"
 msgstr "Sayfa {page}, {key}"
 
 msgid "Pair with a t&urret"
-msgstr ""
+msgstr "Bir kuleyle eşleştir (&B)"
 
 msgid "Pair with a turret"
-msgstr ""
+msgstr "Bir kuleyle eşleştir"
 
 msgid "Patrol loops: {loops}"
 msgstr "Devriye döngüleri: {loops}"
@@ -4650,7 +4662,7 @@ msgid "Players near:"
 msgstr "Yakındaki oyuncular:"
 
 msgid "Players never to &shoot (allies):"
-msgstr ""
+msgstr "Asla v&urulmayacak oyuncular (müttefikler):"
 
 msgid "Point {n} added at {x}, {y}. Movement is now My own points."
 msgstr ""
@@ -4816,9 +4828,6 @@ msgstr "{key} için hızlı ifade (boş bırakılırsa değişmez)"
 
 msgid "Quick phrases"
 msgstr "Hızlı ifadeler"
-
-msgid "Ra&ndom gangs, when every target is at the limit (no limit):"
-msgstr ""
 
 msgid "Radius of a new c&ircle:"
 msgstr ""
@@ -5831,7 +5840,7 @@ msgid "Talk with other players and the developer in the Telegram group: {link}"
 msgstr "Telegram grubunda diğer oyuncular ve geliştiriciyle konuş: {link}"
 
 msgid "Tar&gets, tried in order:"
-msgstr ""
+msgstr "He&defler, sırayla:"
 
 msgid "Target east"
 msgstr "Doğuyu hedefle"
@@ -6379,7 +6388,7 @@ msgid "The nearest map where no monsters spawn."
 msgstr "Canavar çıkmayan en yakın harita."
 
 msgid "The number of a highland whose turret this character keeps:"
-msgstr ""
+msgstr "Bu karakterin kulesini yönettiği bir highland'ın numarası:"
 
 msgid "The p&iece to enhance:"
 msgstr ""
@@ -6418,7 +6427,7 @@ msgid ""
 msgstr ""
 
 msgid "The player's name, as the game writes it:"
-msgstr ""
+msgstr "Oyuncunun adı, oyunun yazdığı gibi:"
 
 msgid "The release holds more than one signature for this update."
 msgstr ""
@@ -6871,6 +6880,11 @@ msgstr ""
 "Canavarsız bir haritada bitirmek için önce Kalp taşıyla eve git (kapalı: yürüyerek git) (&H)"
 
 msgid ""
+"To fire at it even when another gang occupies it, press Ctrl+Space on it in the list."
+msgstr ""
+"Başka bir gang işgal etse de ateş etmek için listede üzerindeyken Ctrl+Boşluk tuşlarına basın."
+
+msgid ""
 "To scan or publish, log in to the character in the game and stop its bot first."
 msgstr ""
 "Taramak ya da yayımlamak için önce oyunda karakterle giriş yap ve botunu durdur."
@@ -6961,10 +6975,10 @@ msgid "Turned on: {item}."
 msgstr "Açıldı: {item}."
 
 msgid "Turret firing"
-msgstr ""
+msgstr "Kule ateşi"
 
 msgid "Turret {n}"
-msgstr ""
+msgstr "Kule {n}"
 
 msgid "Type a message first."
 msgstr "Önce bir mesaj yaz."
@@ -6981,7 +6995,7 @@ msgid "Type the gang's name, or choose another place."
 msgstr ""
 
 msgid "Type the gang's name."
-msgstr ""
+msgstr "Gang'in adını yazın."
 
 msgid "Type the name of the gang whose craftsmen to use."
 msgstr "Ustaları kullanılacak çetenin adını yaz."
@@ -7324,7 +7338,7 @@ msgid "What to break"
 msgstr ""
 
 msgid "What to fire at"
-msgstr ""
+msgstr "Neye ateş edilecek"
 
 msgid ""
 "What's in the bag should be enough (a combine works half the time, so maybe not)."
@@ -7566,7 +7580,7 @@ msgstr ""
 "Sistem dilin destekleniyor. Uncle Farmer'da {language} kullanmak ister misin?"
 
 msgid "Your turrets"
-msgstr ""
+msgstr "Kuleleriniz"
 
 msgid "Zip files"
 msgstr "Zip dosyaları"
@@ -8738,7 +8752,7 @@ msgid "every farm of the script is already done - stopping"
 msgstr "betiğin bütün farm satırları zaten bitti - duruluyor"
 
 msgid "every turret has fired today"
-msgstr ""
+msgstr "bugün her kule ateş etti"
 
 msgid "everything"
 msgstr "her şey"
@@ -9101,12 +9115,13 @@ msgstr "burada, Diriliş Kristalleriyle"
 msgid ""
 "highland {n} is occupied by the {occupier} gang: its owner has changed - skipped"
 msgstr ""
+"highland {n}, {occupier} gang'i tarafından işgal edilmiş: sahibi değişti - atlandı"
 
 msgid "highland {n} is one our gang holds - never fired at"
 msgstr "highland {n} gang'imizin elinde - asla ateş edilmez"
 
-msgid "highland {n} isn't {gang}'s any more: its owner has changed - skipped"
-msgstr ""
+msgid "highland {n} isn't in {gang}'s list - skipped"
+msgstr "highland {n}, {gang} listesinde yok - atlandı"
 
 msgid "hit {n} times on the way - giving up this walk"
 msgstr "yolda {n} kez vuruldum - bu yürüyüşten vazgeçiyorum"
@@ -9721,7 +9736,7 @@ msgid "no fusion beast is on"
 msgstr ""
 
 msgid "no gang named {gang} in the turret's list - {entry} skipped"
-msgstr ""
+msgstr "kulenin listesinde {gang} adlı bir gang yok - {entry} atlandı"
 
 msgid ""
 "no guard found here, at the spots where guards were seen, or in the nearest town"
@@ -11187,11 +11202,12 @@ msgid "the Blacksmith's menu didn't open"
 msgstr ""
 
 msgid "the Fire menu has no \"Aim at other highlands\""
-msgstr ""
+msgstr "Fire menüsünde \"Aim at other highlands\" yok"
 
 msgid ""
 "the Fire menu has no \"Aim at the {area}\": our gang may not have that area"
 msgstr ""
+"Fire menüsünde \"Aim at the {area}\" yok: gang'imizin o bölgesi olmayabilir"
 
 msgid ""
 "the Forger asks for Level {lv} {kind} Enhance Crystals for {item}, not the ones the transfer makes - nothing was forged"
@@ -11650,7 +11666,7 @@ msgid "the chest was opened by someone else - back to farming"
 msgstr "sandığı başkası açtı - farma dönülüyor"
 
 msgid "the choice of turret or wall didn't open for {entry}"
-msgstr ""
+msgstr "{entry} için kule ya da duvar seçimi açılmadı"
 
 msgid "the chosen donation isn't offered now"
 msgstr "seçilen bağış şu anda sunulmuyor"
@@ -11748,7 +11764,7 @@ msgid "the game didn't ask to confirm"
 msgstr "oyun onay istemedi"
 
 msgid "the game didn't ask to confirm the shot"
-msgstr ""
+msgstr "oyun atışı onaylamayı istemedi"
 
 msgid "the game didn't ask to confirm the talent reset - nothing changed"
 msgstr ""
@@ -12063,11 +12079,14 @@ msgid ""
 "the list Uncle Farmer came with (from {made}) - press Refresh for today's"
 msgstr ""
 
+msgid "the list of areas didn't show"
+msgstr "bölge listesi görünmedi"
+
 msgid "the list of highlands didn't come"
-msgstr ""
+msgstr "highland listesi gelmedi"
 
 msgid "the list of highlands didn't come - asking once more"
-msgstr ""
+msgstr "highland listesi gelmedi - bir kez daha soruluyor"
 
 msgid "the list of players at the {area} didn't show"
 msgstr "{area} oyuncu listesi görünmedi"
@@ -12517,7 +12536,7 @@ msgstr "kulenin gang listesi görünmedi"
 
 msgid ""
 "the turret's menu didn't show what was expected and the game said nothing"
-msgstr ""
+msgstr "kulenin menüsü beklenen şeyi göstermedi ve oyun bir şey demedi"
 
 msgid "the usual medals"
 msgstr ""
@@ -12583,7 +12602,7 @@ msgid "the {npc} didn't take us out - asking once more"
 msgstr ""
 
 msgid "the {npc} has no Fire entry"
-msgstr ""
+msgstr "{npc} içinde Fire seçeneği yok"
 
 msgid "the {npc} offers no way in ({about})"
 msgstr "{npc} hiçbir giriş yolu sunmuyor ({about})"
@@ -12835,38 +12854,45 @@ msgid "trying the {tool} instead"
 msgstr "onun yerine {tool} deneniyor"
 
 msgid "turret firing"
-msgstr ""
+msgstr "kule ateşi"
 
 msgid "turret {n}: already fired today"
-msgstr ""
+msgstr "kule {n}: bugün zaten ateş etti"
 
 msgid "turret {n}: fired at {what}"
-msgstr ""
+msgstr "kule {n}: {what} hedefine ateş edildi"
 
 msgid "turret {n}: highland {n} isn't in our gang's list"
-msgstr ""
+msgstr "kule {n}: highland {n} gang'imizin listesinde yok"
 
-msgid "turret {n}: no highland in the lists can be hit today"
-msgstr ""
+msgid "turret {n}: no highland in the lists can be hit today ({why})"
+msgstr "kule {n}: listelerdeki hiçbir highland bugün vurulamaz ({why})"
 
 msgid "turret {n}: nobody at the {area} can be shot now"
-msgstr ""
+msgstr "kule {n}: {area} bölgesinde şu anda kimse vurulamaz"
+
+msgid "turret {n}: not fired yet - tried {k} of {most} times today"
+msgstr "kule {n}: henüz ateş etmedi - bugün {most} denemeden {k} yapıldı"
 
 msgid ""
-"turret {n}: shot at {what}, but the game didn't confirm it - tried again next time"
+"turret {n}: nothing to fire at - every target is paired with another turret"
 msgstr ""
+"kule {n}: ateş edilecek hedef yok - her hedef başka bir kuleyle eşleştirilmiş"
+
+msgid "turret {n}: shot at {what}, but the game didn't confirm it"
+msgstr "kule {n}: {what} hedefine ateş edildi ama oyun onaylamadı"
 
 msgid "turret {n}: this character isn't its keeper"
-msgstr ""
+msgstr "kule {n}: bu karakter onun yöneticisi değil"
 
 msgid "turret {n}: would hit {what}"
-msgstr ""
+msgstr "kule {n}: {what} hedefini vururdu"
 
 msgid "turret {n}: would shoot {what}"
-msgstr ""
+msgstr "kule {n}: {what} hedefine ateş ederdi"
 
 msgid "turret {n}: {why}"
-msgstr ""
+msgstr "kule {n}: {why}"
 
 msgid "unavailable"
 msgstr "kullanılamıyor"
@@ -13301,19 +13327,19 @@ msgstr ""
 "{elite} (demonized elit) {n} adım uzakta - ondan {keep} adım uzak duruluyor"
 
 msgid "{entry} ({part})"
-msgstr ""
+msgstr "{entry} ({part})"
 
 msgid "{entry} - fires even if occupied"
-msgstr ""
+msgstr "{entry} - işgal edilmiş olsa da ateş eder"
 
 msgid "{entry} - paired with our turret in highland {turret}"
-msgstr ""
+msgstr "{entry} - highland {turret} içindeki kulemizle eşleştirildi"
 
 msgid "{entry} is at or below {limit}% - not fired at"
-msgstr ""
+msgstr "{entry} yüzde {limit} veya altında - ateş edilmedi"
 
 msgid "{entry} is in the list already."
-msgstr ""
+msgstr "{entry} zaten listede."
 
 msgid "{field}: enter a number from {lo} to {hi}"
 msgstr "{field}: {lo} ile {hi} arası bir sayı gir"
@@ -13334,7 +13360,7 @@ msgid "{games} games, {bots} bots running"
 msgstr "{games} oyun, {bots} bot çalışıyor"
 
 msgid "{gang} highland {n}"
-msgstr ""
+msgstr "{gang} highland {n}"
 
 msgid "{gang} is in the list already."
 msgstr "{gang} zaten listede."
@@ -13343,7 +13369,7 @@ msgid "{gang}'s list of highlands didn't show"
 msgstr "{gang} highland listesi görünmedi"
 
 msgid "{gang}, highland {n}"
-msgstr ""
+msgstr "{gang}, highland {n}"
 
 msgid "{gang}: already today ({note})"
 msgstr "{gang}: bugün zaten yapıldı ({note})"
@@ -13874,6 +13900,11 @@ msgstr "{name}: {results}"
 msgid "{name}: {what}"
 msgstr ""
 
+msgid ""
+"{note} - tried {n} of {most} times today; the next chores run tries again"
+msgstr ""
+"{note} - bugün {most} denemeden {n} yapıldı; sonraki günlük işlerde yeniden denenir"
+
 msgid "{note} - tried {n} times today, left until the next game day"
 msgstr "{note} - bugün {n} kez denendi, bir sonraki oyun gününe bırakıldı"
 
@@ -14199,7 +14230,7 @@ msgid "{piece} has a bonus: {bonus}"
 msgstr ""
 
 msgid "{player} at the {area}"
-msgstr ""
+msgstr "{area} bölgesindeki {player}"
 
 msgid "{potion} (you have {n}):"
 msgstr ""
@@ -14705,6 +14736,11 @@ msgstr ""
 
 #~ msgid "Healing teammates while following"
 #~ msgstr "Takip ederken takım arkadaşlarını iyileştirme"
+
+#~ msgid ""
+#~ "In a list, Alt+Up and Alt+Down move the selected entry, Delete removes it, Ctrl+N adds one, and the Applications key opens a menu with every action of the list. A turret fires at the targets paired with it, then at the targets with no pair, then at the random gangs. A highland another gang occupies is left alone, unless its entry says to fire even when occupied (Ctrl+Space turns that on or off)."
+#~ msgstr ""
+#~ "Bir listede Alt+Yukarı ok ve Alt+Aşağı ok seçili girişi taşır, Delete onu kaldırır, Ctrl+N bir giriş ekler ve Uygulamalar tuşu listenin her eylemini içeren bir menü açar. Bir taret kendisiyle eşleştirilmiş hedeflere, sonra eşi olmayan hedeflere, sonra rastgele çetelere ateş eder. Başka bir çetenin işgal ettiği bir highland, girişi işgal altındayken bile ateş etmesini söylemiyorsa rahat bırakılır (Ctrl+Boşluk bunu açar ya da kapatır)."
 
 #~ msgid ""
 #~ "Installed. The open games load the agent only when they start again.\n"
