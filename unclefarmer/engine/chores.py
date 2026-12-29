@@ -25,7 +25,9 @@ Menus as the game shows them (logged sessions and the survey, 2026-10-11):
                                         Rebirth". Each rebirth closes the menu: the next one starts
                                         from the trainer again, and the count on the page is what
                                         says the last one was made. Once the free ones are used it reads
-                                        "fee 50 diamonds": never pressed
+                                        "fee 50 diamonds": never pressed. A rebirth can't be undone: none
+                                        is made when several pets answer the choice, nor once the pet's
+                                        assets reach the value set, or can't be read with one set
   gang donation (Head of inner hall, 40,40)   "Donation" -> "donate 10000 Arnebia, can get ..."
                                         (20000 Arnebia, 20 diamonds; still offered once donated) ->
                                         "Are you sure you want to donate 10000 Arnebia to the gang?" ->
@@ -105,11 +107,13 @@ from .bot import CONFIRM, Bot, Stopped
 from .botparts.base import GameBroken, GameLost, Respawned, WrongCharacter
 from .secretroom import practice_left
 
-CHORES = ("bank", "pet_rebirth", "contribution_chests", "donation", "construction", "firing", "feed", "secret_room")
+# (run in this order: the donation after construction and the feeding, so that what they pay is there for it)
+CHORES = ("bank", "pet_rebirth", "contribution_chests", "construction", "firing", "feed", "donation", "secret_room")
 DEFAULTS: dict[str, Any] = {
     "bank": True,
     "bounty_officers": [],            # Tools, Hunting bounties: the officers to visit (not a daily chore)
     "pet_rebirth": False, "pet": "", "rebirths": 2,
+    "rebirth_stop": 0,                # no rebirth once the pet has this many assets (0: none set)
     "donation": "off",                # off, 10000, 20000 or diamonds
     "construction": 0,                # builds a day, over every place to build (the game allows 2)
     "feed": False,                    # feed the gang's breed beast at the Animal Shed
@@ -120,6 +124,7 @@ DEFAULTS: dict[str, Any] = {
     "build_cannon": True,             # ... the Magic Cannon under construction,
     "build_supply": True,             # ... the Supply Camp under construction,
     "build_posts": True,              # ... the East and West posts
+    "build_first": "highlands",       # which go first (BUILD_FIRST): the highlands, or the posts and camps
     "fire": False,                    # fire each listed turret once a day (engine/turretfire.py)
     "fire_turrets": [],               # ... the highlands whose turret this character keeps
     "fire_aim": "other",              # ... "own": our gang's area, "other": other gangs' highlands
@@ -175,6 +180,7 @@ BUILT, MADE_TODAY, TWICE_MADE, JOINED, CLOSED, NOTHING = "built", "made today", 
 POSTS = (("West encampment reinforced construction", (6, 11)),
          ("East encampment reinforced construction", (75, 11)))
 BUILD_PLACES = ("build_highlands", "build_cannon", "build_supply", "build_posts")
+BUILD_FIRST = ("highlands", "posts")    # damaged highlands first, or the posts and camps first
 CAMPS = (("build_cannon", re.compile(r"^Level\s+\d+\s+Magic Cannon Construction$", re.I)),
          ("build_supply", re.compile(r"^Level\s+\d+\s+Supply Camp Construction$", re.I)))
 BUILD = r"^\s*(build|repair)\s*$"          # the entry that builds (a site) or repairs (a highland defence)
@@ -232,6 +238,8 @@ FEE_REBIRTH = r"rebirth,?\s*fee\b"  # "Press to  rebirth, fee 50 diamonds": the 
 FREE_A_DAY = 2
 SHORT_KIND = 4                      # pet_rank: an unnamed pet's kind, shortened as the character scan has it
 MADE = "_made"                # in the day's list: {chore: what has been made of it today}
+# ... {"pet", "assets"} when the day's rebirths ended because the pet's assets reached the value set
+STOPPED_AT = "_rebirth_stop"
 COUNTED = ("pet_rebirth", "contribution_chests", "construction")      # done as many times as set
 
 
@@ -350,11 +358,15 @@ def _done_today(name: str | None, day: str) -> dict[str, Any]:
     return dict(done) if jsonio.is_object(done) and data.get("day") == day else {}
 
 
-def mark(name: str | None, chore: str, note: str, day: str | None = None, made: int | None = None) -> None:
-    """made: how many of a counted chore were made, when that is why it is done (done_for)."""
+def mark(name: str | None, chore: str, note: str, day: str | None = None, made: int | None = None,
+         stopped: object = None) -> None:
+    """made: how many of a counted chore were made, when that is why it is done (done_for).
+    stopped: the STOPPED_AT of pet rebirth, when the value set is why it is done."""
     entry: dict[str, Any] = {"at": time.strftime("%Y-%m-%d %H:%M:%S"), "note": note}
     if made is not None:
         entry["made"] = made
+    elif stopped is not None:
+        entry["stopped"] = stopped
     put(name, chore, entry, day)
 
 
@@ -415,12 +427,40 @@ def quota(cfg: dict[str, Any], chore: str) -> int:
     return 0
 
 
+def rebirth_stop(cfg: dict[str, Any]) -> int | None:
+    """The assets at which the chosen pet is no longer rebirthed: 0 when no value is set, None when
+    what is saved can't be read - then nothing is rebirthed."""
+    got: object = cfg.get("rebirth_stop", 0)
+    if isinstance(got, str):
+        got = got.strip() or 0
+        if isinstance(got, str) and got.isdecimal():
+            got = int(got)
+    if isinstance(got, bool) or not isinstance(got, int) or got < 0:
+        return None
+    return got
+
+
+def _still_reached(stopped: dict[str, Any], cfg: dict[str, Any]) -> bool:
+    """The value the day's rebirths ended at still holds them back: the same pet, and a value set
+    that its assets had reached."""
+    stop, assets = rebirth_stop(cfg), stopped.get("assets")
+    return (_words(str(stopped.get("pet") or "")) == _words(str(cfg.get("pet") or ""))
+            and bool(stop) and isinstance(assets, int) and assets >= (stop or 0))
+
+
 def done_for(entry: object, cfg: dict[str, Any], chore: str) -> bool:
     """The day's mark `entry` says this chore is over for the settings as they are. One marked because
-    as many were made as the player set ("made") is due again once they raise that number."""
+    as many were made as the player set ("made") is due again once they raise that number; one marked
+    because the pet reached the value set ("stopped"), once they raise or remove it, or choose
+    another pet."""
     if entry is None:
         return False
-    made: object = entry.get("made") if jsonio.is_object(entry) else None
+    if not jsonio.is_object(entry):
+        return True
+    stopped: object = entry.get("stopped")
+    if chore == "pet_rebirth" and jsonio.is_object(stopped):
+        return _still_reached(stopped, cfg)
+    made: object = entry.get("made")
     return not isinstance(made, int) or made >= quota(cfg, chore)
 
 
@@ -562,7 +602,8 @@ def _write_down(b: Bot, cfg: dict[str, Any], chore: str, note: str, began: str) 
     name = who(b)
     made = made_today(name, chore, began).total if chore in COUNTED else 0
     full = chore in COUNTED and made >= quota(cfg, chore)
-    save_day(b, lambda: mark(name, chore, note, began, made if full else None))
+    stopped: object = done_today(name, began).get(STOPPED_AT) if chore == "pet_rebirth" else None
+    save_day(b, lambda: mark(name, chore, note, began, made if full else None, stopped))
 
 
 # ---------------------------------------------------------------------------------------- menu helpers
@@ -1016,7 +1057,9 @@ def collect_bounties(b: Bot, cfg: dict[str, Any], check_only: bool = False) -> l
 
 
 def _assets(b: Bot) -> int | None:
-    m = re.search(r"Current assets\s+(\d+)", town.menu_text(b))
+    """The pet's assets as the open page says; None when they can't be read (a number written any
+    other way, "1,234" say, is not read as its first digits)."""
+    m = re.search(r"Current assets\s+(\d+)(?!\d|[.,]\d|\s\d{3}(?!\d))", town.menu_text(b))
     return int(m.group(1)) if m else None
 
 
@@ -1067,7 +1110,7 @@ def pick_pet(entries: Iterable[str], pet: str, scanned: Iterable[str] = ()) -> t
     if best > 1 and len({_words(e) for e in short}) == 1 and _words(pet) in {_words(n) for n in scanned}:
         best, found = SHORT_KIND, short
     if best == SHORT_KIND and len({_words(e) for e in found}) > 1:
-        return None, 0, 0
+        return None, len(found), len(found)     # (two kinds: neither is the one meant)
     return found[0], len(found), len(ranked) if best >= 3 else len(found)
 
 
@@ -1095,39 +1138,32 @@ def _free_left(b: Bot) -> int | None:
     return 0 if _has(b, FEE_REBIRTH) else None
 
 
-def _several(pet: str, name: str, alike: int, could: int) -> str:
-    """What to tell when more than one pet fits the choice ("" for one): an irreversible re-roll."""
-    if could > alike:
-        return _("{n} pets answer to \"{pet}\": taking {name}", n=could, pet=pet, name=name)
-    if alike > 1:
-        return _("{n} pets answer to \"{pet}\": taking {name}, the first in the Pet Trainer's list",
-                 n=alike, pet=pet, name=name)
-    return ""
-
-
-def _pet_page(b: Bot, pet: str) -> tuple[str | None, str, str]:
+def _pet_page(b: Bot, pet: str) -> tuple[str | None, str]:
     """Open the chosen pet's rebirth page at the trainer: (why it isn't up, None when it is; the name
-    of the pet taken; what to tell when more pets answer the choice). A list or a page that doesn't
-    come is asked for again (town.open_section_asked)."""
+    of the pet taken). A rebirth can't be undone: none is taken when more than one pet answers the
+    choice. A list or a page that doesn't come is asked for again (town.open_section_asked)."""
     _trainer(b)
     opened = town.open_section_asked(b, r"^\s*Get Rebirth", lambda: _trainer(b), "Pet Trainer")
     if opened == town.SECTION_ABSENT:
-        return _("the Pet Trainer offers no rebirth"), "", ""
+        return _("the Pet Trainer offers no rebirth"), ""
     listed = [text for _entry, text in _each(b, r">><<")] if opened == town.SECTION_OPENED else []
     if not listed:
-        return _("the Pet Trainer's list of pets didn't come"), "", ""
+        return _("the Pet Trainer's list of pets didn't come"), ""
     scan: dict[str, Any] = b.p.get("scan") or {}
     scanned: list[str] = list(scan.get("pets") or [])
-    entry, alike, could = pick_pet(listed, pet, scanned)
+    entry, _alike, could = pick_pet(listed, pet, scanned)
+    pets = ", ".join(dict.fromkeys(_pet_name(t) for t in listed))
+    if could > 1:
+        return _("{n} pets answer to \"{pet}\": none rebirthed. Name the pet in the game, or type its full name "
+                 "in Daily chores (pets: {pets})", n=could, pet=pet, pets=pets), ""
     if entry is None:
-        pets = ", ".join(dict.fromkeys(_pet_name(t) for t in listed))
-        return _("no pet called {pet} (pets: {pets})", pet=pet, pets=pets), "", ""
+        return _("no pet called {pet} (pets: {pets})", pet=pet, pets=pets), ""
     name = _pet_name(entry)
     chosen = r"^\s*%s\s*$" % re.escape(entry)
     if (town.open_section_asked(b, chosen, lambda: _pet_list(b), "Pet Trainer") != town.SECTION_OPENED
             or _free_left(b) is None):
-        return _("{pet}'s rebirth page didn't come", pet=name), "", ""
-    return None, name, _several(pet, name, alike, could)
+        return _("{pet}'s rebirth page didn't come", pet=name), ""
+    return None, name
 
 
 def _pet_page_after(b: Bot, pet: str) -> str | None:
@@ -1141,14 +1177,37 @@ def _pet_page_after(b: Bot, pet: str) -> str | None:
         return str(e)
 
 
-def _rebirths(b: Bot, pet: str, name: str, most: int, left: int) -> tuple[int, int | None, str]:
+def _held_back(name: str, assets: int | None, stop: int) -> str:
+    """Why a pet with these assets isn't rebirthed, with the value set to stop at (0: none), or ""."""
+    if not stop:
+        return ""
+    if assets is None:
+        return _("{pet}: assets not read: no rebirth (your value to stop at: {stop})", pet=name, stop=stop)
+    if assets >= stop:
+        return _("{pet}: assets {assets}, at your value of {stop} or more: no rebirth", pet=name, assets=assets,
+                 stop=stop)
+    return ""
+
+
+def _stopped_at(b: Bot, pet: str, assets: int | None) -> None:
+    """Keep with the day's list why the rebirths ended, for the chore's mark (done_for); None: forget it."""
+    name = who(b)
+    got = None if assets is None else {"pet": pet, "assets": assets}
+    if got is None and done_today(name).get(STOPPED_AT) is None:
+        return
+    save_day(b, lambda: put(name, STOPPED_AT, got))
+
+
+def _rebirths(b: Bot, pet: str, name: str, most: int, left: int, stop: int = 0) -> tuple[int, int | None, str]:
     """Up to `most` free rebirths of the pet whose page is open, which says `left` free ones remain.
-    Each closes the menu, and counts only once the page, opened again, says fewer are left. (how many
-    were made, the assets on the last page - None when it couldn't be seen, why it stopped short when
-    something went wrong, else "")."""
+    Each closes the menu, and counts only once the page, opened again, says fewer are left. None is
+    pressed once the assets reach `stop` or can't be read (_held_back). (how many were made, the
+    assets on the last page - None when it couldn't be seen, why it stopped short, else "")."""
     n = 0
     assets = _assets(b)
     while n < most and left > 0:
+        if held := _held_back(name, assets, stop):
+            return n, assets, held
         day, since = daily.game_day(), said_mark(b)
         with _counted_if_cut(b, "pet_rebirth", day):      # (a re-roll can't be undone: never one too many)
             if b.choose(FREE_REBIRTH) is None:
@@ -1178,34 +1237,49 @@ def _used_up(pet: str, n: int) -> str:
 
 def pet_rebirth(b: Bot, cfg: dict[str, Any], check_only: bool) -> tuple[str, bool]:
     """The day's free rebirths of the pet the player chose (pet_rank): as many as set, those the
-    bot made or had pressed today counted, while the pet's page offers a free one. A rebirth closes
-    the trainer's menu, so each one starts from the trainer again."""
+    bot made or had pressed today counted, while the pet's page offers a free one and its assets are
+    under the value set to stop at. A rebirth closes the trainer's menu, so each one starts from the
+    trainer again."""
     pet = (cfg.get("pet") or "").strip()
     want = quota(cfg, "pet_rebirth")
     made = 0 if check_only else made_today(who(b), "pet_rebirth").n
+    if not check_only:
+        _stopped_at(b, pet, None)
     if made and made >= want:
         return _used_up(pet, made), True
-    why, name, several = _pet_page(b, pet)
+    stop = rebirth_stop(cfg)
+    if stop is None:
+        return _("{pet}: no rebirth, the assets to stop at can't be read: set them again in Daily chores",
+                 pet=pet), False
+    why, name = _pet_page(b, pet)
     if why is not None:
         return why, False
-    if several:
-        b.log(several, speak=True)
     left = _free_left(b) or 0
     before = _assets(b)
+    held = _held_back(name, before, stop)
     if check_only:
         free = _texts(b, FREE_REBIRTH)
-        return (_("{pet}: assets {assets}; {free}", pet=name, assets=_shown(before),
-                  free=free[0] if left else _("no free rebirth left today")), False)
+        note = _("{pet}: assets {assets}; {free}", pet=name, assets=_shown(before),
+                 free=free[0] if left else _("no free rebirth left today"))
+        return (held or note), False
     if not left:
         return _("{pet}: no free rebirth left today", pet=name), True
     if made >= want:
         return _used_up(name, made), True
-    n, after, why = _rebirths(b, pet, name, want - made, left)
+    if held:
+        _stopped_at(b, pet, before)
+        return held, before is not None
+    n, after, why = _rebirths(b, pet, name, want - made, left, stop)
     if why and not n:
         return why, False
     note = _("{pet}: free rebirths used: {n}, assets {before} -> {after}", pet=name, n=n, before=_shown(before),
              after=_shown(after))
-    return ("; ".join((note, why)), False) if why else (note, True)
+    if not why:
+        return note, True
+    reached = after is not None and why == _held_back(name, after, stop)
+    if reached:
+        _stopped_at(b, pet, after)
+    return "; ".join((note, why)), reached
 
 
 def _new_member(lines: Iterable[str]) -> bool:
@@ -1759,17 +1833,18 @@ def _build_highlands(b: Bot, t: _Builds, check_only: bool, even_complete: bool =
 def _build_steps(b: Bot, t: _Builds, cfg: dict[str, Any], check_only: bool,
                  fire: Callable[[int], None] | None = None) -> list[Callable[[], None]]:
     """In order: highland defences under 100%, what the gang is building, the posts, and last the
-    highland defences at 100%, which the game repairs and pays for too."""
+    highland defences at 100%, which the game repairs and pays for too. With "build_first" set to
+    "posts", what the gang is building and the posts come before the highlands under 100%."""
     highlands = bool(cfg.get("build_highlands", True))
     taken = highlands and bool(cfg.get("build_taken_highlands", False))
     steps: list[Callable[[], None]] = []
-    if highlands:
-        steps.append(lambda: _build_highlands(b, t, check_only, taken=taken, fire=fire))
     if cfg.get("build_cannon", True) or cfg.get("build_supply", True):
         steps.append(lambda: _build_camps(b, t, cfg, check_only))
     if cfg.get("build_posts", True):
         steps.append(lambda: _build_posts(b, t, check_only))
     if highlands:
+        at = len(steps) if cfg.get("build_first") == "posts" else 0
+        steps.insert(at, lambda: _build_highlands(b, t, check_only, taken=taken, fire=fire))
         steps.append(lambda: _build_highlands(b, t, check_only, even_complete=True, taken=taken, fire=fire))
     return steps
 

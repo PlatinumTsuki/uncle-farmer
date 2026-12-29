@@ -413,20 +413,37 @@ def test_a_given_name_comes_before_a_kind(world: type[Game]) -> None:
     assert set(picked) == {"Frog>><< pixie"}
 
 
-def test_of_two_pets_that_answer_the_first_is_taken_and_it_is_said(world: type[Game]) -> None:
-    g, _state = trainer(world)
-    picked = pets_listed(g, "Frog>><< tok", "Frog>><< bob")
-    assert rebirth(g, pet="Frog").startswith("Frog tok: ")
-    assert set(picked) == {"Frog>><< tok"}
-    assert any(line == "2 pets answer to \"Frog\": taking Frog tok, the first in the Pet Trainer's list"
-               for line in g.lines)
+def several(n: int, pet: str, pets: str) -> str:
+    return ("%d pets answer to \"%s\": none rebirthed. Name the pet in the game, or type its full name in "
+            "Daily chores (pets: %s)" % (n, pet, pets))
 
 
-def test_two_identical_pets_are_not_refused(world: type[Game]) -> None:
+@pytest.mark.parametrize("check_only", [False, True])
+def test_two_pets_that_answer_the_choice_are_not_rebirthed(world: type[Game], check_only: bool) -> None:
     g, state = trainer(world)
-    pets_listed(g, "Frog>><< ", "Frog>><< ")
+    picked = pets_listed(g, "Frog>><< tok", "Frog>><< bob")
+    assert rebirth(g, pet="Frog", check_only=check_only) == several(2, "Frog", "Frog tok, Frog bob")
+    assert picked == [] and state["rebirths"] == 0 and not reborn()
+
+
+def test_two_identical_pets_are_not_rebirthed(world: type[Game]) -> None:
+    g, state = trainer(world)
+    picked = pets_listed(g, "Frog>><< ", "Frog>><< ")
+    assert rebirth(g, pet="Frog") == several(2, "Frog", "Frog")
+    assert picked == [] and state["rebirths"] == 0 and not reborn()
+
+
+def test_a_full_name_picks_one_of_two_alike_kinds(world: type[Game]) -> None:
+    g, state = trainer(world)
+    picked = pets_listed(g, "Frog>><< tok", "Frog>><< bob")
+    assert rebirth(g, pet="Frog bob").startswith("Frog bob: free rebirths used: 2") and state["rebirths"] == 2
+    assert set(picked) == {"Frog>><< bob"}
+
+
+def test_the_only_pet_of_its_kind_needs_no_name(world: type[Game]) -> None:
+    g, state = trainer(world)
+    pets_listed(g, "Pixie>><< mimi", "Frog>><< ")
     assert rebirth(g, pet="Frog").startswith("Frog: free rebirths used: 2") and state["rebirths"] == 2
-    assert any("2 pets answer to" in line for line in g.lines)
 
 
 def test_an_unnamed_pet_is_found_by_the_kind_the_scan_shortens(world: type[Game]) -> None:
@@ -436,29 +453,21 @@ def test_an_unnamed_pet_is_found_by_the_kind_the_scan_shortens(world: type[Game]
     assert set(picked) == {"Wild Eagle>><< "}
 
 
-@pytest.mark.parametrize("scanned,taken", [
-    (["Eagle bob", "Eagle "], "Wild Eagle>><< "),       # "Eagle" picked from the window's list: the unnamed one
-    (["Eagle bob"], "Eagle>><< bob"),                   # typed by hand: the pet whose kind it is
-    ([], "Eagle>><< bob"),                              # never scanned
-])
-def test_a_name_from_the_list_is_the_pet_the_scan_calls_so(world: type[Game], scanned: list[str],
-                                                          taken: str) -> None:
+@pytest.mark.parametrize("scanned", [["Eagle bob", "Eagle "], ["Eagle bob"], []])
+def test_a_name_two_pets_answer_is_refused_whatever_the_scan_calls_them(world: type[Game],
+                                                                        scanned: list[str]) -> None:
     g, state = trainer(world)
     g.p["scan"] = {"pets": scanned}
     picked = pets_listed(g, "Eagle>><< bob", "Wild Eagle>><< ")
-    rebirth(g, pet="Eagle")
-    assert set(picked) == {taken} and state["rebirths"] == 2
-    name = " ".join(taken.replace(">><<", " ").split())
-    assert "2 pets answer to \"Eagle\": taking " + name in g.lines          # said either way
+    assert rebirth(g, pet="Eagle") == several(2, "Eagle", "Eagle bob, Wild Eagle")
+    assert picked == [] and state["rebirths"] == 0 and not reborn()
 
 
-def test_a_scanned_name_two_unnamed_kinds_answer_is_no_new_refusal(world: type[Game]) -> None:
-    g, _state = trainer(world)
-    g.p["scan"] = {"pets": ["Eagle bob", "Eagle "]}
-    picked = pets_listed(g, "Wild Eagle>><< ", "Sea Eagle>><< ", "Eagle>><< bob")
-    rebirth(g, pet="Eagle")
-    assert set(picked) == {"Eagle>><< bob"}
-    assert "3 pets answer to \"Eagle\": taking Eagle bob" in g.lines
+def test_the_full_name_of_a_shortened_kind_takes_the_unnamed_pet(world: type[Game]) -> None:
+    g, state = trainer(world)
+    picked = pets_listed(g, "Eagle>><< bob", "Wild Eagle>><< ")
+    assert rebirth(g, pet="Wild Eagle").startswith("Wild Eagle: free rebirths used: 2") and state["rebirths"] == 2
+    assert set(picked) == {"Wild Eagle>><< "}
 
 
 def test_how_many_answer_and_could_be_meant() -> None:
@@ -475,7 +484,7 @@ def test_how_many_answer_and_could_be_meant() -> None:
 def test_a_shortened_kind_two_kinds_answer_takes_neither(world: type[Game]) -> None:
     g, state = trainer(world)
     pets_listed(g, "Wild Eagle>><< ", "Sea Eagle>><< ")
-    assert rebirth(g, pet="Eagle") == "no pet called Eagle (pets: Wild Eagle, Sea Eagle)"
+    assert rebirth(g, pet="Eagle") == several(2, "Eagle", "Wild Eagle, Sea Eagle")
     assert state["rebirths"] == 0 and not reborn()
 
 

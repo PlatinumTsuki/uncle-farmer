@@ -306,8 +306,10 @@ msgstr "Har turret se game ke din mein ek baar &fire karein"
 msgid "&Fix the speed of voice messages the game plays by itself"
 msgstr "Game ke khud bajaaye voice messages ki &raftaar theek karein"
 
-msgid "&Free rebirths a day (the game gives 2):"
-msgstr "Roz ke muf&t rebirth (game 2 deta hai):"
+msgid ""
+"&Free rebirths a day (the game gives 2; a rebirth can lower the pet's assets):"
+msgstr ""
+"Roz ke muf&t rebirth (game 2 deta hai; rebirth se pet ke assets kam ho sakte hain):"
 
 msgid "&Friday"
 msgstr "&Jumma"
@@ -821,6 +823,9 @@ msgstr "Jab &Vitality itni reh jaye to rukein (0: khatam hone tak):"
 msgid "&Stop when a death costs too little"
 msgstr "Ruk &jao jab ek death bohat kam experience le"
 
+msgid "&Stop when the pet's assets reach (empty: no limit):"
+msgstr "Pet ke assets itne hone par ru&k jayein (khaali: koi hadd nahi):"
+
 msgid "&Supplies (ticked ones are refilled):"
 msgstr "Supplies (&tick wale dobara bhare jate hain):"
 
@@ -869,9 +874,6 @@ msgstr "Is game ki awaaz &chalu karein"
 
 msgid "&Update now"
 msgstr "&Abhi update karein"
-
-msgid "&Use the day's free rebirths on one pet"
-msgstr "&Din ke muft rebirth ek pet par istemal karein"
 
 msgid "&Use the selected skill:"
 msgstr "Chuni hui skill &istemal karein:"
@@ -1041,6 +1043,9 @@ msgid ""
 msgstr ""
 "- {lot} ke baad ruk gaya: game ne nahin bataya ke khareeda gaya ya nahin; bag dekhein"
 
+msgid "1 a day"
+msgstr "Roz 1"
+
 msgid "1 assistant kill"
 msgstr "madadgar ka 1 kill"
 
@@ -1069,6 +1074,9 @@ msgstr "10,000 arnebia (1,500 gang contribution)"
 
 msgid "12-hour (4:05 PM)"
 msgstr "12 ghante (4:05 PM)"
+
+msgid "2 a day"
+msgstr "Roz 2"
 
 msgid "20 diamonds (5,000 gang contribution)"
 msgstr "20 diamonds (5,000 gang contribution)"
@@ -1628,6 +1636,9 @@ msgstr "Buffs chalu."
 msgid "Build at the East and West &posts"
 msgstr "East aur West &posts par build karo"
 
+msgid "Build f&irst:"
+msgstr "Pehle &banayein:"
+
 msgid "Build the Magic Ca&nnon under construction"
 msgstr "Zer-e-tameer Magic Ca&nnon build karo"
 
@@ -1927,8 +1938,8 @@ msgstr "Mist World ka folder chunein (jis mein mw.exe ho)"
 msgid "Choose the payer and the main character."
 msgstr "Dene wala aur asal character chunein."
 
-msgid "Choose the pet to rebirth, or untick pet rebirth."
-msgstr "Rebirth ke liye pet chunein, ya pet rebirth ka nishan hata dein."
+msgid "Choose the pet to rebirth, or set the free rebirths to None."
+msgstr "Rebirth ke liye pet chunein, ya muft rebirth ko \"Koi nahi\" par rakhein."
 
 msgid ""
 "Choose the piece to enhance (or scan the payer first: Character, Scan now)."
@@ -2045,9 +2056,9 @@ msgid "Connecting..."
 msgstr "Jura ja raha hai..."
 
 msgid ""
-"Construction &builds a day, 0 for none (the game allows 2; free, each pays gang contribution, and arnebia if your rank gets any):"
+"Construction &builds a day (the game allows 2; free, each pays gang contribution, and arnebia if your rank gets any):"
 msgstr ""
-"Roz ki &tameerat, 0 ka matlab koi nahi (game 2 deta hai; muft, har ek gang contribution deti hai, aur arnebia agar aap ke rank ko milta ho):"
+"Roz ki &tameerat (game 2 deta hai; muft, har ek gang contribution deti hai, aur arnebia agar aap ke rank ko milta ho):"
 
 msgid "Construction &scanner"
 msgstr "Co&nstruction scanner"
@@ -2070,8 +2081,10 @@ msgstr "Hissa"
 msgid "Contribution Chests"
 msgstr "Contribution Chests"
 
-msgid "Contribution Chests a &day (the game allows 2):"
-msgstr "Roz ke Contribution &Chests (game 2 deta hai):"
+msgid ""
+"Contribution Chests a &day (the game allows 2; 5,000 contribution each, at Guard Captain Suke):"
+msgstr ""
+"Roz ke Contribution &Chests (game 2 deta hai; har ek 5,000 contribution, Guard Captain Suke ke paas):"
 
 msgid "Contribution Chests exchanged today: {n}"
 msgstr "Aaj exchange kiye gaye Contribution Chests: {n}"
@@ -2320,6 +2333,9 @@ msgstr "Diya gaya damage: {dmg} ({hits} hits, {misses} misses)"
 msgid "Damage received: {dmg} ({hits} hits, {misses} misses)"
 msgstr "Mila damage: {dmg} ({hits} hits, {misses} misses)"
 
+msgid "Damaged highlands"
+msgstr "Kharab highlands"
+
 msgid "Danger zones and Polson Wetland"
 msgstr "Khatarnak zones aur Polson Wetland"
 
@@ -2469,11 +2485,6 @@ msgstr "Jin dungeons ka daakhla game ki files mein nahi dikhta: {names}"
 
 msgid "E&nable/disable filter"
 msgstr "Filter &chalu/band karein"
-
-msgid ""
-"E&xchange contribution for Contribution Chests (5,000 each, at Guard Captain Suke)"
-msgstr ""
-"Contribution ke badle Contribution Chests &xchange karo (har ek 5,000, Guard Captain Suke ke paas)"
 
 msgid "E&xit"
 msgstr "&Bahar niklein"
@@ -4763,6 +4774,9 @@ msgid ""
 "Polson Wetland: Poison Immunity isn't activated - its ground poisons us whenever we are off a fusion beast, and every fight there is on foot"
 msgstr ""
 "Polson Wetland: Poison Immunity activate nahi hai - jab bhi hum fusion beast se utre hon, wahan ki zameen zehar deti hai, aur wahan har larai paidal hoti hai"
+
+msgid "Posts and camps"
+msgstr "Posts aur camps"
 
 msgid "Potion Maker"
 msgstr "Potion Maker"
@@ -7178,6 +7192,11 @@ msgstr ""
 
 msgid "Type one or more seller IDs."
 msgstr "Bechne wale ki ek ya zyada IDs likhein."
+
+msgid ""
+"Type the assets to stop at as a whole number above 0, digits only, or leave the field empty."
+msgstr ""
+"Rukne ke liye assets 0 se bara poora number sirf hindson mein likhein, ya field khaali chhor dein."
 
 msgid "Type the gang's name, or choose another place."
 msgstr "Gang ka naam likhein, ya koi aur jagah chunein."
@@ -14524,13 +14543,10 @@ msgstr ""
 msgid "{n} own points"
 msgstr "{n} apne points"
 
-msgid "{n} pets answer to \"{pet}\": taking {name}"
-msgstr "\"{pet}\" par {n} pets poore utarte hain: {name} liya ja raha hai"
-
 msgid ""
-"{n} pets answer to \"{pet}\": taking {name}, the first in the Pet Trainer's list"
+"{n} pets answer to \"{pet}\": none rebirthed. Name the pet in the game, or type its full name in Daily chores (pets: {pets})"
 msgstr ""
-"\"{pet}\" par {n} pets poore utarte hain: {name} liya ja raha hai, Pet Trainer ki list mein pehla"
+"\"{pet}\" par {n} pets poore utarte hain: kisi ka rebirth nahi hua. Game mein pet ko naam dein, ya Roz ke kaam mein us ka poora naam likhein (pets: {pets})"
 
 msgid "{n} pieces are in the Soul Storehouse for the main character"
 msgstr "asal character ke liye Soul Storehouse mein {n} cheezein hain"
@@ -14644,6 +14660,14 @@ msgstr ""
 msgid "{pet}'s rebirth page didn't come"
 msgstr "{pet} ka rebirth page nahi aaya"
 
+msgid "{pet}: assets not read: no rebirth (your value to stop at: {stop})"
+msgstr ""
+"{pet}: assets parhe nahi gaye: rebirth nahi (rukne ki aap ki value: {stop})"
+
+msgid "{pet}: assets {assets}, at your value of {stop} or more: no rebirth"
+msgstr ""
+"{pet}: assets {assets}, aap ki value {stop} tak pohanch gaye: rebirth nahi"
+
 msgid "{pet}: assets {assets}; {free}"
 msgstr "{pet}: assets {assets}; {free}"
 
@@ -14652,6 +14676,11 @@ msgstr "{pet}: muft rebirth istemal kiye: {n}, assets {before} -> {after}"
 
 msgid "{pet}: no free rebirth left today"
 msgstr "{pet}: aaj koi muft rebirth baqi nahi"
+
+msgid ""
+"{pet}: no rebirth, the assets to stop at can't be read: set them again in Daily chores"
+msgstr ""
+"{pet}: rebirth nahi, rukne wali assets value parhi nahi ja saki: Roz ke kaam mein dobara likhein"
 
 msgid "{pet}: nothing rebirthed now - free rebirths already used today: {n}"
 msgstr ""
@@ -15059,6 +15088,9 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 #~ msgid "&End on a map without monsters"
 #~ msgstr "Aise map par khatam karein jahan &monsters na hon"
 
+#~ msgid "&Free rebirths a day (the game gives 2):"
+#~ msgstr "Roz ke muf&t rebirth (game 2 deta hai):"
+
 #~ msgid "&How:"
 #~ msgstr "&Kaise:"
 
@@ -15085,6 +15117,9 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 
 #~ msgid "&Travel on fusion beast:"
 #~ msgstr "&Fusion beast par safar:"
+
+#~ msgid "&Use the day's free rebirths on one pet"
+#~ msgstr "&Din ke muft rebirth ek pet par istemal karein"
 
 #~ msgid "(and {n} more with no price then)"
 #~ msgstr "(aur {n} jin ki tab koi qeemat nahi thi)"
@@ -15160,6 +15195,9 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 #~ msgid "Check health, mana and pet vitals at start and during &combat only"
 #~ msgstr "Health, mana aur pet ke vitals sirf shuru aur &combat mein check karein"
 
+#~ msgid "Choose the pet to rebirth, or untick pet rebirth."
+#~ msgstr "Rebirth ke liye pet chunein, ya pet rebirth ka nishan hata dein."
+
 #~ msgid ""
 #~ "Construction &builds a day (the game allows 2; free, each pays contribution and arnebia):"
 #~ msgstr ""
@@ -15169,6 +15207,14 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 #~ "Construction &builds a day, 0 for none (the game allows 2; free, each pays contribution and arnebia):"
 #~ msgstr ""
 #~ "Roz ki &tameerat, 0 ka matlab koi nahi (game 2 deta hai; muft, har ek contribution aur arnebia deti hai):"
+
+#~ msgid ""
+#~ "Construction &builds a day, 0 for none (the game allows 2; free, each pays gang contribution, and arnebia if your rank gets any):"
+#~ msgstr ""
+#~ "Roz ki &tameerat, 0 ka matlab koi nahi (game 2 deta hai; muft, har ek gang contribution deti hai, aur arnebia agar aap ke rank ko milta ho):"
+
+#~ msgid "Contribution Chests a &day (the game allows 2):"
+#~ msgstr "Roz ke Contribution &Chests (game 2 deta hai):"
 
 #~ msgid "Contribution Chests a day (the game allows 2):"
 #~ msgstr "Roz ke Contribution Chests (game 2 deta hai):"
@@ -15199,6 +15245,11 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 #~ "Do the day's chores at the start of the &first plan or script run each game day"
 #~ msgstr ""
 #~ "Har game din ke &pehle plan ya script run ke shuru mein din ke kaam karein"
+
+#~ msgid ""
+#~ "E&xchange contribution for Contribution Chests (5,000 each, at Guard Captain Suke)"
+#~ msgstr ""
+#~ "Contribution ke badle Contribution Chests &xchange karo (har ek 5,000, Guard Captain Suke ke paas)"
 
 #~ msgid "End the run with the &hearthstone"
 #~ msgstr "Run ko &hearthstone se khatam karein"
@@ -15733,6 +15784,14 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 
 #~ msgid "{n} Value Product incomes were already collected today"
 #~ msgstr "{n} Value Product incomes aaj pehle hi le li gayi hain"
+
+#~ msgid "{n} pets answer to \"{pet}\": taking {name}"
+#~ msgstr "\"{pet}\" par {n} pets poore utarte hain: {name} liya ja raha hai"
+
+#~ msgid ""
+#~ "{n} pets answer to \"{pet}\": taking {name}, the first in the Pet Trainer's list"
+#~ msgstr ""
+#~ "\"{pet}\" par {n} pets poore utarte hain: {name} liya ja raha hai, Pet Trainer ki list mein pehla"
 
 #~ msgid "{n}. {action} — {state}; delay {seconds} s; deterministic: {strict}"
 #~ msgstr "{n}. {action} — {state}; waqfa {seconds} s; deterministic: {strict}"

@@ -1443,7 +1443,9 @@ Daily chores handles tasks that each character can complete once per game day. T
 
 Uncle Farmer keeps a record of completed chores. This prevents it from repeating a donation or another daily task if you run the tool again.
 
-A chore is written down only once the game has answered. A menu that doesn't come is asked for again, 3 asks in all; if it still doesn't, or the game refuses, the chore stays due and is tried again at the next run. Contribution Chests, pet rebirths and builds are counted as they are made, so a run cut short by Stop, a death or a lost game never makes more than you set, and raising a number later the same day lets the next run make the rest. A chore that runs on past 00:00 GMT is not written down, so the new day's is still due. On the **City** and **Gang** tabs, the settings of a chore that is off are greyed, and keep their values.
+A chore is written down only once the game has answered. A menu that doesn't come is asked for again, 3 asks in all; if it still doesn't, or the game refuses, the chore stays due and is tried again at the next run. Contribution Chests, pet rebirths and builds are counted as they are made, so a run cut short by Stop, a death or a lost game never makes more than you set, and raising a number later the same day lets the next run make the rest. A chore that runs on past 00:00 GMT is not written down, so the new day's is still due. On the **City** and **Gang** tabs, pet rebirths, Contribution Chests and construction builds each have one list: **None**, **1 a day** or **2 a day**. The settings of a chore that is off or set to **None** are greyed, and keep their values.
+
+The chores run in this order: bank, pet rebirth, Contribution Chests, construction, turret firing, Animal Shed, gang donation, secret room. The donation comes after construction and feeding, so the arnebia they pay counts for it.
 
 **Bank**
 
@@ -1453,17 +1455,19 @@ The bot says what reached your bag. The bank is written down as done only when t
 
 **Pet rebirth**
 
-Uses the free daily rebirths for the pet you choose. A rebirth re-rolls the pet's assets at random, so they can come out lower than before.
+Uses the free daily rebirths for the pet you choose: choose how many a day in **Free rebirths a day**. A rebirth re-rolls the pet's assets at random, so they can come out lower than before.
+
+**Stop when the pet's assets reach** is empty unless you type a number, and then nothing changes. With a number, the bot reads the assets on the pet's page before every rebirth and makes none once they have reached it. When the assets can't be read, it makes none either, and the chore stays due. Once the pet is there, the chore is over for the day; raising or emptying the number, or choosing another pet, makes it due again.
 
 The number of free rebirths you set counts those the bot made that day, one cut short by Stop, a death or a lost game included; those you make by hand are not counted. When your number is already used, it presses nothing and says so. A rebirth counts only when the pet's page then shows one fewer free rebirth.
 
-The pet name found during the character scan should work, although the Pet Trainer may use a slightly different name for the same pet. For example, the character scan may identify a pet as **Eagle**, while the Pet Trainer calls it **Wild Eagle**. If more than one of your pets fits what you chose, the pet's full name comes first, then the name you gave it, then its kind. The bot says which one it takes. A name picked from the window's list is that pet's full name: **Eagle** from the list is your unnamed **Wild Eagle**, even when you also have a named pet whose kind is Eagle.
+The pet name found during the character scan should work, although the Pet Trainer may use a slightly different name for the same pet. For example, the character scan may identify a pet as **Eagle**, while the Pet Trainer calls it **Wild Eagle**. What you chose is matched against the pet's full name first, then the name you gave it, then its kind. A rebirth can't be undone, so when more than one of your pets answers what you chose, none is rebirthed: the bot says so and lists your pets. Give the pet a name of its own in the game, or type its full name (**Wild Eagle**, **Frog bob**). When only one pet answers, it needs no name of its own.
 
 Uncle Farmer never spends diamonds on pet rebirths.
 
 **Contribution Chests**
 
-The bot goes to Guard Captain Suke on Tuneful Wetland and exchanges contribution for Contribution Chests. This is the contribution earned at the top level, not the gang contribution used in the gang. Each chest costs 5,000, and the game allows two a day. This is off until you tick it on the **City** tab. When a confirmed exchange shows no chest in the bag, the bot reads your Contribution again. If nothing was spent (the game refused it, say because your bag is too heavy), the exchange isn't counted, and the chore stays due. If it was spent, or can't be read, it counts toward your number for the day even though the chest is slow: the bot says it saw no chest, and never exchanges an extra one.
+The bot goes to Guard Captain Suke on Tuneful Wetland and exchanges contribution for Contribution Chests. This is the contribution earned at the top level, not the gang contribution used in the gang. Each chest costs 5,000, and the game allows two a day. It is **None** until you choose **1 a day** or **2 a day** on the **City** tab. When a confirmed exchange shows no chest in the bag, the bot reads your Contribution again. If nothing was spent (the game refused it, say because your bag is too heavy), the exchange isn't counted, and the chore stays due. If it was spent, or can't be read, it counts toward your number for the day even though the chest is slow: the bot says it saw no chest, and never exchanges an extra one.
 
 **Gang**
 
@@ -1483,13 +1487,15 @@ The game allows two construction jobs per day. Building and repairing share this
 
 Construction does not cost anything. Each completed job gives gang contribution and gang points. It can also give arnebia, depending on your rank: a general receives 3,000 gang contribution, 3,000 gang points and 6,000 arnebia for a job, and a soldier receives no arnebia.
 
-Choose how many builds a day (0 for none) and tick the places the bot may use. A job counts only when its arnebia arrives or the game says you built there today (a higher completeness alone proves nothing, as other members build there too). Where your rank earns no arnebia, the bot speaks to the same place again, and builds there again if it still offers it (the game takes one job a day at each place), until the game says so. A place that doesn't answer, offers nothing to build or repair, or refuses, leaves construction due for the next run; so does a highland that won't let you in, and the bot goes on to the next highland. It goes through the places in this order and stops once the day's builds are made:
+Choose **None**, **1 a day** or **2 a day** builds and tick the places the bot may use. A job counts only when its arnebia arrives or the game says you built there today (a higher completeness alone proves nothing, as other members build there too). Where your rank earns no arnebia, the bot speaks to the same place again, and builds there again if it still offers it (the game takes one job a day at each place), until the game says so. A place that doesn't answer, offers nothing to build or repair, or refuses, leaves construction due for the next run; so does a highland that won't let you in, and the bot goes on to the next highland. It goes through the places in this order and stops once the day's builds are made:
 
 1. **Gang highlands, under 100%:** It goes through every highland of your gang listed under **Occupied Highlands**, so there is no number to type, and repairs a Crystal Turret or Wall barricade that is damaged. It returns through the Teleportation circle. Each of the two takes one repair a day, in whichever highland.
 2. **Magic Cannon:** if your gang is building one.
 3. **Supply Camp:** if your gang is building one.
 4. **East and West posts:** Each Magic Cannon or Supply Camp under construction closes one of them. With none under way, both are open.
 5. **Gang highlands, at 100%:** The game accepts and rewards these repairs too, so they use whatever builds are left.
+
+**Build first** says which go first. **Damaged highlands**, the choice unless you change it, keeps the order above. **Posts and camps** moves the Magic Cannon, the Supply Camp and the posts before the damaged highlands; the highlands at 100% stay last.
 
 The highlands are your gang's own. Tick **Also repair highlands taken from other gangs** to repair those too. It is off by default, and it needs the highlands ticked as well.
 

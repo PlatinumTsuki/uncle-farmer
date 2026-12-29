@@ -491,12 +491,11 @@ def test_the_window_greys_what_is_off_and_takes_you_to_the_pet(monkeypatch: pyte
     frame = wx.Frame(None)
     d = gui.ChoresDialog(frame, "Hero")
     try:
-        off = (d.pet, d.rebirths, d.chest_count, d.build_highlands, d.build_taken, d.build_cannon, d.build_supply,
+        off = (d.pet, d.stop_at, d.build_first, d.build_highlands, d.build_taken, d.build_cannon, d.build_supply,
                d.build_posts)
         assert not any(c.IsThisEnabled() for c in off)
-        d.rebirth.SetValue(True)
-        d.chests.SetValue(True)
-        d.construction.SetValue(2)
+        d.rebirth.SetSelection(1)
+        d.construction.SetSelection(2)
         d.sync_chores()
         assert all(c.IsThisEnabled() for c in off)
         d.build_highlands.SetValue(False)

@@ -306,8 +306,10 @@ msgstr "&Disparar cada torre uma vez por dia de jogo"
 msgid "&Fix the speed of voice messages the game plays by itself"
 msgstr "&Corrigir a velocidade das mensagens de voz reproduzidas pelo jogo"
 
-msgid "&Free rebirths a day (the game gives 2):"
-msgstr "Renascimentos gratuitos por dia (o jogo oferec&e 2):"
+msgid ""
+"&Free rebirths a day (the game gives 2; a rebirth can lower the pet's assets):"
+msgstr ""
+"Renascimentos gratuitos por dia (o jogo oferec&e 2; um renascimento pode baixar os recursos do mascote):"
 
 msgid "&Friday"
 msgstr "Sexta-&feira"
@@ -823,6 +825,9 @@ msgstr "Parar quando a &vitalidade chegar a (0: até acabar):"
 msgid "&Stop when a death costs too little"
 msgstr "Parar &quando uma morte custar muito pouco"
 
+msgid "&Stop when the pet's assets reach (empty: no limit):"
+msgstr "&Parar quando os recursos do mascote chegarem a (vazio: sem limite):"
+
 msgid "&Supplies (ticked ones are refilled):"
 msgstr "&Suprimentos (os marcados serão reabastecidos):"
 
@@ -871,9 +876,6 @@ msgstr "&Ativar o som deste jogo"
 
 msgid "&Update now"
 msgstr ""
-
-msgid "&Use the day's free rebirths on one pet"
-msgstr "Usar as &reencarnações gratuitas do dia em um mascote"
 
 msgid "&Use the selected skill:"
 msgstr "&Usar a habilidade selecionada:"
@@ -1044,6 +1046,9 @@ msgid ""
 msgstr ""
 "- parou depois de {lot}: o jogo não disse se foi comprado; veja na bolsa"
 
+msgid "1 a day"
+msgstr "1 por dia"
+
 msgid "1 assistant kill"
 msgstr "1 eliminação do assistente"
 
@@ -1072,6 +1077,9 @@ msgstr "10.000 arnebia (1.500 de contribuição à guilda)"
 
 msgid "12-hour (4:05 PM)"
 msgstr "12 horas (4:05 PM)"
+
+msgid "2 a day"
+msgstr "2 por dia"
 
 msgid "20 diamonds (5,000 gang contribution)"
 msgstr "20 diamantes (5.000 de contribuição à guilda)"
@@ -1629,6 +1637,9 @@ msgstr "Bônus ativados."
 msgid "Build at the East and West &posts"
 msgstr "Construir nos &posts East e West"
 
+msgid "Build f&irst:"
+msgstr "Construir pri&meiro:"
+
 msgid "Build the Magic Ca&nnon under construction"
 msgstr "Construir o Magic Ca&nnon em construção"
 
@@ -1929,9 +1940,9 @@ msgstr "Escolha a pasta do Mist World (a que contém mw.exe)"
 msgid "Choose the payer and the main character."
 msgstr "Escolha o pagador e o personagem principal."
 
-msgid "Choose the pet to rebirth, or untick pet rebirth."
+msgid "Choose the pet to rebirth, or set the free rebirths to None."
 msgstr ""
-"Escolha o mascote para renascer ou desmarque o renascimento de mascotes."
+"Escolha o mascote para renascer ou coloque os renascimentos gratuitos em \"Nenhum\"."
 
 msgid ""
 "Choose the piece to enhance (or scan the payer first: Character, Scan now)."
@@ -2047,9 +2058,9 @@ msgid "Connecting..."
 msgstr "Conectando..."
 
 msgid ""
-"Construction &builds a day, 0 for none (the game allows 2; free, each pays gang contribution, and arnebia if your rank gets any):"
+"Construction &builds a day (the game allows 2; free, each pays gang contribution, and arnebia if your rank gets any):"
 msgstr ""
-"C&onstruções por dia, 0 para nenhuma (o jogo permite 2; grátis, cada uma rende contribuição de gang, e arnebia se o seu posto receber):"
+"C&onstruções por dia (o jogo permite 2; grátis, cada uma rende contribuição de gang, e arnebia se o seu posto receber):"
 
 msgid "Construction &scanner"
 msgstr "&Scanner de construções"
@@ -2072,8 +2083,10 @@ msgstr "Contribuição"
 msgid "Contribution Chests"
 msgstr "Contribution Chests"
 
-msgid "Contribution Chests a &day (the game allows 2):"
-msgstr "Contribution Chests por &dia (o jogo permite 2):"
+msgid ""
+"Contribution Chests a &day (the game allows 2; 5,000 contribution each, at Guard Captain Suke):"
+msgstr ""
+"Contribution Chests por &dia (o jogo permite 2; 5.000 de contribuição cada, com Guard Captain Suke):"
 
 msgid "Contribution Chests exchanged today: {n}"
 msgstr "Contribution Chests trocados hoje: {n}"
@@ -2317,6 +2330,9 @@ msgstr "Dano causado: {dmg} ({hits} acertos, {misses} erros)"
 msgid "Damage received: {dmg} ({hits} hits, {misses} misses)"
 msgstr "Dano recebido: {dmg} ({hits} acertos, {misses} erros)"
 
+msgid "Damaged highlands"
+msgstr "Os highlands danificados"
+
 msgid "Danger zones and Polson Wetland"
 msgstr ""
 
@@ -2467,11 +2483,6 @@ msgstr "Masmorras cujas entradas não aparecem nos arquivos do jogo: {names}"
 
 msgid "E&nable/disable filter"
 msgstr "Ativar/&desativar filtro"
-
-msgid ""
-"E&xchange contribution for Contribution Chests (5,000 each, at Guard Captain Suke)"
-msgstr ""
-"Trocar contribuição por Contribution Chests (5.000 cada, com Guard Captain Suke) (&x)"
 
 msgid "E&xit"
 msgstr "&Sair"
@@ -4736,6 +4747,9 @@ msgid ""
 "Polson Wetland: Poison Immunity isn't activated - its ground poisons us whenever we are off a fusion beast, and every fight there is on foot"
 msgstr ""
 "Pântano de Polson: Imunidade a Veneno não está ativada - o solo nos envenena quando não estamos montados em uma besta de fusão, e todos os combates ocorrem a pé"
+
+msgid "Posts and camps"
+msgstr "Os postos e os acampamentos"
 
 msgid "Potion Maker"
 msgstr ""
@@ -7115,6 +7129,11 @@ msgstr ""
 
 msgid "Type one or more seller IDs."
 msgstr ""
+
+msgid ""
+"Type the assets to stop at as a whole number above 0, digits only, or leave the field empty."
+msgstr ""
+"Digite os recursos em que parar como um número inteiro maior que 0, só dígitos, ou deixe o campo vazio."
 
 msgid "Type the gang's name, or choose another place."
 msgstr "Digite o nome da guilda, ou escolha outro lugar."
@@ -14370,13 +14389,10 @@ msgstr ""
 msgid "{n} own points"
 msgstr "{n} pontos próprios"
 
-msgid "{n} pets answer to \"{pet}\": taking {name}"
-msgstr "{n} mascotes atendem por \"{pet}\": pegando {name}"
-
 msgid ""
-"{n} pets answer to \"{pet}\": taking {name}, the first in the Pet Trainer's list"
+"{n} pets answer to \"{pet}\": none rebirthed. Name the pet in the game, or type its full name in Daily chores (pets: {pets})"
 msgstr ""
-"{n} mascotes atendem por \"{pet}\": pegando {name}, o primeiro da lista do Pet Trainer"
+"{n} mascotes atendem por \"{pet}\": nenhum renasce. Dê um nome ao mascote no jogo, ou digite o nome completo em Tarefas diárias (mascotes: {pets})"
 
 msgid "{n} pieces are in the Soul Storehouse for the main character"
 msgstr "{n} itens estão no Soul Storehouse para o personagem principal"
@@ -14489,6 +14505,14 @@ msgstr ""
 msgid "{pet}'s rebirth page didn't come"
 msgstr "a página de reencarnação de {pet} não veio"
 
+msgid "{pet}: assets not read: no rebirth (your value to stop at: {stop})"
+msgstr ""
+"{pet}: recursos não lidos: sem renascimento (seu valor para parar: {stop})"
+
+msgid "{pet}: assets {assets}, at your value of {stop} or more: no rebirth"
+msgstr ""
+"{pet}: recursos {assets}, seu valor de {stop} foi alcançado: sem renascimento"
+
 msgid "{pet}: assets {assets}; {free}"
 msgstr "{pet}: recursos {assets}; {free}"
 
@@ -14497,6 +14521,11 @@ msgstr "{pet}: renascimentos grátis usados: {n}, recursos {before} -> {after}"
 
 msgid "{pet}: no free rebirth left today"
 msgstr "{pet}: nenhuma reencarnação gratuita restante hoje"
+
+msgid ""
+"{pet}: no rebirth, the assets to stop at can't be read: set them again in Daily chores"
+msgstr ""
+"{pet}: sem renascimento, não dá para ler o valor de recursos em que parar: digite-o de novo em Tarefas diárias"
 
 msgid "{pet}: nothing rebirthed now - free rebirths already used today: {n}"
 msgstr ""
@@ -14895,6 +14924,9 @@ msgstr ""
 #~ msgid "&End on a map without monsters"
 #~ msgstr "Terminar em um mapa &sem monstros"
 
+#~ msgid "&Free rebirths a day (the game gives 2):"
+#~ msgstr "Renascimentos gratuitos por dia (o jogo oferec&e 2):"
+
 #~ msgid "&How:"
 #~ msgstr "&Como:"
 
@@ -14921,6 +14953,9 @@ msgstr ""
 
 #~ msgid "&Travel on fusion beast:"
 #~ msgstr "&Viajar montado em besta de fusão:"
+
+#~ msgid "&Use the day's free rebirths on one pet"
+#~ msgstr "Usar as &reencarnações gratuitas do dia em um mascote"
 
 #~ msgid "(and {n} more with no price then)"
 #~ msgstr "(e mais {n} sem preço informado)"
@@ -14975,6 +15010,10 @@ msgstr ""
 #~ msgid "Broadcast (with a sound)"
 #~ msgstr "Broadcast (com som)"
 
+#~ msgid "Choose the pet to rebirth, or untick pet rebirth."
+#~ msgstr ""
+#~ "Escolha o mascote para renascer ou desmarque o renascimento de mascotes."
+
 #~ msgid ""
 #~ "Construction &builds a day (the game allows 2; free, each pays contribution and arnebia):"
 #~ msgstr ""
@@ -14984,6 +15023,14 @@ msgstr ""
 #~ "Construction &builds a day, 0 for none (the game allows 2; free, each pays contribution and arnebia):"
 #~ msgstr ""
 #~ "C&onstruções por dia, 0 para nenhuma (o jogo permite 2; grátis, cada uma rende contribuição e arnebia):"
+
+#~ msgid ""
+#~ "Construction &builds a day, 0 for none (the game allows 2; free, each pays gang contribution, and arnebia if your rank gets any):"
+#~ msgstr ""
+#~ "C&onstruções por dia, 0 para nenhuma (o jogo permite 2; grátis, cada uma rende contribuição de gang, e arnebia se o seu posto receber):"
+
+#~ msgid "Contribution Chests a &day (the game allows 2):"
+#~ msgstr "Contribution Chests por &dia (o jogo permite 2):"
 
 #~ msgid "Contribution Chests a day (the game allows 2):"
 #~ msgstr "Contribution Chests por dia (o jogo permite 2):"
@@ -15009,6 +15056,11 @@ msgstr ""
 #~ "Do the day's chores at the start of the &first plan or script run each game day"
 #~ msgstr ""
 #~ "Fazer as tarefas do dia no início da &primeira execução de plano ou script de cada dia de jogo"
+
+#~ msgid ""
+#~ "E&xchange contribution for Contribution Chests (5,000 each, at Guard Captain Suke)"
+#~ msgstr ""
+#~ "Trocar contribuição por Contribution Chests (5.000 cada, com Guard Captain Suke) (&x)"
 
 #~ msgid "End the run with the &hearthstone"
 #~ msgstr "Encerrar a execução usando a &pedra de retorno"
@@ -15441,6 +15493,14 @@ msgstr ""
 
 #~ msgid "{n} Value Product incomes were already collected today"
 #~ msgstr "{n} rendimentos de Produtos de Valor já foram coletados hoje"
+
+#~ msgid "{n} pets answer to \"{pet}\": taking {name}"
+#~ msgstr "{n} mascotes atendem por \"{pet}\": pegando {name}"
+
+#~ msgid ""
+#~ "{n} pets answer to \"{pet}\": taking {name}, the first in the Pet Trainer's list"
+#~ msgstr ""
+#~ "{n} mascotes atendem por \"{pet}\": pegando {name}, o primeiro da lista do Pet Trainer"
 
 #~ msgid "{n}. {action} — {state}; delay {seconds} s; deterministic: {strict}"
 #~ msgstr "{n}. {action} — {state}; atraso {seconds} s; determinística: {strict}"

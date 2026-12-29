@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+**Daily chores: your choices for pets, construction and the donation** (untested in game)
+
+- Pet rebirths, Contribution Chests and construction builds each have one list: **None**, **1 a day** or **2 a day**. What you saved before is shown as it was, and what belongs to a chore set to None is greyed.
+- Pet rebirth: **Stop when the pet's assets reach** (empty by default) makes no rebirth once the pet has that many assets, or when they can't be read. A rebirth can lower them, and the window now says so.
+- **This rebirths less than before.** When more than one of your pets answers what you chose, none is rebirthed: name the pet in the game or type its full name. Before, the bot took one of them.
+- **The gang donation now comes after construction and the Animal Shed**, so what they pay counts for it.
+- Construction: a new **Build first** list, damaged highlands (as before) or posts and camps.
+
 **Turret firing: who to spare in our gang's area** (untested in game)
 
 - A new list on the Turret firing page, **Who to spare**, with four choices: everyone close to me, trusted players and my other characters, friends in the game and my other characters, or only the names below (what the bot did before). The names you typed are spared with every choice.
@@ -18,7 +26,7 @@
 - A death during "the day's chores first" no longer ends the run as an unexpected error: the chores go on, and after three deaths the run goes on without them. A game lost during them no longer makes the Before farming list run again, and a server restart due within minutes is waited for first.
 - A list of done chores that can't be saved is said, and is no longer taken for a lost game.
 - Check only says when a chore is already done today.
-- The Daily chores window: Alt letters for Save and the daily numbers, the arnebia reserve presented as shared by every tool (beside the donation), "0 for none" on construction builds, and the pet, chest and construction settings greyed while their chore is off. The box on the **When** page says what it does: the day's chores not done yet, at the start of every plan or script run.
+- The Daily chores window: Alt letters for Save and the daily numbers, the arnebia reserve presented as shared by every tool (beside the donation), and the pet, chest and construction settings greyed while their chore is off. The box on the **When** page says what it does: the day's chores not done yet, at the start of every plan or script run.
 - "No daily chores to do" and "the day's chores first" are spoken.
 
 **Daily chores: gang donation, construction and Animal Shed** (untested in game)
@@ -37,7 +45,7 @@
 - The bot says what reached the bag from the deposit and the cards, and writes the bank down as done only when the game answered each of them. Before, "collected the deposit income" was said and the day written off whatever happened. If nothing arrives and the game says nothing, the bank stays due.
 - A rebirth counts only when the pet's page then shows one fewer free rebirth, so a refused one is no longer counted. One pressed and cut short, by Stop, a death or a lost game, counts in your number, so a later run doesn't re-roll once more than you asked.
 - A pet page or a list of pets that doesn't come is no longer "no free rebirth left today" or "no pet called".
-- With several pets fitting your choice, the full name now comes first, then the given name, then the kind, and the bot says which pet it takes. An unnamed pet whose kind the character scan shortens (**Eagle** for **Wild Eagle**) is found, and is no longer listed twice in the window; picked from that list, it comes before a named pet whose kind is **Eagle**.
+- A pet is matched by its full name first, then the given name, then the kind. An unnamed pet whose kind the character scan shortens (**Eagle** for **Wild Eagle**) is found, and is no longer listed twice in the window.
 - A failed last visit to the Pet Trainer keeps the count and says the new assets were not read.
 
 **Daily chores: turret firing** (untested in game)
