@@ -1237,7 +1237,7 @@ class FarmingMixin(Parts):
             if (self.stop_event.is_set() or getattr(why, "stuck_in_zone", False)
                     or getattr(why, "gear_broken", False)):
                 raise               # (stuck in a danger zone: the player takes over, nowhere else is walked to;
-                                    # gear nothing can mend: the run ends, the after-farming lists too)
+                                    # gear nothing can mend: the run ends for that, not for a way that failed)
             self._way_failed(why)
         self._finish_off()
 

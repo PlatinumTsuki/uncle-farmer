@@ -8317,6 +8317,9 @@ msgstr ""
 msgid "died on the secret room visit"
 msgstr ""
 
+msgid "died on the way to him"
+msgstr ""
+
 msgid "died on the way to the secret room or in it"
 msgstr ""
 
@@ -8795,6 +8798,9 @@ msgid "highland {n} is one our gang holds - never fired at"
 msgstr ""
 
 msgid "highland {n} isn't {gang}'s any more: its owner has changed - skipped"
+msgstr ""
+
+msgid "his list doesn't ask {fee} arnebia or less for it: {what}"
 msgstr ""
 
 msgid "hit {n} times on the way - giving up this walk"

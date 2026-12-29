@@ -1368,7 +1368,7 @@ def give(b: Bot) -> str:
     """The payer's half of a lap. What it ended on (the window says it)."""
     lap = _lap(b, "give")
     st, cfg, g = lap.st, lap.cfg, lap.g
-    start, fees = _purse(b), smith.paid(b)
+    start, fees = _purse(b), smith.spent(b)
     back: Callable[[], None] = lambda: None
     try:
         # this half's reserve, not the Gem Maker's - and only this half's: a script's restock after it reads the
@@ -1391,7 +1391,7 @@ def give(b: Bot) -> str:
         try:
             end = _purse(b)
             if start is not None and end is not None:
-                st.spent += max(0, start - end - (smith.paid(b) - fees))    # a repair on the way isn't given
+                st.spent += max(0, start - end - (smith.spent(b) - fees))    # a repair on the way isn't given
             lap.save()
         finally:
             back()
@@ -1475,7 +1475,7 @@ def take(b: Bot) -> str:
     """The main character's half of a lap. What it ended on."""
     lap = _lap(b, "take")
     st = lap.st
-    start, fees = _purse(b), smith.paid(b)
+    start, fees = _purse(b), smith.spent(b)
     back: Callable[[], None] = lambda: None
     try:
         # the Gem Craftsman's fees come out of what the shards bring: none of the main character's
@@ -1493,7 +1493,7 @@ def take(b: Bot) -> str:
             st.gear = 0                               # nothing in hand: the next lap takes the setting's piece
         st.note = ""
         now = _purse(b)
-        more = (now or 0) - (start or 0) + smith.paid(b) - fees      # (a repair on the way was not the transfer's)
+        more = (now or 0) - (start or 0) + smith.spent(b) - fees      # (a repair on the way was not the transfer's)
         return _("the main character has {n} arnebia from the transfer so far", n=st.received + max(0, more))
     except Stopped as e:
         st.note = str(e)
@@ -1502,7 +1502,7 @@ def take(b: Bot) -> str:
         try:
             end = _purse(b)
             if start is not None and end is not None:
-                st.received += max(0, end - start + smith.paid(b) - fees)
+                st.received += max(0, end - start + smith.spent(b) - fees)
             lap.save()
         finally:
             back()

@@ -8887,6 +8887,9 @@ msgstr "mort dans {zone} : pas de réapparition sur place"
 msgid "died on the secret room visit"
 msgstr "mort pendant la visite de la salle secrète"
 
+msgid "died on the way to him"
+msgstr "mort en allant chez lui"
+
 msgid "died on the way to the secret room or in it"
 msgstr "mort sur le chemin de la salle secrète ou à l'intérieur"
 
@@ -9390,6 +9393,9 @@ msgstr "le highland {n} appartient à notre gang : jamais visé"
 msgid "highland {n} isn't {gang}'s any more: its owner has changed - skipped"
 msgstr ""
 "le highland {n} n'appartient plus à {gang} : il a changé de propriétaire - passé"
+
+msgid "his list doesn't ask {fee} arnebia or less for it: {what}"
+msgstr "sa liste ne demande pas {fee} arnebia ou moins pour elle : {what}"
 
 msgid "hit {n} times on the way - giving up this walk"
 msgstr "touché {n} fois en chemin - abandon de cette marche"

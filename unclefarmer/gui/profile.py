@@ -385,6 +385,12 @@ class ProfileDialog(Dialog):
             _("Toolboxes from the bag, else the blacksmith"), _("Toolboxes from the bag only"), _("No repair")],
             pick(REPAIR_WITH, p.get("repair_with"), 1))      # a value of no choice: toolboxes only, as the bot reads it
         self.gear_stop = f.check(_("Stop if broken gear can't be repaired"), p.get("stop_when_gear_broken", True))
+        self.repair.Bind(wx.EVT_CHOICE, lambda e: (e.Skip(), self.enable_gear_stop()))
+        self.enable_gear_stop()
+
+    def enable_gear_stop(self) -> None:
+        """With no repair there is no stop for broken gear either: the box is greyed, its value kept."""
+        self.gear_stop.Enable(REPAIR_WITH[max(0, self.repair.GetSelection())] != "off")
 
     def bosses_page(self, nb: wx.Notebook) -> None:
         """The Bosses tab (engine/bosses.py): the steps kept from a boss, what to do about one that

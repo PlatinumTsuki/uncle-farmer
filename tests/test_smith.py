@@ -14,7 +14,7 @@ from unclefarmer import settings, stats
 from unclefarmer.engine import chores, follow, menus, repair, smith, town, transfer
 from unclefarmer.engine.bot import Stopped
 from unclefarmer.engine.botparts import travel as travel_part
-from unclefarmer.engine.botparts.base import DayOver, Respawned
+from unclefarmer.engine.botparts.base import DayOver, LosingFight, Respawned
 from unclefarmer.engine.botparts.farming import FarmingMixin
 
 FIELD = 5281          # an ordinary farming map
@@ -38,12 +38,20 @@ class Smithy:
         self.mends = True
         self.wear: list[dict[str, Any]] = []    # the game's warnings, as the agent gives them
         self.old_agent = False                  # an agent that knows no warnings
+        self.cost = "cost 1000 Arnebia"         # the price part of each row of his list
+
+    def row(self, uid: int) -> dict[str, Any]:
+        """A row of his repair list, as recorded in the game."""
+        name = str(self.worn[uid]["name"]) if uid in self.worn else "?"
+        options = [name + ";rare ", "Durability 12.0 of 50.0", *([self.cost] if self.cost else [])]
+        return {"cmd": [1, uid], "f": "Are you sure you want to repair this equipment?", "options": options}
 
     def top(self) -> dict[str, Any] | None:
+        rows: list[list[dict[str, Any]]]
         if self.menu == "npc":
             rows = [[{"cmd": [1]}], [{"cmd": [2]}], [{"cmd": [3]}]]
         elif self.menu == "list":
-            rows = [[{"cmd": [1, uid]}] for uid in sorted(self.listed)]
+            rows = [[self.row(uid)] for uid in sorted(self.listed)]
         elif self.menu == "ask":
             rows = [[{"text": self.question}], [{"cmd": [-1]}], [{"cmd": [-2]}]]
         else:
@@ -63,7 +71,7 @@ class Smithy:
             if self.mends:
                 self.listed.discard(self.asking)
                 self.worn[self.asking]["equipped"] = 1
-                self.money -= smith.FEE
+                self.money -= int(self.cost.split()[1])
             self.menu = "list" if self.listed else None
             if not self.listed:
                 self.said.append("No repairable equipment")
@@ -88,6 +96,7 @@ class Bot:
         self.a = SimpleNamespace(json=self._json)
         self.following: str | None = None
         self.went: list[Any] = []
+        self.deaths = 0
 
     def me(self) -> dict[str, Any]:
         return {"x": 12, "y": 34}
@@ -137,7 +146,8 @@ class Bot:
 
     @staticmethod
     def entry_texts(e: dict[str, Any]) -> list[str]:
-        return [e["text"]] if "text" in e else []
+        more: list[str] = e.get("options") or []
+        return [str(t) for t in [e.get("text"), e.get("f"), *more] if t]
 
 
 @pytest.fixture(autouse=True)
@@ -183,7 +193,7 @@ def test_repairs_only_the_warned_and_broken_pieces_by_uid_not_name() -> None:
     bot = wanting(shop, {2: "low"})
     assert smith.trip(as_bot(bot)) is True
     assert [c for c in shop.chosen if len(c) == 2] == [(1, 3), (1, 2)]          # the broken one first
-    assert shop.money == 48000 and bot.gear.paid == 2000
+    assert shop.money == 48000 and bot.gear.spent == 2000
     assert not bot.gear.smith_wanted and not bot.gear.warned and bot.visits == 1
     assert any("(2000 arnebia)" in line for line in bot.lines)
     assert not smith.trip(as_bot(bot))                                          # nothing more to do
@@ -238,7 +248,7 @@ def test_money_that_runs_out_mends_the_broken_piece_first_then_stops_for_the_oth
     bot = wanting(shop)
     with pytest.raises(Stopped):
         smith.trip(as_bot(bot))
-    assert shop.money == 500 and bot.gear.paid == 1000 and shop.worn[1]["equipped"] == 1
+    assert shop.money == 500 and bot.gear.spent == 1000 and shop.worn[1]["equipped"] == 1
 
 
 def test_a_menu_that_never_comes_is_asked_three_times_and_the_trips_are_not_for_ever() -> None:
@@ -266,7 +276,7 @@ def test_still_listed_after_confirming_is_not_a_repair() -> None:
     shop.mends = False
     bot = wanting(shop, {1: "low"})
     assert smith.trip(as_bot(bot))
-    assert bot.gear.warned == {1: "low"} and bot.gear.paid == 0 and not bot.gear.smith_wanted
+    assert bot.gear.warned == {1: "low"} and bot.gear.spent == 0 and not bot.gear.smith_wanted
 
 
 @pytest.mark.parametrize("what", ["in_fight", "held", "repairing", "finishing", "coming"])
@@ -359,14 +369,150 @@ def test_the_run_s_own_stop_on_the_way_is_passed_on(monkeypatch: pytest.MonkeyPa
     assert raised.value is stop and not bot.repairing and bot.gear.smith_wanted
 
 
-def test_a_death_on_the_way_keeps_the_want(monkeypatch: pytest.MonkeyPatch) -> None:
+def dying(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """Every way to the blacksmith ends in a death; returns one entry per way walked."""
+    ways: list[int] = []
+
     def visit(*_a: Any, **_k: Any) -> str:
+        ways.append(1)
         raise Respawned()
     monkeypatch.setattr(town, "visit", visit)
+    return ways
+
+
+def test_a_death_on_the_way_is_a_failed_try_not_walked_again_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    ways = dying(monkeypatch)
     bot = wanting(Smithy({1: ("Ring", 1)}), {1: "low"})
     with pytest.raises(Respawned):
         smith.trip(as_bot(bot))
-    assert bot.gear.smith_wanted and not bot.repairing and not bot.gear.smith_failed_at
+    assert bot.gear.smith_wanted and not bot.repairing
+    assert bot.gear.smith_misses == 1 and bot.gear.smith_failed_at
+    assert any("died on the way to him" in line for line in bot.lines)
+    assert not smith.trip(as_bot(bot)) and len(ways) == 1            # not the same way at once
+    for _n in range(smith.MISSES - 1):
+        bot.clock.sleep(smith.RETRY)
+        with pytest.raises(Respawned):
+            smith.trip(as_bot(bot))
+    bot.clock.sleep(smith.RETRY)
+    assert not smith.trip(as_bot(bot)) and len(ways) == smith.MISSES  # given up: no death for ever
+    assert not bot.gear.smith_wanted and not bot.gear.stuck
+
+
+def test_a_death_on_the_way_with_a_broken_piece_stops_as_any_failed_try(monkeypatch: pytest.MonkeyPatch) -> None:
+    dying(monkeypatch)
+    bot = wanting(Smithy({1: ("Sword", -1)}))
+    with pytest.raises(Respawned):
+        smith.trip(as_bot(bot))
+    assert bot.gear.stuck and bot.gear.smith_stuck and not bot.gear.no_end_trip
+    with pytest.raises(Stopped) as raised:
+        repair.stop_if_stuck(as_bot(bot))
+    assert raised.value.gear_broken and bot.finished
+
+
+def test_after_a_death_on_the_way_at_the_end_no_second_way(monkeypatch: pytest.MonkeyPatch) -> None:
+    ways = dying(monkeypatch)
+    bot = wanting(Smithy({1: ("Ring", 1)}), {1: "low"})
+    bot.finishing = True
+    with pytest.raises(Respawned):
+        smith.at_end(as_bot(bot))
+    bot.clock.sleep(smith.RETRY * 2)
+    assert not smith.at_end(as_bot(bot)) and len(ways) == 1
+    assert bot.gear.no_end_trip and not bot.gear.smith_wanted
+
+
+def test_the_death_that_ends_the_run_on_the_way_brings_no_trip_at_its_end(monkeypatch: pytest.MonkeyPatch) -> None:
+    ways: list[int] = []
+    bot = wanting(Smithy({1: ("Ring", 1)}), {1: "low"})
+
+    def visit(*_a: Any, **_k: Any) -> str:
+        ways.append(1)
+        bot.deaths += 1
+        raise Stopped("died 3 times - stopping; this place may be too hard", final=True)
+    monkeypatch.setattr(town, "visit", visit)
+    with pytest.raises(Stopped):
+        smith.trip(as_bot(bot))
+    bot.finishing = True                                         # the end of the run, after that death
+    bot.clock.sleep(smith.RETRY * 2)
+    assert not smith.at_end(as_bot(bot)) and len(ways) == 1
+    bot.finishing = False                                        # ... and the trips of its After farming list
+    assert not smith.trip(as_bot(bot)) and len(ways) == 1
+
+
+@pytest.mark.parametrize("setback", [Respawned, LosingFight])
+@pytest.mark.parametrize("direct", [False, True])
+def test_a_setback_on_the_way_to_safety_does_not_lose_the_gear_stop(direct: bool,
+                                                                    setback: type[Exception]) -> None:
+    bot = Bot(Smithy({1: ("Sword", -1)}), repair_with="toolbox")
+
+    def die() -> None:
+        raise setback()
+    bot.finish = die  # type: ignore[method-assign]
+    bot.gear.stuck = not direct
+    with pytest.raises(Stopped) as raised:
+        if direct:
+            repair.repair(as_bot(bot), ["Sword"])                # no toolbox at all
+        else:
+            repair.stop_if_stuck(as_bot(bot))                    # the stop that waited for the fight's end
+    assert raised.value.gear_broken and not bot.repairing
+
+
+# ------------------------------------------------------------------ the price on his list
+@pytest.mark.parametrize("cost", ["cost 5000 Arnebia", "cost 1001 Arnebia", "cost 5 diamonds",
+                                  "cost 1000 Arnebia or 5 diamonds", ""])
+def test_a_piece_is_confirmed_only_for_the_fee_or_less_in_arnebia(cost: str) -> None:
+    shop = Smithy({1: ("Ring", 1)})
+    shop.cost = cost
+    bot = wanting(shop, {1: "low"})
+    assert smith.trip(as_bot(bot))
+    assert (1, 1) not in shop.chosen and (-1,) not in shop.chosen and shop.money == 50000
+    assert bot.gear.spent == 0 and bot.gear.smith_given_up == {1: "low"}
+    assert any("doesn't ask 1000 arnebia or less" in line for line in bot.lines)
+
+
+def test_a_piece_called_diamond_is_repaired_and_a_lower_price_is_what_is_counted() -> None:
+    shop = Smithy({1: ("lzs0lzs2243lzs1lzsdiamond wedding ring", 1)}, money=900)
+    shop.cost = "cost 800 Arnebia"
+    bot = wanting(shop, {1: "low"})
+    assert smith.trip(as_bot(bot)) is False and bot.visits == 0   # under the fee: he isn't walked to
+    shop.money = 5000
+    bot.clock.sleep(smith.RETRY)
+    assert smith.trip(as_bot(bot))
+    assert shop.money == 4200 and bot.gear.spent == 800
+    assert any("(800 arnebia)" in line for line in bot.lines)
+
+
+# ------------------------------------------------------------------ one failure doesn't decide the rest
+def test_with_the_stop_unticked_a_piece_he_cannot_mend_keeps_him_from_no_other() -> None:
+    shop = Smithy({1: ("Medal", -1), 2: ("Cape", 1)})
+    shop.listed = {2}
+    bot = wanting(shop, stop_when_gear_broken=False)
+    assert smith.trip(as_bot(bot)) and not bot.finished
+    assert not smith.ask(as_bot(bot))                             # nothing else to mend: no trip for that one
+    bot.gear.warned = {2: "low"}
+    assert smith.ask(as_bot(bot)) and smith.trip(as_bot(bot)) and shop.money == 49000
+
+
+def test_old_misses_don_t_count_against_a_later_time() -> None:
+    shop = Smithy({1: ("Ring", 1)}, money=0)
+    bot = wanting(shop, {1: "low"})
+    for _n in range(smith.MISSES - 1):
+        smith.trip(as_bot(bot))
+        bot.clock.sleep(smith.RETRY)
+    smith.mended(as_bot(bot))                                     # a toolbox did it
+    assert bot.gear.smith_misses == 0 and bot.gear.smith_failed_at == 0.0
+    bot.gear.warned = {1: "low"}
+    assert smith.ask(as_bot(bot))
+    smith.trip(as_bot(bot))
+    assert bot.gear.smith_wanted and not bot.gear.smith_given_up  # its first miss, tried again
+
+
+def test_toolboxes_that_came_before_the_repair_failed_don_t_cancel_the_trip() -> None:
+    shop = Smithy({1: ("Sword", 1)})
+    bot = wanting(shop, {1: "low"})                               # no toolbox yet
+    shop.worn[1]["equipped"] = -1                                 # two came, one was used and it stays broken
+    bot.tools = [("Alloy Toolbox", None, 1)]
+    repair._cannot_repair(as_bot(bot))  # pyright: ignore[reportPrivateUsage]
+    assert smith.trip(as_bot(bot)) and shop.worn[1]["equipped"] == 1
 
 
 def test_a_way_that_fails_is_tried_again_later(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -442,7 +588,7 @@ def test_a_bag_that_cannot_be_read_does_not_hold_the_trip_back(monkeypatch: pyte
     monkeypatch.setattr(transfer, "arnebia", unread)
     shop = Smithy({1: ("Ring", 1)})
     bot = wanting(shop, {1: "low"})
-    assert smith.trip(as_bot(bot)) and bot.gear.paid == 1000
+    assert smith.trip(as_bot(bot)) and bot.gear.spent == 1000
 
 
 @pytest.mark.parametrize("module,name", [("hazards", "leaving"), ("restarts", "put_off")])
@@ -546,7 +692,7 @@ def test_a_piece_brings_one_trip_at_its_warning_and_one_when_it_breaks_no_more()
 
 def test_the_gear_state_starts_empty_for_each_run() -> None:
     g = repair.Gear()
-    assert (g.smith_wanted, g.smith_given_up, g.smith_misses, g.weak_mended, g.paid) == (False, {}, 0, set(), 0)
+    assert (g.smith_wanted, g.smith_given_up, g.smith_misses, g.weak_mended, g.spent) == (False, {}, 0, set(), 0)
     assert (g.unmended, g.no_end_trip, g.box_failed) == (set(), False, set())
 
 

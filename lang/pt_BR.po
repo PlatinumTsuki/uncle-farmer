@@ -8736,6 +8736,9 @@ msgstr ""
 msgid "died on the secret room visit"
 msgstr "morte durante a visita à sala secreta"
 
+msgid "died on the way to him"
+msgstr "morte a caminho dele"
+
 msgid "died on the way to the secret room or in it"
 msgstr "morte a caminho da sala secreta ou dentro dela"
 
@@ -9232,6 +9235,9 @@ msgstr "o highland {n} é da nossa gang: nunca é alvo"
 
 msgid "highland {n} isn't {gang}'s any more: its owner has changed - skipped"
 msgstr ""
+
+msgid "his list doesn't ask {fee} arnebia or less for it: {what}"
+msgstr "a lista dele não pede {fee} arnebia ou menos por ela: {what}"
 
 msgid "hit {n} times on the way - giving up this walk"
 msgstr "atingido {n} vezes no caminho — desistindo deste percurso"

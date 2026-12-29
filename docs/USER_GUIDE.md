@@ -442,7 +442,7 @@ A slow game is waited for while it starts (up to 4 minutes) instead of a second 
 
 The **Farming day** tab also lets you choose what Uncle Farmer should do after farming stops automatically.
 
-This applies when a run ends because of the daily stopping time, the plan's time limit, exhausted drop time, a full bag, or the last death allowed.
+This applies when a run ends because of the daily stopping time, the plan's time limit, exhausted drop time, a full bag, the last death allowed, or broken gear that nothing can repair.
 
 It does not apply when you press **Stop** yourself, nor to the stop that leaves the character for you to take over (when HP stays low). It also does not apply to runs that did not involve farming, such as Gem Maker, Equipment Enhancer, Walk to, `come`, or `follow`. The runs of a character chain and of an Arnebia transfer don't use this choice either: a chain has its own **At the end of the chain** choice, and when a transfer ends this choice isn't used for it.
 
@@ -1117,7 +1117,7 @@ You can turn off this automatic key assignment behavior on the **Fighting** page
 
 - **Toolboxes from the bag, else the blacksmith** (the default): a toolbox, and when no toolbox can do it, a city blacksmith.
 - **Toolboxes from the bag only**: the bot never goes to a blacksmith.
-- **No repair**: nothing is repaired, and **Stop if broken gear can't be repaired** has no effect.
+- **No repair**: nothing is repaired, and **Stop if broken gear can't be repaired** has no effect (it is greyed, and keeps what you had set).
 
 When the game first warns that your equipment is about to break, Uncle Farmer repairs everything your character is wearing.
 
@@ -1127,7 +1127,7 @@ A toolbox's level limit is the level of the equipment it repairs, not your chara
 - **Large Toolbox:** equipment up to level 80.
 - **Alloy Toolbox:** equipment of any level.
 
-The bot asks the game for the details of each damaged piece, once per piece and run, to know its level (your screen reader may read those details). It uses one toolbox, the cheapest one that covers the damaged pieces. A toolbox that reaches none of them is not used, so a Small Toolbox is never spent on a level 70 sword.
+The bot asks the game for the details of each damaged piece, once per piece and run, to know its level (your screen reader may read those details). It uses one toolbox, the cheapest one that covers the damaged pieces, whether it is on a hotkey or only in your backpack: a dearer one on a hotkey is not used instead. A toolbox that reaches none of them is not used, so a Small Toolbox is never spent on a level 70 sword.
 
 The bot does not use pliers.
 
@@ -1149,14 +1149,14 @@ If the toolbox is only in your backpack, the bot waits until the fight is over b
 
 **The blacksmith**
 
-With **Toolboxes from the bag, else the blacksmith**, the bot goes to a blacksmith when no toolbox can do it: you carry none, the game turns them down, or a piece is still broken after the last one. It finishes its fight, goes to the nearest city blacksmith, chooses **Repair equipment**, and repairs only the pieces the game warned about and the broken ones, at 1,000 Arnebia each. Then it goes back to what it was doing. Nothing is ever paid in diamonds. It goes at the warning already, so that the piece doesn't have to break first.
+With **Toolboxes from the bag, else the blacksmith**, the bot goes to a blacksmith when no toolbox can do it: you carry none, the game turns them down, or a piece is still broken after the last one. It finishes its fight, goes to the nearest city blacksmith, chooses **Repair equipment**, and repairs only the pieces the game warned about and the broken ones, at 1,000 Arnebia each. Then it goes back to what it was doing. It confirms a piece only when his list asks 1,000 Arnebia or less for it, and no diamonds are ever spent. It goes at the warning already, so that the piece doesn't have to break first.
 
 When a toolbox covers only some of the damaged pieces, it is used for those, and the pieces above its limit go to the blacksmith. Where a piece's level can't be read, a toolbox whose limit is under your character's level is used once: if the same piece warns again within ten minutes (it wasn't mended) and no toolbox you carry covers your level, the bot goes to the blacksmith instead of spending another one. If a piece breaks that no toolbox has been used on yet, and the blacksmith can't mend it or can't be reached from where you are, a toolbox is used after all. A toolbox that left a piece broken is not spent again while the bot waits to get to the blacksmith, in a dungeon for instance.
 
 When it goes:
 
 - between fights while farming, on the way of a trip, between two gathering spots, or before entering a dungeon;
-- at the end of a run, for what is still warned about or broken, before it goes to the end place (with **Stay where you are** it comes back afterwards). Not after you press Stop, after a stop for the gear, or when a player called your character;
+- at the end of a run, for what is still warned about or broken, before it goes to the end place (with **Stay where you are** it comes back afterwards). Not after you press Stop, after a stop for the gear, when a player called your character, or after dying on the way to him at the end or with the death that ends the run;
 - never from a dungeon, a wedding hall, a secret room or a gang's area: it waits until you are out;
 - not while a server restart is close;
 - once the run is on its way to the end place, it neither goes nor stops for the gear: the next run repairs a broken piece, and a piece that was only warned about is repaired when the game warns again or it breaks.
@@ -1165,11 +1165,11 @@ The walking assistant, keyboard tools, **Check only** and losing experience on p
 
 While following a player, the bot leaves them for the blacksmith only where it would otherwise stop: a piece is broken, no toolbox can repair it, and **Stop if broken gear can't be repaired** is ticked. It repairs, goes back to where it left, and looks for the player again, teleporting to the team leader if it can't find them. For a piece that is only warned about, or with that box unticked, it keeps following.
 
-If the blacksmith can't do it (not enough Arnebia, his menu doesn't come, the piece isn't on his list), the bot says why. A passing problem is tried again after ten minutes, three times in all. A piece that is already broken stops the run at the first failure, when **Stop if broken gear can't be repaired** is ticked, unless you carry a toolbox that hasn't been used on it yet: that one is used first.
+If the blacksmith can't do it (not enough Arnebia, his menu doesn't come, the piece isn't on his list, his list asks more than 1,000 Arnebia, or your character dies on the way), the bot says why. A passing problem, a death included, is tried again after ten minutes, three times in all. A piece that is already broken stops the run at the first failure, when **Stop if broken gear can't be repaired** is ticked, unless you carry a toolbox that hasn't been used on it yet: that one is used first.
 
 **When the gear can't be repaired**
 
-If equipment is already broken and nothing can repair it (no toolbox, and with the blacksmith choice, not the blacksmith either), the bot moves to a safe location and stops. It ends the whole run, also from a trip to sell or restock, a daily chore or a tool. If that comes up during a fight, the stop follows as soon as the fight is over. The stop only happens with **Stop if broken gear can't be repaired** ticked. With it unticked, the bot goes on.
+If equipment is already broken and nothing can repair it (no toolbox, and with the blacksmith choice, not the blacksmith either), the bot moves to a safe location and stops. It ends the run, also from a trip to sell or restock, a daily chore or a tool: a **Before farming** list and the chores still to do are left. When it comes while farming, the **After farming** list still runs and your **After farming** choice (close the game, shut down the computer) still applies, as after any farming that ends by itself; a step of that list that runs into the same stop ends the list there. If that comes up during a fight, the stop follows as soon as the fight is over. The stop only happens with **Stop if broken gear can't be repaired** ticked. With it unticked, the bot goes on.
 
 **About old equipment warnings**
 

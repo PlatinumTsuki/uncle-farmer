@@ -18,7 +18,7 @@ from types import SimpleNamespace
 from conftest import as_bot, stand_in
 from test_runner import FakeRunner, FarmingRunner, bot_of, make
 from unclefarmer import settings, stats
-from unclefarmer.engine import runner as R, town
+from unclefarmer.engine import repair, runner as R, town
 from unclefarmer.engine.bot import Stopped
 
 
@@ -313,3 +313,18 @@ def test_no_getting_off_after_stop(monkeypatch: pytest.MonkeyPatch, tmp_path: Pa
     run.stop_event.set()
     run._off_again(as_bot(SimpleNamespace(p={})))
     assert offs == []
+
+
+# ---------------------------------------------------------------- broken gear
+def test_broken_gear_ends_the_farming_and_a_list_that_meets_it_again_but_not_the_run_s_end(
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    class GearBroken(FarmingRunner):
+        def run(self) -> None:
+            super().run()
+            raise repair.gear_stop("gear broken, can't be repaired")
+    run, logs, jobs = farming_run(monkeypatch, tmp_path, True, True, runner=GearBroken,
+                                  app={"after_stop": "close_game"})
+    jobs.raises["sell"] = repair.gear_stop("gear broken, can't be repaired")
+    run.run()
+    assert jobs.ran == ["sell"]                             # the list runs, and ends at the same stop
+    assert run.ended_by_itself is True and said(logs, "closing the game") == 1

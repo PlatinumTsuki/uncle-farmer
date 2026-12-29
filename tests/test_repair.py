@@ -189,15 +189,15 @@ def test_level_from_the_sheet_then_the_scan() -> None:
     assert repair.level(as_bot(b)) == 0
 
 
-def test_toolboxes_orders_by_fit_then_hotkey() -> None:
+def test_toolboxes_orders_by_fit_then_price_not_by_hotkey() -> None:
     b = Bot(Link())
     b.last_me = {"sheet": {"level": 50}}
     b.bag = [{"name": "Small Toolbox", "count": 1},
              {"name": "Large Toolbox", "count": 2},
              {"name": "Alloy Toolbox", "count": 1}]
     b.hotkeys = {"large toolbox": "3"}
-    assert repair.toolboxes(as_bot(b)) == [("Large Toolbox", "3", 2),
-                                   ("Small Toolbox", None, 1),
+    assert repair.toolboxes(as_bot(b)) == [("Small Toolbox", None, 1),
+                                   ("Large Toolbox", "3", 2),
                                    ("Alloy Toolbox", None, 1)]
 
 
@@ -771,3 +771,52 @@ def test_a_level_the_game_does_not_say_leaves_the_characters_level(monkeypatch: 
     b.wait_dialog_out = dlg("Do you want to repair all the equipment that is already equipped?")
     assert repair.repair(as_bot(b)) is True
     assert b.used == "Alloy Toolbox"                       # the one that covers a level-90 character
+
+
+def test_a_dearer_toolbox_on_a_key_is_not_used_for_lower_pieces(monkeypatch: pytest.MonkeyPatch) -> None:
+    pieces(monkeypatch, {1: 70})                            # (the Alloy was put on a key for a level-90 character)
+    b = levelled([{"uid": 1, "name": "Sword", "equipped": -1}], ["Large Toolbox", "Alloy Toolbox"])
+    b.hotkeys = {"alloy toolbox": "4"}
+    b.wait_dialog_out = dlg("Do you want to repair all the equipment that is already equipped?",
+                            "Restrict repairable equipment level: 80")
+
+    def mends(pat: str) -> dict[str, Any] | None:
+        b.a.equipment[0]["equipped"] = 1
+        return Bot.choose(b, pat)
+    b.choose = mends                                        # type: ignore[method-assign]
+    assert repair.repair(as_bot(b), gone=["Sword"]) is True
+    assert b.used == "Large Toolbox" and b.keys == []
+
+
+@pytest.mark.parametrize("name, head", [
+    ("Sunfire boots", "Great  Sunfire boots"), ("Sunfire boots", "Refined Sunfire boots"),
+    ("Sunfire boots", "Heavenly  Sunfire boots"), ("Sunfire boots", "Sunfire boots"),
+    ("lzs0lzs2243lzs1lzsdiamond wedding ring", "Blessed lzs0lzs2243lzs1lzsdiamond wedding ring")])
+def test_the_level_of_an_enhanced_piece_is_read_past_its_prefix(monkeypatch: pytest.MonkeyPatch, name: str,
+                                                               head: str) -> None:
+    from unclefarmer.engine import chores
+    said = ["Great  Flame boots; durability 1.0 of 50.0; level 60; another piece's",
+            head + "; durability 45.8 of 50.0; enhance Level 8; quality rare ; available for elf ; level 100; "
+            "weight 215; A pair of orange boots."]
+
+    def mark(b: Any) -> int:
+        return 1
+
+    def since(b: Any, n: int) -> list[str]:
+        return said
+    monkeypatch.setattr(chores, "said_mark", mark)
+    monkeypatch.setattr(chores, "said_since", since)
+    b = levelled([], [])
+    b.clock = Clock()  # type: ignore[attr-defined]
+
+    def asked(line: str) -> str:
+        return "asked 9"
+    b.a.send = asked                                        # type: ignore[method-assign, attr-defined]
+    assert repair.piece_level(as_bot(b), 9, name) == 100 and b.sleeps == []
+
+
+def test_only_a_details_line_is_taken_by_the_name_at_its_end() -> None:
+    assert medals._is_of("Great  Sunfire boots; durability 45.8 of 50.0", "Sunfire boots")  # pyright: ignore[reportPrivateUsage]
+    assert medals._is_of("Contribution Medal", "Contribution Medal")  # pyright: ignore[reportPrivateUsage]
+    assert not medals._is_of("Hero has obtained a Contribution Medal", "Contribution Medal")  # pyright: ignore[reportPrivateUsage]
+    assert not medals._is_of("Great  Flame boots; durability 45.8 of 50.0", "Sunfire boots")  # pyright: ignore[reportPrivateUsage]

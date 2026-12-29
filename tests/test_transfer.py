@@ -210,17 +210,17 @@ def test_a_repair_on_the_way_is_not_counted_as_money_given_or_received(
         if due and b is due[0]:                           # the blacksmith, on the way to this NPC
             due.clear()
             w.bag["Arnebia"] -= 1000
-            b.gear.paid += 1000
+            b.gear.spent += 1000
         return real(b, *args, **kwargs)
     monkeypatch.setattr(town, "visit", visit)
     giver = payer(w)
-    giver.gear = SimpleNamespace(paid=0)  # type: ignore[attr-defined]
+    giver.gear = SimpleNamespace(spent=0)  # type: ignore[attr-defined]
     due.append(giver)
     transfer.give(as_bot(giver))
     assert not due and state().spent == 1_000_000 - w.bag["Arnebia"] - 1000
     w.bag.update({"Level 2 Weapon Enhance Crystal": 10, SHARD: 50})
     taker = main(w)
-    taker.gear = SimpleNamespace(paid=0)  # type: ignore[attr-defined]
+    taker.gear = SimpleNamespace(spent=0)  # type: ignore[attr-defined]
     due.append(taker)
     before = w.bag["Arnebia"]
     transfer.take(as_bot(taker))

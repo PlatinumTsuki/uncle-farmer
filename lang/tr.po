@@ -8598,6 +8598,9 @@ msgstr ""
 msgid "died on the secret room visit"
 msgstr "gizli oda ziyaretinde ölüm"
 
+msgid "died on the way to him"
+msgstr "ona giderken ölüm"
+
 msgid "died on the way to the secret room or in it"
 msgstr "gizli odaya giderken ya da içinde ölüm"
 
@@ -9089,6 +9092,9 @@ msgstr "highland {n} gang'imizin elinde - asla ateş edilmez"
 
 msgid "highland {n} isn't {gang}'s any more: its owner has changed - skipped"
 msgstr ""
+
+msgid "his list doesn't ask {fee} arnebia or less for it: {what}"
+msgstr "listesi bunun için {fee} arnebia veya daha azını istemiyor: {what}"
 
 msgid "hit {n} times on the way - giving up this walk"
 msgstr "yolda {n} kez vuruldum - bu yürüyüşten vazgeçiyorum"

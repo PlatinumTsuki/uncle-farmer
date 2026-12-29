@@ -8820,6 +8820,9 @@ msgstr "{zone} mein maut: usi jagah wapas nahi aayenge"
 msgid "died on the secret room visit"
 msgstr "secret room ke daure mein maut"
 
+msgid "died on the way to him"
+msgstr "us ke paas jate hue maut"
+
 msgid "died on the way to the secret room or in it"
 msgstr "secret room ke raaste mein ya andar maut"
 
@@ -9322,6 +9325,9 @@ msgstr "highland {n} hamare gang ke paas hai - us par kabhi fire nahin"
 
 msgid "highland {n} isn't {gang}'s any more: its owner has changed - skipped"
 msgstr ""
+
+msgid "his list doesn't ask {fee} arnebia or less for it: {what}"
+msgstr "us ki list is ke liye {fee} arnebia ya us se kam nahi maangti: {what}"
 
 msgid "hit {n} times on the way - giving up this walk"
 msgstr "raste mein {n} dafa hit hua - yeh chal chhod rahe hain"

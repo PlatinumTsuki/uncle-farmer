@@ -117,7 +117,7 @@ class Gear:
         self.unmended: set[int] = set()            # those: held back from toolboxes, for the blacksmith
         self.no_end_trip = False    # the run's end makes no trip to him: the gear stop, a player's call
         self.box_failed: set[int] = set()          # broken pieces a toolbox couldn't mend
-        self.paid = 0               # Arnebia paid to blacksmiths
+        self.spent = 0              # Arnebia spent at blacksmiths
         self.levels: dict[int, int] = {}           # uid -> the piece's level (0: the game didn't say)
 
 
@@ -229,10 +229,11 @@ def known_levels(levels: dict[int, int]) -> list[int]:
 def toolboxes(bot: Bot, need: Sequence[int] = ()) -> list[tuple[str, str | None, int]]:
     """The toolboxes we have, best choice first: [(name, hotkey or None, count)]. need: the damaged
     pieces' levels, lowest first; a toolbox that reaches none of them is left out. Those that cover the
-    highest (the character's level when need is empty) come first, cheapest first; within that a
-    toolbox on a hotkey beats one only in the bag. One that doesn't cover it is a last resort (the game
-    still mends what it can), the strongest of those first. With the level unknown only the Alloy
-    Toolbox surely covers it, so it comes first and the others follow, strongest first."""
+    highest (the character's level when need is empty) come first, cheapest first, on a hotkey or only
+    in the bag: a dearer one on a key (put there by the character's level) is not used for it. One that
+    doesn't cover it is a last resort (the game still mends what it can), the strongest of those first.
+    With the level unknown only the Alloy Toolbox surely covers it, so it comes first and the others
+    follow, strongest first."""
     have: dict[str, tuple[str, int]] = {}
     for r in bot.bag_rows():
         n = (r.get("name") or "").strip()
@@ -248,7 +249,6 @@ def toolboxes(bot: Bot, need: Sequence[int] = ()) -> list[tuple[str, str | None,
             out.append((covers(top, lv), n, bot.hotkey_of(n), count))
     fits = [x for x in out if x[0]]
     rest = [x for x in out if not x[0]][::-1]          # the strongest of the others first
-    fits = [x for x in fits if x[2]] + [x for x in fits if not x[2]]
     return [(n, key, count) for _f, n, key, count in fits + rest]
 
 
@@ -356,14 +356,15 @@ def _cannot_repair(bot: Bot) -> None:
     """Gear that no toolbox in the bag can mend (the game turned it down, or it is still broken after
     the repair): to the blacksmith when the run can; else, for broken gear, the stop is due as soon as
     no fight is on (stop_if_stuck)."""
-    bot.gear.box_failed.update(r.get("uid", -1) for r in equipment(bot) if (r.get("equipped") or 0) < 0)
+    g = bot.gear
+    g.box_failed.update(r.get("uid", -1) for r in equipment(bot) if (r.get("equipped") or 0) < 0)
+    # what is left now has just failed: only a toolbox that comes after this counts as "one came"
+    g.smith_had = sum(n for _name, _key, n in toolboxes(bot))
     if smith.ask(bot):
         return
-    g = bot.gear
     g.stuck = bool(bot.p.get("stop_when_gear_broken", True))
     if g.stuck and smith.usable(bot) and smith.failed_on_broken(bot):
         g.smith_stuck = True      # he couldn't either; only a toolbox that comes now puts the stop off
-        g.smith_had = sum(n for _name, _key, n in toolboxes(bot))
 
 
 def gear_stop(message: str) -> Stopped:
@@ -373,6 +374,22 @@ def gear_stop(message: str) -> Stopped:
     stop = Stopped(message, final=True)
     stop.gear_broken = True
     return stop
+
+
+def _stop_somewhere_safe(bot: Bot, message: str) -> None:
+    """Go to the run's end place, then end the run for the gear (raises). A death or a lost fight on the
+    way there doesn't lose the stop: the run's own end goes on from where we are."""
+    from .botparts.base import LosingFight, Respawned
+    smith.not_at_the_end(bot)
+    was = getattr(bot, "repairing", False)
+    bot.repairing = True        # no repair on that way
+    try:
+        bot.finish()
+    except (Respawned, LosingFight):
+        pass
+    finally:
+        bot.repairing = was
+    raise gear_stop(message)
 
 
 def stop_if_stuck(bot: Bot) -> None:
@@ -402,13 +419,7 @@ def stop_if_stuck(bot: Bot) -> None:
             _("{items} still broken and no toolbox can repair it - going somewhere safe and stopping",
               items=", ".join(items)), speak=True)
     g.stuck = False             # the way to safety runs look_after, which comes back here: stop once
-    smith.not_at_the_end(bot)
-    bot.repairing = True        # and, as with the stop for no toolbox at all, no repair on that way
-    try:
-        bot.finish()
-    finally:
-        bot.repairing = False
-    raise gear_stop(_("gear broken, can't be repaired"))
+    _stop_somewhere_safe(bot, _("gear broken, can't be repaired"))
 
 
 def _used_meanwhile(bot: Bot, g: Gear, now: float, gone: list[str]) -> bool:
@@ -448,7 +459,7 @@ def _used_meanwhile(bot: Bot, g: Gear, now: float, gone: list[str]) -> bool:
 
 
 def repair(bot: Bot, gone: list[str] | None = None) -> bool:
-    """Use a toolbox (hotkey first, else the bag between fights) and confirm. True when done. A
+    """Use a toolbox (from its hotkey, else from the bag between fights) and confirm. True when done. A
     toolbox that can't mend this gear - the game turns it down, its level limit is under a damaged
     piece's level, or gear is still broken after it - hands over to the next, stronger one."""
     g = bot.gear
@@ -477,9 +488,7 @@ def repair(bot: Bot, gone: list[str] | None = None) -> bool:
                 return False
             bot.log(_("{items} broken and nothing to repair it with - going somewhere safe and stopping",
                       items=", ".join(gone)), speak=True)
-            smith.not_at_the_end(bot)
-            bot.finish()
-            raise gear_stop(_("gear broken, no toolbox"))
+            _stop_somewhere_safe(bot, _("gear broken, no toolbox"))
         return False
     i = 0
     while i < len(tools):
