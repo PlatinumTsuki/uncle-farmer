@@ -8715,6 +8715,12 @@ msgstr "devre dışı: {what} silindi"
 msgid "disbanded {team}: the team is to be called {name}"
 msgstr ""
 
+msgid "doing the day's chores all the same, then this run stops: {why}"
+msgstr "günün görevleri yine de yapılıyor, sonra bu çalışma duruyor: {why}"
+
+msgid "done - staying here: this job didn't move the character"
+msgstr "bitti - burada kalıyorum: bu iş karakteri hareket ettirmedi"
+
 msgid "done here - going to {map}, where no monsters spawn"
 msgstr "burada iş bitti - canavar çıkmayan {map} haritasına gidiliyor"
 
@@ -10134,6 +10140,11 @@ msgstr "{map} farmlanmıyor: {cond} zaten doğru"
 msgid "not fed: {why}"
 msgstr "beslenmedi: {why}"
 
+msgid ""
+"not finished after {n} tries today: left until the next game day (Tools, Daily chores tries it now)"
+msgstr ""
+"bugün {n} denemeden sonra bitmedi: sonraki oyun gününe bırakıldı (Araçlar, Günlük görevler şimdi dener)"
+
 msgid "not going into {zone}: nothing protects us there"
 msgstr ""
 
@@ -10368,6 +10379,11 @@ msgstr ""
 
 msgid "only {n} {kind} potions left"
 msgstr "yalnızca {n} {kind} iksir kaldı"
+
+msgid ""
+"only= names no chore: write one after it, with no space (there are: {all}), or take only= out to do every chore"
+msgstr ""
+"only= hiçbir görev adı vermiyor: hemen ardından boşluksuz bir ad yazın (olanlar: {all}) ya da tüm görevler için only= kısmını kaldırın"
 
 msgid "open games started without this version's agent: {n}"
 msgstr "bu sürümün ajanı olmadan başlamış açık oyunlar: {n}"
@@ -10713,6 +10729,16 @@ msgstr "gizli oda deposu: {items}"
 msgid "secret room: everyone to share with has just received a share"
 msgstr "gizli oda: paylaşılacak herkes az önce paylaşım aldı"
 
+msgid ""
+"secret room: left out, the next level is near and the assistant's kills give experience"
+msgstr ""
+"gizli oda: atlandı, sonraki seviye yakın ve yardımcının öldürdükleri tecrübe veriyor"
+
+msgid ""
+"secret room: no practice in a run that isn't farming (it spends drop time and gives experience)"
+msgstr ""
+"gizli oda: farm yapmayan bir çalışmada antrenman yok (drop süresini harcar ve tecrübe verir)"
+
 msgid "secret room: nobody to share arnebia with yet"
 msgstr "gizli oda: henüz arnebia paylaşılacak kimse yok"
 
@@ -10901,6 +10927,9 @@ msgstr ""
 msgid ""
 "someone else disbanded the team or took it over: no more managing it this run"
 msgstr ""
+
+msgid "something went wrong with: {chores}"
+msgstr "şu görevlerde bir sorun çıktı: {chores}"
 
 msgid "sound request"
 msgstr "ses isteği"
@@ -11718,6 +11747,11 @@ msgstr "sandığı başkası açtı - farma dönülüyor"
 msgid "the choice of turret or wall didn't open for {entry}"
 msgstr "{entry} için kule ya da duvar seçimi açılmadı"
 
+msgid ""
+"the chores were still going {n} minutes after the day's stop time - stopping anyway"
+msgstr ""
+"görevler günün durma saatinden {n} dakika sonra hâlâ sürüyordu - yine de durduruluyor"
+
 msgid "the chosen donation isn't offered now"
 msgstr "seçilen bağış şu anda sunulmuyor"
 
@@ -11735,6 +11769,11 @@ msgid ""
 "the day's farming is over - the drop time resets at {reset}; start again after that"
 msgstr ""
 "günün farmı bitti - ganimet süresi {reset} saatinde sıfırlanır; ondan sonra yeniden başlat"
+
+msgid ""
+"the day's unfinished chores have had their tries for today: left until the next game day"
+msgstr ""
+"günün bitmemiş görevleri bugünkü denemelerini kullandı: sonraki oyun gününe bırakıldı"
 
 msgid "the deposit income couldn't be chosen"
 msgstr "mevduat geliri seçilemedi"
@@ -13351,6 +13390,11 @@ msgstr "{channel}: {room}"
 msgid "{chore}: a new game day began meanwhile - not written down as done"
 msgstr ""
 "{chore}: bu arada yeni bir oyun günü başladı - yapıldı olarak kaydedilmedi"
+
+msgid ""
+"{chore}: not finished after {n} tries at the start of runs today - left until the next game day (Tools, Daily chores still tries it)"
+msgstr ""
+"{chore}: bugün çalışma başlangıçlarında {n} denemeden sonra bitmedi - sonraki oyun gününe bırakıldı (Araçlar, Günlük görevler yine dener)"
 
 msgid "{chore}: {note}"
 msgstr "{chore}: {note}"

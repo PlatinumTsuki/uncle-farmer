@@ -8424,6 +8424,12 @@ msgstr ""
 msgid "disbanded {team}: the team is to be called {name}"
 msgstr ""
 
+msgid "doing the day's chores all the same, then this run stops: {why}"
+msgstr ""
+
+msgid "done - staying here: this job didn't move the character"
+msgstr ""
+
 msgid "done here - going to {map}, where no monsters spawn"
 msgstr ""
 
@@ -9803,6 +9809,10 @@ msgstr ""
 msgid "not fed: {why}"
 msgstr ""
 
+msgid ""
+"not finished after {n} tries today: left until the next game day (Tools, Daily chores tries it now)"
+msgstr ""
+
 msgid "not going into {zone}: nothing protects us there"
 msgstr ""
 
@@ -10030,6 +10040,10 @@ msgid "only {n} left (you asked for {want})"
 msgstr ""
 
 msgid "only {n} {kind} potions left"
+msgstr ""
+
+msgid ""
+"only= names no chore: write one after it, with no space (there are: {all}), or take only= out to do every chore"
 msgstr ""
 
 msgid "open games started without this version's agent: {n}"
@@ -10369,6 +10383,14 @@ msgstr ""
 msgid "secret room: everyone to share with has just received a share"
 msgstr ""
 
+msgid ""
+"secret room: left out, the next level is near and the assistant's kills give experience"
+msgstr ""
+
+msgid ""
+"secret room: no practice in a run that isn't farming (it spends drop time and gives experience)"
+msgstr ""
+
 msgid "secret room: nobody to share arnebia with yet"
 msgstr ""
 
@@ -10549,6 +10571,9 @@ msgstr ""
 
 msgid ""
 "someone else disbanded the team or took it over: no more managing it this run"
+msgstr ""
+
+msgid "something went wrong with: {chores}"
 msgstr ""
 
 msgid "sound request"
@@ -11341,6 +11366,10 @@ msgstr ""
 msgid "the choice of turret or wall didn't open for {entry}"
 msgstr ""
 
+msgid ""
+"the chores were still going {n} minutes after the day's stop time - stopping anyway"
+msgstr ""
+
 msgid "the chosen donation isn't offered now"
 msgstr ""
 
@@ -11356,6 +11385,10 @@ msgstr ""
 
 msgid ""
 "the day's farming is over - the drop time resets at {reset}; start again after that"
+msgstr ""
+
+msgid ""
+"the day's unfinished chores have had their tries for today: left until the next game day"
 msgstr ""
 
 msgid "the deposit income couldn't be chosen"
@@ -12916,6 +12949,10 @@ msgid "{channel}: {room}"
 msgstr ""
 
 msgid "{chore}: a new game day began meanwhile - not written down as done"
+msgstr ""
+
+msgid ""
+"{chore}: not finished after {n} tries at the start of runs today - left until the next game day (Tools, Daily chores still tries it)"
 msgstr ""
 
 msgid "{chore}: {note}"

@@ -8939,6 +8939,13 @@ msgstr "band: {what} mita diya gaya"
 msgid "disbanded {team}: the team is to be called {name}"
 msgstr "{team} disband ki: team ka naam {name} hona hai"
 
+msgid "doing the day's chores all the same, then this run stops: {why}"
+msgstr ""
+"din ke chores phir bhi kiye ja rahe hain, phir yeh run ruk jaayegi: {why}"
+
+msgid "done - staying here: this job didn't move the character"
+msgstr "ho gaya - yahin ruk raha hoon: is kaam ne character ko nahin hilaya"
+
 msgid "done here - going to {map}, where no monsters spawn"
 msgstr ""
 "yahan kaam khatam - {map} ja rahe hain, jahan koi monster paida nahi hota"
@@ -10409,6 +10416,11 @@ msgstr "{map} par farming nahin: {cond} pehle se sach hai"
 msgid "not fed: {why}"
 msgstr "nahi khilaya: {why}"
 
+msgid ""
+"not finished after {n} tries today: left until the next game day (Tools, Daily chores tries it now)"
+msgstr ""
+"aaj {n} koshishon ke baad bhi poora nahin hua: agle game day tak chhor diya (Tools, Daily chores abhi koshish karta hai)"
+
 msgid "not going into {zone}: nothing protects us there"
 msgstr "{zone} mein nahi ja rahe: wahan kuch humein nahi bachata"
 
@@ -10649,6 +10661,11 @@ msgstr "sirf {n} baqi (aap ne {want} maange)"
 
 msgid "only {n} {kind} potions left"
 msgstr "sirf {n} {kind} potions baqi hain"
+
+msgid ""
+"only= names no chore: write one after it, with no space (there are: {all}), or take only= out to do every chore"
+msgstr ""
+"only= kisi chore ka naam nahin deta: us ke foran baad baghair space ke ek naam likhein (yeh hain: {all}), ya sab chores ke liye only= hata dein"
 
 msgid "open games started without this version's agent: {n}"
 msgstr "khuli games jo is version ke agent ke baghair shuru huin: {n}"
@@ -10997,6 +11014,16 @@ msgstr "secret room ka storehouse: {items}"
 msgid "secret room: everyone to share with has just received a share"
 msgstr "secret room: jin se share ho sakta tha sab ko abhi share mil chuka hai"
 
+msgid ""
+"secret room: left out, the next level is near and the assistant's kills give experience"
+msgstr ""
+"secret room: chhor diya, agla level qareeb hai aur assistant ke kills experience dete hain"
+
+msgid ""
+"secret room: no practice in a run that isn't farming (it spends drop time and gives experience)"
+msgstr ""
+"secret room: farm na karne wali run mein practice nahin (yeh drop time kharch karti hai aur experience deti hai)"
+
 msgid "secret room: nobody to share arnebia with yet"
 msgstr "secret room: abhi arnebia share karne ke liye koi nahi"
 
@@ -11187,6 +11214,9 @@ msgid ""
 "someone else disbanded the team or took it over: no more managing it this run"
 msgstr ""
 "kisi aur ne team disband kar di ya le li: is run mein ab team nahi sambhali jayegi"
+
+msgid "something went wrong with: {chores}"
+msgstr "in mein kuch ghalat hua: {chores}"
 
 msgid "sound request"
 msgstr "sound darkhwast"
@@ -12030,6 +12060,11 @@ msgstr "chest kisi aur ne khol diya - wapas farming"
 msgid "the choice of turret or wall didn't open for {entry}"
 msgstr "{entry} ke liye turret ya wall ka chunao nahin khula"
 
+msgid ""
+"the chores were still going {n} minutes after the day's stop time - stopping anyway"
+msgstr ""
+"din ke stop time ke {n} minute baad bhi chores chal rahe the - phir bhi rok raha hoon"
+
 msgid "the chosen donation isn't offered now"
 msgstr "chuni hui donation abhi nahi di ja rahi"
 
@@ -12048,6 +12083,11 @@ msgid ""
 "the day's farming is over - the drop time resets at {reset}; start again after that"
 msgstr ""
 "aaj ki kheti khatam - drop ka waqt {reset} par reset hota hai; us ke baad dobara shuru karein"
+
+msgid ""
+"the day's unfinished chores have had their tries for today: left until the next game day"
+msgstr ""
+"din ke adhoore chores aaj ki apni koshishein kar chuke hain: agle game day tak chhor diye"
 
 msgid "the deposit income couldn't be chosen"
 msgstr "deposit ki aamdani chuni nahi ja saki"
@@ -13714,6 +13754,11 @@ msgstr "{channel}: {room}"
 
 msgid "{chore}: a new game day began meanwhile - not written down as done"
 msgstr "{chore}: is dauran game ka naya din shuru ho gaya - ho chuka nahi likha"
+
+msgid ""
+"{chore}: not finished after {n} tries at the start of runs today - left until the next game day (Tools, Daily chores still tries it)"
+msgstr ""
+"{chore}: aaj runs ke shuru mein {n} koshishon ke baad bhi poora nahin hua - agle game day tak chhor diya (Tools, Daily chores phir bhi koshish karta hai)"
 
 msgid "{chore}: {note}"
 msgstr "{chore}: {note}"

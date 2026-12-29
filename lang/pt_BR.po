@@ -8857,6 +8857,12 @@ msgstr "desativado: {what} foi excluído"
 msgid "disbanded {team}: the team is to be called {name}"
 msgstr "desfiz {team}: a equipe deve se chamar {name}"
 
+msgid "doing the day's chores all the same, then this run stops: {why}"
+msgstr "fazendo as tarefas do dia mesmo assim, depois esta execução para: {why}"
+
+msgid "done - staying here: this job didn't move the character"
+msgstr "concluído - fico aqui: esta tarefa não moveu o personagem"
+
 msgid "done here - going to {map}, where no monsters spawn"
 msgstr "terminou aqui — indo para {map}, onde não surgem monstros"
 
@@ -10307,6 +10313,11 @@ msgstr "sem farm em {map}: {cond} já é verdade"
 msgid "not fed: {why}"
 msgstr "não alimentado: {why}"
 
+msgid ""
+"not finished after {n} tries today: left until the next game day (Tools, Daily chores tries it now)"
+msgstr ""
+"não concluída após {n} tentativas hoje: fica para o próximo dia do jogo (Ferramentas, Tarefas diárias tenta agora)"
+
 msgid "not going into {zone}: nothing protects us there"
 msgstr ""
 
@@ -10546,6 +10557,11 @@ msgstr ""
 
 msgid "only {n} {kind} potions left"
 msgstr "restam apenas {n} poções de {kind}"
+
+msgid ""
+"only= names no chore: write one after it, with no space (there are: {all}), or take only= out to do every chore"
+msgstr ""
+"only= não nomeia nenhuma tarefa: escreva uma logo depois, sem espaço (existem: {all}), ou retire only= para fazer todas as tarefas"
 
 msgid "open games started without this version's agent: {n}"
 msgstr "jogos abertos iniciados sem o agente desta versão: {n}"
@@ -10892,6 +10908,16 @@ msgstr "armazém da sala secreta: {items}"
 msgid "secret room: everyone to share with has just received a share"
 msgstr "sala secreta: todos com quem compartilhar acabaram de receber"
 
+msgid ""
+"secret room: left out, the next level is near and the assistant's kills give experience"
+msgstr ""
+"sala secreta: deixada de fora, o próximo nível está perto e os abates do assistente dão experiência"
+
+msgid ""
+"secret room: no practice in a run that isn't farming (it spends drop time and gives experience)"
+msgstr ""
+"sala secreta: sem treino numa execução que não farma (gasta o tempo de drop e dá experiência)"
+
 msgid "secret room: nobody to share arnebia with yet"
 msgstr "sala secreta: ainda não há ninguém com quem compartilhar Arnebia"
 
@@ -11081,6 +11107,9 @@ msgid ""
 "someone else disbanded the team or took it over: no more managing it this run"
 msgstr ""
 "outra pessoa desfez a equipe ou assumiu a liderança: não gerencio mais nesta execução"
+
+msgid "something went wrong with: {chores}"
+msgstr "algo deu errado com: {chores}"
 
 msgid "sound request"
 msgstr "solicitação de som"
@@ -11912,6 +11941,11 @@ msgstr "outra pessoa abriu o baú — de volta ao farm"
 msgid "the choice of turret or wall didn't open for {entry}"
 msgstr "a escolha entre torre e muralha não abriu para {entry}"
 
+msgid ""
+"the chores were still going {n} minutes after the day's stop time - stopping anyway"
+msgstr ""
+"as tarefas ainda continuavam {n} minutos após a hora de parada do dia - parando mesmo assim"
+
 msgid "the chosen donation isn't offered now"
 msgstr "a doação escolhida não está disponível agora"
 
@@ -11930,6 +11964,11 @@ msgid ""
 "the day's farming is over - the drop time resets at {reset}; start again after that"
 msgstr ""
 "a coleta de hoje terminou — o tempo de coleta reinicia às {reset}; comece novamente depois desse horário"
+
+msgid ""
+"the day's unfinished chores have had their tries for today: left until the next game day"
+msgstr ""
+"as tarefas do dia não concluídas já tiveram suas tentativas hoje: ficam para o próximo dia do jogo"
 
 msgid "the deposit income couldn't be chosen"
 msgstr "não foi possível escolher o rendimento do depósito"
@@ -13575,6 +13614,11 @@ msgstr "{channel}: {room}"
 msgid "{chore}: a new game day began meanwhile - not written down as done"
 msgstr ""
 "{chore}: um novo dia do jogo começou nesse meio-tempo - não anotado como feito"
+
+msgid ""
+"{chore}: not finished after {n} tries at the start of runs today - left until the next game day (Tools, Daily chores still tries it)"
+msgstr ""
+"{chore}: não concluída após {n} tentativas no início de execuções hoje - fica para o próximo dia do jogo (Ferramentas, Tarefas diárias continua tentando)"
 
 msgid "{chore}: {note}"
 msgstr "{chore}: {note}"

@@ -906,7 +906,11 @@ def _prep_chores(node: Node, rest: str, n: int):
             continue
         if not w.lower().startswith("only="):
             raise ScriptError(n, _("write it as: chores [check] [only=bank,donation]"))
-        only += [x.strip().lower() for x in w[5:].split(",") if x.strip()]
+        named = [x.strip().lower() for x in w[5:].split(",") if x.strip()]
+        if not named:                   # (an empty "only=" ran every chore)
+            raise ScriptError(n, _("only= names no chore: write one after it, with no space (there are: {all}), "
+                                   "or take only= out to do every chore", all=", ".join(chores.CHORES)))
+        only += named
     unknown = [x for x in only if x not in chores.CHORES]
     if unknown:
         raise ScriptError(n, _("no such chore: {names} (there are: {all})", names=", ".join(unknown),

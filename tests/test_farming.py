@@ -762,6 +762,63 @@ def test_finish_in_a_town_uses_no_hearthstone(monkeypatch: pytest.MonkeyPatch) -
     assert b.go_home_calls == [] and b.travels == []
 
 
+# ==================================================================== a tool that didn't move the character
+def tool_at_start(monkeypatch: pytest.MonkeyPatch, **over: Any) -> tuple[Farm, list[bool]]:
+    """A Tools job's end, the character where it was started: on monster ground, with a hearthstone."""
+    labels(monkeypatch)
+    off: list[bool] = []
+    monkeypatch.setattr(farming.beasts, "off", stand_in(farming.beasts.off, lambda b: off.append(True)))
+    zone_stub(monkeypatch)
+    monkeypatch.setattr(Farm, "spawns", True)
+    b = Farm()
+    b.tool_run = True
+    b.start_place = (1, 5, 5)
+    b.hearthstone = True
+    for key, value in over.items():
+        setattr(b, key, value)
+    return b, off
+
+
+@pytest.mark.parametrize("cell", [(5, 5), (7, 6)])
+def test_a_tool_that_did_not_move_the_character_leaves_it_there(
+        monkeypatch: pytest.MonkeyPatch, cell: tuple[int, int]) -> None:
+    b, off = tool_at_start(monkeypatch, start_place=(1, *cell))
+    b.finish()
+    assert b.go_home_calls == [] and b.travels == [] and b.leave_calls == [] and off == [True]
+    assert any("didn't move the character" in line for line in b.lines)
+
+
+@pytest.mark.parametrize("end", [("hearthstone",), ("safe",), ("place", 9, (1, 2))])
+def test_an_end_place_the_player_named_is_still_gone_to(
+        monkeypatch: pytest.MonkeyPatch, end: tuple[Any, ...]) -> None:
+    b, _off = tool_at_start(monkeypatch, end_place=end)
+    b.finish()
+    assert b.go_home_calls == [1] or b.travels == [(9, (1, 2))]
+
+
+@pytest.mark.parametrize("over", [{"tool_run": False}, {"farmed": True}, {"start_place": (1, 30, 40)}])
+def test_a_plan_a_tool_that_farmed_or_moved_ends_as_before(
+        monkeypatch: pytest.MonkeyPatch, over: dict[str, Any]) -> None:
+    b, _off = tool_at_start(monkeypatch, **over)
+    b.finish()
+    assert b.go_home_calls == [1] and not any("didn't move the character" in line for line in b.lines)
+
+
+def test_a_tool_that_left_the_map_is_brought_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    b, _off = tool_at_start(monkeypatch, start_place=(5, 5, 5))
+    monkeypatch.setattr(Farm, "spawns", False)
+    b.finish()
+    assert b.travels == [(5, (5, 5))]
+
+
+def test_a_tool_in_a_dungeon_keeps_the_dungeons_own_end(monkeypatch: pytest.MonkeyPatch) -> None:
+    b, _off = tool_at_start(monkeypatch)
+    monkeypatch.setattr(farming.dungeonhold, "kept", returning(True))
+    monkeypatch.setattr(farming.dungeonhold, "applies", returning(False))
+    b.finish()
+    assert b.go_home_calls == [1]
+
+
 # ==================================================================== finish
 def test_finish_here_stays(monkeypatch: pytest.MonkeyPatch) -> None:
     labels(monkeypatch)

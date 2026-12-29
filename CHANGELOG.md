@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+**Daily chores at the start of a run, and tools that stay put** (untested in game)
+
+- At the start of plans and scripts, a chore that can't finish is tried 3 times a game day at most, then left until the next day. **Tools, Daily chores** always tries it.
+- A plan or script refused at its start (the stop time, the drop time, the next level) still does the day's chores it would do there, without practising in the secret room, and not going into it at all when the next level is near.
+- A daily stop time that comes during chores lets them finish (30 minutes at most), then the run stops without farming.
+- A Daily chores step set to **Must succeed** now fails when something went wrong with a chore, and not when there was nothing to do. Before, it never failed.
+- A script line `chores only=` with no chore name is refused. Before, it did every chore.
+- **A Tools job that didn't move your character no longer takes it away** when it ends where it started: **Clean the bag now** among monsters used to end with a Hearthstone or a walk to a safe map.
+
 **Daily chores: your choices for pets, construction and the donation** (untested in game)
 
 - Pet rebirths, Contribution Chests and construction builds each have one list: **None**, **1 a day** or **2 a day**. What you saved before is shown as it was, and what belongs to a chore set to None is greyed.

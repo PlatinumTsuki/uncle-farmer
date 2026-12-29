@@ -139,6 +139,9 @@ class FakeTally:
     def keep_going(self, every: float = 120.0) -> None:
         self.kept = True
 
+    def deadline(self, when: float) -> None:
+        pass
+
     def update(self, bot: Parts, force: bool=False) -> None:
         self.updates.append(force)
 

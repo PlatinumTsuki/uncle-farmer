@@ -401,6 +401,15 @@ def _run_listed(b: Bot, job: str, places: dict[str, Any] | None, index: int,
             b.daily_done = True
 
 
+def _chores_went_well(b: Bot, job: str, must: bool) -> None:
+    """The chores run goes on past a chore that fails, so a chores step that must succeed is told
+    afterwards: Stopped when something went wrong with one (a menu that didn't come, a refusal, what
+    couldn't be confirmed). Nothing to do is no failure."""
+    wrong: list[str] = getattr(b, "chore_problems", [])
+    if job == "chores" and must and wrong:
+        raise Stopped(_("something went wrong with: {chores}", chores=", ".join(wrong)))
+
+
 def _done_before(leading: list[str], job: str, head: str, log: Callable[..., None]) -> bool:
     """A step that a run cut off in the middle of the list had finished (leading: those still to be
     found at the head of the list, in order): left out, and said. The first step that isn't one of
@@ -443,6 +452,7 @@ def run_stage(b: Bot, stage: str, log: Callable[..., None], stopped: Callable[[]
         log(_("{stage}, automatically: {job}", stage=head, job=what(job)))
         try:
             _run_listed(b, job, places, index, farming_window, log, stage == "after")
+            _chores_went_well(b, job, rows[index]["deterministic"])
             done.append((job, True))
         except (GameBroken, WrongCharacter, GameLost):
             done.append((job, False))

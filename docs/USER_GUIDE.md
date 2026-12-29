@@ -327,6 +327,8 @@ Choose where Uncle Farmer should take your character after the run ends. The ava
 
 Every completed run follows the selected ending destination.
 
+A job from the Tools menu that didn't move your character (**Clean the bag now**, say) leaves it where it is when its ending place is where it started: no walk and no Hearthstone, even among monsters. An ending place you chose (a map, a safe spot or the Hearthstone) is still gone to, and farming ends as before.
+
 ### Plans from older versions
 
 Plans created with older versions of Uncle Farmer are converted automatically when opened in the new plan format.
@@ -880,6 +882,9 @@ is skipped. A checked Before action that fails also prevents farming from starti
 action's ordinary failure is logged and execution continues without its delay. A lost/frozen
 game or pressing Stop ends the sequence regardless of this setting. Actions use the existing
 tools' completion/error contracts: zero items processed or no refill trip needed is not an error.
+A **Daily chores** action set to **Must succeed** fails only when something went wrong with a chore
+(a menu that didn't come, a refusal, something that couldn't be confirmed), after the other chores
+are done; a chore with nothing to do doesn't fail it.
 Scripts run synchronously in the existing script interpreter; a missing or broken script is a
 failed action, and its stop conditions do not leak into the surrounding workflow. Nor do the sounds it
 mutes (`sound_mute`): the Sound Silencer's saved list is put back when the step ends, so the next step and
@@ -1636,7 +1641,11 @@ With **Before stopping, practise in the secret room** ticked (Character → Sett
 
 The **Check only** option visits the relevant NPCs and reads their menus. It does not collect rewards, spend money, or enter the secret room. For a chore already done that day it says so, as Start would leave it.
 
-You can also enable **At the start of every plan or script run, first do the day's chores not done yet** (the **When** page). When enabled, Uncle Farmer performs, at the start of each plan or script run, the chores not yet done that game day, even for a script with no `farm` line: one that couldn't finish is tried again by the next run. If the character dies during them they go on, and after three deaths the run goes on without them. A server restart due within minutes is waited for first. A run started from a Tools window, and a **Check only**, don't do them.
+You can also enable **At the start of every plan or script run, first do the day's chores not done yet** (the **When** page). When enabled, Uncle Farmer performs, at the start of each plan or script run, the chores not yet done that game day, even for a script with no `farm` line. If the character dies during them they go on, and after three deaths the run goes on without them. A server restart due within minutes is waited for first. A run started from a Tools window, and a **Check only**, don't do them.
+
+**A chore that can't finish.** At the start of plans and scripts (this box, or a Daily chores step of the Before farming list), a chore that couldn't finish (a menu that didn't come, a bank that said nothing, a construction place that didn't answer, a death on the way) is tried 3 times a game day at most, then left until the next game day. **Tools, Daily chores** always tries it, and so does a `chores` line of your own script. Changing that chore's settings (a pet's name, say) starts its tries over. A try that walked nowhere (not enough above your arnebia reserve, this half hour's secret room share already made) isn't counted.
+
+**The stop time and a refused start.** A daily stop time that comes while chores are under way lets them finish, then the run stops without farming; 30 minutes past the stop time they are stopped all the same, and the bot says so. A plan or script refused at its start (the stop time has passed, the drop time is used up, or the next level is too close) still does the day's chores first, if it does them at its start (this box, or a Daily chores step of the Before farming list). It doesn't practise in the secret room then (that spends drop time and gives experience), and with the next level near it doesn't go into the room at all, even to share. Nothing else of the run happens.
 
 You can run daily chores from a script with these commands:
 
@@ -1646,7 +1655,7 @@ chores check
 chores only=bank,donation
 ```
 
-The first command runs the available chores. The second checks what the bot would do without performing the tasks. The third runs only the bank and donation chores.
+The first command runs the available chores. The second checks what the bot would do without performing the tasks. The third runs only the bank and donation chores. `only=` must name at least one chore, with no space after the `=`: a line with an empty `only=` is refused.
 
 
 ### Gathering

@@ -105,6 +105,7 @@ from ..i18n import _
 from . import beasts, crafting, gearthrow, secretroom, town, transactions, turretfire
 from .bot import CONFIRM, Bot, Stopped
 from .botparts.base import GameBroken, GameLost, Respawned, WrongCharacter
+from .chorerules import STARTS_MOST, past_the_stop, problem, untried
 from .secretroom import practice_left
 
 # (run in this order: the donation after construction and the feeding, so that what they pay is there for it)
@@ -241,6 +242,14 @@ MADE = "_made"                # in the day's list: {chore: what has been made of
 # ... {"pet", "assets"} when the day's rebirths ended because the pet's assets reached the value set
 STOPPED_AT = "_rebirth_stop"
 COUNTED = ("pet_rebirth", "contribution_chests", "construction")      # done as many times as set
+# in the day's list: {chore: {"n", "set"}} - the tries at the start of runs that didn't finish it, and
+# the settings they were made with (chorerules.STARTS_MOST)
+START_TRIES = "_start_tries"
+TRIED_WITH = {"pet_rebirth": ("pet", "rebirths", "rebirth_stop"), "contribution_chests": ("chest_count",),
+              "construction": ("construction", *BUILD_PLACES, "build_taken_highlands", "build_first"),
+              "donation": ("donation",),
+              "secret_room": ("secret_room", "room_use", "room", "assistant", "share_with", "share_anyone",
+                              "practice_minutes")}
 
 
 def label(chore: str) -> str:
@@ -409,11 +418,59 @@ def _day_extras(path: str, day: str) -> dict[str, Any]:
     return keepkeys.unknown(got, ("day", "done"))
 
 
-def due(name: str | None, cfg: dict[str, Any]) -> list[str]:
-    """The chores cfg turns on that aren't done this game day."""
+def due(name: str | None, cfg: dict[str, Any], start: bool = False) -> list[str]:
+    """The chores cfg turns on that aren't done this game day. start: at the start of a plan or
+    script, so without those that have had their tries for the day (start_tries)."""
     done = done_today(name)
     return [c for c in CHORES if wanted(cfg, c)
-            and (not done_for(done.get(c), cfg, c) or (c == "firing" and turretfire.unfired(name, cfg)))]
+            and (not done_for(done.get(c), cfg, c) or (c == "firing" and turretfire.unfired(name, cfg)))
+            and not (start and start_tries(name, cfg, c) >= STARTS_MOST)]
+
+
+def _tried_with(cfg: dict[str, Any], chore: str) -> str:
+    """The settings of a chore as one text: changed (a name corrected, say), its tries start over."""
+    if chore == "firing":
+        return repr(turretfire.firing_settings(cfg))
+    return repr([cfg.get(key) for key in TRIED_WITH.get(chore, ())])
+
+
+def start_tries(name: str | None, cfg: dict[str, Any], chore: str) -> int:
+    """How many starts of plans and scripts tried this chore this game day without finishing it, with
+    its settings as they are."""
+    got: object = done_today(name).get(START_TRIES)
+    row: object = got.get(chore) if jsonio.is_object(got) else None
+    if not jsonio.is_object(row) or row.get("set") != _tried_with(cfg, chore):
+        return 0
+    n: object = row.get("n")
+    return max(0, n) if isinstance(n, int) else 0
+
+
+def _count_start_try(b: Bot, cfg: dict[str, Any], chore: str, began: str) -> None:
+    """One more start that didn't finish the chore (of the game day it began in)."""
+    if daily.game_day() != began:
+        return
+    name = who(b)
+    n = start_tries(name, cfg, chore) + 1
+
+    def write() -> None:
+        got: object = _done_today(name, began).get(START_TRIES)     # (unreadable: OSError, never written over)
+        every: dict[str, Any] = dict(got) if jsonio.is_object(got) else {}
+        every[chore] = {"n": n, "set": _tried_with(cfg, chore)}
+        put(name, START_TRIES, every, began)
+    save_day(b, write)
+    if n >= STARTS_MOST:
+        b.log(_("{chore}: not finished after {n} tries at the start of runs today - left until the next game day "
+                "(Tools, Daily chores still tries it)", chore=label(chore), n=n))
+
+
+def without_practice(cfg: dict[str, Any]) -> dict[str, Any]:
+    """cfg with no practising in the secret room, for the chores of a run that was refused at its
+    start: the practice spends drop time and gives experience, the very things a refusal keeps."""
+    use = room_use(cfg)
+    if use not in PRACTISING:
+        return cfg
+    share = use in SHARING
+    return {**cfg, "room_use": "share" if share else "off", "secret_room": share, "practice_minutes": 0}
 
 
 def quota(cfg: dict[str, Any], chore: str) -> int:
@@ -534,63 +591,114 @@ def _counted_if_cut(b: Bot, chore: str, day: str, place: str = "") -> Generator[
 
 
 # ---------------------------------------------------------------------------------------- running them
-def run(b: Bot, cfg: dict[str, Any], check_only: bool = False, only: Collection[str] | None = None) -> list[tuple[str, str]]:
-    """Every chore cfg turns on (only: just those) that isn't done today. [(chore, what happened)]."""
+def run(b: Bot, cfg: dict[str, Any], check_only: bool = False, only: Collection[str] | None = None,
+        start: bool = False, refused: bool = False) -> list[tuple[str, str]]:
+    """Every chore cfg turns on (only: just those) that isn't done today. [(chore, what happened)].
+    start: done at the start of a plan or script, so a chore that can't finish gets STARTS_MOST
+    tries a day there (the Daily chores menu always tries). refused: the run was refused at its
+    start and won't farm (_room_when_refused). b.chore_problems: the chores something went wrong with."""
     out: list[tuple[str, str]] = []
+    b.chore_problems = []
+    if refused and (not only or "secret_room" in only):
+        cfg = _room_when_refused(b, cfg)
     # A chores run is all walking from one NPC to the next, much of it on one map (a town, the gang
     # hall, the highland), where travel() has nothing to plan: travelling on, every walk puts the
     # Swift fusion beast on, as a trip between maps does.
     was = getattr(b, "traveling", False)
     b.traveling = True
     try:
-        _run(b, cfg, check_only, only, out)
+        with past_the_stop(b):        # (a stop time falling meanwhile waits for the chores)
+            _run(b, cfg, check_only, only, out, start)
     finally:
         b.traveling = was
     return out
 
 
+def _room_when_refused(b: Bot, cfg: dict[str, Any]) -> dict[str, Any]:
+    """The secret room in the chores of a run refused at its start: no practice there, and not into
+    it at all when the next level is near (the assistant's kills give experience, a share's too)."""
+    if room_use(cfg) == "off":
+        return cfg
+    if secretroom.level_near(b, force=True) is not None:
+        b.log(_("secret room: left out, the next level is near and the assistant's kills give experience"))
+        return {**cfg, "room_use": "off", "secret_room": False, "practice_minutes": 0}
+    if room_use(cfg) in PRACTISING:
+        b.log(_("secret room: no practice in a run that isn't farming (it spends drop time and gives experience)"))
+    return without_practice(cfg)
+
+
 def _run(b: Bot, cfg: dict[str, Any], check_only: bool, only: Collection[str] | None,
-         out: list[tuple[str, str]]) -> None:
-    name = who(b)
+         out: list[tuple[str, str]], start: bool) -> None:
     forget_held(b)                    # (our gang takes and loses highlands: read again for this run)
     day = turretfire.Day()            # the turrets fired this run, on construction's visits or by the chore
     fire_along = wanted(cfg, "firing") and (not only or "firing" in only)
     for chore in CHORES:
         if (only and chore not in only) or not wanted(cfg, chore):
             continue
-        began = daily.game_day()      # what the chore does counts for this game day
-        # firing keeps its own list of turrets fired today: one added later that day still fires
-        recorded = chore != "firing" and done_for(done_today(name).get(chore), cfg, chore)
-        if check_only and chore in COUNTED:      # (as many made as set, by a run cut before the mark)
-            recorded = recorded or made_today(name, chore).total >= quota(cfg, chore)
-        if recorded and not check_only:
-            out.append((chore, _("already done today")))
-            continue
-        try:
-            if chore == "construction":
-                if fire_along:
-                    day.before_construction(b, cfg)
-                note, finished = construction(b, cfg, check_only, day.along(b, cfg, check_only) if fire_along else None)
-            elif chore == "firing":
-                note, finished = turretfire.firing(b, cfg, check_only, day)
-            else:
-                note, finished = DO[chore](b, cfg, check_only)
-        except Stopped as e:
-            if b.stop_event.is_set() or getattr(e, "final", False):
-                raise
-            note, finished = str(e), False
-        b.close_dialogs()
-        if recorded:                  # (check only: the game's menu may still offer what Start leaves)
-            note = _("{note}; already done today, so Start would leave it", note=note)
-        b.log(_("{chore}: {note}", chore=label(chore), note=note))
-        if finished and not check_only:
-            _write_down(b, cfg, chore, note, began)
-        out.append((chore, note))
+        out.append((chore, _take_on(b, cfg, chore, check_only, start, day, fire_along)))
     if not out:
         b.log(_("no daily chores to do: turn some on in Tools, Daily chores"), speak=True)
     else:
         b.log(_("daily chores finished: {list}", list="; ".join("%s - %s" % (label(c), n) for c, n in out)),
               speak=True)
+
+
+def _take_on(b: Bot, cfg: dict[str, Any], chore: str, check_only: bool, start: bool,
+             day: turretfire.Day, fire_along: bool) -> str:
+    """One chore of a run (_run): done unless written down already, and what came of it written
+    down. What happened."""
+    name = who(b)
+    began = daily.game_day()      # what the chore does counts for this game day
+    # firing keeps its own list of turrets fired today: one added later that day still fires
+    recorded = chore != "firing" and done_for(done_today(name).get(chore), cfg, chore)
+    if check_only and chore in COUNTED:      # (as many made as set, by a run cut before the mark)
+        recorded = recorded or made_today(name, chore).total >= quota(cfg, chore)
+    if recorded and not check_only:
+        return _("already done today")
+    if start and not check_only and start_tries(name, cfg, chore) >= STARTS_MOST:
+        note = _("not finished after {n} tries today: left until the next game day (Tools, Daily chores tries "
+                 "it now)", n=STARTS_MOST)
+        b.log(_("{chore}: {note}", chore=label(chore), note=note))
+        return note
+    try:
+        note, finished = _attempt(b, cfg, chore, check_only, day, fire_along)
+    except Respawned:           # (a death is a try that didn't finish it; Stop or a lost game is none)
+        if start and not check_only:
+            _count_start_try(b, cfg, chore, began)
+        raise
+    b.close_dialogs()
+    if recorded:                  # (check only: the game's menu may still offer what Start leaves)
+        note = _("{note}; already done today, so Start would leave it", note=note)
+    b.log(_("{chore}: {note}", chore=label(chore), note=note))
+    if check_only:
+        return note
+    if getattr(note, "problem", False):
+        b.chore_problems.append(label(chore))
+    if finished:
+        _write_down(b, cfg, chore, note, began)
+    elif start and getattr(note, "tried", True):
+        _count_start_try(b, cfg, chore, began)
+    return note
+
+
+def _attempt(b: Bot, cfg: dict[str, Any], chore: str, check_only: bool, day: turretfire.Day,
+             fire_along: bool) -> tuple[str, bool]:
+    """The chore itself: (what happened, whether it is done for the day). One that fails is told
+    and the others go on."""
+    try:
+        if chore == "construction":
+            if fire_along:
+                day.before_construction(b, cfg)
+            return construction(b, cfg, check_only, day.along(b, cfg, check_only) if fire_along else None)
+        if chore == "firing":
+            note, finished = turretfire.firing(b, cfg, check_only, day)
+            wrong = any(day.results.get(n) in turretfire.AGAIN for n in turretfire.settings_of(cfg).turrets)
+            return (problem(note) if wrong else note), finished
+        return DO[chore](b, cfg, check_only)
+    except Stopped as e:
+        if b.stop_event.is_set() or getattr(e, "final", False):
+            raise
+        return problem(str(e)), False
 
 
 def _write_down(b: Bot, cfg: dict[str, Any], chore: str, note: str, began: str) -> None:
@@ -885,18 +993,19 @@ def _deposit(b: Bot) -> tuple[str, bool]:
     empty = NO_DEPOSIT.search(town.menu_text(b)) is not None
     before, since = _money(b), said_mark(b)
     if b.choose(DEPOSIT) is None:
-        return _("the deposit income couldn't be chosen"), False
+        return problem(_("the deposit income couldn't be chosen")), False
     confirm(b)
     came, heard = _bank_answer(b, before, since)
     if came:
         return _("collected the deposit income: {what}", what=_money_text(came)), True
     if heard:
-        return (_("no deposit income came in: {why}", why="; ".join(heard)),
-                empty or any(NOTHING_MORE.search(s) for s in heard))
+        line = _("no deposit income came in: {why}", why="; ".join(heard))
+        nothing = empty or any(NOTHING_MORE.search(s) for s in heard)
+        return (line if nothing else problem(line)), nothing
     if empty:
         return _("no deposit in the bank, so no deposit income"), True
     if before is None:
-        return _("the bag couldn't be read, so what came in isn't known"), False
+        return problem(_("the bag couldn't be read, so what came in isn't known")), False
     return _("no deposit income came in, and the game said nothing"), False
 
 
@@ -940,7 +1049,7 @@ def _value_products(b: Bot, check_only: bool) -> tuple[list[str], bool]:
         return [s for s in said_since(b, since) if NO_CARD.search(s)]
     if why := _value_page(b, lambda: bool(no_card())):
         heard = no_card()
-        return (heard, True) if heard else ([why], False)
+        return (heard, True) if heard else ([problem(why)], False)
     first = _cards(b)
     if check_only:
         return ([_("Value Product incomes on the menu: {n}", n=len(first))] if first else []), True
@@ -956,7 +1065,7 @@ def _value_products(b: Bot, check_only: bool) -> tuple[list[str], bool]:
                 break
         got = _card_income(b, _card_at(_cards(b), first, k))
         if got is None:
-            missed.append(_("its entry couldn't be chosen"))
+            missed.append(problem(_("its entry couldn't be chosen")))
         elif got[0]:
             collected += 1
             for name, n in got[0].items():
@@ -964,17 +1073,18 @@ def _value_products(b: Bot, check_only: bool) -> tuple[list[str], bool]:
         elif any(NOTHING_MORE.search(s) for s in got[1]):
             taken += 1                 # "You have gotten the income of this value product today"
         else:
-            missed.append("; ".join(got[1]) or _("no answer from the game"))
+            missed.append(problem("; ".join(got[1])) if got[1] else _("no answer from the game"))
     lines: list[str] = []
     if collected:
         lines.append(_("Value Product incomes collected: {n} ({what})", n=collected, what=_money_text(total)))
     if taken:
         lines.append(_("Value Product incomes already collected today: {n}", n=taken))
     if missed:
-        lines.append(_("Value Product incomes not collected: {n} ({why})", n=len(missed),
-                       why="; ".join(dict.fromkeys(missed))))
+        line = _("Value Product incomes not collected: {n} ({why})", n=len(missed),
+                 why="; ".join(dict.fromkeys(missed)))
+        lines.append(problem(line) if any(getattr(m, "problem", False) for m in missed) else line)
     if cut:
-        lines.append(cut)
+        lines.append(problem(cut))
     return lines, not (missed or cut)
 
 
@@ -983,7 +1093,7 @@ def bank(b: Bot, cfg: dict[str, Any], check_only: bool) -> tuple[str, bool]:
     when the bank's menu was seen and the game answered each thing asked for: money that reached the
     bag, or its words that there is nothing more."""
     if why := _bank_menu(b):
-        return why, False
+        return problem(why), False
     got: list[str] = []
     answered = True
     if _has(b, DEPOSIT):
@@ -994,12 +1104,15 @@ def bank(b: Bot, cfg: dict[str, Any], check_only: bool) -> tuple[str, bool]:
             got.append(line)
             b.close_dialogs()
             if why := _bank_menu(b):
-                return "; ".join((*got, why)), False
+                return problem("; ".join((*got, why))), False
     if _has(b, VALUE_PRODUCT):
         lines, ok = _value_products(b, check_only)
         got += lines
         answered = answered and ok
-    return ("; ".join(got) or _("nothing to collect today")), answered and not check_only
+    note = "; ".join(got) or _("nothing to collect today")
+    if any(getattr(line, "problem", False) for line in got):
+        note = problem(note)
+    return note, answered and not check_only
 
 
 def _one_bounty(b: Bot, npc: str, check_only: bool) -> str:
@@ -1249,11 +1362,11 @@ def pet_rebirth(b: Bot, cfg: dict[str, Any], check_only: bool) -> tuple[str, boo
         return _used_up(pet, made), True
     stop = rebirth_stop(cfg)
     if stop is None:
-        return _("{pet}: no rebirth, the assets to stop at can't be read: set them again in Daily chores",
-                 pet=pet), False
+        return untried(_("{pet}: no rebirth, the assets to stop at can't be read: set them again in Daily chores",
+                         pet=pet), wrong=True), False
     why, name = _pet_page(b, pet)
     if why is not None:
-        return why, False
+        return problem(why), False
     left = _free_left(b) or 0
     before = _assets(b)
     held = _held_back(name, before, stop)
@@ -1268,10 +1381,10 @@ def pet_rebirth(b: Bot, cfg: dict[str, Any], check_only: bool) -> tuple[str, boo
         return _used_up(name, made), True
     if held:
         _stopped_at(b, pet, before)
-        return held, before is not None
+        return (held, True) if before is not None else (problem(held), False)
     n, after, why = _rebirths(b, pet, name, want - made, left, stop)
     if why and not n:
-        return why, False
+        return problem(why), False
     note = _("{pet}: free rebirths used: {n}, assets {before} -> {after}", pet=name, n=n, before=_shown(before),
              after=_shown(after))
     if not why:
@@ -1279,7 +1392,8 @@ def pet_rebirth(b: Bot, cfg: dict[str, Any], check_only: bool) -> tuple[str, boo
     reached = after is not None and why == _held_back(name, after, stop)
     if reached:
         _stopped_at(b, pet, after)
-    return "; ".join((note, why)), reached
+    note = "; ".join((note, why))
+    return (note if reached else problem(note)), reached
 
 
 def _new_member(lines: Iterable[str]) -> bool:
@@ -1314,14 +1428,14 @@ def _donation_list(b: Bot, pattern: str) -> tuple[str, bool] | None:
         if answer := _donation_answer(said_since(b, t0)):
             return answer, True
         if opened == town.SECTION_ABSENT:
-            return _("the Head of the inner hall offers no donation"), False
-        return _("the Head of the inner hall's donation list didn't come"), False
+            return problem(_("the Head of the inner hall offers no donation")), False
+        return problem(_("the Head of the inner hall's donation list didn't come")), False
     if _has(b, pattern):
         return None
     b.sleep(ANSWER_WAIT)
     if answer := _donation_answer(_shown_or_said(b, t0)):
         return answer, True
-    return _("the chosen donation isn't offered now"), False
+    return problem(_("the chosen donation isn't offered now")), False
 
 
 def _donation_result(b: Bot, since: int, cost: int, before: int | None, what: str) -> tuple[str, bool] | None:
@@ -1359,8 +1473,8 @@ def _donate(b: Bot, pattern: str, cost: int, what: str) -> tuple[str, bool]:
         heard = said_since(b, since)
         if confirmed or any(REFUSED.search(s) for s in heard):
             break
-    return _("the donation couldn't be confirmed: {why}",
-             why="; ".join(heard) or _("no answer from the game")), False
+    return problem(_("the donation couldn't be confirmed: {why}",
+                     why="; ".join(heard) or _("no answer from the game"))), False
 
 
 def donation(b: Bot, cfg: dict[str, Any], check_only: bool) -> tuple[str, bool]:
@@ -1369,7 +1483,7 @@ def donation(b: Bot, cfg: dict[str, Any], check_only: bool) -> tuple[str, bool]:
     pattern, cost = DONATIONS[kind]
     short = _("not enough arnebia above your reserve for a {n} arnebia donation", n=cost)
     if cost and not check_only and crafting.spare_arnebia(b) < cost:
-        return short, False
+        return untried(short), False         # (nothing walked to: not one of the day's tries)
     inner_hall(b)
     if other := _donation_list(b, pattern):
         return other
@@ -1864,7 +1978,7 @@ def _construction_note(t: _Builds, trouble: list[str], check_only: bool) -> tupl
             return _("builds made: {n}; {made} already made today", n=t.built, made=t.used), True
         return _("builds made: {n}", n=t.built), True
     if trouble:
-        return _("builds made: {n}; {why}", n=t.built, why="; ".join(trouble)), False
+        return problem(_("builds made: {n}; {why}", n=t.built, why="; ".join(trouble))), False
     if not t.places:
         return _("found no place to build"), False
     return _("builds made: {n}; no place took more today (places: {places})", n=t.built, places=places), True
@@ -1949,10 +2063,10 @@ def _feed(b: Bot, beast: str) -> tuple[str, bool]:
             return _fed(beast, confirmed)
         refused = [s for s in heard if REFUSED.search(s)]
         if refused:
-            return _("not fed: {why}", why="; ".join(refused)), False
+            return problem(_("not fed: {why}", why="; ".join(refused))), False
         confirmed = confirmed or pressed
-    return _("the feeding of {beast} couldn't be confirmed: {why}", beast=beast,
-             why="; ".join(heard) or _("no answer from the game")), False
+    return problem(_("the feeding of {beast} couldn't be confirmed: {why}", beast=beast,
+                     why="; ".join(heard) or _("no answer from the game"))), False
 
 
 def _chests_held(b: Bot) -> int | None:
@@ -2095,7 +2209,8 @@ def contribution_chests(b: Bot, cfg: dict[str, Any], check_only: bool) -> tuple[
         return note(made), True
     have = _contribution(b)
     if have is not None and have < CHEST_COST:
-        return _("not enough contribution for a Contribution Chest: {have} of {cost}", have=have, cost=CHEST_COST), False
+        return untried(_("not enough contribution for a Contribution Chest: {have} of {cost}", have=have,
+                         cost=CHEST_COST)), False          # (nothing walked to)
     can_pay = want - made if have is None else min(want - made, have // CHEST_COST)
     b.travel(CHEST_MAP, CHEST_SPOT)
     got = made
@@ -2107,7 +2222,8 @@ def contribution_chests(b: Bot, cfg: dict[str, Any], check_only: bool) -> tuple[
         if what == "would":
             return _("can exchange contribution for a Contribution Chest"), False
         if what != "got":
-            return note(got + (what == "unseen"), what), what == "over"
+            said = note(got + (what == "unseen"), what)
+            return (said if what in ("over", "poor") else problem(said)), what == "over"
         got += 1
     if got < want:
         return note(got, "poor"), False
@@ -2657,8 +2773,8 @@ def _nothing_to_share(name: str | None, now: float) -> tuple[str, bool] | None:
     if made >= SHARES_A_DAY:
         return _("shared arnebia {n} of {all} times today", n=made, all=SHARES_A_DAY), True
     if not _share_due(name, now, WAIT_MAX):
-        return _("this half hour's share is already made - the next one in {n} min",
-                 n=max(1, round(to_next_slot(now) / 60))), False
+        return untried(_("this half hour's share is already made - the next one in {n} min",
+                         n=max(1, round(to_next_slot(now) / 60)))), False
     return None
 
 
@@ -2667,7 +2783,7 @@ def _nothing_in_the_room(b: Bot, use: str, minutes: int, practise: int) -> tuple
     if done_today(who(b)).get(NO_ENTRY_LEFT) and atlas.kind(b.map_id()) != "secret_room":   # (inside: it goes on)
         return _("no secret room entry left today"), True
     if use in PRACTISING and not minutes:
-        return _("no practice minutes set"), False
+        return untried(_("no practice minutes set")), False
     if use == "train" and not practise:
         return _("today's practice in the secret room is done"), True
     return None if practise else _nothing_to_share(who(b), b.clock.time())
@@ -2693,25 +2809,39 @@ def secret_room(b: Bot, cfg: dict[str, Any], check_only: bool):
     if nothing := _nothing_in_the_room(b, use, minutes, practise):
         _out_if_inside(b)           # (left in there by a Stop: the drop time would run on)
         return nothing
-    day = daily.game_day()
+    day, was = daily.game_day(), _room_got(who(b))
     try:
         made, where = share_visit(b, cfg, practise, share=share)
     except Respawned:           # (on the way or in the room: the chore is told, the others go on)
         raise Stopped(_("died on the secret room visit")) from None
     except Stopped as e:
-        if use != "train" or secretroom.ends_the_run(b, e) or not done_today(who(b)).get(NO_TIME_LEFT):
+        if secretroom.ends_the_run(b, e):
             raise
-        return _("today's practice in the secret room is done"), True
+        if use == "train" and done_today(who(b)).get(NO_TIME_LEFT):
+            return _("today's practice in the secret room is done"), True
+        if done_today(who(b)).get(NO_ENTRY_LEFT):    # (none left today: nothing went wrong)
+            return str(e), False
+        raise
     same_day = daily.game_day() == day            # (past the game's midnight, the new day's is still due)
     if not share:
         if not where:
-            return _("no practice in the secret room this time"), False
+            return untried(_("no practice in the secret room this time")), False
         # (an assistant gone before its time: the rest is still to practise)
-        return _("{room}: practised in the secret room", room=where), same_day and b.room_ended != "gone"
-    if not where:               # (the practice was refused, with no share to make: nowhere was gone)
-        return _nothing_to_share(who(b), b.clock.time()) or (_("no practice in the secret room this time"), False)
-    return _("{room}: shared arnebia {n} of {all} times today", room=where, n=made, all=SHARES_A_DAY), \
-        same_day and made >= SHARES_A_DAY
+        note = _("{room}: practised in the secret room", room=where)
+        done = same_day and b.room_ended != "gone"
+    elif not where:             # (the practice was refused, with no share to make: nowhere was gone)
+        return _nothing_to_share(who(b), b.clock.time()) or (
+            untried(_("no practice in the secret room this time")), False)
+    else:
+        note = _("{room}: shared arnebia {n} of {all} times today", room=where, n=made, all=SHARES_A_DAY)
+        done = same_day and made >= SHARES_A_DAY
+    # a visit that shared or practised isn't done for the day, but it is no failed try either
+    return (untried(note) if _room_got(who(b)) != was else note), done
+
+
+def _room_got(name: str | None) -> tuple[int, int]:
+    """(shares made, seconds practised by the chore) today."""
+    return shares(name)[0], int(done_today(name).get(PRACTISED) or 0)
 
 
 def firing(b: Bot, cfg: dict[str, Any], check_only: bool) -> tuple[str, bool]:

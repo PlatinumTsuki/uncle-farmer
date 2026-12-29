@@ -58,7 +58,11 @@ def _lose_xp(b: Bot, check: bool, o: Mapping[str, Any]) -> object:
 
 def _chores(b: Bot, check: bool, o: Mapping[str, Any]) -> object:
     from . import chores
-    return chores.run(b, chores.config(b.p), check, o.get("only") or None)
+    # starting_up: the run is at its start (its box, or its Before farming list): a chore that can't
+    # finish gets a few tries a day there
+    return chores.run(b, chores.config(b.p), check, o.get("only") or None,
+                      start=bool(getattr(b, "starting_up", False)) and not check,
+                      refused=bool(o.get("refused")))
 
 
 def _bounties(b: Bot, check: bool, _o: Mapping[str, Any]) -> object:
