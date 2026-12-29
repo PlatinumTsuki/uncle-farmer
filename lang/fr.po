@@ -12344,10 +12344,8 @@ msgstr ""
 msgid "the game sent no bag to check the result against"
 msgstr "le jeu n'a envoyé aucun sac pour vérifier le résultat"
 
-msgid ""
-"the game showed no friends list. A character with no friends in the game needs another choice in \"Who to spare\""
-msgstr ""
-"le jeu n'a montré aucune liste d'amis. Un personnage sans amis dans le jeu doit prendre un autre choix dans « Qui épargner »"
+msgid "the game showed no friends list"
+msgstr "le jeu n'a pas affiché la liste d'amis"
 
 msgid "the game shows: {shown}"
 msgstr "le jeu affiche : {shown}"
@@ -15754,6 +15752,11 @@ msgstr "{zone} ({map}) est une zone dangereuse : le bot n'y entre pas"
 
 #~ msgid "the game said nothing about {item} - look in the bag"
 #~ msgstr "le jeu n'a rien dit pour {item} - regardez dans le sac"
+
+#~ msgid ""
+#~ "the game showed no friends list. A character with no friends in the game needs another choice in \"Who to spare\""
+#~ msgstr ""
+#~ "le jeu n'a montré aucune liste d'amis. Un personnage sans amis dans le jeu doit prendre un autre choix dans « Qui épargner »"
 
 #~ msgid ""
 #~ "this JSON file doesn't contain character settings: it must be an export from Uncle Farmer or a whole saved profile (its identity, attack keys or PK mode in it), not a few settings alone, which would reset all the others"

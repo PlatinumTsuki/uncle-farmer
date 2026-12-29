@@ -11565,8 +11565,7 @@ msgstr ""
 msgid "the game sent no bag to check the result against"
 msgstr ""
 
-msgid ""
-"the game showed no friends list. A character with no friends in the game needs another choice in \"Who to spare\""
+msgid "the game showed no friends list"
 msgstr ""
 
 msgid "the game shows: {shown}"

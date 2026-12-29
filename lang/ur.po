@@ -12277,10 +12277,8 @@ msgstr ""
 msgid "the game sent no bag to check the result against"
 msgstr "game ne result check karne ke liye koi bag nahi bheja"
 
-msgid ""
-"the game showed no friends list. A character with no friends in the game needs another choice in \"Who to spare\""
-msgstr ""
-"game ne koi friends list nahin dikhayi. Jis character ke game mein koi dost nahin, woh \"Kin ko chhor den\" mein doosra intikhab chune"
+msgid "the game showed no friends list"
+msgstr "game ne friends ki list nahi dikhayi"
 
 msgid "the game shows: {shown}"
 msgstr "game dikha raha hai: {shown}"
@@ -15675,6 +15673,11 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 
 #~ msgid "the game said nothing about {item} - look in the bag"
 #~ msgstr "{item} ke baare mein game ne kuch nahin kaha - bag dekhein"
+
+#~ msgid ""
+#~ "the game showed no friends list. A character with no friends in the game needs another choice in \"Who to spare\""
+#~ msgstr ""
+#~ "game ne koi friends list nahin dikhayi. Jis character ke game mein koi dost nahin, woh \"Kin ko chhor den\" mein doosra intikhab chune"
 
 #~ msgid ""
 #~ "this JSON file doesn't contain character settings: it must be an export from Uncle Farmer or a whole saved profile (its identity, attack keys or PK mode in it), not a few settings alone, which would reset all the others"

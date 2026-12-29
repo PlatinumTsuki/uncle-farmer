@@ -12154,10 +12154,8 @@ msgstr ""
 msgid "the game sent no bag to check the result against"
 msgstr ""
 
-msgid ""
-"the game showed no friends list. A character with no friends in the game needs another choice in \"Who to spare\""
-msgstr ""
-"o jogo não mostrou nenhuma lista de amigos. Um personagem sem amigos no jogo precisa de outra opção em \"Quem poupar\""
+msgid "the game showed no friends list"
+msgstr "o jogo não mostrou a lista de amigos"
 
 msgid "the game shows: {shown}"
 msgstr "o jogo mostra: {shown}"
@@ -15408,6 +15406,11 @@ msgstr ""
 
 #~ msgid "the game said nothing about {item} - look in the bag"
 #~ msgstr "o jogo não disse nada sobre {item} - veja na bolsa"
+
+#~ msgid ""
+#~ "the game showed no friends list. A character with no friends in the game needs another choice in \"Who to spare\""
+#~ msgstr ""
+#~ "o jogo não mostrou nenhuma lista de amigos. Um personagem sem amigos no jogo precisa de outra opção em \"Quem poupar\""
 
 #~ msgid "until the next level needs at least"
 #~ msgstr "até que falte pelo menos esta quantidade para o próximo nível"

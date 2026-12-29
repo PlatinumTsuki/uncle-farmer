@@ -6,7 +6,7 @@
 
 - A new list on the Turret firing page, **Who to spare**, with four choices: everyone close to me, trusted players and my other characters, friends in the game and my other characters, or only the names below (what the bot did before). The names you typed are spared with every choice.
 - **This spares more players than before.** The choice unless you change it, for profiles saved before too, is **Everyone close to me**: your other characters, your team, your trusted players and your friends in the game are no longer shot. Choose **Only the names below** to shoot as before.
-- When a list your choice needs can't be read, nothing is fired, the bot says why, and it doesn't count as one of the turret's tries. A character with no friends in the game gets this with the first and third choices: choose another.
+- When a list your choice needs can't be read, nothing is fired, the bot says why, and it doesn't count as one of the turret's tries.
 - Each player hit is said at once, not only in the summary at the end.
 
 **Daily chores: only what the game confirms is written down** (untested in game)

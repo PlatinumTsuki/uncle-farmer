@@ -95,10 +95,7 @@ def _in(players: list[tuple[int, str]]) -> Close:
 
 
 def _friends(b: Bot) -> Close:
-    # (no row read: no friends, or a list that didn't come - the two can't be told apart)
-    return _in(_asked(b, lambda: teamlead.friend_rows(b) or None, _(
-        "the game showed no friends list. A character with no friends in the game needs another choice "
-        "in \"Who to spare\"")))
+    return _in(_asked(b, lambda: teamlead.friend_rows(b), _("the game showed no friends list")))
 
 
 def _team(b: Bot) -> Close:

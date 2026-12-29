@@ -95,7 +95,8 @@ class Turrets:
                 ("Wolves team", "members") if self.team else ("Create a team", None), ("friends", "friends")]
 
     def friends_page(self, g: Game) -> list[Entry]:
-        return [("%s; Elf; female ; level 69" % name, None) for name, _pid in self.friends]
+        return [("%s; Elf; female ; level 69" % name, None) for name, _pid in self.friends] \
+            or [("No friends yet", None)]
 
     def members_page(self, g: Game) -> list[Entry]:
         return [("%s;%d" % member, None) for member in self.team]

@@ -1543,7 +1543,7 @@ Whatever you choose, the names in **Players never to shoot** are spared too. Add
 - **Friends in the game** are those of the game's own friends list, online or not.
 - **Your team** is the team's member list at the time of the shot.
 
-If a list your choice needs can't be read, the turret doesn't fire and the bot says why. This doesn't count as one of the turret's tries: the next chores run tries again. The bot can't tell an empty friends list from one that didn't show, so with no friends in the game, choose another option.
+If a list your choice needs can't be read, the turret doesn't fire and the bot says why. This doesn't count as one of the turret's tries: the next chores run tries again.
 
 If nobody can be shot, the bot doesn't fire. It tries again on the next chores run that day (see "When the shots are made" for how many times).
 

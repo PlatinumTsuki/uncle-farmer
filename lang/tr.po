@@ -11948,10 +11948,8 @@ msgstr ""
 msgid "the game sent no bag to check the result against"
 msgstr ""
 
-msgid ""
-"the game showed no friends list. A character with no friends in the game needs another choice in \"Who to spare\""
-msgstr ""
-"oyun bir arkadaş listesi göstermedi. Oyunda arkadaşı olmayan bir karakter \"Korunacak kimler\" için başka bir seçenek seçmeli"
+msgid "the game showed no friends list"
+msgstr "oyun arkadaş listesini göstermedi"
 
 msgid "the game shows: {shown}"
 msgstr ""
@@ -15077,6 +15075,11 @@ msgstr ""
 
 #~ msgid "the game said nothing about {item} - look in the bag"
 #~ msgstr "oyun {item} için hiçbir şey demedi - çantaya bak"
+
+#~ msgid ""
+#~ "the game showed no friends list. A character with no friends in the game needs another choice in \"Who to spare\""
+#~ msgstr ""
+#~ "oyun bir arkadaş listesi göstermedi. Oyunda arkadaşı olmayan bir karakter \"Korunacak kimler\" için başka bir seçenek seçmeli"
 
 #~ msgid "until the next level needs at least"
 #~ msgstr "sonraki seviye en az şu kadar isteyene kadar"

@@ -192,6 +192,7 @@ def no_action_menu(t: Turrets, monkeypatch: pytest.MonkeyPatch) -> None:
 
 def no_friends(t: Turrets, monkeypatch: pytest.MonkeyPatch) -> None:
     t.friends = []
+    t.g.pages["friends"] = [("Please wait", None)]              # the list didn't come
 
 
 def no_members(t: Turrets, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -252,6 +253,13 @@ def test_a_friends_list_that_comes_the_third_time_is_read(world: type[Game]) -> 
     t.g.pages.update(friends=slow, action=action)
     chores.run(as_bot(t.g), own_cfg("friends"))
     assert len(asked) == turretspare.ASKS and t.fired == {67: "Stranger"}
+
+
+def test_a_character_with_no_friends_still_fires(world: type[Game]) -> None:
+    t = area(world, row("Stranger", 60))
+    t.friends = []                                              # the game says "No friends yet"
+    chores.run(as_bot(t.g), own_cfg("friends"))
+    assert t.fired == {67: "Stranger"}
 
 
 # ---------------------------------------------------------------------------------------- said at once
