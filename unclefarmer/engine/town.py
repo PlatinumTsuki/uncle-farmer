@@ -595,13 +595,15 @@ SECTION_ASKS = 3        # an NPC's second menu that doesn't come is asked for th
 SECTION_ASK_GAP = 2.0   # seconds the game is given before the NPC is spoken to again
 
 
-def open_section_asked(b: Bot, pattern: str, again: Callable[[], object], what: str) -> str:
+def open_section_asked(b: Bot, pattern: str, again: Callable[[], object], what: str,
+                       final: Callable[[], bool] | None = None) -> str:
     """open_section, asked again when the game closed its menu and showed no sub-menu (seen live
     2026-11-29: the next ask worked at once). SECTION_OPENED; SECTION_ABSENT when a menu is up that
     has no such entry (the game's own answer: no second ask; a menu still showing the entry means
     the choice went unheard, and is asked again); SECTION_SILENT when no menu came after
     SECTION_ASKS asks (or the map changed meanwhile: never spoken to again from elsewhere). `again`
-    speaks to the NPC once more and leaves its first menu open."""
+    speaks to the NPC once more and leaves its first menu open. final: True once the game has
+    answered in words instead of a menu (a refusal): no further ask."""
     start = b.map_id()
     for ask in range(SECTION_ASKS):
         if open_section(b, pattern):
@@ -611,7 +613,7 @@ def open_section_asked(b: Bot, pattern: str, again: Callable[[], object], what: 
         if int(shown.get("open") or 0) and not (top and b.find_entry(top, pattern) is not None):
             return SECTION_ABSENT       # a menu without that entry. With the entry still listed the
                                         # game ignored the choice: that is a menu that didn't come
-        if ask + 1 >= SECTION_ASKS or b.map_id() != start:
+        if ask + 1 >= SECTION_ASKS or b.map_id() != start or (final is not None and final()):
             break
         b.log(_("the {what}'s menu didn't come - asking once more", what=what))
         b.close_dialogs()

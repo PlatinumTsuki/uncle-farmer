@@ -110,6 +110,9 @@ class Game:
         d = self.dialog()
         return d if bool(d["open"]) == want_open else None
 
+    def wait_menu_change(self, before: dict[str, Any] | None, seconds: float = 0.4, depth: int = 1) -> dict[str, Any]:
+        return self.dialog()
+
     def close_dialogs(self) -> None:
         self.page = None
 
@@ -774,7 +777,7 @@ def test_two_contribution_chests_are_exchanged_and_counted_from_the_bag(world: t
     g = chest_game()
     out = chores.run(as_bot(g), cfg(contribution_chests=True))
     assert g.chests == 2 and g.went == (chores.CHEST_MAP, chores.CHEST_SPOT)
-    assert out == [("contribution_chests", "got 2 Contribution Chests")]
+    assert out == [("contribution_chests", "Contribution Chests exchanged today: 2")]
     assert "contribution_chests" in chores.done_today("Hero")
 
 
@@ -787,7 +790,7 @@ def test_the_chest_count_is_kept_to_what_the_player_set(world: type[Game]) -> No
 def test_the_game_s_daily_limit_ends_the_chests_for_today(world: type[Game]) -> None:
     g = chest_game(left=1)
     out = chores.run(as_bot(g), cfg(contribution_chests=True))
-    assert g.chests == 1 and out[0][1] == "got 1 Contribution Chests; the game allows no more today"
+    assert g.chests == 1 and out[0][1] == "Contribution Chests exchanged today: 1; the game allows no more today"
     assert "contribution_chests" in chores.done_today("Hero")
 
 
@@ -819,7 +822,7 @@ def test_the_sheet_limits_the_chests_to_what_it_can_pay_for(world: type[Game]) -
     g = chest_game()
     g.contribution = 9999
     out = chores.run(as_bot(g), cfg(contribution_chests=True))
-    assert g.chests == 1 and out[0][1] == "got 1 Contribution Chests; not enough contribution for another"
+    assert g.chests == 1 and out[0][1] == "Contribution Chests exchanged today: 1; not enough contribution for another"
 
 
 def test_check_only_exchanges_nothing(world: type[Game]) -> None:
@@ -1241,8 +1244,8 @@ def test_fed_today_said_after_the_confirm_ends_the_wait_for_arnebia(monkeypatch:
             self.clock.advance(s)
     b = B()
     start = b.clock.time()
-    assert chores._paid(as_bot(b), 0, 3) is False and b.clock.time() == start     # pyright: ignore[reportPrivateUsage]
-    assert chores._paid(as_bot(b), 0) is False and b.clock.time() - start >= chores.PAID_WAIT  # pyright: ignore[reportPrivateUsage]
+    assert chores._reward_came(as_bot(b), 0, 3) is False and b.clock.time() == start     # pyright: ignore[reportPrivateUsage]
+    assert chores._reward_came(as_bot(b), 0) is False and b.clock.time() - start >= chores.REWARD_WAIT  # pyright: ignore[reportPrivateUsage]
 
 
 def test_no_entry_at_another_gangs_guard_is_heard_at_once(monkeypatch: pytest.MonkeyPatch) -> None:

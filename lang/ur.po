@@ -306,6 +306,9 @@ msgstr ""
 msgid "&Fix the speed of voice messages the game plays by itself"
 msgstr "Game ke khud bajaaye voice messages ki &raftaar theek karein"
 
+msgid "&Free rebirths a day (the game gives 2):"
+msgstr "Roz ke muf&t rebirth (game 2 deta hai):"
+
 msgid "&Friday"
 msgstr "&Jumma"
 
@@ -1474,6 +1477,10 @@ msgstr "Meri chuni hui jagah par"
 msgid "At the &end of the chain:"
 msgstr "Chain ke aakhir &par:"
 
+msgid ""
+"At the start of every plan or script run, &first do the day's chores not done yet"
+msgstr "Har plan ya script run ke shuru mein &pehle din ke baqi kaam karein"
+
 msgid "Attack keys: enter keys separated by spaces, for example: j y . h"
 msgstr ""
 "Attack keys: keys ko space se alag kar ke likhein, misal ke taur par: j y . h"
@@ -2029,9 +2036,9 @@ msgid "Connecting..."
 msgstr "Jura ja raha hai..."
 
 msgid ""
-"Construction &builds a day (the game allows 2; free, each pays contribution and arnebia):"
+"Construction &builds a day, 0 for none (the game allows 2; free, each pays contribution and arnebia):"
 msgstr ""
-"Roz ki &tameerat (game 2 deta hai; muft, har ek contribution aur arnebia deti hai):"
+"Roz ki &tameerat, 0 ka matlab koi nahi (game 2 deta hai; muft, har ek contribution aur arnebia deti hai):"
 
 msgid "Construction &scanner"
 msgstr "Co&nstruction scanner"
@@ -2054,8 +2061,11 @@ msgstr "Hissa"
 msgid "Contribution Chests"
 msgstr "Contribution Chests"
 
-msgid "Contribution Chests a day (the game allows 2):"
-msgstr "Roz ke Contribution Chests (game 2 deta hai):"
+msgid "Contribution Chests a &day (the game allows 2):"
+msgstr "Roz ke Contribution &Chests (game 2 deta hai):"
+
+msgid "Contribution Chests exchanged today: {n}"
+msgstr "Aaj exchange kiye gaye Contribution Chests: {n}"
 
 msgid "Cop&y all"
 msgstr "Sab cop&y karein"
@@ -2375,11 +2385,6 @@ msgstr "Cheez phenk dein"
 
 msgid "Do nothing"
 msgstr "Kuch na karein"
-
-msgid ""
-"Do the day's chores at the start of the &first plan or script run each game day"
-msgstr ""
-"Har game din ke &pehle plan ya script run ke shuru mein din ke kaam karein"
 
 msgid "Does not match"
 msgstr "Nahin milta"
@@ -2792,9 +2797,6 @@ msgstr "Game zabardasti band karein"
 
 msgid "Force-close th&is game"
 msgstr "Is game ko &zabardasti band karein"
-
-msgid "Free rebirths a day (the game gives 2):"
-msgstr "Roz ke muft rebirth (game 2 deta hai):"
 
 msgid "Friday"
 msgstr "Jumma"
@@ -4088,6 +4090,10 @@ msgstr ""
 
 msgid "Never shoot"
 msgstr ""
+
+msgid "Never spend arnebia belo&w (the donation and every other tool):"
+msgstr ""
+"&Is se kam arnebia kabhi kharch na karein (donation aur har tool ke liye):"
 
 msgid "Never spend arnebia belo&w:"
 msgstr "&Is se kam arnebia kabhi kharch na karein:"
@@ -8756,6 +8762,9 @@ msgid "couldn't walk to the cable car's door ({why}) - waiting to be put out"
 msgstr ""
 "cable car ke darwaze tak nahin ja sake ({why}) - bahar nikale jane ka intezar"
 
+msgid "couldn't write down what was done today: {err}"
+msgstr "aaj ka kiya hua likha nahi ja saka: {err}"
+
 msgid "couldn't {what} the experience card: {why} - trying again in a minute"
 msgstr ""
 "experience card {what} nahi ho saka: {why} - ek minute baad dobara koshish"
@@ -8809,6 +8818,12 @@ msgstr "deposit equipment"
 
 msgid "died and came back outside {map}"
 msgstr "mar kar {map} se bahar wapas aaya"
+
+msgid "died during the day's chores - going on with them"
+msgstr "din ke kaam ke dauran mar gaye - kaam jaari hain"
+
+msgid "died every time during the day's chores - leaving them for now"
+msgstr "din ke kaam ke dauran har baar mar gaye - kaam filhal chhor rahe hain"
 
 msgid "died in {map}: coming back in the city, the whole map is poisoned"
 msgstr ""
@@ -9248,18 +9263,6 @@ msgstr "{way} dhakel kar nikal gaye"
 
 msgid "got out: walked to {cell}"
 msgstr "nikal gaye: {cell} tak chal kar"
-
-msgid "got {n} Contribution Chests"
-msgstr "{n} Contribution Chests mile"
-
-msgid "got {n} Contribution Chests; not enough contribution for another"
-msgstr "{n} Contribution Chests mile; agle ke liye contribution kam hai"
-
-msgid "got {n} Contribution Chests; the game allows no more today"
-msgstr "{n} Contribution Chests mile; game aaj mazeed nahi deta"
-
-msgid "got {n} Contribution Chests; {why}"
-msgstr "{n} Contribution Chests mile; {why}"
 
 msgid "handwears"
 msgstr "dastane"
@@ -9894,9 +9897,6 @@ msgid "no cave lets in level {n} yet (the lowest needs level {low})"
 msgstr ""
 "abhi koi ghaar level {n} ko andar nahi jaane deta (sab se neeche wale ko level {low} chahiye)"
 
-msgid "no chest came into the bag"
-msgstr "bag mein koi chest nahi aaya"
-
 msgid "no chest found in {n} minutes - back to farming"
 msgstr "{n} minutes mein koi chest nahin mila - wapas farming"
 
@@ -10059,6 +10059,9 @@ msgstr "koi wajah nahi batayi"
 
 msgid "no red potions left - healing with skills only"
 msgstr "red potions khatam - sirf skills se shifa"
+
+msgid "no reward came from the {post}"
+msgstr "{post} se koi inaam nahi aaya"
 
 msgid "no runs yet"
 msgstr "abhi koi run nahi"
@@ -10246,6 +10249,9 @@ msgstr ""
 
 msgid "not enough contribution for a Contribution Chest: {have} of {cost}"
 msgstr "Contribution Chest ke liye contribution kam hai: {cost} mein se {have}"
+
+msgid "not enough contribution for another"
+msgstr "ek aur ke liye contribution kaafi nahi"
 
 msgid "not enough fusion power ({n}) to cross {map} - waiting at the entrance"
 msgstr ""
@@ -11555,6 +11561,9 @@ msgstr "Gem Maker {n} rounds ke baad ruk gaya"
 msgid "the Head of the inner hall offers no donation"
 msgstr "andarune hall ka sardar chanda nahi le raha"
 
+msgid "the Head of the inner hall's donation list didn't come"
+msgstr "Head of inner hall ki donation list nahi aayi"
+
 msgid "the Highland Entrance offers no Occupied Highlands"
 msgstr "Highland Entrance par Occupied Highlands nahi hai"
 
@@ -11578,6 +11587,9 @@ msgstr ""
 
 msgid "the Pet Trainer offers no rebirth"
 msgstr "Pet Trainer rebirth nahi de raha"
+
+msgid "the Pet Trainer's list of pets didn't come"
+msgstr "Pet Trainer ki pets ki list nahi aayi"
 
 msgid "the Pharmacist didn't ask how many {potion} to fuse"
 msgstr "Pharmacist ne nahi poocha ke kitne {potion} fuse karne hain"
@@ -11688,6 +11700,9 @@ msgstr "Sound Silencer ki list game mein wapas laga di gayi"
 
 msgid "the Sound Silencer's list wasn't put back: {err}"
 msgstr "Sound Silencer ki list wapas nahin lagayi ja saki: {err}"
+
+msgid "the Value Product list didn't come"
+msgstr "Value Product ki list nahi aayi"
 
 msgid "the account is banned or may not log in"
 msgstr "account banned hai ya use login ki ijazat nahi"
@@ -11945,6 +11960,9 @@ msgstr ""
 msgid "the end place is in {map}: staying out of it"
 msgstr "end place {map} mein hai: us se bahar hi rahenge"
 
+msgid "the exchange couldn't be confirmed"
+msgstr "exchange confirm nahi ho saka"
+
 msgid ""
 "the fee or the materials went but no new piece showed - stopping; look in the bag"
 msgstr ""
@@ -11962,6 +11980,9 @@ msgid ""
 "the fusion beast waits {secs} s: the game refuses one this soon after a death"
 msgstr ""
 "fusion beast {secs} s intezar karta hai: game maut ke itni jaldi baad koi fusion beast nahi deta"
+
+msgid "the game allows no more today"
+msgstr "game aaj aur ijazat nahi deta"
 
 msgid "the game asked another price ({words})"
 msgstr "game ne koi aur qeemat poochi ({words})"
@@ -12290,6 +12311,9 @@ msgstr "pichhle 30 din"
 msgid "the last 7 days"
 msgstr "pichhle 7 din"
 
+msgid "the last exchange was confirmed but no chest was seen in the bag"
+msgstr "aakhri exchange confirm hua magar bag mein koi chest nazar nahi aaya"
+
 msgid ""
 "the last purchase went through before the stop: the piece is the transfer's"
 msgstr "aakhri khareed rukne se pehle ho gayi: cheez muntaqili ki hai"
@@ -12531,6 +12555,9 @@ msgstr "{item} ki khareed baste mein nazar nahi aayi ({said})"
 
 msgid "the quick phrase"
 msgstr "quick phrase"
+
+msgid "the rebirth couldn't be chosen"
+msgstr "rebirth chuna nahi ja saka"
 
 msgid "the ride from {map} never arrived"
 msgstr "{map} se sawari kabhi nahi pohanchi"
@@ -12850,6 +12877,9 @@ msgstr "{npc} ne nahi kaha - logs\\dialogs.log dekhein"
 
 msgid "the {npc}'s next menu didn't open"
 msgstr "{npc} ka agla menu nahi khula"
+
+msgid "the {post} didn't answer"
+msgstr "{post} ne jawab nahi diya"
 
 msgid "the {post} is at 100%: leaving it for now"
 msgstr "{post} 100% par hai: abhi chhor rahe hain"
@@ -13526,6 +13556,9 @@ msgstr ""
 msgid "{channel}: {room}"
 msgstr "{channel}: {room}"
 
+msgid "{chore}: a new game day began meanwhile - not written down as done"
+msgstr "{chore}: is dauran game ka naya din shuru ho gaya - ho chuka nahi likha"
+
 msgid "{chore}: {note}"
 msgstr "{chore}: {note}"
 
@@ -14163,6 +14196,9 @@ msgstr "{name}: {what}"
 msgid "{note} - tried {n} times today, left until the next game day"
 msgstr "{note} - aaj {n} baar koshish hui, agle game din tak chhor diya"
 
+msgid "{note}; already done today, so Start would leave it"
+msgstr "{note}; aaj pehle hi ho chuka, Shuru dobara nahi karega"
+
 msgid "{now} of {top} ({pct}%)"
 msgstr "{top} mein se {now} ({pct}%)"
 
@@ -14196,6 +14232,9 @@ msgstr ""
 
 msgid "{npc} was {far}; menu open: {menu}"
 msgstr "{npc} {far} tha; khula menu: {menu}"
+
+msgid "{npc}'s exchange question didn't come"
+msgstr "{npc} ka exchange wala sawaal nahi aaya"
 
 msgid "{npc}'s menu didn't open its list - trying the next nearest shop"
 msgstr ""
@@ -14458,8 +14497,14 @@ msgid "{pet} is out, but not in sight - its potions wait until it is"
 msgstr ""
 "{pet} bahar hai lekin nazar nahi aa raha - uske potions tab tak intezar karenge"
 
+msgid "{pet}'s rebirth page didn't come"
+msgstr "{pet} ka rebirth page nahi aaya"
+
 msgid "{pet}: assets {assets}; {free}"
 msgstr "{pet}: assets {assets}; {free}"
+
+msgid "{pet}: free rebirths made today: {n}"
+msgstr "{pet}: aaj kiye gaye muft rebirth: {n}"
 
 msgid "{pet}: no free rebirth left today"
 msgstr "{pet}: aaj koi muft rebirth baqi nahi"
@@ -14970,6 +15015,14 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 #~ msgid "Check health, mana and pet vitals at start and during &combat only"
 #~ msgstr "Health, mana aur pet ke vitals sirf shuru aur &combat mein check karein"
 
+#~ msgid ""
+#~ "Construction &builds a day (the game allows 2; free, each pays contribution and arnebia):"
+#~ msgstr ""
+#~ "Roz ki &tameerat (game 2 deta hai; muft, har ek contribution aur arnebia deti hai):"
+
+#~ msgid "Contribution Chests a day (the game allows 2):"
+#~ msgstr "Roz ke Contribution Chests (game 2 deta hai):"
+
 #~ msgid "Couldn't assign {binding} to {key}."
 #~ msgstr "{binding} ko {key} par nahi laga sake."
 
@@ -14991,6 +15044,11 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 #~ msgid ""
 #~ "Do the day's chores at the start of the &first farming run each game day"
 #~ msgstr "Har game din ke &pehle farming run ke shuru mein din ke kaam karein"
+
+#~ msgid ""
+#~ "Do the day's chores at the start of the &first plan or script run each game day"
+#~ msgstr ""
+#~ "Har game din ke &pehle plan ya script run ke shuru mein din ke kaam karein"
 
 #~ msgid "End the run with the &hearthstone"
 #~ msgstr "Run ko &hearthstone se khatam karein"
@@ -15025,6 +15083,9 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 
 #~ msgid "Fighting settings: set as theirs, but not each skill's use"
 #~ msgstr "Fighting settings: unke jaisi set, magar har skill ka use nahi"
+
+#~ msgid "Free rebirths a day (the game gives 2):"
+#~ msgstr "Roz ke muft rebirth (game 2 deta hai):"
 
 #~ msgid "Gang announcement"
 #~ msgstr "Gang announcement"
@@ -15357,6 +15418,18 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 #~ msgid "going into a dungeon"
 #~ msgstr "dungeon mein ja rahe hain"
 
+#~ msgid "got {n} Contribution Chests"
+#~ msgstr "{n} Contribution Chests mile"
+
+#~ msgid "got {n} Contribution Chests; not enough contribution for another"
+#~ msgstr "{n} Contribution Chests mile; agle ke liye contribution kam hai"
+
+#~ msgid "got {n} Contribution Chests; the game allows no more today"
+#~ msgstr "{n} Contribution Chests mile; game aaj mazeed nahi deta"
+
+#~ msgid "got {n} Contribution Chests; {why}"
+#~ msgstr "{n} Contribution Chests mile; {why}"
+
 #~ msgid "in {zone} with nothing to protect us - leaving it"
 #~ msgstr "{zone} mein koi hifazat nahi - bahar nikal rahe hain"
 
@@ -15365,6 +15438,9 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 
 #~ msgid "made {n} batches of potions"
 #~ msgstr "potions ke {n} batch banaye"
+
+#~ msgid "no chest came into the bag"
+#~ msgstr "bag mein koi chest nahi aaya"
 
 #~ msgid "no room with a free place for this level"
 #~ msgstr "is level ke liye koi khali jagah wala kamra nahi"

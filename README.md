@@ -65,7 +65,7 @@ Uncle Farmer has plenty of features to help with everyday farming and more compl
 
 - 🎒 **Bag and supplies:** Decide which shards and items to throw away, keep, store, or sell. Restock potions and food from the storehouse or shops. You can also have the bot unload items or stop when your bag is full or the day's drop time runs out.
 
-- 📅 **Daily chores:** Handle daily tasks such as banking income, hunting bounties, free pet rebirths, gang donations and construction, and sharing arnebia in the secret room.
+- 📅 **Daily chores:** Handle daily tasks such as banking income, free pet rebirths, Contribution Chests, gang donations, construction and feeding, turret firing, and sharing arnebia in the secret room.
 
 - 💎 **Gem Maker and Equipment Enhancer:** Turn shards into gems, combine gems into higher-level ones, and enhance your equipment with protection runes. Uncle Farmer respects your arnebia reserve and won't spend below it.
 

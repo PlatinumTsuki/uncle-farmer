@@ -306,6 +306,9 @@ msgstr ""
 msgid "&Fix the speed of voice messages the game plays by itself"
 msgstr "&Corrigir a velocidade das mensagens de voz reproduzidas pelo jogo"
 
+msgid "&Free rebirths a day (the game gives 2):"
+msgstr "Renascimentos gratuitos por dia (o jogo oferec&e 2):"
+
 msgid "&Friday"
 msgstr "Sexta-&feira"
 
@@ -1475,6 +1478,11 @@ msgstr "Em um local que eu escolher"
 msgid "At the &end of the chain:"
 msgstr "No &fim da corrente:"
 
+msgid ""
+"At the start of every plan or script run, &first do the day's chores not done yet"
+msgstr ""
+"No início de cada execução de plano ou script, fazer &primeiro as tarefas do dia ainda não feitas"
+
 msgid "Attack keys: enter keys separated by spaces, for example: j y . h"
 msgstr ""
 "Teclas de ataque: informe as teclas separadas por espaços, por exemplo: j y . h"
@@ -2031,9 +2039,9 @@ msgid "Connecting..."
 msgstr "Conectando..."
 
 msgid ""
-"Construction &builds a day (the game allows 2; free, each pays contribution and arnebia):"
+"Construction &builds a day, 0 for none (the game allows 2; free, each pays contribution and arnebia):"
 msgstr ""
-"C&onstruções por dia (o jogo permite 2; grátis, cada uma rende contribuição e arnebia):"
+"C&onstruções por dia, 0 para nenhuma (o jogo permite 2; grátis, cada uma rende contribuição e arnebia):"
 
 msgid "Construction &scanner"
 msgstr "&Scanner de construções"
@@ -2056,8 +2064,11 @@ msgstr "Contribuição"
 msgid "Contribution Chests"
 msgstr "Contribution Chests"
 
-msgid "Contribution Chests a day (the game allows 2):"
-msgstr "Contribution Chests por dia (o jogo permite 2):"
+msgid "Contribution Chests a &day (the game allows 2):"
+msgstr "Contribution Chests por &dia (o jogo permite 2):"
+
+msgid "Contribution Chests exchanged today: {n}"
+msgstr "Contribution Chests trocados hoje: {n}"
 
 msgid "Cop&y all"
 msgstr "Cop&iar tudo"
@@ -2373,11 +2384,6 @@ msgstr "Descartar item"
 
 msgid "Do nothing"
 msgstr "Não fazer nada"
-
-msgid ""
-"Do the day's chores at the start of the &first plan or script run each game day"
-msgstr ""
-"Fazer as tarefas do dia no início da &primeira execução de plano ou script de cada dia de jogo"
 
 msgid "Does not match"
 msgstr "Não corresponde"
@@ -2787,9 +2793,6 @@ msgstr "Forçar o fechamento do jogo"
 
 msgid "Force-close th&is game"
 msgstr "Forçar o fechamento &deste jogo"
-
-msgid "Free rebirths a day (the game gives 2):"
-msgstr "Renascimentos gratuitos por dia (o jogo oferece 2):"
 
 msgid "Friday"
 msgstr "Sexta-feira"
@@ -4067,6 +4070,9 @@ msgstr "Nunca atacar estes &monstros ao seguir (nomes, separados por vírgulas):
 
 msgid "Never shoot"
 msgstr ""
+
+msgid "Never spend arnebia belo&w (the donation and every other tool):"
+msgstr "Nunca gastar arnebia a&baixo de (a doação e todas as ferramentas):"
 
 msgid "Never spend arnebia belo&w:"
 msgstr "Nunca gastar arnebia a&baixo de:"
@@ -8674,6 +8680,9 @@ msgid "couldn't walk to the cable car's door ({why}) - waiting to be put out"
 msgstr ""
 "não foi possível andar até a porta do teleférico ({why}) - esperando ser posto para fora"
 
+msgid "couldn't write down what was done today: {err}"
+msgstr "não foi possível anotar o que foi feito hoje: {err}"
+
 msgid "couldn't {what} the experience card: {why} - trying again in a minute"
 msgstr ""
 "não foi possível {what} o cartão de experiência: {why} — tentando novamente em um minuto"
@@ -8726,6 +8735,13 @@ msgstr "deposit equipment"
 
 msgid "died and came back outside {map}"
 msgstr "morreu e voltou para fora de {map}"
+
+msgid "died during the day's chores - going on with them"
+msgstr "morreu durante as tarefas do dia - continuando com elas"
+
+msgid "died every time during the day's chores - leaving them for now"
+msgstr ""
+"morreu em todas as tentativas durante as tarefas do dia - deixadas por enquanto"
 
 msgid "died in {map}: coming back in the city, the whole map is poisoned"
 msgstr ""
@@ -9157,18 +9173,6 @@ msgstr "saiu pressionando {way}"
 
 msgid "got out: walked to {cell}"
 msgstr "saiu: caminhou até {cell}"
-
-msgid "got {n} Contribution Chests"
-msgstr "recebeu {n} Contribution Chests"
-
-msgid "got {n} Contribution Chests; not enough contribution for another"
-msgstr "recebeu {n} Contribution Chests; contribuição insuficiente para outro"
-
-msgid "got {n} Contribution Chests; the game allows no more today"
-msgstr "recebeu {n} Contribution Chests; o jogo não permite mais hoje"
-
-msgid "got {n} Contribution Chests; {why}"
-msgstr "recebeu {n} Contribution Chests; {why}"
 
 msgid "handwears"
 msgstr ""
@@ -9800,9 +9804,6 @@ msgid "no cave lets in level {n} yet (the lowest needs level {low})"
 msgstr ""
 "nenhuma caverna permite o nível {n} ainda (a mais fácil exige nível {low})"
 
-msgid "no chest came into the bag"
-msgstr "nenhum baú entrou na mochila"
-
 msgid "no chest found in {n} minutes - back to farming"
 msgstr "nenhum baú encontrado em {n} minutos — de volta ao farm"
 
@@ -9963,6 +9964,9 @@ msgstr "nenhum motivo informado"
 
 msgid "no red potions left - healing with skills only"
 msgstr "não restam poções vermelhas — usando apenas habilidades de cura"
+
+msgid "no reward came from the {post}"
+msgstr "nenhuma recompensa veio de {post}"
 
 msgid "no runs yet"
 msgstr "nenhuma execução ainda"
@@ -10146,6 +10150,9 @@ msgstr ""
 
 msgid "not enough contribution for a Contribution Chest: {have} of {cost}"
 msgstr "contribuição insuficiente para um Contribution Chest: {have} de {cost}"
+
+msgid "not enough contribution for another"
+msgstr "contribuição insuficiente para outro"
 
 msgid "not enough fusion power ({n}) to cross {map} - waiting at the entrance"
 msgstr ""
@@ -11439,6 +11446,9 @@ msgstr "o Criador de Gemas parou após {n} rodadas"
 msgid "the Head of the inner hall offers no donation"
 msgstr "o Chefe do salão interno não oferece doações"
 
+msgid "the Head of the inner hall's donation list didn't come"
+msgstr "a lista de doações do Head of inner hall não veio"
+
 msgid "the Highland Entrance offers no Occupied Highlands"
 msgstr "a Entrada das Terras Altas não oferece Terras Altas ocupadas"
 
@@ -11462,6 +11472,9 @@ msgstr ""
 
 msgid "the Pet Trainer offers no rebirth"
 msgstr "o Treinador de Mascotes não oferece reencarnação"
+
+msgid "the Pet Trainer's list of pets didn't come"
+msgstr "a lista de mascotes do Pet Trainer não veio"
 
 msgid "the Pharmacist didn't ask how many {potion} to fuse"
 msgstr ""
@@ -11571,6 +11584,9 @@ msgstr "a lista do Silenciador de sons voltou ao jogo"
 
 msgid "the Sound Silencer's list wasn't put back: {err}"
 msgstr "a lista do Silenciador de sons não pôde ser restaurada: {err}"
+
+msgid "the Value Product list didn't come"
+msgstr "a lista de Value Product não veio"
 
 msgid "the account is banned or may not log in"
 msgstr "a conta está banida ou não pode entrar"
@@ -11825,6 +11841,9 @@ msgstr ""
 msgid "the end place is in {map}: staying out of it"
 msgstr ""
 
+msgid "the exchange couldn't be confirmed"
+msgstr "não foi possível confirmar a troca"
+
 msgid ""
 "the fee or the materials went but no new piece showed - stopping; look in the bag"
 msgstr ""
@@ -11842,6 +11861,9 @@ msgid ""
 "the fusion beast waits {secs} s: the game refuses one this soon after a death"
 msgstr ""
 "a besta de fusão aguarda {secs} s: o jogo não permite invocá-la logo após uma morte"
+
+msgid "the game allows no more today"
+msgstr "o jogo não permite mais hoje"
 
 msgid "the game asked another price ({words})"
 msgstr ""
@@ -12162,6 +12184,9 @@ msgstr "últimos 30 dias"
 msgid "the last 7 days"
 msgstr "últimos 7 dias"
 
+msgid "the last exchange was confirmed but no chest was seen in the bag"
+msgstr "a última troca foi confirmada, mas nenhum baú foi visto na mochila"
+
 msgid ""
 "the last purchase went through before the stop: the piece is the transfer's"
 msgstr "a última compra aconteceu antes da parada: o item é da transferência"
@@ -12400,6 +12425,9 @@ msgstr "a compra de {item} não apareceu na bolsa ({said})"
 
 msgid "the quick phrase"
 msgstr "a frase rápida"
+
+msgid "the rebirth couldn't be chosen"
+msgstr "não foi possível escolher a reencarnação"
 
 msgid "the ride from {map} never arrived"
 msgstr "o transporte de {map} não chegou"
@@ -12720,6 +12748,9 @@ msgstr "{npc} recusou — consulte logs\\dialogs.log"
 msgid "the {npc}'s next menu didn't open"
 msgstr "o próximo menu de {npc} não abriu"
 
+msgid "the {post} didn't answer"
+msgstr "{post} não respondeu"
+
 msgid "the {post} is at 100%: leaving it for now"
 msgstr "{post} está em 100%: fica para depois"
 
@@ -12757,7 +12788,7 @@ msgstr ""
 "{tool} só repara equipamentos até o nível {limit}, e este personagem está no nível {level}"
 
 msgid "the {what}'s menu didn't come - asking once more"
-msgstr ""
+msgstr "o menu de {what} não veio - pedindo de novo"
 
 msgid "the {who} didn't offer to craft equipment"
 msgstr "o {who} não ofereceu fabricar equipamento"
@@ -13386,6 +13417,10 @@ msgstr ""
 msgid "{channel}: {room}"
 msgstr "{channel}: {room}"
 
+msgid "{chore}: a new game day began meanwhile - not written down as done"
+msgstr ""
+"{chore}: um novo dia do jogo começou nesse meio-tempo - não anotado como feito"
+
 msgid "{chore}: {note}"
 msgstr "{chore}: {note}"
 
@@ -14009,6 +14044,9 @@ msgstr "{name}: {what}"
 msgid "{note} - tried {n} times today, left until the next game day"
 msgstr "{note} - tentado {n} vezes hoje, deixado até o próximo dia do jogo"
 
+msgid "{note}; already done today, so Start would leave it"
+msgstr "{note}; já foi feito hoje, Iniciar não faria de novo"
+
 msgid "{now} of {top} ({pct}%)"
 msgstr "{now} de {top} ({pct}%)"
 
@@ -14041,6 +14079,9 @@ msgstr ""
 
 msgid "{npc} was {far}; menu open: {menu}"
 msgstr "{npc} estava {far}; menu aberto: {menu}"
+
+msgid "{npc}'s exchange question didn't come"
+msgstr "a pergunta de troca de {npc} não veio"
 
 msgid "{npc}'s menu didn't open its list - trying the next nearest shop"
 msgstr "o menu de {npc} não abriu a lista - tentando a próxima loja mais perto"
@@ -14302,8 +14343,14 @@ msgid "{pet} is out, but not in sight - its potions wait until it is"
 msgstr ""
 "{pet} está ativo, mas não está à vista — as poções serão usadas quando aparecer"
 
+msgid "{pet}'s rebirth page didn't come"
+msgstr "a página de reencarnação de {pet} não veio"
+
 msgid "{pet}: assets {assets}; {free}"
 msgstr "{pet}: recursos {assets}; {free}"
+
+msgid "{pet}: free rebirths made today: {n}"
+msgstr "{pet}: reencarnações gratuitas feitas hoje: {n}"
 
 msgid "{pet}: no free rebirth left today"
 msgstr "{pet}: nenhuma reencarnação gratuita restante hoje"
@@ -14784,6 +14831,14 @@ msgstr ""
 #~ msgid "Broadcast (with a sound)"
 #~ msgstr "Broadcast (com som)"
 
+#~ msgid ""
+#~ "Construction &builds a day (the game allows 2; free, each pays contribution and arnebia):"
+#~ msgstr ""
+#~ "C&onstruções por dia (o jogo permite 2; grátis, cada uma rende contribuição e arnebia):"
+
+#~ msgid "Contribution Chests a day (the game allows 2):"
+#~ msgstr "Contribution Chests por dia (o jogo permite 2):"
+
 #~ msgid "Couldn't assign {binding} to {key}."
 #~ msgstr "Não foi possível atribuir {binding} a {key}."
 
@@ -14800,6 +14855,11 @@ msgstr ""
 #~ "Do the day's chores at the start of the &first farming run each game day"
 #~ msgstr ""
 #~ "Fazer as tarefas do dia no início da &primeira coleta de cada dia de jogo"
+
+#~ msgid ""
+#~ "Do the day's chores at the start of the &first plan or script run each game day"
+#~ msgstr ""
+#~ "Fazer as tarefas do dia no início da &primeira execução de plano ou script de cada dia de jogo"
 
 #~ msgid "End the run with the &hearthstone"
 #~ msgstr "Encerrar a execução usando a &pedra de retorno"
@@ -14829,6 +14889,9 @@ msgstr ""
 
 #~ msgid "Fighting settings: set as theirs, but not each skill's use"
 #~ msgstr "Configurações de luta: iguais às dele, menos o uso de cada habilidade"
+
+#~ msgid "Free rebirths a day (the game gives 2):"
+#~ msgstr "Renascimentos gratuitos por dia (o jogo oferece 2):"
 
 #~ msgid "Gang announcement"
 #~ msgstr "Anúncio da gangue"
@@ -15110,8 +15173,23 @@ msgstr ""
 #~ msgid "going into a dungeon"
 #~ msgstr "entrando em uma masmorra"
 
+#~ msgid "got {n} Contribution Chests"
+#~ msgstr "recebeu {n} Contribution Chests"
+
+#~ msgid "got {n} Contribution Chests; not enough contribution for another"
+#~ msgstr "recebeu {n} Contribution Chests; contribuição insuficiente para outro"
+
+#~ msgid "got {n} Contribution Chests; the game allows no more today"
+#~ msgstr "recebeu {n} Contribution Chests; o jogo não permite mais hoje"
+
+#~ msgid "got {n} Contribution Chests; {why}"
+#~ msgstr "recebeu {n} Contribution Chests; {why}"
+
 #~ msgid "lose this much experience"
 #~ msgstr "perder esta quantidade de experiência"
+
+#~ msgid "no chest came into the bag"
+#~ msgstr "nenhum baú entrou na mochila"
 
 #~ msgid "no room with a free place for this level"
 #~ msgstr "nenhuma sala tem vaga livre para este nível"

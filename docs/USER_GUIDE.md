@@ -1415,7 +1415,7 @@ This is not a daily chore, so you can run it whenever you have something to coll
 
 **Tools, Construction scanner** shows how far your gang's constructions are: the Magic Cannon and Supply Camp being built, and the Crystal Turret and Wall barricade of each of your gang's own highlands. **Scan the constructions** visits each one without repairing or building anything. Open the window again afterwards to read the result, the least complete first. The window shows everything. What you publish shows only what is under 100%.
 
-**Include highlands taken from other gangs**: tick this to also scan the highlands your gang took from other gangs. It is off by default. Daily chores still repairs only your gang's own highlands.
+**Include highlands taken from other gangs**: tick this to also scan the highlands your gang took from other gangs. It is off by default. Daily chores repair only your gang's own highlands unless you tick **Also repair highlands taken from other gangs** there.
 
 **Publish as**: three checkboxes, **Gang announcement**, **Broadcast (with a sound)** and **System message**. Tick one or several; the announcement is ticked at first, and your ticks are kept for all your characters. They are sent one after the other. If one of them fails or the game doesn't confirm it, the log says which went out, which weren't confirmed and which weren't sent, so that you don't send one twice. **Publish** with none ticked asks you to tick one and sends nothing.
 
@@ -1443,6 +1443,8 @@ Daily chores handles tasks that each character can complete once per game day. T
 
 Uncle Farmer keeps a record of completed chores. This prevents it from repeating a donation or another daily task if you run the tool again.
 
+A chore is written down only once the game has answered. A menu that doesn't come is asked for again, 3 asks in all; if it still doesn't, or the game refuses, the chore stays due and is tried again at the next run. Contribution Chests, pet rebirths and builds are counted as they are made, so a run cut short by Stop, a death or a lost game never makes more than you set, and raising a number later the same day lets the next run make the rest. A chore that runs on past 00:00 GMT is not written down, so the new day's is still due. On the **City** and **Gang** tabs, the settings of a chore that is off are greyed, and keep their values.
+
 **Bank**
 
 Deposits your bank income and the daily income from every Value Product card.
@@ -1457,7 +1459,7 @@ Uncle Farmer never spends diamonds on pet rebirths.
 
 **Contribution Chests**
 
-The bot goes to Guard Captain Suke on Tuneful Wetland and exchanges contribution for Contribution Chests. This is the contribution earned at the top level, not the gang contribution used in the gang. Each chest costs 5,000, and the game allows two a day. This is off until you tick it on the **City** tab. A chest counts only once it is in the bag.
+The bot goes to Guard Captain Suke on Tuneful Wetland and exchanges contribution for Contribution Chests. This is the contribution earned at the top level, not the gang contribution used in the gang. Each chest costs 5,000, and the game allows two a day. This is off until you tick it on the **City** tab. A confirmed exchange counts toward your number for the day even when the chest is slow to reach the bag: the bot then says it saw no chest, and never exchanges an extra one.
 
 **Gang**
 
@@ -1475,7 +1477,7 @@ The game allows two construction jobs per day. Building and repairing share this
 
 Construction does not cost anything. Each completed job gives gang contribution and gang points. It can also give arnebia depending on your rank. A general receives 3,000, 3,000, or 6,000 arnebia, depending on the construction.
 
-Tick the places the bot may use. It goes through them in this order and stops once the day's builds are made:
+Choose how many builds a day (0 for none) and tick the places the bot may use. A place that doesn't answer, or refuses the build, leaves construction due for the next run. It goes through the places in this order and stops once the day's builds are made:
 
 1. **Gang highlands, under 100%:** It goes through every highland of your gang listed under **Occupied Highlands**, so there is no number to type, and repairs a Crystal Turret or Wall barricade that is damaged. It returns through the Teleportation circle. Each of the two takes one repair a day, in whichever highland.
 2. **Magic Cannon:** if your gang is building one.
@@ -1596,9 +1598,9 @@ With **Before stopping, practise in the secret room** ticked (Character → Sett
 
 **Check only and automatic chores**
 
-The **Check only** option visits the relevant NPCs and reads their menus. It does not collect rewards, spend money, or enter the secret room.
+The **Check only** option visits the relevant NPCs and reads their menus. It does not collect rewards, spend money, or enter the secret room. For a chore already done that day it says so, as Start would leave it.
 
-You can also enable **Do the day's chores at the start of the first plan or script run each game day** (the **When** page). When enabled, Uncle Farmer performs the daily chores at the start of the first plan or script run of each game day, even a script with no `farm` line. A run started from a Tools window, and a **Check only**, don't do them.
+You can also enable **At the start of every plan or script run, first do the day's chores not done yet** (the **When** page). When enabled, Uncle Farmer performs, at the start of each plan or script run, the chores not yet done that game day, even for a script with no `farm` line: one that couldn't finish is tried again by the next run. If the character dies during them they go on, and after three deaths the run goes on without them. A server restart due within minutes is waited for first. A run started from a Tools window, and a **Check only**, don't do them.
 
 You can run daily chores from a script with these commands:
 

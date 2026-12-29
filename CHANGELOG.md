@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+**Daily chores: only what the game confirms is written down** (untested in game)
+
+- A second menu that doesn't come (the bank's Value Product list, the donation amounts, the Pet Trainer's pets and pet page, Guard Captain Suke's question) is asked for again, 3 asks in all. Before, it was often written down as done for the day with nothing done.
+- A construction place that doesn't answer or refuses keeps construction due, with the game's reason, instead of "no place took more today".
+- Contribution Chests, pet rebirths and builds are counted as they are made: a run cut short never makes more than you set, a confirmed chest exchange counts even when the chest is slow, and raising a number later the same day lets the next run make the rest.
+- A chore that runs past 00:00 GMT is no longer written down for the new day.
+- A death during "the day's chores first" no longer ends the run as an unexpected error: the chores go on, and after three deaths the run goes on without them. A game lost during them no longer makes the Before farming list run again, and a server restart due within minutes is waited for first.
+- A list of done chores that can't be saved is said, and is no longer taken for a lost game.
+- Check only says when a chore is already done today.
+- The Daily chores window: Alt letters for Save and the daily numbers, the arnebia reserve presented as shared by every tool (beside the donation), "0 for none" on construction builds, and the pet, chest and construction settings greyed while their chore is off. The box on the **When** page says what it does: the day's chores not done yet, at the start of every plan or script run.
+- "No daily chores to do" and "the day's chores first" are spoken.
+
 **Gear repair: the blacksmith when no toolbox can** (untested in game)
 
 - **Repair gear** (Character → Settings → Fighting) is now a choice: toolboxes from the bag, else the blacksmith (the new default); toolboxes from the bag only (as before); or no repair. A profile with the old box ticked takes the new default once; an unticked one stays at no repair.

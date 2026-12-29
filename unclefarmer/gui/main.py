@@ -773,13 +773,15 @@ shards it takes from the storehouse or buys at the Shard Broker, keeps a stock o
 if you want, and makes more when they run out. Use
 your own gang's craftsmen (cheaper), another gang's by its name, or the nearest city's. Press Check only first: the bot walks there,
 reads the real prices and chances, says what it would do, and spends nothing.
-Tools, Daily chores (Ctrl+Shift+D): once a game day (from 00:00 GMT) the bank's incomes, the free
-rebirths of the pet you choose, the gang donation, and construction builds at
-every place the gang has to build (what it is building now, the inner hall's posts, its highlands). Sharing arnebia in a
-secret room: once in each half hour, 5 a day; the bot goes in just before a half hour, shares, shares
-again as it starts, and leaves, and while farming it leaves for that and comes back by itself. Tick
-"Do the day's chores at the start of the first plan or script run each game day" and that run does
-the chores first.
+Tools, Daily chores (Ctrl+Shift+D): once a game day (from 00:00 GMT), whichever you tick: the bank's
+incomes, the free rebirths of the pet you choose, Contribution Chests from Guard Captain Suke, the gang
+donation, up to two construction builds a day (what the gang is building now, the inner hall's posts,
+its highlands), feeding the gang's breed beast at the Animal Shed, the daily shot of the turrets you
+keep, and the secret room. Check only walks to each one and reads its menus, spending nothing. Sharing
+arnebia in a secret room: once in each half hour, 5 a day; the bot goes in just before a half hour,
+shares, shares again as it starts, and leaves, and while farming it leaves for that and comes back by
+itself. Tick "At the start of every plan or script run, first do the day's chores not done yet" and
+each such run does them first: a chore that couldn't finish is tried again by the next one.
 Tools, Hunting bounties: after your character landed the killing blow on a boss, ask the officers
 you tick for what they pay. Each officer pays for bosses of his own.
 Tools, Construction scanner: read how far your gang's Magic Cannon, Supply Camp and highland defences

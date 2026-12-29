@@ -37,7 +37,7 @@ from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass, field, replace
 from typing import Any, NamedTuple, cast
 
-from .. import jsonio
+from .. import daily, jsonio
 from ..clock import clock_for
 from ..i18n import _
 from . import chores, town
@@ -621,25 +621,28 @@ class Day:
     results: dict[int, str] = field(default_factory=dict[int, str])
     notes: dict[int, str] = field(default_factory=dict[int, str])
 
-    def record(self, b: Bot, number: int, outcome: str, note: str, check_only: bool) -> None:
+    def record(self, b: Bot, number: int, outcome: str, note: str, check_only: bool, began: str | None = None) -> None:
+        """began: the game day the turret was tried in (now, when not given): a shot made just before
+        the reset is never written down for the new day."""
         self.results[number], self.notes[number] = outcome, note
         if check_only:
             return
         name = chores.who(b)
         if outcome in FINAL:
-            chores.put(name, "_fired", {**fired_today(name), str(number): note})
+            chores.save_day(b, lambda: chores.put(name, "_fired", {**fired_today(name), str(number): note}, began))
             return
         tries = tries_today(name)
         tries[str(number)] = tries.get(str(number), 0) + 1
-        chores.put(name, "_fire_tries", tries)
+        chores.save_day(b, lambda: chores.put(name, "_fire_tries", tries, began))
         if tries[str(number)] >= MOST_TRIES:
             note = _("{note} - tried {n} times today, left until the next game day", note=note, n=tries[str(number)])
             self.notes[number] = note
-            chores.put(name, "_fired", {**fired_today(name), str(number): note})
+            chores.save_day(b, lambda: chores.put(name, "_fired", {**fired_today(name), str(number): note}, began))
 
     def fire(self, b: Bot, s: Settings, number: int, check_only: bool) -> str:
         """Fire turret number from the highland we are in; a failure is told, never raised (unless
         it stops the run)."""
+        began = daily.game_day()
         try:
             outcome, note = fire_here(b, s, number, check_only)
         except Stopped as e:
@@ -647,7 +650,7 @@ class Day:
                 raise
             b.close_dialogs()
             outcome, note = TROUBLE, _("turret {n}: {why}", n=number, why=e)
-        self.record(b, number, outcome, note, check_only)
+        self.record(b, number, outcome, note, check_only, began)
         return note
 
     def along(self, b: Bot, cfg: dict[str, Any], check_only: bool) -> Callable[[int], None]:

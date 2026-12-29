@@ -304,6 +304,9 @@ msgstr ""
 msgid "&Fix the speed of voice messages the game plays by itself"
 msgstr "Oyunun kendi çaldığı sesli mesajların hızını düzelt (&F)"
 
+msgid "&Free rebirths a day (the game gives 2):"
+msgstr "Günlük ücretsiz ye&niden doğuş (oyun 2 verir):"
+
 msgid "&Friday"
 msgstr "Cuma (&F)"
 
@@ -1457,6 +1460,11 @@ msgstr "Seçtiğim bir yerde"
 msgid "At the &end of the chain:"
 msgstr ""
 
+msgid ""
+"At the start of every plan or script run, &first do the day's chores not done yet"
+msgstr ""
+"Her &plan ya da betik çalışmasının başında önce henüz yapılmamış günlük işleri yap"
+
 msgid "Attack keys: enter keys separated by spaces, for example: j y . h"
 msgstr "Saldırı tuşları: tuşları boşlukla ayırarak gir, örneğin: j y . h"
 
@@ -2006,9 +2014,9 @@ msgid "Connecting..."
 msgstr "Bağlanıyor..."
 
 msgid ""
-"Construction &builds a day (the game allows 2; free, each pays contribution and arnebia):"
+"Construction &builds a day, 0 for none (the game allows 2; free, each pays contribution and arnebia):"
 msgstr ""
-"Günlük inşaa&t sayısı (oyun 2'ye izin verir; ücretsiz, her biri katkı ve arnebia kazandırır):"
+"Günlük inşaa&t sayısı, 0 hiç demek (oyun 2'ye izin verir; ücretsiz, her biri katkı ve arnebia kazandırır):"
 
 msgid "Construction &scanner"
 msgstr ""
@@ -2031,8 +2039,11 @@ msgstr "Katkı"
 msgid "Contribution Chests"
 msgstr ""
 
-msgid "Contribution Chests a day (the game allows 2):"
-msgstr ""
+msgid "Contribution Chests a &day (the game allows 2):"
+msgstr "Günlük Contribution Chest sayısı (oyun 2'ye izin verir) (&d):"
+
+msgid "Contribution Chests exchanged today: {n}"
+msgstr "Bugün takas edilen Contribution Chest: {n}"
 
 msgid "Cop&y all"
 msgstr "Tümünü kop&yala"
@@ -2342,11 +2353,6 @@ msgstr "Eşyayı at"
 
 msgid "Do nothing"
 msgstr "Hiçbir şey yapma"
-
-msgid ""
-"Do the day's chores at the start of the &first plan or script run each game day"
-msgstr ""
-"Her oyun gününün ilk &plan ya da betik çalışmasının başında günün işlerini yap"
 
 msgid "Does not match"
 msgstr "Eşleşmiyor"
@@ -2756,9 +2762,6 @@ msgstr "Oyunu zorla kapat"
 
 msgid "Force-close th&is game"
 msgstr "Bu oyunu zorla kapat (&Z)"
-
-msgid "Free rebirths a day (the game gives 2):"
-msgstr "Günlük ücretsiz yeniden doğuş (oyun 2 verir):"
 
 msgid "Friday"
 msgstr "Cuma"
@@ -4025,6 +4028,9 @@ msgstr "Takip ederken bu canavarlara asla saldır&ma (adlar, virgülle ayrılmı
 
 msgid "Never shoot"
 msgstr ""
+
+msgid "Never spend arnebia belo&w (the donation and every other tool):"
+msgstr "Arnebia'yı asla şunun altına düşürme (&W; bağış ve diğer tüm araçlar):"
 
 msgid "Never spend arnebia belo&w:"
 msgstr "Arnebia'yı asla şunun altına düşürme (&W):"
@@ -8537,6 +8543,9 @@ msgstr "{village} içine yürünemedi - başka bir köy deneniyor"
 msgid "couldn't walk to the cable car's door ({why}) - waiting to be put out"
 msgstr "teleferiğin kapısına yürünemedi ({why}) - dışarı çıkarılmayı bekleniyor"
 
+msgid "couldn't write down what was done today: {err}"
+msgstr "bugün yapılanlar kaydedilemedi: {err}"
+
 msgid "couldn't {what} the experience card: {why} - trying again in a minute"
 msgstr ""
 "deneyim kartı için şu yapılamadı: {what}: {why} - bir dakika sonra yeniden denenecek"
@@ -8588,6 +8597,12 @@ msgstr ""
 
 msgid "died and came back outside {map}"
 msgstr "öldüm ve {map} dışında geri geldim"
+
+msgid "died during the day's chores - going on with them"
+msgstr "günlük işler sırasında ölündü - işlere devam ediliyor"
+
+msgid "died every time during the day's chores - leaving them for now"
+msgstr "günlük işler sırasında her denemede ölündü - işler şimdilik bırakılıyor"
 
 msgid "died in {map}: coming back in the city, the whole map is poisoned"
 msgstr ""
@@ -9014,18 +9029,6 @@ msgstr "{way} yönüne itilerek çıkıldı"
 
 msgid "got out: walked to {cell}"
 msgstr "çıkıldı: {cell} hücresine yürüdüm"
-
-msgid "got {n} Contribution Chests"
-msgstr ""
-
-msgid "got {n} Contribution Chests; not enough contribution for another"
-msgstr ""
-
-msgid "got {n} Contribution Chests; the game allows no more today"
-msgstr ""
-
-msgid "got {n} Contribution Chests; {why}"
-msgstr ""
 
 msgid "handwears"
 msgstr ""
@@ -9645,9 +9648,6 @@ msgid "no cave lets in level {n} yet (the lowest needs level {low})"
 msgstr ""
 "henüz hiçbir mağara {n}. seviyeyi kabul etmiyor (en düşüğü {low}. seviye istiyor)"
 
-msgid "no chest came into the bag"
-msgstr ""
-
 msgid "no chest found in {n} minutes - back to farming"
 msgstr "{n} dakikada sandık bulunamadı - farma dönülüyor"
 
@@ -9802,6 +9802,9 @@ msgstr "sebep belirtilmedi"
 
 msgid "no red potions left - healing with skills only"
 msgstr "kırmızı iksir kalmadı - yalnızca becerilerle iyileştirme"
+
+msgid "no reward came from the {post}"
+msgstr "{post} noktasından ödül gelmedi"
 
 msgid "no runs yet"
 msgstr "henüz çalışma yok"
@@ -9977,6 +9980,9 @@ msgstr "{item} almak için yeterli arnebia yok: tanesi {price}, çantada {money}
 
 msgid "not enough contribution for a Contribution Chest: {have} of {cost}"
 msgstr ""
+
+msgid "not enough contribution for another"
+msgstr "bir tane daha için katkı yetmiyor"
 
 msgid "not enough fusion power ({n}) to cross {map} - waiting at the entrance"
 msgstr ""
@@ -11258,6 +11264,9 @@ msgstr "Mücevher Yapıcı {n} turdan sonra durdu"
 msgid "the Head of the inner hall offers no donation"
 msgstr "İç salon başkanı bağış seçeneği sunmuyor"
 
+msgid "the Head of the inner hall's donation list didn't come"
+msgstr "Head of inner hall'un bağış listesi gelmedi"
+
 msgid "the Highland Entrance offers no Occupied Highlands"
 msgstr "Yayla Girişi İşgal Edilmiş Yaylalar sunmuyor"
 
@@ -11281,6 +11290,9 @@ msgstr ""
 
 msgid "the Pet Trainer offers no rebirth"
 msgstr "Evcil Hayvan Eğitmeni yeniden doğuş sunmuyor"
+
+msgid "the Pet Trainer's list of pets didn't come"
+msgstr "Pet Trainer'ın evcil hayvan listesi gelmedi"
 
 msgid "the Pharmacist didn't ask how many {potion} to fuse"
 msgstr ""
@@ -11384,6 +11396,9 @@ msgstr "Ses Susturucu listesi oyuna geri konuldu"
 
 msgid "the Sound Silencer's list wasn't put back: {err}"
 msgstr "Ses Susturucu listesi geri konulamadı: {err}"
+
+msgid "the Value Product list didn't come"
+msgstr "Value Product listesi gelmedi"
 
 msgid "the account is banned or may not log in"
 msgstr "hesap yasaklı veya giriş yapamıyor"
@@ -11631,6 +11646,9 @@ msgstr "ganimet süresi neredeyse bitti ({m} dk kaldı) - farma başlanmıyor"
 msgid "the end place is in {map}: staying out of it"
 msgstr ""
 
+msgid "the exchange couldn't be confirmed"
+msgstr "takas onaylanamadı"
+
 msgid ""
 "the fee or the materials went but no new piece showed - stopping; look in the bag"
 msgstr ""
@@ -11646,6 +11664,9 @@ msgid ""
 "the fusion beast waits {secs} s: the game refuses one this soon after a death"
 msgstr ""
 "füzyon canavarı {secs} sn bekliyor: oyun ölümden bu kadar kısa süre sonra izin vermiyor"
+
+msgid "the game allows no more today"
+msgstr "oyun bugün daha fazlasına izin vermiyor"
 
 msgid "the game asked another price ({words})"
 msgstr ""
@@ -11959,6 +11980,9 @@ msgstr "son 30 gün"
 msgid "the last 7 days"
 msgstr "son 7 gün"
 
+msgid "the last exchange was confirmed but no chest was seen in the bag"
+msgstr "son takas onaylandı ama çantada sandık görülmedi"
+
 msgid ""
 "the last purchase went through before the stop: the piece is the transfer's"
 msgstr ""
@@ -12193,6 +12217,9 @@ msgstr ""
 
 msgid "the quick phrase"
 msgstr ""
+
+msgid "the rebirth couldn't be chosen"
+msgstr "yeniden doğuş seçilemedi"
 
 msgid "the ride from {map} never arrived"
 msgstr "{map} haritasından binilen araç hiç varmadı"
@@ -12509,6 +12536,9 @@ msgstr "{npc} hayır dedi - bkz. logs\\dialogs.log"
 msgid "the {npc}'s next menu didn't open"
 msgstr "{npc} için sonraki menü açılmadı"
 
+msgid "the {post} didn't answer"
+msgstr "{post} yanıt vermedi"
+
 msgid "the {post} is at 100%: leaving it for now"
 msgstr ""
 
@@ -12546,7 +12576,7 @@ msgstr ""
 "{tool} yalnızca {limit}. seviyeye kadar ekipman onarır, bu karakter ise {level}. seviye"
 
 msgid "the {what}'s menu didn't come - asking once more"
-msgstr ""
+msgstr "{what} menüsü gelmedi - bir kez daha soruluyor"
 
 msgid "the {who} didn't offer to craft equipment"
 msgstr ""
@@ -13165,6 +13195,10 @@ msgstr ""
 msgid "{channel}: {room}"
 msgstr "{channel}: {room}"
 
+msgid "{chore}: a new game day began meanwhile - not written down as done"
+msgstr ""
+"{chore}: bu arada yeni bir oyun günü başladı - yapıldı olarak kaydedilmedi"
+
 msgid "{chore}: {note}"
 msgstr "{chore}: {note}"
 
@@ -13781,6 +13815,9 @@ msgstr ""
 msgid "{note} - tried {n} times today, left until the next game day"
 msgstr "{note} - bugün {n} kez denendi, bir sonraki oyun gününe bırakıldı"
 
+msgid "{note}; already done today, so Start would leave it"
+msgstr "{note}; bugün zaten yapıldı, Başlat tekrar yapmaz"
+
 msgid "{now} of {top} ({pct}%)"
 msgstr "{now}/{top} (%{pct})"
 
@@ -13813,6 +13850,9 @@ msgstr ""
 
 msgid "{npc} was {far}; menu open: {menu}"
 msgstr ""
+
+msgid "{npc}'s exchange question didn't come"
+msgstr "{npc} takas sorusunu göstermedi"
 
 msgid "{npc}'s menu didn't open its list - trying the next nearest shop"
 msgstr "{npc} menüsü listesini açmadı - sonraki en yakın dükkan deneniyor"
@@ -14069,8 +14109,14 @@ msgstr "{pet} artık HP kaybetmiyor"
 msgid "{pet} is out, but not in sight - its potions wait until it is"
 msgstr "{pet} dışarıda ama görünmüyor - iksirleri görünene kadar bekliyor"
 
+msgid "{pet}'s rebirth page didn't come"
+msgstr "{pet} için yeniden doğuş sayfası gelmedi"
+
 msgid "{pet}: assets {assets}; {free}"
 msgstr "{pet}: değer {assets}; {free}"
+
+msgid "{pet}: free rebirths made today: {n}"
+msgstr "{pet}: bugün yapılan ücretsiz yeniden doğuş: {n}"
 
 msgid "{pet}: no free rebirth left today"
 msgstr "{pet}: bugün ücretsiz yeniden doğuş kalmadı"
@@ -14527,6 +14573,11 @@ msgstr ""
 #~ msgid "At the shops' fixed prices:"
 #~ msgstr "Dükkanların sabit fiyatlarıyla:"
 
+#~ msgid ""
+#~ "Construction &builds a day (the game allows 2; free, each pays contribution and arnebia):"
+#~ msgstr ""
+#~ "Günlük inşaa&t sayısı (oyun 2'ye izin verir; ücretsiz, her biri katkı ve arnebia kazandırır):"
+
 #~ msgid "Couldn't assign {binding} to {key}."
 #~ msgstr "{binding}, {key} tuşuna atanamadı."
 
@@ -14542,6 +14593,11 @@ msgstr ""
 #~ msgid ""
 #~ "Do the day's chores at the start of the &first farming run each game day"
 #~ msgstr "Her oyun gününün ilk &farm çalışmasının başında günün işlerini yap"
+
+#~ msgid ""
+#~ "Do the day's chores at the start of the &first plan or script run each game day"
+#~ msgstr ""
+#~ "Her oyun gününün ilk &plan ya da betik çalışmasının başında günün işlerini yap"
 
 #~ msgid "End the run with the &hearthstone"
 #~ msgstr "Çalışmayı Kalp taşıyla bitir (&H)"
@@ -14565,6 +14621,9 @@ msgstr ""
 
 #~ msgid "Fighting settings: set as theirs, but not each skill's use"
 #~ msgstr "Dövüş ayarları: onunki gibi, her yeteneğin kullanımı hariç"
+
+#~ msgid "Free rebirths a day (the game gives 2):"
+#~ msgstr "Günlük ücretsiz yeniden doğuş (oyun 2 verir):"
 
 #~ msgid "Gangs, in &order (the bot goes to each in turn):"
 #~ msgstr "Sırayla çeteler (b&ot her birine sırayla gider):"
