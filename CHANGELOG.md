@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Signed development builds** (untested in the app)
+
+- CI now signs the development builds, and a copy on the Dev release channel checks a new build's signature from the next update after this one. What is wrong with it is said once downloaded and again after the restart, and the update goes on all the same (an expired signature only goes to the log). A check that passed is written to `logs/updater/updater.log`. Stable releases are unchanged (`docs/UPDATER_SIGNING.md`).
+
 **Teleport skills among monsters, the hearthstone box, results after farming** (untested in game)
 
 - **A Mage or an Elf raises its shield before teleporting among monsters**: **Ice Shield** for a Mage, **Magic Shield** for an Elf. While the shield holds, a hit doesn't break the 10-second cast. Magic Shield lasts no longer than the cast, so the end of an Elf's cast is not covered. A shield on no key is cast from the combat skills panel. With no shield to cast, or the cast broken off all the same, the bot doesn't teleport from there: it goes all the way without the skill, or first to a map without monsters and teleports from there, whichever is shorter. Shops, the storehouse, the blacksmith and the other errands are chosen the same way. Where there are no monsters, it teleports at once, as before. When nothing but the skill gets there, it casts it anyway.

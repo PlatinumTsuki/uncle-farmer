@@ -7,6 +7,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -373,11 +374,29 @@ def test_the_workflow_publishes_dev_builds_only_from_dev_with_write_access_there
     text = (Path(ci_build.ROOT) / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     head, jobs = text.split("\njobs:\n", 1)
     others, publish = jobs.split("\n  publish-dev:\n", 1)
+    others, sign = others.split("\n  sign-dev:\n", 1)
     assert "permissions:\n  contents: read\n" in head                 # the default stays read-only
-    assert "contents: write" not in others                            # no other job may write
-    assert "contents: write" in publish and "needs: [build]" in publish
-    assert "if: github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'" in publish
-    assert "ci_build.py publish-dev" in publish and "secrets." not in text
+    assert "contents: write" not in others + sign                     # no other job may write
+    assert "contents: write" in publish and "needs: [build, sign-dev]" in publish
+    dev_only = "github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'"
+    # published once the build passed, whatever became of the signing
+    assert "if: ${{ !cancelled() && needs.build.result == 'success' && %s }}" % dev_only in publish
+    assert "ci_build.py publish-dev" in publish and "--signature-dir dist/sign" in publish
+    # the two secrets: in the signing step only, in a job that can't write, for dev only
+    assert "${{ secrets." not in head + others + publish and "secrets: inherit" not in text
+    assert sign.count("${{ secrets.") == 2 and "if: %s\n" % dev_only in sign and "needs: [build]" in sign
+    assert "continue-on-error: true" in sign and "uv sync --locked --only-group signing" in sign
+    assert "enable-cache: false" in sign                              # no cache another job wrote beside the key
+    step = sign.split("- name: Sign the build", 1)[1].split("- name:", 1)[0]
+    assert step.count("${{ secrets.") == 2 and "sign_release.py ci-sign" in step
+    # beside the secrets: the synced environment's own python, and one checked version of uv
+    assert ".venv/Scripts/python.exe sign_release.py ci-sign" in step and "uv run" not in step
+    uv = sign.split("- name: Set up uv", 1)[1].split("- name:", 1)[0]
+    assert re.search(r'\n          version: "\d+\.\d+\.\d+"\n          checksum: "[0-9a-f]{64}"\n', uv)
+    # publish-dev acts on what ci-sign said, and tries the signature's download more than once
+    assert "SIGNATURE: ${{ needs.sign-dev.outputs.signature }}" in publish and '--signature "$SIGNATURE"' in publish
+    fetch = publish.split("- name: Fetch its signature", 1)[1].split("- name:", 1)[0]
+    assert "for attempt in 1 2 3" in fetch and "rm -rf dist/sign" in fetch and "continue-on-error: true" in fetch
     # the master build is as it was: built and uploaded, never published by CI
     assert "github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/master'" in others
     assert "release_version: ${{ steps.build.outputs.release_version }}" in others

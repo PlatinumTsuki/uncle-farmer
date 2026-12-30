@@ -45,7 +45,9 @@ APP_DEFAULTS: dict[str, Any] = {
     "check_updates": True,    # look for a new release on GitHub when the app starts
     "skip_version": "",       # a release the player said no to: not offered again at start
     "update_channel": "master",  # where updates come from: "master" (stable releases) or "dev" (development builds)
-    "update_signature": "off", # signed updates (update_trust.py): "off", "warn" or "require"
+    "update_signature": "off", # signed updates (update_trust.py): "off", "warn" or "require". With "off" a
+                               # development build is still checked as "warn" (updater.signature_setting).
+                               # "require" is set by hand only and can block updates: not to be used yet
     "log_level": "INFO",      # DEBUG | INFO | WARNING | ERROR: what the files in logs/ get
     "log_max_mb": 5,          # start a new log file after this many megabytes (0: never rotate)
     "log_backups": 5,         # old log files kept as name.1 ... name.N
