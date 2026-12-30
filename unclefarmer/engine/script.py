@@ -1621,6 +1621,10 @@ class Runner:
         if not self.on_stop:
             self._on_stop_over()
             return
+        # on_stop is the run's own "After farming" (where Run, Autopilot's script of the day has those
+        # steps): what it sells or stores of the farm's shards counts for the farm too, as that list's
+        if self.main_run and getattr(self.bot, "farmed", False):
+            stats.after_list(self.bot)
         if not self._resumed_past_on_stop():
             self.bot.log(_("running on_stop"))
         self.bot.watches = []

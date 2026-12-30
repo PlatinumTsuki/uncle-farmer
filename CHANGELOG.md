@@ -6,7 +6,7 @@
 
 - **A Mage or an Elf raises its shield before teleporting among monsters**: **Ice Shield** for a Mage, **Magic Shield** for an Elf. While the shield holds, a hit doesn't break the 10-second cast. Magic Shield lasts no longer than the cast, so the end of an Elf's cast is not covered. A shield on no key is cast from the combat skills panel. With no shield to cast, or the cast broken off all the same, the bot doesn't teleport from there: it goes all the way without the skill, or first to a map without monsters and teleports from there, whichever is shorter. Shops, the storehouse, the blacksmith and the other errands are chosen the same way. Where there are no monsters, it teleports at once, as before. When nothing but the skill gets there, it casts it anyway.
 - **To end on a map without monsters, go home with the hearthstone first** (Character, Travel and pets) is now **off** by default, and is **unticked once in your saved settings** too: tick it again if you want it. The other hearthstone choices are unchanged.
-- The farm's results now count, among its shards **sold** and **stored**, what the After farming list then sells or stores of what that farm picked up.
+- The farm's results now count, among its shards **sold** and **stored**, what the After farming list then sells or stores of what that farm picked up, and what a script sells or stores in its `on_stop` block, where the Autopilot's script of the day has those steps.
 - French, Spanish, Brazilian Portuguese and Urdu: the end choice **Where it is** now reads "stay where you are", not a question of location.
 
 **Check only saves nothing, the blacksmith keeps your reserve** (untested in game)
@@ -18,7 +18,7 @@
 **Daily chores at the start of a run, and tools that stay put** (untested in game)
 
 - At the start of plans and scripts, a chore that can't finish is tried 3 times a game day at most, one try a start at most, then left until the next day. **Tools, Daily chores** always tries it.
-- A plan or script refused at its start (the stop time, the drop time, the next level) still does the day's chores it would do there, without practising in the secret room, and not going into it at all when the next level is near.
+- A plan or script refused at its start (the stop time, the drop time, the next level) still does the day's chores it would do there, without practising in the secret room, and not going into it at all when the next level is near or the start is refused for the drop time you save.
 - A daily stop time that comes during chores lets them finish (30 minutes at most), then the run stops without farming. Practising in the secret room still ends at the stop time itself.
 - A Daily chores step set to **Must succeed** now fails when something went wrong with a chore, and not when there was nothing to do. Before, it never failed.
 - A script line `chores only=` with no chore name is refused. Before, it did every chore.

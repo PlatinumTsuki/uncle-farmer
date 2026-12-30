@@ -62,7 +62,7 @@ def _chores(b: Bot, check: bool, o: Mapping[str, Any]) -> object:
     # finish gets a few tries a day there
     return chores.run(b, chores.config(b.p), check, o.get("only") or None,
                       start=bool(getattr(b, "starting_up", False)) and not check,
-                      refused=bool(o.get("refused")))
+                      refused=bool(o.get("refused")), drop_kept=bool(o.get("drop_kept")))
 
 
 def _bounties(b: Bot, check: bool, _o: Mapping[str, Any]) -> object:

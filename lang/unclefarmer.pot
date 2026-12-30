@@ -10398,6 +10398,10 @@ msgid ""
 msgstr ""
 
 msgid ""
+"secret room: left out, your drop time is down to what you save and the room spends it"
+msgstr ""
+
+msgid ""
 "secret room: no practice in a run that isn't farming (it spends drop time and gives experience)"
 msgstr ""
 

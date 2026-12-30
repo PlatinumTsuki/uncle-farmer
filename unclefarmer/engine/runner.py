@@ -937,14 +937,16 @@ class Run(threading.Thread):
         self._keep_before_script(script)
         self._do_the_chores(bot)
 
-    def _do_the_chores(self, bot: Bot, refused: bool = False) -> None:
+    def _do_the_chores(self, bot: Bot, refused: bool = False, drop_kept: bool = False) -> None:
         """The day's chores as at a run's start. After a death they go on (what is done isn't done
-        again); after CHORE_DEATHS the run goes on without them. refused: the run won't farm."""
+        again); after CHORE_DEATHS the run goes on without them. refused: the run won't farm, and
+        drop_kept: for the drop time the player keeps."""
+        options = {"refused": refused, **({"drop_kept": True} if drop_kept else {})}
         bot.starting_up = True
         try:
             for attempt in range(1, CHORE_DEATHS + 1):
                 try:
-                    activities.run(bot, "chores", options={"refused": refused})
+                    activities.run(bot, "chores", options=options)
                     return                      # (run waits for a restart due within minutes)
                 except Respawned:
                     if attempt < CHORE_DEATHS:
@@ -973,8 +975,12 @@ class Run(threading.Thread):
     def _chores_then_refuse(self, bot: Bot, refusal: Stopped) -> NoReturn:
         """A plan or script refused at its start (the day's stop time, the drop time, the next level):
         the day's chores are done all the same, without practising in the secret room, and nothing
-        else - no Before farming list, no script, no end of farming."""
+        else - no Before farming list, no script, no end of farming. Refused for the drop time the
+        player keeps: they don't go into the secret room at all, a share spends it too."""
+        drop_kept = getattr(refusal, "drop_kept", False)
         cfg = chores.without_practice(chores.config(bot.p))
+        if drop_kept:
+            cfg = chores.without_room(cfg)
         if (self._fresh_plan() and chores_at_start(bot.p)
                 and chores.due(self.profile or self.character, cfg, start=True)):
             # the plan's own keep_level too: the secret room's assistant gives experience (a start
@@ -988,7 +994,7 @@ class Run(threading.Thread):
             bot.team_at_end = False          # (a run refused hands no team over)
             self._settle_place()             # nor leaves a place to carry on from, whatever happens now
             try:
-                self._do_the_chores(bot, refused=True)
+                self._do_the_chores(bot, refused=True, drop_kept=drop_kept)
             except DayOver:
                 pass                         # (refused already; the chores said why they stopped)
             self._stay_after_refusal(bot)

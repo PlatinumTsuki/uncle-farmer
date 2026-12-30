@@ -478,6 +478,11 @@ def without_practice(cfg: dict[str, Any]) -> dict[str, Any]:
     return {**cfg, "room_use": "share" if share else "off", "secret_room": share, "practice_minutes": 0}
 
 
+def without_room(cfg: dict[str, Any]) -> dict[str, Any]:
+    """cfg with the secret room left alone, not even to share."""
+    return {**cfg, "room_use": "off", "secret_room": False, "practice_minutes": 0}
+
+
 def quota(cfg: dict[str, Any], chore: str) -> int:
     """How many of a counted chore (COUNTED) the player wants made in a day; 0 for the others."""
     if chore == "contribution_chests":
@@ -597,15 +602,16 @@ def _counted_if_cut(b: Bot, chore: str, day: str, place: str = "") -> Generator[
 
 # ---------------------------------------------------------------------------------------- running them
 def run(b: Bot, cfg: dict[str, Any], check_only: bool = False, only: Collection[str] | None = None,
-        start: bool = False, refused: bool = False) -> list[tuple[str, str]]:
+        start: bool = False, refused: bool = False, drop_kept: bool = False) -> list[tuple[str, str]]:
     """Every chore cfg turns on (only: just those) that isn't done today. [(chore, what happened)].
     start: done at the start of a plan or script, so a chore that can't finish gets STARTS_MOST
     tries a day there (the Daily chores menu always tries). refused: the run was refused at its
-    start and won't farm (_room_when_refused). b.chore_problems: the chores something went wrong with."""
+    start and won't farm, drop_kept: for the drop time the player keeps (_room_when_refused).
+    b.chore_problems: the chores something went wrong with."""
     out: list[tuple[str, str]] = []
     b.chore_problems = []
     if refused and (not only or "secret_room" in only):
-        cfg = _room_when_refused(b, cfg)
+        cfg = _room_when_refused(b, cfg, drop_kept)
     # A chores run is all walking from one NPC to the next, much of it on one map (a town, the gang
     # hall, the highland), where travel() has nothing to plan: travelling on, every walk puts the
     # Swift fusion beast on, as a trip between maps does.
@@ -619,14 +625,18 @@ def run(b: Bot, cfg: dict[str, Any], check_only: bool = False, only: Collection[
     return out
 
 
-def _room_when_refused(b: Bot, cfg: dict[str, Any]) -> dict[str, Any]:
+def _room_when_refused(b: Bot, cfg: dict[str, Any], drop_kept: bool = False) -> dict[str, Any]:
     """The secret room in the chores of a run refused at its start: no practice there, and not into
-    it at all when the next level is near (the assistant's kills give experience, a share's too)."""
+    it at all when the next level is near (the assistant's kills give experience, a share's too) or
+    the refusal is for the drop time the player keeps (a share spends it too)."""
     if room_use(cfg) == "off":
         return cfg
+    if drop_kept:
+        b.log(_("secret room: left out, your drop time is down to what you save and the room spends it"))
+        return without_room(cfg)
     if secretroom.level_near(b, force=True) is not None:
         b.log(_("secret room: left out, the next level is near and the assistant's kills give experience"))
-        return {**cfg, "room_use": "off", "secret_room": False, "practice_minutes": 0}
+        return without_room(cfg)
     if room_use(cfg) in PRACTISING:
         b.log(_("secret room: no practice in a run that isn't farming (it spends drop time and gives experience)"))
     return without_practice(cfg)

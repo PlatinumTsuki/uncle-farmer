@@ -9,10 +9,10 @@ import datetime as dt
 from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import pytest
-from conftest import as_bot, returning, stand_in
+from conftest import as_bot, failing, returning, stand_in
 
 from test_chores import Entry, Game, bank_pages, cfg, world as world  # noqa: F401
 from test_runner import FakeBot, FarmingRunner, make
@@ -439,19 +439,43 @@ def test_a_run_carried_on_after_the_stop_time_is_refused_as_before(
     assert asked == [] and links == []
 
 
-@pytest.mark.parametrize("why", ["level_before_start", "drop_before_start"])
-def test_a_start_refused_by_the_level_or_drop_time_does_the_chores_first(
-        monkeypatch: pytest.MonkeyPatch, tmp_path: Path, why: str) -> None:
+def refusing(monkeypatch: pytest.MonkeyPatch, why: str) -> None:
+    """The bot's check `why` refuses the start, as the real one does."""
     def too_close(self: Any) -> None:
         stop = Stopped("not starting to farm")
         stop.stay, stop.chain_end = True, "done"
+        if why == "drop_before_start":
+            stop.drop_kept = True
         raise stop
     monkeypatch.setattr(FakeBot, why, too_close)
+
+
+@pytest.mark.parametrize("why, options", [("level_before_start", {"refused": True}),
+                                          ("drop_before_start", {"refused": True, "drop_kept": True})])
+def test_a_start_refused_by_the_level_or_drop_time_does_the_chores_first(
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path, why: str, options: dict[str, bool]) -> None:
+    refusing(monkeypatch, why)
     run, _links, asked, _logs = refused(monkeypatch, tmp_path, blocked=False)
     run.run()
     bot: Any = run.bot
-    assert asked == [("chores", True, {"refused": True})] and not bot.ran
+    assert asked == [("chores", True, options)] and not bot.ran
     assert run.end_kind == "done" and not run.ended_by_itself and not bot.team_at_end
+
+
+ONLY_THE_ROOM = {**BOXED, "chores": {"before_farming": True, "bank": False, "secret_room": True}}
+
+
+@pytest.mark.parametrize("why, done", [("level_before_start", True), ("drop_before_start", False),
+                                       ("stop time", True)])
+def test_a_room_only_day_is_done_on_refusal_unless_the_drop_time_is_why(
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path, why: str, done: bool) -> None:
+    if why != "stop time":
+        refusing(monkeypatch, why)
+    run, _links, asked, logs = refused(monkeypatch, tmp_path, profile=ONLY_THE_ROOM, blocked=why == "stop time")
+    run.run()
+    assert [key for key, _s, _o in asked] == (["chores"] if done else [])
+    assert any("all the same" in line for line, _speak in logs) == done
+    assert not cast("Any", run.bot).ran
 
 
 def test_stop_during_the_chores_of_a_refused_start_ends_the_run(
@@ -507,6 +531,38 @@ def test_a_refused_run_stays_out_of_the_secret_room_near_the_next_level(
     chores.run(as_bot(g), cfg(secret_room=True, practice_minutes=60), refused=True)
     assert visits == ([] if near else [0])
     assert any("the next level is near" in line for line in g.lines) == near
+
+
+@pytest.mark.parametrize("over", [{"secret_room": True}, {"secret_room": True, "practice_minutes": 60},
+                                  {"room_use": "train", "practice_minutes": 60}])
+def test_refused_for_the_drop_time_kept_nothing_goes_into_the_secret_room(
+        world: type[Game], monkeypatch: pytest.MonkeyPatch, over: dict[str, Any]) -> None:
+    monkeypatch.setattr(chores, "share_visit", failing("into the secret room"))
+    monkeypatch.setattr(chores.secretroom, "level_near", failing("the drop time already says no"))
+    g = world({}, {})
+    assert chores.run(as_bot(g), cfg(**over), refused=True, drop_kept=True) == []
+    assert [line for line in g.lines if "secret room" in line] == [
+        "secret room: left out, your drop time is down to what you save and the room spends it"]
+
+
+def test_refused_for_the_drop_time_with_the_room_off_says_nothing_of_it(world: type[Game]) -> None:
+    g = world({}, {})
+    chores.run(as_bot(g), cfg(), refused=True, drop_kept=True)
+    assert not any("secret room" in line for line in g.lines)
+
+
+def test_the_chores_job_passes_the_drop_time_refusal_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[tuple[bool, bool]] = []
+
+    def ran(b: Any, _cfg: dict[str, Any], check_only: bool = False, only: Any = None, start: bool = False,
+            refused: bool = False, drop_kept: bool = False) -> list[Any]:
+        seen.append((refused, drop_kept))
+        return []
+    monkeypatch.setattr(chores, "run", ran)
+    b = SimpleNamespace(p={}, starting_up=True)
+    activities._chores(as_bot(b), False, {"refused": True, "drop_kept": True})
+    activities._chores(as_bot(b), False, {"refused": True})
+    assert seen == [(True, True), (True, False)]
 
 
 @pytest.mark.parametrize("how, tool", [("errand", True), ("tool", True), ("plan", False), ("script", False)])

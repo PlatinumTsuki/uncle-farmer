@@ -10746,6 +10746,11 @@ msgstr ""
 "gizli oda: atlandı, sonraki seviye yakın ve yardımcının öldürdükleri tecrübe veriyor"
 
 msgid ""
+"secret room: left out, your drop time is down to what you save and the room spends it"
+msgstr ""
+"gizli oda: atlandı, yalnızca saklanacak ganimet süresi kaldı ve oda onu harcıyor"
+
+msgid ""
 "secret room: no practice in a run that isn't farming (it spends drop time and gives experience)"
 msgstr ""
 "gizli oda: farm yapmayan bir çalışmada antrenman yok (drop süresini harcar ve tecrübe verir)"

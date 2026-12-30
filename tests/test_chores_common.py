@@ -426,7 +426,7 @@ def before_farming(monkeypatch: pytest.MonkeyPatch, chores_run: Callable[[], Non
     run.script = script
 
     def stood_in(b: Any, cfg: Any, check_only: bool = False, only: Any = None, start: bool = False,
-                 refused: bool = False) -> list[tuple[str, str]]:
+                 refused: bool = False, drop_kept: bool = False) -> list[tuple[str, str]]:
         chores_run()
         return []
     monkeypatch.setattr(chores, "run", stand_in(chores.run, stood_in))

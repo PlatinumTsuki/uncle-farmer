@@ -11032,6 +11032,11 @@ msgstr ""
 "secret room: chhor diya, agla level qareeb hai aur assistant ke kills experience dete hain"
 
 msgid ""
+"secret room: left out, your drop time is down to what you save and the room spends it"
+msgstr ""
+"secret room: chhor diya, sirf mahfooz rakhne wala drop time baqi hai aur room usay kharch karta hai"
+
+msgid ""
 "secret room: no practice in a run that isn't farming (it spends drop time and gives experience)"
 msgstr ""
 "secret room: farm na karne wali run mein practice nahin (yeh drop time kharch karti hai aur experience deti hai)"

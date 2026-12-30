@@ -808,12 +808,14 @@ class Tally:
         with self.lock:
             part = self._part() or self.parts[self.main]
             if n > 0 and how in part.moved:
+                if how in OUT:  # by the bag's own spelling: a script's sell or deposit line may write it otherwise
+                    item = next((name for name in (*self.bag, *(self.bag0 or {})) if name.lower() == item.lower()), item)
                 part.moved[how][item] = part.moved[how].get(item, 0) + int(n)
 
     def after_list_begins(self) -> None:
-        """The After farming list starts: from now on the shards its jobs sell or store also count in
-        the farm's record, never more than the farm picked up (in all its parts, for a run carried
-        on). Once a run; what the farm's record says before is not changed."""
+        """The After farming list starts, or the run's script's on_stop: from now on the shards sold or
+        stored also count in the farm's record, never more than the farm picked up (in all its parts,
+        for a run carried on). Once a run; what the farm's record says before is not changed."""
         left = _left_over(self.profile or self.character, self.chain, start_stamp(self.started))
         with self.lock:
             if self.after_base is None:
@@ -822,11 +824,13 @@ class Tally:
                 self.left_over = left
 
     def _count_after(self, record: str, moved: dict[str, dict[str, int]], picked: Mapping[str, int]) -> None:
-        """Into the farm record's own moved: the shards the other activities sold or stored since the
-        After farming list began, as far as what was picked up and not yet thrown, sold or stored
-        goes. Their arnebia stays with the job that sold."""
+        """Into the farm record's own moved: the shards sold or stored since the After farming list or
+        on_stop began, as far as what was picked up and not yet thrown, sold or stored goes. They come
+        from the other activities, whose arnebia stays with the job that sold, and from a script's own
+        sell and deposit lines, which are in the farm's moves already and are held to the same."""
         if record != FARMING or self.after_base is None:
             return
+        own = self._own_since(moved)          # (taken out of `moved`, to be counted with the others)
         room = dict(self.left_over)           # shard (lower case) -> how many of the farm's are left
         names: dict[str, str] = {}
         for n, v in picked.items():
@@ -838,18 +842,41 @@ class Tally:
                 if n.lower() in room:
                     room[n.lower()] -= v
         for how in AFTER:
-            for key, part in self.parts.items():
-                if key == FARMING:
-                    continue                  # (its own moves are in `moved` already)
-                before = self.after_base.get(key, {}).get(how, {})
+            for n, v in [*own.get(how, {}).items(), *self._others_since(how)]:
+                low = n.lower()
+                take = min(v, room.get(low, 0))
+                if take > 0:
+                    items = moved.setdefault(how, {})
+                    name = names.get(low, n)
+                    items[name] = items.get(name, 0) + take
+                    room[low] -= take
+            if how in moved and not moved[how]:
+                del moved[how]
+
+    def _own_since(self, moved: dict[str, dict[str, int]]) -> dict[str, dict[str, int]]:
+        """Takes out of the farm's `moved` the shards it sold or stored itself since after_base (a
+        script's lines), and gives them."""
+        base = (self.after_base or {}).get(FARMING, {})
+        own: dict[str, dict[str, int]] = {}
+        for how in AFTER:
+            items = moved.get(how, {})
+            for n, v in list(items.items()):
+                before = base.get(how, {}).get(n, 0)
+                if is_shard(n) and v > before:
+                    own.setdefault(how, {})[n] = v - before
+                    items[n] = before
+                    if not before:
+                        del items[n]
+        return own
+
+    def _others_since(self, how: str) -> Generator[tuple[str, int], None, None]:
+        """(item, how many) the other activities sold or stored (how) since after_base."""
+        base = self.after_base or {}
+        for key, part in self.parts.items():
+            if key != FARMING:
+                before = base.get(key, {}).get(how, {})
                 for n, v in part.moved[how].items():
-                    low = n.lower()
-                    take = min(v - before.get(n, 0), room.get(low, 0))
-                    if take > 0:
-                        items = moved.setdefault(how, {})
-                        name = names.get(low, n)
-                        items[name] = items.get(name, 0) + take
-                        room[low] -= take
+                    yield n, v - before.get(n, 0)
 
     def deadline(self, at: float) -> None:
         """The run ends at clock time `at` at the latest: its time limit, the clock time its plan
@@ -1647,7 +1674,8 @@ def start_stamp(t: float) -> str:
 
 
 def after_list(bot: Parts) -> None:
-    """The After farming list starts (a run that keeps no results: nothing)."""
+    """The After farming list starts, or the run's script's on_stop (a run that keeps no results:
+    nothing)."""
     tally: Tally | None = getattr(bot, "tally", None)
     if tally is not None:
         tally.after_list_begins()

@@ -10835,6 +10835,11 @@ msgstr ""
 "sala secreta: se deja fuera, el siguiente nivel está cerca y las muertes del asistente dan experiencia"
 
 msgid ""
+"secret room: left out, your drop time is down to what you save and the room spends it"
+msgstr ""
+"sala secreta: se deja fuera, solo queda el tiempo de caída de recompensas a reservar y la sala lo gasta"
+
+msgid ""
 "secret room: no practice in a run that isn't farming (it spends drop time and gives experience)"
 msgstr ""
 "sala secreta: sin entrenamiento en una ejecución que no farmea (gasta el tiempo de drop y da experiencia)"

@@ -1022,6 +1022,7 @@ class FarmingMixin(Parts):
                    m=max(0, int(got[0] // 60))), speak=True)
         stop = Stopped(_("drop time used up"))
         stop.stay = True
+        stop.drop_kept = True              # the day's chores, done all the same, keep out of the secret room
         stop.chain_end = "done"            # nothing more today (Run, Character chain)
         raise stop
 
