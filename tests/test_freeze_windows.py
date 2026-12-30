@@ -223,8 +223,9 @@ def test_the_button_these_tests_press_really_saves(frame: Any) -> None:
     stable("Hero", {"attack_keys": ["j"], "pk_mode": 2})
     d = chores.ChoresDialog(frame, "Hero")
     try:
-        d.rebirths.SetValue(1)
-        d.chest_count.SetValue(1)
+        d.rebirth.SetSelection(1)
+        d.chests.SetSelection(1)
+        d.pet.SetValue("Pixie mimi")
         save(d)
     finally:
         d.Destroy()

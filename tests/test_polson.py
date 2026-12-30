@@ -1812,11 +1812,23 @@ def test_an_end_place_in_the_poison_ends_somewhere_safe(sim_env: Callable[..., s
                                                         at: tuple[float, float], moved: bool) -> None:
     game, bot, said = _game(sim_env, at=at, monsters=0)
     w = game.world
+    bot.p["end_with_hearthstone"] = True                  # (the box, off unless the player ticks it)
     bot.end_place = ("place", POLSON, [30.0, 30.0])
     bot.finish()
     assert w.map_id != POLSON and atlas.in_safe_zone(w.map_id, w.x, w.y), (w.map_id, w.x, w.y)
     assert _lines(said, "the end place is in Polson Wetland: staying out of it")
     assert bool(w.truth.get("stones")) is moved                       # already safe: not moved
+
+
+def test_with_the_hearthstone_box_off_such_an_end_walks_to_a_map_without_monsters(
+        sim_env: Callable[..., simgame.SimGame]) -> None:
+    game, bot, said = _game(sim_env, at=(200.0, 100.0), monsters=0)
+    w = game.world
+    assert bot.p["end_with_hearthstone"] is False
+    bot.end_place = ("place", POLSON, [30.0, 30.0])
+    bot.finish()
+    assert w.map_id != POLSON and not atlas.zones(w.map_id), (w.map_id, w.x, w.y)
+    assert not w.truth.get("stones") and _lines(said, "the end place is in Polson Wetland: staying out of it")
 
 
 def test_the_daily_stop_waits_for_the_walk_out_at_the_end(sim_env: Callable[..., simgame.SimGame]) -> None:

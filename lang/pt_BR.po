@@ -306,8 +306,10 @@ msgstr "&Disparar cada torre uma vez por dia de jogo"
 msgid "&Fix the speed of voice messages the game plays by itself"
 msgstr "&Corrigir a velocidade das mensagens de voz reproduzidas pelo jogo"
 
-msgid "&Free rebirths a day (the game gives 2):"
-msgstr "Renascimentos gratuitos por dia (o jogo oferec&e 2):"
+msgid ""
+"&Free rebirths a day (the game gives 2; a rebirth can lower the pet's assets):"
+msgstr ""
+"Renascimentos gratuitos por dia (o jogo oferec&e 2; um renascimento pode baixar os recursos do mascote):"
 
 msgid "&Friday"
 msgstr "Sexta-&feira"
@@ -823,6 +825,9 @@ msgstr "Parar quando a &vitalidade chegar a (0: até acabar):"
 msgid "&Stop when a death costs too little"
 msgstr "Parar &quando uma morte custar muito pouco"
 
+msgid "&Stop when the pet's assets reach (empty: no limit):"
+msgstr "&Parar quando os recursos do mascote chegarem a (vazio: sem limite):"
+
 msgid "&Supplies (ticked ones are refilled):"
 msgstr "&Suprimentos (os marcados serão reabastecidos):"
 
@@ -872,9 +877,6 @@ msgstr "&Ativar o som deste jogo"
 msgid "&Update now"
 msgstr ""
 
-msgid "&Use the day's free rebirths on one pet"
-msgstr "Usar as &reencarnações gratuitas do dia em um mascote"
-
 msgid "&Use the selected skill:"
 msgstr "&Usar a habilidade selecionada:"
 
@@ -913,6 +915,9 @@ msgstr "&Onde morrer:"
 
 msgid "&Who may join:"
 msgstr "&Quem pode entrar:"
+
+msgid "&Who to spare:"
+msgstr "&Quem poupar:"
 
 msgid "&Works:"
 msgstr "&Funciona:"
@@ -1041,6 +1046,9 @@ msgid ""
 msgstr ""
 "- parou depois de {lot}: o jogo não disse se foi comprado; veja na bolsa"
 
+msgid "1 a day"
+msgstr "1 por dia"
+
 msgid "1 assistant kill"
 msgstr "1 eliminação do assistente"
 
@@ -1069,6 +1077,9 @@ msgstr "10.000 arnebia (1.500 de contribuição à guilda)"
 
 msgid "12-hour (4:05 PM)"
 msgstr "12 horas (4:05 PM)"
+
+msgid "2 a day"
+msgstr "2 por dia"
 
 msgid "20 diamonds (5,000 gang contribution)"
 msgstr "20 diamantes (5.000 de contribuição à guilda)"
@@ -1438,9 +1449,9 @@ msgid "Arnebia paid out while farming, fares included: {n}"
 msgstr ""
 
 msgid ""
-"Arnebia reserve: supply potions and the tools never spend below it, except the Arnebia transfer, which has its own (a change counts from the next run)"
+"Arnebia reserve: supply potions, the tools and the blacksmith never spend below it, except the Arnebia transfer, which has its own (a change counts from the next run)"
 msgstr ""
-"Reserva de arnebia: as poções de suprimentos e as ferramentas nunca gastam abaixo dela, exceto a transferência de arnebia, que tem a própria (uma mudança vale a partir da próxima sessão)"
+"Reserva de arnebia: as poções de suprimentos, as ferramentas e o ferreiro nunca gastam abaixo dela, exceto a transferência de arnebia, que tem a própria (uma mudança vale a partir da próxima sessão)"
 
 msgid "Arnebia the payer always &keeps:"
 msgstr "Arnebia que o pagador sempre &guarda:"
@@ -1625,6 +1636,9 @@ msgstr "Bônus ativados."
 
 msgid "Build at the East and West &posts"
 msgstr "Construir nos &posts East e West"
+
+msgid "Build f&irst:"
+msgstr "Construir pri&meiro:"
 
 msgid "Build the Magic Ca&nnon under construction"
 msgstr "Construir o Magic Ca&nnon em construção"
@@ -1846,6 +1860,9 @@ msgstr ""
 msgid "Check o&nly"
 msgstr ""
 
+msgid "Check only: nothing was saved or bought."
+msgstr "Somente verificação: nada foi salvo nem comprado."
+
 msgid "Check the bag for restocking every (seconds):"
 msgstr "Verificar a mochila para reabastecer a cada (segundos):"
 
@@ -1926,9 +1943,9 @@ msgstr "Escolha a pasta do Mist World (a que contém mw.exe)"
 msgid "Choose the payer and the main character."
 msgstr "Escolha o pagador e o personagem principal."
 
-msgid "Choose the pet to rebirth, or untick pet rebirth."
+msgid "Choose the pet to rebirth, or set the free rebirths to None."
 msgstr ""
-"Escolha o mascote para renascer ou desmarque o renascimento de mascotes."
+"Escolha o mascote para renascer ou coloque os renascimentos gratuitos em \"Nenhum\"."
 
 msgid ""
 "Choose the piece to enhance (or scan the payer first: Character, Scan now)."
@@ -2044,9 +2061,9 @@ msgid "Connecting..."
 msgstr "Conectando..."
 
 msgid ""
-"Construction &builds a day, 0 for none (the game allows 2; free, each pays gang contribution, and arnebia if your rank gets any):"
+"Construction &builds a day (the game allows 2; free, each pays gang contribution, and arnebia if your rank gets any):"
 msgstr ""
-"C&onstruções por dia, 0 para nenhuma (o jogo permite 2; grátis, cada uma rende contribuição de gang, e arnebia se o seu posto receber):"
+"C&onstruções por dia (o jogo permite 2; grátis, cada uma rende contribuição de gang, e arnebia se o seu posto receber):"
 
 msgid "Construction &scanner"
 msgstr "&Scanner de construções"
@@ -2069,8 +2086,10 @@ msgstr "Contribuição"
 msgid "Contribution Chests"
 msgstr "Contribution Chests"
 
-msgid "Contribution Chests a &day (the game allows 2):"
-msgstr "Contribution Chests por &dia (o jogo permite 2):"
+msgid ""
+"Contribution Chests a &day (the game allows 2; 5,000 contribution each, at Guard Captain Suke):"
+msgstr ""
+"Contribution Chests por &dia (o jogo permite 2; 5.000 de contribuição cada, com Guard Captain Suke):"
 
 msgid "Contribution Chests exchanged today: {n}"
 msgstr "Contribution Chests trocados hoje: {n}"
@@ -2314,6 +2333,9 @@ msgstr "Dano causado: {dmg} ({hits} acertos, {misses} erros)"
 msgid "Damage received: {dmg} ({hits} hits, {misses} misses)"
 msgstr "Dano recebido: {dmg} ({hits} acertos, {misses} erros)"
 
+msgid "Damaged highlands"
+msgstr "Os highlands danificados"
+
 msgid "Danger zones and Polson Wetland"
 msgstr ""
 
@@ -2464,11 +2486,6 @@ msgstr "Masmorras cujas entradas não aparecem nos arquivos do jogo: {names}"
 
 msgid "E&nable/disable filter"
 msgstr "Ativar/&desativar filtro"
-
-msgid ""
-"E&xchange contribution for Contribution Chests (5,000 each, at Guard Captain Suke)"
-msgstr ""
-"Trocar contribuição por Contribution Chests (5.000 cada, com Guard Captain Suke) (&x)"
 
 msgid "E&xit"
 msgstr "&Sair"
@@ -2662,6 +2679,11 @@ msgstr "Todos os personagens {cls}"
 
 msgid "Everyone can get replies again."
 msgstr "Todos podem receber respostas novamente."
+
+msgid ""
+"Everyone close to me: my other characters, team, trusted players and game friends"
+msgstr ""
+"Todos os próximos a mim: meus outros personagens, minha equipe, jogadores confiáveis e amigos no jogo"
 
 msgid "Everything"
 msgstr "Tudo"
@@ -4049,6 +4071,9 @@ msgstr "&Silenciar a fala do próprio jogo deste personagem:"
 msgid "My friends in the game"
 msgstr "Meus amigos no jogo"
 
+msgid "My friends in the game and my other characters"
+msgstr "Meus amigos no jogo e meus outros personagens"
+
 msgid "My list ({n})"
 msgstr ""
 
@@ -4453,6 +4478,9 @@ msgid ""
 msgstr ""
 "Só as peças pegas durante a execução são jogadas fora: nunca uma que já estava na bolsa no começo."
 
+msgid "Only the names below"
+msgstr "Só os nomes abaixo"
+
 msgid "Only what is in the bag"
 msgstr ""
 
@@ -4722,6 +4750,9 @@ msgid ""
 "Polson Wetland: Poison Immunity isn't activated - its ground poisons us whenever we are off a fusion beast, and every fight there is on foot"
 msgstr ""
 "Pântano de Polson: Imunidade a Veneno não está ativada - o solo nos envenena quando não estamos montados em uma besta de fusão, e todos os combates ocorrem a pé"
+
+msgid "Posts and camps"
+msgstr "Os postos e os acampamentos"
 
 msgid "Potion Maker"
 msgstr ""
@@ -7057,6 +7088,9 @@ msgstr "Jogadores confiáveis"
 msgid "Trusted players (Private messages)"
 msgstr "Jogadores confiáveis (Mensagens privadas)"
 
+msgid "Trusted players (Private messages) and my other characters"
+msgstr "Jogadores confiáveis (Mensagens privadas) e meus outros personagens"
+
 msgid ""
 "Trusted players are the names and ids in Private messages (Ctrl+Shift+M), where reading private messages out is set too."
 msgstr ""
@@ -7098,6 +7132,11 @@ msgstr ""
 
 msgid "Type one or more seller IDs."
 msgstr ""
+
+msgid ""
+"Type the assets to stop at as a whole number above 0, digits only, or leave the field empty."
+msgstr ""
+"Digite os recursos em que parar como um número inteiro maior que 0, só dígitos, ou deixe o campo vazio."
 
 msgid "Type the gang's name, or choose another place."
 msgstr "Digite o nome da guilda, ou escolha outro lugar."
@@ -7514,7 +7553,7 @@ msgid "Where"
 msgstr "Onde"
 
 msgid "Where it is"
-msgstr "Onde está"
+msgstr "Ficar onde está"
 
 msgid "Where the transfer i&s:"
 msgstr "Onde a transferência e&stá:"
@@ -8821,6 +8860,12 @@ msgstr "desativado: {what} foi excluído"
 msgid "disbanded {team}: the team is to be called {name}"
 msgstr "desfiz {team}: a equipe deve se chamar {name}"
 
+msgid "doing the day's chores all the same, then this run stops: {why}"
+msgstr "fazendo as tarefas do dia mesmo assim, depois esta execução para: {why}"
+
+msgid "done - staying here: this job didn't move the character"
+msgstr "concluído - fico aqui: esta tarefa não moveu o personagem"
+
 msgid "done here - going to {map}, where no monsters spawn"
 msgstr "terminou aqui — indo para {map}, onde não surgem monstros"
 
@@ -9770,6 +9815,11 @@ msgstr "errou"
 msgid "mode set: {mode}"
 msgstr "modo definido: {mode}"
 
+msgid ""
+"monsters about and {shield} can't be cast - {skill} is cast only from a map without monsters, if that is still shorter"
+msgstr ""
+"há monstros por perto e não dá para usar {shield} - {skill} só é usado a partir de um mapa sem monstros, se o caminho ainda for mais curto"
+
 msgid "monsters in sight, none to fight ({map}): {why}"
 msgstr "monstros à vista, nenhum para lutar ({map}): {why}"
 
@@ -10090,6 +10140,9 @@ msgstr "não há caminho de {a} a {b} em {map}"
 msgid "no way out of the safe zone on {map} to cast {skill}"
 msgstr "não há saída da área segura em {map} para lançar {skill}"
 
+msgid "no way there on foot - the teleport is cast even without its shield"
+msgstr "não há caminho a pé até lá - o teleporte é usado mesmo sem o escudo"
+
 msgid "no way to walk there, or only a very long way round"
 msgstr "não há caminho até lá, ou só uma volta muito longa"
 
@@ -10270,6 +10323,11 @@ msgstr "sem farm em {map}: {cond} já é verdade"
 
 msgid "not fed: {why}"
 msgstr "não alimentado: {why}"
+
+msgid ""
+"not finished after {n} tries today: left until the next game day (Tools, Daily chores tries it now)"
+msgstr ""
+"não concluída após {n} tentativas hoje: fica para o próximo dia do jogo (Ferramentas, Tarefas diárias tenta agora)"
 
 msgid "not going into {zone}: nothing protects us there"
 msgstr ""
@@ -10511,6 +10569,11 @@ msgstr ""
 msgid "only {n} {kind} potions left"
 msgstr "restam apenas {n} poções de {kind}"
 
+msgid ""
+"only= names no chore: write one after it, with no space (there are: {all}), or take only= out to do every chore"
+msgstr ""
+"only= não nomeia nenhuma tarefa: escreva uma logo depois, sem espaço (existem: {all}), ou retire only= para fazer todas as tarefas"
+
 msgid "open games started without this version's agent: {n}"
 msgstr "jogos abertos iniciados sem o agente desta versão: {n}"
 
@@ -10540,6 +10603,9 @@ msgstr "nossa própria guilda"
 
 msgid "our pet"
 msgstr "nosso mascote"
+
+msgid "our team's member list can't be read"
+msgstr "não foi possível ler a lista de membros da nossa equipe"
 
 msgid "out of Level {lv} {kind} Enhance Crystals - stopping"
 msgstr "acabaram os cristais de aprimoramento de {kind} nível {lv} — parando"
@@ -10853,6 +10919,21 @@ msgstr "armazém da sala secreta: {items}"
 msgid "secret room: everyone to share with has just received a share"
 msgstr "sala secreta: todos com quem compartilhar acabaram de receber"
 
+msgid ""
+"secret room: left out, the next level is near and the assistant's kills give experience"
+msgstr ""
+"sala secreta: deixada de fora, o próximo nível está perto e os abates do assistente dão experiência"
+
+msgid ""
+"secret room: left out, your drop time is down to what you save and the room spends it"
+msgstr ""
+"sala secreta: deixada de fora, resta só o tempo de coleta a reservar e a sala o gasta"
+
+msgid ""
+"secret room: no practice in a run that isn't farming (it spends drop time and gives experience)"
+msgstr ""
+"sala secreta: sem treino numa execução que não farma (gasta o tempo de drop e dá experiência)"
+
 msgid "secret room: nobody to share arnebia with yet"
 msgstr "sala secreta: ainda não há ninguém com quem compartilhar Arnebia"
 
@@ -11042,6 +11123,9 @@ msgid ""
 "someone else disbanded the team or took it over: no more managing it this run"
 msgstr ""
 "outra pessoa desfez a equipe ou assumiu a liderança: não gerencio mais nesta execução"
+
+msgid "something went wrong with: {chores}"
+msgstr "algo deu errado com: {chores}"
 
 msgid "sound request"
 msgstr "solicitação de som"
@@ -11873,6 +11957,11 @@ msgstr "outra pessoa abriu o baú — de volta ao farm"
 msgid "the choice of turret or wall didn't open for {entry}"
 msgstr "a escolha entre torre e muralha não abriu para {entry}"
 
+msgid ""
+"the chores were still going {n} minutes after the day's stop time - stopping anyway"
+msgstr ""
+"as tarefas ainda continuavam {n} minutos após a hora de parada do dia - parando mesmo assim"
+
 msgid "the chosen donation isn't offered now"
 msgstr "a doação escolhida não está disponível agora"
 
@@ -11891,6 +11980,11 @@ msgid ""
 "the day's farming is over - the drop time resets at {reset}; start again after that"
 msgstr ""
 "a coleta de hoje terminou — o tempo de coleta reinicia às {reset}; comece novamente depois desse horário"
+
+msgid ""
+"the day's unfinished chores have had their tries for today: left until the next game day"
+msgstr ""
+"as tarefas do dia não concluídas já tiveram suas tentativas hoje: ficam para o próximo dia do jogo"
 
 msgid "the deposit income couldn't be chosen"
 msgstr "não foi possível escolher o rendimento do depósito"
@@ -12133,6 +12227,9 @@ msgstr ""
 
 msgid "the game sent no bag to check the result against"
 msgstr ""
+
+msgid "the game showed no friends list"
+msgstr "o jogo não mostrou a lista de amigos"
 
 msgid "the game shows: {shown}"
 msgstr "o jogo mostra: {shown}"
@@ -12755,6 +12852,9 @@ msgstr ""
 msgid "the top level - nothing to lose"
 msgstr "nível máximo — nada a perder"
 
+msgid "the trusted players can't be read ({err})"
+msgstr "não foi possível ler os jogadores confiáveis ({err})"
+
 msgid "the turret's list of gangs didn't show"
 msgstr "a lista de gangs da torre não apareceu"
 
@@ -12932,6 +13032,9 @@ msgstr "este personagem está em {team}, liderada por outro jogador"
 msgid "this character-settings file is from an unsupported version"
 msgstr ""
 
+msgid "this computer's character profiles can't be read ({err})"
+msgstr "não foi possível ler os perfis de personagem deste computador ({err})"
+
 msgid "this expression is too complex (over {n} parts or {d} deep)"
 msgstr "esta expressão é complexa demais (mais de {n} partes ou {d} níveis)"
 
@@ -13107,6 +13210,9 @@ msgstr "torre {n}: ainda não atirou"
 
 msgid "turret {n}: not fired yet - tried {k} of {most} times today"
 msgstr "torre {n}: ainda não atirou - {k} de {most} tentativas hoje"
+
+msgid "turret {n}: not fired, {why}"
+msgstr "torre {n}: não atirou, {why}"
 
 msgid ""
 "turret {n}: nothing to fire at - every target is paired with another turret"
@@ -13524,6 +13630,11 @@ msgstr "{channel}: {room}"
 msgid "{chore}: a new game day began meanwhile - not written down as done"
 msgstr ""
 "{chore}: um novo dia do jogo começou nesse meio-tempo - não anotado como feito"
+
+msgid ""
+"{chore}: not finished after {n} tries at the start of runs today - left until the next game day (Tools, Daily chores still tries it)"
+msgstr ""
+"{chore}: não concluída após {n} tentativas no início de execuções hoje - fica para o próximo dia do jogo (Ferramentas, Tarefas diárias continua tentando)"
 
 msgid "{chore}: {note}"
 msgstr "{chore}: {note}"
@@ -14338,13 +14449,10 @@ msgstr ""
 msgid "{n} own points"
 msgstr "{n} pontos próprios"
 
-msgid "{n} pets answer to \"{pet}\": taking {name}"
-msgstr "{n} mascotes atendem por \"{pet}\": pegando {name}"
-
 msgid ""
-"{n} pets answer to \"{pet}\": taking {name}, the first in the Pet Trainer's list"
+"{n} pets answer to \"{pet}\": none rebirthed. Name the pet in the game, or type its full name in Daily chores (pets: {pets})"
 msgstr ""
-"{n} mascotes atendem por \"{pet}\": pegando {name}, o primeiro da lista do Pet Trainer"
+"{n} mascotes atendem por \"{pet}\": nenhum renasce. Dê um nome ao mascote no jogo, ou digite o nome completo em Tarefas diárias (mascotes: {pets})"
 
 msgid "{n} pieces are in the Soul Storehouse for the main character"
 msgstr "{n} itens estão no Soul Storehouse para o personagem principal"
@@ -14457,6 +14565,14 @@ msgstr ""
 msgid "{pet}'s rebirth page didn't come"
 msgstr "a página de reencarnação de {pet} não veio"
 
+msgid "{pet}: assets not read: no rebirth (your value to stop at: {stop})"
+msgstr ""
+"{pet}: recursos não lidos: sem renascimento (seu valor para parar: {stop})"
+
+msgid "{pet}: assets {assets}, at your value of {stop} or more: no rebirth"
+msgstr ""
+"{pet}: recursos {assets}, seu valor de {stop} foi alcançado: sem renascimento"
+
 msgid "{pet}: assets {assets}; {free}"
 msgstr "{pet}: recursos {assets}; {free}"
 
@@ -14465,6 +14581,11 @@ msgstr "{pet}: renascimentos grátis usados: {n}, recursos {before} -> {after}"
 
 msgid "{pet}: no free rebirth left today"
 msgstr "{pet}: nenhuma reencarnação gratuita restante hoje"
+
+msgid ""
+"{pet}: no rebirth, the assets to stop at can't be read: set them again in Daily chores"
+msgstr ""
+"{pet}: sem renascimento, não dá para ler o valor de recursos em que parar: digite-o de novo em Tarefas diárias"
 
 msgid "{pet}: nothing rebirthed now - free rebirths already used today: {n}"
 msgstr ""
@@ -14549,6 +14670,9 @@ msgstr "{shard}: {old} -> {new} Arnebia"
 msgid "{shard}: {was} before, {now} after, {used} used"
 msgstr "{shard}: {was} antes, {now} depois, {used} usados"
 
+msgid "{shield} up first, so a hit doesn't break {skill}"
+msgstr "{shield} primeiro, para que um golpe não interrompa {skill}"
+
 msgid "{skill} (prepare when applied)"
 msgstr "{skill} (preparar ao aplicar)"
 
@@ -14574,6 +14698,11 @@ msgstr ""
 
 msgid "{skill} for a long walk"
 msgstr "{skill} para uma caminhada longa"
+
+msgid ""
+"{skill} is cast again only from a map without monsters, if that is still shorter"
+msgstr ""
+"{skill} só é usado de novo a partir de um mapa sem monstros, se o caminho ainda for mais curto"
 
 msgid ""
 "{skill} is left out although set to Whenever it's ready: it is only cast with the Blazing Combo talent and \"Use the combos of the activated talents\" ticked"
@@ -14863,6 +14992,9 @@ msgstr ""
 #~ msgid "&End on a map without monsters"
 #~ msgstr "Terminar em um mapa &sem monstros"
 
+#~ msgid "&Free rebirths a day (the game gives 2):"
+#~ msgstr "Renascimentos gratuitos por dia (o jogo oferec&e 2):"
+
 #~ msgid "&How:"
 #~ msgstr "&Como:"
 
@@ -14889,6 +15021,9 @@ msgstr ""
 
 #~ msgid "&Travel on fusion beast:"
 #~ msgstr "&Viajar montado em besta de fusão:"
+
+#~ msgid "&Use the day's free rebirths on one pet"
+#~ msgstr "Usar as &reencarnações gratuitas do dia em um mascote"
 
 #~ msgid "(and {n} more with no price then)"
 #~ msgstr "(e mais {n} sem preço informado)"
@@ -14933,6 +15068,11 @@ msgstr ""
 #~ "Arnebia paga em lojas e passagens: {n} (um item comprado só vira despesa quando é consumido)"
 
 #~ msgid ""
+#~ "Arnebia reserve: supply potions and the tools never spend below it, except the Arnebia transfer, which has its own (a change counts from the next run)"
+#~ msgstr ""
+#~ "Reserva de arnebia: as poções de suprimentos e as ferramentas nunca gastam abaixo dela, exceto a transferência de arnebia, que tem a própria (uma mudança vale a partir da próxima sessão)"
+
+#~ msgid ""
 #~ "Arnebia spent on items used up (from the stored prices; bought items are not counted here):"
 #~ msgstr ""
 #~ "Arnebia gasta em itens consumidos (com base nos preços salvos; itens comprados não são contabilizados aqui):"
@@ -14943,6 +15083,10 @@ msgstr ""
 #~ msgid "Broadcast (with a sound)"
 #~ msgstr "Broadcast (com som)"
 
+#~ msgid "Choose the pet to rebirth, or untick pet rebirth."
+#~ msgstr ""
+#~ "Escolha o mascote para renascer ou desmarque o renascimento de mascotes."
+
 #~ msgid ""
 #~ "Construction &builds a day (the game allows 2; free, each pays contribution and arnebia):"
 #~ msgstr ""
@@ -14952,6 +15096,14 @@ msgstr ""
 #~ "Construction &builds a day, 0 for none (the game allows 2; free, each pays contribution and arnebia):"
 #~ msgstr ""
 #~ "C&onstruções por dia, 0 para nenhuma (o jogo permite 2; grátis, cada uma rende contribuição e arnebia):"
+
+#~ msgid ""
+#~ "Construction &builds a day, 0 for none (the game allows 2; free, each pays gang contribution, and arnebia if your rank gets any):"
+#~ msgstr ""
+#~ "C&onstruções por dia, 0 para nenhuma (o jogo permite 2; grátis, cada uma rende contribuição de gang, e arnebia se o seu posto receber):"
+
+#~ msgid "Contribution Chests a &day (the game allows 2):"
+#~ msgstr "Contribution Chests por &dia (o jogo permite 2):"
 
 #~ msgid "Contribution Chests a day (the game allows 2):"
 #~ msgstr "Contribution Chests por dia (o jogo permite 2):"
@@ -14977,6 +15129,11 @@ msgstr ""
 #~ "Do the day's chores at the start of the &first plan or script run each game day"
 #~ msgstr ""
 #~ "Fazer as tarefas do dia no início da &primeira execução de plano ou script de cada dia de jogo"
+
+#~ msgid ""
+#~ "E&xchange contribution for Contribution Chests (5,000 each, at Guard Captain Suke)"
+#~ msgstr ""
+#~ "Trocar contribuição por Contribution Chests (5.000 cada, com Guard Captain Suke) (&x)"
 
 #~ msgid "End the run with the &hearthstone"
 #~ msgstr "Encerrar a execução usando a &pedra de retorno"
@@ -15334,6 +15491,11 @@ msgstr ""
 #~ msgid "lose this much experience"
 #~ msgstr "perder esta quantidade de experiência"
 
+#~ msgid ""
+#~ "monsters about and {shield} can't be cast - walking on to a map without monsters before {skill}"
+#~ msgstr ""
+#~ "há monstros por perto e não dá para usar {shield} - a pé até um mapa sem monstros antes de {skill}"
+
 #~ msgid "no chest came into the bag"
 #~ msgstr "nenhum baú entrou na mochila"
 
@@ -15375,8 +15537,16 @@ msgstr ""
 #~ msgid "the game said nothing about {item} - look in the bag"
 #~ msgstr "o jogo não disse nada sobre {item} - veja na bolsa"
 
+#~ msgid ""
+#~ "the game showed no friends list. A character with no friends in the game needs another choice in \"Who to spare\""
+#~ msgstr ""
+#~ "o jogo não mostrou nenhuma lista de amigos. Um personagem sem amigos no jogo precisa de outra opção em \"Quem poupar\""
+
 #~ msgid "until the next level needs at least"
 #~ msgstr "até que falte pelo menos esta quantidade para o próximo nível"
+
+#~ msgid "walking on to a map without monsters before casting {skill} again"
+#~ msgstr "a pé até um mapa sem monstros antes de usar {skill} de novo"
 
 #~ msgid ""
 #~ "when the day's drop time is used up; before the next level, if you asked for it; when the bag is full of things you keep; after the last death you allow; when broken gear can't be repaired. Those are set per character, in Character, Settings and Bag and supplies."
@@ -15404,6 +15574,14 @@ msgstr ""
 
 #~ msgid "{n} Value Product incomes were already collected today"
 #~ msgstr "{n} rendimentos de Produtos de Valor já foram coletados hoje"
+
+#~ msgid "{n} pets answer to \"{pet}\": taking {name}"
+#~ msgstr "{n} mascotes atendem por \"{pet}\": pegando {name}"
+
+#~ msgid ""
+#~ "{n} pets answer to \"{pet}\": taking {name}, the first in the Pet Trainer's list"
+#~ msgstr ""
+#~ "{n} mascotes atendem por \"{pet}\": pegando {name}, o primeiro da lista do Pet Trainer"
 
 #~ msgid "{n}. {action} — {state}; delay {seconds} s; deterministic: {strict}"
 #~ msgstr "{n}. {action} — {state}; atraso {seconds} s; determinística: {strict}"

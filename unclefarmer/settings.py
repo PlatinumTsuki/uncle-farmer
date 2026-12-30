@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import glob
 import os
+import re
 import shutil
 import threading
 from collections.abc import Callable, Collection, Mapping
@@ -144,7 +145,7 @@ PROFILE_DEFAULTS: dict[str, Any] = {
     "autopilot_start": "manual",  # ... only when Start is pressed, or "daily" at autopilot_time (Run, Schedules)
     "autopilot_time": "06:00",
     "autopilot_schedule": "",   # ... the id of the daily schedule the window made ("" = none)
-    "gem_keep_arnebia": 20000,  # never spend arnebia below this: the tools (Gem Maker, Potion Maker, ...), the gang donation and fee, and the supply restock's potions; fares are not held back
+    "gem_keep_arnebia": 20000,  # never spend arnebia below this: the tools (Gem Maker, Potion Maker, ...), the gang donation and fee, the supply restock's potions and the blacksmith; fares are not held back
     "bag_rules": {},          # the bag manager: item (lower case) -> {"action": keep|store|sell|throw, "keep": n}
     "only_this_run": False,   # items without a rule of the player's: touch only what this run picked up
                               # (off until the player ticks it)
@@ -158,7 +159,7 @@ PROFILE_DEFAULTS: dict[str, Any] = {
     "mp_check_every": 10,     # seconds between MP readings with that key when MP is near the potion mark (30 otherwise); only
                               # when the agent can't ask for HP and MP itself (agent 39, check_mp)
     "close_popups": True,     # close windows the game opens on its own (team invites...) with Escape
-    "end_with_hearthstone": True,   # to end on a map without monsters (_finish_safe only), go home with the hearthstone first
+    "end_with_hearthstone": False,  # to end on a map without monsters (_finish_safe only), go home with the hearthstone first
                                     # when one is at hand (off: walk there); every other ending ignores it
     # Character settings, Triggers (engine/triggers.py): Tools jobs run by themselves before a farming
     # run starts / after one finished. Every job has a tick per stage, the two independent.
@@ -672,6 +673,16 @@ def _changes(data: Mapping[str, Any]) -> tuple[dict[str, Any], list[str]] | None
     return changed, [k for k in base if k not in data]
 
 
+def unsaved_changes(p: Mapping[str, Any]) -> dict[str, tuple[Any, Any]]:
+    """{key: (as read, as it is now)} for the values p's holder changed since it was read, the ones
+    a save would write (see Saved)."""
+    changes = _changes(p)
+    if changes is None:
+        return {}
+    base = cast(Saved, p).base
+    return {key: (copy.deepcopy(base.get(key)), value) for key, value in changes[0].items()}
+
+
 def _aside_name(path: str) -> str:
     return json.aside_name(path)
 
@@ -1006,11 +1017,14 @@ def profile_path(character: str) -> str:
     return os.path.join(paths.PROFILES, stem + ".json")
 
 
-def profiles() -> list[str]:
+def profiles(strict: bool = False) -> list[str]:
     """Known profile keys, including the identity stored by newer profile files.
 
     Old name-only files remain selectable.  A newer file carries its key inside the JSON because
     filenames are deliberately safe and cannot retain the private separator used by the key.
+
+    strict: OSError when a character's file is there but can't be read right now (else it is listed
+    by its file name), for a reader that must know every character.
     """
     found: list[str] = []
     for filename in os.listdir(paths.PROFILES):
@@ -1021,8 +1035,12 @@ def profiles() -> list[str]:
         try:
             data = json.read(path)          # (utf-8-sig: a profile saved with Notepad starts with a byte order mark)
             identity: object = data.get(_PROFILE_ID_KEY) if json.is_object(data) else None
-        except (OSError, ValueError):
+        except (OSError, ValueError) as e:
             identity = None
+            # (of the bot's own "_" files, only one named like a character's counts: "--<id>.json")
+            if strict and isinstance(e, OSError) and not isinstance(e, FileNotFoundError) and (
+                    not filename.startswith(PRIVATE_PREFIX) or re.search(r"--\d+\.json$", filename)):
+                raise
         if filename.startswith(PRIVATE_PREFIX) and not _a_profile(data):
             # the bot's own files beside the profiles (the interrupted runs, the game restarts, the
             # day's chain and purchases): "_game_restarts" showed among the characters to copy from.
@@ -1245,6 +1263,10 @@ UPGRADES: list[Callable[[dict[str, Any]], None]] = [
     # Before the blacksmith, "toolbox" was the ticked box's only value: it becomes the new default once;
     # "off" stays, and "toolboxes only" chosen after this stays too.
     _upgrade_once("repair_smith", "repair_with", ("toolbox", None), "toolbox_smith"),
+    # "To end on a map without monsters, go home with the hearthstone first" is off unless the player
+    # ticks it: switched off once for everyone (a profile saves every value, so a saved true is only
+    # the old default). A tick made after this stays.
+    _upgrade_once("end_hearthstone_off", "end_with_hearthstone", (True,), False),
     _fill_empty_numbers,
     _upgrade_empty_keys,
 ]
@@ -1254,7 +1276,7 @@ UPGRADES: list[Callable[[dict[str, Any]], None]] = [
 # with those changes marked as made (read_profile_import).
 ONE_TIME_MARKS = ("shard_lists", "potions_auto", "pet_potions_auto", "sheet_quiet", "no_damage_quick",
                   "bag_really_full", "class_reach", "skip_before_ticked", "low_hp_defaults",
-                  "only_this_run_unticked", "repair_smith")
+                  "only_this_run_unticked", "repair_smith", "end_hearthstone_off")
 # What tells a profile as the app saved it from a file written by hand for a few choices: the app saves
 # every value, these three since its first version, and a hand-made file hardly names them all. One of
 # them proves nothing: the attack keys or the PK mode alone (PROFILE_MARKS) are a likely thing to write.

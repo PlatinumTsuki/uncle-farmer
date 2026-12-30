@@ -313,8 +313,11 @@ class EditingMixin(FrameParts):
         with cls(self, name, *extra) as d:
             code = d.ShowModal()
             cfg = getattr(d, "cfg", None)
+            if code == wx.ID_CANCEL:
+                d.forget()
         if code == CHECK:
-            self.run_errand(cmd + " check\n", _("{tool} check", tool=title), pid=pid, expect=name)
+            self.run_errand(cmd + " check\n", _("{tool} check", tool=title), pid=pid, expect=name,
+                            for_now=d.for_now)
         elif code == START and which == "dungeon":
             self.run_errand(dungeon.script(cfg or {}), title, pid=pid, expect=name)   # its end place, then the caves
         elif code == START:

@@ -24,7 +24,7 @@ from conftest import as_bot, returning, stand_in
 from simgame import SimClock, World
 from test_town import TownBot
 from unclefarmer import knowledge
-from unclefarmer.engine import town
+from unclefarmer.engine import teleshield, town
 from unclefarmer.engine.bot import Bot
 from unclefarmer.engine.botparts.farming import FarmingMixin
 
@@ -109,6 +109,8 @@ def test_farming_mage_restocks_on_the_shortest_round_trip(
     mage.map, mage.me_at = world.map_id, (world.x, world.y)
     mage.farming_on = farm_map
     mage.__dict__["teleport_skills"] = ["Teleportation"]
+    # (the Mage's Ice Shield is ready where monsters are: what a missing one changes is test_teleshield's)
+    monkeypatch.setattr(teleshield, "monsters_at", returning(False))
     seen: dict[str, dict[str, list[str]]] = {}
     monkeypatch.setattr(town, "_shops_seen", returning(seen))
     monkeypatch.setattr(town, "note_shop", returning(None))

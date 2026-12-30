@@ -906,7 +906,11 @@ def _prep_chores(node: Node, rest: str, n: int):
             continue
         if not w.lower().startswith("only="):
             raise ScriptError(n, _("write it as: chores [check] [only=bank,donation]"))
-        only += [x.strip().lower() for x in w[5:].split(",") if x.strip()]
+        named = [x.strip().lower() for x in w[5:].split(",") if x.strip()]
+        if not named:                   # (an empty "only=" ran every chore)
+            raise ScriptError(n, _("only= names no chore: write one after it, with no space (there are: {all}), "
+                                   "or take only= out to do every chore", all=", ".join(chores.CHORES)))
+        only += named
     unknown = [x for x in only if x not in chores.CHORES]
     if unknown:
         raise ScriptError(n, _("no such chore: {names} (there are: {all})", names=", ".join(unknown),
@@ -1617,6 +1621,10 @@ class Runner:
         if not self.on_stop:
             self._on_stop_over()
             return
+        # on_stop is the run's own "After farming" (where Run, Autopilot's script of the day has those
+        # steps): what it sells or stores of the farm's shards counts for the farm too, as that list's
+        if self.main_run and getattr(self.bot, "farmed", False):
+            stats.after_list(self.bot)
         if not self._resumed_past_on_stop():
             self.bot.log(_("running on_stop"))
         self.bot.watches = []

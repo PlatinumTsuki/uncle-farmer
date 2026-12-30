@@ -15,9 +15,9 @@ import wx
 from .. import settings, speech
 from ..engine import chores, constructionscan, turretfire
 from ..i18n import _
+from .checkonly import CHECK, START, ToolWindow
 from .common import (Dialog, buttons, copy_text, enable_label, error, info, labeled, literal, modal, opens,
                      ok_cancel, with_code, Form, group, page, save_file, show_control, tabs)
-from .crafting import CHECK, START
 from .listgestures import Act, ListGestures
 
 T = TypeVar("T")
@@ -37,12 +37,39 @@ def donation_names():
             _("20,000 arnebia (3,000 gang contribution)"), _("20 diamonds (5,000 gang contribution)")]
 
 
+def count_names() -> list[str]:
+    """How many a day of a chore the game allows twice; the index is the number."""
+    return [_("None"), _("1 a day"), _("2 a day")]
+
+
+def day_count(on: object, cfg: dict[str, Any], chore: str) -> int:
+    """The entry of count_names() for a chore saved as on or off and a number a day."""
+    return max(1, min(chores.quota(cfg, chore), 2)) if on else 0
+
+
+def build_first_names() -> list[str]:
+    """In the order of chores.BUILD_FIRST."""
+    return [_("Damaged highlands"), _("Posts and camps")]
+
+
+def stop_text(cfg: dict[str, Any]) -> str:
+    """The field for the assets to stop rebirthing at: empty when none is set."""
+    return "" if chores.rebirth_stop(cfg) == 0 else str(cfg.get("rebirth_stop"))
+
+
 def aim_names() -> list[str]:
     return [_("Our gang's area"), _("Other gangs' highlands")]
 
 
 def area_names() -> list[str]:
     return [_("Main mansion"), _("Mining area"), _("Lake"), _("Herbal garden")]
+
+
+def spare_names() -> list[str]:
+    """In the order of turretfire.WHO."""
+    return [_("Everyone close to me: my other characters, team, trusted players and game friends"),
+            _("Trusted players (Private messages) and my other characters"),
+            _("My friends in the game and my other characters"), _("Only the names below")]
 
 
 def part_names() -> list[str]:
@@ -207,14 +234,14 @@ def assistant_names():
             _("Ice prince"), _("Ice princess")]
 
 
-class ChoresDialog(Dialog):
+class ChoresDialog(ToolWindow):
     def __init__(self, parent: wx.Window, character: str) -> None:
         super().__init__(parent, title=_("{tool} - {name}", tool=_("Daily chores"), name=settings.profile_display(character)),
                          style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
-        self.character = character
-        self.p = settings.load_profile(character)
+        self.p = self.load_settings(parent, character)
         c = self.cfg = chores.config(self.p)
-        self.firing_saved = turretfire.firing_settings(c)     # as saved, to tell when they change
+        # as saved (not as a Check only left them), to tell when they change
+        self.firing_saved = turretfire.firing_settings(chores.config(settings.load_profile(character)))
         root = wx.BoxSizer(wx.VERTICAL)
         nb = tabs(self)
 
@@ -222,7 +249,8 @@ class ChoresDialog(Dialog):
         f = group(panel, box, _("Every day"))
         self.bank = f.check(_("Collect the &bank's deposit income and Value Product incomes"), c["bank"])
         f = group(panel, box, _("Pet rebirth (free ones only, never for diamonds)"))
-        self.rebirth = f.check(_("&Use the day's free rebirths on one pet"), c["pet_rebirth"])
+        self.rebirth = f.choice(_("&Free rebirths a day (the game gives 2; a rebirth can lower the pet's assets):"),
+                                count_names(), day_count(c["pet_rebirth"], c, "pet_rebirth"))
         scan: dict[str, Any] = self.p.get("scan") or {}
         # (an unnamed pet's name in the scan ends in a space, which saving takes off: one entry for both)
         scanned: list[str] = list(scan.get("pets") or [])
@@ -231,12 +259,11 @@ class ChoresDialog(Dialog):
         if chosen and chosen not in pets:
             pets.append(chosen)
         self.pet = f.add(_("&Pet:"), lambda w: wx.ComboBox(w, value=chosen, choices=pets))
-        self.rebirths = f.number(_("&Free rebirths a day (the game gives 2):"), c["rebirths"], 1, 2)
+        self.stop_at = f.text(_("&Stop when the pet's assets reach (empty: no limit):"), stop_text(c))
         f = group(panel, box, _("Contribution Chests"))
-        self.chests = f.check(_("E&xchange contribution for Contribution Chests (5,000 each, at Guard Captain Suke)"),
-                              c["contribution_chests"])
-        self.chest_count = f.number(_("Contribution Chests a &day (the game allows 2):"),
-                                    max(1, min(int(c["chest_count"] or 2), 2)), 1, 2)
+        self.chests = f.choice(_("Contribution Chests a &day (the game allows 2; 5,000 contribution each, at Guard "
+                                 "Captain Suke):"),
+                               count_names(), day_count(c["contribution_chests"], c, "contribution_chests"))
 
         panel, box = page(nb, _("Gang"))
         f = group(panel, box, _("Inner hall"))
@@ -244,9 +271,11 @@ class ChoresDialog(Dialog):
                                  DONATIONS.index(c["donation"]) if c["donation"] in DONATIONS else 0)
         self.keep_arnebia = f.number(_("Never spend arnebia belo&w (the donation and every other tool):"),
                                      self.p.get("gem_keep_arnebia", 20000), 0, 1000000000)
-        self.construction = f.number(_("Construction &builds a day, 0 for none (the game allows 2; free, each pays "
-                                       "gang contribution, and arnebia if your rank gets any):"),
-                                     min(int(c["construction"] or 0), 2), 0, 2)
+        self.construction = f.choice(_("Construction &builds a day (the game allows 2; free, each pays gang "
+                                       "contribution, and arnebia if your rank gets any):"),
+                                     count_names(), chores.quota(c, "construction"))
+        self.build_first = f.choice(_("Build f&irst:"), build_first_names(),
+                                    chores.BUILD_FIRST.index("posts" if c["build_first"] == "posts" else "highlands"))
         self.build_highlands = f.check(_("Repair our gang's &highlands (first what is under 100%, what is at 100% last)"),
                                        c["build_highlands"])
         self.build_taken = f.check(_("Also repair highlands taken from other &gangs"), c["build_taken_highlands"])
@@ -254,10 +283,10 @@ class ChoresDialog(Dialog):
         self.build_supply = f.check(_("Build the S&upply Camp under construction"), c["build_supply"])
         self.build_posts = f.check(_("Build at the East and West &posts"), c["build_posts"])
         self.feed = f.check(_("&Feed the gang's breed beast at the Animal Shed"), c["feed"])
-        for box_ in (self.rebirth, self.chests, self.build_highlands):
+        for choice in (self.rebirth, self.construction):
+            choice.Bind(wx.EVT_CHOICE, lambda e: (e.Skip(), self.sync_chores()))
+        for box_ in (self.build_highlands, self.build_cannon, self.build_supply, self.build_posts):
             box_.Bind(wx.EVT_CHECKBOX, lambda e: (e.Skip(), self.sync_chores()))
-        self.construction.Bind(wx.EVT_SPINCTRL, lambda e: (e.Skip(), self.sync_chores()))     # the arrows
-        self.construction.Bind(wx.EVT_TEXT, lambda e: (e.Skip(), self.sync_chores()))         # typed
         self.sync_chores()
 
         self.turret_page(nb, c)
@@ -316,13 +345,30 @@ class ChoresDialog(Dialog):
 
     def sync_chores(self) -> None:
         """What belongs to a chore that is off is greyed (and keeps its value)."""
-        building = self.construction.GetValue() > 0
-        for ctrl, on in ((self.pet, self.rebirth.GetValue()), (self.rebirths, self.rebirth.GetValue()),
-                         (self.chest_count, self.chests.GetValue()), (self.build_highlands, building),
-                         (self.build_taken, building and self.build_highlands.GetValue()),
+        rebirth, building = self.rebirth.GetSelection() > 0, self.construction.GetSelection() > 0
+        highlands = building and self.build_highlands.GetValue()
+        # (which go first is a choice only between the highlands and something else)
+        both = highlands and any(b.GetValue() for b in (self.build_cannon, self.build_supply, self.build_posts))
+        for ctrl, on in ((self.pet, rebirth), (self.stop_at, rebirth), (self.build_first, both),
+                         (self.build_highlands, building), (self.build_taken, highlands),
                          (self.build_cannon, building), (self.build_supply, building), (self.build_posts, building)):
             ctrl.Enable(on)
             enable_label(ctrl, on)
+
+    def stop_value(self) -> tuple[bool, object]:
+        """(whether the window can be saved, what to keep as the assets to stop rebirthing at): 0 for
+        an empty field. What is no number is said and not saved; greyed, it stays as it was saved."""
+        typed = self.stop_at.GetValue().strip()
+        if not typed:
+            return True, 0
+        if typed.isdecimal() and int(typed) > 0:
+            return True, int(typed)
+        if not self.rebirth.GetSelection():
+            return True, self.cfg.get("rebirth_stop", 0)
+        wx.MessageBox(_("Type the assets to stop at as a whole number above 0, digits only, or leave the field "
+                        "empty."), _("Pet rebirth"), wx.OK | wx.ICON_INFORMATION, self)
+        show_control(self.stop_at)
+        return False, None
 
     def room_use(self) -> str:
         return chores.ROOM_USES[max(0, self.use.GetSelection())]
@@ -342,6 +388,7 @@ class ChoresDialog(Dialog):
         panel, box = page(nb, _("Turret firing"))
         f = group(panel, box, _("Your turrets"))
         self.fire = f.check(_("&Fire each turret once a game day"), c["fire"])
+        self.fire.Bind(wx.EVT_CHECKBOX, lambda e: (e.Skip(), self.sync_aim()))
         self.turrets = EditList(f, _("Highlands where this character is the &turret administrator:"), _("&Add a turret"),
                                 s.turrets, self.ask_turret,
                                 lambda n: turretfire.turret_line(n, self.pairs(), self.nothing_for(n)))
@@ -350,6 +397,7 @@ class ChoresDialog(Dialog):
         self.aim.Bind(wx.EVT_CHOICE, lambda _e: self.sync_aim())
         f = group(panel, box, _("Firing at our gang's area (a shot kills the player it hits)"))
         self.area = f.choice(_("Ar&ea:"), area_names(), turretfire.AREAS.index(s.area))
+        self.who = f.choice(_("&Who to spare:"), spare_names(), turretfire.WHO.index(s.who))
         self.spare = EditList(f, _("Players never to &shoot (allies):"), _("Add a pla&yer"),
                               s.spare, self.ask_player, str)
         f = group(panel, box, _("Firing at other gangs' highlands"))
@@ -384,16 +432,18 @@ class ChoresDialog(Dialog):
         return targets.items if targets is not None else []
 
     def sync_aim(self) -> None:
-        own = self.aim.GetSelection() == 0
-        for ctrl in (self.area,):
-            ctrl.Enable(own)
-            enable_label(ctrl, own)
-        for ctrl in (self.part, self.limit):
-            ctrl.Enable(not own)
-            enable_label(ctrl, not own)
+        """What the page's choices leave to set: nothing while firing is unticked (the values are kept)."""
+        fire = self.fire.GetValue()
+        own = fire and self.aim.GetSelection() == 0
+        others = fire and not own
+        for ctrl, on in ((self.aim, fire), (self.area, own), (self.who, own),
+                         (self.part, others), (self.limit, others)):
+            ctrl.Enable(on)
+            enable_label(ctrl, on)
+        self.turrets.enable(fire)
         self.spare.enable(own)
-        self.targets.enable(not own)
-        self.fallback.enable(not own)
+        self.targets.enable(others)
+        self.fallback.enable(others)
         self.turrets.refill()
 
     def nothing_for(self, n: int) -> bool:
@@ -492,17 +542,21 @@ class ChoresDialog(Dialog):
                 "fire_area": turretfire.AREAS[self.area.GetSelection()],
                 "fire_part": turretfire.PARTS[self.part.GetSelection()], "fire_limit": self.limit.GetValue(),
                 "fire_targets": saved(self.targets.items), "fire_fallback": saved(self.fallback.items),
-                "fire_spare": list(self.spare.items)}
+                "fire_spare": list(self.spare.items), "fire_spare_who": turretfire.WHO[self.who.GetSelection()]}
 
     def done(self, code: int) -> None:
         fire = self.fire_settings()
         if fire is None:
             return
         pet = self.pet.GetValue().strip()
-        if self.rebirth.GetValue() and not pet:
-            wx.MessageBox(_("Choose the pet to rebirth, or untick pet rebirth."), _("Pet rebirth"),
+        rebirths, chests = self.rebirth.GetSelection(), self.chests.GetSelection()
+        if rebirths and not pet:
+            wx.MessageBox(_("Choose the pet to rebirth, or set the free rebirths to None."), _("Pet rebirth"),
                           wx.OK | wx.ICON_INFORMATION, self)
             show_control(self.pet)
+            return
+        fine, stop = self.stop_value()
+        if not fine:
             return
         use = self.room_use()
         if use in chores.PRACTISING and not self.minutes.GetValue():
@@ -511,14 +565,17 @@ class ChoresDialog(Dialog):
             show_control(self.minutes)
             return
         self.cfg.update(bank=self.bank.GetValue(),
-                        pet_rebirth=self.rebirth.GetValue(), pet=pet, rebirths=self.rebirths.GetValue(),
+                        # (the keys older versions read: on or off, and the number a day, kept at None)
+                        pet_rebirth=rebirths > 0, pet=pet, rebirths=rebirths or self.cfg["rebirths"],
+                        rebirth_stop=stop,
                         donation=DONATIONS[self.donation.GetSelection()],
-                        construction=self.construction.GetValue(),
+                        construction=self.construction.GetSelection(),
+                        build_first=chores.BUILD_FIRST[max(0, self.build_first.GetSelection())],
                         build_highlands=self.build_highlands.GetValue(),
                         build_taken_highlands=self.build_taken.GetValue(), build_cannon=self.build_cannon.GetValue(),
                         build_supply=self.build_supply.GetValue(), build_posts=self.build_posts.GetValue(),
-                        feed=self.feed.GetValue(), contribution_chests=self.chests.GetValue(),
-                        chest_count=self.chest_count.GetValue(),
+                        feed=self.feed.GetValue(), contribution_chests=chests > 0,
+                        chest_count=chests or self.cfg["chest_count"],
                         room_use=use, secret_room=use in chores.SHARING, room=self.room.GetValue().strip(),
                         assistant=self.assistant.GetSelection() + 1,
                         # (an older version practises whenever it shares and minutes are set: with sharing
@@ -532,8 +589,8 @@ class ChoresDialog(Dialog):
             self.cfg.pop(old, None)
         self.p["chores"] = self.cfg
         self.p["gem_keep_arnebia"] = self.keep_arnebia.GetValue()
-        if save_file(self, settings.save_profile, self.character, self.p):
-            if turretfire.firing_settings(self.cfg) != self.firing_saved:
+        if self.keep_settings(code, self.p):
+            if code != CHECK and turretfire.firing_settings(self.cfg) != self.firing_saved:
                 self.try_turrets_again()
             self.tell_idle_turrets()
             self.EndModal(code)
@@ -552,7 +609,7 @@ class ChoresDialog(Dialog):
             info(self, "\n".join(turretfire.turret_line(n, (), True) for n in idle), _("Turret firing"))
 
 
-class BountiesDialog(Dialog):
+class BountiesDialog(ToolWindow):
     """Tools, Hunting bounties: which officers to ask. Each pays for bosses of his own, and only
     after the character landed the killing blow, so this runs when the player asks."""
 
@@ -562,8 +619,7 @@ class BountiesDialog(Dialog):
     def __init__(self, parent: wx.Window, character: str) -> None:
         super().__init__(parent, title=_("{tool} - {name}", tool=_("Hunting bounties"),
                                          name=settings.profile_display(character)))
-        self.character = character
-        self.p = settings.load_profile(character)
+        self.p = self.load_settings(parent, character)
         self.cfg = chores.config(self.p)
         root = wx.BoxSizer(wx.VERTICAL)
         inner = wx.BoxSizer(wx.VERTICAL)
@@ -588,8 +644,7 @@ class BountiesDialog(Dialog):
         self.cfg["bounty_officers"] = chosen
         self.cfg.pop("bounty", None)
         self.p["chores"] = self.cfg
-        if save_file(self, settings.save_profile, self.character, self.p):
-            self.EndModal(code)
+        self.close_window(code, self.p)
 
 
 class ConstructionScanDialog(Dialog):

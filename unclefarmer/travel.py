@@ -902,22 +902,26 @@ PLAN_CACHE_MAX = 128
 def plan(here_map: int, here_cell: Sequence[float], goal_map: int, goal_cell: Sequence[float] | None = None,
          transport: bool = True, avoid: Collection[Hashable] = (), vip: bool = False, bag: Sequence[Row] | None = None,
          hearth_home: str | None = None, hearth_key: bool = False, items: bool = True, team: bool = False, arnebia: int | None = None,
-         with_cost: Literal[False] = False, spells: Sequence[Spell] = (), hearth_item: str = HEARTHSTONE) -> Plan: ...
+         with_cost: Literal[False] = False, spells: Sequence[Spell] = (), hearth_item: str = HEARTHSTONE,
+         cast_from: Collection[int] | None = None) -> Plan: ...
 @overload
 def plan(here_map: int, here_cell: Sequence[float], goal_map: int, goal_cell: Sequence[float] | None = None,
          transport: bool = True, avoid: Collection[Hashable] = (), vip: bool = False, bag: Sequence[Row] | None = None,
          hearth_home: str | None = None, hearth_key: bool = False, items: bool = True, team: bool = False, arnebia: int | None = None, *,
-         with_cost: Literal[True], spells: Sequence[Spell] = (), hearth_item: str = HEARTHSTONE) -> CostedPlan: ...
+         with_cost: Literal[True], spells: Sequence[Spell] = (), hearth_item: str = HEARTHSTONE,
+         cast_from: Collection[int] | None = None) -> CostedPlan: ...
 def plan(here_map: int, here_cell: Sequence[float], goal_map: int, goal_cell: Sequence[float] | None = None,
          transport: bool = True, avoid: Collection[Hashable] = (), vip: bool = False, bag: Sequence[Row] | None = None,
          hearth_home: str | None = None, hearth_key: bool = False, items: bool = True, team: bool = False,
          arnebia: int | None = None, with_cost: bool = False, spells: Sequence[Spell] = (),
-         hearth_item: str = HEARTHSTONE) -> Plan | CostedPlan:
+         hearth_item: str = HEARTHSTONE, cast_from: Collection[int] | None = None) -> Plan | CostedPlan:
     """The legs from (here_map, here_cell) to goal_map (and goal_cell), or None if unreachable.
 
     bag: the bag rows ({"name", "count"}) so travel items can be used; hearth_home: the square the
     hearthstone takes us to (learned) and hearth_item the name it has in the bag; spells: the (teleport skill, place) pairs the character can
-    cast to; avoid: transport ids, item names and spells that failed; arnebia:
+    cast to; cast_from: None, a teleport skill is cast from where we stand; a set of maps, it is not
+    cast from here but from any of these on the way, which is weighed against going all the way
+    without it; avoid: transport ids, item names and spells that failed; arnebia:
     the arnebia on hand, so no ride is planned that the character can't pay for (None: not known,
     every ride counts as payable).
 
@@ -934,11 +938,12 @@ def plan(here_map: int, here_cell: Sequence[float], goal_map: int, goal_cell: Se
            (int(goal_cell[0]), int(goal_cell[1])) if goal_cell is not None else None,
            bool(transport), frozenset(avoid), bool(vip), have, hearth_home, bool(hearth_key),
            bool(items), bool(team), bool(with_cost), _fare_band(arnebia, vip), frozenset(spells),
-           hearth_item, _landings_path())     # the landings learned there (a test, or a moved profiles folder)
+           hearth_item, _landings_path(),     # the landings learned there (a test, or a moved profiles folder)
+           None if cast_from is None else frozenset(cast_from))
     boxed = lru.get(_plan_cache, key)
     if boxed is None:
         boxed = (_plan(here_map, here_cell, goal_map, goal_cell, transport, avoid, vip, bag,
-                       hearth_home, hearth_key, items, team, with_cost, arnebia, spells, hearth_item),)
+                       hearth_home, hearth_key, items, team, with_cost, arnebia, spells, hearth_item, cast_from),)
         lru.put(_plan_cache, key, boxed, PLAN_CACHE_MAX)
     return copy.deepcopy(boxed[0])
 
@@ -948,18 +953,19 @@ def plan_for_profile(p: Mapping[str, Any], here_map: int, here_cell: Sequence[fl
                      goal_cell: Sequence[float] | None = None, *, avoid: Collection[Hashable] = (),
                      too_high: Collection[Hashable] = (), bag: Sequence[Row] | None = None,
                      arnebia: int | None = None, spells: Sequence[Spell] = (), vip: bool | None = None,
-                     level: int = 0, with_cost: Literal[False] = False) -> Plan: ...
+                     level: int = 0, with_cost: Literal[False] = False, cast_from: Collection[int] | None = None) -> Plan: ...
 @overload
 def plan_for_profile(p: Mapping[str, Any], here_map: int, here_cell: Sequence[float], goal_map: int,
                      goal_cell: Sequence[float] | None = None, *, avoid: Collection[Hashable] = (),
                      too_high: Collection[Hashable] = (), bag: Sequence[Row] | None = None,
                      arnebia: int | None = None, spells: Sequence[Spell] = (), vip: bool | None = None,
-                     level: int = 0, with_cost: Literal[True]) -> CostedPlan: ...
+                     level: int = 0, with_cost: Literal[True], cast_from: Collection[int] | None = None) -> CostedPlan: ...
 def plan_for_profile(p: Mapping[str, Any], here_map: int, here_cell: Sequence[float], goal_map: int,
                      goal_cell: Sequence[float] | None = None, *, avoid: Collection[Hashable] = (),
                      too_high: Collection[Hashable] = (), bag: Sequence[Row] | None = None,
                      arnebia: int | None = None, spells: Sequence[Spell] = (), vip: bool | None = None,
-                     level: int = 0, with_cost: bool = False) -> Plan | CostedPlan:
+                     level: int = 0, with_cost: bool = False,
+                     cast_from: Collection[int] | None = None) -> Plan | CostedPlan:
     """The way from here as a profile wants it planned: the one place that reads its travel settings,
     for the bot's trips and for the walking window's "Show the route" alike. "Walk whenever the maps
     connect on foot" first (no rides, no bag items; walking_first); else the rides its two switches
@@ -976,7 +982,7 @@ def plan_for_profile(p: Mapping[str, Any], here_map: int, here_cell: Sequence[fl
     ticked; vip: None takes the profile's own (the bot passes it false once a free entry was refused);
     level: the character's, when known, to leave out the rides that need a higher one;
     with_cost: the plan comes as (legs, cost), (None, None) when there is no way (the town trips
-    choose the nearest NPC by it)."""
+    choose the nearest NPC by it); cast_from: as plan's (a teleport skill not cast from here)."""
     ask = cast("Callable[..., Any]", plan)
     walked = walking_first(p, here_map, here_cell, goal_map, goal_cell, avoid=avoid, with_cost=with_cost)
     if walked is not None:
@@ -988,7 +994,8 @@ def plan_for_profile(p: Mapping[str, Any], here_map: int, here_cell: Sequence[fl
                                  vip=bool(p.get("vip", False)) if vip is None else vip,
                                  bag=(bag or []) if items else [], hearth_home=p.get("hearth_home") or None,
                                  hearth_key=bool(p.get("hearthstone_key")), items=items, arnebia=arnebia,
-                                 spells=spells, hearth_item=hearth_name(p), with_cost=with_cost)
+                                 spells=spells, hearth_item=hearth_name(p), with_cost=with_cost,
+                                 cast_from=cast_from)
     return got
 
 
@@ -1021,7 +1028,7 @@ def _plan(here_map: int, here_cell: Sequence[float], goal_map: int, goal_cell: S
           transport: bool = True, avoid: Collection[Hashable] = (), vip: bool = False, bag: Sequence[Row] | None = None,
           hearth_home: str | None = None, hearth_key: bool = False, items: bool = True, team: bool = False,
           with_cost: bool = False, arnebia: int | None = None, spells: Sequence[Spell] = (),
-          hearth_item: str = HEARTHSTONE) -> Plan | CostedPlan:
+          hearth_item: str = HEARTHSTONE, cast_from: Collection[int] | None = None) -> Plan | CostedPlan:
     if here_map == goal_map:
         return _same_map(here_map, here_cell, goal_cell, with_cost)
     g = _static_graph()
@@ -1039,17 +1046,22 @@ def _plan(here_map: int, here_cell: Sequence[float], goal_map: int, goal_cell: S
         leg = edge[2]
         return not (leg and leg.get("do") == "exit" and (leg["map"], leg["exit"]) in shut)
 
+    item_edges: Graph = {}
+    # the maps a skill may be cast from further on (cast_from; then not from here, nor on a way back here)
+    further = frozenset(cast_from or ()) - {here_map} if spells else frozenset[int]()
+
     def edges(node: Node) -> list[Edge]:
         out = g.get(node, []) + (extra.get(node, []) if extra else [])
+        if node[0] == "p" and node[1] in further:
+            out = out + _casts_at(node, spells, avoid, item_edges)
         return [e for e in out if open_exit(e)] if shut else out
 
     # Start: walk from where we stand to every port and transport stand on this map, or use a
     # travel item from the bag, from right here.
     first = _walk_starts(here_map, here_cell, transport, avoid, team)
-    item_edges: Graph = {}
     if items:
         first += _item_starts(here_map, bag, hearth_home, hearth_key, avoid, item_edges, hearth_item)
-    if spells:
+    if spells and cast_from is None:
         first += _spell_starts(here_map, here_cell, spells, avoid, item_edges)
     at_goal = _goal_test(goal_map, goal_cell)
     found, best, prev = _search(first, edges, item_edges, at_goal)
@@ -1192,9 +1204,16 @@ def _spell_starts(here_map: int, here_cell: Sequence[float], spells: Sequence[Sp
         if steps:
             leg["cast_at"] = [at[0], at[1]]
         first.append((SPELL + steps, node, leg))
-        for i, walk in _landing_ports(lm, (lx, ly)).items():
-            item_edges.setdefault(node, []).append((walk, ("p", lm, int(i)), None))
+        if node not in item_edges:          # (the same landing from another map's cast)
+            item_edges[node] = [(walk, ("p", lm, int(i)), None) for i, walk in _landing_ports(lm, (lx, ly)).items()]
     return first
+
+
+def _casts_at(node: PortNode, spells: Sequence[Spell], avoid: Collection[Hashable], item_edges: Graph) -> list[Edge]:
+    """The teleports cast on the way, from a port: where it is, or just outside its safe zone."""
+    _kind, mid, i = node
+    port = _ports(mid)[i]
+    return _spell_starts(mid, (port["x"], port["y"]), spells, avoid, item_edges)
 
 
 def _goal_test(goal_map: int, goal_cell: Sequence[float] | None) -> Callable[[Node], float | None]:

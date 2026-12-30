@@ -193,6 +193,7 @@ class Parts:
     end_place: EndPlace
     team_at_end: bool
     check_only: bool
+    tool_run: bool
     in_instance: bool
     pack_min: int
     start_place: Where | None

@@ -1182,7 +1182,7 @@ def out_for_the_end(bot: Bot, how: str) -> bool:
     bot.log(_("leaving {map} before getting off the fusion beast", map=atlas.name(PLACE.map)), speak=True)
     # stone: end-box - the end "Home, with the hearthstone", or the box "To end on a map without monsters,
     # go home with the hearthstone first": the player's own choice of an end, not the stones box
-    if (how == "hearthstone" or (how == "safe" and bot.p.get("end_with_hearthstone", True))) \
+    if (how == "hearthstone" or (how == "safe" and bot.p.get("end_with_hearthstone", False))) \
             and bot.has_hearthstone() and bot.go_home(tries=1):
         return True
     leave(bot, "end")

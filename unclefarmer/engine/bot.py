@@ -144,7 +144,13 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         self.end_place = ("start",)       # where any end of the run goes: script end_at / the plan
         self.team_at_end = False          # a farming run: its end hands the team over or stays (Team tab)
         self.check_only = False           # nothing but "Check only" lines: ends where it read, keeps a dungeon
-        self.walk_left = None             # steps still to walk on this map, on a trip (None: not known)
+        self.tool_run = False             # a Tools job: not moved by it, the character isn't moved at its end
+        self.starting_up = False          # at the start of a plan or script (the chores' tries, activities)
+        self.chore_problems: list[str] = []   # the chores of the last chores run something went wrong with
+        self.chores_cut = 0.0             # the daily stop of chores a death cut short (chorerules.past_the_stop)
+        self.chores_due = 0.0             # ... the daily stop of chores under way (chorerules.at_the_stop)
+        self.chores_tried: set[tuple[str | None, str, str]] = set()   # (who, chore, day) counted a try by this run
+        self.walk_left = None            # steps still to walk on this map, on a trip (None: not known)
         self.walk_target = None           # (map, cell) of the walk under way, for walk_left
         self.walk_leaves = False          # ... it heads out of the map
         self.player_here = False          # this run is the walking assistant's: the player is at the keyboard

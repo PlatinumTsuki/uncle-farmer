@@ -16,9 +16,9 @@ import wx
 from .. import atlas, settings
 from ..engine import gathering
 from ..i18n import _, label_name
-from .common import (CONTROL_GAP, Dialog, Reader, standing, with_code, Form, buttons, error, group, info, labeled, modal, opens,
-                     page, save_file, show_control, tabs)
-from .crafting import CHECK, START
+from .checkonly import CHECK, START, ToolWindow
+from .common import (CONTROL_GAP, Reader, standing, with_code, Form, buttons, error, group, info, labeled, modal, opens,
+                     page, show_control, tabs)
 from .listgestures import Act, ListGestures
 from .plan import NOT_SEEN
 from typing import Any
@@ -38,13 +38,13 @@ def skill_line(p: dict[str, Any]) -> tuple[str | None, str]:
     return r["name"], _("Gathering skill: {skill}, {rank}.", skill=_(r["name"]), rank=gathering.rank_name(r.get("rank")))
 
 
-class GatheringDialog(Dialog):
+class GatheringDialog(ToolWindow):
     def __init__(self, parent: wx.Window, character: str, game: Reader) -> None:
         super().__init__(parent, title=_("{tool} - {name}", tool=_("Gathering"), name=settings.profile_display(character)),
                          style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.character = character
         self.game = game
-        self.p = settings.load_profile(character)
+        self.p = self.load_settings(parent, character)
         c = self.cfg = gathering.config(self.p)
         self.own: list[dict[str, Any]] = [dict(x) for x in c["places"]]
         self.choices: list[str] = [""]
@@ -270,5 +270,4 @@ class GatheringDialog(Dialog):
             self.p[gathering.REFUSED_KEY] = gathering.refusals(self.p)
         self.p["gathering"] = gathering.saved_settings(self.cfg)    # (what runs learnt stays theirs)
         self.p["gem_keep_arnebia"] = self.keep_arnebia.GetValue()
-        if save_file(self, settings.save_profile, self.character, self.p):
-            self.EndModal(code)
+        self.close_window(code, self.p)

@@ -92,6 +92,20 @@ def test_the_jobs_come_before_the_results_close_and_the_game_is_closed(monkeypat
     assert said(logs, "farming is over - closing the game") == 1
 
 
+def test_the_results_are_told_the_list_starts_before_its_first_job(monkeypatch: pytest.MonkeyPatch,
+                                                                   tmp_path: Path) -> None:
+    run, _logs, jobs = farming_run(monkeypatch, tmp_path, True, True)
+    told: list[bool] = []
+    jobs_job = jobs.job
+
+    def noting(name: str, b: Any) -> int:
+        told.append(b.tally.after_list)
+        return jobs_job(name, b)
+    jobs.job = noting                                      # type: ignore[method-assign]
+    run.run()
+    assert told == [True, True]
+
+
 @pytest.mark.usefixtures("allow_ignored_failures")      # a job's bug is logged and the next job runs
 def test_a_failing_job_still_lets_the_other_run(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     run, logs, jobs = farming_run(monkeypatch, tmp_path, True, True)

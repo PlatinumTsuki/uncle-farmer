@@ -425,7 +425,8 @@ def before_farming(monkeypatch: pytest.MonkeyPatch, chores_run: Callable[[], Non
     script = Runner(as_bot(bot), run.text)
     run.script = script
 
-    def stood_in(b: Any, cfg: Any, check_only: bool = False, only: Any = None) -> list[tuple[str, str]]:
+    def stood_in(b: Any, cfg: Any, check_only: bool = False, only: Any = None, start: bool = False,
+                 refused: bool = False, drop_kept: bool = False) -> list[tuple[str, str]]:
         chores_run()
         return []
     monkeypatch.setattr(chores, "run", stand_in(chores.run, stood_in))
@@ -491,12 +492,11 @@ def test_the_window_greys_what_is_off_and_takes_you_to_the_pet(monkeypatch: pyte
     frame = wx.Frame(None)
     d = gui.ChoresDialog(frame, "Hero")
     try:
-        off = (d.pet, d.rebirths, d.chest_count, d.build_highlands, d.build_taken, d.build_cannon, d.build_supply,
+        off = (d.pet, d.stop_at, d.build_first, d.build_highlands, d.build_taken, d.build_cannon, d.build_supply,
                d.build_posts)
         assert not any(c.IsThisEnabled() for c in off)
-        d.rebirth.SetValue(True)
-        d.chests.SetValue(True)
-        d.construction.SetValue(2)
+        d.rebirth.SetSelection(1)
+        d.construction.SetSelection(2)
         d.sync_chores()
         assert all(c.IsThisEnabled() for c in off)
         d.build_highlands.SetValue(False)
