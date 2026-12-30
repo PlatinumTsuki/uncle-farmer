@@ -1371,6 +1371,9 @@ msgstr ""
 msgid "Always leave this many in the &bag:"
 msgstr "Çantada her zaman &bu kadarını bırak:"
 
+msgid "Always stay away from &boss zones"
+msgstr "&Boss bölgelerinden her zaman uzak dur"
+
 msgid "An older Uncle Farmer agent is installed. Press Install to update it."
 msgstr "Daha eski bir Uncle Farmer ajanı yüklü. Güncellemek için Yükle'ye bas."
 
@@ -5494,9 +5497,9 @@ msgid "Skip an area whose &saturation is under this percent:"
 msgstr ""
 
 msgid ""
-"Skip this list when the run starts on its first farming &map (a Stop, then a start again where it was farming)"
+"Skip this list when the run starts on its first farming &map, or next to it"
 msgstr ""
-"Çalış&ma ilk farm haritasında başlıyorsa bu listeyi atla (Durdur, sonra farm yaptığı yerde yeniden başlat)"
+"Çalış&ma ilk farm haritasında ya da hemen yanında başlıyorsa bu listeyi atla"
 
 msgid "Snow mountain prince"
 msgstr "Karlı dağ prensi"
@@ -7965,6 +7968,9 @@ msgstr "bloklar çok derin iç içe ({max} üstü)"
 msgid "blue"
 msgstr "mavi"
 
+msgid "bosses is seen or avoid"
+msgstr "bosses için seen ya da avoid yaz"
+
 msgid "bought {item} for {n} arnebia"
 msgstr ""
 
@@ -9356,6 +9362,9 @@ msgid ""
 msgstr ""
 "keep_level, sonraki seviyenin hâlâ istemesi gereken deneyimi alır, 0 ile {most} arası: {what}"
 
+msgid "keeping out of the boss zone while {boss} is around"
+msgstr "{boss} etraftayken boss bölgesinden uzak duruluyor"
+
 msgid "kept for its bonus: {piece}"
 msgstr ""
 
@@ -9719,6 +9728,9 @@ msgstr ""
 
 msgid "never again"
 msgstr "bir daha asla"
+
+msgid "never in boss zones"
+msgstr "boss bölgelerine hiç girmeden"
 
 msgid "new"
 msgstr "yeni"
@@ -10683,6 +10695,11 @@ msgstr "diriltme"
 
 msgid "riding {beast}"
 msgstr "{beast} üzerinde"
+
+msgid ""
+"right next to {map}, where this run farms first - the Before farming list is skipped"
+msgstr ""
+"bu çalışmanın ilk farm yapacağı {map} haritasının hemen yanında - Farmdan önce listesi atlanıyor"
 
 msgid "rings"
 msgstr ""
@@ -13378,6 +13395,12 @@ msgstr ""
 msgid "{boss} (a boss) killed us on {map} - waiting {n} s before going back"
 msgstr ""
 
+msgid "{boss} is dead - farming the boss zone again"
+msgstr "{boss} öldü - boss bölgesinde yeniden farm yapılıyor"
+
+msgid "{boss} not seen for {n} min - farming the boss zone again"
+msgstr "{boss} {n} dakikadır görülmedi - boss bölgesinde yeniden farm yapılıyor"
+
 msgid "{buffer} ({n} new)"
 msgstr "{buffer} ({n} yeni)"
 
@@ -15029,6 +15052,11 @@ msgstr ""
 
 #~ msgid "Share arnebia in a &secret room"
 #~ msgstr "Gizli odada arnebia paylaş (&S)"
+
+#~ msgid ""
+#~ "Skip this list when the run starts on its first farming &map (a Stop, then a start again where it was farming)"
+#~ msgstr ""
+#~ "Çalış&ma ilk farm haritasında başlıyorsa bu listeyi atla (Durdur, sonra farm yaptığı yerde yeniden başlat)"
 
 #~ msgid "Sound Silencer"
 #~ msgstr "Ses Susturucu"

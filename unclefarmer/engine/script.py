@@ -84,7 +84,8 @@ One command per line; `#` starts a comment. Blocks end with `end`.
     walk <x> <y>                     walk to a cell on the current map
     farm [map=<map>] [minutes=N] [kills=N] [patrol=random|full|quick|short|points] [area=x1,y1,x2,y2]
          [points=x,y;x,y;...] [nogo=x,y,radius;...]
-         [only=<names>] [skip=<names>] [elites=fight|avoid] [until=<condition>]
+         [only=<names>] [skip=<names>] [elites=fight|avoid] [bosses=seen|avoid]
+         [until=<condition>]
                                      farm until a limit is reached (no limit = until stopped);
                                      until= takes the rest of the line, so it goes last;
                                      map=best: the best field map for the character's level now
@@ -171,7 +172,7 @@ END_WORDS = ("start", "safe", "hearthstone", "here")
 COMMANDS = ("login", "end_at", "keep_drop", "keep_level", "travel", "go", "talk", "choose", "visit", "restock", "gem_maker", "gem_breaker", "potion_maker", "craft_equipment", "triggers", "enhance", "chores", "bounties", "construction_scan", "gather", "lose_xp", "dungeon", "sell_collection", "buy_collection", "market", "transfer", "sell_shards", "clean_bag", "update_shard_prices", "store_items", "survey", "follow", "come", "buy", "sell", "withdraw", "deposit", "walk", "farm", "key", "hold", "wait", "say", "set", "heal", "hearthstone", "manage_team",
             "stop_when", "stop", "break", "call", "elif", "else", "end",
             "sound_watch", "sound_mute", "sound_wait", keyboard.COMMAND, "chat", "use", "wait_until") + BLOCKS
-FARM_OPTIONS = ("map", "minutes", "kills", "patrol", "area", "points", "nogo", "only", "skip", "elites", "until")
+FARM_OPTIONS = ("map", "minutes", "kills", "patrol", "area", "points", "nogo", "only", "skip", "elites", "bosses", "until")
 MOST_POINTS = 10          # a farm's own patrol points (patrol=points)
 VARIABLES = ("hp", "maxhp", "hp_pct", "mp", "maxmp", "mp_pct", "level", "map", "map_name", "x", "y",
              "kills", "minutes", "clock", "monsters", "arnebia_gained", "contribution_gained", "xp_gained",
@@ -1154,7 +1155,7 @@ def _farm_cells(text: str, n: int, size: int, what: str) -> list[list[int]]:
 
 
 def _farm_choices(opts: dict[str, Any], n: int):
-    for word in ("patrol", "elites"):
+    for word in ("patrol", "elites", "bosses"):
         if word in opts:
             opts[word] = str(opts[word]).strip().lower()      # random, Random: the same word
     if "points" in opts and "patrol" not in opts:
@@ -1167,6 +1168,8 @@ def _farm_choices(opts: dict[str, Any], n: int):
         raise ScriptError(n, _("points is x,y;x,y;... (up to 10)"))
     if opts.get("elites", "fight") not in ("fight", "avoid"):
         raise ScriptError(n, _("elites is fight or avoid"))
+    if opts.get("bosses", "seen") not in ("seen", "avoid"):
+        raise ScriptError(n, _("bosses is seen or avoid"))
     for rx in ("only", "skip"):
         if rx in opts:
             try:
@@ -2132,7 +2135,7 @@ class Runner:
             b.farm(mid, area=o.get("area"), minutes=minutes - done_minutes if minutes else 0,
                    kills=kills - done_kills if kills else 0,
                    only=o.get("only", ""), skip=o.get("skip", ""), patrol=o.get("patrol", "random"),
-                   avoid_elites=o.get("elites") == "avoid",
+                   avoid_elites=o.get("elites") == "avoid", avoid_bosses=o.get("bosses") == "avoid",
                    until=(lambda: bool(self.value(until, node.line))) if until is not None else None,
                    nogo=o.get("nogo") or (), points=o.get("points") or ())
         except FarmRefused as e:

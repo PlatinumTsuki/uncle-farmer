@@ -143,6 +143,11 @@ def in_town(mid: int | str, x: float, y: float) -> bool:
                for r in safe_zone_rows(mid))
 
 
+def leads_to(mid: int | str, there: int) -> bool:
+    """True when a door of map mid opens on map there: one step away, on foot."""
+    return any(e.get("dest") == there for e in maps().get(int(mid), {}).get("exits", []))
+
+
 _kinds: dict[int, str] | None = None
 
 def kind_words(k: str | None) -> str:

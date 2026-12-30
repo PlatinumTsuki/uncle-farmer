@@ -294,6 +294,10 @@ On the same tab, **No-go circles** keep the bot out of parts of the map: no mons
 
 **Area around me**, **Add where I stand** and **Add a circle around me** read where the character stands, so they work only while it is on the spot's own map. On another map the editor says where the character is and changes nothing. Opening a spot whose map has no monster zones keeps that map selected; a map this version doesn't know is left unselected, and OK asks you to choose one.
 
+**Zones**
+
+On the Monsters tab, **Stay away from elite zones** keeps the bot out of the parts of the map where elites live, and **Always stay away from boss zones** out of the part where its boss may appear. Without the second box, the bot farms that part while no boss is around (see "Avoiding field bosses").
+
 ### When to stop
 
 You can set conditions that tell Uncle Farmer when to end a farming run. These include:
@@ -555,7 +559,9 @@ Uncle Farmer recognizes field bosses by name. Its list includes Pig-Face Bat Kin
 
 The bot avoids attacking these bosses. It also avoids attacking anything within 40 steps of a recognized boss.
 
-When a boss comes within that distance, the bot moves to the spot furthest away from it and then continues farming. Its patrol also keeps clear of the bosses it has seen in the last minute, and of the boss zones the map data marks.
+When a boss comes within that distance, the bot moves to the spot furthest away from it and then continues farming. Its patrol also keeps clear of the bosses it has seen in the last minute.
+
+Some maps have a zone where their boss may appear, marked in the map data. The bot farms it like the rest of the map while no boss is around. As soon as a boss is seen, it keeps out of the zone: no monster in it is attacked, except one that attacks you, and the patrol stays out. The zone is farmed again when the game says the boss is dead, or after 5 minutes on that map without seeing the boss. A boss can appear right beside your character there, and some take half of your HP in one hit: to never farm these zones, tick **Always stay away from boss zones** in the plan's farming spot, on the Monsters tab. Dungeons and other special maps always keep out of their boss zones.
 
 A boss that keeps coming back is left behind for a while. After three walk-offs in five minutes, or when there is nowhere further from it to go, the bot says "Death Worm (a boss) keeps coming back - leaving for central plains (1041) for 60 s". It goes out through the nearest door that is far from the boss, waits on the other side, then comes back to farm. If the boss is still there and it has to leave again, the wait doubles: 1 minute, then 2, 4, and at most 5. When the game tells the whole server that the boss died (its last words on the news, such as "Fire Lord: Damn... I want to vaporize the person named ..." or "Pig-Face Bat King: ..., sooner or later your blood will be my luscious drink!"), the bot says so and goes back at once. It knows the line of each field boss, from the game's own texts, even when someone else speaks it (Doctor Meow Meow for Doctor's Super Robot) or the game tells it as a story (Death Worm, Barbarian Tyrant). The game's line names no map, so a boss of the same name killed elsewhere brings it back early too; if the boss is still there, it leaves again as before. The demonized bosses of the Demon World have no such line. It never leaves a dungeon this way, and it only goes through doors to ordinary maps, roads or towns.
 
@@ -582,7 +588,7 @@ Its **Telling other players** group holds:
 - **Tell the Team chat of each boss seen**, and the same for the **Gang**, **International** and **Global** chats (none ticked). The bot knows a boss by its name as soon as it comes into sight (about 60 steps), so nothing has to be set for each map. Each ticked room gets one line in English, whatever the bot's language, for example "Death Worm (a boss) on Wolf Prairie at 105, 100".
 - **Your own line**, to send your own words instead, in any language. Write `%boss%` where the boss's name goes, `%map%` for the map's name and `%pos%` for where it stands ("105, 100"), in capitals or not: "%boss% is up on %map% at %pos%, come help!" sends "Death Worm is up on Wolf Prairie at 105, 100, come help!". The line below it shows what the chat gets as you type. Left empty, the bot sends its own line, in English.
 
-The bot tells of each boss once, and of one map at most every 10 minutes (a second boss on the same map within those 10 minutes isn't told). The log says what was sent. A character in no gang sends nothing to the Gang chat, and the log says so, as it does when the game refuses the International chat (no international room joined). The game takes any line for the Team chat, though: without a team it goes nowhere, and nothing says so. Global is read by the whole server, other farmers included.
+The bot tells of each boss once, and of one map at most every 10 minutes (a second boss on the same map within those 10 minutes isn't told). A boss that comes back is told again when the game said meanwhile that it was dead, or after 30 minutes without seeing it. The log says what was sent. A character in no gang sends nothing to the Gang chat, and the log says so, as it does when the game refuses the International chat (no international room joined). The game takes any line for the Team chat, though: without a team it goes nowhere, and nothing says so. Global is read by the whole server, other farmers included.
 
 The game files do not tell the bot when a boss will appear. Instead, it reacts when it detects a boss nearby.
 
@@ -865,13 +871,15 @@ version doesn't have the action, and the list goes on; a step set to **Must succ
 any failed step does. Turn it off, or remove it, to be rid of the message. The Autopilot's script of the
 day leaves it out, with a comment saying so.
 
-Above the Before farming list, **Skip this list when the run starts on its first farming map**
-(on by default) is for a Stop and a start again where the character was farming: when the run
-starts on the map its plan farms first (the first spot of the plan, or the first `farm` line of a
-script), the Before farming list is left out and farming starts at once, instead of a trip to
-town and back. The log says "already on Margit Rainforest (5281), where this run farms first -
-the Before farming list is skipped". A run that starts anywhere else, or one that first goes into
-a dungeon, runs the list as usual. The After farming list isn't affected. Supplies and the bag
+Above the Before farming list, **Skip this list when the run starts on its first farming map, or
+next to it** (on by default) is for a Stop and a start again where the character was farming: when
+the run starts on the map its plan farms first (the first spot of the plan, or the first `farm`
+line of a script), or on a farming map one door away from it, the Before farming list is left out
+and the run goes straight to farming, instead of a trip to town and back. The log says "already on
+Margit Rainforest (5281), where this run farms first - the Before farming list is skipped", or
+"right next to" that map. A run that starts in a town, even beside the farm or on its map, or anywhere else, or one
+that first goes into a dungeon, runs the list as usual. If your plan always starts from a place beside its farm, untick
+the box, or the list never runs: put what it does, such as restocking, in the After farming list instead. The After farming list isn't affected. Supplies and the bag
 are still looked after: while farming, the bot goes to town by itself when a supply is down to
 its minimum or the bag is full. Untick it if you want the list to run on every start.
 

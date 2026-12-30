@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+**Boss zones are farmed while no boss is around** (untested in game)
+
+- The zone of a farming map where its boss may appear was never farmed, boss or no boss: a quarter of **blood red castle**, across its middle, and nearly the whole of **mysterious tomb** (5223), **abandoned factory** (5203) or **Flame Cave** (5243), where the bot only fought what attacked it. It is now farmed like the rest of the map. The bot keeps out of it from the moment a boss is seen until the game says it is dead, or it hasn't been seen for 5 minutes on that map. Keeping away from the boss itself is unchanged.
+- **This takes more risks than before:** a boss can appear right beside your character in its zone. To never farm these zones, as before, tick **Always stay away from boss zones** in the plan's farming spot, on the Monsters tab, or write `bosses=avoid` on a script's `farm` line.
+- Dungeons and other special maps always keep out of their boss zones, as before. So do the zones a boss shares with elites, when the plan stays away from elite zones.
+- A patrol loop and your own patrol points pass over the points in a zone the farm keeps out of, and the walk to another part of the map after minutes without a kill stops for a boss.
+
+**Chat messages about bosses** (untested in game)
+
+- A boss that dies and comes back is told to the chat rooms you ticked again. Before, one message was sent for the whole run: the new boss often has the same number in the game as the one before. It is told again when the game said meanwhile that it was dead, or after 30 minutes without seeing it, and never more than once every 10 minutes on a map, as before.
+
+**The Before farming list, next to the farm** (untested in game)
+
+- **Skip this list when the run starts on its first farming map** now also covers a farming map one door away from it: a run started on the way to its farm goes on, instead of a trip to town and back first. In a town the list still runs, beside the farm, and now on the farm's own map too. The box's label is shorter.
+- A run cut off in the middle of that list finishes it when it is carried on, wherever the character is.
+
 **Signed updates** (untested in the app)
 
 - **On the Dev release channel, an update that isn't signed, or whose files aren't the signed ones, is now refused.** The message says why, your version still works, and you can try again later. The Dev builds since 1.2.5-dev.735 only warned about it and installed the build all the same. An expired signature never stops an update.
