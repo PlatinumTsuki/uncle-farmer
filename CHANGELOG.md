@@ -9,6 +9,10 @@
 - Dungeons and other special maps always keep out of their boss zones, as before. So do the zones a boss shares with elites, when the plan stays away from elite zones.
 - A patrol loop and your own patrol points pass over the points in a zone the farm keeps out of, and the walk to another part of the map after minutes without a kill stops for a boss.
 
+**Chat messages about bosses** (untested in game)
+
+- A boss that dies and comes back is told to the chat rooms you ticked again. Before, one message was sent for the whole run: the new boss often has the same number in the game as the one before. It is told again when the game said meanwhile that it was dead, or after 30 minutes without seeing it, and never more than once every 10 minutes on a map, as before.
+
 **The Before farming list, next to the farm** (untested in game)
 
 - **Skip this list when the run starts on its first farming map** now also covers a farming map one door away from it: a run started on the way to its farm goes on, instead of a trip to town and back first. In a town the list still runs, beside the farm, and now on the farm's own map too. The box's label is shorter.

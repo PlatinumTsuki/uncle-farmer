@@ -19,7 +19,6 @@ boss of those places, and would take one it doesn't know for a monster like anot
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
 from typing import Any, TYPE_CHECKING
 
 from .. import atlas
@@ -32,19 +31,14 @@ if TYPE_CHECKING:
 
 SHUT_FOR = 300.0        # seconds on the map without seeing the boss before its zone is farmed again
 LOOK_GAP = 30.0         # seconds between two looks that count as looking (a fight, a potion): no more
-DEATH_SHOWS = 5.0       # seconds a boss the game said is dead may still look alive in front of us
 ELITES = "精英"          # in a zone's label: elites spawn there (with the boss, in some boss zones)
 
 Rect = tuple[float, float, float, float]
 
 
-@dataclass
-class _Sighting:
-    """A boss seen on a map: the seconds spent there since without seeing it, whether the game has
-    said since that it died, and when that was heard with the boss still in front of us."""
-    dead: bosses.DeathNews
-    unseen: float = 0.0
-    heard: float | None = None
+class _Sighting(bosses.Sighting):
+    """A boss seen on a map, and the seconds spent there since without seeing it."""
+    unseen = 0.0
 
 
 def always_shut(map_id: int, asked: bool, instance: bool) -> bool:
@@ -95,7 +89,7 @@ class BossZone:
         now = self.bot.clock.time()
         spent = 0.0 if self.looked is None else min(now - self.looked, LOOK_GAP)
         self.looked = now
-        over = self._forget(self._note(snap, now), spent)
+        over = self._forget(self._note(snap), spent)
         shut = bool(self.sightings)
         if shut == self.shut:
             return False
@@ -104,22 +98,17 @@ class BossZone:
                      if shut else over)
         return shut
 
-    def _note(self, snap: dict[str, Any], now: float) -> set[str]:
-        """The bosses in sight, noted. One still alive a few seconds after the game said it died isn't
-        the one that did (the news names no map): its own death is listened for from now on."""
+    def _note(self, snap: dict[str, Any]) -> set[str]:
+        """The bosses in sight, noted."""
         here: set[str] = set()
         for boss in bosses.in_sight(snap):
             name = str(boss.get("name") or "")
             here.add(name)
-            sighting = self.sightings.get(name)
-            if sighting is None:
-                self.sightings[name] = _Sighting(bosses.death_news(self.bot, name))
-            elif not sighting.dead():
-                sighting.unseen = 0.0
-            elif sighting.heard is None:
-                sighting.heard = now
-            elif now - sighting.heard > DEATH_SHOWS:
-                self.sightings[name] = _Sighting(bosses.death_news(self.bot, name))
+            if name in self.sightings:
+                self.sightings[name].again()
+                self.sightings[name].unseen = 0.0
+            else:
+                self.sightings[name] = _Sighting(self.bot, name)
         return here
 
     def _forget(self, here: set[str], spent: float) -> str:
