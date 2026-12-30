@@ -13,18 +13,30 @@
 #            then update_compat.py: the latest release, the newest dev pre-release and 1.1.0 (the
 #            last without bootstrap.exe) update to the new build, with their own code and binaries
 #   sign-dev     after a dev build: its manifest and signature, from the repository's secrets
-#   publish-dev  after a dev build: the Dev release channel's pre-release v<ver>-dev.<run>
+#   publish-dev  after it: the signature checked as a player's copy does, then the Dev release channel's
+#                pre-release v<ver>-dev.<run>
+#   sign-stable  after a master build: its manifest and signature, from secrets of its own
+#   draft-stable after it: the signature checked as a player's copy does, then the DRAFT release v<ver>
+#   leftover-draft  after a run on master that failed: names the drafts of that version still on GitHub
+#
+# This file's run numbers are the sequence numbers of the signatures, and copies refuse a release of
+# their channel whose number is lower than one they took. Never rename this file nor move the repository without a
+# plan for that (docs/UPDATER_SIGNING.md): the numbers would start again at 1.
 #
 # Python 3.14 is the only Python the app supports and ships with, so there is no version matrix.
-# Stable (master) releases stay manual (release.py): nothing here publishes or signs one.
-# Only publish-dev writes to the repository, with the run's own GITHUB_TOKEN and no other secret: it
-# publishes a dev build as a PRE-release, never marked latest, so the Master channel (GitHub's latest
-# release) can't see it, and it only ever replaces or deletes dev pre-releases.
-# Only sign-dev reads the two secrets of the dev builds' signing key, in its signing step alone, and
-# it writes nothing to the repository (docs/UPDATER_SIGNING.md). Without them, or when it can't
-# sign, the dev build is published unsigned, with a warning once the app holds a key for dev builds.
-# One case publishes nothing: the secret's key listed in update_keys.py as something else than the
-# dev builds' own key. CONTRIBUTING.md ("CI/CD") explains it all, branch rules included.
+# A stable (master) release is published by a person, from the draft: nothing here publishes one.
+# Only publish-dev and draft-stable write to the repository, with the run's own GITHUB_TOKEN and no
+# other secret. publish-dev publishes a dev build as a PRE-release, never marked latest, so the Master
+# channel (GitHub's latest release) can't see it, and it only ever replaces or deletes dev
+# pre-releases. draft-stable only ever makes, replaces or deletes drafts of the version it builds.
+# leftover-draft has the same token and only reads: GitHub shows drafts to a token that may write.
+# Only sign-dev reads the two secrets of the dev builds' signing key, and only sign-stable the two of
+# the stable releases' key, each in its signing step alone; neither writes to the repository
+# (docs/UPDATER_SIGNING.md). Players' copies refuse an unsigned release, so whatever goes wrong with a
+# signature fails the run: nothing is published nor drafted, and the releases already there stay as
+# they are. While update_keys.py lists no key for a channel, its releases are not signed: a dev build is
+# published all the same, and a master build is only an artifact. CONTRIBUTING.md ("CI/CD") explains it
+# all, branch rules included.
 # Actions are pinned to full commit SHAs; the tag each one was taken from is in its comment.
 
 name: CI
@@ -57,11 +69,16 @@ jobs:
         with:
           persist-credentials: false
 
+      # The version of uv that the jobs which sign or publish use (sign-dev says why it is one version),
+      # where the other checks take the current one: a uv.lock that it can't read, or would write in
+      # another way, fails here, in the pull request, and not on dev after the merge.
       # uv's download cache follows the lock and pyproject.toml; only the tests job saves it, so
       # the parallel jobs don't race to write the same entry. The .venv itself is never cached.
       - name: Set up uv and Python 3.14
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          version: "0.14.0"
+          checksum: "4599e5fcab7f4eb1c1524c2ead0a95f825971b5d32015cdc22477193b4b7e27f"
           python-version: "3.14"
           enable-cache: true
           cache-dependency-glob: |
@@ -226,7 +243,14 @@ jobs:
     timeout-minutes: 120
     outputs:
       artifact: ${{ steps.build.outputs.artifact }}
+      # The jobs after this one fetch the build by this id, never by its name: a run that was run again can
+      # hold several artifacts of one name, and `gh run download` or actions/download-artifact can then take
+      # an old one. A job run again alone gets the id its needed job gave when that one last ran.
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
       release_version: ${{ steps.build.outputs.release_version }}
+      # The zip's SHA-256, given before anything else runs here: update_compat.py runs old versions
+      # after the upload. What signs, drafts or publishes compares the zip it fetched with it.
+      sha256: ${{ steps.build.outputs.sha256 }}
     env:
       BUILD_TYPE: ${{ github.ref_name == 'master' && 'production' || 'development' }}
       UPX_VERSION: "5.3.0"
@@ -282,6 +306,7 @@ jobs:
         run: uv run --locked python ci_build.py build --type ${{ env.BUILD_TYPE }} --out dist/ci
 
       - name: Upload the build
+        id: upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.build.outputs.artifact }}
@@ -327,23 +352,23 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   sign-dev:
-    # The signed description of the dev build just made (docs/UPDATER_SIGNING.md). dev only, never
-    # for a pull request: a fork has no secrets, and its build then stays unsigned. A signing that
-    # fails never stops a dev build from being published, so this job's failure doesn't fail the run;
-    # only its answer signature=refused (a misplaced public key) makes publish-dev publish nothing.
+    # The signed description of the dev build just made, with the dev builds' own key
+    # (docs/UPDATER_SIGNING.md). dev only, never for a pull request. Players' copies refuse an unsigned
+    # dev build, so a signing that fails fails the run, and publish-dev then never starts: the previous
+    # pre-release stays the newest. signature=no means the app lists no key for dev builds: this one is
+    # then published unsigned. A version that is already published (this run, run again) is not signed
+    # again, and publish-dev has nothing to do.
     name: Sign the dev build
     needs: [build]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'
     runs-on: windows-latest
     timeout-minutes: 10
-    continue-on-error: true
     permissions:
       contents: read
       actions: read
     outputs:
       signature: ${{ steps.sign.outputs.signature }}
-    env:
-      ARTIFACT: ${{ needs.build.outputs.artifact }}
+      signature_id: ${{ steps.keep.outputs.artifact-id }}
     steps:
       - name: Check out the built commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -353,7 +378,8 @@ jobs:
 
       # No download cache here: other jobs write it, and this one holds the key. For the same reason
       # uv is one version, checked against the SHA-256 of its official release
-      # (uv-x86_64-pc-windows-msvc.zip.sha256 of github.com/astral-sh/uv): change both together.
+      # (uv-x86_64-pc-windows-msvc.zip.sha256 of github.com/astral-sh/uv): change both together, in
+      # the four jobs that sign or check, and in static, which reads uv.lock with it in pull requests.
       - name: Set up uv and Python 3.14
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
@@ -366,27 +392,40 @@ jobs:
       - name: Install the signing dependencies (locked)
         run: uv sync --locked --only-group signing
 
-      - name: Fetch the build from this run
+      - name: Fetch the build from this run (ci_build.py fetch)
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$ARTIFACT" --dir dist/ci
+          BUILD_ID: ${{ needs.build.outputs.artifact_id }}
+        run: .venv/Scripts/python.exe ci_build.py fetch --id "$BUILD_ID" --out dist/ci
 
-      # The only step that sees the secrets. ci-sign never prints or writes them, succeeds without
-      # them, and says signature=yes, no or refused. The environment's own python runs it, not
-      # `uv run`: nothing is looked up or installed beside the secrets.
+      - name: See whether this version is published already (ci_build.py is-published)
+        id: version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ needs.build.outputs.release_version }}
+        run: .venv/Scripts/python.exe ci_build.py is-published --version "$RELEASE_VERSION"
+
+      # The only step that sees the secrets. ci-sign never prints or writes them, and says signature=yes,
+      # no or refused. The environment's own python runs it, not `uv run`: nothing is looked up or
+      # installed beside the secrets.
       - name: Sign the build (sign_release.py ci-sign)
+        if: steps.version.outputs.published == 'no'
         id: sign
         shell: bash
         env:
           UPDATE_SIGNING_KEY_DEV: ${{ secrets.UPDATE_SIGNING_KEY_DEV }}
           UPDATE_SIGNING_PASSWORD_DEV: ${{ secrets.UPDATE_SIGNING_PASSWORD_DEV }}
+          ZIP_SHA256: ${{ needs.build.outputs.sha256 }}
         run: |
           zip=$(ls dist/ci/UncleFarmer-dev-*.zip)
-          .venv/Scripts/python.exe sign_release.py ci-sign "$zip" --sequence "$GITHUB_RUN_NUMBER" --out dist/sign
+          .venv/Scripts/python.exe sign_release.py ci-sign "$zip" --channel dev --sequence "$GITHUB_RUN_NUMBER" \
+            --sha256 "$ZIP_SHA256" --out dist/sign
 
       - name: Keep the signature for publishing
         if: steps.sign.outputs.signature == 'yes'
+        id: keep
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: signature-${{ needs.build.outputs.artifact }}
@@ -396,32 +435,233 @@ jobs:
           retention-days: 14
 
   publish-dev:
-    # The Dev release channel: the build just made and checked, as a GitHub pre-release the updater
-    # finds when a copy is set to Dev. dev only; a master build is never published here.
-    name: Publish the dev build
+    # The Dev release channel: the build just made, as a GitHub pre-release the updater finds when a
+    # copy is set to Dev. Without the secrets: the zip and its signature are first taken as a player's
+    # copy takes them, as in draft-stable, and anything wrong publishes nothing. dev only; a master
+    # build is never published here. Only after a successful signing, or while no key is listed.
+    name: Check and publish the dev build
     needs: [build, sign-dev]
-    # whatever became of the signing: only the build has to have passed
-    if: ${{ !cancelled() && needs.build.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/dev' }}
-    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/dev' && (needs.sign-dev.outputs.signature == 'yes' || needs.sign-dev.outputs.signature == 'no')
+    runs-on: windows-latest
     timeout-minutes: 15
-    # The only job that writes: releases and their tags (contents), and reading this run's
-    # artifact (actions). The build job, which runs the whole toolchain, stays read-only.
+    # The only job on dev that writes: releases and their tags (contents), and reading this run's
+    # artifacts (actions). The build job, which runs the whole toolchain, stays read-only.
     permissions:
       contents: write
       actions: read
     # Two publishes never run at once. A newer push to dev still cancels this whole run (the
-    # workflow's concurrency): a pre-release left without its zip is skipped by the updater, and
-    # later runs prune it like any old dev build.
+    # workflow's concurrency): the build is a draft until its last step, which no copy is offered, and
+    # a later run removes it.
     concurrency:
       group: publish-dev
       cancel-in-progress: false
     env:
-      GH_TOKEN: ${{ github.token }}
       RELEASE_VERSION: ${{ needs.build.outputs.release_version }}
-      ARTIFACT: ${{ needs.build.outputs.artifact }}
     steps:
-      # ci_build.py's publish-dev uses the standard library and gh only: nothing is installed.
       - name: Check out the built commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      # As careful as sign-dev, because this job can write releases.
+      - name: Set up uv and Python 3.14
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          checksum: "4599e5fcab7f4eb1c1524c2ead0a95f825971b5d32015cdc22477193b4b7e27f"
+          python-version: "3.14"
+          enable-cache: false
+
+      - name: Install the packages the check needs (locked)
+        run: uv sync --locked --only-group signing
+
+      - name: Fetch the build from this run (ci_build.py fetch)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_ID: ${{ needs.build.outputs.artifact_id }}
+        run: .venv/Scripts/python.exe ci_build.py fetch --id "$BUILD_ID" --out dist/ci
+
+      - name: Fetch its signature from this run
+        if: needs.sign-dev.outputs.signature == 'yes'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGNATURE_ID: ${{ needs.sign-dev.outputs.signature_id }}
+        run: .venv/Scripts/python.exe ci_build.py fetch --id "$SIGNATURE_ID" --out dist/sign
+
+      # It decides by itself, from the build's own update_keys.py, whether a signature is needed.
+      - name: Check it, then publish the pre-release (ci_build.py publish-dev)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ZIP_SHA256: ${{ needs.build.outputs.sha256 }}
+        run: |
+          zip=$(ls dist/ci/UncleFarmer-dev-*.zip)
+          .venv/Scripts/python.exe ci_build.py publish-dev --zip "$zip" --signature-dir dist/sign \
+            --run "$GITHUB_RUN_ID" --sha256 "$ZIP_SHA256" --version "$RELEASE_VERSION" --sha "$GITHUB_SHA"
+
+      - name: Summary
+        shell: bash
+        run: |
+          {
+            echo "### Dev channel"
+            echo ""
+            echo "Published pre-release **v${RELEASE_VERSION}** (asset UncleFarmer-${RELEASE_VERSION}.zip)."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  sign-stable:
+    # The signed description of the stable release just built, with a key of its own
+    # (docs/UPDATER_SIGNING.md). master only, never for a pull request. A signing that fails fails the
+    # run, and draft-stable then never starts. signature=no means the app lists no key for stable
+    # releases yet: the build stays an artifact of this run, as it always was. A version that is
+    # already published is not signed again: nothing would be done with it.
+    name: Sign the stable release
+    needs: [build]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      signature: ${{ steps.sign.outputs.signature }}
+      signature_id: ${{ steps.keep.outputs.artifact-id }}
+    steps:
+      - name: Check out the built commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      # As in sign-dev: no cache beside the key, and the same checked version of uv.
+      - name: Set up uv and Python 3.14
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          checksum: "4599e5fcab7f4eb1c1524c2ead0a95f825971b5d32015cdc22477193b4b7e27f"
+          python-version: "3.14"
+          enable-cache: false
+
+      - name: Install the signing dependencies (locked)
+        run: uv sync --locked --only-group signing
+
+      - name: Fetch the build from this run (ci_build.py fetch)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_ID: ${{ needs.build.outputs.artifact_id }}
+        run: .venv/Scripts/python.exe ci_build.py fetch --id "$BUILD_ID" --out dist/ci
+
+      - name: See whether this version is published already (ci_build.py is-published)
+        id: version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ needs.build.outputs.release_version }}
+        run: .venv/Scripts/python.exe ci_build.py is-published --version "$RELEASE_VERSION"
+
+      # The only step that sees the stable key's secrets: the environment's own python, never `uv run`.
+      - name: Sign the release (sign_release.py ci-sign --channel master)
+        if: steps.version.outputs.published == 'no'
+        id: sign
+        shell: bash
+        env:
+          UPDATE_SIGNING_KEY_MASTER: ${{ secrets.UPDATE_SIGNING_KEY_MASTER }}
+          UPDATE_SIGNING_PASSWORD_MASTER: ${{ secrets.UPDATE_SIGNING_PASSWORD_MASTER }}
+          ZIP_SHA256: ${{ needs.build.outputs.sha256 }}
+        run: |
+          zip=$(ls dist/ci/UncleFarmer-master-*.zip)
+          .venv/Scripts/python.exe sign_release.py ci-sign "$zip" --channel master --sequence "$GITHUB_RUN_NUMBER" \
+            --sha256 "$ZIP_SHA256" --out dist/sign
+
+      - name: Keep the signature for the draft
+        if: steps.sign.outputs.signature == 'yes'
+        id: keep
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signature-${{ needs.build.outputs.artifact }}
+          path: dist/sign/
+          if-no-files-found: error
+          overwrite: true      # a job run again
+          retention-days: 90
+
+  draft-stable:
+    # Without the secrets: the zip and its signature taken as a player's copy takes them, with the
+    # app's own code and with the keys of the versions players have. Only then the draft release,
+    # which no copy is offered until a person publishes it. Only after a successful signing.
+    name: Check the signature and draft the stable release
+    needs: [build, sign-stable]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master' && needs.sign-stable.outputs.signature == 'yes'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: draft-stable
+      cancel-in-progress: false
+    steps:
+      - name: Check out the built commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      # As careful as sign-stable, because this job can write releases.
+      - name: Set up uv and Python 3.14
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          checksum: "4599e5fcab7f4eb1c1524c2ead0a95f825971b5d32015cdc22477193b4b7e27f"
+          python-version: "3.14"
+          enable-cache: false
+
+      - name: Install the packages the check needs (locked)
+        run: uv sync --locked --only-group signing
+
+      - name: Fetch the build from this run (ci_build.py fetch)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_ID: ${{ needs.build.outputs.artifact_id }}
+        run: .venv/Scripts/python.exe ci_build.py fetch --id "$BUILD_ID" --out dist/ci
+
+      - name: Fetch its signature from this run
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGNATURE_ID: ${{ needs.sign-stable.outputs.signature_id }}
+        run: .venv/Scripts/python.exe ci_build.py fetch --id "$SIGNATURE_ID" --out dist/sign
+
+      - name: Check it, then make the draft (ci_build.py draft-stable)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ needs.build.outputs.release_version }}
+          ZIP_SHA256: ${{ needs.build.outputs.sha256 }}
+        run: |
+          zip=$(ls dist/ci/UncleFarmer-master-*.zip)
+          .venv/Scripts/python.exe ci_build.py draft-stable --zip "$zip" --signature-dir dist/sign \
+            --run "$GITHUB_RUN_ID" --sha256 "$ZIP_SHA256" --version "$RELEASE_VERSION" --sha "$GITHUB_SHA"
+
+  leftover-draft:
+    # After a run on master that failed, wherever it did: a draft that an earlier run made for the same
+    # version is still on the Releases page, without this run's changes, and could be published by
+    # mistake. This says so on the run's summary page and changes nothing. contents: write is only for
+    # reading: GitHub shows drafts to no other token. While no key for stable releases is listed it says
+    # nothing.
+    name: Name a draft left by an earlier run
+    needs: [static, tests, audit, agent, actionlint, build, sign-stable, draft-stable]
+    # ('cancelled' in the results, with the run itself not cancelled: a job that ran out of time)
+    if: ${{ !cancelled() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) && github.event_name != 'pull_request' && github.ref == 'refs/heads/master' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
@@ -431,38 +671,10 @@ jobs:
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.14"
+          enable-cache: false
 
-      - name: Fetch the build from this run
-        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$ARTIFACT" --dir dist/ci
-
-      # Tried three times: a signed build published without its files warns every player of the
-      # Dev channel. Each try starts from an empty folder.
-      - name: Fetch its signature, when it was signed
-        if: needs.sign-dev.outputs.signature == 'yes'
-        continue-on-error: true
-        run: |
-          for attempt in 1 2 3; do
-            rm -rf dist/sign
-            gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "signature-$ARTIFACT" --dir dist/sign && exit 0
-            echo "the download of the signature failed (try $attempt of 3)"
-            if [ "$attempt" -lt 3 ]; then sleep 15; fi
-          done
-          exit 1
-
-      # --signature-dir: attached only when both files are there and describe this very zip.
-      # --signature: "refused" publishes nothing; a build going out unsigned is said in a warning.
-      - name: Publish the pre-release (ci_build.py publish-dev)
+      # ci_build.py's leftover-draft uses the standard library and gh only: nothing is installed.
+      - name: Name the drafts still there (ci_build.py leftover-draft)
         env:
-          SIGNATURE: ${{ needs.sign-dev.outputs.signature }}
-        run: |
-          zip=$(ls dist/ci/UncleFarmer-dev-*.zip)
-          uv run --no-project python ci_build.py publish-dev --zip "$zip" --version "$RELEASE_VERSION" --sha "$GITHUB_SHA" \
-            --signature-dir dist/sign --signature "$SIGNATURE"
-
-      - name: Summary
-        run: |
-          {
-            echo "### Dev channel"
-            echo ""
-            echo "Published pre-release **v${RELEASE_VERSION}** (asset UncleFarmer-${RELEASE_VERSION}.zip)."
-          } >> "$GITHUB_STEP_SUMMARY"
+          GH_TOKEN: ${{ github.token }}
+        run: uv run --no-project python ci_build.py leftover-draft

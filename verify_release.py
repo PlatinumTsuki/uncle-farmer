@@ -10,7 +10,8 @@ UNCLEFARMER_UPDATE_TEST_KEYS names). It checks the signature, the version, chann
 zip's size and SHA-256 and each file in it. It cannot know which releases a copy has already seen,
 so an old release whose signature hasn't expired passes.
 
-sign_release.py runs the same check on what it has just signed.
+sign_release.py runs the same check on what it has just signed. ci_build.py (publish-dev and
+draft-stable) uses check_as_installed, which takes a release exactly as a player's copy does.
 """
 
 from __future__ import annotations
@@ -77,7 +78,43 @@ def check(zip_path: str, manifest: bytes, signature: bytes, keys: list[TrustedKe
     return signed
 
 
-def _read(path: str) -> bytes:
+def check_as_installed(zip_path: str, manifest: bytes, signature: bytes, keys: list[TrustedKey]) -> None:
+    """Take a release as an installed copy holding these keys does, step by step, with the app's own
+    code (update_trust.SignedDownload): the two files, the zip, then what unpacks from it. Problem
+    when that copy would refuse it, or would not check it at all."""
+    version, channel = build_info(zip_path)
+    if not update_trust.must_be_signed(keys, channel):
+        raise Problem("this version's update_keys.py lists no usable key for the %s channel" % channel)
+    size, now = os.path.getsize(zip_path), time.time()
+    files = {update_trust.manifest_name(version): manifest, update_trust.signature_name(version): signature}
+
+    def fetch(_url: object, name: str) -> tuple[bytes, float | None]:
+        return files[name], now
+
+    def log(text: str, _level: str) -> None:
+        print("   %s" % text, flush=True)
+
+    with tempfile.TemporaryDirectory() as folder:
+        signed = update_trust.SignedDownload(
+            keys=keys, state_path=os.path.join(folder, update_trust.STATE_NAME), version=version, channel=channel,
+            asset="UncleFarmer-%s.zip" % version, size=size, log=log)
+        try:
+            signed.manifest(["the manifest"], ["the signature"], fetch)
+            signed.check_zip(size, file_sha256(zip_path))
+            unpacked = os.path.join(folder, "new")
+            with zipfile.ZipFile(zip_path) as z:
+                z.extractall(unpacked)
+            signed.check_tree(unpacked)
+        except update_trust.TrustError as e:
+            raise Problem("%s%s" % (e, " (%s)" % e.__cause__ if e.__cause__ else "")) from e
+        except (OSError, zipfile.BadZipFile) as e:
+            raise Problem("the files of the zip can't be checked: %s" % e) from e
+    if signed.expired:       # a player's copy goes on past that; a release made today can't be
+        raise Problem("the signed description has already expired")
+
+
+def read(path: str) -> bytes:
+    """A manifest or signature file; a byte more than allowed when it is too large."""
     try:
         with open(path, "rb") as f:
             return f.read(update_trust.MOST + 1)
@@ -99,7 +136,7 @@ def main(argv: list[str] | None = None) -> int:
         manifest = a.manifest or os.path.join(os.path.dirname(os.path.abspath(a.zip)),
                                               update_trust.manifest_name(version))
         signature = a.signature or os.path.splitext(manifest)[0] + ".sig"
-        signed = check(a.zip, _read(manifest), _read(signature), keys)
+        signed = check(a.zip, read(manifest), read(signature), keys)
     except Problem as e:
         print("NOT VERIFIED: %s" % e)
         return 1

@@ -1855,6 +1855,9 @@ msgstr "Solo comprobación: no se ha guardado ni comprado nada."
 msgid "Check the bag for restocking every (seconds):"
 msgstr "Revisar la bolsa para reponer suministros cada (segundos):"
 
+msgid "Checking the update"
+msgstr "Comprobando la actualización"
+
 msgid "Checking vitals"
 msgstr ""
 
@@ -6290,10 +6293,10 @@ msgstr ""
 "La espera ocurre antes de la siguiente acción activada. Cero la inicia de inmediato; la última acción no tiene espera."
 
 msgid "The description of the update has no signature file."
-msgstr ""
+msgstr "La descripción de la actualización no tiene archivo de firma."
 
 msgid "The downloaded update is not the file that was signed."
-msgstr ""
+msgstr "La actualización descargada no es el archivo que se firmó."
 
 msgid ""
 "The east edge must be greater than the west edge, and the south edge greater than the north edge."
@@ -6314,7 +6317,7 @@ msgstr ""
 "Los ajustes de combate han vuelto a sus valores por defecto. Guarda para conservarlos."
 
 msgid "The files of the update's signature couldn't be downloaded."
-msgstr ""
+msgstr "No se pudieron descargar los archivos de la firma de la actualización."
 
 msgid "The game didn't confirm {skill}."
 msgstr "El juego no confirmó {skill}."
@@ -6510,7 +6513,7 @@ msgid "The player's name, as the game writes it:"
 msgstr "Nombre del jugador, tal como lo escribe el juego:"
 
 msgid "The release holds more than one signature for this update."
-msgstr ""
+msgstr "La versión publicada contiene más de una firma para esta actualización."
 
 msgid "The report couldn't be saved to {path}: {error}"
 msgstr "No se pudo guardar el informe en {path}: {error}"
@@ -6584,21 +6587,24 @@ msgid "The shards are worth about {total} arnebia at the last seen prices."
 msgstr ""
 
 msgid "The signed description is for another update."
-msgstr ""
+msgstr "La descripción firmada es de otra actualización."
 
 msgid "The signed description of the update can't be read."
-msgstr ""
+msgstr "No se puede leer la descripción firmada de la actualización."
 
 msgid ""
 "The signed description of the update has expired. It has to be published again."
 msgstr ""
+"La descripción firmada de la actualización ha caducado. Hay que volver a publicarla."
 
 msgid ""
 "The signed description of the update is in a format this copy doesn't know."
 msgstr ""
+"La descripción firmada de la actualización está en un formato que esta copia no conoce."
 
 msgid "The signed update is older than one this copy has already seen."
 msgstr ""
+"La actualización firmada es más antigua que otra que esta copia ya ha visto."
 
 msgid "The sound list must be a list of sound entries."
 msgstr "La lista de sonidos debe ser una lista de entradas de sonido."
@@ -6658,7 +6664,7 @@ msgid ""
 msgstr ""
 
 msgid "The unpacked update doesn't match the files that were signed."
-msgstr ""
+msgstr "La actualización descomprimida no coincide con los archivos firmados."
 
 msgid ""
 "The update can't start now, a bot is still stopping or the update program stopped. Uncle Farmer stays open: close it again in a moment."
@@ -6677,12 +6683,13 @@ msgstr ""
 
 msgid "The update is signed with a key that isn't valid at this date."
 msgstr ""
+"La actualización está firmada con una clave que no es válida en esta fecha."
 
 msgid "The update is signed with a key that was withdrawn."
-msgstr ""
+msgstr "La actualización está firmada con una clave que fue retirada."
 
 msgid "The update is signed with a key this copy doesn't know."
-msgstr ""
+msgstr "La actualización está firmada con una clave que esta copia no conoce."
 
 msgid ""
 "The update reinstalls Uncle Farmer's agent, which the open games have loaded, so every Mist World window must close first.\n"
@@ -6691,7 +6698,7 @@ msgid ""
 msgstr ""
 
 msgid "The update to {v} can't run: {why}"
-msgstr ""
+msgstr "La actualización a {v} no se puede realizar: {why}"
 
 msgid ""
 "The update to {v} didn't finish: {why}\n"
@@ -6701,10 +6708,19 @@ msgstr ""
 "Uncle Farmer {cur} sigue funcionando. Los detalles están en {log}."
 
 msgid "The update's signature could not be checked."
-msgstr ""
+msgstr "No se pudo comprobar la firma de la actualización."
 
 msgid "The update's signature is not valid."
+msgstr "La firma de la actualización no es válida."
+
+msgid "The version you have still works. You can try again later."
 msgstr ""
+"La versión que tienes sigue funcionando. Puedes volver a intentarlo más tarde."
+
+msgid ""
+"The version you have still works. Your antivirus may have changed or removed a file: check it, then try again."
+msgstr ""
+"La versión que tienes sigue funcionando. Puede que tu antivirus haya modificado o eliminado un archivo: compruébalo y vuelve a intentarlo."
 
 msgid "The {kind} {old} is now called {new}."
 msgstr "El {kind} {old} ahora se llama {new}."
@@ -6849,7 +6865,7 @@ msgid "This run: {r}"
 msgstr "Esta ejecución: {r}"
 
 msgid "This update has no signature."
-msgstr ""
+msgstr "Esta actualización no tiene firma."
 
 msgid "Throw awa&y:"
 msgstr "Tirar (&y):"
@@ -7395,7 +7411,7 @@ msgid "Wander at random"
 msgstr "Vagar al azar"
 
 msgid "Warning about the update: {why}"
-msgstr ""
+msgstr "Aviso sobre la actualización: {why}"
 
 msgid "Warnings and errors"
 msgstr "Advertencias y errores"

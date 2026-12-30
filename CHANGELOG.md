@@ -18,9 +18,14 @@
 - **Skip this list when the run starts on its first farming map** now also covers a farming map one door away from it: a run started on the way to its farm goes on, instead of a trip to town and back first. In a town the list still runs, beside the farm, and now on the farm's own map too. The box's label is shorter.
 - A run cut off in the middle of that list finishes it when it is carried on, wherever the character is.
 
-**Signed development builds** (untested in the app)
+**Signed updates** (untested in the app)
 
-- CI now signs the development builds, and a copy on the Dev release channel checks a new build's signature from the next update after this one. What is wrong with it is said once downloaded and again after the restart, and the update goes on all the same (an expired signature only goes to the log). A check that passed is written to `logs/updater/updater.log`. Stable releases are unchanged (`docs/UPDATER_SIGNING.md`).
+- **On the Dev release channel, an update that isn't signed, or whose files aren't the signed ones, is now refused.** The message says why, your version still works, and you can try again later. The Dev builds since 1.2.5-dev.735 only warned about it and installed the build all the same. An expired signature never stops an update.
+- Stable releases will be checked the same way once the key that signs them is made and added to the app. Until then, nothing changes for them.
+- The signature is checked before a bot is stopped or a game is closed. When its files don't come, they are asked for three times. An update your copy would refuse isn't offered at start; **Help, Check for updates** says why. A check that passed is written to `logs/updater/updater.log`.
+- You can always update by hand instead: unpack the new release over the Uncle Farmer folder.
+- The `update_signature` line of `settings.json` does nothing any more: no setting changes what is checked.
+- For whoever releases: CI's run on `dev` publishes a build only once it is signed, and checked as a player's copy would check it. When anything is wrong the run fails, nothing is published, and the previous build stays. The run on `master` does the same and makes a draft that a person publishes. Once stable releases are signed, `release.py` only builds locally. The steps of a release have changed: the version changes on a release branch, and `master` goes back into `dev` after each release (`CONTRIBUTING.md`, "Releasing"). `docs/UPDATER_SIGNING.md` says how a build is signed by hand and how a key is replaced.
 
 **Teleport skills among monsters, the hearthstone box, results after farming** (untested in game)
 
@@ -243,13 +248,10 @@
 - Updates now replace an older `bootstrap.exe`; these improvements apply from the first time the new one runs
 - The update log now records how long each step of an update takes
 
-**Signed updates: ready, switched off**
+**Signed updates: the tools**
 
-- For whoever releases: `sign_release.py` makes a password-protected key and signs a release zip, `verify_release.py` checks a zip against its two signature files, and `docs/UPDATER_SIGNING.md` says how keys are made, backed up, replaced and withdrawn. No key exists and CI signs nothing
-- A new application setting, `update_signature`: `off` (the default), `warn` or `require`. Switched off, updates behave as before, with no extra request
-- With `warn` or `require`, the download first checks the release's signed manifest (Ed25519, in plain Python, no new library in the app), then the zip against it, before the new version can run. `warn` says what didn't pass and installs all the same; `require` refuses, except for a release without a signature on a channel that never had a signed one, and acts as `warn` while the app has no key
-- When the manifest lists the zip's files, the unpacked folder is compared with them too: a missing, changed or extra file is warned about or refused the same way
-- The app ships no key, and no release is signed
+- For whoever releases: `sign_release.py` makes a password-protected key and signs a release zip, `verify_release.py` checks a zip against its two signature files, and `docs/UPDATER_SIGNING.md` says how keys are made, backed up, replaced and withdrawn
+- The app checks the release's signed manifest (Ed25519, in plain Python, no new library in the app), then the zip against it, then each unpacked file, before the new version can run
 
 **Files shared between versions keep what a version doesn't know** (untested in game)
 

@@ -1,7 +1,8 @@
 """Checking a signed update: what the signature files hold and whether this copy accepts them.
-The updater uses it (SignedDownload) when the update_signature setting is "warn" or "require",
-and for a development build once this copy holds a key for them (updater.signature_setting);
-otherwise nothing here runs.
+The updater uses it (SignedDownload) for every release of a channel, stable releases or development
+builds, once this copy lists a key that signs that channel (must_be_signed): a release without a good
+signature is then refused, from the first one on, and nothing turns that off. While no key is listed
+for a channel, nothing here runs for its releases.
 
 A signed release carries two files beside its zip:
 
@@ -20,12 +21,14 @@ verify() checks the signature over the bytes as received and only then reads the
 TrustError, and nothing else, for everything it refuses.
 
 The state file (logs/update-trust.json) remembers, per channel, the highest sequence and version
-accepted, and the withdrawn keys. A withdrawal signed by a backup key is not held back by the
-remembered sequence, and sets it back to its own: a stolen everyday key could have pushed it out of
-reach. Reading the file never refuses anything: a missing or broken one is an empty one.
+accepted, and the withdrawn keys. A release is only remembered once its files passed too. A
+withdrawal signed by a backup key is not held back by the remembered sequence and version, and sets
+both back to its own, though never below the installed version: a stolen everyday key could have
+pushed them out of reach. Reading the file never refuses anything: a missing or broken one is an
+empty one.
 
-In "warn", an expired manifest is only written to the log: the player can do nothing about it. Its
-signature is good all the same, so the zip and the files are still compared with it.
+An expired manifest is only written to the log: the player can do nothing about it. Its signature is
+good all the same, so the zip and the files are still compared with it.
 """
 
 from __future__ import annotations
@@ -36,9 +39,9 @@ import hashlib
 import os
 import re
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import Literal, NoReturn
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
@@ -58,19 +61,22 @@ NO_DATE_GRACE = 7 * 24 * 3600   # the leeway on dates when the server gave no Da
 _VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(?:-dev\.[0-9]+)?")    # updater.VERSION, in ASCII digits
 _SHA256 = re.compile(r"[0-9a-fA-F]{64}")
 
-Mode = Literal["off", "warn", "require"]
+# The pauses, in seconds, before an unpacked file that can't be read is tried again (all files
+# together): an antivirus often holds a new file for a moment.
+HELD_WAITS = (0.5, 1.0, 2.0, 4.0)
 Reason = Literal["unreadable", "format", "invalid", "unknown_key", "revoked", "key_window", "expired",
                  "mismatch", "rollback", "zip", "tree", "broken", "absent", "unsigned", "unreachable", "ambiguous"]
-MISSING: tuple[Reason, ...] = ("absent", "unsigned")    # the release simply carries no (whole) signature
+PASSING: tuple[Reason, ...] = ("unreachable", "broken")     # says nothing about the release: it may pass later
 
 
 class TrustError(Exception):
     """Why a signed update is not accepted: reason for the code and the log, the message for the player.
-    outdated comes with "expired": what that manifest says, everything else about it being accepted."""
+    outdated comes with "expired": what that manifest says, everything else about it being accepted.
+    altered comes with "tree": signed files are missing or changed, as an antivirus does it."""
 
-    def __init__(self, reason: Reason, outdated: Verified | None = None) -> None:
+    def __init__(self, reason: Reason, outdated: Verified | None = None, altered: bool = False) -> None:
         self.reason: Reason = reason
-        self.outdated = outdated
+        self.outdated, self.altered = outdated, altered
         super().__init__(_message(reason))
 
 
@@ -200,34 +206,21 @@ def signs(key: TrustedKey, channel: str) -> bool:
     return key.get("channel", "") in ("", channel)
 
 
-def _usable(key: TrustedKey, state: State, now: float) -> bool:
-    return key["key_id"] not in state.revoked_keys and _public_bytes(key) is not None and _in_window(key, now, 0.0)
+def must_be_signed(keys: list[TrustedKey], channel: str) -> bool:
+    """This copy lists a real key for the releases of this channel: from then on it takes none that
+    isn't signed. A key that was withdrawn, or is past its dates, still counts here: it must not turn
+    the check off, and the backup key can sign in its place."""
+    return any(k["role"] == "primary" and signs(k, channel) and _public_bytes(k) is not None for k in keys)
 
 
-def effective_mode(setting: str, keys: list[TrustedKey], state: State, now: float, channel: str = "") -> Mode:
-    """The mode to act on. "require" acts as "warn" unless the app lists a primary key for the
-    channel and holds a key of it that can be used: a mistake in what was shipped, or a channel
-    that has no key of its own yet, never stops every player's updates. now is the PC's clock until
-    the server's Date is known (SignedDownload.server_date). channel "" asks about any channel."""
-    if setting == "warn":
-        return "warn"
-    if setting != "require":
-        return "off"
-    mine = [k for k in keys if not channel or signs(k, channel)]
-    listed = any(k["role"] == "primary" and _public_bytes(k) is not None for k in mine)
-    return "require" if listed and any(_usable(k, state, now) for k in mine) else "warn"
-
-
-def has_signer(keys: list[TrustedKey], channel: str, state: State, now: float) -> bool:
-    """This copy holds a primary key it can use for the channel: its releases are meant to be
-    signed, so they are worth checking."""
-    return any(k["role"] == "primary" and signs(k, channel) and _usable(k, state, now) for k in keys)
-
-
-def missing_is_refused(mode: Mode, state: State, channel: str) -> bool:
-    """A release without a manifest is refused only in "require", and only once a signed release
-    of this channel has been accepted: before that, it is signing not set up yet."""
-    return mode == "require" and channel in state.channels
+def check_links(manifests: list[object], signatures: list[object]) -> None:
+    """The release carries one manifest and one signature file; TrustError otherwise."""
+    if len(manifests) > 1 or len(signatures) > 1:
+        raise TrustError("ambiguous")
+    if not manifests:
+        raise TrustError("absent")
+    if not signatures:
+        raise TrustError("unsigned")
 
 
 def _signatures(data: bytes) -> list[tuple[str, bytes]]:
@@ -297,21 +290,24 @@ def _read_manifest(data: bytes) -> Manifest:
 
 
 def _check_release(manifest: Manifest, version: str, channel: str, asset: str, state: State,
-                   withdraws: bool) -> None:
-    """withdraws: a backup key signed it and it withdraws keys, so the remembered sequence doesn't count."""
+                   withdraws: bool, installed: str) -> None:
+    """withdraws: a backup key signed it and it withdraws keys, so what is remembered doesn't count,
+    only the installed version."""
     if (manifest.product, manifest.version, manifest.channel, manifest.asset) != (PRODUCT, version, channel, asset):
         raise TrustError("mismatch")
     seen = state.channels.get(channel)
     offered = version_numbers(manifest.version)
-    if seen is not None and ((not withdraws and manifest.sequence < seen.sequence)
-                             or offered < version_numbers(seen.version)):
+    if withdraws:
+        if offered < version_numbers(installed):
+            raise TrustError("rollback")
+    elif seen is not None and (manifest.sequence < seen.sequence or offered < version_numbers(seen.version)):
         raise TrustError("rollback")
     if manifest.min_version and offered < version_numbers(manifest.min_version):
         raise TrustError("rollback")
 
 
 def _verify(manifest_bytes: bytes, signature_bytes: bytes, keys: list[TrustedKey], state: State, version: str,
-            channel: str, asset: str, now: float, grace: float) -> Verified:
+            channel: str, asset: str, now: float, grace: float, installed: str) -> Verified:
     if len(manifest_bytes) > MOST or len(signature_bytes) > MOST:
         raise TrustError("unreadable")
     signers = _signers(manifest_bytes, _signatures(signature_bytes), keys, state, channel, now, grace)
@@ -320,7 +316,7 @@ def _verify(manifest_bytes: bytes, signature_bytes: bytes, keys: list[TrustedKey
     revoked = frozenset(manifest.revoked_keys) if any(k["role"] == "backup" for k in signers) else frozenset[str]()
     if all(k["key_id"] in revoked for k in signers):
         raise TrustError("revoked")
-    _check_release(manifest, version, channel, asset, state, bool(revoked))
+    _check_release(manifest, version, channel, asset, state, bool(revoked), installed)
     verified = Verified(manifest, revoked,
                         tuple(dict.fromkeys(k["key_id"] for k in signers if k["key_id"] not in revoked)))
     if now > _moment(manifest.expires_at) + grace:
@@ -329,13 +325,15 @@ def _verify(manifest_bytes: bytes, signature_bytes: bytes, keys: list[TrustedKey
 
 
 def verify(manifest_bytes: bytes, signature_bytes: bytes, *, keys: list[TrustedKey], state: State, version: str,
-           channel: str, asset: str, local_time: float, server_time: float | None = None) -> Verified:
+           channel: str, asset: str, local_time: float, server_time: float | None = None,
+           installed: str = "") -> Verified:
     """The manifest of the release on offer (its version, the channel of the setting and the zip's
     name), when a usable key signed these exact bytes and its fields fit. TrustError otherwise,
-    also for a fault of the checking itself."""
+    also for a fault of the checking itself. installed is the version of the copy that asks: a
+    withdrawal can't take it lower."""
     try:
         now, grace = judged_time(local_time, server_time)
-        return _verify(manifest_bytes, signature_bytes, keys, state, version, channel, asset, now, grace)
+        return _verify(manifest_bytes, signature_bytes, keys, state, version, channel, asset, now, grace, installed)
     except TrustError:
         raise
     except (ValueError, RecursionError):
@@ -350,9 +348,23 @@ def check_download(manifest: Manifest, size: int, sha256: str) -> None:
         raise TrustError("zip")
 
 
-def check_files(files: dict[str, SignedFile], folder: str) -> None:
-    """The unpacked zip in folder holds exactly the signed files, each with its size and SHA-256.
-    The TrustError's cause names what differs, for the log."""
+def _patiently[T](work: Callable[[], T], waits: Iterator[float]) -> T:
+    """What work returns; tried again after the next of these waits while a file is held (OSError),
+    never for one that is gone."""
+    while True:
+        try:
+            return work()
+        except FileNotFoundError:
+            raise
+        except OSError:
+            wait = next(waits, None)
+            if wait is None:
+                raise
+            time.sleep(wait)
+
+
+def _tree(folder: str) -> dict[str, str]:
+    """The path of each file under folder, by its name in the zip."""
     def stop(error: OSError) -> None:
         raise error                  # a folder that can't be read is not an empty one
 
@@ -361,14 +373,30 @@ def check_files(files: dict[str, SignedFile], folder: str) -> None:
         for name in names:
             path = os.path.join(parent, name)
             found[os.path.relpath(path, folder).replace(os.sep, "/")] = path
-    if found.keys() != files.keys():
-        raise TrustError("tree") from ValueError("missing %s, not signed %s" % (
-            sorted(files.keys() - found.keys())[:3], sorted(found.keys() - files.keys())[:3]))
+    return found
+
+
+def _measured(path: str) -> tuple[int, str]:
+    with open(path, "rb") as f:
+        return os.path.getsize(path), hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def check_files(files: dict[str, SignedFile], folder: str, waits: Iterable[float] = ()) -> None:
+    """The unpacked zip in folder holds exactly the signed files, each with its size and SHA-256.
+    The TrustError's cause names what differs, for the log. waits: see HELD_WAITS."""
+    left = iter(waits)
+    found = _patiently(lambda: _tree(folder), left)
+    missing, extra = files.keys() - found.keys(), found.keys() - files.keys()
+    if missing or extra:
+        raise TrustError("tree", altered=bool(missing)) from ValueError(
+            "missing %s, not signed %s" % (sorted(missing)[:3], sorted(extra)[:3]))
     for name, path in found.items():
-        with open(path, "rb") as f:
-            digest = hashlib.file_digest(f, "sha256").hexdigest()
-        if os.path.getsize(path) != files[name].size or digest != files[name].sha256.lower():
-            raise TrustError("tree") from ValueError("changed %s" % name)
+        try:
+            size, digest = _patiently(lambda path=path: _measured(path), left)
+        except FileNotFoundError:           # taken away since the listing
+            raise TrustError("tree", altered=True) from ValueError("missing %s" % name)
+        if size != files[name].size or digest != files[name].sha256.lower():
+            raise TrustError("tree", altered=True) from ValueError("changed %s" % name)
 
 
 def load_state(path: str) -> State:
@@ -401,11 +429,14 @@ def load_state(path: str) -> State:
 
 def accepted(state: State, verified: Verified, now: float) -> State:
     """The state once this release has been accepted: nothing in it ever goes down, but for the
-    channel's sequence, which a withdrawal (verified.revoked_keys) sets to its own."""
+    channel's sequence and version, which a withdrawal (verified.revoked_keys) sets to its own:
+    verify() has seen that its version isn't below the installed one."""
     manifest = verified.manifest
-    seen = state.channels.get(manifest.channel, Seen(manifest.sequence, manifest.version))
-    sequence = manifest.sequence if verified.revoked_keys else max(seen.sequence, manifest.sequence)
-    highest = Seen(sequence, max(seen.version, manifest.version, key=version_numbers))
+    highest = Seen(manifest.sequence, manifest.version)
+    if not verified.revoked_keys:
+        seen = state.channels.get(manifest.channel, highest)
+        highest = Seen(max(seen.sequence, manifest.sequence),
+                       max(seen.version, manifest.version, key=version_numbers))
     return State({**state.channels, manifest.channel: highest}, state.revoked_keys | verified.revoked_keys, now)
 
 
@@ -443,136 +474,108 @@ Fetch = Callable[[object, str], "tuple[bytes, float | None]"]
 
 
 class SignedDownload:
-    """The signature checking of one download, for the setting "warn" or "require": manifest()
-    before the zip is asked for, check_zip() on what arrived, then remember(), and check_tree() on
-    what was unpacked from it. In "require" a refusal raises TrustError; in "warn" it goes to warn()
-    and the update goes on."""
+    """The signature checking of one download: manifest() before the zip is asked for, check_zip() on
+    what arrived and check_tree() on what was unpacked from it, each of the last two followed by
+    remember(). A refusal raises TrustError. installed is this copy's version."""
 
-    def __init__(self, setting: str, *, keys: list[TrustedKey], state_path: str, version: str, channel: str,
-                 asset: str, size: int, warn: Callable[[str], object] | None,
-                 log: Callable[[str, str], object]) -> None:
-        self.state_path = state_path
-        self.setting, self.keys = setting, keys
+    def __init__(self, *, keys: list[TrustedKey], state_path: str, version: str, channel: str, asset: str,
+                 size: int, log: Callable[[str, str], object], installed: str = "") -> None:
+        self.state_path, self.installed, self.keys = state_path, installed, keys
         self.version, self.channel, self.asset, self.size = version, channel, asset, size
-        self._warn, self._log = warn, log
+        self._log = log
         self.state = load_state(state_path)
         self.verified: Verified | None = None
-        self.passed = False
-        self.expired = False      # "warn" went on past an expired manifest: compared, never "ok" nor remembered
-        try:
-            self.mode = effective_mode(setting, keys, self.state, time.time(), channel)
-        except Exception as e:       # the keys can't even be looked at: manifest() then says "broken"
-            log("signed update: the keys can't be read: %r" % e, "WARNING")
-            self.mode: Mode = "require" if setting == "require" else "warn"
-        if setting == "require" and self.mode == "warn":
-            log('signed update: "require" without a usable key in this copy, acting as "warn"', "WARNING")
+        self.passed = False       # the manifest, then the zip too
+        self.complete = False     # all there was to compare passed: may be remembered
+        self.expired = False      # went on past an expired manifest: compared, never "ok" nor remembered
 
-    def refuse(self, error: TrustError) -> None:
-        """Raise it, or only say it: in "warn", and for a release without a signature on a channel
-        that has never had a signed one (signing not set up yet, not an attack). In "warn", "expired"
-        is only logged."""
-        refused = (missing_is_refused(self.mode, self.state, self.channel) if error.reason in MISSING
-                   else self.mode == "require")
+    def refuse(self, error: TrustError) -> NoReturn:
+        """Raise it, once the log says it."""
         cause = " (%r)" % error.__cause__ if error.__cause__ else ""
-        self._log("signed update %s: %s, %s%s" % (self.version, error.reason,
-                                                  "refused" if refused else "continuing", cause), "WARNING")
-        if refused:
-            raise error
-        if self._warn is not None and not (error.reason == "expired" and self.mode == "warn"):
-            self._warn(str(error))
-
-    def server_date(self, server: float | None) -> None:
-        """Look for a usable key again at the server's date, so that a wrong PC clock doesn't turn
-        "require" into "warn". It only ever turns "warn" into "require": the Date isn't signed."""
-        if server is None or self.setting != "require" or self.mode == "require":
-            return
-        now = judged_time(time.time(), server)[0]
-        if effective_mode(self.setting, self.keys, self.state, now, self.channel) == "require":
-            self.mode = "require"
-            self._log('signed update: a key is usable at the server\'s date, "require" applies', "WARNING")
+        self._log("signed update %s: %s, refused%s" % (self.version, error.reason, cause), "WARNING")
+        raise error
 
     def manifest(self, manifests: list[object], signatures: list[object], fetch: Fetch) -> None:
         """Get and check the manifest; manifests and signatures are the links of the release's
         assets of those names. Cancelled, raised by fetch, goes through."""
         try:
             self.verified = self._manifest(manifests, signatures, fetch)
-            self.passed = True
         except TrustError as e:
-            self.refuse(e)
-            if e.outdated is not None:      # not refused: a zip other than the signed one is still said
-                self.verified, self.passed, self.expired = e.outdated, True, True
+            if e.outdated is None:
+                self.refuse(e)
+            # nothing the player can do: the log has it, and a zip other than the signed one is still refused
+            self._log("signed update %s: %s, continuing" % (self.version, e.reason), "WARNING")
+            self.verified, self.expired = e.outdated, True
         except Cancelled:
             raise
         except Exception as e:
             broken = TrustError("broken")
             broken.__cause__ = e
             self.refuse(broken)
+        self.passed = True              # (a refusal has raised)
 
     def _manifest(self, manifests: list[object], signatures: list[object], fetch: Fetch) -> Verified:
-        if len(manifests) > 1 or len(signatures) > 1:
-            raise TrustError("ambiguous")
-        if not manifests:
-            raise TrustError("absent")
-        if not signatures:
-            raise TrustError("unsigned")
+        check_links(manifests, signatures)
         try:
             manifest, date = fetch(manifests[0], manifest_name(self.version))
-            self.server_date(date)
             signature, later = fetch(signatures[0], signature_name(self.version))
-            self.server_date(later)
         except Cancelled:
             raise
         except Exception as e:
             raise TrustError("unreachable") from e
         verified = verify(manifest, signature, keys=self.keys, state=self.state, version=self.version,
                           channel=self.channel, asset=self.asset, local_time=time.time(),
-                          server_time=date if date is not None else later)
+                          server_time=date if date is not None else later, installed=self.installed)
         if self.size and verified.manifest.size != self.size:
             raise TrustError("mismatch")
         return verified
 
-    def check_zip(self, size: int, sha256: str) -> None:
-        """The downloaded zip against the signed size and SHA-256; nothing to compare without a
-        manifest that passed (already refused or warned about)."""
+    def _passed(self) -> Manifest:
+        """The manifest that passed: nothing goes on without one."""
         if self.verified is None or not self.passed:
-            return
+            self.refuse(TrustError("broken"))
+        return self.verified.manifest
+
+    def check_zip(self, size: int, sha256: str) -> None:
+        """The downloaded zip against the signed size and SHA-256."""
+        manifest = self._passed()
         try:
-            check_download(self.verified.manifest, size, sha256)
+            check_download(manifest, size, sha256)
         except TrustError as e:
             self.passed = False
             self.refuse(e)
-        else:
-            if self.verified.manifest.files is None:        # no tree to compare: that was all
-                self._accepted()
+        if manifest.files is None:          # no tree to compare: that was all
+            self._accepted()
 
     def _accepted(self) -> None:
         """The only sign in the log that a release was checked and accepted: said once everything
         there is to compare has passed."""
+        self.complete = True
         if self.verified is not None and not self.expired:
             self._log("signed update %s: signature ok, key %s" % (self.version, ", ".join(self.verified.key_ids)),
                       "INFO")
 
     def check_tree(self, folder: str) -> None:
-        """The unpacked zip against the signed files. Nothing to compare when the manifest lists
-        none, or when it or the zip didn't pass (already refused or warned about). A refusal leaves
-        passed as it is, so unpacking the same zip again is checked again."""
-        if self.verified is None or not self.passed or self.verified.manifest.files is None:
+        """The unpacked zip against the signed files; nothing to compare when the manifest lists none.
+        A refusal leaves passed as it is, so unpacking the same zip again is checked again."""
+        files = self._passed().files
+        if files is None:
             return
+        self.complete = False
         try:
-            check_files(self.verified.manifest.files, folder)
+            check_files(files, folder, HELD_WAITS)
         except TrustError as e:
             self.refuse(e)
         except Exception as e:
             broken = TrustError("broken")
             broken.__cause__ = e
             self.refuse(broken)
-        else:
-            self._accepted()
+        self._accepted()
 
     def remember(self) -> None:
-        """Keep what was accepted, only when the manifest and the zip both passed. A state that can't
-        be written never stops an update."""
-        if self.verified is None or not self.passed or self.expired:
+        """Keep what was accepted, once all there is to compare has passed: a release refused for its
+        files must not raise what is remembered. A state that can't be written never stops an update."""
+        if self.verified is None or not self.complete or self.expired:
             return
         try:
             save_state(self.state_path, accepted(self.state, self.verified, time.time()))

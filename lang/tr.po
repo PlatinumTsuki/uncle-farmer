@@ -1847,6 +1847,9 @@ msgstr "Yalnızca kontrol: hiçbir şey kaydedilmedi veya satın alınmadı."
 msgid "Check the bag for restocking every (seconds):"
 msgstr "Yeniden stoklama için çantayı şu aralıkla kontrol et (saniye):"
 
+msgid "Checking the update"
+msgstr "Güncelleme denetleniyor"
+
 msgid "Checking vitals"
 msgstr ""
 
@@ -6253,10 +6256,10 @@ msgstr ""
 "Bekleme, sonraki etkin eylemden önce işler. Sıfır hemen başlatır; son eylemin beklemesi yoktur."
 
 msgid "The description of the update has no signature file."
-msgstr ""
+msgstr "Güncellemenin açıklamasında imza dosyası yok."
 
 msgid "The downloaded update is not the file that was signed."
-msgstr ""
+msgstr "İndirilen güncelleme, imzalanan dosya değil."
 
 msgid ""
 "The east edge must be greater than the west edge, and the south edge greater than the north edge."
@@ -6276,7 +6279,7 @@ msgid "The fighting settings are back to their defaults. Save to keep them."
 msgstr "Dövüş ayarları varsayılana döndü. Saklamak için kaydet."
 
 msgid "The files of the update's signature couldn't be downloaded."
-msgstr ""
+msgstr "Güncellemenin imza dosyaları indirilemedi."
 
 msgid "The game didn't confirm {skill}."
 msgstr "Oyun {skill} becerisini onaylamadı."
@@ -6465,7 +6468,7 @@ msgid "The player's name, as the game writes it:"
 msgstr "Oyuncunun adı, oyunun yazdığı gibi:"
 
 msgid "The release holds more than one signature for this update."
-msgstr ""
+msgstr "Yayımlanan sürümde bu güncelleme için birden fazla imza var."
 
 msgid "The report couldn't be saved to {path}: {error}"
 msgstr "Rapor {path} konumuna kaydedilemedi: {error}"
@@ -6537,21 +6540,23 @@ msgid "The shards are worth about {total} arnebia at the last seen prices."
 msgstr ""
 
 msgid "The signed description is for another update."
-msgstr ""
+msgstr "İmzalı açıklama başka bir güncellemeye ait."
 
 msgid "The signed description of the update can't be read."
-msgstr ""
+msgstr "Güncellemenin imzalı açıklaması okunamıyor."
 
 msgid ""
 "The signed description of the update has expired. It has to be published again."
 msgstr ""
+"Güncellemenin imzalı açıklamasının süresi dolmuş. Yeniden yayımlanması gerekiyor."
 
 msgid ""
 "The signed description of the update is in a format this copy doesn't know."
-msgstr ""
+msgstr "Güncellemenin imzalı açıklaması bu kopyanın bilmediği bir biçimde."
 
 msgid "The signed update is older than one this copy has already seen."
 msgstr ""
+"İmzalı güncelleme, bu kopyanın daha önce gördüğü bir güncellemeden daha eski."
 
 msgid "The sound list must be a list of sound entries."
 msgstr "Ses listesi, ses girdilerinden oluşan bir liste olmalı."
@@ -6611,7 +6616,7 @@ msgid ""
 msgstr ""
 
 msgid "The unpacked update doesn't match the files that were signed."
-msgstr ""
+msgstr "Açılan güncelleme, imzalanan dosyalarla eşleşmiyor."
 
 msgid ""
 "The update can't start now, a bot is still stopping or the update program stopped. Uncle Farmer stays open: close it again in a moment."
@@ -6628,13 +6633,13 @@ msgid ""
 msgstr "Güncelleme hazırlanıyor: Uncle Farmer birazdan kendiliğinden kapanacak."
 
 msgid "The update is signed with a key that isn't valid at this date."
-msgstr ""
+msgstr "Güncelleme, bu tarihte geçerli olmayan bir anahtarla imzalanmış."
 
 msgid "The update is signed with a key that was withdrawn."
-msgstr ""
+msgstr "Güncelleme, geri çekilmiş bir anahtarla imzalanmış."
 
 msgid "The update is signed with a key this copy doesn't know."
-msgstr ""
+msgstr "Güncelleme, bu kopyanın bilmediği bir anahtarla imzalanmış."
 
 msgid ""
 "The update reinstalls Uncle Farmer's agent, which the open games have loaded, so every Mist World window must close first.\n"
@@ -6643,7 +6648,7 @@ msgid ""
 msgstr ""
 
 msgid "The update to {v} can't run: {why}"
-msgstr ""
+msgstr "{v} sürümüne güncelleme yapılamıyor: {why}"
 
 msgid ""
 "The update to {v} didn't finish: {why}\n"
@@ -6653,10 +6658,19 @@ msgstr ""
 "Uncle Farmer {cur} hâlâ çalışıyor. Ayrıntılar: {log}"
 
 msgid "The update's signature could not be checked."
-msgstr ""
+msgstr "Güncellemenin imzası denetlenemedi."
 
 msgid "The update's signature is not valid."
+msgstr "Güncellemenin imzası geçerli değil."
+
+msgid "The version you have still works. You can try again later."
 msgstr ""
+"Yüklü sürümünüz çalışmaya devam ediyor. Daha sonra yeniden deneyebilirsiniz."
+
+msgid ""
+"The version you have still works. Your antivirus may have changed or removed a file: check it, then try again."
+msgstr ""
+"Yüklü sürümünüz çalışmaya devam ediyor. Virüsten koruma programınız bir dosyayı değiştirmiş veya silmiş olabilir: denetleyin, sonra yeniden deneyin."
 
 msgid "The {kind} {old} is now called {new}."
 msgstr "{kind} {old} artık {new} olarak adlandırıldı."
@@ -6799,7 +6813,7 @@ msgid "This run: {r}"
 msgstr "Bu çalışma: {r}"
 
 msgid "This update has no signature."
-msgstr ""
+msgstr "Bu güncellemenin imzası yok."
 
 msgid "Throw awa&y:"
 msgstr "Atılacaklar (&Y):"
@@ -7343,7 +7357,7 @@ msgid "Wander at random"
 msgstr "Rastgele dolaş"
 
 msgid "Warning about the update: {why}"
-msgstr ""
+msgstr "Güncelleme hakkında uyarı: {why}"
 
 msgid "Warnings and errors"
 msgstr "Uyarılar ve hatalar"

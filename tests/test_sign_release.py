@@ -15,6 +15,7 @@ from cryptography.hazmat.primitives import serialization
 import sign_release
 import update_test_key as test_key
 import verify_release
+from conftest import returning
 from unclefarmer import update_keys, update_trust
 
 PASSWORD = "test only, never a real one"
@@ -151,7 +152,8 @@ def test_who_an_access_list_lets_read(sddl: str, expected: list[str]) -> None:
     assert sign_release.readable_in(sddl) == expected
 
 
-def test_new_key(tmp_path: Path, typed: list[str], capsys: pytest.CaptureFixture[str]) -> None:
+def test_new_key(tmp_path: Path, typed: list[str], capsys: pytest.CaptureFixture[str],
+                 monkeypatch: pytest.MonkeyPatch) -> None:
     path = tmp_path / "new.pem"
     args = ["new-key", "--key-id", "TEST-ONLY-NEW", "--role", "backup", "--out", str(path)]
     assert sign_release.main(args) == 0
@@ -163,9 +165,11 @@ def test_new_key(tmp_path: Path, typed: list[str], capsys: pytest.CaptureFixture
     before = path.read_bytes()
     assert sign_release.main(args) == 1          # never over an existing key
     assert path.read_bytes() == before
-    zip_path = release_zip(tmp_path)
-    assert sign_release.main(["sign", zip_path, "--channel", "master", "--sequence", "1",
-                              "--key", "TEST-ONLY-NEW=%s" % path]) == 0
+    zip_path = release_zip(tmp_path, "2.0.1-dev.7", "dev")
+    signing = ["sign", zip_path, "--channel", "dev", "--key", "TEST-ONLY-NEW=%s" % path]
+    assert sign_release.main(signing) == 1       # the run that built it must be named (test_dev_publishing)
+    monkeypatch.setattr(sign_release, "_sequence", returning(7))
+    assert sign_release.main(signing) == 0
     typed[0] = ""
     assert sign_release.main(["new-key", "--key-id", "x", "--role", "primary",
                               "--out", str(tmp_path / "none.pem")]) == 1

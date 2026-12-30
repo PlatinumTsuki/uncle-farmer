@@ -435,7 +435,7 @@ The workflow is defined in:
 
 It runs the project's checks automatically.
 
-The workflow has seven jobs.
+The workflow has ten jobs.
 
 **1. Static checks (ruff, pyright)**
 
@@ -451,6 +451,8 @@ uv run python check.py --only ruff,pyright,manifest
 This checks Ruff, Pyright, and check-manifest.
 
 check-manifest builds the source distribution using the locked setuptools and compares the files in the distribution with the files tracked by Git. It uses `MANIFEST.in` and the tracked project tree.
+
+This job installs with the version of uv that the signing and publishing jobs use, so that a `uv.lock` which that version cannot read, or finds out of date, fails here and not on `dev` after the merge. Then either write `uv.lock` with that version, or change the version and its checksum in the five jobs of `ci.yml` that have them.
 
 **2. Tests (Windows, Python 3.14)**
 
@@ -509,11 +511,33 @@ Runs only for `dev`, after the build, never for a pull request.
 
 `sign_release.py ci-sign` signs the build's manifest with the development builds' key, from the repository's secrets. It installs only the `signing` dependency group, and it cannot write to the repository.
 
-A signing that fails never stops a dev build: without the secrets (a fork, for instance), or with a wrong password or a key that isn't listed, the job says why and the build is published unsigned. Once the app lists a key for development builds, this is a warning on the run's summary page, from this job and from the publishing one.
+Players' copies refuse an unsigned build, so any failure (a missing secret, a wrong password, a key that is not listed in `unclefarmer/update_keys.py` or is listed as something else, a zip that is no longer the one the build job made) fails the run, and nothing is published. The previous Dev build stays the newest. A build that is already published is not signed again.
 
-One case publishes nothing: the secret's key listed in `unclefarmer/update_keys.py` as something else than the development builds' own key, for instance with the two public keys swapped. The job reports it and the publishing job fails.
+The run on the `dev` branch of a fork fails here, since a fork has no secrets.
 
 [docs/UPDATER_SIGNING.md](docs/UPDATER_SIGNING.md) says how the keys and secrets are made.
+
+**8. Check and publish the dev build**
+
+Runs only for `dev`, after a successful signing, and has no secret. It is described under [The Dev release channel](#the-dev-release-channel).
+
+**9. Sign the stable release**
+
+Runs only for `master`, after the build, never for a pull request.
+
+It does what the dev signing job does, with a key and two secrets of its own.
+
+**10. Check the signature and draft the stable release**
+
+Runs only for `master`, after a successful signing, and has no secret.
+
+`ci_build.py draft-stable` takes the zip and its signature as the Dev publishing job does, and asks GitHub whether the run it was given built that zip on `master`. Only then does it make a **draft** release. Players see nothing until someone publishes it.
+
+If the version is already published, it changes nothing and says so. Otherwise it replaces an earlier draft of the same version, unless that one is of a later run or was signed by hand: then it fails and says why. It touches no other release.
+
+After a failed run on `master`, a last job names the drafts of that version that are still on GitHub, so that nobody publishes an old one by mistake.
+
+While `unclefarmer/update_keys.py` lists no key for stable releases, neither job does anything, and the build is only kept as an artifact.
 
 ### When CI runs
 
@@ -523,7 +547,7 @@ Other branches do not run the workflow. Push a branch as a pull request if you w
 
 A newer push to a pull request or to `dev` cancels the run still in progress. A run on `master` is never cancelled.
 
-Every job except actionlint and the Dev publishing job runs on `windows-latest` with Python 3.14. This is the only supported Python version because the application, its paths, and its tests are Windows-only.
+Every job except actionlint and the one that names leftover drafts runs on `windows-latest` with Python 3.14. This is the only supported Python version because the application, its paths, and its tests are Windows-only.
 
 The five check jobs run at the same time, so the workflow takes approximately as long as its slowest job.
 
@@ -626,15 +650,15 @@ A `dev` artifact is a development build. Do not distribute it as a stable releas
 
 ### The Dev release channel
 
-After a `dev` build passes, the `publish-dev` job publishes it for installed copies whose Settings say:
+After a `dev` build has passed and is signed, the `publish-dev` job publishes it for installed copies whose Settings say:
 
 ```text
 Release channel: Dev
 ```
 
-The job runs on Ubuntu and takes a few seconds.
+The job uses `ci_build.py publish-dev`. It first takes the zip and its signature with the application's own code, as a player's copy does: with the keys of the new build and with those of the versions already published. When the copies of the newest Dev build would refuse it, or anything else is wrong, the run fails and nothing is published.
 
-It uses `ci_build.py publish-dev` to upload the build's zip as a GitHub pre-release.
+Then it uploads the build as a draft, reads it back, and publishes it as a GitHub pre-release.
 
 A tag looks like:
 
@@ -648,9 +672,7 @@ The asset name looks like:
 UncleFarmer-0.9.0-dev.57.zip
 ```
 
-The zip also has a `.sha256` file.
-
-A signed build has two more files, `UncleFarmer-<version>.manifest.json` and `.manifest.sig`. The publishing job attaches them only when both are there and describe that very zip.
+The zip has a `.sha256` file beside it, and the two files of its signature, `UncleFarmer-<version>.manifest.json` and `.manifest.sig`. While `unclefarmer/update_keys.py` lists no key for development builds, a build is published without a signature.
 
 Dev pre-releases are never marked as the latest release.
 
@@ -663,17 +685,15 @@ The updater keeps the two channels separate:
 
 Every build, whether from CI or `release.py`, has a `build.json` beside the executable. It contains the version, channel, and commit. An installed Dev build uses this information to identify its own build number. An update replaces this file as well.
 
-The publishing job reads the uploaded artifact back and checks the published zip against GitHub's checksum.
-
-If the same run is published again, it replaces the pre-release with the same tag.
+A build that is already published is left as it is when its run is run again.
 
 Only the newest ten Dev pre-releases are kept. Older ones and their tags are deleted.
 
-The job only replaces or deletes a release if it is both a pre-release and has a Dev tag. Stable releases are never touched.
+The job only deletes a release if it is both a pre-release and has a Dev tag. Stable releases are never touched.
 
-A newer push to `dev` cancels a run that is still in progress, including the publishing job. If this leaves a pre-release without its zip, the updater skips it and it is removed later as an old Dev build.
+A newer push to `dev` cancels a run that is still in progress, including the publishing job. If this leaves a draft, no copy is offered it, and the next build that is published removes it.
 
-Master builds work differently: CI builds and uploads them as artifacts but never publishes them as stable releases.
+Master builds work differently: CI builds, signs and checks them, then makes a draft release. It never publishes one. See [Releasing](#releasing).
 
 ### Running the CI checks on your PC
 
@@ -711,16 +731,23 @@ The complete build takes about half an hour.
 
 ### Secrets and permissions
 
-The CI workflow uses two repository secrets, `UPDATE_SIGNING_KEY_DEV` and `UPDATE_SIGNING_PASSWORD_DEV`. Only the signing step of the `sign-dev` job sees them, and only for `dev`.
+The CI workflow uses four repository secrets:
 
-Every job except `publish-dev` gets read-only access to the repository.
+- `UPDATE_SIGNING_KEY_DEV` and `UPDATE_SIGNING_PASSWORD_DEV`. Only the signing step of the `sign-dev` job sees them, and only for `dev`.
+- `UPDATE_SIGNING_KEY_MASTER` and `UPDATE_SIGNING_PASSWORD_MASTER`. Only the signing step of the `sign-stable` job sees them, and only for `master`.
+
+Every job except `publish-dev`, `draft-stable` and `leftover-draft` gets read-only access to the repository.
 
 The `publish-dev` job gets the token belonging to its own workflow run, with:
 
 - `contents: write` for releases and tags.
 - `actions: read` for accessing the uploaded artifact.
 
-It only runs for `dev` itself, never for a pull request, and installs nothing.
+It only runs for `dev` itself, never for a pull request, and installs only the `signing` dependency group, which checking a signature needs.
+
+The `draft-stable` job gets the same two permissions, for `master` itself, and installs the same.
+
+The `leftover-draft` job runs only after a failed run on `master`. It gets `contents: write` because GitHub shows draft releases to no other token. It changes nothing: it names the drafts that an earlier run left.
 
 Pull requests from forks use a read-only token. A pull request is never signed.
 
@@ -739,6 +766,7 @@ Replace `OWNER/REPO` with the repository owner and name, then run:
 ```powershell
 gh api -X POST repos/OWNER/REPO/rulesets --input .github/rulesets/master.json
 gh api -X POST repos/OWNER/REPO/rulesets --input .github/rulesets/dev.json
+gh api -X POST repos/OWNER/REPO/rulesets --input .github/rulesets/stable-tags.json
 ```
 
 You can also configure the rules manually in:
@@ -747,7 +775,13 @@ You can also configure the rules manually in:
 GitHub -> Settings -> Rules -> Rulesets
 ```
 
-Create one ruleset for `master` and another for `dev`.
+Create one ruleset for `master`, another for `dev`, and a tag ruleset for the tags of the stable releases.
+
+The tag ruleset keeps a published stable version on its commit. CI reads the keys that players' copies hold from those tags, so nobody should be able to move one:
+
+- Include the tags `v*` and exclude `v*-dev.*`: CI deletes the tags of old Dev builds.
+- Set enforcement to **Active** and leave the bypass list empty.
+- Enable **Restrict updates**, **Restrict deletions** and **Block force pushes**. Leave **Restrict creations** off: publishing a draft creates its tag.
 
 Use these settings for both branches:
 
@@ -797,56 +831,84 @@ It allows up to five open pull requests per ecosystem.
 
 These pull requests go through the same checks as other changes. They are never merged automatically.
 
+Merge them yourself. The run after a merge made by Dependabot itself is believed to get none of the repository's secrets, so its build could not be signed and nothing would be published. If that happens, start the workflow by hand afterwards: `gh workflow run ci.yml --ref dev`.
+
 ## Releasing
 
-Stable releases are made manually from `master`.
+Stable releases come from `master`. CI builds, signs and checks them and makes a draft release, and a person publishes the draft.
 
-CI builds every push to `master`, producing the production artifact described above. However, CI does not publish stable releases, sign them, or change the version.
+CI never publishes a stable release and never changes the version. The Dev pre-releases are the only releases it publishes by itself.
 
-The Dev pre-releases are the only releases published automatically by CI.
+### Rules for everyone who can write to the repository
+
+Players' copies refuse a release that is not signed, on the Dev channel and on the Master one, so a mistake here can leave every player without updates.
+
+- Never publish a stable release by hand. Publish only the draft that a successful run on `master` made (or one signed by hand as [docs/UPDATER_SIGNING.md](docs/UPDATER_SIGNING.md) says).
+- Never publish a Dev pre-release by hand either, except as that guide says.
+- Never add, replace or delete a file of a published release. If something is wrong, release a new version.
+- Never withdraw a published version to release a lower one: copies that took the first refuse the second. Always go up.
+- Never move or delete the tag of a stable release.
+- Never rename `.github/workflows/ci.yml` or move the repository without a plan for the signatures. They carry the number of the run, copies refuse a lower one than they have seen, and the numbers would start again at 1.
+- Never change the signing secrets or `unclefarmer/update_keys.py` without the agreement of the other maintainers.
+- Never write a private key or its password anywhere: not in the repository, an issue, a pull request, a chat or a log.
+- If the signing or its check fails, publish nothing. Find out why first.
 
 ### Preparing a release
 
-When `dev` contains the changes intended for release:
+The example releases 0.5.1 after 0.5.0. The version changes on a branch of its own, which goes into `master` only. `dev` gets it back **after** the release is published, never before: Dev builds made with the new version (`0.5.1-dev.60`) count as newer than 0.5.1, and the players who have them would not be offered it.
 
-1. Merge `dev` into `master` through a pull request.
-2. On `master`, add the new version's changes to the top of `CHANGELOG.md`.
-3. Commit and push the changelog.
-4. Run the release command.
+Merge each of these pull requests with **Create a merge commit**, not with a squash or a rebase: Git must see that the two branches share their history.
 
-For example:
+1. **Bring `master` back into `dev`.** Skip this step when the last release ended with step 8.
 
-```powershell
-uv run python release.py 0.5.1 --notes-file notes.md
-```
+   ```powershell
+   git fetch origin
+   git switch -c master-into-dev origin/dev
+   git merge origin/master
+   ```
 
-Replace `0.5.1` with the version being released.
+   Solve the conflicts if there are any, then open a pull request into `dev`. For a file of code that a release changed on `master`, `dev` usually has the newer text: compare the two and keep what both need.
 
-The notes file should contain the new changelog section.
+   **Read the top of `CHANGELOG.md` even when Git reports no conflict there.** Git can put the last release's heading in the place of `## Unreleased`, and everything done since would then belong to that release. The file must have, in this order: `## Unreleased`, the changes made since the last release, then `## 0.5.0` with exactly the text it has on `master`.
 
-The release script:
+2. **Make the release branch**, once `dev` contains what is to be released:
 
-- Runs `check.py`.
-- Sets the version.
-- Builds the application folder.
-- Creates `dist/UncleFarmer-0.5.1.zip`.
-- Creates the GitHub release `v0.5.1` with the application zip.
+   ```powershell
+   git fetch origin
+   git switch -c release-0.5.1 origin/dev
+   uv run python -c "import release; release.set_version('0.5.1')"
+   ```
 
-It uses the GitHub CLI (`gh`), which must already be installed and logged in.
+   This changes `unclefarmer/__init__.py`, `pyproject.toml` and `uv.lock`.
 
-Every installed copy can find the release through its updater. The release notes are also what the application displays under "What's new".
+3. In `CHANGELOG.md`, leave `## Unreleased` at the top and put the heading `## 0.5.1` right under it, above the changes. That section becomes the notes of the draft. Notes longer than 100,000 bytes are cut, with a warning: shorten them in the draft then.
+4. Commit, push the branch, and open a pull request **into `master`** (not into `dev`). It must have no conflict. If it has one, step 1 was not done.
+5. After the merge, wait for the run on `master`. Its summary says `the draft of v0.5.1 is ready, signed and checked`.
 
-Commit the version change afterwards.
+   If the run fails, publish nothing. A draft that an earlier run made may still be on the Releases page: the summary names it, and it does not hold this run's changes. Fix the cause, then run the failed jobs again, merge the fix or start a new run: [docs/UPDATER_SIGNING.md](docs/UPDATER_SIGNING.md) says which.
 
-### Other release options
+6. Open the draft on the repository's Releases page. It holds five files: the zip, its `.sha256`, `build-info.json`, the `.manifest.json` and the `.manifest.sig`. Read the notes and correct them if needed. Change nothing else.
+7. Publish it, as the latest release:
 
-Create a draft release:
+   ```powershell
+   gh release edit v0.5.1 --repo OWNER/REPO --draft=false --latest
+   ```
 
-```powershell
-uv run python release.py 0.5.1 --notes-file notes.md --draft
-```
+   Or on the page of the draft: leave the tag and the target as they are, leave **Set as a pre-release** unchecked, check **Set as the latest release**, then **Publish release**. A copy only sees the release that is marked as the latest.
 
-A draft release is not visible to installed copies until you publish it.
+8. **Bring `master` back into `dev`** as in step 1. From then on the Dev builds are numbered `0.5.1-dev.N`. When `dev` got new changes meanwhile, `CHANGELOG.md` has a conflict: keep both sides, the new changes under `## Unreleased`, then `## 0.5.1`.
+
+Every installed copy then finds the release through its updater. The release notes are also what the application displays under "What's new" when `CHANGELOG.md` on `master` has no section for that version.
+
+Another push to `master` with the same version makes a new draft in place of the old one, corrected notes included. Notes corrected in the old draft go with it, so correct `CHANGELOG.md` instead. A draft of a later run, or one signed by hand, is never replaced: the run fails and says so, and a person deletes that draft first if it is not wanted. Once the version is published, such a push is not signed and changes nothing.
+
+While `unclefarmer/update_keys.py` lists no key for stable releases, CI makes no draft. A release is then made by hand, from the run's artifact or with `release.py` as below.
+
+### Building a release on your PC
+
+`release.py` runs `check.py`, sets the version, builds the application folder and creates `dist/UncleFarmer-0.5.1.zip`.
+
+Once `unclefarmer/update_keys.py` lists a key for stable releases, it only builds locally, and refuses to create a GitHub release, which would be unsigned. Before that, it can create one (`gh` must be installed and logged in), or a draft with `--draft`.
 
 Build locally without creating a GitHub release:
 

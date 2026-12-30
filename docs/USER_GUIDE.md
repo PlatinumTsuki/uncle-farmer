@@ -3366,13 +3366,26 @@ When you accept an update, Uncle Farmer handles the download and installation fo
 
 The process works as follows:
 
-1. **Download:** Uncle Farmer downloads the new version from GitHub.
-2. **Verify:** It checks the downloaded files before installing them.
-3. **Close the games:** If any Mist World windows are open, Uncle Farmer asks for confirmation before closing them. This is necessary because the game loads the Uncle Farmer agent when it starts. The agent is a component that allows Uncle Farmer to interact with the game, and it must be replaced along with the application.
-4. **Install:** Uncle Farmer installs the downloaded version and restarts itself.
-5. **Start playing again:** Once the update is complete, you can open Mist World again. The game will load the updated agent.
+1. **Check the signature:** Uncle Farmer checks that the new version was signed by its developers. This applies to the builds of the Dev channel, and to stable releases once they are signed too.
+2. **Close the games:** If a bot is running, Uncle Farmer asks before stopping it. If any Mist World windows are open, it asks before closing them. This is necessary because the game loads the Uncle Farmer agent when it starts. The agent is a component that allows Uncle Farmer to interact with the game, and it must be replaced along with the application.
+3. **Download:** It downloads the new version from GitHub.
+4. **Verify:** It checks the downloaded files before installing them. When the version is signed, they must be exactly the signed ones.
+5. **Install:** Uncle Farmer installs the downloaded version and restarts itself.
+6. **Start playing again:** Once the update is complete, you can open Mist World again. The game will load the updated agent.
 
 The update process does not send your personal or game information to GitHub.
+
+### When an update is refused
+
+When a version must be signed and something is wrong with its signature or its files, Uncle Farmer doesn't install it, and a message says why. The version you have still works, and nothing in it has changed.
+
+- When the files of the signature couldn't be downloaded, try again later.
+- When the message speaks of your antivirus, see whether it removed or changed a file, then try again.
+- In any other case, wait for the next version, or tell the developers.
+
+A version your copy would refuse is not offered when Uncle Farmer starts. **Help → Check for updates** says why.
+
+You can always [update manually](#updating-manually) instead.
 
 ### Update settings
 
