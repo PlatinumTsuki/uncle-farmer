@@ -7,8 +7,10 @@ download that release's zip and unpack it into "<work>/<tag>/Uncle Farmer". Then
 release's own updater code from its tagged source, with its paths pointed at the copy. That code
 first picks the zip out of a GitHub answer for the new release as a signed one looks, with a
 manifest and a signature file beside the zip (offer(); nothing is signed here, an old copy never
-opens them). It takes the new zip through its normal steps: download (from a file:// link, size
-and SHA-256 checked), unpack, start_apply, then the window "closes". The new build's copier (and bootstrap.exe) must
+opens them, and its download() is asked for no signature check: this runs before a build is signed,
+and ci_build.py draft-stable checks the signature of a stable one). It takes the new zip through its
+normal steps: download (from a file:// link, size and SHA-256 checked), unpack, start_apply, then the
+window "closes". The new build's copier (and bootstrap.exe) must
 then install the update and start Uncle Farmer again. The check passes when build.json is the
 new version, the journal is COMMITTED, the restarted app logs that the update finished, and the
 copy has the build's bootstrap.exe (by its revision) with nothing of the exchange left behind.

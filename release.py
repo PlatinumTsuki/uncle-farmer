@@ -13,6 +13,10 @@ and push first: the release's tag points at what GitHub has.
 
 --local builds and zips without GitHub: the notes go into the zip as "What's new.txt" and next to
 it, and the old builds in dist are removed first, so dist holds just this release.
+
+Once unclefarmer/update_keys.py lists a key for stable releases, only --local works: a release made
+here would be unsigned, and players' copies refuse that. CI's run on master then signs the release
+and makes its draft (CONTRIBUTING.md, "Releasing").
 """
 
 from __future__ import annotations
@@ -29,7 +33,7 @@ from dataclasses import dataclass
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
 
-from unclefarmer import updater  # noqa: E402
+from unclefarmer import update_keys, updater  # noqa: E402
 
 INIT = os.path.join(ROOT, "unclefarmer", "__init__.py")
 PYPROJECT = os.path.join(ROOT, "pyproject.toml")
@@ -75,8 +79,17 @@ def make_zip(v: str, path: str | None = None) -> str:
     return path
 
 
+def _refuse_unsigned(a: Options) -> None:
+    """Nothing is published from here once stable releases are signed, not even a draft."""
+    if not a.local and update_keys.lists_stable_key():
+        sys.exit("stable releases are signed by CI, and players' copies refuse an unsigned one: merge the new "
+                 "version into master, then publish the draft release its run makes (CONTRIBUTING.md, "
+                 "\"Releasing\"). --local still builds a zip on this PC")
+
+
 def main() -> None:
     a = _args()
+    _refuse_unsigned(a)
     v = _checked_version(a)
     notes = a.notes
     if a.notes_file:

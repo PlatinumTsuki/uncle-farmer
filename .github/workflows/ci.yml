@@ -14,17 +14,23 @@
 #            last without bootstrap.exe) update to the new build, with their own code and binaries
 #   sign-dev     after a dev build: its manifest and signature, from the repository's secrets
 #   publish-dev  after a dev build: the Dev release channel's pre-release v<ver>-dev.<run>
+#   sign-stable  after a master build: its manifest and signature, from secrets of its own
+#   draft-stable after it: the signature checked as a player's copy does, then the DRAFT release v<ver>
 #
 # Python 3.14 is the only Python the app supports and ships with, so there is no version matrix.
-# Stable (master) releases stay manual (release.py): nothing here publishes or signs one.
-# Only publish-dev writes to the repository, with the run's own GITHUB_TOKEN and no other secret: it
-# publishes a dev build as a PRE-release, never marked latest, so the Master channel (GitHub's latest
-# release) can't see it, and it only ever replaces or deletes dev pre-releases.
+# A stable (master) release is published by a person, from the draft: nothing here publishes one.
+# Only publish-dev and draft-stable write to the repository, with the run's own GITHUB_TOKEN and no
+# other secret. publish-dev publishes a dev build as a PRE-release, never marked latest, so the Master
+# channel (GitHub's latest release) can't see it, and it only ever replaces or deletes dev
+# pre-releases. draft-stable only ever makes, replaces or deletes drafts of the version it builds.
 # Only sign-dev reads the two secrets of the dev builds' signing key, in its signing step alone, and
 # it writes nothing to the repository (docs/UPDATER_SIGNING.md). Without them, or when it can't
 # sign, the dev build is published unsigned, with a warning once the app holds a key for dev builds.
 # One case publishes nothing: the secret's key listed in update_keys.py as something else than the
-# dev builds' own key. CONTRIBUTING.md ("CI/CD") explains it all, branch rules included.
+# dev builds' own key. sign-stable does the same with the stable releases' two secrets, and is
+# strict: players' copies refuse an unsigned stable release, so whatever goes wrong fails the run and
+# makes no draft. While update_keys.py lists no key for stable releases, both jobs do nothing and the
+# build is only an artifact. CONTRIBUTING.md ("CI/CD") explains it all, branch rules included.
 # Actions are pinned to full commit SHAs; the tag each one was taken from is in its comment.
 
 name: CI
@@ -466,3 +472,120 @@ jobs:
             echo ""
             echo "Published pre-release **v${RELEASE_VERSION}** (asset UncleFarmer-${RELEASE_VERSION}.zip)."
           } >> "$GITHUB_STEP_SUMMARY"
+
+  sign-stable:
+    # The signed description of the stable release just built, with a key of its own
+    # (docs/UPDATER_SIGNING.md). master only, never for a pull request. Unlike sign-dev, a signing
+    # that fails fails the run, and draft-stable then never starts. signature=no means the app lists
+    # no key for stable releases yet: the build stays an artifact of this run, as it always was.
+    name: Sign the stable release
+    needs: [build]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      signature: ${{ steps.sign.outputs.signature }}
+    env:
+      ARTIFACT: ${{ needs.build.outputs.artifact }}
+    steps:
+      - name: Check out the built commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      # As in sign-dev: no cache beside the key, and the same checked version of uv.
+      - name: Set up uv and Python 3.14
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          checksum: "4599e5fcab7f4eb1c1524c2ead0a95f825971b5d32015cdc22477193b4b7e27f"
+          python-version: "3.14"
+          enable-cache: false
+
+      - name: Install the signing dependencies (locked)
+        run: uv sync --locked --only-group signing
+
+      - name: Fetch the build from this run
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$ARTIFACT" --dir dist/ci
+
+      # The only step that sees the stable key's secrets: the environment's own python, never `uv run`.
+      - name: Sign the release (sign_release.py ci-sign --channel master)
+        id: sign
+        shell: bash
+        env:
+          UPDATE_SIGNING_KEY_MASTER: ${{ secrets.UPDATE_SIGNING_KEY_MASTER }}
+          UPDATE_SIGNING_PASSWORD_MASTER: ${{ secrets.UPDATE_SIGNING_PASSWORD_MASTER }}
+        run: |
+          zip=$(ls dist/ci/UncleFarmer-master-*.zip)
+          .venv/Scripts/python.exe sign_release.py ci-sign "$zip" --channel master --sequence "$GITHUB_RUN_NUMBER" --out dist/sign
+
+      - name: Keep the signature for the draft
+        if: steps.sign.outputs.signature == 'yes'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signature-${{ needs.build.outputs.artifact }}
+          path: dist/sign/
+          if-no-files-found: error
+          overwrite: true      # a job run again
+          retention-days: 90
+
+  draft-stable:
+    # Without the secrets: the zip and its signature taken as a player's copy takes them, with the
+    # app's own code and with the keys of the versions players have. Only then the draft release,
+    # which no copy is offered until a person publishes it. Only after a successful signing.
+    name: Check the signature and draft the stable release
+    needs: [build, sign-stable]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master' && needs.sign-stable.outputs.signature == 'yes'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: draft-stable
+      cancel-in-progress: false
+    env:
+      ARTIFACT: ${{ needs.build.outputs.artifact }}
+    steps:
+      - name: Check out the built commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      # As careful as sign-stable, because this job can write releases.
+      - name: Set up uv and Python 3.14
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          checksum: "4599e5fcab7f4eb1c1524c2ead0a95f825971b5d32015cdc22477193b4b7e27f"
+          python-version: "3.14"
+          enable-cache: false
+
+      - name: Install the packages the check needs (locked)
+        run: uv sync --locked --only-group signing
+
+      - name: Fetch the build and its signature from this run
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$ARTIFACT" --dir dist/ci
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "signature-$ARTIFACT" --dir dist/sign
+
+      - name: Check it, then make the draft (ci_build.py draft-stable)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ needs.build.outputs.release_version }}
+        run: |
+          zip=$(ls dist/ci/UncleFarmer-master-*.zip)
+          .venv/Scripts/python.exe ci_build.py draft-stable --zip "$zip" --signature-dir dist/sign \
+            --version "$RELEASE_VERSION" --sha "$GITHUB_SHA"

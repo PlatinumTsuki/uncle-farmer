@@ -38,6 +38,7 @@ MANIFEST = update_trust.manifest_name(VERSION)
 SIGNATURE = update_trust.signature_name(VERSION)
 PASSWORD = "test only, never a real one"
 DAY = 24 * 3600
+KEY_VARIABLE, PASSWORD_VARIABLE = sign_release.SECRETS["dev"]
 
 
 def dev_key(key_id: str = test_key.PRIMARY) -> TrustedKey:
@@ -65,7 +66,7 @@ def hold(monkeypatch: pytest.MonkeyPatch, keys: list[TrustedKey]) -> None:
 def app_keys(monkeypatch: pytest.MonkeyPatch) -> None:
     """The app holds the test keys, as it will hold the real ones; nothing may ask the keyboard."""
     hold(monkeypatch, APP_KEYS)
-    for name in (update_trust.TEST_KEYS_VARIABLE, sign_release.KEY_VARIABLE, sign_release.PASSWORD_VARIABLE,
+    for name in (update_trust.TEST_KEYS_VARIABLE, KEY_VARIABLE, PASSWORD_VARIABLE,
                  "GITHUB_OUTPUT"):
         monkeypatch.delenv(name, raising=False)
 
@@ -76,8 +77,8 @@ def app_keys(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def secrets(monkeypatch: pytest.MonkeyPatch, key: str = "", password: str = PASSWORD) -> None:
-    monkeypatch.setenv(sign_release.KEY_VARIABLE, key or pem())
-    monkeypatch.setenv(sign_release.PASSWORD_VARIABLE, password)
+    monkeypatch.setenv(KEY_VARIABLE, key or pem())
+    monkeypatch.setenv(PASSWORD_VARIABLE, password)
 
 
 def release_zip(folder: Path, version: str = VERSION, channel: str = "dev") -> str:
@@ -111,7 +112,7 @@ def test_the_secrets_sign_a_dev_build_that_the_app_accepts(tmp_path: Path, monke
     lasts = update_trust._moment(manifest.expires_at) - update_trust._moment(manifest.issued_at)
     assert lasts == 45 * DAY
     assert [s["key_id"] for s in json.loads(signature)["signatures"]] == [test_key.PRIMARY]
-    assert sign_release.KEY_VARIABLE not in os.environ and sign_release.PASSWORD_VARIABLE not in os.environ
+    assert KEY_VARIABLE not in os.environ and PASSWORD_VARIABLE not in os.environ
     said = capsys.readouterr().out
     assert "::notice::the development build is signed" in said
     says_no_secret(said, pem())
@@ -141,8 +142,8 @@ def test_without_secrets_nothing_is_signed_and_the_step_succeeds(tmp_path: Path,
                                                                  keys: list[TrustedKey], level: str) -> None:
     # a fork or a repository without the secrets: GitHub gives empty text
     hold(monkeypatch, keys)
-    monkeypatch.setenv(sign_release.KEY_VARIABLE, "")
-    monkeypatch.setenv(sign_release.PASSWORD_VARIABLE, "")
+    monkeypatch.setenv(KEY_VARIABLE, "")
+    monkeypatch.setenv(PASSWORD_VARIABLE, "")
     assert run_ci_sign(tmp_path, monkeypatch, release_zip(tmp_path)) == "signature=no\n"
     assert signed(tmp_path) == []
     assert "::%s::no signing secrets" % level in capsys.readouterr().out
@@ -200,8 +201,8 @@ def test_what_cannot_be_signed_is_said_and_the_step_succeeds(tmp_path: Path, mon
         hold(monkeypatch, [])
     elif case == "a stable build":
         zip_path = release_zip(tmp_path, "2.0.0", "master")
-    monkeypatch.setenv(sign_release.KEY_VARIABLE, "" if case == "no key" else key)
-    monkeypatch.setenv(sign_release.PASSWORD_VARIABLE, "" if case == "no password" else password)
+    monkeypatch.setenv(KEY_VARIABLE, "" if case == "no key" else key)
+    monkeypatch.setenv(PASSWORD_VARIABLE, "" if case == "no password" else password)
     assert run_ci_sign(tmp_path, monkeypatch, zip_path or release_zip(tmp_path)) == "signature=no\n"
     assert signed(tmp_path) == []
     said = capsys.readouterr().out
@@ -581,6 +582,7 @@ def test_the_apps_key_list_is_sound() -> None:
         if key["role"] == "primary":      # a primary key names its channel: the one on GitHub is dev's
             assert key.get("channel") in ("dev", "master")
             assert not key["key_id"].startswith("uf-dev-") or key.get("channel") == "dev"
+            assert key["key_id"].startswith("uf-stable-") == (key.get("channel") == "master")
         else:
             assert key["role"] == "backup" and "channel" not in key
     made = [k["public_key"] for k in entries if k["public_key"]]

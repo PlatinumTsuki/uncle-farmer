@@ -4,6 +4,7 @@
     python ci_build.py verify-agent <unclefarmer-agent.jar>
     python ci_build.py publish-dev --zip <built zip> --version <x.y.z-dev.N> --sha <commit> [--keep N]
                                    [--signature-dir DIR]
+    python ci_build.py draft-stable --zip <built zip> --signature-dir DIR [--version <x.y.z>] [--sha <commit>]
 
 build is what the workflow's build job runs once every test job has passed. It changes nothing in
 how a release is made: build_exe.py builds the folder (with its own folder check) and release.py's
@@ -38,6 +39,16 @@ sign_release.py ci-sign left there, only when both are there and describe this v
 is what ci-sign said: "refused" publishes nothing at all. Publishing an unsigned build while
 unclefarmer/update_keys.py lists a key for development builds is said in a warning.
 
+draft-stable makes the DRAFT of the stable release v<version> (ci.yml's draft-stable job, after
+sign_release.py ci-sign --channel master); a person publishes it, never this script. Players' copies
+refuse a stable release that isn't well signed, so it is first taken as they will take it: with the
+keys of the build itself, then with those of each stable version already published, as its own
+update_keys.py lists them. When the copies of the newest published version would refuse it, or
+anything else is wrong, no draft is made. When v<version> is already published it changes nothing
+and says so. It only ever replaces or deletes drafts of that same version. It needs gh, as
+publish-dev does, and the packages of the signing group. A release signed by hand with the backup key
+goes through it too (docs/UPDATER_SIGNING.md).
+
 verify-agent checks a built jar: the manifest's Premain-Class, and that every class targets the
 game's Java 8 (class file major version 52 or lower).
 """
@@ -55,6 +66,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import time
 import zipfile
 from collections.abc import Callable
 from typing import Any
@@ -69,6 +81,8 @@ TYPES = {"development": "dev", "production": "master"}
 DEV_VERSION = re.compile(r"^\d+\.\d+\.\d+-dev\.\d+$")
 DEV_TAG = re.compile(r"^v\d+\.\d+\.\d+-dev\.\d+$")
 DEV_KEEP = 10               # dev pre-releases kept on GitHub (the updater looks through 30)
+STABLE_VERSION = re.compile(r"^\d+\.\d+\.\d+$")
+STABLE_TAG = re.compile(r"^v\d+\.\d+\.\d+$")
 # a signed release's two files (update_trust.py's names: a test keeps them the same)
 MANIFEST_NAME = "UncleFarmer-%s.manifest.json"
 SIGNATURE_NAME = "UncleFarmer-%s.manifest.sig"
@@ -314,7 +328,7 @@ Runner = Callable[[list[str]], str]
 
 def gh(args: list[str]) -> str:
     """Run the gh CLI and return what it printed; a failure stops the job with gh's own words."""
-    r = subprocess.run(["gh"] + args, capture_output=True, text=True)
+    r = subprocess.run(["gh"] + args, capture_output=True, encoding="utf-8", errors="replace")
     if r.returncode != 0:
         fail("gh %s failed: %s" % (" ".join(args[:3]), (r.stderr or r.stdout).strip()))
     return r.stdout
@@ -357,16 +371,21 @@ def unreleased_changes(changelog: str) -> str:
     return ""
 
 
+def cut_notes(changes: str) -> str:
+    """The changes, cut between two lines when they are more than a release's notes should carry."""
+    changes = changes.strip()
+    if len(changes.encode("utf-8")) > NOTES_MOST:
+        changes = changes.encode("utf-8")[:NOTES_MOST].decode("utf-8", "ignore")
+        changes = (changes[:changes.rfind("\n")] if "\n" in changes else changes).rstrip() + "\n\n\u2026"
+    return changes
+
+
 def dev_notes(version: str, sha: str, branch: str = "dev", changes: str = "") -> str:
     notes = ("Development build %s of Uncle Farmer, built by CI from the %s branch at %s.\n\n"
              "Not a stable release: it has the newest changes and can break. Only copies set to the Dev "
              "release channel (Settings, Updates) are offered it." % (version, branch, sha[:7]))
     if changes.strip():
-        changes = changes.strip()
-        if len(changes.encode("utf-8")) > NOTES_MOST:
-            changes = changes.encode("utf-8")[:NOTES_MOST].decode("utf-8", "ignore")
-            changes = (changes[:changes.rfind("\n")] if "\n" in changes else changes).rstrip() + "\n\n…"
-        notes += "\n\nChanges since the last stable release:\n\n" + changes
+        notes += "\n\nChanges since the last stable release:\n\n" + cut_notes(changes)
     return notes
 
 
@@ -419,20 +438,20 @@ def refuse_misplaced_key(signature: str) -> None:
              "Fix it with a new commit: running this run again changes nothing")
 
 
-def publish_dev(zip_path: str, version: str, sha: str, keep: int = DEV_KEEP, repo: str | None = None,
-                run: Runner = gh, signature_dir: str = "", signature: str = "") -> str:
-    """Publish one dev build as a pre-release (see the module notes). Returns the tag."""
-    refuse_misplaced_key(signature)
+def checked_repo(zip_path: str, sha: str, repo: str | None) -> str:
+    """The repository to publish to, once it, the commit and the zip are what publishing needs."""
     repo = repo or os.environ.get("GITHUB_REPOSITORY") or ""
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
         fail("no repository to publish to (GITHUB_REPOSITORY): %r" % repo)
-    if not DEV_VERSION.match(version):
-        fail("not a dev build's version: %r (x.y.z-dev.N)" % version)
     if not re.fullmatch(r"[0-9a-f]{40}", sha):
         fail("not a commit sha: %r" % sha)
     if not os.path.isfile(zip_path):
         fail("no built zip at %s" % zip_path)
-    tag, asset = "v" + version, "UncleFarmer-%s.zip" % version
+    return repo
+
+
+def staged(zip_path: str, asset: str) -> tuple[str, str]:
+    """(the zip under its published name, with its .sha256 beside it, in a new folder; its SHA-256)."""
     folder = os.path.join(os.path.dirname(os.path.abspath(zip_path)), "publish")
     shutil.rmtree(folder, ignore_errors=True)
     os.makedirs(folder)
@@ -441,6 +460,18 @@ def publish_dev(zip_path: str, version: str, sha: str, keep: int = DEV_KEEP, rep
     digest = write_checksum(upload)
     if digest != sha256_of(zip_path):
         fail("the copy to publish isn't the built zip")
+    return upload, digest
+
+
+def publish_dev(zip_path: str, version: str, sha: str, keep: int = DEV_KEEP, repo: str | None = None,
+                run: Runner = gh, signature_dir: str = "", signature: str = "") -> str:
+    """Publish one dev build as a pre-release (see the module notes). Returns the tag."""
+    refuse_misplaced_key(signature)
+    if not DEV_VERSION.match(version):
+        fail("not a dev build's version: %r (x.y.z-dev.N)" % version)
+    repo = checked_repo(zip_path, sha, repo)
+    tag, asset = "v" + version, "UncleFarmer-%s.zip" % version
+    upload, digest = staged(zip_path, asset)
     signed = signature_files(signature_dir, version, asset, os.path.getsize(upload), digest)
     # A re-run of the same workflow run has the same run number: its own pre-release is replaced.
     existing = json.loads(run(["api", "repos/%s/releases?per_page=100" % repo]) or "[]")
@@ -472,6 +503,202 @@ def publish_dev(zip_path: str, version: str, sha: str, keep: int = DEV_KEEP, rep
     return tag
 
 
+# ------------------------------------------------------------------------------- draft-stable
+DRAFT_TRIES, DRAFT_WAIT = 5, 3.0        # reading the new draft back: GitHub's list can lag a little
+
+
+def notice(why: str) -> None:
+    """A GitHub Actions notice line (shown on the run's summary page)."""
+    print("::notice::%s" % why if os.environ.get("GITHUB_ACTIONS") else "note: %s" % why, flush=True)
+
+
+def _releases(repo: str, run: Runner) -> list[dict[str, Any]]:
+    """The newest hundred releases, drafts included (only a token that may write sees those)."""
+    return json.loads(run(["api", "repos/%s/releases?per_page=100" % repo]) or "[]")
+
+
+def published_stable(releases: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The stable releases players can have, the newest version first."""
+    out = [r for r in releases if not r.get("draft") and not r.get("prerelease")
+           and STABLE_TAG.match(str(r.get("tag_name") or ""))]
+    return sorted(out, key=lambda r: _version_key(r["tag_name"]), reverse=True)
+
+
+def drafts_of(tag: str, releases: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [r for r in releases if r.get("draft") is True and r.get("tag_name") == tag]
+
+
+def remove_drafts(tag: str, repo: str, run: Runner) -> None:
+    """Delete the drafts of this version, each by its own number: a tag's name could stand for a
+    published release. The list is read again right before, in case one was just published."""
+    for rel in drafts_of(tag, _releases(repo, run)):
+        print("== removing the earlier draft of %s" % tag, flush=True)
+        run(["api", "--method", "DELETE", "repos/%s/releases/%d" % (repo, rel["id"])])
+
+
+def keys_at(ref: str, repo: str, run: Runner) -> list[update_keys.TrustedKey]:
+    """The signing keys held by the copies built from this tag or commit: the KEYS of its own
+    update_keys.py; [] for a version from before there was one."""
+    listing: list[dict[str, Any]] = json.loads(run(["api", "repos/%s/contents/unclefarmer?ref=%s" % (repo, ref)]))
+    if not any(f.get("name") == "update_keys.py" for f in listing):
+        return []
+    source = run(["api", "repos/%s/contents/unclefarmer/update_keys.py?ref=%s" % (repo, ref),
+                  "-H", "Accept: application/vnd.github.raw+json"])
+    held: dict[str, Any] = {"__name__": "update_keys"}
+    exec(compile(source, "update_keys.py of %s" % ref, "exec"), held)      # the project's own file, as it was released
+    return held["KEYS"]
+
+
+def refused_by_copies_of(rel: dict[str, Any], version: str, manifest: bytes, signature: bytes, repo: str,
+                         run: Runner, folder: str) -> str:
+    """Why the copies of this published version would refuse the new release, "" when they take it.
+    They hold the keys of their own update_keys.py and remember the release they were updated with."""
+    from unclefarmer import update_trust
+    tag = str(rel["tag_name"])
+    keys = keys_at(tag, repo, run)
+    if not update_trust.must_be_signed(keys):
+        return ""                    # they don't check stable releases
+    name, state = MANIFEST_NAME % tag[1:], update_trust.State()
+    if any(a.get("name") == name for a in rel.get("assets", [])):
+        run(["release", "download", tag, "--repo", repo, "--pattern", name, "--dir", folder, "--clobber"])
+        with open(os.path.join(folder, name), encoding="utf-8") as f:
+            theirs = json.load(f)
+        state = update_trust.State({"master": update_trust.Seen(theirs["sequence"], theirs["version"])},
+                                   frozenset(theirs.get("revoked_keys", [])))
+    now = time.time()
+    try:
+        update_trust.verify(manifest, signature, keys=keys, state=state, version=version, channel="master",
+                            asset="UncleFarmer-%s.zip" % version, local_time=now, server_time=now)
+    except update_trust.TrustError as e:
+        return str(e)
+    return ""
+
+
+def check_older_copies(published: list[dict[str, Any]], version: str, manifest: bytes, signature: bytes, repo: str,
+                       run: Runner, folder: str, strand: bool) -> None:
+    """Stop when the copies of the newest published version would refuse this release (strand, by
+    hand only: say it and go on); say it about older versions, whose copies would jump to it."""
+    lost: list[str] = []
+    for rel in published:
+        why = refused_by_copies_of(rel, version, manifest, signature, repo, run, folder)
+        if why and rel is published[0] and not strand:
+            fail("no draft is made: every copy of %s, the newest stable release, would refuse %s: %s If its signing "
+                 "key is new, those copies don't have it yet: sign this build with the backup key "
+                 "(docs/UPDATER_SIGNING.md)" % (rel["tag_name"], version, why))
+        if why:
+            lost.append("%s (%s)" % (rel["tag_name"], why))
+    if lost:
+        warn("the copies of these versions would refuse %s, and stay without updates: %s. To let them update, sign it "
+             "with the backup key before publishing it (docs/UPDATER_SIGNING.md)" % (version, ", ".join(lost)))
+
+
+def check_tag(tag: str, sha: str, repo: str, run: Runner) -> None:
+    """A tag of that name that is already there must be this commit: publishing would not move it."""
+    for ref in json.loads(run(["api", "repos/%s/git/matching-refs/tags/%s" % (repo, tag)]) or "[]"):
+        if ref["ref"] == "refs/tags/" + tag and ref["object"]["sha"] != sha:
+            fail("the tag %s already exists on another commit (%s): no draft is made" % (tag, ref["object"]["sha"]))
+
+
+def stable_notes(version: str, changelog: str) -> str:
+    """The version's section of CHANGELOG.md, or its "Unreleased" one, said in a warning."""
+    from unclefarmer import updater
+    try:
+        with open(changelog, encoding="utf-8-sig") as f:
+            section = updater.changelog_section(f.read(), version)
+    except OSError:
+        section = None
+    if section is not None:
+        return cut_notes(section.partition("\n")[2]) or "Uncle Farmer " + version
+    warn("CHANGELOG.md has no section for %s: check the notes of the draft before publishing it" % version)
+    return cut_notes(unreleased_changes(changelog)) or "Uncle Farmer " + version
+
+
+def check_draft(tag: str, files: list[str], repo: str, run: Runner) -> None:
+    """The draft on GitHub holds exactly these files, whole, and an updater would pick the zip and
+    its signature out of it."""
+    from unclefarmer import updater
+    found: list[dict[str, Any]] = []
+    for attempt in range(DRAFT_TRIES):
+        if attempt:
+            time.sleep(DRAFT_WAIT)
+        found = drafts_of(tag, _releases(repo, run))
+        if found:
+            break
+    if len(found) != 1:
+        fail("%d drafts of %s are on GitHub instead of one" % (len(found), tag))
+    there = {str(a.get("name")): a for a in found[0].get("assets", [])}
+    if sorted(there) != sorted(os.path.basename(f) for f in files):
+        fail("the draft of %s holds %s" % (tag, ", ".join(sorted(there)) or "no file"))
+    for path in files:
+        asset = there[os.path.basename(path)]
+        digest = str(asset.get("digest") or "").lower()
+        if asset.get("size") != os.path.getsize(path) or digest not in ("", "sha256:" + sha256_of(path)):
+            fail("%s didn't reach the draft of %s whole" % (asset["name"], tag))
+    seen = updater._stable({**found[0], "draft": False})  # pyright: ignore[reportPrivateUsage]
+    if seen is None or len(seen.get("manifests", [])) != 1 or len(seen.get("signatures", [])) != 1:
+        fail("an updater wouldn't find the signed zip in the draft of %s" % tag)
+
+
+def read_build_info(path: str) -> dict[str, Any]:
+    try:
+        with open(path, encoding="utf-8") as f:
+            return dict(json.load(f))
+    except (OSError, ValueError, TypeError) as e:
+        fail("can't read %s: %s" % (path, e))
+        return {}
+
+
+def draft_stable(zip_path: str, version: str, sha: str, signature_dir: str, repo: str | None = None,
+                 run: Runner = gh, strand: bool = False) -> str:
+    """Make the draft of a stable release (see the module notes). Returns its tag, "" when the
+    version is already published."""
+    import verify_release
+    info_path = os.path.join(os.path.dirname(os.path.abspath(zip_path)), "build-info.json")
+    info = read_build_info(info_path)
+    version, sha = version or str(info.get("release_version")), sha or str(info.get("commit"))
+    if not STABLE_VERSION.match(version):
+        fail("not a stable release's version: %r (x.y.z)" % version)
+    repo = checked_repo(zip_path, sha, repo)
+    tag, asset = "v" + version, "UncleFarmer-%s.zip" % version
+    releases = _releases(repo, run)
+    if any(r.get("tag_name") == tag and not r.get("draft") for r in releases):
+        notice("%s is already published: nothing is made or changed. A new stable release needs a new version" % tag)
+        return ""
+    published = published_stable(releases)
+    if published and _version_key(published[0]["tag_name"]) > _version_key(version):
+        fail("%s is already published: no copy would be offered %s" % (published[0]["tag_name"], version))
+    upload, digest = staged(zip_path, asset)
+    wanted = {"release_version": version, "commit": sha, "channel": "master", "sha256": digest}
+    if any(info.get(name) != value for name, value in wanted.items()):
+        fail("%s describes another build than %s at %s" % (info_path, version, sha))
+    signed = [os.path.join(signature_dir, name % version) for name in (MANIFEST_NAME, SIGNATURE_NAME)]
+    print("== taking %s as a player's copy does" % version, flush=True)
+    try:
+        manifest, signature = (verify_release.read(path) for path in signed)
+        verify_release.check_as_installed(upload, manifest, signature, keys_at(sha, repo, run))
+    except verify_release.Problem as e:
+        fail("no draft is made: a player's copy would refuse %s: %s" % (version, e))
+        return ""
+    check_older_copies(published, version, manifest, signature, repo, run, os.path.dirname(upload), strand)
+    check_tag(tag, sha, repo, run)
+    notes = os.path.join(os.path.dirname(upload), "notes.md")
+    with open(notes, "w", encoding="utf-8", newline="\n") as f:
+        f.write(stable_notes(version, os.path.join(ROOT, "CHANGELOG.md")))
+    files = [upload, upload + ".sha256", info_path, *signed]
+    remove_drafts(tag, repo, run)
+    print("== making the draft of %s" % tag, flush=True)
+    try:
+        # the notes in a file: Windows takes no command line as long as they can be
+        run(["release", "create", tag, *files, "--repo", repo, "--target", sha, "--draft",
+             "--title", "Uncle Farmer " + version, "--notes-file", notes])
+        check_draft(tag, files, repo, run)
+    except (Exception, SystemExit):
+        remove_drafts(tag, repo, run)        # gh leaves a draft whose files didn't all arrive
+        raise
+    notice("the draft of %s is ready, signed and checked. Players see nothing until someone publishes it" % tag)
+    return tag
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -487,11 +714,22 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--keep", type=int, default=DEV_KEEP)
     p.add_argument("--signature-dir", default="", help="where ci-sign left the manifest and signature")
     p.add_argument("--signature", default="", help='what ci-sign said (yes, no, refused); "" when it never ran')
+    d = sub.add_parser("draft-stable", help="check a signed stable release and make its draft (CI on master)")
+    d.add_argument("--zip", required=True, help="the built zip, with its build-info.json beside it")
+    d.add_argument("--signature-dir", required=True, help="where the manifest and signature are")
+    d.add_argument("--version", default="", help="default: the one of build-info.json")
+    d.add_argument("--sha", default="", help="the built commit (default: the one of build-info.json)")
+    d.add_argument("--repo", default="", help="owner/name (default: GITHUB_REPOSITORY)")
+    d.add_argument("--strand-older-copies", action="store_true",
+                   help="by hand, once every signing key is lost: make the draft although the copies of the "
+                        "published versions will refuse it")
     a = ap.parse_args(argv)
     if a.cmd == "build":
         build(a.type, os.path.abspath(a.out))
     elif a.cmd == "publish-dev":
         publish_dev(a.zip, a.version, a.sha, a.keep, signature_dir=a.signature_dir, signature=a.signature)
+    elif a.cmd == "draft-stable":
+        draft_stable(a.zip, a.version, a.sha, a.signature_dir, a.repo, strand=a.strand_older_copies)
     else:
         verify_agent(a.jar)
 

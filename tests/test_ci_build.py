@@ -20,6 +20,7 @@ from conftest import returning, stand_in
 
 import build_exe
 import ci_build
+import sign_release
 from unclefarmer import selftest
 
 SHA = "0123456789abcdef0123456789abcdef01234567"
@@ -370,11 +371,20 @@ def test_publishing_needs_a_dev_version_a_commit_and_a_repository(tmp_path: Path
     assert gh.calls == []
 
 
-def test_the_workflow_publishes_dev_builds_only_from_dev_with_write_access_there_only() -> None:
+def workflow() -> tuple[str, dict[str, str]]:
+    """ci.yml: what comes before the jobs, and each job's text by its name."""
     text = (Path(ci_build.ROOT) / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     head, jobs = text.split("\njobs:\n", 1)
-    others, publish = jobs.split("\n  publish-dev:\n", 1)
-    others, sign = others.split("\n  sign-dev:\n", 1)
+    pieces = re.split(r"(?m)^  ([a-z][a-z-]*):\n", jobs)
+    return head, dict(zip(pieces[1::2], pieces[2::2]))
+
+
+def test_the_workflow_publishes_dev_builds_only_from_dev_with_write_access_there_only() -> None:
+    head, jobs = workflow()
+    text = head + "".join(jobs.values())
+    publish, sign = jobs.pop("publish-dev"), jobs.pop("sign-dev")
+    del jobs["sign-stable"], jobs["draft-stable"]              # the stable releases' own: tested below
+    others = "".join(jobs.values())
     assert "permissions:\n  contents: read\n" in head                 # the default stays read-only
     assert "contents: write" not in others + sign                     # no other job may write
     assert "contents: write" in publish and "needs: [build, sign-dev]" in publish
@@ -397,9 +407,38 @@ def test_the_workflow_publishes_dev_builds_only_from_dev_with_write_access_there
     assert "SIGNATURE: ${{ needs.sign-dev.outputs.signature }}" in publish and '--signature "$SIGNATURE"' in publish
     fetch = publish.split("- name: Fetch its signature", 1)[1].split("- name:", 1)[0]
     assert "for attempt in 1 2 3" in fetch and "rm -rf dist/sign" in fetch and "continue-on-error: true" in fetch
-    # the master build is as it was: built and uploaded, never published by CI
+    # both are built and uploaded by the same job, which publishes nothing
     assert "github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/master'" in others
     assert "release_version: ${{ steps.build.outputs.release_version }}" in others
+
+
+def test_the_workflow_signs_and_drafts_stable_releases_only_from_master() -> None:
+    head, jobs = workflow()
+    sign, draft = jobs.pop("sign-stable"), jobs.pop("draft-stable")
+    master_only = "if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'"
+    assert master_only + "\n" in sign and "needs: [build]" in sign
+    assert master_only + " && needs.sign-stable.outputs.signature == 'yes'\n" in draft
+    assert "needs: [build, sign-stable]" in draft
+    # whatever fails there fails the run
+    assert "continue-on-error" not in sign + draft and "always()" not in draft and "cancelled()" not in draft
+    # the stable key's secrets: in the signing step alone, in a job that can't write
+    everything_else = head + "".join(jobs.values()) + draft
+    assert "_MASTER" not in everything_else and "${{ secrets." not in draft
+    step = sign.split("- name: Sign the release", 1)[1].split("- name:", 1)[0]
+    assert sign.count("${{ secrets.") == step.count("${{ secrets.") == 2
+    for name in sign_release.SECRETS["master"]:
+        assert "%s: ${{ secrets.%s }}\n" % (name, name) in step
+    assert "contents: write" not in sign and "contents: read" in sign
+    assert ".venv/Scripts/python.exe sign_release.py ci-sign \"$zip\" --channel master" in step and "uv run" not in step
+    # the draft: signed files only, checked and made by one command, never told to strand players
+    assert "ci_build.py draft-stable" in draft and "--strand-older-copies" not in draft
+    assert "gh release" not in sign + draft
+    for job in (sign, draft):
+        assert "uv sync --locked --only-group signing" in job and "enable-cache: false" in job
+    # one version of uv beside the keys, changed in every place together
+    pins = re.findall(r'\n          version: "(\S+)"\n          checksum: "([0-9a-f]{64})"\n',
+                      sign + draft + jobs["sign-dev"])
+    assert len(pins) == 3 and len(set(pins)) == 1
 
 
 @pytest.mark.skipif(shutil.which("uv") is None, reason="needs uv to inspect the lock")
