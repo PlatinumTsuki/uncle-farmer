@@ -13,6 +13,7 @@ from unclefarmer.update_keys import TrustedKey
 PRIMARY = "TEST-ONLY-DO-NOT-TRUST"
 BACKUP = "TEST-ONLY-DO-NOT-TRUST-BACKUP"
 OTHER = "TEST-ONLY-DO-NOT-TRUST-OTHER"
+STABLE = "TEST-ONLY-DO-NOT-TRUST-STABLE"
 
 
 def private(key_id: str) -> Ed25519PrivateKey:

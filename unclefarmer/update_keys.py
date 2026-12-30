@@ -3,11 +3,13 @@ a private key never belongs in this repository.
 
 A public key below is the text between the quotes of the "public_key" line that
 `sign_release.py new-key` prints (docs/UPDATER_SIGNING.md, "Setting up the signing of development
-builds"). An empty one counts for nothing: with both empty the app holds no key and every update
-goes as it did before there was any signing.
+builds"). An empty one counts for nothing: with all of them empty the app holds no key and every
+update goes as it did before there was any signing.
 
-With no usable key, the update_signature setting's "require" acts as "warn", so no configuration
-of this file blocks updates.
+Development builds: with no usable key, the update_signature setting's "require" acts as "warn", so
+nothing in this file blocks their updates. Stable releases: once their key is listed, a copy refuses
+every stable release that isn't signed by it or by the backup key. A mistake in this file can then
+leave the players of a version without updates, so it only changes as the guide says.
 
 A key_id names one key for good. Copies remember a withdrawn key by that name, so a new key, above
 all one that replaces a leaked key, gets a name never used before (uf-dev-2, then uf-dev-3): under
@@ -42,17 +44,33 @@ class TrustedKey(TypedDict):
 DEV_PUBLIC_KEY = "AlEzCYkFuFJ74pVYz+NcLWSJaZgHBH4aXQBKKibTDb8="
 # uf-backup-1: kept offline, never on GitHub. The only one that can withdraw another key.
 BACKUP_PUBLIC_KEY = "aejlavdHYJS6nxzVTCaMm8Nqts6O9BSut+b5WYoixRs="
+# uf-stable-1: signs the stable releases and nothing else, in CI's run on master. While it is empty
+# they are neither signed nor checked. Never empty it again once a version has gone out with it: the
+# copies of that version refuse unsigned stable releases for good.
+STABLE_PUBLIC_KEY = ""
 
 _ENTRIES: list[TrustedKey] = [
     {"key_id": "uf-dev-1", "public_key": DEV_PUBLIC_KEY, "role": "primary", "valid_from": "", "valid_until": "",
      "channel": "dev"},
     {"key_id": "uf-backup-1", "public_key": BACKUP_PUBLIC_KEY, "role": "backup", "valid_from": "",
      "valid_until": ""},
+    {"key_id": "uf-stable-1", "public_key": STABLE_PUBLIC_KEY, "role": "primary", "valid_from": "",
+     "valid_until": "", "channel": "master"},
 ]
 KEYS: list[TrustedKey] = [key for key in _ENTRIES if key["public_key"]]
+
+
+def _lists_primary(channel: str) -> bool:
+    return any(k["role"] == "primary" and k.get("channel", "") in ("", channel) for k in KEYS)
 
 
 def lists_dev_key() -> bool:
     """A key that signs development builds is listed: CI (sign_release.py, ci_build.py) then warns
     when one goes out unsigned, since the copies holding the key will. Standard library only."""
-    return any(k["role"] == "primary" and k.get("channel", "") in ("", "dev") for k in KEYS)
+    return _lists_primary("dev")
+
+
+def lists_stable_key() -> bool:
+    """A key that signs stable releases is listed: none may go out unsigned any more (CI's run on
+    master, release.py). Any text counts, a mistyped one too: that is for CI to stop at."""
+    return _lists_primary("master")

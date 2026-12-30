@@ -148,6 +148,7 @@ class UpdatesMixin(FrameParts):
             failure: Exception | None = None
             try:
                 updater.preflight(rel)
+                updater.refuse_unsigned(rel, self.s.get("update_signature", "off"))
             except Exception as e:      # whatever it is, the window must be given its turn back
                 failure = e
                 if not isinstance(e, (updater.UpdateError, OSError)):
@@ -156,7 +157,7 @@ class UpdatesMixin(FrameParts):
         threading.Thread(target=check, daemon=True).start()
 
     def _update_checked(self, rel: updater.Release, failure: Exception | None) -> None:
-        """Back on the window's thread: the answer of updater.preflight."""
+        """Back on the window's thread: the answer of updater.preflight and refuse_unsigned."""
         self.updating = False
         if self.destroyed:
             return

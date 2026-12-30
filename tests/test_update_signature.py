@@ -1,3 +1,4 @@
+# pyright: reportPrivateUsage=false
 """Checking a signed update (update_trust.py): what is accepted, what is refused and why, the
 modes, and the remembered state. Only TEST ONLY keys (update_test_key.py)."""
 
@@ -313,7 +314,7 @@ def test_versions_are_ordered_as_the_updater_orders_them() -> None:
 
 def test_the_setting_is_off_and_a_wrong_value_falls_back_to_off() -> None:
     assert settings.APP_DEFAULTS["update_signature"] == "off"
-    for value in ("off", "warn", "require"):
+    for value in ("off", "warn", "require", update_trust.WAY_OUT):
         assert settings.AppSettings.model_validate({"update_signature": value}).update_signature == value
     with pytest.raises(ValueError):
         settings.AppSettings.model_validate({"update_signature": "yes"})
@@ -322,7 +323,7 @@ def test_the_setting_is_off_and_a_wrong_value_falls_back_to_off() -> None:
 def test_the_test_keys_are_not_in_the_app() -> None:
     text = Path(update_keys.__file__).read_text(encoding="utf-8")
     assert "TEST-ONLY" not in text
-    embedded = [k["public_key"] for k in update_keys.KEYS]
+    embedded = [k["public_key"] for k in update_keys._ENTRIES]
     for key_id in (PRIMARY, BACKUP, OTHER):
         assert base64.b64encode(public_bytes(key_id)).decode() not in embedded
 

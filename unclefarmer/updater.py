@@ -1315,20 +1315,45 @@ def take_warnings(version: str) -> list[str]:
 
 
 def signature_setting(rel: Release, setting: str) -> str:
-    """What download() is to do for this release, given the update_signature setting. A development
-    build is checked in "warn", which never stops an update, even with the setting "off" (the
-    default, which settings.json keeps written), once this copy holds a key that signs them
-    (update_keys.py). A stable release is left to the setting."""
-    if setting in ("warn", "require") or not is_dev(rel["version"]):
+    """What download() is to do for this release, given the update_signature setting. The setting
+    can't carry it alone: "off", the default, is kept written in every settings.json.
+    A development build is checked in "warn", which never stops an update, even with the setting
+    "off", once this copy holds a key that signs them (update_keys.py). A stable release is checked
+    in "mandatory" whatever the setting, once this copy lists a key for those; only the way out
+    (update_trust.WAY_OUT) skips that. Before, it is left to the setting."""
+    way_out = setting == update_trust.WAY_OUT
+    setting = "off" if way_out else setting
+    dev = is_dev(rel["version"])
+    if dev and setting in ("warn", "require"):
         return setting
     try:
-        signed = update_trust.has_signer(update_trust.trusted_keys(frozen()), "dev",
-                                         update_trust.load_state(os.path.join(paths.LOGS, update_trust.STATE_NAME)),
-                                         time.time())
+        keys = update_trust.trusted_keys(frozen())
+        if not dev:
+            if not update_trust.must_be_signed(keys):
+                return setting
+            if not way_out:
+                return "mandatory"
+            log('signed update %s: not checked, update_signature is "%s"' % (rel["version"], update_trust.WAY_OUT),
+                "WARNING")
+            return "off"
+        signed = update_trust.has_signer(
+            keys, "dev", update_trust.load_state(os.path.join(paths.LOGS, update_trust.STATE_NAME)), time.time())
     except Exception as e:      # whatever is wrong with the keys, the update goes on as before
         log("signed update: the keys can't be read: %r" % e, "WARNING")
         return setting
     return "warn" if signed else setting
+
+
+def refuse_unsigned(rel: Release, setting: str) -> None:
+    """Say, before the player is asked to close the games, that a stable release which must be signed
+    carries no signature: its list of files tells. UpdateError then; the rest of the check comes
+    with the download."""
+    if signature_setting(rel, setting) != "mandatory":
+        return
+    try:
+        update_trust.check_links(rel.get("manifests", []), rel.get("signatures", []))
+    except update_trust.TrustError as e:
+        raise UpdateError(str(e)) from e
 
 
 def download(rel: Release, progress: Callable[[int, int], object] | None = None, *, signature: str = "off",
@@ -1336,9 +1361,9 @@ def download(rel: Release, progress: Callable[[int, int], object] | None = None,
     """Download the release's zip into update/; progress(done, total) -> False cancels. Returns
     the zip's path. Checks the size and, when GitHub gives one, the SHA-256. Older downloads in
     the staging folder go first; a failed or cancelled one leaves no partial file behind.
-    signature is the update_signature setting. With "warn" or "require" the release's signature is
-    checked before the zip is asked for and the zip against it; warn(why) gets what didn't pass
-    without stopping the update."""
+    signature is what signature_setting() answered. With "warn", "require" or "mandatory" the
+    release's signature is checked before the zip is asked for and the zip against it; warn(why)
+    gets what didn't pass without stopping the update."""
     _staging()
     if os.path.basename(rel["asset"]) != rel["asset"] or any(c in rel["asset"] for c in "\\/:"):
         raise UpdateError("invalid release asset name")
@@ -1355,7 +1380,7 @@ def download(rel: Release, progress: Callable[[int, int], object] | None = None,
         _signed_zips.pop(path, None)
         log("download of %s (%s) started" % (rel["asset"], rel["version"]))
         try:
-            signed = _signed_download(rel, signature, warn) if signature in ("warn", "require") else None
+            signed = _signed_download(rel, signature, warn) if signature in update_trust.CHECKED else None
             if signed is not None:
                 _check_signature(signed, rel, progress)
             got = _fetch(rel, path, progress, None if signed is None else signed.check_zip)

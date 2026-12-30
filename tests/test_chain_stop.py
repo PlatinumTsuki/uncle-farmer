@@ -115,6 +115,7 @@ class Window:
     updating = False
 
     def __init__(self, **fields: Any) -> None:
+        self.s: dict[str, Any] = {}
         self.runs: dict[int, Any] = {}
         self.said: list[str] = []
         self.downloads: list[Any] = []

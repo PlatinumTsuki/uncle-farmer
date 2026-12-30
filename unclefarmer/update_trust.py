@@ -1,7 +1,7 @@
 """Checking a signed update: what the signature files hold and whether this copy accepts them.
-The updater uses it (SignedDownload) when the update_signature setting is "warn" or "require",
-and for a development build once this copy holds a key for them (updater.signature_setting);
-otherwise nothing here runs.
+The updater uses it (SignedDownload) when the update_signature setting is "warn" or "require", for a
+development build once this copy holds a key for them, and for every stable release once this copy
+lists a key for those (updater.signature_setting); otherwise nothing here runs.
 
 A signed release carries two files beside its zip:
 
@@ -24,8 +24,11 @@ accepted, and the withdrawn keys. A withdrawal signed by a backup key is not hel
 remembered sequence, and sets it back to its own: a stolen everyday key could have pushed it out of
 reach. Reading the file never refuses anything: a missing or broken one is an empty one.
 
-In "warn", an expired manifest is only written to the log: the player can do nothing about it. Its
-signature is good all the same, so the zip and the files are still compared with it.
+"mandatory" is how a stable release is checked, whatever the setting says: a release without a good
+signature is refused, from the first one on. It is never a value of the setting.
+
+In "warn" and "mandatory", an expired manifest is only written to the log: the player can do nothing
+about it. Its signature is good all the same, so the zip and the files are still compared with it.
 """
 
 from __future__ import annotations
@@ -58,7 +61,11 @@ NO_DATE_GRACE = 7 * 24 * 3600   # the leeway on dates when the server gave no Da
 _VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(?:-dev\.[0-9]+)?")    # updater.VERSION, in ASCII digits
 _SHA256 = re.compile(r"[0-9a-fA-F]{64}")
 
-Mode = Literal["off", "warn", "require"]
+Mode = Literal["off", "warn", "require", "mandatory"]
+CHECKED = ("warn", "require", "mandatory")      # the modes in which a download is checked
+# The setting's value for the day every signing key is lost: stable releases are then not checked. Set
+# by hand only (docs/UPDATER_SIGNING.md); no window offers it.
+WAY_OUT = "skip-stable-check"
 Reason = Literal["unreadable", "format", "invalid", "unknown_key", "revoked", "key_window", "expired",
                  "mismatch", "rollback", "zip", "tree", "broken", "absent", "unsigned", "unreachable", "ambiguous"]
 MISSING: tuple[Reason, ...] = ("absent", "unsigned")    # the release simply carries no (whole) signature
@@ -208,9 +215,12 @@ def effective_mode(setting: str, keys: list[TrustedKey], state: State, now: floa
     """The mode to act on. "require" acts as "warn" unless the app lists a primary key for the
     channel and holds a key of it that can be used: a mistake in what was shipped, or a channel
     that has no key of its own yet, never stops every player's updates. now is the PC's clock until
-    the server's Date is known (SignedDownload.server_date). channel "" asks about any channel."""
+    the server's Date is known (SignedDownload.server_date). channel "" asks about any channel.
+    "mandatory" stays what it is: neither a clock nor a withdrawn key turns it off."""
     if setting == "warn":
         return "warn"
+    if setting == "mandatory":
+        return "mandatory"
     if setting != "require":
         return "off"
     mine = [k for k in keys if not channel or signs(k, channel)]
@@ -224,10 +234,34 @@ def has_signer(keys: list[TrustedKey], channel: str, state: State, now: float) -
     return any(k["role"] == "primary" and signs(k, channel) and _usable(k, state, now) for k in keys)
 
 
+def must_be_signed(keys: list[TrustedKey]) -> bool:
+    """This copy lists a real key for the stable releases: from then on it takes none that isn't
+    signed. A key that was withdrawn, or is past its dates, still counts here: it must not turn the
+    check off, and the backup key can sign in its place."""
+    return any(k["role"] == "primary" and signs(k, "master") and _public_bytes(k) is not None for k in keys)
+
+
 def missing_is_refused(mode: Mode, state: State, channel: str) -> bool:
-    """A release without a manifest is refused only in "require", and only once a signed release
+    """A release without a manifest is refused in "mandatory", and in "require" once a signed release
     of this channel has been accepted: before that, it is signing not set up yet."""
-    return mode == "require" and channel in state.channels
+    return mode == "mandatory" or (mode == "require" and channel in state.channels)
+
+
+def is_refused(reason: Reason, mode: Mode, state: State, channel: str) -> bool:
+    """Whether what is wrong stops the update, or is only said (or, for "expired", only logged)."""
+    if reason in MISSING:
+        return missing_is_refused(mode, state, channel)
+    return mode == "require" or (mode == "mandatory" and reason != "expired")
+
+
+def check_links(manifests: list[object], signatures: list[object]) -> None:
+    """The release carries one manifest and one signature file; TrustError otherwise."""
+    if len(manifests) > 1 or len(signatures) > 1:
+        raise TrustError("ambiguous")
+    if not manifests:
+        raise TrustError("absent")
+    if not signatures:
+        raise TrustError("unsigned")
 
 
 def _signatures(data: bytes) -> list[tuple[str, bytes]]:
@@ -443,10 +477,10 @@ Fetch = Callable[[object, str], "tuple[bytes, float | None]"]
 
 
 class SignedDownload:
-    """The signature checking of one download, for the setting "warn" or "require": manifest()
+    """The signature checking of one download, for "warn", "require" or "mandatory": manifest()
     before the zip is asked for, check_zip() on what arrived, then remember(), and check_tree() on
-    what was unpacked from it. In "require" a refusal raises TrustError; in "warn" it goes to warn()
-    and the update goes on."""
+    what was unpacked from it. In "require" and "mandatory" a refusal raises TrustError; in "warn" it
+    goes to warn() and the update goes on."""
 
     def __init__(self, setting: str, *, keys: list[TrustedKey], state_path: str, version: str, channel: str,
                  asset: str, size: int, warn: Callable[[str], object] | None,
@@ -458,7 +492,7 @@ class SignedDownload:
         self.state = load_state(state_path)
         self.verified: Verified | None = None
         self.passed = False
-        self.expired = False      # "warn" went on past an expired manifest: compared, never "ok" nor remembered
+        self.expired = False      # went on past an expired manifest: compared, never "ok" nor remembered
         try:
             self.mode = effective_mode(setting, keys, self.state, time.time(), channel)
         except Exception as e:       # the keys can't even be looked at: manifest() then says "broken"
@@ -468,17 +502,16 @@ class SignedDownload:
             log('signed update: "require" without a usable key in this copy, acting as "warn"', "WARNING")
 
     def refuse(self, error: TrustError) -> None:
-        """Raise it, or only say it: in "warn", and for a release without a signature on a channel
-        that has never had a signed one (signing not set up yet, not an attack). In "warn", "expired"
-        is only logged."""
-        refused = (missing_is_refused(self.mode, self.state, self.channel) if error.reason in MISSING
-                   else self.mode == "require")
+        """Raise it, or only say it: in "warn", and in "require" for a release without a signature on
+        a channel that has never had a signed one (signing not set up yet, not an attack). "expired"
+        is only logged, unless "require" refuses it."""
+        refused = is_refused(error.reason, self.mode, self.state, self.channel)
         cause = " (%r)" % error.__cause__ if error.__cause__ else ""
         self._log("signed update %s: %s, %s%s" % (self.version, error.reason,
                                                   "refused" if refused else "continuing", cause), "WARNING")
         if refused:
             raise error
-        if self._warn is not None and not (error.reason == "expired" and self.mode == "warn"):
+        if self._warn is not None and error.reason != "expired":
             self._warn(str(error))
 
     def server_date(self, server: float | None) -> None:
@@ -509,12 +542,7 @@ class SignedDownload:
             self.refuse(broken)
 
     def _manifest(self, manifests: list[object], signatures: list[object], fetch: Fetch) -> Verified:
-        if len(manifests) > 1 or len(signatures) > 1:
-            raise TrustError("ambiguous")
-        if not manifests:
-            raise TrustError("absent")
-        if not signatures:
-            raise TrustError("unsigned")
+        check_links(manifests, signatures)
         try:
             manifest, date = fetch(manifests[0], manifest_name(self.version))
             self.server_date(date)

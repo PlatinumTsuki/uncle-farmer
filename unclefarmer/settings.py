@@ -46,8 +46,10 @@ APP_DEFAULTS: dict[str, Any] = {
     "skip_version": "",       # a release the player said no to: not offered again at start
     "update_channel": "master",  # where updates come from: "master" (stable releases) or "dev" (development builds)
     "update_signature": "off", # signed updates (update_trust.py): "off", "warn" or "require". With "off" a
-                               # development build is still checked as "warn" (updater.signature_setting).
-                               # "require" is set by hand only and can block updates: not to be used yet
+                               # development build is still checked as "warn", and a stable release is
+                               # always checked once this copy lists a key for them (updater.signature_setting).
+                               # "require" is set by hand only and can block updates: not to be used yet.
+                               # "skip-stable-check" (by hand too): the way out when every key is lost
     "log_level": "INFO",      # DEBUG | INFO | WARNING | ERROR: what the files in logs/ get
     "log_max_mb": 5,          # start a new log file after this many megabytes (0: never rotate)
     "log_backups": 5,         # old log files kept as name.1 ... name.N
@@ -378,7 +380,7 @@ class AppSettings(BaseModel):
     check_updates: bool = APP_DEFAULTS["check_updates"]
     skip_version: str = APP_DEFAULTS["skip_version"]
     update_channel: Literal["master", "dev"] = APP_DEFAULTS["update_channel"]
-    update_signature: Literal["off", "warn", "require"] = APP_DEFAULTS["update_signature"]
+    update_signature: Literal["off", "warn", "require", "skip-stable-check"] = APP_DEFAULTS["update_signature"]
     log_level: str = APP_DEFAULTS["log_level"]
     log_max_mb: int = APP_DEFAULTS["log_max_mb"]
     log_backups: int = APP_DEFAULTS["log_backups"]

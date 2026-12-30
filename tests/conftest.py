@@ -208,6 +208,17 @@ def no_message_boxes(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def no_stable_signing_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Many tests offer a made-up stable release without a signature, which the app refuses once it
+    lists the key of the stable releases. They never see that key, whatever the app ships; the tests of
+    the signing itself (test_stable_signing) list test keys of their own."""
+    from unclefarmer import update_keys, update_trust
+    keys = [k for k in update_keys.KEYS if k.get("channel") != "master"]
+    monkeypatch.setattr(update_keys, "KEYS", keys)
+    monkeypatch.setattr(update_trust, "KEYS", keys)
+
+
+@pytest.fixture(autouse=True)
 def silencer_memory_clean(monkeypatch: pytest.MonkeyPatch) -> None:
     """The Sound Silencer remembers, in memory, which games a script holds the mute list of (HELD) and which
     still wait for the saved list (STALE), by process number: a test never sees what another left there."""
