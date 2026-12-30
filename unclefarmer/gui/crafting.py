@@ -13,15 +13,13 @@ from typing import Any, cast
 
 import wx
 
-from .. import settings
 from ..engine import gembreak
 from ..engine.crafting import CRYSTAL_LEVELS, MAX_ENHANCE, enhanceable, gear_name, shortfall
 from ..engine.town import shard_catalog
 from ..i18n import _
-from .common import Dialog, Form, enable_label, group, labeled, ok_cancel, page, pick, save_file, tabs
+from .checkonly import CHECK, START, ToolWindow
+from .common import Form, enable_label, group, labeled, ok_cancel, page, pick, tabs
 
-CHECK = wx.ID_HIGHEST + 101
-START = wx.ID_HIGHEST + 102
 WHERE = ("gang", "other_gang", "city")
 PROTECT = ("always", "from", "never")
 GEM = re.compile(r"^\s*Level (\d+) ([A-Za-z' ]+?)\s*$")
@@ -46,7 +44,7 @@ def bag_counts(p: dict[str, Any]) -> dict[str, int]:
     return out
 
 
-class ToolDialog(Dialog):
+class ToolDialog(ToolWindow):
     """Shared parts: the profile, the craftsman choice, the arnebia reserve, Check only / Start."""
 
     KEY = ""
@@ -54,8 +52,7 @@ class ToolDialog(Dialog):
     def __init__(self, parent: wx.Window, character: str, title: str) -> None:
         super().__init__(parent, title=_("{tool} - {name}", tool=title, name=character),
                          style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
-        self.character = character
-        self.p = settings.load_profile(character)
+        self.p = self.load_settings(parent, character)
         self.cfg: dict[str, Any] = dict(self.p.get(self.KEY) or {})
         self.bag = bag_counts(self.p)
         self.root = wx.BoxSizer(wx.VERTICAL)
@@ -96,8 +93,7 @@ class ToolDialog(Dialog):
             return
         self.p[self.KEY] = self.cfg
         self.p["gem_keep_arnebia"] = self.keep_arnebia.GetValue()
-        if save_file(self, settings.save_profile, self.character, self.p):
-            self.EndModal(code)
+        self.close_window(code, self.p)
 
 
 SUPPLY = ("none", "both", "storage", "buy")

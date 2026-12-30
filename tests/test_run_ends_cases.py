@@ -145,9 +145,22 @@ def test_a_dungeon_check_in_a_field_stays(sim_env: Callable[..., simgame.SimGame
     assert moved(s) == [] and s.game.world.bag["Hearthstone"] == 3, list(s.lines)[-10:]
 
 
-def test_a_real_job_still_ends_as_before(sim_env: Callable[..., simgame.SimGame]) -> None:
-    s = with_stone(errand(sim_env, "chores\n")).go()
-    assert s.said("going home with the hearthstone")
+def test_a_job_that_did_not_move_the_character_leaves_it_there(sim_env: Callable[..., simgame.SimGame]) -> None:
+    s = with_stone(errand(sim_env, "chores\n"))
+    cell = (s.game.world.x, s.game.world.y)
+    s.go()
+    assert moved(s) == [] and s.game.world.bag["Hearthstone"] == 3, list(s.lines)[-10:]
+    assert (s.game.world.x, s.game.world.y) == cell and s.said("didn't move the character")
+
+
+def test_a_job_that_moved_the_character_still_ends_as_before(sim_env: Callable[..., simgame.SimGame]) -> None:
+    # (the box "go home with the hearthstone first", ticked by the player: nothing else in the pretend
+    # game leads to a map without monsters)
+    s = with_stone(errand(sim_env, "chores\n", end_with_hearthstone=True, end_hearthstone_off=True))
+    x, y = s.game.world.x, s.game.world.y
+    s.run.text = "walk %d %d\nchores\n" % (x + 8, y)
+    s.go()
+    assert moved(s), list(s.lines)[-10:]
 
 
 def test_an_end_at_line_still_has_its_say(sim_env: Callable[..., simgame.SimGame]) -> None:
@@ -245,7 +258,7 @@ def test_a_check_script_does_no_real_chores_first(sim_env: Callable[..., simgame
                                                   monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[bool] = []
 
-    def run(_b: object, _cfg: object, check_only: bool = False, _only: object = None) -> list[Any]:
+    def run(_b: object, _cfg: object, check_only: bool = False, _only: object = None, **_kw: object) -> list[Any]:
         calls.append(check_only)
         return []
     s = farming(sim_env, "chores check", "script")

@@ -410,8 +410,10 @@ class SkillBook:
     _last_pack_size = 1
     page_two: list[str]          # skill_page_one: the page-2 skills left alone (_read_slots)
 
-    def __init__(self, bot: Parts, *, game_folder: str | None = None, both_pages: bool = False) -> None:
+    def __init__(self, bot: Parts, *, game_folder: str | None = None, both_pages: bool = False,
+                 quiet: bool = False) -> None:
         self.b = bot
+        self.quiet = quiet      # read for one thing (the teleport's shield): says nothing of the keys
         self.game_folder = game_folder
         self.both_pages = both_pages   # skill_page_one doesn't apply: the Keyboard Manager's own book
         self.ok = False
@@ -610,21 +612,21 @@ class SkillBook:
         self.tell_missing(learned)
         if self.page_two:
             # (said with nothing on page 1 too: that player's bot has no skill to press)
-            self.b.log(_("skill page 2 left alone (only the skills of page 1 are used): {skills}",
-                         skills=", ".join(sorted(self.page_two))), speak=not self.ok)
+            self._say(_("skill page 2 left alone (only the skills of page 1 are used): {skills}",
+                        skills=", ".join(sorted(self.page_two))), speak=not self.ok)
         if self.ok:
             on = ", ".join("%s=%s" % (s["key"], s["name"]) for s in self.slots.get(0, []))
-            self.b.log(_("{cls} skills on keys: {keys}", cls=self.cls or "?", keys=on))
-            self.b.log(_("attacks {how}", how=_("walk to the enemy") if want_follow else _("stand still")))
+            self._say(_("{cls} skills on keys: {keys}", cls=self.cls or "?", keys=on))
+            self._say(_("attacks {how}", how=_("walk to the enemy") if want_follow else _("stand still")))
             if self.page_key != gamekeys.PAGE_TURN_DEFAULT and self.slots.get(1):
-                self.b.log(_("the skill page turns with {key} (the game's key for it)", key=self.page_key))
+                self._say(_("the skill page turns with {key} (the game's key for it)", key=self.page_key))
             self._listen_for_silent()
             if self.b.p.get("use_combos", True):
                 # combos only build on skills the player lets the bot press
                 on_keys = {x["name"] for row in self.slots.values() for x in row if x.get("use") != "never"}
                 c = combo_rules.Combos(self, combo_rules.active_talents(sk), on_keys,
                                        crits=self.agent_version >= combo_rules.CRIT_AGENT)
-                c.tell(self.b.log)
+                c.tell(self._say)
                 self.combos = c if c.rules or c.bonus or self.class_play.module is not None else None
             if self.class_play.play is not None:
                 # (the class's own order, not the talents' combos: it stays with "Use the combos" off)
@@ -641,9 +643,9 @@ class SkillBook:
         for row in self.slots.values():
             for x in row:
                 if x["name"] in self.class_play.combo_channels and x.get("use") == "ready":
-                    self.b.log(_("{skill} is left out although set to Whenever it's ready: it is only cast "
-                                 "with the Blazing Combo talent and \"Use the combos of the activated talents\" "
-                                 "ticked", skill=x["name"]), speak=True)
+                    self._say(_("{skill} is left out although set to Whenever it's ready: it is only cast "
+                                "with the Blazing Combo talent and \"Use the combos of the activated talents\" "
+                                "ticked", skill=x["name"]), speak=True)
 
     def reaches(self, s: Skill, dist: float) -> bool:
         """Whether this skill's own range reaches a target that far away. A cast from past it is
@@ -932,8 +934,8 @@ class SkillBook:
         except (AgentError, OSError, ValueError):
             self.hearing = False
         if not self.hearing:
-            self.b.log(_("the game sends no cast report for {skills}, and its sounds can't be heard here (an "
-                         "older agent?): the bot can't tell when they are cast", skills=", ".join(silent)))
+            self._say(_("the game sends no cast report for {skills}, and its sounds can't be heard here (an "
+                        "older agent?): the bot can't tell when they are cast", skills=", ".join(silent)))
 
     def silent(self, name: str) -> bool:
         """A skill the game casts without a cast report, which we confirm by its sound instead
@@ -1470,9 +1472,24 @@ class SkillBook:
             if (self.quick_heal(x) or self.big_heal(x) or self.shield(x) or self.self_dispel(x) or self.long_buff(x)
                     or self.free_buff(x) or (needs is not None and keyed & set(needs))):
                 want.append(name)
+        want = [name for name in want if name not in self._teleport_shields(learned)]
         if want:
-            self.b.log(_("learned but on no skill key, so never used: {skills} - put them on a key "
-                         "(Ctrl+Alt+key in the skills panel)", skills=", ".join(want)), speak=True)
+            self._say(_("learned but on no skill key, so never used: {skills} - put them on a key "
+                        "(Ctrl+Alt+key in the skills panel)", skills=", ".join(want)), speak=True)
+
+    def _teleport_shields(self, learned: set[str]) -> set[str]:
+        """The class's shields a learned teleport casts from the skills panel when they are on no key
+        (engine/teleshield.py): used all the same, unless kept for emergencies."""
+        from . import teleskill
+        if not teleskill.skills_allowed(self.b.p):
+            return set()
+        return {shield for skill, shield in teleskill.SHIELDS.items()
+                if skill in learned and self.use_of(shield) != "emergency"}
+
+    def _say(self, line: str, speak: bool = False) -> None:
+        """What reading the skills tells the player: nothing from a quiet book."""
+        if not getattr(self, "quiet", False):
+            self.b.log(line, speak=speak)
 
     def press_support(self, x: Skill, now: float) -> Press | None:
         """Get the page and record the press; the stationary key for a skill aimed at us."""

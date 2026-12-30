@@ -19,7 +19,7 @@ def test_no_drop_time_left_does_not_set_out() -> None:
     b.finish = lambda: pytest.fail("nothing ran: no end place")
     with pytest.raises(Stopped) as e:
         b.drop_before_start()
-    assert e.value.stay is True
+    assert e.value.stay is True and e.value.drop_kept is True      # no secret room in the chores still done
     assert any("drop time is nearly used up (10 min left) - not starting to farm" in line for line in b.spoken)
 
 

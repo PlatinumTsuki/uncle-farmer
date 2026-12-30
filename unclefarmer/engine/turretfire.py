@@ -29,6 +29,10 @@ Nothing is said when a shot lands, so the chat line is the proof. With neither t
 refusal the turret is not marked: the next run tries again, and a turret that did fire then answers
 "already fired today" (a try costs nothing).
 
+In our gang's area a shot kills: who is spared is the page's "Who to spare" (WHO, turretspare.py),
+and the names typed, whatever the choice. When a list the choice needs can't be read, nothing is fired
+and it isn't one of the day's tries. Each player hit is said at once.
+
 A menu that doesn't come is asked for again from the turret, ASKS in all, while nothing has been shot
 (a Hit or a Confirm is never pressed twice). A turret that didn't fire is tried on MOST_TRIES runs of a
 game day, then written down with why; what is told is always what happened at each turret, never
@@ -45,10 +49,13 @@ from typing import Any, NamedTuple, TypeVar, cast
 from .. import daily, jsonio
 from ..clock import clock_for
 from ..i18n import _
-from . import chores, town
+from . import chores, town, turretspare
 from .bot import Bot, Stopped
 
 AIMS = ("own", "other")
+# who is never shot in our gang's area, besides the names typed: all close to us (the default), the
+# trusted players or the game's friends (each with our other characters), or the names typed alone
+WHO = ("everyone", "trusted", "friends", "names")
 AREAS = ("main mansion", "mining area", "lake", "herbal garden")
 # a gang has two of the three production areas (lake, mining area, herbal garden); ours has no herbal
 # garden, so its "Aim at" wording wasn't seen: "herb garden" or "herbal garden" are both taken
@@ -82,12 +89,12 @@ ASKS = 3                      # a turret menu that doesn't come is asked for thi
 ASK_GAP = 2.0                 # seconds before the turret is asked again
 
 # What happened at a turret. FINAL ones are written down for the day; the others are tried again.
-FIRED, ALREADY, NOT_KEEPER_, NOTHING, UNKNOWN, TROUBLE, CAN = (
-    "fired", "already", "not keeper", "nothing", "unknown", "trouble", "can")
+FIRED, ALREADY, NOT_KEEPER_, NOTHING, UNKNOWN, TROUBLE, CAN, UNREAD = (
+    "fired", "already", "not keeper", "nothing", "unknown", "trouble", "can", "unread")
 FINAL = (FIRED, ALREADY, NOT_KEEPER_)
 SHOT = (FIRED, ALREADY)               # the turret did fire today
 GAVE_UP = "gave up"                   # written down after MOST_TRIES runs without a shot
-AGAIN = (UNKNOWN, TROUBLE)            # worth one more try in the same run
+AGAIN = (UNKNOWN, TROUBLE, UNREAD)    # worth one more try in the same run
 MOST_TRIES = 3                        # runs a day a turret is tried that didn't fire (a mistyped number,
                                       # nobody to shoot): then it is written down for the day, so a
                                       # farming run doesn't go to the gang base every time
@@ -139,6 +146,7 @@ class Settings:
     targets: list[Target]
     fallback: list[Target]
     spare: list[str]
+    who: str = WHO[0]
 
 
 # ---------------------------------------------------------------------------------------- settings
@@ -221,7 +229,7 @@ def firing_settings(cfg: dict[str, Any]) -> tuple[object, ...]:
     """What the firing settings say: when this changes, the turrets that didn't fire today are tried again."""
     s = settings_of(cfg)
     return (bool(cfg.get("fire")), s.turrets, s.aim, s.area, s.part, s.limit, saved_targets(s.targets),
-            saved_targets(s.fallback), s.spare)
+            saved_targets(s.fallback), s.spare, s.who)
 
 
 def names(raw: object) -> list[str]:
@@ -244,7 +252,7 @@ def settings_of(cfg: dict[str, Any]) -> Settings:
                     area=one_of("fire_area", AREAS, "lake"), part=one_of("fire_part", PARTS, "turret"),
                     limit=min(limit if limit is not None else DEFAULT_LIMIT, 100),
                     targets=targets(cfg.get("fire_targets"), turrets), fallback=targets(cfg.get("fire_fallback")),
-                    spare=names(cfg.get("fire_spare")))
+                    spare=names(cfg.get("fire_spare")), who=one_of("fire_spare_who", WHO, WHO[0]))
 
 
 def wanted(cfg: dict[str, Any]) -> bool:
@@ -306,10 +314,13 @@ def parse_players(texts: Iterable[str]) -> list[Player]:
     return out
 
 
-def pick_player(players: Iterable[Player], spare: Iterable[str]) -> Player | None:
-    """The first foreign player who can be shot and isn't one of the names spared."""
+def pick_player(players: Iterable[Player], spare: Iterable[str],
+                close: turretspare.Close | None = None) -> Player | None:
+    """The first foreign player who can be shot and isn't spared: not one of the names typed, and not
+    close to us (turretspare.close_to_us)."""
     never = {n.casefold() for n in spare}
-    return next((p for p in players if p.can_hit and p.name.casefold() not in never), None)
+    return next((p for p in players if p.can_hit and p.name.casefold() not in never
+                 and not (close is not None and close(p.name, p.id))), None)
 
 
 def answer(said: Iterable[str]) -> str | None:
@@ -593,6 +604,7 @@ def _popup(b: Bot) -> bool:
 
 def _shoot_area(b: Bot, s: Settings, number: int, check_only: bool) -> tuple[str, str]:
     """From turret number: the first foreign player in our gang's area who can be shot."""
+    close = turretspare.close_to_us(b, s.who)        # before the turret: its menus close the turret's
     refused = open_fire(b)
     if refused is not None:
         return refused, _note(refused, number)
@@ -609,7 +621,7 @@ def _shoot_area(b: Bot, s: Settings, number: int, check_only: bool) -> tuple[str
     if not _wait_shown(b, PEOPLE_ONLINE, PAGE_WAIT):
         b.close_dialogs()
         raise NoMenu(_("the list of players at the {area} didn't show", area=s.area))
-    who = pick_player(parse_players(_texts(b)), s.spare)
+    who = pick_player(parse_players(_texts(b)), s.spare, close)
     if who is None:
         b.close_dialogs()
         return NOTHING, _("turret {n}: nobody at the {area} can be shot now", n=number, area=s.area)
@@ -625,7 +637,12 @@ def _shoot_area(b: Bot, s: Settings, number: int, check_only: bool) -> tuple[str
     if not _pick(b, CONFIRM):
         b.close_dialogs()
         raise NoMenu(_("the game didn't ask to confirm the shot"))
-    got = _proof(b, said_from, chat_from, killed(who.name, number))
+    got = UNKNOWN                        # Confirm is pressed: from here on the player may be dead
+    try:
+        got = _proof(b, said_from, chat_from, killed(who.name, number))
+    finally:
+        if got in (FIRED, UNKNOWN):      # said at once, a Stop meanwhile included
+            b.log(_note(got, number, what), speak=True)
     b.close_dialogs()
     return got, _note(got, number, what)
 
@@ -735,7 +752,7 @@ class Day:
         """began: the game day the turret was tried in (now, when not given): a shot made just before
         the reset is never written down for the new day."""
         self.results[number], self.notes[number] = outcome, note
-        if check_only:
+        if check_only or outcome == UNREAD:      # (nothing was tried: not one of the day's tries)
             return
         name = chores.who(b)
         if outcome in FINAL:
@@ -768,6 +785,9 @@ class Day:
         began = daily.game_day()
         try:
             outcome, note = fire_here(b, s, number, check_only)
+        except turretspare.CantTell as e:
+            b.close_dialogs()
+            outcome, note = UNREAD, _("turret {n}: not fired, {why}", n=number, why=e)
         except Stopped as e:
             if b.stop_event.is_set() or getattr(e, "final", False):
                 raise

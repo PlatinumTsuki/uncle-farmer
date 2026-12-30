@@ -80,7 +80,8 @@ class Smithy:
 class Bot:
     def __init__(self, shop: Smithy, **p: Any) -> None:
         self.shop = shop
-        self.p: dict[str, Any] = {**settings.PROFILE_DEFAULTS, **p}
+        # (no arnebia reserve unless a test sets one: the others are about the fee and the money)
+        self.p: dict[str, Any] = {**settings.PROFILE_DEFAULTS, "gem_keep_arnebia": 0, **p}
         self.gear = repair.Gear()
         self.clock = Clock()
         self.clock.sleep(1000.0)
@@ -1167,3 +1168,109 @@ def test_following_the_trip_repairs_and_comes_back_to_where_we_were() -> None:
     assert bot.visits == 1 and bot.shop.worn[1]["equipped"] == 1 and not bot.finished
     assert bot.went == [(FIELD, (12.0, 34.0))]
     assert not follow._to_the_blacksmith(as_bot(bot))  # pyright: ignore[reportPrivateUsage]
+
+
+# ------------------------------------------------------------------- the arnebia reserve ("Never spend ... below")
+RESERVE = "the arnebia reserve would be used"
+UNREAD = "your arnebia couldn't be read, so the reserve can't be kept"
+KEPT = int(settings.PROFILE_DEFAULTS["gem_keep_arnebia"])
+
+
+def test_under_the_reserve_there_is_no_trip_and_a_broken_piece_stops_saying_why() -> None:
+    shop = Smithy({1: ("Sword", -1)}, money=20999)
+    bot = wanting(shop, gem_keep_arnebia=KEPT)
+    with pytest.raises(Stopped) as raised:
+        smith.trip(as_bot(bot))
+    assert raised.value.gear_broken and bot.finished and bot.visits == 0 and shop.money == 20999
+    why = "%s (20999 arnebia in the bag, 20000 kept, 1000 each)" % RESERVE
+    assert any("couldn't repair Sword: " + why in line for line in bot.lines)
+    assert sum("Bag and supplies" in line for line in bot.lines) == 1          # where it is set, told once
+
+
+@pytest.mark.parametrize("kept", [KEPT, "20000", "no number", None, True])
+def test_the_reserve_is_left_to_the_arnebia_and_no_more(kept: object) -> None:
+    """A value that can't be read is the default, as for the potions."""
+    shop = Smithy({1: ("Ring", 1)}, money=20999)
+    bot = wanting(shop, {1: "low"}, gem_keep_arnebia=kept)
+    assert not smith.trip(as_bot(bot)) and bot.visits == 0 and not bot.finished
+    assert any(RESERVE in line for line in bot.lines) and bot.gear.smith_wanted
+    shop.money = 21000
+    assert not smith.trip(as_bot(bot))                                         # not before the wait
+    bot.clock.sleep(smith.RETRY)
+    assert smith.trip(as_bot(bot)) and shop.money == 20000
+
+
+def test_a_warned_piece_under_the_reserve_never_stops_and_is_left_after_three_looks() -> None:
+    bot = wanting(Smithy({1: ("Ring", 1)}, money=100 + KEPT), {1: "low"}, gem_keep_arnebia=KEPT)
+    for _look in range(smith.MISSES):
+        assert not smith.trip(as_bot(bot))
+        bot.clock.sleep(smith.RETRY)
+    assert bot.visits == 0 and not bot.gear.smith_wanted and not bot.gear.stuck and not bot.finished
+
+
+def test_under_the_reserve_with_the_stop_unticked_the_run_goes_on() -> None:
+    bot = wanting(Smithy({1: ("Sword", -1)}, money=500 + KEPT), gem_keep_arnebia=KEPT, stop_when_gear_broken=False)
+    assert not smith.trip(as_bot(bot)) and not bot.finished and bot.visits == 0 and bot.gear.smith_wanted
+
+
+def test_under_the_reserve_a_toolbox_not_tried_yet_is_used_first() -> None:
+    bot = wanting(Smithy({1: ("Sword", -1)}, money=KEPT), gem_keep_arnebia=KEPT)
+    bot.gear.smith_had = 1                                    # it was there already, and not tried on the Sword
+    bot.tools = [("Small Toolbox", None, 1)]
+    assert not smith.trip(as_bot(bot)) and not bot.finished and not bot.gear.stuck
+
+
+def test_the_reserve_mends_what_fits_above_it_then_stops_for_the_other_broken_piece() -> None:
+    shop = Smithy({1: ("Sword", -1), 2: ("Cape", -1)}, money=KEPT + 1500)
+    bot = wanting(shop, gem_keep_arnebia=KEPT)
+    with pytest.raises(Stopped):
+        smith.trip(as_bot(bot))
+    assert shop.money == KEPT + 500 and bot.gear.spent == 1000 and shop.worn[1]["equipped"] == 1
+    assert [c for c in shop.chosen if c == (-1,)] == [(-1,)] and shop.menu is None
+    assert any("couldn't repair Cape: " + RESERVE in line for line in bot.lines)
+
+
+def test_a_bag_that_lags_behind_a_repair_does_not_take_from_the_reserve(monkeypatch: pytest.MonkeyPatch) -> None:
+    def as_before(b: Any) -> int:
+        return KEPT + 1500                                                   # it still says so after the repair
+    monkeypatch.setattr(transfer, "arnebia", as_before)
+    shop = Smithy({1: ("Ring", 1), 2: ("Cape", 1)})
+    bot = wanting(shop, {1: "low", 2: "low"}, gem_keep_arnebia=KEPT)
+    assert smith.trip(as_bot(bot))
+    assert bot.gear.spent == 1000 and [c for c in shop.chosen if c == (-1,)] == [(-1,)]
+
+
+def unreadable(b: Any) -> int:
+    raise RuntimeError("the bag isn't read yet")
+
+
+def test_a_bag_that_cannot_be_read_spends_nothing_of_a_reserve_nor_stops_at_once(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(transfer, "arnebia", unreadable)
+    bot = wanting(Smithy({1: ("Sword", -1)}), gem_keep_arnebia=KEPT)
+    for _look in range(smith.MISSES - 1):
+        assert not smith.trip(as_bot(bot)) and not bot.finished and bot.gear.smith_wanted
+        bot.clock.sleep(smith.RETRY)
+    with pytest.raises(Stopped):                              # three times over: it isn't coming
+        smith.trip(as_bot(bot))
+    assert bot.visits == 0 and any(UNREAD in line for line in bot.lines)
+
+
+def test_a_bag_that_goes_unread_at_the_blacksmith_confirms_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    reads: list[int] = []
+
+    def once(b: Any) -> int:
+        reads.append(1)
+        return 50000 if len(reads) == 1 else unreadable(b)
+    monkeypatch.setattr(transfer, "arnebia", once)
+    shop = Smithy({1: ("Sword", -1)})
+    bot = wanting(shop, gem_keep_arnebia=KEPT)
+    assert smith.trip(as_bot(bot)) and not bot.finished
+    assert (-1,) not in shop.chosen and shop.money == 50000 and shop.menu is None and bot.gear.smith_wanted
+
+
+def test_under_the_reserve_at_the_end_of_the_run_it_says_why_and_stops_nothing() -> None:
+    bot = wanting(Smithy({1: ("Sword", -1)}, money=KEPT), gem_keep_arnebia=KEPT)
+    bot.finishing = True
+    assert not smith.at_end(as_bot(bot)) and bot.visits == 0 and not bot.finished
+    assert any(RESERVE in line for line in bot.lines)

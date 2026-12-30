@@ -53,6 +53,8 @@ DEFAULTS: dict[str, Any] = {
     "when_heavy": "stop",   # the bag too heavy: stop, or sell the collection and buy on
 }
 BOUGHT_FILE = "_bought_collection.json"     # in the profiles folder: {"day", "bought": {character: n}}
+# (with the settings of a Check only, never saved: the count typed in the window for "bought today")
+TYPED_TODAY = "today_typed"
 
 CAPPED = re.compile(r"(?i)exceeded the maximum number of collected items")
 NO_GOLD = re.compile(r"(?i)not enough gold coins")
@@ -229,7 +231,8 @@ class _Run:
     def __init__(self, b: Bot, cfg: Mapping[str, Any], check: bool) -> None:
         self.b, self.cfg, self.check = b, cfg, check
         self.who = _who(b)
-        self.left = max(0, int(cfg["daily"]) - bought_today(self.who))
+        typed: object = cfg.get(TYPED_TODAY) if check else None
+        self.left = max(0, int(cfg["daily"]) - (typed if isinstance(typed, int) else bought_today(self.who)))
         self.bought = 0
         self.spent = 0
         self.fails = 0

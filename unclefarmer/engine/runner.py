@@ -14,7 +14,7 @@ import datetime as dt
 import threading
 import time
 from collections.abc import Callable
-from typing import Any, cast
+from typing import Any, NoReturn, cast
 
 from .. import applog, atlas, daily, gameinstall, phrases, scan, settings, stats, trust
 from ..clock import CLOCK, Clock, clock_for
@@ -24,7 +24,7 @@ from ..link import agents, AgentError, AgentLink, server_name
 from . import (activities, chain, chores, deadserver, hazards, keyboard, keyslots, medals, poisonmap, restarts, resume,
                smith, takeback, talents, teamlead, town, triggers, xpcard)
 from .bot import Bot, Respawned, Stopped
-from .botparts.base import AGENT_SHEET, GameBroken, GameLost, WrongCharacter
+from .botparts.base import AGENT_SHEET, DayOver, GameBroken, GameLost, WrongCharacter
 from .botparts.parts import Sighting, Where
 from .script import Runner, ScriptError, parse
 
@@ -48,6 +48,19 @@ AGENT_RECONNECT = 70 # from here `reconnect <id>` logs a dropped game back in wi
 TEAM_AT_END_TOOLS = ("dungeon",)
 LOGIN_MOST = 120.0   # seconds one login back may take: the agent's own steps end within about 60
 CHORE_DEATHS = 3     # deaths during the chores before farming, then the run goes on without them
+
+
+def chores_at_start(p: dict[str, Any]) -> bool:
+    """Does a plan or script of this character do the day's chores before it farms: the box in the
+    Daily chores window, or a chores step of the Before farming list?"""
+    if chores.config(p).get("before_farming"):
+        return True
+    try:
+        return "chores" in triggers.ticked(p, "before")
+    except triggers.TriggerFailed:      # (a list that can't be read: the run that gets to it says so)
+        return False
+
+
 def _write_log(line: str) -> None:
     """Every run line to today's log; a broken log must never stop a run (applog says so once)."""
     applog.write(line)
@@ -97,11 +110,14 @@ class Run(threading.Thread):
         self.after_stop = "nothing"   # what the app setting said to do then: nothing | close_game | shutdown
         self.before_farming_done = False  # the Character settings' before-farming triggers ran (once a run)
         self.after_farming_done = False   # the Character settings' after-farming triggers ran (once a run)
+        self.refused_start: Stopped | None = None   # farming refused before the game was joined: chores first
         self.schedule: tuple[str, str] | None = None   # (schedule id, occurrence) when a schedule started it
         self.clock = clock
         self.started = self.clock.time()
         self.walk = walk
         self.walk_into_zones = False  # the Walk to window's run: its walk may end inside a danger zone
+        # a tool window's Check only: the window's settings it didn't save, read by this run alone
+        self.for_now: dict[str, Any] | None = None
         self.home_errand = False      # a message's `home`: it waits at the door of a poisoned map
         self.why = ""                 # why the run ended, as the end will tell it (set as the run closes)
         self.told_why = ""            # a reason the bot already said aloud when the run stopped on it (Stopped.told)
@@ -353,6 +369,8 @@ class Run(threading.Thread):
         paused, farming over, the After farming list, the talents and medals put back. The
         reason the run ended with is self.why, which an After step that failed replaces."""
         self._paused_game_lost()
+        if self.for_now is not None:      # however it went: the check is what the player waits for
+            self.log(_("Check only: nothing was saved or bought."), speak=True)
         if self.bot is not None:
             self._farming_over(self.bot)
         try:
@@ -421,7 +439,10 @@ class Run(threading.Thread):
             over = Stopped(_("the day's farming is over - the drop time resets at {reset}; start again "
                              "after that", reset=blocked))
             over.chain_end = "day_over"          # a character chain ends there (Run, Character chain)
-            raise over
+            if not self._chores_despite_refusal():
+                raise over
+            over.stay = True                     # the day's chores first, then this (_play)
+            self.refused_start = over
         link = self.link = AgentLink(pid=self.pid)
         version = link.send("version")
         agent = int(version.split()[1]) if version.startswith("mwagent ") else 0
@@ -463,6 +484,8 @@ class Run(threading.Thread):
         self.profile = settings.run_key(self.profile, observed)
         applog.thread("run %d %s" % (self.pid, character))
         profile, found = self._profile(link, self.profile)
+        if self.for_now:
+            settings.set_for_now(profile, self.for_now)      # (no save of the run writes these)
         if self.log_path is None and found.get("id") == entity_id and found.get("name") == character:
             self.log_path = applog.character_path(server, entity_id, character, found.get("class"))
             applog.ensure_character(self.log_path)
@@ -833,6 +856,7 @@ class Run(threading.Thread):
         """The plan or script itself, then the end of a finished run. A reason when not "finished"."""
         self._out_of_danger_at_start(bot)
         kind = getattr(self, "kind", "")
+        bot.tool_run = kind in ("errand", "tool") and not self.walk   # (not moved: not moved at the end)
         if kind == "trigger":
             if not triggers.ticked(bot.p, self.text):
                 raise triggers.TriggerFailed(_("No enabled triggers are configured for this sequence."))
@@ -840,6 +864,8 @@ class Run(threading.Thread):
             self.failed = any(not success for _job, success in results)
             self.ended_by_itself = not self.stop_event.is_set()
             return _("Trigger sequence completed with failures.") if self.failed else None
+        if self.refused_start is not None:   # (before the script is taken: a place kept earlier stays)
+            self._chores_then_refuse(bot, self.refused_start)
         text = self.text
         if kind == "tool" and text.strip() == "dungeon":
             from . import dungeon
@@ -863,15 +889,7 @@ class Run(threading.Thread):
             self._carry_on_stop_state(bot, script)
         # (nothing but "Check only" lines: none of a run's preamble, a "dungeon check" counted as farming)
         elif kind not in ("errand", "tool") and not self.walk and not getattr(bot, "check_only", False):
-            if triggers.farms(script.main, script.subs):
-                bot.team_at_end = True         # the Team tab's end, for the runs its start is for
-                self._level_first(bot, script.main, triggers.farms_public(script.main, script.subs))
-                teamlead.at_start(bot)         # out of another's team, into ours (the Team tab)
-                if not self._on_the_farm(bot, script) and not self._carried_on_past_before():
-                    self._before_farming()
-                self._farming_talents(bot, script)
-                self._farming_medals(bot)
-            self._chores_first(bot, script)
+            self._before_the_script(bot, script)
         bot.team_at_end = self._team_at_end(script)
         self._keep_place()
         script.run()
@@ -886,23 +904,117 @@ class Run(threading.Thread):
         self.ended_by_itself = True
         return None
 
+    def _before_the_script(self, bot: Bot, script: Runner) -> None:
+        """What a plan or script does before its own lines: for one that farms, the Team tab's start,
+        the Before farming list, the talents and medals; then the day's chores. Farming refused right
+        at the start (the drop time, the next level): the chores all the same, then the refusal."""
+        if triggers.farms(script.main, script.subs):
+            bot.team_at_end = True         # the Team tab's end, for the runs its start is for
+            try:
+                self._level_first(bot, script.main, triggers.farms_public(script.main, script.subs))
+            except Stopped as e:
+                # ("done": nothing more today - what both refusals say; any other stop is passed on)
+                if self.stop_event.is_set() or getattr(e, "chain_end", "") != "done":
+                    raise
+                self._chores_then_refuse(bot, e)
+            teamlead.at_start(bot)         # out of another's team, into ours (the Team tab)
+            if not self._on_the_farm(bot, script) and not self._carried_on_past_before():
+                self._before_farming()
+            self._farming_talents(bot, script)
+            self._farming_medals(bot)
+        self._chores_first(bot, script)
+
     def _chores_first(self, bot: Bot, script: Runner) -> None:
-        """Character settings: the day's chores not done yet, before the plan or script begins. After
-        a death they go on (what is done isn't done again); after CHORE_DEATHS the run goes on
-        without them."""
+        """Character settings: the day's chores not done yet, before the plan or script begins."""
         cfg = chores.config(bot.p)
-        if not cfg.get("before_farming") or not chores.due(self.profile or self.character, cfg):
+        name = self.profile or self.character
+        if not cfg.get("before_farming") or not chores.due(name, cfg):
+            return
+        if not chores.due(name, cfg, start=True):
+            bot.log(_("the day's unfinished chores have had their tries for today: left until the next game day"))
             return
         bot.log(_("the day's chores first"), speak=True)
         self._keep_before_script(script)
-        for attempt in range(1, CHORE_DEATHS + 1):
+        self._do_the_chores(bot)
+
+    def _do_the_chores(self, bot: Bot, refused: bool = False, drop_kept: bool = False) -> None:
+        """The day's chores as at a run's start. After a death they go on (what is done isn't done
+        again); after CHORE_DEATHS the run goes on without them. refused: the run won't farm, and
+        drop_kept: for the drop time the player keeps."""
+        options = {"refused": refused, **({"drop_kept": True} if drop_kept else {})}
+        bot.starting_up = True
+        try:
+            for attempt in range(1, CHORE_DEATHS + 1):
+                try:
+                    activities.run(bot, "chores", options=options)
+                    return                      # (run waits for a restart due within minutes)
+                except Respawned:
+                    if attempt < CHORE_DEATHS:
+                        bot.log(_("died during the day's chores - going on with them"), speak=True)
+            bot.log(_("died every time during the day's chores - leaving them for now"), speak=True)
+        finally:
+            bot.starting_up = False
+
+    def _fresh_plan(self) -> bool:
+        """A plan or script being started, not one carried on after its game was lost."""
+        return getattr(self, "kind", "") in ("plan", "script") and self.resume_row is None and not self.walk
+
+    def _chores_despite_refusal(self) -> bool:
+        """Asked before the game is joined, for a start after the day's stop time: has this run chores
+        of the day to do all the same? If not, it is refused at once."""
+        if not self._fresh_plan() or not self.profile:
+            return False
+        try:
+            p = settings.load_profile(self.profile)
+            cfg = chores.without_practice(chores.config(p))
+            return chores_at_start(p) and bool(chores.due(self.profile, cfg, start=True))
+        except (OSError, ValueError, TypeError) as e:       # (a profile that can't be read)
+            self.log(str(e))
+            return False
+
+    def _chores_then_refuse(self, bot: Bot, refusal: Stopped) -> NoReturn:
+        """A plan or script refused at its start (the day's stop time, the drop time, the next level):
+        the day's chores are done all the same, without practising in the secret room, and nothing
+        else - no Before farming list, no script, no end of farming. Refused for the drop time the
+        player keeps: they don't go into the secret room at all, a share spends it too."""
+        drop_kept = getattr(refusal, "drop_kept", False)
+        cfg = chores.without_practice(chores.config(bot.p))
+        if drop_kept:
+            cfg = chores.without_room(cfg)
+        if (self._fresh_plan() and chores_at_start(bot.p)
+                and chores.due(self.profile or self.character, cfg, start=True)):
+            # the plan's own keep_level too: the secret room's assistant gives experience (a start
+            # refused for the stop time hasn't read the plan yet)
             try:
-                activities.run(bot, "chores")       # (waits for a restart due within minutes)
+                self._plan_keeps(bot, parse(self.text)[0])
+            except (ScriptError, ValueError) as e:      # (what it keeps can't be told: refused at once)
+                self.log(str(e))
+                raise refusal from None
+            bot.log(_("doing the day's chores all the same, then this run stops: {why}", why=refusal), speak=True)
+            bot.team_at_end = False          # (a run refused hands no team over)
+            self._settle_place()             # nor leaves a place to carry on from, whatever happens now
+            try:
+                self._do_the_chores(bot, refused=True, drop_kept=drop_kept)
+            except DayOver:
+                pass                         # (refused already; the chores said why they stopped)
+            self._stay_after_refusal(bot)
+        raise refusal
+
+    def _stay_after_refusal(self, bot: Bot) -> None:
+        """After the chores of a refused start the character stays where they left it, unless their
+        walk led onto a map where monsters spawn, which it leaves (as at the end of a Check only)."""
+        bot.end_place = ("check",)
+        for _try in range(3):
+            try:
+                bot.finish()
                 return
             except Respawned:
-                if attempt < CHORE_DEATHS:
-                    bot.log(_("died during the day's chores - going on with them"), speak=True)
-        bot.log(_("died every time during the day's chores - leaving them for now"), speak=True)
+                continue                    # died or pulled back on the way: go on from there
+            except Stopped as e:
+                if self.stop_event.is_set() or getattr(e, "final", False) or getattr(e, "stuck_in_zone", False):
+                    raise
+                bot.log(str(e))
+                return
 
     def _out_of_danger_at_start(self, bot: Bot) -> None:
         """A run that starts inside a danger zone, or on a map poisoned all over, walks out of it first.
@@ -981,17 +1093,23 @@ class Run(threading.Thread):
         return kind not in ("errand", "trigger") and triggers.farms(script.main, script.subs)
 
     @staticmethod
+    def _plan_keeps(bot: Bot, main: list[Any]) -> None:
+        """The plan's own keep_level and keep_drop (its script's top-level lines), in force before
+        the lines run."""
+        for node in main:
+            if getattr(node, "kind", "") == "keep_level":
+                bot.level_keep = node.opts["xp"]
+            if getattr(node, "kind", "") == "keep_drop":
+                bot.drop_keep = node.opts["minutes"]
+
+    @staticmethod
     def _level_first(bot: Bot, main: list[Any], public: bool = True) -> None:
         """Before anything else in a run that farms: the plan's own keep_level (its script's
         top-level line, which only runs after the Before farming list), then "Stop before the
         next level" checked from where we stand - a run that would stop on its first sheet at
         the farm doesn't set out. The drop time left only for a run that farms public maps
         (public): a dungeon spends none."""
-        for node in main:
-            if getattr(node, "kind", "") == "keep_level":
-                bot.level_keep = node.opts["xp"]
-            if getattr(node, "kind", "") == "keep_drop":
-                bot.drop_keep = node.opts["minutes"]
+        Run._plan_keeps(bot, main)
         bot.level_before_start()
         if public:
             bot.drop_before_start()      # nor with the day's drop time already used up
@@ -1122,7 +1240,11 @@ class Run(threading.Thread):
             return
         self.before_farming_done = True
         self.before_places.update((self.resume_row or {}).get("before_places") or {})
-        triggers.run_stage(bot, "before", self.log, self.stop_event.is_set, self.farming_window)
+        bot.starting_up = True           # (a chores step of the list counts its tries, as the box's)
+        try:
+            triggers.run_stage(bot, "before", self.log, self.stop_event.is_set, self.farming_window)
+        finally:
+            bot.starting_up = False
 
     def farming_window(self) -> None:
         """Before a trigger step that farms: Stopped when the day's farming is over (the daily
@@ -1165,6 +1287,7 @@ class Run(threading.Thread):
         try:
             self.stage = "after"
             self.save_place()           # a game lost from now on is carried on in this list, not in the script
+            stats.after_list(bot)       # what its jobs sell or store of the farm's shards counts for the farm too
             triggers.run_stage(bot, "after", self.log, self.stop_event.is_set, self.farming_window,
                                skip=self.after_done, progress=self._after_step_over)
         except (GameLost, GameBroken, WrongCharacter, AgentError) as e:

@@ -7,24 +7,26 @@ from typing import Any
 
 import wx
 
-from .. import settings
+from .. import daily
 from ..engine import buycollection
 from ..i18n import N_, _
-from .common import Dialog, Form, labeled, ok_cancel, save_file
-from .crafting import CHECK, START
+from .checkonly import CHECK, START, ToolWindow
+from .common import Form, labeled, ok_cancel
+
+# With a count typed for a Check only: [the game day, the count read then] (never saved)
+TYPED_AT = "typed_at"
 
 HEAVY_LABELS = (N_("Stop buying"),
                 N_("Sell all the bag's collection of the kinds bought (except what you keep), then buy on"))   # WHEN_HEAVY's order
 
 
-class BuyCollectionDialog(Dialog):
+class BuyCollectionDialog(ToolWindow):
     """The tool's settings, kept in the character's profile (buy_collection); Save, Check only, Start."""
 
     def __init__(self, parent: wx.Window, character: str) -> None:
         super().__init__(parent, title=_("{tool} - {name}", tool=_("Buy collection items"), name=character),
                          style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
-        self.character = character
-        self.p = settings.load_profile(character)
+        self.p = self.load_settings(parent, character)
         self.cfg = buycollection.config(self.p)
         c = self.cfg
         root = self.root = wx.BoxSizer(wx.VERTICAL)
@@ -44,8 +46,15 @@ class BuyCollectionDialog(Dialog):
         self.max_price = f.number(_("&Most gold coins a unit:"), c["max_price"], 1, 100000000)
         self.daily = f.number(_("Items a &day, at most (the game allows {n}):", n=buycollection.DAILY_MOST),
                               c["daily"], 1, buycollection.DAILY_MOST)
+        self.day = daily.game_day()
+        self.counted = buycollection.bought_today(self.key())
+        # (a count typed for a Check only is shown again, like the other settings - for as long as it
+        # is the same game day and nothing more was counted)
+        typed = self.cfg.pop(buycollection.TYPED_TODAY, None)
+        if self.cfg.pop(TYPED_AT, None) != [self.day, self.counted]:
+            typed = None
         self.today = f.number(_("&Bought today (the game's day, from 00:00 GMT):"),
-                              buycollection.bought_today(self.key()), 0, buycollection.DAILY_MOST)
+                              self.counted if typed is None else typed, 0, buycollection.DAILY_MOST)
         self.sell_after = f.check(_("&Sell all the bag's collection of the kinds bought to the town's buyers when done (except "
                                     "what you keep)"), c["sell_after"])
         heavy = buycollection.WHEN_HEAVY.index(c["when_heavy"])
@@ -86,8 +95,13 @@ class BuyCollectionDialog(Dialog):
                           wx.OK | wx.ICON_INFORMATION, self)
             self.item_list.SetFocus()
             return
-        self.p["buy_collection"] = now
-        if save_file(self, settings.save_profile, self.character, self.p):
-            buycollection.set_bought_today(self.key(), self.today.GetValue())
+        typed = self.today.GetValue()
+        # a Check only writes no count: one typed here goes to its job with the settings
+        check = code == CHECK and typed != self.counted
+        kept = {buycollection.TYPED_TODAY: typed, TYPED_AT: [self.day, self.counted]} if check else {}
+        self.p["buy_collection"] = {**now, **kept}
+        if self.keep_settings(code, self.p):
+            if code != CHECK:
+                buycollection.set_bought_today(self.key(), typed)
             self.cfg = now
             self.EndModal(code)

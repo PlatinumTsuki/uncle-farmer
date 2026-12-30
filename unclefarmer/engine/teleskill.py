@@ -32,6 +32,11 @@ LEARNED = "_learned_teleports.json"
 CAST = 10.0            # seconds the channel takes
 LOAD = 3.0             # and the new map coming in after it
 MANA = 0.30            # share of max MP the cast costs
+# The shield each teleport's class raises before casting among monsters (engine/teleshield.py): while
+# it holds, damage doesn't interrupt a cast (data/skills.json). Not the Mage's Ice Barrier: no skill
+# can be cast under it.
+SHIELDS = {"Teleportation": "Ice Shield", "Elven Teleportation": "Magic Shield"}
+SHIELD_MANA = 0.02     # share of max MP the shield costs on top (Ice Shield 2%, Magic Shield 1%)
 _lock = threading.Lock()
 
 

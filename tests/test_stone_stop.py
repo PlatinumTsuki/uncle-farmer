@@ -160,8 +160,8 @@ def ending(monkeypatch: pytest.MonkeyPatch, stop: Stopped, end: tuple[str, ...] 
                          ids=["safe", "start not read", "place without a map", "named hearthstone"])
 def test_the_guard_of_a_run_stopped_this_way_ends_as_the_end_box_says(monkeypatch: pytest.MonkeyPatch,
                                                                      end: tuple[str, ...]) -> None:
-    """The stones box decides routes and stuck walks, not the ending: "To end on a map without monsters, go home with the hearthstone first" (ticked
-    unless changed) takes the stone for the ending, after this stop as after any other (the plan's own "Home, with
+    """The stones box decides routes and stuck walks, not the ending: "To end on a map without monsters, go home with the hearthstone first",
+    ticked, takes the stone for the ending, after this stop as after any other (the plan's own "Home, with
     the hearthstone" end always does)."""
     kept = ending(monkeypatch, kept_stop(), end=end)
     other = ending(monkeypatch, Stopped("couldn't respawn - please do it by hand"), end=end)

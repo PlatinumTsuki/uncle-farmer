@@ -687,6 +687,8 @@ def test_the_four_turret_lists_each_take_their_own_keys(top: Any, monkeypatch: p
         d.targets.fill(0)
         d.fallback.items[:] = [turretfire.Target("Wild", 3)]
         d.fallback.fill(0)
+        d.fire.SetValue(True)                     # (the page is greyed while firing is unticked)
+        d.sync_aim()
         assert not d.spare.list.IsEnabled() and d.targets.list.IsEnabled()        # aimed at other gangs: allies not used
         press(monkeypatch, d, d.targets.list, wx.WXK_SPACE, ctrl=True)           # fire even when occupied: on
         assert d.targets.items[0].occupied and not d.targets.items[1].occupied
@@ -718,6 +720,8 @@ def test_adding_the_same_target_twice_keeps_the_windows_own_message(top: Any, mo
         d.targets.items[:] = [turretfire.Target("Northwind", 7)]
         d.targets.fill(0)
         d.targets.ask = lambda: turretfire.Target("Northwind", 7)
+        d.fire.SetValue(True)                     # (the page is greyed while firing is unticked)
+        d.sync_aim()
         press(monkeypatch, d, d.targets.list, ord("N"), ctrl=True)
         assert len(d.targets.items) == 1 and told == ["Northwind, highland 7 is in the list already."]
     finally:

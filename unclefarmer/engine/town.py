@@ -25,7 +25,7 @@ from .. import applog, atlas, gamelang, jsonio as json, knowledge, paths, settin
 from ..clock import clock_for
 from ..errors import carry_on
 from ..i18n import N_, _, label_name
-from . import bagrules, menus
+from . import bagrules, menus, teleshield
 from .bot import CONFIRM, Bot, Stopped
 from .botparts.bag import NUMBERED_AGENT
 from .botparts.base import STOPPING, potion_kind
@@ -326,6 +326,9 @@ Place = tuple[int, tuple[float, float] | None]     # (map, optional cell)
 Planner = Callable[[int, tuple[float, float], int, tuple[float, float] | None], tuple[list[dict[str, Any]] | None, float | None]]
 
 
+NOTHING_BUT_THE_SKILL = 100_000.0     # added to a way only an unshielded teleport makes: the last choice
+
+
 def _planner(b: Bot) -> Planner:
     """Plans as this character's trips are planned (rides, VIP, travel items, teleport spells):
     (legs, cost), or (None, None) when there is no way."""
@@ -333,15 +336,29 @@ def _planner(b: Bot) -> Planner:
     # what the trips themselves plan from (reading_of: the bag, the Arnebia in it, a Mage's or an Elf's
     # teleport skill - a far city may be near -, the VIP fares, the rides the run was turned away from)
     reading = reading_of(b)
+    # ... and, among monsters with no shield to raise, as the trip will go: the teleport skill not cast
+    # from there, only from a map without monsters further on (teleshield)
+    from_there = teleshield.for_choosing(b, reading.spells)
 
     def plan(from_map: int, from_cell: tuple[float, float], to_map: int,
              to_cell: tuple[float, float] | None) -> tuple[list[dict[str, Any]] | None, float | None]:
         # as the trips themselves are planned (the walk-first choice, the rides the level and the
         # run's refusals leave out, VIP fares, stones): one place, travel.plan_for_profile
-        legs, cost = travel.plan_for_profile(b.p, from_map, from_cell, to_map, to_cell, too_high=set(reading.too_high),
-                                             bag=reading.rows, arnebia=reading.purse, spells=reading.spells,
-                                             vip=reading.vip, level=level, with_cost=True)
-        return (None, None) if legs is None else (legs, cost)
+        def ask(cast_from: frozenset[int] | None) -> tuple[list[dict[str, Any]] | None, float | None]:
+            return travel.plan_for_profile(b.p, from_map, from_cell, to_map, to_cell, too_high=set(reading.too_high),
+                                           bag=reading.rows, arnebia=reading.purse, spells=reading.spells,
+                                           vip=reading.vip, level=level, with_cost=True, cast_from=cast_from)
+        legs, cost = ask(None)
+        if not (reading.spells and legs and legs[0].get("do") == "skill"):
+            return (None, None) if legs is None else (legs, cost)
+        further = from_there(from_map, from_cell)
+        if further is None:
+            return legs, cost
+        other, other_cost = ask(further)
+        if other is None:
+            # nothing but the skill gets there: the trip casts it then (teleshield.no_way_on_foot)
+            return legs, None if cost is None else cost + NOTHING_BUT_THE_SKILL
+        return other, other_cost
     return plan
 
 
@@ -1509,10 +1526,11 @@ def _say_reserve(b: Bot, key: str, text: str, *, loud: bool) -> None:
     told.add(key)
     b.log(text, speak=speak)
     if speak:
-        _say_reserve_hint(b)
+        say_reserve_hint(b)
 
 
-def _say_reserve_hint(b: Bot) -> None:
+def say_reserve_hint(b: Bot) -> None:
+    """Where the reserve is set, told once a run."""
     told = _told(b)
     if HINT_KEY not in told:
         told.add(HINT_KEY)
@@ -1820,7 +1838,7 @@ def _say_held(b: Bot, held: Sequence[tuple[Need, ReserveWhy]], start: bool) -> N
         b.log(_("not restocking {items}: the arnebia reserve would be used ({money} arnebia in the bag, {keep} kept)",
                 items=", ".join(loud), money=first.money, keep=first.keep), speak=True)
     if loud:
-        _say_reserve_hint(b)
+        say_reserve_hint(b)
 
 
 def _restock_quantity(b: Bot, item: str, stock: int) -> int:

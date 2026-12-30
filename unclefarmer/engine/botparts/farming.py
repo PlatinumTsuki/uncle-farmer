@@ -1022,6 +1022,7 @@ class FarmingMixin(Parts):
                    m=max(0, int(got[0] // 60))), speak=True)
         stop = Stopped(_("drop time used up"))
         stop.stay = True
+        stop.drop_kept = True              # the day's chores, done all the same, keep out of the secret room
         stop.chain_end = "done"            # nothing more today (Run, Character chain)
         raise stop
 
@@ -1145,6 +1146,7 @@ class FarmingMixin(Parts):
         from .. import gathering      # here: gathering imports the Bot, which this is part of
         if poisonmap.stays_put(as_bot(self)):
             return self._finish_off()     # a keyboard tool on a poisoned map moves nothing
+        left_alone = self._left_where_it_was()      # (asked before anything walks)
         held = bool(getattr(self, "daily_done", False))
         self.daily_done = True          # (held off from here: it mustn't cut a walk out short)
         try:
@@ -1154,6 +1156,8 @@ class FarmingMixin(Parts):
             how = (self.end_place or ("start",))[0]
             if poisonmap.out_for_the_end(as_bot(self), how) and how == "hearthstone":
                 return self._finish_off()     # (the hearthstone took us out: the end is reached)
+            if left_alone:
+                return self._finish_off()
             if gathering.going_home(as_bot(self)):
                 with gathering.homeward(as_bot(self)):
                     return self._finish_at()
@@ -1164,6 +1168,24 @@ class FarmingMixin(Parts):
             stop_at = float(getattr(self, "daily_stop_at", 0.0) or 0.0)
             if not held and not (stop_at and self.clock.time() >= stop_at):
                 self.daily_done = False     # not due yet: it still ends what comes after
+
+    def _left_where_it_was(self) -> bool:
+        """A Tools job that didn't move the character from where it was started (and farmed nothing):
+        its end "where it started" is right here - no way back, no hearthstone, even among monsters
+        ("Clean the bag now" throws away where the character stands, and its end then took it away).
+        An end place the player named (a map, safe, the hearthstone) is still gone to, and a dungeon
+        or a wedding hall keeps its own end."""
+        start = getattr(self, "start_place", None)
+        if not start or not getattr(self, "tool_run", False) or getattr(self, "farmed", False):
+            return False
+        here = self.map_id()
+        if (self.end_place or ("start",))[0] != "start" or here != start[0] or dungeonhold.kept(here):
+            return False
+        me = self.me()
+        if math.hypot(float(me.get("x", 0)) - start[1], float(me.get("y", 0)) - start[2]) > 3:
+            return False
+        self.log(_("done - staying here: this job didn't move the character"))
+        return True
 
     def _end_elsewhere(self, how: EndPlace) -> None:
         """A place we can't end at: with no map in it, or on a poisoned map we don't walk into
@@ -1296,9 +1318,9 @@ class FarmingMixin(Parts):
         elif atlas.zones(self.map_id()):
             if self._in_town():
                 self.leave_monsters()         # (says so, and stays)
-            elif self.p.get("end_with_hearthstone", True) and self.has_hearthstone():
-                # stone: end-box - its own box "To end on a map without monsters, go home with the hearthstone first" (ticked unless changed), not the
-                # stones box
+            elif self.p.get("end_with_hearthstone", False) and self.has_hearthstone():
+                # stone: end-box - its own box "To end on a map without monsters, go home with the hearthstone first" (unticked unless changed),
+                # not the stones box
                 self.log(_("going home with the hearthstone"))
                 if not self.go_home(tries=1):
                     self.leave_monsters()

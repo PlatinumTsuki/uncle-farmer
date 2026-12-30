@@ -304,8 +304,10 @@ msgstr "Her kuleyi oyun gününde bir kez ateşle (&F)"
 msgid "&Fix the speed of voice messages the game plays by itself"
 msgstr "Oyunun kendi çaldığı sesli mesajların hızını düzelt (&F)"
 
-msgid "&Free rebirths a day (the game gives 2):"
-msgstr "Günlük ücretsiz ye&niden doğuş (oyun 2 verir):"
+msgid ""
+"&Free rebirths a day (the game gives 2; a rebirth can lower the pet's assets):"
+msgstr ""
+"Günlük ücretsiz ye&niden doğuş (oyun 2 verir; yeniden doğuş evcil hayvanın değerini düşürebilir):"
 
 msgid "&Friday"
 msgstr "Cuma (&F)"
@@ -816,6 +818,9 @@ msgstr "Canlılık şuna düşünce dur (0: bitene kadar) (&Q):"
 msgid "&Stop when a death costs too little"
 msgstr ""
 
+msgid "&Stop when the pet's assets reach (empty: no limit):"
+msgstr "D&ur: evcil hayvanın değeri şuna ulaşınca (boş: sınır yok):"
+
 msgid "&Supplies (ticked ones are refilled):"
 msgstr "&Sarf malzemeleri (işaretli olanlar yeniden doldurulur):"
 
@@ -865,9 +870,6 @@ msgstr "B&u oyunun sesini aç"
 msgid "&Update now"
 msgstr ""
 
-msgid "&Use the day's free rebirths on one pet"
-msgstr "&Günün ücretsiz yeniden doğuşlarını bir evcil hayvanda kullan"
-
 msgid "&Use the selected skill:"
 msgstr "Seçili beceriyi k&ullan:"
 
@@ -906,6 +908,9 @@ msgstr "Nerede ölünsün (&W):"
 
 msgid "&Who may join:"
 msgstr ""
+
+msgid "&Who to spare:"
+msgstr "Korunacak ki&mler:"
 
 msgid "&Works:"
 msgstr "&Çalıştığı yer:"
@@ -1032,6 +1037,9 @@ msgid ""
 "- stopped after {lot}: the game didn't say whether it was bought; look in the bag"
 msgstr ""
 
+msgid "1 a day"
+msgstr "Günde 1"
+
 msgid "1 assistant kill"
 msgstr "1 asistan öldürmesi"
 
@@ -1059,6 +1067,9 @@ msgstr "10.000 arnebia (1.500 çete katkısı)"
 
 msgid "12-hour (4:05 PM)"
 msgstr "12 saatlik (4:05 ÖS)"
+
+msgid "2 a day"
+msgstr "Günde 2"
 
 msgid "20 diamonds (5,000 gang contribution)"
 msgstr "20 elmas (5.000 çete katkısı)"
@@ -1421,9 +1432,9 @@ msgid "Arnebia paid out while farming, fares included: {n}"
 msgstr ""
 
 msgid ""
-"Arnebia reserve: supply potions and the tools never spend below it, except the Arnebia transfer, which has its own (a change counts from the next run)"
+"Arnebia reserve: supply potions, the tools and the blacksmith never spend below it, except the Arnebia transfer, which has its own (a change counts from the next run)"
 msgstr ""
-"Arnebia rezervi: sarf malzemesi iksirleri ve araçlar bunun altında asla harcama yapmaz; kendi rezervi olan Arnebia aktarımı hariç (bir değişiklik bir sonraki çalışmadan itibaren geçerli olur)"
+"Arnebia rezervi: sarf malzemesi iksirleri, araçlar ve demirci bunun altında asla harcama yapmaz; kendi rezervi olan Arnebia aktarımı hariç (bir değişiklik bir sonraki çalışmadan itibaren geçerli olur)"
 
 msgid "Arnebia the payer always &keeps:"
 msgstr ""
@@ -1604,6 +1615,9 @@ msgstr "Buff'lar açık."
 
 msgid "Build at the East and West &posts"
 msgstr ""
+
+msgid "Build f&irst:"
+msgstr "Önce &yapılacak:"
 
 msgid "Build the Magic Ca&nnon under construction"
 msgstr ""
@@ -1824,6 +1838,9 @@ msgstr ""
 msgid "Check o&nly"
 msgstr ""
 
+msgid "Check only: nothing was saved or bought."
+msgstr "Yalnızca kontrol: hiçbir şey kaydedilmedi veya satın alınmadı."
+
 msgid "Check the bag for restocking every (seconds):"
 msgstr "Yeniden stoklama için çantayı şu aralıkla kontrol et (saniye):"
 
@@ -1902,9 +1919,9 @@ msgstr "Mist World klasörünü seç (mw.exe'nin olduğu)"
 msgid "Choose the payer and the main character."
 msgstr ""
 
-msgid "Choose the pet to rebirth, or untick pet rebirth."
+msgid "Choose the pet to rebirth, or set the free rebirths to None."
 msgstr ""
-"Yeniden doğacak evcil hayvanı seç ya da evcil hayvan yeniden doğuşunun işaretini kaldır."
+"Yeniden doğacak evcil hayvanı seç ya da ücretsiz yeniden doğuşları \"Yok\" yap."
 
 msgid ""
 "Choose the piece to enhance (or scan the payer first: Character, Scan now)."
@@ -2019,9 +2036,9 @@ msgid "Connecting..."
 msgstr "Bağlanıyor..."
 
 msgid ""
-"Construction &builds a day, 0 for none (the game allows 2; free, each pays gang contribution, and arnebia if your rank gets any):"
+"Construction &builds a day (the game allows 2; free, each pays gang contribution, and arnebia if your rank gets any):"
 msgstr ""
-"Günlük inşaa&t sayısı, 0 hiç demek (oyun 2'ye izin verir; ücretsiz, her biri gang katkısı, rütbeniz alıyorsa arnebia da kazandırır):"
+"Günlük inşaa&t sayısı (oyun 2'ye izin verir; ücretsiz, her biri gang katkısı, rütbeniz alıyorsa arnebia da kazandırır):"
 
 msgid "Construction &scanner"
 msgstr ""
@@ -2044,8 +2061,10 @@ msgstr "Katkı"
 msgid "Contribution Chests"
 msgstr ""
 
-msgid "Contribution Chests a &day (the game allows 2):"
-msgstr "Günlük Contribution Chest sayısı (oyun 2'ye izin verir) (&d):"
+msgid ""
+"Contribution Chests a &day (the game allows 2; 5,000 contribution each, at Guard Captain Suke):"
+msgstr ""
+"Günlük Contribution Chest sayısı (oyun 2'ye izin verir; her biri 5.000 katkı, Guard Captain Suke'de) (&d):"
 
 msgid "Contribution Chests exchanged today: {n}"
 msgstr "Bugün takas edilen Contribution Chest: {n}"
@@ -2284,6 +2303,9 @@ msgstr "Verilen hasar: {dmg} ({hits} isabet, {misses} ıska)"
 msgid "Damage received: {dmg} ({hits} hits, {misses} misses)"
 msgstr "Alınan hasar: {dmg} ({hits} isabet, {misses} ıska)"
 
+msgid "Damaged highlands"
+msgstr "Hasarlı highland'ler"
+
 msgid "Danger zones and Polson Wetland"
 msgstr ""
 
@@ -2433,10 +2455,6 @@ msgstr "Girişini oyunun dosyalarının göstermediği zindanlar: {names}"
 
 msgid "E&nable/disable filter"
 msgstr "Filtreyi etkinleştir/devre dışı &bırak"
-
-msgid ""
-"E&xchange contribution for Contribution Chests (5,000 each, at Guard Captain Suke)"
-msgstr ""
 
 msgid "E&xit"
 msgstr "Çıkış (&X)"
@@ -2630,6 +2648,11 @@ msgstr ""
 
 msgid "Everyone can get replies again."
 msgstr "Herkes tekrar yanıt alabilir."
+
+msgid ""
+"Everyone close to me: my other characters, team, trusted players and game friends"
+msgstr ""
+"Bana yakın herkes: diğer karakterlerim, takımım, güvenilen oyuncular ve oyundaki arkadaşlarım"
 
 msgid "Everything"
 msgstr "Her şey"
@@ -4007,6 +4030,9 @@ msgstr "Bu karakterin oyun &sesini kapat:"
 msgid "My friends in the game"
 msgstr ""
 
+msgid "My friends in the game and my other characters"
+msgstr "Oyundaki arkadaşlarım ve diğer karakterlerim"
+
 msgid "My list ({n})"
 msgstr ""
 
@@ -4404,6 +4430,9 @@ msgid ""
 "Only pieces picked up during the run are thrown away: never one that was in the bag when it began."
 msgstr ""
 
+msgid "Only the names below"
+msgstr "Yalnızca aşağıdaki isimler"
+
 msgid "Only what is in the bag"
 msgstr ""
 
@@ -4671,6 +4700,9 @@ msgid ""
 "Polson Wetland: Poison Immunity isn't activated - its ground poisons us whenever we are off a fusion beast, and every fight there is on foot"
 msgstr ""
 "Polson Sulak Alanı: Zehir Bağışıklığı etkin değil - füzyon canavarından inince zemini bizi zehirler ve oradaki her dövüş yaya yapılır"
+
+msgid "Posts and camps"
+msgstr "Karakollar ve kamplar"
 
 msgid "Potion Maker"
 msgstr ""
@@ -6949,6 +6981,9 @@ msgstr "Güvenilir oyuncular"
 msgid "Trusted players (Private messages)"
 msgstr ""
 
+msgid "Trusted players (Private messages) and my other characters"
+msgstr "Güvenilen oyuncular (Özel mesajlar) ve diğer karakterlerim"
+
 msgid ""
 "Trusted players are the names and ids in Private messages (Ctrl+Shift+M), where reading private messages out is set too."
 msgstr ""
@@ -6990,6 +7025,11 @@ msgstr ""
 
 msgid "Type one or more seller IDs."
 msgstr ""
+
+msgid ""
+"Type the assets to stop at as a whole number above 0, digits only, or leave the field empty."
+msgstr ""
+"Durulacak değeri 0'dan büyük bir tam sayı olarak yalnızca rakamlarla yazın ya da alanı boş bırakın."
 
 msgid "Type the gang's name, or choose another place."
 msgstr ""
@@ -8678,6 +8718,12 @@ msgstr "devre dışı: {what} silindi"
 msgid "disbanded {team}: the team is to be called {name}"
 msgstr ""
 
+msgid "doing the day's chores all the same, then this run stops: {why}"
+msgstr "günün görevleri yine de yapılıyor, sonra bu çalışma duruyor: {why}"
+
+msgid "done - staying here: this job didn't move the character"
+msgstr "bitti - burada kalıyorum: bu iş karakteri hareket ettirmedi"
+
 msgid "done here - going to {map}, where no monsters spawn"
 msgstr "burada iş bitti - canavar çıkmayan {map} haritasına gidiliyor"
 
@@ -9616,6 +9662,11 @@ msgstr "ıska"
 msgid "mode set: {mode}"
 msgstr "mod ayarlandı: {mode}"
 
+msgid ""
+"monsters about and {shield} can't be cast - {skill} is cast only from a map without monsters, if that is still shorter"
+msgstr ""
+"yakında canavar var ve {shield} kullanılamıyor - {skill} yalnızca canavarsız bir haritadan, yol yine daha kısaysa kullanılır"
+
 msgid "monsters in sight, none to fight ({map}): {why}"
 msgstr ""
 
@@ -9925,6 +9976,9 @@ msgstr "{map} üzerinde {a} ile {b} arasında yol yok"
 msgid "no way out of the safe zone on {map} to cast {skill}"
 msgstr "{map} üzerinde {skill} kullanmak için güvenli bölgeden çıkış yolu yok"
 
+msgid "no way there on foot - the teleport is cast even without its shield"
+msgstr "oraya yürüyerek gidilemiyor - ışınlanma kalkanı olmadan da yapılıyor"
+
 msgid "no way to walk there, or only a very long way round"
 msgstr ""
 
@@ -10096,6 +10150,11 @@ msgstr "{map} farmlanmıyor: {cond} zaten doğru"
 
 msgid "not fed: {why}"
 msgstr "beslenmedi: {why}"
+
+msgid ""
+"not finished after {n} tries today: left until the next game day (Tools, Daily chores tries it now)"
+msgstr ""
+"bugün {n} denemeden sonra bitmedi: sonraki oyun gününe bırakıldı (Araçlar, Günlük işler şimdi dener)"
 
 msgid "not going into {zone}: nothing protects us there"
 msgstr ""
@@ -10332,6 +10391,11 @@ msgstr ""
 msgid "only {n} {kind} potions left"
 msgstr "yalnızca {n} {kind} iksir kaldı"
 
+msgid ""
+"only= names no chore: write one after it, with no space (there are: {all}), or take only= out to do every chore"
+msgstr ""
+"only= hiçbir görev adı vermiyor: hemen ardından boşluksuz bir ad yazın (olanlar: {all}) ya da tüm görevler için only= kısmını kaldırın"
+
 msgid "open games started without this version's agent: {n}"
 msgstr "bu sürümün ajanı olmadan başlamış açık oyunlar: {n}"
 
@@ -10361,6 +10425,9 @@ msgstr "kendi çetemiz"
 
 msgid "our pet"
 msgstr "evcil hayvanımız"
+
+msgid "our team's member list can't be read"
+msgstr "takımımızın üye listesi okunamıyor"
 
 msgid "out of Level {lv} {kind} Enhance Crystals - stopping"
 msgstr "Seviye {lv} {kind} Geliştirme Kristali bitti - duruluyor"
@@ -10673,6 +10740,21 @@ msgstr "gizli oda deposu: {items}"
 msgid "secret room: everyone to share with has just received a share"
 msgstr "gizli oda: paylaşılacak herkes az önce paylaşım aldı"
 
+msgid ""
+"secret room: left out, the next level is near and the assistant's kills give experience"
+msgstr ""
+"gizli oda: atlandı, sonraki seviye yakın ve yardımcının öldürdükleri tecrübe veriyor"
+
+msgid ""
+"secret room: left out, your drop time is down to what you save and the room spends it"
+msgstr ""
+"gizli oda: atlandı, yalnızca saklanacak ganimet süresi kaldı ve oda onu harcıyor"
+
+msgid ""
+"secret room: no practice in a run that isn't farming (it spends drop time and gives experience)"
+msgstr ""
+"gizli oda: farm yapmayan bir çalışmada antrenman yok (drop süresini harcar ve tecrübe verir)"
+
 msgid "secret room: nobody to share arnebia with yet"
 msgstr "gizli oda: henüz arnebia paylaşılacak kimse yok"
 
@@ -10861,6 +10943,9 @@ msgstr ""
 msgid ""
 "someone else disbanded the team or took it over: no more managing it this run"
 msgstr ""
+
+msgid "something went wrong with: {chores}"
+msgstr "şu görevlerde bir sorun çıktı: {chores}"
 
 msgid "sound request"
 msgstr "ses isteği"
@@ -11678,6 +11763,11 @@ msgstr "sandığı başkası açtı - farma dönülüyor"
 msgid "the choice of turret or wall didn't open for {entry}"
 msgstr "{entry} için kule ya da duvar seçimi açılmadı"
 
+msgid ""
+"the chores were still going {n} minutes after the day's stop time - stopping anyway"
+msgstr ""
+"görevler günün durma saatinden {n} dakika sonra hâlâ sürüyordu - yine de durduruluyor"
+
 msgid "the chosen donation isn't offered now"
 msgstr "seçilen bağış şu anda sunulmuyor"
 
@@ -11695,6 +11785,11 @@ msgid ""
 "the day's farming is over - the drop time resets at {reset}; start again after that"
 msgstr ""
 "günün farmı bitti - ganimet süresi {reset} saatinde sıfırlanır; ondan sonra yeniden başlat"
+
+msgid ""
+"the day's unfinished chores have had their tries for today: left until the next game day"
+msgstr ""
+"günün bitmemiş görevleri bugünkü denemelerini kullandı: sonraki oyun gününe bırakıldı"
 
 msgid "the deposit income couldn't be chosen"
 msgstr "mevduat geliri seçilemedi"
@@ -11927,6 +12022,9 @@ msgstr ""
 
 msgid "the game sent no bag to check the result against"
 msgstr ""
+
+msgid "the game showed no friends list"
+msgstr "oyun arkadaş listesini göstermedi"
 
 msgid "the game shows: {shown}"
 msgstr ""
@@ -12541,6 +12639,9 @@ msgstr ""
 msgid "the top level - nothing to lose"
 msgstr "en üst seviye - kaybedilecek bir şey yok"
 
+msgid "the trusted players can't be read ({err})"
+msgstr "güvenilen oyuncular okunamıyor ({err})"
+
 msgid "the turret's list of gangs didn't show"
 msgstr "kulenin gang listesi görünmedi"
 
@@ -12715,6 +12816,9 @@ msgstr ""
 msgid "this character-settings file is from an unsupported version"
 msgstr ""
 
+msgid "this computer's character profiles can't be read ({err})"
+msgstr "bu bilgisayardaki karakter profilleri okunamıyor ({err})"
+
 msgid "this expression is too complex (over {n} parts or {d} deep)"
 msgstr "bu ifade çok karmaşık ({n} parça ya da {d} derinlik üstü)"
 
@@ -12886,6 +12990,9 @@ msgstr "kule {n}: henüz ateş etmedi"
 
 msgid "turret {n}: not fired yet - tried {k} of {most} times today"
 msgstr "kule {n}: henüz ateş etmedi - bugün {most} denemeden {k} yapıldı"
+
+msgid "turret {n}: not fired, {why}"
+msgstr "kule {n}: ateş edilmedi, {why}"
 
 msgid ""
 "turret {n}: nothing to fire at - every target is paired with another turret"
@@ -13299,6 +13406,11 @@ msgstr "{channel}: {room}"
 msgid "{chore}: a new game day began meanwhile - not written down as done"
 msgstr ""
 "{chore}: bu arada yeni bir oyun günü başladı - yapıldı olarak kaydedilmedi"
+
+msgid ""
+"{chore}: not finished after {n} tries at the start of runs today - left until the next game day (Tools, Daily chores still tries it)"
+msgstr ""
+"{chore}: bugün çalışma başlangıçlarında {n} denemeden sonra bitmedi - sonraki oyun gününe bırakıldı (Araçlar, Günlük işler yine dener)"
 
 msgid "{chore}: {note}"
 msgstr "{chore}: {note}"
@@ -14105,13 +14217,10 @@ msgstr ""
 msgid "{n} own points"
 msgstr ""
 
-msgid "{n} pets answer to \"{pet}\": taking {name}"
-msgstr "\"{pet}\" adına {n} evcil hayvan uyuyor: {name} alınıyor"
-
 msgid ""
-"{n} pets answer to \"{pet}\": taking {name}, the first in the Pet Trainer's list"
+"{n} pets answer to \"{pet}\": none rebirthed. Name the pet in the game, or type its full name in Daily chores (pets: {pets})"
 msgstr ""
-"\"{pet}\" adına {n} evcil hayvan uyuyor: Pet Trainer listesinde ilk sıradaki {name} alınıyor"
+"\"{pet}\" adına {n} evcil hayvan uyuyor: hiçbiri yeniden doğmadı. Oyunda evcil hayvana ad verin ya da Günlük işler penceresine tam adını yazın (evcil hayvanlar: {pets})"
 
 msgid "{n} pieces are in the Soul Storehouse for the main character"
 msgstr ""
@@ -14220,6 +14329,12 @@ msgstr "{pet} dışarıda ama görünmüyor - iksirleri görünene kadar bekliyo
 msgid "{pet}'s rebirth page didn't come"
 msgstr "{pet} için yeniden doğuş sayfası gelmedi"
 
+msgid "{pet}: assets not read: no rebirth (your value to stop at: {stop})"
+msgstr "{pet}: değer okunamadı: yeniden doğuş yok (durulacak değeriniz: {stop})"
+
+msgid "{pet}: assets {assets}, at your value of {stop} or more: no rebirth"
+msgstr "{pet}: değer {assets}, {stop} değerinize ulaşıldı: yeniden doğuş yok"
+
 msgid "{pet}: assets {assets}; {free}"
 msgstr "{pet}: değer {assets}; {free}"
 
@@ -14229,6 +14344,11 @@ msgstr ""
 
 msgid "{pet}: no free rebirth left today"
 msgstr "{pet}: bugün ücretsiz yeniden doğuş kalmadı"
+
+msgid ""
+"{pet}: no rebirth, the assets to stop at can't be read: set them again in Daily chores"
+msgstr ""
+"{pet}: yeniden doğuş yok, durulacak değer okunamıyor: Günlük işler penceresinde yeniden yazın"
 
 msgid "{pet}: nothing rebirthed now - free rebirths already used today: {n}"
 msgstr ""
@@ -14314,6 +14434,9 @@ msgstr "{shard}: {old} -> {new} arnebia"
 msgid "{shard}: {was} before, {now} after, {used} used"
 msgstr ""
 
+msgid "{shield} up first, so a hit doesn't break {skill}"
+msgstr "önce {shield}, böylece bir darbe {skill} kullanımını bozmaz"
+
 msgid "{skill} (prepare when applied)"
 msgstr "{skill} (uygulanınca hazırla)"
 
@@ -14339,6 +14462,11 @@ msgstr ""
 
 msgid "{skill} for a long walk"
 msgstr ""
+
+msgid ""
+"{skill} is cast again only from a map without monsters, if that is still shorter"
+msgstr ""
+"{skill} yeniden yalnızca canavarsız bir haritadan, yol yine daha kısaysa kullanılır"
 
 msgid ""
 "{skill} is left out although set to Whenever it's ready: it is only cast with the Blazing Combo talent and \"Use the combos of the activated talents\" ticked"
@@ -14610,6 +14738,9 @@ msgstr ""
 #~ msgid "&End on a map without monsters"
 #~ msgstr "Canavarsız bir haritada bitir (&W)"
 
+#~ msgid "&Free rebirths a day (the game gives 2):"
+#~ msgstr "Günlük ücretsiz ye&niden doğuş (oyun 2 verir):"
+
 #~ msgid "&How:"
 #~ msgstr "&Nasıl:"
 
@@ -14633,6 +14764,9 @@ msgstr ""
 
 #~ msgid "&Travel on fusion beast:"
 #~ msgstr "Yolculuk&ta füzyon canavarı:"
+
+#~ msgid "&Use the day's free rebirths on one pet"
+#~ msgstr "&Günün ücretsiz yeniden doğuşlarını bir evcil hayvanda kullan"
 
 #~ msgid "(and {n} more with no price then)"
 #~ msgstr "(ve o sırada fiyatı olmayan {n} tane daha)"
@@ -14676,12 +14810,21 @@ msgstr ""
 #~ "Dükkanlarda ve yol ücretlerinde ödenen arnebia: {n} (satın alınan eşya, tükenince gider sayılır)"
 
 #~ msgid ""
+#~ "Arnebia reserve: supply potions and the tools never spend below it, except the Arnebia transfer, which has its own (a change counts from the next run)"
+#~ msgstr ""
+#~ "Arnebia rezervi: sarf malzemesi iksirleri ve araçlar bunun altında asla harcama yapmaz; kendi rezervi olan Arnebia aktarımı hariç (bir değişiklik bir sonraki çalışmadan itibaren geçerli olur)"
+
+#~ msgid ""
 #~ "Arnebia spent on items used up (from the stored prices; bought items are not counted here):"
 #~ msgstr ""
 #~ "Tükenen eşyalara harcanan arnebia (kayıtlı fiyatlardan; satın alınan eşyalar burada sayılmaz):"
 
 #~ msgid "At the shops' fixed prices:"
 #~ msgstr "Dükkanların sabit fiyatlarıyla:"
+
+#~ msgid "Choose the pet to rebirth, or untick pet rebirth."
+#~ msgstr ""
+#~ "Yeniden doğacak evcil hayvanı seç ya da evcil hayvan yeniden doğuşunun işaretini kaldır."
 
 #~ msgid ""
 #~ "Construction &builds a day (the game allows 2; free, each pays contribution and arnebia):"
@@ -14692,6 +14835,14 @@ msgstr ""
 #~ "Construction &builds a day, 0 for none (the game allows 2; free, each pays contribution and arnebia):"
 #~ msgstr ""
 #~ "Günlük inşaa&t sayısı, 0 hiç demek (oyun 2'ye izin verir; ücretsiz, her biri katkı ve arnebia kazandırır):"
+
+#~ msgid ""
+#~ "Construction &builds a day, 0 for none (the game allows 2; free, each pays gang contribution, and arnebia if your rank gets any):"
+#~ msgstr ""
+#~ "Günlük inşaa&t sayısı, 0 hiç demek (oyun 2'ye izin verir; ücretsiz, her biri gang katkısı, rütbeniz alıyorsa arnebia da kazandırır):"
+
+#~ msgid "Contribution Chests a &day (the game allows 2):"
+#~ msgstr "Günlük Contribution Chest sayısı (oyun 2'ye izin verir) (&d):"
 
 #~ msgid "Couldn't assign {binding} to {key}."
 #~ msgstr "{binding}, {key} tuşuna atanamadı."
@@ -15009,6 +15160,11 @@ msgstr ""
 #~ msgid "lose this much experience"
 #~ msgstr "bu kadar deneyim kaybet"
 
+#~ msgid ""
+#~ "monsters about and {shield} can't be cast - walking on to a map without monsters before {skill}"
+#~ msgstr ""
+#~ "yakında canavar var ve {shield} kullanılamıyor - {skill} öncesinde canavarsız bir haritaya kadar yürünüyor"
+
 #~ msgid "no donation offered now - already donated today?"
 #~ msgstr "şu anda bağış seçeneği yok - bugün zaten bağış yapıldı mı?"
 
@@ -15044,8 +15200,17 @@ msgstr ""
 #~ msgid "the game said nothing about {item} - look in the bag"
 #~ msgstr "oyun {item} için hiçbir şey demedi - çantaya bak"
 
+#~ msgid ""
+#~ "the game showed no friends list. A character with no friends in the game needs another choice in \"Who to spare\""
+#~ msgstr ""
+#~ "oyun bir arkadaş listesi göstermedi. Oyunda arkadaşı olmayan bir karakter \"Korunacak kimler\" için başka bir seçenek seçmeli"
+
 #~ msgid "until the next level needs at least"
 #~ msgstr "sonraki seviye en az şu kadar isteyene kadar"
+
+#~ msgid "walking on to a map without monsters before casting {skill} again"
+#~ msgstr ""
+#~ "{skill} yeniden kullanılmadan önce canavarsız bir haritaya kadar yürünüyor"
 
 #~ msgid ""
 #~ "when the day's drop time is used up; before the next level, if you asked for it; when the bag is full of things you keep; after the last death you allow; when broken gear can't be repaired. Those are set per character, in Character, Settings and Bag and supplies."
@@ -15063,6 +15228,14 @@ msgstr ""
 
 #~ msgid "{n} Value Product incomes were already collected today"
 #~ msgstr "bugün {n} Değer Ürünü geliri zaten toplandı"
+
+#~ msgid "{n} pets answer to \"{pet}\": taking {name}"
+#~ msgstr "\"{pet}\" adına {n} evcil hayvan uyuyor: {name} alınıyor"
+
+#~ msgid ""
+#~ "{n} pets answer to \"{pet}\": taking {name}, the first in the Pet Trainer's list"
+#~ msgstr ""
+#~ "\"{pet}\" adına {n} evcil hayvan uyuyor: Pet Trainer listesinde ilk sıradaki {name} alınıyor"
 
 #~ msgid "{n}. {action} — {state}; delay {seconds} s; deterministic: {strict}"
 #~ msgstr "{n}. {action} — {state}; bekleme {seconds} sn; zorunlu: {strict}"

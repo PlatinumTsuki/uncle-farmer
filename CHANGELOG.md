@@ -6,6 +6,43 @@
 
 - CI can sign the development builds from two repository secrets. Once the public keys are in the app, a copy on the Dev release channel checks a new build's signature and warns about what is wrong with it, once downloaded and again after the restart; the update goes on all the same (an expired signature only goes to the log). Stable releases are unchanged, and nothing changes until the keys are made (`docs/UPDATER_SIGNING.md`).
 
+**Teleport skills among monsters, the hearthstone box, results after farming** (untested in game)
+
+- **A Mage or an Elf raises its shield before teleporting among monsters**: **Ice Shield** for a Mage, **Magic Shield** for an Elf. While the shield holds, a hit doesn't break the 10-second cast. Magic Shield lasts no longer than the cast, so the end of an Elf's cast is not covered. A shield on no key is cast from the combat skills panel. With no shield to cast, or the cast broken off all the same, the bot doesn't teleport from there: it goes all the way without the skill, or first to a map without monsters and teleports from there, whichever is shorter. Shops, the storehouse, the blacksmith and the other errands are chosen the same way. Where there are no monsters, it teleports at once, as before. When nothing but the skill gets there, it casts it anyway.
+- **To end on a map without monsters, go home with the hearthstone first** (Character, Travel and pets) is now **off** by default, and is **unticked once in your saved settings** too: tick it again if you want it. The other hearthstone choices are unchanged.
+- The farm's results now count, among its shards **sold** and **stored**, what the After farming list then sells or stores of what that farm picked up, and what a script sells or stores in its `on_stop` block, where the Autopilot's script of the day has those steps.
+- French, Spanish, Brazilian Portuguese and Urdu: the end choice **Where it is** now reads "stay where you are", not a question of location.
+
+**Check only saves nothing, the blacksmith keeps your reserve** (untested in game)
+
+- **Check only** in the Tools windows no longer saves what the window shows. It checks with it, says "Check only: nothing was saved or bought.", and the window shows it again until Uncle Farmer is closed, so **Save** or **Start** can keep it. Cancel drops it.
+- **The blacksmith now respects *Never spend arnebia below***, as the potions do: under the reserve and the fee it makes no trip, and a broken piece then stops the run (with **Stop if broken gear can't be repaired** ticked), saying why. **This stops more runs than before:** with the reserve at 20,000 as it is unless you changed it, a character with less than 21,000 arnebia is no longer repaired there.
+- Turret firing: the settings are greyed while **Fire each turret once a game day** is unticked. Their values are kept.
+
+**Daily chores at the start of a run, and tools that stay put** (untested in game)
+
+- At the start of plans and scripts, a chore that can't finish is tried 3 times a game day at most, one try a start at most, then left until the next day. **Tools, Daily chores** always tries it.
+- A plan or script refused at its start (the stop time, the drop time, the next level) still does the day's chores it would do there, without practising in the secret room, and not going into it at all when the next level is near or the start is refused for the drop time you save.
+- A daily stop time that comes during chores lets them finish (30 minutes at most), then the run stops without farming. Practising in the secret room still ends at the stop time itself.
+- A Daily chores step set to **Must succeed** now fails when something went wrong with a chore, and not when there was nothing to do. Before, it never failed.
+- A script line `chores only=` with no chore name is refused. Before, it did every chore.
+- **A Tools job that didn't move your character no longer takes it away** when it ends where it started: **Clean the bag now** among monsters used to end with a Hearthstone or a walk to a safe map.
+
+**Daily chores: your choices for pets, construction and the donation** (untested in game)
+
+- Pet rebirths, Contribution Chests and construction builds each have one list: **None**, **1 a day** or **2 a day**. What you saved before is shown as it was, and what belongs to a chore set to None is greyed.
+- Pet rebirth: **Stop when the pet's assets reach** (empty by default) makes no rebirth once the pet has that many assets, or when they can't be read. A rebirth can lower them, and the window now says so.
+- **This rebirths less than before.** A pet picked in the list is taken; when more than one of your pets answers what you typed, or two are listed alike, none is rebirthed: name the pet in the game or type its full name. Before, the bot took one of them.
+- **The gang donation now comes after construction and the Animal Shed**, so what they pay counts for it.
+- Construction: a new **Build first** list, damaged highlands (as before) or posts and camps.
+
+**Turret firing: who to spare in our gang's area** (untested in game)
+
+- A new list on the Turret firing page, **Who to spare**, with four choices: everyone close to me, trusted players and my other characters, friends in the game and my other characters, or only the names below (what the bot did before). The names you typed are spared with every choice.
+- **This spares more players than before.** The choice unless you change it, for profiles saved before too, is **Everyone close to me**: your other characters, your team, your trusted players and your friends in the game are no longer shot. Choose **Only the names below** to shoot as before.
+- When a list your choice needs can't be read, nothing is fired, the bot says why, and it doesn't count as one of the turret's tries (at the start of plans and scripts it is still one of the 3 tries a day of the turret firing chore).
+- Each player hit is said at once, not only in the summary at the end.
+
 **Daily chores: only what the game confirms is written down** (untested in game)
 
 - A second menu that doesn't come (the bank's Value Product list, the donation amounts, the Pet Trainer's pets and pet page, Guard Captain Suke's question) is asked for again, 3 asks in all. Before, it was often written down as done for the day with nothing done.
@@ -15,7 +52,7 @@
 - A death during "the day's chores first" no longer ends the run as an unexpected error: the chores go on, and after three deaths the run goes on without them. A game lost during them no longer makes the Before farming list run again, and a server restart due within minutes is waited for first.
 - A list of done chores that can't be saved is said, and is no longer taken for a lost game.
 - Check only says when a chore is already done today.
-- The Daily chores window: Alt letters for Save and the daily numbers, the arnebia reserve presented as shared by every tool (beside the donation), "0 for none" on construction builds, and the pet, chest and construction settings greyed while their chore is off. The box on the **When** page says what it does: the day's chores not done yet, at the start of every plan or script run.
+- The Daily chores window: Alt letters for Save and the daily numbers, the arnebia reserve presented as shared by every tool (beside the donation), and the pet, chest and construction settings greyed while their chore is off. The box on the **When** page says what it does: the day's chores not done yet, at the start of every plan or script run.
 - "No daily chores to do" and "the day's chores first" are spoken.
 
 **Daily chores: gang donation, construction and Animal Shed** (untested in game)
@@ -34,7 +71,7 @@
 - The bot says what reached the bag from the deposit and the cards, and writes the bank down as done only when the game answered each of them. Before, "collected the deposit income" was said and the day written off whatever happened. If nothing arrives and the game says nothing, the bank stays due.
 - A rebirth counts only when the pet's page then shows one fewer free rebirth, so a refused one is no longer counted. One pressed and cut short, by Stop, a death or a lost game, counts in your number, so a later run doesn't re-roll once more than you asked.
 - A pet page or a list of pets that doesn't come is no longer "no free rebirth left today" or "no pet called".
-- With several pets fitting your choice, the full name now comes first, then the given name, then the kind, and the bot says which pet it takes. An unnamed pet whose kind the character scan shortens (**Eagle** for **Wild Eagle**) is found, and is no longer listed twice in the window; picked from that list, it comes before a named pet whose kind is **Eagle**.
+- A pet is matched by its full name first, then the given name, then the kind. An unnamed pet whose kind the character scan shortens (**Eagle** for **Wild Eagle**) is found, and is no longer listed twice in the window.
 - A failed last visit to the Pet Trainer keeps the count and says the new assets were not read.
 
 **Daily chores: turret firing** (untested in game)

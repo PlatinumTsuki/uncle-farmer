@@ -16,8 +16,8 @@ import wx
 from .. import atlas, settings, travel
 from ..engine import dungeon
 from ..i18n import N_, _
-from .common import CONTROL_GAP, Dialog, Reader, buttons, standing, with_code, enable_label, error, group, info, modal, opens, page, save_file, tabs
-from .crafting import CHECK, START
+from .checkonly import CHECK, START, ToolWindow
+from .common import CONTROL_GAP, Reader, buttons, standing, with_code, enable_label, error, group, info, modal, opens, page, tabs
 from .plan import END_CHOICES, NOT_SEEN
 
 SOURCE_LABELS = (("both", N_("From the storehouse, then the shop")), ("storage", N_("From the storehouse only")),
@@ -28,13 +28,13 @@ PATROL_LABELS = (("quick", N_("Quick loop (the whole cave, lanes further apart)"
                  ("short", N_("Short loop (the middle of the cave)")))
 
 
-class DungeonDialog(Dialog):
+class DungeonDialog(ToolWindow):
     def __init__(self, parent: wx.Window, character: str, game: Reader) -> None:
         super().__init__(parent, title=_("{tool} - {name}", tool=_("Dungeons"), name=settings.profile_display(character)),
                          style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.character = character
         self.game = game
-        self.p = settings.load_profile(character)
+        self.p = self.load_settings(parent, character)
         c = self.cfg = dungeon.config(self.p)
         self.cave_keys = [dungeon.BEST] + list(dungeon.CAVES)
         self.done = dungeon.done_today(character)
@@ -195,5 +195,4 @@ class DungeonDialog(Dialog):
                         move_shots=self.move_shots.GetValue(),
                         end=end)
         self.p["dungeon"] = self.cfg
-        if save_file(self, settings.save_profile, self.character, self.p):
-            self.EndModal(code)
+        self.close_window(code, self.p)

@@ -289,11 +289,11 @@ def test_the_ending_boxes_round_trip_in_all_four_combinations(frame: Any, hearth
     assert (again["end_with_hearthstone"], again["end_safe"]) == (hearth, end_safe)
 
 
-def test_a_very_old_profile_without_the_hearthstone_key_has_the_box_ticked_as_before(frame: Any) -> None:
+def test_a_very_old_profile_without_the_hearthstone_key_has_the_box_unticked(frame: Any) -> None:
     settings.save_profile(HERO, {})                  # a file that holds none of the keys
     d = character(frame)
     try:
-        assert d.end_hearth.GetValue() is True
+        assert d.end_hearth.GetValue() is False      # off unless the player ticks it
     finally:
         d.Destroy()
 

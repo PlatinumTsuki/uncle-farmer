@@ -11,8 +11,8 @@ import wx
 from .. import settings
 from ..engine import xploss
 from ..i18n import _
-from .common import Dialog, Form, Reader, enable_label, save_file, with_code
-from .crafting import CHECK, START
+from .checkonly import CHECK, START, ToolWindow
+from .common import Form, Reader, enable_label, with_code
 
 
 def needed_now(game: Reader) -> int | None:
@@ -27,13 +27,12 @@ def needed_now(game: Reader) -> int | None:
     return int(v) if isinstance(v, (int, float)) else None
 
 
-class XpLoserDialog(Dialog):
+class XpLoserDialog(ToolWindow):
     def __init__(self, parent: wx.Window, character: str, game: Reader) -> None:
         super().__init__(parent, title=_("{tool} - {name}", tool=_("XP loser"),
                                          name=settings.profile_display(character)),
                          style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
-        self.character = character
-        self.p = settings.load_profile(character)
+        self.p = self.load_settings(parent, character)
         c = self.cfg = xploss.config(self.p)
         root = wx.BoxSizer(wx.VERTICAL)
         f = Form(self)
@@ -118,5 +117,4 @@ class XpLoserDialog(Dialog):
             if each == mode and mode != "worth" or self.amounts[each] != self.opened_with[each]:
                 self.cfg[key] = self.amounts[each]       # the one shown, and one typed then left
         self.p["xp_loser"] = self.cfg
-        if save_file(self, settings.save_profile, self.character, self.p):
-            self.EndModal(code)
+        self.close_window(code, self.p)

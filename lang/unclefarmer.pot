@@ -297,7 +297,8 @@ msgstr ""
 msgid "&Fix the speed of voice messages the game plays by itself"
 msgstr ""
 
-msgid "&Free rebirths a day (the game gives 2):"
+msgid ""
+"&Free rebirths a day (the game gives 2; a rebirth can lower the pet's assets):"
 msgstr ""
 
 msgid "&Friday"
@@ -802,6 +803,9 @@ msgstr ""
 msgid "&Stop when a death costs too little"
 msgstr ""
 
+msgid "&Stop when the pet's assets reach (empty: no limit):"
+msgstr ""
+
 msgid "&Supplies (ticked ones are refilled):"
 msgstr ""
 
@@ -850,9 +854,6 @@ msgstr ""
 msgid "&Update now"
 msgstr ""
 
-msgid "&Use the day's free rebirths on one pet"
-msgstr ""
-
 msgid "&Use the selected skill:"
 msgstr ""
 
@@ -890,6 +891,9 @@ msgid "&Where to die:"
 msgstr ""
 
 msgid "&Who may join:"
+msgstr ""
+
+msgid "&Who to spare:"
 msgstr ""
 
 msgid "&Works:"
@@ -1015,6 +1019,9 @@ msgid ""
 "- stopped after {lot}: the game didn't say whether it was bought; look in the bag"
 msgstr ""
 
+msgid "1 a day"
+msgstr ""
+
 msgid "1 assistant kill"
 msgstr ""
 
@@ -1041,6 +1048,9 @@ msgid "10,000 arnebia (1,500 gang contribution)"
 msgstr ""
 
 msgid "12-hour (4:05 PM)"
+msgstr ""
+
+msgid "2 a day"
 msgstr ""
 
 msgid "20 diamonds (5,000 gang contribution)"
@@ -1390,7 +1400,7 @@ msgid "Arnebia paid out while farming, fares included: {n}"
 msgstr ""
 
 msgid ""
-"Arnebia reserve: supply potions and the tools never spend below it, except the Arnebia transfer, which has its own (a change counts from the next run)"
+"Arnebia reserve: supply potions, the tools and the blacksmith never spend below it, except the Arnebia transfer, which has its own (a change counts from the next run)"
 msgstr ""
 
 msgid "Arnebia the payer always &keeps:"
@@ -1567,6 +1577,9 @@ msgid "Buffs on."
 msgstr ""
 
 msgid "Build at the East and West &posts"
+msgstr ""
+
+msgid "Build f&irst:"
 msgstr ""
 
 msgid "Build the Magic Ca&nnon under construction"
@@ -1784,6 +1797,9 @@ msgstr ""
 msgid "Check o&nly"
 msgstr ""
 
+msgid "Check only: nothing was saved or bought."
+msgstr ""
+
 msgid "Check the bag for restocking every (seconds):"
 msgstr ""
 
@@ -1861,7 +1877,7 @@ msgstr ""
 msgid "Choose the payer and the main character."
 msgstr ""
 
-msgid "Choose the pet to rebirth, or untick pet rebirth."
+msgid "Choose the pet to rebirth, or set the free rebirths to None."
 msgstr ""
 
 msgid ""
@@ -1977,7 +1993,7 @@ msgid "Connecting..."
 msgstr ""
 
 msgid ""
-"Construction &builds a day, 0 for none (the game allows 2; free, each pays gang contribution, and arnebia if your rank gets any):"
+"Construction &builds a day (the game allows 2; free, each pays gang contribution, and arnebia if your rank gets any):"
 msgstr ""
 
 msgid "Construction &scanner"
@@ -2001,7 +2017,8 @@ msgstr ""
 msgid "Contribution Chests"
 msgstr ""
 
-msgid "Contribution Chests a &day (the game allows 2):"
+msgid ""
+"Contribution Chests a &day (the game allows 2; 5,000 contribution each, at Guard Captain Suke):"
 msgstr ""
 
 msgid "Contribution Chests exchanged today: {n}"
@@ -2237,6 +2254,9 @@ msgstr ""
 msgid "Damage received: {dmg} ({hits} hits, {misses} misses)"
 msgstr ""
 
+msgid "Damaged highlands"
+msgstr ""
+
 msgid "Danger zones and Polson Wetland"
 msgstr ""
 
@@ -2385,10 +2405,6 @@ msgid "Dungeons whose entrance the game's files don't show: {names}"
 msgstr ""
 
 msgid "E&nable/disable filter"
-msgstr ""
-
-msgid ""
-"E&xchange contribution for Contribution Chests (5,000 each, at Guard Captain Suke)"
 msgstr ""
 
 msgid "E&xit"
@@ -2578,6 +2594,10 @@ msgid "Every {cls} character"
 msgstr ""
 
 msgid "Everyone can get replies again."
+msgstr ""
+
+msgid ""
+"Everyone close to me: my other characters, team, trusted players and game friends"
 msgstr ""
 
 msgid "Everything"
@@ -3911,6 +3931,9 @@ msgstr ""
 msgid "My friends in the game"
 msgstr ""
 
+msgid "My friends in the game and my other characters"
+msgstr ""
+
 msgid "My list ({n})"
 msgstr ""
 
@@ -4296,6 +4319,9 @@ msgid ""
 "Only pieces picked up during the run are thrown away: never one that was in the bag when it began."
 msgstr ""
 
+msgid "Only the names below"
+msgstr ""
+
 msgid "Only what is in the bag"
 msgstr ""
 
@@ -4552,6 +4578,9 @@ msgstr ""
 
 msgid ""
 "Polson Wetland: Poison Immunity isn't activated - its ground poisons us whenever we are off a fusion beast, and every fight there is on foot"
+msgstr ""
+
+msgid "Posts and camps"
 msgstr ""
 
 msgid "Potion Maker"
@@ -6744,6 +6773,9 @@ msgstr ""
 msgid "Trusted players (Private messages)"
 msgstr ""
 
+msgid "Trusted players (Private messages) and my other characters"
+msgstr ""
+
 msgid ""
 "Trusted players are the names and ids in Private messages (Ctrl+Shift+M), where reading private messages out is set too."
 msgstr ""
@@ -6781,6 +6813,10 @@ msgid ""
 msgstr ""
 
 msgid "Type one or more seller IDs."
+msgstr ""
+
+msgid ""
+"Type the assets to stop at as a whole number above 0, digits only, or leave the field empty."
 msgstr ""
 
 msgid "Type the gang's name, or choose another place."
@@ -8391,6 +8427,12 @@ msgstr ""
 msgid "disbanded {team}: the team is to be called {name}"
 msgstr ""
 
+msgid "doing the day's chores all the same, then this run stops: {why}"
+msgstr ""
+
+msgid "done - staying here: this job didn't move the character"
+msgstr ""
+
 msgid "done here - going to {map}, where no monsters spawn"
 msgstr ""
 
@@ -9304,6 +9346,10 @@ msgstr ""
 msgid "mode set: {mode}"
 msgstr ""
 
+msgid ""
+"monsters about and {shield} can't be cast - {skill} is cast only from a map without monsters, if that is still shorter"
+msgstr ""
+
 msgid "monsters in sight, none to fight ({map}): {why}"
 msgstr ""
 
@@ -9602,6 +9648,9 @@ msgstr ""
 msgid "no way out of the safe zone on {map} to cast {skill}"
 msgstr ""
 
+msgid "no way there on foot - the teleport is cast even without its shield"
+msgstr ""
+
 msgid "no way to walk there, or only a very long way round"
 msgstr ""
 
@@ -9768,6 +9817,10 @@ msgid "not farming {map}: {cond} is already true"
 msgstr ""
 
 msgid "not fed: {why}"
+msgstr ""
+
+msgid ""
+"not finished after {n} tries today: left until the next game day (Tools, Daily chores tries it now)"
 msgstr ""
 
 msgid "not going into {zone}: nothing protects us there"
@@ -9999,6 +10052,10 @@ msgstr ""
 msgid "only {n} {kind} potions left"
 msgstr ""
 
+msgid ""
+"only= names no chore: write one after it, with no space (there are: {all}), or take only= out to do every chore"
+msgstr ""
+
 msgid "open games started without this version's agent: {n}"
 msgstr ""
 
@@ -10027,6 +10084,9 @@ msgid "our own gang"
 msgstr ""
 
 msgid "our pet"
+msgstr ""
+
+msgid "our team's member list can't be read"
 msgstr ""
 
 msgid "out of Level {lv} {kind} Enhance Crystals - stopping"
@@ -10333,6 +10393,18 @@ msgstr ""
 msgid "secret room: everyone to share with has just received a share"
 msgstr ""
 
+msgid ""
+"secret room: left out, the next level is near and the assistant's kills give experience"
+msgstr ""
+
+msgid ""
+"secret room: left out, your drop time is down to what you save and the room spends it"
+msgstr ""
+
+msgid ""
+"secret room: no practice in a run that isn't farming (it spends drop time and gives experience)"
+msgstr ""
+
 msgid "secret room: nobody to share arnebia with yet"
 msgstr ""
 
@@ -10513,6 +10585,9 @@ msgstr ""
 
 msgid ""
 "someone else disbanded the team or took it over: no more managing it this run"
+msgstr ""
+
+msgid "something went wrong with: {chores}"
 msgstr ""
 
 msgid "sound request"
@@ -11305,6 +11380,10 @@ msgstr ""
 msgid "the choice of turret or wall didn't open for {entry}"
 msgstr ""
 
+msgid ""
+"the chores were still going {n} minutes after the day's stop time - stopping anyway"
+msgstr ""
+
 msgid "the chosen donation isn't offered now"
 msgstr ""
 
@@ -11320,6 +11399,10 @@ msgstr ""
 
 msgid ""
 "the day's farming is over - the drop time resets at {reset}; start again after that"
+msgstr ""
+
+msgid ""
+"the day's unfinished chores have had their tries for today: left until the next game day"
 msgstr ""
 
 msgid "the deposit income couldn't be chosen"
@@ -11544,6 +11627,9 @@ msgid ""
 msgstr ""
 
 msgid "the game sent no bag to check the result against"
+msgstr ""
+
+msgid "the game showed no friends list"
 msgstr ""
 
 msgid "the game shows: {shown}"
@@ -12136,6 +12222,9 @@ msgstr ""
 msgid "the top level - nothing to lose"
 msgstr ""
 
+msgid "the trusted players can't be read ({err})"
+msgstr ""
+
 msgid "the turret's list of gangs didn't show"
 msgstr ""
 
@@ -12304,6 +12393,9 @@ msgstr ""
 msgid "this character-settings file is from an unsupported version"
 msgstr ""
 
+msgid "this computer's character profiles can't be read ({err})"
+msgstr ""
+
 msgid "this expression is too complex (over {n} parts or {d} deep)"
 msgstr ""
 
@@ -12466,6 +12558,9 @@ msgid "turret {n}: not fired yet"
 msgstr ""
 
 msgid "turret {n}: not fired yet - tried {k} of {most} times today"
+msgstr ""
+
+msgid "turret {n}: not fired, {why}"
 msgstr ""
 
 msgid ""
@@ -12868,6 +12963,10 @@ msgid "{channel}: {room}"
 msgstr ""
 
 msgid "{chore}: a new game day began meanwhile - not written down as done"
+msgstr ""
+
+msgid ""
+"{chore}: not finished after {n} tries at the start of runs today - left until the next game day (Tools, Daily chores still tries it)"
 msgstr ""
 
 msgid "{chore}: {note}"
@@ -13650,11 +13749,8 @@ msgstr ""
 msgid "{n} own points"
 msgstr ""
 
-msgid "{n} pets answer to \"{pet}\": taking {name}"
-msgstr ""
-
 msgid ""
-"{n} pets answer to \"{pet}\": taking {name}, the first in the Pet Trainer's list"
+"{n} pets answer to \"{pet}\": none rebirthed. Name the pet in the game, or type its full name in Daily chores (pets: {pets})"
 msgstr ""
 
 msgid "{n} pieces are in the Soul Storehouse for the main character"
@@ -13761,6 +13857,12 @@ msgstr ""
 msgid "{pet}'s rebirth page didn't come"
 msgstr ""
 
+msgid "{pet}: assets not read: no rebirth (your value to stop at: {stop})"
+msgstr ""
+
+msgid "{pet}: assets {assets}, at your value of {stop} or more: no rebirth"
+msgstr ""
+
 msgid "{pet}: assets {assets}; {free}"
 msgstr ""
 
@@ -13768,6 +13870,10 @@ msgid "{pet}: free rebirths used: {n}, assets {before} -> {after}"
 msgstr ""
 
 msgid "{pet}: no free rebirth left today"
+msgstr ""
+
+msgid ""
+"{pet}: no rebirth, the assets to stop at can't be read: set them again in Daily chores"
 msgstr ""
 
 msgid "{pet}: nothing rebirthed now - free rebirths already used today: {n}"
@@ -13852,6 +13958,9 @@ msgstr ""
 msgid "{shard}: {was} before, {now} after, {used} used"
 msgstr ""
 
+msgid "{shield} up first, so a hit doesn't break {skill}"
+msgstr ""
+
 msgid "{skill} (prepare when applied)"
 msgstr ""
 
@@ -13874,6 +13983,10 @@ msgid ""
 msgstr ""
 
 msgid "{skill} for a long walk"
+msgstr ""
+
+msgid ""
+"{skill} is cast again only from a map without monsters, if that is still shorter"
 msgstr ""
 
 msgid ""

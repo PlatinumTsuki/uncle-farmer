@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from conftest import as_bot, as_kind
+from conftest import as_bot, as_kind, returning
 from test_route_by_profile import (CENTRAL, FAR, HOME, LOKI, MARIO, MOON, SQUARE, STONE, Traveller, lines_of,
                                    press_route, quiet_window, window)
 from unclefarmer import atlas, dungeons, errors, jsonio, settings, travel
@@ -644,7 +644,9 @@ def test_a_caster_s_route_starts_with_the_skill_in_the_preview_too() -> None:
 
 def test_the_shopping_planner_reads_the_same_inputs(monkeypatch: pytest.MonkeyPatch) -> None:
     """town._planner and the trip plan from one reading: the same bag, the same Arnebia, the same skills."""
-    from unclefarmer.engine import town
+    from unclefarmer.engine import teleshield, town
+    # (no monsters where the skill is cast: what a missing shield changes is test_teleshield's)
+    monkeypatch.setattr(teleshield, "monsters_at", returning(False))
     bag = [row("Hearthstone", 1), row(CITY_STONE, 1), row("Arnebia", 340)]
     p = {"use_travel_items": True, "hearth_home": HOME_SQUARE, "use_transport": False, "use_airships": False}
     port = travel._ports(FAR)[0]                                    # pyright: ignore[reportPrivateUsage]
