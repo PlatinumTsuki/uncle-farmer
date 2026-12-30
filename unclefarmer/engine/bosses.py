@@ -722,7 +722,7 @@ def death_said(boss: str) -> re.Pattern[str] | None:
     return deaths().get(name) or re.compile(r"^\s*%s\s*:\s*damn\b" % r"\s+".join(map(re.escape, name.split())), re.I)
 
 
-class _DeathNews:
+class DeathNews:
     """Called during a wait away: True once the game's news has said this boss died, since the wait
     began. The chat is read every NEWS_EVERY seconds at most; an agent without the chat, or one that
     doesn't answer for a moment, only leaves the wait as long as it was."""
@@ -759,8 +759,8 @@ class _DeathNews:
         return self.heard
 
 
-def death_news(bot: Bot, boss: str) -> _DeathNews:
-    return _DeathNews(bot, boss)
+def death_news(bot: Bot, boss: str) -> DeathNews:
+    return DeathNews(bot, boss)
 
 
 def _stand_by(bot: Bot, wait: float, done: Callable[[], bool] | None) -> None:

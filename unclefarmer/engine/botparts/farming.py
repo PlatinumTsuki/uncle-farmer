@@ -17,8 +17,8 @@ from ...atlaslib import MapModel
 from ...settings import PK_MODES, TARGET_MODES
 from ...i18n import _
 from ... import stats
-from .. import (beasts, bosses, chesthunt, chests, corpses, dungeonhold, gearthrow, hazards, keyslots, pets, poisonmap,
-               refusals, restarts, secretroom, smith, teamhunt, teamlead, watchdog, xpcard, zonefarm)
+from .. import (beasts, bosses, bosszone, chesthunt, chests, corpses, dungeonhold, gearthrow, hazards, keyslots, pets,
+               poisonmap, refusals, restarts, secretroom, smith, teamhunt, teamlead, watchdog, xpcard, zonefarm)
 from .base import (MOVE_SHOT_REACH, GameLost, LosingFight, Respawned, Stopped, WrongCharacter, snap_map)
 from .parts import as_bot, EndPlace, Parts
 
@@ -164,7 +164,7 @@ class FarmingMixin(Parts):
         return m
 
     def farm(self, map_id: int, area: Sequence[float] | None = None, minutes: float = 0, kills: int = 0, only: str = "", skip: str = "", patrol: str = "random",
-             avoid_elites: bool = False, avoid_bosses: bool = True, until: Callable[[], bool] | None = None,
+             avoid_elites: bool = False, avoid_bosses: bool = False, until: Callable[[], bool] | None = None,
              instance: bool = False, pack: int | None = None, chase: int | None = None,
              nogo: Sequence[Sequence[float]] = (), points: Sequence[Sequence[int]] = ()) -> None:
         """Farm a map until minutes or kills are reached (0 = no limit) or until() is true.
@@ -175,7 +175,8 @@ class FarmingMixin(Parts):
         taken up again, so no trip out (restocking, a full bag, the secret room), no resting
         (potions instead: the timer runs), and being moved off the map ends it. pack: area skills
         from this many monsters close together (else 3). chase: on a patrol loop, chase what is
-        within this many walking steps (else the profile's chase_range)."""
+        within this many walking steps (else the profile's chase_range). avoid_bosses: keep out of
+        the map's boss zones all along, not only while a boss is around (engine/bosszone.py)."""
         map_id = int(map_id)
         if not instance and self.map_id() == map_id and dungeonhold.kept(map_id) == "dungeon":
             instance = True       # standing in a dungeon: no trip out for the bag, supplies or drop time
@@ -198,7 +199,7 @@ class FarmingMixin(Parts):
         held_run, held_filter = getattr(self, "on_farm_run", False), getattr(self, "farm_filter", None)
         held_no_go, held_on = getattr(self, "spot_no_go", []), getattr(self, "farming_on", None)
         held_inside, held_pack = getattr(self, "in_instance", False), getattr(self, "pack_min", 3)
-        held_timing = getattr(self, "timing", None)
+        held_timing, held_zone = getattr(self, "timing", None), self.boss_zone
         try:
             if not instance:
                 self.on_farm_run = True       # travel checks the restock rules on the way (restock_on_the_way)
@@ -207,7 +208,10 @@ class FarmingMixin(Parts):
             # poisoned map's door, not yet)
             self.farmed = self.farmed or not poisonmap.waiting_to_go_in(as_bot(self))
             area = list(area) if area else atlas.monster_area(map_id)
-            avoid = self._farm_avoid(map_id, avoid_elites, avoid_bosses)
+            avoid = self._farm_avoid(map_id, avoid_elites)
+            # (it puts the boss zones in avoid, and takes them out, as bosses come and go)
+            self.boss_zone = bosszone.BossZone(as_bot(self), map_id, avoid,
+                                               bosszone.always_shut(map_id, avoid_bosses, instance))
             loop = atlas.patrol_loop(map_id, patrol) if patrol in ("full", "quick", "short") else None
             drawn = loop          # (as drawn, through a danger zone: the patrol while we farm it)
             if loop and dangerzones.for_map(map_id):
@@ -248,6 +252,7 @@ class FarmingMixin(Parts):
 
             def sighted(_me: dict[str, Any]) -> bool:
                 snap = self.snap()
+                self._look_at_boss_zone(snap)
                 return (hazards.must_leave(as_bot(self), snap) or poisonmap.due_now(as_bot(self))
                         or teamhunt.interrupt_patrol(as_bot(self), snap) or self._boss_stops_walk(snap)
                         or bool(self.targets(snap, area, only, skip, avoid, limit=chase))
@@ -263,6 +268,7 @@ class FarmingMixin(Parts):
             self.on_farm_run, self.farm_filter, self.spot_no_go = held_run, held_filter, held_no_go
             self.farming_on, self.in_instance, self.pack_min = held_on, held_inside, held_pack
             self.timing = held_timing      # (a timing it started counts no phase outside a farm)
+            self.boss_zone = held_zone
             poisonmap.end(as_bot(self))
             raise
         try:
@@ -277,6 +283,7 @@ class FarmingMixin(Parts):
             self.on_farm_run = False
             self.in_instance, self.pack_min = was
             self.farm_filter = None
+            self.boss_zone = None
             self.spot_no_go = []
             self.timing_report(final=True)
             self.timing = None
@@ -360,14 +367,15 @@ class FarmingMixin(Parts):
                     return
 
     @staticmethod
-    def _farm_avoid(map_id: int, elites: bool, bosses: bool) -> list[tuple[float, float, float, float]]:
-        """The map's elite and boss zones a farm keeps out of, as the plan says."""
-        avoid: list[tuple[float, float, float, float]] = []
-        if elites:
-            avoid += [z["rect"] for z in atlas.zones(map_id, ("elite",))]
-        if bosses:
-            avoid += [z["rect"] for z in atlas.zones(map_id, ("boss",))]
-        return avoid
+    def _farm_avoid(map_id: int, elites: bool) -> list[tuple[float, float, float, float]]:
+        """The map's elite zones, when the plan keeps out of them. The boss zones: engine/bosszone.py."""
+        return [z["rect"] for z in atlas.zones(map_id, ("elite",))] if elites else []
+
+    boss_zone: bosszone.BossZone | None = None    # the farm's, while it lasts
+
+    def _look_at_boss_zone(self, snap: dict[str, Any]) -> None:
+        if self.boss_zone is not None:
+            self.boss_zone.look(snap)
 
     def _farm_begins(self, map_id: int, instance: bool) -> Any:
         """A farm sets out: the results count this map from now (Tally.on_map, returned for the
@@ -404,6 +412,7 @@ class FarmingMixin(Parts):
                     continue          # back: farm_round sees to a poisoned map's protection before a fight
                 snap = self.snap()
                 self.count_kills(snap)     # what died of our hits since (area skills, damage over time)
+                self._look_at_boss_zone(snap)
                 if (not self._looked_after(snap) or at_door or hazards.guard(as_bot(self), snap)
                         or zonefarm.tick(as_bot(self), snap)):
                     continue          # out of a danger zone, a step of a visit or moved: the world is read again

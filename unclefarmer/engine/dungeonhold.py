@@ -52,7 +52,7 @@ WEDDING = "wedding"
 # what a farm sets for itself and clears when it ends: the farm inside is held within a trip, which may
 # itself be the way to another farm (its travel comes before it sets them) - put back as they were
 # (timing too: the farm inside ends with timing None, and the trip's own timed() phase still adds to it)
-FARM_STATE = ("farm_filter", "spot_no_go", "on_farm_run", "farm_top_hp", "farming_on", "traveling", "timing")
+FARM_STATE = ("farm_filter", "boss_zone", "spot_no_go", "on_farm_run", "farm_top_hp", "farming_on", "traveling", "timing")
 
 
 def kept(mid: int) -> str | None:

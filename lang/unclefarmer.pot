@@ -1343,6 +1343,9 @@ msgstr ""
 msgid "Always leave this many in the &bag:"
 msgstr ""
 
+msgid "Always stay away from &boss zones"
+msgstr ""
+
 msgid "An older Uncle Farmer agent is installed. Press Install to update it."
 msgstr ""
 
@@ -7692,6 +7695,9 @@ msgstr ""
 msgid "blue"
 msgstr ""
 
+msgid "bosses is seen or avoid"
+msgstr ""
+
 msgid "bought {item} for {n} arnebia"
 msgstr ""
 
@@ -9033,6 +9039,9 @@ msgid ""
 "keep_level takes the experience the next level must still need, 0 to {most}: {what}"
 msgstr ""
 
+msgid "keeping out of the boss zone while {boss} is around"
+msgstr ""
+
 msgid "kept for its bonus: {piece}"
 msgstr ""
 
@@ -9387,6 +9396,9 @@ msgid "needs {n} {item} ({k} missing)"
 msgstr ""
 
 msgid "never again"
+msgstr ""
+
+msgid "never in boss zones"
 msgstr ""
 
 msgid "new"
@@ -12925,6 +12937,12 @@ msgid "{boss} (a boss) keeps coming back - leaving for {map} for {n} s"
 msgstr ""
 
 msgid "{boss} (a boss) killed us on {map} - waiting {n} s before going back"
+msgstr ""
+
+msgid "{boss} is dead - farming the boss zone again"
+msgstr ""
+
+msgid "{boss} not seen for {n} min - farming the boss zone again"
 msgstr ""
 
 msgid "{buffer} ({n} new)"

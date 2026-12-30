@@ -306,6 +306,21 @@ For example:
 
     farm map="Orcus Tribe" elites=avoid
 
+### Boss zones
+
+Some maps have a zone where a field boss may appear. `bosses=` decides when your character keeps out of it.
+
+    bosses=<seen|avoid>
+
+- `seen` (the default) farms the zone like the rest of the map, and keeps out of it while a boss is around: from the moment one is seen until the game says it died, or it hasn't been seen for 5 minutes.
+- `avoid` always keeps out of the zone.
+
+For example:
+
+    farm map="Flame Cave" bosses=avoid
+
+Dungeons and other special maps always keep out of their boss zones.
+
 ### Stopping when a condition is met
 
 You can use `until=` to stop farming as soon as a condition becomes true.
@@ -1331,7 +1346,7 @@ Use this section when you need a quick reminder of a command or its syntax.
 
     farm [map=<map>|map=best] [minutes=<N>] [kills=<N>] [patrol=<kind>] [area=<x1>,<y1>,<x2>,<y2>]
          [points=<x,y;...>] [nogo=<x,y,radius;...>]
-         [only=<names>] [skip=<names>] [elites=<fight|avoid>] [until=<condition>]
+         [only=<names>] [skip=<names>] [elites=<fight|avoid>] [bosses=<seen|avoid>] [until=<condition>]
     triggers off                    this script does its own Before/After farming steps
 
 ### NPCs, shops and storage

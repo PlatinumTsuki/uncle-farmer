@@ -421,22 +421,24 @@ def test_farm_keeps_the_area_it_was_given(monkeypatch: pytest.MonkeyPatch) -> No
     assert cap["area"] == [1, 2, 3, 4]
 
 
-def test_farm_avoids_bosses_by_default_and_elites_on_request(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_farm_avoids_elite_and_boss_zones_on_request(monkeypatch: pytest.MonkeyPatch) -> None:
+    # (boss zones while a boss is around, or off the ordinary fields: tests/test_bosszone.py)
     labels(monkeypatch)
+    monkeypatch.setattr(farming.atlas, "kind", stand_in(farming.atlas.kind, lambda mid: "field"))
     monkeypatch.setattr(farming.atlas, "monster_area", stand_in(farming.atlas.monster_area, lambda mid: [0, 0, 1, 1]))
     monkeypatch.setattr(farming.atlas, "patrol_loop", stand_in(farming.atlas.patrol_loop, lambda mid, variant: None))
     zone_stub(monkeypatch, elite=[(7, 7, 8, 8)], boss=[(2, 2, 3, 3)])
     b = Farm()
     cap = farm_capture(b, map_id=1)
-    assert cap["avoid"] == [(2, 2, 3, 3)]
+    assert cap["avoid"] == []
 
     b2 = Farm()
-    cap2 = farm_capture(b2, map_id=1, avoid_elites=True)
+    cap2 = farm_capture(b2, map_id=1, avoid_elites=True, avoid_bosses=True)
     assert cap2["avoid"] == [(7, 7, 8, 8), (2, 2, 3, 3)]
 
     b3 = Farm()
-    cap3 = farm_capture(b3, map_id=1, avoid_bosses=False)
-    assert cap3["avoid"] == []
+    cap3 = farm_capture(b3, map_id=1, avoid_bosses=True)
+    assert cap3["avoid"] == [(2, 2, 3, 3)] and b3.boss_zone is None      # (the farm is over)
 
 
 def test_farm_on_a_patrol_loop_uses_chase_range(monkeypatch: pytest.MonkeyPatch) -> None:

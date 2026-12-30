@@ -1391,6 +1391,9 @@ msgstr ""
 msgid "Always leave this many in the &bag:"
 msgstr "Toujours laisser ce nombre dans le &sac :"
 
+msgid "Always stay away from &boss zones"
+msgstr "Toujours éviter les zones de &boss"
+
 msgid "An older Uncle Farmer agent is installed. Press Install to update it."
 msgstr ""
 "Un ancien agent d'Uncle Farmer est installé. Appuyez sur Installer pour le mettre à jour."
@@ -8203,6 +8206,9 @@ msgstr "blocs imbriqués trop profondément (plus de {max})"
 msgid "blue"
 msgstr "bleues"
 
+msgid "bosses is seen or avoid"
+msgstr "bosses est seen ou avoid"
+
 msgid "bought {item} for {n} arnebia"
 msgstr "{item} acheté pour {n} arnebia"
 
@@ -9646,6 +9652,9 @@ msgid ""
 msgstr ""
 "keep_level prend l'expérience qui doit encore manquer pour le niveau suivant, de 0 à {most} : {what}"
 
+msgid "keeping out of the boss zone while {boss} is around"
+msgstr "zone de boss évitée tant que {boss} est là"
+
 msgid "kept for its bonus: {piece}"
 msgstr "gardée pour son bonus : {piece}"
 
@@ -10017,6 +10026,9 @@ msgstr "il faut {n} {item} ({k} manquants)"
 
 msgid "never again"
 msgstr "plus jamais"
+
+msgid "never in boss zones"
+msgstr "jamais dans les zones de boss"
 
 msgid "new"
 msgstr "nouveau"
@@ -13816,6 +13828,12 @@ msgstr "{boss} (un boss) revient sans cesse - départ vers {map} pour {n} s"
 msgid "{boss} (a boss) killed us on {map} - waiting {n} s before going back"
 msgstr ""
 "{boss} (un boss) nous a tués sur {map} - attente de {n} s avant d'y retourner"
+
+msgid "{boss} is dead - farming the boss zone again"
+msgstr "{boss} est mort - la zone de boss est de nouveau farmée"
+
+msgid "{boss} not seen for {n} min - farming the boss zone again"
+msgstr "{boss} pas vu depuis {n} min - la zone de boss est de nouveau farmée"
 
 msgid "{buffer} ({n} new)"
 msgstr "{buffer} ({n} nouveaux)"

@@ -135,6 +135,7 @@ class StepDialog(Dialog):
         self.only = f.text(_("&Only fight (names, separated by commas):"), names_text(step.get("only", "")))
         self.skip = f.text(_("&Never fight:"), names_text(step.get("skip", "")))
         self.avoid = f.check(_("Stay away from &elite zones"), step.get("elites") == "avoid")
+        self.no_boss_zone = f.check(_("Always stay away from &boss zones"), step.get("bosses") == "avoid")
         buttons(f.parent, f.box, (opens(_("&Pick from monsters near me")), self.on_mobs))
 
         root.Add(nb, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 12)
@@ -355,7 +356,8 @@ class StepDialog(Dialog):
                          drop_minutes=self.drop.GetValue() if self.drop_on.GetValue() else 0, patrol=patrol,
                          area=area, only=names_pattern(self.only.GetValue()),
                          skip=names_pattern(self.skip.GetValue()),
-                         elites="avoid" if self.avoid.GetValue() else "fight", points=points, nogo=nogo)
+                         elites="avoid" if self.avoid.GetValue() else "fight",
+                         bosses="avoid" if self.no_boss_zone.GetValue() else "seen", points=points, nogo=nogo)
         self.EndModal(wx.ID_OK)
 
 
@@ -399,6 +401,8 @@ def step_text(s: dict[str, Any], several: bool = True) -> str:
         bits.append(_("only {names}", names=names_text(s["only"])))
     if s.get("elites") == "avoid":
         bits.append(_("avoiding elites"))
+    if s.get("bosses") == "avoid":
+        bits.append(_("never in boss zones"))
     return ", ".join(bits)
 
 

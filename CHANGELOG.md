@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**Boss zones are farmed while no boss is around** (untested in game)
+
+- The zone of a farming map where its boss may appear was never farmed, boss or no boss: a quarter of **blood red castle**, across its middle, and nearly the whole of **mysterious tomb**, **abandoned factory** or **Flame Cave**, where the bot only fought what attacked it. It is now farmed like the rest of the map. The bot keeps out of it from the moment a boss is seen until the game says it is dead, or it hasn't been seen for 5 minutes. Keeping away from the boss itself is unchanged.
+- **This takes more risks than before:** a boss can appear right beside your character in its zone. To never farm these zones, as before, tick **Always stay away from boss zones** in the plan's farming spot, on the Monsters page, or write `bosses=avoid` on a script's `farm` line.
+- Dungeons and other special maps always keep out of their boss zones, as before.
+
 **The Before farming list, next to the farm** (untested in game)
 
 - **Skip this list when the run starts on its first farming map** now also covers a farming map one door away from it: a run started on the way to its farm goes on, instead of a trip to town and back first. In a town the list still runs, even beside the farm. The box's label is shorter.
