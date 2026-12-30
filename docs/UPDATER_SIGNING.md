@@ -27,6 +27,11 @@ secrets into an environment restricted to the `master` branch and name it in the
 (`environment: <name>`), and the same for `dev` and `sign-dev`. A push to any other branch then
 can't read them.
 
+Before CI drafts a stable release, it reads in the tags of the published versions which keys their
+copies hold. It never runs what it reads there. An administrator should also stop those tags from being
+moved, with the tag ruleset that stands beside the branch rulesets (`.github/rulesets/stable-tags.json`;
+`CONTRIBUTING.md`, "Branch protection").
+
 Expiry dates do not hold against someone who controls the server's answers (a proxy whose
 certificate authority is installed on the PC, for instance). The server's `Date` header is not
 signed, and it replaces a PC clock more than a day away from it, so it can bring back an expired
@@ -59,18 +64,24 @@ Copies without the checking ignore both files.
   release of the same channel. It is set by hand only and can block a player's updates: **do not use
   it yet**.
 
-**A stable release is always checked, whatever this setting holds**, once the app lists the stable key:
+**A stable release is always checked, whatever this setting holds**, once the app lists the stable key.
+Nothing turns that off:
 
 - With no signature, a false one, one by a key the copy doesn't know or that was withdrawn, a
   signature made for another release, or files that aren't the signed ones, the update stops. That
-  holds for the first signed release a copy meets too.
-- When the signature files can't be downloaded, it stops as well.
+  holds for the first signed release a copy meets too, and when the app's own list of keys can't be read.
+- When the signature files can't be downloaded, it stops as well, after three tries that wait longer each
+  time.
 - An expired signature never stops it. It is written to the log, and the zip and its files are still
   compared with what was signed.
 
+The two signature files are fetched and checked first, before the player is asked anything and before a
+bot is stopped or a game is closed. A release that a copy would refuse is not offered when the app starts:
+the reason goes to `logs/updater/updater.log`. **Help, Check for updates** says it. When the files just
+can't be fetched at that moment, the release is offered all the same.
+
 A refusal says why, leaves the installed copy as it was, and the same update can be tried again at
-any time. The one exception is the value for the day every key is lost
-([The way out](#the-way-out-when-every-key-is-lost)).
+any time.
 
 A warning is said once the download is done, and again after the restart, with the "Uncle Farmer is
 updated to" message: the window closes right after the first time. The copy that downloads keeps it
@@ -81,9 +92,11 @@ When the manifest, the downloaded zip and the files unpacked from it all pass, n
 Without that line, the release was not checked, or a warning beside it says what was wrong.
 
 A copy remembers, in `logs/update-trust.json`, the highest sequence and version it accepted on each
-channel and the withdrawn keys. Only a withdrawal signed by the backup key can bring a sequence down
-(see "Replacing and withdrawing a key"). Deleting the file loses that memory and nothing else: it is
-what to do on a copy that wrongly says a release is older than one it has already seen.
+channel and the withdrawn keys. It does so once the unpacked files have passed too: a release refused for
+its files leaves no mark. Only a withdrawal signed by the backup key can bring the sequence and the version
+down, and the version never below the installed one (see "Replacing and withdrawing a key"). Deleting the
+file loses that memory and nothing else: it is what to do on a copy that wrongly says a release is older
+than one it has already seen.
 
 ## Setting up the signing of development builds
 
@@ -198,7 +211,10 @@ Done once, as above, and **in this order**: the secrets first, the public key la
    uv run pytest tests/test_ci_signing.py tests/test_stable_signing.py -q
    ```
 
-5. Release the next stable version (`CONTRIBUTING.md`, "Releasing"). The run on `master` signs it,
+5. An administrator of the repository adds the tag ruleset, if that isn't done yet (`CONTRIBUTING.md`,
+   "Branch protection").
+
+6. Release the next stable version (`CONTRIBUTING.md`, "Releasing"). The run on `master` signs it,
    checks it and makes a draft release. Before publishing it, check it once by hand:
 
    ```powershell
@@ -213,15 +229,24 @@ emptied again, and no stable release may be published by hand without a signatur
 What the run on `master` does (`sign-stable`, then `draft-stable`):
 
 - `sign-stable` holds the secrets and only signs. A missing secret, a wrong password, a key that isn't
-  listed or is listed as something else: the run fails, and there is no draft.
+  listed or is listed as something else, a zip that isn't the one the build job made: the run fails, and
+  there is no draft. A version that is already published is not signed.
 - `draft-stable` holds no secret. It takes the zip and its signature with the app's own code, as a
-  player's copy does: with the keys of the new build, and with those of the stable versions already
-  published. When copies of the newest one would refuse the update, the run fails. Older versions
-  whose copies would refuse it are named in a warning.
-- Then it makes the draft of `v<version>`, in place of an earlier draft of the same version. When
-  `v<version>` is already published, it changes nothing and says so.
+  player's copy does: with the keys of the new build, and with those of the versions already published.
+  When copies of the newest stable release would refuse the update, the run fails. Older versions and
+  development builds whose copies would refuse it are named in a warning.
+- Then it makes the draft of `v<version>`, in place of an earlier draft of the same version. It never
+  replaces a draft of a later run, nor one signed by hand: it fails and says so. When `v<version>` is
+  already published, it changes nothing and says so.
 
-After a failure, fix the cause and run the failed jobs again (or push the fix). Publish nothing by hand.
+After a failure, fix the cause and run the failed jobs again (or push the fix). Publish nothing by hand. A
+draft that an earlier run made may still be there: the run's summary names it. It lacks this run's changes.
+
+**The signatures carry the run's number**, and a copy refuses a lower one than it has seen. Those numbers
+belong to the workflow file `ci.yml` in this repository: renaming it, or moving to another repository,
+starts them again at 1, and every copy would refuse what follows. If that ever has to be done, first make
+CI add a fixed number above the last one used (`--sequence` in the `sign-stable` job, and what
+`confirmed_number` in `ci_build.py` expects).
 
 ## Backup
 
@@ -239,28 +264,34 @@ When the stable key is lost or withdrawn, or older copies don't know the new one
 is known to every copy that checks stable releases. CI has built the zip, and its signing or its check
 has failed; the build is kept with the run for 90 days.
 
-1. Find the run on `master` and its build's name, `UncleFarmer-master-<version>-<short sha>`, and fetch it
-   into an empty folder:
+1. Find the run on `master`, and in it its build's name, `UncleFarmer-master-<version>-<short sha>`. Fetch
+   the build into an empty folder. `<run id>` is the long number of the run's address, not its short number:
 
    ```powershell
-   gh run list --repo <owner>/uncle-farmer --workflow ci.yml --branch master --limit 3
+   gh run list --repo <owner>/uncle-farmer --workflow ci.yml --branch master --event push --limit 3
    gh run download <run id> --repo <owner>/uncle-farmer --name UncleFarmer-master-<version>-<short sha> --dir "$HOME\uf-stable"
    ```
 
-2. Sign it with the backup key. `<N>` is the run's number, `workflow_run_number` in `build-info.json`: the
-   number CI signs with. **Never type a higher one**: copies refuse every later release whose number is
-   lower than one they have seen.
+2. Sign it with the backup key:
 
    ```powershell
-   uv run python sign_release.py sign "$HOME\uf-stable\UncleFarmer-master-<version>-<short sha>.zip" --channel master --sequence <N> --key uf-backup-1=E:\uf-backup-1.pem
+   uv run python sign_release.py sign "$HOME\uf-stable\UncleFarmer-master-<version>-<short sha>.zip" --channel master --run <run id> --repo <owner>/uncle-farmer --key uf-backup-1=E:\uf-backup-1.pem
    ```
 
-3. Check it and make the draft, exactly as CI does. This replaces a draft of the same version that CI
-   made:
+   Before it asks for the password, it asks GitHub about the run. It signs nothing unless that run belongs to
+   this repository itself (a fork's pull request can come from a branch called `master` too), was started by a
+   push to `master` or by hand there, built that very commit, and holds that very zip. The run's number becomes
+   the sequence number: there is none to type.
+
+3. Check it and make the draft, exactly as CI does, with the same questions about the run. This replaces a
+   draft of the same version that CI made:
 
    ```powershell
-   uv run python ci_build.py draft-stable --zip "$HOME\uf-stable\UncleFarmer-master-<version>-<short sha>.zip" --signature-dir "$HOME\uf-stable" --repo <owner>/uncle-farmer
+   uv run python ci_build.py draft-stable --zip "$HOME\uf-stable\UncleFarmer-master-<version>-<short sha>.zip" --signature-dir "$HOME\uf-stable" --run <run id> --repo <owner>/uncle-farmer
    ```
+
+   No run of CI replaces that draft, and neither does this command. To make it again, delete it on the
+   Releases page first.
 
 4. Publish the draft as usual, and put the backup key away.
 
@@ -299,7 +330,8 @@ If the development builds' key leaks:
    key. Merge. The build is published unsigned, with a warning.
 3. Sign that build by hand with the **backup** key and `--revoke <leaked key id>`, and add the two
    files to its pre-release. `<N>` is the number after `-dev.` in its version. Copies remember the
-   withdrawal, and take `<N>` as the last sequence seen, however high the stolen key had pushed it.
+   withdrawal, and take `<N>` and this version as the last ones seen, however high the stolen key had
+   pushed them.
 
    ```powershell
    gh release download v<version> --repo <owner>/uncle-farmer --dir "$HOME\uf-sign"
@@ -333,30 +365,78 @@ If the stable key is **lost**:
 
 If the stable key **leaks**, delete its two secrets at once, then do the same with one more option:
 `--revoke uf-stable-1` in the `sign` command of step 4, and each time the backup key signs after that.
-Copies remember the withdrawal and refuse the leaked key for good. Until a copy has that release, whoever
-holds the leaked key could make it take a false one, but only from the repository's own releases: check
-who can write to it, and what was published.
+Copies remember the withdrawal and refuse the leaked key for good. The withdrawal also sets back what they
+remember: a false release with a very high number or version, signed with the stolen key, no longer keeps
+them from taking the real ones. It never takes a copy below the version it has installed. Until a copy has
+that release, whoever holds the leaked key could make it take a false one, but only from the repository's
+own releases: check who can write to it, and what was published.
 
-To replace a stable key that is **neither lost nor leaked**, add the new entry beside the old one,
-release a version signed with the old key, then change the secrets; remove the old entry later. Step 5
-holds here too.
+To replace a stable key that is **neither lost nor leaked**:
 
-If the **backup key** is lost, make a new one (`uf-backup-2`) and replace its entry without waiting. Releases
+1. In `unclefarmer/update_keys.py`, add the new entry beside the old one (`uf-stable-2`, with
+   `"role": "primary"` and `"channel": "master"`), and release a version. CI still signs it with the old key,
+   so every copy takes it and learns the new one.
+2. Replace the two secrets with the new key and its password. From the next release on, CI signs with the new
+   key only. Its run names in a warning the versions whose copies would refuse that, development builds
+   included: those that skipped the release of step 1.
+3. As long as those copies matter, sign each release by hand **with both keys**, the old one and the new one, as
+   in [Signing a stable release with the backup key](#signing-a-stable-release-with-the-backup-key). One good
+   signature is enough for a copy, so all of them take it:
+
+   ```powershell
+   uv run python sign_release.py sign "$HOME\uf-stable\UncleFarmer-master-<version>-<short sha>.zip" --channel master --run <run id> --repo <owner>/uncle-farmer --key "uf-stable-1=<old key file>" --key "uf-stable-2=<new key file>"
+   ```
+
+4. Later, remove the old entry, and stop signing with the old key.
+
+### The backup key
+
+If the backup key is **lost**, make a new one (`uf-backup-2`) and replace its entry without waiting. Releases
 stay signed with the stable key, and each copy learns the new backup key with its next update.
 
-### The way out, when every key is lost
+If the backup key **leaks**, it is the worst key to lose control of: it signs releases of both channels and
+withdraws any key. It is no secret of GitHub, so there is none to delete there. Whoever holds it still has to
+put a false release among the repository's own: check at once who can write to it, and what was published. Then
+have the copies withdraw it. Only a backup key that a copy knows can do that, so the leaked key signs its own
+withdrawal, beside the stable key, whose signature is the one that then counts:
 
-When both the stable and the backup key are gone, no release can be signed that today's copies accept.
-Every player then has to do one of these, once:
+1. Make a new backup key under a new name, kept offline as the first one was:
 
-- Install the new version by hand: unpack its zip over the Uncle Farmer folder.
-- Or close Uncle Farmer, open `settings.json` in its folder with Notepad, replace
-  `"update_signature": "off"` with `"update_signature": "skip-stable-check"`, save, start Uncle Farmer and
-  update. **Then put `"off"` back in the same way.** With `skip-stable-check`, stable releases are not checked
-  at all, and each time that is written to `logs/updater/updater.log`. The app never sets this
-  value and never removes it.
+   ```powershell
+   uv run python sign_release.py new-key --key-id uf-backup-2 --role backup --out "E:\uf-backup-2.pem" | Tee-Object "$HOME\uf-keys\uf-backup-2.public.txt"
+   ```
 
-No other text does this: a mistyped value counts as `off`.
+2. In `unclefarmer/update_keys.py`, replace the leaked entry: `key_id` becomes `uf-backup-2`, and
+   `BACKUP_PUBLIC_KEY` the new public key.
+3. Release a new version. The run on `master` signs it and makes a draft. **Don't publish that draft**: it
+   withdraws nothing.
+4. Fetch that build and sign it by hand with both keys, the stable one from its offline copy
+   ([Signing a stable release with the backup key](#signing-a-stable-release-with-the-backup-key), with this
+   command in step 2):
+
+   ```powershell
+   uv run python sign_release.py sign "$HOME\uf-stable\UncleFarmer-master-<version>-<short sha>.zip" --channel master --run <run id> --repo <owner>/uncle-farmer --key "uf-stable-1=<key file>" --key uf-backup-1=E:\uf-backup-1.pem --revoke uf-backup-1
+   ```
+
+   It says that `uf-backup-1` is not listed in `update_keys.py`, and that none of the keys is listed there as a
+   backup key. Both are expected here: the players' copies still list it.
+5. Make the draft with `draft-stable`, which replaces the one of step 3, and publish it.
+6. Copies that only follow the Dev channel need the same: sign one development build with
+   `--key uf-dev-1=<key file> --key uf-backup-1=E:\uf-backup-1.pem --revoke uf-backup-1`, as in step 3 of "If the
+   development builds' key leaks".
+7. A copy that skips the release of step 5 still trusts the leaked key. As long as such copies matter, sign each
+   stable release as in step 4. Keep the leaked key file until then.
+
+A copy that already took a false release in which the leaked key withdrew the stable key refuses what follows.
+Its player has to update by hand (below).
+
+### When every key is lost
+
+When both the stable and the backup key are gone, no release can be signed that today's copies accept, and no
+setting makes them accept one. Every player then has to update by hand, once, which needs no signature: close
+Uncle Farmer and every game window, and unpack the new release over the same folder. Characters, plans and
+settings stay in place (`README.md`, "Updating Uncle Farmer", and `docs/USER_GUIDE.md`, "Updating manually").
+Tell the players where to get the zip.
 
 The release itself needs new keys: make both under new names, replace both entries in `update_keys.py` and the
 two secrets, and release a new version. `draft-stable` fails in CI, since the copies of the newest release
@@ -365,10 +445,11 @@ refuse it. Fetch the build and its signature from the run, and make the draft by
 ```powershell
 gh run download <run id> --repo <owner>/uncle-farmer --name UncleFarmer-master-<version>-<short sha> --dir "$HOME\uf-stable"
 gh run download <run id> --repo <owner>/uncle-farmer --name signature-UncleFarmer-master-<version>-<short sha> --dir "$HOME\uf-stable\sign"
-uv run python ci_build.py draft-stable --zip "$HOME\uf-stable\UncleFarmer-master-<version>-<short sha>.zip" --signature-dir "$HOME\uf-stable\sign" --repo <owner>/uncle-farmer --strand-older-copies
+uv run python ci_build.py draft-stable --zip "$HOME\uf-stable\UncleFarmer-master-<version>-<short sha>.zip" --signature-dir "$HOME\uf-stable\sign" --run <run id> --repo <owner>/uncle-farmer --strand-older-copies
 ```
 
-`--strand-older-copies` is for this case only.
+`--strand-older-copies` is for this case only. The copies installed by hand from that release on know the new
+keys and update by themselves again.
 
 ## Trying it with test keys
 
