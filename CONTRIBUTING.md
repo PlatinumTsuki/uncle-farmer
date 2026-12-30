@@ -509,27 +509,27 @@ Runs only for `dev`, after the build, never for a pull request.
 
 `sign_release.py ci-sign` signs the build's manifest with the development builds' key, from the repository's secrets. It installs only the `signing` dependency group, and it cannot write to the repository.
 
-A signing that fails never stops a dev build: without the secrets (a fork, for instance), or with a wrong password or a key that isn't listed, the job says why and the build is published unsigned. Once the app lists a key for development builds, this is a warning on the run's summary page, from this job and from the publishing one.
+Players' copies refuse an unsigned build, so any failure (a missing secret, a wrong password, a key that is not listed in `unclefarmer/update_keys.py` or is listed as something else, a zip that is no longer the one the build job made) fails the run, and nothing is published. The previous Dev build stays the newest. A build that is already published is not signed again.
 
-One case publishes nothing: the secret's key listed in `unclefarmer/update_keys.py` as something else than the development builds' own key, for instance with the two public keys swapped. The job reports it and the publishing job fails.
+The run on the `dev` branch of a fork fails here, since a fork has no secrets.
 
 [docs/UPDATER_SIGNING.md](docs/UPDATER_SIGNING.md) says how the keys and secrets are made.
 
-**8. Publish the dev build**
+**8. Check and publish the dev build**
 
-Runs only for `dev`. It is described under [The Dev release channel](#the-dev-release-channel).
+Runs only for `dev`, after a successful signing, and has no secret. It is described under [The Dev release channel](#the-dev-release-channel).
 
 **9. Sign the stable release**
 
 Runs only for `master`, after the build, never for a pull request.
 
-It does what the dev signing job does, with a key and two secrets of its own. It is strict: players' copies refuse an unsigned stable release, so any failure (a missing secret, a wrong password, a key that is not listed or is listed as something else, a zip that is no longer the one the build job made) fails the run. A version that is already published is not signed again.
+It does what the dev signing job does, with a key and two secrets of its own.
 
 **10. Check the signature and draft the stable release**
 
 Runs only for `master`, after a successful signing, and has no secret.
 
-`ci_build.py draft-stable` takes the zip and its signature with the application's own code, as a player's copy does: with the keys of the new build and with those of the versions already published. It also asks GitHub whether the run it was given built that zip on `master`. Only then does it make a **draft** release. Players see nothing until someone publishes it.
+`ci_build.py draft-stable` takes the zip and its signature as the Dev publishing job does, and asks GitHub whether the run it was given built that zip on `master`. Only then does it make a **draft** release. Players see nothing until someone publishes it.
 
 If the version is already published, it changes nothing and says so. Otherwise it replaces an earlier draft of the same version, unless that one is of a later run or was signed by hand: then it fails and says why. It touches no other release.
 
@@ -545,7 +545,7 @@ Other branches do not run the workflow. Push a branch as a pull request if you w
 
 A newer push to a pull request or to `dev` cancels the run still in progress. A run on `master` is never cancelled.
 
-Every job except actionlint and the Dev publishing job runs on `windows-latest` with Python 3.14. This is the only supported Python version because the application, its paths, and its tests are Windows-only.
+Every job except actionlint and the one that names leftover drafts runs on `windows-latest` with Python 3.14. This is the only supported Python version because the application, its paths, and its tests are Windows-only.
 
 The five check jobs run at the same time, so the workflow takes approximately as long as its slowest job.
 
@@ -648,15 +648,15 @@ A `dev` artifact is a development build. Do not distribute it as a stable releas
 
 ### The Dev release channel
 
-After a `dev` build passes, the `publish-dev` job publishes it for installed copies whose Settings say:
+After a `dev` build has passed and is signed, the `publish-dev` job publishes it for installed copies whose Settings say:
 
 ```text
 Release channel: Dev
 ```
 
-The job runs on Ubuntu and takes a few seconds.
+The job uses `ci_build.py publish-dev`. It first takes the zip and its signature with the application's own code, as a player's copy does: with the keys of the new build and with those of the versions already published. When the copies of the newest Dev build would refuse it, or anything else is wrong, the run fails and nothing is published.
 
-It uses `ci_build.py publish-dev` to upload the build's zip as a GitHub pre-release.
+Then it uploads the build as a draft, reads it back, and publishes it as a GitHub pre-release.
 
 A tag looks like:
 
@@ -670,9 +670,7 @@ The asset name looks like:
 UncleFarmer-0.9.0-dev.57.zip
 ```
 
-The zip also has a `.sha256` file.
-
-A signed build has two more files, `UncleFarmer-<version>.manifest.json` and `.manifest.sig`. The publishing job attaches them only when both are there and describe that very zip.
+The zip has a `.sha256` file beside it, and the two files of its signature, `UncleFarmer-<version>.manifest.json` and `.manifest.sig`. While `unclefarmer/update_keys.py` lists no key for development builds, a build is published without a signature.
 
 Dev pre-releases are never marked as the latest release.
 
@@ -685,15 +683,13 @@ The updater keeps the two channels separate:
 
 Every build, whether from CI or `release.py`, has a `build.json` beside the executable. It contains the version, channel, and commit. An installed Dev build uses this information to identify its own build number. An update replaces this file as well.
 
-The publishing job reads the uploaded artifact back and checks the published zip against GitHub's checksum.
-
-If the same run is published again, it replaces the pre-release with the same tag.
+A build that is already published is left as it is when its run is run again.
 
 Only the newest ten Dev pre-releases are kept. Older ones and their tags are deleted.
 
-The job only replaces or deletes a release if it is both a pre-release and has a Dev tag. Stable releases are never touched.
+The job only deletes a release if it is both a pre-release and has a Dev tag. Stable releases are never touched.
 
-A newer push to `dev` cancels a run that is still in progress, including the publishing job. If this leaves a pre-release without its zip, the updater skips it and it is removed later as an old Dev build.
+A newer push to `dev` cancels a run that is still in progress, including the publishing job. If this leaves a draft, no copy is offered it, and the next build that is published removes it.
 
 Master builds work differently: CI builds, signs and checks them, then makes a draft release. It never publishes one. See [Releasing](#releasing).
 
@@ -745,9 +741,9 @@ The `publish-dev` job gets the token belonging to its own workflow run, with:
 - `contents: write` for releases and tags.
 - `actions: read` for accessing the uploaded artifact.
 
-It only runs for `dev` itself, never for a pull request, and installs nothing.
+It only runs for `dev` itself, never for a pull request, and installs only the `signing` dependency group, which checking a signature needs.
 
-The `draft-stable` job gets the same two permissions. It only runs for `master` itself, never for a pull request, and installs only the `signing` dependency group, which checking a signature needs.
+The `draft-stable` job gets the same two permissions, for `master` itself, and installs the same.
 
 The `leftover-draft` job runs only after a failed run on `master`. It gets `contents: write` because GitHub shows draft releases to no other token. It changes nothing: it names the drafts that an earlier run left.
 
@@ -841,9 +837,10 @@ CI never publishes a stable release and never changes the version. The Dev pre-r
 
 ### Rules for everyone who can write to the repository
 
-Players' copies refuse a stable release that is not signed, so a mistake here can leave every player without updates.
+Players' copies refuse a release that is not signed, on the Dev channel and on the Master one, so a mistake here can leave every player without updates.
 
 - Never publish a stable release by hand. Publish only the draft that a successful run on `master` made (or one signed by hand as [docs/UPDATER_SIGNING.md](docs/UPDATER_SIGNING.md) says).
+- Never publish a Dev pre-release by hand either, except as that guide says.
 - Never add, replace or delete a file of a published release. If something is wrong, release a new version.
 - Never withdraw a published version to release a lower one: copies that took the first refuse the second. Always go up.
 - Never move or delete the tag of a stable release.
