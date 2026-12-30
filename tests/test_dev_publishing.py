@@ -232,6 +232,27 @@ def test_another_zip_than_the_runs_is_not_published(tmp_path: Path, built: tuple
     assert github.changes() == []
 
 
+@pytest.mark.parametrize("ours", [9001, 9002, 9003])
+def test_by_hand_the_zip_of_any_of_the_runs_builds_is_taken(tmp_path: Path, built: tuple[str, Path], ours: int) -> None:
+    """A run that was run again holds one artifact of that name for each build, and `gh run download`
+    gives any of them."""
+    others = [release_build(tmp_path / name, VERSION, extra=name) for name in ("one", "two")]
+    github = GitHub(tmp_path / "gh")
+    github.artifacts = dict(zip([ours, *({9001, 9002, 9003} - {ours})], [built[0], *others]))
+    assert publish(built, github, sha256="") == TAG
+
+
+def test_by_hand_none_of_the_runs_builds_is_another_zip(tmp_path: Path, built: tuple[str, Path],
+                                                        capsys: pytest.CaptureFixture[str]) -> None:
+    others = [release_build(tmp_path / name, VERSION, extra=name) for name in ("one", "two")]
+    github = GitHub(tmp_path / "gh")
+    github.artifacts = {9001: others[0], 9002: others[1], 9003: built[0], 9004: ""}
+    github.expired = {9003}                         # GitHub has thrown it away: nothing left to compare with
+    stopped(built, github, capsys, "the run's %s, %s)" % (ci_build.sha256_of(others[1]), ci_build.sha256_of(others[0])),
+            sha256="")
+    assert github.changes() == [] and github.fetched() == [9004, 9002, 9001]
+
+
 def test_a_tag_on_another_commit_stops_it(tmp_path: Path, built: tuple[str, Path],
                                           capsys: pytest.CaptureFixture[str]) -> None:
     github = GitHub(tmp_path / "gh")
@@ -317,6 +338,15 @@ def test_the_drafts_stopped_jobs_left_are_removed(tmp_path: Path, built: tuple[s
     kept = [github.add("2.0.1", draft=True), github.add("2.0.0-dev.741", draft=True)]
     publish(built, github)
     assert github.drafts() == kept and github.published() == [*EARLIER, TAG]
+
+
+def test_a_draft_just_deleted_that_the_list_still_shows_is_not_the_new_one(tmp_path: Path,
+                                                                           built: tuple[str, Path]) -> None:
+    github = GitHub(tmp_path / "gh")
+    github.add(VERSION, draft=True)
+    github.ghosts = {4, 5, 6}                       # from right after it was deleted
+    assert publish(built, github) == TAG
+    assert github.published() == [*EARLIER, TAG] and github.drafts() == []
 
 
 def test_only_the_newest_builds_are_kept(tmp_path: Path, built: tuple[str, Path]) -> None:
@@ -433,7 +463,7 @@ def test_a_build_ci_could_not_sign_is_signed_and_published_by_hand(tmp_path: Pat
     ci_build.main(["publish-dev", "--zip", zip_path, "--signature-dir", str(tmp_path / "uf"), "--run", RUN_ID, "--repo",
                    "o/r"])
     assert github.published() == [*EARLIER, TAG]
-    assert ["run", "download"] in [c[:2] for c in github.calls]            # compared with the run's artifact
+    assert github.fetched() == [9001, 9001]                                # compared with the run's artifact
     # once published, it can't be signed another way, unless its pre-release is deleted first
     capsys.readouterr()
     with pytest.raises(SystemExit):
@@ -450,5 +480,5 @@ def test_the_workflows_command(built: tuple[str, Path], tmp_path: Path, monkeypa
     ci_build.main(["publish-dev", "--zip", built[0], "--signature-dir", str(built[1]), "--run", RUN_ID, "--sha256",
                    ci_build.sha256_of(built[0]), "--version", VERSION, "--sha", SHA])
     assert github.published() == [*EARLIER, TAG]
-    assert not any(c[:2] == ["run", "download"] for c in github.calls)     # the build job's checksum was enough
+    assert github.fetched() == []                                          # the build job's checksum was enough
     assert not os.path.exists(tmp_path / "output.txt")

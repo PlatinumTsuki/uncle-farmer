@@ -166,9 +166,32 @@ What the run on `dev` does (`sign-dev`, then `publish-dev`):
   are named in a warning.
 - Then it publishes the pre-release. It never replaces one that is already published.
 
-**When either fails, nothing is published**, and the previous pre-release stays the newest one. Fix the cause and
-run the failed jobs again, or push the fix. The run on `dev` of a fork fails too, since a fork has no secrets. To
-publish builds of its own, it needs its own keys in `update_keys.py` and the secrets that go with them.
+**When either fails, nothing is published**, and the previous pre-release stays the newest one. Fix the cause, then:
+
+- **Run the failed jobs again** when nothing in the repository had to change: a secret was missing or wrong, GitHub
+  or the network failed, a tag stood in the way. The run keeps its commit, its number and the build it made, and
+  reads the secrets as they are now. On the run's page it is **Re-run failed jobs**, or:
+
+  ```powershell
+  gh run rerun <run id> --failed --repo <owner>/uncle-farmer
+  ```
+
+- **Merge the fix** when a file had to change. The merge starts a new run by itself; the old one still has the old
+  files, so running it again cannot help.
+- **Start a new run** when there is nothing to merge and the old run can't be used: its build is gone (it is kept
+  for 14 days, and a run can be run again for 30), or it was started by a merge that Dependabot made
+  (`CONTRIBUTING.md`, "Dependabot"). It builds the newest commit of `dev` under a new number:
+
+  ```powershell
+  gh workflow run ci.yml --ref dev --repo <owner>/uncle-farmer
+  ```
+
+Leave the failed run alone when a newer one is in progress or has published its build. That build has the same changes
+and more, running the old one again could cancel a run in progress on `dev`, and CI never publishes a build after a
+newer one.
+
+The run on `dev` of a fork fails too, since a fork has no secrets. To publish builds of its own, it needs its own keys
+in `update_keys.py` and the secrets that go with them.
 
 While `update_keys.py` lists no key for development builds, they are published unsigned. Never go back to that by
 emptying `DEV_PUBLIC_KEY`: the copies out there would refuse those builds, and `publish-dev` stops them.
@@ -180,7 +203,8 @@ same run again cannot help. If the secret holds the backup private key, delete t
 key as exposed ([The backup key](#the-backup-key)).
 
 A development build's signature lasts 45 days. After that, copies still take the build, and only write to their log
-that the signature has expired. To publish a freshly signed build all the same, run the workflow again:
+that the signature has expired. To publish a freshly signed build all the same, start a new run (running the old one
+again changes nothing, since its build is published):
 
 ```powershell
 gh workflow run ci.yml --ref dev --repo <owner>/uncle-farmer
@@ -243,8 +267,21 @@ What the run on `master` does (`sign-stable`, then `draft-stable`):
   replaces a draft of a later run, nor one signed by hand: it fails and says so. When `v<version>` is
   already published, it changes nothing and says so.
 
-After a failure, fix the cause and run the failed jobs again (or push the fix). Publish nothing by hand. A
-draft that an earlier run made may still be there: the run's summary names it. It lacks this run's changes.
+After a failure, publish nothing by hand. A draft that an earlier run made may still be there: the run's summary
+names it. It lacks this run's changes. Fix the cause, then do as for a development build:
+
+- **Run the failed jobs again** when nothing in the repository had to change: a secret, GitHub or the network, or a
+  draft that had to be deleted first.
+- **Merge the fix into `master`** when a file had to change. The merge starts a new run.
+- **Start a new run** when there is nothing to merge and the old run is more than 30 days old, too old for GitHub to
+  run it again. The new run's draft takes the place of an earlier one of the same version:
+
+  ```powershell
+  gh workflow run ci.yml --ref master --repo <owner>/uncle-farmer
+  ```
+
+None of the three helps when the copies of the newest release don't know the key that CI signs with, on either
+channel: that build has to be signed by hand ([Replacing and withdrawing a key](#replacing-and-withdrawing-a-key)).
 
 **The signatures carry the run's number**, and a copy refuses a lower one than it has seen. Those numbers
 belong to the workflow file `ci.yml` in this repository: renaming it, or moving to another repository,
@@ -512,6 +549,14 @@ refuse it. Fetch the build and its signature from the run, and make the draft by
 gh run download <run id> --repo <owner>/uncle-farmer --name UncleFarmer-master-<version>-<short sha> --dir "$HOME\uf-stable"
 gh run download <run id> --repo <owner>/uncle-farmer --name signature-UncleFarmer-master-<version>-<short sha> --dir "$HOME\uf-stable\sign"
 uv run python ci_build.py draft-stable --zip "$HOME\uf-stable\UncleFarmer-master-<version>-<short sha>.zip" --signature-dir "$HOME\uf-stable\sign" --run <run id> --repo <owner>/uncle-farmer --strand-older-copies
+```
+
+A run that was run again can hold several artifacts of the same name, and `gh run download` may then fetch a build and
+a signature that don't belong together: the command says that a copy would refuse them. Fetch each by its id instead,
+the last number of its address on the run's page, into an empty folder:
+
+```powershell
+uv run python ci_build.py fetch --id <artifact id> --out "$HOME\uf-stable" --repo <owner>/uncle-farmer
 ```
 
 `--strand-older-copies` is for this case only. The copies installed by hand from that release on know the new

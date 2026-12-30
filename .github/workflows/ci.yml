@@ -69,11 +69,16 @@ jobs:
         with:
           persist-credentials: false
 
+      # The version of uv that the jobs which sign or publish use (sign-dev says why it is one version),
+      # where the other checks take the current one: a uv.lock that it can't read, or would write in
+      # another way, fails here, in the pull request, and not on dev after the merge.
       # uv's download cache follows the lock and pyproject.toml; only the tests job saves it, so
       # the parallel jobs don't race to write the same entry. The .venv itself is never cached.
       - name: Set up uv and Python 3.14
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          version: "0.14.0"
+          checksum: "4599e5fcab7f4eb1c1524c2ead0a95f825971b5d32015cdc22477193b4b7e27f"
           python-version: "3.14"
           enable-cache: true
           cache-dependency-glob: |
@@ -238,6 +243,10 @@ jobs:
     timeout-minutes: 120
     outputs:
       artifact: ${{ steps.build.outputs.artifact }}
+      # The jobs after this one fetch the build by this id, never by its name: a run that was run again can
+      # hold several artifacts of one name, and `gh run download` or actions/download-artifact can then take
+      # an old one. A job run again alone gets the id its needed job gave when that one last ran.
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
       release_version: ${{ steps.build.outputs.release_version }}
       # The zip's SHA-256, given before anything else runs here: update_compat.py runs old versions
       # after the upload. What signs, drafts or publishes compares the zip it fetched with it.
@@ -297,6 +306,7 @@ jobs:
         run: uv run --locked python ci_build.py build --type ${{ env.BUILD_TYPE }} --out dist/ci
 
       - name: Upload the build
+        id: upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.build.outputs.artifact }}
@@ -358,8 +368,7 @@ jobs:
       actions: read
     outputs:
       signature: ${{ steps.sign.outputs.signature }}
-    env:
-      ARTIFACT: ${{ needs.build.outputs.artifact }}
+      signature_id: ${{ steps.keep.outputs.artifact-id }}
     steps:
       - name: Check out the built commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -370,7 +379,7 @@ jobs:
       # No download cache here: other jobs write it, and this one holds the key. For the same reason
       # uv is one version, checked against the SHA-256 of its official release
       # (uv-x86_64-pc-windows-msvc.zip.sha256 of github.com/astral-sh/uv): change both together, in
-      # the four jobs that sign or check.
+      # the four jobs that sign or check, and in static, which reads uv.lock with it in pull requests.
       - name: Set up uv and Python 3.14
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
@@ -383,11 +392,12 @@ jobs:
       - name: Install the signing dependencies (locked)
         run: uv sync --locked --only-group signing
 
-      - name: Fetch the build from this run
+      - name: Fetch the build from this run (ci_build.py fetch)
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$ARTIFACT" --dir dist/ci
+          BUILD_ID: ${{ needs.build.outputs.artifact_id }}
+        run: .venv/Scripts/python.exe ci_build.py fetch --id "$BUILD_ID" --out dist/ci
 
       - name: See whether this version is published already (ci_build.py is-published)
         id: version
@@ -415,6 +425,7 @@ jobs:
 
       - name: Keep the signature for publishing
         if: steps.sign.outputs.signature == 'yes'
+        id: keep
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: signature-${{ needs.build.outputs.artifact }}
@@ -446,7 +457,6 @@ jobs:
       cancel-in-progress: false
     env:
       RELEASE_VERSION: ${{ needs.build.outputs.release_version }}
-      ARTIFACT: ${{ needs.build.outputs.artifact }}
     steps:
       - name: Check out the built commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -466,18 +476,20 @@ jobs:
       - name: Install the packages the check needs (locked)
         run: uv sync --locked --only-group signing
 
-      - name: Fetch the build from this run
+      - name: Fetch the build from this run (ci_build.py fetch)
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$ARTIFACT" --dir dist/ci
+          BUILD_ID: ${{ needs.build.outputs.artifact_id }}
+        run: .venv/Scripts/python.exe ci_build.py fetch --id "$BUILD_ID" --out dist/ci
 
       - name: Fetch its signature from this run
         if: needs.sign-dev.outputs.signature == 'yes'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "signature-$ARTIFACT" --dir dist/sign
+          SIGNATURE_ID: ${{ needs.sign-dev.outputs.signature_id }}
+        run: .venv/Scripts/python.exe ci_build.py fetch --id "$SIGNATURE_ID" --out dist/sign
 
       # It decides by itself, from the build's own update_keys.py, whether a signature is needed.
       - name: Check it, then publish the pre-release (ci_build.py publish-dev)
@@ -515,8 +527,7 @@ jobs:
       actions: read
     outputs:
       signature: ${{ steps.sign.outputs.signature }}
-    env:
-      ARTIFACT: ${{ needs.build.outputs.artifact }}
+      signature_id: ${{ steps.keep.outputs.artifact-id }}
     steps:
       - name: Check out the built commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -536,11 +547,12 @@ jobs:
       - name: Install the signing dependencies (locked)
         run: uv sync --locked --only-group signing
 
-      - name: Fetch the build from this run
+      - name: Fetch the build from this run (ci_build.py fetch)
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$ARTIFACT" --dir dist/ci
+          BUILD_ID: ${{ needs.build.outputs.artifact_id }}
+        run: .venv/Scripts/python.exe ci_build.py fetch --id "$BUILD_ID" --out dist/ci
 
       - name: See whether this version is published already (ci_build.py is-published)
         id: version
@@ -566,6 +578,7 @@ jobs:
 
       - name: Keep the signature for the draft
         if: steps.sign.outputs.signature == 'yes'
+        id: keep
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: signature-${{ needs.build.outputs.artifact }}
@@ -589,8 +602,6 @@ jobs:
     concurrency:
       group: draft-stable
       cancel-in-progress: false
-    env:
-      ARTIFACT: ${{ needs.build.outputs.artifact }}
     steps:
       - name: Check out the built commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -610,13 +621,19 @@ jobs:
       - name: Install the packages the check needs (locked)
         run: uv sync --locked --only-group signing
 
-      - name: Fetch the build and its signature from this run
+      - name: Fetch the build from this run (ci_build.py fetch)
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$ARTIFACT" --dir dist/ci
-          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "signature-$ARTIFACT" --dir dist/sign
+          BUILD_ID: ${{ needs.build.outputs.artifact_id }}
+        run: .venv/Scripts/python.exe ci_build.py fetch --id "$BUILD_ID" --out dist/ci
+
+      - name: Fetch its signature from this run
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGNATURE_ID: ${{ needs.sign-stable.outputs.signature_id }}
+        run: .venv/Scripts/python.exe ci_build.py fetch --id "$SIGNATURE_ID" --out dist/sign
 
       - name: Check it, then make the draft (ci_build.py draft-stable)
         shell: bash

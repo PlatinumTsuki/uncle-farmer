@@ -250,7 +250,7 @@ def test_the_command_reads_what_is_left_out_from_build_info(built: tuple[str, Pa
     assert github.calls == []
     ci_build.main([*command, "--run", RUN_ID])
     assert [r["tag_name"] for r in github.drafts()] == ["v" + VERSION]
-    assert ["run", "download"] in [c[:2] for c in github.calls]        # compared with the run's artifact
+    assert github.fetched() == [9001]                                  # compared with the run's artifact
 
 
 # ---------------------------------------------------------------- the run that built it
@@ -630,7 +630,30 @@ def test_github_may_list_the_draft_a_little_late(tmp_path: Path, built: tuple[st
     if goes:
         assert draft(built, github) == "v" + VERSION
     else:
-        stopped(built, github, capsys, "0 drafts of v2.0.0")
+        stopped(built, github, capsys, "0 new drafts of v2.0.0")
+
+
+@pytest.mark.parametrize("ghosts", [{4, 5, 6, 7}, {5, 6}])
+@pytest.mark.parametrize("lag", [0, 1])
+def test_an_earlier_draft_just_deleted_is_not_taken_for_the_new_one(tmp_path: Path, built: tuple[str, Path],
+                                                                    ghosts: set[int], lag: int) -> None:
+    """GitHub's list can still show it, all along or again, with the new one or before it."""
+    github = GitHub(tmp_path / "gh")
+    github.add_draft(test_key.STABLE)
+    github.ghosts, github.lag = ghosts, lag
+    assert draft(built, github) == "v" + VERSION
+    (made,) = github.drafts()
+    assert made["made_here"] and len(github.deleted) == 1
+
+
+def test_a_draft_just_deleted_is_not_deleted_twice_after_a_failure(tmp_path: Path, built: tuple[str, Path],
+                                                                   capsys: pytest.CaptureFixture[str]) -> None:
+    """gh would fail on it, and hide what went wrong."""
+    github = GitHub(tmp_path / "gh", trouble="a damaged file")
+    github.add_draft(test_key.STABLE)
+    github.ghosts = {5, 6}
+    stopped(built, github, capsys, "didn't reach the draft")
+    assert github.releases == [] and len(github.deleted) == 2
 
 
 @pytest.mark.parametrize("version, sha, repo", [("2.0.0-dev.7", SHA, "o/r"), ("2.0", SHA, "o/r"),

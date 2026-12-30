@@ -452,6 +452,8 @@ This checks Ruff, Pyright, and check-manifest.
 
 check-manifest builds the source distribution using the locked setuptools and compares the files in the distribution with the files tracked by Git. It uses `MANIFEST.in` and the tracked project tree.
 
+This job installs with the version of uv that the signing and publishing jobs use, so that a `uv.lock` which that version cannot read, or finds out of date, fails here and not on `dev` after the merge. Then either write `uv.lock` with that version, or change the version and its checksum in the five jobs of `ci.yml` that have them.
+
 **2. Tests (Windows, Python 3.14)**
 
 Runs on the same pull requests and pushes.
@@ -829,6 +831,8 @@ It allows up to five open pull requests per ecosystem.
 
 These pull requests go through the same checks as other changes. They are never merged automatically.
 
+Merge them yourself. The run after a merge made by Dependabot itself is believed to get none of the repository's secrets, so its build could not be signed and nothing would be published. If that happens, start the workflow by hand afterwards: `gh workflow run ci.yml --ref dev`.
+
 ## Releasing
 
 Stable releases come from `master`. CI builds, signs and checks them and makes a draft release, and a person publishes the draft.
@@ -881,7 +885,7 @@ Merge each of these pull requests with **Create a merge commit**, not with a squ
 4. Commit, push the branch, and open a pull request **into `master`** (not into `dev`). It must have no conflict. If it has one, step 1 was not done.
 5. After the merge, wait for the run on `master`. Its summary says `the draft of v0.5.1 is ready, signed and checked`.
 
-   If the run fails, publish nothing. A draft that an earlier run made may still be on the Releases page: the summary names it, and it does not hold this run's changes. Fix the cause, then run the failed jobs again or merge the fix.
+   If the run fails, publish nothing. A draft that an earlier run made may still be on the Releases page: the summary names it, and it does not hold this run's changes. Fix the cause, then run the failed jobs again, merge the fix or start a new run: [docs/UPDATER_SIGNING.md](docs/UPDATER_SIGNING.md) says which.
 
 6. Open the draft on the repository's Releases page. It holds five files: the zip, its `.sha256`, `build-info.json`, the `.manifest.json` and the `.manifest.sig`. Read the notes and correct them if needed. Change nothing else.
 7. Publish it, as the latest release:

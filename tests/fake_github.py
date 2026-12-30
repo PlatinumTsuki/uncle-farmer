@@ -42,14 +42,20 @@ def artifact_zip(version: str) -> str:
 class FakeGitHub:
     """The gh CLI as those commands use it, for the release of version: the releases there are, the
     update_keys.py of each tag or commit (keys: the new build's), the run that built the zip with its
-    artifact, and every command it was given. trouble spoils the draft being made; before_list[n] is
-    done right before the list of releases is read for the n-th time."""
+    artifacts, and every command it was given. trouble spoils the draft being made; before_list[n] is
+    done right before the list of releases is read for the n-th time, and the lists whose numbers are in
+    ghosts still show what was deleted."""
 
     def __init__(self, folder: Path, version: str, keys: list[TrustedKey], trouble: str = "",
                  artifact: str = "") -> None:
-        self.folder, self.version, self.trouble, self.artifact = folder, version, trouble, artifact
+        self.folder, self.version, self.trouble = folder, version, trouble
         folder.mkdir()
+        # the run's artifacts of the build's name, by their id: the zip each holds, "" when it holds none
+        self.artifacts: dict[int, str] = {9001: artifact}
+        self.expired: set[int] = set()
         self.releases: list[dict[str, Any]] = []
+        self.deleted: list[dict[str, Any]] = []
+        self.ghosts: set[int] = set()
         self.sources = {SHA: "KEYS = %r" % keys}
         self.tags: dict[str, str] = {}
         self.calls: list[list[str]] = []
@@ -91,8 +97,9 @@ class FakeGitHub:
         self.releases.append(rel)
         return rel
 
-    def __call__(self, args: list[str]) -> str:
+    def __call__(self, args: list[str], save: str = "") -> str:
         self.calls.append(args)
+        assert bool(save) == args[1].endswith("/zip"), args
         if args[:2] == ["release", "create"]:
             return self.create(args)
         if args[:2] == ["release", "delete"]:
@@ -102,21 +109,33 @@ class FakeGitHub:
         if args[:2] == ["release", "download"]:
             shutil.copy(self.folder / args[args.index("--pattern") + 1], args[args.index("--dir") + 1])
             return ""
-        if args[:2] == ["run", "download"]:
-            assert args[2] == RUN_ID and args[args.index("--name") + 1] + ".zip" == artifact_zip(self.version)
-            if self.artifact:
-                shutil.copy(self.artifact, args[args.index("--dir") + 1])
-            return ""
         assert args[0] == "api", args
+        if save:
+            return self.give_artifact(int(args[1].split("/")[-2]), save)
         if args[1] == "--method":
             return self.change(args[2], int(args[3].rsplit("/", 1)[1]), args[4:])
         return self.read(args[1])
 
+    def give_artifact(self, number: int, save: str) -> str:
+        """An artifact as GitHub gives it: a zip of its files, here the build's."""
+        assert number not in self.expired
+        with zipfile.ZipFile(save, "w") as z:
+            z.writestr("build-info.json", "{}")
+            if self.artifacts[number]:
+                z.write(self.artifacts[number], artifact_zip(self.version))
+        return ""
+
+    def fetched(self) -> list[int]:
+        """The ids of the artifacts it was asked for."""
+        return [int(c[1].split("/")[-2]) for c in self.calls if c[1].endswith("/zip")]
+
     def change(self, method: str, number: int, fields: list[str]) -> str:
         """DELETE a release, or publish a draft with PATCH, by its number."""
+        assert number not in [r["id"] for r in self.deleted], "deleted already: gh fails (404)"
         (rel,) = [r for r in self.releases if r["id"] == number]
         if method == "DELETE":
             self.releases.remove(rel)
+            self.deleted.append(rel)
             return ""
         assert method == "PATCH" and fields == ["-F", "draft=false", "-F", "prerelease=true", "-f", "make_latest=false"]
         if self.trouble == "GitHub doesn't publish it":
@@ -126,6 +145,11 @@ class FakeGitHub:
 
     def read(self, path: str) -> str:
         assert path.startswith("repos/o/r/"), path
+        if "/artifacts?" in path:
+            name = artifact_zip(self.version)[:-len(".zip")]
+            assert path.endswith("/actions/runs/%s/artifacts?name=%s&per_page=100" % (RUN_ID, name))
+            return json.dumps({"total_count": len(self.artifacts), "artifacts": [
+                {"id": n, "name": name, "expired": n in self.expired} for n in sorted(self.artifacts, reverse=True)]})
         if "/actions/runs/" in path:
             assert path.endswith("/actions/runs/" + RUN_ID)
             return json.dumps(self.run)
@@ -136,7 +160,8 @@ class FakeGitHub:
             self.before_list.get(self.lists, lambda: None)()
             hidden = self.lag > 0 and any(c[:2] == ["release", "create"] for c in self.calls)
             self.lag -= hidden
-            return json.dumps([r for r in self.releases if not (hidden and r.get("made_here"))])
+            return json.dumps([r for r in self.releases if not (hidden and r.get("made_here"))]
+                              + (self.deleted if self.lists in self.ghosts else []))
         if "/contents/unclefarmer?" in path:
             names = ["updater.py"] + (["update_keys.py"] if path.rsplit("=", 1)[1] in self.sources else [])
             return json.dumps([{"name": n} for n in names])

@@ -8,6 +8,7 @@
                                     [--version <x.y.z>] [--sha <commit>]
     python ci_build.py is-published --version <version>
     python ci_build.py leftover-draft
+    python ci_build.py fetch --id <artifact id> --out DIR
 
 build is what the workflow's build job runs once every test job has passed. It changes nothing in
 how a release is made: build_exe.py builds the folder (with its own folder check) and release.py's
@@ -41,7 +42,12 @@ them too (docs/UPDATER_SIGNING.md).
 
 The zip must be the one its run on that branch built: GitHub is asked about the run (--run, this very
 run in CI), and the zip is compared with the SHA-256 the build job gave (--sha256) or, by hand, with
-the run's artifact fetched again. sign_release.py sign asks the same before it signs.
+the run's artifacts fetched again. sign_release.py sign asks the same before it signs.
+
+A run that was run again can hold several artifacts of one name, one for each time a job made it, and
+their ids don't follow the order they were made in: asking for a name can give an old one. So the
+workflow's jobs hand on the id of what they upload, and fetch unpacks the artifact of that id. By hand,
+the zip may be that of any of the run's builds.
 
 A version that is already published is left as it is, and both say so. The new one goes up as a draft,
 which is read back and compared before anything else. publish-dev then publishes it as a GitHub
@@ -82,7 +88,7 @@ import time
 import zipfile
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import Any, Protocol, cast
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
@@ -338,15 +344,24 @@ def verify_agent(jar: str) -> None:
 
 
 # ------------------------------------------------------------- the releases on GitHub, and their notes
-Runner = Callable[[list[str]], str]
+class Runner(Protocol):
+    """gh(), or what stands in for it in a test."""
+    def __call__(self, args: list[str], save: str = "") -> str: ...
 
 
-def gh(args: list[str]) -> str:
-    """Run the gh CLI and return what it printed; a failure stops the job with gh's own words."""
-    r = subprocess.run(["gh"] + args, capture_output=True, encoding="utf-8", errors="replace")
+def gh(args: list[str], save: str = "") -> str:
+    """Run the gh CLI and return what it printed; a failure stops the job with gh's own words. save: a
+    file that gets it instead, byte for byte ("" is returned): an artifact is no text."""
+    with open(save, "wb") if save else contextlib.nullcontext(subprocess.PIPE) as printed:
+        r = subprocess.run(["gh"] + args, stdout=printed, stderr=subprocess.PIPE, encoding="utf-8", errors="replace")
     if r.returncode != 0:
-        fail("gh %s failed: %s" % (" ".join(args[:3]), (r.stderr or r.stdout).strip()))
-    return r.stdout
+        fail("gh %s failed: %s" % (" ".join(args[:3]), (r.stderr or r.stdout or "").strip()))
+    return r.stdout or ""
+
+
+def save_artifact(repo: str, number: int, path: str, run: Runner) -> None:
+    """The zip GitHub makes of an artifact's files, by the artifact's own id."""
+    run(["api", "repos/%s/actions/artifacts/%d/zip" % (repo, number)], path)
 
 
 def _version_key(v: str) -> tuple[int, ...]:
@@ -656,20 +671,20 @@ def stable_notes(version: str, changelog: str) -> str:
     return cut_notes(unreleased_changes(changelog)) or "Uncle Farmer " + version
 
 
-def check_draft(build: Build, files: list[str], run: Runner) -> dict[str, Any]:
+def check_draft(build: Build, files: list[str], there: set[int], run: Runner) -> dict[str, Any]:
     """The draft as GitHub shows it, once it holds exactly these files, whole, and an updater would
-    pick the zip and its signature out of it."""
+    pick the zip and its signature out of it. there: the releases from before, which are not it."""
     from unclefarmer import updater
     tag, repo = build.tag, build.repo
     found: list[dict[str, Any]] = []
     for attempt in range(DRAFT_TRIES):
         if attempt:
             time.sleep(DRAFT_WAIT)
-        found = drafts_of(tag, _releases(repo, run))
+        found = [rel for rel in drafts_of(tag, _releases(repo, run)) if rel["id"] not in there]
         if found:
             break
     if len(found) != 1:
-        fail("%d drafts of %s are on GitHub instead of one" % (len(found), tag))
+        fail("%d new drafts of %s are on GitHub instead of one" % (len(found), tag))
     there = {str(a.get("name")): a for a in found[0].get("assets", [])}
     if sorted(there) != sorted(os.path.basename(f) for f in files):
         fail("the draft of %s holds %s" % (tag, ", ".join(sorted(there)) or "no file"))
@@ -688,7 +703,8 @@ def check_draft(build: Build, files: list[str], run: Runner) -> dict[str, Any]:
 def make_draft(build: Build, files: list[str], title: str, notes: str, there: set[int], run: Runner,
                *more: str) -> dict[str, Any]:
     """Make the draft of this release with these files and check it, or take it away again. there: the
-    numbers of the releases that were on GitHub before, which are not this one. Returns it."""
+    numbers of the releases that were on GitHub before, which are not this one: also those just deleted,
+    since GitHub's list can still show them for a moment. Returns it."""
     path = os.path.join(os.path.dirname(files[0]), "notes.md")
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(notes)
@@ -697,7 +713,7 @@ def make_draft(build: Build, files: list[str], title: str, notes: str, there: se
         # the notes in a file: Windows takes no command line as long as they can be
         run(["release", "create", build.tag, *files, "--repo", build.repo, "--target", build.sha, "--draft", *more,
              "--title", title, "--notes-file", path])
-        return check_draft(build, files, run)
+        return check_draft(build, files, there, run)
     except (Exception, SystemExit):
         # gh leaves a draft whose files didn't all arrive; one that was there before is not this one
         remove_drafts(build.tag, build.repo, run, lambda number: number not in there)
@@ -759,6 +775,24 @@ def _run_number(build: Build, run: Runner) -> int:
     return int(got["run_number"])
 
 
+def zips_of_the_run(build: Build, run: Runner) -> list[str]:
+    """The SHA-256 of the build's zip in each artifact of its name that the run still holds: one for each
+    time the build job ran."""
+    name = zip_name("development" if build.channel == "dev" else "production", build.version, build.sha)
+    listed: dict[str, Any] = json.loads(run(["api", "repos/%s/actions/runs/%s/artifacts?name=%s&per_page=100" % (
+        build.repo, build.run_id, name[:-len(".zip")])]))
+    sums: list[str] = []
+    with tempfile.TemporaryDirectory() as folder:
+        for artifact in listed["artifacts"]:
+            if artifact.get("expired"):
+                continue
+            path = os.path.join(folder, "%d.zip" % artifact["id"])
+            save_artifact(build.repo, artifact["id"], path, run)
+            with contextlib.suppress(zipfile.BadZipFile, KeyError), zipfile.ZipFile(path) as z, z.open(name) as f:
+                sums.append(hashlib.file_digest(f, "sha256").hexdigest())
+    return sums
+
+
 def confirmed_number(build: Build, run: Runner = gh) -> int:
     """The run's number, the only sequence number its release may be signed with, once GitHub confirms
     that this run on dev or master built this very zip."""
@@ -766,15 +800,11 @@ def confirmed_number(build: Build, run: Runner = gh) -> int:
     if (str(build.info.get("workflow_run_id")), str(build.info.get("workflow_run_number"))) != (
             build.run_id, str(number)):
         fail("build-info.json beside the zip is not of the run %s (number %d)" % (build.run_id, number))
-    digest, theirs = sha256_of(build.zip_path), build.sha256.lower()
-    if not theirs:
-        name = zip_name("development" if build.channel == "dev" else "production", build.version, build.sha)
-        with tempfile.TemporaryDirectory() as folder:
-            run(["run", "download", build.run_id, "--repo", build.repo, "--name", name[:-len(".zip")], "--dir", folder])
-            path = os.path.join(folder, name)
-            theirs = sha256_of(path) if os.path.isfile(path) else "none"
-    if digest != theirs:
-        fail("the zip is not the one the run %s built (SHA-256 %s, the run's %s)" % (build.run_id, digest, theirs))
+    digest = sha256_of(build.zip_path)
+    theirs = [build.sha256.lower()] if build.sha256 else zips_of_the_run(build, run)
+    if digest not in theirs:
+        fail("the zip is not the one the run %s built (SHA-256 %s, the run's %s)"
+             % (build.run_id, digest, ", ".join(theirs) or "none"))
     return number
 
 
@@ -832,8 +862,10 @@ def refuse_to_replace(rel: dict[str, Any], build: Build, number: int, keys: list
 
 def make_way(build: Build, number: int, keys: list[update_keys.TrustedKey], run: Runner) -> set[int] | None:
     """Take away the earlier drafts of this version that may be replaced. GitHub is asked again before
-    and after: None when the version was published meanwhile, else the releases there are, by number."""
+    and after: None when the version was published meanwhile, else the numbers of the releases seen, the
+    deleted ones included."""
     releases = _releases(build.repo, run)
+    there = {rel["id"] for rel in releases}
     if not _may_go_on(build, releases):
         return None
     for rel in drafts_of(build.tag, releases):
@@ -842,7 +874,7 @@ def make_way(build: Build, number: int, keys: list[update_keys.TrustedKey], run:
     if judged:
         remove_drafts(build.tag, build.repo, run, judged.__contains__)
     releases = _releases(build.repo, run)
-    return {rel["id"] for rel in releases} if _may_go_on(build, releases) else None
+    return there | {rel["id"] for rel in releases} if _may_go_on(build, releases) else None
 
 
 def taken_by_players(build: Build, upload: str, digest: str, signature_dir: str, keys: list[update_keys.TrustedKey],
@@ -876,7 +908,7 @@ def taken_by_players(build: Build, upload: str, digest: str, signature_dir: str,
 def unsigned_dev(build: Build, releases: list[dict[str, Any]], run: Runner) -> set[int]:
     """Before a development build goes out without a signature, its version listing no key for them:
     stop when the newest copies out there want one, then take away the pre-release and the drafts of
-    this same run. Returns the releases there are, by number."""
+    this same run. Returns the numbers of the releases seen, the deleted ones included."""
     from unclefarmer import update_trust
     for rel in published_dev(releases)[:1]:
         if update_trust.must_be_signed(keys_at(rel["tag_name"], build.repo, run), "dev"):
@@ -886,7 +918,7 @@ def unsigned_dev(build: Build, releases: list[dict[str, Any]], run: Runner) -> s
         print("== replacing the earlier %s" % build.tag, flush=True)
         run(["release", "delete", build.tag, "--repo", build.repo, "--cleanup-tag", "--yes"])
     remove_drafts(build.tag, build.repo, run, lambda number: True)
-    return {rel["id"] for rel in _releases(build.repo, run)}
+    return {rel["id"] for rel in releases + _releases(build.repo, run)}
 
 
 def publish_draft(build: Build, draft: dict[str, Any], run: Runner) -> dict[str, Any]:
@@ -993,6 +1025,24 @@ def say_published(version: str, repo: str | None = None, run: Runner = gh) -> bo
     return published
 
 
+def fetch(number: str, out: str, repo: str | None = None, run: Runner = gh) -> None:
+    """Unpack into out the artifact of this id, which the job that uploaded it gave."""
+    repo = repo or os.environ.get("GITHUB_REPOSITORY") or ""
+    if not re.fullmatch(r"[0-9]+", number) or not re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
+        fail("not an artifact's id (%r), or no repository (%r)" % (number, repo))
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "artifact.zip")
+        save_artifact(repo, int(number), path, run)
+        try:
+            with zipfile.ZipFile(path) as z:
+                z.extractall(out)
+                names = z.namelist()
+        except zipfile.BadZipFile as e:
+            fail("the artifact %s didn't come whole: %s" % (number, e))
+            return
+    print("fetched the artifact %s: %s" % (number, ", ".join(names)), flush=True)
+
+
 def leftover_draft(repo: str | None = None, run: Runner = gh) -> None:
     """name_left_drafts() for the version in this checkout; nothing while stable releases aren't signed."""
     from unclefarmer import __version__
@@ -1031,6 +1081,10 @@ def main(argv: list[str] | None = None) -> None:
     i = sub.add_parser("is-published", help="say whether this version is published already (CI)")
     i.add_argument("--version", required=True)
     sub.add_parser("leftover-draft", help="name the drafts of this version left on GitHub (CI on master, after a failure)")
+    f = sub.add_parser("fetch", help="unpack an artifact of a run, by its id (CI)")
+    f.add_argument("--id", required=True, help="the artifact's id: the last number of its address")
+    f.add_argument("--out", required=True, help="the folder to unpack it into")
+    f.add_argument("--repo", default="", help="owner/name (default: GITHUB_REPOSITORY)")
     a = ap.parse_args(argv)
     if a.cmd == "build":
         build(a.type, os.path.abspath(a.out))
@@ -1044,6 +1098,8 @@ def main(argv: list[str] | None = None) -> None:
         say_published(a.version)
     elif a.cmd == "leftover-draft":
         leftover_draft()
+    elif a.cmd == "fetch":
+        fetch(a.id, a.out, a.repo)
     else:
         verify_agent(a.jar)
 

@@ -11,9 +11,11 @@ import re
 import shutil
 import struct
 import subprocess
+import sys
 import zipfile
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from conftest import returning, stand_in
@@ -328,6 +330,7 @@ def test_prune_orders_by_version_not_by_text() -> None:
 def test_a_re_run_of_an_unsigned_build_replaces_its_own_pre_release(tmp_path: Path) -> None:
     gh = FakeGitHub(tmp_path / "gh", DEV, [])
     earlier, draft = gh.add(DEV), gh.add(DEV, draft=True)
+    gh.ghosts = {4}                                            # the list still shows the draft it deleted
     unsigned(tmp_path, gh)
     assert deleted(gh) == ["v" + DEV] and gh.published() == ["v" + DEV]
     assert earlier not in gh.releases and draft not in gh.releases
@@ -361,6 +364,57 @@ def test_publishing_needs_a_dev_version_a_commit_and_a_repository(tmp_path: Path
     with pytest.raises(SystemExit):
         unsigned(tmp_path, gh, version, sha, repo)
     assert gh.calls == []
+
+
+def test_what_gh_prints_can_go_to_a_file_byte_for_byte(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                        capsys: pytest.CaptureFixture[str]) -> None:
+    """gh played by a small Python script: its argument is what it writes, and it fails without one."""
+    script = "import sys; a = sys.argv[1]; sys.stderr.write('' if a else 'gh: Not Found'); " \
+             "sys.stdout.buffer.write(bytes.fromhex(a)); sys.exit(not a)"
+    real = cast(Callable[..., subprocess.CompletedProcess[str]], subprocess.run)
+
+    def played(command: list[str], **more: Any) -> subprocess.CompletedProcess[str]:
+        assert command[0] == "gh"
+        return real([sys.executable, "-I", "-c", script, *command[1:]], **more)
+    monkeypatch.setattr(ci_build.subprocess, "run", played)
+    path = tmp_path / "artifact.zip"
+    assert ci_build.gh(["504b00ff0d0a0a"], str(path)) == "" and path.read_bytes() == b"PK\x00\xff\r\n\n"
+    assert ci_build.gh(["c3a9"]) == "\u00e9"
+    for save in ("", str(path)):
+        with pytest.raises(SystemExit):
+            ci_build.gh([""], save)
+        assert "failed: gh: Not Found" in capsys.readouterr().out
+
+
+def test_an_artifact_is_fetched_by_its_id(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                          capsys: pytest.CaptureFixture[str]) -> None:
+    """The workflow's command, in a run that holds two builds of the same name."""
+    old, new = (release_build(tmp_path / name, DEV, extra=name) for name in ("old", "new"))
+    gh = FakeGitHub(tmp_path / "gh", DEV, [])
+    gh.artifacts = {9001: new, 9002: old}               # the ids don't follow the order of the builds
+    monkeypatch.setattr(ci_build.fetch, "__defaults__", (None, gh))
+    monkeypatch.setenv("GITHUB_REPOSITORY", "o/r")
+    out = tmp_path / "dist" / "ci"
+    ci_build.main(["fetch", "--id", "9001", "--out", str(out)])
+    assert sorted(p.name for p in out.iterdir()) == ["UncleFarmer-dev-0123456.zip", "build-info.json"]
+    assert (out / "UncleFarmer-dev-0123456.zip").read_bytes() == Path(new).read_bytes() and gh.fetched() == [9001]
+    assert "UncleFarmer-dev-0123456.zip" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("number, repo, why", [("", "o/r", "not an artifact's id"), ("UncleFarmer-dev", "o/r", "id"),
+                                               ("9001", "", "no repository"), ("9001", "o/r", "didn't come whole")])
+def test_an_artifact_that_cannot_be_fetched_stops_the_job(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, number: str,
+                                                          repo: str, why: str,
+                                                          capsys: pytest.CaptureFixture[str]) -> None:
+    """An empty id is what a job gets when the one before it uploaded nothing."""
+    monkeypatch.delenv("GITHUB_REPOSITORY", raising=False)
+
+    def cut_short(args: list[str], save: str = "") -> str:
+        Path(save).write_bytes(b"PK\x03\x04 and no more")
+        return ""
+    with pytest.raises(SystemExit):
+        ci_build.fetch(number, str(tmp_path / "out"), repo, cut_short)
+    assert why in capsys.readouterr().out and not (tmp_path / "out").exists()
 
 
 def workflow() -> tuple[str, dict[str, str]]:
@@ -405,6 +459,19 @@ def test_the_workflow_signs_in_one_job_and_checks_in_another(channel: str, signe
         assert "ZIP_SHA256: ${{ needs.build.outputs.sha256 }}\n" in job and '--sha256 "$ZIP_SHA256"' in job
         assert "runs-on: windows-latest" in job
     assert '--run "$GITHUB_RUN_ID"' in take
+    # fetched by the ids the uploads gave: after a run was run again, a name can stand for an old artifact
+    for job, wanted in ((sign, [("BUILD_ID", "build.outputs.artifact_id", "dist/ci")]),
+                        (take, [("BUILD_ID", "build.outputs.artifact_id", "dist/ci"),
+                                ("SIGNATURE_ID", signer + ".outputs.signature_id", "dist/sign")])):
+        assert re.findall(r'(\w+): \$\{\{ needs\.(\S+) \}\}\n        run: \.venv/Scripts/python\.exe ci_build\.py fetch '
+                          r'--id "\$\1" --out (\S+)\n', job) == wanted
+        assert job.count("ci_build.py fetch --id") == len(wanted) and "actions: read" in job
+    assert "gh run download \"" not in sign + take and "uses: actions/download-artifact" not in head + everything_else
+    for job, name, output, upload in ((jobs["build"], "Upload the build", "artifact_id", "upload"),
+                                      (sign, "Keep the signature for ", "signature_id", "keep")):
+        assert "      %s: ${{ steps.%s.outputs.artifact-id }}\n" % (output, upload) in job
+        kept = job.split("- name: " + name, 1)[1].split("- name:", 1)[0]
+        assert "        id: %s\n" % upload in kept and "uses: actions/upload-artifact@" in kept
     # a version already out is never signed again: that is known before the step with the secrets
     asked = sign.split("- name: See whether", 1)[1].split("- name:", 1)[0]
     assert "id: version\n" in asked and "ci_build.py is-published" in asked
@@ -431,10 +498,17 @@ def test_the_workflow_names_the_drafts_left_after_a_failure_on_master() -> None:
     assert named and set(named[1].split(", ")) == jobs.keys() - {"sign-dev", "publish-dev", "leftover-draft"}
     assert "contains(needs.*.result, 'failure')" in left and "github.ref == 'refs/heads/master' }}\n" in left
     assert "ci_build.py leftover-draft\n" in left and "${{ secrets." not in left and left.count("run:") == 1
-    # one version of uv beside the keys, changed in every place together
-    pins = [re.findall(r'\n          version: "(\S+)"\n          checksum: "([0-9a-f]{64})"\n', jobs[name])
-            for name in ("sign-dev", "publish-dev", "sign-stable", "draft-stable")]
-    assert all(len(found) == 1 for found in pins) and len({found[0] for found in pins}) == 1
+
+
+def test_the_uv_beside_the_keys_is_one_version_that_reads_the_lock_in_pull_requests() -> None:
+    """Changed in every place together. A uv.lock that this version can't read, or finds out of date,
+    fails a check of the pull request, and not the signing after the merge."""
+    _head, jobs = workflow()
+    pinned = {name: found for name, job in jobs.items()
+              if (found := re.findall(r'\n          version: "(\S+)"\n          checksum: "([0-9a-f]{64})"\n', job))}
+    assert pinned.keys() == {"static", "sign-dev", "publish-dev", "sign-stable", "draft-stable"}
+    assert len({tuple(found) for found in pinned.values()}) == 1 and len(pinned["static"]) == 1
+    assert "        run: uv sync --locked\n" in jobs["static"] and "    if: " not in jobs["static"]
 
 
 @pytest.mark.skipif(shutil.which("uv") is None, reason="needs uv to inspect the lock")
