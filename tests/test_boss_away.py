@@ -688,6 +688,53 @@ def test_one_notice_a_map_every_ten_minutes_at_most() -> None:
     assert len(sender.lines) == 3                 # another map has its own ten minutes
 
 
+class Chatty(Sender):
+    """A sender whose game tells the news too."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.news: list[dict[str, Any]] = []
+
+    def json(self, line: str) -> dict[str, Any]:
+        return {"last": len(self.news), "chat": self.news[int(line.split()[1]):]}
+
+
+def reported(seconds: float, dies: str = "", *, in_sight: bool = False) -> int:
+    """How many notices were sent when a boss seen once is seen again under the same id after seconds;
+    dies: the news says that boss died meanwhile, with ours in sight all along or not."""
+    from test_bosszone import spoken_death
+    w, _sender = told_walker([4])
+    sender = Chatty()
+    w.a = sender   # type: ignore[attr-defined]
+    snap = worm_snap()
+    nobody: dict[str, Any] = {"self": snap["self"], "entities": []}
+    bosses.announce(as_bot(w), snap, 5121)
+    if dies:
+        sender.news.append({"channel": bosses.DEATH_CHANNEL, "text": spoken_death(dies)})
+    for _look in range(int(seconds // 10)):
+        w.clock.advance(10)
+        bosses.announce(as_bot(w), snap if in_sight else nobody, 5121)
+    bosses.announce(as_bot(w), snap, 5121)
+    return len(sender.lines)
+
+
+def test_a_boss_back_from_the_dead_under_the_same_number_is_told_again() -> None:
+    # one message for the whole run: the new boss had the id of the one before it
+    assert reported(1200) == 1                                  # out of sight for a while, not dead
+    assert reported(1200, "death worm") == 2
+    assert reported(1200, "lich king") == 1                     # another boss's death
+    assert reported(300, "death worm") == 1                     # ten minutes a map at most, as ever
+
+
+def test_a_boss_unseen_for_long_is_told_again() -> None:
+    assert reported(bosses.NOTICE_AGAIN + 10) == 2
+
+
+def test_a_boss_in_sight_all_along_is_told_once() -> None:
+    assert reported(bosses.NOTICE_AGAIN + 600, in_sight=True) == 1
+    assert reported(1200, "death worm", in_sight=True) == 1     # one of its name died elsewhere
+
+
 def test_a_room_the_game_refuses_is_said_and_the_others_still_get_it() -> None:
     w, sender = told_walker([4, 5], answers={5: "not in an international room"})
     bosses.announce(as_bot(w), worm_snap(), 5121)

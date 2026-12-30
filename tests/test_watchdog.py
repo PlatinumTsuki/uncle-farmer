@@ -40,7 +40,7 @@ class Farmer:
         self.drawn += 1
         return self.cells[self.drawn % len(self.cells)] if self.cells else None
 
-    def walk_to(self, cell: tuple[float, float]) -> str:
+    def walk_to(self, cell: tuple[float, float], near: Any = None) -> str:
         self.walked.append(cell)
         return "arrived"
 

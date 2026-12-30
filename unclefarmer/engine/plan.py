@@ -3,7 +3,7 @@
     {
       "name": "Turkey cave",
       "spots": [ {"map": 5302, "minutes": 0, "kills": 0, "drop_minutes": 0, "patrol": "full",
-                  "area": null, "only": "", "skip": "", "elites": "fight"} ],
+                  "area": null, "only": "", "skip": "", "elites": "fight", "bosses": "seen"} ],
       "rotation": "round",               # several spots: "round" (in turn, again and again) or "once"
       "stop_after_minutes": 300,         # 0 = no limit
       "stop_at_clock": "",               # "HH:MM", empty = no
@@ -52,7 +52,7 @@ PLAN_DEFAULTS: dict[str, Any] = {
 }
 
 STEP_DEFAULTS: dict[str, Any] = {"map": 5121, "minutes": 30, "kills": 0, "drop_minutes": 0, "patrol": "random",
-                 "area": None, "only": "", "skip": "", "elites": "fight", "points": [], "nogo": []}
+                 "area": None, "only": "", "skip": "", "elites": "fight", "bosses": "seen", "points": [], "nogo": []}
 DROP_DAY = 7 * 60     # minutes of drop time the game gives a day, the same for every character
 END_HOWS = ("start", "place", "hearthstone", "safe", "here")
 PLAN_EXPORT_FORMAT = "unclefarmer-plan"
@@ -81,6 +81,7 @@ class Spot(BaseModel):
     only: str = STEP_DEFAULTS["only"]
     skip: str = STEP_DEFAULTS["skip"]
     elites: str = STEP_DEFAULTS["elites"]
+    bosses: str = STEP_DEFAULTS["bosses"]     # "avoid": out of the boss zones even with no boss around
     points: list[list[int]] = Field(default_factory=list[list[int]])   # patrol "points": x, y each
     nogo: list[list[int]] = Field(default_factory=list[list[int]])     # no-go circles: x, y, radius each
 
@@ -231,6 +232,8 @@ def farm_line(s: dict[str, Any], several: bool, until: str = "") -> str:
         opts.append("skip=%s" % _q(s["skip"]))
     if s.get("elites") == "avoid":
         opts.append("elites=avoid")
+    if s.get("bosses") == "avoid":
+        opts.append("bosses=avoid")
     if until:
         opts.append(until)                  # until= takes the rest of the line: last
     return "farm " + " ".join(opts)

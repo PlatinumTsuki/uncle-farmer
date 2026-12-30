@@ -79,6 +79,7 @@ FARM_KINDS = ("field", "transit")            # ...and those of them the wait may
 DOOR_DETOUR = 60.0     # steps further a door to a map we may farm may be than the nearest door
 DEATH_CHANNEL = 34     # the game's news channel, which says a boss's death (death_news)
 NEWS_EVERY = 3.0       # seconds between looks at the news during a wait away
+DEATH_SHOWS = 5.0      # seconds a boss the game said is dead may still look alive in front of us
 STUCK_FOR = 30.0       # seconds no fight or walk is broken off for a boss after keep_away found nothing to do
 BOSS_DEATH_WINDOW = 120.0   # a boss's hit on us this long before we were back from a death: it killed us
 BOSS_LAST_HIT = 15.0   # seconds between a boss's last hit and the last hit of all for that boss to be the killer
@@ -365,6 +366,7 @@ def _tell(bot: Bot, e: dict[str, Any], keep: float, n: int) -> None:
 # server. Never the map's channel: whoever is on the map sees the boss for themselves.
 NOTICE_ROOMS = (4, 3, 5, 0)
 NOTICE_EVERY = 600.0   # seconds: one notice a map at most this often (a boss that comes and goes)
+NOTICE_AGAIN = 1800.0  # seconds without seeing a boss before it is told as a new one
 
 
 def notice_rooms(p: dict[str, Any]) -> list[int]:
@@ -408,20 +410,26 @@ def refused_why(answer: str) -> str:
 
 def announce(bot: Bot, snap: dict[str, Any], map_id: int) -> None:
     """Tell the ticked chat rooms of each boss that comes into sight: once a boss on a map, and once
-    a map every NOTICE_EVERY at most (a second boss within that time isn't told). The game takes
-    any line for the team or the gang - one with no team goes nowhere, unsaid -; a character in
-    no gang isn't sent one, and a refused international line is said in the log. The farm goes on."""
+    a map every NOTICE_EVERY at most (a second boss within that time isn't told). A boss that comes
+    back takes the id of the one before it: the game having said that one dead meanwhile, or
+    NOTICE_AGAIN without seeing it, makes it another. The game takes any line for the team or the
+    gang - one with no team goes nowhere, unsaid -; a character in no gang isn't sent one, and a
+    refused international line is said in the log. The farm goes on."""
     rooms = notice_rooms(bot.p)
     if not rooms:
         return
-    told: set[tuple[int, int]] = bot.__dict__.setdefault("boss_noticed", set())
+    told: dict[tuple[int, int], Sighting] = bot.__dict__.setdefault("boss_noticed", {})
     last: dict[int, float] = bot.__dict__.setdefault("boss_noticed_at", {})
+    now = bot.clock.time()
+    for key, was in list(told.items()):        # (also what keeps their deaths listened for)
+        if now - was.seen > NOTICE_AGAIN or (now - was.seen > DEATH_SHOWS and was.dead()):
+            del told[key]
     for boss in in_sight(snap):
         key = (int(map_id), boss["id"])        # (the game's monster ids are only the map's)
         if key in told:
+            told[key].again()
             continue
-        told.add(key)
-        now = bot.clock.time()
+        told[key] = Sighting(bot, str(boss.get("name") or ""))
         if now - last.get(int(map_id), -NOTICE_EVERY) < NOTICE_EVERY:
             continue
         last[int(map_id)] = now
@@ -722,7 +730,7 @@ def death_said(boss: str) -> re.Pattern[str] | None:
     return deaths().get(name) or re.compile(r"^\s*%s\s*:\s*damn\b" % r"\s+".join(map(re.escape, name.split())), re.I)
 
 
-class _DeathNews:
+class DeathNews:
     """Called during a wait away: True once the game's news has said this boss died, since the wait
     began. The chat is read every NEWS_EVERY seconds at most; an agent without the chat, or one that
     doesn't answer for a moment, only leaves the wait as long as it was."""
@@ -759,8 +767,32 @@ class _DeathNews:
         return self.heard
 
 
-def death_news(bot: Bot, boss: str) -> _DeathNews:
-    return _DeathNews(bot, boss)
+def death_news(bot: Bot, boss: str) -> DeathNews:
+    return DeathNews(bot, boss)
+
+
+class Sighting:
+    """A boss seen on a map: when last (seen), and whether the game has said since that it died."""
+
+    def __init__(self, bot: Bot, boss: str) -> None:
+        self.bot, self.boss = bot, boss
+        self.seen = bot.clock.time()
+        self.news = death_news(bot, boss)
+        self.heard: float | None = None       # when its death was said with a boss of that name in front of us
+
+    def again(self) -> None:
+        """It is in sight, alive. The news names no map: one still alive DEATH_SHOWS after a death was
+        said isn't the one that died, and its own death is listened for from now on."""
+        self.seen = self.bot.clock.time()
+        if not self.news():
+            return
+        if self.heard is None:
+            self.heard = self.seen
+        elif self.seen - self.heard > DEATH_SHOWS:
+            self.news, self.heard = death_news(self.bot, self.boss), None
+
+    def dead(self) -> bool:
+        return self.news()
 
 
 def _stand_by(bot: Bot, wait: float, done: Callable[[], bool] | None) -> None:

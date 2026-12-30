@@ -1391,6 +1391,9 @@ msgstr ""
 msgid "Always leave this many in the &bag:"
 msgstr "Toujours laisser ce nombre dans le &sac :"
 
+msgid "Always stay away from &boss zones"
+msgstr "Toujours éviter les zones de &boss"
+
 msgid "An older Uncle Farmer agent is installed. Press Install to update it."
 msgstr ""
 "Un ancien agent d'Uncle Farmer est installé. Appuyez sur Installer pour le mettre à jour."
@@ -5617,9 +5620,9 @@ msgid "Skip an area whose &saturation is under this percent:"
 msgstr "Ignorer une zone dont la &saturation est sous ce pourcentage :"
 
 msgid ""
-"Skip this list when the run starts on its first farming &map (a Stop, then a start again where it was farming)"
+"Skip this list when the run starts on its first farming &map, or next to it"
 msgstr ""
-"Ignorer cette liste quand la partie commence sur sa première carte de far&ming (un arrêt, puis un nouveau départ là où elle farmait)"
+"Ignorer cette liste quand la partie commence sur sa première carte de far&ming, ou juste à côté"
 
 msgid "Snow mountain prince"
 msgstr "Snow mountain prince"
@@ -8203,6 +8206,9 @@ msgstr "blocs imbriqués trop profondément (plus de {max})"
 msgid "blue"
 msgstr "bleues"
 
+msgid "bosses is seen or avoid"
+msgstr "bosses vaut seen ou avoid"
+
 msgid "bought {item} for {n} arnebia"
 msgstr "{item} acheté pour {n} arnebia"
 
@@ -9646,6 +9652,9 @@ msgid ""
 msgstr ""
 "keep_level prend l'expérience qui doit encore manquer pour le niveau suivant, de 0 à {most} : {what}"
 
+msgid "keeping out of the boss zone while {boss} is around"
+msgstr "zone de boss évitée tant que {boss} est là"
+
 msgid "kept for its bonus: {piece}"
 msgstr "gardée pour son bonus : {piece}"
 
@@ -10017,6 +10026,9 @@ msgstr "il faut {n} {item} ({k} manquants)"
 
 msgid "never again"
 msgstr "plus jamais"
+
+msgid "never in boss zones"
+msgstr "jamais dans les zones de boss"
 
 msgid "new"
 msgstr "nouveau"
@@ -11017,6 +11029,11 @@ msgstr "résurrection"
 
 msgid "riding {beast}"
 msgstr "sur {beast}"
+
+msgid ""
+"right next to {map}, where this run farms first - the Before farming list is skipped"
+msgstr ""
+"juste à côté de {map}, premier lieu de farm de cette partie - liste Avant le farming sautée"
 
 msgid "rings"
 msgstr "anneaux"
@@ -13812,6 +13829,12 @@ msgid "{boss} (a boss) killed us on {map} - waiting {n} s before going back"
 msgstr ""
 "{boss} (un boss) nous a tués sur {map} - attente de {n} s avant d'y retourner"
 
+msgid "{boss} is dead - farming the boss zone again"
+msgstr "{boss} est mort - la zone de boss est de nouveau farmée"
+
+msgid "{boss} not seen for {n} min - farming the boss zone again"
+msgstr "{boss} pas vu depuis {n} min - la zone de boss est de nouveau farmée"
+
 msgid "{buffer} ({n} new)"
 msgstr "{buffer} ({n} nouveaux)"
 
@@ -15634,6 +15657,11 @@ msgstr "{zone} ({map}) est une zone dangereuse : le bot n'y entre pas"
 
 #~ msgid "Share arnebia in a &secret room"
 #~ msgstr "Partager l'arnebia dans une salle &secrète"
+
+#~ msgid ""
+#~ "Skip this list when the run starts on its first farming &map (a Stop, then a start again where it was farming)"
+#~ msgstr ""
+#~ "Ignorer cette liste quand la partie commence sur sa première carte de far&ming (un arrêt, puis un nouveau départ là où elle farmait)"
 
 #~ msgid "Sound Silencer"
 #~ msgstr "Sound Silencer"

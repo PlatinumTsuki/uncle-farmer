@@ -433,9 +433,9 @@ PLAN: dict[str, Any] = {
     "stop_when_item": "", "stop_when_item_below": 0, "drop_keep_minutes": 20, "level_keep_xp": 0,
     "end": {"how": "start"},
     "spots": [{"map": 5121, "minutes": 40, "kills": 0, "drop_minutes": 0, "patrol": "random", "area": None, "only": "",
-               "skip": "", "elites": "fight", "points": [], "nogo": []},
+               "skip": "", "elites": "fight", "bosses": "seen", "points": [], "nogo": []},
               {"map": 5281, "minutes": 30, "kills": 0, "drop_minutes": 0, "patrol": "random", "area": [1, 2, 30, 40],
-               "only": "", "skip": "", "elites": "avoid", "points": [], "nogo": [[5, 6, 3]]}]}
+               "only": "", "skip": "", "elites": "avoid", "bosses": "avoid", "points": [], "nogo": [[5, 6, 3]]}]}
 
 
 def test_the_plan_window_saves_the_players_plan_exactly_as_it_was(frame: Any) -> None:

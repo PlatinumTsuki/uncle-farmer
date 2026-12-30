@@ -1387,6 +1387,9 @@ msgstr ""
 msgid "Always leave this many in the &bag:"
 msgstr "&Hamesha itne baste mein rakhein:"
 
+msgid "Always stay away from &boss zones"
+msgstr "&Boss zones se hamesha door rahein"
+
 msgid "An older Uncle Farmer agent is installed. Press Install to update it."
 msgstr "Purana Uncle Farmer agent install hai. Update ke liye Install dabayein."
 
@@ -5585,9 +5588,9 @@ msgid "Skip an area whose &saturation is under this percent:"
 msgstr "Jis area ki sat&uration is percent se kam ho usay chhor do:"
 
 msgid ""
-"Skip this list when the run starts on its first farming &map (a Stop, then a start again where it was farming)"
+"Skip this list when the run starts on its first farming &map, or next to it"
 msgstr ""
-"Yeh list chhor dein jab run apne pehle farming &map par shuru ho (Stop, phir wahin dobara shuru jahan farming ho rahi thi)"
+"Yeh list chhor dein jab run apne pehle farming &map par ya us ke bilkul saath shuru ho"
 
 msgid "Snow mountain prince"
 msgstr "Snow mountain prince"
@@ -8143,6 +8146,9 @@ msgstr "blocks bohat zyada nested hain ({max} se zyada)"
 msgid "blue"
 msgstr "neela"
 
+msgid "bosses is seen or avoid"
+msgstr "bosses seen ya avoid hota hai"
+
 msgid "bought {item} for {n} arnebia"
 msgstr "{item} {n} arnebia mein khareeda"
 
@@ -9583,6 +9589,9 @@ msgid ""
 msgstr ""
 "keep_level ko woh experience chahiye jo agle level ke liye baqi rehna chahiye, 0 se {most} tak: {what}"
 
+msgid "keeping out of the boss zone while {boss} is around"
+msgstr "jab tak {boss} aas paas hai, boss zone se door"
+
 msgid "kept for its bonus: {piece}"
 msgstr "bonus ki wajah se rakha gaya: {piece}"
 
@@ -9952,6 +9961,9 @@ msgstr "{n} {item} chahiye ({k} kam)"
 
 msgid "never again"
 msgstr "dobara kabhi nahi"
+
+msgid "never in boss zones"
+msgstr "boss zones mein kabhi nahi"
 
 msgid "new"
 msgstr "naya"
@@ -10954,6 +10966,11 @@ msgstr "zinda karna"
 
 msgid "riding {beast}"
 msgstr "{beast} par sawaar"
+
+msgid ""
+"right next to {map}, where this run farms first - the Before farming list is skipped"
+msgstr ""
+"{map} ke bilkul saath hain, jahan yeh run pehle farming karta hai - Before farming list chhor di gayi"
 
 msgid "rings"
 msgstr "angoothiyan"
@@ -13729,6 +13746,12 @@ msgid "{boss} (a boss) killed us on {map} - waiting {n} s before going back"
 msgstr ""
 "{boss} (boss) ne humein {map} par maar diya - wapas jane se pehle {n} s intezar"
 
+msgid "{boss} is dead - farming the boss zone again"
+msgstr "{boss} mar gaya - boss zone mein phir se farming"
+
+msgid "{boss} not seen for {n} min - farming the boss zone again"
+msgstr "{boss} {n} min se nazar nahi aaya - boss zone mein phir se farming"
+
 msgid "{buffer} ({n} new)"
 msgstr "{buffer} ({n} naye)"
 
@@ -15530,6 +15553,11 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 
 #~ msgid "Share arnebia in a &secret room"
 #~ msgstr "Secret room mein &arnebia share karein"
+
+#~ msgid ""
+#~ "Skip this list when the run starts on its first farming &map (a Stop, then a start again where it was farming)"
+#~ msgstr ""
+#~ "Yeh list chhor dein jab run apne pehle farming &map par shuru ho (Stop, phir wahin dobara shuru jahan farming ho rahi thi)"
 
 #~ msgid "Sound Silencer"
 #~ msgstr "Sound khamosh karne wala"
