@@ -163,9 +163,10 @@ def test_new_key(tmp_path: Path, typed: list[str], capsys: pytest.CaptureFixture
     before = path.read_bytes()
     assert sign_release.main(args) == 1          # never over an existing key
     assert path.read_bytes() == before
-    zip_path = release_zip(tmp_path)
-    assert sign_release.main(["sign", zip_path, "--channel", "master", "--sequence", "1",
-                              "--key", "TEST-ONLY-NEW=%s" % path]) == 0
+    zip_path = release_zip(tmp_path, "2.0.1-dev.7", "dev")
+    signing = ["sign", zip_path, "--channel", "dev", "--key", "TEST-ONLY-NEW=%s" % path]
+    assert sign_release.main(signing) == 1       # a development build's number is typed
+    assert sign_release.main([*signing, "--sequence", "7"]) == 0
     typed[0] = ""
     assert sign_release.main(["new-key", "--key-id", "x", "--role", "primary",
                               "--out", str(tmp_path / "none.pem")]) == 1

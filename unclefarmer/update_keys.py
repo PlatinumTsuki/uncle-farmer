@@ -15,6 +15,9 @@ A key_id names one key for good. Copies remember a withdrawn key by that name, s
 all one that replaces a leaked key, gets a name never used before (uf-dev-2, then uf-dev-3): under
 a withdrawn name it would count as withdrawn, and the checking would stop without a word.
 
+CI reads this file in the versions already published to know what their copies accept, and never runs
+it (ci_build.py, literal_keys): below, only plain values, and KEYS made as it is.
+
 A key is one entry of KEYS:
 
     {"key_id": "...",           # the name the signature file uses for it

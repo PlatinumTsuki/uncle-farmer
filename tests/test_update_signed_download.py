@@ -295,6 +295,16 @@ def test_cancel_during_a_wait_that_fails_is_a_cancel(server: Server, home: Path,
     assert server.asked[-1] == name
 
 
+@pytest.mark.parametrize("name", [MANIFEST, SIGNATURE])
+def test_warn_asks_once_for_each_file_and_says_what_did_not_come(server: Server, home: Path, name: str) -> None:
+    """As the development builds are checked: only a stable release that must be signed is tried again."""
+    server.files[name] = TimeoutError("timed out")
+    path, warnings = run("warn")
+    assert Path(path).read_bytes() == ZIP and len(warnings) == 1 and "couldn't be downloaded" in warnings[0]
+    assert "still works" not in warnings[0]            # what a refusal adds has no place in a warning
+    assert server.asked == ([MANIFEST, ZIP_NAME] if name == MANIFEST else [MANIFEST, SIGNATURE, ZIP_NAME])
+
+
 def test_the_signature_files_wait_less_than_the_zip(server: Server, monkeypatch: pytest.MonkeyPatch) -> None:
     waits: list[float] = []
 

@@ -1803,6 +1803,9 @@ msgstr ""
 msgid "Check the bag for restocking every (seconds):"
 msgstr ""
 
+msgid "Checking the update"
+msgstr ""
+
 msgid "Checking vitals"
 msgstr ""
 
@@ -6467,6 +6470,13 @@ msgid "The update's signature could not be checked."
 msgstr ""
 
 msgid "The update's signature is not valid."
+msgstr ""
+
+msgid "The version you have still works. You can try again later."
+msgstr ""
+
+msgid ""
+"The version you have still works. Your antivirus may have changed or removed a file: check it, then try again."
 msgstr ""
 
 msgid "The {kind} {old} is now called {new}."

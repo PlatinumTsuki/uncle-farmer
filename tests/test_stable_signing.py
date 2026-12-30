@@ -40,9 +40,8 @@ ASSET = "UncleFarmer-%s.zip" % VERSION
 BASE = "https://github.com/o/r/releases/download/v%s/" % VERSION
 MANIFEST, SIGNATURE = update_trust.manifest_name(VERSION), update_trust.signature_name(VERSION)
 SHA = "0123456789abcdef0123456789abcdef01234567"
-RUN = 740
+RUN, RUN_ID = 740, "49000000740"         # the number of the run that built it, and its id on GitHub
 DAY = 24 * 3600
-WAY_OUT = update_trust.WAY_OUT
 
 
 def stable_key(key_id: str = test_key.STABLE) -> TrustedKey:
@@ -58,7 +57,8 @@ APP_KEYS: list[TrustedKey] = [*UNTIL_NOW, stable_key()]
 def app_keys(monkeypatch: pytest.MonkeyPatch) -> None:
     """The app lists the test keys, as it will list the real ones; nothing may ask the keyboard."""
     hold(monkeypatch, APP_KEYS)
-    for name in (update_trust.TEST_KEYS_VARIABLE, "GITHUB_OUTPUT", "GITHUB_REPOSITORY",
+    monkeypatch.setattr(updater, "_accepted_files", {})
+    for name in (update_trust.TEST_KEYS_VARIABLE, "GITHUB_OUTPUT", "GITHUB_REPOSITORY", "GITHUB_RUN_ID",
                  *sign_release.SECRETS["dev"], *sign_release.SECRETS["master"]):
         monkeypatch.delenv(name, raising=False)
 
@@ -78,7 +78,7 @@ def release_zip(folder: Path, version: str = VERSION, channel: str = "master", e
         z.writestr("Uncle Farmer/data/x.json", "{}" + extra)
     (folder / "build-info.json").write_text(json.dumps({
         "release_version": version, "channel": "master", "commit": SHA, "workflow_run_number": str(RUN),
-        "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}), encoding="utf-8")
+        "workflow_run_id": RUN_ID, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}), encoding="utf-8")
     return str(path)
 
 
@@ -100,7 +100,8 @@ def server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Server:
     """GitHub serving a stable release that CI signed today."""
     zip_path, out = release_zip(tmp_path / "ci"), tmp_path / "sign"
     secrets(monkeypatch)
-    assert sign_release.ci_sign(zip_path, RUN, str(out), "master") == "yes"
+    assert sign_release.ci_sign(zip_path, RUN, str(out), "master", ci_build.sha256_of(zip_path)) == "yes"
+    monkeypatch.setattr(updater, "SIGNATURE_TRIES", ((0.0, 10.0), (0.0, 20.0), (0.0, 30.0)))      # no pauses
     s = Server()
     s.date = email.utils.formatdate(time.time(), usegmt=True)
     s.files = {ASSET: Path(zip_path).read_bytes(), MANIFEST: (out / MANIFEST).read_bytes(),
@@ -136,7 +137,7 @@ def take(rel: updater.Release, setting: str = "off") -> list[str]:
     """Download and unpack as the window does, with the setting as settings.json holds it; returns
     the warnings."""
     warnings: list[str] = []
-    updater.refuse_unsigned(rel, setting)
+    updater.check_offer(rel, setting)
     mode = updater.signature_setting(rel, setting)
     if mode == "off":
         path = updater.download(rel)
@@ -164,7 +165,8 @@ def remembers(home: Path, **state: Any) -> None:
     state_file(home).write_text(json.dumps(state), encoding="utf-8")
 
 
-SETTINGS = ["off", "warn", "require", "", "no such value", "Skip-stable-check", "mandatory"]
+# whatever settings.json holds, the value that once was to skip the check included
+SETTINGS = ["off", "warn", "require", "", "no such value", "skip-stable-check", "mandatory"]
 
 
 @pytest.mark.parametrize("setting", SETTINGS)
@@ -189,12 +191,12 @@ def test_an_unsigned_stable_release_is_refused_the_first_time_too(server: Server
     assert server.asked == [] and not state_file(home).exists()
 
 
-@pytest.mark.parametrize("setting", ["off", "warn", "require", WAY_OUT])
+@pytest.mark.parametrize("setting", ["off", "warn", "require"])
 def test_until_the_stable_key_is_listed_nothing_changes(server: Server, home: Path, monkeypatch: pytest.MonkeyPatch,
                                                         setting: str) -> None:
     hold(monkeypatch, UNTIL_NOW)
     rel = offer(server, manifest=False, signature=False)
-    assert updater.signature_setting(rel, setting) == ("off" if setting == WAY_OUT else setting)
+    assert updater.signature_setting(rel, setting) == setting and updater.known_refusal(rel, setting) is None
     warnings = take(rel, setting)
     assert len(warnings) == (1 if setting in ("warn", "require") else 0)
     assert server.asked == [ASSET] and not state_file(home).exists()
@@ -397,66 +399,289 @@ def test_the_backup_key_withdraws_a_leaked_stable_key(server: Server, home: Path
     assert state.revoked_keys == {test_key.STABLE} and state.channels["master"].sequence == RUN
 
 
-# ---------------------------------------------------------------- the way out
-def test_the_way_out_skips_the_check_of_stable_releases_only(server: Server, home: Path) -> None:
-    bad_signature(server)
-    assert take(offer(server), WAY_OUT) == []
-    assert server.asked == [ASSET] and not state_file(home).exists()
-    assert 'not checked, update_signature is "skip-stable-check"' in update_log(home)
-    dev: updater.Release = {**offer(server), "version": "2.0.0-dev.7"}
-    assert updater.signature_setting(dev, WAY_OUT) == "warn"
+def test_a_false_release_leaves_no_mark_when_its_files_are_refused(server: Server, home: Path) -> None:
+    """Signed with a stolen stable key, for a version out of reach, and refused once unpacked."""
+    signed_again(server, sequence=10 ** 9, files={"Uncle Farmer/UncleFarmer.exe": {"size": 9, "sha256": "0" * 64}})
+    refused(home, offer(server), "match the files")
+    assert not state_file(home).exists()
 
 
-def test_the_way_out_survives_in_settings_json_and_is_never_the_default(tmp_path: Path,
-                                                                       monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_release_is_remembered_once_its_files_passed(server: Server, home: Path) -> None:
+    rel = offer(server)
+    updater.check_offer(rel, "off")
+    path = updater.download(rel, signature="mandatory")
+    assert not state_file(home).exists()
+    updater.unpack(path)
+    assert update_trust.load_state(str(state_file(home))).channels["master"].sequence == RUN
+
+
+@pytest.mark.parametrize("installed, goes", [("1.2.5", True), ("2.0.1", False)])
+def test_a_withdrawal_brings_the_remembered_version_back_too(server: Server, home: Path, installed: str, goes: bool,
+                                                             monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(updater, "installed_version", returning(installed))
+    remembers(home, channels={"master": {"sequence": 10 ** 9, "version": "99.0.0"}})
+    refused(home, offer(server), "older than one")
+    signed_again(server, test_key.BACKUP, revoked_keys=[test_key.STABLE])
+    if goes:
+        assert take(offer(server)) == []
+        assert update_trust.load_state(str(state_file(home))).channels["master"] == update_trust.Seen(RUN, VERSION)
+    else:                                           # never below the installed version
+        refused(home, offer(server), "older than one")
+
+
+def test_a_leaked_backup_key_is_withdrawn_by_itself_beside_the_stable_key(server: Server, home: Path) -> None:
+    signed_again(server, test_key.STABLE, test_key.BACKUP, revoked_keys=[test_key.BACKUP])
+    assert take(offer(server)) == []
+    assert update_trust.load_state(str(state_file(home))).revoked_keys == {test_key.BACKUP}
+    signed_again(server, test_key.BACKUP)
+    assert "was withdrawn" in str(updater.known_refusal(offer(server), "off"))
+    signed_again(server, test_key.STABLE)
+    assert take(offer(server)) == []
+
+
+# ---------------------------------------------------------------- no exception
+def test_no_setting_skips_the_check_and_an_unknown_one_becomes_off(tmp_path: Path,
+                                                                   monkeypatch: pytest.MonkeyPatch) -> None:
     path = tmp_path / "settings.json"
     monkeypatch.setattr(settings.paths, "SETTINGS", str(path))
     assert settings.load_app()["update_signature"] == "off"
-    path.write_text(json.dumps({"update_signature": WAY_OUT}), encoding="utf-8")
-    held = settings.load_app()
-    assert held["update_signature"] == WAY_OUT
-    held["skip_version"] = "1.0.0"
-    settings.save_app(held)
-    assert json.loads(path.read_text(encoding="utf-8"))["update_signature"] == WAY_OUT
-    path.write_text(json.dumps({"update_signature": "skip"}), encoding="utf-8")
+    path.write_text(json.dumps({"update_signature": "skip-stable-check"}), encoding="utf-8")
     assert settings.load_app()["update_signature"] == "off"
 
 
-def test_the_window_refuses_an_unsigned_release_before_the_games_are_closed(monkeypatch: pytest.MonkeyPatch) -> None:
-    pytest.importorskip("wx")
-    from test_built_copy import REL, Started, Window
-    from unclefarmer.gui.mainparts import updates
-    errors: list[str] = []
+BROKEN_ENTRY: Any = {"key_id": "no other field"}
 
-    def error(parent: object, text: str) -> None:
-        errors.append(text)
 
-    def call_after(callback: Any, *args: Any) -> None:
-        callback(*args)
-    monkeypatch.setattr(updater, "frozen", returning(True))
-    monkeypatch.setattr(updater, "preflight", returning(None))
-    monkeypatch.setattr(updates.threading, "Thread", Started)
-    monkeypatch.setattr(updates.wx, "CallAfter", call_after)
-    monkeypatch.setattr(updates, "error", error)
-    monkeypatch.setattr(updates.agentfix, "running_pids", returning([]))
-    frame: Any = Window()
-    frame.s["update_signature"] = "off"
-    monkeypatch.setattr(frame, "bots_going", returning(False), raising=False)
-    frame.install_update(REL)
-    assert len(errors) == 1 and "This update has no signature." in errors[0]
-    assert frame.downloads == [] and not frame.updating
-    signed: updater.Release = {**REL, "manifests": ["m"], "signatures": ["s"]}
-    frame.install_update(signed)                    # tried again, now signed: on to the download
-    assert frame.downloads == [signed] and len(errors) == 1
+@pytest.mark.parametrize("keys, setting, expected", [
+    (APP_KEYS, "off", "mandatory"), (APP_KEYS, "skip-stable-check", "mandatory"),
+    ([BROKEN_ENTRY, stable_key()], "off", "mandatory"),
+    (UNTIL_NOW, "off", "off"), (UNTIL_NOW, "warn", "warn"), ([], "off", "off"),
+])
+def test_keys_that_cannot_be_read_do_not_turn_the_check_off(server: Server, home: Path, setting: str, expected: str,
+                                                            monkeypatch: pytest.MonkeyPatch,
+                                                            keys: list[TrustedKey]) -> None:
+    """Whatever is wrong with them, a stable release stays checked while a stable key is listed, and
+    nothing changes while none is. A development build goes on as the setting says."""
+    hold(monkeypatch, keys)
+    monkeypatch.setattr(update_keys, "STABLE_PUBLIC_KEY", "listed" if expected == "mandatory" else "")
+
+    def broken(frozen: bool) -> Any:
+        raise RuntimeError("no")
+    monkeypatch.setattr(update_trust, "trusted_keys", broken)
+    rel = offer(server)
+    assert updater.signature_setting(rel, setting) == expected
+    assert updater.signature_setting({**rel, "version": "2.0.0-dev.7"}, "off") == "off"
+    assert "the keys can't be read" in update_log(home)
+    if expected == "mandatory":
+        refused(home, rel, "could not be checked", setting)
+        assert updater.known_refusal(rel, setting) is None            # says nothing about the release: still offered
+
+
+# ---------------------------------------------------------------- the two files come first
+def test_the_check_before_the_questions_asks_for_the_two_files_only_once(server: Server, home: Path) -> None:
+    rel = offer(server)
+    assert updater.known_refusal(rel, "off") is None
+    assert server.asked == [MANIFEST, SIGNATURE] and not os.path.exists(updater.UPDATE)
+    server.files[MANIFEST] = server.files[SIGNATURE] = OSError("no connection any more")
+    updater.check_offer(rel, "off")
+    assert take(rel) == []                          # the connection of those two files matters no longer
+    assert server.asked == [MANIFEST, SIGNATURE, ASSET]
+    assert "signature ok" in update_log(home)
+
+
+def test_after_a_refusal_the_files_are_asked_for_again(server: Server, home: Path) -> None:
+    rel = offer(server)
+    updater.check_offer(rel, "off")
+    signed_again(server, files={"Uncle Farmer/UncleFarmer.exe": {"size": 9, "sha256": "0" * 64}})
+    updater._accepted_files.clear()
+    refused(home, rel, "match the files")
+    assert updater._accepted_files == {}
+
+
+@pytest.mark.parametrize("fails, goes", [(1, True), (2, True), (3, False)])
+@pytest.mark.parametrize("name", [MANIFEST, SIGNATURE])
+def test_a_passing_failure_is_tried_again(server: Server, home: Path, monkeypatch: pytest.MonkeyPatch, name: str,
+                                          fails: int, goes: bool) -> None:
+    left, waits = [TimeoutError("timed out")] * fails, list[float]()
+
+    def open_(url: str, accept: str, timeout: float) -> Any:
+        if url.endswith(name):
+            waits.append(timeout)
+            if left:
+                raise left.pop()
+        return server.open(url, accept, timeout)
+    monkeypatch.setattr(updater, "_open", open_)
+    if goes:
+        assert take(offer(server)) == []
+    else:
+        refused(home, offer(server), "couldn't be downloaded")
+    assert waits == [10.0, 20.0, 30.0][:min(fails + 1, 3)]
+    assert "%s didn't come (try 1 of 3)" % name in update_log(home)
+
+
+def test_the_tries_wait_longer_each_time() -> None:
+    pauses, timeouts = zip(*updater.SIGNATURE_TRIES)
+    assert len(pauses) == 3 and pauses[0] == 0 and list(pauses) == sorted(set(pauses))
+    assert timeouts[0] == updater.SIGNATURE_TIMEOUT and list(timeouts) == sorted(set(timeouts))
+
+
+def test_cancel_ends_the_pause_between_two_tries(server: Server, home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(updater, "SIGNATURE_TRIES", ((0.0, 10.0), (3600.0, 20.0)))
+    server.files[MANIFEST] = TimeoutError("timed out")
+    answers = [True, True, True]
+    with pytest.raises(updater.UpdateError, match="^cancelled$"):
+        updater.download(offer(server), lambda done, total: bool(answers and answers.pop()), signature="mandatory")
+    assert server.asked == [MANIFEST] and "FAILED" not in update_log(home)
+
+
+def test_a_bad_link_is_not_asked_for_three_times(server: Server, home: Path) -> None:
+    rel = offer(server)
+    rel["manifests"] = ["file:///c:/a.json"]
+    refused(home, rel, "couldn't be downloaded")
+    assert server.asked == [] and "try 1 of" not in update_log(home)
+
+
+@pytest.mark.parametrize("change, passing", [
+    (bad_signature, False), (signed_with(test_key.OTHER), False), (signed_as(version="2.0.1"), False),
+    (answers(MANIFEST, OSError("no connection")), True), (answers(SIGNATURE, TimeoutError("timed out")), True)])
+def test_only_a_refusal_for_good_hides_the_offer(server: Server, home: Path, change: Callable[[Server], None],
+                                                 passing: bool) -> None:
+    change(server)
+    why = updater.known_refusal(offer(server), "off")
+    assert (why is None) == passing
+    assert ("offered all the same" if passing else "is not offered") in update_log(home)
+    assert server.asked.count(MANIFEST) == 1                      # one try: this is before the offer
+
+
+def test_a_fault_of_the_early_check_hides_nothing(server: Server, home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def broken(*args: object) -> Any:
+        raise RuntimeError("no")
+    monkeypatch.setattr(updater, "check_offer", broken)
+    assert updater.known_refusal(offer(server), "off") is None and "offered all the same" in update_log(home)
+
+
+@pytest.mark.parametrize("files, antivirus", [
+    ({"Uncle Farmer/UncleFarmer.exe": {"size": 9, "sha256": "0" * 64}}, False),        # files nobody signed
+    ("a file short", True)])
+def test_a_refusal_says_that_the_installed_version_still_works(server: Server, home: Path, files: Any,
+                                                               antivirus: bool) -> None:
+    if files == "a file short":
+        listed = json.loads(content(server, MANIFEST))["files"]
+        files = {**listed, "Uncle Farmer/python3.dll": {"size": 1, "sha256": "0" * 64}}
+    signed_again(server, files=files)
+    refused(home, offer(server), "The version you have still works.*antivirus" if antivirus else
+            "The version you have still works. You can try again later")
+
+
+# ---------------------------------------------------------------- the window
+class Shown:
+    """The update window's part of the frame, with what it shows and starts."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        pytest.importorskip("wx")
+        from test_built_copy import Started, Window
+        from unclefarmer.gui.mainparts import updates
+        self.errors: list[str] = []
+        self.offered: list[tuple[str, bool]] = []
+        self.asked: list[str] = []
+
+        def error(parent: object, text: str) -> None:
+            self.errors.append(text)
+
+        def call_after(callback: Any, *args: Any) -> None:
+            callback(*args)
+
+        def offer_update(rel: updater.Release, at_start: bool) -> None:
+            self.offered.append((rel["version"], at_start))
+
+        def ask(*args: object) -> bool:
+            self.asked.append("the bots")
+            return False
+        monkeypatch.setattr(updater, "frozen", returning(True))
+        monkeypatch.setattr(updater, "preflight", returning(None))
+        monkeypatch.setattr(updates.threading, "Thread", Started)
+        monkeypatch.setattr(updates.wx, "CallAfter", call_after)
+        monkeypatch.setattr(updates, "error", error)
+        monkeypatch.setattr(updates, "ask_warning", ask)
+        monkeypatch.setattr(updates.agentfix, "running_pids", returning([]))
+        self.frame: Any = Window()
+        self.frame.s["update_signature"] = "off"
+        monkeypatch.setattr(self.frame, "bots_going", returning(False), raising=False)
+        monkeypatch.setattr(self.frame, "offer_update", offer_update, raising=False)
+        monkeypatch.setattr(self.frame, "SetStatusText", returning(None), raising=False)
+
+
+@pytest.fixture
+def window(monkeypatch: pytest.MonkeyPatch, server: Server) -> Shown:
+    return Shown(monkeypatch)
+
+
+@pytest.mark.parametrize("change, why", [
+    (bad_signature, "signature is not valid"), (signed_with(test_key.OTHER), "doesn't know"),
+    (answers(MANIFEST, OSError("no connection")), "couldn't be downloaded")])
+def test_the_window_refuses_before_any_bot_or_game_is_stopped(window: Shown, server: Server,
+                                                              monkeypatch: pytest.MonkeyPatch,
+                                                              change: Callable[[Server], None], why: str) -> None:
+    whole = dict(server.files)
+    change(server)
+    monkeypatch.setattr(window.frame, "bots_going", returning(True), raising=False)
+    window.frame.install_update(offer(server))
+    assert len(window.errors) == 1 and why in window.errors[0]
+    assert window.errors[0].startswith("The update to 2.0.0 can't run: ") and "still works" in window.errors[0]
+    assert window.asked == [] and window.frame.downloads == [] and not window.frame.updating
+    assert window.frame.said == ["Checking the update"]
+    server.files = whole                            # tried again, now right: on to the questions
+    window.frame.install_update(offer(server))
+    assert window.asked == ["the bots"] and len(window.errors) == 1
+
+
+def test_the_window_refuses_a_release_without_a_signature(window: Shown, server: Server) -> None:
+    window.frame.install_update(offer(server, False, False))
+    assert len(window.errors) == 1 and "This update has no signature." in window.errors[0] and server.asked == []
+
+
+def test_until_the_stable_key_is_listed_the_window_goes_on_as_before(window: Shown, server: Server,
+                                                                     monkeypatch: pytest.MonkeyPatch) -> None:
+    hold(monkeypatch, UNTIL_NOW)
+    rel = offer(server, False, False)
+    window.frame.install_update(rel)
+    assert window.frame.downloads == [rel] and window.errors == [] and window.frame.said == [] and server.asked == []
+
+
+@pytest.mark.parametrize("change, offered", [
+    (None, True), (signed_with(test_key.OTHER), False), (answers(MANIFEST, OSError("no connection")), True)])
+def test_a_release_refused_for_good_is_not_offered_and_the_help_menu_says_why(
+        window: Shown, server: Server, home: Path, monkeypatch: pytest.MonkeyPatch,
+        change: Callable[[Server], None] | None, offered: bool) -> None:
+    if change is not None:
+        change(server)
+    rel = offer(server)
+    monkeypatch.setattr(updater, "latest", returning(rel))
+    monkeypatch.setattr(updater, "check", returning(rel))
+    monkeypatch.setattr(updater, "installed_version", returning("1.2.5"))
+    monkeypatch.setattr(updater, "take_result", returning(None))
+    monkeypatch.setattr(updater, "clean", returning(True))
+    window.frame.after_update()
+    assert window.offered == ([(VERSION, True)] if offered else []) and window.errors == []
+    if not offered:
+        assert "the update to 2.0.0 is not offered: The update is signed with a key" in update_log(home)
+    window.offered.clear()
+    window.frame.check_updates()
+    assert window.offered == ([(VERSION, False)] if offered else [])
+    assert len(window.errors) == (0 if offered else 1)
+    assert offered or "can't run: The update is signed with a key this copy doesn't know." in window.errors[0]
 
 
 # ================================================================ ci-sign --channel master
-def run_ci_sign(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, zip_path: str) -> tuple[int, str]:
-    """As the workflow's step runs it: (its exit code, what it wrote for the next job)."""
+def run_ci_sign(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, zip_path: str,
+                sha256: str | None = None) -> tuple[int, str]:
+    """As the workflow's step runs it: (its exit code, what it wrote for the next job). sha256: what
+    the build job said, the zip's own unless given."""
     output = tmp_path / "output.txt"
     monkeypatch.setenv("GITHUB_OUTPUT", str(output))
     code = sign_release.main(["ci-sign", zip_path, "--channel", "master", "--sequence", str(RUN), "--out",
-                              str(tmp_path / "sign")])
+                              str(tmp_path / "sign"), "--sha256", ci_build.sha256_of(zip_path) if sha256 is None
+                              else sha256])
     return code, output.read_text(encoding="utf-8")
 
 
@@ -527,6 +752,15 @@ def test_whatever_stops_a_stable_signing_fails_the_step(tmp_path: Path, monkeypa
     says_no_secret(said, key.strip())
 
 
+@pytest.mark.parametrize("sha256, message", [("0" * 64, "not the one the build job made"), ("", "gave no SHA-256")])
+def test_a_zip_changed_since_the_build_is_not_signed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                     capsys: pytest.CaptureFixture[str], sha256: str,
+                                                     message: str) -> None:
+    secrets(monkeypatch)
+    assert run_ci_sign(tmp_path, monkeypatch, release_zip(tmp_path / "ci"), sha256) == (1, "signature=refused\n")
+    assert message in capsys.readouterr().out and written(tmp_path) == []
+
+
 def test_an_unexpected_fault_fails_the_step_and_quotes_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
                                                                capsys: pytest.CaptureFixture[str]) -> None:
     def broken(*args: object, **kwargs: object) -> Any:
@@ -558,10 +792,12 @@ def test_the_dev_secrets_are_never_used_for_a_stable_release(tmp_path: Path, mon
 # ================================================================ draft-stable
 class GitHub:
     """The gh CLI as draft-stable uses it: the releases there are, the update_keys.py of each tag or
-    commit, and every command it was given. trouble spoils the draft being made."""
+    commit, the run that built the zip with its artifact, and every command it was given. trouble spoils
+    the draft being made; before_list[n] is done right before the list of releases is read again."""
 
-    def __init__(self, folder: Path, keys: list[TrustedKey] | None = None, trouble: str = "") -> None:
-        self.folder, self.trouble = folder, trouble
+    def __init__(self, folder: Path, keys: list[TrustedKey] | None = None, trouble: str = "",
+                 artifact: str = "") -> None:
+        self.folder, self.trouble, self.artifact = folder, trouble, artifact
         folder.mkdir()
         self.releases: list[dict[str, Any]] = []
         self.sources = {SHA: "KEYS = %r" % (APP_KEYS if keys is None else keys)}
@@ -569,6 +805,23 @@ class GitHub:
         self.calls: list[list[str]] = []
         self.number = 100
         self.lag = 0
+        self.texts: dict[int, str] = {}          # the files of drafts, by their number
+        self.before_list: dict[int, Callable[[], object]] = {}
+        self.lists = 0
+        self.run: dict[str, Any] = {
+            "id": int(RUN_ID), "run_number": RUN, "event": "push", "head_branch": "master", "head_sha": SHA,
+            "path": ".github/workflows/ci.yml", "repository": {"full_name": "o/r"},
+            "head_repository": {"full_name": "o/r"}}
+
+    def add_draft(self, *key_ids: str, sequence: int = RUN) -> dict[str, Any]:
+        """An earlier draft of this version, signed by these keys."""
+        rel = self.add(VERSION, draft=True, target_commitish="e" * 40, html_url="https://github.com/o/r/releases/x")
+        for name, text in ((MANIFEST, json.dumps({"sequence": sequence})),
+                           (SIGNATURE, json.dumps({"signatures": [{"key_id": k} for k in key_ids]}))):
+            self.number += 1
+            self.texts[self.number] = text
+            rel["assets"].append({"id": self.number, "name": name})
+        return rel
 
     def add(self, version: str, keys: list[TrustedKey] | None = None, manifest: dict[str, Any] | None = None,
             **over: Any) -> dict[str, Any]:
@@ -593,6 +846,11 @@ class GitHub:
         if args[:2] == ["release", "download"]:
             shutil.copy(self.folder / args[args.index("--pattern") + 1], args[args.index("--dir") + 1])
             return ""
+        if args[:2] == ["run", "download"]:
+            assert args[2] == RUN_ID and args[args.index("--name") + 1] == "UncleFarmer-master-2.0.0-0123456"
+            if self.artifact:
+                shutil.copy(self.artifact, args[args.index("--dir") + 1])
+            return ""
         assert args[0] == "api", args
         if args[1:3] == ["--method", "DELETE"]:
             number = int(args[3].rsplit("/", 1)[1])
@@ -602,7 +860,14 @@ class GitHub:
 
     def read(self, path: str) -> str:
         assert path.startswith("repos/o/r/"), path
+        if "/actions/runs/" in path:
+            assert path.endswith("/actions/runs/" + RUN_ID)
+            return json.dumps(self.run)
+        if "/releases/assets/" in path:
+            return self.texts[int(path.rsplit("/", 1)[1])]
         if "/releases?" in path:
+            self.lists += 1
+            self.before_list.get(self.lists, lambda: None)()
             hidden = self.lag > 0 and any(c[:2] == ["release", "create"] for c in self.calls)
             self.lag -= hidden
             return json.dumps([r for r in self.releases if not (hidden and r.get("made_here"))])
@@ -653,18 +918,25 @@ def no_waiting(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(ci_build, "DRAFT_WAIT", 0.0)
 
 
-def draft(built: tuple[str, Path], github: GitHub, **more: Any) -> str:
-    return ci_build.draft_stable(built[0], VERSION, SHA, str(built[1]), repo="o/r", run=github, **more)
+def draft(built: tuple[str, Path], github: GitHub, sha256: str | None = None, **more: Any) -> str:
+    """As CI's job makes it; sha256: what the build job said, the zip's own unless given."""
+    build = ci_build.stable_build(built[0], RUN_ID, VERSION, SHA, "o/r",
+                                  ci_build.sha256_of(built[0]) if sha256 is None else sha256)
+    return ci_build.draft_stable(build, str(built[1]), run=github, **more)
 
 
-def stopped(built: tuple[str, Path], github: GitHub, capsys: pytest.CaptureFixture[str], why: str) -> None:
-    """The job fails with one error that says why; no draft of this version is left by it."""
+def stopped(built: tuple[str, Path], github: GitHub, capsys: pytest.CaptureFixture[str], why: str,
+            **more: Any) -> list[str]:
+    """The job fails with one error that says why; no draft of this version is left by it. Returns
+    the warnings."""
     capsys.readouterr()
     with pytest.raises(SystemExit) as stop:
-        draft(built, github)
+        draft(built, github, **more)
     assert stop.value.code == 1
-    errors = [line for line in capsys.readouterr().out.splitlines() if line.startswith("::error::")]
+    said = capsys.readouterr().out.splitlines()
+    errors = [line for line in said if line.startswith("::error::")]
     assert len(errors) == 1 and why in errors[0]
+    return [line for line in said if line.startswith("::warning::")]
 
 
 def test_a_checked_release_becomes_a_draft_with_its_five_files(tmp_path: Path, built: tuple[str, Path],
@@ -685,10 +957,115 @@ def test_a_checked_release_becomes_a_draft_with_its_five_files(tmp_path: Path, b
 
 def test_the_command_reads_what_is_left_out_from_build_info(built: tuple[str, Path], tmp_path: Path,
                                                             monkeypatch: pytest.MonkeyPatch) -> None:
-    github = GitHub(tmp_path / "gh")
-    monkeypatch.setattr(ci_build.draft_stable, "__defaults__", (None, github, False))
-    ci_build.main(["draft-stable", "--zip", built[0], "--signature-dir", str(built[1]), "--repo", "o/r"])
+    github = GitHub(tmp_path / "gh", artifact=built[0])
+    monkeypatch.setattr(ci_build.draft_stable, "__defaults__", (github, False))
+    command = ["draft-stable", "--zip", built[0], "--signature-dir", str(built[1]), "--repo", "o/r"]
+    with pytest.raises(SystemExit):
+        ci_build.main(command)                         # by hand, the run has to be named
+    assert github.calls == []
+    ci_build.main([*command, "--run", RUN_ID])
     assert [r["tag_name"] for r in github.drafts()] == ["v" + VERSION]
+    assert ["run", "download"] in [c[:2] for c in github.calls]        # compared with the run's artifact
+
+
+# ---------------------------------------------------------------- the run that built it
+@pytest.mark.parametrize("change, why", [
+    ({"head_repository": {"full_name": "someone/r"}}, "source repository is 'someone/r'"),
+    ({"head_repository": None}, "source repository is ''"),
+    ({"repository": {"full_name": "someone/r"}}, "its repository is 'someone/r'"),
+    ({"event": "pull_request"}, "its event is 'pull_request'"),
+    ({"head_branch": "dev"}, "its branch is 'dev'"),
+    ({"head_sha": "f" * 40}, "its commit is"),
+    ({"path": ".github/workflows/other.yml"}, "its workflow is"),
+    ({"run_number": RUN + 1}, "build-info.json beside the zip is not of the run"),
+])
+def test_only_a_run_of_this_repository_on_master_is_signed_or_drafted(
+        tmp_path: Path, built: tuple[str, Path], change: dict[str, Any], why: str, capsys: pytest.CaptureFixture[str],
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """A pull request from a fork whose branch is called master builds nothing, but shows in the list
+    of master's runs; and the build-info.json beside the zip can say anything."""
+    github = GitHub(tmp_path / "gh", artifact=built[0])
+    github.run.update(change)
+    stopped(built, github, capsys, why)
+    assert github.changes() == []
+    monkeypatch.setattr(ci_build.number_to_sign, "__defaults__", (github,))
+    with pytest.raises(SystemExit):
+        sign_release.main(["sign", built[0], "--channel", "master", "--run", RUN_ID, "--repo", "o/r", "--key", "a=b",
+                           "--out", str(tmp_path / "by-hand")])
+    assert why in capsys.readouterr().out and not (tmp_path / "by-hand").exists()
+
+
+def test_the_run_can_have_been_started_by_hand_and_names_are_compared_without_case(tmp_path: Path,
+                                                                                   built: tuple[str, Path]) -> None:
+    github = GitHub(tmp_path / "gh")
+    github.run.update(event="workflow_dispatch", path=".github/workflows/ci.yml@master",
+                      head_repository={"full_name": "O/R"})
+    assert draft(built, github) == "v" + VERSION
+
+
+@pytest.mark.parametrize("case", ["the build job's", "the artifact's", "no zip in the artifact"])
+def test_another_zip_than_the_runs_is_not_drafted(tmp_path: Path, built: tuple[str, Path], case: str,
+                                                  capsys: pytest.CaptureFixture[str]) -> None:
+    artifact = release_zip(tmp_path / "theirs", extra=" ") if case == "the artifact's" else ""
+    github = GitHub(tmp_path / "gh", artifact=artifact)
+    stopped(built, github, capsys, "the zip is not the one the run", sha256="0" * 64 if case == "the build job's" else "")
+    assert github.changes() == []
+
+
+@pytest.mark.parametrize("sequence", [int(RUN_ID), RUN + 1, RUN - 1])
+def test_a_sequence_other_than_the_runs_number_is_not_drafted(tmp_path: Path, built: tuple[str, Path], sequence: int,
+                                                              capsys: pytest.CaptureFixture[str]) -> None:
+    """The run's id typed instead of its number would make copies refuse every later release."""
+    github = GitHub(tmp_path / "gh")
+    sign_by_hand(built[0], built[1], test_key.BACKUP, sequence=sequence)
+    stopped(built, github, capsys, "signed with the number %d, and its run's is 740" % sequence)
+    assert github.changes() == []
+
+
+@pytest.mark.parametrize("more, why", [
+    ([], ""), (["--sequence", str(RUN)], ""), (["--sequence", RUN_ID], "is its run's, 740, not"),
+    (["no run"], "needs --run"), (["published"], "already published")])
+def test_signing_a_stable_release_by_hand_takes_the_runs_number(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                                capsys: pytest.CaptureFixture[str], more: list[str],
+                                                                why: str) -> None:
+    zip_path = release_zip(tmp_path / "ci")
+    github = GitHub(tmp_path / "gh", artifact=zip_path)
+    if more == ["published"]:
+        github.add(VERSION, APP_KEYS)
+    monkeypatch.setattr(ci_build.number_to_sign, "__defaults__", (github,))
+    monkeypatch.setattr(sign_release, "load_key", lambda path: test_key.private(test_key.BACKUP))  # pyright: ignore
+    command = ["sign", zip_path, "--channel", "master", "--repo", "o/r", "--key", test_key.BACKUP + "=file"]
+    command += [] if more == ["no run"] else ["--run", RUN_ID]
+    try:
+        code = sign_release.main([*command, *(more if more[:1] == ["--sequence"] else [])])
+    except SystemExit as stop:
+        code = stop.code
+    assert code == (1 if why else 0) and why in capsys.readouterr().out
+    if why:
+        assert written(tmp_path) == []
+    else:
+        assert json.loads((tmp_path / "ci" / MANIFEST).read_bytes())["sequence"] == RUN
+
+
+@pytest.mark.parametrize("version, published", [(VERSION, True), ("2.0.1", False), ("1.2.5", True), ("2.0.2", False)])
+def test_the_workflow_is_told_whether_the_version_is_out(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, version: str,
+                                                         published: bool, capsys: pytest.CaptureFixture[str]) -> None:
+    github, output = GitHub(tmp_path / "gh"), tmp_path / "output.txt"
+    github.add(VERSION)
+    github.add("1.2.5")
+    github.add("2.0.2", draft=True)
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    monkeypatch.setenv("GITHUB_REPOSITORY", "o/r")
+    monkeypatch.setattr(ci_build.say_published, "__defaults__", (None, github))
+    ci_build.main(["is-published", "--version", version])
+    assert output.read_text(encoding="utf-8") == "published=%s\n" % ("yes" if published else "no")
+    assert ("is already published: this build is not signed" in capsys.readouterr().out) == published
+
+
+def test_a_question_without_a_stable_version_is_an_error(tmp_path: Path) -> None:
+    for version, repo in (("", "o/r"), ("2.0.0-dev.7", "o/r"), (VERSION, "")):
+        with pytest.raises(SystemExit):
+            ci_build.say_published(version, repo, GitHub(tmp_path / (version + repo.replace("/", "-") + "gh")))
 
 
 @pytest.mark.parametrize("prerelease", [False, True])
@@ -706,10 +1083,79 @@ def test_only_the_drafts_of_the_same_version_are_replaced(tmp_path: Path, built:
     github = GitHub(tmp_path / "gh")
     kept = [github.add("1.2.5"), github.add("2.0.1", draft=True), github.add("2.0.0-dev.7", prerelease=True),
             github.add("1.2.6", draft=True)]
-    old = [github.add(VERSION, draft=True), github.add(VERSION, draft=True)]
+    # one gh left halfway, one of an earlier run, one of this very run tried again
+    old = [github.add(VERSION, draft=True), github.add_draft(test_key.STABLE, sequence=RUN - 1),
+           github.add_draft(test_key.STABLE)]
     draft(built, github)
     assert [c[3] for c in github.calls if "DELETE" in c] == ["repos/o/r/releases/%d" % r["id"] for r in old]
     assert all(r in github.releases for r in kept) and len(github.releases) == len(kept) + 1
+
+
+@pytest.mark.parametrize("signers, sequence, why", [
+    ([test_key.STABLE], RUN + 1, "is of a later run (number 741, this one is 740)"),          # an old run, run again
+    ([test_key.BACKUP], RUN - 1, "was signed by hand (%s)" % test_key.BACKUP),
+    ([test_key.STABLE, test_key.BACKUP], RUN, "was signed by hand"),
+    (["a key this version no longer lists"], RUN - 1, "was signed by hand"),
+])
+def test_a_draft_worth_keeping_is_never_replaced(tmp_path: Path, built: tuple[str, Path], signers: list[str],
+                                                 sequence: int, why: str, capsys: pytest.CaptureFixture[str]) -> None:
+    github = GitHub(tmp_path / "gh")
+    kept = github.add_draft(*signers, sequence=sequence)
+    warning = stopped(built, github, capsys, why)[-1]
+    assert "another draft of v2.0.0 is still on GitHub, made earlier from commit eeeeeee: https://" in warning
+    assert github.releases == [kept] and github.changes() == []
+
+
+@pytest.mark.parametrize("moment", [2, 3])
+def test_a_version_published_meanwhile_is_left_alone(tmp_path: Path, built: tuple[str, Path], moment: int,
+                                                     capsys: pytest.CaptureFixture[str]) -> None:
+    """Someone publishes the earlier draft while this one is being checked, at each look at the list:
+    before the drafts are judged, and right before they are taken away."""
+    github = GitHub(tmp_path / "gh")
+    earlier = github.add_draft(test_key.STABLE, sequence=RUN - 1)
+    another = github.add(VERSION, draft=True)
+    github.before_list[moment] = lambda: earlier.update(draft=False)
+    assert draft(built, github) == ""
+    assert earlier in github.releases and not any(c[:2] == ["release", "create"] for c in github.calls)
+    assert (another in github.releases) == (moment == 2)
+    assert "is already published: nothing is made or changed" in capsys.readouterr().out
+
+
+def test_the_list_is_read_once_more_right_before_the_draft_is_made(tmp_path: Path, built: tuple[str, Path],
+                                                                   capsys: pytest.CaptureFixture[str]) -> None:
+    github = GitHub(tmp_path / "gh")
+    github.add_draft(test_key.STABLE)
+    github.before_list[4] = lambda: github.add(VERSION)
+    assert draft(built, github) == ""
+    assert not any(c[:2] == ["release", "create"] for c in github.calls)
+    assert "is already published: nothing is made or changed" in capsys.readouterr().out
+
+
+def test_a_newer_version_published_meanwhile_stops_the_draft(tmp_path: Path, built: tuple[str, Path],
+                                                             capsys: pytest.CaptureFixture[str]) -> None:
+    github = GitHub(tmp_path / "gh")
+    github.before_list[2] = lambda: github.add("2.0.1")
+    stopped(built, github, capsys, "v2.0.1 is already published")
+    assert github.changes() == []
+
+
+def test_after_a_failure_the_drafts_left_are_named_when_stable_releases_are_signed(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    import unclefarmer
+    monkeypatch.setattr(unclefarmer, "__version__", VERSION)
+    monkeypatch.setenv("GITHUB_REPOSITORY", "o/r")
+    github = GitHub(tmp_path / "gh")
+    github.add("1.2.5")
+    monkeypatch.setattr(ci_build.leftover_draft, "__defaults__", (None, github))
+    ci_build.main(["leftover-draft"])
+    assert capsys.readouterr().out == ""
+    github.add_draft(test_key.STABLE)
+    ci_build.main(["leftover-draft"])
+    said = capsys.readouterr().out
+    assert said.startswith("::warning::another draft of v2.0.0") and github.changes() == []
+    hold(monkeypatch, UNTIL_NOW)
+    ci_build.main(["leftover-draft"])
+    assert capsys.readouterr().out == ""
 
 
 @pytest.mark.parametrize("case, why", [
@@ -778,6 +1224,59 @@ def test_older_copies_that_would_be_left_behind_are_named(tmp_path: Path, built:
     assert draft(built, github) == "v" + VERSION
     (line,) = [x for x in capsys.readouterr().out.splitlines() if x.startswith("::warning::the copies of")]
     assert "v1.2.6 (" in line and "v1.2.5" not in line and "v1.2.10" not in line and "backup key" in line
+
+
+def test_a_leaked_backup_key_is_replaced_by_a_release_it_signs_beside_the_stable_key(
+        tmp_path: Path, built: tuple[str, Path], capsys: pytest.CaptureFixture[str]) -> None:
+    """The new build lists another backup key; the copies out there still list the leaked one."""
+    new_backup = test_key.trusted(test_key.OTHER, "backup")
+    github = GitHub(tmp_path / "gh", [dev_key(), new_backup, stable_key()])
+    github.add("1.2.6", APP_KEYS)
+    github.add_draft(test_key.STABLE)                                       # the one CI made
+    sign_by_hand(built[0], built[1], test_key.STABLE, test_key.BACKUP, revoked=[test_key.BACKUP])
+    capsys.readouterr()
+    assert draft(built, github) == "v" + VERSION and "would refuse" not in capsys.readouterr().out
+    assert len(github.drafts()) == 1
+
+
+def test_development_copies_that_would_be_left_behind_are_named_and_stop_nothing(
+        tmp_path: Path, built: tuple[str, Path], capsys: pytest.CaptureFixture[str]) -> None:
+    """Their players may go back to the Master channel: those copies then check the stable release too."""
+    github = GitHub(tmp_path / "gh", AFTER)
+    github.add("1.2.6", AFTER)
+    github.add("1.2.6-dev.730", UNTIL_NOW, prerelease=True)                 # from before the stable key
+    for number in (731, 732):
+        github.add("1.2.6-dev.%d" % number, APP_KEYS, prerelease=True,
+                   manifest={"sequence": 9000, "version": "1.2.6-dev.%d" % number})
+    github.add("1.2.6-dev.733", AFTER, prerelease=True)
+    sign_by_hand(built[0], built[1], NEW_KEY)
+    capsys.readouterr()
+    assert draft(built, github) == "v" + VERSION
+    (line,) = [x for x in capsys.readouterr().out.splitlines() if x.startswith("::warning::the copies of")]
+    assert "v1.2.6-dev.732, v1.2.6-dev.731 (The update is signed with a key" in line and "older than" not in line
+    assert "dev.730" not in line and "dev.733" not in line and "the old key and the new one" in line
+
+
+def test_both_keys_leave_no_copy_behind(tmp_path: Path, built: tuple[str, Path],
+                                        capsys: pytest.CaptureFixture[str]) -> None:
+    """The planned replacement of a key: signed by hand with the old one and the new one."""
+    github = GitHub(tmp_path / "gh", [*APP_KEYS, stable_key(NEW_KEY)])
+    github.add("1.2.6", APP_KEYS)
+    github.add("1.2.6-dev.731", APP_KEYS, prerelease=True)
+    sign_by_hand(built[0], built[1], test_key.STABLE, NEW_KEY)
+    capsys.readouterr()
+    assert draft(built, github) == "v" + VERSION and "would refuse" not in capsys.readouterr().out
+
+
+def test_development_builds_numbered_above_the_release_are_named(tmp_path: Path, built: tuple[str, Path],
+                                                                 capsys: pytest.CaptureFixture[str]) -> None:
+    """The version was changed on dev before the release: 2.0.0-dev.7 counts as newer than 2.0.0."""
+    github = GitHub(tmp_path / "gh")
+    github.add("1.9.9-dev.6", prerelease=True)
+    github.add("2.0.0-dev.7", prerelease=True)
+    assert draft(built, github) == "v" + VERSION
+    (line,) = [x for x in capsys.readouterr().out.splitlines() if "count as newer" in x]
+    assert line.startswith("::warning::") and "v2.0.0-dev.7." in line and "dev.6" not in line
 
 
 def test_with_every_key_lost_a_person_can_still_make_the_draft(tmp_path: Path, built: tuple[str, Path],
@@ -855,7 +1354,7 @@ def test_a_draft_needs_a_stable_version_a_commit_and_a_repository(tmp_path: Path
                                                                   version: str, sha: str, repo: str) -> None:
     github = GitHub(tmp_path / "gh")
     with pytest.raises(SystemExit):
-        ci_build.draft_stable(built[0], version, sha, str(built[1]), repo=repo, run=github)
+        ci_build.draft_stable(ci_build.stable_build(built[0], RUN_ID, version, sha, repo), str(built[1]), run=github)
     assert github.calls == []
 
 
@@ -866,6 +1365,49 @@ def test_the_shipped_key_file_is_read_as_a_published_version_has_it(tmp_path: Pa
     shipped = [k for k in update_keys._ENTRIES if k["public_key"]]
     assert ci_build.keys_at("v1.2.6", "o/r", github) == shipped and shipped
     assert ci_build.keys_at("v1.2.5", "o/r", github) == []
+    github.sources["v1.2.7"] = "\ufeff" + github.sources["v1.2.6"]          # saved with a byte order mark
+    assert ci_build.keys_at("v1.2.7", "o/r", github) == shipped
+
+
+KEY_TEXT = repr(stable_key())
+
+
+@pytest.mark.parametrize("source, held", [
+    ("KEYS: list[dict] = []", 0),                                            # as it was before there was a key
+    ("A = 'x'\nKEYS = [%s]" % KEY_TEXT, 1),
+    ("_ENTRIES = [%s]\nKEYS = [key for key in _ENTRIES if key[\"public_key\"]]" % KEY_TEXT, 1),
+    ("_ENTRIES = [%s]\nKEYS = [key for key in _ENTRIES if ran()]" % KEY_TEXT, None),
+    ("KEYS = [key for key in _ENTRIES if key[\"public_key\"]]", None),
+    ("KEYS = [dict(%s)]" % KEY_TEXT, None),
+    ("KEYS = ran()", None),
+    ("KEYS = [ran()]", None),
+    ("KEYS = [%s]\nran()" % KEY_TEXT, None),
+    ("import os\nKEYS = []", None),
+    ("KEYS = []\nKEYS = [%s]" % KEY_TEXT, None),
+    ("KEYS = []\nKEYS += [%s]" % KEY_TEXT, None),
+    ("KEYS = []\nif True:\n    KEYS.append(1)", None),
+    ("KEYS = [{'key_id': 'x'}]", None),
+    ("KEYS = [%s]" % KEY_TEXT.replace("'master'", "3"), None),
+    ("KEYS = 'none'", None),
+    ("A = B = []", None),
+    ("", None),
+    ("KEYS = [", None),
+])
+def test_a_moved_tag_runs_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, source: str, held: int | None,
+                                  capsys: pytest.CaptureFixture[str]) -> None:
+    """The file is only read: written in any other way than ours, it is an error and never a program."""
+    def ran() -> Any:
+        raise AssertionError("the file of the tag was run")
+    import builtins
+    monkeypatch.setattr(builtins, "ran", ran, raising=False)
+    github = GitHub(tmp_path / "gh")
+    github.sources["v1.2.6"] = source
+    if held is not None:
+        assert ci_build.keys_at("v1.2.6", "o/r", github) == [stable_key()] * held
+        return
+    with pytest.raises(SystemExit):
+        ci_build.keys_at("v1.2.6", "o/r", github)
+    assert "::error::the keys in update_keys.py of v1.2.6 can't be read" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("changelog, notes, warned", [
@@ -881,6 +1423,13 @@ def test_the_drafts_notes_are_the_versions_own(tmp_path: Path, capsys: pytest.Ca
         path.write_text(changelog, encoding="utf-8")
     assert ci_build.stable_notes(VERSION, str(path)) == notes
     assert ("no section for 2.0.0" in capsys.readouterr().out) == warned
+
+
+def test_notes_that_are_cut_are_said(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = tmp_path / "CHANGELOG.md"
+    path.write_text("# What's new\n\n## 2.0.0\n\n" + "- A line of news.\n" * 10000, encoding="utf-8")
+    assert len(ci_build.stable_notes(VERSION, str(path)).encode("utf-8")) < ci_build.NOTES_MOST + 100
+    assert "the notes of the draft are cut" in capsys.readouterr().out
 
 
 # ================================================================ release.py

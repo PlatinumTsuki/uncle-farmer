@@ -16,6 +16,11 @@
 #   publish-dev  after a dev build: the Dev release channel's pre-release v<ver>-dev.<run>
 #   sign-stable  after a master build: its manifest and signature, from secrets of its own
 #   draft-stable after it: the signature checked as a player's copy does, then the DRAFT release v<ver>
+#   leftover-draft  after a run on master that failed: names the drafts of that version still on GitHub
+#
+# This file's run numbers are the sequence numbers of the signatures, and copies refuse a stable release
+# whose number is lower than one they took. Never rename this file nor move the repository without a
+# plan for that (docs/UPDATER_SIGNING.md): the numbers would start again at 1.
 #
 # Python 3.14 is the only Python the app supports and ships with, so there is no version matrix.
 # A stable (master) release is published by a person, from the draft: nothing here publishes one.
@@ -23,6 +28,7 @@
 # other secret. publish-dev publishes a dev build as a PRE-release, never marked latest, so the Master
 # channel (GitHub's latest release) can't see it, and it only ever replaces or deletes dev
 # pre-releases. draft-stable only ever makes, replaces or deletes drafts of the version it builds.
+# leftover-draft has the same token and only reads: GitHub shows drafts to a token that may write.
 # Only sign-dev reads the two secrets of the dev builds' signing key, in its signing step alone, and
 # it writes nothing to the repository (docs/UPDATER_SIGNING.md). Without them, or when it can't
 # sign, the dev build is published unsigned, with a warning once the app holds a key for dev builds.
@@ -233,6 +239,9 @@ jobs:
     outputs:
       artifact: ${{ steps.build.outputs.artifact }}
       release_version: ${{ steps.build.outputs.release_version }}
+      # The zip's SHA-256, given before anything else runs here: update_compat.py runs old versions
+      # after the upload. What signs and drafts a stable release compares the zip it fetched with it.
+      sha256: ${{ steps.build.outputs.sha256 }}
     env:
       BUILD_TYPE: ${{ github.ref_name == 'master' && 'production' || 'development' }}
       UPX_VERSION: "5.3.0"
@@ -477,7 +486,8 @@ jobs:
     # The signed description of the stable release just built, with a key of its own
     # (docs/UPDATER_SIGNING.md). master only, never for a pull request. Unlike sign-dev, a signing
     # that fails fails the run, and draft-stable then never starts. signature=no means the app lists
-    # no key for stable releases yet: the build stays an artifact of this run, as it always was.
+    # no key for stable releases yet: the build stays an artifact of this run, as it always was. A
+    # version that is already published is not signed again: nothing would be done with it.
     name: Sign the stable release
     needs: [build]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
@@ -515,16 +525,27 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$ARTIFACT" --dir dist/ci
 
+      - name: See whether this version is published already (ci_build.py is-published)
+        id: version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ needs.build.outputs.release_version }}
+        run: .venv/Scripts/python.exe ci_build.py is-published --version "$RELEASE_VERSION"
+
       # The only step that sees the stable key's secrets: the environment's own python, never `uv run`.
       - name: Sign the release (sign_release.py ci-sign --channel master)
+        if: steps.version.outputs.published == 'no'
         id: sign
         shell: bash
         env:
           UPDATE_SIGNING_KEY_MASTER: ${{ secrets.UPDATE_SIGNING_KEY_MASTER }}
           UPDATE_SIGNING_PASSWORD_MASTER: ${{ secrets.UPDATE_SIGNING_PASSWORD_MASTER }}
+          ZIP_SHA256: ${{ needs.build.outputs.sha256 }}
         run: |
           zip=$(ls dist/ci/UncleFarmer-master-*.zip)
-          .venv/Scripts/python.exe sign_release.py ci-sign "$zip" --channel master --sequence "$GITHUB_RUN_NUMBER" --out dist/sign
+          .venv/Scripts/python.exe sign_release.py ci-sign "$zip" --channel master --sequence "$GITHUB_RUN_NUMBER" \
+            --sha256 "$ZIP_SHA256" --out dist/sign
 
       - name: Keep the signature for the draft
         if: steps.sign.outputs.signature == 'yes'
@@ -585,7 +606,41 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_VERSION: ${{ needs.build.outputs.release_version }}
+          ZIP_SHA256: ${{ needs.build.outputs.sha256 }}
         run: |
           zip=$(ls dist/ci/UncleFarmer-master-*.zip)
           .venv/Scripts/python.exe ci_build.py draft-stable --zip "$zip" --signature-dir dist/sign \
-            --version "$RELEASE_VERSION" --sha "$GITHUB_SHA"
+            --run "$GITHUB_RUN_ID" --sha256 "$ZIP_SHA256" --version "$RELEASE_VERSION" --sha "$GITHUB_SHA"
+
+  leftover-draft:
+    # After a run on master that failed, wherever it did: a draft that an earlier run made for the same
+    # version is still on the Releases page, without this run's changes, and could be published by
+    # mistake. This says so on the run's summary page and changes nothing. contents: write is only for
+    # reading: GitHub shows drafts to no other token. While no key for stable releases is listed it says
+    # nothing.
+    name: Name a draft left by an earlier run
+    needs: [static, tests, audit, agent, actionlint, build, sign-stable, draft-stable]
+    # ('cancelled' in the results, with the run itself not cancelled: a job that ran out of time)
+    if: ${{ !cancelled() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) && github.event_name != 'pull_request' && github.ref == 'refs/heads/master' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Set up Python 3.14
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.14"
+          enable-cache: false
+
+      # ci_build.py's leftover-draft uses the standard library and gh only: nothing is installed.
+      - name: Name the drafts still there (ci_build.py leftover-draft)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uv run --no-project python ci_build.py leftover-draft

@@ -74,7 +74,7 @@ from typing import IO, Any, NotRequired, TypedDict, cast
 
 import certifi
 
-from . import __version__, applog, jsonio as json, paths, update_recovery as recovery, update_trust
+from . import __version__, applog, jsonio as json, paths, update_keys, update_recovery as recovery, update_trust
 from .i18n import _
 
 # Where releases are published ("owner/name" on GitHub). Empty: there is no place to look, so the
@@ -1205,18 +1205,22 @@ def _end_early(record: dict[str, Any]) -> None:
 
 SIGNATURE_SECONDS = 60.0    # all of one signature file, however slowly it comes
 SIGNATURE_TIMEOUT = 10.0    # each wait on its socket: they are small, and nothing moves meanwhile
+# A stable release that must be signed is refused without these files, so a passing failure to get one
+# is tried again: (the pause before the try, each wait on its socket), in seconds.
+SIGNATURE_TRIES: tuple[tuple[float, float], ...] = ((0.0, SIGNATURE_TIMEOUT), (2.0, 20.0), (5.0, 30.0))
+CANCEL_STEP = 0.2           # how often a pause asks whether the player pressed Cancel
 
 
-def _fetch_signature(url: object, name: str,
-                     stop_if_cancelled: Callable[[], object] = lambda: None) -> tuple[bytes, float | None]:
-    """A manifest or signature file, into update/: its bytes (at most one more than allowed, which
-    the checking then refuses) and the server's Date. stop_if_cancelled raises when the player
-    pressed Cancel: asked before the request, between its pieces and when a wait has failed."""
+def _fetch_signature(url: object, stop_if_cancelled: Callable[[], object],
+                     timeout: float = SIGNATURE_TIMEOUT) -> tuple[bytes, float | None]:
+    """A manifest or signature file: its bytes (at most one more than allowed, which the checking
+    then refuses) and the server's Date. stop_if_cancelled raises when the player pressed Cancel:
+    asked before the request, between its pieces and when a wait has failed."""
     deadline = time.monotonic() + SIGNATURE_SECONDS
     pieces: list[bytes] = []
     size = 0
     stop_if_cancelled()
-    with _open(_download_url(url), "application/octet-stream", SIGNATURE_TIMEOUT) as r:
+    with _open(_download_url(url), "application/octet-stream", timeout) as r:
         take: Callable[[int], bytes] = getattr(r, "read1", r.read)
         while size <= update_trust.MOST:
             piece = take(update_trust.MOST + 1 - size)
@@ -1231,41 +1235,82 @@ def _fetch_signature(url: object, name: str,
     if size <= update_trust.MOST and length is not None and size != int(length):
         raise UpdateError("the signature file stopped at %d of %s bytes" % (size, length))
     data = b"".join(pieces)
-    path = os.path.join(UPDATE, name)
-    _staging()
-    _safe_entry(path, UPDATE)
-    with open(path, "wb") as f:
-        f.write(data)
     try:
         return data, _http_time(date) if date else None
     except (ValueError, TypeError, OverflowError, OSError):
         return data, None
 
 
+def _keep_signature(name: str, data: bytes) -> None:
+    """The file as it came, into update/."""
+    path = os.path.join(UPDATE, name)
+    _staging()
+    _safe_entry(path, UPDATE)
+    with open(path, "wb") as f:
+        f.write(data)
+
+
+def _fetch_patiently(url: object, name: str, stop_if_cancelled: Callable[[], object],
+                     tries: Sequence[tuple[float, float]]) -> tuple[bytes, float | None]:
+    """_fetch_signature, tried again after each failure as tries says (SIGNATURE_TRIES)."""
+    for number, (pause, timeout) in enumerate(tries, 1):
+        until = time.monotonic() + pause
+        while time.monotonic() < until:
+            stop_if_cancelled()
+            time.sleep(CANCEL_STEP)
+        try:
+            return _fetch_signature(url, stop_if_cancelled, timeout)
+        except update_trust.Cancelled:
+            raise
+        except Exception as e:
+            log("signed update: %s didn't come (try %d of %d): %s" % (name, number, len(tries), e), "WARNING")
+            if number == len(tries):
+                raise
+    raise UpdateError("no try is left")
+
+
 def _signed_download(rel: Release, setting: str,
                      warn: Callable[[str], object] | None) -> update_trust.SignedDownload:
+    try:
+        keys = update_trust.trusted_keys(frozen())
+    except Exception as e:          # nothing can be checked, and only a checked release asks
+        raise update_trust.TrustError("broken") from e
     return update_trust.SignedDownload(
-        setting, keys=update_trust.trusted_keys(frozen()),
-        state_path=os.path.join(paths.LOGS, update_trust.STATE_NAME), version=rel["version"],
+        setting, keys=keys, state_path=os.path.join(paths.LOGS, update_trust.STATE_NAME), version=rel["version"],
         channel="dev" if is_dev(rel["version"]) else "master", asset=rel["asset"],
-        size=int(rel.get("size") or 0), warn=warn, log=log)
+        size=int(rel.get("size") or 0), warn=warn, log=log, installed=installed_version())
 
 
 # zip path -> the signature checking it was downloaded with, for unpack(); empty while switched off
 _signed_zips: dict[str, update_trust.SignedDownload] = {}
+# link -> the signature file check_offer() got from it and accepted, for the next check: download()
+# verifies the same bytes again without asking for them, so no passing failure can stop an update whose
+# games were closed for it. Used once, and forgotten when anything is refused: a new try gets them again.
+_accepted_files: dict[object, tuple[bytes, float | None]] = {}
 
 
 def _check_signature(signed: update_trust.SignedDownload, rel: Release,
-                     progress: Callable[[int, int], object] | None) -> None:
+                     progress: Callable[[int, int], object] | None,
+                     tries: Sequence[tuple[float, float]] = ()) -> dict[object, tuple[bytes, float | None]]:
     """signed.manifest(), honouring Cancel before, between and after the signature files: they come
-    before the zip, whose pieces are what normally asks. update_trust.Cancelled when pressed."""
+    before the zip, whose pieces are what normally asks. update_trust.Cancelled when pressed. Only
+    "mandatory" tries again (SIGNATURE_TRIES unless told). Returns what was fetched, by its link."""
+    got: dict[object, tuple[bytes, float | None]] = {}
+
     def stop_if_cancelled() -> None:
         if progress is not None and progress(0, int(rel.get("size") or 0)) is False:
             raise update_trust.Cancelled("cancelled")
 
     def fetch(url: object, name: str) -> tuple[bytes, float | None]:
         try:
-            return _fetch_signature(url, name, stop_if_cancelled)
+            if signed.mode != "mandatory":
+                data, date = _fetch_signature(url, stop_if_cancelled)
+                _keep_signature(name, data)
+                return data, date
+            link = _download_url(url)
+            got[link] = _accepted_files.pop(link, None) or _fetch_patiently(link, name, stop_if_cancelled,
+                                                                            tries or SIGNATURE_TRIES)
+            return got[link]
         except update_trust.Cancelled:
             raise
         except Exception:
@@ -1274,6 +1319,24 @@ def _check_signature(signed: update_trust.SignedDownload, rel: Release,
 
     signed.manifest(rel.get("manifests", []), rel.get("signatures", []), fetch)
     stop_if_cancelled()
+    return got
+
+
+class SignatureRefused(UpdateError):
+    """The signature check stops the update (update_trust.TrustError), said for the player. passing:
+    it says nothing about the release itself, which may well pass later."""
+
+    def __init__(self, error: update_trust.TrustError) -> None:
+        self.passing = error.reason in update_trust.PASSING
+        super().__init__("%s %s" % (error, _(
+            "The version you have still works. Your antivirus may have changed or removed a file: check it, then try "
+            "again.") if error.altered else _("The version you have still works. You can try again later.")))
+
+
+def _refused(error: update_trust.TrustError) -> SignatureRefused:
+    """What to raise for the refusal, once nothing accepted earlier is kept for the next try."""
+    _accepted_files.clear()
+    return SignatureRefused(error)
 
 
 WARNINGS_NAME = "update-warnings.json"      # in logs/: what the signature check of the last download said
@@ -1319,41 +1382,57 @@ def signature_setting(rel: Release, setting: str) -> str:
     can't carry it alone: "off", the default, is kept written in every settings.json.
     A development build is checked in "warn", which never stops an update, even with the setting
     "off", once this copy holds a key that signs them (update_keys.py). A stable release is checked
-    in "mandatory" whatever the setting, once this copy lists a key for those; only the way out
-    (update_trust.WAY_OUT) skips that. Before, it is left to the setting."""
-    way_out = setting == update_trust.WAY_OUT
-    setting = "off" if way_out else setting
+    in "mandatory" whatever the setting, once this copy lists a key for those, without exception.
+    Before, it is left to the setting."""
     dev = is_dev(rel["version"])
     if dev and setting in ("warn", "require"):
         return setting
     try:
         keys = update_trust.trusted_keys(frozen())
         if not dev:
-            if not update_trust.must_be_signed(keys):
-                return setting
-            if not way_out:
-                return "mandatory"
-            log('signed update %s: not checked, update_signature is "%s"' % (rel["version"], update_trust.WAY_OUT),
-                "WARNING")
-            return "off"
+            return "mandatory" if update_trust.must_be_signed(keys) else setting
         signed = update_trust.has_signer(
             keys, "dev", update_trust.load_state(os.path.join(paths.LOGS, update_trust.STATE_NAME)), time.time())
-    except Exception as e:      # whatever is wrong with the keys, the update goes on as before
+    except Exception as e:      # a development build goes on as before, whatever is wrong with the keys
         log("signed update: the keys can't be read: %r" % e, "WARNING")
-        return setting
+        return "mandatory" if not dev and _lists_stable_key() else setting
     return "warn" if signed else setting
 
 
-def refuse_unsigned(rel: Release, setting: str) -> None:
-    """Say, before the player is asked to close the games, that a stable release which must be signed
-    carries no signature: its list of files tells. UpdateError then; the rest of the check comes
-    with the download."""
+def _lists_stable_key() -> bool:
+    """A key for stable releases is listed, asked when the keys can't be read as they should: a fault
+    there must not turn the check of a stable release off."""
+    try:
+        return update_keys.lists_stable_key()
+    except Exception:
+        return bool(update_keys.STABLE_PUBLIC_KEY)
+
+
+def check_offer(rel: Release, setting: str, tries: Sequence[tuple[float, float]] = ()) -> None:
+    """Check the signature of a stable release that must be signed, before the player is asked
+    anything or a bot or a game is stopped for it: its two small files are all this needs.
+    SignatureRefused when this copy wouldn't take the release; what passed is kept for download()."""
     if signature_setting(rel, setting) != "mandatory":
         return
     try:
-        update_trust.check_links(rel.get("manifests", []), rel.get("signatures", []))
+        _accepted_files.update(_check_signature(_signed_download(rel, "mandatory", None), rel, None, tries))
     except update_trust.TrustError as e:
-        raise UpdateError(str(e)) from e
+        raise _refused(e) from e
+
+
+def known_refusal(rel: Release, setting: str) -> UpdateError | None:
+    """Why this copy wouldn't take the release, to know before it is offered; None when it would, and
+    when that can't be told now (its signature files don't come): the offer then stays, and
+    check_offer() asks again once the player accepts it. One try only. Never raises."""
+    try:
+        check_offer(rel, setting, SIGNATURE_TRIES[:1])
+    except SignatureRefused as e:
+        log("the update to %s %s: %s" % (rel["version"], "can't be checked yet, offered all the same" if e.passing
+                                         else "is not offered", e), "WARNING")
+        return None if e.passing else e
+    except Exception as e:
+        log("the update to %s can't be checked yet, offered all the same: %r" % (rel["version"], e), "WARNING")
+    return None
 
 
 def download(rel: Release, progress: Callable[[int, int], object] | None = None, *, signature: str = "off",
@@ -1394,11 +1473,13 @@ def download(rel: Release, progress: Callable[[int, int], object] | None = None,
                     log("partial download cleanup failed: %s" % cleanup_error, "WARNING")
             log("download of %s %s" % (rel["asset"], "cancelled" if str(e) == "cancelled" else "FAILED: %s" % e),
                 "INFO" if str(e) == "cancelled" else "WARNING")
-            if isinstance(e, (update_trust.TrustError, update_trust.Cancelled)):
+            if isinstance(e, update_trust.TrustError):
+                raise _refused(e) from e
+            if isinstance(e, update_trust.Cancelled):
                 raise UpdateError(str(e)) from e
             raise
         if signed is not None:
-            signed.remember()
+            signed.remember()           # only when no list of files is still to be compared (unpack)
             _signed_zips[path] = signed
         log("download of %s done: %d bytes, %s" % (rel["asset"], got,
                                                    "checksum ok" if rel.get("sha256") else "no checksum given"))
@@ -1479,7 +1560,8 @@ def _check_signed_tree(zip_path: str) -> None:
         signed.check_tree(NEW)
     except update_trust.TrustError as e:
         _remove(NEW, UPDATE, [])        # a refused tree doesn't stay
-        raise UpdateError(str(e)) from e
+        raise _refused(e) from e
+    signed.remember()                  # not before: a release refused for its files leaves no mark
 
 
 def unpack(zip_path: str) -> str:

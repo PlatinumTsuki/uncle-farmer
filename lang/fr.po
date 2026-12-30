@@ -1875,6 +1875,9 @@ msgstr "Vérification seulement : rien n'a été enregistré ni acheté."
 msgid "Check the bag for restocking every (seconds):"
 msgstr "Vérifier le sac pour le réapprovisionnement toutes les (secondes) :"
 
+msgid "Checking the update"
+msgstr "Vérification de la mise à jour"
+
 msgid "Checking vitals"
 msgstr "Vérification de l'état"
 
@@ -6860,6 +6863,14 @@ msgstr "La signature de la mise à jour n'a pas pu être vérifiée."
 
 msgid "The update's signature is not valid."
 msgstr "La signature de la mise à jour n'est pas valide."
+
+msgid "The version you have still works. You can try again later."
+msgstr "La version installée fonctionne toujours. Réessayez plus tard."
+
+msgid ""
+"The version you have still works. Your antivirus may have changed or removed a file: check it, then try again."
+msgstr ""
+"La version installée fonctionne toujours. Un antivirus a peut-être modifié ou supprimé un fichier : vérifiez, puis réessayez."
 
 msgid "The {kind} {old} is now called {new}."
 msgstr "Le {kind} {old} s'appelle maintenant {new}."

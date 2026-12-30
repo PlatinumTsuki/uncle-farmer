@@ -20,9 +20,11 @@ verify() checks the signature over the bytes as received and only then reads the
 TrustError, and nothing else, for everything it refuses.
 
 The state file (logs/update-trust.json) remembers, per channel, the highest sequence and version
-accepted, and the withdrawn keys. A withdrawal signed by a backup key is not held back by the
-remembered sequence, and sets it back to its own: a stolen everyday key could have pushed it out of
-reach. Reading the file never refuses anything: a missing or broken one is an empty one.
+accepted, and the withdrawn keys. A release is only remembered once its files passed too. A
+withdrawal signed by a backup key is not held back by the remembered sequence and version, and sets
+both back to its own, though never below the installed version: a stolen everyday key could have
+pushed them out of reach. Reading the file never refuses anything: a missing or broken one is an
+empty one.
 
 "mandatory" is how a stable release is checked, whatever the setting says: a release without a good
 signature is refused, from the first one on. It is never a value of the setting.
@@ -39,7 +41,7 @@ import hashlib
 import os
 import re
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -63,21 +65,23 @@ _SHA256 = re.compile(r"[0-9a-fA-F]{64}")
 
 Mode = Literal["off", "warn", "require", "mandatory"]
 CHECKED = ("warn", "require", "mandatory")      # the modes in which a download is checked
-# The setting's value for the day every signing key is lost: stable releases are then not checked. Set
-# by hand only (docs/UPDATER_SIGNING.md); no window offers it.
-WAY_OUT = "skip-stable-check"
+# The pauses, in seconds, before an unpacked file that can't be read is tried again (all files
+# together, in "mandatory"): an antivirus often holds a new file for a moment.
+HELD_WAITS = (0.5, 1.0, 2.0, 4.0)
 Reason = Literal["unreadable", "format", "invalid", "unknown_key", "revoked", "key_window", "expired",
                  "mismatch", "rollback", "zip", "tree", "broken", "absent", "unsigned", "unreachable", "ambiguous"]
 MISSING: tuple[Reason, ...] = ("absent", "unsigned")    # the release simply carries no (whole) signature
+PASSING: tuple[Reason, ...] = ("unreachable", "broken")     # says nothing about the release: it may pass later
 
 
 class TrustError(Exception):
     """Why a signed update is not accepted: reason for the code and the log, the message for the player.
-    outdated comes with "expired": what that manifest says, everything else about it being accepted."""
+    outdated comes with "expired": what that manifest says, everything else about it being accepted.
+    altered comes with "tree": signed files are missing or changed, as an antivirus does it."""
 
-    def __init__(self, reason: Reason, outdated: Verified | None = None) -> None:
+    def __init__(self, reason: Reason, outdated: Verified | None = None, altered: bool = False) -> None:
         self.reason: Reason = reason
-        self.outdated = outdated
+        self.outdated, self.altered = outdated, altered
         super().__init__(_message(reason))
 
 
@@ -331,21 +335,24 @@ def _read_manifest(data: bytes) -> Manifest:
 
 
 def _check_release(manifest: Manifest, version: str, channel: str, asset: str, state: State,
-                   withdraws: bool) -> None:
-    """withdraws: a backup key signed it and it withdraws keys, so the remembered sequence doesn't count."""
+                   withdraws: bool, installed: str) -> None:
+    """withdraws: a backup key signed it and it withdraws keys, so what is remembered doesn't count,
+    only the installed version."""
     if (manifest.product, manifest.version, manifest.channel, manifest.asset) != (PRODUCT, version, channel, asset):
         raise TrustError("mismatch")
     seen = state.channels.get(channel)
     offered = version_numbers(manifest.version)
-    if seen is not None and ((not withdraws and manifest.sequence < seen.sequence)
-                             or offered < version_numbers(seen.version)):
+    if withdraws:
+        if offered < version_numbers(installed):
+            raise TrustError("rollback")
+    elif seen is not None and (manifest.sequence < seen.sequence or offered < version_numbers(seen.version)):
         raise TrustError("rollback")
     if manifest.min_version and offered < version_numbers(manifest.min_version):
         raise TrustError("rollback")
 
 
 def _verify(manifest_bytes: bytes, signature_bytes: bytes, keys: list[TrustedKey], state: State, version: str,
-            channel: str, asset: str, now: float, grace: float) -> Verified:
+            channel: str, asset: str, now: float, grace: float, installed: str) -> Verified:
     if len(manifest_bytes) > MOST or len(signature_bytes) > MOST:
         raise TrustError("unreadable")
     signers = _signers(manifest_bytes, _signatures(signature_bytes), keys, state, channel, now, grace)
@@ -354,7 +361,7 @@ def _verify(manifest_bytes: bytes, signature_bytes: bytes, keys: list[TrustedKey
     revoked = frozenset(manifest.revoked_keys) if any(k["role"] == "backup" for k in signers) else frozenset[str]()
     if all(k["key_id"] in revoked for k in signers):
         raise TrustError("revoked")
-    _check_release(manifest, version, channel, asset, state, bool(revoked))
+    _check_release(manifest, version, channel, asset, state, bool(revoked), installed)
     verified = Verified(manifest, revoked,
                         tuple(dict.fromkeys(k["key_id"] for k in signers if k["key_id"] not in revoked)))
     if now > _moment(manifest.expires_at) + grace:
@@ -363,13 +370,15 @@ def _verify(manifest_bytes: bytes, signature_bytes: bytes, keys: list[TrustedKey
 
 
 def verify(manifest_bytes: bytes, signature_bytes: bytes, *, keys: list[TrustedKey], state: State, version: str,
-           channel: str, asset: str, local_time: float, server_time: float | None = None) -> Verified:
+           channel: str, asset: str, local_time: float, server_time: float | None = None,
+           installed: str = "") -> Verified:
     """The manifest of the release on offer (its version, the channel of the setting and the zip's
     name), when a usable key signed these exact bytes and its fields fit. TrustError otherwise,
-    also for a fault of the checking itself."""
+    also for a fault of the checking itself. installed is the version of the copy that asks: a
+    withdrawal can't take it lower."""
     try:
         now, grace = judged_time(local_time, server_time)
-        return _verify(manifest_bytes, signature_bytes, keys, state, version, channel, asset, now, grace)
+        return _verify(manifest_bytes, signature_bytes, keys, state, version, channel, asset, now, grace, installed)
     except TrustError:
         raise
     except (ValueError, RecursionError):
@@ -384,9 +393,23 @@ def check_download(manifest: Manifest, size: int, sha256: str) -> None:
         raise TrustError("zip")
 
 
-def check_files(files: dict[str, SignedFile], folder: str) -> None:
-    """The unpacked zip in folder holds exactly the signed files, each with its size and SHA-256.
-    The TrustError's cause names what differs, for the log."""
+def _patiently[T](work: Callable[[], T], waits: Iterator[float]) -> T:
+    """What work returns; tried again after the next of these waits while a file is held (OSError),
+    never for one that is gone."""
+    while True:
+        try:
+            return work()
+        except FileNotFoundError:
+            raise
+        except OSError:
+            wait = next(waits, None)
+            if wait is None:
+                raise
+            time.sleep(wait)
+
+
+def _tree(folder: str) -> dict[str, str]:
+    """The path of each file under folder, by its name in the zip."""
     def stop(error: OSError) -> None:
         raise error                  # a folder that can't be read is not an empty one
 
@@ -395,14 +418,30 @@ def check_files(files: dict[str, SignedFile], folder: str) -> None:
         for name in names:
             path = os.path.join(parent, name)
             found[os.path.relpath(path, folder).replace(os.sep, "/")] = path
-    if found.keys() != files.keys():
-        raise TrustError("tree") from ValueError("missing %s, not signed %s" % (
-            sorted(files.keys() - found.keys())[:3], sorted(found.keys() - files.keys())[:3]))
+    return found
+
+
+def _measured(path: str) -> tuple[int, str]:
+    with open(path, "rb") as f:
+        return os.path.getsize(path), hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def check_files(files: dict[str, SignedFile], folder: str, waits: Iterable[float] = ()) -> None:
+    """The unpacked zip in folder holds exactly the signed files, each with its size and SHA-256.
+    The TrustError's cause names what differs, for the log. waits: see HELD_WAITS."""
+    left = iter(waits)
+    found = _patiently(lambda: _tree(folder), left)
+    missing, extra = files.keys() - found.keys(), found.keys() - files.keys()
+    if missing or extra:
+        raise TrustError("tree", altered=bool(missing)) from ValueError(
+            "missing %s, not signed %s" % (sorted(missing)[:3], sorted(extra)[:3]))
     for name, path in found.items():
-        with open(path, "rb") as f:
-            digest = hashlib.file_digest(f, "sha256").hexdigest()
-        if os.path.getsize(path) != files[name].size or digest != files[name].sha256.lower():
-            raise TrustError("tree") from ValueError("changed %s" % name)
+        try:
+            size, digest = _patiently(lambda path=path: _measured(path), left)
+        except FileNotFoundError:           # taken away since the listing
+            raise TrustError("tree", altered=True) from ValueError("missing %s" % name)
+        if size != files[name].size or digest != files[name].sha256.lower():
+            raise TrustError("tree", altered=True) from ValueError("changed %s" % name)
 
 
 def load_state(path: str) -> State:
@@ -435,11 +474,14 @@ def load_state(path: str) -> State:
 
 def accepted(state: State, verified: Verified, now: float) -> State:
     """The state once this release has been accepted: nothing in it ever goes down, but for the
-    channel's sequence, which a withdrawal (verified.revoked_keys) sets to its own."""
+    channel's sequence and version, which a withdrawal (verified.revoked_keys) sets to its own:
+    verify() has seen that its version isn't below the installed one."""
     manifest = verified.manifest
-    seen = state.channels.get(manifest.channel, Seen(manifest.sequence, manifest.version))
-    sequence = manifest.sequence if verified.revoked_keys else max(seen.sequence, manifest.sequence)
-    highest = Seen(sequence, max(seen.version, manifest.version, key=version_numbers))
+    highest = Seen(manifest.sequence, manifest.version)
+    if not verified.revoked_keys:
+        seen = state.channels.get(manifest.channel, highest)
+        highest = Seen(max(seen.sequence, manifest.sequence),
+                       max(seen.version, manifest.version, key=version_numbers))
     return State({**state.channels, manifest.channel: highest}, state.revoked_keys | verified.revoked_keys, now)
 
 
@@ -478,20 +520,22 @@ Fetch = Callable[[object, str], "tuple[bytes, float | None]"]
 
 class SignedDownload:
     """The signature checking of one download, for "warn", "require" or "mandatory": manifest()
-    before the zip is asked for, check_zip() on what arrived, then remember(), and check_tree() on
-    what was unpacked from it. In "require" and "mandatory" a refusal raises TrustError; in "warn" it
-    goes to warn() and the update goes on."""
+    before the zip is asked for, check_zip() on what arrived and check_tree() on what was unpacked
+    from it, each of the last two followed by remember(). In "require" and "mandatory" a refusal
+    raises TrustError; in "warn" it goes to warn() and the update goes on. installed is this copy's
+    version."""
 
     def __init__(self, setting: str, *, keys: list[TrustedKey], state_path: str, version: str, channel: str,
                  asset: str, size: int, warn: Callable[[str], object] | None,
-                 log: Callable[[str, str], object]) -> None:
-        self.state_path = state_path
+                 log: Callable[[str, str], object], installed: str = "") -> None:
+        self.state_path, self.installed = state_path, installed
         self.setting, self.keys = setting, keys
         self.version, self.channel, self.asset, self.size = version, channel, asset, size
         self._warn, self._log = warn, log
         self.state = load_state(state_path)
         self.verified: Verified | None = None
-        self.passed = False
+        self.passed = False       # the manifest, then the zip too
+        self.complete = False     # all there was to compare passed: may be remembered
         self.expired = False      # went on past an expired manifest: compared, never "ok" nor remembered
         try:
             self.mode = effective_mode(setting, keys, self.state, time.time(), channel)
@@ -554,7 +598,7 @@ class SignedDownload:
             raise TrustError("unreachable") from e
         verified = verify(manifest, signature, keys=self.keys, state=self.state, version=self.version,
                           channel=self.channel, asset=self.asset, local_time=time.time(),
-                          server_time=date if date is not None else later)
+                          server_time=date if date is not None else later, installed=self.installed)
         if self.size and verified.manifest.size != self.size:
             raise TrustError("mismatch")
         return verified
@@ -576,6 +620,7 @@ class SignedDownload:
     def _accepted(self) -> None:
         """The only sign in the log that a release was checked and accepted: said once everything
         there is to compare has passed."""
+        self.complete = True
         if self.verified is not None and not self.expired:
             self._log("signed update %s: signature ok, key %s" % (self.version, ", ".join(self.verified.key_ids)),
                       "INFO")
@@ -586,8 +631,9 @@ class SignedDownload:
         passed as it is, so unpacking the same zip again is checked again."""
         if self.verified is None or not self.passed or self.verified.manifest.files is None:
             return
+        self.complete = False
         try:
-            check_files(self.verified.manifest.files, folder)
+            check_files(self.verified.manifest.files, folder, HELD_WAITS if self.mode == "mandatory" else ())
         except TrustError as e:
             self.refuse(e)
         except Exception as e:
@@ -598,9 +644,9 @@ class SignedDownload:
             self._accepted()
 
     def remember(self) -> None:
-        """Keep what was accepted, only when the manifest and the zip both passed. A state that can't
-        be written never stops an update."""
-        if self.verified is None or not self.passed or self.expired:
+        """Keep what was accepted, once all there is to compare has passed: a release refused for its
+        files must not raise what is remembered. A state that can't be written never stops an update."""
+        if self.verified is None or not self.complete or self.expired:
             return
         try:
             save_state(self.state_path, accepted(self.state, self.verified, time.time()))

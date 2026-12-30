@@ -261,7 +261,9 @@ def test_every_build_carries_its_build_json(tmp_path: Path, monkeypatch: pytest.
         built = json.loads(z.read("Uncle Farmer/build.json"))
     assert "UncleFarmer.exe" in built.pop("files")
     assert built == {"version": __version__ + want_version, "channel": want_channel, "commit": SHA}
-    assert "release_version=%s%s\n" % (__version__, want_version) in github_output.read_text(encoding="utf-8")
+    said = github_output.read_text(encoding="utf-8")
+    assert "release_version=%s%s\n" % (__version__, want_version) in said
+    assert "sha256=%s\n" % ci_build.sha256_of(str(zip_path)) in said
 
 
 def published(tag: str, prerelease: bool = True, **over: Any) -> dict[str, Any]:
@@ -383,7 +385,7 @@ def test_the_workflow_publishes_dev_builds_only_from_dev_with_write_access_there
     head, jobs = workflow()
     text = head + "".join(jobs.values())
     publish, sign = jobs.pop("publish-dev"), jobs.pop("sign-dev")
-    del jobs["sign-stable"], jobs["draft-stable"]              # the stable releases' own: tested below
+    del jobs["sign-stable"], jobs["draft-stable"], jobs["leftover-draft"]     # the stable releases' own: tested below
     others = "".join(jobs.values())
     assert "permissions:\n  contents: read\n" in head                 # the default stays read-only
     assert "contents: write" not in others + sign                     # no other job may write
@@ -433,8 +435,23 @@ def test_the_workflow_signs_and_drafts_stable_releases_only_from_master() -> Non
     # the draft: signed files only, checked and made by one command, never told to strand players
     assert "ci_build.py draft-stable" in draft and "--strand-older-copies" not in draft
     assert "gh release" not in sign + draft
+    # both compare the zip they fetched with what the build job said before it ran anything old
+    assert "sha256: ${{ steps.build.outputs.sha256 }}\n" in jobs["build"]
     for job in (sign, draft):
         assert "uv sync --locked --only-group signing" in job and "enable-cache: false" in job
+        assert "ZIP_SHA256: ${{ needs.build.outputs.sha256 }}\n" in job and '--sha256 "$ZIP_SHA256"' in job
+    assert '--run "$GITHUB_RUN_ID"' in draft
+    # a version already out is never signed again: that is known before the step with the secrets
+    asked = sign.split("- name: See whether", 1)[1].split("- name:", 1)[0]
+    assert "id: version\n" in asked and "ci_build.py is-published" in asked
+    assert "if: steps.version.outputs.published == 'no'\n" in step and "${{ secrets." not in asked
+    # after a failure anywhere: a job that names the drafts left, and holds no secret and changes nothing
+    left = jobs["leftover-draft"]
+    named = re.search(r"needs: \[(.*)\]", left)
+    assert named and set(named[1].split(", ")) == {*jobs, "draft-stable", "sign-stable"} - {
+        "sign-dev", "publish-dev", "leftover-draft"}
+    assert "contains(needs.*.result, 'failure')" in left and "github.ref == 'refs/heads/master' }}\n" in left
+    assert "ci_build.py leftover-draft\n" in left and "${{ secrets." not in left and left.count("run:") == 1
     # one version of uv beside the keys, changed in every place together
     pins = re.findall(r'\n          version: "(\S+)"\n          checksum: "([0-9a-f]{64})"\n',
                       sign + draft + jobs["sign-dev"])

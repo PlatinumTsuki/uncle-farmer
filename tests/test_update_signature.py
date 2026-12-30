@@ -22,10 +22,10 @@ EXPIRES = 1_924_992_000.0   # 2031-01-01T00:00:00Z
 def verify(manifest: bytes, signature: bytes | None = None, *, keys: list[TrustedKey] = KEYS,
            state: State | None = None, version: str = "2.0.0", channel: str = "master",
            asset: str = "UncleFarmer-2.0.0.zip", local_time: float = NOW,
-           server_time: float | None = NOW) -> update_trust.Verified:
+           server_time: float | None = NOW, installed: str = "") -> update_trust.Verified:
     return update_trust.verify(manifest, sign(manifest) if signature is None else signature, keys=keys,
                                state=state or State(), version=version, channel=channel, asset=asset,
-                               local_time=local_time, server_time=server_time)
+                               local_time=local_time, server_time=server_time, installed=installed)
 
 
 def refused(reason: str, *args: Any, **kwargs: Any) -> None:
@@ -192,10 +192,23 @@ def test_only_a_backup_keys_withdrawal_passes_the_sequence(signer: str, revoked:
     refused("rollback", data, sign(data, signer), state=State({"master": OUT_OF_REACH}))
 
 
-@pytest.mark.parametrize("changed, seen", [({}, Seen(9, "2.0.1")), ({"min_version": "2.0.1"}, Seen(9, "2.0.0"))])
-def test_a_withdrawal_still_keeps_the_version_checks(changed: dict[str, Any], seen: Seen) -> None:
-    data = encode(fields(revoked_keys=[PRIMARY], **changed))
-    refused("rollback", data, sign(data, BACKUP), state=State({"master": seen}))
+@pytest.mark.parametrize("installed, goes", [("1.9.9", True), ("2.0.0", True), ("", True), ("2.0.0-dev.3", False),
+                                             ("2.0.1", False)])
+def test_a_withdrawal_passes_the_remembered_version_but_never_the_installed_one(installed: str, goes: bool) -> None:
+    """The thief had a false 99.0.0 remembered, which every real release would be older than."""
+    state = State({"master": Seen(10 ** 18, "99.0.0")})
+    refused("rollback", encode(fields()), state=state, installed=installed)
+    data = encode(fields(revoked_keys=[PRIMARY]))
+    if not goes:
+        refused("rollback", data, sign(data, BACKUP), state=state, installed=installed)
+        return
+    after = update_trust.accepted(state, verify(data, sign(data, BACKUP), state=state, installed=installed), NOW)
+    assert after.channels["master"] == Seen(7, "2.0.0")
+
+
+def test_a_withdrawal_still_keeps_the_manifests_own_lowest_version() -> None:
+    data = encode(fields(revoked_keys=[PRIMARY], min_version="2.0.1"))
+    refused("rollback", data, sign(data, BACKUP), state=State({"master": Seen(9, "2.0.0")}))
 
 
 @pytest.mark.parametrize("seen", [Seen(8, "2.0.0"), Seen(7, "2.0.1"), Seen(1, "2.0.0-dev.1")])
@@ -278,16 +291,77 @@ def test_a_missing_manifest_is_refused_only_once_the_channel_was_signed() -> Non
     assert not update_trust.missing_is_refused("warn", signed, "master")
 
 
+def tree(folder: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[dict[str, update_trust.SignedFile], list[float]]:
+    """Two unpacked files as signed, and the waits made while checking them."""
+    files: dict[str, update_trust.SignedFile] = {}
+    for name in ("a.dll", "b.dll"):
+        (folder / name).write_bytes(name.encode())
+        files[name] = update_trust.SignedFile(size=5, sha256=hashlib.sha256(name.encode()).hexdigest())
+    waited: list[float] = []
+    monkeypatch.setattr(update_trust.time, "sleep", waited.append)
+    return files, waited
+
+
+def held(monkeypatch: pytest.MonkeyPatch, times: int, error: OSError) -> None:
+    """Reading b.dll fails that many times."""
+    real, left = update_trust._measured, [error] * times
+
+    def measured(path: str) -> tuple[int, str]:
+        if path.endswith("b.dll") and left:
+            raise left.pop()
+        return real(path)
+    monkeypatch.setattr(update_trust, "_measured", measured)
+
+
+@pytest.mark.parametrize("times, goes", [(1, True), (4, True), (5, False)])
+def test_a_file_an_antivirus_holds_is_tried_again_for_a_few_seconds(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                                    times: int, goes: bool) -> None:
+    files, waited = tree(tmp_path, monkeypatch)
+    held(monkeypatch, times, PermissionError("in use"))
+    if goes:
+        update_trust.check_files(files, str(tmp_path), update_trust.HELD_WAITS)
+    else:
+        with pytest.raises(PermissionError):
+            update_trust.check_files(files, str(tmp_path), update_trust.HELD_WAITS)
+    assert waited == list(update_trust.HELD_WAITS)[:times] and sum(update_trust.HELD_WAITS) < 10
+
+
+def test_without_waits_a_held_file_is_asked_for_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    files, waited = tree(tmp_path, monkeypatch)
+    held(monkeypatch, 1, PermissionError("in use"))
+    with pytest.raises(PermissionError):
+        update_trust.check_files(files, str(tmp_path))
+    assert waited == []
+
+
+@pytest.mark.parametrize("case, altered", [("missing", True), ("changed", True), ("gone meanwhile", True),
+                                           ("not signed", False)])
+def test_what_an_antivirus_can_have_done_is_told_apart(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, case: str,
+                                                       altered: bool) -> None:
+    files, waited = tree(tmp_path, monkeypatch)
+    if case == "missing":
+        (tmp_path / "b.dll").unlink()
+    elif case == "changed":
+        (tmp_path / "b.dll").write_bytes(b"other")
+    elif case == "gone meanwhile":
+        held(monkeypatch, 1, FileNotFoundError("gone"))
+    else:
+        (tmp_path / "c.dll").write_bytes(b"")
+    with pytest.raises(TrustError) as caught:
+        update_trust.check_files(files, str(tmp_path), update_trust.HELD_WAITS)
+    assert (caught.value.reason, caught.value.altered, waited) == ("tree", altered, [])
+
+
 def test_the_state_round_trip_never_goes_down(tmp_path: Path) -> None:
     path = str(tmp_path / "logs" / update_trust.STATE_NAME)
     assert update_trust.load_state(path) == State()
     before = State({"master": Seen(9, "3.0.0"), "dev": Seen(2, "1.0.0")}, frozenset({"old"}))
     assert update_trust.accepted(before, verify(encode(fields())), NOW) == State(before.channels,
                                                                                  frozenset({"old"}), NOW)
-    # a withdrawal adds its keys and sets back that channel's sequence, never a version
+    # but for a withdrawal, which adds its keys and sets back that channel's sequence and version
     data = encode(fields(revoked_keys=[PRIMARY]))
     state = update_trust.accepted(before, verify(data, sign(data, BACKUP)), NOW)
-    assert state == State({"master": Seen(7, "3.0.0"), "dev": Seen(2, "1.0.0")}, frozenset({"old", PRIMARY}), NOW)
+    assert state == State({"master": Seen(7, "2.0.0"), "dev": Seen(2, "1.0.0")}, frozenset({"old", PRIMARY}), NOW)
     update_trust.save_state(path, state)
     assert update_trust.load_state(path) == state
 
@@ -314,10 +388,11 @@ def test_versions_are_ordered_as_the_updater_orders_them() -> None:
 
 def test_the_setting_is_off_and_a_wrong_value_falls_back_to_off() -> None:
     assert settings.APP_DEFAULTS["update_signature"] == "off"
-    for value in ("off", "warn", "require", update_trust.WAY_OUT):
+    for value in ("off", "warn", "require"):
         assert settings.AppSettings.model_validate({"update_signature": value}).update_signature == value
-    with pytest.raises(ValueError):
-        settings.AppSettings.model_validate({"update_signature": "yes"})
+    for value in ("yes", "mandatory", "skip-stable-check"):
+        with pytest.raises(ValueError):
+            settings.AppSettings.model_validate({"update_signature": value})
 
 
 def test_the_test_keys_are_not_in_the_app() -> None:

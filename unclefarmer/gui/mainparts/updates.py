@@ -54,7 +54,9 @@ class UpdatesMixin(FrameParts):
         else:
             def look() -> None:
                 rel = updater.check(update_channel=ch)
-                if rel and rel["version"] != self.s.get("skip_version"):
+                # one this copy would refuse is only logged: the same offer would come at every start
+                if (rel and rel["version"] != self.s.get("skip_version")
+                        and updater.known_refusal(rel, self.s.get("update_signature", "off")) is None):
                     wx.CallAfter(self.offer_update, rel, True)
             threading.Thread(target=look, daemon=True).start()
             applog.bootup.note("update check (%s channel) running in the background" % ch)
@@ -70,6 +72,7 @@ class UpdatesMixin(FrameParts):
         def work() -> None:
             rel: updater.Release | None = None
             err: updater.UpdateError | None = None
+            refusal: updater.UpdateError | None = None
             try:
                 rel = updater.latest(update_channel=ch)
             except updater.UpdateError as e:
@@ -78,13 +81,18 @@ class UpdatesMixin(FrameParts):
             else:
                 updater.log("update check (%s), asked from the Help menu: newest %s" % (
                     ch, rel["version"] if rel else "none to see"))
+                if rel is not None and updater.is_newer(rel["version"], updater.installed_version()):
+                    refusal = updater.known_refusal(rel, self.s.get("update_signature", "off"))
             try:
-                wx.CallAfter(self._checked_updates, rel, err)
+                wx.CallAfter(self._checked_updates, rel, err, refusal)
             except RuntimeError:          # the window went away meanwhile
                 pass
         threading.Thread(target=work, daemon=True).start()
 
-    def _checked_updates(self, rel: updater.Release | None, err: updater.UpdateError | None) -> None:
+    def _checked_updates(self, rel: updater.Release | None, err: updater.UpdateError | None,
+                         refusal: updater.UpdateError | None = None) -> None:
+        """Back on the window's thread: the newest release, or why there is none to see; refusal is why
+        this copy wouldn't take it (updater.known_refusal)."""
         if self.destroyed:
             return
         self.SetStatusText("")
@@ -108,6 +116,8 @@ class UpdatesMixin(FrameParts):
                          stable=rel["version"]))
         elif not updater.is_newer(rel["version"], mine):
             info(self, _("Uncle Farmer {v} is the newest version.", v=mine))
+        elif refusal is not None:
+            error(self, _("The update to {v} can't run: {why}", v=rel["version"], why=refusal))
         else:
             self.offer_update(rel, False)
 
@@ -141,14 +151,18 @@ class UpdatesMixin(FrameParts):
         if self.updating:
             return
         # What can already be known to stop the update is said now, before any game is closed for it.
-        # Reading the installation takes a while on a slow disk: not on the window's thread.
+        # Reading the installation takes a while on a slow disk, and a stable release's signature files
+        # may have to be asked for again: not on the window's thread.
         self.updating = True
+        setting = self.s.get("update_signature", "off")
+        if updater.signature_setting(rel, setting) == "mandatory":
+            self.say(_("Checking the update"))
 
         def check() -> None:
             failure: Exception | None = None
             try:
                 updater.preflight(rel)
-                updater.refuse_unsigned(rel, self.s.get("update_signature", "off"))
+                updater.check_offer(rel, setting)
             except Exception as e:      # whatever it is, the window must be given its turn back
                 failure = e
                 if not isinstance(e, (updater.UpdateError, OSError)):
@@ -157,7 +171,7 @@ class UpdatesMixin(FrameParts):
         threading.Thread(target=check, daemon=True).start()
 
     def _update_checked(self, rel: updater.Release, failure: Exception | None) -> None:
-        """Back on the window's thread: the answer of updater.preflight and refuse_unsigned."""
+        """Back on the window's thread: the answer of updater.preflight and check_offer."""
         self.updating = False
         if self.destroyed:
             return
