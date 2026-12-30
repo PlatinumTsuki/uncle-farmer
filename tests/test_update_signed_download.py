@@ -5,6 +5,7 @@ and the keys are the TEST ONLY ones of update_test_key."""
 
 from __future__ import annotations
 
+import contextlib
 import datetime
 import email.utils
 import hashlib
@@ -14,7 +15,7 @@ import os
 import types
 import urllib.error
 import zipfile
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -203,7 +204,7 @@ def test_require_refuses(server: Server, home: Path, change: Any, message: str, 
     assert "FAILED" in update_log(home) and "signature ok" not in update_log(home)
 
 
-@pytest.mark.parametrize("change, message, before_the_zip", REFUSALS)
+@pytest.mark.parametrize("change, message, before_the_zip", [r for r in REFUSALS if r[1] != "expired"])
 def test_warn_says_it_and_goes_on(server: Server, home: Path, change: Any, message: str,
                                   before_the_zip: bool) -> None:
     change(server)
@@ -258,6 +259,76 @@ def test_a_manifest_link_elsewhere_is_never_opened(server: Server, url: object) 
 def test_a_cancel_stays_a_cancel(server: Server) -> None:
     with pytest.raises(updater.UpdateError, match="cancelled"):
         updater.download(offer(), progress=lambda done, total: False, signature="require")
+
+
+def answering(*answers: bool) -> Callable[[int, int], bool]:
+    """A progress callback that says go on for these calls, then Cancel."""
+    left = list(answers)
+
+    def progress(done: int, total: int) -> bool:
+        return left.pop(0) if left else False
+    return progress
+
+
+def cancelled(mode: str, progress: Callable[[int, int], bool], home: Path) -> None:
+    warnings: list[str] = []
+    with pytest.raises(updater.UpdateError, match="^cancelled$"):
+        updater.download(offer(), progress=progress, signature=mode, warn=warnings.append)
+    assert not os.path.exists(os.path.join(updater.UPDATE, ZIP_NAME)) and not state_file(home).exists()
+    assert "FAILED" not in update_log(home) and "unreachable" not in update_log(home)
+
+
+@pytest.mark.parametrize("mode", ["warn", "require"])
+@pytest.mark.parametrize("answers, asked", [
+    (0, []), (1, [MANIFEST]), (2, [MANIFEST]), (3, [MANIFEST, SIGNATURE]), (4, [MANIFEST, SIGNATURE])])
+def test_cancel_is_honoured_around_the_signature_files(server: Server, home: Path, mode: str, answers: int,
+                                                       asked: list[str]) -> None:
+    cancelled(mode, answering(*[True] * answers), home)
+    assert server.asked == asked                              # never the zip
+
+
+@pytest.mark.parametrize("mode", ["warn", "require"])
+@pytest.mark.parametrize("name", [MANIFEST, SIGNATURE])
+def test_cancel_during_a_wait_that_fails_is_a_cancel(server: Server, home: Path, mode: str, name: str) -> None:
+    server.files[name] = TimeoutError("timed out")
+    cancelled(mode, answering(*[True] * (1 if name == MANIFEST else 3)), home)
+    assert server.asked[-1] == name
+
+
+def test_the_signature_files_wait_less_than_the_zip(server: Server, monkeypatch: pytest.MonkeyPatch) -> None:
+    waits: list[float] = []
+
+    def open_(url: str, accept: str, timeout: float) -> Any:
+        waits.append(timeout)
+        return server.open(url, accept, timeout)
+    monkeypatch.setattr(updater, "_open", open_)
+    run("require")
+    assert waits == [updater.SIGNATURE_TIMEOUT, updater.SIGNATURE_TIMEOUT, 60]
+    assert updater.SIGNATURE_TIMEOUT <= 10
+
+
+# ---------------------------------------------------------------- an expired manifest
+def expire(s: Server) -> None:
+    signed_as(expires_at="2030-02-01T00:00:00Z")(s)
+
+
+def test_warn_only_logs_an_expired_manifest(server: Server, home: Path) -> None:
+    expire(server)
+    path, warnings = run("warn")
+    assert Path(path).read_bytes() == ZIP and warnings == []
+    assert "expired, continuing" in update_log(home)
+    assert "signature ok" not in update_log(home) and not state_file(home).exists()
+
+
+def test_warn_still_says_another_zip_under_an_expired_manifest(server: Server, home: Path) -> None:
+    expire(server)
+    swapped = bytes(reversed(ZIP))
+    server.files[ZIP_NAME] = swapped
+    rel = offer()
+    rel["sha256"] = hashlib.sha256(swapped).hexdigest()
+    _path, warnings = run("warn", rel)
+    assert len(warnings) == 1 and "not the file that was signed" in warnings[0]
+    assert "signature ok" not in update_log(home) and not state_file(home).exists()
 
 
 # ---------------------------------------------------------------- no signature
@@ -406,6 +477,88 @@ def test_warn_says_other_files_and_goes_on(server: Server, files: object) -> Non
     assert len(warnings) == 1 and "doesn't match the files" in warnings[0]
 
 
+def accepted_lines(home: Path) -> int:
+    return update_log(home).count("signature ok")
+
+
+@pytest.mark.parametrize("mode", ["warn", "require"])
+def test_ok_is_logged_once_the_unpacked_files_passed_too(server: Server, home: Path, mode: str) -> None:
+    path = updater.download(publish(server, listed(CONTENT)), signature=mode)
+    assert accepted_lines(home) == 0            # the manifest and the zip passed, the files are still to see
+    updater.unpack(path)
+    assert accepted_lines(home) == 1
+
+
+@pytest.mark.parametrize("mode", ["warn", "require"])
+def test_other_files_are_never_logged_as_ok(server: Server, home: Path, mode: str) -> None:
+    rel = publish(server, OTHER_TREES[0])
+    with contextlib.suppress(updater.UpdateError):
+        unpacked(mode, rel)
+    assert "signed update %s: tree" % VERSION in update_log(home) and accepted_lines(home) == 0
+
+
+def test_warn_still_says_other_files_under_an_expired_manifest(server: Server, home: Path) -> None:
+    rel = publish(server, OTHER_TREES[0])
+    manifest = server.files[MANIFEST]
+    assert isinstance(manifest, bytes)
+    old = encode({**json.loads(manifest), "expires_at": "2030-02-01T00:00:00Z"})
+    server.files[MANIFEST], server.files[SIGNATURE] = old, sign(old)
+    _folder, warnings = unpacked("warn", rel)
+    assert len(warnings) == 1 and "doesn't match the files" in warnings[0]
+    assert accepted_lines(home) == 0
+
+
+# ---------------------------------------------------------------- the warnings kept for after the restart
+def kept(home: Path) -> Path:
+    return home / "logs" / updater.WARNINGS_NAME
+
+
+def test_the_warnings_are_taken_once_by_the_version_they_are_about(home: Path) -> None:
+    updater.keep_warnings("2.0.1", ["Not signed.", "Not this one either."])
+    assert updater.take_warnings("2.0.0") == [] and kept(home).exists()    # the update didn't happen
+    assert updater.take_warnings("2.0.1") == ["Not signed.", "Not this one either."]
+    assert updater.take_warnings("2.0.1") == [] and not kept(home).exists()
+
+
+def test_a_download_with_nothing_to_say_removes_earlier_warnings(home: Path) -> None:
+    updater.keep_warnings("2.0.1", ["Not signed."])
+    updater.keep_warnings("2.0.1", [])
+    assert not kept(home).exists() and updater.take_warnings("2.0.1") == []
+    updater.keep_warnings("2.0.1", [])          # nothing to remove: nothing said of it
+    assert "can't be kept" not in (update_log(home) if (home / "logs" / "updater").exists() else "")
+
+
+@pytest.mark.parametrize("content", [b"", b"{", b"[]", b"\xff", b"[" * 100000, b'{"version": "2.0.1"}',
+                                     b'{"version": "2.0.1", "warnings": "Not signed."}',
+                                     b'{"warnings": ["Not signed."]}'])
+def test_a_broken_warnings_file_says_nothing(home: Path, content: bytes) -> None:
+    kept(home).write_bytes(content)
+    assert updater.take_warnings("2.0.1") == []
+
+
+def test_only_lines_of_text_are_taken(home: Path) -> None:
+    kept(home).write_text(json.dumps({"version": "2.0.1", "warnings": [1, None, "Not signed."]}), encoding="utf-8")
+    assert updater.take_warnings("2.0.1") == ["Not signed."]
+
+
+def test_a_warnings_file_that_cannot_be_written_stops_nothing(home: Path) -> None:
+    kept(home).mkdir()                          # a folder in its place
+    updater.keep_warnings("2.0.1", ["Not signed."])
+    updater.keep_warnings("2.0.1", [])
+    assert updater.take_warnings("2.0.1") == []
+    assert update_log(home).count("can't be kept") == 2
+
+
+def test_warnings_that_cannot_be_removed_are_still_said(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    updater.keep_warnings("2.0.1", ["Not signed."])
+
+    def locked(path: str) -> None:
+        raise PermissionError("in use")
+    monkeypatch.setattr(updater.os, "remove", locked)
+    assert updater.take_warnings("2.0.1") == ["Not signed."]
+    assert "can't be removed" in update_log(home)
+
+
 def test_off_forgets_an_earlier_signed_download(server: Server, monkeypatch: pytest.MonkeyPatch) -> None:
     rel = publish(server, {})
     updater.download(rel, signature="require")
@@ -500,6 +653,8 @@ def test_the_window_passes_the_setting_and_says_the_warnings(monkeypatch: pytest
     updates.UpdatesMixin._download_update(frame, dev)  # type: ignore[arg-type]
     assert calls.pop()["signature"] == "warn" and said.pop() == "Warning about the update: Not signed."
     assert applied.pop() == "stage"
+    # said now, and kept for the copy that starts after the restart
+    assert updater.take_warnings("99.0.0-dev.1") == ["Not signed."]
     if setting == "off":
         assert calls == [{}] and said == []
     else:

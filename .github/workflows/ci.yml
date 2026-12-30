@@ -22,8 +22,9 @@
 # release) can't see it, and it only ever replaces or deletes dev pre-releases.
 # Only sign-dev reads the two secrets of the dev builds' signing key, in its signing step alone, and
 # it writes nothing to the repository (docs/UPDATER_SIGNING.md). Without them, or when it can't
-# sign, the dev build is published unsigned. CONTRIBUTING.md ("CI/CD") explains it all, branch
-# rules included.
+# sign, the dev build is published unsigned, with a warning once the app holds a key for dev builds.
+# One case publishes nothing: the secret's key listed in update_keys.py as something else than the
+# dev builds' own key. CONTRIBUTING.md ("CI/CD") explains it all, branch rules included.
 # Actions are pinned to full commit SHAs; the tag each one was taken from is in its comment.
 
 name: CI
@@ -327,8 +328,9 @@ jobs:
 
   sign-dev:
     # The signed description of the dev build just made (docs/UPDATER_SIGNING.md). dev only, never
-    # for a pull request: a fork has no secrets, and its build then stays unsigned. Signing never
-    # stops a dev build from being published, so this job's failure doesn't fail the run.
+    # for a pull request: a fork has no secrets, and its build then stays unsigned. A signing that
+    # fails never stops a dev build from being published, so this job's failure doesn't fail the run;
+    # only its answer signature=refused (a misplaced public key) makes publish-dev publish nothing.
     name: Sign the dev build
     needs: [build]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'
@@ -349,10 +351,14 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
-      # No download cache here: other jobs write it, and this one holds the key.
+      # No download cache here: other jobs write it, and this one holds the key. For the same reason
+      # uv is one version, checked against the SHA-256 of its official release
+      # (uv-x86_64-pc-windows-msvc.zip.sha256 of github.com/astral-sh/uv): change both together.
       - name: Set up uv and Python 3.14
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          version: "0.14.0"
+          checksum: "4599e5fcab7f4eb1c1524c2ead0a95f825971b5d32015cdc22477193b4b7e27f"
           python-version: "3.14"
           enable-cache: false
 
@@ -367,7 +373,8 @@ jobs:
         run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$ARTIFACT" --dir dist/ci
 
       # The only step that sees the secrets. ci-sign never prints or writes them, succeeds without
-      # them, and says signature=yes or no. --no-sync: nothing more is installed here.
+      # them, and says signature=yes, no or refused. The environment's own python runs it, not
+      # `uv run`: nothing is looked up or installed beside the secrets.
       - name: Sign the build (sign_release.py ci-sign)
         id: sign
         shell: bash
@@ -376,7 +383,7 @@ jobs:
           UPDATE_SIGNING_PASSWORD_DEV: ${{ secrets.UPDATE_SIGNING_PASSWORD_DEV }}
         run: |
           zip=$(ls dist/ci/UncleFarmer-dev-*.zip)
-          uv run --no-sync python sign_release.py ci-sign "$zip" --sequence "$GITHUB_RUN_NUMBER" --out dist/sign
+          .venv/Scripts/python.exe sign_release.py ci-sign "$zip" --sequence "$GITHUB_RUN_NUMBER" --out dist/sign
 
       - name: Keep the signature for publishing
         if: steps.sign.outputs.signature == 'yes'
@@ -428,17 +435,29 @@ jobs:
       - name: Fetch the build from this run
         run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$ARTIFACT" --dir dist/ci
 
+      # Tried three times: a signed build published without its files warns every player of the
+      # Dev channel. Each try starts from an empty folder.
       - name: Fetch its signature, when it was signed
         if: needs.sign-dev.outputs.signature == 'yes'
         continue-on-error: true
-        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "signature-$ARTIFACT" --dir dist/sign
+        run: |
+          for attempt in 1 2 3; do
+            rm -rf dist/sign
+            gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "signature-$ARTIFACT" --dir dist/sign && exit 0
+            echo "the download of the signature failed (try $attempt of 3)"
+            if [ "$attempt" -lt 3 ]; then sleep 15; fi
+          done
+          exit 1
 
-      # --signature-dir: attached only when both files are there and describe this very zip
+      # --signature-dir: attached only when both files are there and describe this very zip.
+      # --signature: "refused" publishes nothing; a build going out unsigned is said in a warning.
       - name: Publish the pre-release (ci_build.py publish-dev)
+        env:
+          SIGNATURE: ${{ needs.sign-dev.outputs.signature }}
         run: |
           zip=$(ls dist/ci/UncleFarmer-dev-*.zip)
           uv run --no-project python ci_build.py publish-dev --zip "$zip" --version "$RELEASE_VERSION" --sha "$GITHUB_SHA" \
-            --signature-dir dist/sign
+            --signature-dir dist/sign --signature "$SIGNATURE"
 
       - name: Summary
         run: |

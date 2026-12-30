@@ -46,16 +46,24 @@ Copies without the checking ignore both files.
 - `off` (default): a stable release is downloaded as always. A development build is still checked as
   in `warn`, once the app holds a key that signs development builds.
 - `warn`: the signature is checked; a problem is written to the log and said, and the update goes on.
+  An expired signature is only written to the log, since the player can do nothing about it; the zip
+  and its files are still compared with what was signed.
 - `require`: a problem stops the update. It acts as `warn` when the app has no usable key for the
   channel, and a release with no signature is only refused once this copy has accepted a signed
-  release of the same channel.
+  release of the same channel. It is set by hand only and can block a player's updates: **do not use
+  it yet**.
 
-When the signature and the downloaded zip both pass, nothing is said; `logs/updater/updater.log`
-gets the line `signed update <version>: signature ok, key uf-dev-1`. Without that line, the release
-was not checked, or a warning beside it says what was wrong.
+A warning is said once the download is done, and again after the restart, with the "Uncle Farmer is
+updated to" message: the window closes right after the first time. The copy that downloads keeps it
+in `logs/update-warnings.json`; the new one says it once and removes the file.
+
+When the manifest, the downloaded zip and the files unpacked from it all pass, nothing is said;
+`logs/updater/updater.log` gets the line `signed update <version>: signature ok, key uf-dev-1`.
+Without that line, the release was not checked, or a warning beside it says what was wrong.
 
 A copy remembers, in `logs/update-trust.json`, the highest sequence and version it accepted on each
-channel and the withdrawn keys. Deleting the file loses that memory and nothing else.
+channel and the withdrawn keys. Only a withdrawal signed by the backup key can bring a sequence down
+(see "Replacing and withdrawing a key"). Deleting the file loses that memory and nothing else.
 
 ## Setting up the signing of development builds
 
@@ -73,7 +81,9 @@ but was not signed warns its players at every update.
    ```
 
 2. Make the primary key, the one CI signs with. It asks for a password twice (nothing is shown while
-   you type). Use a long one and keep it in a password manager.
+   you type). It needs 12 characters or more: make a long one in a password manager and keep it there.
+   To paste it in a classic console window, click the right mouse button. Ctrl+V there can type an
+   invisible character instead, which is refused.
 
    ```powershell
    uv run python sign_release.py new-key --key-id uf-dev-1 --role primary --channel dev --out "$HOME\uf-keys\uf-dev-1.pem" | Tee-Object "$HOME\uf-keys\uf-dev-1.public.txt"
@@ -87,7 +97,7 @@ but was not signed warns its players at every update.
    ```
 
 4. Make the two repository secrets. The first sends the key file's text; the second asks for the
-   password of step 2 (paste it, then Enter).
+   password of step 2 (paste it, with a right click in a classic console window, then Enter).
 
    ```powershell
    Get-Content -Raw "$HOME\uf-keys\uf-dev-1.pem" | gh secret set UPDATE_SIGNING_KEY_DEV --repo <owner>/uncle-farmer
@@ -119,11 +129,21 @@ but was not signed warns its players at every update.
    channel, and look for `signature ok` in `logs/updater/updater.log`.
 
 If CI can't sign (a secret missing, a wrong password, a key the app doesn't list), the job says why
-in a warning and the build is published unsigned. Players on the Dev channel are warned and update
-all the same.
+and the build is published unsigned. Players on the Dev channel are warned and update all the same.
+Once `update_keys.py` lists a key for development builds, the run's summary page shows this as
+warnings, from the signing and from the publishing job. The run still passes, so look for them.
 
-A development build's signature lasts 45 days. If `dev` gets nothing for that long, run the workflow
-again to publish a freshly signed build:
+One mistake publishes nothing: the secret's key listed in `update_keys.py` as anything but the
+development builds' own key (the two public keys swapped, or the backup key put in the secret).
+Copies would trust the key CI holds as more than it is, as the backup key for instance. The signing
+job says so in an error and the publishing job fails. Fix `update_keys.py` in a new pull request;
+running the same run again cannot help. If the secret holds the backup private key, delete the
+secret at once and treat that key as exposed: remove its entry and make a new backup key under a new
+name (`uf-backup-2`).
+
+A development build's signature lasts 45 days. After that, a copy only writes to its log that the
+signature has expired (unless set to `require`). If `dev` gets nothing for that long, run the
+workflow again to publish a freshly signed build:
 
 ```powershell
 gh workflow run ci.yml --ref dev --repo <owner>/uncle-farmer
@@ -141,7 +161,8 @@ gh workflow run ci.yml --ref dev --repo <owner>/uncle-farmer
 
 ## Signing a release by hand
 
-The sequence number is per channel and only grows. For a stable release, use the last one plus one
+The sequence number is per channel and only grows: a copy refuses one lower than it has seen (a
+backup key's withdrawal is the exception, below). For a stable release, use the last one plus one
 (it is in the previous release's manifest); for a development build, the number after `-dev.` in its
 version, as CI does. Signatures last 400 days on master and 45 on dev unless `--days` says otherwise.
 A release that stays the latest past its expiry has to be signed again, and the two files replaced.
@@ -162,6 +183,11 @@ CI never signs a stable release.
 
 ## Replacing and withdrawing a key
 
+**A key's name (`key_id`) belongs to one key, for good.** Copies remember a withdrawn key by its
+name: a new key put under the name of a withdrawn one counts as withdrawn, and those copies stop
+checking without saying a word. Give every new key a name never used before (`uf-dev-2`, then
+`uf-dev-3`).
+
 Planned replacement of the development builds' key:
 
 1. Add the new public key to `update_keys.py` (a new `key_id`, `uf-dev-2`, with `"channel": "dev"`)
@@ -173,9 +199,18 @@ Planned replacement of the development builds' key:
 If the development builds' key leaks:
 
 1. Delete the two secrets at once.
-2. Make a new primary key, replace the leaked entry with it in `update_keys.py`, and merge.
+2. Make a new primary key **under a new name**, never the leaked key's (after `uf-dev-1`, take
+   `uf-dev-2`):
+
+   ```powershell
+   uv run python sign_release.py new-key --key-id uf-dev-2 --role primary --channel dev --out "$HOME\uf-keys\uf-dev-2.pem" | Tee-Object "$HOME\uf-keys\uf-dev-2.public.txt"
+   ```
+
+   In `update_keys.py`, replace the leaked entry with the new one: both its `key_id` and its public
+   key. Merge. The build is published unsigned, with a warning.
 3. Sign that build by hand with the **backup** key and `--revoke <leaked key id>`, and add the two
-   files to its pre-release. Copies remember the withdrawal.
+   files to its pre-release. `<N>` is the number after `-dev.` in its version. Copies remember the
+   withdrawal, and take `<N>` as the last sequence seen, however high the stolen key had pushed it.
 
    ```powershell
    gh release download v<version> --repo <owner>/uncle-farmer --dir "$HOME\uf-sign"

@@ -26,14 +26,20 @@ class UpdatesMixin(FrameParts):
         """Say how an update went, empty the staging folder, and look for a newer one in the background."""
         result = updater.take_result()
         mine = updater.installed_version()
+        # What the check of this version's signature said to the copy that downloaded it: that copy
+        # closed right after, so it is said again here, once
+        warned = [_("Warning about the update: {why}", why=why) for why in updater.take_warnings(mine)]
         # In the background: the update copier may still be closing, and the cleanup waits for it.
         threading.Thread(target=updater.clean, kwargs={"wait": 60}, daemon=True).start()
         if result is not None and result.get("ok"):
-            info(self, _("Uncle Farmer is updated to {v}.", v=mine))
-        elif result is not None:
-            error(self, _("The update to {v} didn't finish: {why}\nUncle Farmer {cur} still works. The details are "
-                          "in {log}.", v=result.get("version"), why=result.get("error"), cur=mine,
-                          log=updater.LOG))
+            info(self, "\n\n".join([_("Uncle Farmer is updated to {v}.", v=mine), *warned]))
+        else:
+            if result is not None:
+                error(self, _("The update to {v} didn't finish: {why}\nUncle Farmer {cur} still works. The details "
+                              "are in {log}.", v=result.get("version"), why=result.get("error"), cur=mine,
+                              log=updater.LOG))
+            for line in warned:
+                self.say(line)
         if updater.frozen():
             # bootstrap.exe has no window: what it noted (a copier that crashed, a failed recovery or
             # restart) is told here; the app may well have been started again since
@@ -265,6 +271,7 @@ class UpdatesMixin(FrameParts):
                     zip_path = updater.download(rel, progress, signature=signature, warn=warnings.append)
                 wx.CallAfter(self._update_progress, dlg, state, 99, 99, _("Unpacking"))
                 folder = updater.unpack(zip_path)
+                updater.keep_warnings(rel["version"], warnings)       # for the copy that starts next
             except Exception as e:
                 err = e
                 updater.log("the update to %s stopped: %s\n%s" % (rel["version"], e, traceback.format_exc()),

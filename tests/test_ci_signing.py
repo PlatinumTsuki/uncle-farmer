@@ -103,7 +103,7 @@ def test_the_secrets_sign_a_dev_build_that_the_app_accepts(tmp_path: Path, monke
                                                            capsys: pytest.CaptureFixture[str]) -> None:
     zip_path, out = release_zip(tmp_path), tmp_path / "sign"
     secrets(monkeypatch)
-    assert sign_release.ci_sign(zip_path, 731, str(out)) is True
+    assert sign_release.ci_sign(zip_path, 731, str(out)) == "yes"
     assert signed(tmp_path) == sorted([MANIFEST, SIGNATURE])
     data, signature = (out / MANIFEST).read_bytes(), (out / SIGNATURE).read_bytes()
     manifest = verify_release.check(zip_path, data, signature, update_trust.trusted_keys(frozen=True))
@@ -119,7 +119,7 @@ def test_the_secrets_sign_a_dev_build_that_the_app_accepts(tmp_path: Path, monke
 
 def test_a_secret_pasted_from_windows_still_works(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     secrets(monkeypatch, "\ufeff" + pem().replace("\n", "\r\n") + "\r\n\r\n", PASSWORD + "\r\n")
-    assert sign_release.ci_sign(release_zip(tmp_path), 1, str(tmp_path / "sign")) is True
+    assert sign_release.ci_sign(release_zip(tmp_path), 1, str(tmp_path / "sign")) == "yes"
 
 
 def run_ci_sign(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, zip_path: str) -> str:
@@ -130,14 +130,48 @@ def run_ci_sign(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, zip_path: str) 
     return output.read_text(encoding="utf-8")
 
 
+@pytest.mark.parametrize("keys, level", [
+    (APP_KEYS, "warning"),                  # copies holding the key warn their players about an unsigned build
+    ([], "notice"),
+    ([test_key.trusted(test_key.BACKUP, "backup")], "notice"),
+    ([{**dev_key(), "channel": "master"}], "notice"),
+])
 def test_without_secrets_nothing_is_signed_and_the_step_succeeds(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-                                                                 capsys: pytest.CaptureFixture[str]) -> None:
+                                                                 capsys: pytest.CaptureFixture[str],
+                                                                 keys: list[TrustedKey], level: str) -> None:
     # a fork or a repository without the secrets: GitHub gives empty text
+    hold(monkeypatch, keys)
     monkeypatch.setenv(sign_release.KEY_VARIABLE, "")
     monkeypatch.setenv(sign_release.PASSWORD_VARIABLE, "")
     assert run_ci_sign(tmp_path, monkeypatch, release_zip(tmp_path)) == "signature=no\n"
     assert signed(tmp_path) == []
-    assert "::notice::no signing secrets" in capsys.readouterr().out
+    assert "::%s::no signing secrets" % level in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("case", ["the backup key", "the public keys swapped", "a key for both channels",
+                                  "the same key pasted twice", "a stable releases' key"])
+def test_a_misplaced_public_key_refuses_the_build(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                  capsys: pytest.CaptureFixture[str], case: str) -> None:
+    """The secret's key is in the app as something else: publishing that build would make copies
+    trust the key CI holds as more than it is."""
+    key = pem()
+    if case == "the backup key":
+        key = pem(test_key.BACKUP)
+    elif case == "the public keys swapped":       # the secret holds the everyday key, listed as the backup
+        hold(monkeypatch, [dev_key(test_key.BACKUP), test_key.trusted(test_key.PRIMARY, "backup")])
+    elif case == "a key for both channels":
+        hold(monkeypatch, [test_key.trusted()])
+    elif case == "the same key pasted twice":
+        hold(monkeypatch, [dev_key(), {**test_key.trusted(test_key.PRIMARY, "backup"), "key_id": "uf-backup-1"}])
+    elif case == "a stable releases' key":
+        hold(monkeypatch, [{**test_key.trusted(), "channel": "master"}])
+    secrets(monkeypatch, key)
+    assert run_ci_sign(tmp_path, monkeypatch, release_zip(tmp_path)) == "signature=refused\n"
+    assert signed(tmp_path) == []
+    said = capsys.readouterr().out.strip()
+    assert said.startswith("::error::the development build must not be published") and len(said.splitlines()) == 1
+    assert "update_keys.py" in said and "swapped" in said and "treat that key as exposed" in said
+    says_no_secret(said, key)
 
 
 @pytest.mark.parametrize("case, message", [
@@ -145,8 +179,6 @@ def test_without_secrets_nothing_is_signed_and_the_step_succeeds(tmp_path: Path,
     ("no password", "one of the two secrets is empty"),
     ("no key", "one of the two secrets is empty"),
     ("another key", "lists no public key"),
-    ("the backup key", "a backup key never belongs here"),
-    ("a key for both channels", "not the development builds' own key"),
     ("an unprotected key", "not protected by a password"),
     ("not a key", "not protected by a password"),
     ("no key listed yet", "lists no public key"),
@@ -160,10 +192,6 @@ def test_what_cannot_be_signed_is_said_and_the_step_succeeds(tmp_path: Path, mon
         password = PASSWORD + " not"
     elif case == "another key":
         key = pem(test_key.OTHER)
-    elif case == "the backup key":
-        key = pem(test_key.BACKUP)
-    elif case == "a key for both channels":
-        hold(monkeypatch, [test_key.trusted()])
     elif case == "an unprotected key":
         key = pem(password="")
     elif case == "not a key":
@@ -189,7 +217,7 @@ def test_the_test_keys_of_a_source_copy_never_sign_in_ci(tmp_path: Path, monkeyp
     keys.write_text(json.dumps([dev_key()]), encoding="utf-8")
     monkeypatch.setenv(update_trust.TEST_KEYS_VARIABLE, str(keys))
     secrets(monkeypatch)
-    assert sign_release.ci_sign(release_zip(tmp_path), 1, str(tmp_path / "sign")) is False
+    assert sign_release.ci_sign(release_zip(tmp_path), 1, str(tmp_path / "sign")) == "no"
     assert signed(tmp_path) == []
     assert "lists no public key" in capsys.readouterr().out
 
@@ -199,7 +227,7 @@ def test_a_build_that_cannot_be_read_signs_nothing(tmp_path: Path, monkeypatch: 
                                                    zip_name: str) -> None:
     (tmp_path / "rubbish.zip").write_bytes(b"not a zip")
     secrets(monkeypatch)
-    assert sign_release.ci_sign(str(tmp_path / zip_name), 1, str(tmp_path / "sign")) is False
+    assert sign_release.ci_sign(str(tmp_path / zip_name), 1, str(tmp_path / "sign")) == "no"
     assert signed(tmp_path) == []
 
 
@@ -209,7 +237,7 @@ def test_an_unexpected_fault_never_quotes_what_it_was_given(tmp_path: Path, monk
         raise RuntimeError("%s %s" % (PASSWORD, pem()))
     monkeypatch.setattr(sign_release, "sign", broken)
     secrets(monkeypatch)
-    assert sign_release.ci_sign(release_zip(tmp_path), 1, str(tmp_path / "sign")) is False
+    assert sign_release.ci_sign(release_zip(tmp_path), 1, str(tmp_path / "sign")) == "no"
     said = capsys.readouterr().out
     assert said.strip() == "::warning::the development build is not signed: RuntimeError"
 
@@ -245,14 +273,19 @@ class Gh:
 def built_and_signed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[str, Path]:
     zip_path, out = release_zip(tmp_path), tmp_path / "sign"
     secrets(monkeypatch)
-    assert sign_release.ci_sign(zip_path, 7, str(out))
+    assert sign_release.ci_sign(zip_path, 7, str(out)) == "yes"
     return zip_path, out
 
 
-def publish(zip_path: str, folder: Path | str) -> Gh:
+def publish(zip_path: str, folder: Path | str, signature: str = "yes") -> Gh:
     gh = Gh()
-    ci_build.publish_dev(zip_path, VERSION, "0" * 40, repo="o/r", run=gh, signature_dir=str(folder))
+    ci_build.publish_dev(zip_path, VERSION, "0" * 40, repo="o/r", run=gh, signature_dir=str(folder),
+                         signature=signature)
     return gh
+
+
+def warned(said: str) -> list[str]:
+    return [line for line in said.splitlines() if line.startswith("::warning::")]
 
 
 def test_the_names_of_the_two_files_are_the_updaters() -> None:
@@ -260,10 +293,13 @@ def test_the_names_of_the_two_files_are_the_updaters() -> None:
     assert ci_build.SIGNATURE_NAME % VERSION == SIGNATURE
 
 
-def test_a_signed_build_is_published_with_its_two_files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_signed_build_is_published_with_its_two_files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                        capsys: pytest.CaptureFixture[str]) -> None:
     zip_path, out = built_and_signed(tmp_path, monkeypatch)
+    capsys.readouterr()
     gh = publish(zip_path, out)
     assert gh.uploaded() == sorted([ASSET, ASSET + ".sha256", MANIFEST, SIGNATURE])
+    assert warned(capsys.readouterr().out) == []
     # the updater still picks the zip, with the links of the two files beside it
     got = updater._dev(gh.release("v" + VERSION))
     assert got is not None and got["asset"] == ASSET
@@ -292,8 +328,55 @@ def test_anything_but_this_zips_signature_is_left_out(tmp_path: Path, monkeypatc
     capsys.readouterr()
     gh = publish(zip_path, "" if case == "no folder" else out)
     assert gh.uploaded() == sorted([ASSET, ASSET + ".sha256"])
-    said = capsys.readouterr().out
-    assert ("::warning::" in said) == (case not in ("no folder", "empty folder"))
+    said = warned(capsys.readouterr().out)
+    assert "published UNSIGNED" in said[-1]
+    assert any("is left out" in line for line in said) == (case not in ("no folder", "empty folder"))
+
+
+@pytest.mark.parametrize("listed", [True, False])
+@pytest.mark.parametrize("signature", ["no", "", "yes"])
+def test_publishing_unsigned_is_a_warning_once_a_dev_key_is_listed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                                   capsys: pytest.CaptureFixture[str],
+                                                                   signature: str, listed: bool) -> None:
+    """Signing failed, never ran ("") or its files couldn't be fetched ("yes"): published all the same."""
+    if not listed:
+        hold(monkeypatch, [])
+    gh = publish(release_zip(tmp_path), tmp_path / "sign", signature)
+    assert gh.uploaded() == sorted([ASSET, ASSET + ".sha256"])
+    said = warned(capsys.readouterr().out)
+    assert len(said) == (1 if listed else 0)
+    if listed:
+        assert "published UNSIGNED" in said[0] and "signing said: %s;" % (signature or "nothing") in said[0]
+
+
+def test_a_refused_build_is_not_published(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                          capsys: pytest.CaptureFixture[str]) -> None:
+    zip_path = release_zip(tmp_path)
+    secrets(monkeypatch, pem(test_key.BACKUP))
+    said = run_ci_sign(tmp_path, monkeypatch, zip_path).strip().partition("=")[2]
+    capsys.readouterr()
+    gh = Gh()
+    with pytest.raises(SystemExit):
+        ci_build.publish_dev(zip_path, VERSION, "0" * 40, repo="o/r", run=gh, signature_dir=str(tmp_path / "sign"),
+                             signature=said)
+    assert gh.calls == []                                   # nothing uploaded, replaced or removed
+    assert "::error::nothing is published" in capsys.readouterr().out
+    with pytest.raises(SystemExit):                         # as the workflow's step says it
+        ci_build.main(["publish-dev", "--zip", zip_path, "--version", VERSION, "--sha", "0" * 40,
+                       "--signature", "refused"])
+    assert "::error::nothing is published" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("name, expected", [(test_key.PRIMARY, "off"), ("TEST-ONLY-DO-NOT-TRUST-2", "warn")])
+def test_a_replacement_key_needs_a_name_never_used(home: Path, monkeypatch: pytest.MonkeyPatch, name: str,
+                                                   expected: str) -> None:
+    """A withdrawal is remembered by the key's name: under it, the new key is as withdrawn."""
+    hold(monkeypatch, [{**dev_key(test_key.OTHER), "key_id": name}, APP_KEYS[1]])
+    (home / "logs" / update_trust.STATE_NAME).write_text(json.dumps({"revoked_keys": [test_key.PRIMARY]}),
+                                                         encoding="utf-8")
+    rel: updater.Release = {"version": VERSION, "tag": "", "notes": "", "asset": ASSET, "size": 1, "url": "u",
+                            "sha256": ""}
+    assert updater.signature_setting(rel, "off") == expected
 
 
 def test_the_signed_manifest_keeps_the_shape_older_copies_read(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -315,7 +398,7 @@ def test_a_real_sized_build_fits_in_a_manifest(tmp_path: Path, monkeypatch: pyte
         for n in range(250):
             z.writestr("Uncle Farmer/a_folder_of_the_build/another/file_number_%03d.pyd" % n, "x")
     secrets(monkeypatch)
-    assert sign_release.ci_sign(zip_path, 1, str(tmp_path / "sign"))
+    assert sign_release.ci_sign(zip_path, 1, str(tmp_path / "sign")) == "yes"
     assert (tmp_path / "sign" / MANIFEST).stat().st_size <= update_trust.MOST
 
 
@@ -383,12 +466,14 @@ def later(server: Server, monkeypatch: pytest.MonkeyPatch, days: int) -> None:
 
 
 @pytest.mark.parametrize("days, expired", [(44, False), (46, True)])
-def test_an_expired_signature_only_warns(server: Server, home: Path, monkeypatch: pytest.MonkeyPatch, days: int,
-                                         expired: bool) -> None:
+def test_an_expired_signature_is_only_logged(server: Server, home: Path, monkeypatch: pytest.MonkeyPatch, days: int,
+                                             expired: bool) -> None:
+    """The player can do nothing about it."""
     later(server, monkeypatch, days)
-    warnings = update(offer(server))
-    assert [("expired" in w) for w in warnings] == ([True] if expired else [])
+    assert update(offer(server)) == []
+    assert ("expired, continuing" in update_log(home)) == expired
     assert len(passed(home)) == (0 if expired else 1)
+    assert (home / "logs" / update_trust.STATE_NAME).exists() == (not expired)
 
 
 def test_another_keys_signature_only_warns(server: Server, home: Path) -> None:

@@ -34,7 +34,9 @@ dev pre-releases are kept: older ones are deleted with their tags, and nothing e
 touched (a release must be a pre-release AND have a dev tag to be deleted). It uses the gh CLI
 and the standard library only; GH_TOKEN and GITHUB_REPOSITORY come from the workflow. It signs
 nothing and holds no key: with --signature-dir it attaches the manifest and signature that
-sign_release.py ci-sign left there, only when both are there and describe this very zip.
+sign_release.py ci-sign left there, only when both are there and describe this very zip. --signature
+is what ci-sign said: "refused" publishes nothing at all. Publishing an unsigned build while
+unclefarmer/update_keys.py lists a key for development builds is said in a warning.
 
 verify-agent checks a built jar: the manifest's Premain-Class, and that every class targets the
 game's Java 8 (class file major version 52 or lower).
@@ -59,6 +61,8 @@ from typing import Any
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
+
+from unclefarmer import update_keys  # noqa: E402  (standard library only, as publish-dev needs)
 
 TYPES = {"development": "dev", "production": "master"}
 # the dev channel's version (updater.DEV_VERSION: a test keeps the two the same) and its tag
@@ -371,6 +375,15 @@ def warn(why: str) -> None:
     print("::warning::%s" % why if os.environ.get("GITHUB_ACTIONS") else "warning: %s" % why, flush=True)
 
 
+def warn_unsigned(asset: str, signature: str) -> None:
+    """Say on the run's summary page that a build went out unsigned although it should be signed
+    (signature: what ci-sign said, "" when signing never got there). Silent while no key is listed."""
+    if update_keys.lists_dev_key():
+        warn("%s is published UNSIGNED, though unclefarmer/update_keys.py lists a key for development builds: "
+             "copies on the Dev channel that hold it warn their players (signing said: %s; see the job "
+             "\"Sign the dev build\")" % (asset, signature or "nothing"))
+
+
 def signature_files(folder: str, version: str, asset: str, size: int, digest: str) -> list[str]:
     """The manifest and signature files of folder to publish beside the zip; [] when there are none,
     or (with a warning) when one is missing or they are not this zip's: it then goes out unsigned."""
@@ -397,9 +410,19 @@ def signature_files(folder: str, version: str, asset: str, size: int, digest: st
     return paths
 
 
+def refuse_misplaced_key(signature: str) -> None:
+    """Publish nothing when ci-sign said "refused": the build's update_keys.py holds the signing
+    secret's public key as something else than the development builds' own key."""
+    if signature == "refused":
+        fail("nothing is published: unclefarmer/update_keys.py lists the signing secret's key as something else "
+             "than the development builds' own key (the error of the job \"Sign the dev build\" says what to do). "
+             "Fix it with a new commit: running this run again changes nothing")
+
+
 def publish_dev(zip_path: str, version: str, sha: str, keep: int = DEV_KEEP, repo: str | None = None,
-                run: Runner = gh, signature_dir: str = "") -> str:
+                run: Runner = gh, signature_dir: str = "", signature: str = "") -> str:
     """Publish one dev build as a pre-release (see the module notes). Returns the tag."""
+    refuse_misplaced_key(signature)
     repo = repo or os.environ.get("GITHUB_REPOSITORY") or ""
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
         fail("no repository to publish to (GITHUB_REPOSITORY): %r" % repo)
@@ -431,6 +454,8 @@ def publish_dev(zip_path: str, version: str, sha: str, keep: int = DEV_KEEP, rep
     run(["release", "create", tag, upload, upload + ".sha256", *signed, "--repo", repo, "--target", sha, "--prerelease",
          "--latest=false", "--title", "Uncle Farmer %s (development build)" % version,
          "--notes", dev_notes(version, sha, changes=unreleased_changes(os.path.join(ROOT, "CHANGELOG.md")))])
+    if not signed:
+        warn_unsigned(asset, signature)
     got = json.loads(run(["api", "repos/%s/releases/tags/%s" % (repo, tag)]))
     names = {a.get("name"): a for a in got.get("assets", [])}
     if not is_dev_release(got) or got.get("draft") or asset not in names:
@@ -461,11 +486,12 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--sha", required=True)
     p.add_argument("--keep", type=int, default=DEV_KEEP)
     p.add_argument("--signature-dir", default="", help="where ci-sign left the manifest and signature")
+    p.add_argument("--signature", default="", help='what ci-sign said (yes, no, refused); "" when it never ran')
     a = ap.parse_args(argv)
     if a.cmd == "build":
         build(a.type, os.path.abspath(a.out))
     elif a.cmd == "publish-dev":
-        publish_dev(a.zip, a.version, a.sha, a.keep, signature_dir=a.signature_dir)
+        publish_dev(a.zip, a.version, a.sha, a.keep, signature_dir=a.signature_dir, signature=a.signature)
     else:
         verify_agent(a.jar)
 

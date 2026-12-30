@@ -209,6 +209,7 @@ def window(monkeypatch: pytest.MonkeyPatch) -> dict[str, list[str]]:
     monkeypatch.setattr(applog.bootup, "note", note)
     monkeypatch.setattr(updates.threading, "Thread", Started)
     monkeypatch.setattr(updater, "take_result", returning(None))
+    monkeypatch.setattr(updater, "take_warnings", returning([]))
     monkeypatch.setattr(updater, "take_bootstrap_errors", returning([]))
     monkeypatch.setattr(updater, "preflight", returning(None))
     monkeypatch.setattr(updater, "clean", returning(None))
@@ -230,6 +231,42 @@ def test_a_source_copy_says_so_and_never_asks_github(window: dict[str, list[str]
     Window().after_update()
     assert window["checked"] == []
     assert "no update check: this copy runs from source" in window["notes"]
+
+
+def warned_about(monkeypatch: pytest.MonkeyPatch, result: updater.UpdateResult | None) -> list[str]:
+    """This copy is 99.0.0 and the one that downloaded it kept a warning; returns the versions asked about."""
+    asked: list[str] = []
+
+    def take(version: str) -> list[str]:
+        asked.append(version)
+        return ["Not signed."]
+    monkeypatch.setattr(updater, "take_result", returning(result))
+    monkeypatch.setattr(updater, "take_warnings", take)
+    monkeypatch.setattr(updater, "installed_version", returning("99.0.0"))
+    return asked
+
+
+@pytest.mark.usefixtures("source")
+def test_the_kept_warnings_are_said_with_the_updated_message(window: dict[str, list[str]],
+                                                            monkeypatch: pytest.MonkeyPatch) -> None:
+    asked = warned_about(monkeypatch, {"version": "99.0.0", "ok": True, "error": ""})
+    w = Window()
+    w.after_update()
+    assert asked == ["99.0.0"]
+    assert window["info"] == ["Uncle Farmer is updated to 99.0.0.\n\nWarning about the update: Not signed."]
+    assert window["error"] == [] and w.said == []
+
+
+@pytest.mark.usefixtures("source")
+@pytest.mark.parametrize("result", [None, {"version": "99.0.0", "ok": False, "error": "no"}])
+def test_kept_warnings_without_an_updated_message_are_still_said(window: dict[str, list[str]],
+                                                                 monkeypatch: pytest.MonkeyPatch,
+                                                                 result: updater.UpdateResult | None) -> None:
+    warned_about(monkeypatch, result)
+    w = Window()
+    w.after_update()
+    assert window["info"] == [] and len(window["error"]) == (0 if result is None else 1)
+    assert w.said == ["Warning about the update: Not signed."]
 
 
 @pytest.mark.usefixtures("built", "update_inline")

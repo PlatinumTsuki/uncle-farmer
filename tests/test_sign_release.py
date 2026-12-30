@@ -17,7 +17,7 @@ import update_test_key as test_key
 import verify_release
 from unclefarmer import update_keys, update_trust
 
-PASSWORD = "test only"
+PASSWORD = "test only, never a real one"
 
 
 @pytest.fixture(autouse=True)
@@ -170,6 +170,31 @@ def test_new_key(tmp_path: Path, typed: list[str], capsys: pytest.CaptureFixture
     assert sign_release.main(["new-key", "--key-id", "x", "--role", "primary",
                               "--out", str(tmp_path / "none.pem")]) == 1
     assert not (tmp_path / "none.pem").exists()
+
+
+@pytest.mark.parametrize("password, said", [
+    ("\x16", "right click"),                          # Ctrl+V at the prompt of a classic console
+    ("long enough, but\x16 with it", "right click"),
+    ("a tab\tin the middle", "right click"),
+    ("eleven char", "12 characters or more"),
+    ("", "without a password"),
+])
+def test_a_password_that_protects_nothing_makes_no_key(tmp_path: Path, typed: list[str],
+                                                       capsys: pytest.CaptureFixture[str], password: str,
+                                                       said: str) -> None:
+    typed[0] = password
+    path = tmp_path / "new.pem"
+    assert sign_release.main(["new-key", "--key-id", "x", "--role", "primary", "--out", str(path)]) == 1
+    out = capsys.readouterr().out
+    assert said in out and not path.exists()
+    assert not password or password not in out
+
+
+def test_twelve_characters_are_enough(tmp_path: Path, typed: list[str]) -> None:
+    typed[0] = "twelve chars"
+    path = tmp_path / "new.pem"
+    assert sign_release.main(["new-key", "--key-id", "x", "--role", "primary", "--out", str(path)]) == 0
+    assert path.exists()
 
 
 def test_the_command_to_verify(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,

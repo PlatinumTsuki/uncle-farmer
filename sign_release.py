@@ -9,7 +9,10 @@ ci-sign signs a development build with the key in the environment: UPDATE_SIGNIN
 file's text) and UPDATE_SIGNING_PASSWORD_DEV (its password), set from the repository's secrets. It
 asks nothing, writes neither of them anywhere, and only signs with the key that
 unclefarmer/update_keys.py lists for the development builds. When it can't sign (no secrets, a
-wrong password, another key) it says why and still succeeds: the build goes out unsigned.
+wrong password, a key that isn't listed) it says why and still succeeds: the build goes out
+unsigned. When the secret's key is listed as something else than the development builds' own key
+(the two public keys swapped, the backup key in the secret), it says signature=refused, and the
+build is not published at all: copies would trust the key CI holds as more than it is.
 
 sign writes UncleFarmer-<version>.manifest.json and .manifest.sig beside the zip (or into --out),
 the two files to attach to the release. The version and channel come from the zip's build.json.
@@ -18,6 +21,7 @@ be repeated, to sign with an old and a new key while one replaces the other.
 
 A key file is an Ed25519 private key, PEM, protected by a password, that other users of the PC
 can't read. The password is asked for (ci-sign reads it from the environment) and never printed.
+new-key takes one of 12 characters or more, all of them visible ones.
 It needs the cryptography package of the dev or signing dependency group (uv sync).
 """
 
@@ -45,14 +49,20 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
 
 import verify_release  # noqa: E402
-from unclefarmer import ed25519, update_trust  # noqa: E402
+from unclefarmer import ed25519, update_keys, update_trust  # noqa: E402
 from unclefarmer.update_keys import TrustedKey  # noqa: E402
 from verify_release import Problem  # noqa: E402
 
 DAYS = {"master": 400, "dev": 45}       # how long a signature lasts, by channel
 KEY_VARIABLE = "UPDATE_SIGNING_KEY_DEV"              # ci-sign: the private key, the key file's text
 PASSWORD_VARIABLE = "UPDATE_SIGNING_PASSWORD_DEV"    # ci-sign: its password
+SIGNED, UNSIGNED, REFUSED = "yes", "no", "refused"   # what ci-sign says, the step's signature= output
+MIN_PASSWORD = 12                       # the shortest password new-key takes
 OTHERS = {"WD": "Everyone", "BU": "Users", "AU": "Authenticated Users"}      # as Windows' SDDL names them
+
+
+class Misplaced(Problem):
+    """update_keys.py lists the secret's key, but not as the development builds' own one."""
 
 
 def readable_in(sddl: str) -> list[str]:
@@ -111,12 +121,23 @@ def _keep_private(path: str) -> None:
         print("note: the permissions of %s couldn't be restricted; do it by hand" % path)
 
 
-def new_key(key_id: str, role: str, path: str, channel: str = "") -> None:
+def _new_password() -> str:
+    """The password of a new key, typed twice."""
     password = getpass.getpass("Password for the new key: ")
     if not password:
         raise Problem("a key without a password is not made")
+    if not password.isprintable():      # Ctrl+V in a classic console types one control character
+        raise Problem("the password holds a character that can't be seen. In a classic console, paste with a "
+                      "right click: Ctrl+V types such a character there instead of pasting")
+    if len(password) < MIN_PASSWORD:
+        raise Problem("the password needs %d characters or more" % MIN_PASSWORD)
     if getpass.getpass("The same password again: ") != password:
         raise Problem("the two passwords differ")
+    return password
+
+
+def new_key(key_id: str, role: str, path: str, channel: str = "") -> None:
+    password = _new_password()
     key = Ed25519PrivateKey.generate()
     pem = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
                             serialization.BestAvailableEncryption(password.encode("utf-8")))
@@ -271,30 +292,37 @@ def _annotate(level: str, text: str) -> None:
     print(("::%s::%s" if os.environ.get("GITHUB_ACTIONS") else "%s: %s") % (level, text), flush=True)
 
 
-def ci_sign(zip_path: str, sequence: int, out: str) -> bool:
-    """Sign a development build with the key of CI's secrets (see the module notes); True when the
-    two files were written. Never raises and never prints the key or the password: whatever is
-    wrong is said, and the build is published unsigned."""
+def ci_sign(zip_path: str, sequence: int, out: str) -> str:
+    """Sign a development build with the key of CI's secrets (see the module notes). SIGNED when the
+    two files were written; UNSIGNED when the build is to go out without them; REFUSED when it must
+    not go out (Misplaced). Never raises and never prints the key or the password: whatever is
+    wrong is said."""
     pem = os.environ.pop(KEY_VARIABLE, "")          # popped: no program started from here sees them
     password = os.environ.pop(PASSWORD_VARIABLE, "").rstrip("\r\n")
     if not pem.strip() and not password:
-        _annotate("notice", "no signing secrets in this run: the development build stays unsigned")
-        return False
+        # with a key in the app, the copies holding it warn their players about an unsigned build
+        _annotate("warning" if update_keys.lists_dev_key() else "notice",
+                  "no signing secrets in this run: the development build stays unsigned")
+        return UNSIGNED
     try:
         key_id = _sign_dev(zip_path, sequence, out, pem, password)
+    except Misplaced as e:
+        _annotate("error", "the development build must not be published: %s" % " ".join(str(e).split()))
+        return REFUSED
     except Problem as e:
         _annotate("warning", "the development build is not signed: %s" % " ".join(str(e).split()))
-        return False
+        return UNSIGNED
     except Exception as e:
         # only the kind of the error: what it says could quote what it was given
         _annotate("warning", "the development build is not signed: %s" % type(e).__name__)
-        return False
+        return UNSIGNED
     _annotate("notice", "the development build is signed with %s" % key_id)
-    return True
+    return SIGNED
 
 
 def _sign_dev(zip_path: str, sequence: int, out: str, pem: str, password: str) -> str:
-    """Sign as ci_sign says and return the key's name; Problem, with nothing written, otherwise."""
+    """Sign as ci_sign says and return the key's name; Problem (Misplaced for a key listed as
+    something else), with nothing written, otherwise."""
     if not (pem.strip() and password):
         raise Problem("one of the two secrets is empty (%s, %s)" % (KEY_VARIABLE, PASSWORD_VARIABLE))
     channel = verify_release.build_info(zip_path)[1]
@@ -304,15 +332,18 @@ def _sign_dev(zip_path: str, sequence: int, out: str, pem: str, password: str) -
     key = _private_key(text.encode("utf-8"), password, KEY_VARIABLE)
     public = base64.b64encode(key.public_key().public_bytes_raw()).decode()
     keys = update_trust.trusted_keys(frozen=True)      # what the built app holds: never the test keys
-    entry = next((k for k in keys if k["public_key"] == public), None)
-    if entry is None:
+    listed = [k for k in keys if k["public_key"] == public]
+    if not listed:
         raise Problem("unclefarmer/update_keys.py lists no public key for the key of %s" % KEY_VARIABLE)
-    if entry["role"] != "primary" or entry.get("channel") != "dev":
-        raise Problem("the key of %s is %s, not the development builds' own key (a backup key never belongs here)"
-                      % (KEY_VARIABLE, entry["key_id"]))
+    wrong = next((k for k in listed if k["role"] != "primary" or k.get("channel") != "dev"), None)
+    if wrong is not None:       # every entry that holds it: the same key pasted twice counts too
+        raise Misplaced(
+            "unclefarmer/update_keys.py lists the public key of %s as %s, not only as the development builds' own "
+            "key (are the two public keys swapped?). Fix update_keys.py with a new commit. If the secret holds the "
+            "backup private key, delete the secret and treat that key as exposed" % (KEY_VARIABLE, wrong["key_id"]))
     os.makedirs(out, exist_ok=True)
-    sign(zip_path, "dev", sequence, [], out, loaded=[(entry["key_id"], key)], keys=keys)
-    return entry["key_id"]
+    sign(zip_path, "dev", sequence, [], out, loaded=[(listed[0]["key_id"], key)], keys=keys)
+    return listed[0]["key_id"]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -342,11 +373,11 @@ def main(argv: list[str] | None = None) -> int:
         if a.cmd == "new-key":
             new_key(a.key_id, a.role, a.out, a.channel)
         elif a.cmd == "ci-sign":
-            signed = ci_sign(a.zip, a.sequence, a.out)
+            outcome = ci_sign(a.zip, a.sequence, a.out)     # the step succeeds: publish-dev acts on it
             output = os.environ.get("GITHUB_OUTPUT")
             if output:
                 with open(output, "a", encoding="utf-8") as f:
-                    f.write("signature=%s\n" % ("yes" if signed else "no"))
+                    f.write("signature=%s\n" % outcome)
         else:
             for path in sign(a.zip, a.channel, a.sequence, a.key, a.out, a.days, a.min_version, a.revoke):
                 print("written:", path)

@@ -509,7 +509,9 @@ Runs only for `dev`, after the build, never for a pull request.
 
 `sign_release.py ci-sign` signs the build's manifest with the development builds' key, from the repository's secrets. It installs only the `signing` dependency group, and it cannot write to the repository.
 
-Signing never stops a dev build: without the secrets (a fork, for instance), or with a wrong password or key, the job says why and the build is published unsigned.
+A signing that fails never stops a dev build: without the secrets (a fork, for instance), or with a wrong password or a key that isn't listed, the job says why and the build is published unsigned. Once the app lists a key for development builds, this is a warning on the run's summary page, from this job and from the publishing one.
+
+One case publishes nothing: the secret's key listed in `unclefarmer/update_keys.py` as something else than the development builds' own key, for instance with the two public keys swapped. The job reports it and the publishing job fails.
 
 [docs/UPDATER_SIGNING.md](docs/UPDATER_SIGNING.md) says how the keys and secrets are made.
 

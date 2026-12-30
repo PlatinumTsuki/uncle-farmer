@@ -9,6 +9,10 @@ holds no key and every update goes as it did before there was any signing.
 With no usable key, the update_signature setting's "require" acts as "warn", so no configuration
 of this file blocks updates.
 
+A key_id names one key for good. Copies remember a withdrawn key by that name, so a new key, above
+all one that replaces a leaked key, gets a name never used before (uf-dev-2, then uf-dev-3): under
+a withdrawn name it would count as withdrawn, and the checking would stop without a word.
+
 A key is one entry of KEYS:
 
     {"key_id": "...",           # the name the signature file uses for it
@@ -34,7 +38,7 @@ class TrustedKey(TypedDict):
 
 
 # uf-dev-1: signs the development builds. Its private half is a GitHub secret, so it is never
-# accepted for a stable release.
+# accepted for a stable release. A replacement needs a new key_id below (see above), not this one.
 DEV_PUBLIC_KEY = ""
 # uf-backup-1: kept offline, never on GitHub. The only one that can withdraw another key.
 BACKUP_PUBLIC_KEY = ""
@@ -46,3 +50,9 @@ _ENTRIES: list[TrustedKey] = [
      "valid_until": ""},
 ]
 KEYS: list[TrustedKey] = [key for key in _ENTRIES if key["public_key"]]
+
+
+def lists_dev_key() -> bool:
+    """A key that signs development builds is listed: CI (sign_release.py, ci_build.py) then warns
+    when one goes out unsigned, since the copies holding the key will. Standard library only."""
+    return any(k["role"] == "primary" and k.get("channel", "") in ("", "dev") for k in KEYS)

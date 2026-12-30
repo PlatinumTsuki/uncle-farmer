@@ -4,7 +4,7 @@
 
 **Signed development builds: prepared, waiting for the keys**
 
-- CI can sign the development builds from two repository secrets. Once the public keys are in the app, a copy on the Dev release channel checks a new build's signature and says what is wrong with it; the update goes on either way. Stable releases are unchanged, and nothing changes until the keys are made (`docs/UPDATER_SIGNING.md`).
+- CI can sign the development builds from two repository secrets. Once the public keys are in the app, a copy on the Dev release channel checks a new build's signature and warns about what is wrong with it, once downloaded and again after the restart; the update goes on all the same (an expired signature only goes to the log). Stable releases are unchanged, and nothing changes until the keys are made (`docs/UPDATER_SIGNING.md`).
 
 **Daily chores: only what the game confirms is written down** (untested in game)
 

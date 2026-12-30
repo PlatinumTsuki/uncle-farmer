@@ -66,7 +66,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
-from collections.abc import Callable, Collection, Generator
+from collections.abc import Callable, Collection, Generator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from email.utils import parsedate_to_datetime
@@ -1204,15 +1204,19 @@ def _end_early(record: dict[str, Any]) -> None:
 
 
 SIGNATURE_SECONDS = 60.0    # all of one signature file, however slowly it comes
+SIGNATURE_TIMEOUT = 10.0    # each wait on its socket: they are small, and nothing moves meanwhile
 
 
-def _fetch_signature(url: object, name: str) -> tuple[bytes, float | None]:
+def _fetch_signature(url: object, name: str,
+                     stop_if_cancelled: Callable[[], object] = lambda: None) -> tuple[bytes, float | None]:
     """A manifest or signature file, into update/: its bytes (at most one more than allowed, which
-    the checking then refuses) and the server's Date."""
+    the checking then refuses) and the server's Date. stop_if_cancelled raises when the player
+    pressed Cancel: asked before the request, between its pieces and when a wait has failed."""
     deadline = time.monotonic() + SIGNATURE_SECONDS
     pieces: list[bytes] = []
     size = 0
-    with _open(_download_url(url), "application/octet-stream", 30) as r:
+    stop_if_cancelled()
+    with _open(_download_url(url), "application/octet-stream", SIGNATURE_TIMEOUT) as r:
         take: Callable[[int], bytes] = getattr(r, "read1", r.read)
         while size <= update_trust.MOST:
             piece = take(update_trust.MOST + 1 - size)
@@ -1220,6 +1224,7 @@ def _fetch_signature(url: object, name: str) -> tuple[bytes, float | None]:
                 break
             pieces.append(piece)
             size += len(piece)
+            stop_if_cancelled()
             if time.monotonic() > deadline:
                 raise UpdateError("the signature file took too long to arrive")
         length, date = r.headers.get("Content-Length"), r.headers.get("Date")
@@ -1248,6 +1253,65 @@ def _signed_download(rel: Release, setting: str,
 
 # zip path -> the signature checking it was downloaded with, for unpack(); empty while switched off
 _signed_zips: dict[str, update_trust.SignedDownload] = {}
+
+
+def _check_signature(signed: update_trust.SignedDownload, rel: Release,
+                     progress: Callable[[int, int], object] | None) -> None:
+    """signed.manifest(), honouring Cancel before, between and after the signature files: they come
+    before the zip, whose pieces are what normally asks. update_trust.Cancelled when pressed."""
+    def stop_if_cancelled() -> None:
+        if progress is not None and progress(0, int(rel.get("size") or 0)) is False:
+            raise update_trust.Cancelled("cancelled")
+
+    def fetch(url: object, name: str) -> tuple[bytes, float | None]:
+        try:
+            return _fetch_signature(url, name, stop_if_cancelled)
+        except update_trust.Cancelled:
+            raise
+        except Exception:
+            stop_if_cancelled()     # cancelled during a wait that then failed: that, not "unreachable"
+            raise
+
+    signed.manifest(rel.get("manifests", []), rel.get("signatures", []), fetch)
+    stop_if_cancelled()
+
+
+WARNINGS_NAME = "update-warnings.json"      # in logs/: what the signature check of the last download said
+
+
+def keep_warnings(version: str, warnings: Sequence[str]) -> None:
+    """Keep what the check of a download said, for the copy that starts after the update
+    (take_warnings): this one closes right after saying it. With nothing said, what an earlier
+    download left is removed. Never raises."""
+    path = os.path.join(paths.LOGS, WARNINGS_NAME)
+    try:
+        if warnings:
+            json.save(path, {"version": version, "warnings": list(warnings)})
+        else:
+            with contextlib.suppress(FileNotFoundError):
+                os.remove(path)
+    except Exception as e:
+        log("signed update: the warnings can't be kept for after the restart: %s" % e, "WARNING")
+
+
+def take_warnings(version: str) -> list[str]:
+    """What keep_warnings left about this version, once: the file is then removed. Nothing for
+    another version (that update didn't happen; the next download replaces the file), nor for a
+    file that is missing or can't be read. Never raises."""
+    path = os.path.join(paths.LOGS, WARNINGS_NAME)
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = _obj(json.load(f))
+    except (OSError, ValueError, RecursionError):
+        return []
+    found = data.get("warnings") if data is not None and data.get("version") == version else None
+    if not json.is_array(found):
+        return []
+    try:
+        os.remove(path)
+    except OSError as e:
+        log("signed update: %s can't be removed: %s" % (WARNINGS_NAME, e), "WARNING")
+    return [why for why in found if isinstance(why, str)]
 
 
 def signature_setting(rel: Release, setting: str) -> str:
@@ -1293,7 +1357,7 @@ def download(rel: Release, progress: Callable[[int, int], object] | None = None,
         try:
             signed = _signed_download(rel, signature, warn) if signature in ("warn", "require") else None
             if signed is not None:
-                signed.manifest(rel.get("manifests", []), rel.get("signatures", []), _fetch_signature)
+                _check_signature(signed, rel, progress)
             got = _fetch(rel, path, progress, None if signed is None else signed.check_zip)
         except Exception as e:
             try:
@@ -1305,7 +1369,7 @@ def download(rel: Release, progress: Callable[[int, int], object] | None = None,
                     log("partial download cleanup failed: %s" % cleanup_error, "WARNING")
             log("download of %s %s" % (rel["asset"], "cancelled" if str(e) == "cancelled" else "FAILED: %s" % e),
                 "INFO" if str(e) == "cancelled" else "WARNING")
-            if isinstance(e, update_trust.TrustError):
+            if isinstance(e, (update_trust.TrustError, update_trust.Cancelled)):
                 raise UpdateError(str(e)) from e
             raise
         if signed is not None:

@@ -167,6 +167,36 @@ def test_an_everyday_key_cannot_withdraw_the_backup() -> None:
     assert verify(data, sign(data, PRIMARY)).revoked_keys == frozenset()
 
 
+OUT_OF_REACH = Seen(10 ** 18, "2.0.0")      # what a stolen everyday key could leave behind
+
+
+def test_a_withdrawal_by_the_backup_is_not_held_back_by_the_sequence() -> None:
+    state = State({"master": OUT_OF_REACH, "dev": Seen(5, "1.0.0-dev.5")})
+    refused("rollback", encode(fields()), state=state)                    # a normal release is
+    data = encode(fields(revoked_keys=[PRIMARY]))
+    for signature in (sign(data, BACKUP), sign(data, PRIMARY, BACKUP)):
+        got = verify(data, signature, state=state)
+        after = update_trust.accepted(state, got, NOW)
+        assert after.channels == {"master": Seen(7, "2.0.0"), "dev": Seen(5, "1.0.0-dev.5")}
+        assert after.revoked_keys == {PRIMARY}
+    # the releases that follow, signed by the replacement key, pass again
+    following = encode(fields(sequence=8, version="2.0.1", asset="UncleFarmer-2.0.1.zip"))
+    assert verify(following, sign(following, OTHER), keys=[*KEYS, trusted(OTHER)], state=after, version="2.0.1",
+                  asset="UncleFarmer-2.0.1.zip")
+
+
+@pytest.mark.parametrize("signer, revoked", [(PRIMARY, [OTHER]), (PRIMARY, [BACKUP]), (PRIMARY, []), (BACKUP, [])])
+def test_only_a_backup_keys_withdrawal_passes_the_sequence(signer: str, revoked: list[str]) -> None:
+    data = encode(fields(revoked_keys=revoked))
+    refused("rollback", data, sign(data, signer), state=State({"master": OUT_OF_REACH}))
+
+
+@pytest.mark.parametrize("changed, seen", [({}, Seen(9, "2.0.1")), ({"min_version": "2.0.1"}, Seen(9, "2.0.0"))])
+def test_a_withdrawal_still_keeps_the_version_checks(changed: dict[str, Any], seen: Seen) -> None:
+    data = encode(fields(revoked_keys=[PRIMARY], **changed))
+    refused("rollback", data, sign(data, BACKUP), state=State({"master": seen}))
+
+
 @pytest.mark.parametrize("seen", [Seen(8, "2.0.0"), Seen(7, "2.0.1"), Seen(1, "2.0.0-dev.1")])
 def test_an_older_release_replayed_is_refused(seen: Seen) -> None:
     refused("rollback", encode(fields()), state=State({"master": seen}))
@@ -250,10 +280,13 @@ def test_a_missing_manifest_is_refused_only_once_the_channel_was_signed() -> Non
 def test_the_state_round_trip_never_goes_down(tmp_path: Path) -> None:
     path = str(tmp_path / "logs" / update_trust.STATE_NAME)
     assert update_trust.load_state(path) == State()
+    before = State({"master": Seen(9, "3.0.0"), "dev": Seen(2, "1.0.0")}, frozenset({"old"}))
+    assert update_trust.accepted(before, verify(encode(fields())), NOW) == State(before.channels,
+                                                                                 frozenset({"old"}), NOW)
+    # a withdrawal adds its keys and sets back that channel's sequence, never a version
     data = encode(fields(revoked_keys=[PRIMARY]))
-    state = update_trust.accepted(State({"master": Seen(9, "3.0.0"), "dev": Seen(2, "1.0.0")},
-                                        frozenset({"old"})), verify(data, sign(data, BACKUP)), NOW)
-    assert state == State({"master": Seen(9, "3.0.0"), "dev": Seen(2, "1.0.0")}, frozenset({"old", PRIMARY}), NOW)
+    state = update_trust.accepted(before, verify(data, sign(data, BACKUP)), NOW)
+    assert state == State({"master": Seen(7, "3.0.0"), "dev": Seen(2, "1.0.0")}, frozenset({"old", PRIMARY}), NOW)
     update_trust.save_state(path, state)
     assert update_trust.load_state(path) == state
 
