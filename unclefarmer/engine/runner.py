@@ -1116,9 +1116,11 @@ class Run(threading.Thread):
 
     @staticmethod
     def _on_the_farm(bot: Bot, script: Runner) -> bool:
-        """With "Skip this list when the run starts on its first farming map" ticked: the run
-        starts on the map it farms first (a Stop and a start again where it was farming), so the
-        Before farming list - often a trip to town and back - is left out. True (and said) then."""
+        """With "Skip this list when the run starts on its first farming map, or next to it" ticked:
+        the run starts on the map it farms first (a Stop and a start again where it was farming), or
+        one door away from it, among monsters (on its way there), so the Before farming list - often
+        a trip to town and back - is left out. True (and said) then. In a town the list runs, even
+        beside the farm: the shops are there."""
         if not bot.p.get("skip_before_on_farm", True):
             return False
         def done(node: Any) -> bool:
@@ -1131,10 +1133,19 @@ class Run(threading.Thread):
                 return False
         first = triggers.first_farm_map(script.main, script.subs, done)
         here = bot.map_id()
-        if first is None or first not in (triggers.HERE, here):
+        if first is None:
             return False
-        bot.log(_("already on {map}, where this run farms first - the Before farming list is skipped",
-                  map=atlas.label(here)))
+        if first in (triggers.HERE, here):
+            bot.log(_("already on {map}, where this run farms first - the Before farming list is skipped",
+                      map=atlas.label(here)))
+            return True
+        if atlas.kind(here) != "field" or not atlas.leads_to(here, first):
+            return False
+        me = bot.me()
+        if atlas.in_town(here, float(me.get("x", 0)), float(me.get("y", 0))):      # a village on a field map
+            return False
+        bot.log(_("right next to {map}, where this run farms first - the Before farming list is skipped",
+                  map=atlas.label(first)))
         return True
 
     @staticmethod

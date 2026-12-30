@@ -5617,9 +5617,9 @@ msgid "Skip an area whose &saturation is under this percent:"
 msgstr "Ignorer une zone dont la &saturation est sous ce pourcentage :"
 
 msgid ""
-"Skip this list when the run starts on its first farming &map (a Stop, then a start again where it was farming)"
+"Skip this list when the run starts on its first farming &map, or next to it"
 msgstr ""
-"Ignorer cette liste quand la partie commence sur sa première carte de far&ming (un arrêt, puis un nouveau départ là où elle farmait)"
+"Ignorer cette liste quand la partie commence sur sa première carte de far&ming, ou juste à côté"
 
 msgid "Snow mountain prince"
 msgstr "Snow mountain prince"
@@ -11018,6 +11018,11 @@ msgstr "résurrection"
 msgid "riding {beast}"
 msgstr "sur {beast}"
 
+msgid ""
+"right next to {map}, where this run farms first - the Before farming list is skipped"
+msgstr ""
+"juste à côté de {map}, premier lieu de farm de cette partie - liste Avant le farming sautée"
+
 msgid "rings"
 msgstr "anneaux"
 
@@ -15634,6 +15639,11 @@ msgstr "{zone} ({map}) est une zone dangereuse : le bot n'y entre pas"
 
 #~ msgid "Share arnebia in a &secret room"
 #~ msgstr "Partager l'arnebia dans une salle &secrète"
+
+#~ msgid ""
+#~ "Skip this list when the run starts on its first farming &map (a Stop, then a start again where it was farming)"
+#~ msgstr ""
+#~ "Ignorer cette liste quand la partie commence sur sa première carte de far&ming (un arrêt, puis un nouveau départ là où elle farmait)"
 
 #~ msgid "Sound Silencer"
 #~ msgstr "Sound Silencer"

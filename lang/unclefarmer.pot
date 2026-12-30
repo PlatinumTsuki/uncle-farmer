@@ -5344,7 +5344,7 @@ msgid "Skip an area whose &saturation is under this percent:"
 msgstr ""
 
 msgid ""
-"Skip this list when the run starts on its first farming &map (a Stop, then a start again where it was farming)"
+"Skip this list when the run starts on its first farming &map, or next to it"
 msgstr ""
 
 msgid "Snow mountain prince"
@@ -10321,6 +10321,10 @@ msgid "revive"
 msgstr ""
 
 msgid "riding {beast}"
+msgstr ""
+
+msgid ""
+"right next to {map}, where this run farms first - the Before farming list is skipped"
 msgstr ""
 
 msgid "rings"

@@ -5585,9 +5585,9 @@ msgid "Skip an area whose &saturation is under this percent:"
 msgstr "Jis area ki sat&uration is percent se kam ho usay chhor do:"
 
 msgid ""
-"Skip this list when the run starts on its first farming &map (a Stop, then a start again where it was farming)"
+"Skip this list when the run starts on its first farming &map, or next to it"
 msgstr ""
-"Yeh list chhor dein jab run apne pehle farming &map par shuru ho (Stop, phir wahin dobara shuru jahan farming ho rahi thi)"
+"Yeh list chhor dein jab run apne pehle farming &map par ya us ke bilkul saath shuru ho"
 
 msgid "Snow mountain prince"
 msgstr "Snow mountain prince"
@@ -10955,6 +10955,11 @@ msgstr "zinda karna"
 msgid "riding {beast}"
 msgstr "{beast} par sawaar"
 
+msgid ""
+"right next to {map}, where this run farms first - the Before farming list is skipped"
+msgstr ""
+"{map} ke bilkul saath hain, jahan yeh run pehle farming karta hai - Before farming list chhor di gayi"
+
 msgid "rings"
 msgstr "angoothiyan"
 
@@ -15530,6 +15535,11 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 
 #~ msgid "Share arnebia in a &secret room"
 #~ msgstr "Secret room mein &arnebia share karein"
+
+#~ msgid ""
+#~ "Skip this list when the run starts on its first farming &map (a Stop, then a start again where it was farming)"
+#~ msgstr ""
+#~ "Yeh list chhor dein jab run apne pehle farming &map par shuru ho (Stop, phir wahin dobara shuru jahan farming ho rahi thi)"
 
 #~ msgid "Sound Silencer"
 #~ msgstr "Sound khamosh karne wala"

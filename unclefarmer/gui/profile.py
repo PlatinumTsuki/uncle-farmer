@@ -693,8 +693,7 @@ class ProfileDialog(Dialog):
                                             err=e))
             if stage == "before":
                 self.skip_before = wx.CheckBox(child, label=_(
-                    "Skip this list when the run starts on its first farming &map (a Stop, then a start "
-                    "again where it was farming)"))
+                    "Skip this list when the run starts on its first farming &map, or next to it"))
                 self.skip_before.SetValue(bool(self.p.get("skip_before_on_farm", True)))
                 body.Add(self.skip_before, 0, wx.BOTTOM, CONTROL_GAP)
             editor = SequenceEditor(child, cfg, keyboard_names=tuple(keyboard.names(self.p)))

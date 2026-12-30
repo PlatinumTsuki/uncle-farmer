@@ -865,13 +865,14 @@ version doesn't have the action, and the list goes on; a step set to **Must succ
 any failed step does. Turn it off, or remove it, to be rid of the message. The Autopilot's script of the
 day leaves it out, with a comment saying so.
 
-Above the Before farming list, **Skip this list when the run starts on its first farming map**
-(on by default) is for a Stop and a start again where the character was farming: when the run
-starts on the map its plan farms first (the first spot of the plan, or the first `farm` line of a
-script), the Before farming list is left out and farming starts at once, instead of a trip to
-town and back. The log says "already on Margit Rainforest (5281), where this run farms first -
-the Before farming list is skipped". A run that starts anywhere else, or one that first goes into
-a dungeon, runs the list as usual. The After farming list isn't affected. Supplies and the bag
+Above the Before farming list, **Skip this list when the run starts on its first farming map, or
+next to it** (on by default) is for a Stop and a start again where the character was farming: when
+the run starts on the map its plan farms first (the first spot of the plan, or the first `farm`
+line of a script), or on a farming map one door away from it, the Before farming list is left out
+and the run goes straight to farming, instead of a trip to town and back. The log says "already on
+Margit Rainforest (5281), where this run farms first - the Before farming list is skipped", or
+"right next to" that map. A run that starts in a town, even beside the farm, or anywhere else, or one
+that first goes into a dungeon, runs the list as usual. The After farming list isn't affected. Supplies and the bag
 are still looked after: while farming, the bot goes to town by itself when a supply is down to
 its minimum or the bag is full. Untick it if you want the list to run on every start.
 

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**The Before farming list, next to the farm** (untested in game)
+
+- **Skip this list when the run starts on its first farming map** now also covers a farming map one door away from it: a run started on the way to its farm goes on, instead of a trip to town and back first. In a town the list still runs, even beside the farm. The box's label is shorter.
+
 **Signed development builds** (untested in the app)
 
 - CI now signs the development builds, and a copy on the Dev release channel checks a new build's signature from the next update after this one. What is wrong with it is said once downloaded and again after the restart, and the update goes on all the same (an expired signature only goes to the log). A check that passed is written to `logs/updater/updater.log`. Stable releases are unchanged (`docs/UPDATER_SIGNING.md`).

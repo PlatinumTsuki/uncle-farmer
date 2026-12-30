@@ -5491,9 +5491,9 @@ msgid "Skip an area whose &saturation is under this percent:"
 msgstr ""
 
 msgid ""
-"Skip this list when the run starts on its first farming &map (a Stop, then a start again where it was farming)"
+"Skip this list when the run starts on its first farming &map, or next to it"
 msgstr ""
-"Çalış&ma ilk farm haritasında başlıyorsa bu listeyi atla (Durdur, sonra farm yaptığı yerde yeniden başlat)"
+"Çalış&ma ilk farm haritasında ya da hemen yanında başlıyorsa bu listeyi atla"
 
 msgid "Snow mountain prince"
 msgstr "Karlı dağ prensi"
@@ -10670,6 +10670,11 @@ msgstr "diriltme"
 msgid "riding {beast}"
 msgstr "{beast} üzerinde"
 
+msgid ""
+"right next to {map}, where this run farms first - the Before farming list is skipped"
+msgstr ""
+"bu çalışmanın ilk farm yapacağı {map} haritasının hemen yanında - Farmdan önce listesi atlanıyor"
+
 msgid "rings"
 msgstr ""
 
@@ -15015,6 +15020,11 @@ msgstr ""
 
 #~ msgid "Share arnebia in a &secret room"
 #~ msgstr "Gizli odada arnebia paylaş (&S)"
+
+#~ msgid ""
+#~ "Skip this list when the run starts on its first farming &map (a Stop, then a start again where it was farming)"
+#~ msgstr ""
+#~ "Çalış&ma ilk farm haritasında başlıyorsa bu listeyi atla (Durdur, sonra farm yaptığı yerde yeniden başlat)"
 
 #~ msgid "Sound Silencer"
 #~ msgstr "Ses Susturucu"

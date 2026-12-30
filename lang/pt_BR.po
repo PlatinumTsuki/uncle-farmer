@@ -5552,9 +5552,9 @@ msgid "Skip an area whose &saturation is under this percent:"
 msgstr "Ignorar área com sa&turação abaixo desta porcentagem:"
 
 msgid ""
-"Skip this list when the run starts on its first farming &map (a Stop, then a start again where it was farming)"
+"Skip this list when the run starts on its first farming &map, or next to it"
 msgstr ""
-"Ignorar esta lista quando a execução começar no primeiro &mapa de coleta (parar e iniciar novamente no local onde estava coletando)"
+"Ignorar esta lista quando a execução começar no primeiro &mapa de coleta, ou ao lado dele"
 
 msgid "Snow mountain prince"
 msgstr "Príncipe da Montanha Nevada"
@@ -10849,6 +10849,11 @@ msgstr "reviver"
 msgid "riding {beast}"
 msgstr "montado em {beast}"
 
+msgid ""
+"right next to {map}, where this run farms first - the Before farming list is skipped"
+msgstr ""
+"bem ao lado de {map}, primeiro local de coleta desta execução — ignorando a lista Antes da coleta"
+
 msgid "rings"
 msgstr ""
 
@@ -15313,6 +15318,11 @@ msgstr ""
 
 #~ msgid "Share arnebia in a &secret room"
 #~ msgstr "Compartilhar arnebia &em uma sala secreta"
+
+#~ msgid ""
+#~ "Skip this list when the run starts on its first farming &map (a Stop, then a start again where it was farming)"
+#~ msgstr ""
+#~ "Ignorar esta lista quando a execução começar no primeiro &mapa de coleta (parar e iniciar novamente no local onde estava coletando)"
 
 #~ msgid "Sound Silencer"
 #~ msgstr "Silenciador de sons"
