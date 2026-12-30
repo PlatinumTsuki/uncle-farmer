@@ -3,9 +3,10 @@
 The cast is a 10-second channel that a hit breaks, and while the class's shield holds, damage doesn't
 interrupt it. So where monsters are (near us, or where they spawn) the shield goes up first; where
 there are none, the skill is cast at once. With no shield to raise, or a channel broken all the same,
-the trip goes on without the skill to a map without monsters and is planned again there, where the
-planner takes the skill only if the way is still shorter with it. When nothing but the skill gets
-there, it is cast without its shield rather than not at all.
+the skill is not cast from there: going all the way without it is weighed against going to a map
+without monsters and casting it there (travel.plan's cast_from), and the shorter is taken. When
+neither gets there, it is cast without its shield rather than not at all. An errand's choice of where
+to go (town.nearest) weighs the same when the shield can't be raised.
 
 What a trip has learned about this is kept in its `avoid` set, which every plan of the trip reads.
 """
@@ -13,12 +14,12 @@ What a trip has learned about this is kept in its `avoid` set, which every plan 
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Hashable
+from collections.abc import Callable, Hashable, Sequence
 from typing import TYPE_CHECKING, Any, cast
 
-from .. import atlas
+from .. import atlas, dangerzones, jsonio, travel
 from ..i18n import _
-from . import combat, keyslots, teleskill
+from . import combat, teleskill
 
 if TYPE_CHECKING:
     from .bot import Bot
@@ -28,20 +29,35 @@ MARGIN = 10        # ... and so may one from a spawn area this near
 SEEN = 2.5         # seconds the game is given to say the shield went up
 GCD = 1.2          # the game's global cooldown, waited out between the shield and the teleport
 
-WALK = "walk"      # cast_teleport's answer: go on without the skill for now
-ON_FOOT = "on foot"                # in a trip's avoid, with the map: no skill until a map without monsters
+WALK = "walk"      # cast_teleport's answer: go on without casting it from here
+ON_FOOT = "on foot"                # in a trip's avoid, with the map: given up there
 NO_OTHER_WAY = "cast anyway"       # in a trip's avoid: nothing but the skill gets there
+
+RAISED = "teleshield_raised"       # kept on the bot: {shield: when it last went up}
+FREE_AT = "teleshield_free_at"     # kept on the bot: when the global cooldown after it ends
+UP, READY, NO = "up", "ready", "no"      # what the shield can do for a cast (_shield)
+
+
+def _living_near(snap: dict[str, Any], x: float, y: float) -> bool:
+    entities: list[dict[str, Any]] = snap.get("entities") or []
+    return any(e.get("kind") == "monster" and (e.get("hp") or 0) > 0 and math.hypot(e["x"] - x, e["y"] - y) <= NEAR
+               for e in entities)
 
 
 def monsters_about(b: Bot) -> bool:
     """A living monster near us, or an area where monsters spawn."""
     snap = b.snap()
     x, y = float(snap["self"]["x"]), float(snap["self"]["y"])
-    entities: list[dict[str, Any]] = snap.get("entities") or []
-    for e in entities:
-        if e.get("kind") == "monster" and (e.get("hp") or 0) > 0 and math.hypot(e["x"] - x, e["y"] - y) <= NEAR:
-            return True
-    return atlas.spawn_near(b.map_id(), x, y, MARGIN)
+    return _living_near(snap, x, y) or atlas.spawn_near(b.map_id(), x, y, MARGIN)
+
+
+def monsters_at(b: Bot, mid: int, cell: Sequence[float]) -> bool:
+    """A skill cast from (mid, cell) - from just outside, in a safe zone - is cast among monsters."""
+    spot = travel.cast_spot(mid, cell)
+    if spot is None:
+        return False                       # no skill is cast there at all
+    x, y = spot[1]
+    return (mid == b.map_id() and _living_near(b.snap(), x, y)) or atlas.spawn_near(mid, x, y, MARGIN)
 
 
 def mana_needed(b: Bot, skill: str) -> float:
@@ -49,9 +65,15 @@ def mana_needed(b: Bot, skill: str) -> float:
     return teleskill.MANA + (teleskill.SHIELD_MANA if skill in teleskill.SHIELDS and monsters_about(b) else 0.0)
 
 
-# ---------------------------------------------------------------- what the trip keeps
+# ---------------------------------------------------------------- where else it may be cast
+def quiet_maps() -> frozenset[int]:
+    """The open world's maps with no monsters, where a teleport needs no shield."""
+    return frozenset(m for m in travel.open_maps()
+                     if not atlas.lasting_zones(m) and not atlas.is_ride(m) and dangerzones.poisoned(m) is None)
+
+
 def go_on_foot(avoid: set[Any], mid: int) -> None:
-    """Given up on map mid: the trip goes on without the skill until a map without monsters."""
+    """Given up on map mid: the skill is not cast again before a map without monsters."""
     avoid.add((ON_FOOT, mid))
 
 
@@ -60,22 +82,46 @@ def _marks(avoid: set[Any]) -> set[Hashable]:
 
 
 def on_foot(b: Bot, mid: int, avoid: set[Any]) -> bool:
-    """Is this plan, made on map mid, one without the skill? Not once we are on another map with no
-    monsters (none spawns there, or we stand in its town): then the skill is weighed again."""
+    """Is the skill not to be cast from map mid, given up among monsters before? Not once we are on
+    another map with no monsters (none spawns there, or we stand in its town): then it is cast again."""
     marks = _marks(avoid)
     if not marks:
         return False
     if (ON_FOOT, mid) not in marks:
         me = b.me()
-        if not atlas.zones(mid) or atlas.in_town(mid, me["x"], me["y"]):
+        if not atlas.lasting_zones(mid) or atlas.in_town(mid, me["x"], me["y"]):
             avoid.difference_update(marks)
             return False
     return True
 
 
+def cast_from(b: Bot, mid: int, avoid: set[Any]) -> frozenset[int] | None:
+    """What a trip's plan made on map mid does with the skill (travel.plan's cast_from): None, cast
+    from here as ever; else not from here, only further on, from a map without monsters."""
+    if not on_foot(b, mid, avoid):
+        return None
+    given_up = {cast("tuple[str, int]", a)[1] for a in _marks(avoid)}
+    return quiet_maps() - given_up - {mid}
+
+
+def for_choosing(b: Bot, spells: Sequence[travel.Spell]) -> Callable[[int, Sequence[float]], frozenset[int] | None]:
+    """The same for an errand's choice of where to go (town.nearest), from each place it weighs a
+    start at: not cast from there when monsters are about and the shield can't be raised now."""
+    shields = sorted({teleskill.SHIELDS[skill] for skill, _place in spells if skill in teleskill.SHIELDS})
+    can: list[bool] = []                   # asked of the game once, when a start first needs it
+
+    def from_there(mid: int, cell: Sequence[float]) -> frozenset[int] | None:
+        if not shields or not monsters_at(b, mid, cell):
+            return None
+        if not can:
+            can.append(all(can_shield(b, name) for name in shields))
+        return None if can[0] else quiet_maps() - {mid}
+    return from_there
+
+
 def no_way_on_foot(b: Bot, avoid: set[Any]) -> bool:
-    """A plan without the skill found no way: True when that was ours, and the skill is to be cast
-    from now on, with its shield or without."""
+    """A plan that casts the skill only further on found no way: True when that was ours, and the
+    skill is to be cast from now on, with its shield or without."""
     marks = _marks(avoid)
     if not marks:
         return False
@@ -98,42 +144,70 @@ def before_cast(b: Bot, skill: str, select: Callable[[str], bool | None], or_wal
         return "shielded"
     if not or_walk:
         return ""
-    b.log(_("monsters about and {shield} can't be cast - walking on to a map without monsters before {skill}",
-            shield=name, skill=skill), speak=True)
+    b.log(_("monsters about and {shield} can't be cast - {skill} is cast only from a map without monsters, if "
+            "that is still shorter", shield=name, skill=skill), speak=True)
     return WALK
+
+
+def wait_free(b: Bot) -> None:
+    """The global cooldown after the shield's cast, waited out before the teleport's key."""
+    left = b.__dict__.pop(FREE_AT, -math.inf) - b.clock.time()
+    if left > 0:
+        b.sleep(left)
+
+
+def _book(b: Bot) -> combat.SkillBook:
+    """The run's skill book; else one read for the shield alone, which says nothing and is not kept:
+    the run's own says what it reads, when it reads it."""
+    return b.skillbook or combat.SkillBook(b, quiet=True)
+
+
+def can_shield(b: Bot, name: str) -> bool:
+    """The shield name is up for a whole cast, or can be cast now."""
+    return _shield(b, _book(b), name)[0] != NO
+
+
+def _shield(b: Bot, sb: combat.SkillBook, name: str) -> tuple[str, combat.Skill | None]:
+    """(UP: up for the whole cast; READY: can be cast now; NO: not learned, kept from the bot (skill
+    use "never" or "emergency"), or cooling down), and the skill."""
+    if not sb.allowed({"use": sb.use_of(name)}):
+        return NO, None
+    info = sb.skill(name) or _on_no_key(b, sb, name)
+    if info is None:
+        return NO, None
+    sb.read_casts(b.me().get("id"))
+    now = b.clock.time()
+    raised: float = b.__dict__.get(RAISED, {}).get(name, -math.inf)     # (a book read anew doesn't know)
+    if now - max(sb.used.get(name, -math.inf), raised) <= (sb.duration(info) or 0.0) - teleskill.CAST - 1:
+        return UP, info
+    if now - raised < (info.get("cd") or 0) or not sb.ready(info, now):
+        return NO, info
+    return READY, info
+
+
+def _on_no_key(b: Bot, sb: combat.SkillBook, name: str) -> combat.Skill | None:
+    """The skill learned but on no key (the combat skills panel lists it); None when not learned."""
+    reply: object = b.a.json("mem skills")
+    rows: object = reply.get("combat") if jsonio.is_object(reply) else None
+    if not jsonio.is_array(rows) or not any(jsonio.is_object(r) and r.get("name") == name for r in rows):
+        return None
+    return next((s for s in combat.knowledge().get(sb.cls or "", []) if s["name"] == name), None)
 
 
 def raise_shield(b: Bot, name: str, select: Callable[[str], bool | None]) -> bool:
     """The shield name up now: cast from its key, or from the skills panel when it is on none. False:
-    not learned, kept from the bot (skill use "never" or "emergency"), cooling down, or not cast."""
-    sb = b.skillbook or combat.SkillBook(b)
-    b.skillbook = sb
-    try:
-        return _raise(b, sb, name, select)
-    finally:
-        keyslots.drop_book_unless_smart(b)
-
-
-def _raise(b: Bot, sb: combat.SkillBook, name: str, select: Callable[[str], bool | None]) -> bool:
-    if not sb.allowed({"use": sb.use_of(name)}):
-        return False
-    keyed = sb.skill(name)
-    known = combat.knowledge().get(sb.cls or "", [])
-    info: combat.Skill | None = keyed or next((s for s in known if s["name"] == name), None)
-    if info is None:
-        return False
-    me_id: int | None = b.me().get("id")
-    sb.read_casts(me_id)
-    now = b.clock.time()
-    lasts = sb.duration(info) or 0.0
-    if now - sb.used.get(name, -math.inf) <= lasts - teleskill.CAST - 1:
-        return True                          # still up, and for the whole channel
-    if not sb.ready(info, now):
-        return False
+    not learned, kept from the bot, cooling down, or not cast. wait_free then waits out the global
+    cooldown before the next key."""
+    sb = _book(b)
+    state, info = _shield(b, sb, name)
+    if state != READY or info is None:
+        return state == UP
     b.close_text_box()                       # a chat box or a window would take the key
     if not b.close_dialogs():
         return False
     b.sleep(sb.ready_in(b.clock.time()))     # the global cooldown from our last cast
+    me_id: int | None = b.me().get("id")
+    keyed = sb.skill(name)
     if keyed is not None:
         return _from_key(b, sb, keyed, me_id)
     return _from_panel(b, sb, info, select, me_id)
@@ -170,10 +244,10 @@ def _from_panel(b: Bot, sb: combat.SkillBook, info: combat.Skill, select: Callab
 
 
 def _went_up(b: Bot, sb: combat.SkillBook, x: combat.Skill, since: float, me_id: int | None, heard: bool) -> bool:
-    """The press's outcome, then the global cooldown waited out. heard: a silent skill whose sound
-    is listened for - only then does nothing within SEEN mean it wasn't cast. A skill the game may
-    cast without saying so (the Mage's shield has not been watched) is taken as cast: a channel it
-    didn't protect is broken, and the trip goes on on foot."""
+    """The press's outcome. heard: a silent skill whose sound is listened for - only then does nothing
+    within SEEN mean it wasn't cast. A skill the game may cast without saying so (the Mage's shield has
+    not been watched) is taken as cast: a channel it didn't protect is broken, and the skill is given
+    up there."""
     name = x["name"]
     silent_here = name in sb.class_play.sounds and not heard
     seen = not sb.confirm                    # (an old agent: every press counts as a cast)
@@ -186,7 +260,6 @@ def _went_up(b: Bot, sb: combat.SkillBook, x: combat.Skill, since: float, me_id:
             return False
         sb.pending.pop(name, None)
         sb.used[name] = sb.used[sb.cd_group(x)] = since      # its cooldown runs, as far as we know
-    left = since + max(sb.gcd(), GCD) - b.clock.time()
-    if left > 0:
-        b.sleep(left)
+    b.__dict__.setdefault(RAISED, {})[name] = since
+    b.__dict__[FREE_AT] = since + max(sb.gcd(), GCD)
     return True

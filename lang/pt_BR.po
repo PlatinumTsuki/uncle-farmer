@@ -9816,9 +9816,9 @@ msgid "mode set: {mode}"
 msgstr "modo definido: {mode}"
 
 msgid ""
-"monsters about and {shield} can't be cast - walking on to a map without monsters before {skill}"
+"monsters about and {shield} can't be cast - {skill} is cast only from a map without monsters, if that is still shorter"
 msgstr ""
-"há monstros por perto e não dá para usar {shield} - a pé até um mapa sem monstros antes de {skill}"
+"há monstros por perto e não dá para usar {shield} - {skill} só é usado a partir de um mapa sem monstros, se o caminho ainda for mais curto"
 
 msgid "monsters in sight, none to fight ({map}): {why}"
 msgstr "monstros à vista, nenhum para lutar ({map}): {why}"
@@ -13334,9 +13334,6 @@ msgstr ""
 msgid "walking into {zone}, protected by {what}"
 msgstr ""
 
-msgid "walking on to a map without monsters before casting {skill} again"
-msgstr "a pé até um mapa sem monstros antes de usar {skill} de novo"
-
 msgid "walking on to {cell}"
 msgstr "caminhando até {cell}"
 
@@ -14698,6 +14695,11 @@ msgid "{skill} for a long walk"
 msgstr "{skill} para uma caminhada longa"
 
 msgid ""
+"{skill} is cast again only from a map without monsters, if that is still shorter"
+msgstr ""
+"{skill} só é usado de novo a partir de um mapa sem monstros, se o caminho ainda for mais curto"
+
+msgid ""
 "{skill} is left out although set to Whenever it's ready: it is only cast with the Blazing Combo talent and \"Use the combos of the activated talents\" ticked"
 msgstr ""
 
@@ -15484,6 +15486,11 @@ msgstr ""
 #~ msgid "lose this much experience"
 #~ msgstr "perder esta quantidade de experiência"
 
+#~ msgid ""
+#~ "monsters about and {shield} can't be cast - walking on to a map without monsters before {skill}"
+#~ msgstr ""
+#~ "há monstros por perto e não dá para usar {shield} - a pé até um mapa sem monstros antes de {skill}"
+
 #~ msgid "no chest came into the bag"
 #~ msgstr "nenhum baú entrou na mochila"
 
@@ -15532,6 +15539,9 @@ msgstr ""
 
 #~ msgid "until the next level needs at least"
 #~ msgstr "até que falte pelo menos esta quantidade para o próximo nível"
+
+#~ msgid "walking on to a map without monsters before casting {skill} again"
+#~ msgstr "a pé até um mapa sem monstros antes de usar {skill} de novo"
 
 #~ msgid ""
 #~ "when the day's drop time is used up; before the next level, if you asked for it; when the bag is full of things you keep; after the last death you allow; when broken gear can't be repaired. Those are set per character, in Character, Settings and Bag and supplies."

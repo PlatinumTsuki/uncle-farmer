@@ -39,13 +39,15 @@ class Reading:
     cast to; vip: plan the rides as free (a VIP whose free entry was refused plans as one who pays);
     too_high: the rides that turned the character away for its level; cast_barred: no skill can be
     cast from the map we stand on (a poisoned map without its talent), so the spells are for the way
-    once off it."""
+    once off it; cast_from: None, or the only maps the skill is to be cast from, further on
+    (travel.plan's: given up among monsters, engine/teleshield.py)."""
 
     rows: Sequence[travel.Row] | None = None
     spells: tuple[travel.Spell, ...] = ()
     vip: bool = False
     too_high: frozenset[Hashable] = frozenset()
     cast_barred: bool = False
+    cast_from: frozenset[int] | None = None
 
     @property
     def purse(self) -> int | None:
@@ -113,7 +115,8 @@ def trip(p: Mapping[str, Any], here_map: int, me: Mapping[str, Any], goal_map: i
     def plan_from(mid: int, cell: Sequence[float], spells: tuple[travel.Spell, ...]) -> travel.Plan:
         while True:
             legs = travel.plan_for_profile(p, mid, cell, goal_map, goal_cell, avoid=avoid, too_high=too_high,
-                                           bag=reading.rows, arnebia=reading.purse, spells=spells, vip=reading.vip)
+                                           bag=reading.rows, arnebia=reading.purse, spells=spells, vip=reading.vip,
+                                           cast_from=reading.cast_from)
             over = check(legs or [], level)
             if over <= too_high:     # none, or a plan that takes them all the same
                 return legs

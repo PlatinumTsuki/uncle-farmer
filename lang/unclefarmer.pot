@@ -9347,7 +9347,7 @@ msgid "mode set: {mode}"
 msgstr ""
 
 msgid ""
-"monsters about and {shield} can't be cast - walking on to a map without monsters before {skill}"
+"monsters about and {shield} can't be cast - {skill} is cast only from a map without monsters, if that is still shorter"
 msgstr ""
 
 msgid "monsters in sight, none to fight ({map}): {why}"
@@ -12680,9 +12680,6 @@ msgstr ""
 msgid "walking into {zone}, protected by {what}"
 msgstr ""
 
-msgid "walking on to a map without monsters before casting {skill} again"
-msgstr ""
-
 msgid "walking on to {cell}"
 msgstr ""
 
@@ -13982,6 +13979,10 @@ msgid ""
 msgstr ""
 
 msgid "{skill} for a long walk"
+msgstr ""
+
+msgid ""
+"{skill} is cast again only from a map without monsters, if that is still shorter"
 msgstr ""
 
 msgid ""

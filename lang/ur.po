@@ -9910,9 +9910,9 @@ msgid "mode set: {mode}"
 msgstr "mode set: {mode}"
 
 msgid ""
-"monsters about and {shield} can't be cast - walking on to a map without monsters before {skill}"
+"monsters about and {shield} can't be cast - {skill} is cast only from a map without monsters, if that is still shorter"
 msgstr ""
-"qareeb monsters hain aur {shield} cast nahi ho sakta - {skill} se pehle monster-free map tak paidal ja rahe hain"
+"qareeb monsters hain aur {shield} cast nahi ho sakta - {skill} sirf monster-free map se cast hoga, agar raasta phir bhi chhota ho"
 
 msgid "monsters in sight, none to fight ({map}): {why}"
 msgstr "monsters nazar mein hain, larne ko koi nahi ({map}): {why}"
@@ -13468,10 +13468,6 @@ msgstr ""
 msgid "walking into {zone}, protected by {what}"
 msgstr "{zone} mein ja rahe hain, {what} se mehfooz"
 
-msgid "walking on to a map without monsters before casting {skill} again"
-msgstr ""
-"{skill} dobara cast karne se pehle monster-free map tak paidal ja rahe hain"
-
 msgid "walking on to {cell}"
 msgstr "{cell} ki taraf aage chal rahe hain"
 
@@ -14861,6 +14857,11 @@ msgid "{skill} for a long walk"
 msgstr "lambe safar ke liye {skill}"
 
 msgid ""
+"{skill} is cast again only from a map without monsters, if that is still shorter"
+msgstr ""
+"{skill} dobara sirf monster-free map se cast hoga, agar raasta phir bhi chhota ho"
+
+msgid ""
 "{skill} is left out although set to Whenever it's ready: it is only cast with the Blazing Combo talent and \"Use the combos of the activated talents\" ticked"
 msgstr ""
 "{skill} chhora ja raha hai halanke \"Jab bhi tayyar ho\" par set hai: yeh sirf Blazing Combo talent ke saath aur \"Chalu talents ke combos istemal karein\" tick hone par chalta hai"
@@ -15738,6 +15739,11 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 #~ msgid "made {n} batches of potions"
 #~ msgstr "potions ke {n} batch banaye"
 
+#~ msgid ""
+#~ "monsters about and {shield} can't be cast - walking on to a map without monsters before {skill}"
+#~ msgstr ""
+#~ "qareeb monsters hain aur {shield} cast nahi ho sakta - {skill} se pehle monster-free map tak paidal ja rahe hain"
+
 #~ msgid "no chest came into the bag"
 #~ msgstr "bag mein koi chest nahi aaya"
 
@@ -15806,6 +15812,10 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 
 #~ msgid "until the next level needs at least"
 #~ msgstr "jab tak agle level ko kam az kam itni chahiye"
+
+#~ msgid "walking on to a map without monsters before casting {skill} again"
+#~ msgstr ""
+#~ "{skill} dobara cast karne se pehle monster-free map tak paidal ja rahe hain"
 
 #~ msgid ""
 #~ "when the day's drop time is used up; before the next level, if you asked for it; when the bag is full of things you keep; after the last death you allow; when broken gear can't be repaired. Those are set per character, in Character, Settings and Bag and supplies."

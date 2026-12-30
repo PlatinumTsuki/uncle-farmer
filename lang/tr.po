@@ -9663,9 +9663,9 @@ msgid "mode set: {mode}"
 msgstr "mod ayarlandı: {mode}"
 
 msgid ""
-"monsters about and {shield} can't be cast - walking on to a map without monsters before {skill}"
+"monsters about and {shield} can't be cast - {skill} is cast only from a map without monsters, if that is still shorter"
 msgstr ""
-"yakında canavar var ve {shield} kullanılamıyor - {skill} öncesinde canavarsız bir haritaya kadar yürünüyor"
+"yakında canavar var ve {shield} kullanılamıyor - {skill} yalnızca canavarsız bir haritadan, yol yine daha kısaysa kullanılır"
 
 msgid "monsters in sight, none to fight ({map}): {why}"
 msgstr ""
@@ -13114,10 +13114,6 @@ msgstr ""
 msgid "walking into {zone}, protected by {what}"
 msgstr ""
 
-msgid "walking on to a map without monsters before casting {skill} again"
-msgstr ""
-"{skill} yeniden kullanılmadan önce canavarsız bir haritaya kadar yürünüyor"
-
 msgid "walking on to {cell}"
 msgstr "{cell} hücresine yürünüyor"
 
@@ -14463,6 +14459,11 @@ msgid "{skill} for a long walk"
 msgstr ""
 
 msgid ""
+"{skill} is cast again only from a map without monsters, if that is still shorter"
+msgstr ""
+"{skill} yeniden yalnızca canavarsız bir haritadan, yol yine daha kısaysa kullanılır"
+
+msgid ""
 "{skill} is left out although set to Whenever it's ready: it is only cast with the Blazing Combo talent and \"Use the combos of the activated talents\" ticked"
 msgstr ""
 
@@ -15154,6 +15155,11 @@ msgstr ""
 #~ msgid "lose this much experience"
 #~ msgstr "bu kadar deneyim kaybet"
 
+#~ msgid ""
+#~ "monsters about and {shield} can't be cast - walking on to a map without monsters before {skill}"
+#~ msgstr ""
+#~ "yakında canavar var ve {shield} kullanılamıyor - {skill} öncesinde canavarsız bir haritaya kadar yürünüyor"
+
 #~ msgid "no donation offered now - already donated today?"
 #~ msgstr "şu anda bağış seçeneği yok - bugün zaten bağış yapıldı mı?"
 
@@ -15196,6 +15202,10 @@ msgstr ""
 
 #~ msgid "until the next level needs at least"
 #~ msgstr "sonraki seviye en az şu kadar isteyene kadar"
+
+#~ msgid "walking on to a map without monsters before casting {skill} again"
+#~ msgstr ""
+#~ "{skill} yeniden kullanılmadan önce canavarsız bir haritaya kadar yürünüyor"
 
 #~ msgid ""
 #~ "when the day's drop time is used up; before the next level, if you asked for it; when the bag is full of things you keep; after the last death you allow; when broken gear can't be repaired. Those are set per character, in Character, Settings and Bag and supplies."

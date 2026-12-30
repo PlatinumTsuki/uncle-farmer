@@ -9975,9 +9975,9 @@ msgid "mode set: {mode}"
 msgstr "mode réglé : {mode}"
 
 msgid ""
-"monsters about and {shield} can't be cast - walking on to a map without monsters before {skill}"
+"monsters about and {shield} can't be cast - {skill} is cast only from a map without monsters, if that is still shorter"
 msgstr ""
-"des monstres alentour et impossible de lancer {shield} - à pied jusqu'à une carte sans monstres avant {skill}"
+"des monstres alentour et impossible de lancer {shield} - {skill} ne sera lancé que depuis une carte sans monstres, si le trajet reste plus court"
 
 msgid "monsters in sight, none to fight ({map}): {why}"
 msgstr "monstres en vue, aucun à combattre ({map}) : {why}"
@@ -13552,9 +13552,6 @@ msgstr ""
 msgid "walking into {zone}, protected by {what}"
 msgstr "on entre dans {zone}, protégé par {what}"
 
-msgid "walking on to a map without monsters before casting {skill} again"
-msgstr "à pied jusqu'à une carte sans monstres avant de relancer {skill}"
-
 msgid "walking on to {cell}"
 msgstr "reprise de la marche vers {cell}"
 
@@ -14947,6 +14944,11 @@ msgid "{skill} for a long walk"
 msgstr "{skill} pour une longue marche"
 
 msgid ""
+"{skill} is cast again only from a map without monsters, if that is still shorter"
+msgstr ""
+"{skill} ne sera relancé que depuis une carte sans monstres, si le trajet reste plus court"
+
+msgid ""
 "{skill} is left out although set to Whenever it's ready: it is only cast with the Blazing Combo talent and \"Use the combos of the activated talents\" ticked"
 msgstr ""
 "{skill} est laissé de côté bien que réglé sur « Dès qu'il est prêt » : il n'est lancé qu'avec le talent Blazing Combo et « Utiliser les combos des talents activés » coché"
@@ -15826,6 +15828,11 @@ msgstr "{zone} ({map}) est une zone dangereuse : le bot n'y entre pas"
 #~ msgid "lose this much experience"
 #~ msgstr "perdre cette quantité d'expérience"
 
+#~ msgid ""
+#~ "monsters about and {shield} can't be cast - walking on to a map without monsters before {skill}"
+#~ msgstr ""
+#~ "des monstres alentour et impossible de lancer {shield} - à pied jusqu'à une carte sans monstres avant {skill}"
+
 #~ msgid "no chest came into the bag"
 #~ msgstr "aucun coffre n'est arrivé dans le sac"
 
@@ -15894,6 +15901,9 @@ msgstr "{zone} ({map}) est une zone dangereuse : le bot n'y entre pas"
 
 #~ msgid "until the next level needs at least"
 #~ msgstr "jusqu'à ce que le prochain niveau demande au moins"
+
+#~ msgid "walking on to a map without monsters before casting {skill} again"
+#~ msgstr "à pied jusqu'à une carte sans monstres avant de relancer {skill}"
 
 #~ msgid ""
 #~ "when the day's drop time is used up; before the next level, if you asked for it; when the bag is full of things you keep; after the last death you allow; when broken gear can't be repaired. Those are set per character, in Character, Settings and Bag and supplies."

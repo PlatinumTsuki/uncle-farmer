@@ -87,11 +87,14 @@ def zones(mid: int | str, kinds: tuple[str, ...] = ("monster", "elite", "boss"))
 OCCASIONAL_ZONES = ("城内", "玉兔", "年兽")
 
 
+def lasting_zones(mid: int | str) -> list[dict[str, Any]]:
+    """The map's areas where monsters spawn all year (OCCASIONAL_ZONES left out)."""
+    return [z for z in zones(mid) if not any(word in z.get("label", "") for word in OCCASIONAL_ZONES)]
+
+
 def spawn_near(mid: int | str, x: float, y: float, margin: float) -> bool:
     """True when the tile at (x, y) is in, or within margin of, an area where monsters spawn all year."""
-    for zone in zones(mid):
-        if any(word in zone.get("label", "") for word in OCCASIONAL_ZONES):
-            continue
+    for zone in lasting_zones(mid):
         x1, y1, x2, y2 = zone["rect"]
         if x1 - margin <= x <= x2 + margin and y1 - margin <= y <= y2 + margin:
             return True

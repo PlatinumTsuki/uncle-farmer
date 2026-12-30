@@ -11,9 +11,9 @@ from typing import Any
 
 import pytest
 
-from conftest import as_bot, Clock, ME, returning, stand_in
-from unclefarmer import atlas, settings, travel
-from unclefarmer.engine import beasts, teleshield, teleskill
+from conftest import as_bot, Clock, failing, ME, returning, stand_in
+from unclefarmer import atlas, gamekeys, settings, travel
+from unclefarmer.engine import beasts, combat, teleshield, teleskill, town
 from unclefarmer.engine.botparts.base import Stopped
 
 from test_classplay import SHIELD, SoundGame
@@ -83,10 +83,8 @@ class Traveller(Caster):
         if k == "space":
             name = rows[self.cursor]["name"]
         else:
-            sb = self.skillbook
-            assert sb is not None
-            found = [x for x in sb.slots.get(self.game.page, []) if k in (x["key"], x.get("still"))]
-            name = found[0]["name"] if found else k
+            slot = gamekeys.attack_key_list().index(k) + 10 * self.game.page
+            name = self.game.skills[slot] if slot < len(self.game.skills) else k
         self.pressed.append((name, k, self.clock.time()))
         if self.casts and name == ICE:
             self.game.press(ICE)
@@ -171,7 +169,7 @@ def test_with_no_shield_to_raise_the_trip_goes_on_foot(clock: Clock, why: str) -
     b._take_spell(dict(LEG), avoid, failed)
     assert b.names() == [] and b.map_id() == GIANT_ROCK
     assert avoid == {(teleshield.ON_FOOT, GIANT_ROCK)} and failed == {}
-    assert any("Ice Shield can't be cast - walking on" in line for line in b.said), b.said
+    assert any("Ice Shield can't be cast - Teleportation is cast only from a map" in line for line in b.said), b.said
 
 
 def test_a_shield_still_up_for_the_whole_cast_is_not_cast_again(clock: Clock) -> None:
@@ -215,7 +213,7 @@ def test_a_cast_broken_off_behind_the_shield_goes_on_foot(clock: Clock) -> None:
     b._take_spell(dict(LEG), avoid, failed)
     assert "fight_back" in b.lines
     assert avoid == {(teleshield.ON_FOOT, GIANT_ROCK)} and failed == {}
-    assert "walking on to a map without monsters before casting Teleportation again" in b.said
+    assert "Teleportation is cast again only from a map without monsters, if that is still shorter" in b.said
 
 
 def test_a_cast_broken_off_where_no_monsters_are_is_tried_again_as_before(clock: Clock) -> None:
@@ -281,9 +279,9 @@ def test_in_a_town_the_skill_is_weighed_again(clock: Clock) -> None:
 
 
 def planner(monkeypatch: pytest.MonkeyPatch, walk: list[dict[str, Any]] | None) -> Caster:
-    """A Mage whose plan is the skill when skills are weighed, else `walk`."""
-    def plan(*_a: Any, spells: Any = (), **_k: Any) -> Any:
-        return [dict(LEG)] if spells else walk
+    """A Mage whose plan is the skill when it is cast from here, else `walk`."""
+    def plan(*_a: Any, spells: Any = (), cast_from: Any = None, **_k: Any) -> Any:
+        return [dict(LEG)] if spells and cast_from is None else walk
     monkeypatch.setattr(travel, "plan_for_profile", plan)
     monkeypatch.setattr(travel, "walking_first", returning(None))       # (the walk is never the way here)
     b = Caster()
@@ -311,3 +309,228 @@ def test_a_way_only_the_skill_gets_there_is_cast_after_all(monkeypatch: pytest.M
     assert b._plan_legs(GIANT_ROCK, 1121, None, avoid)[0]["do"] == "skill"
     assert avoid == {teleshield.NO_OTHER_WAY}
     assert said == ["no way there on foot - the teleport is cast even without its shield"]
+
+
+# ---------------------------------------------------------------- cast from a map without monsters
+UNDERGROUND = 1042          # beside Giant Rock City: no monsters
+MARGE = 1102                # rolling mountain: monsters at its edge (65, 11)
+HOLY_SQUARE = 1121
+MAGE_PLACES = [("Teleportation", place) for place in travel.SPELLS["Teleportation"]]
+
+
+def way(cast_from: frozenset[int] | None, spells: Any = MAGE_PLACES, goal: int = HOLY_SQUARE) -> list[dict[str, Any]]:
+    legs = travel.plan_for_profile(dict(settings.PROFILE_DEFAULTS), GIANT_ROCK, (134.0, 200.0), goal, None,
+                                   spells=spells, cast_from=cast_from)
+    assert legs is not None
+    return legs
+
+
+def test_the_maps_without_monsters_are_the_open_ones_with_no_spawn_area_of_their_own() -> None:
+    quiet = teleshield.quiet_maps()
+    assert UNDERGROUND in quiet
+    assert GIANT_ROCK not in quiet and MARGE not in quiet                    # monsters spawn there
+    assert all(travel.is_instance(m) is False and not atlas.lasting_zones(m) and not atlas.is_ride(m) for m in quiet)
+
+
+def test_going_to_a_map_without_monsters_to_teleport_is_taken_when_shorter() -> None:
+    legs = way(teleshield.quiet_maps() - {GIANT_ROCK})
+    assert [leg["do"] for leg in legs] == ["exit", "skill"] and legs[0]["dest"] == UNDERGROUND
+    assert way(None)[0]["do"] == "skill"                                     # (cast here, when it may be)
+    walked = way(None, spells=())
+    assert walked[0]["do"] == "exit" and "skill" not in [leg["do"] for leg in walked] and len(walked) > 2
+
+
+def test_walking_straight_is_taken_when_it_is_the_shorter_or_no_quiet_map_is_to_be_had() -> None:
+    walk = way(None, spells=())
+    assert way(frozenset()) == walk                              # none to cast from: on foot all the way
+    next_door = way(teleshield.quiet_maps(), goal=UNDERGROUND)
+    assert next_door == way(None, spells=(), goal=UNDERGROUND)
+    assert way(frozenset({GIANT_ROCK}))[0]["do"] != "skill"      # never from where we stand
+
+
+def test_the_trip_given_up_among_monsters_teleports_from_the_quiet_map(clock: Clock) -> None:
+    b = mage(clock, monsters=False)
+    b._me = {"x": 134.0, "y": 200.0, "hp": 100, "id": ME}
+    avoid: set[Any] = set()
+    teleshield.go_on_foot(avoid, GIANT_ROCK)
+    legs = b._plan_legs(GIANT_ROCK, HOLY_SQUARE, None, avoid)
+    assert [leg["do"] for leg in legs][:2] == ["exit", "skill"] and legs[0]["dest"] == UNDERGROUND
+    b._map = UNDERGROUND                                     # ... and there, the skill from where we stand
+    port = travel._ports(UNDERGROUND)[0]
+    b._me = {"x": port["x"], "y": port["y"], "hp": 100, "id": ME}
+    assert b._plan_legs(UNDERGROUND, HOLY_SQUARE, None, avoid)[0]["do"] == "skill" and avoid == set()
+
+
+def test_a_map_given_up_on_is_no_map_to_cast_from(clock: Clock) -> None:
+    b = mage(clock, monsters=False)
+    avoid: set[Any] = set()
+    teleshield.go_on_foot(avoid, UNDERGROUND)
+    teleshield.go_on_foot(avoid, GIANT_ROCK)
+    cast_from = teleshield.cast_from(as_bot(b), GIANT_ROCK, avoid)
+    assert cast_from is not None and UNDERGROUND not in cast_from and GIANT_ROCK not in cast_from
+    assert teleshield.cast_from(as_bot(b), GIANT_ROCK, set()) is None
+
+
+# ---------------------------------------------------------------- the errand's choice
+def shopper(clock: Clock, use: dict[str, str] | None = None) -> Traveller:
+    """A Mage on rolling mountain's monster ground, Ice Shield on a key."""
+    b = mage(clock, ICE, monsters=False)
+    b._map, b._me = MARGE, {"x": 65.0, "y": 11.0, "hp": 100, "id": ME}
+    b.p["skill_use"] = use or {}
+    b.__dict__["teleport_skills"] = ["Teleportation"]
+    b.bag_rows = list                                     # pyright: ignore[reportAttributeAccessIssue]
+    return b
+
+
+@pytest.mark.parametrize("role", ["grocer", "storehouse"])
+def test_an_errand_s_npc_is_chosen_without_the_skill_when_no_shield_can_be_raised(clock: Clock, role: str) -> None:
+    shielded = town.nearest(as_bot(shopper(clock)), role)
+    assert shielded is not None and shielded[0] != 1101          # the teleport makes a city as near as any
+    for use in ("never", "emergency"):
+        bare = town.nearest(as_bot(shopper(clock, {ICE: use})), role)
+        assert bare is not None and bare[0] == 1101, bare         # the next map's, on foot
+    b = shopper(clock)                                            # ... and so while it cools down
+    b.game.casts.append({"t": int((clock.now - 25) * 1000), "caster": ME, "seq": 1, "skill": "Level 3 " + ICE})
+    cooling = town.nearest(as_bot(b), role)
+    assert cooling is not None and cooling[0] == 1101
+    assert b.names() == []                                        # nothing is pressed to choose
+
+
+def test_choosing_for_another_class_asks_the_game_nothing_more(clock: Clock) -> None:
+    b = mage(clock)
+    from_there = teleshield.for_choosing(as_bot(b), [("Some other skill", "a place")])
+    b.snap = failing("no look at the game")               # pyright: ignore[reportAttributeAccessIssue]
+    b.map_id = failing("no look at the game")             # pyright: ignore[reportAttributeAccessIssue]
+    assert from_there(MARGE, (65.0, 11.0)) is None
+
+
+def test_an_npc_only_the_skill_reaches_is_chosen_last(clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
+    skill = [dict(LEG)]
+
+    def plan(*_a: Any, cast_from: Any = None, **_k: Any) -> Any:
+        return (None, None) if cast_from is not None else (skill, 120.0)
+
+    monkeypatch.setattr(travel, "plan_for_profile", plan)
+    b = shopper(clock, {ICE: "never"})
+    legs, cost = town._planner(as_bot(b))(MARGE, (65.0, 11.0), HOLY_SQUARE, None)
+    assert legs == skill and cost == 120.0 + town.NOTHING_BUT_THE_SKILL
+
+
+# ---------------------------------------------------------------- the Elf's shield, as long as the cast
+class Watcher(Traveller):
+    """Notes where the panel stood at each key, and when windows were closed."""
+
+    def __init__(self, clock: Clock, keys: list[str], learned: list[str] | None = None, **kw: Any) -> None:
+        super().__init__(clock, keys, learned=learned, **kw)
+        self.at_key: list[tuple[int, int]] = []
+        self.events: list[str] = []
+
+    def key(self, k: str, ms: int | None = None) -> None:
+        self.at_key.append((self.panel, self.cursor))
+        super().key(k, ms)
+        self.events.append(self.pressed[-1][0])
+
+    def close_dialogs(self, tries: int = 4) -> bool:
+        self.events.append("close")
+        return True
+
+    def row(self, name: str) -> int:
+        return [r["name"] for r in self.game.json("mem skills")["combat"]].index(name)
+
+
+def test_an_elf_teleport_on_no_key_has_its_row_ready_before_the_shield(clock: Clock) -> None:
+    b = Watcher(clock, [MAGIC], learned=["Elven Teleportation"])
+    leg = elf_leg(b)
+    assert b.cast_teleport(leg) is True
+    assert b.names() == [MAGIC, "Elven Teleportation"]
+    assert b.at_key[0] == (4, b.row("Elven Teleportation"))       # there when the shield went up
+    assert b.pressed[1][2] - b.pressed[0][2] <= teleshield.GCD + 0.15     # no more than the game asks
+    assert b.panel == 2
+
+
+def test_an_elf_with_both_on_no_key_goes_back_to_the_teleport_s_row(clock: Clock) -> None:
+    b = Watcher(clock, ["Fireball"], learned=["Elven Teleportation", MAGIC])
+    leg = elf_leg(b)
+    assert b.cast_teleport(leg) is True
+    assert b.names() == [MAGIC, "Elven Teleportation"]
+    assert b.at_key == [(4, b.row(MAGIC)), (4, b.row("Elven Teleportation"))] and b.panel == 2
+    assert b.pressed[1][2] - b.pressed[0][2] <= teleshield.GCD + 0.15
+
+
+def test_windows_are_closed_between_the_shield_and_the_teleport_s_key(clock: Clock) -> None:
+    b = Watcher(clock, ["Teleportation", ICE])
+    assert b.cast_teleport(dict(LEG)) is True
+    shield, teleport = b.events.index(ICE), b.events.index("Teleportation")
+    assert "close" in b.events[shield + 1:teleport]
+
+
+def test_a_menu_that_doesnt_come_behind_the_shield_is_asked_again_at_once(clock: Clock) -> None:
+    b = mage(clock, ICE)
+    real, asked = b.wait_dialog, list[float]()
+
+    def once(seconds: float = 3.0, want_open: bool = True) -> dict[str, Any] | None:
+        asked.append(seconds)
+        return None if len(asked) == 1 else real(seconds, want_open)
+
+    b.wait_dialog = once                                  # pyright: ignore[reportAttributeAccessIssue]
+    assert b.cast_teleport(dict(LEG)) is True
+    assert b.names() == [ICE, "Teleportation", "Teleportation"] and len(asked) == 2
+
+
+def test_with_no_shield_a_menu_that_doesnt_come_is_asked_once_as_before(clock: Clock) -> None:
+    b = mage(clock, monsters=False)
+    b.menu = None
+    assert b.cast_teleport(dict(LEG)) is None
+    assert b.names() == ["Teleportation"]
+
+
+def test_a_stop_in_the_wait_after_the_shield_leaves_the_page_and_the_panel(
+        clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
+    b = mage(clock, *["Fireball"] * 9, ICE)               # the shield on page two, the teleport on page one
+    other = Watcher(clock, ["Fireball"], learned=["Teleportation", ICE])
+    for bot in (b, other):
+        def stop(seconds: float, pressed: list[Any] = bot.pressed, real: Any = bot.sleep) -> None:
+            if pressed and seconds > 0.5:                 # the global cooldown, after the shield
+                raise Stopped("stopped")
+            real(seconds)
+
+        monkeypatch.setattr(bot, "sleep", stop)
+        with pytest.raises(Stopped):
+            bot.cast_teleport(dict(LEG))
+        assert bot.names() == [ICE] and bot.game.page == 0 and bot.panel == 2
+
+
+# ---------------------------------------------------------------- a book read for the shield alone
+def test_a_shield_raised_a_moment_ago_is_accepted_with_smart_skills_off(clock: Clock) -> None:
+    b = mage(clock, ICE)
+    b.p["smart_skills"] = False                           # no book is kept between the tries
+    b.menu = None
+    assert b.cast_teleport(dict(LEG)) is None             # no menu: another try
+    b.menu = ["holy blood square"]
+    assert b.cast_teleport(dict(LEG)) is True
+    assert b.names().count(ICE) == 1
+
+
+def test_the_teleport_s_shield_is_never_said_to_be_never_used(clock: Clock) -> None:
+    b = Traveller(clock, ["Teleportation"], learned=[ICE])
+    b.p["smart_skills"] = False
+    assert b.cast_teleport(dict(LEG)) is True
+    assert b.names() == [ICE, "Teleportation"]
+    assert not [line for line in b.lines if "never used" in line], b.lines
+
+
+@pytest.mark.parametrize(("profile", "missing"), [({}, False), ({"use_teleport_skills": False}, True),
+                                                  ({"skill_use": {ICE: "emergency"}}, True)])
+def test_the_shield_the_teleport_casts_is_no_missing_skill(
+        clock: Clock, profile: dict[str, Any], missing: bool) -> None:
+    b = Traveller(clock, ["Fireball"], learned=["Teleportation", ICE])
+    b.p.update(profile)
+    combat.SkillBook(as_bot(b))
+    assert any(ICE in line for line in b.said if "never used" in line) is missing, b.said
+
+
+def test_a_quiet_book_says_nothing(clock: Clock) -> None:
+    b = Traveller(clock, ["Fireball"], learned=["Teleportation", ICE])
+    b.p["use_teleport_skills"] = False
+    combat.SkillBook(as_bot(b), quiet=True)
+    assert b.lines == []

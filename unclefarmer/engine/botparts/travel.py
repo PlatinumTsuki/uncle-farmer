@@ -73,14 +73,16 @@ def rides_too_high(b: object) -> dict[int, int]:
     return cast("dict[int, int]", got)
 
 
-def reading_of(b: Any, skills: bool = True) -> tripplan.Reading:
+def reading_of(b: Any, skills: bool = True, cast_from: frozenset[int] | None = None) -> tripplan.Reading:
     """What a trip's plan reads from the game for this bot: the bag, the teleport skills (and the
     places learned for them), the VIP fares still on and the rides that turned us away. The one reading
     every trip plan of the bot is made from (the walk and the nearest-NPC choice), and the form of the
-    window's preview of it (tripplan.from_game). skills False: none is cast from here."""
+    window's preview of it (tripplan.from_game). skills False: none is cast from here. cast_from:
+    travel.plan's (a skill given up among monsters is cast only further on)."""
     rows = b.bag_rows()
     spells = tuple(teleskill.options(as_bot(b))) if skills else ()
-    return tripplan.Reading(rows=rows, spells=spells, vip=rides_free(b), too_high=frozenset(rides_too_high(b)))
+    return tripplan.Reading(rows=rows, spells=spells, vip=rides_free(b), too_high=frozenset(rides_too_high(b)),
+                            cast_from=cast_from)
 
 
 def rides_above(b: Any, legs: list[dict[str, Any]], level: int) -> set[Any]:
@@ -370,11 +372,11 @@ class TravelMixin(Parts):
         # travel settings (travel.plan_for_profile) over the bag, the Arnebia in it, the class's
         # teleport skill and the rides the level or the game turned away
         plan_cell = zonewalk.planned(as_bot(self), dst, goal_cell)     # (Walk to to a cell in a zone)
-        # no teleport skill from a poisoned map without its talent (cast off the beast, standing), nor
-        # after one had to be given up among monsters, until a map without them (teleshield)
+        # no teleport skill from a poisoned map without its talent (cast off the beast, standing); one
+        # that had to be given up among monsters is cast only from a map without them, further on
         legs = tripplan.trip(self.p, mid, self.me(), dst, plan_cell, avoid,
-                             lambda: reading_of(self, skills=not (poisonmap.no_spells(as_bot(self), mid)
-                                                                  or teleshield.on_foot(as_bot(self), mid, avoid))),
+                             lambda: reading_of(self, skills=not poisonmap.no_spells(as_bot(self), mid),
+                                                cast_from=teleshield.cast_from(as_bot(self), mid, avoid)),
                              above=lambda legs, level: rides_above(self, legs, level)).legs
         if legs is None and teleshield.no_way_on_foot(as_bot(self), avoid):
             return self._plan_legs(mid, dst, goal_cell, avoid)
@@ -590,7 +592,7 @@ class TravelMixin(Parts):
     def _take_spell(self, leg: dict[str, Any], avoid: set[Any], failed: dict[Any, int]) -> None:
         """A teleport skill leg; what can't work is left out of the next plan: a place the skill
         can't reach is left out at once, and the whole skill after SPELL_TRIES broken channels.
-        Among monsters with no shield left, or broken off behind one: on foot (teleshield)."""
+        Among monsters with no shield left, or broken off behind one: not cast from there (teleshield)."""
         mid = self.map_id()
         got = self.cast_teleport(leg, or_walk=teleshield.NO_OTHER_WAY not in avoid)
         if got == teleshield.WALK:
@@ -631,36 +633,30 @@ class TravelMixin(Parts):
         skills panel) - left out of the trip. None: broken off (a hit during the channel, no menu,
         a window or the panel that wouldn't let the cursor reach the skill): another try after the
         fight. teleshield.WALK (only with or_walk): no shield among monsters, or broken off behind
-        it: on foot for now. A teleport is done only when the map changes: nothing says a channel
-        broke."""
+        it: not cast from here. A teleport is done only when the map changes: nothing says a
+        channel broke."""
         skill, place, mid = leg["skill"], leg["place"], self.map_id()
         slot = self.spell_slot(skill, bind=False)
         ready = self._prepare_teleport(skill, mid)
         if ready is not True:
             return ready
-        guard = teleshield.before_cast(as_bot(self), skill, self._select_in_panel, or_walk)
-        if guard == teleshield.WALK:
-            return guard
         previous_panel = None
         try:
             if slot is None:
                 panel = self.ui().get("panel")
                 previous_panel = panel if isinstance(panel, int) else 0     # unreadable: the items
-                selected = self._select_in_panel(skill)
+                selected = self._select_in_panel(skill)     # before the shield, whose seconds run
                 if selected is not True:
                     return selected
-                key = "space"
-            else:
-                assert slot is not None
-                sb, x = slot
-                page = (x["slot"] - 1) // 10
-                if sb.page() != page and not sb.flip_to(page):
-                    return False
-                key = x.get("still") or x["key"]
+            guard = teleshield.before_cast(as_bot(self), skill, self._select_in_panel, or_walk)
+            if guard == teleshield.WALK:
+                return guard
+            key = self._teleport_key(skill, slot, guard)
+            if not isinstance(key, str):
+                return key
             self.log(_("casting {skill} to {place}", skill=skill, place=place))
-            self.key(key)
-            d = self.wait_dialog(4.0)
-            if d is None or not d.get("top"):
+            d = self._teleport_menu(key, guard)
+            if d is None:
                 if slot is None:
                     self.log(_("{skill} opened no menu from the skills panel (cooling down, or the game ignored "
                                "the key?)", skill=skill), speak=True)
@@ -684,7 +680,8 @@ class TravelMixin(Parts):
             self.fight_back()
             if not (guard and or_walk):
                 return None
-            self.log(_("walking on to a map without monsters before casting {skill} again", skill=skill), speak=True)
+            self.log(_("{skill} is cast again only from a map without monsters, if that is still shorter",
+                       skill=skill), speak=True)
             return teleshield.WALK
         finally:
             if slot is not None:
@@ -693,6 +690,43 @@ class TravelMixin(Parts):
                 self.close_dialogs()
             if isinstance(previous_panel, int) and previous_panel != 4:
                 as_bot(self).goto_panel(previous_panel)
+
+    def _teleport_key(self, skill: str, slot: tuple[combat.SkillBook, dict[str, Any]] | None,
+                      guard: str) -> str | bool | None:
+        """The key that opens the teleport's menu, its skill page turned to or its row under the
+        cursor again (the shield may have moved it). Behind a shield, the global cooldown after it is
+        waited out and any window closed before the key. Not a str: cast_teleport's answer."""
+        if slot is None:
+            selected = self._select_in_panel(skill)
+            if selected is None and guard:
+                selected = self._select_in_panel(skill)     # the shield's seconds run: once more now
+            if selected is not True:
+                return selected
+            key = "space"
+        else:
+            sb, x = slot
+            page = (x["slot"] - 1) // 10
+            if sb.page() != page and not sb.flip_to(page):
+                return False
+            key = str(x.get("still") or x["key"])
+        if guard:
+            teleshield.wait_free(as_bot(self))
+            self.close_text_box()
+            if not self.close_dialogs():
+                return None
+        return key
+
+    def _teleport_menu(self, key: str, guard: str) -> dict[str, Any] | None:
+        """The teleport's key, and its menu (None: none came). Behind a shield, which wears off
+        meanwhile, the key is pressed once more at once rather than the try given up."""
+        for again, seconds in enumerate((2.0, 4.0) if guard else (4.0,)):
+            if again and not self.close_dialogs():
+                break
+            self.key(key)
+            d = self.wait_dialog(seconds)
+            if d is not None and d.get("top"):
+                return d
+        return None
 
     def _select_in_panel(self, skill: str) -> bool | None:
         """The cursor of the combat skills panel (4) onto the skill's row, nothing in the way, and
@@ -709,7 +743,8 @@ class TravelMixin(Parts):
         self.close_text_box()                 # the arrow keys and Space would go into it, or into a menu
         if not self.close_dialogs():
             return None
-        if not as_bot(self).panel_cursor(4, row, len(rows)):
+        shown = self.ui()
+        if (shown.get("panel") != 4 or shown.get("cursor") != row) and not as_bot(self).panel_cursor(4, row, len(rows)):
             return None
         shown = self.ui()
         if shown.get("panel") != 4 or shown.get("cursor") != row:
