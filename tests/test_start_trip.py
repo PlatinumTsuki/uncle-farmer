@@ -22,7 +22,7 @@ import pytest
 from conftest import Clock, as_bot
 
 from test_shard_prices import data, market, update  # noqa: F401 (data: a fixture)
-from test_triggers import FarmHereRunner, said, ticks, triggered
+from test_triggers import FarmElsewhereRunner, FarmHereRunner, said, ticks, triggered
 from unclefarmer import atlas, paths, settings
 from unclefarmer.engine import town, triggers
 from unclefarmer.engine.runner import Run
@@ -123,6 +123,71 @@ def test_in_a_town_beside_the_farm_the_before_list_runs() -> None:
                 seen += 1
                 assert skips(Starting(mid, ((x1 + x2) // 2, (y1 + y2) // 2)), farm) is False, (mid, farm)
     assert seen > 10
+
+
+def test_in_the_town_of_the_farm_s_own_map_the_before_list_runs() -> None:
+    # the nine cities stand on farming maps: a run farming that very map skipped the list among the shops
+    mid = 1061
+    x1, y1, x2, y2 = next(r[:4] for r in atlas.safe_zone_rows(mid) if len(r) >= 5 and r[4] == "town")
+    town_square = ((x1 + x2) // 2, (y1 + y2) // 2)
+    assert skips(Starting(mid, town_square), mid) is False
+    assert skips(Starting(mid, town_square), None) is False              # a farm line without a map
+    assert skips(Starting(mid, (x2 + 60, y2 + 60)), mid) is True
+
+
+def test_a_spot_used_up_is_passed_over_for_the_next_one_next_door() -> None:
+    used, second = Node("farm", 1), Node("farm", 2)
+    used.opts.update(map=5281, until="done_with_it")
+    second.opts["map"] = CASTLE
+
+    def value(_until: Any, _line: int) -> bool:
+        return True
+    script: Any = SimpleNamespace(main=[used, second], subs={}, value=value)
+    assert Run._on_the_farm(as_bot(Starting(WASTELAND)), script) is True
+
+
+class NextDoorRunner(FarmElsewhereRunner):
+    """A plan that farms the castle, one door from where the character stands."""
+    node = Node("farm", 1)
+    node.opts["map"] = CASTLE
+    main = [node]
+
+
+def standing(monkeypatch: pytest.MonkeyPatch, mid: int) -> None:
+    from test_runner import FakeBot
+
+    def map_id(_self: Any) -> int:
+        return mid
+    monkeypatch.setattr(FakeBot, "map_id", map_id)
+
+
+@pytest.mark.parametrize(("row", "jobs_run"), [
+    (None, ["FARMING"]),                                                    # skipped
+    ({"before_done": True}, ["FARMING"]),                                   # done before the cut
+    ({"before_places": {"lose_xp": {"left": 5}}}, ["sell_shards", "FARMING"]),      # cut in the middle of it
+])
+def test_a_whole_run_from_next_door(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, row: dict[str, Any] | None,
+                                    jobs_run: list[str]) -> None:
+    standing(monkeypatch, WASTELAND)
+    profile = dict(ticks(before=["sell_shards"]), skip_before_on_farm=True)
+    run, logs, jobs = triggered(monkeypatch, tmp_path, profile, runner=NextDoorRunner)
+    run.resume_row = row
+    run.run()
+    assert jobs.ran == jobs_run
+    assert said(logs, "the Before farming list is skipped") == (1 if row is None else 0)
+    assert run.before_farming_done                   # settled: a run carried on from this one leaves it too
+
+
+@pytest.mark.parametrize("own_lists", [False, True])
+def test_no_word_of_a_skip_when_there_is_nothing_to_skip(monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+                                                         own_lists: bool) -> None:
+    # an empty list, or `triggers off`: a script with the list's steps written into it
+    standing(monkeypatch, WASTELAND)
+    monkeypatch.setattr(NextDoorRunner, "own_lists", own_lists, raising=False)
+    profile = dict(ticks(before=["sell_shards"] if own_lists else []), skip_before_on_farm=True)
+    run, logs, jobs = triggered(monkeypatch, tmp_path, profile, runner=NextDoorRunner)
+    run.run()
+    assert jobs.ran == ["FARMING"] and said(logs, "is skipped") == 0
 
 
 def test_out_of_the_town_of_the_same_map_the_before_list_is_skipped(monkeypatch: pytest.MonkeyPatch) -> None:

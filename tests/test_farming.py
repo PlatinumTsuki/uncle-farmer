@@ -425,7 +425,7 @@ def test_farm_avoids_elite_and_boss_zones_on_request(monkeypatch: pytest.MonkeyP
     # (boss zones while a boss is around, or off the ordinary fields: tests/test_bosszone.py)
     labels(monkeypatch)
     monkeypatch.setattr(farming.atlas, "kind", stand_in(farming.atlas.kind, lambda mid: "field"))
-    monkeypatch.setattr(farming.atlas, "monster_area", stand_in(farming.atlas.monster_area, lambda mid: [0, 0, 1, 1]))
+    monkeypatch.setattr(farming.atlas, "monster_area", stand_in(farming.atlas.monster_area, lambda mid: [0, 0, 9, 9]))
     monkeypatch.setattr(farming.atlas, "patrol_loop", stand_in(farming.atlas.patrol_loop, lambda mid, variant: None))
     zone_stub(monkeypatch, elite=[(7, 7, 8, 8)], boss=[(2, 2, 3, 3)])
     b = Farm()
@@ -1282,7 +1282,8 @@ def test_the_loop_wanders_without_the_no_go_when_nothing_else_turns_up() -> None
     b.random_cell = random_cell
     run_loop(b, avoid=[(1, 1, 2, 2)])
     assert b.walk_calls == [(7, 7)]
-    assert calls == [{"clear_of": [], "keep_out": [(1, 1, 2, 2)]}, {}]
+    shut = {"clear_of": [], "keep_out": [(1, 1, 2, 2)]}
+    assert calls == [shut, shut, {"clear_of": []}, {}]        # within reach, then over the whole map
 
 
 def test_random_cell_gives_up_after_many_tries(monkeypatch: pytest.MonkeyPatch) -> None:

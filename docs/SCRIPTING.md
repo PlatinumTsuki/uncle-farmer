@@ -312,7 +312,7 @@ Some maps have a zone where a field boss may appear. `bosses=` decides when your
 
     bosses=<seen|avoid>
 
-- `seen` (the default) farms the zone like the rest of the map, and keeps out of it while a boss is around: from the moment one is seen until the game says it died, or it hasn't been seen for 5 minutes.
+- `seen` (the default) farms the zone like the rest of the map, and keeps out of it while a boss is around: from the moment one is seen until the game says it died, or after 5 minutes on that map without seeing it.
 - `avoid` always keeps out of the zone.
 
 For example:

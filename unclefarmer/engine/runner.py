@@ -918,8 +918,7 @@ class Run(threading.Thread):
                     raise
                 self._chores_then_refuse(bot, e)
             teamlead.at_start(bot)         # out of another's team, into ours (the Team tab)
-            if not self._on_the_farm(bot, script) and not self._carried_on_past_before():
-                self._before_farming()
+            self._prepare(bot, script)
             self._farming_talents(bot, script)
             self._farming_medals(bot)
         self._chores_first(bot, script)
@@ -1114,13 +1113,29 @@ class Run(threading.Thread):
         if public:
             bot.drop_before_start()      # nor with the day's drop time already used up
 
+    def _prepare(self, bot: Bot, script: Runner) -> None:
+        """The Before farming list, unless it is written into the script (`triggers off`), was done by
+        the interrupted run this one carries on, or is left out on the farm (_on_the_farm). A list the
+        interrupted run was in the middle of is finished wherever the character is by now. Left out,
+        it is settled for the run: not done later, in the middle of it, by a run carried on in turn."""
+        if self.before_farming_done or self._carried_on_past_before():
+            return
+        begun = bool((self.resume_row or {}).get("before_places"))
+        try:
+            empty = not any(row["enabled"] for row in triggers.steps(bot.p, "before"))
+        except triggers.TriggerFailed:
+            empty = False           # a list that can't be read stops a run that needs it, not one that skips it
+        if begun or empty or not self._on_the_farm(bot, script):      # (empty: there is no skip to speak of)
+            self._before_farming()
+        self.before_farming_done = True
+
     @staticmethod
     def _on_the_farm(bot: Bot, script: Runner) -> bool:
         """With "Skip this list when the run starts on its first farming map, or next to it" ticked:
         the run starts on the map it farms first (a Stop and a start again where it was farming), or
         one door away from it, among monsters (on its way there), so the Before farming list - often
-        a trip to town and back - is left out. True (and said) then. In a town the list runs, even
-        beside the farm: the shops are there."""
+        a trip to town and back - is left out. True (and said) then. In a town the list runs, beside
+        the farm or on the farm's own map: the shops are there."""
         if not bot.p.get("skip_before_on_farm", True):
             return False
         def done(node: Any) -> bool:
@@ -1135,16 +1150,15 @@ class Run(threading.Thread):
         here = bot.map_id()
         if first is None:
             return False
-        if first in (triggers.HERE, here):
-            bot.log(_("already on {map}, where this run farms first - the Before farming list is skipped",
-                      map=atlas.label(here)))
-            return True
-        if atlas.kind(here) != "field" or not atlas.leads_to(here, first):
+        there = first in (triggers.HERE, here)
+        if not there and (atlas.kind(here) != "field" or not atlas.leads_to(here, first)):
             return False
         me = bot.me()
-        if atlas.in_town(here, float(me.get("x", 0)), float(me.get("y", 0))):      # a village on a field map
+        if atlas.in_town(here, float(me.get("x", 0)), float(me.get("y", 0))):      # (the cities are on field maps)
             return False
-        bot.log(_("right next to {map}, where this run farms first - the Before farming list is skipped",
+        bot.log(_("already on {map}, where this run farms first - the Before farming list is skipped",
+                  map=atlas.label(here)) if there else
+                _("right next to {map}, where this run farms first - the Before farming list is skipped",
                   map=atlas.label(first)))
         return True
 

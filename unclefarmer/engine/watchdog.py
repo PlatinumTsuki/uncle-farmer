@@ -80,8 +80,9 @@ def check(bot: Bot, map_id: int, area: Sequence[float] | None, hunting: bool = F
     cell = elsewhere(bot, map_id, area)
     if cell is None:
         return False
+    from . import bosses
     with bot.timed("search"):
-        bot.walk_to(cell)
+        bot.walk_to(cell, near=lambda _me: bosses.coming(bot, bot.snap()) is not None)
     return True
 
 
@@ -102,9 +103,16 @@ def _say_zone(bot: Bot, map_id: int) -> None:
 
 
 def elsewhere(bot: Bot, map_id: int, area: Sequence[float] | None) -> tuple[int, int] | None:
-    """The reachable cell furthest from us, of a few drawn over the whole farm area."""
+    """The reachable cell furthest from us, of a few drawn over the whole farm area, out of the zones
+    the farm keeps out of (the boss's while it is around) unless there is nothing else."""
     me = bot.snap()["self"]
     from . import bosses
     mine = bosses.player_no_go(bot)      # the player's no-go circles: never walked into
-    cells = [c for c in (bot.random_cell(map_id, area, me, radius=1000, clear_of=mine) for _i in range(CELLS)) if c]
+    rules = getattr(bot, "farm_filter", None)
+    avoid: list[tuple[float, float, float, float]] = list(rules[3]) if rules else []
+
+    def draw(keep_out: list[tuple[float, float, float, float]]) -> list[tuple[int, int]]:
+        drawn = (bot.random_cell(map_id, area, me, radius=1000, clear_of=mine, keep_out=keep_out) for _i in range(CELLS))
+        return [c for c in drawn if c]
+    cells = draw(avoid) or (draw([]) if avoid else [])
     return max(cells, key=lambda c: math.hypot(c[0] - me["x"], c[1] - me["y"]), default=None)

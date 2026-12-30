@@ -67,6 +67,19 @@ def save(d: Any, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     return d.step
 
 
+def test_the_boss_zone_box(monkeypatch: pytest.MonkeyPatch) -> None:
+    with Open(FIELD) as d:
+        assert not d.no_boss_zone.GetValue()
+        d.no_boss_zone.SetValue(True)
+        spot = save(d, monkeypatch)
+    assert spot["bosses"] == "avoid" and "never in boss zones" in gui_plan.step_text(spot, several=False)
+    with Open(FIELD, bosses="avoid") as d:
+        assert d.no_boss_zone.GetValue()
+        d.no_boss_zone.SetValue(False)
+        spot = save(d, monkeypatch)
+    assert spot["bosses"] == "seen" and "boss zones" not in gui_plan.step_text(spot, several=False)
+
+
 def test_a_spot_on_a_farming_map_keeps_its_map() -> None:
     with Open(FIELD) as d:
         assert d.selected() == FIELD

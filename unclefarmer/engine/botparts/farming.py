@@ -40,6 +40,9 @@ def _tell_stale_zones(b: Any, map_id: int) -> None:
                   speak=True)
 
 
+WHOLE_MAP = 1000        # a random cell's reach in steps, wider than any map
+
+
 def _near(lo: int, hi: int, at: int, radius: int) -> tuple[int, int]:
     """The span [lo, hi] narrowed to radius around `at` - all of it when `at` stands further out
     than that. Standing outside the area (a walk that left it, or an area that is a small corner
@@ -210,8 +213,8 @@ class FarmingMixin(Parts):
             area = list(area) if area else atlas.monster_area(map_id)
             avoid = self._farm_avoid(map_id, avoid_elites)
             # (it puts the boss zones in avoid, and takes them out, as bosses come and go)
-            self.boss_zone = bosszone.BossZone(as_bot(self), map_id, avoid,
-                                               bosszone.always_shut(map_id, avoid_bosses, instance))
+            self.boss_zone = bosszone.BossZone(as_bot(self), map_id, avoid, area=area,
+                                               always=bosszone.always_shut(map_id, avoid_bosses, instance))
             loop = atlas.patrol_loop(map_id, patrol) if patrol in ("full", "quick", "short") else None
             drawn = loop          # (as drawn, through a danger zone: the patrol while we farm it)
             if loop and dangerzones.for_map(map_id):
@@ -252,8 +255,8 @@ class FarmingMixin(Parts):
 
             def sighted(_me: dict[str, Any]) -> bool:
                 snap = self.snap()
-                self._look_at_boss_zone(snap)
-                return (hazards.must_leave(as_bot(self), snap) or poisonmap.due_now(as_bot(self))
+                return (self._look_at_boss_zone(snap)
+                        or hazards.must_leave(as_bot(self), snap) or poisonmap.due_now(as_bot(self))
                         or teamhunt.interrupt_patrol(as_bot(self), snap) or self._boss_stops_walk(snap)
                         or bool(self.targets(snap, area, only, skip, avoid, limit=chase))
                         or self._chest_stops_walk(snap, map_id))
@@ -368,14 +371,18 @@ class FarmingMixin(Parts):
 
     @staticmethod
     def _farm_avoid(map_id: int, elites: bool) -> list[tuple[float, float, float, float]]:
-        """The map's elite zones, when the plan keeps out of them. The boss zones: engine/bosszone.py."""
-        return [z["rect"] for z in atlas.zones(map_id, ("elite",))] if elites else []
+        """The map's elite zones, when the plan keeps out of them: those its boss shares with elites
+        too (one label for both, which counts as a boss zone). The boss zones: engine/bosszone.py."""
+        if not elites:
+            return []
+        shared = [z for z in atlas.zones(map_id, ("boss",)) if bosszone.ELITES in z.get("label", "")]
+        return [z["rect"] for z in [*atlas.zones(map_id, ("elite",)), *shared]]
 
     boss_zone: bosszone.BossZone | None = None    # the farm's, while it lasts
 
-    def _look_at_boss_zone(self, snap: dict[str, Any]) -> None:
-        if self.boss_zone is not None:
-            self.boss_zone.look(snap)
+    def _look_at_boss_zone(self, snap: dict[str, Any]) -> bool:
+        """True when a boss has just shut the map's boss zone: a walk may be on its way into it."""
+        return self.boss_zone is not None and self.boss_zone.look(snap)
 
     def _farm_begins(self, map_id: int, instance: bool) -> Any:
         """A farm sets out: the results count this map from now (Tally.on_map, returned for the
@@ -867,9 +874,10 @@ class FarmingMixin(Parts):
                      avoid: list[tuple[float, float, float, float]], loop: list[tuple[int, int]] | None,
                      loop_i: int | None, done: Callable[[], bool]) -> tuple[tuple[int, int] | None, int | None, bool]:
         """The patrol's next cell (the loop's next one, or one at random), clear of the player's no-go
-        circles and of the bosses and elites in sight or just seen: (cell, the loop's next index, left).
-        With every cell in a boss's circle the walk used to go anywhere, next to the boss too: the boss
-        is left behind for a while instead (bosses.boxed_in), and left is True. None: no cell turned up."""
+        circles, of the bosses and elites in sight or just seen, and of the zones kept out of (avoid):
+        (cell, the loop's next index, left). With every cell in a boss's circle the walk used to go
+        anywhere, next to the boss too: the boss is left behind for a while instead (bosses.boxed_in),
+        and left is True. None: no cell turned up."""
         me = snap["self"]
         loop = zonefarm.loop_now(as_bot(self), loop)        # (through a danger zone while we farm it)
         area = zonefarm.patrol_area(as_bot(self), area)     # (...or at random within it, with a beast)
@@ -882,9 +890,14 @@ class FarmingMixin(Parts):
             if boxed and not any(bosses.clear_of(c, no_go) for c in loop) and bosses.boxed_in(
                     as_bot(self), snap, map_id, done):
                 return None, None, True
-            cell, loop_i = _next_clear(loop, loop_i, no_go)
+            cell, loop_i = _next_clear(loop, loop_i, no_go, avoid)
             return cell, loop_i, False
         cell = self.random_cell(map_id, area, me, clear_of=no_go, keep_out=avoid)
+        if cell is None and avoid:
+            # standing in a zone wider than a patrol's reach (a boss has just shut it): out of it,
+            # however far; on a map that is all zone, at least clear of the boss
+            cell = (self.random_cell(map_id, area, me, radius=WHOLE_MAP, clear_of=no_go, keep_out=avoid)
+                    or self.random_cell(map_id, area, me, clear_of=no_go))
         if cell is None and boxed and bosses.boxed_in(as_bot(self), snap, map_id, done):
             return None, loop_i, True
         cell = cell or (self.random_cell(map_id, area, me, clear_of=mine) if mine
@@ -1472,11 +1485,15 @@ def ground_loop(map_id: int, loop: list[tuple[int, int]], near: int = 20) -> lis
 
 
 def _next_clear(loop: list[tuple[int, int]], i: int,
-                no_go: Sequence[tuple[float, float, float]]) -> tuple[tuple[int, int], int]:
-    """The next cell of a patrol loop from i that keeps clear of the no-go circles, and the index
-    after it. Every cell in them: the next one anyway (keep_away deals with what comes close)."""
-    for k in range(len(loop)):
-        j = (i + k) % len(loop)
-        if bosses.clear_of(loop[j], no_go):
-            return loop[j], (j + 1) % len(loop)
+                no_go: Sequence[tuple[float, float, float]],
+                keep_out: Sequence[tuple[float, float, float, float]] = ()) -> tuple[tuple[int, int], int]:
+    """The next cell of a patrol loop from i that keeps clear of the no-go circles and out of the
+    keep_out rectangles, and the index after it. None does: the next one clear of the circles; every
+    cell in them: the next one anyway (keep_away deals with what comes close)."""
+    for rects in (keep_out, ()) if keep_out else ((),):
+        for k in range(len(loop)):
+            j = (i + k) % len(loop)
+            if bosses.clear_of(loop[j], no_go) and not any(
+                    r[0] <= loop[j][0] <= r[2] and r[1] <= loop[j][1] <= r[3] for r in rects):
+                return loop[j], (j + 1) % len(loop)
     return loop[i], (i + 1) % len(loop)

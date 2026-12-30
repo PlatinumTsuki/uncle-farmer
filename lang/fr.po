@@ -8207,7 +8207,7 @@ msgid "blue"
 msgstr "bleues"
 
 msgid "bosses is seen or avoid"
-msgstr "bosses est seen ou avoid"
+msgstr "bosses vaut seen ou avoid"
 
 msgid "bought {item} for {n} arnebia"
 msgstr "{item} acheté pour {n} arnebia"

@@ -7955,7 +7955,7 @@ msgid "blue"
 msgstr "mavi"
 
 msgid "bosses is seen or avoid"
-msgstr "bosses seen ya da avoid olur"
+msgstr "bosses için seen ya da avoid yaz"
 
 msgid "bought {item} for {n} arnebia"
 msgstr ""
