@@ -12,14 +12,18 @@
 #            push to master -> production build,  artifact UncleFarmer-master-<ver>-<sha> (90 days)
 #            then update_compat.py: the latest release, the newest dev pre-release and 1.1.0 (the
 #            last without bootstrap.exe) update to the new build, with their own code and binaries
+#   sign-dev     after a dev build: its manifest and signature, from the repository's secrets
 #   publish-dev  after a dev build: the Dev release channel's pre-release v<ver>-dev.<run>
 #
 # Python 3.14 is the only Python the app supports and ships with, so there is no version matrix.
-# Stable (master) releases stay manual (release.py): nothing here publishes one or signs anything.
+# Stable (master) releases stay manual (release.py): nothing here publishes or signs one.
 # Only publish-dev writes to the repository, with the run's own GITHUB_TOKEN and no other secret: it
 # publishes a dev build as a PRE-release, never marked latest, so the Master channel (GitHub's latest
-# release) can't see it, and it only ever replaces or deletes dev pre-releases. CONTRIBUTING.md
-# ("CI/CD") explains it all, branch rules included.
+# release) can't see it, and it only ever replaces or deletes dev pre-releases.
+# Only sign-dev reads the two secrets of the dev builds' signing key, in its signing step alone, and
+# it writes nothing to the repository (docs/UPDATER_SIGNING.md). Without them, or when it can't
+# sign, the dev build is published unsigned. CONTRIBUTING.md ("CI/CD") explains it all, branch
+# rules included.
 # Actions are pinned to full commit SHAs; the tag each one was taken from is in its comment.
 
 name: CI
@@ -321,12 +325,76 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+  sign-dev:
+    # The signed description of the dev build just made (docs/UPDATER_SIGNING.md). dev only, never
+    # for a pull request: a fork has no secrets, and its build then stays unsigned. Signing never
+    # stops a dev build from being published, so this job's failure doesn't fail the run.
+    name: Sign the dev build
+    needs: [build]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'
+    runs-on: windows-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      signature: ${{ steps.sign.outputs.signature }}
+    env:
+      ARTIFACT: ${{ needs.build.outputs.artifact }}
+    steps:
+      - name: Check out the built commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      # No download cache here: other jobs write it, and this one holds the key.
+      - name: Set up uv and Python 3.14
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.14"
+          enable-cache: false
+
+      # Only what sign_release.py imports, with uv.lock's hashes: nothing else runs beside the key.
+      - name: Install the signing dependencies (locked)
+        run: uv sync --locked --only-group signing
+
+      - name: Fetch the build from this run
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$ARTIFACT" --dir dist/ci
+
+      # The only step that sees the secrets. ci-sign never prints or writes them, succeeds without
+      # them, and says signature=yes or no. --no-sync: nothing more is installed here.
+      - name: Sign the build (sign_release.py ci-sign)
+        id: sign
+        shell: bash
+        env:
+          UPDATE_SIGNING_KEY_DEV: ${{ secrets.UPDATE_SIGNING_KEY_DEV }}
+          UPDATE_SIGNING_PASSWORD_DEV: ${{ secrets.UPDATE_SIGNING_PASSWORD_DEV }}
+        run: |
+          zip=$(ls dist/ci/UncleFarmer-dev-*.zip)
+          uv run --no-sync python sign_release.py ci-sign "$zip" --sequence "$GITHUB_RUN_NUMBER" --out dist/sign
+
+      - name: Keep the signature for publishing
+        if: steps.sign.outputs.signature == 'yes'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signature-${{ needs.build.outputs.artifact }}
+          path: dist/sign/
+          if-no-files-found: error
+          overwrite: true      # a job run again
+          retention-days: 14
+
   publish-dev:
     # The Dev release channel: the build just made and checked, as a GitHub pre-release the updater
     # finds when a copy is set to Dev. dev only; a master build is never published here.
     name: Publish the dev build
-    needs: [build]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'
+    needs: [build, sign-dev]
+    # whatever became of the signing: only the build has to have passed
+    if: ${{ !cancelled() && needs.build.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/dev' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # The only job that writes: releases and their tags (contents), and reading this run's
@@ -360,10 +428,17 @@ jobs:
       - name: Fetch the build from this run
         run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$ARTIFACT" --dir dist/ci
 
+      - name: Fetch its signature, when it was signed
+        if: needs.sign-dev.outputs.signature == 'yes'
+        continue-on-error: true
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "signature-$ARTIFACT" --dir dist/sign
+
+      # --signature-dir: attached only when both files are there and describe this very zip
       - name: Publish the pre-release (ci_build.py publish-dev)
         run: |
           zip=$(ls dist/ci/UncleFarmer-dev-*.zip)
-          uv run --no-project python ci_build.py publish-dev --zip "$zip" --version "$RELEASE_VERSION" --sha "$GITHUB_SHA"
+          uv run --no-project python ci_build.py publish-dev --zip "$zip" --version "$RELEASE_VERSION" --sha "$GITHUB_SHA" \
+            --signature-dir dist/sign
 
       - name: Summary
         run: |

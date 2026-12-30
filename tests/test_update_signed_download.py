@@ -128,6 +128,9 @@ def test_a_signed_release_passes_and_is_remembered(server: Server, home: Path, m
     assert server.asked == [MANIFEST, SIGNATURE, ZIP_NAME]
     state = update_trust.load_state(str(state_file(home)))
     assert state.channels["master"] == update_trust.Seen(7, VERSION) and state.last_ok == NOW
+    said = [line for line in update_log(home).splitlines() if "signature ok" in line]
+    assert len(said) == 1 and said[0].endswith("signed update %s: signature ok, key %s" % (VERSION, PRIMARY))
+    assert " INFO " in said[0]
 
 
 def test_an_unwritable_state_never_stops_the_update(server: Server, home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -197,7 +200,7 @@ def test_require_refuses(server: Server, home: Path, change: Any, message: str, 
     refused(match=message)
     assert (ZIP_NAME in server.asked) is not before_the_zip
     assert not state_file(home).exists()
-    assert "FAILED" in update_log(home)
+    assert "FAILED" in update_log(home) and "signature ok" not in update_log(home)
 
 
 @pytest.mark.parametrize("change, message, before_the_zip", REFUSALS)
@@ -208,7 +211,7 @@ def test_warn_says_it_and_goes_on(server: Server, home: Path, change: Any, messa
     assert Path(path).read_bytes() == ZIP
     assert len(warnings) == 1 and message in warnings[0]
     assert not state_file(home).exists()
-    assert "continuing" in update_log(home)
+    assert "continuing" in update_log(home) and "signature ok" not in update_log(home)
 
 
 def test_a_zip_other_than_the_signed_one_is_refused_even_with_githubs_digest(server: Server) -> None:
@@ -328,10 +331,12 @@ def test_a_backup_key_signs_too(server: Server) -> None:
 
 
 def test_test_keys_only_from_source(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(update_trust, "KEYS", [])       # whatever the app's own list holds by now
     path = tmp_path / "keys.json"
-    path.write_text(json.dumps([trusted(OTHER), {"key_id": "half"}, 3]))
+    one_channel = {**trusted(BACKUP), "channel": "dev"}
+    path.write_text(json.dumps([trusted(OTHER), {"key_id": "half"}, 3, {**trusted(PRIMARY), "channel": 5}, one_channel]))
     monkeypatch.setenv(update_trust.TEST_KEYS_VARIABLE, str(path))
-    assert update_trust.trusted_keys(False) == [trusted(OTHER)]
+    assert update_trust.trusted_keys(False) == [trusted(OTHER), one_channel]
     assert update_trust.trusted_keys(True) == []
     path.write_text("not json")
     assert update_trust.trusted_keys(False) == []
@@ -489,6 +494,12 @@ def test_the_window_passes_the_setting_and_says_the_warnings(monkeypatch: pytest
     monkeypatch.setattr(frame, "_apply_downloaded_update", apply, raising=False)
     updates.UpdatesMixin._download_update(frame, REL)  # type: ignore[arg-type]
     assert applied == ["stage"]
+    # a development build, once the app holds a key for them: checked, the setting still "off"
+    monkeypatch.setattr(update_trust, "KEYS", [{**trusted(), "channel": "dev"}])
+    dev: updater.Release = {**REL, "version": "99.0.0-dev.1"}
+    updates.UpdatesMixin._download_update(frame, dev)  # type: ignore[arg-type]
+    assert calls.pop()["signature"] == "warn" and said.pop() == "Warning about the update: Not signed."
+    assert applied.pop() == "stage"
     if setting == "off":
         assert calls == [{}] and said == []
     else:

@@ -1,21 +1,27 @@
 """The public keys an update's manifest may be signed with (update_trust.py). Public keys only:
 a private key never belongs in this repository.
 
-The list is empty until the maintainer puts keys here. With no usable key, the update_signature
-setting's "require" acts as "warn", so no configuration of this file blocks updates.
+Paste the two public keys below once they are made (docs/UPDATER_SIGNING.md, "Setting up the
+signing of development builds"): the text between the quotes of the "public_key" line that
+`sign_release.py new-key` prints. An empty one counts for nothing: while both are empty the app
+holds no key and every update goes as it did before there was any signing.
 
-A key is one entry:
+With no usable key, the update_signature setting's "require" acts as "warn", so no configuration
+of this file blocks updates.
+
+A key is one entry of KEYS:
 
     {"key_id": "...",           # the name the signature file uses for it
      "public_key": "...",       # the 32 bytes of the Ed25519 public key, in base64
      "role": "primary",         # or "backup": kept offline, the only one that can withdraw a key
      "valid_from": "2027-01-01T00:00:00Z",     # "" for no start
-     "valid_until": ""}                        # "" for no end
+     "valid_until": "",                        # "" for no end
+     "channel": "dev"}          # the only channel it may sign; left out: both
 """
 
 from __future__ import annotations
 
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 
 
 class TrustedKey(TypedDict):
@@ -24,6 +30,19 @@ class TrustedKey(TypedDict):
     role: str
     valid_from: str
     valid_until: str
+    channel: NotRequired[str]
 
 
-KEYS: list[TrustedKey] = []
+# uf-dev-1: signs the development builds. Its private half is a GitHub secret, so it is never
+# accepted for a stable release.
+DEV_PUBLIC_KEY = ""
+# uf-backup-1: kept offline, never on GitHub. The only one that can withdraw another key.
+BACKUP_PUBLIC_KEY = ""
+
+_ENTRIES: list[TrustedKey] = [
+    {"key_id": "uf-dev-1", "public_key": DEV_PUBLIC_KEY, "role": "primary", "valid_from": "", "valid_until": "",
+     "channel": "dev"},
+    {"key_id": "uf-backup-1", "public_key": BACKUP_PUBLIC_KEY, "role": "backup", "valid_from": "",
+     "valid_until": ""},
+]
+KEYS: list[TrustedKey] = [key for key in _ENTRIES if key["public_key"]]

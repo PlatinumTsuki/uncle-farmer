@@ -357,6 +357,8 @@ Packages are grouped by purpose:
 - `dependencies`: Packages the application needs.
 - `dev`: Tools used for development and checks.
 - `build`: Build tools, including Nuitka.
+- `signing`: What `sign_release.py` needs, for CI's signing job.
+- `profiling`: Profilers, installed only when asked for.
 
 `uv.lock` records the exact version of each package.
 
@@ -433,7 +435,7 @@ The workflow is defined in:
 
 It runs the project's checks automatically.
 
-The workflow has six jobs.
+The workflow has seven jobs.
 
 **1. Static checks (ruff, pyright)**
 
@@ -500,6 +502,16 @@ uv run python ci_build.py build --type development
 ```
 
 The build process is described below.
+
+**7. Sign the dev build**
+
+Runs only for `dev`, after the build, never for a pull request.
+
+`sign_release.py ci-sign` signs the build's manifest with the development builds' key, from the repository's secrets. It installs only the `signing` dependency group, and it cannot write to the repository.
+
+Signing never stops a dev build: without the secrets (a fork, for instance), or with a wrong password or key, the job says why and the build is published unsigned.
+
+[docs/UPDATER_SIGNING.md](docs/UPDATER_SIGNING.md) says how the keys and secrets are made.
 
 ### When CI runs
 
@@ -636,6 +648,8 @@ UncleFarmer-0.9.0-dev.57.zip
 
 The zip also has a `.sha256` file.
 
+A signed build has two more files, `UncleFarmer-<version>.manifest.json` and `.manifest.sig`. The publishing job attaches them only when both are there and describe that very zip.
+
 Dev pre-releases are never marked as the latest release.
 
 The run number only increases. The version remains the last released version from `unclefarmer/__init__.py`. For example, `0.9.0-dev.57` is a build made after `0.9.0` and before `0.10.0`. The updater orders releases accordingly.
@@ -695,7 +709,7 @@ The complete build takes about half an hour.
 
 ### Secrets and permissions
 
-The CI workflow does not use repository secrets.
+The CI workflow uses two repository secrets, `UPDATE_SIGNING_KEY_DEV` and `UPDATE_SIGNING_PASSWORD_DEV`. Only the signing step of the `sign-dev` job sees them, and only for `dev`.
 
 Every job except `publish-dev` gets read-only access to the repository.
 
@@ -706,7 +720,7 @@ The `publish-dev` job gets the token belonging to its own workflow run, with:
 
 It only runs for `dev` itself, never for a pull request, and installs nothing.
 
-Pull requests from forks use a read-only token. Nothing is signed.
+Pull requests from forks use a read-only token. A pull request is never signed.
 
 ### Branch protection
 
@@ -785,7 +799,7 @@ These pull requests go through the same checks as other changes. They are never 
 
 Stable releases are made manually from `master`.
 
-CI builds every push to `master`, producing the production artifact described above. However, CI does not publish stable releases, sign anything, or change the version.
+CI builds every push to `master`, producing the production artifact described above. However, CI does not publish stable releases, sign them, or change the version.
 
 The Dev pre-releases are the only releases published automatically by CI.
 

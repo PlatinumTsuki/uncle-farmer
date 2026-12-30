@@ -733,6 +733,11 @@ profiling = [
     { name = "py-spy" },
     { name = "yappi" },
 ]
+signing = [
+    { name = "certifi" },
+    { name = "cryptography" },
+    { name = "pydantic" },
+]
 
 [package.metadata]
 requires-dist = [
@@ -758,6 +763,11 @@ dev = [
 profiling = [
     { name = "py-spy" },
     { name = "yappi" },
+]
+signing = [
+    { name = "certifi", specifier = ">=2026" },
+    { name = "cryptography", specifier = ">=44" },
+    { name = "pydantic", specifier = ">=2.6" },
 ]
 
 [[package]]

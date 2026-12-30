@@ -3,6 +3,7 @@
     python ci_build.py build --type development|production [--out DIR]
     python ci_build.py verify-agent <unclefarmer-agent.jar>
     python ci_build.py publish-dev --zip <built zip> --version <x.y.z-dev.N> --sha <commit> [--keep N]
+                                   [--signature-dir DIR]
 
 build is what the workflow's build job runs once every test job has passed. It changes nothing in
 how a release is made: build_exe.py builds the folder (with its own folder check) and release.py's
@@ -31,7 +32,9 @@ UncleFarmer-<release version>.zip and its .sha256, never marked latest, so the m
 (GitHub's latest release) never sees it. It is read back and checked, and only the newest --keep
 dev pre-releases are kept: older ones are deleted with their tags, and nothing else is ever
 touched (a release must be a pre-release AND have a dev tag to be deleted). It uses the gh CLI
-and the standard library only; GH_TOKEN and GITHUB_REPOSITORY come from the workflow.
+and the standard library only; GH_TOKEN and GITHUB_REPOSITORY come from the workflow. It signs
+nothing and holds no key: with --signature-dir it attaches the manifest and signature that
+sign_release.py ci-sign left there, only when both are there and describe this very zip.
 
 verify-agent checks a built jar: the manifest's Premain-Class, and that every class targets the
 game's Java 8 (class file major version 52 or lower).
@@ -62,6 +65,9 @@ TYPES = {"development": "dev", "production": "master"}
 DEV_VERSION = re.compile(r"^\d+\.\d+\.\d+-dev\.\d+$")
 DEV_TAG = re.compile(r"^v\d+\.\d+\.\d+-dev\.\d+$")
 DEV_KEEP = 10               # dev pre-releases kept on GitHub (the updater looks through 30)
+# a signed release's two files (update_trust.py's names: a test keeps them the same)
+MANIFEST_NAME = "UncleFarmer-%s.manifest.json"
+SIGNATURE_NAME = "UncleFarmer-%s.manifest.sig"
 SMOKE_SECONDS = 120
 JAVA8 = 52                  # class file major version of Java 8, the game's own Java
 PREMAIN = "unclefarmer.agent.BotAgent"
@@ -360,8 +366,39 @@ def dev_notes(version: str, sha: str, branch: str = "dev", changes: str = "") ->
     return notes
 
 
+def warn(why: str) -> None:
+    """A GitHub Actions warning line (shown on the run's summary page); the job goes on."""
+    print("::warning::%s" % why if os.environ.get("GITHUB_ACTIONS") else "warning: %s" % why, flush=True)
+
+
+def signature_files(folder: str, version: str, asset: str, size: int, digest: str) -> list[str]:
+    """The manifest and signature files of folder to publish beside the zip; [] when there are none,
+    or (with a warning) when one is missing or they are not this zip's: it then goes out unsigned."""
+    if not folder:
+        return []
+    paths = [os.path.join(folder, name % version) for name in (MANIFEST_NAME, SIGNATURE_NAME)]
+    there = [os.path.isfile(path) for path in paths]
+    if not any(there):
+        return []
+    try:
+        if not all(there):
+            raise ValueError("one of the two is missing")
+        with open(paths[0], encoding="utf-8") as f:
+            manifest = json.load(f)
+        with open(paths[1], encoding="utf-8") as f:
+            signed = bool(json.load(f)["signatures"])
+        wanted = {"product": "UncleFarmer", "version": version, "channel": "dev", "asset": asset, "size": size,
+                  "sha256": digest}
+        if not signed or any(manifest[name] != value for name, value in wanted.items()):
+            raise ValueError("they are not this zip's")
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        warn("the signature of %s is left out, and it is published unsigned: %s" % (asset, e))
+        return []
+    return paths
+
+
 def publish_dev(zip_path: str, version: str, sha: str, keep: int = DEV_KEEP, repo: str | None = None,
-                run: Runner = gh) -> str:
+                run: Runner = gh, signature_dir: str = "") -> str:
     """Publish one dev build as a pre-release (see the module notes). Returns the tag."""
     repo = repo or os.environ.get("GITHUB_REPOSITORY") or ""
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
@@ -381,6 +418,7 @@ def publish_dev(zip_path: str, version: str, sha: str, keep: int = DEV_KEEP, rep
     digest = write_checksum(upload)
     if digest != sha256_of(zip_path):
         fail("the copy to publish isn't the built zip")
+    signed = signature_files(signature_dir, version, asset, os.path.getsize(upload), digest)
     # A re-run of the same workflow run has the same run number: its own pre-release is replaced.
     existing = json.loads(run(["api", "repos/%s/releases?per_page=100" % repo]) or "[]")
     for rel in existing:
@@ -389,8 +427,8 @@ def publish_dev(zip_path: str, version: str, sha: str, keep: int = DEV_KEEP, rep
                 fail("%s exists and is not a dev pre-release: left alone" % tag)
             print("== replacing the earlier %s" % tag, flush=True)
             run(["release", "delete", tag, "--repo", repo, "--cleanup-tag", "--yes"])
-    print("== publishing %s (%s)" % (tag, asset), flush=True)
-    run(["release", "create", tag, upload, upload + ".sha256", "--repo", repo, "--target", sha, "--prerelease",
+    print("== publishing %s (%s, %s)" % (tag, asset, "signed" if signed else "unsigned"), flush=True)
+    run(["release", "create", tag, upload, upload + ".sha256", *signed, "--repo", repo, "--target", sha, "--prerelease",
          "--latest=false", "--title", "Uncle Farmer %s (development build)" % version,
          "--notes", dev_notes(version, sha, changes=unreleased_changes(os.path.join(ROOT, "CHANGELOG.md")))])
     got = json.loads(run(["api", "repos/%s/releases/tags/%s" % (repo, tag)]))
@@ -422,11 +460,12 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--version", required=True)
     p.add_argument("--sha", required=True)
     p.add_argument("--keep", type=int, default=DEV_KEEP)
+    p.add_argument("--signature-dir", default="", help="where ci-sign left the manifest and signature")
     a = ap.parse_args(argv)
     if a.cmd == "build":
         build(a.type, os.path.abspath(a.out))
     elif a.cmd == "publish-dev":
-        publish_dev(a.zip, a.version, a.sha, a.keep)
+        publish_dev(a.zip, a.version, a.sha, a.keep, signature_dir=a.signature_dir)
     else:
         verify_agent(a.jar)
 

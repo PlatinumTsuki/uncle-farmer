@@ -32,6 +32,12 @@ dev = [
 ]
 # Building the shareable folder: build_exe.py and release.py.
 build = ["nuitka"]
+# What sign_release.py imports, and nothing else: all CI's signing job installs, beside the key.
+signing = [
+    "cryptography>=44",
+    "pydantic>=2.6",
+    "certifi>=2026",
+]
 # Opt in for profiling.
 profiling = ["yappi", "py-spy"]
 

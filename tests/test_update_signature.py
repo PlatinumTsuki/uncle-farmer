@@ -230,6 +230,13 @@ def test_the_modes() -> None:
     assert mode("require", [{**trusted(), "public_key": "?"}], State(), NOW) == "warn"
     assert mode("require", [trusted(valid_until="2020-01-01T00:00:00Z")], State(), NOW) == "warn"
     assert mode("require", [trusted()], State(revoked_keys=frozenset({PRIMARY})), NOW) == "warn"
+    # a key of one channel makes require act on that one only, and the backup alone on none
+    dev: list[TrustedKey] = [{**trusted(), "channel": "dev"}, trusted(BACKUP, "backup")]
+    assert mode("require", dev, State(), NOW, "dev") == "require"
+    assert mode("require", dev, State(), NOW, "master") == "warn"
+    assert mode("require", [trusted(BACKUP, "backup")], State(), NOW) == "warn"
+    # once the listed primary key is withdrawn, the backup key keeps require on
+    assert mode("require", dev, State(revoked_keys=frozenset({PRIMARY})), NOW, "dev") == "require"
 
 
 def test_a_missing_manifest_is_refused_only_once_the_channel_was_signed() -> None:

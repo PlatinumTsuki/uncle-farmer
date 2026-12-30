@@ -247,7 +247,7 @@ class UpdatesMixin(FrameParts):
                 return False
             return not state["cancel"]
 
-        signature = self.s.get("update_signature", "off")
+        signature = updater.signature_setting(rel, self.s.get("update_signature", "off"))
 
         def work() -> None:
             folder: str | None = None

@@ -1,8 +1,15 @@
-"""Sign a release zip for the updater (docs/UPDATER_SIGNING.md). Run by hand by whoever holds the
-key: nothing in CI runs it.
+"""Sign a release zip for the updater (docs/UPDATER_SIGNING.md). new-key and sign are run by hand
+by whoever holds the key; ci-sign is CI's step for the development builds.
 
-    python sign_release.py new-key --key-id <name> --role primary --out <key file>
+    python sign_release.py new-key --key-id <name> --role primary [--channel dev] --out <key file>
     python sign_release.py sign <zip> --channel master --sequence 12 --key <name>=<key file>
+    python sign_release.py ci-sign <zip> --sequence <number> --out <folder>
+
+ci-sign signs a development build with the key in the environment: UPDATE_SIGNING_KEY_DEV (the key
+file's text) and UPDATE_SIGNING_PASSWORD_DEV (its password), set from the repository's secrets. It
+asks nothing, writes neither of them anywhere, and only signs with the key that
+unclefarmer/update_keys.py lists for the development builds. When it can't sign (no secrets, a
+wrong password, another key) it says why and still succeeds: the build goes out unsigned.
 
 sign writes UncleFarmer-<version>.manifest.json and .manifest.sig beside the zip (or into --out),
 the two files to attach to the release. The version and channel come from the zip's build.json.
@@ -10,8 +17,8 @@ Before writing them it checks its own work with the app's code (verify_release.c
 be repeated, to sign with an old and a new key while one replaces the other.
 
 A key file is an Ed25519 private key, PEM, protected by a password, that other users of the PC
-can't read. The password is asked for and never printed. It needs the cryptography package of the
-dev dependency group (uv sync).
+can't read. The password is asked for (ci-sign reads it from the environment) and never printed.
+It needs the cryptography package of the dev or signing dependency group (uv sync).
 """
 
 from __future__ import annotations
@@ -43,6 +50,8 @@ from unclefarmer.update_keys import TrustedKey  # noqa: E402
 from verify_release import Problem  # noqa: E402
 
 DAYS = {"master": 400, "dev": 45}       # how long a signature lasts, by channel
+KEY_VARIABLE = "UPDATE_SIGNING_KEY_DEV"              # ci-sign: the private key, the key file's text
+PASSWORD_VARIABLE = "UPDATE_SIGNING_PASSWORD_DEV"    # ci-sign: its password
 OTHERS = {"WD": "Everyone", "BU": "Users", "AU": "Authenticated Users"}      # as Windows' SDDL names them
 
 
@@ -102,7 +111,7 @@ def _keep_private(path: str) -> None:
         print("note: the permissions of %s couldn't be restricted; do it by hand" % path)
 
 
-def new_key(key_id: str, role: str, path: str) -> None:
+def new_key(key_id: str, role: str, path: str, channel: str = "") -> None:
     password = getpass.getpass("Password for the new key: ")
     if not password:
         raise Problem("a key without a password is not made")
@@ -119,14 +128,17 @@ def new_key(key_id: str, role: str, path: str) -> None:
     _keep_private(path)
     print("The private key is in %s. Back it up; it can't be made again.\n"
           "Its public entry, for unclefarmer/update_keys.py:" % path)
-    print(json.dumps(_entry(key_id, key.public_key().public_bytes_raw(), role), indent=4))
+    print(json.dumps(_entry(key_id, key.public_key().public_bytes_raw(), role, channel), indent=4))
     if os.path.abspath(path).casefold().startswith(ROOT.casefold() + os.sep):     # last, so it isn't missed
         print("WARNING: the private key is inside the repository's folder. Move it out: it must never be committed.")
 
 
-def _entry(key_id: str, public: bytes, role: str) -> TrustedKey:
-    return {"key_id": key_id, "public_key": base64.b64encode(public).decode(), "role": role,
-            "valid_from": "", "valid_until": ""}
+def _entry(key_id: str, public: bytes, role: str, channel: str = "") -> TrustedKey:
+    entry: TrustedKey = {"key_id": key_id, "public_key": base64.b64encode(public).decode(), "role": role,
+                         "valid_from": "", "valid_until": ""}
+    if channel:
+        entry["channel"] = channel
+    return entry
 
 
 def load_key(path: str) -> Ed25519PrivateKey:
@@ -139,9 +151,18 @@ def load_key(path: str) -> Ed25519PrivateKey:
     if others:
         raise Problem("the key %s can be read by %s. Restrict it first:\n  %s"
                       % (path, ", ".join(others), restrict_command(path)))
+    _check_protected(pem, path)
+    return _private_key(pem, getpass.getpass("Password of %s: " % path), path)
+
+
+def _check_protected(pem: bytes, path: str) -> None:
     if b"ENCRYPTED" not in pem:
         raise Problem("the key %s is not protected by a password" % path)
-    password = getpass.getpass("Password of %s: " % path)
+
+
+def _private_key(pem: bytes, password: str, path: str) -> Ed25519PrivateKey:
+    """The key of a PEM text; path names it in what is said."""
+    _check_protected(pem, path)
     try:
         key = serialization.load_pem_private_key(pem, password.encode("utf-8"))
     except (ValueError, TypeError):
@@ -181,7 +202,7 @@ def manifest_for(zip_path: str, sequence: int, days: int, min_version: str, revo
     return manifest
 
 
-def _verification_keys(signers: list[tuple[str, bytes]], revoked: list[str]) -> list[TrustedKey]:
+def _verification_keys(signers: list[tuple[str, bytes]], revoked: list[str], channel: str) -> list[TrustedKey]:
     """What the app will check the signatures with: its own entry for a listed key_id (with its
     role and dates), one made from the key otherwise. Says what a player's copy would not take."""
     keys: list[TrustedKey] = []
@@ -192,6 +213,9 @@ def _verification_keys(signers: list[tuple[str, bytes]], revoked: list[str]) -> 
             print("note: %s is not listed in unclefarmer/update_keys.py: no copy accepts it until it is" % key_id)
         elif listed[0]["public_key"] != entry["public_key"]:
             print("WARNING: unclefarmer/update_keys.py lists another public key as %s" % key_id)
+        elif not update_trust.signs(listed[0], channel):
+            print("WARNING: %s signs only the %s channel: no copy accepts it for %s"
+                  % (key_id, listed[0].get("channel"), channel))
         keys.append(listed[0] if listed else entry)
     if revoked and not any(k["role"] == "backup" for k in keys):
         print("WARNING: keys are only withdrawn by a manifest a backup key signed, and none of these is listed as one")
@@ -199,9 +223,12 @@ def _verification_keys(signers: list[tuple[str, bytes]], revoked: list[str]) -> 
 
 
 def sign(zip_path: str, channel: str, sequence: int, key_files: list[str], out: str = "", days: int | None = None,
-         min_version: str = "", revoked: list[str] | None = None) -> tuple[str, str]:
+         min_version: str = "", revoked: list[str] | None = None,
+         loaded: list[tuple[str, Ed25519PrivateKey]] | None = None,
+         keys: list[TrustedKey] | None = None) -> tuple[str, str]:
     """Write the manifest and signature files and return their paths; Problem, with nothing
-    written, when they wouldn't pass the app's own check."""
+    written, when they wouldn't pass the app's own check. loaded holds keys already read, beside
+    key_files; keys, when given, are exactly what the signatures are checked with."""
     version, built = verify_release.build_info(zip_path)
     if channel != built:
         raise Problem("the zip is a build of the %s channel, not %s" % (built, channel))
@@ -212,18 +239,21 @@ def sign(zip_path: str, channel: str, sequence: int, key_files: list[str], out: 
     data = (json.dumps(manifest, indent=2) + "\n").encode("utf-8")
     signers: list[tuple[str, bytes]] = []
     signatures: list[dict[str, str]] = []
+    holders = list(loaded or [])
     for spec in key_files:
         key_id, found, path = spec.partition("=")
         if not (key_id and found and path):
             raise Problem("--key is <name of the key>=<key file>, not %r" % spec)
-        key = load_key(path)
+        holders.append((key_id, load_key(path)))
+    for key_id, key in holders:
         signature, public = key.sign(data), key.public_key().public_bytes_raw()
         if not ed25519.verify(public, data, signature):
             raise Problem("the signature made with %s doesn't verify" % key_id)
         signers.append((key_id, public))
         signatures.append({"key_id": key_id, "signature": base64.b64encode(signature).decode()})
     signature_data = (json.dumps({"signatures": signatures}, indent=2) + "\n").encode("utf-8")
-    verify_release.check(zip_path, data, signature_data, _verification_keys(signers, revoked or []))
+    verify_release.check(zip_path, data, signature_data,
+                         _verification_keys(signers, revoked or [], channel) if keys is None else keys)
     folder = out or os.path.dirname(os.path.abspath(zip_path))
     paths = (os.path.join(folder, update_trust.manifest_name(version)),
              os.path.join(folder, update_trust.signature_name(version)))
@@ -236,6 +266,55 @@ def sign(zip_path: str, channel: str, sequence: int, key_files: list[str], out: 
     return paths
 
 
+def _annotate(level: str, text: str) -> None:
+    """One line, shown on the run's summary page when this is GitHub Actions."""
+    print(("::%s::%s" if os.environ.get("GITHUB_ACTIONS") else "%s: %s") % (level, text), flush=True)
+
+
+def ci_sign(zip_path: str, sequence: int, out: str) -> bool:
+    """Sign a development build with the key of CI's secrets (see the module notes); True when the
+    two files were written. Never raises and never prints the key or the password: whatever is
+    wrong is said, and the build is published unsigned."""
+    pem = os.environ.pop(KEY_VARIABLE, "")          # popped: no program started from here sees them
+    password = os.environ.pop(PASSWORD_VARIABLE, "").rstrip("\r\n")
+    if not pem.strip() and not password:
+        _annotate("notice", "no signing secrets in this run: the development build stays unsigned")
+        return False
+    try:
+        key_id = _sign_dev(zip_path, sequence, out, pem, password)
+    except Problem as e:
+        _annotate("warning", "the development build is not signed: %s" % " ".join(str(e).split()))
+        return False
+    except Exception as e:
+        # only the kind of the error: what it says could quote what it was given
+        _annotate("warning", "the development build is not signed: %s" % type(e).__name__)
+        return False
+    _annotate("notice", "the development build is signed with %s" % key_id)
+    return True
+
+
+def _sign_dev(zip_path: str, sequence: int, out: str, pem: str, password: str) -> str:
+    """Sign as ci_sign says and return the key's name; Problem, with nothing written, otherwise."""
+    if not (pem.strip() and password):
+        raise Problem("one of the two secrets is empty (%s, %s)" % (KEY_VARIABLE, PASSWORD_VARIABLE))
+    channel = verify_release.build_info(zip_path)[1]
+    if channel != "dev":
+        raise Problem("only a development build is signed here, and this one is of the %s channel" % channel)
+    text = pem.lstrip("\ufeff").strip().replace("\r\n", "\n") + "\n"      # a byte order mark, Windows lines
+    key = _private_key(text.encode("utf-8"), password, KEY_VARIABLE)
+    public = base64.b64encode(key.public_key().public_bytes_raw()).decode()
+    keys = update_trust.trusted_keys(frozen=True)      # what the built app holds: never the test keys
+    entry = next((k for k in keys if k["public_key"] == public), None)
+    if entry is None:
+        raise Problem("unclefarmer/update_keys.py lists no public key for the key of %s" % KEY_VARIABLE)
+    if entry["role"] != "primary" or entry.get("channel") != "dev":
+        raise Problem("the key of %s is %s, not the development builds' own key (a backup key never belongs here)"
+                      % (KEY_VARIABLE, entry["key_id"]))
+    os.makedirs(out, exist_ok=True)
+    sign(zip_path, "dev", sequence, [], out, loaded=[(entry["key_id"], key)], keys=keys)
+    return entry["key_id"]
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -243,6 +322,12 @@ def main(argv: list[str] | None = None) -> int:
     n.add_argument("--key-id", required=True)
     n.add_argument("--role", required=True, choices=("primary", "backup"))
     n.add_argument("--out", required=True, help="the private key's file, outside the repository")
+    n.add_argument("--channel", default="", choices=("", "dev", "master"),
+                   help="the only channel the key may sign (default: both)")
+    c = sub.add_parser("ci-sign", help="sign a development build with the key in the environment (CI)")
+    c.add_argument("zip")
+    c.add_argument("--sequence", required=True, type=int, help="the run number: it only grows")
+    c.add_argument("--out", required=True, help="the folder for the two files")
     s = sub.add_parser("sign", help="write a release zip's manifest and signature")
     s.add_argument("zip")
     s.add_argument("--channel", required=True, choices=sorted(DAYS))
@@ -255,7 +340,13 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     try:
         if a.cmd == "new-key":
-            new_key(a.key_id, a.role, a.out)
+            new_key(a.key_id, a.role, a.out, a.channel)
+        elif a.cmd == "ci-sign":
+            signed = ci_sign(a.zip, a.sequence, a.out)
+            output = os.environ.get("GITHUB_OUTPUT")
+            if output:
+                with open(output, "a", encoding="utf-8") as f:
+                    f.write("signature=%s\n" % ("yes" if signed else "no"))
         else:
             for path in sign(a.zip, a.channel, a.sequence, a.key, a.out, a.days, a.min_version, a.revoke):
                 print("written:", path)

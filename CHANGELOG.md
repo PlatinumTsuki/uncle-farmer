@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Signed development builds: prepared, waiting for the keys**
+
+- CI can sign the development builds from two repository secrets. Once the public keys are in the app, a copy on the Dev release channel checks a new build's signature and says what is wrong with it; the update goes on either way. Stable releases are unchanged, and nothing changes until the keys are made (`docs/UPDATER_SIGNING.md`).
+
 **Daily chores: only what the game confirms is written down** (untested in game)
 
 - A second menu that doesn't come (the bank's Value Product list, the donation amounts, the Pet Trainer's pets and pet page, Guard Captain Suke's question) is asked for again, 3 asks in all. Before, it was often written down as done for the day with nothing done.

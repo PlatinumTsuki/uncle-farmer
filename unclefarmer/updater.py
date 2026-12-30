@@ -1250,6 +1250,23 @@ def _signed_download(rel: Release, setting: str,
 _signed_zips: dict[str, update_trust.SignedDownload] = {}
 
 
+def signature_setting(rel: Release, setting: str) -> str:
+    """What download() is to do for this release, given the update_signature setting. A development
+    build is checked in "warn", which never stops an update, even with the setting "off" (the
+    default, which settings.json keeps written), once this copy holds a key that signs them
+    (update_keys.py). A stable release is left to the setting."""
+    if setting in ("warn", "require") or not is_dev(rel["version"]):
+        return setting
+    try:
+        signed = update_trust.has_signer(update_trust.trusted_keys(frozen()), "dev",
+                                         update_trust.load_state(os.path.join(paths.LOGS, update_trust.STATE_NAME)),
+                                         time.time())
+    except Exception as e:      # whatever is wrong with the keys, the update goes on as before
+        log("signed update: the keys can't be read: %r" % e, "WARNING")
+        return setting
+    return "warn" if signed else setting
+
+
 def download(rel: Release, progress: Callable[[int, int], object] | None = None, *, signature: str = "off",
              warn: Callable[[str], object] | None = None) -> str:
     """Download the release's zip into update/; progress(done, total) -> False cancels. Returns
