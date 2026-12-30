@@ -28,7 +28,7 @@
 
 - Pet rebirths, Contribution Chests and construction builds each have one list: **None**, **1 a day** or **2 a day**. What you saved before is shown as it was, and what belongs to a chore set to None is greyed.
 - Pet rebirth: **Stop when the pet's assets reach** (empty by default) makes no rebirth once the pet has that many assets, or when they can't be read. A rebirth can lower them, and the window now says so.
-- **This rebirths less than before.** When more than one of your pets answers what you chose, none is rebirthed: name the pet in the game or type its full name. Before, the bot took one of them.
+- **This rebirths less than before.** A pet picked in the list is taken; when more than one of your pets answers what you typed, or two are listed alike, none is rebirthed: name the pet in the game or type its full name. Before, the bot took one of them.
 - **The gang donation now comes after construction and the Animal Shed**, so what they pay counts for it.
 - Construction: a new **Build first** list, damaged highlands (as before) or posts and camps.
 

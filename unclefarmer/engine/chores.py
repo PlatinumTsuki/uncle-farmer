@@ -1222,6 +1222,12 @@ def pick_pet(entries: Iterable[str], pet: str, scanned: Iterable[str] = ()) -> t
     ranked = [(rank, e) for e in entries if (rank := pet_rank(e, pet)) is not None]
     if not ranked:
         return None, 0, 0
+    if _words(pet) in {_words(n) for n in scanned}:
+        # picked in the list: the pets the scan writes exactly so (a full name, or an unnamed one's
+        # shortened kind) are meant, not every pet of that kind or given name
+        written = [e for rank, e in ranked if rank <= 1 or rank == SHORT_KIND]
+        if written:
+            return written[0], len(written), len(written)
     best = min(rank for rank, _e in ranked)
     found = [e for rank, e in ranked if rank == best]
     short = [e for rank, e in ranked if rank == SHORT_KIND]

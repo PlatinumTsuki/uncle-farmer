@@ -453,14 +453,29 @@ def test_an_unnamed_pet_is_found_by_the_kind_the_scan_shortens(world: type[Game]
     assert set(picked) == {"Wild Eagle>><< "}
 
 
-@pytest.mark.parametrize("scanned", [["Eagle bob", "Eagle "], ["Eagle bob"], []])
-def test_a_name_two_pets_answer_is_refused_whatever_the_scan_calls_them(world: type[Game],
-                                                                        scanned: list[str]) -> None:
+@pytest.mark.parametrize("scanned", [["Eagle bob"], []])
+def test_a_typed_name_two_pets_answer_is_refused(world: type[Game], scanned: list[str]) -> None:
     g, state = trainer(world)
     g.p["scan"] = {"pets": scanned}
     picked = pets_listed(g, "Eagle>><< bob", "Wild Eagle>><< ")
     assert rebirth(g, pet="Eagle") == several(2, "Eagle", "Eagle bob, Wild Eagle")
     assert picked == [] and state["rebirths"] == 0 and not reborn()
+
+
+def test_a_pet_picked_in_the_list_is_the_one_taken(world: type[Game]) -> None:
+    g, state = trainer(world)
+    g.p["scan"] = {"pets": ["Eagle bob", "Eagle "]}           # the list shows the unnamed Wild Eagle as "Eagle"
+    picked = pets_listed(g, "Eagle>><< bob", "Wild Eagle>><< ")
+    assert rebirth(g, pet="Eagle").startswith("Wild Eagle: free rebirths used: 2") and state["rebirths"] == 2
+    assert set(picked) == {"Wild Eagle>><< "}
+
+
+def test_two_pets_the_list_writes_alike_are_not_rebirthed(world: type[Game]) -> None:
+    g, state = trainer(world)
+    g.p["scan"] = {"pets": ["Eagle ", "Eagle "]}
+    picked = pets_listed(g, "Eagle>><< ", "Wild Eagle>><< ")
+    assert rebirth(g, pet="Eagle") == several(2, "Eagle", "Eagle, Wild Eagle")
+    assert picked == [] and state["rebirths"] == 0
 
 
 def test_the_full_name_of_a_shortened_kind_takes_the_unnamed_pet(world: type[Game]) -> None:
@@ -473,7 +488,7 @@ def test_the_full_name_of_a_shortened_kind_takes_the_unnamed_pet(world: type[Gam
 def test_how_many_answer_and_could_be_meant() -> None:
     pick = chores.pick_pet
     listed = ["Eagle>><< bob", "Wild Eagle>><< "]
-    assert pick(listed, "Eagle", ["eagle"]) == ("Wild Eagle>><< ", 1, 2)
+    assert pick(listed, "Eagle", ["eagle"]) == ("Wild Eagle>><< ", 1, 1)
     assert pick(listed, "Eagle") == ("Eagle>><< bob", 1, 2)
     assert pick(listed, "Eagle bob", ["Eagle bob", "Eagle "]) == ("Eagle>><< bob", 1, 1)
     assert pick(["Frog>><< ", "Frog>><< "], "Frog", ["Frog "]) == ("Frog>><< ", 2, 2)
