@@ -2,9 +2,9 @@
 
 ## Unreleased
 
-**Signed development builds: prepared, waiting for the keys**
+**Signed development builds** (untested in the app)
 
-- CI can sign the development builds from two repository secrets. Once the public keys are in the app, a copy on the Dev release channel checks a new build's signature and warns about what is wrong with it, once downloaded and again after the restart; the update goes on all the same (an expired signature only goes to the log). Stable releases are unchanged, and nothing changes until the keys are made (`docs/UPDATER_SIGNING.md`).
+- CI now signs the development builds, and a copy on the Dev release channel checks a new build's signature from the next update after this one. What is wrong with it is said once downloaded and again after the restart, and the update goes on all the same (an expired signature only goes to the log). A check that passed is written to `logs/updater/updater.log`. Stable releases are unchanged (`docs/UPDATER_SIGNING.md`).
 
 **Teleport skills among monsters, the hearthstone box, results after farming** (untested in game)
 

@@ -1,10 +1,10 @@
 """The public keys an update's manifest may be signed with (update_trust.py). Public keys only:
 a private key never belongs in this repository.
 
-Paste the two public keys below once they are made (docs/UPDATER_SIGNING.md, "Setting up the
-signing of development builds"): the text between the quotes of the "public_key" line that
-`sign_release.py new-key` prints. An empty one counts for nothing: while both are empty the app
-holds no key and every update goes as it did before there was any signing.
+A public key below is the text between the quotes of the "public_key" line that
+`sign_release.py new-key` prints (docs/UPDATER_SIGNING.md, "Setting up the signing of development
+builds"). An empty one counts for nothing: with both empty the app holds no key and every update
+goes as it did before there was any signing.
 
 With no usable key, the update_signature setting's "require" acts as "warn", so no configuration
 of this file blocks updates.
@@ -39,9 +39,9 @@ class TrustedKey(TypedDict):
 
 # uf-dev-1: signs the development builds. Its private half is a GitHub secret, so it is never
 # accepted for a stable release. A replacement needs a new key_id below (see above), not this one.
-DEV_PUBLIC_KEY = ""
+DEV_PUBLIC_KEY = "AlEzCYkFuFJ74pVYz+NcLWSJaZgHBH4aXQBKKibTDb8="
 # uf-backup-1: kept offline, never on GitHub. The only one that can withdraw another key.
-BACKUP_PUBLIC_KEY = ""
+BACKUP_PUBLIC_KEY = "aejlavdHYJS6nxzVTCaMm8Nqts6O9BSut+b5WYoixRs="
 
 _ENTRIES: list[TrustedKey] = [
     {"key_id": "uf-dev-1", "public_key": DEV_PUBLIC_KEY, "role": "primary", "valid_from": "", "valid_until": "",
