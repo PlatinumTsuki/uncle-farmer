@@ -2,31 +2,28 @@
 by whoever holds the key; ci-sign is CI's step, for the development builds and the stable releases.
 
     python sign_release.py new-key --key-id <name> --role primary [--channel dev] --out <key file>
-    python sign_release.py sign <zip> --channel master --run <run id> --repo <owner/name> --key <name>=<key file>
-    python sign_release.py sign <zip> --channel dev --sequence 740 --key <name>=<key file>
-    python sign_release.py ci-sign <zip> --sequence <number> --out <folder> [--channel master --sha256 <zip's>]
+    python sign_release.py sign <zip> --channel dev|master --run <run id> --repo <owner/name> --key <name>=<key file>
+    python sign_release.py ci-sign <zip> --channel dev|master --sequence <number> --sha256 <zip's> --out <folder>
 
-ci-sign signs a development build with the key in the environment: UPDATE_SIGNING_KEY_DEV (the key
-file's text) and UPDATE_SIGNING_PASSWORD_DEV (its password), set from the repository's secrets. It
-asks nothing, writes neither of them anywhere, and only signs with the key that
-unclefarmer/update_keys.py lists for the development builds. When it can't sign (no secrets, a
-wrong password, a key that isn't listed) it says why and still succeeds: the build goes out
-unsigned. When the secret's key is listed as something else than the development builds' own key
-(the two public keys swapped, the backup key in the secret), it says signature=refused, and the
-build is not published at all: copies would trust the key CI holds as more than it is.
+ci-sign signs with the key in the environment, set from the repository's secrets: a development build
+with UPDATE_SIGNING_KEY_DEV (the key file's text) and UPDATE_SIGNING_PASSWORD_DEV (its password), a
+stable release with UPDATE_SIGNING_KEY_MASTER and UPDATE_SIGNING_PASSWORD_MASTER. It asks nothing,
+writes neither of them anywhere, and only signs with the key that unclefarmer/update_keys.py lists for
+that channel and nothing else, a zip that has the SHA-256 the build job gave (--sha256).
 
-With --channel master it signs a stable release, with UPDATE_SIGNING_KEY_MASTER and
-UPDATE_SIGNING_PASSWORD_MASTER, and is strict: whatever stops the signing is an error and fails the
-step, since players' copies refuse an unsigned stable release. The zip must have the SHA-256 the build
-job gave (--sha256). Only while update_keys.py lists no key for stable releases does it say so and
-succeed: nothing is signed yet, as before.
+Whatever stops the signing (no secrets, a wrong password, a key that isn't listed, or listed as
+something else) is an error and fails the step: players' copies refuse an unsigned release, so nothing
+may be published. Only while update_keys.py lists no key for the channel does it say so and succeed,
+nothing being signed yet. A development build then goes out unsigned, unless the secret's key is listed
+as something else (the two public keys swapped, the backup key in the secret): copies would trust the
+key CI holds as more than it is.
 
 sign writes UncleFarmer-<version>.manifest.json and .manifest.sig beside the zip (or into --out),
 the two files to attach to the release. The version and channel come from the zip's build.json.
 Before writing them it checks its own work with the app's code (verify_release.check). --key may
-be repeated, to sign with an old and a new key while one replaces the other. For a stable release it
-first asks GitHub about the run on master that built the zip (ci_build.py, which says what must
-hold; gh must be logged in), and that run's number is the sequence number: none is typed.
+be repeated, to sign with an old and a new key while one replaces the other. It first asks GitHub
+about the run on dev or master that built the zip (ci_build.py, which says what must hold; gh must be
+logged in), and that run's number is the sequence number: none is typed.
 
 A key file is an Ed25519 private key, PEM, protected by a password, that other users of the PC
 can't read. The password is asked for (ci-sign reads it from the environment) and never printed.
@@ -305,26 +302,24 @@ def _annotate(level: str, text: str) -> None:
     print(("::%s::%s" if os.environ.get("GITHUB_ACTIONS") else "%s: %s") % (level, text), flush=True)
 
 
-def ci_sign(zip_path: str, sequence: int, out: str, channel: str = "dev", sha256: str = "") -> str:
+def ci_sign(zip_path: str, sequence: int, out: str, channel: str, sha256: str) -> str:
     """Sign a build with the key of CI's secrets for its channel (see the module notes). sha256 is the
-    zip's as the build job gave it: a stable release isn't signed without it. SIGNED when
-    the two files were written; UNSIGNED when a development build is to go out without them, or when
-    the app lists no key for stable releases yet; REFUSED when the build must not go out (Misplaced,
-    and anything that stops a stable release's signing). Never raises and never prints the key or
+    zip's as the build job gave it. SIGNED when the two files were written; UNSIGNED when the app
+    lists no key for the channel yet; REFUSED when the build must not go out: anything that stops the
+    signing once a key is listed, and Misplaced even before. Never raises and never prints the key or
     the password: whatever is wrong is said."""
     key_variable, password_variable = SECRETS[channel]
     pem = os.environ.pop(key_variable, "")          # popped: no program started from here sees them
     password = os.environ.pop(password_variable, "").rstrip("\r\n")
-    build, strict = BUILDS[channel], channel == "master"
+    build, strict = BUILDS[channel], update_keys.names_signer(update_keys.KEYS, channel)
     level, unsigned = ("error", REFUSED) if strict else ("warning", UNSIGNED)
-    if strict and not update_keys.lists_stable_key():
+    if not strict and channel == "master":
         _annotate("notice", "unclefarmer/update_keys.py lists no key for stable releases yet: this one is neither "
                             "signed nor drafted, only kept with this run")
         return UNSIGNED
+    not_signed = "the %s is not signed%s" % (build, ", and nothing is published" if strict else "")
     if not pem.strip() and not password:
-        # with a key in the app, the copies holding it warn their players about an unsigned build
-        _annotate(level if strict or update_keys.lists_dev_key() else "notice",
-                  "no signing secrets in this run: the %s stays unsigned" % build)
+        _annotate(level if strict else "notice", "no signing secrets in this run: %s" % not_signed)
         return unsigned
     try:
         if strict:
@@ -334,11 +329,11 @@ def ci_sign(zip_path: str, sequence: int, out: str, channel: str = "dev", sha256
         _annotate("error", "the %s must not be published: %s" % (build, " ".join(str(e).split())))
         return REFUSED
     except Problem as e:
-        _annotate(level, "the %s is not signed: %s" % (build, " ".join(str(e).split())))
+        _annotate(level, "%s: %s" % (not_signed, " ".join(str(e).split())))
         return unsigned
     except Exception as e:
         # only the kind of the error: what it says could quote what it was given
-        _annotate(level, "the %s is not signed: %s" % (build, type(e).__name__))
+        _annotate(level, "%s: %s" % (not_signed, type(e).__name__))
         return unsigned
     _annotate("notice", "the %s is signed with %s" % (build, key_id))
     return SIGNED
@@ -381,16 +376,12 @@ def _sign_with_secret(zip_path: str, sequence: int, out: str, pem: str, password
 
 
 def _sequence(zip_path: str, channel: str, sequence: int | None, run_id: str, repo: str) -> int:
-    """The number to sign by hand with: the one typed for a development build, and for a stable release
-    its run's, once GitHub has confirmed that the run on master built this zip (it stops otherwise). A
-    number too high would make copies refuse every later release."""
-    if channel != "master":
-        if sequence is None:
-            raise Problem("a development build needs --sequence, the number after -dev. in its version")
-        return sequence
+    """The number to sign by hand with: the run's, once GitHub has confirmed that this run on dev or
+    master built this zip (it stops otherwise). A number too high would make copies refuse every later
+    release."""
     if not run_id:
-        raise Problem("a stable release needs --run, the id of the run on master that built the zip")
-    number = ci_build.number_to_sign(ci_build.stable_build(zip_path, run_id, repo=repo))
+        raise Problem("signing needs --run, the id of the run on %s that built the zip" % channel)
+    number = ci_build.number_to_sign(ci_build.the_build(channel, zip_path, run_id, repo=repo))
     if sequence not in (None, number):
         raise Problem("the sequence number of this release is its run's, %d, not %d" % (number, sequence))
     return number
@@ -409,16 +400,14 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("zip")
     c.add_argument("--sequence", required=True, type=int, help="the run number: it only grows")
     c.add_argument("--out", required=True, help="the folder for the two files")
-    c.add_argument("--channel", default="dev", choices=sorted(SECRETS),
-                   help="whose key and rules: dev (default) or master, where a failure fails the step")
-    c.add_argument("--sha256", default="", help="the zip's SHA-256 from the build job (needed for master)")
+    c.add_argument("--channel", required=True, choices=sorted(SECRETS), help="whose key signs")
+    c.add_argument("--sha256", required=True, help="the zip's SHA-256 from the build job")
     s = sub.add_parser("sign", help="write a release zip's manifest and signature")
     s.add_argument("zip")
     s.add_argument("--channel", required=True, choices=sorted(DAYS))
-    s.add_argument("--run", default="", help="stable release: the id of the run on master that built the zip")
-    s.add_argument("--repo", default="", help="stable release: owner/name of the repository of that run")
-    s.add_argument("--sequence", type=int,
-                   help="development build: the number after -dev. in its version (a stable release: its run's number)")
+    s.add_argument("--run", default="", help="the id of the run on dev or master that built the zip")
+    s.add_argument("--repo", default="", help="owner/name of the repository of that run")
+    s.add_argument("--sequence", type=int, help="never needed: it can only be that run's number")
     s.add_argument("--key", required=True, action="append", help="<name of the key>=<key file> (repeatable)")
     s.add_argument("--days", type=int, help="how long the signature lasts (master 400, dev 45)")
     s.add_argument("--min-version", default="")
@@ -434,8 +423,7 @@ def main(argv: list[str] | None = None) -> int:
             if output:
                 with open(output, "a", encoding="utf-8") as f:
                     f.write("signature=%s\n" % outcome)
-            # a dev build's step succeeds all the same: publish-dev acts on what was said
-            return 1 if a.channel == "master" and outcome == REFUSED else 0
+            return 1 if outcome == REFUSED else 0
         else:
             sequence = _sequence(a.zip, a.channel, a.sequence, a.run, a.repo)
             for path in sign(a.zip, a.channel, sequence, a.key, a.out, a.days, a.min_version, a.revoke):

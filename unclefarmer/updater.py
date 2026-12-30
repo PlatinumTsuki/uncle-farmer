@@ -1205,14 +1205,14 @@ def _end_early(record: dict[str, Any]) -> None:
 
 SIGNATURE_SECONDS = 60.0    # all of one signature file, however slowly it comes
 SIGNATURE_TIMEOUT = 10.0    # each wait on its socket: they are small, and nothing moves meanwhile
-# A stable release that must be signed is refused without these files, so a passing failure to get one
-# is tried again: (the pause before the try, each wait on its socket), in seconds.
+# A release that must be signed is refused without these files, so a passing failure to get one is
+# tried again: (the pause before the try, each wait on its socket), in seconds.
 SIGNATURE_TRIES: tuple[tuple[float, float], ...] = ((0.0, SIGNATURE_TIMEOUT), (2.0, 20.0), (5.0, 30.0))
 CANCEL_STEP = 0.2           # how often a pause asks whether the player pressed Cancel
 
 
 def _fetch_signature(url: object, stop_if_cancelled: Callable[[], object],
-                     timeout: float = SIGNATURE_TIMEOUT) -> tuple[bytes, float | None]:
+                     timeout: float) -> tuple[bytes, float | None]:
     """A manifest or signature file: its bytes (at most one more than allowed, which the checking
     then refuses) and the server's Date. stop_if_cancelled raises when the player pressed Cancel:
     asked before the request, between its pieces and when a wait has failed."""
@@ -1241,15 +1241,6 @@ def _fetch_signature(url: object, stop_if_cancelled: Callable[[], object],
         return data, None
 
 
-def _keep_signature(name: str, data: bytes) -> None:
-    """The file as it came, into update/."""
-    path = os.path.join(UPDATE, name)
-    _staging()
-    _safe_entry(path, UPDATE)
-    with open(path, "wb") as f:
-        f.write(data)
-
-
 def _fetch_patiently(url: object, name: str, stop_if_cancelled: Callable[[], object],
                      tries: Sequence[tuple[float, float]]) -> tuple[bytes, float | None]:
     """_fetch_signature, tried again after each failure as tries says (SIGNATURE_TRIES)."""
@@ -1269,19 +1260,22 @@ def _fetch_patiently(url: object, name: str, stop_if_cancelled: Callable[[], obj
     raise UpdateError("no try is left")
 
 
-def _signed_download(rel: Release, setting: str,
-                     warn: Callable[[str], object] | None) -> update_trust.SignedDownload:
+def _release_channel(rel: Release) -> str:
+    return "dev" if is_dev(rel["version"]) else "master"
+
+
+def _signed_download(rel: Release) -> update_trust.SignedDownload:
     try:
         keys = update_trust.trusted_keys(frozen())
     except Exception as e:          # nothing can be checked, and only a checked release asks
         raise update_trust.TrustError("broken") from e
     return update_trust.SignedDownload(
-        setting, keys=keys, state_path=os.path.join(paths.LOGS, update_trust.STATE_NAME), version=rel["version"],
-        channel="dev" if is_dev(rel["version"]) else "master", asset=rel["asset"],
-        size=int(rel.get("size") or 0), warn=warn, log=log, installed=installed_version())
+        keys=keys, state_path=os.path.join(paths.LOGS, update_trust.STATE_NAME), version=rel["version"],
+        channel=_release_channel(rel), asset=rel["asset"], size=int(rel.get("size") or 0), log=log,
+        installed=installed_version())
 
 
-# zip path -> the signature checking it was downloaded with, for unpack(); empty while switched off
+# zip path -> the signature checking it was downloaded with, for unpack()
 _signed_zips: dict[str, update_trust.SignedDownload] = {}
 # link -> the signature file check_offer() got from it and accepted, for the next check: download()
 # verifies the same bytes again without asking for them, so no passing failure can stop an update whose
@@ -1293,8 +1287,8 @@ def _check_signature(signed: update_trust.SignedDownload, rel: Release,
                      progress: Callable[[int, int], object] | None,
                      tries: Sequence[tuple[float, float]] = ()) -> dict[object, tuple[bytes, float | None]]:
     """signed.manifest(), honouring Cancel before, between and after the signature files: they come
-    before the zip, whose pieces are what normally asks. update_trust.Cancelled when pressed. Only
-    "mandatory" tries again (SIGNATURE_TRIES unless told). Returns what was fetched, by its link."""
+    before the zip, whose pieces are what normally asks. update_trust.Cancelled when pressed. tries:
+    SIGNATURE_TRIES unless told. Returns what was fetched, by its link."""
     got: dict[object, tuple[bytes, float | None]] = {}
 
     def stop_if_cancelled() -> None:
@@ -1303,10 +1297,6 @@ def _check_signature(signed: update_trust.SignedDownload, rel: Release,
 
     def fetch(url: object, name: str) -> tuple[bytes, float | None]:
         try:
-            if signed.mode != "mandatory":
-                data, date = _fetch_signature(url, stop_if_cancelled)
-                _keep_signature(name, data)
-                return data, date
             link = _download_url(url)
             got[link] = _accepted_files.pop(link, None) or _fetch_patiently(link, name, stop_if_cancelled,
                                                                             tries or SIGNATURE_TRIES)
@@ -1339,93 +1329,69 @@ def _refused(error: update_trust.TrustError) -> SignatureRefused:
     return SignatureRefused(error)
 
 
-WARNINGS_NAME = "update-warnings.json"      # in logs/: what the signature check of the last download said
-
-
-def keep_warnings(version: str, warnings: Sequence[str]) -> None:
-    """Keep what the check of a download said, for the copy that starts after the update
-    (take_warnings): this one closes right after saying it. With nothing said, what an earlier
-    download left is removed. Never raises."""
-    path = os.path.join(paths.LOGS, WARNINGS_NAME)
-    try:
-        if warnings:
-            json.save(path, {"version": version, "warnings": list(warnings)})
-        else:
-            with contextlib.suppress(FileNotFoundError):
-                os.remove(path)
-    except Exception as e:
-        log("signed update: the warnings can't be kept for after the restart: %s" % e, "WARNING")
+# In logs/, written by older copies only (the first is 1.2.5-dev.735): they install a development build
+# whose signature doesn't pass, and leave what was wrong with it here for that build to say again.
+WARNINGS_NAME = "update-warnings.json"
 
 
 def take_warnings(version: str) -> list[str]:
-    """What keep_warnings left about this version, once: the file is then removed. Nothing for
-    another version (that update didn't happen; the next download replaces the file), nor for a
-    file that is missing or can't be read. Never raises."""
+    """What the older copy that installed this version found wrong with it, once: the file is then
+    removed, as is a broken one or one about another version. Never raises."""
     path = os.path.join(paths.LOGS, WARNINGS_NAME)
     try:
         with open(path, encoding="utf-8") as f:
             data = _obj(json.load(f))
-    except (OSError, ValueError, RecursionError):
+    except OSError:                                 # none, or not readable right now
         return []
-    found = data.get("warnings") if data is not None and data.get("version") == version else None
-    if not json.is_array(found):
-        return []
+    except (ValueError, RecursionError):
+        data = None
     try:
         os.remove(path)
     except OSError as e:
         log("signed update: %s can't be removed: %s" % (WARNINGS_NAME, e), "WARNING")
-    return [why for why in found if isinstance(why, str)]
+    found = data.get("warnings") if data is not None and data.get("version") == version else None
+    return [why for why in found if isinstance(why, str)] if json.is_array(found) else []
 
 
-def signature_setting(rel: Release, setting: str) -> str:
-    """What download() is to do for this release, given the update_signature setting. The setting
-    can't carry it alone: "off", the default, is kept written in every settings.json.
-    A development build is checked in "warn", which never stops an update, even with the setting
-    "off", once this copy holds a key that signs them (update_keys.py). A stable release is checked
-    in "mandatory" whatever the setting, once this copy lists a key for those, without exception.
-    Before, it is left to the setting."""
-    dev = is_dev(rel["version"])
-    if dev and setting in ("warn", "require"):
-        return setting
+def must_be_signed(rel: Release) -> bool:
+    """This copy takes the release only with a good signature: it lists a key for its channel, stable
+    releases or development builds (update_keys.py). Nothing else decides it, no setting either."""
+    channel = _release_channel(rel)
     try:
-        keys = update_trust.trusted_keys(frozen())
-        if not dev:
-            return "mandatory" if update_trust.must_be_signed(keys) else setting
-        signed = update_trust.has_signer(
-            keys, "dev", update_trust.load_state(os.path.join(paths.LOGS, update_trust.STATE_NAME)), time.time())
-    except Exception as e:      # a development build goes on as before, whatever is wrong with the keys
+        return update_trust.must_be_signed(update_trust.trusted_keys(frozen()), channel)
+    except Exception as e:
         log("signed update: the keys can't be read: %r" % e, "WARNING")
-        return "mandatory" if not dev and _lists_stable_key() else setting
-    return "warn" if signed else setting
+        return _lists_key(channel)
 
 
-def _lists_stable_key() -> bool:
-    """A key for stable releases is listed, asked when the keys can't be read as they should: a fault
-    there must not turn the check of a stable release off."""
+def _lists_key(channel: str) -> bool:
+    """A key for this channel is listed, asked when the keys can't be read as they should: a fault
+    there must not turn the check off."""
+    dev = channel == "dev"
     try:
-        return update_keys.lists_stable_key()
+        return update_keys.lists_dev_key() if dev else update_keys.lists_stable_key()
     except Exception:
-        return bool(update_keys.STABLE_PUBLIC_KEY)
+        return bool(update_keys.DEV_PUBLIC_KEY if dev else update_keys.STABLE_PUBLIC_KEY)
 
 
-def check_offer(rel: Release, setting: str, tries: Sequence[tuple[float, float]] = ()) -> None:
-    """Check the signature of a stable release that must be signed, before the player is asked
-    anything or a bot or a game is stopped for it: its two small files are all this needs.
-    SignatureRefused when this copy wouldn't take the release; what passed is kept for download()."""
-    if signature_setting(rel, setting) != "mandatory":
+def check_offer(rel: Release, tries: Sequence[tuple[float, float]] = ()) -> None:
+    """Check the signature of a release that must be signed, before the player is asked anything or a
+    bot or a game is stopped for it: its two small files are all this needs. SignatureRefused when
+    this copy wouldn't take the release; what passed is kept for download()."""
+    if not must_be_signed(rel):
         return
     try:
-        _accepted_files.update(_check_signature(_signed_download(rel, "mandatory", None), rel, None, tries))
+        _accepted_files.update(_check_signature(_signed_download(rel), rel, None, tries))
     except update_trust.TrustError as e:
         raise _refused(e) from e
 
 
-def known_refusal(rel: Release, setting: str) -> UpdateError | None:
+def known_refusal(rel: Release) -> UpdateError | None:
     """Why this copy wouldn't take the release, to know before it is offered; None when it would, and
     when that can't be told now (its signature files don't come): the offer then stays, and
     check_offer() asks again once the player accepts it. One try only. Never raises."""
     try:
-        check_offer(rel, setting, SIGNATURE_TRIES[:1])
+        check_offer(rel, SIGNATURE_TRIES[:1])
     except SignatureRefused as e:
         log("the update to %s %s: %s" % (rel["version"], "can't be checked yet, offered all the same" if e.passing
                                          else "is not offered", e), "WARNING")
@@ -1435,14 +1401,13 @@ def known_refusal(rel: Release, setting: str) -> UpdateError | None:
     return None
 
 
-def download(rel: Release, progress: Callable[[int, int], object] | None = None, *, signature: str = "off",
-             warn: Callable[[str], object] | None = None) -> str:
+def download(rel: Release, progress: Callable[[int, int], object] | None = None, *, must_sign: bool = False) -> str:
     """Download the release's zip into update/; progress(done, total) -> False cancels. Returns
     the zip's path. Checks the size and, when GitHub gives one, the SHA-256. Older downloads in
     the staging folder go first; a failed or cancelled one leaves no partial file behind.
-    signature is what signature_setting() answered. With "warn", "require" or "mandatory" the
-    release's signature is checked before the zip is asked for and the zip against it; warn(why)
-    gets what didn't pass without stopping the update."""
+    must_sign is what must_be_signed() answered: the release's signature is then checked before the
+    zip is asked for, and the zip against it. Left out only by update_compat.py, which runs this very
+    code, once published, on a build that isn't signed yet."""
     _staging()
     if os.path.basename(rel["asset"]) != rel["asset"] or any(c in rel["asset"] for c in "\\/:"):
         raise UpdateError("invalid release asset name")
@@ -1459,7 +1424,7 @@ def download(rel: Release, progress: Callable[[int, int], object] | None = None,
         _signed_zips.pop(path, None)
         log("download of %s (%s) started" % (rel["asset"], rel["version"]))
         try:
-            signed = _signed_download(rel, signature, warn) if signature in update_trust.CHECKED else None
+            signed = _signed_download(rel) if must_sign else None
             if signed is not None:
                 _check_signature(signed, rel, progress)
             got = _fetch(rel, path, progress, None if signed is None else signed.check_zip)

@@ -5,7 +5,6 @@ from __future__ import annotations
 import threading
 import time
 import traceback
-from collections.abc import Sequence
 from contextlib import AbstractContextManager
 
 import wx
@@ -26,8 +25,8 @@ class UpdatesMixin(FrameParts):
         """Say how an update went, empty the staging folder, and look for a newer one in the background."""
         result = updater.take_result()
         mine = updater.installed_version()
-        # What the check of this version's signature said to the copy that downloaded it: that copy
-        # closed right after, so it is said again here, once
+        # What an older copy, which installed this version all the same, found wrong with its signature:
+        # that copy closed right after saying it, so it is said again here, once
         warned = [_("Warning about the update: {why}", why=why) for why in updater.take_warnings(mine)]
         # In the background: the update copier may still be closing, and the cleanup waits for it.
         threading.Thread(target=updater.clean, kwargs={"wait": 60}, daemon=True).start()
@@ -56,7 +55,7 @@ class UpdatesMixin(FrameParts):
                 rel = updater.check(update_channel=ch)
                 # one this copy would refuse is only logged: the same offer would come at every start
                 if (rel and rel["version"] != self.s.get("skip_version")
-                        and updater.known_refusal(rel, self.s.get("update_signature", "off")) is None):
+                        and updater.known_refusal(rel) is None):
                     wx.CallAfter(self.offer_update, rel, True)
             threading.Thread(target=look, daemon=True).start()
             applog.bootup.note("update check (%s channel) running in the background" % ch)
@@ -82,7 +81,7 @@ class UpdatesMixin(FrameParts):
                 updater.log("update check (%s), asked from the Help menu: newest %s" % (
                     ch, rel["version"] if rel else "none to see"))
                 if rel is not None and updater.is_newer(rel["version"], updater.installed_version()):
-                    refusal = updater.known_refusal(rel, self.s.get("update_signature", "off"))
+                    refusal = updater.known_refusal(rel)
             try:
                 wx.CallAfter(self._checked_updates, rel, err, refusal)
             except RuntimeError:          # the window went away meanwhile
@@ -151,18 +150,17 @@ class UpdatesMixin(FrameParts):
         if self.updating:
             return
         # What can already be known to stop the update is said now, before any game is closed for it.
-        # Reading the installation takes a while on a slow disk, and a stable release's signature files
-        # may have to be asked for again: not on the window's thread.
+        # Reading the installation takes a while on a slow disk, and the release's signature files may
+        # have to be asked for again: not on the window's thread.
         self.updating = True
-        setting = self.s.get("update_signature", "off")
-        if updater.signature_setting(rel, setting) == "mandatory":
+        if updater.must_be_signed(rel):
             self.say(_("Checking the update"))
 
         def check() -> None:
             failure: Exception | None = None
             try:
                 updater.preflight(rel)
-                updater.check_offer(rel, setting)
+                updater.check_offer(rel)
             except Exception as e:      # whatever it is, the window must be given its turn back
                 failure = e
                 if not isinstance(e, (updater.UpdateError, OSError)):
@@ -268,34 +266,24 @@ class UpdatesMixin(FrameParts):
                 return False
             return not state["cancel"]
 
-        signature = updater.signature_setting(rel, self.s.get("update_signature", "off"))
-
         def work() -> None:
             folder: str | None = None
             err: Exception | None = None
-            warnings: list[str] = []
             claim = updater.claimed("update")
             held = False
             try:
                 # The completion callback owns the claim until the copier has taken it over.
                 claim.__enter__()
                 held = True
-                if signature == "off":
-                    zip_path = updater.download(rel, progress)
-                else:
-                    zip_path = updater.download(rel, progress, signature=signature, warn=warnings.append)
+                zip_path = updater.download(rel, progress, must_sign=updater.must_be_signed(rel))
                 wx.CallAfter(self._update_progress, dlg, state, 99, 99, _("Unpacking"))
                 folder = updater.unpack(zip_path)
-                updater.keep_warnings(rel["version"], warnings)       # for the copy that starts next
             except Exception as e:
                 err = e
                 updater.log("the update to %s stopped: %s\n%s" % (rel["version"], e, traceback.format_exc()),
                             "INFO" if str(e) == "cancelled" else "WARNING")
             try:
-                if warnings:
-                    wx.CallAfter(self._update_done, dlg, rel, folder, err, claim if held else None, warnings)
-                else:
-                    wx.CallAfter(self._update_done, dlg, rel, folder, err, claim if held else None)
+                wx.CallAfter(self._update_done, dlg, rel, folder, err, claim if held else None)
             except RuntimeError:
                 if held:
                     claim.__exit__(None, None, None)
@@ -317,8 +305,7 @@ class UpdatesMixin(FrameParts):
             state["cancel"] = True
 
     def _update_done(self, dlg: wx.ProgressDialog, rel: updater.Release, folder: str | None,
-                     err: Exception | None, claim: AbstractContextManager[None] | None = None,
-                     warnings: Sequence[str] = ()) -> None:
+                     err: Exception | None, claim: AbstractContextManager[None] | None = None) -> None:
         self.updating = False
         if self.destroyed:
             if claim is not None:
@@ -332,8 +319,6 @@ class UpdatesMixin(FrameParts):
                 error(self, _("The update didn't download: {why}", why=err))
             updater.clean()
             return
-        for why in warnings:        # signed updates set to "warn": said, and the update goes on
-            self.say(_("Warning about the update: {why}", why=why))
         self._apply_downloaded_update(rel, folder, claim)
 
     def _apply_downloaded_update(self, rel: updater.Release, folder: str,

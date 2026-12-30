@@ -21,9 +21,8 @@ from conftest import returning, stand_in
 import build_exe
 import ci_build
 import sign_release
+from fake_github import RUN_ID, SHA, FakeGitHub, built as release_build
 from unclefarmer import selftest
-
-SHA = "0123456789abcdef0123456789abcdef01234567"
 
 
 def fake_folder(root: Path, leave_out: str = "") -> Path:
@@ -272,64 +271,52 @@ def published(tag: str, prerelease: bool = True, **over: Any) -> dict[str, Any]:
     return rel
 
 
-class Gh:
-    """A pretend gh CLI: the releases there are, and every command it was given."""
-
-    def __init__(self, releases: list[dict[str, Any]], digest: str | None = None) -> None:
-        self.releases, self.digest = releases, digest
-        self.calls: list[list[str]] = []
-
-    def __call__(self, args: list[str]) -> str:
-        self.calls.append(args)
-        if args[0] == "api" and "releases?per_page" in args[1]:
-            return json.dumps(self.releases)
-        if args[0] == "api":
-            tag = args[1].rsplit("/", 1)[1]
-            return json.dumps(next(r for r in self.releases if r["tag_name"] == tag))
-        if args[:2] == ["release", "delete"]:
-            self.releases = [r for r in self.releases if r["tag_name"] != args[2]]
-        elif args[:2] == ["release", "create"]:
-            files = [a for a in args[3:] if os.path.isfile(a)]
-            assets = [{"name": os.path.basename(f), "digest": self.digest or "sha256:" + hashlib.sha256(
-                Path(f).read_bytes()).hexdigest()} for f in files]
-            self.releases.insert(0, published(args[2], prerelease="--prerelease" in args, assets=assets))
-        return ""
-
-    def deleted(self) -> list[str]:
-        return [c[2] for c in self.calls if c[:2] == ["release", "delete"]]
+DEV = "0.9.0-dev.57"
 
 
-def built_zip(tmp_path: Path) -> Path:
-    (tmp_path / "ci").mkdir()
-    return zipped(fake_folder(tmp_path / "f"), tmp_path / "ci" / "UncleFarmer-dev-0123456.zip")
+@pytest.fixture(autouse=True)
+def no_waiting(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(ci_build, "DRAFT_WAIT", 0.0)
+
+
+def unsigned(tmp_path: Path, gh: FakeGitHub, version: str = DEV, sha: str = SHA, repo: str = "o/r",
+             keep: int = ci_build.DEV_KEEP) -> str:
+    """Publish a build whose version lists no key for development builds (test_dev_publishing has the
+    signed ones)."""
+    zip_path = release_build(tmp_path / "ci", DEV)
+    return ci_build.publish_dev(ci_build.the_build("dev", zip_path, RUN_ID, version, sha, repo), keep=keep, run=gh)
+
+
+def deleted(gh: FakeGitHub) -> list[str]:
+    return [c[2] for c in gh.calls if c[:2] == ["release", "delete"]]
 
 
 def test_a_dev_build_is_published_as_a_pre_release_never_latest(tmp_path: Path) -> None:
-    gh = Gh([published("v0.9.0", prerelease=False)])
-    z = built_zip(tmp_path)
-    tag = ci_build.publish_dev(str(z), "0.9.0-dev.57", SHA, repo="o/uncle-farmer", run=gh)
-    assert tag == "v0.9.0-dev.57"
-    create = next(c for c in gh.calls if c[:2] == ["release", "create"])
-    assert create[2] == "v0.9.0-dev.57"
-    assert {"--prerelease", "--latest=false"} <= set(create)
-    assert create[create.index("--target") + 1] == SHA and create[create.index("--repo") + 1] == "o/uncle-farmer"
-    uploads = [os.path.basename(a) for a in create if os.path.isfile(a)]
+    gh = FakeGitHub(tmp_path / "gh", DEV, [])
+    gh.add("0.9.0")
+    assert unsigned(tmp_path, gh) == "v" + DEV
+    create, change = gh.changes()
+    assert create[2] == "v" + DEV and {"--prerelease", "--draft"} <= set(create)
+    assert create[create.index("--target") + 1] == SHA and create[create.index("--repo") + 1] == "o/r"
+    assert "PATCH" in change and "make_latest=false" in change
+    uploads = [os.path.basename(a) for a in create[:create.index("--repo")] if os.path.isfile(a)]
     assert uploads == ["UncleFarmer-0.9.0-dev.57.zip", "UncleFarmer-0.9.0-dev.57.zip.sha256"]
     sha_file = tmp_path / "ci" / "publish" / "UncleFarmer-0.9.0-dev.57.zip.sha256"
-    assert sha_file.read_text(encoding="ascii").split()[0] == hashlib.sha256(z.read_bytes()).hexdigest()
-    assert gh.deleted() == []                                  # the stable release is never touched
+    zip_path = tmp_path / "ci" / "UncleFarmer-dev-0123456.zip"
+    assert sha_file.read_text(encoding="ascii").split()[0] == hashlib.sha256(zip_path.read_bytes()).hexdigest()
+    assert gh.published() == ["v0.9.0", "v" + DEV]              # the stable release is never touched
 
 
 def test_only_the_newest_dev_pre_releases_are_kept(tmp_path: Path) -> None:
-    old = [published("v0.9.0-dev.%d" % n) for n in range(40, 52)]          # 12 older dev builds
-    others = [published("v0.9.0", prerelease=False), published("v0.8.0", prerelease=False),
-              published("v0.9.0-dev.1", prerelease=False),               # dev-shaped, but not a pre-release
-              published("v1.0.0-beta.1"), published("nightly")]          # pre-releases, but not dev builds
-    gh = Gh(old + others)
-    ci_build.publish_dev(str(built_zip(tmp_path)), "0.9.0-dev.57", SHA, keep=10, repo="o/r", run=gh)
-    assert sorted(gh.deleted()) == ["v0.9.0-dev.40", "v0.9.0-dev.41", "v0.9.0-dev.42"]
-    left = {r["tag_name"] for r in gh.releases}
-    assert {r["tag_name"] for r in others} <= left and "v0.9.0-dev.57" in left
+    gh = FakeGitHub(tmp_path / "gh", DEV, [])
+    for number in range(40, 52):                               # 12 older dev builds
+        gh.add("0.9.0-dev.%d" % number)
+    others = [gh.add("0.9.0"), gh.add("0.8.0"),
+              gh.add("0.9.0-dev.1", prerelease=False),         # dev-shaped, but not a pre-release
+              gh.add("1.0.0-beta.1", prerelease=True), gh.add("x", tag_name="nightly", prerelease=True)]
+    unsigned(tmp_path, gh, keep=10)
+    assert sorted(deleted(gh)) == ["v0.9.0-dev.40", "v0.9.0-dev.41", "v0.9.0-dev.42"]
+    assert all(r in gh.releases for r in others) and "v" + DEV in gh.published()
 
 
 def test_prune_orders_by_version_not_by_text() -> None:
@@ -338,24 +325,27 @@ def test_prune_orders_by_version_not_by_text() -> None:
     assert ci_build.to_prune(rels, 0) == ci_build.to_prune(rels, 1)      # the newest always stays
 
 
-def test_a_re_run_replaces_its_own_pre_release(tmp_path: Path) -> None:
-    gh = Gh([published("v0.9.0-dev.57")])
-    ci_build.publish_dev(str(built_zip(tmp_path)), "0.9.0-dev.57", SHA, repo="o/r", run=gh)
-    assert gh.deleted() == ["v0.9.0-dev.57"]
-    assert [r["tag_name"] for r in gh.releases] == ["v0.9.0-dev.57"]
+def test_a_re_run_of_an_unsigned_build_replaces_its_own_pre_release(tmp_path: Path) -> None:
+    gh = FakeGitHub(tmp_path / "gh", DEV, [])
+    earlier, draft = gh.add(DEV), gh.add(DEV, draft=True)
+    unsigned(tmp_path, gh)
+    assert deleted(gh) == ["v" + DEV] and gh.published() == ["v" + DEV]
+    assert earlier not in gh.releases and draft not in gh.releases
 
 
 def test_a_stable_release_with_that_tag_is_never_replaced(tmp_path: Path) -> None:
-    gh = Gh([published("v0.9.0-dev.57", prerelease=False)])
+    gh = FakeGitHub(tmp_path / "gh", DEV, [])
+    gh.add(DEV, prerelease=False)
     with pytest.raises(SystemExit):
-        ci_build.publish_dev(str(built_zip(tmp_path)), "0.9.0-dev.57", SHA, repo="o/r", run=gh)
-    assert gh.deleted() == [] and not any(c[:2] == ["release", "create"] for c in gh.calls)
+        unsigned(tmp_path, gh)
+    assert gh.changes() == []
 
 
-def test_a_published_zip_with_another_checksum_fails_the_job(tmp_path: Path) -> None:
-    gh = Gh([], digest="sha256:" + "00" * 32)
+def test_a_zip_that_reaches_github_with_another_checksum_is_not_published(tmp_path: Path) -> None:
+    gh = FakeGitHub(tmp_path / "gh", DEV, [], trouble="a damaged file")
     with pytest.raises(SystemExit):
-        ci_build.publish_dev(str(built_zip(tmp_path)), "0.9.0-dev.57", SHA, repo="o/r", run=gh)
+        unsigned(tmp_path, gh)
+    assert gh.releases == []
 
 
 @pytest.mark.parametrize("version, sha, repo", [
@@ -367,9 +357,9 @@ def test_a_published_zip_with_another_checksum_fails_the_job(tmp_path: Path) -> 
 def test_publishing_needs_a_dev_version_a_commit_and_a_repository(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
                                                                   version: str, sha: str, repo: str) -> None:
     monkeypatch.delenv("GITHUB_REPOSITORY", raising=False)
-    gh = Gh([])
+    gh = FakeGitHub(tmp_path / "gh", DEV, [])
     with pytest.raises(SystemExit):
-        ci_build.publish_dev(str(built_zip(tmp_path)), version, sha, repo=repo, run=gh)
+        unsigned(tmp_path, gh, version, sha, repo)
     assert gh.calls == []
 
 
@@ -381,81 +371,70 @@ def workflow() -> tuple[str, dict[str, str]]:
     return head, dict(zip(pieces[1::2], pieces[2::2]))
 
 
-def test_the_workflow_publishes_dev_builds_only_from_dev_with_write_access_there_only() -> None:
+@pytest.mark.parametrize("channel, signer, taker, command, goes_on", [
+    ("dev", "sign-dev", "publish-dev", "publish-dev",
+     "(needs.sign-dev.outputs.signature == 'yes' || needs.sign-dev.outputs.signature == 'no')"),
+    ("master", "sign-stable", "draft-stable", "draft-stable", "needs.sign-stable.outputs.signature == 'yes'")])
+def test_the_workflow_signs_in_one_job_and_checks_in_another(channel: str, signer: str, taker: str, command: str,
+                                                             goes_on: str) -> None:
+    """The two channels alike: what the signing job made goes out only once a job without the secrets
+    has checked it, and whatever fails there fails the run."""
     head, jobs = workflow()
-    text = head + "".join(jobs.values())
-    publish, sign = jobs.pop("publish-dev"), jobs.pop("sign-dev")
-    del jobs["sign-stable"], jobs["draft-stable"], jobs["leftover-draft"]     # the stable releases' own: tested below
-    others = "".join(jobs.values())
-    assert "permissions:\n  contents: read\n" in head                 # the default stays read-only
-    assert "contents: write" not in others + sign                     # no other job may write
-    assert "contents: write" in publish and "needs: [build, sign-dev]" in publish
-    dev_only = "github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'"
-    # published once the build passed, whatever became of the signing
-    assert "if: ${{ !cancelled() && needs.build.result == 'success' && %s }}" % dev_only in publish
-    assert "ci_build.py publish-dev" in publish and "--signature-dir dist/sign" in publish
-    # the two secrets: in the signing step only, in a job that can't write, for dev only
-    assert "${{ secrets." not in head + others + publish and "secrets: inherit" not in text
-    assert sign.count("${{ secrets.") == 2 and "if: %s\n" % dev_only in sign and "needs: [build]" in sign
-    assert "continue-on-error: true" in sign and "uv sync --locked --only-group signing" in sign
-    assert "enable-cache: false" in sign                              # no cache another job wrote beside the key
-    step = sign.split("- name: Sign the build", 1)[1].split("- name:", 1)[0]
-    assert step.count("${{ secrets.") == 2 and "sign_release.py ci-sign" in step
-    # beside the secrets: the synced environment's own python, and one checked version of uv
-    assert ".venv/Scripts/python.exe sign_release.py ci-sign" in step and "uv run" not in step
-    uv = sign.split("- name: Set up uv", 1)[1].split("- name:", 1)[0]
-    assert re.search(r'\n          version: "\d+\.\d+\.\d+"\n          checksum: "[0-9a-f]{64}"\n', uv)
-    # publish-dev acts on what ci-sign said, and tries the signature's download more than once
-    assert "SIGNATURE: ${{ needs.sign-dev.outputs.signature }}" in publish and '--signature "$SIGNATURE"' in publish
-    fetch = publish.split("- name: Fetch its signature", 1)[1].split("- name:", 1)[0]
-    assert "for attempt in 1 2 3" in fetch and "rm -rf dist/sign" in fetch and "continue-on-error: true" in fetch
-    # both are built and uploaded by the same job, which publishes nothing
-    assert "github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/master'" in others
-    assert "release_version: ${{ steps.build.outputs.release_version }}" in others
-
-
-def test_the_workflow_signs_and_drafts_stable_releases_only_from_master() -> None:
-    head, jobs = workflow()
-    sign, draft = jobs.pop("sign-stable"), jobs.pop("draft-stable")
-    master_only = "if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'"
-    assert master_only + "\n" in sign and "needs: [build]" in sign
-    assert master_only + " && needs.sign-stable.outputs.signature == 'yes'\n" in draft
-    assert "needs: [build, sign-stable]" in draft
-    # whatever fails there fails the run
-    assert "continue-on-error" not in sign + draft and "always()" not in draft and "cancelled()" not in draft
-    # the stable key's secrets: in the signing step alone, in a job that can't write
-    everything_else = head + "".join(jobs.values()) + draft
-    assert "_MASTER" not in everything_else and "${{ secrets." not in draft
-    step = sign.split("- name: Sign the release", 1)[1].split("- name:", 1)[0]
-    assert sign.count("${{ secrets.") == step.count("${{ secrets.") == 2
-    for name in sign_release.SECRETS["master"]:
-        assert "%s: ${{ secrets.%s }}\n" % (name, name) in step
-    assert "contents: write" not in sign and "contents: read" in sign
-    assert ".venv/Scripts/python.exe sign_release.py ci-sign \"$zip\" --channel master" in step and "uv run" not in step
-    # the draft: signed files only, checked and made by one command, never told to strand players
-    assert "ci_build.py draft-stable" in draft and "--strand-older-copies" not in draft
-    assert "gh release" not in sign + draft
+    sign, take = jobs.pop(signer), jobs.pop(taker)
+    only = "if: github.event_name != 'pull_request' && github.ref == 'refs/heads/%s'" % channel
+    assert only + "\n" in sign and "needs: [build]" in sign
+    assert "%s && %s\n" % (only, goes_on) in take and "needs: [build, %s]" % signer in take
+    assert "continue-on-error" not in sign + take and "always()" not in take and "cancelled()" not in take
+    # the key's two secrets: in the signing step alone, in a job that can't write
+    everything_else = head + "".join(jobs.values()) + take
+    step = sign.split("- name: Sign the ", 1)[1].split("- name:", 1)[0]
+    assert sign.count("${{ secrets.") == step.count("${{ secrets.") == 2 and "${{ secrets." not in take
+    for name in sign_release.SECRETS[channel]:
+        assert "%s: ${{ secrets.%s }}\n" % (name, name) in step and name not in everything_else
+    assert "contents: write" not in sign and "contents: read" in sign and "contents: write" in take
+    # beside them: the synced environment's own python
+    assert ".venv/Scripts/python.exe sign_release.py ci-sign \"$zip\" --channel %s" % channel in step
+    assert not re.search(r"(?m)^ *[^#\s].*uv run", sign + take)
+    # signed files only, checked and put on GitHub by one command, never told to strand players
+    assert ".venv/Scripts/python.exe ci_build.py %s" % command in take and "--signature-dir dist/sign" in take
+    assert "--strand-older-copies" not in take and "gh release" not in sign + take
     # both compare the zip they fetched with what the build job said before it ran anything old
     assert "sha256: ${{ steps.build.outputs.sha256 }}\n" in jobs["build"]
-    for job in (sign, draft):
+    for job in (sign, take):
         assert "uv sync --locked --only-group signing" in job and "enable-cache: false" in job
         assert "ZIP_SHA256: ${{ needs.build.outputs.sha256 }}\n" in job and '--sha256 "$ZIP_SHA256"' in job
-    assert '--run "$GITHUB_RUN_ID"' in draft
+        assert "runs-on: windows-latest" in job
+    assert '--run "$GITHUB_RUN_ID"' in take
     # a version already out is never signed again: that is known before the step with the secrets
     asked = sign.split("- name: See whether", 1)[1].split("- name:", 1)[0]
     assert "id: version\n" in asked and "ci_build.py is-published" in asked
     assert "if: steps.version.outputs.published == 'no'\n" in step and "${{ secrets." not in asked
-    # after a failure anywhere: a job that names the drafts left, and holds no secret and changes nothing
+
+
+def test_no_other_job_of_the_workflow_writes_or_holds_a_secret() -> None:
+    head, jobs = workflow()
+    text = head + "".join(jobs.values())
+    assert "permissions:\n  contents: read\n" in head and "secrets: inherit" not in text      # the default: read-only
+    assert text.count("${{ secrets.") == 4
+    assert sorted(n for n, job in jobs.items() if "contents: write" in job) == [
+        "draft-stable", "leftover-draft", "publish-dev"]
+    # both channels are built and uploaded by the same job, which publishes nothing
+    assert "github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/master'" in jobs["build"]
+    assert "release_version: ${{ steps.build.outputs.release_version }}" in jobs["build"]
+
+
+def test_the_workflow_names_the_drafts_left_after_a_failure_on_master() -> None:
+    """After a failure anywhere: a job that holds no secret and changes nothing."""
+    _head, jobs = workflow()
     left = jobs["leftover-draft"]
     named = re.search(r"needs: \[(.*)\]", left)
-    assert named and set(named[1].split(", ")) == {*jobs, "draft-stable", "sign-stable"} - {
-        "sign-dev", "publish-dev", "leftover-draft"}
+    assert named and set(named[1].split(", ")) == jobs.keys() - {"sign-dev", "publish-dev", "leftover-draft"}
     assert "contains(needs.*.result, 'failure')" in left and "github.ref == 'refs/heads/master' }}\n" in left
     assert "ci_build.py leftover-draft\n" in left and "${{ secrets." not in left and left.count("run:") == 1
     # one version of uv beside the keys, changed in every place together
-    pins = re.findall(r'\n          version: "(\S+)"\n          checksum: "([0-9a-f]{64})"\n',
-                      sign + draft + jobs["sign-dev"])
-    assert len(pins) == 3 and len(set(pins)) == 1
+    pins = [re.findall(r'\n          version: "(\S+)"\n          checksum: "([0-9a-f]{64})"\n', jobs[name])
+            for name in ("sign-dev", "publish-dev", "sign-stable", "draft-stable")]
+    assert all(len(found) == 1 for found in pins) and len({found[0] for found in pins}) == 1
 
 
 @pytest.mark.skipif(shutil.which("uv") is None, reason="needs uv to inspect the lock")
@@ -486,15 +465,19 @@ def test_uv_profiling_dependencies_are_opt_in() -> None:
         assert package in profiling
 
 
+def published_notes(tmp_path: Path) -> str:
+    gh = FakeGitHub(tmp_path / "gh", DEV, [])
+    unsigned(tmp_path, gh)
+    create = gh.changes()[0]
+    return Path(create[create.index("--notes-file") + 1]).read_text(encoding="utf-8")
+
+
 def test_a_dev_build_says_what_has_changed_so_far(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     (tmp_path / "CHANGELOG.md").write_text(
         "# What's new\n\n## Unreleased\n\n- A new thing for the Dev channel.\n\n## 1.2.0\n\n- Older news.\n",
         encoding="utf-8")
     monkeypatch.setattr(ci_build, "ROOT", str(tmp_path))
-    gh = Gh([])
-    ci_build.publish_dev(str(built_zip(tmp_path)), "0.9.0-dev.57", SHA, repo="o/r", run=gh)
-    create = next(c for c in gh.calls if c[:2] == ["release", "create"])
-    notes = create[create.index("--notes") + 1]
+    notes = published_notes(tmp_path)
     assert "A new thing for the Dev channel." in notes and "Older news." not in notes
     assert notes.startswith("Development build 0.9.0-dev.57")
 
@@ -506,11 +489,7 @@ def test_a_dev_build_without_news_still_publishes(tmp_path: Path, monkeypatch: p
     if changelog is not None:
         (tmp_path / "CHANGELOG.md").write_text(changelog, encoding="utf-8")
     monkeypatch.setattr(ci_build, "ROOT", str(tmp_path))
-    gh = Gh([])
-    ci_build.publish_dev(str(built_zip(tmp_path)), "0.9.0-dev.57", SHA, repo="o/r", run=gh)
-    create = next(c for c in gh.calls if c[:2] == ["release", "create"])
-    notes = create[create.index("--notes") + 1]
-    assert notes == ci_build.dev_notes("0.9.0-dev.57", SHA)
+    assert published_notes(tmp_path) == ci_build.dev_notes(DEV, SHA)
 
 
 def test_the_news_in_the_notes_is_cut_to_fit(tmp_path: Path) -> None:

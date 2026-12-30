@@ -225,3 +225,6 @@ def test_the_release_offered_to_old_copies_carries_the_signature_files(tmp_path:
     rel = pick(answer)
     assert rel is not None and rel["asset"] == "UncleFarmer-%s.zip" % version
     assert rel["size"] == 16 and len(rel["sha256"]) == 64
+    # this code of ours runs there once published, on a build that isn't signed yet: it must not ask for
+    # the check, or no build could ever follow this one
+    assert "path = updater.download(rel)\n" in update_compat.OLD_APP

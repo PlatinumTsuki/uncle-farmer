@@ -1,6 +1,6 @@
 # pyright: reportPrivateUsage=false
-"""Checking a signed update (update_trust.py): what is accepted, what is refused and why, the
-modes, and the remembered state. Only TEST ONLY keys (update_test_key.py)."""
+"""Checking a signed update (update_trust.py): what is accepted, what is refused and why, and the
+remembered state. Only TEST ONLY keys (update_test_key.py)."""
 
 import base64
 import hashlib
@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 from update_test_key import BACKUP, KEYS, OTHER, PRIMARY, ZIP, encode, fields, public_bytes, sign, trusted
 
-from unclefarmer import ed25519, settings, update_keys, update_trust, updater
+from unclefarmer import ed25519, update_keys, update_trust, updater
 from unclefarmer.update_keys import TrustedKey
 from unclefarmer.update_trust import Seen, State, TrustError
 
@@ -263,34 +263,6 @@ def test_another_zip_is_refused(size: int, sha256: str) -> None:
     assert caught.value.reason == "zip"
 
 
-def test_the_modes() -> None:
-    mode = update_trust.effective_mode
-    assert mode("off", KEYS, State(), NOW) == "off"
-    assert mode("something", KEYS, State(), NOW) == "off"
-    assert mode("warn", [], State(), NOW) == "warn"
-    assert mode("require", KEYS, State(), NOW) == "require"
-    # with nothing usable in the app, require never blocks
-    assert mode("require", [], State(), NOW) == "warn"
-    assert mode("require", [{**trusted(), "public_key": "?"}], State(), NOW) == "warn"
-    assert mode("require", [trusted(valid_until="2020-01-01T00:00:00Z")], State(), NOW) == "warn"
-    assert mode("require", [trusted()], State(revoked_keys=frozenset({PRIMARY})), NOW) == "warn"
-    # a key of one channel makes require act on that one only, and the backup alone on none
-    dev: list[TrustedKey] = [{**trusted(), "channel": "dev"}, trusted(BACKUP, "backup")]
-    assert mode("require", dev, State(), NOW, "dev") == "require"
-    assert mode("require", dev, State(), NOW, "master") == "warn"
-    assert mode("require", [trusted(BACKUP, "backup")], State(), NOW) == "warn"
-    # once the listed primary key is withdrawn, the backup key keeps require on
-    assert mode("require", dev, State(revoked_keys=frozenset({PRIMARY})), NOW, "dev") == "require"
-
-
-def test_a_missing_manifest_is_refused_only_once_the_channel_was_signed() -> None:
-    signed = State({"master": Seen(1, "2.0.0")})
-    assert update_trust.missing_is_refused("require", signed, "master")
-    assert not update_trust.missing_is_refused("require", signed, "dev")
-    assert not update_trust.missing_is_refused("require", State(), "master")
-    assert not update_trust.missing_is_refused("warn", signed, "master")
-
-
 def tree(folder: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[dict[str, update_trust.SignedFile], list[float]]:
     """Two unpacked files as signed, and the waits made while checking them."""
     files: dict[str, update_trust.SignedFile] = {}
@@ -386,22 +358,9 @@ def test_versions_are_ordered_as_the_updater_orders_them() -> None:
     assert all(update_trust.version_numbers(v) == updater.version_tuple(v) for v in ordered)
 
 
-def test_the_setting_is_off_and_a_wrong_value_falls_back_to_off() -> None:
-    assert settings.APP_DEFAULTS["update_signature"] == "off"
-    for value in ("off", "warn", "require"):
-        assert settings.AppSettings.model_validate({"update_signature": value}).update_signature == value
-    for value in ("yes", "mandatory", "skip-stable-check"):
-        with pytest.raises(ValueError):
-            settings.AppSettings.model_validate({"update_signature": value})
-
-
 def test_the_test_keys_are_not_in_the_app() -> None:
     text = Path(update_keys.__file__).read_text(encoding="utf-8")
     assert "TEST-ONLY" not in text
     embedded = [k["public_key"] for k in update_keys._ENTRIES]
     for key_id in (PRIMARY, BACKUP, OTHER):
         assert base64.b64encode(public_bytes(key_id)).decode() not in embedded
-
-
-def test_require_is_never_shipped_as_the_default_without_a_key() -> None:
-    assert settings.APP_DEFAULTS["update_signature"] != "require" or update_keys.KEYS

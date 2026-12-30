@@ -257,7 +257,7 @@ def test_worker_unexpected_exception_always_completes_and_holds_claim(app: Path,
     def call_after(callback: Callable[..., Any], *args: Any) -> None:
         callback(*args)
     monkeypatch.setattr(updates.wx, "CallAfter", call_after)
-    def boom(*args: Any) -> Any:
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise RuntimeError("unexpected worker failure")
     monkeypatch.setattr(updater, "download", boom)
     def done(dlg: Any, rel: Any, folder: Any, error: Exception | None, *args: Any) -> None:
@@ -605,7 +605,7 @@ def test_worker_failure_closes_progress_and_resets_state(app: Path, monkeypatch:
     monkeypatch.setattr(updates.threading, "Thread", Started)
     def call_after(callback: Callable[..., Any], *args: Any) -> None:
         callback(*args)
-    def failed(*args: Any) -> Any:
+    def failed(*args: Any, **kwargs: Any) -> Any:
         raise RuntimeError("unexpected download failure")
     def error(parent: Any, message: str, *args: Any) -> None:
         errors.append(message)

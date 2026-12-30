@@ -10,8 +10,8 @@ UNCLEFARMER_UPDATE_TEST_KEYS names). It checks the signature, the version, chann
 zip's size and SHA-256 and each file in it. It cannot know which releases a copy has already seen,
 so an old release whose signature hasn't expired passes.
 
-sign_release.py runs the same check on what it has just signed. ci_build.py draft-stable uses
-check_as_installed, which takes a stable release exactly as a player's copy does.
+sign_release.py runs the same check on what it has just signed. ci_build.py (publish-dev and
+draft-stable) uses check_as_installed, which takes a release exactly as a player's copy does.
 """
 
 from __future__ import annotations
@@ -79,14 +79,12 @@ def check(zip_path: str, manifest: bytes, signature: bytes, keys: list[TrustedKe
 
 
 def check_as_installed(zip_path: str, manifest: bytes, signature: bytes, keys: list[TrustedKey]) -> None:
-    """Take a stable release as an installed copy holding these keys does, step by step, with the
-    app's own code (update_trust.SignedDownload in "mandatory"): the two files, the zip, then what
-    unpacks from it. Problem when that copy would refuse it, or would not check it at all."""
+    """Take a release as an installed copy holding these keys does, step by step, with the app's own
+    code (update_trust.SignedDownload): the two files, the zip, then what unpacks from it. Problem
+    when that copy would refuse it, or would not check it at all."""
     version, channel = build_info(zip_path)
-    if channel != "master":
-        raise Problem("%s is not a stable release" % version)
-    if not update_trust.must_be_signed(keys):
-        raise Problem("this version's update_keys.py lists no usable key for stable releases")
+    if not update_trust.must_be_signed(keys, channel):
+        raise Problem("this version's update_keys.py lists no usable key for the %s channel" % channel)
     size, now = os.path.getsize(zip_path), time.time()
     files = {update_trust.manifest_name(version): manifest, update_trust.signature_name(version): signature}
 
@@ -98,8 +96,8 @@ def check_as_installed(zip_path: str, manifest: bytes, signature: bytes, keys: l
 
     with tempfile.TemporaryDirectory() as folder:
         signed = update_trust.SignedDownload(
-            "mandatory", keys=keys, state_path=os.path.join(folder, update_trust.STATE_NAME), version=version,
-            channel=channel, asset="UncleFarmer-%s.zip" % version, size=size, warn=None, log=log)
+            keys=keys, state_path=os.path.join(folder, update_trust.STATE_NAME), version=version, channel=channel,
+            asset="UncleFarmer-%s.zip" % version, size=size, log=log)
         try:
             signed.manifest(["the manifest"], ["the signature"], fetch)
             signed.check_zip(size, file_sha256(zip_path))
