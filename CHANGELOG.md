@@ -2,9 +2,15 @@
 
 ## Unreleased
 
+**Signed stable releases** (untested in the app)
+
+- Uncle Farmer is ready to accept only signed stable releases. This starts once the key that signs them is made and added to the app. Until then, nothing changes.
+- From then on, an update to a stable release that isn't signed, or whose files aren't the signed ones, is refused, whatever `update_signature` holds in `settings.json`. The message says why, your version stays as it was, and you can try again later. An expired signature never stops an update.
+- For whoever releases: CI's run on `master` signs the release, checks it as a player's copy would, and makes a draft that a person publishes. When anything is wrong the run fails and there is no draft. `release.py` then only builds locally (`CONTRIBUTING.md`, "Releasing", and `docs/UPDATER_SIGNING.md`).
+
 **Signed development builds** (untested in the app)
 
-- CI now signs the development builds, and a copy on the Dev release channel checks a new build's signature from the next update after this one. What is wrong with it is said once downloaded and again after the restart, and the update goes on all the same (an expired signature only goes to the log). A check that passed is written to `logs/updater/updater.log`. Stable releases are unchanged (`docs/UPDATER_SIGNING.md`).
+- CI now signs the development builds, and a copy on the Dev release channel checks a new build's signature from the next update after this one. What is wrong with it is said once downloaded and again after the restart, and the update goes on all the same (an expired signature only goes to the log). A check that passed is written to `logs/updater/updater.log` (`docs/UPDATER_SIGNING.md`).
 
 **Teleport skills among monsters, the hearthstone box, results after farming** (untested in game)
 
