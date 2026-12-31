@@ -276,7 +276,8 @@ class HealthMixin(Parts):
                 continue
             if now - since < 3:
                 continue
-            if kind == "hp" and getattr(self, "_heals", False):
+            book = getattr(self, "skillbook", None)      # (read again after a pause: the heal may be gone)
+            if kind == "hp" and getattr(self, "_heals", False) and (book is None or book.ok and book.healer()):
                 if kind not in self._potions_warned_out:
                     self._potions_warned_out.add(kind)
                     self.log(_("no red potions left - healing with skills only"), speak=True)
@@ -732,6 +733,10 @@ class HealthMixin(Parts):
         quiet = (self.mp_share >= getattr(self, "mp_mark", 80.0) + 10 if self.mp_share is not None
                  else not self.p.get("mp_use", True))
         quiet = quiet and not (dispels and (self.in_fight or pending_dispel)) and not self._mp_refresh_due()
+        # (a heal counted on with MP potions off: in a fight, whether it can still be cast is what holds the
+        # red potions back, so that reading isn't left to grow old)
+        if not self.p.get("mp_use", True) and getattr(self, "_heals", False) and self.in_fight:
+            quiet = False
         if self.agent_ask:
             every = ASK_QUIET if quiet else ASK_EVERY
         else:

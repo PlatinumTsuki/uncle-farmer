@@ -151,6 +151,7 @@ class TravelMixin(Parts):
     STONE_WAIT = 8.0
     SPELL_TRIES = 3       # a teleport skill broken off (a hit, no menu) this often in one trip is left out
     DOOR_ASTRAY = 2       # a walk for an exit that ends on a third map this often in one trip: the exit is left out
+    homed_moves = 0       # times the hearthstone took us (go_home): no doing of an exit a walk was heading for
     # Longest wait on a ride map (atlas.is_ride) for the game to move us on: flights took about
     # 25 s and cable cars 37 s in the logs; well past that the ride has gone wrong.
     RIDE_WAIT = 180.0
@@ -201,6 +202,7 @@ class TravelMixin(Parts):
                         me = self.me()
                         if math.hypot(me["x"] - was["x"], me["y"] - was["y"]) < 15:
                             continue
+                    self.homed_moves += 1
                     self.log(_("home: {map}", map=atlas.label(self.map_id())), speak=True)
                     self.learn_hearth_home()
                     return True
@@ -501,7 +503,7 @@ class TravelMixin(Parts):
                        map=atlas.label(leg["map"]), dest=atlas.label(leg["dest"])))
             return
         homed = poisonmap.walks_homed(self)
-        unstuck = getattr(self, "unstuck_moves", 0)
+        moved = self._moved_otherwise()
         with poisonmap.planned(self, leg):
             self.cross_exit(leg)
         if poisonmap.walks_homed(self) != homed:
@@ -521,7 +523,7 @@ class TravelMixin(Parts):
                            "have it yet, please report it: {row}",
                            map=atlas.label(leg["map"]), dest=atlas.label(leg["dest"]),
                            x=int(cell[0]), y=int(cell[1]), row=row))
-        elif leg.get("dest") is not None and getattr(self, "unstuck_moves", 0) == unstuck:
+        elif leg.get("dest") is not None and self._moved_otherwise() == moved:
             self._note_astray(leg, avoid, failed)
         if leg.get("dest") is None and self.map_id() == leg["map"]:
             failed["gang_exit"] = failed.get("gang_exit", 0) + 1
@@ -529,6 +531,11 @@ class TravelMixin(Parts):
                 avoid.add("gang_exit")
                 self.log(_("{map}: walking out through its exit didn't take me out", map=atlas.label(leg["map"])),
                          speak=True)
+
+    def _moved_otherwise(self) -> tuple[int, int, int]:
+        """Counts of the moves that are no exit's doing: by hand in a pause (or after a wait, a server
+        back), by getting unstuck, by the hearthstone. A walk across which one changed judges no exit."""
+        return getattr(self, "pause_moves", 0), getattr(self, "unstuck_moves", 0), self.homed_moves
 
     def _note_astray(self, leg: dict[str, Any], avoid: set[Any], failed: dict[Any, int]) -> None:
         """The walk for a planned exit didn't end on its destination. Still on its map: it may be tried

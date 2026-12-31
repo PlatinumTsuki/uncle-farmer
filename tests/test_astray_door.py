@@ -205,6 +205,37 @@ def test_a_walk_the_hearthstone_ended_counts_nothing(monkeypatch: pytest.MonkeyP
     assert failed == {}
 
 
+def test_a_move_by_hand_in_a_pause_is_no_doing_of_the_exit() -> None:
+    b = Walker({})
+
+    def cross(leg: dict[str, Any]) -> None:
+        b.__dict__["pause_moves"] = b.__dict__.get("pause_moves", 0) + 1      # moved by hand in a pause
+        b._map = ELSEWHERE
+    b.cross_exit = cross
+    failed: dict[Any, int] = {}
+    avoid: set[Any] = set()
+    for _try in range(3):
+        b._map = START
+        b._take_exit(door(START, GOAL), avoid, failed)
+    assert failed == {} and avoid == set() and not b.lines
+
+
+def test_a_walk_out_of_a_zone_that_ends_at_the_hearthstone_counts_nothing() -> None:
+    # engine/hazards takes the stone when the walk out of a zone fails: the exit led nowhere
+    b = Walker({})
+
+    def cross(leg: dict[str, Any]) -> None:
+        b.map_id = lambda: ELSEWHERE if b.keys else START       # type: ignore[method-assign]
+        b.settled = ELSEWHERE
+        b.learn_hearth_home = lambda: None                     # type: ignore[method-assign]
+        assert b.go_home(tries=1)
+    b.p["hearthstone_key"] = "h"
+    b.cross_exit = cross
+    failed: dict[Any, int] = {}
+    b._take_exit(door(START, GOAL), set(), failed)
+    assert failed == {} and b.homed_moves == 1
+
+
 def test_a_way_out_with_no_destination_in_the_data_is_not_judged_here() -> None:
     b = Walker({(START, 0): ELSEWHERE})
     way_out = {**door(START, GOAL), "dest": None}

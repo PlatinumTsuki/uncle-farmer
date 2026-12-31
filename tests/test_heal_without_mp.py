@@ -10,10 +10,11 @@ import pytest
 from conftest import Clock, as_kind, returning, stand_in
 from test_health_extra import H, FakeBook
 
-from unclefarmer import gamekeys
+from unclefarmer import atlas, gamekeys
 from unclefarmer.clock import CLOCK
 from unclefarmer.engine import beasts, pets
-from unclefarmer.engine.botparts import health
+from unclefarmer.engine.botparts import farming, health
+from unclefarmer.engine.botparts.base import Stopped
 from unclefarmer.engine.botparts.farming import FarmingMixin
 from unclefarmer.engine.combat import SkillBook
 
@@ -139,14 +140,71 @@ def test_the_pets_heal_is_judged_as_before(clock: Clock) -> None:
     assert pets.heal_coming(h, 80.0, clock.now)         # type: ignore[arg-type]  # MP unknown to it, as before
 
 
-def test_no_walk_out_of_town_to_heal_with_no_magic(clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("mp,walks", [(500, [(30.0, 30.0)]), (5, [])])
+def test_no_walk_out_of_town_to_heal_with_no_magic(mp: int, walks: list[tuple[float, float]], clock: Clock,
+                                                   monkeypatch: pytest.MonkeyPatch) -> None:
+    """In the safe zone at (1, 1), with a spot to cast from at (30, 30)."""
     monkeypatch.setattr(beasts, "owned", returning([]))
+
+    def cast_spot(_mid: int, _cell: object) -> tuple[int, tuple[int, int]]:
+        return 10, (30, 30)
+
+    def in_safe_zone(_mid: int, x: float, _y: float) -> bool:
+        return x < 30
+    monkeypatch.setattr(farming.travel, "cast_spot", cast_spot)
+    monkeypatch.setattr(atlas, "in_safe_zone", in_safe_zone)
     h = healer(kind=Town)
     assert isinstance(h, Town)
     h.skillbook.own_heal_mark = returning(85.0)         # type: ignore[union-attr]
-    h._me = at(5)
+    h.sleep = clock.advance                             # type: ignore[method-assign, assignment]
+    h._danger_near = returning(False)                   # type: ignore[method-assign]
+    h._me = at(mp)
     walked: list[tuple[float, float]] = []
     h.walk_to = walked.append                           # type: ignore[method-assign, assignment]
     h.set_modes = returning(None)                       # type: ignore[method-assign]
     assert FarmingMixin._heal_outside(h) is False       # pyright: ignore[reportPrivateUsage]
-    assert walked == []
+    assert walked == walks                              # (the walk here goes nowhere: still in town)
+
+
+def reds_gone(heal: dict[str, Any] | None, clock: Clock) -> H:
+    """A healer that has counted on its heal, then has no red potion left (seen twice, 4 s apart)."""
+    h = healer()
+    assert not red_drunk(h, at(500), clock)        # the heal is on a key, and counted on
+    h.skillbook = as_kind(SkillBook, Book(heal=heal))     # the keys, as read again after a pause
+    h.potion_stock = returning(0)                  # type: ignore[method-assign]
+    h._restock_brings = returning(False)           # type: ignore[method-assign]
+    h._reserve_blocks = returning(False)           # type: ignore[method-assign]
+    h.watch_potions(clock.now)
+    clock.advance(4)
+    return h
+
+
+def test_a_heal_taken_off_the_keys_is_no_longer_counted_on(clock: Clock) -> None:
+    """With the heal gone, running out of red potions stops the run as for any other class."""
+    h = reds_gone(None, clock)
+    with pytest.raises(Stopped, match="out of red potions"):
+        h.watch_potions(clock.now)
+
+
+def test_with_the_heal_still_there_no_red_potions_left_is_only_said(clock: Clock) -> None:
+    h = reds_gone(HEAL, clock)
+    h.watch_potions(clock.now)
+    assert any("healing with skills only" in line for line in h.lines)
+
+
+@pytest.mark.parametrize("fighting,every", [(True, health.ASK_EVERY), (False, health.ASK_QUIET)])
+def test_in_a_fight_the_magic_is_read_often_while_the_heal_holds_the_red_potions_back(
+        fighting: bool, every: float, clock: Clock) -> None:
+    h = healer({"mp_use": False, "vitals_key": ""})
+    asked: list[float] = []
+
+    def ask(_what: str) -> bool:
+        asked.append(clock.now)
+        return True
+    h.ask_vitals = ask                             # type: ignore[method-assign]
+    h.agent_ask, h._heals, h.in_fight, h.mp_share = True, True, fighting, None
+    start = clock.now
+    for _second in range(int(health.ASK_QUIET) * 2 + 1):
+        h.check_mp(clock.now, at(500))
+        clock.advance(1.0)
+    assert [t - start for t in asked[:2]] == [0.0, every]
