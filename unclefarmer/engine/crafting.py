@@ -1432,7 +1432,8 @@ def _piece_uids(b: Bot, item: str, target: int | None = None) -> list[int] | Non
     With a goal (target, the level to reach), pieces of the bag that differ are told apart by it: the
     ones that have reached it are set aside, and if exactly the pieces below it are alike they are the
     ones meant (a +12 and a +3, the goal +12: the +3); if every piece has reached it, there is nothing to
-    do and the first one is looked at ("done").
+    do and the first one is looked at ("done"). Several alike pieces are done one after the other
+    (_another_piece).
     `mem equipment` gives the plain name; the menus put a word for the level before it. None, said,
     when no piece can be taken or when the ones that count differ (which one is meant can't be told)."""
     got: object = b.a.json("mem equipment")
@@ -1637,6 +1638,7 @@ class _EnhanceJob:
     refill: int
     stocked: set[tuple[str, int]] = field(default_factory=set[tuple[str, int]])   # (kind, level) stocked this run
     uids: dict[str, int] = field(default_factory=lambda: {})                       # item -> the piece's uid
+    alike: dict[str, list[int]] = field(default_factory=lambda: {})  # item -> the alike pieces still to do
 
 
 @dataclass
@@ -1654,7 +1656,8 @@ class _Offer:
 
 
 def enhance(b: Bot, cfg: dict[str, Any], check_only: bool=False) -> None:
-    """The Equipment Enhancer: enhance each chosen item up to cfg["up_to"] (+12 at most). Before
+    """The Equipment Enhancer: enhance each chosen item up to cfg["up_to"] (+12 at most), and after
+    it the other pieces of that name that were the same as it (_piece_uids). Before
     the first try at a crystal level the bag is stocked to cfg["crystal_stock"] crystals; when they
     run out, cfg["crystal_refill"] more are made. cfg is the profile's "enhancer" (see
     gui/crafting.py)."""
@@ -1672,7 +1675,8 @@ def enhance(b: Bot, cfg: dict[str, Any], check_only: bool=False) -> None:
     for item in items:
         fails = 0
         while not b.stop_event.is_set():
-            # each try ends in: "stop" (the whole job), "next" (the next item), "again" (this one)
+            # each try ends in: "stop" (the whole job), "next" (the next item), "again" (this one) or
+            # "another" (this name, its next piece: the last one reached the goal)
             outcome, offer = _forger_offer(b, job, item)
             if offer is not None:          # no outcome yet: there is a level to try
                 if check_only:
@@ -1684,13 +1688,18 @@ def enhance(b: Bot, cfg: dict[str, Any], check_only: bool=False) -> None:
                 return
             if outcome == "next":
                 break
+            if outcome == "another":
+                fails = 0                  # the limit on failures in a row is for each piece
     b.close_dialogs()
 
 
 def _forger_offer(b: Bot, job: _EnhanceJob, item: str) -> tuple[str, None] | tuple[None, _Offer]:
-    """The Forger's offer for the item's next level: (None, what it takes), or ("stop" | "next",
-    None) when there is nothing to try."""
-    uids = [job.uids[item]] if item in job.uids else _piece_uids(b, item, job.target)
+    """The Forger's offer for the item's next level: (None, what it takes), or ("stop" | "next" |
+    "another", None) when there is nothing to try."""
+    if item in job.uids:
+        uids: list[int] | None = [job.uids[item]]
+    else:
+        uids = job.alike.get(item) or _piece_uids(b, item, job.target)
     if uids is None:
         return "next", None
     open_craftsman(b, "forger", job.where)
@@ -1706,9 +1715,13 @@ def _forger_offer(b: Bot, job: _EnhanceJob, item: str) -> tuple[str, None] | tup
               speak=True)
         return "next", None
     job.uids[item] = uid
+    job.alike.setdefault(item, uids)
     if level is not None and level >= job.target:
         b.log(_("{item} is +{lv}: done", item=item, lv=level), speak=True)
-        return "next", None
+        if not _another_piece(b, job, item):
+            return "next", None
+        b.log(_("another {item} in the bag is below +{lv}: it is next", item=item, lv=job.target), speak=True)
+        return "another", None
     heard = _heard_mark(b)
     if not _choose_piece(b, uid) or not b.wait_dialog(3.0):
         return "next", None
@@ -1735,6 +1748,23 @@ def _forger_offer(b: Bot, job: _EnhanceJob, item: str) -> tuple[str, None] | tup
     o.protect = job.protect_mode == "always" or (job.protect_mode == "from" and o.frm >= job.protect_from)
     o.have_runes = town.counts(b).get(("%s Enhance Protection Rune" % o.kind).lower(), 0)
     return None, o
+
+
+def _another_piece(b: Bot, job: _EnhanceJob, item: str) -> bool:
+    """The chosen piece has reached the goal: whether one of the pieces that were alike with it when
+    the name was taken up (_piece_uids) is still to do. Only those, by their uid: never a piece that
+    came to the bag since. One now out of the bag, or at the goal already, is left out; when the game
+    can't say, they all stay (the Forger's list has each one's level, and the game refuses a worn
+    one)."""
+    done = job.uids.pop(item)
+    rest = [uid for uid in job.alike[item] if uid != done]
+    got: object = b.a.json("mem equipment") if rest else None
+    if jsonio.is_array(got):
+        todo = [r.get("uid") for r in got
+                if jsonio.is_object(r) and _piece_state(r) == BAG and _below(r, job.target)]
+        rest = [uid for uid in rest if uid in todo]
+    job.alike[item] = rest
+    return bool(rest)
 
 
 def _heard_mark(b: Bot) -> tuple[int, int]:
