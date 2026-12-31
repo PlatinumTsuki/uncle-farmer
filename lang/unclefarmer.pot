@@ -3123,9 +3123,6 @@ msgstr ""
 msgid "Home, with the hearthstone"
 msgstr ""
 
-msgid "Home."
-msgstr ""
-
 msgid "Hook unavailable: {reason}"
 msgstr ""
 
@@ -3206,6 +3203,9 @@ msgid ""
 msgstr ""
 
 msgid "I'm away, the bot is running. Send help for commands."
+msgstr ""
+
+msgid "I'm home."
 msgstr ""
 
 msgid "I'm not following anyone."
@@ -10314,7 +10314,7 @@ msgid "repairing at the blacksmith: {items}"
 msgstr ""
 
 msgid ""
-"respawn crystal, map or city: how I come back when I die following you. I ask and wait; sent early it counts for every death. respawn ask: ask again."
+"respawn: how I come back when I die following you: respawn crystal, map or city. I ask and wait; sent early it counts for every death. respawn ask: ask again."
 msgstr ""
 
 msgid "respawning: {how}"
@@ -12688,7 +12688,7 @@ msgid "voice message from {name} - play it in Chat (Ctrl+T)"
 msgstr ""
 
 msgid ""
-"wait 45: I log out for 45 minutes (wait alone: the minutes set in Uncle Farmer), then log back in and go on farming. Turned on in Uncle Farmer's private messages settings."
+"wait: wait 45 logs me out for 45 minutes (wait alone: the minutes set in Uncle Farmer), then back in to farm. Turned on in Uncle Farmer's private messages settings."
 msgstr ""
 
 msgid "wait_until: timeout= is from 1 to {most} seconds, not {value}"

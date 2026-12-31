@@ -567,7 +567,8 @@ class ChatFrame(wx.Frame):
         m = self.host.messengers.get(self.pid)
         if m is None or not m.ready:
             return _("Private messages aren't ready in this game yet.")
-        m.send(to, c["name"], text, first=True)    # it shows here when the game sends it (the agent sees it go)
+        # it shows here when the game sends it (the agent sees it go); typed: as written, a command too
+        m.send(to, c["name"], text, first=True, typed=True)
         return None
 
     def other_server(self, c: dict[str, Any]) -> str:

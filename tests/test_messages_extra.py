@@ -765,7 +765,7 @@ def test_cmd_home_when_idle(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(m, "idle_bot", stand_in(m.idle_bot, lambda: bot))
     monkeypatch.setattr(m, "flush_now", stand_in(m.flush_now, lambda: None))
     assert m.cmd_home(1, "Ann", "") is None
-    assert any(item[2] == "Home." for item in m.outbox)
+    assert any(item[2] == "I'm home." for item in m.outbox)
 
 
 def test_cmd_home_with_the_stones_box_unticked_still_uses_the_hearthstone(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -777,7 +777,7 @@ def test_cmd_home_with_the_stones_box_unticked_still_uses_the_hearthstone(monkey
     monkeypatch.setattr(m, "idle_bot", stand_in(m.idle_bot, lambda: bot))
     monkeypatch.setattr(m, "flush_now", stand_in(m.flush_now, lambda: None))
     assert m.cmd_home(1, "Ann", "") is None
-    assert tried == [2] and any(item[2] == "Home." for item in m.outbox)
+    assert tried == [2] and any(item[2] == "I'm home." for item in m.outbox)
 
 
 def test_cmd_home_failure_and_not_logged_in(monkeypatch: pytest.MonkeyPatch) -> None:

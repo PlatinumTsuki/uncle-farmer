@@ -162,7 +162,8 @@ def test_private_reply_remembers_recipient_and_filters_private_messages(window: 
     sent: list[tuple[int, str, str]] = []
     class Messenger:
         ready = True
-        def send(self, id: int, name: str, text: str, *, first: bool) -> None:
+        def send(self, id: int, name: str, text: str, *, first: bool, typed: bool) -> None:
+            assert typed                                     # the player's own words: sent as written
             sent.append((id, name, text))
     host.messengers[77] = Messenger()
     frame.pm_text.SetValue("yes")

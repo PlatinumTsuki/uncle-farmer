@@ -3212,9 +3212,6 @@ msgstr "Cómo funciona el juego (&w)"
 msgid "Home, with the hearthstone"
 msgstr "En casa, con la Piedra de Hogar"
 
-msgid "Home."
-msgstr "En casa."
-
 msgid "Hook unavailable: {reason}"
 msgstr "Enlace no disponible: {reason}"
 
@@ -3301,6 +3298,9 @@ msgstr ""
 
 msgid "I'm away, the bot is running. Send help for commands."
 msgstr "Estoy ausente, el bot está en marcha. Envía help para ver los comandos."
+
+msgid "I'm home."
+msgstr "Estoy en casa."
 
 msgid "I'm not following anyone."
 msgstr "No estoy siguiendo a nadie."
@@ -10755,7 +10755,7 @@ msgid "repairing at the blacksmith: {items}"
 msgstr "reparando en el herrero: {items}"
 
 msgid ""
-"respawn crystal, map or city: how I come back when I die following you. I ask and wait; sent early it counts for every death. respawn ask: ask again."
+"respawn: how I come back when I die following you: respawn crystal, map or city. I ask and wait; sent early it counts for every death. respawn ask: ask again."
 msgstr ""
 
 msgid "respawning: {how}"
@@ -13239,7 +13239,7 @@ msgid "voice message from {name} - play it in Chat (Ctrl+T)"
 msgstr "mensaje de voz de {name}: reprodúcelo en Chat (Ctrl+T)"
 
 msgid ""
-"wait 45: I log out for 45 minutes (wait alone: the minutes set in Uncle Farmer), then log back in and go on farming. Turned on in Uncle Farmer's private messages settings."
+"wait: wait 45 logs me out for 45 minutes (wait alone: the minutes set in Uncle Farmer), then back in to farm. Turned on in Uncle Farmer's private messages settings."
 msgstr ""
 
 msgid "wait_until: timeout= is from 1 to {most} seconds, not {value}"
@@ -15073,6 +15073,9 @@ msgstr ""
 
 #~ msgid "Healing teammates while following"
 #~ msgstr "Curando a compañeros mientras sigo"
+
+#~ msgid "Home."
+#~ msgstr "En casa."
 
 #~ msgid ""
 #~ "In a list, Alt+Up and Alt+Down move the selected entry, Delete removes it, Ctrl+N adds one, and the Applications key opens a menu with every action of the list. A turret fires at the targets paired with it, then at the targets with no pair, then at the random gangs. A highland another gang occupies is left alone, unless its entry says to fire even when occupied (Ctrl+Space turns that on or off)."

@@ -36,7 +36,7 @@ import time
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, Protocol, TypeVar, TypeVarTuple
 
-from . import applog, jsonio, keepkeys, nearby, paths, settings, stats, trust
+from . import applog, chat, jsonio, keepkeys, nearby, paths, settings, stats, trust
 from .clock import CLOCK, Clock
 from .engine import follow, hazards, logout, poisonmap, team, zonewalk
 from .engine.bot import Bot, Stopped
@@ -56,6 +56,7 @@ AGENT_PMS = 16
 GAP = 2.1                    # seconds between two of our lines: the game refuses a second within 2 s
 LOOK_EVERY = 2.0             # seconds between looks for trusted players in view (`come` finds them later)
 WAIT = 1.0                   # longest a "tell me when a message comes" request is held open
+NOT_A_COMMAND = "- "         # before a line of ours that would read as a command (not_orders)
 
 DEFAULTS = {
     "pm_replies": "running",     # answer strangers: "running" (while a bot runs), "always", "never"
@@ -144,8 +145,8 @@ def details():
         "follow": _("follow: I stay with you, help the team fight and go where you go. A Priest or Sorceress heals the team. No buffs unless you send buff. Lost, I wait and teleport to the leader."),
         "unfollow": _("unfollow: I stop following you."),
         "buff": _("buff: while I follow you I keep my buffs up. buff off stops them again. Each new follow starts without buffs."),
-        "respawn": _("respawn crystal, map or city: how I come back when I die following you. I ask and wait; sent "
-                     "early it counts for every death. respawn ask: ask again."),
+        "respawn": _("respawn: how I come back when I die following you: respawn crystal, map or city. I ask and "
+                     "wait; sent early it counts for every death. respawn ask: ask again."),
         "add": _("add: I accept your application to join my team."),
         "leader": _("leader: I make you the leader of my team."),
         "leave": _("leave (or quit team): I leave the team I'm in."),
@@ -154,8 +155,8 @@ def details():
         "next": _("next: in a character chain, I stop here, this character counts as done today, and the next "
                   "one of the chain logs in and farms."),
         "quit": _("quit game: I close the game. Any run stops first. A plain quit means leave the team."),
-        "wait": _("wait 45: I log out for 45 minutes (wait alone: the minutes set in Uncle Farmer), then log back "
-                  "in and go on farming. Turned on in Uncle Farmer's private messages settings."),
+        "wait": _("wait: wait 45 logs me out for 45 minutes (wait alone: the minutes set in Uncle Farmer), then "
+                  "back in to farm. Turned on in Uncle Farmer's private messages settings."),
     }
 
 
@@ -255,6 +256,24 @@ def parse_command(text: str):
             return "leave", ""
         return None
     return word, rest
+
+
+def not_orders(text: str) -> list[str]:
+    """A line the bot writes by itself, as it is queued: none of it may be read as a command by another of
+    the player's characters that trusts this one (parse_command). A long line is cut as the agent cuts it
+    (chat.parts), each part a message of its own, and one that would be a command goes behind a dash. Our
+    own sentences are worded not to need it; it is there for what they quote - a name, a plan, a word that
+    was typed - and for the player's own reply lines."""
+    text = " ".join(text.split())
+    if not any(parse_command(part) for part in chat.parts(text)):
+        return [text]           # whole: the agent cuts it the same way
+    lines: list[str] = []
+    while text:
+        mark = NOT_A_COMMAND if parse_command(chat.parts(text)[0]) else ""
+        line = chat.parts(mark + text)[0]
+        lines.append(line)
+        text = text[len(line) - len(mark):].strip()
+    return lines
 
 
 # ---------------------------------------------------------------- stranger replies
@@ -484,15 +503,17 @@ class Messenger(threading.Thread):
             due = min(max(when, self.last_sent + GAP) for _to, _n, _t, when in self.outbox)
         return min(WAIT, max(0.0, due - self.clock.time()))
 
-    def send(self, to: int, name: str, text: str, when: float=0.0, first: bool=False):
+    def send(self, to: int, name: str, text: str, when: float=0.0, first: bool=False, typed: bool=False):
         """Queue a line. first: a trusted player's answer goes ahead of strangers' replies. A line
-        longer than the game's 200 characters is sent in parts by the agent (v35), in turn."""
-        item = (to, name, text, when)
+        longer than the game's 200 characters is sent in parts by the agent (v35), in turn. typed: the
+        player wrote it (the Chat window): it goes as it is, a command too. Every other line is the bot's
+        own, and is never one another character of ours would obey (not_orders)."""
+        items = [(to, name, line, when) for line in ([text] if typed else not_orders(text))]
         with self.outbox_lock:
             if first:
-                self.outbox.appendleft(item)
+                self.outbox.extendleft(reversed(items))
             else:
-                self.outbox.append(item)
+                self.outbox.extend(items)
 
     def queued(self) -> list[tuple[int, str, str, float]]:
         """The lines waiting, as they are now."""
@@ -540,8 +561,8 @@ class Messenger(threading.Thread):
         if not word:
             hint = _("Send help and a command's name to hear what it does, for example: help follow")
             with self.outbox_lock:              # one go: another thread's answer can't land between the two
-                self.send(to, name, _("Commands: {list}", list=", ".join(COMMANDS)), first=True)
-                self.outbox.insert(1, (to, name, hint, 0.0))      # right after the list, ahead of other replies
+                self.send(to, name, hint, first=True)        # right after the list, ahead of other replies:
+                self.send(to, name, _("Commands: {list}", list=", ".join(COMMANDS)), first=True)  # queued before it
             return None
         word = ALIASES.get(word) or word
         if word == "quit" or word.startswith("quit "):
@@ -761,7 +782,7 @@ class Messenger(threading.Thread):
         def job(b: Bot):
             # stone: asked - a trusted player sent `home`: no stones box
             ok = b.go_home(tries=2)
-            self.send(to, name, _("Home.") if ok else _("The hearthstone didn't work."))
+            self.send(to, name, _("I'm home.") if ok else _("The hearthstone didn't work."))
             if ok and b is not self.idle_bot_ref:
                 done = Stopped(_("went home as {name} asked", name=name))
                 done.asked = True

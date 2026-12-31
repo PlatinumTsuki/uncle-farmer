@@ -3255,9 +3255,6 @@ msgstr "Fonctionnement du &jeu"
 msgid "Home, with the hearthstone"
 msgstr "Chez soi, avec la hearthstone"
 
-msgid "Home."
-msgstr "Arrivé à la maison."
-
 msgid "Hook unavailable: {reason}"
 msgstr "Interception indisponible : {reason}"
 
@@ -3346,6 +3343,9 @@ msgstr ""
 
 msgid "I'm away, the bot is running. Send help for commands."
 msgstr "Je suis absent, le bot tourne. Envoyez help pour les commandes."
+
+msgid "I'm home."
+msgstr "Arrivé à la maison."
 
 msgid "I'm not following anyone."
 msgstr "Je ne suis personne."
@@ -8269,7 +8269,7 @@ msgstr "buff"
 msgid ""
 "buff: while I follow you I keep my buffs up. buff off stops them again. Each new follow starts without buffs."
 msgstr ""
-"buff : pendant que je vous suis, je garde mes buffs actifs. buff off les arrête. Chaque nouveau follow commence sans buffs."
+"Commande buff : pendant que je vous suis, je garde mes buffs actifs. buff off les arrête. Chaque nouveau follow commence sans buffs."
 
 msgid "builds made: {n}"
 msgstr "constructions faites : {n}"
@@ -8530,7 +8530,7 @@ msgstr "combos : {list}"
 msgid ""
 "come: I walk to you. Best: press E, copy it with Shift+C and send come and what you copied. come and a map's name works too."
 msgstr ""
-"come : je marche jusqu'à vous. Le mieux : appuyez sur E, copiez avec Shift+C et envoyez come suivi de ce que vous avez copié. come suivi du nom d'une carte marche aussi."
+"Commande come : je marche jusqu'à vous. Le mieux : appuyez sur E, copiez avec Shift+C et envoyez come suivi de ce que vous avez copié. come suivi du nom d'une carte marche aussi."
 
 msgid "confirm"
 msgstr "confirm"
@@ -9468,7 +9468,7 @@ msgstr "casques"
 msgid ""
 "help: lists the commands. help and a command's name says what that one does, for example: help follow"
 msgstr ""
-"help : liste les commandes. help suivi du nom d'une commande explique ce qu'elle fait, par exemple : help follow"
+"Commande help : liste les commandes. help suivi du nom d'une commande explique ce qu'elle fait, par exemple : help follow"
 
 msgid "helping and healing"
 msgstr "aider et soigner"
@@ -11008,9 +11008,9 @@ msgid "repairing at the blacksmith: {items}"
 msgstr "réparation chez le forgeron : {items}"
 
 msgid ""
-"respawn crystal, map or city: how I come back when I die following you. I ask and wait; sent early it counts for every death. respawn ask: ask again."
+"respawn: how I come back when I die following you: respawn crystal, map or city. I ask and wait; sent early it counts for every death. respawn ask: ask again."
 msgstr ""
-"respawn crystal, map ou city : comment je reviens quand je meurs en vous suivant. Je demande et j'attends ; envoyé à l'avance, cela vaut pour chaque mort. respawn ask : demander de nouveau."
+"Commande respawn : comment je reviens quand je meurs en vous suivant : respawn crystal, map ou city. Je demande et j'attends ; envoyé à l'avance, cela vaut pour chaque mort. respawn ask : demander de nouveau."
 
 msgid "respawning: {how}"
 msgstr "réapparition : {how}"
@@ -11351,7 +11351,7 @@ msgstr "start forging"
 msgid ""
 "start: I start the plan I ran last. start and a plan's name starts that plan, for example: start wolves"
 msgstr ""
-"start : je lance le dernier plan utilisé. start suivi du nom d'un plan lance ce plan, par exemple : start wolves"
+"Commande start : je lance le dernier plan utilisé. start suivi du nom d'un plan lance ce plan, par exemple : start wolves"
 
 msgid "started"
 msgstr "démarré"
@@ -13561,9 +13561,9 @@ msgid "voice message from {name} - play it in Chat (Ctrl+T)"
 msgstr "message vocal de {name} - à écouter dans le chat (Ctrl+T)"
 
 msgid ""
-"wait 45: I log out for 45 minutes (wait alone: the minutes set in Uncle Farmer), then log back in and go on farming. Turned on in Uncle Farmer's private messages settings."
+"wait: wait 45 logs me out for 45 minutes (wait alone: the minutes set in Uncle Farmer), then back in to farm. Turned on in Uncle Farmer's private messages settings."
 msgstr ""
-"wait 45 : je me déconnecte 45 minutes (wait seul : les minutes réglées dans Uncle Farmer), puis je me reconnecte et reprends le farming. À activer dans les réglages des messages privés d'Uncle Farmer."
+"Commande wait : wait 45 me déconnecte 45 minutes (wait seul : les minutes réglées dans Uncle Farmer), puis je me reconnecte et reprends le farming. À activer dans les réglages des messages privés d'Uncle Farmer."
 
 msgid "wait_until: timeout= is from 1 to {most} seconds, not {value}"
 msgstr "wait_until : timeout= va de 1 à {most} secondes, pas {value}"
@@ -15517,6 +15517,9 @@ msgstr "{zone} ({map}) est une zone dangereuse : le bot n'y entre pas"
 #~ msgstr ""
 #~ "&Soigner avec le sort de soin de la classe (Sorceress, Priest) ; potions rouges seulement sous la moitié des HP"
 
+#~ msgid "Home."
+#~ msgstr "Arrivé à la maison."
+
 #~ msgid ""
 #~ "In a list, Alt+Up and Alt+Down move the selected entry, Delete removes it, Ctrl+N adds one, and the Applications key opens a menu with every action of the list. A turret fires at the targets paired with it, then at the targets with no pair, then at the random gangs. A highland another gang occupies is left alone, unless its entry says to fire even when occupied (Ctrl+Space turns that on or off)."
 #~ msgstr ""
@@ -15898,6 +15901,11 @@ msgstr "{zone} ({map}) est une zone dangereuse : le bot n'y entre pas"
 #~ msgid "patrol is random, full, quick or short"
 #~ msgstr "patrol vaut random, full, quick ou short"
 
+#~ msgid ""
+#~ "respawn crystal, map or city: how I come back when I die following you. I ask and wait; sent early it counts for every death. respawn ask: ask again."
+#~ msgstr ""
+#~ "respawn crystal, map ou city : comment je reviens quand je meurs en vous suivant. Je demande et j'attends ; envoyé à l'avance, cela vaut pour chaque mort. respawn ask : demander de nouveau."
+
 #~ msgid "shortcuts.txt line {n}: {where} isn't global or inapp."
 #~ msgstr "shortcuts.txt ligne {n} : {where} n'est ni global ni inapp."
 
@@ -15948,6 +15956,11 @@ msgstr "{zone} ({map}) est une zone dangereuse : le bot n'y entre pas"
 
 #~ msgid "until the next level needs at least"
 #~ msgstr "jusqu'à ce que le prochain niveau demande au moins"
+
+#~ msgid ""
+#~ "wait 45: I log out for 45 minutes (wait alone: the minutes set in Uncle Farmer), then log back in and go on farming. Turned on in Uncle Farmer's private messages settings."
+#~ msgstr ""
+#~ "wait 45 : je me déconnecte 45 minutes (wait seul : les minutes réglées dans Uncle Farmer), puis je me reconnecte et reprends le farming. À activer dans les réglages des messages privés d'Uncle Farmer."
 
 #~ msgid "walking on to a map without monsters before casting {skill} again"
 #~ msgstr "à pied jusqu'à une carte sans monstres avant de relancer {skill}"

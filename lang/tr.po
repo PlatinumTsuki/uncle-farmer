@@ -3195,9 +3195,6 @@ msgstr "Oyun nasıl işler (&W)"
 msgid "Home, with the hearthstone"
 msgstr "Ev, Kalp taşıyla"
 
-msgid "Home."
-msgstr "Ev."
-
 msgid "Hook unavailable: {reason}"
 msgstr "Kanca kullanılamıyor: {reason}"
 
@@ -3284,6 +3281,9 @@ msgstr ""
 
 msgid "I'm away, the bot is running. Send help for commands."
 msgstr "Bilgisayar başında değilim, bot çalışıyor. Komutlar için help gönder."
+
+msgid "I'm home."
+msgstr "Evdeyim."
 
 msgid "I'm not following anyone."
 msgstr "Kimseyi takip etmiyorum."
@@ -5343,7 +5343,7 @@ msgid "Selling the collection"
 msgstr "Koleksiyon satılıyor"
 
 msgid "Send buff, or buff off."
-msgstr "buff ya da buff off gönder."
+msgstr "Şunu gönder: buff ya da buff off."
 
 msgid ""
 "Send help and a command's name to hear what it does, for example: help follow"
@@ -10664,7 +10664,7 @@ msgid "repairing at the blacksmith: {items}"
 msgstr "demircide onarılıyor: {items}"
 
 msgid ""
-"respawn crystal, map or city: how I come back when I die following you. I ask and wait; sent early it counts for every death. respawn ask: ask again."
+"respawn: how I come back when I die following you: respawn crystal, map or city. I ask and wait; sent early it counts for every death. respawn ask: ask again."
 msgstr ""
 
 msgid "respawning: {how}"
@@ -13127,7 +13127,7 @@ msgid "voice message from {name} - play it in Chat (Ctrl+T)"
 msgstr "{name} kişisinden sesli mesaj - Sohbet'te oynat (Ctrl+T)"
 
 msgid ""
-"wait 45: I log out for 45 minutes (wait alone: the minutes set in Uncle Farmer), then log back in and go on farming. Turned on in Uncle Farmer's private messages settings."
+"wait: wait 45 logs me out for 45 minutes (wait alone: the minutes set in Uncle Farmer), then back in to farm. Turned on in Uncle Farmer's private messages settings."
 msgstr ""
 
 msgid "wait_until: timeout= is from 1 to {most} seconds, not {value}"
@@ -14944,6 +14944,9 @@ msgstr ""
 
 #~ msgid "Healing teammates while following"
 #~ msgstr "Takip ederken takım arkadaşlarını iyileştirme"
+
+#~ msgid "Home."
+#~ msgstr "Ev."
 
 #~ msgid ""
 #~ "In a list, Alt+Up and Alt+Down move the selected entry, Delete removes it, Ctrl+N adds one, and the Applications key opens a menu with every action of the list. A turret fires at the targets paired with it, then at the targets with no pair, then at the random gangs. A highland another gang occupies is left alone, unless its entry says to fire even when occupied (Ctrl+Space turns that on or off)."

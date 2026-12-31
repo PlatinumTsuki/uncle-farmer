@@ -3236,9 +3236,6 @@ msgstr "Game kaise kaam karti &hai"
 msgid "Home, with the hearthstone"
 msgstr "Ghar, hearthstone ke sath"
 
-msgid "Home."
-msgstr "Ghar."
-
 msgid "Hook unavailable: {reason}"
 msgstr "Hook dastiyab nahi: {reason}"
 
@@ -3327,6 +3324,9 @@ msgstr ""
 
 msgid "I'm away, the bot is running. Send help for commands."
 msgstr "Main yahan nahi hoon, bot chal raha hai. Commands ke liye help bhejein."
+
+msgid "I'm home."
+msgstr "Ghar pahunch gaya."
 
 msgid "I'm not following anyone."
 msgstr "Main kisi ke saath nahi chal raha."
@@ -5433,7 +5433,7 @@ msgid "Selling the collection"
 msgstr "Collection bechna"
 
 msgid "Send buff, or buff off."
-msgstr "buff bhejein, ya buff off."
+msgstr "Yeh bhejein: buff, ya buff off."
 
 msgid ""
 "Send help and a command's name to hear what it does, for example: help follow"
@@ -5441,7 +5441,7 @@ msgstr ""
 "Kisi command ka kaam sunne ke liye help aur command ka naam bhejein, misaal: help follow"
 
 msgid "Send respawn crystal, respawn map or respawn city."
-msgstr "respawn crystal, respawn map ya respawn city bhejein."
+msgstr "Yeh bhejein: respawn crystal, respawn map ya respawn city."
 
 msgid ""
 "Send this to the whole gang as: {where}?\n"
@@ -5453,7 +5453,7 @@ msgstr ""
 "{report}"
 
 msgid "Send wait and 1 to 999 minutes, for example: wait 45"
-msgstr "wait aur 1 se 999 minute bhejein, maslan: wait 45"
+msgstr "Yeh bhejein: wait aur 1 se 999 minute, maslan: wait 45"
 
 msgid "Set &when to drink myself"
 msgstr "K&ab peena hai khud set karein"
@@ -10946,9 +10946,9 @@ msgid "repairing at the blacksmith: {items}"
 msgstr "blacksmith se marammat ho rahi hai: {items}"
 
 msgid ""
-"respawn crystal, map or city: how I come back when I die following you. I ask and wait; sent early it counts for every death. respawn ask: ask again."
+"respawn: how I come back when I die following you: respawn crystal, map or city. I ask and wait; sent early it counts for every death. respawn ask: ask again."
 msgstr ""
-"respawn crystal, map ya city: aap ke peechhe chalte hue mar jaun to kaise wapas aaun. Main poochh kar intezar karta hoon; pehle bheja to har maut par chalega. respawn ask: phir se poochho."
+"respawn: aap ke peechhe chalte hue mar jaun to kaise wapas aaun: respawn crystal, map ya city. Main poochh kar intezar karta hoon; pehle bheja to har maut par chalega. respawn ask: phir se poochho."
 
 msgid "respawning: {how}"
 msgstr "respawn ho rahe hain: {how}"
@@ -13478,9 +13478,9 @@ msgid "voice message from {name} - play it in Chat (Ctrl+T)"
 msgstr "{name} ka voice message - Chat (Ctrl+T) mein sunein"
 
 msgid ""
-"wait 45: I log out for 45 minutes (wait alone: the minutes set in Uncle Farmer), then log back in and go on farming. Turned on in Uncle Farmer's private messages settings."
+"wait: wait 45 logs me out for 45 minutes (wait alone: the minutes set in Uncle Farmer), then back in to farm. Turned on in Uncle Farmer's private messages settings."
 msgstr ""
-"wait 45: main 45 minute ke liye logout hota hoon (sirf wait: Uncle Farmer mein set minute), phir login kar ke farming jaari. Uncle Farmer ki private messages settings mein on karein."
+"wait: wait 45 mujhe 45 minute ke liye logout karta hai (sirf wait: Uncle Farmer mein set minute), phir login kar ke farming jaari. Uncle Farmer ki private messages settings mein on karein."
 
 msgid "wait_until: timeout= is from 1 to {most} seconds, not {value}"
 msgstr "wait_until: timeout= 1 se {most} seconds tak hai, {value} nahin"
@@ -15423,6 +15423,9 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 #~ msgid "Healing teammates while following"
 #~ msgstr "Peeche chalte hue teammates ki shifa"
 
+#~ msgid "Home."
+#~ msgstr "Ghar."
+
 #~ msgid ""
 #~ "In a list, Alt+Up and Alt+Down move the selected entry, Delete removes it, Ctrl+N adds one, and the Applications key opens a menu with every action of the list. A turret fires at the targets paired with it, then at the targets with no pair, then at the random gangs. A highland another gang occupies is left alone, unless its entry says to fire even when occupied (Ctrl+Space turns that on or off)."
 #~ msgstr ""
@@ -15813,6 +15816,11 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 #~ msgid "patrol is random, full, quick or short"
 #~ msgstr "patrol random, full, quick ya short hai"
 
+#~ msgid ""
+#~ "respawn crystal, map or city: how I come back when I die following you. I ask and wait; sent early it counts for every death. respawn ask: ask again."
+#~ msgstr ""
+#~ "respawn crystal, map ya city: aap ke peechhe chalte hue mar jaun to kaise wapas aaun. Main poochh kar intezar karta hoon; pehle bheja to har maut par chalega. respawn ask: phir se poochho."
+
 #~ msgid "shortcuts.txt line {n}: {where} isn't global or inapp."
 #~ msgstr "shortcuts.txt line {n}: {where} na global hai na inapp."
 
@@ -15860,6 +15868,11 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 
 #~ msgid "until the next level needs at least"
 #~ msgstr "jab tak agle level ko kam az kam itni chahiye"
+
+#~ msgid ""
+#~ "wait 45: I log out for 45 minutes (wait alone: the minutes set in Uncle Farmer), then log back in and go on farming. Turned on in Uncle Farmer's private messages settings."
+#~ msgstr ""
+#~ "wait 45: main 45 minute ke liye logout hota hoon (sirf wait: Uncle Farmer mein set minute), phir login kar ke farming jaari. Uncle Farmer ki private messages settings mein on karein."
 
 #~ msgid "walking on to a map without monsters before casting {skill} again"
 #~ msgstr ""
