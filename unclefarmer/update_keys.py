@@ -48,10 +48,9 @@ class TrustedKey(TypedDict):
 DEV_PUBLIC_KEY = "AlEzCYkFuFJ74pVYz+NcLWSJaZgHBH4aXQBKKibTDb8="
 # uf-backup-1: kept offline, never on GitHub. The only one that can withdraw another key.
 BACKUP_PUBLIC_KEY = "aejlavdHYJS6nxzVTCaMm8Nqts6O9BSut+b5WYoixRs="
-# uf-stable-1: signs the stable releases and nothing else, in CI's run on master. While it is empty
-# they are neither signed nor checked. Never empty it again once a version has gone out with it: the
-# copies of that version refuse unsigned stable releases for good.
-STABLE_PUBLIC_KEY = ""
+# uf-stable-1: signs the stable releases and nothing else, in CI's run on master. Never empty it again
+# once a version has gone out with it: the copies of that version refuse unsigned stable releases for good.
+STABLE_PUBLIC_KEY = "x+eoPSmv8zWcqeJ/ObQ1TQNc9vvcqVlrnn1Jap2qAxI="
 
 _ENTRIES: list[TrustedKey] = [
     {"key_id": "uf-dev-1", "public_key": DEV_PUBLIC_KEY, "role": "primary", "valid_from": "", "valid_until": "",

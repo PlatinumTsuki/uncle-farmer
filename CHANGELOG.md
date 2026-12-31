@@ -21,11 +21,11 @@
 **Signed updates** (untested in the app)
 
 - **On the Dev release channel, an update that isn't signed, or whose files aren't the signed ones, is now refused.** The message says why, your version still works, and you can try again later. The Dev builds since 1.2.5-dev.735 only warned about it and installed the build all the same. An expired signature never stops an update.
-- Stable releases will be checked the same way once the key that signs them is made and added to the app. Until then, nothing changes for them.
+- Stable releases are checked the same way from this version on: it takes signed stable updates only. The versions before it update to it as before.
 - The signature is checked before a bot is stopped or a game is closed. When its files don't come, they are asked for three times. An update your copy would refuse isn't offered at start; **Help, Check for updates** says why. A check that passed is written to `logs/updater/updater.log`.
 - You can always update by hand instead: unpack the new release over the Uncle Farmer folder.
 - The `update_signature` line of `settings.json` does nothing any more: no setting changes what is checked.
-- For whoever releases: CI's run on `dev` publishes a build only once it is signed, and checked as a player's copy would check it. When anything is wrong the run fails, nothing is published, and the previous build stays. The run on `master` does the same and makes a draft that a person publishes. Once stable releases are signed, `release.py` only builds locally. The steps of a release have changed: the version changes on a release branch, and `master` goes back into `dev` after each release (`CONTRIBUTING.md`, "Releasing"). `docs/UPDATER_SIGNING.md` says how a build is signed by hand and how a key is replaced.
+- For whoever releases: CI's run on `dev` publishes a build only once it is signed, and checked as a player's copy would check it. When anything is wrong the run fails, nothing is published, and the previous build stays. The run on `master` does the same and makes a draft that a person publishes. `release.py` only builds locally now. The steps of a release have changed: the version changes on a release branch, and `master` goes back into `dev` after each release (`CONTRIBUTING.md`, "Releasing"). `docs/UPDATER_SIGNING.md` says how a build is signed by hand and how a key is replaced.
 
 **Teleport skills among monsters, the hearthstone box, results after farming** (untested in game)
 
@@ -996,6 +996,15 @@
   holds for every tool, the game menu's included, and for private-message commands, `start` among them.
 - A schedule saved with a plain name no longer picks the first of two logged-in characters of that name:
   it waits.
+
+## 1.2.5
+
+**Teleportation, equipment enhancement, and logs**
+
+- Elf and Mage teleportation can open their destination menus with Space from the combat skills panel when the spell has no usable hotkey.
+- Equipment Enhancer lists eligible unequipped gear.
+- Character sessions, application startup and shutdown, and updater activity have separate log files.
+- Outdoor movement replans around other players blocking the route.
 
 **Walking: an NPC that shows up on the way is walked round**
 
