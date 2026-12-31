@@ -184,6 +184,23 @@ def _skill_named(name: str) -> Skill | None:
     return next((x for row in knowledge().values() for x in row if x["name"] == name), None)
 
 
+_shared_cds: tuple[dict[str, list[Skill]], dict[str, float]] | None = None    # (the skills read, their groups)
+
+
+def shared_cooldowns() -> dict[str, float]:
+    """{cooldown group (SkillBook.cd_group): the longest cooldown among its skills}, for the groups of
+    more than one skill. Worked out once for the skills.json that was read."""
+    global _shared_cds
+    know = knowledge()
+    if _shared_cds is None or _shared_cds[0] is not know:
+        groups: dict[str, dict[str, float]] = {}
+        for row in know.values():
+            for x in row:
+                groups.setdefault(SkillBook.cd_group(x), {})[x["name"]] = float(x.get("cd") or 0.0)
+        _shared_cds = know, {group: max(cds.values()) for group, cds in groups.items() if len(cds) > 1}
+    return _shared_cds[1]
+
+
 JUMP_SAMPLE = 0.5        # tiles between the points of a jump's line checked for walkable ground
 
 
@@ -730,9 +747,15 @@ class SkillBook:
             return min(s["name"], other)
         return other
 
+    def full_cd(self, s: Skill) -> float:
+        """The cooldown s goes by: its own, or its group's (cd_group) when that is longer. Furious
+        Recovery's text gives none, only "share CD with Ignore the Pain": taken as none, it was pressed
+        0.3 s after either of the two, in a cooldown that still ran."""
+        return max(float(s.get("cd") or 0.0), shared_cooldowns().get(self.cd_group(s), 0.0))
+
     def _cooldown(self, s: Skill) -> float:
         combos = getattr(self, "combos", None)
-        return max(0.0, (s.get("cd") or 0) - (combos.cd_less(s["name"]) if combos else 0))
+        return max(0.0, self.full_cd(s) - (combos.cd_less(s["name"]) if combos else 0))
 
     def ready(self, s: Skill, now: float) -> bool:
         if s["name"] in self.class_play.combo_channels and self.available_to_channel_without_penalty:
@@ -2272,7 +2295,7 @@ class SkillBook:
                  and in_range(s)
                  and not self._channeling_restricted(s)
                  and not self._swing_breaks(s, now)
-                 and now - self.used.get(self.cd_group(s), 0) >= (s.get("cd") or 0) + 0.3]
+                 and now - self.used.get(self.cd_group(s), 0) >= self.full_cd(s) + 0.3]
         if not cands:
             return None
         best = max(cands, key=lambda s: (
