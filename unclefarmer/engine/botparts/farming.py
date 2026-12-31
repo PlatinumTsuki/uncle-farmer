@@ -820,6 +820,8 @@ class FarmingMixin(Parts):
         me = self.look_after()
         if self.own_hp_share(me) >= self.FLEE_HEALED:
             return True
+        if self.no_mp_for_heal(me, self.clock.time()):
+            return False                  # no magic for the skill: red potions, here in town
         x, y = me.get("x"), me.get("y")
         if not isinstance(x, (int, float)) or not isinstance(y, (int, float)):
             return False                  # where we stand isn't known: nowhere to walk out from

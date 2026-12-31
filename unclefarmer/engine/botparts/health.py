@@ -28,6 +28,7 @@ MP_TOP_UP = 2         # blue potions drunk at most before a cast that needs MP (
 MP_TOP_UP_WAIT = 15.0  # seconds at most waited for a blue potion's cooldown then
 MP_TAKES = 1.0        # seconds for a potion's MP to show
 SHEET_WAIT = 2.0     # how long a forced keyless reading waits for the sheet (it comes in ~0.3 s)
+HEAL_MP_PCT = 10.0   # % of max MP a heal skill whose cost the data doesn't give is taken to need
 STARTUP_VITALS_WAIT = 3.0  # seconds to wait for the first async ask vitals reply before ending startup check
 
 
@@ -402,6 +403,19 @@ class HealthMixin(Parts):
             self.log(_("heals with {skill} below {pct}% HP; red potions only below {low}%",
                        skill=healer["name"], pct=p.get("heal_below", 85), low=p.get("heal_potion_below", 50)))
         return True
+
+    def no_mp_for_heal(self, me: dict[str, Any], now: float) -> bool:
+        """Our MP, as last read and with the blue potions drunk since, can't pay for the class's quick heal:
+        it isn't counted on then, and the red potions are drunk at their usual mark. The cost is the skill's
+        own (skills.json: a share of max MP). An MP not read yet says nothing."""
+        sb = self.skillbook
+        healer = sb.healer() if sb is not None and sb.ok else None
+        reading = self.mp_now(me, now) if healer else None
+        if healer is None or reading is None:
+            return False
+        mp, top = reading
+        cost = top * float(healer.get("mana_pct") or HEAL_MP_PCT) / 100.0
+        return min(top, mp + self.mp_added) < cost
 
     def support_between_fights(self, me: dict[str, Any], now: float) -> None:
         """Out of a fight the skill picker doesn't run, so heal, dispel and keep long buffs up here
@@ -901,7 +915,8 @@ class HealthMixin(Parts):
         # (by our own maximum HP: what a Swift beast adds is empty, and goes when we get off)
         own_hp, own_top = self.own_hp(me)
         share = 100.0 * own_hp / own_top
-        healer = self.heal_with_skill(me, share, now) and not self.skills_off(me)
+        heal_keyed = self.heal_with_skill(me, share, now) and not self.skills_off(me)
+        healer = heal_keyed and not self.no_mp_for_heal(me, now)     # (no magic: the potions are all there is)
         self.support_between_fights(me, now)
         self._hp_potion(own_hp, own_top, share, now, healer)
         self._mp_potion(me, now)
@@ -911,7 +926,8 @@ class HealthMixin(Parts):
         # (HP is in the game's memory, MP the last reading) asks nothing, and runs as always.
         asking, in_startup = self._vitals_due(now)
         dispel_due = self._dispel_vitals_due(me)
-        if (p.get("mp_use", True) or dispel_due or self._dispel_wanted()) and (
+        # (with a heal skill, MP is read even without MP potions: without it the heal isn't to be counted on)
+        if (p.get("mp_use", True) or heal_keyed or dispel_due or self._dispel_wanted()) and (
                 asking or dispel_due or self._mp_check_due(p)):
             self.check_mp(now, me)
         self.watch_potions(now)
