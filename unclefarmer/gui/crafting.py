@@ -499,9 +499,8 @@ def bag_candidates(scan: Mapping[str, Any]) -> tuple[dict[str, str], bool]:
         if _all_maxed(pieces):
             continue
         differ = len({(p.get("quality"), p.get("enhanced")) for p in pieces}) > 1 or unclear(pieces)
-        out[name] = _("{name} (the bag has pieces of this name that differ: only the one below your goal is enhanced, "
-                      "and only if just one is; otherwise none is touched)",
-                      name=name) if differ else name
+        out[name] = _("{name} (the bag has pieces of this name that differ: the ones below your goal are enhanced only "
+                      "if they are all the same; otherwise none is touched)", name=name) if differ else name
     return out, True
 
 

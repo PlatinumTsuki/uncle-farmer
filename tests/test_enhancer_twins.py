@@ -15,6 +15,10 @@ from test_spending_repro import SPARE, WORN, piece, walk_to
 from unclefarmer.engine import crafting
 from unclefarmer.engine.bot import Bot, Stopped
 
+pytest.importorskip("wx")
+
+from unclefarmer.gui import crafting as gui_crafting  # noqa: E402
+
 A, B, C, RING = SPARE, 333, 444, 555
 CRYSTAL = "Level 5 Equipment Enhance Crystal"
 NEXT = "another Sniper Belt in the bag is below +6: it is next"
@@ -85,6 +89,17 @@ def test_a_finished_piece_is_set_aside_and_each_alike_one_below_is_done(monkeypa
     enhance(b)
     assert w.forged == [B, B, C, C], lines
     assert sum("is +6: done" in s for s in lines) == 2 and lines.count(NEXT) == 1
+
+
+def test_the_list_and_the_job_say_the_same_of_pieces_that_differ(monkeypatch: pytest.MonkeyPatch) -> None:
+    """One at the goal beside two alike below it: the list's label allows for both to be done."""
+    scan = {"bag_gear": [{"name": "Sniper Belt", "quality": 4, "enhanced": level} for level in (6, 3, 3)]}
+    label = gui_crafting.bag_candidates(scan)[0]["Sniper Belt"]
+    assert "the ones below your goal are enhanced only if they are all the same" in label
+    w = pack(belt(A, 6), belt(B, 3), belt(C, 3))
+    b, lines = bot_at_the_forger(monkeypatch, w)
+    enhance(b)
+    assert levels(w) == {A: 6, B: 6, C: 6}, lines
 
 
 @pytest.mark.parametrize("gear", [[belt(A, 6), belt(B, 6)], [belt(A, 6), belt(B, 6, quality=3)]])
