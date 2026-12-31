@@ -107,10 +107,11 @@ class LogMixin(FrameParts):
     def shutdown_blocked(self) -> bool:
         """Something of ours is still to come, so the computer isn't shut down yet: a run, a character
         chain between two of its runs, an arnebia transfer between its halves, a lost game being closed
-        or opened again."""
+        or opened again, a script waiting for its character's game."""
         return bool(self.runs or getattr(self, "chain_state", None) is not None
                     or getattr(self, "transfer_job", None) is not None
-                    or getattr(self, "carry_queue", None) or getattr(self, "carry_closing", None))
+                    or getattr(self, "carry_queue", None) or getattr(self, "carry_closing", None)
+                    or getattr(self, "login_starts", None))
 
     def shutdown_if_idle(self) -> None:
         """The shutdown the setting asked for, once nothing is left to wait for (the schedules' tick looks

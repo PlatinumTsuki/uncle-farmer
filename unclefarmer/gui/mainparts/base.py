@@ -183,6 +183,7 @@ class FrameParts(wx.Frame):
     scanning: set[str]
     scanned: dict[str, float]               # character -> when it was last scanned
     pending_logins: dict[str, float]        # profile -> when automatic login opened its client
+    login_starts: dict[str, tuple[Item, float]]   # profile -> (script, since): waiting for its game
     opened_games: dict[int, float]          # pid -> when this window opened that game (clock time)
     our_games: set[int]                     # every game this window opened, for as long as it runs
     shutdown_wanted: bool
@@ -315,6 +316,8 @@ class FrameParts(wx.Frame):
                   profile: str | None = None, schedule_mark: tuple[str, str] | None = None,
                   resume_row: dict[str, Any] | None = None) -> str | None: ...
         def automatic_login_window(self, profile: str, ours_only: bool = False) -> tuple[int | None, str]: ...
+        def login_tick(self) -> None: ...
+        def cancel_login_starts(self) -> bool: ...
         def run_errand(self, text: str, title: str, walk: bool = False, pid: int | None = None,
                        expect: str | None = None, into_zones: bool = False,
                        for_now: dict[str, Any] | None = None) -> bool: ...

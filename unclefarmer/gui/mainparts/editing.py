@@ -621,10 +621,12 @@ class EditingMixin(FrameParts):
 
     def bots_going(self) -> bool:
         """A bot is running, or a character chain or an arnebia transfer is between two of its runs, or a
-        lost run waits for its game to carry on (what Stop every bot cancels)."""
+        lost run waits for its game to carry on, or a script for its character's (what Stop every bot
+        cancels)."""
         return bool(self.runs) or getattr(self, "chain_state", None) is not None \
             or getattr(self, "transfer_job", None) is not None \
-            or bool(getattr(self, "carry_queue", [])) or bool(getattr(self, "carry_closing", ()))
+            or bool(getattr(self, "carry_queue", [])) or bool(getattr(self, "carry_closing", ())) \
+            or bool(getattr(self, "login_starts", None))
 
     def open_setup(self) -> None:
         with SetupDialog(self, self.s, self.bots_going) as d:

@@ -34,7 +34,8 @@ def account_user(frame: Any, profile: str) -> str | None:
     """Another character that has this one's account, as the player knows it, or None. The game lets an
     account in once: a second login puts the first one out, and the run it had stops there. So one in an
     open game counts, and one about to be logged in: logged out for a while, a run's, a run waiting to
-    carry on, the character chain's or the arnebia transfer's of the moment."""
+    carry on, a script waiting for its game, the character chain's or the arnebia transfer's of the
+    moment."""
     account = saved_account(profile)
     if not account:
         return None
@@ -43,7 +44,8 @@ def account_user(frame: Any, profile: str) -> str | None:
         if name and (account_in(pid).lower() or saved_account(name)) == account]
     coming: list[str | None] = [
         *waiting_games(frame).values(), *(run.profile for run in frame.runs.values()),
-        *(row[0] for row in getattr(frame, "carry_queue", ())), *getattr(frame, "carry_closing", ())]
+        *(row[0] for row in getattr(frame, "carry_queue", ())), *getattr(frame, "carry_closing", ()),
+        *getattr(frame, "login_starts", ())]
     chain: Any = getattr(frame, "chain_state", None)
     if chain is not None and chain.current is not None:
         coming.append(chain.current.profile)
