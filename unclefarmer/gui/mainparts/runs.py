@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 import time
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import wx
 
@@ -20,6 +20,9 @@ from .base import (FrameParts, Item, LoginStart, character_of, foreground_pid, f
                    saved_item)
 from .keys import bring_forward
 from collections.abc import Callable
+
+if TYPE_CHECKING:
+    from ...engine import pfollow
 
 LOGIN_OPEN_RETRY = 90.0
 LOGIN_START_MOST = 240.0     # seconds a game we opened has to show its agent before it is closed
@@ -284,6 +287,15 @@ def chain_hook(frame: object, name: str, *args: Any) -> Any:
     stand-in window has none), called; None without one."""
     fn = getattr(frame, name, None)
     return fn(*args) if callable(fn) else None
+
+
+def cancel_follow_walks(frame: object, pid: int | None = None) -> None:
+    """The walks of the follow key (engine/pfollow.py) end with the player's Stop: that game's, or all
+    of them; a stand-in window has none."""
+    keepers: dict[int, pfollow.Keeper] = getattr(frame, "follow_keys", {})
+    for game, keeper in keepers.items():
+        if pid is None or game == pid:
+            keeper.cancel()
 
 
 def chain_owns(frame: object, pid: int | None, profile: str | None = None) -> bool:
@@ -946,6 +958,8 @@ class RunsMixin(FrameParts):
     def stop(self, pid: int | None = None) -> None:
         which = self.selected_pid() if pid is None else pid
         run = self.runs.get(which) if which is not None else None
+        if which is not None:
+            cancel_follow_walks(self, which)    # a walk of the follow key is no run
         if run:
             chain_hook(self, "cancel_shutdown")
             self.say(_("Stopping"), run)
@@ -969,6 +983,7 @@ class RunsMixin(FrameParts):
         cancelled = bool(chain_hook(self, "cancel_transfer")) or cancelled
         cancelled = bool(chain_hook(self, "cancel_waiting_schedules")) or cancelled
         cancelled = bool(chain_hook(self, "cancel_login_starts")) or cancelled
+        cancel_follow_walks(self)               # (a walk of the follow key is no run)
         if not self.runs:
             if not cancelled:
                 self.say(_("No bot is running."))

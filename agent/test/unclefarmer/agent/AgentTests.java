@@ -92,6 +92,7 @@ public final class AgentTests {
         theVoiceFixCanBeSwitchedOff();
         theVoicePlayerRateFixMatchesTheGamesCode();
         theSpeechSwitchStillSilences();
+        theFollowKeyIsHeldBackForOneConnection();
         keysFromOtherProgramsCountUntilSwitchedOff();
         theSavedServerKeepsThePlayersRoute();
         HardeningTests.run();
@@ -2123,6 +2124,70 @@ public final class AgentTests {
         c.getField(SpeechSwitch.FIELD).setBoolean(null, false);
         speak.invoke(o, 7, "hi", 0, 0f, 0f, 0);
         eq(field(o, "spoken"), 5, "and speaking again");
+    }
+
+    /** The game's follow method as far as its shape goes: one boolean, an instance method with a body. */
+    public static final class FollowStandIn {
+        public int walked;
+        public int followed;
+
+        public void a(boolean twice) {
+            if (twice) {
+                followed++;
+            } else {
+                walked++;
+            }
+        }
+    }
+
+    private static void theFollowKeyIsHeldBackForOneConnection() throws Exception {
+        final String name = FollowStandIn.class.getName();
+        final byte[] gated = PFollow.patch(classBytes("AgentTests$FollowStandIn.class"));
+        check(gated != null, "the follow method is found");
+        check(PFollow.patch(classBytes("AgentTests$SpeechStandIn.class")) == null, "no such method: left alone");
+        ClassLoader loader = new ClassLoader(AgentTests.class.getClassLoader()) {
+            @Override
+            protected Class<?> loadClass(String n, boolean resolve) throws ClassNotFoundException {
+                if (n.equals(name)) {
+                    Class<?> c = findLoadedClass(n);
+                    return c != null ? c : defineClass(n, gated, 0, gated.length);
+                }
+                return super.loadClass(n, resolve);
+            }
+        };
+        Object bot = new Object();
+        Object other = new Object();
+        check(PFollow.command("on", bot).startsWith("{\"ok\":false"), "no follow method seen yet: says so");
+        PFollow.found(name, loader);
+        Class<?> c = loader.loadClass(name);
+        Object o = c.getConstructor().newInstance();
+        java.lang.reflect.Method follow = c.getMethod("a", boolean.class);
+        follow.invoke(o, false);
+        eq(field(o, "walked"), 1, "the game's own while nobody asked");
+        eq(PFollow.command("on", bot), "{\"ok\":true,\"on\":true,\"count\":0,\"two\":false}", "held back");
+        follow.invoke(o, false);
+        follow.invoke(o, true);
+        eq(field(o, "walked"), 1, "held back: one press does nothing in the game");
+        eq(field(o, "followed"), 0, "... nor two");
+        eq(PFollow.await(0, 5000), "{\"ok\":true,\"on\":true,\"count\":2,\"two\":true}", "both noted");
+        long before = System.currentTimeMillis();
+        eq(PFollow.await(2, 60), "{\"ok\":true,\"on\":true,\"count\":2,\"two\":true}", "no new press: the same");
+        check(System.currentTimeMillis() - before >= 50, "it waited for one");
+        PFollow.closed(other);
+        eq(PFollow.command(null, other), "{\"ok\":true,\"on\":true,\"count\":2,\"two\":true}",
+                "another connection closing changes nothing");
+        PFollow.closed(bot);
+        follow.invoke(o, true);
+        eq(field(o, "followed"), 1, "the bot's connection closed: the game's again");
+
+        boolean[] armed = {false};
+        boolean[] guarded = {false};
+        java.util.Set<String> mine = new java.util.HashSet<String>();
+        eq(StateServer.handle("pfollow on", armed, mine, guarded), "refused: send 'arm' first", "pfollow needs arm");
+        eq(StateServer.handle("pfollow wait x 5", armed, mine, guarded), "bad number in: pfollow wait x 5", "bad wait");
+        eq(StateServer.handle("pfollow maybe", armed, mine, guarded), "error: pfollow [on|off|wait <after> <ms>]",
+                "no other word");
+        check(StateServer.handle("pfollow wait 9 1", armed, mine, guarded).contains("\"count\":2"), "a wait is a read");
     }
 
     private static Map<String, String> contract(String path) throws Exception {

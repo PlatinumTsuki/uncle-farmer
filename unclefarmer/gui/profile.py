@@ -311,6 +311,7 @@ class ProfileDialog(Dialog):
                                       p.get("skills_by_slot", True))
         self.walk_diagonal = f.check(_("Walk d&iagonally across open ground (both direction keys at once)"),
                                      p.get("walk_diagonal", True))
+        self.follow_arrows = f.check(_("Follow key walks with the movement keys"), p.get("follow_arrows", False))
         self.use_buffs = f.check(_("Keep the class's b&uffs up"), p.get("use_buffs", True))
         self.use_dispel = f.check(_("Re&move debuffs with the class's dispel"), p.get("use_dispel", True))
         self.use_combos = f.check(_("Use the &combos of the activated talents"), p.get("use_combos", True))
@@ -976,6 +977,7 @@ class ProfileDialog(Dialog):
         p["shoot_while_walking"] = self.shoot_while_walking.GetValue()
         p["skills_by_slot"] = self.skills_by_slot.GetValue()
         p["walk_diagonal"] = self.walk_diagonal.GetValue()
+        p["follow_arrows"] = self.follow_arrows.GetValue()
         p["use_buffs"] = self.use_buffs.GetValue()
         p["use_dispel"] = self.use_dispel.GetValue()
         p["use_combos"] = self.use_combos.GetValue()

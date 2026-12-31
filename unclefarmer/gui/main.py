@@ -105,6 +105,7 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
         self.runs = {}           # pid -> Run, one per game client
         self.farm_starts = {}    # pid -> (map, x, y) where that game's last farming run started (`home`)
         self.messengers = {}     # pid -> messages.Messenger, private messages of that game
+        self.follow_keys = {}    # pid -> pfollow.Keeper, that game's follow key
         self.chats = {}          # pid -> chat.Feed, that game's chat (memory only, never saved)
         self.chat_windows = {}   # pid -> its open Chat window
         self.silencer_windows: dict[int, SilencerDialog] = {}
@@ -613,7 +614,7 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
             down.end("update cancelled: shutdown is not safe (a bot is still running or the copier stopped)")
             return
         with down.step("ask the private messages and chat readers to stop", must=False):
-            for m in self.messengers.values():
+            for m in (*self.messengers.values(), *self.follow_keys.values()):
                 m.stop()
             for f in self.chats.values():
                 f.stop()

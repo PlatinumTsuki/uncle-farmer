@@ -428,6 +428,7 @@ class GamesMixin(FrameParts):
                            (_("1 game, bot running") if running else _("1 game, bot stopped")))
         self.keep_names()
         self.keep_messengers()
+        self.keep_follow_keys()
         self.keep_chats()
         if not self.games:
             self.keep_silent()      # forgets the games that closed: no look at the window in front for a dead one

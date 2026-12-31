@@ -256,6 +256,7 @@ class Closing:
     def __init__(self, runs: dict[int, Any] | None = None, answer: bool = True) -> None:
         self.runs = dict(runs or {})
         self.messengers: dict[int, Any] = {1: Stoppable()}
+        self.follow_keys: dict[int, Any] = {}
         self.chats: dict[int, Any] = {1: Stoppable()}
         self.close_reason = ""
         self.hotkeys = [main.HOTKEY_ID, main.RESULTS_HOTKEY_ID]

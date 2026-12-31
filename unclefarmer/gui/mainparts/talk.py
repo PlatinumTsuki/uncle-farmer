@@ -5,7 +5,7 @@ from __future__ import annotations
 import threading
 import time
 from collections.abc import Callable
-from typing import TypeVar, TypeVarTuple
+from typing import Any, TypeVar, TypeVarTuple
 
 import wx
 
@@ -14,6 +14,7 @@ from ...errors import carry_on
 from ...i18n import _
 from ..chat import ChatFrame, line_text
 from ..common import error, save_file
+from ...engine import pfollow
 from ...engine.botparts.parts import Sighting, Where
 from ...engine.runner import Run
 from .base import FrameParts, foreground_pid, saved_item
@@ -161,6 +162,37 @@ class TalkMixin(FrameParts):
                 m = messages.Messenger(pid, self, clock=self.clock)
                 self.messengers[pid] = m
                 m.start()
+
+    def keep_follow_keys(self) -> None:
+        """One keeper of the follow key per game with the agent (engine/pfollow.py)."""
+        live = {g[0] for g in self.games}
+        for pid, keeper in list(self.follow_keys.items()):
+            if pid not in live or (not keeper.is_alive() and not keeper.unsupported):
+                keeper.stop()
+                del self.follow_keys[pid]
+        for pid in live:
+            if pid not in self.follow_keys:
+                keeper = pfollow.Keeper(pid, self, clock=self.clock)
+                keeper.wanted = self.follow_keys_for(pid)
+                self.follow_keys[pid] = keeper
+                keeper.start()
+            else:
+                self.follow_keys[pid].wanted = self.follow_keys_for(pid)
+
+    def follow_keys_for(self, pid: int) -> dict[str, Any]:
+        """What walks this game's follow key, {} while the key is the game's: no character, or one that
+        didn't tick the box. (A bot running there gets the key given back by the keeper itself.)"""
+        who = self.character(pid)
+        if not who:
+            return {}
+        try:
+            p = settings.load_profile(who)
+        except (OSError, ValueError) as e:
+            carry_on(e, "reading the follow key setting")
+            return {}
+        if not p.get("follow_arrows"):
+            return {}
+        return {"move_keys": dict(p["move_keys"]), "diagonal": bool(p.get("walk_diagonal", True))}
 
     # ------------------------------------------------------------ chat (chat.py: memory only)
     def keep_chats(self) -> None:

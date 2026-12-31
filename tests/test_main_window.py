@@ -96,6 +96,7 @@ class Win:
         self.unavailable_agents: dict[int, tuple[int, str]] = {}
         self.runs = dict(runs or {})
         self.messengers: dict[int, Any] = {}       # a game's messenger, or the test's stand-in for one
+        self.follow_keys: dict[int, Any] = {}
         self.chats: dict[int, Any] = {}
         self.chat_windows: dict[int, Any] = {}
         self.items: list[Any] = []

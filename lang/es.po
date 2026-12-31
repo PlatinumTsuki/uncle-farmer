@@ -2822,6 +2822,9 @@ msgstr "Primera espera &fuera del mapa (segundos):"
 msgid "Fishing"
 msgstr "Pesca"
 
+msgid "Follow key walks with the movement keys"
+msgstr ""
+
 msgid "Following a leader"
 msgstr ""
 
@@ -8185,6 +8188,9 @@ msgstr "no encuentro a {npc} aquí"
 msgid "can't get next to {npc}"
 msgstr "no puedo ponerme junto a {npc}"
 
+msgid "can't get to {name}"
+msgstr ""
+
 msgid ""
 "can't heal {name} with {skill}: the bot can't select teammates in this game (restart the game so Uncle Farmer's agent loads)"
 msgstr ""
@@ -12023,6 +12029,9 @@ msgid ""
 "the follow attack doesn't walk us to the monster here - walking up to them ourselves"
 msgstr ""
 "el ataque de seguir no nos lleva hasta el monstruo aquí: nos acercamos nosotros mismos"
+
+msgid "the follow key can't be walked: {why}"
+msgstr ""
 
 msgid ""
 "the fusion beast waits {secs} s: the game refuses one this soon after a death"

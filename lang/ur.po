@@ -2842,6 +2842,9 @@ msgstr "Map se bahar pehla i&ntezar (seconds):"
 msgid "Fishing"
 msgstr "Fishing (machhli)"
 
+msgid "Follow key walks with the movement keys"
+msgstr "Follow key movement keys se chalti hai"
+
 msgid "Following a leader"
 msgstr "Leader ke peeche chalna"
 
@@ -8320,6 +8323,9 @@ msgstr "yahan {npc} nahi mil raha"
 msgid "can't get next to {npc}"
 msgstr "{npc} ke paas nahi pohanch sakte"
 
+msgid "can't get to {name}"
+msgstr "{name} tak nahi pohanch sakte"
+
 msgid ""
 "can't heal {name} with {skill}: the bot can't select teammates in this game (restart the game so Uncle Farmer's agent loads)"
 msgstr ""
@@ -12244,6 +12250,9 @@ msgid ""
 "the follow attack doesn't walk us to the monster here - walking up to them ourselves"
 msgstr ""
 "yahan follow attack humein monster tak nahi le jata - khud un tak chal rahe hain"
+
+msgid "the follow key can't be walked: {why}"
+msgstr "follow key is tarah nahi chal sakti: {why}"
 
 msgid ""
 "the fusion beast waits {secs} s: the game refuses one this soon after a death"

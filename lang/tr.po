@@ -2807,6 +2807,9 @@ msgstr "Harita dışında ilk &bekleme (saniye):"
 msgid "Fishing"
 msgstr "Balık tutma"
 
+msgid "Follow key walks with the movement keys"
+msgstr ""
+
 msgid "Following a leader"
 msgstr ""
 
@@ -8126,6 +8129,9 @@ msgstr "{npc} burada bulunamıyor"
 msgid "can't get next to {npc}"
 msgstr "{npc} yanına ulaşılamıyor"
 
+msgid "can't get to {name}"
+msgstr ""
+
 msgid ""
 "can't heal {name} with {skill}: the bot can't select teammates in this game (restart the game so Uncle Farmer's agent loads)"
 msgstr ""
@@ -11921,6 +11927,9 @@ msgstr ""
 msgid ""
 "the follow attack doesn't walk us to the monster here - walking up to them ourselves"
 msgstr "takip saldırısı burada bizi canavara yürütmüyor - kendimiz yürüyoruz"
+
+msgid "the follow key can't be walked: {why}"
+msgstr ""
 
 msgid ""
 "the fusion beast waits {secs} s: the game refuses one this soon after a death"

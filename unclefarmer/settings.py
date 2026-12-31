@@ -193,6 +193,7 @@ PROFILE_DEFAULTS: dict[str, Any] = {
     # ... and, farming outside a dungeon, practise in the secret room (no potions needed there) before ending it
     "practise_when_out_of_potions": False,
     "walk_diagonal": True,    # walk on the slant across open ground (both direction keys held at once)
+    "follow_arrows": False,   # the game's follow key walked with the movement keys (engine/pfollow.py)
     "chase_range": 40,        # on a patrol loop: chase monsters at most this many walking steps away
     "boss_distance": 40,      # steps kept from a boss in sight (engine/bosses.py); 0: no keeping away
     "boss_leave": True,       # a boss that keeps coming back: leave the map for a while (engine/bosses.py)
@@ -474,6 +475,7 @@ class Profile(BaseModel):
     stop_when_out_of_potions: bool = PROFILE_DEFAULTS["stop_when_out_of_potions"]
     practise_when_out_of_potions: bool = PROFILE_DEFAULTS["practise_when_out_of_potions"]
     walk_diagonal: bool = PROFILE_DEFAULTS["walk_diagonal"]
+    follow_arrows: bool = PROFILE_DEFAULTS["follow_arrows"]
     chase_range: int = PROFILE_DEFAULTS["chase_range"]
     rest_below: int = PROFILE_DEFAULTS["rest_below"]
     rest_until: int = PROFILE_DEFAULTS["rest_until"]

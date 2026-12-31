@@ -2747,6 +2747,9 @@ msgstr ""
 msgid "Fishing"
 msgstr ""
 
+msgid "Follow key walks with the movement keys"
+msgstr ""
+
 msgid "Following a leader"
 msgstr ""
 
@@ -7858,6 +7861,9 @@ msgstr ""
 msgid "can't get next to {npc}"
 msgstr ""
 
+msgid "can't get to {name}"
+msgstr ""
+
 msgid ""
 "can't heal {name} with {skill}: the bot can't select teammates in this game (restart the game so Uncle Farmer's agent loads)"
 msgstr ""
@@ -11529,6 +11535,9 @@ msgstr ""
 
 msgid ""
 "the follow attack doesn't walk us to the monster here - walking up to them ourselves"
+msgstr ""
+
+msgid "the follow key can't be walked: {why}"
 msgstr ""
 
 msgid ""

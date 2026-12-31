@@ -52,7 +52,11 @@ import java.security.SecureRandom;
  *                     {"last":12,"server":1,"players":[[2001,"Kim"]]} (PrivateChat)
  *   pm <id> <text> -> send a private message, as the game's private chat line does (armed)
  *   closegame      -> close the game, as its window's close button does (armed)
+ *   pfollow        -> the game's follow key as the bot holds it back: {"ok","on","count","two"}
+ *   pfollow wait <after> <ms> -> the same, as soon as more presses than <after> were noted (8 s at most)
  *   arm            -> allow this connection to act; everything below needs it
+ *   pfollow on|off -> while on, the follow key only counts its presses, until off or this connection
+ *                     closes (PFollow; armed)
  *   report [after] -> the game's newest end-of-dungeon report (IN op=66) if it came after `after`
  *                     (ms), else {}: place, part, total_kills, players [{id, name, kills, damage...}]
  *   team             -> teammates on our map, as the game answered the quick phrase "/6"
@@ -294,6 +298,7 @@ final class StateServer implements Runnable {
             if (!mine.isEmpty()) Log.info("ACTION released " + mine.size() + " key(s) a closed connection held");
             if (guarded[0]) Keys.guardModifiers(false);
             SoundControl.unlisten(mine);
+            PFollow.closed(mine);
         }
     }
 
@@ -406,6 +411,16 @@ final class StateServer implements Runnable {
         if (verb.equals("reconnect")) return armed[0] ? AutomaticLogin.reconnect(parts.length > 1 ? parts[1] : "",
                 parts.length > 2 ? parts[2] : "", parts.length > 3 ? parts[3] : "") : "refused: send 'arm' first";
         if (verb.equals("endconnection")) return armed[0] ? AutomaticLogin.endDead() : "refused: send 'arm' first";
+
+        if (verb.equals("pfollow")) {
+            if (parts.length == 1) return PFollow.command(null, mine);
+            if (parts[1].equals("wait")) {
+                if (parts.length != 4 || !isNumber(parts[2]) || !isNumber(parts[3])) return "bad number in: " + command;
+                return PFollow.await(Long.parseLong(parts[2]), Long.parseLong(parts[3]));
+            }
+            if (!parts[1].equals("on") && !parts[1].equals("off")) return "error: pfollow [on|off|wait <after> <ms>]";
+            return armed[0] ? PFollow.command(parts[1], mine) : "refused: send 'arm' first";
+        }
 
         if (verb.equals("keys")) return Keys.status();
         if (verb.equals("pms")) {

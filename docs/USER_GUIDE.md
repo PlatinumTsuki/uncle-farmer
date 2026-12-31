@@ -2358,6 +2358,12 @@ A Mage or an Elf also casts its teleport skill when that is the shorter way (an 
 
 You can press **Pause** to stop the journey.
 
+### The game's follow key
+
+Tick **Follow key walks with the movement keys** under **Character → Settings → Fighting** (unticked by default), and the game's follow key walks your character with your movement keys instead: one press walks to the selected target, two presses follow it. Press a movement key to stop. The way goes round walls, NPCs and other players, the walk ends when you change maps, and nothing is fought on the way.
+
+It works while Uncle Farmer is open and no bot runs in that game. Otherwise the key does what it always does.
+
 ### Polson Wetland and its poison
 
 Polson Wetland's poisoned ground hurts anyone on it, all over the map, with pulses of 45 % of the
