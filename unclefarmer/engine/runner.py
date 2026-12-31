@@ -61,6 +61,19 @@ def chores_at_start(p: dict[str, Any]) -> bool:
         return False
 
 
+def account_in(pid: int) -> str:
+    """The saved account of the character in this game's world; "" when nobody is in it (an account only
+    chosen at its sign-in screen) or the game didn't answer."""
+    try:
+        with AgentLink(pid=pid, timeout=3.0) as link:
+            account = link.json("loginaccount").get("email")
+            if isinstance(account, str) and account and link.json("mem self").get("id"):
+                return account
+    except (AgentError, OSError):
+        pass                    # closing, or busy: it tells nothing
+    return ""
+
+
 def _write_log(line: str) -> None:
     """Every run line to today's log; a broken log must never stop a run (applog says so once)."""
     applog.write(line)
@@ -772,18 +785,7 @@ class Run(threading.Thread):
         email = settings.load_profile(self.profile or "").get("login_email")
         if not isinstance(email, str) or not email:
             return False
-        for _port, pid, _secret in agents():
-            if pid == self.pid:
-                continue
-            try:
-                with AgentLink(pid=pid, timeout=3.0) as other:
-                    account = other.json("loginaccount").get("email")
-                    if (isinstance(account, str) and account.lower() == email.lower()
-                            and other.json("mem self").get("id")):
-                        return True
-            except (AgentError, OSError):
-                continue                # closing, or busy: it tells nothing
-        return False
+        return any(account_in(pid).lower() == email.lower() for _port, pid, _secret in agents() if pid != self.pid)
 
     def _rearm(self, bot: Bot, agent: int) -> None:
         """Back in the game after a reconnect or a wait: nothing held, the keys armed, the player's

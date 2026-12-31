@@ -1,25 +1,72 @@
 """Scheduled plans, scripts, tools and trigger sequences: one shared timer and run lifecycle.
 
 A scheduled plan or script is started by start(), the Start button's own path, in the game its
-character is logged in to; schedule.Scheduler decides when, and keeps it from running twice.
+character is logged in to; schedule.Scheduler decides when, and keeps it from running twice. Where
+that needs a login, it waits while the character's account is in use (login_wait).
 """
 
 from __future__ import annotations
 
 import datetime as dt
+from typing import Any
 
 import wx
 
 from ... import applog, schedule, settings, stats
 from ...errors import carry_on
 from ...engine import plan as plans, triggers
-from ...engine.runner import Run
+from ...engine.runner import Run, account_in
 from ...i18n import _
 from ..schedules import SchedulesDialog
 from .base import FrameParts, profile_of
-from .runs import chain_owns, owner_note
+from .runs import chain_owns, owner_note, waiting_games
 
 TICK_MS = 20_000          # how often the schedules are looked at
+
+
+def saved_account(profile: str | None) -> str:
+    """The saved account this character was last seen on, in lower case; "" when none is known."""
+    email = settings.load_profile(profile).get("login_email") if profile else None
+    return email.lower() if isinstance(email, str) else ""
+
+
+def account_user(frame: Any, profile: str) -> str | None:
+    """Another character that has this one's account, as the player knows it, or None. The game lets an
+    account in once: a second login puts the first one out, and the run it had stops there. So one in an
+    open game counts, and one about to be logged in: logged out for a while, a run's, a run waiting to
+    carry on, the character chain's or the arnebia transfer's of the moment."""
+    account = saved_account(profile)
+    if not account:
+        return None
+    holders: list[str | None] = [
+        name for pid, name, _where in frame.games
+        if name and (account_in(pid).lower() or saved_account(name)) == account]
+    coming: list[str | None] = [
+        *waiting_games(frame).values(), *(run.profile for run in frame.runs.values()),
+        *(row[0] for row in getattr(frame, "carry_queue", ())), *getattr(frame, "carry_closing", ())]
+    chain: Any = getattr(frame, "chain_state", None)
+    if chain is not None and chain.current is not None:
+        coming.append(chain.current.profile)
+    transfer: Any = getattr(frame, "transfer_job", None)
+    if transfer is not None:
+        coming.append(transfer.character)
+    holders += [key for key in coming if saved_account(key) == account]
+    other = next((key for key in holders if key and not settings.is_profile_of(key, profile)), None)
+    return settings.profile_display(other) if other else None
+
+
+def login_wait(frame: Any, profile: str, who: str) -> str | None:
+    """Why a schedule mustn't log this character in just now, or None. Nothing holds back one that is
+    already in a game, or logs back in by itself: no login comes of the schedule then."""
+    frame.refresh_games()
+    there = [*(name for _pid, name, _where in frame.games), *waiting_games(frame).values()]
+    if any(settings.is_profile_of(name, profile) for name in there):
+        return None
+    run = next((r for r in frame.runs.values() if settings.is_profile_of(r.profile, profile)), None)
+    if run is not None:     # logging in right now: a second login of it would put that one out
+        return _("{who}'s game is busy with {what}", who=who, what=run.title)
+    other = account_user(frame, profile)
+    return _("{other} is using the same account", other=other) if other else None
 
 
 class SchedulingMixin(FrameParts):
@@ -70,6 +117,9 @@ class SchedulingMixin(FrameParts):
                                  settings.profile_name(profile).casefold())]
         target = candidates[0] if len(candidates) == 1 else None
         if target:
+            held = login_wait(self, target, s["character"])     # (before a game is opened for it)
+            if held is not None:
+                return schedule.WAIT, held
             pid, waiting = self.automatic_login_window(target)
             if pid is None:
                 return schedule.WAIT, waiting

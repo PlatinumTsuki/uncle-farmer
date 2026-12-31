@@ -2631,6 +2631,8 @@ Uncle Farmer allows only one bot run at a time for each game window.
 
 If the character's game is already busy with another run, or its game window isn't open, the schedule waits for up to 15 minutes.
 
+It also waits when another character of the same account is in one of your games: the game lets an account in only once, so logging the scheduled character in would put the other one out. Uncle Farmer says who is using the account.
+
 If the game is still unavailable after that time, the scheduled run is skipped. The History records the reason.
 
 A scheduled task will never stop an existing run just to make room for itself.
