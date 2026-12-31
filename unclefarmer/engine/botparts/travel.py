@@ -101,6 +101,12 @@ def can_cross_poison(b: Any) -> bool:
     return beasts.carries(rows, b.beasts_refused, b.clock)
 
 
+def _noted(failed: dict[Any, int], tag: str) -> list[tuple[Any, ...]]:
+    """The keys of a trip's notes of one kind (each starts with its kind)."""
+    keys = cast("dict[tuple[Any, ...] | int | str, int]", failed)
+    return [key for key in keys if isinstance(key, tuple) and key[0] == tag]
+
+
 class CantCross(Stopped):
     """At the door of Polson Wetland with no talent and no fusion beast that would go on."""
 
@@ -144,6 +150,7 @@ class TravelMixin(Parts):
     # standing that long, up to three times.
     STONE_WAIT = 8.0
     SPELL_TRIES = 3       # a teleport skill broken off (a hit, no menu) this often in one trip is left out
+    DOOR_ASTRAY = 2       # a walk for an exit that ends on a third map this often in one trip: the exit is left out
     # Longest wait on a ride map (atlas.is_ride) for the game to move us on: flights took about
     # 25 s and cable cars 37 s in the logs; well past that the ride has gone wrong.
     RIDE_WAIT = 180.0
@@ -283,7 +290,7 @@ class TravelMixin(Parts):
             smith.trip(as_bot(self))  # gear only the blacksmith can mend
             if self.map_id() != mid:
                 continue          # a restock or a repair walked us elsewhere: plan from there
-            legs = self._plan_legs(mid, dst, goal_cell, avoid)
+            legs = self._next_legs(mid, dst, goal_cell, avoid, failed)
             if not legs:
                 return
             self.walk_left = self._leg_walk(mid, legs[0])
@@ -399,6 +406,21 @@ class TravelMixin(Parts):
                 note_way_out(self, was, now, (at.get("x", 0), at.get("y", 0)))
         return done
 
+    def _next_legs(self, mid: int, dst: int, goal_cell: tuple[float, float] | None, avoid: set[Any],
+                   failed: dict[Any, int]) -> list[dict[str, Any]]:
+        """_plan_legs for the trip under way. With no way left and an exit left out of this trip for ending
+        elsewhere (_note_astray), the stop names that exit and where it took us."""
+        try:
+            return self._plan_legs(mid, dst, goal_cell, avoid)
+        except NoWay:
+            left = _noted(failed, "astray left")
+            if not left:
+                raise
+            _tag, at, to, got = left[0]
+            raise NoWay(_("no way from {a} to {b} without the exit from {map} to {dest}, which took me to "
+                          "{got} instead - go there yourself and start again", a=atlas.label(mid), b=atlas.label(dst),
+                          map=atlas.label(at), dest=atlas.label(to), got=atlas.label(got))) from None
+
     def _plan_legs(self, mid: int, dst: int, goal_cell: tuple[float, float] | None, avoid: set[Any]) -> list[dict[str, Any]]:
         """The way from here, as the profile wants it planned; a Stopped when there is none. Out of
         a gang base on foot first: its exit has no destination in the map data (the game puts us
@@ -468,7 +490,8 @@ class TravelMixin(Parts):
 
     def _take_exit(self, leg: dict[str, Any], avoid: set[Any], failed: dict[Any, int]) -> None:
         """Cross a map exit. An exit this trip already crossed is a loop: left out of the next
-        plan. Where an exit the map data names no landing for put us is learned (travel.learn_landing)."""
+        plan; so is one that twice took us to another map than planned (_note_astray). Where an exit
+        the map data names no landing for put us is learned (travel.learn_landing)."""
         door: tuple[str, int, int] = ("exit", int(leg["map"]), int(leg["exit"]))
         if leg.get("dest") is not None and door in failed:
             # this trip already went out through this exit and came back round to it: a loop
@@ -478,6 +501,7 @@ class TravelMixin(Parts):
                        map=atlas.label(leg["map"]), dest=atlas.label(leg["dest"])))
             return
         homed = poisonmap.walks_homed(self)
+        unstuck = getattr(self, "unstuck_moves", 0)
         with poisonmap.planned(self, leg):
             self.cross_exit(leg)
         if poisonmap.walks_homed(self) != homed:
@@ -497,12 +521,41 @@ class TravelMixin(Parts):
                            "have it yet, please report it: {row}",
                            map=atlas.label(leg["map"]), dest=atlas.label(leg["dest"]),
                            x=int(cell[0]), y=int(cell[1]), row=row))
+        elif leg.get("dest") is not None and getattr(self, "unstuck_moves", 0) == unstuck:
+            self._note_astray(leg, avoid, failed)
         if leg.get("dest") is None and self.map_id() == leg["map"]:
             failed["gang_exit"] = failed.get("gang_exit", 0) + 1
             if failed["gang_exit"] >= 2:
                 avoid.add("gang_exit")
                 self.log(_("{map}: walking out through its exit didn't take me out", map=atlas.label(leg["map"])),
                          speak=True)
+
+    def _note_astray(self, leg: dict[str, Any], avoid: set[Any], failed: dict[Any, int]) -> None:
+        """The walk for a planned exit didn't end on its destination. Still on its map: it may be tried
+        again. On a third map: planned again from there, the same exit could take us to and fro until the
+        trip gave up without saying which. Once may be a step aside through another exit; the second time
+        in one trip, this one is left out of it."""
+        if self.map_id() == leg["map"]:
+            return
+        got = self.settled_map()
+        if got in (leg["map"], leg["dest"]):
+            return                  # (read in the middle of the change)
+        at, to = int(leg["map"]), int(leg["dest"])
+        door = ("exit", at, int(leg["exit"]))
+        # the way back from there goes through exits this trip already crossed: no loop of theirs
+        for crossed in _noted(failed, "exit"):
+            del failed[crossed]
+        times = failed[("astray", *door)] = failed.get(("astray", *door), 0) + 1
+        x, y = int(leg["stand"][0]), int(leg["stand"][1])
+        if times < self.DOOR_ASTRAY:
+            self.log(_("{map}: heading for the exit to {dest} at {x},{y}, I ended up on {got} instead",
+                       map=atlas.label(at), dest=atlas.label(to), x=x, y=y, got=atlas.label(got)))
+            return
+        avoid.add(door)
+        failed[("astray left", at, to, got)] = 1
+        self.log(_("{map}: heading for the exit to {dest} at {x},{y}, I ended up on {got} instead, a second "
+                   "time - planning without that exit", map=atlas.label(at), dest=atlas.label(to), x=x, y=y,
+                   got=atlas.label(got)), speak=True)
 
     def wait_ride(self, here: int) -> int:
         """Ride it out: on a map the game carries us off by itself (atlas.is_ride), wait for the

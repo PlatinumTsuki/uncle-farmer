@@ -51,6 +51,7 @@ class WalkingMixin(Parts):
     ATTACK_EVERY = 0.5    # seconds between "is anything casting at us?" looks while travelling
     _dists: tuple[int, tuple[int, int], Any, Any, bool] | None
     _unsticking: bool
+    unstuck_moves = 0       # times get_unstuck took us to another map: no doing of the exit a trip was walking to
     _stone_withheld = ""    # the last get_unstuck kept the hearthstone back (the stones box is unticked): what it said
     _attack_look_at: float
     _attacks_ignored_until: float
@@ -935,6 +936,7 @@ class WalkingMixin(Parts):
                 self.fight_back()
                 try:
                     if step():
+                        self.unstuck_moves += self.map_id() != mid
                         return True
                 except (Respawned, GameLost, WrongCharacter):
                     raise           # the game gone or another character in it: not a way out that failed

@@ -229,6 +229,10 @@ class Trip(Inside):
         self.where = dst
         return []
 
+    def _next_legs(self, mid: int, dst: int, cell: Any, avoid: set[Any],
+                   failed: dict[Any, int]) -> list[dict[str, Any]]:
+        return self._plan_legs(mid, dst, cell, avoid)
+
 
 def no_ride(_mid: int) -> bool:
     return False
