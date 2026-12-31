@@ -2258,6 +2258,9 @@ msgstr "Não foi possível desligar o computador: {err}"
 msgid "Couldn't start the game: {err}"
 msgstr "Não foi possível iniciar o jogo: {err}"
 
+msgid "Couldn't start {what} for {name}: {why}"
+msgstr ""
+
 msgid ""
 "Couldn't stop the bots, so the update didn't start. Stop them, then update."
 msgstr ""
@@ -7925,6 +7928,9 @@ msgstr ""
 msgid "another character came in"
 msgstr "outro personagem entrou"
 
+msgid "another {item} in the bag is below +{lv}: it is next"
+msgstr ""
+
 msgid "anything"
 msgstr ""
 
@@ -9709,6 +9715,9 @@ msgstr "entrar de novo não funcionou ({n} de {most}): {why}"
 msgid "logging back in didn't work: {why}"
 msgstr "a reconexão não funcionou: {why}"
 
+msgid "logging in didn't work: {why}. Trying again in {n} min"
+msgstr ""
+
 msgid "login must be the first command in a script"
 msgstr "login deve ser o primeiro comando do script"
 
@@ -10165,6 +10174,10 @@ msgstr "não há caminho de {a} a {b} — vá até lá manualmente e reinicie"
 
 msgid "no way from {a} to {b} on {map}"
 msgstr "não há caminho de {a} a {b} em {map}"
+
+msgid ""
+"no way from {a} to {b} without the exit from {map} to {dest}, which took me to {got} instead - go there yourself and start again"
+msgstr ""
 
 msgid "no way out of the safe zone on {map} to cast {skill}"
 msgstr "não há saída da área segura em {map} para lançar {skill}"
@@ -12200,6 +12213,12 @@ msgid "the game lost our target on {name} and won't take it back - next one"
 msgstr ""
 "o jogo perdeu nosso alvo em {name} e não o selecionará novamente — tentando o próximo"
 
+msgid "the game opened for logging in was closed, or is in use"
+msgstr ""
+
+msgid "the game opened for logging in wasn't ready after {n} min"
+msgstr ""
+
 msgid ""
 "the game ran out of memory and stopped working ({where}) - restart Mist World"
 msgstr ""
@@ -13985,6 +14004,14 @@ msgstr "{map}, {x}, {y}"
 msgid "{map}: heading for the exit to {dest}"
 msgstr "{map}: indo para a saída em direção a {dest}"
 
+msgid ""
+"{map}: heading for the exit to {dest} at {x},{y}, I ended up on {got} instead"
+msgstr ""
+
+msgid ""
+"{map}: heading for the exit to {dest} at {x},{y}, I ended up on {got} instead, a second time - planning without that exit"
+msgstr ""
+
 msgid "{map}: leaving through our treasure chest"
 msgstr ""
 
@@ -14068,7 +14095,7 @@ msgid "{name} (speed +{speed}, level {level})"
 msgstr "{name} (velocidade +{speed}, nível {level})"
 
 msgid ""
-"{name} (the bag has pieces of this name that differ: only the one below your goal is enhanced, and only if just one is; otherwise none is touched)"
+"{name} (the bag has pieces of this name that differ: the ones below your goal are enhanced only if they are all the same; otherwise none is touched)"
 msgstr ""
 
 msgid "{name} ({id})"
@@ -14570,6 +14597,9 @@ msgid ""
 msgstr ""
 "{other} está conectado agora, não {name}: a execução para em vez de farmar com o personagem errado"
 
+msgid "{other} is using the same account"
+msgstr ""
+
 msgid "{path} already exists. Replace it?"
 msgstr "{path} já existe. Substituir?"
 
@@ -14907,6 +14937,9 @@ msgstr "{what} de {name} não vai continuar."
 
 msgid "{what} for {name} won't carry on: its {kind} isn't there any more."
 msgstr "{what} de {name} não vai continuar: o {kind} dele não existe mais."
+
+msgid "{what} for {name} won't start."
+msgstr ""
 
 msgid "{what} for {who} is waiting: {why}"
 msgstr "{what} para {who} está aguardando: {why}"

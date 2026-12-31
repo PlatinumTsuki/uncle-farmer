@@ -2259,6 +2259,9 @@ msgstr "Computer band nahi kar saka: {err}"
 msgid "Couldn't start the game: {err}"
 msgstr "Game shuru nahi kar saka: {err}"
 
+msgid "Couldn't start {what} for {name}: {why}"
+msgstr "{name} ke liye {what} shuru nahi kar saka: {why}"
+
 msgid ""
 "Couldn't stop the bots, so the update didn't start. Stop them, then update."
 msgstr ""
@@ -7998,6 +8001,9 @@ msgstr "aur {n} mazeed"
 msgid "another character came in"
 msgstr "koi aur character andar aa gaya"
 
+msgid "another {item} in the bag is below +{lv}: it is next"
+msgstr "bag mein ek aur {item} +{lv} se neeche hai: ab us ki baari hai"
+
 msgid "anything"
 msgstr "kuch bhi"
 
@@ -9799,6 +9805,9 @@ msgstr "dobara login nahin hua ({n} mein se {most}): {why}"
 msgid "logging back in didn't work: {why}"
 msgstr "dobara login kaam nahi aaya: {why}"
 
+msgid "logging in didn't work: {why}. Trying again in {n} min"
+msgstr "login kaam nahi aaya: {why}. {n} min mein dobara koshish hogi"
+
 msgid "login must be the first command in a script"
 msgstr "login script ka pehla command hona chahiye"
 
@@ -10261,6 +10270,11 @@ msgstr ""
 
 msgid "no way from {a} to {b} on {map}"
 msgstr "{map} par {a} se {b} tak koi rasta nahi"
+
+msgid ""
+"no way from {a} to {b} without the exit from {map} to {dest}, which took me to {got} instead - go there yourself and start again"
+msgstr ""
+"{map} se {dest} wale exit ke baghair {a} se {b} tak koi raasta nahi, woh exit us ki jagah {got} le gaya - khud wahan jayein aur dobara shuru karein"
 
 msgid "no way out of the safe zone on {map} to cast {skill}"
 msgstr ""
@@ -12319,6 +12333,12 @@ msgstr ""
 msgid "the game lost our target on {name} and won't take it back - next one"
 msgstr "game ne {name} par humara target kho diya aur wapas nahi le raha - agla"
 
+msgid "the game opened for logging in was closed, or is in use"
+msgstr "login ke liye khola gaya game band ho gaya, ya istemal mein hai"
+
+msgid "the game opened for logging in wasn't ready after {n} min"
+msgstr "login ke liye khola gaya game {n} min baad bhi tayyar nahi tha"
+
 msgid ""
 "the game ran out of memory and stopped working ({where}) - restart Mist World"
 msgstr ""
@@ -14133,6 +14153,15 @@ msgstr "{map}, {x}, {y}"
 msgid "{map}: heading for the exit to {dest}"
 msgstr "{map}: {dest} ke exit ki taraf ja rahe hain"
 
+msgid ""
+"{map}: heading for the exit to {dest} at {x},{y}, I ended up on {got} instead"
+msgstr "{map}: {x},{y} par {dest} wala exit us ki jagah {got} le gaya"
+
+msgid ""
+"{map}: heading for the exit to {dest} at {x},{y}, I ended up on {got} instead, a second time - planning without that exit"
+msgstr ""
+"{map}: {x},{y} par {dest} wala exit doosri baar {got} le gaya - is ke baghair raasta bana raha hoon"
+
 msgid "{map}: leaving through our treasure chest"
 msgstr "{map}: apne treasure chest se nikal raha hoon"
 
@@ -14217,9 +14246,9 @@ msgid "{name} (speed +{speed}, level {level})"
 msgstr "{name} (speed +{speed}, level {level})"
 
 msgid ""
-"{name} (the bag has pieces of this name that differ: only the one below your goal is enhanced, and only if just one is; otherwise none is touched)"
+"{name} (the bag has pieces of this name that differ: the ones below your goal are enhanced only if they are all the same; otherwise none is touched)"
 msgstr ""
-"{name} (bag mein is naam ke pieces mein farq hai: sirf woh piece enhance hoga jo aap ke goal se neeche ho, aur sirf tab jab aisa ek hi ho; warna koi nahi chhua jayega)"
+"{name} (bag mein is naam ke pieces mein farq hai: aap ke goal se neeche wale sirf tab enhance honge jab woh sab ek jaise hon; warna koi nahi chhua jayega)"
 
 msgid "{name} ({id})"
 msgstr "{name} ({id})"
@@ -14725,6 +14754,9 @@ msgid ""
 msgstr ""
 "ab {other} login hai, {name} nahin: ghalat character se farming ke bajaye run ruk raha hai"
 
+msgid "{other} is using the same account"
+msgstr "{other} isi account par hai"
+
 msgid "{path} already exists. Replace it?"
 msgstr "{path} pehle se maujood hai. Isay badal dein?"
 
@@ -15069,6 +15101,9 @@ msgstr "{name} ke liye {what} jaari nahi rahega."
 
 msgid "{what} for {name} won't carry on: its {kind} isn't there any more."
 msgstr "{name} ke liye {what} jaari nahi rahega: us ka {kind} ab maujood nahin."
+
+msgid "{what} for {name} won't start."
+msgstr "{name} ke liye {what} shuru nahi hoga."
 
 msgid "{what} for {who} is waiting: {why}"
 msgstr "{who} ke liye {what} intezar mein hai: {why}"
@@ -15913,6 +15948,11 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 #~ "{name} (the bag has pieces of this name that differ: none will be touched)"
 #~ msgstr ""
 #~ "{name} (bag mein is naam ki pieces alag alag hain: koi nahin chhui jayegi)"
+
+#~ msgid ""
+#~ "{name} (the bag has pieces of this name that differ: only the one below your goal is enhanced, and only if just one is; otherwise none is touched)"
+#~ msgstr ""
+#~ "{name} (bag mein is naam ke pieces mein farq hai: sirf woh piece enhance hoga jo aap ke goal se neeche ho, aur sirf tab jab aisa ek hi ho; warna koi nahi chhua jayega)"
 
 #~ msgid ""
 #~ "{name}'s game was lost: opening it again and carrying on where the run was ({n} of {most} today)."

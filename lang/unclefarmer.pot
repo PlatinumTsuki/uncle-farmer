@@ -2183,6 +2183,9 @@ msgstr ""
 msgid "Couldn't start the game: {err}"
 msgstr ""
 
+msgid "Couldn't start {what} for {name}: {why}"
+msgstr ""
+
 msgid ""
 "Couldn't stop the bots, so the update didn't start. Stop them, then update."
 msgstr ""
@@ -7549,6 +7552,9 @@ msgstr ""
 msgid "another character came in"
 msgstr ""
 
+msgid "another {item} in the bag is below +{lv}: it is next"
+msgstr ""
+
 msgid "anything"
 msgstr ""
 
@@ -9238,6 +9244,9 @@ msgstr ""
 msgid "logging back in didn't work: {why}"
 msgstr ""
 
+msgid "logging in didn't work: {why}. Trying again in {n} min"
+msgstr ""
+
 msgid "login must be the first command in a script"
 msgstr ""
 
@@ -9668,6 +9677,10 @@ msgid "no way from {a} to {b} - go there yourself and start again"
 msgstr ""
 
 msgid "no way from {a} to {b} on {map}"
+msgstr ""
+
+msgid ""
+"no way from {a} to {b} without the exit from {map} to {dest}, which took me to {got} instead - go there yourself and start again"
 msgstr ""
 
 msgid "no way out of the safe zone on {map} to cast {skill}"
@@ -11600,6 +11613,12 @@ msgstr ""
 msgid "the game lost our target on {name} and won't take it back - next one"
 msgstr ""
 
+msgid "the game opened for logging in was closed, or is in use"
+msgstr ""
+
+msgid "the game opened for logging in wasn't ready after {n} min"
+msgstr ""
+
 msgid ""
 "the game ran out of memory and stopped working ({where}) - restart Mist World"
 msgstr ""
@@ -13299,6 +13318,14 @@ msgstr ""
 msgid "{map}: heading for the exit to {dest}"
 msgstr ""
 
+msgid ""
+"{map}: heading for the exit to {dest} at {x},{y}, I ended up on {got} instead"
+msgstr ""
+
+msgid ""
+"{map}: heading for the exit to {dest} at {x},{y}, I ended up on {got} instead, a second time - planning without that exit"
+msgstr ""
+
 msgid "{map}: leaving through our treasure chest"
 msgstr ""
 
@@ -13379,7 +13406,7 @@ msgid "{name} (speed +{speed}, level {level})"
 msgstr ""
 
 msgid ""
-"{name} (the bag has pieces of this name that differ: only the one below your goal is enhanced, and only if just one is; otherwise none is touched)"
+"{name} (the bag has pieces of this name that differ: the ones below your goal are enhanced only if they are all the same; otherwise none is touched)"
 msgstr ""
 
 msgid "{name} ({id})"
@@ -13862,6 +13889,9 @@ msgid ""
 "{other} is logged in now, not {name}: the run stops rather than farming as the wrong character"
 msgstr ""
 
+msgid "{other} is using the same account"
+msgstr ""
+
 msgid "{path} already exists. Replace it?"
 msgstr ""
 
@@ -14177,6 +14207,9 @@ msgid "{what} for {name} won't carry on."
 msgstr ""
 
 msgid "{what} for {name} won't carry on: its {kind} isn't there any more."
+msgstr ""
+
+msgid "{what} for {name} won't start."
 msgstr ""
 
 msgid "{what} for {who} is waiting: {why}"

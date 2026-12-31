@@ -2,10 +2,40 @@
 
 ## Unreleased
 
+**Schedules and login scripts** (untested in game)
+
+- A schedule no longer puts another of your characters out of the game. When the character's account is already used in another game, it waits and says who has it, as for a busy game.
+- A scheduled run whose login fails is tried again 1, 3 and 5 minutes later, unless no other try can work (a refused password, no saved account) or the next one would come after the day's stop. **Stop** cancels it. If it never gets in, the history says **error** and why, not **stopped**.
+- A script that starts with `login`, started by hand, now runs in that character's game, or logs the character in, instead of running on whoever is in the selected game. When a game has to be opened, the script starts by itself once it is there. If that window is closed, taken by another character or not ready after 5 minutes, or if another character of the account comes into a game meanwhile, the script isn't started and the bot says why.
+- The **Pause** key pressed again where you pressed it stops such a script, even when it runs in another game, or cancels the wait.
+
+**A door that leads somewhere else no longer makes a trip go to and fro** (untested in game)
+
+- An exit that took the character to another map than planned could be taken again and again, until the trip stopped with "didn't arrive". When it happens twice in one trip, the trip now goes on without that exit, and says which exit it was and where it led. With no other way, it stops and says so. A move by your own hand in a pause, or by the hearthstone, doesn't count.
+
+**Automatic answers are no longer taken for commands** (untested in game)
+
+- With two of your characters trusting each other, an answer of one could be obeyed by the other: "Home." sent the first one home too, and in Turkish and Urdu "Send buff, or buff off." was answered back and forth without end. Those answers and a few help texts are worded anew.
+- An answer that would still read as a command, because of a name or a plan it quotes, or a reply line of your own, is sent behind a dash. What you type in the Chat window is sent as written.
+
+**Skills: shared cooldowns, keys moved in a pause, no magic left** (untested in game)
+
+- An Orc with **Ignore the Pain** and **Furious Recovery** on its keys no longer presses one while the cooldown they share still runs: both wait 60 seconds, whichever was used.
+- After a pause, the skill keys and talents are read again: move a skill or change a talent, go on, and the bot presses the right keys. Cooldowns under way are kept.
+- A Priest or a Sorceress without enough MP for the heal skill drinks red potions at the usual mark again, instead of waiting for half HP, with **Use MP potions** unticked too.
+
+**The Equipment Enhancer does every identical piece** (untested in game)
+
+- With two or more pieces of one name in your bag, the same in quality and level, it brought only one to your goal and went on to the next name. It now does the others too, one after the other, and says so. **This spends more than before** if you keep a spare copy of a piece you ticked: put the spare in the storehouse to keep it as it is.
+
+**The script editor finds the line in error in Turkish** (untested in game)
+
+- **Check (F5)** now puts the cursor on the line in error there too.
+
 **The Elf's free Pyroblast and Blazing Storm are no longer lost** (untested in game)
 
 - After two critical hits, the free cast was often refused by the server and then forgotten: it was pressed once, a moment before the global cooldown ended. It is now pressed until the game casts it, as the other skills are, and never long enough to cast a second one. If the game still casts nothing (a stun), it is tried again.
-- Skills pressed once (heals, dispels and buffs between fights, heals of a pet or a teammate) are no longer pressed before the global cooldown ends either.
+- Skills pressed once (heals, dispels and buffs between fights, heals of a pet or a teammate) are no longer pressed before the global cooldown ends either: they wait for its end.
 
 **Trips go round Polson Wetland when the character can't cross it** (untested in game)
 

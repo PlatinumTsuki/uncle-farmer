@@ -1000,7 +1000,9 @@ Sorceresses and Priests use their quick healing skills, such as Healing Wave or 
 
 They can use these skills both during fights and between fights.
 
-Red potions then act as a backup and are used only when HP falls below half.
+Red potions then act as a backup and are used only when HP falls below half. While there isn't enough MP left for the heal skill, they are used at their usual mark again.
+
+The skill keys and talents are read at the first fight, and again after a pause: you can move a skill or change a talent while the bot is paused.
 
 **Buffs**
 
@@ -1420,7 +1422,7 @@ The tool also makes Enhance Crystals from crystal shards. It can get those shard
 
 The Forger enhances only pieces in your **bag**: it answers "The equipment you are wearing cannot be enhanced" to a piece you wear, and spends nothing. So the **Equipment to enhance** list shows the gear that was in your bag at the last scan (the profile window's Scan button); a note above the list says when there is no scan yet, when the bag held nothing to enhance, and when a choice you made earlier is no longer offered. Such a choice stays in the list, marked "chosen before", until you untick it. Take a worn piece off before you scan, and scan again after you buy or find one.
 
-It enhances the piece with exactly the name you ticked, the one in your bag, found by its own number in the Forger's list (never by its name, as a worn piece can read nearly the same). Two pieces of that name in the bag that are the same in quality and level are interchangeable: the first the Forger lists is enhanced. If they differ, the pieces that have already reached the level you asked for are set aside first: if only one is left below it, that one is enhanced (a +12 and a +3, with +12 as the goal: the +3). If several that differ are left below it, or the game doesn't say which they are, none is touched and the bot says so. If the only piece of that name is one you wear, or a broken one, nothing is touched and the bot says to take it off first. If the game still refuses a piece because it is worn, the bot says it, spends nothing, and goes on to the next piece.
+It enhances the piece with exactly the name you ticked, the one in your bag, found by its own number in the Forger's list (never by its name, as a worn piece can read nearly the same). Pieces of that name in the bag that are the same in quality and level are all enhanced, one after the other, and the bot says when it starts the next one. So a spare copy you keep in the bag is enhanced too, with the crystals, arnebia and protection runes that costs: put it in the storehouse first to keep it as it is. A piece you wear, or one that comes into the bag after the job has taken up that name, is never touched. If they differ, the pieces that have already reached the level you asked for are set aside first: the ones left below it are enhanced only if they are all the same (a +12 and a +3, with +12 as the goal: the +3). If the ones left below it differ, or the game doesn't say which they are, none is touched and the bot says so. A piece given up after too many failures in a row ends that name: its copies are not tried. If the only piece of that name is one you wear, or a broken one, nothing is touched and the bot says to take it off first. If the game still refuses a piece because it is worn, the bot says it, spends nothing, and goes on to the next piece.
 
 Before enhancement begins, it prepares an initial stock of Enhance Crystals. It also prepares a fixed number of additional crystals whenever the current stock runs out.
 
