@@ -9387,6 +9387,9 @@ msgstr "on entre à pied dans {zone} : aucune bête de fusion n'a pu être mise"
 msgid "going on"
 msgstr "reprise"
 
+msgid "going round {zone}: no fusion beast would go on"
+msgstr "contournement de {zone} : aucune fusion beast n'a pu être mise"
+
 msgid "going to where a guard was seen: {map}"
 msgstr "en route vers l'endroit où un garde a été vu : {map}"
 

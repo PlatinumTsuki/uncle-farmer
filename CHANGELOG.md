@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**Trips go round Polson Wetland when the character can't cross it** (untested in game)
+
+- From **Giant rock City** to **Underwater World**, Crystal Palace or Marion Sea, and back, the shortest way is an airship and then Polson Wetland. A character with no Poison Immunity and no fusion beast paid the fare and stopped at the wetland's door. It now walks round it instead.
+- When a beast is refused at the door, the trip goes round too. With no other way, it stops and says why, as before. With Poison Immunity or a fusion beast, nothing changes.
+
 **Boss zones are farmed while no boss is around** (untested in game)
 
 - The zone of a farming map where its boss may appear was never farmed, boss or no boss: a quarter of **blood red castle**, across its middle, and nearly the whole of **mysterious tomb** (5223), **abandoned factory** (5203) or **Flame Cave** (5243), where the bot only fought what attacked it. It is now farmed like the rest of the map. The bot keeps out of it from the moment a boss is seen until the game says it is dead, or it hasn't been seen for 5 minutes on that map. Keeping away from the boss itself is unchanged.

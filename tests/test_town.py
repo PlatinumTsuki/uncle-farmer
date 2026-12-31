@@ -459,8 +459,9 @@ def test_needs_strips_the_rule_item_name() -> None:
 def test_nearest_picks_the_cheapest_reachable(monkeypatch: pytest.MonkeyPatch) -> None:
     b = TownBot()
     monkeypatch.setattr(knowledge, "service_npcs", stand_in(knowledge.service_npcs, lambda role: [(1, "A", 5, 5), (2, "B", 9, 9)]))
-    def costs(here_map: int, here_cell: Sequence[float], goal_map: int, *a: object, **k: object) -> tuple[list[str], int]:
-        return (["leg"], {1: 10, 2: 3}[goal_map])
+    def costs(here_map: int, here_cell: Sequence[float], goal_map: int, *a: object,
+              **k: object) -> tuple[list[dict[str, str]], int]:
+        return ([{"do": "walk"}], {1: 10, 2: 3}[goal_map])
     monkeypatch.setattr(town.travel, "plan", costs)
     assert town.nearest(as_bot(b), "storehouse") == (2, "B", 9, 9)
 
@@ -470,8 +471,8 @@ def test_nearest_skips_an_unreachable_npc(monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setattr(knowledge, "service_npcs", stand_in(knowledge.service_npcs, lambda role: [(1, "A", 5, 5), (2, "B", 9, 9)]))
 
     def plan(here_map: int, here_cell: Sequence[float], goal_map: int, *a: object,
-             **k: object) -> tuple[list[str] | None, int | None]:
-        return (None, None) if goal_map == 1 else (["leg"], 4)
+             **k: object) -> tuple[list[dict[str, str]] | None, int | None]:
+        return (None, None) if goal_map == 1 else ([{"do": "walk"}], 4)
     monkeypatch.setattr(town.travel, "plan", plan)
     assert town.nearest(as_bot(b), "storehouse") == (2, "B", 9, 9)
 
@@ -485,7 +486,7 @@ def test_nearest_is_none_when_nothing_is_reachable(monkeypatch: pytest.MonkeyPat
 
 def test_nearest_uses_explicit_candidates(monkeypatch: pytest.MonkeyPatch) -> None:
     b = TownBot()
-    monkeypatch.setattr(town.travel, "plan", stand_in(town.travel.plan, returning((["leg"], 1))))
+    monkeypatch.setattr(town.travel, "plan", stand_in(town.travel.plan, returning(([{"do": "walk"}], 1))))
     assert town.nearest(as_bot(b), "r", candidates=[(7, "C", 1, 2)]) == (7, "C", 1, 2)
 
 
@@ -495,9 +496,10 @@ def test_nearest_passes_the_profile_to_the_planner(monkeypatch: pytest.MonkeyPat
                 bag=[{"name": "Hearthstone", "count": 1}])
     seen: dict[str, object] = {}
 
-    def plan(here_map: int, here_cell: Sequence[float], goal_map: int, *a: object, **k: object) -> tuple[list[str], int]:
+    def plan(here_map: int, here_cell: Sequence[float], goal_map: int, *a: object,
+             **k: object) -> tuple[list[dict[str, str]], int]:
         seen.update(k)
-        return (["leg"], 1)
+        return ([{"do": "walk"}], 1)
     monkeypatch.setattr(town.travel, "plan", plan)
     monkeypatch.setattr(knowledge, "service_npcs", stand_in(knowledge.service_npcs, lambda role: [(1, "A", 1, 1)]))
     town.nearest(as_bot(b), "role")

@@ -92,14 +92,27 @@ def owned(b: Bot) -> list[dict[str, Any]]:
     rows = b.a.json("mem beasts")
     if not json.is_array(rows):
         return []
+    described(rows)
+    if rows:       # (every mount, dismount and walk reads the panel: HP and MP go by this)
+        _note_beast_on(b, next((r for r in rows if r.get("active")), None))
+    return rows
+
+
+def described(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The panel's rows (`mem beasts`), each with what the game texts say about its kind."""
     info = known()
     for r in rows:
         about: dict[str, Any] = info.get(r["name"], {})
         r.update({k: v for k, v in about.items() if k != "text"})
         r.setdefault("kind", "unknown")
-    if rows:       # (every mount, dismount and walk reads the panel: HP and MP go by this)
-        _note_beast_on(b, next((r for r in rows if r.get("active")), None))
     return rows
+
+
+def carries(rows: list[dict[str, Any]], refused: Mapping[int, float], clock: Clock = CLOCK) -> bool:
+    """One of these beasts is on, or could be put on (ride_any's own choice, for poisoned ground)."""
+    if any(r.get("active") for r in rows):
+        return True
+    return (choose(rows, TRAVEL, refused, clock) or choose(rows, FIGHT, refused, clock)) is not None
 
 
 def _note_beast_on(b: Bot, active: dict[str, Any] | None) -> None:

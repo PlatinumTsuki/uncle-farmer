@@ -9326,6 +9326,9 @@ msgstr "{zone} mein paidal ja rahe hain: koi fusion beast lag nahi saki"
 msgid "going on"
 msgstr "jari hai"
 
+msgid "going round {zone}: no fusion beast would go on"
+msgstr "{zone} ke gird se ja rahe hain: koi fusion beast nahi chadha"
+
 msgid "going to where a guard was seen: {map}"
 msgstr "jahan guard dekha gaya wahan ja rahe hain: {map}"
 

@@ -9092,6 +9092,9 @@ msgstr ""
 msgid "going on"
 msgstr "devam ediliyor"
 
+msgid "going round {zone}: no fusion beast would go on"
+msgstr ""
+
 msgid "going to where a guard was seen: {map}"
 msgstr "bir muhafızın görüldüğü yere gidiliyor: {map}"
 

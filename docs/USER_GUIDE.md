@@ -2344,12 +2344,16 @@ Polson Wetland's poisoned ground hurts anyone on it, all over the map, with puls
 maximum HP that can come in bursts, unless they have activated the General talent Poison Immunity or
 are on a fusion beast (any kind). Without the talent:
 
+- A trip that would only cross it on the way somewhere else, with another way round (from Giant rock
+  City to Underwater World, Crystal Palace or Marion Sea, say, where the shortest way is an airship and
+  then the wetland), goes round it when you have no fusion beast to get on.
 - A trip through it (the only way to the Underground Water Cave and the sailing port beyond) gets on
   a fusion beast before stepping in and stays on it all the way across, without stopping to fight.
   Your fastest Swift beast goes on first, else your strongest Fierce one, whatever your travel beast
   setting says. If no beast will go on, it waits out a fight that just ended; if there's still none,
-  the run stops before the step in, and the log says why. With too little fusion power for the way
-  across (also for a **Walk to** there), it waits at the door, off the beast, until there is enough.
+  it goes round the wetland when there is another way, and else the run stops before the step in, and
+  the log says why. With too little fusion power for the way across (also for a **Walk to** there), it
+  waits at the door, off the beast, until there is enough.
 - A travel line or a **Walk to** that ends there goes, and says once that Poison Immunity isn't
   activated: every fight there is on foot, in the poison. A **Walk to** gets on a fusion beast (any
   kind) at the door before stepping in, waiting there up to 30 seconds for one that will go on; with

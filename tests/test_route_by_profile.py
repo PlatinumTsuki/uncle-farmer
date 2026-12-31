@@ -144,7 +144,7 @@ def window(goal: int, profile: dict[str, Any], here: int = CENTRAL, sheet: dict[
     dlg = SimpleNamespace(
         goal=lambda: (goal, cell, entry.get("npc") if entry else None, "somewhere"), game=lambda: seen, profile=profile,
         route=box, character=character, read_skills=skills, read_state=state, read_talents=talents, skill_names=None,
-        skills_of=None,
+        skills_of=None, read_rides=None,
         reading=None, queued=None, asked_from=None, IsBeingDeleted=lambda: False,
         on_dungeon_page=lambda: entry is not None, entrance=lambda: entry)
     for method in ("route_goal", "skills_now", "current_reading", "route_answer", "route_text", "start_route",

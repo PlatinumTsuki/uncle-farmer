@@ -254,7 +254,8 @@ class EditingMixin(FrameParts):
         with WalkDialog(self, lambda: self.snapshot(pid), settings.load_profile(name), character=name,
                         skills=lambda: tripplan.game_skills(pid) if pid is not None else None,
                         state=lambda: tripplan.game_state(pid) if pid is not None else None,
-                        talents=lambda: tripplan.game_talents(pid) if pid is not None else None) as d:
+                        talents=lambda: tripplan.game_talents(pid) if pid is not None else None,
+                        rides=lambda: tripplan.game_beasts(pid) if pid is not None else None) as d:
             if d.ShowModal() != wx.ID_OK:
                 return
             text, title = d.script, d.title

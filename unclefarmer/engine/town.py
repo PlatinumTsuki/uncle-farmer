@@ -33,7 +33,7 @@ from .botparts.dialogs import DialogsMixin, in_npc_talking_range
 from .botparts.travel import reading_of, ways_out
 from .transactions import BEGIN_TRIES, BEGIN_WAIT, InventoryTransaction
 from .transactions import counts as bag_counts
-from .tripplan import leaves_blind
+from .tripplan import into_poison, leaves_blind, poisoned_doors, round_wanted
 
 
 NUMBER_AGENT = 56
@@ -344,11 +344,21 @@ def _planner(b: Bot) -> Planner:
              to_cell: tuple[float, float] | None) -> tuple[list[dict[str, Any]] | None, float | None]:
         # as the trips themselves are planned (the walk-first choice, the rides the level and the
         # run's refusals leave out, VIP fares, stones): one place, travel.plan_for_profile
+        shut: set[Any] = set()
+
         def ask(cast_from: frozenset[int] | None) -> tuple[list[dict[str, Any]] | None, float | None]:
             return travel.plan_for_profile(b.p, from_map, from_cell, to_map, to_cell, too_high=set(reading.too_high),
                                            bag=reading.rows, arnebia=reading.purse, spells=reading.spells,
-                                           vip=reading.vip, level=level, with_cost=True, cast_from=cast_from)
+                                           vip=reading.vip, level=level, with_cost=True, cast_from=cast_from,
+                                           avoid=shut)
         legs, cost = ask(None)
+        if round_wanted(legs, from_map, to_map, reading.can_cross):     # (round Polson Wetland, as the trip)
+            shut.update(poisoned_doors())
+            dry, dry_cost = ask(None)
+            if dry is not None and not into_poison(dry):
+                legs, cost = dry, dry_cost
+            else:
+                shut.clear()
         if not (reading.spells and legs and legs[0].get("do") == "skill"):
             return (None, None) if legs is None else (legs, cost)
         further = from_there(from_map, from_cell)

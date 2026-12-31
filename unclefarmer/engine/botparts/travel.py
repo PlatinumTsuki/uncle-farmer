@@ -82,7 +82,27 @@ def reading_of(b: Any, skills: bool = True, cast_from: frozenset[int] | None = N
     rows = b.bag_rows()
     spells = tuple(teleskill.options(as_bot(b))) if skills else ()
     return tripplan.Reading(rows=rows, spells=spells, vip=rides_free(b), too_high=frozenset(rides_too_high(b)),
-                            cast_from=cast_from)
+                            cast_from=cast_from, can_cross=lambda: can_cross_poison(b))
+
+
+def can_cross_poison(b: Any) -> bool:
+    """Polson Wetland can be crossed: Poison Immunity is activated, or a fusion beast could be on
+    (any kind, as _ride_into_poison puts one on). Asked only for a way that would cross it. Beasts
+    that can't be read say nothing: the way is taken as planned, and its door decides."""
+    if b.poison_immune():
+        return True
+    try:
+        rows = beasts.owned_again(as_bot(b))
+    except STOPPING:
+        raise
+    except Exception as exc:
+        note_failure(b, "reading the fusion beasts", exc)
+        return True
+    return beasts.carries(rows, b.beasts_refused, b.clock)
+
+
+class CantCross(Stopped):
+    """At the door of Polson Wetland with no talent and no fusion beast that would go on."""
 
 
 def rides_above(b: Any, legs: list[dict[str, Any]], level: int) -> set[Any]:
@@ -281,7 +301,11 @@ class TravelMixin(Parts):
                 continue
             # a leg into Polson Wetland, or across it, on the way somewhere else: on a beast first
             crossing = dst != POISON_MAP and POISON_MAP in (mid, legs[0].get("dest"))
-            self.crossing_poison = self._ride_into_poison(leaving=mid == POISON_MAP) if crossing else False
+            try:
+                self.crossing_poison = self._ride_into_poison(leaving=mid == POISON_MAP) if crossing else False
+            except CantCross as why:
+                self._round_poison(mid, dst, goal_cell, avoid, why)
+                continue
             try:
                 if self._take_leg_noting(legs[0], avoid, failed):
                     return
@@ -320,9 +344,24 @@ class TravelMixin(Parts):
         self.log(_("Polson Wetland: Poison Immunity isn't activated - its ground poisons us whenever "
                    "we are off a fusion beast, and every fight there is on foot"), speak=True)
 
+    def _round_poison(self, mid: int, dst: int, goal_cell: tuple[float, float] | None, avoid: set[Any],
+                      why: CantCross) -> None:
+        """No beast would go on at the door: the way round Polson Wetland instead, for the rest of
+        the trip (its doors go into avoid). With no way round, the trip stops saying why."""
+        shut = tripplan.poisoned_doors()
+        try:
+            legs = self._plan_legs(mid, dst, goal_cell, avoid | shut)
+        except NoWay:
+            legs = []
+        if not legs or tripplan.into_poison(legs):
+            self.log(str(why), speak=True)
+            raise why
+        self.log(_("going round {zone}: no fusion beast would go on", zone=dangerzones.POLSON.name), speak=True)
+        avoid.update(shut)
+
     def _ride_into_poison(self, leaving: bool = False) -> bool:
         """Crossing Polson Wetland without Poison Immunity: get on a fusion beast (any kind) before
-        the step in, waiting out the server's combat time if a fight was just over. Stopped when
+        the step in, waiting out the server's combat time if a fight was just over. CantCross when
         none will go on: walking through on foot would poison us the whole way. Already on it
         (leaving): one try, and out either way - standing still waiting is worse. Returns True only
         when we actually must cross on a beast without fighting back."""
@@ -336,10 +375,8 @@ class TravelMixin(Parts):
         start = self.clock.time()
         while not beasts.ride_any(as_bot(self)):
             if self.clock.time() >= max(start, getattr(self, "resumed_at", 0.0)) + POISON_MOUNT_WAIT:
-                why = _("can't cross Polson Wetland: Poison Immunity isn't activated and no fusion beast "
-                        "would go on (a fused character takes no poison damage there)")
-                self.log(why, speak=True)
-                raise Stopped(why)
+                raise CantCross(_("can't cross Polson Wetland: Poison Immunity isn't activated and no fusion beast "
+                                  "would go on (a fused character takes no poison damage there)"))
             self.sleep(2.0)
         return True
 

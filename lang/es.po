@@ -9156,6 +9156,9 @@ msgstr ""
 msgid "going on"
 msgstr "continuando"
 
+msgid "going round {zone}: no fusion beast would go on"
+msgstr ""
+
 msgid "going to where a guard was seen: {map}"
 msgstr "yendo a donde se vio un guardia: {map}"
 
