@@ -39,7 +39,7 @@
 
 **Trips go round Polson Wetland when the character can't cross it** (untested in game)
 
-- From **Giant rock City** to **Underwater World**, Crystal Palace or Marion Sea, and back, the shortest way is an airship and then Polson Wetland. A character with no Poison Immunity and no fusion beast paid the fare and stopped at the wetland's door. It now walks round it instead.
+- From **Giant rock City** to **Underwater World**, Crystal Palace or Marion Sea, and back, the shortest way is an airship and then Polson Wetland. A character with no Poison Immunity and no fusion beast spent the fare and then stopped at the wetland's door. It now walks round it instead.
 - When a beast is refused at the door, the trip goes round too. With no other way, it stops and says why, as before. With Poison Immunity or a fusion beast, nothing changes.
 
 **Boss zones are farmed while no boss is around** (untested in game)

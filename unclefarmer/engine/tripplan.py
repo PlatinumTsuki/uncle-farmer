@@ -105,7 +105,7 @@ def poisoned_doors() -> set[Hashable]:
 def round_wanted(legs: travel.Plan, here_map: int, goal_map: int, can_cross: Callable[[], bool] | None) -> bool:
     """The way steps into a poisoned map only to get past it, and the character can't cross it: a way
     round is to be looked for. Taken because it is the shortest, it would end at that door, a fare
-    already paid."""
+    already spent."""
     return (legs is not None and can_cross is not None and dangerzones.poisoned(here_map) is None
             and dangerzones.poisoned(goal_map) is None and into_poison(legs) and not can_cross())
 
