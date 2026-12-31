@@ -14,7 +14,7 @@ from unclefarmer import schedule, settings
 
 pytest.importorskip("wx")
 
-from unclefarmer.gui.mainparts import scheduling  # noqa: E402
+from unclefarmer.gui.mainparts import runs as runs_part, scheduling  # noqa: E402
 
 HERO = settings.character_profile("Hero", 7, "S1")
 BOB = settings.character_profile("Bob", 8, "S1")
@@ -68,7 +68,7 @@ def saved(monkeypatch: pytest.MonkeyPatch) -> None:
 def due(monkeypatch: pytest.MonkeyPatch, window: Window, who: str = HERO) -> tuple[str, str]:
     def live(pid: int) -> str:
         return window.live.get(pid, "")
-    monkeypatch.setattr(scheduling, "account_in", live)
+    monkeypatch.setattr(runs_part, "account_in", live)
     wanted: Any = {"id": "s", "item": "plan:Farm", "character": who}
     return scheduling.SchedulingMixin.start_scheduled(window, wanted, NOW)  # type: ignore[arg-type]
 
@@ -138,6 +138,7 @@ def test_a_character_logged_out_for_a_while_keeps_its_account(monkeypatch: pytes
     def waits(_frame: Any) -> dict[int, str]:
         return {1: BOB}
     monkeypatch.setattr(scheduling, "waiting_games", waits)
+    monkeypatch.setattr(runs_part, "waiting_games", waits)
     held_by(Window((1, None), (2, None)), monkeypatch, "Bob - S1")
 
 
@@ -159,7 +160,7 @@ def test_the_history_says_skipped_and_why_when_the_account_stays_busy(monkeypatc
 
     def live(pid: int) -> str:
         return window.live.get(pid, "")
-    monkeypatch.setattr(scheduling, "account_in", live)
+    monkeypatch.setattr(runs_part, "account_in", live)
     made = schedule.Scheduler(str(tmp_path / "schedules.json"))
     row = made.add({"item": "plan:Farm", "character": "Hero - S1", "repeat": schedule.DAILY, "time": "06:30",
                     "days": [], "date": "", "enabled": True}, NOW - dt.timedelta(days=1))

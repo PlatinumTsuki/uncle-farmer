@@ -5,6 +5,7 @@ once that game is there (docs/SCRIPTING.md)."""
 from __future__ import annotations
 
 import os
+import time
 from typing import Any
 
 import pytest
@@ -18,11 +19,21 @@ pytest.importorskip("wx")
 
 from unclefarmer.gui import main as gui_main  # noqa: E402
 from unclefarmer.gui.mainparts import runs as runs_part, scheduling  # noqa: E402
+from unclefarmer.gui.mainparts.base import LoginStart  # noqa: E402
 
 HERO = settings.character_profile("Hero", 7, "S1")
 BOB = settings.character_profile("Bob", 8, "S1")
+CARL = settings.character_profile("Carl", 9, "S2")
 NIGHT = ("script", "night")          # login "Bob - S1"
 PLAIN = ("script", "plain")          # no login line
+OTHER = ("script", "other")          # login "Bob - S1" too
+CARLS = ("script", "carls")          # login "Carl - S2"
+ACCOUNT = "farmers@example.com"      # Hero's and Bob's; Carl has his own
+ALIVE: set[int] = set()              # the games opened for a login that are still running
+
+
+def waiting_for(item: tuple[str, str]) -> LoginStart:
+    return LoginStart(item, 0.0, 1)
 
 
 class Run:
@@ -32,6 +43,7 @@ class Run:
         self.text, self.title, self.pid = text, title, pid
         self.profile: str | None = None
         self.expected_profile: str | None = None
+        self.asked_from: int | None = None
         self.bot = None
         self.stopped = False
 
@@ -63,7 +75,7 @@ class Frame:
         self.games = [(pid, name, "") for pid, name in games]
         self.selected = selected if games else None
         self.item: tuple[str, str] = NIGHT
-        self.items = [NIGHT, PLAIN]
+        self.items: list[tuple[str, str]] = [NIGHT, PLAIN]
         self.runs: dict[int, Any] = dict(runs or {})
         self.messengers: dict[int, Any] = {}
         self.pending_logins: dict[str, float] = {}
@@ -105,6 +117,9 @@ class Frame:
         if self.cannot_open:
             return self.cannot_open
         self.opened += 1
+        pid = 100 + self.opened                # as the window's own: noted as opened, running
+        self.opened_games[pid] = self.clock.time()
+        ALIVE.add(pid)
         return None
 
     def say(self, text: str, run: object = None, event: bool = False) -> None:
@@ -119,14 +134,34 @@ def boxes(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     def box(_frame: object, text: str) -> None:
         shown.append(text)
 
+    accounts = {HERO: ACCOUNT, BOB: ACCOUNT, CARL: "carl@example.com"}
+
     def profiles() -> list[tuple[str, str]]:
-        return [(HERO, "farmers@example.com"), (BOB, "farmers@example.com")]
+        return list(accounts.items())
+
+    def load(key: str) -> dict[str, Any]:
+        return {"login_email": accounts.get(key, "")}
+
+    def running() -> list[tuple[int, str]]:
+        return [(pid, "") for pid in ALIVE]
+
+    def close(pids: list[int], _then: object, **_kw: object) -> None:
+        ALIVE.difference_update(pids)
+
+    def no_answer(_pid: int) -> str:
+        return ""                                         # a game counts by the account saved for its character
+    ALIVE.clear()
     monkeypatch.setattr(settings, "automatic_login_profiles", profiles)
+    monkeypatch.setattr(settings, "load_profile", load)
+    monkeypatch.setattr(runs_part.gameinstall, "running_games", running)
+    monkeypatch.setattr(runs_part.agentfix, "close_then", close)
+    monkeypatch.setattr(runs_part, "account_in", no_answer)
     monkeypatch.setattr(runs_part, "error", box)
     monkeypatch.setattr(runs_part, "Run", Run)
     monkeypatch.setattr(runs_part.wx, "Timer", Timer)
     assert paths.SCRIPTS                                  # (the test's own folder, conftest)
-    for (_kind, name), text in ((NIGHT, 'login "Bob - S1"\nwait 1\n'), (PLAIN, "wait 1\n")):
+    for (_kind, name), text in ((NIGHT, 'login "Bob - S1"\nwait 1\n'), (PLAIN, "wait 1\n"),
+                                (OTHER, 'login "Bob - S1"\nwait 2\n'), (CARLS, 'login "Carl - S2"\nwait 2\n')):
         with open(plans.script_path(name), "w", encoding="utf-8") as f:
             f.write(text)
     return shown
@@ -193,6 +228,7 @@ def test_else_a_game_is_opened_and_the_script_starts_once_it_is_there() -> None:
     tick(frame)
     assert started(frame) == [(9, "night", BOB)] and frame.login_starts == {} and not frame.login_timer.going
     assert frame.s["last_run"] == "script:night"
+    assert frame.selects == [9]                             # Stop and Pause act on it, as when started at once
 
 
 def test_with_no_game_at_all_it_starts_too() -> None:
@@ -252,14 +288,14 @@ def test_a_script_deleted_while_it_waits_is_said_and_not_started(boxes: list[str
 def test_stop_on_a_running_game_stops_that_run_and_no_more() -> None:
     other = Run("", "Caves", 1)
     frame = Frame((1, HERO), runs={1: other})
-    frame.login_starts[BOB] = (NIGHT, 0.0)
+    frame.login_starts[BOB] = waiting_for(NIGHT)
     runs_part.RunsMixin.stop(frame)  # type: ignore[arg-type]
     assert other.stopped and BOB in frame.login_starts
 
 
 def test_a_stop_asked_for_one_game_leaves_the_waiting_script() -> None:
     frame = Frame((1, HERO))
-    frame.login_starts[BOB] = (NIGHT, 0.0)
+    frame.login_starts[BOB] = waiting_for(NIGHT)
     runs_part.RunsMixin.stop(frame, 1)  # type: ignore[arg-type]   # (a game closed by force, say)
     assert BOB in frame.login_starts
 
@@ -268,9 +304,199 @@ def test_it_is_given_up_after_a_while_and_says_why() -> None:
     frame = Frame((1, HERO))
     press(frame)
     frame.clock.advance(runs_part.LOGIN_WAIT_MOST)
+    frame.opened_games[101] = frame.clock.time()            # its agent still hasn't shown: on its way
     tick(frame)
     assert frame.login_starts == {} and started(frame) == []
-    assert frame.said[-1] == "Couldn't start night (script) for Bob - S1: opening a game for Bob - S1"
+    assert frame.said[-1] == ("Couldn't start night (script) for Bob - S1: the game opened for logging in wasn't "
+                              "ready after 5 min")
+
+
+def test_the_opened_game_closed_by_the_player_is_not_opened_again() -> None:
+    frame = Frame((1, HERO))
+    press(frame)
+    tick(frame)
+    assert frame.opened == 1 and BOB in frame.login_starts
+    ALIVE.discard(101)                                      # closed, by the player or by force
+    frame.pending_logins[BOB] = time.monotonic() - 100      # long enough ago for one more to be opened
+    tick(frame)
+    assert frame.opened == 1 and frame.login_starts == {} and started(frame) == []
+    assert frame.said[-1] == ("Couldn't start night (script) for Bob - S1: the game opened for logging in was "
+                              "closed, or is in use")
+
+
+def test_a_character_of_the_account_logged_in_meanwhile_is_not_put_out() -> None:
+    frame = Frame()
+    press(frame)
+    frame.games.append((101, HERO, ""))                     # the player logged Hero in there by hand
+    frame.pending_logins[BOB] = time.monotonic() - 100
+    tick(frame)
+    frame.games.append((102, None, ""))
+    tick(frame)
+    assert frame.opened == 1 and started(frame) == [] and frame.login_starts == {}
+    assert frame.said[-1] == ("Couldn't start night (script) for Bob - S1: Hero - S1 is using the same account")
+
+
+def test_the_character_that_was_in_when_it_was_asked_does_not_hold_it_back() -> None:
+    frame = Frame((1, HERO))                                # idle, on the same account: as a start by hand
+    press(frame)
+    frame.games.append((9, None, ""))
+    tick(frame)
+    assert started(frame) == [(9, "night", BOB)]
+
+
+def test_that_character_s_farm_started_meanwhile_is_left_alone() -> None:
+    frame = Frame((1, HERO))
+    press(frame)
+    farm = Run("", "Caves", 1)
+    farm.profile = HERO
+    frame.runs[1] = farm
+    frame.games.append((9, None, ""))
+    tick(frame)
+    assert started(frame) == [(1, "Caves", None)] and frame.login_starts == {}
+    assert frame.said[-1].endswith("Hero - S1 is using the same account")
+
+
+def test_a_second_character_s_script_opens_its_own_game_once_the_first_is_taken() -> None:
+    frame = Frame((1, HERO))
+    frame.items = [NIGHT, CARLS]
+    press(frame)
+    press(frame, item=CARLS)                                # waits for the game opening, then has its own
+    assert frame.opened == 1
+    frame.games.append((101, None, ""))
+    frame.opened_games.pop(101)
+    tick(frame)
+    assert started(frame) == [(101, "night", BOB)] and frame.opened == 2 and list(frame.login_starts) == [CARL]
+    frame.games.append((102, None, ""))
+    tick(frame)
+    assert started(frame)[-1] == (102, "carls", CARL) and frame.login_starts == {}
+
+
+def test_a_game_that_stops_opening_is_given_up_at_once_with_why() -> None:
+    frame = Frame((1, HERO))
+    frame.items = [NIGHT, CARLS]
+    press(frame)
+    press(frame, item=CARLS)
+    frame.cannot_open = "Couldn't start the game"
+    frame.games.append((101, None, ""))
+    frame.opened_games.pop(101)
+    tick(frame)
+    assert frame.login_starts == {} and frame.said[-1].endswith("for Carl - S2: Couldn't start the game")
+
+
+def test_another_script_for_the_same_character_says_the_first_won_t_start() -> None:
+    frame = Frame((1, HERO))
+    frame.items = [NIGHT, PLAIN, OTHER]
+    press(frame)
+    press(frame, item=OTHER)
+    assert "night (script) for Bob - S1 won't start." in frame.said
+    assert [wait.item for wait in frame.login_starts.values()] == [OTHER] and frame.opened == 1
+    ALIVE.discard(101)                                      # still only one game is opened for them
+    tick(frame)
+    assert frame.opened == 1 and frame.login_starts == {}
+
+
+def pause(frame: Frame, monkeypatch: pytest.MonkeyPatch, front: int | None) -> None:
+    """The Pause key with front's window in front (None: another program)."""
+    def in_front() -> int | None:
+        return front
+    monkeypatch.setattr(runs_part, "foreground_pid", in_front)
+    if front is not None and front != frame.selected:       # as keys.on_hotkey: it is selected first
+        frame.selected = front
+        name = next(g[1] for g in frame.games if g[0] == front)
+        last = frame.s.get("last_runs", {}).get(settings.stable_key(name))
+        frame.item = PLAIN if last == "script:plain" else frame.item
+    runs_part.RunsMixin.toggle(frame)  # type: ignore[arg-type]
+
+
+def test_the_pause_key_again_stops_the_script_that_went_to_another_game(monkeypatch: pytest.MonkeyPatch) -> None:
+    frame = Frame((1, HERO), (2, BOB))
+    frame.s = {"last_runs": {settings.stable_key(HERO): "script:plain"}}    # Hero ran something else last
+    pause(frame, monkeypatch, 1)
+    assert started(frame) == [(2, "night", BOB)]
+    frame.selected = 2                                      # (select_game)
+    pause(frame, monkeypatch, 1)
+    assert frame.runs[2].stopped and started(frame) == [(2, "night", BOB)]   # nothing started on Hero
+
+
+def test_once_that_window_has_a_run_of_its_own_the_key_is_that_run_s(monkeypatch: pytest.MonkeyPatch) -> None:
+    frame = Frame((1, HERO), (2, BOB))
+    press(frame)
+    press(frame, item=PLAIN)                                # Hero starts something in the game still picked
+    hero = frame.runs[1]
+    pause(frame, monkeypatch, 1)
+    assert hero.stopped and not frame.runs[2].stopped
+    del frame.runs[1]                                       # ... and it ends
+    frame.item = PLAIN
+    pause(frame, monkeypatch, 1)
+    assert not frame.runs[2].stopped and frame.runs[1].title == "plain"
+
+
+@pytest.mark.parametrize("front", [1, None])
+def test_the_pause_key_again_cancels_a_script_that_waits(monkeypatch: pytest.MonkeyPatch, front: int | None) -> None:
+    frame = Frame((1, HERO))
+    pause(frame, monkeypatch, front)
+    assert BOB in frame.login_starts
+    pause(frame, monkeypatch, front)
+    assert frame.login_starts == {} and frame.opened == 1
+    assert frame.said[-1] == "night (script) for Bob - S1 won't start."
+    frame.games.append((9, None, ""))
+    tick(frame)
+    assert started(frame) == []
+
+
+def test_the_pause_key_from_another_game_in_use_cancels_it_too(monkeypatch: pytest.MonkeyPatch) -> None:
+    frame = Frame((1, HERO), (2, CARL))
+    pause(frame, monkeypatch, None)
+    frame.selected = 2                                      # another game chosen in the list meanwhile
+    pause(frame, monkeypatch, None)
+    assert frame.login_starts == {} and started(frame) == []
+
+
+@pytest.mark.parametrize("name", [None, BOB])
+def test_the_pause_key_in_a_game_that_can_take_it_starts_it_at_once(monkeypatch: pytest.MonkeyPatch,
+                                                                    name: str | None) -> None:
+    frame = Frame((1, HERO))
+    press(frame)
+    frame.games.append((101, name, ""))                     # the opened game, before the next tick
+    frame.opened_games.pop(101)
+    pause(frame, monkeypatch, 101)
+    assert started(frame) == [(101, "night", BOB)] and frame.login_starts == {}
+
+
+def test_with_no_game_the_pause_key_cancels_it_too(monkeypatch: pytest.MonkeyPatch) -> None:
+    frame = Frame()
+    pause(frame, monkeypatch, None)
+    pause(frame, monkeypatch, None)
+    assert frame.login_starts == {} and frame.opened == 1
+
+
+def test_a_script_that_waited_is_stopped_by_the_key_in_the_window_it_was_asked_in(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    frame = Frame((1, HERO))
+    press(frame)
+    frame.games.append((9, None, ""))
+    tick(frame)
+    frame.selected = 9
+    pause(frame, monkeypatch, 1)
+    assert frame.runs[9].stopped and 1 not in frame.runs
+
+
+def test_logged_out_for_a_while_in_the_picked_game_it_runs_there(monkeypatch: pytest.MonkeyPatch) -> None:
+    def waits(_frame: object) -> dict[int, str]:
+        return {2: BOB}
+    monkeypatch.setattr(runs_part, "waiting_games", waits)
+    frame = Frame((1, HERO), (2, None), selected=2)
+    press(frame)
+    assert started(frame) == [(2, "night", BOB)] and frame.opened == 0
+
+
+def test_closing_uncle_farmer_stops_the_timer_of_a_waiting_script() -> None:
+    frame = Frame((1, HERO))
+    frame.__dict__["timer"] = Timer()                       # the game list's, which is always there
+    press(frame)
+    assert frame.login_timer.going
+    gui_main.MainFrame._stop_timers(frame)  # type: ignore[arg-type]  # pyright: ignore[reportPrivateUsage]
+    assert not frame.login_timer.going
 
 
 @pytest.mark.parametrize("title,said", [
@@ -319,12 +545,9 @@ def test_the_pause_key_in_another_game_runs_what_its_character_ran_last() -> Non
     assert started(frame) == [(2, "night", BOB)]
 
 
-def test_a_schedule_waits_for_a_script_about_to_log_the_account_in(monkeypatch: pytest.MonkeyPatch) -> None:
-    def load(_key: str) -> dict[str, Any]:
-        return {"login_email": "farmers@example.com"}
-    monkeypatch.setattr(settings, "load_profile", load)
+def test_a_schedule_waits_for_a_script_about_to_log_the_account_in() -> None:
     frame = Frame()
-    frame.login_starts[BOB] = (NIGHT, 0.0)
+    frame.login_starts[BOB] = waiting_for(NIGHT)
     assert scheduling.account_user(frame, HERO) == "Bob - S1"
     assert scheduling.account_user(frame, BOB) is None
 
@@ -332,5 +555,5 @@ def test_a_schedule_waits_for_a_script_about_to_log_the_account_in(monkeypatch: 
 def test_the_computer_isn_t_shut_down_while_a_script_waits() -> None:
     frame = Frame()
     assert not frame.shutdown_blocked() and not frame.bots_going()
-    frame.login_starts[BOB] = (NIGHT, 0.0)
+    frame.login_starts[BOB] = waiting_for(NIGHT)
     assert frame.shutdown_blocked() and frame.bots_going()

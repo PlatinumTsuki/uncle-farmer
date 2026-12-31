@@ -564,7 +564,8 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
         with down.step("stop the game list timer", must=False):
             self.timer.Stop()
         for name, what in (("schedule_timer", "schedules"), ("carry_timer", "carry-on"), ("chain_timer", "character chain"),
-                           ("transfer_timer", "arnebia transfer"), ("focus_timer", "game speech")):
+                           ("transfer_timer", "arnebia transfer"), ("focus_timer", "game speech"),
+                           ("login_timer", "login scripts")):
             timer: wx.Timer | None = getattr(self, name, None)   # none if the window never got that far
             if timer is not None:
                 with down.step("stop the %s timer" % what, must=False):

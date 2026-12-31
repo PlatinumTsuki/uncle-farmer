@@ -15,46 +15,20 @@ import wx
 from ... import applog, schedule, settings, stats
 from ...errors import carry_on
 from ...engine import plan as plans, triggers
-from ...engine.runner import Run, account_in
+from ...engine.runner import Run
 from ...i18n import _
 from ..schedules import SchedulesDialog
 from .base import FrameParts, profile_of
-from .runs import chain_owns, owner_note, waiting_games
+from .runs import account_holders, chain_owns, owner_note, waiting_games
 
 TICK_MS = 20_000          # how often the schedules are looked at
 
 
-def saved_account(profile: str | None) -> str:
-    """The saved account this character was last seen on, in lower case; "" when none is known."""
-    email = settings.load_profile(profile).get("login_email") if profile else None
-    return email.lower() if isinstance(email, str) else ""
-
-
 def account_user(frame: Any, profile: str) -> str | None:
-    """Another character that has this one's account, as the player knows it, or None. The game lets an
-    account in once: a second login puts the first one out, and the run it had stops there. So one in an
-    open game counts, and one about to be logged in: logged out for a while, a run's, a run waiting to
-    carry on, a script waiting for its game, the character chain's or the arnebia transfer's of the
-    moment."""
-    account = saved_account(profile)
-    if not account:
-        return None
-    holders: list[str | None] = [
-        name for pid, name, _where in frame.games
-        if name and (account_in(pid).lower() or saved_account(name)) == account]
-    coming: list[str | None] = [
-        *waiting_games(frame).values(), *(run.profile for run in frame.runs.values()),
-        *(row[0] for row in getattr(frame, "carry_queue", ())), *getattr(frame, "carry_closing", ()),
-        *getattr(frame, "login_starts", ())]
-    chain: Any = getattr(frame, "chain_state", None)
-    if chain is not None and chain.current is not None:
-        coming.append(chain.current.profile)
-    transfer: Any = getattr(frame, "transfer_job", None)
-    if transfer is not None:
-        coming.append(transfer.character)
-    holders += [key for key in coming if saved_account(key) == account]
-    other = next((key for key in holders if key and not settings.is_profile_of(key, profile)), None)
-    return settings.profile_display(other) if other else None
+    """Another character that has this one's account (runs.account_holders), as the player knows it, or
+    None."""
+    other = next(iter(account_holders(frame, profile)), None)
+    return settings.profile_display(other[0]) if other else None
 
 
 def login_wait(frame: Any, profile: str, who: str) -> str | None:

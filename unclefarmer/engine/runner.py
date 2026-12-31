@@ -146,6 +146,8 @@ class Run(threading.Thread):
         # Where this plan or script is (engine/resume.py): kept when the run doesn't end - the game
         # lost or Uncle Farmer closed under it - so the next start can carry on from there.
         self.resume_row: dict[str, Any] | None = None   # set by the window: carry on from this place
+        # set by the window: the game a `login` script was started in, when it runs in another one
+        self.asked_from: int | None = None
         self.before_places: dict[str, Any] = {}   # the Before farming list's steps, for a run opened again
         self.game_lost = False       # the game closed, froze or lost our character for good
         self.lost_connection = False  # ... through its connection to the server (GameLost connection)
@@ -550,6 +552,7 @@ class Run(threading.Thread):
         away: restarts.Outage | None = None
         began = time.time()
         farms = not self.walk and self._farms_in_public()      # (as _start: only those end with the day)
+        stop_at = daily.plan(settings.load_app())[0] if farms and self.schedule is not None else None
         later = list(SCHEDULED_AGAIN)
         tried = False                                          # (a scheduled run's, once a try has failed)
         while True:
@@ -568,7 +571,7 @@ class Run(threading.Thread):
                         raise Stopped(_("stopped by you")) from e
                     continue
                 if self.resume_row is None:
-                    self._sit_for_another_try(link, e, later)
+                    self._sit_for_another_try(link, e, later, stop_at)
                     continue
                 if away is None:
                     if not restarts.no_server(str(e)):
@@ -590,10 +593,12 @@ class Run(threading.Thread):
             else:
                 return
 
-    def _sit_for_another_try(self, link: AgentLink, failed: Stopped, later: list[float]) -> None:
+    def _sit_for_another_try(self, link: AgentLink, failed: Stopped, later: list[float],
+                             stop_at: dt.datetime | None) -> None:
         """A scheduled run's login failed: wait until its next try (later: the waits left, the next one
-        taken off). The failure is raised again when none is left, or no try can get past it."""
-        if failed.final or not later:
+        taken off). The failure is raised again when none is left, or no try can get past it - or the next
+        one would come after the day's stop (stop_at: a run that farms), with nothing left to log in for."""
+        if failed.final or not later or stop_at is not None and time.time() + later[0] >= stop_at.timestamp():
             raise failed
         wait = later.pop(0)
         self.log(_("logging in didn't work: {why}. Trying again in {n} min", why=restarts.in_words(str(failed)),

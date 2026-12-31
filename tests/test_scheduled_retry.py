@@ -75,6 +75,11 @@ class Kit:
         def saved(_name: str) -> dict[str, Any]:
             return dict(settings.PROFILE_DEFAULTS, login_email="hero@example.com")
         monkeypatch.setattr(settings, "load_profile", saved)
+        self.stop_at: dt.datetime | None = None     # the day's stop (none, so no test depends on the hour)
+
+        def day(_app: object) -> tuple[dt.datetime | None, str | None]:
+            return self.stop_at, None
+        monkeypatch.setattr(R.daily, "plan", day)
 
     def log(self, line: str, speak: bool, run: object) -> None:
         self.lines.append(line)
@@ -158,6 +163,25 @@ def test_the_player_s_own_login_under_way_costs_no_try(monkeypatch: pytest.Monke
     assert kit.waits == [10.0, 10.0, 10.0, 60.0, 180.0, 300.0]
 
 
+@pytest.mark.parametrize("seconds,logins", [(30, 1), (120, 2), (3600, 4)])
+def test_no_try_is_made_after_the_day_s_stop(monkeypatch: pytest.MonkeyPatch, seconds: int, logins: int) -> None:
+    """A schedule due a little before the stop: a try the stop would come before is left out, as the run
+    would log in and have nothing left to farm."""
+    kit = Kit(monkeypatch, Link(*[DOWN] * 9))
+    kit.stop_at = dt.datetime.now() + dt.timedelta(seconds=seconds)
+    with pytest.raises(Stopped, match=DOWN):
+        kit.login()
+    assert kit.link.logins == logins and len(kit.waits) == logins - 1
+
+
+def test_a_run_that_farms_nothing_is_tried_again_across_the_stop(monkeypatch: pytest.MonkeyPatch) -> None:
+    kit = Kit(monkeypatch, Link(DOWN, "ready"))
+    kit.run.text = "wait 1\n"
+    kit.stop_at = dt.datetime.now() + dt.timedelta(seconds=30)
+    kit.login()
+    assert kit.link.logins == 2
+
+
 def history(tmp_path: Path, kit: Kit) -> list[str]:
     made = schedule.Scheduler(str(tmp_path / "schedules.json"))
     row = made.add({"item": "script:Night", "character": "Hero", "repeat": schedule.DAILY, "time": "06:30",
@@ -169,6 +193,7 @@ def history(tmp_path: Path, kit: Kit) -> list[str]:
 
 
 def whole(monkeypatch: pytest.MonkeyPatch, kit: Kit, blocked: str | None = None) -> None:
+    """The whole run, on a day with no stop (blocked: the day's farming over until then)."""
     def day(_app: object) -> tuple[None, str | None]:
         return None, blocked
 
