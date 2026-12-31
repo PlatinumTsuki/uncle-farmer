@@ -2249,13 +2249,19 @@ class _Lazy:
     def __index__(self) -> int: return self._v()
 
 
-def check(text: str) -> str | None:
-    """None if the script reads correctly, else the error message."""
+def mistake(text: str) -> ScriptError | None:
+    """None if the script reads correctly, else its first error, which holds its line."""
     try:
         parse(text)
-        return None
     except ScriptError as e:
-        return str(e)
+        return e
+    return None
+
+
+def check(text: str) -> str | None:
+    """None if the script reads correctly, else the error message."""
+    e = mistake(text)
+    return None if e is None else str(e)
 
 
 def login_target(text: str) -> str | None:
