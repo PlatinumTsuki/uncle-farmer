@@ -191,11 +191,8 @@ class Combos:
     def __init__(self, book: SkillBook, talents: Collection[str], on_keys: Collection[str], crits: bool) -> None:
         self.book = book
         self.crits = crits                      # the agent reports critical hits
-        self.talents = set(talents)
         cls: str | None = getattr(book, "cls", None)
-        self.rules = [r for r in rules_for(talents, on_keys, cls) if crits or r["kind"] not in NEEDS_CRIT]
-        self.missing_crit = [r for r in rules_for(talents, on_keys, cls) if not crits and r["kind"] in NEEDS_CRIT]
-        self.bonus = damage_bonus(talents, on_keys)
+        self.set_talents(talents, on_keys)
         self.primed: dict[str, float] = {}        # skill -> until: pressed next if it is ready
         self.last: tuple[str, float] | None = None    # (name, time) of our newest cast
         self.fast_until = 0.0
@@ -203,6 +200,16 @@ class Combos:
         self.built = 0           # fire elements since the last release, when there is no T-key reading
         module = classplay.module_for(cls)
         self.chain: ElfChain | None = module(self) if module is not None else None
+
+    def set_talents(self, talents: Collection[str], on_keys: Collection[str]) -> None:
+        """The rules of the activated talents for the skills on keys: at the start, and again when the
+        book is read anew after a pause (what the casts set up stays)."""
+        cls: str | None = getattr(self.book, "cls", None)
+        self.talents = set(talents)
+        rules = rules_for(talents, on_keys, cls)
+        self.rules = [r for r in rules if self.crits or r["kind"] not in NEEDS_CRIT]
+        self.missing_crit = [r for r in rules if not self.crits and r["kind"] in NEEDS_CRIT]
+        self.bonus = damage_bonus(talents, on_keys)
 
     def of(self, kind: str) -> list[Rule]:
         return [r for r in self.rules if r["kind"] == kind]

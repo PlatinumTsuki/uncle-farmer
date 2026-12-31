@@ -411,6 +411,9 @@ class SkillBook:
     sound_cursor = 0                             # the agent's sequence number of the newest sound read
     last_press_skill: str | None = None          # the skill of last_press
     talents: frozenset[str] = frozenset()        # the activated talents (load)
+    swap_attack: Any = None                      # the game's follow / stationary swap, as last read
+    told: frozenset[str] = frozenset()           # the lines of this reading of the skills (_say)...
+    told_before: frozenset[str] = frozenset()    # ... and of the one before, not said again
     _last_big = False                            # the last pick's target was a long fight (fallback)
     slots: dict[int, list[Skill]]                # page -> the skills on its keys
     agent_version = 0
@@ -597,21 +600,64 @@ class SkillBook:
         sk = self.b.a.json("mem skills")
         if not json.is_object(sk) or "combat" not in sk:
             return
+        keys, page_key = self._game_keys()
+        self._take(sk, keys, page_key, self._swap_attack())
+
+    def reread(self) -> None:
+        """After a pause (reading.check): the skill keys and the talents read again, for the player may
+        have moved a skill or changed a talent meanwhile. Cooldowns under way and what the casts had set
+        up stay, and nothing the last reading said is said again. A reading that fails or finds no skill
+        on a key changes nothing: everything is asked of the game before anything is replaced."""
+        sk = self.b.a.json("mem skills")
+        if not self._holds_skills(sk):
+            return
+        keys, page_key = self._game_keys()
+        swap = self._swap_attack()
+        self._take(sk, keys, page_key, self.swap_attack if swap is None else swap)
+
+    @staticmethod
+    def _holds_skills(sk: object) -> bool:
+        """A `mem skills` answer worth taking in place of what is known: the skills, the talents, and at
+        least one learned skill on a skill key."""
+        if not json.is_object(sk):
+            return False
+        rows, talents, attack_keys = sk.get("combat"), sk.get("talents"), sk.get("attack_keys")
+        if not json.is_array(rows) or not json.is_array(talents) or not json.is_object(attack_keys):
+            return False
+        learned = {r.get("id") for r in rows if json.is_object(r)}
+        return any(sid in learned for sid in attack_keys.values())
+
+    def _game_keys(self) -> tuple[list[str], str]:
+        """(the keys of attack 1-10, the skill page's key) as the game binds them (input.ini)."""
+        if self.game_folder is None:
+            return gamekeys.attack_key_list(), gamekeys.page_turn_key()
+        binds = gamekeys.read(self.game_folder)
+        return gamekeys.attack_keys_with_defaults(binds), binds.get("W_ATTACK_PAGETURN") or gamekeys.PAGE_TURN_DEFAULT
+
+    def _swap_attack(self) -> Any:
+        """The F1 option "swap hot keys for follow enemy attack and stationary attack"; None when the game
+        can't say."""
+        modes = self.b.a.json("mem modes")
+        return modes.get("swap_attack") if json.is_object(modes) else None
+
+    def _take(self, sk: dict[str, Any], keys: list[str], page_key: str, swap: Any) -> None:
+        """The book made from a `mem skills` answer: at the start (load), and again after a pause
+        (reread)."""
+        self.told_before, self.told = self.told, frozenset()
+        heard_before, cls_before = self._silent_on_keys(), self.cls
         names: dict[int, str] = {r["id"]: r["name"] for r in sk["combat"]}
-        self.talents = frozenset(combo_rules.active_talents(sk))
+        talents = combo_rules.active_talents(sk)
+        self.talents = frozenset(talents)
         # the class is the one whose skill list holds most of ours
         know = knowledge()
         learned = set(names.values())
         self.cls = max(know, key=lambda c: len(learned & {s["name"] for s in know[c]}), default=None)
         info: dict[str, Skill] = {s["name"]: s for s in know.get(self.cls or "", [])}
-        if self.game_folder is None:
-            keys = gamekeys.attack_key_list()
-            self.page_key = gamekeys.page_turn_key()
-        else:
-            binds = gamekeys.read(self.game_folder)
-            keys = gamekeys.attack_keys_with_defaults(binds)
-            self.page_key = binds.get("W_ATTACK_PAGETURN") or gamekeys.PAGE_TURN_DEFAULT
+        if page_key != self.page_key:
+            self.page_key, self.can_flip = page_key, True     # (a key that couldn't be sent may now be)
         self._read_slots(sk["attack_keys"], names, info, keys)
+        self.__dict__.pop("_healer", None)          # both are worked out from the keys when first asked
+        self.__dict__.pop("_uses_points", None)
         self.ok = bool(self.slots)
         # Follow attack (walks to the target) or stationary attack: the plain attack key does one,
         # Alt + key the other, and the F1 option "swap hot keys for follow enemy attack and
@@ -621,8 +667,7 @@ class SkillBook:
         style = self.b.p.get("attack_style", "auto")
         want_follow = (self.cls in FOLLOWERS) if style == "auto" else (style == "follow")
         self.want_follow = want_follow    # the attack keys walk us to the target (fighting.follows)
-        modes = self.b.a.json("mem modes")
-        swap = modes.get("swap_attack") if json.is_object(modes) else None
+        self.swap_attack = swap
         self.alt = swap is not None and want_follow == bool(swap)   # plain key does the other one
         for pg in self.slots.values():
             for x in pg:
@@ -641,18 +686,43 @@ class SkillBook:
             self._say(_("attacks {how}", how=_("walk to the enemy") if want_follow else _("stand still")))
             if self.page_key != gamekeys.PAGE_TURN_DEFAULT and self.slots.get(1):
                 self._say(_("the skill page turns with {key} (the game's key for it)", key=self.page_key))
-            self._listen_for_silent()
-            if self.b.p.get("use_combos", True):
-                # combos only build on skills the player lets the bot press
-                on_keys = {x["name"] for row in self.slots.values() for x in row if x.get("use") != "never"}
-                c = combo_rules.Combos(self, combo_rules.active_talents(sk), on_keys,
-                                       crits=self.agent_version >= combo_rules.CRIT_AGENT)
-                c.tell(self._say)
-                self.combos = c if c.rules or c.bonus or self.class_play.module is not None else None
-            if self.class_play.play is not None:
+            if not self.hearing or self._silent_on_keys() != heard_before:
+                self._listen_for_silent()
+            same_class = self.cls == cls_before
+            self._take_combos(talents, same_class)
+            play = self.class_play.play
+            if play is None:
+                self.play = None
+            elif self.play is not None and same_class:
+                self.play.set_talents(talents)
+            else:
                 # (the class's own order, not the talents' combos: it stays with "Use the combos" off)
-                self.play = self.class_play.play(self, combo_rules.active_talents(sk))
+                self.play = play(self, talents)
             self._tell_channels_left_out()
+
+    def _take_combos(self, talents: set[str], same_class: bool) -> None:
+        """The talents' combos for the skills now on keys. Those already running keep what the casts set
+        up (primed skills, the critical streak, the fire elements, a freed channel)."""
+        combos: combo_rules.Combos | None = None
+        if self.b.p.get("use_combos", True):
+            # combos only build on skills the player lets the bot press
+            on_keys = {x["name"] for row in self.slots.values() for x in row if x.get("use") != "never"}
+            combos = self.combos if same_class else None
+            if combos is None:
+                combos = combo_rules.Combos(self, talents, on_keys,
+                                            crits=self.agent_version >= combo_rules.CRIT_AGENT)
+            else:
+                combos.set_talents(talents, on_keys)
+            combos.tell(self._say)
+            if not (combos.rules or combos.bonus or self.class_play.module is not None):
+                combos = None
+        self.combos = combos
+        chain = self.chain
+        if chain is None:
+            self._pending_channelling = self._available_to_channel_without_penalty = False
+            self._saving_pyroblast_for_next = False
+        elif not chain.has_talent(elf_combos.BLAZING_COMBO):
+            chain.reset_chain()           # no Blazing Combo any more: no channel is freed
 
     def _tell_channels_left_out(self) -> None:
         """A class channel that only a combo frees (the Elf's Pyroblast and Blazing Storm) is never pressed
@@ -960,12 +1030,17 @@ class SkillBook:
                 self._note_downed([[row[0], 0]], row[1] / 1000.0)
         self.read_sounds()
 
+    def _silent_on_keys(self) -> set[str]:
+        """The skills on our keys that the game casts without a cast report, which the bot may press."""
+        slots: dict[int, list[Skill]] = getattr(self, "slots", {})     # none before the keys were read
+        return {x["name"] for row in slots.values() for x in row
+                if x["name"] in self.class_play.sounds and x.get("use") != "never"}
+
     def _listen_for_silent(self) -> None:
         """The run's connection listens for the sounds of our silent skills on keys (with the run's
         other sounds: listening.want), from the agent's newest sound on. An agent that can't (too old,
         no sound hook) leaves them as before, said once."""
-        silent = sorted({x["name"] for row in self.slots.values() for x in row
-                         if x["name"] in self.class_play.sounds and x.get("use") != "never"})
+        silent = sorted(self._silent_on_keys())
         self.hearing = False
         if not silent:
             return
@@ -1540,8 +1615,10 @@ class SkillBook:
                 if skill in learned and self.use_of(shield) != "emergency"}
 
     def _say(self, line: str, speak: bool = False) -> None:
-        """What reading the skills tells the player: nothing from a quiet book."""
-        if not getattr(self, "quiet", False):
+        """What reading the skills tells the player: nothing from a quiet book, and nothing the reading
+        before this one said already (a book read again after a pause)."""
+        self.told = self.told | {line}
+        if not getattr(self, "quiet", False) and line not in self.told_before:
             self.b.log(line, speak=speak)
 
     def press_support(self, x: Skill, now: float) -> Press | None:

@@ -156,6 +156,7 @@ class ReadingMixin(Parts):
             self._snap_at = 0.0                    # nothing read before the pause holds now
             moved = self._moved_since(before)
             self.log(_("going on"))
+            self._reread_skills()      # the player may have moved a skill or changed a talent meanwhile
             # the walk we were in goes on: its keys down again, and its stuck and no-damage clocks
             # (walking, fighting) count from now, not from before the pause
             self.resumed_at = self.clock.time()
@@ -166,6 +167,19 @@ class ReadingMixin(Parts):
                 self.pause_moves += 1
             for k in walking:
                 self.hold(k)
+
+    def _reread_skills(self) -> None:
+        """The skill keys and talents again after a pause, when a fight had read them
+        (combat.SkillBook.reread). A reading that fails leaves what was known, and never stops the run."""
+        book = getattr(self, "skillbook", None)
+        if book is None:
+            return
+        try:
+            book.reread()
+        except Stopped:
+            raise
+        except Exception as e:      # the old keys are better than no run (a lost link fails the next request too)
+            carry_on(e, "reading the skills again after a pause")
 
     def _where(self) -> tuple[int | None, float, float] | None:
         """(map id, x, y) as the game has it now; None when it can't be read just now. One read,
