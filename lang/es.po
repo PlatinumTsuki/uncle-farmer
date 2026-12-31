@@ -9984,6 +9984,9 @@ msgstr "ninguna muerte en {n} minutos - probando otra parte del mapa"
 msgid "no known entrance for the dungeon {name}"
 msgstr "no se conoce ninguna entrada para la mazmorra {name}"
 
+msgid "no longer following {name}"
+msgstr ""
+
 msgid "no longer in the bag, left out: {names}"
 msgstr ""
 

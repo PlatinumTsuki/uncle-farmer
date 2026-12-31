@@ -9905,6 +9905,9 @@ msgstr "{n} dakikadır öldürme yok - haritanın başka bir yeri deneniyor"
 msgid "no known entrance for the dungeon {name}"
 msgstr "{name} zindanının bilinen girişi yok"
 
+msgid "no longer following {name}"
+msgstr ""
+
 msgid "no longer in the bag, left out: {names}"
 msgstr ""
 

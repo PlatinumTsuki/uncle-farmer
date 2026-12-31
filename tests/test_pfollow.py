@@ -162,7 +162,7 @@ def test_a_movement_key_of_the_player_ends_a_resting_follow(s: Setup) -> None:
     s.turns(60)
     s.game.me[0] -= 1.0         # one step the player took themselves
     s.turns(1)
-    assert s.keeper.walk is None and s.host.said == ["following Bob", "Stopped following."]
+    assert s.keeper.walk is None and s.host.said == ["following Bob", "no longer following Bob"]
 
 
 def test_a_movement_key_against_ours_ends_the_walk(s: Setup) -> None:
@@ -194,7 +194,7 @@ def test_a_new_map_or_a_death_ends_it(s: Setup, change: str) -> None:
     else:
         s.game.hp = 0
     s.turns(1)
-    assert s.keeper.walk is None and not s.game.held and s.host.said[-1] == "Stopped following."
+    assert s.keeper.walk is None and not s.game.held and s.host.said[-1] == "no longer following Bob"
 
 
 def test_a_target_out_of_sight_for_a_while_ends_the_follow(s: Setup) -> None:
@@ -203,7 +203,7 @@ def test_a_target_out_of_sight_for_a_while_ends_the_follow(s: Setup) -> None:
     s.turns(10)
     assert s.keeper.walk is not None and not s.game.held
     s.turns(60)
-    assert s.keeper.walk is None and s.host.said[-1] == "Stopped following."
+    assert s.keeper.walk is None and s.host.said[-1] == "no longer following Bob"
 
 
 def test_one_press_while_following_stops_following_and_walks_there(s: Setup) -> None:
@@ -211,7 +211,7 @@ def test_one_press_while_following_stops_following_and_walks_there(s: Setup) -> 
     s.game.bob = [45.0, 20.0]
     s.game.press()
     s.turns(120)
-    assert s.host.said == ["following Bob", "Stopped following."]
+    assert s.host.said == ["following Bob", "no longer following Bob"]
     assert s.keeper.walk is None and s.gap() <= pfollow.Walk.NEAR
 
 
@@ -299,7 +299,7 @@ def test_stop_ends_the_walk(s: Setup) -> None:
     follow(s)
     s.keeper.cancel()
     s.turns(2)
-    assert s.keeper.walk is None and not s.game.held and s.host.said[-1] == "Stopped following."
+    assert s.keeper.walk is None and not s.game.held and s.host.said[-1] == "no longer following Bob"
 
 
 def test_a_follow_method_not_there_is_asked_again_and_said_once() -> None:

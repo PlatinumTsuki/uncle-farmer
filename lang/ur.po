@@ -10161,6 +10161,9 @@ msgstr "{n} minutes se koi kill nahin - map ka koi aur hissa try kar rahe hain"
 msgid "no known entrance for the dungeon {name}"
 msgstr "dungeon {name} ka koi maloom entrance nahi"
 
+msgid "no longer following {name}"
+msgstr "{name} ke saath chalna band"
+
 msgid "no longer in the bag, left out: {names}"
 msgstr "ab bag mein nahin, chhod diye: {names}"
 

@@ -315,7 +315,8 @@ class Keeper(threading.Thread):
         self.count: int | None = None           # presses seen so far; None while the key is the game's
         self.walk: Walk | None = None
         self.name_of_target = ""
-        self.stopped_at: float | None = None    # one press ended a follow: said unless a second comes
+        self.followed = ""                      # who the walk under way follows
+        self.stopped: tuple[float, str] | None = None   # one press ended a follow: (when, of whom), still unsaid
 
     def stop(self) -> None:
         self.halt.set()
@@ -395,16 +396,20 @@ class Keeper(threading.Thread):
         else:
             self.walk.retarget(int(found["id"]), twice)
         if twice:
-            self.stopped_at = None
+            self.stopped = None
+            self.followed = name
             self._say(_("following {name}", name=name))
         elif following:
-            self.stopped_at = self.clock.time()     # (the second press of a double may come now)
+            self.stopped = (self.clock.time(), self.followed)   # (the second press of a double may come now)
         self.name_of_target = name
 
+    def _say_stopped(self, name: str) -> None:
+        self._say(_("no longer following {name}", name=name))
+
     def _step(self) -> None:
-        if self.stopped_at is not None and self.clock.time() - self.stopped_at > TWICE:
-            self.stopped_at = None
-            self._say(_("Stopped following."))
+        if self.stopped is not None and self.clock.time() - self.stopped[0] > TWICE:
+            name, self.stopped = self.stopped[1], None
+            self._say_stopped(name)
         if self.walk is None:
             return
         why = self.walk.step()
@@ -415,18 +420,18 @@ class Keeper(threading.Thread):
 
     def _end(self, why: str) -> None:
         walk, self.walk = self.walk, None
-        stopped, self.stopped_at = self.stopped_at, None
+        stopped, self.stopped = self.stopped, None
         if walk is None:
             return
         walk.release()
         if stopped is not None:
-            self._say(_("Stopped following."))
+            self._say_stopped(stopped[1])
         if why in ("no way", "stuck"):
             self._say(_("can't get to {name}", name=self.name_of_target))
         elif why == "keys":
             self._say(_("key {key} didn't work: {why}", key=walk.refused[0], why=walk.refused[1]))
         elif walk.follow:
-            self._say(_("Stopped following."))
+            self._say_stopped(self.followed)
 
     def _give_back(self, link: OpenLink) -> None:
         """No key held, and the follow key the game's again."""
@@ -434,7 +439,7 @@ class Keeper(threading.Thread):
             if self.walk is not None:
                 self.walk.release()
                 self.walk = None
-                self.stopped_at = None
+                self.stopped = None
             if self.count is not None:
                 self.count = None
                 link.json("pfollow off")

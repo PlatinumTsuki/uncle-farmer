@@ -9580,6 +9580,9 @@ msgstr ""
 msgid "no known entrance for the dungeon {name}"
 msgstr ""
 
+msgid "no longer following {name}"
+msgstr ""
+
 msgid "no longer in the bag, left out: {names}"
 msgstr ""
 

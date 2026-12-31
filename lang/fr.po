@@ -10223,6 +10223,9 @@ msgstr "aucun kill depuis {n} minutes - essai d'une autre partie de la carte"
 msgid "no known entrance for the dungeon {name}"
 msgstr "aucune entrée connue pour le donjon {name}"
 
+msgid "no longer following {name}"
+msgstr "ne suit plus {name}"
+
 msgid "no longer in the bag, left out: {names}"
 msgstr "plus dans le sac, laissées de côté : {names}"
 
