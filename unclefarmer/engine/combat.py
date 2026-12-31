@@ -385,6 +385,20 @@ class _PickView:
         return d is not None and t is not None and self.now - t < d - 1.5
 
 
+def cooling_for_one_press(sb: SkillBook, now: float) -> bool:
+    """gcd_wait for a skill pressed once (a heal of the pet or of a teammate). A fight's moment to press
+    comes BURST_EARLY before the global cooldown ends, for presses repeated until cast: a single one is
+    refused then, so that last part is waited out, not left to an attack each time. True while more of
+    the cooldown than that is left."""
+    if not sb.gcd_wait(now):
+        return False
+    wait = sb.ready_in(now)
+    if wait > BURST_EARLY:
+        return True
+    sb.b.sleep(wait)
+    return False
+
+
 def speed_share(x: Skill) -> int:
     """The movement speed a skill adds, in percent ("Increase 50% movement speed"), else 0."""
     m = re.search(r"(\d+)% movement speed", x.get("text", ""), re.I)

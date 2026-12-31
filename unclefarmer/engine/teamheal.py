@@ -228,8 +228,9 @@ def look_after(b: Bot, snap: dict[str, Any]) -> bool:
                       "(restart the game so Uncle Farmer's agent loads)", name=name, skill=h["name"]))
         return False
     sb = b.skillbook
-    if sb is None or sb.gcd_wait(now) or not sb.ready(h, now):      # (_healer found one in it)
+    if sb is None or not sb.ready(h, now) or combat.cooling_for_one_press(sb, now):   # (_healer found one in it)
         return False
+    now = clock_for(b).time()           # (the end of the cooldown may have been waited for)
     refused: list[str] = []
     if not cast_on(b, sb, h, mate["id"], now, refused):
         b.team_healed_at = now            # not again at once: the next try after the heal's gap

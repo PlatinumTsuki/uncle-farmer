@@ -447,8 +447,9 @@ def heal(b: Bot, pet: dict[str, Any], share: float, now: float) -> bool:
     below = 85.0 if potions.auto(below) else float(below)
     if share >= below or now - getattr(b, "pet_healed_at", 0.0) < HEAL_GAP:
         return False
-    if sb.gcd_wait(now) or not sb.ready(h, now):
+    if not sb.ready(h, now) or combat.cooling_for_one_press(sb, now):
         return False
+    now = clock_for(b).time()           # (the end of the cooldown may have been waited for)
     refused: list[str] = []
     if not teamheal.cast_on(b, sb, h, pet["id"], now, refused):
         b.pet_healed_at = now             # not again at once: the next try after the heal's gap

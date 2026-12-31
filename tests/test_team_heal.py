@@ -36,6 +36,9 @@ class Book:
     def gcd_wait(self, now: float) -> bool:
         return self.cooling
 
+    def ready_in(self, now: float) -> float:
+        return 1.0 if self.cooling else 0.0
+
     def ready(self, x: dict[str, int | str], now: float) -> bool:
         return True
 
