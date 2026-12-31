@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**The Elf's free Pyroblast and Blazing Storm are no longer lost** (untested in game)
+
+- After two critical hits, the free cast was often refused by the server and then forgotten: it was pressed once, a moment before the global cooldown ended. It is now pressed until the game casts it, as the other skills are, and never long enough to cast a second one. If the game still casts nothing (a stun), it is tried again.
+- Skills pressed once (heals, dispels and buffs between fights, heals of a pet or a teammate) are no longer pressed before the global cooldown ends either.
+
 **Trips go round Polson Wetland when the character can't cross it** (untested in game)
 
 - From **Giant rock City** to **Underwater World**, Crystal Palace or Marion Sea, and back, the shortest way is an airship and then Polson Wetland. A character with no Poison Immunity and no fusion beast paid the fare and stopped at the wetland's door. It now walks round it instead.

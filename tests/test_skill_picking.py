@@ -457,6 +457,26 @@ def test_elf_channel_permission_is_shared_and_spent_on_press(clock: Clock, elf_i
     assert sb.available_to_channel_without_penalty
 
 
+@pytest.mark.parametrize("channel", ["Pyroblast", "Blazing Storm"])
+def test_a_free_channel_no_press_cast_is_kept_twice_at_most(
+    clock: Clock, elf_ignition: tuple[combat.SkillBook, dict[str, Any], dict[str, Any]], channel: str,
+) -> None:
+    sb, _snap, mob = elf_ignition
+    skill = sb.skill(channel)
+    assert skill is not None
+    assert 0 < sb.free_burst_time() <= sb.gcd() - combat.FREE_MARGIN    # never long enough for a second one
+    sb.available_to_channel_without_penalty = True
+    for kept in (True, True, False):
+        sb.pressed(skill, clock.now)
+        assert not sb.available_to_channel_without_penalty
+        sb.restore_channel(channel)
+        assert sb.available_to_channel_without_penalty is kept
+        clock.advance(2)
+    # one that is cast starts the count again
+    sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": channel, "hits": [[mob["id"], 5, 500]]}, ME)
+    assert sb.channel_retries == 0
+
+
 def test_ignition_waits_for_fresh_elements(clock: Clock, elf_ignition: tuple[combat.SkillBook, dict[str, Any], dict[str, Any]]) -> None:
     sb, snap, mob = elf_ignition
     assert sb.combos is not None

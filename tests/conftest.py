@@ -558,7 +558,7 @@ def fight(clock: Clock, skills: Sequence[str], talents: Sequence[str] = (), seco
     snap: dict[str, Any] = {"self": me, "entities": [me] + mobs}
     end = clock.now + seconds
     while clock.now < end:
-        r = sb.pick(snap, mobs[0])
+        r = sb.pick(snap, mobs[0], burst=True)
         if isinstance(r, tuple):
             # the bot's press burst: press until the game casts it, for at most burst_time
             began = clock.now

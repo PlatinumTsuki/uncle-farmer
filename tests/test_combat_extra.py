@@ -568,6 +568,18 @@ def test_ready_in_uses_retry_for_an_unconfirmed_press() -> None:
     assert s.ready_in(1000.0) == pytest.approx(combat.RETRY)
 
 
+def test_only_a_repeated_press_goes_before_the_cooldown_ends() -> None:
+    s = sb(confirm=True)
+    s.last_cast = 1000.0
+    now = 1000.0 + s.gcd() - s.lead() - 0.1          # the cooldown ends in 0.1 s for one press
+    assert s.ready_in(now) == pytest.approx(0.1)
+    assert s.ready_in(now, burst=True) == 0.0
+    s.burst_pick = True                             # ... as inside a pick the fight repeats
+    assert s.ready_in(now) == 0.0
+    s.b.p["press_burst"] = False                    # one press a time: never early
+    assert s.ready_in(now, burst=True) == pytest.approx(0.1)
+
+
 # ---------------------------------------------------------------- pressed()
 def test_pressed_without_confirmation_records_the_cooldowns() -> None:
     s = sb(confirm=False)

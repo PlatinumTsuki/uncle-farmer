@@ -66,6 +66,8 @@ BURST_EARLY = 0.15       # with press_burst, start pressing this long before the
 BURST_GAP = 0.05         # ... and press again this often until the game casts it
 SLOT_GAP = 0.08          # the same through agent 45's `slot`: a key's 30 ms hold plus BURST_GAP, so the
                          # server gets no more cast requests (OUT op=15, one per press) than from keys
+CHANNEL_RETRIES = 2        # a free channel no press of which cast is pressed again this often
+FREE_MARGIN = 0.3          # ... and pressed for this much less than the global cooldown (free_burst_time)
 BURST_MAX = 1.2          # ... for at most this long (out of range, no target: the cast never comes)
 LONG_BUFF = 60.0         # a buff lasting this long (or longer) is kept up all the time
 UNDER_ATTACK = 4.0       # s: HP that fell this recently still counts as being under attack (emergency)
@@ -408,6 +410,8 @@ class SkillBook:
     _available_to_channel_without_penalty = False
     _saving_pyroblast_for_next = False
     _last_pack_size = 1
+    burst_pick = False       # a pick under way whose press the fight repeats until the game casts it
+    channel_retries = 0      # times the free channel of now was given back after a burst that cast nothing
     page_two: list[str]          # skill_page_one: the page-2 skills left alone (_read_slots)
 
     def __init__(self, bot: Parts, *, game_folder: str | None = None, both_pages: bool = False,
@@ -872,6 +876,23 @@ class SkillBook:
                    and self.ready(s, now) and self.reaches(s, dist)
                    for pg, row in self.slots.items() if pg == up or self.can_flip for s in row)
 
+    def free_burst_time(self) -> float:
+        """How long to keep pressing a channel a combo freed of its channel. It is instant, and pressed
+        for less than the global cooldown its own cast starts, so a second one, channelled, can't follow."""
+        now = clock_for(self.b).time()
+        gcd = self.gcd() * (self.combos.gcd_factor(now) if self.combos else 1.0)
+        return min(BURST_MAX, max(BURST_GAP, gcd - FREE_MARGIN))
+
+    def restore_channel(self, name: str) -> None:
+        """No press of the free channel cast (a stun, a silence): the game still holds it, and pressing
+        had taken it from us. Given back, CHANNEL_RETRIES times at most."""
+        again = self.channel_retries < CHANNEL_RETRIES
+        if again:
+            self.channel_retries += 1
+            self.available_to_channel_without_penalty = True
+        applog.field({"kind": "free_channel", "who": getattr(self.b, "character", None),
+                      "ms": int(clock_for(self.b).time() * 1000), "skill": name, "cast": False, "again": again})
+
     def refuse(self, name: str, now: float) -> None:
         """A whole burst of presses and the game cast nothing: most often a skill that spends rage
         or combos we don't have yet (Execute, Whirlwind Slash). Picked again at once, it would take
@@ -1172,11 +1193,20 @@ class SkillBook:
         if info.get("role") not in CALM_ROLES:
             self.casts_done += 1      # attacks: the no-damage check counts these
         self.used[self.cd_group(info)] = t
-        if self.combos:
-            # after the cooldown starts: a critical hit may end it again (Wisdom: Divine Nova)
-            self.combos.cast(name, t, target, crit, touched, info)
+        self._tell_combos(name, t, target, crit, touched, info)    # (after the cooldown starts)
         if self.play is not None:
             self.play.cast(name, t, crit)
+
+    def _tell_combos(self, name: str, t: float, target: int | None, crit: bool, touched: int | None,
+                     info: Skill) -> None:
+        """The combos hear one of our casts, after its cooldown started (a critical hit may end it again:
+        Wisdom, Divine Nova). A free channel cast, or newly freed, starts its count of tries again."""
+        if not self.combos:
+            return
+        free = self.available_to_channel_without_penalty
+        self.combos.cast(name, t, target, crit, touched, info)
+        if name in self.class_play.combo_channels or (not free and self.available_to_channel_without_penalty):
+            self.channel_retries = 0
 
     def _answers_press(self, name: str, t: float) -> bool:
         """Is a report of `name` whose hits all carry the burn mark (8) the answer to our press of it?
@@ -1835,12 +1865,13 @@ class SkillBook:
             self._healer = min(cands, key=lambda x: (x.get("mana_pct") or 99, x["page"]), default=None)
         return self._healer
 
-    def ready_in(self, now: float) -> float:
+    def ready_in(self, now: float, *, burst: bool = False) -> float:
         """Seconds until a press can be cast. Every character has its own global cooldown - the
         shortest gap between two of its casts, measured from the game's cast reports (a Warrior
         ~1.0 s, a Hunter ~1.2 s, a Sorceress ~1.5 s; buffs that speed attacks shorten it) - and it
         runs from the game's last cast, not from our key press. A press the game didn't take is
-        tried again soon."""
+        tried again soon. Only a press repeated until the game casts it (burst) goes early: one sent
+        once, before the cooldown ends, is simply refused."""
         if not self.confirm:
             return 0.0
         pending_wait = 0.0
@@ -1850,7 +1881,8 @@ class SkillBook:
                                 if name not in self.class_play.releases and not (self.skill(name) or {}).get("no_gcd")),
                                default=0.0)
         if self.press_confirmed:
-            early = BURST_EARLY if self.b.p.get("press_burst", True) else 0.0
+            repeated = (burst or self.burst_pick) and self.b.p.get("press_burst", True)
+            early = BURST_EARLY if repeated else 0.0
             gcd = self.gcd() * (self.combos.gcd_factor(now) if self.combos else 1.0)
             return max(0.0, pending_wait, self.last_cast + gcd - self.lead() - early - now)
         return max(0.0, pending_wait, self.last_press + RETRY - now)
@@ -1940,8 +1972,18 @@ class SkillBook:
         return elf_combos.adjust_pyroblast_target(self, choice, v, lambda: self._pyroblast_wasted_on(target, v))
 
     def pick(self, snap: dict[str, Any], target: dict[str, Any], *,
-             target_check: Callable[[Skill], bool] | None = None) -> Press | str | None:
-        """(key, skill name) to press now, or None to fall back to the profile's attack keys."""
+             target_check: Callable[[Skill], bool] | None = None, burst: bool = False) -> Press | str | None:
+        """(key, skill name) to press now, or None to fall back to the profile's attack keys. burst: the
+        caller presses it again until the game casts it, so it may go just before the global cooldown
+        ends (ready_in)."""
+        self.burst_pick = burst
+        try:
+            return self._choose(snap, target, target_check)
+        finally:
+            self.burst_pick = False
+
+    def _choose(self, snap: dict[str, Any], target: dict[str, Any],
+                target_check: Callable[[Skill], bool] | None) -> Press | str | None:
         if not self.ok:
             return None
         now = clock_for(self.b).time()

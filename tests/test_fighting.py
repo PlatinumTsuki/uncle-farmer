@@ -141,6 +141,7 @@ class Pick:
         self.press_confirmed = False
         self.picked: list[Any] = []
         self.refused: list[str] = []
+        self.restored: list[str] = []
         self.downed: dict[int, float] = {}       # monster id -> when a cast report left it at 0 HP
 
     def skill(self, name: str) -> dict[str, Any] | None:
@@ -152,14 +153,14 @@ class Pick:
     def jump_back_for(self, now: float) -> dict[str, Any] | None:
         return None               # no jump ahead (tests/test_jump_ahead.py has those)
 
-    def ready_in(self, now: float) -> float:
+    def ready_in(self, now: float, *, burst: bool = False) -> float:
         return self._ready
 
     def gcd_wait(self, now: float) -> bool:
         return self._ready > 0
 
     def pick(self, snap: dict[str, Any], target: dict[str, Any], *,
-             target_check: Callable[[combat.Skill], bool] | None = None) -> Press | str | None:
+             target_check: Callable[[combat.Skill], bool] | None = None, burst: bool = False) -> Press | str | None:
         self.picked.append(target["id"])
         if isinstance(self._pick, tuple) and target_check is not None:
             skill = self.skill(self._pick[1]) or {"name": self._pick[1]}
@@ -184,6 +185,12 @@ class Pick:
 
     def burst_time(self, name: str) -> float:
         return 0.5
+
+    def free_burst_time(self) -> float:
+        return 0.25
+
+    def restore_channel(self, name: str) -> None:
+        self.restored.append(name)
 
     def refuse(self, name: str, now: float) -> None:
         self.refused.append(name)
@@ -2512,10 +2519,28 @@ def test_an_approach_that_ends_on_another_map_blames_no_one(clock: Clock) -> Non
 
 
 @pytest.mark.parametrize("channel", ["Pyroblast", "Blazing Storm"])
-def test_elf_channel_sends_one_key_without_a_burst(channel: str) -> None:
-    b, f = press_bot(Pick(cls="Elf", pick=("j", channel)))
-    assert b._fight_press(f) is None
-    assert b.keys_pressed == ["j"]
+def test_the_elf_s_free_channel_is_pressed_until_the_game_casts_it(channel: str) -> None:
+    # one press sent just before the global cooldown ends was refused, and the free cast was gone
+    sb = Pick(cls="Elf", pick=("j", channel))
+    b, f = press_bot(sb)
+    lengths: list[float] = []
+
+    def burst(key: str, me_id: int | None, longest: float = combat.BURST_MAX) -> bool:
+        lengths.append(longest)
+        return True
+
+    b.burst = burst
+    b._fight_press(f)
+    assert lengths == [0.25] and sb.restored == [] and sb.refused == []
+
+
+@pytest.mark.parametrize(("skill", "kept"), [("Pyroblast", ["Pyroblast"]), ("Fireball", [])])
+def test_a_free_channel_the_game_never_cast_is_given_back(skill: str, kept: list[str]) -> None:
+    sb = Pick(cls="Elf", pick=("j", skill))
+    b, f = press_bot(sb)
+    b.burst = lambda key, me_id, longest=combat.BURST_MAX: False
+    b._fight_press(f)
+    assert sb.restored == kept and sb.refused == [skill]
 
 
 _DOT_FOLLOW_CASES = [

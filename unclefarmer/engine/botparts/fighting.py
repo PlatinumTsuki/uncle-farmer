@@ -1284,7 +1284,7 @@ class FightingMixin(Parts):
 
     def _fight_refresh(self, f: "_Fight", now: float) -> None:
         """Fit upkeep between casts and refresh positions when an attack is due."""
-        due = f.sb.ready_in(now) if f.sb is not None and f.look is not None else 1.0
+        due = f.sb.ready_in(now, burst=True) if f.sb is not None and f.look is not None else 1.0
         if f.look is None or (now >= f.check_at and (due > f.check_cost + 0.05 or now - f.checked > 2.0)):
             self._fight_look(f, now)
         elif f.sb is None or due <= 0:
@@ -1637,7 +1637,8 @@ class FightingMixin(Parts):
         def target_check(skill: combat.Skill) -> bool:
             return self._fight_can_press(f, skill)
 
-        picked = sb.pick(f.snap, f.m, target_check=target_check) if sb is not None else None
+        # (burst: what is picked here is pressed until the game casts it, so it may go a moment early)
+        picked = sb.pick(f.snap, f.m, target_check=target_check, burst=True) if sb is not None else None
         if f.press_block is not None or (not isinstance(picked, tuple) and self.downed(f.mid, f.start)):
             return f.press_block or "again"
         picked = self._standing_press(sb, picked, stand) if isinstance(picked, tuple) else picked
@@ -1646,10 +1647,9 @@ class FightingMixin(Parts):
         if sb is not None and picked == "wait":
             # sleep until the cooldown ends, or until the next check is due, whichever first
             now = self.clock.time()
-            self.sleep(max(0.02, min(sb.ready_in(now), f.check_at - now, 0.5)))
+            self.sleep(max(0.02, min(sb.ready_in(now, burst=True), f.check_at - now, 0.5)))
             return "again"
-        if (sb is not None and isinstance(picked, tuple) and sb.confirm and p.get("press_burst", True)
-                and picked[1] not in classplay.of(sb.cls).combo_channels):
+        if sb is not None and isinstance(picked, tuple) and sb.confirm and p.get("press_burst", True):
             if self._fight_burst(f, sb, picked):
                 return "return"
             if f.press_block is not None:
@@ -1731,9 +1731,11 @@ class FightingMixin(Parts):
         skill = sb.skill(picked[1]) or {"name": picked[1]}
         if skill.get("role") not in combat.CALM_ROLES:
             self.burst_check = lambda: self._fight_can_press(f, skill, retry=True)
+        free = picked[1] in classplay.of(sb.cls).combo_channels      # (only ever picked freed of its channel)
         try:
             self.burst_skill = picked[1]
-            cast = self.burst(picked[0], f.snap["self"].get("id"), sb.burst_time(picked[1]))
+            longest = sb.free_burst_time() if free else sb.burst_time(picked[1])
+            cast = self.burst(picked[0], f.snap["self"].get("id"), longest)
         finally:
             self.burst_target = None
             self.burst_skill = None
@@ -1745,6 +1747,8 @@ class FightingMixin(Parts):
             return False          # it died mid-burst: no refusal of ours (_hit_until_down ends it)
         if f.dist > f.rng + 0.5:
             return False      # out of reach the follow attack is still walking us in
+        if free:
+            sb.restore_channel(picked[1])
         sb.refuse(picked[1], self.clock.time())
         if skill.get("role") in combat.CALM_ROLES:
             f.refused_run = 0     # a heal or buff the game wouldn't cast is not the monster's fault
