@@ -47,6 +47,13 @@ AGENT_RECONNECT = 70 # from here `reconnect <id>` logs a dropped game back in wi
 # list or any other tool, nor a script with no farm line.
 TEAM_AT_END_TOOLS = ("dungeon",)
 LOGIN_MOST = 120.0   # seconds one login back may take: the agent's own steps end within about 60
+# A scheduled run's login that failed is tried again this long after: its occurrence is written down as
+# started, so nothing else would try it again.
+SCHEDULED_AGAIN = (60.0, 180.0, 300.0)
+# what AutomaticLogin says of a login that no other try gets past (a password the server refuses is told
+# apart by its code, takeback.refused)
+NO_OTHER_TRY = frozenset(("invalid character id", "invalid saved server", "invalid saved account",
+                          "this is not a saved account", "character is not in the account picker"))
 CHORE_DEATHS = 3     # deaths during the chores before farming, then the run goes on without them
 
 
@@ -351,6 +358,8 @@ class Run(threading.Thread):
                 self.end_kind = "called_away"          # come, home: a player wants the character
             if getattr(self, "kind", "") in ("tool", "trigger") and not self.stop_event.is_set():
                 self.failed = True
+            elif self.schedule is not None and self.bot is None and not (self.end_kind or self.stop_event.is_set()):
+                self.failed = True      # a scheduled run that never got going (no login, say): its history says error
             reason = self._stopped(e)
         except ScriptError as e:
             reason = str(e)
@@ -535,20 +544,31 @@ class Run(threading.Thread):
     def _login_saved_character(self, link: AgentLink, agent: int) -> None:
         """Use this plan's saved account, then wait for the requested character to be selected. A run
         carried on in a game opened again waits for a server that doesn't answer, as it would have in
-        its own game: three games opened one after the other on a server that was down ended the run."""
+        its own game: three games opened one after the other on a server that was down ended the run.
+        A scheduled run's login that fails is tried a few times more (SCHEDULED_AGAIN): nobody is there
+        to press Start again."""
         away: restarts.Outage | None = None
         began = time.time()
         farms = not self.walk and self._farms_in_public()      # (as _start: only those end with the day)
+        later = list(SCHEDULED_AGAIN)
+        tried = False                                          # (a scheduled run's, once a try has failed)
         while True:
             try:
+                if tried and self._in_by_now(link, agent):
+                    return
                 self._login_once(link, agent)
             except Stopped as e:
                 now = time.time()
-                if self.resume_row is None or self.login_refused or self.stop_event.is_set():
+                by_hand = self.resume_row is None and self.schedule is None     # (the player is there)
+                if by_hand or self.login_refused or self.stop_event.is_set():
                     raise
+                tried = self.schedule is not None
                 if restarts.undecided(str(e)) and now - began < restarts.UNDER_WAY_MOST:
                     if restarts.sit(10.0, self.stop_event.wait, link):
                         raise Stopped(_("stopped by you")) from e
+                    continue
+                if self.resume_row is None:
+                    self._sit_for_another_try(link, e, later)
                     continue
                 if away is None:
                     if not restarts.no_server(str(e)):
@@ -570,20 +590,44 @@ class Run(threading.Thread):
             else:
                 return
 
+    def _sit_for_another_try(self, link: AgentLink, failed: Stopped, later: list[float]) -> None:
+        """A scheduled run's login failed: wait until its next try (later: the waits left, the next one
+        taken off). The failure is raised again when none is left, or no try can get past it."""
+        if failed.final or not later:
+            raise failed
+        wait = later.pop(0)
+        self.log(_("logging in didn't work: {why}. Trying again in {n} min", why=restarts.in_words(str(failed)),
+                   n=round(wait / 60)), speak=True)
+        if restarts.sit(wait, self.stop_event.wait, link):
+            raise Stopped(_("stopped by you")) from failed
+
+    def _in_by_now(self, link: AgentLink, agent: int) -> bool:
+        """Before a scheduled run's next try: is somebody in the game by now (a world slow to load, the
+        player's own login)? Nothing is logged in over them. Raises while another of our games plays this
+        account, which a login would put out."""
+        if link.json("mem state" if agent >= AGENT_STATE else "mem").get("ok"):
+            return True
+        if self._ours_has_it():
+            raise Stopped(_("{name}'s account is played in another game on this PC",
+                            name=settings.profile_display(self.profile or "")))
+        return False
+
     def _login_once(self, link: AgentLink, agent: int) -> None:
         if agent < AGENT_LOGIN:
             raise Stopped(_("the game is running an older Uncle Farmer agent - restart Mist World so it loads "
-                            "the new one"))
+                            "the new one"), final=True)
         character = self.profile or ""
         email = settings.load_profile(character).get("login_email")
         entity_id, server = settings.profile_id(character), settings.profile_server(character)
         if not isinstance(email, str) or not email or not entity_id or not server:
-            raise Stopped(_("the plan's character has no saved account or server. Log in to it once first."))
+            raise Stopped(_("the plan's character has no saved account or server. Log in to it once first."),
+                          final=True)
         if link.send("arm") != "armed":
             raise Stopped(_("the game refused the login request"))
         reply = link.json("autologin %s %s %s" % (email, entity_id, server))
         if not reply.get("ok"):
-            raise Stopped(str(reply.get("error") or _("automatic login could not start")))
+            why = str(reply.get("error") or _("automatic login could not start"))
+            raise Stopped(why, final=why in NO_OTHER_TRY)
         self.log(_("starting automatic login"), speak=True)
         while not self.stop_event.wait(0.25):
             state = link.json("autologinstatus")
@@ -598,7 +642,8 @@ class Run(threading.Thread):
                 if no is not None:
                     self.login_refused = int(code)
                     raise Stopped(_("the server ended the connection: {why}", why=no))
-            raise Stopped(str(state.get("status") or _("automatic login stopped")))
+            why = str(state.get("status") or _("automatic login stopped"))
+            raise Stopped(why, final=why in NO_OTHER_TRY)
         raise Stopped(_("stopped by you"))
 
     def _note_unknown_server(self, link: AgentLink, observed: str) -> None:

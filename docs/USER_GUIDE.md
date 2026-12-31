@@ -2621,6 +2621,8 @@ A scheduled plan starts just as it would if you pressed the **Start** button you
 
 It uses the character's open game window and follows the same settings, including its plan, log, results, farming day, and ending location.
 
+If logging the character in fails (the server doesn't answer, say), the run tries again 1, 3 and 5 minutes later, and **Stop** cancels it. It isn't tried again when no other try can work, such as a saved password the server refuses or a character with no saved account. If the character never gets in, the History says **error**, with the reason.
+
 Each scheduled occurrence runs only once. If Uncle Farmer is closed or the schedule is turned off when its scheduled time arrives, that run is missed. It won't automatically try again later.
 
 You can check the History to see when a scheduled run was missed.
