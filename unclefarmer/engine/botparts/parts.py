@@ -224,6 +224,7 @@ class Parts:
     last_sheet: float
     load_share: float | None
     mp_share: float | None
+    heal_lacks_mp: bool
     _potions_had: dict[str, bool]
     practising_without: list[str]
     beast_seen: tuple[dict[str, Any] | None, float] | None   # (the fusion beast on at the panel's last reading, when)

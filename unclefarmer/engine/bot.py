@@ -68,6 +68,7 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         self._attack_vitals_until = -1e9
         self.mp_added = 0.0
         self.mp_share = None      # MP percent: the last sheet reading plus potions drunk since
+        self.heal_lacks_mp = False  # no magic for the class's heal skill, as last looked: it isn't pressed
         self.last_sheet = 0.0
         self.low_since = None
         self.stuck_in_a_row = 0

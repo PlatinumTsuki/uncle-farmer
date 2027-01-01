@@ -834,6 +834,9 @@ def test_health_only_in_combat_keeps_dispels_and_refreshes_post_support_mp(
         def support_skills(self) -> list[dict[str, Any]]:
             return [{"dispel": True}]
 
+        def healer(self) -> None:
+            return None
+
         def read_casts(self, me_id: Any) -> None:
             pass
 
@@ -976,6 +979,9 @@ class DispelBook:
 
     def support_skills(self) -> list[dict[str, Any]]:
         return [{"dispel": True}]
+
+    def healer(self) -> None:
+        return None              # no heal skill on its keys: nothing of it to ask MP for
 
 
 def vitals_requests(clock: Clock, monkeypatch: pytest.MonkeyPatch, profile: dict[str, Any], book: Any,

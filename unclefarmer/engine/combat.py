@@ -844,9 +844,19 @@ class SkillBook:
         combos = getattr(self, "combos", None)
         return max(0.0, self.full_cd(s) - (combos.cd_less(s["name"]) if combos else 0))
 
+    def _no_magic_for(self, s: Skill) -> bool:
+        """s is the class's quick heal and our MP, as the bot last looked (Bot.no_mp_for_heal), can't pay
+        for it: pressed on anyone - us, the pet, a teammate - it would only be refused."""
+        if getattr(getattr(self, "b", None), "heal_lacks_mp", False) is not True or s.get("role") != "heal":
+            return False
+        healer = self.healer()
+        return healer is not None and s["name"] == healer["name"]
+
     def ready(self, s: Skill, now: float) -> bool:
         if s["name"] in self.class_play.combo_channels and self.available_to_channel_without_penalty:
             return True
+        if self._no_magic_for(s):
+            return False
         refused: dict[str, float] = getattr(self, "refused", {})     # a book a test made without __init__
         if refused.get(s["name"], 0) > now:
             return False

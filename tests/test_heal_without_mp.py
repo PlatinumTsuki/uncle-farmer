@@ -7,12 +7,17 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from conftest import Clock, as_kind, returning, stand_in
+from conftest import Bot as GameBot
+from conftest import Clock, Game, as_bot, as_kind, as_parts, returning, stand_in
 from test_health_extra import H, FakeBook
+from test_pet_heal import Healer as PetOwner
+from test_pets import PET_ID
+from test_team_heal import LEADER, player, snap
+from test_team_heal import Healer as TeamHealer
 
 from unclefarmer import atlas, gamekeys
 from unclefarmer.clock import CLOCK
-from unclefarmer.engine import beasts, pets
+from unclefarmer.engine import beasts, pets, teamheal
 from unclefarmer.engine.botparts import farming, health
 from unclefarmer.engine.botparts.base import Stopped
 from unclefarmer.engine.botparts.farming import FarmingMixin
@@ -132,12 +137,139 @@ def test_no_book_no_heal_or_a_book_not_read_says_nothing_about_mp(clock: Clock) 
     assert not h.no_mp_for_heal(at(0), clock.now)
 
 
-def test_the_pets_heal_is_judged_as_before(clock: Clock) -> None:
-    """The pet's and a teammate's heals go by their own rules: only our own red potions changed."""
+@pytest.mark.parametrize("mp,coming", [(500, True), (5, False)])
+def test_the_pets_potion_isnt_held_back_for_a_heal_there_is_no_magic_for(
+        mp: int, coming: bool, clock: Clock) -> None:
+    """With MP potions unticked there is no mp_share to go by: the look-after step's own answer counts."""
     h = healer({"mp_use": False, "pet_heal_with_skill": True})
     h.agent_act = True                                  # type: ignore[attr-defined]
+    red_drunk(h, at(mp), clock)
+    assert h.heal_lacks_mp is not coming
+    assert pets.heal_coming(h, 80.0, clock.now) is coming         # type: ignore[arg-type]
+
+
+def test_the_heal_is_counted_on_again_once_the_magic_is_back(clock: Clock) -> None:
+    h = healer()
+    for mp, lacking in ((500, False), (5, True), (0, True), (20, False)):
+        red_drunk(h, at(mp), clock)
+        assert h.heal_lacks_mp is lacking, mp
+    h.skillbook = as_kind(SkillBook, Book(ok=False, heal=HEAL))     # the keys not read: nothing said by them
+    red_drunk(h, at(0), clock)
+    assert h.heal_lacks_mp is False
+
+
+def test_an_own_heal_that_is_off_still_reads_the_magic_for_the_pets_and_teammates(clock: Clock) -> None:
+    h = healer({"mp_use": False, "heal_with_skill": False})
     red_drunk(h, at(5), clock)
-    assert pets.heal_coming(h, 80.0, clock.now)         # type: ignore[arg-type]  # MP unknown to it, as before
+    assert "r" in h.keys_pressed and h.heal_lacks_mp
+
+
+@pytest.mark.parametrize("hp,asks", [(600, True), (900, False)])
+def test_between_fights_the_magic_is_read_while_a_heal_waits_for_it(
+        hp: int, asks: bool, clock: Clock) -> None:
+    """With "only at the start and in combat", a heal of ours waiting for magic is still a reason to ask:
+    it is pressed again as soon as the magic is back. Nothing hurt, nothing asked."""
+    h = healer({"mp_use": False, "health_only_in_combat": True})
+    h._init_health_done = True
+    red_drunk(h, at(5, hp=hp), clock)                   # the reading so far: no magic
+    h.keys_pressed.clear()
+    red_drunk(h, at(5, hp=hp), clock)
+    assert ("r" in h.keys_pressed) is asks
+
+
+def test_while_the_heal_waits_for_magic_it_is_read_often(clock: Clock) -> None:
+    h = healer({"mp_use": False, "vitals_key": ""})
+    asked: list[float] = []
+
+    def ask(_what: str) -> bool:
+        asked.append(clock.now)
+        return True
+    h.ask_vitals = ask                             # type: ignore[method-assign]
+    h.agent_ask, h.heal_lacks_mp, h.mp_share = True, True, None
+    start = clock.now
+    for _second in range(int(health.ASK_QUIET) + 1):
+        h.check_mp(clock.now, at(5))
+        clock.advance(1.0)
+    assert [t - start for t in asked[:2]] == [0.0, health.ASK_EVERY]
+
+
+# ---------------------------------------------------------------- the skill book presses no heal it can't pay for
+KEYS = ["Heal", "Holy Light", "Light of Miracles"]     # a Priest's quick heal, dispel and big heal
+
+
+def priest(profile: dict[str, Any] | None = None) -> tuple[GameBot, SkillBook]:
+    b = GameBot(Game(Clock(), KEYS), profile)
+    return b, SkillBook(as_parts(b))
+
+
+def named(sb: SkillBook, name: str) -> dict[str, Any]:
+    x = sb.skill(name)
+    assert x is not None, name
+    return x
+
+
+def test_only_the_heal_skill_waits_for_magic(clock: Clock) -> None:
+    b, sb = priest()
+    assert (sb.healer() or {}).get("name") == "Heal"
+    b.heal_lacks_mp = True                                  # type: ignore[attr-defined]
+    assert [sb.ready(named(sb, x), clock.now) for x in KEYS] == [False, True, True]
+    b.heal_lacks_mp = False                                 # type: ignore[attr-defined]
+    assert [sb.ready(named(sb, x), clock.now) for x in KEYS] == [True, True, True]
+
+
+@pytest.mark.parametrize("fight", [None, (False, 1)])
+def test_our_heal_isnt_pressed_without_the_magic_and_is_as_soon_as_there_is(
+        fight: tuple[bool, int] | None, clock: Clock) -> None:
+    b, sb = priest()
+    me: dict[str, Any] = {"id": 1, "x": 5.0, "y": 5.0, "hp": 60000, "maxhp": 100000}
+    b.heal_lacks_mp = True                                  # type: ignore[attr-defined]
+    assert sb.heal_now(me, clock.now) is None and sb.support(me, clock.now, fight=fight) is None
+    b.heal_lacks_mp = False                                 # type: ignore[attr-defined]
+    press = sb.support(me, clock.now, fight=fight)
+    assert isinstance(press, tuple) and press[1] == "Heal"
+
+
+def test_a_dispel_still_goes_without_the_magic_for_the_heal(clock: Clock) -> None:
+    b, sb = priest()
+    b.heal_lacks_mp = True                                  # type: ignore[attr-defined]
+    me: dict[str, Any] = {"id": 1, "x": 5.0, "y": 5.0, "hp": 60000, "maxhp": 100000,
+                          "vitals": {"debuffs": 1, "age_ms": 0}}
+    press = sb.support(me, clock.now)
+    assert isinstance(press, tuple) and press[1] == "Holy Light"
+
+
+def test_a_heal_set_to_whenever_ready_waits_for_the_magic_too(clock: Clock) -> None:
+    b, sb = priest({"skill_use": {"Heal": "ready"}})
+    b.heal_lacks_mp = True                                  # type: ignore[attr-defined]
+    assert "Heal" not in [x["name"] for x in sb._usable(0, False, clock.now)[1]]
+    b.heal_lacks_mp = False                                 # type: ignore[attr-defined]
+    assert "Heal" in [x["name"] for x in sb._usable(0, False, clock.now)[1]]
+
+
+def test_a_teammates_heal_waits_for_the_magic(clock: Clock) -> None:
+    b, sb = priest()
+    follower = TeamHealer(clock)
+    follower.skillbook = sb                                 # type: ignore[assignment]
+    seen = snap(player(LEADER, "Leader", 5000))
+    b.heal_lacks_mp = True                                  # type: ignore[attr-defined]
+    assert not teamheal.look_after(as_bot(follower), seen)
+    assert follower.a.sent == [] and follower.pressed == []
+    b.heal_lacks_mp = False                                 # type: ignore[attr-defined]
+    assert teamheal.look_after(as_bot(follower), seen)
+    assert follower.pressed
+
+
+def test_the_pets_heal_waits_for_the_magic(clock: Clock) -> None:
+    b, sb = priest()
+    owner = PetOwner(clock, hotkeys={"Pet Large Red Potion": "5"})
+    owner.skillbook = sb                                    # type: ignore[assignment]
+    pet: dict[str, Any] = {"id": PET_ID, "name": "Bo", "hp": 60000, "maxhp": 120000}
+    b.heal_lacks_mp = True                                  # type: ignore[attr-defined]
+    assert not pets.heal(as_bot(owner), pet, 50.0, clock.now)
+    assert owner.a.sent == [] and owner.pressed == []
+    b.heal_lacks_mp = False                                 # type: ignore[attr-defined]
+    assert pets.heal(as_bot(owner), pet, 50.0, clock.now)
+    assert owner.pressed
 
 
 @pytest.mark.parametrize("mp,walks", [(500, [(30.0, 30.0)]), (5, [])])

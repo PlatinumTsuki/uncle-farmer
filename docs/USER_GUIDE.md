@@ -1004,7 +1004,7 @@ Sorceresses and Priests use their quick healing skills, such as Healing Wave or 
 
 They can use these skills both during fights and between fights.
 
-Red potions then act as a backup and are used only when HP falls below half. While there isn't enough MP left for the heal skill, they are used at their usual mark again.
+Red potions then act as a backup and are used only when HP falls below half. While there isn't enough MP left for the heal skill, the bot doesn't press it, on your character, the pet or a teammate, and red potions are used at their usual mark again. It heals with the skill again as soon as the magic is back.
 
 The skill keys and talents are read at the first fight, and again after a pause: you can move a skill or change a talent while the bot is paused.
 

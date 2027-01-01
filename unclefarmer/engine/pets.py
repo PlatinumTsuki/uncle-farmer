@@ -480,6 +480,8 @@ def heal_coming(b: Bot, share: float, now: float) -> bool:
         return False
     if now < getattr(b, "pet_heal_rest_until", 0.0) or now - getattr(b, "pet_heal_refused_at", -1e9) < HEAL_REFUSED:
         return False
+    if getattr(b, "heal_lacks_mp", False) is True:
+        return False       # not pressed without the magic for it ("Use MP potions" unticked gives no mp_share)
     mp = getattr(b, "mp_share", None)
     return mp is None or mp >= MP_EMPTY
 
