@@ -394,8 +394,9 @@ class ProfileDialog(Dialog):
 
     def bosses_page(self, nb: wx.Notebook) -> None:
         """The Bosses tab (engine/bosses.py): the steps kept from a boss, what to do about one that
-        keeps coming back, the demonized elites, and the chat rooms told of each boss seen, in the
-        bot's words or the player's own. It was a group at the bottom of Advanced, Fighting, where
+        keeps coming back, the demonized elites, the steps kept from a boss we fight
+        (engine/bossrange), and the chat rooms told of each boss seen, in the bot's words or the
+        player's own. It was a group at the bottom of Advanced, Fighting, where
         players didn't think of looking. The leaving boxes are off while bosses aren't kept away
         from, the wait's while the map isn't left."""
         p = self.p
@@ -416,6 +417,10 @@ class ProfileDialog(Dialog):
                                         "are no stronger than the farm's"), p.get("boss_away_farm", True))
         self.skip_elites = f.check(_("Leave demon&ized elites alone (they still get fought when they attack)"),
                                    p.get("skip_demonized_elites", False))
+        f = group(panel, box, _("While fighting a boss"))
+        self.boss_fight_keep, self.boss_fight_steps = f.optional(
+            _("Keep my &distance while fighting a boss"), bool(p.get("boss_fight_keep", False)),
+            _("Steps to keep from a boss you fight:"), p.get("boss_fight_steps") or 19, 5, 30)
         f = group(panel, box, _("Telling other players"))
         ticked = bosses.notice_rooms(p)
         self.boss_rooms = [(room, f.check(label, room in ticked)) for room, label in (     # bosses.NOTICE_ROOMS
@@ -985,6 +990,8 @@ class ProfileDialog(Dialog):
         p["boss_away_most"] = max(self.boss_away_first.GetValue(), self.boss_away_most.GetValue())
         p["boss_away_farm"] = self.boss_away_farm.GetValue()
         p["skip_demonized_elites"] = self.skip_elites.GetValue()
+        p["boss_fight_keep"] = self.boss_fight_keep.GetValue()
+        p["boss_fight_steps"] = self.boss_fight_steps.GetValue()
         p["boss_notice_rooms"] = [room for room, box in self.boss_rooms if box.GetValue()]
         p["boss_notice_text"] = " ".join(self.boss_text.GetValue().split())
         p["game_speech"] = OWN_SPEECH[max(0, self.game_speech.GetSelection())]

@@ -624,14 +624,17 @@ class WalkingMixin(Parts):
                        ) -> list[tuple[int, int]] | None:
         """_walk_plan, on the map with walls round what this walk goes round rather than past, when
         it is made so (keepoff.around); with no way on that one - someone stands in the only way
-        round - on the map as it is."""
-        keep_off: keepoff.Planner | None = self.__dict__.get("walk_keep_off")
-        off = m if keep_off is None else keep_off(m, here, cell)
-        if off is not m:
-            try:
-                return self._walk_plan(off, mid, here, cell, diagonal, map_change, replan=replan)
-            except NoWay:
-                pass
+        round - on the map as it is, unless the walk may go no other way."""
+        round_them: tuple[keepoff.Planner, bool] | None = self.__dict__.get("walk_keep_off")
+        if round_them is not None:
+            plan, only = round_them
+            off = plan(m, here, cell)
+            if off is not m:
+                try:
+                    return self._walk_plan(off, mid, here, cell, diagonal, map_change, replan=replan)
+                except NoWay:
+                    if only:
+                        raise
         return self._walk_plan(m, mid, here, cell, diagonal, map_change, replan=replan)
 
     def _walk_plan(self, m: Any, mid: int, here: tuple[int, int], cell: tuple[int, int], diagonal: bool,

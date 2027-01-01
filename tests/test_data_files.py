@@ -559,10 +559,13 @@ class TransportsFile(Strict):
 class BossesFile(Strict):
     source: str
     bosses: dict[str, int]
+    others: list[str] = []           # the other super monsters: bosses in a dungeon only
     deaths: dict[str, str] = {}      # each field boss's death line, the killer as {c}
 
     @model_validator(mode="after")
     def _deaths_are_the_bosses(self) -> BossesFile:
+        if len(set(self.others)) != len(self.others) or set(self.others) & set(self.bosses):
+            raise ValueError("a super monster listed twice")
         for name, line in self.deaths.items():
             if name not in self.bosses:
                 raise ValueError("a death line for no boss: %s" % name)

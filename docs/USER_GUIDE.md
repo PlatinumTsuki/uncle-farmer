@@ -587,6 +587,8 @@ bottom of **Advanced → Fighting**). Its **Keeping away** group holds:
 - **Fight on the way out and farm the map waited on** (ticked). Unticked, the bot only fights back what attacks it while it waits.
 - **Leave demonized elites alone** (see "Demonized elites" below).
 
+Its **While fighting a boss** group holds **Keep my distance while fighting a boss** (unticked) and the steps to keep (19, from 5 to 30). It is for a character that fights from afar; one that fights from close by is left as it is. The boss skills that hurt reach 15 yards or less, and a ranged attack reaches 20. Ticked, it applies when the bot fights a boss: a dungeon boss, or a field boss with **Keep away from bosses** unticked. When the boss comes more than 2 steps closer than the steps you chose, the bot moves to a spot at that distance round it (behind it or to its sides too) from which it can still shoot it, without walking past it, and fights on from there. With no such spot, it takes the furthest one it can, or stays where it is. It stays out of your no-go circles, the danger zones and doors, and in the farming area. Steps beyond your attack's reach are cut to just inside it, and the bot says so once. Potions, heals and shields go on during the move; with **Shoot monsters in reach while walking to the next one** ticked, it keeps shooting too.
+
 Its **Telling other players** group holds:
 
 - **Tell the Team chat of each boss seen**, and the same for the **Gang**, **International** and **Global** chats (none ticked). The bot knows a boss by its name as soon as it comes into sight (about 60 steps), so nothing has to be set for each map. Each ticked room gets one line in English, whatever the bot's language, for example "Death Worm (a boss) on Wolf Prairie at 105, 100".

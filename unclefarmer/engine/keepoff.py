@@ -32,10 +32,11 @@ LEVELS = (math.inf, NEAR, CLOSE)
 
 
 @contextlib.contextmanager
-def around(bot: object, plan: Planner) -> Generator[None]:
-    """The walks made meanwhile (a fight on the way included) are planned on the map plan gives."""
+def around(bot: object, plan: Planner, only: bool = False) -> Generator[None]:
+    """The walks made meanwhile (a fight on the way included) are planned on the map plan gives. With
+    no way on that map - someone stands in it - on the map as it is; with only, no way at all."""
     was = bot.__dict__.get("walk_keep_off")
-    bot.__dict__["walk_keep_off"] = plan
+    bot.__dict__["walk_keep_off"] = (plan, only)
     try:
         yield
     finally:

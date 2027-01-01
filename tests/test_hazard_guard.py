@@ -1393,7 +1393,7 @@ def test_the_profiles_attack_key_is_made_stationary_the_way_the_game_reads_it(
         _attack_keys = ["y", "u", "h", "j", "n", "m", "i", ",", ".", "/"]
         a = Modes(swap)
     b = Typed(SWAMP, 55, 212)
-    f = SimpleNamespace(snap=b.snap(), m={"x": 57.0, "y": 212.0})
+    f = SimpleNamespace(snap=b.snap(), m={"x": 57.0, "y": 212.0}, keeping=False)
     assert FightingMixin._profile_key(as_bot(b), key, f) == pressed           # type: ignore[arg-type]
 
 

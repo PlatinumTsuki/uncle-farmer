@@ -13,7 +13,7 @@ from typing import Any
 from ... import applog, atlas, jsonio
 from ...settings import TARGET_MODES
 from ...i18n import N_, _
-from .. import (assassin, beasts, bosses, classplay, combat, fieldnotes, followopts, hazards, pets, picking,
+from .. import (assassin, beasts, bosses, bossrange, classplay, combat, fieldnotes, followopts, hazards, pets, picking,
                 poisonmap, refusals, teamheal, zonefarm)
 from .base import (MOVE_SHOT_REACH, STOPPING, LosingFight, Respawned, Stopped, agent_strike, in_secret_room,
                    note_failure, skill_things, snap_map)
@@ -1282,13 +1282,32 @@ class FightingMixin(Parts):
         self.log(_("{name}: fight took too long, leaving it", name=f.mob["name"]))
         self.leave(f.mid, "timeout")
 
+    def _keep_boss_off(self, f: "_Fight") -> None:
+        """"Keep my distance while fighting a boss" (engine/bossrange): in a fight with one, the attack
+        keys don't walk us, and one come too close sends us to a spot further off, then a full look
+        from there. Nothing while the monster we fight is dead or gone: the fight ends first."""
+        if f.seen is None or f.seen["hp"] <= 0 or self.downed(f.mid, f.start):
+            return
+        got = bossrange.in_fight(as_bot(self), f.snap, f.mid)
+        f.keeping = got is not None
+        if got is None:
+            return
+        f.follow = False          # the follow attack would walk us up to it
+        if bossrange.step(as_bot(self), f.snap, f.mid, *got):
+            # the walk was no time without damage, nor any following it
+            f.closing = None
+            f.last_drop, f.casts_at_drop = self.clock.time(), getattr(f.sb, "casts_done", 0)
+            self._fight_look(f, self.clock.time())
+
     def _fight_refresh(self, f: "_Fight", now: float) -> None:
-        """Fit upkeep between casts and refresh positions when an attack is due."""
+        """Fit upkeep between casts and refresh positions when an attack is due; then the distance
+        kept from a boss (_keep_boss_off)."""
         due = f.sb.ready_in(now, burst=True) if f.sb is not None and f.look is not None else 1.0
         if f.look is None or (now >= f.check_at and (due > f.check_cost + 0.05 or now - f.checked > 2.0)):
             self._fight_look(f, now)
         elif f.sb is None or due <= 0:
             FightingMixin._fight_position(self, f, self.snap())
+        self._keep_boss_off(f)
 
     def _fight_look(self, f: "_Fight", now: float) -> None:
         """A full look between presses: the world, our HP, pets, popups, kills, rage or marks, who
@@ -1624,9 +1643,10 @@ class FightingMixin(Parts):
         sb, p = f.sb, self.p
         f.press_block = None
         unpenalized = sb is not None and getattr(sb, "available_to_channel_without_penalty", False)
-        # near a danger zone a follow attack stands still (the client would walk us to the monster)
+        # near a danger zone, and keeping our distance from a boss, a follow attack stands still (the
+        # client would walk us to the monster)
         stand = (self.keys_walk() and not extended
-                 and hazards.stand_still_to_hit(as_bot(self), f.snap, f.m, f.dist <= f.rng + 0.5))
+                 and (f.keeping or hazards.stand_still_to_hit(as_bot(self), f.snap, f.m, f.dist <= f.rng + 0.5)))
         walking_in = f.follow and not stand and f.dist > f.rng + 0.5 and not extended
         follow_key = sb.follow_key() if sb is not None and walking_in else None
         if follow_key and not unpenalized:
@@ -1692,7 +1712,7 @@ class FightingMixin(Parts):
         that puts a skill on the key."""
         mods, _sep, base = key.lower().rpartition("+")
         if (mods not in ("", "alt") or base not in game_attack_keys(self)
-                or not hazards.stand_still_to_hit(as_bot(self), f.snap, f.m, True)):
+                or not (f.keeping or hazards.stand_still_to_hit(as_bot(self), f.snap, f.m, True))):
             return key
         modes = self.a.json("mem modes")
         swap = modes.get("swap_attack") if jsonio.is_object(modes) else None
@@ -1797,6 +1817,7 @@ class _Fight:
         self.leash = bot.leash_for(self.follow, self.rng, engage, pull)
         self.reached = False           # we have been within reach of it this fight
         self.refused_run = 0           # bursts in a row the game cast nothing for, within reach
+        self.keeping = False           # a boss we keep our distance from is in this fight (engine/bossrange)
         self.closing: tuple[float, float] | None = None   # (time, distance) while the follow attack walks us in
         self.dist = 0.0
         self.press_block: str | None = None
