@@ -367,7 +367,8 @@ def test_stop_while_logging_back_in_is_no_failed_try() -> None:
             return {"ok": True, "running": True}
         return real(line)
     link.json = json                                 # type: ignore[method-assign]
-    with pytest.raises(Stopped, match="stays logged out"):
+    # (the agent's login goes on: "stays logged out" would be untrue)
+    with pytest.raises(Stopped, match="a login already under way may still bring the character back in"):
         logout.wait_out(as_bot(bot), 1, "Bob", lambda text: None)
     assert not any(x.startswith("logging back in didn't work") for x in bot.lines)
 
@@ -483,6 +484,102 @@ def test_stop_while_another_is_played_in_the_window_leaves_it_to_them() -> None:
     assert not logout.window_held(as_bot(bot)) and logout.waiting(as_bot(bot)) is None
 
 
+def test_another_played_during_the_wait_s_minutes_gets_the_window_then() -> None:
+    # (the game silent and the modifiers kept out until the minutes were over)
+    link = Link()
+    bot = Bot(link)
+    bot.guarding = True                                # type: ignore[attr-defined]
+    real, send = link.json, link.send
+    played = [2]
+    during: list[bool] = []
+
+    def json(line: str) -> dict[str, Any]:
+        if line == "mem state" and "logged out for 5 minutes, as Bob asked" in bot.lines and played[0]:
+            played[0] -= 1
+            return CARL
+        return real(line)
+
+    def speech(line: str) -> str:
+        got = send(line)
+        if line == "guardmods off":
+            during.append("the wait is over: logging back in" not in bot.lines)
+        return "off" if line == "speech" else got
+    link.json, link.send = json, speech                # type: ignore[method-assign]
+    logout.wait_out(as_bot(bot), 5, "Bob", lambda text: None)
+    assert during == [True] and link.sent.count("speech on") == 1 and link.inside
+
+
+OTHER_ACCOUNT = "another saved account is already connecting"
+OTHERS = "waiting to log back in: another account is being used in this window"
+
+
+def other_account(link: Link, bot: Bot, refusals: int) -> list[tuple[bool, str | None]]:
+    """The agent refuses the login this many times: another account sits at its characters there."""
+    real = link.json
+    left = [refusals]
+    held: list[tuple[bool, str | None]] = []
+
+    def json(line: str) -> dict[str, Any]:
+        if line.startswith("autologin ") and left[0]:
+            left[0] -= 1
+            held.append((logout.window_held(as_bot(bot)), logout.account_held(as_bot(bot))))
+            return {"ok": False, "error": OTHER_ACCOUNT}
+        return real(line)
+    link.json = json                                   # type: ignore[method-assign]
+    return held
+
+
+def test_another_account_at_its_characters_in_the_window_is_waited_for() -> None:
+    link = Link()
+    bot = Bot(link)
+    account_answers(bot, "")
+    held = other_account(link, bot, logout.TRIES + 3)
+    start = bot.clock.time()
+    logout.wait_out(as_bot(bot), 5, "Bob", lambda text: None)
+    assert link.inside and bot.logins_after == 1
+    assert not any(x.startswith("logging back in didn't work") for x in bot.lines)
+    assert bot.lines.count(OTHERS) == 1                                       # said once
+    assert held[-1] == (True, "another account is being used in this window")
+    assert bot.clock.time() - start >= 5 * 60 + (logout.TRIES + 3) * logout.ACCOUNT_LOOK
+    assert not logout.window_held(as_bot(bot)) and logout.account_held(as_bot(bot)) is None
+
+
+def test_stop_while_another_account_is_in_the_window_leaves_it_to_them() -> None:
+    link = Link()
+    bot = Bot(link)
+    other_account(link, bot, 99)
+    real = bot.log
+
+    def log(text: str, speak: bool = False) -> None:
+        if text == OTHERS:
+            bot.stop_event.set()
+        real(text, speak)
+    bot.log = log                                      # type: ignore[method-assign]
+    with pytest.raises(Stopped, match="stays logged out"):
+        logout.wait_out(as_bot(bot), 5, "Bob", lambda text: None)
+    assert not logout.window_held(as_bot(bot)) and logout.account_held(as_bot(bot)) is None
+
+
+def test_one_of_its_account_played_in_the_window_says_the_window_is_waited_for() -> None:
+    link = Link()
+    bot = Bot(link)
+    account_answers(bot, TAKEN, TAKEN, TAKEN, "")
+    real = link.json
+    played = [6]
+    held: list[bool] = []
+
+    def json(line: str) -> dict[str, Any]:
+        if line == "mem state" and "the wait is over: logging back in" in bot.lines and played[0]:
+            played[0] -= 1
+            held.append(logout.window_held(as_bot(bot)))
+            return CARL
+        return real(line)
+    link.json = json                                   # type: ignore[method-assign]
+    logout.wait_out(as_bot(bot), 5, "Bob", lambda text: None)
+    assert link.inside and held[1:] and all(held[1:])
+    assert not logout.window_held(as_bot(bot))
+
+
 @pytest.mark.parametrize("rest, want", [("", 30), ("45", 45), ("45 min", 45), ("10minutes", 10), ("0", None),
                                         ("1000", None), ("soon", None)])
 def test_the_minutes_asked_for(rest: str, want: int | None) -> None:
@@ -565,10 +662,10 @@ class Window(Host):
     def __init__(self, run: FakeRun, answer: str) -> None:
         super().__init__(run)
         self.answer = answer
-        self.asked: list[tuple[int, str]] = []
+        self.asked: list[tuple[int, str, object]] = []
 
-    def account_wait_for(self, pid: int, profile: str) -> tuple[str]:
-        self.asked.append((pid, profile))
+    def account_wait_for(self, pid: int, profile: str, asking: object) -> tuple[str]:
+        self.asked.append((pid, profile, asking))
         return (self.answer,)
 
     def call(self, fn: Any, *args: Any) -> Any:
@@ -589,7 +686,7 @@ def test_a_wait_asks_the_window_whether_the_account_is_free(monkeypatch: pytest.
     m.command(5, "Bob", "wait", "20")
     m.outbox.clear()
     run.bot.requests.get_nowait()(run.bot)
-    assert got == [answer] and window.asked == [(1, "Hero--S1--4242")]
+    assert got == [answer] and window.asked == [(1, "Hero--S1--4242", run.bot)]
 
 
 def test_a_window_that_gives_no_answer_says_nothing_about_the_account(monkeypatch: pytest.MonkeyPatch) -> None:

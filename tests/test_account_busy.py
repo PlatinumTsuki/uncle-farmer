@@ -774,6 +774,27 @@ def test_the_games_list_and_busy_say_the_wait_waits_for_its_window() -> None:
     assert m.still_on() == "wait (waiting for its window to be free)"
 
 
+def test_a_run_s_wait_is_not_held_for_the_wait_with_no_run_beside_it() -> None:
+    # (a `wait` with no run going, the plan then started by hand, and a second `wait` for that run)
+    f, idle = idle_in_window()
+    run_bot = logged_out(A, None)
+    f.runs[7] = SimpleNamespace(profile=A, title="Caves", bot=run_bot)
+    f.bots = {7: run_bot}
+    ask = talk_part.TalkMixin.account_wait_for
+    assert ask(cast(Any, f), 7, A, run_bot) == ("",) and run_bot.account_held is None and not run_bot.window_held
+    why = "this window is busy with Caves"
+    assert ask(cast(Any, f), 7, A, idle) == (why,) and idle.account_held == why and idle.window_held
+    assert run_bot.account_held is None           # the answer is noted on the bot that asked
+
+
+def test_stop_every_bot_ends_a_wait_with_no_run_beside_a_run() -> None:
+    f, idle = idle_in_window()
+    idle.stop_event = threading.Event()
+    f.runs[7] = SimpleNamespace(profile=EVE, title="Caves", bot=None)
+    assert runs_part.idle_waits(f) == [7] and runs_part.end_idle_waits(f)
+    assert idle.stop_event.is_set() and idle.wait_cancelled
+
+
 def talk_messenger(bot: SimpleNamespace) -> messages.Messenger:
     """A messenger whose wait with no run is that bot's."""
     m = messages.Messenger.__new__(messages.Messenger)

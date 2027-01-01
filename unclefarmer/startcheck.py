@@ -113,8 +113,8 @@ def warning(folder: str | None = None) -> tuple[str, bool] | None:
                             "Extract the whole zip file into a folder of your own, for example in Documents, and "
                             "start Uncle Farmer from there."),
                           _("If you have already used it from the temporary folder named below, also copy the "
-                            "settings.json file and the profiles and plans folders from there into the new "
-                            "folder."))
+                            "settings.json file and the profiles, plans and scripts folders from there into the "
+                            "new folder."))
     else:
         text = _("Uncle Farmer can't write in its own folder, so it can't keep your settings and may not "
                  "start. Move the whole Uncle Farmer folder into a folder of your own, for example in "

@@ -36,6 +36,8 @@ class FakeRun:
         self.drop_spare: float | None = None
         self.in_chain = False
         self.end_kind = ""
+        self.resume_row: Any = None
+        self.place_only = False
 
     def stop(self) -> None:
         self.stop_event.set()
@@ -98,6 +100,7 @@ class Frame:
         self.started.append((pid, item, profile))
         self.given.append((profile, resume_row))
         run = FakeRun(pid, profile or "")
+        run.resume_row = resume_row
         self.chain_adopt(run)
         self.runs[pid] = run
         self.games = [(pid, profile, None)]
@@ -111,7 +114,8 @@ for name in ("start_chain", "cancel_chain", "chain_next", "chain_step", "chain_i
              "chain_run_ended", "chain_tick", "chain_over", "chain_owns", "chain_adopt", "chain_later",
              "chain_active", "chain_revived", "chain_log", "chain_row_off", "chain_hold", "chain_put_off",
              "chain_account_busy", "chain_gone", "chain_between_games", "chain_new_game", "chain_note_lost",
-             "chain_place", "chain_keeps_place", "chain_leave_game", "chain_player_closed", "chain_look"):
+             "chain_place", "chain_keeps_place", "chain_leave_game", "chain_player_closed", "chain_look",
+             "chain_kept_place"):
     setattr(Frame, name, getattr(part.ChainMixin, name))
 Frame.drop_carry = carryon.CarryOnMixin.drop_carry
 
@@ -706,3 +710,66 @@ def test_a_gathering_row_s_new_try_keeps_the_bag_the_first_began_with(later: lis
     ended(f, later, game_lost=True)                   # lost again before it read anything: still that bag
     st = f.chain_state
     assert st is not None and st.kept[A] == (A, {"bag_start": {"#101": 3}})
+
+
+def test_a_new_try_s_place_is_not_a_game_opened_again(later: list[Any]) -> None:
+    # (a plain login failure of it was a lost game: the chain's game closed and opened again)
+    f = going(later)
+    first = f.runs[7]
+    resume.save(A, dict(NIGHT))
+    ended(f, later, game_lost=True)
+    assert not first.place_only and f.runs[7].place_only and f.runs[7].resume_row
+
+
+def given_up(f: Frame, later: list[Any], busy: bool = False) -> None:
+    """The row's lost run given up by the window, its place kept for the chain's new try."""
+    resume.save(A, dict(NIGHT))
+    f.carry_queue = [(A, dict(NIGHT), ("plan", "Monkey"), 0.0)]
+    ended(f, later, game_lost=True)
+    f.carry_queue = []
+    carryon._give_up(f, A, dict(NIGHT), ("plan", "Monkey"), "why", busy)
+    assert resume.get(A) is not None
+
+
+def test_the_player_s_stop_takes_away_a_place_kept_for_the_chain_alone(later: list[Any]) -> None:
+    # (it was offered, and accepted by itself, at the next start: the stopped run went on)
+    f = going(later)
+    given_up(f, later)
+    assert f.cancel_chain() and resume.get(A) is None
+
+
+def test_the_place_kept_with_the_account_in_use_stays_after_a_stop(later: list[Any]) -> None:
+    f = going(later)
+    given_up(f, later, busy=True)
+    f.cancel_chain()
+    assert resume.get(A) is not None
+
+
+def test_a_place_written_since_is_not_taken_away_with_the_chain(later: list[Any]) -> None:
+    f = going(later)
+    given_up(f, later)
+    resume.save(A, dict(NIGHT, path=[{"i": 9}]))      # a later run of Hero's
+    f.cancel_chain()
+    assert (resume.get(A) or {}).get("path") == [{"i": 9}]
+
+
+@pytest.mark.parametrize("how", ["a wait too long", "restarts used up"])
+def test_the_other_places_kept_for_the_chain_go_with_its_stop_too(later: list[Any], how: str) -> None:
+    f = going(later)
+    if how == "a wait too long":
+        f.carry_queue = [(A, dict(NIGHT), ("plan", "Monkey"), 0.0)]
+        ended(f, later, game_lost=True)
+        f.clock.advance(part.WAIT_MOST + 1)
+        f.chain_tick()
+        f.runs.clear()
+    else:
+        resume.save(A, dict(NIGHT))
+        for _n in range(resume.RESTARTS_MOST):
+            resume.note_restart(A)
+        run = f.runs[7]
+        run.kind, run.title = "plan", "Monkey"        # type: ignore[attr-defined]
+        run.text, run.before_places, run.resume_row, run.bot = "farm", {}, None, None     # type: ignore[attr-defined]
+        carryon._open_again(f, run, A, ("plan", "Monkey"))       # type: ignore[arg-type]
+    assert resume.get(A) is not None
+    f.cancel_chain()
+    assert resume.get(A) is None

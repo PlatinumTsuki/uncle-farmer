@@ -19,7 +19,9 @@ that fails TRIES times, a minute apart, ends the run.
 The game lets an account in once on each server: when another character of it is on that server
 once the wait is over, the character stays out until the account is free, as a schedule does
 (bot.account_wait, which the window answers). It stays out as long too while its window is used for
-something else: the player playing another character there, a run or a chain started in it.
+something else: the player playing another character there or another account (at its characters,
+say), a run or a chain started in it. A run's window the player plays in is theirs from then on, as in
+a pause (_hand_over), and the run takes it back once its character is in again.
 """
 
 from __future__ import annotations
@@ -48,6 +50,8 @@ ACCOUNT_LOOK = 10.0      # seconds between two looks at an account in use, befor
 UNTOLD_LOOKS = 3         # looks more when the window can't tell (busy) before logging in all the same
 KEEPALIVE = 60.0         # the agent drops a connection quiet for 120 s
 REPORT_EVERY = 10        # minutes between two "still waiting" lines
+# the agent's words for another saved account on in this window: at its characters, or in the server's queue
+OTHER_ACCOUNT = "another saved account is already connecting"
 
 Tell = Callable[[str], None]
 
@@ -121,12 +125,26 @@ def waiting(bot: Bot | None) -> float | None:
 def account_held(bot: Bot | None) -> str | None:
     """Why this bot, its wait over, still stays at the login screen: its account is in use, or its window
     is (window_held). Else None."""
-    return getattr(bot, "account_held", None) if bot is not None else None
+    if bot is None:
+        return None
+    return getattr(bot, "account_held", None) or _window_used(bot)
 
 
 def window_held(bot: Bot | None) -> bool:
     """Whether what holds this bot's wait (account_held) is its window: something else uses it."""
-    return bot is not None and bool(getattr(bot, "window_held", False))
+    return bot is not None and (bool(getattr(bot, "window_held", False)) or _window_used(bot) is not None)
+
+
+def _window_used(bot: Bot) -> str | None:
+    """What the wait itself sees of another's use of its window: another character played in it, or another
+    account at its characters or in the server's queue there. None when it sees neither. (Kept apart from
+    the window's own answer, which is noted anew at every look.)"""
+    other: str | None = getattr(bot, "played_by", None)
+    if other is not None:
+        return _("{other} is being played in this window", other=other)
+    if getattr(bot, "other_account", False):
+        return _("another account is being used in this window")
+    return None
 
 
 def cut_short(bot: Bot) -> bool:
@@ -138,22 +156,22 @@ def cut_short(bot: Bot) -> bool:
     return True
 
 
-def hold(bot: Bot, minutes: int, tell: Tell) -> bool:
+def hold(bot: Bot, minutes: int, tell: Tell, entity_id: int) -> bool:
     """Wait at the login screen. False when Uncle Farmer's Stop ended the wait; cut_short ends it
-    early (True: log back in now)."""
+    early (True: log back in now). Another character than entity_id played in the window meanwhile
+    gets it (_notice_player)."""
     end = bot.clock.time() + minutes * 60
-    asked = said = bot.clock.time()
-    done = 0
     cut = threading.Event()
     bot.__dict__.update(wait_cut=cut, waiting_until=end)
     try:
-        return _hold(bot, end, cut, minutes, tell, asked, said, done)
+        return _hold(bot, end, cut, minutes, tell, entity_id)
     finally:
         bot.__dict__.update(wait_cut=None, waiting_until=None)
 
 
-def _hold(bot: Bot, end: float, cut: threading.Event, minutes: int, tell: Tell, asked: float, said: float,
-          done: int) -> bool:
+def _hold(bot: Bot, end: float, cut: threading.Event, minutes: int, tell: Tell, entity_id: int) -> bool:
+    asked = said = looked = bot.clock.time()
+    done = 0
     while bot.clock.time() < end:
         if bot.clock.wait(bot.stop_event, min(1.0, max(0.0, end - bot.clock.time()))):
             return False
@@ -164,6 +182,9 @@ def _hold(bot: Bot, end: float, cut: threading.Event, minutes: int, tell: Tell, 
         if now - asked >= KEEPALIVE:
             asked = now
             bot.a.send("version")
+        if now - looked >= ACCOUNT_LOOK:
+            looked = now
+            _notice_player(bot, entity_id)
         if now - said >= REPORT_EVERY * 60:
             said = now
             done += REPORT_EVERY
@@ -190,9 +211,13 @@ def _window_user(bot: Bot, entity_id: int) -> str | None:
 
 
 def _hand_over(bot: Bot) -> None:
-    """Another character is played in a run's window: it is the player's, as in a pause - their own Shift,
-    Ctrl and Alt count in it, it speaks (unless the window in front decides that) and casts pause as the
-    game has it. after_login takes all that back once our character is in again."""
+    """Another is on in a run's window: it is the player's, as in a pause - their own Shift, Ctrl and Alt
+    count in it, it speaks (unless the window in front decides that) and casts pause as the game has it.
+    after_login takes all that back once our character is in again. Done once a wait: a mute by hand
+    then stays."""
+    if getattr(bot, "handed_over", False):
+        return
+    bot.__dict__["handed_over"] = True
     if getattr(bot, "after_login", None) is None:      # (a wait with no run: nothing of the game was taken)
         return
     if getattr(bot, "guarding", False):
@@ -202,6 +227,14 @@ def _hand_over(bot: Bot) -> None:
     freewalk.paused(bot)
 
 
+def _notice_player(bot: Bot, entity_id: int) -> str | None:
+    """Another character in this window's game, if any: the window is then the player's (_hand_over)."""
+    other = _window_user(bot, entity_id)
+    if other is not None:
+        _hand_over(bot)
+    return other
+
+
 def _why_held(bot: Bot, entity_id: int) -> str | None:
     """Why the character can't be logged back in just now: what bot.account_wait() says (the window's
     answer: its account in use, or its window taken), else another character in this very game, which a
@@ -209,14 +242,8 @@ def _why_held(bot: Bot, entity_id: int) -> str | None:
     with no account_wait is only held by its window)."""
     ask: Callable[[], str | None] | None = getattr(bot, "account_wait", None)
     why = ask() if ask is not None else ""
-    other = _window_user(bot, entity_id)
-    if other is not None and not getattr(bot, "handed_over", False):      # (once: a mute by hand then stays)
-        bot.__dict__["handed_over"] = True
-        _hand_over(bot)
-    if why or other is None:
-        return why
-    bot.__dict__["window_held"] = True
-    return _("{other} is being played in this window", other=other)
+    other = bot.__dict__["played_by"] = _notice_player(bot, entity_id)
+    return why if why or other is None else _window_used(bot)
 
 
 def _wait_for_account(bot: Bot, entity_id: int) -> bool:
@@ -243,8 +270,20 @@ def _wait_for_account(bot: Bot, entity_id: int) -> bool:
             if answer is not None:
                 why = answer
     finally:
-        bot.__dict__.update(account_held=None, window_held=False, handed_over=False)
+        bot.__dict__.update(account_held=None, window_held=False, played_by=None)
     return True
+
+
+def _sit_out_other_account(bot: Bot) -> None:
+    """The agent refused the login: another saved account is on in this window. Waited for like a character
+    played there, no try counted, said once; Stopped when Stop ends the wait meanwhile."""
+    if not getattr(bot, "other_account", False):
+        bot.__dict__["other_account"] = True
+        bot.log(_("waiting to log back in: {why}", why=_window_used(bot)), speak=True)
+    _hand_over(bot)
+    if bot.clock.wait(bot.stop_event, ACCOUNT_LOOK):
+        raise Stopped(_("stopped by you during the wait: the character stays logged out"), final=True)
+    bot.a.send("version")
 
 
 def _back_already(bot: Bot, entity_id: int) -> bool:
@@ -253,6 +292,28 @@ def _back_already(bot: Bot, entity_id: int) -> bool:
     state = bot.a.json("mem state")
     me: dict[str, Any] = state.get("self") or {}
     return bool(state.get("ok")) and me.get("id") == entity_id
+
+
+def _stopped_logging_in(why: str) -> Stopped:
+    """Stop came while the login was tried: what is said. Once the agent's login is under way (log_in's
+    "stopped by you") it goes on by itself, and may still bring the character in."""
+    if why == _("stopped by you"):
+        return Stopped(_("stopped by you during the wait: a login already under way may still bring the "
+                         "character back in"), final=True)
+    return Stopped(_("stopped by you during the wait: the character stays logged out"), final=True)
+
+
+def _server_away(bot: Bot, away: restarts.Outage | None, now: float) -> tuple[restarts.Outage, bool]:
+    """A login that found no server: (the outage so far, True when it was waited out and the login is tried
+    again; False once it lasted too long). Stopped when Stop ends the wait meanwhile."""
+    if away is None:
+        away = restarts.Outage(now)
+        bot.log(_("the server doesn't answer: waiting for it to come back"), speak=True)
+    if away.over(now):
+        return away, False
+    if restarts.sit(away.gap(now), lambda s: bot.clock.wait(bot.stop_event, s), bot.a):
+        raise Stopped(_("stopped by you during the wait: the character stays logged out"), final=True)
+    return away, True
 
 
 def _back_in(bot: Bot, who: tuple[str, int, str]) -> None:
@@ -267,10 +328,15 @@ def _back_in(bot: Bot, who: tuple[str, int, str]) -> None:
         if _back_already(bot, who[1]):
             return
         why = log_in(bot, who)
+        if why == OTHER_ACCOUNT:
+            _sit_out_other_account(bot)
+            back_at = bot.clock.time()
+            continue
+        bot.__dict__["other_account"] = False
         if why is None:
             return
         if bot.stop_event.is_set():           # (stopped while logging in: no failed try to say)
-            raise Stopped(_("stopped by you during the wait: the character stays logged out"), final=True)
+            raise _stopped_logging_in(why)
         if _window_user(bot, who[1]) is not None:
             continue                  # someone got into this window just now: no try of ours (waited for above)
         now = bot.clock.time()
@@ -279,12 +345,8 @@ def _back_in(bot: Bot, who: tuple[str, int, str]) -> None:
                 raise Stopped(_("stopped by you during the wait: the character stays logged out"), final=True)
             continue                      # the player is logging in by hand: no try of ours
         if restarts.no_server(why):       # a server away meanwhile is waited for, as in a run
-            if away is None:
-                away = restarts.Outage(now)
-                bot.log(_("the server doesn't answer: waiting for it to come back"), speak=True)
-            if not away.over(now):
-                if restarts.sit(away.gap(now), lambda s: bot.clock.wait(bot.stop_event, s), bot.a):
-                    raise Stopped(_("stopped by you during the wait: the character stays logged out"), final=True)
+            away, waited = _server_away(bot, away, now)
+            if waited:
                 continue
         attempt += 1
         bot.log(_("logging back in didn't work ({n} of {most}): {why}", n=attempt, most=TRIES, why=restarts.in_words(why)))
@@ -323,7 +385,8 @@ def wait_out(bot: Bot, minutes: int, asked_by: str, tell: Tell) -> None:
         return
     bot.log(_("logged out for {minutes} minutes, as {name} asked", minutes=minutes, name=asked_by), speak=True)
     began = bot.clock.time()
-    if not hold(bot, minutes, bot.log):
+    bot.__dict__.update(handed_over=False, played_by=None, other_account=False)
+    if not hold(bot, minutes, bot.log, who[1]):
         raise Stopped(_("stopped by you during the wait: the character stays logged out"), final=True)
     bot.log(_("the wait is over: logging back in"), speak=True)
     # still counted as logged out until it is back in, held for its account or not: nothing else may
@@ -332,7 +395,7 @@ def wait_out(bot: Bot, minutes: int, asked_by: str, tell: Tell) -> None:
     try:
         _back_in(bot, who)
     finally:
-        bot.__dict__["waiting_until"] = None
+        bot.__dict__.update(waiting_until=None, other_account=False)
     after: Callable[[], None] | None = getattr(bot, "after_login", None)
     if after is not None:
         after()                     # the run's keys, guards and muted speech, as after a reconnect

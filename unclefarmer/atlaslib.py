@@ -156,8 +156,9 @@ def cell_on(m: object, x: float, y: float) -> tuple[int, int]:
 
 
 def crosses_wall(m: object, cells: Sequence[tuple[int, int]]) -> bool:
-    """A straight line over these cells (ours first) goes through a one-way wall. Whether a shot or a
-    word goes across one is not known, so it stays in the way of them, as a wall."""
+    """A straight line over these cells (ours first) goes through a one-way wall the map table held
+    solid (abandoned factory's). Whether a shot or a word goes across one is not known, so it stays in
+    the way of them, as it did. Turkey cave's were read open, and are seen through as before."""
     walls: npt.NDArray[np.bool_] | None = getattr(m, "walls", None)
     return walls is not None and any(walls[y, x] for x, y in cells[1:])
 
@@ -552,7 +553,7 @@ class MapModel(object):
     portal: npt.NDArray[np.bool_]
     barrier: npt.NDArray[np.bool_]     # stage barriers over open ground (_paint, barriers_open)
     one_way: bool                      # walked by the game's own one-way walls (one_way_walls)
-    walls: npt.NDArray[np.bool_] | None         # ... those walls' cells, None on every other map
+    walls: npt.NDArray[np.bool_] | None         # ... those in the way of a shot (crosses_wall), else None
     _under: npt.NDArray[np.int32]
     jumps: list[dict[str, Any]]        # in-map teleport pads (_jumps)
     town: npt.NDArray[np.bool_]
@@ -605,7 +606,8 @@ class MapModel(object):
         del self._under
         listed = self._listed_walls(rows)
         self.one_way = listed is not None
-        self.walls = None if listed is None else listed[0] > 0
+        # (of the listed walls, those the table holds solid stay in the way of a shot or a word)
+        self.walls = None if listed is None else (listed[0] > 0) & self.solid
         if listed is None:
             self.barrier |= self._door_slabs(rows)    # (a listed map: its walls say what opens)
         # A gang base's "inner door" (tile 209/210, every base at x 36-45, y 60) is painted with a

@@ -793,8 +793,12 @@ class Messenger(threading.Thread):
         bot = getattr(run, "bot", None) if run else None
         place = getattr(bot, "start_place", None) if run and not getattr(run, "walk", False) else None
         if place:
+            def gave_up(line: str) -> None:     # (the way back got stuck: whoever asked hears it too)
+                self.send(to, name, _("Stopped: {why}", why=line), first=True)
+
             def back(b: Bot):
                 b.end_place = ("place", place[0], [place[1], place[2]])
+                b.__dict__["home_asker"] = gave_up
                 done = Stopped(_("going back to where farming started, as {name} asked", name=name))
                 done.asked = True          # asked for: not the end of farming (no closing the game)
                 done.final = True          # asked once: no task may pass over it and go on
@@ -997,10 +1001,10 @@ class Messenger(threading.Thread):
     def account_wait(self, bot: Bot) -> str | None:
         """Why a wait that is over can't log its character back in yet, as the window sees it (its account
         is in use on its server): "" when it can, None when the window can't tell just now."""
-        ask: Callable[[int, str], tuple[str] | None] | None = getattr(self.host, "account_wait_for", None)
+        ask: Callable[[int, str, object], tuple[str] | None] | None = getattr(self.host, "account_wait_for", None)
         if ask is None:
             return None
-        answer = self.host.call(ask, self.pid, str(getattr(bot, "profile_key", None) or ""))
+        answer = self.host.call(ask, self.pid, str(getattr(bot, "profile_key", None) or ""), bot)
         return answer[0] if isinstance(answer, tuple) else None
 
     def start_wait(self, job: Callable[[Bot], object], bot: Bot, own: OpenLink,

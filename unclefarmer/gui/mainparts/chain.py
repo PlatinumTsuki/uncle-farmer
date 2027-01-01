@@ -79,6 +79,8 @@ class ChainMixin(FrameParts):
             return
         if self.chain_starting or (st.waiting and settings.same_character(run.profile or "", st.current.profile)):
             run.in_chain = True
+            if self.chain_starting:      # (a place given to the row's new try: no game was opened for it)
+                run.place_only = run.resume_row is not None
             st.pid, st.waiting = run.pid, 0.0
             st.phase, st.since = "run", self.clock.time()
 
@@ -130,6 +132,9 @@ class ChainMixin(FrameParts):
         self.chain_state = None
         if st.waiting and st.current is not None and st.current.do == "gather":
             self.cancel_carry_on(st.current.profile)
+        for key, row in st.own_places.items():      # (no new try to come: forgotten, as a run given up is)
+            if resume.get(key) == row:
+                resume.clear(key)
         if self.chain_timer is not None:
             self.chain_timer.Stop()
         self.say(why or _("The character chain stopped."), event=why is not None)   # (no reason: the player's Stop)
@@ -261,6 +266,14 @@ class ChainMixin(FrameParts):
         if busy:
             return st.current.profile not in st.put_off
         return st.failed.get(st.current.profile, 0) + 1 < chain.TRIES
+
+    def chain_kept_place(self, key: str) -> None:
+        """A lost run's place was kept for the chain's new try alone: should the chain end first, it goes
+        (cancel_chain) - offered at the next start, a run the player stopped would go on."""
+        st = self.chain_state
+        row = resume.get(key)
+        if st is not None and row is not None:
+            st.own_places[key] = row
 
     def chain_look(self, st: chain.State) -> tuple[bool, str | None]:
         """(the chain's game answers, who is in it). When it doesn't: the step comes again (a slow answer

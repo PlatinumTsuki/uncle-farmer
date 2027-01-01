@@ -133,6 +133,8 @@ def _give_up(frame: Any, key: str, row: dict[str, Any], item: Item, why: str, bu
     chained = saves and bool(chain_hook(frame, "chain_keeps_place", key, busy))
     keeps = chained or (saves and busy)
     if keeps and _keep_place(key, row, item):
+        if chained and not busy:                        # (kept for the chain's new try alone)
+            chain_hook(frame, "chain_kept_place", key)
         if chained:
             frame.say(_("Couldn't carry on {what} for {name}: {why}. Its place is kept: the character chain "
                         "carries on from there at its next try.", what=what, name=name, why=why), event=True)
@@ -248,7 +250,8 @@ def _open_again(frame: Any, run: Run, key: str, item: Item) -> None:
                     "run ends here.", name=name, n=resume.RESTARTS_MOST), event=True)
         if (item[0] in ("plan", "script") and getattr(run, "in_chain", False)
                 and chain_hook(frame, "chain_keeps_place", key)):
-            _keep_place(key, _row_of(run, key, item), item)     # (the chain tries its row again, from there)
+            if _keep_place(key, _row_of(run, key, item), item):     # (the chain tries its row again, from there)
+                chain_hook(frame, "chain_kept_place", key)
         else:
             _forget_place(key, item)
         return
@@ -317,13 +320,16 @@ class CarryOnMixin(FrameParts):
         gone = [w for w in queue if settings.same_character(w[0], key) and w[2][0] in ("plan", "script")]
         self.carry_queue = [w for w in queue if w not in gone]
         for who, row, item, _since in gone:
-            _keep_place(who, row, item)
+            if _keep_place(who, row, item):
+                chain_hook(self, "chain_kept_place", who)
             _ours(self).discard(who)
             _held(self).pop(who, None)
             _back_into(self).pop(who, None)
         for who in [k for k in _closing(self) if settings.same_character(k, key)]:
             _closing(self).discard(who)
-            _closing_items(self).pop(who, None)
+            item = _closing_items(self).pop(who, None)
+            if item is not None and resume.item_of(resume.get(who) or {}) == item:
+                chain_hook(self, "chain_kept_place", who)      # (the place the lost run's end kept)
         for game, who in list(_looking(self).items()):
             if settings.same_character(who, key):
                 del _looking(self)[game]

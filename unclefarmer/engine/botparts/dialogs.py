@@ -508,7 +508,8 @@ class DialogsMixin(Parts):
             cell = spot if m.ok(*spot) else m.nearest_walkable(spot[0], spot[1], 20)
             if not cell or not m.route(here, (cell[0], cell[1])):
                 continue
-            self.walk_to(cell, near=seen)
+            if self.walk_to(cell, near=seen) == "stuck":
+                self.__dict__["npc_unreached"] = True       # (approach: not looked for everywhere)
             if self.map_id() != mid:
                 return None
             npc = self.find_npc(name, at, within)
@@ -590,6 +591,7 @@ class DialogsMixin(Parts):
         danger zone (a chest) has to stop for the walk out (hazards.errand)."""
         within = self.NPC_SPOT if at else None
         npc = self.find_npc(name, at, within)
+        self.__dict__["npc_unreached"] = False      # True once a walk to where it may be gave up
         if npc is None and at:
             # stop as soon as it comes into view: from there we walk to a cell beside it. Only the
             # one at that spot counts (the survey talked to Giant Rock's left airship administrator
@@ -598,7 +600,8 @@ class DialogsMixin(Parts):
                 return self.find_npc(name, at, within) is not None
             spot = stand or at
             with self._on_the_way():
-                self.walk_to((spot[0], spot[1]), near=in_view)
+                if self.walk_to((spot[0], spot[1]), near=in_view) == "stuck":
+                    self.__dict__["npc_unreached"] = True
             npc = self.find_npc(name, at, within)
         if hazards.errand_over(self):
             return None
@@ -606,7 +609,12 @@ class DialogsMixin(Parts):
             with self._on_the_way():
                 npc = self.look_for_npc(name, at, within)
         if npc is None:
-            self.say_trouble(_("can't find {npc} here", npc=name))
+            if self.__dict__.get("npc_unreached"):      # ("can't find it here" would be untrue of a place never reached)
+                me = self.me()
+                self.say_trouble(_("couldn't get to {npc} - stuck at {at}", npc=name,
+                                   at="%d,%d" % (int(me["x"]), int(me["y"]))))
+            else:
+                self.say_trouble(_("can't find {npc} here", npc=name))
             return None
         m = hazards.ground(self, self.map_id())     # (a danger zone we farm is open: we may stand in it)
         if not stand or math.hypot(stand[0] - npc["x"], stand[1] - npc["y"]) > 3:

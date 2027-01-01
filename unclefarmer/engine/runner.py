@@ -167,6 +167,8 @@ class Run(threading.Thread):
         # Where this plan or script is (engine/resume.py): kept when the run doesn't end - the game
         # lost or Uncle Farmer closed under it - so the next start can carry on from there.
         self.resume_row: dict[str, Any] | None = None   # set by the window: carry on from this place
+        # ... given by the character chain to a row's new try: its place alone, no game was opened for it
+        self.place_only = False
         # set by the window: the game a `login` script was started in, when it runs in another one
         self.asked_from: int | None = None
         self.before_places: dict[str, Any] = {}   # the Before farming list's steps, for a run opened again
@@ -506,7 +508,7 @@ class Run(threading.Thread):
             except Stopped:
                 # carrying on in a game opened for it: a login that fails is the game lost again
                 # (the window opens it once more, up to resume.RESTARTS_MOST times a day)
-                self.game_lost = self.resume_row is not None and not self.stop_event.is_set()
+                self.game_lost = self._opened_again() and not self.stop_event.is_set()
                 raise
             snap = link.json("mem state" if agent >= AGENT_STATE else "mem")
         if not snap.get("ok"):
@@ -567,6 +569,11 @@ class Run(threading.Thread):
         except (ScriptError, ValueError):
             return False
 
+    def _opened_again(self) -> bool:
+        """Carrying on in a game opened again for it after its own was lost (or at Uncle Farmer's start):
+        never the chain's new try of a row, which only takes its place (place_only)."""
+        return self.resume_row is not None and not self.place_only
+
     def _login_saved_character(self, link: AgentLink, agent: int) -> None:
         """Use this plan's saved account, then wait for the requested character to be selected. A run
         carried on in a game opened again waits for a server that doesn't answer, as it would have in
@@ -595,7 +602,7 @@ class Run(threading.Thread):
                     self._login_once(link, agent)
                 except Stopped as e:
                     now = time.time()
-                    by_hand = self.resume_row is None and self.schedule is None     # (the player is there)
+                    by_hand = not self._opened_again() and self.schedule is None    # (the player is there)
                     if by_hand or self.login_refused or self.stop_event.is_set():
                         raise
                     tried = self.schedule is not None

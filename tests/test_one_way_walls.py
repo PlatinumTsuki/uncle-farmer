@@ -12,17 +12,19 @@ import random
 import threading
 from collections.abc import Callable, Iterator
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pytest
 
 import simgame
+from conftest import returning
 from unclefarmer import atlas, atlaslib, paths, settings, travel
 from unclefarmer.atlaslib import MapModel, cell_on, crosses_wall
 from unclefarmer.engine import combat, keepoff
 from unclefarmer.engine.bot import Bot
 from unclefarmer.engine.botparts.dialogs import in_npc_talking_range
+from unclefarmer.engine.botparts.fighting import FightingMixin
 from unclefarmer.engine.botparts.walking import WalkingMixin
 from unclefarmer.link import AgentLink
 
@@ -143,6 +145,27 @@ def test_turkey_cave_walks_as_it_did(monkeypatch: pytest.MonkeyPatch) -> None:
     before, now = _unlisted(monkeypatch, TURKEY), atlas.model(TURKEY)
     assert not before.one_way and before.gate.any()
     assert np.array_equal(before.walk, now.walk) and _steps(before) == _steps(now)
+
+
+def test_turkey_cave_is_shot_and_talked_through_as_it_was(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Its walls were read open: a shot or a word still goes over them, as before the walls' data."""
+    before, now = _unlisted(monkeypatch, TURKEY), atlas.model(TURKEY)
+    lines = [(a, b) for x, y in _sides(TURKEY) for a, b in (((x - 1, y), (x + 2, y)), ((x, y - 1), (x, y + 2)),
+                                                             ((x + 1, y), (x - 2, y)), ((x, y + 1), (x, y - 2)))]
+    seen: list[list[tuple[bool, bool]]] = []
+    for m in (before, now):
+        monkeypatch.setattr(atlas, "model", returning(m))
+        seen.append([(FightingMixin.clear_shot(cast(Any, object()), {"x": a[0], "y": a[1]}, {"x": b[0], "y": b[1]},
+                                               TURKEY),
+                      in_npc_talking_range({"x": a[0], "y": a[1]}, {"x": b[0], "y": b[1]}, m))
+                     for a, b in lines if m.ok(*a)])
+    assert seen[0] == seen[1] and any(shot and word for shot, word in seen[0])
+
+
+def test_the_factory_s_walls_stay_in_the_way_of_a_shot() -> None:
+    """The map table held them solid: nothing is seen or said through them now either."""
+    walls = atlas.model(FACTORY).walls
+    assert walls is not None and int(walls.sum()) == len(_sides(FACTORY))
 
 
 # ------------------------------------------------------------------ every other map as before

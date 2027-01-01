@@ -1473,8 +1473,9 @@ def home_at_the_door(bot: Bot) -> None:
         if bot.map_id() != int(door["map"]):
             with _keeping_out(bot):
                 short = bot.travel(int(door["map"]), _spot(door)) or ""
-        if bot.map_id() == int(door["map"]) and _walk_to_door(bot, door) == "stuck":
-            short = bot.short_walk_line(int(door["map"]), _spot(door))
+        if bot.map_id() == int(door["map"]):    # (the walk up to the door says where we are, not the trip's)
+            stuck = _walk_to_door(bot, door) == "stuck"
+            short = bot.short_walk_line(int(door["map"]), _spot(door)) if stuck else ""
     st = _state(bot)
     if st is not None and st.poison.talent_unread:       # (it may well protect us: said so)
         line = _unread_line()

@@ -308,17 +308,11 @@ def _come_to(bot: Bot, name: str, map_id: int | None, cell: tuple[int, int] | No
         if answer:
             return answer
         if p:
-            if hazards.zone_of(bot, p["x"], p["y"], snap_map(snap)):
-                answer = _wait_by_zone(bot, name)
-                if answer:
-                    return answer
-                continue                   # they left the zone, or went out of view: look again
-            came = _come_up(bot, name, snap, p)
-            if came == "there":
-                return _("Here, next to you.")
-            if came == "stuck":
-                return _come_stuck(bot)
-            continue                       # out of view again: look for them the other ways
+            answer, gave_up = _come_to_them(bot, name, snap, p)
+            if answer:
+                return answer
+            short = short if gave_up is None else gave_up
+            continue                       # they left the zone, or went out of view: look the other ways
         where = _come_where_known(bot, name, in_view)
         if where:
             short = where == "stuck"
@@ -370,46 +364,65 @@ def _come_poisoned(bot: Bot, name: str, snap: dict[str, Any], p: dict[str, Any] 
     return poisonmap.come_answer()
 
 
-def _come_up(bot: Bot, name: str, snap: dict[str, Any], p: dict[str, Any]) -> str:
-    """The player is in view: there by the teleport phrase if far, then walking up, aiming again
-    where they are now. "there" when we are next to them; "stuck" when our walk gave up short of
-    them; "" when they went out of view."""
+def _come_to_them(bot: Bot, name: str, snap: dict[str, Any], p: dict[str, Any]) -> tuple[str | None, bool | None]:
+    """The player is in view: the answer for them, or None when they went out of view again (or left
+    the danger zone they stood in); and whether our last walk toward them gave up (None: we didn't
+    move)."""
+    if hazards.zone_of(bot, p["x"], p["y"], snap_map(snap)):
+        return _wait_by_zone(bot, name)
+    came, gave_up = _come_up(bot, name, snap, p)
+    if came == "there":
+        return _("Here, next to you."), gave_up
+    return (_come_stuck(bot) if came == "stuck" else None), gave_up
+
+
+def _come_up(bot: Bot, name: str, snap: dict[str, Any], p: dict[str, Any]) -> tuple[str, bool | None]:
+    """There by the teleport phrase if far, then walking up, aiming again where they are now. "there"
+    when we are next to them; "stuck" when our walk gave up short of them; "" when they went out of
+    view. With it, whether our last walk gave up (None: we didn't move)."""
     them: dict[str, Any] | None = p
+    gave_up: bool | None = None
     if _dist(snap["self"], p) > TELEPORT_FROM:
+        before = bot.me()
         teleport(bot, name, p)
+        if _dist(bot.me(), before) > 5:    # (it moved us: what a walk did before says nothing any more)
+            gave_up = False
         them = find_player(bot.snap(), name)
-    walked = ""
     for _aim in range(8):          # a walking player: aim again where they are now
         if them is None or _dist(bot.me(), them) <= NEAR:
             break
         if hazards.zone_of(bot, them["x"], them["y"]):
-            return ""                  # into a danger zone: waited for at its edge (_come_to)
-        walked = _walk_up(bot, name, _beside(bot, them))
+            return "", gave_up             # into a danger zone: waited for at its edge (_come_to)
+        gave_up = _walk_up(bot, name, _beside(bot, them)) == "stuck"
         them = find_player(bot.snap(), name)
     if them is None:
-        return ""
-    return "stuck" if walked == "stuck" and _dist(bot.me(), them) > 2 * NEAR else "there"
+        return "", gave_up
+    return ("stuck" if gave_up and _dist(bot.me(), them) > 2 * NEAR else "there"), gave_up
 
 
-def _wait_by_zone(bot: Bot, name: str) -> str | None:
-    """They stand in a danger zone: walk up to its edge beside them, then say we can't come closer.
-    None when they left it or are out of view (the caller looks again)."""
+def _wait_by_zone(bot: Bot, name: str) -> tuple[str | None, bool | None]:
+    """They stand in a danger zone: walk up to its edge beside them, then say we can't come closer -
+    or that we are stuck, when our walk gave up far short of it. None when they left it or are out of
+    view (the caller looks again). With it, whether our last walk gave up (None: we didn't walk)."""
     best, stalls = math.inf, 0
+    gave_up: bool | None = None
     while True:
         bot.check()
         snap = bot.snap()
         p = find_player(snap, name)
         zone = hazards.zone_of(bot, p["x"], p["y"], snap_map(snap)) if p is not None else None
         if p is None or zone is None:
-            return None
+            return None, gave_up
         spot = hazards.safe_spot(bot, *_beside(bot, p), mid=snap_map(snap))
         me = bot.me()
         left = math.hypot(me["x"] - spot[0], me["y"] - spot[1])
         if left <= 1.5 or stalls >= 3:
-            return _("I can't come any closer: you are in {zone}.", zone=zone)
+            if gave_up and left > 2 * NEAR:
+                return _come_stuck(bot), gave_up      # never reached: the zone isn't what keeps us
+            return _("I can't come any closer: you are in {zone}.", zone=zone), gave_up
         stalls = stalls + 1 if left >= best - 1.0 else 0
         best = min(best, left)
-        _walk_up(bot, name, _beside(bot, p))
+        gave_up = _walk_up(bot, name, _beside(bot, p)) == "stuck"
 
 
 def _come_where_known(bot: Bot, name: str, in_view: Callable[[dict[str, Any]], bool]) -> str:

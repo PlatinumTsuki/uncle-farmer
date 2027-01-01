@@ -90,7 +90,7 @@ def test_the_warning_names_the_trouble_and_the_folder(temp_is: Path, tmp_path: P
     text, close = found
     assert "inside a zip file" in text and "it will now close" in text and text.endswith(str(zipped))
     # ... and what was already saved there is to be taken along
-    assert "copy the settings.json file and the profiles and plans folders" in text
+    assert "copy the settings.json file and the profiles, plans and scripts folders" in text
     assert close and list(zipped.iterdir()) == []             # said before anything is written there
 
     fine = tmp_path / "Documents" / "Uncle Farmer"

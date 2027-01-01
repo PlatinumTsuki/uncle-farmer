@@ -53,11 +53,12 @@ def held_waits(frame: Any) -> set[int]:
 
 def idle_wait(frame: Any, pid: int | None) -> Any:
     """The bot of that game's `wait` with no run going (the message thread's own): logging out, waiting or
-    logging back in, which Stop ends. None when there is none, or it is ending already."""
-    if pid is None or pid in getattr(frame, "runs", {}):
+    logging back in, which Stop ends - one with a run started in its window since too (Stop every bot).
+    None when there is none, or it is ending already."""
+    if pid is None:
         return None
     bot = getattr(getattr(frame, "messengers", {}).get(pid), "wait_bot", None)
-    if bot is None:
+    if bot is None and pid not in getattr(frame, "runs", {}):      # (a run's own wait ends with its run)
         waiting_bot: Callable[[int], Any] | None = getattr(frame, "waiting_bot", None)
         bot = waiting_bot(pid) if waiting_bot is not None else None
     stop = getattr(bot, "stop_event", None)
@@ -301,11 +302,12 @@ def wait_login_wait(frame: Any, pid: int, there: str | None, profile: str) -> st
     return why or ""
 
 
-def window_wait(frame: Any, pid: int) -> str:
+def window_wait(frame: Any, pid: int, asking: object = None) -> str:
     """Why a `wait` with no run going mustn't log its character back in to this window yet, though no other
-    character is in it: a run, a character chain or the arnebia transfer has it. "" when none does (a run's
-    own wait has its window)."""
-    if getattr(getattr(frame, "messengers", {}).get(pid), "wait_bot", None) is None:
+    character is in it: a run, a character chain or the arnebia transfer has it. "" when none does, and for
+    a run's own wait (asking: the bot that asks), which has its window - also beside a wait with no run."""
+    idle = getattr(getattr(frame, "messengers", {}).get(pid), "wait_bot", None)
+    if idle is None or (asking is not None and asking is not idle):
         return ""
     run = frame.runs.get(pid)
     if run is not None:

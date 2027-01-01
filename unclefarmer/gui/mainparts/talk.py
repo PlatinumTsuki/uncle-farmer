@@ -84,12 +84,12 @@ class TalkMixin(FrameParts):
     def character(self, pid: int) -> str | None:
         return next((g[1] for g in self.games if g[0] == pid), None)
 
-    def account_wait_for(self, pid: int, profile: str) -> tuple[str] | None:
+    def account_wait_for(self, pid: int, profile: str, asking: object = None) -> tuple[str] | None:
         """Why a `wait` that is over mustn't log *profile* back in to game *pid* yet: its account is in use
         on its server, as a schedule looks at it, or by another character in that very game, or something
         else has the window (window_wait; another character in it is seen by the wait itself). "" when it
         may (a tuple, so that the messenger can tell an answer from none); None while the game can't say
-        who is in it."""
+        who is in it. asking: the wait's bot, a run's or the one with no run."""
         self.refresh_games()
         answered, there = self.game_character(pid)
         if not answered:
@@ -98,8 +98,8 @@ class TalkMixin(FrameParts):
         if not settings.is_profile_of(there, profile):
             why = wait_login_wait(self, pid, there, profile)
             if not why:
-                why = window = window_wait(self, pid)
-        bot = self.waiting_bot(pid)
+                why = window = window_wait(self, pid, asking)
+        bot: Any = asking if asking is not None else self.waiting_bot(pid)
         if bot is not None:
             # noted here, on the window's thread: of two waits over at once, the second sees the first held
             bot.__dict__.update(account_held=why or None, window_held=bool(window))

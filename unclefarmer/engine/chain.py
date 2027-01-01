@@ -247,6 +247,8 @@ class State:
     # characters whose row's run lost its game, so that a new try carries on from there: (the key the run's
     # place is saved under, what Gathering keeps of it - the bag it began with)
     kept: dict[str, tuple[str, dict[str, Any]]] = field(default_factory=lambda: dict[str, tuple[str, dict[str, Any]]]())
+    # places kept in the file for a new try alone, as kept then: taken away when the chain ends first
+    own_places: dict[str, dict[str, Any]] = field(default_factory=lambda: dict[str, dict[str, Any]]())
     put_off: set[str] = field(default_factory=lambda: set[str]())    # characters put at the end once (put_at_end)
     lost_game: bool = False            # its game was lost with the row given up: another one for the next row
     opening: float = 0.0               # ... waited for since then

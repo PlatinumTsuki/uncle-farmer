@@ -4,23 +4,29 @@ window, the dungeon entrances, a message's home and come, and the way to the end
 
 from __future__ import annotations
 
+import contextlib
 import os
+import queue
 import random
 import threading
 from collections.abc import Callable
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
 import simgame
 from conftest import Clock, as_bot, as_kind, returning, stand_in
+from test_dialogs import SearchBot, _patch_model, _search_data
 from test_follow import WalkingBot, friend
+from test_messages_extra import FakeHost
+from test_messages_extra import make as make_messenger
 from test_runner import FakeRunner, bot_of, make
 from test_script import FakeBot
 from test_travel_part import Bot as TravelBot
 from unclefarmer import atlas, dungeons, paths, settings
-from unclefarmer.engine import beasts, follow, script, zonewalk
+from unclefarmer.engine import beasts, follow, hazards, poisonmap, script, zonewalk
 from unclefarmer.engine.bot import Bot
 from unclefarmer.engine.botparts.base import Stopped
 from unclefarmer.engine.botparts.farming import FarmingMixin
@@ -381,3 +387,118 @@ def clock(monkeypatch: pytest.MonkeyPatch) -> Clock:
     c = Clock()
     monkeypatch.setattr(CLOCK, "time", c.time)
     return c
+
+
+# ------------------------------------------------------------- come's answer follows the last walk
+
+def _flat(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(atlas, "model", stand_in(atlas.model, lambda mid: _Flat()))   # type: ignore[arg-type,return-value]
+
+
+class _Scripted(WalkingBot):
+    """Each walk plays the next step: its answer, and who is in view after it."""
+
+    def __init__(self, world: dict[str, Any], *steps: tuple[str, list[dict[str, Any]]]) -> None:
+        super().__init__(world)
+        self.steps = list(steps)
+
+    def walk_to(self, cell: tuple[float, float], map_change: bool = False,
+                near: Callable[[dict[str, Any]], bool] | None = None) -> str:
+        self.walks.append(cell)
+        answer, self.w["ents"] = self.steps.pop(0)
+        return answer
+
+
+def test_come_forgets_an_old_stuck_once_a_later_walk_went_well(monkeypatch: pytest.MonkeyPatch,
+                                                                clock: Clock) -> None:
+    """The walk to the told cell gave up, then they came into view, were walked up to and went off again."""
+    _flat(monkeypatch)
+    b = _Scripted({"map": PLAINS, "me": {"x": 1.0, "y": 1.0}, "ents": []},
+                  ("stuck", [friend(20.0, 1.0)]), ("near", []))
+    answer = follow.come_to(as_bot(b), "Friend", PLAINS, (10, 1))
+    assert "where you said" in answer and not b.__dict__["come_short"]
+
+
+def test_come_remembers_a_stuck_on_the_way_to_one_who_goes_out_of_view(monkeypatch: pytest.MonkeyPatch,
+                                                                       clock: Clock) -> None:
+    _flat(monkeypatch)
+    b = _Scripted({"map": PLAINS, "me": {"x": 1.0, "y": 1.0}, "ents": [friend(20.0, 1.0)]}, ("stuck", []))
+    answer = follow.come_to(as_bot(b), "Friend")
+    assert answer.startswith(STUCK) and b.__dict__["come_short"]
+
+
+@pytest.mark.parametrize("walked,stuck", [("stuck", True), ("arrived", False)])
+def test_come_to_a_zone_s_edge_it_never_reached_says_it_is_stuck(monkeypatch: pytest.MonkeyPatch, clock: Clock,
+                                                                 walked: str, stuck: bool) -> None:
+    _flat(monkeypatch)
+    monkeypatch.setattr(hazards, "zone_of", stand_in(hazards.zone_of, lambda bot, x, y, mid=None: "lava"))
+    monkeypatch.setattr(hazards, "safe_spot", stand_in(hazards.safe_spot, lambda bot, x, y, mid=None: (40.0, 1.0)))
+    seen = [friend(20.0, 1.0)]
+    b = _Scripted({"map": PLAINS, "me": {"x": 1.0, "y": 1.0}, "ents": seen}, *[(walked, seen)] * 8)
+    answer = follow.come_to(as_bot(b), "Friend")
+    assert answer.startswith(STUCK) is stuck and b.__dict__["come_short"] is stuck
+    assert stuck or answer == "I can't come any closer: you are in lava."
+
+
+# ------------------------------------------------------------- a message's home at a poisoned map's door
+
+@pytest.mark.parametrize("walked,gave", [("arrived", []), ("", []), ("stuck", ["door line"])])
+def test_home_at_the_door_speaks_of_the_last_walk_only(monkeypatch: pytest.MonkeyPatch, walked: str,
+                                                       gave: list[str]) -> None:
+    """The trip's last walk gave up, and the walk up to the door then got there (or we stood there)."""
+    door = {"do": "exit", "map": PLAINS, "stand": [1, 1], "rect": [1, 1, 1, 1], "dest": 5141}
+    for name, value in (("require_out", None), ("_door_to", door), ("_state", None), ("_spot", (5.0, 6.0)),
+                        ("_walk_to_door", walked), ("_keeping_out", contextlib.nullcontext())):
+        monkeypatch.setattr(poisonmap, name, returning(value))
+    at = [1]
+    said: list[str] = []
+    told: list[str] = []
+
+    def travel(mid: int, cell: tuple[float, float] | None = None) -> str:
+        at[0] = mid
+        return "trip line"
+    bot = SimpleNamespace(map_id=lambda: at[0], travel=travel, log=returning(None),
+                          short_walk_line=returning("door line"), walk_gave_up=said.append, tell=told.append)
+    poisonmap.home_at_the_door(as_bot(bot))
+    assert said == gave and told
+
+
+# ------------------------------------------------------------- an NPC looked for in vain
+
+@pytest.mark.parametrize("walked,line", [("stuck", "couldn't get to Baker - stuck at 0,0"),
+                                         ("arrived", "can't find Baker here")])
+def test_an_npc_whose_places_were_not_all_reached_is_not_called_missing(monkeypatch: pytest.MonkeyPatch,
+                                                                        walked: str, line: str) -> None:
+    _search_data(monkeypatch, [{"map": 1, "name": "Baker", "x": 5, "y": 5}])
+    b = SearchBot()
+    _patch_model(monkeypatch, b)
+    b.walk_to = returning(walked)                                     # type: ignore[method-assign]
+    trouble: list[str] = []
+    b.say_trouble = trouble.append                                    # type: ignore[attr-defined]
+    b._on_the_way = contextlib.nullcontext                            # type: ignore[attr-defined]
+    monkeypatch.setattr(hazards, "errand_over", returning(False))
+    assert b.approach("Baker") is None
+    assert trouble == [line]
+
+
+# ------------------------------------------------------------- `home` to a running farm
+
+@pytest.mark.parametrize("short", ["", "short of the end place"])
+def test_the_one_who_sent_home_hears_when_the_way_back_gave_up(monkeypatch: pytest.MonkeyPatch,
+                                                               short: str) -> None:
+    monkeypatch.setattr(poisonmap, "stays_out", returning(False))
+    b = _Ending(short)
+    heard: list[str] = []
+    b.__dict__["home_asker"] = heard.append
+    b._finish_at()
+    assert heard == ([short] if short else []) and "home_asker" not in b.__dict__
+
+
+def test_home_by_message_asks_to_hear_of_a_way_back_that_gave_up() -> None:
+    bot = SimpleNamespace(requests=queue.Queue(), start_place=(1503, 40, 60), end_place=None)
+    m = make_messenger(FakeHost(run=SimpleNamespace(bot=bot, walk=False)))
+    m.cmd_home(1, "Ann", "")
+    with pytest.raises(Stopped):
+        bot.requests.get_nowait()(bot)
+    bot.__dict__["home_asker"]("couldn't get to 5,6")
+    assert [line for _to, _name, line, _when in m.outbox] == ["Stopped: couldn't get to 5,6"]

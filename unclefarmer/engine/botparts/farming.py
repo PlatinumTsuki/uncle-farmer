@@ -1269,7 +1269,8 @@ class FarmingMixin(Parts):
 
     def _go_back(self, mid: int, cell: tuple[float, float] | None) -> None:
         """To the end place, unless we stand there already. A walk to it that gave up is said: the run
-        ends where that left us."""
+        ends where that left us, and a player who sent `home` hears it too (home_asker)."""
+        asker: Callable[[str], None] | None = self.__dict__.pop("home_asker", None)
         here = self.me()
         if self.map_id() == mid and cell and math.hypot(here["x"] - cell[0], here["y"] - cell[1]) <= 3:
             return
@@ -1279,6 +1280,8 @@ class FarmingMixin(Parts):
         short = self.travel(mid, cell)
         if short:
             self.walk_gave_up(short)
+            if asker:
+                asker(short)
 
     def _finish_at(self) -> None:
         how: EndPlace = self.end_place or ("start",)
