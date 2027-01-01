@@ -204,6 +204,36 @@ def test_a_refused_second_page_slot_is_pressed_by_its_key_with_the_page_turned(c
     assert 0.15 in [pytest.approx(s) for s in bot.slept]          # the switch gap after the turn
 
 
+def test_a_second_page_key_by_the_keyboard_waits_for_the_page_turn_alone(clock: Clock) -> None:
+    """Slots lost mid-run, the skill book still marked: with page 2 up the plain key is slot 14, the one
+    the mark names. Counted as another key, each press waited the switch gap twice."""
+    game, bot, _sb = book(clock, {14: "Fireball"})
+    bot.agent_slots = False
+    bot.key("page2+j")                   # turns the page: the one press that waits
+    bot.slept.clear()
+    for _i in range(3):
+        bot.key("page2+j")
+    assert bot.slept == [] and game.keys_sent()[-3:] == ["key j 60"] * 3
+
+
+def test_a_second_page_burst_by_the_keyboard_keeps_a_keys_pace(clock: Clock) -> None:
+    b = slot_bot(send="tapped")
+    b.agent_slots = False
+    b._attack_keys = list(KEYS)
+    slept: list[float] = []
+
+    def sleep(seconds: float) -> None:
+        slept.append(seconds)
+        clock.advance(seconds)
+    b.__dict__["sleep"] = sleep
+    b.skillbook = SimpleNamespace(page=lambda: 1, read_casts=lambda me: None,     # type: ignore[assignment]
+                                  pending={}, press_confirmed=False)
+    b.stop_event = WaitEvent(clock)  # type: ignore[arg-type]
+    assert b.burst("page2+j", ME, longest=1.0) is False
+    assert slept == [] and b.link.sent == ["key j 30"] * len(b.link.sent)
+    assert len(b.link.sent) >= 1.0 / combat.BURST_GAP - 1
+
+
 def test_nothing_is_pressed_when_the_second_page_wont_turn(clock: Clock) -> None:
     """The plain key would cast whatever page 1 holds on it."""
     game, bot, _sb = book(clock, {14: "Fireball"}, answer="error: busy", turns=False)

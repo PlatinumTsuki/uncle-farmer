@@ -40,9 +40,11 @@ def keyboard_key(bot: Any, k: str) -> str | None:
     book: combat.SkillBook = getattr(bot, "skillbook", None) or combat.SkillBook(bot, quiet=True)
     if not (book.page() == 1 or book.flip_to(1)):
         return None
-    plain = k.replace(combat.PAGE_TWO, "")
-    bot.switch_wait(plain)       # (the page turn is a switch to another slot)
-    return plain
+    # With page 2 up the plain key is the game's slot 11-20, the one the mark names (the game compares
+    # slots, not keys: game.i.a(IZZ)). So the wait is the marked key's: only a page just turned waits
+    # here. Counted as another key, every later press waited the switch gap twice over.
+    bot.switch_wait(k)
+    return k.replace(combat.PAGE_TWO, "")
 
 
 def game_attack_keys(bot: Any) -> list[str]:
