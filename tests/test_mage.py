@@ -3,7 +3,9 @@
 other class meets them."""
 from __future__ import annotations
 
-from conftest import Clock, fight
+from typing import Any
+
+from conftest import ME, Clock, fight
 
 from unclefarmer.engine import classplay, combat, combos, mage
 
@@ -46,6 +48,36 @@ def test_only_the_mage_has_a_skill_that_freezes() -> None:
     freezing = {cls for cls, skills in combat.knowledge().items()
                 if any("freeze" in (s.get("effects") or ()) for s in skills)}
     assert freezing == {"Mage"}
+
+
+def swing(t: float, caster: int) -> dict[str, Any]:
+    """A monster's cast report naming us among whom it hit."""
+    return {"t": int(t * 1000), "caster": caster, "skill": "Bite", "hits": [[ME, 3, 500]], "targets": [[ME, 90000]]}
+
+
+def ours(t: float, skill: str, struck: list[int]) -> dict[str, Any]:
+    return {"t": int(t * 1000), "caster": ME, "skill": skill, "hits": [[m, 3, 900] for m in struck],
+            "targets": [[m, 40000] for m in struck]}
+
+
+def test_only_frost_nova_freezes() -> None:
+    """Ice Lance's text speaks of frozen targets (3x damage on them); it freezes nothing."""
+    assert [s["name"] for s in combat.knowledge()["Mage"] if "freeze" in (s.get("effects") or ())] == ["Frost Nova"]
+
+
+def test_an_ice_lance_holds_no_channel_back_less(clock: Clock) -> None:
+    _g, _b, sb = fight(clock, ["Magic Sphere", "Ice Lance", "Frost Nova", "Ice Arrow"], [], 0.1)
+    now = clock.now + 30
+    sb.swings.clear()
+    sb._note_swing(swing(now - 1.0, -5), ME)                    # its next swing: in 1 s
+    sb._fold_cast(ours(now - 0.5, "Ice Lance", [-5]), ME)
+    assert sb.ice is not None and not sb.ice.frozen
+    assert not sb.channel_safe({"cast": 1.5}, now)
+    # nor does it hold a frozen one: it is damage, which breaks the freeze
+    sb._fold_cast(ours(now - 0.4, "Frost Nova", [-5]), ME)
+    assert sb.channel_safe({"cast": 1.5}, now)
+    sb._fold_cast(ours(now - 0.3, "Ice Lance", [-5]), ME)
+    assert not sb.channel_safe({"cast": 1.5}, now)
 
 
 def test_the_ice_is_made_with_the_book_and_kept_when_the_skills_are_read_again(clock: Clock) -> None:

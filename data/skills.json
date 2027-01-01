@@ -2753,9 +2753,7 @@
     "attack": 4200,
     "bonus_pct": 30,
     "no_gcd": false,
-    "effects": [
-     "freeze"
-    ],
+    "effects": [],
     "role": "single_target",
     "name": "Ice Lance",
     "order": 73,
