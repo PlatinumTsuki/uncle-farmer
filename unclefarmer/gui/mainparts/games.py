@@ -15,6 +15,7 @@ from ...link import AgentError, AgentLink, agents, character_in, games, server_n
 from .. import agentfix
 from ..common import error, first_selected, select_row
 from .base import SNAP_FRESH, FrameParts, Game, duration_text, out_of, process_instance, profile_of, saved_item
+from .carryon import forget_look
 from typing import Any
 
 UNAVAILABLE_RETRY = 15.0   # seconds between quiet checks of an agent that didn't answer the last refresh
@@ -95,6 +96,7 @@ class GamesMixin(FrameParts):
         if self.destroyed or not any(game[:2] == (pid, profile) for game in self.games):
             return
         self.killing_games.add(pid)
+        forget_look(self, pid)          # a lost run whose silent game is being looked at: not opened again
         run = self.runs.get(pid)
         if run is not None:
             run.closed_by_force = True      # its own "stopped: lost the connection" isn't spoken: _game_killed says it

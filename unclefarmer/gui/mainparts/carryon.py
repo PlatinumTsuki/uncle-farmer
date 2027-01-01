@@ -1,10 +1,16 @@
 """Carrying on the runs that didn't end (engine/resume.py): offered once Uncle Farmer has started,
 then each one started in its character's game - a game opened and logged in to when none is, as a
-schedule does - and given CARRY_MOST seconds to get going before it is given up."""
+schedule does - and given CARRY_MOST seconds to get going before it is given up. A run lost because
+our link to its game went silent first looks whether the game answers a new one (a PC that stalled
+for a moment): then it carries on in it, and only a game that stays mute is closed and opened again."""
 
 from __future__ import annotations
 
 import itertools
+import logging
+import threading
+import time
+from collections.abc import Callable
 from typing import Any
 
 import wx
@@ -13,6 +19,7 @@ from ... import gameinstall, settings
 from ...engine import chain, lost, resume
 from ...engine.runner import Run
 from ...i18n import _
+from ...link import AgentError, AgentLink, character_in
 from .. import agentfix
 from ..carryon import CarryOnDialog
 from .base import FrameParts, Item
@@ -21,6 +28,10 @@ from .runs import ACCOUNT_MOST, login_wait
 CARRY_TICK_MS = 10_000     # how often the runs waiting to carry on are tried again
 CARRY_MOST = 300.0         # seconds one may wait for its game before it is given up
 OFFER_AFTER_MS = 2_000     # the window settles (its game list read) before the offer
+SILENT_LOOKS = 3           # looks at a game whose link went silent: a PC that stalled may still be slow,
+SILENT_TIMEOUT = 10.0      # each waiting this long for its answer (the link's own patience), and a reading
+SILENT_GAP = 2.0           # taken in the middle of a change says nothing: this long between two looks
+SILENT_AGAIN = 300.0       # a link gone silent again this soon after such a carry-on: the usual lost game
 Waiting = tuple[str, dict[str, Any], Item, float]    # (character, saved place, plan or script, since)
 
 
@@ -80,6 +91,115 @@ def _bag_of(run: Run) -> dict[str, Any]:
     return {} if bag is None else {"bag_start": bag}
 
 
+def _looking(frame: Any) -> dict[int, str]:
+    """{pid: character} of the games whose silent link is being looked at."""
+    looking: dict[int, str] | None = getattr(frame, "carry_looking", None)
+    if looking is None:
+        looking = {}
+        frame.carry_looking = looking
+    return looking
+
+
+def _back_into(frame: Any) -> dict[str, int]:
+    """{character: pid} of the silent games that answered again: their runs go back into them, not into
+    whatever the games list finds (a slow PC can leave the game out of one reading of the list, and a
+    second game would be opened for a character that is still in the first)."""
+    back: dict[str, int] | None = getattr(frame, "carry_back", None)
+    if back is None:
+        back = {}
+        frame.carry_back = back
+    return back
+
+
+def _went_silent(frame: Any) -> dict[str, float]:
+    """{character: when} its run was last carried on in a game whose link had gone silent."""
+    went: dict[str, float] | None = getattr(frame, "carry_silent", None)
+    if went is None:
+        went = {}
+        frame.carry_silent = went
+    return went
+
+
+def _worth_a_look(frame: Any, run: Run, key: str) -> bool:
+    """Is the lost run's game worth a new link before it is closed? Our own link to it went silent, its
+    program still runs, and it wasn't carried on that way a moment ago (a link that goes silent again and
+    again is no passing stall: the game is closed and opened again, as any lost one)."""
+    if not getattr(run, "link_silent", False):
+        return False
+    if run.pid not in {pid for pid, _folder in gameinstall.running_games()}:
+        return False
+    before = _went_silent(frame).get(key)
+    return before is None or frame.clock.time() - before >= SILENT_AGAIN
+
+
+def _answers_as(run: Run, key: str) -> bool:
+    """On a worker: does the run's game answer a new link, with its character in it? The game's speech,
+    which the run could not give back over its broken link, is given back then."""
+    for look in range(SILENT_LOOKS):
+        if look:
+            time.sleep(SILENT_GAP)
+        answered, who = character_in(run.pid, timeout=SILENT_TIMEOUT)
+        if answered:
+            there = bool(who) and settings.is_profile_of(who, key)
+            if there:
+                _speak_again(run)
+            return there
+    return False
+
+
+def _speak_again(run: Run) -> None:
+    """The game's own speech back, as the end of a run does (runner._let_go): the next run mutes it again."""
+    if not run.muted or run.speech_choice == "off" or run.speech_mode_now() == "always":
+        return
+    try:
+        with AgentLink(pid=run.pid, timeout=SILENT_TIMEOUT) as link:
+            link.send("speech on")
+    except (AgentError, OSError):
+        logging.getLogger(__name__).warning("the game's speech couldn't be given back", exc_info=True)
+
+
+def _on_worker(look: Callable[[], bool], then: Callable[[bool], None]) -> None:
+    """look() on a worker (a mute game takes long to say nothing), then then(answer) on the window's thread."""
+    def work() -> None:
+        try:
+            there = look()
+        except Exception:       # a thread that dies here leaves the lost run neither carried on nor reopened
+            logging.getLogger(__name__).exception("looking at a silent game failed")
+            there = False
+        try:
+            wx.CallAfter(then, there)
+        except RuntimeError:            # the app is closing
+            pass
+    threading.Thread(target=work, daemon=True, name="look at a silent game").start()
+
+
+def forget_look(frame: Any, pid: int) -> None:
+    """The player ends that game's program while its silent link is being looked at: as for a running bot's
+    game closed that way, its run isn't carried on, and the game isn't opened again."""
+    key = _looking(frame).pop(pid, None)
+    if key is None or key not in _closing(frame):
+        return
+    _closing(frame).discard(key)
+    resume.clear(key)
+    frame.say(_("{name}'s game won't be opened again.", name=settings.profile_display(key)))
+
+
+def _open_again(frame: Any, run: Run, key: str, item: Item) -> None:
+    """The lost game closed and opened again, and the run carried on in it: one of the day's restarts."""
+    name = settings.profile_display(key)
+    if resume.restarts_today(key) >= resume.RESTARTS_MOST:
+        frame.say(_("{name}'s game was lost again. It was opened again {n} times today already, so the "
+                    "run ends here.", name=name, n=resume.RESTARTS_MOST), event=True)
+        resume.clear(key)
+        return
+    n = resume.note_restart(key)
+    row = _bag_of(run) if run.chain_gathering() else _row_of(run, key, item)
+    frame.say(_("{name}'s game was lost: opening it again and carrying on where the run was "
+                "({n} of {most} today). Stop every bot (Ctrl+Shift+S) keeps it closed.",
+                name=name, n=n, most=resume.RESTARTS_MOST), event=True)
+    frame._reopen(run, key, row, item)
+
+
 class CarryOnMixin(FrameParts):
     carry_queue: list[Waiting]
     carry_timer: wx.Timer | None = None
@@ -99,6 +219,7 @@ class CarryOnMixin(FrameParts):
             resume.clear(who)
             _ours(self).discard(who)
             _held(self).pop(who, None)
+            _back_into(self).pop(who, None)
             self.say(_("{what} for {name} won't carry on.", what=self.item_label(item),
                        name=settings.profile_display(who)))
         for who in closing:                # still being closed: its game won't be opened again
@@ -208,7 +329,11 @@ class CarryOnMixin(FrameParts):
         held = self._account_wait(key, item)           # (before a game is opened for it)
         if held is not None:
             return held
-        pid, waiting = self.automatic_login_window(key, ours_only=key in _ours(self))
+        back = _back_into(self).pop(key, None)         # (the game that answered again: once)
+        if back is not None and back not in self.runs and back in {p for p, _f in gameinstall.running_games()}:
+            pid, waiting = back, ""
+        else:
+            pid, waiting = self.automatic_login_window(key, ours_only=key in _ours(self))
         if pid is None:
             return waiting or _("{name} isn't logged in to one available game", name=settings.profile_display(key))
         busy = self.runs.get(pid)
@@ -227,7 +352,9 @@ class CarryOnMixin(FrameParts):
         """A plan, script or chain Gathering run lost its game (it closed, froze, or logged our
         character out for good): the game is closed if it is still there, opened again, logged in to, and the
         run carries on where it was - at most resume.RESTARTS_MOST times a game day per character,
-        and only with the setting on. Never after Stop or when Uncle Farmer is closing."""
+        and only with the setting on. A game that is back on line by itself, or answers again after our link
+        to it went silent, is carried on in as it is, and counts for none of those. Never after Stop or when
+        Uncle Farmer is closing."""
         if self.destroyed or not getattr(run, "game_lost", False) or run.app_closing:
             return
         gather = run.chain_gathering()
@@ -259,17 +386,35 @@ class CarryOnMixin(FrameParts):
                        name=settings.profile_display(key)), event=True)
             self.carry_on([(key, _bag_of(run) if gather else _row_of(run, key, item), item)])
             return
-        if resume.restarts_today(key) >= resume.RESTARTS_MOST:
-            self.say(_("{name}'s game was lost again. It was opened again {n} times today already, so the "
-                       "run ends here.", name=name, n=resume.RESTARTS_MOST), event=True)
-            resume.clear(key)
+        if _worth_a_look(self, run, key):
+            self._look_at_silent_game(run, key, item)
             return
-        n = resume.note_restart(key)
-        row = _bag_of(run) if gather else _row_of(run, key, item)
-        self.say(_("{name}'s game was lost: opening it again and carrying on where the run was "
-                   "({n} of {most} today). Stop every bot (Ctrl+Shift+S) keeps it closed.",
-                   name=name, n=n, most=resume.RESTARTS_MOST), event=True)
-        self._reopen(run, key, row, item)
+        _open_again(self, run, key, item)
+
+    def _look_at_silent_game(self, run: Run, key: str, item: Item) -> None:
+        """Our link to this run's game went silent: before the game is closed, a new one is tried. The
+        character there again: the run carries on in it, not counted among the day's restarts; else it
+        goes the way of any lost game."""
+        _closing(self).add(key)         # waiting like one being closed: Stop every bot cancels it, a chain waits
+        _looking(self)[run.pid] = key
+
+        def then(there: bool) -> None:
+            if _looking(self).get(run.pid) == key:
+                del _looking(self)[run.pid]
+            if self.destroyed or key not in _closing(self):
+                return                  # cancelled meanwhile (Stop every bot, its game closed by force)
+            _closing(self).discard(key)
+            if not there and run.pid not in self.runs:      # (a run started in it meanwhile: never closed under it)
+                _open_again(self, run, key, item)
+                return
+            if there:
+                _went_silent(self)[key] = self.clock.time()
+                _back_into(self)[key] = run.pid
+                self.say(_("{name}'s game answers again: carrying on in it", name=settings.profile_display(key)),
+                         event=True)
+            row = _bag_of(run) if run.chain_gathering() else _row_of(run, key, item)
+            self.carry_on([(key, row, item)], ours_only=True)
+        _on_worker(lambda: _answers_as(run, key), then)
 
     def back_on_line(self, run: Run, key: str) -> bool:
         """A run lost through the game's connection whose game has that character in its world

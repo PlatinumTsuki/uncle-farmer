@@ -82,6 +82,15 @@ def account_in(pid: int) -> tuple[str, str]:
     return "", ""
 
 
+def _silent_link(e: Exception) -> bool:
+    """Did a run end because its own link to the game went silent (no answer in time, the socket broken),
+    rather than the game being closed? The game itself may be fine then: a new link is tried before it is
+    closed (gui/mainparts/carryon.revive). Never for a file error, which an OSError can also be."""
+    if isinstance(e, AgentError):
+        return str(e) != "no_game"
+    return isinstance(e, OSError) and e.filename is None
+
+
 def same_login(account: str, server: str, other: str, other_server: str) -> bool:
     """Would a login with the one put the other out? The game lets an account in once on each server: a
     character belongs to one server, and two characters of the account on different servers can be in
@@ -161,6 +170,7 @@ class Run(threading.Thread):
         self.before_places: dict[str, Any] = {}   # the Before farming list's steps, for a run opened again
         self.game_lost = False       # the game closed, froze or lost our character for good
         self.lost_connection = False  # ... through its connection to the server (GameLost connection)
+        self.link_silent = False      # ... or our own link to the game did: the game itself may be fine
         self.login_refused = 0        # ... the server's reason when no login is to be tried (GameLost refused)
         self.other_character = False  # another character came into the game (WrongCharacter): nothing more there
         self.app_closing = False     # Uncle Farmer is closing under the run: its place is kept
@@ -379,10 +389,12 @@ class Run(threading.Thread):
         except AgentError as e:
             self.failed = True
             self.game_lost = True
+            self.link_silent = _silent_link(e)
             reason = _("lost the connection to the game") if str(e) != "no_game" else _("the game isn't running with the agent")
         except OSError as e:
             self.failed = True
             self.game_lost = True
+            self.link_silent = _silent_link(e)
             reason = _("lost the connection to the game: {err}", err=e)
             if e.filename is not None:
                 # a file error (a save refused, a file unreadable), not a socket one: still taken for a
@@ -1454,6 +1466,7 @@ class Run(threading.Thread):
             self._lost_while_guarding(e)
         else:
             self.failed = self.game_lost = True       # frozen, or the connection gone
+            self.link_silent = _silent_link(e)
             self.log(str(e) if isinstance(e, GameBroken) else _("lost the connection to the game") if str(e) != "no_game"
                      else _("the game isn't running with the agent"), speak=not self.closed_by_force)
 
