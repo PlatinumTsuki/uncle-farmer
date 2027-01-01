@@ -1806,6 +1806,11 @@ msgid ""
 msgstr ""
 "Karakter zinciri: tüm satırlar devre dışı, planları silindi. Çalıştır, Devre dışı öğeler bunları listeler."
 
+msgid ""
+"Character chain: its game doesn't answer, so the chain goes on in another one"
+msgstr ""
+"Karakter zinciri: oyunu yanıt vermiyor, bu yüzden zincir başka bir oyunda sürüyor"
+
 msgid "Character chain: logging {old} out for {new}"
 msgstr "Karakter zinciri: {new} için {old} çıkışı yapılıyor"
 
@@ -2191,6 +2196,11 @@ msgid ""
 "Couldn't carry on {what} for {name}: {why}. Its place is kept: Uncle Farmer offers it again at its next start today."
 msgstr ""
 "{name} için {what} sürdürülemedi: {why}. Yeri saklanıyor: Uncle Farmer bugün bir sonraki açılışında yeniden önerecek."
+
+msgid ""
+"Couldn't carry on {what} for {name}: {why}. Its place is kept: the character chain carries on from there at its next try."
+msgstr ""
+"{name} için {what} sürdürülemedi: {why}. Yeri saklanıyor: karakter zinciri bir sonraki denemesinde oradan sürdürecek."
 
 msgid "Couldn't change the game's settings: {err}"
 msgstr "Oyunun ayarları değiştirilemedi: {err}"
@@ -3314,6 +3324,11 @@ msgstr ""
 "Bundan haritayı çıkaramıyorum. Oyunda E'ye bas, Shift+C ile kopyala ve şunu gönder: come <kopyaladığın>"
 
 msgid ""
+"I couldn't get to you: I'm stuck at {x}, {y} on {map}. Press E in the game, copy it with Shift+C and send: come <what you copied>"
+msgstr ""
+"Sana ulaşamadım: {map} haritasında {x}, {y} noktasında takıldım. Oyunda E'ye bas, Shift+C ile kopyala ve şunu gönder: come <kopyaladığın>"
+
+msgid ""
 "I died on {map}. How do I come back? Send: respawn crystal, respawn map or respawn city"
 msgstr ""
 "{map} üzerinde öldüm. Nasıl geri döneyim? Gönder: respawn crystal, respawn map ya da respawn city"
@@ -3414,6 +3429,11 @@ msgstr "Takımımın adı farklıysa dağıt ve yeniden oluştur (&D)"
 
 msgid "If none of them is in the room, share with &anyone there"
 msgstr "Hiçbiri odada &değilse, oradaki herhangi biriyle paylaş"
+
+msgid ""
+"If you have already used it from the temporary folder named below, also copy the settings.json file and the profiles, plans and scripts folders from there into the new folder."
+msgstr ""
+"Onu aşağıda adı yazılı geçici klasörden daha önce kullandıysan, oradaki settings.json dosyasını ve profiles, plans ve scripts klasörlerini de yeni klasöre kopyala."
 
 msgid "Import character settings"
 msgstr "Karakter ayarlarını içe aktar"
@@ -8032,6 +8052,9 @@ msgstr "sunucuyla ilgili bir duyuru anlaşılamadı: {line}"
 msgid "and {n} more"
 msgstr "ve {n} tane daha"
 
+msgid "another account is being used in this window"
+msgstr "bu pencerede başka bir hesap kullanılıyor"
+
 msgid "another character came in"
 msgstr "başka bir karakter girdi"
 
@@ -8694,11 +8717,18 @@ msgid ""
 "couldn't get to the talent master ({why}) - the talents stay as they are"
 msgstr "yetenek ustasına gidilemedi ({why}) - yetenekler olduğu gibi kalıyor"
 
+msgid "couldn't get to {cell} on {map} - stuck at {at}"
+msgstr ""
+"{map} haritasında {cell} noktasına ulaşılamadı - {at} noktasında takıldı"
+
 msgid "couldn't get to {name} - next one"
 msgstr "{name} hedefine ulaşılamadı - sıradaki"
 
 msgid "couldn't get to {npc}"
 msgstr "{npc} yanına ulaşılamadı"
+
+msgid "couldn't get to {npc} - stuck at {at}"
+msgstr "{npc} yanına ulaşılamadı - {at} noktasında takıldı"
 
 msgid "couldn't get to {place}: {why}"
 msgstr "{place} yerine ulaşılamadı: {why}"
@@ -11428,6 +11458,11 @@ msgstr "sonraki seviyeden önce duruldu"
 msgid "stopped by you"
 msgstr "sen durdurdun"
 
+msgid ""
+"stopped by you during the wait: a login already under way may still bring the character back in"
+msgstr ""
+"bekleme sırasında sen durdurdun: zaten süren bir giriş karakteri yine de oyuna sokabilir"
+
 msgid "stopped by you during the wait: the character stays logged out"
 msgstr "bekleme sırasında sen durdurdun: karakter oyun dışında kalıyor"
 
@@ -13295,6 +13330,12 @@ msgid ""
 msgstr ""
 "bu sürümde {action} eylemi yok (daha yeni bir sürüm ekledi): adımı Karakter ayarları, Tetikleyiciler bölümünden kapat ya da onu içeren sürümle çalıştır"
 
+msgid "this window is busy with {what}"
+msgstr "bu pencere {what} ile meşgul"
+
+msgid "this window is in a character chain or an arnebia transfer"
+msgstr "bu pencere bir karakter zincirinde veya arnebia aktarımında"
+
 msgid "threw away {list}"
 msgstr "{list} atıldı"
 
@@ -14420,6 +14461,9 @@ msgstr "{name} {map} çıkışını kullandı - takip ediliyor"
 msgid "{name} unmuted."
 msgstr "{name} sesi açıldı."
 
+msgid "{name} waits for this window to log back in"
+msgstr "{name} yeniden giriş için bu pencereyi bekliyor"
+
 msgid "{name} was already muted."
 msgstr "{name} zaten sessizdi."
 
@@ -14794,6 +14838,9 @@ msgstr ""
 msgid "{opt} isn't a valid name pattern"
 msgstr "{opt} geçerli bir ad deseni değil"
 
+msgid "{other} is being played in this window"
+msgstr "bu pencerede {other} oynanıyor"
+
 msgid ""
 "{other} is logged in now, not {name}: the run stops rather than farming as the wrong character"
 msgstr ""
@@ -15125,6 +15172,9 @@ msgstr "{what} (artık yok)"
 
 msgid "{what} (waiting for its account)"
 msgstr "{what} (hesabını bekliyor)"
+
+msgid "{what} (waiting for its window to be free)"
+msgstr "{what} (penceresinin boşalmasını bekliyor)"
 
 msgid "{what} ({n} min left)"
 msgstr "{what} ({n} dk kaldı)"

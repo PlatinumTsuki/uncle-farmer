@@ -1748,6 +1748,10 @@ msgid ""
 "Character chain: every row is disabled, its plan was deleted. Run, Disabled items lists them."
 msgstr ""
 
+msgid ""
+"Character chain: its game doesn't answer, so the chain goes on in another one"
+msgstr ""
+
 msgid "Character chain: logging {old} out for {new}"
 msgstr ""
 
@@ -2120,6 +2124,10 @@ msgstr ""
 
 msgid ""
 "Couldn't carry on {what} for {name}: {why}. Its place is kept: Uncle Farmer offers it again at its next start today."
+msgstr ""
+
+msgid ""
+"Couldn't carry on {what} for {name}: {why}. Its place is kept: the character chain carries on from there at its next try."
 msgstr ""
 
 msgid "Couldn't change the game's settings: {err}"
@@ -3202,6 +3210,10 @@ msgid ""
 msgstr ""
 
 msgid ""
+"I couldn't get to you: I'm stuck at {x}, {y} on {map}. Press E in the game, copy it with Shift+C and send: come <what you copied>"
+msgstr ""
+
+msgid ""
 "I died on {map}. How do I come back? Send: respawn crystal, respawn map or respawn city"
 msgstr ""
 
@@ -3295,6 +3307,10 @@ msgid "If my team has another name, &disband it and create it again"
 msgstr ""
 
 msgid "If none of them is in the room, share with &anyone there"
+msgstr ""
+
+msgid ""
+"If you have already used it from the temporary folder named below, also copy the settings.json file and the profiles, plans and scripts folders from there into the new folder."
 msgstr ""
 
 msgid "Import character settings"
@@ -7622,6 +7638,9 @@ msgstr ""
 msgid "and {n} more"
 msgstr ""
 
+msgid "another account is being used in this window"
+msgstr ""
+
 msgid "another character came in"
 msgstr ""
 
@@ -8242,10 +8261,16 @@ msgid ""
 "couldn't get to the talent master ({why}) - the talents stay as they are"
 msgstr ""
 
+msgid "couldn't get to {cell} on {map} - stuck at {at}"
+msgstr ""
+
 msgid "couldn't get to {name} - next one"
 msgstr ""
 
 msgid "couldn't get to {npc}"
+msgstr ""
+
+msgid "couldn't get to {npc} - stuck at {at}"
 msgstr ""
 
 msgid "couldn't get to {place}: {why}"
@@ -10850,6 +10875,10 @@ msgstr ""
 msgid "stopped by you"
 msgstr ""
 
+msgid ""
+"stopped by you during the wait: a login already under way may still bring the character back in"
+msgstr ""
+
 msgid "stopped by you during the wait: the character stays logged out"
 msgstr ""
 
@@ -12611,6 +12640,12 @@ msgid ""
 "this version doesn't have the action {action} (a newer version added it): turn the step off in Character settings, Triggers, or run it with the version that has it"
 msgstr ""
 
+msgid "this window is busy with {what}"
+msgstr ""
+
+msgid "this window is in a character chain or an arnebia transfer"
+msgstr ""
+
 msgid "threw away {list}"
 msgstr ""
 
@@ -13674,6 +13709,9 @@ msgstr ""
 msgid "{name} unmuted."
 msgstr ""
 
+msgid "{name} waits for this window to log back in"
+msgstr ""
+
 msgid "{name} was already muted."
 msgstr ""
 
@@ -14030,6 +14068,9 @@ msgstr ""
 msgid "{opt} isn't a valid name pattern"
 msgstr ""
 
+msgid "{other} is being played in this window"
+msgstr ""
+
 msgid ""
 "{other} is logged in now, not {name}: the run stops rather than farming as the wrong character"
 msgstr ""
@@ -14334,6 +14375,9 @@ msgid "{what} (no longer exists)"
 msgstr ""
 
 msgid "{what} (waiting for its account)"
+msgstr ""
+
+msgid "{what} (waiting for its window to be free)"
 msgstr ""
 
 msgid "{what} ({n} min left)"

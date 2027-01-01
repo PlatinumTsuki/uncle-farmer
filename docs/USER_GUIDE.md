@@ -52,7 +52,7 @@ It does not require additional drivers or a virtual machine.
 
 Follow these steps to get started:
 
-1. Extract the downloaded folder wherever you like, such as your Documents folder. Keep all the files and folders together. (Started from a temporary folder that holds all its files, Uncle Farmer says so in a message and closes; if you had already used it from there, copy its `settings.json` file and its `profiles` and `plans` folders into the new folder. Started from a folder it can't write in, it says so in a message before anything else, then goes on. Started straight from inside the zip in Windows Explorer, only the program itself is unpacked, and Windows shows its own error about a missing file such as `python314.dll` instead: extract the whole zip first.)
+1. Extract the downloaded folder wherever you like, such as your Documents folder. Keep all the files and folders together. (Started from a temporary folder that holds all its files, Uncle Farmer says so in a message and closes; if you had already used it from there, copy its `settings.json` file and its `profiles`, `plans` and `scripts` folders into the new folder. Started from a folder it can't write in, it says so in a message before anything else, then goes on. Started straight from inside the zip in Windows Explorer, only the program itself is unpacked, and Windows shows its own error about a missing file such as `python314.dll` instead: extract the whole zip first.)
 2. Run `UncleFarmer.exe`. The first time you start it, Uncle Farmer offers to open Settings.
    (`bootstrap.exe` beside it installs updates and starts Uncle Farmer again afterwards; you don't need to start it yourself.)
 3. Open the **Game** tab in Settings. Select your Mist World folder (the one containing `mw.exe`), or start the game first and press **Find the running game** (with two games open, it offers the one that already has the agent).
@@ -393,7 +393,7 @@ wait, the character is left out of this chain (the saved chain keeps its order).
 character's game was lost and its run couldn't carry on for that reason: the chain then opens another game
 for the next character. A character whose game was lost, and whose run couldn't carry on, goes on at its
 new try from the place kept of its plan or script, not from its start, so what it had done (purchases,
-sales) isn't done again. Two characters of one
+sales) isn't done again; should the chain stop before that try, the place is forgotten. Two characters of one
 account on two different servers can be in together, and don't wait for each other.
 
 **Start the chain** works in the game selected in the Games list. The bot takes the first character not
@@ -2310,6 +2310,8 @@ Closed maps and maps inside dungeons are not included.
 
 You can also specify a particular cell on the selected map if you want to reach a more exact location.
 
+If the walk gets stuck, Uncle Farmer says so, with where your character stopped: it never says you have arrived when you haven't.
+
 **A cell inside a danger zone.** With **Farm inside poison, lava and fire zones when protected** ticked
 (Advanced, **Fighting** tab, **Danger zones and Polson Wetland**), **Walk to** can go to a cell inside a
 [danger zone](#danger-zones). Only the **Walk to** window goes in: a script's `go` and a private message's
@@ -3373,7 +3375,7 @@ The bot logs out the way you do (the setting menu, F1, then Switch account) and 
 
 The game lets an account in only once on each server. So when the wait is over and another character of the account is on that server (in one of your games, this one included, or about to be logged in), your character stays logged out until the account is free: Uncle Farmer says who has it, the Games list says **Logged out: waiting for its account to be free**, and **Log back in now** says why it still waits. It logs back in by itself as soon as the account is free, however long that takes; **Stop** ends the wait, and the character stays logged out. If you log that character back in yourself meanwhile, the bot simply goes on.
 
-It stays logged out in the same way while its game window is used: you play another character there (on whatever account), or, for a wait with no run, a run or a character chain is started in it. The Games list then says **... waits for this window to log back in**, and it logs back in once the window is back at the login screen. While you play another character there during a run's wait, the window is yours as during a pause: the game speaks, and your own Shift, Ctrl and Alt work in it.
+It stays logged out in the same way while its game window is used: you play another character there (on whatever account), another account sits there at its characters or in the server's queue, or, for a wait with no run, a run or a character chain is started in it. The Games list then says **... waits for this window to log back in**, and it logs back in once the window is back at the login screen. While you play another character there during a run's wait, before its minutes are over too, the window is yours within a few seconds, as during a pause: the game speaks, and your own Shift, Ctrl and Alt work in it. An account found at its characters once the minutes are over gets it in the same way. **Stop every bot** ends a wait with no run even when a run has started in its window; a **Stop** that comes while the login is under way says that it may still bring the character in.
 
 ### Using `come`
 

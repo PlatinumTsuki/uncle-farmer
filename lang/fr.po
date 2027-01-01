@@ -1819,6 +1819,11 @@ msgid ""
 msgstr ""
 "Chaîne de personnages : toutes les lignes sont désactivées, leur plan a été supprimé. Partie, Éléments désactivés les liste."
 
+msgid ""
+"Character chain: its game doesn't answer, so the chain goes on in another one"
+msgstr ""
+"Chaîne de personnages : son jeu ne répond pas, la chaîne continue donc dans un autre"
+
 msgid "Character chain: logging {old} out for {new}"
 msgstr "Chaîne de personnages : déconnexion de {old} pour {new}"
 
@@ -2209,6 +2214,11 @@ msgid ""
 "Couldn't carry on {what} for {name}: {why}. Its place is kept: Uncle Farmer offers it again at its next start today."
 msgstr ""
 "Impossible de reprendre {what} pour {name} : {why}. Sa place est gardée : Uncle Farmer la repropose à son prochain démarrage aujourd'hui."
+
+msgid ""
+"Couldn't carry on {what} for {name}: {why}. Its place is kept: the character chain carries on from there at its next try."
+msgstr ""
+"Impossible de reprendre {what} pour {name} : {why}. Sa place est gardée : la chaîne de personnages reprendra de là à son prochain essai."
 
 msgid "Couldn't change the game's settings: {err}"
 msgstr "Impossible de modifier les paramètres du jeu : {err}"
@@ -3341,6 +3351,11 @@ msgstr ""
 "Je ne reconnais pas la carte. Appuyez sur E dans le jeu, copiez avec Shift+C et envoyez : come <ce que vous avez copié>"
 
 msgid ""
+"I couldn't get to you: I'm stuck at {x}, {y} on {map}. Press E in the game, copy it with Shift+C and send: come <what you copied>"
+msgstr ""
+"Je n'ai pas pu vous rejoindre : je suis coincé en {x}, {y} sur {map}. Appuyez sur E dans le jeu, copiez avec Shift+C et envoyez : come <ce que vous avez copié>"
+
+msgid ""
 "I died on {map}. How do I come back? Send: respawn crystal, respawn map or respawn city"
 msgstr ""
 "Je suis mort sur {map}. Comment revenir ? Envoyez : respawn crystal, respawn map ou respawn city"
@@ -3441,6 +3456,11 @@ msgstr "Si mon équipe porte un autre nom, la &dissoudre et la recréer"
 
 msgid "If none of them is in the room, share with &anyone there"
 msgstr "Si aucun d'eux n'est dans la salle, partager avec &quiconque s'y trouve"
+
+msgid ""
+"If you have already used it from the temporary folder named below, also copy the settings.json file and the profiles, plans and scripts folders from there into the new folder."
+msgstr ""
+"Si vous l'avez déjà utilisé depuis le dossier temporaire indiqué ci-dessous, copiez aussi de là, dans le nouveau dossier, le fichier settings.json et les dossiers profiles, plans et scripts."
 
 msgid "Import character settings"
 msgstr "Importer les réglages du personnage"
@@ -8139,6 +8159,9 @@ msgstr "une annonce sur le serveur n'a pas été comprise : {line}"
 msgid "and {n} more"
 msgstr "et {n} de plus"
 
+msgid "another account is being used in this window"
+msgstr "un autre compte est utilisé dans cette fenêtre"
+
 msgid "another character came in"
 msgstr "un autre personnage est entré"
 
@@ -8810,11 +8833,17 @@ msgid ""
 msgstr ""
 "impossible d'aller chez le maître des talents ({why}) - les talents restent tels quels"
 
+msgid "couldn't get to {cell} on {map} - stuck at {at}"
+msgstr "impossible d'atteindre {cell} sur {map} - coincé en {at}"
+
 msgid "couldn't get to {name} - next one"
 msgstr "impossible d'atteindre {name} - au suivant"
 
 msgid "couldn't get to {npc}"
 msgstr "impossible d'atteindre {npc}"
+
+msgid "couldn't get to {npc} - stuck at {at}"
+msgstr "impossible d'atteindre {npc} - coincé en {at}"
 
 msgid "couldn't get to {place}: {why}"
 msgstr "impossible d'aller à {place} : {why}"
@@ -11585,6 +11614,11 @@ msgstr "arrêté avant le niveau suivant"
 msgid "stopped by you"
 msgstr "arrêté par vous"
 
+msgid ""
+"stopped by you during the wait: a login already under way may still bring the character back in"
+msgstr ""
+"arrêté par vous pendant l'attente : une connexion déjà en cours peut encore reconnecter le personnage"
+
 msgid "stopped by you during the wait: the character stays logged out"
 msgstr "arrêté par vous pendant l'attente : le personnage reste déconnecté"
 
@@ -13489,6 +13523,13 @@ msgid ""
 msgstr ""
 "cette version n'a pas l'action {action} (une version plus récente l'a ajoutée) : désactiver l'étape dans Réglages du personnage, Déclencheurs, ou l'exécuter avec la version qui l'a"
 
+msgid "this window is busy with {what}"
+msgstr "cette fenêtre est occupée par {what}"
+
+msgid "this window is in a character chain or an arnebia transfer"
+msgstr ""
+"cette fenêtre est dans une chaîne de personnages ou un transfert d'arnebia"
+
 msgid "threw away {list}"
 msgstr "jeté : {list}"
 
@@ -14622,6 +14663,9 @@ msgstr "{name} a pris la sortie vers {map} : le bot suit"
 msgid "{name} unmuted."
 msgstr "Son de {name} rétabli."
 
+msgid "{name} waits for this window to log back in"
+msgstr "{name} attend cette fenêtre pour se reconnecter"
+
 msgid "{name} was already muted."
 msgstr "Le son de {name} était déjà coupé."
 
@@ -14998,6 +15042,9 @@ msgstr "{n}. {action} — {state} ; délai {seconds} s ; doit réussir : {strict
 msgid "{opt} isn't a valid name pattern"
 msgstr "{opt} n'est pas un motif de nom valide"
 
+msgid "{other} is being played in this window"
+msgstr "quelqu'un joue {other} dans cette fenêtre"
+
 msgid ""
 "{other} is logged in now, not {name}: the run stops rather than farming as the wrong character"
 msgstr ""
@@ -15333,6 +15380,9 @@ msgstr "{what} (n'existe plus)"
 
 msgid "{what} (waiting for its account)"
 msgstr "{what} (attend son compte)"
+
+msgid "{what} (waiting for its window to be free)"
+msgstr "{what} (attend que sa fenêtre soit libre)"
 
 msgid "{what} ({n} min left)"
 msgstr "{what} (encore {n} min)"

@@ -146,6 +146,8 @@ For example:
 
 The last example takes your character to a specific cell on the map instead of simply arriving somewhere on it.
 
+When a walk gets stuck (`walk`, or the last stretch of `travel` or `go`), the bot says which cell it couldn't get to and where your character stopped, and the script goes on with its next line.
+
 ### What if two maps have the same name?
 
 Some maps share names ("Fertile Wilds" is two maps). A name that more than one map has is never guessed: the line stops with "unknown map (or several share that name; use the number)". Write the map number instead, or the name with its number in brackets, as the map list inside the plan editor shows it: `farm map="Fertile Wilds (1062)"`.

@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+**A walk that gets stuck says so** (untested in game)
+
+- **walk**, **go** and **travel** in a script, **Walk to**, a message's **home** and the way back at the end of a run no longer say you have arrived when the walk got stuck: they say which spot they couldn't reach and where you are. A script goes on with its next line, and whoever sent `home` to a farm hears it too.
+- Walking up to an NPC says "arrived" only when you are next to it, `come` answers that it is stuck instead of "Here, next to you", and an NPC whose places couldn't all be reached is no longer said not to be there.
+
+**Abandoned factory's conveyor belts** (untested in game)
+
+- The bot can now reach the whole factory. The walls that let you through one way only are read from the game's own map, so it takes each opening the way it goes and no longer pushes against a closed side. Turkey cave is read the same way and walks as before.
+
+**Waiting, Stop and the character chain** (untested in game)
+
+- During a `wait`, your character stays logged out while its game window is used (you play another character there, or another account is on) instead of failing five logins and stopping the run. During a run's wait, the window is then yours as in a pause: the game speaks, and your Shift, Ctrl and Alt work.
+- A `wait` with no run going can now be ended with **Stop** or **Stop every bot**. A **Stop** that comes during the login says that the character may still come in.
+- Character chain: a character whose game was lost now carries on at its new try from where it was, so what it had bought or sold is not done again. A chain you stop first forgets that place.
+- Character chain: when a lost game is not opened again, the chain goes on in another game instead of stopping.
+
 **Spanish, Turkish and Brazilian Portuguese are complete**
 
 - The lines that still showed in English in these three languages are now translated: about 1,300 in Spanish and in Turkish, and 600 in Brazilian Portuguese. No native speaker has read them yet.
@@ -35,7 +51,7 @@
 
 - A computer that stalls for a moment no longer closes a healthy game: when the link to a game goes silent, Uncle Farmer says so and tries a new one first, and carries on in that game without using one of the day's three restarts. **Stop** on that game cancels it, and a run you start there takes the game over.
 - The computer no longer goes to sleep by itself while the bot works or a schedule waits (the screen can still turn off). A box on Settings, Farming day turns this off.
-- Started from a temporary folder, Uncle Farmer now says so and closes. Started from a folder it can't write in, it says so and goes on. Opened straight from inside a zip in Windows Explorer, Windows still shows its own error first: extract the whole zip.
+- Started from a temporary folder, Uncle Farmer now says so and closes, and says to copy your settings, profiles, plans and scripts into the new folder. Started from a folder it can't write in, it says so and goes on. Opened straight from inside a zip in Windows Explorer, Windows still shows its own error first: extract the whole zip.
 - An update blocked by Windows security (an antivirus or Smart App Control) is now said plainly, with the fact that your version still works.
 
 **Chat** (untested in game)

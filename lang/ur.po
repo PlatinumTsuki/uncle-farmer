@@ -1809,6 +1809,11 @@ msgid ""
 msgstr ""
 "Kirdaaron ki chain: har row band hai, un ka plan mita diya gaya. Chalayein, Band kiye gaye items mein yeh sab hain."
 
+msgid ""
+"Character chain: its game doesn't answer, so the chain goes on in another one"
+msgstr ""
+"Kirdaaron ki chain: us ka game jawab nahi de raha, is liye chain doosre game mein aage barhti hai"
+
 msgid "Character chain: logging {old} out for {new}"
 msgstr "Kirdaaron ki chain: {new} ke liye {old} ko log out kiya ja raha hai"
 
@@ -2194,6 +2199,11 @@ msgid ""
 "Couldn't carry on {what} for {name}: {why}. Its place is kept: Uncle Farmer offers it again at its next start today."
 msgstr ""
 "{name} ke liye {what} jaari nahi rakh sake: {why}. Is ki jagah mehfooz hai: Uncle Farmer aaj apne agle start par dobara poochega."
+
+msgid ""
+"Couldn't carry on {what} for {name}: {why}. Its place is kept: the character chain carries on from there at its next try."
+msgstr ""
+"{name} ke liye {what} jaari nahi rakh sake: {why}. Is ki jagah mehfooz hai: kirdaaron ki chain apni agli koshish mein wahin se aage chalegi."
 
 msgid "Couldn't change the game's settings: {err}"
 msgstr "Game ki tarteeb badal nahi saka: {err}"
@@ -3322,6 +3332,11 @@ msgstr ""
 "Us se map nahi pata chal raha. Game mein E dabayein, Shift+C se copy karein aur bhejein: come <jo copy kiya>"
 
 msgid ""
+"I couldn't get to you: I'm stuck at {x}, {y} on {map}. Press E in the game, copy it with Shift+C and send: come <what you copied>"
+msgstr ""
+"main aap tak nahi pohanch saka: main {map} par {x}, {y} par phansa hua hoon. Game mein E dabao, Shift+C se copy karo aur bhejo: come <jo aap ne copy kiya>"
+
+msgid ""
 "I died on {map}. How do I come back? Send: respawn crystal, respawn map or respawn city"
 msgstr ""
 "Main {map} par mar gaya. Wapas kaise aaun? Bhejein: respawn crystal, respawn map ya respawn city"
@@ -3424,6 +3439,11 @@ msgstr ""
 msgid "If none of them is in the room, share with &anyone there"
 msgstr ""
 "Agar &in mein se koi kamre mein na ho, to wahan kisi ke saath bhi share karein"
+
+msgid ""
+"If you have already used it from the temporary folder named below, also copy the settings.json file and the profiles, plans and scripts folders from there into the new folder."
+msgstr ""
+"Agar aap ise neeche likhe temporary folder se pehle hi istemal kar chuke hain, to wahan se settings.json file aur profiles, plans aur scripts folders bhi naye folder mein copy karein."
 
 msgid "Import character settings"
 msgstr "Character settings import karein"
@@ -8079,6 +8099,9 @@ msgstr "server ke bare mein ek announcement samajh nahi aayi: {line}"
 msgid "and {n} more"
 msgstr "aur {n} mazeed"
 
+msgid "another account is being used in this window"
+msgstr "is window mein doosra account istemal ho raha hai"
+
 msgid "another character came in"
 msgstr "koi aur character andar aa gaya"
 
@@ -8750,11 +8773,17 @@ msgid ""
 msgstr ""
 "talent master tak nahin pahunch sake ({why}) - talents jaise hain waise rahenge"
 
+msgid "couldn't get to {cell} on {map} - stuck at {at}"
+msgstr "{map} par {cell} tak nahi pohanch sake - {at} par phans gaye"
+
 msgid "couldn't get to {name} - next one"
 msgstr "{name} tak nahi pohanch sake - agla"
 
 msgid "couldn't get to {npc}"
 msgstr "{npc} tak nahi pohanch sake"
+
+msgid "couldn't get to {npc} - stuck at {at}"
+msgstr "{npc} tak nahi pohanch sake - {at} par phans gaye"
 
 msgid "couldn't get to {place}: {why}"
 msgstr "{place} tak nahi pohanch sake: {why}"
@@ -11521,6 +11550,11 @@ msgstr "agle level se pehle ruk gaye"
 msgid "stopped by you"
 msgstr "aap ne rok diya"
 
+msgid ""
+"stopped by you during the wait: a login already under way may still bring the character back in"
+msgstr ""
+"intezar ke dauran aap ne roka: jo login pehle se chal raha hai woh character ko ab bhi wapas andar la sakta hai"
+
 msgid "stopped by you during the wait: the character stays logged out"
 msgstr "intezar ke dauran aap ne roka: character logout hi rahega"
 
@@ -13410,6 +13444,12 @@ msgid ""
 msgstr ""
 "is version mein action {action} nahi hai (kisi nayi version ne isay shamil kiya): Character settings, Triggers mein step band karein, ya us version se chalayein jis mein yeh hai"
 
+msgid "this window is busy with {what}"
+msgstr "yeh window {what} mein masroof hai"
+
+msgid "this window is in a character chain or an arnebia transfer"
+msgstr "yeh window kirdaaron ki chain ya arnebia ki muntaqili mein hai"
+
 msgid "threw away {list}"
 msgstr "{list} phenk diye"
 
@@ -14542,6 +14582,9 @@ msgstr "{name} ne {map} ka exit liya - peeche ja rahe hain"
 msgid "{name} unmuted."
 msgstr "{name} ki awaaz chalu ho gayi."
 
+msgid "{name} waits for this window to log back in"
+msgstr "{name} dobara login ke liye is window ka intezar kar raha hai"
+
 msgid "{name} was already muted."
 msgstr "{name} pehle se chup tha."
 
@@ -14914,6 +14957,9 @@ msgstr ""
 msgid "{opt} isn't a valid name pattern"
 msgstr "{opt} valid name pattern nahi hai"
 
+msgid "{other} is being played in this window"
+msgstr "is window mein {other} khela ja raha hai"
+
 msgid ""
 "{other} is logged in now, not {name}: the run stops rather than farming as the wrong character"
 msgstr ""
@@ -15248,6 +15294,9 @@ msgstr "{what} (ab maujood nahin)"
 
 msgid "{what} (waiting for its account)"
 msgstr "{what} (apne account ka intezar)"
+
+msgid "{what} (waiting for its window to be free)"
+msgstr "{what} (apni window khali hone ka intezar)"
 
 msgid "{what} ({n} min left)"
 msgstr "{what} ({n} minute baqi)"
