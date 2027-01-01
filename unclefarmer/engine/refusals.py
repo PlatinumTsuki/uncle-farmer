@@ -1,10 +1,12 @@
 """The game's "out of range" sound while farming: stop pressing at that monster, go to the nearest.
 
 Measured live (2026-11-26, two characters, an hour, castwatch): when an attack key is pressed at a
-target the server finds out of range, the game plays sound 1023 - every refused press, about every
-0.3 s, the "beep, beep, beep" a player hears. It came in bursts of 4 to 7 with the selected monster
-alive at 20.4 to 22.5 yards for a 20-yard skill, as it moved away after a fight broke off. The bot's
-own range check uses positions that can be a moment old; the game's refusal is the server's verdict.
+target out of range, the game plays sound 1023 - every refused press, about every 0.3 s, the "beep,
+beep, beep" a player hears. It came in bursts of 4 to 7 with the selected monster alive at 20.4 to
+22.5 yards for a 20-yard skill, as it moved away after a fight broke off. Past 20 tiles the game
+refuses a targeted skill itself, asking the server nothing (game.i.a, javap 2027-01-01; the sound is
+its ATK_FAILED, config/sid.ini, which other failed presses play too). The bot's own range check uses
+positions that can be a moment old; the game's refusal is made where it has the monster now.
 
 So the farm listens for that one sound on the bot's own connection (agent `soundlisten`, released
 when the connection closes). Heard, the monster selected then is left alone for REFUSED_FOR seconds
@@ -24,7 +26,7 @@ from . import listening
 if TYPE_CHECKING:
     from .bot import Bot
 
-OUT_OF_RANGE = 1023           # the sound of an attack the server refused for the distance
+OUT_OF_RANGE = 1023           # the sound of an attack refused for the distance (ATK_FAILED)
 REFUSED_FOR = 3.0             # seconds the monster is left alone after it
 
 

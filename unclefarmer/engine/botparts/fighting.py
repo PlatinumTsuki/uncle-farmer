@@ -1585,7 +1585,7 @@ class FightingMixin(Parts):
                          follow: bool = False, retry: bool = False) -> bool:
         """Validate the intended attack against the latest world and cast reports."""
         if refusals.heard(as_bot(self)):
-            # the server refused an attack at it for the distance (sound 1023): no more presses from
+            # an attack at it was refused for the distance (sound 1023): no more presses from
             # here; the farm loop takes the nearest monster (this one again, walked up to, later)
             refusals.note(as_bot(self), f.mid, str(f.mob.get("name") or "?"))
             self.leave(f.mid, "too far", refusals.REFUSED_FOR)
