@@ -758,6 +758,8 @@ def test_a_repair_on_a_trip_s_way_is_planned_from_where_it_ends(monkeypatch: pyt
         def restock_on_the_way(self) -> None:
             pass
 
+        _next_legs = travel_part.TravelMixin._next_legs  # pyright: ignore[reportPrivateUsage]
+
         def _plan_legs(self, mid: int, dst: int, cell: Any, avoid: set[Any]) -> list[dict[str, Any]]:
             self.planned.append(mid)
             self.where = dst
