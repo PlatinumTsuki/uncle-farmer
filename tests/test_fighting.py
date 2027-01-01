@@ -2581,13 +2581,13 @@ def test_a_free_channel_is_given_back_however_its_burst_ended(how: str) -> None:
 @pytest.mark.parametrize("others_hit_it", [False, True])
 def test_the_free_channel_is_still_free_between_its_presses(clock: Clock, others_hit_it: bool) -> None:
     # pressing takes the freed channel from the book: the checks between the presses then judged the
-    # cast as a channelled one and gave it up after one early press - past its range, or at a monster
-    # that others were hitting and we hadn't yet
+    # cast as a channelled one and gave it up after one early press - at a monster that others were
+    # hitting and we hadn't yet (here at the very edge of its range too)
     game = PickerGame(as_kind(PickerClock, clock), ["Fireball", "Pyroblast"], ["Blazing Combo"])
     book = SkillBook(as_parts(PickerBot(game)))
     pyroblast = book.skill("Pyroblast")
     assert pyroblast and pyroblast["range"]
-    mob = monster(-5, x=100.0 + (3.0 if others_hit_it else pyroblast["range"] + 1), hp=900)
+    mob = monster(-5, x=100.0 + (3.0 if others_hit_it else pyroblast["range"]), hp=900)
     presses: list[str] = []
 
     def cast_on_the_fifth(line: str) -> str:
@@ -2615,6 +2615,38 @@ def test_the_free_channel_is_still_free_between_its_presses(clock: Clock, others
     assert b._fight_burst(f, book, (pyroblast["key"], "Pyroblast")) is False
     assert len(presses) >= 5 and book.press_confirmed and b.skip == {}
     assert book.channel_retries == 0 and not book.channel_due and "Pyroblast" not in book.refused
+
+
+def test_the_free_channel_is_not_pressed_past_its_range(clock: Clock) -> None:
+    # the game sends no targeted skill past 20 tiles, free of its channel or not: a monster stepping
+    # past the 20 yards of Pyroblast ends the presses, and the free channel is kept for later
+    game = PickerGame(as_kind(PickerClock, clock), ["Fireball", "Pyroblast"], ["Blazing Combo"])
+    book = SkillBook(as_parts(PickerBot(game)))
+    pyroblast = book.skill("Pyroblast")
+    assert pyroblast and pyroblast["range"]
+    mob = monster(-5, x=100.0 + pyroblast["range"], hp=900)
+    presses: list[str] = []
+
+    def step_away(line: str) -> str:
+        presses.append(line)
+        mob["x"] = 100.0 + pyroblast["range"] + 1
+        return "tapped"
+
+    b = Bot(link=Link(send=step_away), prof=profile())
+    b.skillbook = book
+    b.stop_event = WaitEvent(clock)
+    b.clear_shot = lambda *a, **k: True  # type: ignore[method-assign]
+    b.entities = [mob]
+    f = fighting._Fight(b, mob)
+    b.fight_position(f, b.snap())
+    book.available_to_channel_without_penalty = True
+    book.pressed(pyroblast, clock.now)
+    assert b._fight_burst(f, book, (pyroblast["key"], "Pyroblast")) is False
+    assert len(presses) == 1 and f.press_block == "wait" and "Pyroblast" not in book.refused
+    assert book.channel_due                                   # given back once no report can come
+    clock.advance(combat.PENDING_CAST_WINDOW)
+    book.read_casts(ME)
+    assert book.available_to_channel_without_penalty
 
 
 _DOT_FOLLOW_CASES = [

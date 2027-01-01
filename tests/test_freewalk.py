@@ -1156,12 +1156,13 @@ def test_a_cast_reported_late_on_the_way_is_counted_once_and_not_refused(clock: 
     assert w.sb.refused == [] and w.sb.restored == [] and on.f.refused_run == 0
 
 
-def test_a_freed_channel_past_its_range_is_still_pressed_again_on_the_way(clock: Clock,
-                                                                        monkeypatch: pytest.MonkeyPatch) -> None:
-    # freed of its channel it is judged as one (no range to wait for): 9 tiles off, its own reach 5
+@pytest.mark.parametrize("reach, keys", [(20, ["j"]), (5, [])])
+def test_a_freed_channel_is_pressed_again_on_the_way_only_within_its_range(
+        clock: Clock, monkeypatch: pytest.MonkeyPatch, reach: int, keys: list[str]) -> None:
+    # freed of its channel it has no channel to wait for, and the range it always has: 9 tiles off
     w, on = walking_fight(clock, monkeypatch)
     w.sb.cls, w.sb.takes, w.sb.press_confirmed = "Elf", False, False
-    w.sb.info = {"Pyroblast": {"name": "Pyroblast", "range": 5, "cast": 2.0}}
+    w.sb.info = {"Pyroblast": {"name": "Pyroblast", "range": reach, "cast": 2.0}}
     on.trying, on.pressed_at = ("j", "Pyroblast", clock.now), clock.now - 1.0
     on.press_again(as_kind(combat.SkillBook, w.sb), "j", "Pyroblast", clock.now, clock.now)
-    assert w.b.keys_pressed == ["j"] and not on.over
+    assert w.b.keys_pressed == keys and not on.over

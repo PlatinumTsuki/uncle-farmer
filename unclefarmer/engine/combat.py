@@ -626,7 +626,7 @@ class SkillBook:
 
     def unpenalized(self, s: Skill) -> bool:
         """One of the class's combo channels while a combo has freed it of its channel (Pyroblast
-        after Blazing Combo): instant, ready, and pressed past its range."""
+        after Blazing Combo): instant and ready, with the range it always has."""
         return s.get("name") in self.class_play.combo_channels and self.available_to_channel_without_penalty
 
     def _channeling_restricted(self, s: Skill) -> bool:
@@ -823,10 +823,8 @@ class SkillBook:
         """Whether this skill's own range reaches a target that far away. A cast from past it is
         refused by the server (the fight then only wastes a burst), so the distance is measured
         against the skill's range exactly: the 0.5 that used to be added let a 20-yard skill be
-        pressed at 20.5 (live: a Hunter whose monster stepped past 20 kept casting at it).
-        Pyroblast after Fire Impact is the one skill allowed past its range (unpenalized channel)."""
-        if self.unpenalized(s):
-            return True
+        pressed at 20.5 (live: a Hunter whose monster stepped past 20 kept casting at it). A channel
+        a combo freed (unpenalized) has the same range: past TARGET_REACH the game sends nothing."""
         r = s.get("range")
         return r is None or dist <= r
 

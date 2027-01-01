@@ -1400,22 +1400,18 @@ def test_follow_key_overwrites_with_pyroblast_and_falls_back_on_miss(clock: Cloc
     assert sb.follow_key() == base_key
 
 
-def test_unpenalized_channeling_allows_sb_pick_at_long_range(clock: Clock) -> None:
-    """When available_to_channel_without_penalty is True, sb.pick is allowed to select Pyroblast
-    even when distance is beyond normal base reach (e.g. 25 yards)."""
+def test_a_freed_channel_reaches_no_farther_than_its_skill(clock: Clock) -> None:
+    """A freed Pyroblast goes without its channel, not farther: past its 20 yards the game sends
+    nothing, so it isn't picked there."""
     g = Game(clock, ["Fireball", "Fire Impact", "Pyroblast", "Blazing Storm"], ["Elven Fire", "Blazing Combo"], version=28)
     b = Bot(g)
     sb = combat.SkillBook(as_parts(b))
 
-    mob_far: dict[str, Any] = {"id": -2, "x": 75, "y": 50, "hp": 66000, "maxhp": 66000}
-    snap_far: dict[str, Any] = {
+    mob: dict[str, Any] = {"id": -2, "x": 75, "y": 50, "hp": 66000, "maxhp": 66000}
+    snap: dict[str, Any] = {
         "self": {"id": ME, "x": 50, "y": 50, "hp": 100000, "maxhp": 100000},
-        "entities": [mob_far],
+        "entities": [mob],
     }
-    # Initially without permission: not in range at 25 yards
-    assert sb.available_to_channel_without_penalty is False
-    assert sb.pick(snap_far, mob_far) is None
-
     # Trigger unpenalized state via Fireball crit + Fire Impact crit
     clock.advance(1.2)
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fireball", "hits": [[-1, 5, 25000]]}, ME)
@@ -1423,9 +1419,13 @@ def test_unpenalized_channeling_allows_sb_pick_at_long_range(clock: Clock) -> No
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fire Impact", "hits": [[-1, 5, 37000]]}, ME)
     assert sb.available_to_channel_without_penalty is True
 
-    # In unpenalized state: sb.pick is allowed at long range and returns Pyroblast
+    # 25 yards: nothing of ours reaches it
     clock.advance(1.2)
-    pick = sb.pick(snap_far, mob_far)
+    assert sb.pick(snap, mob) is None
+
+    # 20 yards: the freed Pyroblast goes
+    mob["x"] = 70
+    pick = sb.pick(snap, mob)
     assert isinstance(pick, tuple) and pick[1] == "Pyroblast"
 
 

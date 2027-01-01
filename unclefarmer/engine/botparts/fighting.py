@@ -1765,8 +1765,8 @@ class FightingMixin(Parts):
         free = picked[1] in classplay.of(sb.cls).combo_channels      # (only ever picked freed of its channel)
         if skill.get("role") not in combat.CALM_ROLES:
             # (pressing took the freed channel from the book: it is still judged as one between the
-            # presses, past its range and with no channel to wait for)
-            aimed = dict(skill, range=None, cast=None) if free else skill
+            # presses, with no channel to wait for)
+            aimed = dict(skill, cast=None) if free else skill
             self.burst_check = lambda: self.fight_can_press(f, aimed, retry=True)
         try:
             self.burst_skill = picked[1]
@@ -2165,8 +2165,8 @@ class _OnTheWay:
             f.refused_run += skill.get("role") not in combat.CALM_ROLES
         elif now - self.pressed_at >= self.PRESS_AGAIN:
             f.press_block = None
-            # (the freed channel is judged as one: past its range, with no channel to wait for)
-            aimed = dict(skill, range=None, cast=None) if free else skill
+            # (the freed channel is judged as one, with no channel to wait for)
+            aimed = dict(skill, cast=None) if free else skill
             if skill.get("role") in combat.CALM_ROLES or b.fight_can_press(f, aimed):
                 b.key(key)
                 self.pressed_at = b.clock.time()
