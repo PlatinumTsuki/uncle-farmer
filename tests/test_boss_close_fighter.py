@@ -5,17 +5,23 @@ at the start of a run that fights (engine/bossrange tell_close_fighter, engine/r
 
 from __future__ import annotations
 
+import os
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from conftest import Clock, as_bot
+from conftest import Clock, as_bot, returning, stand_in
 from test_classplay import book
 
-from unclefarmer.engine import bossrange, runner
+from unclefarmer.engine import bossrange, runner, script
 from unclefarmer.engine.script import parse
 
 LINE = '"Keep my distance while fighting a boss" changes nothing for this character: it fights from close by'
+
+
+def heard_as(heard: list[object]) -> Any:
+    """In tell_close_fighter's place: the bot of each call, into heard."""
+    return stand_in(bossrange.tell_close_fighter, lambda bot, healing=False: heard.append(bot))
 
 
 def told(skills: list[str], **prof: Any) -> list[str]:
@@ -58,22 +64,71 @@ def test_the_others_are_not(skills: list[str], prof: dict[str, Any]) -> None:
 ])
 def test_only_a_run_that_fights_says_it(monkeypatch: pytest.MonkeyPatch, text: str, said: bool) -> None:
     heard: list[object] = []
-    monkeypatch.setattr(bossrange, "tell_close_fighter", heard.append)
+    monkeypatch.setattr(bossrange, "tell_close_fighter", heard_as(heard))
     main, subs, _on_stop = parse(text)
-    script: Any = SimpleNamespace(main=main, subs=subs)
+    lines: Any = SimpleNamespace(main=main, subs=subs)
     bot: Any = SimpleNamespace(p={"boss_fight_keep": True}, check_only=False)
     host: Any = SimpleNamespace(walk=False)
-    runner.Run._tell_close_fighter(host, bot, script)
+    runner.Run._tell_close_fighter(host, bot, lines)
     assert bool(heard) is said
 
 
 def test_a_walk_a_check_or_the_box_unticked_says_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
     main, subs, _on_stop = parse("farm")
-    script: Any = SimpleNamespace(main=main, subs=subs)
+    lines: Any = SimpleNamespace(main=main, subs=subs)
     heard: list[object] = []
-    monkeypatch.setattr(bossrange, "tell_close_fighter", heard.append)
+    monkeypatch.setattr(bossrange, "tell_close_fighter", heard_as(heard))
     for walk, check, ticked in ((True, False, True), (False, True, True), (False, False, False)):
         bot: Any = SimpleNamespace(p={"boss_fight_keep": ticked}, check_only=check)
         host: Any = SimpleNamespace(walk=walk)
-        runner.Run._tell_close_fighter(host, bot, script)
+        runner.Run._tell_close_fighter(host, bot, lines)
     assert heard == []
+
+
+@pytest.mark.parametrize("skills, said", [
+    (["Bash"], True),                  # a melee class: nothing to keep, healing or not
+    (["Heal"], False),                 # a healer with no attack on its keys keeps it all the same
+    (["Fireball"], False),
+])
+def test_a_follower_that_only_heals_is_told_only_for_a_melee_class(skills: list[str], said: bool) -> None:
+    _g, b, _sb = book(Clock(), skills, {"boss_fight_keep": True})
+    b.skillbook = None                                        # type: ignore[attr-defined]
+    b.lines.clear()
+    bossrange.tell_close_fighter(as_bot(b), healing=True)
+    assert b.lines == ([LINE] if said else [])
+
+
+@pytest.mark.parametrize("text, role, healing", [
+    ("follow Bob", "heal", True),
+    ("follow Bob", "both", False),
+    ("follow Bob role=heal", "both", True),
+    ("follow Bob role=attack", "heal", False),
+    ("follow Bob role=heal\nfollow Bob", "both", False),
+    ("repeat 2\n  follow Bob role=heal\nend", "both", True),
+    ("farm\nfollow Bob role=heal", "heal", False),
+])
+def test_a_run_that_only_follows_to_heal_says_so(monkeypatch: pytest.MonkeyPatch, text: str, role: str,
+                                                 healing: bool) -> None:
+    told_as: list[bool] = []
+    monkeypatch.setattr(bossrange, "tell_close_fighter",
+                        stand_in(bossrange.tell_close_fighter, lambda bot, healing=False: told_as.append(healing)))
+    main, subs, _on_stop = parse(text)
+    lines: Any = SimpleNamespace(main=main, subs=subs)
+    bot: Any = SimpleNamespace(p={"boss_fight_keep": True, "follow_role": role}, check_only=False)
+    host: Any = SimpleNamespace(walk=False)
+    runner.Run._tell_close_fighter(host, bot, lines)
+    assert told_as == [healing]
+
+
+def test_a_run_s_start_says_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    heard: list[object] = []
+    monkeypatch.setattr(bossrange, "tell_close_fighter", heard_as(heard))
+    monkeypatch.setattr(script.Runner, "run", stand_in(script.Runner.run, lambda self: None))
+    run = runner.Run('farm', "Caves", os.getpid(), lambda line, speak, run: None, lambda reason, run: None)
+    run.kind = "errand"                                       # (no start of its own before the lines)
+    bot: Any = SimpleNamespace(p={"boss_fight_keep": True}, check_only=False, finish=lambda: None)
+    monkeypatch.setattr(run, "_out_of_danger_at_start", returning(None))
+    monkeypatch.setattr(run, "_team_at_end", returning(False))
+    run.bot = bot
+    assert run._play(bot) is None
+    assert heard == [bot]

@@ -107,10 +107,16 @@ def _walk_up(bot: Bot, name: str, cell: tuple[int, int], near: int = NEAR) -> st
     """Walk towards cell, stopping as soon as the player is within near (NEAR, or the distance the
     player chose), or has moved on more than GAP from the cell (walking on to where they were left
     us trailing behind; the caller aims again at where they are now). In a danger zone, only up to
-    its edge, aimed again only when that edge spot moves."""
+    its edge, aimed again only when that edge spot moves. By a boss we keep off (bossrange.held_off),
+    only up to the steps kept."""
     spot = hazards.safe_spot(bot, *cell)
+    if bossrange.held_off(bot, spot):
+        bot.sleep(0.3)        # (as close as we go: a look again in a moment, never a busy loop)
+        return "near"
 
     def close(me: dict[str, Any]):
+        if bossrange.held_off(bot, spot, me):
+            return True
         p = find_player(bot.snap(), name)
         if p is None:
             return False
@@ -221,8 +227,12 @@ def _look_for(bot: Bot, name: str, where: Sighting) -> None:
               x=x, y=y))
     if bot.map_id() != mid:
         bot.travel(mid, hazards.safe_spot(bot, x, y, mid))
-    else:
-        bot.walk_to(hazards.safe_spot(bot, x, y, mid), near=lambda me: find_player(bot.snap(), name) is not None)
+        return
+    spot = hazards.safe_spot(bot, x, y, mid)
+    if bossrange.held_off(bot, spot):       # (by a boss we keep off, and as close as we go)
+        bot.sleep(0.3)
+        return
+    bot.walk_to(spot, near=lambda me: find_player(bot.snap(), name) is not None or bossrange.held_off(bot, spot, me))
 
 
 def parse_location(text: str):
@@ -729,7 +739,8 @@ def _follow_where_known(bot: Bot, name: str, here: int, me: dict[str, Any]) -> t
 
 def _after_them(bot: Bot, name: str, here: int, me: dict[str, Any], seen: tuple[int, float, float]) -> str | None:
     """They left our view on this map: through the exit they stood by ("exit"), or walk to where
-    they were last seen ("walked"). None when we are there already."""
+    they were last seen ("walked"). None when we are there already - or, by a boss we keep off, as
+    close as we go (bossrange.held_off): the wait for them starts then."""
     e = _exit_taken(here, (seen[1], seen[2]))
     if e and poisonmap.stays_out(bot, e["dest"]):
         poisonmap.wait_before(bot, name)
@@ -740,7 +751,9 @@ def _after_them(bot: Bot, name: str, here: int, me: dict[str, Any], seen: tuple[
         return "exit"
     cell = (int(seen[1]), int(seen[2]))
     spot = hazards.safe_spot(bot, cell[0], cell[1], here)    # (the very spot _walk_up walks to: in a zone,
-    if math.hypot(me["x"] - spot[0], me["y"] - spot[1]) > NEAR:        # as near as its edge)
+    if bossrange.held_off(bot, spot, me):        # as near as its edge; by a boss we keep off, as near as
+        return None                              # we go, else we went back and forth for ever)
+    if math.hypot(me["x"] - spot[0], me["y"] - spot[1]) > NEAR:
         _walk_up(bot, name, cell)
         return "walked"
     return None

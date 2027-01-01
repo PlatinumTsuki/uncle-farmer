@@ -1020,12 +1020,16 @@ class Run(threading.Thread):
 
     def _tell_close_fighter(self, bot: Bot, script: Runner) -> None:
         """"Keep my distance while fighting a boss" (engine/bossrange): at the start of a run that fights
-        (a farm, a dungeon, a follow), a character that fights from close by hears it changes nothing."""
+        (a farm, a dungeon, a follow), a character that fights from close by hears it changes nothing.
+        A follower that only heals keeps it all the same (a melee class aside)."""
         p: dict[str, Any] = getattr(bot, "p", None) or {}
         if self.walk or getattr(bot, "check_only", False) or not p.get("boss_fight_keep"):
             return
-        if triggers.farms(script.main, script.subs) or triggers.farms_public(script.main, script.subs):
+        if triggers.farms(script.main, script.subs):
             bossrange.tell_close_fighter(bot)
+        elif triggers.farms_public(script.main, script.subs):     # (a follow, and no farm line)
+            roles = triggers.follow_roles(script.main, script.subs, str(p.get("follow_role", "both")))
+            bossrange.tell_close_fighter(bot, healing=roles == {"heal"})
 
     def _before_the_script(self, bot: Bot, script: Runner) -> None:
         """What a plan or script does before its own lines: for one that farms, the Team tab's start,

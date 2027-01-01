@@ -15,9 +15,10 @@ from conftest import as_bot, returning, stand_in
 from test_boss_range import MID, Clock, Hunter, boss, field
 from test_walk_obstacles import cells_walked
 
+from unclefarmer import atlas
 from unclefarmer.atlaslib import MapModel
 from unclefarmer.clock import CLOCK
-from unclefarmer.engine import bossrange, follow, teamheal
+from unclefarmer.engine import bossrange, follow, teamheal, zonewalk
 
 REACH = 15.0                       # the heals' reach (teamheal.REACH, no heal in these)
 
@@ -247,3 +248,235 @@ def test_the_follow_loop_looks_for_the_boss_before_its_walks(
     assert len(b.walked) == 1 and order == ["after Bob True", "after Bob True"]
     assert far(b.at(), (48, 50)) >= 18
     assert MID == b.map_id()
+
+
+# ------------------------------------------------------------ the walks that end by a boss we keep off
+class Stepper(Follower):
+    """A Follower whose walks go cell by cell, each looked at, as the real ones do."""
+
+    def walk_to(self, cell: tuple[float, float], map_change: bool = False, near: Any = None) -> str:
+        goal = (int(cell[0]), int(cell[1]))
+        here = (int(self.self_["x"]), int(self.self_["y"]))
+        hops = self._walk_plan_off(atlas.model(MID), MID, here, goal, True, False, replan=False) or []
+        self.plans.append((here, hops))
+        at = here
+        for hop in hops:
+            for _a, c in atlas.model(MID).diag_steps(at, hop):
+                self.self_["x"], self.self_["y"] = float(c[0]), float(c[1])
+                if near is not None and near(self.self_):
+                    self.walked.append(c)
+                    return "near"
+            at = hop
+        self.self_["x"], self.self_["y"] = float(goal[0]), float(goal[1])
+        self.walked.append(goal)
+        return "arrived"
+
+
+class Over(Exception):
+    pass
+
+
+def loop(b: Follower, monkeypatch: pytest.MonkeyPatch, clock: Clock, looks: int) -> list[str]:
+    """The follow loop for so many looks: the waits for the team leader it came to."""
+    left = iter(range(looks))
+
+    def check() -> None:
+        if next(left, None) is None:
+            raise Over
+
+    def sleep(seconds: float) -> None:
+        b.slept.append(seconds)
+        clock.advance(seconds)
+    waited: list[str] = []
+
+    def wait(bot: Any, name: str, why: str) -> None:
+        waited.append(why)
+        raise Over
+    b.check = check                                                  # type: ignore[method-assign]
+    b.sleep = sleep                                                  # type: ignore[method-assign]
+    b.day_gate = lambda: None                                        # type: ignore[attr-defined]
+    monkeypatch.setattr(follow.hazards, "guard", returning(False))
+    monkeypatch.setattr(follow.poisonmap, "follow_round", returning(False))
+    monkeypatch.setattr(follow, "_to_the_blacksmith", returning(False))
+    monkeypatch.setattr(follow, "_wait_for_leader", stand_in(follow._wait_for_leader, wait))  # pyright: ignore[reportPrivateUsage]
+    with pytest.raises(Over):
+        follow._follow(as_bot(b), "Bob")                             # pyright: ignore[reportPrivateUsage]
+    return waited
+
+
+def test_a_player_gone_from_view_by_the_boss_is_not_walked_back_to(
+        clock: Clock, ground: MapModel, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Bob, beside a boss, is put out of view (a death, a stone): the follower keeps its distance and
+    waits for him, never back and forth between the two for ever."""
+    b = Stepper([player(50, 50), worm(48, 50)], me=(68.0, 50.0))
+    seen_him: list[bool] = []
+
+    def gone(snap: Any = None) -> list[Any]:
+        if seen_him:
+            b.entities[:] = [e for e in b.entities if e["kind"] != "player"]
+        seen_him.append(True)
+        return []
+    b.count_kills = gone                                             # type: ignore[method-assign]
+    b.keep_up()                                                      # (he is there: the distance kept)
+    b.entities[:] = [e for e in b.entities if e["kind"] != "player"]
+    b.self_.update(x=40.0, y=50.0)                                   # too close to it, as a move may leave us
+
+    real = follow._follow_where_known                                # pyright: ignore[reportPrivateUsage]
+    monkeypatch.setattr(follow, "_follow_where_known", stand_in(real, lambda bot, name, here, me: None))  # pyright: ignore[reportPrivateUsage]
+    monkeypatch.setattr(follow, "_last_seen", returning((MID, 50.0, 50.0, 1.0)))
+    b.walked.clear()
+    waited = loop(b, monkeypatch, clock, 400)
+    assert waited == ["lost sight of Bob"]
+    assert len(b.walked) <= 3 and far(b.at(), (48, 50)) >= 17
+    assert all(far(w, (48, 50)) >= 17 for w in b.walked)
+
+
+def test_seen_standing_by_the_boss_then_gone_the_follower_waits(
+        clock: Clock, ground: MapModel, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The same, Bob's last place learnt by the loop itself (in view once, then gone)."""
+    b = Stepper([player(50, 50), worm(48, 50)], me=(68.0, 50.0))
+    looks: list[int] = []
+    real_snap = b.snap
+
+    def snap() -> dict[str, Any]:
+        looks.append(1)
+        if len(looks) > 3:
+            b.entities[:] = [e for e in b.entities if e["kind"] != "player"]
+        return real_snap()
+    b.snap = snap                                                    # type: ignore[method-assign]
+    waited = loop(b, monkeypatch, clock, 400)
+    assert waited == ["lost sight of Bob"] and len(b.walked) <= 2
+    assert all(far(w, (48, 50)) >= 17 for w in b.walked)
+
+
+def test_a_player_out_of_view_by_the_boss_is_come_to_only_up_to_the_steps_kept(
+        clock: Clock, ground: MapModel, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Bob, known from one of our games, stands beside the boss: the walk to him ends at the steps kept,
+    and no walk after that brings us closer."""
+    b = Stepper([worm(48, 50)], me=(95.0, 50.0))
+    b.locate = lambda name: (MID, 50, 50)                            # type: ignore[attr-defined]
+    me = b.snap()["self"]
+    for _i in range(4):
+        assert follow._follow_where_known(as_bot(b), "Bob", MID, me)  # pyright: ignore[reportPrivateUsage]
+        clock.advance(1.0)
+    assert 18 <= far(b.at(), (48, 50)) <= 21.5
+    assert len(b.walked) == 1 and len(b.slept) >= 3                  # (no busy loop meanwhile)
+    b.self_.update(x=95.0, y=50.0)
+    follow._look_for(as_bot(b), "Bob", (MID, 50.0, 50.0, 1.0))       # pyright: ignore[reportPrivateUsage]
+    assert 18 <= far(b.at(), (48, 50)) <= 21.5
+    walks = len(b.walked)
+    follow._look_for(as_bot(b), "Bob", (MID, 50.0, 50.0, 1.0))       # pyright: ignore[reportPrivateUsage]
+    assert len(b.walked) == walks
+
+
+def test_a_teammate_s_position_by_the_boss_is_come_to_only_up_to_the_steps_kept(
+        clock: Clock, ground: MapModel, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(follow, "teammate_position", returning((50, 50)))
+    b = Stepper([worm(48, 50)], me=(95.0, 50.0))
+    follow._follow_where_known(as_bot(b), "Bob", MID, b.snap()["self"])  # pyright: ignore[reportPrivateUsage]
+    assert 18 <= far(b.at(), (48, 50)) <= 21.5
+
+
+def test_asked_to_come_we_walk_right_up_even_by_a_boss(clock: Clock, ground: MapModel) -> None:
+    b = Stepper([worm(48, 50)], me=(95.0, 50.0))
+    b.coming = True                                                  # a `come` while following
+    b.locate = lambda name: (MID, 52, 50)                            # type: ignore[attr-defined]
+    follow._follow_where_known(as_bot(b), "Bob", MID, b.snap()["self"])  # pyright: ignore[reportPrivateUsage]
+    assert far(b.at(), (52, 50)) <= 4
+    assert bossrange.walk_stop(as_bot(b), (52.0, 50.0)) is None
+
+
+def test_the_walk_from_another_map_stops_at_the_steps_kept(clock: Clock, ground: MapModel) -> None:
+    b = Stepper([worm(48, 50)], me=(95.0, 50.0))
+    assert zonewalk.last_stretch(as_bot(b), {"do": "walk", "map": MID, "cell": [50, 50]}) == "near"
+    assert 18 <= far(b.at(), (48, 50)) <= 21.5
+    b.following = None                                               # any other walk: as ever
+    assert zonewalk.last_stretch(as_bot(b), {"do": "walk", "map": MID, "cell": [50, 50]}) == "arrived"
+
+
+def test_in_a_fight_the_move_off_the_boss_stays_in_the_heals_reach_of_the_player(
+        clock: Clock, ground: MapModel) -> None:
+    b = Follower([player(62, 50), worm(48, 50)], me=(44.0, 50.0), follow_role="both")
+    snap = b.snap()
+    got = bossrange.fought(as_bot(b), snap, -1)
+    assert got is not None and bossrange.step(as_bot(b), snap, -1, got, 19.0)
+    assert 17 <= far(b.at(), (48, 50)) <= 19.5 and far(b.at(), (62, 50)) <= REACH
+
+
+def test_the_healer_keeps_the_team_in_reach_too(clock: Clock, ground: MapModel,
+                                                monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(teamheal, "heal_reach", returning(20.0))
+    ann = dict(player(48, 68), id=51, name="Ann")
+    b = Follower([player(66, 50), ann, worm(48, 50)], me=(82.0, 50.0))
+    b.team_names = {"ann"}                                           # type: ignore[attr-defined]
+    b.keep_up()
+    assert far(b.at(), (48, 50)) >= 18 and far(b.at(), (66, 50)) <= 20 and far(b.at(), (48, 68)) <= 20
+
+
+def test_in_reach_of_the_player_but_not_of_a_teammate_it_moves_to_both(
+        clock: Clock, ground: MapModel, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(teamheal, "heal_reach", returning(20.0))
+    ann = dict(player(48, 68), id=51, name="Ann")
+    b = Follower([player(66, 50), ann, worm(48, 50)], me=(68.0, 50.0))
+    b.team_names = {"ann"}                                           # type: ignore[attr-defined]
+    b.keep_up()
+    assert len(b.walked) == 1 and far(b.at(), (66, 50)) <= 20 and far(b.at(), (48, 68)) <= 20
+    clock.advance(5.0)
+    b.keep_up()
+    assert len(b.walked) == 1                                        # both in reach: it stays
+
+
+def test_a_healer_with_no_attack_on_its_keys_keeps_the_distance_too(clock: Clock, ground: MapModel) -> None:
+    b = Follower([player(50, 50), worm(48, 50)], me=(46.0, 50.0), attack_range="auto")
+    assert bossrange.follow_kept(as_bot(b)) == 19.0
+    b.keep_up()
+    assert far(b.at(), (48, 50)) >= 18
+    b.p["follow_role"] = "both"                                      # it attacks from close by: as before
+    assert bossrange.follow_kept(as_bot(b)) is None
+
+
+def test_waiting_for_the_leader_a_boss_come_close_is_moved_off(
+        clock: Clock, ground: MapModel, monkeypatch: pytest.MonkeyPatch) -> None:
+    b = Follower([worm(48, 50)], me=(44.0, 50.0))
+    looks = iter(range(1))
+
+    def check() -> None:
+        if next(looks, None) is None:
+            raise Over
+    b.check = check                                                  # type: ignore[method-assign]
+    monkeypatch.setattr(follow.poisonmap, "follow_round", returning(False))
+    monkeypatch.setattr(follow, "_to_the_blacksmith", returning(False))
+    monkeypatch.setattr(follow, "teleport", returning(False))
+    with pytest.raises(Over):
+        follow._wait_for_leader(as_bot(b), "Bob", "lost sight of Bob")   # pyright: ignore[reportPrivateUsage]
+    assert far(b.at(), (48, 50)) >= 18
+
+
+def test_the_walk_to_where_they_were_goes_round_the_boss(
+        clock: Clock, ground: MapModel, monkeypatch: pytest.MonkeyPatch) -> None:
+    b = Follower([worm(48, 50)], me=(20.0, 50.0))
+    planned: list[bool] = []
+
+    def after(bot: Any, name: str, here: int, me: dict[str, Any], seen: Any) -> str:
+        planned.append(bot.__dict__.get("walk_keep_off") is not None)
+        return "walked"
+    monkeypatch.setattr(follow, "_after_them", stand_in(follow._after_them, after))  # pyright: ignore[reportPrivateUsage]
+    where = iter([(MID, 80.0, 50.0)])                                # the team phrase, once
+    monkeypatch.setattr(follow, "_follow_where_known",
+                        stand_in(follow._follow_where_known, lambda bot, name, here, me: next(where, None)))  # pyright: ignore[reportPrivateUsage]
+    loop(b, monkeypatch, clock, 3)
+    assert planned and all(planned)
+
+
+def test_a_healer_s_walk_round_the_boss_leaves_the_pet_alone(
+        clock: Clock, ground: MapModel, monkeypatch: pytest.MonkeyPatch) -> None:
+    kept_pets: list[str] = []
+    monkeypatch.setattr(bossrange.pets, "look_after",
+                        stand_in(bossrange.pets.look_after, lambda b, snap: kept_pets.append("pet")))
+    b = Follower([player(50, 50), worm(48, 50)], me=(46.0, 50.0))
+    b.keep_up()
+    assert b.walked and b.near_said and kept_pets == []
+    b = Follower([player(50, 50), worm(48, 50)], me=(46.0, 50.0), follow_role="attack")
+    monkeypatch.setattr(follow, "help_target", returning(None))
+    b.keep_up()
+    assert b.walked and kept_pets                                    # one that fights looks after it
