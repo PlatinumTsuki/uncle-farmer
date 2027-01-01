@@ -466,7 +466,9 @@ class RunsMixin(FrameParts):
         if run is not None and game != picked:       # said: it isn't the picked game that is busy
             error(self, _("{who}'s game is busy with {what}", who=settings.profile_display(login), what=run.title))
             return None
-        login_starts(self).pop(login, None)          # (one that waited is started now)
+        old = login_starts(self).pop(login, None)    # (one that waited is started now...
+        if old is not None and old.item != item:
+            self._say_wont_start(login, old.item)    # ... or dropped for another one, said)
         answer = self.start(game, item, profile=login)
         run = self.runs.get(game)
         if game != picked and run is not None:
@@ -528,10 +530,12 @@ class RunsMixin(FrameParts):
         pid = next((g[0] for g in self.games if settings.is_profile_of(g[1], profile)), None)
         if pid is None:                              # a login is still to come
             holders = account_holders(self, profile, waiting_scripts=False)
-            new = next((holder for holder in holders if holder not in wait.held), None)
+            # (one held then whose run has only stopped since is no new one)
+            new = next((name for name, running in holders
+                        if (name, running) not in wait.held and (running or (name, True) not in wait.held)), None)
             if new is not None:
                 self._say_not_started(profile, item, _("{other} is using the same account",
-                                                       other=settings.profile_display(new[0])))
+                                                       other=settings.profile_display(new)))
                 return None
             pid, why, give_up = self._awaited_game(profile, wait)
             if give_up:

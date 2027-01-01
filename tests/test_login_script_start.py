@@ -344,6 +344,30 @@ def test_the_character_that_was_in_when_it_was_asked_does_not_hold_it_back() -> 
     assert started(frame) == [(9, "night", BOB)]
 
 
+def test_that_character_s_farm_stopped_meanwhile_does_not_hold_it_back() -> None:
+    farm = Run("", "Caves", 1)
+    farm.profile = HERO
+    frame = Frame((1, HERO), runs={1: farm})                # farming on the same account when asked
+    press(frame)
+    assert list(frame.login_starts) == [BOB] and frame.opened == 1
+    del frame.runs[1]                                       # stopped, or ended: Hero stays in that game
+    frame.games.append((101, None, ""))
+    frame.opened_games.pop(101)
+    tick(frame)
+    assert started(frame) == [(101, "night", BOB)] and frame.login_starts == {}
+
+
+def test_another_script_started_at_once_says_the_waiting_one_won_t_start() -> None:
+    frame = Frame((1, HERO))
+    frame.items = [NIGHT, OTHER]
+    press(frame)                                            # waits for the game being opened
+    frame.games.append((101, BOB, ""))                      # the player logged Bob in there by hand
+    frame.opened_games.pop(101)
+    press(frame, item=OTHER)
+    assert "night (script) for Bob - S1 won't start." in frame.said
+    assert started(frame) == [(101, "other", BOB)] and frame.login_starts == {}
+
+
 def test_that_character_s_farm_started_meanwhile_is_left_alone() -> None:
     frame = Frame((1, HERO))
     press(frame)
@@ -461,6 +485,7 @@ def test_the_pause_key_in_a_game_that_can_take_it_starts_it_at_once(monkeypatch:
     frame.opened_games.pop(101)
     pause(frame, monkeypatch, 101)
     assert started(frame) == [(101, "night", BOB)] and frame.login_starts == {}
+    assert not any("won't start" in line for line in frame.said)      # it is the one that waited
 
 
 def test_with_no_game_the_pause_key_cancels_it_too(monkeypatch: pytest.MonkeyPatch) -> None:

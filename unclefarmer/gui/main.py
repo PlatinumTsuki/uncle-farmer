@@ -126,7 +126,7 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
         self.snap_busy = False
         self.scanning = set()    # characters being scanned on a worker thread
         self.pending_logins = {} # profile -> when automatic login opened its client
-        self.login_starts = {}   # profile -> (script, since): started by hand, its game being opened
+        self.login_starts = {}   # profile -> LoginStart: a script started by hand, its game being opened
         self.opened_games = {}   # pid -> when this window opened that game
         self.our_games: set[int] = set()   # every game this window opened (a lost run carries on only in one)
         self.updating = False
