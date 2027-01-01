@@ -30,6 +30,7 @@ def window(monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[gui.ChatFrame, Any
     host.notices = notices
     host.say = notices.append
     host.cached = returning(None)
+    host.character = returning("Hero")
     frame = gui.ChatFrame(cast("FrameParts", host), 77, "Hero")
     windows[77] = frame
     yield frame, host, feed
@@ -185,7 +186,7 @@ def test_keyboard_context_menu_has_reply_and_filter_actions(window: Any, monkeyp
     evt = wx.ContextMenuEvent(wx.EVT_CONTEXT_MENU.typeId)
     evt.SetPosition(wx.DefaultPosition)
     frame.message_menu(evt, False)
-    assert labels == ["Reply", "Add to filter list"]
+    assert labels == ["Reply", "Private message to this player", "Add to filter list"]
 
 
 def test_filter_manager_shows_reasons_and_restores_all_matches(window: Any) -> None:

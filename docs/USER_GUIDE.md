@@ -3137,6 +3137,13 @@ The names are kept in `profiles\_player_names.json`, on your PC only: IDs, names
 message. They are only shown. A player may have changed name since, so a kept name never decides who a
 message goes to or who is trusted. To forget them all, close Uncle Farmer and delete the file.
 
+### Writing privately to someone in the chat
+
+Select a written line and press **Enter**, or choose **Private message to this player** in its menu
+(**Shift+F10**). The Private chats tab opens on your conversation with that player, ready to type
+into. **Enter** on a voice message still plays it. The game's own lines and what your character said
+have no other player to write to.
+
 ### Replying to a message
 
 Right-click a message in either chat tab, or select it and press **Shift+F10**, then choose

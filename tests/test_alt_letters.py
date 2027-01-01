@@ -425,7 +425,7 @@ def function_of(code: str) -> ast.FunctionDef:
 
 def test_the_menus_made_by_hand_and_the_message_boxes_are_read_from_the_source() -> None:
     menus = hand_menus()
-    assert menus["gui/chat.py: message_menu"] == ["&Reply", "Add to &filter list"]
+    assert menus["gui/chat.py: message_menu"] == ["&Reply", "&Private message to this player", "Add to &filter list"]
     boxes = message_boxes()
     assert len(boxes) >= 2 and all(len(ids) >= 2 for ids in boxes.values())
     assert "&Cancel the shutdown" in [msgid for ids in boxes.values() for msgid in ids]

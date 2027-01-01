@@ -360,12 +360,13 @@ class Feed(threading.Thread):
             self.sender_used = time.monotonic()
             return reply
 
-    def id_of(self, who: str) -> int | None:
+    def id_of(self, who: str, named: bool = False) -> int | None:
         """The game's id for a player: typed as a number, or a name the game has shown since it was
         opened (agent v34 `idof`). None when it isn't known - never an earlier session's name
-        (playernames): someone else may have it by now."""
+        (playernames): someone else may have it by now. named: who is a name the game showed (a chat
+        line's sender), so never an id, even when it is all digits."""
         who = who.strip()
-        if who.isascii() and who.isdigit():
+        if not named and who.isascii() and who.isdigit():
             return int(who)
         # the same letters first: another player's name may differ only in case
         hit = next((pid for pid, name in list(self.known.items()) if name == who), None) or self.ids.get(who.lower())
