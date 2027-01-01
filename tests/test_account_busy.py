@@ -171,6 +171,40 @@ def test_a_carried_on_row_given_up_for_its_account_is_put_off_too(later: list[An
     assert not st.lost_game
 
 
+def test_a_row_put_off_carries_on_from_its_place_at_its_new_try(later: list[Any],
+                                                                monkeypatch: pytest.MonkeyPatch) -> None:
+    f = held_first(later)
+    running(monkeypatch, 7)
+    st = carried_on_and_given_up(later, f)
+    resume.save(B, {"item": "plan:Mermaid", "text": "x", "path": [{"i": 7}]})
+    once(later)                                                         # Eve's turn: Bob out first
+    f.games = [(7, None, None)]
+    f.chain_logged_out(f.chain_state, None)
+    go(later)
+    assert st.current is not None and st.current.profile == EVE and f.given[-1] == (EVE, None)
+    run = f.runs.pop(7)
+    run.ended_by_itself = True
+    f.chain_run_ended(run)                                              # type: ignore[arg-type]
+    go(later)
+    f.games = [(7, None, None)]
+    f.chain_logged_out(f.chain_state, None)
+    go(later)
+    profile, row = f.given[-1]
+    assert profile == B and row is not None and row["path"] == [{"i": 7}]
+
+
+def test_a_chain_row_given_up_for_its_account_says_the_chain_carries_it_on(later: list[Any]) -> None:
+    f = chain_at_b(later)
+    st = f.chain_state
+    assert st is not None and st.current is not None
+    st.phase, st.waiting = "", f.clock.time()
+    why = "Carl - S1 is using the same account"
+    carryon._give_up(f, B, {"item": "plan:Mermaid", "text": "x"}, ("plan", "Mermaid"), why, True)
+    assert ("Couldn't carry on plan Mermaid for Bob - S1: %s. Its place is kept: the character chain carries on "
+            "from there at its next try." % why) in f.said
+    assert (resume.get(B) or {}).get("item") == "plan:Mermaid"
+
+
 def lost_for_good(later: list[Any], monkeypatch: pytest.MonkeyPatch) -> tuple[ChainFrame, chain.State, list[str]]:
     """As above, with the chain's game closed by the carry-on: no game of it is left."""
     f = held_first(later)

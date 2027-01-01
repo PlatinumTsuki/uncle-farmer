@@ -22,12 +22,12 @@ from typing import TYPE_CHECKING, Any
 import wx
 
 from ... import daily, gameinstall, settings
-from ...engine import autopilot, chain, logout, lost
+from ...engine import autopilot, chain, logout, lost, resume
 from ...i18n import _
 from ...link import AgentError, AgentLink
 from ..autopilot import plan_text
 from .base import FrameParts, Item
-from .runs import ACCOUNT_MOST, game_login_wait
+from .runs import ACCOUNT_MOST, chain_hook, game_login_wait
 
 if TYPE_CHECKING:
     from ...engine.runner import Run
@@ -214,7 +214,8 @@ class ChainMixin(FrameParts):
         st.phase = "run"
         self.chain_starting = True
         try:
-            answer = self.start(st.pid, item, remote=True, profile=row.profile)
+            answer = self.start(st.pid, item, remote=True, profile=row.profile,
+                                resume_row=self.chain_place(st, row, item))
         finally:
             self.chain_starting = False
         run = self.runs.get(st.pid)
@@ -227,6 +228,45 @@ class ChainMixin(FrameParts):
             return
         self.say(_("Character chain: {name}, {what}", name=settings.profile_display(row.profile),
                    what=self.item_label(item)), event=True)
+
+    # ---------------------------------------------------------------- the place of a row's lost run
+    def chain_note_lost(self, st: chain.State, run: Run) -> None:
+        """The current row's run lost its game: should the row be tried again, it carries on (chain_place).
+        A plan's or script's place is in the file (engine/resume.py); Gathering keeps none there, only the
+        bag the run began with."""
+        row = st.current
+        if row is None:
+            return
+        bag = resume.bag_row(getattr(run, "bot", None))
+        kept = st.kept.get(row.profile, ("", {}))[1] if bag is None else {"bag_start": bag}
+        st.kept[row.profile] = (run.profile or row.profile, kept)
+
+    def chain_place(self, st: chain.State, row: chain.Row, item: Item) -> dict[str, Any] | None:
+        """Where the row's run starts from (start's resume_row). None, its beginning, but for a row whose
+        run lost its game: then the place kept of that very plan or script today, so that what it had done
+        (purchases, sales) isn't done again - none is left once a run of it ended by itself or was stopped.
+        For Gathering, the bag that run began with: what it had picked up stays its own."""
+        if row.profile not in st.kept:
+            return None
+        key, bag = st.kept[row.profile]
+        if item == chain.GATHERING:
+            return dict(bag) or None
+        saved = resume.get(key)
+        if saved is None or resume.item_of(saved) != item or saved.get("day") != daily.game_day():
+            return None
+        return saved
+
+    def chain_keeps_place(self, key: str, busy: bool = False) -> bool:
+        """Is this character's lost run the current row's, and will the chain try that row again? Then the
+        run's place is kept for that try (CarryOnMixin). busy: given up with its account in use - the row
+        goes to the end once (chain_put_off); else it counts as a failed try."""
+        st = self.chain_state
+        if st is None or st.current is None or not (st.waiting or st.phase == "run") \
+                or not settings.same_character(key, st.current.profile):
+            return False
+        if busy:
+            return st.current.profile not in st.put_off
+        return st.failed.get(st.current.profile, 0) + 1 < chain.TRIES
 
     def chain_hold(self, st: chain.State, row: chain.Row, why: str) -> None:
         """The row's character can't be logged in just now (its account is in use): the chain waits for it
@@ -394,6 +434,8 @@ class ChainMixin(FrameParts):
         st.pid = run.pid
         completed = run.ended_by_itself and (st.current.do != "gather" or not run.failed)
         what = chain.after_run(st, run.stop_event.is_set(), completed, run.game_lost, run.drop_spare, run.end_kind)
+        if what == "wait":
+            self.chain_note_lost(st, run)      # (a new try of this row carries on from there)
         if what == "wait" and not self.chain_revived(st.current.profile):
             # revive won't open it again (turned off, three times today, an account it doesn't know)
             st.failed[st.current.profile] = st.failed.get(st.current.profile, 0) + 1
@@ -438,10 +480,13 @@ class ChainMixin(FrameParts):
                 return
             if now - st.waiting > WAIT_MOST or (st.current is not None and not self.chain_revived(st.current.profile)
                                                  and now - st.waiting > 60):
+                again = st.current is not None and self.chain_keeps_place(st.current.profile)
                 st.waiting = 0.0
                 if st.current is not None:
                     if st.current.do == "gather":
                         self.cancel_carry_on(st.current.profile)
+                    elif again:                # (the row's next try carries it on: never started twice)
+                        chain_hook(self, "drop_carry", st.current.profile)
                     st.failed[st.current.profile] = st.failed.get(st.current.profile, 0) + 1
                 st.phase = ""
                 self.chain_step()

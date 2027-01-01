@@ -125,13 +125,20 @@ def _keep_place(key: str, row: dict[str, Any], item: Item) -> bool:
 
 
 def _give_up(frame: Any, key: str, row: dict[str, Any], item: Item, why: str, busy: bool) -> None:
-    """A run that waited too long to carry on: said, and forgotten - but a plan or script that waited all
-    that time for its account (busy) keeps its place."""
+    """A run that waited too long to carry on: said, and forgotten - but a plan or script keeps its place
+    when it waited all that time for its account (busy), or when it is a row of the character chain that
+    the chain will try again (it carries on from there then)."""
     what, name = frame.item_label(item), settings.profile_display(key)
-    keeps = busy and item[0] in ("plan", "script")      # (a chain's Gathering keeps no place)
+    saves = item[0] in ("plan", "script")               # (a chain's Gathering keeps no place)
+    chained = saves and bool(chain_hook(frame, "chain_keeps_place", key, busy))
+    keeps = chained or (saves and busy)
     if keeps and _keep_place(key, row, item):
-        frame.say(_("Couldn't carry on {what} for {name}: {why}. Its place is kept: Uncle Farmer offers it "
-                    "again at its next start today.", what=what, name=name, why=why), event=True)
+        if chained:
+            frame.say(_("Couldn't carry on {what} for {name}: {why}. Its place is kept: the character chain "
+                        "carries on from there at its next try.", what=what, name=name, why=why), event=True)
+        else:
+            frame.say(_("Couldn't carry on {what} for {name}: {why}. Its place is kept: Uncle Farmer offers it "
+                        "again at its next start today.", what=what, name=name, why=why), event=True)
     else:
         frame.say(_("Couldn't carry on {what} for {name}: {why}", what=what, name=name, why=why), event=True)
     if not keeps:
@@ -239,7 +246,11 @@ def _open_again(frame: Any, run: Run, key: str, item: Item) -> None:
     if resume.restarts_today(key) >= resume.RESTARTS_MOST:
         frame.say(_("{name}'s game was lost again. It was opened again {n} times today already, so the "
                     "run ends here.", name=name, n=resume.RESTARTS_MOST), event=True)
-        _forget_place(key, item)
+        if (item[0] in ("plan", "script") and getattr(run, "in_chain", False)
+                and chain_hook(frame, "chain_keeps_place", key)):
+            _keep_place(key, _row_of(run, key, item), item)     # (the chain tries its row again, from there)
+        else:
+            _forget_place(key, item)
         return
     n = resume.note_restart(key)
     row = _bag_of(run) if run.chain_gathering() else _row_of(run, key, item)
@@ -297,6 +308,25 @@ class CarryOnMixin(FrameParts):
             _forget_place(who, _closing_items(self).pop(who, None))
             self.say(_("{name}'s game won't be opened again.", name=settings.profile_display(who)))
         return True
+
+    def drop_carry(self, key: str) -> None:
+        """The character chain gave up waiting for this lost plan or script and will try its row again: no
+        carry-on of it is left, which would start it a second time. Its place stays, written when it isn't
+        there yet."""
+        queue: list[Waiting] = getattr(self, "carry_queue", [])
+        gone = [w for w in queue if settings.same_character(w[0], key) and w[2][0] in ("plan", "script")]
+        self.carry_queue = [w for w in queue if w not in gone]
+        for who, row, item, _since in gone:
+            _keep_place(who, row, item)
+            _ours(self).discard(who)
+            _held(self).pop(who, None)
+            _back_into(self).pop(who, None)
+        for who in [k for k in _closing(self) if settings.same_character(k, key)]:
+            _closing(self).discard(who)
+            _closing_items(self).pop(who, None)
+        for game, who in list(_looking(self).items()):
+            if settings.same_character(who, key):
+                del _looking(self)[game]
 
     def start_carry_on(self) -> None:
         self.carry_queue = []

@@ -244,6 +244,9 @@ class State:
     failed: dict[str, int] = field(default_factory=lambda: dict[str, int]())
     advance: bool = False              # `next` by private message: this row is done, go on
     waiting: float = 0.0               # a lost game being opened again since then (0: not waiting)
+    # characters whose row's run lost its game, so that a new try carries on from there: (the key the run's
+    # place is saved under, what Gathering keeps of it - the bag it began with)
+    kept: dict[str, tuple[str, dict[str, Any]]] = field(default_factory=lambda: dict[str, tuple[str, dict[str, Any]]]())
     put_off: set[str] = field(default_factory=lambda: set[str]())    # characters put at the end once (put_at_end)
     lost_game: bool = False            # its game was lost with the row given up: another one for the next row
     opening: float = 0.0               # ... waited for since then

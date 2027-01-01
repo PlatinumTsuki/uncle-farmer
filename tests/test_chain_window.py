@@ -9,6 +9,7 @@ from __future__ import annotations
 import threading
 import time
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
@@ -59,6 +60,7 @@ class Frame:
         self.carry_queue: list[Any] = []
         self.clock = Clock()
         self.fail_start: str | None = None
+        self.given: list[tuple[str | None, Any]] = []         # (character, the place each start was given)
 
     def selected_pid(self) -> int | None:
         return 7
@@ -85,7 +87,7 @@ class Frame:
         pass
 
     def start(self, pid: int | None = None, item: Any = None, remote: bool = False, profile: str | None = None,
-              **_k: Any) -> str:
+              resume_row: Any = None) -> str:
         pid = pid or 0
         if pid in self.runs:
             return "Already running."
@@ -94,6 +96,7 @@ class Frame:
         if self.fail_start:
             return self.fail_start
         self.started.append((pid, item, profile))
+        self.given.append((profile, resume_row))
         run = FakeRun(pid, profile or "")
         self.chain_adopt(run)
         self.runs[pid] = run
@@ -107,8 +110,10 @@ class Frame:
 for name in ("start_chain", "cancel_chain", "chain_next", "chain_step", "chain_item", "chain_logged_out",
              "chain_run_ended", "chain_tick", "chain_over", "chain_owns", "chain_adopt", "chain_later",
              "chain_active", "chain_revived", "chain_log", "chain_row_off", "chain_hold", "chain_put_off",
-             "chain_account_busy", "chain_gone", "chain_between_games", "chain_new_game"):
+             "chain_account_busy", "chain_gone", "chain_between_games", "chain_new_game", "chain_note_lost",
+             "chain_place", "chain_keeps_place"):
     setattr(Frame, name, getattr(part.ChainMixin, name))
+Frame.drop_carry = carryon.CarryOnMixin.drop_carry
 
 
 @pytest.fixture(autouse=True)
@@ -492,3 +497,124 @@ def test_a_stopped_chain_s_logout_does_not_stop_the_next_chain_s(later: list[Any
     second = f.chain_state
     assert second is not None and second is not first
     assert first.stop.is_set() and not second.stop.is_set()
+
+
+# ---------------------------------------------------------------- a row's lost run: its new try carries on
+NIGHT = {"item": "plan:Monkey", "text": "x", "path": [{"i": 4}], "before_done": True}
+CHAINED = ("Couldn't carry on plan Monkey for Hero: why. Its place is kept: the character chain carries on "
+           "from there at its next try.")
+
+
+def place_of(row: dict[str, Any] | None) -> list[Any]:
+    assert row is not None
+    return [row["item"], row.get("path"), row.get("before_done")]
+
+
+def test_a_row_never_lost_starts_from_its_beginning(later: list[Any]) -> None:
+    resume.save(A, dict(NIGHT))                       # (a place kept from before the chain: a fresh start)
+    f = going(later)
+    assert f.given == [(A, None)]
+
+
+def test_a_new_try_of_a_lost_row_carries_on_from_its_place(later: list[Any]) -> None:
+    f = going(later)
+    resume.save(A, dict(NIGHT))                       # what the run's end keeps of a lost game
+    ended(f, later, game_lost=True)                   # not opened again: tried again
+    assert [p for p, _row in f.given] == [A, A]
+    assert place_of(f.given[-1][1]) == ["plan:Monkey", [{"i": 4}], True]
+
+
+@pytest.mark.parametrize("kept", [
+    None,                                             # no place: it ended by itself, or was stopped
+    dict(NIGHT, item="plan:Caves"),                   # another plan's
+    dict(NIGHT, day="2000-01-01"),                    # an earlier game day's
+])
+def test_a_new_try_without_this_row_s_place_of_today_starts_over(later: list[Any], kept: dict[str, Any] | None) -> None:
+    f = going(later)
+    if kept is not None:
+        resume.save(A, dict(kept))
+    ended(f, later, game_lost=True)
+    assert f.given == [(A, None), (A, None)]
+
+
+def test_a_carry_on_given_up_keeps_the_place_for_the_row_s_new_try(later: list[Any]) -> None:
+    # (no game could be opened for it: forgotten before, and the new try bought and sold again)
+    f = going(later)
+    st = f.chain_state
+    assert st is not None
+    resume.save(A, dict(NIGHT))
+    f.carry_queue = [(A, dict(NIGHT), ("plan", "Monkey"), 0.0)]
+    ended(f, later, game_lost=True)
+    assert st.waiting
+    f.carry_queue = []
+    carryon._give_up(f, A, dict(NIGHT), ("plan", "Monkey"), "why", False)
+    assert f.said[-1] == CHAINED and resume.get(A) is not None
+    f.clock.advance(61)
+    f.chain_tick()
+    go(later)
+    assert place_of(f.given[-1][1]) == ["plan:Monkey", [{"i": 4}], True] and f.given[-1][0] == A
+
+
+def test_a_run_lost_before_its_first_save_keeps_the_place_given_up(later: list[Any]) -> None:
+    f = going(later)
+    f.carry_queue = [(A, {}, ("plan", "Monkey"), 0.0)]
+    ended(f, later, game_lost=True)
+    f.carry_queue = []
+    carryon._give_up(f, A, {"item": "plan:Monkey", "text": "x"}, ("plan", "Monkey"), "why", False)
+    assert (resume.get(A) or {}).get("item") == "plan:Monkey"
+
+
+def test_the_last_try_s_carry_on_given_up_is_forgotten_as_before(later: list[Any]) -> None:
+    f = going(later)
+    st = f.chain_state
+    assert st is not None
+    st.failed[A] = chain.TRIES - 1                    # no try after this one
+    resume.save(A, dict(NIGHT))
+    f.carry_queue = [(A, dict(NIGHT), ("plan", "Monkey"), 0.0)]
+    ended(f, later, game_lost=True)
+    f.carry_queue = []
+    carryon._give_up(f, A, dict(NIGHT), ("plan", "Monkey"), "why", False)
+    assert f.said[-1] == "Couldn't carry on plan Monkey for Hero: why" and resume.get(A) is None
+
+
+def test_a_wait_too_long_takes_the_queued_carry_on_over(later: list[Any]) -> None:
+    # (left in the queue, it started the plan a second time once its game came)
+    f = going(later)
+    f.carry_queue = [(A, dict(NIGHT), ("plan", "Monkey"), 0.0)]
+    ended(f, later, game_lost=True)
+    assert resume.get(A) is None                      # lost before its first save
+    f.clock.advance(part.WAIT_MOST + 1)
+    f.chain_tick()
+    go(later)
+    assert f.carry_queue == [] and place_of(f.given[-1][1]) == ["plan:Monkey", [{"i": 4}], True]
+
+
+def test_a_day_s_restarts_used_up_keep_the_place_of_a_row_the_chain_tries_again(later: list[Any]) -> None:
+    f = going(later)
+    resume.save(A, dict(NIGHT))
+    for _n in range(resume.RESTARTS_MOST):
+        resume.note_restart(A)
+    run = f.runs[7]
+    run.kind, run.title = "plan", "Monkey"            # type: ignore[attr-defined]
+    run.text, run.before_places, run.resume_row, run.bot = "farm", {}, None, None     # type: ignore[attr-defined]
+    carryon._open_again(f, run, A, ("plan", "Monkey"))       # type: ignore[arg-type]
+    assert resume.get(A) is not None and "the run ends here" in f.said[-1]
+    ended(f, later, game_lost=True)
+    assert place_of(f.given[-1][1]) == ["plan:Monkey", [{"i": 4}], True]
+    st = f.chain_state
+    assert st is not None and st.failed == {A: 1}
+    carryon._open_again(f, f.runs[7], A, ("plan", "Monkey"))       # type: ignore[arg-type]  # (the last try)
+    assert resume.get(A) is None
+
+
+def test_a_gathering_row_s_new_try_keeps_the_bag_the_first_began_with(later: list[Any]) -> None:
+    chain.save([chain.Row(A, "gather"), ROWS[1]], "stay")
+    f = Frame(A)
+    f.start_chain()
+    go(later)
+    f.runs[7].bot = SimpleNamespace(bag_start={101: 3}, bag_start_unknown=False)    # type: ignore[attr-defined]
+    ended(f, later, game_lost=True)
+    assert f.given[-1] == (A, {"bag_start": {"#101": 3}})
+    ended(f, later, game_lost=True)                   # lost again before it read anything: still that bag
+    st = f.chain_state
+    assert st is not None and st.kept[A] == (A, {"bag_start": {"#101": 3}})

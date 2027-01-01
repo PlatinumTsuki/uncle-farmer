@@ -391,7 +391,9 @@ that server, the chain waits and says why, up to 15 minutes; then it puts that c
 the chain for one more try and goes on with the others. If the account is still in use after that second
 wait, the character is left out of this chain (the saved chain keeps its order). The same happens when a
 character's game was lost and its run couldn't carry on for that reason: the chain then opens another game
-for the next character. Two characters of one
+for the next character. A character whose game was lost, and whose run couldn't carry on, goes on at its
+new try from the place kept of its plan or script, not from its start, so what it had done (purchases,
+sales) isn't done again. Two characters of one
 account on two different servers can be in together, and don't wait for each other.
 
 **Start the chain** works in the game selected in the Games list. The bot takes the first character not
