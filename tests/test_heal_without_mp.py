@@ -177,6 +177,27 @@ def test_between_fights_the_magic_is_read_while_a_heal_waits_for_it(
     assert ("r" in h.keys_pressed) is asks
 
 
+@pytest.mark.parametrize("extra,asks", [
+    ({"following": "Leader"}, True),                                # a teammate may need the heal
+    ({"following": "Leader", "profile": {"team_heal": False}}, False),
+    ({"following": "Leader", "profile": {"follow_role": "attack"}}, False),
+    ({"pet_out": {"id": PET_ID}}, True),                            # the pet out may need it
+    ({"pet_out": {"id": PET_ID}, "profile": {"pet_heal_with_skill": False}}, False),
+])
+def test_between_fights_the_magic_is_read_while_a_heal_we_give_others_waits_for_it(
+        extra: dict[str, Any], asks: bool, clock: Clock) -> None:
+    """Unhurt ourselves, the pet's and a teammate's heal still wait for the magic: it must be read."""
+    h = healer(dict({"mp_use": False, "health_only_in_combat": True}, **extra.get("profile", {})))
+    h._init_health_done = True
+    for name in ("following", "pet_out"):
+        if name in extra:
+            setattr(h, name, extra[name])
+    red_drunk(h, at(5, hp=900), clock)
+    h.keys_pressed.clear()
+    red_drunk(h, at(5, hp=900), clock)
+    assert ("r" in h.keys_pressed) is asks
+
+
 def test_while_the_heal_waits_for_magic_it_is_read_often(clock: Clock) -> None:
     h = healer({"mp_use": False, "vitals_key": ""})
     asked: list[float] = []
@@ -431,6 +452,37 @@ def test_a_named_blue_potion_that_is_gone_counts_as_none_taken(clock: Clock) -> 
             h.watch_potions(clock.now)
             clock.advance(4)
             h._potion_cache()
+
+
+@pytest.mark.parametrize("profile,blue,goes_on", [
+    ({}, 30, True),
+    ({"mp_use": False}, 30, False),
+    ({"heal_with_skill": False}, 30, False),
+    ({}, 0, False),
+])
+def test_a_healer_carried_on_after_practice_farms_on_once_it_takes_blue_potions_again(
+        profile: dict[str, Any], blue: int, goes_on: bool, clock: Clock) -> None:
+    """A run stopped for want of red potions, cut while it practised in the secret room, is carried on: before
+    its first look at itself it mustn't stop a healer that has blue potions to drink again."""
+    h = healer(profile, kind=Town)
+    assert isinstance(h, Town)
+
+    def stock(kind: str) -> int:
+        return blue if kind == "mp" else 0
+    h.potion_stock = stock                         # type: ignore[method-assign]
+    h._restock_brings = returning(False)           # type: ignore[method-assign]
+    h._reserve_blocks = returning(False)           # type: ignore[method-assign]
+    h.practising_without = []
+    h.had_potions(["hp"])
+    if not goes_on:
+        with pytest.raises(Stopped, match="out of red potions"):
+            FarmingMixin._still_out_of_potions(as_bot(h), 5302, False)  # pyright: ignore
+        return
+    FarmingMixin._still_out_of_potions(as_bot(h), 5302, False)  # pyright: ignore
+    assert not h._potions_stopped and h._heals
+    assert any("heals with Heal" in line for line in h.lines)
+    seen_again(h, clock)                           # ... nor at the farm's looks
+    assert not h._potions_stopped
 
 
 @pytest.mark.parametrize("fighting,every", [(True, health.ASK_EVERY), (False, health.ASK_QUIET)])

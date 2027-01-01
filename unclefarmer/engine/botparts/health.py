@@ -319,6 +319,24 @@ class HealthMixin(Parts):
                  speak=True)
         return False
 
+    def _heal_goes_on_again(self) -> bool:
+        """For a run carried on after a stop for want of red potions, before its first look after itself: a class
+        that heals with its own skill farms on while it takes blue potions (_heal_goes_on judges from then on).
+        The skills are read now if nothing has read them yet."""
+        p = self.p
+        if self.walk_only or not (p.get("mp_use", True) and p.get("heal_with_skill", True)
+                                  and p.get("smart_skills", True)):
+            return False
+        if not (self.potion_stock("mp") != 0 or self._restock_brings("mp")):
+            return False
+        if self.skillbook is None:
+            self.skillbook = combat.SkillBook(as_bot(self))
+        healer = self._heal_on_keys()
+        if healer is None:
+            return False
+        self._now_heals(healer)
+        return True
+
     def _stop_out_of(self, kind: str, label: str) -> NoReturn:
         """End the run for want of potions of that kind. When the arnebia reserve is what kept a
         restock from refilling them, that is said first (once: the stop is once): the player can
@@ -434,16 +452,28 @@ class HealthMixin(Parts):
         healer = sb.healer()
         if not (sb.ok and healer):
             return False
+        self._now_heals(healer)
+        return True
+
+    def _now_heals(self, healer: dict[str, Any]) -> None:
+        """This character heals with its own skill: said once."""
         if not getattr(self, "_heals", False):
             self._heals = True
+            p = self.p
             self.log(_("heals with {skill} below {pct}% HP; red potions only below {low}%",
                        skill=healer["name"], pct=p.get("heal_below", 85), low=p.get("heal_potion_below", 50)))
-        return True
 
     def _heal_on_keys(self) -> dict[str, Any] | None:
         """The class's quick heal, when the skills are read and it is on a key."""
         sb = self.skillbook
         return sb.healer() if sb is not None and sb.ok else None
+
+    def _heals_others(self) -> bool:
+        """Is the heal skill also cast on others now: teammates while following, or the pet out?"""
+        if (getattr(self, "following", None) and self.p.get("team_heal", True)
+                and not followopts.attack_only(as_bot(self))):
+            return True
+        return bool(self.p.get("pet_heal_with_skill", True)) and getattr(self, "pet_out", None) is not None
 
     def no_mp_for_heal(self, me: dict[str, Any], now: float) -> bool:
         """Our MP, as last read and with the blue potions drunk since, can't pay for the class's quick heal:
@@ -974,8 +1004,9 @@ class HealthMixin(Parts):
         asking, in_startup = self._vitals_due(now)
         dispel_due = self._dispel_vitals_due(me)
         # (with a heal skill, MP is read even without MP potions: without it the heal is neither pressed nor
-        # counted on; and between fights while a heal of ours waits for it)
-        waiting = self.heal_lacks_mp and share < p.get("heal_below", 85)
+        # counted on; and between fights while a heal waits for it - ours, or one we give the pet or a teammate,
+        # whatever our own HP)
+        waiting = self.heal_lacks_mp and (share < p.get("heal_below", 85) or self._heals_others())
         if (p.get("mp_use", True) or heal_keyed or self._heal_on_keys() or dispel_due or self._dispel_wanted()) and (
                 asking or dispel_due or waiting or self._mp_check_due(p)):
             self.check_mp(now, me)

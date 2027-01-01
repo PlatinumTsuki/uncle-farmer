@@ -306,6 +306,8 @@ class FarmingMixin(Parts):
         kind = next((k for k in kinds if self.potion_stock(k) == 0), None)
         if kind is None:
             return                               # there are some again: farm on
+        if kind == "hp" and self._heal_goes_on_again():
+            return                               # a healer with blue potions again farms on
         self._potions_stopped = True
         gone = Stopped(_("out of {kind} potions - stopping", kind=_("red") if kind == "hp" else _("blue")),
                        final=True)
