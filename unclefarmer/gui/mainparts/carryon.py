@@ -440,11 +440,10 @@ class CarryOnMixin(FrameParts):
             if not there:
                 _open_again(self, run, key, item)
                 return
-            if there:
-                _went_silent(self)[key] = self.clock.time()
-                _back_into(self)[key] = run.pid
-                self.say(_("{name}'s game answers again: carrying on in it", name=settings.profile_display(key)),
-                         event=True)
+            _went_silent(self)[key] = self.clock.time()
+            _back_into(self)[key] = run.pid
+            self.say(_("{name}'s game answers again: carrying on in it", name=settings.profile_display(key)),
+                     event=True)
             row = _bag_of(run) if run.chain_gathering() else _row_of(run, key, item)
             self.carry_on([(key, row, item)], ours_only=True)
         _on_worker(lambda: _answers_as(run, key), then)
