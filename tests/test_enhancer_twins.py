@@ -5,6 +5,7 @@ tool and the real Bot (spending_world.py)."""
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable
 from typing import Any
 
@@ -12,6 +13,7 @@ import pytest
 
 from spending_world import World, real_bot
 from test_spending_repro import SPARE, WORN, piece, walk_to
+from unclefarmer import jsonio, paths
 from unclefarmer.engine import crafting
 from unclefarmer.engine.bot import Bot, Stopped
 
@@ -40,8 +42,9 @@ def bot_at_the_forger(monkeypatch: pytest.MonkeyPatch, w: World) -> tuple[Bot, l
     return b, lines
 
 
-def enhance(b: Bot, items: tuple[str, ...] = ("Sniper Belt",), max_fails: int = 1, check_only: bool = False) -> None:
-    crafting.enhance(b, {"items": list(items), "where": "city", "up_to": 6, "make_crystals": False,
+def enhance(b: Bot, items: tuple[str, ...] = ("Sniper Belt",), max_fails: int = 1, check_only: bool = False,
+            up_to: int = 6) -> None:
+    crafting.enhance(b, {"items": list(items), "where": "city", "up_to": up_to, "make_crystals": False,
                          "protect": "never", "max_fails": max_fails}, check_only=check_only)
 
 
@@ -95,71 +98,211 @@ def test_the_list_and_the_job_say_the_same_of_pieces_that_differ(monkeypatch: py
     """One at the goal beside two alike below it: the list's label allows for both to be done."""
     scan = {"bag_gear": [{"name": "Sniper Belt", "quality": 4, "enhanced": level} for level in (6, 3, 3)]}
     label = gui_crafting.bag_candidates(scan)[0]["Sniper Belt"]
-    assert "those below your goal are enhanced, highest level first, if only their level differs" in label
+    assert "the ones below your goal are enhanced only if they are all the same" in label
     w = pack(belt(A, 6), belt(B, 3), belt(C, 3))
     b, lines = bot_at_the_forger(monkeypatch, w)
     enhance(b)
     assert levels(w) == {A: 6, B: 6, C: 6}, lines
 
 
+# ------------------------------------------------------------ a run stopped before the goal
+def character(monkeypatch: pytest.MonkeyPatch, w: World, who: str = "Hero") -> tuple[Bot, list[str]]:
+    """A run of that character: what it takes up is remembered under its name."""
+    b, lines = bot_at_the_forger(monkeypatch, w)
+    b.profile_key = who
+    return b, lines
+
+
+def run_stopped_after(monkeypatch: pytest.MonkeyPatch, w: World, forges: int,
+                      items: tuple[str, ...] = ("Sniper Belt",)) -> None:
+    """A run the player stops once the Forger has forged that many times in all."""
+    b, _lines = character(monkeypatch, w)
+    after_each_forge(monkeypatch, w, lambda uid: b.stop_event.set() if len(w.forged) == forges else None)
+    with pytest.raises(Stopped):
+        enhance(b, items)
+
+
+def kept(who: str = "Hero") -> dict[str, Any]:
+    """What the profiles folder remembers of that character's stopped runs."""
+    rows = jsonio.read(os.path.join(paths.PROFILES, crafting.FORGING), {})
+    return rows.get(who, {})
+
+
+def of(*uids: int, up_to: int = 6) -> dict[str, Any]:
+    return {"sniper belt": {"up_to": up_to, "uids": list(uids)}}
+
+
 def test_after_a_stop_half_way_the_most_advanced_piece_goes_first(monkeypatch: pytest.MonkeyPatch) -> None:
     w = pack(belt(A, 4), belt(B, 4), belt(C, 4))
-    b, _lines = bot_at_the_forger(monkeypatch, w)
-    after_each_forge(monkeypatch, w, lambda uid: b.stop_event.set() if len(w.forged) == 3 else None)
-    with pytest.raises(Stopped):
-        enhance(b)
-    assert levels(w) == {A: 6, B: 5, C: 4}
-    again, lines = bot_at_the_forger(monkeypatch, w)                     # the next run: B is ahead of C
+    run_stopped_after(monkeypatch, w, 3)
+    assert levels(w) == {A: 6, B: 5, C: 4} and kept() == of(A, B, C)
+    again, lines = character(monkeypatch, w)                             # the next run: B is ahead of C
     enhance(again)
     assert w.forged == [A, A, B, B, C, C], lines
     assert levels(w) == {A: 6, B: 6, C: 6}
-    assert lines.count(NEXT) == 1
+    assert lines.count(NEXT) == 1 and kept() == {}
 
 
 def test_the_most_advanced_one_goes_first_whatever_order_the_game_lists(monkeypatch: pytest.MonkeyPatch) -> None:
-    w = pack(belt(A, 2), belt(B, 5), belt(C, 3))
-    b, lines = bot_at_the_forger(monkeypatch, w)
+    w = pack(belt(A, 2), belt(B, 2), belt(C, 2))
+    run_stopped_after(monkeypatch, w, 1)
+    w.gear[1]["p"] = 5                                                   # (B taken further by hand)
+    b, lines = character(monkeypatch, w)
     enhance(b)
-    assert w.forged == [B, C, C, C, A, A, A, A], lines
+    assert w.forged == [A, B, A, A, A, C, C, C, C], lines
 
 
-def test_a_piece_given_up_after_its_failures_ends_the_name_at_different_levels_too(
-        monkeypatch: pytest.MonkeyPatch) -> None:
-    w = pack(belt(A, 3), belt(B, 5))
+def test_a_spare_of_the_name_is_not_forged_by_the_run_that_goes_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    w = pack(belt(A, 2))
+    run_stopped_after(monkeypatch, w, 2)
+    w.gear.append(belt(C, 0))                                            # a spare got since
+    b, lines = character(monkeypatch, w)
+    enhance(b)
+    assert levels(w) == {A: 6, C: 0} and w.forged == [A] * 4, lines
+    assert kept() == {}
+
+
+def test_a_spare_alike_to_one_of_the_stopped_run_is_not_part_of_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    w = pack(belt(A, 4), belt(B, 4))
+    run_stopped_after(monkeypatch, w, 1)
+    w.gear.append(belt(C, 4))
+    b, lines = character(monkeypatch, w)
+    enhance(b)
+    assert levels(w) == {A: 6, B: 6, C: 4} and w.forged == [A, A, B, B], lines
+
+
+def test_pieces_given_up_after_their_failures_are_gone_on_with(monkeypatch: pytest.MonkeyPatch) -> None:
+    w = pack(belt(A, 4), belt(B, 4))
     w.fail = True
-    b, lines = bot_at_the_forger(monkeypatch, w)
+    b, _lines = character(monkeypatch, w)
     enhance(b)
-    assert w.forged == [B] and levels(w) == {A: 3, B: 4}, lines
+    assert w.forged == [A] and kept() == of(A, B)
+    w.fail = False
+    again, lines = character(monkeypatch, w)                             # B is now the more advanced
+    enhance(again)
+    assert w.forged == [A, B, B, A, A, A] and levels(w) == {A: 6, B: 6}, lines
 
 
-def test_pieces_of_different_quality_below_the_goal_are_still_left_alone(monkeypatch: pytest.MonkeyPatch) -> None:
-    w = pack(belt(A, 5), belt(B, 3, quality=3))
-    b, lines = bot_at_the_forger(monkeypatch, w)
+def test_the_worn_pieces_of_a_stopped_run_are_waited_for(monkeypatch: pytest.MonkeyPatch) -> None:
+    w = pack(belt(A, 4))
+    run_stopped_after(monkeypatch, w, 1)
+    w.gear[0]["equipped"] = 1
+    w.gear.append(belt(C, 4))
+    b, lines = character(monkeypatch, w)
     enhance(b)
-    assert w.forged == [] and any("which one to enhance can't be told" in s for s in lines), lines
+    assert w.forged == [A] and any("take it off first" in s for s in lines), lines
+    assert kept() == of(A)
+    w.gear[0]["equipped"] = 0
+    again, lines = character(monkeypatch, w)
+    enhance(again)
+    assert levels(w) == {A: 6, C: 4}, lines
 
 
-@pytest.mark.parametrize("marks", [
-    {"r": 4_000_000_000_000},                                      # it expires: not the permanent one's twin
-    {"expires_at": 4_000_000_000_000},
-    {"n": 2},                                                      # locked
-    {"q": 4_000_000_000_000},                                      # not to be used yet
-])
-def test_a_piece_that_differs_in_more_than_its_level_is_still_left_alone(
+def test_a_worn_piece_stays_part_of_the_run_while_the_others_are_forged(monkeypatch: pytest.MonkeyPatch) -> None:
+    w = pack(belt(A, 4), belt(B, 4))
+    run_stopped_after(monkeypatch, w, 1)
+    w.gear[1]["equipped"] = 1
+    b, lines = character(monkeypatch, w)
+    enhance(b)
+    assert levels(w) == {A: 6, B: 4} and sorted(kept()["sniper belt"]["uids"]) == sorted([A, B]), lines
+    w.gear[1]["equipped"] = 0
+    w.gear.append(belt(C, 2))
+    again, lines = character(monkeypatch, w)
+    enhance(again)
+    assert levels(w) == {A: 6, B: 6, C: 2} and kept() == {}, lines
+
+
+def test_another_goal_forgets_the_stopped_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    w = pack(belt(A, 4))
+    run_stopped_after(monkeypatch, w, 1)
+    w.gear.append(belt(C, 4))
+    b, lines = character(monkeypatch, w)
+    enhance(b, up_to=7)
+    assert w.forged == [A] and any("which one to enhance can't be told" in s for s in lines), lines
+    assert kept() == {}
+
+
+def test_a_name_no_longer_ticked_is_forgotten(monkeypatch: pytest.MonkeyPatch) -> None:
+    w = pack(belt(A, 4), belt(RING, 4, name="Iron Ring"))
+    run_stopped_after(monkeypatch, w, 1)
+    b, _lines = character(monkeypatch, w)
+    enhance(b, ("Iron Ring",))
+    assert kept() == {}
+    w.gear.append(belt(C, 4))
+    again, lines = character(monkeypatch, w)
+    enhance(again)
+    assert levels(w)[A] == 5 and any("which one to enhance can't be told" in s for s in lines), lines
+
+
+def test_check_only_looks_at_the_stopped_run_and_changes_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    w = pack(belt(A, 2), belt(B, 2))
+    run_stopped_after(monkeypatch, w, 1)
+    b, lines = character(monkeypatch, w)
+    enhance(b, check_only=True)
+    assert any("+3 to +4 needs" in s for s in lines), lines
+    enhance(b, up_to=7, check_only=True)
+    enhance(b, ("Iron Ring",), check_only=True)
+    assert w.forged == [A] and kept() == of(A, B)
+
+
+def test_each_character_keeps_its_own_stopped_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    w = pack(belt(A, 4))
+    run_stopped_after(monkeypatch, w, 1)
+    w.gear.append(belt(C, 4))
+    other, lines = character(monkeypatch, w, "Bob")
+    enhance(other)
+    assert w.forged == [A] and any("which one to enhance can't be told" in s for s in lines), lines
+    assert kept() == of(A) and kept("Bob") == {}
+
+
+def test_a_run_that_forged_nothing_is_not_remembered(monkeypatch: pytest.MonkeyPatch) -> None:
+    w = pack(belt(A, 4), belt(B, 4), arnebia=0)
+    b, lines = character(monkeypatch, w)
+    enhance(b)
+    assert w.forged == [] and any("not enough spare arnebia" in s for s in lines)
+    assert kept() == {}
+
+
+def test_pieces_gone_from_the_bag_leave_the_usual_rules(monkeypatch: pytest.MonkeyPatch) -> None:
+    w = pack(belt(A, 4))
+    run_stopped_after(monkeypatch, w, 1)
+    w.gear[:] = [belt(C, 4)]                                             # A was sold or stored
+    b, lines = character(monkeypatch, w)
+    enhance(b)
+    assert levels(w) == {C: 6} and kept() == {}, lines
+
+
+def test_a_memory_file_that_is_broken_or_held_does_not_stop_the_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    os.makedirs(paths.PROFILES, exist_ok=True)
+    with open(os.path.join(paths.PROFILES, crafting.FORGING), "w", encoding="utf-8") as f:
+        f.write("{broken")
+    w = pack(belt(A, 4))
+    run_stopped_after(monkeypatch, w, 1)
+    assert kept() == of(A)
+
+    def held(*_args: Any, **_kw: Any) -> None:
+        raise PermissionError("held by another program")
+
+    monkeypatch.setattr(jsonio, "save", held)
+    b, lines = character(monkeypatch, w)
+    enhance(b)
+    assert levels(w) == {A: 6}, lines
+
+
+def test_a_run_with_no_character_remembers_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    w = pack(belt(A, 4))
+    b, _lines = bot_at_the_forger(monkeypatch, w)
+    enhance(b)
+    assert levels(w) == {A: 6} and not os.path.exists(os.path.join(paths.PROFILES, crafting.FORGING))
+
+
+@pytest.mark.parametrize("marks", [{}, {"o": 3}, {"r": 4_000_000_000_000}])
+def test_pieces_at_different_levels_no_run_took_up_are_left_alone(
         monkeypatch: pytest.MonkeyPatch, marks: dict[str, Any]) -> None:
     w = pack(belt(A, 3), dict(belt(B, 5), **marks))
-    b, lines = bot_at_the_forger(monkeypatch, w)
+    b, lines = character(monkeypatch, w)
     enhance(b)
     assert w.forged == [] and any("which one to enhance can't be told" in s for s in lines), lines
-
-
-@pytest.mark.parametrize("marks", [{"n": 0}, {"q": 1000}, {"r": 0}])      # unbound, a date past, none
-def test_the_binding_and_a_date_that_has_passed_do_not_set_pieces_apart(
-        monkeypatch: pytest.MonkeyPatch, marks: dict[str, Any]) -> None:
-    w = pack(belt(A, 3), dict(belt(B, 5), **marks))
-    b, lines = bot_at_the_forger(monkeypatch, w)
-    enhance(b)
-    assert levels(w) == {A: 6, B: 6}, lines
 
 
 @pytest.mark.parametrize("gear", [[belt(A, 6), belt(B, 6)], [belt(A, 6), belt(B, 6, quality=3)]])

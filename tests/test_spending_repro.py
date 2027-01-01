@@ -150,6 +150,5 @@ def test_a_finished_worn_namesake_does_not_hide_the_piece_in_the_bag(monkeypatch
 
 
 def test_two_namesakes_in_the_bag_and_none_worn_forges_neither(monkeypatch: pytest.MonkeyPatch) -> None:
-    w, lines = enhancer(monkeypatch, [piece(SPARE, "Sniper Belt", 3, 0),
-                                      dict(piece(WORN, "Sniper Belt", 5, 0), o=3)])          # of another quality
+    w, lines = enhancer(monkeypatch, [piece(SPARE, "Sniper Belt", 3, 0), piece(WORN, "Sniper Belt", 5, 0)])
     assert w.forged == [], lines
