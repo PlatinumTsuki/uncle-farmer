@@ -6,6 +6,10 @@
 
 - The box **Attack while moving** (Character, Settings, Fighting) now does what its name says.
 
+**The game's follow key can walk with your movement keys**
+
+- Tick **Follow key walks with the movement keys** (Character, Settings, Fighting; unticked by default). While Uncle Farmer is open and no bot runs in that game, one press of the follow key then walks your character to the selected target and two presses follow it, round walls, NPCs and other players. A movement key stops it, and it waits while you hold Shift, Ctrl or Alt.
+
 **Keep your distance from a boss you fight** (untested in game)
 
 - New on the **Bosses** tab: **Keep my distance while fighting a boss** (unticked), with the steps to keep (19, from 5 to 30). It is for a character that fights from afar, in a fight with a dungeon boss, or with a field boss when **Keep away from bosses** is unticked.
