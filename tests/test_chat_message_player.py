@@ -77,7 +77,7 @@ def menu_of(monkeypatch: pytest.MonkeyPatch, frame: gui.ChatFrame, private: bool
 
 @pytest.mark.parametrize("channel, name, allowed", [
     ("4", "Bob", True), ("4", "Hero", False), ("4", "HERO", False), (chat.NOTICE, "", False),
-    (chat.NOTICE, "Bob", True)])
+    (chat.NOTICE, "Bob", False)])
 def test_the_menu_offers_a_private_message_to_another_player_only(
         window: Any, monkeypatch: pytest.MonkeyPatch, channel: str, name: str, allowed: bool) -> None:
     frame, _host, feed = window
@@ -224,3 +224,80 @@ def test_a_message_typed_after_enter_goes_to_that_player(window: Any, monkeypatc
     frame.pm_text.SetValue("hi Bob")
     frame.send()
     assert sent == [(2001, "hi Bob")]
+
+
+def test_a_channel_line_of_another_server_opens_nothing(window: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    frame, host, feed = window
+    feed.server = "S1"
+    arrive(frame, feed, "4", "Bob", "hello")
+    feed.server = "S2"                                     # the account switched: another Bob lives there
+    press_enter(monkeypatch, frame, frame.ch_list)
+    assert not frame.on_private() and frame.convs == [] and host.asked == []
+    assert host.notices == ["Bob said this on server S1, not the one this game is on now: that name may be "
+                            "another player here."]
+
+
+def test_a_line_heard_before_the_server_was_known_is_of_it() -> None:
+    feed = chat.Feed(77)
+    feed.add("4", "Bob", "hello")
+    feed.add(chat.NOTICE, "", "news")
+    feed.note_names({"server": 1, "players": []})
+    assert feed.buffer("4")[-1]["server"] == "S1" and feed.buffer("all")[-1]["server"] == "S1"
+    assert "server" not in feed.buffer(chat.NOTICE)[-1]
+
+
+class Now:
+    """threading.Thread run at once."""
+
+    def __init__(self, target: Any, **_kw: object) -> None:
+        self.target = target
+
+    def start(self) -> None:
+        self.target()
+
+
+def recorder(monkeypatch: pytest.MonkeyPatch, feed: chat.Feed) -> list[tuple[object, object]]:
+    sent: list[tuple[object, object]] = []
+
+    def send_voice(to: int | None = None, channel: str | None = None) -> None:
+        sent.append((to, channel))
+
+    def record_voice() -> None:
+        return None
+
+    def cancel_voice() -> None:
+        sent.append(("cancelled", None))
+    monkeypatch.setattr(feed, "send_voice", send_voice)
+    monkeypatch.setattr(feed, "record_voice", record_voice)
+    monkeypatch.setattr(feed, "cancel_voice", cancel_voice)
+    monkeypatch.setattr(gui.threading, "Thread", Now)
+    return sent
+
+
+def test_a_team_recording_goes_to_the_team_after_enter_on_a_line(window: Any,
+                                                              monkeypatch: pytest.MonkeyPatch) -> None:
+    frame, _host, feed = window
+    sent = recorder(monkeypatch, feed)
+    frame.channel.SetSelection(frame.ch_keys.index("4"))
+    frame.show_channel()
+    arrive(frame, feed, "4", "Bob", "hello")
+    frame.record()
+    press_enter(monkeypatch, frame, frame.ch_list)          # now on the private conversation with Bob
+    assert frame.on_private()
+    frame.record()
+    assert sent == [(None, "4")] and frame.record_to is None
+
+
+def test_a_private_recording_is_not_sent_once_the_game_changed_server(window: Any,
+                                                                   monkeypatch: pytest.MonkeyPatch) -> None:
+    frame, host, feed = window
+    sent = recorder(monkeypatch, feed)
+    feed.server = "S1"
+    arrive(frame, feed, chat.PRIVATE, "Bob", "hi", peer_id=2001)
+    frame.nb.ChangeSelection(1)
+    frame.refresh_people("id:2001@S1")
+    frame.record()
+    feed.server = "S2"
+    frame.record()
+    assert sent == [("cancelled", None)] and "is on server S1" in host.notices[-1]
+    assert frame.recording is False and frame.record_to is None

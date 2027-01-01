@@ -5,7 +5,8 @@ international room and each private channel the player is in - where a line type
 room - and the game's Notices) and Private chats (one conversation per person, only the people
 this character has talked with). Ctrl+Tab moves between the tabs, Ctrl+1 ..
 Ctrl+9 between the channels. Enter on a voice message plays it; Enter on a written line, or
-"Private message to this player" in its menu, opens the conversation with its player. Everything
+"Private message to this player" in its menu, opens the conversation with its player. A voice
+message goes where it was going when its recording began, whatever tab is shown since. Everything
 lives in memory only (chat.py) and is gone when Uncle Farmer closes.
 """
 
@@ -115,6 +116,7 @@ class ChatFrame(wx.Frame):
         self.convs: list[dict[str, Any]] = []
         self.pm_lines: list[chat.Line] = []
         self.recording = False         # a voice message is being recorded (the game's microphone)
+        self.record_to: tuple[VoiceTarget, str] | None = None     # where it goes, and that chat's server
         self.record_buttons: list[wx.Button] = []
 
         root = wx.BoxSizer(wx.VERTICAL)
@@ -266,6 +268,8 @@ class ChatFrame(wx.Frame):
         game's own lines and for what our character said on a channel."""
         if line["channel"] == chat.PRIVATE:
             return line.get("peer") or "?"
+        if line["channel"] == chat.NOTICE:
+            return None
         name: str = line.get("name") or ""
         me = settings.profile_name(self.host.character(self.pid))
         return name if name and name.lower() != me.lower() else None
@@ -281,6 +285,9 @@ class ChatFrame(wx.Frame):
             self.open_conversation(chat.Feed.peer_key(line))
         elif f is None or f.unsupported:
             self.host.say(_("Chat needs the new agent in this game: restart the game."))
+        elif f.elsewhere(line.get("server", "")):
+            self.host.say(_("{name} said this on server {server}, not the one this game is on now: that name "
+                            "may be another player here.", name=who, server=line.get("server", "")))
         else:
             self.chat_with(f, who, named=True)
 
@@ -650,7 +657,8 @@ class ChatFrame(wx.Frame):
         return "channel", k, chat.channel_name(k)
 
     def record(self) -> None:
-        """The voice button: the first press records from the game's microphone, the next sends it."""
+        """The voice button: the first press records from the game's microphone, the next sends it,
+        where it was going at the first press (said then), even if another tab or line is up by now."""
         f = self.feed()
         if f is None:
             self.host.say(_("Chat needs the new agent in this game: restart the game."))
@@ -661,15 +669,22 @@ class ChatFrame(wx.Frame):
             if why:
                 self.host.say(why)
                 return
+            c = self.peer() if where[0] == "pm" else None
+            self.record_to = where, str(c["server"]) if c else ""
             self.set_recording(True)
             self.host.say(_("Recording for {where} - press Record voice again to send it, Escape to cancel. "
                             "Longer than 20 seconds goes in parts.", where=where[2]))
             return
-        where = self.voice_target()
+        where, server = self.record_to or (self.voice_target(), "")
+        self.record_to = None
         self.set_recording(False)
         if where[0] is None:
             f.cancel_voice()
             self.host.say(where[1])
+            return
+        if f.elsewhere(server):             # the game changed server meanwhile: the id is someone else's now
+            f.cancel_voice()
+            self.host.say(self.other_server({"name": where[2], "server": server}))
             return
         name = where[2]
         feed = f
@@ -692,6 +707,7 @@ class ChatFrame(wx.Frame):
         f = self.feed()
         if self.recording and f is not None:
             f.cancel_voice()
+        self.record_to = None
         self.set_recording(False)
 
     def play(self) -> None:
