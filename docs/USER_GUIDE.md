@@ -52,7 +52,7 @@ It does not require additional drivers or a virtual machine.
 
 Follow these steps to get started:
 
-1. Extract the downloaded folder wherever you like, such as your Documents folder. Keep all the files and folders together. (Started from inside the zip, from a temporary folder or from a folder it can't write in, Uncle Farmer says so in a message before anything else.)
+1. Extract the downloaded folder wherever you like, such as your Documents folder. Keep all the files and folders together. (Started from a temporary folder that holds all its files, or from a folder it can't write in, Uncle Farmer says so in a message before anything else. Started straight from inside the zip in Windows Explorer, only the program itself is unpacked, and Windows shows its own error about a missing file such as `python314.dll` instead: extract the whole zip first.)
 2. Run `UncleFarmer.exe`. The first time you start it, Uncle Farmer offers to open Settings.
    (`bootstrap.exe` beside it installs updates and starts Uncle Farmer again afterwards; you don't need to start it yourself.)
 3. Open the **Game** tab in Settings. Select your Mist World folder (the one containing `mw.exe`), or start the game first and press **Find the running game** (with two games open, it offers the one that already has the agent).
@@ -432,7 +432,7 @@ While a plan or a script runs, Uncle Farmer keeps note of where it is, every 20 
 
 **When the game is lost in the middle of a run** (it closed, crashed or froze, or the server logged the character out and logging back in failed), Uncle Farmer closes that game if it is still open, opens a new one, logs in to the same character and carries on where the run was. It says so each time. This happens at most 3 times a day of the game (00:00 GMT to 00:00 GMT) for each character; after that the run ends there. The character's account must be known: log in to it once by hand. To turn this off: **File → Settings → Farming day → When a game is lost during a run**.
 
-If only Uncle Farmer's own link to the game went silent (a computer that stalled for a moment), it first tries a new one before closing anything. When the game answers with the same character in it, the run carries on in that game ("the game answers again"), and it counts for none of the 3. A link that goes silent again within five minutes is handled as a lost game.
+If only Uncle Farmer's own link to the game went silent (a computer that stalled for a moment), it first tries a new one before closing anything. When the game answers with the same character in it, the run carries on in that game ("the game answers again"), and it counts for none of the 3. A link that goes silent again within five minutes is handled as a lost game. While it looks, **Stop** (Shift+F5) on that game, or a trusted player's `stop`, cancels that run; a run you start there yourself meanwhile takes the game over.
 
 When someone logs in to the same account from another PC, the game puts your character out ("Account is logging in elsewhere, you have been replaced offline"). Most of the time they didn't know it was farming, so Uncle Farmer says "Hero was logged in from somewhere else: taking it back", logs it back in inside the same game and carries on. That puts the other person out. If they insist, and the character was taken three times in a row without staying ten minutes, the next tries are five minutes apart. To let someone play the character, pause or stop its run first: the bot never takes it back then. Nor does it when the account is played on the same server in another game on the same PC: the run ends there. If the server refuses the account itself (banned, the game too old, the PC's clock wrong), the run ends and says why, and the game isn't opened again.
 
@@ -585,6 +585,7 @@ All of this can be set on the **Bosses** tab of **Character settings** (it used 
 bottom of **Advanced → Fighting**). Its **Keeping away** group holds:
 
 - **Keep away from bosses** and the steps to keep (40). Unticked, the bot doesn't keep away from bosses at all. Walking off, it goes round the boss rather than past it: it picks a spot on its own side of it first, and walks past it only by a wide way round, or when there is no other way.
+  While it walks off from a boss, some classes use their own skills, each one only when it is on a skill key and ready, never one set to **Never** (one set to emergencies only is used at low HP): an Elf puts up Magic Shield and, once about 20 steps away, drinks a potion if she needs one, casts Invisibility and does nothing until it ends, unless the boss comes close or casts at her; a Priest uses Concentrated Will, and Divine Protection when something holds her where she stands; a Sorceress uses Undying Resolve; a Hunter selects the boss and jumps back from it with Escape, never over a wall, a door, a ledge, a danger zone or a no-go circle, nor towards another boss; an Assassin uses Shadow Steps, and Shadow Cloak once the boss strikes or a debuff lands. The Mage, the Warrior and the Orc use nothing. Nothing is used with **smart skills** unticked.
 - **Leave the map for a while when a boss keeps coming back** (ticked). Unticked, the bot never leaves: it keeps away from the boss on the map and farms on.
 - How many times to walk away from it within 5 minutes before leaving (3). 0 leaves the map the first time a boss comes close.
 - The first wait away (60 seconds), and the longest wait it doubles up to (300 seconds).
@@ -984,6 +985,7 @@ The game uses these accumulated points for abilities such as rage, marked target
 The bot checks the available points before using skills that require them. For example:
 
 - **Execute**, **Whirlwind Slash**, and **Battle Cry** are used only when enough rage is available.
+- A Warrior's **Whirlwind Slash**, left on Auto, is used only on two monsters or more, or in a long fight.
 - **Marked Shot** is used when at least two targets have marks. It requires at least three marks when there is only one target.
 
 ### Potions and deaths
@@ -1036,7 +1038,7 @@ Shorter buffs, such as Bull's Eye, Scorch, and Winter Horn, are used to prepare 
 
 The bot checks how many debuffs affect your character using the response to the **R** key.
 
-If your class has a skill that can remove debuffs, such as Soul Purify, Holy Light, Purification, or Dispel Magic, the bot uses it.
+If your class has a skill that can remove debuffs, such as Soul Purify, Holy Light, Purification, or Dispel Magic, the bot uses it. A Priest also uses Group Dispel, when Holy Light is cooling down or on no key.
 
 Some debuffs cannot be removed by these skills. Poison is one example. The bot leaves those effects alone until something changes.
 
@@ -1071,7 +1073,9 @@ You can see the detected combos in two places:
 
 Here are some examples:
 
-- **Cleave Combo:** Uses Sweep Attack immediately after Cleave.
+- **Cleave Combo:** Uses Sweep Attack immediately after Cleave, and keeps it for that (unless Sweep Attack is set to **Whenever it's ready**, or the bot can't press Cleave).
+- **Severe Wound:** Uses Rupture after a critical Cleave.
+- **Spiritual Concentration:** After a critical hit, uses the Sorceress's biggest attack for a few seconds (not a damage over time, which lasts far longer than those seconds).
 - **Powerful Leap Attack:** Starts with Leap Slash, then immediately uses the next skill. The global cooldown is halved.
 - **Ice Finger:** Uses Aqua Jet, then Ice Arrow to condense the target, followed by Ice Lance for three times its normal damage.
 - **Ice combos without a talent:** Uses Ice Lance immediately after Frost Nova freezes the target. It also uses Ice Arrow instead of Magic Sphere because Ice Spikes increase Ice Lance's damage.
@@ -1081,7 +1085,7 @@ Here are some examples:
 - **Steady Hands:** Uses Aimed Shot just before Rapid Arrows or Marked Shot.
 - **Ignition:** Uses Ignition once Pyroblast and Blazing Storm have built up all five fire elements.
 
-Some combos also depend on critical hits. These include Call of the Wilderness, Flame Combo, Crisp Wisdom, Wisdom, Dead Toxin Surge, Enrage, and Blazing Combo.
+Some combos also depend on critical hits. These include Severe Wound, Spiritual Concentration, Call of the Wilderness, Flame Combo, Crisp Wisdom, Wisdom, Dead Toxin Surge, Enrage, and Blazing Combo.
 
 When a critical hit ends a skill's cooldown, the bot uses that skill next.
 
@@ -3142,7 +3146,7 @@ message goes to or who is trusted. To forget them all, close Uncle Farmer and de
 Select a written line and press **Enter**, or choose **Private message to this player** in its menu
 (**Shift+F10**). The Private chats tab opens on your conversation with that player, ready to type
 into. **Enter** on a voice message still plays it. The game's own lines and what your character said
-have no other player to write to.
+have no other player to write to. A line heard on the other server, before the game changed account, opens nothing: that name may be another player now.
 
 ### Replying to a message
 
@@ -3194,6 +3198,8 @@ When a voice message arrives, it appears as a message marked **voice message**.
 - Press **Escape** while recording to discard it.
 
 The game supports voice messages only in Team, Gang, and private conversations. The voice message button indicates when the selected channel does not support them.
+
+A voice message goes where it was going when you started recording, as said then, even if you look at another line or tab before you send it.
 
 **Voice message processing**
 

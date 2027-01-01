@@ -1,6 +1,7 @@
 """Looked at by __main__ before anything of the app is read or written: the built Uncle Farmer run from a
-temporary folder (opened from inside a zip file: what it saves there is lost) or from a folder it can't
-write in. What to tell the player, in their language: that of the settings.json already there, else
+temporary folder (all of it unpacked there from a zip file: what it saves there is lost) or from a folder
+it can't write in. Explorer's zip folder unpacks only the program that is opened, which then can't even
+start (Windows names the missing DLL): that case can't be caught from here. What to tell the player, in their language: that of the settings.json already there, else
 Windows' own. Nothing of the app is imported here: importing paths makes the app's folders."""
 
 from __future__ import annotations
@@ -32,8 +33,8 @@ def _full(path: str) -> str:
 
 
 def temporary(folder: str) -> bool:
-    """Is the folder in one of Windows' temporary folders? Where an archive is opened from inside (the
-    Explorer's zip folders, 7-Zip, WinRAR), its files are unpacked there, to be deleted later."""
+    """Is the folder in one of Windows' temporary folders? Where an archive program unpacks what is opened
+    from inside a zip, to be deleted later."""
     roots = [os.environ.get("TEMP"), os.environ.get("TMP")]
     local, system = os.environ.get("LOCALAPPDATA"), os.environ.get("SystemRoot")
     roots += [os.path.join(local, "Temp") if local else None, os.path.join(system, "Temp") if system else None]
