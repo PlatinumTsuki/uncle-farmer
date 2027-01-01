@@ -1430,16 +1430,29 @@ def _level(r: Mapping[str, Any]) -> int:
     return level if type(level) is int else 0
 
 
-def _level_apart(rows: Sequence[Mapping[str, Any]]) -> bool:
+LOCKED = 2      # `mem equipment`'s "n" (bound): 1 bound, 2 locked
+
+
+def _other_marks(r: Mapping[str, Any], now_ms: float) -> tuple[object, bool, object, object]:
+    """What else the game says of a piece that enhancing doesn't change: its item type, whether it is
+    locked, its expiry date, and a date it can't be used before (one that has passed says nothing).
+    Not its gems: the game doesn't tell them here."""
+    usable = r.get("usable_at", r.get("q")) or 0
+    if type(usable) in (int, float) and usable <= now_ms:
+        usable = 0
+    return (r.get("type"), r.get("bound", r.get("n")) == LOCKED, r.get("expires_at", r.get("r")) or 0, usable)
+
+
+def _level_apart(rows: Sequence[Mapping[str, Any]], now_ms: float) -> bool:
     """The pieces differ by their enhancement level alone, as pieces that were alike do after a run
-    stopped half-way: same name, quality and item type, every level known. (Not the binding: enhancing
-    a piece binds it.)"""
-    kinds: set[tuple[str, int, object]] = set()
+    stopped half-way: same name, quality and every other mark (_other_marks), every level known. (Not
+    the binding: enhancing a piece binds it.)"""
+    kinds: set[tuple[object, ...]] = set()
     for r in rows:
         look = _look(r)
         if look is None:
             return False
-        kinds.add((look[0], look[1], r.get("type")))
+        kinds.add((look[0], look[1], *_other_marks(r, now_ms)))
     return len(kinds) == 1
 
 
@@ -1471,7 +1484,7 @@ def _piece_uids(b: Bot, item: str, target: int | None = None) -> list[int] | Non
             meant = below                                      # set aside what has reached it
         if len(in_bag) == 1 or _alike(meant):      # a lone piece has nothing to be told apart from
             return [int(r["uid"]) for r in meant]
-        if target is not None and _level_apart(meant):
+        if target is not None and _level_apart(meant, b.clock.time() * 1000):
             return [int(r["uid"]) for r in sorted(meant, key=_level, reverse=True)]     # (ties: the game's order)
         b.log(_("{n} pieces are named {item}: which one to enhance can't be told - none was touched",
                 n=len(meant), item=item), speak=True)

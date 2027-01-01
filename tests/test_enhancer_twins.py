@@ -95,7 +95,7 @@ def test_the_list_and_the_job_say_the_same_of_pieces_that_differ(monkeypatch: py
     """One at the goal beside two alike below it: the list's label allows for both to be done."""
     scan = {"bag_gear": [{"name": "Sniper Belt", "quality": 4, "enhanced": level} for level in (6, 3, 3)]}
     label = gui_crafting.bag_candidates(scan)[0]["Sniper Belt"]
-    assert "those below your goal are enhanced, highest level first, if they are of one quality" in label
+    assert "those below your goal are enhanced, highest level first, if only their level differs" in label
     w = pack(belt(A, 6), belt(B, 3), belt(C, 3))
     b, lines = bot_at_the_forger(monkeypatch, w)
     enhance(b)
@@ -137,6 +137,29 @@ def test_pieces_of_different_quality_below_the_goal_are_still_left_alone(monkeyp
     b, lines = bot_at_the_forger(monkeypatch, w)
     enhance(b)
     assert w.forged == [] and any("which one to enhance can't be told" in s for s in lines), lines
+
+
+@pytest.mark.parametrize("marks", [
+    {"r": 4_000_000_000_000},                                      # it expires: not the permanent one's twin
+    {"expires_at": 4_000_000_000_000},
+    {"n": 2},                                                      # locked
+    {"q": 4_000_000_000_000},                                      # not to be used yet
+])
+def test_a_piece_that_differs_in_more_than_its_level_is_still_left_alone(
+        monkeypatch: pytest.MonkeyPatch, marks: dict[str, Any]) -> None:
+    w = pack(belt(A, 3), dict(belt(B, 5), **marks))
+    b, lines = bot_at_the_forger(monkeypatch, w)
+    enhance(b)
+    assert w.forged == [] and any("which one to enhance can't be told" in s for s in lines), lines
+
+
+@pytest.mark.parametrize("marks", [{"n": 0}, {"q": 1000}, {"r": 0}])      # unbound, a date past, none
+def test_the_binding_and_a_date_that_has_passed_do_not_set_pieces_apart(
+        monkeypatch: pytest.MonkeyPatch, marks: dict[str, Any]) -> None:
+    w = pack(belt(A, 3), dict(belt(B, 5), **marks))
+    b, lines = bot_at_the_forger(monkeypatch, w)
+    enhance(b)
+    assert levels(w) == {A: 6, B: 6}, lines
 
 
 @pytest.mark.parametrize("gear", [[belt(A, 6), belt(B, 6)], [belt(A, 6), belt(B, 6, quality=3)]])

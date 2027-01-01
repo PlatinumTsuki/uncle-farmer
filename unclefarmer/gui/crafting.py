@@ -500,7 +500,7 @@ def bag_candidates(scan: Mapping[str, Any]) -> tuple[dict[str, str], bool]:
             continue
         differ = len({(p.get("quality"), p.get("enhanced")) for p in pieces}) > 1 or unclear(pieces)
         out[name] = _("{name} (the bag has pieces of this name that differ: those below your goal are enhanced, "
-                      "highest level first, if they are of one quality; otherwise none is touched)",
+                      "highest level first, if only their level differs; otherwise none is touched)",
                       name=name) if differ else name
     return out, True
 
