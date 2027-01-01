@@ -58,7 +58,8 @@ class Window(SimpleNamespace):
 
 
 def window(restart: bool = True) -> Window:
-    return Window(destroyed=False, killing_games=set(), s={"restart_lost_games": restart}, items=[("plan", "Night")])
+    return Window(destroyed=False, killing_games=set(), s={"restart_lost_games": restart}, items=[("plan", "Night")],
+                  games=[])
 
 
 @pytest.fixture

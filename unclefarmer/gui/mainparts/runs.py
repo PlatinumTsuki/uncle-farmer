@@ -48,7 +48,7 @@ def held_waits(frame: Any) -> set[int]:
     bot_of: Callable[[int], Any] | None = getattr(frame, "waiting_bot", None)
     if bot_of is None:
         return set()
-    return {g[0] for g in getattr(frame, "games", ()) if logout.account_held(bot_of(g[0]))}
+    return {g[0] for g in frame.games if logout.account_held(bot_of(g[0]))}
 
 
 def idle_wait(frame: Any, pid: int | None) -> Any:
@@ -67,7 +67,7 @@ def idle_wait(frame: Any, pid: int | None) -> Any:
 
 def idle_waits(frame: Any) -> list[int]:
     """The games with such a wait."""
-    pids = {g[0] for g in getattr(frame, "games", ())} | set(getattr(frame, "messengers", {}))
+    pids = {g[0] for g in frame.games} | set(getattr(frame, "messengers", {}))
     return [pid for pid in sorted(pids) if idle_wait(frame, pid) is not None]
 
 

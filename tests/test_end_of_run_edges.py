@@ -225,6 +225,7 @@ class MenuWindow:
 
     def __init__(self) -> None:
         self.runs: dict[int, Any] = {}
+        self.games: list[Any] = []
         self.items = [("plan", "Farm")]
         self.messengers: dict[int, Any] = {}
         self.action_items = {"run_stop_all": MenuItem(), "run_stop": MenuItem()}
