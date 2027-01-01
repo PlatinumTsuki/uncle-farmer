@@ -3229,6 +3229,8 @@ You can choose when Uncle Farmer reads new messages aloud:
 
 You can also choose which channels are read aloud. Team, Gang, and Nearby are enabled by default.
 
+With more than one game open, every chat line read aloud starts with the name of the character whose game received it. A Team or Gang line that reaches two of your characters is read once for each, with each name.
+
 **Message tones**
 
 You can use different notification tones for trusted players and everyone else. You can also choose not to play a tone.

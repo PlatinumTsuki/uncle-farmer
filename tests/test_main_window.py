@@ -574,6 +574,29 @@ def test_nothing_is_read_or_played_while_that_game_is_in_front(monkeypatch: pyte
     assert played == [] and spoken == []
 
 
+def test_with_two_games_each_chat_line_read_starts_with_the_character(
+        monkeypatch: pytest.MonkeyPatch, spoken: list[Any]) -> None:
+    monkeypatch.setattr(talk_part, "foreground_pid", stand_in(talk_part.foreground_pid, lambda: None))
+    ali = settings.character_profile("Ali", 2905, "S1")
+    w = Win(games=[(1, ali, ""), (2, "Sara", ""), (3, "", "")], s={"chat_read": "always", "chat_speak": ["4", "3"]})
+    team = {"channel": "4", "name": "Kim", "text": "need heals", "when": 0}
+    for pid in (1, 2, 3):                                     # one team line, heard by each game: read for each
+        w.chat_line(pid, team)
+    assert spoken == ["Ali: Team, Kim: need heals", "Sara: Team, Kim: need heals", "game 3: Team, Kim: need heals"]
+    spoken.clear()
+    own = {"channel": "3", "name": "Ali", "text": "hi all", "when": 0}
+    w.chat_line(1, own)                                       # what we said ourselves: not read by that game
+    w.chat_line(2, own)
+    assert spoken == ["Sara: Gang, Ali: hi all"]
+
+
+def test_with_two_games_the_bot_s_lines_and_private_messages_say_the_name(spoken: list[Any]) -> None:
+    w = Win(games=[(1, "Ali", ""), (2, "Sara", "")])
+    w._note("message from Kim: hi", True, "Sara", private=True)
+    w._append("12:00:00  stuck", True, FakeRun(pid=1, character="Ali"))
+    assert spoken == ["Sara: message from Kim: hi", "Ali: stuck"]
+
+
 def test_each_game_gets_one_messenger_and_one_chat_feed(monkeypatch: pytest.MonkeyPatch) -> None:
     class Fake:
         made: ClassVar[list[int]] = []

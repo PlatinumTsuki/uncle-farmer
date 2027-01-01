@@ -213,12 +213,14 @@ class TalkMixin(FrameParts):
         """A new chat line: into that game's Chat window if open; a private message to us plays its
         tone (trusted players' and everyone else's can differ); a channel line is read out when the
         player wants that channel read and the moment fits (by default only while the Chat window
-        is open). Never into the log: chat is not kept."""
+        is open). With more than one game, it starts with the name of the character whose game got
+        it, as log lines do: a team or gang line comes to each of our games in it, and is read for
+        each. Never into the log: chat is not kept."""
         w = self.chat_windows.get(pid)
         if w:
             w.add(line)
-        me = settings.profile_name(self.character(pid)).lower()
-        mine = line.get("mine") or (line["name"] or "").lower() == me
+        me = settings.profile_name(self.character(pid))
+        mine = line.get("mine") or (line["name"] or "").lower() == me.lower()
         if mine or self.game_in_front(pid):
             return              # the player is in that game's window: no tones, nothing read out
         if line["channel"] == chat.PRIVATE:
@@ -230,7 +232,10 @@ class TalkMixin(FrameParts):
         if when == "never" or (when == "open" and not w):
             return
         if line["channel"] in self.s.get("chat_speak", chat.SPEAK_DEFAULT):
-            speech.speak(line_text(line))           # no time: who and what is what matters
+            words = line_text(line)                 # no time: who and what is what matters
+            if self.tagged():
+                words = "%s: %s" % (me or _("game {pid}", pid=pid), words)
+            speech.speak(words)
 
     def chat_names(self, pid: int) -> None:
         w = self.chat_windows.get(pid)
