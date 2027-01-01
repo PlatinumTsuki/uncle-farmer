@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Spanish, Turkish and Brazilian Portuguese are complete**
+
+- The lines that still showed in English in these three languages are now translated: about 1,300 in Spanish and in Turkish, and 600 in Brazilian Portuguese. No native speaker has read them yet.
+
 **Some classes use their skills while walking off from a boss** (untested in game)
 
 - Only while the bot walks away from a boss, each skill only when it is on a key and ready, never one set to **Never**.
