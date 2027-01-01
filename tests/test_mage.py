@@ -206,6 +206,40 @@ def test_the_player_s_whenever_ready_arrow_goes_without_an_ice_lance(clock: Cloc
     assert "Ice Arrow" in {n.rstrip("*") for n in g.log}
 
 
+HURT = {"id": ME, "x": 50.0, "y": 50.0, "hp": 20000, "maxhp": 100000}
+
+
+def struck_book(clock: Clock, keys: list[str], profile: dict[str, Any] | None = None) -> combat.SkillBook:
+    """A Mage's book with a monster striking at it."""
+    _g, b, sb = fight(clock, keys, [], 0.1, profile=profile)
+    b.attackers = lambda: {-5}                         # type: ignore[method-assign]
+    clock.advance(30.0)
+    return sb
+
+
+def test_ice_barrier_is_not_pressed_even_at_the_last(clock: Clock) -> None:
+    sb = struck_book(clock, ["Magic Sphere", "Ice Barrier"])
+    assert sb.emergency(HURT, clock.now, fighting=True) is None
+    assert sb.stand_shield(HURT, clock.now) is None
+    assert "Ice Barrier" not in {name for name, _when in sb.class_play.flight}
+    assert (sb.skill("Ice Barrier") or {})["use"] == "never"
+
+
+def test_ice_barrier_the_player_keeps_for_emergencies_is_still_pressed(clock: Clock) -> None:
+    sb = struck_book(clock, ["Magic Sphere", "Ice Barrier"], {"skill_use": {"Ice Barrier": "emergency"}})
+    got = sb.emergency(HURT, clock.now, fighting=True)
+    assert got is not None and got[1] == "Ice Barrier"
+
+
+def test_ice_barrier_on_no_key_is_not_called_missing(clock: Clock) -> None:
+    _g, b, sb = fight(clock, ["Magic Sphere"], [], 0.1)
+    b.lines.clear()
+    sb.told_before = frozenset()
+    sb.tell_missing({"Magic Sphere", "Ice Barrier", "Ice Shield"})
+    said = " ".join(b.lines)
+    assert "Ice Shield" in said and "Ice Barrier" not in said
+
+
 def test_the_ice_is_made_with_the_book_and_kept_when_the_skills_are_read_again(clock: Clock) -> None:
     _g, _b, sb = fight(clock, ["Magic Sphere", "Frost Nova"], [], 0.1)
     ice = sb.ice

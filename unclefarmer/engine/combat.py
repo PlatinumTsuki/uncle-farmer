@@ -1753,6 +1753,8 @@ class SkillBook:
             if self.use_of(name) == "never":
                 continue          # the player doesn't want it used: not missing
             x: dict[str, Any] = info.get(name) or {}
+            if self.use_of(name) == "auto" and self.class_play.use(name) == classplay.NEVER_FARM and self.shield(x):
+                continue          # a shield the class profile never presses (Ice Barrier) needs no key
             needs = dict(self.class_play.wants_on_keys).get(name)
             if (self.quick_heal(x) or self.big_heal(x) or self.shield(x) or self.self_dispel(x) or self.long_buff(x)
                     or self.free_buff(x) or (needs is not None and keyed & set(needs))):

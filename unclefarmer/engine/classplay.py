@@ -368,7 +368,9 @@ MAGE = ClassPlay(           # study: reponses 2027-01-01-etude-mage-theorie (ski
         "Cold Winter": AUTO,           # a free buff outside the global cooldown: whenever ready
         "Winter Horn": AUTO,           # a hard fight's buff
         "Ice Shield": AUTO,            # the general emergency, a boss, before a teleport
-        "Ice Barrier": AUTO,           # the general emergency, as the last thing
+        # 10 s of immunity in which we can neither attack, move nor cast, and the bot never takes it off:
+        # not in a fight, nor while walking off from a boss (a player's own "emergency" still presses it)
+        "Ice Barrier": NEVER_FARM,
         "Retract the Barrier": AUTO,   # never pressed: nothing says Ice Barrier is on us
         "Dispel Magic": AUTO,          # our dispel (dispel_now)
         "Teleportation": AUTO,         # teleports are for travel (teleshield: Ice Shield first)
