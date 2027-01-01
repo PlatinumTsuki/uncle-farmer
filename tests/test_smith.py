@@ -997,6 +997,7 @@ def test_a_piece_set_aside_from_the_toolboxes_goes_to_him_and_is_forgotten_once_
     bot.clock.sleep(repair.AFTER_REPAIR)
     bot.look_after(warned=1)
     assert bot.used == 4 and not bot.gear.smith_wanted      # repaired by toolbox again
+    assert bot.gear.again == {1: 1}                         # ... and his repair is the one it came back after
 
 
 def test_a_piece_set_aside_that_he_cannot_mend_takes_no_toolbox() -> None:

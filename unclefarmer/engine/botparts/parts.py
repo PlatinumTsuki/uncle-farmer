@@ -257,6 +257,8 @@ class Parts:
     counted: dict[int, float]
     last_hp: float | None
     last_combat: float
+    fight_began: float
+    fought_seconds: float
     last_attacked: float
     last_death: float
     hp_seen: float | None

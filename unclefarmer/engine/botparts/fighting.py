@@ -814,6 +814,8 @@ class FightingMixin(Parts):
         beasts.ensure(as_bot(self), beasts.FIGHT)
         was_fighting = getattr(self, "in_fight", False)   # a fight on the way runs inside another
         self.in_fight = True
+        if not was_fighting:
+            self.fight_began = self.clock.time()
         rec = getattr(self, "picked", None)
         self.picked = None
         if rec is not None and rec["id"] != mob["id"]:
@@ -840,6 +842,9 @@ class FightingMixin(Parts):
             self.field_record = outer
             self.in_fight = was_fighting   # the outer fight goes on (requests, support: still in a fight)
             self.last_combat = self.clock.time()
+            if not was_fighting:
+                # the time really spent fighting this run (repair: a piece quiet through it was mended)
+                self.fought_seconds = getattr(self, "fought_seconds", 0.0) + self.last_combat - self.fight_began
             zonefarm.fought(as_bot(self), mob)    # (farming a danger zone: a monster to farm was there)
             self.last_hp = None
             if rec is not None:

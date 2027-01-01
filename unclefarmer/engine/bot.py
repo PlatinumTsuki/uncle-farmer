@@ -100,6 +100,8 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         self.restocked_once = False
         self.beasts_refused = {}      # fusion beast id -> don't try again before (time)
         self.last_combat = 0.0        # end of the last fight (the server keeps us "in combat" a while)
+        self.fight_began = 0.0        # when the fight under way began (the outermost one)
+        self.fought_seconds = 0.0     # seconds spent in fights that are over, this run (repair)
         self.last_attacked = 0.0      # a monster's cast last struck us or our pet, or our HP fell
         self.last_death = 0.0         # when we last died (no fusion beast goes on just after: beasts)
         self.hp_seen = None           # our HP at the last look_after, to notice it falling

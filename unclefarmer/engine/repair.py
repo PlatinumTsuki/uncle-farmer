@@ -39,7 +39,7 @@ off (profile repair_with "off").
 A piece that warns again within AGAIN_WITHIN of its repair, AGAIN_TIMES repairs in a row, is set
 aside: no toolbox is spent on it (said aloud), the blacksmith takes it where the settings send there,
 and it counts as any other again once he has repaired it, once it breaks or is taken off, or after it
-has stayed quiet through AGAIN_WITHIN of fights.
+has stayed quiet through AGAIN_WITHIN of fighting (the time spent in fights, not the time gone by).
 """
 
 from __future__ import annotations
@@ -130,7 +130,7 @@ class Gear:
         self.box_failed: set[int] = set()          # broken pieces a toolbox couldn't mend
         self.mended_at: dict[int, float] = {}      # uid -> when a repair last mended what it warned of
         self.again: dict[int, int] = {}            # uid -> repairs in a row it warned again soon after
-        self.set_aside: dict[int, float] = {}      # uid -> its newest warning: no toolbox spent on it
+        self.set_aside: dict[int, float] = {}      # uid -> seconds fought when it last warned: no toolbox
         self.spent = 0              # Arnebia spent at blacksmiths
         self.levels: dict[int, int] = {}           # uid -> the piece's level (0: the game didn't say)
 
@@ -190,8 +190,15 @@ def read_wear(bot: Bot, g: Gear) -> bool:
         elif first:
             _count_again(bot, g, w["uid"], mine[w["uid"]], w["t"] / 1000.0)
         if w["uid"] in g.set_aside:
-            g.set_aside[w["uid"]] = w["t"] / 1000.0
+            g.set_aside[w["uid"]] = _fought(bot)
     return True
+
+
+def _fought(bot: Bot) -> float:
+    """Seconds this run has spent fighting: the fights that are over, and the one under way."""
+    done = float(getattr(bot, "fought_seconds", 0.0))
+    began = float(getattr(bot, "fight_began", 0.0))
+    return done + (clock_for(bot).time() - began if bot.in_fight and began else 0.0)
 
 
 def _count_again(bot: Bot, g: Gear, uid: int, item: object, at: float) -> None:
@@ -204,7 +211,7 @@ def _count_again(bot: Bot, g: Gear, uid: int, item: object, at: float) -> None:
         g.again[uid] = g.again.get(uid, 0) + 1 if at - mended < AGAIN_WITHIN else 0
     if g.again.get(uid, 0) < AGAIN_TIMES or uid in g.set_aside:
         return
-    g.set_aside[uid] = at
+    g.set_aside[uid] = _fought(bot)
     bot.log(_("{item} is about to break again soon after {n} repairs in a row: no more toolboxes for it, "
               "it goes to the blacksmith", item=item, n=AGAIN_TIMES) if smith.usable(bot) else
             _("{item} is about to break again soon after {n} repairs in a row: no more toolboxes for it",
@@ -220,7 +227,7 @@ def _forget_again(g: Gear, uid: int) -> None:
 
 def _take_back(bot: Bot, g: Gear) -> None:
     """A piece set aside is a piece like any other again once it is broken, no longer worn, or really
-    repaired: quiet through AGAIN_WITHIN of our fights (one that still needs it warns within a few
+    repaired: quiet through AGAIN_WITHIN of our fighting (one that still needs it warns within a few
     hits). The blacksmith's repair forgets it too (smith.py)."""
     if not g.set_aside:
         return
@@ -228,7 +235,7 @@ def _take_back(bot: Bot, g: Gear) -> None:
     if not rows:
         return                          # unreadable: nothing changes
     worn: dict[object, int] = {r.get("uid"): r.get("equipped") or 0 for r in rows}
-    fought: float = getattr(bot, "last_combat", 0.0)
+    fought = _fought(bot)
     for uid, heard in list(g.set_aside.items()):
         state = worn.get(uid, 0)
         if state > 0 and fought - heard < AGAIN_WITHIN:
@@ -606,9 +613,12 @@ def _stronger(a: str, b: str) -> bool:
 
 def _waits_for_the_fight(bot: Bot, name: str, key: str) -> bool:
     """A toolbox on a key is pressed at once, in a fight too, for a broken piece. While the gear is
-    only about to break, the end of the fight is waited for, FIGHT_WAIT at most (said once a wait)."""
+    only about to break, the end of the fight is waited for, FIGHT_WAIT at most (said once a wait).
+    A broken piece no toolbox can mend is no reason to press one now."""
     g = bot.gear
-    if "broken" in g.warned.values() or broken(bot):
+    no_box = g.box_failed | g.unmended
+    if (any(state == "broken" and uid not in no_box for uid, state in g.warned.items())
+            or any((r.get("equipped") or 0) < 0 and r.get("uid") not in no_box for r in equipment(bot))):
         return False
     now = clock_for(bot).time()
     if not g.fight_wait_since:

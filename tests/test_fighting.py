@@ -1038,6 +1038,24 @@ def test_a_fight_inside_a_fight_leaves_the_outer_one_in_a_fight(monkeypatch: pyt
     assert seen == [True] and b.in_fight is False
 
 
+def test_the_seconds_fought_count_a_fight_inside_a_fight_once(monkeypatch: pytest.MonkeyPatch,
+                                                            clock: Clock) -> None:
+    monkeypatch.setattr(fighting.beasts, "ensure", stand_in(fighting.beasts.ensure, lambda b, purpose: None))
+    b = target_bot([monster(-1, x=110.0), monster(-2, x=105.0)])
+
+    def fake_fight(mob: dict[str, Any]) -> None:
+        if mob["id"] == -1:
+            clock.advance(4.0)
+            b.fight(monster(-2, x=105.0))
+        clock.advance(3.0)
+    b._fight = fake_fight
+    b.fight(monster(-1, x=110.0))
+    assert b.fought_seconds == pytest.approx(10.0)
+    clock.advance(60.0)                          # time between fights is none
+    b.fight(monster(-2, x=105.0))
+    assert b.fought_seconds == pytest.approx(13.0)
+
+
 def test_a_picked_fight_goes_to_the_field_log(monkeypatch: pytest.MonkeyPatch, clock: Clock) -> None:
     monkeypatch.setattr(fighting.beasts, "ensure", stand_in(fighting.beasts.ensure, lambda b, purpose: None))
     b = target_bot([monster(-1, x=130.0, hp=900), monster(-2, x=105.0)], attack_range=10.0)
