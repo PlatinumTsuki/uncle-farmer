@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import os
 import time
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -24,12 +25,16 @@ from unclefarmer.gui.mainparts.base import LoginStart  # noqa: E402
 HERO = settings.character_profile("Hero", 7, "S1")
 BOB = settings.character_profile("Bob", 8, "S1")
 CARL = settings.character_profile("Carl", 9, "S2")
+EVE = settings.character_profile("Eve", 11, "S2")     # on Hero's and Bob's account, on the other server
 NIGHT = ("script", "night")          # login "Bob - S1"
 PLAIN = ("script", "plain")          # no login line
 OTHER = ("script", "other")          # login "Bob - S1" too
 CARLS = ("script", "carls")          # login "Carl - S2"
 ACCOUNT = "farmers@example.com"      # Hero's and Bob's; Carl has his own
 ALIVE: set[int] = set()              # the games opened for a login that are still running
+ASKED: list[tuple[str, str]] = []    # the Yes or No questions about putting another character out
+ANSWER = [True]                      # ... and what is answered
+REAL_ASK = runs_part.ask_other_out   # the question itself, which the fixture stands in for
 
 
 def waiting_for(item: tuple[str, str]) -> LoginStart:
@@ -134,7 +139,7 @@ def boxes(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     def box(_frame: object, text: str) -> None:
         shown.append(text)
 
-    accounts = {HERO: ACCOUNT, BOB: ACCOUNT, CARL: "carl@example.com"}
+    accounts = {HERO: ACCOUNT, BOB: ACCOUNT, CARL: "carl@example.com", EVE: ACCOUNT}
 
     def profiles() -> list[tuple[str, str]]:
         return list(accounts.items())
@@ -156,6 +161,13 @@ def boxes(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     monkeypatch.setattr(runs_part.gameinstall, "running_games", running)
     monkeypatch.setattr(runs_part.agentfix, "close_then", close)
     monkeypatch.setattr(runs_part, "account_in", no_answer)
+    ASKED.clear()
+    ANSWER[0] = True
+
+    def ask(_frame: object, name: str, other: str) -> bool:
+        ASKED.append((name, other))
+        return ANSWER[0]
+    monkeypatch.setattr(runs_part, "ask_other_out", ask)
     monkeypatch.setattr(runs_part, "error", box)
     monkeypatch.setattr(runs_part, "Run", Run)
     monkeypatch.setattr(runs_part.wx, "Timer", Timer)
@@ -582,3 +594,129 @@ def test_the_computer_isn_t_shut_down_while_a_script_waits() -> None:
     assert not frame.shutdown_blocked() and not frame.bots_going()
     frame.login_starts[BOB] = waiting_for(NIGHT)
     assert frame.shutdown_blocked() and frame.bots_going()
+
+
+# ---------------------------------------------------------------- another character of the account is in
+def test_it_asks_before_putting_that_character_out_and_no_does_nothing() -> None:
+    ANSWER[0] = False
+    frame = Frame((1, HERO), (2, None))
+    press(frame)
+    assert ASKED == [("Bob - S1", "Hero - S1")]
+    assert started(frame) == [] and frame.opened == 0 and frame.login_starts == {} and frame.said == []
+    frame = Frame((1, HERO))                                # ... no game is opened either
+    press(frame)
+    assert frame.opened == 0 and frame.login_starts == {}
+
+
+def test_yes_goes_on_as_before() -> None:
+    frame = Frame((1, HERO), (2, None))
+    press(frame)
+    assert ASKED == [("Bob - S1", "Hero - S1")] and started(frame) == [(2, "night", BOB)]
+
+
+@pytest.mark.parametrize("games", [((1, BOB),),                  # its own game: no login
+                                   ((1, None), (2, None)),       # nobody is in
+                                   ((1, EVE), (2, None)),        # the account's other server
+                                   ((1, CARL), (2, None))])      # another account
+def test_no_question_when_nobody_would_be_put_out(games: tuple[tuple[int, str | None], ...]) -> None:
+    frame = Frame(*games, selected=games[-1][0])
+    press(frame)
+    assert ASKED == [] and len(started(frame)) == 1
+
+
+def test_no_question_for_a_character_on_its_way_in_already(monkeypatch: pytest.MonkeyPatch) -> None:
+    going = Run("", "Caves", 2)
+    going.profile = BOB
+    frame = Frame((1, HERO), (2, None), runs={2: going})
+    press(frame)
+
+    def waits(_frame: object) -> dict[int, str]:
+        return {2: BOB}
+    monkeypatch.setattr(runs_part, "waiting_games", waits)
+    press(Frame((1, HERO), (2, None), (3, None)))            # logged out for a while: back by itself
+    assert ASKED == []
+
+
+def test_a_character_about_to_be_logged_in_is_asked_about() -> None:
+    ANSWER[0] = False
+    frame = Frame((1, None), (2, None))
+    frame.__dict__["chain_state"] = SimpleNamespace(current=SimpleNamespace(profile=HERO), phase="run", waiting=0.0)
+    press(frame)
+    assert ASKED == [("Bob - S1", "Hero - S1")] and started(frame) == []
+
+
+def test_a_run_carried_on_that_waits_is_not_asked_about() -> None:
+    frame = Frame((1, None), (2, None))
+    frame.__dict__["carry_queue"] = [(HERO, {}, ("plan", "Farm"), 0.0)]    # it waits for the account itself
+    press(frame)
+    assert ASKED == [] and len(started(frame)) == 1
+
+
+def test_a_script_that_waits_is_not_asked_again_for_the_same_characters() -> None:
+    frame = Frame((1, HERO))
+    press(frame)
+    press(frame)                                             # Start again while its game opens
+    assert len(ASKED) == 1 and list(frame.login_starts) == [BOB]
+    frame.runs[1] = Run("", "Caves", 1)                      # Hero starts farming: asked again
+    frame.runs[1].profile = HERO
+    ANSWER[0] = False
+    press(frame)
+    assert len(ASKED) == 2 and BOB in frame.login_starts
+
+
+def test_a_key_pressed_again_while_it_asks_opens_no_second_question(monkeypatch: pytest.MonkeyPatch) -> None:
+    frame = Frame((1, HERO), (2, None))
+    told: list[str] = []
+
+    def speak(text: str, interrupt: bool = False) -> bool:
+        told.append(text)
+        return True
+    monkeypatch.setattr(runs_part.speech, "speak", speak)
+
+    def ask(_frame: object, name: str, other: str) -> bool:
+        ASKED.append((name, other))
+        press(frame)                                        # the Pause key, the question still up
+        return True
+    monkeypatch.setattr(runs_part, "ask_other_out", ask)
+    press(frame)
+    assert len(ASKED) == 1 and told == ["Close the open Uncle Farmer window first."]
+    assert started(frame) == [(2, "night", BOB)] and frame.asking_login is False
+
+
+def test_a_private_message_and_a_waiting_start_are_never_asked() -> None:
+    frame = Frame((1, HERO))
+    press(frame)
+    ASKED.clear()
+    frame.games.append((9, None, ""))
+    tick(frame)                                              # the game is there: it starts by itself
+    assert ASKED == [] and started(frame) == [(9, "night", BOB)]
+    frame = Frame((1, None), (2, HERO))
+    runs_part.RunsMixin.start(frame, 1, None, remote=True)   # type: ignore[arg-type]
+    assert ASKED == []
+
+
+@pytest.mark.parametrize("front", ["the game", "Uncle Farmer"])
+def test_the_question_comes_in_front_and_the_game_gets_the_keys_back(monkeypatch: pytest.MonkeyPatch,
+                                                                    front: str) -> None:
+    mine = front == "Uncle Farmer"
+    done: list[str] = []
+    monkeypatch.setattr(runs_part, "foreground_window", lambda: (555, os.getpid() if mine else 12))
+    monkeypatch.setattr(runs_part, "foreground_pid", lambda: os.getpid() if mine else 12)
+
+    def bring(hwnd: int) -> bool:
+        done.append("front %d" % hwnd)
+        return True
+    monkeypatch.setattr(runs_part, "bring_forward", bring)
+
+    def warn(_parent: object, text: str) -> bool:
+        done.append(text)
+        return False
+    monkeypatch.setattr(runs_part, "ask_warning", warn)
+
+    def restore(_on: bool) -> None:
+        done.append("restore")
+    window = SimpleNamespace(IsIconized=lambda: True, Iconize=restore,
+                             Raise=lambda: done.append("raise"), GetHandle=lambda: 777)
+    assert REAL_ASK(window, "Bob", "Hero") is False
+    question = "Hero is using the same account: logging Bob in would put Hero out of the game. Log Bob in anyway?"
+    assert done == ([question] if mine else ["restore", "raise", "front 777", question, "front 555"])

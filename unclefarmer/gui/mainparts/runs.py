@@ -2,20 +2,23 @@
 
 from __future__ import annotations
 
+import os
 import time
 from typing import Any
 
 import wx
 
-from ... import gameinstall, schedule, settings
+from ... import gameinstall, schedule, settings, speech
 from ...engine import logout, plan as plans, triggers
 from ...engine.runner import Run, account_in, same_login
 from ...engine.script import check as check_script, login_target
 from ...i18n import _
 from .. import agentfix
-from ..common import error, save_file
+from ..common import ask_warning, error, save_file
 from ..plan import plan_text
-from .base import FrameParts, Item, LoginStart, character_of, foreground_pid, profile_of, saved_item
+from .base import (FrameParts, Item, LoginStart, character_of, foreground_pid, foreground_window, profile_of,
+                   saved_item)
+from .keys import bring_forward
 from collections.abc import Callable
 
 LOGIN_OPEN_RETRY = 90.0
@@ -57,6 +60,32 @@ def starting_games(frame: FrameParts) -> list[int]:
         else:
             out.append(pid)
     return out
+
+
+def new_holders(holders: list[tuple[str, bool]], held: frozenset[tuple[str, bool]]) -> list[str]:
+    """Those of the account's characters (account_holders) that have it since held was read: one held then
+    whose run has only stopped since is no new one."""
+    return [name for name, running in holders
+            if (name, running) not in held and (running or (name, True) not in held)]
+
+
+def ask_other_out(frame: Any, name: str, other: str) -> bool:
+    """Yes or No, No on a bare Enter: log this character in although another of its account is in on that
+    server, and would be put out of the game? The key may have been pressed in a game (Pause), so the
+    window is brought in front for the question, and what had the focus gets it back."""
+    back = foreground_window()
+    elsewhere = foreground_pid() != os.getpid() and hasattr(frame, "GetHandle")
+    if elsewhere:
+        if frame.IsIconized():
+            frame.Iconize(False)
+        frame.Raise()
+        bring_forward(frame.GetHandle())
+    try:
+        return ask_warning(frame, _("{other} is using the same account: logging {name} in would put {other} out "
+                                    "of the game. Log {name} in anyway?", other=other, name=name))
+    finally:
+        if elsewhere and back is not None:
+            bring_forward(back[0])
 
 
 def run_text_and_profile(item: Item, profile: str | None) -> tuple[str | None, str | None, str | None]:
@@ -499,11 +528,42 @@ class RunsMixin(FrameParts):
                 return picked, ""
         return self.automatic_login_window(profile)
 
+    def _may_log_in(self, profile: str, item: Item, picked: int | None) -> bool:
+        """Before a script started by hand connects its character: while another character of its account
+        is in on that server, asked Yes or No. True to go on: also when no login comes of it (it runs where
+        the character already is, or is on its way in), and when the script that waits for its game was
+        asked for with those characters there already."""
+        self.refresh_games()
+        there = [*(name for _pid, name, _where in self.games), *(run.profile for run in self.runs.values())]
+        if any(settings.is_profile_of(name, profile) for name in there):
+            return True
+        waits = waiting_games(self)
+        if (not (picked is not None and settings.is_profile_of(waits.get(picked), profile))
+                and any(settings.is_profile_of(key, profile) for key in waits.values())):
+            return True                          # it logs back in by itself: the start says so
+        holders = account_holders(self, profile, waiting_scripts=False, queue=[])    # (those waiting will wait)
+        wait = login_starts(self).get(profile)
+        if wait is not None and wait.item == item:
+            new = set(new_holders(holders, wait.held))
+            holders = [h for h in holders if h[0] in new]
+        if not holders:
+            return True
+        if getattr(self, "asking_login", False):      # (a key pressed again while the question is up)
+            speech.speak(_("Close the open Uncle Farmer window first."))
+            return False
+        self.asking_login = True
+        try:
+            return ask_other_out(self, settings.profile_display(profile), settings.profile_display(holders[0][0]))
+        finally:
+            self.asking_login = False
+
     def _start_by_login(self, pid: int | None, item: Item, login: str) -> str | None:
         """A script started by hand whose `login` line names a character: it runs in that character's game
         (docs/SCRIPTING.md), not in whichever one is picked (pid, or the selected one). While a game is
         opened for it, it waits (login_tick)."""
         picked = self.selected_pid() if pid is None else pid
+        if not self._may_log_in(login, item, picked):    # (before a game is opened for it)
+            return None
         before: float | None = getattr(self, "pending_logins", {}).get(login)
         game, waiting = self._login_game(login, picked)
         if game is None:
@@ -580,9 +640,7 @@ class RunsMixin(FrameParts):
         pid = next((g[0] for g in self.games if settings.is_profile_of(g[1], profile)), None)
         if pid is None:                              # a login is still to come
             holders = account_holders(self, profile, waiting_scripts=False)
-            # (one held then whose run has only stopped since is no new one)
-            new = next((name for name, running in holders
-                        if (name, running) not in wait.held and (running or (name, True) not in wait.held)), None)
+            new = next(iter(new_holders(holders, wait.held)), None)
             if new is not None:
                 self._say_not_started(profile, item, _("{other} is using the same account",
                                                        other=settings.profile_display(new)))
