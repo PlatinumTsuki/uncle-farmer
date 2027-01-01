@@ -6,14 +6,19 @@ beast is refused there. It used to take the shorter way in, pay an airship's far
 
 from __future__ import annotations
 
+import copy
+import types
 from typing import Any
 
 import pytest
 
+from conftest import as_bot
 from test_poison_wetland import CANT_CROSS, FERTILE_WILDS, POLSON, WATER_CAVE, INACTIVE, exit_to, riding, traveller
 from test_travel_part import quiet  # quiet: the travel tests' autouse fixture, used here too
 from unclefarmer import travel as travel_mod
-from unclefarmer.engine import tripplan
+from unclefarmer.clock import CLOCK
+from unclefarmer.engine import beasts, town, tripplan
+from unclefarmer.engine.botparts import travel as travel_part
 from unclefarmer.engine.botparts.base import Stopped
 
 __all__ = ["quiet"]
@@ -100,3 +105,65 @@ def test_with_no_way_round_the_trip_stops_saying_why(monkeypatch: pytest.MonkeyP
         b.travel(WATER_CAVE)
     assert crossed == [] and len([line for line in b.lines if CANT_CROSS in line]) == 1
     assert FERTILE_WILDS == b._map
+
+
+SWIFT = {"id": 1, "name": "Nightmare Beast", "active": False}
+
+
+@pytest.mark.parametrize("refused, cooldown, crossable",
+                         [(0, 0, True), (10, 0, True), (0, 5, True), (60, 0, False), (0, 60, False)])
+def test_a_beast_away_only_briefly_still_counts_for_the_crossing(refused: int, cooldown: int,
+                                                                 crossable: bool) -> None:
+    now = CLOCK.time()
+    row = dict(SWIFT, kind="swift", usable_at=int((now + cooldown) * 1000) if cooldown else 0)
+    assert beasts.carries([row], {1: now + refused} if refused else {}) is crossable
+
+
+@pytest.mark.parametrize("reply, crossable",
+                         [({"error": "not in a world"}, True), ([], False), ([SWIFT], True)])
+def test_beasts_that_cant_be_read_dont_send_a_trip_round(reply: Any, crossable: bool) -> None:
+    def answer(_line: str) -> Any:
+        return copy.deepcopy(reply)      # (the panel's rows are filled in: a new answer each time)
+
+    def nothing(_seconds: float) -> None:
+        pass
+
+    def not_immune() -> bool:
+        return False
+    b = types.SimpleNamespace(poison_immune=not_immune, a=types.SimpleNamespace(json=answer),
+                              beasts_refused={}, clock=CLOCK, sleep=nothing)
+    assert travel_part.can_cross_poison(b) is crossable
+
+
+@pytest.mark.parametrize("cross", [True, False])
+def test_an_errand_is_weighed_by_the_way_the_trip_will_take(monkeypatch: pytest.MonkeyPatch, cross: bool) -> None:
+    def reading(_b: object) -> tripplan.Reading:
+        return tripplan.Reading(can_cross=lambda: cross)
+
+    def further(_map: int, _cell: tuple[float, float]) -> None:
+        return None
+
+    def anywhere(_b: object, _spells: object) -> Any:
+        return further
+    monkeypatch.setattr(town, "reading_of", reading)
+    monkeypatch.setattr(town.teleshield, "for_choosing", anywhere)
+    bot = types.SimpleNamespace(p={}, me=lambda: square(ROCK_CITY))
+    here = square(ROCK_CITY)
+    legs, cost = town._planner(as_bot(bot))(ROCK_CITY, (here["x"], here["y"]), UNDERWATER, None)
+    assert legs and cost is not None and tripplan.into_poison(legs) is cross
+
+
+@pytest.mark.parametrize("have, crossable", [([], False), ([SWIFT], True), (None, True)])
+def test_the_walk_window_s_route_asks_the_beasts_as_the_trip_does(have: list[dict[str, Any]] | None,
+                                                                 crossable: bool) -> None:
+    reading, _gaps = tripplan.from_game({}, {"bag": []}, who="Hero", skills=None, talents=lambda: set[str](),
+                                        rides=lambda: None if have is None else [dict(r) for r in have])
+    assert reading.can_cross is not None and reading.can_cross() is crossable
+
+
+def test_the_walk_window_s_route_takes_the_talent_over_the_beasts() -> None:
+    def never() -> list[dict[str, Any]]:
+        raise AssertionError("asked")
+    reading, _gaps = tripplan.from_game({}, {"bag": []}, who="Hero", skills=None,
+                                        talents=lambda: {"Poison Immunity"}, rides=never)
+    assert reading.can_cross is not None and reading.can_cross()

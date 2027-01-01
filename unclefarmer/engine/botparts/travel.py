@@ -41,7 +41,7 @@ WaysOut = dict[int, tuple[int, tuple[float, float]]]
 # Talents are read as combos.py reads them: `mem skills`, activated ones flagged b == 1.
 POISON_MAP = dangerzones.POLSON.map
 POISON_TALENT = dangerzones.POLSON.talent
-POISON_MOUNT_WAIT = 30.0    # seconds to wait for a beast to go on before giving up the crossing
+POISON_MOUNT_WAIT = beasts.POISON_MOUNT_WAIT    # waited at its door before giving up the crossing
 
 # Below a ride's level the NPC opens no menu: it says "Go to Violet City; requires Level 76 or
 # above, Go to Violet City when you're stronger." (Tuneful Wetland's airship, 2026-11-14).
@@ -92,13 +92,16 @@ def can_cross_poison(b: Any) -> bool:
     if b.poison_immune():
         return True
     try:
-        rows = beasts.owned_again(as_bot(b))
+        rows = beasts.listed(as_bot(b))
+        if not rows:                  # (asked once more a moment later: a busy game)
+            b.sleep(0.3)
+            rows = beasts.listed(as_bot(b))
     except STOPPING:
         raise
     except Exception as exc:
         note_failure(b, "reading the fusion beasts", exc)
         return True
-    return beasts.carries(rows, b.beasts_refused, b.clock)
+    return rows is None or beasts.carries(rows, b.beasts_refused, b.clock)
 
 
 def _noted(failed: dict[Any, int], tag: str) -> list[tuple[Any, ...]]:
