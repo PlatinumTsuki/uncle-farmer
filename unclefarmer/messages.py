@@ -927,6 +927,9 @@ class Messenger(threading.Thread):
             return None
         if ends is None:
             return word
+        if logout.account_held(getattr(run, "bot", None) if run is not None else self.idle_bot_ref):
+            # a wait over that stays out, its account in use: no minutes are left to tell
+            return _("{what} (waiting for its account)", what=word)
         left = max(1, int((ends - self.clock.time()) / 60 + 0.99))
         return _("{what} ({n} min left)", what=word, n=left)
 
@@ -987,7 +990,7 @@ class Messenger(threading.Thread):
     def account_wait(self, bot: Bot) -> str | None:
         """Why a wait that is over can't log its character back in yet, as the window sees it (its account
         is in use on its server): "" when it can, None when the window can't tell just now."""
-        ask: Callable[[int, str], tuple[str]] | None = getattr(self.host, "account_wait_for", None)
+        ask: Callable[[int, str], tuple[str] | None] | None = getattr(self.host, "account_wait_for", None)
         if ask is None:
             return None
         answer = self.host.call(ask, self.pid, str(getattr(bot, "profile_key", None) or ""))

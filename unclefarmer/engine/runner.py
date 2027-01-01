@@ -1544,9 +1544,13 @@ class Run(threading.Thread):
         script.on_place = self.save_place      # once its own lines are over, each line of on_stop is kept as it begins
         row = self.resume_row
         if row is None:
+            # a fresh start takes the character's place over: one kept from before (a run given up with its
+            # account in use) must not be taken up should this one be lost before its first save
+            resume.clear(self.profile)
             return
         if row.get("text") != resume.fingerprint(self.text):
             self.resume_row = None
+            resume.clear(self.profile)
             self.log(_("{what} changed since it was interrupted, so it starts from the beginning", what=self.title))
             return
         self._take_start(row)

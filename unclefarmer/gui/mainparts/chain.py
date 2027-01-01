@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, Any
 
 import wx
 
-from ... import daily, settings
+from ... import daily, gameinstall, settings
 from ...engine import autopilot, chain, logout, lost
 from ...i18n import _
 from ...link import AgentError, AgentLink
@@ -161,14 +161,15 @@ class ChainMixin(FrameParts):
         st.advance = False
         rows = [row for row in st.rows if row.do == "gather"] if blocked else st.rows
         row = chain.next_row(rows, chain.done_today(), st.failed)
-        if row is None and blocked:
-            self.chain_over(_("The character chain is over: the day's farming is over (the drop time resets at "
-                              "{reset}).", reset=blocked))
-            return
         if row is None:
-            self.chain_over()
+            self.chain_over(_("The character chain is over: the day's farming is over (the drop time resets at "
+                              "{reset}).", reset=blocked) if blocked else None)
             return
         self.refresh_games()             # the window's rows, for what it shows
+        if st.lost_game and self.chain_gone(st):
+            self.chain_new_game(st, row)
+            return
+        st.lost_game = False             # (still there after all, or never lost)
         listed = any(pid == st.pid for pid, _name, _where in self.games)
         answered, who = self.game_character(st.pid) if listed else (False, None)
         if not answered:
@@ -258,12 +259,56 @@ class ChainMixin(FrameParts):
 
     def chain_account_busy(self, key: str, why: str) -> None:
         """The run of the chain's row, waiting to carry on after a lost game, was given up with its account
-        still in use (CarryOnMixin.carry_tick): put off like a row that never started."""
+        still in use (CarryOnMixin.carry_tick): put off like a row that never started. Its game was closed,
+        and nothing will open it again for this row: the next one gets another (chain_new_game)."""
         st = self.chain_state
         if st is None or not st.waiting or st.current is None or not settings.same_character(key, st.current.profile):
             return
         st.waiting, st.phase = 0.0, ""
+        st.lost_game = True
         self.chain_put_off(st, st.current, why)
+
+    def chain_gone(self, st: chain.State) -> bool:
+        """The chain's game isn't running at all."""
+        return st.pid not in {pid for pid, _folder in gameinstall.running_games()}
+
+    def chain_between_games(self) -> bool:
+        """A chain whose lost game is gone and not replaced yet: Stop ends it, whatever game is selected."""
+        st = self.chain_state
+        return st is not None and st.lost_game and self.chain_gone(st)
+
+    def chain_new_game(self, st: chain.State, row: chain.Row) -> None:
+        """The chain's game is gone: a game for the next row - a signed-out one this window opened, or a
+        new one, as for a run carried on after a lost game - once its account is free. The row's run logs
+        its character in there, as anywhere."""
+        st.current, st.since = row, self.clock.time()
+        why = self.chain_row_off(row)
+        if why is not None:
+            st.failed[row.profile] = chain.TRIES
+            self.say(why, event=True)
+            self.chain_later(st)
+            return
+        held = game_login_wait(self, st.pid, row.profile)
+        if held is not None:
+            st.opening = 0.0
+            self.chain_hold(st, row, held)
+            return
+        st.held = 0.0
+        if st.phase == "held":
+            st.phase = ""
+        pid, waiting = self.automatic_login_window(row.profile, ours_only=True)
+        if pid is not None:
+            st.pid, st.lost_game, st.opening, st.missing = pid, False, 0.0, 0
+            self.chain_later(st, NEXT_MS)
+            return
+        if not st.opening:
+            st.opening = self.clock.time()
+            self.say(_("Character chain: {name} is waiting: {why}", name=settings.profile_display(row.profile),
+                       why=waiting), event=True)
+        elif self.clock.time() - st.opening >= WAIT_MOST:
+            self.cancel_chain(_("The character chain stopped: its game isn't running any more."))
+            return
+        self.chain_later(st, TICK_MS)
 
     def chain_row_off(self, row: chain.Row) -> str | None:
         """Why the row has nothing to run today, as the line to say (None: it has something). A row whose plan
@@ -423,7 +468,7 @@ class ChainMixin(FrameParts):
         self.cancel_chain(why or (_("The character chain is over: every character has farmed today.") if not left else
                                   _("The character chain is over. These characters couldn't farm today: {names}",
                                     names=", ".join(left))))
-        if st.end != "close":
+        if st.end != "close" or (st.lost_game and self.chain_gone(st)):     # (no game left to close)
             return
         if st.pid in self.runs:          # a bot the player started meanwhile: the game is theirs
             self.say(_("Character chain: the game stays open, a bot is running in it"), event=True)

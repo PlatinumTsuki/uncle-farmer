@@ -18,7 +18,7 @@ from ...engine import pfollow
 from ...engine.botparts.parts import Sighting, Where
 from ...engine.runner import Run
 from .base import FrameParts, foreground_pid, saved_item
-from .runs import game_login_wait
+from .runs import wait_login_wait
 
 T = TypeVar("T")
 Ts = TypeVarTuple("Ts")
@@ -84,12 +84,21 @@ class TalkMixin(FrameParts):
     def character(self, pid: int) -> str | None:
         return next((g[1] for g in self.games if g[0] == pid), None)
 
-    def account_wait_for(self, pid: int, profile: str) -> tuple[str]:
+    def account_wait_for(self, pid: int, profile: str) -> tuple[str] | None:
         """Why a `wait` that is over mustn't log *profile* back in to game *pid* yet: its account is in use
-        on its server, as a schedule looks at it. "" when it may (a tuple, so that the messenger can tell
-        an answer from none)."""
+        on its server, as a schedule looks at it, or by another character in that very game. "" when it may
+        (a tuple, so that the messenger can tell an answer from none); None while the game can't say who is
+        in it."""
         self.refresh_games()
-        return (game_login_wait(self, pid, profile) or "",)
+        answered, there = self.game_character(pid)
+        if not answered:
+            return None
+        why = "" if settings.is_profile_of(there, profile) else wait_login_wait(self, pid, there, profile)
+        bot = self.waiting_bot(pid)
+        if bot is not None:
+            # noted here, on the window's thread: of two waits over at once, the second sees the first held
+            bot.__dict__["account_held"] = why or None
+        return (why,)
 
     def call(self, fn: Callable[[*Ts], T], *args: *Ts) -> T | str | None:
         """Run fn on the window's thread (a messenger asks from its own) and return its result: what

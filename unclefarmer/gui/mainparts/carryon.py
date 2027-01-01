@@ -46,6 +46,23 @@ def _closing(frame: Any) -> set[str]:
     return keys
 
 
+def _closing_items(frame: Any) -> dict[str, Item]:
+    """What each character being closed or looked at (_closing) was running."""
+    items: dict[str, Item] | None = getattr(frame, "carry_closing_items", None)
+    if items is None:
+        items = {}
+        frame.carry_closing_items = items
+    return items
+
+
+def _forget_place(key: str, item: Item | None) -> None:
+    """The place of a run given up or stopped, taken away - never another plan's, kept for a later start
+    (_keep_place): a chain's Gathering has none of its own. item None: what it ran isn't known."""
+    saved = resume.get(key)
+    if saved is not None and (item is None or resume.item_of(saved) in (None, item)):
+        resume.clear(key)
+
+
 def _ours(frame: Any) -> set[str]:
     """The characters whose lost run carries on only in a game this window opened (carry_ours)."""
     ours: set[str] | None = getattr(frame, "carry_ours", None)
@@ -118,7 +135,7 @@ def _give_up(frame: Any, key: str, row: dict[str, Any], item: Item, why: str, bu
     else:
         frame.say(_("Couldn't carry on {what} for {name}: {why}", what=what, name=name, why=why), event=True)
     if not keeps:
-        resume.clear(key)
+        _forget_place(key, item)
     if busy:
         chain_hook(frame, "chain_account_busy", key, why)      # (a chain's row: put off to its end)
 
@@ -212,7 +229,7 @@ def forget_look(frame: Any, pid: int) -> None:
     if key is None or key not in _closing(frame):
         return
     _closing(frame).discard(key)
-    resume.clear(key)
+    _forget_place(key, _closing_items(frame).pop(key, None))
     frame.say(_("{name}'s game won't be opened again.", name=settings.profile_display(key)))
 
 
@@ -222,7 +239,7 @@ def _open_again(frame: Any, run: Run, key: str, item: Item) -> None:
     if resume.restarts_today(key) >= resume.RESTARTS_MOST:
         frame.say(_("{name}'s game was lost again. It was opened again {n} times today already, so the "
                     "run ends here.", name=name, n=resume.RESTARTS_MOST), event=True)
-        resume.clear(key)
+        _forget_place(key, item)
         return
     n = resume.note_restart(key)
     row = _bag_of(run) if run.chain_gathering() else _row_of(run, key, item)
@@ -266,7 +283,7 @@ class CarryOnMixin(FrameParts):
             return False
         self.carry_queue = [w for w in queue if w not in gone]
         for who, _row, item, _since in gone:
-            resume.clear(who)
+            _forget_place(who, item)
             _ours(self).discard(who)
             _held(self).pop(who, None)
             _back_into(self).pop(who, None)
@@ -277,7 +294,7 @@ class CarryOnMixin(FrameParts):
                 del _looking(self)[game]
         for who in closing:                # still being closed: its game won't be opened again
             _closing(self).discard(who)
-            resume.clear(who)
+            _forget_place(who, _closing_items(self).pop(who, None))
             self.say(_("{name}'s game won't be opened again.", name=settings.profile_display(who)))
         return True
 
@@ -416,7 +433,8 @@ class CarryOnMixin(FrameParts):
             return
         # A run can report the lost connection before the intentional kill worker calls Stop.
         if run.stop_event.is_set() or run.pid in self.killing_games:
-            resume.clear(run.profile)
+            if run.profile:
+                _forget_place(run.profile, (run.kind, run.title))
             return
         if not self.s.get("restart_lost_games", True) or getattr(run, "login_refused", 0):
             return                # (refused: no login is to be tried, the game opened again or not)
@@ -451,6 +469,7 @@ class CarryOnMixin(FrameParts):
         goes the way of any lost game. Said, as it takes up to half a minute; Stop cancels it, and a run
         the player starts there meanwhile takes the game over (drop_silent_look)."""
         _closing(self).add(key)         # waiting like one being closed: Stop every bot cancels it, a chain waits
+        _closing_items(self)[key] = item
         _looking(self)[run.pid] = key
         self.say(_("{name}'s game stopped answering: looking whether it answers again",
                    name=settings.profile_display(key)), event=True)
@@ -492,6 +511,7 @@ class CarryOnMixin(FrameParts):
         """The lost game closed first when it is still running (frozen, or showing a world it lost),
         then the run is carried on: its character's game is opened and logged in to."""
         _closing(self).add(key)        # Stop every bot cancels it while the game is being closed
+        _closing_items(self)[key] = item
 
         def then(_left: list[int]) -> None:
             if self.destroyed or key not in _closing(self):

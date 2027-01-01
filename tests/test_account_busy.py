@@ -133,8 +133,8 @@ def test_the_others_go_first_and_the_character_put_off_comes_last(later: list[An
     assert [p for _pid, _item, p in f.started] == [EVE, B]
 
 
-def test_a_carried_on_row_given_up_for_its_account_is_put_off_too(later: list[Any]) -> None:
-    f = held_first(later)
+def carried_on_and_given_up(later: list[Any], f: ChainFrame) -> chain.State:
+    """Bob's row running, its game lost and carried on, and that given up with the account in use."""
     del f.games[1]                                                      # free: Bob's row starts
     once(later)
     f.games = [(7, None, None)]
@@ -153,8 +153,85 @@ def test_a_carried_on_row_given_up_for_its_account_is_put_off_too(later: list[An
     f.chain_account_busy(B, "Carl - S1 is using the same account")
     assert not st.waiting and f.said[-1] == PUT_OFF and [r.profile for r in st.rows] == [EVE, B]
     assert st.failed == {}
+    return st
+
+
+def running(monkeypatch: pytest.MonkeyPatch, *pids: int) -> None:
+    """The game processes that run."""
+    monkeypatch.setattr(chain_part.gameinstall, "running_games", lambda: [(pid, "") for pid in pids])
+
+
+def test_a_carried_on_row_given_up_for_its_account_is_put_off_too(later: list[Any],
+                                                                  monkeypatch: pytest.MonkeyPatch) -> None:
+    f = held_first(later)
+    running(monkeypatch, 7)                                             # (the chain's game still there)
+    st = carried_on_and_given_up(later, f)
     once(later)
-    assert st.current.profile == EVE                                    # on with the next one
+    assert st.current is not None and st.current.profile == EVE         # on with the next one
+    assert not st.lost_game
+
+
+def lost_for_good(later: list[Any], monkeypatch: pytest.MonkeyPatch) -> tuple[ChainFrame, chain.State, list[str]]:
+    """As above, with the chain's game closed by the carry-on: no game of it is left."""
+    f = held_first(later)
+    st = carried_on_and_given_up(later, f)
+    f.games = []
+    running(monkeypatch)
+    asked: list[str] = []
+
+    def window(profile: str, ours_only: bool = False) -> tuple[int | None, str]:
+        assert ours_only                                               # never a game the player opened
+        asked.append(profile)
+        if len(asked) == 1:
+            return None, "opening a game for %s" % settings.profile_display(profile)
+        f.games = [(9, None, None)]
+        running(monkeypatch, 9)
+        return 9, ""
+    f.automatic_login_window = window                                   # type: ignore[attr-defined]
+    return f, st, asked
+
+
+def test_a_chain_whose_lost_game_is_gone_opens_another_for_the_next_row(
+        later: list[Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    f, st, asked = lost_for_good(later, monkeypatch)
+    for _i in range(8):
+        once(later)
+    assert f.chain_state is st and asked == [EVE, EVE]                  # (never stopped for its gone game)
+    assert "Character chain: Eve - S2 is waiting: opening a game for Eve - S2" in f.said
+    assert st.pid == 9 and not st.lost_game
+    assert [(pid, p) for pid, _item, p in f.started] == [(7, B), (9, EVE)]
+
+
+def test_no_game_can_be_opened_the_chain_stops_after_a_while(later: list[Any],
+                                                             monkeypatch: pytest.MonkeyPatch) -> None:
+    f, _st, _asked = lost_for_good(later, monkeypatch)
+    f.automatic_login_window = lambda profile, ours_only=False: (None, "no game")   # type: ignore[attr-defined]
+    once(later)
+    f.clock.advance(chain_part.WAIT_MOST)
+    once(later)
+    once(later)
+    assert f.chain_state is None and f.said[-1] == "The character chain stopped: its game isn't running any more."
+
+
+def test_stop_ends_a_chain_between_two_games(later: list[Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    f, _st, _asked = lost_for_good(later, monkeypatch)
+    assert f.chain_between_games()                                      # type: ignore[attr-defined]
+    assert runs_part.stoppable(f, None)
+    f.selected_pid = lambda: None                                       # type: ignore[method-assign]
+    runs_part.RunsMixin.stop(cast(Any, f))
+    assert f.chain_state is None and not f.chain_between_games()        # type: ignore[attr-defined]
+
+
+def test_a_chain_over_with_its_game_gone_closes_none(later: list[Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    f, st, _asked = lost_for_good(later, monkeypatch)
+    st.end = "close"
+
+    def link(**_kw: Any) -> None:
+        raise AssertionError("no game to close")
+    monkeypatch.setattr(chain_part, "AgentLink", link)
+    st.failed.update({EVE: chain.TRIES, B: chain.TRIES})
+    once(later)
+    assert f.chain_state is None and not any("close the game" in s for s in f.said)
 
 
 def test_put_at_the_end_once_only() -> None:
@@ -316,8 +393,15 @@ class Waits:
                                      for pid, b in bots.items()}
         self.said: list[str] = []
         self.clock = Clock()
+        self.in_game: dict[int, tuple[bool, str | None]] = {}
 
     def refresh_games(self) -> None: ...
+
+    def game_character(self, pid: int) -> tuple[bool, str | None]:
+        """The game itself: here the row's name, unless a test says otherwise."""
+        if pid in self.in_game:
+            return self.in_game[pid]
+        return True, next((name for p, name, _w in self.games if p == pid), None)
 
     def waiting_bot(self, pid: int | None) -> Any:
         return self.bots.get(pid or 0)
@@ -491,10 +575,11 @@ def test_a_place_of_an_earlier_game_day_is_not_promised(monkeypatch: pytest.Monk
     assert held_for_the_whole_wait().said[-1] == COULD_NOT
 
 
-def test_a_chain_s_gathering_keeps_no_place() -> None:
+def test_a_chain_s_gathering_keeps_no_place_and_takes_no_other() -> None:
     resume.save(A, {"item": "plan:Night", "text": "x"})
     w = held_for_the_whole_wait({}, chain.GATHERING)
-    assert w.said[-1].endswith("is using the same account") and resume.get(A) is None
+    assert w.said[-1].endswith("is using the same account")
+    assert (resume.get(A) or {}).get("item") == "plan:Night"          # the plan's place, kept before, stays
 
 
 def test_given_up_for_want_of_a_game_it_is_forgotten_as_before() -> None:
@@ -580,3 +665,60 @@ def test_a_run_carried_on_that_finds_the_account_taken_for_long_is_opened_again(
     with pytest.raises(Stopped, match="another game on this PC"):
         run._login_saved_character(ReconnectLink(), R.AGENT_LOGIN)      # type: ignore[arg-type]
     assert away and run.login_refused                   # (6 hours of it: the game isn't opened again)
+
+
+# ---------------------------------------------------------------- a wait's own game, and two waits at once
+def test_another_character_of_the_account_in_the_wait_s_own_game_holds_it() -> None:
+    # (a wait logs nothing out first: a login over Carl would wait for a picker that never comes)
+    f = Waits({7: logged_out(A, None)})
+    f.games = [(7, CARL, "")]
+    assert talk_part.TalkMixin.account_wait_for(cast(Any, f), 7, A) == ("Carl - S1 is using the same account",)
+    assert f.bots[7].account_held == "Carl - S1 is using the same account"
+    f.games = [(7, EVE, "")]                                    # the other server: holds nothing
+    assert talk_part.TalkMixin.account_wait_for(cast(Any, f), 7, A) == ("",)
+    assert f.bots[7].account_held is None
+    f.games = [(7, A, "")]                                      # already back in it
+    assert talk_part.TalkMixin.account_wait_for(cast(Any, f), 7, A) == ("",)
+
+
+def test_a_game_that_cannot_say_who_is_in_it_tells_nothing() -> None:
+    f = Waits({7: logged_out(A, None)})
+    f.in_game[7] = (False, None)
+    assert talk_part.TalkMixin.account_wait_for(cast(Any, f), 7, A) is None
+
+
+def test_two_waits_over_at_once_one_of_them_goes() -> None:
+    f = Waits({7: logged_out(A, None), 8: logged_out(B, None)})
+    assert talk_part.TalkMixin.account_wait_for(cast(Any, f), 7, A) == ("Bob - S1 is using the same account",)
+    assert talk_part.TalkMixin.account_wait_for(cast(Any, f), 8, B) == ("",)      # the first is held: it goes
+    assert talk_part.TalkMixin.account_wait_for(cast(Any, f), 7, A) == ("Bob - S1 is using the same account",)
+
+
+@pytest.mark.parametrize("pid, holder", [(7, None), (9, "Bob - S1")])
+def test_a_chain_or_transfer_whose_game_waits_for_the_account_holds_none(pid: int, holder: str | None) -> None:
+    # (else the chain's held wait and the transfer's would wait for each other for ever)
+    f = Waits({7: logged_out(A, "x")})
+    f.chain_state = SimpleNamespace(current=SimpleNamespace(profile=B), phase="run", waiting=0.0, pid=pid)  # type: ignore[attr-defined]
+    assert runs_part.account_user(f, CARL) == holder
+    f.chain_state = None                                                   # type: ignore[attr-defined]
+    f.transfer_job = transfer_part.Job(pid, PAIR, phase="run", character=B)  # type: ignore[attr-defined]
+    assert runs_part.account_user(f, CARL) == holder
+
+
+def test_stopping_a_gathering_waiting_to_carry_on_keeps_a_plan_s_place() -> None:
+    resume.save(A, {"item": "plan:Night", "text": "x"})
+    w = Carry((8, CARL))
+    w.carry_queue = [(A, {}, chain.GATHERING, w.clock.time())]
+    assert w.cancel_carry_on() and w.carry_queue == []
+    assert (resume.get(A) or {}).get("item") == "plan:Night"
+
+
+@pytest.mark.parametrize("item, kept", [(chain.GATHERING, True), (("plan", "Night"), False)])
+def test_a_silent_game_closed_by_hand_takes_only_its_own_run_s_place(item: tuple[str, str], kept: bool) -> None:
+    resume.save(A, {"item": "plan:Night", "text": "x"})
+    w = Carry()
+    carryon._looking(w)[7] = A
+    carryon._closing(w).add(A)
+    carryon._closing_items(w)[A] = item
+    carryon.forget_look(w, 7)
+    assert (resume.get(A) is not None) is kept

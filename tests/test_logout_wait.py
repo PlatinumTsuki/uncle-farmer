@@ -179,7 +179,8 @@ class CutClock(Clock):
 
     def wait(self, event: Any, timeout: float | None = None) -> bool:
         got = super().wait(event, timeout)
-        if self.bot is not None and logout.waiting(self.bot) is not None and self.now >= 1000 + 5 * 60:
+        if (self.bot is not None and self.bot.__dict__.get("wait_cut") is not None     # (not the login after it)
+                and self.now >= 1000 + 5 * 60):
             assert logout.cut_short(self.bot)
         return got
 
@@ -226,7 +227,8 @@ def test_the_character_stays_out_while_its_account_is_in_use() -> None:
     logout.wait_out(as_bot(bot), 5, "Bob", lambda text: None)
     assert link.inside and bot.logins_after == 1 and len(looks) == 4
     assert not any(asked for asked, _waiting, _held in looks)              # nothing sent while it is taken
-    assert looks[0][1:] == (False, None) and looks[1:] == [(False, True, TAKEN)] * 3
+    assert looks[0] == (False, True, None)              # counted as logged out until it is back in
+    assert looks[1:] == [(False, True, TAKEN)] * 3
     assert bot.lines.count(WAITING) == 1                                   # said once
     assert link.sent.count("version") >= 3                                 # the agent keeps the link
     assert bot.clock.time() - start >= 5 * 60 + 3 * logout.ACCOUNT_LOOK
@@ -242,11 +244,71 @@ def test_a_new_reason_is_said_and_no_answer_changes_nothing() -> None:
         [WAITING, "waiting to log back in: Ann is using the same account"]
 
 
-def test_an_account_nobody_can_tell_about_is_not_waited_for() -> None:
+def test_an_account_nobody_can_tell_about_is_asked_again_a_few_times_then_logged_in() -> None:
     bot = Bot(Link())
     looks = account_answers(bot, None)
     logout.wait_out(as_bot(bot), 5, "Bob", lambda text: None)
-    assert len(looks) == 1 and bot.a.inside and bot.logins_after == 1
+    assert len(looks) == 1 + logout.UNTOLD_LOOKS and bot.a.inside and bot.logins_after == 1
+    assert not any(x.startswith("waiting to log back in") for x in bot.lines)
+
+
+def test_a_window_busy_at_first_does_not_log_in_over_the_account() -> None:
+    link = Link()
+    bot = Bot(link)
+    looks = account_answers(bot, None, None, TAKEN, "")
+    logout.wait_out(as_bot(bot), 5, "Bob", lambda text: None)
+    assert link.inside and len(looks) == 4 and WAITING in bot.lines
+    assert not any(asked for asked, _waiting, _held in looks)
+
+
+def test_stop_while_the_window_cannot_tell_leaves_the_character_out() -> None:
+    link = Link()
+    bot = Bot(link)
+
+    def look() -> None:
+        bot.stop_event.set()
+    bot.account_wait = look
+    with pytest.raises(Stopped, match="stays logged out"):
+        logout.wait_out(as_bot(bot), 5, "Bob", lambda text: None)
+    assert not any(x.startswith("autologin ") for x in link.sent) and logout.waiting(as_bot(bot)) is None
+
+
+def test_the_login_after_the_wait_counts_as_logged_out() -> None:
+    """With the account free at once too: nothing else of the account may be logged in meanwhile."""
+    link = Link()
+    bot = Bot(link)
+    seen: list[bool] = []
+    real = link.json
+
+    def json(line: str) -> dict[str, Any]:
+        if line == "autologinstatus":
+            seen.append(logout.waiting(as_bot(bot)) is not None)
+        return real(line)
+    link.json = json                                 # type: ignore[method-assign]
+    account_answers(bot, "")
+    logout.wait_out(as_bot(bot), 5, "Bob", lambda text: None)
+    assert seen == [True] and logout.waiting(as_bot(bot)) is None
+
+
+def test_logged_back_in_by_hand_meanwhile_no_login_is_made() -> None:
+    link = Link()
+    bot = Bot(link)
+    real = link.json
+
+    def json(line: str) -> dict[str, Any]:
+        if line == "mem state" and link.inside:
+            return {"ok": True, "self": {"id": HERO}}
+        return real(line)
+    link.json = json                                 # type: ignore[method-assign]
+    looks: list[int] = []
+
+    def look() -> str:
+        looks.append(1)
+        link.inside = True                           # the player logs it in himself while it is held
+        return TAKEN if len(looks) < 2 else ""
+    bot.account_wait = look
+    logout.wait_out(as_bot(bot), 5, "Bob", lambda text: None)
+    assert not any(x.startswith("autologin ") for x in link.sent) and bot.logins_after == 1
 
 
 def test_stop_while_the_account_is_in_use_leaves_the_character_out() -> None:
@@ -415,3 +477,13 @@ def test_a_wait_with_a_superscript_digit_gets_the_usage_text(monkeypatch: pytest
     m = messenger(FakeRun(), monkeypatch)
     m.command(5, "Bob", "wait", "²")
     assert answers(m) == ["Send wait and 1 to 999 minutes, for example: wait 45"]
+
+
+def test_a_wait_held_for_its_account_is_not_said_to_have_minutes_left(monkeypatch: pytest.MonkeyPatch) -> None:
+    run = FakeRun()
+    m = messenger(run, monkeypatch)
+    m.command(5, "Bob", "wait", "20")
+    CLOCK.advance(30 * 60)                           # long over, and held: not "1 min left" for hours
+    run.bot.account_held = TAKEN                     # type: ignore[attr-defined]
+    run.bot.waiting_until = 1.0                      # type: ignore[attr-defined]
+    assert m.still_on() == "wait (waiting for its account)"

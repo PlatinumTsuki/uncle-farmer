@@ -245,6 +245,8 @@ class State:
     advance: bool = False              # `next` by private message: this row is done, go on
     waiting: float = 0.0               # a lost game being opened again since then (0: not waiting)
     put_off: set[str] = field(default_factory=lambda: set[str]())    # characters put at the end once (put_at_end)
+    lost_game: bool = False            # its game was lost with the row given up: another one for the next row
+    opening: float = 0.0               # ... waited for since then
     since: float = 0.0                 # when the phase began (the watch's clock)
     missing: int = 0                   # game list readings in a row without the chain's game
     stop: threading.Event = field(default_factory=threading.Event)   # set when the chain ends: ends a logout going on a worker

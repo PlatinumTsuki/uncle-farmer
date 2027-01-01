@@ -211,12 +211,14 @@ def account_holders(frame: Any, profile: str, *, waiting_scripts: bool = True, q
     if waiting_scripts:
         coming += [(key, False) for key in getattr(frame, "login_starts", ())]
     chain: Any = getattr(frame, "chain_state", None)
-    # (one whose row's lost game is being opened again is counted with the runs waiting to carry on)
+    # (one whose row's lost game is being opened again is counted with the runs waiting to carry on; one
+    # whose game's run is a wait over, waiting for the account, waits for it too)
     if (chain is not None and chain.current is not None and getattr(chain, "phase", "") != "held"
-            and not getattr(chain, "waiting", 0.0)):
+            and not getattr(chain, "waiting", 0.0) and getattr(chain, "pid", None) not in held):
         coming.append((chain.current.profile, False))
     transfer: Any = getattr(frame, "transfer_job", None)
-    if transfer is not None and getattr(transfer, "phase", "") != "held":
+    if (transfer is not None and getattr(transfer, "phase", "") != "held"
+            and getattr(transfer, "pid", None) not in held):
         coming.append((transfer.character, False))
     holders = in_games + [(key, running) for key, running in coming
                           if key and same_login(account, server, saved_account(key), settings.profile_server(key))]
@@ -263,6 +265,20 @@ def game_login_wait(frame: Any, pid: int, profile: str) -> str | None:
     queue = [row for row in getattr(frame, "carry_queue", ()) if row[0] not in held]
     other = account_user(frame, profile, queue=queue, own_game=pid)
     return _("{other} is using the same account", other=other) if other else None
+
+
+def wait_login_wait(frame: Any, pid: int, there: str | None, profile: str) -> str:
+    """Why a `wait` that is over mustn't log *profile* back in to game *pid*, where *there* is in now; ""
+    when it may. As game_login_wait, but a wait logs nothing out of its own game first: another character of
+    the account there counts too."""
+    why = game_login_wait(frame, pid, profile)
+    account = saved_account(profile)
+    if why is None and there and account:
+        said, live = account_in(pid)
+        if same_login(account, settings.profile_server(profile), said or saved_account(there),
+                      live or settings.profile_server(there)):
+            why = _("{other} is using the same account", other=settings.profile_display(there))
+    return why or ""
 
 
 def opening_for(frame: FrameParts, profile: str) -> bool:
@@ -336,8 +352,8 @@ def owner_note(frame: object, pid: int | None, remote: bool = False) -> str:
 def stoppable(frame: object, pid: int | None) -> bool:
     """Stop has something to stop on that game: a run, a chain or transfer between its runs, or a look at
     the silent game of a lost run - or anywhere, a script waiting for its character's game (there may be
-    no game yet)."""
-    if getattr(frame, "login_starts", None):
+    no game yet), or a chain whose lost game is gone and not replaced yet."""
+    if getattr(frame, "login_starts", None) or chain_hook(frame, "chain_between_games"):
         return True
     return pid is not None and (pid in getattr(frame, "runs", {}) or bool(chain_hook(frame, "chain_active", pid))
                                 or bool(chain_hook(frame, "transfer_active", pid))
@@ -1007,6 +1023,9 @@ class RunsMixin(FrameParts):
             chain_hook(self, "cancel_transfer")    # the arnebia transfer, between its two halves
         elif which is not None and end_idle_waits(self, which):
             chain_hook(self, "cancel_shutdown")
+        elif chain_hook(self, "chain_between_games"):
+            chain_hook(self, "cancel_shutdown")
+            chain_hook(self, "cancel_chain")   # its game is gone: Stop anywhere is for it
         elif pid is None and not looked and getattr(self, "login_starts", None):
             chain_hook(self, "cancel_shutdown")
             chain_hook(self, "cancel_login_starts")   # the Stop button: a script waiting for its game

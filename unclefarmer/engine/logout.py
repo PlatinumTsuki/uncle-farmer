@@ -44,6 +44,7 @@ LOGIN_WAIT = 90.0        # seconds one login may take (the agent's own steps tak
 TRIES = 5                # logins tried after the wait ...
 TRY_GAP = 60.0           # ... this many seconds apart
 ACCOUNT_LOOK = 10.0      # seconds between two looks at an account in use, before logging back in
+UNTOLD_LOOKS = 3         # looks more when the window can't tell (busy) before logging in all the same
 KEEPALIVE = 60.0         # the agent drops a connection quiet for 120 s
 REPORT_EVERY = 10        # minutes between two "still waiting" lines
 
@@ -163,31 +164,50 @@ def _hold(bot: Bot, end: float, cut: threading.Event, minutes: int, tell: Tell, 
     return True
 
 
+def _look_again(bot: Bot, look: Callable[[], str | None]) -> str | None:
+    """The window's answer ACCOUNT_LOOK later. Stopped when Stop ends the wait meanwhile."""
+    if bot.clock.wait(bot.stop_event, ACCOUNT_LOOK):
+        raise Stopped(_("stopped by you during the wait: the character stays logged out"), final=True)
+    bot.a.send("version")              # (the agent drops a connection quiet too long)
+    return look()
+
+
 def _wait_for_account(bot: Bot) -> bool:
     """While the character's account is in use on its server, stay at the login screen: logging in would
     put the other character out of the game. bot.account_wait() says why, "" when it is free, None when
-    that can't be told just now (a bot with none is not held at all). True when it waited: the character
-    then counts as logged out for a while (waiting_until) until it is back in."""
+    that can't be told just now - asked again UNTOLD_LOOKS times before logging in all the same (a bot
+    with no account_wait is not held at all). True when it waited."""
     look: Callable[[], str | None] | None = getattr(bot, "account_wait", None)
-    why = look() if look is not None else None
-    if look is None or not why:
+    if look is None:
+        return False
+    why = look()
+    for _again in range(UNTOLD_LOOKS):
+        if why is not None:
+            break
+        why = _look_again(bot, look)
+    if not why:
         return False
     said = ""
     try:
         while why:
-            bot.__dict__.update(account_held=why, waiting_until=bot.clock.time())
+            bot.__dict__.update(account_held=why)
             if why != said:
                 said = why
                 bot.log(_("waiting to log back in: {why}", why=why), speak=True)
-            if bot.clock.wait(bot.stop_event, ACCOUNT_LOOK):
-                raise Stopped(_("stopped by you during the wait: the character stays logged out"), final=True)
-            bot.a.send("version")              # (the agent drops a connection quiet too long)
-            answer = look()
+            answer = _look_again(bot, look)
             if answer is not None:
                 why = answer
     finally:
         bot.__dict__["account_held"] = None
     return True
+
+
+def _back_already(bot: Bot, entity_id: int) -> bool:
+    """That very character is in the game again (logged in by hand meanwhile): a login on top of it would
+    wait for a character picker that never comes."""
+    state = bot.a.json("mem state")
+    me: dict[str, Any] = state.get("self") or {}
+    return bool(state.get("ok")) and me.get("id") == entity_id
 
 
 def _back_in(bot: Bot, who: tuple[str, int, str]) -> None:
@@ -199,6 +219,8 @@ def _back_in(bot: Bot, who: tuple[str, int, str]) -> None:
     while True:
         if _wait_for_account(bot):
             back_at = bot.clock.time()
+        if _back_already(bot, who[1]):
+            return
         why = log_in(bot, who)
         if why is None:
             return
@@ -249,10 +271,13 @@ def wait_out(bot: Bot, minutes: int, asked_by: str, tell: Tell) -> None:
     if not hold(bot, minutes, bot.log):
         raise Stopped(_("stopped by you during the wait: the character stays logged out"), final=True)
     bot.log(_("the wait is over: logging back in"), speak=True)
+    # still counted as logged out until it is back in, held for its account or not: nothing else may
+    # log a character of that account in meanwhile
+    bot.__dict__["waiting_until"] = bot.clock.time()
     try:
         _back_in(bot, who)
     finally:
-        bot.__dict__["waiting_until"] = None       # (a wait for the account leaves it set until here)
+        bot.__dict__["waiting_until"] = None
     after: Callable[[], None] | None = getattr(bot, "after_login", None)
     if after is not None:
         after()                     # the run's keys, guards and muted speech, as after a reconnect
