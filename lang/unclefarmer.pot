@@ -1419,6 +1419,9 @@ msgid ""
 "Arnebia transfer: the merchant sells no more for now - going on at {time}"
 msgstr ""
 
+msgid "Arnebia transfer: {name} is waiting: {why}"
+msgstr ""
+
 msgid "Arnebia transfer: {name} {what}"
 msgstr ""
 
@@ -1743,6 +1746,9 @@ msgstr ""
 
 msgid ""
 "Character chain: {name} is disabled, {lost} was deleted - left out today"
+msgstr ""
+
+msgid "Character chain: {name} is waiting: {why}"
 msgstr ""
 
 msgid "Character chain: {name}, {what}"
@@ -5623,7 +5629,7 @@ msgid "Stop when the next level needs less than (experience):"
 msgstr ""
 
 msgid ""
-"Stop when the potions run &out (not red ones for a class that heals with its own skill, nor while a restock rule brings more)"
+"Stop when the potions run &out (not red ones for a healer with blue potions, nor while a restock rule brings more)"
 msgstr ""
 
 msgid "Stopped"
@@ -9107,6 +9113,10 @@ msgid ""
 msgstr ""
 
 msgid ""
+"learned but on no skill key, so only used before a teleport: {skills} - put them on a key to use them in fights too (Ctrl+Alt+key in the skills panel)"
+msgstr ""
+
+msgid ""
 "learned where the exit from {map} lands on {dest}: {x},{y} - the atlas doesn't have it yet, please report it: {row}"
 msgstr ""
 
@@ -9613,6 +9623,14 @@ msgid "no reason given"
 msgstr ""
 
 msgid "no red potions left - healing with skills only"
+msgstr ""
+
+msgid ""
+"no red potions left and \"Use MP potions\" is unticked: the heal skill alone would run out of magic"
+msgstr ""
+
+msgid ""
+"no red potions left and no blue potion to drink: the heal skill alone would run out of magic"
 msgstr ""
 
 msgid "no reward came from the {post}"
@@ -13406,7 +13424,7 @@ msgid "{name} (speed +{speed}, level {level})"
 msgstr ""
 
 msgid ""
-"{name} (the bag has pieces of this name that differ: the ones below your goal are enhanced only if they are all the same; otherwise none is touched)"
+"{name} (the bag has pieces of this name that differ: those below your goal are enhanced, highest level first, if only their level differs; otherwise none is touched)"
 msgstr ""
 
 msgid "{name} ({id})"
@@ -13474,6 +13492,9 @@ msgid "{name} is attacking our pet - fighting it first"
 msgstr ""
 
 msgid "{name} is gone, and none of our hits landed on it"
+msgstr ""
+
+msgid "{name} is in another game"
 msgstr ""
 
 msgid "{name} is in the way - fighting it"
@@ -13892,6 +13913,10 @@ msgstr ""
 msgid "{other} is using the same account"
 msgstr ""
 
+msgid ""
+"{other} is using the same account: logging {name} in would put {other} out of the game. Log {name} in anyway?"
+msgstr ""
+
 msgid "{path} already exists. Replace it?"
 msgstr ""
 
@@ -14289,6 +14314,9 @@ msgid "{why}, and the bag couldn't be read before buying - look in the bag"
 msgstr ""
 
 msgid "{why}, but {n} came into the bag: bought for {cost} gold coins"
+msgstr ""
+
+msgid "{why}; waited {n} min for the server"
 msgstr ""
 
 msgid "{w} by {h} tiles, {n} exits."

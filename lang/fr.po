@@ -1475,6 +1475,9 @@ msgid ""
 msgstr ""
 "Transfert d'arnebia : le marchand ne vend plus pour l'instant - reprise à {time}"
 
+msgid "Arnebia transfer: {name} is waiting: {why}"
+msgstr "Transfert d'arnebia : {name} attend : {why}"
+
 msgid "Arnebia transfer: {name} {what}"
 msgstr "Transfert d'arnebia : {name} {what}"
 
@@ -1814,6 +1817,9 @@ msgid ""
 "Character chain: {name} is disabled, {lost} was deleted - left out today"
 msgstr ""
 "Chaîne de personnages : {name} est désactivé, {lost} a été supprimé - laissé de côté aujourd'hui"
+
+msgid "Character chain: {name} is waiting: {why}"
+msgstr "Chaîne de personnages : {name} attend : {why}"
 
 msgid "Character chain: {name}, {what}"
 msgstr "Chaîne de personnages : {name}, {what}"
@@ -5914,9 +5920,9 @@ msgid "Stop when the next level needs less than (experience):"
 msgstr "Arrêter quand le niveau suivant demande moins de (expérience) :"
 
 msgid ""
-"Stop when the potions run &out (not red ones for a class that heals with its own skill, nor while a restock rule brings more)"
+"Stop when the potions run &out (not red ones for a healer with blue potions, nor while a restock rule brings more)"
 msgstr ""
-"&Arrêter quand les potions sont épuisées (pas les rouges pour une classe qui se soigne avec son propre sort, ni tant qu'une règle de réapprovisionnement en apporte)"
+"&Arrêter quand les potions sont épuisées (pas les rouges pour un soigneur qui a des potions bleues, ni tant qu'une règle de réapprovisionnement en apporte)"
 
 msgid "Stopped"
 msgstr "Arrêté"
@@ -9725,6 +9731,11 @@ msgstr ""
 "appris mais sur aucune touche, donc jamais utilisés : {skills}. Placez-les sur une touche (Ctrl+Alt+touche dans le panneau des sorts)"
 
 msgid ""
+"learned but on no skill key, so only used before a teleport: {skills} - put them on a key to use them in fights too (Ctrl+Alt+key in the skills panel)"
+msgstr ""
+"appris mais sur aucune touche, donc utilisés seulement avant une téléportation : {skills}. Placez-les sur une touche pour qu'ils servent aussi en combat (Ctrl+Alt+touche dans le panneau des sorts)"
+
+msgid ""
 "learned where the exit from {map} lands on {dest}: {x},{y} - the atlas doesn't have it yet, please report it: {row}"
 msgstr ""
 "arrivée de la sortie de {map} sur {dest} apprise : {x},{y} - l'atlas ne l'a pas encore, merci de la signaler : {row}"
@@ -10262,6 +10273,16 @@ msgstr "aucune raison donnée"
 
 msgid "no red potions left - healing with skills only"
 msgstr "plus de potions rouges - soin par les sorts seulement"
+
+msgid ""
+"no red potions left and \"Use MP potions\" is unticked: the heal skill alone would run out of magic"
+msgstr ""
+"plus de potions rouges et « Utiliser les potions MP » est décochée : le sort de soin seul manquerait de magie"
+
+msgid ""
+"no red potions left and no blue potion to drink: the heal skill alone would run out of magic"
+msgstr ""
+"plus de potions rouges et aucune potion bleue à boire : le sort de soin seul manquerait de magie"
 
 msgid "no reward came from the {post}"
 msgstr "aucune récompense reçue de {post}"
@@ -14327,9 +14348,9 @@ msgid "{name} (speed +{speed}, level {level})"
 msgstr "{name} (vitesse +{speed}, niveau {level})"
 
 msgid ""
-"{name} (the bag has pieces of this name that differ: the ones below your goal are enhanced only if they are all the same; otherwise none is touched)"
+"{name} (the bag has pieces of this name that differ: those below your goal are enhanced, highest level first, if only their level differs; otherwise none is touched)"
 msgstr ""
-"{name} (le sac a des pièces de ce nom qui diffèrent : celles sous votre objectif ne sont améliorées que si elles sont toutes identiques ; sinon aucune n'est touchée)"
+"{name} (le sac a des pièces de ce nom qui diffèrent : celles sous votre objectif sont améliorées, la plus avancée d'abord, si seul leur niveau diffère ; sinon aucune n'est touchée)"
 
 msgid "{name} ({id})"
 msgstr "{name} ({id})"
@@ -14403,6 +14424,9 @@ msgstr "{name} attaque notre familier - combat contre lui d'abord"
 
 msgid "{name} is gone, and none of our hits landed on it"
 msgstr "{name} a disparu, et aucun de nos coups ne l'a touché"
+
+msgid "{name} is in another game"
+msgstr "{name} est dans un autre jeu"
 
 msgid "{name} is in the way - fighting it"
 msgstr "{name} bloque le passage - combat"
@@ -14843,6 +14867,11 @@ msgstr ""
 msgid "{other} is using the same account"
 msgstr "{other} utilise le même compte"
 
+msgid ""
+"{other} is using the same account: logging {name} in would put {other} out of the game. Log {name} in anyway?"
+msgstr ""
+"{other} utilise le même compte : connecter {name} mettrait {other} hors du jeu. Connecter {name} quand même ?"
+
 msgid "{path} already exists. Replace it?"
 msgstr "{path} existe déjà. Le remplacer ?"
 
@@ -15275,6 +15304,9 @@ msgstr ""
 msgid "{why}, but {n} came into the bag: bought for {cost} gold coins"
 msgstr ""
 "{why}, mais {n} sont arrivés dans le sac : achetés pour {cost} gold coins"
+
+msgid "{why}; waited {n} min for the server"
+msgstr "{why} ; serveur attendu {n} min"
 
 msgid "{w} by {h} tiles, {n} exits."
 msgstr "{w} sur {h} cases, {n} sorties."
@@ -15730,6 +15762,11 @@ msgstr "{zone} ({map}) est une zone dangereuse : le bot n'y entre pas"
 #~ msgid "Stop every running bot first, then update."
 #~ msgstr "Arrêtez d'abord tous les bots en cours, puis faites la mise à jour."
 
+#~ msgid ""
+#~ "Stop when the potions run &out (not red ones for a class that heals with its own skill, nor while a restock rule brings more)"
+#~ msgstr ""
+#~ "&Arrêter quand les potions sont épuisées (pas les rouges pour une classe qui se soigne avec son propre sort, ni tant qu'une règle de réapprovisionnement en apporte)"
+
 #~ msgid "Stop when the potions run &out (unless a restock rule brings more)"
 #~ msgstr ""
 #~ "&Arrêter quand les potions sont épuisées (sauf si une règle de réapprovisionnement en apporte)"
@@ -16040,6 +16077,11 @@ msgstr "{zone} ({map}) est une zone dangereuse : le bot n'y entre pas"
 #~ "{name} (the bag has pieces of this name that differ: only the one below your goal is enhanced, and only if just one is; otherwise none is touched)"
 #~ msgstr ""
 #~ "{name} (le sac a des pièces de ce nom qui diffèrent : seule celle qui est sous votre objectif est améliorée, et seulement s'il n'y en a qu'une ; sinon aucune n'est touchée)"
+
+#~ msgid ""
+#~ "{name} (the bag has pieces of this name that differ: the ones below your goal are enhanced only if they are all the same; otherwise none is touched)"
+#~ msgstr ""
+#~ "{name} (le sac a des pièces de ce nom qui diffèrent : celles sous votre objectif ne sont améliorées que si elles sont toutes identiques ; sinon aucune n'est touchée)"
 
 #~ msgid ""
 #~ "{name}'s game was lost: opening it again and carrying on where the run was ({n} of {most} today)."

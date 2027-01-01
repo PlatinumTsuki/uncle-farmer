@@ -580,7 +580,7 @@ A boss of that map that comes close is walked away from, as on the farm, but nev
 All of this can be set on the **Bosses** tab of **Character settings** (it used to be a group at the
 bottom of **Advanced → Fighting**). Its **Keeping away** group holds:
 
-- **Keep away from bosses** and the steps to keep (40). Unticked, the bot doesn't keep away from bosses at all.
+- **Keep away from bosses** and the steps to keep (40). Unticked, the bot doesn't keep away from bosses at all. Walking off, it goes round the boss rather than past it: it picks a spot on its own side of it first, and walks past it only by a wide way round, or when there is no other way.
 - **Leave the map for a while when a boss keeps coming back** (ticked). Unticked, the bot never leaves: it keeps away from the boss on the map and farms on.
 - How many times to walk away from it within 5 minutes before leaving (3). 0 leaves the map the first time a boss comes close.
 - The first wait away (60 seconds), and the longest wait it doubles up to (300 seconds).
@@ -640,7 +640,7 @@ the **Bosses** tab of **Character settings**. Then it keeps away from them:
 
 - It never picks one as a target, nor any monster within 40 steps of one: a fight there would pull
   the elite in. The log counts them among the monsters left alone.
-- When one comes within 30 steps, it walks to the spot furthest from it, and notes it once in the log (not spoken: elites are common).
+- When one comes within 30 steps, it walks to the spot furthest from it, going round it rather than past it, and notes it once in the log (not spoken: elites are common).
 - Its patrol keeps 40 steps clear of the elites it has seen in the last minute.
 - One that attacks you is still fought, and so is a monster near it that attacks you, since
   standing there would be worse. The bot never leaves the map because of an elite.

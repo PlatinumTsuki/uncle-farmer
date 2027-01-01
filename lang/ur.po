@@ -1470,6 +1470,9 @@ msgid ""
 msgstr ""
 "Arnebia ki muntaqili: dukandaar abhi aur nahi bechta - {time} par aage barhenge"
 
+msgid "Arnebia transfer: {name} is waiting: {why}"
+msgstr "Arnebia ki muntaqili: {name} intezar mein hai: {why}"
+
 msgid "Arnebia transfer: {name} {what}"
 msgstr "Arnebia ki muntaqili: {name} {what}"
 
@@ -1804,6 +1807,9 @@ msgid ""
 "Character chain: {name} is disabled, {lost} was deleted - left out today"
 msgstr ""
 "Kirdaaron ki chain: {name} band hai, {lost} mita diya gaya - aaj chhod diya"
+
+msgid "Character chain: {name} is waiting: {why}"
+msgstr "Kirdaaron ki chain: {name} intezar mein hai: {why}"
 
 msgid "Character chain: {name}, {what}"
 msgstr "Kirdaaron ki chain: {name}, {what}"
@@ -5880,9 +5886,9 @@ msgid "Stop when the next level needs less than (experience):"
 msgstr "Rukein jab agle level ko is se kam experience chahiye ho:"
 
 msgid ""
-"Stop when the potions run &out (not red ones for a class that heals with its own skill, nor while a restock rule brings more)"
+"Stop when the potions run &out (not red ones for a healer with blue potions, nor while a restock rule brings more)"
 msgstr ""
-"Jab potions &khatam ho jayein to rukein (laal potions ke liye nahin agar class apni skill se shifa karti ho, aur jab tak koi restock rule zyada laaye)"
+"Jab potions &khatam ho jayein to rukein (laal potions ke liye nahin agar shifa karne wale ke paas neeli potions hon, aur jab tak koi restock rule zyada laaye)"
 
 msgid "Stopped"
 msgstr "Ruka hua"
@@ -9663,6 +9669,11 @@ msgstr ""
 "seekhe hue hain lekin kisi skill key par nahi, is liye kabhi istemal nahi hote: {skills} - inhein kisi key par lagayein (skills panel mein Ctrl+Alt+key)"
 
 msgid ""
+"learned but on no skill key, so only used before a teleport: {skills} - put them on a key to use them in fights too (Ctrl+Alt+key in the skills panel)"
+msgstr ""
+"seekhe hue hain lekin kisi skill key par nahi, is liye sirf teleport se pehle istemal hote hain: {skills} - larai mein bhi istemal ke liye inhein kisi key par lagayein (skills panel mein Ctrl+Alt+key)"
+
+msgid ""
 "learned where the exit from {map} lands on {dest}: {x},{y} - the atlas doesn't have it yet, please report it: {row}"
 msgstr ""
 "seekh liya ke {map} ka exit {dest} par kahan utarta hai: {x},{y} - atlas mein abhi nahi hai, meharbani kar ke report karein: {row}"
@@ -10201,6 +10212,16 @@ msgstr "koi wajah nahi batayi"
 
 msgid "no red potions left - healing with skills only"
 msgstr "red potions khatam - sirf skills se shifa"
+
+msgid ""
+"no red potions left and \"Use MP potions\" is unticked: the heal skill alone would run out of magic"
+msgstr ""
+"red potions khatam aur \"MP potions istemal karein\" band hai: akeli heal skill ka magic khatam ho jata"
+
+msgid ""
+"no red potions left and no blue potion to drink: the heal skill alone would run out of magic"
+msgstr ""
+"red potions khatam aur peene ko koi blue potion nahi: akeli heal skill ka magic khatam ho jata"
 
 msgid "no reward came from the {post}"
 msgstr "{post} se koi inaam nahi aaya"
@@ -14246,9 +14267,9 @@ msgid "{name} (speed +{speed}, level {level})"
 msgstr "{name} (speed +{speed}, level {level})"
 
 msgid ""
-"{name} (the bag has pieces of this name that differ: the ones below your goal are enhanced only if they are all the same; otherwise none is touched)"
+"{name} (the bag has pieces of this name that differ: those below your goal are enhanced, highest level first, if only their level differs; otherwise none is touched)"
 msgstr ""
-"{name} (bag mein is naam ke pieces mein farq hai: aap ke goal se neeche wale sirf tab enhance honge jab woh sab ek jaise hon; warna koi nahi chhua jayega)"
+"{name} (bag mein is naam ke pieces mein farq hai: aap ke goal se neeche wale enhance hote hain, sab se unchay level wala pehle, agar sirf level ka farq ho; warna koi nahi chhua jayega)"
 
 msgid "{name} ({id})"
 msgstr "{name} ({id})"
@@ -14322,6 +14343,9 @@ msgstr "{name} hamare pet par hamla kar raha hai - pehle us se lar rahe hain"
 
 msgid "{name} is gone, and none of our hits landed on it"
 msgstr "{name} gayab ho gaya, aur hamara koi hit us par nahi laga"
+
+msgid "{name} is in another game"
+msgstr "{name} kisi aur game mein hai"
 
 msgid "{name} is in the way - fighting it"
 msgstr "{name} raaste mein hai - is se lar rahe hain"
@@ -14757,6 +14781,11 @@ msgstr ""
 msgid "{other} is using the same account"
 msgstr "{other} isi account par hai"
 
+msgid ""
+"{other} is using the same account: logging {name} in would put {other} out of the game. Log {name} in anyway?"
+msgstr ""
+"{other} isi account par hai: {name} ko login karne se {other} game se bahar ho jayega. Phir bhi {name} ko login karein?"
+
 msgid "{path} already exists. Replace it?"
 msgstr "{path} pehle se maujood hai. Isay badal dein?"
 
@@ -15188,6 +15217,9 @@ msgstr "{why}, aur khareedne se pehle bag parha nahin ja saka - bag dekhein"
 
 msgid "{why}, but {n} came into the bag: bought for {cost} gold coins"
 msgstr "{why}, lekin {n} bag mein aa gaye: {cost} gold coins mein khareede"
+
+msgid "{why}; waited {n} min for the server"
+msgstr "{why}; server ka {n} min intezar kiya"
 
 msgid "{w} by {h} tiles, {n} exits."
 msgstr "{w} bar {h} tiles, {n} exits."
@@ -15627,6 +15659,11 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 #~ msgid "Stop every running bot first, then update."
 #~ msgstr "Pehle har chalte bot ko rokein, phir update karein."
 
+#~ msgid ""
+#~ "Stop when the potions run &out (not red ones for a class that heals with its own skill, nor while a restock rule brings more)"
+#~ msgstr ""
+#~ "Jab potions &khatam ho jayein to rukein (laal potions ke liye nahin agar class apni skill se shifa karti ho, aur jab tak koi restock rule zyada laaye)"
+
 #~ msgid "Stop when the potions run &out (unless a restock rule brings more)"
 #~ msgstr ""
 #~ "Jab potions &khatam ho jayein to rukein (jab tak koi restock rule zyada na laaye)"
@@ -15953,6 +15990,11 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 #~ "{name} (the bag has pieces of this name that differ: only the one below your goal is enhanced, and only if just one is; otherwise none is touched)"
 #~ msgstr ""
 #~ "{name} (bag mein is naam ke pieces mein farq hai: sirf woh piece enhance hoga jo aap ke goal se neeche ho, aur sirf tab jab aisa ek hi ho; warna koi nahi chhua jayega)"
+
+#~ msgid ""
+#~ "{name} (the bag has pieces of this name that differ: the ones below your goal are enhanced only if they are all the same; otherwise none is touched)"
+#~ msgstr ""
+#~ "{name} (bag mein is naam ke pieces mein farq hai: aap ke goal se neeche wale sirf tab enhance honge jab woh sab ek jaise hon; warna koi nahi chhua jayega)"
 
 #~ msgid ""
 #~ "{name}'s game was lost: opening it again and carrying on where the run was ({n} of {most} today)."

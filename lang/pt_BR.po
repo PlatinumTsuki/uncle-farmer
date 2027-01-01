@@ -1470,6 +1470,9 @@ msgid ""
 msgstr ""
 "Transferência de arnebia: o comerciante não vende mais por agora - continua às {time}"
 
+msgid "Arnebia transfer: {name} is waiting: {why}"
+msgstr ""
+
 msgid "Arnebia transfer: {name} {what}"
 msgstr "Transferência de arnebia: {name} {what}"
 
@@ -1805,6 +1808,9 @@ msgid ""
 "Character chain: {name} is disabled, {lost} was deleted - left out today"
 msgstr ""
 "Corrente de personagens: {name} está desativado, {lost} foi excluído - fica de fora hoje"
+
+msgid "Character chain: {name} is waiting: {why}"
+msgstr ""
 
 msgid "Character chain: {name}, {what}"
 msgstr "Corrente de personagens: {name}, {what}"
@@ -5847,9 +5853,8 @@ msgid "Stop when the next level needs less than (experience):"
 msgstr "Parar quando faltar menos experiência para o próximo nível:"
 
 msgid ""
-"Stop when the potions run &out (not red ones for a class that heals with its own skill, nor while a restock rule brings more)"
+"Stop when the potions run &out (not red ones for a healer with blue potions, nor while a restock rule brings more)"
 msgstr ""
-"Parar quando as poções &acabarem (não as vermelhas numa classe que se cura com a própria habilidade, nem enquanto uma regra de reposição trouxer mais)"
 
 msgid "Stopped"
 msgstr "Parado"
@@ -9572,6 +9577,10 @@ msgstr ""
 "aprendidas, mas sem tecla de habilidade e, portanto, nunca usadas: {skills} — atribua-as a uma tecla (Ctrl+Alt+tecla no painel de habilidades)"
 
 msgid ""
+"learned but on no skill key, so only used before a teleport: {skills} - put them on a key to use them in fights too (Ctrl+Alt+key in the skills panel)"
+msgstr ""
+
+msgid ""
 "learned where the exit from {map} lands on {dest}: {x},{y} - the atlas doesn't have it yet, please report it: {row}"
 msgstr ""
 "local de chegada da saída de {map} para {dest} descoberto: {x},{y} — ainda não consta no atlas; informe este dado: {row}"
@@ -10107,6 +10116,14 @@ msgstr "nenhum motivo informado"
 
 msgid "no red potions left - healing with skills only"
 msgstr "não restam poções vermelhas — usando apenas habilidades de cura"
+
+msgid ""
+"no red potions left and \"Use MP potions\" is unticked: the heal skill alone would run out of magic"
+msgstr ""
+
+msgid ""
+"no red potions left and no blue potion to drink: the heal skill alone would run out of magic"
+msgstr ""
 
 msgid "no reward came from the {post}"
 msgstr "nenhuma recompensa veio de {post}"
@@ -14095,7 +14112,7 @@ msgid "{name} (speed +{speed}, level {level})"
 msgstr "{name} (velocidade +{speed}, nível {level})"
 
 msgid ""
-"{name} (the bag has pieces of this name that differ: the ones below your goal are enhanced only if they are all the same; otherwise none is touched)"
+"{name} (the bag has pieces of this name that differ: those below your goal are enhanced, highest level first, if only their level differs; otherwise none is touched)"
 msgstr ""
 
 msgid "{name} ({id})"
@@ -14169,6 +14186,9 @@ msgstr "{name} está atacando nosso mascote — lutando contra ele primeiro"
 
 msgid "{name} is gone, and none of our hits landed on it"
 msgstr "{name} desapareceu, e nenhum dos nossos ataques o atingiu"
+
+msgid "{name} is in another game"
+msgstr ""
 
 msgid "{name} is in the way - fighting it"
 msgstr "{name} está no caminho — lutando contra ele"
@@ -14600,6 +14620,10 @@ msgstr ""
 msgid "{other} is using the same account"
 msgstr ""
 
+msgid ""
+"{other} is using the same account: logging {name} in would put {other} out of the game. Log {name} in anyway?"
+msgstr ""
+
 msgid "{path} already exists. Replace it?"
 msgstr "{path} já existe. Substituir?"
 
@@ -15023,6 +15047,9 @@ msgstr "{why}, e a bolsa não pôde ser lida antes da compra - veja na bolsa"
 msgid "{why}, but {n} came into the bag: bought for {cost} gold coins"
 msgstr "{why}, mas {n} chegaram na bolsa: comprados por {cost} gold coins"
 
+msgid "{why}; waited {n} min for the server"
+msgstr ""
+
 msgid "{w} by {h} tiles, {n} exits."
 msgstr "{w} por {h} casas, {n} saídas."
 
@@ -15409,6 +15436,11 @@ msgstr ""
 
 #~ msgid "Stop every running bot first, then update."
 #~ msgstr "Primeiro, pare todos os bots em execução e depois atualize."
+
+#~ msgid ""
+#~ "Stop when the potions run &out (not red ones for a class that heals with its own skill, nor while a restock rule brings more)"
+#~ msgstr ""
+#~ "Parar quando as poções &acabarem (não as vermelhas numa classe que se cura com a própria habilidade, nem enquanto uma regra de reposição trouxer mais)"
 
 #~ msgid "Stop when the potions run &out (unless a restock rule brings more)"
 #~ msgstr ""

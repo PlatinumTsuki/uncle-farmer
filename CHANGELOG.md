@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+**One account on two servers, waiting and login scripts** (untested in game)
+
+- Two characters of one account on two different servers can be in together. The bot now compares the account and the server, so a character on the other server no longer makes a schedule wait, drops a login script or ends a run.
+- The character chain, the arnebia transfer and a run carried on now wait, as a schedule does, while the account is in use on that server, up to 15 minutes. The chain then leaves that character out, the transfer stops and keeps its place, and the carried-on run is given up.
+- A scheduled start whose server doesn't answer waits for it, up to 6 hours and not past the day's stop. **Stop** cancels it. The history says how long it waited.
+- A script that starts with `login`, started by hand, asks **Yes or No** before it puts another character of the account out of the game.
+- **F5** and **Start** now run such a script with no game open, or while the selected game's bot runs.
+
+**A healer without blue potions stops with its red ones** (untested in game)
+
+- A Priest or a Sorceress that drinks no blue potions (**Use MP potions** unticked, or none to drink and no restock rule able to bring some) now stops when its red potions run out, and says why, instead of going on with the heal skill alone until the magic is gone. With blue potions it goes on as before, and **Stop when the potions run out** unticked still never stops.
+
+**Walking off from a boss goes round it** (untested in game)
+
+- Walking off from a boss or a demonized elite, the bot goes round it instead of past it: it picks a spot on its side of the boss first, one it can reach without coming closer to it, and walks past it only by a wide way round, or when there is no other way.
+
 **Schedules and login scripts** (untested in game)
 
 - A schedule no longer puts another of your characters out of the game. When the character's account is already used in another game, it waits and says who has it, as for a busy game.
@@ -23,10 +39,12 @@
 - An Orc with **Ignore the Pain** and **Furious Recovery** on its keys no longer presses one while the cooldown they share still runs: both wait 60 seconds, whichever was used.
 - After a pause, the skill keys and talents are read again: move a skill or change a talent, go on, and the bot presses the right keys. Cooldowns under way are kept.
 - A Priest or a Sorceress without enough MP for the heal skill drinks red potions at the usual mark again, instead of waiting for half HP, with **Use MP potions** unticked too.
+- While there isn't the MP for the heal skill, it is no longer pressed, on your character, the pet or a teammate, and the pet's potion isn't held back for it. It is used again as soon as the magic is back.
 
 **The Equipment Enhancer does every identical piece** (untested in game)
 
 - With two or more pieces of one name in your bag, the same in quality and level, it brought only one to your goal and went on to the next name. It now does the others too, one after the other, and says so. **This spends more than before** if you keep a spare copy of a piece you ticked: put the spare in the storehouse to keep it as it is.
+- Pieces below your goal that differ only by their level, as after a run stopped half-way, are now enhanced one after the other too, the most advanced first; before, none of them was touched. Pieces that differ in quality, expiry date or lock are still left alone. **This can spend more than before:** a spare of the same quality at a lower level is enhanced too; put it in the storehouse to keep it as it is.
 
 **The script editor finds the line in error in Turkish** (untested in game)
 
@@ -70,6 +88,7 @@
 **Teleport skills among monsters, the hearthstone box, results after farming** (untested in game)
 
 - **A Mage or an Elf raises its shield before teleporting among monsters**: **Ice Shield** for a Mage, **Magic Shield** for an Elf. While the shield holds, a hit doesn't break the 10-second cast. Magic Shield lasts no longer than the cast, so the end of an Elf's cast is not covered. A shield on no key is cast from the combat skills panel. With no shield to cast, or the cast broken off all the same, the bot doesn't teleport from there: it goes all the way without the skill, or first to a map without monsters and teleports from there, whichever is shorter. Shops, the storehouse, the blacksmith and the other errands are chosen the same way. Where there are no monsters, it teleports at once, as before. When nothing but the skill gets there, it casts it anyway.
+- With no shield to cast among monsters, the bot now gives the skill up before walking out of town to cast it. Behind a shield, it checks the skills panel's cursor again right before the key. An errand chosen without the skill goes round Polson Wetland too, and a shield on no key is said to be cast only before a teleport.
 - **To end on a map without monsters, go home with the hearthstone first** (Character, Travel and pets) is now **off** by default, and is **unticked once in your saved settings** too: tick it again if you want it. The other hearthstone choices are unchanged.
 - The farm's results now count, among its shards **sold** and **stored**, what the After farming list then sells or stores of what that farm picked up, and what a script sells or stores in its `on_stop` block, where the Autopilot's script of the day has those steps.
 - French, Spanish, Brazilian Portuguese and Urdu: the end choice **Where it is** now reads "stay where you are", not a question of location.
