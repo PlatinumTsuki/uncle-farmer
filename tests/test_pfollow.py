@@ -18,6 +18,13 @@ MOVES = {"a": (0, -1), "d": (0, 1), "w": (1, -1), "s": (1, 1)}      # key -> (ax
 MAP = 5121                  # open ground round (22..48, 20)
 SPEED = 6.0                 # tiles a second
 RESTART = "the follow key can't be walked: restart the game so the new agent loads"
+MODIFIER_HELD = pfollow.modifier_held      # the real one: every test else has no key held
+
+
+@pytest.fixture(autouse=True)
+def hands_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Whatever the person running the tests has their fingers on."""
+    monkeypatch.setattr(pfollow, "modifier_held", returning(False))
 
 
 class Game:
@@ -461,6 +468,102 @@ def test_a_new_map_or_a_death_behind_a_menu_ends_it(s: Setup, change: str) -> No
         s.game.hp = 0
     s.turns(1)
     assert s.keeper.walk is None and s.host.said[-1] == "no longer following Bob"
+
+
+def hold(monkeypatch: pytest.MonkeyPatch, down: bool) -> None:
+    """The player's Shift, Ctrl or Alt goes down, or up."""
+    monkeypatch.setattr(pfollow, "modifier_held", returning(down))
+
+
+def test_while_a_modifier_is_held_the_keys_are_let_go_and_the_walk_waits(
+        s: Setup, monkeypatch: pytest.MonkeyPatch) -> None:
+    follow(s)
+    assert s.game.held == {"d"} and s.game.guard
+    hold(monkeypatch, True)
+    s.game.sent.clear()
+    s.turns(60)                 # far longer than a stuck walk is given
+    assert not s.game.held and not s.game.guard and s.keeper.walk is not None
+    assert not any(line.startswith("keydown") for line in s.game.sent)
+    hold(monkeypatch, False)
+    s.turns(60)
+    assert s.gap() <= pfollow.Walk.NEAR and s.host.said == ["following Bob"]
+
+
+def test_a_quick_ctrl_tap_only_pauses_the_walk(s: Setup, monkeypatch: pytest.MonkeyPatch) -> None:
+    s.game.press()
+    s.turns(3)
+    hold(monkeypatch, True)     # NVDA told to be quiet
+    s.turns(1)
+    assert not s.game.held
+    hold(monkeypatch, False)
+    s.turns(1)
+    assert s.game.held == {"d"} and s.game.guard and s.host.said == []
+
+
+@pytest.mark.parametrize("looked", [True, False])       # the key seen while still held, or only after
+def test_a_movement_key_pressed_with_a_modifier_is_no_stop(
+        s: Setup, monkeypatch: pytest.MonkeyPatch, looked: bool) -> None:
+    follow(s)
+    hold(monkeypatch, True)
+    s.turns(1)
+    s.game.tap("w")             # Ctrl and an arrow: the player's shortcut, or NVDA's reading
+    if looked:
+        s.turns(1)
+    hold(monkeypatch, False)
+    s.turns(3)
+    assert s.keeper.walk is not None and s.game.held == {"d"} and s.host.said == ["following Bob"]
+    s.game.tap("w")             # a movement key on its own still ends it
+    s.turns(1)
+    assert s.keeper.walk is None and s.host.said == ["following Bob", "no longer following Bob"]
+
+
+def test_a_follow_key_pressed_with_a_modifier_down_walks_once_it_is_up(
+        s: Setup, monkeypatch: pytest.MonkeyPatch) -> None:
+    hold(monkeypatch, True)
+    s.game.press()
+    s.turns(10)
+    assert s.keeper.walk is not None and not s.game.held and not s.game.guard
+    hold(monkeypatch, False)
+    s.turns(60)
+    assert s.gap() <= pfollow.Walk.NEAR and s.keeper.walk is None
+
+
+@pytest.mark.parametrize("end", ["map", "dead", "stop", "unticked"])
+def test_what_ends_a_walk_ends_it_with_a_modifier_down_too(
+        s: Setup, monkeypatch: pytest.MonkeyPatch, end: str) -> None:
+    follow(s)
+    hold(monkeypatch, True)
+    s.turns(2)
+    if end == "map":
+        s.game.mid = 1041
+    elif end == "dead":
+        s.game.hp = 0
+    elif end == "stop":
+        s.keeper.cancel()
+    else:
+        s.keeper.wanted = {}
+    s.turns(2)
+    assert s.keeper.walk is None and not s.game.held and not s.game.guard
+
+
+def test_the_modifiers_are_read_from_windows_own_keyboard(monkeypatch: pytest.MonkeyPatch) -> None:
+    down: set[int] = set()
+    asked: list[int] = []
+
+    def state(vk: int) -> int:
+        asked.append(vk)
+        return -32768 if vk in down else 1      # (the low bit says "was pressed", not "is down")
+
+    monkeypatch.setattr(pfollow, "ctypes", SimpleNamespace(windll=SimpleNamespace(
+        user32=SimpleNamespace(GetAsyncKeyState=state))))
+    monkeypatch.setattr(pfollow, "sys", SimpleNamespace(platform="win32"))
+    assert not MODIFIER_HELD() and asked == [0x10, 0x11, 0x12]
+    for vk in (0x10, 0x11, 0x12):
+        down.clear()
+        down.add(vk)
+        assert MODIFIER_HELD()
+    monkeypatch.setattr(pfollow, "sys", SimpleNamespace(platform="linux"))
+    assert not MODIFIER_HELD()
 
 
 def test_a_follow_method_not_there_is_asked_again_and_said_once() -> None:

@@ -3,14 +3,17 @@
 With "follow_arrows" ticked for the character in a game, the agent (89) holds the game's follow key back
 and counts its presses, and this walks them: one press walks up to the selected target, two follow it, as
 the game does, and a movement key of the player's ends it (the agent counts those too, and a step our
-keys don't explain does as well). The way is planned on the bot's own maps, round walls, doors, NPCs and
-other players. Nothing is fought, drunk or healed: the player is playing.
+keys don't explain does as well). While the player holds Shift, Ctrl or Alt it lets its keys go and waits.
+The way is planned on the bot's own maps, round walls, doors, NPCs and other players. Nothing is fought,
+drunk or healed: the player is playing.
 
 Only while no bot runs in that game: a run gets the key given back to the game first.
 """
 
 from __future__ import annotations
 
+import ctypes
+import sys
 import threading
 from typing import Any, Protocol
 
@@ -30,6 +33,15 @@ TRIES = 6               # ... refusals in a row before it is said
 STEP = 0.05             # seconds between two steps of a walk
 WAIT_MS = 1000          # how long a wait for a press lasts (the agent answers one at once)
 TWICE = 0.4             # seconds within which a second press follows the first
+MODIFIERS = (0x10, 0x11, 0x12)      # Windows' Shift, Ctrl and Alt, either side
+
+
+def modifier_held() -> bool:
+    """The player's Shift, Ctrl or Alt is down right now, as Windows has the keyboard: whatever window
+    they are typing in. Our own keys are pressed inside the game and never show here."""
+    if sys.platform != "win32":
+        return False
+    return any(ctypes.windll.user32.GetAsyncKeyState(vk) & 0x8000 for vk in MODIFIERS)
 
 
 class Host(Protocol):
@@ -69,6 +81,7 @@ class Walk:
         self.map: int | None = None
         self.windows_at = 0.0
         self.windows = False
+        self.modified = False           # the player held Shift, Ctrl or Alt at the last step
         self.retarget(target, follow, moves)
 
     def retarget(self, target: int, follow: bool, moves: int = 0) -> None:
@@ -108,6 +121,13 @@ class Walk:
             return "map"
         if me.get("hp", 1) <= 0:        # looked at before the windows: the respawn menu is one
             return "dead"
+        was_held, self.modified = self.modified, modifier_held()
+        if self.modified:
+            # the game is the player's while they hold one: no key of ours, no guard on theirs, and
+            # a movement key pressed along with it is part of their shortcut, not the walk's end
+            self._pause(now)
+            self.moves = moves
+            return None
         was_open = self.windows
         # a movement key moves a menu's cursor too: with a new one counted, look again for a menu
         if self._window_open(now, fresh=moves != self.moves):
@@ -115,7 +135,7 @@ class Walk:
             self.moves = moves
             return None
         pressed, self.moves = moves != self.moves, moves
-        if pressed and not was_open:
+        if pressed and not (was_open or was_held):
             return "player"
         pos = (float(me["x"]), float(me["y"]))
         if self._players_own_move(pos, now):
@@ -263,7 +283,8 @@ class Walk:
         self._unguard()
 
     def _pause(self, now: float) -> None:
-        """No key held while a window is up, and nothing that happens meanwhile counted as ours to judge."""
+        """No key held while a window is up or the player holds Shift, Ctrl or Alt, and nothing that
+        happens meanwhile counted as ours to judge."""
         self.release()
         self.last = None
         self.moved_at = now

@@ -31,6 +31,7 @@ public final class AgentTests {
         numbersStayJsonInACommaDecimalLocale();
         aTapLeavesAKeyAnotherConnectionHolds();
         theGuardForgetsWhatThePlayerHoldsWhenItComesOn();
+        theGuardGivesBackWhatThePlayerHoldsWhenItGoesOff();
         aRefusedGuardLeavesTheCountOfRunsAlone();
         theGameFolderIsWrittenForTheApp();
         vitalsCreditOnlyTheAnswerToOurOwnRequest(contract);
@@ -724,6 +725,43 @@ public final class AgentTests {
             Keys.guardTable(again, false);
         }
         eq(Keys.guardingRuns(), 0, "the count is back to none");
+    }
+
+    private static void theGuardGivesBackWhatThePlayerHoldsWhenItGoesOff() throws Exception {
+        final Keys.GuardedKeys g = new Keys.GuardedKeys(new HashMap<Object, Object>());
+        final Integer shift = Integer.valueOf(160);
+        final Integer ctrl = Integer.valueOf(162);
+        final Integer alt = Integer.valueOf(164);
+        eq(Keys.guardTable(g, true), "on", "the guard comes on");
+        eq(Keys.guardTable(g, true), "on", "two ask for it");
+        Thread hook = new Thread(new Runnable() {
+            public void run() {
+                g.put(ctrl, Long.valueOf(1L));          // the player holds Ctrl, and let Shift go again
+                g.put(shift, Long.valueOf(1L));
+                g.remove(shift);
+            }
+        });
+        hook.start();
+        hook.join();
+        eq(Keys.guardTable(g, false), "on", "one still asks");
+        check(!g.containsKey(ctrl), "still hidden from the game's input");
+        eq(Keys.guardTable(g, false), "off", "the guard goes off");
+        check(g.containsKey(ctrl), "the Ctrl still held is the player's again: their shortcut has it");
+        check(!g.containsKey(shift), "what they let go stays gone");
+        g.remove(ctrl);
+        check(g.isEmpty(), "and its release takes it out");
+
+        eq(Keys.guardTable(g, true), "on", "on again");
+        hook = new Thread(new Runnable() {
+            public void run() {
+                g.put(alt, Long.valueOf(1L));
+                g.clear();                               // the game lets go of every key: a window, or away
+            }
+        });
+        hook.start();
+        hook.join();
+        eq(Keys.guardTable(g, false), "off", "off again");
+        check(g.isEmpty(), "nothing the game let go of comes back");
     }
 
     private static void aRefusedGuardLeavesTheCountOfRunsAlone() {

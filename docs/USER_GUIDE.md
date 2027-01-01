@@ -2360,7 +2360,7 @@ You can press **Pause** to stop the journey.
 
 ### The game's follow key
 
-Tick **Follow key walks with the movement keys** under **Character → Settings → Fighting** (unticked by default), and the game's follow key walks your character with your movement keys instead: one press walks to the selected target, two presses follow it. Press a movement key to stop. The way goes round walls, NPCs and other players, the walk ends when you change maps, and nothing is fought on the way.
+Tick **Follow key walks with the movement keys** under **Character → Settings → Fighting** (unticked by default), and the game's follow key walks your character with your movement keys instead: one press walks to the selected target, two presses follow it. Press a movement key to stop. While you hold Shift, Ctrl or Alt, the walk lets go of its keys and waits, then goes on. The way goes round walls, NPCs and other players, the walk ends when you change maps, and nothing is fought on the way.
 
 It works while Uncle Farmer is open and no bot runs in that game. Otherwise the key does what it always does.
 

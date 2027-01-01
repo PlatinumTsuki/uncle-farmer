@@ -197,7 +197,19 @@ final class Keys implements Runnable {
         @Override
         public void clear() {
             theirs.clear();
+            players.clear();
             super.clear();
+        }
+
+        /**
+         * The guard goes off: a Shift, Ctrl or Alt the player still holds is theirs in the table
+         * again. Without it the game saw none until the key repeated, so a shortcut typed as the
+         * guard was let go (the follow key's walk lets go while they hold one) lost its modifier.
+         */
+        void giveBack() {
+            for (Map.Entry<Object, Object> held : players.entrySet()) {
+                if (!super.containsKey(held.getKey())) super.put(held.getKey(), held.getValue());
+            }
         }
     }
 
@@ -278,8 +290,10 @@ final class Keys implements Runnable {
             return "not ready: Win.e is not a HashMap";
         }
         guarding = next;
+        boolean was = g.on;
         g.on = guarding > 0;
-        g.players.clear();
+        if (!g.on) g.giveBack();
+        if (!g.on || !was) g.players.clear();     // (kept while another still asks: held all along)
         if (g.on) {
             // whatever the player holds right now is forgotten too; what we hold stays
             java.util.Set<Integer> ours = new java.util.HashSet<Integer>();
