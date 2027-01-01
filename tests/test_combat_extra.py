@@ -488,6 +488,35 @@ def test_dispel_now_without_a_dispel_skill(clock: Clock) -> None:
     assert s.dispel_now(me, clock.now) is None
 
 
+def priest_dispel(name: str, **kw: Any) -> dict[str, Any]:
+    """A Priest dispel as skills.json describes it."""
+    info = {x["name"]: x for x in combat.knowledge()["Priest"]}[name]
+    return skill(**dict(info, **kw))
+
+
+def test_group_dispel_goes_only_when_holy_light_cannot(clock: Clock) -> None:
+    holy, group = priest_dispel("Holy Light", key="y"), priest_dispel("Group Dispel", key="u")
+    me = {"vitals": {"debuffs": 1, "age_ms": 0}}
+    s = pinned(sb(slots={0: [group, holy]}, cls="Priest"), page=0)      # (Group Dispel first on the keys)
+    assert s.dispel_now(me, clock.now) == ("shift+y", "Holy Light")
+    s = pinned(sb(slots={0: [group, holy]}, cls="Priest", used={"Holy Light": clock.now}), page=0)
+    assert s.dispel_now(me, clock.now) == ("shift+u", "Group Dispel")     # Holy Light cooling down
+    s = pinned(sb(slots={0: [group]}, cls="Priest"), page=0)
+    assert s.dispel_now(me, clock.now) == ("shift+u", "Group Dispel")     # the only dispel on the keys
+
+
+def test_group_dispel_left_alone_when_set_to_never_or_cooling_down(clock: Clock) -> None:
+    me = {"vitals": {"debuffs": 1, "age_ms": 0}}
+    s = pinned(sb(slots={0: [priest_dispel("Group Dispel", use="never")]}, cls="Priest"), page=0)
+    assert s.dispel_now(me, clock.now) is None
+    s = pinned(sb(slots={0: [priest_dispel("Group Dispel")]}, cls="Priest", used={"Group Dispel": clock.now - 5}), page=0)
+    assert s.dispel_now(me, clock.now) is None                            # 15 s cooldown
+    # a debuff neither removed (poison) is not tried again with the other one at that count
+    s = pinned(sb(slots={0: [priest_dispel("Holy Light"), priest_dispel("Group Dispel")]}, cls="Priest",
+                  no_dispel=1), page=0)
+    assert s.dispel_now(me, clock.now) is None
+
+
 # ---------------------------------------------------------------- buff_now()
 def test_buff_now_off(clock: Clock) -> None:
     s = sb(b=TB(p={"use_buffs": False}))

@@ -1489,8 +1489,9 @@ class SkillBook:
 
     @staticmethod
     def self_dispel(x: Skill) -> bool:
-        """A dispel for one ally (Holy Light, Soul Purify, Purification, Dispel Magic)."""
-        return x.get("role") == "dispel" and "from 1 ally" in x.get("text", "")
+        """A dispel that takes a debuff off us: Holy Light, Soul Purify, Purification, Dispel Magic,
+        and the Priest's Group Dispel (up to 5 allies, ourselves with them)."""
+        return x.get("role") == "dispel" and bool(re.search(r"from (1 ally|up to \d+ allies)", x.get("text", "")))
 
     def support_skills(self, urgent: bool = False) -> list[Skill]:
         """[(skill, page)] on our keys that heal, buff, dispel or shield us, that the player lets
@@ -1676,8 +1677,10 @@ class SkillBook:
 
     def dispel_now(self, me: dict[str, Any], now: float) -> Press | None:
         """(key, name) of our dispel when the game says a debuff is on us (the own-HP key's answer
-        carries how many), else None. If a dispel didn't lower the count, that debuff isn't one
-        ours removes (poison, say): not again until the count changes."""
+        carries how many), else None. The cheapest that is ready: Holy Light before Group Dispel,
+        which costs ten times the mana and so goes only while Holy Light cools down or is on no
+        key. If a dispel didn't lower the count, that debuff isn't one ours removes (poison, say):
+        not again until the count changes."""
         if not self.b.p.get("use_dispel", True):
             return None
         v: dict[str, Any] = me.get("vitals") or {}

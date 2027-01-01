@@ -143,7 +143,7 @@ def priest_rows() -> list[dict[str, Any]]:
 def test_wanted_skills_are_the_class_own_support_skills_in_order() -> None:
     assert keyslots.wanted_skills("Priest") == [
         "Heal", "Recover", "Concentrated Will", "Light of Miracles", "Holy Light",
-        "Soul of Redemption", "Requiem"]
+        "Soul of Redemption", "Requiem", "Group Dispel"]     # (the dispel for several last: only a backup)
 
 
 def test_wanted_skills_empty_for_an_unknown_class() -> None:
