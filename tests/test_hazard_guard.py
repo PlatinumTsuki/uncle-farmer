@@ -667,6 +667,12 @@ def test_no_teleport_to_a_player_in_a_zone() -> None:
 def test_come_answers_from_the_edge_of_a_zone() -> None:
     b = Follower(60, 212)
     b.entities = [{"kind": "player", "id": 2000, "name": "Friend", "x": 30.0, "y": 212.0}]
+
+    def arrive(cell: tuple[float, float], map_change: bool = False, near: Any = None) -> str:
+        b.walked.append(cell)
+        b.pos = (float(cell[0]), float(cell[1]))
+        return "arrived"
+    b.walk_to = arrive                                       # type: ignore[method-assign]
     assert follow.come_to(as_bot(b), "Friend") == "I can't come any closer: you are in Poison Swamp."
     assert b.walked and not hazards.zone_name_at(SWAMP, *b.walked[-1])
 
