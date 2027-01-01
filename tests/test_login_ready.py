@@ -7,6 +7,7 @@ unavailable"."""
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -99,6 +100,26 @@ def test_a_game_never_ready_is_tried_all_the_same(monkeypatch: pytest.MonkeyPatc
     assert "autologin" in sent(link)
     assert R.READY_MOST <= clock.now - 1000.0 < R.READY_MOST + 2 * R.READY_LOOK
     assert any("still isn't ready after 120 seconds (the game is still starting)" in x for x in lines)
+
+
+@pytest.mark.parametrize("key", ["ready_starting", "ready_no_menu"])
+def test_why_it_isnt_ready_is_said_in_the_players_language(monkeypatch: pytest.MonkeyPatch, key: str) -> None:
+    why = str(contract(key)["why"])
+    assert why in R.NOT_READY
+
+    def translated(text: str, **values: Any) -> str:
+        said = "<%s>" % text if text == why else text
+        return said.format(**values) if values else said
+    monkeypatch.setattr(R, "_", translated)
+    lines = login(monkeypatch, Link(contract(key)), Clock())
+    assert any("still isn't ready after 120 seconds (<%s>)" % why in x for x in lines)
+
+
+def test_the_agents_reasons_are_all_in_the_translation_table() -> None:
+    """A reason the agent gives and the table misses would be logged in English."""
+    source = (CONTRACT.parents[1] / "src" / "unclefarmer" / "agent" / "AutomaticLogin.java").read_text(
+        encoding="utf-8")
+    assert set(re.findall(r'notReady\("([^"]+)"\)', source)) == set(R.NOT_READY)
 
 
 @pytest.mark.parametrize("answer", [{"ok": False, "error": "the sign-in screen can't be read"}, {}])

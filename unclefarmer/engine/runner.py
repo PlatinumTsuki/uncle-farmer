@@ -20,7 +20,7 @@ from typing import Any, NoReturn, cast
 from .. import applog, atlas, daily, gameinstall, phrases, scan, settings, stats, trust
 from ..clock import CLOCK, Clock, clock_for
 from ..errors import carry_on
-from ..i18n import _
+from ..i18n import _, N_
 from ..link import agents, AgentError, AgentLink, server_name
 from . import (activities, bossrange, chain, chores, deadserver, freewalk, hazards, keyboard, keyslots, medals, poisonmap,
                restarts, resume, smith, takeback, talents, teamlead, town, triggers, xpcard)
@@ -53,6 +53,8 @@ LOGIN_MOST = 120.0   # seconds one login back may take: the agent's own steps en
 # seconds a login waits for a game just started to be ready for it (its sign-in screen comes after its
 # version check), then is tried all the same; and how often that is asked
 READY_MOST, READY_LOOK = 120.0, 0.5
+# why `gameready` says a game can't take a login yet, for the log in the player's language
+NOT_READY = (N_("no game window"), N_("the game is still starting"), N_("the sign-in menu isn't there yet"))
 # A scheduled run's login that failed is tried again this long after: its occurrence is written down as
 # started, so nothing else would try it again.
 SCHEDULED_AGAIN = (60.0, 180.0, 300.0)
@@ -701,8 +703,9 @@ class Run(threading.Thread):
             if not state.get("ok") or state.get("ready") is not False:
                 return
             if self.clock.time() >= until:
+                why = str(state.get("why") or "?")
                 self.log(_("the game still isn't ready after {n} seconds ({why}): trying to log in all the same",
-                           n=int(READY_MOST), why=str(state.get("why") or "?")))
+                           n=int(READY_MOST), why=_(why) if why in NOT_READY else why))
                 return
             if not said:
                 said = True
