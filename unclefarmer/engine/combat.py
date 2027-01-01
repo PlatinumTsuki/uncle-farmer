@@ -489,6 +489,7 @@ class SkillBook:
         self.last_gcd_cast = None   # (name, time) of that cast
         self.pending_target: dict[str, int | None] = {}    # skill name -> the target id it was pressed at
         self.landed: dict[tuple[str, int | None], float] = {}     # (skill name, target id) -> when our cast landed there
+        self.dealt: dict[tuple[str, int | None], int] = {}     # ... and the HP it took from the target (combos)
         self.downed: dict[int, float] = {}       # monster id -> when a cast of ours left it at 0 HP
         self.swings: dict[int, list[float]] = {}  # monster id -> when it last swung at us (channel_safe)
         self.frozen: dict[int, float] = {}        # monster id -> until when our freeze holds it (_note_frozen)
@@ -1327,7 +1328,7 @@ class SkillBook:
             self.pending_target.pop(name, None)
 
     # Notes by monster id (or target id) that a map change clears (tests/test_fight_memory.py).
-    MAP_NOTES = ("downed", "swings", "frozen", "landed", "hit_by_us")
+    MAP_NOTES = ("downed", "swings", "frozen", "landed", "dealt", "hit_by_us")
 
     def forget_the_map(self) -> None:
         """We are on another map: target ids mean other monsters here. What was noted against
@@ -1393,9 +1394,12 @@ class SkillBook:
             target = hits[0][0]
         if target is not None:
             self.landed[(name, target)] = t
+            dealt: dict[tuple[str, int | None], int] = self.__dict__.setdefault("dealt", {})
+            dealt[(name, target)] = sum(h[2] for h in hits if len(h) >= 3 and h[0] == target and h[1] & 7 != 2)
             if len(self.landed) > 200:      # targets long dead
                 for k in sorted(self.landed, key=lambda k: self.landed[k])[:100]:
                     del self.landed[k]
+                    dealt.pop(k, None)
         self._note_frozen(info, [h for h in hits if h[1] & 7 != 2], t)
         self._record_cast(name, t, hits, crit)
         before = self.points(t) if t > self.pts_at else None

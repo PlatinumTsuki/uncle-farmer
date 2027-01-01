@@ -1076,7 +1076,7 @@ You can see the detected combos in two places:
 Here are some examples:
 
 - **Cleave Combo:** Uses Sweep Attack immediately after Cleave, and keeps it for that (unless Sweep Attack is set to **Whenever it's ready**, or the bot can't press Cleave).
-- **Severe Wound:** Uses Rupture after a critical Cleave.
+- **Severe Wound:** Uses Rupture after a critical Cleave, if the monster still has at least three times as much HP as that Cleave took from it, so that the bleed isn't wasted on a monster about to die. Long fights, against a boss or a monster with at least three times your maximum HP, still get Rupture as a normal bleed.
 - **Spiritual Concentration:** After a critical hit, uses the Sorceress's biggest attack for a few seconds (not a damage over time, which lasts far longer than those seconds).
 - **Powerful Leap Attack:** Starts with Leap Slash, then immediately uses the next skill. The global cooldown is halved.
 - **Ice Finger:** Uses Aqua Jet, then Ice Arrow to condense the target, followed by Ice Lance for three times its normal damage.

@@ -89,7 +89,7 @@ def _crits(*names: str) -> Callable[[str, int], bool]:
 
 
 def test_rupture_goes_into_a_target_a_critical_cleave_opened(clock: Clock) -> None:
-    g, b, _sb = fight(clock, RUPTURE, ["Severe Wound"], 20, crit=_crits("Cleave"))
+    g, b, _sb = fight(clock, RUPTURE, ["Severe Wound"], 20, crit=_crits("Cleave"), mob_hp=100000)
     first = g.log.index("Cleave*")
     assert g.log[first + 1] == "Rupture", g.log
     assert g.log.count("Rupture") < g.log.count("Cleave*")       # not again while it still bleeds
@@ -97,7 +97,8 @@ def test_rupture_goes_into_a_target_a_critical_cleave_opened(clock: Clock) -> No
 
 
 def test_with_cleave_combo_sweep_attack_goes_before_rupture(clock: Clock) -> None:
-    g, _b, _sb = fight(clock, RUPTURE, ["Combat Stance", "Cleave Combo", "Severe Wound"], 20, crit=_crits("Cleave"))
+    g, _b, _sb = fight(clock, RUPTURE, ["Combat Stance", "Cleave Combo", "Severe Wound"], 20, crit=_crits("Cleave"),
+                       mob_hp=100000)
     first = g.log.index("Cleave*")
     assert g.log[first + 1:first + 3] == ["Sweep Attack", "Rupture"], g.log
 
@@ -110,6 +111,51 @@ def test_with_cleave_combo_sweep_attack_goes_before_rupture(clock: Clock) -> Non
 def test_rupture_stays_for_long_fights_otherwise(clock: Clock, talents: list[str], crit: str, version: int) -> None:
     g, _b, _sb = fight(clock, RUPTURE, talents, 20, crit=_crits(crit), version=version)
     assert "Rupture" not in g.log, g.log
+
+
+@pytest.mark.parametrize(("hp", "goes"), [(59999, False), (60000, True), (100000, True)])
+def test_no_rupture_into_a_target_about_to_die(clock: Clock, hp: int, goes: bool) -> None:
+    # the pretend game's critical Cleave takes 20,000: the bleed needs three times that still there
+    g, _b, _sb = fight(clock, RUPTURE, ["Severe Wound"], 20, crit=_crits("Cleave"), mob_hp=hp)
+    assert "Cleave*" in g.log
+    assert ("Rupture" in g.log) is goes, g.log
+
+
+def _opened(sb: combat.SkillBook, clock: Clock, hits: list[list[int]]) -> None:
+    """A critical Cleave of ours, reported with these hits."""
+    sb.pending["Cleave"], sb.pending_target["Cleave"] = clock.now, -5
+    sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Level 5 Cleave", "hits": hits}, ME)
+
+
+def _into(sb: combat.SkillBook, clock: Clock, hp: int | None) -> str | None:
+    assert sb.combos is not None
+    rupture = sb.skill("Rupture") or {}
+    wolf: dict[str, Any] = {"id": -5} if hp is None else {"id": -5, "hp": hp}
+    got = sb.combos.pick([rupture], wolf, clock.now, lambda s: True, None)
+    return got["name"] if got else None
+
+
+def test_the_hp_left_is_looked_at_when_rupture_would_go(clock: Clock) -> None:
+    _g, _b, sb = fight(clock, RUPTURE, ["Severe Wound"], 0)
+    _opened(sb, clock, [[-5, 5, 30000]])
+    assert _into(sb, clock, 90000) == "Rupture"
+    assert _into(sb, clock, 89999) is None              # it has dropped since: too little left now
+
+
+def test_rupture_goes_as_before_when_the_hp_can_t_be_told(clock: Clock) -> None:
+    _g, _b, sb = fight(clock, RUPTURE, ["Severe Wound"], 0)
+    _opened(sb, clock, [[-5, 5]])                       # a report with no amount
+    assert _into(sb, clock, 100) == "Rupture"
+    _opened(sb, clock, [[-5, 5, 30000]])
+    assert _into(sb, clock, None) == "Rupture"          # a target the look gives no HP for
+
+
+def test_another_map_forgets_what_our_casts_took(clock: Clock) -> None:
+    _g, _b, sb = fight(clock, RUPTURE, ["Severe Wound"], 0)
+    _opened(sb, clock, [[-5, 5, 30000]])
+    assert sb.dealt[("Cleave", -5)] == 30000
+    sb.forget_the_map()
+    assert not sb.dealt
 
 
 def test_a_dead_monster_s_wound_goes_with_it(clock: Clock) -> None:

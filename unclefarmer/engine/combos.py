@@ -16,7 +16,9 @@ What a rule can say, with the texts that ask for it:
             Cleave, Ice Lance on a target Frost Nova froze or Ice Arrow condensed. With wait, the
             second is pressed only then (Cleave Combo: Sweep Attack waits for Cleave).
   after_crit a critical hit of one skill makes the target take more of another, for a while
-            (Severe Wound: Rupture's bleed on a target Cleave hit critically): pressed into it.
+            (Severe Wound: Rupture's bleed on a target Cleave hit critically): pressed into it. With
+            worth, only while the target's HP left is that many times what the critical hit took
+            from it: a bleed on a target about to die is wasted.
   concentrate a critical hit makes the damage stronger for a few seconds (Spiritual
             Concentration): the biggest direct attack goes then (combat.SkillBook).
   reset     a critical hit of one skill ends another's cooldown (Call of the Wilderness, Flame
@@ -67,7 +69,8 @@ ALIASES: dict[str, str] = {"Divine Whip": "Mind Whip"}   # the Priest's only whi
 RULES: list[Rule] = [
     # Warrior
     {"talent": "Cleave Combo", "then": ("Cleave", "Sweep Attack"), "wait": True},   # +15% Sweep Attack
-    {"talent": "Severe Wound", "after_crit": ("Cleave", "Rupture"), "lasts": 15.0},   # +40% bleeding for 15 s
+    # +40% bleeding for 15 s, and Rupture bleeds over 15 s: only into a target that won't die at once
+    {"talent": "Severe Wound", "after_crit": ("Cleave", "Rupture"), "lasts": 15.0, "worth": 3.0},
     {"talent": "Powerful Leap Attack", "keep": "Leap Slash"},
     {"talent": "Powerful Leap Attack", "gcd": ("Leap Slash", 0.5)},          # and +33% damage for 1 s
     # Orc
@@ -205,7 +208,8 @@ class Combos:
         self.fast_until = 0.0
         self.streak = 0          # critical hits in a row (streak)
         self.built = 0           # fire elements since the last release, when there is no T-key reading
-        self.wounds: dict[int, float] = {}    # target id -> when a critical hit opened it (after_crit)
+        # target id -> (when a critical hit opened it, the HP that hit took, 0 unknown) (after_crit)
+        self.wounds: dict[int, tuple[float, int]] = {}
         self.concentrated_until = 0.0         # the damage is stronger until then (concentrate)
         module = classplay.module_for(cls)
         self.chain: ElfChain | None = module(self) if module is not None else None
@@ -283,7 +287,8 @@ class Combos:
         the seconds of stronger damage (concentrate)."""
         for r in self.of("after_crit"):
             if r["after_crit"][0] == name and target is not None:
-                self.wounds[target] = t
+                dealt: dict[tuple[str, int | None], int] = getattr(self.book, "dealt", {})
+                self.wounds[target] = (t, dealt.get((name, target), 0))
         for r in self.of("concentrate"):
             if direct:
                 self.concentrated_until = t + r["concentrate"]
@@ -371,6 +376,23 @@ class Combos:
                 return ok(name)
         return None
 
+    def _opened_pick(self, ok: Callable[[str], Skill | None], target: dict[str, Any], now: float) -> Skill | None:
+        """The skill for a target a critical hit opened (after_crit), while that lasts and the target has
+        HP enough left (worth). One still running takes the bonus as it is: no second cast."""
+        tid = target.get("id")
+        wound = self.wounds.get(tid) if isinstance(tid, int) else None
+        if wound is None:
+            return None
+        opened_at, took = wound
+        left: float | None = target.get("hp")
+        for r in self.of("after_crit"):
+            skill, lasts = r["after_crit"][1], r.get("lasts", 15.0)
+            if left is not None and left < r.get("worth", 0) * took:
+                continue
+            if now - opened_at < lasts and ok(skill) and not self.is_on(skill, tid, now, lasts - ON_MARGIN):
+                return ok(skill)
+        return None
+
     def pick(self, skills: Iterable[Skill], target: dict[str, Any], now: float, in_range: Callable[[Skill], bool],
              elements: int | None) -> Skill | None:
         """The skill a combo wants pressed now, from skills (ready, affordable, on our keys), or
@@ -402,13 +424,9 @@ class Combos:
             if r.get("lance") and not self.book.ready_by(r["lance"], now + 2.0 * self.book.gcd() + 1.0):
                 continue              # the skill it sets up couldn't follow in time
             return ok(skill)
-        for r in self.of("after_crit"):
-            skill, lasts = r["after_crit"][1], r.get("lasts", 15.0)
-            wound = self.wounds.get(tid) if isinstance(tid, int) else None
-            # (one still running takes the bonus as it is: no second cast)
-            if wound is not None and now - wound < lasts and ok(skill) and not self.is_on(skill, tid, now,
-                                                                                            lasts - ON_MARGIN):
-                return ok(skill)
+        opened = self._opened_pick(ok, target, now)
+        if opened:
+            return opened
         for r in self.of("keep"):
             skill = r["keep"]
             if ok(skill) and not self.is_on(skill, tid, now, r.get("lasts", 0) - ON_MARGIN):
