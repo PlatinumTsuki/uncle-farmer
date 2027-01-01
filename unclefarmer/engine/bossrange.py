@@ -118,7 +118,8 @@ def fought(bot: Bot, snap: dict[str, Any], mid: int) -> dict[str, Any] | None:
 def step(bot: Bot, snap: dict[str, Any], mid: int, boss: dict[str, Any], keep: float) -> bool:
     """The boss come closer than the steps kept less SLACK: to a spot at those steps from it. True
     when we walked (the fight looks again). Not while we can't walk (speed 0: a stun, a root), nor
-    for REST after CAUGHT_MOST moves the boss caught up at once (said)."""
+    for REST after CAUGHT_MOST moves the boss caught up at once (said, and the class's shield raised:
+    _raise_shield)."""
     now = bot.clock.time()
     dist = _far(boss, snap["self"])
     if (dist >= keep - SLACK or now < bot.__dict__.get("boss_range_next", 0.0)
@@ -130,6 +131,7 @@ def step(bot: Bot, snap: dict[str, Any], mid: int, boss: dict[str, Any], keep: f
         bot.__dict__["boss_range_next"], bot.__dict__["boss_range_caught"] = now + REST, 0
         _tell_once(bot, snap, boss, "caught", _("{boss} keeps up with us - fighting it where we stand for a while",
                                                   boss=boss["name"]))
+        _raise_shield(bot, snap, boss)
         return False
     cell = spot(bot, snap, mid, boss, keep)
     if cell is None:
@@ -142,6 +144,43 @@ def step(bot: Bot, snap: dict[str, Any], mid: int, boss: dict[str, Any], keep: f
     bot.__dict__["boss_range_arrived"], bot.__dict__["boss_range_caught"] = bot.clock.time(), caught
     bot.__dict__["boss_range_next"] = bot.clock.time() + (STAY if walked == "stuck" else GAP)
     return True
+
+
+def _raise_shield(bot: Bot, snap: dict[str, Any], boss: dict[str, Any]) -> None:
+    """We stop to stand against it, the boss having caught up: the class's shield goes up now
+    (SkillBook.stand_shield), once the global cooldown from our last cast is over, pressed until the
+    game casts it as a fight's skills are (once, for a silent one that can't be heard, or with
+    press_burst off)."""
+    sb = bot.skillbook
+    if not bot.p.get("smart_skills", True) or sb is None or not sb.ok or bot.dialog().get("open"):
+        return
+    me_id = snap["self"].get("id")
+    sb.read_casts(me_id)
+    x = sb.stand_shield(snap["self"], bot.clock.time())
+    if x is None:
+        return
+    name = x["name"]
+    burst = bool(sb.confirm and bot.p.get("press_burst", True)
+                 and (name not in sb.class_play.sounds or sb.silent(name)))
+    if not x.get("no_gcd"):
+        since = bot.clock.time()
+        bot.sleep(sb.ready_in(since, burst=burst))
+        sb.read_casts(me_id)
+        if sb.downed.get(boss["id"], -1.0) >= since:
+            return             # it died while we waited: nothing to shield from
+    press = sb.press_support(x, bot.clock.time())
+    if press is None:
+        return
+    sb.buff_tried[name] = bot.clock.time()      # (as the fight's own presses of it: not again at once)
+    bot.log(_("{skill} as we stop to stand against {boss}", skill=press[1], boss=boss["name"]))
+    if not burst:
+        bot.key(press[0])
+        return
+    try:
+        bot.burst_skill = name
+        bot.burst(press[0], me_id, sb.burst_time(name))
+    finally:
+        bot.burst_skill = None
 
 
 def _tell_once(bot: Bot, snap: dict[str, Any], boss: dict[str, Any], what: str, line: str) -> None:

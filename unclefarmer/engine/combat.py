@@ -1618,6 +1618,27 @@ class SkillBook:
                 return self.press_support(x, now)
         return self.emergency_control(now)
 
+    def stand_shield(self, me: dict[str, Any], now: float) -> Skill | None:
+        """The class's shield to raise as we stop to stand against a boss that keeps up with us
+        (engine/bossrange): one that stops neither our attacks nor our walking, the one the class
+        raises walking off from a boss first, then the longest cooldown. None when that one is on us
+        already (or pressed a moment ago), or none can be raised. Never one the player set to Never;
+        one kept for emergencies only at low HP."""
+        flight = {name for name, _when in self.class_play.flight}
+        up = self.page()
+        mine = [dict(x, page=pg) for pg in (up, 1 - up) for x in self.slots.get(pg, []) if self.shield(x) == "free"]
+        mine.sort(key=lambda x: (self.magic_only(x), x["name"] not in flight, -float(x.get("cd") or 0.0)))
+        for x in mine:
+            name = x["name"]
+            if (now - self.pending.get(name, -math.inf) < PENDING_CAST_WINDOW
+                    or now - self.used.get(name, -math.inf) < (self.duration(x) or 0.0)):
+                return None
+            use = self.use_of(name)
+            if use != "never" and (use != "emergency" or self.low_hp(me)) and self.ready(x, now) \
+                    and self.affordable(x, now):
+                return x
+        return None
+
     def under_attack(self, now: float, hitting: int | None = None) -> bool:
         """Something is at us now: a monster striking, or our HP fell in the last seconds (a burn, a poison,
         a blow the cast reports missed)."""
