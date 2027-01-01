@@ -14,7 +14,7 @@ from typing import Any
 from ... import atlas, jsonio, travel
 from ...atlaslib import MapModel
 from ...i18n import _, label_name
-from .. import beasts, combat, fieldnotes, followopts, hazards, poisonmap
+from .. import beasts, combat, fieldnotes, followopts, hazards, keepoff, poisonmap
 from ...nearby import OWNER
 from .base import (DIRECTIONS, GOAL_SEARCH, NPC_HP, STOPPING, GameLost, NoWay, Respawned, Stopped, WrongCharacter,
                    in_secret_room, note_failure, snap_map)
@@ -399,7 +399,7 @@ class WalkingMixin(Parts):
             # stand: plan round them, read afresh each time the walk is planned again (the survey
             # once stood stuck behind a smithy's three NPCs).
             self._npcs_seen = seen      # (again each round: a walk made on the way had its own)
-            hops = self._walk_plan(m, mid, here, cell, diagonal, map_change, replan=not replanned)
+            hops = self._walk_plan_off(m, mid, here, cell, diagonal, map_change, replan=not replanned)
             if hops is None:
                 # Re-read the position after a jump or when there is no way out of a wall cell.
                 # A wall cell can mean a map change: the position was most likely read on the map we just
@@ -618,6 +618,21 @@ class WalkingMixin(Parts):
         clearance.discard(cell)
         blocked = solid | clearance
         return (m.without(blocked) if blocked else m), frozenset(solid)
+
+    def _walk_plan_off(self, m: Any, mid: int, here: tuple[int, int], cell: tuple[int, int], diagonal: bool,
+                       map_change: bool, *, replan: bool
+                       ) -> list[tuple[int, int]] | None:
+        """_walk_plan, on the map with walls round what this walk goes round rather than past, when
+        it is made so (keepoff.around); with no way on that one - someone stands in the only way
+        round - on the map as it is."""
+        keep_off: keepoff.Planner | None = self.__dict__.get("walk_keep_off")
+        off = m if keep_off is None else keep_off(m, here, cell)
+        if off is not m:
+            try:
+                return self._walk_plan(off, mid, here, cell, diagonal, map_change, replan=replan)
+            except NoWay:
+                pass
+        return self._walk_plan(m, mid, here, cell, diagonal, map_change, replan=replan)
 
     def _walk_plan(self, m: Any, mid: int, here: tuple[int, int], cell: tuple[int, int], diagonal: bool,
                    map_change: bool, *, replan: bool

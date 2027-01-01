@@ -53,12 +53,13 @@ from collections.abc import Callable, Sequence
 from typing import Any, TYPE_CHECKING, cast
 
 from .. import applog, atlas, chat, jsonio, paths
-from . import fieldnotes, poisonmap
+from . import fieldnotes, hazards, keepoff, poisonmap
 from ..i18n import _
 from ..link import AgentError
 from .botparts.base import LosingFight, Respawned, snap_map
 
 if TYPE_CHECKING:
+    from ..atlaslib import Cell, MapModel
     from .bot import Bot
 
 DESCRIPTION = re.compile(r"^([^;]{2,60}); level (\d+) super monster;")
@@ -81,6 +82,8 @@ DEATH_CHANNEL = 34     # the game's news channel, which says a boss's death (dea
 NEWS_EVERY = 3.0       # seconds between looks at the news during a wait away
 DEATH_SHOWS = 5.0      # seconds a boss the game said is dead may still look alive in front of us
 STUCK_FOR = 30.0       # seconds no fight or walk is broken off for a boss after keep_away found nothing to do
+GOOD_GAIN = 8.0        # keep_away: a spot this much further from the threats, with a way round them, will do
+LEAST_GAIN = 3.0       # ...and one this much further is still taken before a way that runs past them
 BOSS_DEATH_WINDOW = 120.0   # a boss's hit on us this long before we were back from a death: it killed us
 BOSS_LAST_HIT = 15.0   # seconds between a boss's last hit and the last hit of all for that boss to be the killer
 BOXED_SEEN = 15.0      # seconds a boss gone from sight still boxes the patrol in (boxed_in)
@@ -301,7 +304,8 @@ def player_no_go(bot: object) -> list[tuple[float, float, float]]:
 def keep_away(bot: Bot, snap: dict[str, Any], map_id: int, area: Sequence[float] | None,
               done: Callable[[], bool] | None = None, leave: bool = True) -> bool:
     """A boss within boss_distance of us, or a demonized elite within ELITE_KEEP (skip_demonized_elites,
-    and not one attacking us): walk to the reachable spot furthest from them (the farm area first).
+    and not one attacking us): walk to the reachable spot furthest from them (the farm area first),
+    by a way that goes round them, not past them (keepoff).
     A boss we keep walking off from - boss_walk_offs times within FLEE_WINDOW, or with nowhere
     further off to go - is left behind for a while instead (leave_for_a_while), unless boss_leave
     is off: then it is farmed on, away from it, as an elite is. done: the farm's own end (its
@@ -341,7 +345,7 @@ def keep_away(bot: Bot, snap: dict[str, Any], map_id: int, area: Sequence[float]
     def far_enough(_me: dict[str, Any]) -> bool:
         s = bot.snap()
         return not _near(bot, s, s["self"])
-    with bot.timed("search"):
+    with bot.timed("search"), keepoff.around(bot, _way_round(bot)):
         bot.walk_to(best, near=far_enough)
     return True
 
@@ -474,21 +478,57 @@ def threatened(bot: Bot, snap: dict[str, Any]) -> bool:
     return bool(_near(bot, snap, snap["self"]))
 
 
+def _threats(bot: Bot, snap: dict[str, Any]) -> list[keepoff.Threat]:
+    """(x, y, steps kept) of every boss and elite in sight that is kept away from."""
+    return [(e["x"], e["y"], float(k)) for e, k in _near(bot, snap, snap["self"], everyone=True)]
+
+
+def _way_round(bot: Bot) -> keepoff.Planner:
+    """The walk away from them is planned round them (keepoff), where they stand when it is planned -
+    and planned again after a hit, a pause or someone in the way."""
+    def plan(m: MapModel, here: Cell, goal: Cell) -> MapModel:
+        for ring in keepoff.rings(m, here, _threats(bot, bot.snap())):
+            if keepoff.reached(ring, ring.steps_arr(here), goal):
+                return ring
+        return m
+    return plan
+
+
 def _furthest(bot: Bot, map_id: int, area: Sequence[float] | None, me: dict[str, Any],
               threats: list[dict[str, Any]], keep: float) -> tuple[int, int] | None:
-    """The reachable cell, of a few drawn at random, furthest from every threat - None when none is
-    further from them than where we stand."""
+    """The cell, of a few drawn at random, furthest from every threat that we can walk to round them
+    (keepoff.rings): the widest way round that takes us well away (out of the kept steps, or GOOD_GAIN
+    further), else any way round that takes us LEAST_GAIN further; with no way round at all, the
+    furthest of them by whatever way there is. None when none is further from them than where we
+    stand."""
+    round_them = [(t["x"], t["y"], float(keep)) for t in threats]
     def spacing(c: Sequence[float]) -> float:
         return min(math.hypot(c[0] - x["x"], c[1] - x["y"]) for x in threats)
     radius = int(keep) + 20
     mine = player_no_go(bot)
-    cells = [c for c in (bot.random_cell(map_id, area, me, radius=radius, clear_of=mine) for _i in range(12)) if c]
+    cells = [c for c in (bot.random_cell(map_id, area, me, radius=radius, clear_of=mine) for _i in range(24)) if c]
     if area:
-        cells += [c for c in (bot.random_cell(map_id, None, me, radius=radius, clear_of=mine) for _i in range(8)) if c]
+        cells += [c for c in (bot.random_cell(map_id, None, me, radius=radius, clear_of=mine) for _i in range(16)) if c]
     if not cells:
         return None
+    stand = spacing((me["x"], me["y"]))
+    m = hazards.ground(bot, map_id)
+    here = keepoff.here_cell(m, me)
+    little: tuple[int, int] | None = None
+    for ring in keepoff.rings(m, here, round_them):
+        field = ring.steps_arr(here)
+        found = [c for c in cells if keepoff.reached(ring, field, c)]
+        if not found:
+            continue
+        best = max(found, key=spacing)
+        if spacing(best) >= min(keep, stand + GOOD_GAIN):
+            return best
+        if spacing(best) >= stand + LEAST_GAIN and (little is None or spacing(best) > spacing(little)):
+            little = best
+    if little is not None:
+        return little
     best = max(cells, key=spacing)
-    return best if spacing(best) > spacing((me["x"], me["y"])) else None
+    return best if spacing(best) > stand else None
 
 
 def walk_offs(p: dict[str, Any]) -> int:
