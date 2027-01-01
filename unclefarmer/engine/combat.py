@@ -445,6 +445,7 @@ class SkillBook:
     burst_sent_at: float | None = None
     target_id: int | None = None
     on_the_move = False      # picking for a shot on the way: instant skills only (move_shot)
+    ring_press: str | None = None    # a skill the last pick chose to go off round us (the Mage's ice), until the next
     moving_fight = False     # ... in a whole fight on the way: its instant buffs too (fighting._OnTheWay)
     cls: str | None = None                       # the character's class, from its learned skills
     hearing = False                              # the run's connection hears the silent skills' sounds (load)
@@ -825,7 +826,10 @@ class SkillBook:
         refused by the server (the fight then only wastes a burst), so the distance is measured
         against the skill's range exactly: the 0.5 that used to be added let a 20-yard skill be
         pressed at 20.5 (live: a Hunter whose monster stepped past 20 kept casting at it). A channel
-        a combo freed (unpenalized) has the same range: past TARGET_REACH the game sends nothing."""
+        a combo freed (unpenalized) has the same range: past TARGET_REACH the game sends nothing.
+        A skill this pick chose to go off round us (ring_press) reaches whatever the target."""
+        if self.ring_press is not None and s.get("name") == self.ring_press:
+            return True
         r = s.get("range")
         return r is None or dist <= r
 
@@ -2265,6 +2269,7 @@ class SkillBook:
         caller presses it again until the game casts it, so it may go just before the global cooldown
         ends (ready_in)."""
         self.burst_pick = burst
+        self.ring_press = None
         try:
             return self._choose(snap, target, target_check)
         finally:

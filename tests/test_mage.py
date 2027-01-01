@@ -5,9 +5,10 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
 from conftest import ME, Clock, fight
 
-from unclefarmer.engine import classplay, combat, combos, mage
+from unclefarmer.engine import bosses, classplay, combat, combos, mage
 
 OTHERS = [name for name in classplay.PLAYS if name != "Mage"]
 
@@ -78,6 +79,71 @@ def test_an_ice_lance_holds_no_channel_back_less(clock: Clock) -> None:
     assert sb.channel_safe({"cast": 1.5}, now)
     sb._fold_cast(ours(now - 0.3, "Ice Lance", [-5]), ME)
     assert not sb.channel_safe({"cast": 1.5}, now)
+
+
+ROOM_KEYS = ["Magic Sphere", "Ice Lance", "Ice Arrow", "Frost Nova"]
+
+
+def surrounded(clock: Clock, keys: list[str] = ROOM_KEYS, profile: dict[str, Any] | None = None,
+               name: str = "Wolf") -> tuple[combat.SkillBook, dict[str, Any], dict[str, Any], float]:
+    """A target 19 tiles off and two monsters 4 tiles from us that just struck: an arrow would break."""
+    _g, _b, sb = fight(clock, keys, [], 0.1, profile=profile)
+    clock.advance(30.0)
+    me = {"id": ME, "x": 50.0, "y": 50.0, "hp": 100000, "maxhp": 100000}
+    mobs = [{"id": -5 - i, "x": x, "y": 50.0 + i * 0.5, "hp": 90000, "maxhp": 90000, "name": name,
+             "kind": "monster", "side": 1} for i, x in enumerate((69.0, 54.0, 46.0))]
+    sb.swings.clear()
+    sb._note_swing(swing(clock.now - 1.0, -6), ME)
+    sb._note_swing(swing(clock.now - 0.9, -7), ME)
+    return sb, {"self": me, "entities": [me] + mobs}, mobs[0], 19.0
+
+
+def picked(sb: combat.SkillBook, snap: dict[str, Any], target: dict[str, Any], dist: float) -> str | None:
+    """One pick, checked against the target's distance as a fight's press is (fight_can_press)."""
+    got = sb.pick(snap, target, target_check=lambda s: sb.reaches(s, dist), burst=True)
+    return got[1] if isinstance(got, tuple) else None
+
+
+def test_frost_nova_makes_room_for_the_arrow_the_swings_hold_back(clock: Clock) -> None:
+    sb, snap, target, dist = surrounded(clock)
+    assert "Ice Arrow" not in {s["name"] for s in sb._usable(sb.page(), False, clock.now)[0]}
+    assert picked(sb, snap, target, dist) == "Frost Nova"
+    nova = sb.skill("Frost Nova") or {}
+    assert sb.reaches(nova, dist)            # the press and its burst go, the target 19 tiles off
+    picked(sb, snap, target, dist)           # the next pick: it is pressed already
+    assert not sb.reaches(nova, dist)
+
+
+@pytest.mark.parametrize("keys, profile", [
+    (["Magic Sphere", "Ice Lance", "Frost Nova"], None),                       # no arrow to protect
+    (ROOM_KEYS, {"skill_use": {"Ice Arrow": "never"}}),
+    (ROOM_KEYS, {"use_combos": False}),                                        # nothing starts the arrow
+])
+def test_no_room_without_a_channel_the_bot_would_start(clock: Clock, keys: list[str],
+                                                       profile: dict[str, Any] | None) -> None:
+    sb, snap, target, dist = surrounded(clock, keys, profile)
+    assert picked(sb, snap, target, dist) != "Frost Nova"
+
+
+def test_room_for_the_arrow_the_player_wants_whenever_ready(clock: Clock) -> None:
+    sb, snap, target, dist = surrounded(clock, profile={"use_combos": False, "skill_use": {"Ice Arrow": "ready"}})
+    assert picked(sb, snap, target, dist) == "Frost Nova"
+
+
+def is_lord(e: dict[str, Any]) -> bool:
+    return e.get("name") == "Lord"
+
+
+def test_no_room_against_a_boss_which_a_freeze_does_not_hold(clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(bosses, "is_boss", is_lord)
+    sb, snap, target, dist = surrounded(clock, name="Lord")
+    assert picked(sb, snap, target, dist) != "Frost Nova"
+
+
+def test_no_room_while_walking(clock: Clock) -> None:
+    sb, snap, target, dist = surrounded(clock)
+    sb.on_the_move = True
+    assert picked(sb, snap, target, dist) != "Frost Nova"
 
 
 def test_the_ice_is_made_with_the_book_and_kept_when_the_skills_are_read_again(clock: Clock) -> None:

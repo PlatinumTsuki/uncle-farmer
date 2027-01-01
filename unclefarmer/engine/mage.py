@@ -47,6 +47,7 @@ class View(Protocol):
     now: float
 
     def score(self, s: Skill) -> float: ...
+    def in_range(self, s: Skill) -> bool: ...
 
 
 class MageIce:
@@ -94,8 +95,10 @@ class MageIce:
     def room(self, v: View) -> Skill | None:
         """Two or more monsters striking at us and a channel to protect: the freezing area skill
         round us (Frost Nova), when it reaches every one of them. Frozen, they can't break the
-        channels that follow (ROOM_ATTACKERS)."""
-        if not any(float(s.get("cast") or 0) > 0 for s in v.skills):
+        channels that follow (ROOM_ATTACKERS). It goes off round us, so how far the target stands
+        says nothing (SkillBook.ring_press). Not with a boss among them: bosses ignore control
+        skills (the game's own rules), so it would stay free to strike."""
+        if not self._channel_to_protect(v):
             return None
         att = self.book.swinging(v.now)
         if len(att) < ROOM_ATTACKERS:
@@ -103,7 +106,31 @@ class MageIce:
         where = {e["id"]: e for e in v.foes}
         if not all(i in where for i in att):
             return None
+        from . import bosses
+        if any(bosses.is_boss(where[i]) for i in att):
+            return None
         far = max(math.hypot(where[i]["x"] - v.me["x"], where[i]["y"] - v.me["y"]) for i in att)
         rooms = [s for s in v.skills if s.get("role") == "aoe" and "freeze" in (s.get("effects") or ())
                  and not s.get("cast") and far <= float(s.get("range") or 0) - 0.5]
-        return max(rooms, key=lambda s: (s["page"] == v.up, v.score(s)), default=None)
+        choice = max(rooms, key=lambda s: (s["page"] == v.up, v.score(s)), default=None)
+        if choice is not None:
+            self.book.ring_press = choice["name"]
+        return choice
+
+    def _channel_to_protect(self, v: View) -> bool:
+        """A channel of ours the bot would start if no monster swung at us. Looked for on the keys,
+        not among the pick's skills: the swings that call for room have taken it out of those."""
+        book = self.book
+        if book.on_the_move:
+            return False          # no channel goes on a walk
+        from .combat import NEVER
+        return any(x.get("cast") and x.get("role") not in NEVER and self._would_cast(x) and book.allowed(x)
+                   and book.ready(x, v.now) and book.affordable(x, v.now) and v.in_range(x)
+                   for page in book.pages(v.up) for x in book.slots.get(page, []))
+
+    def _would_cast(self, x: Skill) -> bool:
+        """The bot ever starts this channel: the player wants it whenever it is ready, or a combo puts
+        it in place of the base attack (the arrow)."""
+        combos = self.book.combos
+        return x.get("use") == "ready" or (combos is not None
+                                           and any(r["filler"] == x["name"] for r in combos.of("filler")))
