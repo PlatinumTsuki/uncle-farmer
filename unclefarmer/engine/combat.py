@@ -1737,6 +1737,23 @@ class SkillBook:
             self._say(_("learned but on no skill key, so only used before a teleport: {skills} - put them on a "
                         "key to use them in fights too (Ctrl+Alt+key in the skills panel)",
                         skills=", ".join(shields)), speak=True)
+        self._tell_unkeyed_flight(learned, want + shields)
+
+    def _tell_unkeyed_flight(self, learned: set[str], named: list[str]) -> None:
+        """The class's flee skills (classplay flight: Invisibility, Escape, Divine Protection, Shadow
+        Steps...) learned but on no key, beyond those already named above: said once a run, while "Keep
+        away from bosses" has us walk off from bosses and the bot picks skills at all."""
+        p = self.b.p
+        if getattr(self, "quiet", False) or not p.get("boss_distance", 40) or not p.get("smart_skills", True):
+            return
+        on = {x["name"] for row in self.slots.values() for x in row} | set(getattr(self, "page_two", ()))
+        told: set[str] = self.b.__dict__.setdefault("flight_unkeyed_told", set())
+        new = [name for name, _when in self.class_play.flight
+               if name in learned - on - told and name not in named and self.use_of(name) != "never"]
+        if new:
+            told.update(new)
+            self.b.log(_("learned but on no skill key, so not used when walking off from a boss: {skills} - put them "
+                         "on a key (Ctrl+Alt+key in the skills panel)", skills=", ".join(new)), speak=True)
 
     def _teleport_shields(self, learned: set[str]) -> set[str]:
         """The class's shields a learned teleport casts from the skills panel when they are on no key
