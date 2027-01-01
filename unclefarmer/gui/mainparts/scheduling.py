@@ -113,6 +113,9 @@ class SchedulingMixin(FrameParts):
             outcome = "stopped"
         tally = getattr(run, "tally", None)
         detail = reason
+        waited = getattr(run, "server_waited", 0.0)
+        if waited:
+            detail = _("{why}; waited {n} min for the server", why=reason, n=max(1, round(waited / 60)))
         if tally is not None:
             try:
                 detail += "; " + stats.short(tally.result(), tally.drop_left)

@@ -141,6 +141,7 @@ class Run(threading.Thread):
         self.after_farming_done = False   # the Character settings' after-farming triggers ran (once a run)
         self.refused_start: Stopped | None = None   # farming refused before the game was joined: chores first
         self.schedule: tuple[str, str] | None = None   # (schedule id, occurrence) when a schedule started it
+        self.server_waited = 0.0     # seconds a scheduled start waited for the server before it got in
         self.clock = clock
         self.started = self.clock.time()
         self.walk = walk
@@ -556,8 +557,9 @@ class Run(threading.Thread):
         """Use this plan's saved account, then wait for the requested character to be selected. A run
         carried on in a game opened again waits for a server that doesn't answer, as it would have in
         its own game: three games opened one after the other on a server that was down ended the run.
-        A scheduled run's login that fails is tried a few times more (SCHEDULED_AGAIN): nobody is there
-        to press Start again."""
+        So does a scheduled run. Its login that fails otherwise is tried a few times more
+        (SCHEDULED_AGAIN), also once the server is back: nobody is there to press Start again."""
+        scheduled = self.schedule is not None and self.resume_row is None
         away: restarts.Outage | None = None
         began = time.time()
         farms = not self.walk and self._farms_in_public()      # (as _start: only those end with the day)
@@ -574,7 +576,7 @@ class Run(threading.Thread):
                     busy = True
                     raise Stopped(self._account_elsewhere())
                 if tried and self._in_by_now(link, agent):
-                    return
+                    break
                 self._login_once(link, agent)
             except Stopped as e:
                 now = time.time()
@@ -586,28 +588,35 @@ class Run(threading.Thread):
                     if restarts.sit(10.0, self.stop_event.wait, link):
                         raise Stopped(_("stopped by you")) from e
                     continue
-                if self.resume_row is None:
-                    self._sit_for_another_try(link, e, later, stop_at)
-                    continue
-                if away is None:
-                    if not restarts.no_server(str(e)):
-                        raise
+                if away is None and restarts.no_server(str(e)):
                     away = restarts.Outage(now)
                     self.log(_("the server doesn't answer: waiting for it to come back"), speak=True)
-                if away.stuck(now, busy or restarts.no_server(str(e))):
-                    raise                      # it is back, and the login fails: the game is opened again
-                self._sit_for_the_server(link, away, e, farms, busy, said_busy)
+                stuck = away is not None and away.stuck(now, busy or restarts.no_server(str(e)))
+                if scheduled and (away is None or stuck or e.final):
+                    # any other failure, before a wait or once the server is back: the few tries
+                    self._sit_for_another_try(link, e, later, stop_at)
+                    continue
+                if away is None or stuck:
+                    raise                      # carried on, it is back and the login fails: the game is opened again
+                self._sit_for_the_server(link, away, e, farms, busy, said_busy, stop_at)
                 said_busy = said_busy or busy
             else:
-                return
+                break
+        if away is not None and scheduled:
+            self.server_waited = time.time() - away.since
+            self.log(_("the server is back after {n} minutes: going on",
+                       n=max(1, round(self.server_waited / 60))), speak=True)
 
     def _sit_for_the_server(self, link: AgentLink, away: restarts.Outage, failed: Stopped, farms: bool,
-                            busy: bool, said: bool) -> None:
+                            busy: bool, said: bool, stop_at: dt.datetime | None) -> None:
         """One wait for a server that doesn't answer, until its next try; raised when it is no use any
         more: too long, or the day's farming is over (farms). busy: the try wasn't made, another of our
-        games has the account (said: told aloud already)."""
+        games has the account (said: told aloud already). stop_at: a scheduled run's day stop as it was
+        when it started."""
         now = time.time()
         day_end = daily.plan(settings.load_app())[0]
+        if stop_at is not None and (day_end is None or stop_at < day_end):
+            day_end = stop_at           # (one that passed while a try was under way is no new day's)
         if away.over(now):
             self.login_refused = takeback.ELSEWHERE       # opening the game again is no use
             raise Stopped(str(failed) if busy else

@@ -1,5 +1,5 @@
-"""A scheduled run whose login fails is tried a few times more, and its history says error, not
-stopped, when it never got in."""
+"""A scheduled run whose login fails is tried a few times more, one whose server doesn't answer waits for
+it, and its history says error, not stopped, when it never got in."""
 
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ from unclefarmer.gui.mainparts import scheduling  # noqa: E402
 HERO = settings.character_profile("Hero", 7, "S1")
 NOW = dt.datetime(2026, 1, 5, 6, 30)
 DOWN = "the server doesn't answer"
+FAILS = "timed out loading character"       # a failure that isn't the server's silence
 
 
 class Link:
@@ -92,15 +93,15 @@ class Kit:
 
 
 def test_it_is_tried_again_one_three_and_five_minutes_later(monkeypatch: pytest.MonkeyPatch) -> None:
-    kit = Kit(monkeypatch, Link(DOWN, "timed out loading character", "the server sent nothing", "ready"))
+    kit = Kit(monkeypatch, Link(FAILS, "character selection could not start", FAILS, "ready"))
     kit.login()
     assert kit.link.logins == 4 and kit.waits == [60.0, 180.0, 300.0]
-    assert any(DOWN in line and "in 1 min" in line for line in kit.lines)
+    assert any(FAILS in line and "in 1 min" in line for line in kit.lines)
 
 
 def test_after_the_last_try_it_gives_up_with_why(monkeypatch: pytest.MonkeyPatch) -> None:
-    kit = Kit(monkeypatch, Link(*[DOWN] * 9))
-    with pytest.raises(Stopped, match=DOWN):
+    kit = Kit(monkeypatch, Link(*[FAILS] * 9))
+    with pytest.raises(Stopped, match=FAILS):
         kit.login()
     assert kit.link.logins == 4 and sum(kit.waits) == 540
 
@@ -150,7 +151,7 @@ def test_a_character_in_by_now_isnt_logged_in_a_second_time(monkeypatch: pytest.
 
 
 def test_an_account_taken_meanwhile_by_another_of_our_games_is_left_alone(monkeypatch: pytest.MonkeyPatch) -> None:
-    kit = Kit(monkeypatch, Link(DOWN))
+    kit = Kit(monkeypatch, Link(FAILS))
     kit.ours = True             # logged in by hand in another game between the two tries
     with pytest.raises(Stopped, match="another game on this PC"):
         kit.login()
@@ -158,7 +159,7 @@ def test_an_account_taken_meanwhile_by_another_of_our_games_is_left_alone(monkey
 
 
 def test_the_player_s_own_login_under_way_costs_no_try(monkeypatch: pytest.MonkeyPatch) -> None:
-    kit = Kit(monkeypatch, Link(*["a login by hand is under way"] * 3, DOWN, DOWN, DOWN, "ready"))
+    kit = Kit(monkeypatch, Link(*["a login by hand is under way"] * 3, FAILS, FAILS, FAILS, "ready"))
     kit.login()
     assert kit.waits == [10.0, 10.0, 10.0, 60.0, 180.0, 300.0]
 
@@ -167,15 +168,15 @@ def test_the_player_s_own_login_under_way_costs_no_try(monkeypatch: pytest.Monke
 def test_no_try_is_made_after_the_day_s_stop(monkeypatch: pytest.MonkeyPatch, seconds: int, logins: int) -> None:
     """A schedule due a little before the stop: a try the stop would come before is left out, as the run
     would log in and have nothing left to farm."""
-    kit = Kit(monkeypatch, Link(*[DOWN] * 9))
+    kit = Kit(monkeypatch, Link(*[FAILS] * 9))
     kit.stop_at = dt.datetime.now() + dt.timedelta(seconds=seconds)
-    with pytest.raises(Stopped, match=DOWN):
+    with pytest.raises(Stopped, match=FAILS):
         kit.login()
     assert kit.link.logins == logins and len(kit.waits) == logins - 1
 
 
 def test_a_run_that_farms_nothing_is_tried_again_across_the_stop(monkeypatch: pytest.MonkeyPatch) -> None:
-    kit = Kit(monkeypatch, Link(DOWN, "ready"))
+    kit = Kit(monkeypatch, Link(FAILS, "ready"))
     kit.run.text = "wait 1\n"
     kit.stop_at = dt.datetime.now() + dt.timedelta(seconds=30)
     kit.login()
@@ -206,9 +207,9 @@ def whole(monkeypatch: pytest.MonkeyPatch, kit: Kit, blocked: str | None = None)
 
 def test_a_scheduled_run_that_never_got_in_is_an_error_in_the_history(monkeypatch: pytest.MonkeyPatch,
                                                                      tmp_path: Path) -> None:
-    kit = Kit(monkeypatch, Link(*[DOWN] * 4))
+    kit = Kit(monkeypatch, Link(*[FAILS] * 4))
     whole(monkeypatch, kit)
-    assert kit.link.logins == 4 and kit.run.failed and kit.ends == [DOWN]
+    assert kit.link.logins == 4 and kit.run.failed and kit.ends == [FAILS]
     assert history(tmp_path, kit) == [schedule.FAILED]
 
 
@@ -230,3 +231,150 @@ def test_a_scheduled_run_refused_for_the_day_is_no_error(monkeypatch: pytest.Mon
     whole(monkeypatch, kit, blocked="06:00")
     assert kit.link.logins == 0 and not kit.run.failed
     assert history(tmp_path, kit) == ["stopped"]
+
+
+# ---------------------------------------------------------------- a server that doesn't answer
+def clocked(monkeypatch: pytest.MonkeyPatch, kit: Kit) -> list[float]:
+    """The waits move the time on, from a morning with no day's stop in sight."""
+    now = [NOW.timestamp()]
+    monkeypatch.setattr(R.time, "time", lambda: now[0])
+
+    def sit(seconds: float, _wait: object, _link: object) -> bool:
+        kit.waits.append(seconds)
+        now[0] += seconds
+        return False
+    monkeypatch.setattr(R.restarts, "sit", sit)
+    return now
+
+
+def spoken(kit: Kit) -> list[str]:
+    said: list[str] = []
+
+    def log(line: str, speak: bool, run: object) -> None:
+        kit.lines.append(line)
+        if speak:
+            said.append(line)
+    kit.run.on_log = log
+    return said
+
+
+def test_a_server_that_doesnt_answer_is_waited_for_and_said(monkeypatch: pytest.MonkeyPatch) -> None:
+    kit = Kit(monkeypatch, Link(*[DOWN] * 40, "ready"))
+    clocked(monkeypatch, kit)
+    said = spoken(kit)
+    kit.login()
+    assert kit.link.logins == 41 and kit.waits[0] == 10 and kit.waits[-1] == 60     # no three tries only
+    assert [x for x in said if "waiting for it to come back" in x]
+    assert "the server is back after 15 minutes: going on" in said[-1]
+    assert kit.run.server_waited == sum(kit.waits)
+
+
+def test_it_gives_up_after_six_hours_and_the_history_says_error(monkeypatch: pytest.MonkeyPatch,
+                                                                tmp_path: Path) -> None:
+    kit = Kit(monkeypatch, Link(*[DOWN] * 900))
+    clocked(monkeypatch, kit)
+    whole(monkeypatch, kit)
+    assert kit.run.failed and kit.ends == ["the server didn't come back in 6 hours"]
+    assert R.restarts.Outage.MOST <= sum(kit.waits) < R.restarts.Outage.MOST + 600
+    assert history(tmp_path, kit) == [schedule.FAILED]
+
+
+def test_the_day_s_stop_ends_the_wait(monkeypatch: pytest.MonkeyPatch) -> None:
+    kit = Kit(monkeypatch, Link(*[DOWN] * 900))
+    clocked(monkeypatch, kit)
+    kit.stop_at = NOW + dt.timedelta(hours=1)
+    with pytest.raises(Stopped, match="the day's farming is over"):
+        kit.login()
+    assert sum(kit.waits) < 3600
+
+
+def test_a_stop_passed_while_a_try_was_under_way_is_no_new_day(monkeypatch: pytest.MonkeyPatch) -> None:
+    kit = Kit(monkeypatch, Link(*[DOWN] * 900))
+    now = clocked(monkeypatch, kit)
+    first = NOW + dt.timedelta(seconds=100)
+    kit.stop_at = first
+    real = kit.link.json
+
+    def slow(line: str) -> dict[str, Any]:
+        if line == "autologinstatus" and len(kit.waits) == 3:
+            now[0] += 120.0                    # this try ends after the stop...
+            kit.stop_at = first + dt.timedelta(days=1)    # ... and the next one to come is tomorrow's
+        return real(line)
+    monkeypatch.setattr(kit.link, "json", slow)
+    with pytest.raises(Stopped, match="the day's farming is over"):
+        kit.login()
+    assert kit.link.logins == 4
+
+
+def test_a_run_that_farms_nothing_waits_past_the_stop(monkeypatch: pytest.MonkeyPatch) -> None:
+    kit = Kit(monkeypatch, Link(*[DOWN] * 20, "ready"))
+    clocked(monkeypatch, kit)
+    kit.run.text = "wait 1\n"
+    kit.stop_at = NOW + dt.timedelta(seconds=30)
+    kit.login()
+    assert kit.link.logins == 21
+
+
+def test_back_with_the_login_failing_the_few_tries_follow(monkeypatch: pytest.MonkeyPatch) -> None:
+    kit = Kit(monkeypatch, Link(*[DOWN] * 60, *[FAILS] * 900))
+    clocked(monkeypatch, kit)
+    with pytest.raises(Stopped, match=FAILS):
+        kit.login()
+    assert kit.waits[-3:] == [60.0, 180.0, 300.0] and kit.link.logins < 70
+
+
+def test_what_no_try_gets_past_ends_the_wait_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    kit = Kit(monkeypatch, Link(DOWN, "character is not in the account picker", "ready"))
+    clocked(monkeypatch, kit)
+    with pytest.raises(Stopped, match="not in the account picker"):
+        kit.login()
+    assert kit.link.logins == 2 and kit.waits == [10.0]
+
+
+def test_the_server_can_go_away_after_a_first_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    kit = Kit(monkeypatch, Link(FAILS, *[DOWN] * 10, "ready"))
+    clocked(monkeypatch, kit)
+    kit.login()
+    assert kit.link.logins == 12 and kit.waits[:2] == [60.0, 10.0]
+
+
+def test_a_character_in_by_now_ends_the_wait(monkeypatch: pytest.MonkeyPatch) -> None:
+    kit = Kit(monkeypatch, Link(DOWN))
+    now = clocked(monkeypatch, kit)
+
+    def sit(seconds: float, _wait: object, _link: object) -> bool:
+        now[0] += 600.0
+        kit.link.world = True                   # logged in by the player meanwhile
+        return False
+    monkeypatch.setattr(R.restarts, "sit", sit)
+    said = spoken(kit)
+    kit.login()
+    assert kit.link.logins == 1 and "the server is back after 10 minutes: going on" in said[-1]
+
+
+def test_stop_ends_the_wait_for_the_server(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    kit = Kit(monkeypatch, Link(*[DOWN] * 9))
+    clocked(monkeypatch, kit)
+
+    def stop(seconds: float, _wait: object, _link: object) -> bool:
+        if kit.link.logins < 3:
+            return False
+        kit.run.stop()
+        return True
+    monkeypatch.setattr(R.restarts, "sit", stop)
+    whole(monkeypatch, kit)
+    assert kit.ends == ["stopped by you"] and not kit.run.failed and kit.link.logins == 3
+    assert history(tmp_path, kit) == ["stopped"]
+
+
+def test_the_history_says_how_long_it_waited(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    kit = Kit(monkeypatch, Link())
+    made = schedule.Scheduler(str(tmp_path / "schedules.json"))
+    row = made.add({"item": "script:Night", "character": "Hero", "repeat": schedule.DAILY, "time": "06:30",
+                    "days": [], "date": "", "enabled": True}, NOW)
+    kit.run.schedule = (row["id"], "2026-01-05 06:30")
+    kit.run.server_waited, kit.run.ended_by_itself = 2520.0, True
+    window: Any = SimpleNamespace(scheduler=made, now=lambda: NOW)
+    scheduling.SchedulingMixin.schedule_ended(window, kit.run, "finished")
+    assert [(h["outcome"], h["detail"]) for h in row["history"]] == [
+        ("finished", "finished; waited 42 min for the server")]
