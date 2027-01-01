@@ -218,7 +218,7 @@ PROFILE_DEFAULTS: dict[str, Any] = {
     "fight_back": True,       # when hit while walking or travelling, fight back, then go on
     "nearest_monster": True,  # always fight the nearest monster (off: melee picks a calm one beside a pack)
     "fight_locked": False,    # fight monsters another player (or their pet) is already killing, while a hit can still land in time (off: leave the close calls too)
-    "shoot_while_walking": False,  # farming: a character that fights from afar shoots what comes into reach on its walk to a monster (dungeons have their own setting)
+    "shoot_while_walking": False,  # every class: no pause in the walk after a cast (engine/freewalk); farming: a character that fights from afar shoots what comes into reach on its walk to a monster (dungeons have their own setting for this)
     "corpse_skill": False,    # farming: the learned Draw Blood, Skinning or Cut Flesh on our kills (engine/corpses.py)
     "corpse_keep_vitality": 0,  # ... until Vitality is down to this (0: until it runs out)
     "corpse_walk": True,      # ... walking up to corpses further off than the skill reaches from where we stand
@@ -1081,6 +1081,42 @@ def load_profile(character: str) -> dict[str, Any]:
     only what was changed in it since (see Saved)."""
     with _lock:
         return Saved(_load_profile(character)[0])
+
+
+def load_profile_strict(character: str) -> dict[str, Any]:
+    """load_profile, but OSError when the character's file is there and can't be read right now:
+    load_profile then hands back the defaults, which a reader that acts on a saved choice must not
+    take for the player's own (load_app_strict, for a profile)."""
+    with _lock:
+        data, how = _load_profile(character)
+        if how == UNREADABLE:
+            raise OSError(_UNREADABLE_READ % profile_path(character))
+        return Saved(data)
+
+
+class SavedProfile:
+    """A character's settings as last saved, for a reader that looks at them every few seconds: read
+    again only when their file changed."""
+
+    def __init__(self) -> None:
+        self._at: tuple[str, int] | None = None      # (whose, the time of the file) as last read
+        self._profile: dict[str, Any] = {}
+
+    def read(self, character: str) -> dict[str, Any] | None:
+        """The settings (empty: this character has none saved yet). While the file can't be read, as
+        they were at the last look; None when there was none, and nothing is known then."""
+        try:
+            try:
+                time = os.stat(profile_path(character)).st_mtime_ns
+            except FileNotFoundError:
+                time = 0                # none of its own yet (a new character, or an older file name)
+            if self._at != (character, time):
+                profile = load_profile_strict(character) if time or has_profile(character) else {}
+                self._at, self._profile = (character, time), profile
+        except OSError:
+            if self._at is None or self._at[0] != character:
+                return None
+        return self._profile
 
 
 def _upgrade_xp_card(p: dict[str, Any]) -> None:

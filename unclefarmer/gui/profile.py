@@ -306,9 +306,7 @@ class ProfileDialog(Dialog):
                                        p.get("nearest_monster", True))
         self.fight_locked = f.check(_("Fight monsters another player is already killing"),
                                     p.get("fight_locked", False))
-        self.shoot_while_walking = f.check(
-            _("Shoot monsters in reach while walking to the ne&xt one (a character that fights from afar)"),
-            p.get("shoot_while_walking", False))
+        self.shoot_while_walking = f.check(_("Attack while moving"), p.get("shoot_while_walking", False))
         self.skills_by_slot = f.check(_("Press s&kills through the game, not the keyboard"),
                                       p.get("skills_by_slot", True))
         self.walk_diagonal = f.check(_("Walk d&iagonally across open ground (both direction keys at once)"),

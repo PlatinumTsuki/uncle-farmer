@@ -622,7 +622,7 @@ def test_the_fight_drops_a_target_the_follow_attack_would_walk_through_a_zone_to
             self.snap = bot.snap()
     b = Fighter()
     f = Look(b)
-    assert FightingMixin._fight_can_press(as_bot(b), f, follow=True) is False      # type: ignore[arg-type]
+    assert FightingMixin.fight_can_press(as_bot(b), f, follow=True) is False      # type: ignore[arg-type]
     assert f.press_block == "return" and b.why == ["behind zone"]
     assert b.__dict__["zone_held"] == {-1: 5.0}            # held, while it stays behind the zone
 

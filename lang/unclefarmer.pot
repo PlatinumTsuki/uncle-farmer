@@ -26,6 +26,12 @@ msgstr ""
 msgid " - {n} bought with no stored price, not counted"
 msgstr ""
 
+msgid "\"Attack while moving\" is off until the game is started again"
+msgstr ""
+
+msgid "\"Attack while moving\" is off until the next login"
+msgstr ""
+
 msgid ""
 "\"{box}\" is ticked and a way on foot was found, so this route takes no ride, stone or skill and doesn't count your bag, your Arnebia or your teleport skill."
 msgstr ""
@@ -1472,6 +1478,9 @@ msgstr ""
 msgid "Attack th&e monsters that come near the player before anyone hits them"
 msgstr ""
 
+msgid "Attack while moving"
+msgstr ""
+
 msgid "Automatic, by class"
 msgstr ""
 
@@ -1662,6 +1671,10 @@ msgid "Capture current &keys"
 msgstr ""
 
 msgid "Carry on the interrupted runs"
+msgstr ""
+
+msgid ""
+"Casts on the move: {n} of {all}, stopped {s} s each; the server put the character back {back} times"
 msgstr ""
 
 msgid "Category"
@@ -5302,10 +5315,6 @@ msgstr ""
 msgid "Sho&w:"
 msgstr ""
 
-msgid ""
-"Shoot monsters in reach while walking to the ne&xt one (a character that fights from afar)"
-msgstr ""
-
 msgid "Shop only"
 msgstr ""
 
@@ -7639,6 +7648,10 @@ msgid "attack"
 msgstr ""
 
 msgid "attack that heals you"
+msgstr ""
+
+msgid ""
+"attack while moving is on: a character that fights from close by still stops at each monster"
 msgstr ""
 
 msgid "attacked - staying on foot, no fusion beast until the fight is over"
@@ -10584,10 +10597,6 @@ msgid "shoes"
 msgstr ""
 
 msgid "shooting monsters in reach on the way to the next one"
-msgstr ""
-
-msgid ""
-"shooting while walking is on, but this character fights from close by - it stops for each monster"
 msgstr ""
 
 msgid "short"

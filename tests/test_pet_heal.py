@@ -99,6 +99,18 @@ def test_the_last_moments_of_the_cooldown_are_sat_out(left: float, healed: bool,
     assert slept == ([left] if healed else []) and acts(b) == (["alt+3"] if healed else [])
 
 
+@pytest.mark.parametrize("left,due", [(0.0, True), (combat.BURST_EARLY - 0.05, True), (combat.BURST_EARLY + 0.3, False)])
+def test_on_a_walk_a_due_heal_is_noted_and_nothing_is_pressed_or_sat_out(left: float, due: bool, clock: Clock) -> None:
+    """A fight carried on while walking holds the walking keys: the heal due is cast after they are let go."""
+    b = Healer(clock, hotkeys={"Pet Large Red Potion": "5"})
+    slept: list[float] = []
+    b.sleep = slept.append                        # type: ignore[method-assign]
+    b.skillbook.left, b.skillbook.b = left, b
+    b.__dict__["walk_heal"] = False
+    assert pets.heal(as_bot(b), {"id": PET_ID, "name": "Bo", "hp": 60000, "maxhp": 120000}, 50.0, clock.now) is False
+    assert b.__dict__["walk_heal"] is due and slept == [] and acts(b) == []
+
+
 def test_a_healthy_pet_is_not_healed(clock: Clock) -> None:
     b = Healer(clock)
     pets.look_after(as_bot(b), snap(hp=110000))           # 92%: above the 85% mark

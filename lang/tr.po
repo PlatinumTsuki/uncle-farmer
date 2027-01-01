@@ -26,6 +26,12 @@ msgstr " (saatte {rate} kullanım)"
 msgid " - {n} bought with no stored price, not counted"
 msgstr ""
 
+msgid "\"Attack while moving\" is off until the game is started again"
+msgstr "\"Hareket ederken saldır\" oyun yeniden başlatılana kadar kapalı"
+
+msgid "\"Attack while moving\" is off until the next login"
+msgstr "\"Hareket ederken saldır\" bir sonraki girişe kadar kapalı"
+
 msgid ""
 "\"{box}\" is ticked and a way on foot was found, so this route takes no ride, stone or skill and doesn't count your bag, your Arnebia or your teleport skill."
 msgstr ""
@@ -1507,6 +1513,9 @@ msgstr "Saldırı ayarları: onunki gibi, her becerinin kullanımı hariç"
 msgid "Attack th&e monsters that come near the player before anyone hits them"
 msgstr "O&yuncuya yaklaşan canavarlara kimse vurmadan önce saldır"
 
+msgid "Attack while moving"
+msgstr "Hareket ederken saldır"
+
 msgid "Automatic, by class"
 msgstr "Otomatik, sınıfa göre"
 
@@ -1700,6 +1709,11 @@ msgstr "Geçerli tuşları al (&K)"
 
 msgid "Carry on the interrupted runs"
 msgstr ""
+
+msgid ""
+"Casts on the move: {n} of {all}, stopped {s} s each; the server put the character back {back} times"
+msgstr ""
+"Yürürken atılan büyüler: {all} içinden {n}, her birinde {s} sn duruş; sunucu karakteri {back} kez geri aldı"
 
 msgid "Category"
 msgstr ""
@@ -5447,11 +5461,6 @@ msgstr ""
 msgid "Sho&w:"
 msgstr "Göster: (&W)"
 
-msgid ""
-"Shoot monsters in reach while walking to the ne&xt one (a character that fights from afar)"
-msgstr ""
-"&Sıradaki canavara yürürken menzildekilere ateş et (uzaktan dövüşen karakter)"
-
 msgid "Shop only"
 msgstr "Yalnızca dükkan"
 
@@ -7899,6 +7908,11 @@ msgstr "saldırı"
 
 msgid "attack that heals you"
 msgstr "seni iyileştiren saldırı"
+
+msgid ""
+"attack while moving is on: a character that fights from close by still stops at each monster"
+msgstr ""
+"hareket ederken saldırma açık: yakından dövüşen bir karakter yine de her canavarda durur"
 
 msgid "attacked - staying on foot, no fusion beast until the fight is over"
 msgstr ""
@@ -10942,11 +10956,6 @@ msgstr ""
 
 msgid "shooting monsters in reach on the way to the next one"
 msgstr "sıradakine giderken menzildeki canavarlara ateş ediliyor"
-
-msgid ""
-"shooting while walking is on, but this character fights from close by - it stops for each monster"
-msgstr ""
-"yürürken ateş açık ama bu karakter yakından dövüşüyor - her canavar için durur"
 
 msgid "short"
 msgstr "kısa"
@@ -15140,6 +15149,11 @@ msgstr ""
 #~ msgstr "Gizli odada arnebia paylaş (&S)"
 
 #~ msgid ""
+#~ "Shoot monsters in reach while walking to the ne&xt one (a character that fights from afar)"
+#~ msgstr ""
+#~ "&Sıradaki canavara yürürken menzildekilere ateş et (uzaktan dövüşen karakter)"
+
+#~ msgid ""
 #~ "Skip this list when the run starts on its first farming &map (a Stop, then a start again where it was farming)"
 #~ msgstr ""
 #~ "Çalış&ma ilk farm haritasında başlıyorsa bu listeyi atla (Durdur, sonra farm yaptığı yerde yeniden başlat)"
@@ -15309,6 +15323,11 @@ msgstr ""
 
 #~ msgid "patrol is random, full, quick or short"
 #~ msgstr "patrol için random, full, quick ya da short yaz"
+
+#~ msgid ""
+#~ "shooting while walking is on, but this character fights from close by - it stops for each monster"
+#~ msgstr ""
+#~ "yürürken ateş açık ama bu karakter yakından dövüşüyor - her canavar için durur"
 
 #~ msgid "shortcuts.txt line {n}: {where} isn't global or inapp."
 #~ msgstr "shortcuts.txt satır {n}: {where} global veya inapp değil."

@@ -2585,7 +2585,7 @@ def test_the_free_channel_is_still_free_between_its_presses(clock: Clock, others
     b.clear_shot = lambda *a, **k: True  # type: ignore[method-assign]
     b.entities = [mob]
     f = fighting._Fight(b, mob)
-    b._fight_position(f, b.snap())
+    b.fight_position(f, b.snap())
     if others_hit_it:
         tracker = FakeTracker()
         tracker.struck[mob["id"]] = [(int(clock.now * 1000), mob["hp"])]

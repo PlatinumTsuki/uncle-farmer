@@ -21,7 +21,7 @@ from ..clock import CLOCK, Clock, clock_for
 from ..errors import carry_on
 from ..i18n import _
 from ..link import agents, AgentError, AgentLink, server_name
-from . import (activities, chain, chores, deadserver, hazards, keyboard, keyslots, medals, poisonmap, restarts, resume,
+from . import (activities, chain, chores, deadserver, freewalk, hazards, keyboard, keyslots, medals, poisonmap, restarts, resume,
                smith, takeback, talents, teamlead, town, triggers, xpcard)
 from .bot import Bot, Respawned, Stopped
 from .botparts.base import AGENT_SHEET, DayOver, GameBroken, GameLost, WrongCharacter
@@ -820,6 +820,7 @@ class Run(threading.Thread):
         bot.reconnect = lambda: self._reconnect_saved_character(bot, agent)
         bot.after_login = lambda: self._rearm(bot, agent)
         bot.taken_by_us = self._ours_has_it
+        freewalk.start(bot)          # (the one place: every plan, script, tool and trip of the run)
         self.bot = bot
         return bot
 

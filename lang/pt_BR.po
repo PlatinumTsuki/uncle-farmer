@@ -26,6 +26,12 @@ msgstr " ({rate} conjurações por hora)"
 msgid " - {n} bought with no stored price, not counted"
 msgstr ""
 
+msgid "\"Attack while moving\" is off until the game is started again"
+msgstr "\"Atacar em movimento\" fica desativado até o jogo ser reiniciado"
+
+msgid "\"Attack while moving\" is off until the next login"
+msgstr "\"Atacar em movimento\" fica desativado até o próximo login"
+
 msgid ""
 "\"{box}\" is ticked and a way on foot was found, so this route takes no ride, stone or skill and doesn't count your bag, your Arnebia or your teleport skill."
 msgstr ""
@@ -1527,6 +1533,9 @@ msgid "Attack th&e monsters that come near the player before anyone hits them"
 msgstr ""
 "Atacar os monstros que se aproximam do jogador antes que alguém os &bata"
 
+msgid "Attack while moving"
+msgstr "Atacar em movimento"
+
 msgid "Automatic, by class"
 msgstr "Automático, por classe"
 
@@ -1721,6 +1730,11 @@ msgstr "Capturar as teclas atuais (&K)"
 
 msgid "Carry on the interrupted runs"
 msgstr "Continuar as execuções interrompidas"
+
+msgid ""
+"Casts on the move: {n} of {all}, stopped {s} s each; the server put the character back {back} times"
+msgstr ""
+"Magias em movimento: {n} de {all}, {s} s de parada cada; o servidor trouxe o personagem de volta {back} vezes"
 
 msgid "Category"
 msgstr ""
@@ -5507,11 +5521,6 @@ msgstr ""
 msgid "Sho&w:"
 msgstr "E&xibir:"
 
-msgid ""
-"Shoot monsters in reach while walking to the ne&xt one (a character that fights from afar)"
-msgstr ""
-"&Atacar monstros ao alcance enquanto caminha até o próximo (para personagens que lutam à distância)"
-
 msgid "Shop only"
 msgstr "Somente na loja"
 
@@ -8016,6 +8025,11 @@ msgstr "atacar"
 
 msgid "attack that heals you"
 msgstr "ataque que cura você"
+
+msgid ""
+"attack while moving is on: a character that fights from close by still stops at each monster"
+msgstr ""
+"atacar em movimento está ativado: um personagem que luta de perto ainda para em cada monstro"
 
 msgid "attacked - staying on foot, no fusion beast until the fight is over"
 msgstr "foi atacado — ficará a pé até o fim da luta, sem usar besta de fusão"
@@ -11121,11 +11135,6 @@ msgstr ""
 
 msgid "shooting monsters in reach on the way to the next one"
 msgstr "atacando monstros ao alcance no caminho para o próximo"
-
-msgid ""
-"shooting while walking is on, but this character fights from close by - it stops for each monster"
-msgstr ""
-"ataque durante o deslocamento está ativado, mas este personagem luta de perto — parando para cada monstro"
 
 msgid "short"
 msgstr "curto"
@@ -15438,6 +15447,11 @@ msgstr ""
 #~ msgstr "Compartilhar arnebia &em uma sala secreta"
 
 #~ msgid ""
+#~ "Shoot monsters in reach while walking to the ne&xt one (a character that fights from afar)"
+#~ msgstr ""
+#~ "&Atacar monstros ao alcance enquanto caminha até o próximo (para personagens que lutam à distância)"
+
+#~ msgid ""
 #~ "Skip this list when the run starts on its first farming &map (a Stop, then a start again where it was farming)"
 #~ msgstr ""
 #~ "Ignorar esta lista quando a execução começar no primeiro &mapa de coleta (parar e iniciar novamente no local onde estava coletando)"
@@ -15643,6 +15657,11 @@ msgstr ""
 
 #~ msgid "patrol is random, full, quick or short"
 #~ msgstr "a patrulha pode ser aleatória, completa, rápida ou curta"
+
+#~ msgid ""
+#~ "shooting while walking is on, but this character fights from close by - it stops for each monster"
+#~ msgstr ""
+#~ "ataque durante o deslocamento está ativado, mas este personagem luta de perto — parando para cada monstro"
 
 #~ msgid "shortcuts.txt line {n}: {where} isn't global or inapp."
 #~ msgstr "shortcuts.txt linha {n}: {where} não é global nem inapp."

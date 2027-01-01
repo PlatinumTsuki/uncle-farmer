@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Any
 from ... import gamemem, jsonio
 from ...errors import carry_on
 from ...i18n import _
-from .. import hazards, poisonmap, takeback
+from .. import freewalk, hazards, poisonmap, takeback
 from .base import (NPC_HP, STOPPING, DayOver, GameBroken, GameLost, PausedUnread, Stopped, WrongCharacter)
 from ...clock import Flag, StopFlag
 from ...link import GameLink
@@ -134,6 +134,7 @@ class ReadingMixin(Parts):
             self.log(_("paused"))
             poisonmap.paused(as_bot(self))     # (on a poisoned map: how long the beast lasts)
             hazards.paused(as_bot(self))       # (the same in a danger zone)
+            freewalk.paused(as_bot(self))      # (by hand, the game pauses after a cast as it ships)
             try:
                 # The agent drops a connection that asks nothing for two minutes: a long pause
                 # used to end the run as "lost the connection" the moment it went on.
@@ -608,6 +609,7 @@ class ReadingMixin(Parts):
         self.same_character(s.get("self"))
         self._snap_at = self.clock.time()
         self._snap_self = s.get("self")
+        freewalk.look(as_bot(self), self._snap_self)
         self._snap_seen = s.get("entities")     # whom a monster cast in the field log came from
         map_info = s.get("map")
         map_data: dict[str, Any] = map_info if jsonio.is_object(map_info) else {}

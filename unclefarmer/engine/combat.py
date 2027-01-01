@@ -420,6 +420,7 @@ class SkillBook:
     burst_sent_at: float | None = None
     target_id: int | None = None
     on_the_move = False      # picking for a shot on the way: instant skills only (move_shot)
+    moving_fight = False     # ... in a whole fight on the way: its instant buffs too (fighting._OnTheWay)
     cls: str | None = None                       # the character's class, from its learned skills
     hearing = False                              # the run's connection hears the silent skills' sounds (load)
     sound_cursor = 0                             # the agent's sequence number of the newest sound read
@@ -1943,8 +1944,8 @@ class SkillBook:
         # between two attacks: not on a shot on the way (the fight itself puts them up), nor while
         # following someone (buffs wait for their message); a free one costs no attack, so it goes
         # anyway, as the general free buff always did
-        if not free and ((self.on_the_move and not shields) or (getattr(self.b, "following", None)
-                                                                and not getattr(self.b, "follow_buffs", False))):
+        if not free and ((self.on_the_move and not (shields or self.moving_fight))
+                         or (getattr(self.b, "following", None) and not getattr(self.b, "follow_buffs", False))):
             return None
         striking: int | None = None
         # (any role: a trap is a control skill, not one of the support skills)
@@ -1954,8 +1955,8 @@ class SkillBook:
         mine.sort(key=lambda x: classplay.PRESSED.index(x["rule"].kind))     # (a stable sort: key order next)
         for x in mine:
             name, rule = x["name"], x["rule"]
-            if bool(x.get("no_gcd")) != free:
-                continue          # (each in its own window)
+            if bool(x.get("no_gcd")) != free or (x.get("cast") and self.on_the_move):
+                continue          # (each in its own window; a channel breaks as we walk on)
             if name in self.class_play.sounds and not self.silent(name) and not free:
                 continue          # its sound can't be heard: each press would be a lost burst
             if (not self.ready(x, now) or now - self.buff_tried.get(name, 0) < BUFF_RETRY
@@ -2215,6 +2216,24 @@ class SkillBook:
         self._note_counted(choice, v, press, now)
         return press
 
+    def better_standing(self, snap: dict[str, Any], target: dict[str, Any]) -> bool:
+        """A channelled attack, which a step breaks, is what this target should get now: one the player
+        wants whenever it is ready, or one that does more for its time than every instant attack. A fight
+        carried on while walking stops for it. Presses nothing."""
+        now = clock_for(self.b).time()
+        up = self.page()
+        skills, wanted = self._usable(up, False, now)
+        if not any(s.get("cast") and not self.unpenalized(s) for s in skills + wanted):
+            return False
+        v = _PickView(self, snap, target, [s for s in skills if s["name"] not in self.class_play.releases], up, now)
+        if any(s.get("cast") and not self.unpenalized(s) and v.in_range(s) for s in wanted):
+            return True
+        v.skills = [s for s in v.skills if not self.held_back(s, v.big)]
+        self._keep_for_packs(v)
+        marks = self.sure_marks(now) if self.class_play.mark_shots else None
+        best = self._long_fight_choice(v) or self._damage_choice(v, getattr(self.b, "pack_min", 3), marks or 0)
+        return best is not None and bool(best.get("cast")) and not self.unpenalized(best)
+
     def _away_from_zones(self, me: dict[str, Any], target: dict[str, Any], skills: list[Skill],
                          wanted: list[Skill]) -> tuple[list[Skill], list[Skill]]:
         """Without the jumps that would take us into a danger zone: a charge or leap at a target next
@@ -2338,16 +2357,11 @@ class SkillBook:
         (Control skills are left out on purpose for farming: a stun costs a global cooldown that
         damage would have used, and bosses ignore it.) An Assassin's own order goes first
         (assassin.Play: Kidney Strike is a critical window there, not a stun)."""
-        skills, up = v.skills, v.up
         choice = self.play.pick(v, v.now) if self.play is not None else None
         if choice:
             return choice
         # 3. a long fight: debuffs once per cooldown (Viper Sting, Sear, Armor Break ...)
-        if v.big:
-            worth = [x for x in skills if x.get("role") == "debuff" and v.in_range(x)
-                     and self.debuff_worth(x, v.hp_share)]
-            choice = (max(worth, key=lambda x: (self.debuff_worth(x, v.hp_share), x["page"] == up), default=None)
-                      or v.first("dot", lambda s: not v.running(s)))
+        choice = self._long_fight_choice(v)
         # 4. A target past our base attack's reach that a shot at the marked targets still reaches:
         # the shot instead of a walk. (Nearer, _damage_choice weighs it by its marks.)
         need = getattr(self.b, "pack_min", 3)
@@ -2357,6 +2371,14 @@ class SkillBook:
         if not choice:
             choice = self._damage_choice(v, need, marks or 0)
         return choice
+
+    def _long_fight_choice(self, v: _PickView) -> Skill | None:
+        """A long fight's debuff worth its cast, else a damage over time that isn't running on the target."""
+        if not v.big:
+            return None
+        worth = [x for x in v.skills if x.get("role") == "debuff" and v.in_range(x) and self.debuff_worth(x, v.hp_share)]
+        return (max(worth, key=lambda x: (self.debuff_worth(x, v.hp_share), x["page"] == v.up), default=None)
+                or v.first("dot", lambda s: not v.running(s)))
 
     def _damage_choice(self, v: _PickView, need: int, marks: int = 0) -> Skill | None:
         """5. The attack that does the most damage now: an area skill's damage counts once for

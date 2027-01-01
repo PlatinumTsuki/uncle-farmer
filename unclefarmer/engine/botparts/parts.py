@@ -24,6 +24,8 @@ if TYPE_CHECKING:
     from ..bot import Bot
     from ..combat import SkillBook
     from ..corpses import Harvest
+    from ..bosszone import BossZone
+    from ..freewalk import Box, Count, FreeWalk
     from ..hazards import ZoneState
     from ..xpcard import Cards
     from ..kills import KillTracker
@@ -236,6 +238,14 @@ class Parts:
     _potions_warned: set[str]
     _potions_warned_out: set[str]
     farm_filter: FarmFilter | None
+    boss_zone: "BossZone | None"    # the farm's, while it lasts (engine/bosszone)
+    # in a fight the farm loop picked: the monsters it would take next (fighting._OnTheWay), else None
+    walk_on_to: Callable[[dict[str, Any]], list[dict[str, Any]]] | None
+    free_walk: "FreeWalk | None"    # the client's pause after a cast skipped for this run (engine/freewalk)
+    free_walk_box: "Box | None"     # ... and the character's box for it
+    walk_count: "Count | None"      # ... and this farm's counts of it
+    look_early: Callable[[], bool] | None    # asked at every step of a walk: look now, not in NEAR_EVERY
+    walk_heal: bool | None    # None, else a fight's walk holds the keys; True: a pet heal waits for them
     spot_no_go: list[tuple[float, float, float]]
     walk_only: bool
     team_at_end: bool

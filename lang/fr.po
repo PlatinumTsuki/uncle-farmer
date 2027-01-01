@@ -26,6 +26,12 @@ msgstr " ({rate} sorts lancés par heure)"
 msgid " - {n} bought with no stored price, not counted"
 msgstr " - {n} achetés sans prix enregistré, non comptés"
 
+msgid "\"Attack while moving\" is off until the game is started again"
+msgstr "« Attaquer en se déplaçant » est coupée jusqu'au redémarrage du jeu"
+
+msgid "\"Attack while moving\" is off until the next login"
+msgstr "« Attaquer en se déplaçant » est coupée jusqu'à la prochaine connexion"
+
 msgid ""
 "\"{box}\" is ticked and a way on foot was found, so this route takes no ride, stone or skill and doesn't count your bag, your Arnebia or your teleport skill."
 msgstr ""
@@ -1535,6 +1541,9 @@ msgid "Attack th&e monsters that come near the player before anyone hits them"
 msgstr ""
 "Attaqu&er les monstres qui s'approchent du joueur avant que quelqu'un les frappe"
 
+msgid "Attack while moving"
+msgstr "Attaquer en se déplaçant"
+
 msgid "Automatic, by class"
 msgstr "Automatique, selon la classe"
 
@@ -1730,6 +1739,11 @@ msgstr "Capturer les &touches actuelles"
 
 msgid "Carry on the interrupted runs"
 msgstr "Reprendre les parties interrompues"
+
+msgid ""
+"Casts on the move: {n} of {all}, stopped {s} s each; the server put the character back {back} times"
+msgstr ""
+"Sorts en marchant : {n} sur {all}, {s} s d'arrêt chacun ; le serveur a replacé le personnage {back} fois"
 
 msgid "Category"
 msgstr "Catégorie"
@@ -5572,11 +5586,6 @@ msgstr ""
 msgid "Sho&w:"
 msgstr "&Afficher :"
 
-msgid ""
-"Shoot monsters in reach while walking to the ne&xt one (a character that fights from afar)"
-msgstr ""
-"&Sur le chemin du monstre suivant, tirer sur ceux à portée (personnage qui combat à distance)"
-
 msgid "Shop only"
 msgstr "Boutique seulement"
 
@@ -8151,6 +8160,11 @@ msgstr "attaque"
 
 msgid "attack that heals you"
 msgstr "attaque qui soigne"
+
+msgid ""
+"attack while moving is on: a character that fights from close by still stops at each monster"
+msgstr ""
+"l'attaque en se déplaçant est activée : un personnage qui combat de près s'arrête quand même à chaque monstre"
 
 msgid "attacked - staying on foot, no fusion beast until the fight is over"
 msgstr "attaqué - reste à pied, pas de fusion beast avant la fin du combat"
@@ -11295,11 +11309,6 @@ msgstr "chaussures"
 
 msgid "shooting monsters in reach on the way to the next one"
 msgstr "tir sur les monstres à portée en allant vers le suivant"
-
-msgid ""
-"shooting while walking is on, but this character fights from close by - it stops for each monster"
-msgstr ""
-"le tir en marchant est activé, mais ce personnage combat de près - il s'arrête pour chaque monstre"
 
 msgid "short"
 msgstr "courte"
@@ -15765,6 +15774,11 @@ msgstr "{zone} ({map}) est une zone dangereuse : le bot n'y entre pas"
 #~ msgstr "Partager l'arnebia dans une salle &secrète"
 
 #~ msgid ""
+#~ "Shoot monsters in reach while walking to the ne&xt one (a character that fights from afar)"
+#~ msgstr ""
+#~ "&Sur le chemin du monstre suivant, tirer sur ceux à portée (personnage qui combat à distance)"
+
+#~ msgid ""
 #~ "Skip this list when the run starts on its first farming &map (a Stop, then a start again where it was farming)"
 #~ msgstr ""
 #~ "Ignorer cette liste quand la partie commence sur sa première carte de far&ming (un arrêt, puis un nouveau départ là où elle farmait)"
@@ -15999,6 +16013,11 @@ msgstr "{zone} ({map}) est une zone dangereuse : le bot n'y entre pas"
 #~ "respawn crystal, map or city: how I come back when I die following you. I ask and wait; sent early it counts for every death. respawn ask: ask again."
 #~ msgstr ""
 #~ "respawn crystal, map ou city : comment je reviens quand je meurs en vous suivant. Je demande et j'attends ; envoyé à l'avance, cela vaut pour chaque mort. respawn ask : demander de nouveau."
+
+#~ msgid ""
+#~ "shooting while walking is on, but this character fights from close by - it stops for each monster"
+#~ msgstr ""
+#~ "le tir en marchant est activé, mais ce personnage combat de près - il s'arrête pour chaque monstre"
 
 #~ msgid "shortcuts.txt line {n}: {where} isn't global or inapp."
 #~ msgstr "shortcuts.txt ligne {n} : {where} n'est ni global ni inapp."

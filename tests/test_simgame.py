@@ -219,7 +219,7 @@ def test_a_ranged_character_shoots_on_the_way_in_a_dungeon(sim_env: Callable[...
 @pytest.mark.parametrize("on", [True, False])
 def test_a_ranged_character_farming_shoots_on_the_way_when_set(sim_env: Callable[..., simgame.SimGame],
                                                                monkeypatch: pytest.MonkeyPatch, on: bool):
-    # Character, Settings, Fighting: "Shoot monsters in reach while walking to the next one"
+    # Character, Settings, Fighting: "Attack while moving"
     from unclefarmer import settings
     from unclefarmer.engine.botparts.fighting import FightingMixin
     monkeypatch.setattr(simgame, "SKILLS", [("Arcane Shot", 0.0, 2600, 20.0), ("Aimed Shot", 6.0, 5200, 20.0)])

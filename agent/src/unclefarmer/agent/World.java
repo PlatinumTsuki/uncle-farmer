@@ -122,6 +122,10 @@ final class World {
                 Names.changed(m);
             } else if (op == 36 || op == 37) {
                 position(m);
+            } else if (op == 38 && m.length >= 13) {
+                // the server sets our own position (game.i.f): a token, then x and y, 1000 per tile
+                FreeWalk.put(Protocol.tiles1000(Protocol.readInt(m, 5)), Protocol.tiles1000(Protocol.readInt(m, 9)),
+                        System.currentTimeMillis());
             } else if (op == 41) {
                 combat(m);
             } else if (op == 42) {
@@ -171,8 +175,18 @@ final class World {
                 selfY = y;
                 selfSeen = System.currentTimeMillis();
                 selfKnown = true;
+                FreeWalk.METER.step(m[25], x, y, selfSeen);
+            } else if (op == 11 && m.length >= 25) {
+                // Our own steps along a path (following, or an attack key on a target out of reach): the same
+                // numbers, then the speed and the next places while there is a way left
+                double x = Protocol.tiles1000(Protocol.readInt(m, 17));
+                double y = Protocol.tiles1000(Protocol.readInt(m, 21));
+                long now = System.currentTimeMillis();
+                FreeWalk.METER.at(x, y, now);
             } else if (op == 6 && m.length >= 5) {
-                selfId = Protocol.readInt(m, 1);   // the map request carries our own id
+                int id = Protocol.readInt(m, 1);   // the map request carries our own id
+                if (selfId != 0 && id != selfId) FreeWalk.left();      // another character
+                selfId = id;
             } else if (op == 22) {
                 Vitals.outbound(m);
             } else if (op == 23) {
@@ -438,7 +452,12 @@ final class World {
                 String skill = f[2].trim();
                 if (skill.isEmpty() || !hasLetter(skill)) continue;
                 try {
-                    cast(Integer.parseInt(f[0].trim()), Integer.parseInt(f[1].trim()), skill, hits, targets);
+                    int caster = Integer.parseInt(f[0].trim());
+                    cast(caster, Integer.parseInt(f[1].trim()), skill, hits, targets);
+                    // (the id: from our map request, else from the game: an agent that missed it counted nothing)
+                    if (caster > 0 && caster == (selfId != 0 ? selfId : Vitals.ownId())) {
+                        FreeWalk.ourCast(System.currentTimeMillis());
+                    }
                     hits = null;
                     targets = null;
                 } catch (NumberFormatException ignored) {

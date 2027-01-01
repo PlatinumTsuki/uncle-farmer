@@ -447,7 +447,7 @@ def heal(b: Bot, pet: dict[str, Any], share: float, now: float) -> bool:
     below = 85.0 if potions.auto(below) else float(below)
     if share >= below or now - getattr(b, "pet_healed_at", 0.0) < HEAL_GAP:
         return False
-    if not sb.ready(h, now) or combat.cooling_for_one_press(sb, now):
+    if not sb.ready(h, now) or _not_yet(b, sb, now):
         return False
     now = clock_for(b).time()           # (the end of the cooldown may have been waited for)
     refused: list[str] = []
@@ -464,6 +464,26 @@ def heal(b: Bot, pet: dict[str, Any], share: float, now: float) -> bool:
         b.told_pet_heal = True
         b.log(_("heals the pet with {skill} below {pct}% of its HP", skill=h["name"], pct="%g" % below))
     return True
+
+
+def _not_yet(b: Bot, sb: combat.SkillBook, now: float) -> bool:
+    """The heal, ready, is not cast just now: more of the global cooldown is left than a press may wait
+    out (combat.cooling_for_one_press). Or a fight carried on while walking is on a leg of its walk
+    (b.walk_heal is not None): the walking keys are held, and a heal's presses hold the loop up to
+    BURST_MAX with no look at where we walk. Then it is noted as due once the cooldown is about over,
+    and cast after the keys are let go (fighting._OnTheWay.walk)."""
+    if getattr(b, "walk_heal", None) is None:
+        return combat.cooling_for_one_press(sb, now)
+    if sb.ready_in(now) <= combat.BURST_EARLY:
+        b.walk_heal = True
+    return True
+
+
+def heal_waited(b: Bot, snap: dict[str, Any]) -> None:
+    """The heal that waited for a walk's keys to be let go (_not_yet), cast now."""
+    pet = entity(b, snap)
+    if pet and pet.get("maxhp"):
+        heal(b, pet, 100.0 * pet["hp"] / pet["maxhp"], clock_for(b).time())
 
 
 def heal_coming(b: Bot, share: float, now: float) -> bool:

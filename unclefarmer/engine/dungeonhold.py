@@ -52,7 +52,8 @@ WEDDING = "wedding"
 # what a farm sets for itself and clears when it ends: the farm inside is held within a trip, which may
 # itself be the way to another farm (its travel comes before it sets them) - put back as they were
 # (timing too: the farm inside ends with timing None, and the trip's own timed() phase still adds to it)
-FARM_STATE = ("farm_filter", "boss_zone", "spot_no_go", "on_farm_run", "farm_top_hp", "farming_on", "traveling", "timing")
+FARM_STATE = ("farm_filter", "boss_zone", "spot_no_go", "on_farm_run", "farm_top_hp", "farming_on", "traveling", "timing",
+              "walk_count")
 
 
 def kept(mid: int) -> str | None:
@@ -142,6 +143,9 @@ def _farm_inside(bot: Bot, mid: int, over: Callable[[], bool]) -> None:
     what attacks it), and the farm's own state put back as the trip had it - its danger zones' and
     poisoned map's too (hazards.aside): the farm the trip is for keeps its protection."""
     held = {name: getattr(bot, name, None) for name in FARM_STATE if hasattr(bot, name)}
+    count = getattr(bot, "walk_count", None)
+    if count is not None:
+        count.note(bot, final=True)       # the casts so far are the trip's farm's: the one inside counts its own
     bot.traveling = False
     bot.timing = None       # its own hourly timing: the trip's farm reported once, not twice
     try:
@@ -150,6 +154,8 @@ def _farm_inside(bot: Bot, mid: int, over: Callable[[], bool]) -> None:
     finally:
         for name, value in held.items():
             setattr(bot, name, value)
+        if count is not None:
+            count.restart(bot)
 
 
 def own_chest(bot: Bot) -> bool:

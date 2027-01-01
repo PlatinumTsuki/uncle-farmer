@@ -26,6 +26,12 @@ msgstr " (ek ghante mein {rate} casts)"
 msgid " - {n} bought with no stored price, not counted"
 msgstr " - {n} khareede gaye jin ki price mehfooz nahi, gine nahi gaye"
 
+msgid "\"Attack while moving\" is off until the game is started again"
+msgstr "\"Chalte hue hamla karein\" game dobara start hone tak band hai"
+
+msgid "\"Attack while moving\" is off until the next login"
+msgstr "\"Chalte hue hamla karein\" agle login tak band hai"
+
 msgid ""
 "\"{box}\" is ticked and a way on foot was found, so this route takes no ride, stone or skill and doesn't count your bag, your Arnebia or your teleport skill."
 msgstr ""
@@ -1526,6 +1532,9 @@ msgid "Attack th&e monsters that come near the player before anyone hits them"
 msgstr ""
 "&Jo monsters player ke qareeb aayein, kisi ke hamla karne se pehle un par hamla karein"
 
+msgid "Attack while moving"
+msgstr "Chalte hue hamla karein"
+
 msgid "Automatic, by class"
 msgstr "Khud-bakhud, class ke mutabiq"
 
@@ -1720,6 +1729,11 @@ msgstr "Maujooda &keys parhein"
 
 msgid "Carry on the interrupted runs"
 msgstr "Ruke hue runs jaari rakhein"
+
+msgid ""
+"Casts on the move: {n} of {all}, stopped {s} s each; the server put the character back {back} times"
+msgstr ""
+"Chalte hue casts: {all} mein se {n}, har ek par {s} s rukna; server ne kirdaar ko {back} baar peeche bheja"
 
 msgid "Category"
 msgstr "Qism"
@@ -5540,11 +5554,6 @@ msgstr ""
 msgid "Sho&w:"
 msgstr "Dikha&o:"
 
-msgid ""
-"Shoot monsters in reach while walking to the ne&xt one (a character that fights from afar)"
-msgstr ""
-"Agle monster ki taraf chalte hue pohanch mein aane walon par &nishaana lagaayein (door se larne wala kirdaar)"
-
 msgid "Shop only"
 msgstr "Sirf shop"
 
@@ -8092,6 +8101,11 @@ msgstr "hamla"
 
 msgid "attack that heals you"
 msgstr "aisa hamla jo aap ko shifa de"
+
+msgid ""
+"attack while moving is on: a character that fights from close by still stops at each monster"
+msgstr ""
+"chalte hue hamla on hai: qareeb se larne wala kirdaar phir bhi har monster par rukta hai"
 
 msgid "attacked - staying on foot, no fusion beast until the fight is over"
 msgstr "hamla hua - paidal hi hain, larai khatam hone tak koi fusion beast nahi"
@@ -11231,11 +11245,6 @@ msgstr "joote"
 
 msgid "shooting monsters in reach on the way to the next one"
 msgstr "agle monster tak raaste mein pohanch wale monsters par nishaana"
-
-msgid ""
-"shooting while walking is on, but this character fights from close by - it stops for each monster"
-msgstr ""
-"chalte hue nishaana on hai, lekin yeh kirdaar qareeb se larta hai - har monster ke liye rukta hai"
 
 msgid "short"
 msgstr "mukhtasar"
@@ -15662,6 +15671,11 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 #~ msgstr "Secret room mein &arnebia share karein"
 
 #~ msgid ""
+#~ "Shoot monsters in reach while walking to the ne&xt one (a character that fights from afar)"
+#~ msgstr ""
+#~ "Agle monster ki taraf chalte hue pohanch mein aane walon par &nishaana lagaayein (door se larne wala kirdaar)"
+
+#~ msgid ""
 #~ "Skip this list when the run starts on its first farming &map (a Stop, then a start again where it was farming)"
 #~ msgstr ""
 #~ "Yeh list chhor dein jab run apne pehle farming &map par shuru ho (Stop, phir wahin dobara shuru jahan farming ho rahi thi)"
@@ -15914,6 +15928,11 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 #~ "respawn crystal, map or city: how I come back when I die following you. I ask and wait; sent early it counts for every death. respawn ask: ask again."
 #~ msgstr ""
 #~ "respawn crystal, map ya city: aap ke peechhe chalte hue mar jaun to kaise wapas aaun. Main poochh kar intezar karta hoon; pehle bheja to har maut par chalega. respawn ask: phir se poochho."
+
+#~ msgid ""
+#~ "shooting while walking is on, but this character fights from close by - it stops for each monster"
+#~ msgstr ""
+#~ "chalte hue nishaana on hai, lekin yeh kirdaar qareeb se larta hai - har monster ke liye rukta hai"
 
 #~ msgid "shortcuts.txt line {n}: {where} isn't global or inapp."
 #~ msgstr "shortcuts.txt line {n}: {where} na global hai na inapp."

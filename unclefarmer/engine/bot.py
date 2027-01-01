@@ -188,6 +188,12 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         self.potion_slots = None          # (when, keys...) the potion hotkeys were last read
         self._dists = None                # (map, cell, model, steps from that cell): walk_dist's search
         self.farm_filter = None           # (area, only, skip, avoid) while farming: what counts as a target
+        self.walk_on_to = None            # ... for one fight of the farm loop: whom it may be carried on towards
+        self.free_walk = None             # the client's pause after a cast skipped (the runner sets it: freewalk)
+        self.free_walk_box = None         # ... and the character's box for it, looked at while the run goes on
+        self.walk_count = None            # what the agent counted of it, this farm
+        self.look_early = None            # a walk's extra looks (a fight carried on while walking)
+        self.walk_heal = None             # ... on its walk: a pet heal waits for the keys to be let go
         self.spot_no_go: list[tuple[float, float, float]] = []   # the farming spot's no-go circles (farm)
         self.gang_base = None             # (map id, gang name) of the named gang entered this run
         self.vip_refused = False          # a ride's free VIP entry took us nowhere: fares from now on

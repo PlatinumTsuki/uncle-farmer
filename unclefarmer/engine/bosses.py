@@ -52,7 +52,7 @@ import re
 from collections.abc import Callable, Sequence
 from typing import Any, TYPE_CHECKING, cast
 
-from .. import applog, atlas, chat, jsonio, paths
+from .. import applog, atlas, chat, jsonio, paths, settings
 from . import fieldnotes, hazards, keepoff, poisonmap
 from ..i18n import _
 from ..link import AgentError
@@ -63,7 +63,10 @@ if TYPE_CHECKING:
     from .bot import Bot
 
 DESCRIPTION = re.compile(r"^([^;]{2,60}); level (\d+) super monster;")
+# ... the same in the game's own files, where the level may be a placeholder or nothing
+SUPER = re.compile(r"^([^;]{2,60});\s*level\b[^;]*\bsuper monster\b", re.I)
 FILE = os.path.join(paths.DATA, "bosses.json")
+_super: tuple[str, frozenset[str]] | None = None   # (the game folder read, the names its text calls super)
 _names: dict[str, int] | None = None
 _others: frozenset[str] | None = None
 _deaths: tuple[dict[str, re.Pattern[str]], list[str]] | None = None   # (death lines, what is wrong with them)
@@ -215,6 +218,36 @@ def deaths() -> dict[str, re.Pattern[str]]:
 
 def is_boss(e: dict[str, Any]) -> bool:
     return e.get("kind") == "monster" and _key(e.get("name")) in names()
+
+
+def super_monsters() -> frozenset[str]:
+    """The names (lower case) the game's own text calls "super monster" (its list of beings,
+    language/english/more/role_description_npc.txt in the player's game folder): the field bosses,
+    and the bosses of the dungeons and the events. Both lines of an entry count, the server's name and
+    the language pack's. Empty while the file can't be read: no such monster is known then."""
+    global _super
+    folder = str(settings.load_app().get("game_folder") or "")
+    if _super is not None and _super[0] == folder:
+        return _super[1]
+    found: set[str] = set()
+    if folder:
+        try:
+            with open(os.path.join(folder, "language", "english", "more", "role_description_npc.txt"),
+                      encoding="utf-8-sig", errors="replace") as f:
+                found = {_key(m.group(1)) for line in f if (m := SUPER.match(line.strip()))}
+        except OSError:
+            return frozenset()          # (not kept: read again at the next ask)
+    _super = (folder, frozenset(found))
+    return _super[1]
+
+
+def is_super(e: dict[str, Any]) -> bool:
+    """A monster the game calls "super": in a dungeon, that is its boss (the field bosses, which the
+    bot keeps away from, are is_boss's)."""
+    if e.get("kind") != "monster":
+        return False
+    known = super_monsters()
+    return _key(e.get("name")) in known or _key(e.get("server_name")) in known
 
 
 def is_demonized_elite(e: dict[str, Any]) -> bool:

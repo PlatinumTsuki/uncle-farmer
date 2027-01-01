@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Attack while moving now does its job**
+
+- The box **Attack while moving** (Character, Settings, Fighting) now does what its name says.
+
 **Keep your distance from a boss you fight** (untested in game)
 
 - New on the **Bosses** tab: **Keep my distance while fighting a boss** (unticked), with the steps to keep (19, from 5 to 30). It is for a character that fights from afar, in a fight with a dungeon boss, or with a field boss when **Keep away from bosses** is unticked.

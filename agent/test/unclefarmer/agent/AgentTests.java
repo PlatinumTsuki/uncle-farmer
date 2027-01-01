@@ -97,6 +97,7 @@ public final class AgentTests {
         HardeningTests.run();
         SoundTests.run();
         LinkTests.run();
+        FreeWalkTests.run();
 
         System.out.println("agent tests: " + (run - failed) + " of " + run + " passed");
         if (failed > 0) System.exit(1);

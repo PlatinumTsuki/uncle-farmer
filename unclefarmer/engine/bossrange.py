@@ -324,8 +324,9 @@ def _walk(bot: Bot, cell: Cell, mid: int, boss: dict[str, Any], keep: float) -> 
 
 
 def _press(bot: Bot, snap: dict[str, Any], mid: int) -> None:
-    """One press on the way: our heals and shields; with "shoot while walking" (a dungeon: its own
-    setting), whatever the fight would press at the monster we fight, when it is in reach."""
+    """One press on the way: our heals and shields; with "Attack while moving" (a dungeon: Tools,
+    Dungeons' "shoot while walking"), whatever the fight would press at the monster we fight, when it is
+    in reach."""
     sb = bot.skillbook
     if sb is None or not sb.ok:
         return

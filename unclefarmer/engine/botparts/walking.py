@@ -206,6 +206,9 @@ class WalkingMixin(Parts):
                 if held_up:
                     start += held_up          # (stunned: this time is neither the walk's nor a stuck's)
                     best_at = self.clock.time()
+                    stop, near_at = self._stunned_look(near, me, near_at)
+                    if stop:
+                        return "near"
                     continue
                 stop, near_at = self._near_due(near, me, near_at)
                 if stop:
@@ -230,9 +233,24 @@ class WalkingMixin(Parts):
                   near_at: float) -> tuple[bool, float]:
         """near() (a monster in sight? it reads the whole world) a few times a second, not every step:
         (stop the walk, when to ask next)."""
-        if near is None or self.clock.time() < near_at:
+        if near is None or not self._look_now(near_at):
             return False, near_at
         return near(me), self.clock.time() + self.NEAR_EVERY
+
+    def _stunned_look(self, near: Callable[[dict[str, Any]], bool] | None, me: dict[str, Any],
+                      near_at: float) -> tuple[bool, float]:
+        """A walk round spent stunned takes no step, but a fight carried on while walking (look_early
+        set) goes on looking and pressing: a stun blocks moving only, skills are still cast. An
+        ordinary walk's near() waits for the stun to end."""
+        if getattr(self, "look_early", None) is None:
+            return False, near_at
+        return self._near_due(near, me, near_at)
+
+    def _look_now(self, near_at: float) -> bool:
+        """near() is due: its time has come, or look_early wants it sooner (a fight carried on while
+        walking, whose next cast is due)."""
+        early: Callable[[], bool] | None = getattr(self, "look_early", None)
+        return self.clock.time() >= near_at or (early is not None and early())
 
     STUN_MOST = 7.0       # seconds in a row at speed 0 still taken for a stun (two in a row: 5.9 s at most, measured)
     STUN_GAP = 1.0        # seconds between two readings at speed 0 past which the second is a new stun
@@ -348,10 +366,13 @@ class WalkingMixin(Parts):
                 if held_up:
                     start += held_up          # (stunned: this time is neither the walk's nor a stuck's)
                     best_at = self.clock.time()
+                    stop, near_at = self._stunned_look(near, me, near_at)
+                    if stop:
+                        return "near"
                     continue
                 # near() reads the whole world (is a monster in sight?): a few times a second is
                 # plenty, where the position is read every step to stop on the right tile
-                if near and self.clock.time() >= near_at:
+                if near and self._look_now(near_at):
                     near_at = self.clock.time() + self.NEAR_EVERY
                     if near(me):
                         return "near"
