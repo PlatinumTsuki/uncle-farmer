@@ -52,11 +52,12 @@ import java.security.SecureRandom;
  *                     {"last":12,"server":1,"players":[[2001,"Kim"]]} (PrivateChat)
  *   pm <id> <text> -> send a private message, as the game's private chat line does (armed)
  *   closegame      -> close the game, as its window's close button does (armed)
- *   pfollow        -> the game's follow key as the bot holds it back: {"ok","on","count","two"}
+ *   pfollow        -> the game's follow key as the bot holds it back: {"ok","on","count","two","moves"}
  *   pfollow wait <after> <ms> -> the same, as soon as more presses than <after> were noted (8 s at most)
  *   arm            -> allow this connection to act; everything below needs it
- *   pfollow on|off -> while on, the follow key only counts its presses, until off or this connection
- *                     closes (PFollow; armed)
+ *   pfollow on [keys]|off -> while on, the follow key only counts its presses, until off or this connection
+ *                     closes (PFollow; armed); the player's own presses of the keys named are counted too
+ *                     (moves)
  *   report [after] -> the game's newest end-of-dungeon report (IN op=66) if it came after `after`
  *                     (ms), else {}: place, part, total_kills, players [{id, name, kills, damage...}]
  *   team             -> teammates on our map, as the game answered the quick phrase "/6"
@@ -419,7 +420,9 @@ final class StateServer implements Runnable {
                 return PFollow.await(Long.parseLong(parts[2]), Long.parseLong(parts[3]));
             }
             if (!parts[1].equals("on") && !parts[1].equals("off")) return "error: pfollow [on|off|wait <after> <ms>]";
-            return armed[0] ? PFollow.command(parts[1], mine) : "refused: send 'arm' first";
+            if (!armed[0]) return "refused: send 'arm' first";
+            if (parts[1].equals("on")) Keys.watchPlayer(java.util.Arrays.asList(parts).subList(2, parts.length));
+            return PFollow.command(parts[1], mine);
         }
 
         if (verb.equals("keys")) return Keys.status();

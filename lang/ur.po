@@ -12254,6 +12254,10 @@ msgid ""
 msgstr ""
 "yahan follow attack humein monster tak nahi le jata - khud un tak chal rahe hain"
 
+msgid "the follow key can't be walked: restart the game so the new agent loads"
+msgstr ""
+"follow key is tarah nahi chal sakti: game dobara shuru karein taake naya agent load ho"
+
 msgid "the follow key can't be walked: {why}"
 msgstr "follow key is tarah nahi chal sakti: {why}"
 

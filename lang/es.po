@@ -12033,6 +12033,9 @@ msgid ""
 msgstr ""
 "el ataque de seguir no nos lleva hasta el monstruo aquí: nos acercamos nosotros mismos"
 
+msgid "the follow key can't be walked: restart the game so the new agent loads"
+msgstr ""
+
 msgid "the follow key can't be walked: {why}"
 msgstr ""
 

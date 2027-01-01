@@ -11931,6 +11931,9 @@ msgid ""
 "the follow attack doesn't walk us to the monster here - walking up to them ourselves"
 msgstr "takip saldırısı burada bizi canavara yürütmüyor - kendimiz yürüyoruz"
 
+msgid "the follow key can't be walked: restart the game so the new agent loads"
+msgstr ""
+
 msgid "the follow key can't be walked: {why}"
 msgstr ""
 

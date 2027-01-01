@@ -93,6 +93,7 @@ public final class AgentTests {
         theVoicePlayerRateFixMatchesTheGamesCode();
         theSpeechSwitchStillSilences();
         theFollowKeyIsHeldBackForOneConnection();
+        thePlayersOwnMovementKeysAreCounted();
         keysFromOtherProgramsCountUntilSwitchedOff();
         theSavedServerKeepsThePlayersRoute();
         HardeningTests.run();
@@ -2126,18 +2127,50 @@ public final class AgentTests {
         eq(field(o, "spoken"), 5, "and speaking again");
     }
 
-    /** The game's follow method as far as its shape goes: one boolean, an instance method with a body. */
+    /** The game's follow method as far as its shape goes: one boolean, an instance method that notes
+     *  whom it follows in an int of its own and sets it back to 0 to stop. */
     public static final class FollowStandIn {
         public int walked;
         public int followed;
+        public int target;
 
         public void a(boolean twice) {
             if (twice) {
                 followed++;
+                target = 7;
             } else {
                 walked++;
+                if (target != 0) target = 0;
             }
         }
+    }
+
+    /** A follow method with no such line: held back all the same. */
+    public static final class BareFollowStandIn {
+        public int walked;
+
+        public void a(boolean twice) {
+            walked++;
+        }
+    }
+
+    /** A loader that gives the patched bytes for one class. */
+    private static ClassLoader patched(final String name, final byte[] bytes) {
+        return new ClassLoader(AgentTests.class.getClassLoader()) {
+            @Override
+            protected Class<?> loadClass(String n, boolean resolve) throws ClassNotFoundException {
+                if (n.equals(name)) {
+                    Class<?> c = findLoadedClass(n);
+                    return c != null ? c : defineClass(n, bytes, 0, bytes.length);
+                }
+                return super.loadClass(n, resolve);
+            }
+        };
+    }
+
+    private static String follows(int count, boolean two) {
+        return "{\"ok\":true,\"on\":true,\"count\":" + count + ",\"two\":" + two + ",\"moves\":"
+                + Keys.playerMoves() + "}";
     }
 
     private static void theFollowKeyIsHeldBackForOneConnection() throws Exception {
@@ -2145,40 +2178,46 @@ public final class AgentTests {
         final byte[] gated = PFollow.patch(classBytes("AgentTests$FollowStandIn.class"));
         check(gated != null, "the follow method is found");
         check(PFollow.patch(classBytes("AgentTests$SpeechStandIn.class")) == null, "no such method: left alone");
-        ClassLoader loader = new ClassLoader(AgentTests.class.getClassLoader()) {
-            @Override
-            protected Class<?> loadClass(String n, boolean resolve) throws ClassNotFoundException {
-                if (n.equals(name)) {
-                    Class<?> c = findLoadedClass(n);
-                    return c != null ? c : defineClass(n, gated, 0, gated.length);
-                }
-                return super.loadClass(n, resolve);
-            }
-        };
+        ClassLoader loader = patched(name, gated);
         Object bot = new Object();
         Object other = new Object();
         check(PFollow.command("on", bot).startsWith("{\"ok\":false"), "no follow method seen yet: says so");
+        String bare = BareFollowStandIn.class.getName();
+        ClassLoader bareLoader = patched(bare, PFollow.patch(classBytes("AgentTests$BareFollowStandIn.class")));
+        PFollow.found(bare, bareLoader);
+        Class<?> plain = bareLoader.loadClass(bare);
+        Object p = plain.getConstructor().newInstance();
+        eq(PFollow.command("on", bot), follows(0, false), "held back without a follow to drop");
+        plain.getMethod("a", boolean.class).invoke(p, false);
+        eq(field(p, "walked"), 0, "... and counted instead");
+        eq(PFollow.command("off", bot), "{\"ok\":true,\"on\":false,\"count\":1,\"two\":false,\"moves\":"
+                + Keys.playerMoves() + "}", "given back");
+
         PFollow.found(name, loader);
         Class<?> c = loader.loadClass(name);
         Object o = c.getConstructor().newInstance();
         java.lang.reflect.Method follow = c.getMethod("a", boolean.class);
         follow.invoke(o, false);
         eq(field(o, "walked"), 1, "the game's own while nobody asked");
-        eq(PFollow.command("on", bot), "{\"ok\":true,\"on\":true,\"count\":0,\"two\":false}", "held back");
+        follow.invoke(o, true);
+        eq(field(o, "target"), 7, "a follow of the game's under way as the key is taken");
+        eq(PFollow.command("on", bot), follows(0, false), "held back");
+        eq(field(o, "target"), 7, "... which goes on until the key is pressed");
         follow.invoke(o, false);
+        eq(field(o, "target"), 0, "a press ends it: no key would be left to do it");
         follow.invoke(o, true);
         eq(field(o, "walked"), 1, "held back: one press does nothing in the game");
-        eq(field(o, "followed"), 0, "... nor two");
-        eq(PFollow.await(0, 5000), "{\"ok\":true,\"on\":true,\"count\":2,\"two\":true}", "both noted");
+        eq(field(o, "followed"), 1, "... nor two");
+        eq(field(o, "target"), 0, "... and the game follows nobody");
+        eq(PFollow.await(0, 5000), follows(2, true), "both noted");
         long before = System.currentTimeMillis();
-        eq(PFollow.await(2, 60), "{\"ok\":true,\"on\":true,\"count\":2,\"two\":true}", "no new press: the same");
+        eq(PFollow.await(2, 60), follows(2, true), "no new press: the same");
         check(System.currentTimeMillis() - before >= 50, "it waited for one");
         PFollow.closed(other);
-        eq(PFollow.command(null, other), "{\"ok\":true,\"on\":true,\"count\":2,\"two\":true}",
-                "another connection closing changes nothing");
+        eq(PFollow.command(null, other), follows(2, true), "another connection closing changes nothing");
         PFollow.closed(bot);
         follow.invoke(o, true);
-        eq(field(o, "followed"), 1, "the bot's connection closed: the game's again");
+        eq(field(o, "followed"), 2, "the bot's connection closed: the game's again");
 
         boolean[] armed = {false};
         boolean[] guarded = {false};
@@ -2188,6 +2227,90 @@ public final class AgentTests {
         eq(StateServer.handle("pfollow maybe", armed, mine, guarded), "error: pfollow [on|off|wait <after> <ms>]",
                 "no other word");
         check(StateServer.handle("pfollow wait 9 1", armed, mine, guarded).contains("\"count\":2"), "a wait is a read");
+
+        armed[0] = true;
+        Keys.GuardedKeys g = new Keys.GuardedKeys(new HashMap<Object, Object>());
+        int moves = Keys.playerMoves();
+        StateServer.handle("pfollow on w a s d", armed, mine, guarded);
+        g.put(Integer.valueOf('W'), Long.valueOf(1L));
+        eq(Keys.playerMoves(), moves + 1, "the keys named with it are counted");
+        StateServer.handle("pfollow off", armed, mine, guarded);
+        g.put(Integer.valueOf('S'), Long.valueOf(1L));
+        eq(Keys.playerMoves(), moves + 1, "none once the key is the game's again");
+
+        aClosedConnectionGivesTheFollowKeyBack(c);
+    }
+
+    /** The server itself: the connection that took the key goes away, the key is the game's again. */
+    private static void aClosedConnectionGivesTheFollowKeyBack(Class<?> c) throws Exception {
+        StateServer server = new StateServer("s3cret");
+        java.net.ServerSocket listener = new java.net.ServerSocket(0, 8, java.net.InetAddress.getByName("127.0.0.1"));
+        try {
+            java.net.Socket client = new java.net.Socket(listener.getInetAddress(), listener.getLocalPort());
+            check(server.handOff(listener.accept()), "a connection");
+            client.setSoTimeout(3000);
+            client.getOutputStream().write("auth s3cret\narm\npfollow on w a s d\n".getBytes(Protocol.UTF8));
+            client.getOutputStream().flush();
+            java.io.BufferedReader in = new java.io.BufferedReader(
+                    new java.io.InputStreamReader(client.getInputStream(), Protocol.UTF8));
+            eq(in.readLine(), "ok", "authenticated");
+            eq(in.readLine(), "armed", "armed");
+            check(in.readLine().contains("\"on\":true"), "the key asked for");
+            check(c.getField("PF_ON").getBoolean(null), "held back for this connection");
+            client.close();
+            long end = System.currentTimeMillis() + 3000;
+            while (c.getField("PF_ON").getBoolean(null) && System.currentTimeMillis() < end) Thread.sleep(10);
+            check(!c.getField("PF_ON").getBoolean(null), "the connection closed: the game's again");
+        } finally {
+            listener.close();
+        }
+    }
+
+    /** Win.e as the game's hook writes it: the player's own presses of the named keys are counted. */
+    private static void thePlayersOwnMovementKeysAreCounted() {
+        Keys.GuardedKeys g = new Keys.GuardedKeys(new HashMap<Object, Object>());
+        Integer east = Integer.valueOf('D');
+        Integer west = Integer.valueOf('A');
+        Integer other = Integer.valueOf('P');
+        Long since = Long.valueOf(1L);
+        Keys.watchPlayer(java.util.Arrays.asList("w", "a", "s", "d"));
+        try {
+            int before = Keys.playerMoves();
+            ours(g, east, true);
+            eq(Keys.playerMoves(), before, "our own press isn't counted");
+            g.remove(east);             // the player taps the key we hold: its press never comes, the release does
+            eq(Keys.playerMoves(), before + 1, "a tap of the very key we hold");
+            ours(g, east, true);
+            g.put(west, since);         // the other way
+            eq(Keys.playerMoves(), before + 2, "a press against ours");
+            g.remove(west);
+            eq(Keys.playerMoves(), before + 2, "its release is the same press");
+            ours(g, east, false);
+            eq(Keys.playerMoves(), before + 2, "our release isn't counted");
+            g.put(other, since);
+            g.remove(other);
+            eq(Keys.playerMoves(), before + 2, "another key isn't a movement");
+            g.put(west, since);
+            g.clear();                  // the game lets go of every key: that press is over
+            ours(g, west, true);
+            g.remove(west);
+            eq(Keys.playerMoves(), before + 4, "a later tap of it counts again");
+        } finally {
+            Keys.watchPlayer(java.util.Collections.<String>emptyList());
+        }
+        int after = Keys.playerMoves();
+        g.put(east, since);
+        eq(Keys.playerMoves(), after, "nothing counted once no one asks");
+    }
+
+    private static void ours(Keys.GuardedKeys g, Object key, boolean down) {
+        Keys.OURS.set(Boolean.TRUE);
+        try {
+            if (down) g.put(key, Long.valueOf(1L));
+            else g.remove(key);
+        } finally {
+            Keys.OURS.remove();
+        }
     }
 
     private static Map<String, String> contract(String path) throws Exception {

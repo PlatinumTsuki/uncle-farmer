@@ -269,6 +269,17 @@ def test_practising_follows_the_potion_stop_box_and_is_saved_when_ticked(frame: 
     assert saved["practise_when_out_of_potions"] is True and saved["stop_when_out_of_potions"] is True
 
 
+def test_the_follow_key_box_is_unticked_until_saved_ticked(frame: Any) -> None:
+    d = character(frame)
+    assert d.follow_arrows.GetLabel() == "Follow key walks with the movement keys" and not d.follow_arrows.GetValue()
+    d.follow_arrows.SetValue(True)
+    assert save_unchanged(d)["follow_arrows"] is True
+    d = character(frame)
+    assert d.follow_arrows.GetValue()
+    d.follow_arrows.SetValue(False)
+    assert save_unchanged(d)["follow_arrows"] is False
+
+
 # ---------------------------------------------------------------- travel and the end of a run
 @pytest.mark.parametrize("end_safe", [True, False])
 @pytest.mark.parametrize("hearth", [True, False])

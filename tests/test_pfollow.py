@@ -17,6 +17,7 @@ KEYS = {"up": "w", "down": "s", "left": "a", "right": "d"}
 MOVES = {"a": (0, -1), "d": (0, 1), "w": (1, -1), "s": (1, 1)}      # key -> (axis, the way it goes)
 MAP = 5121                  # open ground round (22..48, 20)
 SPEED = 6.0                 # tiles a second
+RESTART = "the follow key can't be walked: restart the game so the new agent loads"
 
 
 class Game:
@@ -41,10 +42,17 @@ class Game:
         self.frozen = False
         self.found = True           # the agent found the game's follow method
         self.closed = False
+        self.counted: list[str] = []    # the movement keys the agent was asked to count
+        self.moves = 0                  # ... and the player's own presses of them
 
     def press(self, twice: bool = False) -> None:
         self.presses += 1
         self.two = twice
+
+    def tap(self, key: str) -> None:
+        """The player's own press of a key: the agent sees it whether or not it moves us."""
+        if key in self.counted:
+            self.moves += 1
 
     def move(self, seconds: float) -> None:
         if not self.frozen:
@@ -83,11 +91,12 @@ class Game:
         assert line.startswith("pfollow"), line
         if not self.found:
             return {"ok": False, "why": "the game's follow key wasn't found"}
-        if line == "pfollow on":
+        if line.startswith("pfollow on"):
             self.back = True
+            self.counted = line.split()[2:]
         if line == "pfollow off":
-            self.back = False
-        return {"ok": True, "on": self.back, "count": self.presses, "two": self.two}
+            self.back, self.counted = False, []
+        return {"ok": True, "on": self.back, "count": self.presses, "two": self.two, "moves": self.moves}
 
     def close(self) -> None:
         self.closed = True
@@ -171,6 +180,93 @@ def test_a_movement_key_against_ours_ends_the_walk(s: Setup) -> None:
     s.game.me[1] += 2.0         # we hold no key that goes south
     s.turns(1)
     assert s.keeper.walk is None and not s.game.held and s.host.said == []
+
+
+@pytest.mark.parametrize("key", ["d", "a", "w"])        # the key we hold, the one against it, one across
+def test_the_players_own_press_ends_the_follow_though_we_barely_moved(s: Setup, key: str) -> None:
+    follow(s)
+    assert s.game.held == {"d"} and s.game.counted == ["a", "d", "s", "w"]
+    s.game.tap(key)
+    s.turns(1)
+    assert s.keeper.walk is None and not s.game.held and not s.game.guard
+    assert s.host.said == ["following Bob", "no longer following Bob"]
+
+
+def test_the_players_own_press_ends_a_resting_follow_and_one_walk(s: Setup) -> None:
+    follow(s)
+    s.turns(60)
+    s.game.tap("w")
+    s.turns(1)
+    assert s.keeper.walk is None and s.host.said == ["following Bob", "no longer following Bob"]
+    s.game.bob = [45.0, 20.0]
+    s.game.press()
+    s.turns(3)
+    s.game.tap("d")
+    s.turns(1)
+    assert s.keeper.walk is None and not s.game.held
+
+
+def test_a_movement_key_pressed_before_the_follow_key_does_not_end_the_walk(s: Setup) -> None:
+    s.game.tap("d")
+    s.game.press()
+    s.turns(5)
+    assert s.keeper.walk is not None and s.game.held == {"d"}
+    s.game.tap("w")             # ... nor one before a second press of the follow key
+    s.game.press(twice=True)
+    s.turns(5)
+    assert s.keeper.walk is not None and s.game.held == {"d"}
+
+
+def test_the_keys_to_count_follow_the_settings(s: Setup) -> None:
+    s.keeper.wanted = {"move_keys": {"up": "z", "down": "s", "left": "q", "right": "d"}, "diagonal": True}
+    s.game.press()              # a press noted before the agent hears of the new keys is not lost
+    s.turns(3)
+    assert s.game.counted == ["d", "q", "s", "z"] and s.keeper.walk is not None and s.game.held == {"d"}
+
+
+@pytest.mark.parametrize("window", ["menu", "typing"])
+def test_keys_pressed_in_a_menu_do_not_end_the_follow(s: Setup, window: str) -> None:
+    follow(s)
+    setattr(s.game, window, 1)
+    s.clock.advance(0.3)
+    s.turns(2)
+    s.game.tap("s")             # the menu's cursor
+    s.turns(2)
+    setattr(s.game, window, 0)
+    s.clock.advance(0.3)
+    s.turns(3)
+    assert s.keeper.walk is not None and s.game.held == {"d"}
+
+
+def test_a_key_pressed_in_a_menu_that_has_just_opened_does_not_end_the_follow(s: Setup) -> None:
+    follow(s)                   # the windows were looked at a moment ago
+    s.game.menu = 1
+    s.game.tap("s")
+    s.turns(1)
+    assert s.keeper.walk is not None and not s.game.held
+
+
+def test_no_new_key_goes_down_into_a_menu_that_has_just_opened(s: Setup) -> None:
+    s.keeper.wanted = {"move_keys": KEYS, "diagonal": False}
+    s.game.press()
+    s.turns(1)                  # walking east, the windows just looked at
+    assert s.game.held == {"d"}
+    s.game.menu = 1
+    s.game.bob = [s.game.me[0], 26.0]       # the way turns south
+    s.game.sent.clear()
+    s.turns(1)
+    assert "keydown s" not in s.game.sent and not s.game.held and s.keeper.walk is not None
+
+
+def test_small_set_backs_far_apart_are_no_key_of_the_player(s: Setup) -> None:
+    follow(s)
+    s.turns(60)
+    for _ in range(5):
+        s.game.me[0] -= 0.4     # put back a little, now and then
+        s.turns(1)
+        s.clock.advance(1.0)
+        s.turns(10)
+    assert s.keeper.walk is not None and s.host.said == ["following Bob"]
 
 
 @pytest.mark.parametrize("window", ["menu", "typing"])
@@ -295,11 +391,76 @@ def test_blocks_of_long_ago_do_not_end_a_long_follow(s: Setup) -> None:
     assert s.keeper.walk is not None and s.host.said == ["following Bob"]
 
 
+def test_blocks_far_apart_do_not_end_a_follow_that_never_catches_up(s: Setup) -> None:
+    follow(s)
+    for x in (46.0, 24.0) * 3:      # Bob keeps ahead: we never get beside him
+        s.game.bob = [x, 20.0]
+        s.game.frozen = True
+        s.turns(40)                 # blocked once
+        s.game.frozen = False
+        while s.gap() > 4 and s.keeper.walk is not None:
+            s.turns(1)
+    assert s.keeper.walk is not None and s.host.said == ["following Bob"]
+
+
 def test_stop_ends_the_walk(s: Setup) -> None:
     follow(s)
     s.keeper.cancel()
     s.turns(2)
     assert s.keeper.walk is None and not s.game.held and s.host.said[-1] == "no longer following Bob"
+
+
+def test_a_stop_with_no_walk_does_not_end_the_next_one(s: Setup) -> None:
+    s.keeper.cancel()           # Stop for a run that has ended, or with nothing walking
+    s.game.press()
+    s.turns(3)
+    assert s.keeper.walk is not None and s.game.held == {"d"}
+
+
+def test_a_stop_as_the_walk_ends_by_itself_does_not_end_the_next_one(
+        s: Setup, monkeypatch: pytest.MonkeyPatch) -> None:
+    def arrived_as_stop_comes(moves: int) -> str:
+        s.keeper.cancel()
+        return "arrived"
+
+    s.game.press()
+    s.turns(1)
+    monkeypatch.setattr(s.keeper.walk, "step", arrived_as_stop_comes)
+    s.turns(1)
+    assert s.keeper.walk is None
+    s.game.press()
+    s.turns(3)
+    assert s.keeper.walk is not None
+
+
+def test_the_box_unticked_as_a_press_arrives_does_not_kill_the_keeper(
+        s: Setup, monkeypatch: pytest.MonkeyPatch) -> None:
+    answers = s.game.json
+
+    def unticked_meanwhile(line: str) -> Any:
+        got = answers(line)
+        if line.startswith("pfollow wait"):
+            s.keeper.wanted = {}        # the window's thread, during the wait
+        return got
+
+    monkeypatch.setattr(s.game, "json", unticked_meanwhile)
+    s.game.press()
+    s.turns(2)
+    assert not s.game.back and not s.game.held and s.keeper.walk is None
+
+
+@pytest.mark.parametrize("change", ["map", "dead"])
+def test_a_new_map_or_a_death_behind_a_menu_ends_it(s: Setup, change: str) -> None:
+    follow(s)
+    s.game.menu = 1             # the respawn menu, say
+    s.clock.advance(0.3)
+    s.turns(2)
+    if change == "map":
+        s.game.mid = 1041
+    else:
+        s.game.hp = 0
+    s.turns(1)
+    assert s.keeper.walk is None and s.host.said[-1] == "no longer following Bob"
 
 
 def test_a_follow_method_not_there_is_asked_again_and_said_once() -> None:
@@ -336,12 +497,33 @@ def test_the_thread_leaves_an_older_agent_and_a_closed_game_alone(monkeypatch: p
     monkeypatch.setattr(pfollow, "AgentLink", returning(old))
     made.keeper.run()
     assert made.keeper.unsupported and old.closed and old.sent == []
+    assert made.host.said == [RESTART]      # the box is ticked: the player is told why P is the game's
 
     def gone(pid: int) -> Game:
         raise AgentError("no_game")
 
     monkeypatch.setattr(pfollow, "AgentLink", gone)
     Setup().keeper.run()                    # no traceback: the game closed
+
+
+def test_an_older_agent_is_only_spoken_of_once_the_box_is_ticked(monkeypatch: pytest.MonkeyPatch) -> None:
+    made = Setup()
+    made.keeper.wanted = {}
+    old = Game()
+    monkeypatch.setattr(old, "send", returning("mwagent %d" % (pfollow.AGENT - 1)))
+    monkeypatch.setattr(pfollow, "AgentLink", returning(old))
+    waits: list[float | None] = []
+
+    def ticked_while_waiting(event: Any, timeout: float | None = None) -> bool:
+        assert made.host.said == []         # nothing to say while nobody wants the key walked
+        waits.append(timeout)
+        if len(waits) == 3:
+            made.keeper.wanted = {"move_keys": KEYS}
+        return False
+
+    monkeypatch.setattr(made.clock, "wait", ticked_while_waiting)
+    made.keeper.run()
+    assert waits == [pfollow.IDLE] * 3 and made.host.said == [RESTART] and old.closed
 
 
 # ------------------------------------------------------------------ the window's side

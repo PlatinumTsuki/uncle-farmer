@@ -2,8 +2,9 @@
 
 With "follow_arrows" ticked for the character in a game, the agent (89) holds the game's follow key back
 and counts its presses, and this walks them: one press walks up to the selected target, two follow it, as
-the game does, and a movement key of the player's ends it. The way is planned on the bot's own maps, round
-walls, doors, NPCs and other players. Nothing is fought, drunk or healed: the player is playing.
+the game does, and a movement key of the player's ends it (the agent counts those too, and a step our
+keys don't explain does as well). The way is planned on the bot's own maps, round walls, doors, NPCs and
+other players. Nothing is fought, drunk or healed: the player is playing.
 
 Only while no bot runs in that game: a run gets the key given back to the game first.
 """
@@ -50,13 +51,15 @@ class Walk:
     LOST_AFTER = 2.0        # seconds the target may be out of view, or the game unreadable
     STUCK_AFTER = 1.5       # seconds with a key held and no step
     STUCKS = 4              # ... this many times end the walk
+    FREE = 12.0             # tiles walked after one of them: what stood in the way is behind us
     AGAINST = 0.9           # tiles moved the way none of our keys go: the player's own key
+    AGAINST_WITHIN = 0.5    # seconds between two such moves for them to add up (a set back is no key)
     LINGER = 0.4            # seconds a released key may still carry us
     REPLAN = 0.5            # seconds one plan of the way serves
     LOOK_WINDOWS = 0.2      # seconds between two looks for a menu or a text box
 
     def __init__(self, link: OpenLink, keys: dict[str, str], diagonal: bool, target: int, follow: bool,
-                 clock: Clock = CLOCK) -> None:
+                 moves: int = 0, clock: Clock = CLOCK) -> None:
         self.link, self.keys, self.diagonal, self.clock = link, keys, diagonal, clock
         self.held: dict[int, tuple[int, str]] = {}      # axis -> (the way that coordinate goes, the key)
         self.released: dict[int, tuple[int, float]] = {}
@@ -66,15 +69,17 @@ class Walk:
         self.map: int | None = None
         self.windows_at = 0.0
         self.windows = False
-        self.retarget(target, follow)
+        self.retarget(target, follow, moves)
 
-    def retarget(self, target: int, follow: bool) -> None:
-        """Another press: the same walk goes on to this target (the held keys stay down)."""
+    def retarget(self, target: int, follow: bool, moves: int = 0) -> None:
+        """Another press: the same walk goes on to this target (the held keys stay down). moves: the
+        player's movement keys counted before it, which don't end it."""
         now = self.clock.time()
-        self.target, self.follow = target, follow
+        self.target, self.follow, self.moves = target, follow, moves
         self.resting = False
-        self.seen_at = self.read_at = self.moved_at = now
+        self.seen_at = self.read_at = self.moved_at = self.against_at = now
         self.stucks = 0
+        self.walked = 0.0               # tiles since the last of them
         self.walls.clear()
         self.hops: list[tuple[int, int]] = []
         self.goal: tuple[int, int] | None = None
@@ -84,15 +89,11 @@ class Walk:
         self.against = 0.0
 
     # ------------------------------------------------------------ one step
-    def step(self) -> str | None:
+    def step(self, moves: int) -> str | None:
         """None while it goes on; else "arrived", "player", "map", "dead", "gone", "no way", "stuck"
-        or "keys". The keys are let go by the caller (release) once it has ended."""
+        or "keys". moves: the player's movement keys counted by now. The keys are let go by the caller
+        (release) once it has ended."""
         now = self.clock.time()
-        if self._window_open(now):
-            self.release()              # the keys would move a menu's cursor: wait for it to close
-            self.last = None
-            self.moved_at = now
-            return None
         s: Any = self.link.json("mem state")
         if not s.get("ok"):
             self.release()
@@ -105,8 +106,17 @@ class Walk:
             self.map = mid
         elif mid != self.map:
             return "map"
-        if me.get("hp", 1) <= 0:
+        if me.get("hp", 1) <= 0:        # looked at before the windows: the respawn menu is one
             return "dead"
+        was_open = self.windows
+        # a movement key moves a menu's cursor too: with a new one counted, look again for a menu
+        if self._window_open(now, fresh=moves != self.moves):
+            self._pause(now)            # our keys would move that cursor: wait for it to close
+            self.moves = moves
+            return None
+        pressed, self.moves = moves != self.moves, moves
+        if pressed and not was_open:
+            return "player"
         pos = (float(me["x"]), float(me["y"]))
         if self._players_own_move(pos, now):
             return "player"
@@ -144,6 +154,10 @@ class Walk:
             self.moved_at = now
             self.resting = self.follow
             return None if self.follow else "arrived"
+        # a key that goes down moves a menu's cursor: look again for one before a new one does
+        if any(self.held.get(axis) != way for axis, way in want.items()) and self._window_open(now, fresh=True):
+            self._pause(now)
+            return None
         if not self._press(want):
             return "keys"
         return self._stuck(me, pos, now)
@@ -248,10 +262,16 @@ class Walk:
             self._let_go(axis)
         self._unguard()
 
+    def _pause(self, now: float) -> None:
+        """No key held while a window is up, and nothing that happens meanwhile counted as ours to judge."""
+        self.release()
+        self.last = None
+        self.moved_at = now
+
     # ------------------------------------------------------------ what happens to us
-    def _window_open(self, now: float) -> bool:
-        """A menu or a text box of the game is up: looked at every LOOK_WINDOWS."""
-        if now >= self.windows_at:
+    def _window_open(self, now: float, fresh: bool = False) -> bool:
+        """A menu or a text box of the game is up: looked at every LOOK_WINDOWS, or now when fresh."""
+        if fresh or now >= self.windows_at:
             self.windows_at = now + self.LOOK_WINDOWS
             menu: Any = self.link.json("dialog")
             box: Any = self.link.json("input")
@@ -273,27 +293,37 @@ class Walk:
             ours = (held is not None and held[0] == sign) or (
                 gone is not None and gone[0] == sign and now - gone[1] <= self.LINGER)
             if not ours:
+                if now - self.against_at > self.AGAINST_WITHIN:
+                    self.against = 0.0          # an old one: a long walk adds no such steps up
                 self.against += abs(delta)
+                self.against_at = now
         return self.against >= self.AGAINST
 
     def _stuck(self, me: dict[str, Any], pos: tuple[float, float], now: float) -> str | None:
         """A key held and no step for STUCK_AFTER: the cell ahead is taken for a wall and the way planned
-        again; "stuck" after STUCKS of them. A stun (speed 0) is no wall."""
+        again; "stuck" after STUCKS of them with less than FREE tiles walked in between. A stun (speed 0)
+        is no wall."""
         was = self.stood
-        if was is None or max(abs(pos[0] - was[0]), abs(pos[1] - was[1])) > 0.1 or me.get("speed") == 0:
+        step = 0.0 if was is None else max(abs(pos[0] - was[0]), abs(pos[1] - was[1]))
+        if was is None or step > 0.1 or me.get("speed") == 0:
             self.stood = pos
             self.moved_at = now
+            self.walked += step
+            if self.walked >= self.FREE:        # on our way again
+                self.stucks = 0
+                self.walls.clear()
             return None
         if not self.held or now - self.moved_at < self.STUCK_AFTER:
             return None
+        self.walked = 0.0
         self.stucks += 1
         if self.stucks >= self.STUCKS:
             return "stuck"
         here = self._cell(pos)
-        step = [0, 0]
+        ahead = [0, 0]
         for axis, (sign, _key) in self.held.items():
-            step[axis] = sign
-        self.walls.add((here[0] + step[0], here[1] + step[1]))
+            ahead[axis] = sign
+        self.walls.add((here[0] + ahead[0], here[1] + ahead[1]))
         self.release()
         self.hops = []
         self.moved_at = now
@@ -313,6 +343,8 @@ class Keeper(threading.Thread):
         self.wanted: dict[str, Any] = {}
         self.refusals = 0
         self.count: int | None = None           # presses seen so far; None while the key is the game's
+        self.watched: tuple[str, ...] = ()      # the movement keys the agent was asked to count
+        self.moves = 0                          # the player's own presses of them, as the agent counts
         self.walk: Walk | None = None
         self.name_of_target = ""
         self.followed = ""                      # who the walk under way follows
@@ -322,7 +354,9 @@ class Keeper(threading.Thread):
         self.halt.set()
 
     def cancel(self) -> None:
-        self.cancelled.set()
+        """The player's Stop. With no walk under way it stops nothing, and not the next one either."""
+        if self.walk is not None:
+            self.cancelled.set()
 
     def run(self) -> None:
         applog.thread("follow key %d" % self.pid)
@@ -332,6 +366,9 @@ class Keeper(threading.Thread):
             version = link.send("version")
             if not version.startswith("mwagent ") or int(version.split()[1]) < AGENT:
                 self.unsupported = True
+                link.close()
+                link = None
+                self._say_unsupported()
                 return
             link.send("arm")
             while not self.halt.is_set():
@@ -349,6 +386,14 @@ class Keeper(threading.Thread):
     def _say(self, line: str) -> None:
         self.host.log(line, True, self.host.character(self.pid) or None)
 
+    def _say_unsupported(self) -> None:
+        """Said once, and only when that game's character wants its follow key walked."""
+        while not self.halt.is_set():
+            if self.wanted:
+                self._say(_("the follow key can't be walked: restart the game so the new agent loads"))
+                return
+            self.clock.wait(self.halt, IDLE)
+
     def round(self, link: OpenLink) -> None:
         """One turn of the loop: whose the key is, a new press, a step of the walk."""
         wanted = self.wanted
@@ -357,8 +402,9 @@ class Keeper(threading.Thread):
             link.send("ping")           # (the agent drops a connection that asks nothing for two minutes)
             self.clock.wait(self.halt, IDLE)
             return
-        if self.count is None:
-            got: Any = link.json("pfollow on")
+        keys = tuple(sorted(wanted["move_keys"].values()))
+        if self.count is None or keys != self.watched:
+            got: Any = link.json("pfollow on " + " ".join(keys))        # the player's presses of them counted
             if not got.get("ok"):
                 # the game may not have loaded its follow yet: asked again, and said only when it stays so
                 self.refusals += 1
@@ -367,18 +413,22 @@ class Keeper(threading.Thread):
                 self.clock.wait(self.halt, RETRY)
                 return
             self.refusals = 0
-            self.count = int(got["count"])
+            if self.count is None:
+                self.count = int(got["count"])
+            self.watched = keys
         pressed: Any = link.json("pfollow wait %d %d" % (self.count, WAIT_MS) if self.walk is None else "pfollow")
+        self.moves = int(pressed.get("moves", self.moves))
         if int(pressed.get("count", self.count)) > self.count:
             self.count = int(pressed["count"])
-            self._pressed(link, bool(pressed.get("two")))
+            self._pressed(link, wanted, bool(pressed.get("two")))
         if self.cancelled.is_set():
             self.cancelled.clear()
             self._end("player")
         self._step()
 
-    def _pressed(self, link: OpenLink, twice: bool) -> None:
-        """A press of the follow key, on the target the game has selected."""
+    def _pressed(self, link: OpenLink, wanted: dict[str, Any], twice: bool) -> None:
+        """A press of the follow key, on the target the game has selected. wanted: as round() read it (the
+        window may have changed its mind since)."""
         ui: Any = link.json("mem ui")
         s: Any = link.json("mem state")
         target: object = ui.get("target") if jsonio.is_object(ui) else None
@@ -391,10 +441,11 @@ class Keeper(threading.Thread):
         name = str(found.get("name") or "")
         following = self.walk is not None and self.walk.follow
         if self.walk is None:
-            self.walk = Walk(link, self.wanted["move_keys"], bool(self.wanted.get("diagonal", True)),
-                             int(found["id"]), twice, self.clock)
+            self.cancelled.clear()          # a Stop meant for the walk before this one
+            self.walk = Walk(link, wanted["move_keys"], bool(wanted.get("diagonal", True)), int(found["id"]),
+                             twice, self.moves, self.clock)
         else:
-            self.walk.retarget(int(found["id"]), twice)
+            self.walk.retarget(int(found["id"]), twice, self.moves)
         if twice:
             self.stopped = None
             self.followed = name
@@ -412,7 +463,7 @@ class Keeper(threading.Thread):
             self._say_stopped(name)
         if self.walk is None:
             return
-        why = self.walk.step()
+        why = self.walk.step(self.moves)
         if why is None:
             self.clock.wait(self.halt, STEP)
         else:

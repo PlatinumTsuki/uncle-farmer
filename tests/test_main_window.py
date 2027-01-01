@@ -19,6 +19,7 @@ import pytest
 wx = pytest.importorskip("wx")
 
 from unclefarmer import chat, messages, scan, settings, speech, stats, tones  # noqa: E402
+from unclefarmer.engine import pfollow  # noqa: E402
 from unclefarmer.gui import main  # noqa: E402
 from unclefarmer.gui.mainparts import gamespeech, games as games_part, results as results_part, runs as runs_part, talk as talk_part  # noqa: E402
 from unclefarmer.gui.mainparts.base import LOG_LIMIT, SNAP_FRESH  # noqa: E402
@@ -435,6 +436,22 @@ def test_stop_every_bot() -> None:
     assert [r.stops for r in runs.values()] == [1, 1]
 
 
+def test_stop_also_ends_the_walks_of_the_follow_key() -> None:
+    class Keeper:
+        cancelled = 0
+
+        def cancel(self) -> None:
+            self.cancelled += 1
+
+    w = Win(runs={1: FakeRun(1)})
+    w.follow_keys = {1: Keeper(), 2: Keeper()}
+    runs_part.RunsMixin.stop(cast(Any, w), 1)                   # (Win.stop only records)
+    assert [k.cancelled for k in w.follow_keys.values()] == [1, 0]
+    w.runs = {}
+    w.stop_all()                                                # a walk is no run
+    assert [k.cancelled for k in w.follow_keys.values()] == [2, 1]
+
+
 def test_log_lines_say_whose_they_are_once_there_are_two_games() -> None:
     w = Win(games=[(1, "Ali", "")])
     assert not w.tagged()
@@ -576,6 +593,7 @@ def test_each_game_gets_one_messenger_and_one_chat_feed(monkeypatch: pytest.Monk
 
     monkeypatch.setattr(messages, "Messenger", Fake)
     monkeypatch.setattr(chat, "Feed", Fake)
+    monkeypatch.setattr(pfollow, "Keeper", Fake)
     w = Win(games=[(1, "Ali", ""), (2, "Sara", "")])
     w.keep_messengers()
     w.keep_chats()
@@ -586,12 +604,14 @@ def test_each_game_gets_one_messenger_and_one_chat_feed(monkeypatch: pytest.Monk
     w.keep_messengers()
     assert sorted(w.messengers) == [1] and gone.stopped
     assert Fake.made.count(1) == 2                         # one messenger and one feed, never again
-    services = [*w.messengers.values(), *w.chats.values()]
+    w.keep_follow_keys()
+    assert sorted(w.follow_keys) == [1]
+    services = [*w.messengers.values(), *w.chats.values(), *w.follow_keys.values()]
     w.games = []
     monkeypatch.setattr(games_part, "agents", returning([]))
     w.poll = types.MethodType(games_part.GamesMixin.poll, w)
     w.poll()
-    assert not w.messengers and not w.chats and all(service.stopped for service in services)
+    assert not w.messengers and not w.chats and not w.follow_keys and all(service.stopped for service in services)
     assert w.status_text == "0 games, 0 bots running"
 
 

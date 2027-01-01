@@ -12320,6 +12320,10 @@ msgid ""
 msgstr ""
 "l'attaque suivie ne nous amène pas au monstre ici - approche à pied par nous-mêmes"
 
+msgid "the follow key can't be walked: restart the game so the new agent loads"
+msgstr ""
+"la touche de suivi ne peut pas marcher ainsi : redémarrer le jeu pour charger le nouvel agent"
+
 msgid "the follow key can't be walked: {why}"
 msgstr "la touche de suivi ne peut pas marcher ainsi : {why}"
 

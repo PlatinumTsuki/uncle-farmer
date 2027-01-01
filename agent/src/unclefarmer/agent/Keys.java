@@ -104,9 +104,13 @@ final class Keys implements Runnable {
 
     /** Set on the thread that is sending one of our keys (send), so GuardedKeys can tell a
      *  modifier we press from one the player holds: the game's hook runs on its own thread. */
-    private static final ThreadLocal<Boolean> OURS = new ThreadLocal<Boolean>();
+    static final ThreadLocal<Boolean> OURS = new ThreadLocal<Boolean>();
     /** Runs that asked for the guard (guardmods on), across connections. */
     private static int guarding = 0;
+    /** The keys whose presses by the player are counted, by virtual key (pfollow: the movement keys). */
+    private static volatile java.util.Set<Object> watched = java.util.Collections.<Object>emptySet();
+    /** How many such presses GuardedKeys has seen. */
+    private static volatile int moves;
 
     /**
      * Win.e while a bot run drives this game. The game's keyboard hook notes Shift, Ctrl and Alt as
@@ -131,6 +135,9 @@ final class Keys implements Runnable {
         final transient Map<Object, Object> players = new ConcurrentHashMap<Object, Object>();
         /** The game's keyboard hook thread: the one that notes the player's keys. */
         transient volatile Thread hook;
+        /** The counted keys (watchPlayer) the player pressed that the game still has as down. */
+        private final transient java.util.Set<Object> theirs =
+                java.util.Collections.newSetFromMap(new ConcurrentHashMap<Object, Boolean>());
 
         GuardedKeys(Map<Object, Object> was) {
             super(was);
@@ -142,6 +149,10 @@ final class Keys implements Runnable {
 
         @Override
         public Object put(Object key, Object value) {
+            if (OURS.get() == null && watched.contains(key)) {
+                theirs.add(key);
+                moves++;                    // only the hook's thread puts a key that isn't ours
+            }
             if (on && isModifier(key) && OURS.get() == null) {
                 hook = Thread.currentThread();
                 players.put(key, value);
@@ -175,8 +186,18 @@ final class Keys implements Runnable {
         /** The player letting go of a modifier forgets only theirs: one we hold stays held. */
         @Override
         public Object remove(Object key) {
+            // A counted key let go whose press never came here: we were holding it, and the game
+            // ignores the press of a key that is down. The release is all there is to see.
+            if (OURS.get() == null && watched.contains(key) && !theirs.remove(key)) moves++;
             if (on && isModifier(key) && OURS.get() == null) return players.remove(key);
             return super.remove(key);
+        }
+
+        /** The game lets go of every key (it loses the front, a window opens). */
+        @Override
+        public void clear() {
+            theirs.clear();
+            super.clear();
         }
     }
 
@@ -189,20 +210,50 @@ final class Keys implements Runnable {
      * "guardmods on" for the length of a run (the connection's closing turns it off), so the
      * player's own Shift, Ctrl and Alt work in this game whenever no bot is running in it.
      */
-    @SuppressWarnings("unchecked")
     static synchronized String guardModifiers(boolean on) {
         if (!resolve() || pressed == null) return "not ready: " + status;
         try {
             Object m = pressed.get(null);
-            if (!(m instanceof GuardedKeys) && m instanceof java.util.HashMap && guarding + (on ? 1 : -1) > 0) {
-                m = new GuardedKeys((Map<Object, Object>) m);
-                pressed.set(null, m);
-            }
+            if (guarding + (on ? 1 : -1) > 0) m = wrap(m);
             return guardTable(m, on);
         } catch (Throwable t) {
             Log.error("guardmods", t);
             return "failed: " + t;
         }
+    }
+
+    /** Win.e as the game holds it, replaced by our table when it isn't one yet. */
+    @SuppressWarnings("unchecked")
+    private static Object wrap(Object m) throws IllegalAccessException {
+        if (!(m instanceof GuardedKeys) && m instanceof java.util.HashMap) {
+            m = new GuardedKeys((Map<Object, Object>) m);
+            pressed.set(null, m);
+        }
+        return m;
+    }
+
+    /**
+     * Counts the player's own presses of these keys (the names keydown takes; none: stop counting).
+     * Their keys reach Win.e only through the game's keyboard hook, ours only through send.
+     */
+    static synchronized void watchPlayer(java.util.List<String> names) {
+        java.util.Set<Object> vks = new java.util.HashSet<Object>();
+        for (String name : names) {
+            int[] k = KEYS.get(name.toLowerCase());
+            if (k != null) vks.add(Integer.valueOf(k[0]));
+        }
+        watched = vks;
+        if (vks.isEmpty() || !resolve() || pressed == null) return;
+        try {
+            wrap(pressed.get(null));
+        } catch (Throwable t) {
+            Log.error("counting the player's keys", t);
+        }
+    }
+
+    /** The presses counted so far (it only grows). */
+    static int playerMoves() {
+        return moves;
     }
 
     /** How many runs ask for the guard (tests). */
