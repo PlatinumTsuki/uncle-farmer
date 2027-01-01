@@ -955,6 +955,157 @@ def test_the_next_warning_in_a_long_fight_waits_afresh(monkeypatch: pytest.Monke
     assert look(b, clock, repair.FIGHT_WAIT + 1) is True and b.keys == ["4", "4"]
 
 
+def test_a_toolbox_waiting_for_the_fight_counts_no_repair(monkeypatch: pytest.MonkeyPatch) -> None:
+    b, clock = fighting(monkeypatch)
+    for _hit in range(6):                                   # the same hits, over and over, while it waits
+        warn(b, clock)
+        assert look(b, clock) is False
+    assert not b.gear.again and not b.gear.set_aside
+
+
+# ---------------------------------------------------------------- a piece a toolbox doesn't keep mended
+def worn_again(monkeypatch: pytest.MonkeyPatch, **p: Any) -> tuple[Bot, Clock, list[str]]:
+    """Between fights, ten Small Toolboxes; the third value: what was said aloud."""
+    b, clock = fighting(monkeypatch)
+    b.p.update(p)
+    b.in_fight = False
+    b.bag = [{"name": "Small Toolbox", "count": 10}]
+    said: list[str] = []
+
+    def log(line: str, speak: bool = False) -> None:
+        b.lines.append(line)
+        if speak:
+            said.append(line)
+    b.log = log                                             # type: ignore[method-assign]
+    return b, clock, said
+
+
+def warned_again(b: Bot, clock: Clock, after: float = repair.AFTER_REPAIR + 1) -> bool:
+    """after seconds on, a hit wears the piece: True when a toolbox was pressed for it."""
+    clock.advance(after)
+    warn(b, clock)
+    before = len(b.keys)
+    repair.check(as_bot(b))
+    return len(b.keys) > before
+
+
+def set_aside(b: Bot, clock: Clock) -> None:
+    assert [warned_again(b, clock) for _again in range(4)] == [True, True, True, False]
+    assert list(b.gear.set_aside) == [1]
+
+
+SET_ASIDE = "Sword is about to break again soon after 3 repairs in a row: no more toolboxes for it"
+
+
+def test_three_repairs_in_a_row_that_didnt_keep_end_the_toolboxes(monkeypatch: pytest.MonkeyPatch) -> None:
+    b, clock, said = worn_again(monkeypatch)
+    set_aside(b, clock)
+    assert said == [SET_ASIDE]                              # aloud, with its name, once
+    assert [warned_again(b, clock) for _again in range(3)] == [False] * 3
+    assert said == [SET_ASIDE] and b.bag[0]["count"] == 7 and not b.finished
+
+
+def test_a_warning_again_with_no_repair_between_counts_for_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    b, clock, said = worn_again(monkeypatch)
+    assert [warned_again(b, clock) for _again in range(2)] == [True, True]
+    for _hit in range(5):                   # a warning forgotten with no repair, as after one not confirmed
+        b.gear.warned.clear()
+        clock.advance(20)
+        warn(b, clock)
+        repair.read_wear(as_bot(b), b.gear)
+    assert b.gear.again == {1: 2} and not b.gear.set_aside and said == []   # the 2nd repair, judged once
+
+
+def test_with_the_blacksmith_allowed_it_goes_to_him(monkeypatch: pytest.MonkeyPatch) -> None:
+    b, clock, said = worn_again(monkeypatch, repair_with="toolbox_smith")
+    set_aside(b, clock)
+    assert said == [SET_ASIDE + ", it goes to the blacksmith"] and b.gear.smith_wanted
+
+
+def test_a_long_quiet_between_two_warnings_starts_the_count_over(monkeypatch: pytest.MonkeyPatch) -> None:
+    b, clock, said = worn_again(monkeypatch)
+    assert [warned_again(b, clock) for _again in range(3)] == [True, True, True]
+    assert warned_again(b, clock, repair.AGAIN_WITHIN)      # ordinary wear: counted from the start
+    assert [warned_again(b, clock) for _again in range(3)] == [True, True, False]
+    assert said == [SET_ASIDE]
+
+
+def test_a_piece_set_aside_that_breaks_gets_a_toolbox_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    b, clock, _said = worn_again(monkeypatch)
+    set_aside(b, clock)
+
+    def mends(pat: str) -> dict[str, Any] | None:
+        b.a.equipment[0]["equipped"] = 1
+        return Bot.choose(b, pat)
+    b.choose = mends                                        # type: ignore[method-assign]
+    b.a.equipment[0]["equipped"] = -1
+    clock.advance(10)
+    warn(b, clock, broke=True)
+    assert repair.check(as_bot(b)) is True and len(b.keys) == 4 and not b.gear.set_aside
+    # the broken piece's repair counts: two more that don't keep, and the third warning sets it aside
+    assert [warned_again(b, clock) for _again in range(3)] == [True, True, False]
+
+
+def test_a_broken_mark_without_a_warning_takes_the_piece_back_too(monkeypatch: pytest.MonkeyPatch) -> None:
+    b, clock, _said = worn_again(monkeypatch)
+    set_aside(b, clock)
+
+    def mends(pat: str) -> dict[str, Any] | None:
+        b.a.equipment[0]["equipped"] = 1
+        return Bot.choose(b, pat)
+    b.choose = mends                                        # type: ignore[method-assign]
+    b.a.equipment[0]["equipped"] = -1
+    clock.advance(repair.AFTER_REPAIR)
+    assert repair.check(as_bot(b)) is True
+    assert not b.gear.set_aside and len(b.keys) == 4
+
+
+def test_quiet_through_our_fights_says_it_was_really_repaired(monkeypatch: pytest.MonkeyPatch) -> None:
+    b, clock, _said = worn_again(monkeypatch)
+    set_aside(b, clock)
+    assert look(b, clock, repair.AGAIN_WITHIN + 5) is False
+    assert b.gear.set_aside                                 # quiet, but nothing was fought: no proof
+    assert not warned_again(b, clock)
+    clock.advance(repair.AGAIN_WITHIN + 5)
+    b.last_combat = clock.now                               # type: ignore[attr-defined]
+    assert look(b, clock) is False
+    assert not b.gear.set_aside and not b.gear.warned and len(b.keys) == 3   # its old warning is dropped
+    assert warned_again(b, clock)                           # a piece like any other again
+
+
+def test_a_piece_set_aside_and_taken_off_is_forgotten(monkeypatch: pytest.MonkeyPatch) -> None:
+    b, clock, _said = worn_again(monkeypatch, repair_with="toolbox_smith")
+    set_aside(b, clock)
+    b.a.equipment[0]["equipped"] = 0
+    assert look(b, clock) is False
+    assert not b.gear.set_aside and not b.gear.warned and len(b.keys) == 3
+
+
+def test_an_unreadable_equipment_list_keeps_a_piece_set_aside(monkeypatch: pytest.MonkeyPatch) -> None:
+    b, clock, _said = worn_again(monkeypatch)
+    set_aside(b, clock)
+    b.a.equipment = []
+    assert look(b, clock) is False and list(b.gear.set_aside) == [1]
+
+
+def test_another_piece_still_gets_its_toolbox_chosen_by_its_own_level(monkeypatch: pytest.MonkeyPatch) -> None:
+    pieces(monkeypatch, {1: 90, 2: 50})
+    b, clock, _said = worn_again(monkeypatch)
+    b.agent_version = repair.DETAILS_AGENT
+    b.hotkeys = {}
+    b.bag = [{"name": "Small Toolbox", "count": 10}, {"name": "Alloy Toolbox", "count": 10}]
+    b.a.equipment = [{"uid": 1, "name": "Sword", "equipped": 1}, {"uid": 2, "name": "Ring", "equipped": 1}]
+    b.gear.set_aside, b.gear.warned = {1: clock.now}, {1: "low"}
+    warn(b, clock, uid=2)
+    assert repair.check(as_bot(b)) is True
+    assert b.used == "Small Toolbox"                        # the Sword's level 90 doesn't choose it
+    assert list(b.gear.set_aside) == [1] and not b.gear.warned
+    clock.advance(repair.AFTER_REPAIR + 1)
+    warn(b, clock, uid=1)
+    b.used = None
+    assert repair.check(as_bot(b)) is False and b.used is None
+
+
 def test_a_retry_after_a_question_that_never_came_waits_afresh(monkeypatch: pytest.MonkeyPatch) -> None:
     b, clock = fighting(monkeypatch)
     b.wait_dialog_out = None

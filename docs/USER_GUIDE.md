@@ -1184,6 +1184,10 @@ If a toolbox is assigned to a hotkey from **1** to **=** and a piece is already 
 
 If the toolbox is only in your backpack, the bot waits until the fight is over before using it.
 
+**A piece a toolbox doesn't keep repaired**
+
+When the game says a piece is about to break again within ten minutes of its repair, three repairs in a row, the bot stops spending toolboxes on it and says so, with its name. With **Toolboxes from the bag, else the blacksmith** it takes the piece to the blacksmith; else it leaves it as it is until it breaks, and then repairs it like any broken piece. Your other pieces still get their toolbox. The piece counts as any other again once the blacksmith has repaired it, once it breaks, when you take it off, or when it has stayed quiet through ten minutes of fighting. Each run counts afresh.
+
 **The blacksmith**
 
 With **Toolboxes from the bag, else the blacksmith**, the bot goes to a blacksmith when no toolbox can do it: you carry none, the game turns them down, or a piece is still broken after the last one. It finishes its fight, goes to the nearest city blacksmith, chooses **Repair equipment**, and repairs only the pieces the game warned about and the broken ones, at 1,000 Arnebia each. It never goes below your arnebia reserve (*Never spend arnebia below*, 20,000 unless you changed it): with less than the reserve and one piece's fee it doesn't go at all, and there it repairs only what fits above the reserve, broken pieces first. A broken piece the reserve keeps it from repairing stops the run, when **Stop if broken gear can't be repaired** is ticked. Then it goes back to what it was doing. It confirms a piece only when his list asks 1,000 Arnebia or less for it, and no diamonds are ever spent. It goes at the warning already, so that the piece doesn't have to break first.
