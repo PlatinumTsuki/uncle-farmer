@@ -14,9 +14,10 @@ sight is never a target, nor is anything close to it, the patrol keeps clear of 
 walks off when one comes within boss_distance steps (0: off), some classes raising their own skills
 on the way (engine/bossflight). A boss that keeps coming back
 (boss_walk_offs walk-offs in five minutes, 3 unless the player chose otherwise, or nowhere further
-off to go) is left behind for a while, unless boss_leave is off: out through a door far from it, a
-wait on the other side (boss_away_first seconds, doubled each time it is still there on the way
-back, up to boss_away_most), and back to farming - at once when the game says the boss is dead.
+off to go) is left behind for a while, unless boss_leave is off: out through a door far from it (the
+walk there going round it, as a walk-off does), a wait on the other side (boss_away_first seconds,
+doubled each time it is still there on the way back, up to boss_away_most), and back to farming - at
+once when the game says the boss is dead.
 With boss_away_farm the bot fights what it meets on the way to the door and farms the map it waits on
 - near where it came onto it for a short wait, further for a longer one, most maps whole for a wait of
 20 minutes (FarmingMixin.away_leash), the way back always short next to the wait - a field or a road
@@ -566,11 +567,19 @@ def _threats(bot: Bot, snap: dict[str, Any]) -> list[keepoff.Threat]:
     return [(e["x"], e["y"], float(k)) for e, k in _near(bot, snap, snap["self"], everyone=True)]
 
 
-def _way_round(bot: Bot) -> keepoff.Planner:
+def _way_round(bot: Bot, left: tuple[int, dict[str, Any], float] | None = None) -> keepoff.Planner:
     """The walk away from them is planned round them (keepoff), where they stand when it is planned -
-    and planned again after a hit, a pause or someone in the way."""
+    and planned again after a hit, a pause or someone in the way. left: (map, boss, steps kept) of the
+    boss its map is left for, kept round where it was last seen while it is out of sight (the patrol it
+    boxed in)."""
     def plan(m: MapModel, here: Cell, goal: Cell) -> MapModel:
-        for ring in keepoff.rings(m, here, _threats(bot, bot.snap())):
+        snap = bot.snap()
+        threats = _threats(bot, snap)
+        if left is not None and snap_map(snap) == left[0]:
+            _mid, boss, keep = left
+            if all(_key(b.get("name")) != _key(boss.get("name")) for b in in_sight(snap)):
+                threats.append((float(boss["x"]), float(boss["y"]), keep))
+        for ring in keepoff.rings(m, here, threats):
             if keepoff.reached(ring, ring.steps_arr(here), goal):
                 return ring
         return m
@@ -728,10 +737,10 @@ def leave_for_a_while(bot: Bot, map_id: int, boss: dict[str, Any], keep: float,
     from . import bossflight
     # (the class's own skills on the way, when we do walk off from a boss close by)
     flight = bossflight.start(bot, boss) if math.hypot(boss["x"] - me["x"], boss["y"] - me["y"]) < keep else None
-    with bot.timed("search"):
+    with bot.timed("search"), keepoff.around(bot, _way_round(bot, (map_id, boss, keep))):
         # Through the door chosen above: travel alone takes the shortest way to that map, which on
         # a map with two doors to it may be the one by the boss. The planned way only if the walk
-        # to the door didn't take us there.
+        # to the door didn't take us there. Both go round the boss, as a walk-off does.
         with bossflight.walking(bot, flight):
             walked = bot.leave_fighting(cell) if farm else _to_door(bot, cell, flight)
         if walked != "map" or bot.map_id() != dest:
