@@ -16,7 +16,9 @@ on the same map, from further than 20 yards, not for the leader themself, and on
 answers each refusal with a spoken line, which is how we learn who leads (taken to someone else, or
 told the leader isn't here while our player is, means our player isn't the leader).
 
-A healer heals the player and the rest of the team in sight on the way (teamheal).
+A healer heals the player and the rest of the team in sight on the way (teamheal). With "Keep my
+distance while fighting a boss" ticked, a boss the team is on is kept off, a healer only too, and
+the walks go round it (engine/bossrange).
 
 Following fights what attacks us (the walking code's fight-back) and helps the player: a monster
 near them that is casting or already wounded is one they are fighting. The agent reports who casts,
@@ -34,7 +36,7 @@ from .. import atlas, gamekeys
 from .. import phrases as phrase_book
 from ..clock import clock_for
 from ..i18n import N_, _
-from . import followopts, hazards, pets, poisonmap, smith, teamheal, xpcard
+from . import bossrange, followopts, hazards, pets, poisonmap, smith, teamheal, xpcard
 from .botparts.base import STOPPING, NoWay, note_failure, snap_map
 from .botparts.parts import Sighting
 
@@ -510,7 +512,8 @@ def _follow(bot: Bot, name: str):
                 seen, lost_since, searched = None, None, False     # look for them afresh
                 continue
             p = find_player(snap, name)
-            if teamheal.look_after(bot, snap):
+            # (a heal went; or, out of their view, a boss come close: off it first)
+            if teamheal.look_after(bot, snap) or (p is None and bossrange.by_player(bot, snap, None, 0)):
                 continue
             teamheal.learn(bot)
             _keep_its_pet(bot, snap)
@@ -520,7 +523,8 @@ def _follow(bot: Bot, name: str):
                 seen = (here, p["x"], p["y"])
                 _keep_up(bot, name, snap, me, p)
                 continue
-            found = _follow_where_known(bot, name, here, me)
+            with bossrange.round_bosses(bot, snap):
+                found = _follow_where_known(bot, name, here, me)
             if found:
                 lost_since = None
                 if found is not True:
@@ -531,11 +535,13 @@ def _follow(bot: Bot, name: str):
                 searched = True
                 spot = _last_seen(bot, name)
                 if spot:
-                    _look_for(bot, name, spot)
+                    with bossrange.round_bosses(bot, snap):
+                        _look_for(bot, name, spot)
                     lost_since = clock_for(bot).time()      # the walk there doesn't count as time lost
                     continue
             if seen and seen[0] == here:
-                went = _after_them(bot, name, here, me, seen)
+                with bossrange.round_bosses(bot, snap):
+                    went = _after_them(bot, name, here, me, seen)
                 if went:
                     seen = None if went == "exit" else seen
                     continue
@@ -620,6 +626,7 @@ def _wait_for_leader(bot: Bot, name: str, why: str) -> None:
         if bot.map_id() != start_map:
             return
         snap = bot.snap()
+        bossrange.by_player(bot, snap, None, 0)    # a boss coming close: off it while we wait
         them = find_player(snap, name)
         if them is not None and (was is None or _dist(them, was) > GAP):
             return
@@ -647,21 +654,23 @@ def keep(bot: Bot) -> int:
 
 def _keep_up(bot: Bot, name: str, snap: dict[str, Any], me: dict[str, Any], p: dict[str, Any]):
     """The player is in view: help with their fight, else catch up (by the teleport phrase when
-    far), else wait a moment."""
-    mob = help_target(bot, snap, p)
-    if mob:
-        bot.fight(mob)
-        return
-    near = keep(bot)
-    if _waits_at_zone_edge(bot, name, snap, me, p, near):
-        return
-    # (never inside the distance the player chose: Shift+P lands us right beside them)
-    if _dist(me, p) > max(TELEPORT_FROM, near + GAP) and teleport(bot, name, p):
-        return
-    if _dist(me, p) > near + (GAP - NEAR):
-        _walk_up(bot, name, _beside(bot, p), near)
-        return
-    bot.sleep(0.3)
+    far), else wait a moment. A boss the team is on is kept off instead (bossrange.by_player), and
+    walked round."""
+    with bossrange.round_bosses(bot, snap):
+        mob = help_target(bot, snap, p)
+        if mob:
+            bot.fight(mob)
+            return
+        near = keep(bot)
+        if bossrange.by_player(bot, snap, p, near) or _waits_at_zone_edge(bot, name, snap, me, p, near):
+            return
+        # (never inside the distance the player chose: Shift+P lands us right beside them)
+        if _dist(me, p) > max(TELEPORT_FROM, near + GAP) and teleport(bot, name, p):
+            return
+        if _dist(me, p) > near + (GAP - NEAR):
+            _walk_up(bot, name, _beside(bot, p), near)
+            return
+        bot.sleep(0.3)
 
 
 def _waits_at_zone_edge(bot: Bot, name: str, snap: dict[str, Any], me: dict[str, Any], p: dict[str, Any],
