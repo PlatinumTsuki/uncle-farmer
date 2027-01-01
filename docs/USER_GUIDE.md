@@ -1180,7 +1180,7 @@ Sometimes a toolbox cannot do the job. For example:
 
 In these cases, the bot immediately tries the next stronger toolbox you carry.
 
-If a toolbox is assigned to a hotkey from **1** to **=**, the bot uses it immediately, even during a fight.
+If a toolbox is assigned to a hotkey from **1** to **=** and a piece is already broken, the bot uses it immediately, even during a fight. While the gear is only about to break, it waits for the end of the fight, 30 seconds at most, and then uses it in the fight.
 
 If the toolbox is only in your backpack, the bot waits until the fight is over before using it.
 

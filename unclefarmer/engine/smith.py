@@ -198,6 +198,7 @@ def mended(bot: Bot, weak: set[int] | None = None) -> None:
     """A toolbox (or a hand) mended the gear: nothing is wanted of the blacksmith. weak: the pieces
     warned, when the toolbox's level limit was under the character's level."""
     g = bot.gear
+    g.fight_wait_since = 0.0                       # the next warning waits for its own fight's end
     g.smith_wanted = g.smith_stuck = False
     g.smith_misses, g.smith_failed_at = 0, 0.0     # the next time is a new one, with its own tries
     g.smith_given_up.clear()

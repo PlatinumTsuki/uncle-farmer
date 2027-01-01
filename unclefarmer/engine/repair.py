@@ -30,9 +30,11 @@ newest warning for as long as the game is open, so a run's first `wear 0` also h
 an earlier run already repaired. Every tool is a run of its own (Sell shards, Update shard prices,
 Clean the bag now), and each took last night's "about to break" for a new one and spent a toolbox on
 gear that was fine. Gear that really broke before the run is still repaired: the game marks it
-broken in `mem equipment`, which is read at the run's first gear check and every BROKEN_EVERY. One on a hotkey (1 .. =) is pressed at once, in a fight too; one that is only in
-the bag is used the moment the fight is over (the bag cursor needs its own keys). A player who'd
-rather not can turn it off (profile repair_with "off").
+broken in `mem equipment`, which is read at the run's first gear check and every BROKEN_EVERY. One on
+a hotkey (1 .. =) is pressed at once for a broken piece, in a fight too; for a piece only about to
+break it waits for the end of the fight, FIGHT_WAIT at most. One that is only in the bag is used the
+moment the fight is over (the bag cursor needs its own keys). A player who'd rather not can turn it
+off (profile repair_with "off").
 """
 
 from __future__ import annotations
@@ -70,6 +72,7 @@ CHECK_EVERY = 2.0         # seconds between looks at the wear warnings
 BROKEN_EVERY = 30.0       # seconds between looks for broken items when nothing warned
 RECOUNT = 10.0            # seconds between counts of the toolboxes after a request that may have worked
 QUESTION_GRACE = 30.0    # retain ownership of a late answer without blocking combat
+FIGHT_WAIT = 30.0        # a toolbox on a key waits this long for a fight's end while nothing is broken
 
 
 @dataclass(frozen=True)
@@ -96,6 +99,7 @@ class Gear:
         self.said_no_tool = False
         self.said_old_agent = False
         self.said_wait = False
+        self.fight_wait_since = 0.0   # a toolbox on a key has waited for the fight's end since then
         self.stuck = False          # something is broken and no toolbox can mend it (the stop waits for the
                                     # fight to end, or for the next look)
         self.pending: _PendingToolbox | None = None
@@ -285,9 +289,8 @@ def check(bot: Bot) -> bool:
     now = clock_for(bot).time()
     if g.pending is not None and now >= g.pending.until:
         g.pending = None
-    if now - g.checked_at < CHECK_EVERY:
+    if not _time_to_look(bot, g, now):
         return False
-    g.checked_at = now
     stop_if_stuck(bot)
     first = not g.started_at
     if first:
@@ -322,6 +325,17 @@ def check(bot: Bot) -> bool:
     if not done:
         stop_if_stuck(bot)
     return done
+
+
+def _time_to_look(bot: Bot, g: Gear, now: float) -> bool:
+    """A look at the gear every CHECK_EVERY. A toolbox waiting for the fight's end is looked at as
+    soon as the fight is over, as the next one may start before that."""
+    if now - g.checked_at < CHECK_EVERY and (bot.in_fight or not g.fight_wait_since):
+        return False
+    g.checked_at = now
+    if not bot.in_fight:
+        g.fight_wait_since = 0.0      # the fight it waited for is over
+    return True
 
 
 def _forget_whole(bot: Bot, g: Gear) -> None:
@@ -511,6 +525,20 @@ def _stronger(a: str, b: str) -> bool:
     return tb is not None and (ta is None or ta > tb)
 
 
+def _waits_for_the_fight(bot: Bot, name: str, key: str) -> bool:
+    """A toolbox on a key is pressed at once, in a fight too, for a broken piece. While the gear is
+    only about to break, the end of the fight is waited for, FIGHT_WAIT at most (said once a wait)."""
+    g = bot.gear
+    if "broken" in g.warned.values() or broken(bot):
+        return False
+    now = clock_for(bot).time()
+    if not g.fight_wait_since:
+        g.fight_wait_since = now
+        bot.log(_("the gear is about to break: the {tool} on key {key} is used after this fight, in "
+                  "{secs} seconds at most", tool=name, key=key, secs=int(FIGHT_WAIT)))
+    return now - g.fight_wait_since < FIGHT_WAIT
+
+
 def _question(bot: Bot, name: str, key: str | None, count: int) -> dict[str, Any] | None:
     """Resume a late owned question, or send one toolbox request and wait briefly."""
     g = bot.gear
@@ -522,7 +550,9 @@ def _question(bot: Bot, name: str, key: str | None, count: int) -> dict[str, Any
         if not g.said_wait:
             g.said_wait = True
             bot.log(_("the gear needs repairing: the {tool} is only in the bag, so after this fight "
-                      "(put it on a hotkey to repair at once)", tool=name))
+                      "(on a hotkey it needn't wait that long)", tool=name))
+        return None
+    elif key and bot.in_fight and _waits_for_the_fight(bot, name, key):
         return None
     else:
         if bot.dialog().get("open"):

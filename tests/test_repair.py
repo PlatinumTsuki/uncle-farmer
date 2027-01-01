@@ -820,3 +820,148 @@ def test_only_a_details_line_is_taken_by_the_name_at_its_end() -> None:
     assert medals._is_of("Contribution Medal", "Contribution Medal")  # pyright: ignore[reportPrivateUsage]
     assert not medals._is_of("Hero has obtained a Contribution Medal", "Contribution Medal")  # pyright: ignore[reportPrivateUsage]
     assert not medals._is_of("Great  Flame boots; durability 45.8 of 50.0", "Sunfire boots")  # pyright: ignore[reportPrivateUsage]
+
+
+# ---------------------------------------------------------------- a toolbox on a key and the fight
+def fighting(monkeypatch: pytest.MonkeyPatch, hotkeys: dict[str, str] | None = None) -> tuple[Bot, Clock]:
+    """A level-50 character in a fight, a Small Toolbox on key 4 (unless hotkeys says otherwise)."""
+    clock = Clock()
+    monkeypatch.setattr(CLOCK, "time", clock)
+    b = Bot(Link([{"uid": 1, "name": "Sword", "equipped": 1}], []))
+    b.hotkeys = {"small toolbox": "4"} if hotkeys is None else hotkeys
+    b.bag = [{"name": "Small Toolbox", "count": 3}]
+    b.last_me = {"sheet": {"level": 50}}
+    b.wait_dialog_out = dlg(ASKED)
+    b.in_fight = True
+    return b, clock
+
+
+def warn(b: Bot, clock: Clock, uid: int = 1, broke: bool = False) -> None:
+    """A hit just now wore this piece."""
+    b.a.wear = [{"uid": uid, "t": round(clock.now * 1000), "broken": broke}]
+
+
+def look(b: Bot, clock: Clock, after: float = repair.CHECK_EVERY + 1) -> bool:
+    clock.advance(after)
+    return repair.check(as_bot(b))
+
+
+def test_a_toolbox_on_a_key_waits_for_the_end_of_the_fight(monkeypatch: pytest.MonkeyPatch) -> None:
+    b, clock = fighting(monkeypatch)
+    warn(b, clock)
+    assert look(b, clock, 0.0) is False and look(b, clock) is False
+    assert b.keys == [] and b.bag[0]["count"] == 3
+    assert sum("is used after this fight, in 30 seconds at most" in line for line in b.lines) == 1
+    b.in_fight = False
+    assert look(b, clock, 0.1) is True                  # at once: the next fight may start within CHECK_EVERY
+    assert b.keys == ["4"]
+
+
+def test_the_look_between_two_fights_is_made_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    b, clock = fighting(monkeypatch)
+    warn(b, clock)
+    assert look(b, clock, 0.0) is False
+    b.dialog_out = {"open": True}                       # the fight is over, but a menu of ours is open
+    b.in_fight = False
+    asked: list[float] = []
+    read = b.a.json
+
+    def counted(line: str) -> Any:
+        if line.startswith("wear "):
+            asked.append(clock.now)
+        return read(line)
+    b.a.json = counted                                  # type: ignore[method-assign]
+    assert look(b, clock, 0.1) is False and look(b, clock, 0.1) is False
+    assert len(asked) == 1 and b.keys == []             # looked at again only every CHECK_EVERY
+
+
+def test_a_long_fight_gets_the_toolbox_after_thirty_seconds(monkeypatch: pytest.MonkeyPatch) -> None:
+    b, clock = fighting(monkeypatch)
+    warn(b, clock)
+    assert look(b, clock, 0.0) is False
+    assert look(b, clock, repair.FIGHT_WAIT - 1) is False and b.keys == []
+    assert look(b, clock) is True                       # still in the fight
+    assert b.keys == ["4"] and b.in_fight
+
+
+@pytest.mark.parametrize("warned", [True, False])
+def test_a_broken_piece_is_repaired_at_once_in_a_fight(monkeypatch: pytest.MonkeyPatch, warned: bool) -> None:
+    b, clock = fighting(monkeypatch)
+    b.a.equipment[0]["equipped"] = -1
+    if warned:
+        warn(b, clock, broke=True)
+    else:
+        b.a.wear = None                                 # an old agent: only the broken mark is seen
+
+    def mends(pat: str) -> dict[str, Any] | None:
+        b.a.equipment[0]["equipped"] = 1
+        return Bot.choose(b, pat)
+    b.choose = mends                                    # type: ignore[method-assign]
+    assert look(b, clock, 0.0) is True
+    assert b.keys == ["4"]
+
+
+def test_a_piece_that_breaks_while_the_toolbox_waits_is_repaired_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    b, clock = fighting(monkeypatch)
+    warn(b, clock)
+    assert look(b, clock, 0.0) is False
+    b.a.equipment[0]["equipped"] = -1
+    clock.advance(repair.CHECK_EVERY + 1)
+    warn(b, clock, broke=True)
+
+    def mends(pat: str) -> dict[str, Any] | None:
+        b.a.equipment[0]["equipped"] = 1
+        return Bot.choose(b, pat)
+    b.choose = mends                                    # type: ignore[method-assign]
+    assert look(b, clock, 0.0) is True and b.keys == ["4"]
+
+
+def test_a_toolbox_only_in_the_bag_still_waits_out_the_whole_fight(monkeypatch: pytest.MonkeyPatch) -> None:
+    b, clock = fighting(monkeypatch, hotkeys={})
+    warn(b, clock)
+    assert look(b, clock, 0.0) is False
+    assert look(b, clock, repair.FIGHT_WAIT + 5) is False and b.used is None
+    assert sum("is only in the bag, so after this fight" in line for line in b.lines) == 1
+    b.in_fight = False
+    assert look(b, clock) is True and b.used == "Small Toolbox"
+
+
+def test_the_stronger_toolbox_is_not_made_to_wait_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    b, clock = fighting(monkeypatch, hotkeys={"small toolbox": "4", "alloy toolbox": "5"})
+    b.bag.append({"name": "Alloy Toolbox", "count": 1})
+
+    def asked(t: float) -> dict[str, Any] | None:
+        return dlg("Level 81 equipment is too high to be repaired") if b.keys[-1] == "4" else dlg(ASKED)
+    b.wait_dialog = asked                               # type: ignore[method-assign]
+
+    def spends_the_alloy(pat: str) -> dict[str, Any]:
+        b.bag[1]["count"] -= 1
+        return {"text": "picked"}
+    b.choose = spends_the_alloy                         # type: ignore[method-assign]
+    warn(b, clock)
+    assert look(b, clock, 0.0) is False
+    assert look(b, clock, repair.FIGHT_WAIT + 1) is True
+    assert b.keys == ["4", "5"]
+
+
+def test_the_next_warning_in_a_long_fight_waits_afresh(monkeypatch: pytest.MonkeyPatch) -> None:
+    b, clock = fighting(monkeypatch)
+    warn(b, clock)
+    assert look(b, clock, 0.0) is False
+    assert look(b, clock, repair.FIGHT_WAIT + 1) is True
+    clock.advance(repair.AFTER_REPAIR + 1)              # the same boss, minutes later
+    warn(b, clock)
+    assert look(b, clock, 0.0) is False and b.keys == ["4"]
+    assert look(b, clock, repair.FIGHT_WAIT + 1) is True and b.keys == ["4", "4"]
+
+
+def test_a_retry_after_a_question_that_never_came_waits_afresh(monkeypatch: pytest.MonkeyPatch) -> None:
+    b, clock = fighting(monkeypatch)
+    b.wait_dialog_out = None
+    warn(b, clock)
+    assert look(b, clock, 0.0) is False
+    b.in_fight = False
+    assert look(b, clock) is False and b.keys == ["4"]       # pressed, no question: ten minutes' wait
+    b.in_fight = True
+    assert look(b, clock, 601) is False and b.keys == ["4"]  # a new fight: waited for again
+    assert look(b, clock, repair.FIGHT_WAIT + 1) is False and b.keys == ["4", "4"]
