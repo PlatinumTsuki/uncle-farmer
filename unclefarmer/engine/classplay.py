@@ -371,7 +371,9 @@ MAGE = ClassPlay(           # study: reponses 2027-01-01-etude-mage-theorie (ski
         # for ourselves
         "Cold Winter": AUTO,           # a free buff outside the global cooldown: whenever ready
         "Winter Horn": AUTO,           # a hard fight's buff
-        "Ice Shield": AUTO,            # the general emergency, a boss, before a teleport
+        # absorbs damage 30 s and keeps hits from breaking our channels, 30 s cooldown: at the first strike.
+        # Also the general emergency, before a teleport (teleshield) and walking off from a boss (flight)
+        "Ice Shield": STRUCK,
         # 10 s of immunity in which we can neither attack, move nor cast, and the bot never takes it off:
         # not in a fight, nor while walking off from a boss (a player's own "emergency" still presses it)
         "Ice Barrier": NEVER_FARM,
@@ -385,6 +387,7 @@ MAGE = ClassPlay(           # study: reponses 2027-01-01-etude-mage-theorie (ski
     # classes goes without a cast report: one press each, their cooldown trusted. Once a sound is
     # measured, it goes into sounds.
     unheard=("Ice Shield", "Cold Winter", "Winter Horn"),
+    flight=(("Ice Shield", AT_ONCE),),
 )
 
 WARRIOR = ClassPlay(        # from the skill texts only, no study yet

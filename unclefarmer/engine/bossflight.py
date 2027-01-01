@@ -1,14 +1,14 @@
 """The class's own skills while we walk off from a boss (classplay flight), each on a key and ready:
-the Elf's Magic Shield, the Priest's Concentrated Will, the Sorceress's Undying Resolve and the
-Assassin's Shadow Steps at once; the Priest's Divine Protection when something holds us where we stand;
-the Assassin's Shadow Cloak once the boss strikes us or a debuff lands; the Hunter's Escape, jumping
-back from a boss it selects, one no further off than the game sends a targeted skill
-(combat.TARGET_REACH); and the Elf's Invisibility once well away: a potion first if one is needed,
-then nothing at all until it ends, for the boss loses us.
+the Elf's Magic Shield, the Priest's Concentrated Will, the Sorceress's Undying Resolve, the
+Mage's Ice Shield and the Assassin's Shadow Steps at once; the Priest's Divine Protection when
+something holds us where we stand; the Assassin's Shadow Cloak once the boss strikes us or a debuff
+lands; the Hunter's Escape, jumping back from a boss it selects, one no further off than the game
+sends a targeted skill (combat.TARGET_REACH); and the Elf's Invisibility once well away: a potion
+first if one is needed, then nothing at all until it ends, for the boss loses us.
 
 Only on the walk off from a boss (bosses.keep_away, and the walk to the door in
 bosses.leave_for_a_while), never in a fight on the way, never a skill the player set to Never (one set
-to emergencies only at low HP). The Warrior, the Orc and the Mage raise nothing."""
+to emergencies only at low HP). The Warrior and the Orc raise nothing."""
 
 from __future__ import annotations
 

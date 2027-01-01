@@ -78,7 +78,7 @@ def test_the_mage_s_possibly_silent_buffs(clock: Clock) -> None:
     assert all(classplay.of(n).unheard == () for n in classplay.PLAYS if n != "Mage")
 
 
-@pytest.mark.parametrize("hp, shields", [(100000, 0), (30000, 2)])
+@pytest.mark.parametrize("hp, shields", [(100000, 2), (30000, 2)])
 def test_a_silent_buff_is_pressed_once_a_cooldown(clock: Clock, hp: int, shields: int) -> None:
     """A minute of a fight: not one burst after another for a report that never comes (under 50% HP it
     was Ice Shield's every 5 s, 12 bursts a minute), and Cold Winter every 30 s, not every 20."""

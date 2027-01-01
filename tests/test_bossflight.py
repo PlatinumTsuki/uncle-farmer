@@ -212,6 +212,7 @@ def test_each_class_raises_only_its_own_skills() -> None:
         "Witcher": (("Undying Resolve", "at_once"),),
         "Hunter": (("Escape", "jump"),),
         "Assassin": (("Shadow Steps", "at_once"), ("Shadow Cloak", "struck")),
+        "Mage": (("Ice Shield", "at_once"),),
     }
 
 
@@ -241,6 +242,16 @@ def test_the_elf_shields_then_hides_once_well_away_and_does_nothing(clock: Clock
     assert any("standing still so that Death Worm loses us" in line for line in b.said)
     sb = b.skillbook
     assert sb is not None and sb.used["Invisibility"] > 0
+
+
+@pytest.mark.parametrize("reported", [True, False])
+def test_the_mage_raises_ice_shield_once_walking_off(clock: Clock, ground: MapModel, reported: bool) -> None:
+    """Whether the game reports its cast or not (not measured): once, then left to its cooldown."""
+    b = Fleer(clock, ["Magic Sphere", "Ice Shield", "Ice Barrier"])
+    if not reported:
+        b.game.cast = lambda name: None                              # type: ignore[method-assign]
+    assert b.run()
+    assert b.pressed() == ["Ice Shield"], b.events
 
 
 def test_nothing_is_done_while_hidden_then_we_walk_on(clock: Clock, ground: MapModel) -> None:

@@ -240,6 +240,39 @@ def test_ice_barrier_on_no_key_is_not_called_missing(clock: Clock) -> None:
     assert "Ice Shield" in said and "Ice Barrier" not in said
 
 
+SHIELD_KEYS = ["Magic Sphere", "Ice Shield", "Ice Barrier"]
+FINE = {"id": ME, "x": 50.0, "y": 50.0, "hp": 100000, "maxhp": 100000}
+
+
+def test_ice_shield_goes_up_at_the_first_strike(clock: Clock) -> None:
+    mage_play = classplay.of("Mage")
+    assert mage_play.use("Ice Shield") == classplay.STRUCK
+    sb = struck_book(clock, SHIELD_KEYS)
+    got = sb.class_press(FINE, clock.now, (False, 1))
+    assert got is not None and got[1] == "Ice Shield"
+    clock.advance(10.0)                          # still on us: not again
+    assert sb.class_press(FINE, clock.now, (False, 1)) is None
+
+
+def test_no_ice_shield_with_nothing_striking(clock: Clock) -> None:
+    _g, _b, sb = fight(clock, SHIELD_KEYS, [], 0.1)
+    clock.advance(30.0)
+    assert sb.class_press(FINE, clock.now, (False, 1)) is None
+
+
+def test_ice_shield_goes_up_walking_off_from_a_boss(clock: Clock) -> None:
+    sb = struck_book(clock, SHIELD_KEYS)
+    assert sb.class_play.flight == (("Ice Shield", classplay.AT_ONCE),)
+    got = sb.stand_shield(FINE, clock.now)
+    assert got is not None and got["name"] == "Ice Shield"
+    assert (sb.move_guard(FINE, clock.now) or ("", ""))[1] == "Ice Shield"
+
+
+def test_the_player_s_never_keeps_ice_shield_down(clock: Clock) -> None:
+    sb = struck_book(clock, SHIELD_KEYS, {"skill_use": {"Ice Shield": "never"}})
+    assert sb.class_press(FINE, clock.now, (False, 1)) is None and sb.stand_shield(FINE, clock.now) is None
+
+
 def test_the_ice_is_made_with_the_book_and_kept_when_the_skills_are_read_again(clock: Clock) -> None:
     _g, _b, sb = fight(clock, ["Magic Sphere", "Frost Nova"], [], 0.1)
     ice = sb.ice
