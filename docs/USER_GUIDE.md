@@ -593,7 +593,7 @@ All of this can be set on the **Bosses** tab of **Character settings** (it used 
 bottom of **Advanced → Fighting**). Its **Keeping away** group holds:
 
 - **Keep away from bosses** and the steps to keep (40). Unticked, the bot doesn't keep away from bosses at all. Walking off, it goes round the boss rather than past it: it picks a spot on its own side of it first, and walks past it only by a wide way round, or when there is no other way.
-  While it walks off from a boss, some classes use their own skills, each one only when it is on a skill key and ready, never one set to **Never** (one set to emergencies only is used at low HP): an Elf puts up Magic Shield and, once about 20 steps away, drinks a potion if she needs one, casts Invisibility and does nothing until it ends, unless the boss comes close or casts at her; a Priest uses Concentrated Will, and Divine Protection when something holds her where she stands; a Sorceress uses Undying Resolve; a Hunter selects the boss and jumps back from it with Escape once it is within 20 tiles (the game sends no skill farther), never over a wall, a door, a ledge, a danger zone or a no-go circle, nor towards another boss; an Assassin uses Shadow Steps, and Shadow Cloak once the boss strikes or a debuff lands. The Mage, the Warrior and the Orc use nothing. Nothing is used with **smart skills** unticked. When one of these is learned but on no skill key (Invisibility, Escape, Divine Protection or Shadow Steps; the shields are named with the other heals and shields), the bot says so once a run.
+  While it walks off from a boss, some classes use their own skills, each one only when it is on a skill key and ready, never one set to **Never** (one set to emergencies only is used at low HP): an Elf puts up Magic Shield and, once about 20 steps away, drinks a potion if she needs one, casts Invisibility and does nothing until it ends, unless the boss comes close or casts at her; a Priest uses Concentrated Will, and Divine Protection when something holds her where she stands; a Sorceress uses Undying Resolve; a Hunter selects the boss and jumps back from it with Escape once it is within 20 tiles (the game sends no skill farther), never over a wall, a door, a ledge, a danger zone or a no-go circle, nor towards another boss; an Assassin uses Shadow Steps, and Shadow Cloak once the boss strikes or a debuff lands; a Mage puts up Ice Shield. The Warrior and the Orc use nothing. Nothing is used with **smart skills** unticked. When one of these is learned but on no skill key (Invisibility, Escape, Divine Protection or Shadow Steps; the shields are named with the other heals and shields), the bot says so once a run.
 - **Leave the map for a while when a boss keeps coming back** (ticked). Unticked, the bot never leaves: it keeps away from the boss on the map and farms on.
 - How many times to walk away from it within 5 minutes before leaving (3). 0 leaves the map the first time a boss comes close.
 - The first wait away (60 seconds), and the longest wait it doubles up to (300 seconds).
@@ -986,7 +986,7 @@ When talking to an NPC, it switches the target setting to NPCs instead.
 
 ### Rage, marks, and combos
 
-Warriors, Orcs, Hunters, and Assassins use the accumulation-points key, **T**, during fights. The bot presses it every one and a half seconds.
+Warriors, Orcs, Hunters, Assassins, and Mages use the accumulation-points key, **T**, during fights. The bot presses it every one and a half seconds.
 
 The game uses these accumulated points for abilities such as rage, marked targets, and combos. They can also affect fusion power and your pet's amiability.
 
@@ -995,6 +995,7 @@ The bot checks the available points before using skills that require them. For e
 - **Execute**, **Whirlwind Slash**, and **Battle Cry** are used only when enough rage is available.
 - A Warrior's **Whirlwind Slash**, left on Auto, is used only on two monsters or more, or in a long fight.
 - **Marked Shot** is used when at least two targets have marks. It requires at least three marks when there is only one target.
+- A Mage's **Ice Arrow** is not used at five Ice Spikes, unless Ice Finger is activated.
 
 ### Potions and deaths
 
@@ -1042,7 +1043,7 @@ The skill keys and talents are read at the first fight, and again after a pause:
 
 Long-lasting buffs, such as Strong-Arm Aura, Battle Cry, and Requiem, are kept active. The bot casts them again when they expire or when the game reports that they have been removed.
 
-Shorter buffs, such as Bull's Eye, Scorch, and Winter Horn, are used to prepare for difficult fights and fights against groups of monsters.
+Shorter buffs, such as Bull's Eye, are used to prepare for difficult fights and fights against groups of monsters. Some classes keep theirs up in every fight, such as an Elf's Scorch or a Mage's Winter Horn.
 
 **Removing debuffs**
 
@@ -1064,7 +1065,7 @@ It responds in stages:
 1. It first uses a shield that allows you to keep fighting, such as Formless, Ignore the Pain, Summon Spirit, or Ice Shield.
 2. It then uses a powerful healing skill that can be cast immediately, such as Sorceress totems or a Priest's Light of Miracles.
 3. When HP falls below 30%, a shield that prevents attacks is also acceptable, such as Turtle Guardian.
-4. A shield that prevents movement, such as Ice Barrier or Soul of Redemption, is saved for the most dangerous situation: HP below 25%.
+4. A shield that prevents movement, such as Soul of Redemption, is saved for the most dangerous situation: HP below 25%. A Mage's Ice Barrier, which lets her do nothing at all, is never pressed unless you set it to emergencies only.
 
 These skills are cast while standing still. The bot does not walk toward a monster just to use one of them.
 
@@ -1088,7 +1089,7 @@ Here are some examples:
 - **Spiritual Concentration:** After a critical hit, uses the Sorceress's biggest attack for a few seconds (not a damage over time, which lasts far longer than those seconds).
 - **Powerful Leap Attack:** Starts with Leap Slash, then immediately uses the next skill. The global cooldown is halved.
 - **Ice Finger:** Uses Aqua Jet, then Ice Arrow to condense the target, followed by Ice Lance for three times its normal damage.
-- **Ice combos without a talent:** Uses Ice Lance immediately after Frost Nova freezes the target. It also uses Ice Arrow instead of Magic Sphere because Ice Spikes increase Ice Lance's damage.
+- **Ice combos without a talent:** Uses Ice Lance immediately after Frost Nova freezes the target. It also uses Ice Arrow instead of Magic Sphere just before Ice Lance is ready, because Ice Spikes increase Ice Lance's damage (see **The Mage**).
 - **Freezing Cold:** Uses Ice Storm with its shorter cooldown.
 - **Enhanced Explosion:** Applies Corrosion Spell to the target, then uses Skeleton Explosion, which always critically hits that target.
 - **Divine Whip:** Keeps Mind Whip active on the target and uses Divine Nova while it is active.
@@ -1104,6 +1105,19 @@ Critical-hit combos require **agent version 28 or newer**, which provides the bo
 To disable these combinations, untick **Use the combos of the activated talents** under **Character → Settings → Fighting**. The Assassin's own order (below) does not depend on that box.
 
 The Elf's Pyroblast and Blazing Storm are channelled skills that only the Blazing Combo frees. Without that talent, or with the box unticked, they are never cast, even when you set them to **Whenever it's ready**; the bot says so when it reads your skills.
+
+### The Mage
+
+Left on **Auto**, a Mage's skills go like this:
+
+- **Ice Lance** whenever it is ready. It does three times its damage to a monster Frost Nova froze.
+- **Ice Arrow** takes Magic Sphere's place only to build an Ice Spike just before Ice Lance is ready: never without Ice Lance on a skill key, and never at five Ice Spikes (read with the accumulation-points key, **T**) unless you have Ice Finger. Whether its channel adds to the global cooldown is not measured yet.
+- **Frost Nova** also freezes two or more monsters striking you when they would break an Ice Arrow, however far your target stands, except when a boss is among them.
+- **Winter Horn** and **Cold Winter** go in every fight.
+- **Ice Shield** goes up when a monster strikes you, and at once when walking off from a boss.
+- **Ice Barrier** is never pressed. Set it to **emergencies only** if you want it under 25% HP.
+- The game may not say when Ice Shield, Cold Winter or Winter Horn are cast, so the bot presses each once and then waits for its cooldown.
+- **Blizzard**'s casting range is not known yet: it is used when your target is within 10 yards.
 
 ### The Assassin
 

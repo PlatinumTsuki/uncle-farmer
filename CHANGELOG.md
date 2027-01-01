@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+**The Mage's own way of fighting** (untested in game)
+
+- The Mage has a profile of its own, as the Elf and the other studied classes do.
+- **Ice Arrow** no longer takes the place of every Magic Sphere: it goes just before an Ice Lance is ready, never without Ice Lance on a skill key, and never at five Ice Spikes unless Ice Finger is activated. The spikes are read with the accumulation-points key.
+- The bot no longer takes every Ice Lance for a freeze, which could start an Ice Arrow into a monster's swing.
+- **Frost Nova** now does freeze the monsters striking you to protect an Ice Arrow, even when your target stands farther off, and not against a boss.
+- **Ice Shield** goes up as soon as a monster strikes you, and when walking off from a boss. **Ice Barrier** is no longer pressed on its own. **Winter Horn** is used in every fight, and named when it is on no key.
+- The game may not say when Ice Shield, Cold Winter or Winter Horn are cast: each is pressed once and left to its cooldown, instead of over and over.
+
 **Skills of page 2 without turning the page** (untested in game)
 
 - With the game restarted since this version, a skill on the second skill page is pressed without turning to page 2 and back, so less time passes between two skills.
