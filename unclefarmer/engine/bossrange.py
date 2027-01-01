@@ -25,7 +25,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from . import bosses, classplay, followopts, hazards, keepoff, pets, teamheal, xpcard
+from . import bosses, classplay, combat, followopts, hazards, keepoff, pets, teamheal, xpcard
 from ..i18n import _
 from .botparts.base import MOVE_SHOT_REACH, NPC_HP, NoWay, snap_map
 
@@ -64,10 +64,35 @@ def kept(bot: Bot) -> float | None:
     if not bot.p.get("boss_fight_keep"):
         return None
     reach = bot.reach()               # (reads the skills first: the class is known after)
-    sb = bot.skillbook
-    if reach < MOVE_SHOT_REACH or (sb is not None and sb.ok and classplay.of(sb.cls).style == "melee"):
+    if _close(reach, bot.skillbook):
         return None
     return float(min(_chosen(bot.p), math.floor(reach - EDGE)))
+
+
+def _close(reach: float, sb: SkillBook | None) -> bool:
+    """It fights from close by: a short reach, or a melee class."""
+    return reach < MOVE_SHOT_REACH or (sb is not None and sb.ok and classplay.of(sb.cls).style == "melee")
+
+
+def tell_close_fighter(bot: Bot) -> None:
+    """At a run's start, with the box ticked: a character that fights from close by is told once that it
+    changes nothing. Its skills are read quietly, and not kept, when the run has none read yet; nothing
+    is said when they can't tell (none read on its keys, no reach typed)."""
+    if not bot.p.get("boss_fight_keep"):
+        return
+    sb = bot.skillbook
+    if sb is None and bot.p.get("smart_skills", True):
+        sb = combat.SkillBook(bot, quiet=True)
+    typed = bot.p.get("attack_range", "auto")
+    if isinstance(typed, (int, float)) and typed > 0:
+        reach = float(typed)
+    elif sb is not None and not sb.ok:
+        return
+    else:
+        reach = combat.book_reach(sb)
+    if _close(reach, sb):
+        bot.log(_("\"Keep my distance while fighting a boss\" changes nothing for this character: it fights "
+                  "from close by"), speak=True)
 
 
 def in_fight(bot: Bot, snap: dict[str, Any], mid: int) -> tuple[dict[str, Any], float] | None:

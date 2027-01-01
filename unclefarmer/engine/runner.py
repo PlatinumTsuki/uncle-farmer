@@ -22,8 +22,8 @@ from ..clock import CLOCK, Clock, clock_for
 from ..errors import carry_on
 from ..i18n import _
 from ..link import agents, AgentError, AgentLink, server_name
-from . import (activities, chain, chores, deadserver, freewalk, hazards, keyboard, keyslots, medals, poisonmap, restarts, resume,
-               smith, takeback, talents, teamlead, town, triggers, xpcard)
+from . import (activities, bossrange, chain, chores, deadserver, freewalk, hazards, keyboard, keyslots, medals, poisonmap,
+               restarts, resume, smith, takeback, talents, teamlead, town, triggers, xpcard)
 from .bot import Bot, Respawned, Stopped
 from .botparts.base import AGENT_SHEET, DayOver, GameBroken, GameLost, WrongCharacter
 from .botparts.parts import Sighting, Where
@@ -994,6 +994,7 @@ class Run(threading.Thread):
             self._keep_place()
             self.ended_by_itself = True
             return None
+        self._tell_close_fighter(bot, script)
         if getattr(script, "own_lists", False):     # (a test's stand-in runner has none)
             # `triggers off` (Run, Autopilot's script of the day): its steps are written into it
             self.before_farming_done = self.after_farming_done = True
@@ -1016,6 +1017,15 @@ class Run(threading.Thread):
                 continue
         self.ended_by_itself = True
         return None
+
+    def _tell_close_fighter(self, bot: Bot, script: Runner) -> None:
+        """"Keep my distance while fighting a boss" (engine/bossrange): at the start of a run that fights
+        (a farm, a dungeon, a follow), a character that fights from close by hears it changes nothing."""
+        p: dict[str, Any] = getattr(bot, "p", None) or {}
+        if self.walk or getattr(bot, "check_only", False) or not p.get("boss_fight_keep"):
+            return
+        if triggers.farms(script.main, script.subs) or triggers.farms_public(script.main, script.subs):
+            bossrange.tell_close_fighter(bot)
 
     def _before_the_script(self, bot: Bot, script: Runner) -> None:
         """What a plan or script does before its own lines: for one that farms, the Team tab's start,

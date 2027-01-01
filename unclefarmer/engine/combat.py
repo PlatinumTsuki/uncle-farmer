@@ -172,6 +172,19 @@ def base_reach(skill_range: float) -> float:
     """The distance a class fights from, given its base attack's range: just inside it, and never
     under 4 (a melee class's 5 would otherwise put it on the monster's own tile)."""
     return max(4.0, float(skill_range) - REACH_MARGIN)
+
+
+def book_reach(sb: SkillBook | None) -> float:
+    """The reach our skill keys give: just inside the range of the class's base attack (base_reach),
+    else 5."""
+    if sb and sb.ok:
+        base: list[float] = [x["range"] for pg in sb.slots.values() for x in pg
+                             if x.get("role") == "base_attack" and x.get("range")]
+        if base:
+            return base_reach(min(base))
+    return 5.0
+
+
 @functools.lru_cache(maxsize=512)
 def _shares_with(text: str) -> str | None:
     """The skill a text says it shares its cooldown with, or None."""

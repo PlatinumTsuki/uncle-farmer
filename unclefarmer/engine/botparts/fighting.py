@@ -433,13 +433,7 @@ class FightingMixin(Parts):
             return float(r)
         if self.skillbook is None and self.p.get("smart_skills", True):
             self.skillbook = combat.SkillBook(self)
-        sb = self.skillbook
-        if sb and sb.ok:
-            base: list[float] = [x["range"] for pg in sb.slots.values() for x in pg
-                                 if x.get("role") == "base_attack" and x.get("range")]
-            if base:
-                return combat.base_reach(min(base))
-        return 5.0
+        return combat.book_reach(self.skillbook)
 
     def clear_shot(self, me: dict[str, Any], mob: dict[str, Any], mid: int | None = None) -> bool:
         """A straight line over walkable ground from us to the monster (its own cell may be a wall).
