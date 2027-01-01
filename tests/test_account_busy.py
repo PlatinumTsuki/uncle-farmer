@@ -1,0 +1,326 @@
+# pyright: reportPrivateUsage=false, reportAttributeAccessIssue=false, reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false, reportUnknownLambdaType=false
+# White-box tests: the window's chain, transfer and carry-on methods on stand-in frames (no wx window).
+"""While an account is in use on its server, the character chain, the arnebia transfer and a run carried
+on wait, as a schedule does, rather than putting the character that has it out of the game."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+from conftest import Clock
+
+from unclefarmer import daily, paths, settings
+from unclefarmer.engine import chain, resume, runner as R, transfer
+from unclefarmer.engine.botparts.base import Stopped
+from test_restarts import carried_on, ReconnectLink
+
+pytest.importorskip("wx")
+
+from test_chain_window import A, B, Frame as ChainFrame, go  # noqa: E402
+from test_transfer_window import Frame as TransferFrame, PAIR, PAYER, MAIN  # noqa: E402
+from unclefarmer.gui.mainparts import carryon, chain as chain_part, runs as runs_part  # noqa: E402
+from unclefarmer.gui.mainparts import transfer as transfer_part  # noqa: E402
+
+CARL = "Carl\x1fS1\x1f3"        # on the account of A, B, PAYER and MAIN
+EVE = "Eve\x1fS2\x1f4"          # ... too, on the other server
+SHARED = "farmers@example.com"
+ACCOUNTS = {A: SHARED, B: SHARED, CARL: SHARED, EVE: SHARED, PAYER: SHARED, MAIN: SHARED}
+
+
+@pytest.fixture(autouse=True)
+def later(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[Any]:
+    monkeypatch.setattr(paths, "PROFILES", str(tmp_path))
+    monkeypatch.setattr(chain, "CHAIN_FILE", str(tmp_path / "chain.json"))
+    put_off: list[Any] = []
+    for part in (chain_part, transfer_part):
+        monkeypatch.setattr(part.wx, "CallLater", lambda ms, fn, *a: put_off.append(fn))
+        monkeypatch.setattr(part.wx, "CallAfter", lambda fn, *a: put_off.append(fn))
+        monkeypatch.setattr(part.wx, "Timer", lambda owner: SimpleNamespace(
+            Start=lambda ms: None, Stop=lambda: None, IsRunning=lambda: False))
+    monkeypatch.setattr(daily, "plan", lambda app: (None, None))
+    real = settings.load_profile
+
+    def load(key: str) -> dict[str, Any]:
+        return {**real(key), "login_email": ACCOUNTS.get(key, "")}
+    monkeypatch.setattr(settings, "load_profile", load)
+    monkeypatch.setattr(runs_part, "account_in", lambda pid: ("", ""))
+    transfer.save_settings({**transfer.DEFAULTS, "payer": PAYER, "receiver": MAIN})
+    return put_off
+
+
+def once(put_off: list[Any]) -> None:
+    """One step of what was put off: a wait puts the next look off again, for ever."""
+    for fn in [put_off.pop(0) for _ in range(len(put_off))]:
+        fn()
+
+
+# ---------------------------------------------------------------- the character chain
+def chain_at_b(later: list[Any], *games: tuple[int, str | None]) -> ChainFrame:
+    """A chain whose next row is B (A is done today), with these games beside its own (7)."""
+    chain.save([chain.Row(A, "plan", "Monkey"), chain.Row(B, "plan", "Mermaid")], "stay")
+    chain.mark(A, 0.0)
+    f = ChainFrame(A)
+    f.games += [(pid, name, None) for pid, name in games]
+    f.start_chain()
+    once(later)
+    return f
+
+
+def test_the_chain_waits_while_the_account_is_in_another_game(later: list[Any]) -> None:
+    f = chain_at_b(later, (8, CARL))
+    assert f.logged_out == [] and f.started == [] and f.chain_state is not None and f.chain_state.phase == "held"
+    assert f.said[-1] == "Character chain: Bob - S1 is waiting: Carl - S1 is using the same account"
+    said = len(f.said)
+    once(later)
+    assert len(f.said) == said and f.logged_out == []               # said once, looked at again
+    assert runs_part.account_user(f, B, own_game=7) == "Carl - S1"       # the waiting chain counts for nobody
+    del f.games[1]                                                  # Carl's game closed
+    once(later)
+    assert f.logged_out == [(7, A)] and f.chain_state.phase == "logout" and f.chain_state.held == 0.0
+
+
+def test_a_row_held_for_a_quarter_of_an_hour_is_left_out(later: list[Any]) -> None:
+    f = chain_at_b(later, (8, CARL))
+    f.clock.advance(runs_part.ACCOUNT_MOST + 1)
+    go(later)
+    assert f.started == [] and f.logged_out == []
+    assert "Character chain: Bob - S1 didn't start: Carl - S1 is using the same account" in f.said
+    assert f.chain_state is None and any("couldn't farm today: Bob - S1" in s for s in f.said)
+
+
+def test_the_chain_s_own_game_holds_nothing_against_its_next_row(later: list[Any]) -> None:
+    f = chain_at_b(later)                                           # A, of the same account, is in it
+    assert f.logged_out == [(7, A)]
+
+
+def test_the_other_server_s_character_doesnt_hold_the_chain(later: list[Any]) -> None:
+    f = chain_at_b(later, (8, EVE))
+    assert f.logged_out == [(7, A)]
+
+
+@pytest.mark.parametrize("field, why", [
+    ("games", "Bob - S1 is in another game"),
+    ("runs", "Bob - S1's game is busy with Caves"),
+])
+def test_the_row_s_own_character_elsewhere_is_waited_for(later: list[Any], field: str, why: str) -> None:
+    chain.save([chain.Row(B, "plan", "Mermaid")], "stay")
+    f = ChainFrame(None)
+    if field == "games":
+        f.games.append((8, B, None))
+    else:
+        f.runs[8] = SimpleNamespace(profile=B, title="Caves")   # type: ignore[assignment]
+    f.start_chain()
+    once(later)
+    assert f.started == [] and f.said[-1] == "Character chain: Bob - S1 is waiting: " + why
+
+
+def test_the_row_in_the_chain_s_own_game_needs_no_login_and_starts(later: list[Any]) -> None:
+    chain.save([chain.Row(B, "plan", "Mermaid")], "stay")
+    f = ChainFrame(B)
+    f.games.append((8, CARL, None))                 # (whatever a stale row says: no login comes of it)
+    f.start_chain()
+    go(later)
+    assert [p for _pid, _item, p in f.started] == [B]
+
+
+def test_stop_ends_a_chain_that_waits(later: list[Any]) -> None:
+    f = chain_at_b(later, (8, CARL))
+    assert f.chain_active(7) and f.cancel_chain()
+    go(later)
+    assert f.chain_state is None and f.started == [] and f.logged_out == []
+
+
+def test_a_chain_row_s_lost_run_waiting_for_the_account_is_not_given_up_by_the_chain(later: list[Any]) -> None:
+    f = chain_at_b(later)
+    st = f.chain_state
+    assert st is not None and st.current is not None
+    st.phase, st.waiting = "", f.clock.time()
+    f.carry_held = {B: (f.clock.time(), "Carl is using the same account")}
+    f.clock.advance(chain_part.WAIT_MOST + 60)
+    f.chain_tick()
+    assert st.waiting == f.clock.time() and st.failed == {}
+
+
+# ---------------------------------------------------------------- the arnebia transfer
+def test_the_transfer_waits_while_the_account_is_in_another_game(later: list[Any]) -> None:
+    f = TransferFrame(None)
+    f.games.append((8, CARL, None))
+    f.start_transfer()
+    once(later)
+    assert f.halves == [] and f.transfer_job is not None and f.transfer_job.phase == "held"
+    assert f.said[-1] == "Arnebia transfer: Hero - S1 is waiting: Carl - S1 is using the same account"
+    said = len(f.said)
+    once(later)
+    assert len(f.said) == said and f.halves == []
+    del f.games[1]
+    once(later)
+    assert f.halves == [("give", PAYER)] and f.transfer_job.held == 0.0
+
+
+def test_a_transfer_held_for_a_quarter_of_an_hour_stops_and_keeps_its_place(later: list[Any]) -> None:
+    transfer.save_state(PAIR, transfer.State(stored=[5], spent=60000))
+    f = TransferFrame(None)
+    f.games.append((8, CARL, None))
+    f.start_transfer()
+    once(later)
+    f.clock.advance(runs_part.ACCOUNT_MOST + 1)
+    go(later)
+    assert f.transfer_job is None and f.halves == []
+    assert f.said[-1] == ("The arnebia transfer stopped: Carl - S1 is using the same account. "
+                          "Start carries on where it was.")
+    assert transfer.load_state(PAIR).stored == [5]
+
+
+def test_the_transfer_s_own_pair_doesnt_hold_it(later: list[Any]) -> None:
+    f = TransferFrame(PAYER)                    # the payer in its game, the main character's turn
+    transfer.save_state(PAIR, transfer.State(stored=[5]))
+    f.start_transfer()
+    go(later)
+    assert f.logged_out == [PAYER]
+
+
+def test_a_chain_and_a_transfer_of_one_account_never_wait_for_each_other(later: list[Any]) -> None:
+    chain.save([chain.Row(B, "plan", "Mermaid")], "stay")
+    c = ChainFrame(None)
+    c.start_chain()
+    job = transfer_part.Job(9, PAIR, phase="", character=PAYER)      # between two halves, in game 9
+    c.transfer_job = job
+    once(later)
+    assert c.chain_state is not None and c.chain_state.phase == "held"
+    t = TransferFrame(None)
+    t.chain_state = c.chain_state
+    t.transfer_job = job
+    t.games = [(9, None, None), (7, None, None)]
+    t.transfer_step()
+    go(later)
+    assert t.halves == [("give", PAYER)]                    # the waiting chain counts for nobody: it goes on
+
+
+# ---------------------------------------------------------------- a run carried on
+class Carry:
+    """What carry_one and carry_tick read of the main window."""
+    destroyed = False
+
+    def __init__(self, *games: tuple[int, str | None], queue: tuple[str, ...] = (A,)) -> None:
+        self.clock = Clock()
+        self.games = [(pid, name, "") for pid, name in games]
+        self.runs: dict[int, Any] = {}
+        self.said: list[str] = []
+        self.opened: list[str] = []
+        self.started: list[str] = []
+        self.carry_queue = [(key, {"item": "plan:Night"}, ("plan", "Night"), self.clock.time()) for key in queue]
+        self.carry_timer = None
+
+    def refresh_games(self) -> None: ...
+
+    def say(self, text: str, run: Any = None, event: bool = False) -> None:
+        self.said.append(text)
+
+    def item_label(self, item: tuple[str, str]) -> str:
+        return item[1]
+
+    def automatic_login_window(self, key: str, ours_only: bool = False) -> tuple[int | None, str]:
+        self.opened.append(key)
+        pid = next((g[0] for g in self.games if g[1] == key or not g[1]), None)
+        return pid, "" if pid is not None else "opening a game"
+
+    def start(self, pid: int, item: tuple[str, str], **kw: Any) -> str:
+        self.started.append(kw["profile"])
+        self.runs[pid] = SimpleNamespace(profile=kw["profile"], title=item[1])
+        return "started"
+
+
+for name in ("carry_one", "carry_tick", "cancel_carry_on", "_account_wait"):
+    setattr(Carry, name, getattr(carryon.CarryOnMixin, name))
+
+
+def test_a_run_carried_on_waits_for_the_account_and_says_so_once() -> None:
+    w = Carry((8, CARL), (9, None))
+    w.carry_tick()
+    assert w.started == [] and w.opened == []                   # no game is opened, nothing logged in
+    assert w.said == ["Night for Hero - S1 is waiting: Carl - S1 is using the same account"]
+    w.clock.advance(carryon.CARRY_MOST + 60)                    # longer than a game is waited for
+    w.carry_tick()
+    assert len(w.carry_queue) == 1 and len(w.said) == 1
+    del w.games[0]
+    w.carry_tick()
+    assert w.started == [A] and w.carry_queue == [] and w.carry_held == {}
+
+
+def test_it_is_given_up_after_a_quarter_of_an_hour_of_account_in_use() -> None:
+    resume.save(A, {"item": "plan:Night", "text": "x"})
+    w = Carry((8, CARL))
+    w.carry_tick()
+    w.clock.advance(runs_part.ACCOUNT_MOST)
+    w.carry_tick()
+    assert w.carry_queue == [] and w.carry_held == {} and resume.get(A) is None
+    assert w.said[-1] == "Couldn't carry on Night for Hero - S1: Carl - S1 is using the same account"
+
+
+def test_once_the_account_is_free_its_game_has_the_usual_time() -> None:
+    w = Carry((8, CARL))
+    w.carry_tick()
+    w.clock.advance(600.0)
+    w.carry_tick()
+    del w.games[0]                              # free, but its game is only being opened
+    w.clock.advance(1.0)
+    w.carry_tick()
+    assert len(w.carry_queue) == 1 and w.carry_queue[0][3] == w.clock.time() - 1.0
+
+
+def test_two_runs_of_one_account_waiting_to_carry_on_start_one_after_the_other() -> None:
+    w = Carry((9, None), (10, None), queue=(A, CARL))
+    w.carry_tick()
+    assert w.started == [A]                     # the second waits for the first, never both at once
+    assert [row[0] for row in w.carry_queue] == [CARL]
+    assert w.said == ["Night for Carl - S1 is waiting: Hero - S1 is using the same account"]
+
+
+def test_a_chain_waiting_for_its_lost_game_holds_nothing_itself() -> None:
+    # (its row is counted with the runs waiting to carry on: else one asked for before it would wait for
+    # the chain, and the chain's row for that one)
+    w = Carry((9, None), queue=(CARL, A))
+    w.chain_state = SimpleNamespace(current=SimpleNamespace(profile=A), phase="", waiting=1.0)  # type: ignore[attr-defined]
+    w.carry_tick()
+    assert w.started == [CARL]
+
+
+def test_stop_every_bot_forgets_a_wait_for_the_account() -> None:
+    w = Carry((8, CARL))
+    w.carry_tick()
+    assert w.cancel_carry_on() and w.carry_queue == [] and w.carry_held == {}
+
+
+def test_a_run_carried_on_through_a_server_outage_waits_for_the_account_too(monkeypatch: pytest.MonkeyPatch) -> None:
+    run, lines, waits = carried_on(monkeypatch, ["the server doesn't answer"] * 3)
+    run.profile = A
+    taken = iter([True, True, False])
+
+    def ours() -> bool:
+        return next(taken, False)
+    monkeypatch.setattr(run, "_ours_has_it", ours)
+    tries: list[str] = []
+    real = run._login_once
+
+    def once_(link: object, agent: int) -> None:
+        tries.append("login")
+        real(link, agent)                                   # type: ignore[arg-type]
+    monkeypatch.setattr(run, "_login_once", once_)
+    run._login_saved_character(ReconnectLink(), R.AGENT_LOGIN)          # type: ignore[arg-type]
+    # the first try finds no server; while another of our games has the account, no login is made
+    assert len(tries) == 1 + 2 + 1 and len(waits) == 5
+    assert sum("is played in another game on this PC" in line for line in lines) == 2
+
+
+def test_a_run_carried_on_that_finds_the_account_taken_for_long_is_opened_again(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    run, _lines, _waits = carried_on(monkeypatch, ["the server doesn't answer"])
+    run.profile = A
+    monkeypatch.setattr(run, "_ours_has_it", lambda: True)
+    away = R.restarts.Outage.MOST
+    with pytest.raises(Stopped, match="another game on this PC"):
+        run._login_saved_character(ReconnectLink(), R.AGENT_LOGIN)      # type: ignore[arg-type]
+    assert away and run.login_refused                   # (6 hours of it: the game isn't opened again)

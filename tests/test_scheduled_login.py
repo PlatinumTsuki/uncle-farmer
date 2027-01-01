@@ -144,7 +144,6 @@ def test_an_empty_chain_or_transfer_holds_nothing(monkeypatch: pytest.MonkeyPatc
 def test_a_character_logged_out_for_a_while_keeps_its_account(monkeypatch: pytest.MonkeyPatch) -> None:
     def waits(_frame: Any) -> dict[int, str]:
         return {1: BOB}
-    monkeypatch.setattr(scheduling, "waiting_games", waits)
     monkeypatch.setattr(runs_part, "waiting_games", waits)
     held_by(Window((1, None), (2, None)), monkeypatch, "Bob - S1")
 

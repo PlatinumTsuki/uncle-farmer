@@ -383,7 +383,11 @@ farming list, its farming and its After farming list, as Run, Autopilot has it),
 A Gathering row uses that character's **Tools → Gathering** settings and learned profession. It can run
 after the daily farming cutoff and does not repeat based on spare drop time. Only characters whose
 account the bot knows can be added: log in to each one once by hand. Characters can be on the same account
-or on different ones.
+or on different ones. The game lets an account in only once on each server, so before it logs a character
+in, the chain looks: while that character is in another game, or another character of its account is on
+that server, the chain waits and says why, up to 15 minutes; then it leaves that character out and goes
+on. Two characters of one account on two different servers can be in together, and don't wait for each
+other.
 
 **Start the chain** works in the game selected in the Games list. The bot takes the first character not
 done today (the game's day, 00:00 GMT to 00:00 GMT). When another character is in the game, it logs that
@@ -426,7 +430,7 @@ While a plan or a script runs, Uncle Farmer keeps note of where it is, every 20 
 
 **When the game is lost in the middle of a run** (it closed, crashed or froze, or the server logged the character out and logging back in failed), Uncle Farmer closes that game if it is still open, opens a new one, logs in to the same character and carries on where the run was. It says so each time. This happens at most 3 times a day of the game (00:00 GMT to 00:00 GMT) for each character; after that the run ends there. The character's account must be known: log in to it once by hand. To turn this off: **File → Settings → Farming day → When a game is lost during a run**.
 
-When someone logs in to the same account from another PC, the game puts your character out ("Account is logging in elsewhere, you have been replaced offline"). Most of the time they didn't know it was farming, so Uncle Farmer says "Hero was logged in from somewhere else: taking it back", logs it back in inside the same game and carries on. That puts the other person out. If they insist, and the character was taken three times in a row without staying ten minutes, the next tries are five minutes apart. To let someone play the character, pause or stop its run first: the bot never takes it back then. Nor does it when the account is played in another game on the same PC: the run ends there. If the server refuses the account itself (banned, the game too old, the PC's clock wrong), the run ends and says why, and the game isn't opened again.
+When someone logs in to the same account from another PC, the game puts your character out ("Account is logging in elsewhere, you have been replaced offline"). Most of the time they didn't know it was farming, so Uncle Farmer says "Hero was logged in from somewhere else: taking it back", logs it back in inside the same game and carries on. That puts the other person out. If they insist, and the character was taken three times in a row without staying ten minutes, the next tries are five minutes apart. To let someone play the character, pause or stop its run first: the bot never takes it back then. Nor does it when the account is played on the same server in another game on the same PC: the run ends there. If the server refuses the account itself (banned, the game too old, the PC's clock wrong), the run ends and says why, and the game isn't opened again.
 
 When only the connection dropped (your internet for a few minutes, say), the game is not closed at once: Uncle Farmer logs back in inside the same game, again and again. If the server answers but the login keeps failing for 5 minutes, the game is closed and opened again. Before each try the log says what the game shows ("the game shows: ..."), and after a failed one why it failed ("logging back in didn't work: ..."). A game that came back on line by itself while the run was ending is carried on in, not closed.
 
@@ -436,7 +440,7 @@ The game also says it in the chat: the announcement an hour before, "The server 
 
 Once the server is away, announced or not, the bot says so and waits for it in the same game: a try every 10 seconds for five minutes, every minute up to half an hour, then every five minutes, for six hours at most and never past the end of the farming day. "the server is back after 12 minutes: going on" means the run carries on where it was. A server that crashed may leave your character in a world where nothing works: no hit lands, no NPC answers. When the server has answered nothing for about a minute and a half (three and a half in a dungeon), the bot logs out with the setting menu's Switch account and waits in the same way. Don't press Log in again and again meanwhile: the game hangs while it looks for the server, and keeps every key for afterwards. The wait isn't counted in the run's results, but a farm's own time limit goes on. Stop and Pause work as usual meanwhile.
 
-**When Uncle Farmer itself stopped under a run** (you closed it, an update restarted it, or the computer restarted), the next time it starts it shows the runs that didn't finish. They carry on where they were after 10 seconds; press **Carry on now** to start them at once, or **Don't carry on** (Escape) to forget them. A game is opened and logged in to when the character isn't in one, as a schedule does. A run that was cut off while its After farming list was under way carries on with the steps that were left, without farming again; and "back to start" still means where the run first started, not where it was carried on. The same goes for a game lost during that list: it is opened again like any lost game. A run cut off while the `on_stop` block of its script was running (the After farming steps of Run → Autopilot's "One script of the day" are in one) carries on with what is left of that block, without running the script again and without the steps that were done; the line that was under way starts again, and the run ends the way it would have. (One exception: when the script had ended on a problem, and the game is then found frozen, the server dead or the game already gone as the end began, the script carries on from where it was, as before, and its `on_stop` runs again after it.)
+**When Uncle Farmer itself stopped under a run** (you closed it, an update restarted it, or the computer restarted), the next time it starts it shows the runs that didn't finish. They carry on where they were after 10 seconds; press **Carry on now** to start them at once, or **Don't carry on** (Escape) to forget them. A game is opened and logged in to when the character isn't in one, as a schedule does. While another character of the same account is on that server, the run waits and says who has the account, up to 15 minutes, as a schedule does; so does a run carried on after its game was lost. A run that was cut off while its After farming list was under way carries on with the steps that were left, without farming again; and "back to start" still means where the run first started, not where it was carried on. The same goes for a game lost during that list: it is opened again like any lost game. A run cut off while the `on_stop` block of its script was running (the After farming steps of Run → Autopilot's "One script of the day" are in one) carries on with what is left of that block, without running the script again and without the steps that were done; the line that was under way starts again, and the run ends the way it would have. (One exception: when the script had ended on a problem, and the game is then found frozen, the server dead or the game already gone as the end began, the script carries on from where it was, as before, and its `on_stop` runs again after it.)
 
 A run is carried on only the same day of the game, and only with the same plan or script: one you edited since starts from its beginning. Lines such as `stop_when` and `keep_drop` count again on the way, so a time limit still counts the minutes already farmed. A run you stopped with **Stop**, one that finished, or one that ended on an error is never carried on.
 
@@ -1969,7 +1973,9 @@ The lap's place is saved after every step, and each action is noted just before 
 stop in between (Stop, a lost game) is settled from what the bag and the storage show at the next
 start, so no piece bought is ever forgotten. **Stop** stops the transfer, between two halves too, and
 **Start** carries on where it was. When the merchant says it sells no more for now, the payer goes on
-half an hour later (at most four times in a row).
+half an hour later (at most four times in a row). While the character whose turn it is can't be logged in
+(it is in another game, or another character of the account is on its server), the transfer waits and says
+why, up to 15 minutes; then it stops, and **Start** carries on where it was.
 
 The Soul Storehouse has 30 places, your account's own pieces included. When it is full, the bot says so
 and the pieces that didn't fit wait in the payer's bag for the next lap; from then on a lap buys no
@@ -2635,7 +2641,7 @@ Uncle Farmer allows only one bot run at a time for each game window.
 
 If the character's game is already busy with another run, or its game window isn't open, the schedule waits for up to 15 minutes.
 
-It also waits when another character of the same account is in one of your games: the game lets an account in only once, so logging the scheduled character in would put the other one out. Uncle Farmer says who is using the account.
+It also waits when another character of the same account is on the same server in one of your games: the game lets an account in only once on each server, so logging the scheduled character in would put the other one out. Uncle Farmer says who is using the account.
 
 If the game is still unavailable after that time, the scheduled run is skipped. The History records the reason.
 

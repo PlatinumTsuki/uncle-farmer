@@ -224,7 +224,10 @@ class State:
     rows: list[Row]
     end: str = "stay"
     current: Row | None = None
-    phase: str = ""                    # "logout" while the game is logged out, "run" while a row runs
+    phase: str = ""                    # "logout" while the game is logged out, "run" while a row runs, "held"
+    held: float = 0.0                  # ... while the current row waits for its account, since then
+    held_row: str = ""                 # that row's character
+    held_why: str = ""                 # what was last said of the wait
     failed: dict[str, int] = field(default_factory=lambda: dict[str, int]())
     advance: bool = False              # `next` by private message: this row is done, go on
     waiting: float = 0.0               # a lost game being opened again since then (0: not waiting)

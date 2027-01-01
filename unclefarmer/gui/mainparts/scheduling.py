@@ -8,7 +8,6 @@ that needs a login, it waits while the character's account is in use (login_wait
 from __future__ import annotations
 
 import datetime as dt
-from typing import Any
 
 import wx
 
@@ -19,30 +18,9 @@ from ...engine.runner import Run
 from ...i18n import _
 from ..schedules import SchedulesDialog
 from .base import FrameParts, profile_of
-from .runs import account_holders, chain_owns, owner_note, waiting_games
+from .runs import chain_owns, login_wait, owner_note
 
 TICK_MS = 20_000          # how often the schedules are looked at
-
-
-def account_user(frame: Any, profile: str) -> str | None:
-    """Another character that has this one's account (runs.account_holders), as the player knows it, or
-    None."""
-    other = next(iter(account_holders(frame, profile)), None)
-    return settings.profile_display(other[0]) if other else None
-
-
-def login_wait(frame: Any, profile: str, who: str) -> str | None:
-    """Why a schedule mustn't log this character in just now, or None. Nothing holds back one that is
-    already in a game, or logs back in by itself: no login comes of the schedule then."""
-    frame.refresh_games()
-    there = [*(name for _pid, name, _where in frame.games), *waiting_games(frame).values()]
-    if any(settings.is_profile_of(name, profile) for name in there):
-        return None
-    run = next((r for r in frame.runs.values() if settings.is_profile_of(r.profile, profile)), None)
-    if run is not None:     # logging in right now: a second login of it would put that one out
-        return _("{who}'s game is busy with {what}", who=who, what=run.title)
-    other = account_user(frame, profile)
-    return _("{other} is using the same account", other=other) if other else None
 
 
 class SchedulingMixin(FrameParts):

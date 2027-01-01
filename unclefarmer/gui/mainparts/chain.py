@@ -27,6 +27,7 @@ from ...i18n import _
 from ...link import AgentError, AgentLink
 from ..autopilot import plan_text
 from .base import FrameParts, Item
+from .runs import ACCOUNT_MOST, game_login_wait
 
 if TYPE_CHECKING:
     from ...engine.runner import Run
@@ -188,6 +189,14 @@ class ChainMixin(FrameParts):
             self.say(why, event=True)
             self.chain_later(st)
             return
+        if not (who and settings.is_profile_of(who, row.profile)):     # a login is to come
+            held = game_login_wait(self, st.pid, row.profile)
+            if held is not None:
+                self.chain_hold(st, row, held)
+                return
+        st.held = 0.0
+        if st.phase == "held":
+            st.phase = ""
         if who and not settings.is_profile_of(who, row.profile):
             st.phase = "logout"
             self.say(_("Character chain: logging {old} out for {new}", old=settings.profile_display(who),
@@ -217,6 +226,25 @@ class ChainMixin(FrameParts):
             return
         self.say(_("Character chain: {name}, {what}", name=settings.profile_display(row.profile),
                    what=self.item_label(item)), event=True)
+
+    def chain_hold(self, st: chain.State, row: chain.Row, why: str) -> None:
+        """The row's character can't be logged in just now (its account is in use): the chain waits for it
+        as a schedule does, then leaves the row out. Said once for each reason."""
+        now = self.clock.time()
+        name = settings.profile_display(row.profile)
+        if not st.held or st.held_row != row.profile:
+            st.held, st.held_row, st.held_why = now, row.profile, ""
+        if now - st.held >= ACCOUNT_MOST:
+            st.held, st.phase = 0.0, ""
+            st.failed[row.profile] = chain.TRIES
+            self.say(_("Character chain: {name} didn't start: {why}", name=name, why=why), event=True)
+            self.chain_later(st)
+            return
+        st.phase = "held"          # (meanwhile this chain holds no account of its own: runs.account_holders)
+        if why != st.held_why:
+            st.held_why = why
+            self.say(_("Character chain: {name} is waiting: {why}", name=name, why=why), event=True)
+        self.chain_later(st, TICK_MS)
 
     def chain_row_off(self, row: chain.Row) -> str | None:
         """Why the row has nothing to run today, as the line to say (None: it has something). A row whose plan
@@ -340,6 +368,10 @@ class ChainMixin(FrameParts):
             return
         now = self.clock.time()
         if st.waiting:
+            if st.current is not None and any(settings.same_character(key, st.current.profile)
+                                              for key in getattr(self, "carry_held", ())):
+                st.waiting = now          # its run waits for the account: the carry-on limits that wait itself
+                return
             if now - st.waiting > WAIT_MOST or (st.current is not None and not self.chain_revived(st.current.profile)
                                                  and now - st.waiting > 60):
                 st.waiting = 0.0

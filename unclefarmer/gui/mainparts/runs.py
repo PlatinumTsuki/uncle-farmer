@@ -22,6 +22,8 @@ LOGIN_OPEN_RETRY = 90.0
 LOGIN_START_MOST = 240.0     # seconds a game we opened has to show its agent before it is closed
 LOGIN_TICK_MS = 10_000       # how often a script waiting for its character's game is tried again
 LOGIN_WAIT_MOST = 300.0      # seconds one waits for that game before it is given up
+# ... and for an account in use, before a run carried on, a chain's row or a transfer is given up: as a schedule does
+ACCOUNT_MOST = schedule.LATE.total_seconds()
 
 
 def waiting_games(frame: FrameParts) -> dict[int, str]:
@@ -118,19 +120,21 @@ def saved_account(profile: str | None) -> str:
     return email.lower() if isinstance(email, str) else ""
 
 
-def account_holders(frame: Any, profile: str, *, waiting_scripts: bool = True) -> list[tuple[str, bool]]:
+def account_holders(frame: Any, profile: str, *, waiting_scripts: bool = True, queue: list[Any] | None = None,
+                    own_game: int | None = None) -> list[tuple[str, bool]]:
     """The other characters that have this one's account on its server, each with whether a run plays it.
     The game lets an account in once on each server: a second login puts the first one out, and the run it
-    had stops there. So one in an open game counts, and one about to be logged in: logged out for a while,
-    a run's, a run waiting to carry on, the character chain's or the arnebia transfer's of the moment, and
-    (waiting_scripts) a script waiting for its game."""
+    had stops there. So one in an open game counts (but not in own_game, which is logged out first), and
+    one about to be logged in: logged out for a while, a run's, a run waiting to carry on (queue: those of
+    them to count, all by default), the character chain's or the arnebia transfer's of the moment (unless
+    that one is itself waiting for the account), and (waiting_scripts) a script waiting for its game."""
     account = saved_account(profile)
     if not account:
         return []
     server = settings.profile_server(profile)
     in_games: list[tuple[str | None, bool]] = []
     for pid, name, _where in frame.games:
-        if not name:
+        if not name or pid == own_game:
             continue
         said, live = account_in(pid)       # (what the game says counts over what was saved for its character)
         if same_login(account, server, said or saved_account(name), live or settings.profile_server(name)):
@@ -138,19 +142,59 @@ def account_holders(frame: Any, profile: str, *, waiting_scripts: bool = True) -
     coming: list[tuple[str | None, bool]] = [
         *((key, False) for key in waiting_games(frame).values()),
         *((run.profile, True) for run in frame.runs.values()),
-        *((row[0], False) for row in getattr(frame, "carry_queue", ())),
+        *((row[0], False) for row in (getattr(frame, "carry_queue", ()) if queue is None else queue)),
         *((key, False) for key in getattr(frame, "carry_closing", ()))]
     if waiting_scripts:
         coming += [(key, False) for key in getattr(frame, "login_starts", ())]
     chain: Any = getattr(frame, "chain_state", None)
-    if chain is not None and chain.current is not None:
+    # (one whose row's lost game is being opened again is counted with the runs waiting to carry on)
+    if (chain is not None and chain.current is not None and getattr(chain, "phase", "") != "held"
+            and not getattr(chain, "waiting", 0.0)):
         coming.append((chain.current.profile, False))
     transfer: Any = getattr(frame, "transfer_job", None)
-    if transfer is not None:
+    if transfer is not None and getattr(transfer, "phase", "") != "held":
         coming.append((transfer.character, False))
     holders = in_games + [(key, running) for key, running in coming
                           if key and same_login(account, server, saved_account(key), settings.profile_server(key))]
     return [(key, running) for key, running in holders if key and not settings.is_profile_of(key, profile)]
+
+
+def account_user(frame: Any, profile: str, queue: list[Any] | None = None,
+                 own_game: int | None = None) -> str | None:
+    """Another character that has this one's account (account_holders), as the player knows it, or None."""
+    other = next(iter(account_holders(frame, profile, queue=queue, own_game=own_game)), None)
+    return settings.profile_display(other[0]) if other else None
+
+
+def login_wait(frame: Any, profile: str, who: str, queue: list[Any] | None = None) -> str | None:
+    """Why this character mustn't be logged in just now (a schedule, a run carried on), or None. Nothing
+    holds back one that is already in a game, or logs back in by itself: no login comes of it then."""
+    frame.refresh_games()
+    there = [*(name for _pid, name, _where in frame.games), *waiting_games(frame).values()]
+    if any(settings.is_profile_of(name, profile) for name in there):
+        return None
+    run = next((r for r in frame.runs.values() if settings.is_profile_of(r.profile, profile)), None)
+    if run is not None:     # logging in right now: a second login of it would put that one out
+        return _("{who}'s game is busy with {what}", who=who, what=run.title)
+    other = account_user(frame, profile, queue)
+    return _("{other} is using the same account", other=other) if other else None
+
+
+def game_login_wait(frame: Any, pid: int, profile: str) -> str | None:
+    """Why the character chain or the arnebia transfer mustn't log this character in to its own game
+    (pid) just now, or None: it is in another game, or on its way into one, or another character of its
+    account is. What is in the chain's or transfer's game itself is logged out first, and holds nothing."""
+    name = settings.profile_display(profile)
+    if any(game != pid and settings.is_profile_of(who, profile) for game, who, _where in frame.games):
+        return _("{name} is in another game", name=name)
+    if any(game != pid and settings.is_profile_of(who, profile) for game, who in waiting_games(frame).items()):
+        return _("{name} is logged out for a while and logs back in by itself", name=name)
+    run = next((r for game, r in frame.runs.items()
+                if game != pid and settings.is_profile_of(r.profile, profile)), None)
+    if run is not None:
+        return _("{who}'s game is busy with {what}", who=name, what=run.title)
+    other = account_user(frame, profile, own_game=pid)
+    return _("{other} is using the same account", other=other) if other else None
 
 
 def opening_for(frame: FrameParts, profile: str) -> bool:

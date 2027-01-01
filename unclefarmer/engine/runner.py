@@ -564,8 +564,15 @@ class Run(threading.Thread):
         stop_at = daily.plan(settings.load_app())[0] if farms and self.schedule is not None else None
         later = list(SCHEDULED_AGAIN)
         tried = False                                          # (a scheduled run's, once a try has failed)
+        said_busy = False
         while True:
+            busy = False
             try:
+                if away is not None and self.resume_row is not None and self._ours_has_it():
+                    # (carried on, the server away meanwhile: another of our characters may have taken the
+                    # account since - it is waited for, never put out)
+                    busy = True
+                    raise Stopped(self._account_elsewhere())
                 if tried and self._in_by_now(link, agent):
                     return
                 self._login_once(link, agent)
@@ -587,20 +594,34 @@ class Run(threading.Thread):
                         raise
                     away = restarts.Outage(now)
                     self.log(_("the server doesn't answer: waiting for it to come back"), speak=True)
-                day_end = daily.plan(settings.load_app())[0]
-                if away.stuck(now, restarts.no_server(str(e))):
+                if away.stuck(now, busy or restarts.no_server(str(e))):
                     raise                      # it is back, and the login fails: the game is opened again
-                if away.over(now):
-                    self.login_refused = takeback.ELSEWHERE       # opening the game again is no use
-                    raise Stopped(_("the server didn't come back in {n} hours", n=round(away.MOST / 3600))) from e
-                if farms and day_end is not None and now + away.gap(now) >= day_end.timestamp():
-                    self.login_refused = takeback.ELSEWHERE
-                    raise Stopped(_("the server didn't come back, and the day's farming is over")) from e
-                self.log(_("logging back in didn't work: {why}", why=restarts.in_words(str(e))))
-                if restarts.sit(away.gap(now), self.stop_event.wait, link):
-                    raise Stopped(_("stopped by you")) from e
+                self._sit_for_the_server(link, away, e, farms, busy, said_busy)
+                said_busy = said_busy or busy
             else:
                 return
+
+    def _sit_for_the_server(self, link: AgentLink, away: restarts.Outage, failed: Stopped, farms: bool,
+                            busy: bool, said: bool) -> None:
+        """One wait for a server that doesn't answer, until its next try; raised when it is no use any
+        more: too long, or the day's farming is over (farms). busy: the try wasn't made, another of our
+        games has the account (said: told aloud already)."""
+        now = time.time()
+        day_end = daily.plan(settings.load_app())[0]
+        if away.over(now):
+            self.login_refused = takeback.ELSEWHERE       # opening the game again is no use
+            raise Stopped(str(failed) if busy else
+                          _("the server didn't come back in {n} hours", n=round(away.MOST / 3600))) from failed
+        if farms and day_end is not None and now + away.gap(now) >= day_end.timestamp():
+            self.login_refused = takeback.ELSEWHERE
+            raise Stopped(str(failed) if busy else
+                          _("the server didn't come back, and the day's farming is over")) from failed
+        if busy:
+            self.log(str(failed), speak=not said)
+        else:
+            self.log(_("logging back in didn't work: {why}", why=restarts.in_words(str(failed))))
+        if restarts.sit(away.gap(now), self.stop_event.wait, link):
+            raise Stopped(_("stopped by you")) from failed
 
     def _sit_for_another_try(self, link: AgentLink, failed: Stopped, later: list[float],
                              stop_at: dt.datetime | None) -> None:
@@ -622,9 +643,12 @@ class Run(threading.Thread):
         if link.json("mem state" if agent >= AGENT_STATE else "mem").get("ok"):
             return True
         if self._ours_has_it():
-            raise Stopped(_("{name}'s account is played in another game on this PC",
-                            name=settings.profile_display(self.profile or "")))
+            raise Stopped(self._account_elsewhere())
         return False
+
+    def _account_elsewhere(self) -> str:
+        return _("{name}'s account is played in another game on this PC",
+                 name=settings.profile_display(self.profile or ""))
 
     def _login_once(self, link: AgentLink, agent: int) -> None:
         if agent < AGENT_LOGIN:

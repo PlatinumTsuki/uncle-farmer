@@ -18,7 +18,7 @@ from conftest import Clock
 pytest.importorskip("wx")
 
 from unclefarmer.gui import main as gui_main  # noqa: E402
-from unclefarmer.gui.mainparts import runs as runs_part, scheduling  # noqa: E402
+from unclefarmer.gui.mainparts import runs as runs_part  # noqa: E402
 from unclefarmer.gui.mainparts.base import LoginStart  # noqa: E402
 
 HERO = settings.character_profile("Hero", 7, "S1")
@@ -573,8 +573,8 @@ def test_the_pause_key_in_another_game_runs_what_its_character_ran_last() -> Non
 def test_a_schedule_waits_for_a_script_about_to_log_the_account_in() -> None:
     frame = Frame()
     frame.login_starts[BOB] = waiting_for(NIGHT)
-    assert scheduling.account_user(frame, HERO) == "Bob - S1"
-    assert scheduling.account_user(frame, BOB) is None
+    assert runs_part.account_user(frame, HERO) == "Bob - S1"
+    assert runs_part.account_user(frame, BOB) is None
 
 
 def test_the_computer_isn_t_shut_down_while_a_script_waits() -> None:

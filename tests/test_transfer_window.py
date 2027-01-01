@@ -86,7 +86,8 @@ class Frame:
 
 
 for name in ("start_transfer", "cancel_transfer", "transfer_later", "transfer_step", "transfer_logged_out",
-             "transfer_run_ended", "transfer_tick", "transfer_over", "transfer_owns", "transfer_active"):
+             "transfer_run_ended", "transfer_tick", "transfer_over", "transfer_owns", "transfer_active",
+             "transfer_hold"):
     setattr(Frame, name, getattr(part.TransferMixin, name))
 
 

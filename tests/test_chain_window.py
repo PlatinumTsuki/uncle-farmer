@@ -106,7 +106,7 @@ class Frame:
 
 for name in ("start_chain", "cancel_chain", "chain_next", "chain_step", "chain_item", "chain_logged_out",
              "chain_run_ended", "chain_tick", "chain_over", "chain_owns", "chain_adopt", "chain_later",
-             "chain_active", "chain_revived", "chain_log", "chain_row_off"):
+             "chain_active", "chain_revived", "chain_log", "chain_row_off", "chain_hold"):
     setattr(Frame, name, getattr(part.ChainMixin, name))
 
 

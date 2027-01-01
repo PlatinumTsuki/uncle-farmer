@@ -4,6 +4,7 @@ schedule does - and given CARRY_MOST seconds to get going before it is given up.
 
 from __future__ import annotations
 
+import itertools
 from typing import Any
 
 import wx
@@ -15,6 +16,7 @@ from ...i18n import _
 from .. import agentfix
 from ..carryon import CarryOnDialog
 from .base import FrameParts, Item
+from .runs import ACCOUNT_MOST, login_wait
 
 CARRY_TICK_MS = 10_000     # how often the runs waiting to carry on are tried again
 CARRY_MOST = 300.0         # seconds one may wait for its game before it is given up
@@ -39,6 +41,15 @@ def _ours(frame: Any) -> set[str]:
         ours = set()
         frame.carry_ours = ours
     return ours
+
+
+def _held(frame: Any) -> dict[str, tuple[float, str]]:
+    """{character: (since when, why)} of the runs waiting to carry on while their account is in use."""
+    held: dict[str, tuple[float, str]] | None = getattr(frame, "carry_held", None)
+    if held is None:
+        held = {}
+        frame.carry_held = held
+    return held
 
 
 def _say_gone(frame: Any, item: Item, key: str) -> None:
@@ -73,6 +84,7 @@ class CarryOnMixin(FrameParts):
     carry_queue: list[Waiting]
     carry_timer: wx.Timer | None = None
     carry_ours: set[str]          # characters whose lost run carries on only in a game we opened
+    carry_held: dict[str, tuple[float, str]]     # the waits for an account in use (_held)
 
     def cancel_carry_on(self, key: str | None = None) -> bool:
         """Stop: the runs waiting to carry on (key: that character's only) won't. True if any was."""
@@ -86,6 +98,7 @@ class CarryOnMixin(FrameParts):
         for who, _row, item, _since in gone:
             resume.clear(who)
             _ours(self).discard(who)
+            _held(self).pop(who, None)
             self.say(_("{what} for {name} won't carry on.", what=self.item_label(item),
                        name=settings.profile_display(who)))
         for who in closing:                # still being closed: its game won't be opened again
@@ -157,19 +170,44 @@ class CarryOnMixin(FrameParts):
             if why is None:
                 _ours(self).discard(key)
                 continue
-            if now - since >= CARRY_MOST:
+            held = _held(self).get(key)
+            if held is not None:
+                since = now          # the time for its game counts from when the account is free
+            if now - (held[0] if held else since) >= (ACCOUNT_MOST if held else CARRY_MOST):
                 self.say(_("Couldn't carry on {what} for {name}: {why}", what=self.item_label(item),
                            name=settings.profile_display(key), why=why), event=True)
                 resume.clear(key)
                 _ours(self).discard(key)
+                _held(self).pop(key, None)
                 continue
             left.append((key, row, item, since))
         self.carry_queue = left
         if not left and self.carry_timer is not None:
             self.carry_timer.Stop()
 
+    def _account_wait(self, key: str, item: Item) -> str | None:
+        """Why this one's character mustn't be logged in yet (its account is in use, as for a schedule), or
+        None. Only those asked for before it count among the runs waiting to carry on: two of one account
+        never wait for each other. Said once for each reason."""
+        queue: list[Waiting] = getattr(self, "carry_queue", [])
+        ahead = list(itertools.takewhile(lambda w: w[0] != key, queue))
+        why = login_wait(self, key, settings.profile_display(key), queue=ahead)
+        held = _held(self)
+        if why is None:
+            held.pop(key, None)
+            return None
+        since, said = held.get(key, (self.clock.time(), ""))
+        held[key] = (since, why)
+        if why != said:
+            self.say(_("{what} for {who} is waiting: {why}", what=self.item_label(item),
+                       who=settings.profile_display(key), why=why), event=True)
+        return why
+
     def carry_one(self, key: str, row: dict[str, Any], item: Item) -> str | None:
         """Start one where it was: None once it runs, else why it still waits."""
+        held = self._account_wait(key, item)           # (before a game is opened for it)
+        if held is not None:
+            return held
         pid, waiting = self.automatic_login_window(key, ours_only=key in _ours(self))
         if pid is None:
             return waiting or _("{name} isn't logged in to one available game", name=settings.profile_display(key))
