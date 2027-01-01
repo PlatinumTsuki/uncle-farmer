@@ -694,6 +694,8 @@ class TravelMixin(Parts):
         can't reach is left out at once, and the whole skill after SPELL_TRIES broken channels.
         Among monsters with no shield left, or broken off behind one: not cast from there (teleshield)."""
         mid = self.map_id()
+        if teleshield.unshielded_here(as_bot(self), mid, leg, avoid):
+            return              # given up before a step to its casting spot: the trip plans again
         got = self.cast_teleport(leg, or_walk=teleshield.NO_OTHER_WAY not in avoid)
         if got == teleshield.WALK:
             teleshield.go_on_foot(avoid, mid)
@@ -755,7 +757,7 @@ class TravelMixin(Parts):
             if not isinstance(key, str):
                 return key
             self.log(_("casting {skill} to {place}", skill=skill, place=place))
-            d = self._teleport_menu(key, guard)
+            d = self._teleport_menu(key, guard, skill if slot is None else "")
             if d is None:
                 if slot is None:
                     self.log(_("{skill} opened no menu from the skills panel (cooling down, or the game ignored "
@@ -795,32 +797,34 @@ class TravelMixin(Parts):
                       guard: str) -> str | bool | None:
         """The key that opens the teleport's menu, its skill page turned to or its row under the
         cursor again (the shield may have moved it). Behind a shield, the global cooldown after it is
-        waited out and any window closed before the key. Not a str: cast_teleport's answer."""
+        waited out and any window closed first, so that the cursor is checked right before the key.
+        Not a str: cast_teleport's answer."""
+        if guard:
+            teleshield.wait_free(as_bot(self))
+            self.close_text_box()
+            if not self.close_dialogs():
+                return None
         if slot is None:
             selected = self._select_in_panel(skill)
             if selected is None and guard:
                 selected = self._select_in_panel(skill)     # the shield's seconds run: once more now
             if selected is not True:
                 return selected
-            key = "space"
-        else:
-            sb, x = slot
-            page = (x["slot"] - 1) // 10
-            if sb.page() != page and not sb.flip_to(page):
-                return False
-            key = str(x.get("still") or x["key"])
-        if guard:
-            teleshield.wait_free(as_bot(self))
-            self.close_text_box()
-            if not self.close_dialogs():
-                return None
-        return key
+            return "space"
+        sb, x = slot
+        page = (x["slot"] - 1) // 10
+        if sb.page() != page and not sb.flip_to(page):
+            return False
+        return str(x.get("still") or x["key"])
 
-    def _teleport_menu(self, key: str, guard: str) -> dict[str, Any] | None:
+    def _teleport_menu(self, key: str, guard: str, panel_skill: str) -> dict[str, Any] | None:
         """The teleport's key, and its menu (None: none came). Behind a shield, which wears off
-        meanwhile, the key is pressed once more at once rather than the try given up."""
+        meanwhile, the key is pressed once more at once rather than the try given up - from the skills
+        panel (panel_skill) only with the cursor put and checked on its row again: Space on another
+        row would cast that skill."""
         for again, seconds in enumerate((2.0, 4.0) if guard else (4.0,)):
-            if again and not self.close_dialogs():
+            if again and not (self.close_dialogs()
+                              and (not panel_skill or self._select_in_panel(panel_skill) is True)):
                 break
             self.key(key)
             d = self.wait_dialog(seconds)

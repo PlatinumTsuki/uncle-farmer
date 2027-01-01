@@ -153,6 +153,32 @@ def test_an_errand_is_weighed_by_the_way_the_trip_will_take(monkeypatch: pytest.
     assert legs and cost is not None and tripplan.into_poison(legs) is cross
 
 
+def test_an_errand_without_the_skill_here_goes_round_polson_wetland_too(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The skill can't be cast here (no shield among monsters): the way weighed without it is the trip's too,
+    round Polson Wetland when it can't be crossed."""
+    def reading(_b: object) -> tripplan.Reading:
+        return tripplan.Reading(spells=(("Teleportation", "holy blood square"),), can_cross=lambda: False)
+
+    def further(_map: int, _cell: tuple[float, float]) -> frozenset[int]:
+        return frozenset({ROUND})
+
+    def anywhere(_b: object, _spells: object) -> Any:
+        return further
+
+    def plan(*_a: Any, cast_from: frozenset[int] | None = None, avoid: set[Any] | None = None, **_k: Any) -> Any:
+        if cast_from is None:
+            return [{"do": "skill", "skill": "Teleportation", "dest": WATER_CAVE}], 10.0
+        if avoid:
+            return [exit_to(FERTILE_WILDS, ROUND), exit_to(ROUND, WATER_CAVE)], 50.0
+        return [exit_to(FERTILE_WILDS, POLSON), exit_to(POLSON, WATER_CAVE)], 20.0
+    monkeypatch.setattr(town, "reading_of", reading)
+    monkeypatch.setattr(town.teleshield, "for_choosing", anywhere)
+    monkeypatch.setattr(town.travel, "plan_for_profile", plan)
+    bot = types.SimpleNamespace(p={}, me=lambda: square(ROCK_CITY))
+    legs, cost = town._planner(as_bot(bot))(FERTILE_WILDS, (1.0, 1.0), WATER_CAVE, None)
+    assert legs and not tripplan.into_poison(legs) and cost == 50.0
+
+
 @pytest.mark.parametrize("have, crossable", [([], False), ([SWIFT], True), (None, True)])
 def test_the_walk_window_s_route_asks_the_beasts_as_the_trip_does(have: list[dict[str, Any]] | None,
                                                                  crossable: bool) -> None:

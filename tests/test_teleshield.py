@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 
 from conftest import as_bot, Clock, failing, ME, returning, stand_in
-from unclefarmer import atlas, gamekeys, settings, travel
+from unclefarmer import atlas, dangerzones, gamekeys, settings, travel
 from unclefarmer.engine import beasts, combat, teleshield, teleskill, town
 from unclefarmer.engine.botparts.base import Stopped
 
@@ -477,6 +477,126 @@ def test_a_menu_that_doesnt_come_behind_the_shield_is_asked_again_at_once(clock:
     assert b.names() == [ICE, "Teleportation", "Teleportation"] and len(asked) == 2
 
 
+def test_a_cursor_moved_while_the_shield_takes_hold_is_put_back_right_before_space(
+        clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The global cooldown after the shield is waited out before the cursor is checked, not after: an arrow
+    pressed in the game meanwhile must not make Space cast another row of the panel."""
+    b = Watcher(clock, ["Fireball"], learned=["Teleportation", ICE])
+    real = b.sleep
+
+    def moved(seconds: float) -> None:
+        if b.pressed and seconds > 0.5:
+            b.cursor = b.row("Fireball")               # the player's arrow, during the wait
+        real(seconds)
+
+    monkeypatch.setattr(b, "sleep", moved)
+    assert b.cast_teleport(dict(LEG)) is True
+    assert b.at_key[-1] == (4, b.row("Teleportation"))
+
+
+def test_the_second_press_from_the_panel_puts_the_cursor_back_first(clock: Clock) -> None:
+    b = Watcher(clock, ["Fireball"], learned=["Teleportation", ICE])
+    real, asked = b.wait_dialog, list[float]()
+
+    def once(seconds: float = 3.0, want_open: bool = True) -> dict[str, Any] | None:
+        asked.append(seconds)
+        if len(asked) == 1:
+            b.cursor = b.row("Fireball")
+            return None
+        return real(seconds, want_open)
+
+    b.wait_dialog = once                                  # pyright: ignore[reportAttributeAccessIssue]
+    assert b.cast_teleport(dict(LEG)) is True
+    assert b.at_key[-2:] == [(4, b.row("Teleportation"))] * 2
+
+
+def test_a_cursor_that_wont_reach_its_row_once_behind_the_shield_is_tried_again(
+        clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
+    b = Watcher(clock, ["Fireball"], learned=["Teleportation", ICE])
+    real, failed = b.panel_cursor, list[int]()
+
+    def stuck_once(panel: int, row: int, size: int) -> bool:
+        if b.pressed and row == b.row("Teleportation") and not failed:
+            failed.append(row)
+            return False
+        return real(panel, row, size)
+
+    monkeypatch.setattr(b, "panel_cursor", stuck_once)
+    b.cursor = b.row("Fireball")
+    assert b.cast_teleport(dict(LEG)) is True and failed
+    assert b.names() == [ICE, "Teleportation"]
+
+
+def test_a_chat_line_open_after_the_shield_is_closed_before_the_teleport_s_key(clock: Clock) -> None:
+    b = Watcher(clock, ["Teleportation", ICE])
+    b.close_text_box = lambda: b.events.append("text") or True    # type: ignore[method-assign, func-returns-value]
+    assert b.cast_teleport(dict(LEG)) is True
+    assert "text" in b.events[b.events.index(ICE) + 1:b.events.index("Teleportation")]
+
+
+def test_a_shield_the_bot_raised_a_while_ago_still_cools_down_without_a_kept_book(clock: Clock) -> None:
+    b = mage(clock, ICE)
+    b.p["smart_skills"] = False                           # the book is read anew: it saw no cast
+    b.__dict__[teleshield.RAISED] = {ICE: clock.now - 25}
+    assert not teleshield.can_shield(as_bot(b), ICE)
+    b.__dict__[teleshield.RAISED] = {ICE: clock.now - 61}
+    assert teleshield.can_shield(as_bot(b), ICE)
+
+
+def test_only_spawn_areas_that_are_always_there_keep_the_trip_on_foot(
+        clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
+    b = mage(clock, monsters=False)                       # a map with event spawns only: cast from again
+    monkeypatch.setattr(atlas, "zones", returning([{"rect": [0, 0, 10, 10]}]))
+    monkeypatch.setattr(atlas, "lasting_zones", returning([]))
+    avoid: set[Any] = {(teleshield.ON_FOOT, GIANT_ROCK)}
+    assert not teleshield.on_foot(as_bot(b), 1503, avoid) and avoid == set()
+
+
+def test_a_poisoned_map_is_never_one_to_teleport_from(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(atlas, "lasting_zones", returning([]))
+    assert dangerzones.POLSON.map in travel.open_maps()
+    assert dangerzones.POLSON.map not in teleshield.quiet_maps()
+
+
+# ---------------------------------------------------------------- weighed before walking out of town
+VALLEY = 1631               # from its town at (107, 113) the skill is cast 44 steps off, among monsters
+
+
+def in_the_valley(b: Traveller) -> Traveller:
+    b._map, b._me = VALLEY, {"x": 107.0, "y": 113.0, "hp": 100, "id": ME}
+    b.__dict__["teleport_skills"] = ["Teleportation"]
+    b.bag_rows = list                                     # pyright: ignore[reportAttributeAccessIssue]
+    return b
+
+
+def test_with_no_shield_the_skill_is_given_up_before_a_step_to_its_casting_spot(clock: Clock) -> None:
+    b = in_the_valley(mage(clock, monsters=False))
+    b.p["skill_use"] = {ICE: "never"}
+    assert teleshield.monsters_at(as_bot(b), VALLEY, (107.0, 113.0))
+    walked: list[Any] = []
+    b.walk_to = lambda cell, *_a, **_k: walked.append(cell)       # type: ignore[method-assign, assignment]
+    avoid: set[Any] = set()
+    legs = b._plan_legs(VALLEY, HOLY_SQUARE, None, avoid)
+    assert legs[0]["do"] == "skill"
+    b._take_spell(legs[0], avoid, {})
+    assert walked == [] and b.names() == [] and avoid == {(teleshield.ON_FOOT, VALLEY)}
+    assert any("Ice Shield can't be cast" in line for line in b.said), b.said
+    assert b._plan_legs(VALLEY, HOLY_SQUARE, None, avoid)[0]["do"] != "skill"      # on foot from there
+
+
+def test_with_a_shield_to_raise_the_skill_is_still_cast_from_there(clock: Clock) -> None:
+    b = in_the_valley(mage(clock, ICE, monsters=False))
+    avoid: set[Any] = set()
+    assert not teleshield.unshielded_here(as_bot(b), VALLEY, dict(LEG), avoid) and avoid == set()
+    assert not teleshield.unshielded_here(as_bot(b), VALLEY, {"do": "item"}, avoid)
+
+
+def test_a_teleport_only_it_gets_there_is_not_given_up(clock: Clock) -> None:
+    b = in_the_valley(mage(clock, monsters=False))       # no shield learned
+    avoid: set[Any] = {teleshield.NO_OTHER_WAY}
+    assert not teleshield.unshielded_here(as_bot(b), VALLEY, dict(LEG), avoid)
+
+
 def test_with_no_shield_a_menu_that_doesnt_come_is_asked_once_as_before(clock: Clock) -> None:
     b = mage(clock, monsters=False)
     b.menu = None
@@ -527,6 +647,8 @@ def test_the_shield_the_teleport_casts_is_no_missing_skill(
     b.p.update(profile)
     combat.SkillBook(as_bot(b))
     assert any(ICE in line for line in b.said if "never used" in line) is missing, b.said
+    # ... yet never cast in a fight from there: said too, as it is the class's main defence
+    assert any(ICE in line for line in b.said if "only used before a teleport" in line) is not missing, b.said
 
 
 def test_a_quiet_book_says_nothing(clock: Clock) -> None:

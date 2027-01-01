@@ -351,20 +351,25 @@ def _planner(b: Bot) -> Planner:
                                            bag=reading.rows, arnebia=reading.purse, spells=reading.spells,
                                            vip=reading.vip, level=level, with_cost=True, cast_from=cast_from,
                                            avoid=shut)
-        legs, cost = ask(None)
-        if round_wanted(legs, from_map, to_map, reading.can_cross):     # (round Polson Wetland, as the trip)
-            shut.update(poisoned_doors())
-            dry, dry_cost = ask(None)
-            if dry is not None and not into_poison(dry):
-                legs, cost = dry, dry_cost
-            else:
+
+        def as_gone(cast_from: frozenset[int] | None) -> tuple[list[dict[str, Any]] | None, float | None]:
+            # round Polson Wetland, as the trip goes, when it can't be crossed
+            shut.clear()
+            legs, cost = ask(cast_from)
+            if round_wanted(legs, from_map, to_map, reading.can_cross):
+                shut.update(poisoned_doors())
+                dry, dry_cost = ask(cast_from)
+                if dry is not None and not into_poison(dry):
+                    return dry, dry_cost
                 shut.clear()
+            return legs, cost
+        legs, cost = as_gone(None)
         if not (reading.spells and legs and legs[0].get("do") == "skill"):
             return (None, None) if legs is None else (legs, cost)
         further = from_there(from_map, from_cell)
         if further is None:
             return legs, cost
-        other, other_cost = ask(further)
+        other, other_cost = as_gone(further)
         if other is None:
             # nothing but the skill gets there: the trip casts it then (teleshield.no_way_on_foot)
             return legs, None if cost is None else cost + NOTHING_BUT_THE_SKILL

@@ -1639,10 +1639,16 @@ class SkillBook:
             if (self.quick_heal(x) or self.big_heal(x) or self.shield(x) or self.self_dispel(x) or self.long_buff(x)
                     or self.free_buff(x) or (needs is not None and keyed & set(needs))):
                 want.append(name)
-        want = [name for name in want if name not in self._teleport_shields(learned)]
+        before_a_teleport = self._teleport_shields(learned)
+        shields = [name for name in want if name in before_a_teleport]
+        want = [name for name in want if name not in before_a_teleport]
         if want:
             self._say(_("learned but on no skill key, so never used: {skills} - put them on a key "
                         "(Ctrl+Alt+key in the skills panel)", skills=", ".join(want)), speak=True)
+        if shields:
+            self._say(_("learned but on no skill key, so only used before a teleport: {skills} - put them on a "
+                        "key to use them in fights too (Ctrl+Alt+key in the skills panel)",
+                        skills=", ".join(shields)), speak=True)
 
     def _teleport_shields(self, learned: set[str]) -> set[str]:
         """The class's shields a learned teleport casts from the skills panel when they are on no key
