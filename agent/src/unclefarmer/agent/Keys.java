@@ -189,8 +189,13 @@ final class Keys implements Runnable {
             // A counted key let go whose press never came here: we were holding it, and the game
             // ignores the press of a key that is down. The release is all there is to see.
             if (OURS.get() == null && watched.contains(key) && !theirs.remove(key)) moves++;
-            if (on && isModifier(key) && OURS.get() == null) return players.remove(key);
-            return super.remove(key);
+            if (OURS.get() != null || !isModifier(key)) return super.remove(key);
+            // Forgotten from the player's with the guard off too: one let go between the guard going
+            // off and giveBack came back as held, until it was pressed again. Under giveBack's lock.
+            synchronized (players) {
+                Object theirsWas = players.remove(key);
+                return on ? theirsWas : super.remove(key);
+            }
         }
 
         /** The game lets go of every key (it loses the front, a window opens). */
@@ -207,8 +212,10 @@ final class Keys implements Runnable {
          * guard was let go (the follow key's walk lets go while they hold one) lost its modifier.
          */
         void giveBack() {
-            for (Map.Entry<Object, Object> held : players.entrySet()) {
-                if (!super.containsKey(held.getKey())) super.put(held.getKey(), held.getValue());
+            synchronized (players) {
+                for (Map.Entry<Object, Object> held : players.entrySet()) {
+                    if (!super.containsKey(held.getKey())) super.put(held.getKey(), held.getValue());
+                }
             }
         }
     }

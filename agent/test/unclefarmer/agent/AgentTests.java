@@ -762,6 +762,21 @@ public final class AgentTests {
         hook.join();
         eq(Keys.guardTable(g, false), "off", "off again");
         check(g.isEmpty(), "nothing the game let go of comes back");
+
+        eq(Keys.guardTable(g, true), "on", "on a third time");
+        hook = new Thread(new Runnable() {
+            public void run() {
+                g.put(ctrl, Long.valueOf(1L));
+            }
+        });
+        hook.start();
+        hook.join();
+        g.on = false;                                    // the guard has just gone off, giveBack not yet run
+        g.remove(ctrl);                                  // and the player lets Ctrl go right then
+        g.giveBack();
+        check(!g.containsKey(ctrl), "one let go as the guard went off does not come back");
+        eq(Keys.guardTable(g, false), "off", "off for good");
+        check(g.isEmpty(), "and nothing is left held");
     }
 
     private static void aRefusedGuardLeavesTheCountOfRunsAlone() {
