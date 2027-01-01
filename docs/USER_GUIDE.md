@@ -387,9 +387,10 @@ after the daily farming cutoff and does not repeat based on spare drop time. Onl
 account the bot knows can be added: log in to each one once by hand. Characters can be on the same account
 or on different ones. The game lets an account in only once on each server, so before it logs a character
 in, the chain looks: while that character is in another game, or another character of its account is on
-that server, the chain waits and says why, up to 15 minutes; then it leaves that character out and goes
-on. Two characters of one account on two different servers can be in together, and don't wait for each
-other.
+that server, the chain waits and says why, up to 15 minutes; then it puts that character at the end of
+the chain for one more try and goes on with the others. If the account is still in use after that second
+wait, the character is left out of this chain (the saved chain keeps its order). Two characters of one
+account on two different servers can be in together, and don't wait for each other.
 
 **Start the chain** works in the game selected in the Games list. The bot takes the first character not
 done today (the game's day, 00:00 GMT to 00:00 GMT). When another character is in the game, it logs that

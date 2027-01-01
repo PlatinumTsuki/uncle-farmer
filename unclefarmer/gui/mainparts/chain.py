@@ -229,22 +229,41 @@ class ChainMixin(FrameParts):
 
     def chain_hold(self, st: chain.State, row: chain.Row, why: str) -> None:
         """The row's character can't be logged in just now (its account is in use): the chain waits for it
-        as a schedule does, then leaves the row out. Said once for each reason."""
+        as a schedule does, then puts it off to the end (chain_put_off). Said once for each reason."""
         now = self.clock.time()
         name = settings.profile_display(row.profile)
         if not st.held or st.held_row != row.profile:
             st.held, st.held_row, st.held_why = now, row.profile, ""
         if now - st.held >= ACCOUNT_MOST:
             st.held, st.phase = 0.0, ""
-            st.failed[row.profile] = chain.TRIES
-            self.say(_("Character chain: {name} didn't start: {why}", name=name, why=why), event=True)
-            self.chain_later(st)
+            self.chain_put_off(st, row, why)
             return
         st.phase = "held"          # (meanwhile this chain holds no account of its own: runs.account_holders)
         if why != st.held_why:
             st.held_why = why
             self.say(_("Character chain: {name} is waiting: {why}", name=name, why=why), event=True)
         self.chain_later(st, TICK_MS)
+
+    def chain_put_off(self, st: chain.State, row: chain.Row, why: str) -> None:
+        """The row's account stayed in use for the whole wait: its character goes to the end of the chain for
+        one more try, and is left out when that one ends the same way."""
+        name = settings.profile_display(row.profile)
+        if chain.put_at_end(st, row.profile):
+            self.say(_("Character chain: {name} goes to the end of the chain for one more try: {why}",
+                       name=name, why=why), event=True)
+        else:
+            st.failed[row.profile] = chain.TRIES
+            self.say(_("Character chain: {name} didn't start: {why}", name=name, why=why), event=True)
+        self.chain_later(st)
+
+    def chain_account_busy(self, key: str, why: str) -> None:
+        """The run of the chain's row, waiting to carry on after a lost game, was given up with its account
+        still in use (CarryOnMixin.carry_tick): put off like a row that never started."""
+        st = self.chain_state
+        if st is None or not st.waiting or st.current is None or not settings.same_character(key, st.current.profile):
+            return
+        st.waiting, st.phase = 0.0, ""
+        self.chain_put_off(st, st.current, why)
 
     def chain_row_off(self, row: chain.Row) -> str | None:
         """Why the row has nothing to run today, as the line to say (None: it has something). A row whose plan

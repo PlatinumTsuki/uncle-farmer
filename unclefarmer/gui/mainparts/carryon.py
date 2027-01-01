@@ -119,6 +119,8 @@ def _give_up(frame: Any, key: str, row: dict[str, Any], item: Item, why: str, bu
         frame.say(_("Couldn't carry on {what} for {name}: {why}", what=what, name=name, why=why), event=True)
     if not keeps:
         resume.clear(key)
+    if busy:
+        chain_hook(frame, "chain_account_busy", key, why)      # (a chain's row: put off to its end)
 
 
 def _looking(frame: Any) -> dict[int, str]:

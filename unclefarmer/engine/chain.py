@@ -6,7 +6,9 @@ setting menu's Switch account, as `wait` does) when it isn't that row's, and sta
 which logs the row's character in by itself (the saved account, as a schedule does). A run that
 ends by itself marks its row done for the day; the next row follows. Stop ends the whole chain.
 A run that failed (an error, an account the game doesn't have) leaves its row undone and the chain
-goes on; a row that fails TRIES times in one chain is left for the day. A row done while its drop
+goes on; a row that fails TRIES times in one chain is left for the day. A character whose account
+stays in use for as long as the chain waits goes to the end of the chain for one more try, and is left
+for the day only if it is still in use then (put_at_end). A row done while its drop
 time had more than REDO_SPARE left past what is kept (its plan ended early) is done again, at most
 REDO_MOST times a day, once every other row is done - the drop time is what the day is for.
 
@@ -216,6 +218,17 @@ def next_row(rows: list[Row], marks: dict[str, dict[str, Any]], failed: dict[str
     return None
 
 
+def put_at_end(state: State, profile: str) -> bool:
+    """A character whose account stayed in use for the whole wait goes to the end of this chain's order, for
+    one more try: False when it was put there before (it is left out then). The saved chain keeps its own
+    order."""
+    if profile in state.put_off:
+        return False
+    state.put_off.add(profile)
+    state.rows = sorted(state.rows, key=lambda r: r.profile == profile)      # (stable: the others keep their order)
+    return True
+
+
 # ---------------------------------------------------------------- what a run's end means
 @dataclass
 class State:
@@ -231,6 +244,7 @@ class State:
     failed: dict[str, int] = field(default_factory=lambda: dict[str, int]())
     advance: bool = False              # `next` by private message: this row is done, go on
     waiting: float = 0.0               # a lost game being opened again since then (0: not waiting)
+    put_off: set[str] = field(default_factory=lambda: set[str]())    # characters put at the end once (put_at_end)
     since: float = 0.0                 # when the phase began (the watch's clock)
     missing: int = 0                   # game list readings in a row without the chain's game
     stop: threading.Event = field(default_factory=threading.Event)   # set when the chain ends: ends a logout going on a worker

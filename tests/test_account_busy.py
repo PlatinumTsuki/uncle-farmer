@@ -84,13 +84,96 @@ def test_the_chain_waits_while_the_account_is_in_another_game(later: list[Any]) 
     assert f.logged_out == [(7, A)] and f.chain_state.phase == "logout" and f.chain_state.held == 0.0
 
 
-def test_a_row_held_for_a_quarter_of_an_hour_is_left_out(later: list[Any]) -> None:
-    f = chain_at_b(later, (8, CARL))
+PUT_OFF = "Character chain: Bob - S1 goes to the end of the chain for one more try: Carl - S1 is using the same account"
+LEFT_OUT = "Character chain: Bob - S1 didn't start: Carl - S1 is using the same account"
+
+
+def wait_it_out(f: ChainFrame, later: list[Any]) -> None:
+    """The row waits for as long as it may, and the chain's next step after that."""
     f.clock.advance(runs_part.ACCOUNT_MOST + 1)
+    once(later)
+    once(later)
+
+
+def test_a_row_held_for_a_quarter_of_an_hour_is_tried_once_more_then_left_out(later: list[Any]) -> None:
+    f = chain_at_b(later, (8, CARL))
+    wait_it_out(f, later)
+    assert f.said[-2:] == [PUT_OFF, "Character chain: Bob - S1 is waiting: Carl - S1 is using the same account"]
+    assert f.chain_state is not None and f.chain_state.failed == {}     # (the only one left: waited for again)
+    wait_it_out(f, later)
     go(later)
-    assert f.started == [] and f.logged_out == []
-    assert "Character chain: Bob - S1 didn't start: Carl - S1 is using the same account" in f.said
+    assert f.started == [] and f.logged_out == [] and LEFT_OUT in f.said
     assert f.chain_state is None and any("couldn't farm today: Bob - S1" in s for s in f.said)
+
+
+def held_first(later: list[Any]) -> ChainFrame:
+    """A chain of Bob, then Hero (in the chain's game), Bob's account in use in another game."""
+    chain.save([chain.Row(B, "plan", "Mermaid"), chain.Row(EVE, "plan", "Monkey")], "stay")
+    f = ChainFrame(EVE)                       # Eve: the same account on the other server, holds nothing
+    f.games.append((8, CARL, None))
+    f.start_chain()
+    once(later)
+    return f
+
+
+def test_the_others_go_first_and_the_character_put_off_comes_last(later: list[Any]) -> None:
+    f = held_first(later)
+    wait_it_out(f, later)
+    assert PUT_OFF in f.said and [p for _pid, _item, p in f.started] == [EVE]
+    assert chain.load()[0][0].profile == B                              # the saved chain keeps its order
+    del f.games[1:]                                                     # Carl's game closed meanwhile
+    run = f.runs.pop(7)
+    run.ended_by_itself = True
+    f.chain_run_ended(run)                                              # type: ignore[arg-type]
+    go(later)
+    assert f.logged_out == [(7, EVE)]                                   # then Bob, as asked
+    f.games = [(7, None, None)]
+    f.chain_logged_out(f.chain_state, None)
+    go(later)
+    assert [p for _pid, _item, p in f.started] == [EVE, B]
+
+
+def test_a_carried_on_row_given_up_for_its_account_is_put_off_too(later: list[Any]) -> None:
+    f = held_first(later)
+    del f.games[1]                                                      # free: Bob's row starts
+    once(later)
+    f.games = [(7, None, None)]
+    f.chain_logged_out(f.chain_state, None)
+    once(later)
+    st = f.chain_state
+    assert st is not None and st.current is not None and st.current.profile == B
+    f.carry_queue = [(B, {}, ("plan", "Mermaid"), f.clock.time())]     # its game was lost: carried on
+    run = f.runs.pop(7)
+    run.game_lost = True
+    f.chain_run_ended(run)                                              # type: ignore[arg-type]
+    assert st.waiting
+    f.carry_queue = []                                                  # ... and given up, the account in use
+    f.chain_account_busy(EVE, "x")                                      # (another character's: nothing)
+    assert st.waiting
+    f.chain_account_busy(B, "Carl - S1 is using the same account")
+    assert not st.waiting and f.said[-1] == PUT_OFF and [r.profile for r in st.rows] == [EVE, B]
+    assert st.failed == {}
+    once(later)
+    assert st.current.profile == EVE                                    # on with the next one
+
+
+def test_put_at_the_end_once_only() -> None:
+    st = chain.State(1, [chain.Row(A, "plan", "Monkey"), chain.Row(B, "plan", "Mermaid"),
+                         chain.Row(CARL, "gather")])
+    assert chain.put_at_end(st, A) and [r.profile for r in st.rows] == [B, CARL, A]
+    assert not chain.put_at_end(st, A)
+    assert chain.put_at_end(st, B) and [r.profile for r in st.rows] == [CARL, A, B]
+
+
+def test_a_carried_on_run_given_up_for_its_account_tells_the_chain() -> None:
+    told: list[tuple[str, str]] = []
+    w = Carry((8, CARL))
+    w.chain_account_busy = lambda key, why: told.append((key, why))        # type: ignore[attr-defined]
+    w.carry_tick()
+    assert told == []
+    w.clock.advance(runs_part.ACCOUNT_MOST)
+    w.carry_tick()
+    assert told == [(A, "Carl - S1 is using the same account")]
 
 
 def test_the_chain_s_own_game_holds_nothing_against_its_next_row(later: list[Any]) -> None:
