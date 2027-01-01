@@ -1,0 +1,61 @@
+# pyright: reportPrivateUsage=false
+"""The Mage's class profile (classplay) and its ice (engine/mage.py): its own rules live there, and no
+other class meets them."""
+from __future__ import annotations
+
+from conftest import Clock, fight
+
+from unclefarmer.engine import classplay, combat, combos, mage
+
+OTHERS = [name for name in classplay.PLAYS if name != "Mage"]
+
+
+def test_the_mage_profile_names_every_skill_it_has() -> None:
+    assert set(classplay.of("Mage").uses) == {s["name"] for s in combat.knowledge()["Mage"]}
+
+
+def test_the_ice_is_the_mage_s_alone() -> None:
+    assert classplay.of("Mage").ice is mage.MageIce
+    assert all(classplay.of(name).ice is None for name in OTHERS)
+    assert classplay.UNKNOWN.ice is None
+
+
+def test_the_mage_s_combos_come_from_its_profile() -> None:
+    mine = {s["name"] for s in combat.knowledge()["Mage"]}
+    talents = {"Ice Finger", "Freezing Cold", "Crisp Wisdom"}
+    assert classplay.of("Mage").combos == mage.MAGE_RULES
+    own = combos.rules_for(talents, mine, "Mage")
+    assert [{k: v for k, v in r.items() if k != "kind"} for r in own] == list(mage.MAGE_RULES)
+    assert not [r for r in combos.RULES if any(n in mine for n in combos._names(r[next(
+        k for k in combos.KINDS if k in r)]))]
+    # a book that couldn't tell its class still gets every class's rules
+    assert all(r in combos.rules_for(talents, mine) for r in own)
+
+
+def test_no_other_class_meets_a_mage_rule() -> None:
+    know = combat.knowledge()
+    every_talent = {r["talent"] for r in [*combos.RULES, *classplay.all_combos()] if r["talent"]}
+    for name in OTHERS:
+        keys = {s["name"] for s in know[name]}
+        got = [{k: v for k, v in r.items() if k != "kind"} for r in combos.rules_for(every_talent, keys, name)]
+        assert not [r for r in got if r in mage.MAGE_RULES], name
+
+
+def test_only_the_mage_has_a_skill_that_freezes() -> None:
+    """The freeze is all the ice tracks: no other class's cast could ever have marked a monster."""
+    freezing = {cls for cls, skills in combat.knowledge().items()
+                if any("freeze" in (s.get("effects") or ()) for s in skills)}
+    assert freezing == {"Mage"}
+
+
+def test_the_ice_is_made_with_the_book_and_kept_when_the_skills_are_read_again(clock: Clock) -> None:
+    _g, _b, sb = fight(clock, ["Magic Sphere", "Frost Nova"], [], 0.1)
+    ice = sb.ice
+    assert ice is not None and ice.book is sb
+    ice.frozen[-5] = clock.now + 5
+    sb.reread()
+    assert sb.ice is ice and ice.frozen
+    sb.forget_the_map()
+    assert not ice.frozen
+    _g, _b, other = fight(clock, ["Fireball"], [], 0.1)
+    assert other.ice is None

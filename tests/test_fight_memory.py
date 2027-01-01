@@ -7,7 +7,7 @@ from __future__ import annotations
 import inspect
 import re
 
-from unclefarmer.engine import combat
+from unclefarmer.engine import combat, mage
 from unclefarmer.engine.botparts import parts
 from unclefarmer.engine.botparts.fighting import FightingMixin
 
@@ -25,5 +25,14 @@ def test_every_id_keyed_note_of_the_bot_is_forgotten_or_kept_on_purpose() -> Non
 def test_every_id_keyed_note_of_the_skill_book_is_forgotten() -> None:
     source = inspect.getsource(combat.SkillBook.__init__)
     keyed = set(re.findall(r"self\.(\w+): (?:dict\[int|dict\[tuple\[str, int)", source))
-    assert {"downed", "swings", "frozen", "landed"} <= keyed
+    assert {"downed", "swings", "landed"} <= keyed
     assert keyed <= set(combat.SkillBook.MAP_NOTES), sorted(keyed - set(combat.SkillBook.MAP_NOTES))
+
+
+def test_every_id_keyed_note_of_the_mage_s_ice_is_forgotten() -> None:
+    source = inspect.getsource(mage.MageIce.__init__)
+    keyed = set(re.findall(r"self\.(\w+): (?:dict\[int|dict\[tuple\[str, int)", source))
+    assert keyed == {"frozen"}
+    forgotten = inspect.getsource(mage.MageIce.forget_the_map)
+    assert all("self.%s.clear()" % name in forgotten for name in keyed)
+    assert "self.ice.forget_the_map()" in inspect.getsource(combat.SkillBook.forget_the_map)

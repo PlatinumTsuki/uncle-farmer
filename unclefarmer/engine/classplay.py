@@ -24,6 +24,8 @@ A profile holds what the skill texts alone can't say:
                  by the combo engine for a book of that class, and called at fixed points.
   play           the class's own fight order, when it has one (the Assassin's critical window:
                  assassin.Play), made for a book of that class.
+  ice            the Mage's ice (mage.MageIce: what its freezes hold still, Frost Nova to make
+                 room), made for a book of that class, combos on or off.
   combo_channels channels a combo of the class can free of their channel (the Elf's Blazing Combo
                  for Pyroblast and Blazing Storm): no check of the monsters' swings, no press burst,
                  ready and pressed past their range once freed - combos on or off, as before.
@@ -63,6 +65,7 @@ from typing import Any
 
 from .assassin import Play as AssassinPlay
 from .elf_combos import BLAZING_STORM, CHANNEL_SKILLS, ELF_RULES, IGNITION, PYROBLAST, ElfChain
+from .mage import MAGE_RULES, MageIce
 
 Rule = dict[str, Any]
 
@@ -125,6 +128,7 @@ class ClassPlay:
     mark_shots: tuple[str, ...] = ()
     combo_least: Mapping[str, int] = field(default_factory=dict[str, int])
     flight: tuple[tuple[str, str], ...] = ()
+    ice: type[MageIce] | None = None
 
     def use(self, skill: str) -> Use:
         return self.uses.get(skill, AUTO)
@@ -345,6 +349,34 @@ ASSASSIN = ClassPlay(       # studies: reponses 2026-12-09-etude-assassin-theori
     flight=(("Shadow Steps", AT_ONCE), ("Shadow Cloak", STRUCK_SHIELD)),
 )
 
+MAGE = ClassPlay(           # study: reponses 2027-01-01-etude-mage-theorie (skill texts and code, no log yet)
+    "Mage", "ranged", ice=MageIce,
+    uses={
+        # attacks: the general picker; the ice combos (mage.MAGE_RULES) set up Ice Lance
+        "Magic Sphere": AUTO,          # base attack
+        "Ice Lance": AUTO,             # 3x damage on a frozen or condensed target
+        "Ice Storm": AUTO,             # its arc counts once per monster it hits
+        "Ice Orb": AUTO,               # the same; Crisp Wisdom's critical hits bring it back
+        "Aqua Jet": AUTO,              # a damage over time: long fights, every target with Ice Finger
+        "Blizzard": AUTO,              # no damage figure, for a pack; kept to its 10-yard radius (cast range unmeasured)
+        "Ice Arrow": AUTO,             # in place of the base attack (Ice Spikes)
+        "Icicle": AUTO,                # no damage figure: a pack, when no other area skill is ready
+        "Frost Nova": AUTO,            # by its damage on a pack, and to make room for a channel
+        "Crushed Ice Fetters": AUTO,   # a long fight's debuff (the general rule)
+        "Chilling Frost": AUTO,        # anti-heal: never pressed while farming (its role)
+        # for ourselves
+        "Cold Winter": AUTO,           # a free buff outside the global cooldown: whenever ready
+        "Winter Horn": AUTO,           # a hard fight's buff
+        "Ice Shield": AUTO,            # the general emergency, a boss, before a teleport
+        "Ice Barrier": AUTO,           # the general emergency, as the last thing
+        "Retract the Barrier": AUTO,   # never pressed: nothing says Ice Barrier is on us
+        "Dispel Magic": AUTO,          # our dispel (dispel_now)
+        "Teleportation": AUTO,         # teleports are for travel (teleshield: Ice Shield first)
+        "Teleportation Portal": AUTO,
+    },
+    combos=MAGE_RULES,
+)
+
 WARRIOR = ClassPlay(        # from the skill texts only, no study yet
     "Warrior", "melee", follows=True, resource="rage",
     # 200 rage and 10,000 mana for 16,000 on one monster: two Executes, 100 rage each, give 36,000
@@ -353,13 +385,13 @@ WARRIOR = ClassPlay(        # from the skill texts only, no study yet
 
 # The other classes: how they fight and what they gather. Their skills keep the general rules (the
 # Warrior's Whirlwind Slash aside), and their combos stay in combos.RULES until each is studied like
-# the Elf, the Priest, the Witcher, the Hunter and the Assassin.
+# the Elf, the Priest, the Witcher, the Hunter, the Assassin and the Mage.
 PLAYS: dict[str, ClassPlay] = {p.name: p for p in (
     WARRIOR,
     ClassPlay("Orc", "melee", follows=True, resource="rage"),
     ASSASSIN,
     HUNTER,
-    ClassPlay("Mage", "ranged"),
+    MAGE,
     ELF,
     PRIEST,
     WITCHER,

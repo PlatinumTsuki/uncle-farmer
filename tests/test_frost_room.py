@@ -46,8 +46,9 @@ def test_damage_or_a_swing_ends_the_freeze(clock: Clock) -> None:
     assert sb.channel_safe(ARROW, now)
     sb._fold_cast(ours(now - 0.1, "Magic Sphere", [-5]), ME)     # our hit breaks its freeze
     assert not sb.channel_safe(ARROW, now)
-    sb._thaw(swing(now, -6))                                      # it struck: not frozen after all
-    assert -6 not in sb.frozen
+    assert sb.ice is not None
+    sb.ice.saw(swing(now, -6))                                    # it struck: not frozen after all
+    assert -6 not in sb.ice.frozen
 
 
 def test_two_attackers_in_reach_of_it_make_the_mage_freeze_them(clock: Clock) -> None:
@@ -61,7 +62,8 @@ def test_two_attackers_in_reach_of_it_make_the_mage_freeze_them(clock: Clock) ->
     skills = sb._usable(up, False, now)[0]
 
     def room() -> str | None:
-        got = sb._room_choice(combat._PickView(sb, snap, mobs[0], skills, up, now))
+        assert sb.ice is not None
+        got = sb.ice.room(combat._PickView(sb, snap, mobs[0], skills, up, now))
         return got["name"] if got else None
     sb._note_swing(swing(now - 1.0, -5), ME)
     assert room() is None                                         # one attacker: not worth it

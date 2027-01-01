@@ -75,20 +75,8 @@ RULES: list[Rule] = [
     {"talent": "Powerful Leap Attack", "gcd": ("Leap Slash", 0.5)},          # and +33% damage for 1 s
     # Orc
     {"talent": "Enrage", "fast": ("Bloodthirsty", 2.0, 0.5)},                # +100% attack speed, 2 s
-    # Mage
-    {"talent": None, "then": ("Frost Nova", "Ice Lance"), "window": 4.5},   # frozen: 3x damage
-    {"talent": None, "filler": "Ice Arrow"},
-    {"talent": "Ice Finger", "keep": "Aqua Jet"},
-    # one arrow into the jet condenses the target, and only when Ice Lance is there to use it
-    {"talent": "Ice Finger", "while_on": ("Ice Arrow", "Aqua Jet"), "lasts": 6.0, "once": True,
-     "lance": "Ice Lance"},
-    {"talent": "Ice Finger", "then": ("Ice Arrow", "Ice Lance"), "if_on": ("Aqua Jet", 6.0)},  # condensed
-    {"talent": "Ice Finger", "reset": ("Ice Arrow", "Ice Lance"), "keep_cd": True},   # a crit condenses too
-    {"talent": "Ice Finger", "reset": ("Ice Orb", "Ice Lance"), "keep_cd": True},
-    {"talent": "Freezing Cold", "cd_less": ("Ice Storm", 1.5)},
-    {"talent": "Crisp Wisdom", "reset": ("*", "Ice Orb")},
-    # (the Elf's, the Priest's, the Witcher's, the Hunter's and the Assassin's are in their class profiles:
-    # classplay.py)
+    # (the Elf's, the Priest's, the Witcher's, the Hunter's, the Assassin's and the Mage's are in their class
+    # profiles: classplay.py)
 ]
 
 # what a combo is called in the log and the scan

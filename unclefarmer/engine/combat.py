@@ -27,7 +27,7 @@ from .. import applog, atlas, datafile, gamekeys, jsonio as json, sounds
 from ..link import AgentError
 from ..clock import clock_for
 from ..i18n import _
-from . import assassin, classplay
+from . import assassin, classplay, mage
 from . import combos as combo_rules
 from . import elf_combos
 
@@ -95,18 +95,11 @@ HEAL_MP_PCT = 10.0       # % of max MP a heal skill whose cost the data doesn't 
 # broke, and of the arrows it holds back 52% would have broken (the rule "no channel within T s of
 # a hit" held back as many good ones as broken). For the Mage the arrow only stands in for Magic
 # Sphere, the same 4,000 attack with no channel, so a held-back arrow costs only an Ice Spike.
+# (A frozen monster doesn't swing: the Mage's ice says which are held, mage.py.)
 SWING_GAP = 2.02         # a monster's swing gap until we have seen two of its swings at us
 SWING_GAP_MIN = 0.5      # no monster swings faster than this (a misread pair of reports)
 SWING_SEEN = 4.0         # a monster that last swung at us this long ago is no longer counted
 SWING_KEPT = 6           # swings kept per monster (enough for a median gap)
-# Frost Nova to make room (Phase 1b item 6, scored 2026-11-19 on the two Mage nights): the Mage cast
-# it 3 and 0 times a night. "When two or more monsters struck at us in the last 4 s and it is ready"
-# would have cast it 132 and 99 times, before 237 and 159 Ice Arrows of which 129 and 73 broke
-# (54% and 46%, against 37% and 28% of all). The 6 monsters our 3 Frost Novas froze swung at us 0
-# times while frozen (4 had in the 5 s before): a frozen monster doesn't swing, so a channel needn't
-# wait for it.
-ROOM_ATTACKERS = 2       # monsters striking at us that make a freezing area skill worth its cooldown
-FREEZE_TIME = 5.0        # seconds a freeze holds when the skill's text gives none
 # Escape as a kite (Phase 1b item 6, the Hunter's part): a monster on top of a ranged character that
 # has struck lately, HP under KITE_BELOW, and Escape up: jump the 12 tiles away so it spends the next
 # seconds walking instead of hitting. The game jumps us away from the TARGET, whatever way we face, and
@@ -445,6 +438,7 @@ class SkillBook:
     born = 0.0                                   # see __init__: casts before it aren't logged
     combos: combo_rules.Combos | None = None     # see __init__
     play: assassin.Play | None = None            # the Assassin's own order (load)
+    ice: mage.MageIce | None = None              # the Mage's ice: its freezes and room for a channel (_take)
     last_gcd_cast: tuple[str, float] | None = None
     last_gcd_target: int | None = None
     paced_gaps: list[float] | None = None  # None until this book starts issuing attacks
@@ -503,7 +497,6 @@ class SkillBook:
         self.dealt: dict[tuple[str, int | None], int] = {}     # ... and the HP it took from the target (combos)
         self.downed: dict[int, float] = {}       # monster id -> when a cast of ours left it at 0 HP
         self.swings: dict[int, list[float]] = {}  # monster id -> when it last swung at us (channel_safe)
-        self.frozen: dict[int, float] = {}        # monster id -> until when our freeze holds it (_note_frozen)
         self.target_id = None
         self.combos = None
         self.gaps: list[float] = []           # seconds between our consecutive casts -> the global cooldown
@@ -734,6 +727,11 @@ class SkillBook:
         know = knowledge()
         learned = set(names.values())
         self.cls = max(know, key=lambda c: len(learned & {s["name"] for s in know[c]}), default=None)
+        ice = self.class_play.ice
+        if ice is None:
+            self.ice = None
+        elif self.ice is None or self.cls != cls_before:
+            self.ice = ice(self)          # (kept on a reread: what it holds still stands)
         info: dict[str, Skill] = {s["name"]: s for s in know.get(self.cls or "", [])}
         if page_key != self.page_key:
             self.page_key, self.can_flip = page_key, True     # (a key that couldn't be sent may now be)
@@ -1151,7 +1149,8 @@ class SkillBook:
                 self._fold_cast(c, me_id)
             else:
                 self._note_downed(c.get("targets") or [], c["t"] / 1000.0)
-                self._thaw(c)
+                if self.ice is not None:
+                    self.ice.saw(c)
                 self._note_swing(c, me_id)
         # A monster our pet, another player or a damage over time killed is just as dead: the
         # fight must not press at it again until its next full look (up to 2 s, a wasted cast).
@@ -1268,39 +1267,12 @@ class SkillBook:
             newest = sorted(swings.items(), key=lambda kv: kv[1][-1])[-20:]
             self.swings = dict(newest)
 
-    def _note_frozen(self, info: Skill, hits: list[list[int]], t: float) -> None:
-        """Our cast: a freezing one (Frost Nova) holds the monsters it struck until its time runs
-        out; any other that hurt a frozen monster frees it ("dealing damage to the target will
-        break its Frozen effect")."""
-        frozen: dict[int, float] = self.__dict__.setdefault("frozen", {})
-        struck = [h[0] for h in hits if h[0] < 0]
-        if "freeze" in (info.get("effects") or ()):
-            for mid in struck:
-                frozen[mid] = t + (self.duration(info) or FREEZE_TIME)
-            return
-        for mid in struck:
-            frozen.pop(mid, None)
-
-    def _thaw(self, c: dict[str, Any]) -> None:
-        """Someone else's cast: a frozen monster that strikes is frozen no longer, and one that
-        another player's or our pet's cast hurt is freed."""
-        frozen: dict[int, float] = self.__dict__.get("frozen") or {}
-        if not frozen:
-            return
-        caster = c.get("caster")
-        if isinstance(caster, int) and caster < 0:
-            frozen.pop(caster, None)
-            return
-        for row in list(c.get("hits") or []) or list(c.get("targets") or []):
-            if row and isinstance(row[0], int):
-                frozen.pop(row[0], None)
-
     def swinging(self, now: float) -> list[int]:
         """The monsters that struck at us in the last SWING_SEEN seconds and are neither down nor
-        frozen."""
+        held still (the Mage's freeze)."""
         swings: dict[int, list[float]] = self.__dict__.get("swings") or {}
         downed: dict[int, float] = self.__dict__.get("downed") or {}
-        frozen: dict[int, float] = self.__dict__.get("frozen") or {}
+        frozen: dict[int, float] = self.ice.frozen if self.ice is not None else {}
         return [mid for mid, seen in swings.items()
                 if seen and now - seen[-1] <= SWING_SEEN and downed.get(mid, -1.0) < seen[-1]
                 and frozen.get(mid, 0.0) <= now]
@@ -1314,7 +1286,7 @@ class SkillBook:
             return True
         swings: dict[int, list[float]] = self.__dict__.get("swings") or {}
         downed: dict[int, float] = self.__dict__.get("downed") or {}
-        frozen: dict[int, float] = self.__dict__.get("frozen") or {}
+        frozen: dict[int, float] = self.ice.frozen if self.ice is not None else {}
         start = now + CHANNEL_START
         for mid, seen in swings.items():
             if not seen or now - seen[-1] > SWING_SEEN or downed.get(mid, -1.0) >= seen[-1]:
@@ -1334,10 +1306,10 @@ class SkillBook:
         """Monsters a report left at 0 HP, with when (downed: fighting.downed reads it). A dead one's
         freeze goes with it: the game gives its id to the next monster."""
         downed: dict[int, float] = self.__dict__.setdefault("downed", {})    # (a test's book made without __init__)
-        frozen: dict[int, float] = self.__dict__.get("frozen") or {}
         for row in struck:
             if len(row) >= 2 and isinstance(row[0], int) and row[0] < 0 and row[1] == 0:
-                frozen.pop(row[0], None)
+                if self.ice is not None:
+                    self.ice.gone(row[0])
                 self._close_wound(row[0])
                 downed[row[0]] = max(t, downed.get(row[0], t))
         if len(downed) > 200:
@@ -1359,7 +1331,7 @@ class SkillBook:
             self.pending_target.pop(name, None)
 
     # Notes by monster id (or target id) that a map change clears (tests/test_fight_memory.py).
-    MAP_NOTES = ("downed", "swings", "frozen", "landed", "dealt", "hit_by_us")
+    MAP_NOTES = ("downed", "swings", "landed", "dealt", "hit_by_us")
 
     def forget_the_map(self) -> None:
         """We are on another map: target ids mean other monsters here. What was noted against
@@ -1371,6 +1343,8 @@ class SkillBook:
             held: dict[Any, Any] | None = self.__dict__.get(note)
             if held:
                 held.clear()
+        if self.ice is not None:
+            self.ice.forget_the_map()
         for name in [n for n, t in self.pending_target.items() if t is not None]:
             self.pending.pop(name, None)
             self.pending_target.pop(name, None)
@@ -1431,7 +1405,8 @@ class SkillBook:
                 for k in sorted(self.landed, key=lambda k: self.landed[k])[:100]:
                     del self.landed[k]
                     dealt.pop(k, None)
-        self._note_frozen(info, [h for h in hits if h[1] & 7 != 2], t)
+        if self.ice is not None:
+            self.ice.cast(info, [h for h in hits if h[1] & 7 != 2], t)
         self._record_cast(name, t, hits, crit)
         before = self.points(t) if t > self.pts_at else None
         if before is not None and info.get("combo_cost") and name in self.class_play.combo_least:
@@ -2339,9 +2314,10 @@ class SkillBook:
         mine = self.support(me, now, fight=(tgt_big, near_target))
         if mine:
             return mine
-        # 1. in trouble: a shield support() didn't already use; 2. a ranged class with a monster on
-        # top of it: jump away
-        choice = self._trouble_choice(v) or self._room_choice(v) or self._kite_choice(v)
+        # 1. in trouble: a shield support() didn't already use; 2. the Mage's room for a channel, or a
+        # ranged class with a monster on top of it: jump away
+        choice = (self._trouble_choice(v) or (self.ice.room(v) if self.ice is not None else None)
+                  or self._kite_choice(v))
         # Fire Impact follow-ups and unlocked channels go before the player's ready attacks.
         if not choice and self.combos and (self.pending_channelling or self.available_to_channel_without_penalty):
             elements = self.points(now) if self.class_play.resource == "elements" else None
@@ -2494,23 +2470,6 @@ class SkillBook:
         if math.hypot(v.target["x"] - land[0], v.target["y"] - land[1]) > self.b.reach():
             return None
         return jumps[0]
-
-    def _room_choice(self, v: _PickView) -> Skill | None:
-        """Two or more monsters striking at us and a channel to protect: the freezing area skill
-        round us (Frost Nova), when it reaches every one of them. Frozen, they can't break the
-        channels that follow (ROOM_ATTACKERS)."""
-        if not any(float(s.get("cast") or 0) > 0 for s in v.skills):
-            return None
-        att = self.swinging(v.now)
-        if len(att) < ROOM_ATTACKERS:
-            return None
-        where = {e["id"]: e for e in v.foes}
-        if not all(i in where for i in att):
-            return None
-        far = max(math.hypot(where[i]["x"] - v.me["x"], where[i]["y"] - v.me["y"]) for i in att)
-        rooms = [s for s in v.skills if s.get("role") == "aoe" and "freeze" in (s.get("effects") or ())
-                 and not s.get("cast") and far <= float(s.get("range") or 0) - 0.5]
-        return max(rooms, key=lambda s: (s["page"] == v.up, v.score(s)), default=None)
 
     def _wanted_choice(self, v: _PickView, wanted: list[Skill],
                        target_check: Callable[[Skill], bool] | None = None) -> tuple[bool, Press | None]:
