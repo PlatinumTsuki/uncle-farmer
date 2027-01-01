@@ -45,6 +45,120 @@ def test_warrior_sweep_attack_follows_cleave(clock: Clock) -> None:
     assert total >= 4 and hits == total, g.log
     assert "Leap Slash" in g.log
     assert any("Cleave then Sweep Attack" in line for line in b.lines)
+    # and only then: Sweep Attack waits for Cleave
+    assert all(g.log[i - 1] == "Cleave" for i, n in enumerate(g.log) if n == "Sweep Attack" and i), g.log
+    assert g.log[0] != "Sweep Attack"
+
+
+def test_sweep_attack_does_not_wait_for_a_cleave_the_bot_cannot_press(clock: Clock) -> None:
+    for use in ("never", "emergency"):
+        g, _b, _sb = fight(clock, ["Bash", "Cleave", "Sweep Attack"], ["Combat Stance", "Cleave Combo"], 20, pack=2,
+                           profile={"skill_use": {"Cleave": use}})
+        assert "Sweep Attack" in g.log and "Cleave" not in g.log, (use, g.log)
+    _g, _b, sb = fight(clock, WARRIOR, ["Combat Stance", "Cleave Combo"], 0)
+    assert sb.combos is not None and sb.combos.waiting(clock.now) == {"Sweep Attack"}
+    sb.can_flip = False
+    sb.slots = {0: [x for x in sb.slots[0] if x["name"] != "Cleave"], 1: [x for x in sb.slots[0] if x["name"] == "Cleave"]}
+    assert sb.combos.waiting(clock.now) == set()          # Cleave on a page that can't be turned to
+
+
+def test_the_player_can_want_sweep_attack_without_waiting(clock: Clock) -> None:
+    g, _b, _sb = fight(clock, WARRIOR, ["Combat Stance", "Cleave Combo"], 30,
+                       profile={"skill_use": {"Sweep Attack": "ready"}})
+    assert any(g.log[i - 1] != "Cleave" for i, n in enumerate(g.log) if n == "Sweep Attack"), g.log
+
+
+def test_the_fallback_takes_a_waiting_sweep_attack_last(clock: Clock) -> None:
+    _g, _b, sb = fight(clock, ["Bash", "Cleave", "Sweep Attack"], ["Cleave Combo"], 0)
+    sb.used["Bash"] = sb.used["Cleave"] = -1e9
+    press = sb.fallback(clock.now)
+    assert press is not None and press[1] != "Sweep Attack"
+
+
+RUPTURE = ["Bash", "Cleave", "Sweep Attack", "Rupture"]
+
+
+def _crits(*names: str) -> Callable[[str, int], bool]:
+    return lambda name, n: name in names
+
+
+def test_rupture_goes_into_a_target_a_critical_cleave_opened(clock: Clock) -> None:
+    g, b, _sb = fight(clock, RUPTURE, ["Severe Wound"], 20, crit=_crits("Cleave"))
+    first = g.log.index("Cleave*")
+    assert g.log[first + 1] == "Rupture", g.log
+    assert g.log.count("Rupture") < g.log.count("Cleave*")       # not again while it still bleeds
+    assert any("Rupture into a target Cleave crit" in line for line in b.lines), b.lines
+
+
+def test_with_cleave_combo_sweep_attack_goes_before_rupture(clock: Clock) -> None:
+    g, _b, _sb = fight(clock, RUPTURE, ["Combat Stance", "Cleave Combo", "Severe Wound"], 20, crit=_crits("Cleave"))
+    first = g.log.index("Cleave*")
+    assert g.log[first + 1:first + 3] == ["Sweep Attack", "Rupture"], g.log
+
+
+@pytest.mark.parametrize(("talents", "crit", "version"), [
+    ([], "Cleave", 28),                       # no talent
+    (["Severe Wound"], "Bash", 28),           # no critical Cleave
+    (["Severe Wound"], "Cleave", 27),         # an agent that reports no critical hits
+])
+def test_rupture_stays_for_long_fights_otherwise(clock: Clock, talents: list[str], crit: str, version: int) -> None:
+    g, _b, _sb = fight(clock, RUPTURE, talents, 20, crit=_crits(crit), version=version)
+    assert "Rupture" not in g.log, g.log
+
+
+def test_a_dead_monster_s_wound_goes_with_it(clock: Clock) -> None:
+    _g, _b, sb = fight(clock, RUPTURE, ["Severe Wound"], 0)
+    assert sb.combos is not None
+    info = sb.skill("Cleave") or {}
+    for mid in (-5, -6, -7):
+        sb.combos.cast("Cleave", clock.now, mid, True, 1, info)
+    sb.forget_target(-5)
+    sb._note_downed([[-6, 0]], clock.now)
+    assert set(sb.combos.wounds) == {-7}
+    sb.forget_the_map()
+    assert not sb.combos.wounds
+
+
+def test_the_sorceress_s_biggest_skill_inside_spiritual_concentration(clock: Clock) -> None:
+    g, b, sb = fight(clock, WITCHER, ["Spiritual Concentration"], 30, dist=8, crit=_crits("Shadow Arrow"))
+    first = g.log.index("Shadow Arrow*")
+    assert g.log[first + 1] == "Corrosion Spell", g.log        # her biggest, held for long fights otherwise
+    assert any("biggest attack after a critical hit" in line for line in b.lines), b.lines
+    assert sb.combos is not None and sb.combos.concentrated_until > 0
+
+
+@pytest.mark.parametrize(("talents", "crit", "version"), [
+    ([], "Shadow Arrow", 28),
+    (["Spiritual Concentration"], "Nothing", 28),
+    (["Spiritual Concentration"], "Shadow Arrow", 27),
+])
+def test_corrosion_waits_for_a_long_fight_without_spiritual_concentration(clock: Clock, talents: list[str],
+                                                                          crit: str, version: int) -> None:
+    g, _b, _sb = fight(clock, WITCHER, talents, 30, dist=8, crit=_crits(crit), version=version)
+    assert "Corrosion Spell" not in g.log, g.log
+
+
+def test_only_a_direct_critical_hit_starts_spiritual_concentration(clock: Clock) -> None:
+    _g, _b, sb = fight(clock, WITCHER, ["Spiritual Concentration"], 0)
+    assert sb.combos is not None
+    sb.combos.cast("Corrosion Spell", clock.now, -5, True, 1, sb.skill("Corrosion Spell") or {})   # a damage over time
+    assert not sb.combos.concentrated(clock.now)
+    sb.combos.cast("Shadow Arrow", clock.now, -5, True, 1, sb.skill("Shadow Arrow") or {})
+    assert sb.combos.concentrated(clock.now + 3.9) and not sb.combos.concentrated(clock.now + 4.0)
+
+
+def test_spiritual_concentration_s_biggest_counts_the_monsters_an_area_skill_hits(clock: Clock) -> None:
+    """With Corrosion Spell cooling down, Dead Toxin on two beats a Shadow Arrow; on one it doesn't."""
+    for pack, expected in ((1, "Shadow Arrow"), (3, "Dead Toxin")):
+        _g, _b, sb = fight(clock, WITCHER, ["Spiritual Concentration"], 0)
+        assert sb.combos is not None
+        sb.combos.concentrated_until = clock.now + 4.0
+        sb.used["Corrosion Spell"] = sb.used["Skeleton Explosion"] = clock.now
+        me = {"id": ME, "x": 50, "y": 50, "hp": 100000, "maxhp": 100000}
+        mobs = [{"id": -5 - i, "x": 58, "y": 50 + i, "hp": 50000, "maxhp": 50000, "name": "Wolf", "kind": "monster",
+                 "side": 1} for i in range(pack)]
+        picked = sb.pick({"self": me, "entities": [me, *mobs]}, mobs[0])
+        assert isinstance(picked, tuple) and picked[1] == expected, (pack, picked)
 
 
 def test_warrior_without_the_talents_does_neither(clock: Clock) -> None:

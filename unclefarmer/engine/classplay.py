@@ -242,6 +242,8 @@ WITCHER = ClassPlay(        # the game's Sorceress (study: reponses 2026-12-08-e
         {"talent": "Enhanced Explosion", "keep": "Corrosion Spell"},
         {"talent": "Enhanced Explosion", "while_on": ("Skeleton Explosion", "Corrosion Spell"), "lasts": 15.0},
         {"talent": "Dead Toxin Surge", "reset": ("Shadow Arrow", "Dead Toxin")},
+        # +30% spell damage for 4 s after a critical direct hit
+        {"talent": "Spiritual Concentration", "concentrate": 4.0},
     ),
 )
 

@@ -1250,6 +1250,7 @@ class SkillBook:
         for row in struck:
             if len(row) >= 2 and isinstance(row[0], int) and row[0] < 0 and row[1] == 0:
                 frozen.pop(row[0], None)
+                self._close_wound(row[0])
                 downed[row[0]] = max(t, downed.get(row[0], t))
         if len(downed) > 200:
             self.downed = dict(sorted(downed.items(), key=lambda kv: kv[1])[-100:])
@@ -1259,6 +1260,7 @@ class SkillBook:
         skill is free for the next one at once (pending holds a pressed skill back 1.5 s). Its marks
         went with it (sure_marks)."""
         self.death_seen = clock_for(self.b).time()
+        self._close_wound(mid)
         last: dict[str, Any] | None = self.__dict__.get("last_target")
         if last is not None and last.get("id") == mid:
             self.last_look = self.last_target = None    # (a control kept for emergencies aims at no dead one)
@@ -1284,6 +1286,18 @@ class SkillBook:
         for name in [n for n, t in self.pending_target.items() if t is not None]:
             self.pending.pop(name, None)
             self.pending_target.pop(name, None)
+        self._close_wound(None)
+
+    def _close_wound(self, mid: int | None) -> None:
+        """A dead monster's wound (combos: after_crit) is gone with it: the game gives its id to the next
+        one. None: every one (another map)."""
+        wounds: dict[int, float] | None = getattr(getattr(self, "combos", None), "wounds", None)
+        if wounds is None:
+            return
+        if mid is None:
+            wounds.clear()
+        else:
+            wounds.pop(mid, None)
 
     def _fold_cast(self, c: dict[str, Any], me_id: int | None) -> None:
         """One cast of ours: its timing, whom it hit, the points it spent or made, its cooldown."""
@@ -2176,7 +2190,10 @@ class SkillBook:
         skills, wanted = self._usable(up, self.low_hp(me), now)
         skills, wanted = self._away_from_zones(me, target, skills, wanted)
         self._last_big = tgt_big
-        skills = [s for s in skills if not self.held_back(s, tgt_big)]
+        # (while the damage is stronger, the biggest attack goes, the ones kept for long fights too)
+        concentrated = self._concentrated(now)
+        waiting = self._waiting(now)
+        skills = [s for s in skills if not self.held_back(s, tgt_big or concentrated) and s["name"] not in waiting]
         ignition = next((s for s in skills if s["name"] in self.class_play.releases), None)
         if ignition is not None:
             skills.remove(ignition)
@@ -2227,6 +2244,33 @@ class SkillBook:
         press = self._press_pick(choice, skills, up, now, v.in_range, ignition=ignition, target_check=target_check)
         self._note_counted(choice, v, press, now)
         return press
+
+    def _concentrated(self, now: float) -> bool:
+        """A talent's stronger damage runs (combos: concentrate)."""
+        check: Callable[[float], bool] | None = getattr(getattr(self, "combos", None), "concentrated", None)
+        return check is not None and check(now)       # (a test's book may hold a stand-in)
+
+    def _waiting(self, now: float) -> set[str]:
+        """The skills a talent holds until another is cast (combos: then, wait)."""
+        check: Callable[[float], set[str]] | None = getattr(getattr(self, "combos", None), "waiting", None)
+        return check(now) if check is not None else set()
+
+    def _biggest_choice(self, v: _PickView) -> Skill | None:
+        """The biggest attack ready, by its text's damage, an area one counted for each monster it would
+        hit: for the seconds of stronger damage (Spiritual Concentration). A damage over time counts too
+        (Corrosion Spell), unless it still runs on the target; a direct one wins a tie."""
+        best: Skill | None = None
+        most = (0.0, False)
+        for s in v.skills:
+            role = s.get("role")
+            if role not in ("base_attack", "single_target", "aoe", "dot") or not v.in_range(s):
+                continue
+            if role == "dot" and v.running(s):
+                continue
+            worth = (v.score(s) * (v.area_hits(s) if role == "aoe" else 1), role != "dot")
+            if worth > most:
+                best, most = s, worth
+        return best
 
     def better_standing(self, snap: dict[str, Any], target: dict[str, Any]) -> bool:
         """A channelled attack, which a step breaks, is what this target should get now: one the player
@@ -2368,8 +2412,11 @@ class SkillBook:
         skill (a Hunter's marked shots), else the strongest single-target skill or the base attack.
         (Control skills are left out on purpose for farming: a stun costs a global cooldown that
         damage would have used, and bosses ignore it.) An Assassin's own order goes first
-        (assassin.Play: Kidney Strike is a critical window there, not a stun)."""
+        (assassin.Play: Kidney Strike is a critical window there, not a stun). While a talent makes the
+        damage stronger, the biggest attack (_biggest_choice)."""
         choice = self.play.pick(v, v.now) if self.play is not None else None
+        if not choice and self._concentrated(v.now):
+            choice = self._biggest_choice(v)
         if choice:
             return choice
         # 3. a long fight: debuffs once per cooldown (Viper Sting, Sear, Armor Break ...)
@@ -2464,9 +2511,12 @@ class SkillBook:
                  and now - self.used.get(self.cd_group(s), 0) >= self.full_cd(s) + 0.3]
         if not cands:
             return None
+        waiting = self._waiting(now)
         best = max(cands, key=lambda s: (
-            # off a long fight: only when nothing else is left, as is an area attack kept for packs
-            not (self.held_back(s, self._last_big) or (self.pack_kept(s) and not self._last_big)),
+            # off a long fight: only when nothing else is left, as is an area attack kept for packs, or
+            # a skill a talent holds until another is cast
+            not (self.held_back(s, self._last_big) or (self.pack_kept(s) and not self._last_big)
+                 or s["name"] in waiting),
             s["page"] == up,
             damage_rate(s, weight(s), gcd, unpenalized=self.unpenalized(s)),
         ))
