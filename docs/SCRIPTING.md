@@ -1057,8 +1057,9 @@ lots ticked there.
 
 One half of a lap of **Tools, Arnebia transfer**, as set in its window: `give` is the payer's
 (buy, enhance, put in the Soul Storehouse), `take` the main character's (take out, break down,
-break the crystals, sell the shards). Each refuses to run as another character. The window runs
-both, lap after lap; a script is for doing one half by hand.
+break the crystals, sell the shards). Each refuses to run as another character, or when the two
+characters are on different servers (the Soul Storehouse is not shared between them). The window
+runs both, lap after lap; a script is for doing one half by hand.
 
 ### Entering a dungeon
 

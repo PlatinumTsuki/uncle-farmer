@@ -91,6 +91,9 @@ class TransferMixin(FrameParts):
         cfg = transfer.load_settings()
         if not cfg["payer"] or not cfg["receiver"]:
             return _("Set the arnebia transfer up first: Tools, Arnebia transfer.")
+        apart = transfer.two_servers(cfg["payer"], cfg["receiver"])     # (settings saved before this was checked)
+        if apart:
+            return apart
         if self.transfer_job is not None:
             return _("The arnebia transfer is already going.")
         pid = self.selected_pid() if pid is None else pid

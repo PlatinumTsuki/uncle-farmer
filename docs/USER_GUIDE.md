@@ -1971,7 +1971,9 @@ received and how much was lost on the way.
 In the window:
 
 - **The payer** and **the main character**: two characters of the same account whose account the
-  bot knows (log in to each one once by hand).
+  bot knows (log in to each one once by hand). Both must be on the same server: the Soul Storehouse
+  is not shared between the two servers, so the transfer doesn't start between an S1 and an S2
+  character, and says why.
 - **The piece to enhance**: the best weapon for the payer by default, the one of the highest level
   its class can use (from its last scan: Character, Scan now). A level 30 piece takes Level 2
   crystals: it moves about three times more a lap than a level 15 one, and loses a little less.
