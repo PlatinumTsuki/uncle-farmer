@@ -18,7 +18,7 @@ What a rule can say, with the texts that ask for it:
   after_crit a critical hit of one skill makes the target take more of another, for a while
             (Severe Wound: Rupture's bleed on a target Cleave hit critically): pressed into it.
   concentrate a critical hit makes the damage stronger for a few seconds (Spiritual
-            Concentration): the biggest attack goes then (combat.SkillBook).
+            Concentration): the biggest direct attack goes then (combat.SkillBook).
   reset     a critical hit of one skill ends another's cooldown (Call of the Wilderness, Flame
             Combo, Crisp Wisdom, Wisdom, Dead Toxin Surge, Divine Nova itself): pressed next.
   before    this one goes first when the other is about to be pressed: Aimed Shot's 22% for the

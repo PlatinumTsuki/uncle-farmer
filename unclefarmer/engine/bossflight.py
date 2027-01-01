@@ -28,7 +28,7 @@ TOO_CLOSE = keepoff.NEAR  # hidden, a boss this close: walk on
 HELD_AFTER = 0.25        # seconds at speed 0 on the walk before we are taken to be held
 AGAIN = 3.0              # a press the game didn't cast isn't tried again sooner
 HIDE_LASTS = 10.0        # when the skill's text gives no time
-HIDE_GRACE = 0.5         # a monster's cast at us this long after our press: we are seen still
+HIDE_GRACE = 0.5         # a boss's cast at us this long after our press: we are seen still
 GCD_WAIT = 3.0           # the longest a hide waits for the global cooldown
 HIDE_MARGIN = 0.2        # ... and this much more before its press
 JUMP_WAIT = 0.6          # for a jump to move us
@@ -129,9 +129,10 @@ class Flight:
 
     def _ready(self, name: str, me: dict[str, Any], now: float) -> combat.Skill | None:
         """The skill on our keys when the player lets the bot press it now, it is ready and not still
-        on us, and no press of it waits."""
+        on us, and no press of it waits. One on both pages counts as on the page that is up."""
         book = self.book
-        x = next((dict(s, page=pg) for pg, row in book.slots.items() for s in row if s["name"] == name), None)
+        up = book.page()
+        x = next((dict(s, page=pg) for pg in (up, 1 - up) for s in book.slots.get(pg, []) if s["name"] == name), None)
         if x is None:
             return None
         use = book.use_of(name)
@@ -248,7 +249,7 @@ class Flight:
 
     def _hide(self, x: combat.Skill) -> None:
         """A potion first if one is needed, the skill, then nothing at all - walking or any other action
-        ends it - until its time is up, the boss comes close or a monster casts at us."""
+        ends it - until its time is up, or the boss comes close or casts at us."""
         bot, book, name = self.bot, self.book, x["name"]
         self.tried[name] = bot.clock.time()
         bot.look_after()              # (potions, and anything else due, before we go quiet)
@@ -284,7 +285,7 @@ class Flight:
             bot.count_kills(snap)
             if snap["self"].get("hp", 1) <= 0:
                 return
-            if self._boss_close(snap) or self._seen_since(snap["self"], started + HIDE_GRACE):
+            if self._boss_close(snap) or self._seen_since(snap, started + HIDE_GRACE):
                 bot.log(_("{boss} is close again - moving on", boss=self.boss))
                 return
 
@@ -292,12 +293,12 @@ class Flight:
         boss = bosses.nearest(snap)
         return boss is not None and boss[1] < TOO_CLOSE
 
-    def _seen_since(self, me: dict[str, Any], since: float) -> bool:
-        """A monster cast at us after since (our pets aside): we aren't hidden from it."""
-        self.book.read_casts(me.get("id"))
-        own: set[int] = getattr(getattr(self.bot, "kill_tracker", None), "own", set[int]())
+    def _seen_since(self, snap: dict[str, Any], since: float) -> bool:
+        """A boss in sight cast at us after since: it hasn't lost us. Another monster's cast doesn't end
+        the hide, which is there for the boss."""
+        self.book.read_casts(snap["self"].get("id"))
         swings: dict[int, list[float]] = self.book.swings
-        return any(seen and seen[-1] > since for caster, seen in swings.items() if caster not in own)
+        return any((swings.get(e["id"]) or [-math.inf])[-1] > since for e in bosses.in_sight(snap))
 
 
 def start(bot: Bot, boss: dict[str, Any]) -> Flight | None:

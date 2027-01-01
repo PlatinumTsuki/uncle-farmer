@@ -549,14 +549,40 @@ class SkillBook:
         if chain is not None:
             chain.saving_pyroblast_for_next = value
 
+    def _freed_channel(self, v: _PickView, skills: list[Skill], wanted: list[Skill]) -> Skill | None:
+        """The channel a combo freed, to press now: the one the pack calls for (ElfChain.channel_name),
+        the other one left out of this pick; None with no channel freed. With no Blazing Storm to press
+        and a dying target with others round it, the freed Pyroblast is kept for the next."""
+        chain = self.chain
+        if chain is None or not self.available_to_channel_without_penalty:
+            return None
+        required = chain.channel_name()
+        skills[:] = [s for s in skills if s["name"] not in self.class_play.combo_channels or s["name"] == required]
+        wanted[:] = [s for s in wanted if s["name"] not in self.class_play.combo_channels or s["name"] == required]
+        channel = chain.channel_pick(lambda name: next((s for s in skills
+                                                        if s["name"] == name and v.in_range(s)), None))
+        if channel and v.pack >= 2 and self._lacks_storm(v):
+            channel = self._adjust_pyroblast_target(channel, v.target, v)
+        return channel
+
+    def _lacks_storm(self, v: _PickView) -> bool:
+        """No Blazing Storm for the bot to press: on no key, set to Never, or on a page that can't be
+        turned to. The Elf's freed channel is then Pyroblast, whatever the pack."""
+        pages = (v.up, 1 - v.up) if self.can_flip else (v.up,)
+        storm = next((s for pg in pages for s in self.slots.get(pg, []) if s["name"] == elf_combos.BLAZING_STORM),
+                     None)
+        return storm is None or not self.allowed(storm, self.low_hp(v.me))
+
     def _channel_pack(self, v: _PickView) -> int:
         """The monsters the Elf's freed channel is chosen by (ElfChain.channel_name): those Blazing Storm
         would hit, counted by its shape as for any area skill (an arc 20 yards out, 180 degrees wide).
-        With no Blazing Storm for the bot to press (or no Elf), the pack round the target."""
-        storm = self.skill(elf_combos.BLAZING_STORM) if self.chain is not None else None
-        if storm is None or not self.allowed(storm, self.low_hp(v.me)):
+        With no Blazing Storm to press (_lacks_storm), one. No Elf: the pack."""
+        if self.chain is None:
             return v.pack
-        return v.area_hits(storm)
+        if self._lacks_storm(v):
+            return 1
+        storm = self.skill(elf_combos.BLAZING_STORM)
+        return v.area_hits(storm) if storm is not None else 1
 
     def _swing_breaks(self, s: Skill, now: float) -> bool:
         """A channel a monster's next swing would break before it ends (channel_safe). The Elf's
@@ -2193,10 +2219,8 @@ class SkillBook:
         skills, wanted = self._usable(up, self.low_hp(me), now)
         skills, wanted = self._away_from_zones(me, target, skills, wanted)
         self._last_big = tgt_big
-        # (while the damage is stronger, the biggest attack goes, the ones kept for long fights too)
-        concentrated = self._concentrated(now)
         waiting = self._waiting(now)
-        skills = [s for s in skills if not self.held_back(s, tgt_big or concentrated) and s["name"] not in waiting]
+        skills = [s for s in skills if not self.held_back(s, tgt_big) and s["name"] not in waiting]
         ignition = next((s for s in skills if s["name"] in self.class_play.releases), None)
         if ignition is not None:
             skills.remove(ignition)
@@ -2206,16 +2230,10 @@ class SkillBook:
         v.big = tgt_big
         self._keep_for_packs(v)
         self._last_pack_size = self._channel_pack(v)
-        chain = self.chain
-        if chain is not None and self.available_to_channel_without_penalty:
-            required = chain.channel_name()
-            skills[:] = [s for s in skills if s["name"] not in self.class_play.combo_channels or s["name"] == required]
-            wanted[:] = [s for s in wanted if s["name"] not in self.class_play.combo_channels or s["name"] == required]
-            channel = chain.channel_pick(lambda name: next((s for s in skills
-                                               if s["name"] == name and v.in_range(s)), None))
-            if channel:
-                return self._press_pick(channel, skills, up, now, v.in_range, ignition=ignition,
-                                        target_check=target_check)
+        channel = self._freed_channel(v, skills, wanted)
+        if channel:
+            return self._press_pick(channel, skills, up, now, v.in_range, ignition=ignition,
+                                    target_check=target_check)
         mine = self.support(me, now, fight=(tgt_big, near_target))
         if mine:
             return mine
@@ -2259,18 +2277,16 @@ class SkillBook:
         return check(now) if check is not None else set()
 
     def _biggest_choice(self, v: _PickView) -> Skill | None:
-        """The biggest attack ready, by its text's damage, an area one counted for each monster it would
-        hit: for the seconds of stronger damage (Spiritual Concentration). A damage over time counts too
-        (Corrosion Spell), unless it still runs on the target; a direct one wins a tie."""
+        """The biggest direct attack ready, by its text's damage, an area one counted for each monster it
+        would hit: for the seconds of stronger damage (Spiritual Concentration). Not a damage over time:
+        its damage comes over far longer than those seconds."""
         best: Skill | None = None
-        most = (0.0, False)
+        most = 0.0
         for s in v.skills:
             role = s.get("role")
-            if role not in ("base_attack", "single_target", "aoe", "dot") or not v.in_range(s):
+            if role not in ("base_attack", "single_target", "aoe") or not v.in_range(s):
                 continue
-            if role == "dot" and v.running(s):
-                continue
-            worth = (v.score(s) * (v.area_hits(s) if role == "aoe" else 1), role != "dot")
+            worth = v.score(s) * (v.area_hits(s) if role == "aoe" else 1)
             if worth > most:
                 best, most = s, worth
         return best
@@ -2416,7 +2432,7 @@ class SkillBook:
         (Control skills are left out on purpose for farming: a stun costs a global cooldown that
         damage would have used, and bosses ignore it.) An Assassin's own order goes first
         (assassin.Play: Kidney Strike is a critical window there, not a stun). While a talent makes the
-        damage stronger, the biggest attack (_biggest_choice)."""
+        damage stronger, the biggest direct attack (_biggest_choice)."""
         choice = self.play.pick(v, v.now) if self.play is not None else None
         if not choice and self._concentrated(v.now):
             choice = self._biggest_choice(v)

@@ -48,6 +48,10 @@ def test_warrior_sweep_attack_follows_cleave(clock: Clock) -> None:
     # and only then: Sweep Attack waits for Cleave
     assert all(g.log[i - 1] == "Cleave" for i, n in enumerate(g.log) if n == "Sweep Attack" and i), g.log
     assert g.log[0] != "Sweep Attack"
+    # on two monsters, where Sweep Attack does the most, too
+    g, _b, _sb = fight(clock, WARRIOR, ["Combat Stance", "Cleave Combo"], 40, pack=2)
+    assert "Sweep Attack" in g.log, g.log
+    assert all(i and g.log[i - 1] == "Cleave" for i, n in enumerate(g.log) if n == "Sweep Attack"), g.log
 
 
 def test_sweep_attack_does_not_wait_for_a_cleave_the_bot_cannot_press(clock: Clock) -> None:
@@ -69,10 +73,12 @@ def test_the_player_can_want_sweep_attack_without_waiting(clock: Clock) -> None:
 
 
 def test_the_fallback_takes_a_waiting_sweep_attack_last(clock: Clock) -> None:
-    _g, _b, sb = fight(clock, ["Bash", "Cleave", "Sweep Attack"], ["Cleave Combo"], 0)
-    sb.used["Bash"] = sb.used["Cleave"] = -1e9
+    # Sweep Attack first on the keys: it does as much as Bash, and would win the tie without the wait
+    _g, _b, sb = fight(clock, ["Sweep Attack", "Cleave", "Bash"], ["Cleave Combo"], 0)
+    sb.used["Bash"] = -1e9
+    sb.used["Cleave"] = clock.now                       # cooling down: Sweep Attack would win without the wait
     press = sb.fallback(clock.now)
-    assert press is not None and press[1] != "Sweep Attack"
+    assert press is not None and press[1] == "Bash"
 
 
 RUPTURE = ["Bash", "Cleave", "Sweep Attack", "Rupture"]
@@ -121,8 +127,9 @@ def test_a_dead_monster_s_wound_goes_with_it(clock: Clock) -> None:
 
 def test_the_sorceress_s_biggest_skill_inside_spiritual_concentration(clock: Clock) -> None:
     g, b, sb = fight(clock, WITCHER, ["Spiritual Concentration"], 30, dist=8, crit=_crits("Shadow Arrow"))
-    first = g.log.index("Shadow Arrow*")
-    assert g.log[first + 1] == "Corrosion Spell", g.log        # her biggest, held for long fights otherwise
+    assert "Shadow Arrow*" in g.log, g.log
+    # a damage over time lasts far longer than those 4 seconds: it stays kept for long fights
+    assert "Corrosion Spell" not in g.log and "Incessant Pain" not in g.log, g.log
     assert any("biggest attack after a critical hit" in line for line in b.lines), b.lines
     assert sb.combos is not None and sb.combos.concentrated_until > 0
 
@@ -138,6 +145,22 @@ def test_corrosion_waits_for_a_long_fight_without_spiritual_concentration(clock:
     assert "Corrosion Spell" not in g.log, g.log
 
 
+def test_inside_spiritual_concentration_a_long_fight_takes_the_biggest_direct_attack(clock: Clock) -> None:
+    _g, _b, sb = fight(clock, WITCHER, ["Spiritual Concentration"], 0)
+    assert sb.combos is not None
+    me = {"id": ME, "x": 50, "y": 50, "hp": 100000, "maxhp": 100000}
+    mob = {"id": -5, "x": 58, "y": 50, "hp": 900000, "maxhp": 900000, "name": "Wolf", "kind": "monster", "side": 1}
+    snap: dict[str, Any] = {"self": me, "entities": [me, mob]}
+    first = sb.pick(snap, mob)                          # a long fight: the damage over time goes first
+    assert isinstance(first, tuple) and first[1] in ("Corrosion Spell", "Incessant Pain", "Dead Toxin"), first
+    sb.pending.clear()
+    sb.used.clear()
+    sb.press_confirmed, sb.last_cast = True, clock.now - 2.0
+    sb.combos.concentrated_until = clock.now + 4.0
+    picked = sb.pick(snap, mob)
+    assert isinstance(picked, tuple) and picked[1] not in ("Corrosion Spell", "Incessant Pain"), picked
+
+
 def test_only_a_direct_critical_hit_starts_spiritual_concentration(clock: Clock) -> None:
     _g, _b, sb = fight(clock, WITCHER, ["Spiritual Concentration"], 0)
     assert sb.combos is not None
@@ -148,12 +171,12 @@ def test_only_a_direct_critical_hit_starts_spiritual_concentration(clock: Clock)
 
 
 def test_spiritual_concentration_s_biggest_counts_the_monsters_an_area_skill_hits(clock: Clock) -> None:
-    """With Corrosion Spell cooling down, Dead Toxin on two beats a Shadow Arrow; on one it doesn't."""
+    """Dead Toxin on three beats a Shadow Arrow; on one it doesn't. Corrosion Spell, ready, is not asked."""
     for pack, expected in ((1, "Shadow Arrow"), (3, "Dead Toxin")):
         _g, _b, sb = fight(clock, WITCHER, ["Spiritual Concentration"], 0)
         assert sb.combos is not None
         sb.combos.concentrated_until = clock.now + 4.0
-        sb.used["Corrosion Spell"] = sb.used["Skeleton Explosion"] = clock.now
+        sb.used["Skeleton Explosion"] = clock.now
         me = {"id": ME, "x": 50, "y": 50, "hp": 100000, "maxhp": 100000}
         mobs = [{"id": -5 - i, "x": 58, "y": 50 + i, "hp": 50000, "maxhp": 50000, "name": "Wolf", "kind": "monster",
                  "side": 1} for i in range(pack)]
@@ -882,13 +905,31 @@ def test_blazing_storm_counts_the_monsters_its_own_arc_would_hit(clock: Clock) -
     assert _unlocked_channel(clock, [_wolf(-6, 75, 50)]) == "Pyroblast"        # past 20 yards
 
 
-def test_blazing_storm_not_to_be_pressed_leaves_the_pack_as_it_was(clock: Clock) -> None:
-    # Without a Blazing Storm the bot may press, the pack round the target decides as before: two
-    # there, and the freed channel still waits for Blazing Storm.
+@pytest.mark.parametrize(("skills", "profile"), [
+    (["Fireball", "Fire Impact", "Pyroblast"], None),                                          # no Storm on a key
+    (["Fireball", "Fire Impact", "Pyroblast", "Blazing Storm"], {"skill_use": {"Blazing Storm": "never"}}),
+])
+def test_with_no_blazing_storm_to_press_the_freed_pyroblast_is_cast_in_a_pack_too(
+        clock: Clock, skills: list[str], profile: dict[str, Any] | None) -> None:
     pack = [_wolf(-6, 60, 52)]
-    assert _unlocked_channel(clock, pack, skills=["Fireball", "Fire Impact", "Pyroblast"]) not in (
-        "Pyroblast", "Blazing Storm")
-    assert _unlocked_channel(clock, [_wolf(-6, 75, 50)], skills=["Fireball", "Fire Impact", "Pyroblast"]) == "Pyroblast"
+    assert _unlocked_channel(clock, pack, skills=skills, profile=profile) == "Pyroblast"
+    # ... but a dying target with another round it keeps it for the next
+    assert _unlocked_channel(clock, pack, skills=skills, profile=profile, target_hp=1500) == "Fireball"
+
+
+def test_a_blazing_storm_on_a_page_that_cannot_be_turned_to_is_no_storm(clock: Clock) -> None:
+    g = Game(clock, ["Fireball", "Pyroblast", "Blazing Storm"], ["Elven Fire", "Blazing Combo"], version=28)
+    sb = combat.SkillBook(as_parts(Bot(g)))
+    rows = sb.slots[0]
+    sb.slots = {0: [x for x in rows if x["name"] != "Blazing Storm"],
+                1: [x for x in rows if x["name"] == "Blazing Storm"]}
+    sb.can_flip = False
+    sb.available_to_channel_without_penalty = True
+    sb.press_confirmed, sb.last_cast = True, clock.now - 2.0
+    mob = _wolf(-5, 60, 50)
+    me = {"id": ME, "x": 50, "y": 50, "hp": 100000, "maxhp": 100000}
+    picked = sb.pick({"self": me, "entities": [me, mob, _wolf(-6, 55, 65)]}, mob)
+    assert isinstance(picked, tuple) and picked[1] == "Pyroblast", picked
 
 
 def test_blazing_storm_on_two_goes_even_with_a_dying_target(clock: Clock) -> None:

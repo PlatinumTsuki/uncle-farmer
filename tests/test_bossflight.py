@@ -263,7 +263,7 @@ def test_nothing_is_done_while_hidden_then_we_walk_on(clock: Clock, ground: MapM
 
 
 @pytest.mark.parametrize("why", ["close", "cast"])
-def test_a_boss_close_again_or_a_cast_at_us_ends_the_hide(clock: Clock, ground: MapModel, why: str) -> None:
+def test_a_boss_close_again_or_casting_at_us_ends_the_hide(clock: Clock, ground: MapModel, why: str) -> None:
     b = Fleer(clock, ELF)
     real_sleep = b.sleep
     hidden_at: list[float] = []
@@ -277,13 +277,76 @@ def test_a_boss_close_again_or_a_cast_at_us_ends_the_hide(clock: Clock, ground: 
                 if why == "close":
                     b.bosses[0]["x"] = b.x + 10               # it came after us
                 else:
-                    b.game.casts.append({"t": int(clock.now * 1000), "caster": -9, "skill": "Bite",
-                                         "hits": [[ME, 3, 500]]})
+                    b.game.casts.append({"t": int(clock.now * 1000), "caster": b.bosses[0]["id"],
+                                         "skill": "Bite", "hits": [[ME, 3, 500]]})
     b.sleep = sleep                                              # type: ignore[method-assign]
     assert b.run()
     assert clock.now - hidden_at[0] < 20
     assert any("is close again - moving on" in line for line in b.lines)
     assert len(b.walks) == 2
+
+
+def test_another_monster_s_cast_does_not_end_the_hide(clock: Clock, ground: MapModel) -> None:
+    """The hide is there to make the boss lose us: only the boss coming close, or casting at us, ends it."""
+    b = Fleer(clock, ELF)
+    real_sleep = b.sleep
+    hidden_at: list[float] = []
+
+    def sleep(seconds: float) -> None:
+        real_sleep(seconds)
+        if "Invisibility" in b.events and not hidden_at:
+            hidden_at.append(clock.now)
+            b.game.casts.append({"t": int((clock.now + 1) * 1000), "caster": -9, "skill": "Bite",
+                                 "hits": [[ME, 3, 500]]})
+    b.sleep = sleep                                                  # type: ignore[method-assign]
+    assert b.run()
+    assert not any("is close again" in line for line in b.lines), b.lines
+
+
+def test_the_shield_goes_up_before_the_hide_when_both_are_due(clock: Clock, ground: MapModel) -> None:
+    b = Fleer(clock, ELF)
+    b.x = 25.0                                             # well away at once
+    sb = b.skillbook
+    assert sb is not None
+    sb.press_confirmed, sb.last_cast = True, clock.now     # the global cooldown runs: the shield waits
+    f = flight_of(b)
+    assert not look(b, f) and f.pending is None and b.pressed() == []
+    clock.advance(2.0)
+    assert not look(b, f) and b.pressed() == ["Magic Shield"]
+
+
+def test_no_hide_into_an_open_window(clock: Clock, ground: MapModel) -> None:
+    b = Fleer(clock, ELF)
+    b.x = 25.0
+    f = flight_of(b)
+    look(b, f)                                             # the shield
+    clock.advance(2.0)
+    assert look(b, f) and f.pending is not None
+    b.dialog_open = True                                   # a window opened as the walk stopped
+    assert f.act() and "Invisibility" not in b.events
+
+
+def test_a_hide_no_longer_possible_ends_walking_on_past_the_boss_distance(clock: Clock, ground: MapModel) -> None:
+    b = Fleer(clock, ELF)
+    f = flight_of(b)
+    look(b, f)                                             # a boss 5 steps off, a hide ready
+    assert f.short_of_hide
+    b.hp = 0                                               # no skill is taken now
+    look(b, f)
+    assert not f.short_of_hide
+
+
+def test_a_skill_on_both_pages_is_pressed_on_the_page_that_is_up(clock: Clock, ground: MapModel) -> None:
+    b = Fleer(clock, ELF)
+    f = flight_of(b)
+    sb = b.skillbook
+    assert sb is not None
+    shield = sb.skill("Magic Shield") or {}
+    sb.slots = {0: [dict(shield, key="2")], 1: [dict(shield, key="8")]}
+    b.ui = lambda: {"attack_page": 1, "target": b.target}          # type: ignore[method-assign]
+    clock.advance(1.0)
+    found = f._ready("Magic Shield", b.me(), clock.now)
+    assert found is not None and (found["page"], found["key"]) == (1, "8")
 
 
 def test_invisibility_waits_for_the_shield_s_global_cooldown(clock: Clock, ground: MapModel) -> None:
@@ -508,6 +571,26 @@ def test_no_escape_over_what_we_must_not_cross(clock: Clock, ground: MapModel, b
     f = flight_of(b)
     look(b, f)
     assert f.pending is None and b.events == [], b.events          # nothing selected either
+
+
+def test_no_escape_into_a_danger_zone(clock: Clock, ground: MapModel, monkeypatch: pytest.MonkeyPatch) -> None:
+    from unclefarmer.engine import hazards
+    monkeypatch.setattr(hazards, "jumps_into_zone", returning(True))
+    b = Fleer(clock, HUNTER)
+    f = flight_of(b)
+    look(b, f)
+    assert f.pending is None and b.events == []
+
+
+def test_an_escape_the_game_did_not_take_is_not_jumped_again_at_once(clock: Clock, ground: MapModel) -> None:
+    b = Fleer(clock, HUNTER)
+    b.game.cast = lambda name: None                               # type: ignore[method-assign]
+    f = flight_of(b)
+    for _i in range(5):                          # past the press's own wait, not past the 3 s
+        if look(b, f):
+            f.act()
+        clock.advance(0.4)
+    assert b.pressed() == ["Escape"]
 
 
 def test_no_escape_when_the_boss_cannot_be_selected(clock: Clock, ground: MapModel) -> None:
