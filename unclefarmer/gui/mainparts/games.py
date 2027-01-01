@@ -144,7 +144,11 @@ class GamesMixin(FrameParts):
         run = self.runs.get(pid)
         bot = self.waiting_bot(pid)
         until = logout.waiting(bot)
-        if logout.account_held(bot):
+        if logout.window_held(bot) and logout.account_held(bot):
+            # (the row may name the character now played there: who waits is said)
+            waits = str(getattr(bot, "profile_key", None) or "")
+            state = _("{name} waits for this window to log back in", name=settings.profile_display(waits))
+        elif logout.account_held(bot):
             state = _("Logged out: waiting for its account to be free")
         elif until is not None:
             state = _("Logged out for a while ({n} min left)", n=max(1, int((until - self.clock.time()) / 60 + 0.99)))

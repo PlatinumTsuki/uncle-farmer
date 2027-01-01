@@ -301,6 +301,20 @@ def wait_login_wait(frame: Any, pid: int, there: str | None, profile: str) -> st
     return why or ""
 
 
+def window_wait(frame: Any, pid: int) -> str:
+    """Why a `wait` with no run going mustn't log its character back in to this window yet, though no other
+    character is in it: a run, a character chain or the arnebia transfer has it. "" when none does (a run's
+    own wait has its window)."""
+    if getattr(getattr(frame, "messengers", {}).get(pid), "wait_bot", None) is None:
+        return ""
+    run = frame.runs.get(pid)
+    if run is not None:
+        return _("this window is busy with {what}", what=run.title)
+    if chain_hook(frame, "chain_active", pid) or chain_hook(frame, "transfer_active", pid):
+        return _("this window is in a character chain or an arnebia transfer")
+    return ""
+
+
 def opening_for(frame: FrameParts, profile: str) -> bool:
     """Is a game on its way for this character (automatic_login_window opened one, or waits for one that
     was opened)? A start waits for it; whatever else that answered is a refusal."""

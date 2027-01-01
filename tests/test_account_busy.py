@@ -13,7 +13,7 @@ from typing import Any, cast
 import pytest
 from conftest import Clock
 
-from unclefarmer import daily, paths, settings
+from unclefarmer import daily, messages, paths, settings
 from unclefarmer.engine import chain, resume, runner as R, transfer
 from unclefarmer.engine.botparts.base import Stopped
 from test_restarts import carried_on, ReconnectLink
@@ -734,6 +734,52 @@ def test_another_character_of_the_account_in_the_wait_s_own_game_holds_it() -> N
     assert f.bots[7].account_held is None
     f.games = [(7, A, "")]                                      # already back in it
     assert talk_part.TalkMixin.account_wait_for(cast(Any, f), 7, A) == ("",)
+
+
+def idle_in_window(*games: tuple[int, str | None]) -> tuple[Waits, SimpleNamespace]:
+    """Hero's wait with no run, over, in game 7."""
+    idle = logged_out(A, None)
+    f = Waits({}, (7, None), *games)
+    f.bots = {7: idle}
+    f.messengers = {7: SimpleNamespace(wait_bot=idle)}                  # type: ignore[attr-defined]
+    return f, idle
+
+
+def test_a_run_or_a_chain_in_the_window_holds_a_wait_with_no_run() -> None:
+    f, idle = idle_in_window()
+    ask = talk_part.TalkMixin.account_wait_for
+    assert ask(cast(Any, f), 7, A) == ("",)
+    f.runs[7] = SimpleNamespace(profile=EVE, title="Caves", bot=None)   # a run started in that window
+    assert runs_part.window_wait(f, 7) == "this window is busy with Caves"
+    del f.runs[7]
+    f.chain_active = lambda pid: pid == 7                               # type: ignore[attr-defined]
+    why = "this window is in a character chain or an arnebia transfer"
+    assert ask(cast(Any, f), 7, A) == (why,) and idle.account_held == why and idle.window_held
+
+
+def test_a_run_s_own_wait_is_not_held_by_its_own_run() -> None:
+    f = Waits({7: logged_out(A, None)})
+    assert runs_part.window_wait(f, 7) == ""
+    assert talk_part.TalkMixin.account_wait_for(cast(Any, f), 7, A) == ("",)
+    assert f.bots[7].window_held is False
+
+
+def test_the_games_list_and_busy_say_the_wait_waits_for_its_window() -> None:
+    f, idle = idle_in_window()
+    f.games = [(7, CARL, "Caves")]                                      # the player plays Carl there
+    idle.account_held, idle.window_held = "Carl is being played in this window", True
+    row = games_part.GamesMixin.game_row(cast(Any, f), (7, CARL, "Caves"))
+    assert row == ("Carl - S1", "Caves", "Hero - S1 waits for this window to log back in")
+    m = talk_messenger(idle)
+    assert m.still_on() == "wait (waiting for its window to be free)"
+
+
+def talk_messenger(bot: SimpleNamespace) -> messages.Messenger:
+    """A messenger whose wait with no run is that bot's."""
+    m = messages.Messenger.__new__(messages.Messenger)
+    m.pid, m.clock, m.host = 7, Clock(), SimpleNamespace(run_for=lambda pid: None)    # type: ignore[assignment]
+    m.busy, m.wait_bot = ("wait", 0.0, None), bot                                     # type: ignore[assignment]
+    return m
 
 
 def test_a_game_that_cannot_say_who_is_in_it_tells_nothing() -> None:

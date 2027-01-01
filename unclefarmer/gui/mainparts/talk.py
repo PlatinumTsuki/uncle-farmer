@@ -18,7 +18,7 @@ from ...engine import pfollow
 from ...engine.botparts.parts import Sighting, Where
 from ...engine.runner import Run
 from .base import FrameParts, foreground_pid, saved_item
-from .runs import wait_login_wait
+from .runs import wait_login_wait, window_wait
 
 T = TypeVar("T")
 Ts = TypeVarTuple("Ts")
@@ -86,18 +86,23 @@ class TalkMixin(FrameParts):
 
     def account_wait_for(self, pid: int, profile: str) -> tuple[str] | None:
         """Why a `wait` that is over mustn't log *profile* back in to game *pid* yet: its account is in use
-        on its server, as a schedule looks at it, or by another character in that very game. "" when it may
-        (a tuple, so that the messenger can tell an answer from none); None while the game can't say who is
-        in it."""
+        on its server, as a schedule looks at it, or by another character in that very game, or something
+        else has the window (window_wait; another character in it is seen by the wait itself). "" when it
+        may (a tuple, so that the messenger can tell an answer from none); None while the game can't say
+        who is in it."""
         self.refresh_games()
         answered, there = self.game_character(pid)
         if not answered:
             return None
-        why = "" if settings.is_profile_of(there, profile) else wait_login_wait(self, pid, there, profile)
+        why = window = ""
+        if not settings.is_profile_of(there, profile):
+            why = wait_login_wait(self, pid, there, profile)
+            if not why:
+                why = window = window_wait(self, pid)
         bot = self.waiting_bot(pid)
         if bot is not None:
             # noted here, on the window's thread: of two waits over at once, the second sees the first held
-            bot.__dict__["account_held"] = why or None
+            bot.__dict__.update(account_held=why or None, window_held=bool(window))
         return (why,)
 
     def call(self, fn: Callable[[*Ts], T], *args: *Ts) -> T | str | None:

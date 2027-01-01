@@ -386,6 +386,103 @@ def test_stop_between_two_tries_says_so() -> None:
         logout.wait_out(as_bot(bot), 1, "Bob", lambda text: None)
 
 
+# ---------------------------------------------------------------- another character played in its window
+CARL = {"ok": True, "self": {"id": 77, "name": "Carl"}}
+PLAYED = "waiting to log back in: Carl is being played in this window"
+
+
+def test_the_character_waits_while_another_is_played_in_its_window() -> None:
+    # (the five logins failed one after the other over the other character, and the run stopped)
+    link = Link()
+    bot = Bot(link)
+    account_answers(bot, "")                           # another account: the window says it is free
+    real = link.json
+    played = [20]                                      # looks with Carl in the window once the wait is over
+    held: list[tuple[bool, str | None]] = []
+
+    def json(line: str) -> dict[str, Any]:
+        if line == "mem state" and "the wait is over: logging back in" in bot.lines and played[0]:
+            played[0] -= 1
+            held.append((logout.window_held(as_bot(bot)), logout.account_held(as_bot(bot))))
+            return CARL
+        return real(line)
+    link.json = json                                   # type: ignore[method-assign]
+    logout.wait_out(as_bot(bot), 5, "Bob", lambda text: None)
+    assert link.inside and bot.logins_after == 1
+    assert sum(1 for x in link.sent if x.startswith("autologin ")) == 1       # none while Carl was there
+    assert bot.lines.count(PLAYED) == 1                                       # said once
+    assert held[-1] == (True, "Carl is being played in this window")
+    assert not logout.window_held(as_bot(bot)) and logout.account_held(as_bot(bot)) is None
+
+
+def test_someone_getting_into_the_window_during_a_login_costs_no_try() -> None:
+    link = Link()
+    bot = Bot(link)
+    real = link.json
+    times = [logout.TRIES + 2]                         # more times than the tries there are
+    came: list[bool] = []
+
+    def json(line: str) -> dict[str, Any]:
+        if line == "autologinstatus" and times[0]:
+            times[0] -= 1
+            came.append(True)
+            return {"ok": True, "running": False, "status": "another character came in"}
+        if line == "mem state" and came:
+            came.clear()
+            return CARL                                # gone again by the next look
+        return real(line)
+    link.json = json                                   # type: ignore[method-assign]
+    logout.wait_out(as_bot(bot), 5, "Bob", lambda text: None)
+    assert link.inside and not any(x.startswith("logging back in didn't work") for x in bot.lines)
+
+
+@pytest.mark.parametrize("running", [True, False])
+def test_a_run_s_window_played_by_another_is_the_player_s_as_in_a_pause(running: bool) -> None:
+    # (held without limit, the run's muted speech and kept-out Shift, Ctrl and Alt stayed on the player)
+    link = Link()
+    bot = Bot(link)
+    bot.guarding = True                                # type: ignore[attr-defined]
+    if not running:
+        bot.after_login = None                         # type: ignore[assignment] - a wait with no run
+    real, send = link.json, link.send
+    played = [3]
+
+    def json(line: str) -> dict[str, Any]:
+        if line == "mem state" and "the wait is over: logging back in" in bot.lines and played[0]:
+            played[0] -= 1
+            return CARL
+        return real(line)
+
+    def speech(line: str) -> str:
+        got = send(line)
+        return "off" if line == "speech" else got
+    link.json, link.send = json, speech                # type: ignore[method-assign]
+    logout.wait_out(as_bot(bot), 5, "Bob", lambda text: None)
+    handed = [x for x in link.sent if x in ("guardmods off", "speech on")]
+    assert handed == (["guardmods off", "speech on"] if running else [])       # once, however long it lasts
+    assert link.inside
+
+
+def test_stop_while_another_is_played_in_the_window_leaves_it_to_them() -> None:
+    link = Link()
+    bot = Bot(link)
+    real = link.json
+    looks: list[int] = []
+
+    def json(line: str) -> dict[str, Any]:
+        if line == "mem state" and "the wait is over: logging back in" in bot.lines:
+            looks.append(1)
+            if len(looks) == 3:
+                bot.stop_event.set()
+            return CARL
+        return real(line)
+    link.json = json                                   # type: ignore[method-assign]
+    with pytest.raises(Stopped, match="stays logged out"):
+        logout.wait_out(as_bot(bot), 5, "Bob", lambda text: None)
+    assert not any(x.startswith("autologin ") for x in link.sent)
+    assert not logout.window_held(as_bot(bot)) and logout.waiting(as_bot(bot)) is None
+
+
 @pytest.mark.parametrize("rest, want", [("", 30), ("45", 45), ("45 min", 45), ("10minutes", 10), ("0", None),
                                         ("1000", None), ("soon", None)])
 def test_the_minutes_asked_for(rest: str, want: int | None) -> None:

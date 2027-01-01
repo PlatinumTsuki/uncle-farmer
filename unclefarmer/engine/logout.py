@@ -18,7 +18,8 @@ that fails TRIES times, a minute apart, ends the run.
 
 The game lets an account in once on each server: when another character of it is on that server
 once the wait is over, the character stays out until the account is free, as a schedule does
-(bot.account_wait, which the window answers).
+(bot.account_wait, which the window answers). It stays out as long too while its window is used for
+something else: the player playing another character there, a run or a chain started in it.
 """
 
 from __future__ import annotations
@@ -29,7 +30,7 @@ from typing import TYPE_CHECKING, Any
 
 from .. import gamekeys, numerals, settings
 from ..i18n import _
-from . import hazards, poisonmap, restarts
+from . import freewalk, hazards, poisonmap, restarts
 from .botparts.base import Stopped
 
 if TYPE_CHECKING:
@@ -118,8 +119,14 @@ def waiting(bot: Bot | None) -> float | None:
 
 
 def account_held(bot: Bot | None) -> str | None:
-    """Why this bot, its wait over, still stays at the login screen: its account is in use. Else None."""
+    """Why this bot, its wait over, still stays at the login screen: its account is in use, or its window
+    is (window_held). Else None."""
     return getattr(bot, "account_held", None) if bot is not None else None
+
+
+def window_held(bot: Bot | None) -> bool:
+    """Whether what holds this bot's wait (account_held) is its window: something else uses it."""
+    return bot is not None and bool(getattr(bot, "window_held", False))
 
 
 def cut_short(bot: Bot) -> bool:
@@ -172,14 +179,52 @@ def _look_again(bot: Bot, look: Callable[[], str | None]) -> str | None:
     return look()
 
 
-def _wait_for_account(bot: Bot) -> bool:
-    """While the character's account is in use on its server, stay at the login screen: logging in would
-    put the other character out of the game. bot.account_wait() says why, "" when it is free, None when
-    that can't be told just now - asked again UNTOLD_LOOKS times before logging in all the same (a bot
-    with no account_wait is not held at all). True when it waited."""
-    look: Callable[[], str | None] | None = getattr(bot, "account_wait", None)
-    if look is None:
-        return False
+def _window_user(bot: Bot, entity_id: int) -> str | None:
+    """Another character in this window's game (the player's, logged in there during the wait): its name.
+    None when there is none."""
+    state = bot.a.json("mem state")
+    me: dict[str, Any] = state.get("self") or {}
+    if not state.get("ok") or me.get("id") in (None, entity_id):
+        return None
+    return str(me.get("name") or "")
+
+
+def _hand_over(bot: Bot) -> None:
+    """Another character is played in a run's window: it is the player's, as in a pause - their own Shift,
+    Ctrl and Alt count in it, it speaks (unless the window in front decides that) and casts pause as the
+    game has it. after_login takes all that back once our character is in again."""
+    if getattr(bot, "after_login", None) is None:      # (a wait with no run: nothing of the game was taken)
+        return
+    if getattr(bot, "guarding", False):
+        bot.a.send("guardmods off")
+    if not getattr(bot, "speech_front", False) and bot.a.send("speech") == "off":
+        bot.a.send("speech on")
+    freewalk.paused(bot)
+
+
+def _why_held(bot: Bot, entity_id: int) -> str | None:
+    """Why the character can't be logged back in just now: what bot.account_wait() says (the window's
+    answer: its account in use, or its window taken), else another character in this very game, which a
+    login would only fail over. "" when nothing holds it, None when that can't be told just now (a bot
+    with no account_wait is only held by its window)."""
+    ask: Callable[[], str | None] | None = getattr(bot, "account_wait", None)
+    why = ask() if ask is not None else ""
+    other = _window_user(bot, entity_id)
+    if other is not None and not getattr(bot, "handed_over", False):      # (once: a mute by hand then stays)
+        bot.__dict__["handed_over"] = True
+        _hand_over(bot)
+    if why or other is None:
+        return why
+    bot.__dict__["window_held"] = True
+    return _("{other} is being played in this window", other=other)
+
+
+def _wait_for_account(bot: Bot, entity_id: int) -> bool:
+    """While the character's account is in use on its server, or another character in this window, stay at
+    the login screen: logging in would put the other one out of the game, or fail. What can't be told just
+    now is asked again UNTOLD_LOOKS times before logging in all the same. True when it waited."""
+    def look() -> str | None:
+        return _why_held(bot, entity_id)
     why = look()
     for _again in range(UNTOLD_LOOKS):
         if why is not None:
@@ -198,7 +243,7 @@ def _wait_for_account(bot: Bot) -> bool:
             if answer is not None:
                 why = answer
     finally:
-        bot.__dict__["account_held"] = None
+        bot.__dict__.update(account_held=None, window_held=False, handed_over=False)
     return True
 
 
@@ -211,13 +256,13 @@ def _back_already(bot: Bot, entity_id: int) -> bool:
 
 
 def _back_in(bot: Bot, who: tuple[str, int, str]) -> None:
-    """The login after the wait, tried until it works, never over another character of its account.
-    Stopped when it doesn't work, or Stop is pressed."""
+    """The login after the wait, tried until it works, never over another character of its account or in
+    this window. Stopped when it doesn't work, or Stop is pressed."""
     attempt = 0
     away: restarts.Outage | None = None
     back_at = bot.clock.time()
     while True:
-        if _wait_for_account(bot):
+        if _wait_for_account(bot, who[1]):
             back_at = bot.clock.time()
         if _back_already(bot, who[1]):
             return
@@ -226,6 +271,8 @@ def _back_in(bot: Bot, who: tuple[str, int, str]) -> None:
             return
         if bot.stop_event.is_set():           # (stopped while logging in: no failed try to say)
             raise Stopped(_("stopped by you during the wait: the character stays logged out"), final=True)
+        if _window_user(bot, who[1]) is not None:
+            continue                  # someone got into this window just now: no try of ours (waited for above)
         now = bot.clock.time()
         if restarts.undecided(why) and now - back_at < restarts.UNDER_WAY_MOST:
             if restarts.sit(10.0, lambda s: bot.clock.wait(bot.stop_event, s), bot.a):

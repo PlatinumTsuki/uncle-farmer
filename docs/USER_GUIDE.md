@@ -3373,6 +3373,8 @@ The bot logs out the way you do (the setting menu, F1, then Switch account) and 
 
 The game lets an account in only once on each server. So when the wait is over and another character of the account is on that server (in one of your games, this one included, or about to be logged in), your character stays logged out until the account is free: Uncle Farmer says who has it, the Games list says **Logged out: waiting for its account to be free**, and **Log back in now** says why it still waits. It logs back in by itself as soon as the account is free, however long that takes; **Stop** ends the wait, and the character stays logged out. If you log that character back in yourself meanwhile, the bot simply goes on.
 
+It stays logged out in the same way while its game window is used: you play another character there (on whatever account), or, for a wait with no run, a run or a character chain is started in it. The Games list then says **... waits for this window to log back in**, and it logs back in once the window is back at the login screen. While you play another character there during a run's wait, the window is yours as during a pause: the game speaks, and your own Shift, Ctrl and Alt work in it.
+
 ### Using `come`
 
 The `come` command sends your character to the trusted player.

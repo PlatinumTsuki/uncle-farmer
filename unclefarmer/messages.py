@@ -929,8 +929,11 @@ class Messenger(threading.Thread):
             return None
         if ends is None:
             return word
-        if logout.account_held(getattr(run, "bot", None) if run is not None else self.wait_bot or self.idle_bot_ref):
-            # a wait over that stays out, its account in use: no minutes are left to tell
+        waited = getattr(run, "bot", None) if run is not None else self.wait_bot or self.idle_bot_ref
+        if logout.account_held(waited):
+            # a wait over that stays out, its account or window in use: no minutes are left to tell
+            if logout.window_held(waited):
+                return _("{what} (waiting for its window to be free)", what=word)
             return _("{what} (waiting for its account)", what=word)
         left = max(1, int((ends - self.clock.time()) / 60 + 0.99))
         return _("{what} ({n} min left)", what=word, n=left)
