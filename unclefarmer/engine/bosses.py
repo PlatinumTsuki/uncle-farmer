@@ -50,7 +50,7 @@ import json
 import math
 import os
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Container, Sequence
 from typing import Any, TYPE_CHECKING, cast
 
 from .. import applog, atlas, chat, jsonio, paths, settings
@@ -150,12 +150,17 @@ def others() -> frozenset[str]:
 
 def is_dungeon_boss(e: dict[str, Any]) -> bool:
     """A boss met in a dungeon: any super monster of the game's, a field boss's name too."""
-    return e.get("kind") == "monster" and (_key(e.get("name")) in others() or is_boss(e))
+    return e.get("kind") == "monster" and (_listed(e, others()) or is_boss(e))
 
 
 def _key(name: object) -> str:
     """A boss's name as data/bosses.json holds it: lower case, single spaces."""
     return " ".join(str(name or "").split()).lower()
+
+
+def _listed(e: dict[str, Any], table: Container[str]) -> bool:
+    """A being's name is in table: as shown, or as the server sent it (a language pack may reword it)."""
+    return _key(e.get("name")) in table or _key(e.get("server_name")) in table
 
 
 _TOKEN = re.compile(r"\w+|[^\w\s]")      # a word, or one sign
@@ -219,7 +224,7 @@ def deaths() -> dict[str, re.Pattern[str]]:
 
 
 def is_boss(e: dict[str, Any]) -> bool:
-    return e.get("kind") == "monster" and _key(e.get("name")) in names()
+    return e.get("kind") == "monster" and _listed(e, names())
 
 
 def super_monsters() -> frozenset[str]:
@@ -246,10 +251,7 @@ def super_monsters() -> frozenset[str]:
 def is_super(e: dict[str, Any]) -> bool:
     """A monster the game calls "super": in a dungeon, that is its boss (the field bosses, which the
     bot keeps away from, are is_boss's)."""
-    if e.get("kind") != "monster":
-        return False
-    known = super_monsters()
-    return _key(e.get("name")) in known or _key(e.get("server_name")) in known
+    return e.get("kind") == "monster" and _listed(e, super_monsters())
 
 
 def is_demonized_elite(e: dict[str, Any]) -> bool:

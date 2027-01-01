@@ -24,6 +24,7 @@ from unclefarmer import atlas, settings
 from unclefarmer.atlaslib import MapModel
 from unclefarmer.clock import CLOCK
 from unclefarmer.engine import bosses, bossrange
+from unclefarmer.engine.botparts.base import NoWay
 from unclefarmer.engine.botparts.walking import WalkingMixin
 from unclefarmer.engine.combat import SkillBook
 from unclefarmer.engine.kills import KillTracker
@@ -182,6 +183,16 @@ def test_the_dungeon_bosses_are_the_game_s_other_super_monsters() -> None:
     assert bosses.is_dungeon_boss(boss(0, 0, name="Ice Queen Los"))
     assert not bosses.is_dungeon_boss(boss(0, 0, name="Crimson Scorpion"))
     assert not bosses.is_boss(boss(0, 0, name="Grizzly King"))  # outside a dungeon it is no field boss
+
+
+def test_a_boss_a_language_pack_renames_is_known_by_the_name_the_server_sent() -> None:
+    """The walking fight already went by both names (is_super): the distance kept does too."""
+    renamed = dict(boss(0, 0, name="Reina Cathy"), server_name="Princess Cathy")
+    assert bosses.is_dungeon_boss(renamed)
+    field_boss = dict(boss(0, 0, name="Gusano"), server_name="Death Worm")
+    assert bosses.is_boss(field_boss) and bosses.is_dungeon_boss(field_boss)
+    assert not bosses.is_dungeon_boss(dict(boss(0, 0, name="Lobo"), server_name="Wolf"))
+    assert not bosses.is_boss(dict(field_boss, kind="npc"))
 
 
 def test_a_boss_come_close_sends_us_the_steps_round_it_and_not_past_it(
@@ -577,3 +588,138 @@ def test_the_class_shields_go_up_on_the_walk() -> None:
     assert sb.class_press(hero(60000), clock.now, (True, 0)) is None      # ... the rest wait for a stand
     _g, _b, sb = class_book(clock, ["Fireball", "Scorch"], striking=1)
     assert sb.move_guard(hero(60000), clock.now) is None                  # no shield: nothing else
+
+
+def untouched(b: Any, snap: dict[str, Any]) -> None:
+    """A stand-in for the pet's upkeep."""
+
+
+class Legs(Hunter):
+    """A walk that stops where it stands when near() says so, as the real one does."""
+
+    def walk_to(self, cell: tuple[float, float], map_change: bool = False,
+                near: Callable[[dict[str, Any]], bool] | None = None) -> str:
+        self.walked.append((int(cell[0]), int(cell[1])))
+        if self.on_the_way is not None:
+            self.on_the_way()
+        if near is not None and near(self.self_):
+            return "near"
+        self.self_["x"], self.self_["y"] = float(cell[0]), float(cell[1])
+        return "arrived"
+
+
+class Mending(Book):
+    """A Priest's book whose quick heal is ready and whose cooldown is over."""
+
+    def healer(self) -> dict[str, Any]:
+        return {"name": "Heal"}
+
+    def ready(self, s: dict[str, Any], now: float) -> bool:
+        return True
+
+    def ready_in(self, now: float, *, burst: bool = False) -> float:
+        return 0.0
+
+    def own_heal_mark(self) -> float | None:
+        return None
+
+
+@pytest.mark.parametrize("who", ["pet", "teammate"])
+def test_a_heal_due_on_the_walk_round_a_boss_lets_go_of_the_keys_first(
+        monkeypatch: pytest.MonkeyPatch, clock: Clock, who: str) -> None:
+    # the heal is pressed until the game casts it, up to 1.2 s: sent with the walking keys held, we
+    # walked on blind
+    field(monkeypatch)
+    other = {"id": 50, "kind": "player", "side": -1, "name": "Fang belongs to Hero" if who == "pet" else "Bob",
+             "x": 40.0, "y": 51.0, "hp": 100, "maxhp": 1000}
+    b = Legs([boss(48, 50), other])
+    b.self_["name"] = "Hero"
+    b.agent_act = True
+    if who == "pet":
+        b.p["pets"] = [{"name": "Fang", "use": True}]
+        monkeypatch.setattr(bossrange.pets, "look_after", stand_in(bossrange.pets.look_after, untouched))
+    else:
+        b.following, b.team_names = "Bob", {"bob"}          # type: ignore[attr-defined]
+    b.skillbook = as_kind(SkillBook, Mending(cls="Priest"))
+    healed: list[tuple[bool, int]] = []                    # (on the walk?, how many legs so far)
+
+    def cast_on(*_args: Any) -> bool:
+        healed.append((b.walk_heal is not None, len(b.walked)))
+        return True
+    monkeypatch.setattr(bossrange.pets.teamheal, "cast_on", cast_on)
+    assert step(b)
+    assert healed == [(False, 1)]                          # the keys up, once
+    assert len(b.walked) == 2 and b.walked[0] == b.walked[1]       # ... then on to the same spot
+    assert b.walk_heal is None and b.look_early is None
+
+
+def test_a_heal_that_keeps_waiting_stops_the_walk_only_so_often(
+        monkeypatch: pytest.MonkeyPatch, clock: Clock) -> None:
+    field(monkeypatch)
+    b = Legs([boss(48, 50)])
+
+    def due(b: Any, snap: dict[str, Any]) -> bool:
+        b.walk_heal = True                                    # due at every look, whatever is cast
+        return False
+    monkeypatch.setattr(bossrange.pets, "look_after", stand_in(bossrange.pets.look_after, untouched))
+    monkeypatch.setattr(bossrange.teamheal, "look_after", stand_in(bossrange.teamheal.look_after, due))
+    monkeypatch.setattr(bossrange.pets, "heal_waited", stand_in(bossrange.pets.heal_waited, untouched))
+    assert step(b) and len(b.walked) == bossrange.HEAL_STOPS + 1
+
+
+def test_a_stun_on_the_walk_round_a_boss_stops_the_steps_only(
+        monkeypatch: pytest.MonkeyPatch, clock: Clock) -> None:
+    field(monkeypatch)
+    b = Hunter([boss(48, 50)])
+    b.skillbook = as_kind(SkillBook, Book(cls="Priest"))
+    b.self_["hp"] = 30.0
+    asked: list[bool] = []
+
+    def walk_to(cell: tuple[float, float], map_change: bool = False,
+                near: Callable[[dict[str, Any]], bool] | None = None) -> str:
+        assert near is not None
+        WalkingMixin._stunned_look(b, near, b.self_, 0.0)      # a round of the walk spent stunned
+        asked.append(bool(b.keys_pressed))
+        return "arrived"
+    b.walk_to = walk_to                                       # type: ignore[method-assign]
+    assert step(b) and asked == [True] and b.keys_pressed == ["7"]       # the shield went up
+    assert b.look_early is None
+
+    def no_way(cell: tuple[float, float], map_change: bool = False,
+               near: Callable[[dict[str, Any]], bool] | None = None) -> str:
+        raise NoWay("shut in")
+    b.walk_to = no_way                                        # type: ignore[method-assign]
+    clock.advance(bossrange.GAP + 1)
+    assert step(b) and b.look_early is None and b.walk_heal is None
+
+
+class Freed(Book):
+    """An Elf's book with a freed Pyroblast to press; the game may report it or not."""
+
+    def __init__(self, clock: Clock, reported: bool) -> None:
+        super().__init__(cls="Elf")
+        self.clock, self.reported = clock, reported
+        self.used: dict[str, float] = {"Pyroblast": clock.now - 60.0}      # an older cast
+
+    def emergency(self, me: dict[str, Any], now: float, fighting: bool = False) -> tuple[str, str] | None:
+        return ("3", "Pyroblast")
+
+    def read_casts(self, me: Any) -> None:
+        if self.reported:
+            self.used["Pyroblast"] = self.clock.now
+
+
+@pytest.mark.parametrize("reported", [True, False])
+def test_a_freed_channel_pressed_on_the_walk_and_not_cast_is_given_back(
+        monkeypatch: pytest.MonkeyPatch, clock: Clock, reported: bool) -> None:
+    field(monkeypatch)
+    b = Hunter([boss(48, 50)])
+    book = Freed(clock, reported)
+    b.skillbook = as_kind(SkillBook, book)
+    assert step(b) and b.keys_pressed == ["3"]
+    assert book.restored == ([] if reported else ["Pyroblast"])
+    assert "boss_range_freed" not in b.__dict__
+    clock.advance(bossrange.GAP + 1)
+    book.emergency = lambda me, now, fighting=False: None         # type: ignore[method-assign]
+    step(b)
+    assert book.restored == ([] if reported else ["Pyroblast"])   # given back once

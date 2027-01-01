@@ -38,6 +38,8 @@ WALK_MOST = 3      # the walk to a spot: at most this many times the steps kept 
 CAUGHT = 3.0       # the boss back too close this soon after a move has kept up with us...
 CAUGHT_MOST = 3    # ... and after this many moves in a row of that, we fight where we stand
 REST = 20.0        # ... for this long
+HEAL_STOPS = 3     # a walk to a spot lets its keys go for a waiting pet or team heal this often at most
+REPORT_SLACK = 0.5  # a cast report stamped this little before our press is still its answer
 
 
 def _chosen(p: dict[str, Any]) -> int:
@@ -301,9 +303,16 @@ def _way_round(bot: Bot, keep: float) -> keepoff.Planner:
     return plan
 
 
+def _never() -> bool:
+    """The walk's look_early round a boss: no look sooner, but looks while a stun holds us too."""
+    return False
+
+
 def _walk(bot: Bot, cell: Cell, mid: int, boss: dict[str, Any], keep: float) -> str:
     """Walk to the spot, looking after ourselves on the way: potions as on any walk, heals, shields
-    and the pet's; the boss dead or gone ends the walk."""
+    and the pet's; the boss dead or gone ends the walk. A stun stops the steps only: skills are still
+    cast. A heal of the pet or of a teammate that is due lets go of the keys first, as in a fight
+    carried on while walking (its presses hold the loop until the game casts it), then we walk on."""
     boss_id = boss["id"]
 
     def on_the_way(_me: dict[str, Any]) -> bool:
@@ -312,15 +321,44 @@ def _walk(bot: Bot, cell: Cell, mid: int, boss: dict[str, Any], keep: float) -> 
         if not any(e.get("id") == boss_id and (e.get("hp") or 0) > 0 for e in snap["entities"]):
             return True
         pets.look_after(bot, snap)
-        if not (teamheal.look_after(bot, snap) or pets.heal_in_fight(bot, snap)):
+        if not (teamheal.look_after(bot, snap) or pets.heal_in_fight(bot, snap) or bot.walk_heal):
             _press(bot, snap, mid)
-        return False
+        return bool(bot.walk_heal)
+
+    was_heal, was_early = getattr(bot, "walk_heal", None), getattr(bot, "look_early", None)
+    bot.look_early = _never
+    walked = "stuck"
     try:
         # (only that way: never into a zone, a circle or a door to get round someone in it)
         with keepoff.around(bot, _way_round(bot, keep), only=True):
-            return bot.walk_to(cell, near=on_the_way)
+            for _stop in range(HEAL_STOPS + 1):
+                bot.walk_heal = False
+                walked = bot.walk_to(cell, near=on_the_way)
+                if not bot.walk_heal:
+                    break
+                bot.walk_heal = None          # the keys are up: what waited is cast now
+                pets.heal_waited(bot, bot.snap())
+                if walked != "near":
+                    break
     except NoWay:
-        return "stuck"
+        walked = "stuck"
+    finally:
+        bot.walk_heal, bot.look_early = was_heal, was_early
+    _give_back_freed(bot)
+    return walked
+
+
+def _give_back_freed(bot: Bot) -> None:
+    """A channel a combo freed, pressed once on the walk and not reported cast (a stun, a silence, out
+    of reach): ours again, for the fight we stand in to cast (restore_channel waits for a late report)."""
+    held: tuple[str, float, int | None] | None = bot.__dict__.pop("boss_range_freed", None)
+    sb = bot.skillbook
+    if held is None or sb is None:
+        return
+    name, at, me_id = held
+    sb.read_casts(me_id)
+    if sb.used.get(name, -math.inf) < at - REPORT_SLACK:
+        sb.restore_channel(name)
 
 
 def _press(bot: Bot, snap: dict[str, Any], mid: int) -> None:
@@ -351,6 +389,8 @@ def _press(bot: Bot, snap: dict[str, Any], mid: int) -> None:
         sb.on_the_move = False
     if isinstance(press, tuple):
         bot.key(_still(bot, sb, press))
+        if press[1] in classplay.of(sb.cls).combo_channels:
+            bot.__dict__["boss_range_freed"] = (press[1], now, me.get("id"))
 
 
 def _still(bot: Bot, sb: SkillBook, press: Press) -> str:
