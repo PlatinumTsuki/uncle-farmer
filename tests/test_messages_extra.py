@@ -233,8 +233,8 @@ def test_reply_book_hands_out_shuffled_lines(monkeypatch: pytest.MonkeyPatch) ->
     b = messages.ReplyBook()
     cfg = {"pm_quiet_minutes": 1, "pm_max_replies": 4}
     assert b.answer("Bob", cfg, now=100) == "b"
-    assert b.answer("Bob", cfg, now=101) == "a"
-    assert b.answer("Bob", cfg, now=102) == "b"        # the lines run out, so reloaded
+    assert b.answer("Bob", cfg, now=130) == "a"
+    assert b.answer("Bob", cfg, now=160) == "b"        # the lines run out, so reloaded
 
 
 def test_reply_book_with_no_replies_at_all(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -249,8 +249,8 @@ def test_reply_book_goodbye_then_quiet(monkeypatch: pytest.MonkeyPatch) -> None:
     b = messages.ReplyBook()
     cfg = {"pm_quiet_minutes": 1, "pm_max_replies": 1}
     assert b.answer("Bob", cfg, now=100) == "a"
-    assert b.answer("Bob", cfg, now=101) == "bye"
-    assert b.answer("Bob", cfg, now=102) is None       # inside the silence
+    assert b.answer("Bob", cfg, now=130) == "bye"
+    assert b.answer("Bob", cfg, now=160) is None       # inside the silence
     assert b.answer("Bob", cfg, now=1000) == "a"       # the silence has run out
     assert b.people["bob"]["count"] == 1
 

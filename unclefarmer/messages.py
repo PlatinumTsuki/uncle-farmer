@@ -7,7 +7,8 @@ matters only when several answers are due together.
 
 Strangers: while a bot runs (or always, or never - you choose), each gets a few lines from the
 reply list at once, never the same line twice, then one goodbye line and silence for a while.
-Several messages in a row get one answer, not several.
+Several messages in a row get one answer, not several, and one person never gets two of these
+answers within 20 seconds.
 
 Trusted players (the names or ids you list) can instead send a command as the whole message:
     help [command]  status  where  players  pet  results  today  bag  drop  pause  resume  stop
@@ -54,6 +55,7 @@ REPLIES_FILE = os.path.join(MESSAGES_DIR, "replies.txt")
 GOODBYES_FILE = os.path.join(MESSAGES_DIR, "goodbyes.txt")
 AGENT_PMS = 16
 GAP = 2.1                    # seconds between two of our lines: the game refuses a second within 2 s
+REPLY_GAP = 20.0             # seconds at least between two automatic replies to one stranger
 LOOK_EVERY = 2.0             # seconds between looks for trusted players in view (`come` finds them later)
 WAIT = 1.0                   # longest a "tell me when a message comes" request is held open
 NOT_A_COMMAND = "- "         # before a line of ours that would read as a command (not_orders)
@@ -296,32 +298,63 @@ class Host(Protocol):
     def unfollow(self, pid: int) -> str | None: ...
 
 
+def reply_delay(cfg: dict[str, Any]) -> tuple[float, float]:
+    """The shortest and the longest wait, in seconds, before a stranger is answered."""
+    lo, hi = (list(cfg.get("pm_delay") or []) + [0, 0])[:2]
+    return lo, max(lo, hi)
+
+
 class ReplyBook:
-    """Who has been answered, how often, and which lines are left for them."""
+    """Who has been answered, how often, and which lines are left for them.
+
+    Two of our replies to one person are REPLY_GAP apart at least. Their count starts over once the
+    goodbye's quiet time is past, or after a silence (nothing from them, nothing from us) longer than
+    that quiet time. The quiet time is never shorter than our own longest delay plus REPLY_GAP: of two
+    bots answering each other, at least one then reaches its goodbye and stays quiet, whatever their
+    settings."""
 
     def __init__(self) -> None:
         self.people: dict[str, dict[str, Any]] = {}
 
-    def answer(self, name: str, cfg: dict[str, Any], now: float | None=None, clock: Clock = CLOCK):
-        """The line for name's message now, or None to stay silent."""
+    def answer(self, name: str, cfg: dict[str, Any], now: float | None=None, clock: Clock = CLOCK,
+               wait: float = 0.0):
+        """The line for name's message now, to go in wait seconds, or None to stay silent."""
         now = now or clock.time()
         key = name.lower()
         p = self.people.get(key)
-        quiet = cfg["pm_quiet_minutes"] * 60
-        if p is None or now - p["last"] > quiet and now >= p["silent_until"]:
-            p = self.people[key] = {"count": 0, "last": now, "silent_until": 0, "left": []}
+        quiet = max(cfg["pm_quiet_minutes"] * 60, reply_delay(cfg)[1] + REPLY_GAP)
+        if p is None or now >= p["silent_until"] and (p["bye"] or now - p["last"] > quiet):
+            p = self.people[key] = {"count": 0, "last": now, "silent_until": 0, "left": [], "bye": False,
+                                    "replied": None, "waiting": False, "quiet": quiet}
         if now < p["silent_until"]:
             return None
         p["last"] = now
+        if p["replied"] is not None and now - p["replied"] < REPLY_GAP:
+            return None                   # too soon after the last one (or it hasn't even gone yet)
         p["count"] += 1
         if p["count"] <= cfg["pm_max_replies"]:
             if not p["left"]:
                 p["left"] = replies()
                 random.shuffle(p["left"])
-            return p["left"].pop() if p["left"] else None
-        p["silent_until"] = now + quiet
-        lines = goodbyes()
-        return random.choice(lines) if lines else None
+            line = p["left"].pop() if p["left"] else None
+        else:
+            p["bye"], p["quiet"], p["silent_until"] = True, quiet, now + wait + quiet
+            lines = goodbyes()
+            line = random.choice(lines) if lines else None
+        if line:
+            p["replied"], p["waiting"] = now + wait, True
+        return line
+
+    def sent(self, name: str, now: float) -> None:
+        """A line has gone to name: when it is our reply to them, the times count from now. (What the
+        player types to them while the reply waits goes before it is due, and is not one.)"""
+        p = self.people.get(name.lower())
+        if p is None or not p["waiting"] or now < p["replied"]:
+            return
+        p["waiting"] = False
+        p["replied"] = p["last"] = now
+        if p["bye"]:
+            p["silent_until"] = now + p["quiet"]
 
     def forget(self):
         self.people.clear()
@@ -489,11 +522,11 @@ class Messenger(threading.Thread):
             return
         if name.lower() in self.pending:
             return                              # one answer for a burst of messages
-        line = self.book.answer(name, cfg, clock=self.clock)
+        wait = random.uniform(*reply_delay(cfg))
+        line = self.book.answer(name, cfg, clock=self.clock, wait=wait)
         if line:
-            lo, hi = (list(cfg["pm_delay"]) + [0, 0])[:2]
             self.pending.add(name.lower())
-            self.send(pid_from, name, address(line, name, cfg), self.clock.time() + random.uniform(lo, max(lo, hi)))
+            self.send(pid_from, name, address(line, name, cfg), self.clock.time() + wait)
 
     def wait_for(self):
         """Seconds the next message request may wait: until the next queued line is due."""
@@ -532,6 +565,7 @@ class Messenger(threading.Thread):
         self.pending.discard(name.lower())
         r = self.agent().send("pm %d %s" % (to, text.replace("\n", " ")))
         self.last_sent = now
+        self.book.sent(name, now)
         self.say(_("message to {name}: {words}", name=name, words=text) if r == "sent"
                  else _("couldn't message {name}: {why}", name=name, why=r), private=True)
 

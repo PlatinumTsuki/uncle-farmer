@@ -3275,6 +3275,8 @@ It sends a few replies at a time, choosing from the messages you've configured. 
 
 After sending its replies, Uncle Farmer sends a goodbye message and stops responding to that player for one hour.
 
+The same player never gets two automatic replies within 20 seconds: what they write meanwhile still shows in Chat and in the log, with no reply of its own. Their count of replies starts over once the quiet hour after the goodbye is past, or after a silence longer than it. If you set a reply delay longer than the quiet time, the quiet lasts a little longer than that delay instead, so that two bots can't go on answering each other all night.
+
 You can edit the replies to use your own wording. The default messages are polite responses that let people know you're away. The replies and the goodbyes are kept in two text files, one line each; if you add notes of your own to a file (a blank line, or a line that starts with `#`), they stay in it, where they were, when you save from this window, which lists the replies and the goodbyes only.
 
 **Using a player's name in replies**
