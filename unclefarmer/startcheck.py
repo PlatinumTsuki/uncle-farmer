@@ -107,10 +107,14 @@ def warning(folder: str | None = None) -> tuple[str, bool] | None:
         return None
     _ = _translator(folder)
     if temp:
-        text = _("Uncle Farmer was started from a temporary folder, as when it is opened from inside a zip "
-                 "file: your settings, characters and plans would be lost, so it will now close. Extract the "
-                 "whole zip file into a folder of your own, for example in Documents, and start Uncle Farmer "
-                 "from there.")
+        # (the second sentence is a string of its own: the first keeps its translations)
+        text = "%s %s" % (_("Uncle Farmer was started from a temporary folder, as when it is opened from inside "
+                            "a zip file: your settings, characters and plans would be lost, so it will now close. "
+                            "Extract the whole zip file into a folder of your own, for example in Documents, and "
+                            "start Uncle Farmer from there."),
+                          _("If you have already used it from the temporary folder named below, also copy the "
+                            "settings.json file and the profiles and plans folders from there into the new "
+                            "folder."))
     else:
         text = _("Uncle Farmer can't write in its own folder, so it can't keep your settings and may not "
                  "start. Move the whole Uncle Farmer folder into a folder of your own, for example in "

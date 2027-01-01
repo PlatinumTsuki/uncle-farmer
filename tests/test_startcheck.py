@@ -89,6 +89,8 @@ def test_the_warning_names_the_trouble_and_the_folder(temp_is: Path, tmp_path: P
     assert found is not None
     text, close = found
     assert "inside a zip file" in text and "it will now close" in text and text.endswith(str(zipped))
+    # ... and what was already saved there is to be taken along
+    assert "copy the settings.json file and the profiles and plans folders" in text
     assert close and list(zipped.iterdir()) == []             # said before anything is written there
 
     fine = tmp_path / "Documents" / "Uncle Farmer"
@@ -99,6 +101,7 @@ def test_the_warning_names_the_trouble_and_the_folder(temp_is: Path, tmp_path: P
     assert found is not None
     text, close = found
     assert "can't write in its own folder" in text and text.endswith(str(fine))
+    assert "profiles and plans" not in text                   # (the whole folder is to be moved, as said)
     assert not close                                          # a folder it can't write in: it goes on
 
 
