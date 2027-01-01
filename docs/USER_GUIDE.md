@@ -357,6 +357,8 @@ You can change this time in **File → Settings → Farming day**.
 
 By default, the daily stopping time is set to 10 minutes before the drop-time reset. In Pakistan, that means **04:50**. This gives your character some time to leave the farming area before the reset.
 
+**Sleep:** while a run, a character chain, an arnebia transfer or a wait is going on, while a lost run waits to carry on, and while a schedule has a time ahead of it, Uncle Farmer asks Windows not to put the computer to sleep. The screen can still turn off, and you can still put the computer to sleep yourself. Once nothing is left, Windows sleeps as usual. To turn this off, untick **Keep the computer awake while the bot works or a schedule waits** in **File → Settings → Farming day**.
+
 ### Autopilot: the whole day in one window
 
 **Run → Autopilot: the whole day** (Ctrl+Shift+A) shows the logged-in character's day together:

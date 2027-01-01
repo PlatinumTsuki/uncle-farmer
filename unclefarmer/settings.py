@@ -34,6 +34,7 @@ APP_DEFAULTS: dict[str, Any] = {
     "daily_stop_at": "",      # "HH:MM" on this computer's clock; empty = the drop reset (00:00 GMT) - 10 min
     "after_stop": "nothing",  # when farming stops by itself (never after Stop): nothing | close_game | shutdown
     "restart_lost_games": True,  # a game lost mid-run (closed, frozen) is opened again and the run carries on
+    "keep_awake": True,       # Windows doesn't sleep while the bot works or a schedule waits (the screen may turn off)
     "shutdown_delay": 60,     # seconds of warning before the computer shuts down (shutdown /s /f /t N)
     "construction_lines": False,  # Construction scanner: a gang announcement puts each highland on its own line
     "construction_taken": False,  # Construction scanner: highlands taken from other gangs are scanned too
@@ -367,6 +368,7 @@ class AppSettings(BaseModel):
     daily_stop_at: str = APP_DEFAULTS["daily_stop_at"]
     after_stop: str = APP_DEFAULTS["after_stop"]
     restart_lost_games: bool = APP_DEFAULTS["restart_lost_games"]
+    keep_awake: bool = APP_DEFAULTS["keep_awake"]
     shutdown_delay: int = APP_DEFAULTS["shutdown_delay"]
     construction_lines: bool = APP_DEFAULTS["construction_lines"]
     construction_taken: bool = APP_DEFAULTS["construction_taken"]
