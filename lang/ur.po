@@ -447,6 +447,10 @@ msgstr "Band hi &rehne dein"
 msgid "&Keep pieces with a bonus (\"plus\" in their details, the G key)"
 msgstr "&Bonus wale pieces rakhein (detail mein \"plus\", G key)"
 
+msgid "&Keep the computer awake while the bot works or a schedule waits"
+msgstr ""
+"Jab bot kaam kare ya koi schedule intezar mein ho to computer ko &jagta rakhein"
+
 msgid ""
 "&Keep this many crystals in the bag before starting (0: only as needed):"
 msgstr ""
@@ -677,6 +681,9 @@ msgstr "Keys da&bayein..."
 
 msgid "&Private channel"
 msgstr "Private &channel"
+
+msgid "&Private message to this player"
+msgstr "Is player ko &zaati paigham"
 
 msgid "&Private messages"
 msgstr "&Zaati paigham"
@@ -5619,6 +5626,9 @@ msgid ""
 msgstr ""
 "Yeh list chhor dein jab run apne pehle farming &map par ya us ke bilkul saath shuru ho"
 
+msgid "Sleep"
+msgstr "Computer ki neend"
+
 msgid "Snow mountain prince"
 msgstr "Snow mountain prince"
 
@@ -6977,6 +6987,9 @@ msgid ""
 msgstr ""
 "Yeh sirf pehla qadam hai, {map} se bahar nikalne ka: baqi raasta wahan se banaya jaata hai jahan aap pohanchte hain."
 
+msgid "This line isn't from another player."
+msgstr "Yeh line kisi aur player ki nahi hai."
+
 msgid "This many more"
 msgstr "Itne aur"
 
@@ -7267,6 +7280,11 @@ msgstr ""
 "Uncle Farmer is ke baghair Mist World tak nahi pahunch sakta. Agar antivirus ne file le li hai to use restore karein; warna Uncle Farmer dobara download karein. Phir Uncle Farmer dobara start karein."
 
 msgid ""
+"Uncle Farmer can't write in its own folder, so it can't keep your settings and may not start. Move the whole Uncle Farmer folder into a folder of your own, for example in Documents, and start it from there."
+msgstr ""
+"Uncle Farmer apne folder mein likh nahi sakta, is liye woh aap ki settings mehfooz nahi rakh sakta aur shayad start bhi na ho. Poora Uncle Farmer folder apne kisi folder mein le jayein, maslan Documents mein, aur wahan se start karein."
+
+msgid ""
 "Uncle Farmer character settings and profiles (*.unclefarmer-profile.json;*.json)|*.unclefarmer-profile.json;*.json|"
 msgstr ""
 "Uncle Farmer character settings aur profiles (*.unclefarmer-profile.json;*.json)|*.unclefarmer-profile.json;*.json|"
@@ -7297,6 +7315,11 @@ msgid ""
 "Uncle Farmer plan exports and plans (*.unclefarmer-plan.json;*.json)|*.unclefarmer-plan.json;*.json|"
 msgstr ""
 "Uncle Farmer mansooba exports aur mansoobay (*.unclefarmer-plan.json;*.json)|*.unclefarmer-plan.json;*.json|"
+
+msgid ""
+"Uncle Farmer was started from a temporary folder, as when it is opened from inside a zip file: your settings, characters and plans would be lost. Close it, extract the whole zip file into a folder of your own, for example in Documents, and start Uncle Farmer from there."
+msgstr ""
+"Uncle Farmer kisi temporary folder se start hua hai, jaise zip file ke andar se kholne par hota hai: aap ki settings, characters aur plans kho jayenge. Ise band karein, poori zip file apne kisi folder mein extract karein, maslan Documents mein, aur Uncle Farmer wahan se start karein."
 
 msgid "Uncle Farmer {v}"
 msgstr "Uncle Farmer {v}"
@@ -7722,6 +7745,11 @@ msgid ""
 "Wildcards: * matches any text; ? matches one character. Not a regular expression."
 msgstr ""
 "Wildcard: * kisi bhi matn se milta hai; ? aik harf se. Yeh regular expression nahin hai."
+
+msgid ""
+"Windows security blocked the update: an antivirus or Smart App Control stopped one of its files, so it wasn't installed. Uncle Farmer {v} still works. The details are in {log}."
+msgstr ""
+"Windows security ne update rok diya: kisi antivirus ya Smart App Control ne us ki ek file rok di, is liye woh install nahi hua. Uncle Farmer {v} abhi bhi chalta hai. Tafseel {log} mein hai."
 
 msgid "With a heal skill, red &potions only below HP (%):"
 msgstr "Heal skill ke saath, red &potions sirf HP (%) se neeche:"
@@ -12562,14 +12590,19 @@ msgid "the gang's area: {about}"
 msgstr "gang ka ilaqa: {about}"
 
 msgid ""
+"the gear is about to break: the {tool} on key {key} is used after this fight, in {secs} seconds at most"
+msgstr ""
+"equipment tootne wala hai: key {key} wala {tool} is lardai ke baad istemal hoga, zyada se zyada {secs} second mein"
+
+msgid ""
 "the gear needs repairing, but there's no toolbox on a hotkey or in the bag"
 msgstr ""
 "equipment ki marammat chahiye, lekin hotkey par ya basta mein koi toolbox nahi hai"
 
 msgid ""
-"the gear needs repairing: the {tool} is only in the bag, so after this fight (put it on a hotkey to repair at once)"
+"the gear needs repairing: the {tool} is only in the bag, so after this fight (on a hotkey it needn't wait that long)"
 msgstr ""
-"equipment ki marammat chahiye: {tool} sirf basta mein hai, is liye is lardai ke baad (foran marammat ke liye ise hotkey par lagayein)"
+"equipment ki marammat chahiye: {tool} sirf basta mein hai, is liye is lardai ke baad (hotkey par ho to itna intezar nahi karna parta)"
 
 msgid "the gold limit for materials ({cap}) is spent"
 msgstr "materials ki gold had ({cap}) kharch ho chuki"
@@ -13841,6 +13874,9 @@ msgid "{boss} (a boss) killed us on {map} - waiting {n} s before going back"
 msgstr ""
 "{boss} (boss) ne humein {map} par maar diya - wapas jane se pehle {n} s intezar"
 
+msgid "{boss} is close again - moving on"
+msgstr "{boss} phir qareeb hai - aage barh rahe hain"
+
 msgid "{boss} is dead - farming the boss zone again"
 msgstr "{boss} mar gaya - boss zone mein phir se farming"
 
@@ -14041,6 +14077,16 @@ msgstr "{item} +{lv} hai: ho gaya"
 
 msgid "{item} is about to break"
 msgstr "{item} tootne wala hai"
+
+msgid ""
+"{item} is about to break again soon after {n} repairs in a row: no more toolboxes for it"
+msgstr ""
+"{item} lagatar {n} marammaton ke foran baad phir tootne wala hai: is ke liye ab koi toolbox nahi"
+
+msgid ""
+"{item} is about to break again soon after {n} repairs in a row: no more toolboxes for it, it goes to the blacksmith"
+msgstr ""
+"{item} lagatar {n} marammaton ke foran baad phir tootne wala hai: is ke liye ab koi toolbox nahi, yeh blacksmith ke paas jayega"
 
 msgid "{item} is already in the list"
 msgstr "{item} pehle se fehrist mein hai"
@@ -14435,6 +14481,11 @@ msgstr "{name} ko {list} mein le jaya gaya"
 msgid "{name} muted."
 msgstr "{name} ki awaaz band ho gayi."
 
+msgid ""
+"{name} said this on server {server}, not the one this game is on now: that name may be another player here."
+msgstr ""
+"{name} ne yeh server {server} par kaha tha, us par nahi jahan yeh game abhi hai: yahan yeh naam kisi aur player ka ho sakta hai."
+
 msgid "{name} scanned."
 msgstr "{name} scan ho gaya."
 
@@ -14480,8 +14531,15 @@ msgstr "{name} {map} gaya - hum bhi ja rahe hain"
 msgid "{name}'s account is played in another game on this PC"
 msgstr "{name} ka account isi PC par doosri game mein chal raha hai"
 
+msgid "{name}'s game answers again: carrying on in it"
+msgstr "{name} ka game phir jawab de raha hai: run usi mein jari hai"
+
 msgid "{name}'s game is back on line by itself: carrying on in it"
 msgstr "{name} ka game khud hi dobara online ho gaya: run usi mein jari hai"
+
+msgid "{name}'s game stopped answering: looking whether it answers again"
+msgstr ""
+"{name} ke game ne jawab dena band kar diya: dekh rahe hain ke phir jawab deta hai ya nahi"
 
 msgid ""
 "{name}'s game was lost again. It was opened again {n} times today already, so the run ends here."
@@ -14978,6 +15036,9 @@ msgstr "pehle {shield}, taake hit se {skill} na toote"
 msgid "{skill} (prepare when applied)"
 msgstr "{skill} (profile lagate waqt tayar karein)"
 
+msgid "{skill} - standing still so that {boss} loses us"
+msgstr "{skill} - khare reh rahe hain taake {boss} hamein kho de"
+
 msgid "{skill} at {where}"
 msgstr "{skill}, {where} par"
 
@@ -15079,6 +15140,9 @@ msgid ""
 "{skill} went out at {n} corpses in a row and the game never answered - trying again in 5 minutes"
 msgstr ""
 "{skill} lagatar {n} laashon par gayi aur game ne koi jawab nahi diya - 5 minute baad dobara koshish"
+
+msgid "{skill} while walking off from {boss}"
+msgstr "{boss} se door jate hue {skill}"
 
 msgid "{skill}, {rank}; character level {level}"
 msgstr "{skill}, {rank}; character ka level {level}"
@@ -15989,6 +16053,11 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 #~ "the game showed no friends list. A character with no friends in the game needs another choice in \"Who to spare\""
 #~ msgstr ""
 #~ "game ne koi friends list nahin dikhayi. Jis character ke game mein koi dost nahin, woh \"Kin ko chhor den\" mein doosra intikhab chune"
+
+#~ msgid ""
+#~ "the gear needs repairing: the {tool} is only in the bag, so after this fight (put it on a hotkey to repair at once)"
+#~ msgstr ""
+#~ "equipment ki marammat chahiye: {tool} sirf basta mein hai, is liye is lardai ke baad (foran marammat ke liye ise hotkey par lagayein)"
 
 #~ msgid ""
 #~ "this JSON file doesn't contain character settings: it must be an export from Uncle Farmer or a whole saved profile (its identity, attack keys or PK mode in it), not a few settings alone, which would reset all the others"

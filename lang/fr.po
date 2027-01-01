@@ -448,6 +448,10 @@ msgstr "&Garder désactivé"
 msgid "&Keep pieces with a bonus (\"plus\" in their details, the G key)"
 msgstr "&Garder les pièces avec un bonus (« plus » dans leur détail, touche G)"
 
+msgid "&Keep the computer awake while the bot works or a schedule waits"
+msgstr ""
+"Empêcher la mise en &veille tant que le bot travaille ou qu'un horaire attend"
+
 msgid ""
 "&Keep this many crystals in the bag before starting (0: only as needed):"
 msgstr ""
@@ -679,6 +683,9 @@ msgstr "&Appuyer sur les touches..."
 
 msgid "&Private channel"
 msgstr "Canal &privé"
+
+msgid "&Private message to this player"
+msgstr "Message &privé à ce joueur"
 
 msgid "&Private messages"
 msgstr "Messages &privés"
@@ -5651,6 +5658,9 @@ msgid ""
 msgstr ""
 "Ignorer cette liste quand la partie commence sur sa première carte de far&ming, ou juste à côté"
 
+msgid "Sleep"
+msgstr "Mise en veille"
+
 msgid "Snow mountain prince"
 msgstr "Snow mountain prince"
 
@@ -7026,6 +7036,9 @@ msgid ""
 msgstr ""
 "Ce n'est que la première étape, pour sortir de {map} : le reste du chemin est calculé depuis l'endroit où vous arrivez."
 
+msgid "This line isn't from another player."
+msgstr "Cette ligne ne vient pas d'un autre joueur."
+
 msgid "This many more"
 msgstr "Ce nombre en plus"
 
@@ -7319,6 +7332,11 @@ msgstr ""
 "Uncle Farmer ne peut pas atteindre Mist World sans lui. Si un antivirus a pris le fichier, le restaurer ; sinon, télécharger Uncle Farmer de nouveau. Puis relancer Uncle Farmer."
 
 msgid ""
+"Uncle Farmer can't write in its own folder, so it can't keep your settings and may not start. Move the whole Uncle Farmer folder into a folder of your own, for example in Documents, and start it from there."
+msgstr ""
+"Uncle Farmer ne peut pas écrire dans son propre dossier : il ne peut pas garder vos réglages et risque de ne pas démarrer. Déplacez tout le dossier Uncle Farmer dans un dossier à vous, par exemple dans Documents, et lancez-le depuis là."
+
+msgid ""
 "Uncle Farmer character settings and profiles (*.unclefarmer-profile.json;*.json)|*.unclefarmer-profile.json;*.json|"
 msgstr ""
 "Réglages de personnage et profils Uncle Farmer (*.unclefarmer-profile.json;*.json)|*.unclefarmer-profile.json;*.json|"
@@ -7349,6 +7367,11 @@ msgid ""
 "Uncle Farmer plan exports and plans (*.unclefarmer-plan.json;*.json)|*.unclefarmer-plan.json;*.json|"
 msgstr ""
 "Plans exportés et plans d'Uncle Farmer (*.unclefarmer-plan.json;*.json)|*.unclefarmer-plan.json;*.json|"
+
+msgid ""
+"Uncle Farmer was started from a temporary folder, as when it is opened from inside a zip file: your settings, characters and plans would be lost. Close it, extract the whole zip file into a folder of your own, for example in Documents, and start Uncle Farmer from there."
+msgstr ""
+"Uncle Farmer a été lancé depuis un dossier temporaire, comme lorsqu'il est ouvert depuis l'intérieur d'un fichier zip : vos réglages, personnages et plans seraient perdus. Fermez-le, extrayez tout le fichier zip dans un dossier à vous, par exemple dans Documents, et lancez Uncle Farmer depuis là."
 
 msgid "Uncle Farmer {v}"
 msgstr "Uncle Farmer {v}"
@@ -7776,6 +7799,11 @@ msgid ""
 "Wildcards: * matches any text; ? matches one character. Not a regular expression."
 msgstr ""
 "Jokers : * correspond à n'importe quel texte ; ? correspond à un caractère. Ce n'est pas une expression régulière."
+
+msgid ""
+"Windows security blocked the update: an antivirus or Smart App Control stopped one of its files, so it wasn't installed. Uncle Farmer {v} still works. The details are in {log}."
+msgstr ""
+"La sécurité de Windows a bloqué la mise à jour : un antivirus ou Smart App Control a arrêté un de ses fichiers, elle n'a donc pas été installée. Uncle Farmer {v} fonctionne toujours. Les détails sont dans {log}."
 
 msgid "With a heal skill, red &potions only below HP (%):"
 msgstr ""
@@ -12630,14 +12658,19 @@ msgid "the gang's area: {about}"
 msgstr "zone du gang : {about}"
 
 msgid ""
+"the gear is about to break: the {tool} on key {key} is used after this fight, in {secs} seconds at most"
+msgstr ""
+"l'équipement va bientôt casser : le {tool} de la touche {key} servira après ce combat, dans {secs} secondes au plus"
+
+msgid ""
 "the gear needs repairing, but there's no toolbox on a hotkey or in the bag"
 msgstr ""
 "l'équipement doit être réparé, mais aucune toolbox sur un raccourci ni dans le sac"
 
 msgid ""
-"the gear needs repairing: the {tool} is only in the bag, so after this fight (put it on a hotkey to repair at once)"
+"the gear needs repairing: the {tool} is only in the bag, so after this fight (on a hotkey it needn't wait that long)"
 msgstr ""
-"l'équipement doit être réparé : le {tool} n'est que dans le sac, donc après ce combat (placez-le sur un raccourci pour réparer tout de suite)"
+"l'équipement doit être réparé : le {tool} n'est que dans le sac, donc après ce combat (sur un raccourci, l'attente serait moins longue)"
 
 msgid "the gold limit for materials ({cap}) is spent"
 msgstr "la limite d'or pour les matériaux ({cap}) est atteinte"
@@ -13923,6 +13956,9 @@ msgid "{boss} (a boss) killed us on {map} - waiting {n} s before going back"
 msgstr ""
 "{boss} (un boss) nous a tués sur {map} - attente de {n} s avant d'y retourner"
 
+msgid "{boss} is close again - moving on"
+msgstr "{boss} est de nouveau proche : on repart"
+
 msgid "{boss} is dead - farming the boss zone again"
 msgstr "{boss} est mort - la zone de boss est de nouveau farmée"
 
@@ -14123,6 +14159,16 @@ msgstr "{item} est à +{lv} : terminé"
 
 msgid "{item} is about to break"
 msgstr "{item} va bientôt casser"
+
+msgid ""
+"{item} is about to break again soon after {n} repairs in a row: no more toolboxes for it"
+msgstr ""
+"{item} va de nouveau casser peu après {n} réparations d'affilée : plus de toolbox pour cette pièce"
+
+msgid ""
+"{item} is about to break again soon after {n} repairs in a row: no more toolboxes for it, it goes to the blacksmith"
+msgstr ""
+"{item} va de nouveau casser peu après {n} réparations d'affilée : plus de toolbox pour cette pièce, elle ira chez le forgeron"
 
 msgid "{item} is already in the list"
 msgstr "{item} est déjà dans la liste"
@@ -14516,6 +14562,11 @@ msgstr "{name} déplacé vers {list}"
 msgid "{name} muted."
 msgstr "Son de {name} coupé."
 
+msgid ""
+"{name} said this on server {server}, not the one this game is on now: that name may be another player here."
+msgstr ""
+"{name} a écrit ceci sur le serveur {server}, pas sur celui où ce jeu se trouve maintenant : ici, ce nom peut être un autre joueur."
+
 msgid "{name} scanned."
 msgstr "{name} analysé."
 
@@ -14561,9 +14612,15 @@ msgstr "{name} est allé sur {map} : le bot y va aussi"
 msgid "{name}'s account is played in another game on this PC"
 msgstr "le compte de {name} est utilisé dans un autre jeu sur ce PC"
 
+msgid "{name}'s game answers again: carrying on in it"
+msgstr "le jeu de {name} répond de nouveau : la partie continue dedans"
+
 msgid "{name}'s game is back on line by itself: carrying on in it"
 msgstr ""
 "le jeu de {name} est de nouveau connecté tout seul : la partie continue dedans"
+
+msgid "{name}'s game stopped answering: looking whether it answers again"
+msgstr "le jeu de {name} ne répond plus : on regarde s'il répond de nouveau"
 
 msgid ""
 "{name}'s game was lost again. It was opened again {n} times today already, so the run ends here."
@@ -15064,6 +15121,9 @@ msgstr "{shield} d'abord, pour qu'un coup n'interrompe pas {skill}"
 msgid "{skill} (prepare when applied)"
 msgstr "{skill} (préparer à l'application)"
 
+msgid "{skill} - standing still so that {boss} loses us"
+msgstr "{skill} : on ne bouge plus, pour que {boss} nous perde"
+
 msgid "{skill} at {where}"
 msgstr "{skill} à {where}"
 
@@ -15166,6 +15226,9 @@ msgid ""
 "{skill} went out at {n} corpses in a row and the game never answered - trying again in 5 minutes"
 msgstr ""
 "{skill} lancé sur {n} cadavres de suite sans aucune réponse du jeu : nouvel essai dans 5 minutes"
+
+msgid "{skill} while walking off from {boss}"
+msgstr "{skill} en s'éloignant de {boss}"
 
 msgid "{skill}, {rank}; character level {level}"
 msgstr "{skill}, {rank} ; personnage de niveau {level}"
@@ -16068,6 +16131,11 @@ msgstr "{zone} ({map}) est une zone dangereuse : le bot n'y entre pas"
 #~ "the game showed no friends list. A character with no friends in the game needs another choice in \"Who to spare\""
 #~ msgstr ""
 #~ "le jeu n'a montré aucune liste d'amis. Un personnage sans amis dans le jeu doit prendre un autre choix dans « Qui épargner »"
+
+#~ msgid ""
+#~ "the gear needs repairing: the {tool} is only in the bag, so after this fight (put it on a hotkey to repair at once)"
+#~ msgstr ""
+#~ "l'équipement doit être réparé : le {tool} n'est que dans le sac, donc après ce combat (placez-le sur un raccourci pour réparer tout de suite)"
 
 #~ msgid ""
 #~ "this JSON file doesn't contain character settings: it must be an export from Uncle Farmer or a whole saved profile (its identity, attack keys or PK mode in it), not a few settings alone, which would reset all the others"

@@ -435,6 +435,9 @@ msgstr ""
 msgid "&Keep pieces with a bonus (\"plus\" in their details, the G key)"
 msgstr ""
 
+msgid "&Keep the computer awake while the bot works or a schedule waits"
+msgstr ""
+
 msgid ""
 "&Keep this many crystals in the bag before starting (0: only as needed):"
 msgstr ""
@@ -659,6 +662,9 @@ msgid "&Press the keys..."
 msgstr ""
 
 msgid "&Private channel"
+msgstr ""
+
+msgid "&Private message to this player"
 msgstr ""
 
 msgid "&Private messages"
@@ -5377,6 +5383,9 @@ msgid ""
 "Skip this list when the run starts on its first farming &map, or next to it"
 msgstr ""
 
+msgid "Sleep"
+msgstr ""
+
 msgid "Snow mountain prince"
 msgstr ""
 
@@ -6613,6 +6622,9 @@ msgid ""
 "This is only the first step, out of {map}: the rest of the way is planned from where it puts you."
 msgstr ""
 
+msgid "This line isn't from another player."
+msgstr ""
+
 msgid "This many more"
 msgstr ""
 
@@ -6882,6 +6894,10 @@ msgid ""
 msgstr ""
 
 msgid ""
+"Uncle Farmer can't write in its own folder, so it can't keep your settings and may not start. Move the whole Uncle Farmer folder into a folder of your own, for example in Documents, and start it from there."
+msgstr ""
+
+msgid ""
 "Uncle Farmer character settings and profiles (*.unclefarmer-profile.json;*.json)|*.unclefarmer-profile.json;*.json|"
 msgstr ""
 
@@ -6904,6 +6920,10 @@ msgstr ""
 
 msgid ""
 "Uncle Farmer plan exports and plans (*.unclefarmer-plan.json;*.json)|*.unclefarmer-plan.json;*.json|"
+msgstr ""
+
+msgid ""
+"Uncle Farmer was started from a temporary folder, as when it is opened from inside a zip file: your settings, characters and plans would be lost. Close it, extract the whole zip file into a folder of your own, for example in Documents, and start Uncle Farmer from there."
 msgstr ""
 
 msgid "Uncle Farmer {v}"
@@ -7294,6 +7314,10 @@ msgstr ""
 
 msgid ""
 "Wildcards: * matches any text; ? matches one character. Not a regular expression."
+msgstr ""
+
+msgid ""
+"Windows security blocked the update: an antivirus or Smart App Control stopped one of its files, so it wasn't installed. Uncle Farmer {v} still works. The details are in {log}."
 msgstr ""
 
 msgid "With a heal skill, red &potions only below HP (%):"
@@ -11823,11 +11847,15 @@ msgid "the gang's area: {about}"
 msgstr ""
 
 msgid ""
+"the gear is about to break: the {tool} on key {key} is used after this fight, in {secs} seconds at most"
+msgstr ""
+
+msgid ""
 "the gear needs repairing, but there's no toolbox on a hotkey or in the bag"
 msgstr ""
 
 msgid ""
-"the gear needs repairing: the {tool} is only in the bag, so after this fight (put it on a hotkey to repair at once)"
+"the gear needs repairing: the {tool} is only in the bag, so after this fight (on a hotkey it needn't wait that long)"
 msgstr ""
 
 msgid "the gold limit for materials ({cap}) is spent"
@@ -13026,6 +13054,9 @@ msgstr ""
 msgid "{boss} (a boss) killed us on {map} - waiting {n} s before going back"
 msgstr ""
 
+msgid "{boss} is close again - moving on"
+msgstr ""
+
 msgid "{boss} is dead - farming the boss zone again"
 msgstr ""
 
@@ -13217,6 +13248,14 @@ msgid "{item} is +{lv}: done"
 msgstr ""
 
 msgid "{item} is about to break"
+msgstr ""
+
+msgid ""
+"{item} is about to break again soon after {n} repairs in a row: no more toolboxes for it"
+msgstr ""
+
+msgid ""
+"{item} is about to break again soon after {n} repairs in a row: no more toolboxes for it, it goes to the blacksmith"
 msgstr ""
 
 msgid "{item} is already in the list"
@@ -13581,6 +13620,10 @@ msgstr ""
 msgid "{name} muted."
 msgstr ""
 
+msgid ""
+"{name} said this on server {server}, not the one this game is on now: that name may be another player here."
+msgstr ""
+
 msgid "{name} scanned."
 msgstr ""
 
@@ -13624,7 +13667,13 @@ msgstr ""
 msgid "{name}'s account is played in another game on this PC"
 msgstr ""
 
+msgid "{name}'s game answers again: carrying on in it"
+msgstr ""
+
 msgid "{name}'s game is back on line by itself: carrying on in it"
+msgstr ""
+
+msgid "{name}'s game stopped answering: looking whether it answers again"
 msgstr ""
 
 msgid ""
@@ -14094,6 +14143,9 @@ msgstr ""
 msgid "{skill} (prepare when applied)"
 msgstr ""
 
+msgid "{skill} - standing still so that {boss} loses us"
+msgstr ""
+
 msgid "{skill} at {where}"
 msgstr ""
 
@@ -14182,6 +14234,9 @@ msgstr ""
 
 msgid ""
 "{skill} went out at {n} corpses in a row and the game never answered - trying again in 5 minutes"
+msgstr ""
+
+msgid "{skill} while walking off from {boss}"
 msgstr ""
 
 msgid "{skill}, {rank}; character level {level}"

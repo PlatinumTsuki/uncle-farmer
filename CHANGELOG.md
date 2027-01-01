@@ -2,6 +2,44 @@
 
 ## Unreleased
 
+**Some classes use their skills while walking off from a boss** (untested in game)
+
+- Only while the bot walks away from a boss, each skill only when it is on a key and ready, never one set to **Never**.
+- **Elf**: Magic Shield at once. Once about 20 steps away, she stops, drinks a potion if she needs one, casts Invisibility and does nothing until it ends, so that the boss loses her. She moves on early only if the boss comes close or casts at her.
+- **Priest**: Concentrated Will at once; Divine Protection when something holds her where she stands.
+- **Sorceress**: Undying Resolve at once.
+- **Hunter**: selects the boss and jumps back from it with Escape, never over a wall, a door, a ledge, a danger zone or a no-go circle, nor towards another boss.
+- **Assassin**: Shadow Steps at once; Shadow Cloak once the boss strikes or a debuff lands.
+- The Mage, the Warrior and the Orc use nothing.
+
+**Dispels, area attacks and talents** (untested in game)
+
+- A **Priest** now also removes debuffs with Group Dispel, when Holy Light is cooling down or is on no key.
+- An **Elf** with Blazing Combo now takes Blazing Storm when it would hit two monsters or more in its arc, and Pyroblast otherwise, in a pack too when Blazing Storm is on no key.
+- A **Warrior** left on Auto keeps Whirlwind Slash for two monsters or more, or for a long fight.
+- **Severe Wound**: Rupture after a critical Cleave. **Cleave Combo**: Sweep Attack waits for Cleave.
+- **Spiritual Concentration**: after a critical hit the Sorceress casts her biggest attack (not a damage over time, which lasts far longer than those seconds).
+
+**Potions and toolboxes** (untested in game)
+
+- A time between potions you type that is shorter than the potion's own cooldown is no longer used: the bot waits the potion's own, for your potions as for the pet's.
+- A toolbox on a key no longer goes off in the middle of a fight for a piece that is only about to break: the bot waits for the end of the fight, 30 seconds at most. A broken piece is still repaired at once.
+- A piece that warns again soon after its repair, three repairs in a row, gets no more toolboxes: the bot says so with its name, and takes it to the blacksmith where your settings allow. Ten minutes of fighting without a warning, a repair at the blacksmith or the piece breaking ends that.
+
+**A silent game, sleep, zip files and blocked updates** (untested in game)
+
+- A computer that stalls for a moment no longer closes a healthy game: when the link to a game goes silent, Uncle Farmer says so and tries a new one first, and carries on in that game without using one of the day's three restarts. **Stop** on that game cancels it, and a run you start there takes the game over.
+- The computer no longer goes to sleep by itself while the bot works or a schedule waits (the screen can still turn off). A box on Settings, Farming day turns this off.
+- Started from a temporary folder or from a folder it can't write in, Uncle Farmer now says so. Opened straight from inside a zip in Windows Explorer, Windows still shows its own error first: extract the whole zip.
+- An update blocked by Windows security (an antivirus or Smart App Control) is now said plainly, with the fact that your version still works.
+
+**Chat** (untested in game)
+
+- In the Chat window, **Enter** on a written line, or **Private message to this player** in its menu (**Shift+F10**), opens your private conversation with that player, ready to type into. **Enter** on a voice message still plays it.
+- One player no longer gets two automatic replies within 20 seconds, and the count of replies starts over only after the quiet time that follows the goodbye, so two bots can't answer each other all night.
+- With more than one game, each chat line read aloud starts with the character's name.
+- A voice message goes where it was going when you started recording, whatever you look at meanwhile.
+
 **Attack while moving now does its job**
 
 - The box **Attack while moving** (Character, Settings, Fighting) now does what its name says.
@@ -13,7 +51,7 @@
 **Keep your distance from a boss you fight** (untested in game)
 
 - New on the **Bosses** tab: **Keep my distance while fighting a boss** (unticked), with the steps to keep (19, from 5 to 30). It is for a character that fights from afar, in a fight with a dungeon boss, or with a field boss when **Keep away from bosses** is unticked.
-- When the boss comes more than 2 steps closer than that, the bot moves round it to a spot at that distance from which it can still shoot it, without walking past it, and fights on from there. It stays out of your no-go circles, the demonized elites you leave alone, danger zones and doors, and inside the farming area. Potions, heals and shields go on during the move. A boss that keeps catching up is fought where you stand for a while.
+- When the boss comes more than 2 steps closer than that, the bot moves round it to a spot at that distance from which it can still shoot it, without walking past it, and fights on from there. It stays out of your no-go circles, the demonized elites you leave alone, danger zones and doors, and inside the farming area. Potions, heals and shields go on during the move, even through a stun; a heal of your pet or of a teammate makes it stop the time to cast it. A boss that keeps catching up is fought where you stand for a while.
 
 **One account on two servers, waiting and login scripts** (untested in game)
 
