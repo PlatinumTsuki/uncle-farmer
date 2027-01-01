@@ -13,7 +13,7 @@ from dataclasses import dataclass, field as dc_field
 from typing import Any
 
 from ... import atlas, dangerzones, travel
-from ...atlaslib import MapModel
+from ...atlaslib import MapModel, cell_on
 from ...settings import PK_MODES, TARGET_MODES
 from ...i18n import _
 from ... import stats
@@ -1468,7 +1468,7 @@ class FarmingMixin(Parts):
         (the map's boss and elite zones). None when no such cell turned up."""
         m = hazards.ground(self, map_id)      # (a danger zone we farm is open)
         x0, y0, x1, y1 = (int(v) for v in (area or (1, 1, atlas.maps()[map_id]["w"], atlas.maps()[map_id]["h"])))
-        mx, my = int(me["x"]), int(me["y"])
+        mx, my = cell_on(m, me["x"], me["y"])
         ours = m.comp_of(mx, my) if m.ok(mx, my) else None
         # On a map with one-way gates, only ground we can also walk back from: a cell past a gate
         # the wrong way would leave us stuck behind it (turkey cave is a maze of them).
@@ -1497,7 +1497,7 @@ def usable_points(map_id: int, points: Sequence[Sequence[int]], me: dict[str, An
     cell within near when it is a wall, never a map exit, in our part of the map (me). ground: the
     model they are walked on (the map with a danger zone open); else the map's own."""
     m = ground if ground is not None else atlas.model(map_id)
-    mx, my = (int(me["x"]), int(me["y"])) if me else (0, 0)
+    mx, my = cell_on(m, me["x"], me["y"]) if me else (0, 0)
     ours = m.comp_of(mx, my) if me and m.ok(mx, my) else None
     good: list[tuple[int, int]] = []
     bad: list[tuple[int, int]] = []

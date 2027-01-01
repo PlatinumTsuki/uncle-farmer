@@ -12,7 +12,7 @@ from collections.abc import Callable
 from typing import Any
 
 from ... import atlas, jsonio, travel
-from ...atlaslib import MapModel
+from ...atlaslib import MapModel, cell_on
 from ...i18n import _, label_name
 from .. import beasts, combat, fieldnotes, followopts, hazards, keepoff, poisonmap
 from ...nearby import OWNER
@@ -411,7 +411,7 @@ class WalkingMixin(Parts):
                 self.stuck_in_a_row = 0
                 return over
             me = self.me()
-            here = (int(me["x"]), int(me["y"]))
+            here = cell_on(m, me["x"], me["y"])
             if not m.ok(*here):
                 # standing on a cell the map calls a wall (pushed against an edge, a fractional
                 # position): plan from the nearest walkable one, or there is "no way" from here
@@ -709,7 +709,7 @@ class WalkingMixin(Parts):
     @staticmethod
     def _walk_goal(m: Any, mid: int, cell: tuple[float, float], map_change: bool) -> tuple[int, int]:
         """The cell to walk to: a walkable one, and never a ledge unless the walk leaves the map."""
-        goal: tuple[int, int] = (int(cell[0]), int(cell[1]))
+        goal: tuple[int, int] = cell_on(m, cell[0], cell[1])
         if not m.ok(*goal):
             alt = m.nearest_walkable(goal[0], goal[1], GOAL_SEARCH)
             if not alt:
@@ -1049,7 +1049,7 @@ class WalkingMixin(Parts):
 
     def escape_cell(self, m: Any, me: dict[str, Any], near: int = 10, far: int = 30) -> tuple[int, int] | None:
         """A walkable cell 10-30 tiles away that we can reach and come back from, off every exit."""
-        x0, y0 = int(me["x"]), int(me["y"])
+        x0, y0 = cell_on(m, me["x"], me["y"])
         both = m.two_way(x0, y0) if m.ok(x0, y0) else None
         for _try in range(80):
             c = (x0 + random.randint(-far, far), y0 + random.randint(-far, far))
@@ -1062,7 +1062,7 @@ class WalkingMixin(Parts):
 
     def leave_by_exit(self, m: Any, me: dict[str, Any], why: str | None = None) -> bool:
         """Walk off this map through whichever exit is the shortest walk from here."""
-        here = (int(me["x"]), int(me["y"]))
+        here = cell_on(m, me["x"], me["y"])
         best = None
         for e in atlas.maps().get(m.id, {}).get("exits", []):
             if e.get("dest") is None or not e.get("stand") or poisonmap.barred_exit(as_bot(self), m.id, e["dest"]):
@@ -1143,7 +1143,7 @@ class WalkingMixin(Parts):
         except Exception as exc:
             note_failure(self, "the map data", exc)
             return straight
-        here = (int(me["x"]), int(me["y"]))
+        here = cell_on(m, me["x"], me["y"])
         cell = (int(round(e["x"])), int(round(e["y"])))
         if not m.ok(*cell):
             hazard = getattr(m, "hazard", None)

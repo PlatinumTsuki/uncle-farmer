@@ -14,7 +14,7 @@ from typing import Any, NamedTuple
 
 import pytest
 
-from unclefarmer import applog, atlas, datafile, dungeons, gameids, knowledge, paths, travel
+from unclefarmer import applog, atlas, atlaslib, datafile, dungeons, gameids, knowledge, paths, travel
 from unclefarmer.engine import beasts, bosses, combat, gathering, survey
 
 
@@ -70,6 +70,9 @@ READERS = {
                          '{"transports": [{"kind": "airship"}]}', [("airship", 0)]),
     "ids": Reader("ids.json", _forget_ids, lambda: gameids.name("items", 5), None,
                   '{"items": {"5": {"name": "Sword"}}}', "Sword"),
+    "one-way walls": Reader("one_way_walls.json", _clear(atlaslib, "_one_way"), atlaslib.one_way_walls, {},
+                            '{"maps": {"7": {"walls": [[1, 2, 3, 4, 5]], "blocked": []}}}',
+                            {7: ([[1, 2, 3, 4, 5]], [])}),
 }
 
 

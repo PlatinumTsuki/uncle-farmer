@@ -53,7 +53,7 @@ import numpy as np
 
 
 from . import applog, atlas, datafile, jsonio as json, keepkeys, lru, paths
-from .atlaslib import Cell, MapModel, Point
+from .atlaslib import Cell, MapModel, Point, cell_on, one_way_walls
 from .i18n import N_
 
 Leg = dict[str, Any]                 # one leg of a plan, shaped as the module notes say
@@ -861,7 +861,7 @@ def _steps_from(mid: int, cell: Sequence[float], targets: Sequence[Point]) -> di
     rebuilds its travel plan after every leg, which asks for the goal map's port distances again
     and again."""
     m = atlas.model(mid)
-    here = (int(cell[0]), int(cell[1]))
+    here = cell_on(m, cell[0], cell[1])
     key = (int(mid), here, tuple(sorted((int(t[0]), int(t[1])) for t in targets)))
     out = lru.get(_steps_cache, key)
     if out is None:
@@ -934,7 +934,10 @@ def plan(here_map: int, here_cell: Sequence[float], goal_map: int, goal_cell: Se
         # a goal cell used to reach the map model first and raise KeyError)
         return (None, None) if with_cost else None
     have = frozenset(name for name, n in held(bag).items() if n > 0)
-    key = (here_map, (int(here_cell[0]), int(here_cell[1])), goal_map,
+    here_key = (int(here_cell[0]), int(here_cell[1]))
+    if here_map in one_way_walls():     # (there the walk from here starts at the rounded cell: cell_on)
+        here_key += (int(here_cell[0] + 0.5), int(here_cell[1] + 0.5))
+    key = (here_map, here_key, goal_map,
            (int(goal_cell[0]), int(goal_cell[1])) if goal_cell is not None else None,
            bool(transport), frozenset(avoid), bool(vip), have, hearth_home, bool(hearth_key),
            bool(items), bool(team), bool(with_cost), _fare_band(arnebia, vip), frozenset(spells),

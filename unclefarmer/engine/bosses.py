@@ -55,6 +55,7 @@ from collections.abc import Callable, Container, Sequence
 from typing import Any, TYPE_CHECKING, cast
 
 from .. import applog, atlas, chat, jsonio, paths, settings
+from ..atlaslib import cell_on
 from . import fieldnotes, hazards, keepoff, poisonmap
 from ..i18n import _
 from ..link import AgentError
@@ -677,7 +678,7 @@ def way_out(map_id: int, me: dict[str, Any], boss: dict[str, Any], keep: float,
     accepts. prefer(map): a door to such a map is taken instead when it is at most DOOR_DETOUR steps
     further (a map the wait can farm)."""
     m = atlas.model(map_id)
-    mx, my = int(me["x"]), int(me["y"])
+    mx, my = cell_on(m, me["x"], me["y"])
     ours = m.comp_of(mx, my) if m.ok(mx, my) else None
     doors: list[dict[str, Any]] = []
     for e in m.exits:

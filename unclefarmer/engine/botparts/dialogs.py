@@ -13,7 +13,7 @@ from contextlib import contextmanager
 from typing import Any
 
 from ... import applog, jsonio as json, knowledge, settings, travel
-from ...atlaslib import MapModel
+from ...atlaslib import MapModel, cell_on, crosses_wall
 from ...i18n import _
 from .. import hazards, menus, npccheck, team
 from .base import (Stopped, is_respawn_menu, note_failure, snap_map, steps)
@@ -34,8 +34,9 @@ MENU_REREADS = 2      # times choose reads a menu again after the agent said it 
 def in_npc_talking_range(me: dict[str, Any], npc: dict[str, Any], model: MapModel) -> bool:
     if math.hypot(me["x"] - npc["x"], me["y"] - npc["y"]) > 3.5:
         return False
-    line = list(model.line((int(me["x"]), int(me["y"])), (int(round(npc["x"])), int(round(npc["y"])))))
-    return all(model.ok(x, y) for x, y in line[:-1])  # the NPC's own cell may be a wall
+    line = list(model.line(cell_on(model, me["x"], me["y"]), (int(round(npc["x"])), int(round(npc["y"])))))
+    # (the NPC's own cell may be a wall)
+    return all(model.ok(x, y) for x, y in line[:-1]) and not crosses_wall(model, line[:-1])
 
 
 class DialogsMixin(Parts):
@@ -502,7 +503,7 @@ class DialogsMixin(Parts):
             return self.find_npc(name, at, within) is not None
         for spot in spots:
             me = self.me()
-            here = (int(me["x"]), int(me["y"]))
+            here = cell_on(m, me["x"], me["y"])
             here = here if m.ok(*here) else (m.nearest_walkable(here[0], here[1], 4) or here)
             cell = spot if m.ok(*spot) else m.nearest_walkable(spot[0], spot[1], 20)
             if not cell or not m.route(here, (cell[0], cell[1])):
@@ -611,7 +612,7 @@ class DialogsMixin(Parts):
         if not stand or math.hypot(stand[0] - npc["x"], stand[1] - npc["y"]) > 3:
             me = self.me()
             stand = m.nearest_walkable(int(round(npc["x"])), int(round(npc["y"])) + 1, 4,
-                                       m.comp_of(int(me["x"]), int(me["y"])))
+                                       m.comp_of(*cell_on(m, me["x"], me["y"])))
             if not stand:
                 self.say_trouble(_("can't get next to {npc}", npc=name))
                 return None

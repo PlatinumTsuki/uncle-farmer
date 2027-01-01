@@ -16,6 +16,8 @@ import math
 from collections.abc import Callable, Generator, Iterator, Mapping, Sequence
 from typing import Any, TYPE_CHECKING
 
+from ..atlaslib import cell_on
+
 if TYPE_CHECKING:
     import numpy as np
     import numpy.typing as npt
@@ -45,7 +47,7 @@ def around(bot: object, plan: Planner, only: bool = False) -> Generator[None]:
 
 def here_cell(m: MapModel, me: Mapping[str, Any]) -> Cell:
     """Our cell on m, as a walk is planned from it: the nearest walkable one when we stand on a wall."""
-    c = (int(me["x"]), int(me["y"]))
+    c = cell_on(m, me["x"], me["y"])
     return c if m.ok(*c) else m.nearest_walkable(c[0], c[1], 4) or c
 
 

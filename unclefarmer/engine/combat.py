@@ -223,17 +223,23 @@ def jump_landing(model: Any, me: dict[str, Any], target: dict[str, Any], length:
     """Where a jump backward (the Hunter's Escape) lands: `length` tiles straight away from the
     selected target - the game jumps us away from it, whatever way we face (seen in game, a slant
     included). None when the target stands on our very spot (no way to tell where we would go) or
-    a cell on the line isn't walkable (the map's walls, or `solid`: an NPC, a guard, a chest)."""
+    a cell on the line isn't walkable (the map's walls, or `solid`: an NPC, a guard, a chest). On a
+    map of one-way walls, none either across a side a walk couldn't cross (whether a jump does is not
+    known)."""
     dx, dy = float(me["x"]) - float(target["x"]), float(me["y"]) - float(target["y"])
     d = math.hypot(dx, dy)
     if d < JUMP_SAMPLE:
         return None
     ux, uy = dx / d, dy / d
     k = JUMP_SAMPLE
+    was = (int(float(me["x"]) + 0.5), int(float(me["y"]) + 0.5))
     while k <= length + 1e-9:
         c = (int(float(me["x"]) + ux * k + 0.5), int(float(me["y"]) + uy * k + 0.5))
         if c in solid or not model.ok(*c):
             return None
+        if getattr(model, "one_way", False) and any(model.gate_blocks(a, b) for a, b in model.diag_steps(was, c)):
+            return None
+        was = c
         k += JUMP_SAMPLE
     return float(me["x"]) + ux * length, float(me["y"]) + uy * length
 

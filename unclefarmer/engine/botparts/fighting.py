@@ -11,6 +11,7 @@ from collections.abc import Callable, Sequence
 from typing import Any
 
 from ... import applog, atlas, jsonio
+from ...atlaslib import cell_on, crosses_wall
 from ...settings import TARGET_MODES
 from ...i18n import N_, _
 from .. import (assassin, beasts, bosses, bossrange, classplay, combat, fieldnotes, followopts, freewalk, hazards,
@@ -440,10 +441,11 @@ class FightingMixin(Parts):
         mid: the map, when the caller has it (saves asking the game)."""
         try:
             m = hazards.ground(self, mid if mid is not None else self.map_id())
-            line = list(m.line((int(me["x"]), int(me["y"])), (int(round(mob["x"])), int(round(mob["y"])))))
+            line = list(m.line(cell_on(m, me["x"], me["y"]), (int(round(mob["x"])), int(round(mob["y"])))))
             over = hazards.seen_over(m)        # (the swamp and the bonfire are open to a shot)
-            return all(m.ok(x, y) or (over is not None and 0 <= y < over.shape[0] and 0 <= x < over.shape[1]
-                                      and bool(over[y, x])) for x, y in line[:-1])
+            return (all(m.ok(x, y) or (over is not None and 0 <= y < over.shape[0] and 0 <= x < over.shape[1]
+                                       and bool(over[y, x])) for x, y in line[:-1])
+                    and not crosses_wall(m, line[:-1]))
         except STOPPING:
             raise
         except Exception as e:
