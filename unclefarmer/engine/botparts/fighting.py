@@ -929,8 +929,7 @@ class FightingMixin(Parts):
         silent = getattr(sb, "silent", None)
         heard = name is not None and callable(silent) and bool(silent(name))
         since = sb.pending.get(name, start) - combat.SOUND_EARLY if heard and name is not None else start
-        trusted: Callable[[str], float | None] | None = getattr(sb, "press_until", None)   # (a test's book)
-        until = trusted(name) if name is not None and trusted is not None else None
+        until = _trusted_until(sb, name) if name is not None else None
         if until is not None:
             longest = max(longest, until - start + combat.BURST_MAX)     # (never over before its last press)
         n = 0
@@ -2151,7 +2150,7 @@ class _OnTheWay:
         b.key(picked[0])
         f.i += 1
         self.pressed_at = b.clock.time()
-        until = sb.press_until(picked[1])
+        until = _trusted_until(sb, picked[1])
         if until is not None:                         # (taken as cast: pressed on only until its cooldown ends)
             if until > self.pressed_at and _bursts(b.p, sb):
                 self.trying = (picked[0], picked[1], now)
@@ -2170,7 +2169,7 @@ class _OnTheWay:
         skill = sb.skill(name) or {"name": name}
         free = name in classplay.of(sb.cls).combo_channels      # (only ever picked freed of its channel)
         sb.read_casts(f.snap["self"].get("id"))
-        until = sb.press_until(name)
+        until = _trusted_until(sb, name)
         if until is not None:              # taken as cast: a last press once its cooldown ended
             if now >= until or now - self.pressed_at >= self.PRESS_AGAIN:
                 b.key(key)
@@ -2211,6 +2210,13 @@ class _OnTheWay:
             return True
         sb.restore_channel(name)
         return False
+
+
+def _trusted_until(sb: object, name: str) -> float | None:
+    """For a press of name the book took as cast (SkillBook.press_until): until when it goes on. None
+    for any other, and with a test's stand-in book."""
+    ask: Callable[[str], float | None] | None = getattr(sb, "press_until", None)
+    return None if ask is None else ask(name)
 
 
 def _bursts(p: dict[str, Any], sb: "combat.SkillBook") -> bool:
