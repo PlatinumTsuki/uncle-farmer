@@ -10147,6 +10147,9 @@ msgstr "bu seviye için {name} adında boş gizli oda yok"
 msgid "no fusion beast is on"
 msgstr "üzerimizde füzyon canavarı yok"
 
+msgid "no game window"
+msgstr "oyun penceresi yok"
+
 msgid "no gang named {gang} in the turret's list - {entry} skipped"
 msgstr "kulenin listesinde {gang} adlı bir gang yok - {entry} atlandı"
 
@@ -12360,6 +12363,9 @@ msgid ""
 msgstr ""
 "oyun eski bir Uncle Farmer ajanı çalıştırıyor - yenisini yüklemesi için Mist World'ü yeniden başlat"
 
+msgid "the game is still starting"
+msgstr "oyun hâlâ başlıyor"
+
 msgid "the game is too old: update Mist World"
 msgstr "oyun çok eski: Mist World'ü güncelleyin"
 
@@ -12451,6 +12457,10 @@ msgstr "oyun arkadaş listesini göstermedi"
 
 msgid "the game shows: {shown}"
 msgstr "oyunda görünen: {shown}"
+
+msgid ""
+"the game still isn't ready after {n} seconds ({why}): trying to log in all the same"
+msgstr "oyun {n} saniye sonra hâlâ hazır değil ({why}): yine de giriş deneniyor"
 
 msgid "the game still won't change its mode - farming on in the mode it has"
 msgstr "oyun modunu hâlâ değiştirmiyor - mevcut modla farm sürüyor"
@@ -12978,6 +12988,9 @@ msgstr ""
 msgid "the shop's \"{entry}\" did nothing - once more with the keys"
 msgstr ""
 "dükkanın \"{entry}\" seçeneği bir şey yapmadı - tuşlarla bir kez daha deneniyor"
+
+msgid "the sign-in menu isn't there yet"
+msgstr "giriş menüsü henüz gelmedi"
 
 msgid "the skill page turns with {key} (the game's key for it)"
 msgstr "beceri sayfası {key} ile değişiyor (oyunun bunun için tuşu)"
@@ -13556,6 +13569,9 @@ msgstr "sakin bir an bekleniyor"
 
 msgid "waiting for the game opened for {name} to start"
 msgstr "{name} için açılan oyunun başlaması bekleniyor"
+
+msgid "waiting for the game to be ready to log in"
+msgstr "oyunun girişe hazır olması bekleniyor"
 
 msgid "waiting in the server's queue"
 msgstr "sunucu kuyruğunda bekleniyor"
@@ -14317,9 +14333,9 @@ msgid "{name} (speed +{speed}, level {level})"
 msgstr "{name} (hız +{speed}, seviye {level})"
 
 msgid ""
-"{name} (the bag has pieces of this name that differ: those below your goal are enhanced, highest level first, if only their level differs; otherwise none is touched)"
+"{name} (the bag has pieces of this name that differ: the ones below your goal are enhanced only if they are all the same; otherwise none is touched)"
 msgstr ""
-"{name} (çantada bu adda farklı parçalar var: yalnızca seviyeleri farklıysa hedefinin altındakiler en yüksek seviyeden başlayarak geliştirilir; aksi halde hiçbirine dokunulmaz)"
+"{name} (çantada bu adda farklı parçalar var: hedefinin altındakiler yalnızca hepsi aynıysa geliştirilir; aksi halde hiçbirine dokunulmaz)"
 
 msgid "{name} ({id})"
 msgstr "{name} ({id})"
@@ -15847,6 +15863,11 @@ msgstr "{map} haritasındaki {zone} bölgesi tehlikeli: bot oraya girmiyor"
 
 #~ msgid "{item}: {n} used x {price} = {cost} arnebia"
 #~ msgstr "{item}: {n} kullanıldı x {price} = {cost} arnebia"
+
+#~ msgid ""
+#~ "{name} (the bag has pieces of this name that differ: those below your goal are enhanced, highest level first, if only their level differs; otherwise none is touched)"
+#~ msgstr ""
+#~ "{name} (çantada bu adda farklı parçalar var: yalnızca seviyeleri farklıysa hedefinin altındakiler en yüksek seviyeden başlayarak geliştirilir; aksi halde hiçbirine dokunulmaz)"
 
 #~ msgid "{n} Value Product incomes can be collected"
 #~ msgstr "{n} Değer Ürünü geliri toplanabilir"

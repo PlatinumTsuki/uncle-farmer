@@ -9623,6 +9623,9 @@ msgstr ""
 msgid "no fusion beast is on"
 msgstr ""
 
+msgid "no game window"
+msgstr ""
+
 msgid "no gang named {gang} in the turret's list - {entry} skipped"
 msgstr ""
 
@@ -11727,6 +11730,9 @@ msgid ""
 "the game is running an older Uncle Farmer agent - restart Mist World so it loads the new one"
 msgstr ""
 
+msgid "the game is still starting"
+msgstr ""
+
 msgid "the game is too old: update Mist World"
 msgstr ""
 
@@ -11811,6 +11817,10 @@ msgid "the game showed no friends list"
 msgstr ""
 
 msgid "the game shows: {shown}"
+msgstr ""
+
+msgid ""
+"the game still isn't ready after {n} seconds ({why}): trying to log in all the same"
 msgstr ""
 
 msgid "the game still won't change its mode - farming on in the mode it has"
@@ -12307,6 +12317,9 @@ msgid ""
 msgstr ""
 
 msgid "the shop's \"{entry}\" did nothing - once more with the keys"
+msgstr ""
+
+msgid "the sign-in menu isn't there yet"
 msgstr ""
 
 msgid "the skill page turns with {key} (the game's key for it)"
@@ -12857,6 +12870,9 @@ msgid "waiting for a quiet moment"
 msgstr ""
 
 msgid "waiting for the game opened for {name} to start"
+msgstr ""
+
+msgid "waiting for the game to be ready to log in"
 msgstr ""
 
 msgid "waiting in the server's queue"
@@ -13573,7 +13589,7 @@ msgid "{name} (speed +{speed}, level {level})"
 msgstr ""
 
 msgid ""
-"{name} (the bag has pieces of this name that differ: those below your goal are enhanced, highest level first, if only their level differs; otherwise none is touched)"
+"{name} (the bag has pieces of this name that differ: the ones below your goal are enhanced only if they are all the same; otherwise none is touched)"
 msgstr ""
 
 msgid "{name} ({id})"

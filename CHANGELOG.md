@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+**Skills of page 2 without turning the page** (untested in game)
+
+- With the game restarted since this version, a skill on the second skill page is pressed without turning to page 2 and back, so less time passes between two skills.
+- The page is still turned for a dispel (a cast on yourself with Shift), to put a skill on a key, and when page 2 is up and the next skill is on page 1. With **Press skills through the game, not the keyboard** unticked, it turns the page as before.
+
+**Logging in right after the game starts** (untested in game)
+
+- A schedule, a script, the character chain or a run being carried on no longer fails with "no game window" or "server selector is unavailable" when the game has only just started: with the game restarted since this version, it waits until the sign-in screen is there (two minutes at most), then logs in.
+
 **A walk that gets stuck says so** (untested in game)
 
 - **walk**, **go** and **travel** in a script, **Walk to**, a message's **home** and the way back at the end of a run no longer say you have arrived when the walk got stuck: they say which spot they couldn't reach and where you are. A script goes on with its next line, and whoever sent `home` to a farm hears it too.
@@ -28,7 +37,7 @@
 - **Elf**: Magic Shield at once. Once about 20 steps away, she stops, drinks a potion if she needs one, casts Invisibility and does nothing until it ends, so that the boss loses her. She moves on early only if the boss comes close or casts at her.
 - **Priest**: Concentrated Will at once; Divine Protection when something holds her where she stands.
 - **Sorceress**: Undying Resolve at once.
-- **Hunter**: selects the boss and jumps back from it with Escape, never over a wall, a door, a ledge, a danger zone or a no-go circle, nor towards another boss.
+- **Hunter**: selects the boss and jumps back from it with Escape once it is within 20 tiles (the game sends no skill farther), never over a wall, a door, a ledge, a danger zone or a no-go circle, nor towards another boss.
 - **Assassin**: Shadow Steps at once; Shadow Cloak once the boss strikes or a debuff lands.
 - Invisibility, Escape, Divine Protection or Shadow Steps learned but on no skill key: the bot now says so once.
 - The Mage, the Warrior and the Orc use nothing.
@@ -123,7 +132,7 @@
 **The Equipment Enhancer does every identical piece** (untested in game)
 
 - With two or more pieces of one name in your bag, the same in quality and level, it brought only one to your goal and went on to the next name. It now does the others too, one after the other, and says so. **This spends more than before** if you keep a spare copy of a piece you ticked: put the spare in the storehouse to keep it as it is.
-- Pieces below your goal that differ only by their level, as after a run stopped half-way, are now enhanced one after the other too, the most advanced first; before, none of them was touched. Pieces that differ in quality, expiry date or lock are still left alone. **This can spend more than before:** a spare of the same quality at a lower level is enhanced too; put it in the storehouse to keep it as it is.
+- A run stopped before your goal (**Stop**, something running out, or a piece given up after its failures) is gone on with by the next one: it takes exactly the pieces it had taken up, the most advanced first, even though their levels now differ. Another piece of that name, such as a spare at a lower level, is left alone until they have all reached the goal, or you change the goal or untick the name. Pieces at different levels that no run took up are left alone, as before.
 
 **The script editor finds the line in error in Turkish** (untested in game)
 
@@ -131,7 +140,8 @@
 
 **The Elf's free Pyroblast and Blazing Storm are no longer lost** (untested in game)
 
-- After two critical hits, the free cast was often refused by the server and then forgotten: it was pressed once, a moment before the global cooldown ended. It is now pressed until the game casts it, as the other skills are, past its range too, and never long enough to cast a second one. If the game still casts nothing (a stun, the monster gone first), the free cast is kept and tried again a moment later.
+- After two critical hits, the free cast was often refused by the server and then forgotten: it was pressed once, a moment before the global cooldown ended. It is now pressed until the game casts it, as the other skills are, within the skill's range, and never long enough to cast a second one. If the game still casts nothing (a stun, the monster gone first), the free cast is kept and tried again a moment later.
+- A free Pyroblast or Blazing Storm is no longer pressed at a monster farther than the skill's 20 yards: the game sends nothing there.
 - Skills pressed once (heals, dispels and buffs between fights, heals of a pet or a teammate) are no longer pressed before the global cooldown ends either: they wait for its end.
 
 **Trips go round Polson Wetland when the character can't cross it** (untested in game)

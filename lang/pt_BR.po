@@ -10230,6 +10230,9 @@ msgstr "nenhuma sala secreta livre chamada {name} para este nível"
 msgid "no fusion beast is on"
 msgstr "nenhuma besta de fusão está ativa"
 
+msgid "no game window"
+msgstr "nenhuma janela do jogo"
+
 msgid "no gang named {gang} in the turret's list - {entry} skipped"
 msgstr "não há gang chamada {gang} na lista da torre - {entry} ignorado"
 
@@ -12472,6 +12475,9 @@ msgid ""
 msgstr ""
 "o jogo está usando uma versão antiga do agente Uncle Farmer — reinicie o Mist World para carregar a nova versão"
 
+msgid "the game is still starting"
+msgstr "o jogo ainda está iniciando"
+
 msgid "the game is too old: update Mist World"
 msgstr "o jogo está muito antigo: atualize o Mist World"
 
@@ -12565,6 +12571,11 @@ msgstr "o jogo não mostrou a lista de amigos"
 
 msgid "the game shows: {shown}"
 msgstr "o jogo mostra: {shown}"
+
+msgid ""
+"the game still isn't ready after {n} seconds ({why}): trying to log in all the same"
+msgstr ""
+"o jogo ainda não está pronto depois de {n} segundos ({why}): tentando entrar mesmo assim"
 
 msgid "the game still won't change its mode - farming on in the mode it has"
 msgstr "o jogo ainda não muda o modo - a coleta continua no modo atual"
@@ -13095,6 +13106,9 @@ msgstr ""
 
 msgid "the shop's \"{entry}\" did nothing - once more with the keys"
 msgstr "o \"{entry}\" da loja não fez nada - mais uma vez com as teclas"
+
+msgid "the sign-in menu isn't there yet"
+msgstr "o menu de entrada ainda não apareceu"
 
 msgid "the skill page turns with {key} (the game's key for it)"
 msgstr "a página de habilidades muda com {key} (a tecla do jogo para isso)"
@@ -13678,6 +13692,9 @@ msgstr "esperando um momento calmo"
 
 msgid "waiting for the game opened for {name} to start"
 msgstr "esperando o jogo aberto para {name} iniciar"
+
+msgid "waiting for the game to be ready to log in"
+msgstr "esperando o jogo ficar pronto para entrar"
 
 msgid "waiting in the server's queue"
 msgstr "na fila do servidor"
@@ -14442,9 +14459,9 @@ msgid "{name} (speed +{speed}, level {level})"
 msgstr "{name} (velocidade +{speed}, nível {level})"
 
 msgid ""
-"{name} (the bag has pieces of this name that differ: those below your goal are enhanced, highest level first, if only their level differs; otherwise none is touched)"
+"{name} (the bag has pieces of this name that differ: the ones below your goal are enhanced only if they are all the same; otherwise none is touched)"
 msgstr ""
-"{name} (a mochila tem itens diferentes com este nome: os que estão abaixo da sua meta são aprimorados, o de nível mais alto primeiro, se a única diferença for o nível; caso contrário, nenhum é alterado)"
+"{name} (a mochila tem itens diferentes com este nome: os que estão abaixo da sua meta só são aprimorados se forem todos iguais; caso contrário, nenhum é alterado)"
 
 msgid "{name} ({id})"
 msgstr "{name} ({id})"
@@ -16078,6 +16095,11 @@ msgstr "{zone} em {map} é perigosa: o bot fica fora dela"
 
 #~ msgid "{item}: {n} used x {price} = {cost} arnebia"
 #~ msgstr "{item}: {n} usados × {price} = {cost} Arnebia"
+
+#~ msgid ""
+#~ "{name} (the bag has pieces of this name that differ: those below your goal are enhanced, highest level first, if only their level differs; otherwise none is touched)"
+#~ msgstr ""
+#~ "{name} (a mochila tem itens diferentes com este nome: os que estão abaixo da sua meta são aprimorados, o de nível mais alto primeiro, se a única diferença for o nível; caso contrário, nenhum é alterado)"
 
 #~ msgid ""
 #~ "{name}'s game was lost: opening it again and carrying on where the run was ({n} of {most} today)."

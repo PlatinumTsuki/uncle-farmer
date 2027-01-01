@@ -10214,6 +10214,9 @@ msgstr "is level ke liye {name} naam ka koi khali secret room nahi"
 msgid "no fusion beast is on"
 msgstr "koi fusion beast on nahi hai"
 
+msgid "no game window"
+msgstr "game ki window nahi hai"
+
 msgid "no gang named {gang} in the turret's list - {entry} skipped"
 msgstr "turret ki list mein {gang} naam ka koi gang nahin - {entry} chhora gaya"
 
@@ -12464,6 +12467,9 @@ msgid ""
 msgstr ""
 "game purana Uncle Farmer agent chala raha hai - Mist World dobara shuru karein taake naya load ho"
 
+msgid "the game is still starting"
+msgstr "game abhi shuru ho raha hai"
+
 msgid "the game is too old: update Mist World"
 msgstr "game purani hai: Mist World update karein"
 
@@ -12558,6 +12564,11 @@ msgstr "game ne friends ki list nahi dikhayi"
 
 msgid "the game shows: {shown}"
 msgstr "game dikha raha hai: {shown}"
+
+msgid ""
+"the game still isn't ready after {n} seconds ({why}): trying to log in all the same"
+msgstr ""
+"{n} seconds baad bhi game tayyar nahi ({why}): phir bhi login ki koshish ho rahi hai"
 
 msgid "the game still won't change its mode - farming on in the mode it has"
 msgstr "game ab bhi apna mode nahi badal raha - isi mode mein farming jaari"
@@ -13088,6 +13099,9 @@ msgstr ""
 
 msgid "the shop's \"{entry}\" did nothing - once more with the keys"
 msgstr "dukaan ka \"{entry}\" kuch nahi hua - keys se ek baar aur"
+
+msgid "the sign-in menu isn't there yet"
+msgstr "login menu abhi nahi aaya"
 
 msgid "the skill page turns with {key} (the game's key for it)"
 msgstr "skill page {key} se badalta hai (game ki apni key)"
@@ -13669,6 +13683,9 @@ msgstr "sukoon ke lamhe ka intezar"
 
 msgid "waiting for the game opened for {name} to start"
 msgstr "{name} ke liye khole gaye game ke shuru hone ka intezar"
+
+msgid "waiting for the game to be ready to log in"
+msgstr "login ke liye game ke tayyar hone ka intezar"
 
 msgid "waiting in the server's queue"
 msgstr "server ki queue mein intezar"
@@ -14436,9 +14453,9 @@ msgid "{name} (speed +{speed}, level {level})"
 msgstr "{name} (speed +{speed}, level {level})"
 
 msgid ""
-"{name} (the bag has pieces of this name that differ: those below your goal are enhanced, highest level first, if only their level differs; otherwise none is touched)"
+"{name} (the bag has pieces of this name that differ: the ones below your goal are enhanced only if they are all the same; otherwise none is touched)"
 msgstr ""
-"{name} (bag mein is naam ke pieces mein farq hai: aap ke goal se neeche wale enhance hote hain, sab se unchay level wala pehle, agar sirf level ka farq ho; warna koi nahi chhua jayega)"
+"{name} (bag mein is naam ke pieces mein farq hai: aap ke goal se neeche wale sirf tab enhance honge jab woh sab ek jaise hon; warna koi nahi chhua jayega)"
 
 msgid "{name} ({id})"
 msgstr "{name} ({id})"
@@ -16219,9 +16236,9 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 #~ "{name} (bag mein is naam ke pieces mein farq hai: sirf woh piece enhance hoga jo aap ke goal se neeche ho, aur sirf tab jab aisa ek hi ho; warna koi nahi chhua jayega)"
 
 #~ msgid ""
-#~ "{name} (the bag has pieces of this name that differ: the ones below your goal are enhanced only if they are all the same; otherwise none is touched)"
+#~ "{name} (the bag has pieces of this name that differ: those below your goal are enhanced, highest level first, if only their level differs; otherwise none is touched)"
 #~ msgstr ""
-#~ "{name} (bag mein is naam ke pieces mein farq hai: aap ke goal se neeche wale sirf tab enhance honge jab woh sab ek jaise hon; warna koi nahi chhua jayega)"
+#~ "{name} (bag mein is naam ke pieces mein farq hai: aap ke goal se neeche wale enhance hote hain, sab se unchay level wala pehle, agar sirf level ka farq ho; warna koi nahi chhua jayega)"
 
 #~ msgid ""
 #~ "{name}'s game was lost: opening it again and carrying on where the run was ({n} of {most} today)."
