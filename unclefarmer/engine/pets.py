@@ -297,7 +297,7 @@ def _drink(b: Bot, kind: str, share: float, top: float, label: str) -> bool:
     gap = b.p.get(kind + "_cooldown", "auto")
     gap = potions.FALLBACK_GAP if potions.auto(gap) else float(gap)
     if inf:
-        gap = max(gap, inf["cd"] + 0.3)     # the game's own cooldown (Pet Large Red Potion: 22 s)
+        gap = max(gap, inf["cd"] + potions.CD_MARGIN)     # the game's own cooldown (Pet Large Red: 22 s)
     last = getattr(b, "pet_potion_at", {})
     now = clock_for(b).time()
     if share >= _below(b, kind, inf, top) or now - last.get(kind, 0) < gap:

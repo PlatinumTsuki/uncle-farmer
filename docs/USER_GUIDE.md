@@ -992,6 +992,8 @@ The bot also warns you when only 20 potions remain.
 
 You can configure this behavior under **Character → Settings → Potions**.
 
+A time between potions you set there (**Set the time between potions myself**) is never shorter than the potion's own cooldown plus 0.3 seconds, for your potions and the pet's: with a shorter one, the bot waits the potion's own. A potion whose cooldown the game hasn't shown yet is drunk at the time you typed.
+
 While a speed fusion is on, the bot goes by your character's own maximum HP and MP: what the beast adds starts empty and goes when you get off, so no potion is drunk to fill it, and it neither rests nor counts as low HP. A script's `hp_pct` and the **status** reply go by it too. No heal or support skill is pressed meanwhile, as the game takes none. In a danger zone or on a poisoned map, where the beast stays on, its HP is filled as before.
 
 **Stopping after deaths**

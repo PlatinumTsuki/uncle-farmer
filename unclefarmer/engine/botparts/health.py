@@ -376,7 +376,8 @@ class HealthMixin(Parts):
 
     def potion_plan(self, kind: str, top: float) -> tuple[float, float, dict[str, Any] | None]:
         """(drink below percent, seconds between, potion info or None) for "hp"/"mp": the profile's
-        numbers where the player typed some, else worked out from the potion the game describes."""
+        numbers where the player typed some, else worked out from the potion the game describes. A
+        typed time between two potions is never shorter than the potion's own, as for the pet's."""
         _key, name = self.potion(kind)
         inf = potions.info(name)
         below = self.p.get(kind + "_below", "auto")
@@ -384,7 +385,9 @@ class HealthMixin(Parts):
             below = potions.mark(inf, top) or potions.FALLBACK_MARK
         gap = self.p.get(kind + "_cooldown", "auto")
         if potions.auto(gap):
-            gap = inf["cd"] + 0.3 if inf else potions.FALLBACK_GAP
+            gap = inf["cd"] + potions.CD_MARGIN if inf else potions.FALLBACK_GAP
+        elif inf:
+            gap = max(float(gap), inf["cd"] + potions.CD_MARGIN)
         told = getattr(self, "_told_potion", {})
         say = (name, int(below), gap)
         if name and told.get(kind) != say:
