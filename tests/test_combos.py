@@ -278,10 +278,13 @@ def test_hunter_aimed_shot_before_rapid_arrows(clock: Clock) -> None:
 
 def test_mage_ice_finger_chain(clock: Clock) -> None:
     g, _b, _sb = fight(clock, MAGE, ["Ice Lineage", "Ice Finger"], 45, dist=6)
-    xs = g.log
-    chains = sum(1 for i in range(len(xs) - 2) if xs[i:i + 3] == ["Aqua Jet", "Ice Arrow", "Ice Lance"])
+    xs = [n.rstrip("*") for n in g.log]
+    at = [c["t"] / 1000.0 for c in g.casts]
+    # an arrow into the jet, then the Lance into the condensed target
+    chains = sum(1 for i in range(len(xs) - 1) if xs[i:i + 2] == ["Ice Arrow", "Ice Lance"]
+                 and any(xs[j] == "Aqua Jet" and at[i] - at[j] <= 6.0 for j in range(i)))
     assert chains >= 2, xs
-    assert "Magic Sphere" not in xs and xs.count("Ice Arrow") >= 5      # Ice Arrow is the filler
+    assert "Magic Sphere" in xs and 3 <= xs.count("Ice Arrow") <= xs.count("Ice Lance") + 1, xs
 
 
 def test_mage_ice_lance_on_a_frozen_pack(clock: Clock) -> None:

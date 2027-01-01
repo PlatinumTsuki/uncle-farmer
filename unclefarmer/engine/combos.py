@@ -27,7 +27,8 @@ What a rule can say, with the texts that ask for it:
             attack after it is spent on Rapid Arrows or Marked Shot, not on Arcane Shot.
   release   spend what builders built: Ignition once Pyroblast and Blazing Storm made 5 fire
             elements (the rule's "at"; "cap": the most that can be built).
-  filler    in place of the base attack: Ice Arrow, whose Ice Spikes add 20% each to Ice Lance.
+  filler    in place of the base attack, when the class says it pays off (the Mage's ice): Ice Arrow,
+            whose Ice Spikes add 20% each to Ice Lance.
   gcd       after this skill the global cooldown is shorter (Leap Slash halves it).
   fast      after a critical hit of this skill, attacks are faster for a while (Enrage).
   cd_less   a shorter cooldown (Freezing Cold: Ice Storm 1.5 s).
@@ -83,7 +84,7 @@ RULES: list[Rule] = [
 SAY: dict[str, str] = {
     "then": "{a} then {b}", "keep": "{a} on every target", "while_on": "{a} while {b} is on the target",
     "reset": "{b} when {a} crits", "before": "{a} before {b}", "release": "{a} after {b}",
-    "filler": "{a} instead of the base attack", "gcd": "{a}: shorter global cooldown after it",
+    "filler": "{a} instead of the base attack when it pays off", "gcd":"{a}: shorter global cooldown after it",
     "fast": "faster attacks after {a} crits", "cd_less": "{a}: shorter cooldown",
     "spend_cd": "{a}: shorter cooldown as combos are spent", "streak": "{b} at once after critical hits",
     "after_crit": "{b} into a target {a} crit", "concentrate": "the biggest attack after a critical hit",
@@ -434,13 +435,14 @@ class Combos:
                     return f
         return choice
 
-    def filler(self, choice: Skill | None, skills: Iterable[Skill], in_range: Callable[[Skill], bool]) -> Skill | None:
-        """A filler in place of the base attack."""
+    def filler(self, choice: Skill | None, skills: Iterable[Skill], in_range: Callable[[Skill], bool],
+               worth: Callable[[Skill], bool] | None = None) -> Skill | None:
+        """A filler in place of the base attack, when the class says it is worth it (worth)."""
         if not choice or choice.get("role") != "base_attack":
             return choice
         for r in self.of("filler"):
             f = next((s for s in skills if s["name"] == r["filler"] and in_range(s)), None)
-            if f:
+            if f and (worth is None or worth(f)):
                 return f
         return choice
 

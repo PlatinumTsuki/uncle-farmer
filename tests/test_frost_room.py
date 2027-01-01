@@ -22,7 +22,7 @@ def ours(t: float, skill: str, struck: list[int]) -> dict[str, Any]:
 
 
 def book(clock: Clock) -> combat.SkillBook:
-    _g, _b, sb = fight(clock, ["Magic Sphere", "Ice Arrow", "Frost Nova"], [], 0.1, pack=2)
+    _g, _b, sb = fight(clock, ["Magic Sphere", "Ice Arrow", "Frost Nova", "Ice Lance"], [], 0.1, pack=2)
     sb.swings.clear()
     return sb
 

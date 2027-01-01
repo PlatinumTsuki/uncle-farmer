@@ -36,6 +36,16 @@ MAGE_RULES: tuple[Rule, ...] = (
 ROOM_ATTACKERS = 2       # monsters striking at us that make a freezing area skill worth its cooldown
 FREEZE_TIME = 5.0        # seconds a freeze holds when the skill's text gives none
 
+# Ice Arrow against Magic Sphere: the same 4,000 attack, plus an Ice Spike (up to 5), each worth 20% more
+# Ice Lance. Not measured: whether its 1.5 s channel comes on top of the global cooldown or runs inside
+# it. On top, an arrow does about half a sphere's damage for its time, so it is kept to the one thing
+# only it does: building a spike just before an Ice Lance.
+ICE_LANCE = "Ice Lance"
+ICE_ARROW = "Ice Arrow"
+ICE_FINGER = "Ice Finger"   # a critical arrow, or one into an Aqua Jet, condenses the target (3x Ice Lance)
+SPIKE_CAP = 5               # "up to 5"
+PRESSED_FOR = 1.5           # seconds an Ice Lance pressed and not yet reported counts as on its way
+
 
 class View(Protocol):
     """What the ice sees of one pick (combat._PickView)."""
@@ -130,7 +140,41 @@ class MageIce:
 
     def _would_cast(self, x: Skill) -> bool:
         """The bot ever starts this channel: the player wants it whenever it is ready, or a combo puts
-        it in place of the base attack (the arrow)."""
+        it in place of the base attack (the arrow) and an arrow is of use to us."""
+        if x.get("use") == "ready":
+            return True
         combos = self.book.combos
-        return x.get("use") == "ready" or (combos is not None
-                                           and any(r["filler"] == x["name"] for r in combos.of("filler")))
+        return (combos is not None and any(r["filler"] == x["name"] for r in combos.of("filler"))
+                and self._arrow_of_use(self.book.last_look_at))
+
+    # ---------------------------------------------------------------- the arrow
+    def filler_worth(self, s: Skill, now: float) -> bool:
+        """The arrow in place of a Magic Sphere now (combos: filler): only of use (_arrow_of_use), and
+        with Ice Lance ready once the arrow and its global cooldown are over, so the spike is spent."""
+        if s["name"] != ICE_ARROW:
+            return True
+        pressed = self.book.pending.get(ICE_LANCE)
+        if pressed is not None and now - pressed < PRESSED_FOR:
+            return False          # the Lance is on its way: its cooldown is about to start
+        return (self._arrow_of_use(now)
+                and self.book.ready_by(ICE_LANCE, now + float(s.get("cast") or 0) + self.book.gcd()))
+
+    def _arrow_of_use(self, now: float) -> bool:
+        """Never without an Ice Lance the bot may cast, nor at five spikes (the T key), unless Ice
+        Finger makes an arrow condense the target too."""
+        return self._lance() and (ICE_FINGER in self.book.talents or (self._spikes(now) or 0) < SPIKE_CAP)
+
+    def _lance(self) -> bool:
+        """Ice Lance is on a key the bot can press and may use in an ordinary fight."""
+        book = self.book
+        return any(x["name"] == ICE_LANCE and x.get("use") not in ("never", "emergency")
+                   for page in book.pages(book.page()) for x in book.slots.get(page, []))
+
+    def _spikes(self, now: float) -> int | None:
+        """The Ice Spikes we hold, as the T key last said; None without a fresh reading."""
+        return self.book.points(now)
+
+    def reads_spikes(self) -> bool:
+        """The T key is worth pressing: the bot may put the arrow in, and the spike count says when
+        not to (not with Ice Finger, where an arrow is of use at five too)."""
+        return ICE_FINGER not in self.book.talents and self._lance() and self.book.skill(ICE_ARROW) is not None

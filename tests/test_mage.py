@@ -146,6 +146,66 @@ def test_no_room_while_walking(clock: Clock) -> None:
     assert picked(sb, snap, target, dist) != "Frost Nova"
 
 
+ARROW_KEYS = ["Magic Sphere", "Ice Lance", "Ice Arrow"]
+
+
+def test_the_arrow_goes_only_to_build_a_spike_for_the_next_lance(clock: Clock) -> None:
+    g, _b, _sb = fight(clock, ARROW_KEYS, [], 40, mob_hp=10_000_000)
+    xs = [n.rstrip("*") for n in g.log]
+    assert xs.count("Magic Sphere") > xs.count("Ice Arrow") >= 3, xs
+    # (but for the first pick, every arrow is the one before an Ice Lance)
+    assert all(xs[i + 1] == "Ice Lance" for i, n in enumerate(xs[:-1]) if n == "Ice Arrow"), xs
+
+
+@pytest.mark.parametrize("keys, profile", [
+    (["Magic Sphere", "Ice Arrow"], None),                                # no Ice Lance on a key
+    (ARROW_KEYS, {"skill_use": {"Ice Lance": "never"}}),
+    (ARROW_KEYS, {"skill_use": {"Ice Lance": "emergency"}}),
+    (ARROW_KEYS, {"use_combos": False}),
+])
+def test_no_arrow_without_an_ice_lance_to_spend_its_spike(clock: Clock, keys: list[str],
+                                                          profile: dict[str, Any] | None) -> None:
+    g, _b, sb = fight(clock, keys, [], 30, mob_hp=10_000_000, profile=profile)
+    assert "Ice Arrow" not in {n.rstrip("*") for n in g.log}, g.log
+    assert not sb.uses_points()
+
+
+@pytest.mark.parametrize("talents, spikes, worth", [
+    ([], None, True), ([], 4, True), ([], 5, False), (["Ice Finger"], 5, True),
+])
+def test_no_arrow_at_five_spikes_unless_it_condenses(clock: Clock, talents: list[str], spikes: int | None,
+                                                     worth: bool) -> None:
+    _g, _b, sb = fight(clock, ARROW_KEYS, talents, 0.1)
+    assert sb.ice is not None
+    now = clock.now + 30
+    if spikes is not None:
+        sb.pts, sb.pts_at = spikes, now
+    assert sb.ice.filler_worth(sb.skill("Ice Arrow") or {}, now) is worth
+
+
+def test_no_arrow_while_an_ice_lance_is_on_its_way(clock: Clock) -> None:
+    _g, _b, sb = fight(clock, ARROW_KEYS, [], 0.1)
+    assert sb.ice is not None
+    now = clock.now + 30
+    arrow = sb.skill("Ice Arrow") or {}
+    assert sb.ice.filler_worth(arrow, now)
+    sb.pending["Ice Lance"] = now - 0.2
+    assert not sb.ice.filler_worth(arrow, now)
+    assert sb.ice.filler_worth(arrow, now + mage.PRESSED_FOR)      # (never reported: not held for ever)
+
+
+def test_the_t_key_is_read_for_the_mage_s_spikes(clock: Clock) -> None:
+    _g, _b, sb = fight(clock, ARROW_KEYS, [], 0.1)
+    assert sb.uses_points() and sb.class_play.resource == "spikes"
+    _g, _b, sb = fight(clock, ARROW_KEYS, ["Ice Finger"], 0.1)    # an arrow is of use at five too
+    assert not sb.uses_points()
+
+
+def test_the_player_s_whenever_ready_arrow_goes_without_an_ice_lance(clock: Clock) -> None:
+    g, _b, _sb = fight(clock, ["Magic Sphere", "Ice Arrow"], [], 10, profile={"skill_use": {"Ice Arrow": "ready"}})
+    assert "Ice Arrow" in {n.rstrip("*") for n in g.log}
+
+
 def test_the_ice_is_made_with_the_book_and_kept_when_the_skills_are_read_again(clock: Clock) -> None:
     _g, _b, sb = fight(clock, ["Magic Sphere", "Frost Nova"], [], 0.1)
     ice = sb.ice

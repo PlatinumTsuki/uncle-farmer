@@ -1011,6 +1011,8 @@ class SkillBook:
             combos: combo_rules.Combos | None = getattr(self, "combos", None)
             if combos and combos.of("release"):
                 self._uses_points = True      # fire elements for Ignition
+            if self.ice is not None and combos and self.ice.reads_spikes():
+                self._uses_points = True      # the Mage's ice spikes, for the arrow
         return self._uses_points
 
     def take_points(self, me: dict[str, Any]) -> None:
@@ -2341,7 +2343,9 @@ class SkillBook:
         if not choice:
             choice = self._attack_choice(v, marks)
         if self.combos:
-            choice = self.combos.filler(self.combos.before(choice, skills, v.in_range), skills, v.in_range)
+            worth = functools.partial(self.ice.filler_worth, now=now) if self.ice is not None else None
+            choice = self.combos.filler(self.combos.before(choice, skills, v.in_range), skills, v.in_range,
+                                        worth)
         choice = self._adjust_pyroblast_target(choice, target, v)
         if not choice:
             return None

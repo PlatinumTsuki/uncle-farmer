@@ -97,7 +97,8 @@ class FightingMixin(Parts):
     RIVAL_STEPS = 15
 
     # what the T key reads, by the class profile's resource (classplay)
-    POINTS_NAMES = {"rage": "rage", "marks": "marked targets", "combos": "combos", "elements": "fire elements"}
+    POINTS_NAMES = {"rage": "rage", "marks": "marked targets", "combos": "combos", "elements": "fire elements",
+                    "spikes": "ice spikes"}
 
     CHECK_EVERY = 0.4     # seconds between full readings of the world in a fight
 

@@ -6,7 +6,7 @@ A profile holds what the skill texts alone can't say:
   follows        "auto" attack style walks us in with the game's follow attack (Warrior, Orc).
                  The Assassin walks up itself: its first hit is Kidney Strike or Leap Gouge's
                  teleport, not the base attack pressed all the way in.
-  resource       what the T key reads for it ("rage", "marks", "combos", "elements"), or None.
+  resource       what the T key reads for it ("rage", "marks", "combos", "elements", "spikes"), or None.
   uses           the bot's own rule for some of its skills (below). A skill a profile doesn't
                  name, or names AUTO, goes by the general rules of combat.py.
   sounds         skills the game casts without any cast report (IN op=41): the sound it plays
@@ -109,7 +109,7 @@ USE_KINDS = ("auto", "every_fight", "struck", "struck_hurt", "struck_near", "las
 # rules pressed on their own, for us (SkillBook.class_press), the most urgent first when several are due
 # (Magic Shield's struck_hurt before Lava Armor's struck), and those that shape the attack choice
 PRESSED = ("last_resort", "struck_hurt", "struck_near", "struck", "every_fight")
-RESOURCES = ("rage", "marks", "combos", "elements")
+RESOURCES = ("rage", "marks", "combos", "elements", "spikes")
 
 
 @dataclass(frozen=True)
@@ -350,7 +350,7 @@ ASSASSIN = ClassPlay(       # studies: reponses 2026-12-09-etude-assassin-theori
 )
 
 MAGE = ClassPlay(           # study: reponses 2027-01-01-etude-mage-theorie (skill texts and code, no log yet)
-    "Mage", "ranged", ice=MageIce,
+    "Mage", "ranged", resource="spikes", ice=MageIce,      # (T: the Ice Spikes the arrows built)
     uses={
         # attacks: the general picker; the ice combos (mage.MAGE_RULES) set up Ice Lance
         "Magic Sphere": AUTO,          # base attack
@@ -359,7 +359,7 @@ MAGE = ClassPlay(           # study: reponses 2027-01-01-etude-mage-theorie (ski
         "Ice Orb": AUTO,               # the same; Crisp Wisdom's critical hits bring it back
         "Aqua Jet": AUTO,              # a damage over time: long fights, every target with Ice Finger
         "Blizzard": AUTO,              # no damage figure, for a pack; kept to its 10-yard radius (cast range unmeasured)
-        "Ice Arrow": AUTO,             # in place of the base attack (Ice Spikes)
+        "Ice Arrow": AUTO,             # in place of the base attack only when its spike is spent (mage.py)
         "Icicle": AUTO,                # no damage figure: a pack, when no other area skill is ready
         "Frost Nova": AUTO,            # by its damage on a pack, and to make room for a channel
         "Crushed Ice Fetters": AUTO,   # a long fight's debuff (the general rule)
