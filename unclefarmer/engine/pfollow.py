@@ -31,6 +31,7 @@ IDLE = 0.5              # seconds between two looks while the key is the game's
 RETRY = 5.0             # seconds before asking again for a follow key the agent doesn't have yet
 TRIES = 6               # ... refusals in a row before it is said
 STEP = 0.05             # seconds between two steps of a walk
+WATCH = 0.01            # seconds between two looks at Shift, Ctrl and Alt while a key of ours is down
 WAIT_MS = 1000          # how long a wait for a press lasts (the agent answers one at once)
 TWICE = 0.4             # seconds within which a second press follows the first
 MODIFIERS = (0x10, 0x11, 0x12)      # Windows' Shift, Ctrl and Alt, either side
@@ -178,6 +179,8 @@ class Walk:
         if any(self.held.get(axis) != way for axis, way in want.items()) and self._window_open(now, fresh=True):
             self._pause(now)
             return None
+        if self._hands_off():           # asked again: the way took its time to plan
+            return None
         if not self._press(want):
             return "keys"
         return self._stuck(me, pos, now)
@@ -288,6 +291,25 @@ class Walk:
         self.release()
         self.last = None
         self.moved_at = now
+
+    def _hands_off(self) -> bool:
+        """The player holds Shift, Ctrl or Alt by now: everything is let go."""
+        if not modifier_held():
+            return False
+        self.modified = True            # (a movement key pressed with it is part of their shortcut)
+        self._pause(self.clock.time())
+        return True
+
+    def rest(self, halt: threading.Event) -> None:
+        """The STEP until the next step. With a key of ours down, Shift, Ctrl and Alt are looked for all
+        along: the guard hides them from the game, so a shortcut typed before the next step would reach
+        it without them."""
+        until = self.clock.time() + STEP
+        while (left := until - self.clock.time()) > 0.001:
+            if self.clock.wait(halt, min(WATCH, left)):
+                return
+            if self.held or self.guarded:
+                self._hands_off()
 
     # ------------------------------------------------------------ what happens to us
     def _window_open(self, now: float, fresh: bool = False) -> bool:
@@ -486,7 +508,7 @@ class Keeper(threading.Thread):
             return
         why = self.walk.step(self.moves)
         if why is None:
-            self.clock.wait(self.halt, STEP)
+            self.walk.rest(self.halt)
         else:
             self._end(why)
 

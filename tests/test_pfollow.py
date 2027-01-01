@@ -549,6 +549,59 @@ def test_what_ends_a_walk_ends_it_with_a_modifier_down_too(
     assert s.keeper.walk is None and not s.game.held and not s.game.guard
 
 
+def test_a_shortcut_typed_between_two_steps_has_its_modifier_at_once(
+        s: Setup, monkeypatch: pytest.MonkeyPatch) -> None:
+    follow(s)
+    assert s.game.held == {"d"} and s.game.guard
+    down_at = s.clock.now + pfollow.WATCH / 2           # just after a step has looked
+    monkeypatch.setattr(pfollow, "modifier_held", lambda: s.clock.now >= down_at)
+    let_go: list[float] = []
+    send = s.game.send
+
+    def noted(line: str) -> str:
+        if line == "guardmods off":
+            let_go.append(s.clock.now)
+        return send(line)
+
+    monkeypatch.setattr(s.game, "send", noted)
+    s.turns(1)
+    assert not s.game.held and not s.game.guard
+    assert let_go[0] - down_at <= pfollow.WATCH         # not a whole step later
+    s.game.tap("w")                                     # ... and up again, with an arrow of the shortcut
+    hold(monkeypatch, False)
+    s.turns(2)
+    assert s.keeper.walk is not None and s.game.held == {"d"} and s.host.said == ["following Bob"]
+
+
+def test_a_modifier_pressed_while_the_way_is_planned_keeps_our_key_back(
+        s: Setup, monkeypatch: pytest.MonkeyPatch) -> None:
+    answers = s.game.json
+
+    def ctrl_after_the_first_look(line: str) -> Any:
+        if line == "dialog":                            # asked after the step's own look at the keyboard
+            hold(monkeypatch, True)
+        return answers(line)
+
+    monkeypatch.setattr(s.game, "json", ctrl_after_the_first_look)
+    s.game.press()
+    s.turns(1)
+    assert s.keeper.walk is not None and not s.game.held and not s.game.guard
+    assert not any(line.startswith(("keydown", "guardmods on")) for line in s.game.sent)
+    hold(monkeypatch, False)
+    monkeypatch.setattr(s.game, "json", answers)
+    s.turns(60)
+    assert s.gap() <= pfollow.Walk.NEAR
+
+
+def test_a_halt_during_the_wait_ends_it_at_once(s: Setup) -> None:
+    follow(s)
+    before = s.clock.now
+    s.keeper.halt.set()
+    assert s.keeper.walk is not None
+    s.keeper.walk.rest(s.keeper.halt)
+    assert s.clock.now == before
+
+
 def test_the_modifiers_are_read_from_windows_own_keyboard(monkeypatch: pytest.MonkeyPatch) -> None:
     down: set[int] = set()
     asked: list[int] = []
