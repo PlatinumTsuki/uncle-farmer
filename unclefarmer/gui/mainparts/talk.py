@@ -23,6 +23,15 @@ T = TypeVar("T")
 Ts = TypeVarTuple("Ts")
 
 
+def _follow_saved(frame: Any) -> dict[int, settings.SavedProfile]:
+    """Each game's character settings as the follow key last read them (follow_keys_for)."""
+    saved: dict[int, settings.SavedProfile] | None = getattr(frame, "follow_saved", None)
+    if saved is None:
+        saved = {}
+        frame.follow_saved = saved
+    return saved
+
+
 class TalkMixin(FrameParts):
     # ------------------------------------------------------------ private messages (messages.py)
     def game_in_front(self, pid: int | None) -> bool:
@@ -181,16 +190,19 @@ class TalkMixin(FrameParts):
 
     def follow_keys_for(self, pid: int) -> dict[str, Any]:
         """What walks this game's follow key, {} while the key is the game's: no character, or one that
-        didn't tick the box. (A bot running there gets the key given back by the keeper itself.)"""
+        didn't tick the box. (A bot running there gets the key given back by the keeper itself.) While the
+        character's file can't be read, as it was at the last look: the defaults, box unticked, would
+        drop a walk under way without a word."""
         who = self.character(pid)
         if not who:
             return {}
+        saved = _follow_saved(self)
         try:
-            p = settings.load_profile(who)
+            p = saved.setdefault(pid, settings.SavedProfile()).read(who)
         except (OSError, ValueError) as e:
             carry_on(e, "reading the follow key setting")
             return {}
-        if not p.get("follow_arrows"):
+        if not p or not p.get("follow_arrows"):
             return {}
         return {"move_keys": dict(p["move_keys"]), "diagonal": bool(p.get("walk_diagonal", True))}
 

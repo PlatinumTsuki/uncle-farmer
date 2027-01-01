@@ -2156,7 +2156,9 @@ class _OnTheWay:
             self.trying, f.refused_run = None, 0
             self.shots += 1
         elif now - since >= (sb.free_burst_time() if free else combat.BURST_MAX):
-            self.give_back_channel()
+            if self.give_back_channel():          # (a late report: it was cast after all)
+                f.refused_run = 0
+                return
             self.trying = None
             sb.refuse(name, now)
             f.refused_run += skill.get("role") not in combat.CALM_ROLES
@@ -2170,18 +2172,20 @@ class _OnTheWay:
             else:
                 self.over = f.ends()
 
-    def give_back_channel(self) -> None:
+    def give_back_channel(self) -> bool:
         """The walk stops trying a press: a channel a combo freed of its channel that none of them cast
-        is ours again (restore_channel waits for a late report of it first)."""
+        is ours again (restore_channel waits for a late report of it first). True when such a report
+        turned up just now: that shot is counted."""
         sb = self.f.sb
         if self.trying is None or sb is None or self.trying[1] not in classplay.of(sb.cls).combo_channels:
-            return
+            return False
         name, self.trying = self.trying[1], None
         sb.read_casts(self.f.snap["self"].get("id"))
         if sb.press_confirmed:
             self.shots += 1
-        else:
-            sb.restore_channel(name)
+            return True
+        sb.restore_channel(name)
+        return False
 
 
 def _bursts(p: dict[str, Any], sb: "combat.SkillBook") -> bool:

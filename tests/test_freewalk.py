@@ -1085,3 +1085,83 @@ def test_one_that_fights_from_close_by_is_not_told_it_is_on_right_after_off(
     assert s.reason == "finished" and not game.errors, list(s.lines)[-10:]
     assert len(s.said("fights from close by")) == (1 if taken else 0)
     assert len(s.said(NEXT_LOGIN)) == (0 if taken else 1)
+
+
+class Early(Book):
+    """As the real book: a press repeated until cast (burst) may go BURST_EARLY before the cooldown ends."""
+
+    def __init__(self, clock: Clock, hit: Callable[[int], None]) -> None:
+        super().__init__(clock, hit)
+        self.bursts: list[bool] = []
+
+    def ready_in(self, now: float, *, burst: bool = False) -> float:
+        wait = super().ready_in(now)
+        return max(0.0, wait - (combat.BURST_EARLY if burst else 0.0))
+
+    def pick(self, snap: dict[str, Any], target: dict[str, Any], *,
+             target_check: Callable[[combat.Skill], bool] | None = None, burst: bool = False) -> Any:
+        if self.ready_in(self.clock.now, burst=burst) > 0:
+            return "wait"
+        self.bursts.append(burst)
+        self.press_confirmed, self.at, self.target = False, self.clock.now, target["id"]
+        return ("j", "Arcane Shot")
+
+
+def walking_fight(clock: Clock, monkeypatch: pytest.MonkeyPatch) -> tuple[Field, fighting._OnTheWay]:
+    w = Field(clock, monkeypatch, monster(-1, x=109.0, hp=90000, maxhp=90000), monster(-2, x=150.0))
+    f = fighting._Fight(w.b, w.mobs[-1])
+    w.b.fight_position(f, w.b.snap())
+    return w, fighting._OnTheWay(w.b, f)
+
+
+def test_a_press_on_the_way_goes_early_as_one_in_a_standing_fight_does(clock: Clock,
+                                                                      monkeypatch: pytest.MonkeyPatch) -> None:
+    w, on = walking_fight(clock, monkeypatch)
+    book = Early(clock, w.hit)
+    on.f.sb = as_kind(combat.SkillBook, book)
+    book.last = clock.now - 1.0 + combat.BURST_EARLY - 0.01        # a second's cooldown, 0.14 s left
+    on.looked, w.b.walk_heal = clock.now - 1.0, False
+    assert on.due()                                                # looked at now, not when it ends
+    on.press(clock.now)
+    assert w.b.keys_pressed == ["j"] and book.bursts == [True]
+
+
+def test_what_ends_the_walk_is_looked_at_before_a_press_that_goes_early(clock: Clock,
+                                                                       monkeypatch: pytest.MonkeyPatch) -> None:
+    w, on = walking_fight(clock, monkeypatch)
+    book = Early(clock, w.hit)
+    on.f.sb = as_kind(combat.SkillBook, book)
+    book.last = clock.now - 1.0 + combat.BURST_EARLY - 0.01
+    book.better, w.b.walk_heal = True, False                       # a channel that does more is ready
+    on.press(clock.now)
+    assert on.stand and w.b.keys_pressed == []
+
+
+def test_a_cast_reported_late_on_the_way_is_counted_once_and_not_refused(clock: Clock,
+                                                                        monkeypatch: pytest.MonkeyPatch) -> None:
+    w, on = walking_fight(clock, monkeypatch)
+    w.sb.cls, w.sb.press_confirmed, w.sb.at = "Elf", False, clock.now - 1.0
+    on.f.refused_run = 1
+    on.trying = ("j", "Pyroblast", clock.now - 1.0)
+    real_read = w.sb.read_casts
+    reads: list[float] = []
+
+    def read_casts(me: Any) -> None:
+        reads.append(clock.now)
+        if len(reads) > 1:                    # the report turns up between the two looks at it
+            real_read(me)
+    w.sb.read_casts = read_casts                                  # type: ignore[method-assign]
+    on.press_again(as_kind(combat.SkillBook, w.sb), "j", "Pyroblast", clock.now - 1.0, clock.now)
+    assert on.shots == 1 and on.trying is None
+    assert w.sb.refused == [] and w.sb.restored == [] and on.f.refused_run == 0
+
+
+def test_a_freed_channel_past_its_range_is_still_pressed_again_on_the_way(clock: Clock,
+                                                                        monkeypatch: pytest.MonkeyPatch) -> None:
+    # freed of its channel it is judged as one (no range to wait for): 9 tiles off, its own reach 5
+    w, on = walking_fight(clock, monkeypatch)
+    w.sb.cls, w.sb.takes, w.sb.press_confirmed = "Elf", False, False
+    w.sb.info = {"Pyroblast": {"name": "Pyroblast", "range": 5, "cast": 2.0}}
+    on.trying, on.pressed_at = ("j", "Pyroblast", clock.now), clock.now - 1.0
+    on.press_again(as_kind(combat.SkillBook, w.sb), "j", "Pyroblast", clock.now, clock.now)
+    assert w.b.keys_pressed == ["j"] and not on.over

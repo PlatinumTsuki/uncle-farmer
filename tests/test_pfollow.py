@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -696,6 +697,24 @@ def test_the_key_is_the_games_unless_the_box_is_ticked_and_no_bot_runs() -> None
     assert keys_for(window, 1) == {"move_keys": p["move_keys"], "diagonal": True}
     window.character = returning(None)
     assert keys_for(window, 1) == {}
+
+
+def test_a_profile_held_for_a_moment_keeps_the_follow_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Another program holds the character's file: the defaults (box unticked) are not the player's choice."""
+    window = cast(Any, SimpleNamespace(character=returning("Hero")))
+    keys_for = talk.TalkMixin.follow_keys_for
+    p = settings.load_profile("Hero")
+    p["follow_arrows"] = True
+    settings.save_profile("Hero", p)
+    mine = keys_for(window, 1)
+    assert mine
+
+    def held(character: str) -> dict[str, Any]:
+        raise OSError("held by another program")
+    monkeypatch.setattr(settings, "load_profile_strict", held)
+    os.utime(settings.profile_path("Hero"), ns=(1, 1))       # saved again, and not readable just now
+    assert keys_for(window, 1) == mine
+    assert keys_for(window, 2) == {}                          # never read for that game: the key stays the game's
 
 
 def wanted_of(pid: int) -> dict[str, Any]:
