@@ -52,7 +52,7 @@ It does not require additional drivers or a virtual machine.
 
 Follow these steps to get started:
 
-1. Extract the downloaded folder wherever you like, such as your Documents folder. Keep all the files and folders together. (Started from a temporary folder that holds all its files, or from a folder it can't write in, Uncle Farmer says so in a message before anything else. Started straight from inside the zip in Windows Explorer, only the program itself is unpacked, and Windows shows its own error about a missing file such as `python314.dll` instead: extract the whole zip first.)
+1. Extract the downloaded folder wherever you like, such as your Documents folder. Keep all the files and folders together. (Started from a temporary folder that holds all its files, Uncle Farmer says so in a message and closes. Started from a folder it can't write in, it says so in a message before anything else, then goes on. Started straight from inside the zip in Windows Explorer, only the program itself is unpacked, and Windows shows its own error about a missing file such as `python314.dll` instead: extract the whole zip first.)
 2. Run `UncleFarmer.exe`. The first time you start it, Uncle Farmer offers to open Settings.
    (`bootstrap.exe` beside it installs updates and starts Uncle Farmer again afterwards; you don't need to start it yourself.)
 3. Open the **Game** tab in Settings. Select your Mist World folder (the one containing `mw.exe`), or start the game first and press **Find the running game** (with two games open, it offers the one that already has the agent).

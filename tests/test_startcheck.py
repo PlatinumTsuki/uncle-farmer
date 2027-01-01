@@ -1,7 +1,8 @@
 # pyright: reportPrivateUsage=false
 # White-box tests: they call __main__'s and startcheck's helpers directly.
 """The built Uncle Farmer started from inside a zip (a temporary folder) or from a folder it can't write in
-says so at once, in a message box, before it writes anything there (startcheck.py)."""
+says so at once, in a message box, before it writes anything there (startcheck.py). From a temporary folder
+it then closes."""
 
 from __future__ import annotations
 
@@ -84,16 +85,21 @@ def test_the_warning_names_the_trouble_and_the_folder(temp_is: Path, tmp_path: P
     monkeypatch.setattr(startcheck, "_windows_language", returning("en_US"))
     zipped = temp_is / "Uncle Farmer"
     zipped.mkdir()
-    text = startcheck.warning(str(zipped))
-    assert text is not None and "inside a zip file" in text and text.endswith(str(zipped))
-    assert list(zipped.iterdir()) == []                       # said before anything is written there
+    found = startcheck.warning(str(zipped))
+    assert found is not None
+    text, close = found
+    assert "inside a zip file" in text and "it will now close" in text and text.endswith(str(zipped))
+    assert close and list(zipped.iterdir()) == []             # said before anything is written there
 
     fine = tmp_path / "Documents" / "Uncle Farmer"
     fine.mkdir(parents=True)
     assert startcheck.warning(str(fine)) is None and list(fine.iterdir()) == []
     monkeypatch.setattr(startcheck, "writable", returning(False))
-    text = startcheck.warning(str(fine))
-    assert text is not None and "can't write in its own folder" in text and text.endswith(str(fine))
+    found = startcheck.warning(str(fine))
+    assert found is not None
+    text, close = found
+    assert "can't write in its own folder" in text and text.endswith(str(fine))
+    assert not close                                          # a folder it can't write in: it goes on
 
 
 def test_it_speaks_the_players_language(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -131,11 +137,34 @@ def test_the_warning_goes_in_a_box_and_the_start_goes_on(monkeypatch: pytest.Mon
     def box(text: str, icon: int = 0x10) -> None:
         boxes.append((text, icon))
     monkeypatch.setattr(start, "_message_box", box)
-    monkeypatch.setattr(startcheck, "warning", returning("Move it"))
+    monkeypatch.setattr(startcheck, "warning", returning(("Move it", False)))
     start._check_folder()
     monkeypatch.setattr(startcheck, "warning", returning(None))
     start._check_folder()
     assert boxes == [("Move it", 0x10030)]
+
+
+def test_from_a_temporary_folder_uncle_farmer_closes_once_the_box_is_closed(
+        temp_is: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The whole start of a built copy run from a temporary folder: the box, then the end, and nothing of
+    the app is started or written there."""
+    folder = temp_is / "Temp1_Uncle Farmer.zip" / "Uncle Farmer"
+    folder.mkdir(parents=True)
+    boxes: list[str] = []
+
+    def box(text: str, icon: int = 0x10) -> None:
+        boxes.append(text)
+    monkeypatch.setattr(start, "_message_box", box)
+    monkeypatch.setattr(startcheck, "_windows_language", returning("en_US"))
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "executable", str(folder / "python.exe"))
+    monkeypatch.setattr(sys, "argv", ["UncleFarmer.exe"])
+    monkeypatch.setattr(start, "_check_updates_state", failing("nothing goes on after the box"))
+    monkeypatch.setattr(start, "_start_logged", failing("nothing goes on after the box"))
+    with pytest.raises(SystemExit) as ended:
+        start.main()
+    assert ended.value.code == 0 and len(boxes) == 1 and "it will now close" in boxes[0]
+    assert list(folder.iterdir()) == []
 
 
 @pytest.mark.usefixtures("allow_ignored_failures")

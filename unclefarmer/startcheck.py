@@ -1,8 +1,9 @@
 """Looked at by __main__ before anything of the app is read or written: the built Uncle Farmer run from a
-temporary folder (all of it unpacked there from a zip file: what it saves there is lost) or from a folder
-it can't write in. Explorer's zip folder unpacks only the program that is opened, which then can't even
-start (Windows names the missing DLL): that case can't be caught from here. What to tell the player, in their language: that of the settings.json already there, else
-Windows' own. Nothing of the app is imported here: importing paths makes the app's folders."""
+temporary folder (all of it unpacked there from a zip file: what it saves there is lost, so the app closes)
+or from a folder it can't write in (it says so and goes on). Explorer's zip folder unpacks only the program
+that is opened, which then can't even start (Windows names the missing DLL): that case can't be caught from
+here. What to tell the player, in their language: that of the settings.json already there, else Windows'
+own. Nothing of the app is imported here: importing paths makes the app's folders."""
 
 from __future__ import annotations
 
@@ -95,8 +96,9 @@ def _translator(folder: str) -> Callable[[str], str]:
         return gettext.NullTranslations().gettext
 
 
-def warning(folder: str | None = None) -> str | None:
-    """What is wrong with the folder the app runs from, to tell the player; None when nothing is."""
+def warning(folder: str | None = None) -> tuple[str, bool] | None:
+    """What is wrong with the folder the app runs from, to tell the player, and whether the app is to
+    close once they are told (a temporary folder); None when nothing is."""
     folder = folder or app_folder()
     if folder is None:
         return None
@@ -106,10 +108,11 @@ def warning(folder: str | None = None) -> str | None:
     _ = _translator(folder)
     if temp:
         text = _("Uncle Farmer was started from a temporary folder, as when it is opened from inside a zip "
-                 "file: your settings, characters and plans would be lost. Close it, extract the whole zip file "
-                 "into a folder of your own, for example in Documents, and start Uncle Farmer from there.")
+                 "file: your settings, characters and plans would be lost, so it will now close. Extract the "
+                 "whole zip file into a folder of your own, for example in Documents, and start Uncle Farmer "
+                 "from there.")
     else:
         text = _("Uncle Farmer can't write in its own folder, so it can't keep your settings and may not "
                  "start. Move the whole Uncle Farmer folder into a folder of your own, for example in "
                  "Documents, and start it from there.")
-    return "%s\n\n%s" % (text, folder)
+    return "%s\n\n%s" % (text, folder), temp

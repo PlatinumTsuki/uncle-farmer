@@ -100,12 +100,17 @@ def main() -> None:
 
 def _check_folder() -> None:
     """Said before anything is written: started from inside a zip (a temporary folder) or from a folder
-    nothing can be written in (startcheck). The start goes on once the box is closed."""
+    nothing can be written in (startcheck). Once the box is closed, this copy ends when it is in a
+    temporary folder; else the start goes on."""
     try:
         from . import startcheck
-        text = startcheck.warning()
-        if text is not None:
-            _message_box(text, 0x30 | 0x10000)      # MB_ICONWARNING | MB_SETFOREGROUND
+        found = startcheck.warning()
+        if found is None:
+            return
+        text, close = found
+        _message_box(text, 0x30 | 0x10000)      # MB_ICONWARNING | MB_SETFOREGROUND
+        if close:
+            sys.exit(0)
     except Exception as e:      # a look that fails must not stop the start
         from .errors import carry_on
         carry_on(e, "looking at the app's folder")
