@@ -2543,6 +2543,62 @@ def test_a_free_channel_the_game_never_cast_is_given_back(skill: str, kept: list
     assert sb.restored == kept and sb.refused == [skill]
 
 
+@pytest.mark.parametrize("how", ["the monster died", "it moved out of reach"])
+def test_a_free_channel_is_given_back_however_its_burst_ended(how: str) -> None:
+    sb = Pick(cls="Elf", pick=("j", "Pyroblast"))
+    b, f = press_bot(sb)
+
+    def burst(key: str, me_id: int | None, longest: float = combat.BURST_MAX) -> bool:
+        if how == "the monster died":
+            sb.downed[f.mid] = f.start + 1
+        else:
+            f.dist = f.rng + 5
+        return False
+
+    b.burst = burst
+    b._fight_press(f)
+    assert sb.restored == ["Pyroblast"] and sb.refused == [] and f.refused_run == 0
+
+
+@pytest.mark.parametrize("others_hit_it", [False, True])
+def test_the_free_channel_is_still_free_between_its_presses(clock: Clock, others_hit_it: bool) -> None:
+    # pressing takes the freed channel from the book: the checks between the presses then judged the
+    # cast as a channelled one and gave it up after one early press - past its range, or at a monster
+    # that others were hitting and we hadn't yet
+    game = PickerGame(as_kind(PickerClock, clock), ["Fireball", "Pyroblast"], ["Blazing Combo"])
+    book = SkillBook(as_parts(PickerBot(game)))
+    pyroblast = book.skill("Pyroblast")
+    assert pyroblast and pyroblast["range"]
+    mob = monster(-5, x=100.0 + (3.0 if others_hit_it else pyroblast["range"] + 1), hp=900)
+    presses: list[str] = []
+
+    def cast_on_the_fifth(line: str) -> str:
+        presses.append(line)
+        if len(presses) == 5:
+            game.casts.append({"t": int(clock.now * 1000), "caster": ME, "skill": "Pyroblast",
+                               "hits": [[mob["id"], 11, 500]]})
+        return "tapped"
+
+    b = Bot(link=Link(send=cast_on_the_fifth), prof=profile())
+    b.skillbook = book
+    b.stop_event = WaitEvent(clock)
+    b.clear_shot = lambda *a, **k: True  # type: ignore[method-assign]
+    b.entities = [mob]
+    f = fighting._Fight(b, mob)
+    b._fight_position(f, b.snap())
+    if others_hit_it:
+        tracker = FakeTracker()
+        tracker.struck[mob["id"]] = [(int(clock.now * 1000), mob["hp"])]
+        # (dead before a channelled cast could land, not before an instant one)
+        tracker.struck_rate = lambda mid: mob["hp"] / (b.FIRST_HIT + 2.0)  # type: ignore[attr-defined]
+        b.kill_tracker = as_kind(KillTracker, tracker)
+    book.available_to_channel_without_penalty = True
+    book.pressed(pyroblast, clock.now)
+    assert b._fight_burst(f, book, (pyroblast["key"], "Pyroblast")) is False
+    assert len(presses) >= 5 and book.press_confirmed and b.skip == {}
+    assert book.channel_retries == 0 and not book.channel_due and "Pyroblast" not in book.refused
+
+
 _DOT_FOLLOW_CASES = [
     ("Corrosion Spell", "Shadow Arrow", "Skeleton Explosion", ["Enhanced Explosion"]),
     ("Mind Whip", "Retribution", "Divine Nova", ["Divine Whip"]),

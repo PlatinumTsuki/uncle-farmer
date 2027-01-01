@@ -446,6 +446,7 @@ class SkillBook:
     _last_pack_size = 1
     burst_pick = False       # a pick under way whose press the fight repeats until the game casts it
     channel_retries = 0      # times the free channel of now was given back after a burst that cast nothing
+    channel_due = 0.0        # when such a channel is given back, no report of its cast still to come (0: none)
     page_two: list[str]          # skill_page_one: the page-2 skills left alone (_read_slots)
 
     def __init__(self, bot: Parts, *, game_folder: str | None = None, both_pages: bool = False,
@@ -735,8 +736,10 @@ class SkillBook:
         if chain is None:
             self._pending_channelling = self._available_to_channel_without_penalty = False
             self._saving_pyroblast_for_next = False
+            self.channel_due = 0.0
         elif not chain.has_talent(elf_combos.BLAZING_COMBO):
             chain.reset_chain()           # no Blazing Combo any more: no channel is freed
+            self.channel_due = 0.0
 
     def _tell_channels_left_out(self) -> None:
         """A class channel that only a combo frees (the Elf's Pyroblast and Blazing Storm) is never pressed
@@ -991,14 +994,23 @@ class SkillBook:
         return min(BURST_MAX, max(BURST_GAP, gcd - FREE_MARGIN))
 
     def restore_channel(self, name: str) -> None:
-        """No press of the free channel cast (a stun, a silence): the game still holds it, and pressing
-        had taken it from us. Given back, CHANNEL_RETRIES times at most."""
+        """No press of the free channel cast (a stun, a silence, the monster gone): the game still holds
+        it, and pressing had taken it from us. Given back, CHANNEL_RETRIES times at most, and only when
+        no report of it has come PENDING_CAST_WINDOW after the press (_give_back_channel): on a lagging
+        game it was cast all the same, and pressed again then it would be channelled."""
+        now = clock_for(self.b).time()
         again = self.channel_retries < CHANNEL_RETRIES
         if again:
             self.channel_retries += 1
-            self.available_to_channel_without_penalty = True
+            self.channel_due = self.pending.get(name, now) + PENDING_CAST_WINDOW
         applog.field({"kind": "free_channel", "who": getattr(self.b, "character", None),
-                      "ms": int(clock_for(self.b).time() * 1000), "skill": name, "cast": False, "again": again})
+                      "ms": int(now * 1000), "skill": name, "cast": False, "again": again})
+
+    def _give_back_channel(self) -> None:
+        """The wait restore_channel set is over and no report of the channel came: it is ours again."""
+        if self.channel_due and clock_for(self.b).time() >= self.channel_due:
+            self.channel_due = 0.0
+            self.available_to_channel_without_penalty = True
 
     def refuse(self, name: str, now: float) -> None:
         """A whole burst of presses and the game cast nothing: most often a skill that spends rage
@@ -1042,6 +1054,7 @@ class SkillBook:
         for row in deaths:
             if len(row) >= 2 and isinstance(row[0], int) and row[0] < 0 and isinstance(row[1], (int, float)):
                 self._note_downed([[row[0], 0]], row[1] / 1000.0)
+        self._give_back_channel()       # (after the reports: one that has just come in says it was cast)
         self.read_sounds()
 
     def _silent_on_keys(self) -> set[str]:
@@ -1312,13 +1325,15 @@ class SkillBook:
     def _tell_combos(self, name: str, t: float, target: int | None, crit: bool, touched: int | None,
                      info: Skill) -> None:
         """The combos hear one of our casts, after its cooldown started (a critical hit may end it again:
-        Wisdom, Divine Nova). A free channel cast, or newly freed, starts its count of tries again."""
+        Wisdom, Divine Nova). A free channel cast, or newly freed, starts its count of tries again, and
+        none is waiting to be given back any more."""
         if not self.combos:
             return
         free = self.available_to_channel_without_penalty
         self.combos.cast(name, t, target, crit, touched, info)
         if name in self.class_play.combo_channels or (not free and self.available_to_channel_without_penalty):
             self.channel_retries = 0
+            self.channel_due = 0.0
 
     def _answers_press(self, name: str, t: float) -> bool:
         """Is a report of `name` whose hits all carry the burn mark (8) the answer to our press of it?

@@ -34,7 +34,7 @@
 
 **The Elf's free Pyroblast and Blazing Storm are no longer lost** (untested in game)
 
-- After two critical hits, the free cast was often refused by the server and then forgotten: it was pressed once, a moment before the global cooldown ended. It is now pressed until the game casts it, as the other skills are, and never long enough to cast a second one. If the game still casts nothing (a stun), it is tried again.
+- After two critical hits, the free cast was often refused by the server and then forgotten: it was pressed once, a moment before the global cooldown ended. It is now pressed until the game casts it, as the other skills are, past its range too, and never long enough to cast a second one. If the game still casts nothing (a stun, the monster gone first), the free cast is kept and tried again a moment later.
 - Skills pressed once (heals, dispels and buffs between fights, heals of a pet or a teammate) are no longer pressed before the global cooldown ends either: they wait for its end.
 
 **Trips go round Polson Wetland when the character can't cross it** (untested in game)

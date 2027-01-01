@@ -1729,9 +1729,12 @@ class FightingMixin(Parts):
         and again at a monster we never hurt."""
         self.burst_target = (f.mid, f.start)
         skill = sb.skill(picked[1]) or {"name": picked[1]}
-        if skill.get("role") not in combat.CALM_ROLES:
-            self.burst_check = lambda: self._fight_can_press(f, skill, retry=True)
         free = picked[1] in classplay.of(sb.cls).combo_channels      # (only ever picked freed of its channel)
+        if skill.get("role") not in combat.CALM_ROLES:
+            # (pressing took the freed channel from the book: it is still judged as one between the
+            # presses, past its range and with no channel to wait for)
+            aimed = dict(skill, range=None, cast=None) if free else skill
+            self.burst_check = lambda: self._fight_can_press(f, aimed, retry=True)
         try:
             self.burst_skill = picked[1]
             longest = sb.free_burst_time() if free else sb.burst_time(picked[1])
@@ -1743,12 +1746,12 @@ class FightingMixin(Parts):
         if cast:
             f.refused_run = 0
             return False
+        if free:
+            sb.restore_channel(picked[1])     # whatever ended the burst, the game cast nothing
         if f.press_block is not None or self.downed(f.mid, f.start):
             return False          # it died mid-burst: no refusal of ours (_hit_until_down ends it)
         if f.dist > f.rng + 0.5:
             return False      # out of reach the follow attack is still walking us in
-        if free:
-            sb.restore_channel(picked[1])
         sb.refuse(picked[1], self.clock.time())
         if skill.get("role") in combat.CALM_ROLES:
             f.refused_run = 0     # a heal or buff the game wouldn't cast is not the monster's fault
