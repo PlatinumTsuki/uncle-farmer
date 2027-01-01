@@ -534,10 +534,16 @@ class FarmingMixin(Parts):
                 return []
             return self.targets(snap, None, only, skip, avoid, limit=self.WAY_CHASE)
 
+        def seen(_me: dict[str, Any]) -> bool:
+            return bool(on_the_way(self.snap()))
+        flight = self.__dict__.get("boss_flight")      # (our own skills on the way, engine/bossflight)
+        near = flight.near(seen) if flight is not None else seen
         while True:
-            result = self.walk_to(cell, map_change=True, near=lambda _me: bool(on_the_way(self.snap())))
+            result = self.walk_to(cell, map_change=True, near=near)
             if result != "near":
                 return result
+            if flight is not None and flight.act():
+                continue                  # a hide or a jump done: on to the door
             snap = self.snap()
             mobs = on_the_way(snap)
             if not mobs:

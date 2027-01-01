@@ -504,10 +504,11 @@ class WalkingMixin(Parts):
         2026-12-09): so only with a living monster selected that stands so that the landing,
         12 tiles away from it, lies on the planned way at least JUMP_GAIN steps on, the line there
         walkable. Turning to face away did nothing: 5,654 presses of a week's walks gave 424
-        jumps. Not while the skills are held (skills_blocked). True when we jumped."""
+        jumps. Not while the skills are held (skills_blocked), nor on a walk off from a boss, where
+        the Escape jumps only back from the boss (engine/bossflight). True when we jumped."""
         sb = getattr(self, "skillbook", None)
         if (sb is None or not sb.ok or self.in_fight or self.walk_only or not hops
-                or getattr(self, "skills_blocked", False)):
+                or getattr(self, "skills_blocked", False) or self.__dict__.get("boss_flight") is not None):
             return False
         now = self.clock.time()
         if now < self.__dict__.get("jump_refused_until", 0.0):

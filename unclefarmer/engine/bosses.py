@@ -11,7 +11,8 @@ them, by hand. Check its names against the game's text with
 
 The game files say nothing about when a boss appears, so the bot goes by what it sees: a boss in
 sight is never a target, nor is anything close to it, the patrol keeps clear of it, and the bot
-walks off when one comes within boss_distance steps (0: off). A boss that keeps coming back
+walks off when one comes within boss_distance steps (0: off), some classes raising their own skills
+on the way (engine/bossflight). A boss that keeps coming back
 (boss_walk_offs walk-offs in five minutes, 3 unless the player chose otherwise, or nowhere further
 off to go) is left behind for a while, unless boss_leave is off: out through a door far from it, a
 wait on the other side (boss_away_first seconds, doubled each time it is still there on the way
@@ -60,6 +61,7 @@ from .botparts.base import LosingFight, Respawned, snap_map
 
 if TYPE_CHECKING:
     from ..atlaslib import Cell, MapModel
+    from .bossflight import Flight
     from .bot import Bot
 
 DESCRIPTION = re.compile(r"^([^;]{2,60}); level (\d+) super monster;")
@@ -305,8 +307,9 @@ def _seen(bot: Bot) -> dict[int, Seen]:
 def note(bot: Bot, act: str, boss: dict[str, Any], dist: float | None, map_id: int | None = None) -> None:
     """A decision about a boss to the field log (kind "boss"): what was done - "walk-off", "leave",
     "stuck" (nowhere further off, no way out), "fight", "walk" (a fight or a patrol walk broken
-    off), "boxed in" (no patrol cell clear of it), "death wait" - and how far it stood. Before
-    these, a player's week of deaths by a boss could not say where the boss had been."""
+    off), "boxed in" (no patrol cell clear of it), "death wait", "hide" and "jump" (the class's
+    skills on a walk-off, bossflight) - and how far it stood. Before these, a player's week of
+    deaths by a boss could not say where the boss had been."""
     applog.field({"kind": "boss", "who": getattr(bot, "character", None),
                   "map": map_id if map_id is not None else getattr(bot, "farming_on", None),
                   "name": boss.get("name"), "dist": None if dist is None else round(dist, 1), "act": act})
@@ -394,13 +397,38 @@ def keep_away(bot: Bot, snap: dict[str, Any], map_id: int, area: Sequence[float]
     if boss and leave:
         flees.append(now)
         note(bot, "walk-off", boss[0], dist(boss), map_id)
+    _walk_off(bot, map_id, area, best, boss[0] if boss else None)
+    return True
+
+
+def _walk_off(bot: Bot, map_id: int, area: Sequence[float] | None, best: tuple[int, int],
+              boss: dict[str, Any] | None) -> None:
+    """The walk to the spot away, the class raising its own skills on the way from a boss
+    (bossflight): after its hide or jump, on again while a boss or elite is still close (the same
+    walk-off)."""
+    from . import bossflight
+    flight = bossflight.start(bot, boss) if boss is not None else None
 
     def far_enough(_me: dict[str, Any]) -> bool:
+        if flight is not None and flight.short_of_hide:
+            return False          # (on past the boss's reach for the hide, with a short boss_distance)
         s = bot.snap()
         return not _near(bot, s, s["self"])
-    with bot.timed("search"), keepoff.around(bot, _way_round(bot)):
-        bot.walk_to(best, near=far_enough)
-    return True
+    near = flight.near(far_enough) if flight is not None else far_enough
+    with bot.timed("search"), keepoff.around(bot, _way_round(bot)), bossflight.walking(bot, flight):
+        bot.walk_to(best, near=near)
+        for _stop in range(bossflight.STOPS):
+            if flight is None or not flight.act():
+                return
+            s = bot.snap()
+            close = _near(bot, s, s["self"])
+            if not close:
+                return
+            threats = [t[0] for t in _near(bot, s, s["self"], everyone=True)]
+            again = _furthest(bot, map_id, area, s["self"], threats, max(k for _e, k in close))
+            if again is None:
+                return
+            bot.walk_to(again, near=near)
 
 
 def _tell(bot: Bot, e: dict[str, Any], keep: float, n: int) -> None:
@@ -695,11 +723,15 @@ def leave_for_a_while(bot: Bot, map_id: int, boss: dict[str, Any], keep: float,
               boss=boss["name"], map=atlas.label(dest), n=int(wait)), speak=True)
     note(bot, "leave", boss, math.hypot(boss["x"] - me["x"], boss["y"] - me["y"]), map_id)
     cell = (door["stand"][0], door["stand"][1])
+    from . import bossflight
+    # (the class's own skills on the way, when we do walk off from a boss close by)
+    flight = bossflight.start(bot, boss) if math.hypot(boss["x"] - me["x"], boss["y"] - me["y"]) < keep else None
     with bot.timed("search"):
         # Through the door chosen above: travel alone takes the shortest way to that map, which on
         # a map with two doors to it may be the one by the boss. The planned way only if the walk
         # to the door didn't take us there.
-        walked = bot.leave_fighting(cell) if farm else bot.walk_to(cell, map_change=True)
+        with bossflight.walking(bot, flight):
+            walked = bot.leave_fighting(cell) if farm else _to_door(bot, cell, flight)
         if walked != "map" or bot.map_id() != dest:
             bot.travel(dest)
     if bot.map_id() == map_id:
@@ -736,6 +768,17 @@ def leave_for_a_while(bot: Bot, map_id: int, boss: dict[str, Any], keep: float,
             bot.travel(map_id)
     bot.set_modes()
     return True
+
+
+def _to_door(bot: Bot, cell: tuple[float, float], flight: Flight | None) -> str:
+    """The walk to a door that fights nothing on the way, stopped only for the class's hide or jump."""
+    from . import bossflight
+    near = flight.near() if flight is not None else None
+    for _stop in range(bossflight.STOPS):
+        walked = bot.walk_to(cell, map_change=True, near=near)
+        if walked != "near" or flight is None or not flight.act():
+            return walked
+    return bot.walk_to(cell, map_change=True)
 
 
 def boxed_in(bot: Bot, snap: dict[str, Any], map_id: int, done: Callable[[], bool] | None = None) -> bool:

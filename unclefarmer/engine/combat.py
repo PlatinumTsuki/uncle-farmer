@@ -1078,10 +1078,13 @@ class SkillBook:
         self.read_sounds()
 
     def _silent_on_keys(self) -> set[str]:
-        """The skills on our keys that the game casts without a cast report, which the bot may press."""
+        """The skills on our keys that the game casts without a cast report, which the bot may press - a
+        skill kept out of fights too when a walk off from a boss raises it (Divine Protection)."""
         slots: dict[int, list[Skill]] = getattr(self, "slots", {})     # none before the keys were read
+        flight = {name for name, _when in self.class_play.flight}
         return {x["name"] for row in slots.values() for x in row
-                if x["name"] in self.class_play.sounds and x.get("use") != "never"}
+                if x["name"] in self.class_play.sounds
+                and (x.get("use") != "never" or (x["name"] in flight and self.use_of(x["name"]) != "never"))}
 
     def _listen_for_silent(self) -> None:
         """The run's connection listens for the sounds of our silent skills on keys (with the run's
