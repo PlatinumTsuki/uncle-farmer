@@ -1236,7 +1236,7 @@ class FightingMixin(Parts):
         if self.skillbook is None and p.get("smart_skills", True):
             self.skillbook = combat.SkillBook(self)
         f = _Fight(self, mob)
-        while self.clock.time() - max(f.start, self.resumed_at) < p["fight_timeout"]:
+        while self.clock.time() - max(f.start, self.resumed_at) - f.moved < p["fight_timeout"]:
             now = self.clock.time()
             self._fight_refresh(f, now)
             if f.seen is None or f.seen["hp"] <= 0 or self.downed(f.mid, f.start):
@@ -1293,8 +1293,10 @@ class FightingMixin(Parts):
         if got is None:
             return
         f.follow = False          # the follow attack would walk us up to it
+        began = self.clock.time()
         if bossrange.step(as_bot(self), f.snap, f.mid, *got):
-            # the walk was no time without damage, nor any following it
+            # the walk was no time fighting (fight_timeout), without damage, nor following it
+            f.moved += self.clock.time() - began
             f.closing = None
             f.last_drop, f.casts_at_drop = self.clock.time(), getattr(f.sb, "casts_done", 0)
             self._fight_look(f, self.clock.time())
@@ -1818,6 +1820,7 @@ class _Fight:
         self.reached = False           # we have been within reach of it this fight
         self.refused_run = 0           # bursts in a row the game cast nothing for, within reach
         self.keeping = False           # a boss we keep our distance from is in this fight (engine/bossrange)
+        self.moved = 0.0               # seconds walked to keep it off, no part of fight_timeout
         self.closing: tuple[float, float] | None = None   # (time, distance) while the follow attack walks us in
         self.dist = 0.0
         self.press_block: str | None = None

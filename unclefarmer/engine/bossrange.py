@@ -6,7 +6,8 @@ closer than the steps kept less SLACK sends us to a spot at those steps round it
 its sides as much as on our side - with a clear shot, by a way that doesn't pass near it (keepoff);
 with no such spot, to the furthest one with a clear shot we can reach so, and the fight goes on from
 there. A boss: a field boss when "Keep away from bosses" is off, or a dungeon boss (any of the
-game's super monsters). Melee characters are left as they are.
+game's super monsters). Melee characters are left as they are. A boss that keeps up with us is fought
+where we stand for a while, and the walking isn't counted in the fight's time.
 """
 
 from __future__ import annotations
@@ -34,6 +35,9 @@ STAY = 4.0         # nowhere better to go (or stuck on the way): not looked agai
 CROWD = 8.0        # another monster this close to a spot counts against it
 GAIN = 2.0         # a spot short of the steps kept must take us at least this much further off
 WALK_MOST = 3      # the walk to a spot: at most this many times the steps kept (and never under 30)
+CAUGHT = 3.0       # the boss back too close this soon after a move has kept up with us...
+CAUGHT_MOST = 3    # ... and after this many moves in a row of that, we fight where we stand
+REST = 20.0        # ... for this long
 
 
 def _chosen(p: dict[str, Any]) -> int:
@@ -96,52 +100,69 @@ def _far(e: dict[str, Any], me: dict[str, Any]) -> float:
 
 def fought(bot: Bot, snap: dict[str, Any], mid: int) -> dict[str, Any] | None:
     """The nearest boss of the fight on monster mid: that monster when it is one, a boss striking us,
-    or in a dungeon one already hurt (the team is on it). None: no boss in this fight."""
+    or in a dungeon one already hurt that we see (the team is on it; one behind a wall is left there:
+    walking into its sight could wake it). None: no boss in this fight."""
     found = _all(bot, snap)
     if not found:
         return None
     hitting = bot.attackers()
     dungeon = _in_dungeon(bot, snap)
+    mid_map = snap_map(snap)
     engaged = [e for e in found if e["id"] == mid or e["id"] in hitting
-               or (dungeon and e["hp"] < (e.get("maxhp") or 0))]
+               or (dungeon and e["hp"] < (e.get("maxhp") or 0) and bot.clear_shot(snap["self"], e, mid_map))]
     return min(engaged, key=lambda e: _far(e, snap["self"]), default=None)
 
 
 def step(bot: Bot, snap: dict[str, Any], mid: int, boss: dict[str, Any], keep: float) -> bool:
     """The boss come closer than the steps kept less SLACK: to a spot at those steps from it. True
-    when we walked (the fight looks again)."""
+    when we walked (the fight looks again). Not while we can't walk (speed 0: a stun, a root), nor
+    for REST after CAUGHT_MOST moves the boss caught up at once (said)."""
     now = bot.clock.time()
     dist = _far(boss, snap["self"])
-    if dist >= keep - SLACK or now < bot.__dict__.get("boss_range_next", 0.0):
+    if (dist >= keep - SLACK or now < bot.__dict__.get("boss_range_next", 0.0)
+            or snap["self"].get("speed") == 0):
+        return False
+    arrived = bot.__dict__.get("boss_range_arrived", -math.inf)
+    caught = bot.__dict__.get("boss_range_caught", 0) + 1 if now - arrived <= CAUGHT else 0
+    if caught >= CAUGHT_MOST:
+        bot.__dict__["boss_range_next"], bot.__dict__["boss_range_caught"] = now + REST, 0
+        _tell_once(bot, snap, boss, "caught", _("{boss} keeps up with us - fighting it where we stand for a while",
+                                                  boss=boss["name"]))
         return False
     cell = spot(bot, snap, mid, boss, keep)
     if cell is None:
         bot.__dict__["boss_range_next"] = now + STAY      # stuck against a wall: fought from here
         return False
-    _tell(bot, snap, boss, dist, keep)
+    _tell_once(bot, snap, boss, "moving",
+               _("{boss} (a boss) is {n} steps away - moving to keep {kept} steps from it while we fight",
+                 boss=boss["name"], n=int(dist), kept=int(keep)))
     walked = _walk(bot, cell, mid, boss, keep)
+    bot.__dict__["boss_range_arrived"], bot.__dict__["boss_range_caught"] = bot.clock.time(), caught
     bot.__dict__["boss_range_next"] = bot.clock.time() + (STAY if walked == "stuck" else GAP)
     return True
 
 
-def _tell(bot: Bot, snap: dict[str, Any], boss: dict[str, Any], dist: float, keep: float) -> None:
-    """Said once a boss; the moves after that go unsaid."""
-    told: set[tuple[Any, int]] = bot.__dict__.setdefault("boss_range_told", set())
-    if (snap_map(snap), boss["id"]) in told:
+def _tell_once(bot: Bot, snap: dict[str, Any], boss: dict[str, Any], what: str, line: str) -> None:
+    """A line said once a boss for each thing it says; the moves after that go unsaid."""
+    told: set[tuple[Any, int, str]] = bot.__dict__.setdefault("boss_range_told", set())
+    if (snap_map(snap), boss["id"], what) in told:
         return
-    told.add((snap_map(snap), boss["id"]))
-    bot.log(_("{boss} (a boss) is {n} steps away - moving to keep {kept} steps from it while we fight",
-              boss=boss["name"], n=int(dist), kept=int(keep)), speak=True)
+    told.add((snap_map(snap), boss["id"], what))
+    bot.log(line, speak=True)
 
 
 class _Ground:
-    """Where we don't go to keep our distance: doors, ledges, the player's no-go circles, the elite
-    zones the plan keeps out of, and out of the farm's area (danger zones are walls on the model
-    already, hazards.ground)."""
+    """Where we don't go to keep our distance: doors, ledges, the player's no-go circles, the
+    demonized elites left alone, the elite zones the plan keeps out of, and out of the farm's area
+    (danger zones are walls on the model already, hazards.ground)."""
 
-    def __init__(self, bot: Bot, m: MapModel) -> None:
+    def __init__(self, bot: Bot, m: MapModel, snap: dict[str, Any]) -> None:
         self.m = m
-        self.circles = bosses.player_no_go(bot)
+        elites = bosses.elites_in_sight(bot, snap)
+        if elites:
+            fought_bosses = {e["id"] for e in _all(bot, snap)} | set(bot.attackers())
+            elites = [e for e in elites if e["id"] not in fought_bosses]
+        self.circles = bosses.player_no_go(bot) + [(e["x"], e["y"], float(bosses.ELITE_KEEP)) for e in elites]
         farm = getattr(bot, "farm_filter", None)
         zone = getattr(bot, "boss_zone", None)
         boss_rects = list(zone.rects) if zone is not None else []
@@ -166,21 +187,24 @@ class _Ground:
 
     def path(self, here: Cell, most: int) -> MapModel:
         """The map to walk on, within most of here: the doors walls, and so are the circles, the
-        zones and the ground out of the area - all but one we stand in, which we may walk out of."""
+        zones and the ground out of the area. One we stand in we may walk out of, never further in."""
         hx, hy = here
         x0, x1 = max(0, hx - most), min(self.m.W - 1, hx + most)
         y0, y1 = max(0, hy - most), min(self.m.portal.shape[0] - 1, hy + most)
         shut = np.array(self.m.portal[y0:y1 + 1, x0:x1 + 1], dtype=bool)
         ys, xs = np.mgrid[y0:y1 + 1, x0:x1 + 1]
         for cx, cy, r in self.circles:
-            if math.hypot(hx - cx, hy - cy) > r:
-                shut |= np.hypot(xs - cx, ys - cy) <= r
+            d = math.hypot(hx - cx, hy - cy)
+            shut |= np.hypot(xs - cx, ys - cy) <= (r if d > r else d - 1.0)
         for r in self.rects:
-            if not (r[0] <= hx <= r[2] and r[1] <= hy <= r[3]):
-                shut |= (xs >= r[0]) & (xs <= r[2]) & (ys >= r[1]) & (ys <= r[3])
+            depth = np.minimum(np.minimum(xs - r[0], r[2] - xs), np.minimum(ys - r[1], r[3] - ys))
+            ours = min(hx - r[0], r[2] - hx, hy - r[1], r[3] - hy)
+            shut |= (depth >= 0) & (depth > ours)
         a = self.area
-        if a is not None and a[0] <= hx <= a[2] and a[1] <= hy <= a[3]:
-            shut |= (xs < a[0]) | (xs > a[2]) | (ys < a[1]) | (ys > a[3])
+        if a is not None:
+            out = (np.maximum(a[0] - xs, 0) + np.maximum(xs - a[2], 0)
+                   + np.maximum(a[1] - ys, 0) + np.maximum(ys - a[3], 0))
+            shut |= out > max(a[0] - hx, 0) + max(hx - a[2], 0) + max(a[1] - hy, 0) + max(hy - a[3], 0)
         rows, cols = np.nonzero(shut)
         return self.m.without({(int(x) + x0, int(y) + y0) for y, x in zip(rows, cols)} - {here})
 
@@ -197,21 +221,28 @@ def spot(bot: Bot, snap: dict[str, Any], mid: int, boss: dict[str, Any], keep: f
     """The cell to keep our distance from: at the steps kept round the boss, with a clear shot at it
     and a way there that doesn't pass near a boss (keepoff.rings) - the one where the monster we
     fight is still in reach first, then the fewest other monsters near, then the shortest walk. None
-    at that distance: the furthest from it within reach that gains GAIN. None: fought from here."""
+    at that distance: the furthest from it within reach that gains GAIN and keeps that monster in
+    reach. Both by a wide way round first, and only then by a close one. Never past a one-way door we
+    couldn't come back through. None: fought from here."""
     mid_map = snap_map(snap)
     m = hazards.ground(bot, mid_map)
     me = snap["self"]
     here = keepoff.here_cell(m, me)
     most = _walk_most(keep)
-    ground = _Ground(bot, m)
-    fields = [ring.steps_arr(here, limit=most)
-              for ring in keepoff.rings(ground.path(here, most), here, _threats(bot, snap, keep))]
+    ground = _Ground(bot, m, snap)
+    path = ground.path(here, most)
+    threats = _threats(bot, snap, keep)
+
+    def steps(*levels: float) -> list[Any]:
+        return [ring.steps_arr(here, limit=most) for ring in keepoff.rings(path, here, threats, levels)]
     reach = bot.reach()
     bx, by = float(boss["x"]), float(boss["y"])
     r = int(math.ceil(reach))
     cells = {(x, y): math.hypot(x - bx, y - by)
              for y in range(int(by) - r, int(by) + r + 2) for x in range(int(bx) - r, int(bx) + r + 2)}
-    cells = {c: d for c, d in cells.items() if d <= reach and ground.may_stand(*c)}
+    back = m.two_way(*here) if m.gate.any() else None
+    cells = {c: d for c, d in cells.items() if d <= reach and ground.may_stand(*c)
+             and (back is None or c[1] * m.W + c[0] in back)}
     seen: list[dict[str, Any]] = snap.get("entities", [])
     others = [(e["x"], e["y"]) for e in seen
               if e.get("kind") == "monster" and e.get("id") != boss["id"] and 1 < (e.get("maxhp") or 0) < NPC_HP
@@ -231,28 +262,30 @@ def spot(bot: Bot, snap: dict[str, Any], mid: int, boss: dict[str, Any], keep: f
     def pick(found: list[Cell], key: Callable[[Cell], tuple[Any, ...]]) -> Cell | None:
         return next((c for c in sorted(found, key=key) if sees(c, boss)), None)
 
-    at = [(x, y) for x, y, _keep in _threats(bot, snap, keep)]
+    at = [(x, y) for x, y, _keep in threats]
 
     def nearest_boss(c: Cell) -> float:
         return min(math.hypot(x - c[0], y - c[1]) for x, y in at)
 
     # (never a spot that another boss would send us off from at once)
     at_steps = [c for c, d in cells.items() if keep - 1.0 <= d <= keep + EDGE and nearest_boss(c) >= keep - SLACK]
-    for field in fields:
-        def walk(c: Cell) -> int:
-            return int(field[c[1] * m.W + c[0]])
-        best = pick([c for c in at_steps if walk(c) >= 0],
-                    lambda c: (off_target(c), crowd(c), walk(c), abs(cells[c] - keep)))
-        if best is not None:
-            return best
     further = [c for c in cells if nearest_boss(c) >= _far(boss, me) + GAIN]
-    for field in fields:
-        def walk_far(c: Cell) -> int:
-            return int(field[c[1] * m.W + c[0]])
-        best = pick([c for c in further if walk_far(c) >= 0],
-                    lambda c: (-round(nearest_boss(c)), off_target(c), crowd(c), walk_far(c)))
-        if best is not None:
-            return best
+    for levels in ((math.inf, keepoff.NEAR), (keepoff.CLOSE,)):
+        fields = steps(*levels)
+        for field in fields:
+            def walk(c: Cell) -> int:
+                return int(field[c[1] * m.W + c[0]])
+            best = pick([c for c in at_steps if walk(c) >= 0],
+                        lambda c: (off_target(c), crowd(c), walk(c), abs(cells[c] - keep)))
+            if best is not None:
+                return best
+        for field in fields:
+            def walk_far(c: Cell) -> int:
+                return int(field[c[1] * m.W + c[0]])
+            best = pick([c for c in further if walk_far(c) >= 0 and not off_target(c)],
+                        lambda c: (-round(nearest_boss(c)), crowd(c), walk_far(c)))
+            if best is not None:
+                return best
     return None
 
 
@@ -260,7 +293,7 @@ def _way_round(bot: Bot, keep: float) -> keepoff.Planner:
     """The walk to the spot, planned round the bosses where they stand when it is planned."""
     def plan(m: MapModel, here: Cell, goal: Cell) -> MapModel:
         snap = bot.snap()
-        path = _Ground(bot, m).path(here, _walk_most(keep))
+        path = _Ground(bot, m, snap).path(here, _walk_most(keep))
         for ring in keepoff.rings(path, here, _threats(bot, snap, keep)):
             if keepoff.reached(ring, ring.steps_arr(here), goal):
                 return ring
@@ -303,11 +336,16 @@ def _press(bot: Bot, snap: dict[str, Any], mid: int) -> None:
     target = next((e for e in snap["entities"] if e.get("id") == mid and (e.get("hp") or 0) > 0), None)
     sb.on_the_move = True      # instant skills only: a channel breaks as we walk on
     try:
-        if (shoots and target is not None and _far(target, me) <= bot.reach()
-                and bot.clear_shot(me, target, snap_map(snap)) and bot.ui().get("target") == mid):
-            press = sb.pick(snap, target)
-        else:
-            press = sb.emergency(me, now, fighting=True) or sb.heal_now(me, now) or sb.free_press(me, now)
+        # the emergency and the class's own shields first, as in a fight we stand in
+        press: Press | str | None = sb.emergency(me, now, fighting=True) or sb.move_guard(me, now)
+        if press is None:
+            if (shoots and target is not None and _far(target, me) <= bot.reach()
+                    and bot.clear_shot(me, target, snap_map(snap)) and bot.ui().get("target") == mid):
+                press = sb.pick(snap, target)
+            else:
+                heal = sb.heal_now(me, now)      # ("wait": the cooldown runs, and a free press may go)
+                press = (heal if isinstance(heal, tuple) else
+                         (None if sb.gcd_wait(now) else sb.dispel_now(me, now)) or sb.free_press(me, now))
     finally:
         sb.on_the_move = False
     if isinstance(press, tuple):

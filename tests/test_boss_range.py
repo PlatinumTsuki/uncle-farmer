@@ -299,6 +299,12 @@ class Book(Pick):
     def free_press(self, me: dict[str, Any], now: float) -> tuple[str, str] | None:
         return None
 
+    def move_guard(self, me: dict[str, Any], now: float) -> tuple[str, str] | None:
+        return None
+
+    def dispel_now(self, me: dict[str, Any], now: float) -> tuple[str, str] | None:
+        return None
+
     def gcd_wait(self, now: float) -> bool:
         return False
 
@@ -367,3 +373,207 @@ def test_unticked_the_fight_never_moves(monkeypatch: pytest.MonkeyPatch, clock: 
     b = Hunter([worm], boss_fight_keep=False, no_damage_timeout=5.0, no_damage_casts=99)
     fight(b, clock, worm)
     assert b.walked == [] and b.plans == []
+
+
+def test_walking_to_keep_the_boss_off_is_no_fighting_time(
+        monkeypatch: pytest.MonkeyPatch, clock: Clock) -> None:
+    field(monkeypatch)
+    worm = boss(48, 50)
+    b = Hunter([worm], no_damage_timeout=5.0, no_damage_casts=99, fight_timeout=20.0)
+    arrived: list[float] = []
+
+    def slow() -> None:
+        clock.advance(30.0)
+        arrived.append(clock.now)
+    b.on_the_way = slow
+    fight(b, clock, worm)
+    assert len(arrived) == 1 and not any("took too long" in line for line in b.lines)
+    assert clock.now - arrived[0] >= 5.0                   # the time without damage counts from the spot
+    b = Hunter([worm], no_damage_timeout=999.0, no_damage_casts=999, fight_timeout=20.0)
+    b.on_the_way = slow
+    started = clock.now
+    fight(b, clock, worm)
+    assert any("took too long" in line for line in b.lines) and clock.now - started >= 20.0 + 30.0
+
+
+def test_a_boss_that_keeps_up_with_us_is_fought_where_we_stand(
+        monkeypatch: pytest.MonkeyPatch, clock: Clock) -> None:
+    field(monkeypatch)
+    b = Hunter([boss(48, 50)], me=(60.0, 50.0))
+    moves = 0
+    for _twice_as_many in range(2 * bossrange.CAUGHT_MOST):
+        b.entities[0]["x"], b.entities[0]["y"] = b.self_["x"] + 6, b.self_["y"]      # it has caught up
+        moves += step(b)
+        clock.advance(bossrange.GAP + 0.1)
+    assert moves == bossrange.CAUGHT_MOST
+    assert b.said.count("Death Worm keeps up with us - fighting it where we stand for a while") == 1
+    clock.advance(bossrange.REST)
+    b.entities[0]["x"], b.entities[0]["y"] = b.self_["x"] + 6, b.self_["y"]
+    assert step(b)
+
+
+def test_never_past_a_one_way_door(monkeypatch: pytest.MonkeyPatch, clock: Clock) -> None:
+    m = field(monkeypatch)
+    m.gate[:, 33] = 4                       # no stepping east from x 33: west of 34 there is no way back
+    m._cache_flat()                         # pyright: ignore[reportPrivateUsage]
+    m._two_way = []                         # pyright: ignore[reportPrivateUsage]
+    b = Hunter([boss(48, 50)])              # ... where the nearest spot at the steps kept is
+    assert step(b) and b.walked[0][0] >= 34
+
+
+def test_a_hurt_boss_behind_a_wall_is_left_where_it_is(monkeypatch: pytest.MonkeyPatch, clock: Clock) -> None:
+    field(monkeypatch, walls={(45, y) for y in range(1, 101) if y != 90})
+    cathy = boss(50, 50, name="Princess Cathy", i=-2, hp=5000)
+    b = Hunter([cathy, wolf(-3, 41, 50)])
+    b.in_instance = True
+    assert bossrange.fought(as_bot(b), b.snap(), -3) is None        # walking into its sight could wake it
+    b.hitting = {-2}
+    assert bossrange.fought(as_bot(b), b.snap(), -3) is not None    # it strikes us all the same
+
+
+def test_a_straight_walk_past_the_boss_goes_the_long_way_round(
+        monkeypatch: pytest.MonkeyPatch, clock: Clock) -> None:
+    ways = ({(x, y) for x in range(39, 71) for y in range(49, 52)}           # straight on, past the boss
+            | {(x, y) for x in range(39, 42) for y in range(30, 49)}         # ... or up
+            | {(x, y) for x in range(39, 71) for y in range(30, 49)          # ... and round it by the north
+               if math.hypot(x - 48, y - 50) > 12})
+    m = field(monkeypatch, walls={(x, y) for x in range(1, 101) for y in range(1, 101)} - ways)
+    worm = boss(48, 50)
+    b = Hunter([worm])
+    assert step(b)
+    [(here, hops)] = b.plans
+    assert b.walked[0][0] > 60 and min(far(c, worm) for c in cells_walked(m, here, hops)) > 6.9
+
+
+def test_a_spot_on_our_side_short_of_the_steps_beats_one_past_the_boss_by_a_close_way(
+        monkeypatch: pytest.MonkeyPatch, clock: Clock) -> None:
+    corridor = {(x, y) for x in range(37, 101) for y in range(40, 61)}
+    m = field(monkeypatch, walls={(x, y) for x in range(1, 101) for y in range(1, 101)} - corridor)
+    worm = boss(50, 50)
+    b = Hunter([worm], me=(38.0, 50.0))
+    assert step(b)
+    [(here, hops)] = b.plans
+    assert b.walked[0][0] < 50 and min(far(c, worm) for c in cells_walked(m, here, hops)) > 10.9
+
+
+def test_cornered_we_dont_give_up_the_monster_we_fight(monkeypatch: pytest.MonkeyPatch, clock: Clock) -> None:
+    passage = {(x, y) for x in range(36, 61) for y in range(48, 53)}
+    field(monkeypatch, walls={(x, y) for x in range(1, 101) for y in range(1, 101)} - passage)
+    b = Hunter([boss(50, 50), wolf(-3, 58, 50)], me=(39.0, 50.0))
+    b.hitting = {-1}
+    assert not step(b, mid=-3) and b.walked == []       # further off, the wolf would be out of reach
+
+
+def test_in_a_circle_we_never_walk_further_in(monkeypatch: pytest.MonkeyPatch, clock: Clock) -> None:
+    m = field(monkeypatch)
+    b = Hunter([boss(40, 55)], me=(40.0, 47.0))
+    b.spot_no_go = [(40.0, 40.0, 8.0)]
+    assert step(b)
+    [(here, hops)] = b.plans
+    assert min(math.hypot(c[0] - 40, c[1] - 40) for c in cells_walked(m, here, hops)) > 6.0
+    assert math.hypot(b.walked[0][0] - 40, b.walked[0][1] - 40) > 8.0
+
+
+def test_a_demonized_elite_left_alone_is_kept_off(monkeypatch: pytest.MonkeyPatch, clock: Clock) -> None:
+    field(monkeypatch)
+    elite = {"id": -30, "kind": "monster", "side": -2, "name": "demonized Boar", "x": 20.0, "y": 50.0, "hp": 5000,
+             "maxhp": 5000}
+    b = Hunter([boss(48, 50), elite], skip_demonized_elites=True)
+    assert step(b) and far(b.walked[0], elite) > bosses.ELITE_KEEP
+
+
+def test_not_while_we_cant_walk(monkeypatch: pytest.MonkeyPatch, clock: Clock) -> None:
+    field(monkeypatch)
+    b = Hunter([boss(48, 50)])
+    b.self_["speed"] = 0                                    # stunned or rooted: fought on where we stand
+    assert not step(b) and b.walked == []
+
+
+def test_a_walk_round_a_boss_blocked_steps_nowhere_aside(monkeypatch: pytest.MonkeyPatch, clock: Clock) -> None:
+    field(monkeypatch)
+    b = Hunter([boss(48, 50)])
+
+    def plan(m: MapModel, here: tuple[int, int], goal: tuple[int, int]) -> MapModel:
+        return m
+    b.__dict__["walk_keep_off"] = (plan, True)
+    b.check_game = lambda force=False: None                 # type: ignore[method-assign]
+    assert b._walk_stuck((30, 50)) is True and b.keys_pressed == []
+
+
+def test_players_in_the_other_way_never_send_us_through_the_circle(
+        monkeypatch: pytest.MonkeyPatch, clock: Clock) -> None:
+    sides = {(x, y) for x in range(30, 39) for y in (49, 51)}          # a lane west of us, one cell wide
+    field(monkeypatch, walls=sides)
+    monkeypatch.setattr(atlas, "in_safe_zone", stand_in(atlas.in_safe_zone, lambda mid, x, y: False))
+    b = Hunter([boss(48, 50)])
+    b.sleep = clock.advance          # type: ignore[method-assign]
+    ring = [(40 + dx, 50 + dy) for dx in range(-2, 3) for dy in range(-2, 3)
+            if max(abs(dx), abs(dy)) == 2 and (40 + dx, 50 + dy) != (38, 50)]
+    b.entities += [{"id": 2000 + i, "kind": "player", "name": "Bob", "x": float(x), "y": float(y), "hp": 100,
+                    "maxhp": 100} for i, (x, y) in enumerate(ring)]
+    b.spot_no_go = [(33.0, 50.0, 2.0)]                                  # the lane runs through it
+    b.walk_to = lambda cell, map_change=False, near=None: WalkingMixin.walk_to(b, cell, map_change, near)   # type: ignore[method-assign]
+    assert step(b)
+    assert b.keys_pressed == [] and b.__dict__["boss_range_next"] == clock.now + bossrange.STAY
+
+
+def test_teammates_and_the_pet_are_looked_after_on_the_way(
+        monkeypatch: pytest.MonkeyPatch, clock: Clock) -> None:
+    field(monkeypatch)
+    seen: list[str] = []
+
+    def pet(b: Any, snap: Any) -> None:
+        seen.append("pet")
+
+    def team(b: Any, snap: Any) -> bool:
+        seen.append("team")
+        return True                                          # a teammate's heal went: no other press then
+    monkeypatch.setattr(bossrange.pets, "look_after", stand_in(bossrange.pets.look_after, pet))
+    monkeypatch.setattr(bossrange.teamheal, "look_after", stand_in(bossrange.teamheal.look_after, team))
+    b = Hunter([boss(48, 50)])
+    b.skillbook = as_kind(SkillBook, Book(cls="Priest"))
+    b.self_["hp"] = 30.0
+    assert step(b) and seen == ["pet", "team"] and b.keys_pressed == []
+
+
+class Healing(Book):
+    """A heal that waits for the global cooldown, and a free buff ready all the same."""
+
+    def heal_now(self, me: dict[str, Any], now: float) -> Any:
+        return "wait"
+
+    def free_press(self, me: dict[str, Any], now: float) -> tuple[str, str] | None:
+        return ("2", "Scorch")
+
+
+def test_a_heal_waiting_for_its_cooldown_blocks_no_free_press(
+        monkeypatch: pytest.MonkeyPatch, clock: Clock) -> None:
+    field(monkeypatch)
+    b = Hunter([boss(48, 50)])
+    b.skillbook = as_kind(SkillBook, Healing(cls="Elf"))
+    assert step(b) and b.keys_pressed == ["2"]
+
+
+def test_on_the_way_the_attack_keys_never_walk_us_to_the_boss(
+        monkeypatch: pytest.MonkeyPatch, clock: Clock) -> None:
+    field(monkeypatch)
+    b = Hunter([boss(48, 50)])
+    book = Book(cls="Priest", want_follow=True)
+    book.slots = {0: [{"name": "Shield", "key": "7", "still": "alt+7"}]}      # type: ignore[attr-defined]
+    book.page = lambda: 0                                                     # type: ignore[attr-defined]
+    b.skillbook = as_kind(SkillBook, book)
+    b.self_["hp"] = 30.0
+    assert step(b) and b.keys_pressed == ["alt+7"]
+
+
+def test_the_class_shields_go_up_on_the_walk() -> None:
+    from conftest import Clock as Ticking
+    from test_classplay import book as class_book, me as hero
+    clock = Ticking()
+    _g, _b, sb = class_book(clock, ["Fireball", "Magic Shield", "Scorch"], striking=1)
+    sb.on_the_move = True
+    press = sb.move_guard(hero(60000), clock.now)
+    assert press is not None and press[1] == "Magic Shield"               # a shield, struck and hurt
+    assert sb.class_press(hero(60000), clock.now, (True, 0)) is None      # ... the rest wait for a stand
+    _g, _b, sb = class_book(clock, ["Fireball", "Scorch"], striking=1)
+    assert sb.move_guard(hero(60000), clock.now) is None                  # no shield: nothing else

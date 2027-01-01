@@ -1920,27 +1920,37 @@ class SkillBook:
         rule: classplay.Use | None = x.get("rule")
         return rule is not None and rule.kind in classplay.PRESSED
 
+    def move_guard(self, me: dict[str, Any], now: float) -> Press | None:
+        """On a walk in a fight (engine/bossrange), the class profile's own shields (Magic Shield, Lava
+        Armor, Concentrated Will...): they go up as they would if we stood."""
+        free = self.class_press(me, now, (True, 0), free=True, shields=True)
+        if free or self.gcd_wait(now):
+            return free
+        return self.class_press(me, now, (True, 0), shields=True)
+
     def class_press(self, me: dict[str, Any], now: float, fight: tuple[bool, int] | None,
-                    free: bool = False) -> Press | None:
+                    free: bool = False, shields: bool = False) -> Press | None:
         """In a fight, the class profile's own presses for us (classplay): every_fight whenever it is
         ready, struck once a monster strikes at us, struck_hurt only under its HP mark or with its
         pack striking and HP under PACK_HURT, last_resort only under its HP mark. Not while it is still on us (its text's
         time), and like every buff: ready, affordable, not again within BUFF_RETRY of a press the
         game didn't cast, use_buffs on, and not while following someone (buffs then wait for their
         message). free: the global cooldown's wait, for the skills outside it (Scorch, Concentrated
-        Will: they cost no attack); else the others, between two attacks."""
+        Will: they cost no attack); else the others, between two attacks. shields: only those, on a
+        walk too (move_guard)."""
         if fight is None or not self.b.p.get("use_buffs", True):
             return None
         # between two attacks: not on a shot on the way (the fight itself puts them up), nor while
         # following someone (buffs wait for their message); a free one costs no attack, so it goes
         # anyway, as the general free buff always did
-        if not free and (self.on_the_move or (getattr(self.b, "following", None)
-                                              and not getattr(self.b, "follow_buffs", False))):
+        if not free and ((self.on_the_move and not shields) or (getattr(self.b, "following", None)
+                                                                and not getattr(self.b, "follow_buffs", False))):
             return None
         striking: int | None = None
         # (any role: a trap is a control skill, not one of the support skills)
         mine = [dict(x, page=pg) for pg, row in self.slots.items() for x in row
-                if self.class_pressed(x) and x["name"] not in self.class_play.releases and self.allowed(x)]
+                if self.class_pressed(x) and x["name"] not in self.class_play.releases and self.allowed(x)
+                and (not shields or self.shield(x))]
         mine.sort(key=lambda x: classplay.PRESSED.index(x["rule"].kind))     # (a stable sort: key order next)
         for x in mine:
             name, rule = x["name"], x["rule"]

@@ -868,6 +868,9 @@ class WalkingMixin(Parts):
             self._stun_pause(me, self.clock.time())    # (its field line, once a stun)
             if self._stunned_now():
                 return False      # stunned (speed 0): no stuck, no step aside - the walk goes on once it ends
+        round_them: tuple[keepoff.Planner, bool] | None = self.__dict__.get("walk_keep_off")
+        if round_them is not None and round_them[1]:
+            return True       # a walk round a boss we fight, by that way only: no step aside (into it, maybe)
         self.stuck_in_a_row += 1
         # a game that ran out of memory freezes the character where it stands: that is no stuck
         self.check_game(force=True)

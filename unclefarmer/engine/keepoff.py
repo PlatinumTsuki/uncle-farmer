@@ -85,12 +85,14 @@ def _disc(x: float, y: float, r: float) -> Iterator[Cell]:
             yield cx, cy
 
 
-def rings(m: MapModel, here: Cell, threats: Sequence[Threat]) -> Iterator[MapModel]:
-    """m with a circle round each threat walled off, the widest circles first. None without a threat."""
+def rings(m: MapModel, here: Cell, threats: Sequence[Threat],
+          levels: Sequence[float] = LEVELS) -> Iterator[MapModel]:
+    """m with a circle round each threat walled off, the widest circles first (at these levels). None
+    without a threat."""
     if not threats:
         return
     seen: list[tuple[list[float], list[float]]] = []
-    for level in LEVELS:
+    for level in levels:
         wide, far = radii(here, threats, level), far_radii(here, threats, level)
         if (wide, far) in seen:
             continue
