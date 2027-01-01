@@ -369,8 +369,8 @@ MAGE = ClassPlay(           # study: reponses 2027-01-01-etude-mage-theorie (ski
         "Crushed Ice Fetters": AUTO,   # a long fight's debuff (the general rule)
         "Chilling Frost": AUTO,        # anti-heal: never pressed while farming (its role)
         # for ourselves
-        "Cold Winter": AUTO,           # a free buff outside the global cooldown: whenever ready
-        "Winter Horn": AUTO,           # a hard fight's buff
+        "Cold Winter": AUTO,           # a free buff outside the global cooldown: in every fight (free_press)
+        "Winter Horn": EVERY_FIGHT,    # +30% magic damage 30 s, every 2 minutes; only hard fights before
         # absorbs damage 30 s and keeps hits from breaking our channels, 30 s cooldown: at the first strike.
         # Also the general emergency, before a teleport (teleshield) and walking off from a boss (flight)
         "Ice Shield": STRUCK,
@@ -383,6 +383,7 @@ MAGE = ClassPlay(           # study: reponses 2027-01-01-etude-mage-theorie (ski
         "Teleportation Portal": AUTO,
     },
     combos=MAGE_RULES,
+    wants_on_keys=(("Winter Horn", ("Magic Sphere", "Ice Lance", "Ice Storm", "Ice Orb", "Frost Nova")),),
     # No sound of the Mage is measured yet, and every self defence and small buff measured on the other
     # classes goes without a cast report: one press each, their cooldown trusted. Once a sound is
     # measured, it goes into sounds.

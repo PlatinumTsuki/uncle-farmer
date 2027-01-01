@@ -273,6 +273,21 @@ def test_the_player_s_never_keeps_ice_shield_down(clock: Clock) -> None:
     assert sb.class_press(FINE, clock.now, (False, 1)) is None and sb.stand_shield(FINE, clock.now) is None
 
 
+def test_winter_horn_goes_in_every_fight_not_only_hard_ones(clock: Clock) -> None:
+    _g, _b, sb = fight(clock, ["Magic Sphere", "Winter Horn"], [], 0.1)
+    clock.advance(150.0)                         # (its 2 minutes of cooldown since that short fight)
+    got = sb.class_press(FINE, clock.now, (False, 1))       # one small monster
+    assert got is not None and got[1] == "Winter Horn"
+
+
+def test_winter_horn_on_no_key_is_named(clock: Clock) -> None:
+    _g, b, sb = fight(clock, ["Magic Sphere"], [], 0.1)
+    b.lines.clear()
+    sb.told_before = frozenset()
+    sb.tell_missing({"Magic Sphere", "Winter Horn"})
+    assert any("Winter Horn" in line for line in b.lines), b.lines
+
+
 def test_the_ice_is_made_with_the_book_and_kept_when_the_skills_are_read_again(clock: Clock) -> None:
     _g, _b, sb = fight(clock, ["Magic Sphere", "Frost Nova"], [], 0.1)
     ice = sb.ice
