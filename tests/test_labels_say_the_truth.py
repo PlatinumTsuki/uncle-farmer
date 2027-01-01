@@ -243,7 +243,7 @@ def test_the_potions_run_out_box_says_what_a_class_that_heals_does_and_saves_as_
     d = character(frame, stop_when_out_of_potions=False)
     label = plain(d.potions_out.GetLabel())
     assert not d.potions_out.GetValue()
-    assert "not red ones for a class that heals with its own skill" in label
+    assert "not red ones for a healer with blue potions" in label
     assert "while a restock rule brings more" in label
     assert save_unchanged(d)["stop_when_out_of_potions"] is False
 

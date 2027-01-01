@@ -166,12 +166,17 @@ def test_no_walk_out_of_town_to_heal_with_no_magic(mp: int, walks: list[tuple[fl
     assert walked == walks                              # (the walk here goes nowhere: still in town)
 
 
-def reds_gone(heal: dict[str, Any] | None, clock: Clock) -> H:
-    """A healer that has counted on its heal, then has no red potion left (seen twice, 4 s apart)."""
-    h = healer()
+def reds_gone(heal: dict[str, Any] | None, clock: Clock, blue: int = 30,
+              profile: dict[str, Any] | None = None) -> H:
+    """A healer that has counted on its heal, then has no red potion left (seen twice, 4 s apart), with
+    `blue` blue potions in the bag."""
+    h = healer(profile)
     assert not red_drunk(h, at(500), clock)        # the heal is on a key, and counted on
     h.skillbook = as_kind(SkillBook, Book(heal=heal))     # the keys, as read again after a pause
-    h.potion_stock = returning(0)                  # type: ignore[method-assign]
+
+    def stock(kind: str) -> int:
+        return blue if kind == "mp" else 0
+    h.potion_stock = stock                         # type: ignore[method-assign]
     h._restock_brings = returning(False)           # type: ignore[method-assign]
     h._reserve_blocks = returning(False)           # type: ignore[method-assign]
     h.watch_potions(clock.now)
@@ -190,6 +195,110 @@ def test_with_the_heal_still_there_no_red_potions_left_is_only_said(clock: Clock
     h = reds_gone(HEAL, clock)
     h.watch_potions(clock.now)
     assert any("healing with skills only" in line for line in h.lines)
+
+
+def seen_again(h: H, clock: Clock) -> None:
+    """The next looks at the potions, as a farm makes them."""
+    for _look in range(3):
+        h.watch_potions(clock.now)
+        clock.advance(4)
+
+
+def test_mp_potions_unticked_the_run_stops_with_the_red_ones_and_says_why(clock: Clock) -> None:
+    h = reds_gone(HEAL, clock, profile={"mp_use": False})       # blue potions in the bag, but none drunk
+    with pytest.raises(Stopped, match="out of red potions"):
+        h.watch_potions(clock.now)
+    assert any("\"Use MP potions\" is unticked" in line for line in h.lines)
+    assert not any("healing with skills only" in line for line in h.lines)
+
+
+def test_no_blue_potion_carried_the_run_stops_with_the_red_ones_and_says_why(clock: Clock) -> None:
+    h = reds_gone(HEAL, clock, blue=0)
+    h.watch_potions(clock.now)                                  # no blue: looked at once more first
+    assert not h._potions_stopped
+    clock.advance(4)
+    with pytest.raises(Stopped, match="out of red potions"):
+        h.watch_potions(clock.now)
+    assert any("no blue potion to drink" in line for line in h.lines)
+    assert not any("healing with skills only" in line for line in h.lines)
+
+
+def test_one_bad_reading_of_the_blue_potions_doesn_t_stop_the_run(clock: Clock) -> None:
+    h = reds_gone(HEAL, clock)
+    h.watch_potions(clock.now)                                  # healing with skills only
+    stock = h.potion_stock
+    h.potion_stock = returning(0)                  # type: ignore[method-assign]  # a bag that came back empty
+    clock.advance(4)
+    h.watch_potions(clock.now)
+    h.potion_stock = stock                         # type: ignore[method-assign]
+    seen_again(h, clock)
+    assert not h._potions_stopped
+
+
+def test_blue_potions_that_run_out_later_are_the_blue_stop_as_before(clock: Clock) -> None:
+    h = reds_gone(HEAL, clock)
+    h._potions_had["mp"] = True
+    h.watch_potions(clock.now)
+    assert not h._potions_stopped
+
+    h.potion_stock = returning(0)                  # type: ignore[method-assign]
+    with pytest.raises(Stopped, match="out of (red|blue) potions"):
+        seen_again(h, clock)
+
+
+def test_blue_potions_a_restock_brings_are_taken_ones(clock: Clock) -> None:
+    h = reds_gone(HEAL, clock, blue=0)
+
+    def brings(kind: str) -> bool:
+        return kind == "mp"
+    h._restock_brings = brings                     # type: ignore[method-assign]
+    seen_again(h, clock)
+    assert not h._potions_stopped
+    assert any("healing with skills only" in line for line in h.lines)
+
+
+def test_the_reserve_that_keeps_blue_potions_out_is_said(clock: Clock) -> None:
+    h = reds_gone(HEAL, clock, blue=0)
+
+    def blocks(kind: str) -> bool:
+        return kind == "mp"
+    h._reserve_blocks = blocks                     # type: ignore[method-assign]
+    with pytest.raises(Stopped, match="out of red potions"):
+        seen_again(h, clock)
+    assert any("blue potions can't be refilled" in line for line in h.lines)
+
+
+def test_with_stop_when_out_of_potions_unticked_nothing_stops(clock: Clock) -> None:
+    for profile in ({"stop_when_out_of_potions": False}, {"stop_when_out_of_potions": False, "mp_use": False}):
+        h = reds_gone(HEAL, clock, blue=0, profile=profile)
+        seen_again(h, clock)
+        assert not h._potions_stopped
+
+
+def test_red_potions_back_start_the_look_at_the_blue_ones_anew(clock: Clock) -> None:
+    h = reds_gone(HEAL, clock, blue=0)
+    h.watch_potions(clock.now)                                  # no blue potion: noted once
+    assert "heal" in h._potions_out
+    h.potion_stock = returning(20)                 # type: ignore[method-assign]
+    h.watch_potions(clock.now)
+    assert h._potions_out == {}
+
+
+def test_a_named_blue_potion_that_is_gone_counts_as_none_taken(clock: Clock) -> None:
+    """Others in the bag aren't drunk in its place, so the heal skill has no magic coming."""
+    h = healer({"mp_potion": "Large Blue Potion"})
+    h.link.slots = {}
+    h.link.bagfull = [{"uid": 2, "name": "Medium Blue Potion", "count": 40, "type": 11}]
+    h._heals = True
+    h._potions_had["hp"] = True
+    h._restock_brings = returning(False)           # type: ignore[method-assign]
+    h._reserve_blocks = returning(False)           # type: ignore[method-assign]
+    h._potion_cache()
+    with pytest.raises(Stopped, match="out of red potions"):
+        for _look in range(4):
+            h.watch_potions(clock.now)
+            clock.advance(4)
+            h._potion_cache()
 
 
 @pytest.mark.parametrize("fighting,every", [(True, health.ASK_EVERY), (False, health.ASK_QUIET)])

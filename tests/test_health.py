@@ -346,7 +346,7 @@ def test_watch_potions_leaves_restocked_potions_alone(clock: Clock) -> None:
 def test_watch_potions_healer_only_warns(clock: Clock) -> None:
     h = H()
     h._heals = True
-    h.potion_slots = (0.0, {}, {}, {"large red potion": 0})
+    h.potion_slots = (0.0, {}, {}, {"large red potion": 0, "large blue potion": 40})
     h._potions_had["hp"] = True
     h.watch_potions(clock.now)
     clock.advance(4)

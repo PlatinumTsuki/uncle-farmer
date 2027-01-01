@@ -245,7 +245,7 @@ class HealthMixin(Parts):
         first, when few are left; at none, read the bag again a few seconds later to be sure, then
         stop - the guard then defends and ends at the plan's end place. Potions a restock trip of
         this run can still bring (town.brings_potions) are left to it; a class that heals itself
-        only gets the warnings for reds."""
+        goes on without reds while it takes blue potions (_heal_goes_on)."""
         if not self.p.get("stop_when_out_of_potions", True) or self._potions_stopped:
             return        # once: the guard's defend() and finish() run through here too
         for kind, label in (("hp", _("red")), ("mp", _("blue"))):
@@ -258,6 +258,8 @@ class HealthMixin(Parts):
             if stock > 0:
                 had[kind] = True
                 self._potions_out.pop(kind, None)
+                if kind == "hp":
+                    self._potions_out.pop("heal", None)
                 if stock <= self.POTIONS_LOW and kind not in self._potions_warned:
                     self._potions_warned.add(kind)
                     self.log(_("only {n} {kind} potions left", n=stock, kind=label), speak=True)
@@ -271,18 +273,50 @@ class HealthMixin(Parts):
             since = self._potions_out.get(kind)
             if since is None:
                 self._potions_out[kind] = now
-                if self.potion_slots is not None:
-                    self.potion_slots = (0.0, self.potion_slots[1], self.potion_slots[2], self.potion_slots[3])   # read again next time
+                self._read_potions_again()
                 continue
             if now - since < 3:
                 continue
-            book = getattr(self, "skillbook", None)      # (read again after a pause: the heal may be gone)
-            if kind == "hp" and getattr(self, "_heals", False) and (book is None or book.ok and book.healer()):
-                if kind not in self._potions_warned_out:
-                    self._potions_warned_out.add(kind)
-                    self.log(_("no red potions left - healing with skills only"), speak=True)
+            if kind == "hp" and self._heal_goes_on(now):
                 continue
             self._stop_out_of(kind, label)
+
+    def _read_potions_again(self) -> None:
+        """The next look at the potions reads the bag anew."""
+        if self.potion_slots is not None:
+            self.potion_slots = (0.0, self.potion_slots[1], self.potion_slots[2], self.potion_slots[3])
+
+    def _heal_goes_on(self, now: float) -> bool:
+        """Out of red potions: does a class that heals with its own skill go on without them? Only while it
+        takes blue potions ("Use MP potions" ticked, and some to drink or a restock rule bringing more):
+        the skill alone runs out of magic. Blue ones missing from the bag are looked at twice, as the red
+        ones were. False, with why said aloud, when the run is to stop."""
+        book = getattr(self, "skillbook", None)      # (read again after a pause: the heal may be gone)
+        if not (getattr(self, "_heals", False) and (book is None or book.ok and book.healer())):
+            return False
+        if not self.p.get("mp_use", True):
+            self.log(_("no red potions left and \"Use MP potions\" is unticked: the heal skill alone would run "
+                       "out of magic"), speak=True)
+            return False
+        if self.potion_stock("mp") != 0 or self._restock_brings("mp"):
+            self._potions_out.pop("heal", None)
+            if "hp" not in self._potions_warned_out:
+                self._potions_warned_out.add("hp")
+                self.log(_("no red potions left - healing with skills only"), speak=True)
+            return True
+        since = self._potions_out.get("heal")
+        if since is None:
+            self._potions_out["heal"] = now
+            self._read_potions_again()
+            return True
+        if now - since < 3:
+            return True
+        if self._reserve_blocks("mp"):
+            self.log(_("{kind} potions can't be refilled: the arnebia reserve would be used", kind=_("blue")),
+                     speak=True)
+        self.log(_("no red potions left and no blue potion to drink: the heal skill alone would run out of magic"),
+                 speak=True)
+        return False
 
     def _stop_out_of(self, kind: str, label: str) -> NoReturn:
         """End the run for want of potions of that kind. When the arnebia reserve is what kept a

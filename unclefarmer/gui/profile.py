@@ -465,8 +465,8 @@ class ProfileDialog(Dialog):
             self.potion_ui[kind] = {"choice": choice, "about": about, "values": []}
             choice.Bind(wx.EVT_CHOICE, self.potion_shower(kind))
         f = group(panel, box, _("Running out"))
-        self.potions_out = f.check(_("Stop when the potions run &out (not red ones for a class that heals with its "
-                                     "own skill, nor while a restock rule brings more)"),
+        self.potions_out = f.check(_("Stop when the potions run &out (not red ones for a healer with blue potions, "
+                                     "nor while a restock rule brings more)"),
                                    p.get("stop_when_out_of_potions", True))
         self.practise_out = f.check(_("Before stopping, practise in the secret &room (no potions needed there; room "
                                       "and assistant: Tools, Daily chores, Secret room)"),
