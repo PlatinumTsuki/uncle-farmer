@@ -166,7 +166,7 @@ The menu bar has these menus:
 - **Plans:** New plan, New script, Edit, Duplicate, Delete, and the **Import or export plans** submenu.
 - **Help:** The quick guide, this user guide, keyboard shortcuts, the game and script guides, script commands, commands for trusted players, Check for updates, contact, the Telegram group, and About.
 
-Entries that can't be used right now are greyed out. For example, Start is greyed out while the selected game's bot is running, and Duplicate needs a plan, not a script, to be selected.
+Entries that can't be used right now are greyed out. For example, Start is greyed out while the selected game's bot is running (except for a script whose first line is `login <character>`, which runs in that character's game), and Duplicate needs a plan, not a script, to be selected.
 
 **Tools**, **Character** and **Run** are in the selected game's context menu instead of the menu bar. References to these menu names elsewhere in this guide mean those submenus.
 

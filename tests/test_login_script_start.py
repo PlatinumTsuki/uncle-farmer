@@ -720,3 +720,97 @@ def test_the_question_comes_in_front_and_the_game_gets_the_keys_back(monkeypatch
     assert REAL_ASK(window, "Bob", "Hero") is False
     question = "Hero is using the same account: logging Bob in would put Hero out of the game. Log Bob in anyway?"
     assert done == ([question] if mine else ["restore", "raise", "front 777", question, "front 555"])
+
+
+# ---------------------------------------------------------------- F5 and Start with no game or a busy one
+class Widget:
+    def __init__(self, selection: int = 0) -> None:
+        self.selection, self.enabled, self.label = selection, True, ""
+
+    def GetSelection(self) -> int:
+        return self.selection
+
+    def SetSelection(self, i: int) -> None:
+        self.selection = i
+
+    def Enable(self, on: bool = True) -> None:
+        self.enabled = on
+
+    def GetLabel(self) -> str:
+        return self.label
+
+    def SetLabel(self, label: str) -> None:
+        self.label = label
+
+
+def buttons(*games: tuple[int, str | None], runs: dict[int, Any] | None = None,
+            items: tuple[tuple[str, str], ...] = (NIGHT, PLAIN), choice: int = 0) -> Frame:
+    """A stand-in window with the Bot tab's choice and buttons; the choice says which item is selected."""
+    frame = Frame(*games, runs=runs)
+    frame.items = list(items)
+    widgets = {name: Widget() for name in ("start_btn", "stop_btn", "pause_btn", "what")}
+    widgets["what"].selection = choice
+    frame.__dict__.update(widgets)
+    frame.__dict__["selected_item"] = lambda: frame.items[widgets["what"].selection]
+    return frame
+
+
+def refresh(frame: Frame) -> tuple[bool, bool, int]:
+    """(Start enabled, the choice enabled, the item chosen) once the buttons follow."""
+    runs_part.RunsMixin.update_buttons(frame)  # type: ignore[arg-type]
+    seen: Any = frame.__dict__
+    return seen["start_btn"].enabled, seen["what"].enabled, seen["what"].selection
+
+
+def farming(title: str = "plain") -> Run:
+    run = Run("", title, 1)
+    run.__dict__["kind"] = "script"
+    return run
+
+
+def test_start_works_with_no_game_for_a_script_that_names_its_character() -> None:
+    assert refresh(buttons())[0] is True                                     # night: login Bob
+    assert refresh(buttons(choice=1))[0] is False                            # plain: needs a game
+
+
+def test_start_works_on_a_busy_game_for_such_a_script_and_the_choice_stays_open() -> None:
+    frame = buttons((1, HERO), runs={1: farming()}, choice=0)
+    assert refresh(frame) == (False, True, 1)            # what the game runs is shown, once ...
+    frame.__dict__["what"].selection = 0                 # ... the player picks the login script
+    assert refresh(frame) == (True, True, 0)             # and it stays picked
+    frame.runs[1] = farming("night")                     # another run starts in that game: shown again
+    assert refresh(frame)[2] == 0
+    frame.runs[1] = farming()
+    assert refresh(frame)[2] == 1
+
+
+def test_with_no_such_script_a_busy_game_s_choice_is_shut_as_before() -> None:
+    frame = buttons((1, HERO), runs={1: farming()}, items=(PLAIN,))
+    assert refresh(frame) == (False, False, 0)
+
+
+def test_a_script_that_can_t_be_read_or_names_nobody_needs_a_game() -> None:
+    assert not runs_part.names_login(Frame(), ("script", "gone"))
+    assert not runs_part.names_login(Frame(), PLAIN)
+    assert not runs_part.names_login(Frame(), ("plan", "night"))
+    assert not runs_part.names_login(Frame(), None)
+    with open(plans.script_path("broken"), "w", encoding="utf-8") as f:
+        f.write('login "Bob - S1"\nthis is no command\n')
+    assert not runs_part.names_login(Frame(), ("script", "broken"))
+    assert runs_part.names_login(Frame(), NIGHT)
+
+
+@pytest.mark.parametrize("available, running", [(False, False), (True, True)])
+def test_f5_is_there_for_such_a_script_with_no_game_or_a_busy_one(available: bool, running: bool) -> None:
+    def state(login: bool) -> bool:
+        return gui_main.action_menu_states(available=available, running=running, any_running=running,
+                                           has_items=True, has_messengers=False, selected=NIGHT,
+                                           login=login)["run_start"]
+    assert state(True) and not state(False)
+
+
+def test_f5_on_the_busy_game_of_its_own_character_says_so(boxes: list[str]) -> None:
+    caves = Run("", "Caves", 1)
+    frame = Frame((1, BOB), runs={1: caves})
+    press(frame)
+    assert boxes == ["Bob - S1's game is busy with Caves"] and frame.runs == {1: caves} and ASKED == []

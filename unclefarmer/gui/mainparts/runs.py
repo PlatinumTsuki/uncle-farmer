@@ -11,7 +11,7 @@ import wx
 from ... import gameinstall, schedule, settings, speech
 from ...engine import logout, plan as plans, triggers
 from ...engine.runner import Run, account_in, same_login
-from ...engine.script import check as check_script, login_target
+from ...engine.script import ScriptError, check as check_script, login_target
 from ...i18n import _
 from .. import agentfix
 from ..common import ask_warning, error, save_file
@@ -118,6 +118,17 @@ def run_text_and_profile(item: Item, profile: str | None) -> tuple[str | None, s
     if profile and target and not settings.same_character(profile, target):
         return None, None, _("The scheduled character and the script's login character are different.")
     return text, profile or target, None
+
+
+def names_login(frame: Any, item: Item | None) -> bool:
+    """A script whose `login` line names its character: a start of it (F5, Start) needs no game and no
+    free one, as it runs in that character's game (_start_by_login)."""
+    if not item or item[0] != "script":
+        return False
+    try:
+        return bool(login_target(frame.item_text(item)))
+    except (OSError, ValueError, ScriptError):       # (one that can't be read or parsed)
+        return False
 
 
 def login_script(frame: Any, pid: int | None, item: Item | None) -> tuple[Item, str] | None:
@@ -326,6 +337,7 @@ class RunsMixin(FrameParts):
                                         max(0, min(self.plan_list.GetSelection(), len(self.items) - 1)))
         self.show_summary()
         self.restore_lost()          # a plan or script made again enables what its deletion had disabled
+        chain_hook(self, "update_buttons")     # (a `login` line added or taken out changes what can start)
 
     def selected_item(self) -> Item | None:
         """The plan chosen to run on the Bot tab."""
@@ -374,17 +386,26 @@ class RunsMixin(FrameParts):
 
     # ------------------------------------------------------------ running
     def update_buttons(self) -> None:
-        """The buttons follow the selected game: another game can be started while one runs."""
+        """The buttons follow the selected game: another game can be started while one runs. A script that
+        names its character (names_login) starts with no game or a busy one too, so the choice stays open
+        on a busy game when there is such a script."""
         pid = self.selected_pid()
         on = pid in self.runs
-        self.start_btn.Enable(pid is not None and not on and bool(self.items))
+        logins = on and any(names_login(self, item) for item in self.items)
+        self.what.Enable((not on or logins) and bool(self.items))
+        shown: tuple[int, str] | None = None
+        if pid is not None and on:
+            shown = (pid, self.runs[pid].title)
+            item = ("plan" if self.runs[pid].kind == "plan" else "script", self.runs[pid].title)
+            # what the game runs is shown; with the choice open, once: the player's pick stays after it
+            if item in self.items and (not logins or shown != getattr(self, "shown_run", None)):
+                self.what.SetSelection(self.items.index(item))
+        self.shown_run = shown
+        self.start_btn.Enable(bool(self.items) and (pid is not None and not on
+                                                    or names_login(self, self.selected_item())))
         self.stop_btn.Enable(stoppable(self, pid))      # a chain or transfer between its runs too
         self.sync_pause()
-        self.what.Enable(not on and bool(self.items))
-        if pid is not None and on:
-            item = ("plan" if self.runs[pid].kind == "plan" else "script", self.runs[pid].title)
-            if item in self.items:
-                self.what.SetSelection(self.items.index(item))
+
     def is_paused(self, pid: int | None) -> bool:
         run = self.runs.get(pid) if pid is not None else None
         return bool(run and run.bot is not None and run.bot.paused.is_set())
@@ -573,7 +594,7 @@ class RunsMixin(FrameParts):
                 self._start_later(login, item, picked, opened=after is not None and after != before)
             return None
         run = self.runs.get(game)
-        if run is not None and game != picked:       # said: it isn't the picked game that is busy
+        if run is not None:        # its character's game is busy (the picked one too: F5 and Start come here)
             error(self, _("{who}'s game is busy with {what}", who=settings.profile_display(login), what=run.title))
             return None
         old = login_starts(self).pop(login, None)    # (one that waited is started now...

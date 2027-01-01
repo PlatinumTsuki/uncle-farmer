@@ -30,7 +30,7 @@ from .mainparts.keys import KeysMixin
 from .mainparts.logpane import LogMixin
 from .mainparts.lostitems import LostItemsMixin
 from .mainparts.results import ResultsMixin
-from .mainparts.runs import RunsMixin, stoppable
+from .mainparts.runs import RunsMixin, names_login, stoppable
 from .mainparts.scheduling import SchedulingMixin
 from .mainparts.talk import TalkMixin
 from .mainparts.transfer import TransferMixin
@@ -53,16 +53,18 @@ def about_text() -> str:
 
 def action_menu_states(*, available: bool, running: bool, any_running: bool, has_items: bool,
                        has_messengers: bool, selected: tuple[str, str] | None, stoppable: bool = False,
-                       waiting: bool = False, closing: bool = False) -> dict[str, bool]:
+                       waiting: bool = False, closing: bool = False, login: bool = False) -> dict[str, bool]:
     """The menu availability matrix, kept separate from wx so every game and plan state is testable.
     waiting: the game's character is logged out for a private message's wait, with no run: Pause or go
     on then logs it back in, as the Log back in now button does.
     closing: the selected game is being closed by force already (or was, and its bot is still ending):
     the entry that does it again is greyed meanwhile. It is available with a bot running: that is a game
-    it is for."""
+    it is for.
+    login: the plan or script Start would run names its character (runs.names_login): it needs no game
+    and no free one."""
     plan = bool(selected and selected[0] == "plan")
     return {
-        "run_start": available and not running and has_items, "run_stop": running or stoppable,
+        "run_start": available and not running and has_items or login, "run_stop": running or stoppable,
         "run_pause": running or waiting, "run_stop_all": any_running or stoppable, "run_walk": available and not running,
         "run_schedules": True, "run_autopilot": available and not running and has_items, "run_chain": True,
         "run_disabled": True, "run_results": True, "run_speak_results": True,
@@ -179,6 +181,7 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
         self.what = wx.Choice(panel, size=wx.Size(320, -1))
         self.what.SetName(_("Plan"))
         row.Add(self.what, 1, wx.RIGHT, 12)
+        self.what.Bind(wx.EVT_CHOICE, lambda e: self.update_buttons())   # (a login script starts more places)
         self.start_btn = wx.Button(panel, label=_("&Start"))
         self.pause_btn = wx.Button(panel, label=_("&Pause"))
         self.stop_btn = wx.Button(panel, label=_("S&top"))
@@ -438,7 +441,7 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
                                      stoppable=stoppable(self, pid) or getattr(self, "chain_state", None) is not None
                                      or getattr(self, "transfer_job", None) is not None,
                                      waiting=waiting_bot is not None and waiting_bot(pid) is not None,
-                                     closing=closing_game(self, pid))
+                                     closing=closing_game(self, pid), login=names_login(self, selected))
         copies = getattr(self, "action_copies", {})        # (a stand-in window has none)
         for key, value in enabled.items():
             if key in self.action_items:
@@ -474,7 +477,8 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
             return bool(item and item[0] == "plan")
 
         def can_run() -> bool:
-            return self.selected_pid() is not None and self.selected_pid() not in self.runs
+            free = self.selected_pid() is not None and self.selected_pid() not in self.runs
+            return free or names_login(self, self.listed_item())
         return [
             Act("", _("&Run selected"), lambda: self.start(item=self.listed_item()), can=can_run, shown=""),
             Act("edit", _("&Edit"), lambda: self.edit_selected(), shown=keys("plans_edit")),
