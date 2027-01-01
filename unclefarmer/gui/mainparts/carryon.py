@@ -1,6 +1,7 @@
 """Carrying on the runs that didn't end (engine/resume.py): offered once Uncle Farmer has started,
 then each one started in its character's game - a game opened and logged in to when none is, as a
-schedule does - and given CARRY_MOST seconds to get going before it is given up. A run lost because
+schedule does - and given CARRY_MOST seconds to get going before it is given up. One whose account stays
+in use is waited for longer, and keeps its place when it is given up. A run lost because
 our link to its game went silent first looks whether the game answers a new one (a PC that stalled
 for a moment): then it carries on in it, and only a game that stays mute is closed and opened again."""
 
@@ -15,7 +16,7 @@ from typing import Any
 
 import wx
 
-from ... import gameinstall, settings
+from ... import daily, gameinstall, settings
 from ...engine import chain, lost, resume
 from ...engine.runner import Run
 from ...i18n import _
@@ -73,7 +74,10 @@ def _say_gone(frame: Any, item: Item, key: str) -> None:
 def _row_of(run: Run, key: str, item: Item) -> dict[str, Any]:
     """The place a lost run carries on from: the saved one, else its start - with what its Before
     farming list had fixed when it was lost in the middle of it."""
-    row = resume.get(key) or {"item": "%s:%s" % item, "text": resume.fingerprint(run.text)}
+    saved = resume.get(key)
+    if saved is not None and resume.item_of(saved) not in (None, item):
+        saved = None            # another plan's place, kept for a later start (_keep_place): not this run's
+    row = saved or {"item": "%s:%s" % item, "text": resume.fingerprint(run.text)}
     # a game opened again that was lost before its list ran still holds the places it was given
     places = run.before_places or (run.resume_row or {}).get("before_places")
     if places and not row.get("before_done"):
@@ -89,6 +93,32 @@ def _bag_of(run: Run) -> dict[str, Any]:
     run, so what the first part picked up stays its own. A chain's Gathering keeps no place, but keeps this."""
     bag = resume.bag_row(getattr(run, "bot", None))
     return {} if bag is None else {"bag_start": bag}
+
+
+def _keep_place(key: str, row: dict[str, Any], item: Item) -> bool:
+    """The place of a plan or script given up because its account stayed in use stays in the file, for the
+    next start of Uncle Farmer to offer again (one lost before its first save has none there yet). False
+    when it won't be offered: another run of the character has written its own place since, or the game
+    day has changed (resume.pending)."""
+    saved = resume.get(key)
+    if row.get("text") and (saved is None or saved.get("saved") == row.get("saved")):
+        resume.save(key, row)
+        saved = resume.get(key)
+    return saved is not None and resume.item_of(saved) == item and saved.get("day") == daily.game_day()
+
+
+def _give_up(frame: Any, key: str, row: dict[str, Any], item: Item, why: str, busy: bool) -> None:
+    """A run that waited too long to carry on: said, and forgotten - but a plan or script that waited all
+    that time for its account (busy) keeps its place."""
+    what, name = frame.item_label(item), settings.profile_display(key)
+    keeps = busy and item[0] in ("plan", "script")      # (a chain's Gathering keeps no place)
+    if keeps and _keep_place(key, row, item):
+        frame.say(_("Couldn't carry on {what} for {name}: {why}. Its place is kept: Uncle Farmer offers it "
+                    "again at its next start today.", what=what, name=name, why=why), event=True)
+    else:
+        frame.say(_("Couldn't carry on {what} for {name}: {why}", what=what, name=name, why=why), event=True)
+    if not keeps:
+        resume.clear(key)
 
 
 def _looking(frame: Any) -> dict[int, str]:
@@ -316,9 +346,7 @@ class CarryOnMixin(FrameParts):
             if held is not None:
                 since = now          # the time for its game counts from when the account is free
             if now - (held[0] if held else since) >= (ACCOUNT_MOST if held else CARRY_MOST):
-                self.say(_("Couldn't carry on {what} for {name}: {why}", what=self.item_label(item),
-                           name=settings.profile_display(key), why=why), event=True)
-                resume.clear(key)
+                _give_up(self, key, row, item, why, held is not None)
                 _ours(self).discard(key)
                 _held(self).pop(key, None)
                 _back_into(self).pop(key, None)

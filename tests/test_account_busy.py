@@ -266,14 +266,76 @@ def test_a_run_carried_on_waits_for_the_account_and_says_so_once() -> None:
     assert w.started == [A] and w.carry_queue == [] and w.carry_held == {}
 
 
-def test_it_is_given_up_after_a_quarter_of_an_hour_of_account_in_use() -> None:
-    resume.save(A, {"item": "plan:Night", "text": "x"})
+COULD_NOT = "Couldn't carry on Night for Hero - S1: Carl - S1 is using the same account"
+KEPT = COULD_NOT + ". Its place is kept: Uncle Farmer offers it again at its next start today."
+
+
+def held_for_the_whole_wait(row: dict[str, Any] | None = None, item: tuple[str, str] = ("plan", "Night")) -> Carry:
+    """A's run waits for the account Carl has, for as long as it may."""
     w = Carry((8, CARL))
+    if row is not None:
+        w.carry_queue = [(A, row, item, w.clock.time())]
     w.carry_tick()
     w.clock.advance(runs_part.ACCOUNT_MOST)
     w.carry_tick()
-    assert w.carry_queue == [] and w.carry_held == {} and resume.get(A) is None
-    assert w.said[-1] == "Couldn't carry on Night for Hero - S1: Carl - S1 is using the same account"
+    assert w.carry_queue == [] and w.carry_held == {}
+    return w
+
+
+def offered() -> list[str]:
+    """What the next start of Uncle Farmer would offer to carry on."""
+    return [key for key, _row in resume.pending()]
+
+
+def test_given_up_after_a_quarter_of_an_hour_of_account_in_use_it_keeps_its_place() -> None:
+    resume.save(A, {"item": "plan:Night", "text": "x", "minutes": 12.0})
+    w = held_for_the_whole_wait()
+    assert w.said[-1] == KEPT and offered() == [A]
+    assert (resume.get(A) or {})["minutes"] == 12.0                # the place as it was saved
+
+
+def test_a_run_lost_before_its_first_save_gets_its_place_written() -> None:
+    w = held_for_the_whole_wait({"item": "plan:Night", "text": "x", "start": [5121, 3, 4, None]})
+    assert w.said[-1] == KEPT and offered() == [A]
+    assert (resume.get(A) or {})["start"] == [5121, 3, 4, None]
+
+
+def test_a_place_another_run_wrote_since_is_left_as_it_is() -> None:
+    other = {"item": "plan:Caves", "text": "y", "saved": 200.0}
+    resume.save(A, dict(other))
+    w = held_for_the_whole_wait({"item": "plan:Night", "text": "x", "saved": 100.0})
+    assert w.said[-1] == COULD_NOT                                 # (nothing of Night is kept: nothing promised)
+    assert {k: (resume.get(A) or {})[k] for k in other} == other
+
+
+def test_a_place_of_an_earlier_game_day_is_not_promised(monkeypatch: pytest.MonkeyPatch) -> None:
+    resume.save(A, {"item": "plan:Night", "text": "x", "day": "2000-01-01"})
+    assert held_for_the_whole_wait().said[-1] == COULD_NOT
+
+
+def test_a_chain_s_gathering_keeps_no_place() -> None:
+    resume.save(A, {"item": "plan:Night", "text": "x"})
+    w = held_for_the_whole_wait({}, chain.GATHERING)
+    assert w.said[-1].endswith("is using the same account") and resume.get(A) is None
+
+
+def test_given_up_for_want_of_a_game_it_is_forgotten_as_before() -> None:
+    resume.save(A, {"item": "plan:Night", "text": "x"})
+    w = Carry((8, None), (9, None))
+    w.automatic_login_window = lambda key, ours_only=False: (None, "opening a game")   # type: ignore[method-assign]
+    w.carry_tick()
+    w.clock.advance(carryon.CARRY_MOST)
+    w.carry_tick()
+    assert w.carry_queue == [] and resume.get(A) is None
+
+
+def test_a_lost_run_never_takes_up_another_plan_s_kept_place() -> None:
+    resume.save(A, {"item": "plan:Night", "text": "x", "minutes": 12.0, "start": [5121, 3, 4, None]})
+    lost = SimpleNamespace(text="farm", before_places={}, resume_row=None, bot=None)
+    row = carryon._row_of(lost, A, ("plan", "Caves"))              # type: ignore[arg-type]
+    assert row == {"item": "plan:Caves", "text": resume.fingerprint("farm")}
+    row = carryon._row_of(lost, A, ("plan", "Night"))              # type: ignore[arg-type]
+    assert row["minutes"] == 12.0
 
 
 def test_once_the_account_is_free_its_game_has_the_usual_time() -> None:
