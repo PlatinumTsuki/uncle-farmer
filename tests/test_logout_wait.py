@@ -346,6 +346,46 @@ def test_the_account_is_looked_at_before_each_try() -> None:
     assert sum(1 for x in link.sent if x.startswith("autologin ")) == 2
 
 
+def test_stop_before_the_character_left_keeps_it_in() -> None:
+    link = Link()
+    bot = Bot(link)
+    bot.wait_cancelled = True                          # type: ignore[attr-defined] - Stop in Uncle Farmer
+    bot.stop_event.set()
+    with pytest.raises(Stopped, match="^stopped by you$"):
+        logout.wait_out(as_bot(bot), 30, "Bob", lambda text: None)
+    assert link.inside and bot.keys == [] and bot.counted == [True, False]
+
+
+def test_stop_while_logging_back_in_is_no_failed_try() -> None:
+    link = Link()
+    bot = Bot(link)
+    real = link.json
+
+    def json(line: str) -> dict[str, Any]:
+        if line == "autologinstatus":
+            bot.stop_event.set()
+            return {"ok": True, "running": True}
+        return real(line)
+    link.json = json                                 # type: ignore[method-assign]
+    with pytest.raises(Stopped, match="stays logged out"):
+        logout.wait_out(as_bot(bot), 1, "Bob", lambda text: None)
+    assert not any(x.startswith("logging back in didn't work") for x in bot.lines)
+
+
+def test_stop_between_two_tries_says_so() -> None:
+    link = Link(login_fails=True)
+    bot = Bot(link)
+    real = bot.log
+
+    def log(text: str, speak: bool = False) -> None:
+        if text.startswith("logging back in didn't work"):
+            bot.stop_event.set()
+        real(text, speak)
+    bot.log = log                                    # type: ignore[method-assign]
+    with pytest.raises(Stopped, match="stays logged out"):
+        logout.wait_out(as_bot(bot), 1, "Bob", lambda text: None)
+
+
 @pytest.mark.parametrize("rest, want", [("", 30), ("45", 45), ("45 min", 45), ("10minutes", 10), ("0", None),
                                         ("1000", None), ("soon", None)])
 def test_the_minutes_asked_for(rest: str, want: int | None) -> None:

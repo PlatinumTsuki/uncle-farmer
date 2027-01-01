@@ -224,6 +224,8 @@ def _back_in(bot: Bot, who: tuple[str, int, str]) -> None:
         why = log_in(bot, who)
         if why is None:
             return
+        if bot.stop_event.is_set():           # (stopped while logging in: no failed try to say)
+            raise Stopped(_("stopped by you during the wait: the character stays logged out"), final=True)
         now = bot.clock.time()
         if restarts.undecided(why) and now - back_at < restarts.UNDER_WAY_MOST:
             if restarts.sit(10.0, lambda s: bot.clock.wait(bot.stop_event, s), bot.a):
@@ -239,8 +241,10 @@ def _back_in(bot: Bot, who: tuple[str, int, str]) -> None:
                 continue
         attempt += 1
         bot.log(_("logging back in didn't work ({n} of {most}): {why}", n=attempt, most=TRIES, why=restarts.in_words(why)))
-        if attempt >= TRIES or bot.clock.wait(bot.stop_event, TRY_GAP):
+        if attempt >= TRIES:
             raise Stopped(_("Could not log back in after the wait, so the run is stopping."), final=True)
+        if bot.clock.wait(bot.stop_event, TRY_GAP):
+            raise Stopped(_("stopped by you during the wait: the character stays logged out"), final=True)
 
 
 def wait_out(bot: Bot, minutes: int, asked_by: str, tell: Tell) -> None:
@@ -260,6 +264,10 @@ def wait_out(bot: Bot, minutes: int, asked_by: str, tell: Tell) -> None:
     if count is not None:
         count(True)                 # read the bag and sheet while the character is still in
     bot.let_go()
+    if getattr(bot, "wait_cancelled", False):      # Stop in Uncle Farmer before it left: it stays in
+        if count is not None:
+            count(False)
+        raise Stopped(_("stopped by you"), final=True)
     why = log_out(bot)
     if why:
         if count is not None:

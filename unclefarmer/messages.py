@@ -929,7 +929,7 @@ class Messenger(threading.Thread):
             return None
         if ends is None:
             return word
-        if logout.account_held(getattr(run, "bot", None) if run is not None else self.idle_bot_ref):
+        if logout.account_held(getattr(run, "bot", None) if run is not None else self.wait_bot or self.idle_bot_ref):
             # a wait over that stays out, its account in use: no minutes are left to tell
             return _("{what} (waiting for its account)", what=word)
         left = max(1, int((ends - self.clock.time()) / 60 + 0.99))
@@ -980,11 +980,13 @@ class Messenger(threading.Thread):
             self.send(to, name, _("Got it: logging out for {n} minutes, then back in.", n=minutes), first=True)
             self.flush_now()
             mine = self.busy = ("wait", self.clock.time() + minutes * 60, None)
+            self.wait_bot = bot                  # (Uncle Farmer's Stop finds it while it goes)
             self.start_wait(job, bot, own, mine)
             handed = True
         finally:
             if not handed:
                 own.close()
+                self.wait_bot = None
                 if mine is not None and self.busy is mine:
                     self.busy = None
         return None
@@ -1012,12 +1014,15 @@ class Messenger(threading.Thread):
                 applog.crash("pm wait %s" % self.pid)
             finally:
                 own.close()
+                if self.wait_bot is bot:
+                    self.wait_bot = None
                 if self.busy is mine:          # (a run that began meanwhile freed it, and may have its own action under way)
                     self.busy = None
         threading.Thread(target=work, daemon=True, name="unclefarmer-pm-wait-%d" % self.pid).start()
 
     idle_bot_ref: Bot | None = None
     wait_stop: threading.Event | None = None   # ends a wait this thread started while no run was going
+    wait_bot: Bot | None = None                # ... and its bot, while that wait goes
 
     def chore(self, job: Callable[[Bot], object], first: str | None, to: int, name: str,
               ends: float | None = None) -> str | None:

@@ -31,7 +31,7 @@ from .mainparts.keys import KeysMixin
 from .mainparts.logpane import LogMixin
 from .mainparts.lostitems import LostItemsMixin
 from .mainparts.results import ResultsMixin
-from .mainparts.runs import RunsMixin, held_waits, names_login, stoppable
+from .mainparts.runs import RunsMixin, idle_waits, names_login, stoppable
 from .mainparts.scheduling import SchedulingMixin
 from .mainparts.talk import TalkMixin
 from .mainparts.transfer import TransferMixin
@@ -435,12 +435,12 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
         selected = self.active_item()
         waiting_bot = getattr(self, "waiting_bot", None)      # (a stand-in window has none)
         # Stop every bot also cancels the runs waiting to carry on (a game closed by hand stays closed),
-        # the schedules waiting for a game and the waits held for their account
+        # the schedules waiting for a game and the `wait`s with no run
         enabled = action_menu_states(available=available, running=running,
                                      any_running=bool(self.runs) or bool(getattr(self, "carry_queue", []))
                                      or bool(getattr(self, "carry_closing", ()))
                                      or bool(getattr(getattr(self, "scheduler", None), "waiting", None))
-                                     or bool(held_waits(self)),
+                                     or bool(idle_waits(self)),
                                      has_items=bool(self.items), has_messengers=bool(self.messengers), selected=selected,
                                      stoppable=stoppable(self, pid) or getattr(self, "chain_state", None) is not None
                                      or getattr(self, "transfer_job", None) is not None,

@@ -110,6 +110,7 @@ def test_a_wait_with_no_run_leaves_the_messenger_free_to_answer_and_to_stop_it(m
     monkeypatch.setattr(logout, "wait_out", wait_out)
     m.command(5, "Bob", "wait", "20")
     assert m.busy is not None and m.busy[0] == "wait"      # the call came back while the wait goes on
+    assert m.wait_bot is bot                               # (Uncle Farmer's Stop finds it)
     assert begun.wait(3) and not ended.is_set()
     m.flush_now()
     m.outbox.clear()
@@ -125,7 +126,7 @@ def test_a_wait_with_no_run_leaves_the_messenger_free_to_answer_and_to_stop_it(m
     for thread in threading.enumerate():
         if thread.name.startswith("unclefarmer-pm-wait"):
             thread.join(3)
-    assert m.busy is None
+    assert m.busy is None and m.wait_bot is None
 
 
 def test_a_wait_with_no_run_has_its_own_connection_and_closes_it(monkeypatch: pytest.MonkeyPatch, wait_links: list[FakeLink]) -> None:

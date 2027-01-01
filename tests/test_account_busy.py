@@ -496,13 +496,34 @@ def test_the_stop_button_works_once_a_wait_waits_for_its_account() -> None:
     assert enabled == [True]
 
 
-def test_stop_leaves_a_timed_wait_with_no_run_as_before() -> None:
+def test_stop_ends_a_timed_wait_with_no_run() -> None:
     idle = logged_out(A, None)
     idle.stop_event = threading.Event()
     f = Waits({7: idle})
     del f.runs[7]
-    assert not runs_part.stoppable(f, 7) and not runs_part.end_idle_waits(f)
-    assert not idle.stop_event.is_set()
+    assert runs_part.stoppable(f, 7) and not runs_part.stoppable(f, 9)
+    runs_part.RunsMixin.stop(cast(Any, f), 7)
+    assert idle.stop_event.is_set() and idle.wait_cancelled
+    assert not runs_part.stoppable(f, 7)                   # ending: nothing more to stop
+
+
+def test_stop_ends_a_wait_with_no_run_that_is_still_logging_out() -> None:
+    bot = SimpleNamespace(profile_key=A, stop_event=threading.Event())    # not out yet: nothing waits yet
+    f = Waits({}, (7, A))
+    f.messengers = {7: SimpleNamespace(wait_bot=bot)}                     # type: ignore[attr-defined]
+    assert runs_part.stoppable(f, 7) and runs_part.idle_waits(f) == [7]
+    assert runs_part.end_idle_waits(f) and bot.stop_event.is_set() and bot.wait_cancelled
+    assert runs_part.idle_waits(f) == []
+
+
+def test_the_stop_button_goes_off_once_a_wait_is_over() -> None:
+    f = Waits({}, (7, None))
+    enabled: list[bool] = []
+    f.selected_pid = lambda: 7                                          # type: ignore[attr-defined]
+    f.pause_btn = SimpleNamespace(GetLabel=lambda: "", SetLabel=lambda s: None, Enable=lambda on: None)  # type: ignore[attr-defined]
+    f.stop_btn = SimpleNamespace(Enable=enabled.append)                 # type: ignore[attr-defined]
+    runs_part.RunsMixin.sync_pause(cast(Any, f))
+    assert enabled == [False]
 
 
 def test_log_back_in_now_while_the_login_is_under_way_says_so() -> None:

@@ -51,13 +51,33 @@ def held_waits(frame: Any) -> set[int]:
     return {g[0] for g in getattr(frame, "games", ()) if logout.account_held(bot_of(g[0]))}
 
 
+def idle_wait(frame: Any, pid: int | None) -> Any:
+    """The bot of that game's `wait` with no run going (the message thread's own): logging out, waiting or
+    logging back in, which Stop ends. None when there is none, or it is ending already."""
+    if pid is None or pid in getattr(frame, "runs", {}):
+        return None
+    bot = getattr(getattr(frame, "messengers", {}).get(pid), "wait_bot", None)
+    if bot is None:
+        waiting_bot: Callable[[int], Any] | None = getattr(frame, "waiting_bot", None)
+        bot = waiting_bot(pid) if waiting_bot is not None else None
+    stop = getattr(bot, "stop_event", None)
+    return None if stop is not None and stop.is_set() else bot
+
+
+def idle_waits(frame: Any) -> list[int]:
+    """The games with such a wait."""
+    pids = {g[0] for g in getattr(frame, "games", ())} | set(getattr(frame, "messengers", {}))
+    return [pid for pid in sorted(pids) if idle_wait(frame, pid) is not None]
+
+
 def end_idle_waits(frame: Any, pid: int | None = None) -> bool:
-    """Stop: a `wait` with no run going that waits for its account ends there, the character staying logged
-    out - that game's, or all of them. That wait has no time limit, and nothing else in the window would
-    end it. True if there was one."""
-    games = [game for game in held_waits(frame) if game not in frame.runs and pid in (None, game)]
+    """Stop: a `wait` with no run going ends there, the character staying logged out (or in, when it hadn't
+    left yet) - that game's, or all of them. Nothing else in the window would end it. True if there was one."""
+    games = [game for game in idle_waits(frame) if pid in (None, game)]
     for game in games:
-        frame.waiting_bot(game).stop_event.set()          # (its thread says that the character stays out)
+        bot = idle_wait(frame, game)
+        bot.__dict__["wait_cancelled"] = True      # (one still in the game doesn't log out any more)
+        bot.stop_event.set()                       # (its thread says how it ended)
     return bool(games)
 
 
@@ -357,7 +377,7 @@ def stoppable(frame: object, pid: int | None) -> bool:
         return True
     return pid is not None and (pid in getattr(frame, "runs", {}) or bool(chain_hook(frame, "chain_active", pid))
                                 or bool(chain_hook(frame, "transfer_active", pid))
-                                or bool(chain_hook(frame, "looking_at_game", pid)) or pid in held_waits(frame))
+                                or bool(chain_hook(frame, "looking_at_game", pid)) or idle_wait(frame, pid) is not None)
 
 
 def game_busy(frame: Any, pid: int, profile: str | None) -> str | None:
@@ -471,7 +491,9 @@ class RunsMixin(FrameParts):
         if pid is None:
             return None
         run = self.runs.get(pid)
-        bot = run.bot if run else getattr(self.messengers.get(pid), "idle_bot_ref", None)
+        messenger = self.messengers.get(pid)
+        # (its wait's own bot first: a chore of the message thread since would have taken idle_bot_ref)
+        bot = run.bot if run else getattr(messenger, "wait_bot", None) or getattr(messenger, "idle_bot_ref", None)
         return bot if logout.waiting(bot) is not None else None
 
     def sync_pause(self) -> None:
@@ -486,8 +508,8 @@ class RunsMixin(FrameParts):
         if self.pause_btn.GetLabel() != label:
             self.pause_btn.SetLabel(label)
         self.pause_btn.Enable(waiting or bool(run and run.bot is not None))
-        if logout.account_held(bot):
-            self.stop_btn.Enable(True)       # (it may be a wait with no run, which nothing else enables Stop for)
+        # (a wait with no run starts and ends on the message thread: nothing else enables Stop for it)
+        self.stop_btn.Enable(stoppable(self, pid))
 
     def toggle_pause(self, pid: int | None = None) -> None:
         """Pause the run where it is - keys let go, the run not ended - or let a paused one go on.
