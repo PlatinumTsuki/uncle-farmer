@@ -36,6 +36,44 @@ final class AutomaticLogin {
 
     private AutomaticLogin() { }
 
+    /** Win.g[0] from here up: the game is still starting (999 while its opening plays, 998 while its
+     *  version is checked, 997 while it updates). Under it, the row of the sign-in menu, or of Log in once
+     *  in the world. */
+    static final int STARTING = 997;
+
+    private static final String SCREEN_UNREADABLE = "{\"ok\":false,\"error\":\"the sign-in screen can't be read\"}";
+
+    /**
+     * `gameready`: can a login be started yet? The game's window comes up before its sign-in menu is
+     * built (game.Win's constructor), Win.g[0] only leaves 998 once the version is checked (game.bT), and
+     * the menu (Win.h) is cleared and built again meanwhile (game.bA, when its server list changes): a
+     * login asked then found "no game window" or "server selector is unavailable" (javap 2027-01-01).
+     * Ready: the window there, Win.g[0] under STARTING and the menu not empty. Read only.
+     */
+    static String gameReady() {
+        Frame window = Memory.window();
+        if (window == null) return notReady("no game window");
+        try {
+            return readiness(staticField(window.getClass(), "g"), staticField(window.getClass(), "h"));
+        } catch (Throwable t) {
+            return SCREEN_UNREADABLE;
+        }
+    }
+
+    /** gameReady() from the sign-in screen's cursor (Win.g) and menu (Win.h). */
+    static String readiness(Object cursor, Object menu) {
+        if (!(cursor instanceof int[]) || ((int[]) cursor).length == 0 || !(menu instanceof Collection)) {
+            return SCREEN_UNREADABLE;                 // another build: the login says for itself
+        }
+        if (((int[]) cursor)[0] >= STARTING) return notReady("the game is still starting");
+        if (((Collection<?>) menu).isEmpty()) return notReady("the sign-in menu isn't there yet");
+        return "{\"ok\":true,\"ready\":true}";
+    }
+
+    private static String notReady(String why) {
+        return "{\"ok\":true,\"ready\":false,\"why\":\"" + Protocol.jsonEscape(why) + "\"}";
+    }
+
     /** The saved account currently in use, or selected at the game's sign-in screen. */
     static String account() {
         String email = connectedAccount();

@@ -41,6 +41,7 @@ AGENT_ACT = 40      # from here `use <uid>` uses a bag item and `select <id>` pi
 AGENT_SLOTS = 46    # from here `slot <n>` presses an attack key through the game's own key method, no keyboard
                     # (45 had it too, but never let the key go: the game then refused every walk)
 AGENT_PAGE_SLOTS = 92  # from here `slot` takes 11-20, the second skill page's, with no page turn
+AGENT_READY = 92       # from here `gameready` says whether a game just started can take a login
 AGENT_SERVER = 58   # from here `server` identifies the live S1/S2 route without a game packet
 AGENT_LOGIN = 69    # from here automatic login also selects the profile's saved server
 AGENT_RECONNECT = 70 # from here `reconnect <id>` logs a dropped game back in with its saved account
@@ -49,6 +50,9 @@ AGENT_RECONNECT = 70 # from here `reconnect <id>` logs a dropped game back in wi
 # list or any other tool, nor a script with no farm line.
 TEAM_AT_END_TOOLS = ("dungeon",)
 LOGIN_MOST = 120.0   # seconds one login back may take: the agent's own steps end within about 60
+# seconds a login waits for a game just started to be ready for it (its sign-in screen comes after its
+# version check), then is tried all the same; and how often that is asked
+READY_MOST, READY_LOOK = 120.0, 0.5
 # A scheduled run's login that failed is tried again this long after: its occurrence is written down as
 # started, so nothing else would try it again.
 SCHEDULED_AGAIN = (60.0, 180.0, 300.0)
@@ -684,6 +688,28 @@ class Run(threading.Thread):
         return _("{name}'s account is played in another game on this PC",
                  name=settings.profile_display(self.profile or ""))
 
+    def _wait_for_sign_in(self, link: AgentLink, agent: int) -> None:
+        """A game just started has its window before its sign-in screen: a login asked then failed on "no
+        game window" or "server selector is unavailable". Waited for READY_MOST at most, then the login is
+        tried all the same and says what is wrong; at once when the agent can't tell."""
+        if agent < AGENT_READY:
+            return
+        until = self.clock.time() + READY_MOST
+        said = False
+        while True:
+            state = link.json("gameready")
+            if not state.get("ok") or state.get("ready") is not False:
+                return
+            if self.clock.time() >= until:
+                self.log(_("the game still isn't ready after {n} seconds ({why}): trying to log in all the same",
+                           n=int(READY_MOST), why=str(state.get("why") or "?")))
+                return
+            if not said:
+                said = True
+                self.log(_("waiting for the game to be ready to log in"))
+            if self.clock.wait(self.stop_event, READY_LOOK):
+                raise Stopped(_("stopped by you"))
+
     def _login_once(self, link: AgentLink, agent: int) -> None:
         if agent < AGENT_LOGIN:
             raise Stopped(_("the game is running an older Uncle Farmer agent - restart Mist World so it loads "
@@ -694,6 +720,7 @@ class Run(threading.Thread):
         if not isinstance(email, str) or not email or not entity_id or not server:
             raise Stopped(_("the plan's character has no saved account or server. Log in to it once first."),
                           final=True)
+        self._wait_for_sign_in(link, agent)
         if link.send("arm") != "armed":
             raise Stopped(_("the game refused the login request"))
         reply = link.json("autologin %s %s %s" % (email, entity_id, server))

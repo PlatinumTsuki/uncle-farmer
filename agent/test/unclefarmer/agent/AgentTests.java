@@ -43,6 +43,7 @@ public final class AgentTests {
         aSheetWeAskedForIsReadAndKeptFromTheGame(contract);
         theExperienceCardIsReadAndToggledOnlyFromAFreshSheet();
         everyCastSaysWhomItStruck(contract);
+        aLoginWaitsForTheGamesSignInScreen(contract);
         aTickToZeroIsADeath();
         theShortFormIsADeath();
         onlyTheFirstSectionOfACastSaysWhoDied();
@@ -1035,6 +1036,8 @@ public final class AgentTests {
         java.util.Set<String> mine = new java.util.HashSet<String>();
         eq(StateServer.handle("version", armed, mine, guarded), "mwagent " + StateServer.VERSION, "version");
         check(StateServer.handle("loginaccount", armed, mine, guarded).startsWith("{\"ok\":"), "saved account query");
+        eq(StateServer.handle("gameready", armed, mine, guarded),
+                "{\"ok\":true,\"ready\":false,\"why\":\"no game window\"}", "no window yet: not ready, no arm needed");
         eq(StateServer.handle("autologin account@example.com 123", armed, mine, guarded),
                 "refused: send 'arm' first", "automatic login needs arm");
         check(StateServer.handle("autologinstatus", armed, mine, guarded).startsWith("{\"ok\":"),
@@ -2372,6 +2375,22 @@ public final class AgentTests {
         } finally {
             Keys.OURS.remove();
         }
+    }
+
+    /** `gameready`: the window, the sign-in cursor (Win.g) past the opening and the menu (Win.h) built. */
+    private static void aLoginWaitsForTheGamesSignInScreen(Map<String, String> contract) {
+        java.util.List<String> menu = java.util.Arrays.asList("account", "password", "Log in");
+        String starting = contract.get("ready_starting");
+        for (int cursor : new int[] {999, 998, 997}) {
+            eq(AutomaticLogin.readiness(new int[] {cursor, -1, -1, -1}, menu), starting, "still at " + cursor);
+        }
+        eq(AutomaticLogin.readiness(new int[] {2, -1, -1, -1}, menu), contract.get("ready"), "on the sign-in screen");
+        eq(AutomaticLogin.readiness(new int[] {0, -1, -1, -1}, new java.util.ArrayList<String>()),
+                contract.get("ready_no_menu"), "the menu cleared, about to be built again");
+        String unreadable = AutomaticLogin.readiness(null, menu);
+        check(unreadable.startsWith("{\"ok\":false"), "another build can't tell: " + unreadable);
+        check(AutomaticLogin.readiness(new int[0], menu).startsWith("{\"ok\":false"), "nor an empty cursor");
+        check(AutomaticLogin.readiness(new int[] {0}, "menu").startsWith("{\"ok\":false"), "nor an odd menu");
     }
 
     private static Map<String, String> contract(String path) throws Exception {
