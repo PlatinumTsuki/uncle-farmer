@@ -1424,6 +1424,25 @@ def _below(r: Mapping[str, Any], target: int) -> bool:
     return not (type(level) is int and level >= target)
 
 
+def _level(r: Mapping[str, Any]) -> int:
+    """The piece's enhancement level (0 when the game left it out)."""
+    level = r.get("enhanced", r.get("p"))
+    return level if type(level) is int else 0
+
+
+def _level_apart(rows: Sequence[Mapping[str, Any]]) -> bool:
+    """The pieces differ by their enhancement level alone, as pieces that were alike do after a run
+    stopped half-way: same name, quality and item type, every level known. (Not the binding: enhancing
+    a piece binds it.)"""
+    kinds: set[tuple[str, int, object]] = set()
+    for r in rows:
+        look = _look(r)
+        if look is None:
+            return False
+        kinds.add((look[0], look[1], r.get("type")))
+    return len(kinds) == 1
+
+
 def _piece_uids(b: Bot, item: str, target: int | None = None) -> list[int] | None:
     """The uids of the pieces named exactly `item` that the Forger can enhance: those in the bag
     (a worn piece answers "cannot be enhanced", a broken one is not offered) - one uid (a lone piece is taken
@@ -1431,8 +1450,9 @@ def _piece_uids(b: Bot, item: str, target: int | None = None) -> list[int] | Non
     that are the same piece in all but the uid (same name, quality and level), the first one first.
     With a goal (target, the level to reach), pieces of the bag that differ are told apart by it: the
     ones that have reached it are set aside, and if exactly the pieces below it are alike they are the
-    ones meant (a +12 and a +3, the goal +12: the +3); if every piece has reached it, there is nothing to
-    do and the first one is looked at ("done"). Several alike pieces are done one after the other
+    ones meant (a +12 and a +3, the goal +12: the +3); if those differ by their level alone, they are all
+    meant, the most advanced first (a run stopped half-way); if every piece has reached it, there is
+    nothing to do and the first one is looked at ("done"). Several pieces are done one after the other
     (_another_piece).
     `mem equipment` gives the plain name; the menus put a word for the level before it. None, said,
     when no piece can be taken or when the ones that count differ (which one is meant can't be told)."""
@@ -1451,6 +1471,8 @@ def _piece_uids(b: Bot, item: str, target: int | None = None) -> list[int] | Non
             meant = below                                      # set aside what has reached it
         if len(in_bag) == 1 or _alike(meant):      # a lone piece has nothing to be told apart from
             return [int(r["uid"]) for r in meant]
+        if target is not None and _level_apart(meant):
+            return [int(r["uid"]) for r in sorted(meant, key=_level, reverse=True)]     # (ties: the game's order)
         b.log(_("{n} pieces are named {item}: which one to enhance can't be told - none was touched",
                 n=len(meant), item=item), speak=True)
     elif any(_piece_state(r) == WORN for r in named):
@@ -1657,7 +1679,8 @@ class _Offer:
 
 def enhance(b: Bot, cfg: dict[str, Any], check_only: bool=False) -> None:
     """The Equipment Enhancer: enhance each chosen item up to cfg["up_to"] (+12 at most), and after
-    it the other pieces of that name that were the same as it (_piece_uids). Before
+    it the other pieces of that name that were the same as it, or the same but for their level
+    (_piece_uids). Before
     the first try at a crystal level the bag is stocked to cfg["crystal_stock"] crystals; when they
     run out, cfg["crystal_refill"] more are made. cfg is the profile's "enhancer" (see
     gui/crafting.py)."""
@@ -1706,7 +1729,7 @@ def _forger_offer(b: Bot, job: _EnhanceJob, item: str) -> tuple[str, None] | tup
     if b.choose(r"^\s*enhance equipment") is None or not b.wait_dialog(3.0):
         b.log(_("the Forger has no enhance equipment"), speak=True)
         return "stop", None
-    for uid in uids:                    # pieces that are alike: the first one the Forger lists
+    for uid in uids:                    # several pieces of the name: the first in this order the Forger lists
         e, level = _item_row(b, uid)
         if e is not None:
             break
@@ -1751,8 +1774,8 @@ def _forger_offer(b: Bot, job: _EnhanceJob, item: str) -> tuple[str, None] | tup
 
 
 def _another_piece(b: Bot, job: _EnhanceJob, item: str) -> bool:
-    """The chosen piece has reached the goal: whether one of the pieces that were alike with it when
-    the name was taken up (_piece_uids) is still to do. Only those, by their uid: never a piece that
+    """The chosen piece has reached the goal: whether one of the pieces taken up with it (_piece_uids,
+    when the name was first looked at) is still to do. Only those, by their uid: never a piece that
     came to the bag since. One now out of the bag, or at the goal already, is left out; when the game
     can't say, they all stay (the Forger's list has each one's level, and the game refuses a worn
     one)."""

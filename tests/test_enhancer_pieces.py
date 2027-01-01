@@ -112,11 +112,25 @@ def test_identical_pieces_in_the_bag_take_the_first_one_the_forger_lists(monkeyp
 
 
 def test_pieces_in_the_bag_that_differ_are_left_alone(monkeypatch: pytest.MonkeyPatch) -> None:
-    for gear in ([piece(120, 0), piece(121, 0, level=4)], [piece(120, 0), piece(121, 0, quality=2)]):
+    for gear in ([piece(120, 0, level=4), piece(121, 0, quality=2)], [piece(120, 0), piece(121, 0, quality=2)],
+                 [dict(piece(120, 0), type=1), dict(piece(121, 0, level=4), type=2)]):
         forger = Forger(monkeypatch, gear, listed=[120, 121])
         lines = forger.run()
         assert forger.chosen == []
         assert any("2 pieces are named Wildfire Armor" in line for line in lines)
+
+
+def test_pieces_that_differ_by_their_level_alone_take_the_most_advanced_first(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """A run stopped half-way leaves twins at different levels. The one enhanced is bound by it; the other
+    isn't: binding sets them no further apart."""
+    gear = [dict(piece(120, 0, level=3), n=0), dict(piece(121, 0, level=5), n=1), dict(piece(122, 0, level=4), n=1)]
+    forger = Forger(monkeypatch, gear, listed=[120, 121, 122])
+    forger.run()
+    assert forger.chosen == [121]
+    unlisted = Forger(monkeypatch, gear, listed=[120, 122])
+    unlisted.run()
+    assert unlisted.chosen == [122]                    # the next most advanced the Forger lists
 
 
 def test_pieces_whose_quality_or_level_is_unknown_are_not_taken_for_alike(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -278,7 +292,7 @@ def test_pieces_that_have_reached_the_goal_are_set_aside_before_telling_alike_on
 
 
 def test_several_pieces_below_the_goal_that_differ_are_left_alone_and_it_is_said(monkeypatch: pytest.MonkeyPatch) -> None:
-    forger = Forger(monkeypatch, [piece(120, 0, level=12), piece(121, 0, level=3), piece(122, 0, level=5)],
+    forger = Forger(monkeypatch, [piece(120, 0, level=12), piece(121, 0, level=3), piece(122, 0, level=5, quality=2)],
                     listed=[120, 121, 122])
     lines = forger.run()
     assert forger.chosen == []

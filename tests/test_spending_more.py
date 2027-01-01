@@ -71,7 +71,8 @@ def test_two_worn_of_one_name_none_is_touched_and_it_is_said(monkeypatch: pytest
 
 
 def test_two_in_the_bag_that_differ_none_is_touched_and_it_is_said(monkeypatch: pytest.MonkeyPatch) -> None:
-    w, _b, lines = enhance(monkeypatch, [piece(SPARE, "Sniper Belt", 5, 0), piece(WORN, "Sniper Belt", 4, 0)])
+    w, _b, lines = enhance(monkeypatch, [piece(SPARE, "Sniper Belt", 5, 0),
+                                         dict(piece(WORN, "Sniper Belt", 4, 0), o=3)])       # another quality
     assert w.forged == []
     assert any("pieces are named" in s for s in lines), lines
 

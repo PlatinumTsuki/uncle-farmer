@@ -95,11 +95,48 @@ def test_the_list_and_the_job_say_the_same_of_pieces_that_differ(monkeypatch: py
     """One at the goal beside two alike below it: the list's label allows for both to be done."""
     scan = {"bag_gear": [{"name": "Sniper Belt", "quality": 4, "enhanced": level} for level in (6, 3, 3)]}
     label = gui_crafting.bag_candidates(scan)[0]["Sniper Belt"]
-    assert "the ones below your goal are enhanced only if they are all the same" in label
+    assert "those below your goal are enhanced, highest level first, if they are of one quality" in label
     w = pack(belt(A, 6), belt(B, 3), belt(C, 3))
     b, lines = bot_at_the_forger(monkeypatch, w)
     enhance(b)
     assert levels(w) == {A: 6, B: 6, C: 6}, lines
+
+
+def test_after_a_stop_half_way_the_most_advanced_piece_goes_first(monkeypatch: pytest.MonkeyPatch) -> None:
+    w = pack(belt(A, 4), belt(B, 4), belt(C, 4))
+    b, _lines = bot_at_the_forger(monkeypatch, w)
+    after_each_forge(monkeypatch, w, lambda uid: b.stop_event.set() if len(w.forged) == 3 else None)
+    with pytest.raises(Stopped):
+        enhance(b)
+    assert levels(w) == {A: 6, B: 5, C: 4}
+    again, lines = bot_at_the_forger(monkeypatch, w)                     # the next run: B is ahead of C
+    enhance(again)
+    assert w.forged == [A, A, B, B, C, C], lines
+    assert levels(w) == {A: 6, B: 6, C: 6}
+    assert lines.count(NEXT) == 1
+
+
+def test_the_most_advanced_one_goes_first_whatever_order_the_game_lists(monkeypatch: pytest.MonkeyPatch) -> None:
+    w = pack(belt(A, 2), belt(B, 5), belt(C, 3))
+    b, lines = bot_at_the_forger(monkeypatch, w)
+    enhance(b)
+    assert w.forged == [B, C, C, C, A, A, A, A], lines
+
+
+def test_a_piece_given_up_after_its_failures_ends_the_name_at_different_levels_too(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    w = pack(belt(A, 3), belt(B, 5))
+    w.fail = True
+    b, lines = bot_at_the_forger(monkeypatch, w)
+    enhance(b)
+    assert w.forged == [B] and levels(w) == {A: 3, B: 4}, lines
+
+
+def test_pieces_of_different_quality_below_the_goal_are_still_left_alone(monkeypatch: pytest.MonkeyPatch) -> None:
+    w = pack(belt(A, 5), belt(B, 3, quality=3))
+    b, lines = bot_at_the_forger(monkeypatch, w)
+    enhance(b)
+    assert w.forged == [] and any("which one to enhance can't be told" in s for s in lines), lines
 
 
 @pytest.mark.parametrize("gear", [[belt(A, 6), belt(B, 6)], [belt(A, 6), belt(B, 6, quality=3)]])
