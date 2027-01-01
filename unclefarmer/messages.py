@@ -738,6 +738,10 @@ class Messenger(threading.Thread):
             if transfer_active is not None and self.host.call(transfer_active, self.pid) is True:
                 self.host.call(self.host.stop_bot, self.pid)     # between its two halves: the transfer itself
                 return _("Stopping the arnebia transfer.")
+            looking: Callable[[int], bool] | None = getattr(self.host, "looking_at_game", None)
+            if looking is not None and self.host.call(looking, self.pid) is True:
+                self.host.call(self.host.stop_bot, self.pid)     # a lost run's silent game: not carried on
+                return _("Stopping.")
             return _("The bot isn't running.")
         note = self._fusion_note()
         self.host.call(self.host.stop_bot, self.pid)

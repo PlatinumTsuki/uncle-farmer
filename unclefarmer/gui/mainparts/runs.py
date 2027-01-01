@@ -313,12 +313,14 @@ def owner_note(frame: object, pid: int | None, remote: bool = False) -> str:
 
 
 def stoppable(frame: object, pid: int | None) -> bool:
-    """Stop has something to stop on that game: a run, or a chain or transfer between its runs - or
-    anywhere, a script waiting for its character's game (there may be no game yet)."""
+    """Stop has something to stop on that game: a run, a chain or transfer between its runs, or a look at
+    the silent game of a lost run - or anywhere, a script waiting for its character's game (there may be
+    no game yet)."""
     if getattr(frame, "login_starts", None):
         return True
     return pid is not None and (pid in getattr(frame, "runs", {}) or bool(chain_hook(frame, "chain_active", pid))
-                                or bool(chain_hook(frame, "transfer_active", pid)))
+                                or bool(chain_hook(frame, "transfer_active", pid))
+                                or bool(chain_hook(frame, "looking_at_game", pid)))
 
 
 def game_busy(frame: Any, pid: int, profile: str | None) -> str | None:
@@ -836,6 +838,7 @@ class RunsMixin(FrameParts):
         run.expected_profile = (profile or name or None) if remote or wanted else None
         chain_hook(self, "chain_adopt", run)   # Run, Character chain: its row's run (before it can end)
         window_taken(self, pid)
+        chain_hook(self, "drop_silent_look", pid, run.profile)
         self.runs[pid] = run
         self.last_line[pid] = _("Starting")
         self.label_games()
@@ -886,6 +889,7 @@ class RunsMixin(FrameParts):
         run.expected_profile = expect or profile_of(snap)    # a menu tool: who is in at the click
         run.character = settings.profile_name(run.profile) or None
         window_taken(self, pid)
+        chain_hook(self, "drop_silent_look", pid, run.profile)
         self.runs[pid] = run
         self.last_line[pid] = _("Starting")
         self.label_games()
@@ -913,6 +917,7 @@ class RunsMixin(FrameParts):
         run.expected_profile = run.profile
         run.character = settings.profile_name(run.profile) or None
         window_taken(self, pid)
+        chain_hook(self, "drop_silent_look", pid, run.profile)
         self.runs[pid] = run
         self.last_line[pid] = _("Starting")
         self.label_games()
@@ -958,8 +963,10 @@ class RunsMixin(FrameParts):
     def stop(self, pid: int | None = None) -> None:
         which = self.selected_pid() if pid is None else pid
         run = self.runs.get(which) if which is not None else None
+        looked = False
         if which is not None:
             cancel_follow_walks(self, which)    # a walk of the follow key is no run
+            looked = bool(chain_hook(self, "cancel_silent_look", which))    # nor a look at a lost run's game
         if run:
             chain_hook(self, "cancel_shutdown")
             self.say(_("Stopping"), run)
@@ -970,7 +977,7 @@ class RunsMixin(FrameParts):
         elif which is not None and chain_hook(self, "transfer_active", which):
             chain_hook(self, "cancel_shutdown")
             chain_hook(self, "cancel_transfer")    # the arnebia transfer, between its two halves
-        elif pid is None and getattr(self, "login_starts", None):
+        elif pid is None and not looked and getattr(self, "login_starts", None):
             chain_hook(self, "cancel_shutdown")
             chain_hook(self, "cancel_login_starts")   # the Stop button: a script waiting for its game
 

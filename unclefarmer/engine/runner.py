@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import copy
 import datetime as dt
+import errno
 import threading
 import time
 from collections.abc import Callable
@@ -85,10 +86,11 @@ def account_in(pid: int) -> tuple[str, str]:
 def _silent_link(e: Exception) -> bool:
     """Did a run end because its own link to the game went silent (no answer in time, the socket broken),
     rather than the game being closed? The game itself may be fine then: a new link is tried before it is
-    closed (gui/mainparts/carryon.revive). Never for a file error, which an OSError can also be."""
+    closed (gui/mainparts/carryon.revive). Never for a file error, which an OSError can also be (a disk
+    full while writing names no file)."""
     if isinstance(e, AgentError):
         return str(e) != "no_game"
-    return isinstance(e, OSError) and e.filename is None
+    return isinstance(e, OSError) and e.filename is None and e.errno != errno.ENOSPC
 
 
 def same_login(account: str, server: str, other: str, other_server: str) -> bool:

@@ -857,6 +857,13 @@ def test_a_start_from_inside_a_game_runs_the_last_plans_own_steps(monkeypatch: p
     frame.runs = {}
     assert runs_part.RunsMixin.start(frame, 1) == "Starting wolves."    # another one selected
     assert made == [("steps of wolves", "wolves"), ("steps of wolves", "wolves")]
+    taken: list[tuple[int, str | None]] = []          # a run started takes a looked-at silent game over
+
+    def drop_silent_look(pid: int, character: str | None) -> None:
+        taken.append((pid, character))
+    frame.drop_silent_look, frame.runs = drop_silent_look, {}
+    runs_part.RunsMixin.start(frame, 1)
+    assert taken == [(1, "Ali")]
 
 
 def test_a_game_that_was_slow_once_comes_back_to_the_list(monkeypatch: pytest.MonkeyPatch) -> None:

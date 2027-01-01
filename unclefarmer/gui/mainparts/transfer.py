@@ -25,7 +25,7 @@ from ...i18n import _
 from ...link import AgentLink
 from .base import FrameParts
 from .chain import NEXT_MS
-from .runs import ACCOUNT_MOST, game_login_wait
+from .runs import ACCOUNT_MOST, chain_hook, game_login_wait
 
 
 STEP_MS = 3000                 # between one half's end and the next step
@@ -228,6 +228,7 @@ class TransferMixin(FrameParts):
         run.transfer_job = job          # its end is this transfer's, not one started since
         run.profile = key
         run.character = settings.profile_name(key) or None
+        chain_hook(self, "drop_silent_look", job.pid, key)
         self.runs[job.pid] = run
         self.last_line[job.pid] = _("Starting")
         self.label_games()

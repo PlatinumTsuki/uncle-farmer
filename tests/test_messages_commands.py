@@ -235,6 +235,23 @@ def test_a_wait_that_fails_leaves_the_messenger_free_again(monkeypatch: pytest.M
     assert m.busy is None                                  # not "Busy" for ever
 
 
+# ---------------------------------------------------------------- stop while a lost run's game is looked at
+def test_stop_during_the_look_at_a_silent_game_ends_that_run() -> None:
+    class Looking(FakeHost):
+        looked: int | None = 1
+
+        def looking_at_game(self, pid: int) -> bool:
+            return pid == self.looked
+    host = Looking(run=None)
+    m = make(host)
+    m.command(5, "Bob", "stop", "")
+    assert host.stopped == [m.pid] and answers(m) == ["Stopping."]
+    m.outbox.clear()
+    host.looked = None
+    m.command(5, "Bob", "stop", "")
+    assert host.stopped == [m.pid] and answers(m) == ["The bot isn't running."]
+
+
 # ---------------------------------------------------------------- quit game
 class EndingHost(FakeHost):
     """A run that takes a few looks to end once it is stopped."""

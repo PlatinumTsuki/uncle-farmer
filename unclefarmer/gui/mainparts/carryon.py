@@ -23,7 +23,7 @@ from ...link import AgentError, AgentLink, character_in
 from .. import agentfix
 from ..carryon import CarryOnDialog
 from .base import FrameParts, Item
-from .runs import ACCOUNT_MOST, login_wait
+from .runs import ACCOUNT_MOST, chain_hook, login_wait
 
 CARRY_TICK_MS = 10_000     # how often the runs waiting to carry on are tried again
 CARRY_MOST = 300.0         # seconds one may wait for its game before it is given up
@@ -206,6 +206,24 @@ class CarryOnMixin(FrameParts):
     carry_ours: set[str]          # characters whose lost run carries on only in a game we opened
     carry_held: dict[str, tuple[float, str]]     # the waits for an account in use (_held)
 
+    def looking_at_game(self, pid: int) -> bool:
+        """The silent link of that game's lost run is being looked at (_look_at_silent_game)."""
+        return pid in _looking(self)
+
+    def cancel_silent_look(self, pid: int) -> bool:
+        """Stop on a game whose silent link is being looked at: that character's lost run won't carry on."""
+        key = _looking(self).get(pid)
+        return key is not None and self.cancel_carry_on(key)
+
+    def drop_silent_look(self, pid: int, character: str | None) -> None:
+        """A run is starting in that game, or for that character, while its silent link is looked at: the
+        player has taken it over, so the lost run is dropped - nothing queued, cleared or said."""
+        looking = _looking(self)
+        for game, key in list(looking.items()):
+            if game == pid or (character and settings.same_character(character, key)):
+                del looking[game]
+                _closing(self).discard(key)
+
     def cancel_carry_on(self, key: str | None = None) -> bool:
         """Stop: the runs waiting to carry on (key: that character's only) won't. True if any was."""
         queue: list[Waiting] = getattr(self, "carry_queue", [])
@@ -222,6 +240,9 @@ class CarryOnMixin(FrameParts):
             _back_into(self).pop(who, None)
             self.say(_("{what} for {name} won't carry on.", what=self.item_label(item),
                        name=settings.profile_display(who)))
+        for game, who in list(_looking(self).items()):
+            if who in closing:
+                del _looking(self)[game]
         for who in closing:                # still being closed: its game won't be opened again
             _closing(self).discard(who)
             resume.clear(who)
@@ -300,6 +321,7 @@ class CarryOnMixin(FrameParts):
                 resume.clear(key)
                 _ours(self).discard(key)
                 _held(self).pop(key, None)
+                _back_into(self).pop(key, None)
                 continue
             left.append((key, row, item, since))
         self.carry_queue = left
@@ -329,7 +351,7 @@ class CarryOnMixin(FrameParts):
         held = self._account_wait(key, item)           # (before a game is opened for it)
         if held is not None:
             return held
-        back = _back_into(self).pop(key, None)         # (the game that answered again: once)
+        back = _back_into(self).get(key)               # (the game that answered again, until it runs there)
         if back is not None and back not in self.runs and back in {p for p, _f in gameinstall.running_games()}:
             pid, waiting = back, ""
         else:
@@ -339,12 +361,14 @@ class CarryOnMixin(FrameParts):
         busy = self.runs.get(pid)
         if busy is not None:
             if busy.title == item[1] and settings.same_character(busy.profile or "", key):
+                _back_into(self).pop(key, None)
                 return None              # already going again (started by hand)
             return _("its game is busy with {what}", what=busy.title)
         answer = self.start(pid, item, remote=True, profile=key, resume_row=row)
         run = self.runs.get(pid)
         if run is None or run.title != item[1]:
             return answer or _("it didn't start")
+        _back_into(self).pop(key, None)
         return None
 
     # ------------------------------------------------------------ a game lost mid-run
@@ -394,17 +418,26 @@ class CarryOnMixin(FrameParts):
     def _look_at_silent_game(self, run: Run, key: str, item: Item) -> None:
         """Our link to this run's game went silent: before the game is closed, a new one is tried. The
         character there again: the run carries on in it, not counted among the day's restarts; else it
-        goes the way of any lost game."""
+        goes the way of any lost game. Said, as it takes up to half a minute; Stop cancels it, and a run
+        the player starts there meanwhile takes the game over (drop_silent_look)."""
         _closing(self).add(key)         # waiting like one being closed: Stop every bot cancels it, a chain waits
         _looking(self)[run.pid] = key
+        self.say(_("{name}'s game stopped answering: looking whether it answers again",
+                   name=settings.profile_display(key)), event=True)
+        chain_hook(self, "update_buttons")                  # (Stop is for this too)
 
         def then(there: bool) -> None:
-            if _looking(self).get(run.pid) == key:
-                del _looking(self)[run.pid]
+            if _looking(self).get(run.pid) != key:
+                return                  # cancelled, or taken over by a run of the player's
+            del _looking(self)[run.pid]
             if self.destroyed or key not in _closing(self):
-                return                  # cancelled meanwhile (Stop every bot, its game closed by force)
+                return
             _closing(self).discard(key)
-            if not there and run.pid not in self.runs:      # (a run started in it meanwhile: never closed under it)
+            chain_hook(self, "update_buttons")
+            if run.pid in self.runs or any(r.profile and settings.same_character(r.profile, key)
+                                           for r in self.runs.values()):
+                return                  # (a run there, or for this character: never closed under it)
+            if not there:
                 _open_again(self, run, key, item)
                 return
             if there:
