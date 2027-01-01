@@ -25,6 +25,8 @@ def test_every_rule_has_one_kind_and_a_description() -> None:
         assert sum(k in r for k in combos.KINDS) == 1, r
         kind = next(k for k in combos.KINDS if k in r)
         assert combos.describe(dict(r, kind=kind))
+    # each written alike: a space after the colon that follows the skill's name
+    assert all(": " in line for line in combos.SAY.values() if ":" in line), combos.SAY
 
 
 def test_only_activated_talents_count() -> None:

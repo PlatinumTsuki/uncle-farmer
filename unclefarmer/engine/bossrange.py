@@ -212,11 +212,11 @@ def _raise_shield(bot: Bot, snap: dict[str, Any], boss: dict[str, Any]) -> None:
                  and (name not in sb.class_play.sounds or sb.silent(name)))
     if not x.get("no_gcd"):
         since = bot.clock.time()
-        bot.sleep(sb.ready_in(since, burst=burst))
+        bot.sleep(max(sb.ready_in(since, burst=burst), 0.0 if burst else sb.early_wait(x, since)))
         sb.read_casts(me_id)
         if sb.downed.get(boss["id"], -1.0) >= since:
             return             # it died while we waited: nothing to shield from
-    press = sb.press_support(x, bot.clock.time())
+    press = sb.press_support(x, bot.clock.time(), repeated=burst)
     if press is None:
         return
     sb.buff_tried[name] = bot.clock.time()      # (as the fight's own presses of it: not again at once)

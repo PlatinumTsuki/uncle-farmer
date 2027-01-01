@@ -398,12 +398,14 @@ def _prepare(b: Bot, book: combat.SkillBook, keys: Keys, profile: Profile, char_
         skill = next((x for x in book.slots.get(page, []) if x["name"] == binding.name), None)
         if not skill or not book.flip_to(page):
             raise Stopped(_("Couldn't prepare {skill}.", skill=binding.name))
+        unheard = book.unheard(binding.name)     # (the game may cast it without a word)
         for _attempt in range(20):
             _ensure_idle(b)
             book.read_casts(char_id)
             now = clock_for(b).time()
             # This is one deliberate press, so leave the full global cooldown between casts.
-            if now >= book.last_cast + book.gcd() and book.ready_in(now) <= 0 and book.ready(skill, now):
+            if (now >= book.last_cast + book.gcd() and book.ready_in(now) <= 0 and book.ready(skill, now)
+                    and book.early_wait(skill, now) <= 0):
                 break
             b.sleep(0.25)
         else:
@@ -413,13 +415,18 @@ def _prepare(b: Bot, book: combat.SkillBook, keys: Keys, profile: Profile, char_
         key = keys.binds.get("W_SELF_ATTACK%d" % (index + 1)) or combat.SkillBook.self_key(
             {"name": binding.name, "key": keys.skills[index]})
         b.tap_key(key)
-        for _attempt in range(20):
+        for _attempt in range(10 if unheard else 20):
             b.sleep(0.25)
             book.read_casts(char_id)
-            if book.used.get(binding.name, 0.0) > before and binding.name not in book.pending:
+            if unheard:
+                if not book.unheard(binding.name):
+                    break                        # its report came after all
+            elif book.used.get(binding.name, 0.0) > before and binding.name not in book.pending:
                 break
         else:
-            raise Stopped(_("The game didn't confirm {skill}.", skill=binding.name))
+            if not unheard:
+                raise Stopped(_("The game didn't confirm {skill}.", skill=binding.name))
+            b.log(_("The game didn't confirm {skill}.", skill=binding.name), speak=True)    # (the rest goes on)
 
 
 def apply(b: Bot, name: str) -> None:

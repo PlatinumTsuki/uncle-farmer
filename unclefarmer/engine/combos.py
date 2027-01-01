@@ -84,7 +84,7 @@ RULES: list[Rule] = [
 SAY: dict[str, str] = {
     "then": "{a} then {b}", "keep": "{a} on every target", "while_on": "{a} while {b} is on the target",
     "reset": "{b} when {a} crits", "before": "{a} before {b}", "release": "{a} after {b}",
-    "filler": "{a} instead of the base attack when it pays off", "gcd":"{a}: shorter global cooldown after it",
+    "filler": "{a} instead of the base attack when it pays off", "gcd": "{a}: shorter global cooldown after it",
     "fast": "faster attacks after {a} crits", "cd_less": "{a}: shorter cooldown",
     "spend_cd": "{a}: shorter cooldown as combos are spent", "streak": "{b} at once after critical hits",
     "after_crit": "{b} into a target {a} crit", "concentrate": "the biggest attack after a critical hit",

@@ -66,13 +66,17 @@ class MageIce:
     def __init__(self, book: SkillBook) -> None:
         self.book = book
         self.frozen: dict[int, float] = {}        # monster id -> until when our freeze holds it
+        self.spikes_read = 0     # the Ice Spikes the T key last counted
+        self.arrows = 0          # Ice Arrows of ours that hit since: each may have built one
 
     # ---------------------------------------------------------------- what the casts say
     def cast(self, info: Skill, hits: list[list[int]], t: float) -> None:
         """Our cast: a freezing one (Frost Nova) holds the monsters it struck until its time runs
         out; any other that hurt a frozen monster frees it ("dealing damage to the target will
-        break its Frozen effect")."""
+        break its Frozen effect"). An arrow that hit may have built a spike."""
         struck = [h[0] for h in hits if h[0] < 0]
+        if info.get("name") == ICE_ARROW and struck:
+            self.arrows += 1
         if "freeze" in (info.get("effects") or ()):
             for mid in struck:
                 self.frozen[mid] = t + (self.book.duration(info) or FREEZE_TIME)
@@ -139,13 +143,20 @@ class MageIce:
                    for page in book.pages(v.up) for x in book.slots.get(page, []))
 
     def _would_cast(self, x: Skill, now: float) -> bool:
-        """The bot ever starts this channel: the player wants it whenever it is ready, or a combo puts
-        it in place of the base attack (the arrow) and an arrow is of use to us."""
+        """The bot would start this channel next: the player wants it whenever it is ready, or a combo
+        puts it in place of the base attack (the arrow) and it would follow the freeze at once."""
         if x.get("use") == "ready":
             return True
         combos = self.book.combos
         return (combos is not None and any(r["filler"] == x["name"] for r in combos.of("filler"))
-                and self._arrow_of_use(now))
+                and self._arrow_of_use(now) and self._arrow_follows(x, now))
+
+    def _arrow_follows(self, x: Skill, now: float) -> bool:
+        """The arrow goes right after the freeze's global cooldown: Ice Lance not ready then (it would go
+        first) but ready once the arrow and its global cooldown are over, as filler_worth asks."""
+        gcd = self.book.gcd()
+        after = now + gcd
+        return not self._lance_by(after) and self._lance_by(after + float(x.get("cast") or 0) + gcd)
 
     # ---------------------------------------------------------------- the arrow
     def filler_worth(self, s: Skill, now: float) -> bool:
@@ -156,8 +167,17 @@ class MageIce:
         pressed = self.book.pending.get(ICE_LANCE)
         if pressed is not None and now - pressed < PRESSED_FOR:
             return False          # the Lance is on its way: its cooldown is about to start
-        return (self._arrow_of_use(now)
-                and self.book.ready_by(ICE_LANCE, now + float(s.get("cast") or 0) + self.book.gcd()))
+        return self._arrow_of_use(now) and self._lance_by(now + float(s.get("cast") or 0) + self.book.gcd())
+
+    def _lance_by(self, at: float) -> bool:
+        """Ice Lance can go by then, as far as we know: its cooldown over, not left out past then after
+        the game refused it (SkillBook.refuse), and our MP, as last read, pays for it."""
+        x = self.book.skill(ICE_LANCE)
+        refused: dict[str, float] = getattr(self.book, "refused", {})
+        if x is None or not self.book.ready_by(ICE_LANCE, at) or refused.get(ICE_LANCE, 0.0) > at:
+            return False
+        magic: tuple[float, float] | None = getattr(self.book.b, "heal_magic", None)
+        return magic is None or magic[0] >= float(x.get("mana") or 0)
 
     def _arrow_of_use(self, now: float) -> bool:
         """Never without an Ice Lance the bot may cast, nor at five spikes (the T key), unless Ice
@@ -174,7 +194,13 @@ class MageIce:
         """The Ice Spikes we hold, as the T key last said; None without a fresh reading."""
         return self.book.points(now)
 
+    def read(self, n: int) -> None:
+        """A new answer of the T key: the spikes we hold."""
+        self.spikes_read, self.arrows = n, 0
+
     def reads_spikes(self) -> bool:
-        """The T key is worth pressing: the bot may put the arrow in, and the spike count says when
-        not to (not with Ice Finger, where an arrow is of use at five too)."""
-        return ICE_FINGER not in self.book.talents and self._lance() and self.book.skill(ICE_ARROW) is not None
+        """The T key is worth pressing: the bot may put the arrow in, and enough arrows have hit since the
+        last count to have built all five (the game reads each answer out, so not before). Never with
+        Ice Finger, where an arrow is of use at five too."""
+        return (self.spikes_read + self.arrows >= SPIKE_CAP and ICE_FINGER not in self.book.talents
+                and self._lance() and self.book.skill(ICE_ARROW) is not None)

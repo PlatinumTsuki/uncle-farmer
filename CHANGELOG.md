@@ -5,11 +5,11 @@
 **The Mage's own way of fighting** (untested in game)
 
 - The Mage has a profile of its own, as the Elf and the other studied classes do.
-- **Ice Arrow** no longer takes the place of every Magic Sphere: it goes just before an Ice Lance is ready, never without Ice Lance on a skill key, and never at five Ice Spikes unless Ice Finger is activated. The spikes are read with the accumulation-points key.
+- **Ice Arrow** no longer takes the place of every Magic Sphere: it goes just before an Ice Lance is ready, never without Ice Lance on a skill key, and never at five Ice Spikes unless Ice Finger is activated. The spikes are read with the accumulation-points key, once enough arrows have hit to build five.
 - The bot no longer takes every Ice Lance for a freeze, which could start an Ice Arrow into a monster's swing.
-- **Frost Nova** now does freeze the monsters striking you to protect an Ice Arrow, even when your target stands farther off, and not against a boss.
-- **Ice Shield** goes up as soon as a monster strikes you, and when walking off from a boss. **Ice Barrier** is no longer pressed on its own. **Winter Horn** is used in every fight, and named when it is on no key.
-- The game may not say when Ice Shield, Cold Winter or Winter Horn are cast: each is pressed once and left to its cooldown, instead of over and over.
+- **Frost Nova** now does freeze the monsters striking you to protect an Ice Arrow that would follow it, even when your target stands farther off, and not against a boss.
+- **Ice Shield** goes up as soon as a monster strikes you, and when walking off from a boss. **Winter Horn** is used in every fight (in a dungeon, for a hard one), and named when it is on no key.
+- The game may not say when Ice Shield, Cold Winter or Winter Horn are cast: each is pressed once and left to its cooldown, instead of over and over, and Ice Shield goes again when your HP keeps falling. Preparing a keyboard profile says when the game didn't confirm one, and goes on.
 
 **Skills of page 2 without turning the page** (untested in game)
 

@@ -193,6 +193,8 @@ def _shield(b: Bot, sb: combat.SkillBook, name: str) -> tuple[str, combat.Skill 
         return NO, None
     sb.read_casts(b.me().get("id"))
     now = b.clock.time()
+    if sb.in_doubt(name, now):
+        return READY, info          # taken as cast, never heard of: maybe refused, so pressed again
     raised: float = b.__dict__.get(RAISED, {}).get(name, -math.inf)     # (a book read anew doesn't know)
     if now - max(sb.used.get(name, -math.inf), raised) <= (sb.duration(info) or 0.0) - teleskill.CAST - 1:
         return UP, info
@@ -221,7 +223,8 @@ def raise_shield(b: Bot, name: str, select: Callable[[str], bool | None]) -> boo
     b.close_text_box()                       # a chat box or a window would take the key
     if not b.close_dialogs():
         return False
-    b.sleep(sb.ready_in(b.clock.time()))     # the global cooldown from our last cast
+    now = b.clock.time()
+    b.sleep(max(sb.ready_in(now), sb.early_wait(info, now)))     # the global cooldown from our last cast
     me_id: int | None = b.me().get("id")
     keyed = sb.skill(name)
     if keyed is not None:

@@ -102,7 +102,8 @@ class Flight:
             x = self._ready(name, me, now)
             if x is None:
                 continue
-            if not x.get("no_gcd") and self.book.gcd_wait(now):
+            # (a shield taken as cast: sent inside the global cooldown, nothing would say it was refused)
+            if not x.get("no_gcd") and (self.book.gcd_wait(now) or self.book.early_wait(x, now) > 0):
                 waiting = True
                 continue
             self._press(x, now)

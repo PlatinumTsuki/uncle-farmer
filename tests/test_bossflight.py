@@ -254,6 +254,20 @@ def test_the_mage_raises_ice_shield_once_walking_off(clock: Clock, ground: MapMo
     assert b.pressed() == ["Ice Shield"], b.events
 
 
+def test_the_mage_s_ice_shield_waits_for_the_global_cooldown_to_be_surely_over(clock: Clock,
+                                                                              ground: MapModel) -> None:
+    """One press, which nothing may report: not while the longest global cooldown may still run."""
+    b = Fleer(clock, ["Magic Sphere", "Ice Shield"])
+    sb = b.skillbook
+    assert sb is not None
+    clock.advance(30.0)
+    sb.last_cast, sb.press_confirmed = clock.now - 1.1, True
+    f = flight_of(b)
+    assert not look(b, f) and b.pressed() == []
+    clock.advance(0.5)
+    assert not look(b, f) and b.pressed() == ["Ice Shield"]
+
+
 def test_nothing_is_done_while_hidden_then_we_walk_on(clock: Clock, ground: MapModel) -> None:
     b = Fleer(clock, ELF)
     stood: list[tuple[float, tuple[float, float]]] = []

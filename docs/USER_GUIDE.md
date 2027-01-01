@@ -986,7 +986,7 @@ When talking to an NPC, it switches the target setting to NPCs instead.
 
 ### Rage, marks, and combos
 
-Warriors, Orcs, Hunters, Assassins, and Mages use the accumulation-points key, **T**, during fights. The bot presses it every one and a half seconds.
+Warriors, Orcs, Hunters, Assassins, and Mages use the accumulation-points key, **T**, during fights. The bot presses it every one and a half seconds. While the game may speak, which reads every answer out, every six seconds. For a Mage, only once enough Ice Arrows have hit to have built five Ice Spikes.
 
 The game uses these accumulated points for abilities such as rage, marked targets, and combos. They can also affect fusion power and your pet's amiability.
 
@@ -1065,7 +1065,7 @@ It responds in stages:
 1. It first uses a shield that allows you to keep fighting, such as Formless, Ignore the Pain, Summon Spirit, or Ice Shield.
 2. It then uses a powerful healing skill that can be cast immediately, such as Sorceress totems or a Priest's Light of Miracles.
 3. When HP falls below 30%, a shield that prevents attacks is also acceptable, such as Turtle Guardian.
-4. A shield that prevents movement, such as Soul of Redemption, is saved for the most dangerous situation: HP below 25%. A Mage's Ice Barrier, which lets her do nothing at all, is never pressed unless you set it to emergencies only.
+4. A shield that prevents movement, such as Ice Barrier or Soul of Redemption, is saved for the most dangerous situation: HP below 25%.
 
 These skills are cast while standing still. The bot does not walk toward a monster just to use one of them.
 
@@ -1112,11 +1112,11 @@ Left on **Auto**, a Mage's skills go like this:
 
 - **Ice Lance** whenever it is ready. It does three times its damage to a monster Frost Nova froze.
 - **Ice Arrow** takes Magic Sphere's place only to build an Ice Spike just before Ice Lance is ready: never without Ice Lance on a skill key, and never at five Ice Spikes (read with the accumulation-points key, **T**) unless you have Ice Finger. Whether its channel adds to the global cooldown is not measured yet.
-- **Frost Nova** also freezes two or more monsters striking you when they would break an Ice Arrow, however far your target stands, except when a boss is among them.
-- **Winter Horn** and **Cold Winter** go in every fight.
+- **Frost Nova** also freezes two or more monsters striking you when an Ice Arrow would come right after it and they would break it, however far your target stands, except when a boss is among them.
+- **Winter Horn** and **Cold Winter** go in every fight. In a dungeon, Winter Horn waits for a strong monster, a boss or a group of three.
 - **Ice Shield** goes up when a monster strikes you, and at once when walking off from a boss.
-- **Ice Barrier** is never pressed. Set it to **emergencies only** if you want it under 25% HP.
-- The game may not say when Ice Shield, Cold Winter or Winter Horn are cast, so the bot presses each once and then waits for its cooldown.
+- **Ice Barrier**, which lets you neither attack, move nor cast, is only the very last thing, under 25% HP (see the shields above). The bot never takes it off. Set it to **never** if you don't want it.
+- The game may not say when Ice Shield, Cold Winter or Winter Horn are cast, so the bot presses each once and then waits for its cooldown. Ice Shield is pressed again a few seconds later when your HP keeps falling, and before a teleport. A skill pressed while a monster's stun holds you, or without the mana for it, is not counted as cast.
 - **Blizzard**'s casting range is not known yet: it is used when your target is within 10 yards.
 
 ### The Assassin

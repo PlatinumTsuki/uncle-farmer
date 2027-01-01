@@ -58,6 +58,7 @@ def test_two_attackers_in_reach_of_it_make_the_mage_freeze_them(clock: Clock) ->
     mobs = [{"id": i, "x": 54.0, "y": 50.0 + k, "hp": 9000, "maxhp": 9000, "name": "Wolf", "kind": "monster", "side": 1}
             for k, i in enumerate((-5, -6))]
     snap = {"self": me, "entities": [me] + mobs}
+    sb.used["Ice Lance"] = now - 3.0       # gone 3 s ago: the arrow would follow the freeze, before the next one
     up = sb.page()
     skills = sb._usable(up, False, now)[0]
 

@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 from conftest import ME, Clock, fight
 
-from unclefarmer.engine import bosses, classplay, combat, combos, mage
+from unclefarmer.engine import bosses, classplay, combat, combos, mage, xpcard
 
 OTHERS = [name for name in classplay.PLAYS if name != "Mage"]
 
@@ -85,10 +85,14 @@ ROOM_KEYS = ["Magic Sphere", "Ice Lance", "Ice Arrow", "Frost Nova"]
 
 
 def surrounded(clock: Clock, keys: list[str] = ROOM_KEYS, profile: dict[str, Any] | None = None,
-               name: str = "Wolf") -> tuple[combat.SkillBook, dict[str, Any], dict[str, Any], float]:
-    """A target 19 tiles off and two monsters 4 tiles from us that just struck: an arrow would break."""
+               name: str = "Wolf", lance_ago: float | None = 3.0) -> tuple[combat.SkillBook, dict[str, Any],
+                                                                           dict[str, Any], float]:
+    """A target 19 tiles off and two monsters 4 tiles from us that just struck: an arrow would break.
+    Ice Lance went lance_ago seconds ago (3: ready again in 3.3 s, in time for an arrow after a freeze)."""
     _g, _b, sb = fight(clock, keys, [], 0.1, profile=profile)
     clock.advance(30.0)
+    if lance_ago is not None:
+        sb.used["Ice Lance"] = clock.now - lance_ago
     me = {"id": ME, "x": 50.0, "y": 50.0, "hp": 100000, "maxhp": 100000}
     mobs = [{"id": -5 - i, "x": x, "y": 50.0 + i * 0.5, "hp": 90000, "maxhp": 90000, "name": name,
              "kind": "monster", "side": 1} for i, x in enumerate((69.0, 54.0, 46.0))]
@@ -123,6 +127,41 @@ def test_no_room_without_a_channel_the_bot_would_start(clock: Clock, keys: list[
                                                        profile: dict[str, Any] | None) -> None:
     sb, snap, target, dist = surrounded(clock, keys, profile)
     assert picked(sb, snap, target, dist) != "Frost Nova"
+
+
+def test_no_room_when_ice_lance_would_go_before_the_arrow(clock: Clock) -> None:
+    sb, snap, target, dist = surrounded(clock, lance_ago=None)
+    assert picked(sb, snap, target, dist) == "Ice Lance"
+
+
+def test_no_room_when_no_arrow_would_follow_the_lance_just_cast(clock: Clock) -> None:
+    """Ice Lance gone a moment ago: the arrow wouldn't go for seconds, so the pack gets Ice Storm."""
+    sb, snap, target, dist = surrounded(clock, [*ROOM_KEYS, "Ice Storm"], lance_ago=0.5)
+    sb.used.pop("Ice Storm", None)
+    snap["entities"] += [dict(target, id=-20 - i, x=69.0, y=51.0 + i) for i in range(3)]     # a pack on the target
+    assert picked(sb, snap, target, dist) == "Ice Storm"
+
+
+def test_the_arrow_follows_the_frost_nova_that_made_room_for_it(clock: Clock) -> None:
+    sb, snap, target, dist = surrounded(clock)
+    assert picked(sb, snap, target, dist) == "Frost Nova"
+    sb._fold_cast(ours(clock.now, "Frost Nova", [-6, -7]), ME)
+    clock.advance(1.3)                               # its global cooldown is over
+    assert picked(sb, snap, target, dist) == "Ice Arrow"
+
+
+@pytest.mark.parametrize("what", ["refused", "no magic"])
+def test_no_arrow_for_an_ice_lance_that_cannot_go(clock: Clock, what: str) -> None:
+    _g, b, sb = fight(clock, ARROW_KEYS, [], 0.1)
+    assert sb.ice is not None
+    now = clock.now + 30
+    arrow = sb.skill("Ice Arrow") or {}
+    assert sb.ice.filler_worth(arrow, now)
+    if what == "refused":
+        sb.refuse("Ice Lance", now)
+    else:
+        b.heal_magic = (1000.0, 20000.0)             # type: ignore[attr-defined]  # (Ice Lance costs 3000)
+    assert not sb.ice.filler_worth(arrow, now)
 
 
 def test_room_for_the_arrow_the_player_wants_whenever_ready(clock: Clock) -> None:
@@ -194,10 +233,24 @@ def test_no_arrow_while_an_ice_lance_is_on_its_way(clock: Clock) -> None:
     assert sb.ice.filler_worth(arrow, now + mage.PRESSED_FOR)      # (never reported: not held for ever)
 
 
-def test_the_t_key_is_read_for_the_mage_s_spikes(clock: Clock) -> None:
+def test_the_t_key_is_read_only_once_five_spikes_may_be_there(clock: Clock) -> None:
+    """The game reads every answer of T out: not before enough arrows have hit to build all five."""
     _g, _b, sb = fight(clock, ARROW_KEYS, [], 0.1)
-    assert sb.uses_points() and sb.class_play.resource == "spikes"
+    assert sb.class_play.resource == "spikes" and not sb.uses_points()
+    t = clock.now + 30
+    for n in range(4):
+        sb._fold_cast(ours(t + n, "Ice Arrow", [-5]), ME)
+    assert not sb.uses_points()
+    sb._fold_cast(ours(t + 4, "Ice Arrow", [-5]), ME)
+    assert sb.uses_points()
+    sb.take_points({"points": {"n": 2, "age_ms": 0}})          # two of them left: three more arrows first
+    assert not sb.uses_points()
+    for n in range(3):
+        sb._fold_cast(ours(t + 5 + n, "Ice Arrow", [-5]), ME)
+    assert sb.uses_points()
     _g, _b, sb = fight(clock, ARROW_KEYS, ["Ice Finger"], 0.1)    # an arrow is of use at five too
+    for n in range(8):
+        sb._fold_cast(ours(t + n, "Ice Arrow", [-5]), ME)
     assert not sb.uses_points()
 
 
@@ -217,27 +270,19 @@ def struck_book(clock: Clock, keys: list[str], profile: dict[str, Any] | None = 
     return sb
 
 
-def test_ice_barrier_is_not_pressed_even_at_the_last(clock: Clock) -> None:
+def test_ice_barrier_is_only_the_very_last_thing(clock: Clock) -> None:
+    """The general rule: under 25% HP, and never raised walking off from a boss."""
     sb = struck_book(clock, ["Magic Sphere", "Ice Barrier"])
-    assert sb.emergency(HURT, clock.now, fighting=True) is None
+    assert sb.emergency(dict(HURT, hp=30000), clock.now, fighting=True) is None
     assert sb.stand_shield(HURT, clock.now) is None
     assert "Ice Barrier" not in {name for name, _when in sb.class_play.flight}
-    assert (sb.skill("Ice Barrier") or {})["use"] == "never"
-
-
-def test_ice_barrier_the_player_keeps_for_emergencies_is_still_pressed(clock: Clock) -> None:
-    sb = struck_book(clock, ["Magic Sphere", "Ice Barrier"], {"skill_use": {"Ice Barrier": "emergency"}})
     got = sb.emergency(HURT, clock.now, fighting=True)
     assert got is not None and got[1] == "Ice Barrier"
 
 
-def test_ice_barrier_on_no_key_is_not_called_missing(clock: Clock) -> None:
-    _g, b, sb = fight(clock, ["Magic Sphere"], [], 0.1)
-    b.lines.clear()
-    sb.told_before = frozenset()
-    sb.tell_missing({"Magic Sphere", "Ice Barrier", "Ice Shield"})
-    said = " ".join(b.lines)
-    assert "Ice Shield" in said and "Ice Barrier" not in said
+def test_the_player_s_never_keeps_ice_barrier_down(clock: Clock) -> None:
+    sb = struck_book(clock, ["Magic Sphere", "Ice Barrier"], {"skill_use": {"Ice Barrier": "never"}})
+    assert sb.emergency(HURT, clock.now, fighting=True) is None
 
 
 SHIELD_KEYS = ["Magic Sphere", "Ice Shield", "Ice Barrier"]
@@ -278,6 +323,26 @@ def test_winter_horn_goes_in_every_fight_not_only_hard_ones(clock: Clock) -> Non
     clock.advance(150.0)                         # (its 2 minutes of cooldown since that short fight)
     got = sb.class_press(FINE, clock.now, (False, 1))       # one small monster
     assert got is not None and got[1] == "Winter Horn"
+
+
+@pytest.mark.parametrize("where", ["a dungeon run", "a dungeon's map"])
+def test_in_a_dungeon_winter_horn_waits_for_a_hard_fight(clock: Clock, monkeypatch: pytest.MonkeyPatch,
+                                                         where: str) -> None:
+    """Two minutes of cooldown: spent on the first monster, it would be missing at the boss."""
+    _g, b, sb = fight(clock, ["Magic Sphere", "Winter Horn"], [], 0.1)
+    clock.advance(150.0)
+    if where == "a dungeon run":
+        b.in_instance = True                                    # type: ignore[attr-defined]
+    else:
+        b.map_id = lambda: 5000                                 # type: ignore[attr-defined]
+
+        def this_dungeon(mid: int | None) -> bool:
+            return mid == 5000
+        monkeypatch.setattr(xpcard, "dungeon_map", this_dungeon)
+    assert sb.class_press(FINE, clock.now, (False, 1)) is None
+    assert sb.buff_now(FINE, clock.now, (False, 1)) is None      # one small monster
+    got = sb.support(FINE, clock.now, (True, 1))                 # a boss
+    assert isinstance(got, tuple) and got[1] == "Winter Horn"
 
 
 def test_winter_horn_on_no_key_is_named(clock: Clock) -> None:

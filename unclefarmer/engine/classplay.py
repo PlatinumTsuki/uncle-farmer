@@ -29,6 +29,8 @@ A profile holds what the skill texts alone can't say:
                  assassin.Play), made for a book of that class.
   ice            the Mage's ice (mage.MageIce: what its freezes hold still, Frost Nova to make
                  room), made for a book of that class, combos on or off.
+  spare_inside   every_fight skills that in a dungeon wait for a hard fight, as the general rule has
+                 them: their long cooldown is kept for the bosses (Winter Horn).
   combo_channels channels a combo of the class can free of their channel (the Elf's Blazing Combo
                  for Pyroblast and Blazing Storm): no check of the monsters' swings, no press burst,
                  ready and pressed past their range once freed - combos on or off, as before.
@@ -133,6 +135,7 @@ class ClassPlay:
     flight: tuple[tuple[str, str], ...] = ()
     ice: type[MageIce] | None = None
     unheard: tuple[str, ...] = ()
+    spare_inside: tuple[str, ...] = ()
 
     def use(self, skill: str) -> Use:
         return self.uses.get(skill, AUTO)
@@ -375,9 +378,9 @@ MAGE = ClassPlay(           # study: reponses 2027-01-01-etude-mage-theorie (ski
         # Also the general emergency, before a teleport (teleshield) and walking off from a boss (flight).
         # The arrow is still held back from a monster's swing while it is up: when it breaks isn't measured
         "Ice Shield": STRUCK,
-        # 10 s of immunity in which we can neither attack, move nor cast, and the bot never takes it off:
-        # not in a fight, nor while walking off from a boss (a player's own "emergency" still presses it)
-        "Ice Barrier": NEVER_FARM,
+        # 10 s of immunity in which we can neither attack, move nor cast: the general emergency, the very
+        # last thing under 25% HP (never raised walking off from a boss, which takes only free shields)
+        "Ice Barrier": AUTO,
         "Retract the Barrier": AUTO,   # never pressed: nothing says Ice Barrier is on us
         "Dispel Magic": AUTO,          # our dispel (dispel_now)
         "Teleportation": AUTO,         # teleports are for travel (teleshield: Ice Shield first)
@@ -390,6 +393,8 @@ MAGE = ClassPlay(           # study: reponses 2027-01-01-etude-mage-theorie (ski
     # measured, it goes into sounds.
     unheard=("Ice Shield", "Cold Winter", "Winter Horn"),
     flight=(("Ice Shield", AT_ONCE),),
+    # 2 minutes of cooldown: spent on a dungeon's first monster, it is missing at the boss
+    spare_inside=("Winter Horn",),
 )
 
 WARRIOR = ClassPlay(        # from the skill texts only, no study yet

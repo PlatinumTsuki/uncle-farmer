@@ -75,6 +75,7 @@ FREE_MARGIN = 0.3          # ... and pressed for this much less than the global 
 BURST_MAX = 1.2          # ... for at most this long (out of range, no target: the cast never comes)
 TRUST_MARGIN = 0.3       # a press taken as cast (unheard) goes on this long past the global cooldown's end...
 TRUST_GCD = 1.5          # ... which, not yet measured, is taken as the longest seen (a Sorceress)
+TRUST_RETRY = 5.0        # a shield taken as cast and never heard of may be raised again this long after, when it matters
 LONG_BUFF = 60.0         # a buff lasting this long (or longer) is kept up all the time
 UNDER_ATTACK = 4.0       # s: HP that fell this recently still counts as being under attack (emergency)
 BUFF_RETRY = 20.0        # a buff press the game didn't cast (no rage, no combos yet) waits this long
@@ -512,6 +513,10 @@ class SkillBook:
         self.dispel_try: tuple[float, int] | None = None   # (press time, debuffs before) of the last dispel
         self.no_dispel: int | None = None    # a debuff count our dispel couldn't lower: not tried again at that count
         self.refused: dict[str, float] = {}  # skill name -> not offered again until (the game wouldn't cast it)
+        # skills the game may cast without a word (classplay unheard): the last press of each (when, our HP %),
+        # and those a cast report was seen of, which the game does say
+        self.blind: dict[str, tuple[float, float | None]] = {}
+        self.reported: set[str] = set()
         # Accumulation points from the T key (agent v22 `points`): rage, marked targets, combos.
         # Between two readings our own confirmed casts move them (rage gained or spent, marks used).
         self.pts = None          # the last reading
@@ -1015,9 +1020,9 @@ class SkillBook:
             combos: combo_rules.Combos | None = getattr(self, "combos", None)
             if combos and combos.of("release"):
                 self._uses_points = True      # fire elements for Ignition
-            if self.ice is not None and combos and self.ice.reads_spikes():
-                self._uses_points = True      # the Mage's ice spikes, for the arrow
-        return self._uses_points
+        # (the Mage's ice spikes, for the arrow: asked each time, only once enough arrows have hit)
+        spikes = self.ice is not None and bool(getattr(self, "combos", None)) and self.ice.reads_spikes()
+        return self._uses_points or spikes
 
     def take_points(self, me: dict[str, Any]) -> None:
         """Fold a new T-key answer from `mem self` in."""
@@ -1375,6 +1380,7 @@ class SkillBook:
         """One cast of ours: its timing, whom it hit, the points it spent or made, its cooldown."""
         name = re.sub(r"^Level \d+ ", "", c["skill"]).strip()
         t = c["t"] / 1000.0
+        self._note_reported(name)
         # Result flag 8 was taken for a damage-over-time tick and 16 for a heal over time. But the game
         # marks with 8 the hit that LAYS a burn, a poison or a bleed: measured 2026-12-10 on an Elf's night
         # (the only report of 115 of 127 Pyroblasts, of every Blazing Storm, of the attack after Ignition:
@@ -1432,6 +1438,12 @@ class SkillBook:
         if self.play is not None:
             self.play.cast(name, t, crit)
 
+    def _note_reported(self, name: str) -> None:
+        """The game does say this cast of a skill it was thought it might not (classplay unheard): from
+        now on a press of it waits for its report, as any other."""
+        if name in self.class_play.unheard:
+            self.__dict__.setdefault("reported", set()).add(name)
+
     def _tell_combos(self, name: str, t: float, target: int | None, crit: bool, touched: int | None,
                      info: Skill) -> None:
         """The combos hear one of our casts, after its cooldown started (a critical hit may end it again:
@@ -1487,8 +1499,11 @@ class SkillBook:
         applog.field(rec)
 
     def note_points_read(self, n: int, at: float) -> None:
-        """A new T-key reading (rage, marks, combos) to the field log (kind "points")."""
+        """A new T-key reading (rage, marks, combos) to the field log (kind "points"), and to the Mage's
+        ice (its spikes)."""
         applog.field({"kind": "points", "who": getattr(self.b, "character", None), "ms": int(at * 1000), "n": n})
+        if self.ice is not None:
+            self.ice.read(n)
 
     def _time_cast(self, name: str, t: float, info: Skill, direct: Sequence[Sequence[int]] = ()) -> None:
         """The global cooldown measured from the gaps between our casts, and the press confirmed."""
@@ -1646,12 +1661,15 @@ class SkillBook:
             return None
         mine = self.support_skills(urgent=True)
         ok_kinds = {"free"} | ({"attack"} if share < 30 else set[str]()) | ({"move"} if share < 25 else set[str]())
-        ready = [x for x in mine if self.shield(x) in ok_kinds and self.ready(x, now)]
+        # (a shield taken as cast and never heard of, our HP falling since: it may not be on us)
+        ready = [x for x in mine if self.shield(x) in ok_kinds and not self.too_early(x, now)
+                 and (self.ready(x, now) or (self.in_doubt(x["name"], now) and self._hurt_since(x["name"], me)))]
         # a shield against magic damage only (the Assassin's Shadow Cloak) helps only if the blows are
         # magic, which the bot can't tell: after the other shields and the big heals
         shields = [x for x in ready if not self.magic_only(x)]
         if shields:
-            x = max(shields, key=lambda x: (self.shield(x) == "free", x.get("cd") or 0))
+            # (one surely ready goes before one in doubt, which the game may only refuse)
+            x = max(shields, key=lambda x: (self.ready(x, now), self.shield(x) == "free", x.get("cd") or 0))
             if x.get("no_gcd") or not self.gcd_wait(now):
                 return self.press_support(x, now)
         big = [x for x in mine if self.big_heal(x) and self.ready(x, now)]
@@ -1757,8 +1775,6 @@ class SkillBook:
             if self.use_of(name) == "never":
                 continue          # the player doesn't want it used: not missing
             x: dict[str, Any] = info.get(name) or {}
-            if self.use_of(name) == "auto" and self.class_play.use(name) == classplay.NEVER_FARM and self.shield(x):
-                continue          # a shield the class profile never presses (Ice Barrier) needs no key
             needs = dict(self.class_play.wants_on_keys).get(name)
             if (self.quick_heal(x) or self.big_heal(x) or self.shield(x) or self.self_dispel(x) or self.long_buff(x)
                     or self.free_buff(x) or (needs is not None and keyed & set(needs))):
@@ -1807,13 +1823,15 @@ class SkillBook:
         if not getattr(self, "quiet", False) and line not in self.told_before:
             self.b.log(line, speak=speak)
 
-    def press_support(self, x: Skill, now: float, *, by_keys: bool = False) -> Press | None:
+    def press_support(self, x: Skill, now: float, *, by_keys: bool = False,
+                      repeated: bool = False) -> Press | None:
         """Get the page (bring) and record the press; the stationary key for a skill aimed at us. by_keys:
-        the press goes by the keyboard (a Shift cast), which casts what the page that is up holds."""
+        the press goes by the keyboard (a Shift cast), which casts what the page that is up holds.
+        repeated: the caller presses it again until the game casts it (pressed)."""
         ready = (self.page() == x["page"] or self.flip_to(x["page"])) if by_keys else self.bring(x["page"])
         if not ready:
             return None
-        self.pressed(x, now)
+        self.pressed(x, now, repeated=repeated)
         return x.get("still") or x["key"], x["name"]
 
     def dispel_now(self, me: dict[str, Any], now: float) -> Press | None:
@@ -1874,7 +1892,7 @@ class SkillBook:
         for x in self.support_skills():
             name = x["name"]
             if (not self.ready(x, now) or now - self.buff_tried.get(name, 0) < BUFF_RETRY
-                    or not self.affordable(x, now)):
+                    or not self.affordable(x, now) or self.too_early(x, now)):
                 continue
             last = self.used.get(name, 0)
             if not fight and self.buff_tried.get(name, 0) > last + 0.5:
@@ -2059,6 +2077,21 @@ class SkillBook:
             return "wait"
         return self.dispel_now(me, now) or self.class_press(me, now, fight) or self.buff_now(me, now, fight)
 
+    def _not_yet(self, x: Skill, now: float) -> bool:
+        """The class profile's press of x waits: sent once now it would go unheard (too_early), or we are
+        in a dungeon and it is kept for a hard fight there (spare_inside: buff_now has it)."""
+        return self.too_early(x, now) or (x["name"] in self.class_play.spare_inside and self._inside())
+
+    def _inside(self) -> bool:
+        """In a dungeon: a dungeon run, or farming on a dungeon's map."""
+        if getattr(self.b, "in_instance", False):
+            return True
+        map_id: Callable[[], int | None] | None = getattr(self.b, "map_id", None)
+        if map_id is None:
+            return False
+        from . import xpcard
+        return xpcard.dungeon_map(map_id())
+
     @staticmethod
     def class_pressed(x: Skill) -> bool:
         """The class profile presses this one itself in a fight (classplay PRESSED)."""
@@ -2104,7 +2137,8 @@ class SkillBook:
             if name in self.class_play.sounds and not self.silent(name) and not free:
                 continue          # its sound can't be heard: each press would be a lost burst
             if (not self.ready(x, now) or now - self.buff_tried.get(name, 0) < BUFF_RETRY
-                    or not self.affordable(x, now) or now - self.used.get(name, 0) < (self.duration(x) or 0)):
+                    or not self.affordable(x, now) or now - self.used.get(name, 0) < (self.duration(x) or 0)
+                    or self._not_yet(x, now)):
                 continue
             if rule.kind == "last_resort":
                 if hp_pct(me) >= rule.below:
@@ -2165,14 +2199,13 @@ class SkillBook:
             self._healer = min(cands, key=lambda x: (x.get("mana_pct") or 99, x["page"]), default=None)
         return self._healer
 
-    def ready_in(self, now: float, *, burst: bool = False, single: bool = False) -> float:
+    def ready_in(self, now: float, *, burst: bool = False) -> float:
         """Seconds until a press can be cast. Every character has its own global cooldown - the
         shortest gap between two of its casts, measured from the game's cast reports (a Warrior
         ~1.0 s, a Hunter ~1.2 s, a Sorceress ~1.5 s; buffs that speed attacks shorten it) - and it
         runs from the game's last cast, not from our key press. A press the game didn't take is
         tried again soon. Only a press repeated until the game casts it (burst) goes early: one sent
-        once, before the cooldown ends, is simply refused. single: not a moment early, whatever the
-        pick."""
+        once, before the cooldown ends, is simply refused."""
         if not self.confirm:
             return 0.0
         pending_wait = 0.0
@@ -2182,7 +2215,7 @@ class SkillBook:
                                 if name not in self.class_play.releases and not (self.skill(name) or {}).get("no_gcd")),
                                default=0.0)
         if self.press_confirmed:
-            repeated = not single and (burst or self.burst_pick) and self.b.p.get("press_burst", True)
+            repeated = (burst or self.burst_pick) and self.b.p.get("press_burst", True)
             early = BURST_EARLY if repeated else 0.0
             gcd = self.gcd() * (self.combos.gcd_factor(now) if self.combos else 1.0)
             return max(0.0, pending_wait, self.last_cast + gcd - self.lead() - early - now)
@@ -2204,8 +2237,52 @@ class SkillBook:
 
     def unheard(self, name: str) -> bool:
         """A skill of ours the game may cast without a word (classplay unheard), with no sound of it to
-        hear either: taken as cast when pressed."""
-        return self.confirm and name in self.class_play.unheard and not self.silent(name)
+        hear either and no cast report of it ever seen: taken as cast when pressed."""
+        return (name in self.class_play.unheard and self.confirm and not self.silent(name)
+                and name not in self.__dict__.get("reported", ()))
+
+    def _us(self) -> dict[str, Any]:
+        """Our own record now (the bot's `mem self`), {} with a bot that has none (a test's)."""
+        look: Callable[[], dict[str, Any]] | None = getattr(self.b, "me", None)
+        return look() if callable(look) else {}
+
+    def _repeating(self) -> bool:
+        """The press being picked is repeated until the game casts it (ready_in)."""
+        return self.burst_pick and bool(self.b.p.get("press_burst", True))
+
+    def early_wait(self, x: Skill, now: float) -> float:
+        """Seconds before a press of x sent once can go: for a skill taken as cast (unheard), inside the
+        global cooldown the game would refuse it and nothing would say so."""
+        if x.get("no_gcd") or not self.unheard(x["name"]):
+            return 0.0
+        wait = self._global_cooldown_over(now) - self.lead() - now
+        return wait if wait > 1e-6 else 0.0
+
+    def too_early(self, x: Skill, now: float) -> bool:
+        """x can't go as a single press yet (early_wait); a press that is repeated can."""
+        return not self._repeating() and self.early_wait(x, now) > 0
+
+    def in_doubt(self, name: str, now: float) -> bool:
+        """A skill taken as cast and never reported, last pressed at least TRUST_RETRY ago: the game may
+        have refused it without a word (a silence, say), so it may be pressed again when it matters."""
+        blind: dict[str, tuple[float, float | None]] = getattr(self, "blind", {})  # (a test's book: none)
+        sent = blind.get(name)
+        return sent is not None and self.unheard(name) and now - sent[0] >= TRUST_RETRY
+
+    def _hurt_since(self, name: str, me: dict[str, Any]) -> bool:
+        """Our HP is under what it was at that press: a shield raised then isn't taking the blows."""
+        blind: dict[str, tuple[float, float | None]] = getattr(self, "blind", {})
+        sent = blind.get(name)
+        return sent is not None and sent[1] is not None and hp_pct(me) < sent[1]
+
+    def _may_trust(self, x: Skill, now: float, us: dict[str, Any], repeated: bool) -> bool:
+        """Is a press of x that nothing will report likely to go off? Not while our walking speed is 0 (a
+        monster's stun may hold us) or our MP, as last read, can't pay for it, nor a press sent once
+        inside the global cooldown. One not trusted waits for its report, and is tried again."""
+        magic: tuple[float, float] | None = getattr(self.b, "heal_magic", None)
+        if us.get("speed") == 0 or (isinstance(magic, tuple) and magic_short(x, *magic)):
+            return False
+        return repeated or self.early_wait(x, now) <= 0
 
     def press_until(self, name: str) -> float | None:
         """For a press of name taken as cast: until when presses of it go on (the end of the global
@@ -2240,10 +2317,20 @@ class SkillBook:
         measured = sum(1 for x in samples if 0.3 < x < 5) >= 4
         return base + (self.gcd() if measured else max(self.gcd(), TRUST_GCD))
 
-    def pressed(self, choice: Skill, now: float) -> None:
-        if self.unheard(choice["name"]):
-            self._take_on_trust(choice, now)
-            return
+    def pressed(self, choice: Skill, now: float, *, repeated: bool = False) -> None:
+        """Record a press of choice. repeated: its caller presses it again until the game casts it, as
+        the fight does with what it picks for a burst."""
+        name = choice["name"]
+        if self.unheard(name):
+            us = self._us()
+            self.__dict__.setdefault("blind", {})[name] = (now, hp_pct(us) if us.get("maxhp") else None)
+            if self._may_trust(choice, now, us, repeated or self._repeating()):
+                self._take_on_trust(choice, now)
+                return
+            # not taken on trust: its refusal window alone holds it back, not a buff's long wait (BUFF_RETRY)
+            self.__dict__.get("buff_tried", {}).pop(name, None)
+        if self.trusted is not None and self.trusted[0] == name:
+            self.trusted = None           # (this press waits for its report, as any other)
         if choice["name"] in self.class_play.combo_channels:
             self.available_to_channel_without_penalty = False
             if self.combos:
