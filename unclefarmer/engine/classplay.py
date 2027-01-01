@@ -12,6 +12,9 @@ A profile holds what the skill texts alone can't say:
   sounds         skills the game casts without any cast report (IN op=41): the sound it plays
                  for them when they go off is the only sign (the agent's `sounds`). Measured in
                  game, one skill at a time, on a quiet map.
+  unheard        skills for ourselves that the game may cast without a cast report and whose sound
+                 isn't measured: pressed once, never in a burst that waits for a report, and taken
+                 as cast, so that their cooldown runs from the press (SkillBook.unheard).
   wants_on_keys  (skill, [skills that make it worth a key]): named once when learned but on
                  no key, as the class's heals and buffs are.
   flight         (skill, when) raised while we walk off from a boss (engine/bossflight), when on
@@ -129,6 +132,7 @@ class ClassPlay:
     combo_least: Mapping[str, int] = field(default_factory=dict[str, int])
     flight: tuple[tuple[str, str], ...] = ()
     ice: type[MageIce] | None = None
+    unheard: tuple[str, ...] = ()
 
     def use(self, skill: str) -> Use:
         return self.uses.get(skill, AUTO)
@@ -377,6 +381,10 @@ MAGE = ClassPlay(           # study: reponses 2027-01-01-etude-mage-theorie (ski
         "Teleportation Portal": AUTO,
     },
     combos=MAGE_RULES,
+    # No sound of the Mage is measured yet, and every self defence and small buff measured on the other
+    # classes goes without a cast report: one press each, their cooldown trusted. Once a sound is
+    # measured, it goes into sounds.
+    unheard=("Ice Shield", "Cold Winter", "Winter Horn"),
 )
 
 WARRIOR = ClassPlay(        # from the skill texts only, no study yet

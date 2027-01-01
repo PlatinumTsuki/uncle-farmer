@@ -73,6 +73,8 @@ SLOT_GAP = 0.08          # the same through agent 45's `slot`: a key's 30 ms hol
 CHANNEL_RETRIES = 2        # a free channel no press of which cast is pressed again this often
 FREE_MARGIN = 0.3          # ... and pressed for this much less than the global cooldown (free_burst_time)
 BURST_MAX = 1.2          # ... for at most this long (out of range, no target: the cast never comes)
+TRUST_MARGIN = 0.3       # a press taken as cast (unheard) goes on this long past the global cooldown's end...
+TRUST_GCD = 1.5          # ... which, not yet measured, is taken as the longest seen (a Sorceress)
 LONG_BUFF = 60.0         # a buff lasting this long (or longer) is kept up all the time
 UNDER_ATTACK = 4.0       # s: HP that fell this recently still counts as being under attack (emergency)
 BUFF_RETRY = 20.0        # a buff press the game didn't cast (no rage, no combos yet) waits this long
@@ -446,6 +448,8 @@ class SkillBook:
     target_id: int | None = None
     on_the_move = False      # picking for a shot on the way: instant skills only (move_shot)
     ring_press: str | None = None    # a skill the last pick chose to go off round us (the Mage's ice), until the next
+    # the last press taken as cast without a report (unheard): the skill, and until when presses of it go on
+    trusted: tuple[str, float] | None = None
     moving_fight = False     # ... in a whole fight on the way: its instant buffs too (fighting._OnTheWay)
     cls: str | None = None                       # the character's class, from its learned skills
     hearing = False                              # the run's connection hears the silent skills' sounds (load)
@@ -2161,13 +2165,14 @@ class SkillBook:
             self._healer = min(cands, key=lambda x: (x.get("mana_pct") or 99, x["page"]), default=None)
         return self._healer
 
-    def ready_in(self, now: float, *, burst: bool = False) -> float:
+    def ready_in(self, now: float, *, burst: bool = False, single: bool = False) -> float:
         """Seconds until a press can be cast. Every character has its own global cooldown - the
         shortest gap between two of its casts, measured from the game's cast reports (a Warrior
         ~1.0 s, a Hunter ~1.2 s, a Sorceress ~1.5 s; buffs that speed attacks shorten it) - and it
         runs from the game's last cast, not from our key press. A press the game didn't take is
         tried again soon. Only a press repeated until the game casts it (burst) goes early: one sent
-        once, before the cooldown ends, is simply refused."""
+        once, before the cooldown ends, is simply refused. single: not a moment early, whatever the
+        pick."""
         if not self.confirm:
             return 0.0
         pending_wait = 0.0
@@ -2177,7 +2182,7 @@ class SkillBook:
                                 if name not in self.class_play.releases and not (self.skill(name) or {}).get("no_gcd")),
                                default=0.0)
         if self.press_confirmed:
-            repeated = (burst or self.burst_pick) and self.b.p.get("press_burst", True)
+            repeated = not single and (burst or self.burst_pick) and self.b.p.get("press_burst", True)
             early = BURST_EARLY if repeated else 0.0
             gcd = self.gcd() * (self.combos.gcd_factor(now) if self.combos else 1.0)
             return max(0.0, pending_wait, self.last_cast + gcd - self.lead() - early - now)
@@ -2197,7 +2202,48 @@ class SkillBook:
         """True while the game's global cooldown from our last cast still runs."""
         return self.ready_in(now) > 0
 
+    def unheard(self, name: str) -> bool:
+        """A skill of ours the game may cast without a word (classplay unheard), with no sound of it to
+        hear either: taken as cast when pressed."""
+        return self.confirm and name in self.class_play.unheard and not self.silent(name)
+
+    def press_until(self, name: str) -> float | None:
+        """For a press of name taken as cast: until when presses of it go on (the end of the global
+        cooldown, should it have gone a moment early). None for any other press."""
+        return self.trusted[1] if self.trusted is not None and self.trusted[0] == name else None
+
+    def _take_on_trust(self, choice: Skill, now: float) -> None:
+        """No report or sound will say this press cast: its cooldown runs from now, so it isn't
+        pressed again and again. Inside the global cooldown its presses go on until that cooldown is
+        over, with a margin (the game refuses the early ones), and the next attack is timed as after a
+        cast that went off then."""
+        name = choice["name"]
+        self.used[name] = self.used[self.cd_group(choice)] = now
+        applog.field({"kind": "unheard_press", "who": getattr(self.b, "character", None), "ms": int(now * 1000),
+                      "skill": name})
+        if choice.get("no_gcd"):
+            self.trusted = (name, now)
+            return
+        free = self._global_cooldown_over(now)
+        self.trusted = (name, now if free <= now else free + TRUST_MARGIN)
+        self.last_press, self.last_press_skill, self.burst_sent_at = now, name, None
+        self.last_cast = max(now, free) + self.lead()      # (about when its report would have come)
+        self.press_confirmed = True
+
+    def _global_cooldown_over(self, now: float) -> float:
+        """When the game takes a press again: a global cooldown after our last cast, or after a press
+        still unreported. While too few casts have measured it, the longest one seen (TRUST_GCD)."""
+        base = self.last_cast if self.press_confirmed else max(self.last_cast, self.last_press)
+        if not base:
+            return now
+        samples = self.gaps if self.paced_gaps is None else self.paced_gaps
+        measured = sum(1 for x in samples if 0.3 < x < 5) >= 4
+        return base + (self.gcd() if measured else max(self.gcd(), TRUST_GCD))
+
     def pressed(self, choice: Skill, now: float) -> None:
+        if self.unheard(choice["name"]):
+            self._take_on_trust(choice, now)
+            return
         if choice["name"] in self.class_play.combo_channels:
             self.available_to_channel_without_penalty = False
             if self.combos:

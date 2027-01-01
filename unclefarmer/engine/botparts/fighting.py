@@ -916,7 +916,8 @@ class FightingMixin(Parts):
         another player, anything - with False. A fight's burst names its skill (burst_skill): a
         silent one (no cast report, combat.SkillBook.silent) is cast once the game plays its sound
         - a press outside the global cooldown never moves press_confirmed, which alone would stop
-        the burst at once."""
+        the burst at once. One the book takes as cast without a word (press_until) is pressed
+        until its global cooldown is over, and no more."""
         sb = self.skillbook
         if sb is None:          # only a fight with smart skills bursts (_fight_burst)
             raise RuntimeError("a burst needs the skill book")
@@ -928,10 +929,15 @@ class FightingMixin(Parts):
         silent = getattr(sb, "silent", None)
         heard = name is not None and callable(silent) and bool(silent(name))
         since = sb.pending.get(name, start) - combat.SOUND_EARLY if heard and name is not None else start
+        trusted: Callable[[str], float | None] | None = getattr(sb, "press_until", None)   # (a test's book)
+        until = trusted(name) if name is not None and trusted is not None else None
+        if until is not None:
+            longest = max(longest, until - start + combat.BURST_GAP * 4)
         n = 0
         while self.clock.time() - start < longest:
             if n and self.burst_check is not None and not self.burst_check():
                 return False
+            last = until is not None and self.clock.time() >= until
             slotted = self.press_slot(key)
             plain = None if slotted else keyboard_key(self, key)    # (None: its page wouldn't turn up)
             if plain is not None:
@@ -942,10 +948,12 @@ class FightingMixin(Parts):
                 note = getattr(sb, "note_first_burst_send", None)
                 if callable(note):
                     note(self.clock.time())
+            if last:
+                return True           # pressed after the cooldown ended: nothing more will tell
             if self.clock.wait(self.stop_event, combat.SLOT_GAP if slotted else combat.BURST_GAP):
                 raise Stopped(_("stopped by you"), final=True)
             n += 1
-            if slotted or n % 2 == 0:     # a key's cast report is a round trip: every other press
+            if until is None and (slotted or n % 2 == 0):  # a key's cast report is a round trip: every other press
                 sb.read_casts(me_id)
                 if (sb.cast_since(name, since) if heard and name is not None else sb.press_confirmed):
                     return True
@@ -2143,6 +2151,11 @@ class _OnTheWay:
         b.key(picked[0])
         f.i += 1
         self.pressed_at = b.clock.time()
+        until = sb.press_until(picked[1])
+        if until is not None:                         # (taken as cast: pressed on only until its cooldown ends)
+            if until > self.pressed_at and _bursts(b.p, sb):
+                self.trying = (picked[0], picked[1], now)
+            return
         if sb.press_confirmed:                        # (a skill outside the global cooldown waits for nothing)
             return
         self.sent_once = not _bursts(b.p, sb)
@@ -2157,7 +2170,14 @@ class _OnTheWay:
         skill = sb.skill(name) or {"name": name}
         free = name in classplay.of(sb.cls).combo_channels      # (only ever picked freed of its channel)
         sb.read_casts(f.snap["self"].get("id"))
-        if sb.press_confirmed:
+        until = sb.press_until(name)
+        if until is not None:              # taken as cast: a last press once its cooldown ended
+            if now >= until or now - self.pressed_at >= self.PRESS_AGAIN:
+                b.key(key)
+                self.pressed_at = b.clock.time()
+                if now >= until:
+                    self.trying = None
+        elif sb.press_confirmed:
             self.trying, f.refused_run = None, 0
             self.shots += 1
         elif now - since >= (sb.free_burst_time() if free else combat.BURST_MAX):
