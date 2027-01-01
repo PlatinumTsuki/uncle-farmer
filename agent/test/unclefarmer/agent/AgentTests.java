@@ -1078,8 +1078,16 @@ public final class AgentTests {
                 "automatic login validates the saved server");
         eq(StateServer.handle("slot 1", armed, mine, guarded), "error: the attack page can't be read",
                 "slot without a game says so instead of throwing");
-        eq(StateServer.handle("slot 11", armed, mine, guarded), "error: slot 1-10", "a key number, not a page-2 slot");
-        eq(StateServer.handle("slot 2 sideways", armed, mine, guarded), "error: slot <1-10> [sustain] [lock]",
+        check(StateServer.handle("slot 11", armed, mine, guarded).startsWith("error: nowin"),
+                "a second-page slot needs no attack page, only the game");
+        eq(StateServer.handle("slot 21", armed, mine, guarded), "error: slot 1-20", "past the second page");
+        eq(StateServer.handle("slot 0", armed, mine, guarded), "error: slot 1-20", "no slot 0 either");
+        eq(Act.slotFor(3, 0), 3, "key 3 on page 1 is slot 3");
+        eq(Act.slotFor(3, 1), 13, "... and slot 13 with page 2 up, as the game's own key does");
+        eq(Act.slotFor(13, 0), 13, "slot 13 is the second page's key 3 whatever page is up");
+        eq(Act.slotFor(20, -1), 20, "... even one that can't be read");
+        eq(Act.slotFor(10, -1), -1, "a key number needs the page");
+        eq(StateServer.handle("slot 2 sideways", armed, mine, guarded), "error: slot <1-20> [sustain] [lock]",
                 "slot with a word it doesn't know");
         eq(StateServer.handle("slot x", armed, mine, guarded), "bad number in: slot x", "slot a bad number");
         check(StateServer.handle("use 5", armed, mine, guarded).startsWith("error: nowin"),

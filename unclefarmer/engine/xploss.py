@@ -829,7 +829,7 @@ class _Run:
         b = self.b
         if self.attack is None:
             self.attack = attack_key(b)
-            b.log(_("attacking guards with the {key} key", key=self.attack[0]))
+            b.log(_("attacking guards with the {key} key", key=self.attack[0].replace(combat.PAGE_TWO, "")))
         key, page, rng = self.attack
         far = float(rng) if rng else float(b.reach())
         reach = max(1.5, min(far, 18.0) - 0.5)
@@ -854,8 +854,8 @@ class _Run:
             b.log(_("can't select the guard: {why}", why=reply))
             return None
         sb = b.skillbook
-        if page is not None and sb is not None and sb.page() != page:
-            sb.flip_to(page)              # the basic attack sits on the other skill page
+        if page is not None and sb is not None:
+            sb.bring(page)                # the basic attack sits on the other skill page
         b.key(key)
         return key
 

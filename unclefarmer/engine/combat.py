@@ -39,6 +39,10 @@ if TYPE_CHECKING:
 Skill = dict[str, Any]
 Press = tuple[str, str]          # (key, skill name) to press
 
+# Marks a key of the second skill page that is pressed as its own slot (11-20), with no page turn
+# ("page2+j", "alt+page2+j": SkillBook.by_slot, agent 92). The keyboard never gets it (keys.keyboard_key).
+PAGE_TWO = "page2+"
+
 DEFAULT_KEYS = gamekeys.ATTACK_DEFAULTS
 PACK_RADIUS = 8.0        # monsters this close to the target count as one pack
 # What an area skill hits, by the shape its own text gives (every class's, data/skills.json):
@@ -596,9 +600,8 @@ class SkillBook:
     def _lacks_storm(self, v: _PickView) -> bool:
         """No Blazing Storm for the bot to press: on no key, set to Never, or on a page that can't be
         turned to. The Elf's freed channel is then Pyroblast, whatever the pack."""
-        pages = (v.up, 1 - v.up) if self.can_flip else (v.up,)
-        storm = next((s for pg in pages for s in self.slots.get(pg, []) if s["name"] == elf_combos.BLAZING_STORM),
-                     None)
+        storm = next((s for pg in self.pages(v.up) for s in self.slots.get(pg, [])
+                      if s["name"] == elf_combos.BLAZING_STORM), None)
         return storm is None or not self.allowed(storm, self.low_hp(v.me))
 
     def _channel_pack(self, v: _PickView) -> int:
@@ -655,7 +658,7 @@ class SkillBook:
                     self.page_two.append(name)
                 continue
             s = dict(info.get(name, {"name": name, "role": "single_target"}))
-            s["key"] = keys[n]
+            s["key"] = (PAGE_TWO if self.by_slot(page) else "") + keys[n]
             s["slot"] = i
             s["use"] = self.use_of(name)
             rule = self.class_play.use(name)
@@ -848,12 +851,18 @@ class SkillBook:
         return hp_pct(me) < max(p.get("emergency_below", 50), p.get("defend_below", 40))
 
     def follow_key(self) -> str | None:
-        """The key that walks us to the target and hits it there: the base attack (the hardest
-        hitter on the page that is up if there are several) on its follow key. None without one."""
+        """The key that walks us to the target and hits it there: the base attack on the page that is
+        up (else on the second page, where it is pressed by its slot), on its follow key. None without
+        one."""
         up = self.page()
-        base = [x for pg in sorted(self.slots, key=lambda pg: pg != up) for x in self.slots[pg]
-                if x.get("role") == "base_attack" and self.allowed(x)]
-        return base[0]["key"] if base and base[0] in self.slots.get(up, []) else None
+        for pg in (up, 1 - up):
+            if pg != up and not self.by_slot(pg):
+                continue
+            base = [x for x in self.slots.get(pg, []) if x.get("role") == "base_attack" and self.allowed(x)]
+            if base:
+                key: str = base[0]["key"]
+                return key
+        return None
 
     def page(self) -> int:
         now = clock_for(self.b).time()
@@ -882,6 +891,23 @@ class SkillBook:
                 return False
             self.b.sleep(0.15)
         return self.page() == want
+
+    def by_slot(self, page: int) -> bool:
+        """Skills of this page are pressed as their slots whatever page is up: the second page's, while
+        the bot presses slots and the agent takes 11-20 (agent 92). Else the page key turns to them."""
+        return (page == 1 and bool(getattr(self.b, "agent_slots", False))
+                and bool(getattr(self.b, "agent_page_slots", False)))
+
+    def bring(self, page: int) -> bool:
+        """Make a skill of this page pressable with a press of its key: nothing to do for a page pressed
+        by slot or already up, else the page is turned to. False if it can't be. A Shift cast goes by
+        the keyboard whatever the page, and needs its page up (press_support's by_keys)."""
+        return self.by_slot(page) or self.page() == page or self.flip_to(page)
+
+    def pages(self, up: int) -> list[int]:
+        """The pages whose skills can be pressed now, the one up first."""
+        other = 1 - up
+        return [up, other] if self.can_flip or self.by_slot(other) else [up]
 
     @staticmethod
     def cd_group(s: Skill) -> str:
@@ -1063,7 +1089,7 @@ class SkillBook:
         up = self.page()
         return any(s["name"] in self.class_play.mark_shots and self.affordable(s, now) and self.allowed(s)
                    and self.ready(s, now) and self.reaches(s, dist)
-                   for pg, row in self.slots.items() if pg == up or self.can_flip for s in row)
+                   for pg in self.pages(up) for s in self.slots.get(pg, []))
 
     def free_burst_time(self) -> float:
         """How long to keep pressing a channel a combo freed of its channel. It is instant, and pressed
@@ -1723,7 +1749,7 @@ class SkillBook:
                 elif target is None or not self._aim_alive(target, look, now) or not self.reaches(
                         x, math.hypot(target["x"] - me["x"], target["y"] - me["y"])):
                     continue
-                if self.page() != pg and not self.flip_to(pg):
+                if not self.bring(pg):
                     continue
                 self.buff_tried[name] = now
                 self.pressed(x, now)
@@ -1794,9 +1820,11 @@ class SkillBook:
         if not getattr(self, "quiet", False) and line not in self.told_before:
             self.b.log(line, speak=speak)
 
-    def press_support(self, x: Skill, now: float) -> Press | None:
-        """Get the page and record the press; the stationary key for a skill aimed at us."""
-        if self.page() != x["page"] and not self.flip_to(x["page"]):
+    def press_support(self, x: Skill, now: float, *, by_keys: bool = False) -> Press | None:
+        """Get the page (bring) and record the press; the stationary key for a skill aimed at us. by_keys:
+        the press goes by the keyboard (a Shift cast), which casts what the page that is up holds."""
+        ready = (self.page() == x["page"] or self.flip_to(x["page"])) if by_keys else self.bring(x["page"])
+        if not ready:
             return None
         self.pressed(x, now)
         return x.get("still") or x["key"], x["name"]
@@ -1826,7 +1854,7 @@ class SkillBook:
             return None
         x = min(cands, key=lambda x: (x.get("mana_pct") or 99, x.get("cd") or 0))
         self.dispel_try = (now, n)
-        press = self.press_support(x, now)
+        press = self.press_support(x, now, by_keys=True)
         return press and (self.self_key(x), press[1])
 
     @staticmethod
@@ -2017,8 +2045,8 @@ class SkillBook:
         return cands[0] if cands else None
 
     def press_leap(self, x: Skill, now: float) -> Press | None:
-        """Get the leap's page up and record the press: (key, name), or None."""
-        if self.page() != x["page"] and not self.flip_to(x["page"]):
+        """Get the leap's page (bring) and record the press: (key, name), or None."""
+        if not self.bring(x["page"]):
             return None
         self.pressed(x, now)
         return x["key"], x["name"]
@@ -2409,11 +2437,10 @@ class SkillBook:
     def _usable(self, up: int, urgent: bool, now: float) -> tuple[list[Skill], list[Skill]]:
         """(skills the bot may pick now, the player's "whenever ready" ones), from both pages; a
         skill on both counts as on the page that is up (no flip needed for it)."""
-        pages = [up] + ([1 - up] if self.can_flip else [])
         skills: list[Skill] = []
         seen: set[str] = set()
         wanted: list[Skill] = []
-        for pg in pages:
+        for pg in self.pages(up):
             for s in self.slots.get(pg, []):
                 if (s["name"] in seen or not self.allowed(s, urgent) or not self.ready(s, now)
                         or not self.affordable(s, now)):
@@ -2495,7 +2522,7 @@ class SkillBook:
         pick = max(mine, key=lambda s: (v.score(s), s["page"] == v.up))
         if pick.get("role") not in SELF_ROLES:
             return True, self._press_pick(pick, v.skills, v.up, v.now, v.in_range, target_check=target_check)
-        if pick["page"] == v.up or self.flip_to(pick["page"]):
+        if pick["page"] == v.up or self.bring(pick["page"]):
             self.pressed(pick, v.now)
             return True, (pick.get("still") or pick["key"], pick["name"])
         return False, None
@@ -2644,9 +2671,9 @@ class SkillBook:
     def _press_pick(self, choice: Skill, skills: list[Skill], up: int, now: float,
                     in_range: Callable[[Skill], bool], *, ignition: Skill | None = None,
                     target_check: Callable[[Skill], bool] | None = None) -> Press | None:
-        """Get the chosen skill's page up (else the best of its kind on this page) and record the
+        """Get the chosen skill's page (bring; else the best of its kind on this page) and record the
         press: (key, name), or None."""
-        if choice["page"] != up and not self.flip_to(choice["page"]):
+        if choice["page"] != up and not self.bring(choice["page"]):
             # can't reach it: the best of the same kind on this page, else nothing special
             same = [s for s in skills if s["page"] == up and s.get("role") == choice.get("role") and in_range(s)]
             if not same:
@@ -2667,7 +2694,7 @@ class SkillBook:
         if (ignition is not None and self.combos and chain is not None and in_range(ignition)
                 and (not self.b.p.get("points_key") or self.points(now) is not None)
                 and chain.ignition_before(choice, self.points(now) if self.class_play.resource == "elements" else None)
-                and (ignition["page"] == choice["page"] or self.flip_to(ignition["page"]))):
+                and (ignition["page"] == choice["page"] or self.bring(ignition["page"]))):
             if ignition["page"] != choice["page"] and target_check is not None and not target_check(choice):
                 return None
             for channel in self.class_play.combo_channels:

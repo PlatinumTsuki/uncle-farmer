@@ -860,8 +860,7 @@ class TravelMixin(Parts):
                 return selected
             return "space"
         sb, x = slot
-        page = (x["slot"] - 1) // 10
-        if sb.page() != page and not sb.flip_to(page):
+        if not sb.bring((x["slot"] - 1) // 10):
             return False
         return str(x.get("still") or x["key"])
 

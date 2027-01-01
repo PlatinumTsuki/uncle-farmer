@@ -163,6 +163,9 @@ class Book:
         self.at = want
         return True
 
+    def bring(self, want: int) -> bool:         # an agent without second-page slots: the page is turned
+        return self.at == want or self.flip_to(want)
+
 
 class Caster(TravelBot):
     def __init__(self) -> None:

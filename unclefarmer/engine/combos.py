@@ -310,7 +310,8 @@ class Combos:
             first = self.book.skill(a)
             if first is None or first.get("use") in ("never", "emergency"):
                 continue
-            if not self.book.can_flip and a not in {x["name"] for x in self.book.slots.get(self.book.page(), [])}:
+            if not self.book.can_flip and a not in {x["name"] for pg in self.book.pages(self.book.page())
+                                                    for x in self.book.slots.get(pg, [])}:
                 continue
             if self.primed.get(b, 0.0) < now:
                 out.add(b)

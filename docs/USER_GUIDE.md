@@ -1158,7 +1158,7 @@ If there is no empty skill key for a skill the bot needs, it cannot cast that sk
 
 **Skill page 2**
 
-The game has two pages of skill keys, and the bot uses both: it turns the page for a skill on page 2, and back. If you never use page 2, tick **Use only the skills of page 1 (never turn to skill page 2)** under **Character → Settings → Fighting** (unticked by default). Then:
+The game has two pages of skill keys, and the bot uses both. It presses a skill of page 2 without turning the page, through the game's own key method (with **Press skills through the game, not the keyboard** ticked, as it is by default, and a game restarted since this version). The page is still turned for a cast on yourself with Shift (a dispel), to put a skill on a key, and back to page 1 for a skill of page 1 when page 2 is up. If you don't want page 2 used at all, tick **Use only the skills of page 1 (never turn to skill page 2)** under **Character → Settings → Fighting** (unticked by default). Then:
 
 - the skills on page 2 are left alone: no fight, trip or guard uses them, so the bot never turns the page there. The log names them once: "skill page 2 left alone (only the skills of page 1 are used): ...";
 - the empty keys the bot fills are those of page 1 only. A heal, shield, dispel or buff it needs that is only on page 2 is put on an empty key of page 1 if one is free (a teleport skill for a trip is never put on a key: it is opened from the skills panel when it is on none); else it says what is missing, as above. Attack skills are never moved: put the ones you want on page 1;

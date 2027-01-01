@@ -19,7 +19,7 @@ from .. import (assassin, beasts, bosses, bossrange, classplay, combat, fieldnot
 from .base import (MOVE_SHOT_REACH, STOPPING, LosingFight, NoWay, Respawned, Stopped, agent_strike, in_secret_room,
                    note_failure, skill_things, snap_map)
 from ...link import GameLink
-from .keys import game_attack_keys
+from .keys import game_attack_keys, keyboard_key
 from .parts import as_bot, Parts
 
 
@@ -932,10 +932,11 @@ class FightingMixin(Parts):
             if n and self.burst_check is not None and not self.burst_check():
                 return False
             slotted = self.press_slot(key)
-            if not slotted:
-                r = self._game.send("key %s 30" % key)
+            plain = None if slotted else keyboard_key(self, key)    # (None: its page wouldn't turn up)
+            if plain is not None:
+                r = self._game.send("key %s 30" % plain)
                 if not r.startswith("tapped"):
-                    raise Stopped(_("key {key} didn't work: {why}", key=key, why=r), final=True)
+                    raise Stopped(_("key {key} didn't work: {why}", key=plain, why=r), final=True)
             if not n:
                 note = getattr(sb, "note_first_burst_send", None)
                 if callable(note):
@@ -1711,11 +1712,14 @@ class FightingMixin(Parts):
     @staticmethod
     def _standing_press(sb: "combat.SkillBook | None", press: combat.Press, stand: bool) -> combat.Press:
         """With stand, the same skill on its stationary key: no walk to the target. Only the follow
-        key of the page that is up is swapped (the same skill may sit elsewhere on the other page; a
-        heal or dispel keeps its own key)."""
+        key it is pressed on is swapped, on the page that is up first (the same skill may sit elsewhere
+        on the other page; a second-page skill pressed by its slot is found there; a heal or dispel
+        keeps its own key)."""
         if not stand or sb is None:
             return press
-        x = next((x for x in sb.slots.get(sb.page(), []) if x["name"] == press[1] and x["key"] == press[0]), None)
+        up = sb.page()
+        x = next((x for pg in (up, 1 - up) for x in sb.slots.get(pg, [])
+                  if x["name"] == press[1] and x["key"] == press[0]), None)
         return ((x.get("still") or press[0]), press[1]) if x else press
 
     def _profile_key(self, key: str, f: "_Fight") -> str:

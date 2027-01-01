@@ -230,8 +230,7 @@ def raise_shield(b: Bot, name: str, select: Callable[[str], bool | None]) -> boo
 
 
 def _from_key(b: Bot, sb: combat.SkillBook, x: combat.Skill, me_id: int | None) -> bool:
-    page = (x["slot"] - 1) // 10
-    if sb.page() != page and not sb.flip_to(page):
+    if not sb.bring((x["slot"] - 1) // 10):
         return False
     since = b.clock.time()
     sb.pressed(x, since)

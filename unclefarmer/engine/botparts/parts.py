@@ -208,6 +208,7 @@ class Parts:
     agent_ask: bool
     agent_sheet: bool
     agent_slots: bool
+    agent_page_slots: bool      # `slot` takes the second page's 11-20 (agent 92)
     agent_act: bool
     paused: Flag
     resting: bool               # standing still to get HP back (health.py); skills hold their heals

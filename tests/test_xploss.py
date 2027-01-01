@@ -587,6 +587,9 @@ class Book:
         self.up = want
         return True
 
+    def bring(self, want: int) -> bool:         # an agent without second-page slots: the page is turned
+        return self.up == want or self.flip_to(want)
+
 
 def skill(name: str, role: str, key: str, slot: int, rng: float | None = None) -> dict[str, Any]:
     return {"name": name, "role": role, "key": key, "slot": slot, "range": rng}

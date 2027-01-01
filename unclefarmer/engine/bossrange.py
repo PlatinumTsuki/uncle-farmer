@@ -493,7 +493,9 @@ def _still(bot: Bot, sb: SkillBook, press: Press) -> str:
     """The skill's stationary key when the attack keys walk us to the target."""
     if not bot.keys_walk():
         return press[0]
-    x = next((x for x in sb.slots.get(sb.page(), []) if x["name"] == press[1] and x["key"] == press[0]), None)
+    up = sb.page()
+    x = next((x for pg in (up, 1 - up) for x in sb.slots.get(pg, [])    # (the other: by its slot)
+              if x["name"] == press[1] and x["key"] == press[0]), None)
     return (x.get("still") or press[0]) if x else press[0]
 
 

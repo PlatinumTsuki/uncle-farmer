@@ -40,6 +40,7 @@ AGENT_ASK = 39      # from here `ask vitals` / `ask petvitals` get HP and MP fro
 AGENT_ACT = 40      # from here `use <uid>` uses a bag item and `select <id>` picks the target, no arrow or target keys
 AGENT_SLOTS = 46    # from here `slot <n>` presses an attack key through the game's own key method, no keyboard
                     # (45 had it too, but never let the key go: the game then refused every walk)
+AGENT_PAGE_SLOTS = 92  # from here `slot` takes 11-20, the second skill page's, with no page turn
 AGENT_SERVER = 58   # from here `server` identifies the live S1/S2 route without a game packet
 AGENT_LOGIN = 69    # from here automatic login also selects the profile's saved server
 AGENT_RECONNECT = 70 # from here `reconnect <id>` logs a dropped game back in with its saved account
@@ -809,6 +810,7 @@ class Run(threading.Thread):
         bot.agent_act = agent >= AGENT_ACT
         bot.agent_sheet = agent >= AGENT_SHEET
         bot.agent_slots = agent >= AGENT_SLOTS and bot.p.get("skills_by_slot", True)
+        bot.agent_page_slots = agent >= AGENT_PAGE_SLOTS
         bot.guarding = guard == "on"     # let go while paused: the player may play by hand then
         bot.speech_front = self.speech_mode == "front"      # the window in front decides, a pause leaves speech alone
         if day_end:
