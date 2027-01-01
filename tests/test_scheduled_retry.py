@@ -276,6 +276,7 @@ def test_it_gives_up_after_six_hours_and_the_history_says_error(monkeypatch: pyt
     whole(monkeypatch, kit)
     assert kit.run.failed and kit.ends == ["the server didn't come back in 6 hours"]
     assert R.restarts.Outage.MOST <= sum(kit.waits) < R.restarts.Outage.MOST + 600
+    assert kit.run.server_waited == sum(kit.waits)                 # the history says it waited, got in or not
     assert history(tmp_path, kit) == [schedule.FAILED]
 
 

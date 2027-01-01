@@ -567,43 +567,46 @@ class Run(threading.Thread):
         later = list(SCHEDULED_AGAIN)
         tried = False                                          # (a scheduled run's, once a try has failed)
         said_busy = False
-        while True:
-            busy = False
-            try:
-                if away is not None and self.resume_row is not None and self._ours_has_it():
-                    # (carried on, the server away meanwhile: another of our characters may have taken the
-                    # account since - it is waited for, never put out)
-                    busy = True
-                    raise Stopped(self._account_elsewhere())
-                if tried and self._in_by_now(link, agent):
+        try:
+            while True:
+                busy = False
+                try:
+                    if away is not None and self.resume_row is not None and self._ours_has_it():
+                        # (carried on, the server away meanwhile: another of our characters may have taken the
+                        # account since - it is waited for, never put out)
+                        busy = True
+                        raise Stopped(self._account_elsewhere())
+                    if tried and self._in_by_now(link, agent):
+                        break
+                    self._login_once(link, agent)
+                except Stopped as e:
+                    now = time.time()
+                    by_hand = self.resume_row is None and self.schedule is None     # (the player is there)
+                    if by_hand or self.login_refused or self.stop_event.is_set():
+                        raise
+                    tried = self.schedule is not None
+                    if restarts.undecided(str(e)) and now - began < restarts.UNDER_WAY_MOST:
+                        if restarts.sit(10.0, self.stop_event.wait, link):
+                            raise Stopped(_("stopped by you")) from e
+                        continue
+                    if away is None and restarts.no_server(str(e)):
+                        away = restarts.Outage(now)
+                        self.log(_("the server doesn't answer: waiting for it to come back"), speak=True)
+                    stuck = away is not None and away.stuck(now, busy or restarts.no_server(str(e)))
+                    if scheduled and (away is None or stuck or e.final):
+                        # any other failure, before a wait or once the server is back: the few tries
+                        self._sit_for_another_try(link, e, later, stop_at)
+                        continue
+                    if away is None or stuck:
+                        raise              # carried on, it is back and the login fails: the game is opened again
+                    self._sit_for_the_server(link, away, e, farms, busy, said_busy, stop_at)
+                    said_busy = said_busy or busy
+                else:
                     break
-                self._login_once(link, agent)
-            except Stopped as e:
-                now = time.time()
-                by_hand = self.resume_row is None and self.schedule is None     # (the player is there)
-                if by_hand or self.login_refused or self.stop_event.is_set():
-                    raise
-                tried = self.schedule is not None
-                if restarts.undecided(str(e)) and now - began < restarts.UNDER_WAY_MOST:
-                    if restarts.sit(10.0, self.stop_event.wait, link):
-                        raise Stopped(_("stopped by you")) from e
-                    continue
-                if away is None and restarts.no_server(str(e)):
-                    away = restarts.Outage(now)
-                    self.log(_("the server doesn't answer: waiting for it to come back"), speak=True)
-                stuck = away is not None and away.stuck(now, busy or restarts.no_server(str(e)))
-                if scheduled and (away is None or stuck or e.final):
-                    # any other failure, before a wait or once the server is back: the few tries
-                    self._sit_for_another_try(link, e, later, stop_at)
-                    continue
-                if away is None or stuck:
-                    raise                      # carried on, it is back and the login fails: the game is opened again
-                self._sit_for_the_server(link, away, e, farms, busy, said_busy, stop_at)
-                said_busy = said_busy or busy
-            else:
-                break
+        finally:
+            if away is not None and scheduled:      # (got in or not: the history says how long it waited)
+                self.server_waited = time.time() - away.since
         if away is not None and scheduled:
-            self.server_waited = time.time() - away.since
             self.log(_("the server is back after {n} minutes: going on",
                        n=max(1, round(self.server_waited / 60))), speak=True)
 

@@ -223,7 +223,9 @@ def login_wait(frame: Any, profile: str, who: str, queue: list[Any] | None = Non
 def game_login_wait(frame: Any, pid: int, profile: str) -> str | None:
     """Why the character chain or the arnebia transfer mustn't log this character in to its own game
     (pid) just now, or None: it is in another game, or on its way into one, or another character of its
-    account is. What is in the chain's or transfer's game itself is logged out first, and holds nothing."""
+    account is. What is in the chain's or transfer's game itself is logged out first, and holds nothing;
+    nor does a run that waits for the account itself to carry on (it may be waiting for this very game's
+    character: the two would wait for each other until both were given up)."""
     name = settings.profile_display(profile)
     if any(game != pid and settings.is_profile_of(who, profile) for game, who, _where in frame.games):
         return _("{name} is in another game", name=name)
@@ -233,7 +235,9 @@ def game_login_wait(frame: Any, pid: int, profile: str) -> str | None:
                 if game != pid and settings.is_profile_of(r.profile, profile)), None)
     if run is not None:
         return _("{who}'s game is busy with {what}", who=name, what=run.title)
-    other = account_user(frame, profile, own_game=pid)
+    held = getattr(frame, "carry_held", {})
+    queue = [row for row in getattr(frame, "carry_queue", ()) if row[0] not in held]
+    other = account_user(frame, profile, queue=queue, own_game=pid)
     return _("{other} is using the same account", other=other) if other else None
 
 
@@ -562,6 +566,9 @@ class RunsMixin(FrameParts):
         if (not (picked is not None and settings.is_profile_of(waits.get(picked), profile))
                 and any(settings.is_profile_of(key, profile) for key in waits.values())):
             return True                          # it logs back in by itself: the start says so
+        signed_out = signed_out_games(self, profile, waits)
+        if len(signed_out) > 1 and picked not in signed_out:
+            return True                          # refused whatever the answer: which game is said
         holders = account_holders(self, profile, waiting_scripts=False, queue=[])    # (those waiting will wait)
         wait = login_starts(self).get(profile)
         if wait is not None and wait.item == item:

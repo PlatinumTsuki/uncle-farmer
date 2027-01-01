@@ -226,6 +226,7 @@ def test_two_login_screens_beside_a_picked_game_in_use_stop_it_as_documented() -
     press(frame)
     assert started(frame) == [] and frame.opened == 0 and frame.login_starts == {}
     assert "more than one signed-out game" in frame.said[-1]
+    assert ASKED == []                        # Hero would be in no danger: nothing is asked before the refusal
 
 
 def test_else_a_game_is_opened_and_the_script_starts_once_it_is_there() -> None:
@@ -640,7 +641,7 @@ def test_no_question_for_a_character_on_its_way_in_already(monkeypatch: pytest.M
 def test_a_character_about_to_be_logged_in_is_asked_about() -> None:
     ANSWER[0] = False
     frame = Frame((1, None), (2, None))
-    frame.__dict__["chain_state"] = SimpleNamespace(current=SimpleNamespace(profile=HERO), phase="run", waiting=0.0)
+    frame.__dict__["chain_state"] = SimpleNamespace(current=SimpleNamespace(profile=HERO), phase="run", waiting=0.0, pid=9)
     press(frame)
     assert ASKED == [("Bob - S1", "Hero - S1")] and started(frame) == []
 

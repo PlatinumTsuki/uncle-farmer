@@ -144,6 +144,22 @@ def test_a_chain_row_s_lost_run_waiting_for_the_account_is_not_given_up_by_the_c
     assert st.waiting == f.clock.time() and st.failed == {}
 
 
+def test_a_chain_doesnt_wait_for_a_run_that_waits_for_the_account_itself(later: list[Any]) -> None:
+    # Carl's unfinished run waits because Hero is in the chain's game: waiting for Carl in turn, the
+    # chain would never log Hero out, and both were given up after a quarter of an hour
+    chain.save([chain.Row(A, "plan", "Monkey"), chain.Row(B, "plan", "Mermaid")], "stay")
+    chain.mark(A, 0.0)
+    f = ChainFrame(A)
+    f.carry_queue = [(CARL, {"item": "plan:Night"}, ("plan", "Night"), f.clock.time())]
+    f.carry_held = {CARL: (f.clock.time(), "Hero is using the same account")}
+    f.start_chain()
+    once(later)
+    assert f.logged_out == [(7, A)] and not any("is waiting" in s for s in f.said)
+    assert runs_part.game_login_wait(f, 7, B) is None
+    f.carry_held = {}                               # one still only asked for counts as before
+    assert runs_part.game_login_wait(f, 7, B) == "Carl - S1 is using the same account"
+
+
 # ---------------------------------------------------------------- the arnebia transfer
 def test_the_transfer_waits_while_the_account_is_in_another_game(later: list[Any]) -> None:
     f = TransferFrame(None)
