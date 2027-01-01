@@ -111,7 +111,7 @@ for name in ("start_chain", "cancel_chain", "chain_next", "chain_step", "chain_i
              "chain_run_ended", "chain_tick", "chain_over", "chain_owns", "chain_adopt", "chain_later",
              "chain_active", "chain_revived", "chain_log", "chain_row_off", "chain_hold", "chain_put_off",
              "chain_account_busy", "chain_gone", "chain_between_games", "chain_new_game", "chain_note_lost",
-             "chain_place", "chain_keeps_place"):
+             "chain_place", "chain_keeps_place", "chain_leave_game", "chain_player_closed", "chain_look"):
     setattr(Frame, name, getattr(part.ChainMixin, name))
 Frame.drop_carry = carryon.CarryOnMixin.drop_carry
 
@@ -126,6 +126,7 @@ def later(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[Any]:
     monkeypatch.setattr(part.wx, "Timer", lambda owner: type("T", (), {"Start": lambda s, ms: None,
                                                                          "Stop": lambda s: None})())
     monkeypatch.setattr(daily, "plan", lambda app: (None, None))
+    monkeypatch.setattr(part.gameinstall, "running_games", lambda: [(7, "")])    # the chain's game runs
     monkeypatch.setattr(settings, "is_profile_of", lambda game, key: game == key)
     monkeypatch.setattr(settings, "same_character", lambda a, b: a == b)
     monkeypatch.setattr(settings, "profile_display", lambda key: key.split("\x1f")[0])
@@ -328,6 +329,93 @@ def test_a_lost_game_revive_won_t_open_again_moves_on(later: list[Any]) -> None:
     ended(f, later, game_lost=True)                     # nothing queued: no wait
     st = f.chain_state
     assert st is not None and not st.waiting and st.failed == {A: 1}
+
+
+def gone_then_opened(f: Frame, monkeypatch: pytest.MonkeyPatch, games: list[int]) -> list[str]:
+    """The chain's game closed for good: the window opens another (9) for the row that asks."""
+    asked: list[str] = []
+
+    def window(profile: str, ours_only: bool = False) -> tuple[int | None, str]:
+        assert ours_only                                  # never a game the player has at its login screen
+        asked.append(profile)
+        if len(asked) == 1:
+            return None, "opening a game for it"
+        f.games, games[:] = [(9, None, None)], [9]
+        return 9, ""
+    f.automatic_login_window = window                     # type: ignore[attr-defined]
+    monkeypatch.setattr(part.gameinstall, "running_games", lambda: [(pid, "") for pid in games])
+    return asked
+
+
+@pytest.mark.parametrize("why", ["revive won't open it", "the carry-on never came"])
+def test_a_lost_game_not_opened_again_gets_another_for_the_next_character(
+        later: list[Any], monkeypatch: pytest.MonkeyPatch, why: str) -> None:
+    # (the chain stopped there with "its game isn't running any more")
+    f = going(later)
+    st = f.chain_state
+    assert st is not None
+    st.failed[A] = chain.TRIES - 1                        # Hero's last try: Bob's turn next
+    games: list[int] = []
+    asked = gone_then_opened(f, monkeypatch, games)
+    f.games = []
+    if why == "revive won't open it":
+        ended(f, later, game_lost=True)
+    else:
+        f.carry_queue = [(A, {}, ("plan", "Monkey"), 0.0)]
+        ended(f, later, game_lost=True)
+        f.carry_queue = []
+        f.clock.advance(61)
+        f.chain_tick()
+        go(later)
+    assert f.chain_state is st and asked == [B, B]
+    assert "Character chain: Bob is waiting: opening a game for it" in f.said
+    assert st.pid == 9 and not st.lost_game and f.started[-1] == (9, ("plan", "Mermaid"), B)
+
+
+def test_a_lost_game_that_still_runs_but_is_mute_is_left_for_another(
+        later: list[Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    f = going(later)
+    st = f.chain_state
+    assert st is not None
+    st.failed[A] = chain.TRIES - 1
+    games = [7]                                           # its process still runs, and answers nothing
+    asked = gone_then_opened(f, monkeypatch, games)
+    f.our_games = {7}                                     # type: ignore[attr-defined]
+    f.in_game = (False, None)
+
+    def window(profile: str, ours_only: bool = False) -> tuple[int | None, str]:
+        assert 7 not in f.our_games                       # type: ignore[attr-defined] - never picked again
+        asked.append(profile)
+        f.in_game, f.games = None, [(9, None, None)]
+        games[:] = [7, 9]
+        return 9, ""
+    f.automatic_login_window = window                     # type: ignore[attr-defined]
+    ended(f, later, game_lost=True)
+    assert "Character chain: its game doesn't answer, so the chain goes on in another one" in f.said
+    assert asked == [B] and f.chain_state is st and f.started[-1] == (9, ("plan", "Mermaid"), B)
+
+
+def test_stop_ends_a_chain_that_left_a_mute_game(later: list[Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    f = going(later)
+    st = f.chain_state
+    assert st is not None
+    f.in_game = (False, None)
+    f.automatic_login_window = lambda profile, ours_only=False: (None, "no game yet")   # type: ignore[attr-defined]
+    monkeypatch.setattr(part.gameinstall, "running_games", lambda: [(7, "")])
+    ended(f, later, game_lost=True)
+    assert st.pid == 0 and f.chain_between_games()        # type: ignore[attr-defined] - Stop anywhere
+    assert f.cancel_chain()
+    go(later)
+    assert f.chain_state is None and len(f.started) == 1
+
+
+def test_a_game_the_player_closed_by_force_gets_no_other(later: list[Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    f = going(later)
+    f.automatic_login_window = lambda *a, **k: pytest.fail("no game is opened")      # type: ignore[attr-defined]
+    monkeypatch.setattr(part.gameinstall, "running_games", lambda: [])
+    f.games = []
+    ended(f, later, game_lost=True, closed_by_force=True)
+    assert f.chain_state is None and f.said[-1] == "The character chain stopped: its game isn't running any more."
 
 
 def test_a_failed_logout_stops_the_chain_and_says_why(later: list[Any]) -> None:

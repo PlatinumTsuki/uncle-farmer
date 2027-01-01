@@ -416,7 +416,10 @@ by itself, as for a schedule. Then its selected activity runs.
   A plan made again with the same name enables the row again by itself, even while the chain is going. If
   every row is disabled, the chain says so when it starts.
 - **A game lost** during a run is reopened if automatic recovery is enabled. The chain waits for it.
-  Gathering starts again with the character's current Vitality and saved daily Gathering progress.
+  Gathering starts again with the character's current Vitality and saved daily Gathering progress. When
+  the game isn't opened again (recovery off, three times today already, or nothing came of it), the chain
+  doesn't stop: it opens another game for the next character (one it finds not answering is left open as
+  it is). A game you force-close yourself still ends the chain, and so does **Stop**.
 - **A character done with more than 10 minutes of drop time left** (its plan ended early: its own time or
   kill limit) is done again once all the others are, at most twice a day. A character stopped for
   safety (too many deaths, out of potions, broken gear) is done for the day, whatever drop time it has

@@ -6,6 +6,8 @@ game's character logged out first when it isn't that row's (the setting menu's S
 bot of its own connection, as `wait` does with no run going); then the row's run, which logs the
 row's character in by itself (the saved account, as a schedule does). A run's end (_done) tells the
 chain what comes next. Stop, or Stop every bot, ends the chain too, between two characters as well.
+A run's lost game that isn't opened again doesn't end the chain: the next row gets another game, which
+the window opens.
 
 The chain's game is the chain's: no other run starts in it while the chain goes (Start, a schedule,
 a carry-on, `start` by private message), but the carried-on run of its own row after a lost game,
@@ -169,17 +171,9 @@ class ChainMixin(FrameParts):
         if st.lost_game and self.chain_gone(st):
             self.chain_new_game(st, row)
             return
-        st.lost_game = False             # (still there after all, or never lost)
-        listed = any(pid == st.pid for pid, _name, _where in self.games)
-        answered, who = self.game_character(st.pid) if listed else (False, None)
+        answered, who = self.chain_look(st)
         if not answered:
-            st.missing += 1          # a slow answer right after a login or logout: read again first
-            if st.missing >= MISSING_MOST:
-                self.cancel_chain(_("The character chain stopped: its game isn't running any more."))
-            else:
-                self.chain_later(st)
             return
-        st.missing = 0
         if st.pid in self.runs:
             self.cancel_chain(_("The character chain stopped: another bot is running in its game."))
             return
@@ -268,6 +262,24 @@ class ChainMixin(FrameParts):
             return st.current.profile not in st.put_off
         return st.failed.get(st.current.profile, 0) + 1 < chain.TRIES
 
+    def chain_look(self, st: chain.State) -> tuple[bool, str | None]:
+        """(the chain's game answers, who is in it). When it doesn't: the step comes again (a slow answer
+        right after a login or logout), and after MISSING_MOST readings its lost game is left for another,
+        or else the chain stops."""
+        listed = any(pid == st.pid for pid, _name, _where in self.games)
+        answered, who = self.game_character(st.pid) if listed else (False, None)
+        if answered:
+            st.lost_game, st.missing = False, 0      # (still there after all, or never lost)
+            return True, who
+        st.missing += 1
+        if st.missing < MISSING_MOST:
+            self.chain_later(st)
+        elif st.lost_game:
+            self.chain_leave_game(st)
+        else:
+            self.cancel_chain(_("The character chain stopped: its game isn't running any more."))
+        return False, None
+
     def chain_hold(self, st: chain.State, row: chain.Row, why: str) -> None:
         """The row's character can't be logged in just now (its account is in use): the chain waits for it
         as a schedule does, then puts it off to the end (chain_put_off). Said once for each reason."""
@@ -316,6 +328,19 @@ class ChainMixin(FrameParts):
         """A chain whose lost game is gone and not replaced yet: Stop ends it, whatever game is selected."""
         st = self.chain_state
         return st is not None and st.lost_game and self.chain_gone(st)
+
+    def chain_leave_game(self, st: chain.State) -> None:
+        """The chain's lost game still runs and doesn't answer (frozen): left open as it is, never picked for
+        a row again, and the next row gets another (chain_new_game)."""
+        ours: set[int] = getattr(self, "our_games", set())
+        ours.discard(st.pid)
+        st.pid, st.missing = 0, 0            # (no game: Stop anywhere ends the chain meanwhile)
+        self.say(_("Character chain: its game doesn't answer, so the chain goes on in another one"), event=True)
+        self.chain_later(st, NEXT_MS)
+
+    def chain_player_closed(self, pid: int, run: Run | None = None) -> bool:
+        """The player closed that game by force: the chain gets no other game for it."""
+        return bool(getattr(run, "closed_by_force", False)) or pid in getattr(self, "killing_games", ())
 
     def chain_new_game(self, st: chain.State, row: chain.Row) -> None:
         """The chain's game is gone: a game for the next row - a signed-out one this window opened, or a
@@ -437,8 +462,10 @@ class ChainMixin(FrameParts):
         if what == "wait":
             self.chain_note_lost(st, run)      # (a new try of this row carries on from there)
         if what == "wait" and not self.chain_revived(st.current.profile):
-            # revive won't open it again (turned off, three times today, an account it doesn't know)
+            # revive won't open it again (turned off, three times today, an account it doesn't know): the
+            # chain goes on, in another game when this one is gone (chain_step)
             st.failed[st.current.profile] = st.failed.get(st.current.profile, 0) + 1
+            st.lost_game = not self.chain_player_closed(run.pid, run)
             what = "next"
         st.phase = ""
         if what == "stop":
@@ -488,6 +515,7 @@ class ChainMixin(FrameParts):
                     elif again:                # (the row's next try carries it on: never started twice)
                         chain_hook(self, "drop_carry", st.current.profile)
                     st.failed[st.current.profile] = st.failed.get(st.current.profile, 0) + 1
+                st.lost_game = not self.chain_player_closed(st.pid)    # (its game may never come back)
                 st.phase = ""
                 self.chain_step()
             return
