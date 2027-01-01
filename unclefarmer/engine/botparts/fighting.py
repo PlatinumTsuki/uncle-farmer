@@ -932,7 +932,7 @@ class FightingMixin(Parts):
         trusted: Callable[[str], float | None] | None = getattr(sb, "press_until", None)   # (a test's book)
         until = trusted(name) if name is not None and trusted is not None else None
         if until is not None:
-            longest = max(longest, until - start + combat.BURST_GAP * 4)
+            longest = max(longest, until - start + combat.BURST_MAX)     # (never over before its last press)
         n = 0
         while self.clock.time() - start < longest:
             if n and self.burst_check is not None and not self.burst_check():

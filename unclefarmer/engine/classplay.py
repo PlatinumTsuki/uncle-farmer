@@ -361,7 +361,7 @@ MAGE = ClassPlay(           # study: reponses 2027-01-01-etude-mage-theorie (ski
         "Ice Lance": AUTO,             # 3x damage on a frozen or condensed target
         "Ice Storm": AUTO,             # its arc counts once per monster it hits
         "Ice Orb": AUTO,               # the same; Crisp Wisdom's critical hits bring it back
-        "Aqua Jet": AUTO,              # a damage over time: long fights, every target with Ice Finger
+        "Aqua Jet": AUTO,              # a damage over time: long fights, every target with Ice Finger (a channel? unmeasured)
         "Blizzard": AUTO,              # no damage figure, for a pack; kept to its 10-yard radius (cast range unmeasured)
         "Ice Arrow": AUTO,             # in place of the base attack only when its spike is spent (mage.py)
         "Icicle": AUTO,                # no damage figure: a pack, when no other area skill is ready
@@ -372,7 +372,8 @@ MAGE = ClassPlay(           # study: reponses 2027-01-01-etude-mage-theorie (ski
         "Cold Winter": AUTO,           # a free buff outside the global cooldown: in every fight (free_press)
         "Winter Horn": EVERY_FIGHT,    # +30% magic damage 30 s, every 2 minutes; only hard fights before
         # absorbs damage 30 s and keeps hits from breaking our channels, 30 s cooldown: at the first strike.
-        # Also the general emergency, before a teleport (teleshield) and walking off from a boss (flight)
+        # Also the general emergency, before a teleport (teleshield) and walking off from a boss (flight).
+        # The arrow is still held back from a monster's swing while it is up: when it breaks isn't measured
         "Ice Shield": STRUCK,
         # 10 s of immunity in which we can neither attack, move nor cast, and the bot never takes it off:
         # not in a fight, nor while walking off from a boss (a player's own "emergency" still presses it)

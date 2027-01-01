@@ -134,18 +134,18 @@ class MageIce:
         if book.on_the_move:
             return False          # no channel goes on a walk
         from .combat import NEVER
-        return any(x.get("cast") and x.get("role") not in NEVER and self._would_cast(x) and book.allowed(x)
+        return any(x.get("cast") and x.get("role") not in NEVER and self._would_cast(x, v.now) and book.allowed(x)
                    and book.ready(x, v.now) and book.affordable(x, v.now) and v.in_range(x)
                    for page in book.pages(v.up) for x in book.slots.get(page, []))
 
-    def _would_cast(self, x: Skill) -> bool:
+    def _would_cast(self, x: Skill, now: float) -> bool:
         """The bot ever starts this channel: the player wants it whenever it is ready, or a combo puts
         it in place of the base attack (the arrow) and an arrow is of use to us."""
         if x.get("use") == "ready":
             return True
         combos = self.book.combos
         return (combos is not None and any(r["filler"] == x["name"] for r in combos.of("filler"))
-                and self._arrow_of_use(self.book.last_look_at))
+                and self._arrow_of_use(now))
 
     # ---------------------------------------------------------------- the arrow
     def filler_worth(self, s: Skill, now: float) -> bool:
