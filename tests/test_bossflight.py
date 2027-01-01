@@ -552,6 +552,26 @@ def test_the_escape_selects_the_boss_and_jumps_back_from_it(clock: Clock, ground
     assert len(b.walks) == 2
 
 
+@pytest.mark.parametrize("away, jumps", [(19.9, True), (20.0, True), (20.1, False), (35.0, False)])
+def test_the_escape_waits_for_a_boss_within_the_game_s_reach(clock: Clock, ground: MapModel, away: float,
+                                                            jumps: bool) -> None:
+    # the game sends no targeted skill past 20 tiles: pressed farther off, Escape only stopped the walk
+    b = Fleer(clock, HUNTER, me=(45.0, 50.0), boss_at=(45.0 + away, 50.0))
+    f = flight_of(b)
+    assert look(b, f) is jumps
+    assert (f.pending is not None) is jumps
+    assert (b.events != []) is jumps, b.events          # farther: not even selected
+
+
+def test_no_escape_at_a_boss_gone_out_of_reach_since_the_walk_stopped(clock: Clock, ground: MapModel) -> None:
+    b = Fleer(clock, HUNTER)
+    f = flight_of(b)
+    assert look(b, f) and f.pending is not None
+    b.bosses[0]["x"] = b.x + 25.0
+    assert f.act()
+    assert b.pressed() == []
+
+
 @pytest.mark.parametrize("block", ["wall", "door", "ledge", "circle", "boss", "npc"])
 def test_no_escape_over_what_we_must_not_cross(clock: Clock, ground: MapModel, block: str) -> None:
     b = Fleer(clock, HUNTER)

@@ -2,8 +2,9 @@
 the Elf's Magic Shield, the Priest's Concentrated Will, the Sorceress's Undying Resolve and the
 Assassin's Shadow Steps at once; the Priest's Divine Protection when something holds us where we stand;
 the Assassin's Shadow Cloak once the boss strikes us or a debuff lands; the Hunter's Escape, jumping
-back from a boss it selects; and the Elf's Invisibility once well away: a potion first if one is
-needed, then nothing at all until it ends, for the boss loses us.
+back from a boss it selects, one no further off than the game sends a targeted skill
+(combat.TARGET_REACH); and the Elf's Invisibility once well away: a potion first if one is needed,
+then nothing at all until it ends, for the boss loses us.
 
 Only on the walk off from a boss (bosses.keep_away, and the walk to the door in
 bosses.leave_for_a_while), never in a fight on the way, never a skill the player set to Never (one set
@@ -118,7 +119,7 @@ class Flight:
             x: combat.Skill | None = None
             if kind == classplay.HIDE and boss[1] >= WELL_AWAY and self._may_hide():
                 x = self._ready(name, me, now)
-            elif kind == classplay.JUMP:
+            elif kind == classplay.JUMP and boss[1] <= combat.TARGET_REACH:
                 x = self._ready(name, me, now)
                 if x is not None and not (self._jump_clear(snap, boss[0]) and self._face(boss[0])):
                     x = None
@@ -224,8 +225,8 @@ class Flight:
         snap = bot.snap()
         me = snap["self"]
         boss = bosses.nearest(snap)
-        if (boss is None or not self._may_press(me) or not book.ready(x, now) or bot.dialog().get("open")
-                or not self._jump_clear(snap, boss[0]) or not self._face(boss[0])):
+        if (boss is None or boss[1] > combat.TARGET_REACH or not self._may_press(me) or not book.ready(x, now)
+                or bot.dialog().get("open") or not self._jump_clear(snap, boss[0]) or not self._face(boss[0])):
             return
         press = book.press_support(x, now)
         if press is None:

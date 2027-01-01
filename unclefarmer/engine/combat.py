@@ -76,6 +76,7 @@ SPEED_WALK_MIN = 25      # a walk on foot this many steps long or more starts wi
 LEAP_PAST_REACH = 1.0    # a leap to reach a monster (Leap Slash) only from this far past our own reach...
 LEAP_MARGIN = 0.5        # ... and this far inside the leap's range: positions are a moment old
 JUMP_BACK = 12.0         # tiles a jump backward (the Hunter's Escape) carries us, measured on 148 casts
+TARGET_REACH = 20.0      # tiles: the game itself sends no targeted skill at a target farther than this
 FREE_GUARD_BELOW = 90    # a free guard (Summon Spirit) goes up under attack once HP is below this %
 POINTS_FRESH = 6.0       # a T-key reading (rage, marks, combos) older than this isn't trusted
 BASE_RANGE = 20.0        # a ranged class's reach when no base attack on our keys gives one (Arcane Shot's)
