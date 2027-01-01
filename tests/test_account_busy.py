@@ -5,9 +5,10 @@ on wait, as a schedule does, rather than putting the character that has it out o
 
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from conftest import Clock
@@ -22,6 +23,7 @@ pytest.importorskip("wx")
 from test_chain_window import A, B, Frame as ChainFrame, go  # noqa: E402
 from test_transfer_window import Frame as TransferFrame, PAIR, PAYER, MAIN  # noqa: E402
 from unclefarmer.gui.mainparts import carryon, chain as chain_part, runs as runs_part  # noqa: E402
+from unclefarmer.gui.mainparts import games as games_part, talk as talk_part  # noqa: E402
 from unclefarmer.gui.mainparts import transfer as transfer_part  # noqa: E402
 
 CARL = "Carl\x1fS1\x1f3"        # on the account of A, B, PAYER and MAIN
@@ -213,6 +215,99 @@ def test_a_chain_and_a_transfer_of_one_account_never_wait_for_each_other(later: 
     t.transfer_step()
     go(later)
     assert t.halves == [("give", PAYER)]                    # the waiting chain counts for nobody: it goes on
+
+
+# ---------------------------------------------------------------- a private message's wait
+def logged_out(profile: str, held: str | None) -> SimpleNamespace:
+    """The bot of a game whose `wait` has its character out; held: over, and waiting for the account."""
+    return SimpleNamespace(profile_key=profile, waiting_until=1.0, account_held=held)
+
+
+class Waits:
+    """The main window with these games, some of them logged out by a `wait`."""
+
+    def __init__(self, bots: dict[int, SimpleNamespace], *games: tuple[int, str | None]) -> None:
+        self.bots = bots
+        self.games = [(pid, None, "") for pid in bots] + [(pid, name, "") for pid, name in games]
+        self.runs: dict[int, Any] = {pid: SimpleNamespace(profile=b.profile_key, title="Caves")
+                                     for pid, b in bots.items()}
+        self.said: list[str] = []
+        self.clock = Clock()
+
+    def refresh_games(self) -> None: ...
+
+    def waiting_bot(self, pid: int | None) -> Any:
+        return self.bots.get(pid or 0)
+
+    def say(self, text: str, run: Any = None, event: bool = False) -> None:
+        self.said.append(text)
+
+    def sync_pause(self) -> None: ...
+
+    def is_paused(self, pid: int | None) -> bool:
+        return False
+
+
+def test_a_wait_that_waits_for_its_account_holds_none() -> None:
+    # (two of them, or one and a chain, would wait for each other for ever)
+    f = Waits({7: logged_out(A, None)})
+    assert runs_part.account_user(f, CARL) == "Hero - S1"          # logged out for a while: it counts
+    f = Waits({7: logged_out(A, "x"), 8: logged_out(B, "x")})
+    assert runs_part.account_user(f, CARL) is None
+    assert runs_part.game_login_wait(f, 9, CARL) is None
+
+
+def test_the_window_says_why_a_wait_may_not_log_back_in() -> None:
+    f = Waits({7: logged_out(A, None)}, (8, CARL))
+    assert talk_part.TalkMixin.account_wait_for(cast(Any, f), 7, A) == ("Carl - S1 is using the same account",)
+    del f.games[1]
+    assert talk_part.TalkMixin.account_wait_for(cast(Any, f), 7, A) == ("",)
+
+
+def test_log_back_in_now_says_why_the_character_stays_out() -> None:
+    f = Waits({7: logged_out(A, "Carl - S1 is using the same account")})
+    runs_part.RunsMixin.toggle_pause(cast(Any, f), 7)
+    assert f.said == ["Still waiting to log back in: Carl - S1 is using the same account"]
+    row = games_part.GamesMixin.game_row(cast(Any, f), (7, None, ""))
+    assert row[2] == "Logged out: waiting for its account to be free"
+
+
+def test_stop_ends_a_wait_with_no_run_that_waits_for_its_account() -> None:
+    # (no time limit on it, and no run of its own for Stop to end)
+    idle, other = logged_out(A, "x"), logged_out(B, "x")
+    idle.stop_event, other.stop_event = threading.Event(), threading.Event()
+    f = Waits({7: idle, 8: other})
+    del f.runs[7], f.runs[8]
+    assert runs_part.stoppable(f, 7) and not runs_part.stoppable(f, 9)
+    runs_part.RunsMixin.stop(cast(Any, f), 7)
+    assert idle.stop_event.is_set() and not other.stop_event.is_set()
+    assert runs_part.end_idle_waits(f) and other.stop_event.is_set()            # Stop every bot: all of them
+
+
+def test_the_stop_button_works_once_a_wait_waits_for_its_account() -> None:
+    f = Waits({7: logged_out(A, "x")})
+    del f.runs[7]
+    enabled: list[bool] = []
+    f.selected_pid = lambda: 7                                          # type: ignore[attr-defined]
+    f.pause_btn = SimpleNamespace(GetLabel=lambda: "", SetLabel=lambda s: None, Enable=lambda on: None)  # type: ignore[attr-defined]
+    f.stop_btn = SimpleNamespace(Enable=enabled.append)                 # type: ignore[attr-defined]
+    runs_part.RunsMixin.sync_pause(cast(Any, f))
+    assert enabled == [True]
+
+
+def test_stop_leaves_a_timed_wait_with_no_run_as_before() -> None:
+    idle = logged_out(A, None)
+    idle.stop_event = threading.Event()
+    f = Waits({7: idle})
+    del f.runs[7]
+    assert not runs_part.stoppable(f, 7) and not runs_part.end_idle_waits(f)
+    assert not idle.stop_event.is_set()
+
+
+def test_log_back_in_now_while_the_login_is_under_way_says_so() -> None:
+    f = Waits({7: logged_out(A, None)})                       # the account free again: it is logging in
+    runs_part.RunsMixin.toggle_pause(cast(Any, f), 7)
+    assert f.said == ["Logging back in now."]
 
 
 # ---------------------------------------------------------------- a run carried on

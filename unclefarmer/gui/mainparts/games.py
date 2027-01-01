@@ -142,8 +142,11 @@ class GamesMixin(FrameParts):
     def game_row(self, game: Game) -> tuple[str, str, str]:
         pid, name, where = game
         run = self.runs.get(pid)
-        until = logout.waiting(self.waiting_bot(pid))
-        if until is not None:
+        bot = self.waiting_bot(pid)
+        until = logout.waiting(bot)
+        if logout.account_held(bot):
+            state = _("Logged out: waiting for its account to be free")
+        elif until is not None:
             state = _("Logged out for a while ({n} min left)", n=max(1, int((until - self.clock.time()) / 60 + 0.99)))
         elif not run:
             state = _("Stopped")

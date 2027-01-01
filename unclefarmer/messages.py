@@ -950,6 +950,7 @@ class Messenger(threading.Thread):
             end = self.clock.time() + 6
             while any(n == name for _t, n, _x, _w in self.queued()) and self.clock.time() < end:
                 self.clock.wait(bot.stop_event, 0.2)
+            bot.account_wait = lambda: self.account_wait(bot)
             logout.wait_out(bot, minutes, name, tell)
 
         if going_on:
@@ -982,6 +983,15 @@ class Messenger(threading.Thread):
                 if mine is not None and self.busy is mine:
                     self.busy = None
         return None
+
+    def account_wait(self, bot: Bot) -> str | None:
+        """Why a wait that is over can't log its character back in yet, as the window sees it (its account
+        is in use on its server): "" when it can, None when the window can't tell just now."""
+        ask: Callable[[int, str], tuple[str]] | None = getattr(self.host, "account_wait_for", None)
+        if ask is None:
+            return None
+        answer = self.host.call(ask, self.pid, str(getattr(bot, "profile_key", None) or ""))
+        return answer[0] if isinstance(answer, tuple) else None
 
     def start_wait(self, job: Callable[[Bot], object], bot: Bot, own: OpenLink,
                    mine: tuple[str, float | None, Any]) -> None:

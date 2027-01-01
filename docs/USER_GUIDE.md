@@ -3361,6 +3361,8 @@ Uncle Farmer automatically accepts team invitations from trusted players. It dec
 
 The bot logs out the way you do (the setting menu, F1, then Switch account) and logs back in with the game's saved account, so the character must have been logged in once with Uncle Farmer open. While logged out, no private message can reach it. Meanwhile the Games list says **Logged out for a while** with the minutes left, and the **Pause** button (F6) reads **Log back in now**: press it to end the wait early. Press **Stop** in Uncle Farmer during the wait and the character stays logged out; a trusted player's `stop` message ends the wait the same way. While the wait lasts, questions such as `status` are still answered, and any other command is answered "Busy". If logging back in fails five times, a minute apart, the run stops.
 
+The game lets an account in only once on each server. So when the wait is over and another character of the account is on that server (in one of your games, or about to be logged in), your character stays logged out until the account is free: Uncle Farmer says who has it, the Games list says **Logged out: waiting for its account to be free**, and **Log back in now** says why it still waits. It logs back in by itself as soon as the account is free, however long that takes; **Stop** ends the wait, and the character stays logged out.
+
 ### Using `come`
 
 The `come` command sends your character to the trusted player.

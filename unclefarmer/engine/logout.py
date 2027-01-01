@@ -15,6 +15,10 @@ Stopped from Uncle Farmer during the wait (Stop), the character stays logged out
 at the computer. No private message reaches a character that is logged out, so the wait is cut
 short from Uncle Farmer (cut_short: the Pause button reads "Log back in now" meanwhile). A login
 that fails TRIES times, a minute apart, ends the run.
+
+The game lets an account in once on each server: when another character of it is on that server
+once the wait is over, the character stays out until the account is free, as a schedule does
+(bot.account_wait, which the window answers).
 """
 
 from __future__ import annotations
@@ -39,6 +43,7 @@ GONE_WAIT = 15.0         # seconds for the character to leave the game after Swi
 LOGIN_WAIT = 90.0        # seconds one login may take (the agent's own steps take 30 s each)
 TRIES = 5                # logins tried after the wait ...
 TRY_GAP = 60.0           # ... this many seconds apart
+ACCOUNT_LOOK = 10.0      # seconds between two looks at an account in use, before logging back in
 KEEPALIVE = 60.0         # the agent drops a connection quiet for 120 s
 REPORT_EVERY = 10        # minutes between two "still waiting" lines
 
@@ -111,6 +116,11 @@ def waiting(bot: Bot | None) -> float | None:
     return getattr(bot, "waiting_until", None) if bot is not None else None
 
 
+def account_held(bot: Bot | None) -> str | None:
+    """Why this bot, its wait over, still stays at the login screen: its account is in use. Else None."""
+    return getattr(bot, "account_held", None) if bot is not None else None
+
+
 def cut_short(bot: Bot) -> bool:
     """End the wait now: the character logs back in at once. False when it isn't waiting."""
     cut: threading.Event | None = getattr(bot, "wait_cut", None)
@@ -153,12 +163,42 @@ def _hold(bot: Bot, end: float, cut: threading.Event, minutes: int, tell: Tell, 
     return True
 
 
+def _wait_for_account(bot: Bot) -> bool:
+    """While the character's account is in use on its server, stay at the login screen: logging in would
+    put the other character out of the game. bot.account_wait() says why, "" when it is free, None when
+    that can't be told just now (a bot with none is not held at all). True when it waited: the character
+    then counts as logged out for a while (waiting_until) until it is back in."""
+    look: Callable[[], str | None] | None = getattr(bot, "account_wait", None)
+    why = look() if look is not None else None
+    if look is None or not why:
+        return False
+    said = ""
+    try:
+        while why:
+            bot.__dict__.update(account_held=why, waiting_until=bot.clock.time())
+            if why != said:
+                said = why
+                bot.log(_("waiting to log back in: {why}", why=why), speak=True)
+            if bot.clock.wait(bot.stop_event, ACCOUNT_LOOK):
+                raise Stopped(_("stopped by you during the wait: the character stays logged out"), final=True)
+            bot.a.send("version")              # (the agent drops a connection quiet too long)
+            answer = look()
+            if answer is not None:
+                why = answer
+    finally:
+        bot.__dict__["account_held"] = None
+    return True
+
+
 def _back_in(bot: Bot, who: tuple[str, int, str]) -> None:
-    """The login after the wait, tried until it works. Stopped when it doesn't, or Stop is pressed."""
+    """The login after the wait, tried until it works, never over another character of its account.
+    Stopped when it doesn't work, or Stop is pressed."""
     attempt = 0
     away: restarts.Outage | None = None
     back_at = bot.clock.time()
     while True:
+        if _wait_for_account(bot):
+            back_at = bot.clock.time()
         why = log_in(bot, who)
         if why is None:
             return
@@ -209,7 +249,10 @@ def wait_out(bot: Bot, minutes: int, asked_by: str, tell: Tell) -> None:
     if not hold(bot, minutes, bot.log):
         raise Stopped(_("stopped by you during the wait: the character stays logged out"), final=True)
     bot.log(_("the wait is over: logging back in"), speak=True)
-    _back_in(bot, who)
+    try:
+        _back_in(bot, who)
+    finally:
+        bot.__dict__["waiting_until"] = None       # (a wait for the account leaves it set until here)
     after: Callable[[], None] | None = getattr(bot, "after_login", None)
     if after is not None:
         after()                     # the run's keys, guards and muted speech, as after a reconnect

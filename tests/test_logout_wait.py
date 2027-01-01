@@ -60,6 +60,7 @@ class Bot:
         self.counted: list[bool] = []
         self.logins_after = 0
         self.resumed_at = 0.0
+        self.account_wait: Any = None                   # the window's answer, when a test gives one
 
     def close_dialogs(self) -> None:
         self.opened = False
@@ -198,6 +199,91 @@ def test_the_wait_is_cut_short_from_uncle_farmer() -> None:
     assert logout.waiting(as_bot(bot)) is None                                   # over: the button is Pause again
 
 
+# ---------------------------------------------------------------- the account in use once the wait is over
+TAKEN = "Carl is using the same account"
+WAITING = "waiting to log back in: " + TAKEN
+
+
+def account_answers(bot: Bot, *answers: str | None) -> list[tuple[bool, bool, str | None]]:
+    """The window's answers, one a look, then the last one for ever. What each look found: has a login been
+    asked for, does the character count as logged out for a while, and what it is held by."""
+    left = list(answers)
+    looks: list[tuple[bool, bool, str | None]] = []
+
+    def look() -> str | None:
+        looks.append((any(x.startswith("autologin ") for x in bot.a.sent), logout.waiting(as_bot(bot)) is not None,
+                      logout.account_held(as_bot(bot))))
+        return left.pop(0) if len(left) > 1 else left[0]
+    bot.account_wait = look
+    return looks
+
+
+def test_the_character_stays_out_while_its_account_is_in_use() -> None:
+    link = Link()
+    bot = Bot(link)
+    looks = account_answers(bot, TAKEN, TAKEN, TAKEN, "")
+    start = bot.clock.time()
+    logout.wait_out(as_bot(bot), 5, "Bob", lambda text: None)
+    assert link.inside and bot.logins_after == 1 and len(looks) == 4
+    assert not any(asked for asked, _waiting, _held in looks)              # nothing sent while it is taken
+    assert looks[0][1:] == (False, None) and looks[1:] == [(False, True, TAKEN)] * 3
+    assert bot.lines.count(WAITING) == 1                                   # said once
+    assert link.sent.count("version") >= 3                                 # the agent keeps the link
+    assert bot.clock.time() - start >= 5 * 60 + 3 * logout.ACCOUNT_LOOK
+    assert logout.waiting(as_bot(bot)) is None and logout.account_held(as_bot(bot)) is None
+
+
+def test_a_new_reason_is_said_and_no_answer_changes_nothing() -> None:
+    bot = Bot(Link())
+    looks = account_answers(bot, TAKEN, None, "Ann is using the same account", None, "")
+    logout.wait_out(as_bot(bot), 5, "Bob", lambda text: None)
+    assert len(looks) == 5 and bot.a.inside
+    assert [x for x in bot.lines if x.startswith("waiting to log back in")] == \
+        [WAITING, "waiting to log back in: Ann is using the same account"]
+
+
+def test_an_account_nobody_can_tell_about_is_not_waited_for() -> None:
+    bot = Bot(Link())
+    looks = account_answers(bot, None)
+    logout.wait_out(as_bot(bot), 5, "Bob", lambda text: None)
+    assert len(looks) == 1 and bot.a.inside and bot.logins_after == 1
+
+
+def test_stop_while_the_account_is_in_use_leaves_the_character_out() -> None:
+    link = Link()
+    bot = Bot(link)
+    looks: list[int] = []
+
+    def look() -> str:
+        looks.append(1)
+        if len(looks) == 3:
+            bot.stop_event.set()
+        return TAKEN
+    bot.account_wait = look
+    with pytest.raises(Stopped, match="stays logged out"):
+        logout.wait_out(as_bot(bot), 5, "Bob", lambda text: None)
+    assert not link.inside and not any(x.startswith("autologin ") for x in link.sent)
+    assert logout.waiting(as_bot(bot)) is None and logout.account_held(as_bot(bot)) is None
+
+
+def test_the_account_is_looked_at_before_each_try() -> None:
+    link = Link()
+    away = [1]
+    real = link.json
+
+    def json(line: str) -> dict[str, Any]:
+        if line == "autologinstatus" and away[0]:
+            away[0] -= 1
+            return {"ok": True, "running": False, "status": "the server doesn't answer"}
+        return real(line)
+    link.json = json                                 # type: ignore[method-assign]
+    bot = Bot(link)
+    looks = account_answers(bot, "", TAKEN, "")       # taken while the server was away
+    logout.wait_out(as_bot(bot), 5, "Bob", lambda text: None)
+    assert link.inside and len(looks) == 3 and WAITING in bot.lines
+    assert sum(1 for x in link.sent if x.startswith("autologin ")) == 2
+
+
 @pytest.mark.parametrize("rest, want", [("", 30), ("45", 45), ("45 min", 45), ("10minutes", 10), ("0", None),
                                         ("1000", None), ("soon", None)])
 def test_the_minutes_asked_for(rest: str, want: int | None) -> None:
@@ -272,6 +358,48 @@ def test_a_running_bot_waits_between_steps_and_other_actions_are_busy(monkeypatc
     job = run.bot.requests.get_nowait()
     job(run.bot)                                     # the bot does it between two steps
     assert waited == [20] and m.busy is None
+
+
+class Window(Host):
+    """The main window, asked whether the account is free."""
+
+    def __init__(self, run: FakeRun, answer: str) -> None:
+        super().__init__(run)
+        self.answer = answer
+        self.asked: list[tuple[int, str]] = []
+
+    def account_wait_for(self, pid: int, profile: str) -> tuple[str]:
+        self.asked.append((pid, profile))
+        return (self.answer,)
+
+    def call(self, fn: Any, *args: Any) -> Any:
+        return fn(*args)
+
+
+@pytest.mark.parametrize("answer", ["", TAKEN])
+def test_a_wait_asks_the_window_whether_the_account_is_free(monkeypatch: pytest.MonkeyPatch, answer: str) -> None:
+    run = FakeRun()
+    run.bot.profile_key = "Hero--S1--4242"
+    m = messenger(run, monkeypatch)
+    window = m.host = Window(run, answer)
+    got: list[str | None] = []
+
+    def wait_out(bot: Any, minutes: int, who: str, tell: object) -> None:
+        got.append(bot.account_wait())
+    monkeypatch.setattr(logout, "wait_out", wait_out)
+    m.command(5, "Bob", "wait", "20")
+    m.outbox.clear()
+    run.bot.requests.get_nowait()(run.bot)
+    assert got == [answer] and window.asked == [(1, "Hero--S1--4242")]
+
+
+def test_a_window_that_gives_no_answer_says_nothing_about_the_account(monkeypatch: pytest.MonkeyPatch) -> None:
+    run = FakeRun()
+    m = messenger(run, monkeypatch)                    # no account_wait_for at all
+    assert m.account_wait(as_bot(run.bot)) is None
+    window = m.host = Window(run, "")
+    window.call = lambda fn, *args: None               # type: ignore[method-assign] - not in 15 s
+    assert m.account_wait(as_bot(run.bot)) is None
 
 
 def test_an_action_the_run_never_did_is_not_busy_once_the_run_is_over(monkeypatch: pytest.MonkeyPatch) -> None:

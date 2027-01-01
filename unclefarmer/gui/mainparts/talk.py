@@ -18,6 +18,7 @@ from ...engine import pfollow
 from ...engine.botparts.parts import Sighting, Where
 from ...engine.runner import Run
 from .base import FrameParts, foreground_pid, saved_item
+from .runs import game_login_wait
 
 T = TypeVar("T")
 Ts = TypeVarTuple("Ts")
@@ -82,6 +83,13 @@ class TalkMixin(FrameParts):
 
     def character(self, pid: int) -> str | None:
         return next((g[1] for g in self.games if g[0] == pid), None)
+
+    def account_wait_for(self, pid: int, profile: str) -> tuple[str]:
+        """Why a `wait` that is over mustn't log *profile* back in to game *pid* yet: its account is in use
+        on its server, as a schedule looks at it. "" when it may (a tuple, so that the messenger can tell
+        an answer from none)."""
+        self.refresh_games()
+        return (game_login_wait(self, pid, profile) or "",)
 
     def call(self, fn: Callable[[*Ts], T], *args: *Ts) -> T | str | None:
         """Run fn on the window's thread (a messenger asks from its own) and return its result: what

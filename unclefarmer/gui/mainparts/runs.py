@@ -42,6 +42,25 @@ def waiting_games(frame: FrameParts) -> dict[int, str]:
             if logout.waiting(bot_of(g[0])) is not None}
 
 
+def held_waits(frame: Any) -> set[int]:
+    """The games whose `wait` is over and waits itself for its account to be free (logout.account_held):
+    they hold no account, or two of them, or one and a chain, would wait for each other."""
+    bot_of: Callable[[int], Any] | None = getattr(frame, "waiting_bot", None)
+    if bot_of is None:
+        return set()
+    return {g[0] for g in frame.games if logout.account_held(bot_of(g[0]))}
+
+
+def end_idle_waits(frame: Any, pid: int | None = None) -> bool:
+    """Stop: a `wait` with no run going that waits for its account ends there, the character staying logged
+    out - that game's, or all of them. That wait has no time limit, and nothing else in the window would
+    end it. True if there was one."""
+    games = [game for game in held_waits(frame) if game not in frame.runs and pid in (None, game)]
+    for game in games:
+        frame.waiting_bot(game).stop_event.set()          # (its thread says that the character stays out)
+    return bool(games)
+
+
 def starting_games(frame: FrameParts) -> list[int]:
     """The games this window opened that haven't shown their agent yet: a slow one is waited for
     (opening another beside it left two signed-out games, and no login), and one that never shows
@@ -170,7 +189,8 @@ def account_holders(frame: Any, profile: str, *, waiting_scripts: bool = True, q
     had stops there. So one in an open game counts (but not in own_game, which is logged out first), and
     one about to be logged in: logged out for a while, a run's, a run waiting to carry on (queue: those of
     them to count, all by default), the character chain's or the arnebia transfer's of the moment (unless
-    that one is itself waiting for the account), and (waiting_scripts) a script waiting for its game."""
+    that one, or a wait that is over, is itself waiting for the account), and (waiting_scripts) a script
+    waiting for its game."""
     account = saved_account(profile)
     if not account:
         return []
@@ -182,9 +202,10 @@ def account_holders(frame: Any, profile: str, *, waiting_scripts: bool = True, q
         said, live = account_in(pid)       # (what the game says counts over what was saved for its character)
         if same_login(account, server, said or saved_account(name), live or settings.profile_server(name)):
             in_games.append((name, pid in frame.runs))
+    held = held_waits(frame)
     coming: list[tuple[str | None, bool]] = [
-        *((key, False) for key in waiting_games(frame).values()),
-        *((run.profile, True) for run in frame.runs.values()),
+        *((key, False) for pid, key in waiting_games(frame).items() if pid not in held),
+        *((run.profile, True) for pid, run in frame.runs.items() if pid not in held),
         *((row[0], False) for row in (getattr(frame, "carry_queue", ()) if queue is None else queue)),
         *((key, False) for key in getattr(frame, "carry_closing", ()))]
     if waiting_scripts:
@@ -320,7 +341,7 @@ def stoppable(frame: object, pid: int | None) -> bool:
         return True
     return pid is not None and (pid in getattr(frame, "runs", {}) or bool(chain_hook(frame, "chain_active", pid))
                                 or bool(chain_hook(frame, "transfer_active", pid))
-                                or bool(chain_hook(frame, "looking_at_game", pid)))
+                                or bool(chain_hook(frame, "looking_at_game", pid)) or pid in held_waits(frame))
 
 
 def game_busy(frame: Any, pid: int, profile: str | None) -> str | None:
@@ -443,11 +464,14 @@ class RunsMixin(FrameParts):
         character logged out."""
         pid = self.selected_pid()
         run = self.runs.get(pid) if pid is not None else None
-        waiting = self.waiting_bot(pid) is not None
+        bot = self.waiting_bot(pid)
+        waiting = bot is not None
         label = _("&Log back in now") if waiting else _("Go &on") if self.is_paused(pid) else _("&Pause")
         if self.pause_btn.GetLabel() != label:
             self.pause_btn.SetLabel(label)
         self.pause_btn.Enable(waiting or bool(run and run.bot is not None))
+        if logout.account_held(bot):
+            self.stop_btn.Enable(True)       # (it may be a wait with no run, which nothing else enables Stop for)
 
     def toggle_pause(self, pid: int | None = None) -> None:
         """Pause the run where it is - keys let go, the run not ended - or let a paused one go on.
@@ -456,7 +480,11 @@ class RunsMixin(FrameParts):
         run = self.runs.get(pid) if pid is not None else None
         waiting = self.waiting_bot(pid)
         if waiting is not None:
-            if logout.cut_short(waiting):
+            held = logout.account_held(waiting)
+            if held:        # (never over another character of the account: the key says why it stays out)
+                self.say(_("Still waiting to log back in: {why}", why=held), run)
+            else:
+                logout.cut_short(waiting)      # (False once the wait is over: it is logging in)
                 self.say(_("Logging back in now."), run)
             self.sync_pause()
             return
@@ -977,6 +1005,8 @@ class RunsMixin(FrameParts):
         elif which is not None and chain_hook(self, "transfer_active", which):
             chain_hook(self, "cancel_shutdown")
             chain_hook(self, "cancel_transfer")    # the arnebia transfer, between its two halves
+        elif which is not None and end_idle_waits(self, which):
+            chain_hook(self, "cancel_shutdown")
         elif pid is None and not looked and getattr(self, "login_starts", None):
             chain_hook(self, "cancel_shutdown")
             chain_hook(self, "cancel_login_starts")   # the Stop button: a script waiting for its game
@@ -990,6 +1020,7 @@ class RunsMixin(FrameParts):
         cancelled = bool(chain_hook(self, "cancel_transfer")) or cancelled
         cancelled = bool(chain_hook(self, "cancel_waiting_schedules")) or cancelled
         cancelled = bool(chain_hook(self, "cancel_login_starts")) or cancelled
+        cancelled = end_idle_waits(self) or cancelled
         cancel_follow_walks(self)               # (a walk of the follow key is no run)
         if not self.runs:
             if not cancelled:
