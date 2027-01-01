@@ -31,6 +31,7 @@ public final class AgentTests {
         numbersStayJsonInACommaDecimalLocale();
         aTapLeavesAKeyAnotherConnectionHolds();
         theGuardForgetsWhatThePlayerHoldsWhenItComesOn();
+        theGuardGivesBackWhatThePlayerHoldsWhenItGoesOff();
         aRefusedGuardLeavesTheCountOfRunsAlone();
         theGameFolderIsWrittenForTheApp();
         vitalsCreditOnlyTheAnswerToOurOwnRequest(contract);
@@ -42,6 +43,7 @@ public final class AgentTests {
         aSheetWeAskedForIsReadAndKeptFromTheGame(contract);
         theExperienceCardIsReadAndToggledOnlyFromAFreshSheet();
         everyCastSaysWhomItStruck(contract);
+        aLoginWaitsForTheGamesSignInScreen(contract);
         aTickToZeroIsADeath();
         theShortFormIsADeath();
         onlyTheFirstSectionOfACastSaysWhoDied();
@@ -92,11 +94,14 @@ public final class AgentTests {
         theVoiceFixCanBeSwitchedOff();
         theVoicePlayerRateFixMatchesTheGamesCode();
         theSpeechSwitchStillSilences();
+        theFollowKeyIsHeldBackForOneConnection();
+        thePlayersOwnMovementKeysAreCounted();
         keysFromOtherProgramsCountUntilSwitchedOff();
         theSavedServerKeepsThePlayersRoute();
         HardeningTests.run();
         SoundTests.run();
         LinkTests.run();
+        FreeWalkTests.run();
 
         System.out.println("agent tests: " + (run - failed) + " of " + run + " passed");
         if (failed > 0) System.exit(1);
@@ -723,6 +728,58 @@ public final class AgentTests {
         eq(Keys.guardingRuns(), 0, "the count is back to none");
     }
 
+    private static void theGuardGivesBackWhatThePlayerHoldsWhenItGoesOff() throws Exception {
+        final Keys.GuardedKeys g = new Keys.GuardedKeys(new HashMap<Object, Object>());
+        final Integer shift = Integer.valueOf(160);
+        final Integer ctrl = Integer.valueOf(162);
+        final Integer alt = Integer.valueOf(164);
+        eq(Keys.guardTable(g, true), "on", "the guard comes on");
+        eq(Keys.guardTable(g, true), "on", "two ask for it");
+        Thread hook = new Thread(new Runnable() {
+            public void run() {
+                g.put(ctrl, Long.valueOf(1L));          // the player holds Ctrl, and let Shift go again
+                g.put(shift, Long.valueOf(1L));
+                g.remove(shift);
+            }
+        });
+        hook.start();
+        hook.join();
+        eq(Keys.guardTable(g, false), "on", "one still asks");
+        check(!g.containsKey(ctrl), "still hidden from the game's input");
+        eq(Keys.guardTable(g, false), "off", "the guard goes off");
+        check(g.containsKey(ctrl), "the Ctrl still held is the player's again: their shortcut has it");
+        check(!g.containsKey(shift), "what they let go stays gone");
+        g.remove(ctrl);
+        check(g.isEmpty(), "and its release takes it out");
+
+        eq(Keys.guardTable(g, true), "on", "on again");
+        hook = new Thread(new Runnable() {
+            public void run() {
+                g.put(alt, Long.valueOf(1L));
+                g.clear();                               // the game lets go of every key: a window, or away
+            }
+        });
+        hook.start();
+        hook.join();
+        eq(Keys.guardTable(g, false), "off", "off again");
+        check(g.isEmpty(), "nothing the game let go of comes back");
+
+        eq(Keys.guardTable(g, true), "on", "on a third time");
+        hook = new Thread(new Runnable() {
+            public void run() {
+                g.put(ctrl, Long.valueOf(1L));
+            }
+        });
+        hook.start();
+        hook.join();
+        g.on = false;                                    // the guard has just gone off, giveBack not yet run
+        g.remove(ctrl);                                  // and the player lets Ctrl go right then
+        g.giveBack();
+        check(!g.containsKey(ctrl), "one let go as the guard went off does not come back");
+        eq(Keys.guardTable(g, false), "off", "off for good");
+        check(g.isEmpty(), "and nothing is left held");
+    }
+
     private static void aRefusedGuardLeavesTheCountOfRunsAlone() {
         eq(Keys.guardingRuns(), 0, "no run guards at first");
         check(Keys.guardTable(new Object(), true).startsWith("not ready"), "a table that is not a HashMap is refused");
@@ -979,6 +1036,8 @@ public final class AgentTests {
         java.util.Set<String> mine = new java.util.HashSet<String>();
         eq(StateServer.handle("version", armed, mine, guarded), "mwagent " + StateServer.VERSION, "version");
         check(StateServer.handle("loginaccount", armed, mine, guarded).startsWith("{\"ok\":"), "saved account query");
+        eq(StateServer.handle("gameready", armed, mine, guarded),
+                "{\"ok\":true,\"ready\":false,\"why\":\"no game window\"}", "no window yet: not ready, no arm needed");
         eq(StateServer.handle("autologin account@example.com 123", armed, mine, guarded),
                 "refused: send 'arm' first", "automatic login needs arm");
         check(StateServer.handle("autologinstatus", armed, mine, guarded).startsWith("{\"ok\":"),
@@ -1022,8 +1081,16 @@ public final class AgentTests {
                 "automatic login validates the saved server");
         eq(StateServer.handle("slot 1", armed, mine, guarded), "error: the attack page can't be read",
                 "slot without a game says so instead of throwing");
-        eq(StateServer.handle("slot 11", armed, mine, guarded), "error: slot 1-10", "a key number, not a page-2 slot");
-        eq(StateServer.handle("slot 2 sideways", armed, mine, guarded), "error: slot <1-10> [sustain] [lock]",
+        check(StateServer.handle("slot 11", armed, mine, guarded).startsWith("error: nowin"),
+                "a second-page slot needs no attack page, only the game");
+        eq(StateServer.handle("slot 21", armed, mine, guarded), "error: slot 1-20", "past the second page");
+        eq(StateServer.handle("slot 0", armed, mine, guarded), "error: slot 1-20", "no slot 0 either");
+        eq(Act.slotFor(3, 0), 3, "key 3 on page 1 is slot 3");
+        eq(Act.slotFor(3, 1), 13, "... and slot 13 with page 2 up, as the game's own key does");
+        eq(Act.slotFor(13, 0), 13, "slot 13 is the second page's key 3 whatever page is up");
+        eq(Act.slotFor(20, -1), 20, "... even one that can't be read");
+        eq(Act.slotFor(10, -1), -1, "a key number needs the page");
+        eq(StateServer.handle("slot 2 sideways", armed, mine, guarded), "error: slot <1-20> [sustain] [lock]",
                 "slot with a word it doesn't know");
         eq(StateServer.handle("slot x", armed, mine, guarded), "bad number in: slot x", "slot a bad number");
         check(StateServer.handle("use 5", armed, mine, guarded).startsWith("error: nowin"),
@@ -2122,6 +2189,208 @@ public final class AgentTests {
         c.getField(SpeechSwitch.FIELD).setBoolean(null, false);
         speak.invoke(o, 7, "hi", 0, 0f, 0f, 0);
         eq(field(o, "spoken"), 5, "and speaking again");
+    }
+
+    /** The game's follow method as far as its shape goes: one boolean, an instance method that notes
+     *  whom it follows in an int of its own and sets it back to 0 to stop. */
+    public static final class FollowStandIn {
+        public int walked;
+        public int followed;
+        public int target;
+
+        public void a(boolean twice) {
+            if (twice) {
+                followed++;
+                target = 7;
+            } else {
+                walked++;
+                if (target != 0) target = 0;
+            }
+        }
+    }
+
+    /** A follow method with no such line: held back all the same. */
+    public static final class BareFollowStandIn {
+        public int walked;
+
+        public void a(boolean twice) {
+            walked++;
+        }
+    }
+
+    /** A loader that gives the patched bytes for one class. */
+    private static ClassLoader patched(final String name, final byte[] bytes) {
+        return new ClassLoader(AgentTests.class.getClassLoader()) {
+            @Override
+            protected Class<?> loadClass(String n, boolean resolve) throws ClassNotFoundException {
+                if (n.equals(name)) {
+                    Class<?> c = findLoadedClass(n);
+                    return c != null ? c : defineClass(n, bytes, 0, bytes.length);
+                }
+                return super.loadClass(n, resolve);
+            }
+        };
+    }
+
+    private static String follows(int count, boolean two) {
+        return "{\"ok\":true,\"on\":true,\"count\":" + count + ",\"two\":" + two + ",\"moves\":"
+                + Keys.playerMoves() + "}";
+    }
+
+    private static void theFollowKeyIsHeldBackForOneConnection() throws Exception {
+        final String name = FollowStandIn.class.getName();
+        final byte[] gated = PFollow.patch(classBytes("AgentTests$FollowStandIn.class"));
+        check(gated != null, "the follow method is found");
+        check(PFollow.patch(classBytes("AgentTests$SpeechStandIn.class")) == null, "no such method: left alone");
+        ClassLoader loader = patched(name, gated);
+        Object bot = new Object();
+        Object other = new Object();
+        check(PFollow.command("on", bot).startsWith("{\"ok\":false"), "no follow method seen yet: says so");
+        String bare = BareFollowStandIn.class.getName();
+        ClassLoader bareLoader = patched(bare, PFollow.patch(classBytes("AgentTests$BareFollowStandIn.class")));
+        PFollow.found(bare, bareLoader);
+        Class<?> plain = bareLoader.loadClass(bare);
+        Object p = plain.getConstructor().newInstance();
+        eq(PFollow.command("on", bot), follows(0, false), "held back without a follow to drop");
+        plain.getMethod("a", boolean.class).invoke(p, false);
+        eq(field(p, "walked"), 0, "... and counted instead");
+        eq(PFollow.command("off", bot), "{\"ok\":true,\"on\":false,\"count\":1,\"two\":false,\"moves\":"
+                + Keys.playerMoves() + "}", "given back");
+
+        PFollow.found(name, loader);
+        Class<?> c = loader.loadClass(name);
+        Object o = c.getConstructor().newInstance();
+        java.lang.reflect.Method follow = c.getMethod("a", boolean.class);
+        follow.invoke(o, false);
+        eq(field(o, "walked"), 1, "the game's own while nobody asked");
+        follow.invoke(o, true);
+        eq(field(o, "target"), 7, "a follow of the game's under way as the key is taken");
+        eq(PFollow.command("on", bot), follows(0, false), "held back");
+        eq(field(o, "target"), 7, "... which goes on until the key is pressed");
+        follow.invoke(o, false);
+        eq(field(o, "target"), 0, "a press ends it: no key would be left to do it");
+        follow.invoke(o, true);
+        eq(field(o, "walked"), 1, "held back: one press does nothing in the game");
+        eq(field(o, "followed"), 1, "... nor two");
+        eq(field(o, "target"), 0, "... and the game follows nobody");
+        eq(PFollow.await(0, 5000), follows(2, true), "both noted");
+        long before = System.currentTimeMillis();
+        eq(PFollow.await(2, 60), follows(2, true), "no new press: the same");
+        check(System.currentTimeMillis() - before >= 50, "it waited for one");
+        PFollow.closed(other);
+        eq(PFollow.command(null, other), follows(2, true), "another connection closing changes nothing");
+        PFollow.closed(bot);
+        follow.invoke(o, true);
+        eq(field(o, "followed"), 2, "the bot's connection closed: the game's again");
+
+        boolean[] armed = {false};
+        boolean[] guarded = {false};
+        java.util.Set<String> mine = new java.util.HashSet<String>();
+        eq(StateServer.handle("pfollow on", armed, mine, guarded), "refused: send 'arm' first", "pfollow needs arm");
+        eq(StateServer.handle("pfollow wait x 5", armed, mine, guarded), "bad number in: pfollow wait x 5", "bad wait");
+        eq(StateServer.handle("pfollow maybe", armed, mine, guarded), "error: pfollow [on|off|wait <after> <ms>]",
+                "no other word");
+        check(StateServer.handle("pfollow wait 9 1", armed, mine, guarded).contains("\"count\":2"), "a wait is a read");
+
+        armed[0] = true;
+        Keys.GuardedKeys g = new Keys.GuardedKeys(new HashMap<Object, Object>());
+        int moves = Keys.playerMoves();
+        StateServer.handle("pfollow on w a s d", armed, mine, guarded);
+        g.put(Integer.valueOf('W'), Long.valueOf(1L));
+        eq(Keys.playerMoves(), moves + 1, "the keys named with it are counted");
+        StateServer.handle("pfollow off", armed, mine, guarded);
+        g.put(Integer.valueOf('S'), Long.valueOf(1L));
+        eq(Keys.playerMoves(), moves + 1, "none once the key is the game's again");
+
+        aClosedConnectionGivesTheFollowKeyBack(c);
+    }
+
+    /** The server itself: the connection that took the key goes away, the key is the game's again. */
+    private static void aClosedConnectionGivesTheFollowKeyBack(Class<?> c) throws Exception {
+        StateServer server = new StateServer("s3cret");
+        java.net.ServerSocket listener = new java.net.ServerSocket(0, 8, java.net.InetAddress.getByName("127.0.0.1"));
+        try {
+            java.net.Socket client = new java.net.Socket(listener.getInetAddress(), listener.getLocalPort());
+            check(server.handOff(listener.accept()), "a connection");
+            client.setSoTimeout(3000);
+            client.getOutputStream().write("auth s3cret\narm\npfollow on w a s d\n".getBytes(Protocol.UTF8));
+            client.getOutputStream().flush();
+            java.io.BufferedReader in = new java.io.BufferedReader(
+                    new java.io.InputStreamReader(client.getInputStream(), Protocol.UTF8));
+            eq(in.readLine(), "ok", "authenticated");
+            eq(in.readLine(), "armed", "armed");
+            check(in.readLine().contains("\"on\":true"), "the key asked for");
+            check(c.getField("PF_ON").getBoolean(null), "held back for this connection");
+            client.close();
+            long end = System.currentTimeMillis() + 3000;
+            while (c.getField("PF_ON").getBoolean(null) && System.currentTimeMillis() < end) Thread.sleep(10);
+            check(!c.getField("PF_ON").getBoolean(null), "the connection closed: the game's again");
+        } finally {
+            listener.close();
+        }
+    }
+
+    /** Win.e as the game's hook writes it: the player's own presses of the named keys are counted. */
+    private static void thePlayersOwnMovementKeysAreCounted() {
+        Keys.GuardedKeys g = new Keys.GuardedKeys(new HashMap<Object, Object>());
+        Integer east = Integer.valueOf('D');
+        Integer west = Integer.valueOf('A');
+        Integer other = Integer.valueOf('P');
+        Long since = Long.valueOf(1L);
+        Keys.watchPlayer(java.util.Arrays.asList("w", "a", "s", "d"));
+        try {
+            int before = Keys.playerMoves();
+            ours(g, east, true);
+            eq(Keys.playerMoves(), before, "our own press isn't counted");
+            g.remove(east);             // the player taps the key we hold: its press never comes, the release does
+            eq(Keys.playerMoves(), before + 1, "a tap of the very key we hold");
+            ours(g, east, true);
+            g.put(west, since);         // the other way
+            eq(Keys.playerMoves(), before + 2, "a press against ours");
+            g.remove(west);
+            eq(Keys.playerMoves(), before + 2, "its release is the same press");
+            ours(g, east, false);
+            eq(Keys.playerMoves(), before + 2, "our release isn't counted");
+            g.put(other, since);
+            g.remove(other);
+            eq(Keys.playerMoves(), before + 2, "another key isn't a movement");
+            g.put(west, since);
+            g.clear();                  // the game lets go of every key: that press is over
+            ours(g, west, true);
+            g.remove(west);
+            eq(Keys.playerMoves(), before + 4, "a later tap of it counts again");
+        } finally {
+            Keys.watchPlayer(java.util.Collections.<String>emptyList());
+        }
+        int after = Keys.playerMoves();
+        g.put(east, since);
+        eq(Keys.playerMoves(), after, "nothing counted once no one asks");
+    }
+
+    private static void ours(Keys.GuardedKeys g, Object key, boolean down) {
+        Keys.OURS.set(Boolean.TRUE);
+        try {
+            if (down) g.put(key, Long.valueOf(1L));
+            else g.remove(key);
+        } finally {
+            Keys.OURS.remove();
+        }
+    }
+
+    /** `gameready`: the window, the sign-in cursor (Win.g) past the opening and the menu (Win.h) built. */
+    private static void aLoginWaitsForTheGamesSignInScreen(Map<String, String> contract) {
+        java.util.List<String> menu = java.util.Arrays.asList("account", "password", "Log in");
+        String starting = contract.get("ready_starting");
+        for (int cursor : new int[] {999, 998, 997}) {
+            eq(AutomaticLogin.readiness(new int[] {cursor, -1, -1, -1}, menu), starting, "still at " + cursor);
+        }
+        eq(AutomaticLogin.readiness(new int[] {2, -1, -1, -1}, menu), contract.get("ready"), "on the sign-in screen");
+        eq(AutomaticLogin.readiness(new int[] {0, -1, -1, -1}, new java.util.ArrayList<String>()),
+                contract.get("ready_no_menu"), "the menu cleared, about to be built again");
+        String unreadable = AutomaticLogin.readiness(null, menu);
+        check(unreadable.startsWith("{\"ok\":false"), "another build can't tell: " + unreadable);
+        check(AutomaticLogin.readiness(new int[0], menu).startsWith("{\"ok\":false"), "nor an empty cursor");
+        check(AutomaticLogin.readiness(new int[] {0}, "menu").startsWith("{\"ok\":false"), "nor an odd menu");
     }
 
     private static Map<String, String> contract(String path) throws Exception {

@@ -494,6 +494,11 @@ def test_how_many_answer_and_could_be_meant() -> None:
     assert pick(["Frog>><< ", "Frog>><< "], "Frog", ["Frog "]) == ("Frog>><< ", 2, 2)
     assert pick(["Pixie>><< tok", "Frog>><< pixie"], "Pixie") == ("Frog>><< pixie", 1, 1)
     assert pick(listed, "Dragon", ["Dragon"]) == (None, 0, 0)
+    # the list writes them two ways, "Tiger" and "Ice Tiger": the one picked is not refused for the other
+    tigers = ["Ice Tiger>><< ", "Wild Tiger>><< "]
+    assert pick(tigers, "Tiger", ["Tiger ", "Ice Tiger "]) == ("Wild Tiger>><< ", 1, 1)
+    assert pick(tigers, "Ice Tiger", ["Tiger ", "Ice Tiger "]) == ("Ice Tiger>><< ", 1, 1)
+    assert pick(tigers, "Tiger", ["Tiger ", "Tiger "]) == ("Ice Tiger>><< ", 2, 2)     # alike: none taken
 
 
 def test_a_shortened_kind_two_kinds_answer_takes_neither(world: type[Game]) -> None:

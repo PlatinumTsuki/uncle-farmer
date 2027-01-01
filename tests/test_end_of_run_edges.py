@@ -225,6 +225,7 @@ class MenuWindow:
 
     def __init__(self) -> None:
         self.runs: dict[int, Any] = {}
+        self.games: list[Any] = []
         self.items = [("plan", "Farm")]
         self.messengers: dict[int, Any] = {}
         self.action_items = {"run_stop_all": MenuItem(), "run_stop": MenuItem()}
@@ -276,3 +277,12 @@ def test_stop_on_the_after_list_closes_nothing_and_arms_no_shutdown(monkeypatch:
     w.shutdown_wanted = False
     w._done(done)
     assert not w.shutdown_wanted and w.shutdowns == 0
+
+
+def test_stop_every_bot_is_there_when_a_wait_is_held_for_its_account() -> None:
+    w = MenuWindow()
+    w.games = [(1, None, None), (2, None, None)]                  # type: ignore[attr-defined]
+    held = SimpleNamespace(waiting_until=1.0, account_held="Bob is using the same account")
+    w.waiting_bot = lambda pid: held if pid == 2 else None        # type: ignore[attr-defined]
+    main.MainFrame.sync_action_menus(w)                           # the held game isn't the selected one
+    assert w.action_items["run_stop_all"].enabled and not w.action_items["run_stop"].enabled

@@ -36,6 +36,7 @@ from collections.abc import Sequence
 from typing import Any, TYPE_CHECKING
 
 from .. import atlas
+from ..atlaslib import cell_on
 from ..i18n import _
 from . import bosses, chests
 
@@ -176,7 +177,7 @@ def sweep_points(mid: int, area: Sequence[float] | None, me: dict[str, Any],
     lane, back and forth: what the hunt walks to, nearest unseen first. Only those in the part of
     the map we stand in: walk_to finds no way into a part walled off from ours."""
     m = atlas.model(mid)
-    mx, my = int(me["x"]), int(me["y"])
+    mx, my = cell_on(m, me["x"], me["y"])
     ours = m.comp_of(mx, my) if m.ok(mx, my) else None
     x0, y0, x1, y1 = (int(v) for v in (area or (1, 1, m.w, m.h)))
     out: list[tuple[int, int]] = []

@@ -33,7 +33,7 @@ from .botparts.dialogs import DialogsMixin, in_npc_talking_range
 from .botparts.travel import reading_of, ways_out
 from .transactions import BEGIN_TRIES, BEGIN_WAIT, InventoryTransaction
 from .transactions import counts as bag_counts
-from .tripplan import leaves_blind
+from .tripplan import into_poison, leaves_blind, poisoned_doors, round_wanted
 
 
 NUMBER_AGENT = 56
@@ -344,17 +344,32 @@ def _planner(b: Bot) -> Planner:
              to_cell: tuple[float, float] | None) -> tuple[list[dict[str, Any]] | None, float | None]:
         # as the trips themselves are planned (the walk-first choice, the rides the level and the
         # run's refusals leave out, VIP fares, stones): one place, travel.plan_for_profile
+        shut: set[Any] = set()
+
         def ask(cast_from: frozenset[int] | None) -> tuple[list[dict[str, Any]] | None, float | None]:
             return travel.plan_for_profile(b.p, from_map, from_cell, to_map, to_cell, too_high=set(reading.too_high),
                                            bag=reading.rows, arnebia=reading.purse, spells=reading.spells,
-                                           vip=reading.vip, level=level, with_cost=True, cast_from=cast_from)
-        legs, cost = ask(None)
+                                           vip=reading.vip, level=level, with_cost=True, cast_from=cast_from,
+                                           avoid=shut)
+
+        def as_gone(cast_from: frozenset[int] | None) -> tuple[list[dict[str, Any]] | None, float | None]:
+            # round Polson Wetland, as the trip goes, when it can't be crossed
+            shut.clear()
+            legs, cost = ask(cast_from)
+            if round_wanted(legs, from_map, to_map, reading.can_cross):
+                shut.update(poisoned_doors())
+                dry, dry_cost = ask(cast_from)
+                if dry is not None and not into_poison(dry):
+                    return dry, dry_cost
+                shut.clear()
+            return legs, cost
+        legs, cost = as_gone(None)
         if not (reading.spells and legs and legs[0].get("do") == "skill"):
             return (None, None) if legs is None else (legs, cost)
         further = from_there(from_map, from_cell)
         if further is None:
             return legs, cost
-        other, other_cost = ask(further)
+        other, other_cost = as_gone(further)
         if other is None:
             # nothing but the skill gets there: the trip casts it then (teleshield.no_way_on_foot)
             return legs, None if cost is None else cost + NOTHING_BUT_THE_SKILL

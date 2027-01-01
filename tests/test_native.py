@@ -330,8 +330,11 @@ def test_the_route_cache_keeps_hot_routes_past_its_size(monkeypatch: pytest.Monk
     assert len(m._route_cache) == 4
 
 
-def test_an_unreachable_route_on_a_gated_map_is_searched_once(monkeypatch: pytest.MonkeyPatch) -> None:
-    m = atlas.model(GATES)
+@pytest.mark.parametrize("mid,searches", [(1102, 2), (GATES, 1)])   # door gates; one-way walls
+def test_an_unreachable_route_on_a_gated_map_is_searched_once(monkeypatch: pytest.MonkeyPatch, mid: int,
+                                                              searches: int) -> None:
+    m = atlas.model(mid)
+    assert m.gate.any() and m.one_way == (searches == 1)
     m._route_cache = {}
     m._route_loose = {}
     calls: list[int] = []
@@ -345,7 +348,8 @@ def test_an_unreachable_route_on_a_gated_map_is_searched_once(monkeypatch: pytes
     a, nowhere = walkable(m)[0], (1, 1)       # (1, 1) is the void border
     assert m.route(a, nowhere) is None
     assert m.route(a, nowhere) is None
-    assert len(calls) == 2                    # gated, then without gates; the second ask is cached
+    # gated, then (door gates only) without gates; the second ask is cached
+    assert len(calls) == searches
 
 
 def test_shortloop_cover_and_distances_match_the_set_based_ones() -> None:

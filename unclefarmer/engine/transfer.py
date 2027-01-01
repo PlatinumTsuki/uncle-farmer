@@ -297,6 +297,17 @@ def pair_key(payer: str, receiver: str) -> str:
     return "%s>%s" % (payer, receiver)
 
 
+def two_servers(payer: str, receiver: str) -> str | None:
+    """Why the transfer can't go from payer to receiver: they are on two different servers, and the Soul
+    Storehouse is not shared between them. None when they are on one, or when a server isn't known."""
+    here, there = settings.profile_server(payer), settings.profile_server(receiver)
+    if not here or not there or here == there:
+        return None
+    return _("The arnebia transfer can't go from {payer} to {main}: they are on two different servers, which "
+             "don't share the Soul Storehouse.", payer=settings.profile_display(payer),
+             main=settings.profile_display(receiver))
+
+
 @dataclass
 class State:
     """Where the lap is, for one payer and main character, written after every step."""
@@ -1341,6 +1352,12 @@ def _lap(b: Bot, side: str) -> Lap:
         raise Stopped(_("{name} is logged in, not {who}: the transfer's {side} is that character's",
                         name=settings.profile_display(key) if key else "?", who=settings.profile_display(who),
                         side=_("payer") if side == "give" else _("main character")))
+    pair_of = {"give": cfg["payer"], "take": cfg["receiver"]}
+    if settings.profile_server(key):       # (the game's own word on its server counts, the saved one may lack it)
+        pair_of[side] = key
+    apart = two_servers(pair_of["give"], pair_of["take"])
+    if apart:
+        raise Stopped(apart)
     if int(getattr(b, "agent_version", 0) or 0) < CHOOSE_AGENT:
         raise Stopped(_("the arnebia transfer needs the newer agent: close Mist World and open it again"))
     pair = pair_key(cfg["payer"], cfg["receiver"])

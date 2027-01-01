@@ -215,7 +215,7 @@ def test_fast_toolbox_question_is_not_escaped_by_damage_or_polling(
 
 
 def fight_look(monkeypatch: pytest.MonkeyPatch, b: ToolboxScenario) -> None:
-    """Use the real _fight_look ordering, excluding unrelated pet/points handling."""
+    """Use the real fight_look ordering, excluding unrelated pet/points handling."""
     monkeypatch.setattr(fighting.teamheal, "look_after", returning(False))
     monkeypatch.setattr(fighting.pets, "look_after", returning(None))
     monkeypatch.setattr(b, "reach", returning(16.0), raising=False)
@@ -224,7 +224,7 @@ def fight_look(monkeypatch: pytest.MonkeyPatch, b: ToolboxScenario) -> None:
     monkeypatch.setattr(b, "count_kills", returning([]), raising=False)
     monkeypatch.setattr(b, "read_points", returning(None), raising=False)
     f = fighting._Fight(as_bot(b), monster(-5, 101.0, 100.0))
-    fighting.FightingMixin._fight_look(as_bot(b), f, b.clock.time())
+    fighting.FightingMixin.fight_look(as_bot(b), f, b.clock.time())
 
 
 @pytest.mark.parametrize("attackers", [1, 3])

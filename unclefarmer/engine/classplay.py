@@ -14,6 +14,11 @@ A profile holds what the skill texts alone can't say:
                  game, one skill at a time, on a quiet map.
   wants_on_keys  (skill, [skills that make it worth a key]): named once when learned but on
                  no key, as the class's heals and buffs are.
+  flight         (skill, when) raised while we walk off from a boss (engine/bossflight), when on
+                 a key and ready. AT_ONCE as soon as the walk starts; HELD when something holds us
+                 where we stand; STRUCK_SHIELD once the boss strikes us or a debuff lands; JUMP a
+                 jump backward from a boss we select; HIDE once well away: stop, and do nothing
+                 until it ends. A skill the player set to Never stays out.
   combos         its talent rules (combos.py says what each kind means).
   module         its combos' own logic, when rules can't say it all (the Elf's fire chain): made
                  by the combo engine for a book of that class, and called at fixed points.
@@ -45,8 +50,8 @@ so it never takes an attack's place; the others between two attacks.
                    stands within the skill's own range of us: a trap put down at our feet.
   long_fight_only  an attack kept for a long fight (a target with LONG_FIGHT_HP times our HP).
   pack_only        an area attack pressed only when it would hit two monsters or more, or on a long
-                   fight: on one monster it costs far more mana than a single-target attack for
-                   no more damage.
+                   fight: on one monster it costs far more (mana, a Warrior's rage) than a
+                   single-target attack for no more damage.
   never_farm       never pressed while farming (it pushes the monster away, or does nothing alone).
 """
 
@@ -70,6 +75,9 @@ class Use:
     below: int = 0        # struck_hurt: under this % HP...
     pack: int = 0         # ... or with this many monsters striking at us
 
+
+AT_ONCE, HELD, STRUCK_SHIELD, JUMP, HIDE = "at_once", "held", "struck", "jump", "hide"    # (flight)
+FLIGHT_KINDS = (AT_ONCE, HELD, STRUCK_SHIELD, JUMP, HIDE)
 
 AUTO = Use("auto")
 EVERY_FIGHT = Use("every_fight")
@@ -116,6 +124,7 @@ class ClassPlay:
     play: type[AssassinPlay] | None = None
     mark_shots: tuple[str, ...] = ()
     combo_least: Mapping[str, int] = field(default_factory=dict[str, int])
+    flight: tuple[tuple[str, str], ...] = ()
 
     def use(self, skill: str) -> Use:
         return self.uses.get(skill, AUTO)
@@ -158,6 +167,7 @@ ELF = ClassPlay(
     combos=ELF_RULES,
     module=ElfChain,
     combo_channels=CHANNEL_SKILLS,
+    flight=(("Magic Shield", AT_ONCE), ("Invisibility", HIDE)),     # (hidden, the boss loses us)
 )
 
 PRIEST = ClassPlay(
@@ -198,6 +208,7 @@ PRIEST = ClassPlay(
         {"talent": "Divine Whip", "keep": "Mind Whip", "lasts": 15.0},
         {"talent": "Divine Whip", "while_on": ("Divine Nova", "Mind Whip"), "lasts": 15.0},
     ),
+    flight=(("Concentrated Will", AT_ONCE), ("Divine Protection", HELD)),
 )
 
 WITCHER = ClassPlay(        # the game's Sorceress (study: reponses 2026-12-08-etude-sorciere)
@@ -242,7 +253,10 @@ WITCHER = ClassPlay(        # the game's Sorceress (study: reponses 2026-12-08-e
         {"talent": "Enhanced Explosion", "keep": "Corrosion Spell"},
         {"talent": "Enhanced Explosion", "while_on": ("Skeleton Explosion", "Corrosion Spell"), "lasts": 15.0},
         {"talent": "Dead Toxin Surge", "reset": ("Shadow Arrow", "Dead Toxin")},
+        # +30% spell damage for 4 s after a critical direct hit
+        {"talent": "Spiritual Concentration", "concentrate": 4.0},
     ),
+    flight=(("Undying Resolve", AT_ONCE),),
 )
 
 HUNTER = ClassPlay(         # study: reponses 2026-12-09-etude-hunter (7 nights of a level 100 Hunter, game tests)
@@ -285,6 +299,7 @@ HUNTER = ClassPlay(         # study: reponses 2026-12-09-etude-hunter (7 nights 
         {"talent": "Steady Hands", "before": ("Aimed Shot", ("Rapid Arrows", "Burst Shot", "Marked Shot"))},
     ),
     mark_shots=("Marked Shot", "Burst Shot"),
+    flight=(("Escape", JUMP),),
 )
 
 ASSASSIN = ClassPlay(       # studies: reponses 2026-12-09-etude-assassin-theorie, 2026-12-10 night of measures (level 89)
@@ -326,13 +341,21 @@ ASSASSIN = ClassPlay(       # studies: reponses 2026-12-09-etude-assassin-theori
     # says 4-20: its debuff grows with the combos (1% defence for every 4), a weak one would hold a strong one
     # back for its whole time, and with 4 it would eat the combos of Kidney Strike's critical window
     combo_least={"Blade Fury Dance": 1, "Rapid Sting": 3},
+    # (Shadow Cloak takes off magic damage only, which the bot can't tell: once the boss is at us)
+    flight=(("Shadow Steps", AT_ONCE), ("Shadow Cloak", STRUCK_SHIELD)),
 )
 
-# The other classes: how they fight and what they gather. Their skills keep the general rules,
-# and their combos stay in combos.RULES until each is studied like the Elf, the Priest, the Witcher,
-# the Hunter and the Assassin.
+WARRIOR = ClassPlay(        # from the skill texts only, no study yet
+    "Warrior", "melee", follows=True, resource="rage",
+    # 200 rage and 10,000 mana for 16,000 on one monster: two Executes, 100 rage each, give 36,000
+    uses={"Whirlwind Slash": PACK_ONLY},
+)
+
+# The other classes: how they fight and what they gather. Their skills keep the general rules (the
+# Warrior's Whirlwind Slash aside), and their combos stay in combos.RULES until each is studied like
+# the Elf, the Priest, the Witcher, the Hunter and the Assassin.
 PLAYS: dict[str, ClassPlay] = {p.name: p for p in (
-    ClassPlay("Warrior", "melee", follows=True, resource="rage"),
+    WARRIOR,
     ClassPlay("Orc", "melee", follows=True, resource="rage"),
     ASSASSIN,
     HUNTER,

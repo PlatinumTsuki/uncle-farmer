@@ -24,6 +24,8 @@ if TYPE_CHECKING:
     from ..bot import Bot
     from ..combat import SkillBook
     from ..corpses import Harvest
+    from ..bosszone import BossZone
+    from ..freewalk import Box, Count, FreeWalk
     from ..hazards import ZoneState
     from ..xpcard import Cards
     from ..kills import KillTracker
@@ -74,6 +76,7 @@ class Parts:
     reconnect: Callable[[], bool] | None
     after_login: Callable[[], None] | None      # the run's keys and guards again after a login (runner)
     taken_by_us: Callable[[], bool] | None      # our account is played in another game on this PC (runner)
+    account_wait: Callable[[], str | None] | None   # why a `wait` over can't log back in yet (messages, logout)
 
     # ---------------------------------------------------------------- state the engine modules keep
     # on the bot for a run (pets, team heals, repairs, follow, gathering...): set where they are used,
@@ -205,6 +208,7 @@ class Parts:
     agent_ask: bool
     agent_sheet: bool
     agent_slots: bool
+    agent_page_slots: bool      # `slot` takes the second page's 11-20 (agent 92)
     agent_act: bool
     paused: Flag
     resting: bool               # standing still to get HP back (health.py); skills hold their heals
@@ -224,6 +228,8 @@ class Parts:
     last_sheet: float
     load_share: float | None
     mp_share: float | None
+    heal_lacks_mp: bool
+    heal_magic: tuple[float, float] | None
     _potions_had: dict[str, bool]
     practising_without: list[str]
     beast_seen: tuple[dict[str, Any] | None, float] | None   # (the fusion beast on at the panel's last reading, when)
@@ -235,17 +241,29 @@ class Parts:
     _potions_warned: set[str]
     _potions_warned_out: set[str]
     farm_filter: FarmFilter | None
+    boss_zone: "BossZone | None"    # the farm's, while it lasts (engine/bosszone)
+    # in a fight the farm loop picked: the monsters it would take next (fighting._OnTheWay), else None
+    walk_on_to: Callable[[dict[str, Any]], list[dict[str, Any]]] | None
+    free_walk: "FreeWalk | None"    # the client's pause after a cast skipped for this run (engine/freewalk)
+    free_walk_box: "Box | None"     # ... and the character's box for it
+    walk_count: "Count | None"      # ... and this farm's counts of it
+    look_early: Callable[[], bool] | None    # asked at every step of a walk: look now, not in NEAR_EVERY
+    walk_heal: bool | None    # None, else a fight's walk holds the keys; True: a pet heal waits for them
     spot_no_go: list[tuple[float, float, float]]
     walk_only: bool
     team_at_end: bool
     walk_left: float | None     # steps still to walk on this map, on a trip (beasts.RIDE_MIN)
     walk_target: tuple[int, tuple[int, int]] | None
     walk_leaves: bool           # the walk under way heads out of the map (walk_to's map_change)
+    short_walk: str             # a walk the player asked for that ended short (TravelMixin.walk_gave_up)
+    player_here: bool           # this run is the walking assistant's
     skillbook: "SkillBook | None"
     mob_names: dict[int, str]
     counted: dict[int, float]
     last_hp: float | None
     last_combat: float
+    fight_began: float
+    fought_seconds: float
     last_attacked: float
     last_death: float
     hp_seen: float | None
@@ -312,6 +330,7 @@ class Parts:
         def heal_in_room(self) -> None: ...
         def had_potions(self, kinds: Sequence[str]) -> None: ...
         def potion_stock(self, kind: str) -> int | None: ...
+        def _heal_goes_on_again(self) -> bool: ...
         def _potion_cache(self) -> tuple[float, dict[str, tuple[str, str]], dict[str, str], dict[str, int]]: ...
         def skills_off(self, me: dict[str, Any]) -> bool: ...
         def may_flee(self) -> bool: ...
@@ -319,13 +338,16 @@ class Parts:
         def own_hp(self, me: dict[str, Any]) -> tuple[float, float]: ...
         def own_hp_share(self, me: dict[str, Any]) -> float: ...
         def mp_now(self, me: dict[str, Any], now: float) -> tuple[float, float] | None: ...
+        def no_mp_for_heal(self, me: dict[str, Any], now: float) -> bool: ...
         def mp_up_to(self, need: float) -> bool: ...
         # walking.py
         def walk_to(self, cell: tuple[float, float], map_change: bool = False,
                     near: Callable[[dict[str, Any]], bool] | None = None) -> str: ...
         def walk_dist(self, snap: dict[str, Any], e: dict[str, Any], limit: float | None = None) -> float: ...
         # travel.py
-        def travel(self, dst: int | str, cell: tuple[float, float] | None = None) -> None: ...
+        def travel(self, dst: int | str, cell: tuple[float, float] | None = None) -> str | None: ...
+        def short_walk_line(self, mid: int, cell: tuple[float, float]) -> str: ...
+        def walk_gave_up(self, line: str) -> None: ...
         def go_home(self, tries: int = 3) -> bool: ...
         def has_hearthstone(self) -> bool: ...
         @staticmethod

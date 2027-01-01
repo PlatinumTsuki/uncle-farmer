@@ -206,6 +206,43 @@ def test_a_locked_settings_file_is_left_alone_and_never_saved_over(tmp_path: Pat
     assert json.loads(p.read_text(encoding="utf-8"))["language"] == "de"
 
 
+def test_a_locked_profile_is_never_taken_for_the_defaults(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A reader that looks every few seconds (SavedProfile) keeps what it last knew while the file is held."""
+    monkeypatch.setattr(paths, "PROFILES", str(tmp_path))
+    monkeypatch.setattr(settings, "_unreadable", set[str]())
+    seen = settings.SavedProfile()
+    assert seen.read("Hero") == {}                             # none saved yet
+    settings.save_profile("Hero", dict(settings.PROFILE_DEFAULTS, attack_gap=0.65))
+    path = os.path.abspath(settings.profile_path("Hero"))
+    real_open: Callable[..., Any] = open
+    held = [True]
+    opened: list[str] = []
+
+    def deny(file: str | os.PathLike[str], *a: Any, **k: Any) -> Any:
+        if os.path.abspath(str(file)) == path:
+            opened.append(path)
+            if held[0]:
+                raise PermissionError("in use")
+        return real_open(file, *a, **k)
+    monkeypatch.setattr("builtins.open", deny)
+    assert settings.load_profile("Hero")["attack_gap"] == settings.PROFILE_DEFAULTS["attack_gap"]
+    with pytest.raises(OSError, match="can't read"):
+        settings.load_profile_strict("Hero")
+    assert seen.read("Hero") == {}                             # as it was at the last look
+    assert settings.SavedProfile().read("Hero") is None        # nothing known at all
+    held[0] = False
+    profile = seen.read("Hero")
+    assert profile is not None and profile["attack_gap"] == 0.65
+    opened.clear()
+    for _look in range(5):
+        seen.read("Hero")
+    assert opened == []                                        # read again only once the file changed
+    held[0] = True
+    os.utime(path, ns=(1, 1))
+    profile = seen.read("Hero")
+    assert profile is not None and profile["attack_gap"] == 0.65
+
+
 def test_a_file_that_cannot_be_moved_aside_is_never_overwritten(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "_unreadable", set[str]())
     p = tmp_path / "settings.json"

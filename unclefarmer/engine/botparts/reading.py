@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Any
 from ... import gamemem, jsonio
 from ...errors import carry_on
 from ...i18n import _
-from .. import hazards, poisonmap, takeback
+from .. import freewalk, hazards, poisonmap, takeback
 from .base import (NPC_HP, STOPPING, DayOver, GameBroken, GameLost, PausedUnread, Stopped, WrongCharacter)
 from ...clock import Flag, StopFlag
 from ...link import GameLink
@@ -134,6 +134,7 @@ class ReadingMixin(Parts):
             self.log(_("paused"))
             poisonmap.paused(as_bot(self))     # (on a poisoned map: how long the beast lasts)
             hazards.paused(as_bot(self))       # (the same in a danger zone)
+            freewalk.paused(as_bot(self))      # (by hand, the game pauses after a cast as it ships)
             try:
                 # The agent drops a connection that asks nothing for two minutes: a long pause
                 # used to end the run as "lost the connection" the moment it went on.
@@ -156,6 +157,7 @@ class ReadingMixin(Parts):
             self._snap_at = 0.0                    # nothing read before the pause holds now
             moved = self._moved_since(before)
             self.log(_("going on"))
+            self._reread_skills()      # the player may have moved a skill or changed a talent meanwhile
             # the walk we were in goes on: its keys down again, and its stuck and no-damage clocks
             # (walking, fighting) count from now, not from before the pause
             self.resumed_at = self.clock.time()
@@ -166,6 +168,19 @@ class ReadingMixin(Parts):
                 self.pause_moves += 1
             for k in walking:
                 self.hold(k)
+
+    def _reread_skills(self) -> None:
+        """The skill keys and talents again after a pause, when a fight had read them
+        (combat.SkillBook.reread). A reading that fails leaves what was known, and never stops the run."""
+        book = getattr(self, "skillbook", None)
+        if book is None:
+            return
+        try:
+            book.reread()
+        except Stopped:
+            raise
+        except Exception as e:      # the old keys are better than no run (a lost link fails the next request too)
+            carry_on(e, "reading the skills again after a pause")
 
     def _where(self) -> tuple[int | None, float, float] | None:
         """(map id, x, y) as the game has it now; None when it can't be read just now. One read,
@@ -594,6 +609,7 @@ class ReadingMixin(Parts):
         self.same_character(s.get("self"))
         self._snap_at = self.clock.time()
         self._snap_self = s.get("self")
+        freewalk.look(as_bot(self), self._snap_self)
         self._snap_seen = s.get("entities")     # whom a monster cast in the field log came from
         map_info = s.get("map")
         map_data: dict[str, Any] = map_info if jsonio.is_object(map_info) else {}

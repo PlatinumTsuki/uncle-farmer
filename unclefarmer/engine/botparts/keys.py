@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from ...i18n import _
+from .. import combat
 from .base import (Stopped, agent_strike)
 from ...link import GameLink
 from .parts import Parts
@@ -17,6 +18,8 @@ from .parts import Parts
 # The attack keys' modifiers (config/input.ini: W_SUSTAIN_ATTACKn = ALT+W_ATTACKn, W_LOCK_ATTACKn =
 # LCTRL+W_ATTACKn) as the words of agent 45's `slot`; Shift (W_SELF_ATTACKn) stays a key press.
 SLOT_MODS = {"": "", "alt": " sustain", "lctrl": " lock"}
+# The mark of a second-page key pressed as its own slot (combat.PAGE_TWO), as a word of a key line.
+PAGE_TWO_MOD = combat.PAGE_TWO.rstrip("+")
 # The game's attack key handler (game.i.a(IZZ)) drops a press that comes within 80 ms (plus up to
 # 10 more) of a press on a DIFFERENT attack key, sending only its fast-switch report (OUT op=17),
 # and the dropped press becomes the one the next is measured from. Keys switched faster than that
@@ -26,6 +29,22 @@ SLOT_MODS = {"": "", "alt": " sustain", "lctrl": " lock"}
 # own timer may take off it.
 SWITCH_GAP = 0.15
 PAGE_TURN = "page"     # last_attack after Caps Lock: every key is on another slot now
+
+
+def keyboard_key(bot: Any, k: str) -> str | None:
+    """Key k as the keyboard takes it. A second-page key marked for its slot (combat.PAGE_TWO) that the
+    slot command didn't press has page 2 turned up and loses its mark; None when the page won't turn:
+    the plain key would cast what page 1 holds on it."""
+    if combat.PAGE_TWO not in k:
+        return k
+    book: combat.SkillBook = getattr(bot, "skillbook", None) or combat.SkillBook(bot, quiet=True)
+    if not (book.page() == 1 or book.flip_to(1)):
+        return None
+    # With page 2 up the plain key is the game's slot 11-20, the one the mark names (the game compares
+    # slots, not keys: game.i.a(IZZ)). So the wait is the marked key's: only a page just turned waits
+    # here. Counted as another key, every later press waited the switch gap twice over.
+    bot.switch_wait(k)
+    return k.replace(combat.PAGE_TWO, "")
 
 
 def game_attack_keys(bot: Any) -> list[str]:
@@ -44,6 +63,7 @@ class KeysMixin(Parts):
     held: set[str]
     agent_keys: bool = False
     agent_slots: bool = False
+    agent_page_slots: bool = False      # ... and slots 11-20 for the second page (agent 92)
     last_attack: tuple[str, float] | None = None   # (attack key as the game counts it, when pressed)
 
     @property
@@ -52,13 +72,15 @@ class KeysMixin(Parts):
 
     def attack_slot(self, k: str) -> str | None:
         """Attack key k as the game's handler tells presses apart ("j"; Alt and Left Ctrl press the
-        same slot, Shift is the self-attack path), or None when k is no attack key."""
+        same slot, Shift is the self-attack path, a second-page slot is another one), or None when k
+        is no attack key."""
         mods, _plus, base = k.lower().rpartition("+")
         mine: list[str] = self.p.get("attack_keys") or []
         keys = [str(x).lower() for x in mine] + game_attack_keys(self)
         if base not in keys:
             return None
-        return ("shift+" if "shift" in mods.split("+") else "") + base
+        words = mods.split("+")
+        return ("shift+" if "shift" in words else "") + (combat.PAGE_TWO if PAGE_TWO_MOD in words else "") + base
 
     def switch_wait(self, k: str) -> None:
         """Before pressing attack key k: when the last attack press was on another key (or the page
@@ -81,7 +103,9 @@ class KeysMixin(Parts):
         self.check()
         if self.press_slot(k):
             return
-        self.tap_key(k, ms)
+        plain = keyboard_key(self, k)
+        if plain is not None:
+            self.tap_key(plain, ms)
 
     def tap_key(self, k: str, ms: int = 60) -> None:
         """Use the game's keyboard handler when a key must keep its configured modifiers."""
@@ -92,18 +116,21 @@ class KeysMixin(Parts):
 
     def slot_command(self, k: str) -> str | None:
         """Agent 45's `slot` line for attack key k ("j", "alt+j", "lctrl+j"), or None when k is
-        no attack key: what the game's attack key would do, on the page that is up, done through
-        the game's own key method - no keyboard, so nothing the player holds can change it.
+        no attack key: what the game's attack key would do, on the page that is up (a second-page key
+        marked combat.PAGE_TWO: on the second page, as its slot 11-20), done through the game's own
+        key method - no keyboard, so nothing the player holds can change it.
         The client times it as it does a key: switch_wait comes first."""
         if not self.agent_slots:
             return None
-        mods, _plus, base = k.lower().rpartition("+")
+        *words, base = k.lower().split("+")
+        mods = "+".join(w for w in words if w != PAGE_TWO_MOD)
         if mods not in SLOT_MODS:
             return None
         keys = game_attack_keys(self)
         if base not in keys:
             return None
-        return "slot %d%s" % (keys.index(base) + 1, SLOT_MODS[mods])
+        n = keys.index(base) + 1 + (len(keys) if PAGE_TWO_MOD in words else 0)
+        return "slot %d%s" % (n, SLOT_MODS[mods])
 
     def press_slot(self, k: str) -> bool:
         """Press attack key k as a slot (True), or leave it to the keys (False). An agent that

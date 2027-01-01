@@ -15,6 +15,7 @@ import ctypes
 import datetime as dt
 import sys
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, TypeVar, TypeVarTuple
 
 import wx
@@ -28,7 +29,7 @@ if TYPE_CHECKING:
 
     from ...soundrestore import SoundRestore
     from ... import chat, messages, schedule, updater
-    from ...engine import chain, lost, uses
+    from ...engine import chain, lost, pfollow, uses
     from ...engine.botparts.parts import Sighting, Where
     from ...engine.runner import Run
     from ...stats import Tally
@@ -41,6 +42,17 @@ Game = tuple[int, str | None, str | None]       # (pid, character or None, map n
 Item = tuple[str, str]                          # ("plan" | "script", name)
 T = TypeVar("T")
 Ts = TypeVarTuple("Ts")
+
+
+@dataclass
+class LoginStart:
+    """A script started by hand that waits for the game of the character its `login` line names
+    (runs.login_tick)."""
+    item: Item
+    since: float
+    asked_from: int | None      # the game it was asked in: the Pause key there cancels it (0: none any more)
+    opened: bool = False        # a game was opened for it: no second one is
+    held: frozenset[tuple[str, bool]] = frozenset()     # who had the account then (runs.account_holders)
 
 
 def foreground_pid() -> int | None:
@@ -158,6 +170,7 @@ class FrameParts(wx.Frame):
     runs: "dict[int, Run]"                  # pid -> its run, one per game client
     farm_starts: "dict[int, Where]"         # pid -> where that game's last farming run started
     messengers: "dict[int, messages.Messenger]"
+    follow_keys: "dict[int, pfollow.Keeper]"    # pid -> the keeper of that game's follow key
     chats: "dict[int, chat.Feed]"
     chat_windows: "dict[int, ChatFrame]"
     games: list[Game]
@@ -183,6 +196,7 @@ class FrameParts(wx.Frame):
     scanning: set[str]
     scanned: dict[str, float]               # character -> when it was last scanned
     pending_logins: dict[str, float]        # profile -> when automatic login opened its client
+    login_starts: dict[str, LoginStart]      # profile -> the script started by hand, waiting for its game
     opened_games: dict[int, float]          # pid -> when this window opened that game (clock time)
     our_games: set[int]                     # every game this window opened, for as long as it runs
     shutdown_wanted: bool
@@ -315,6 +329,8 @@ class FrameParts(wx.Frame):
                   profile: str | None = None, schedule_mark: tuple[str, str] | None = None,
                   resume_row: dict[str, Any] | None = None) -> str | None: ...
         def automatic_login_window(self, profile: str, ours_only: bool = False) -> tuple[int | None, str]: ...
+        def login_tick(self) -> None: ...
+        def cancel_login_starts(self, only: list[str] | None = None) -> bool: ...
         def run_errand(self, text: str, title: str, walk: bool = False, pid: int | None = None,
                        expect: str | None = None, into_zones: bool = False,
                        for_now: dict[str, Any] | None = None) -> bool: ...
@@ -341,6 +357,8 @@ class FrameParts(wx.Frame):
         def log(self, line: str, speak: bool = False, who: str | None = None, private: bool = False) -> None: ...
         def _note(self, line: str, speak: bool, who: str | None, private: bool = False) -> None: ...
         def keep_messengers(self) -> None: ...
+        def keep_follow_keys(self) -> None: ...
+        def follow_keys_for(self, pid: int) -> dict[str, Any]: ...
         def keep_chats(self) -> None: ...
         def chat_line(self, pid: int, line: "chat.Line") -> None: ...
         def chat_names(self, pid: int) -> None: ...
@@ -352,6 +370,8 @@ class FrameParts(wx.Frame):
         def offer_carry_on(self) -> None: ...
         def carry_on(self, rows: list[tuple[str, dict[str, Any], Item]], ours_only: bool = False) -> None: ...
         def cancel_carry_on(self, key: str | None = None) -> bool: ...
+        def looking_at_game(self, pid: int) -> bool: ...
+        def drop_silent_look(self, pid: int, character: str | None) -> None: ...
         def carry_tick(self) -> None: ...
         def carry_one(self, key: str, row: dict[str, Any], item: Item) -> str | None: ...
         def revive(self, run: "Run") -> None: ...

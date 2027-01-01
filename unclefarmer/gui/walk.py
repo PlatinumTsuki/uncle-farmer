@@ -150,14 +150,16 @@ class WalkDialog(Dialog):
     game's state (the bag is in it); state, when that fails, the lean reading without the bag; skills
     the character's teleport skills; character is the profile key the window was opened for (the route
     is that character's, and says so when the game shows another one); talents the activated talents,
-    asked only on a map poisoned all over. The readers are called on a worker thread (a slow game must
+    asked on a map poisoned all over and for a way that would cross one; rides its fusion beasts, for
+    such a way only. The readers are called on a worker thread (a slow game must
     not freeze the window): they must not touch any window."""
 
     def __init__(self, parent: wx.Window, game: Callable[[], dict[str, Any] | None],
                  profile: Mapping[str, Any] | None = None, *, character: str | None = None,
                  skills: Callable[[], list[str] | None] | None = None,
                  state: Callable[[], dict[str, Any] | None] | None = None,
-                 talents: Callable[[], set[str] | None] | None = None) -> None:
+                 talents: Callable[[], set[str] | None] | None = None,
+                 rides: Callable[[], list[dict[str, Any]] | None] | None = None) -> None:
         super().__init__(parent, title=_("Walk to"), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.game = game
         self.profile: Mapping[str, Any] = dict(profile or {})
@@ -165,6 +167,7 @@ class WalkDialog(Dialog):
         self.read_skills = skills
         self.read_state = state
         self.read_talents = talents
+        self.read_rides = rides
         self.skill_names: list[str] | None = None       # the skills read, kept for the window (not a failed read)
         self.skills_of: str | None = None               # whose they are: the character the game showed then
         self.reading: RouteGoal | None = None           # the route being worked out on a worker thread (one at a time)
@@ -444,7 +447,8 @@ class WalkDialog(Dialog):
             profile, who = dict(settings.load_profile(observed or "")), observed or ""
         if observed != self.skills_of:       # another character came into the game: its skills are another list
             self.skill_names, self.skills_of = None, observed
-        reading, gaps = tripplan.from_game(profile, snap, who=who, skills=self.skills_now, talents=self.read_talents)
+        reading, gaps = tripplan.from_game(profile, snap, who=who, skills=self.skills_now, talents=self.read_talents,
+                                           rides=self.read_rides)
         # a cell in a danger zone that Walk to may go into (the box): planned beside it, as the trip
         # does (engine/zonewalk)
         beside = zonewalk.beside(goal.map, goal.cell) if goal.cell and profile.get("hazard_farm") else None

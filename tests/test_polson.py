@@ -1091,7 +1091,7 @@ def _logs_out_and_back(monkeypatch: pytest.MonkeyPatch) -> None:
     def gone(bot: Any) -> str:
         return ""
 
-    def held(bot: Any, minutes: int, log: object) -> bool:
+    def held(bot: Any, minutes: int, log: object, entity_id: int) -> bool:
         return True
 
     def back(bot: Any, account: object) -> None:

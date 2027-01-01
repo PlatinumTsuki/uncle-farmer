@@ -93,7 +93,7 @@ def test_the_monster_is_named_once_but_every_refusal_is_counted() -> None:
 
 # ---------------------------------------------------------------- in a fight
 class FightBot:
-    """Just what _fight_can_press reads before it would press."""
+    """Just what fight_can_press reads before it would press."""
 
     def __init__(self) -> None:
         self.clock = Clock()
@@ -113,7 +113,7 @@ def test_a_refusal_in_a_fight_stops_the_presses_and_leaves_the_monster_a_moment(
     monkeypatch.setattr(refusals, "heard", stand_in(refusals.heard, lambda b: True))
     b = FightBot()
     f = SimpleNamespace(mid=-87, mob={"name": "Thunder Tiger"}, press_block=None)
-    assert FightingMixin._fight_can_press(as_bot(b), f) is False        # type: ignore[arg-type]
+    assert FightingMixin.fight_can_press(as_bot(b), f) is False        # type: ignore[arg-type]
     assert f.press_block == "return"
     assert b.left == [(-87, "too far", refusals.REFUSED_FOR)]
     assert any("out of range" in line for line in b.lines)

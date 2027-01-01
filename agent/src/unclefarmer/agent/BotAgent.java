@@ -48,6 +48,9 @@ public final class BotAgent {
         step("voice player", new Runnable() {
             @Override public void run() { VoicePlayer.install(inst); }
         });
+        step("follow key", new Runnable() {
+            @Override public void run() { PFollow.install(inst); }
+        });
         step("sound control", new Runnable() {
             @Override public void run() { SoundControl.install(inst); }
         });

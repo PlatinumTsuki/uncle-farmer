@@ -5,7 +5,7 @@ from __future__ import annotations
 import threading
 import time
 from collections.abc import Callable
-from typing import TypeVar, TypeVarTuple
+from typing import Any, TypeVar, TypeVarTuple
 
 import wx
 
@@ -14,12 +14,23 @@ from ...errors import carry_on
 from ...i18n import _
 from ..chat import ChatFrame, line_text
 from ..common import error, save_file
+from ...engine import pfollow
 from ...engine.botparts.parts import Sighting, Where
 from ...engine.runner import Run
 from .base import FrameParts, foreground_pid, saved_item
+from .runs import wait_login_wait, window_wait
 
 T = TypeVar("T")
 Ts = TypeVarTuple("Ts")
+
+
+def _follow_saved(frame: Any) -> dict[int, settings.SavedProfile]:
+    """Each game's character settings as the follow key last read them (follow_keys_for)."""
+    saved: dict[int, settings.SavedProfile] | None = getattr(frame, "follow_saved", None)
+    if saved is None:
+        saved = {}
+        frame.follow_saved = saved
+    return saved
 
 
 class TalkMixin(FrameParts):
@@ -72,6 +83,27 @@ class TalkMixin(FrameParts):
 
     def character(self, pid: int) -> str | None:
         return next((g[1] for g in self.games if g[0] == pid), None)
+
+    def account_wait_for(self, pid: int, profile: str, asking: object = None) -> tuple[str] | None:
+        """Why a `wait` that is over mustn't log *profile* back in to game *pid* yet: its account is in use
+        on its server, as a schedule looks at it, or by another character in that very game, or something
+        else has the window (window_wait; another character in it is seen by the wait itself). "" when it
+        may (a tuple, so that the messenger can tell an answer from none); None while the game can't say
+        who is in it. asking: the wait's bot, a run's or the one with no run."""
+        self.refresh_games()
+        answered, there = self.game_character(pid)
+        if not answered:
+            return None
+        why = window = ""
+        if not settings.is_profile_of(there, profile):
+            why = wait_login_wait(self, pid, there, profile)
+            if not why:
+                why = window = window_wait(self, pid, asking)
+        bot: Any = asking if asking is not None else self.waiting_bot(pid)
+        if bot is not None:
+            # noted here, on the window's thread: of two waits over at once, the second sees the first held
+            bot.__dict__.update(account_held=why or None, window_held=bool(window))
+        return (why,)
 
     def call(self, fn: Callable[[*Ts], T], *args: *Ts) -> T | str | None:
         """Run fn on the window's thread (a messenger asks from its own) and return its result: what
@@ -162,6 +194,40 @@ class TalkMixin(FrameParts):
                 self.messengers[pid] = m
                 m.start()
 
+    def keep_follow_keys(self) -> None:
+        """One keeper of the follow key per game with the agent (engine/pfollow.py)."""
+        live = {g[0] for g in self.games}
+        for pid, keeper in list(self.follow_keys.items()):
+            if pid not in live or (not keeper.is_alive() and not keeper.unsupported):
+                keeper.stop()
+                del self.follow_keys[pid]
+        for pid in live:
+            if pid not in self.follow_keys:
+                keeper = pfollow.Keeper(pid, self, clock=self.clock)
+                keeper.wanted = self.follow_keys_for(pid)
+                self.follow_keys[pid] = keeper
+                keeper.start()
+            else:
+                self.follow_keys[pid].wanted = self.follow_keys_for(pid)
+
+    def follow_keys_for(self, pid: int) -> dict[str, Any]:
+        """What walks this game's follow key, {} while the key is the game's: no character, or one that
+        didn't tick the box. (A bot running there gets the key given back by the keeper itself.) While the
+        character's file can't be read, as it was at the last look: the defaults, box unticked, would
+        drop a walk under way without a word."""
+        who = self.character(pid)
+        if not who:
+            return {}
+        saved = _follow_saved(self)
+        try:
+            p = saved.setdefault(pid, settings.SavedProfile()).read(who)
+        except (OSError, ValueError) as e:
+            carry_on(e, "reading the follow key setting")
+            return {}
+        if not p or not p.get("follow_arrows"):
+            return {}
+        return {"move_keys": dict(p["move_keys"]), "diagonal": bool(p.get("walk_diagonal", True))}
+
     # ------------------------------------------------------------ chat (chat.py: memory only)
     def keep_chats(self) -> None:
         """One chat feed per game, started and ended with the game list."""
@@ -181,12 +247,14 @@ class TalkMixin(FrameParts):
         """A new chat line: into that game's Chat window if open; a private message to us plays its
         tone (trusted players' and everyone else's can differ); a channel line is read out when the
         player wants that channel read and the moment fits (by default only while the Chat window
-        is open). Never into the log: chat is not kept."""
+        is open). With more than one game, it starts with the name of the character whose game got
+        it, as log lines do: a team or gang line comes to each of our games in it, and is read for
+        each. Never into the log: chat is not kept."""
         w = self.chat_windows.get(pid)
         if w:
             w.add(line)
-        me = settings.profile_name(self.character(pid)).lower()
-        mine = line.get("mine") or (line["name"] or "").lower() == me
+        me = settings.profile_name(self.character(pid))
+        mine = line.get("mine") or (line["name"] or "").lower() == me.lower()
         if mine or self.game_in_front(pid):
             return              # the player is in that game's window: no tones, nothing read out
         if line["channel"] == chat.PRIVATE:
@@ -198,7 +266,10 @@ class TalkMixin(FrameParts):
         if when == "never" or (when == "open" and not w):
             return
         if line["channel"] in self.s.get("chat_speak", chat.SPEAK_DEFAULT):
-            speech.speak(line_text(line))           # no time: who and what is what matters
+            words = line_text(line)                 # no time: who and what is what matters
+            if self.tagged():
+                words = "%s: %s" % (me or _("game {pid}", pid=pid), words)
+            speech.speak(words)
 
     def chat_names(self, pid: int) -> None:
         w = self.chat_windows.get(pid)

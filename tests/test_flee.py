@@ -57,6 +57,10 @@ class Fleer(Farm):
         self.mode_sets += 1
 
     red: tuple[str | None, str | None] = (None, None)          # the red potion on a key (none: no potion)
+    no_mp = False                                              # our MP can't pay for the heal skill
+
+    def no_mp_for_heal(self, me: dict[str, Any], now: float) -> bool:
+        return self.no_mp
 
     def potion(self, kind: str) -> tuple[str | None, str | None]:
         return self.red if kind == "hp" else (None, None)
@@ -183,10 +187,11 @@ def test_a_healer_walks_out_of_the_safe_zone_and_heals_with_its_skill(monkeypatc
     assert b.travels == [(5281, None)]
 
 
-@pytest.mark.parametrize("why", ["stall", "attacked", "far", "no skill"])
+@pytest.mark.parametrize("why", ["stall", "attacked", "far", "no skill", "no magic"])
 def test_a_healer_falls_back_on_red_potions(why: str, monkeypatch: pytest.MonkeyPatch, clock: Clock) -> None:
     b = flee_healer(monkeypatch, clock, [40] if why == "stall" else [40, 60, 80, 95],
                     steps=500 if why == "far" else 12)
+    b.no_mp = why == "no magic"
     if why == "attacked":
         b.attackers_result = {-1}
     if why == "no skill":
@@ -200,7 +205,7 @@ def test_a_healer_falls_back_on_red_potions(why: str, monkeypatch: pytest.Monkey
     b.look_after = look_after                                # type: ignore[method-assign]
     b._flee(5281)                                            # pyright: ignore[reportPrivateUsage]
     assert any(blocked)                                      # the potion wait, skills off
-    if why in ("far", "no skill"):
+    if why in ("far", "no skill", "no magic"):
         assert b.walk_calls == []
 
 

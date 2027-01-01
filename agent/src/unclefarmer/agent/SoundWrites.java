@@ -15,7 +15,7 @@ final class SoundWrites implements ClassFileTransformer {
     private static int u2(byte[] b, int p) { return (b[p] & 255) << 8 | b[p + 1] & 255; }
     private static int i4(byte[] b, int p) { return (b[p] & 255) << 24 | (b[p+1] & 255) << 16 | (b[p+2] & 255) << 8 | b[p+3] & 255; }
     private static byte[] pair(int a, int b) { return new byte[] {(byte)(a >> 8), (byte)a, (byte)(b >> 8), (byte)b}; }
-    private static String[] ref(Bytecode.ClassFile c, int index) {
+    static String[] ref(Bytecode.ClassFile c, int index) {
         byte[] r = c.pool.get(index - 1);
         byte[] owner = c.pool.get(u2(r, 1) - 1);
         byte[] nt = c.pool.get(u2(r, 3) - 1);
@@ -78,7 +78,7 @@ final class SoundWrites implements ClassFileTransformer {
         if (op ==16 || op ==18 || (op >=21 && op <=25) || (op >=54 && op <=58) || op ==169 || op ==188) return 2;
         return 1;
     }
-    private static Bytecode.ClassFile read(Class<?> type) throws Exception {
+    static Bytecode.ClassFile read(Class<?> type) throws Exception {
         try (InputStream in = type.getResourceAsStream("/" + type.getName().replace('.', '/') + ".class")) {
             if (in == null) throw new IllegalArgumentException("class bytes unavailable");
             java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();

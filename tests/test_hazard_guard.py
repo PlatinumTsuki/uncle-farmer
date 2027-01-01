@@ -622,7 +622,7 @@ def test_the_fight_drops_a_target_the_follow_attack_would_walk_through_a_zone_to
             self.snap = bot.snap()
     b = Fighter()
     f = Look(b)
-    assert FightingMixin._fight_can_press(as_bot(b), f, follow=True) is False      # type: ignore[arg-type]
+    assert FightingMixin.fight_can_press(as_bot(b), f, follow=True) is False      # type: ignore[arg-type]
     assert f.press_block == "return" and b.why == ["behind zone"]
     assert b.__dict__["zone_held"] == {-1: 5.0}            # held, while it stays behind the zone
 
@@ -667,6 +667,12 @@ def test_no_teleport_to_a_player_in_a_zone() -> None:
 def test_come_answers_from_the_edge_of_a_zone() -> None:
     b = Follower(60, 212)
     b.entities = [{"kind": "player", "id": 2000, "name": "Friend", "x": 30.0, "y": 212.0}]
+
+    def arrive(cell: tuple[float, float], map_change: bool = False, near: Any = None) -> str:
+        b.walked.append(cell)
+        b.pos = (float(cell[0]), float(cell[1]))
+        return "arrived"
+    b.walk_to = arrive                                       # type: ignore[method-assign]
     assert follow.come_to(as_bot(b), "Friend") == "I can't come any closer: you are in Poison Swamp."
     assert b.walked and not hazards.zone_name_at(SWAMP, *b.walked[-1])
 
@@ -1393,7 +1399,7 @@ def test_the_profiles_attack_key_is_made_stationary_the_way_the_game_reads_it(
         _attack_keys = ["y", "u", "h", "j", "n", "m", "i", ",", ".", "/"]
         a = Modes(swap)
     b = Typed(SWAMP, 55, 212)
-    f = SimpleNamespace(snap=b.snap(), m={"x": 57.0, "y": 212.0})
+    f = SimpleNamespace(snap=b.snap(), m={"x": 57.0, "y": 212.0}, keeping=False)
     assert FightingMixin._profile_key(as_bot(b), key, f) == pressed           # type: ignore[arg-type]
 
 

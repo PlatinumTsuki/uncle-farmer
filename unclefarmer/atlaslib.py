@@ -45,6 +45,10 @@ Stone Gates, 2026-10-05 (see MapModel._gates); routes obey that. Falls
 and climbs are not measured; the atlas flags routes that depend on an
 unpaired one as possibly one-way.
 
+The table doesn't say which layer of the game's map a row came from. The
+maps data/one_way_walls.json lists are walked by the game's own walls of
+layer 2 instead of that door rule (see "one-way walls" below).
+
 MOVEMENT MODEL
 --------------
 4-way steps (the character moves N/E/S/W). A cell is walkable if the
@@ -70,7 +74,7 @@ import threading
 import numpy as np
 import numpy.typing as npt
 
-from . import applog, dangerzones, lru, native as _native, numerals
+from . import applog, datafile, dangerzones, lru, native as _native, numerals, paths
 # The map data lives in the app's data folder.
 from .paths import DATA as _APP_DATA  # noqa: E402
 
@@ -108,6 +112,55 @@ Row = dict[str, str]              # one row of the geometry file
 
 def blocks(t: int) -> bool:
     return 200 <= t <= 226 or t == 299
+
+
+# ---------------------------------------------------------------- one-way walls
+# The game's map has layers, which the geometry file flattens. On the maps data/one_way_walls.json
+# lists, the walls of layer 2 block a step only across the sides their number names (1 west, 2 north,
+# 4 east, 8 south closed; game.ak's collision): abandoned factory's conveyor belts, turkey cave's
+# one-way passages. There the model walks those walls, forbids the steps across a closed side (the
+# gate array, as a one-way door's, but never dropped) and takes the doors as never blocking, as the
+# game does. Every other map is read as ever.
+Walls = tuple[list[list[int]], list[list[int]]]     # ([x1, y1, x2, y2, sides], [x1, y1, x2, y2])
+
+_one_way: tuple[str, dict[int, Walls]] | None = None        # (the data folder read, its maps)
+
+
+def one_way_walls() -> dict[int, Walls]:
+    """data/one_way_walls.json as {map: (its walls, the ground shut under another element)}. Without
+    the file, or with an entry that can't be read, the map is walked as every other."""
+    global _one_way
+    if _one_way is None or _one_way[0] != paths.DATA:
+        found: dict[int, Walls] = {}
+        raw: dict[str, Any] = datafile.read_or("one_way_walls.json", dict, {})
+        try:
+            for key, got in raw.get("maps", {}).items():
+                walls = [[int(n) for n in r] for r in got["walls"]]
+                shut = [[int(n) for n in r] for r in got["blocked"]]
+                if any(len(r) != 5 for r in walls) or any(len(r) != 4 for r in shut):
+                    raise ValueError("a rectangle of the wrong size")
+                found[int(key)] = (walls, shut)
+        except (AttributeError, KeyError, TypeError, ValueError) as e:
+            applog.write("data/one_way_walls.json is broken (%s): reinstall or update Uncle Farmer" % e, "WARNING")
+        _one_way = (paths.DATA, found)
+    return _one_way[1]
+
+
+def cell_on(m: object, x: float, y: float) -> tuple[int, int]:
+    """The whole cell a position stands on, for planning on m: cut down, as ever - except on a map of
+    one-way walls (MapModel.one_way), where it is rounded as the game rounds it ((raw + 500) / 1000):
+    cut down, it may be the other side of a wall from where we are."""
+    if getattr(m, "one_way", False):
+        return int(x + 0.5), int(y + 0.5)
+    return int(x), int(y)
+
+
+def crosses_wall(m: object, cells: Sequence[tuple[int, int]]) -> bool:
+    """A straight line over these cells (ours first) goes through a one-way wall the map table held
+    solid (abandoned factory's). Whether a shot or a word goes across one is not known, so it stays in
+    the way of them, as it did. Turkey cave's were read open, and are seen through as before."""
+    walls: npt.NDArray[np.bool_] | None = getattr(m, "walls", None)
+    return walls is not None and any(walls[y, x] for x, y in cells[1:])
 
 
 # ---------------------------------------------------------------- data
@@ -499,6 +552,8 @@ class MapModel(object):
     clear: npt.NDArray[np.int8]
     portal: npt.NDArray[np.bool_]
     barrier: npt.NDArray[np.bool_]     # stage barriers over open ground (_paint, barriers_open)
+    one_way: bool                      # walked by the game's own one-way walls (one_way_walls)
+    walls: npt.NDArray[np.bool_] | None         # ... those in the way of a shot (crosses_wall), else None
     _under: npt.NDArray[np.int32]
     jumps: list[dict[str, Any]]        # in-map teleport pads (_jumps)
     town: npt.NDArray[np.bool_]
@@ -549,7 +604,12 @@ class MapModel(object):
         under = self._under
         self.barrier &= (under > 0) & ~(((under >= 200) & (under <= 226)) | (under == 299))
         del self._under
-        self.barrier |= self._door_slabs(rows)
+        listed = self._listed_walls(rows)
+        self.one_way = listed is not None
+        # (of the listed walls, those the table holds solid stay in the way of a shot or a word)
+        self.walls = None if listed is None else (listed[0] > 0) & self.solid
+        if listed is None:
+            self.barrier |= self._door_slabs(rows)    # (a listed map: its walls say what opens)
         # A gang base's "inner door" (tile 209/210, every base at x 36-45, y 60) is painted with a
         # wall tile, but it is the inner hall's way out: players walk south through it to the outer
         # hall and the base's south exit (a recorded hand run, 2026-11-07, x 41 from y 43 to 117).
@@ -561,6 +621,12 @@ class MapModel(object):
         self.walk = (tt > 0) & ~self.solid
         self.walk[0, :] = self.walk[-1, :] = False
         self.walk[:, 0] = self.walk[:, -1] = False
+        if listed is not None:
+            shut = listed[1]
+            walls = listed[0] > 0
+            self.solid[walls], self.solid[shut] = False, True
+            self.walk[walls], self.walk[shut] = True, False
+            self.barrier &= ~(walls | shut)           # never opened as a stage barrier is
         # An NPC stands on its cell and the character cannot walk through
         # it (WhaleUnified1.0 lists NPC names in obstacles= for exactly
         # this). The map table marks 438 single-cell NPC spots; treat each
@@ -577,7 +643,10 @@ class MapModel(object):
         self._keep_off_hazards()
         self.directional = np.isin(tt, list(DIRECTIONAL))
         self._oneway()
-        self._gates()
+        if listed is None:
+            self._gates()
+        else:
+            self._wall_gates(listed[0])
         self._clear()
         self._components()
         self._exits()
@@ -684,6 +753,49 @@ class MapModel(object):
             if p is not None:
                 return p
         return None
+
+    def _listed_walls(self, rows: Sequence[Row]
+                      ) -> tuple[npt.NDArray[np.int32], npt.NDArray[np.bool_]] | None:
+        """This map's one-way walls (one_way_walls) as (each cell's closed sides, the ground shut
+        under another element), or None: a map not listed, or one whose table no longer holds each
+        listed wall with its number (a game update) - walked as every other map then."""
+        listed = one_way_walls().get(self.id)
+        if listed is None:
+            return None
+        sides = np.zeros(self.t.shape, dtype=np.int32)
+        shut = np.zeros(self.t.shape, dtype=bool)
+        table = np.zeros(self.t.shape, dtype=np.int32)      # the last row over each cell: a wall's number
+        for x1, y1, x2, y2, side in listed[0]:
+            if 1 <= x1 <= x2 <= self.w and 1 <= y1 <= y2 <= self.h and 0 < side <= 15:
+                sides[y1:y2 + 1, x1:x2 + 1] = side
+        for x1, y1, x2, y2 in listed[1]:
+            shut[max(1, y1):min(self.h, y2) + 1, max(1, x1):min(self.w, x2) + 1] = True
+        for r in rows:
+            t = int(r["type_id"])
+            if 100 <= t < 1000:
+                x1, y1, x2, y2 = (int(r[k]) for k in ("x1", "y1", "x2", "y2"))
+                try:
+                    z = float(r["z"])
+                except ValueError:
+                    z = 0.0
+                table[max(1, y1):min(self.h, y2) + 1, max(1, x1):min(self.w, x2) + 1] = (
+                    int(z) if blocks(t) and z > 0 else 0)
+        cells = sum((x2 - x1 + 1) * (y2 - y1 + 1) for x1, y1, x2, y2, _side in listed[0])
+        if int((sides > 0).sum()) != cells or bool(((sides > 0) & (table != sides)).any()):
+            applog.write("one-way walls of map %d: the map table no longer holds them - ignored" % self.id)
+            return None
+        return sides, shut
+
+    def _wall_gates(self, sides: npt.NDArray[np.int32]) -> None:
+        """The listed walls as exit masks of their neighbours: a wall closed on its west side can't be
+        entered from the cell west of it, which so loses its step east. The same array the door gates
+        use, so every search obeys it. The map's doors get none: they never block (energy doors, turkey
+        cave's Stone Gates)."""
+        gate = np.zeros(sides.shape, dtype=np.int32)
+        # (the wall's closed side, where the neighbour on that side is, the bit of its step into the wall)
+        for side, dy, dx, bit in ((1, 0, -1, 4), (4, 0, 1, 1), (2, -1, 0, 8), (8, 1, 0, 2)):
+            gate |= np.roll((sides & side) != 0, (dy, dx), axis=(0, 1)).astype(np.int32) * bit
+        self.gate = gate
 
     SLAB_LONG = 12      # cells: the longest door slab (Gnome excavation plant's are 8)
 
@@ -1754,7 +1866,11 @@ class MapModel(object):
 
     @contextlib.contextmanager
     def no_gates(self) -> Generator[None, None, None]:
-        """Plan as if every door were two-way (the reading before one-way gates)."""
+        """Plan as if every door were two-way (the reading before one-way gates). The game's own
+        one-way walls (one_way) are no reading: they stay."""
+        if self.__dict__.get("one_way"):
+            yield
+            return
         saved, self.gate = self.gate, np.zeros_like(self.gate)
         saved_list, self._gate_list = self._gate_list, self._zero_list
         self._gates_off = True
@@ -1814,7 +1930,8 @@ class MapModel(object):
                 if hit is not _NO_ROUTE:
                     return list(hit) if hit is not None else None
             p = self.gated_route(a, b, avoid_directional)
-            if p is None and self.gate.any():
+            # (a map of one-way walls has no last resort: the game refuses the step across one)
+            if p is None and self.gate.any() and not self.__dict__.get("one_way"):
                 if not gates_fallback:
                     return None             # not cached: a later call may still want the fallback
                 with self.no_gates():

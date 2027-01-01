@@ -110,6 +110,9 @@ class SetupDialog(Dialog):
         self.restart_lost = f.check(
             _("&Open the game again, log in and carry on where the run was (at most {n} times a day)",
               n=resume.RESTARTS_MOST), self.s.get("restart_lost_games", True))
+        f = group(panel, box, _("Sleep"))
+        self.keep_awake = f.check(_("&Keep the computer awake while the bot works or a schedule waits"),
+                                  self.s.get("keep_awake", True))
 
         def sync(_evt: wx.Event | None = None) -> None:
             self.day_at.Enable(self.day_on.GetValue())
@@ -294,6 +297,7 @@ class SetupDialog(Dialog):
         self.s["daily_stop"] = self.day_on.GetValue()
         self.s["after_stop"] = AFTER[max(0, self.after.GetSelection())]
         self.s["restart_lost_games"] = self.restart_lost.GetValue()
+        self.s["keep_awake"] = self.keep_awake.GetValue()
         self.s["shutdown_delay"] = self.delay.GetValue()
         self.s["log_level"] = applog.LEVELS[max(0, self.level.GetSelection())]
         self.s["log_max_mb"] = self.log_mb.GetValue()

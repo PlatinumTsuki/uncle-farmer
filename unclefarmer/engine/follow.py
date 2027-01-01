@@ -16,7 +16,9 @@ on the same map, from further than 20 yards, not for the leader themself, and on
 answers each refusal with a spoken line, which is how we learn who leads (taken to someone else, or
 told the leader isn't here while our player is, means our player isn't the leader).
 
-A healer heals the player and the rest of the team in sight on the way (teamheal).
+A healer heals the player and the rest of the team in sight on the way (teamheal). With "Keep my
+distance while fighting a boss" ticked, a boss the team is on is kept off, a healer only too, and
+the walks go round it (engine/bossrange).
 
 Following fights what attacks us (the walking code's fight-back) and helps the player: a monster
 near them that is casting or already wounded is one they are fighting. The agent reports who casts,
@@ -34,7 +36,7 @@ from .. import atlas, gamekeys
 from .. import phrases as phrase_book
 from ..clock import clock_for
 from ..i18n import N_, _
-from . import followopts, hazards, pets, poisonmap, smith, teamheal, xpcard
+from . import bossrange, followopts, hazards, pets, poisonmap, smith, teamheal, xpcard
 from .botparts.base import STOPPING, NoWay, note_failure, snap_map
 from .botparts.parts import Sighting
 
@@ -105,10 +107,16 @@ def _walk_up(bot: Bot, name: str, cell: tuple[int, int], near: int = NEAR) -> st
     """Walk towards cell, stopping as soon as the player is within near (NEAR, or the distance the
     player chose), or has moved on more than GAP from the cell (walking on to where they were left
     us trailing behind; the caller aims again at where they are now). In a danger zone, only up to
-    its edge, aimed again only when that edge spot moves."""
+    its edge, aimed again only when that edge spot moves. By a boss we keep off (bossrange.held_off),
+    only up to the steps kept."""
     spot = hazards.safe_spot(bot, *cell)
+    if bossrange.held_off(bot, spot):
+        bot.sleep(0.3)        # (as close as we go: a look again in a moment, never a busy loop)
+        return "near"
 
     def close(me: dict[str, Any]):
+        if bossrange.held_off(bot, spot, me):
+            return True
         p = find_player(bot.snap(), name)
         if p is None:
             return False
@@ -209,18 +217,23 @@ def teleport(bot: Bot, name: str, them: dict[str, Any] | None = None, *, verifie
     return False
 
 
-def _look_for(bot: Bot, name: str, where: Sighting) -> None:
-    """Go to where the player was last seen (map id, x, y, ...), stopping once they are in view."""
+def _look_for(bot: Bot, name: str, where: Sighting) -> bool:
+    """Go to where the player was last seen (map id, x, y, ...), stopping once they are in view.
+    True when the walk there gave up."""
     mid, x, y = where[0], int(where[1]), int(where[2])
     if poisonmap.stays_out(bot, mid):
         poisonmap.wait_before(bot, name)
-        return
+        return False
     bot.log(_("{name} was last seen on {map} at {x}, {y} - looking there", name=name, map=atlas.label(mid),
               x=x, y=y))
     if bot.map_id() != mid:
-        bot.travel(mid, hazards.safe_spot(bot, x, y, mid))
-    else:
-        bot.walk_to(hazards.safe_spot(bot, x, y, mid), near=lambda me: find_player(bot.snap(), name) is not None)
+        return bool(bot.travel(mid, hazards.safe_spot(bot, x, y, mid)))
+    spot = hazards.safe_spot(bot, x, y, mid)
+    if bossrange.held_off(bot, spot):       # (by a boss we keep off, and as close as we go)
+        bot.sleep(0.3)
+        return False
+    return bot.walk_to(
+        spot, near=lambda me: find_player(bot.snap(), name) is not None or bossrange.held_off(bot, spot, me)) == "stuck"
 
 
 def parse_location(text: str):
@@ -272,6 +285,7 @@ def come_to(bot: Bot, name: str, map_id: int | None = None, cell: tuple[int, int
     location key E's text). Returns a short answer for them."""
     was = getattr(bot, "coming", False)
     bot.coming = True            # they called: a dungeon we stand in may be left (dungeonhold.applies)
+    bot.__dict__["come_short"] = False      # True once our walk to them gave up (_come_stuck)
     try:
         return _come_to(bot, name, map_id, cell)
     finally:
@@ -281,6 +295,7 @@ def come_to(bot: Bot, name: str, map_id: int | None = None, cell: tuple[int, int
 def _come_to(bot: Bot, name: str, map_id: int | None, cell: tuple[int, int] | None) -> str:
     looked: Sighting | None = None
     went_to_cell = False
+    short = False              # our last walk after them gave up before it got there
 
     def in_view(_me: dict[str, Any]) -> bool:
         return find_player(bot.snap(), name) is not None
@@ -293,32 +308,39 @@ def _come_to(bot: Bot, name: str, map_id: int | None, cell: tuple[int, int] | No
         if answer:
             return answer
         if p:
-            if hazards.zone_of(bot, p["x"], p["y"], snap_map(snap)):
-                answer = _wait_by_zone(bot, name)
-                if answer:
-                    return answer
-                continue                   # they left the zone, or went out of view: look again
-            if _come_up(bot, name, snap, p):
-                return _("Here, next to you.")
-            continue                       # out of view again: look for them the other ways
-        if _come_where_known(bot, name, in_view):
+            answer, gave_up = _come_to_them(bot, name, snap, p)
+            if answer:
+                return answer
+            short = short if gave_up is None else gave_up
+            continue                       # they left the zone, or went out of view: look the other ways
+        where = _come_where_known(bot, name, in_view)
+        if where:
+            short = where == "stuck"
             continue
         if map_id is not None and bot.map_id() != map_id:
             bot.log(_("going to {map} to find {name}", map=atlas.label(map_id), name=name))
-            bot.travel(map_id, hazards.safe_spot(bot, cell[0], cell[1], map_id) if cell else None)
+            short = bool(bot.travel(map_id, hazards.safe_spot(bot, cell[0], cell[1], map_id) if cell else None))
             continue
         if cell and not went_to_cell and (map_id is None or bot.map_id() == map_id):
             went_to_cell = True
             bot.log(_("going to {x}, {y}, where {name} said they are", x=cell[0], y=cell[1], name=name))
-            bot.walk_to(hazards.safe_spot(bot, cell[0], cell[1]), near=in_view)
+            short = bot.walk_to(hazards.safe_spot(bot, cell[0], cell[1]), near=in_view) == "stuck"
             continue
         seen = _last_seen(bot, name)
         if seen and looked is None and (map_id is None or seen[0] == map_id):
             looked = seen
-            _look_for(bot, name, seen)
+            short = _look_for(bot, name, seen)
             continue
         break
-    return _come_answer(bot, went_to_cell, looked, map_id)
+    return _come_stuck(bot) if short else _come_answer(bot, went_to_cell, looked, map_id)
+
+
+def _come_stuck(bot: Bot) -> str:
+    """The answer when our walk to them gave up: where we are, never "Here" nor "where you said"."""
+    bot.__dict__["come_short"] = True
+    me = bot.me()
+    return _("I couldn't get to you: I'm stuck at {x}, {y} on {map}. Press E in the game, copy it with Shift+C "
+             "and send: come <what you copied>", x=int(me["x"]), y=int(me["y"]), map=atlas.label(bot.map_id()))
 
 
 def _come_poisoned(bot: Bot, name: str, snap: dict[str, Any], p: dict[str, Any] | None,
@@ -342,66 +364,90 @@ def _come_poisoned(bot: Bot, name: str, snap: dict[str, Any], p: dict[str, Any] 
     return poisonmap.come_answer()
 
 
-def _come_up(bot: Bot, name: str, snap: dict[str, Any], p: dict[str, Any]):
-    """The player is in view: there by the teleport phrase if far, then walking up, aiming again
-    where they are now. True when we are next to them; False when they went out of view."""
+def _come_to_them(bot: Bot, name: str, snap: dict[str, Any], p: dict[str, Any]) -> tuple[str | None, bool | None]:
+    """The player is in view: the answer for them, or None when they went out of view again (or left
+    the danger zone they stood in); and whether our last walk toward them gave up (None: we didn't
+    move)."""
+    if hazards.zone_of(bot, p["x"], p["y"], snap_map(snap)):
+        return _wait_by_zone(bot, name)
+    came, gave_up = _come_up(bot, name, snap, p)
+    if came == "there":
+        return _("Here, next to you."), gave_up
+    return (_come_stuck(bot) if came == "stuck" else None), gave_up
+
+
+def _come_up(bot: Bot, name: str, snap: dict[str, Any], p: dict[str, Any]) -> tuple[str, bool | None]:
+    """There by the teleport phrase if far, then walking up, aiming again where they are now. "there"
+    when we are next to them; "stuck" when our walk gave up short of them; "" when they went out of
+    view. With it, whether our last walk gave up (None: we didn't move)."""
     them: dict[str, Any] | None = p
+    gave_up: bool | None = None
     if _dist(snap["self"], p) > TELEPORT_FROM:
+        before = bot.me()
         teleport(bot, name, p)
+        if _dist(bot.me(), before) > 5:    # (it moved us: what a walk did before says nothing any more)
+            gave_up = False
         them = find_player(bot.snap(), name)
     for _aim in range(8):          # a walking player: aim again where they are now
         if them is None or _dist(bot.me(), them) <= NEAR:
             break
         if hazards.zone_of(bot, them["x"], them["y"]):
-            return False               # into a danger zone: waited for at its edge (_come_to)
-        _walk_up(bot, name, _beside(bot, them))
+            return "", gave_up             # into a danger zone: waited for at its edge (_come_to)
+        gave_up = _walk_up(bot, name, _beside(bot, them)) == "stuck"
         them = find_player(bot.snap(), name)
-    return them is not None
+    if them is None:
+        return "", gave_up
+    return ("stuck" if gave_up and _dist(bot.me(), them) > 2 * NEAR else "there"), gave_up
 
 
-def _wait_by_zone(bot: Bot, name: str) -> str | None:
-    """They stand in a danger zone: walk up to its edge beside them, then say we can't come closer.
-    None when they left it or are out of view (the caller looks again)."""
+def _wait_by_zone(bot: Bot, name: str) -> tuple[str | None, bool | None]:
+    """They stand in a danger zone: walk up to its edge beside them, then say we can't come closer -
+    or that we are stuck, when our walk gave up far short of it. None when they left it or are out of
+    view (the caller looks again). With it, whether our last walk gave up (None: we didn't walk)."""
     best, stalls = math.inf, 0
+    gave_up: bool | None = None
     while True:
         bot.check()
         snap = bot.snap()
         p = find_player(snap, name)
         zone = hazards.zone_of(bot, p["x"], p["y"], snap_map(snap)) if p is not None else None
         if p is None or zone is None:
-            return None
+            return None, gave_up
         spot = hazards.safe_spot(bot, *_beside(bot, p), mid=snap_map(snap))
         me = bot.me()
         left = math.hypot(me["x"] - spot[0], me["y"] - spot[1])
         if left <= 1.5 or stalls >= 3:
-            return _("I can't come any closer: you are in {zone}.", zone=zone)
+            if gave_up and left > 2 * NEAR:
+                return _come_stuck(bot), gave_up      # never reached: the zone isn't what keeps us
+            return _("I can't come any closer: you are in {zone}.", zone=zone), gave_up
         stalls = stalls + 1 if left >= best - 1.0 else 0
         best = min(best, left)
-        _walk_up(bot, name, _beside(bot, p))
+        gave_up = _walk_up(bot, name, _beside(bot, p)) == "stuck"
 
 
-def _come_where_known(bot: Bot, name: str, in_view: Callable[[dict[str, Any]], bool]) -> bool:
-    """Where one of our games plays them, or where the team phrase says they are: go there. True
-    when there was such a place."""
+def _come_where_known(bot: Bot, name: str, in_view: Callable[[dict[str, Any]], bool]) -> str:
+    """Where one of our games plays them, or where the team phrase says they are: go there. "went"
+    or "stuck" (the walk there gave up) when there was such a place, else ""."""
     where = _locate(bot, name)
     if where:
         mid, x, y = where
         if bot.map_id() != mid:
             bot.log(_("going to {name} on {map}", name=name, map=atlas.label(mid)))
-            bot.travel(mid, hazards.safe_spot(bot, x, y, mid))
-        elif not (_dist(bot.me(), {"x": x, "y": y}) > TELEPORT_FROM
-                  and teleport(bot, name, {"x": x, "y": y})):
-            _walk_up(bot, name, (x, y))
-        return True
+            return "stuck" if bot.travel(mid, hazards.safe_spot(bot, x, y, mid)) else "went"
+        if (_dist(bot.me(), {"x": x, "y": y}) > TELEPORT_FROM
+                and teleport(bot, name, {"x": x, "y": y})):
+            return "went"
+        return "stuck" if _walk_up(bot, name, (x, y)) == "stuck" else "went"
     spot = teammate_position(bot, name)
     if spot:
         them = {"x": spot[0], "y": spot[1]}
         if not (_dist(bot.me(), them) > TELEPORT_FROM and teleport(bot, name, them)):
             bot.log(_("{name} is on this map at {x}, {y} - going there", name=name, x=int(spot[0]),
                       y=int(spot[1])))
-            bot.walk_to(hazards.safe_spot(bot, int(spot[0]), int(spot[1])), near=in_view)
-        return True
-    return False
+            if bot.walk_to(hazards.safe_spot(bot, int(spot[0]), int(spot[1])), near=in_view) == "stuck":
+                return "stuck"
+        return "went"
+    return ""
 
 
 def _come_answer(bot: Bot, went_to_cell: bool, looked: Sighting | None, map_id: int | None) -> str:
@@ -510,7 +556,8 @@ def _follow(bot: Bot, name: str):
                 seen, lost_since, searched = None, None, False     # look for them afresh
                 continue
             p = find_player(snap, name)
-            if teamheal.look_after(bot, snap):
+            # (a heal went; or, out of their view, a boss come close: off it first)
+            if teamheal.look_after(bot, snap) or (p is None and bossrange.by_player(bot, snap, None, 0)):
                 continue
             teamheal.learn(bot)
             _keep_its_pet(bot, snap)
@@ -520,7 +567,8 @@ def _follow(bot: Bot, name: str):
                 seen = (here, p["x"], p["y"])
                 _keep_up(bot, name, snap, me, p)
                 continue
-            found = _follow_where_known(bot, name, here, me)
+            with bossrange.round_bosses(bot, snap):
+                found = _follow_where_known(bot, name, here, me)
             if found:
                 lost_since = None
                 if found is not True:
@@ -531,11 +579,13 @@ def _follow(bot: Bot, name: str):
                 searched = True
                 spot = _last_seen(bot, name)
                 if spot:
-                    _look_for(bot, name, spot)
+                    with bossrange.round_bosses(bot, snap):
+                        _look_for(bot, name, spot)
                     lost_since = clock_for(bot).time()      # the walk there doesn't count as time lost
                     continue
             if seen and seen[0] == here:
-                went = _after_them(bot, name, here, me, seen)
+                with bossrange.round_bosses(bot, snap):
+                    went = _after_them(bot, name, here, me, seen)
                 if went:
                     seen = None if went == "exit" else seen
                     continue
@@ -620,6 +670,7 @@ def _wait_for_leader(bot: Bot, name: str, why: str) -> None:
         if bot.map_id() != start_map:
             return
         snap = bot.snap()
+        bossrange.by_player(bot, snap, None, 0)    # a boss coming close: off it while we wait
         them = find_player(snap, name)
         if them is not None and (was is None or _dist(them, was) > GAP):
             return
@@ -647,21 +698,23 @@ def keep(bot: Bot) -> int:
 
 def _keep_up(bot: Bot, name: str, snap: dict[str, Any], me: dict[str, Any], p: dict[str, Any]):
     """The player is in view: help with their fight, else catch up (by the teleport phrase when
-    far), else wait a moment."""
-    mob = help_target(bot, snap, p)
-    if mob:
-        bot.fight(mob)
-        return
-    near = keep(bot)
-    if _waits_at_zone_edge(bot, name, snap, me, p, near):
-        return
-    # (never inside the distance the player chose: Shift+P lands us right beside them)
-    if _dist(me, p) > max(TELEPORT_FROM, near + GAP) and teleport(bot, name, p):
-        return
-    if _dist(me, p) > near + (GAP - NEAR):
-        _walk_up(bot, name, _beside(bot, p), near)
-        return
-    bot.sleep(0.3)
+    far), else wait a moment. A boss the team is on is kept off instead (bossrange.by_player), and
+    walked round."""
+    with bossrange.round_bosses(bot, snap):
+        mob = help_target(bot, snap, p)
+        if mob:
+            bot.fight(mob)
+            return
+        near = keep(bot)
+        if bossrange.by_player(bot, snap, p, near) or _waits_at_zone_edge(bot, name, snap, me, p, near):
+            return
+        # (never inside the distance the player chose: Shift+P lands us right beside them)
+        if _dist(me, p) > max(TELEPORT_FROM, near + GAP) and teleport(bot, name, p):
+            return
+        if _dist(me, p) > near + (GAP - NEAR):
+            _walk_up(bot, name, _beside(bot, p), near)
+            return
+        bot.sleep(0.3)
 
 
 def _waits_at_zone_edge(bot: Bot, name: str, snap: dict[str, Any], me: dict[str, Any], p: dict[str, Any],
@@ -720,7 +773,8 @@ def _follow_where_known(bot: Bot, name: str, here: int, me: dict[str, Any]) -> t
 
 def _after_them(bot: Bot, name: str, here: int, me: dict[str, Any], seen: tuple[int, float, float]) -> str | None:
     """They left our view on this map: through the exit they stood by ("exit"), or walk to where
-    they were last seen ("walked"). None when we are there already."""
+    they were last seen ("walked"). None when we are there already - or, by a boss we keep off, as
+    close as we go (bossrange.held_off): the wait for them starts then."""
     e = _exit_taken(here, (seen[1], seen[2]))
     if e and poisonmap.stays_out(bot, e["dest"]):
         poisonmap.wait_before(bot, name)
@@ -731,7 +785,9 @@ def _after_them(bot: Bot, name: str, here: int, me: dict[str, Any], seen: tuple[
         return "exit"
     cell = (int(seen[1]), int(seen[2]))
     spot = hazards.safe_spot(bot, cell[0], cell[1], here)    # (the very spot _walk_up walks to: in a zone,
-    if math.hypot(me["x"] - spot[0], me["y"] - spot[1]) > NEAR:        # as near as its edge)
+    if bossrange.held_off(bot, spot, me):        # as near as its edge; by a boss we keep off, as near as
+        return None                              # we go, else we went back and forth for ever)
+    if math.hypot(me["x"] - spot[0], me["y"] - spot[1]) > NEAR:
         _walk_up(bot, name, cell)
         return "walked"
     return None

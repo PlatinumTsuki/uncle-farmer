@@ -457,6 +457,53 @@ def test_elf_channel_permission_is_shared_and_spent_on_press(clock: Clock, elf_i
     assert sb.available_to_channel_without_penalty
 
 
+@pytest.mark.parametrize("channel", ["Pyroblast", "Blazing Storm"])
+def test_a_free_channel_no_press_cast_is_kept_twice_at_most(
+    clock: Clock, elf_ignition: tuple[combat.SkillBook, dict[str, Any], dict[str, Any]], channel: str,
+) -> None:
+    sb, _snap, mob = elf_ignition
+    skill = sb.skill(channel)
+    assert skill is not None
+    assert 0 < sb.free_burst_time() <= sb.gcd() - combat.FREE_MARGIN    # never long enough for a second one
+    sb.available_to_channel_without_penalty = True
+    for kept in (True, True, False):
+        sb.pressed(skill, clock.now)
+        assert not sb.available_to_channel_without_penalty
+        sb.restore_channel(channel)
+        sb.read_casts(ME)
+        assert not sb.available_to_channel_without_penalty      # its report may still be on the way
+        clock.advance(combat.PENDING_CAST_WINDOW)
+        sb.read_casts(ME)
+        assert sb.available_to_channel_without_penalty is kept
+        clock.advance(2)
+    # one that is cast starts the count again
+    sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": channel, "hits": [[mob["id"], 5, 500]]}, ME)
+    assert sb.channel_retries == 0
+
+
+def test_a_free_channel_reported_late_is_not_given_back(
+    clock: Clock, elf_ignition: tuple[combat.SkillBook, dict[str, Any], dict[str, Any]],
+) -> None:
+    # a lagging game: the report comes after the burst gave up. Given back at once, the channel was
+    # pressed again, and that second one was channelled
+    sb, _snap, mob = elf_ignition
+    skill = sb.skill("Pyroblast")
+    assert skill is not None
+    sb.available_to_channel_without_penalty = True
+    sb.pressed(skill, clock.now)
+    clock.advance(0.7)
+    sb.restore_channel("Pyroblast")
+    clock.advance(0.5)
+    sb.read_casts(ME)
+    assert not sb.available_to_channel_without_penalty          # not ours to press again yet
+    cast(Any, sb.b).a.casts.append({"t": int(clock.now * 1000), "caster": ME, "skill": "Pyroblast",
+                                    "hits": [[mob["id"], 11, 500]]})
+    sb.read_casts(ME)
+    clock.advance(combat.PENDING_CAST_WINDOW)
+    sb.read_casts(ME)
+    assert not sb.available_to_channel_without_penalty and sb.channel_retries == 0
+
+
 def test_ignition_waits_for_fresh_elements(clock: Clock, elf_ignition: tuple[combat.SkillBook, dict[str, Any], dict[str, Any]]) -> None:
     sb, snap, mob = elf_ignition
     assert sb.combos is not None

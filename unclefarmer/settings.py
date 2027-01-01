@@ -34,6 +34,7 @@ APP_DEFAULTS: dict[str, Any] = {
     "daily_stop_at": "",      # "HH:MM" on this computer's clock; empty = the drop reset (00:00 GMT) - 10 min
     "after_stop": "nothing",  # when farming stops by itself (never after Stop): nothing | close_game | shutdown
     "restart_lost_games": True,  # a game lost mid-run (closed, frozen) is opened again and the run carries on
+    "keep_awake": True,       # Windows doesn't sleep while the bot works or a schedule waits (the screen may turn off)
     "shutdown_delay": 60,     # seconds of warning before the computer shuts down (shutdown /s /f /t N)
     "construction_lines": False,  # Construction scanner: a gang announcement puts each highland on its own line
     "construction_taken": False,  # Construction scanner: highlands taken from other gangs are scanned too
@@ -193,6 +194,7 @@ PROFILE_DEFAULTS: dict[str, Any] = {
     # ... and, farming outside a dungeon, practise in the secret room (no potions needed there) before ending it
     "practise_when_out_of_potions": False,
     "walk_diagonal": True,    # walk on the slant across open ground (both direction keys held at once)
+    "follow_arrows": False,   # the game's follow key walked with the movement keys (engine/pfollow.py)
     "chase_range": 40,        # on a patrol loop: chase monsters at most this many walking steps away
     "boss_distance": 40,      # steps kept from a boss in sight (engine/bosses.py); 0: no keeping away
     "boss_leave": True,       # a boss that keeps coming back: leave the map for a while (engine/bosses.py)
@@ -202,6 +204,8 @@ PROFILE_DEFAULTS: dict[str, Any] = {
     "boss_away_farm": True,   # fight on the way out and farm the map waited on (when its monsters are no stronger)
     "boss_notice_rooms": [],  # chat channels (4 team, 3 gang, 5 international, 0 global) told of each boss seen
     "boss_notice_text": "",   # the player's own boss notice (%boss%, %map%, %pos%); "": the bot's line, in English
+    "boss_fight_keep": False,  # a character that fights from afar keeps boss_fight_steps from a boss it fights (engine/bossrange.py)
+    "boss_fight_steps": 19,    # ...that many (5 to 30): the boss skills that hurt reach 15, a ranged attack 20
     "open_chests": True,      # farming: walk to a treasure chest that comes into sight and open it (engine/chests.py)
     "skip_demonized_elites": False,   # farming: never pick a "demonized" elite (not a boss) as a target
     "chest_hunt_minutes": 5,  # farming: our map's chest announced -> look for it this long (engine/chesthunt.py); 0: off
@@ -216,7 +220,7 @@ PROFILE_DEFAULTS: dict[str, Any] = {
     "fight_back": True,       # when hit while walking or travelling, fight back, then go on
     "nearest_monster": True,  # always fight the nearest monster (off: melee picks a calm one beside a pack)
     "fight_locked": False,    # fight monsters another player (or their pet) is already killing, while a hit can still land in time (off: leave the close calls too)
-    "shoot_while_walking": False,  # farming: a character that fights from afar shoots what comes into reach on its walk to a monster (dungeons have their own setting)
+    "shoot_while_walking": False,  # every class: no pause in the walk after a cast (engine/freewalk); farming: a character that fights from afar shoots what comes into reach on its walk to a monster (dungeons have their own setting for this)
     "corpse_skill": False,    # farming: the learned Draw Blood, Skinning or Cut Flesh on our kills (engine/corpses.py)
     "corpse_keep_vitality": 0,  # ... until Vitality is down to this (0: until it runs out)
     "corpse_walk": True,      # ... walking up to corpses further off than the skill reaches from where we stand
@@ -364,6 +368,7 @@ class AppSettings(BaseModel):
     daily_stop_at: str = APP_DEFAULTS["daily_stop_at"]
     after_stop: str = APP_DEFAULTS["after_stop"]
     restart_lost_games: bool = APP_DEFAULTS["restart_lost_games"]
+    keep_awake: bool = APP_DEFAULTS["keep_awake"]
     shutdown_delay: int = APP_DEFAULTS["shutdown_delay"]
     construction_lines: bool = APP_DEFAULTS["construction_lines"]
     construction_taken: bool = APP_DEFAULTS["construction_taken"]
@@ -472,6 +477,7 @@ class Profile(BaseModel):
     stop_when_out_of_potions: bool = PROFILE_DEFAULTS["stop_when_out_of_potions"]
     practise_when_out_of_potions: bool = PROFILE_DEFAULTS["practise_when_out_of_potions"]
     walk_diagonal: bool = PROFILE_DEFAULTS["walk_diagonal"]
+    follow_arrows: bool = PROFILE_DEFAULTS["follow_arrows"]
     chase_range: int = PROFILE_DEFAULTS["chase_range"]
     rest_below: int = PROFILE_DEFAULTS["rest_below"]
     rest_until: int = PROFILE_DEFAULTS["rest_until"]
@@ -496,6 +502,8 @@ class Profile(BaseModel):
     boss_away_farm: bool = PROFILE_DEFAULTS["boss_away_farm"]
     boss_notice_rooms: list[int] = PROFILE_DEFAULTS["boss_notice_rooms"]
     boss_notice_text: str = PROFILE_DEFAULTS["boss_notice_text"]
+    boss_fight_keep: bool = PROFILE_DEFAULTS["boss_fight_keep"]
+    boss_fight_steps: int = PROFILE_DEFAULTS["boss_fight_steps"]
     skip_demonized_elites: bool = PROFILE_DEFAULTS["skip_demonized_elites"]
     skills_by_slot: bool = PROFILE_DEFAULTS["skills_by_slot"]
     menu_keys_retry: bool = PROFILE_DEFAULTS["menu_keys_retry"]
@@ -1077,6 +1085,42 @@ def load_profile(character: str) -> dict[str, Any]:
     only what was changed in it since (see Saved)."""
     with _lock:
         return Saved(_load_profile(character)[0])
+
+
+def load_profile_strict(character: str) -> dict[str, Any]:
+    """load_profile, but OSError when the character's file is there and can't be read right now:
+    load_profile then hands back the defaults, which a reader that acts on a saved choice must not
+    take for the player's own (load_app_strict, for a profile)."""
+    with _lock:
+        data, how = _load_profile(character)
+        if how == UNREADABLE:
+            raise OSError(_UNREADABLE_READ % profile_path(character))
+        return Saved(data)
+
+
+class SavedProfile:
+    """A character's settings as last saved, for a reader that looks at them every few seconds: read
+    again only when their file changed."""
+
+    def __init__(self) -> None:
+        self._at: tuple[str, int] | None = None      # (whose, the time of the file) as last read
+        self._profile: dict[str, Any] = {}
+
+    def read(self, character: str) -> dict[str, Any] | None:
+        """The settings (empty: this character has none saved yet). While the file can't be read, as
+        they were at the last look; None when there was none, and nothing is known then."""
+        try:
+            try:
+                time = os.stat(profile_path(character)).st_mtime_ns
+            except FileNotFoundError:
+                time = 0                # none of its own yet (a new character, or an older file name)
+            if self._at != (character, time):
+                profile = load_profile_strict(character) if time or has_profile(character) else {}
+                self._at, self._profile = (character, time), profile
+        except OSError:
+            if self._at is None or self._at[0] != character:
+                return None
+        return self._profile
 
 
 def _upgrade_xp_card(p: dict[str, Any]) -> None:

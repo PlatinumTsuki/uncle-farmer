@@ -198,9 +198,9 @@ def _waiting_there(bot: Bot, door: Leg) -> bool:
     return max(x1 - x, x - x2, y1 - y, y - y2) >= DOOR_CLEAR and _away_from(bot, _spot(door)) <= DOOR_NEAR
 
 
-def _walk_to_door(bot: Bot, door: Leg) -> None:
-    if not _waiting_there(bot, door):
-        bot.walk_to(_spot(door))
+def _walk_to_door(bot: Bot, door: Leg) -> str:
+    """walk_to's answer, "" when we wait there already."""
+    return "" if _waiting_there(bot, door) else bot.walk_to(_spot(door))
 
 
 def _field(st: ZoneState, key: object, cells: Sequence[Cell]) -> npt.NDArray[np.int32]:
@@ -1468,12 +1468,14 @@ def home_at_the_door(bot: Bot) -> None:
     require_out(bot)
     here = bot.map_id()
     door = _door_to(here, PLACE.map) or _front_door(bot, here)
+    short = ""                  # the walk up to the door gave up: said too
     if door is not None:        # (from the water cave: its own way out, waited at inside)
         if bot.map_id() != int(door["map"]):
             with _keeping_out(bot):
-                bot.travel(int(door["map"]), _spot(door))
-        if bot.map_id() == int(door["map"]):
-            _walk_to_door(bot, door)
+                short = bot.travel(int(door["map"]), _spot(door)) or ""
+        if bot.map_id() == int(door["map"]):    # (the walk up to the door says where we are, not the trip's)
+            stuck = _walk_to_door(bot, door) == "stuck"
+            short = bot.short_walk_line(int(door["map"]), _spot(door)) if stuck else ""
     st = _state(bot)
     if st is not None and st.poison.talent_unread:       # (it may well protect us: said so)
         line = _unread_line()
@@ -1483,6 +1485,8 @@ def home_at_the_door(bot: Bot) -> None:
     tell: Callable[[str], None] | None = getattr(bot, "tell", None)
     if tell:
         tell(line)
+    if short:
+        bot.walk_gave_up(short)     # (the run's end says it, and tells the player)
 
 
 def wait_before(bot: Bot, name: str) -> None:

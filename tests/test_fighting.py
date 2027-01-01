@@ -141,6 +141,7 @@ class Pick:
         self.press_confirmed = False
         self.picked: list[Any] = []
         self.refused: list[str] = []
+        self.restored: list[str] = []
         self.downed: dict[int, float] = {}       # monster id -> when a cast report left it at 0 HP
 
     def skill(self, name: str) -> dict[str, Any] | None:
@@ -152,14 +153,14 @@ class Pick:
     def jump_back_for(self, now: float) -> dict[str, Any] | None:
         return None               # no jump ahead (tests/test_jump_ahead.py has those)
 
-    def ready_in(self, now: float) -> float:
+    def ready_in(self, now: float, *, burst: bool = False) -> float:
         return self._ready
 
     def gcd_wait(self, now: float) -> bool:
         return self._ready > 0
 
     def pick(self, snap: dict[str, Any], target: dict[str, Any], *,
-             target_check: Callable[[combat.Skill], bool] | None = None) -> Press | str | None:
+             target_check: Callable[[combat.Skill], bool] | None = None, burst: bool = False) -> Press | str | None:
         self.picked.append(target["id"])
         if isinstance(self._pick, tuple) and target_check is not None:
             skill = self.skill(self._pick[1]) or {"name": self._pick[1]}
@@ -184,6 +185,12 @@ class Pick:
 
     def burst_time(self, name: str) -> float:
         return 0.5
+
+    def free_burst_time(self) -> float:
+        return 0.25
+
+    def restore_channel(self, name: str) -> None:
+        self.restored.append(name)
 
     def refuse(self, name: str, now: float) -> None:
         self.refused.append(name)
@@ -1029,6 +1036,24 @@ def test_a_fight_inside_a_fight_leaves_the_outer_one_in_a_fight(monkeypatch: pyt
     b._fight = fake_fight
     b.fight(monster(-1, x=110.0))
     assert seen == [True] and b.in_fight is False
+
+
+def test_the_seconds_fought_count_a_fight_inside_a_fight_once(monkeypatch: pytest.MonkeyPatch,
+                                                            clock: Clock) -> None:
+    monkeypatch.setattr(fighting.beasts, "ensure", stand_in(fighting.beasts.ensure, lambda b, purpose: None))
+    b = target_bot([monster(-1, x=110.0), monster(-2, x=105.0)])
+
+    def fake_fight(mob: dict[str, Any]) -> None:
+        if mob["id"] == -1:
+            clock.advance(4.0)
+            b.fight(monster(-2, x=105.0))
+        clock.advance(3.0)
+    b._fight = fake_fight
+    b.fight(monster(-1, x=110.0))
+    assert b.fought_seconds == pytest.approx(10.0)
+    clock.advance(60.0)                          # time between fights is none
+    b.fight(monster(-2, x=105.0))
+    assert b.fought_seconds == pytest.approx(13.0)
 
 
 def test_a_picked_fight_goes_to_the_field_log(monkeypatch: pytest.MonkeyPatch, clock: Clock) -> None:
@@ -2512,10 +2537,116 @@ def test_an_approach_that_ends_on_another_map_blames_no_one(clock: Clock) -> Non
 
 
 @pytest.mark.parametrize("channel", ["Pyroblast", "Blazing Storm"])
-def test_elf_channel_sends_one_key_without_a_burst(channel: str) -> None:
-    b, f = press_bot(Pick(cls="Elf", pick=("j", channel)))
-    assert b._fight_press(f) is None
-    assert b.keys_pressed == ["j"]
+def test_the_elf_s_free_channel_is_pressed_until_the_game_casts_it(channel: str) -> None:
+    # one press sent just before the global cooldown ends was refused, and the free cast was gone
+    sb = Pick(cls="Elf", pick=("j", channel))
+    b, f = press_bot(sb)
+    lengths: list[float] = []
+
+    def burst(key: str, me_id: int | None, longest: float = combat.BURST_MAX) -> bool:
+        lengths.append(longest)
+        return True
+
+    b.burst = burst
+    b._fight_press(f)
+    assert lengths == [0.25] and sb.restored == [] and sb.refused == []
+
+
+@pytest.mark.parametrize(("skill", "kept"), [("Pyroblast", ["Pyroblast"]), ("Fireball", [])])
+def test_a_free_channel_the_game_never_cast_is_given_back(skill: str, kept: list[str]) -> None:
+    sb = Pick(cls="Elf", pick=("j", skill))
+    b, f = press_bot(sb)
+    b.burst = lambda key, me_id, longest=combat.BURST_MAX: False
+    b._fight_press(f)
+    assert sb.restored == kept and sb.refused == [skill]
+
+
+@pytest.mark.parametrize("how", ["the monster died", "it moved out of reach"])
+def test_a_free_channel_is_given_back_however_its_burst_ended(how: str) -> None:
+    sb = Pick(cls="Elf", pick=("j", "Pyroblast"))
+    b, f = press_bot(sb)
+
+    def burst(key: str, me_id: int | None, longest: float = combat.BURST_MAX) -> bool:
+        if how == "the monster died":
+            sb.downed[f.mid] = f.start + 1
+        else:
+            f.dist = f.rng + 5
+        return False
+
+    b.burst = burst
+    b._fight_press(f)
+    assert sb.restored == ["Pyroblast"] and sb.refused == [] and f.refused_run == 0
+
+
+@pytest.mark.parametrize("others_hit_it", [False, True])
+def test_the_free_channel_is_still_free_between_its_presses(clock: Clock, others_hit_it: bool) -> None:
+    # pressing takes the freed channel from the book: the checks between the presses then judged the
+    # cast as a channelled one and gave it up after one early press - at a monster that others were
+    # hitting and we hadn't yet (here at the very edge of its range too)
+    game = PickerGame(as_kind(PickerClock, clock), ["Fireball", "Pyroblast"], ["Blazing Combo"])
+    book = SkillBook(as_parts(PickerBot(game)))
+    pyroblast = book.skill("Pyroblast")
+    assert pyroblast and pyroblast["range"]
+    mob = monster(-5, x=100.0 + (3.0 if others_hit_it else pyroblast["range"]), hp=900)
+    presses: list[str] = []
+
+    def cast_on_the_fifth(line: str) -> str:
+        presses.append(line)
+        if len(presses) == 5:
+            game.casts.append({"t": int(clock.now * 1000), "caster": ME, "skill": "Pyroblast",
+                               "hits": [[mob["id"], 11, 500]]})
+        return "tapped"
+
+    b = Bot(link=Link(send=cast_on_the_fifth), prof=profile())
+    b.skillbook = book
+    b.stop_event = WaitEvent(clock)
+    b.clear_shot = lambda *a, **k: True  # type: ignore[method-assign]
+    b.entities = [mob]
+    f = fighting._Fight(b, mob)
+    b.fight_position(f, b.snap())
+    if others_hit_it:
+        tracker = FakeTracker()
+        tracker.struck[mob["id"]] = [(int(clock.now * 1000), mob["hp"])]
+        # (dead before a channelled cast could land, not before an instant one)
+        tracker.struck_rate = lambda mid: mob["hp"] / (b.FIRST_HIT + 2.0)  # type: ignore[attr-defined]
+        b.kill_tracker = as_kind(KillTracker, tracker)
+    book.available_to_channel_without_penalty = True
+    book.pressed(pyroblast, clock.now)
+    assert b._fight_burst(f, book, (pyroblast["key"], "Pyroblast")) is False
+    assert len(presses) >= 5 and book.press_confirmed and b.skip == {}
+    assert book.channel_retries == 0 and not book.channel_due and "Pyroblast" not in book.refused
+
+
+def test_the_free_channel_is_not_pressed_past_its_range(clock: Clock) -> None:
+    # the game sends no targeted skill past 20 tiles, free of its channel or not: a monster stepping
+    # past the 20 yards of Pyroblast ends the presses, and the free channel is kept for later
+    game = PickerGame(as_kind(PickerClock, clock), ["Fireball", "Pyroblast"], ["Blazing Combo"])
+    book = SkillBook(as_parts(PickerBot(game)))
+    pyroblast = book.skill("Pyroblast")
+    assert pyroblast and pyroblast["range"]
+    mob = monster(-5, x=100.0 + pyroblast["range"], hp=900)
+    presses: list[str] = []
+
+    def step_away(line: str) -> str:
+        presses.append(line)
+        mob["x"] = 100.0 + pyroblast["range"] + 1
+        return "tapped"
+
+    b = Bot(link=Link(send=step_away), prof=profile())
+    b.skillbook = book
+    b.stop_event = WaitEvent(clock)
+    b.clear_shot = lambda *a, **k: True  # type: ignore[method-assign]
+    b.entities = [mob]
+    f = fighting._Fight(b, mob)
+    b.fight_position(f, b.snap())
+    book.available_to_channel_without_penalty = True
+    book.pressed(pyroblast, clock.now)
+    assert b._fight_burst(f, book, (pyroblast["key"], "Pyroblast")) is False
+    assert len(presses) == 1 and f.press_block == "wait" and "Pyroblast" not in book.refused
+    assert book.channel_due                                   # given back once no report can come
+    clock.advance(combat.PENDING_CAST_WINDOW)
+    book.read_casts(ME)
+    assert book.available_to_channel_without_penalty
 
 
 _DOT_FOLLOW_CASES = [

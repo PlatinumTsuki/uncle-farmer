@@ -13,7 +13,11 @@ We'll start with something small and gradually build up to more powerful scripts
 
 ## Sign in before a script
 
-`login` is read from the first line only; it is refused anywhere else, inside a block included. Put it as the first command in a scheduled script: the schedule's selected character supplies the identity. `login "Character - S1"` or `login "Character - S2"` is also available when the script itself should name the character. If that character is already in the selected game, Uncle Farmer uses it. Otherwise it uses one signed-out game; when there is none, it opens one game window, waits for its agent, selects the saved character's server directly, then uses the saved sign-in and the real character list to select the matching character ID. The address is learned when the character is first seen and is shown read-only in Character Settings, Overview; no password is stored. The command stops safely if the character has not been seen before, its saved account or server is unavailable, or more than one game is signed out.
+`login` is read from the first line only; it is refused anywhere else, inside a block included. Put it as the first command in a scheduled script: the schedule's selected character supplies the identity. `login "Character - S1"` or `login "Character - S2"` is also available when the script itself should name the character. Such a script runs in that character's game, whichever game is selected in the list, so **F5** and **Start** work for it with no game open, and while the selected game's bot runs (its Plan list stays open for choosing it). When that means logging the character in while another character of its account is on the same server, Uncle Farmer first asks whether to put that one out: **No** does nothing. When the character is in none, it uses the selected game if that one is at the login screen, else the one signed-out game; when there is none, it opens one game window and waits for its agent, and the script starts by itself once the window is there (**Stop** cancels the wait). In a game at the login screen, Uncle Farmer selects the saved character's server directly, then uses the saved sign-in and the real character list to select the matching character ID. The address is learned when the character is first seen and is shown read-only in Character Settings, Overview; no password is stored.
+
+Started by hand, one window at most is opened for such a script. If that window is closed, taken by another character or not ready after 5 minutes, or if another character of the same account comes into a game on the same server meanwhile (logging in would put it out), the script isn't started and Uncle Farmer says why. While that character's game runs something else, or the character is logged out for a while in another game than the selected one, the script isn't started either. The **Pause** key pressed again where you pressed it stops the script, even when it runs in another game, or cancels the wait.
+
+The command stops safely if the character has not been seen before, its saved account or server is unavailable, or more than one game is signed out.
 
 ## 1. Your first script
 
@@ -141,6 +145,8 @@ For example:
     travel "central plains" at 220,215
 
 The last example takes your character to a specific cell on the map instead of simply arriving somewhere on it.
+
+When a walk gets stuck (`walk`, or the last stretch of `travel` or `go`), the bot says which cell it couldn't get to and where your character stopped, and the script goes on with its next line.
 
 ### What if two maps have the same name?
 
@@ -1053,8 +1059,9 @@ lots ticked there.
 
 One half of a lap of **Tools, Arnebia transfer**, as set in its window: `give` is the payer's
 (buy, enhance, put in the Soul Storehouse), `take` the main character's (take out, break down,
-break the crystals, sell the shards). Each refuses to run as another character. The window runs
-both, lap after lap; a script is for doing one half by hand.
+break the crystals, sell the shards). Each refuses to run as another character, or when the two
+characters are on different servers (the Soul Storehouse is not shared between them). The window
+runs both, lap after lap; a script is for doing one half by hand.
 
 ### Entering a dungeon
 

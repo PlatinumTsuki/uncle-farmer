@@ -243,7 +243,7 @@ def test_the_potions_run_out_box_says_what_a_class_that_heals_does_and_saves_as_
     d = character(frame, stop_when_out_of_potions=False)
     label = plain(d.potions_out.GetLabel())
     assert not d.potions_out.GetValue()
-    assert "not red ones for a class that heals with its own skill" in label
+    assert "not red ones for a healer with blue potions" in label
     assert "while a restock rule brings more" in label
     assert save_unchanged(d)["stop_when_out_of_potions"] is False
 
@@ -267,6 +267,17 @@ def test_practising_follows_the_potion_stop_box_and_is_saved_when_ticked(frame: 
         assert d.practise_out.IsEnabled() is on
     saved = save_unchanged(d)
     assert saved["practise_when_out_of_potions"] is True and saved["stop_when_out_of_potions"] is True
+
+
+def test_the_follow_key_box_is_unticked_until_saved_ticked(frame: Any) -> None:
+    d = character(frame)
+    assert d.follow_arrows.GetLabel() == "Follow key walks with the movement keys" and not d.follow_arrows.GetValue()
+    d.follow_arrows.SetValue(True)
+    assert save_unchanged(d)["follow_arrows"] is True
+    d = character(frame)
+    assert d.follow_arrows.GetValue()
+    d.follow_arrows.SetValue(False)
+    assert save_unchanged(d)["follow_arrows"] is False
 
 
 # ---------------------------------------------------------------- travel and the end of a run

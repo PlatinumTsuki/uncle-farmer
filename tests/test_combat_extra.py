@@ -488,6 +488,35 @@ def test_dispel_now_without_a_dispel_skill(clock: Clock) -> None:
     assert s.dispel_now(me, clock.now) is None
 
 
+def priest_dispel(name: str, **kw: Any) -> dict[str, Any]:
+    """A Priest dispel as skills.json describes it."""
+    info = {x["name"]: x for x in combat.knowledge()["Priest"]}[name]
+    return skill(**dict(info, **kw))
+
+
+def test_group_dispel_goes_only_when_holy_light_cannot(clock: Clock) -> None:
+    holy, group = priest_dispel("Holy Light", key="y"), priest_dispel("Group Dispel", key="u")
+    me = {"vitals": {"debuffs": 1, "age_ms": 0}}
+    s = pinned(sb(slots={0: [group, holy]}, cls="Priest"), page=0)      # (Group Dispel first on the keys)
+    assert s.dispel_now(me, clock.now) == ("shift+y", "Holy Light")
+    s = pinned(sb(slots={0: [group, holy]}, cls="Priest", used={"Holy Light": clock.now}), page=0)
+    assert s.dispel_now(me, clock.now) == ("shift+u", "Group Dispel")     # Holy Light cooling down
+    s = pinned(sb(slots={0: [group]}, cls="Priest"), page=0)
+    assert s.dispel_now(me, clock.now) == ("shift+u", "Group Dispel")     # the only dispel on the keys
+
+
+def test_group_dispel_left_alone_when_set_to_never_or_cooling_down(clock: Clock) -> None:
+    me = {"vitals": {"debuffs": 1, "age_ms": 0}}
+    s = pinned(sb(slots={0: [priest_dispel("Group Dispel", use="never")]}, cls="Priest"), page=0)
+    assert s.dispel_now(me, clock.now) is None
+    s = pinned(sb(slots={0: [priest_dispel("Group Dispel")]}, cls="Priest", used={"Group Dispel": clock.now - 5}), page=0)
+    assert s.dispel_now(me, clock.now) is None                            # 15 s cooldown
+    # a debuff neither removed (poison) is not tried again with the other one at that count
+    s = pinned(sb(slots={0: [priest_dispel("Holy Light"), priest_dispel("Group Dispel")]}, cls="Priest",
+                  no_dispel=1), page=0)
+    assert s.dispel_now(me, clock.now) is None
+
+
 # ---------------------------------------------------------------- buff_now()
 def test_buff_now_off(clock: Clock) -> None:
     s = sb(b=TB(p={"use_buffs": False}))
@@ -566,6 +595,18 @@ def test_ready_in_zero_without_confirmation() -> None:
 def test_ready_in_uses_retry_for_an_unconfirmed_press() -> None:
     s = sb(confirm=True, press_confirmed=False, last_press=1000.0)
     assert s.ready_in(1000.0) == pytest.approx(combat.RETRY)
+
+
+def test_only_a_repeated_press_goes_before_the_cooldown_ends() -> None:
+    s = sb(confirm=True)
+    s.last_cast = 1000.0
+    now = 1000.0 + s.gcd() - s.lead() - 0.1          # the cooldown ends in 0.1 s for one press
+    assert s.ready_in(now) == pytest.approx(0.1)
+    assert s.ready_in(now, burst=True) == 0.0
+    s.burst_pick = True                             # ... as inside a pick the fight repeats
+    assert s.ready_in(now) == 0.0
+    s.b.p["press_burst"] = False                    # one press a time: never early
+    assert s.ready_in(now, burst=True) == pytest.approx(0.1)
 
 
 # ---------------------------------------------------------------- pressed()

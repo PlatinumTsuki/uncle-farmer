@@ -15,6 +15,12 @@ final class PipeTap implements InvocationHandler {
     /** Where in the pipeline this tap sits, e.g. "before ch3". Prefixed to every logged line. */
     private final String label;
 
+    /** The tap of the connection the game plays on: the last one that one of its messages came through. The
+     *  voice socket is tapped too (its datagrams are no byte[]), and so was every connection before a login. */
+    private static volatile PipeTap game;
+    /** The game closed this one itself: logging out, or another login. */
+    private volatile boolean closed;
+
     PipeTap(String label) {
         this.label = label;
     }
@@ -70,10 +76,34 @@ final class PipeTap implements InvocationHandler {
 
     /** True for an inbound message that is the agent's alone (World.inbound). */
     private boolean record(String name, Object[] args) {
+        if (name.equals("close") || name.equals("disconnect")) {
+            closed = Kicked.at() == 0L;      // (else the server is ending it, and the game answers by closing)
+        } else if (name.equals("channelInactive") || name.equals("channelUnregistered")) {
+            gone();
+        }
         if (args == null || args.length < 2 || !(args[1] instanceof byte[])) return false;
-        if (name.equals("channelRead")) return World.inbound((byte[]) args[1]);
+        if (name.equals("channelRead")) {
+            game = this;
+            return World.inbound((byte[]) args[1]);
+        }
         if (name.equals("write")) World.outbound((byte[]) args[1]);
         return false;
+    }
+
+    /**
+     * This connection is over; when it is the game's, our character left the world with it. The game's own
+     * first handler (game.o) passes neither channelInactive nor exceptionCaught on, so what we hear of its
+     * connection is the channelUnregistered that netty sends right behind. By then the game may have opened
+     * the next one, on which no message has come yet.
+     */
+    private void gone() {
+        if (game != this) return;
+        game = null;
+        if (!closed && Kicked.reason(false) != Kicked.ELSEWHERE) {      // not the player's doing
+            long now = System.currentTimeMillis();
+            FreeWalk.lost(now, World.quiet(now));
+        }
+        FreeWalk.left();
     }
 
     private Object forward(String name, Method m, Object[] args) throws Throwable {

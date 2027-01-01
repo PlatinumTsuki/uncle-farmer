@@ -41,6 +41,7 @@ class MenuFrame(wx.Frame):
         super().__init__(None, title="Uncle Farmer menu preview", size=(860, 640))
         self.calls: list[tuple[str, tuple[Any, ...], dict[str, Any]]] = []
         self.runs: dict[int, object] = {}
+        self.games: list[tuple[int, str | None, str | None]] = []
         self.items = [("plan", "Diagnostic plan")]
         self.messengers: dict[int, object] = {}
         panel = wx.Panel(self)

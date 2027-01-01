@@ -59,10 +59,13 @@ def test_on_stop_is_not_cut_by_a_daily_stop_that_comes_during_it(sim_env: Callab
 def test_an_on_stop_that_farms_is_still_cut_by_the_daily_stop(sim_env: Callable[..., simgame.SimGame],
                                                               monkeypatch: pytest.MonkeyPatch) -> None:
     game = sim_env()
-    stop = day_stop_in(monkeypatch, game, 90)
+    # well past the script's own minute of farming: the fight under way when it ends can run past 90 s
+    stop = day_stop_in(monkeypatch, game, 200)
     s = simgame.Soak(game, FARM + "on_stop\n  say first\n  farm minutes=10\n  say ending done\nend", watchdog=120)
     every = said_by(s)
     s.go()
+    first = next(i for i, line in enumerate(every) if line.endswith("  first"))
+    assert any("finished farming" in line for line in every[:first]), every[-20:]     # the stop came in on_stop
     assert not any("ending done" in line for line in every), every[-20:]
     assert OVER in s.reason, every[-20:]
     assert game.clock.time() < stop + 300             # not ten minutes of farming through the stop time

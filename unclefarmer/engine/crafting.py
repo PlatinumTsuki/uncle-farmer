@@ -94,6 +94,9 @@ GANG_PAGE_WAIT = 4.0
 GANG_LISTS = (r"(?i)^\s*allied\s+gangs\s*$", r"(?i)^\s*all\s+gangs\s*$")
 CAMP = re.compile(r"^\s*(.+?)\s+Guild\s+encampment\s*$", re.I)   # a gang base's name: the gang's, both halls
 OWN_GANGS = "_own_gangs.json"     # in the profiles folder: {character profile: the name of its gang}
+# in the profiles folder: {character profile: {item: {"up_to": goal, "uids": [...]}}}, the pieces an
+# enhancing run took up, until they have all reached the goal
+FORGING = "_learned_forging.json"
 GANG_NEXT = r"(?i)^\s*(?:next(?:\s+page)?(?:\s*:\s*\d+)?|>>)\s*$"
 GANG_SEARCH = r"(?i)^\s*(?:search(?:\s+gang)?(?:\s+by\s+name)?|(?:please\s+)?enter\s+(?:the\s+)?gang\s+name)\s*[:?]?\s*$"
 PAGE_WAIT = 3.0          # seconds to wait for the expected crafting page
@@ -1424,15 +1427,107 @@ def _below(r: Mapping[str, Any], target: int) -> bool:
     return not (type(level) is int and level >= target)
 
 
+def _level(r: Mapping[str, Any]) -> int:
+    """The piece's enhancement level (0 when the game left it out)."""
+    level = r.get("enhanced", r.get("p"))
+    return level if type(level) is int else 0
+
+
+def _character(b: Bot) -> str:
+    return str(getattr(b, "profile_key", None) or getattr(b, "character", None) or "")
+
+
+def _stopped_uids(row: object, target: int) -> list[int]:
+    """The uids a row of FORGING holds for this goal; none from a row of another goal or shape."""
+    if not jsonio.is_object(row) or row.get("up_to") != target:
+        return []
+    uids = row.get("uids")
+    return [u for u in uids if type(u) is int] if jsonio.is_array(uids) else []
+
+
+def _stopped(rows: object, who: str) -> dict[str, Any]:
+    """This character's rows of FORGING: item -> row."""
+    mine = rows.get(who) if jsonio.is_object(rows) else None
+    return dict(mine) if jsonio.is_object(mine) else {}
+
+
+def stopped_pieces(b: Bot, item: str, target: int) -> list[int]:
+    """The uids of the pieces of that name a run took up for this goal and didn't finish; [] for none,
+    and while the file can't be read."""
+    path = os.path.join(paths.PROFILES, FORGING)
+    try:
+        with jsonio.lock_for(path):
+            rows: object = jsonio.read(path, {})
+    except (OSError, ValueError):
+        return []
+    return _stopped_uids(_stopped(rows, _character(b)).get(_shown(item)), target)
+
+
+def _keep_stopped(b: Bot, change: Callable[[dict[str, Any]], dict[str, Any]]) -> None:
+    """Change this character's rows of FORGING (change: its rows as they are -> as they should be)."""
+    who = _character(b)
+    if not who:
+        return
+    path = os.path.join(paths.PROFILES, FORGING)
+    try:
+        with jsonio.lock_for(path):
+            try:
+                rows: object = jsonio.read(path, {})
+            except ValueError:
+                rows = {}
+            out: dict[str, Any] = dict(rows) if jsonio.is_object(rows) else {}
+            mine = _stopped(out, who)
+            new = change(dict(mine))
+            if new == mine:
+                return
+            if new:
+                out[who] = new
+            else:
+                del out[who]
+            jsonio.save(path, out, indent=1)
+    except OSError:
+        pass        # (held by another program: the next run tells the pieces apart by the usual rules)
+
+
+def _note_stopped(b: Bot, item: str, target: int, uids: Sequence[int]) -> None:
+    """Keep the pieces this run took up, before it forges one: stopped before the goal, the next run
+    goes on with exactly those."""
+    def change(rows: dict[str, Any]) -> dict[str, Any]:
+        old = _stopped_uids(rows.get(_shown(item)), target)
+        new = list(uids)
+        if set(old) & set(new):       # a stopped run gone on with: a worn piece of it is still one of them
+            new += [u for u in old if u not in new]
+        rows[_shown(item)] = {"up_to": target, "uids": new}
+        return rows
+
+    _keep_stopped(b, change)
+
+
+def _forget_done(b: Bot, item: str, target: int) -> None:
+    """Forget the pieces of that name once every one of them is at the goal."""
+    uids = stopped_pieces(b, item, target)
+    if not uids:
+        return
+    got: object = b.a.json("mem equipment")
+    if not jsonio.is_array(got):
+        return
+    done = {r.get("uid") for r in got if jsonio.is_object(r) and not _below(r, target)}
+    if done.issuperset(uids):
+        _keep_stopped(b, lambda rows: {name: row for name, row in rows.items() if name != _shown(item)})
+
+
 def _piece_uids(b: Bot, item: str, target: int | None = None) -> list[int] | None:
     """The uids of the pieces named exactly `item` that the Forger can enhance: those in the bag
     (a worn piece answers "cannot be enhanced", a broken one is not offered) - one uid (a lone piece is taken
     as it is, whatever the game left out of it), or several
     that are the same piece in all but the uid (same name, quality and level), the first one first.
-    With a goal (target, the level to reach), pieces of the bag that differ are told apart by it: the
-    ones that have reached it are set aside, and if exactly the pieces below it are alike they are the
-    ones meant (a +12 and a +3, the goal +12: the +3); if every piece has reached it, there is nothing to
-    do and the first one is looked at ("done").
+    With a goal (target, the level to reach), the pieces of a run that stopped before it come first:
+    while one of them is still below it (stopped_pieces), they alone are meant, the most advanced
+    first, and another piece of the name is left as it is. Else pieces of the bag that differ are told
+    apart by the goal: the ones that have reached it are set aside, and if exactly the pieces below it
+    are alike they are the ones meant (a +12 and a +3, the goal +12: the +3); if every piece has
+    reached it, there is nothing to do and the first one is looked at ("done"). Several pieces are done
+    one after the other (_another_piece).
     `mem equipment` gives the plain name; the menus put a word for the level before it. None, said,
     when no piece can be taken or when the ones that count differ (which one is meant can't be told)."""
     got: object = b.a.json("mem equipment")
@@ -1440,8 +1535,16 @@ def _piece_uids(b: Bot, item: str, target: int | None = None) -> list[int] | Non
         raise Stopped(_("the game didn't say what equipment you have - nothing was enhanced"))
     want = _shown(item)
     named = [r for r in got if jsonio.is_object(r) and isinstance(r.get("uid"), int) and _shown(r.get("name")) == want]
+    stopped: list[dict[str, Any]] = []
+    if target is not None:
+        uids = stopped_pieces(b, item, target)
+        stopped = [r for r in named if r["uid"] in uids and _below(r, target)]
+    if stopped:
+        named = stopped               # the run that stopped goes on with its own pieces and no other
     in_bag = [r for r in named if _piece_state(r) == BAG]
     if in_bag:
+        if stopped:
+            return [int(r["uid"]) for r in sorted(in_bag, key=_level, reverse=True)]    # (ties: the game's order)
         meant = in_bag
         if target is not None and len(in_bag) > 1 and not _alike(in_bag):
             below = [r for r in in_bag if _below(r, target)]
@@ -1637,6 +1740,8 @@ class _EnhanceJob:
     refill: int
     stocked: set[tuple[str, int]] = field(default_factory=set[tuple[str, int]])   # (kind, level) stocked this run
     uids: dict[str, int] = field(default_factory=lambda: {})                       # item -> the piece's uid
+    alike: dict[str, list[int]] = field(default_factory=lambda: {})  # item -> the alike pieces still to do
+    taken: dict[str, list[int]] = field(default_factory=lambda: {})  # item -> every piece taken up with it
 
 
 @dataclass
@@ -1654,10 +1759,11 @@ class _Offer:
 
 
 def enhance(b: Bot, cfg: dict[str, Any], check_only: bool=False) -> None:
-    """The Equipment Enhancer: enhance each chosen item up to cfg["up_to"] (+12 at most). Before
-    the first try at a crystal level the bag is stocked to cfg["crystal_stock"] crystals; when they
-    run out, cfg["crystal_refill"] more are made. cfg is the profile's "enhancer" (see
-    gui/crafting.py)."""
+    """The Equipment Enhancer: enhance each chosen item up to cfg["up_to"] (+12 at most), and after
+    it the other pieces of that name that were the same as it (_piece_uids); stopped before the goal,
+    the next run goes on with exactly the pieces taken up (FORGING). Before the first try at a
+    crystal level the bag is stocked to cfg["crystal_stock"] crystals; when they run out,
+    cfg["crystal_refill"] more are made. cfg is the profile's "enhancer" (see gui/crafting.py)."""
     job = _EnhanceJob(where=place(cfg), target=min(MAX_ENHANCE, int(cfg.get("up_to", 10))),
                       protect_mode=cfg.get("protect", "always"),
                       protect_from=int(cfg.get("protect_from", 8)), max_fails=int(cfg.get("max_fails", 5)),
@@ -1669,10 +1775,15 @@ def enhance(b: Bot, cfg: dict[str, Any], check_only: bool=False) -> None:
     for i in cast("list[object]", chosen) if isinstance(chosen, list) else []:      # a hand-edited value is no list of pieces
         if isinstance(i, str) and enhanceable(i) and _shown(i) not in [_shown(done) for done in items]:      # one name, once
             items.append(i)
+    if not check_only:      # a stopped run's pieces are forgotten once the goal or the names ticked change
+        ticked = {_shown(i) for i in items}
+        _keep_stopped(b, lambda rows: {name: row for name, row in rows.items()
+                                       if name in ticked and _stopped_uids(row, job.target)})
     for item in items:
         fails = 0
         while not b.stop_event.is_set():
-            # each try ends in: "stop" (the whole job), "next" (the next item), "again" (this one)
+            # each try ends in: "stop" (the whole job), "next" (the next item), "again" (this one) or
+            # "another" (this name, its next piece: the last one reached the goal)
             outcome, offer = _forger_offer(b, job, item)
             if offer is not None:          # no outcome yet: there is a level to try
                 if check_only:
@@ -1683,21 +1794,28 @@ def enhance(b: Bot, cfg: dict[str, Any], check_only: bool=False) -> None:
             if outcome == "stop":
                 return
             if outcome == "next":
+                if not check_only:
+                    _forget_done(b, item, job.target)
                 break
+            if outcome == "another":
+                fails = 0                  # the limit on failures in a row is for each piece
     b.close_dialogs()
 
 
 def _forger_offer(b: Bot, job: _EnhanceJob, item: str) -> tuple[str, None] | tuple[None, _Offer]:
-    """The Forger's offer for the item's next level: (None, what it takes), or ("stop" | "next",
-    None) when there is nothing to try."""
-    uids = [job.uids[item]] if item in job.uids else _piece_uids(b, item, job.target)
+    """The Forger's offer for the item's next level: (None, what it takes), or ("stop" | "next" |
+    "another", None) when there is nothing to try."""
+    if item in job.uids:
+        uids: list[int] | None = [job.uids[item]]
+    else:
+        uids = job.alike.get(item) or _piece_uids(b, item, job.target)
     if uids is None:
         return "next", None
     open_craftsman(b, "forger", job.where)
     if b.choose(r"^\s*enhance equipment") is None or not b.wait_dialog(3.0):
         b.log(_("the Forger has no enhance equipment"), speak=True)
         return "stop", None
-    for uid in uids:                    # pieces that are alike: the first one the Forger lists
+    for uid in uids:                    # several pieces of the name: the first in this order the Forger lists
         e, level = _item_row(b, uid)
         if e is not None:
             break
@@ -1706,9 +1824,14 @@ def _forger_offer(b: Bot, job: _EnhanceJob, item: str) -> tuple[str, None] | tup
               speak=True)
         return "next", None
     job.uids[item] = uid
+    job.alike.setdefault(item, uids)
+    job.taken.setdefault(item, list(uids))
     if level is not None and level >= job.target:
         b.log(_("{item} is +{lv}: done", item=item, lv=level), speak=True)
-        return "next", None
+        if not _another_piece(b, job, item):
+            return "next", None
+        b.log(_("another {item} in the bag is below +{lv}: it is next", item=item, lv=job.target), speak=True)
+        return "another", None
     heard = _heard_mark(b)
     if not _choose_piece(b, uid) or not b.wait_dialog(3.0):
         return "next", None
@@ -1735,6 +1858,23 @@ def _forger_offer(b: Bot, job: _EnhanceJob, item: str) -> tuple[str, None] | tup
     o.protect = job.protect_mode == "always" or (job.protect_mode == "from" and o.frm >= job.protect_from)
     o.have_runes = town.counts(b).get(("%s Enhance Protection Rune" % o.kind).lower(), 0)
     return None, o
+
+
+def _another_piece(b: Bot, job: _EnhanceJob, item: str) -> bool:
+    """The chosen piece has reached the goal: whether one of the pieces taken up with it (_piece_uids,
+    when the name was first looked at) is still to do. Only those, by their uid: never a piece that
+    came to the bag since. One now out of the bag, or at the goal already, is left out; when the game
+    can't say, they all stay (the Forger's list has each one's level, and the game refuses a worn
+    one)."""
+    done = job.uids.pop(item)
+    rest = [uid for uid in job.alike[item] if uid != done]
+    got: object = b.a.json("mem equipment") if rest else None
+    if jsonio.is_array(got):
+        todo = [r.get("uid") for r in got
+                if jsonio.is_object(r) and _piece_state(r) == BAG and _below(r, job.target)]
+        rest = [uid for uid in rest if uid in todo]
+    job.alike[item] = rest
+    return bool(rest)
 
 
 def _heard_mark(b: Bot) -> tuple[int, int]:
@@ -1813,6 +1953,8 @@ def _enhance_try(b: Bot, cfg: dict[str, Any], job: _EnhanceJob, item: str, o: _O
         return crystals, fails
     if not _runes_ready(b, cfg, item, o):
         return "stop", fails
+    # from here a piece's level may differ from its twins': kept before the arnebia goes
+    _note_stopped(b, item, job.target, job.taken.get(item) or [job.uids[item]])
     if b.choose(r"start forging") is None:
         return "stop", fails
     b.sleep(1.0)

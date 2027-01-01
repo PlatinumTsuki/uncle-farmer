@@ -68,6 +68,8 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         self._attack_vitals_until = -1e9
         self.mp_added = 0.0
         self.mp_share = None      # MP percent: the last sheet reading plus potions drunk since
+        self.heal_lacks_mp = False  # no magic for the class's quick heal, as last looked
+        self.heal_magic: tuple[float, float] | None = None    # (MP, max MP) the heal skills go by, last looked
         self.last_sheet = 0.0
         self.low_since = None
         self.stuck_in_a_row = 0
@@ -99,6 +101,8 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         self.restocked_once = False
         self.beasts_refused = {}      # fusion beast id -> don't try again before (time)
         self.last_combat = 0.0        # end of the last fight (the server keeps us "in combat" a while)
+        self.fight_began = 0.0        # when the fight under way began (the outermost one)
+        self.fought_seconds = 0.0     # seconds spent in fights that are over, this run (repair)
         self.last_attacked = 0.0      # a monster's cast last struck us or our pet, or our HP fell
         self.last_death = 0.0         # when we last died (no fusion beast goes on just after: beasts)
         self.hp_seen = None           # our HP at the last look_after, to notice it falling
@@ -153,6 +157,7 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         self.walk_left = None            # steps still to walk on this map, on a trip (None: not known)
         self.walk_target = None           # (map, cell) of the walk under way, for walk_left
         self.walk_leaves = False          # ... it heads out of the map
+        self.short_walk = ""              # a walk the player asked for that ended short (walk_gave_up)
         self.player_here = False          # this run is the walking assistant's: the player is at the keyboard
         self.walk_only = False            # the walking assistant (go): Swift beast all the way, no fights
         self.walk_into_zones = False      # the Walk to window's run: it may walk into a danger zone
@@ -187,6 +192,12 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         self.potion_slots = None          # (when, keys...) the potion hotkeys were last read
         self._dists = None                # (map, cell, model, steps from that cell): walk_dist's search
         self.farm_filter = None           # (area, only, skip, avoid) while farming: what counts as a target
+        self.walk_on_to = None            # ... for one fight of the farm loop: whom it may be carried on towards
+        self.free_walk = None             # the client's pause after a cast skipped (the runner sets it: freewalk)
+        self.free_walk_box = None         # ... and the character's box for it, looked at while the run goes on
+        self.walk_count = None            # what the agent counted of it, this farm
+        self.look_early = None            # a walk's extra looks (a fight carried on while walking)
+        self.walk_heal = None             # ... on its walk: a pet heal waits for the keys to be let go
         self.spot_no_go: list[tuple[float, float, float]] = []   # the farming spot's no-go circles (farm)
         self.gang_base = None             # (map id, gang name) of the named gang entered this run
         self.vip_refused = False          # a ride's free VIP entry took us nowhere: fares from now on

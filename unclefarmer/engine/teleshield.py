@@ -119,6 +119,22 @@ def for_choosing(b: Bot, spells: Sequence[travel.Spell]) -> Callable[[int, Seque
     return from_there
 
 
+def unshielded_here(b: Bot, mid: int, leg: travel.Leg, avoid: set[Any]) -> bool:
+    """A teleport leg about to be taken from map mid, among monsters where it would be cast, with no shield to
+    raise: given up here (on_foot, said) before a step is taken to that spot, which in a town can be far off.
+    Not once nothing else gets there (NO_OTHER_WAY)."""
+    name = teleskill.SHIELDS.get(str(leg.get("skill")))
+    if name is None or NO_OTHER_WAY in avoid:
+        return False
+    me = b.me()
+    if not monsters_at(b, mid, (me["x"], me["y"])) or can_shield(b, name):
+        return False
+    go_on_foot(avoid, mid)
+    b.log(_("monsters about and {shield} can't be cast - {skill} is cast only from a map without monsters, if "
+            "that is still shorter", shield=name, skill=leg["skill"]), speak=True)
+    return True
+
+
 def no_way_on_foot(b: Bot, avoid: set[Any]) -> bool:
     """A plan that casts the skill only further on found no way: True when that was ours, and the
     skill is to be cast from now on, with its shield or without."""
@@ -214,8 +230,7 @@ def raise_shield(b: Bot, name: str, select: Callable[[str], bool | None]) -> boo
 
 
 def _from_key(b: Bot, sb: combat.SkillBook, x: combat.Skill, me_id: int | None) -> bool:
-    page = (x["slot"] - 1) // 10
-    if sb.page() != page and not sb.flip_to(page):
+    if not sb.bring((x["slot"] - 1) // 10):
         return False
     since = b.clock.time()
     sb.pressed(x, since)

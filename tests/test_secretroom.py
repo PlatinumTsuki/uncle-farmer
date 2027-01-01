@@ -907,7 +907,8 @@ def test_a_run_carried_on_out_of_potions_does_not_walk_back_to_its_farm(
     def farm_over(mid: int, gone: Any) -> None:
         went.append(gone.practise)
     b = SimpleNamespace(p={"practise_when_out_of_potions": practise}, practising_without=["hp"],
-                        _potions_stopped=False, _potion_cache=nothing, potion_stock=potion_stock, _farm_over=farm_over)
+                        _potions_stopped=False, _potion_cache=nothing, potion_stock=potion_stock, _farm_over=farm_over,
+                        _heal_goes_on_again=lambda: False)
     check = FarmingMixin._still_out_of_potions  # pyright: ignore[reportPrivateUsage]
     if travels or practise:
         check(as_bot(b), 5302, False)  # pyright: ignore[reportArgumentType]

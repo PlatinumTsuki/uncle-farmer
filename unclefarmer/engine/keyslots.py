@@ -99,8 +99,14 @@ def wanted_skills(cls: str) -> list[str]:
 
     def other_shield(x: combat.Skill) -> bool:
         return S.shield(x) in ("attack", "move")
+
+    def one_ally_dispel(x: combat.Skill) -> bool:
+        return S.self_dispel(x) and x.get("targets") == 1
+    # (a dispel for several, the Priest's Group Dispel, only backs Holy Light up: it takes a key
+    # after the shields and buffs)
     order: tuple[Callable[[combat.Skill], bool], ...] = (
-        S.quick_heal, free_shield, S.big_heal, S.self_dispel, other_shield, S.long_buff, S.fight_buff)
+        S.quick_heal, free_shield, S.big_heal, one_ally_dispel, other_shield, S.long_buff, S.fight_buff,
+        S.self_dispel)
     know = combat.knowledge().get(cls, [])
     out: list[str] = []
     for test in order:

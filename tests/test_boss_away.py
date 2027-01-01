@@ -565,6 +565,40 @@ def test_the_farm_notes_the_most_hp_it_takes_on(monkeypatch: pytest.MonkeyPatch)
     assert b.farm_top_hp == 1200
 
 
+def test_only_the_farm_loops_own_fights_may_be_walked_on_from(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A fight carried on while walking goes to the farm's next monster (fighting._OnTheWay): not on the way
+    to the door, nor on the map waited on, whose own rules keep clear of what that would walk to."""
+    monkeypatch.setattr(farming.teamhunt, "tick", stand_in(farming.teamhunt.tick, lambda b, snap, targets: False))
+    wolf = {"id": -2, "name": "Wolf", "x": 20.0, "y": 10.0, "maxhp": 1400}
+    seen: list[Any] = []
+
+    class Watched(AwayFarm):
+        def fight(self, mob: dict[str, Any]) -> None:
+            seen.append(getattr(self, "walk_on_to", None))
+            super().fight(mob)
+            if mob["id"] == -9:
+                raise farming.Respawned("died")
+    b = Watched()
+
+    def others(snap: dict[str, Any]) -> list[dict[str, Any]]:
+        return [wolf]
+    assert b._farm_fight(b.snap(), [wolf], others)
+    assert seen == [others] and b.walk_on_to is None
+    with pytest.raises(farming.Respawned):
+        b._farm_fight(b.snap(), [dict(wolf, id=-9)], others)
+    assert b.walk_on_to is None                  # nothing left set by a death
+    away = away_bot(monkeypatch)
+    away.__class__ = Watched
+    seen.clear()
+    away.targets_result = [wolf]
+    away.farm_away(5121, 25.0)
+    assert seen and set(seen) == {None}
+    seen.clear()
+    away.walk_results = ["near", "map"]
+    away.leave_fighting((300, 300))
+    assert seen == [None]
+
+
 def test_an_elite_that_attacked_us_doesnt_raise_the_hp_measure(monkeypatch: pytest.MonkeyPatch) -> None:
     quiet(monkeypatch)
     monkeypatch.setattr(farming.teamhunt, "tick", stand_in(farming.teamhunt.tick, lambda b, snap, targets: False))

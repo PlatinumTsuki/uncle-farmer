@@ -356,3 +356,21 @@ def test_the_potions_mark_outlives_a_carry_on_cut_again(monkeypatch: pytest.Monk
     run.save_place()
     row = resume.get("Hero--S1--1")
     assert row is not None and row.get("potions_out") == ["hp"]
+
+
+@pytest.mark.parametrize("row", [None, {"text": "another version"}])
+def test_a_fresh_start_takes_the_character_s_kept_place(row: dict[str, Any] | None) -> None:
+    # (kept from before, when it waited for its account: should this run be lost before its first save,
+    # it must not carry on from the earlier run's place)
+    run = make_run()
+    resume.save("Hero--S1--1", {"item": "plan:Night", "text": resume.fingerprint(run.text), "minutes": 55.0})
+    run.resume_row = row
+    run._take_place(S.Runner(as_bot(FakeBot()), run.text))     # pyright: ignore[reportPrivateUsage]
+    assert resume.get("Hero--S1--1") is None
+
+
+def test_a_run_carried_on_keeps_its_place_as_it_takes_it() -> None:
+    run = make_run()
+    run.resume_row = {"item": "plan:Night", "text": resume.fingerprint(run.text), "path": []}
+    run._take_place(S.Runner(as_bot(FakeBot()), run.text))     # pyright: ignore[reportPrivateUsage]
+    assert resume.get("Hero--S1--1") is not None

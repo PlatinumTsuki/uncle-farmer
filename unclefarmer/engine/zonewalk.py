@@ -25,7 +25,7 @@ from .. import atlas, dangerzones
 from ..clock import clock_for
 from ..i18n import _
 from ..link import AgentError
-from . import beasts, hazards, zonefarm
+from . import beasts, bossrange, hazards, zonefarm
 from .botparts.base import GOAL_SEARCH, GameBroken, GameLost, Stopped, WrongCharacter
 
 if TYPE_CHECKING:
@@ -122,7 +122,8 @@ def last_stretch(bot: Bot, leg: dict[str, Any]) -> str:
     st = hazards.state_of(bot)
     way = st.aim if st is not None else None
     if st is None or way is None or (leg["map"], cell) != (way.mid, way.cell) or bot.map_id() != way.mid:
-        return bot.walk_to(cell)
+        stop = bossrange.walk_stop(bot, cell)    # (following: never right up to a boss by the player)
+        return bot.walk_to(cell) if stop is None else bot.walk_to(cell, near=stop)
     way.line = ""
     while not way.lost:
         guard = _guard(bot, way.zone)
@@ -258,6 +259,6 @@ def _to_edge(bot: Bot, way: Aim, why: str) -> str:
                             cell="%d,%d" % (x, y), zone=way.zone.name, map=atlas.label(way.mid), why=why))
         goal = beside(way.mid, way.cell) or way.cell         # (on the way already: its nearest edge)
     got = bot.walk_to(goal)
-    if got != "map":
+    if got not in ("map", "stuck"):         # (a walk that gave up is nowhere near the edge: travel says so)
         way.line = _edge_line(way, why)
     return got

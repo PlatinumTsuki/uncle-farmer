@@ -270,6 +270,21 @@ def farms_public(nodes: list[Any], subs: dict[str, list[Any]] | None = None) -> 
     return False
 
 
+def follow_roles(nodes: list[Any], subs: dict[str, list[Any]] | None, default: str) -> set[str]:
+    """The roles of a parsed script's follow lines, however deep: each line's own role=, else default."""
+    todo: list[Any] = list(nodes) + [n for body in (subs or {}).values() for n in body]
+    roles: set[str] = set()
+    while todo:
+        node = todo.pop()
+        if getattr(node, "kind", "") == "follow":
+            chosen: dict[str, Any] = getattr(node, "opts", {}).get("follow") or {}
+            roles.add(str(chosen.get("role", default)))
+        todo.extend(getattr(node, "body", []) or [])
+        for _cond, body in getattr(node, "branches", []) or []:
+            todo.extend(body)
+    return roles
+
+
 def called_from(nodes: list[Any], subs: dict[str, list[Any]]) -> list[Any]:
     """Lines and every sub they call (a `call` line, however deep in its blocks, and the calls those
     subs make in turn): a sub no line reaches isn't in it, and a sub that calls itself is read once."""

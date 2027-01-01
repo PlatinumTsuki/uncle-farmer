@@ -52,7 +52,7 @@ It does not require additional drivers or a virtual machine.
 
 Follow these steps to get started:
 
-1. Extract the downloaded folder wherever you like, such as your Documents folder. Keep all the files and folders together.
+1. Extract the downloaded folder wherever you like, such as your Documents folder. Keep all the files and folders together. (Started from a temporary folder that holds all its files, Uncle Farmer says so in a message and closes; if you had already used it from there, copy its `settings.json` file and its `profiles`, `plans` and `scripts` folders into the new folder. Started from a folder it can't write in, it says so in a message before anything else, then goes on. Started straight from inside the zip in Windows Explorer, only the program itself is unpacked, and Windows shows its own error about a missing file such as `python314.dll` instead: extract the whole zip first.)
 2. Run `UncleFarmer.exe`. The first time you start it, Uncle Farmer offers to open Settings.
    (`bootstrap.exe` beside it installs updates and starts Uncle Farmer again afterwards; you don't need to start it yourself.)
 3. Open the **Game** tab in Settings. Select your Mist World folder (the one containing `mw.exe`), or start the game first and press **Find the running game** (with two games open, it offers the one that already has the agent).
@@ -166,7 +166,7 @@ The menu bar has these menus:
 - **Plans:** New plan, New script, Edit, Duplicate, Delete, and the **Import or export plans** submenu.
 - **Help:** The quick guide, this user guide, keyboard shortcuts, the game and script guides, script commands, commands for trusted players, Check for updates, contact, the Telegram group, and About.
 
-Entries that can't be used right now are greyed out. For example, Start is greyed out while the selected game's bot is running, and Duplicate needs a plan, not a script, to be selected.
+Entries that can't be used right now are greyed out. For example, Start is greyed out while the selected game's bot is running (except for a script whose first line is `login <character>`, which runs in that character's game), and Duplicate needs a plan, not a script, to be selected.
 
 **Tools**, **Character** and **Run** are in the selected game's context menu instead of the menu bar. References to these menu names elsewhere in this guide mean those submenus.
 
@@ -357,6 +357,8 @@ You can change this time in **File → Settings → Farming day**.
 
 By default, the daily stopping time is set to 10 minutes before the drop-time reset. In Pakistan, that means **04:50**. This gives your character some time to leave the farming area before the reset.
 
+**Sleep:** while a run, a character chain, an arnebia transfer or a wait is going on, while a lost run waits to carry on, and while a schedule has a time ahead of it, Uncle Farmer asks Windows not to put the computer to sleep. The screen can still turn off, and you can still put the computer to sleep yourself. Once nothing is left, Windows sleeps as usual. To turn this off, untick **Keep the computer awake while the bot works or a schedule waits** in **File → Settings → Farming day**.
+
 ### Autopilot: the whole day in one window
 
 **Run → Autopilot: the whole day** (Ctrl+Shift+A) shows the logged-in character's day together:
@@ -383,7 +385,16 @@ farming list, its farming and its After farming list, as Run, Autopilot has it),
 A Gathering row uses that character's **Tools → Gathering** settings and learned profession. It can run
 after the daily farming cutoff and does not repeat based on spare drop time. Only characters whose
 account the bot knows can be added: log in to each one once by hand. Characters can be on the same account
-or on different ones.
+or on different ones. The game lets an account in only once on each server, so before it logs a character
+in, the chain looks: while that character is in another game, or another character of its account is on
+that server, the chain waits and says why, up to 15 minutes; then it puts that character at the end of
+the chain for one more try and goes on with the others. If the account is still in use after that second
+wait, the character is left out of this chain (the saved chain keeps its order). The same happens when a
+character's game was lost and its run couldn't carry on for that reason: the chain then opens another game
+for the next character. A character whose game was lost, and whose run couldn't carry on, goes on at its
+new try from the place kept of its plan or script, not from its start, so what it had done (purchases,
+sales) isn't done again; should the chain stop before that try, the place is forgotten. Two characters of one
+account on two different servers can be in together, and don't wait for each other.
 
 **Start the chain** works in the game selected in the Games list. The bot takes the first character not
 done today (the game's day, 00:00 GMT to 00:00 GMT). When another character is in the game, it logs that
@@ -405,7 +416,10 @@ by itself, as for a schedule. Then its selected activity runs.
   A plan made again with the same name enables the row again by itself, even while the chain is going. If
   every row is disabled, the chain says so when it starts.
 - **A game lost** during a run is reopened if automatic recovery is enabled. The chain waits for it.
-  Gathering starts again with the character's current Vitality and saved daily Gathering progress.
+  Gathering starts again with the character's current Vitality and saved daily Gathering progress. When
+  the game isn't opened again (recovery off, three times today already, or nothing came of it), the chain
+  doesn't stop: it opens another game for the next character (one it finds not answering is left open as
+  it is). A game you force-close yourself still ends the chain, and so does **Stop**.
 - **A character done with more than 10 minutes of drop time left** (its plan ended early: its own time or
   kill limit) is done again once all the others are, at most twice a day. A character stopped for
   safety (too many deaths, out of potions, broken gear) is done for the day, whatever drop time it has
@@ -426,7 +440,9 @@ While a plan or a script runs, Uncle Farmer keeps note of where it is, every 20 
 
 **When the game is lost in the middle of a run** (it closed, crashed or froze, or the server logged the character out and logging back in failed), Uncle Farmer closes that game if it is still open, opens a new one, logs in to the same character and carries on where the run was. It says so each time. This happens at most 3 times a day of the game (00:00 GMT to 00:00 GMT) for each character; after that the run ends there. The character's account must be known: log in to it once by hand. To turn this off: **File → Settings → Farming day → When a game is lost during a run**.
 
-When someone logs in to the same account from another PC, the game puts your character out ("Account is logging in elsewhere, you have been replaced offline"). Most of the time they didn't know it was farming, so Uncle Farmer says "Hero was logged in from somewhere else: taking it back", logs it back in inside the same game and carries on. That puts the other person out. If they insist, and the character was taken three times in a row without staying ten minutes, the next tries are five minutes apart. To let someone play the character, pause or stop its run first: the bot never takes it back then. Nor does it when the account is played in another game on the same PC: the run ends there. If the server refuses the account itself (banned, the game too old, the PC's clock wrong), the run ends and says why, and the game isn't opened again.
+If only Uncle Farmer's own link to the game went silent (a computer that stalled for a moment), it first tries a new one before closing anything. When the game answers with the same character in it, the run carries on in that game ("the game answers again"), and it counts for none of the 3. A link that goes silent again within five minutes is handled as a lost game. While it looks, **Stop** (Shift+F5) on that game, or a trusted player's `stop`, cancels that run; a run you start there yourself meanwhile takes the game over.
+
+When someone logs in to the same account from another PC, the game puts your character out ("Account is logging in elsewhere, you have been replaced offline"). Most of the time they didn't know it was farming, so Uncle Farmer says "Hero was logged in from somewhere else: taking it back", logs it back in inside the same game and carries on. That puts the other person out. If they insist, and the character was taken three times in a row without staying ten minutes, the next tries are five minutes apart. To let someone play the character, pause or stop its run first: the bot never takes it back then. Nor does it when the account is played on the same server in another game on the same PC: the run ends there. If the server refuses the account itself (banned, the game too old, the PC's clock wrong), the run ends and says why, and the game isn't opened again.
 
 When only the connection dropped (your internet for a few minutes, say), the game is not closed at once: Uncle Farmer logs back in inside the same game, again and again. If the server answers but the login keeps failing for 5 minutes, the game is closed and opened again. Before each try the log says what the game shows ("the game shows: ..."), and after a failed one why it failed ("logging back in didn't work: ..."). A game that came back on line by itself while the run was ending is carried on in, not closed.
 
@@ -436,7 +452,7 @@ The game also says it in the chat: the announcement an hour before, "The server 
 
 Once the server is away, announced or not, the bot says so and waits for it in the same game: a try every 10 seconds for five minutes, every minute up to half an hour, then every five minutes, for six hours at most and never past the end of the farming day. "the server is back after 12 minutes: going on" means the run carries on where it was. A server that crashed may leave your character in a world where nothing works: no hit lands, no NPC answers. When the server has answered nothing for about a minute and a half (three and a half in a dungeon), the bot logs out with the setting menu's Switch account and waits in the same way. Don't press Log in again and again meanwhile: the game hangs while it looks for the server, and keeps every key for afterwards. The wait isn't counted in the run's results, but a farm's own time limit goes on. Stop and Pause work as usual meanwhile.
 
-**When Uncle Farmer itself stopped under a run** (you closed it, an update restarted it, or the computer restarted), the next time it starts it shows the runs that didn't finish. They carry on where they were after 10 seconds; press **Carry on now** to start them at once, or **Don't carry on** (Escape) to forget them. A game is opened and logged in to when the character isn't in one, as a schedule does. A run that was cut off while its After farming list was under way carries on with the steps that were left, without farming again; and "back to start" still means where the run first started, not where it was carried on. The same goes for a game lost during that list: it is opened again like any lost game. A run cut off while the `on_stop` block of its script was running (the After farming steps of Run → Autopilot's "One script of the day" are in one) carries on with what is left of that block, without running the script again and without the steps that were done; the line that was under way starts again, and the run ends the way it would have. (One exception: when the script had ended on a problem, and the game is then found frozen, the server dead or the game already gone as the end began, the script carries on from where it was, as before, and its `on_stop` runs again after it.)
+**When Uncle Farmer itself stopped under a run** (you closed it, an update restarted it, or the computer restarted), the next time it starts it shows the runs that didn't finish. They carry on where they were after 10 seconds; press **Carry on now** to start them at once, or **Don't carry on** (Escape) to forget them. A game is opened and logged in to when the character isn't in one, as a schedule does. While another character of the same account is on that server, the run waits and says who has the account, up to 15 minutes, as a schedule does; so does a run carried on after its game was lost. A run whose account was still in use after that time keeps its place, and Uncle Farmer offers it again the next time it starts, the same day of the game, unless a plan or script has been started for that character meanwhile. A run that was cut off while its After farming list was under way carries on with the steps that were left, without farming again; and "back to start" still means where the run first started, not where it was carried on. The same goes for a game lost during that list: it is opened again like any lost game. A run cut off while the `on_stop` block of its script was running (the After farming steps of Run → Autopilot's "One script of the day" are in one) carries on with what is left of that block, without running the script again and without the steps that were done; the line that was under way starts again, and the run ends the way it would have. (One exception: when the script had ended on a problem, and the game is then found frozen, the server dead or the game already gone as the end began, the script carries on from where it was, as before, and its `on_stop` runs again after it.)
 
 A run is carried on only the same day of the game, and only with the same plan or script: one you edited since starts from its beginning. Lines such as `stop_when` and `keep_drop` count again on the way, so a time limit still counts the minutes already farmed. A run you stopped with **Stop**, one that finished, or one that ended on an error is never carried on.
 
@@ -563,7 +579,7 @@ When a boss comes within that distance, the bot moves to the spot furthest away 
 
 Some maps have a zone where their boss may appear, marked in the map data. The bot farms it like the rest of the map while no boss is around. As soon as a boss is seen, it keeps out of the zone: no monster in it is attacked, except one that attacks you, and the patrol stays out. The zone is farmed again when the game says the boss is dead, or after 5 minutes on that map without seeing the boss. A boss can appear right beside your character there, and some take half of your HP in one hit: to never farm these zones, tick **Always stay away from boss zones** in the plan's farming spot, on the Monsters tab. Dungeons and other special maps always keep out of their boss zones.
 
-A boss that keeps coming back is left behind for a while. After three walk-offs in five minutes, or when there is nowhere further from it to go, the bot says "Death Worm (a boss) keeps coming back - leaving for central plains (1041) for 60 s". It goes out through the nearest door that is far from the boss, waits on the other side, then comes back to farm. If the boss is still there and it has to leave again, the wait doubles: 1 minute, then 2, 4, and at most 5. When the game tells the whole server that the boss died (its last words on the news, such as "Fire Lord: Damn... I want to vaporize the person named ..." or "Pig-Face Bat King: ..., sooner or later your blood will be my luscious drink!"), the bot says so and goes back at once. It knows the line of each field boss, from the game's own texts, even when someone else speaks it (Doctor Meow Meow for Doctor's Super Robot) or the game tells it as a story (Death Worm, Barbarian Tyrant). The game's line names no map, so a boss of the same name killed elsewhere brings it back early too; if the boss is still there, it leaves again as before. The demonized bosses of the Demon World have no such line. It never leaves a dungeon this way, and it only goes through doors to ordinary maps, roads or towns.
+A boss that keeps coming back is left behind for a while. After three walk-offs in five minutes, or when there is nowhere further from it to go, the bot says "Death Worm (a boss) keeps coming back - leaving for central plains (1041) for 60 s". It goes out through the nearest door that is far from the boss, going round the boss rather than past it as a walk-off does, waits on the other side, then comes back to farm. If the boss is still there and it has to leave again, the wait doubles: 1 minute, then 2, 4, and at most 5. When the game tells the whole server that the boss died (its last words on the news, such as "Fire Lord: Damn... I want to vaporize the person named ..." or "Pig-Face Bat King: ..., sooner or later your blood will be my luscious drink!"), the bot says so and goes back at once. It knows the line of each field boss, from the game's own texts, even when someone else speaks it (Doctor Meow Meow for Doctor's Super Robot) or the game tells it as a story (Death Worm, Barbarian Tyrant). The game's line names no map, so a boss of the same name killed elsewhere brings it back early too; if the boss is still there, it leaves again as before. The demonized bosses of the Demon World have no such line. It never leaves a dungeon this way, and it only goes through doors to ordinary maps, roads or towns.
 
 The bot doesn't stand idle meanwhile. On the way to the door it fights the monsters it meets, as long as none is close to a boss (ten fights or two minutes at most, then it walks straight out). On the other side it farms the map. A short wait stays within 40 steps of where it came onto the map ("farming central plains (1041) meanwhile, near where we came in"). A longer wait goes further, 0.4 steps for each second, so that the walk back stays short next to the wait (two to three minutes from the far end of a 20-minute wait): 120 steps for 5 minutes, 480 for 20, which is most maps whole ("farming central plains (1041) meanwhile, up to 480 steps from where we came in"). When the boss dies, it goes back from wherever it is. It keeps clear of the map's boss and elite zones, and only farms where it is safe:
 
@@ -576,12 +592,15 @@ A boss of that map that comes close is walked away from, as on the farm, but nev
 All of this can be set on the **Bosses** tab of **Character settings** (it used to be a group at the
 bottom of **Advanced → Fighting**). Its **Keeping away** group holds:
 
-- **Keep away from bosses** and the steps to keep (40). Unticked, the bot doesn't keep away from bosses at all.
+- **Keep away from bosses** and the steps to keep (40). Unticked, the bot doesn't keep away from bosses at all. Walking off, it goes round the boss rather than past it: it picks a spot on its own side of it first, and walks past it only by a wide way round, or when there is no other way.
+  While it walks off from a boss, some classes use their own skills, each one only when it is on a skill key and ready, never one set to **Never** (one set to emergencies only is used at low HP): an Elf puts up Magic Shield and, once about 20 steps away, drinks a potion if she needs one, casts Invisibility and does nothing until it ends, unless the boss comes close or casts at her; a Priest uses Concentrated Will, and Divine Protection when something holds her where she stands; a Sorceress uses Undying Resolve; a Hunter selects the boss and jumps back from it with Escape once it is within 20 tiles (the game sends no skill farther), never over a wall, a door, a ledge, a danger zone or a no-go circle, nor towards another boss; an Assassin uses Shadow Steps, and Shadow Cloak once the boss strikes or a debuff lands. The Mage, the Warrior and the Orc use nothing. Nothing is used with **smart skills** unticked. When one of these is learned but on no skill key (Invisibility, Escape, Divine Protection or Shadow Steps; the shields are named with the other heals and shields), the bot says so once a run.
 - **Leave the map for a while when a boss keeps coming back** (ticked). Unticked, the bot never leaves: it keeps away from the boss on the map and farms on.
 - How many times to walk away from it within 5 minutes before leaving (3). 0 leaves the map the first time a boss comes close.
 - The first wait away (60 seconds), and the longest wait it doubles up to (300 seconds).
 - **Fight on the way out and farm the map waited on** (ticked). Unticked, the bot only fights back what attacks it while it waits.
 - **Leave demonized elites alone** (see "Demonized elites" below).
+
+Its **While fighting a boss** group holds **Keep my distance while fighting a boss** (unticked) and the steps to keep (19, from 5 to 30). It is for a character that fights from afar; one that fights from close by is left as it is, and a run that farms, runs a dungeon or follows a player says so once at its start when the box is ticked for it (a run that only follows to heal says it for a melee class only, since a healer keeps the distance). The boss skills that hurt reach 15 yards or less, and a ranged attack reaches 20. Ticked, it applies when the bot fights a boss: a dungeon boss, or a field boss with **Keep away from bosses** unticked. It applies while following a player too, a healer only included (see "Following players"). When the boss comes more than 2 steps closer than the steps you chose, the bot moves to a spot at that distance round it (behind it or to its sides too) from which it can still shoot it, without walking past it, and fights on from there. With no such spot, it takes the furthest one it can that keeps the monster you fight in reach, or stays where it is. It stays out of your no-go circles, the demonized elites you leave alone, the danger zones and doors, and in the farming area, and never goes through a one-way door it couldn't come back through. It doesn't move while it can't walk (a stun). A boss that catches up at once three moves in a row is fought where you stand for 20 seconds, said once, and your class's shield goes up at that moment: one on a skill key that stops neither your attacks nor your walking (an Elf's Magic Shield, else Lava Armor; a Priest's Concentrated Will; a Sorceress's Undying Resolve, else Summon Spirit; a Mage's Ice Shield), never one set to **Never**, one set to emergencies only at low HP. A Hunter's Turtle Guardian stops attacks, so it isn't raised. Nothing is raised with **smart skills** unticked. In a dungeon, a boss already hurt counts only when you can see it. The time spent moving isn't counted in the fight's time limit. Steps beyond your attack's reach are cut to just inside it, and the bot says so once. Potions, heals and shields go on during the move; with **Attack while moving** ticked (in a dungeon, the Dungeons tool's own "shoot while walking"), it keeps shooting too.
 
 Its **Telling other players** group holds:
 
@@ -636,7 +655,7 @@ the **Bosses** tab of **Character settings**. Then it keeps away from them:
 
 - It never picks one as a target, nor any monster within 40 steps of one: a fight there would pull
   the elite in. The log counts them among the monsters left alone.
-- When one comes within 30 steps, it walks to the spot furthest from it, and notes it once in the log (not spoken: elites are common).
+- When one comes within 30 steps, it walks to the spot furthest from it, going round it rather than past it, and notes it once in the log (not spoken: elites are common).
 - Its patrol keeps 40 steps clear of the elites it has seen in the last minute.
 - One that attacks you is still fought, and so is a monster near it that attacks you, since
   standing there would be worse. The bot never leaves the map because of an elite.
@@ -941,6 +960,16 @@ The log says so once for each monster.
 
 While travelling, the bot only fights monsters that attack it.
 
+### Attacking while moving
+
+Tick **Attack while moving** under **Character → Settings → Fighting** (off by default). Your character then keeps walking while it attacks, when the bot farms or runs a tool. A character that fights from afar finishes a monster while walking to the next one; one that fights from close by still stops at each monster. A boss is finished standing: nobody else is walked to during its fight, not even from a monster beside it once the boss strikes you or your pet, or you have hit it.
+
+If the server or the game won't have it, the bot says once that **Attack while moving** is off until the next login (or until the game is started again).
+
+Your character may take more hits this way. To have it stop sooner, raise **Rest before the next fight below HP** and **Shields and big heals below HP**, or untick the box.
+
+After an update, restart the game once.
+
 ### What counts as a monster?
 
 Uncle Farmer follows the game's own target selection rules, the same rules used by the target key, **V**.
@@ -964,6 +993,7 @@ The game uses these accumulated points for abilities such as rage, marked target
 The bot checks the available points before using skills that require them. For example:
 
 - **Execute**, **Whirlwind Slash**, and **Battle Cry** are used only when enough rage is available.
+- A Warrior's **Whirlwind Slash**, left on Auto, is used only on two monsters or more, or in a long fight.
 - **Marked Shot** is used when at least two targets have marks. It requires at least three marks when there is only one target.
 
 ### Potions and deaths
@@ -975,6 +1005,8 @@ There is one exception: if a restock rule can refill the potion, the bot can res
 The bot also warns you when only 20 potions remain.
 
 You can configure this behavior under **Character → Settings → Potions**.
+
+A time between potions you set there (**Set the time between potions myself**) is never shorter than the potion's own cooldown plus 0.3 seconds, for your potions and the pet's: with a shorter one, the bot waits the potion's own. A potion whose cooldown the game hasn't shown yet is drunk at the time you typed.
 
 While a speed fusion is on, the bot goes by your character's own maximum HP and MP: what the beast adds starts empty and goes when you get off, so no potion is drunk to fill it, and it neither rests nor counts as low HP. A script's `hp_pct` and the **status** reply go by it too. No heal or support skill is pressed meanwhile, as the game takes none. In a danger zone or on a poisoned map, where the beast stays on, its HP is filled as before.
 
@@ -1000,7 +1032,11 @@ Sorceresses and Priests use their quick healing skills, such as Healing Wave or 
 
 They can use these skills both during fights and between fights.
 
-Red potions then act as a backup and are used only when HP falls below half.
+Red potions then act as a backup and are used only when HP falls below half. While there isn't enough MP left for the heal skill, the bot doesn't press it, on your character, the pet or a teammate, and red potions are used at their usual mark again. It heals with the skill again as soon as the magic is back.
+
+The bigger healing skills, such as Sorceress totems or a Priest's Light of Miracles, wait in the same way, each for its own MP cost, and are used again as soon as the magic can pay for them. While Soul of Redemption runs, healing skills cost no MP, so they are not held back.
+
+The skill keys and talents are read at the first fight, and again after a pause: you can move a skill or change a talent while the bot is paused.
 
 **Buffs**
 
@@ -1012,7 +1048,7 @@ Shorter buffs, such as Bull's Eye, Scorch, and Winter Horn, are used to prepare 
 
 The bot checks how many debuffs affect your character using the response to the **R** key.
 
-If your class has a skill that can remove debuffs, such as Soul Purify, Holy Light, Purification, or Dispel Magic, the bot uses it.
+If your class has a skill that can remove debuffs, such as Soul Purify, Holy Light, Purification, or Dispel Magic, the bot uses it. A Priest also uses Group Dispel, when Holy Light is cooling down or on no key.
 
 Some debuffs cannot be removed by these skills. Poison is one example. The bot leaves those effects alone until something changes.
 
@@ -1047,7 +1083,9 @@ You can see the detected combos in two places:
 
 Here are some examples:
 
-- **Cleave Combo:** Uses Sweep Attack immediately after Cleave.
+- **Cleave Combo:** Uses Sweep Attack immediately after Cleave, and keeps it for that (unless Sweep Attack is set to **Whenever it's ready**, or the bot can't press Cleave).
+- **Severe Wound:** Uses Rupture after a critical Cleave, if the monster still has at least three times as much HP as that Cleave took from it, so that the bleed isn't wasted on a monster about to die. Long fights, against a boss or a monster with at least three times your maximum HP, still get Rupture as a normal bleed.
+- **Spiritual Concentration:** After a critical hit, uses the Sorceress's biggest attack for a few seconds (not a damage over time, which lasts far longer than those seconds).
 - **Powerful Leap Attack:** Starts with Leap Slash, then immediately uses the next skill. The global cooldown is halved.
 - **Ice Finger:** Uses Aqua Jet, then Ice Arrow to condense the target, followed by Ice Lance for three times its normal damage.
 - **Ice combos without a talent:** Uses Ice Lance immediately after Frost Nova freezes the target. It also uses Ice Arrow instead of Magic Sphere because Ice Spikes increase Ice Lance's damage.
@@ -1057,7 +1095,7 @@ Here are some examples:
 - **Steady Hands:** Uses Aimed Shot just before Rapid Arrows or Marked Shot.
 - **Ignition:** Uses Ignition once Pyroblast and Blazing Storm have built up all five fire elements.
 
-Some combos also depend on critical hits. These include Call of the Wilderness, Flame Combo, Crisp Wisdom, Wisdom, Dead Toxin Surge, Enrage, and Blazing Combo.
+Some combos also depend on critical hits. These include Severe Wound, Spiritual Concentration, Call of the Wilderness, Flame Combo, Crisp Wisdom, Wisdom, Dead Toxin Surge, Enrage, and Blazing Combo.
 
 When a critical hit ends a skill's cooldown, the bot uses that skill next.
 
@@ -1108,7 +1146,7 @@ If the red or blue potion assigned to a hotkey runs out, or the game replaces it
 
 If it finds more, it announces the change and assigns them to an empty hotkey between fights.
 
-A potion you chose by name that has run out is not replaced by another one: the bot says so once, and with none of that potion left the run stops, or a restock trip brings it. A key typed in an old profile that has nothing left on it is different: with the potion left on automatic, the best other potion of its kind is drunk instead, and the bot says so once. While one of your red or blue potion stacks is down to 20 or fewer, the bot reads the hotkeys and the backpack every few seconds instead of once a minute, so it notices the last one being used. **Stop when the potions run out** stops the run only when no potion of that colour is left (with a potion chosen by name: none of that potion), and not when a supply row can still bring some on this run (never inside a dungeon, and never when following a player). A class that heals with its own skill (Sorceress, Priest) with **Heal with the class's own heal skill** ticked never stops for red potions: it says "no red potions left - healing with skills only" and goes on; blue potions still stop it. A potion that is only in the bag, on no hotkey, is listed as "in the bag, not on a hotkey": with agent 40 or later the bot drinks it in a fight too, and with an older one between fights.
+A potion you chose by name that has run out is not replaced by another one: the bot says so once, and with none of that potion left the run stops, or a restock trip brings it. A key typed in an old profile that has nothing left on it is different: with the potion left on automatic, the best other potion of its kind is drunk instead, and the bot says so once. While one of your red or blue potion stacks is down to 20 or fewer, the bot reads the hotkeys and the backpack every few seconds instead of once a minute, so it notices the last one being used. **Stop when the potions run out** stops the run only when no potion of that colour is left (with a potion chosen by name: none of that potion), and not when a supply row can still bring some on this run (never inside a dungeon, and never when following a player). A class that heals with its own skill (Sorceress, Priest) with **Heal with the class's own heal skill** ticked goes on without red potions only while it drinks blue ones: it says "no red potions left - healing with skills only"; blue potions still stop it. With **Use MP potions** unticked, or with no blue potion to drink and no supply row that can bring some, it stops when the red potions run out and says why: the heal skill alone would run out of magic. A potion that is only in the bag, on no hotkey, is listed as "in the bag, not on a hotkey": with agent 40 or later the bot drinks it in a fight too, and with an older one between fights.
 
 If no empty hotkey is available, the bot uses items directly from the backpack between fights.
 
@@ -1120,7 +1158,7 @@ If there is no empty skill key for a skill the bot needs, it cannot cast that sk
 
 **Skill page 2**
 
-The game has two pages of skill keys, and the bot uses both: it turns the page for a skill on page 2, and back. If you never use page 2, tick **Use only the skills of page 1 (never turn to skill page 2)** under **Character → Settings → Fighting** (unticked by default). Then:
+The game has two pages of skill keys, and the bot uses both. It presses a skill of page 2 without turning the page, through the game's own key method (with **Press skills through the game, not the keyboard** ticked, as it is by default, and a game restarted since this version). The page is still turned for a cast on yourself with Shift (a dispel), to put a skill on a key, and back to page 1 for a skill of page 1 when page 2 is up. If you don't want page 2 used at all, tick **Use only the skills of page 1 (never turn to skill page 2)** under **Character → Settings → Fighting** (unticked by default). Then:
 
 - the skills on page 2 are left alone: no fight, trip or guard uses them, so the bot never turns the page there. The log names them once: "skill page 2 left alone (only the skills of page 1 are used): ...";
 - the empty keys the bot fills are those of page 1 only. A heal, shield, dispel or buff it needs that is only on page 2 is put on an empty key of page 1 if one is free (a teleport skill for a trip is never put on a key: it is opened from the skills panel when it is on none); else it says what is missing, as above. Attack skills are never moved: put the ones you want on page 1;
@@ -1160,9 +1198,13 @@ Sometimes a toolbox cannot do the job. For example:
 
 In these cases, the bot immediately tries the next stronger toolbox you carry.
 
-If a toolbox is assigned to a hotkey from **1** to **=**, the bot uses it immediately, even during a fight.
+If a toolbox is assigned to a hotkey from **1** to **=** and a piece is already broken, the bot uses it immediately, even during a fight. While the gear is only about to break, it waits for the end of the fight, 30 seconds at most, and then uses it in the fight.
 
 If the toolbox is only in your backpack, the bot waits until the fight is over before using it.
+
+**A piece a toolbox doesn't keep repaired**
+
+When the game says a piece is about to break again within ten minutes of its repair, three repairs in a row, the bot stops spending toolboxes on it and says so, with its name. With **Toolboxes from the bag, else the blacksmith** it takes the piece to the blacksmith; else it leaves it as it is until it breaks, and then repairs it like any broken piece. Your other pieces still get their toolbox. The piece counts as any other again once the blacksmith has repaired it, once it breaks, when you take it off, or when it has stayed quiet through ten minutes of fighting. Each run counts afresh.
 
 **The blacksmith**
 
@@ -1420,7 +1462,11 @@ The tool also makes Enhance Crystals from crystal shards. It can get those shard
 
 The Forger enhances only pieces in your **bag**: it answers "The equipment you are wearing cannot be enhanced" to a piece you wear, and spends nothing. So the **Equipment to enhance** list shows the gear that was in your bag at the last scan (the profile window's Scan button); a note above the list says when there is no scan yet, when the bag held nothing to enhance, and when a choice you made earlier is no longer offered. Such a choice stays in the list, marked "chosen before", until you untick it. Take a worn piece off before you scan, and scan again after you buy or find one.
 
-It enhances the piece with exactly the name you ticked, the one in your bag, found by its own number in the Forger's list (never by its name, as a worn piece can read nearly the same). Two pieces of that name in the bag that are the same in quality and level are interchangeable: the first the Forger lists is enhanced. If they differ, the pieces that have already reached the level you asked for are set aside first: if only one is left below it, that one is enhanced (a +12 and a +3, with +12 as the goal: the +3). If several that differ are left below it, or the game doesn't say which they are, none is touched and the bot says so. If the only piece of that name is one you wear, or a broken one, nothing is touched and the bot says to take it off first. If the game still refuses a piece because it is worn, the bot says it, spends nothing, and goes on to the next piece.
+It enhances the piece with exactly the name you ticked, the one in your bag, found by its own number in the Forger's list (never by its name, as a worn piece can read nearly the same). Pieces of that name in the bag that are the same in quality and level are all enhanced, one after the other, and the bot says when it starts the next one. So a spare copy you keep in the bag is enhanced too, with the crystals, arnebia and protection runes that costs: put it in the storehouse first to keep it as it is. A piece you wear, or one that comes into the bag after the job has taken up that name, is never touched. The game doesn't show the gems in a piece there, so pieces that differ only in their gems count as alike. A piece given up after too many failures in a row ends that name: its copies are not tried.
+
+When a run stops before your goal (you stop it, something runs out, or a piece is given up after too many failures), the bot remembers, for that character, the pieces it had taken up. The next run goes on with exactly those, the most advanced first, even though their levels now differ. While one of them, in your bag or on you, is still below the goal, another piece of that name is left as it is. If the ones left are worn, take them off first. They are forgotten once they have all reached the goal, or by a run with another goal or without that name ticked.
+
+Otherwise, if the pieces in the bag differ, those that have already reached the level you asked for are set aside first: the ones left below it are enhanced only if they are all the same (a +12 and a +3, with +12 as the goal: the +3). If the ones left below it differ, or the game doesn't say which they are, none is touched and the bot says so. If the only piece of that name is one you wear, or a broken one, nothing is touched and the bot says to take it off first. If the game still refuses a piece because it is worn, the bot says it, spends nothing, and goes on to the next piece.
 
 Before enhancement begins, it prepares an initial stock of Enhance Crystals. It also prepares a fixed number of additional crystals whenever the current stock runs out.
 
@@ -1936,7 +1982,9 @@ received and how much was lost on the way.
 In the window:
 
 - **The payer** and **the main character**: two characters of the same account whose account the
-  bot knows (log in to each one once by hand).
+  bot knows (log in to each one once by hand). Both must be on the same server: the Soul Storehouse
+  is not shared between the two servers, so the transfer doesn't start between an S1 and an S2
+  character, and says why.
 - **The piece to enhance**: the best weapon for the payer by default, the one of the highest level
   its class can use (from its last scan: Character, Scan now). A level 30 piece takes Level 2
   crystals: it moves about three times more a lap than a level 15 one, and loses a little less.
@@ -1967,7 +2015,9 @@ The lap's place is saved after every step, and each action is noted just before 
 stop in between (Stop, a lost game) is settled from what the bag and the storage show at the next
 start, so no piece bought is ever forgotten. **Stop** stops the transfer, between two halves too, and
 **Start** carries on where it was. When the merchant says it sells no more for now, the payer goes on
-half an hour later (at most four times in a row).
+half an hour later (at most four times in a row). While the character whose turn it is can't be logged in
+(it is in another game, or another character of the account is on its server), the transfer waits and says
+why, up to 15 minutes; then it stops, and **Start** carries on where it was.
 
 The Soul Storehouse has 30 places, your account's own pieces included. When it is full, the bot says so
 and the pieces that didn't fit wait in the payer's bag for the next lap; from then on a lap buys no
@@ -2264,6 +2314,8 @@ Closed maps and maps inside dungeons are not included.
 
 You can also specify a particular cell on the selected map if you want to reach a more exact location.
 
+If the walk gets stuck, Uncle Farmer says so, with where your character stopped: it never says you have arrived when you haven't.
+
 **A cell inside a danger zone.** With **Farm inside poison, lava and fire zones when protected** ticked
 (Advanced, **Fighting** tab, **Danger zones and Polson Wetland**), **Walk to** can go to a cell inside a
 [danger zone](#danger-zones). Only the **Walk to** window goes in: a script's `go` and a private message's
@@ -2338,18 +2390,28 @@ A Mage or an Elf also casts its teleport skill when that is the shorter way (an 
 
 You can press **Pause** to stop the journey.
 
+### The game's follow key
+
+Tick **Follow key walks with the movement keys** under **Character → Settings → Fighting** (unticked by default), and the game's follow key walks your character with your movement keys instead: one press walks to the selected target, two presses follow it. Press a movement key to stop. While you hold Shift, Ctrl or Alt, the walk lets go of its keys and waits, then goes on. The way goes round walls, NPCs and other players, the walk ends when you change maps, and nothing is fought on the way.
+
+It works while Uncle Farmer is open and no bot runs in that game. Otherwise the key does what it always does.
+
 ### Polson Wetland and its poison
 
 Polson Wetland's poisoned ground hurts anyone on it, all over the map, with pulses of 45 % of the
 maximum HP that can come in bursts, unless they have activated the General talent Poison Immunity or
 are on a fusion beast (any kind). Without the talent:
 
+- A trip that would only cross it on the way somewhere else, with another way round (from Giant rock
+  City to Underwater World, Crystal Palace or Marion Sea, say, where the shortest way is an airship and
+  then the wetland), goes round it when you have no fusion beast to get on.
 - A trip through it (the only way to the Underground Water Cave and the sailing port beyond) gets on
   a fusion beast before stepping in and stays on it all the way across, without stopping to fight.
   Your fastest Swift beast goes on first, else your strongest Fierce one, whatever your travel beast
   setting says. If no beast will go on, it waits out a fight that just ended; if there's still none,
-  the run stops before the step in, and the log says why. With too little fusion power for the way
-  across (also for a **Walk to** there), it waits at the door, off the beast, until there is enough.
+  it goes round the wetland when there is another way, and else the run stops before the step in, and
+  the log says why. With too little fusion power for the way across (also for a **Walk to** there), it
+  waits at the door, off the beast, until there is enough.
 - A travel line or a **Walk to** that ends there goes, and says once that Poison Immunity isn't
   activated: every fight there is on foot, in the poison. A **Walk to** gets on a fusion beast (any
   kind) at the door before stepping in, waiting there up to 30 seconds for one that will go on; with
@@ -2617,6 +2679,8 @@ A scheduled plan starts just as it would if you pressed the **Start** button you
 
 It uses the character's open game window and follows the same settings, including its plan, log, results, farming day, and ending location.
 
+If the server doesn't answer, the run waits for it, for up to 6 hours as a run in progress does, and says so; **Stop** cancels the wait, and it ends with the day's farming. Once in, the History says how long it waited. If logging the character in fails for another reason, the run tries again 1, 3 and 5 minutes later, and **Stop** cancels it. It isn't tried again when no other try can work, such as a saved password the server refuses or a character with no saved account. If the character never gets in, the History says **error**, with the reason.
+
 Each scheduled occurrence runs only once. If Uncle Farmer is closed or the schedule is turned off when its scheduled time arrives, that run is missed. It won't automatically try again later.
 
 You can check the History to see when a scheduled run was missed.
@@ -2626,6 +2690,8 @@ You can check the History to see when a scheduled run was missed.
 Uncle Farmer allows only one bot run at a time for each game window.
 
 If the character's game is already busy with another run, or its game window isn't open, the schedule waits for up to 15 minutes.
+
+It also waits when another character of the same account is on the same server in one of your games: the game lets an account in only once on each server, so logging the scheduled character in would put the other one out. Uncle Farmer says who is using the account.
 
 If the game is still unavailable after that time, the scheduled run is skipped. The History records the reason.
 
@@ -3093,6 +3159,13 @@ The names are kept in `profiles\_player_names.json`, on your PC only: IDs, names
 message. They are only shown. A player may have changed name since, so a kept name never decides who a
 message goes to or who is trusted. To forget them all, close Uncle Farmer and delete the file.
 
+### Writing privately to someone in the chat
+
+Select a written line and press **Enter**, or choose **Private message to this player** in its menu
+(**Shift+F10**). The Private chats tab opens on your conversation with that player, ready to type
+into. **Enter** on a voice message still plays it. The game's own lines and what your character said
+have no other player to write to. A line heard on the other server, before the game changed account, opens nothing: that name may be another player now.
+
 ### Replying to a message
 
 Right-click a message in either chat tab, or select it and press **Shift+F10**, then choose
@@ -3144,6 +3217,8 @@ When a voice message arrives, it appears as a message marked **voice message**.
 
 The game supports voice messages only in Team, Gang, and private conversations. The voice message button indicates when the selected channel does not support them.
 
+A voice message goes where it was going when you started recording, as said then, even if you look at another line or tab before you send it.
+
 **Voice message processing**
 
 Uncle Farmer improves recorded audio before sending it:
@@ -3177,6 +3252,8 @@ You can choose when Uncle Farmer reads new messages aloud:
 - **Never:** Does not read new messages aloud.
 
 You can also choose which channels are read aloud. Team, Gang, and Nearby are enabled by default.
+
+With more than one game open, every chat line read aloud starts with the name of the character whose game received it. A Team or Gang line that reaches two of your characters is read once for each, with each name.
 
 **Message tones**
 
@@ -3223,6 +3300,8 @@ When someone who is not on your trusted list sends a private message, Uncle Farm
 It sends a few replies at a time, choosing from the messages you've configured. It does not repeat the same reply twice in a row.
 
 After sending its replies, Uncle Farmer sends a goodbye message and stops responding to that player for one hour.
+
+The same player never gets two automatic replies within 20 seconds: what they write meanwhile still shows in Chat and in the log, with no reply of its own. Their count of replies starts over once the quiet hour after the goodbye is past, or after a silence longer than it. If you set a reply delay longer than the quiet time, the quiet lasts a little longer than that delay instead, so that two bots can't go on answering each other all night.
 
 You can edit the replies to use your own wording. The default messages are polite responses that let people know you're away. The replies and the goodbyes are kept in two text files, one line each; if you add notes of your own to a file (a blank line, or a line that starts with `#`), they stay in it, where they were, when you save from this window, which lists the replies and the goodbyes only.
 
@@ -3298,6 +3377,10 @@ Uncle Farmer automatically accepts team invitations from trusted players. It dec
 
 The bot logs out the way you do (the setting menu, F1, then Switch account) and logs back in with the game's saved account, so the character must have been logged in once with Uncle Farmer open. While logged out, no private message can reach it. Meanwhile the Games list says **Logged out for a while** with the minutes left, and the **Pause** button (F6) reads **Log back in now**: press it to end the wait early. Press **Stop** in Uncle Farmer during the wait and the character stays logged out; a trusted player's `stop` message ends the wait the same way. While the wait lasts, questions such as `status` are still answered, and any other command is answered "Busy". If logging back in fails five times, a minute apart, the run stops.
 
+The game lets an account in only once on each server. So when the wait is over and another character of the account is on that server (in one of your games, this one included, or about to be logged in), your character stays logged out until the account is free: Uncle Farmer says who has it, the Games list says **Logged out: waiting for its account to be free**, and **Log back in now** says why it still waits. It logs back in by itself as soon as the account is free, however long that takes; **Stop** ends the wait, and the character stays logged out. If you log that character back in yourself meanwhile, the bot simply goes on.
+
+It stays logged out in the same way while its game window is used: you play another character there (on whatever account), another account sits there at its characters or in the server's queue, or, for a wait with no run, a run or a character chain is started in it. The Games list then says **... waits for this window to log back in**, and it logs back in once the window is back at the login screen. While you play another character there during a run's wait, before its minutes are over too, the window is yours within a few seconds, as during a pause: the game speaks, and your own Shift, Ctrl and Alt work in it. An account found at its characters once the minutes are over gets it in the same way. **Stop every bot** ends a wait with no run even when a run has started in its window; a **Stop** that comes while the login is under way says that it may still bring the character in.
+
 ### Using `come`
 
 The `come` command sends your character to the trusted player.
@@ -3337,6 +3420,8 @@ Starting `follow` stops the current farming run. If Uncle Farmer cannot find any
 - **Never attack these monsters while following**: names, separated by commas - a dungeon's bosses, for instance. Field bosses are already left alone.
 
 A script's `follow` line can set the same choices for one follow: `follow Tank role=heal distance=6 skip="Bone Dragon"` (see the scripting guide).
+
+**Bosses while following.** With **Keep my distance while fighting a boss** ticked (Character settings, Bosses), a character that fights from afar keeps off a boss the team is on, between fights too, and a healer only does the same. A boss the team is on is one that strikes you, or one already hurt that you have seen; a field boss counts whatever **Keep away from bosses** says. The bot doesn't walk up to the player standing beside it: it keeps the steps you chose from the boss (a healer only keeps them all, even beyond its attack's reach, and even with no attack on a skill key), at a spot within its heals' reach of the player where there is one, and as near the player as that lets it otherwise. A character that heals the team also keeps as many teammates in sight within that reach as it can, and the moves it makes during a fight take the same reach into account. Its walks go round the boss, and a walk to where the player is, or was last seen, ends at those steps when that place is beside the boss. A `come` still walks right up to the player. A Priest's **Heal**, which the bot counts as reaching 15 tiles, then can't reach a player fighting right next to the boss at 19 steps: choose fewer steps to keep healing them. Once the player is well away from the boss, the bot follows as usual.
 
 **Buffs while following**
 
@@ -3384,6 +3469,8 @@ When a version must be signed and something is wrong with its signature or its f
 - In any other case, wait for the next version, or tell the developers.
 
 A version your copy would refuse is not offered when Uncle Farmer starts. **Help → Check for updates** says why.
+
+**When Windows security blocks an update** (an antivirus, or Windows' Smart App Control, stops one of its files), Uncle Farmer says so in plain words: the update wasn't installed, and the version you have still works. Look at what your antivirus kept back, then try again; the details are in the update log the message names.
 
 You can always [update manually](#updating-manually) instead.
 

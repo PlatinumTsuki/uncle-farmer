@@ -80,6 +80,7 @@ class Bot(TravelMixin):
         self.hotkeys: dict[str, str] = {}
         self.walk_only = False
         self.traveling = False
+        self.beasts_refused: dict[int, float] = {}
         self.save_profile = lambda p: self.saved.append(dict(p))
         self.game_mode = 2                      # the target mode the game is in (mem modes)
         self.a = JsonOnly(lambda line: {"target": self.game_mode} if line == "mem modes" else {})

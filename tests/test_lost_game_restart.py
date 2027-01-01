@@ -11,13 +11,15 @@ import pytest
 
 pytest.importorskip("wx")
 
-from conftest import Clock, as_bot, returning  # noqa: E402
+from conftest import Clock, as_bot, failing, returning  # noqa: E402
 from test_script import FakeBot  # noqa: E402
 from unclefarmer import gameinstall, settings  # noqa: E402
 from unclefarmer.engine import resume, script as S  # noqa: E402
+from unclefarmer.engine.botparts.base import GameBroken  # noqa: E402
 from unclefarmer.engine.runner import Run  # noqa: E402
 from unclefarmer.gui import agentfix  # noqa: E402
 from unclefarmer.gui.mainparts import carryon as carry_part, runs as runs_part  # noqa: E402
+from unclefarmer.link import AgentError  # noqa: E402
 
 HERO = settings.character_profile("Hero", 1, "S1")
 
@@ -56,7 +58,8 @@ class Window(SimpleNamespace):
 
 
 def window(restart: bool = True) -> Window:
-    return Window(destroyed=False, killing_games=set(), s={"restart_lost_games": restart}, items=[("plan", "Night")])
+    return Window(destroyed=False, killing_games=set(), s={"restart_lost_games": restart}, items=[("plan", "Night")],
+                  games=[])
 
 
 @pytest.fixture
@@ -414,3 +417,355 @@ def test_stop_every_bot_while_the_lost_game_is_being_closed_keeps_it_closed(monk
     then_later[0]([])                             # the game is closed now
     assert carried == [] and resume.get(HERO) is None
     assert frame.said == ["Hero - S1's game won't be opened again."]
+
+
+# ---------------------------------------------------------------- our own link to the game went silent
+LOOKING = "Hero - S1's game stopped answering: looking whether it answers again"
+
+
+class Looks:
+    """The window while a game's silent link is looked at: the looks run at once (or wait, held), the
+    answers come from `answers`, one a look."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, *answers: tuple[bool, str | None], held: bool = False) -> None:
+        self.asked: list[int] = []
+        self.waiting: list[tuple[Any, Any]] = []
+        self.answers = list(answers)
+        self.carried: list[tuple[str, dict[str, Any], tuple[str, str]]] = []
+        self.ours: list[bool] = []
+
+        def character_in(pid: int, timeout: float = 3.0) -> tuple[bool, str | None]:
+            self.asked.append(pid)
+            return self.answers.pop(0) if self.answers else (False, None)
+
+        def on_worker(look: Any, then: Any) -> None:
+            if held:
+                self.waiting.append((look, then))
+            else:
+                then(look())
+        monkeypatch.setattr(carry_part, "character_in", character_in)
+        monkeypatch.setattr(carry_part, "_on_worker", on_worker)
+        monkeypatch.setattr(carry_part, "SILENT_GAP", 0.0)
+        monkeypatch.setattr(gameinstall, "running_games", returning([(7, "C:/Game")]))
+        self.clock = Clock(1000.0)
+        self.frame = window()
+        self.frame.clock, self.frame.runs = self.clock, {}
+
+        def carry_on(rows: list[Any], ours_only: bool = False) -> None:
+            self.carried.extend(rows)
+            self.ours.append(ours_only)
+
+        def look_at(run: Run, key: str, item: tuple[str, str]) -> None:
+            carry_part.CarryOnMixin._look_at_silent_game(cast(Any, self.frame), run, key, item)  # pyright: ignore[reportPrivateUsage]
+        self.frame.carry_on = carry_on
+        self.frame._look_at_silent_game = look_at
+
+    def lose(self, **flags: Any) -> Run:
+        run = lost_run(link_silent=True, **flags)
+        revive(self.frame, run)
+        return run
+
+    def answer(self) -> None:
+        """The held look ends now."""
+        look, then = self.waiting.pop(0)
+        then(look())
+
+
+def test_a_game_that_answers_again_is_carried_on_in_and_counts_for_no_restart(
+        monkeypatch: pytest.MonkeyPatch, can_log_in: None) -> None:
+    resume.save(HERO, {"item": "plan:Night", "text": "x", "path": [{"i": 4}]})
+    looks = Looks(monkeypatch, (True, HERO))
+    looks.lose()
+    assert looks.asked == [7] and looks.frame.reopened == []
+    assert [(key, row["path"], item) for key, row, item in looks.carried] == [(HERO, [{"i": 4}], ("plan", "Night"))]
+    assert looks.ours == [True]               # never a game the player has at its login screen
+    assert looks.frame.said == [LOOKING, "Hero - S1's game answers again: carrying on in it"]
+    assert resume.restarts_today(HERO) == 0 and looks.frame.carry_closing == set()
+
+
+@pytest.mark.parametrize("answers", [
+    [(False, None)] * 3,                                                  # mute
+    [(True, None)],                                                       # nobody in it any more
+    [(True, settings.character_profile("Bob", 9, "S1"))],                 # another character
+])
+def test_a_game_that_is_mute_or_not_ours_is_closed_and_opened_again_as_before(
+        monkeypatch: pytest.MonkeyPatch, can_log_in: None, answers: list[tuple[bool, str | None]]) -> None:
+    looks = Looks(monkeypatch, *answers)
+    looks.lose()
+    assert len(looks.asked) == len(answers) and looks.carried == []
+    assert len(looks.frame.reopened) == 1 and looks.frame.said[0] == LOOKING and "1 of 3" in looks.frame.said[1]
+    assert resume.restarts_today(HERO) == 1
+
+
+def test_a_reading_in_the_middle_of_a_change_is_read_again(monkeypatch: pytest.MonkeyPatch, can_log_in: None) -> None:
+    looks = Looks(monkeypatch, (False, None), (True, HERO))
+    looks.lose()
+    assert len(looks.asked) == 2 and len(looks.carried) == 1 and looks.frame.reopened == []
+
+
+@pytest.mark.parametrize("answers", [True, False])
+def test_with_the_days_restarts_used_up_only_a_mute_game_ends_the_run(
+        monkeypatch: pytest.MonkeyPatch, can_log_in: None, answers: bool) -> None:
+    for _n in range(resume.RESTARTS_MOST):
+        resume.note_restart(HERO)
+    resume.save(HERO, {"item": "plan:Night", "text": "x"})
+    looks = Looks(monkeypatch, *([(True, HERO)] if answers else []))
+    looks.lose()
+    assert (len(looks.carried), looks.frame.reopened) == ((1 if answers else 0), [])
+    assert (resume.get(HERO) is not None) is answers
+
+
+def test_a_closed_game_is_not_looked_at(monkeypatch: pytest.MonkeyPatch, can_log_in: None) -> None:
+    looks = Looks(monkeypatch, (True, HERO))
+    monkeypatch.setattr(gameinstall, "running_games", returning([]))
+    looks.lose()
+    assert looks.asked == [] and len(looks.frame.reopened) == 1
+
+
+def test_a_link_that_goes_silent_again_at_once_is_a_lost_game(monkeypatch: pytest.MonkeyPatch,
+                                                             can_log_in: None) -> None:
+    looks = Looks(monkeypatch, (True, HERO), (True, HERO))
+    looks.lose()
+    looks.clock.now += carry_part.SILENT_AGAIN - 1
+    looks.lose()                                          # again: closed and opened as any lost game
+    assert len(looks.asked) == 1 and len(looks.frame.reopened) == 1 and resume.restarts_today(HERO) == 1
+    looks.clock.now += 1                                  # long enough after the carry-on: looked at again
+    looks.lose()
+    assert len(looks.asked) == 2 and len(looks.carried) == 2 and resume.restarts_today(HERO) == 1
+
+
+def test_stop_every_bot_while_a_silent_game_is_looked_at_leaves_it_alone(monkeypatch: pytest.MonkeyPatch,
+                                                                         can_log_in: None) -> None:
+    resume.save(HERO, {"item": "plan:Night", "text": "x"})
+    looks = Looks(monkeypatch, (True, HERO), held=True)
+    looks.lose()
+    assert looks.frame.carry_closing == {HERO}             # a chain waits for it, and so does its account
+    assert carry_part.CarryOnMixin.cancel_carry_on(cast(Any, looks.frame))
+    looks.answer()
+    assert looks.carried == [] and looks.frame.reopened == [] and resume.get(HERO) is None
+    assert looks.frame.said == [LOOKING, "Hero - S1's game won't be opened again."]
+
+
+def test_a_game_closed_by_force_while_looked_at_stays_closed(monkeypatch: pytest.MonkeyPatch,
+                                                            can_log_in: None) -> None:
+    resume.save(HERO, {"item": "plan:Night", "text": "x"})
+    looks = Looks(monkeypatch, held=True)
+    looks.lose()
+    carry_part.forget_look(looks.frame, 8)                 # another game: nothing
+    assert looks.frame.carry_closing == {HERO}
+    carry_part.forget_look(looks.frame, 7)
+    looks.answer()
+    assert looks.carried == [] and looks.frame.reopened == [] and resume.get(HERO) is None
+    assert looks.frame.said == [LOOKING, "Hero - S1's game won't be opened again."]
+    carry_part.forget_look(looks.frame, 7)                 # once is all
+    assert len(looks.frame.said) == 2
+
+
+@pytest.mark.parametrize("pid", [7, 8])       # in that game, or for that character in another one
+@pytest.mark.parametrize("answers", [True, False])
+def test_a_run_the_player_started_meanwhile_takes_over(monkeypatch: pytest.MonkeyPatch, can_log_in: None,
+                                                       pid: int, answers: bool) -> None:
+    resume.save(HERO, {"item": "plan:Night", "text": "x", "path": [{"i": 2}]})
+    looks = Looks(monkeypatch, *([(True, HERO)] if answers else []), held=True)
+    looks.lose()
+    looks.frame.runs[pid] = lost_run()
+    looks.answer()
+    assert looks.frame.reopened == [] and looks.carried == [] and resume.restarts_today(HERO) == 0
+    assert looks.frame.said == [LOOKING]                   # nothing claimed about the game
+    assert resume.get(HERO) is not None and looks.frame.carry_closing == set()     # its place isn't touched
+
+
+@pytest.mark.parametrize(("pid", "who"), [(7, None), (9, HERO)])
+def test_a_run_that_starts_and_ends_during_the_look_takes_over_too(
+        monkeypatch: pytest.MonkeyPatch, can_log_in: None, pid: int, who: str | None) -> None:
+    resume.save(HERO, {"item": "plan:Night", "text": "x"})
+    looks = Looks(monkeypatch, (True, HERO), held=True)
+    looks.lose()
+    carry_part.CarryOnMixin.drop_silent_look(cast(Any, looks.frame), pid, who)
+    looks.answer()                                          # ... and no run is left by then
+    assert looks.carried == [] and looks.frame.reopened == [] and looks.frame.said == [LOOKING]
+    assert resume.get(HERO) is not None and looks.frame.carry_closing == set()
+
+
+def test_another_game_s_run_leaves_the_look_alone(monkeypatch: pytest.MonkeyPatch, can_log_in: None) -> None:
+    looks = Looks(monkeypatch, (True, HERO), held=True)
+    looks.lose()
+    carry_part.CarryOnMixin.drop_silent_look(cast(Any, looks.frame), 8, settings.character_profile("Bob", 9, "S1"))
+    looks.answer()
+    assert len(looks.carried) == 1
+
+
+def test_stop_on_the_game_being_looked_at_ends_that_run_only(monkeypatch: pytest.MonkeyPatch,
+                                                             can_log_in: None) -> None:
+    resume.save(HERO, {"item": "plan:Night", "text": "x"})
+    looks = Looks(monkeypatch, (True, HERO), held=True)
+    frame: Any = looks.frame
+    def cancel_carry_on(key: str | None = None) -> bool:
+        return carry_part.CarryOnMixin.cancel_carry_on(frame, key)
+
+    def looking_at_game(pid: int) -> bool:
+        return carry_part.CarryOnMixin.looking_at_game(frame, pid)
+
+    def cancel_silent_look(pid: int) -> bool:
+        return carry_part.CarryOnMixin.cancel_silent_look(frame, pid)
+    frame.cancel_carry_on, frame.looking_at_game = cancel_carry_on, looking_at_game
+    frame.cancel_silent_look = cancel_silent_look
+    frame.item_label = returning("Night")
+    frame.selected_pid = returning(7)
+    assert not runs_part.stoppable(frame, 7)
+    looks.lose()
+    assert runs_part.stoppable(frame, 7) and not runs_part.stoppable(frame, 8)
+    runs_part.RunsMixin.stop(frame, 8)                      # another game: nothing
+    assert runs_part.stoppable(frame, 7)
+    runs_part.RunsMixin.stop(frame)                         # Shift+F5 on that game
+    assert not runs_part.stoppable(frame, 7) and resume.get(HERO) is None
+    looks.answer()
+    assert looks.carried == [] and looks.frame.reopened == []
+    assert looks.frame.said == [LOOKING, "Hero - S1's game won't be opened again."]
+
+
+def test_the_game_that_answered_is_kept_until_the_run_is_in_it(monkeypatch: pytest.MonkeyPatch,
+                                                             can_log_in: None) -> None:
+    looks = Looks(monkeypatch, (True, HERO))
+    frame: Any = looks.frame
+    queued: list[tuple[str, dict[str, Any], tuple[str, str]]] = []
+    tries: list[int] = []
+
+    def start(pid: int, item: tuple[str, str], profile: str | None = None, **_kw: object) -> str:
+        tries.append(pid)
+        if len(tries) < 2:
+            return "not yet"                                 # it didn't start: tried again at the next tick
+        frame.runs[pid] = SimpleNamespace(title=item[1], profile=profile)
+        return "Starting Night."
+    def carry_on(rows: list[Any], ours_only: bool = False) -> None:
+        queued.extend(rows)
+    waits = ["another character of the account is in"]
+
+    def account_wait(key: str, item: tuple[str, str]) -> str | None:
+        return waits.pop() if waits else None
+    frame.carry_on, frame.start = carry_on, start
+    frame.automatic_login_window = failing("no game is to be chosen or opened")
+    frame._account_wait = account_wait
+    looks.lose()
+    (key, row, item), = queued
+    assert carry_part.CarryOnMixin.carry_one(frame, key, row, item) == "another character of the account is in"
+    assert carry_part.CarryOnMixin.carry_one(frame, key, row, item) == "not yet"
+    assert frame.carry_back == {HERO: 7}
+    assert carry_part.CarryOnMixin.carry_one(frame, key, row, item) is None
+    assert tries == [7, 7] and frame.carry_back == {}
+
+
+def test_a_carry_on_given_up_forgets_its_game(monkeypatch: pytest.MonkeyPatch) -> None:
+    frame: Any = window()
+    frame.clock, frame.item_label = Clock(1000.0), returning("Night")
+    waiting: list[Any] = [(HERO, {}, ("plan", "Night"), 1000.0 - carry_part.CARRY_MOST)]
+    frame.carry_queue = waiting
+    frame.carry_back, frame.carry_timer = {HERO: 7}, None
+    frame.carry_one = returning("its game is busy")
+    carry_part.CarryOnMixin.carry_tick(frame)
+    assert frame.carry_queue == [] and frame.carry_back == {}
+
+
+def test_a_game_the_player_started_a_run_in_meanwhile_is_not_opened_again(monkeypatch: pytest.MonkeyPatch,
+                                                                          can_log_in: None) -> None:
+    looks = Looks(monkeypatch, held=True)
+    looks.lose()
+    looks.frame.runs[7] = SimpleNamespace(profile=settings.character_profile("Bob", 9, "S1"))
+    looks.answer()
+    assert looks.frame.reopened == [] and looks.carried == [] and resume.restarts_today(HERO) == 0
+
+
+def test_the_run_goes_back_into_the_game_that_answered_even_if_the_list_misses_it(
+        monkeypatch: pytest.MonkeyPatch, can_log_in: None) -> None:
+    """A slow PC can leave the game out of the games list: no second game is opened for its character."""
+    looks = Looks(monkeypatch, (True, HERO))
+    frame: Any = looks.frame
+    queued: list[tuple[str, dict[str, Any], tuple[str, str]]] = []
+    started: list[tuple[int, str | None]] = []
+
+    def start(pid: int, item: tuple[str, str], profile: str | None = None, **_kw: object) -> str:
+        started.append((pid, profile))
+        frame.runs[pid] = SimpleNamespace(title=item[1], profile=profile)
+        return "Starting Night."
+
+    def carry_on(rows: list[Any], ours_only: bool = False) -> None:
+        queued.extend(rows)
+    frame.start, frame.carry_on = start, carry_on
+    frame.automatic_login_window = failing("no game is to be chosen or opened")
+    frame._account_wait = returning(None)
+    looks.lose()
+    (key, row, item), = queued
+    assert carry_part.CarryOnMixin.carry_one(frame, key, row, item) is None
+    assert started == [(7, HERO)] and frame.carry_back == {}
+
+
+@pytest.mark.parametrize(("muted", "mode", "choice", "told"), [
+    (True, "running", None, True),
+    (False, "running", None, False),      # the run never muted it
+    (True, "always", None, False),        # silent on purpose
+    (True, "running", "off", False),      # the player muted it by hand since
+])
+def test_the_speech_the_run_could_not_give_back_is_given_back(
+        monkeypatch: pytest.MonkeyPatch, can_log_in: None, muted: bool, mode: str, choice: str | None,
+        told: bool) -> None:
+    sent: list[str] = []
+
+    class Link:
+        def __init__(self, pid: int, timeout: float = 0.0) -> None:
+            assert pid == 7
+
+        def __enter__(self) -> Link:
+            return self
+
+        def __exit__(self, *_exc: object) -> None:
+            pass
+
+        def send(self, line: str) -> str:
+            sent.append(line)
+            return "on"
+    monkeypatch.setattr(carry_part, "AgentLink", Link)
+    monkeypatch.setattr(Run, "speech_mode_now", returning(mode))
+    looks = Looks(monkeypatch, (True, HERO))
+    looks.lose(muted=muted, speech_choice=choice)
+    assert sent == (["speech on"] if told else []) and len(looks.carried) == 1
+
+
+def test_a_look_that_fails_counts_as_a_mute_game(monkeypatch: pytest.MonkeyPatch) -> None:
+    answered: list[bool] = []
+
+    class Now:
+        def __init__(self, target: Any, daemon: bool = False, name: str = "") -> None:
+            self.target = target
+
+        def start(self) -> None:
+            self.target()
+
+    def call_after(fn: Any, *args: Any) -> None:
+        fn(*args)
+
+    def broken() -> bool:
+        raise KeyError("self")
+    monkeypatch.setattr(carry_part.threading, "Thread", Now)
+    monkeypatch.setattr(carry_part.wx, "CallAfter", call_after)
+    carry_part._on_worker(broken, answered.append)  # pyright: ignore[reportPrivateUsage]
+    assert answered == [False]
+
+
+@pytest.mark.parametrize(("error", "silent"), [
+    (AgentError("timed out"), True),
+    (AgentError("closed: reset"), True),
+    (ConnectionResetError("reset"), True),
+    (AgentError("no_game"), False),                               # the game is closed
+    (PermissionError(13, "denied", "profiles/x.json"), False),    # a file, not the link
+    (GameBroken("out of memory"), False),
+    (OSError(28, "No space left on device"), False),             # a disk full names no file
+])
+def test_only_a_silent_link_is_worth_a_look(monkeypatch: pytest.MonkeyPatch, error: Exception,
+                                            silent: bool) -> None:
+    run = Run("farm map=5121\n", "Night", 7, quiet, quiet)
+
+    def start(_app: dict[str, Any]) -> None:
+        raise error
+    monkeypatch.setattr(run, "_start", start)
+    run.run()
+    assert run.game_lost and run.link_silent is silent

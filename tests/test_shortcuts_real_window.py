@@ -60,6 +60,11 @@ def window(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Any]:
     app.ProcessPendingEvents()
 
 
+def test_the_window_starts_keeping_the_computer_awake_while_work_goes(window: Any) -> None:
+    """Built, the window has its keeper and the timer that looks at what goes on (gui/mainparts/awake)."""
+    assert window.keep_awake is not None and window.awake_timer is not None and window.awake_timer.IsRunning()
+
+
 def test_the_window_starts_with_the_player_s_shortcuts(window: Any) -> None:
     assert window.action_items["run_start"].GetItemLabel() == "&Start\tF7"
     assert window.action_items["game_next"].GetItemLabel().endswith("\tCtrl+Shift+F11")

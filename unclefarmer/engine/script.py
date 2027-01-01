@@ -1912,7 +1912,10 @@ class Runner:
                     b.log(_("Could not release sound listening; it is released when the connection closes."))
 
     def _do_travel(self, node: Node, b: Bot, o: dict[str, Any]):
-        b.travel(o["map"], o.get("cell"))
+        b.__dict__["trip_said_by_caller"] = True
+        short = b.travel(o["map"], o.get("cell"))
+        if short:
+            b.walk_gave_up(short)       # said; the script goes on as before
 
     def _do_go(self, node: Node, b: Bot, o: dict[str, Any]):
         if o.get("dungeon"):
@@ -1932,10 +1935,14 @@ class Runner:
 
     def _do_come(self, node: Node, b: Bot, o: dict[str, Any]):
         answer = follow.come_to(b, o["player"], o.get("map"), o.get("cell"))
+        short = getattr(b, "come_short", False)         # (our walk to them gave up: follow.come_to)
         b.log(answer)
+        if short:
+            b.walk_gave_up(_("couldn't get to {npc}", npc=o["player"]))
         tell: Callable[[str], None] | None = getattr(b, "tell", None)   # a bot in the tests may have none
         if tell:
             tell(answer)
+            b.__dict__["short_told"] = bool(short)      # (they have the whole answer: no "Stopped: ..." too)
 
     def _do_survey(self, node: Node, b: Bot, o: dict[str, Any]):
         survey.survey(b, o["scope"], brief=o["brief"])
@@ -2007,7 +2014,9 @@ class Runner:
             raise Stopped(_("no menu entry like \"{want}\"", want=menus.readable(o["pattern"])))
 
     def _do_walk(self, node: Node, b: Bot, o: dict[str, Any]):
-        b.walk_to(o["cell"])
+        mid = b.map_id()        # (before: a way out of a stuck walk may take us off the map)
+        if b.walk_to(o["cell"]) == "stuck":
+            b.walk_gave_up(b.short_walk_line(mid, o["cell"]))    # said; the script goes on as before
 
     def _do_key(self, node: Node, b: Bot, o: dict[str, Any]):
         b.key(o["key"], o["ms"])
@@ -2249,13 +2258,19 @@ class _Lazy:
     def __index__(self) -> int: return self._v()
 
 
-def check(text: str) -> str | None:
-    """None if the script reads correctly, else the error message."""
+def mistake(text: str) -> ScriptError | None:
+    """None if the script reads correctly, else its first error, which holds its line."""
     try:
         parse(text)
-        return None
     except ScriptError as e:
-        return str(e)
+        return e
+    return None
+
+
+def check(text: str) -> str | None:
+    """None if the script reads correctly, else the error message."""
+    e = mistake(text)
+    return None if e is None else str(e)
 
 
 def login_target(text: str) -> str | None:

@@ -16,7 +16,7 @@ from conftest import as_bot, returning, stand_in, Clock
 
 from unclefarmer.clock import CLOCK
 from unclefarmer import gamekeys, settings
-from unclefarmer.engine import beasts
+from unclefarmer.engine import beasts, potions
 from unclefarmer.engine.botparts import health
 from unclefarmer.engine.botparts.base import Stopped
 from unclefarmer.engine.botparts.farming import FarmingMixin
@@ -346,7 +346,7 @@ def test_watch_potions_leaves_restocked_potions_alone(clock: Clock) -> None:
 def test_watch_potions_healer_only_warns(clock: Clock) -> None:
     h = H()
     h._heals = True
-    h.potion_slots = (0.0, {}, {}, {"large red potion": 0})
+    h.potion_slots = (0.0, {}, {}, {"large red potion": 0, "large blue potion": 40})
     h._potions_had["hp"] = True
     h.watch_potions(clock.now)
     clock.advance(4)
@@ -375,6 +375,34 @@ def test_potion_plan_uses_explicit_numbers(clock: Clock) -> None:
     h = H({"hp_below": 70, "hp_cooldown": 4})
     below, gap, _inf = h.potion_plan("hp", 10000)
     assert (below, gap) == (70.0, 4.0)
+
+
+@pytest.mark.parametrize("kind, potion", [("hp", "Large Red Potion"), ("mp", "Large Blue Potion")])
+def test_a_typed_time_is_never_shorter_than_the_potions_own(clock: Clock, kind: str, potion: str) -> None:
+    h = H({kind + "_cooldown": 3, kind + "_key": "5", kind + "_potion": potion})
+    assert h.potion_plan(kind, 10000)[1] == pytest.approx(11.3)       # its 11 s, and the pet's margin
+    assert any("every 11.3 seconds at most" in line for line in h.lines)
+    h.p[kind + "_cooldown"] = 20.0
+    assert h.potion_plan(kind, 10000)[1] == 20.0                      # a longer one stays as typed
+    h.p.update({kind + "_cooldown": 3, kind + "_potion": "Mystery Potion"})
+    assert h.potion_plan(kind, 10000)[1] == 3.0                       # the game hasn't said its time
+
+
+def test_an_auto_time_stays_the_potions_own_however_short(clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(potions, "info", returning({"pct": 5.0, "flat": 100, "cd": 1.0, "from": "x"}))
+    h = H({"hp_key": "5", "hp_potion": "Large Red Potion"})
+    assert h.potion_plan("hp", 10000)[1] == pytest.approx(1.3)        # not raised to the 3 s of an unknown one
+
+
+def test_a_short_typed_time_does_not_press_again_during_the_cooldown(clock: Clock) -> None:
+    h = low_red(H())                                                   # typed: every 3 s, Large Red: 11 s
+    h.look_after()
+    clock.advance(4)
+    h.look_after()
+    assert h.keys_pressed == ["5"]
+    clock.advance(8)
+    h.look_after()
+    assert h.keys_pressed == ["5", "5"]
 
 
 def test_potion_plan_falls_back_for_an_unknown_potion(clock: Clock) -> None:
@@ -746,7 +774,7 @@ def test_health_only_in_combat_respects_configured_limits_and_waits_for_attack(c
     assert h.keys_pressed == ["5"]                         # still heals below limit without polling vitals_key
 
     h.in_fight = True
-    clock.advance(10.0)
+    clock.advance(12.0)                                    # past the red potion's own 11 s
     h.keys_pressed.clear()
     h.look_after()
     assert h.keys_pressed == ["5", "r"]                    # active fight checks both HP potion & vitals
@@ -833,6 +861,9 @@ def test_health_only_in_combat_keeps_dispels_and_refreshes_post_support_mp(
 
         def support_skills(self) -> list[dict[str, Any]]:
             return [{"dispel": True}]
+
+        def healer(self) -> None:
+            return None
 
         def read_casts(self, me_id: Any) -> None:
             pass
@@ -976,6 +1007,9 @@ class DispelBook:
 
     def support_skills(self) -> list[dict[str, Any]]:
         return [{"dispel": True}]
+
+    def healer(self) -> None:
+        return None              # no heal skill on its keys: nothing of it to ask MP for
 
 
 def vitals_requests(clock: Clock, monkeypatch: pytest.MonkeyPatch, profile: dict[str, Any], book: Any,

@@ -793,6 +793,20 @@ def test_a_file_error_that_ends_a_run_leaves_its_trace_in_the_character_log(
     assert not (tmp_path / "errors.log").exists()
 
 
+@pytest.mark.parametrize("place_only", [False, True])
+def test_only_a_game_opened_again_takes_a_failed_login_for_a_lost_game(monkeypatch: pytest.MonkeyPatch,
+                                                                       tmp_path: Path, place_only: bool) -> None:
+    """The chain's new try of a lost row takes the place kept, and fails like any row of the chain."""
+    run, _links, _logs, done = make(monkeypatch, tmp_path, snap={"ok": False, "error": "noplayer: id 0 "})
+    run.profile, run.resume_row, run.place_only = "Hero\x1fs1\x1f7", {"item": "plan:Night"}, place_only
+
+    def fail(link: object, agent: int) -> None:
+        raise R.Stopped("character is not in the account picker")
+    monkeypatch.setattr(run, "_login_saved_character", fail)
+    run.run()
+    assert done and run.game_lost is not place_only
+
+
 def test_a_file_error_with_no_character_log_goes_to_the_common_error_log(
         monkeypatch: pytest.MonkeyPatch, tmp_path: Path, allow_ignored_failures: None) -> None:
     run, _links, _logs, _done = make(monkeypatch, tmp_path, link_raises=OSError(13, "refused", "profile.json"))

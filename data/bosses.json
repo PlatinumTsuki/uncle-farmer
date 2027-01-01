@@ -1,5 +1,5 @@
 {
- "source": "the game's named field bosses: its \"super monster\" descriptions that come as a Demonized and a plain version, one per level band (20-95), plus Dark Priest and vampire lord dracula. Other super monsters are dungeon and event bosses and are left out. Edit by hand; python -m unclefarmer.engine.bosses checks every name against the game's text. deaths: each field boss's last words, which the game says to the whole server on its news channel when it is killed, from the game's language files ({c}: the player who killed it, {s}: the game's own text); the demonized ones are the Demon World's and have none.",
+ "source": "the game's named field bosses: its \"super monster\" descriptions that come as a Demonized and a plain version, one per level band (20-95), plus Dark Priest and vampire lord dracula. Other super monsters are dungeon and event bosses and are left out: in a dungeon the bot reads them from the game's own list of monsters. Edit by hand; python -m unclefarmer.engine.bosses checks every name against the game's text. deaths: each field boss's last words, which the game says to the whole server on its news channel when it is killed, from the game's language files ({c}: the player who killed it, {s}: the game's own text); the demonized ones are the Demon World's and have none.",
  "bosses": {
   "barbarian tyrant": 80,
   "cat king carter": 50,

@@ -198,6 +198,9 @@ class TransferDialog(Dialog):
         if account_of(payer) != account_of(receiver):
             return _("The two characters must be on the same account: the Soul Storehouse is shared by an "
                      "account's characters only."), self.receiver
+        apart = transfer.two_servers(payer, receiver)
+        if apart:
+            return apart, self.receiver
         if self.chosen() is None:
             return _("Choose the piece to enhance (or scan the payer first: Character, Scan now)."), self.piece
         for where, gang in ((self.payer_where, self.payer_gang), (self.receiver_where, self.receiver_gang)):

@@ -14,6 +14,7 @@ from unclefarmer.engine import chores, crafting, gembreak, town, transfer
 from unclefarmer.engine.botparts.base import Stopped
 
 SHARD = "Weapon Enhance Crystal Shard"
+EVE = "Eve\x1fS2\x1f300"             # a character of the other server
 
 
 @pytest.fixture
@@ -78,6 +79,30 @@ def payer(w: World) -> Character:
 
 def main(w: World) -> Character:
     return Character(w, MAIN, scan={"class": "Priest", "level": 100})
+
+
+# ---------------------------------------------------------------- two servers
+@pytest.mark.parametrize("side", ["give", "take"])
+def test_a_half_refuses_two_characters_of_different_servers(world: World, side: str) -> None:
+    transfer.save_settings({**transfer.load_settings(), "receiver": EVE})      # the payer is on S1
+    b = payer(world) if side == "give" else Character(world, EVE, scan={"class": "Priest", "level": 100})
+    with pytest.raises(Stopped, match="two different servers, which don't share the Soul Storehouse"):
+        transfer.run(as_bot(b), side)
+    assert world.purchases == 0 and world.bag["Arnebia"] == 1_000_000
+
+
+def test_the_server_the_game_shows_counts_when_the_saved_character_has_none(world: World) -> None:
+    transfer.save_settings({**transfer.load_settings(), "payer": "Hero\x1f100", "receiver": EVE})
+    with pytest.raises(Stopped, match="two different servers"):
+        transfer._lap(as_bot(payer(world)), "give")  # pyright: ignore[reportPrivateUsage]
+
+
+def test_a_server_nobody_knows_changes_nothing(world: World) -> None:
+    transfer.save_settings({**transfer.load_settings(), "payer": "Hero\x1f100", "receiver": EVE})
+    lap = transfer._lap(as_bot(Character(world, "Hero\x1f100")), "give")  # pyright: ignore[reportPrivateUsage]
+    assert lap.g.type == BONES
+    assert transfer.two_servers("Hero\x1f100", EVE) is None and transfer.two_servers(PAYER, "Bob\x1f200") is None
+    assert transfer.two_servers(PAYER, MAIN) is None
 
 
 def state() -> transfer.State:

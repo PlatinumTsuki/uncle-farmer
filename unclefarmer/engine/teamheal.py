@@ -69,6 +69,19 @@ def cast_on(b: Bot, sb: Any, h: dict[str, Any], eid: int, now: float, refused: l
     return bool(pressed)
 
 
+def not_yet(b: Bot, sb: combat.SkillBook, now: float) -> bool:
+    """A heal of the pet or of a teammate, ready, is not cast just now: more of the global cooldown is
+    left than a press may wait out (combat.cooling_for_one_press). Or a walk holds the keys (a fight
+    carried on while walking, or a walk round a boss: b.walk_heal is not None): a heal's presses hold
+    the loop up to BURST_MAX with no look at where we walk. Then it is noted as due once the cooldown is
+    about over, and cast after the keys are let go (pets.heal_waited)."""
+    if getattr(b, "walk_heal", None) is None:
+        return combat.cooling_for_one_press(sb, now)
+    if sb.ready_in(now) <= combat.BURST_EARLY:
+        b.walk_heal = True
+    return True
+
+
 def _names(b: Bot) -> set[str]:
     """Lower-case names of the teammates: the player we follow, and the team the game named."""
     out: set[str] = set(getattr(b, "team_names", ()))
@@ -228,8 +241,9 @@ def look_after(b: Bot, snap: dict[str, Any]) -> bool:
                       "(restart the game so Uncle Farmer's agent loads)", name=name, skill=h["name"]))
         return False
     sb = b.skillbook
-    if sb is None or sb.gcd_wait(now) or not sb.ready(h, now):      # (_healer found one in it)
+    if sb is None or not sb.ready(h, now) or not_yet(b, sb, now):   # (_healer found one in it)
         return False
+    now = clock_for(b).time()           # (the end of the cooldown may have been waited for)
     refused: list[str] = []
     if not cast_on(b, sb, h, mate["id"], now, refused):
         b.team_healed_at = now            # not again at once: the next try after the heal's gap

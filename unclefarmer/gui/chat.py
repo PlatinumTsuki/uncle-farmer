@@ -4,8 +4,10 @@ Two tabs, as in the game: Channels (All, Team, Gang, Nearby, Map, Global, one bu
 international room and each private channel the player is in - where a line typed goes into that
 room - and the game's Notices) and Private chats (one conversation per person, only the people
 this character has talked with). Ctrl+Tab moves between the tabs, Ctrl+1 ..
-Ctrl+9 between the channels. Everything lives in memory only (chat.py) and is gone when Uncle
-Farmer closes.
+Ctrl+9 between the channels. Enter on a voice message plays it; Enter on a written line, or
+"Private message to this player" in its menu, opens the conversation with its player. A voice
+message goes where it was going when its recording began, whatever tab is shown since. Everything
+lives in memory only (chat.py) and is gone when Uncle Farmer closes.
 """
 
 from __future__ import annotations
@@ -114,6 +116,7 @@ class ChatFrame(wx.Frame):
         self.convs: list[dict[str, Any]] = []
         self.pm_lines: list[chat.Line] = []
         self.recording = False         # a voice message is being recorded (the game's microphone)
+        self.record_to: tuple[VoiceTarget, str] | None = None     # where it goes, and that chat's server
         self.record_buttons: list[wx.Button] = []
 
         root = wx.BoxSizer(wx.VERTICAL)
@@ -155,9 +158,9 @@ class ChatFrame(wx.Frame):
         self.ch_text.Bind(wx.EVT_TEXT_ENTER, lambda e: self.send())
         self.people.Bind(wx.EVT_LISTBOX, lambda e: self.show_conversation())
         self.pm_text.Bind(wx.EVT_TEXT_ENTER, lambda e: self.send())
-        # Enter (or a double click) on a voice message plays it
-        self.ch_list.Bind(wx.EVT_LISTBOX_DCLICK, lambda e: self.play())
-        self.pm_list.Bind(wx.EVT_LISTBOX_DCLICK, lambda e: self.play())
+        # Enter (or a double click) on a line: enter_line
+        self.ch_list.Bind(wx.EVT_LISTBOX_DCLICK, lambda e: self.enter_line())
+        self.pm_list.Bind(wx.EVT_LISTBOX_DCLICK, lambda e: self.enter_line())
         self.ch_list.Bind(wx.EVT_CONTEXT_MENU, lambda e: self.message_menu(e, False))
         self.pm_list.Bind(wx.EVT_CONTEXT_MENU, lambda e: self.message_menu(e, True))
         self.new_chat.Bind(wx.EVT_TEXT_ENTER, lambda e: self.start_chat())
@@ -213,6 +216,9 @@ class ChatFrame(wx.Frame):
             reply = menu.Append(wx.ID_ANY, _("&Reply"))
             reply.Enable(bool(line.get("name")) and line["channel"] != chat.NOTICE)
             menu.Bind(wx.EVT_MENU, lambda e: self.begin_reply(private, line), reply)
+            tell = menu.Append(wx.ID_ANY, _("&Private message to this player"))
+            tell.Enable(self.player_of(line) is not None)
+            menu.Bind(wx.EVT_MENU, lambda e: self.message_player(line), tell)
             hide = menu.Append(wx.ID_ANY, _("Add to &filter list"))
             hide.Enable(bool(line["text"].strip()))
             menu.Bind(wx.EVT_MENU, lambda e: self.filter_message(line), hide)
@@ -255,6 +261,47 @@ class ChatFrame(wx.Frame):
         self.Layout()
         if line:
             control.SetFocus()
+
+    # ---------------------------------------------------------------- a private message from a line
+    def player_of(self, line: chat.Line) -> str | None:
+        """The other player of a line: who said it, or a private line's correspondent. None for the
+        game's own lines and for what our character said on a channel."""
+        if line["channel"] == chat.PRIVATE:
+            return line.get("peer") or "?"
+        if line["channel"] == chat.NOTICE:
+            return None
+        name: str = line.get("name") or ""
+        me = settings.profile_name(self.host.character(self.pid))
+        return name if name and name.lower() != me.lower() else None
+
+    def message_player(self, line: chat.Line) -> None:
+        """"Private message to this player": the conversation with the player of this line, ready to
+        type into."""
+        who = self.player_of(line)
+        f = self.feed()
+        if who is None:
+            self.host.say(_("This line isn't from another player."))
+        elif line["channel"] == chat.PRIVATE:
+            self.open_conversation(chat.Feed.peer_key(line))
+        elif f is None or f.unsupported:
+            self.host.say(_("Chat needs the new agent in this game: restart the game."))
+        elif f.elsewhere(line.get("server", "")):
+            self.host.say(_("{name} said this on server {server}, not the one this game is on now: that name "
+                            "may be another player here.", name=who, server=line.get("server", "")))
+        else:
+            self.chat_with(f, who, named=True)
+
+    def enter_line(self) -> None:
+        """Enter (or a double click) on a line: a voice message is played (a list box turns only a
+        double click into an activation, so Enter did nothing of its own and only Alt+Y played it), a
+        written one opens a private message to its player."""
+        lst, lines = (self.pm_list, self.pm_lines) if self.on_private() else (self.ch_list, self.ch_lines)
+        i = lst.GetSelection()
+        line = lines[i] if 0 <= i < len(lines) else None
+        if line is None or line.get("voice"):
+            self.play()             # (with no line: it says to pick a voice message)
+        else:
+            self.message_player(line)
 
     def filter_message(self, line: chat.Line) -> None:
         rule = chat_filters.make_filter("exact", line["text"])
@@ -459,9 +506,13 @@ class ChatFrame(wx.Frame):
         """New chat with a name or an id: a conversation of its own, ready to type into."""
         who = self.new_chat.GetValue().strip()
         f = self.feed()
-        if not who or f is None:
-            return
-        pid = f.id_of(who)
+        if who and f is not None and self.chat_with(f, who):
+            self.new_chat.SetValue("")
+
+    def chat_with(self, f: chat.Feed, who: str, named: bool = False) -> bool:
+        """The conversation with who (a name or an id as typed; named: a chat line's sender), ready to
+        type into. False, and said, when the game's id for them isn't known."""
+        pid = f.id_of(who, named=named)
         if not pid:
             s = self.host.snapshot(self.pid)
             entities: list[dict[str, Any]] = (s or {}).get("entities", [])
@@ -471,12 +522,21 @@ class ChatFrame(wx.Frame):
         if not pid:
             self.host.say(_("The game hasn't shown {name} yet, so their id isn't known: type their id instead, "
                             "or wait until they are in sight or message you.", name=who))
-            return
+            return False
         f.begin(pid, who)
         key = f.key(pid, server=f.server)
         if key not in [c["key"] for c in self.conversations()]:
             self.started[key] = {"key": key, "name": who, "id": pid, "server": f.server, "last": time.time()}
-        self.new_chat.SetValue("")
+        self.open_conversation(key)
+        return True
+
+    def open_conversation(self, key: str) -> None:
+        """That conversation in Private chats, the focus in its Message box, whose name says who the
+        message goes to."""
+        reply = self.replies.get(True)
+        if reply and chat.Feed.peer_key(reply) != key:
+            self.cancel_reply(True)       # a reply begun to someone else would take what is typed here
+        self.nb.SetSelection(1)
         self.refresh_people(select_key=key)
         self.pm_text.SetFocus()
 
@@ -567,7 +627,8 @@ class ChatFrame(wx.Frame):
         m = self.host.messengers.get(self.pid)
         if m is None or not m.ready:
             return _("Private messages aren't ready in this game yet.")
-        m.send(to, c["name"], text, first=True)    # it shows here when the game sends it (the agent sees it go)
+        # it shows here when the game sends it (the agent sees it go); typed: as written, a command too
+        m.send(to, c["name"], text, first=True, typed=True)
         return None
 
     def other_server(self, c: dict[str, Any]) -> str:
@@ -596,7 +657,8 @@ class ChatFrame(wx.Frame):
         return "channel", k, chat.channel_name(k)
 
     def record(self) -> None:
-        """The voice button: the first press records from the game's microphone, the next sends it."""
+        """The voice button: the first press records from the game's microphone, the next sends it,
+        where it was going at the first press (said then), even if another tab or line is up by now."""
         f = self.feed()
         if f is None:
             self.host.say(_("Chat needs the new agent in this game: restart the game."))
@@ -607,15 +669,22 @@ class ChatFrame(wx.Frame):
             if why:
                 self.host.say(why)
                 return
+            c = self.peer() if where[0] == "pm" else None
+            self.record_to = where, str(c["server"]) if c else ""
             self.set_recording(True)
             self.host.say(_("Recording for {where} - press Record voice again to send it, Escape to cancel. "
                             "Longer than 20 seconds goes in parts.", where=where[2]))
             return
-        where = self.voice_target()
+        where, server = self.record_to or (self.voice_target(), "")
+        self.record_to = None
         self.set_recording(False)
         if where[0] is None:
             f.cancel_voice()
             self.host.say(where[1])
+            return
+        if f.elsewhere(server):             # the game changed server meanwhile: the id is someone else's now
+            f.cancel_voice()
+            self.host.say(self.other_server({"name": where[2], "server": server}))
             return
         name = where[2]
         feed = f
@@ -638,6 +707,7 @@ class ChatFrame(wx.Frame):
         f = self.feed()
         if self.recording and f is not None:
             f.cancel_voice()
+        self.record_to = None
         self.set_recording(False)
 
     def play(self) -> None:
@@ -667,9 +737,7 @@ class ChatFrame(wx.Frame):
             self.Close()
             return
         if code in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER) and wx.Window.FindFocus() in (self.ch_list, self.pm_list):
-            # Enter on a message plays it when it is a voice message: a list box turns only a
-            # double click into an activation, so Enter did nothing and only Alt+Y played it
-            self.play()
+            self.enter_line()
             return
         if evt.ControlDown() and not evt.AltDown() and ord("1") <= code <= ord("9"):
             i = code - ord("1")

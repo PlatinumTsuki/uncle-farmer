@@ -424,6 +424,7 @@ final class Memory {
         sb.setLength(sb.length() - 1);        // (agent 85) whether the game would walk now, and how fast
         number(sb, "speed", world, W_SPEED);
         number(sb, "moves", me, E_MOVES);
+        if (FreeWalk.isOn()) sb.append(",\"freewalk\":true");     // (agent 91) only while it is on
         sb.append('}');
         // Level and MP aren't held by the client; they come from the last character sheet we saw.
         if (Sheet.seen != 0 && Sheet.id == id) {

@@ -124,11 +124,11 @@ def _toolbox_count(bot: Bot) -> int:
     return sum(n for _name, _key, n in toolboxes(bot))
 
 
-def ask(bot: Bot) -> bool:
+def ask(bot: Bot, say: bool = True) -> bool:
     """No toolbox can mend the gear: ask for the blacksmith. True when the stop must not come now - the
     blacksmith will be tried, or the run is ending already: then what he doesn't get to (at_end) is left to
     the next run, which mends a broken piece, and a piece only warned of once the game warns again or it
-    breaks."""
+    breaks. say False: why was said already, by the caller."""
     if not usable(bot):
         return False
     ending = bool(getattr(bot, "finishing", False))
@@ -143,7 +143,7 @@ def ask(bot: Bot) -> bool:
     if not g.smith_wanted:
         g.smith_had = _toolbox_count(bot)
     g.smith_wanted = True
-    if not ending and not g.said_smith:       # (on the last way nothing is promised)
+    if say and not ending and not g.said_smith:   # (on the last way nothing is promised)
         g.said_smith = True
         bot.log(_("no toolbox can repair the gear - to the blacksmith as soon as we can"), speak=True)
     return True
@@ -173,7 +173,7 @@ def look(bot: Bot) -> bool:
     if any(covers(limit_of(name), need) for name, _key, _n in toolboxes(bot)):
         return False             # a toolbox that does cover the level has turned up
     for uid, piece, _state in pending(bot):
-        at = 0 if uid in held else piece_level(bot, uid, piece)
+        at = 0 if uid in held or uid in g.set_aside else piece_level(bot, uid, piece)   # (no toolbox for those)
         if at and any(covers(limit_of(name), at) for name, _key, _n in toolboxes(bot)):
             return False         # another piece a toolbox does mend: used for it, the rest stay held
     if broke - g.box_failed and closed(bot.map_id()):
@@ -198,6 +198,7 @@ def mended(bot: Bot, weak: set[int] | None = None) -> None:
     """A toolbox (or a hand) mended the gear: nothing is wanted of the blacksmith. weak: the pieces
     warned, when the toolbox's level limit was under the character's level."""
     g = bot.gear
+    g.fight_wait_since = 0.0                       # the next warning waits for its own fight's end
     g.smith_wanted = g.smith_stuck = False
     g.smith_misses, g.smith_failed_at = 0, 0.0     # the next time is a new one, with its own tries
     g.smith_given_up.clear()
@@ -389,6 +390,9 @@ def _visit(bot: Bot) -> None:
                 g.weak_mended.discard(uid)
                 g.unmended.discard(uid)
                 g.box_failed.discard(uid)                 # whole again: not tried, the next time it breaks
+                g.set_aside.pop(uid, None)                # ... and repaired by toolbox again
+                g.again.pop(uid, None)
+                g.mended_at[uid] = clock_for(bot).time()
             g.repaired_at = clock_for(bot).time()
             g.failed_at, g.tried = 0.0, None
             g.spent += cost

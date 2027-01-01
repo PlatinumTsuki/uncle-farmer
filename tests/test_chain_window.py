@@ -9,6 +9,7 @@ from __future__ import annotations
 import threading
 import time
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
@@ -35,6 +36,8 @@ class FakeRun:
         self.drop_spare: float | None = None
         self.in_chain = False
         self.end_kind = ""
+        self.resume_row: Any = None
+        self.place_only = False
 
     def stop(self) -> None:
         self.stop_event.set()
@@ -59,6 +62,7 @@ class Frame:
         self.carry_queue: list[Any] = []
         self.clock = Clock()
         self.fail_start: str | None = None
+        self.given: list[tuple[str | None, Any]] = []         # (character, the place each start was given)
 
     def selected_pid(self) -> int | None:
         return 7
@@ -85,7 +89,7 @@ class Frame:
         pass
 
     def start(self, pid: int | None = None, item: Any = None, remote: bool = False, profile: str | None = None,
-              **_k: Any) -> str:
+              resume_row: Any = None) -> str:
         pid = pid or 0
         if pid in self.runs:
             return "Already running."
@@ -94,7 +98,9 @@ class Frame:
         if self.fail_start:
             return self.fail_start
         self.started.append((pid, item, profile))
+        self.given.append((profile, resume_row))
         run = FakeRun(pid, profile or "")
+        run.resume_row = resume_row
         self.chain_adopt(run)
         self.runs[pid] = run
         self.games = [(pid, profile, None)]
@@ -106,8 +112,12 @@ class Frame:
 
 for name in ("start_chain", "cancel_chain", "chain_next", "chain_step", "chain_item", "chain_logged_out",
              "chain_run_ended", "chain_tick", "chain_over", "chain_owns", "chain_adopt", "chain_later",
-             "chain_active", "chain_revived", "chain_log", "chain_row_off"):
+             "chain_active", "chain_revived", "chain_log", "chain_row_off", "chain_hold", "chain_put_off",
+             "chain_account_busy", "chain_gone", "chain_between_games", "chain_new_game", "chain_note_lost",
+             "chain_place", "chain_keeps_place", "chain_leave_game", "chain_player_closed", "chain_look",
+             "chain_kept_place"):
     setattr(Frame, name, getattr(part.ChainMixin, name))
+Frame.drop_carry = carryon.CarryOnMixin.drop_carry
 
 
 @pytest.fixture(autouse=True)
@@ -120,6 +130,7 @@ def later(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[Any]:
     monkeypatch.setattr(part.wx, "Timer", lambda owner: type("T", (), {"Start": lambda s, ms: None,
                                                                          "Stop": lambda s: None})())
     monkeypatch.setattr(daily, "plan", lambda app: (None, None))
+    monkeypatch.setattr(part.gameinstall, "running_games", lambda: [(7, "")])    # the chain's game runs
     monkeypatch.setattr(settings, "is_profile_of", lambda game, key: game == key)
     monkeypatch.setattr(settings, "same_character", lambda a, b: a == b)
     monkeypatch.setattr(settings, "profile_display", lambda key: key.split("\x1f")[0])
@@ -324,6 +335,93 @@ def test_a_lost_game_revive_won_t_open_again_moves_on(later: list[Any]) -> None:
     assert st is not None and not st.waiting and st.failed == {A: 1}
 
 
+def gone_then_opened(f: Frame, monkeypatch: pytest.MonkeyPatch, games: list[int]) -> list[str]:
+    """The chain's game closed for good: the window opens another (9) for the row that asks."""
+    asked: list[str] = []
+
+    def window(profile: str, ours_only: bool = False) -> tuple[int | None, str]:
+        assert ours_only                                  # never a game the player has at its login screen
+        asked.append(profile)
+        if len(asked) == 1:
+            return None, "opening a game for it"
+        f.games, games[:] = [(9, None, None)], [9]
+        return 9, ""
+    f.automatic_login_window = window                     # type: ignore[attr-defined]
+    monkeypatch.setattr(part.gameinstall, "running_games", lambda: [(pid, "") for pid in games])
+    return asked
+
+
+@pytest.mark.parametrize("why", ["revive won't open it", "the carry-on never came"])
+def test_a_lost_game_not_opened_again_gets_another_for_the_next_character(
+        later: list[Any], monkeypatch: pytest.MonkeyPatch, why: str) -> None:
+    # (the chain stopped there with "its game isn't running any more")
+    f = going(later)
+    st = f.chain_state
+    assert st is not None
+    st.failed[A] = chain.TRIES - 1                        # Hero's last try: Bob's turn next
+    games: list[int] = []
+    asked = gone_then_opened(f, monkeypatch, games)
+    f.games = []
+    if why == "revive won't open it":
+        ended(f, later, game_lost=True)
+    else:
+        f.carry_queue = [(A, {}, ("plan", "Monkey"), 0.0)]
+        ended(f, later, game_lost=True)
+        f.carry_queue = []
+        f.clock.advance(61)
+        f.chain_tick()
+        go(later)
+    assert f.chain_state is st and asked == [B, B]
+    assert "Character chain: Bob is waiting: opening a game for it" in f.said
+    assert st.pid == 9 and not st.lost_game and f.started[-1] == (9, ("plan", "Mermaid"), B)
+
+
+def test_a_lost_game_that_still_runs_but_is_mute_is_left_for_another(
+        later: list[Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    f = going(later)
+    st = f.chain_state
+    assert st is not None
+    st.failed[A] = chain.TRIES - 1
+    games = [7]                                           # its process still runs, and answers nothing
+    asked = gone_then_opened(f, monkeypatch, games)
+    f.our_games = {7}                                     # type: ignore[attr-defined]
+    f.in_game = (False, None)
+
+    def window(profile: str, ours_only: bool = False) -> tuple[int | None, str]:
+        assert 7 not in f.our_games                       # type: ignore[attr-defined] - never picked again
+        asked.append(profile)
+        f.in_game, f.games = None, [(9, None, None)]
+        games[:] = [7, 9]
+        return 9, ""
+    f.automatic_login_window = window                     # type: ignore[attr-defined]
+    ended(f, later, game_lost=True)
+    assert "Character chain: its game doesn't answer, so the chain goes on in another one" in f.said
+    assert asked == [B] and f.chain_state is st and f.started[-1] == (9, ("plan", "Mermaid"), B)
+
+
+def test_stop_ends_a_chain_that_left_a_mute_game(later: list[Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    f = going(later)
+    st = f.chain_state
+    assert st is not None
+    f.in_game = (False, None)
+    f.automatic_login_window = lambda profile, ours_only=False: (None, "no game yet")   # type: ignore[attr-defined]
+    monkeypatch.setattr(part.gameinstall, "running_games", lambda: [(7, "")])
+    ended(f, later, game_lost=True)
+    assert st.pid == 0 and f.chain_between_games()        # type: ignore[attr-defined] - Stop anywhere
+    assert f.cancel_chain()
+    go(later)
+    assert f.chain_state is None and len(f.started) == 1
+
+
+def test_a_game_the_player_closed_by_force_gets_no_other(later: list[Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    f = going(later)
+    f.automatic_login_window = lambda *a, **k: pytest.fail("no game is opened")      # type: ignore[attr-defined]
+    monkeypatch.setattr(part.gameinstall, "running_games", lambda: [])
+    f.games = []
+    ended(f, later, game_lost=True, closed_by_force=True)
+    assert f.chain_state is None and f.said[-1] == "The character chain stopped: its game isn't running any more."
+
+
 def test_a_failed_logout_stops_the_chain_and_says_why(later: list[Any]) -> None:
     f = going(later, showing=B)
     f.chain_logged_out(f.chain_state, "the game's dialogs can't be read")
@@ -491,3 +589,187 @@ def test_a_stopped_chain_s_logout_does_not_stop_the_next_chain_s(later: list[Any
     second = f.chain_state
     assert second is not None and second is not first
     assert first.stop.is_set() and not second.stop.is_set()
+
+
+# ---------------------------------------------------------------- a row's lost run: its new try carries on
+NIGHT = {"item": "plan:Monkey", "text": "x", "path": [{"i": 4}], "before_done": True}
+CHAINED = ("Couldn't carry on plan Monkey for Hero: why. Its place is kept: the character chain carries on "
+           "from there at its next try.")
+
+
+def place_of(row: dict[str, Any] | None) -> list[Any]:
+    assert row is not None
+    return [row["item"], row.get("path"), row.get("before_done")]
+
+
+def test_a_row_never_lost_starts_from_its_beginning(later: list[Any]) -> None:
+    resume.save(A, dict(NIGHT))                       # (a place kept from before the chain: a fresh start)
+    f = going(later)
+    assert f.given == [(A, None)]
+
+
+def test_a_new_try_of_a_lost_row_carries_on_from_its_place(later: list[Any]) -> None:
+    f = going(later)
+    resume.save(A, dict(NIGHT))                       # what the run's end keeps of a lost game
+    ended(f, later, game_lost=True)                   # not opened again: tried again
+    assert [p for p, _row in f.given] == [A, A]
+    assert place_of(f.given[-1][1]) == ["plan:Monkey", [{"i": 4}], True]
+
+
+@pytest.mark.parametrize("kept", [
+    None,                                             # no place: it ended by itself, or was stopped
+    dict(NIGHT, item="plan:Caves"),                   # another plan's
+    dict(NIGHT, day="2000-01-01"),                    # an earlier game day's
+])
+def test_a_new_try_without_this_row_s_place_of_today_starts_over(later: list[Any], kept: dict[str, Any] | None) -> None:
+    f = going(later)
+    if kept is not None:
+        resume.save(A, dict(kept))
+    ended(f, later, game_lost=True)
+    assert f.given == [(A, None), (A, None)]
+
+
+def test_a_carry_on_given_up_keeps_the_place_for_the_row_s_new_try(later: list[Any]) -> None:
+    # (no game could be opened for it: forgotten before, and the new try bought and sold again)
+    f = going(later)
+    st = f.chain_state
+    assert st is not None
+    resume.save(A, dict(NIGHT))
+    f.carry_queue = [(A, dict(NIGHT), ("plan", "Monkey"), 0.0)]
+    ended(f, later, game_lost=True)
+    assert st.waiting
+    f.carry_queue = []
+    carryon._give_up(f, A, dict(NIGHT), ("plan", "Monkey"), "why", False)
+    assert f.said[-1] == CHAINED and resume.get(A) is not None
+    f.clock.advance(61)
+    f.chain_tick()
+    go(later)
+    assert place_of(f.given[-1][1]) == ["plan:Monkey", [{"i": 4}], True] and f.given[-1][0] == A
+
+
+def test_a_run_lost_before_its_first_save_keeps_the_place_given_up(later: list[Any]) -> None:
+    f = going(later)
+    f.carry_queue = [(A, {}, ("plan", "Monkey"), 0.0)]
+    ended(f, later, game_lost=True)
+    f.carry_queue = []
+    carryon._give_up(f, A, {"item": "plan:Monkey", "text": "x"}, ("plan", "Monkey"), "why", False)
+    assert (resume.get(A) or {}).get("item") == "plan:Monkey"
+
+
+def test_the_last_try_s_carry_on_given_up_is_forgotten_as_before(later: list[Any]) -> None:
+    f = going(later)
+    st = f.chain_state
+    assert st is not None
+    st.failed[A] = chain.TRIES - 1                    # no try after this one
+    resume.save(A, dict(NIGHT))
+    f.carry_queue = [(A, dict(NIGHT), ("plan", "Monkey"), 0.0)]
+    ended(f, later, game_lost=True)
+    f.carry_queue = []
+    carryon._give_up(f, A, dict(NIGHT), ("plan", "Monkey"), "why", False)
+    assert f.said[-1] == "Couldn't carry on plan Monkey for Hero: why" and resume.get(A) is None
+
+
+def test_a_wait_too_long_takes_the_queued_carry_on_over(later: list[Any]) -> None:
+    # (left in the queue, it started the plan a second time once its game came)
+    f = going(later)
+    f.carry_queue = [(A, dict(NIGHT), ("plan", "Monkey"), 0.0)]
+    ended(f, later, game_lost=True)
+    assert resume.get(A) is None                      # lost before its first save
+    f.clock.advance(part.WAIT_MOST + 1)
+    f.chain_tick()
+    go(later)
+    assert f.carry_queue == [] and place_of(f.given[-1][1]) == ["plan:Monkey", [{"i": 4}], True]
+
+
+def test_a_day_s_restarts_used_up_keep_the_place_of_a_row_the_chain_tries_again(later: list[Any]) -> None:
+    f = going(later)
+    resume.save(A, dict(NIGHT))
+    for _n in range(resume.RESTARTS_MOST):
+        resume.note_restart(A)
+    run = f.runs[7]
+    run.kind, run.title = "plan", "Monkey"            # type: ignore[attr-defined]
+    run.text, run.before_places, run.resume_row, run.bot = "farm", {}, None, None     # type: ignore[attr-defined]
+    carryon._open_again(f, run, A, ("plan", "Monkey"))       # type: ignore[arg-type]
+    assert resume.get(A) is not None and "the run ends here" in f.said[-1]
+    ended(f, later, game_lost=True)
+    assert place_of(f.given[-1][1]) == ["plan:Monkey", [{"i": 4}], True]
+    st = f.chain_state
+    assert st is not None and st.failed == {A: 1}
+    carryon._open_again(f, f.runs[7], A, ("plan", "Monkey"))       # type: ignore[arg-type]  # (the last try)
+    assert resume.get(A) is None
+
+
+def test_a_gathering_row_s_new_try_keeps_the_bag_the_first_began_with(later: list[Any]) -> None:
+    chain.save([chain.Row(A, "gather"), ROWS[1]], "stay")
+    f = Frame(A)
+    f.start_chain()
+    go(later)
+    f.runs[7].bot = SimpleNamespace(bag_start={101: 3}, bag_start_unknown=False)    # type: ignore[attr-defined]
+    ended(f, later, game_lost=True)
+    assert f.given[-1] == (A, {"bag_start": {"#101": 3}})
+    ended(f, later, game_lost=True)                   # lost again before it read anything: still that bag
+    st = f.chain_state
+    assert st is not None and st.kept[A] == (A, {"bag_start": {"#101": 3}})
+
+
+def test_a_new_try_s_place_is_not_a_game_opened_again(later: list[Any]) -> None:
+    # (a plain login failure of it was a lost game: the chain's game closed and opened again)
+    f = going(later)
+    first = f.runs[7]
+    resume.save(A, dict(NIGHT))
+    ended(f, later, game_lost=True)
+    assert not first.place_only and f.runs[7].place_only and f.runs[7].resume_row
+
+
+def given_up(f: Frame, later: list[Any], busy: bool = False) -> None:
+    """The row's lost run given up by the window, its place kept for the chain's new try."""
+    resume.save(A, dict(NIGHT))
+    f.carry_queue = [(A, dict(NIGHT), ("plan", "Monkey"), 0.0)]
+    ended(f, later, game_lost=True)
+    f.carry_queue = []
+    carryon._give_up(f, A, dict(NIGHT), ("plan", "Monkey"), "why", busy)
+    assert resume.get(A) is not None
+
+
+def test_the_player_s_stop_takes_away_a_place_kept_for_the_chain_alone(later: list[Any]) -> None:
+    # (it was offered, and accepted by itself, at the next start: the stopped run went on)
+    f = going(later)
+    given_up(f, later)
+    assert f.cancel_chain() and resume.get(A) is None
+
+
+def test_the_place_kept_with_the_account_in_use_stays_after_a_stop(later: list[Any]) -> None:
+    f = going(later)
+    given_up(f, later, busy=True)
+    f.cancel_chain()
+    assert resume.get(A) is not None
+
+
+def test_a_place_written_since_is_not_taken_away_with_the_chain(later: list[Any]) -> None:
+    f = going(later)
+    given_up(f, later)
+    resume.save(A, dict(NIGHT, path=[{"i": 9}]))      # a later run of Hero's
+    f.cancel_chain()
+    assert (resume.get(A) or {}).get("path") == [{"i": 9}]
+
+
+@pytest.mark.parametrize("how", ["a wait too long", "restarts used up"])
+def test_the_other_places_kept_for_the_chain_go_with_its_stop_too(later: list[Any], how: str) -> None:
+    f = going(later)
+    if how == "a wait too long":
+        f.carry_queue = [(A, dict(NIGHT), ("plan", "Monkey"), 0.0)]
+        ended(f, later, game_lost=True)
+        f.clock.advance(part.WAIT_MOST + 1)
+        f.chain_tick()
+        f.runs.clear()
+    else:
+        resume.save(A, dict(NIGHT))
+        for _n in range(resume.RESTARTS_MOST):
+            resume.note_restart(A)
+        run = f.runs[7]
+        run.kind, run.title = "plan", "Monkey"        # type: ignore[attr-defined]
+        run.text, run.before_places, run.resume_row, run.bot = "farm", {}, None, None     # type: ignore[attr-defined]
+        carryon._open_again(f, run, A, ("plan", "Monkey"))       # type: ignore[arg-type]
+    assert resume.get(A) is not None
+    f.cancel_chain()
+    assert resume.get(A) is None

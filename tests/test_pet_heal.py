@@ -4,9 +4,10 @@ never raises the pet's HP is going elsewhere, and the bot falls back to pet poti
 
 from __future__ import annotations
 
+import pytest
 from test_pets import PET_ID, Bot, snap
 
-from unclefarmer.engine import pets
+from unclefarmer.engine import combat, pets
 from conftest import as_bot, Clock
 from typing import Any
 
@@ -21,6 +22,8 @@ class Book:
     def __init__(self) -> None:
         self.heal = {"name": "Healing Wave", "key": "3", "still": "alt+3", "page": 1}
         self.cooling = False
+        self.left = 0.0              # what is left of a global cooldown that ends soon
+        self.b: Any = None           # its bot, which sits that out
 
     def healer(self) -> dict[str, Any]:
         return self.heal
@@ -31,7 +34,10 @@ class Book:
         return self.own_mark
 
     def gcd_wait(self, now: float) -> bool:
-        return self.cooling
+        return self.cooling or self.left > 0
+
+    def ready_in(self, now: float) -> float:
+        return 1.0 if self.cooling else self.left
 
     def ready(self, x: dict[str, Any], now: float) -> bool:
         return True
@@ -79,6 +85,30 @@ def test_the_pet_is_healed_with_the_skill_and_our_target_comes_back(clock: Clock
     assert b.a.sent == ["select %d" % PET_ID, "select %d" % MONSTER]
     assert acts(b) == ["alt+3"]                   # the heal, standing still; no pet potion
     assert any("heals the pet with Healing Wave" in line for line in b.lines)
+
+
+@pytest.mark.parametrize("left,healed", [(combat.BURST_EARLY - 0.05, True), (combat.BURST_EARLY + 0.3, False)])
+def test_the_last_moments_of_the_cooldown_are_sat_out(left: float, healed: bool, clock: Clock) -> None:
+    """A fight's moment to press comes a little before the cooldown ends: the heal, pressed once, waits for
+    the end then, instead of leaving its turn to an attack every time."""
+    b = Healer(clock, hotkeys={"Pet Large Red Potion": "5"})
+    slept: list[float] = []
+    b.sleep = slept.append                        # type: ignore[method-assign]
+    b.skillbook.left, b.skillbook.b = left, b
+    assert pets.heal(as_bot(b), {"id": PET_ID, "name": "Bo", "hp": 60000, "maxhp": 120000}, 50.0, clock.now) is healed
+    assert slept == ([left] if healed else []) and acts(b) == (["alt+3"] if healed else [])
+
+
+@pytest.mark.parametrize("left,due", [(0.0, True), (combat.BURST_EARLY - 0.05, True), (combat.BURST_EARLY + 0.3, False)])
+def test_on_a_walk_a_due_heal_is_noted_and_nothing_is_pressed_or_sat_out(left: float, due: bool, clock: Clock) -> None:
+    """A fight carried on while walking holds the walking keys: the heal due is cast after they are let go."""
+    b = Healer(clock, hotkeys={"Pet Large Red Potion": "5"})
+    slept: list[float] = []
+    b.sleep = slept.append                        # type: ignore[method-assign]
+    b.skillbook.left, b.skillbook.b = left, b
+    b.__dict__["walk_heal"] = False
+    assert pets.heal(as_bot(b), {"id": PET_ID, "name": "Bo", "hp": 60000, "maxhp": 120000}, 50.0, clock.now) is False
+    assert b.__dict__["walk_heal"] is due and slept == [] and acts(b) == []
 
 
 def test_a_healthy_pet_is_not_healed(clock: Clock) -> None:

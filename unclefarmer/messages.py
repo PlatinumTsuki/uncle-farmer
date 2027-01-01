@@ -7,7 +7,8 @@ matters only when several answers are due together.
 
 Strangers: while a bot runs (or always, or never - you choose), each gets a few lines from the
 reply list at once, never the same line twice, then one goodbye line and silence for a while.
-Several messages in a row get one answer, not several.
+Several messages in a row get one answer, not several, and one person never gets two of these
+answers within 20 seconds.
 
 Trusted players (the names or ids you list) can instead send a command as the whole message:
     help [command]  status  where  players  pet  results  today  bag  drop  pause  resume  stop
@@ -36,7 +37,7 @@ import time
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, Protocol, TypeVar, TypeVarTuple
 
-from . import applog, jsonio, keepkeys, nearby, paths, settings, stats, trust
+from . import applog, chat, jsonio, keepkeys, nearby, paths, settings, stats, trust
 from .clock import CLOCK, Clock
 from .engine import follow, hazards, logout, poisonmap, team, zonewalk
 from .engine.bot import Bot, Stopped
@@ -54,8 +55,10 @@ REPLIES_FILE = os.path.join(MESSAGES_DIR, "replies.txt")
 GOODBYES_FILE = os.path.join(MESSAGES_DIR, "goodbyes.txt")
 AGENT_PMS = 16
 GAP = 2.1                    # seconds between two of our lines: the game refuses a second within 2 s
+REPLY_GAP = 20.0             # seconds at least between two automatic replies to one stranger
 LOOK_EVERY = 2.0             # seconds between looks for trusted players in view (`come` finds them later)
 WAIT = 1.0                   # longest a "tell me when a message comes" request is held open
+NOT_A_COMMAND = "- "         # before a line of ours that would read as a command (not_orders)
 
 DEFAULTS = {
     "pm_replies": "running",     # answer strangers: "running" (while a bot runs), "always", "never"
@@ -144,8 +147,8 @@ def details():
         "follow": _("follow: I stay with you, help the team fight and go where you go. A Priest or Sorceress heals the team. No buffs unless you send buff. Lost, I wait and teleport to the leader."),
         "unfollow": _("unfollow: I stop following you."),
         "buff": _("buff: while I follow you I keep my buffs up. buff off stops them again. Each new follow starts without buffs."),
-        "respawn": _("respawn crystal, map or city: how I come back when I die following you. I ask and wait; sent "
-                     "early it counts for every death. respawn ask: ask again."),
+        "respawn": _("respawn: how I come back when I die following you: respawn crystal, map or city. I ask and "
+                     "wait; sent early it counts for every death. respawn ask: ask again."),
         "add": _("add: I accept your application to join my team."),
         "leader": _("leader: I make you the leader of my team."),
         "leave": _("leave (or quit team): I leave the team I'm in."),
@@ -154,8 +157,8 @@ def details():
         "next": _("next: in a character chain, I stop here, this character counts as done today, and the next "
                   "one of the chain logs in and farms."),
         "quit": _("quit game: I close the game. Any run stops first. A plain quit means leave the team."),
-        "wait": _("wait 45: I log out for 45 minutes (wait alone: the minutes set in Uncle Farmer), then log back "
-                  "in and go on farming. Turned on in Uncle Farmer's private messages settings."),
+        "wait": _("wait: wait 45 logs me out for 45 minutes (wait alone: the minutes set in Uncle Farmer), then "
+                  "back in to farm. Turned on in Uncle Farmer's private messages settings."),
     }
 
 
@@ -257,6 +260,24 @@ def parse_command(text: str):
     return word, rest
 
 
+def not_orders(text: str) -> list[str]:
+    """A line the bot writes by itself, as it is queued: none of it may be read as a command by another of
+    the player's characters that trusts this one (parse_command). A long line is cut as the agent cuts it
+    (chat.parts), each part a message of its own, and one that would be a command goes behind a dash. Our
+    own sentences are worded not to need it; it is there for what they quote - a name, a plan, a word that
+    was typed - and for the player's own reply lines."""
+    text = " ".join(text.split())
+    if not any(parse_command(part) for part in chat.parts(text)):
+        return [text]           # whole: the agent cuts it the same way
+    lines: list[str] = []
+    while text:
+        mark = NOT_A_COMMAND if parse_command(chat.parts(text)[0]) else ""
+        line = chat.parts(mark + text)[0]
+        lines.append(line)
+        text = text[len(line) - len(mark):].strip()
+    return lines
+
+
 # ---------------------------------------------------------------- stranger replies
 T = TypeVar("T")
 Ts = TypeVarTuple("Ts")
@@ -277,32 +298,63 @@ class Host(Protocol):
     def unfollow(self, pid: int) -> str | None: ...
 
 
+def reply_delay(cfg: dict[str, Any]) -> tuple[float, float]:
+    """The shortest and the longest wait, in seconds, before a stranger is answered."""
+    lo, hi = (list(cfg.get("pm_delay") or []) + [0, 0])[:2]
+    return lo, max(lo, hi)
+
+
 class ReplyBook:
-    """Who has been answered, how often, and which lines are left for them."""
+    """Who has been answered, how often, and which lines are left for them.
+
+    Two of our replies to one person are REPLY_GAP apart at least. Their count starts over once the
+    goodbye's quiet time is past, or after a silence (nothing from them, nothing from us) longer than
+    that quiet time. The quiet time is never shorter than our own longest delay plus REPLY_GAP: of two
+    bots answering each other, at least one then reaches its goodbye and stays quiet, whatever their
+    settings."""
 
     def __init__(self) -> None:
         self.people: dict[str, dict[str, Any]] = {}
 
-    def answer(self, name: str, cfg: dict[str, Any], now: float | None=None, clock: Clock = CLOCK):
-        """The line for name's message now, or None to stay silent."""
+    def answer(self, name: str, cfg: dict[str, Any], now: float | None=None, clock: Clock = CLOCK,
+               wait: float = 0.0):
+        """The line for name's message now, to go in wait seconds, or None to stay silent."""
         now = now or clock.time()
         key = name.lower()
         p = self.people.get(key)
-        quiet = cfg["pm_quiet_minutes"] * 60
-        if p is None or now - p["last"] > quiet and now >= p["silent_until"]:
-            p = self.people[key] = {"count": 0, "last": now, "silent_until": 0, "left": []}
+        quiet = max(cfg["pm_quiet_minutes"] * 60, reply_delay(cfg)[1] + REPLY_GAP)
+        if p is None or now >= p["silent_until"] and (p["bye"] or now - p["last"] > quiet):
+            p = self.people[key] = {"count": 0, "last": now, "silent_until": 0, "left": [], "bye": False,
+                                    "replied": None, "waiting": False, "quiet": quiet}
         if now < p["silent_until"]:
             return None
         p["last"] = now
+        if p["replied"] is not None and now - p["replied"] < REPLY_GAP:
+            return None                   # too soon after the last one (or it hasn't even gone yet)
         p["count"] += 1
         if p["count"] <= cfg["pm_max_replies"]:
             if not p["left"]:
                 p["left"] = replies()
                 random.shuffle(p["left"])
-            return p["left"].pop() if p["left"] else None
-        p["silent_until"] = now + quiet
-        lines = goodbyes()
-        return random.choice(lines) if lines else None
+            line = p["left"].pop() if p["left"] else None
+        else:
+            p["bye"], p["quiet"], p["silent_until"] = True, quiet, now + wait + quiet
+            lines = goodbyes()
+            line = random.choice(lines) if lines else None
+        if line:
+            p["replied"], p["waiting"] = now + wait, True
+        return line
+
+    def sent(self, name: str, now: float) -> None:
+        """A line has gone to name: when it is our reply to them, the times count from now. (What the
+        player types to them while the reply waits goes before it is due, and is not one.)"""
+        p = self.people.get(name.lower())
+        if p is None or not p["waiting"] or now < p["replied"]:
+            return
+        p["waiting"] = False
+        p["replied"] = p["last"] = now
+        if p["bye"]:
+            p["silent_until"] = now + p["quiet"]
 
     def forget(self):
         self.people.clear()
@@ -470,11 +522,11 @@ class Messenger(threading.Thread):
             return
         if name.lower() in self.pending:
             return                              # one answer for a burst of messages
-        line = self.book.answer(name, cfg, clock=self.clock)
+        wait = random.uniform(*reply_delay(cfg))
+        line = self.book.answer(name, cfg, clock=self.clock, wait=wait)
         if line:
-            lo, hi = (list(cfg["pm_delay"]) + [0, 0])[:2]
             self.pending.add(name.lower())
-            self.send(pid_from, name, address(line, name, cfg), self.clock.time() + random.uniform(lo, max(lo, hi)))
+            self.send(pid_from, name, address(line, name, cfg), self.clock.time() + wait)
 
     def wait_for(self):
         """Seconds the next message request may wait: until the next queued line is due."""
@@ -484,15 +536,17 @@ class Messenger(threading.Thread):
             due = min(max(when, self.last_sent + GAP) for _to, _n, _t, when in self.outbox)
         return min(WAIT, max(0.0, due - self.clock.time()))
 
-    def send(self, to: int, name: str, text: str, when: float=0.0, first: bool=False):
+    def send(self, to: int, name: str, text: str, when: float=0.0, first: bool=False, typed: bool=False):
         """Queue a line. first: a trusted player's answer goes ahead of strangers' replies. A line
-        longer than the game's 200 characters is sent in parts by the agent (v35), in turn."""
-        item = (to, name, text, when)
+        longer than the game's 200 characters is sent in parts by the agent (v35), in turn. typed: the
+        player wrote it (the Chat window): it goes as it is, a command too. Every other line is the bot's
+        own, and is never one another character of ours would obey (not_orders)."""
+        items = [(to, name, line, when) for line in ([text] if typed else not_orders(text))]
         with self.outbox_lock:
             if first:
-                self.outbox.appendleft(item)
+                self.outbox.extendleft(reversed(items))
             else:
-                self.outbox.append(item)
+                self.outbox.extend(items)
 
     def queued(self) -> list[tuple[int, str, str, float]]:
         """The lines waiting, as they are now."""
@@ -511,6 +565,7 @@ class Messenger(threading.Thread):
         self.pending.discard(name.lower())
         r = self.agent().send("pm %d %s" % (to, text.replace("\n", " ")))
         self.last_sent = now
+        self.book.sent(name, now)
         self.say(_("message to {name}: {words}", name=name, words=text) if r == "sent"
                  else _("couldn't message {name}: {why}", name=name, why=r), private=True)
 
@@ -540,8 +595,8 @@ class Messenger(threading.Thread):
         if not word:
             hint = _("Send help and a command's name to hear what it does, for example: help follow")
             with self.outbox_lock:              # one go: another thread's answer can't land between the two
-                self.send(to, name, _("Commands: {list}", list=", ".join(COMMANDS)), first=True)
-                self.outbox.insert(1, (to, name, hint, 0.0))      # right after the list, ahead of other replies
+                self.send(to, name, hint, first=True)        # right after the list, ahead of other replies:
+                self.send(to, name, _("Commands: {list}", list=", ".join(COMMANDS)), first=True)  # queued before it
             return None
         word = ALIASES.get(word) or word
         if word == "quit" or word.startswith("quit "):
@@ -683,6 +738,10 @@ class Messenger(threading.Thread):
             if transfer_active is not None and self.host.call(transfer_active, self.pid) is True:
                 self.host.call(self.host.stop_bot, self.pid)     # between its two halves: the transfer itself
                 return _("Stopping the arnebia transfer.")
+            looking: Callable[[int], bool] | None = getattr(self.host, "looking_at_game", None)
+            if looking is not None and self.host.call(looking, self.pid) is True:
+                self.host.call(self.host.stop_bot, self.pid)     # a lost run's silent game: not carried on
+                return _("Stopping.")
             return _("The bot isn't running.")
         note = self._fusion_note()
         self.host.call(self.host.stop_bot, self.pid)
@@ -734,8 +793,12 @@ class Messenger(threading.Thread):
         bot = getattr(run, "bot", None) if run else None
         place = getattr(bot, "start_place", None) if run and not getattr(run, "walk", False) else None
         if place:
+            def gave_up(line: str) -> None:     # (the way back got stuck: whoever asked hears it too)
+                self.send(to, name, _("Stopped: {why}", why=line), first=True)
+
             def back(b: Bot):
                 b.end_place = ("place", place[0], [place[1], place[2]])
+                b.__dict__["home_asker"] = gave_up
                 done = Stopped(_("going back to where farming started, as {name} asked", name=name))
                 done.asked = True          # asked for: not the end of farming (no closing the game)
                 done.final = True          # asked once: no task may pass over it and go on
@@ -761,7 +824,7 @@ class Messenger(threading.Thread):
         def job(b: Bot):
             # stone: asked - a trusted player sent `home`: no stones box
             ok = b.go_home(tries=2)
-            self.send(to, name, _("Home.") if ok else _("The hearthstone didn't work."))
+            self.send(to, name, _("I'm home.") if ok else _("The hearthstone didn't work."))
             if ok and b is not self.idle_bot_ref:
                 done = Stopped(_("went home as {name} asked", name=name))
                 done.asked = True
@@ -781,7 +844,9 @@ class Messenger(threading.Thread):
 
         def job(bot: Bot):
             closer(bot)
-            done = Stopped(_("went to {name} as they asked", name=name))
+            short = getattr(bot, "come_short", False)       # (our walk to them gave up: follow.come_to)
+            done = Stopped(_("couldn't get to {npc}", npc=name) if short else
+                           _("went to {name} as they asked", name=name))
             done.stay = True              # the run ends beside them, not at its end place
             done.friend = name            # (a secret room isn't left when they are in it with us)
             done.final = True             # asked once: no task may pass over it and go on
@@ -868,6 +933,12 @@ class Messenger(threading.Thread):
             return None
         if ends is None:
             return word
+        waited = getattr(run, "bot", None) if run is not None else self.wait_bot or self.idle_bot_ref
+        if logout.account_held(waited):
+            # a wait over that stays out, its account or window in use: no minutes are left to tell
+            if logout.window_held(waited):
+                return _("{what} (waiting for its window to be free)", what=word)
+            return _("{what} (waiting for its account)", what=word)
         left = max(1, int((ends - self.clock.time()) / 60 + 0.99))
         return _("{what} ({n} min left)", what=word, n=left)
 
@@ -891,6 +962,7 @@ class Messenger(threading.Thread):
             end = self.clock.time() + 6
             while any(n == name for _t, n, _x, _w in self.queued()) and self.clock.time() < end:
                 self.clock.wait(bot.stop_event, 0.2)
+            bot.account_wait = lambda: self.account_wait(bot)
             logout.wait_out(bot, minutes, name, tell)
 
         if going_on:
@@ -915,14 +987,25 @@ class Messenger(threading.Thread):
             self.send(to, name, _("Got it: logging out for {n} minutes, then back in.", n=minutes), first=True)
             self.flush_now()
             mine = self.busy = ("wait", self.clock.time() + minutes * 60, None)
+            self.wait_bot = bot                  # (Uncle Farmer's Stop finds it while it goes)
             self.start_wait(job, bot, own, mine)
             handed = True
         finally:
             if not handed:
                 own.close()
+                self.wait_bot = None
                 if mine is not None and self.busy is mine:
                     self.busy = None
         return None
+
+    def account_wait(self, bot: Bot) -> str | None:
+        """Why a wait that is over can't log its character back in yet, as the window sees it (its account
+        is in use on its server): "" when it can, None when the window can't tell just now."""
+        ask: Callable[[int, str, object], tuple[str] | None] | None = getattr(self.host, "account_wait_for", None)
+        if ask is None:
+            return None
+        answer = self.host.call(ask, self.pid, str(getattr(bot, "profile_key", None) or ""), bot)
+        return answer[0] if isinstance(answer, tuple) else None
 
     def start_wait(self, job: Callable[[Bot], object], bot: Bot, own: OpenLink,
                    mine: tuple[str, float | None, Any]) -> None:
@@ -938,12 +1021,15 @@ class Messenger(threading.Thread):
                 applog.crash("pm wait %s" % self.pid)
             finally:
                 own.close()
+                if self.wait_bot is bot:
+                    self.wait_bot = None
                 if self.busy is mine:          # (a run that began meanwhile freed it, and may have its own action under way)
                     self.busy = None
         threading.Thread(target=work, daemon=True, name="unclefarmer-pm-wait-%d" % self.pid).start()
 
     idle_bot_ref: Bot | None = None
     wait_stop: threading.Event | None = None   # ends a wait this thread started while no run was going
+    wait_bot: Bot | None = None                # ... and its bot, while that wait goes
 
     def chore(self, job: Callable[[Bot], object], first: str | None, to: int, name: str,
               ends: float | None = None) -> str | None:

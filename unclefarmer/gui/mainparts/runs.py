@@ -2,24 +2,34 @@
 
 from __future__ import annotations
 
+import os
 import time
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import wx
 
-from ... import gameinstall, schedule, settings
+from ... import gameinstall, schedule, settings, speech
 from ...engine import logout, plan as plans, triggers
-from ...engine.runner import Run
-from ...engine.script import check as check_script, login_target
+from ...engine.runner import Run, account_in, same_login
+from ...engine.script import ScriptError, check as check_script, login_target
 from ...i18n import _
 from .. import agentfix
-from ..common import error, save_file
+from ..common import ask_warning, error, save_file
 from ..plan import plan_text
-from .base import FrameParts, Item, character_of, foreground_pid, profile_of, saved_item
+from .base import (FrameParts, Item, LoginStart, character_of, foreground_pid, foreground_window, profile_of,
+                   saved_item)
+from .keys import bring_forward
 from collections.abc import Callable
+
+if TYPE_CHECKING:
+    from ...engine import pfollow
 
 LOGIN_OPEN_RETRY = 90.0
 LOGIN_START_MOST = 240.0     # seconds a game we opened has to show its agent before it is closed
+LOGIN_TICK_MS = 10_000       # how often a script waiting for its character's game is tried again
+LOGIN_WAIT_MOST = 300.0      # seconds one waits for that game before it is given up
+# ... and for an account in use, before a run carried on, a chain's row or a transfer is given up: as a schedule does
+ACCOUNT_MOST = schedule.LATE.total_seconds()
 
 
 def waiting_games(frame: FrameParts) -> dict[int, str]:
@@ -30,6 +40,46 @@ def waiting_games(frame: FrameParts) -> dict[int, str]:
         return {}
     return {g[0]: str(getattr(bot_of(g[0]), "profile_key", None) or "") for g in frame.games
             if logout.waiting(bot_of(g[0])) is not None}
+
+
+def held_waits(frame: Any) -> set[int]:
+    """The games whose `wait` is over and waits itself for its account to be free (logout.account_held):
+    they hold no account, or two of them, or one and a chain, would wait for each other."""
+    bot_of: Callable[[int], Any] | None = getattr(frame, "waiting_bot", None)
+    if bot_of is None:
+        return set()
+    return {g[0] for g in frame.games if logout.account_held(bot_of(g[0]))}
+
+
+def idle_wait(frame: Any, pid: int | None) -> Any:
+    """The bot of that game's `wait` with no run going (the message thread's own): logging out, waiting or
+    logging back in, which Stop ends - one with a run started in its window since too (Stop every bot).
+    None when there is none, or it is ending already."""
+    if pid is None:
+        return None
+    bot = getattr(getattr(frame, "messengers", {}).get(pid), "wait_bot", None)
+    if bot is None and pid not in getattr(frame, "runs", {}):      # (a run's own wait ends with its run)
+        waiting_bot: Callable[[int], Any] | None = getattr(frame, "waiting_bot", None)
+        bot = waiting_bot(pid) if waiting_bot is not None else None
+    stop = getattr(bot, "stop_event", None)
+    return None if stop is not None and stop.is_set() else bot
+
+
+def idle_waits(frame: Any) -> list[int]:
+    """The games with such a wait."""
+    pids = {g[0] for g in frame.games} | set(getattr(frame, "messengers", {}))
+    return [pid for pid in sorted(pids) if idle_wait(frame, pid) is not None]
+
+
+def end_idle_waits(frame: Any, pid: int | None = None) -> bool:
+    """Stop: a `wait` with no run going ends there, the character staying logged out (or in, when it hadn't
+    left yet) - that game's, or all of them. Nothing else in the window would end it. True if there was one."""
+    games = [game for game in idle_waits(frame) if pid in (None, game)]
+    for game in games:
+        bot = idle_wait(frame, game)
+        bot.__dict__["wait_cancelled"] = True      # (one still in the game doesn't log out any more)
+        bot.stop_event.set()                       # (its thread says how it ended)
+    return bool(games)
 
 
 def starting_games(frame: FrameParts) -> list[int]:
@@ -53,6 +103,32 @@ def starting_games(frame: FrameParts) -> list[int]:
         else:
             out.append(pid)
     return out
+
+
+def new_holders(holders: list[tuple[str, bool]], held: frozenset[tuple[str, bool]]) -> list[str]:
+    """Those of the account's characters (account_holders) that have it since held was read: one held then
+    whose run has only stopped since is no new one."""
+    return [name for name, running in holders
+            if (name, running) not in held and (running or (name, True) not in held)]
+
+
+def ask_other_out(frame: Any, name: str, other: str) -> bool:
+    """Yes or No, No on a bare Enter: log this character in although another of its account is in on that
+    server, and would be put out of the game? The key may have been pressed in a game (Pause), so the
+    window is brought in front for the question, and what had the focus gets it back."""
+    back = foreground_window()
+    elsewhere = foreground_pid() != os.getpid() and hasattr(frame, "GetHandle")
+    if elsewhere:
+        if frame.IsIconized():
+            frame.Iconize(False)
+        frame.Raise()
+        bring_forward(frame.GetHandle())
+    try:
+        return ask_warning(frame, _("{other} is using the same account: logging {name} in would put {other} out "
+                                    "of the game. Log {name} in anyway?", other=other, name=name))
+    finally:
+        if elsewhere and back is not None:
+            bring_forward(back[0])
 
 
 def run_text_and_profile(item: Item, profile: str | None) -> tuple[str | None, str | None, str | None]:
@@ -87,11 +163,212 @@ def run_text_and_profile(item: Item, profile: str | None) -> tuple[str | None, s
     return text, profile or target, None
 
 
+def names_login(frame: Any, item: Item | None) -> bool:
+    """A script whose `login` line names its character: a start of it (F5, Start) needs no game and no
+    free one, as it runs in that character's game (_start_by_login)."""
+    if not item or item[0] != "script":
+        return False
+    try:
+        return bool(login_target(frame.item_text(item)))
+    except (OSError, ValueError, ScriptError):       # (one that can't be read or parsed)
+        return False
+
+
+def login_script(frame: Any, pid: int | None, item: Item | None) -> tuple[Item, str] | None:
+    """What a start by hand would run, when that is a script naming its character in a `login` line:
+    (the script, the character). None for anything else, or when something is wrong with it (the start
+    itself says what)."""
+    chosen: Item | None = item or frame.selected_item()
+    if chosen and not item and pid is not None:
+        chosen = frame._item_for_game(pid, chosen)     # the Pause key: what that game's character ran last
+    if not chosen or chosen[0] != "script":
+        return None
+    _text, login, problem = run_text_and_profile(chosen, None)
+    return (chosen, login) if login and not problem else None
+
+
+def signed_out_games(frame: FrameParts, profile: str, waits: dict[int, str], ours_only: bool = False) -> list[int]:
+    """The games at the login screen that this character may be logged in to: with no run, no chain's or
+    transfer's, and not one logged out for a while (waits). ours_only (a run carried on after its game
+    was lost): never a game the player has at its login screen - a login that failed there had that game
+    closed, by force, to open it again."""
+    ours: set[int] = getattr(frame, "our_games", set())
+    return [g[0] for g in frame.games if not g[1] and g[0] not in frame.runs and g[0] not in waits
+            and (not ours_only or g[0] in ours) and not chain_owns(frame, g[0], profile)]
+
+
+def saved_account(profile: str | None) -> str:
+    """The saved account this character was last seen on, in lower case; "" when none is known."""
+    email = settings.load_profile(profile).get("login_email") if profile else None
+    return email.lower() if isinstance(email, str) else ""
+
+
+def account_holders(frame: Any, profile: str, *, waiting_scripts: bool = True, queue: list[Any] | None = None,
+                    own_game: int | None = None) -> list[tuple[str, bool]]:
+    """The other characters that have this one's account on its server, each with whether a run plays it.
+    The game lets an account in once on each server: a second login puts the first one out, and the run it
+    had stops there. So one in an open game counts (but not in own_game, which is logged out first), and
+    one about to be logged in: logged out for a while, a run's, a run waiting to carry on (queue: those of
+    them to count, all by default), the character chain's or the arnebia transfer's of the moment (unless
+    that one, or a wait that is over, is itself waiting for the account), and (waiting_scripts) a script
+    waiting for its game."""
+    account = saved_account(profile)
+    if not account:
+        return []
+    server = settings.profile_server(profile)
+    in_games: list[tuple[str | None, bool]] = []
+    for pid, name, _where in frame.games:
+        if not name or pid == own_game:
+            continue
+        said, live = account_in(pid)       # (what the game says counts over what was saved for its character)
+        if same_login(account, server, said or saved_account(name), live or settings.profile_server(name)):
+            in_games.append((name, pid in frame.runs))
+    held = held_waits(frame)
+    coming: list[tuple[str | None, bool]] = [
+        *((key, False) for pid, key in waiting_games(frame).items() if pid not in held),
+        *((run.profile, True) for pid, run in frame.runs.items() if pid not in held),
+        *((row[0], False) for row in (getattr(frame, "carry_queue", ()) if queue is None else queue)),
+        *((key, False) for key in getattr(frame, "carry_closing", ()))]
+    if waiting_scripts:
+        coming += [(key, False) for key in getattr(frame, "login_starts", ())]
+    chain: Any = getattr(frame, "chain_state", None)
+    # (one whose row's lost game is being opened again is counted with the runs waiting to carry on; one
+    # whose game's run is a wait over, waiting for the account, waits for it too)
+    if (chain is not None and chain.current is not None and getattr(chain, "phase", "") != "held"
+            and not getattr(chain, "waiting", 0.0) and getattr(chain, "pid", None) not in held):
+        coming.append((chain.current.profile, False))
+    transfer: Any = getattr(frame, "transfer_job", None)
+    if (transfer is not None and getattr(transfer, "phase", "") != "held"
+            and getattr(transfer, "pid", None) not in held):
+        coming.append((transfer.character, False))
+    holders = in_games + [(key, running) for key, running in coming
+                          if key and same_login(account, server, saved_account(key), settings.profile_server(key))]
+    return [(key, running) for key, running in holders if key and not settings.is_profile_of(key, profile)]
+
+
+def account_user(frame: Any, profile: str, queue: list[Any] | None = None,
+                 own_game: int | None = None) -> str | None:
+    """Another character that has this one's account (account_holders), as the player knows it, or None."""
+    other = next(iter(account_holders(frame, profile, queue=queue, own_game=own_game)), None)
+    return settings.profile_display(other[0]) if other else None
+
+
+def login_wait(frame: Any, profile: str, who: str, queue: list[Any] | None = None) -> str | None:
+    """Why this character mustn't be logged in just now (a schedule, a run carried on), or None. Nothing
+    holds back one that is already in a game, or logs back in by itself: no login comes of it then."""
+    frame.refresh_games()
+    there = [*(name for _pid, name, _where in frame.games), *waiting_games(frame).values()]
+    if any(settings.is_profile_of(name, profile) for name in there):
+        return None
+    run = next((r for r in frame.runs.values() if settings.is_profile_of(r.profile, profile)), None)
+    if run is not None:     # logging in right now: a second login of it would put that one out
+        return _("{who}'s game is busy with {what}", who=who, what=run.title)
+    other = account_user(frame, profile, queue)
+    return _("{other} is using the same account", other=other) if other else None
+
+
+def game_login_wait(frame: Any, pid: int, profile: str) -> str | None:
+    """Why the character chain or the arnebia transfer mustn't log this character in to its own game
+    (pid) just now, or None: it is in another game, or on its way into one, or another character of its
+    account is. What is in the chain's or transfer's game itself is logged out first, and holds nothing;
+    nor does a run that waits for the account itself to carry on (it may be waiting for this very game's
+    character: the two would wait for each other until both were given up)."""
+    name = settings.profile_display(profile)
+    if any(game != pid and settings.is_profile_of(who, profile) for game, who, _where in frame.games):
+        return _("{name} is in another game", name=name)
+    if any(game != pid and settings.is_profile_of(who, profile) for game, who in waiting_games(frame).items()):
+        return _("{name} is logged out for a while and logs back in by itself", name=name)
+    run = next((r for game, r in frame.runs.items()
+                if game != pid and settings.is_profile_of(r.profile, profile)), None)
+    if run is not None:
+        return _("{who}'s game is busy with {what}", who=name, what=run.title)
+    held = getattr(frame, "carry_held", {})
+    queue = [row for row in getattr(frame, "carry_queue", ()) if row[0] not in held]
+    other = account_user(frame, profile, queue=queue, own_game=pid)
+    return _("{other} is using the same account", other=other) if other else None
+
+
+def wait_login_wait(frame: Any, pid: int, there: str | None, profile: str) -> str:
+    """Why a `wait` that is over mustn't log *profile* back in to game *pid*, where *there* is in now; ""
+    when it may. As game_login_wait, but a wait logs nothing out of its own game first: another character of
+    the account there counts too."""
+    why = game_login_wait(frame, pid, profile)
+    account = saved_account(profile)
+    if why is None and there and account:
+        said, live = account_in(pid)
+        if same_login(account, settings.profile_server(profile), said or saved_account(there),
+                      live or settings.profile_server(there)):
+            why = _("{other} is using the same account", other=settings.profile_display(there))
+    return why or ""
+
+
+def window_wait(frame: Any, pid: int, asking: object = None) -> str:
+    """Why a `wait` with no run going mustn't log its character back in to this window yet, though no other
+    character is in it: a run, a character chain or the arnebia transfer has it. "" when none does, and for
+    a run's own wait (asking: the bot that asks), which has its window - also beside a wait with no run."""
+    idle = getattr(getattr(frame, "messengers", {}).get(pid), "wait_bot", None)
+    if idle is None or (asking is not None and asking is not idle):
+        return ""
+    run = frame.runs.get(pid)
+    if run is not None:
+        return _("this window is busy with {what}", what=run.title)
+    if chain_hook(frame, "chain_active", pid) or chain_hook(frame, "transfer_active", pid):
+        return _("this window is in a character chain or an arnebia transfer")
+    return ""
+
+
+def opening_for(frame: FrameParts, profile: str) -> bool:
+    """Is a game on its way for this character (automatic_login_window opened one, or waits for one that
+    was opened)? A start waits for it; whatever else that answered is a refusal."""
+    waits = waiting_games(frame)
+    if any(settings.is_profile_of(key, profile) for key in waits.values()) or signed_out_games(frame, profile, waits):
+        return False
+    return profile in getattr(frame, "pending_logins", {}) or bool(starting_games(frame))
+
+
+def login_starts(frame: Any) -> dict[str, LoginStart]:
+    """{character: the script started by hand that waits for a game being opened}."""
+    waiting: dict[str, LoginStart] | None = getattr(frame, "login_starts", None)
+    if waiting is None:
+        waiting = frame.login_starts = {}
+    return waiting
+
+
+def window_taken(frame: Any, pid: int) -> None:
+    """A run starts in that game: a script asked there that runs or waits elsewhere is no longer what the
+    Pause key there stops."""
+    for run in frame.runs.values():
+        if getattr(run, "asked_from", None) == pid:
+            run.asked_from = None
+    for wait in login_starts(frame).values():
+        if wait.asked_from == pid:
+            wait.asked_from = 0                      # (0: no game; None is "asked with no game open")
+
+
+def note_last_run(frame: FrameParts, item: Item, name: str | None) -> None:
+    """A plan or script started is what its character ran last (a tool or a list isn't)."""
+    if item[0] not in ("plan", "script"):
+        return
+    frame.s["last_run"] = "%s:%s" % item
+    if name:
+        frame.s.setdefault("last_runs", {})[settings.stable_key(name)] = "%s:%s" % item
+    save_file(frame, settings.save_app, frame.s)      # a failed save must not stop the start
+
+
 def chain_hook(frame: object, name: str, *args: Any) -> Any:
     """A method of the window that a part may not have (the character chain's, the shutdown's...: a
     stand-in window has none), called; None without one."""
     fn = getattr(frame, name, None)
     return fn(*args) if callable(fn) else None
+
+
+def cancel_follow_walks(frame: object, pid: int | None = None) -> None:
+    """The walks of the follow key (engine/pfollow.py) end with the player's Stop: that game's, or all
+    of them; a stand-in window has none."""
+    keepers: dict[int, pfollow.Keeper] = getattr(frame, "follow_keys", {})
+    for game, keeper in keepers.items():
+        if pid is None or game == pid:
+            keeper.cancel()
 
 
 def chain_owns(frame: object, pid: int | None, profile: str | None = None) -> bool:
@@ -109,9 +386,14 @@ def owner_note(frame: object, pid: int | None, remote: bool = False) -> str:
 
 
 def stoppable(frame: object, pid: int | None) -> bool:
-    """Stop has something to stop on that game: a run, or a chain or transfer between its runs."""
+    """Stop has something to stop on that game: a run, a chain or transfer between its runs, or a look at
+    the silent game of a lost run - or anywhere, a script waiting for its character's game (there may be
+    no game yet), or a chain whose lost game is gone and not replaced yet."""
+    if getattr(frame, "login_starts", None) or chain_hook(frame, "chain_between_games"):
+        return True
     return pid is not None and (pid in getattr(frame, "runs", {}) or bool(chain_hook(frame, "chain_active", pid))
-                                or bool(chain_hook(frame, "transfer_active", pid)))
+                                or bool(chain_hook(frame, "transfer_active", pid))
+                                or bool(chain_hook(frame, "looking_at_game", pid)) or idle_wait(frame, pid) is not None)
 
 
 def game_busy(frame: Any, pid: int, profile: str | None) -> str | None:
@@ -146,6 +428,7 @@ class RunsMixin(FrameParts):
                                         max(0, min(self.plan_list.GetSelection(), len(self.items) - 1)))
         self.show_summary()
         self.restore_lost()          # a plan or script made again enables what its deletion had disabled
+        chain_hook(self, "update_buttons")     # (a `login` line added or taken out changes what can start)
 
     def selected_item(self) -> Item | None:
         """The plan chosen to run on the Bot tab."""
@@ -194,17 +477,26 @@ class RunsMixin(FrameParts):
 
     # ------------------------------------------------------------ running
     def update_buttons(self) -> None:
-        """The buttons follow the selected game: another game can be started while one runs."""
+        """The buttons follow the selected game: another game can be started while one runs. A script that
+        names its character (names_login) starts with no game or a busy one too, so the choice stays open
+        on a busy game when there is such a script."""
         pid = self.selected_pid()
         on = pid in self.runs
-        self.start_btn.Enable(pid is not None and not on and bool(self.items))
+        logins = on and any(names_login(self, item) for item in self.items)
+        self.what.Enable((not on or logins) and bool(self.items))
+        shown: tuple[int, str] | None = None
+        if pid is not None and on:
+            shown = (pid, self.runs[pid].title)
+            item = ("plan" if self.runs[pid].kind == "plan" else "script", self.runs[pid].title)
+            # what the game runs is shown; with the choice open, once: the player's pick stays after it
+            if item in self.items and (not logins or shown != getattr(self, "shown_run", None)):
+                self.what.SetSelection(self.items.index(item))
+        self.shown_run = shown
+        self.start_btn.Enable(bool(self.items) and (pid is not None and not on
+                                                    or names_login(self, self.selected_item())))
         self.stop_btn.Enable(stoppable(self, pid))      # a chain or transfer between its runs too
         self.sync_pause()
-        self.what.Enable(not on and bool(self.items))
-        if pid is not None and on:
-            item = ("plan" if self.runs[pid].kind == "plan" else "script", self.runs[pid].title)
-            if item in self.items:
-                self.what.SetSelection(self.items.index(item))
+
     def is_paused(self, pid: int | None) -> bool:
         run = self.runs.get(pid) if pid is not None else None
         return bool(run and run.bot is not None and run.bot.paused.is_set())
@@ -215,7 +507,9 @@ class RunsMixin(FrameParts):
         if pid is None:
             return None
         run = self.runs.get(pid)
-        bot = run.bot if run else getattr(self.messengers.get(pid), "idle_bot_ref", None)
+        messenger = self.messengers.get(pid)
+        # (its wait's own bot first: a chore of the message thread since would have taken idle_bot_ref)
+        bot = run.bot if run else getattr(messenger, "wait_bot", None) or getattr(messenger, "idle_bot_ref", None)
         return bot if logout.waiting(bot) is not None else None
 
     def sync_pause(self) -> None:
@@ -224,11 +518,14 @@ class RunsMixin(FrameParts):
         character logged out."""
         pid = self.selected_pid()
         run = self.runs.get(pid) if pid is not None else None
-        waiting = self.waiting_bot(pid) is not None
+        bot = self.waiting_bot(pid)
+        waiting = bot is not None
         label = _("&Log back in now") if waiting else _("Go &on") if self.is_paused(pid) else _("&Pause")
         if self.pause_btn.GetLabel() != label:
             self.pause_btn.SetLabel(label)
         self.pause_btn.Enable(waiting or bool(run and run.bot is not None))
+        # (a wait with no run starts and ends on the message thread: nothing else enables Stop for it)
+        self.stop_btn.Enable(stoppable(self, pid))
 
     def toggle_pause(self, pid: int | None = None) -> None:
         """Pause the run where it is - keys let go, the run not ended - or let a paused one go on.
@@ -237,7 +534,11 @@ class RunsMixin(FrameParts):
         run = self.runs.get(pid) if pid is not None else None
         waiting = self.waiting_bot(pid)
         if waiting is not None:
-            if logout.cut_short(waiting):
+            held = logout.account_held(waiting)
+            if held:        # (never over another character of the account: the key says why it stays out)
+                self.say(_("Still waiting to log back in: {why}", why=held), run)
+            else:
+                logout.cut_short(waiting)      # (False once the wait is over: it is logging in)
                 self.say(_("Logging back in now."), run)
             self.sync_pause()
             return
@@ -260,8 +561,30 @@ class RunsMixin(FrameParts):
             pid = self.selected_pid()
         if pid in self.runs:
             self.stop(pid)
-        else:
+        elif not self._stop_moved_script(pid):
             self.start(pid)
+
+    def _stop_moved_script(self, pid: int | None) -> bool:
+        """The Pause key in a game whose `login` script went to another one, or waits for one: pressed
+        again it stops it there, or cancels the wait, as when it ran in that very game. True if so."""
+        if pid is not None:
+            moved = next((game for game, run in self.runs.items() if getattr(run, "asked_from", None) == pid), None)
+            if moved is not None:
+                self.stop(moved)
+                return True
+        waiting = login_starts(self)
+        mine = [profile for profile, wait in waiting.items() if wait.asked_from == pid]
+        if not mine and waiting:
+            named = login_script(self, pid, None)       # what this press would start: waiting already
+            if named is not None and named[1] in waiting and waiting[named[1]].item == named[0]:
+                here = next((g[1] for g in self.games if g[0] == pid), None)
+                # (in its character's game, or one at the login screen, the press starts it now instead)
+                if pid is None or here and not settings.is_profile_of(here, named[1]):
+                    mine = [named[1]]
+        if not mine:
+            return False
+        chain_hook(self, "cancel_shutdown")
+        return self.cancel_login_starts(mine)
 
     def automatic_login_window(self, profile: str, ours_only: bool = False) -> tuple[int | None, str]:
         """Find a window for *profile*, opening exactly one if no usable client exists.
@@ -271,7 +594,6 @@ class RunsMixin(FrameParts):
         the identical guarded sequence.
         """
         self.refresh_games()
-        ours: set[int] = getattr(self, "our_games", set())
         pending = getattr(self, "pending_logins", None)
         if pending is None:
             pending = self.pending_logins = {}
@@ -286,10 +608,7 @@ class RunsMixin(FrameParts):
         label = settings.profile_display(profile)
         if any(settings.is_profile_of(key, profile) for key in waits.values()):
             return None, _("{name} is logged out for a while and logs back in by itself", name=label)
-        # ours_only (a run carried on after its game was lost): never a game the player has at its
-        # login screen - a login that failed there had that game closed, by force, to open it again
-        signed_out = [g[0] for g in self.games if not g[1] and g[0] not in self.runs and g[0] not in waits
-                      and (not ours_only or g[0] in ours) and not chain_owns(self, g[0], profile)]
+        signed_out = signed_out_games(self, profile, waits, ours_only)
         if len(signed_out) == 1:
             pending.pop(profile, None)
             return signed_out[0], ""
@@ -306,6 +625,215 @@ class RunsMixin(FrameParts):
             return None, problem
         pending[profile] = time.monotonic()
         return None, _("opening a game for {name}", name=label)
+
+    # ------------------------------------------------------------ a script that names its character
+    def _login_game(self, profile: str, picked: int | None) -> tuple[int | None, str]:
+        """The game for a script whose `login` line names profile: its character's own, else the picked one
+        when that is at the login screen, else what automatic_login_window finds or opens: (pid, why we
+        wait)."""
+        self.refresh_games()
+        names = {g[0]: g[1] for g in self.games}
+        if picked is not None and settings.is_profile_of(names.get(picked), profile):
+            return picked, ""
+        waits = waiting_games(self)
+        if picked is not None and settings.is_profile_of(waits.get(picked), profile):
+            return picked, ""           # logged out for a while in the picked game: that is its game
+        if not any(settings.is_profile_of(key, profile) for key in waits.values()):
+            # a run of that character still logging in shows nobody in its game: no second login of it
+            going = next((pid for pid, run in self.runs.items() if settings.is_profile_of(run.profile, profile)), None)
+            if going is not None:
+                return going, ""
+            if picked in signed_out_games(self, profile, waits) and not any(
+                    settings.is_profile_of(name, profile) for name in names.values()):
+                getattr(self, "pending_logins", {}).pop(profile, None)
+                return picked, ""
+        return self.automatic_login_window(profile)
+
+    def _may_log_in(self, profile: str, item: Item, picked: int | None) -> bool:
+        """Before a script started by hand connects its character: while another character of its account
+        is in on that server, asked Yes or No. True to go on: also when no login comes of it (it runs where
+        the character already is, or is on its way in), and when the script that waits for its game was
+        asked for with those characters there already."""
+        self.refresh_games()
+        there = [*(name for _pid, name, _where in self.games), *(run.profile for run in self.runs.values())]
+        if any(settings.is_profile_of(name, profile) for name in there):
+            return True
+        waits = waiting_games(self)
+        if (not (picked is not None and settings.is_profile_of(waits.get(picked), profile))
+                and any(settings.is_profile_of(key, profile) for key in waits.values())):
+            return True                          # it logs back in by itself: the start says so
+        signed_out = signed_out_games(self, profile, waits)
+        if len(signed_out) > 1 and picked not in signed_out:
+            return True                          # refused whatever the answer: which game is said
+        holders = account_holders(self, profile, waiting_scripts=False, queue=[])    # (those waiting will wait)
+        wait = login_starts(self).get(profile)
+        if wait is not None and wait.item == item:
+            new = set(new_holders(holders, wait.held))
+            holders = [h for h in holders if h[0] in new]
+        if not holders:
+            return True
+        if getattr(self, "asking_login", False):      # (a key pressed again while the question is up)
+            speech.speak(_("Close the open Uncle Farmer window first."))
+            return False
+        self.asking_login = True
+        try:
+            return ask_other_out(self, settings.profile_display(profile), settings.profile_display(holders[0][0]))
+        finally:
+            self.asking_login = False
+
+    def _start_by_login(self, pid: int | None, item: Item, login: str) -> str | None:
+        """A script started by hand whose `login` line names a character: it runs in that character's game
+        (docs/SCRIPTING.md), not in whichever one is picked (pid, or the selected one). While a game is
+        opened for it, it waits (login_tick)."""
+        picked = self.selected_pid() if pid is None else pid
+        if not self._may_log_in(login, item, picked):    # (before a game is opened for it)
+            return None
+        before: float | None = getattr(self, "pending_logins", {}).get(login)
+        game, waiting = self._login_game(login, picked)
+        if game is None:
+            self.say(waiting)
+            if opening_for(self, login):
+                after: float | None = getattr(self, "pending_logins", {}).get(login)
+                self._start_later(login, item, picked, opened=after is not None and after != before)
+            return None
+        run = self.runs.get(game)
+        if run is not None:        # its character's game is busy (the picked one too: F5 and Start come here)
+            error(self, _("{who}'s game is busy with {what}", who=settings.profile_display(login), what=run.title))
+            return None
+        old = login_starts(self).pop(login, None)    # (one that waited is started now...
+        if old is not None and old.item != item:
+            self._say_wont_start(login, old.item)    # ... or dropped for another one, said)
+        answer = self.start(game, item, profile=login)
+        run = self.runs.get(game)
+        if game != picked and run is not None:
+            run.asked_from = picked                  # the Pause key there still stops it
+            chain_hook(self, "select_game", game)    # Stop and Pause then act on what was just started
+        return answer
+
+    def _start_later(self, profile: str, item: Item, asked_from: int | None, opened: bool) -> None:
+        """Note a script whose character's game is on the way, for login_tick. opened: this press opened
+        that game."""
+        waiting = login_starts(self)
+        old = waiting.get(profile)
+        if old is not None:
+            if old.item != item:
+                self._say_wont_start(profile, old.item)  # one script waits for a character: the last asked for
+            opened = opened or (old.opened and bool(starting_games(self)))     # (the same game, still on its way)
+        waiting[profile] = LoginStart(item, self.clock.time(), asked_from, opened,
+                                      frozenset(account_holders(self, profile, waiting_scripts=False)))
+        timer: wx.Timer | None = getattr(self, "login_timer", None)
+        if timer is None:
+            timer = self.login_timer = wx.Timer(self)
+            self.Bind(wx.EVT_TIMER, lambda e: self.login_tick(), timer)
+        if not timer.IsRunning():
+            timer.Start(LOGIN_TICK_MS)
+        self.update_buttons()                        # Stop cancels it
+
+    def login_tick(self) -> None:
+        """The scripts waiting for their character's game: each one started once it is there."""
+        if self.destroyed or getattr(self, "updating", False):
+            return
+        waiting = login_starts(self)
+        now = self.clock.time()
+        for profile, wait in list(waiting.items()):
+            why = self._start_waiting(profile, wait)
+            if why is None:
+                waiting.pop(profile, None)
+            elif now - wait.since >= LOGIN_WAIT_MOST:
+                waiting.pop(profile, None)
+                self._say_not_started(profile, wait.item, why or _(
+                    "the game opened for logging in wasn't ready after {n} min", n=round(LOGIN_WAIT_MOST / 60)))
+        if not waiting:
+            timer: wx.Timer | None = getattr(self, "login_timer", None)
+            if timer is not None:
+                timer.Stop()
+            self.update_buttons()
+
+    def _start_waiting(self, profile: str, wait: LoginStart) -> str | None:
+        """Start one that waited: None once it is dealt with (started, or given up and said), else why it
+        still waits ("": its game is only on the way). Nobody is pressing a key now, unlike at the start
+        by hand that asked for it: no character is logged in over one that took the account since."""
+        item = wait.item
+        run = next((r for r in self.runs.values() if settings.is_profile_of(r.profile, profile)), None)
+        if run is not None:                          # its character was started meanwhile
+            if run.title != item[1]:                 # ... with something else: never this one after it
+                self._say_not_started(profile, item, _("{who}'s game is busy with {what}",
+                                                       who=settings.profile_display(profile), what=run.title))
+            return None
+        self.refresh_games()
+        pid = next((g[0] for g in self.games if settings.is_profile_of(g[1], profile)), None)
+        if pid is None:                              # a login is still to come
+            holders = account_holders(self, profile, waiting_scripts=False)
+            new = next(iter(new_holders(holders, wait.held)), None)
+            if new is not None:
+                self._say_not_started(profile, item, _("{other} is using the same account",
+                                                       other=settings.profile_display(new)))
+                return None
+            pid, why, give_up = self._awaited_game(profile, wait)
+            if give_up:
+                self._say_not_started(profile, item, why)
+                return None
+            if pid is None:
+                return why
+        asked_from = wait.asked_from
+        answer = self.start(pid, item, remote=True, profile=profile)     # (no message box: this is a timer)
+        run = self.runs.get(pid)
+        if run is None or run.title != item[1]:
+            self._say_not_started(profile, item, answer or _("it didn't start"))
+            return None
+        if pid != asked_from:
+            run.asked_from = asked_from              # the Pause key there still stops it
+        if self.selected_pid() not in self.runs:     # (never off a game whose run the player is on)
+            chain_hook(self, "select_game", pid)     # Stop and Pause then act on what was just started
+        return None
+
+    def _awaited_game(self, profile: str, wait: LoginStart) -> tuple[int | None, str, bool]:
+        """The signed-out game for a script that waits: (pid, why there is none yet, whether to give
+        up). One game at most is opened for it: closed by the player, or taken by another character, it
+        is not replaced by one more."""
+        label = settings.profile_display(profile)
+        waits = waiting_games(self)
+        if any(settings.is_profile_of(key, profile) for key in waits.values()):
+            return None, _("{name} is logged out for a while and logs back in by itself", name=label), False
+        signed_out = signed_out_games(self, profile, waits)
+        if len(signed_out) == 1:
+            getattr(self, "pending_logins", {}).pop(profile, None)
+            return signed_out[0], "", False
+        if signed_out:
+            return None, _("{name} has more than one signed-out game; close the extras or log in first",
+                           name=label), False
+        if starting_games(self):
+            return None, "", False
+        if wait.opened:
+            return None, _("the game opened for logging in was closed, or is in use"), True
+        before: float | None = getattr(self, "pending_logins", {}).get(profile)
+        pid, why = self.automatic_login_window(profile)     # (it waited for another's game: its own now)
+        if pid is not None:
+            return pid, "", False
+        after: float | None = getattr(self, "pending_logins", {}).get(profile)
+        if after is None:
+            return None, why, True                          # it can't be opened
+        wait.opened = after != before
+        return None, "", False
+
+    def _say_not_started(self, profile: str, item: Item, why: str) -> None:
+        self.say(_("Couldn't start {what} for {name}: {why}", what=self.item_label(item),
+                   name=settings.profile_display(profile), why=why), event=True)
+
+    def _say_wont_start(self, profile: str, item: Item) -> None:
+        self.say(_("{what} for {name} won't start.", what=self.item_label(item),
+                   name=settings.profile_display(profile)))
+
+    def cancel_login_starts(self, only: list[str] | None = None) -> bool:
+        """Stop: the scripts waiting for their character's game won't start (only: just those
+        characters'). True if any was."""
+        waiting = login_starts(self)
+        gone = [profile for profile in waiting if only is None or profile in only]
+        for profile in gone:
+            self._say_wont_start(profile, waiting.pop(profile).item)
+        if gone:
+            self.update_buttons()
+        return bool(gone)
 
     def _game_to_start(self, profile: str | None) -> tuple[int | None, str]:
         """The selected game, else the character's own (opening one to log in): (pid, why we wait)."""
@@ -343,6 +871,10 @@ class RunsMixin(FrameParts):
                 return text
             error(self, text)
             return None
+        if not remote and profile is None and resume_row is None:     # by hand: F5, Start, the Pause key
+            named = login_script(self, pid, item)
+            if named is not None:
+                return self._start_by_login(pid, *named)
         given = item
         wanted = profile                 # the scheduled character, before a script's login can name one
         item = item or self.selected_item()
@@ -374,11 +906,7 @@ class RunsMixin(FrameParts):
             if problem or text is None:
                 return fail(problem or _("Couldn't open it."))
         name = next((g[1] for g in self.games if g[0] == pid), None)
-        if item[0] in ("plan", "script"):
-            self.s["last_run"] = "%s:%s" % item
-            if name:
-                self.s.setdefault("last_runs", {})[settings.stable_key(name)] = "%s:%s" % item
-            save_file(self, settings.save_app, self.s)      # a failed save must not stop the start
+        note_last_run(self, item, name)
         run = Run(text, item[1], pid, self.on_log, self.on_done, clock=self.clock)
         run.locate = self.locate
         run.last_seen = self.last_seen
@@ -387,9 +915,12 @@ class RunsMixin(FrameParts):
         run.resume_row = resume_row
         run.character = settings.profile_name(name) or None   # for the log until the run reads it from the game itself
         run.profile = profile or name
-        # a private-message start names no character: the one in that game now
-        run.expected_profile = (profile or name or None) if remote else None
+        # the character named (a schedule, a `login` line), never another one; a private-message start
+        # names none: the one in that game now
+        run.expected_profile = (profile or name or None) if remote or wanted else None
         chain_hook(self, "chain_adopt", run)   # Run, Character chain: its row's run (before it can end)
+        window_taken(self, pid)
+        chain_hook(self, "drop_silent_look", pid, run.profile)
         self.runs[pid] = run
         self.last_line[pid] = _("Starting")
         self.label_games()
@@ -439,6 +970,8 @@ class RunsMixin(FrameParts):
         run.profile = expect or self.character(pid)
         run.expected_profile = expect or profile_of(snap)    # a menu tool: who is in at the click
         run.character = settings.profile_name(run.profile) or None
+        window_taken(self, pid)
+        chain_hook(self, "drop_silent_look", pid, run.profile)
         self.runs[pid] = run
         self.last_line[pid] = _("Starting")
         self.label_games()
@@ -465,6 +998,8 @@ class RunsMixin(FrameParts):
         run.profile = self.character(pid)
         run.expected_profile = run.profile
         run.character = settings.profile_name(run.profile) or None
+        window_taken(self, pid)
+        chain_hook(self, "drop_silent_look", pid, run.profile)
         self.runs[pid] = run
         self.last_line[pid] = _("Starting")
         self.label_games()
@@ -510,6 +1045,10 @@ class RunsMixin(FrameParts):
     def stop(self, pid: int | None = None) -> None:
         which = self.selected_pid() if pid is None else pid
         run = self.runs.get(which) if which is not None else None
+        looked = False
+        if which is not None:
+            cancel_follow_walks(self, which)    # a walk of the follow key is no run
+            looked = bool(chain_hook(self, "cancel_silent_look", which))    # nor a look at a lost run's game
         if run:
             chain_hook(self, "cancel_shutdown")
             self.say(_("Stopping"), run)
@@ -520,6 +1059,14 @@ class RunsMixin(FrameParts):
         elif which is not None and chain_hook(self, "transfer_active", which):
             chain_hook(self, "cancel_shutdown")
             chain_hook(self, "cancel_transfer")    # the arnebia transfer, between its two halves
+        elif which is not None and end_idle_waits(self, which):
+            chain_hook(self, "cancel_shutdown")
+        elif chain_hook(self, "chain_between_games"):
+            chain_hook(self, "cancel_shutdown")
+            chain_hook(self, "cancel_chain")   # its game is gone: Stop anywhere is for it
+        elif pid is None and not looked and getattr(self, "login_starts", None):
+            chain_hook(self, "cancel_shutdown")
+            chain_hook(self, "cancel_login_starts")   # the Stop button: a script waiting for its game
 
     def stop_all(self) -> None:
         """Every bot, and every run waiting to carry on: a game the player closed by hand was
@@ -529,6 +1076,9 @@ class RunsMixin(FrameParts):
         cancelled = bool(chain_hook(self, "cancel_chain")) or cancelled
         cancelled = bool(chain_hook(self, "cancel_transfer")) or cancelled
         cancelled = bool(chain_hook(self, "cancel_waiting_schedules")) or cancelled
+        cancelled = bool(chain_hook(self, "cancel_login_starts")) or cancelled
+        cancelled = end_idle_waits(self) or cancelled
+        cancel_follow_walks(self)               # (a walk of the follow key is no run)
         if not self.runs:
             if not cancelled:
                 self.say(_("No bot is running."))

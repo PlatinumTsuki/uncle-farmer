@@ -20,6 +20,7 @@ from unclefarmer.gui.mainparts import transfer as part
 
 PAYER, MAIN = "Hero\x1fS1\x1f100", "Bob\x1fS1\x1f200"
 PAIR = transfer.pair_key(PAYER, MAIN)
+OTHER_SERVER = "Bob\x1fS2\x1f200"
 
 
 class FakeRun:
@@ -86,7 +87,8 @@ class Frame:
 
 
 for name in ("start_transfer", "cancel_transfer", "transfer_later", "transfer_step", "transfer_logged_out",
-             "transfer_run_ended", "transfer_tick", "transfer_over", "transfer_owns", "transfer_active"):
+             "transfer_run_ended", "transfer_tick", "transfer_over", "transfer_owns", "transfer_active",
+             "transfer_hold"):
     setattr(Frame, name, getattr(part.TransferMixin, name))
 
 
@@ -126,6 +128,23 @@ def test_nothing_set_up_says_so() -> None:
     f = Frame(PAYER)
     assert "Set the arnebia transfer up first" in f.start_transfer()
     assert f.transfer_job is None
+
+
+def test_it_refuses_to_start_between_two_servers(later: list[Any]) -> None:
+    transfer.save_settings({**transfer.DEFAULTS, "payer": PAYER, "receiver": OTHER_SERVER})   # (saved before)
+    f = Frame(PAYER)
+    why = f.start_transfer()
+    go(later)
+    assert "two different servers, which don't share the Soul Storehouse" in why
+    assert f.transfer_job is None and f.halves == [] and f.logged_out == []
+
+
+def test_it_starts_when_one_server_isn_t_known(later: list[Any]) -> None:
+    transfer.save_settings({**transfer.DEFAULTS, "payer": "Hero\x1f100", "receiver": OTHER_SERVER})
+    f = Frame("Hero\x1f100")
+    f.start_transfer()
+    go(later)
+    assert f.halves == [("give", "Hero\x1f100")]
 
 
 def test_the_payer_goes_first_then_the_main_character_after_logging_the_payer_out(later: list[Any]) -> None:
@@ -351,6 +370,31 @@ def test_the_window_refuses_settings_that_can_t_run(monkeypatch: pytest.MonkeyPa
         d.receiver_gang.SetValue(gang)
         assert not d.save()
         assert shown and expect in shown[0]
+        d.Destroy()
+    finally:
+        host.Destroy()
+        del app
+
+
+def test_the_window_refuses_two_characters_of_different_servers(monkeypatch: pytest.MonkeyPatch) -> None:
+    wx = pytest.importorskip("wx")
+    from unclefarmer.gui import transfer as window
+    app = wx.GetApp() or wx.App(False)
+    _profiles()
+    q = settings.load_profile(OTHER_SERVER)
+    q.update(login_email="me@example.com", scan={"class": "Priest", "level": 100})
+    settings.save_profile(OTHER_SERVER, q)
+    shown: list[str] = []
+    monkeypatch.setattr(window, "error", lambda parent, text: shown.append(text))
+    host = wx.Frame(None)
+    try:
+        d = window.TransferDialog(host, [PAYER, OTHER_SERVER])
+        d.payer.SetSelection(0)
+        d.receiver.SetSelection(1)
+        d.refresh()
+        assert not d.save()
+        assert shown and "two different servers" in shown[0]
+        assert transfer.load_settings()["receiver"] == MAIN       # nothing was saved over what was there
         d.Destroy()
     finally:
         host.Destroy()

@@ -15,6 +15,7 @@ from ...link import AgentError, AgentLink, agents, character_in, games, server_n
 from .. import agentfix
 from ..common import error, first_selected, select_row
 from .base import SNAP_FRESH, FrameParts, Game, duration_text, out_of, process_instance, profile_of, saved_item
+from .carryon import forget_look
 from typing import Any
 
 UNAVAILABLE_RETRY = 15.0   # seconds between quiet checks of an agent that didn't answer the last refresh
@@ -95,6 +96,7 @@ class GamesMixin(FrameParts):
         if self.destroyed or not any(game[:2] == (pid, profile) for game in self.games):
             return
         self.killing_games.add(pid)
+        forget_look(self, pid)          # a lost run whose silent game is being looked at: not opened again
         run = self.runs.get(pid)
         if run is not None:
             run.closed_by_force = True      # its own "stopped: lost the connection" isn't spoken: _game_killed says it
@@ -140,8 +142,15 @@ class GamesMixin(FrameParts):
     def game_row(self, game: Game) -> tuple[str, str, str]:
         pid, name, where = game
         run = self.runs.get(pid)
-        until = logout.waiting(self.waiting_bot(pid))
-        if until is not None:
+        bot = self.waiting_bot(pid)
+        until = logout.waiting(bot)
+        if logout.window_held(bot) and logout.account_held(bot):
+            # (the row may name the character now played there: who waits is said)
+            waits = str(getattr(bot, "profile_key", None) or "")
+            state = _("{name} waits for this window to log back in", name=settings.profile_display(waits))
+        elif logout.account_held(bot):
+            state = _("Logged out: waiting for its account to be free")
+        elif until is not None:
             state = _("Logged out for a while ({n} min left)", n=max(1, int((until - self.clock.time()) / 60 + 0.99)))
         elif not run:
             state = _("Stopped")
@@ -428,6 +437,7 @@ class GamesMixin(FrameParts):
                            (_("1 game, bot running") if running else _("1 game, bot stopped")))
         self.keep_names()
         self.keep_messengers()
+        self.keep_follow_keys()
         self.keep_chats()
         if not self.games:
             self.keep_silent()      # forgets the games that closed: no look at the window in front for a dead one

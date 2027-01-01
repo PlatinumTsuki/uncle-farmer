@@ -30,6 +30,7 @@ def window(monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[gui.ChatFrame, Any
     host.notices = notices
     host.say = notices.append
     host.cached = returning(None)
+    host.character = returning("Hero")
     frame = gui.ChatFrame(cast("FrameParts", host), 77, "Hero")
     windows[77] = frame
     yield frame, host, feed
@@ -162,7 +163,8 @@ def test_private_reply_remembers_recipient_and_filters_private_messages(window: 
     sent: list[tuple[int, str, str]] = []
     class Messenger:
         ready = True
-        def send(self, id: int, name: str, text: str, *, first: bool) -> None:
+        def send(self, id: int, name: str, text: str, *, first: bool, typed: bool) -> None:
+            assert typed                                     # the player's own words: sent as written
             sent.append((id, name, text))
     host.messengers[77] = Messenger()
     frame.pm_text.SetValue("yes")
@@ -184,7 +186,7 @@ def test_keyboard_context_menu_has_reply_and_filter_actions(window: Any, monkeyp
     evt = wx.ContextMenuEvent(wx.EVT_CONTEXT_MENU.typeId)
     evt.SetPosition(wx.DefaultPosition)
     frame.message_menu(evt, False)
-    assert labels == ["Reply", "Add to filter list"]
+    assert labels == ["Reply", "Private message to this player", "Add to filter list"]
 
 
 def test_filter_manager_shows_reasons_and_restores_all_matches(window: Any) -> None:

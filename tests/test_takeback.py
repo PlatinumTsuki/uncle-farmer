@@ -425,6 +425,40 @@ def test_our_own_games_are_asked_who_has_the_account(monkeypatch: pytest.MonkeyP
     assert run._ours_has_it() is True
 
 
+@pytest.mark.parametrize("mine, theirs, busy", [
+    ("S1", 2, False),       # the account's other server: both can be in
+    ("S1", 1, True), ("S2", 2, True),
+    ("S1", None, True),     # a game that can't tell its server counts as the same one
+    ("", 2, True),          # ... and so does a character whose server isn't known
+])
+def test_the_account_is_ours_only_on_the_same_server(monkeypatch: pytest.MonkeyPatch, mine: str,
+                                                     theirs: int | None, busy: bool) -> None:
+    run, _lines = reconnecting(monkeypatch, ReconnectLink())
+    run.profile = settings.character_profile("Hero", 7, mine)
+
+    def saved(_name: str) -> dict[str, str]:
+        return {"login_email": "hero@example.com"}
+    monkeypatch.setattr(settings, "load_profile", saved)
+    monkeypatch.setattr(R, "agents", lambda: [(1, 8, "s")])
+
+    class Other:
+        def __init__(self, pid: int, timeout: float) -> None:
+            pass
+
+        def __enter__(self) -> Other:
+            return self
+
+        def __exit__(self, *_exc: object) -> None:
+            pass
+
+        def json(self, line: str) -> dict[str, Any]:
+            if line == "server":
+                return {"ok": True} if theirs is None else {"ok": True, "chosen_server": theirs}
+            return {"email": "hero@example.com"} if line == "loginaccount" else {"id": 6}
+    monkeypatch.setattr(R, "AgentLink", Other)
+    assert run._ours_has_it() is busy
+
+
 def test_a_banned_account_keeps_no_place(monkeypatch: pytest.MonkeyPatch) -> None:
     cleared: list[object] = []
     monkeypatch.setattr(R.resume, "clear", cleared.append)

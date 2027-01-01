@@ -725,6 +725,11 @@ def test_a_first_start_or_another_failure_doesnt_wait(monkeypatch: pytest.Monkey
     run.resume_row = None                                               # started by the player: told at once
     with pytest.raises(Stopped):
         run._login_saved_character(ReconnectLink(), R.AGENT_LOGIN)      # type: ignore[arg-type]
+    # the chain's new try of a row, given the place of its lost run: no game was opened for it
+    run, _lines, waits = carried_on(monkeypatch, ["the server doesn't answer"])
+    run.place_only = True
+    with pytest.raises(Stopped):
+        run._login_saved_character(ReconnectLink(), R.AGENT_LOGIN)      # type: ignore[arg-type]
     assert waits == []
 
 

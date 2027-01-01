@@ -1,7 +1,8 @@
 """Scheduled plans, scripts, tools and trigger sequences: one shared timer and run lifecycle.
 
 A scheduled plan or script is started by start(), the Start button's own path, in the game its
-character is logged in to; schedule.Scheduler decides when, and keeps it from running twice.
+character is logged in to; schedule.Scheduler decides when, and keeps it from running twice. Where
+that needs a login, it waits while the character's account is in use (login_wait).
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from ...engine.runner import Run
 from ...i18n import _
 from ..schedules import SchedulesDialog
 from .base import FrameParts, profile_of
-from .runs import chain_owns, owner_note
+from .runs import chain_owns, login_wait, owner_note
 
 TICK_MS = 20_000          # how often the schedules are looked at
 
@@ -70,6 +71,9 @@ class SchedulingMixin(FrameParts):
                                  settings.profile_name(profile).casefold())]
         target = candidates[0] if len(candidates) == 1 else None
         if target:
+            held = login_wait(self, target, s["character"])     # (before a game is opened for it)
+            if held is not None:
+                return schedule.WAIT, held
             pid, waiting = self.automatic_login_window(target)
             if pid is None:
                 return schedule.WAIT, waiting
@@ -109,6 +113,9 @@ class SchedulingMixin(FrameParts):
             outcome = "stopped"
         tally = getattr(run, "tally", None)
         detail = reason
+        waited = getattr(run, "server_waited", 0.0)
+        if waited:
+            detail = _("{why}; waited {n} min for the server", why=reason, n=max(1, round(waited / 60)))
         if tally is not None:
             try:
                 detail += "; " + stats.short(tally.result(), tally.drop_left)

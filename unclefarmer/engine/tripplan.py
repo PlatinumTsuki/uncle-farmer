@@ -20,10 +20,10 @@ from collections.abc import Callable, Hashable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from .. import dangerzones, jsonio, travel
+from .. import atlas, dangerzones, jsonio, travel
 from ..errors import carry_on
 from ..link import AgentError, AgentLink, server_name
-from . import combos, teleskill
+from . import beasts, combos, teleskill
 
 Cell = tuple[float, float]
 How = Literal["planned", "walked", "gang_exit"]
@@ -40,7 +40,9 @@ class Reading:
     too_high: the rides that turned the character away for its level; cast_barred: no skill can be
     cast from the map we stand on (a poisoned map without its talent), so the spells are for the way
     once off it; cast_from: None, or the only maps the skill is to be cast from, further on
-    (travel.plan's: given up among monsters, engine/teleshield.py)."""
+    (travel.plan's: given up among monsters, engine/teleshield.py); can_cross: asked only when the way
+    found steps into a poisoned map to get past it - can it be crossed (its talent, or a fusion beast
+    to get on)? None: not asked, the way is taken as it is."""
 
     rows: Sequence[travel.Row] | None = None
     spells: tuple[travel.Spell, ...] = ()
@@ -48,6 +50,7 @@ class Reading:
     too_high: frozenset[Hashable] = frozenset()
     cast_barred: bool = False
     cast_from: frozenset[int] | None = None
+    can_cross: Callable[[], bool] | None = None
 
     @property
     def purse(self) -> int | None:
@@ -88,6 +91,25 @@ def above_level(legs: Sequence[travel.Leg], level: int) -> list[travel.Leg]:
     return [leg for leg in legs if leg["do"] == "npc" and needs.get(leg["id"], 0) > level]
 
 
+def into_poison(legs: Sequence[travel.Leg]) -> bool:
+    """A leg steps through a door into a poisoned map."""
+    return any(leg["do"] == "exit" and dangerzones.poisoned(leg.get("dest")) is not None for leg in legs)
+
+
+def poisoned_doors() -> set[Hashable]:
+    """Every door into a poisoned map, as a plan's avoid takes them."""
+    return {("exit", mid, i) for mid, info in atlas.maps().items()
+            for i, e in enumerate(info.get("exits", [])) if dangerzones.poisoned(e.get("dest")) is not None}
+
+
+def round_wanted(legs: travel.Plan, here_map: int, goal_map: int, can_cross: Callable[[], bool] | None) -> bool:
+    """The way steps into a poisoned map only to get past it, and the character can't cross it: a way
+    round is to be looked for. Taken because it is the shortest, it would end at that door, a fare
+    already spent."""
+    return (legs is not None and can_cross is not None and dangerzones.poisoned(here_map) is None
+            and dangerzones.poisoned(goal_map) is None and into_poison(legs) and not can_cross())
+
+
 def trip(p: Mapping[str, Any], here_map: int, me: Mapping[str, Any], goal_map: int, goal_cell: Sequence[float] | None,
          avoid: set[Hashable], read: Callable[[], Reading],
          above: Callable[[list[travel.Leg], int], set[Hashable]] | None = None) -> Trip:
@@ -112,9 +134,10 @@ def trip(p: Mapping[str, Any], here_map: int, me: Mapping[str, Any], goal_map: i
         return {leg["id"] for leg in above_level(legs, lvl)}
     check = above or silent
 
-    def plan_from(mid: int, cell: Sequence[float], spells: tuple[travel.Spell, ...]) -> travel.Plan:
+    def plan_from(mid: int, cell: Sequence[float], spells: tuple[travel.Spell, ...],
+                  out: set[Hashable]) -> travel.Plan:
         while True:
-            legs = travel.plan_for_profile(p, mid, cell, goal_map, goal_cell, avoid=avoid, too_high=too_high,
+            legs = travel.plan_for_profile(p, mid, cell, goal_map, goal_cell, avoid=out, too_high=too_high,
                                            bag=reading.rows, arnebia=reading.purse, spells=spells, vip=reading.vip,
                                            cast_from=reading.cast_from)
             over = check(legs or [], level)
@@ -122,15 +145,24 @@ def trip(p: Mapping[str, Any], here_map: int, me: Mapping[str, Any], goal_map: i
                 return legs
             too_high.update(over)    # each time round leaves out one more ride at least
 
-    legs = plan_from(here_map, here, () if reading.cast_barred else reading.spells)
-    weighed = not reading.cast_barred
-    if reading.cast_barred and reading.spells and legs:
-        land = travel.arrival_of(legs[0])
-        if land is not None and land[0] != here_map:
-            rest = plan_from(land[0], land[1], reading.spells)
-            if rest is not None:
-                legs, weighed = [legs[0], *rest], True
-    walked = legs is not None and travel.walking_first(p, here_map, here, goal_map, goal_cell, avoid=avoid) is not None
+    def way(out: set[Hashable]) -> tuple[travel.Plan, bool]:
+        legs = plan_from(here_map, here, () if reading.cast_barred else reading.spells, out)
+        if reading.cast_barred and reading.spells and legs:
+            land = travel.arrival_of(legs[0])
+            if land is not None and land[0] != here_map:
+                rest = plan_from(land[0], land[1], reading.spells, out)
+                if rest is not None:
+                    return [legs[0], *rest], True
+        return legs, not reading.cast_barred
+
+    out = avoid
+    legs, weighed = way(out)
+    if round_wanted(legs, here_map, goal_map, reading.can_cross):
+        shut = avoid | poisoned_doors()
+        other, other_weighed = way(shut)
+        if other is not None and not into_poison(other):     # (no way round: it stops at the door, saying why)
+            out, legs, weighed = shut, other, other_weighed
+    walked = legs is not None and travel.walking_first(p, here_map, here, goal_map, goal_cell, avoid=out) is not None
     return Trip(legs, "walked" if walked else "planned", weighed)
 
 
@@ -190,6 +222,17 @@ def game_talents(pid: int, timeout: float = 1.5) -> set[str] | None:
     return combos.active_talents(reply)
 
 
+def game_beasts(pid: int, timeout: float = 1.5) -> list[dict[str, Any]] | None:
+    """The fusion beasts of game pid (`mem beasts`), on a short connection of its own as game_skills;
+    None when they can't be read. Never raises."""
+    try:
+        with AgentLink(pid=pid, timeout=timeout) as link:
+            reply: Any = link.json("mem beasts")
+    except (AgentError, OSError, ValueError):
+        return None
+    return [r for r in reply if jsonio.is_object(r) and "name" in r] if jsonio.is_array(reply) else None
+
+
 def game_state(pid: int, timeout: float = 1.5) -> dict[str, Any] | None:
     """The lean reading of a game (`mem state`: map, self, entities; no bag) on a short connection of
     its own, with its server. For when the full reading fails: it fails whole when only the bag can't be
@@ -208,13 +251,16 @@ def game_state(pid: int, timeout: float = 1.5) -> dict[str, Any] | None:
 
 def from_game(p: Mapping[str, Any], snap: Mapping[str, Any], *, who: str,
               skills: Callable[[], list[str] | None] | None,
-              talents: Callable[[], set[str] | None] | None = None) -> tuple[Reading, Gaps]:
+              talents: Callable[[], set[str] | None] | None = None,
+              rides: Callable[[], list[dict[str, Any]] | None] | None = None) -> tuple[Reading, Gaps]:
     """The Reading for a game's snapshot (`mem`: the bag is in it) and the profile p of the character
     in it, with what couldn't be got. who: that character's profile key (the places its teleport skill
     learned are kept under it). skills: reads the teleport skills of the game (None: no way to), asked
     only when the settings let a trip use them and the class could have one; when it fails the skills
     of the profile's last scan stand in, and only without those are they said to be unread. talents:
-    reads the game's activated talents, asked only on a map poisoned all over (_casting_barred)."""
+    reads the game's activated talents, asked on a map poisoned all over (_casting_barred) and for a
+    way that would cross one. rides: reads the fusion beasts (`mem beasts`), for such a way only
+    (None: no way to, so the way is taken as it is)."""
     bag: object = snap.get("bag")
     rows: list[travel.Row] | None = [r for r in bag if jsonio.is_object(r)] if jsonio.is_array(bag) else None
     vip = bool(p.get("vip", False))
@@ -233,7 +279,15 @@ def from_game(p: Mapping[str, Any], snap: Mapping[str, Any], *, who: str,
             except Exception as e:      # a learned-places file that can't be read: plan without them
                 carry_on(e, "reading the teleport places")
                 unread = True
-    return Reading(rows, spells, vip, cast_barred=barred), Gaps(bag=rows is None, skills=unread)
+    def can_cross() -> bool:      # as the trip asks it (botparts/travel.can_cross_poison)
+        active = talents() if talents is not None else None
+        if active is not None and dangerzones.POLSON.talent in active:
+            return True
+        have = rides() if rides is not None else None
+        return have is None or beasts.carries(beasts.described(have), {})    # (unread: as planned)
+
+    reading = Reading(rows, spells, vip, cast_barred=barred, can_cross=None if rides is None else can_cross)
+    return reading, Gaps(bag=rows is None, skills=unread)
 
 
 def _casting_barred(snap: Mapping[str, Any], talents: Callable[[], set[str] | None] | None) -> bool:

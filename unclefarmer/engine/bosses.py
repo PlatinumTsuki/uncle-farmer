@@ -11,11 +11,13 @@ them, by hand. Check its names against the game's text with
 
 The game files say nothing about when a boss appears, so the bot goes by what it sees: a boss in
 sight is never a target, nor is anything close to it, the patrol keeps clear of it, and the bot
-walks off when one comes within boss_distance steps (0: off). A boss that keeps coming back
+walks off when one comes within boss_distance steps (0: off), some classes raising their own skills
+on the way (engine/bossflight). A boss that keeps coming back
 (boss_walk_offs walk-offs in five minutes, 3 unless the player chose otherwise, or nowhere further
-off to go) is left behind for a while, unless boss_leave is off: out through a door far from it, a
-wait on the other side (boss_away_first seconds, doubled each time it is still there on the way
-back, up to boss_away_most), and back to farming - at once when the game says the boss is dead.
+off to go) is left behind for a while, unless boss_leave is off: out through a door far from it (the
+walk there going round it, as a walk-off does), a wait on the other side (boss_away_first seconds,
+doubled each time it is still there on the way back, up to boss_away_most), and back to farming - at
+once when the game says the boss is dead.
 With boss_away_farm the bot fights what it meets on the way to the door and farms the map it waits on
 - near where it came onto it for a short wait, further for a longer one, most maps whole for a wait of
 20 minutes (FarmingMixin.away_leash), the way back always short next to the wait - a field or a road
@@ -49,20 +51,26 @@ import json
 import math
 import os
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Container, Sequence
 from typing import Any, TYPE_CHECKING, cast
 
-from .. import applog, atlas, chat, jsonio, paths
-from . import fieldnotes, poisonmap
+from .. import applog, atlas, chat, jsonio, paths, settings
+from ..atlaslib import cell_on
+from . import fieldnotes, hazards, keepoff, poisonmap
 from ..i18n import _
 from ..link import AgentError
 from .botparts.base import LosingFight, Respawned, snap_map
 
 if TYPE_CHECKING:
+    from ..atlaslib import Cell, MapModel
+    from .bossflight import Flight
     from .bot import Bot
 
 DESCRIPTION = re.compile(r"^([^;]{2,60}); level (\d+) super monster;")
+# ... the same in the game's own files, where the level may be a placeholder or nothing
+SUPER = re.compile(r"^([^;]{2,60});\s*level\b[^;]*\bsuper monster\b", re.I)
 FILE = os.path.join(paths.DATA, "bosses.json")
+_super: tuple[str, frozenset[str]] | None = None   # (the game folder read, the names its text calls super)
 _names: dict[str, int] | None = None
 _deaths: tuple[dict[str, re.Pattern[str]], list[str]] | None = None   # (death lines, what is wrong with them)
 
@@ -81,6 +89,8 @@ DEATH_CHANNEL = 34     # the game's news channel, which says a boss's death (dea
 NEWS_EVERY = 3.0       # seconds between looks at the news during a wait away
 DEATH_SHOWS = 5.0      # seconds a boss the game said is dead may still look alive in front of us
 STUCK_FOR = 30.0       # seconds no fight or walk is broken off for a boss after keep_away found nothing to do
+GOOD_GAIN = 8.0        # keep_away: a spot this much further from the threats, with a way round them, will do
+LEAST_GAIN = 3.0       # ...and one this much further is still taken before a way that runs past them
 BOSS_DEATH_WINDOW = 120.0   # a boss's hit on us this long before we were back from a death: it killed us
 BOSS_LAST_HIT = 15.0   # seconds between a boss's last hit and the last hit of all for that boss to be the killer
 BOXED_SEEN = 15.0      # seconds a boss gone from sight still boxes the patrol in (boxed_in)
@@ -125,9 +135,20 @@ def names() -> dict[str, int]:
     return _names
 
 
+def is_dungeon_boss(e: dict[str, Any]) -> bool:
+    """A boss met in a dungeon: any super monster of the game's (is_super), a field boss's name too,
+    which needs no game folder."""
+    return is_boss(e) or is_super(e)
+
+
 def _key(name: object) -> str:
     """A boss's name as data/bosses.json holds it: lower case, single spaces."""
     return " ".join(str(name or "").split()).lower()
+
+
+def _listed(e: dict[str, Any], table: Container[str]) -> bool:
+    """A being's name is in table: as shown, or as the server sent it (a language pack may reword it)."""
+    return _key(e.get("name")) in table or _key(e.get("server_name")) in table
 
 
 _TOKEN = re.compile(r"\w+|[^\w\s]")      # a word, or one sign
@@ -191,7 +212,34 @@ def deaths() -> dict[str, re.Pattern[str]]:
 
 
 def is_boss(e: dict[str, Any]) -> bool:
-    return e.get("kind") == "monster" and _key(e.get("name")) in names()
+    return e.get("kind") == "monster" and _listed(e, names())
+
+
+def super_monsters() -> frozenset[str]:
+    """The names (lower case) the game's own text calls "super monster" (its list of beings,
+    language/english/more/role_description_npc.txt in the player's game folder): the field bosses,
+    and the bosses of the dungeons and the events. Both lines of an entry count, the server's name and
+    the language pack's. Empty while the file can't be read: no such monster is known then."""
+    global _super
+    folder = str(settings.load_app().get("game_folder") or "")
+    if _super is not None and _super[0] == folder:
+        return _super[1]
+    found: set[str] = set()
+    if folder:
+        try:
+            with open(os.path.join(folder, "language", "english", "more", "role_description_npc.txt"),
+                      encoding="utf-8-sig", errors="replace") as f:
+                found = {_key(m.group(1)) for line in f if (m := SUPER.match(line.strip()))}
+        except OSError:
+            return frozenset()          # (not kept: read again at the next ask)
+    _super = (folder, frozenset(found))
+    return _super[1]
+
+
+def is_super(e: dict[str, Any]) -> bool:
+    """A monster the game calls "super": in a dungeon, that is its boss (the field bosses, which the
+    bot keeps away from, are is_boss's)."""
+    return e.get("kind") == "monster" and _listed(e, super_monsters())
 
 
 def is_demonized_elite(e: dict[str, Any]) -> bool:
@@ -249,8 +297,9 @@ def _seen(bot: Bot) -> dict[int, Seen]:
 def note(bot: Bot, act: str, boss: dict[str, Any], dist: float | None, map_id: int | None = None) -> None:
     """A decision about a boss to the field log (kind "boss"): what was done - "walk-off", "leave",
     "stuck" (nowhere further off, no way out), "fight", "walk" (a fight or a patrol walk broken
-    off), "boxed in" (no patrol cell clear of it), "death wait" - and how far it stood. Before
-    these, a player's week of deaths by a boss could not say where the boss had been."""
+    off), "boxed in" (no patrol cell clear of it), "death wait", "hide" and "jump" (the class's
+    skills on a walk-off, bossflight) - and how far it stood. Before these, a player's week of
+    deaths by a boss could not say where the boss had been."""
     applog.field({"kind": "boss", "who": getattr(bot, "character", None),
                   "map": map_id if map_id is not None else getattr(bot, "farming_on", None),
                   "name": boss.get("name"), "dist": None if dist is None else round(dist, 1), "act": act})
@@ -301,7 +350,8 @@ def player_no_go(bot: object) -> list[tuple[float, float, float]]:
 def keep_away(bot: Bot, snap: dict[str, Any], map_id: int, area: Sequence[float] | None,
               done: Callable[[], bool] | None = None, leave: bool = True) -> bool:
     """A boss within boss_distance of us, or a demonized elite within ELITE_KEEP (skip_demonized_elites,
-    and not one attacking us): walk to the reachable spot furthest from them (the farm area first).
+    and not one attacking us): walk to the reachable spot furthest from them (the farm area first),
+    by a way that goes round them, not past them (keepoff).
     A boss we keep walking off from - boss_walk_offs times within FLEE_WINDOW, or with nowhere
     further off to go - is left behind for a while instead (leave_for_a_while), unless boss_leave
     is off: then it is farmed on, away from it, as an elite is. done: the farm's own end (its
@@ -337,13 +387,38 @@ def keep_away(bot: Bot, snap: dict[str, Any], map_id: int, area: Sequence[float]
     if boss and leave:
         flees.append(now)
         note(bot, "walk-off", boss[0], dist(boss), map_id)
+    _walk_off(bot, map_id, area, best, boss[0] if boss else None)
+    return True
+
+
+def _walk_off(bot: Bot, map_id: int, area: Sequence[float] | None, best: tuple[int, int],
+              boss: dict[str, Any] | None) -> None:
+    """The walk to the spot away, the class raising its own skills on the way from a boss
+    (bossflight): after its hide or jump, on again while a boss or elite is still close (the same
+    walk-off)."""
+    from . import bossflight
+    flight = bossflight.start(bot, boss) if boss is not None else None
 
     def far_enough(_me: dict[str, Any]) -> bool:
+        if flight is not None and flight.short_of_hide:
+            return False          # (on past the boss's reach for the hide, with a short boss_distance)
         s = bot.snap()
         return not _near(bot, s, s["self"])
-    with bot.timed("search"):
-        bot.walk_to(best, near=far_enough)
-    return True
+    near = flight.near(far_enough) if flight is not None else far_enough
+    with bot.timed("search"), keepoff.around(bot, _way_round(bot)), bossflight.walking(bot, flight):
+        bot.walk_to(best, near=near)
+        for _stop in range(bossflight.STOPS):
+            if flight is None or not flight.act():
+                return
+            s = bot.snap()
+            close = _near(bot, s, s["self"])
+            if not close:
+                return
+            threats = [t[0] for t in _near(bot, s, s["self"], everyone=True)]
+            again = _furthest(bot, map_id, area, s["self"], threats, max(k for _e, k in close))
+            if again is None:
+                return
+            bot.walk_to(again, near=near)
 
 
 def _tell(bot: Bot, e: dict[str, Any], keep: float, n: int) -> None:
@@ -474,21 +549,70 @@ def threatened(bot: Bot, snap: dict[str, Any]) -> bool:
     return bool(_near(bot, snap, snap["self"]))
 
 
+def _threats(bot: Bot, snap: dict[str, Any]) -> list[keepoff.Threat]:
+    """(x, y, steps kept) of every boss and elite in sight that is kept away from."""
+    return [(e["x"], e["y"], float(k)) for e, k in _near(bot, snap, snap["self"], everyone=True)]
+
+
+def _way_round(bot: Bot, left: tuple[int, dict[str, Any], float] | None = None) -> keepoff.Planner:
+    """The walk away from them is planned round them (keepoff), where they stand when it is planned -
+    and planned again after a hit, a pause or someone in the way. left: (map, boss, steps kept) of the
+    boss its map is left for, kept round where it was last seen while it is out of sight (the patrol it
+    boxed in)."""
+    def plan(m: MapModel, here: Cell, goal: Cell) -> MapModel:
+        snap = bot.snap()
+        threats = _threats(bot, snap)
+        if left is not None and snap_map(snap) == left[0]:
+            _mid, boss, keep = left
+            if all(_key(b.get("name")) != _key(boss.get("name")) for b in in_sight(snap)):
+                threats.append((float(boss["x"]), float(boss["y"]), keep))
+        for ring in keepoff.rings(m, here, threats):
+            if keepoff.reached(ring, ring.steps_arr(here), goal):
+                return ring
+        return m
+    return plan
+
+
 def _furthest(bot: Bot, map_id: int, area: Sequence[float] | None, me: dict[str, Any],
               threats: list[dict[str, Any]], keep: float) -> tuple[int, int] | None:
-    """The reachable cell, of a few drawn at random, furthest from every threat - None when none is
-    further from them than where we stand."""
+    """The cell, of a few drawn at random, furthest from every threat that we can walk to round them
+    (keepoff.rings), on our side of the nearest one before any past it: the widest way round that takes
+    us well away (out of the kept steps, or GOOD_GAIN further), else any way round that takes us
+    LEAST_GAIN further; with no way round at all, the furthest of them by whatever way there is. None
+    when none is further from them than where we stand."""
+    round_them = [(t["x"], t["y"], float(keep)) for t in threats]
     def spacing(c: Sequence[float]) -> float:
         return min(math.hypot(c[0] - x["x"], c[1] - x["y"]) for x in threats)
     radius = int(keep) + 20
     mine = player_no_go(bot)
-    cells = [c for c in (bot.random_cell(map_id, area, me, radius=radius, clear_of=mine) for _i in range(12)) if c]
+    cells = [c for c in (bot.random_cell(map_id, area, me, radius=radius, clear_of=mine) for _i in range(24)) if c]
     if area:
-        cells += [c for c in (bot.random_cell(map_id, None, me, radius=radius, clear_of=mine) for _i in range(8)) if c]
+        cells += [c for c in (bot.random_cell(map_id, None, me, radius=radius, clear_of=mine) for _i in range(16)) if c]
     if not cells:
         return None
+    stand = spacing((me["x"], me["y"]))
+    m = hazards.ground(bot, map_id)
+    here = keepoff.here_cell(m, me)
+    closest = min(round_them, key=lambda t: math.hypot(t[0] - here[0], t[1] - here[1]))
+    def ours(c: Sequence[float]) -> bool:
+        return keepoff.near_side(c, closest, here)
+    little: tuple[int, int] | None = None
+    for ring in keepoff.rings(m, here, round_them):
+        field = ring.steps_arr(here)
+        found = [c for c in cells if keepoff.reached(ring, field, c)]
+        for group in ([c for c in found if ours(c)], found):
+            if not group:
+                continue
+            best = max(group, key=spacing)
+            if spacing(best) >= min(keep, stand + GOOD_GAIN):
+                return best
+            if spacing(best) >= stand + LEAST_GAIN and (
+                    little is None or (ours(best), spacing(best)) > (ours(little), spacing(little))):
+                little = best
+    if little is not None:
+        return little
     best = max(cells, key=spacing)
-    return best if spacing(best) > spacing((me["x"], me["y"])) else None
+    return best if spacing(best) > stand else None
 
 
 def walk_offs(p: dict[str, Any]) -> int:
@@ -540,7 +664,7 @@ def way_out(map_id: int, me: dict[str, Any], boss: dict[str, Any], keep: float,
     accepts. prefer(map): a door to such a map is taken instead when it is at most DOOR_DETOUR steps
     further (a map the wait can farm)."""
     m = atlas.model(map_id)
-    mx, my = int(me["x"]), int(me["y"])
+    mx, my = cell_on(m, me["x"], me["y"])
     ours = m.comp_of(mx, my) if m.ok(mx, my) else None
     doors: list[dict[str, Any]] = []
     for e in m.exits:
@@ -597,11 +721,15 @@ def leave_for_a_while(bot: Bot, map_id: int, boss: dict[str, Any], keep: float,
               boss=boss["name"], map=atlas.label(dest), n=int(wait)), speak=True)
     note(bot, "leave", boss, math.hypot(boss["x"] - me["x"], boss["y"] - me["y"]), map_id)
     cell = (door["stand"][0], door["stand"][1])
-    with bot.timed("search"):
+    from . import bossflight
+    # (the class's own skills on the way, when we do walk off from a boss close by)
+    flight = bossflight.start(bot, boss) if math.hypot(boss["x"] - me["x"], boss["y"] - me["y"]) < keep else None
+    with bot.timed("search"), keepoff.around(bot, _way_round(bot, (map_id, boss, keep))):
         # Through the door chosen above: travel alone takes the shortest way to that map, which on
         # a map with two doors to it may be the one by the boss. The planned way only if the walk
-        # to the door didn't take us there.
-        walked = bot.leave_fighting(cell) if farm else bot.walk_to(cell, map_change=True)
+        # to the door didn't take us there. Both go round the boss, as a walk-off does.
+        with bossflight.walking(bot, flight):
+            walked = bot.leave_fighting(cell) if farm else _to_door(bot, cell, flight)
         if walked != "map" or bot.map_id() != dest:
             bot.travel(dest)
     if bot.map_id() == map_id:
@@ -638,6 +766,17 @@ def leave_for_a_while(bot: Bot, map_id: int, boss: dict[str, Any], keep: float,
             bot.travel(map_id)
     bot.set_modes()
     return True
+
+
+def _to_door(bot: Bot, cell: tuple[float, float], flight: Flight | None) -> str:
+    """The walk to a door that fights nothing on the way, stopped only for the class's hide or jump."""
+    from . import bossflight
+    near = flight.near() if flight is not None else None
+    for _stop in range(bossflight.STOPS):
+        walked = bot.walk_to(cell, map_change=True, near=near)
+        if walked != "near" or flight is None or not flight.act():
+            return walked
+    return bot.walk_to(cell, map_change=True)
 
 
 def boxed_in(bot: Bot, snap: dict[str, Any], map_id: int, done: Callable[[], bool] | None = None) -> bool:

@@ -99,14 +99,18 @@ class Play:
 
     def __init__(self, book: SkillBook, talents: Collection[str]) -> None:
         self.book = book
-        self.most = COMBO_MOST + (2 if DETERMINATION in talents else 0)
-        self.seal_fate = SEAL_FATE in talents
+        self.set_talents(talents)
         self.crit_until = 0.0
         self.streak = 0
         self.streak_at = -1e9
         self.hold_since: float | None = None   # when the saving for Shriek began (None: not saving)
         self.spend_until = 0.0                 # saved too long: spend until then
         self.told: set[str] = set()            # lines said once a run
+
+    def set_talents(self, talents: Collection[str]) -> None:
+        """What the activated talents change: the size of the combo bar, Seal Fate's extra combo."""
+        self.most = COMBO_MOST + (2 if DETERMINATION in talents else 0)
+        self.seal_fate = SEAL_FATE in talents
 
     # ---------------------------------------------------------------- what the game told us
     def cast(self, name: str, t: float, crit: bool) -> None:

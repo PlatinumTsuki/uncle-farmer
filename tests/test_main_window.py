@@ -19,6 +19,7 @@ import pytest
 wx = pytest.importorskip("wx")
 
 from unclefarmer import chat, messages, scan, settings, speech, stats, tones  # noqa: E402
+from unclefarmer.engine import pfollow  # noqa: E402
 from unclefarmer.gui import main  # noqa: E402
 from unclefarmer.gui.mainparts import gamespeech, games as games_part, results as results_part, runs as runs_part, talk as talk_part  # noqa: E402
 from unclefarmer.gui.mainparts.base import LOG_LIMIT, SNAP_FRESH  # noqa: E402
@@ -96,6 +97,7 @@ class Win:
         self.unavailable_agents: dict[int, tuple[int, str]] = {}
         self.runs = dict(runs or {})
         self.messengers: dict[int, Any] = {}       # a game's messenger, or the test's stand-in for one
+        self.follow_keys: dict[int, Any] = {}
         self.chats: dict[int, Any] = {}
         self.chat_windows: dict[int, Any] = {}
         self.items: list[Any] = []
@@ -434,6 +436,22 @@ def test_stop_every_bot() -> None:
     assert [r.stops for r in runs.values()] == [1, 1]
 
 
+def test_stop_also_ends_the_walks_of_the_follow_key() -> None:
+    class Keeper:
+        cancelled = 0
+
+        def cancel(self) -> None:
+            self.cancelled += 1
+
+    w = Win(runs={1: FakeRun(1)})
+    w.follow_keys = {1: Keeper(), 2: Keeper()}
+    runs_part.RunsMixin.stop(cast(Any, w), 1)                   # (Win.stop only records)
+    assert [k.cancelled for k in w.follow_keys.values()] == [1, 0]
+    w.runs = {}
+    w.stop_all()                                                # a walk is no run
+    assert [k.cancelled for k in w.follow_keys.values()] == [2, 1]
+
+
 def test_log_lines_say_whose_they_are_once_there_are_two_games() -> None:
     w = Win(games=[(1, "Ali", "")])
     assert not w.tagged()
@@ -556,6 +574,29 @@ def test_nothing_is_read_or_played_while_that_game_is_in_front(monkeypatch: pyte
     assert played == [] and spoken == []
 
 
+def test_with_two_games_each_chat_line_read_starts_with_the_character(
+        monkeypatch: pytest.MonkeyPatch, spoken: list[Any]) -> None:
+    monkeypatch.setattr(talk_part, "foreground_pid", stand_in(talk_part.foreground_pid, lambda: None))
+    ali = settings.character_profile("Ali", 2905, "S1")
+    w = Win(games=[(1, ali, ""), (2, "Sara", ""), (3, "", "")], s={"chat_read": "always", "chat_speak": ["4", "3"]})
+    team = {"channel": "4", "name": "Kim", "text": "need heals", "when": 0}
+    for pid in (1, 2, 3):                                     # one team line, heard by each game: read for each
+        w.chat_line(pid, team)
+    assert spoken == ["Ali: Team, Kim: need heals", "Sara: Team, Kim: need heals", "game 3: Team, Kim: need heals"]
+    spoken.clear()
+    own = {"channel": "3", "name": "Ali", "text": "hi all", "when": 0}
+    w.chat_line(1, own)                                       # what we said ourselves: not read by that game
+    w.chat_line(2, own)
+    assert spoken == ["Sara: Gang, Ali: hi all"]
+
+
+def test_with_two_games_the_bot_s_lines_and_private_messages_say_the_name(spoken: list[Any]) -> None:
+    w = Win(games=[(1, "Ali", ""), (2, "Sara", "")])
+    w._note("message from Kim: hi", True, "Sara", private=True)
+    w._append("12:00:00  stuck", True, FakeRun(pid=1, character="Ali"))
+    assert spoken == ["Sara: message from Kim: hi", "Ali: stuck"]
+
+
 def test_each_game_gets_one_messenger_and_one_chat_feed(monkeypatch: pytest.MonkeyPatch) -> None:
     class Fake:
         made: ClassVar[list[int]] = []
@@ -575,6 +616,7 @@ def test_each_game_gets_one_messenger_and_one_chat_feed(monkeypatch: pytest.Monk
 
     monkeypatch.setattr(messages, "Messenger", Fake)
     monkeypatch.setattr(chat, "Feed", Fake)
+    monkeypatch.setattr(pfollow, "Keeper", Fake)
     w = Win(games=[(1, "Ali", ""), (2, "Sara", "")])
     w.keep_messengers()
     w.keep_chats()
@@ -585,12 +627,14 @@ def test_each_game_gets_one_messenger_and_one_chat_feed(monkeypatch: pytest.Monk
     w.keep_messengers()
     assert sorted(w.messengers) == [1] and gone.stopped
     assert Fake.made.count(1) == 2                         # one messenger and one feed, never again
-    services = [*w.messengers.values(), *w.chats.values()]
+    w.keep_follow_keys()
+    assert sorted(w.follow_keys) == [1]
+    services = [*w.messengers.values(), *w.chats.values(), *w.follow_keys.values()]
     w.games = []
     monkeypatch.setattr(games_part, "agents", returning([]))
     w.poll = types.MethodType(games_part.GamesMixin.poll, w)
     w.poll()
-    assert not w.messengers and not w.chats and all(service.stopped for service in services)
+    assert not w.messengers and not w.chats and not w.follow_keys and all(service.stopped for service in services)
     assert w.status_text == "0 games, 0 bots running"
 
 
@@ -813,6 +857,13 @@ def test_a_start_from_inside_a_game_runs_the_last_plans_own_steps(monkeypatch: p
     frame.runs = {}
     assert runs_part.RunsMixin.start(frame, 1) == "Starting wolves."    # another one selected
     assert made == [("steps of wolves", "wolves"), ("steps of wolves", "wolves")]
+    taken: list[tuple[int, str | None]] = []          # a run started takes a looked-at silent game over
+
+    def drop_silent_look(pid: int, character: str | None) -> None:
+        taken.append((pid, character))
+    frame.drop_silent_look, frame.runs = drop_silent_look, {}
+    runs_part.RunsMixin.start(frame, 1)
+    assert taken == [(1, "Ali")]
 
 
 def test_a_game_that_was_slow_once_comes_back_to_the_list(monkeypatch: pytest.MonkeyPatch) -> None:

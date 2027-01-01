@@ -14,6 +14,7 @@ from ..i18n import _
 
 DESC = re.compile(r"recover\s+(\d+(?:\.\d+)?)\s*%\s*max\s*(hp|mp)\s*and\s*(\d+)\s*points?\b.*?"
                   r"(\d+(?:\.\d+)?)\s*seconds?\s*cd", re.I | re.S)
+CD_MARGIN = 0.3        # seconds past a potion's own cooldown before the next one: never pressed sooner
 LOWEST_MARK = 30.0     # never wait below this for a potion, whatever the numbers say
 HIGHEST_MARK = 97.0    # nor drink above this (a tiny potion on a huge HP pool)
 FALLBACK_MARK = 80.0   # a potion the game hasn't described yet

@@ -66,7 +66,7 @@ class Recorded(Messenger):
     def command(self, to: int, name: str, word: str, rest: str) -> None:
         self.commands.append(word)
 
-    def send(self, to: int, name: str, text: str, when: float = 0.0, first: bool = False) -> None:
+    def send(self, to: int, name: str, text: str, when: float = 0.0, first: bool = False, typed: bool = False) -> None:
         self.sent.append(text)
 
 

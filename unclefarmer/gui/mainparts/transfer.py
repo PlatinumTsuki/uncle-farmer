@@ -25,6 +25,7 @@ from ...i18n import _
 from ...link import AgentLink
 from .base import FrameParts
 from .chain import NEXT_MS
+from .runs import ACCOUNT_MOST, chain_hook, game_login_wait
 
 
 STEP_MS = 3000                 # between one half's end and the next step
@@ -41,7 +42,9 @@ class Job:
     """A going transfer, on one game."""
     pid: int
     pair: str
-    phase: str = ""            # "", "logout", "run"
+    phase: str = ""            # "", "logout", "run", "waiting" (the merchant), "held" (the account in use)
+    held: float = 0.0          # "held": since when
+    held_why: str = ""         # ... and what was last said of it
     side: str = ""             # the half going: give | take
     character: str = ""        # whose half it is (a profile key)
     stop: threading.Event = field(default_factory=threading.Event)    # set when the transfer is cancelled
@@ -88,6 +91,9 @@ class TransferMixin(FrameParts):
         cfg = transfer.load_settings()
         if not cfg["payer"] or not cfg["receiver"]:
             return _("Set the arnebia transfer up first: Tools, Arnebia transfer.")
+        apart = transfer.two_servers(cfg["payer"], cfg["receiver"])     # (settings saved before this was checked)
+        if apart:
+            return apart
         if self.transfer_job is not None:
             return _("The arnebia transfer is already going.")
         pid = self.selected_pid() if pid is None else pid
@@ -175,6 +181,14 @@ class TransferMixin(FrameParts):
             self.cancel_transfer(_("The arnebia transfer stopped: another bot is running in its game."))
             return
         job.side, job.character, job.since = side, key, self.clock.time()
+        if not (who and settings.is_profile_of(who, key)):     # a login is to come
+            held = game_login_wait(self, job.pid, key)
+            if held is not None:
+                self.transfer_hold(job, key, held)
+                return
+        job.held = 0.0
+        if job.phase == "held":
+            job.phase = ""
         if who and not settings.is_profile_of(who, key):
             job.phase = "logout"
             self.say(_("Arnebia transfer: logging {old} out for {new}", old=settings.profile_display(who),
@@ -191,6 +205,22 @@ class TransferMixin(FrameParts):
                    what=_("pays (buys, enhances, stores)") if side == "give" else
                    _("takes out, breaks down and sells")), event=True)
 
+    def transfer_hold(self, job: Job, key: str, why: str) -> None:
+        """The half's character can't be logged in just now (its account is in use): the transfer waits
+        for it as a schedule does, then stops, its place kept. Said once for each reason."""
+        now = self.clock.time()
+        if not job.held:
+            job.held, job.held_why = now, ""
+        if now - job.held >= ACCOUNT_MOST:
+            self.cancel_transfer(_("The arnebia transfer stopped: {why}. Start carries on where it was.", why=why))
+            return
+        job.phase = "held"         # (meanwhile this transfer holds no account of its own: runs.account_holders)
+        if why != job.held_why:
+            job.held_why = why
+            self.say(_("Arnebia transfer: {name} is waiting: {why}", name=settings.profile_display(key), why=why),
+                     event=True)
+        self.transfer_later(job, TICK_MS)
+
     def transfer_start_half(self, job: Job, side: str, key: str) -> None:
         """That character's half as an ordinary run, which logs it in by itself at the login screen."""
         run = Run(TEXT[side], _("Arnebia transfer"), job.pid, self.on_log, self.on_done, clock=self.clock)
@@ -201,6 +231,7 @@ class TransferMixin(FrameParts):
         run.transfer_job = job          # its end is this transfer's, not one started since
         run.profile = key
         run.character = settings.profile_name(key) or None
+        chain_hook(self, "drop_silent_look", job.pid, key)
         self.runs[job.pid] = run
         self.last_line[job.pid] = _("Starting")
         self.label_games()

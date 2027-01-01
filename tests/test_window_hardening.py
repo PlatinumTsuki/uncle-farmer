@@ -100,6 +100,7 @@ def test_the_menu_reads_the_wait_of_the_selected_game() -> None:
 
     class Window:
         runs: dict[int, Any] = {}
+        games: list[Any] = []
         items = [("plan", "Farm")]
         messengers: dict[int, Any] = {}
 

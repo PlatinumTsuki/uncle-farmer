@@ -1227,22 +1227,24 @@ def pick_pet(entries: Iterable[str], pet: str, scanned: Iterable[str] = ()) -> t
     """The entry of the Pet Trainer's list to rebirth - the best answer to the choice, the first of
     those -, how many answer it as well, and how many could be meant by it (a kind, whole or
     shortened, can name several pets). A shortened kind that two kinds answer picks none.
-    scanned: the pets' names as the character scan has them. A choice among them is one pet's full
-    name, so an unnamed pet's shortened kind then comes before another pet's kind or given name."""
+    scanned: the pets' names as the character scan has them. A choice among them was picked in the
+    list, which writes each pet one way: the pets written so are meant, whatever else they answer."""
     ranked = [(rank, e) for e in entries if (rank := pet_rank(e, pet)) is not None]
     if not ranked:
         return None, 0, 0
-    if _words(pet) in {_words(n) for n in scanned}:
+    names = {_words(n) for n in scanned}
+    if _words(pet) in names:
         # picked in the list: the pets the scan writes exactly so (a full name, or an unnamed one's
         # shortened kind) are meant, not every pet of that kind or given name
         written = [e for rank, e in ranked if rank <= 1 or rank == SHORT_KIND]
+        # ... and not one the list writes another way, in a row of its own (an Ice Tiger beside the
+        # "Tiger" picked)
+        others = names - {_words(pet)}
+        written = [e for e in written if _words(_pet_name(e)) not in others]
         if written:
             return written[0], len(written), len(written)
     best = min(rank for rank, _e in ranked)
     found = [e for rank, e in ranked if rank == best]
-    short = [e for rank, e in ranked if rank == SHORT_KIND]
-    if best > 1 and len({_words(e) for e in short}) == 1 and _words(pet) in {_words(n) for n in scanned}:
-        best, found = SHORT_KIND, short
     if best == SHORT_KIND and len({_words(e) for e in found}) > 1:
         return None, len(found), len(found)     # (two kinds: neither is the one meant)
     return found[0], len(found), len(ranked) if best >= 3 else len(found)

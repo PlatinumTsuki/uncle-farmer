@@ -218,8 +218,8 @@ class Feed(threading.Thread):
             # who the conversation is with: the other player, whichever way the message went
             line["peer"] = to or name
             line["peer_id"] = peer_id or self.ids.get((to or name or "").lower(), 0)
-            if self.server:
-                line["server"] = self.server
+        if channel != NOTICE and self.server:       # (a player's name is someone else's on the other server)
+            line["server"] = self.server
         if channel not in (NOTICE, PRIVATE):
             # All is the channels': notices would push real chat out of it, and private messages
             # have their own tab, one conversation per person
@@ -281,8 +281,9 @@ class Feed(threading.Thread):
                 self.begun.clear()
                 self.ids.clear()
             else:                             # what came before the agent told it was said here
-                for line in list(self.buffers[PRIVATE]):
-                    line.setdefault("server", server)
+                for channel, lines in list(self.buffers.items()):
+                    for line in list(lines) if channel != NOTICE else ():
+                        line.setdefault("server", server)
             self.server = server
         players: list[Any] = got.get("players") or []
         rows: list[tuple[int, str]] = [(r[0], r[1]) for r in players
@@ -360,12 +361,13 @@ class Feed(threading.Thread):
             self.sender_used = time.monotonic()
             return reply
 
-    def id_of(self, who: str) -> int | None:
+    def id_of(self, who: str, named: bool = False) -> int | None:
         """The game's id for a player: typed as a number, or a name the game has shown since it was
         opened (agent v34 `idof`). None when it isn't known - never an earlier session's name
-        (playernames): someone else may have it by now."""
+        (playernames): someone else may have it by now. named: who is a name the game showed (a chat
+        line's sender), so never an id, even when it is all digits."""
         who = who.strip()
-        if who.isascii() and who.isdigit():
+        if not named and who.isascii() and who.isdigit():
             return int(who)
         # the same letters first: another player's name may differ only in case
         hit = next((pid for pid, name in list(self.known.items()) if name == who), None) or self.ids.get(who.lower())

@@ -364,6 +364,27 @@ class SafeZonesFile(RootModel[dict[str, list[tuple[int, int, int, int, Literal["
         return self
 
 
+class OneWayMap(Strict):
+    walls: list[tuple[int, int, int, int, int]] = Field(min_length=1)
+    blocked: list[tuple[int, int, int, int]]
+
+
+class OneWayWallsFile(Strict):
+    """data/one_way_walls.json (built offline from the game's map.gz): the walls of its layer 2."""
+    about: str = Field(min_length=1)
+    maps: dict[str, OneWayMap]
+
+    @model_validator(mode="after")
+    def rects_are_ordered_and_sided(self) -> OneWayWallsFile:
+        for mid, one in self.maps.items():
+            assert mid.isdigit(), "map id %r" % mid
+            for x1, y1, x2, y2, sides in one.walls:
+                assert 0 < x1 <= x2 and 0 < y1 <= y2 and 0 < sides <= 15, "wall %s on map %s" % ((x1, y1, x2, y2), mid)
+            for x1, y1, x2, y2 in one.blocked:
+                assert 0 < x1 <= x2 and 0 < y1 <= y2, "rect %s on map %s" % ((x1, y1, x2, y2), mid)
+        return self
+
+
 class Shard(Strict):
     price: int = Field(ge=0)
     makes: str
@@ -612,6 +633,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "knowledge.json": KnowledgeFile,
     "map_kinds.json": MapKindsFile,
     "safe_zones.json": SafeZonesFile,
+    "one_way_walls.json": OneWayWallsFile,
     "shards.json": ShardsFile,
     "shop_lists.json": ShopListsFile,
     "merchant_gear.json": MerchantGearFile,

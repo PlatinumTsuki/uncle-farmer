@@ -195,6 +195,12 @@ class World:
         self.poisoned: set[int] = set()          # maps whose whole ground pulses (poison())
         self.doors = False                       # walking onto an exit goes to the next map (use_doors)
         self.solid = False                       # a live monster blocks the tile it stands on
+        self.select_reach = 14.0                 # tiles the target keys reach (20 live)
+        self.cast_pause = 0.0                    # seconds the client holds us still after each cast (0.45 live)
+        self.paused = (0.0, 0.0)                 # ... the pause of the last cast: from, to
+        self.free_walk: set[int] | None = None   # connections that had it end (agent 91 freewalk); None: an agent without
+        self.strict = False                      # the server puts back a step made in that pause
+        self.walked = {"casts": 0, "moving": 0, "stood": 0, "stood_ms": 0, "ended": 0, "put": 0, "back": 0}
         self.loading = False                     # just arrived: walking waits for the keys to be let go
         self.city: tuple[int, float, float] | None = None   # the hearthstone, and a death's "city"
         self.crowds: dict[int, int] = {}         # monsters kept on a map reached through a door...
@@ -484,6 +490,18 @@ class World:
             return
         if not dx and not dy:
             return
+        now = self.clock.time()
+        held = max(0.0, min(now, self.paused[1]) - max(now - dt, self.paused[0]))     # of dt, in the pause
+        if held and self.free_walk:
+            if self.strict:
+                self.walked["put"] += 1
+                self.walked["back"] += 1
+                self.paused = (0.0, 0.0)
+                if self.walked["back"] >= 5:      # (FreeWalk.BACK_MOST)
+                    self.free_walk.clear()
+                return
+        elif held:
+            dt -= held
         step = SPEED * dt
         nx, ny = self.x + dx * step, self.y + dy * step
         if self.model.ok(tile(nx), tile(self.y)) and not self._taken(tile(nx), tile(self.y)):
@@ -694,6 +712,7 @@ class World:
             cast["targets"] = [[t.id, int(max(0, t.hp))]]
         self.casts.append(cast)
         self.truth["casts"] += 1
+        self._hold_still(now)
         if t.hp <= 0:
             t.hp = 0
             t.died_at = now
@@ -715,6 +734,20 @@ class World:
                 self.target = None
         self.casts = self.casts[-256:]
         self.deaths = self.deaths[-256:]
+
+    def _hold_still(self, now: float) -> None:
+        """The client's own pause, from the cast's report on."""
+        moving = any(k in MOVE for keys in self.held.values() for k in keys)
+        self.walked["casts"] += 1
+        self.walked["moving"] += moving
+        if not self.cast_pause:
+            return
+        self.paused = (now + 0.2, now + 0.2 + self.cast_pause)
+        self.walked["stood"] += moving
+        if self.free_walk:
+            self.walked["ended"] += 1
+        elif moving:
+            self.walked["stood_ms"] += int(1000 * self.cast_pause)
 
     def _heal(self, name: str, cd: float, amount: float, now: float) -> None:
         """A heal goes to the ally selected (our pet), else - a monster selected, or nothing - to
@@ -779,7 +812,7 @@ class World:
         m = self.monsters.get(mid)
         if m is None or m.died_at is not None:
             return "error: %d isn't in sight" % mid
-        if math.hypot(m.x - self.x, m.y - self.y) > 14:
+        if math.hypot(m.x - self.x, m.y - self.y) > self.select_reach:
             return "refused: %d is out of the target keys' reach" % mid
         if self.walls_block_select and not self.clear_line(m):
             self.truth["refused_selects"] = self.truth.get("refused_selects", 0) + 1
@@ -802,6 +835,8 @@ class World:
         me: dict[str, Any] = {"id": ME, "kind": "player", "side": 1, "name": NAME, "x": round(self.x, 3),
                               "y": round(self.y, 3), "type": 0, "facing": 0, "hp": int(self.hp),
                               "maxhp": self.maxhp}
+        if self.free_walk:
+            me["freewalk"] = True
         if self.sheet is not None and self.sheet_seen is not None:
             me["sheet"] = dict(self.sheet, age=int(now - self.sheet_seen))
         if self.vitals_seen is not None:
@@ -902,6 +937,7 @@ class SimGame:
         self.requests: dict[str, int] = {}
         self.connections: list[socket.socket] = []
         self.errors: list[str] = []
+        self.free_walk_asked: list[str] = []         # every `freewalk` command: "on", "off" or "" (the counts)
         self.closed_holding: list[list[str]] = []    # keys a connection still held when it closed
         self.threads: list[threading.Thread] = []     # one per connection
         self._next_conn = 0
@@ -986,6 +1022,8 @@ class SimGame:
                 pass
             with self.lock:
                 left = self.world.held.pop(cid, None)    # the agent lets go of a closed connection's keys
+                if self.world.free_walk:
+                    self.world.free_walk.discard(cid)    # ... and walks as the game does again
                 if left:
                     self.closed_holding.append(sorted(left))  # ... but the bot should have, itself
             try:
@@ -1052,6 +1090,20 @@ class SimGame:
     def _cmd_guardmods(self, arg: str, cid: int, w: World) -> str:
         return "off" if arg == "off" else "on"
 
+    def _cmd_freewalk(self, arg: str, cid: int, w: World) -> str:
+        if w.free_walk is None:
+            return "unknown command: freewalk"
+        self.free_walk_asked.append(arg)
+        if arg == "on":
+            if w.walked["back"] >= 5:
+                return "refused: the server puts our character back"
+            w.free_walk.add(cid)
+        elif arg == "off":
+            w.free_walk.discard(cid)
+        else:
+            return json.dumps({"ok": True, "on": bool(w.free_walk), **w.walked})
+        return "on" if w.free_walk else "off"
+
     def _cmd_speech(self, arg: str, cid: int, w: World) -> str:
         return "on" if arg in ("", "on") else "off"
 
@@ -1071,6 +1123,10 @@ class SimGame:
     def _cmd_key(self, arg: str, cid: int, w: World) -> str:
         w.press(arg)
         return "tapped %s" % arg
+
+    def _cmd_slot(self, arg: str, cid: int, w: World) -> str:
+        w.press(ATTACK_KEYS[int(arg) - 1])
+        return "pressed %s" % arg
 
     def _cmd_keydown(self, arg: str, cid: int, w: World) -> str:
         if w.dialog is not None:      # a window has the keys: held, but it doesn't walk

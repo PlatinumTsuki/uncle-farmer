@@ -19,6 +19,16 @@ from .base import FrameParts
 BOTS_STOP_WAIT = 60          # seconds the update waits for the stopped bots to end
 
 
+def blocked_text(error: object) -> str | None:
+    """Plain words for an update Windows security stopped (updater.blocked_by_security), or None for any
+    other failure; the technical details are in the update log."""
+    if not updater.blocked_by_security(error):
+        return None
+    return _("Windows security blocked the update: an antivirus or Smart App Control stopped one of its files, "
+             "so it wasn't installed. Uncle Farmer {v} still works. The details are in {log}.",
+             v=updater.installed_version(), log=updater.LOG)
+
+
 class UpdatesMixin(FrameParts):
     # ------------------------------------------------------------ updates (updater.py)
     def after_update(self) -> None:
@@ -34,17 +44,21 @@ class UpdatesMixin(FrameParts):
             info(self, "\n\n".join([_("Uncle Farmer is updated to {v}.", v=mine), *warned]))
         else:
             if result is not None:
-                error(self, _("The update to {v} didn't finish: {why}\nUncle Farmer {cur} still works. The details "
-                              "are in {log}.", v=result.get("version"), why=result.get("error"), cur=mine,
-                              log=updater.LOG))
+                # (a restart Windows blocked comes after the installation: not "wasn't installed")
+                install = str(result.get("error") or "").split(updater.NO_RESTART, 1)[0]
+                error(self, blocked_text(install)
+                      or _("The update to {v} didn't finish: {why}\nUncle Farmer {cur} still works. The details "
+                           "are in {log}.", v=result.get("version"), why=result.get("error"), cur=mine,
+                           log=updater.LOG))
             for line in warned:
                 self.say(line)
         if updater.frozen():
             # bootstrap.exe has no window: what it noted (a copier that crashed, a failed recovery or
             # restart) is told here; the app may well have been started again since
             for why in updater.take_bootstrap_errors():
-                error(self, _("Uncle Farmer's update helper reported a problem: {why}\nThe details are in {log}.",
-                              why=why, log=updater.LOG))
+                error(self, blocked_text(why)
+                      or _("Uncle Farmer's update helper reported a problem: {why}\nThe details are in {log}.",
+                           why=why, log=updater.LOG))
         ch = updater.channel(self.s.get("update_channel"))
         if not updater.frozen():
             applog.bootup.note("no update check: this copy runs from source")
@@ -175,7 +189,7 @@ class UpdatesMixin(FrameParts):
             return
         if failure is not None:
             updater.log("the update to %s can't run: %s" % (rel["version"], failure), "WARNING")
-            error(self, _("The update to {v} can't run: {why}", v=rel["version"], why=failure))
+            error(self, blocked_text(failure) or _("The update to {v} can't run: {why}", v=rel["version"], why=failure))
             return
         if self.bots_going():           # a bot, a chain or a transfer: stopped, after a question, then it goes on
             self._stop_bots_for_update(rel)
@@ -316,7 +330,7 @@ class UpdatesMixin(FrameParts):
             if claim is not None:
                 claim.__exit__(None, None, None)
             if str(err) != "cancelled":
-                error(self, _("The update didn't download: {why}", why=err))
+                error(self, blocked_text(err) or _("The update didn't download: {why}", why=err))
             updater.clean()
             return
         self._apply_downloaded_update(rel, folder, claim)
@@ -353,7 +367,7 @@ class UpdatesMixin(FrameParts):
             updater.log("the update couldn't start: %s\n%s" % (e, traceback.format_exc()), "ERROR")
             self.preparing_update = False
             if not self.destroyed:
-                error(self, _("The update couldn't start: {why}", why=e))
+                error(self, blocked_text(e) or _("The update couldn't start: {why}", why=e))
         finally:
             if not handed_on:         # (handed on: the games closing, or the preparation, end it)
                 self.pending_update = None
@@ -393,7 +407,7 @@ class UpdatesMixin(FrameParts):
         try:
             if handle is None:
                 if not self.destroyed:
-                    error(self, _("The update couldn't start: {why}", why=err))
+                    error(self, blocked_text(err) or _("The update couldn't start: {why}", why=err))
                 return
             if self.destroyed:
                 handle.cancel()
@@ -413,7 +427,7 @@ class UpdatesMixin(FrameParts):
                 if self.destroyed:
                     updater.schedule_apply(handle)  # recover after the instance lock is released
             if not self.destroyed:
-                error(self, _("The update couldn't start: {why}", why=e))
+                error(self, blocked_text(e) or _("The update couldn't start: {why}", why=e))
         finally:
             self.pending_update = None
             self.updating = False

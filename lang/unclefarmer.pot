@@ -26,6 +26,16 @@ msgstr ""
 msgid " - {n} bought with no stored price, not counted"
 msgstr ""
 
+msgid "\"Attack while moving\" is off until the game is started again"
+msgstr ""
+
+msgid "\"Attack while moving\" is off until the next login"
+msgstr ""
+
+msgid ""
+"\"Keep my distance while fighting a boss\" changes nothing for this character: it fights from close by"
+msgstr ""
+
 msgid ""
 "\"{box}\" is ticked and a way on foot was found, so this route takes no ride, stone or skill and doesn't count your bag, your Arnebia or your teleport skill."
 msgstr ""
@@ -429,6 +439,9 @@ msgstr ""
 msgid "&Keep pieces with a bonus (\"plus\" in their details, the G key)"
 msgstr ""
 
+msgid "&Keep the computer awake while the bot works or a schedule waits"
+msgstr ""
+
 msgid ""
 "&Keep this many crystals in the bag before starting (0: only as needed):"
 msgstr ""
@@ -653,6 +666,9 @@ msgid "&Press the keys..."
 msgstr ""
 
 msgid "&Private channel"
+msgstr ""
+
+msgid "&Private message to this player"
 msgstr ""
 
 msgid "&Private messages"
@@ -1419,6 +1435,9 @@ msgid ""
 "Arnebia transfer: the merchant sells no more for now - going on at {time}"
 msgstr ""
 
+msgid "Arnebia transfer: {name} is waiting: {why}"
+msgstr ""
+
 msgid "Arnebia transfer: {name} {what}"
 msgstr ""
 
@@ -1467,6 +1486,9 @@ msgid "Attack settings: set as theirs, but not each skill's use"
 msgstr ""
 
 msgid "Attack th&e monsters that come near the player before anyone hits them"
+msgstr ""
+
+msgid "Attack while moving"
 msgstr ""
 
 msgid "Automatic, by class"
@@ -1661,6 +1683,10 @@ msgstr ""
 msgid "Carry on the interrupted runs"
 msgstr ""
 
+msgid ""
+"Casts on the move: {n} of {all}, stopped {s} s each; the server put the character back {back} times"
+msgstr ""
+
 msgid "Category"
 msgstr ""
 
@@ -1722,6 +1748,10 @@ msgid ""
 "Character chain: every row is disabled, its plan was deleted. Run, Disabled items lists them."
 msgstr ""
 
+msgid ""
+"Character chain: its game doesn't answer, so the chain goes on in another one"
+msgstr ""
+
 msgid "Character chain: logging {old} out for {new}"
 msgstr ""
 
@@ -1738,11 +1768,18 @@ msgid "Character chain: {name} didn't start: {why}"
 msgstr ""
 
 msgid ""
+"Character chain: {name} goes to the end of the chain for one more try: {why}"
+msgstr ""
+
+msgid ""
 "Character chain: {name} has nothing to run (its plan or its Autopilot day isn't there) - left out today"
 msgstr ""
 
 msgid ""
 "Character chain: {name} is disabled, {lost} was deleted - left out today"
+msgstr ""
+
+msgid "Character chain: {name} is waiting: {why}"
 msgstr ""
 
 msgid "Character chain: {name}, {what}"
@@ -2085,6 +2122,14 @@ msgstr ""
 msgid "Couldn't carry on {what} for {name}: {why}"
 msgstr ""
 
+msgid ""
+"Couldn't carry on {what} for {name}: {why}. Its place is kept: Uncle Farmer offers it again at its next start today."
+msgstr ""
+
+msgid ""
+"Couldn't carry on {what} for {name}: {why}. Its place is kept: the character chain carries on from there at its next try."
+msgstr ""
+
 msgid "Couldn't change the game's settings: {err}"
 msgstr ""
 
@@ -2181,6 +2226,9 @@ msgid "Couldn't shut the computer down: {err}"
 msgstr ""
 
 msgid "Couldn't start the game: {err}"
+msgstr ""
+
+msgid "Couldn't start {what} for {name}: {why}"
 msgstr ""
 
 msgid ""
@@ -2725,6 +2773,9 @@ msgstr ""
 msgid "Fishing"
 msgstr ""
 
+msgid "Follow key walks with the movement keys"
+msgstr ""
+
 msgid "Following a leader"
 msgstr ""
 
@@ -3123,9 +3174,6 @@ msgstr ""
 msgid "Home, with the hearthstone"
 msgstr ""
 
-msgid "Home."
-msgstr ""
-
 msgid "Hook unavailable: {reason}"
 msgstr ""
 
@@ -3159,6 +3207,10 @@ msgstr ""
 
 msgid ""
 "I can't tell the map from that. Press E in the game, copy it with Shift+C and send: come <what you copied>"
+msgstr ""
+
+msgid ""
+"I couldn't get to you: I'm stuck at {x}, {y} on {map}. Press E in the game, copy it with Shift+C and send: come <what you copied>"
 msgstr ""
 
 msgid ""
@@ -3208,6 +3260,9 @@ msgstr ""
 msgid "I'm away, the bot is running. Send help for commands."
 msgstr ""
 
+msgid "I'm home."
+msgstr ""
+
 msgid "I'm not following anyone."
 msgstr ""
 
@@ -3252,6 +3307,10 @@ msgid "If my team has another name, &disband it and create it again"
 msgstr ""
 
 msgid "If none of them is in the room, share with &anyone there"
+msgstr ""
+
+msgid ""
+"If you have already used it from the temporary folder named below, also copy the settings.json file and the profiles, plans and scripts folders from there into the new folder."
 msgstr ""
 
 msgid "Import character settings"
@@ -3419,6 +3478,9 @@ msgid ""
 msgstr ""
 
 msgid "Keep list"
+msgstr ""
+
+msgid "Keep my &distance while fighting a boss"
 msgstr ""
 
 msgid "Keep the class's b&uffs up"
@@ -3597,6 +3659,9 @@ msgid "Log {name} in on the selected game first, then open Run, Autopilot."
 msgstr ""
 
 msgid "Logged out for a while ({n} min left)"
+msgstr ""
+
+msgid "Logged out: waiting for its account to be free"
 msgstr ""
 
 msgid "Logging"
@@ -5290,10 +5355,6 @@ msgstr ""
 msgid "Sho&w:"
 msgstr ""
 
-msgid ""
-"Shoot monsters in reach while walking to the ne&xt one (a character that fights from afar)"
-msgstr ""
-
 msgid "Shop only"
 msgstr ""
 
@@ -5351,6 +5412,9 @@ msgstr ""
 
 msgid ""
 "Skip this list when the run starts on its first farming &map, or next to it"
+msgstr ""
+
+msgid "Sleep"
 msgstr ""
 
 msgid "Snow mountain prince"
@@ -5542,6 +5606,9 @@ msgstr ""
 msgid "Stays where it is when it stops (monsters may still attack)."
 msgstr ""
 
+msgid "Steps to keep from a boss you fight:"
+msgstr ""
+
 msgid "Steps to keep from a boss:"
 msgstr ""
 
@@ -5552,6 +5619,9 @@ msgid "Still reading the available sound IDs. Try again in a moment."
 msgstr ""
 
 msgid "Still short &after that:"
+msgstr ""
+
+msgid "Still waiting to log back in: {why}"
 msgstr ""
 
 msgid "Stock shards (the gem and the price limit above)"
@@ -5620,7 +5690,7 @@ msgid "Stop when the next level needs less than (experience):"
 msgstr ""
 
 msgid ""
-"Stop when the potions run &out (not red ones for a class that heals with its own skill, nor while a restock rule brings more)"
+"Stop when the potions run &out (not red ones for a healer with blue potions, nor while a restock rule brings more)"
 msgstr ""
 
 msgid "Stopped"
@@ -5884,6 +5954,10 @@ msgid ""
 msgstr ""
 
 msgid "The area is now 40 tiles around you."
+msgstr ""
+
+msgid ""
+"The arnebia transfer can't go from {payer} to {main}: they are on two different servers, which don't share the Soul Storehouse."
 msgstr ""
 
 msgid "The arnebia transfer is already going."
@@ -6586,6 +6660,9 @@ msgid ""
 "This is only the first step, out of {map}: the rest of the way is planned from where it puts you."
 msgstr ""
 
+msgid "This line isn't from another player."
+msgstr ""
+
 msgid "This many more"
 msgstr ""
 
@@ -6855,6 +6932,10 @@ msgid ""
 msgstr ""
 
 msgid ""
+"Uncle Farmer can't write in its own folder, so it can't keep your settings and may not start. Move the whole Uncle Farmer folder into a folder of your own, for example in Documents, and start it from there."
+msgstr ""
+
+msgid ""
 "Uncle Farmer character settings and profiles (*.unclefarmer-profile.json;*.json)|*.unclefarmer-profile.json;*.json|"
 msgstr ""
 
@@ -6877,6 +6958,10 @@ msgstr ""
 
 msgid ""
 "Uncle Farmer plan exports and plans (*.unclefarmer-plan.json;*.json)|*.unclefarmer-plan.json;*.json|"
+msgstr ""
+
+msgid ""
+"Uncle Farmer was started from a temporary folder, as when it is opened from inside a zip file: your settings, characters and plans would be lost, so it will now close. Extract the whole zip file into a folder of your own, for example in Documents, and start Uncle Farmer from there."
 msgstr ""
 
 msgid "Uncle Farmer {v}"
@@ -7250,6 +7335,9 @@ msgstr ""
 msgid "While farming, go and share just before each half &hour, then come back"
 msgstr ""
 
+msgid "While fighting a boss"
+msgstr ""
+
 msgid "White Bone Cave"
 msgstr ""
 
@@ -7264,6 +7352,10 @@ msgstr ""
 
 msgid ""
 "Wildcards: * matches any text; ? matches one character. Not a regular expression."
+msgstr ""
+
+msgid ""
+"Windows security blocked the update: an antivirus or Smart App Control stopped one of its files, so it wasn't installed. Uncle Farmer {v} still works. The details are in {log}."
 msgstr ""
 
 msgid "With a heal skill, red &potions only below HP (%):"
@@ -7546,7 +7638,13 @@ msgstr ""
 msgid "and {n} more"
 msgstr ""
 
+msgid "another account is being used in this window"
+msgstr ""
+
 msgid "another character came in"
+msgstr ""
+
+msgid "another {item} in the bag is below +{lv}: it is next"
 msgstr ""
 
 msgid "anything"
@@ -7618,6 +7716,10 @@ msgid "attack"
 msgstr ""
 
 msgid "attack that heals you"
+msgstr ""
+
+msgid ""
+"attack while moving is on: a character that fights from close by still stops at each monster"
 msgstr ""
 
 msgid "attacked - staying on foot, no fusion beast until the fight is over"
@@ -7822,6 +7924,9 @@ msgid "can't find {npc} here"
 msgstr ""
 
 msgid "can't get next to {npc}"
+msgstr ""
+
+msgid "can't get to {name}"
 msgstr ""
 
 msgid ""
@@ -8156,10 +8261,16 @@ msgid ""
 "couldn't get to the talent master ({why}) - the talents stay as they are"
 msgstr ""
 
+msgid "couldn't get to {cell} on {map} - stuck at {at}"
+msgstr ""
+
 msgid "couldn't get to {name} - next one"
 msgstr ""
 
 msgid "couldn't get to {npc}"
+msgstr ""
+
+msgid "couldn't get to {npc} - stuck at {at}"
 msgstr ""
 
 msgid "couldn't get to {place}: {why}"
@@ -8789,6 +8900,9 @@ msgstr ""
 msgid "going on"
 msgstr ""
 
+msgid "going round {zone}: no fusion beast would go on"
+msgstr ""
+
 msgid "going to where a guard was seen: {map}"
 msgstr ""
 
@@ -9098,6 +9212,14 @@ msgid ""
 msgstr ""
 
 msgid ""
+"learned but on no skill key, so not used when walking off from a boss: {skills} - put them on a key (Ctrl+Alt+key in the skills panel)"
+msgstr ""
+
+msgid ""
+"learned but on no skill key, so only used before a teleport: {skills} - put them on a key to use them in fights too (Ctrl+Alt+key in the skills panel)"
+msgstr ""
+
+msgid ""
 "learned where the exit from {map} lands on {dest}: {x},{y} - the atlas doesn't have it yet, please report it: {row}"
 msgstr ""
 
@@ -9233,6 +9355,9 @@ msgid "logging back in didn't work ({n} of {most}): {why}"
 msgstr ""
 
 msgid "logging back in didn't work: {why}"
+msgstr ""
+
+msgid "logging in didn't work: {why}. Trying again in {n} min"
 msgstr ""
 
 msgid "login must be the first command in a script"
@@ -9498,6 +9623,9 @@ msgstr ""
 msgid "no fusion beast is on"
 msgstr ""
 
+msgid "no game window"
+msgstr ""
+
 msgid "no gang named {gang} in the turret's list - {entry} skipped"
 msgstr ""
 
@@ -9528,6 +9656,9 @@ msgid "no kill for {n} minutes - trying another part of the map"
 msgstr ""
 
 msgid "no known entrance for the dungeon {name}"
+msgstr ""
+
+msgid "no longer following {name}"
 msgstr ""
 
 msgid "no longer in the bag, left out: {names}"
@@ -9603,6 +9734,14 @@ msgstr ""
 msgid "no red potions left - healing with skills only"
 msgstr ""
 
+msgid ""
+"no red potions left and \"Use MP potions\" is unticked: the heal skill alone would run out of magic"
+msgstr ""
+
+msgid ""
+"no red potions left and no blue potion to drink: the heal skill alone would run out of magic"
+msgstr ""
+
 msgid "no reward came from the {post}"
 msgstr ""
 
@@ -9665,6 +9804,10 @@ msgid "no way from {a} to {b} - go there yourself and start again"
 msgstr ""
 
 msgid "no way from {a} to {b} on {map}"
+msgstr ""
+
+msgid ""
+"no way from {a} to {b} without the exit from {map} to {dest}, which took me to {got} instead - go there yourself and start again"
 msgstr ""
 
 msgid "no way out of the safe zone on {map} to cast {skill}"
@@ -10311,7 +10454,7 @@ msgid "repairing at the blacksmith: {items}"
 msgstr ""
 
 msgid ""
-"respawn crystal, map or city: how I come back when I die following you. I ask and wait; sent early it counts for every death. respawn ask: ask again."
+"respawn: how I come back when I die following you: respawn crystal, map or city. I ask and wait; sent early it counts for every death. respawn ask: ask again."
 msgstr ""
 
 msgid "respawning: {how}"
@@ -10543,10 +10686,6 @@ msgstr ""
 msgid "shooting monsters in reach on the way to the next one"
 msgstr ""
 
-msgid ""
-"shooting while walking is on, but this character fights from close by - it stops for each monster"
-msgstr ""
-
 msgid "short"
 msgstr ""
 
@@ -10737,6 +10876,10 @@ msgid "stopped before the next level"
 msgstr ""
 
 msgid "stopped by you"
+msgstr ""
+
+msgid ""
+"stopped by you during the wait: a login already under way may still bring the character back in"
 msgstr ""
 
 msgid "stopped by you during the wait: the character stays logged out"
@@ -11479,6 +11622,12 @@ msgid ""
 "the follow attack doesn't walk us to the monster here - walking up to them ourselves"
 msgstr ""
 
+msgid "the follow key can't be walked: restart the game so the new agent loads"
+msgstr ""
+
+msgid "the follow key can't be walked: {why}"
+msgstr ""
+
 msgid ""
 "the fusion beast waits {secs} s: the game refuses one this soon after a death"
 msgstr ""
@@ -11581,6 +11730,9 @@ msgid ""
 "the game is running an older Uncle Farmer agent - restart Mist World so it loads the new one"
 msgstr ""
 
+msgid "the game is still starting"
+msgstr ""
+
 msgid "the game is too old: update Mist World"
 msgstr ""
 
@@ -11595,6 +11747,12 @@ msgid ""
 msgstr ""
 
 msgid "the game lost our target on {name} and won't take it back - next one"
+msgstr ""
+
+msgid "the game opened for logging in was closed, or is in use"
+msgstr ""
+
+msgid "the game opened for logging in wasn't ready after {n} min"
 msgstr ""
 
 msgid ""
@@ -11659,6 +11817,10 @@ msgid "the game showed no friends list"
 msgstr ""
 
 msgid "the game shows: {shown}"
+msgstr ""
+
+msgid ""
+"the game still isn't ready after {n} seconds ({why}): trying to log in all the same"
 msgstr ""
 
 msgid "the game still won't change its mode - farming on in the mode it has"
@@ -11750,11 +11912,15 @@ msgid "the gang's area: {about}"
 msgstr ""
 
 msgid ""
+"the gear is about to break: the {tool} on key {key} is used after this fight, in {secs} seconds at most"
+msgstr ""
+
+msgid ""
 "the gear needs repairing, but there's no toolbox on a hotkey or in the bag"
 msgstr ""
 
 msgid ""
-"the gear needs repairing: the {tool} is only in the bag, so after this fight (put it on a hotkey to repair at once)"
+"the gear needs repairing: the {tool} is only in the bag, so after this fight (on a hotkey it needn't wait that long)"
 msgstr ""
 
 msgid "the gold limit for materials ({cap}) is spent"
@@ -12153,6 +12319,9 @@ msgstr ""
 msgid "the shop's \"{entry}\" did nothing - once more with the keys"
 msgstr ""
 
+msgid "the sign-in menu isn't there yet"
+msgstr ""
+
 msgid "the skill page turns with {key} (the game's key for it)"
 msgstr ""
 
@@ -12484,6 +12653,12 @@ msgid ""
 "this version doesn't have the action {action} (a newer version added it): turn the step off in Character settings, Triggers, or run it with the version that has it"
 msgstr ""
 
+msgid "this window is busy with {what}"
+msgstr ""
+
+msgid "this window is in a character chain or an arnebia transfer"
+msgstr ""
+
 msgid "threw away {list}"
 msgstr ""
 
@@ -12685,7 +12860,7 @@ msgid "voice message from {name} - play it in Chat (Ctrl+T)"
 msgstr ""
 
 msgid ""
-"wait 45: I log out for 45 minutes (wait alone: the minutes set in Uncle Farmer), then log back in and go on farming. Turned on in Uncle Farmer's private messages settings."
+"wait: wait 45 logs me out for 45 minutes (wait alone: the minutes set in Uncle Farmer), then back in to farm. Turned on in Uncle Farmer's private messages settings."
 msgstr ""
 
 msgid "wait_until: timeout= is from 1 to {most} seconds, not {value}"
@@ -12697,7 +12872,13 @@ msgstr ""
 msgid "waiting for the game opened for {name} to start"
 msgstr ""
 
+msgid "waiting for the game to be ready to log in"
+msgstr ""
+
 msgid "waiting in the server's queue"
+msgstr ""
+
+msgid "waiting to log back in: {why}"
 msgstr ""
 
 msgid "walk to the enemy"
@@ -12943,13 +13124,29 @@ msgstr ""
 msgid "{boss} (a boss) is {n} steps away - leaving the fight with {name}"
 msgstr ""
 
+msgid "{boss} (a boss) is {n} steps away - moving to keep {kept} steps from it"
+msgstr ""
+
+msgid ""
+"{boss} (a boss) is {n} steps away - moving to keep {kept} steps from it while we fight"
+msgstr ""
+
 msgid "{boss} (a boss) keeps coming back - leaving for {map} for {n} s"
 msgstr ""
 
 msgid "{boss} (a boss) killed us on {map} - waiting {n} s before going back"
 msgstr ""
 
+msgid "{boss} is close again - moving on"
+msgstr ""
+
 msgid "{boss} is dead - farming the boss zone again"
+msgstr ""
+
+msgid "{boss} keeps up with us - fighting it where we stand for a while"
+msgstr ""
+
+msgid "{boss} keeps up with us - staying where we are for a while"
 msgstr ""
 
 msgid "{boss} not seen for {n} min - farming the boss zone again"
@@ -13139,6 +13336,14 @@ msgstr ""
 msgid "{item} is about to break"
 msgstr ""
 
+msgid ""
+"{item} is about to break again soon after {n} repairs in a row: no more toolboxes for it"
+msgstr ""
+
+msgid ""
+"{item} is about to break again soon after {n} repairs in a row: no more toolboxes for it, it goes to the blacksmith"
+msgstr ""
+
 msgid "{item} is already in the list"
 msgstr ""
 
@@ -13296,6 +13501,14 @@ msgstr ""
 msgid "{map}: heading for the exit to {dest}"
 msgstr ""
 
+msgid ""
+"{map}: heading for the exit to {dest} at {x},{y}, I ended up on {got} instead"
+msgstr ""
+
+msgid ""
+"{map}: heading for the exit to {dest} at {x},{y}, I ended up on {got} instead, a second time - planning without that exit"
+msgstr ""
+
 msgid "{map}: leaving through our treasure chest"
 msgstr ""
 
@@ -13376,7 +13589,7 @@ msgid "{name} (speed +{speed}, level {level})"
 msgstr ""
 
 msgid ""
-"{name} (the bag has pieces of this name that differ: only the one below your goal is enhanced, and only if just one is; otherwise none is touched)"
+"{name} (the bag has pieces of this name that differ: the ones below your goal are enhanced only if they are all the same; otherwise none is touched)"
 msgstr ""
 
 msgid "{name} ({id})"
@@ -13446,6 +13659,9 @@ msgstr ""
 msgid "{name} is gone, and none of our hits landed on it"
 msgstr ""
 
+msgid "{name} is in another game"
+msgstr ""
+
 msgid "{name} is in the way - fighting it"
 msgstr ""
 
@@ -13490,6 +13706,10 @@ msgstr ""
 msgid "{name} muted."
 msgstr ""
 
+msgid ""
+"{name} said this on server {server}, not the one this game is on now: that name may be another player here."
+msgstr ""
+
 msgid "{name} scanned."
 msgstr ""
 
@@ -13503,6 +13723,9 @@ msgid "{name} took the exit to {map} - following"
 msgstr ""
 
 msgid "{name} unmuted."
+msgstr ""
+
+msgid "{name} waits for this window to log back in"
 msgstr ""
 
 msgid "{name} was already muted."
@@ -13533,7 +13756,13 @@ msgstr ""
 msgid "{name}'s account is played in another game on this PC"
 msgstr ""
 
+msgid "{name}'s game answers again: carrying on in it"
+msgstr ""
+
 msgid "{name}'s game is back on line by itself: carrying on in it"
+msgstr ""
+
+msgid "{name}'s game stopped answering: looking whether it answers again"
 msgstr ""
 
 msgid ""
@@ -13855,8 +14084,18 @@ msgstr ""
 msgid "{opt} isn't a valid name pattern"
 msgstr ""
 
+msgid "{other} is being played in this window"
+msgstr ""
+
 msgid ""
 "{other} is logged in now, not {name}: the run stops rather than farming as the wrong character"
+msgstr ""
+
+msgid "{other} is using the same account"
+msgstr ""
+
+msgid ""
+"{other} is using the same account: logging {name} in would put {other} out of the game. Log {name} in anyway?"
 msgstr ""
 
 msgid "{path} already exists. Replace it?"
@@ -13996,6 +14235,12 @@ msgstr ""
 msgid "{skill} (prepare when applied)"
 msgstr ""
 
+msgid "{skill} - standing still so that {boss} loses us"
+msgstr ""
+
+msgid "{skill} as we stop to stand against {boss}"
+msgstr ""
+
 msgid "{skill} at {where}"
 msgstr ""
 
@@ -14086,6 +14331,9 @@ msgid ""
 "{skill} went out at {n} corpses in a row and the game never answered - trying again in 5 minutes"
 msgstr ""
 
+msgid "{skill} while walking off from {boss}"
+msgstr ""
+
 msgid "{skill}, {rank}; character level {level}"
 msgstr ""
 
@@ -14117,6 +14365,10 @@ msgid ""
 "{state}. Active mute IDs: {mute}. Observed: {observed}; blocked: {dropped}; live muted: {live}; unsupported: {unsupported}."
 msgstr ""
 
+msgid ""
+"{steps} steps from a boss is beyond our reach of {reach} - keeping {kept} steps from it"
+msgstr ""
+
 msgid "{talent} (not learned)"
 msgstr ""
 
@@ -14136,6 +14388,12 @@ msgid "{village} on {map}"
 msgstr ""
 
 msgid "{what} (no longer exists)"
+msgstr ""
+
+msgid "{what} (waiting for its account)"
+msgstr ""
+
+msgid "{what} (waiting for its window to be free)"
 msgstr ""
 
 msgid "{what} ({n} min left)"
@@ -14174,6 +14432,9 @@ msgid "{what} for {name} won't carry on."
 msgstr ""
 
 msgid "{what} for {name} won't carry on: its {kind} isn't there any more."
+msgstr ""
+
+msgid "{what} for {name} won't start."
 msgstr ""
 
 msgid "{what} for {who} is waiting: {why}"
@@ -14253,6 +14514,9 @@ msgid "{why}, and the bag couldn't be read before buying - look in the bag"
 msgstr ""
 
 msgid "{why}, but {n} came into the bag: bought for {cost} gold coins"
+msgstr ""
+
+msgid "{why}; waited {n} min for the server"
 msgstr ""
 
 msgid "{w} by {h} tiles, {n} exits."

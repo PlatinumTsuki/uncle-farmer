@@ -17,6 +17,9 @@ final class Kicked {
     /** A connection still up this long after the server's word is a later one: the word is forgotten. */
     static final long OVER_MS = 3000L;
 
+    /** The account was logged in somewhere else. */
+    static final int ELSEWHERE = -11;
+
     private static volatile int code;
     private static volatile long at;
 

@@ -297,7 +297,7 @@ def _drink(b: Bot, kind: str, share: float, top: float, label: str) -> bool:
     gap = b.p.get(kind + "_cooldown", "auto")
     gap = potions.FALLBACK_GAP if potions.auto(gap) else float(gap)
     if inf:
-        gap = max(gap, inf["cd"] + 0.3)     # the game's own cooldown (Pet Large Red Potion: 22 s)
+        gap = max(gap, inf["cd"] + potions.CD_MARGIN)     # the game's own cooldown (Pet Large Red: 22 s)
     last = getattr(b, "pet_potion_at", {})
     now = clock_for(b).time()
     if share >= _below(b, kind, inf, top) or now - last.get(kind, 0) < gap:
@@ -447,8 +447,9 @@ def heal(b: Bot, pet: dict[str, Any], share: float, now: float) -> bool:
     below = 85.0 if potions.auto(below) else float(below)
     if share >= below or now - getattr(b, "pet_healed_at", 0.0) < HEAL_GAP:
         return False
-    if sb.gcd_wait(now) or not sb.ready(h, now):
+    if not sb.ready(h, now) or teamheal.not_yet(b, sb, now):
         return False
+    now = clock_for(b).time()           # (the end of the cooldown may have been waited for)
     refused: list[str] = []
     if not teamheal.cast_on(b, sb, h, pet["id"], now, refused):
         b.pet_healed_at = now             # not again at once: the next try after the heal's gap
@@ -465,6 +466,16 @@ def heal(b: Bot, pet: dict[str, Any], share: float, now: float) -> bool:
     return True
 
 
+def heal_waited(b: Bot, snap: dict[str, Any]) -> None:
+    """The heal that waited for a walk's keys to be let go (teamheal.not_yet), cast now: a teammate's
+    first, as in a look between presses, else the pet's."""
+    if teamheal.look_after(b, snap):
+        return
+    pet = entity(b, snap)
+    if pet and pet.get("maxhp"):
+        heal(b, pet, 100.0 * pet["hp"] / pet["maxhp"], clock_for(b).time())
+
+
 def heal_coming(b: Bot, share: float, now: float) -> bool:
     """The pet's heal will go off within a press or two, so its red potion can wait: the class has a
     quick heal the bot may cast on the pet, it is not resting after misses, the game hasn't refused
@@ -479,6 +490,8 @@ def heal_coming(b: Bot, share: float, now: float) -> bool:
         return False
     if now < getattr(b, "pet_heal_rest_until", 0.0) or now - getattr(b, "pet_heal_refused_at", -1e9) < HEAL_REFUSED:
         return False
+    if getattr(b, "heal_lacks_mp", False) is True:
+        return False       # not pressed without the magic for it ("Use MP potions" unticked gives no mp_share)
     mp = getattr(b, "mp_share", None)
     return mp is None or mp >= MP_EMPTY
 

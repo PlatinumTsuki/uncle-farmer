@@ -291,6 +291,23 @@ def test_preparation_casts_bound_buff_on_self_and_requires_confirmation(game: Ga
     assert game.page == 0
 
 
+def test_preparation_doesnt_go_by_a_lack_of_magic_seen_long_ago(game: Game,
+                                                                monkeypatch: pytest.MonkeyPatch) -> None:
+    """The run notes a lack of magic for the heal at its looks after itself: none comes while a profile is
+    applied, so a heal to prepare would wait for magic that came back long since, and the profile stop."""
+    game.__dict__["heal_magic"] = (0.0, 1000.0)
+    seen: list[object] = []
+    real = keyboard.combat.SkillBook.ready
+
+    def ready(book: Any, skill: Any, now: float) -> bool:
+        seen.append(getattr(book.b, "heal_magic", None))
+        return real(book, skill, now)
+    monkeypatch.setattr(keyboard.combat.SkillBook, "ready", ready)
+    game.save("First layout", skills={11: {"id": 12, "name": "Bull's Eye"}}, prepare=[11])
+    keyboard.apply(as_bot(game), "First layout")
+    assert seen and set(seen) == {None}
+
+
 def test_does_not_apply_during_a_fight(game: Game) -> None:
     game.save("First layout", phrases={1: "Ready"})
     game.in_fight = True

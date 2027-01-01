@@ -256,6 +256,7 @@ class Closing:
     def __init__(self, runs: dict[int, Any] | None = None, answer: bool = True) -> None:
         self.runs = dict(runs or {})
         self.messengers: dict[int, Any] = {1: Stoppable()}
+        self.follow_keys: dict[int, Any] = {1: Stoppable()}
         self.chats: dict[int, Any] = {1: Stoppable()}
         self.close_reason = ""
         self.hotkeys = [main.HOTKEY_ID, main.RESULTS_HOTKEY_ID]
@@ -333,7 +334,7 @@ def test_a_close_stops_everything_and_writes_each_step() -> None:
     w = Closing(bots)
     w.on_close(Event())
     assert all(b.stopped and b.waited == main.BOT_STOP_WAIT for b in bots.values())
-    assert w.messengers[1].stopped and w.chats[1].stopped and w.timer.stopped
+    assert w.messengers[1].stopped and w.chats[1].stopped and w.timer.stopped and w.follow_keys[1].stopped
     assert w.released == [main.HOTKEY_ID, main.RESULTS_HOTKEY_ID] and w.gone and w.destroyed
     log = text(applog.TEARDOWN_LOG)
     assert "BEGIN shutdown: close requested (the window)" in log

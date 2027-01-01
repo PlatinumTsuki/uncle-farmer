@@ -11,14 +11,15 @@ from collections.abc import Callable, Sequence
 from typing import Any
 
 from ... import applog, atlas, jsonio
+from ...atlaslib import cell_on, crosses_wall
 from ...settings import TARGET_MODES
 from ...i18n import N_, _
-from .. import (assassin, beasts, bosses, classplay, combat, fieldnotes, followopts, hazards, pets, picking,
-                poisonmap, refusals, teamheal, zonefarm)
-from .base import (MOVE_SHOT_REACH, STOPPING, LosingFight, Respawned, Stopped, agent_strike, in_secret_room,
+from .. import (assassin, beasts, bosses, bossrange, classplay, combat, fieldnotes, followopts, freewalk, hazards,
+                pets, picking, poisonmap, refusals, teamheal, xpcard, zonefarm)
+from .base import (MOVE_SHOT_REACH, STOPPING, LosingFight, NoWay, Respawned, Stopped, agent_strike, in_secret_room,
                    note_failure, skill_things, snap_map)
 from ...link import GameLink
-from .keys import game_attack_keys
+from .keys import game_attack_keys, keyboard_key
 from .parts import as_bot, Parts
 
 
@@ -55,6 +56,7 @@ NO_KILL = {
     "gone": "gone during the fight with none of our hits on it",
     "pet": "our pet's attacker is fought first",
     "out of reach": "never got within reach of it",
+    "walked on": "it slipped out of reach while we shot it walking on to the next one",
     "no mp": "too little MP to hurt it",
     "no hit": "the game confirmed no hit of ours on it",
     "no damage": "it took no damage",
@@ -126,6 +128,8 @@ class FightingMixin(Parts):
     SELECT_RANGE = 20.0   # how far the game's target keys pick a monster at most, as far as we can
     MOVE_SHOT_REACH = MOVE_SHOT_REACH   # shooting on the way only for a character that hits from this far
     move_shots: bool = False   # Tools, Dungeons' "shoot while walking", for the visit
+    # the monster a walk while shooting it left behind (_OnTheWay): which, on which map, until when it counts
+    lost_walking: tuple[int, Any, float] | None = None
     burst_target: tuple[int, float] | None = None   # the fight's monster while a burst presses at it
     burst_skill: str | None = None                  # ... and the skill it presses
     burst_check: Callable[[], bool] | None = None   # recheck the aim before retrying an unconfirmed press
@@ -430,23 +434,18 @@ class FightingMixin(Parts):
             return float(r)
         if self.skillbook is None and self.p.get("smart_skills", True):
             self.skillbook = combat.SkillBook(self)
-        sb = self.skillbook
-        if sb and sb.ok:
-            base: list[float] = [x["range"] for pg in sb.slots.values() for x in pg
-                                 if x.get("role") == "base_attack" and x.get("range")]
-            if base:
-                return combat.base_reach(min(base))
-        return 5.0
+        return combat.book_reach(self.skillbook)
 
     def clear_shot(self, me: dict[str, Any], mob: dict[str, Any], mid: int | None = None) -> bool:
         """A straight line over walkable ground from us to the monster (its own cell may be a wall).
         mid: the map, when the caller has it (saves asking the game)."""
         try:
             m = hazards.ground(self, mid if mid is not None else self.map_id())
-            line = list(m.line((int(me["x"]), int(me["y"])), (int(round(mob["x"])), int(round(mob["y"])))))
+            line = list(m.line(cell_on(m, me["x"], me["y"]), (int(round(mob["x"])), int(round(mob["y"])))))
             over = hazards.seen_over(m)        # (the swamp and the bonfire are open to a shot)
-            return all(m.ok(x, y) or (over is not None and 0 <= y < over.shape[0] and 0 <= x < over.shape[1]
-                                      and bool(over[y, x])) for x, y in line[:-1])
+            return (all(m.ok(x, y) or (over is not None and 0 <= y < over.shape[0] and 0 <= x < over.shape[1]
+                                       and bool(over[y, x])) for x, y in line[:-1])
+                    and not crosses_wall(m, line[:-1]))
         except STOPPING:
             raise
         except Exception as e:
@@ -811,6 +810,8 @@ class FightingMixin(Parts):
         beasts.ensure(as_bot(self), beasts.FIGHT)
         was_fighting = getattr(self, "in_fight", False)   # a fight on the way runs inside another
         self.in_fight = True
+        if not was_fighting:
+            self.fight_began = self.clock.time()
         rec = getattr(self, "picked", None)
         self.picked = None
         if rec is not None and rec["id"] != mob["id"]:
@@ -837,6 +838,9 @@ class FightingMixin(Parts):
             self.field_record = outer
             self.in_fight = was_fighting   # the outer fight goes on (requests, support: still in a fight)
             self.last_combat = self.clock.time()
+            if not was_fighting:
+                # the time really spent fighting this run (repair: a piece quiet through it was mended)
+                self.fought_seconds = getattr(self, "fought_seconds", 0.0) + self.last_combat - self.fight_began
             zonefarm.fought(as_bot(self), mob)    # (farming a danger zone: a monster to farm was there)
             self.last_hp = None
             if rec is not None:
@@ -928,10 +932,11 @@ class FightingMixin(Parts):
             if n and self.burst_check is not None and not self.burst_check():
                 return False
             slotted = self.press_slot(key)
-            if not slotted:
-                r = self._game.send("key %s 30" % key)
+            plain = None if slotted else keyboard_key(self, key)    # (None: its page wouldn't turn up)
+            if plain is not None:
+                r = self._game.send("key %s 30" % plain)
                 if not r.startswith("tapped"):
-                    raise Stopped(_("key {key} didn't work: {why}", key=key, why=r), final=True)
+                    raise Stopped(_("key {key} didn't work: {why}", key=plain, why=r), final=True)
             if not n:
                 note = getattr(sb, "note_first_burst_send", None)
                 if callable(note):
@@ -1230,13 +1235,20 @@ class FightingMixin(Parts):
         starting the fight before the monster is in reach, so the leash has to include it)."""
         return max(rng + 3, engage + pull, self.FOLLOW_LEASH if follow else 0.0)
 
-    def _hit_until_down(self, mob: dict[str, Any]) -> None:
-        p = self.p
+    def _fight_begins(self, mob: dict[str, Any]) -> "_Fight | None":
+        """The fight, as far as it went walking on to the next monster (_OnTheWay); None: over there."""
         self.log(_("fighting {name}", name=mob["name"]))
-        if self.skillbook is None and p.get("smart_skills", True):
+        if self.skillbook is None and self.p.get("smart_skills", True):
             self.skillbook = combat.SkillBook(self)
         f = _Fight(self, mob)
-        while self.clock.time() - max(f.start, self.resumed_at) < p["fight_timeout"]:
+        return None if _OnTheWay(self, f).go() else f
+
+    def _hit_until_down(self, mob: dict[str, Any]) -> None:
+        p = self.p
+        f = self._fight_begins(mob)
+        if f is None:
+            return
+        while self.clock.time() - max(f.start, self.resumed_at) - f.moved < p["fight_timeout"]:
             now = self.clock.time()
             self._fight_refresh(f, now)
             if f.seen is None or f.seen["hp"] <= 0 or self.downed(f.mid, f.start):
@@ -1282,21 +1294,42 @@ class FightingMixin(Parts):
         self.log(_("{name}: fight took too long, leaving it", name=f.mob["name"]))
         self.leave(f.mid, "timeout")
 
-    def _fight_refresh(self, f: "_Fight", now: float) -> None:
-        """Fit upkeep between casts and refresh positions when an attack is due."""
-        due = f.sb.ready_in(now) if f.sb is not None and f.look is not None else 1.0
-        if f.look is None or (now >= f.check_at and (due > f.check_cost + 0.05 or now - f.checked > 2.0)):
-            self._fight_look(f, now)
-        elif f.sb is None or due <= 0:
-            FightingMixin._fight_position(self, f, self.snap())
+    def _keep_boss_off(self, f: "_Fight") -> None:
+        """"Keep my distance while fighting a boss" (engine/bossrange): in a fight with one, the attack
+        keys don't walk us, and one come too close sends us to a spot further off, then a full look
+        from there. Nothing while the monster we fight is dead or gone: the fight ends first."""
+        if f.seen is None or f.seen["hp"] <= 0 or self.downed(f.mid, f.start):
+            return
+        got = bossrange.in_fight(as_bot(self), f.snap, f.mid)
+        f.keeping = got is not None
+        if got is None:
+            return
+        f.follow = False          # the follow attack would walk us up to it
+        began = self.clock.time()
+        if bossrange.step(as_bot(self), f.snap, f.mid, *got):
+            # the walk was no time fighting (fight_timeout), without damage, nor following it
+            f.moved += self.clock.time() - began
+            f.closing = None
+            f.last_drop, f.casts_at_drop = self.clock.time(), getattr(f.sb, "casts_done", 0)
+            self.fight_look(f, self.clock.time())
 
-    def _fight_look(self, f: "_Fight", now: float) -> None:
+    def _fight_refresh(self, f: "_Fight", now: float) -> None:
+        """Fit upkeep between casts and refresh positions when an attack is due; then the distance
+        kept from a boss (_keep_boss_off)."""
+        due = f.sb.ready_in(now, burst=True) if f.sb is not None and f.look is not None else 1.0
+        if f.look is None or (now >= f.check_at and (due > f.check_cost + 0.05 or now - f.checked > 2.0)):
+            self.fight_look(f, now)
+        elif f.sb is None or due <= 0:
+            FightingMixin.fight_position(self, f, self.snap())
+        self._keep_boss_off(f)
+
+    def fight_look(self, f: "_Fight", now: float) -> None:
         """A full look between presses: the world, our HP, pets, popups, kills, rage or marks, who
         attacks us, and how far the monster is (reached: we have been within reach of it)."""
         f.checked = now
         f.check_at = now + self.CHECK_EVERY
         snap = self.snap()
-        FightingMixin._fight_position(self, f, snap)
+        FightingMixin.fight_position(self, f, snap)
         self.look_after(snap["self"])
         teamheal.look_after(as_bot(self), snap)       # only while following
         pets.look_after(as_bot(self), snap)
@@ -1306,7 +1339,7 @@ class FightingMixin(Parts):
         f.hit_us = f.hit_us or f.mid in self.attackers()
         f.check_cost = 0.7 * f.check_cost + 0.3 * (self.clock.time() - now)
 
-    def _fight_position(self, f: "_Fight", snap: dict[str, Any]) -> None:
+    def fight_position(self, f: "_Fight", snap: dict[str, Any]) -> None:
         """Refresh the aim without doing the full between-cast upkeep."""
         f.look, f.seen, f.position_at = snap, f.find(snap), self.clock.time()
         if f.seen is not None:
@@ -1419,7 +1452,7 @@ class FightingMixin(Parts):
             tally.combat.note_kill(mob["name"])
         self.log(_("{name} down ({n} so far)", name=mob["name"], n=self.kills))
 
-    def _no_damage_yet(self, f: "_Fight", casts: int) -> bool:
+    def no_damage_yet(self, f: "_Fight", casts: int) -> bool:
         """No HP lost for the no-damage time, or for the no-damage number of casts."""
         p = self.p
         return (self.clock.time() - max(f.last_drop, self.resumed_at) > p.get("no_damage_timeout", 6.0)
@@ -1432,7 +1465,7 @@ class FightingMixin(Parts):
         read afresh here: the casts were counted as the game confirmed them, but the last full
         reading can be older than all of them (a Warrior cast three times between two readings and
         walked off a monster at 2,700 HP of 45,000). True when our last casts killed it."""
-        if not (f.m["hp"] >= f.last_hp and self._no_damage_yet(f, casts)):
+        if not (f.m["hp"] >= f.last_hp and self.no_damage_yet(f, casts)):
             return False
         if f.mid in self.count_kills(f.snap):
             return True        # our last casts killed it (count_kills said so)
@@ -1449,7 +1482,7 @@ class FightingMixin(Parts):
                 if rec is not None:
                     rec["moved_to"] = other       # the record's kill may be this one now
                 f.mid, f.mob, f.seen = other, o, o
-                FightingMixin._fight_position(self, f, f.snap)
+                FightingMixin.fight_position(self, f, f.snap)
                 f.last_hp, f.last_drop, f.casts_at_drop = float(o["hp"]), self.clock.time(), casts
                 f.hit_us = f.hit_us or f.mid in self.attackers()
         return False
@@ -1467,7 +1500,7 @@ class FightingMixin(Parts):
             self.log(_("couldn't get to {name} - next one", name=mob["name"]))
             self.leave(mid, "out of reach")
             return True
-        if not self._no_damage_yet(f, casts):
+        if not self.no_damage_yet(f, casts):
             return False
         if self.mp_share is not None and self.mp_share < self.MP_EMPTY:
             # Our skills fail with no MP, so nothing would take damage: the monster isn't
@@ -1548,11 +1581,11 @@ class FightingMixin(Parts):
         self.ended("not closing")
         return True
 
-    def _fight_can_press(self, f: "_Fight", skill: combat.Skill | None = None, *,
+    def fight_can_press(self, f: "_Fight", skill: combat.Skill | None = None, *,
                          follow: bool = False, retry: bool = False) -> bool:
         """Validate the intended attack against the latest world and cast reports."""
         if refusals.heard(as_bot(self)):
-            # the server refused an attack at it for the distance (sound 1023): no more presses from
+            # an attack at it was refused for the distance (sound 1023): no more presses from
             # here; the farm loop takes the nearest monster (this one again, walked up to, later)
             refusals.note(as_bot(self), f.mid, str(f.mob.get("name") or "?"))
             self.leave(f.mid, "too far", refusals.REFUSED_FOR)
@@ -1560,7 +1593,7 @@ class FightingMixin(Parts):
             return False
         now = self.clock.time()
         if retry or now - f.position_at >= combat.SLOT_GAP:
-            FightingMixin._fight_position(self, f, self.snap())
+            FightingMixin.fight_position(self, f, self.snap())
         if f.seen is None or f.seen["hp"] <= 0 or self.downed(f.mid, f.start):
             f.press_block = "again"   # the loop accounts for the finished target
             return False
@@ -1581,7 +1614,7 @@ class FightingMixin(Parts):
             return False
         if self.ui().get("target", f.mid) != f.mid:
             if self.select_target(f.m) and self.ui().get("target", f.mid) == f.mid:
-                self._fight_position(f, self.snap())
+                self.fight_position(f, self.snap())
                 f.press_block = "again"   # reselection can take time, so pick from the new view
             else:
                 f.press_block = "return"
@@ -1624,9 +1657,10 @@ class FightingMixin(Parts):
         sb, p = f.sb, self.p
         f.press_block = None
         unpenalized = sb is not None and getattr(sb, "available_to_channel_without_penalty", False)
-        # near a danger zone a follow attack stands still (the client would walk us to the monster)
+        # near a danger zone, and keeping our distance from a boss, a follow attack stands still (the
+        # client would walk us to the monster)
         stand = (self.keys_walk() and not extended
-                 and hazards.stand_still_to_hit(as_bot(self), f.snap, f.m, f.dist <= f.rng + 0.5))
+                 and (f.keeping or hazards.stand_still_to_hit(as_bot(self), f.snap, f.m, f.dist <= f.rng + 0.5)))
         walking_in = f.follow and not stand and f.dist > f.rng + 0.5 and not extended
         follow_key = sb.follow_key() if sb is not None and walking_in else None
         if follow_key and not unpenalized:
@@ -1635,9 +1669,10 @@ class FightingMixin(Parts):
             return None       # this press healed a teammate (while following) or the pet
 
         def target_check(skill: combat.Skill) -> bool:
-            return self._fight_can_press(f, skill)
+            return self.fight_can_press(f, skill)
 
-        picked = sb.pick(f.snap, f.m, target_check=target_check) if sb is not None else None
+        # (burst: what is picked here is pressed until the game casts it, so it may go a moment early)
+        picked = sb.pick(f.snap, f.m, target_check=target_check, burst=True) if sb is not None else None
         if f.press_block is not None or (not isinstance(picked, tuple) and self.downed(f.mid, f.start)):
             return f.press_block or "again"
         picked = self._standing_press(sb, picked, stand) if isinstance(picked, tuple) else picked
@@ -1646,10 +1681,9 @@ class FightingMixin(Parts):
         if sb is not None and picked == "wait":
             # sleep until the cooldown ends, or until the next check is due, whichever first
             now = self.clock.time()
-            self.sleep(max(0.02, min(sb.ready_in(now), f.check_at - now, 0.5)))
+            self.sleep(max(0.02, min(sb.ready_in(now, burst=True), f.check_at - now, 0.5)))
             return "again"
-        if (sb is not None and isinstance(picked, tuple) and sb.confirm and p.get("press_burst", True)
-                and picked[1] not in classplay.of(sb.cls).combo_channels):
+        if sb is not None and isinstance(picked, tuple) and _bursts(p, sb):
             if self._fight_burst(f, sb, picked):
                 return "return"
             if f.press_block is not None:
@@ -1658,7 +1692,7 @@ class FightingMixin(Parts):
             self.key(picked[0])
         elif sb is None or not sb.ok:
             # An older agent or Smart skills off: use the profile's keys within its range.
-            if not self._fight_can_press(f) or not self._on_page_one(sb):
+            if not self.fight_can_press(f) or not self._on_page_one(sb):
                 return f.press_block
             self.key(self._profile_key(p["attack_keys"][f.i % len(p["attack_keys"])], f))
         else:
@@ -1678,11 +1712,14 @@ class FightingMixin(Parts):
     @staticmethod
     def _standing_press(sb: "combat.SkillBook | None", press: combat.Press, stand: bool) -> combat.Press:
         """With stand, the same skill on its stationary key: no walk to the target. Only the follow
-        key of the page that is up is swapped (the same skill may sit elsewhere on the other page; a
-        heal or dispel keeps its own key)."""
+        key it is pressed on is swapped, on the page that is up first (the same skill may sit elsewhere
+        on the other page; a second-page skill pressed by its slot is found there; a heal or dispel
+        keeps its own key)."""
         if not stand or sb is None:
             return press
-        x = next((x for x in sb.slots.get(sb.page(), []) if x["name"] == press[1] and x["key"] == press[0]), None)
+        up = sb.page()
+        x = next((x for pg in (up, 1 - up) for x in sb.slots.get(pg, [])
+                  if x["name"] == press[1] and x["key"] == press[0]), None)
         return ((x.get("still") or press[0]), press[1]) if x else press
 
     def _profile_key(self, key: str, f: "_Fight") -> str:
@@ -1692,7 +1729,7 @@ class FightingMixin(Parts):
         that puts a skill on the key."""
         mods, _sep, base = key.lower().rpartition("+")
         if (mods not in ("", "alt") or base not in game_attack_keys(self)
-                or not hazards.stand_still_to_hit(as_bot(self), f.snap, f.m, True)):
+                or not (f.keeping or hazards.stand_still_to_hit(as_bot(self), f.snap, f.m, True))):
             return key
         modes = self.a.json("mem modes")
         swap = modes.get("swap_attack") if jsonio.is_object(modes) else None
@@ -1717,7 +1754,7 @@ class FightingMixin(Parts):
         return sb is not None and sb.ok and bool(getattr(sb, "want_follow", False))
 
     def _fight_follow(self, f: "_Fight", key: str) -> str | None:
-        if not self._fight_can_press(f, follow=True):
+        if not self.fight_can_press(f, follow=True):
             return f.press_block
         self.key(key)
         f.i += 1
@@ -1729,11 +1766,16 @@ class FightingMixin(Parts):
         and again at a monster we never hurt."""
         self.burst_target = (f.mid, f.start)
         skill = sb.skill(picked[1]) or {"name": picked[1]}
+        free = picked[1] in classplay.of(sb.cls).combo_channels      # (only ever picked freed of its channel)
         if skill.get("role") not in combat.CALM_ROLES:
-            self.burst_check = lambda: self._fight_can_press(f, skill, retry=True)
+            # (pressing took the freed channel from the book: it is still judged as one between the
+            # presses, with no channel to wait for)
+            aimed = dict(skill, cast=None) if free else skill
+            self.burst_check = lambda: self.fight_can_press(f, aimed, retry=True)
         try:
             self.burst_skill = picked[1]
-            cast = self.burst(picked[0], f.snap["self"].get("id"), sb.burst_time(picked[1]))
+            longest = sb.free_burst_time() if free else sb.burst_time(picked[1])
+            cast = self.burst(picked[0], f.snap["self"].get("id"), longest)
         finally:
             self.burst_target = None
             self.burst_skill = None
@@ -1741,6 +1783,8 @@ class FightingMixin(Parts):
         if cast:
             f.refused_run = 0
             return False
+        if free:
+            sb.restore_channel(picked[1])     # whatever ended the burst, the game cast nothing
         if f.press_block is not None or self.downed(f.mid, f.start):
             return False          # it died mid-burst: no refusal of ours (_hit_until_down ends it)
         if f.dist > f.rng + 0.5:
@@ -1790,6 +1834,8 @@ class _Fight:
         self.leash = bot.leash_for(self.follow, self.rng, engage, pull)
         self.reached = False           # we have been within reach of it this fight
         self.refused_run = 0           # bursts in a row the game cast nothing for, within reach
+        self.keeping = False           # a boss we keep our distance from is in this fight (engine/bossrange)
+        self.moved = 0.0               # seconds walked to keep it off, no part of fight_timeout
         self.closing: tuple[float, float] | None = None   # (time, distance) while the follow attack walks us in
         self.dist = 0.0
         self.press_block: str | None = None
@@ -1809,6 +1855,10 @@ class _Fight:
             raise RuntimeError("the fight read the world before looking")
         return self.look
 
+    def ends(self) -> bool:
+        """The last look before a press (fight_can_press) ended the fight, not only that press."""
+        return self.press_block == "return"
+
     def left_map(self, snap: dict[str, Any]) -> bool:
         """This look is of another map than the fight began on (0 is no map: a change in progress)."""
         return _other_map(self.map, snap)
@@ -1817,6 +1867,335 @@ class _Fight:
         if self.left_map(snap):
             return None           # whatever holds its id on this map is not our monster
         return next((e for e in snap["entities"] if e["id"] == self.mid), None)
+
+
+class _OnTheWay:
+    """One fight carried on while we walk to the next monster, for a character that fights from afar
+    and shoots while walking, once the client no longer holds it still after each cast
+    (engine/freewalk). The picked monster was reached: instead of standing until it is down, walk
+    towards the next one the farm would take, shooting this one all the while - as long as it stays in
+    reach with a clear line, half a second further on too. Anything that needs us on the spot ends the
+    walk, and the fight goes on standing as it always did: nobody else to walk to, our pet losing HP
+    fast, HP under the marks the player set (rest before the next fight, shields and big heals), a
+    channelled attack that does more, a boss, its zone or a danger zone, casts the game refuses.
+    A boss we fight ourselves is never walked on from, its fight is stood out (is_a_boss), and so is
+    the fight with another monster once a boss has joined it (boss_joined).
+
+    Another monster striking us is no such thing: it comes along, and the farm loop takes it next
+    (attackers first), walking on again. On a farm crowded with weak monsters one strikes every 20
+    seconds, for next to nothing (900 hits in 5 hours, 30 HP of 186,000 each), and each stopped the walk.
+    The player's HP marks say when hits are too many, and the box is theirs to untick.
+
+    The looks and presses are made from the walk's own steps (near, look_early), so the keys are let
+    go on the right tile. A press is sent again every PRESS_AGAIN until the game casts it when a
+    standing fight would burst it (_bursts), else once; a channel a combo freed of its channel for as
+    long as a standing fight presses it, and given back when none of those presses cast it. A pet heal
+    that is due lets go of the keys first (pets.heal_waited), then the walk goes on."""
+
+    PRESS_AGAIN = 0.12    # seconds between two presses, and between two looks: a press stops our steps ~35 ms
+    AHEAD = 0.5           # seconds of walking further on, the monster must still be in reach
+    SET_OUT = 2.0         # tiles towards the next one, the same: else the walk would lose it at once
+    REFUSED = 2           # casts in a row the game wouldn't make on the way
+    LOST_FOR = 30.0       # seconds one that slipped out of reach on the way is only fought standing
+
+    def __init__(self, bot: FightingMixin, f: _Fight) -> None:
+        self.b, self.f = bot, f
+        self.next: int | None = None           # the monster we walk to
+        self.passed: set[int] = set()          # ones we stand where their walk ends, still out of reach
+        self.looks, self.looked = 0, 0.0
+        self.before: tuple[float, float, float] | None = None      # (when, x, y) at the previous look
+        self.trying: tuple[str, str, float] | None = None          # (key, skill, since): pressed, no cast yet
+        self.sent_once = False                 # a press not sent again: its shot is counted when reported
+        self.pressed_at = 0.0
+        self.shots = 0
+        self.stand = False                     # finish it standing
+        self.over = False                      # the fight is over (left alone, refused for the distance...)
+        self.needs = False                     # needed(), once true
+
+    def go(self) -> bool:
+        """Walk and shoot while that goes; True when the fight is over, False to go on standing (or to
+        find the monster dead there)."""
+        b, f = self.b, self.f
+        rec = getattr(b, "field_record", None)
+        if rec is None or f.sb is None or not self.allowed() or self.is_a_boss(f.mob) or self.lost_before():
+            return False
+        began = b.clock.time()
+        b.fight_look(f, began)
+        self.stand = f.seen is None or f.sb.better_standing(f.snap, f.m)      # (no walk only to stop at once)
+        while not (self.over or self.stand or self.must_stand()):
+            to = self.next_one()
+            if to is None or not self.walk(to):
+                break
+            b.fight_position(f, b.snap())
+        self.give_back_channel()
+        if self.next is None:                  # never set out: that look serves the standing fight, but for...
+            if self.needed():
+                f.checked = f.check_at = 0.0   # ...what ends one (a boss, a zone, our pet), looked at in a full look
+            return False
+        rec["moving_shots"], rec["moving_s"] = self.shots, round(b.clock.time() - began, 2)
+        f.checked = f.check_at = 0.0
+        f.refused_run = 0       # casts refused on the move say nothing of standing here: its own count
+        return self.over or self.lost()
+
+    def allowed(self) -> bool:
+        """The pause after a cast is skipped, the box is still ticked, and the farm loop picked this fight."""
+        b = self.b
+        return freewalk.on(as_bot(b)) and getattr(b, "walk_on_to", None) is not None and b.shoots_moving()
+
+    def is_a_boss(self, e: dict[str, Any]) -> bool:
+        """A field boss (one we get to fight only when the profile doesn't keep away from them), or
+        in a dungeon its boss - a "super monster" in the game's own words."""
+        if bosses.is_boss(e):
+            return True
+        dungeon = self.b.in_instance or xpcard.dungeon_map(self.f.map)
+        return dungeon and bosses.is_super(e)
+
+    def boss_joined(self) -> bool:
+        """A boss is in this fight, whatever monster we hit: it strikes us or our pet, or we have
+        hurt it lately, or the distance kept from a boss counts it in (bossrange: a dungeon's boss
+        already hurt, in sight). The monsters around it are fought standing too: walking on to the next
+        one would be walking off in the middle of a boss fight, and the distance is kept standing."""
+        b, snap = self.b, self.f.snap
+        striking = b.attackers() | b.pet_attackers()
+        return (any((e["id"] in striking or b.kill_tracker.tagged(e["id"])) and e.get("hp", 0) > 0
+                    and self.is_a_boss(e) for e in snap["entities"])
+                or bossrange.in_fight(as_bot(b), snap, self.f.mid) is not None)
+
+    def lost_before(self) -> bool:
+        """This one slipped out of reach on a walk just now, on this map (another map uses the ids again)."""
+        was = self.b.lost_walking
+        return was is not None and was[:2] == (self.f.mid, self.f.map) and self.b.clock.time() < was[2]
+
+    def walk(self, to: dict[str, Any]) -> bool:
+        """Towards the next one until look() has enough, then the pet heal that waited for the keys to be
+        let go; False when that way is no use."""
+        b = self.b
+        self.next, self.before = to["id"], None
+        looks = self.looks
+        b.look_early, b.walk_heal = self.due, False
+        try:
+            walked = b.walk_to((to["x"], to["y"]), near=self.look)
+        except NoWay:
+            return False
+        finally:
+            heal_due = b.walk_heal
+            b.look_early = b.walk_heal = None
+        if walked == "stuck":
+            b.leave(to["id"], "stuck", record=False)       # (not the monster this fight's record is about)
+        if walked in ("stuck", "map"):
+            return False
+        if walked == "arrived" and self.looks == looks:
+            self.passed.add(to["id"])      # (there without a step: walking to it again gains nothing)
+        if heal_due:
+            pets.heal_waited(as_bot(b), b.snap())
+        return True
+
+    def next_one(self) -> dict[str, Any] | None:
+        """The nearest walk among the farm's other targets, past those already in reach. None: there is
+        none, or the way there would leave our monster behind at once."""
+        b, f = self.b, self.f
+        if b.walk_on_to is None:
+            return None
+        me = f.snap["self"]
+        for e in b.walk_on_to(f.snap):
+            # (one reported dead can stand in the world's reading a moment longer. A doomed one:
+            # targets() judges that by the walk's steps, next_gone by the straight line, and one they
+            # disagree on was picked and dropped over and over)
+            if (e["id"] == f.mid or e["id"] in self.passed or b.downed(e["id"], f.start)
+                    or self.in_reach(me, e) or b.doomed(e, me)):
+                continue
+            d = math.hypot(e["x"] - me["x"], e["y"] - me["y"])
+            k = min(1.0, self.SET_OUT / d) if d else 0.0
+            on = dict(me, x=me["x"] + (e["x"] - me["x"]) * k, y=me["y"] + (e["y"] - me["y"]) * k)
+            return e if self.in_reach(on, f.m) else None
+        return None
+
+    def in_reach(self, me: dict[str, Any], e: dict[str, Any]) -> bool:
+        return (math.hypot(e["x"] - me["x"], e["y"] - me["y"]) <= self.f.rng
+                and self.b.clear_shot(me, e, snap_map(self.f.snap)))
+
+    def due(self) -> bool:
+        """Asked at every step of the walk: a look now, for a press that is due."""
+        now = self.b.clock.time()
+        sb = self.f.sb
+        return now - self.looked >= self.PRESS_AGAIN and sb is not None and (
+            self.trying is not None or sb.ready_in(now, burst=True) <= 0)
+
+    def look(self, _me: dict[str, Any]) -> bool:
+        """The walk's near(): the world, then a press when one is due. True stops the walk."""
+        b, f = self.b, self.f
+        now = b.clock.time()
+        if f.look is not None and self.looked:
+            was = f.snap["self"]
+            self.before = (self.looked, was["x"], was["y"])
+        wait = f.sb.ready_in(now, burst=True) if f.sb is not None else 0.0
+        if now >= f.check_at and self.trying is None and (wait > f.check_cost + 0.05 or now - f.checked > 2.0):
+            b.fight_look(f, now)
+        else:
+            b.fight_position(f, b.snap())
+        self.looks, self.looked = self.looks + 1, now
+        if self.must_stand() or self.next_gone():
+            return True
+        if not b.walk_heal:        # (a pet heal is due: no attack takes its turn, the keys are let go for it)
+            self.press(b.clock.time())
+        return self.over or self.stand or bool(b.walk_heal)
+
+    def must_stand(self) -> bool:
+        """The walk is over for this monster: it is down or gone, slipping out of reach, takes no
+        damage, or something else needs us."""
+        b, f = self.b, self.f
+        now = b.clock.time()
+        if f.seen is None or f.seen["hp"] <= 0 or b.downed(f.mid, f.start):
+            return True
+        casts = getattr(f.sb, "casts_done", 0)
+        if f.m["hp"] < f.last_hp:
+            f.last_hp, f.last_drop, f.casts_at_drop = float(f.m["hp"]), now, casts
+        elif b.no_damage_yet(f, casts):
+            return True
+        if f.refused_run >= self.REFUSED or now - max(f.start, b.resumed_at) >= b.p["fight_timeout"]:
+            return True
+        return self.needed() or not self.holds()
+
+    def needed(self) -> bool:
+        """Something better met standing still, or walked away from by the farm loop - or walking on
+        isn't ours to do any more (the box unticked, the server's no). Once true it stays true for
+        this fight: a boss zone says only once that it has just shut, and the next walk set out."""
+        b, snap = self.b, self.f.snap
+        self.needs = self.needs or (
+            not self.allowed() or self.hp_low(snap["self"]) or self.boss_joined()
+            or bool(pets.suspects(as_bot(b)) - {self.f.mid})        # (our pet's HP is falling fast)
+            or (b.boss_zone is not None and b.boss_zone.look(snap))     # (just shut: the walk may lead into it)
+            or bosses.coming(as_bot(b), snap) is not None
+            or hazards.must_leave(as_bot(b), snap) or poisonmap.due_now(as_bot(b)))
+        return self.needs
+
+    def hp_low(self, me: dict[str, Any]) -> bool:
+        """Under the mark for shields and big heals, or the one the farm rests at before its next fight
+        (not in a dungeon, which is done without resting): nobody new is walked up to then."""
+        b = self.b
+        return (combat.hp_pct(me) < b.p.get("emergency_below", 50)
+                or (not b.in_instance and b.own_hp_share(me) < b.p.get("rest_below", 60)))
+
+    def holds(self) -> bool:
+        """Our monster is in reach, here and where this walk has us AHEAD seconds from now."""
+        me, now = self.f.snap["self"], self.b.clock.time()
+        if not self.in_reach(me, self.f.m):
+            return False
+        if self.before is None or not 0.0 < now - self.before[0] < 1.0:
+            return True
+        k = self.AHEAD / (now - self.before[0])
+        return self.in_reach(dict(me, x=me["x"] + (me["x"] - self.before[1]) * k,
+                                  y=me["y"] + (me["y"] - self.before[2]) * k), self.f.m)
+
+    def next_gone(self) -> bool:
+        """The one we walk to is down, gone, someone else's kill or in reach by now: pick another."""
+        b, snap = self.b, self.f.snap
+        e = next((e for e in snap["entities"] if e["id"] == self.next), None)
+        if e is None or e["hp"] <= 0 or b.downed(e["id"], self.f.start):
+            return True
+        b.watch_hp(snap)
+        return b.doomed(e, snap["self"]) or self.in_reach(snap["self"], e)
+
+    def lost(self) -> bool:
+        """The walk left our monster out of reach or sight: the farm loop picks again (one we hurt goes
+        first), and this one isn't fought on the way a second time."""
+        b, f = self.b, self.f
+        if f.seen is None or f.seen["hp"] <= 0 or b.downed(f.mid, f.start) or self.in_reach(f.snap["self"], f.m):
+            return False
+        b.lost_walking = f.mid, f.map, b.clock.time() + self.LOST_FOR
+        b.ended("walked on")
+        return True
+
+    # -------------------------------------------------------------- the presses
+
+    def press(self, now: float) -> None:
+        b, f, sb = self.b, self.f, self.f.sb
+        if sb is None:
+            return
+        if self.sent_once:
+            sb.read_casts(f.snap["self"].get("id"))
+            if sb.press_confirmed:
+                self.sent_once = False
+                self.shots += 1
+        if self.trying is not None:
+            self.press_again(sb, *self.trying, now)
+            return
+        if sb.ready_in(now, burst=True) <= 0:       # a press is due
+            if pets.heal_in_fight(as_bot(b), f.snap) or b.walk_heal:
+                return
+            if sb.better_standing(f.snap, f.m):
+                self.stand = True
+                return
+        f.press_block = None
+        sb.on_the_move = sb.moving_fight = True       # instant skills only: a channel breaks as we walk on
+        try:
+            # (burst: as in a fight we stand in, what is picked is pressed until the game casts it)
+            picked = sb.pick(f.snap, f.m, target_check=lambda skill: b.fight_can_press(f, skill), burst=True)
+        finally:
+            sb.on_the_move = sb.moving_fight = False
+        if f.press_block is not None:
+            self.over = f.ends()
+            return
+        if not isinstance(picked, tuple):
+            self.stand = picked is None               # ("wait": the cooldown runs) nothing instant to press
+            return
+        b.key(picked[0])
+        f.i += 1
+        self.pressed_at = b.clock.time()
+        if sb.press_confirmed:                        # (a skill outside the global cooldown waits for nothing)
+            return
+        self.sent_once = not _bursts(b.p, sb)
+        if not self.sent_once:
+            sb.note_first_burst_send(self.pressed_at)
+            self.trying = (picked[0], picked[1], now)
+
+    def press_again(self, sb: "combat.SkillBook", key: str, name: str, since: float, now: float) -> None:
+        """The last press until the game casts it, or BURST_MAX; a channel a combo freed of its channel
+        for less (free_burst_time) and given back when nothing cast it, as in a fight we stand in."""
+        b, f = self.b, self.f
+        skill = sb.skill(name) or {"name": name}
+        free = name in classplay.of(sb.cls).combo_channels      # (only ever picked freed of its channel)
+        sb.read_casts(f.snap["self"].get("id"))
+        if sb.press_confirmed:
+            self.trying, f.refused_run = None, 0
+            self.shots += 1
+        elif now - since >= (sb.free_burst_time() if free else combat.BURST_MAX):
+            if self.give_back_channel():          # (a late report: it was cast after all)
+                f.refused_run = 0
+                return
+            self.trying = None
+            sb.refuse(name, now)
+            f.refused_run += skill.get("role") not in combat.CALM_ROLES
+        elif now - self.pressed_at >= self.PRESS_AGAIN:
+            f.press_block = None
+            # (the freed channel is judged as one, with no channel to wait for)
+            aimed = dict(skill, cast=None) if free else skill
+            if skill.get("role") in combat.CALM_ROLES or b.fight_can_press(f, aimed):
+                b.key(key)
+                self.pressed_at = b.clock.time()
+            else:
+                self.over = f.ends()
+
+    def give_back_channel(self) -> bool:
+        """The walk stops trying a press: a channel a combo freed of its channel that none of them cast
+        is ours again (restore_channel waits for a late report of it first). True when such a report
+        turned up just now: that shot is counted."""
+        sb = self.f.sb
+        if self.trying is None or sb is None or self.trying[1] not in classplay.of(sb.cls).combo_channels:
+            return False
+        name, self.trying = self.trying[1], None
+        sb.read_casts(self.f.snap["self"].get("id"))
+        if sb.press_confirmed:
+            self.shots += 1
+            return True
+        sb.restore_channel(name)
+        return False
+
+
+def _bursts(p: dict[str, Any], sb: "combat.SkillBook") -> bool:
+    """A picked skill is pressed again and again until the game casts it: the player's box
+    (press_burst) and casts the game reports (a channel a combo frees too, for less long)."""
+    return bool(sb.confirm and p.get("press_burst", True))
 
 
 def _other_map(began: int | None, snap: dict[str, Any]) -> bool:
@@ -1860,9 +2239,10 @@ class _Approach:
         else, or another one is in reach on the way (the farm loop takes that one - walking on
         past it wasted the trip). Shooting on the way (shoots_moving), that one is shot without
         stopping and the walk goes on. The picked one in reach ends the walk even when it was just
-        shot: walking on gains nothing, since the game holds a character still for about 0.7 s
-        after each cast (keys held, measured in Scorpion Cave 2026-10-30), and a shot the game
-        dropped had the walk go on past it for a second (live: fewer kills, not more)."""
+        shot: the game holds a character still for about 0.7 s after each cast (keys held, measured in
+        Scorpion Cave 2026-10-30), and a shot the game dropped had the walk go on past it for a
+        second (live: fewer kills, not more). Without that pause (engine/freewalk) the fight itself
+        walks on from there, towards the next one (_OnTheWay)."""
         b = self.b
         snap = b.snap()
         b.count_kills(snap)

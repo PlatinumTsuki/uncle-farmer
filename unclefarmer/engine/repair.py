@@ -30,9 +30,16 @@ newest warning for as long as the game is open, so a run's first `wear 0` also h
 an earlier run already repaired. Every tool is a run of its own (Sell shards, Update shard prices,
 Clean the bag now), and each took last night's "about to break" for a new one and spent a toolbox on
 gear that was fine. Gear that really broke before the run is still repaired: the game marks it
-broken in `mem equipment`, which is read at the run's first gear check and every BROKEN_EVERY. One on a hotkey (1 .. =) is pressed at once, in a fight too; one that is only in
-the bag is used the moment the fight is over (the bag cursor needs its own keys). A player who'd
-rather not can turn it off (profile repair_with "off").
+broken in `mem equipment`, which is read at the run's first gear check and every BROKEN_EVERY. One on
+a hotkey (1 .. =) is pressed at once for a broken piece, in a fight too; for a piece only about to
+break it waits for the end of the fight, FIGHT_WAIT at most. One that is only in the bag is used the
+moment the fight is over (the bag cursor needs its own keys). A player who'd rather not can turn it
+off (profile repair_with "off").
+
+A piece that warns again within AGAIN_WITHIN of its repair, AGAIN_TIMES repairs in a row, is set
+aside: no toolbox is spent on it (said aloud), the blacksmith takes it where the settings send there,
+and it counts as any other again once he has repaired it, once it breaks or is taken off, or after it
+has stayed quiet through AGAIN_WITHIN of fighting (the time spent in fights, not the time gone by).
 """
 
 from __future__ import annotations
@@ -70,6 +77,9 @@ CHECK_EVERY = 2.0         # seconds between looks at the wear warnings
 BROKEN_EVERY = 30.0       # seconds between looks for broken items when nothing warned
 RECOUNT = 10.0            # seconds between counts of the toolboxes after a request that may have worked
 QUESTION_GRACE = 30.0    # retain ownership of a late answer without blocking combat
+FIGHT_WAIT = 30.0        # a toolbox on a key waits this long for a fight's end while nothing is broken
+AGAIN_WITHIN = smith.WEAK_AGAIN   # warned again this soon after its repair: the repair didn't keep
+AGAIN_TIMES = 3                   # ... this many repairs in a row: no more toolbox spent on that piece
 
 
 @dataclass(frozen=True)
@@ -96,6 +106,7 @@ class Gear:
         self.said_no_tool = False
         self.said_old_agent = False
         self.said_wait = False
+        self.fight_wait_since = 0.0   # a toolbox on a key has waited for the fight's end since then
         self.stuck = False          # something is broken and no toolbox can mend it (the stop waits for the
                                     # fight to end, or for the next look)
         self.pending: _PendingToolbox | None = None
@@ -117,6 +128,9 @@ class Gear:
         self.unmended: set[int] = set()            # those: held back from toolboxes, for the blacksmith
         self.no_end_trip = False    # the run's end makes no trip to him: the gear stop, a player's call
         self.box_failed: set[int] = set()          # broken pieces a toolbox couldn't mend
+        self.mended_at: dict[int, float] = {}      # uid -> when a repair last mended what it warned of
+        self.again: dict[int, int] = {}            # uid -> repairs in a row it warned again soon after
+        self.set_aside: dict[int, float] = {}      # uid -> seconds fought when it last warned: no toolbox
         self.spent = 0              # Arnebia spent at blacksmiths
         self.levels: dict[int, int] = {}           # uid -> the piece's level (0: the game didn't say)
 
@@ -166,10 +180,77 @@ def read_wear(bot: Bot, g: Gear) -> bool:
             # repair). Kept, it only waited out AFTER_REPAIR and then spent a second toolbox.
             continue
         state = "broken" if w["broken"] else "low"
+        first = w["uid"] not in g.warned        # the first warning of this piece since its repair
         if g.warned.get(w["uid"]) != state:
             g.warned[w["uid"]] = state
             bot.log(_("{item} is about to break", item=mine[w["uid"]]) if state == "low"
                     else _("{item} is broken", item=mine[w["uid"]]), speak=state == "broken")
+        if state == "broken":
+            _forget_again(g, w["uid"])          # a broken piece is repaired like any other
+        elif first:
+            _count_again(bot, g, w["uid"], mine[w["uid"]], w["t"] / 1000.0)
+        if w["uid"] in g.set_aside:
+            g.set_aside[w["uid"]] = _fought(bot)
+    return True
+
+
+def _fought(bot: Bot) -> float:
+    """Seconds this run has spent fighting: the fights that are over, and the one under way."""
+    done = float(getattr(bot, "fought_seconds", 0.0))
+    began = float(getattr(bot, "fight_began", 0.0))
+    return done + (clock_for(bot).time() - began if bot.in_fight and began else 0.0)
+
+
+def _count_again(bot: Bot, g: Gear, uid: int, item: object, at: float) -> None:
+    """A new warning that a piece is about to break. The first one since a repair of that piece is one
+    more in a row when it came soon after it, else the count starts over; with no repair since the
+    last one counted, nothing changes. At AGAIN_TIMES no more toolbox is spent on it (said aloud),
+    and it goes to the blacksmith where the settings send there."""
+    mended = g.mended_at.pop(uid, None)        # (each repair is judged once)
+    if mended is not None:
+        g.again[uid] = g.again.get(uid, 0) + 1 if at - mended < AGAIN_WITHIN else 0
+    if g.again.get(uid, 0) < AGAIN_TIMES or uid in g.set_aside:
+        return
+    g.set_aside[uid] = _fought(bot)
+    bot.log(_("{item} is about to break again soon after {n} repairs in a row: no more toolboxes for it, "
+              "it goes to the blacksmith", item=item, n=AGAIN_TIMES) if smith.usable(bot) else
+            _("{item} is about to break again soon after {n} repairs in a row: no more toolboxes for it",
+              item=item, n=AGAIN_TIMES), speak=True)
+
+
+def _forget_again(g: Gear, uid: int) -> None:
+    """This piece is repaired by toolbox again, and its warnings are counted from the start."""
+    g.set_aside.pop(uid, None)
+    g.again.pop(uid, None)
+    g.mended_at.pop(uid, None)
+
+
+def _take_back(bot: Bot, g: Gear) -> None:
+    """A piece set aside is a piece like any other again once it is broken, no longer worn, or really
+    repaired: quiet through AGAIN_WITHIN of our fighting (one that still needs it warns within a few
+    hits). The blacksmith's repair forgets it too (smith.py)."""
+    if not g.set_aside:
+        return
+    rows = equipment(bot)
+    if not rows:
+        return                          # unreadable: nothing changes
+    worn: dict[object, int] = {r.get("uid"): r.get("equipped") or 0 for r in rows}
+    fought = _fought(bot)
+    for uid, heard in list(g.set_aside.items()):
+        state = worn.get(uid, 0)
+        if state > 0 and fought - heard < AGAIN_WITHIN:
+            continue
+        _forget_again(g, uid)
+        if state >= 0:
+            g.warned.pop(uid, None)     # an old warning: repaired since, or not worn
+
+
+def _only_set_aside(bot: Bot, g: Gear) -> bool:
+    """Are the only warnings those of pieces set aside? No toolbox is spent on them: the blacksmith
+    is asked for, where the settings send there."""
+    if not g.warned or not g.warned.keys() <= g.set_aside.keys():
+        return False
+    smith.ask(bot, say=False)           # (what was said when it was set aside says it)
     return True
 
 
@@ -216,7 +297,7 @@ def damaged_levels(bot: Bot, ask: bool = True) -> dict[int, int]:
     out: dict[int, int] = {}
     for r in equipment(bot):
         uid, worn = r.get("uid"), r.get("equipped")
-        if uid is not None and ((worn or 0) < 0 or (uid in g.warned and worn != 0)):
+        if uid is not None and ((worn or 0) < 0 or (uid in g.warned and uid not in g.set_aside and worn != 0)):
             out[uid] = piece_level(bot, uid, str(r.get("name") or "")) if ask else g.levels.get(uid, 0)
     return out
 
@@ -285,14 +366,14 @@ def check(bot: Bot) -> bool:
     now = clock_for(bot).time()
     if g.pending is not None and now >= g.pending.until:
         g.pending = None
-    if now - g.checked_at < CHECK_EVERY:
+    if not _time_to_look(bot, g, now):
         return False
-    g.checked_at = now
     stop_if_stuck(bot)
     first = not g.started_at
     if first:
         g.started_at = now
     new_agent = read_wear(bot, g)
+    _take_back(bot, g)
     if first and g.older:
         bot.log(_("left out {n} gear warnings from before this run (they were dealt with then); "
                   "broken gear is still repaired", n=g.older))
@@ -308,7 +389,7 @@ def check(bot: Bot) -> bool:
     if not g.warned and not gone and g.pending is None:
         g.tried = None                # what it was for is gone: a later warning is a new one
         return False
-    if g.pending is None and (_used_meanwhile(bot, g, now, gone) or smith.look(bot)):
+    if g.pending is None and _left_to_others(bot, g, now, gone):
         return False
     if now - g.failed_at < 600 and g.pending is None:
         return False
@@ -322,6 +403,24 @@ def check(bot: Bot) -> bool:
     if not done:
         stop_if_stuck(bot)
     return done
+
+
+def _left_to_others(bot: Bot, g: Gear, now: float, gone: list[str]) -> bool:
+    """Nothing for a toolbox: one was used meanwhile, the pieces are left to the blacksmith, or only
+    pieces set aside from the toolboxes warn."""
+    return (_used_meanwhile(bot, g, now, gone) or smith.look(bot)
+            or (not gone and _only_set_aside(bot, g)))
+
+
+def _time_to_look(bot: Bot, g: Gear, now: float) -> bool:
+    """A look at the gear every CHECK_EVERY. A toolbox waiting for the fight's end is looked at as
+    soon as the fight is over, as the next one may start before that."""
+    if now - g.checked_at < CHECK_EVERY and (bot.in_fight or not g.fight_wait_since):
+        return False
+    g.checked_at = now
+    if not bot.in_fight:
+        g.fight_wait_since = 0.0      # the fight it waited for is over
+    return True
 
 
 def _forget_whole(bot: Bot, g: Gear) -> None:
@@ -448,6 +547,7 @@ def _used_meanwhile(bot: Bot, g: Gear, now: float, gone: list[str]) -> bool:
         return False
     g.tried = None
     g.stuck = False
+    g.mended_at.update(dict.fromkeys(g.warned, now))
     g.warned.clear()
     smith.mended(bot)
     g.repaired_at = now
@@ -511,6 +611,23 @@ def _stronger(a: str, b: str) -> bool:
     return tb is not None and (ta is None or ta > tb)
 
 
+def _waits_for_the_fight(bot: Bot, name: str, key: str) -> bool:
+    """A toolbox on a key is pressed at once, in a fight too, for a broken piece. While the gear is
+    only about to break, the end of the fight is waited for, FIGHT_WAIT at most (said once a wait).
+    A broken piece no toolbox can mend is no reason to press one now."""
+    g = bot.gear
+    no_box = g.box_failed | g.unmended
+    if (any(state == "broken" and uid not in no_box for uid, state in g.warned.items())
+            or any((r.get("equipped") or 0) < 0 and r.get("uid") not in no_box for r in equipment(bot))):
+        return False
+    now = clock_for(bot).time()
+    if not g.fight_wait_since:
+        g.fight_wait_since = now
+        bot.log(_("the gear is about to break: the {tool} on key {key} is used after this fight, in "
+                  "{secs} seconds at most", tool=name, key=key, secs=int(FIGHT_WAIT)))
+    return now - g.fight_wait_since < FIGHT_WAIT
+
+
 def _question(bot: Bot, name: str, key: str | None, count: int) -> dict[str, Any] | None:
     """Resume a late owned question, or send one toolbox request and wait briefly."""
     g = bot.gear
@@ -522,7 +639,9 @@ def _question(bot: Bot, name: str, key: str | None, count: int) -> dict[str, Any
         if not g.said_wait:
             g.said_wait = True
             bot.log(_("the gear needs repairing: the {tool} is only in the bag, so after this fight "
-                      "(put it on a hotkey to repair at once)", tool=name))
+                      "(on a hotkey it needn't wait that long)", tool=name))
+        return None
+    elif key and bot.in_fight and _waits_for_the_fight(bot, name, key):
         return None
     else:
         if bot.dialog().get("open"):
@@ -627,7 +746,8 @@ def _use_toolbox(bot: Bot, name: str, key: str | None, count: int, can_hand_over
             g.warned.clear()
         bot.log(_("couldn't confirm the repair with a {tool} - not marked repaired", tool=name), speak=True)
         return FAILED
-    _repaired(bot, name, top, set(g.warned) if not need and top and lv > top else None, beyond)
+    weak = g.warned.keys() - g.set_aside.keys() if not need and top and lv > top else None
+    _repaired(bot, name, top, weak, beyond)
     return DONE
 
 
@@ -638,9 +758,10 @@ def _repaired(bot: Bot, name: str, top: int | None, weak: set[int] | None, beyon
     g = bot.gear
     over = {uid: state for uid, state in g.warned.items() if uid in beyond}
     smith.mended(bot, weak=weak)
+    g.repaired_at = clock_for(bot).time()
+    g.mended_at.update(dict.fromkeys(g.warned.keys() - beyond, g.repaired_at))
     g.warned.clear()
     g.warned.update(over)
-    g.repaired_at = clock_for(bot).time()
     g.failed_at = 0.0
     g.said_wait = False
     g.tried = None

@@ -758,6 +758,8 @@ def test_a_repair_on_a_trip_s_way_is_planned_from_where_it_ends(monkeypatch: pyt
         def restock_on_the_way(self) -> None:
             pass
 
+        _next_legs = travel_part.TravelMixin._next_legs  # pyright: ignore[reportPrivateUsage]
+
         def _plan_legs(self, mid: int, dst: int, cell: Any, avoid: set[Any]) -> list[dict[str, Any]]:
             self.planned.append(mid)
             self.where = dst
@@ -978,6 +980,41 @@ def test_a_warning_long_after_a_weak_toolbox_is_ordinary_wear() -> None:
     bot.clock.sleep(4 * 3600.0)
     bot.look_after(warned=1)
     assert bot.used == 2 and not bot.gear.smith_wanted and not bot.gear.unmended
+
+
+def test_a_piece_set_aside_from_the_toolboxes_goes_to_him_and_is_forgotten_once_mended() -> None:
+    bot = Boxed(Smithy({1: ("Ring", 1), 2: ("Cape", 1)}), boxes=10)
+    bot.last_me = {"sheet": {"level": 50}}                  # the Small Toolbox covers it all
+    for _again in range(5):                                 # it warns again two minutes after each repair
+        bot.clock.sleep(repair.AFTER_REPAIR)
+        bot.look_after(warned=1)
+    assert bot.used == 3 and bot.gear.smith_wanted and list(bot.gear.set_aside) == [1]
+    assert any("it goes to the blacksmith" in line for line in bot.lines)
+    assert not any("no toolbox can repair" in line for line in bot.lines)
+    assert smith.trip(as_bot(bot)) is True
+    assert [c for c in bot.shop.chosen if len(c) == 2] == [(1, 1)]
+    assert not bot.gear.set_aside and not bot.gear.again and not bot.gear.warned
+    bot.clock.sleep(repair.AFTER_REPAIR)
+    bot.look_after(warned=1)
+    assert bot.used == 4 and not bot.gear.smith_wanted      # repaired by toolbox again
+    assert bot.gear.again == {1: 1}                         # ... and his repair is the one it came back after
+
+
+def test_a_piece_set_aside_that_he_cannot_mend_takes_no_toolbox() -> None:
+    bot = Boxed(Smithy({1: ("Ring", 1)}), boxes=10)
+    bot.last_me = {"sheet": {"level": 50}}
+    bot.shop.mends = False                                  # it stays on his list
+    for _again in range(4):
+        bot.clock.sleep(repair.AFTER_REPAIR)
+        bot.look_after(warned=1)
+    assert bot.used == 3
+    assert smith.trip(as_bot(bot)) is True                  # he fails, and it is said
+    assert any("couldn't repair Ring" in line for line in bot.lines)
+    for _again in range(4):
+        bot.clock.sleep(smith.RETRY)
+        bot.look_after(warned=1)
+        smith.trip(as_bot(bot))
+    assert bot.used == 3 and not bot.finished               # never a toolbox, never a stop
 
 
 def held_back_and_broken(money: int = 0) -> Boxed:

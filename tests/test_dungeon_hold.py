@@ -5,6 +5,7 @@ inside. The walking assistant, following and coming to a player who called leave
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import Any, Callable
 
 import pytest
@@ -125,6 +126,29 @@ def test_the_trip_s_own_state_is_put_back_after_the_farm_inside() -> None:
     assert b.traveling and b.on_farm_run and b.farm_filter == ("area", "only", "", [])  # type: ignore[attr-defined]
 
 
+def test_the_trip_s_farm_keeps_its_count_of_casts_on_the_move_apart() -> None:
+    b = Inside(NETHER, out_at=1000 + 300)
+    told: list[str] = []
+
+    def note(_bot: object, final: bool = False) -> None:
+        told.append("noted" if final else "?")
+
+    def restart(_bot: object) -> None:
+        told.append("from now")
+    count = SimpleNamespace(note=note, restart=restart)
+    b.walk_count = count  # type: ignore[attr-defined]
+    real = b.farm
+
+    def farm(mid: int, until: Callable[[], bool] | None = None, instance: bool = False, **k: Any) -> None:
+        told.append("inside")
+        b.walk_count = None  # type: ignore[attr-defined]      # its own count, over when it ends
+        real(mid, until=until, instance=instance)
+    b.farm = farm  # type: ignore[method-assign]
+    dungeonhold.hold(as_bot(b), NETHER, TULIP)
+    assert b.walk_count is count  # type: ignore[attr-defined]
+    assert told == ["noted", "inside", "from now"]
+
+
 def test_our_end_chest_takes_us_out_when_the_dungeon_is_done() -> None:
     b = Inside(NETHER)
     b.chest = True
@@ -228,6 +252,10 @@ class Trip(Inside):
         self.planned.append(mid)
         self.where = dst
         return []
+
+    def _next_legs(self, mid: int, dst: int, cell: Any, avoid: set[Any],
+                   failed: dict[Any, int]) -> list[dict[str, Any]]:
+        return self._plan_legs(mid, dst, cell, avoid)
 
 
 def no_ride(_mid: int) -> bool:

@@ -26,6 +26,17 @@ msgstr " (ek ghante mein {rate} casts)"
 msgid " - {n} bought with no stored price, not counted"
 msgstr " - {n} khareede gaye jin ki price mehfooz nahi, gine nahi gaye"
 
+msgid "\"Attack while moving\" is off until the game is started again"
+msgstr "\"Chalte hue hamla karein\" game dobara start hone tak band hai"
+
+msgid "\"Attack while moving\" is off until the next login"
+msgstr "\"Chalte hue hamla karein\" agle login tak band hai"
+
+msgid ""
+"\"Keep my distance while fighting a boss\" changes nothing for this character: it fights from close by"
+msgstr ""
+"\"Boss se larte hue door rahein\" is kirdaar ke liye kuch nahin badalta: yeh qareeb se larta hai"
+
 msgid ""
 "\"{box}\" is ticked and a way on foot was found, so this route takes no ride, stone or skill and doesn't count your bag, your Arnebia or your teleport skill."
 msgstr ""
@@ -441,6 +452,10 @@ msgstr "Band hi &rehne dein"
 msgid "&Keep pieces with a bonus (\"plus\" in their details, the G key)"
 msgstr "&Bonus wale pieces rakhein (detail mein \"plus\", G key)"
 
+msgid "&Keep the computer awake while the bot works or a schedule waits"
+msgstr ""
+"Jab bot kaam kare ya koi schedule intezar mein ho to computer ko &jagta rakhein"
+
 msgid ""
 "&Keep this many crystals in the bag before starting (0: only as needed):"
 msgstr ""
@@ -671,6 +686,9 @@ msgstr "Keys da&bayein..."
 
 msgid "&Private channel"
 msgstr "Private &channel"
+
+msgid "&Private message to this player"
+msgstr "Is player ko &zaati paigham"
 
 msgid "&Private messages"
 msgstr "&Zaati paigham"
@@ -1470,6 +1488,9 @@ msgid ""
 msgstr ""
 "Arnebia ki muntaqili: dukandaar abhi aur nahi bechta - {time} par aage barhenge"
 
+msgid "Arnebia transfer: {name} is waiting: {why}"
+msgstr "Arnebia ki muntaqili: {name} intezar mein hai: {why}"
+
 msgid "Arnebia transfer: {name} {what}"
 msgstr "Arnebia ki muntaqili: {name} {what}"
 
@@ -1522,6 +1543,9 @@ msgstr "Attack settings: unke jaisi set, magar har skill ka use nahi"
 msgid "Attack th&e monsters that come near the player before anyone hits them"
 msgstr ""
 "&Jo monsters player ke qareeb aayein, kisi ke hamla karne se pehle un par hamla karein"
+
+msgid "Attack while moving"
+msgstr "Chalte hue hamla karein"
 
 msgid "Automatic, by class"
 msgstr "Khud-bakhud, class ke mutabiq"
@@ -1718,6 +1742,11 @@ msgstr "Maujooda &keys parhein"
 msgid "Carry on the interrupted runs"
 msgstr "Ruke hue runs jaari rakhein"
 
+msgid ""
+"Casts on the move: {n} of {all}, stopped {s} s each; the server put the character back {back} times"
+msgstr ""
+"Chalte hue casts: {all} mein se {n}, har ek par {s} s rukna; server ne kirdaar ko {back} baar peeche bheja"
+
 msgid "Category"
 msgstr "Qism"
 
@@ -1780,6 +1809,11 @@ msgid ""
 msgstr ""
 "Kirdaaron ki chain: har row band hai, un ka plan mita diya gaya. Chalayein, Band kiye gaye items mein yeh sab hain."
 
+msgid ""
+"Character chain: its game doesn't answer, so the chain goes on in another one"
+msgstr ""
+"Kirdaaron ki chain: us ka game jawab nahi de raha, is liye chain doosre game mein aage barhti hai"
+
 msgid "Character chain: logging {old} out for {new}"
 msgstr "Kirdaaron ki chain: {new} ke liye {old} ko log out kiya ja raha hai"
 
@@ -1796,6 +1830,11 @@ msgid "Character chain: {name} didn't start: {why}"
 msgstr "Kirdaaron ki chain: {name} shuru nahin hua: {why}"
 
 msgid ""
+"Character chain: {name} goes to the end of the chain for one more try: {why}"
+msgstr ""
+"Kirdaaron ki chain: {name} ek aur koshish ke liye chain ke aakhir mein ja raha hai: {why}"
+
+msgid ""
 "Character chain: {name} has nothing to run (its plan or its Autopilot day isn't there) - left out today"
 msgstr ""
 "Kirdaaron ki chain: {name} ke paas chalane ko kuch nahin (us ka plan ya Autopilot din maujood nahin) - aaj chhod diya"
@@ -1804,6 +1843,9 @@ msgid ""
 "Character chain: {name} is disabled, {lost} was deleted - left out today"
 msgstr ""
 "Kirdaaron ki chain: {name} band hai, {lost} mita diya gaya - aaj chhod diya"
+
+msgid "Character chain: {name} is waiting: {why}"
+msgstr "Kirdaaron ki chain: {name} intezar mein hai: {why}"
 
 msgid "Character chain: {name}, {what}"
 msgstr "Kirdaaron ki chain: {name}, {what}"
@@ -2153,6 +2195,16 @@ msgstr "{name} ko saamne nahin la sake."
 msgid "Couldn't carry on {what} for {name}: {why}"
 msgstr "{name} ke liye {what} jaari nahi rakh sake: {why}"
 
+msgid ""
+"Couldn't carry on {what} for {name}: {why}. Its place is kept: Uncle Farmer offers it again at its next start today."
+msgstr ""
+"{name} ke liye {what} jaari nahi rakh sake: {why}. Is ki jagah mehfooz hai: Uncle Farmer aaj apne agle start par dobara poochega."
+
+msgid ""
+"Couldn't carry on {what} for {name}: {why}. Its place is kept: the character chain carries on from there at its next try."
+msgstr ""
+"{name} ke liye {what} jaari nahi rakh sake: {why}. Is ki jagah mehfooz hai: kirdaaron ki chain apni agli koshish mein wahin se aage chalegi."
+
 msgid "Couldn't change the game's settings: {err}"
 msgstr "Game ki tarteeb badal nahi saka: {err}"
 
@@ -2258,6 +2310,9 @@ msgstr "Computer band nahi kar saka: {err}"
 
 msgid "Couldn't start the game: {err}"
 msgstr "Game shuru nahi kar saka: {err}"
+
+msgid "Couldn't start {what} for {name}: {why}"
+msgstr "{name} ke liye {what} shuru nahi kar saka: {why}"
 
 msgid ""
 "Couldn't stop the bots, so the update didn't start. Stop them, then update."
@@ -2819,6 +2874,9 @@ msgstr "Map se bahar pehla i&ntezar (seconds):"
 msgid "Fishing"
 msgstr "Fishing (machhli)"
 
+msgid "Follow key walks with the movement keys"
+msgstr "Follow key movement keys se chalti hai"
+
 msgid "Following a leader"
 msgstr "Leader ke peeche chalna"
 
@@ -3236,9 +3294,6 @@ msgstr "Game kaise kaam karti &hai"
 msgid "Home, with the hearthstone"
 msgstr "Ghar, hearthstone ke sath"
 
-msgid "Home."
-msgstr "Ghar."
-
 msgid "Hook unavailable: {reason}"
 msgstr "Hook dastiyab nahi: {reason}"
 
@@ -3275,6 +3330,11 @@ msgid ""
 "I can't tell the map from that. Press E in the game, copy it with Shift+C and send: come <what you copied>"
 msgstr ""
 "Us se map nahi pata chal raha. Game mein E dabayein, Shift+C se copy karein aur bhejein: come <jo copy kiya>"
+
+msgid ""
+"I couldn't get to you: I'm stuck at {x}, {y} on {map}. Press E in the game, copy it with Shift+C and send: come <what you copied>"
+msgstr ""
+"main aap tak nahi pohanch saka: main {map} par {x}, {y} par phansa hua hoon. Game mein E dabao, Shift+C se copy karo aur bhejo: come <jo aap ne copy kiya>"
 
 msgid ""
 "I died on {map}. How do I come back? Send: respawn crystal, respawn map or respawn city"
@@ -3328,6 +3388,9 @@ msgstr ""
 msgid "I'm away, the bot is running. Send help for commands."
 msgstr "Main yahan nahi hoon, bot chal raha hai. Commands ke liye help bhejein."
 
+msgid "I'm home."
+msgstr "Ghar pahunch gaya."
+
 msgid "I'm not following anyone."
 msgstr "Main kisi ke saath nahi chal raha."
 
@@ -3376,6 +3439,11 @@ msgstr ""
 msgid "If none of them is in the room, share with &anyone there"
 msgstr ""
 "Agar &in mein se koi kamre mein na ho, to wahan kisi ke saath bhi share karein"
+
+msgid ""
+"If you have already used it from the temporary folder named below, also copy the settings.json file and the profiles, plans and scripts folders from there into the new folder."
+msgstr ""
+"Agar aap ise neeche likhe temporary folder se pehle hi istemal kar chuke hain, to wahan se settings.json file aur profiles, plans aur scripts folders bhi naye folder mein copy karein."
 
 msgid "Import character settings"
 msgstr "Character settings import karein"
@@ -3556,6 +3624,9 @@ msgstr ""
 
 msgid "Keep list"
 msgstr "Rakhne ki list"
+
+msgid "Keep my &distance while fighting a boss"
+msgstr "Boss se larte hue &door rahein"
 
 msgid "Keep the class's b&uffs up"
 msgstr "Class ke b&uffs barqarar rakhein"
@@ -3740,6 +3811,9 @@ msgstr ""
 
 msgid "Logged out for a while ({n} min left)"
 msgstr "Kuch dair ke liye logout ({n} minute baqi)"
+
+msgid "Logged out: waiting for its account to be free"
+msgstr "Logout: account khali hone ka intezar"
 
 msgid "Logging"
 msgstr "Logging"
@@ -5433,7 +5507,7 @@ msgid "Selling the collection"
 msgstr "Collection bechna"
 
 msgid "Send buff, or buff off."
-msgstr "buff bhejein, ya buff off."
+msgstr "Yeh bhejein: buff, ya buff off."
 
 msgid ""
 "Send help and a command's name to hear what it does, for example: help follow"
@@ -5441,7 +5515,7 @@ msgstr ""
 "Kisi command ka kaam sunne ke liye help aur command ka naam bhejein, misaal: help follow"
 
 msgid "Send respawn crystal, respawn map or respawn city."
-msgstr "respawn crystal, respawn map ya respawn city bhejein."
+msgstr "Yeh bhejein: respawn crystal, respawn map ya respawn city."
 
 msgid ""
 "Send this to the whole gang as: {where}?\n"
@@ -5453,7 +5527,7 @@ msgstr ""
 "{report}"
 
 msgid "Send wait and 1 to 999 minutes, for example: wait 45"
-msgstr "wait aur 1 se 999 minute bhejein, maslan: wait 45"
+msgstr "Yeh bhejein: wait aur 1 se 999 minute, maslan: wait 45"
 
 msgid "Set &when to drink myself"
 msgstr "K&ab peena hai khud set karein"
@@ -5528,11 +5602,6 @@ msgstr ""
 msgid "Sho&w:"
 msgstr "Dikha&o:"
 
-msgid ""
-"Shoot monsters in reach while walking to the ne&xt one (a character that fights from afar)"
-msgstr ""
-"Agle monster ki taraf chalte hue pohanch mein aane walon par &nishaana lagaayein (door se larne wala kirdaar)"
-
 msgid "Shop only"
 msgstr "Sirf shop"
 
@@ -5594,6 +5663,9 @@ msgid ""
 "Skip this list when the run starts on its first farming &map, or next to it"
 msgstr ""
 "Yeh list chhor dein jab run apne pehle farming &map par ya us ke bilkul saath shuru ho"
+
+msgid "Sleep"
+msgstr "Computer ki neend"
 
 msgid "Snow mountain prince"
 msgstr "Snow mountain prince"
@@ -5795,6 +5867,9 @@ msgid "Stays where it is when it stops (monsters may still attack)."
 msgstr ""
 "Rukne par jahan hai wahin rehta hai (monsters phir bhi hamla kar sakte hain)."
 
+msgid "Steps to keep from a boss you fight:"
+msgstr "Jis boss se larein us se rakhne wale qadam:"
+
 msgid "Steps to keep from a boss:"
 msgstr "Boss se itne qadam door rahein:"
 
@@ -5808,6 +5883,9 @@ msgstr ""
 
 msgid "Still short &after that:"
 msgstr "Us ke &baad bhi kam ho:"
+
+msgid "Still waiting to log back in: {why}"
+msgstr "Dobara login ke liye abhi bhi intezar: {why}"
 
 msgid "Stock shards (the gem and the price limit above)"
 msgstr ""
@@ -5877,9 +5955,9 @@ msgid "Stop when the next level needs less than (experience):"
 msgstr "Rukein jab agle level ko is se kam experience chahiye ho:"
 
 msgid ""
-"Stop when the potions run &out (not red ones for a class that heals with its own skill, nor while a restock rule brings more)"
+"Stop when the potions run &out (not red ones for a healer with blue potions, nor while a restock rule brings more)"
 msgstr ""
-"Jab potions &khatam ho jayein to rukein (laal potions ke liye nahin agar class apni skill se shifa karti ho, aur jab tak koi restock rule zyada laaye)"
+"Jab potions &khatam ho jayein to rukein (laal potions ke liye nahin agar shifa karne wale ke paas neeli potions hon, aur jab tak koi restock rule zyada laaye)"
 
 msgid "Stopped"
 msgstr "Ruka hua"
@@ -6156,6 +6234,11 @@ msgstr ""
 
 msgid "The area is now 40 tiles around you."
 msgstr "Ilaqa ab aap ke ird gird 40 tiles ka hai."
+
+msgid ""
+"The arnebia transfer can't go from {payer} to {main}: they are on two different servers, which don't share the Soul Storehouse."
+msgstr ""
+"Arnebia ki muntaqili {payer} se {main} ko nahin ho sakti: dono alag servers par hain, jo Soul Storehouse saanjha nahin karte."
 
 msgid "The arnebia transfer is already going."
 msgstr "Arnebia ki muntaqili pehle se chal rahi hai."
@@ -6950,6 +7033,9 @@ msgid ""
 msgstr ""
 "Yeh sirf pehla qadam hai, {map} se bahar nikalne ka: baqi raasta wahan se banaya jaata hai jahan aap pohanchte hain."
 
+msgid "This line isn't from another player."
+msgstr "Yeh line kisi aur player ki nahi hai."
+
 msgid "This many more"
 msgstr "Itne aur"
 
@@ -7240,6 +7326,11 @@ msgstr ""
 "Uncle Farmer is ke baghair Mist World tak nahi pahunch sakta. Agar antivirus ne file le li hai to use restore karein; warna Uncle Farmer dobara download karein. Phir Uncle Farmer dobara start karein."
 
 msgid ""
+"Uncle Farmer can't write in its own folder, so it can't keep your settings and may not start. Move the whole Uncle Farmer folder into a folder of your own, for example in Documents, and start it from there."
+msgstr ""
+"Uncle Farmer apne folder mein likh nahi sakta, is liye woh aap ki settings mehfooz nahi rakh sakta aur shayad start bhi na ho. Poora Uncle Farmer folder apne kisi folder mein le jayein, maslan Documents mein, aur wahan se start karein."
+
+msgid ""
 "Uncle Farmer character settings and profiles (*.unclefarmer-profile.json;*.json)|*.unclefarmer-profile.json;*.json|"
 msgstr ""
 "Uncle Farmer character settings aur profiles (*.unclefarmer-profile.json;*.json)|*.unclefarmer-profile.json;*.json|"
@@ -7270,6 +7361,11 @@ msgid ""
 "Uncle Farmer plan exports and plans (*.unclefarmer-plan.json;*.json)|*.unclefarmer-plan.json;*.json|"
 msgstr ""
 "Uncle Farmer mansooba exports aur mansoobay (*.unclefarmer-plan.json;*.json)|*.unclefarmer-plan.json;*.json|"
+
+msgid ""
+"Uncle Farmer was started from a temporary folder, as when it is opened from inside a zip file: your settings, characters and plans would be lost, so it will now close. Extract the whole zip file into a folder of your own, for example in Documents, and start Uncle Farmer from there."
+msgstr ""
+"Uncle Farmer kisi temporary folder se start hua hai, jaise zip file ke andar se kholne par hota hai: aap ki settings, characters aur plans kho jayenge, is liye yeh ab band ho jayega. Poori zip file apne kisi folder mein extract karein, maslan Documents mein, aur Uncle Farmer wahan se start karein."
 
 msgid "Uncle Farmer {v}"
 msgstr "Uncle Farmer {v}"
@@ -7676,6 +7772,9 @@ msgid "While farming, go and share just before each half &hour, then come back"
 msgstr ""
 "Farming ke dauran har aadhe &ghante se zara pehle ja kar share karein, phir wapas aayein"
 
+msgid "While fighting a boss"
+msgstr "Boss se larai ke dauran"
+
 msgid "White Bone Cave"
 msgstr "White Bone Cave"
 
@@ -7692,6 +7791,11 @@ msgid ""
 "Wildcards: * matches any text; ? matches one character. Not a regular expression."
 msgstr ""
 "Wildcard: * kisi bhi matn se milta hai; ? aik harf se. Yeh regular expression nahin hai."
+
+msgid ""
+"Windows security blocked the update: an antivirus or Smart App Control stopped one of its files, so it wasn't installed. Uncle Farmer {v} still works. The details are in {log}."
+msgstr ""
+"Windows security ne update rok diya: kisi antivirus ya Smart App Control ne us ki ek file rok di, is liye woh install nahi hua. Uncle Farmer {v} abhi bhi chalta hai. Tafseel {log} mein hai."
 
 msgid "With a heal skill, red &potions only below HP (%):"
 msgstr "Heal skill ke saath, red &potions sirf HP (%) se neeche:"
@@ -7995,8 +8099,14 @@ msgstr "server ke bare mein ek announcement samajh nahi aayi: {line}"
 msgid "and {n} more"
 msgstr "aur {n} mazeed"
 
+msgid "another account is being used in this window"
+msgstr "is window mein doosra account istemal ho raha hai"
+
 msgid "another character came in"
 msgstr "koi aur character andar aa gaya"
+
+msgid "another {item} in the bag is below +{lv}: it is next"
+msgstr "bag mein ek aur {item} +{lv} se neeche hai: ab us ki baari hai"
 
 msgid "anything"
 msgstr "kuch bhi"
@@ -8071,6 +8181,11 @@ msgstr "hamla"
 
 msgid "attack that heals you"
 msgstr "aisa hamla jo aap ko shifa de"
+
+msgid ""
+"attack while moving is on: a character that fights from close by still stops at each monster"
+msgstr ""
+"chalte hue hamla on hai: qareeb se larne wala kirdaar phir bhi har monster par rukta hai"
 
 msgid "attacked - staying on foot, no fusion beast until the fight is over"
 msgstr "hamla hua - paidal hi hain, larai khatam hone tak koi fusion beast nahi"
@@ -8284,6 +8399,9 @@ msgstr "yahan {npc} nahi mil raha"
 
 msgid "can't get next to {npc}"
 msgstr "{npc} ke paas nahi pohanch sakte"
+
+msgid "can't get to {name}"
+msgstr "{name} tak nahi pohanch sakte"
 
 msgid ""
 "can't heal {name} with {skill}: the bot can't select teammates in this game (restart the game so Uncle Farmer's agent loads)"
@@ -8655,11 +8773,17 @@ msgid ""
 msgstr ""
 "talent master tak nahin pahunch sake ({why}) - talents jaise hain waise rahenge"
 
+msgid "couldn't get to {cell} on {map} - stuck at {at}"
+msgstr "{map} par {cell} tak nahi pohanch sake - {at} par phans gaye"
+
 msgid "couldn't get to {name} - next one"
 msgstr "{name} tak nahi pohanch sake - agla"
 
 msgid "couldn't get to {npc}"
 msgstr "{npc} tak nahi pohanch sake"
+
+msgid "couldn't get to {npc} - stuck at {at}"
+msgstr "{npc} tak nahi pohanch sake - {at} par phans gaye"
 
 msgid "couldn't get to {place}: {why}"
 msgstr "{place} tak nahi pohanch sake: {why}"
@@ -9326,6 +9450,9 @@ msgstr "{zone} mein paidal ja rahe hain: koi fusion beast lag nahi saki"
 msgid "going on"
 msgstr "jari hai"
 
+msgid "going round {zone}: no fusion beast would go on"
+msgstr "{zone} ke gird se ja rahe hain: koi fusion beast nahi chadha"
+
 msgid "going to where a guard was seen: {map}"
 msgstr "jahan guard dekha gaya wahan ja rahe hain: {map}"
 
@@ -9654,6 +9781,16 @@ msgstr ""
 "seekhe hue hain lekin kisi skill key par nahi, is liye kabhi istemal nahi hote: {skills} - inhein kisi key par lagayein (skills panel mein Ctrl+Alt+key)"
 
 msgid ""
+"learned but on no skill key, so not used when walking off from a boss: {skills} - put them on a key (Ctrl+Alt+key in the skills panel)"
+msgstr ""
+"seekhe hue hain lekin kisi skill key par nahi, is liye boss se door jate waqt istemal nahi hote: {skills} - inhein kisi key par lagayein (skills panel mein Ctrl+Alt+key)"
+
+msgid ""
+"learned but on no skill key, so only used before a teleport: {skills} - put them on a key to use them in fights too (Ctrl+Alt+key in the skills panel)"
+msgstr ""
+"seekhe hue hain lekin kisi skill key par nahi, is liye sirf teleport se pehle istemal hote hain: {skills} - larai mein bhi istemal ke liye inhein kisi key par lagayein (skills panel mein Ctrl+Alt+key)"
+
+msgid ""
 "learned where the exit from {map} lands on {dest}: {x},{y} - the atlas doesn't have it yet, please report it: {row}"
 msgstr ""
 "seekh liya ke {map} ka exit {dest} par kahan utarta hai: {x},{y} - atlas mein abhi nahi hai, meharbani kar ke report karein: {row}"
@@ -9795,6 +9932,9 @@ msgstr "dobara login nahin hua ({n} mein se {most}): {why}"
 
 msgid "logging back in didn't work: {why}"
 msgstr "dobara login kaam nahi aaya: {why}"
+
+msgid "logging in didn't work: {why}. Trying again in {n} min"
+msgstr "login kaam nahi aaya: {why}. {n} min mein dobara koshish hogi"
 
 msgid "login must be the first command in a script"
 msgstr "login script ka pehla command hona chahiye"
@@ -10074,6 +10214,9 @@ msgstr "is level ke liye {name} naam ka koi khali secret room nahi"
 msgid "no fusion beast is on"
 msgstr "koi fusion beast on nahi hai"
 
+msgid "no game window"
+msgstr "game ki window nahi hai"
+
 msgid "no gang named {gang} in the turret's list - {entry} skipped"
 msgstr "turret ki list mein {gang} naam ka koi gang nahin - {entry} chhora gaya"
 
@@ -10108,6 +10251,9 @@ msgstr "{n} minutes se koi kill nahin - map ka koi aur hissa try kar rahe hain"
 
 msgid "no known entrance for the dungeon {name}"
 msgstr "dungeon {name} ka koi maloom entrance nahi"
+
+msgid "no longer following {name}"
+msgstr "{name} ke saath chalna band"
 
 msgid "no longer in the bag, left out: {names}"
 msgstr "ab bag mein nahin, chhod diye: {names}"
@@ -10190,6 +10336,16 @@ msgstr "koi wajah nahi batayi"
 msgid "no red potions left - healing with skills only"
 msgstr "red potions khatam - sirf skills se shifa"
 
+msgid ""
+"no red potions left and \"Use MP potions\" is unticked: the heal skill alone would run out of magic"
+msgstr ""
+"red potions khatam aur \"MP potions istemal karein\" band hai: akeli heal skill ka magic khatam ho jata"
+
+msgid ""
+"no red potions left and no blue potion to drink: the heal skill alone would run out of magic"
+msgstr ""
+"red potions khatam aur peene ko koi blue potion nahi: akeli heal skill ka magic khatam ho jata"
+
 msgid "no reward came from the {post}"
 msgstr "{post} se koi inaam nahi aaya"
 
@@ -10258,6 +10414,11 @@ msgstr ""
 
 msgid "no way from {a} to {b} on {map}"
 msgstr "{map} par {a} se {b} tak koi rasta nahi"
+
+msgid ""
+"no way from {a} to {b} without the exit from {map} to {dest}, which took me to {got} instead - go there yourself and start again"
+msgstr ""
+"{map} se {dest} wale exit ke baghair {a} se {b} tak koi raasta nahi, woh exit us ki jagah {got} le gaya - khud wahan jayein aur dobara shuru karein"
 
 msgid "no way out of the safe zone on {map} to cast {skill}"
 msgstr ""
@@ -10943,9 +11104,9 @@ msgid "repairing at the blacksmith: {items}"
 msgstr "blacksmith se marammat ho rahi hai: {items}"
 
 msgid ""
-"respawn crystal, map or city: how I come back when I die following you. I ask and wait; sent early it counts for every death. respawn ask: ask again."
+"respawn: how I come back when I die following you: respawn crystal, map or city. I ask and wait; sent early it counts for every death. respawn ask: ask again."
 msgstr ""
-"respawn crystal, map ya city: aap ke peechhe chalte hue mar jaun to kaise wapas aaun. Main poochh kar intezar karta hoon; pehle bheja to har maut par chalega. respawn ask: phir se poochho."
+"respawn: aap ke peechhe chalte hue mar jaun to kaise wapas aaun: respawn crystal, map ya city. Main poochh kar intezar karta hoon; pehle bheja to har maut par chalega. respawn ask: phir se poochho."
 
 msgid "respawning: {how}"
 msgstr "respawn ho rahe hain: {how}"
@@ -11185,11 +11346,6 @@ msgstr "joote"
 msgid "shooting monsters in reach on the way to the next one"
 msgstr "agle monster tak raaste mein pohanch wale monsters par nishaana"
 
-msgid ""
-"shooting while walking is on, but this character fights from close by - it stops for each monster"
-msgstr ""
-"chalte hue nishaana on hai, lekin yeh kirdaar qareeb se larta hai - har monster ke liye rukta hai"
-
 msgid "short"
 msgstr "mukhtasar"
 
@@ -11396,6 +11552,11 @@ msgstr "agle level se pehle ruk gaye"
 
 msgid "stopped by you"
 msgstr "aap ne rok diya"
+
+msgid ""
+"stopped by you during the wait: a login already under way may still bring the character back in"
+msgstr ""
+"intezar ke dauran aap ne roka: jo login pehle se chal raha hai woh character ko ab bhi wapas andar la sakta hai"
 
 msgid "stopped by you during the wait: the character stays logged out"
 msgstr "intezar ke dauran aap ne roka: character logout hi rahega"
@@ -12189,6 +12350,13 @@ msgid ""
 msgstr ""
 "yahan follow attack humein monster tak nahi le jata - khud un tak chal rahe hain"
 
+msgid "the follow key can't be walked: restart the game so the new agent loads"
+msgstr ""
+"follow key is tarah nahi chal sakti: game dobara shuru karein taake naya agent load ho"
+
+msgid "the follow key can't be walked: {why}"
+msgstr "follow key is tarah nahi chal sakti: {why}"
+
 msgid ""
 "the fusion beast waits {secs} s: the game refuses one this soon after a death"
 msgstr ""
@@ -12299,6 +12467,9 @@ msgid ""
 msgstr ""
 "game purana Uncle Farmer agent chala raha hai - Mist World dobara shuru karein taake naya load ho"
 
+msgid "the game is still starting"
+msgstr "game abhi shuru ho raha hai"
+
 msgid "the game is too old: update Mist World"
 msgstr "game purani hai: Mist World update karein"
 
@@ -12315,6 +12486,12 @@ msgstr ""
 
 msgid "the game lost our target on {name} and won't take it back - next one"
 msgstr "game ne {name} par humara target kho diya aur wapas nahi le raha - agla"
+
+msgid "the game opened for logging in was closed, or is in use"
+msgstr "login ke liye khola gaya game band ho gaya, ya istemal mein hai"
+
+msgid "the game opened for logging in wasn't ready after {n} min"
+msgstr "login ke liye khola gaya game {n} min baad bhi tayyar nahi tha"
 
 msgid ""
 "the game ran out of memory and stopped working ({where}) - restart Mist World"
@@ -12387,6 +12564,11 @@ msgstr "game ne friends ki list nahi dikhayi"
 
 msgid "the game shows: {shown}"
 msgstr "game dikha raha hai: {shown}"
+
+msgid ""
+"the game still isn't ready after {n} seconds ({why}): trying to log in all the same"
+msgstr ""
+"{n} seconds baad bhi game tayyar nahi ({why}): phir bhi login ki koshish ho rahi hai"
 
 msgid "the game still won't change its mode - farming on in the mode it has"
 msgstr "game ab bhi apna mode nahi badal raha - isi mode mein farming jaari"
@@ -12484,14 +12666,19 @@ msgid "the gang's area: {about}"
 msgstr "gang ka ilaqa: {about}"
 
 msgid ""
+"the gear is about to break: the {tool} on key {key} is used after this fight, in {secs} seconds at most"
+msgstr ""
+"equipment tootne wala hai: key {key} wala {tool} is lardai ke baad istemal hoga, zyada se zyada {secs} second mein"
+
+msgid ""
 "the gear needs repairing, but there's no toolbox on a hotkey or in the bag"
 msgstr ""
 "equipment ki marammat chahiye, lekin hotkey par ya basta mein koi toolbox nahi hai"
 
 msgid ""
-"the gear needs repairing: the {tool} is only in the bag, so after this fight (put it on a hotkey to repair at once)"
+"the gear needs repairing: the {tool} is only in the bag, so after this fight (on a hotkey it needn't wait that long)"
 msgstr ""
-"equipment ki marammat chahiye: {tool} sirf basta mein hai, is liye is lardai ke baad (foran marammat ke liye ise hotkey par lagayein)"
+"equipment ki marammat chahiye: {tool} sirf basta mein hai, is liye is lardai ke baad (hotkey par ho to itna intezar nahi karna parta)"
 
 msgid "the gold limit for materials ({cap}) is spent"
 msgstr "materials ki gold had ({cap}) kharch ho chuki"
@@ -12913,6 +13100,9 @@ msgstr ""
 msgid "the shop's \"{entry}\" did nothing - once more with the keys"
 msgstr "dukaan ka \"{entry}\" kuch nahi hua - keys se ek baar aur"
 
+msgid "the sign-in menu isn't there yet"
+msgstr "login menu abhi nahi aaya"
+
 msgid "the skill page turns with {key} (the game's key for it)"
 msgstr "skill page {key} se badalta hai (game ki apni key)"
 
@@ -13268,6 +13458,12 @@ msgid ""
 msgstr ""
 "is version mein action {action} nahi hai (kisi nayi version ne isay shamil kiya): Character settings, Triggers mein step band karein, ya us version se chalayein jis mein yeh hai"
 
+msgid "this window is busy with {what}"
+msgstr "yeh window {what} mein masroof hai"
+
+msgid "this window is in a character chain or an arnebia transfer"
+msgstr "yeh window kirdaaron ki chain ya arnebia ki muntaqili mein hai"
+
 msgid "threw away {list}"
 msgstr "{list} phenk diye"
 
@@ -13475,9 +13671,9 @@ msgid "voice message from {name} - play it in Chat (Ctrl+T)"
 msgstr "{name} ka voice message - Chat (Ctrl+T) mein sunein"
 
 msgid ""
-"wait 45: I log out for 45 minutes (wait alone: the minutes set in Uncle Farmer), then log back in and go on farming. Turned on in Uncle Farmer's private messages settings."
+"wait: wait 45 logs me out for 45 minutes (wait alone: the minutes set in Uncle Farmer), then back in to farm. Turned on in Uncle Farmer's private messages settings."
 msgstr ""
-"wait 45: main 45 minute ke liye logout hota hoon (sirf wait: Uncle Farmer mein set minute), phir login kar ke farming jaari. Uncle Farmer ki private messages settings mein on karein."
+"wait: wait 45 mujhe 45 minute ke liye logout karta hai (sirf wait: Uncle Farmer mein set minute), phir login kar ke farming jaari. Uncle Farmer ki private messages settings mein on karein."
 
 msgid "wait_until: timeout= is from 1 to {most} seconds, not {value}"
 msgstr "wait_until: timeout= 1 se {most} seconds tak hai, {value} nahin"
@@ -13488,8 +13684,14 @@ msgstr "sukoon ke lamhe ka intezar"
 msgid "waiting for the game opened for {name} to start"
 msgstr "{name} ke liye khole gaye game ke shuru hone ka intezar"
 
+msgid "waiting for the game to be ready to log in"
+msgstr "login ke liye game ke tayyar hone ka intezar"
+
 msgid "waiting in the server's queue"
 msgstr "server ki queue mein intezar"
+
+msgid "waiting to log back in: {why}"
+msgstr "dobara login ke liye intezar: {why}"
 
 msgid "walk to the enemy"
 msgstr "dushman tak chalo"
@@ -13750,6 +13952,15 @@ msgstr ""
 msgid "{boss} (a boss) is {n} steps away - leaving the fight with {name}"
 msgstr "{boss} (boss) {n} qadam door hai - {name} se larai chhor rahe hain"
 
+msgid "{boss} (a boss) is {n} steps away - moving to keep {kept} steps from it"
+msgstr ""
+"{boss} (boss) {n} qadam door hai - {kept} qadam door rehne ke liye chal rahe hain"
+
+msgid ""
+"{boss} (a boss) is {n} steps away - moving to keep {kept} steps from it while we fight"
+msgstr ""
+"{boss} (boss) {n} qadam door hai - larai ke dauran us se {kept} qadam door ja rahe hain"
+
 msgid "{boss} (a boss) keeps coming back - leaving for {map} for {n} s"
 msgstr ""
 "{boss} (boss) baar baar wapas aa raha hai - {n} s ke liye {map} ja rahe hain"
@@ -13758,8 +13969,17 @@ msgid "{boss} (a boss) killed us on {map} - waiting {n} s before going back"
 msgstr ""
 "{boss} (boss) ne humein {map} par maar diya - wapas jane se pehle {n} s intezar"
 
+msgid "{boss} is close again - moving on"
+msgstr "{boss} phir qareeb hai - aage barh rahe hain"
+
 msgid "{boss} is dead - farming the boss zone again"
 msgstr "{boss} mar gaya - boss zone mein phir se farming"
+
+msgid "{boss} keeps up with us - fighting it where we stand for a while"
+msgstr "{boss} saath saath aa raha hai - kuch der wahin khare ho kar larte hain"
+
+msgid "{boss} keeps up with us - staying where we are for a while"
+msgstr "{boss} saath saath aa raha hai - kuch der yahin ruk rahe hain"
 
 msgid "{boss} not seen for {n} min - farming the boss zone again"
 msgstr "{boss} {n} min se nazar nahi aaya - boss zone mein phir se farming"
@@ -13956,6 +14176,16 @@ msgstr "{item} +{lv} hai: ho gaya"
 msgid "{item} is about to break"
 msgstr "{item} tootne wala hai"
 
+msgid ""
+"{item} is about to break again soon after {n} repairs in a row: no more toolboxes for it"
+msgstr ""
+"{item} lagatar {n} marammaton ke foran baad phir tootne wala hai: is ke liye ab koi toolbox nahi"
+
+msgid ""
+"{item} is about to break again soon after {n} repairs in a row: no more toolboxes for it, it goes to the blacksmith"
+msgstr ""
+"{item} lagatar {n} marammaton ke foran baad phir tootne wala hai: is ke liye ab koi toolbox nahi, yeh blacksmith ke paas jayega"
+
 msgid "{item} is already in the list"
 msgstr "{item} pehle se fehrist mein hai"
 
@@ -14130,6 +14360,15 @@ msgstr "{map}, {x}, {y}"
 msgid "{map}: heading for the exit to {dest}"
 msgstr "{map}: {dest} ke exit ki taraf ja rahe hain"
 
+msgid ""
+"{map}: heading for the exit to {dest} at {x},{y}, I ended up on {got} instead"
+msgstr "{map}: {x},{y} par {dest} wala exit us ki jagah {got} le gaya"
+
+msgid ""
+"{map}: heading for the exit to {dest} at {x},{y}, I ended up on {got} instead, a second time - planning without that exit"
+msgstr ""
+"{map}: {x},{y} par {dest} wala exit doosri baar {got} le gaya - is ke baghair raasta bana raha hoon"
+
 msgid "{map}: leaving through our treasure chest"
 msgstr "{map}: apne treasure chest se nikal raha hoon"
 
@@ -14214,9 +14453,9 @@ msgid "{name} (speed +{speed}, level {level})"
 msgstr "{name} (speed +{speed}, level {level})"
 
 msgid ""
-"{name} (the bag has pieces of this name that differ: only the one below your goal is enhanced, and only if just one is; otherwise none is touched)"
+"{name} (the bag has pieces of this name that differ: the ones below your goal are enhanced only if they are all the same; otherwise none is touched)"
 msgstr ""
-"{name} (bag mein is naam ke pieces mein farq hai: sirf woh piece enhance hoga jo aap ke goal se neeche ho, aur sirf tab jab aisa ek hi ho; warna koi nahi chhua jayega)"
+"{name} (bag mein is naam ke pieces mein farq hai: aap ke goal se neeche wale sirf tab enhance honge jab woh sab ek jaise hon; warna koi nahi chhua jayega)"
 
 msgid "{name} ({id})"
 msgstr "{name} ({id})"
@@ -14291,6 +14530,9 @@ msgstr "{name} hamare pet par hamla kar raha hai - pehle us se lar rahe hain"
 msgid "{name} is gone, and none of our hits landed on it"
 msgstr "{name} gayab ho gaya, aur hamara koi hit us par nahi laga"
 
+msgid "{name} is in another game"
+msgstr "{name} kisi aur game mein hai"
+
 msgid "{name} is in the way - fighting it"
 msgstr "{name} raaste mein hai - is se lar rahe hain"
 
@@ -14337,6 +14579,11 @@ msgstr "{name} ko {list} mein le jaya gaya"
 msgid "{name} muted."
 msgstr "{name} ki awaaz band ho gayi."
 
+msgid ""
+"{name} said this on server {server}, not the one this game is on now: that name may be another player here."
+msgstr ""
+"{name} ne yeh server {server} par kaha tha, us par nahi jahan yeh game abhi hai: yahan yeh naam kisi aur player ka ho sakta hai."
+
 msgid "{name} scanned."
 msgstr "{name} scan ho gaya."
 
@@ -14351,6 +14598,9 @@ msgstr "{name} ne {map} ka exit liya - peeche ja rahe hain"
 
 msgid "{name} unmuted."
 msgstr "{name} ki awaaz chalu ho gayi."
+
+msgid "{name} waits for this window to log back in"
+msgstr "{name} dobara login ke liye is window ka intezar kar raha hai"
 
 msgid "{name} was already muted."
 msgstr "{name} pehle se chup tha."
@@ -14382,8 +14632,15 @@ msgstr "{name} {map} gaya - hum bhi ja rahe hain"
 msgid "{name}'s account is played in another game on this PC"
 msgstr "{name} ka account isi PC par doosri game mein chal raha hai"
 
+msgid "{name}'s game answers again: carrying on in it"
+msgstr "{name} ka game phir jawab de raha hai: run usi mein jari hai"
+
 msgid "{name}'s game is back on line by itself: carrying on in it"
 msgstr "{name} ka game khud hi dobara online ho gaya: run usi mein jari hai"
+
+msgid "{name}'s game stopped answering: looking whether it answers again"
+msgstr ""
+"{name} ke game ne jawab dena band kar diya: dekh rahe hain ke phir jawab deta hai ya nahi"
 
 msgid ""
 "{name}'s game was lost again. It was opened again {n} times today already, so the run ends here."
@@ -14717,10 +14974,21 @@ msgstr ""
 msgid "{opt} isn't a valid name pattern"
 msgstr "{opt} valid name pattern nahi hai"
 
+msgid "{other} is being played in this window"
+msgstr "is window mein {other} khela ja raha hai"
+
 msgid ""
 "{other} is logged in now, not {name}: the run stops rather than farming as the wrong character"
 msgstr ""
 "ab {other} login hai, {name} nahin: ghalat character se farming ke bajaye run ruk raha hai"
+
+msgid "{other} is using the same account"
+msgstr "{other} isi account par hai"
+
+msgid ""
+"{other} is using the same account: logging {name} in would put {other} out of the game. Log {name} in anyway?"
+msgstr ""
+"{other} isi account par hai: {name} ko login karne se {other} game se bahar ho jayega. Phir bhi {name} ko login karein?"
 
 msgid "{path} already exists. Replace it?"
 msgstr "{path} pehle se maujood hai. Isay badal dein?"
@@ -14872,6 +15140,12 @@ msgstr "pehle {shield}, taake hit se {skill} na toote"
 msgid "{skill} (prepare when applied)"
 msgstr "{skill} (profile lagate waqt tayar karein)"
 
+msgid "{skill} - standing still so that {boss} loses us"
+msgstr "{skill} - khare reh rahe hain taake {boss} hamein kho de"
+
+msgid "{skill} as we stop to stand against {boss}"
+msgstr "{boss} ke saamne rukte hue {skill}"
+
 msgid "{skill} at {where}"
 msgstr "{skill}, {where} par"
 
@@ -14974,6 +15248,9 @@ msgid ""
 msgstr ""
 "{skill} lagatar {n} laashon par gayi aur game ne koi jawab nahi diya - 5 minute baad dobara koshish"
 
+msgid "{skill} while walking off from {boss}"
+msgstr "{boss} se door jate hue {skill}"
+
 msgid "{skill}, {rank}; character level {level}"
 msgstr "{skill}, {rank}; character ka level {level}"
 
@@ -15006,6 +15283,11 @@ msgid ""
 msgstr ""
 "{state}. Faal khamosh IDs: {mute}. Dekhe gaye: {observed}; roke gaye: {dropped}; live khamosh: {live}; gair-mahfooz: {unsupported}."
 
+msgid ""
+"{steps} steps from a boss is beyond our reach of {reach} - keeping {kept} steps from it"
+msgstr ""
+"boss se {steps} qadam hamari {reach} ki pahunch se bahar hain - {kept} qadam door reh rahe hain"
+
 msgid "{talent} (not learned)"
 msgstr "{talent} (seekha nahin)"
 
@@ -15026,6 +15308,12 @@ msgstr "{map} par {village}"
 
 msgid "{what} (no longer exists)"
 msgstr "{what} (ab maujood nahin)"
+
+msgid "{what} (waiting for its account)"
+msgstr "{what} (apne account ka intezar)"
+
+msgid "{what} (waiting for its window to be free)"
+msgstr "{what} (apni window khali hone ka intezar)"
 
 msgid "{what} ({n} min left)"
 msgstr "{what} ({n} minute baqi)"
@@ -15066,6 +15354,9 @@ msgstr "{name} ke liye {what} jaari nahi rahega."
 
 msgid "{what} for {name} won't carry on: its {kind} isn't there any more."
 msgstr "{name} ke liye {what} jaari nahi rahega: us ka {kind} ab maujood nahin."
+
+msgid "{what} for {name} won't start."
+msgstr "{name} ke liye {what} shuru nahi hoga."
 
 msgid "{what} for {who} is waiting: {why}"
 msgstr "{who} ke liye {what} intezar mein hai: {why}"
@@ -15150,6 +15441,9 @@ msgstr "{why}, aur khareedne se pehle bag parha nahin ja saka - bag dekhein"
 
 msgid "{why}, but {n} came into the bag: bought for {cost} gold coins"
 msgstr "{why}, lekin {n} bag mein aa gaye: {cost} gold coins mein khareede"
+
+msgid "{why}; waited {n} min for the server"
+msgstr "{why}; server ka {n} min intezar kiya"
 
 msgid "{w} by {h} tiles, {n} exits."
 msgstr "{w} bar {h} tiles, {n} exits."
@@ -15420,6 +15714,9 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 #~ msgid "Healing teammates while following"
 #~ msgstr "Peeche chalte hue teammates ki shifa"
 
+#~ msgid "Home."
+#~ msgstr "Ghar."
+
 #~ msgid ""
 #~ "In a list, Alt+Up and Alt+Down move the selected entry, Delete removes it, Ctrl+N adds one, and the Applications key opens a menu with every action of the list. A turret fires at the targets paired with it, then at the targets with no pair, then at the random gangs. A highland another gang occupies is left alone, unless its entry says to fire even when occupied (Ctrl+Space turns that on or off)."
 #~ msgstr ""
@@ -15567,6 +15864,11 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 #~ msgstr "Secret room mein &arnebia share karein"
 
 #~ msgid ""
+#~ "Shoot monsters in reach while walking to the ne&xt one (a character that fights from afar)"
+#~ msgstr ""
+#~ "Agle monster ki taraf chalte hue pohanch mein aane walon par &nishaana lagaayein (door se larne wala kirdaar)"
+
+#~ msgid ""
 #~ "Skip this list when the run starts on its first farming &map (a Stop, then a start again where it was farming)"
 #~ msgstr ""
 #~ "Yeh list chhor dein jab run apne pehle farming &map par shuru ho (Stop, phir wahin dobara shuru jahan farming ho rahi thi)"
@@ -15585,6 +15887,11 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 
 #~ msgid "Stop every running bot first, then update."
 #~ msgstr "Pehle har chalte bot ko rokein, phir update karein."
+
+#~ msgid ""
+#~ "Stop when the potions run &out (not red ones for a class that heals with its own skill, nor while a restock rule brings more)"
+#~ msgstr ""
+#~ "Jab potions &khatam ho jayein to rukein (laal potions ke liye nahin agar class apni skill se shifa karti ho, aur jab tak koi restock rule zyada laaye)"
 
 #~ msgid "Stop when the potions run &out (unless a restock rule brings more)"
 #~ msgstr ""
@@ -15672,6 +15979,11 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 #~ msgstr ""
 #~ "Update ke baad Uncle Farmer khud dobara shuru nahi ho saka: {why}\n"
 #~ "Tafseel {log} mein hai."
+
+#~ msgid ""
+#~ "Uncle Farmer was started from a temporary folder, as when it is opened from inside a zip file: your settings, characters and plans would be lost. Close it, extract the whole zip file into a folder of your own, for example in Documents, and start Uncle Farmer from there."
+#~ msgstr ""
+#~ "Uncle Farmer kisi temporary folder se start hua hai, jaise zip file ke andar se kholne par hota hai: aap ki settings, characters aur plans kho jayenge. Ise band karein, poori zip file apne kisi folder mein extract karein, maslan Documents mein, aur Uncle Farmer wahan se start karein."
 
 #~ msgid ""
 #~ "Uncle Farmer {v} is out (you have {cur}).\n"
@@ -15810,6 +16122,16 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 #~ msgid "patrol is random, full, quick or short"
 #~ msgstr "patrol random, full, quick ya short hai"
 
+#~ msgid ""
+#~ "respawn crystal, map or city: how I come back when I die following you. I ask and wait; sent early it counts for every death. respawn ask: ask again."
+#~ msgstr ""
+#~ "respawn crystal, map ya city: aap ke peechhe chalte hue mar jaun to kaise wapas aaun. Main poochh kar intezar karta hoon; pehle bheja to har maut par chalega. respawn ask: phir se poochho."
+
+#~ msgid ""
+#~ "shooting while walking is on, but this character fights from close by - it stops for each monster"
+#~ msgstr ""
+#~ "chalte hue nishaana on hai, lekin yeh kirdaar qareeb se larta hai - har monster ke liye rukta hai"
+
 #~ msgid "shortcuts.txt line {n}: {where} isn't global or inapp."
 #~ msgstr "shortcuts.txt line {n}: {where} na global hai na inapp."
 
@@ -15851,12 +16173,22 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 #~ "game ne koi friends list nahin dikhayi. Jis character ke game mein koi dost nahin, woh \"Kin ko chhor den\" mein doosra intikhab chune"
 
 #~ msgid ""
+#~ "the gear needs repairing: the {tool} is only in the bag, so after this fight (put it on a hotkey to repair at once)"
+#~ msgstr ""
+#~ "equipment ki marammat chahiye: {tool} sirf basta mein hai, is liye is lardai ke baad (foran marammat ke liye ise hotkey par lagayein)"
+
+#~ msgid ""
 #~ "this JSON file doesn't contain character settings: it must be an export from Uncle Farmer or a whole saved profile (its identity, attack keys or PK mode in it), not a few settings alone, which would reset all the others"
 #~ msgstr ""
 #~ "is JSON file mein character settings nahin hain: yeh Uncle Farmer ka export ya poora mehfooz profile hona chahiye (us ki pehchan, attack keys ya PK mode ke saath), chand settings akeli nahin, jo baaqi sab reset kar dein"
 
 #~ msgid "until the next level needs at least"
 #~ msgstr "jab tak agle level ko kam az kam itni chahiye"
+
+#~ msgid ""
+#~ "wait 45: I log out for 45 minutes (wait alone: the minutes set in Uncle Farmer), then log back in and go on farming. Turned on in Uncle Farmer's private messages settings."
+#~ msgstr ""
+#~ "wait 45: main 45 minute ke liye logout hota hoon (sirf wait: Uncle Farmer mein set minute), phir login kar ke farming jaari. Uncle Farmer ki private messages settings mein on karein."
 
 #~ msgid "walking on to a map without monsters before casting {skill} again"
 #~ msgstr ""
@@ -15897,6 +16229,16 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 #~ "{name} (the bag has pieces of this name that differ: none will be touched)"
 #~ msgstr ""
 #~ "{name} (bag mein is naam ki pieces alag alag hain: koi nahin chhui jayegi)"
+
+#~ msgid ""
+#~ "{name} (the bag has pieces of this name that differ: only the one below your goal is enhanced, and only if just one is; otherwise none is touched)"
+#~ msgstr ""
+#~ "{name} (bag mein is naam ke pieces mein farq hai: sirf woh piece enhance hoga jo aap ke goal se neeche ho, aur sirf tab jab aisa ek hi ho; warna koi nahi chhua jayega)"
+
+#~ msgid ""
+#~ "{name} (the bag has pieces of this name that differ: those below your goal are enhanced, highest level first, if only their level differs; otherwise none is touched)"
+#~ msgstr ""
+#~ "{name} (bag mein is naam ke pieces mein farq hai: aap ke goal se neeche wale enhance hote hain, sab se unchay level wala pehle, agar sirf level ka farq ho; warna koi nahi chhua jayega)"
 
 #~ msgid ""
 #~ "{name}'s game was lost: opening it again and carrying on where the run was ({n} of {most} today)."

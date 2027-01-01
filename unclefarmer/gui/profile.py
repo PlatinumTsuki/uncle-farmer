@@ -306,13 +306,12 @@ class ProfileDialog(Dialog):
                                        p.get("nearest_monster", True))
         self.fight_locked = f.check(_("Fight monsters another player is already killing"),
                                     p.get("fight_locked", False))
-        self.shoot_while_walking = f.check(
-            _("Shoot monsters in reach while walking to the ne&xt one (a character that fights from afar)"),
-            p.get("shoot_while_walking", False))
+        self.shoot_while_walking = f.check(_("Attack while moving"), p.get("shoot_while_walking", False))
         self.skills_by_slot = f.check(_("Press s&kills through the game, not the keyboard"),
                                       p.get("skills_by_slot", True))
         self.walk_diagonal = f.check(_("Walk d&iagonally across open ground (both direction keys at once)"),
                                      p.get("walk_diagonal", True))
+        self.follow_arrows = f.check(_("Follow key walks with the movement keys"), p.get("follow_arrows", False))
         self.use_buffs = f.check(_("Keep the class's b&uffs up"), p.get("use_buffs", True))
         self.use_dispel = f.check(_("Re&move debuffs with the class's dispel"), p.get("use_dispel", True))
         self.use_combos = f.check(_("Use the &combos of the activated talents"), p.get("use_combos", True))
@@ -394,8 +393,9 @@ class ProfileDialog(Dialog):
 
     def bosses_page(self, nb: wx.Notebook) -> None:
         """The Bosses tab (engine/bosses.py): the steps kept from a boss, what to do about one that
-        keeps coming back, the demonized elites, and the chat rooms told of each boss seen, in the
-        bot's words or the player's own. It was a group at the bottom of Advanced, Fighting, where
+        keeps coming back, the demonized elites, the steps kept from a boss we fight
+        (engine/bossrange), and the chat rooms told of each boss seen, in the bot's words or the
+        player's own. It was a group at the bottom of Advanced, Fighting, where
         players didn't think of looking. The leaving boxes are off while bosses aren't kept away
         from, the wait's while the map isn't left."""
         p = self.p
@@ -416,6 +416,10 @@ class ProfileDialog(Dialog):
                                         "are no stronger than the farm's"), p.get("boss_away_farm", True))
         self.skip_elites = f.check(_("Leave demon&ized elites alone (they still get fought when they attack)"),
                                    p.get("skip_demonized_elites", False))
+        f = group(panel, box, _("While fighting a boss"))
+        self.boss_fight_keep, self.boss_fight_steps = f.optional(
+            _("Keep my &distance while fighting a boss"), bool(p.get("boss_fight_keep", False)),
+            _("Steps to keep from a boss you fight:"), p.get("boss_fight_steps") or 19, 5, 30)
         f = group(panel, box, _("Telling other players"))
         ticked = bosses.notice_rooms(p)
         self.boss_rooms = [(room, f.check(label, room in ticked)) for room, label in (     # bosses.NOTICE_ROOMS
@@ -465,8 +469,8 @@ class ProfileDialog(Dialog):
             self.potion_ui[kind] = {"choice": choice, "about": about, "values": []}
             choice.Bind(wx.EVT_CHOICE, self.potion_shower(kind))
         f = group(panel, box, _("Running out"))
-        self.potions_out = f.check(_("Stop when the potions run &out (not red ones for a class that heals with its "
-                                     "own skill, nor while a restock rule brings more)"),
+        self.potions_out = f.check(_("Stop when the potions run &out (not red ones for a healer with blue potions, "
+                                     "nor while a restock rule brings more)"),
                                    p.get("stop_when_out_of_potions", True))
         self.practise_out = f.check(_("Before stopping, practise in the secret &room (no potions needed there; room "
                                       "and assistant: Tools, Daily chores, Secret room)"),
@@ -973,6 +977,7 @@ class ProfileDialog(Dialog):
         p["shoot_while_walking"] = self.shoot_while_walking.GetValue()
         p["skills_by_slot"] = self.skills_by_slot.GetValue()
         p["walk_diagonal"] = self.walk_diagonal.GetValue()
+        p["follow_arrows"] = self.follow_arrows.GetValue()
         p["use_buffs"] = self.use_buffs.GetValue()
         p["use_dispel"] = self.use_dispel.GetValue()
         p["use_combos"] = self.use_combos.GetValue()
@@ -985,6 +990,8 @@ class ProfileDialog(Dialog):
         p["boss_away_most"] = max(self.boss_away_first.GetValue(), self.boss_away_most.GetValue())
         p["boss_away_farm"] = self.boss_away_farm.GetValue()
         p["skip_demonized_elites"] = self.skip_elites.GetValue()
+        p["boss_fight_keep"] = self.boss_fight_keep.GetValue()
+        p["boss_fight_steps"] = self.boss_fight_steps.GetValue()
         p["boss_notice_rooms"] = [room for room, box in self.boss_rooms if box.GetValue()]
         p["boss_notice_text"] = " ".join(self.boss_text.GetValue().split())
         p["game_speech"] = OWN_SPEECH[max(0, self.game_speech.GetSelection())]

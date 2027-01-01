@@ -110,23 +110,21 @@ class ScriptDialog(Dialog):
         else:
             evt.Skip()
 
-    def problem(self) -> str | None:
-        return lang.check(self.text.GetValue())
+    def problem(self) -> lang.ScriptError | None:
+        return lang.mistake(self.text.GetValue())
 
     def on_check(self, _evt: wx.Event | None = None) -> None:
         p = self.problem()
         if p is None:
             info(self, _("The script reads correctly."))
             return
-        error(self, p)
-        self.go_to_error(p)
+        error(self, str(p))
+        self.go_to_line(p.line)
 
-    def go_to_error(self, message: str) -> None:
-        try:
-            n = int(message.split(":")[0].split()[-1])
-        except (ValueError, IndexError):
-            return
-        pos = self.text.XYToPosition(0, n - 1)
+    def go_to_line(self, line: int) -> None:
+        """The cursor on that line of the script, counted from 1 (the number the error holds, never
+        read back from its translated sentence). A line the text hasn't got leaves the cursor."""
+        pos = self.text.XYToPosition(0, line - 1) if line >= 1 else -1
         if pos >= 0:
             self.text.SetInsertionPoint(pos)
         self.text.SetFocus()
@@ -148,7 +146,7 @@ class ScriptDialog(Dialog):
             error(self, _("Give the script a name."))
             return False
         p = self.problem()
-        if p and not ask(self, _("The script has a mistake:\n{p}\n\nSave it anyway?", p=p)):
+        if p is not None and not ask(self, _("The script has a mistake:\n{p}\n\nSave it anyway?", p=str(p))):
             return False
         if name != self.original and \
                 any(n.lower() == name.lower() for n in plans.script_names()) and \

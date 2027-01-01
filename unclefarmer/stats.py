@@ -67,6 +67,10 @@ RESTOCK = "restock"          # the job that buys supplies: a farming run's own c
 # the danger zones (and the map poisoned all over) farmed inside, as a record counts them: the visits, the
 # minutes inside, and how each visit ended (for low fusion power, or for anything else)
 ZONE_COUNTS = ("zone_entries", "zone_minutes", "zone_leaves_power", "zone_leaves_other")
+# our casts and the walk, as the agent counted them (engine/freewalk): all of them, those on the move, how
+# many of these stopped our steps and for how long, the pauses ended early, and the server's own placings:
+# all, and those that took our steps back
+WALK_COUNTS = ("own_casts", "casts_moving", "casts_held", "held_ms", "pauses_ended", "placed", "put_back")
 MOVES = ("thrown", "sold", "stored", "bought", "withdrawn")
 OUT = ("thrown", "sold", "stored")      # left the bag after being picked up
 IN = ("bought", "withdrawn")            # came into the bag without being picked up
@@ -368,6 +372,7 @@ class _Part:
         self.zone_entries = 0                 # visits of a danger zone farmed inside...
         self.zone_seconds = 0.0               # ... the time inside them...
         self.zone_leaves_power = self.zone_leaves_other = 0     # ... and why they ended (ZONE_COUNTS)
+        self.walk: dict[str, int] = {k: 0 for k in WALK_COUNTS}
 
     def add_changes(self, was: Mapping[str, int], now: Mapping[str, int]) -> None:
         """One bag reading's change since the last: into the net changes, and the arnebia also
@@ -687,6 +692,11 @@ class Tally:
         self.map_since, self.map_on = now, on_it
 
     # ------------------------------------------------------------ danger zones
+    def note_walk(self, counts: Mapping[str, int]) -> None:
+        """What the agent counted of our casts on the move since the last time (WALK_COUNTS)."""
+        with self.lock:
+            _add((self._part() or self.parts[self.main]).walk, counts)       # (a dungeon's farm is the tool's, not the field's)
+
     def note_zone_in(self, mid: int) -> None:
         """A visit of a danger zone on map mid begins: the character farms inside it (engine/zonefarm),
         or on a map poisoned all over (engine/poisonmap). One already under way goes on (its
@@ -987,6 +997,7 @@ class Tally:
             "assistant_kills": part.assistant_kills,
             "zone_entries": part.zone_entries, "zone_minutes": round(inside / 60.0, 1),
             "zone_leaves_power": part.zone_leaves_power, "zone_leaves_other": part.zone_leaves_other,
+            **(part.walk if part.walk["own_casts"] else {}),
             "arnebia": sum(d for n, d in changes.items() if n.lower() == ARNEBIA),
             "shards": {n: d for n, d in changes.items() if is_shard(n)},
             "items": {n: d for n, d in changes.items() if n.lower() != ARNEBIA and not is_shard(n)},
@@ -1497,7 +1508,7 @@ def _combat_sound(c: object) -> bool:
 
 
 NUMBERS = ("contribution", "merit", "experience", "experience_lost", "levels", "arnebia", "paused_minutes",
-           "shard_value", *ZONE_COUNTS)         # the report adds and compares these
+           "shard_value", *ZONE_COUNTS, *WALK_COUNTS)     # the report adds and compares these
 
 
 def _sound(r: Record) -> bool:
@@ -1728,10 +1739,11 @@ def add_up(results: Iterable[Record]) -> Record:
              "arnebia": 0, "arnebia_in": 0, "arnebia_out": 0, "sales": 0,
              "shards": {}, "shard_value": 0, "contribution": 0, "merit": 0, "experience": 0, "experience_lost": 0,
              "levels": 0, "items": {}, "picked": {}, "used": {}, "moved": {}, "purchases": {}, "level": -1, "xp_needed": -1,
-             "combat": None, "kind": results[0]["kind"] if results else FARMING, **dict.fromkeys(ZONE_COUNTS, 0)}
+             "combat": None, "kind": results[0]["kind"] if results else FARMING, **dict.fromkeys((*ZONE_COUNTS, *WALK_COUNTS), 0)}
     for r in results:
         for k in ("minutes", "paused_minutes", "kills", "deaths", "chests", "assistant_kills", "arnebia", "arnebia_in",
-                  "arnebia_out", "sales", "shard_value", "contribution", "merit", "experience", "experience_lost", "levels", *ZONE_COUNTS):
+                  "arnebia_out", "sales", "shard_value", "contribution", "merit", "experience", "experience_lost", "levels", *ZONE_COUNTS,
+                  *WALK_COUNTS):
             v = r.get(k, 0)
             total[k] += v if isinstance(v, (int, float)) and not isinstance(v, bool) else 0
         for k in ("shards", "items", "picked", "used"):
@@ -1882,6 +1894,10 @@ def _time_lines(r: Record) -> list[str]:
         words = _zone_words(r, _clock(r.get("zone_minutes")))
         out.append(_("Danger zones: {entries}, {time} inside, {left}", **words) if words["left"]
                    else _("Danger zones: {entries}, {time} inside", **words))
+    if r.get("pauses_ended"):         # (only where the character's Attack while moving box did something)
+        out.append(_("Casts on the move: {n} of {all}, stopped {s} s each; the server put the character back {back} times",
+                     n=r.get("casts_moving", 0), all=r.get("own_casts", 0), back=r.get("put_back", 0),
+                     s="%.2f" % (_num(r.get("held_ms")) / 1000.0 / max(1.0, _num(r.get("casts_held"))))))
     if "runs" in r:
         out.append(_("Runs: {n}", n=r["runs"]))
     elif "remaining_minutes" in r:

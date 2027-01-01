@@ -33,7 +33,9 @@ import java.util.concurrent.TimeUnit;
  * game's own press task (game.j) on the game's timer, and everything after it - which skill the slot
  * holds, whom it goes at, the client's range and target checks, the cast request (OUT op=15),
  * walking up for a follow attack - is the game's (javap 2026-10-24). Here that same call is made
- * without the key: no keyboard, no focus, no modifier the player is holding, no page key.
+ * without the key: no keyboard, no focus, no modifier the player is holding, no page key. That method
+ * never looks at the page, only at the slot (1-24; javap 2027-01-01), and the request carries the
+ * skill, not the slot: `slot 11` to `slot 20` are the second page's keys whatever page is up.
  *
  * A key also comes back up, and game.Win answers that too: once no attack key is down it calls
  * world.a(0L), which schedules the press task with slot -1, and that ends the attack (game.i.G:
@@ -119,6 +121,8 @@ final class Act {
 
     /** The attack keys' numbers (W_ATTACK1..10); the second page is the same keys, 11-20. */
     static final int KEYS_PER_PAGE = 10;
+    /** The skill slots of both pages. */
+    static final int SLOTS = 2 * KEYS_PER_PAGE;
     /** How long a slot press is held before it is let go: the bot's key taps in a fight hold 30 ms. */
     static final long HOLD_MS = 30L;
     private static volatile Method press;
@@ -135,12 +139,12 @@ final class Act {
             });
 
     /** `slot <n> [sustain] [lock]`: what attack key n does (with Alt, with the lock key) on the page
-     *  that is up. "pressed <slot>", or why not. */
+     *  that is up, for n 1-10; for n 11-20 what key n-10 does on the second page, without turning to
+     *  it. "pressed <slot>", or why not. */
     static String slot(int n, boolean sustain, boolean lock) {
-        if (n < 1 || n > KEYS_PER_PAGE) return "error: slot 1-" + KEYS_PER_PAGE;
-        int page = Memory.attackPage();
-        if (page < 0) return "error: the attack page can't be read";
-        int slot = page == 0 ? n : n + KEYS_PER_PAGE;
+        if (n < 1 || n > SLOTS) return "error: slot 1-" + SLOTS;
+        int slot = slotFor(n, n > KEYS_PER_PAGE ? 0 : Memory.attackPage());
+        if (slot < 0) return "error: the attack page can't be read";
         try {
             return press(Memory.world(), slot, sustain, lock, HOLD_MS);
         } catch (Memory.Unavailable u) {
@@ -149,6 +153,14 @@ final class Act {
             Log.error("slot " + n, t);
             return "error: " + Protocol.jsonEscape(String.valueOf(t));
         }
+    }
+
+    /** The game's skill slot for `slot n` with attack page `page` up (0 or 1; -1: can't be read): a key
+     *  number (1-10) is on the page that is up, 11-20 name their own slot. -1 when it can't be told. */
+    static int slotFor(int n, int page) {
+        if (n > KEYS_PER_PAGE) return n;
+        if (page < 0) return -1;
+        return page == 0 ? n : n + KEYS_PER_PAGE;
     }
 
     /** Key down on `world` now, key up holdMs later. A press that comes before the last one was let

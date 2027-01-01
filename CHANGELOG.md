@@ -2,6 +2,153 @@
 
 ## Unreleased
 
+**Skills of page 2 without turning the page** (untested in game)
+
+- With the game restarted since this version, a skill on the second skill page is pressed without turning to page 2 and back, so less time passes between two skills.
+- The page is still turned for a dispel (a cast on yourself with Shift), to put a skill on a key, and when page 2 is up and the next skill is on page 1. With **Press skills through the game, not the keyboard** unticked, it turns the page as before.
+
+**Logging in right after the game starts** (untested in game)
+
+- A schedule, a script, the character chain or a run being carried on no longer fails with "no game window" or "server selector is unavailable" when the game has only just started: with the game restarted since this version, it waits until the sign-in screen is there (two minutes at most), then logs in.
+
+**A walk that gets stuck says so** (untested in game)
+
+- **walk**, **go** and **travel** in a script, **Walk to**, a message's **home** and the way back at the end of a run no longer say you have arrived when the walk got stuck: they say which spot they couldn't reach and where you are. A script goes on with its next line, and whoever sent `home` to a farm hears it too.
+- Walking up to an NPC says "arrived" only when you are next to it, `come` answers that it is stuck instead of "Here, next to you", and an NPC whose places couldn't all be reached is no longer said not to be there.
+
+**Abandoned factory's conveyor belts** (untested in game)
+
+- The bot can now reach the whole factory. The walls that let you through one way only are read from the game's own map, so it takes each opening the way it goes and no longer pushes against a closed side. Turkey cave is read the same way and walks as before.
+
+**Waiting, Stop and the character chain** (untested in game)
+
+- During a `wait`, your character stays logged out while its game window is used (you play another character there, or another account is on) instead of failing five logins and stopping the run. During a run's wait, the window is then yours as in a pause: the game speaks, and your Shift, Ctrl and Alt work.
+- A `wait` with no run going can now be ended with **Stop** or **Stop every bot**. A **Stop** that comes during the login says that the character may still come in.
+- Character chain: a character whose game was lost now carries on at its new try from where it was, so what it had bought or sold is not done again. A chain you stop first forgets that place.
+- Character chain: when a lost game is not opened again, the chain goes on in another game instead of stopping.
+
+**Spanish, Turkish and Brazilian Portuguese are complete**
+
+- The lines that still showed in English in these three languages are now translated: about 1,300 in Spanish and in Turkish, and 600 in Brazilian Portuguese. No native speaker has read them yet.
+
+**Some classes use their skills while walking off from a boss** (untested in game)
+
+- Only while the bot walks away from a boss, each skill only when it is on a key and ready, never one set to **Never**.
+- **Elf**: Magic Shield at once. Once about 20 steps away, she stops, drinks a potion if she needs one, casts Invisibility and does nothing until it ends, so that the boss loses her. She moves on early only if the boss comes close or casts at her.
+- **Priest**: Concentrated Will at once; Divine Protection when something holds her where she stands.
+- **Sorceress**: Undying Resolve at once.
+- **Hunter**: selects the boss and jumps back from it with Escape once it is within 20 tiles (the game sends no skill farther), never over a wall, a door, a ledge, a danger zone or a no-go circle, nor towards another boss.
+- **Assassin**: Shadow Steps at once; Shadow Cloak once the boss strikes or a debuff lands.
+- Invisibility, Escape, Divine Protection or Shadow Steps learned but on no skill key: the bot now says so once.
+- The Mage, the Warrior and the Orc use nothing.
+
+**Dispels, area attacks and talents** (untested in game)
+
+- A **Priest** now also removes debuffs with Group Dispel, when Holy Light is cooling down or is on no key.
+- An **Elf** with Blazing Combo now takes Blazing Storm when it would hit two monsters or more in its arc, and Pyroblast otherwise, in a pack too when Blazing Storm is on no key.
+- A **Warrior** left on Auto keeps Whirlwind Slash for two monsters or more, or for a long fight.
+- **Severe Wound**: Rupture after a critical Cleave, while the monster still has at least three times as much HP as that Cleave took from it. **Cleave Combo**: Sweep Attack waits for Cleave.
+- **Spiritual Concentration**: after a critical hit the Sorceress casts her biggest attack (not a damage over time, which lasts far longer than those seconds).
+
+**Potions and toolboxes** (untested in game)
+
+- A time between potions you type that is shorter than the potion's own cooldown is no longer used: the bot waits the potion's own, for your potions as for the pet's.
+- A toolbox on a key no longer goes off in the middle of a fight for a piece that is only about to break: the bot waits for the end of the fight, 30 seconds at most. A broken piece is still repaired at once.
+- A piece that warns again soon after its repair, three repairs in a row, gets no more toolboxes: the bot says so with its name, and takes it to the blacksmith where your settings allow. Ten minutes of fighting without a warning, a repair at the blacksmith or the piece breaking ends that.
+
+**A silent game, sleep, zip files and blocked updates** (untested in game)
+
+- A computer that stalls for a moment no longer closes a healthy game: when the link to a game goes silent, Uncle Farmer says so and tries a new one first, and carries on in that game without using one of the day's three restarts. **Stop** on that game cancels it, and a run you start there takes the game over.
+- The computer no longer goes to sleep by itself while the bot works or a schedule waits (the screen can still turn off). A box on Settings, Farming day turns this off.
+- Started from a temporary folder, Uncle Farmer now says so and closes, and says to copy your settings, profiles, plans and scripts into the new folder. Started from a folder it can't write in, it says so and goes on. Opened straight from inside a zip in Windows Explorer, Windows still shows its own error first: extract the whole zip.
+- An update blocked by Windows security (an antivirus or Smart App Control) is now said plainly, with the fact that your version still works.
+
+**Chat** (untested in game)
+
+- In the Chat window, **Enter** on a written line, or **Private message to this player** in its menu (**Shift+F10**), opens your private conversation with that player, ready to type into. **Enter** on a voice message still plays it.
+- One player no longer gets two automatic replies within 20 seconds, and the count of replies starts over only after the quiet time that follows the goodbye, so two bots can't answer each other all night.
+- With more than one game, each chat line read aloud starts with the character's name.
+- A voice message goes where it was going when you started recording, whatever you look at meanwhile.
+
+**Attack while moving now does its job**
+
+- The box **Attack while moving** (Character, Settings, Fighting) now does what its name says.
+
+**The game's follow key can walk with your movement keys**
+
+- Tick **Follow key walks with the movement keys** (Character, Settings, Fighting; unticked by default). While Uncle Farmer is open and no bot runs in that game, one press of the follow key then walks your character to the selected target and two presses follow it, round walls, NPCs and other players. A movement key stops it, and it waits while you hold Shift, Ctrl or Alt.
+
+**Keep your distance from a boss you fight** (untested in game)
+
+- New on the **Bosses** tab: **Keep my distance while fighting a boss** (unticked), with the steps to keep (19, from 5 to 30). It is for a character that fights from afar, in a fight with a dungeon boss, or with a field boss when **Keep away from bosses** is unticked.
+- When the boss comes more than 2 steps closer than that, the bot moves round it to a spot at that distance from which it can still shoot it, without walking past it, and fights on from there. It stays out of your no-go circles, the demonized elites you leave alone, danger zones and doors, and inside the farming area. Potions, heals and shields go on during the move, even through a stun; a heal of your pet or of a teammate makes it stop the time to cast it. A boss that keeps catching up is fought where you stand for a while.
+- A boss that catches up three moves in a row is fought where you stand, and your class's shield now goes up at that moment (Magic Shield or Lava Armor, Concentrated Will, Undying Resolve or Summon Spirit, Ice Shield). A Hunter's Turtle Guardian stops attacks, so it isn't raised.
+- It works while following a player too, for a healer only as well: the bot no longer walks up to the player standing beside a boss, stays within its heals' reach of them, and of the team, where it can, and walks round the boss. A `come` still walks right up.
+- With that box ticked on a character that fights from close by, the bot says once at the start of a run that it changes nothing for it.
+
+**One account on two servers, waiting and login scripts** (untested in game)
+
+- Two characters of one account on two different servers can be in together. The bot now compares the account and the server, so a character on the other server no longer makes a schedule wait, drops a login script or ends a run.
+- The character chain, the arnebia transfer and a run carried on now wait, as a schedule does, while the account is in use on that server, up to 15 minutes. The chain then puts that character at its end for one more try, the transfer stops and keeps its place, and the carried-on run keeps its place too: Uncle Farmer offers it again at its next start, the same day of the game. If the chain's game was lost as well, the chain opens another for its next character.
+- After a `wait` by private message, the bot logs your character back in only once no other character of its account is on that server, this game included. It says who has the account, and **Stop** ends the wait.
+- The arnebia transfer now refuses to run between a character of S1 and one of S2, and says why: the Soul Storehouse is not shared between the two servers.
+- A scheduled start whose server doesn't answer waits for it, up to 6 hours and not past the day's stop. **Stop** cancels it. The history says how long it waited.
+- A script that starts with `login`, started by hand, asks **Yes or No** before it puts another character of the account out of the game.
+- **F5** and **Start** now run such a script with no game open, or while the selected game's bot runs.
+
+**A healer without blue potions stops with its red ones** (untested in game)
+
+- A Priest or a Sorceress that drinks no blue potions (**Use MP potions** unticked, or none to drink and no restock rule able to bring some) now stops when its red potions run out, and says why, instead of going on with the heal skill alone until the magic is gone. With blue potions it goes on as before, and **Stop when the potions run out** unticked still never stops.
+
+**Walking off from a boss goes round it** (untested in game)
+
+- Walking off from a boss or a demonized elite, the bot goes round it instead of past it: it picks a spot on its side of the boss first, one it can reach without coming closer to it, and walks past it only by a wide way round, or when there is no other way.
+- Leaving a map because of a boss, the walk to the door goes round the boss too.
+
+**Schedules and login scripts** (untested in game)
+
+- A schedule no longer puts another of your characters out of the game. When the character's account is already used in another game, it waits and says who has it, as for a busy game.
+- A scheduled run whose login fails is tried again 1, 3 and 5 minutes later, unless no other try can work (a refused password, no saved account) or the next one would come after the day's stop. **Stop** cancels it. If it never gets in, the history says **error** and why, not **stopped**.
+- A script that starts with `login`, started by hand, now runs in that character's game, or logs the character in, instead of running on whoever is in the selected game. When a game has to be opened, the script starts by itself once it is there. If that window is closed, taken by another character or not ready after 5 minutes, or if another character of the account comes into a game meanwhile, the script isn't started and the bot says why.
+- The **Pause** key pressed again where you pressed it stops such a script, even when it runs in another game, or cancels the wait.
+
+**A door that leads somewhere else no longer makes a trip go to and fro** (untested in game)
+
+- An exit that took the character to another map than planned could be taken again and again, until the trip stopped with "didn't arrive". When it happens twice in one trip, the trip now goes on without that exit, and says which exit it was and where it led. With no other way, it stops and says so. A move by your own hand in a pause, or by the hearthstone, doesn't count.
+
+**Automatic answers are no longer taken for commands** (untested in game)
+
+- With two of your characters trusting each other, an answer of one could be obeyed by the other: "Home." sent the first one home too, and in Turkish and Urdu "Send buff, or buff off." was answered back and forth without end. Those answers and a few help texts are worded anew.
+- An answer that would still read as a command, because of a name or a plan it quotes, or a reply line of your own, is sent behind a dash. What you type in the Chat window is sent as written.
+
+**Skills: shared cooldowns, keys moved in a pause, no magic left** (untested in game)
+
+- An Orc with **Ignore the Pain** and **Furious Recovery** on its keys no longer presses one while the cooldown they share still runs: both wait 60 seconds, whichever was used.
+- After a pause, the skill keys and talents are read again: move a skill or change a talent, go on, and the bot presses the right keys. Cooldowns under way are kept.
+- A Priest or a Sorceress without enough MP for the heal skill drinks red potions at the usual mark again, instead of waiting for half HP, with **Use MP potions** unticked too.
+- While there isn't the MP for the heal skill, it is no longer pressed, on your character, the pet or a teammate, and the pet's potion isn't held back for it. It is used again as soon as the magic is back.
+- The bigger heals (Light of Miracles, the healing totems and the like) wait in the same way, each for its own magic cost. While Soul of Redemption runs, heals cost no magic and are not held back.
+
+**The Equipment Enhancer does every identical piece** (untested in game)
+
+- With two or more pieces of one name in your bag, the same in quality and level, it brought only one to your goal and went on to the next name. It now does the others too, one after the other, and says so. **This spends more than before** if you keep a spare copy of a piece you ticked: put the spare in the storehouse to keep it as it is.
+- A run stopped before your goal (**Stop**, something running out, or a piece given up after its failures) is gone on with by the next one: it takes exactly the pieces it had taken up, the most advanced first, even though their levels now differ. Another piece of that name, such as a spare at a lower level, is left alone until they have all reached the goal, or you change the goal or untick the name. Pieces at different levels that no run took up are left alone, as before.
+
+**The script editor finds the line in error in Turkish** (untested in game)
+
+- **Check (F5)** now puts the cursor on the line in error there too.
+
+**The Elf's free Pyroblast and Blazing Storm are no longer lost** (untested in game)
+
+- After two critical hits, the free cast was often refused by the server and then forgotten: it was pressed once, a moment before the global cooldown ended. It is now pressed until the game casts it, as the other skills are, within the skill's range, and never long enough to cast a second one. If the game still casts nothing (a stun, the monster gone first), the free cast is kept and tried again a moment later.
+- A free Pyroblast or Blazing Storm is no longer pressed at a monster farther than the skill's 20 yards: the game sends nothing there.
+- Skills pressed once (heals, dispels and buffs between fights, heals of a pet or a teammate) are no longer pressed before the global cooldown ends either: they wait for its end.
+
+**Trips go round Polson Wetland when the character can't cross it** (untested in game)
+
+- From **Giant rock City** to **Underwater World**, Crystal Palace or Marion Sea, and back, the shortest way is an airship and then Polson Wetland. A character with no Poison Immunity and no fusion beast spent the fare and then stopped at the wetland's door. It now walks round it instead.
+- When a beast is refused at the door, the trip goes round too. With no other way, it stops and says why, as before. With Poison Immunity or a fusion beast, nothing changes.
+
 **Boss zones are farmed while no boss is around** (untested in game)
 
 - The zone of a farming map where its boss may appear was never farmed, boss or no boss: a quarter of **blood red castle**, across its middle, and nearly the whole of **mysterious tomb** (5223), **abandoned factory** (5203) or **Flame Cave** (5243), where the bot only fought what attacked it. It is now farmed like the rest of the map. The bot keeps out of it from the moment a boss is seen until the game says it is dead, or it hasn't been seen for 5 minutes on that map. Keeping away from the boss itself is unchanged.
@@ -30,6 +177,7 @@
 **Teleport skills among monsters, the hearthstone box, results after farming** (untested in game)
 
 - **A Mage or an Elf raises its shield before teleporting among monsters**: **Ice Shield** for a Mage, **Magic Shield** for an Elf. While the shield holds, a hit doesn't break the 10-second cast. Magic Shield lasts no longer than the cast, so the end of an Elf's cast is not covered. A shield on no key is cast from the combat skills panel. With no shield to cast, or the cast broken off all the same, the bot doesn't teleport from there: it goes all the way without the skill, or first to a map without monsters and teleports from there, whichever is shorter. Shops, the storehouse, the blacksmith and the other errands are chosen the same way. Where there are no monsters, it teleports at once, as before. When nothing but the skill gets there, it casts it anyway.
+- With no shield to cast among monsters, the bot now gives the skill up before walking out of town to cast it. Behind a shield, it checks the skills panel's cursor again right before the key. An errand chosen without the skill goes round Polson Wetland too, and a shield on no key is said to be cast only before a teleport.
 - **To end on a map without monsters, go home with the hearthstone first** (Character, Travel and pets) is now **off** by default, and is **unticked once in your saved settings** too: tick it again if you want it. The other hearthstone choices are unchanged.
 - The farm's results now count, among its shards **sold** and **stored**, what the After farming list then sells or stores of what that farm picked up, and what a script sells or stores in its `on_stop` block, where the Autopilot's script of the day has those steps.
 - French, Spanish, Brazilian Portuguese and Urdu: the end choice **Where it is** now reads "stay where you are", not a question of location.

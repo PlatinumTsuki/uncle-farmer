@@ -13,12 +13,12 @@ from dataclasses import dataclass, field as dc_field
 from typing import Any
 
 from ... import atlas, dangerzones, travel
-from ...atlaslib import MapModel
+from ...atlaslib import MapModel, cell_on
 from ...settings import PK_MODES, TARGET_MODES
 from ...i18n import _
 from ... import stats
-from .. import (beasts, bosses, bosszone, chesthunt, chests, corpses, dungeonhold, gearthrow, hazards, keyslots, pets,
-               poisonmap, refusals, restarts, secretroom, smith, teamhunt, teamlead, watchdog, xpcard, zonefarm)
+from .. import (beasts, bosses, bosszone, chesthunt, chests, corpses, dungeonhold, freewalk, gearthrow, hazards, keyslots,
+               pets, poisonmap, refusals, restarts, secretroom, smith, teamhunt, teamlead, watchdog, xpcard, zonefarm)
 from .base import (MOVE_SHOT_REACH, GameLost, LosingFight, Respawned, Stopped, WrongCharacter, snap_map)
 from .parts import as_bot, EndPlace, Parts
 
@@ -235,13 +235,8 @@ class FarmingMixin(Parts):
             self.log(_("farming {map}", map=atlas.label(map_id)))
             _tell_stale_zones(self, map_id)
             hazards.announce(as_bot(self), map_id)
-            if not instance and self.p.get("shoot_while_walking", False):
-                # once a farm: a character that fights from close by can't use it, and must hear why
-                if self.reach() >= MOVE_SHOT_REACH:
-                    self.log(_("shooting monsters in reach on the way to the next one"))
-                else:
-                    self.log(_("shooting while walking is on, but this character fights from close by - "
-                               "it stops for each monster"))
+            if not instance:
+                self._say_moving_attack()
             self.set_modes()
             self.modes_done = True
             refusals.start(as_bot(self))     # the game's "out of range" sound: stop pressing, take the nearest
@@ -292,6 +287,16 @@ class FarmingMixin(Parts):
             self.timing = None
         self._farm_over(map_id, gone)
 
+    def _say_moving_attack(self) -> None:
+        """Once a farm, with "Attack while moving" ticked: one that fights from close by has no shots
+        on the way, and must hear why."""
+        if not self.p.get("shoot_while_walking", False):
+            return
+        if self.reach() >= MOVE_SHOT_REACH:
+            self.log(_("shooting monsters in reach on the way to the next one"))
+        elif not freewalk.refused(as_bot(self)):      # (just said to be off: not "on" right after)
+            self.log(_("attack while moving is on: a character that fights from close by still stops at each monster"))
+
     def _still_out_of_potions(self, map_id: int, instance: bool) -> None:
         """A run carried on after a cut during potion practice (had_potions): with the bag still
         without them, it practises and ends from where it is, not after walking back to its farm."""
@@ -306,6 +311,8 @@ class FarmingMixin(Parts):
         kind = next((k for k in kinds if self.potion_stock(k) == 0), None)
         if kind is None:
             return                               # there are some again: farm on
+        if kind == "hp" and self._heal_goes_on_again():
+            return                               # a healer with blue potions again farms on
         self._potions_stopped = True
         gone = Stopped(_("out of {kind} potions - stopping", kind=_("red") if kind == "hp" else _("blue")),
                        final=True)
@@ -393,12 +400,16 @@ class FarmingMixin(Parts):
         if tally is not None:
             tally.settle(self, quiet=True)    # what came before is not this map's
             tally.on_map(map_id)          # the results, map by map (last: nothing after it can fail)
+        self.walk_count = freewalk.count(as_bot(self), map_id)
         return tally
 
     def _farm_ends(self, tally: Any) -> None:
         """The farm is over: its last reading (the kill that ended it) still counts for its map,
         then the map is closed. A reading that fails here (a stop, a lost game) leaves the rest to
         the run's own last reading, which counts for the run only."""
+        count, self.walk_count = getattr(self, "walk_count", None), None
+        if count is not None:
+            count.note(as_bot(self), final=True)
         if tally is None:
             return
         tally.settle(self, quiet=True)       # (a lost game isn't waited for, or logged in to, again)
@@ -406,6 +417,7 @@ class FarmingMixin(Parts):
 
     def _farm_loop(self, map_id: int, area: Sequence[float] | None, only: str, skip: str, avoid: list[tuple[float, float, float, float]], loop: list[tuple[int, int]] | None, chase: float | None, done: Callable[[], bool], sighted: Callable[[dict[str, Any]], bool], last_supply_check: float) -> None:
         loop_i = None
+        others = self._picks(area, only, skip, avoid, chase)
         while not done():
             try:
                 self.day_gate()
@@ -434,8 +446,7 @@ class FarmingMixin(Parts):
                     continue          # a chest opened or looked for, or a request to join our team taken
                 if corpses.harvest(as_bot(self), snap):
                     continue          # Draw Blood, Skinning or Cut Flesh on a kill of ours
-                mobs = self.targets(snap, area, only, skip, avoid, limit=chase)
-                if self._farm_fight(snap, mobs):
+                if self._farm_fight(snap, others(snap), others):
                     continue
                 # Nothing to fight: keep moving (and say why, when monsters were in sight).
                 self.explain_left_out(map_id)
@@ -459,7 +470,17 @@ class FarmingMixin(Parts):
                 if self._set_back(map_id, setback, done):
                     break
 
-    def _farm_fight(self, snap: dict[str, Any], mobs: list[dict[str, Any]]) -> bool:
+    def _picks(self, area: Sequence[float] | None, only: str, skip: str, avoid: list[tuple[float, float, float, float]],
+               chase: float | None) -> Callable[[dict[str, Any]], list[dict[str, Any]]]:
+        """The monsters this farm would take, nearest first, as a reading of the world has them (avoid is
+        the farm's own list, which its boss zones come into and go out of)."""
+        return lambda snap: self.targets(snap, area, only, skip, avoid, limit=chase)
+
+    def _farm_fight(self, snap: dict[str, Any], mobs: list[dict[str, Any]],
+                    others: Callable[[dict[str, Any]], list[dict[str, Any]]] | None = None) -> bool:
+        """The farm loop's next fight. others: whom the loop would take after it, by its own rules: only
+        this fight may be carried on walking to one of them, not one on the way to a door or on a map
+        waited on (leave_fighting, farm_away), which pick by rules of their own."""
         if teamhunt.tick(as_bot(self), snap, mobs):
             return True
         if not mobs:
@@ -473,7 +494,11 @@ class FarmingMixin(Parts):
         if (isinstance(mob.get("maxhp"), (int, float)) and mob["id"] not in self.attackers()
                 and not bosses.is_demonized_elite(mob)):
             self.farm_top_hp = max(self.farm_top_hp, int(mob["maxhp"]))
-        self.fight(mob)
+        self.walk_on_to = others
+        try:
+            self.fight(mob)
+        finally:
+            self.walk_on_to = None
         return True
 
     # Away from a boss that keeps coming back (bosses.leave_for_a_while, with boss_away_farm): a
@@ -509,10 +534,16 @@ class FarmingMixin(Parts):
                 return []
             return self.targets(snap, None, only, skip, avoid, limit=self.WAY_CHASE)
 
+        def seen(_me: dict[str, Any]) -> bool:
+            return bool(on_the_way(self.snap()))
+        flight = self.__dict__.get("boss_flight")      # (our own skills on the way, engine/bossflight)
+        near = flight.near(seen) if flight is not None else seen
         while True:
-            result = self.walk_to(cell, map_change=True, near=lambda _me: bool(on_the_way(self.snap())))
+            result = self.walk_to(cell, map_change=True, near=near)
             if result != "near":
                 return result
+            if flight is not None and flight.act():
+                continue                  # a hide or a jump done: on to the door
             snap = self.snap()
             mobs = on_the_way(snap)
             if not mobs:
@@ -673,6 +704,9 @@ class FarmingMixin(Parts):
             return True
         if gearthrow.between_fights(as_bot(self)):
             return True                # equipment picked up, of the rarities the player throws away
+        count = getattr(self, "walk_count", None)
+        if count is not None:
+            count.note(as_bot(self))   # (the field log's line of our casts on the move, now and then)
         self.modes_again()             # a mode the game didn't take, tried again
         if restarts.look(as_bot(self)):
             return True                # a new announcement of the server's was read (a restart to come?)
@@ -820,6 +854,8 @@ class FarmingMixin(Parts):
         me = self.look_after()
         if self.own_hp_share(me) >= self.FLEE_HEALED:
             return True
+        if self.no_mp_for_heal(me, self.clock.time()):
+            return False                  # no magic for the skill: red potions, here in town
         x, y = me.get("x"), me.get("y")
         if not isinstance(x, (int, float)) or not isinstance(y, (int, float)):
             return False                  # where we stand isn't known: nowhere to walk out from
@@ -1231,6 +1267,22 @@ class FarmingMixin(Parts):
             self.log(_("back to {map}", map=atlas.label(mid)))
             self.travel(mid, (float(me.get("x", 0)), float(me.get("y", 0))))
 
+    def _go_back(self, mid: int, cell: tuple[float, float] | None) -> None:
+        """To the end place, unless we stand there already. A walk to it that gave up is said: the run
+        ends where that left us, and a player who sent `home` hears it too (home_asker)."""
+        asker: Callable[[str], None] | None = self.__dict__.pop("home_asker", None)
+        here = self.me()
+        if self.map_id() == mid and cell and math.hypot(here["x"] - cell[0], here["y"] - cell[1]) <= 3:
+            return
+        self.log(_("going back to {map}{at}", map=atlas.label(mid), at=(" (%d,%d)" % cell) if cell else ""),
+                 speak=True)
+        self.__dict__["trip_said_by_caller"] = True
+        short = self.travel(mid, cell)
+        if short:
+            self.walk_gave_up(short)
+            if asker:
+                asker(short)
+
     def _finish_at(self) -> None:
         how: EndPlace = self.end_place or ("start",)
         kind = how[0]
@@ -1268,11 +1320,7 @@ class FarmingMixin(Parts):
                         return self._end_elsewhere(how)
                     spot = how[2]
                     mid, cell = how[1], ((spot[0], spot[1]) if spot else None)
-                here = self.me()
-                if self.map_id() != mid or not cell or math.hypot(here["x"] - cell[0], here["y"] - cell[1]) > 3:
-                    self.log(_("going back to {map}{at}", map=atlas.label(mid),
-                               at=(" (%d,%d)" % cell) if cell else ""), speak=True)
-                    self.travel(mid, cell)
+                self._go_back(mid, cell)
             else:
                 return self._finish_safe()
         except (Respawned, GameLost, WrongCharacter):
@@ -1423,7 +1471,7 @@ class FarmingMixin(Parts):
         (the map's boss and elite zones). None when no such cell turned up."""
         m = hazards.ground(self, map_id)      # (a danger zone we farm is open)
         x0, y0, x1, y1 = (int(v) for v in (area or (1, 1, atlas.maps()[map_id]["w"], atlas.maps()[map_id]["h"])))
-        mx, my = int(me["x"]), int(me["y"])
+        mx, my = cell_on(m, me["x"], me["y"])
         ours = m.comp_of(mx, my) if m.ok(mx, my) else None
         # On a map with one-way gates, only ground we can also walk back from: a cell past a gate
         # the wrong way would leave us stuck behind it (turkey cave is a maze of them).
@@ -1452,7 +1500,7 @@ def usable_points(map_id: int, points: Sequence[Sequence[int]], me: dict[str, An
     cell within near when it is a wall, never a map exit, in our part of the map (me). ground: the
     model they are walked on (the map with a danger zone open); else the map's own."""
     m = ground if ground is not None else atlas.model(map_id)
-    mx, my = (int(me["x"]), int(me["y"])) if me else (0, 0)
+    mx, my = cell_on(m, me["x"], me["y"]) if me else (0, 0)
     ours = m.comp_of(mx, my) if me and m.ok(mx, my) else None
     good: list[tuple[int, int]] = []
     bad: list[tuple[int, int]] = []

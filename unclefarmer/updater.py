@@ -46,6 +46,7 @@ from __future__ import annotations
 import contextlib
 import ctypes
 import datetime
+import errno
 import glob
 import hashlib
 import http.client
@@ -122,6 +123,12 @@ BOOTSTRAP_MOST = 4 * 1024 * 1024   # a larger file is the application, never the
 LEGACY_LAUNCHER_MARKER = b"UNCLEFARMER-NATIVE-LAUNCHER-1"
 LEGACY_APP = "UncleFarmerApp.exe"
 RESTART_WITHHELD = 3               # the copier's exit code when bootstrap.exe must not start the app
+# What Windows answers when its security stops a program or a file: an antivirus (225,
+# ERROR_VIRUS_INFECTED) or an application control policy such as Smart App Control (4551,
+# ERROR_SYSTEM_INTEGRITY_POLICY_VIOLATION). Said as such to the player (blocked_by_security).
+BLOCKED_BY_SECURITY = (225, 4551)
+_BLOCKED_SAID = re.compile(r"\[WinError (?:225|4551)\]|\(code (?:225|4551)\)")     # as Python and bootstrap.exe write it
+NO_RESTART = "; could not restart the app: "     # what a result's error holds of a restart that failed
 # How long the paused copier may take to say it is ready. A freshly unpacked build needs 3-6 s to
 # start (Nuitka unpacking, an antivirus scan of an exe it has never seen); 5 s failed real updates.
 READY_SECONDS = 30
@@ -189,6 +196,58 @@ class RateLimited(UpdateError):
 
 class RollbackError(UpdateError):
     """The old files remain in the backup because the filesystem also refused recovery."""
+
+
+def blocked_by_security(error: object) -> bool:
+    """Did Windows security stop the update (BLOCKED_BY_SECURITY)? error: an exception, its causes looked at
+    too, or what the copier or bootstrap.exe wrote of one."""
+    if isinstance(error, str):
+        return _BLOCKED_SAID.search(error) is not None
+    seen: set[int] = set()
+    while isinstance(error, BaseException) and id(error) not in seen:
+        seen.add(id(error))
+        if getattr(error, "winerror", None) in BLOCKED_BY_SECURITY or _BLOCKED_SAID.search(str(error)):
+            return True
+        if isinstance(error, OSError) and _name_block(error) is not error:
+            return True
+        error = error.__cause__ or error.__context__
+    return False
+
+
+def _windows_answer(path: str) -> int:
+    """The error Windows answers to opening this file for reading: 0 when it opens, or can't be asked."""
+    try:
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        create = kernel.CreateFileW
+        create.argtypes = [ctypes.c_wchar_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_uint32,
+                           ctypes.c_uint32, ctypes.c_void_p]
+        create.restype = ctypes.c_void_p
+        # GENERIC_READ, shared with every other use, OPEN_EXISTING
+        handle = create(path, 0x80000000, 7, None, 3, 0x80, None)
+        if handle == ctypes.c_void_p(-1).value:
+            return ctypes.get_last_error()
+        kernel.CloseHandle.argtypes = [ctypes.c_void_p]
+        kernel.CloseHandle(handle)
+    except (AttributeError, OSError):
+        pass
+    return 0
+
+
+def _name_block(error: OSError, path: str | None = None, folder: str | None = None) -> OSError:
+    """error as Windows would name it, when it only says "Invalid argument" about a file of the staging
+    folder: Python's open() and write() can't say a security block (the C runtime has no number for it),
+    so Windows is asked again about the file (path, or the error's own), while it is still there.
+    error itself when that is no block."""
+    name = path or error.filename
+    if (error.errno != errno.EINVAL or getattr(error, "winerror", None) is not None
+            or not isinstance(name, str) or not _inside(name, folder or UPDATE)):
+        return error
+    code = _windows_answer(name)
+    if code not in BLOCKED_BY_SECURITY:
+        return error
+    named = OSError(None, "Windows security blocked the file", name, code)
+    named.__cause__ = error
+    return named
 
 
 class Release(TypedDict):
@@ -1483,7 +1542,12 @@ def _fetch(rel: Release, path: str, progress: Callable[[int, int], object] | Non
                 if progress and progress(done, total) is False:
                     raise UpdateError("cancelled")
     except (urllib.error.URLError, OSError, http.client.HTTPException) as e:
-        raise UpdateError("the download failed: %s" % getattr(e, "reason", e))
+        failed = UpdateError("the download failed: %s" % getattr(e, "reason", e))
+        if isinstance(e, OSError):
+            named = _name_block(e, path + ".part")      # (asked now: the partial file is removed next)
+            if named is not e:
+                raise failed from named
+        raise failed
     if total and done != total:
         raise UpdateError("the download stopped at %d of %d bytes" % (done, total))
     if rel.get("sha256") and sha.hexdigest() != rel["sha256"]:
@@ -1524,7 +1588,11 @@ def _check_signed_tree(zip_path: str) -> None:
     try:
         signed.check_tree(NEW)
     except update_trust.TrustError as e:
+        cause = e.__cause__             # a file Windows security blocks can't be read: asked while it is there
+        named = _name_block(cause) if isinstance(cause, OSError) else cause
         _remove(NEW, UPDATE, [])        # a refused tree doesn't stay
+        if named is not cause:
+            raise _refused(e) from named
         raise _refused(e) from e
     signed.remember()                  # not before: a release refused for its files leaves no mark
 
@@ -1568,8 +1636,11 @@ def unpack(zip_path: str) -> str:
                         else:
                             os.makedirs(os.path.dirname(target), exist_ok=True)
                             _safe_entry(target, NEW)
-                            with z.open(entry) as source, open(target, "wb") as output:
-                                shutil.copyfileobj(source, output)
+                            try:
+                                with z.open(entry) as source, open(target, "wb") as output:
+                                    shutil.copyfileobj(source, output)
+                            except OSError as e:
+                                raise _name_block(e, target)    # (a write says no file: this one)
                             recovery.checkpoint("extraction-file")
                             if os.path.getsize(target) != entry.file_size:
                                 raise UpdateError("incomplete extracted file: %s" % name)
@@ -1645,7 +1716,10 @@ def start_apply(new_folder: str, version: str) -> ApplyProcess:
     deadline = time.monotonic() + READY_SECONDS
     try:
         while time.monotonic() < deadline:
-            if process.poll() is not None:
+            code = process.poll()
+            if code is not None:
+                if code in BLOCKED_BY_SECURITY:     # bootstrap.exe ends with what Windows answered to the copier
+                    raise OSError(None, "Windows security stopped the update copier", None, code)
                 raise OSError("the update copier exited before reporting readiness")
             with _lock:
                 _staging()
@@ -2346,7 +2420,7 @@ def _finish_copier(app: str, pid: int | None, result: UpdateResult, *, safe_rest
         restart_error = _restart(app)
         if restart_error:
             result["ok"] = False
-            result["error"] += "; could not restart the app: " + restart_error
+            result["error"] += NO_RESTART + restart_error
             _report_result(app, result)
             return False
         return True
@@ -2423,7 +2497,9 @@ def run_apply(argv: list[str]) -> int:
     except Exception as error:
         times.lap("failed step")
         safe_restart = not isinstance(error, RollbackError)
-        result["error"] = _reason(error)
+        named = (_name_block(error, folder=os.path.join(app, "update"))
+                 if isinstance(error, OSError) and app else error)
+        result["error"] = _reason(named)
         applog.update("copier: FAILED " + result["error"] + "\n" + traceback.format_exc(), "ERROR",
                        logs=os.path.join(app, "logs") if app else paths.LOGS)
     finally:

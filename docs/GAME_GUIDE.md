@@ -233,7 +233,8 @@ into one with Walk to), or farms Polson Wetland, only when protected (User Guide
   the game, measured four times in a row. The game's connection stays open meanwhile: nothing needs
   waiting for.
 - **Soul Storehouse** (Giant Rock City): soul-bound equipment and some fusion beasts, shared by every
-  character of the account. Deposit and take out one piece at a time (the menu closes after each).
+  character of the account on the same server (not between the two servers). Deposit and take out one
+  piece at a time (the menu closes after each).
   30 places on one page; full, it says "Soul storage is full" (seen 2026-11-29).
 - **Blacksmith, Breakdown Equipment:** an enhanced piece gives one crystal per enhancement level,
   of its crystal level ("enhance Level 5; decomposed can get 5 Level 1 Weapon Enhance Crystal"),
