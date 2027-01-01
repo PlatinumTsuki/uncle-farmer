@@ -481,8 +481,11 @@ def test_while_a_modifier_is_held_the_keys_are_let_go_and_the_walk_waits(
     assert s.game.held == {"d"} and s.game.guard
     hold(monkeypatch, True)
     s.game.sent.clear()
+    stood = list(s.game.me)
+    assert s.gap() > pfollow.Walk.NEAR + 3      # a long way still to go
     s.turns(60)                 # far longer than a stuck walk is given
     assert not s.game.held and not s.game.guard and s.keeper.walk is not None
+    assert s.game.me == stood                   # it waits where it was, the whole time
     assert not any(line.startswith("keydown") for line in s.game.sent)
     hold(monkeypatch, False)
     s.turns(60)
