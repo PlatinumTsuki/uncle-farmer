@@ -3429,6 +3429,8 @@ When a version must be signed and something is wrong with its signature or its f
 
 A version your copy would refuse is not offered when Uncle Farmer starts. **Help → Check for updates** says why.
 
+**When Windows security blocks an update** (an antivirus, or Windows' Smart App Control, stops one of its files), Uncle Farmer says so in plain words: the update wasn't installed, and the version you have still works. Look at what your antivirus kept back, then try again; the details are in the update log the message names.
+
 You can always [update manually](#updating-manually) instead.
 
 ### Update settings

@@ -122,6 +122,12 @@ BOOTSTRAP_MOST = 4 * 1024 * 1024   # a larger file is the application, never the
 LEGACY_LAUNCHER_MARKER = b"UNCLEFARMER-NATIVE-LAUNCHER-1"
 LEGACY_APP = "UncleFarmerApp.exe"
 RESTART_WITHHELD = 3               # the copier's exit code when bootstrap.exe must not start the app
+# What Windows answers when its security stops a program or a file: an antivirus (225,
+# ERROR_VIRUS_INFECTED) or an application control policy such as Smart App Control (4551,
+# ERROR_SYSTEM_INTEGRITY_POLICY_VIOLATION). Said as such to the player (blocked_by_security).
+BLOCKED_BY_SECURITY = (225, 4551)
+_BLOCKED_SAID = re.compile(r"\[WinError (?:225|4551)\]|\(code (?:225|4551)\)")     # as Python and bootstrap.exe write it
+NO_RESTART = "; could not restart the app: "     # what a result's error holds of a restart that failed
 # How long the paused copier may take to say it is ready. A freshly unpacked build needs 3-6 s to
 # start (Nuitka unpacking, an antivirus scan of an exe it has never seen); 5 s failed real updates.
 READY_SECONDS = 30
@@ -189,6 +195,20 @@ class RateLimited(UpdateError):
 
 class RollbackError(UpdateError):
     """The old files remain in the backup because the filesystem also refused recovery."""
+
+
+def blocked_by_security(error: object) -> bool:
+    """Did Windows security stop the update (BLOCKED_BY_SECURITY)? error: an exception, its causes looked at
+    too, or what the copier or bootstrap.exe wrote of one."""
+    if isinstance(error, str):
+        return _BLOCKED_SAID.search(error) is not None
+    seen: set[int] = set()
+    while isinstance(error, BaseException) and id(error) not in seen:
+        seen.add(id(error))
+        if getattr(error, "winerror", None) in BLOCKED_BY_SECURITY or _BLOCKED_SAID.search(str(error)):
+            return True
+        error = error.__cause__ or error.__context__
+    return False
 
 
 class Release(TypedDict):
@@ -1645,7 +1665,10 @@ def start_apply(new_folder: str, version: str) -> ApplyProcess:
     deadline = time.monotonic() + READY_SECONDS
     try:
         while time.monotonic() < deadline:
-            if process.poll() is not None:
+            code = process.poll()
+            if code is not None:
+                if code in BLOCKED_BY_SECURITY:     # bootstrap.exe ends with what Windows answered to the copier
+                    raise OSError(None, "Windows security stopped the update copier", None, code)
                 raise OSError("the update copier exited before reporting readiness")
             with _lock:
                 _staging()
@@ -2346,7 +2369,7 @@ def _finish_copier(app: str, pid: int | None, result: UpdateResult, *, safe_rest
         restart_error = _restart(app)
         if restart_error:
             result["ok"] = False
-            result["error"] += "; could not restart the app: " + restart_error
+            result["error"] += NO_RESTART + restart_error
             _report_result(app, result)
             return False
         return True
