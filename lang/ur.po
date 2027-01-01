@@ -33,6 +33,11 @@ msgid "\"Attack while moving\" is off until the next login"
 msgstr "\"Chalte hue hamla karein\" agle login tak band hai"
 
 msgid ""
+"\"Keep my distance while fighting a boss\" changes nothing for this character: it fights from close by"
+msgstr ""
+"\"Boss se larte hue door rahein\" is kirdaar ke liye kuch nahin badalta: yeh qareeb se larta hai"
+
+msgid ""
 "\"{box}\" is ticked and a way on foot was found, so this route takes no ride, stone or skill and doesn't count your bag, your Arnebia or your teleport skill."
 msgstr ""
 "\"{box}\" tick hai aur paidal raasta mil gaya, is liye yeh raasta koi ride, stone ya skill istemal nahin karta aur aap ka bag, Arnebia ya teleport skill nahin ginta."
@@ -1820,6 +1825,11 @@ msgid "Character chain: {name} didn't start: {why}"
 msgstr "Kirdaaron ki chain: {name} shuru nahin hua: {why}"
 
 msgid ""
+"Character chain: {name} goes to the end of the chain for one more try: {why}"
+msgstr ""
+"Kirdaaron ki chain: {name} ek aur koshish ke liye chain ke aakhir mein ja raha hai: {why}"
+
+msgid ""
 "Character chain: {name} has nothing to run (its plan or its Autopilot day isn't there) - left out today"
 msgstr ""
 "Kirdaaron ki chain: {name} ke paas chalane ko kuch nahin (us ka plan ya Autopilot din maujood nahin) - aaj chhod diya"
@@ -2179,6 +2189,11 @@ msgstr "{name} ko saamne nahin la sake."
 
 msgid "Couldn't carry on {what} for {name}: {why}"
 msgstr "{name} ke liye {what} jaari nahi rakh sake: {why}"
+
+msgid ""
+"Couldn't carry on {what} for {name}: {why}. Its place is kept: Uncle Farmer offers it again at its next start today."
+msgstr ""
+"{name} ke liye {what} jaari nahi rakh sake: {why}. Is ki jagah mehfooz hai: Uncle Farmer aaj apne agle start par dobara poochega."
 
 msgid "Couldn't change the game's settings: {err}"
 msgstr "Game ki tarteeb badal nahi saka: {err}"
@@ -3776,6 +3791,9 @@ msgstr ""
 
 msgid "Logged out for a while ({n} min left)"
 msgstr "Kuch dair ke liye logout ({n} minute baqi)"
+
+msgid "Logged out: waiting for its account to be free"
+msgstr "Logout: account khali hone ka intezar"
 
 msgid "Logging"
 msgstr "Logging"
@@ -5846,6 +5864,9 @@ msgstr ""
 msgid "Still short &after that:"
 msgstr "Us ke &baad bhi kam ho:"
 
+msgid "Still waiting to log back in: {why}"
+msgstr "Dobara login ke liye abhi bhi intezar: {why}"
+
 msgid "Stock shards (the gem and the price limit above)"
 msgstr ""
 
@@ -6193,6 +6214,11 @@ msgstr ""
 
 msgid "The area is now 40 tiles around you."
 msgstr "Ilaqa ab aap ke ird gird 40 tiles ka hai."
+
+msgid ""
+"The arnebia transfer can't go from {payer} to {main}: they are on two different servers, which don't share the Soul Storehouse."
+msgstr ""
+"Arnebia ki muntaqili {payer} se {main} ko nahin ho sakti: dono alag servers par hain, jo Soul Storehouse saanjha nahin karte."
 
 msgid "The arnebia transfer is already going."
 msgstr "Arnebia ki muntaqili pehle se chal rahi hai."
@@ -7317,9 +7343,9 @@ msgstr ""
 "Uncle Farmer mansooba exports aur mansoobay (*.unclefarmer-plan.json;*.json)|*.unclefarmer-plan.json;*.json|"
 
 msgid ""
-"Uncle Farmer was started from a temporary folder, as when it is opened from inside a zip file: your settings, characters and plans would be lost. Close it, extract the whole zip file into a folder of your own, for example in Documents, and start Uncle Farmer from there."
+"Uncle Farmer was started from a temporary folder, as when it is opened from inside a zip file: your settings, characters and plans would be lost, so it will now close. Extract the whole zip file into a folder of your own, for example in Documents, and start Uncle Farmer from there."
 msgstr ""
-"Uncle Farmer kisi temporary folder se start hua hai, jaise zip file ke andar se kholne par hota hai: aap ki settings, characters aur plans kho jayenge. Ise band karein, poori zip file apne kisi folder mein extract karein, maslan Documents mein, aur Uncle Farmer wahan se start karein."
+"Uncle Farmer kisi temporary folder se start hua hai, jaise zip file ke andar se kholne par hota hai: aap ki settings, characters aur plans kho jayenge, is liye yeh ab band ho jayega. Poori zip file apne kisi folder mein extract karein, maslan Documents mein, aur Uncle Farmer wahan se start karein."
 
 msgid "Uncle Farmer {v}"
 msgstr "Uncle Farmer {v}"
@@ -9724,6 +9750,11 @@ msgid ""
 "learned but on no skill key, so never used: {skills} - put them on a key (Ctrl+Alt+key in the skills panel)"
 msgstr ""
 "seekhe hue hain lekin kisi skill key par nahi, is liye kabhi istemal nahi hote: {skills} - inhein kisi key par lagayein (skills panel mein Ctrl+Alt+key)"
+
+msgid ""
+"learned but on no skill key, so not used when walking off from a boss: {skills} - put them on a key (Ctrl+Alt+key in the skills panel)"
+msgstr ""
+"seekhe hue hain lekin kisi skill key par nahi, is liye boss se door jate waqt istemal nahi hote: {skills} - inhein kisi key par lagayein (skills panel mein Ctrl+Alt+key)"
 
 msgid ""
 "learned but on no skill key, so only used before a teleport: {skills} - put them on a key to use them in fights too (Ctrl+Alt+key in the skills panel)"
@@ -13602,6 +13633,9 @@ msgstr "{name} ke liye khole gaye game ke shuru hone ka intezar"
 msgid "waiting in the server's queue"
 msgstr "server ki queue mein intezar"
 
+msgid "waiting to log back in: {why}"
+msgstr "dobara login ke liye intezar: {why}"
+
 msgid "walk to the enemy"
 msgstr "dushman tak chalo"
 
@@ -13861,6 +13895,10 @@ msgstr ""
 msgid "{boss} (a boss) is {n} steps away - leaving the fight with {name}"
 msgstr "{boss} (boss) {n} qadam door hai - {name} se larai chhor rahe hain"
 
+msgid "{boss} (a boss) is {n} steps away - moving to keep {kept} steps from it"
+msgstr ""
+"{boss} (boss) {n} qadam door hai - {kept} qadam door rehne ke liye chal rahe hain"
+
 msgid ""
 "{boss} (a boss) is {n} steps away - moving to keep {kept} steps from it while we fight"
 msgstr ""
@@ -13882,6 +13920,9 @@ msgstr "{boss} mar gaya - boss zone mein phir se farming"
 
 msgid "{boss} keeps up with us - fighting it where we stand for a while"
 msgstr "{boss} saath saath aa raha hai - kuch der wahin khare ho kar larte hain"
+
+msgid "{boss} keeps up with us - staying where we are for a while"
+msgstr "{boss} saath saath aa raha hai - kuch der yahin ruk rahe hain"
 
 msgid "{boss} not seen for {n} min - farming the boss zone again"
 msgstr "{boss} {n} min se nazar nahi aaya - boss zone mein phir se farming"
@@ -15039,6 +15080,9 @@ msgstr "{skill} (profile lagate waqt tayar karein)"
 msgid "{skill} - standing still so that {boss} loses us"
 msgstr "{skill} - khare reh rahe hain taake {boss} hamein kho de"
 
+msgid "{skill} as we stop to stand against {boss}"
+msgstr "{boss} ke saamne rukte hue {skill}"
+
 msgid "{skill} at {where}"
 msgstr "{skill}, {where} par"
 
@@ -15201,6 +15245,9 @@ msgstr "{map} par {village}"
 
 msgid "{what} (no longer exists)"
 msgstr "{what} (ab maujood nahin)"
+
+msgid "{what} (waiting for its account)"
+msgstr "{what} (apne account ka intezar)"
 
 msgid "{what} ({n} min left)"
 msgstr "{what} ({n} minute baqi)"
@@ -15866,6 +15913,11 @@ msgstr "{zone} ({map}) khatarnak jagah hai: bot is mein nahi jata"
 #~ msgstr ""
 #~ "Update ke baad Uncle Farmer khud dobara shuru nahi ho saka: {why}\n"
 #~ "Tafseel {log} mein hai."
+
+#~ msgid ""
+#~ "Uncle Farmer was started from a temporary folder, as when it is opened from inside a zip file: your settings, characters and plans would be lost. Close it, extract the whole zip file into a folder of your own, for example in Documents, and start Uncle Farmer from there."
+#~ msgstr ""
+#~ "Uncle Farmer kisi temporary folder se start hua hai, jaise zip file ke andar se kholne par hota hai: aap ki settings, characters aur plans kho jayenge. Ise band karein, poori zip file apne kisi folder mein extract karein, maslan Documents mein, aur Uncle Farmer wahan se start karein."
 
 #~ msgid ""
 #~ "Uncle Farmer {v} is out (you have {cur}).\n"

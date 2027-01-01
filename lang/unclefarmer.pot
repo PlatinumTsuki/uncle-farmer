@@ -33,6 +33,10 @@ msgid "\"Attack while moving\" is off until the next login"
 msgstr ""
 
 msgid ""
+"\"Keep my distance while fighting a boss\" changes nothing for this character: it fights from close by"
+msgstr ""
+
+msgid ""
 "\"{box}\" is ticked and a way on foot was found, so this route takes no ride, stone or skill and doesn't count your bag, your Arnebia or your teleport skill."
 msgstr ""
 
@@ -1760,6 +1764,10 @@ msgid "Character chain: {name} didn't start: {why}"
 msgstr ""
 
 msgid ""
+"Character chain: {name} goes to the end of the chain for one more try: {why}"
+msgstr ""
+
+msgid ""
 "Character chain: {name} has nothing to run (its plan or its Autopilot day isn't there) - left out today"
 msgstr ""
 
@@ -2108,6 +2116,10 @@ msgid "Couldn't bring {name} to the front."
 msgstr ""
 
 msgid "Couldn't carry on {what} for {name}: {why}"
+msgstr ""
+
+msgid ""
+"Couldn't carry on {what} for {name}: {why}. Its place is kept: Uncle Farmer offers it again at its next start today."
 msgstr ""
 
 msgid "Couldn't change the game's settings: {err}"
@@ -3631,6 +3643,9 @@ msgid "Log {name} in on the selected game first, then open Run, Autopilot."
 msgstr ""
 
 msgid "Logged out for a while ({n} min left)"
+msgstr ""
+
+msgid "Logged out: waiting for its account to be free"
 msgstr ""
 
 msgid "Logging"
@@ -5590,6 +5605,9 @@ msgstr ""
 msgid "Still short &after that:"
 msgstr ""
 
+msgid "Still waiting to log back in: {why}"
+msgstr ""
+
 msgid "Stock shards (the gem and the price limit above)"
 msgstr ""
 
@@ -5920,6 +5938,10 @@ msgid ""
 msgstr ""
 
 msgid "The area is now 40 tiles around you."
+msgstr ""
+
+msgid ""
+"The arnebia transfer can't go from {payer} to {main}: they are on two different servers, which don't share the Soul Storehouse."
 msgstr ""
 
 msgid "The arnebia transfer is already going."
@@ -6923,7 +6945,7 @@ msgid ""
 msgstr ""
 
 msgid ""
-"Uncle Farmer was started from a temporary folder, as when it is opened from inside a zip file: your settings, characters and plans would be lost. Close it, extract the whole zip file into a folder of your own, for example in Documents, and start Uncle Farmer from there."
+"Uncle Farmer was started from a temporary folder, as when it is opened from inside a zip file: your settings, characters and plans would be lost, so it will now close. Extract the whole zip file into a folder of your own, for example in Documents, and start Uncle Farmer from there."
 msgstr ""
 
 msgid "Uncle Farmer {v}"
@@ -9162,6 +9184,10 @@ msgstr ""
 
 msgid ""
 "learned but on no skill key, so never used: {skills} - put them on a key (Ctrl+Alt+key in the skills panel)"
+msgstr ""
+
+msgid ""
+"learned but on no skill key, so not used when walking off from a boss: {skills} - put them on a key (Ctrl+Alt+key in the skills panel)"
 msgstr ""
 
 msgid ""
@@ -12801,6 +12827,9 @@ msgstr ""
 msgid "waiting in the server's queue"
 msgstr ""
 
+msgid "waiting to log back in: {why}"
+msgstr ""
+
 msgid "walk to the enemy"
 msgstr ""
 
@@ -13044,6 +13073,9 @@ msgstr ""
 msgid "{boss} (a boss) is {n} steps away - leaving the fight with {name}"
 msgstr ""
 
+msgid "{boss} (a boss) is {n} steps away - moving to keep {kept} steps from it"
+msgstr ""
+
 msgid ""
 "{boss} (a boss) is {n} steps away - moving to keep {kept} steps from it while we fight"
 msgstr ""
@@ -13061,6 +13093,9 @@ msgid "{boss} is dead - farming the boss zone again"
 msgstr ""
 
 msgid "{boss} keeps up with us - fighting it where we stand for a while"
+msgstr ""
+
+msgid "{boss} keeps up with us - staying where we are for a while"
 msgstr ""
 
 msgid "{boss} not seen for {n} min - farming the boss zone again"
@@ -14146,6 +14181,9 @@ msgstr ""
 msgid "{skill} - standing still so that {boss} loses us"
 msgstr ""
 
+msgid "{skill} as we stop to stand against {boss}"
+msgstr ""
+
 msgid "{skill} at {where}"
 msgstr ""
 
@@ -14293,6 +14331,9 @@ msgid "{village} on {map}"
 msgstr ""
 
 msgid "{what} (no longer exists)"
+msgstr ""
+
+msgid "{what} (waiting for its account)"
 msgstr ""
 
 msgid "{what} ({n} min left)"

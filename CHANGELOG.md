@@ -14,6 +14,7 @@
 - **Sorceress**: Undying Resolve at once.
 - **Hunter**: selects the boss and jumps back from it with Escape, never over a wall, a door, a ledge, a danger zone or a no-go circle, nor towards another boss.
 - **Assassin**: Shadow Steps at once; Shadow Cloak once the boss strikes or a debuff lands.
+- Invisibility, Escape, Divine Protection or Shadow Steps learned but on no skill key: the bot now says so once.
 - The Mage, the Warrior and the Orc use nothing.
 
 **Dispels, area attacks and talents** (untested in game)
@@ -21,7 +22,7 @@
 - A **Priest** now also removes debuffs with Group Dispel, when Holy Light is cooling down or is on no key.
 - An **Elf** with Blazing Combo now takes Blazing Storm when it would hit two monsters or more in its arc, and Pyroblast otherwise, in a pack too when Blazing Storm is on no key.
 - A **Warrior** left on Auto keeps Whirlwind Slash for two monsters or more, or for a long fight.
-- **Severe Wound**: Rupture after a critical Cleave. **Cleave Combo**: Sweep Attack waits for Cleave.
+- **Severe Wound**: Rupture after a critical Cleave, while the monster still has at least three times as much HP as that Cleave took from it. **Cleave Combo**: Sweep Attack waits for Cleave.
 - **Spiritual Concentration**: after a critical hit the Sorceress casts her biggest attack (not a damage over time, which lasts far longer than those seconds).
 
 **Potions and toolboxes** (untested in game)
@@ -34,7 +35,7 @@
 
 - A computer that stalls for a moment no longer closes a healthy game: when the link to a game goes silent, Uncle Farmer says so and tries a new one first, and carries on in that game without using one of the day's three restarts. **Stop** on that game cancels it, and a run you start there takes the game over.
 - The computer no longer goes to sleep by itself while the bot works or a schedule waits (the screen can still turn off). A box on Settings, Farming day turns this off.
-- Started from a temporary folder or from a folder it can't write in, Uncle Farmer now says so. Opened straight from inside a zip in Windows Explorer, Windows still shows its own error first: extract the whole zip.
+- Started from a temporary folder, Uncle Farmer now says so and closes. Started from a folder it can't write in, it says so and goes on. Opened straight from inside a zip in Windows Explorer, Windows still shows its own error first: extract the whole zip.
 - An update blocked by Windows security (an antivirus or Smart App Control) is now said plainly, with the fact that your version still works.
 
 **Chat** (untested in game)
@@ -56,11 +57,16 @@
 
 - New on the **Bosses** tab: **Keep my distance while fighting a boss** (unticked), with the steps to keep (19, from 5 to 30). It is for a character that fights from afar, in a fight with a dungeon boss, or with a field boss when **Keep away from bosses** is unticked.
 - When the boss comes more than 2 steps closer than that, the bot moves round it to a spot at that distance from which it can still shoot it, without walking past it, and fights on from there. It stays out of your no-go circles, the demonized elites you leave alone, danger zones and doors, and inside the farming area. Potions, heals and shields go on during the move, even through a stun; a heal of your pet or of a teammate makes it stop the time to cast it. A boss that keeps catching up is fought where you stand for a while.
+- A boss that catches up three moves in a row is fought where you stand, and your class's shield now goes up at that moment (Magic Shield or Lava Armor, Concentrated Will, Undying Resolve or Summon Spirit, Ice Shield). A Hunter's Turtle Guardian stops attacks, so it isn't raised.
+- It works while following a player too, for a healer only as well: the bot no longer walks up to the player standing beside a boss, stays within its heals' reach of them, and of the team, where it can, and walks round the boss. A `come` still walks right up.
+- With that box ticked on a character that fights from close by, the bot says once at the start of a run that it changes nothing for it.
 
 **One account on two servers, waiting and login scripts** (untested in game)
 
 - Two characters of one account on two different servers can be in together. The bot now compares the account and the server, so a character on the other server no longer makes a schedule wait, drops a login script or ends a run.
-- The character chain, the arnebia transfer and a run carried on now wait, as a schedule does, while the account is in use on that server, up to 15 minutes. The chain then leaves that character out, the transfer stops and keeps its place, and the carried-on run is given up.
+- The character chain, the arnebia transfer and a run carried on now wait, as a schedule does, while the account is in use on that server, up to 15 minutes. The chain then puts that character at its end for one more try, the transfer stops and keeps its place, and the carried-on run keeps its place too: Uncle Farmer offers it again at its next start, the same day of the game. If the chain's game was lost as well, the chain opens another for its next character.
+- After a `wait` by private message, the bot logs your character back in only once no other character of its account is on that server, this game included. It says who has the account, and **Stop** ends the wait.
+- The arnebia transfer now refuses to run between a character of S1 and one of S2, and says why: the Soul Storehouse is not shared between the two servers.
 - A scheduled start whose server doesn't answer waits for it, up to 6 hours and not past the day's stop. **Stop** cancels it. The history says how long it waited.
 - A script that starts with `login`, started by hand, asks **Yes or No** before it puts another character of the account out of the game.
 - **F5** and **Start** now run such a script with no game open, or while the selected game's bot runs.
@@ -72,6 +78,7 @@
 **Walking off from a boss goes round it** (untested in game)
 
 - Walking off from a boss or a demonized elite, the bot goes round it instead of past it: it picks a spot on its side of the boss first, one it can reach without coming closer to it, and walks past it only by a wide way round, or when there is no other way.
+- Leaving a map because of a boss, the walk to the door goes round the boss too.
 
 **Schedules and login scripts** (untested in game)
 
@@ -95,6 +102,7 @@
 - After a pause, the skill keys and talents are read again: move a skill or change a talent, go on, and the bot presses the right keys. Cooldowns under way are kept.
 - A Priest or a Sorceress without enough MP for the heal skill drinks red potions at the usual mark again, instead of waiting for half HP, with **Use MP potions** unticked too.
 - While there isn't the MP for the heal skill, it is no longer pressed, on your character, the pet or a teammate, and the pet's potion isn't held back for it. It is used again as soon as the magic is back.
+- The bigger heals (Light of Miracles, the healing totems and the like) wait in the same way, each for its own magic cost. While Soul of Redemption runs, heals cost no magic and are not held back.
 
 **The Equipment Enhancer does every identical piece** (untested in game)
 

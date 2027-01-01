@@ -33,6 +33,11 @@ msgid "\"Attack while moving\" is off until the next login"
 msgstr "« Attaquer en se déplaçant » est coupée jusqu'à la prochaine connexion"
 
 msgid ""
+"\"Keep my distance while fighting a boss\" changes nothing for this character: it fights from close by"
+msgstr ""
+"« Garder mes distances en combattant un boss » ne change rien pour ce perso : il combat de près"
+
+msgid ""
 "\"{box}\" is ticked and a way on foot was found, so this route takes no ride, stone or skill and doesn't count your bag, your Arnebia or your teleport skill."
 msgstr ""
 "La case \"{box}\" est cochée et un chemin à pied a été trouvé : cet itinéraire n'utilise donc aucun transport, aucune pierre ni aucun sort, et ne compte ni votre sac, ni vos arnebia, ni votre sort de téléportation."
@@ -1830,6 +1835,11 @@ msgid "Character chain: {name} didn't start: {why}"
 msgstr "Chaîne de personnages : {name} n'a pas démarré : {why}"
 
 msgid ""
+"Character chain: {name} goes to the end of the chain for one more try: {why}"
+msgstr ""
+"Chaîne de personnages : {name} passe à la fin de la chaîne pour un dernier essai : {why}"
+
+msgid ""
 "Character chain: {name} has nothing to run (its plan or its Autopilot day isn't there) - left out today"
 msgstr ""
 "Chaîne de personnages : {name} n'a rien à faire (son plan ou sa journée Autopilot n'existe pas) - laissé de côté aujourd'hui"
@@ -2194,6 +2204,11 @@ msgstr "Impossible de mettre {name} au premier plan."
 
 msgid "Couldn't carry on {what} for {name}: {why}"
 msgstr "Impossible de reprendre {what} pour {name} : {why}"
+
+msgid ""
+"Couldn't carry on {what} for {name}: {why}. Its place is kept: Uncle Farmer offers it again at its next start today."
+msgstr ""
+"Impossible de reprendre {what} pour {name} : {why}. Sa place est gardée : Uncle Farmer la repropose à son prochain démarrage aujourd'hui."
 
 msgid "Couldn't change the game's settings: {err}"
 msgstr "Impossible de modifier les paramètres du jeu : {err}"
@@ -3794,6 +3809,9 @@ msgstr ""
 
 msgid "Logged out for a while ({n} min left)"
 msgstr "Déconnecté un moment (encore {n} min)"
+
+msgid "Logged out: waiting for its account to be free"
+msgstr "Déconnecté : attend que son compte soit libre"
 
 msgid "Logging"
 msgstr "Journalisation"
@@ -5879,6 +5897,9 @@ msgstr "Lecture des ID de sons disponibles en cours. Réessayez dans un instant.
 msgid "Still short &after that:"
 msgstr "Toujours manquant &après cela :"
 
+msgid "Still waiting to log back in: {why}"
+msgstr "Attend toujours pour se reconnecter : {why}"
+
 msgid "Stock shards (the gem and the price limit above)"
 msgstr "Stocker des shards (la gemme et la limite de prix ci-dessus)"
 
@@ -6230,6 +6251,11 @@ msgstr ""
 
 msgid "The area is now 40 tiles around you."
 msgstr "La zone couvre maintenant 40 cases autour de vous."
+
+msgid ""
+"The arnebia transfer can't go from {payer} to {main}: they are on two different servers, which don't share the Soul Storehouse."
+msgstr ""
+"Le transfert d'arnebia ne peut pas aller de {payer} à {main} : ils sont sur deux serveurs différents, qui ne partagent pas le Soul Storehouse."
 
 msgid "The arnebia transfer is already going."
 msgstr "Le transfert d'arnebia est déjà en cours."
@@ -7369,9 +7395,9 @@ msgstr ""
 "Plans exportés et plans d'Uncle Farmer (*.unclefarmer-plan.json;*.json)|*.unclefarmer-plan.json;*.json|"
 
 msgid ""
-"Uncle Farmer was started from a temporary folder, as when it is opened from inside a zip file: your settings, characters and plans would be lost. Close it, extract the whole zip file into a folder of your own, for example in Documents, and start Uncle Farmer from there."
+"Uncle Farmer was started from a temporary folder, as when it is opened from inside a zip file: your settings, characters and plans would be lost, so it will now close. Extract the whole zip file into a folder of your own, for example in Documents, and start Uncle Farmer from there."
 msgstr ""
-"Uncle Farmer a été lancé depuis un dossier temporaire, comme lorsqu'il est ouvert depuis l'intérieur d'un fichier zip : vos réglages, personnages et plans seraient perdus. Fermez-le, extrayez tout le fichier zip dans un dossier à vous, par exemple dans Documents, et lancez Uncle Farmer depuis là."
+"Uncle Farmer a été lancé depuis un dossier temporaire, comme lorsqu'il est ouvert depuis l'intérieur d'un fichier zip : vos réglages, personnages et plans seraient perdus, il va donc se fermer. Extrayez tout le fichier zip dans un dossier à vous, par exemple dans Documents, et lancez Uncle Farmer depuis là."
 
 msgid "Uncle Farmer {v}"
 msgstr "Uncle Farmer {v}"
@@ -9786,6 +9812,11 @@ msgid ""
 "learned but on no skill key, so never used: {skills} - put them on a key (Ctrl+Alt+key in the skills panel)"
 msgstr ""
 "appris mais sur aucune touche, donc jamais utilisés : {skills}. Placez-les sur une touche (Ctrl+Alt+touche dans le panneau des sorts)"
+
+msgid ""
+"learned but on no skill key, so not used when walking off from a boss: {skills} - put them on a key (Ctrl+Alt+key in the skills panel)"
+msgstr ""
+"appris mais sur aucune touche, donc pas utilisés pour s'éloigner d'un boss : {skills}. Placez-les sur une touche (Ctrl+Alt+touche dans le panneau des sorts)"
 
 msgid ""
 "learned but on no skill key, so only used before a teleport: {skills} - put them on a key to use them in fights too (Ctrl+Alt+key in the skills panel)"
@@ -13685,6 +13716,9 @@ msgstr "attente du démarrage du jeu ouvert pour {name}"
 msgid "waiting in the server's queue"
 msgstr "dans la file d'attente du serveur"
 
+msgid "waiting to log back in: {why}"
+msgstr "attend pour se reconnecter : {why}"
+
 msgid "walk to the enemy"
 msgstr "en marchant vers l'ennemi"
 
@@ -13944,6 +13978,9 @@ msgstr "{boss} (un boss) est à {n} pas - maintien à {keep} pas"
 msgid "{boss} (a boss) is {n} steps away - leaving the fight with {name}"
 msgstr "{boss} (un boss) est à {n} pas - abandon du combat contre {name}"
 
+msgid "{boss} (a boss) is {n} steps away - moving to keep {kept} steps from it"
+msgstr "{boss} (un boss) est à {n} pas - déplacement pour rester à {kept} pas"
+
 msgid ""
 "{boss} (a boss) is {n} steps away - moving to keep {kept} steps from it while we fight"
 msgstr ""
@@ -13964,6 +14001,9 @@ msgstr "{boss} est mort - la zone de boss est de nouveau farmée"
 
 msgid "{boss} keeps up with us - fighting it where we stand for a while"
 msgstr "{boss} nous suit de près : combat sur place pour un moment"
+
+msgid "{boss} keeps up with us - staying where we are for a while"
+msgstr "{boss} nous suit de près : nous restons sur place un moment"
 
 msgid "{boss} not seen for {n} min - farming the boss zone again"
 msgstr "{boss} pas vu depuis {n} min - la zone de boss est de nouveau farmée"
@@ -15124,6 +15164,9 @@ msgstr "{skill} (préparer à l'application)"
 msgid "{skill} - standing still so that {boss} loses us"
 msgstr "{skill} : on ne bouge plus, pour que {boss} nous perde"
 
+msgid "{skill} as we stop to stand against {boss}"
+msgstr "{skill} au moment de s'arrêter face à {boss}"
+
 msgid "{skill} at {where}"
 msgstr "{skill} à {where}"
 
@@ -15287,6 +15330,9 @@ msgstr "{village} sur {map}"
 
 msgid "{what} (no longer exists)"
 msgstr "{what} (n'existe plus)"
+
+msgid "{what} (waiting for its account)"
+msgstr "{what} (attend son compte)"
 
 msgid "{what} ({n} min left)"
 msgstr "{what} (encore {n} min)"
@@ -15970,6 +16016,11 @@ msgstr "{zone} ({map}) est une zone dangereuse : le bot n'y entre pas"
 #~ msgstr ""
 #~ "Uncle Farmer n'a pas pu redémarrer tout seul après une mise à jour : {why}\n"
 #~ "Les détails sont dans {log}."
+
+#~ msgid ""
+#~ "Uncle Farmer was started from a temporary folder, as when it is opened from inside a zip file: your settings, characters and plans would be lost. Close it, extract the whole zip file into a folder of your own, for example in Documents, and start Uncle Farmer from there."
+#~ msgstr ""
+#~ "Uncle Farmer a été lancé depuis un dossier temporaire, comme lorsqu'il est ouvert depuis l'intérieur d'un fichier zip : vos réglages, personnages et plans seraient perdus. Fermez-le, extrayez tout le fichier zip dans un dossier à vous, par exemple dans Documents, et lancez Uncle Farmer depuis là."
 
 #~ msgid ""
 #~ "Uncle Farmer's agent needs to be reinstalled: {why}.\n"
