@@ -198,7 +198,7 @@ class World:
         self.select_reach = 14.0                 # tiles the target keys reach (20 live)
         self.cast_pause = 0.0                    # seconds the client holds us still after each cast (0.45 live)
         self.paused = (0.0, 0.0)                 # ... the pause of the last cast: from, to
-        self.free_walk: set[int] | None = None   # connections that had it end (agent 89 freewalk); None: an agent without
+        self.free_walk: set[int] | None = None   # connections that had it end (agent 91 freewalk); None: an agent without
         self.strict = False                      # the server puts back a step made in that pause
         self.walked = {"casts": 0, "moving": 0, "stood": 0, "stood_ms": 0, "ended": 0, "put": 0, "back": 0}
         self.loading = False                     # just arrived: walking waits for the keys to be let go

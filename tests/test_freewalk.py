@@ -1,5 +1,5 @@
 # pyright: reportPrivateUsage=false
-"""Walking on after a cast (agent 89 `freewalk`): who asks for it, when, and the fight carried on while
+"""Walking on after a cast (agent 91 `freewalk`): who asks for it, when, and the fight carried on while
 walking to the next monster."""
 from __future__ import annotations
 
@@ -46,10 +46,10 @@ def yes(*_args: Any) -> bool:
 # ------------------------------------------------------------------ who asks
 def test_one_place_decides_and_says_why() -> None:
     ticked = {"shoot_while_walking": True}
-    assert freewalk.wanted(ticked, 89) == (True, "box ticked, run going")
-    assert freewalk.wanted(ticked, 88) == (False, "older agent")
-    assert freewalk.wanted({"shoot_while_walking": False}, 89) == (False, "box unticked")
-    assert freewalk.wanted({}, 89) == (False, "box unticked")
+    assert freewalk.wanted(ticked, 91) == (True, "box ticked, run going")
+    assert freewalk.wanted(ticked, 90) == (False, "older agent")
+    assert freewalk.wanted({"shoot_while_walking": False}, 91) == (False, "box unticked")
+    assert freewalk.wanted({}, 91) == (False, "box unticked")
 
 
 class Said(list[str]):
@@ -126,8 +126,8 @@ def test_the_bot_s_own_pause_gives_it_back_and_the_next_reading_takes_it_again(c
     b = test_reading.Read()
     b.link.answers["mem"] = {"ok": True, "self": {"id": 1}}
     b.link.send_answers.update({"freewalk on": "on", "speech": "on"})
-    b.p, b.agent_version = {"shoot_while_walking": True}, 89
-    b._server_at = math.inf                     # (no look for a dead server: it reads the pause flag too)
+    b.p, b.agent_version = {"shoot_while_walking": True}, 91
+    b._server_at = math.inf                    # (no look for a dead server: it reads the pause flag too)
     b.free_walk = freewalk.FreeWalk(b.link, b.lines.append)
     b.free_walk.keep(True, {}, clock.now)
     b.paused = test_reading.OnceSet()
@@ -240,7 +240,7 @@ def test_what_is_only_away_does_not_count_against_the_game() -> None:
 
 
 def test_a_runs_bot_asks_as_it_is_set_up_only_with_the_box() -> None:
-    for box, agent, want in ((True, 89, ["freewalk on"]), (False, 89, []), (True, 88, [])):
+    for box, agent, want in ((True, 91, ["freewalk on"]), (False, 91, []), (True, 90, [])):
         link = Agent()
         b = as_bot(SimpleNamespace(a=link, p={"shoot_while_walking": box}, agent_version=agent, free_walk=None,
                                    log=print))
@@ -262,7 +262,7 @@ def test_the_box_counts_for_a_run_under_way_too(clock: Clock, monkeypatch: pytes
     tick(False)
     link = Agent()
     p = settings.load_profile(key)
-    b = as_bot(SimpleNamespace(a=link, p=p, agent_version=89, free_walk=None, log=print, profile_key=key))
+    b = as_bot(SimpleNamespace(a=link, p=p, agent_version=91, free_walk=None, log=print, profile_key=key))
     freewalk.start(b)
     freewalk.look(b, {})
     assert link.sent == []
@@ -308,7 +308,7 @@ def test_a_farms_counts_go_to_the_field_log_and_the_results(clock: Clock, monkey
     monkeypatch.setattr(applog, "field", written.append)
     now = counts()
     tally = stats.Tally("Hero", "Farming")
-    b = as_bot(SimpleNamespace(a=Link(json=lambda line: now), agent_version=89, kills=5, character="Hero", tally=tally,
+    b = as_bot(SimpleNamespace(a=Link(json=lambda line: now), agent_version=91, kills=5, character="Hero", tally=tally,
                                p={"shoot_while_walking": True}, free_walk=None))
     c = freewalk.Count(b, 1503)
     clock.advance(freewalk.NOTE_EVERY - 1)
@@ -355,7 +355,7 @@ def test_nothing_is_said_of_it_where_no_pause_was_ended() -> None:
 
 def test_a_farm_without_it_sends_nothing_at_all(clock: Clock) -> None:
     link = Link(json=lambda line: counts())
-    b = as_bot(SimpleNamespace(a=link, agent_version=89, kills=0, p={}, tally=None, free_walk=None))
+    b = as_bot(SimpleNamespace(a=link, agent_version=91, kills=0, p={}, tally=None, free_walk=None))
     assert freewalk.count(b, 1503) is None and link.calls == []
     b.free_walk = freewalk.FreeWalk(link, print)
     assert freewalk.count(b, 1503) is not None and link.calls == ["freewalk"]
@@ -364,7 +364,7 @@ def test_a_farm_without_it_sends_nothing_at_all(clock: Clock) -> None:
 def test_counts_that_cannot_be_read_are_left_out(clock: Clock) -> None:
     def gone(line: str) -> Any:
         raise OSError("closed")
-    for link, agent in ((Link(json=gone), 89), (Link(json=lambda line: {"ok": False}), 89), (Link(json=gone), 88)):
+    for link, agent in ((Link(json=gone), 91), (Link(json=lambda line: {"ok": False}), 91), (Link(json=gone), 90)):
         b = as_bot(SimpleNamespace(a=link, agent_version=agent, kills=0, p={}, tally=None))
         c = freewalk.Count(b, 1503)
         assert c.was is None
@@ -1034,7 +1034,7 @@ def ranged_farm(sim_env: Callable[..., simgame.SimGame], monkeypatch: pytest.Mon
     monkeypatch.setattr(simgame, "SKILLS", [("Arcane Shot", 0.0, 9000, 20.0), ("Aimed Shot", 6.0, 18000, 20.0)])
     settings.save_profile(simgame.NAME, dict(settings.PROFILE_DEFAULTS, attack_range=19.5, shoot_while_walking=on))
     game = sim_env(monsters=30)
-    game.version = 89
+    game.version = 91
     w = game.world
     w.cast_pause, w.select_reach, w.free_walk, w.strict = 0.45, 20.0, set(), strict
     s = simgame.Soak(game, "end_at here\nfarm minutes=%d" % minutes, watchdog=200).go()
@@ -1077,7 +1077,7 @@ def test_one_that_fights_from_close_by_is_not_told_it_is_on_right_after_off(
         sim_env: Callable[..., simgame.SimGame], monkeypatch: pytest.MonkeyPatch, taken: bool) -> None:
     settings.save_profile(simgame.NAME, dict(settings.PROFILE_DEFAULTS, shoot_while_walking=True))
     game = sim_env(monsters=10)
-    game.version = 89
+    game.version = 91
     game.world.free_walk = set()
     if not taken:
         game.world.walked["back"] = 5             # the server's no, from before this run

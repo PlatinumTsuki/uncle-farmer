@@ -1,4 +1,4 @@
-"""Walking on after a cast: the client's own pause ends at once (the agent's `freewalk`, agent 89).
+"""Walking on after a cast: the client's own pause ends at once (the agent's `freewalk`, agent 91).
 
 After each of our casts the client holds our character still for about 0.45 s, whatever key is held
 (read in its code, 2026-12-30: the server has no part in it). The agent can end that pause as soon as
@@ -34,7 +34,7 @@ from .botparts.base import AGENT_PATIENCE
 if TYPE_CHECKING:
     from .bot import Bot
 
-AGENT = 89               # the agent's `freewalk`
+AGENT = 91               # the agent's `freewalk`
 ASK_AGAIN = 5.0          # seconds to the next asking after one that failed, or was dropped
 REST = 300.0             # ... once the server, or this game, won't have it
 # the agent's answers that no asking again changes for now

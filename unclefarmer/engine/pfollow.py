@@ -1,6 +1,6 @@
 """The game's follow key walked with the movement keys.
 
-With "follow_arrows" ticked for the character in a game, the agent (89) holds the game's follow key back
+With "follow_arrows" ticked for the character in a game, the agent (91) holds the game's follow key back
 and counts its presses, and this walks them: one press walks up to the selected target, two follow it, as
 the game does, and a movement key of the player's ends it (the agent counts those too, and a step our
 keys don't explain does as well). While the player holds Shift, Ctrl or Alt it lets its keys go and waits.
@@ -26,7 +26,7 @@ from ..link import AgentError, AgentLink, OpenLink
 from .botparts.base import DIRECTIONS, NPC_HP
 from .botparts.walking import WalkingMixin
 
-AGENT = 89              # `pfollow`
+AGENT = 91              # `pfollow`
 IDLE = 0.5              # seconds between two looks while the key is the game's
 RETRY = 5.0             # seconds before asking again for a follow key the agent doesn't have yet
 TRIES = 6               # ... refusals in a row before it is said
