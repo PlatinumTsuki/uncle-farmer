@@ -19,8 +19,10 @@ from unclefarmer.gui.mainparts import runs as runs_part, scheduling  # noqa: E40
 HERO = settings.character_profile("Hero", 7, "S1")
 BOB = settings.character_profile("Bob", 8, "S1")
 CARL = settings.character_profile("Carl", 9, "S2")
+DAN = settings.character_profile("Dan", 10, "S1")
+EVE = settings.character_profile("Eve", 11, "S2")       # on the shared account, on the other server
 SHARED, OWN = "Farmers@example.com", "carl@example.com"
-ACCOUNTS = {HERO: SHARED, BOB: SHARED, CARL: OWN}
+ACCOUNTS = {HERO: SHARED, BOB: SHARED, CARL: OWN, DAN: OWN, EVE: SHARED}
 NOW = dt.datetime(2026, 1, 5, 6, 30)
 
 
@@ -32,10 +34,11 @@ class Window:
     """Just what start_scheduled reads. live: the account each game says its character is logged in with."""
 
     def __init__(self, *games: tuple[int, str | None], runs: dict[int, Any] | None = None,
-                 live: dict[int, str] | None = None) -> None:
+                 live: dict[int, str] | None = None, servers: dict[int, str] | None = None) -> None:
         self.games = [(pid, name, "") for pid, name in games]
         self.runs: dict[int, Any] = dict(runs or {})
         self.live = live or {}
+        self.servers = servers or {}         # the server each game says it is on ("": it can't tell)
         self.opened: list[str] = []          # the characters a game was asked for
         self.started: list[tuple[int, str]] = []
 
@@ -65,10 +68,14 @@ def saved(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "load_profile", load)
 
 
-def due(monkeypatch: pytest.MonkeyPatch, window: Window, who: str = HERO) -> tuple[str, str]:
-    def live(pid: int) -> str:
-        return window.live.get(pid, "")
+def answers(monkeypatch: pytest.MonkeyPatch, window: Window) -> None:
+    def live(pid: int) -> tuple[str, str]:
+        return window.live.get(pid, ""), window.servers.get(pid, "")
     monkeypatch.setattr(runs_part, "account_in", live)
+
+
+def due(monkeypatch: pytest.MonkeyPatch, window: Window, who: str = HERO) -> tuple[str, str]:
+    answers(monkeypatch, window)
     wanted: Any = {"id": "s", "item": "plan:Farm", "character": who}
     return scheduling.SchedulingMixin.start_scheduled(window, wanted, NOW)  # type: ignore[arg-type]
 
@@ -89,8 +96,8 @@ def test_a_game_that_doesnt_say_its_account_counts_by_the_one_saved(monkeypatch:
 
 
 def test_the_account_the_game_says_counts_over_the_one_saved(monkeypatch: pytest.MonkeyPatch) -> None:
-    window = Window((1, CARL), (2, None), live={1: SHARED})     # Carl plays on that account now
-    held_by(window, monkeypatch, "Carl - S2")
+    window = Window((1, DAN), (2, None), live={1: SHARED})      # Dan plays on that account now
+    held_by(window, monkeypatch, "Dan - S1")
     window = Window((1, BOB), (2, None), live={1: OWN})         # Bob was moved to another one
     assert due(monkeypatch, window)[0] == schedule.STARTED
 
@@ -157,10 +164,7 @@ def test_a_character_already_in_its_game_needs_no_login(monkeypatch: pytest.Monk
 def test_the_history_says_skipped_and_why_when_the_account_stays_busy(monkeypatch: pytest.MonkeyPatch,
                                                                       tmp_path: Path) -> None:
     window = Window((1, BOB), (2, None), live={1: SHARED})
-
-    def live(pid: int) -> str:
-        return window.live.get(pid, "")
-    monkeypatch.setattr(runs_part, "account_in", live)
+    answers(monkeypatch, window)
     made = schedule.Scheduler(str(tmp_path / "schedules.json"))
     row = made.add({"item": "plan:Farm", "character": "Hero - S1", "repeat": schedule.DAILY, "time": "06:30",
                     "days": [], "date": "", "enabled": True}, NOW - dt.timedelta(days=1))
@@ -175,3 +179,40 @@ def test_the_history_says_skipped_and_why_when_the_account_stays_busy(monkeypatc
     assert [h["outcome"] for h in row["history"]] == ["skipped"]
     assert row["history"][0]["detail"] == "Bob - S1 is using the same account"
     assert window.started == []
+
+
+# ---------------------------------------------------------------- one account, two servers
+def test_a_character_of_the_account_on_the_other_server_holds_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    window = Window((1, EVE), (2, None), live={1: SHARED}, servers={1: "S2"})
+    assert due(monkeypatch, window)[0] == schedule.STARTED and window.started[0][1] == HERO
+
+
+def test_one_about_to_be_logged_in_on_the_other_server_holds_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    window = Window((2, None), runs={3: run_of(EVE)})
+    window.carry_queue = [(EVE, None, ("plan", "Farm"), 0.0)]  # type: ignore[attr-defined]
+    assert due(monkeypatch, window)[0] == schedule.STARTED
+
+
+def test_the_server_the_game_says_counts_over_its_character_s(monkeypatch: pytest.MonkeyPatch) -> None:
+    window = Window((1, DAN), (2, None), live={1: SHARED}, servers={1: "S2"})
+    assert due(monkeypatch, window)[0] == schedule.STARTED
+
+
+@pytest.mark.parametrize("other", [settings.character_profile("Finn", 12), "Finn"])
+def test_a_server_not_known_counts_as_the_same_one(monkeypatch: pytest.MonkeyPatch, other: str) -> None:
+    ACCOUNTS[other] = SHARED
+    try:
+        held_by(Window((1, other), (2, None)), monkeypatch, settings.profile_display(other))
+    finally:
+        del ACCOUNTS[other]
+
+
+def test_a_scheduled_character_whose_server_is_not_known_waits_as_before(monkeypatch: pytest.MonkeyPatch) -> None:
+    hero = settings.character_profile("Hero", 7)            # an old profile with no server
+    ACCOUNTS[hero] = SHARED
+    try:
+        window = Window((1, EVE), (2, None), live={1: SHARED}, servers={1: "S2"})
+        outcome, why = due(monkeypatch, window, hero)
+        assert outcome == schedule.WAIT and why == "Eve - S2 is using the same account"
+    finally:
+        del ACCOUNTS[hero]

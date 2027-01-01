@@ -9,7 +9,7 @@ import wx
 
 from ... import gameinstall, schedule, settings
 from ...engine import logout, plan as plans, triggers
-from ...engine.runner import Run, account_in
+from ...engine.runner import Run, account_in, same_login
 from ...engine.script import check as check_script, login_target
 from ...i18n import _
 from .. import agentfix
@@ -119,17 +119,22 @@ def saved_account(profile: str | None) -> str:
 
 
 def account_holders(frame: Any, profile: str, *, waiting_scripts: bool = True) -> list[tuple[str, bool]]:
-    """The other characters that have this one's account, each with whether a run plays it. The game
-    lets an account in once: a second login puts the first one out, and the run it had stops there. So
-    one in an open game counts, and one about to be logged in: logged out for a while, a run's, a run
-    waiting to carry on, the character chain's or the arnebia transfer's of the moment, and
+    """The other characters that have this one's account on its server, each with whether a run plays it.
+    The game lets an account in once on each server: a second login puts the first one out, and the run it
+    had stops there. So one in an open game counts, and one about to be logged in: logged out for a while,
+    a run's, a run waiting to carry on, the character chain's or the arnebia transfer's of the moment, and
     (waiting_scripts) a script waiting for its game."""
     account = saved_account(profile)
     if not account:
         return []
-    in_games: list[tuple[str | None, bool]] = [
-        (name, pid in frame.runs) for pid, name, _where in frame.games
-        if name and (account_in(pid).lower() or saved_account(name)) == account]
+    server = settings.profile_server(profile)
+    in_games: list[tuple[str | None, bool]] = []
+    for pid, name, _where in frame.games:
+        if not name:
+            continue
+        said, live = account_in(pid)       # (what the game says counts over what was saved for its character)
+        if same_login(account, server, said or saved_account(name), live or settings.profile_server(name)):
+            in_games.append((name, pid in frame.runs))
     coming: list[tuple[str | None, bool]] = [
         *((key, False) for key in waiting_games(frame).values()),
         *((run.profile, True) for run in frame.runs.values()),
@@ -143,7 +148,8 @@ def account_holders(frame: Any, profile: str, *, waiting_scripts: bool = True) -
     transfer: Any = getattr(frame, "transfer_job", None)
     if transfer is not None:
         coming.append((transfer.character, False))
-    holders = in_games + [(key, running) for key, running in coming if saved_account(key) == account]
+    holders = in_games + [(key, running) for key, running in coming
+                          if key and same_login(account, server, saved_account(key), settings.profile_server(key))]
     return [(key, running) for key, running in holders if key and not settings.is_profile_of(key, profile)]
 
 

@@ -148,8 +148,8 @@ def boxes(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     def close(pids: list[int], _then: object, **_kw: object) -> None:
         ALIVE.difference_update(pids)
 
-    def no_answer(_pid: int) -> str:
-        return ""                                         # a game counts by the account saved for its character
+    def no_answer(_pid: int) -> tuple[str, str]:
+        return "", ""                                     # a game counts by the account saved for its character
     ALIVE.clear()
     monkeypatch.setattr(settings, "automatic_login_profiles", profiles)
     monkeypatch.setattr(settings, "load_profile", load)

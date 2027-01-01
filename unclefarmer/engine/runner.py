@@ -68,17 +68,26 @@ def chores_at_start(p: dict[str, Any]) -> bool:
         return False
 
 
-def account_in(pid: int) -> str:
-    """The saved account of the character in this game's world; "" when nobody is in it (an account only
-    chosen at its sign-in screen) or the game didn't answer."""
+def account_in(pid: int) -> tuple[str, str]:
+    """(the saved account, the server) of the character in this game's world; ("", "") when nobody is in it
+    (an account only chosen at its sign-in screen) or the game didn't answer. The server is "" when the game
+    can't tell it."""
     try:
         with AgentLink(pid=pid, timeout=3.0) as link:
             account = link.json("loginaccount").get("email")
             if isinstance(account, str) and account and link.json("mem self").get("id"):
-                return account
+                return account, server_name(link)
     except (AgentError, OSError):
         pass                    # closing, or busy: it tells nothing
-    return ""
+    return "", ""
+
+
+def same_login(account: str, server: str, other: str, other_server: str) -> bool:
+    """Would a login with the one put the other out? The game lets an account in once on each server: a
+    character belongs to one server, and two characters of the account on different servers can be in
+    together. A server not known on either side counts as the same one."""
+    return (bool(account) and account.lower() == other.lower()
+            and (not server or not other_server or server == other_server))
 
 
 def _write_log(line: str) -> None:
@@ -830,12 +839,13 @@ class Run(threading.Thread):
             bot.__dict__["server_down"] = down
 
     def _ours_has_it(self) -> bool:
-        """Is this character's account played in another game on this PC? That login was ours (the
-        player's, or another run's): taking it back would have our own games put each other out."""
+        """Is this character's account played in another game on this PC, on its server? That login was
+        ours (the player's, or another run's): taking it back would have our own games put each other out."""
         email = settings.load_profile(self.profile or "").get("login_email")
         if not isinstance(email, str) or not email:
             return False
-        return any(account_in(pid).lower() == email.lower() for _port, pid, _secret in agents() if pid != self.pid)
+        server = settings.profile_server(self.profile or "")
+        return any(same_login(email, server, *account_in(pid)) for _port, pid, _secret in agents() if pid != self.pid)
 
     def _rearm(self, bot: Bot, agent: int) -> None:
         """Back in the game after a reconnect or a wait: nothing held, the keys armed, the player's
