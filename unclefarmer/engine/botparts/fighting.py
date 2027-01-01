@@ -2178,7 +2178,9 @@ class _OnTheWay:
             return
         name, self.trying = self.trying[1], None
         sb.read_casts(self.f.snap["self"].get("id"))
-        if not sb.press_confirmed:
+        if sb.press_confirmed:
+            self.shots += 1
+        else:
             sb.restore_channel(name)
 
 
