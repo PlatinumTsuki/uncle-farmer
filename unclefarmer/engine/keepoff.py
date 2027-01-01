@@ -4,7 +4,9 @@ A walk planned on the map alone takes the shortest way, which may run right past
 walking off from, and a boss's skills reach 15 yards or less. So such a walk is planned on the map
 with a circle round each threat walled off (rings): first never closer to it than we stand now (nor
 than the steps kept from it), else never within NEAR of it, else within CLOSE; our own cell never.
-With no way round at all, the caller takes the map as it is: the best way there is.
+On the far side of a threat (past the line through it, square to ours: near_side) the circle is as
+wide as its level however near we stand: going round it at the few steps we happen to be from it is
+no way out. With no way round at all, the caller takes the map as it is: the best way there is.
 """
 
 from __future__ import annotations
@@ -53,9 +55,24 @@ def radii(here: Cell, threats: Sequence[Threat], level: float) -> list[float]:
     return [max(0.5, min(level, keep, math.hypot(x - here[0], y - here[1]) - 1.0)) for x, y, keep in threats]
 
 
-def walled(m: MapModel, here: Cell, circles: Sequence[tuple[float, float, float]]) -> MapModel:
-    """m with these circles (x, y, radius) as walls, our own cell left open."""
+def far_radii(here: Cell, threats: Sequence[Threat], level: float) -> list[float]:
+    """The circle's radius round each threat on its far side: this level's steps, never more than the
+    steps kept from it. A threat on top of us has no far side (near_side)."""
+    return [r if math.hypot(x - here[0], y - here[1]) < 1.0 else max(r, min(level, keep))
+            for (x, y, keep), r in zip(threats, radii(here, threats, level))]
+
+
+def near_side(c: Sequence[float], at: Sequence[float], here: Sequence[float]) -> bool:
+    """Is c on our side of what stands at `at`: not past the line through it square to the way to us?"""
+    return (c[0] - at[0]) * (here[0] - at[0]) + (c[1] - at[1]) * (here[1] - at[1]) > 0
+
+
+def walled(m: MapModel, here: Cell, circles: Sequence[tuple[float, float, float]],
+           far: Sequence[tuple[float, float, float]] = ()) -> MapModel:
+    """m with these circles (x, y, radius) as walls, and of the far ones only the half on the far side
+    from us; our own cell left open."""
     cells = {c for x, y, r in circles for c in _disc(x, y, r)}
+    cells.update(c for x, y, r in far for c in _disc(x, y, r) if not near_side(c, (x, y), here))
     cells.discard(here)
     return m.without(cells)
 
@@ -71,13 +88,14 @@ def rings(m: MapModel, here: Cell, threats: Sequence[Threat]) -> Iterator[MapMod
     """m with a circle round each threat walled off, the widest circles first. None without a threat."""
     if not threats:
         return
-    seen: list[list[float]] = []
+    seen: list[tuple[list[float], list[float]]] = []
     for level in LEVELS:
-        wide = radii(here, threats, level)
-        if wide in seen:
+        wide, far = radii(here, threats, level), far_radii(here, threats, level)
+        if (wide, far) in seen:
             continue
-        seen.append(wide)
-        yield walled(m, here, [(x, y, r) for (x, y, _keep), r in zip(threats, wide)])
+        seen.append((wide, far))
+        yield walled(m, here, [(x, y, r) for (x, y, _keep), r in zip(threats, wide)],
+                     [(x, y, r) for (x, y, _keep), r in zip(threats, far)])
 
 
 def reached(m: MapModel, field: npt.NDArray[np.int32], c: Cell) -> bool:

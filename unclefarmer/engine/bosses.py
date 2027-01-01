@@ -497,10 +497,10 @@ def _way_round(bot: Bot) -> keepoff.Planner:
 def _furthest(bot: Bot, map_id: int, area: Sequence[float] | None, me: dict[str, Any],
               threats: list[dict[str, Any]], keep: float) -> tuple[int, int] | None:
     """The cell, of a few drawn at random, furthest from every threat that we can walk to round them
-    (keepoff.rings): the widest way round that takes us well away (out of the kept steps, or GOOD_GAIN
-    further), else any way round that takes us LEAST_GAIN further; with no way round at all, the
-    furthest of them by whatever way there is. None when none is further from them than where we
-    stand."""
+    (keepoff.rings), on our side of the nearest one before any past it: the widest way round that takes
+    us well away (out of the kept steps, or GOOD_GAIN further), else any way round that takes us
+    LEAST_GAIN further; with no way round at all, the furthest of them by whatever way there is. None
+    when none is further from them than where we stand."""
     round_them = [(t["x"], t["y"], float(keep)) for t in threats]
     def spacing(c: Sequence[float]) -> float:
         return min(math.hypot(c[0] - x["x"], c[1] - x["y"]) for x in threats)
@@ -514,17 +514,22 @@ def _furthest(bot: Bot, map_id: int, area: Sequence[float] | None, me: dict[str,
     stand = spacing((me["x"], me["y"]))
     m = hazards.ground(bot, map_id)
     here = keepoff.here_cell(m, me)
+    closest = min(round_them, key=lambda t: math.hypot(t[0] - here[0], t[1] - here[1]))
+    def ours(c: Sequence[float]) -> bool:
+        return keepoff.near_side(c, closest, here)
     little: tuple[int, int] | None = None
     for ring in keepoff.rings(m, here, round_them):
         field = ring.steps_arr(here)
         found = [c for c in cells if keepoff.reached(ring, field, c)]
-        if not found:
-            continue
-        best = max(found, key=spacing)
-        if spacing(best) >= min(keep, stand + GOOD_GAIN):
-            return best
-        if spacing(best) >= stand + LEAST_GAIN and (little is None or spacing(best) > spacing(little)):
-            little = best
+        for group in ([c for c in found if ours(c)], found):
+            if not group:
+                continue
+            best = max(group, key=spacing)
+            if spacing(best) >= min(keep, stand + GOOD_GAIN):
+                return best
+            if spacing(best) >= stand + LEAST_GAIN and (
+                    little is None or (ours(best), spacing(best)) > (ours(little), spacing(little))):
+                little = best
     if little is not None:
         return little
     best = max(cells, key=spacing)

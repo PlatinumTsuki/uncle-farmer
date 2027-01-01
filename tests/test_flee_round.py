@@ -39,6 +39,18 @@ def walled(monkeypatch: pytest.MonkeyPatch, *gaps: tuple[int, int]) -> MapModel:
     return m
 
 
+def open_ground(monkeypatch: pytest.MonkeyPatch) -> MapModel:
+    """The map with no wall in it at all."""
+    real = atlas.model(MID)
+    m = real.without(set())
+    m.walk[1:real.h + 1, 1:real.w + 1] = True
+    m = m.without(set())                                          # (its walkable cells read anew)
+    m._components()                  # pyright: ignore[reportPrivateUsage]
+    monkeypatch.setattr(atlas, "model", stand_in(atlas.model, lambda mid: m))
+    monkeypatch.setattr(atlas, "label", stand_in(atlas.label, lambda mid: "map %s" % mid))
+    return m
+
+
 def boss(x: float, y: float, name: str = "Death Worm", i: int = -1) -> dict[str, Any]:
     return {"id": i, "kind": "monster", "side": -2, "name": name, "x": x, "y": y, "hp": 900000, "maxhp": 900000}
 
@@ -90,10 +102,17 @@ def test_the_circles_never_take_the_ground_we_stand_on(monkeypatch: pytest.Monke
     assert keepoff.radii(here, [at], keepoff.NEAR) == [5.0]
     on_us = (float(here[0]), float(here[1]), 40.0)
     assert keepoff.radii(here, [on_us], math.inf) == [0.5]    # a boss on top of us: its cell only
-    [ring] = list(keepoff.rings(m, here, [at]))               # (every level the same here: one map)
-    assert ring.ok(*here) and not ring.ok(here[0] + 1, here[1]) and ring.ok(here[0], here[1] + 1)
-    [top] = list(keepoff.rings(m, here, [on_us]))
-    assert top.ok(*here)
+    rings = list(keepoff.rings(m, here, [at]))                # (the far side as wide as each level)
+    assert len(rings) == 3
+    for ring in rings:
+        assert ring.ok(*here) and not ring.ok(here[0] + 1, here[1]) and ring.ok(here[0], here[1] + 1)
+    behind = (here[0] + 12, here[1])                          # 6 past the boss: walled at every level
+    assert not any(r.ok(*behind) for r in rings)
+    behind = (here[0] + 6, here[1] + 10)                      # square to us, 10 off it: far side too
+    assert [r.ok(*behind) for r in rings] == [False, False, True]
+    assert keepoff.near_side((here[0] + 5, here[1] + 10), at, here)
+    [top] = list(keepoff.rings(m, here, [on_us]))             # on top of us: no far side, one map
+    assert top.ok(*here) and top.ok(here[0] + 1, here[1])
     assert list(keepoff.rings(m, here, [])) == []
     far = (float(here[0] + 30), float(here[1]), 40.0)
     assert len(list(keepoff.rings(m, here, [far]))) == 3      # never closer, then NEAR, then CLOSE
@@ -162,6 +181,23 @@ def test_a_way_round_that_barely_gains_is_not_worth_it(monkeypatch: pytest.Monke
     beyond, little = (X0 + 24, Y0 + 3), (X0 + 3, Y0 + 3)         # one step further only
     b = Runner(m, (X0 + 4, Y0 + 3), [boss(*GAP_A)], (beyond, little))
     assert refuge(b) == beyond
+
+
+@pytest.mark.parametrize("d", [3, 8])
+def test_the_spot_taken_is_on_our_side_of_the_boss_not_past_it(d: int, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A boss close by: its circle is small, and the spot furthest in a straight line is often past it, the
+    walk there going round it at the few steps we stood from it."""
+    m = open_ground(monkeypatch)
+    at = (X0 + 12, Y0 + 20)
+    past, ours = (at[0] - 45, at[1]), (at[0] + 39, at[1])
+    b = Runner(m, (at[0] + d, at[1]), [boss(*at)], (past, ours))
+    assert math.dist(past, at) > math.dist(ours, at)
+    assert refuge(b) == ours
+    walked = cells_walked(m, b.pos, way(b, m, ours))
+    assert nearest(walked, b.entities[0]) > d - 1.1
+    walked = cells_walked(m, b.pos, way(b, m, past))            # walked past it all the same: well wide
+    behind = [c for c in walked if c[0] < at[0]]
+    assert behind and min(math.dist(c, at) for c in behind) > keepoff.NEAR - 1
 
 
 def test_the_walk_away_from_a_boss_is_planned_round_it(monkeypatch: pytest.MonkeyPatch) -> None:
