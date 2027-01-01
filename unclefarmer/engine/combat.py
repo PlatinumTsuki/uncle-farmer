@@ -444,8 +444,8 @@ class SkillBook:
     _pending_channelling = False
     _available_to_channel_without_penalty = False
     _saving_pyroblast_for_next = False
-    _last_pack_size = 1
-    burst_pick = False       # a pick under way whose press the fight repeats until the game casts it
+    _last_pack_size = 1      # the monsters the Elf's freed channel is chosen by (_channel_pack)
+    burst_pick = False      # a pick under way whose press the fight repeats until the game casts it
     channel_retries = 0      # times the free channel of now was given back after a burst that cast nothing
     channel_due = 0.0        # when such a channel is given back, no report of its cast still to come (0: none)
     page_two: list[str]          # skill_page_one: the page-2 skills left alone (_read_slots)
@@ -548,6 +548,15 @@ class SkillBook:
         chain = self.chain
         if chain is not None:
             chain.saving_pyroblast_for_next = value
+
+    def _channel_pack(self, v: _PickView) -> int:
+        """The monsters the Elf's freed channel is chosen by (ElfChain.channel_name): those Blazing Storm
+        would hit, counted by its shape as for any area skill (an arc 20 yards out, 180 degrees wide).
+        With no Blazing Storm for the bot to press (or no Elf), the pack round the target."""
+        storm = self.skill(elf_combos.BLAZING_STORM) if self.chain is not None else None
+        if storm is None or not self.allowed(storm, self.low_hp(v.me)):
+            return v.pack
+        return v.area_hits(storm)
 
     def _swing_breaks(self, s: Skill, now: float) -> bool:
         """A channel a monster's next swing would break before it ends (channel_safe). The Elf's
@@ -2176,7 +2185,7 @@ class SkillBook:
         v = _PickView(self, snap, target, skills, up, now)
         v.big = tgt_big
         self._keep_for_packs(v)
-        self._last_pack_size = v.pack
+        self._last_pack_size = self._channel_pack(v)
         chain = self.chain
         if chain is not None and self.available_to_channel_without_penalty:
             required = chain.channel_name()

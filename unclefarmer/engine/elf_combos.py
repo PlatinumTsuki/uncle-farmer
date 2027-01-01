@@ -172,8 +172,6 @@ def unpenalized(skill: Skill, available: bool) -> bool:
 
 
 class _ChannelView(Protocol):
-    pack: int
-
     def first(self, role: str, /) -> Skill | None: ...
 
 
@@ -198,9 +196,10 @@ def pyroblast_wasted_on(book: SkillBook, target: dict[str, Any], v: _ChannelView
 
 def adjust_pyroblast_target(book: SkillBook, choice: Skill | None, v: _ChannelView,
                            wasted_on: Callable[[], bool]) -> Skill | None:
-    """Avoid casting Pyroblast or Blazing Storm on a nearly dying target, falling back to normal attack."""
+    """Avoid casting Pyroblast or Blazing Storm on a nearly dying target, falling back to normal attack.
+    A Blazing Storm that would hit two or more (the book's _channel_pack) goes all the same."""
     if choice and choice["name"] in CHANNEL_SKILLS:
-        if (choice["name"] == PYROBLAST or v.pack < 2) and wasted_on():
+        if (choice["name"] == PYROBLAST or getattr(book, "_last_pack_size", 1) < 2) and wasted_on():
             book.saving_pyroblast_for_next = True
             alt = v.first("base_attack") or v.first("single_target")
             if alt and alt["name"] not in CHANNEL_SKILLS:

@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from conftest import as_parts, Bot, Clock, fight, followed_by, Game, ME
+from conftest import as_kind, as_parts, Bot, Clock, fight, followed_by, Game, ME
 
 from unclefarmer.engine import classplay, combat, combos, elf_combos
 
@@ -740,6 +740,62 @@ def test_solution3_pack_vs_single_target_channeling(clock: Clock) -> None:
     ]}
     pick_pack = sb.pick(snap_pack, mob)
     assert isinstance(pick_pack, tuple) and pick_pack[1] == "Blazing Storm"
+
+
+def _wolf(i: int, x: float, y: float, hp: int = 50000) -> dict[str, Any]:
+    return {"id": i, "x": x, "y": y, "hp": hp, "maxhp": 50000, "name": "Wolf", "kind": "monster", "side": 1}
+
+
+def _unlocked_channel(clock: Clock, others: list[dict[str, Any]], skills: list[str] | None = None,
+                      profile: dict[str, Any] | None = None, target_hp: int = 50000) -> str:
+    """The channel an Elf casts once Blazing Combo freed it, at a wolf 10 yards east, with these others."""
+    g = Game(clock, skills or ["Fireball", "Fire Impact", "Pyroblast", "Blazing Storm"],
+             ["Elven Fire", "Blazing Combo"], version=28)
+    sb = combat.SkillBook(as_parts(Bot(g, profile)))
+    sb.available_to_channel_without_penalty = True
+    sb.press_confirmed, sb.last_cast = True, clock.now - 2.0
+    mob = _wolf(-5, 60, 50, target_hp)
+    me = {"id": ME, "x": 50, "y": 50, "hp": 100000, "maxhp": 100000}
+    picked = sb.pick({"self": me, "entities": [me, mob, *others]}, mob)
+    assert isinstance(picked, tuple), picked
+    return picked[1]
+
+
+def test_blazing_storm_counts_the_monsters_its_own_arc_would_hit(clock: Clock) -> None:
+    """20 yards, 180 degrees, as its text says, like any area skill: not the pack round the target."""
+    assert _unlocked_channel(clock, [_wolf(-6, 55, 65)]) == "Blazing Storm"    # 18 yards off the target, in the arc
+    assert _unlocked_channel(clock, [_wolf(-6, 47, 50)]) == "Pyroblast"        # behind us: the arc misses it
+    assert _unlocked_channel(clock, [_wolf(-6, 75, 50)]) == "Pyroblast"        # past 20 yards
+
+
+def test_blazing_storm_not_to_be_pressed_leaves_the_pack_as_it_was(clock: Clock) -> None:
+    # Without a Blazing Storm the bot may press, the pack round the target decides as before: two
+    # there, and the freed channel still waits for Blazing Storm.
+    pack = [_wolf(-6, 60, 52)]
+    assert _unlocked_channel(clock, pack, skills=["Fireball", "Fire Impact", "Pyroblast"]) not in (
+        "Pyroblast", "Blazing Storm")
+    assert _unlocked_channel(clock, [_wolf(-6, 75, 50)], skills=["Fireball", "Fire Impact", "Pyroblast"]) == "Pyroblast"
+
+
+def test_blazing_storm_on_two_goes_even_with_a_dying_target(clock: Clock) -> None:
+    assert _unlocked_channel(clock, [_wolf(-6, 55, 65)], target_hp=1500) == "Blazing Storm"
+
+
+@pytest.mark.parametrize(("counted", "kept"), [(1, False), (2, True)])
+def test_a_dying_target_keeps_blazing_storm_only_when_its_arc_has_two(counted: int, kept: bool) -> None:
+    storm = {"name": "Blazing Storm"}
+    base = {"name": "Fireball"}
+
+    class Book:
+        _last_pack_size = counted
+        saving_pyroblast_for_next = False
+
+    class View:
+        def first(self, role: str) -> dict[str, Any] | None:
+            return base if role == "base_attack" else None
+
+    got = elf_combos.adjust_pyroblast_target(as_kind(combat.SkillBook, Book()), storm, View(), lambda: True)
+    assert got == (storm if kept else base)
 
 
 def test_solution3_pyroblast_crit_primes_fire_impact(clock: Clock) -> None:
