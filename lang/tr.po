@@ -5454,7 +5454,8 @@ msgstr ""
 "Bir komutun ne yaptığını öğrenmek için help ve komutun adını gönder, örneğin: help follow"
 
 msgid "Send respawn crystal, respawn map or respawn city."
-msgstr "respawn crystal, respawn map ya da respawn city gönder."
+msgstr ""
+"Şunlardan birini gönder: respawn crystal, respawn map ya da respawn city."
 
 msgid ""
 "Send this to the whole gang as: {where}?\n"
@@ -5466,7 +5467,7 @@ msgstr ""
 "{report}"
 
 msgid "Send wait and 1 to 999 minutes, for example: wait 45"
-msgstr "wait ve 1 ile 999 arası dakika gönder, örneğin: wait 45"
+msgstr "Şunu gönder: wait ve 1 ile 999 arası dakika, örneğin: wait 45"
 
 msgid "Set &when to drink myself"
 msgstr "Ne zaman içileceğini kendim ayarlayayım (&W)"
