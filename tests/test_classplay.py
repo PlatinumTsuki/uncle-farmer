@@ -566,6 +566,30 @@ def test_soul_of_redemption_only_as_the_last_resort(clock: Clock) -> None:
     assert sb.class_press(me(24000), clock.now, (False, 1)) == ("u", "Soul of Redemption")
 
 
+WARRIOR_KEYS = ["Bash", "Cleave", "Whirlwind Slash"]
+
+
+@pytest.mark.parametrize(("pack", "mob_hp", "goes"), [
+    (1, 50000, False),        # one monster: Cleave and Bash
+    (2, 50000, True),         # two round us: Whirlwind Slash
+    (1, 400000, True),        # a long fight, as the other classes' pack attacks
+])
+def test_whirlwind_slash_waits_for_a_pack(clock: Clock, pack: int, mob_hp: int, goes: bool) -> None:
+    g, _b, _sb = fight(clock, WARRIOR_KEYS, [], 30, pack=pack, mob_hp=mob_hp)
+    assert ("Whirlwind Slash" in g.log) is goes, g.log
+
+
+def test_the_player_can_still_want_whirlwind_slash_on_one(clock: Clock) -> None:
+    g, _b, _sb = fight(clock, WARRIOR_KEYS, [], 30, profile={"skill_use": {"Whirlwind Slash": "ready"}})
+    assert "Whirlwind Slash" in g.log, g.log
+
+
+def test_whirlwind_slash_is_the_fallback_s_last_choice_on_one(clock: Clock) -> None:
+    _g, _b, sb = book(clock, ["Bash", "Whirlwind Slash"])
+    press = sb.fallback(clock.now)
+    assert press is not None and press[1] == "Bash"
+
+
 def test_skills_nothing_can_call_for_are_never_pressed_farming(clock: Clock) -> None:
     _g, _b, sb = book(clock, ["Retribution", "Divine Protection"])
     assert (sb.skill("Divine Protection") or {})["use"] == "never"

@@ -45,8 +45,8 @@ so it never takes an attack's place; the others between two attacks.
                    stands within the skill's own range of us: a trap put down at our feet.
   long_fight_only  an attack kept for a long fight (a target with LONG_FIGHT_HP times our HP).
   pack_only        an area attack pressed only when it would hit two monsters or more, or on a long
-                   fight: on one monster it costs far more mana than a single-target attack for
-                   no more damage.
+                   fight: on one monster it costs far more (mana, a Warrior's rage) than a
+                   single-target attack for no more damage.
   never_farm       never pressed while farming (it pushes the monster away, or does nothing alone).
 """
 
@@ -328,11 +328,17 @@ ASSASSIN = ClassPlay(       # studies: reponses 2026-12-09-etude-assassin-theori
     combo_least={"Blade Fury Dance": 1, "Rapid Sting": 3},
 )
 
-# The other classes: how they fight and what they gather. Their skills keep the general rules,
-# and their combos stay in combos.RULES until each is studied like the Elf, the Priest, the Witcher,
-# the Hunter and the Assassin.
+WARRIOR = ClassPlay(        # from the skill texts only, no study yet
+    "Warrior", "melee", follows=True, resource="rage",
+    # 200 rage and 10,000 mana for 16,000 on one monster: two Executes, 100 rage each, give 36,000
+    uses={"Whirlwind Slash": PACK_ONLY},
+)
+
+# The other classes: how they fight and what they gather. Their skills keep the general rules (the
+# Warrior's Whirlwind Slash aside), and their combos stay in combos.RULES until each is studied like
+# the Elf, the Priest, the Witcher, the Hunter and the Assassin.
 PLAYS: dict[str, ClassPlay] = {p.name: p for p in (
-    ClassPlay("Warrior", "melee", follows=True, resource="rage"),
+    WARRIOR,
     ClassPlay("Orc", "melee", follows=True, resource="rage"),
     ASSASSIN,
     HUNTER,
