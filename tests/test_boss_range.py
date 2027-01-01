@@ -16,7 +16,7 @@ from typing import Any
 
 import numpy as np
 import pytest
-from conftest import as_bot, as_kind, stand_in
+from conftest import as_bot, as_kind, returning, stand_in
 
 from test_fighting import ME, Bot, Clock, FakeTracker, Pick, profile
 from test_walk_obstacles import cells_walked
@@ -153,7 +153,20 @@ def test_steps_beyond_our_reach_are_cut_to_inside_it_and_said_once_a_boss_is_fou
     assert len(b.said) == 1
 
 
-def test_which_boss_the_fight_has(clock: Clock) -> None:
+@pytest.fixture
+def supers(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
+    """A game folder whose list of beings holds two dungeon bosses and a plain monster."""
+    folder = tmp_path / "game" / "language" / "english" / "more"
+    folder.mkdir(parents=True)
+    (folder / "role_description_npc.txt").write_text(
+        "Princess Cathy; level {d} super monster; The lady of the manor.\n"
+        "Grizzly King; level $1 super monster; A bear.\n"
+        "Crimson Scorpion; level {d} elite monster; A scorpion.\n", encoding="utf-8")
+    monkeypatch.setattr(settings, "load_app", returning({"game_folder": str(tmp_path / "game")}))
+    monkeypatch.setattr(bosses, "_super", None)
+
+
+def test_which_boss_the_fight_has(clock: Clock, supers: None) -> None:
     worm, cathy = boss(50, 50), boss(45, 50, name="Princess Cathy", i=-2, hp=900000)
     b = Hunter([worm, cathy, wolf(-3, 41, 50)])
     got = bossrange.fought(as_bot(b), b.snap(), -1)
@@ -176,16 +189,22 @@ def test_which_boss_the_fight_has(clock: Clock) -> None:
     assert bossrange.fought(as_bot(b), b.snap(), -2) is None
 
 
-def test_the_dungeon_bosses_are_the_game_s_other_super_monsters() -> None:
-    assert "princess cathy" in bosses.others() and "death worm" not in bosses.others()
-    assert not bosses.others() & set(bosses.names())
+def test_the_dungeon_bosses_are_the_game_s_super_monsters(supers: None) -> None:
     assert bosses.is_dungeon_boss(boss(0, 0, name="Grizzly  King"))
-    assert bosses.is_dungeon_boss(boss(0, 0, name="Ice Queen Los"))
+    assert bosses.is_dungeon_boss(boss(0, 0, name="Ice Queen Los"))     # a field boss is one there too
     assert not bosses.is_dungeon_boss(boss(0, 0, name="Crimson Scorpion"))
+    assert not bosses.is_dungeon_boss(dict(boss(0, 0, name="Grizzly King"), kind="npc"))
     assert not bosses.is_boss(boss(0, 0, name="Grizzly King"))  # outside a dungeon it is no field boss
 
 
-def test_a_boss_a_language_pack_renames_is_known_by_the_name_the_server_sent() -> None:
+def test_without_the_game_s_list_only_the_field_bosses_are_known(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "load_app", returning({"game_folder": ""}))
+    monkeypatch.setattr(bosses, "_super", None)
+    assert bosses.is_dungeon_boss(boss(0, 0, name="Ice Queen Los"))
+    assert not bosses.is_dungeon_boss(boss(0, 0, name="Grizzly King"))
+
+
+def test_a_boss_a_language_pack_renames_is_known_by_the_name_the_server_sent(supers: None) -> None:
     """The walking fight already went by both names (is_super): the distance kept does too."""
     renamed = dict(boss(0, 0, name="Reina Cathy"), server_name="Princess Cathy")
     assert bosses.is_dungeon_boss(renamed)
@@ -432,7 +451,8 @@ def test_never_past_a_one_way_door(monkeypatch: pytest.MonkeyPatch, clock: Clock
     assert step(b) and b.walked[0][0] >= 34
 
 
-def test_a_hurt_boss_behind_a_wall_is_left_where_it_is(monkeypatch: pytest.MonkeyPatch, clock: Clock) -> None:
+def test_a_hurt_boss_behind_a_wall_is_left_where_it_is(monkeypatch: pytest.MonkeyPatch, clock: Clock,
+                                                       supers: None) -> None:
     field(monkeypatch, walls={(45, y) for y in range(1, 101) if y != 90})
     cathy = boss(50, 50, name="Princess Cathy", i=-2, hp=5000)
     b = Hunter([cathy, wolf(-3, 41, 50)])

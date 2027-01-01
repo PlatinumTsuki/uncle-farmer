@@ -1940,12 +1940,11 @@ class _OnTheWay:
 
     def is_a_boss(self, e: dict[str, Any]) -> bool:
         """A field boss (one we get to fight only when the profile doesn't keep away from them), or
-        in a dungeon its boss - a "super monster" in the game's own words, or one of those the distance
-        kept from a boss goes by (bosses.is_dungeon_boss)."""
+        in a dungeon its boss - a "super monster" in the game's own words."""
         if bosses.is_boss(e):
             return True
         dungeon = self.b.in_instance or xpcard.dungeon_map(self.f.map)
-        return dungeon and (bosses.is_super(e) or bosses.is_dungeon_boss(e))
+        return dungeon and bosses.is_super(e)
 
     def boss_joined(self) -> bool:
         """A boss is in this fight, whatever monster we hit: it strikes us or our pet, or we have

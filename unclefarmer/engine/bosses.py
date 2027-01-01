@@ -72,7 +72,6 @@ SUPER = re.compile(r"^([^;]{2,60});\s*level\b[^;]*\bsuper monster\b", re.I)
 FILE = os.path.join(paths.DATA, "bosses.json")
 _super: tuple[str, frozenset[str]] | None = None   # (the game folder read, the names its text calls super)
 _names: dict[str, int] | None = None
-_others: frozenset[str] | None = None
 _deaths: tuple[dict[str, re.Pattern[str]], list[str]] | None = None   # (death lines, what is wrong with them)
 
 ELITE_KEEP = 30        # steps: a demonized elite closer than this is walked away from (skip_demonized_elites)
@@ -136,23 +135,10 @@ def names() -> dict[str, int]:
     return _names
 
 
-def others() -> frozenset[str]:
-    """The names (lower case) of the game's super monsters that aren't field bosses: dungeon and
-    event bosses (data/bosses.json "others"). They only tell a boss in a dungeon (is_dungeon_boss)."""
-    global _others
-    if _others is None:
-        try:
-            found: object = jsonio.read(FILE).get("others")
-        except (OSError, ValueError, AttributeError):
-            found = None
-        rows: list[object] = list(found) if jsonio.is_array(found) else []
-        _others = frozenset(_key(name) for name in rows if isinstance(name, str) and _key(name))
-    return _others
-
-
 def is_dungeon_boss(e: dict[str, Any]) -> bool:
-    """A boss met in a dungeon: any super monster of the game's, a field boss's name too."""
-    return e.get("kind") == "monster" and (_listed(e, others()) or is_boss(e))
+    """A boss met in a dungeon: any super monster of the game's (is_super), a field boss's name too,
+    which needs no game folder."""
+    return is_boss(e) or is_super(e)
 
 
 def _key(name: object) -> str:
@@ -965,10 +951,6 @@ def main():
     missing = [n for n in names() if n not in known]
     print("%d bosses, %d not found in the game's text%s" % (len(names()), len(missing),
                                                             (": " + ", ".join(missing)) if missing else ""))
-    gone = sorted(n for n in others() if n not in known)
-    new = sorted(n for n in known if n not in others() and n not in names())
-    print("%d other super monsters%s%s" % (len(others()), ("; not in the game's text: " + ", ".join(gone)) if gone else "",
-                                           ("; not listed: " + ", ".join(new)) if new else ""))
     print(death_check())
 
 

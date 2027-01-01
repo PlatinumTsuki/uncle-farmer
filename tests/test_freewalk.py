@@ -590,21 +590,10 @@ def test_without_the_games_list_no_dungeon_boss_is_known(clock: Clock, monkeypat
     assert bosses.super_monsters() == frozenset()                  # no game folder set
 
 
-def test_a_dungeon_boss_of_the_data_list_needs_no_game_list(clock: Clock, monkeypatch: pytest.MonkeyPatch,
-                                                            tmp_path: Any) -> None:
-    # the names the distance kept from a boss goes by (data/bosses.json "others") are bosses here too
-    super_text(tmp_path, monkeypatch).unlink()
-    for inside, walks in ((True, 0), (False, 1)):
-        w = bossed(clock, monkeypatch, "Grizzly King")
-        w.b.in_instance, w.b.move_shots = inside, True
-        w.go()
-        assert len(w.walks) == walks, inside
-
-
 def test_a_hurt_boss_in_sight_keeps_us_standing_only_with_the_distance_kept(clock: Clock, monkeypatch: pytest.MonkeyPatch,
                                                                             tmp_path: Any) -> None:
     # neither striking us nor hurt by us: the team's fight, which the distance kept from it counts us in
-    super_text(tmp_path, monkeypatch).unlink()
+    super_text(tmp_path, monkeypatch, "Grizzly King; level 60 super monster; A bear.")
     for keep, walks in ((True, 0), (False, 1)):
         w = Field(clock, monkeypatch, monster(-1, x=105.0, hp=90000, maxhp=90000), monster(-2, x=140.0),
                   monster(-3, x=108.0, hp=400000, maxhp=500000, name="Grizzly King"))
