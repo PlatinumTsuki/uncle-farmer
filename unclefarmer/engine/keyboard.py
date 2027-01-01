@@ -386,7 +386,7 @@ def _ensure_idle(b: Bot) -> None:
 
 
 def _prepare(b: Bot, book: combat.SkillBook, keys: Keys, profile: Profile, char_id: int) -> None:
-    b.heal_lacks_mp = False     # (noted at the run's last look after itself, maybe long ago: nothing reads it
+    b.heal_magic = None         # (noted at the run's last look after itself, maybe long ago: nothing reads it
     #                             again here, and the game itself says when there isn't the magic)
     done: set[int] = set()
     for slot in profile.prepare:

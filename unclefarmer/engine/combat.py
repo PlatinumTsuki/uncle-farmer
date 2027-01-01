@@ -82,6 +82,7 @@ BASE_RANGE = 20.0        # a ranged class's reach when no base attack on our key
 REFUSED_WAIT = 3.0       # a skill the game wouldn't cast for a whole burst is left this long...
 REFUSED_WAIT_RAGE = 8.0  # ... or this long when it spends rage or combos (they take several hits to build)
 LONG_FIGHT_HP = 3.0      # a target with this many times our max HP is a long fight
+HEAL_MP_PCT = 10.0       # % of max MP a heal skill whose cost the data doesn't give is taken to need
 # Channels and monsters' swings (Phase 1b, measured 2026-11-15/17 on two Mage nights): a hit on us
 # always breaks a channel, silently, and a monster swings at us on a fixed clock (median 2.02 s
 # between one monster's hits). So a channel is started only when no monster that swung at us lately
@@ -271,6 +272,12 @@ def is_foe(e: dict[str, Any]) -> bool:
 def hp_pct(me: dict[str, Any]) -> float:
     """HP as a percentage of max HP, from a `mem self` / snapshot record."""
     return 100.0 * (me.get("hp") or 0) / max(1, me.get("maxhp") or 1)
+
+
+def magic_short(s: Skill, have: float, top: float) -> bool:
+    """MP `have` of `top` can't pay for the heal s: its cost is the skill's own (skills.json: a share
+    of max MP)."""
+    return have < top * float(s.get("mana_pct") or HEAL_MP_PCT) / 100.0
 
 
 def rest_goal(p: dict[str, Any]) -> float:
@@ -893,18 +900,25 @@ class SkillBook:
         combos = getattr(self, "combos", None)
         return max(0.0, self.full_cd(s) - (combos.cd_less(s["name"]) if combos else 0))
 
-    def _no_magic_for(self, s: Skill) -> bool:
-        """s is the class's quick heal and our MP, as the bot last looked (Bot.no_mp_for_heal), can't pay
-        for it: pressed on anyone - us, the pet, a teammate - it would only be refused."""
-        if getattr(getattr(self, "b", None), "heal_lacks_mp", False) is not True or s.get("role") != "heal":
+    def _no_magic_for(self, s: Skill, now: float) -> bool:
+        """s is a heal, the quick one or a big one (a totem, Light of Miracles), and our MP, as the bot
+        last looked (Bot.heal_magic), can't pay for it: pressed on anyone - us, the pet, a teammate - it
+        would only be refused. Not while a skill of ours makes heals free."""
+        magic: tuple[float, float] | None = getattr(getattr(self, "b", None), "heal_magic", None)
+        if s.get("role") != "heal" or not isinstance(magic, tuple) or not magic_short(s, *magic):
             return False
-        healer = self.healer()
-        return healer is not None and s["name"] == healer["name"]
+        return not self._heals_free(now)
+
+    def _heals_free(self, now: float) -> bool:
+        """Is a skill of ours on whose form heals cost no magic (Soul of Redemption, 10 seconds)?"""
+        return any("without costing mana" in x.get("text", "").lower()
+                   and now - self.used.get(self.cd_group(x), -math.inf) < (self.duration(x) or 0)
+                   for row in self.slots.values() for x in row)
 
     def ready(self, s: Skill, now: float) -> bool:
         if s["name"] in self.class_play.combo_channels and self.available_to_channel_without_penalty:
             return True
-        if self._no_magic_for(s):
+        if self._no_magic_for(s, now):
             return False
         refused: dict[str, float] = getattr(self, "refused", {})     # a book a test made without __init__
         if refused.get(s["name"], 0) > now:

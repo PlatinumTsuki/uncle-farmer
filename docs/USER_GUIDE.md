@@ -1026,6 +1026,8 @@ They can use these skills both during fights and between fights.
 
 Red potions then act as a backup and are used only when HP falls below half. While there isn't enough MP left for the heal skill, the bot doesn't press it, on your character, the pet or a teammate, and red potions are used at their usual mark again. It heals with the skill again as soon as the magic is back.
 
+The bigger healing skills, such as Sorceress totems or a Priest's Light of Miracles, wait in the same way, each for its own MP cost, and are used again as soon as the magic can pay for them. While Soul of Redemption runs, healing skills cost no MP, so they are not held back.
+
 The skill keys and talents are read at the first fight, and again after a pause: you can move a skill or change a talent while the bot is paused.
 
 **Buffs**

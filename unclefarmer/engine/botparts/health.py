@@ -28,7 +28,6 @@ MP_TOP_UP = 2         # blue potions drunk at most before a cast that needs MP (
 MP_TOP_UP_WAIT = 15.0  # seconds at most waited for a blue potion's cooldown then
 MP_TAKES = 1.0        # seconds for a potion's MP to show
 SHEET_WAIT = 2.0     # how long a forced keyless reading waits for the sheet (it comes in ~0.3 s)
-HEAL_MP_PCT = 10.0   # % of max MP a heal skill whose cost the data doesn't give is taken to need
 STARTUP_VITALS_WAIT = 3.0  # seconds to wait for the first async ask vitals reply before ending startup check
 
 
@@ -38,7 +37,8 @@ class HealthMixin(Parts):
     beast_changed_at = 0.0       # ... and when that last changed
     swift_hp = 0                 # the max HP the Swift beast we ride adds, as last looked
     _panel_looked = False
-    heal_lacks_mp = False        # no magic for the class's heal skill, as last looked: it isn't pressed
+    heal_lacks_mp = False        # no magic for the class's quick heal, as last looked
+    heal_magic: tuple[float, float] | None = None    # (MP, max MP) the heal skills are pressed by (magic_left)
     POTIONS_READ = 60.0      # seconds a reading of the hotkeys and potions stands
     POTIONS_READ_LOW = 5.0   # ... with a potion stack at POTIONS_LOW or under
     agent_ask: bool = False
@@ -478,18 +478,38 @@ class HealthMixin(Parts):
             return True
         return bool(self.p.get("pet_heal_with_skill", True)) and getattr(self, "pet_out", None) is not None
 
-    def no_mp_for_heal(self, me: dict[str, Any], now: float) -> bool:
-        """Our MP, as last read and with the blue potions drunk since, can't pay for the class's quick heal:
-        it isn't pressed then (heal_lacks_mp, for us, the pet and teammates) nor counted on, and the red
-        potions are drunk at their usual mark. The cost is the skill's own (skills.json: a share of max MP).
-        An MP not read yet says nothing."""
-        healer = self._heal_on_keys()
-        reading = self.mp_now(me, now) if healer else None
-        if healer is None or reading is None:
-            return False
+    def magic_left(self, me: dict[str, Any], now: float) -> tuple[float, float] | None:
+        """(our MP, as last read and with the blue potions drunk since, max MP), by which the heal skills on
+        our keys are pressed or not (heal_magic): None when the skills aren't read or no MP was read yet."""
+        sb = self.skillbook
+        reading = self.mp_now(me, now) if sb is not None and sb.ok else None
+        if reading is None:
+            return None
         mp, top = reading
-        cost = top * float(healer.get("mana_pct") or HEAL_MP_PCT) / 100.0
-        return min(top, mp + self.mp_added) < cost
+        return min(top, mp + self.mp_added), top
+
+    def no_mp_for_heal(self, me: dict[str, Any], now: float) -> bool:
+        """Our MP (magic_left) can't pay for the class's quick heal: it isn't counted on then
+        (heal_lacks_mp), and the red potions are drunk at their usual mark. An MP not read yet says
+        nothing."""
+        healer = self._heal_on_keys()
+        magic = self.magic_left(me, now) if healer else None
+        return healer is not None and magic is not None and combat.magic_short(healer, *magic)
+
+    def _other_heals(self) -> list[dict[str, Any]]:
+        """The heal skills on our keys beside the quick one that the bot presses: the big ones (a totem,
+        Light of Miracles), and those the player wants whenever they are ready."""
+        sb = self.skillbook
+        if sb is None or not sb.ok:
+            return []
+        slots: dict[int, list[dict[str, Any]]] = getattr(sb, "slots", {})
+        return [x for row in slots.values() for x in row if x.get("role") == "heal" and x.get("use") != "never"
+                and (combat.SkillBook.big_heal(x) or x.get("use") == "ready")]
+
+    def _heal_short(self) -> bool:
+        """Does one of those wait for magic?"""
+        magic = self.heal_magic
+        return magic is not None and any(combat.magic_short(x, *magic) for x in self._other_heals())
 
     def support_between_fights(self, me: dict[str, Any], now: float) -> None:
         """Out of a fight the skill picker doesn't run, so heal, dispel and keep long buffs up here
@@ -807,9 +827,10 @@ class HealthMixin(Parts):
                  else not self.p.get("mp_use", True))
         quiet = quiet and not (dispels and (self.in_fight or pending_dispel)) and not self._mp_refresh_due()
         # (a heal counted on with MP potions off: in a fight, whether it can still be cast is what holds the
-        # red potions back, so that reading isn't left to grow old. Nor is it while the heal waits for magic:
-        # it is pressed again as soon as there is enough)
-        if self.heal_lacks_mp or (not self.p.get("mp_use", True) and getattr(self, "_heals", False) and self.in_fight):
+        # red potions back, so that reading isn't left to grow old. Nor is it while a heal waits for magic -
+        # the quick one, or a big one in a fight: it is pressed again as soon as there is enough)
+        if (self.heal_lacks_mp or (self.in_fight and self._heal_short())
+                or (not self.p.get("mp_use", True) and getattr(self, "_heals", False) and self.in_fight)):
             quiet = False
         if self.agent_ask:
             every = ASK_QUIET if quiet else ASK_EVERY
@@ -995,7 +1016,8 @@ class HealthMixin(Parts):
         own_hp, own_top = self.own_hp(me)
         share = 100.0 * own_hp / own_top
         heal_keyed = self.heal_with_skill(me, share, now) and not self.skills_off(me)
-        self.heal_lacks_mp = self.no_mp_for_heal(me, now)    # (before any press of it, the pet's and teammates' too)
+        self.heal_magic = self.magic_left(me, now)    # (before any press of a heal, the pet's and teammates' too)
+        self.heal_lacks_mp = self.no_mp_for_heal(me, now)
         healer = heal_keyed and not self.heal_lacks_mp       # (no magic: the potions are all there is)
         self.support_between_fights(me, now)
         self._hp_potion(own_hp, own_top, share, now, healer)
@@ -1008,10 +1030,11 @@ class HealthMixin(Parts):
         dispel_due = self._dispel_vitals_due(me)
         # (with a heal skill, MP is read even without MP potions: without it the heal is neither pressed nor
         # counted on; and between fights while a heal waits for it - ours, or one we give the pet or a teammate,
-        # whatever our own HP)
+        # whatever our own HP. A big heal is for a bad moment in a fight, where MP is read anyway)
         waiting = self.heal_lacks_mp and (share < p.get("heal_below", 85) or self._heals_others())
-        if (p.get("mp_use", True) or heal_keyed or self._heal_on_keys() or dispel_due or self._dispel_wanted()) and (
-                asking or dispel_due or waiting or self._mp_check_due(p)):
+        wanted = (p.get("mp_use", True) or heal_keyed or self._heal_on_keys() or self._other_heals() or dispel_due
+                  or self._dispel_wanted())
+        if wanted and (asking or dispel_due or waiting or self._mp_check_due(p)):
             self.check_mp(now, me)
         self.watch_potions(now)
         if in_startup:
