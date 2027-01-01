@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**Keep your distance from a boss you fight** (untested in game)
+
+- New on the **Bosses** tab: **Keep my distance while fighting a boss** (unticked), with the steps to keep (19, from 5 to 30). It is for a character that fights from afar, in a fight with a dungeon boss, or with a field boss when **Keep away from bosses** is unticked.
+- When the boss comes more than 2 steps closer than that, the bot moves round it to a spot at that distance from which it can still shoot it, without walking past it, and fights on from there. It stays out of your no-go circles, the demonized elites you leave alone, danger zones and doors, and inside the farming area. Potions, heals and shields go on during the move. A boss that keeps catching up is fought where you stand for a while.
+
 **One account on two servers, waiting and login scripts** (untested in game)
 
 - Two characters of one account on two different servers can be in together. The bot now compares the account and the server, so a character on the other server no longer makes a schedule wait, drops a login script or ends a run.

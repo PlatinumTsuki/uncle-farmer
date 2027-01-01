@@ -3533,6 +3533,9 @@ msgstr ""
 msgid "Keep list"
 msgstr "Lista de conservar"
 
+msgid "Keep my &distance while fighting a boss"
+msgstr ""
+
 msgid "Keep the class's b&uffs up"
 msgstr "Mantener activas las mejoras de la clase (&u)"
 
@@ -5737,6 +5740,9 @@ msgstr ""
 msgid "Stays where it is when it stops (monsters may still attack)."
 msgstr "Se queda donde está al detenerse (los monstruos aún pueden atacar)."
 
+msgid "Steps to keep from a boss you fight:"
+msgstr ""
+
 msgid "Steps to keep from a boss:"
 msgstr "Pasos de distancia a mantener con un jefe:"
 
@@ -7555,6 +7561,9 @@ msgstr "Mientras un bot se ejecuta en él"
 msgid "While farming, go and share just before each half &hour, then come back"
 msgstr ""
 "Mientras farmea, ir a compartir justo antes de cada media &hora y luego volver"
+
+msgid "While fighting a boss"
+msgstr ""
 
 msgid "White Bone Cave"
 msgstr "Cueva del hueso blanco"
@@ -13540,6 +13549,10 @@ msgstr ""
 msgid "{boss} (a boss) is {n} steps away - leaving the fight with {name}"
 msgstr ""
 
+msgid ""
+"{boss} (a boss) is {n} steps away - moving to keep {kept} steps from it while we fight"
+msgstr ""
+
 msgid "{boss} (a boss) keeps coming back - leaving for {map} for {n} s"
 msgstr "{boss} (un jefe) sigue volviendo - yendo a {map} durante {n} s"
 
@@ -13548,6 +13561,9 @@ msgstr ""
 
 msgid "{boss} is dead - farming the boss zone again"
 msgstr "{boss} ha muerto: se vuelve a farmear la zona de jefe"
+
+msgid "{boss} keeps up with us - fighting it where we stand for a while"
+msgstr ""
 
 msgid "{boss} not seen for {n} min - farming the boss zone again"
 msgstr ""
@@ -14784,6 +14800,10 @@ msgid ""
 "{state}. Active mute IDs: {mute}. Observed: {observed}; blocked: {dropped}; live muted: {live}; unsupported: {unsupported}."
 msgstr ""
 "{state}. IDs silenciados activos: {mute}. Observados: {observed}; bloqueados: {dropped}; silenciados en vivo: {live}; no admitidos: {unsupported}."
+
+msgid ""
+"{steps} steps from a boss is beyond our reach of {reach} - keeping {kept} steps from it"
+msgstr ""
 
 msgid "{talent} (not learned)"
 msgstr ""

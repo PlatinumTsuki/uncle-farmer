@@ -3430,6 +3430,9 @@ msgstr ""
 msgid "Keep list"
 msgstr ""
 
+msgid "Keep my &distance while fighting a boss"
+msgstr ""
+
 msgid "Keep the class's b&uffs up"
 msgstr ""
 
@@ -5551,6 +5554,9 @@ msgstr ""
 msgid "Stays where it is when it stops (monsters may still attack)."
 msgstr ""
 
+msgid "Steps to keep from a boss you fight:"
+msgstr ""
+
 msgid "Steps to keep from a boss:"
 msgstr ""
 
@@ -7257,6 +7263,9 @@ msgid "While a bot runs in it"
 msgstr ""
 
 msgid "While farming, go and share just before each half &hour, then come back"
+msgstr ""
+
+msgid "While fighting a boss"
 msgstr ""
 
 msgid "White Bone Cave"
@@ -12983,6 +12992,10 @@ msgstr ""
 msgid "{boss} (a boss) is {n} steps away - leaving the fight with {name}"
 msgstr ""
 
+msgid ""
+"{boss} (a boss) is {n} steps away - moving to keep {kept} steps from it while we fight"
+msgstr ""
+
 msgid "{boss} (a boss) keeps coming back - leaving for {map} for {n} s"
 msgstr ""
 
@@ -12990,6 +13003,9 @@ msgid "{boss} (a boss) killed us on {map} - waiting {n} s before going back"
 msgstr ""
 
 msgid "{boss} is dead - farming the boss zone again"
+msgstr ""
+
+msgid "{boss} keeps up with us - fighting it where we stand for a while"
 msgstr ""
 
 msgid "{boss} not seen for {n} min - farming the boss zone again"
@@ -14173,6 +14189,10 @@ msgstr ""
 
 msgid ""
 "{state}. Active mute IDs: {mute}. Observed: {observed}; blocked: {dropped}; live muted: {live}; unsupported: {unsupported}."
+msgstr ""
+
+msgid ""
+"{steps} steps from a boss is beyond our reach of {reach} - keeping {kept} steps from it"
 msgstr ""
 
 msgid "{talent} (not learned)"

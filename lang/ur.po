@@ -3566,6 +3566,9 @@ msgstr ""
 msgid "Keep list"
 msgstr "Rakhne ki list"
 
+msgid "Keep my &distance while fighting a boss"
+msgstr "Boss se larte hue &door rahein"
+
 msgid "Keep the class's b&uffs up"
 msgstr "Class ke b&uffs barqarar rakhein"
 
@@ -5804,6 +5807,9 @@ msgid "Stays where it is when it stops (monsters may still attack)."
 msgstr ""
 "Rukne par jahan hai wahin rehta hai (monsters phir bhi hamla kar sakte hain)."
 
+msgid "Steps to keep from a boss you fight:"
+msgstr "Jis boss se larein us se rakhne wale qadam:"
+
 msgid "Steps to keep from a boss:"
 msgstr "Boss se itne qadam door rahein:"
 
@@ -7684,6 +7690,9 @@ msgstr "Jab us mein bot chal raha ho"
 msgid "While farming, go and share just before each half &hour, then come back"
 msgstr ""
 "Farming ke dauran har aadhe &ghante se zara pehle ja kar share karein, phir wapas aayein"
+
+msgid "While fighting a boss"
+msgstr "Boss se larai ke dauran"
 
 msgid "White Bone Cave"
 msgstr "White Bone Cave"
@@ -13794,6 +13803,11 @@ msgstr ""
 msgid "{boss} (a boss) is {n} steps away - leaving the fight with {name}"
 msgstr "{boss} (boss) {n} qadam door hai - {name} se larai chhor rahe hain"
 
+msgid ""
+"{boss} (a boss) is {n} steps away - moving to keep {kept} steps from it while we fight"
+msgstr ""
+"{boss} (boss) {n} qadam door hai - larai ke dauran us se {kept} qadam door ja rahe hain"
+
 msgid "{boss} (a boss) keeps coming back - leaving for {map} for {n} s"
 msgstr ""
 "{boss} (boss) baar baar wapas aa raha hai - {n} s ke liye {map} ja rahe hain"
@@ -13804,6 +13818,9 @@ msgstr ""
 
 msgid "{boss} is dead - farming the boss zone again"
 msgstr "{boss} mar gaya - boss zone mein phir se farming"
+
+msgid "{boss} keeps up with us - fighting it where we stand for a while"
+msgstr "{boss} saath saath aa raha hai - kuch der wahin khare ho kar larte hain"
 
 msgid "{boss} not seen for {n} min - farming the boss zone again"
 msgstr "{boss} {n} min se nazar nahi aaya - boss zone mein phir se farming"
@@ -15069,6 +15086,11 @@ msgid ""
 "{state}. Active mute IDs: {mute}. Observed: {observed}; blocked: {dropped}; live muted: {live}; unsupported: {unsupported}."
 msgstr ""
 "{state}. Faal khamosh IDs: {mute}. Dekhe gaye: {observed}; roke gaye: {dropped}; live khamosh: {live}; gair-mahfooz: {unsupported}."
+
+msgid ""
+"{steps} steps from a boss is beyond our reach of {reach} - keeping {kept} steps from it"
+msgstr ""
+"boss se {steps} qadam hamari {reach} ki pahunch se bahar hain - {kept} qadam door reh rahe hain"
 
 msgid "{talent} (not learned)"
 msgstr "{talent} (seekha nahin)"

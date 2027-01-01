@@ -3553,6 +3553,9 @@ msgstr ""
 msgid "Keep list"
 msgstr "Lista de guardar"
 
+msgid "Keep my &distance while fighting a boss"
+msgstr ""
+
 msgid "Keep the class's b&uffs up"
 msgstr "Manter os &bônus da classe ativos"
 
@@ -5772,6 +5775,9 @@ msgstr "Ficar conectado no último personagem"
 msgid "Stays where it is when it stops (monsters may still attack)."
 msgstr "Fica onde estiver ao parar (monstros ainda podem atacar)."
 
+msgid "Steps to keep from a boss you fight:"
+msgstr ""
+
 msgid "Steps to keep from a boss:"
 msgstr "Distância a manter de um chefe (passos):"
 
@@ -7610,6 +7616,9 @@ msgstr "Enquanto o bot estiver em execução nele"
 msgid "While farming, go and share just before each half &hour, then come back"
 msgstr ""
 "Durante a coleta, ir compartilhar pouco antes de cada meia &hora e depois voltar"
+
+msgid "While fighting a boss"
+msgstr ""
 
 msgid "White Bone Cave"
 msgstr "Caverna do Osso Branco"
@@ -13651,6 +13660,10 @@ msgstr "{boss} (chefe) está a {n} passos — mantendo distância de {keep} pass
 msgid "{boss} (a boss) is {n} steps away - leaving the fight with {name}"
 msgstr ""
 
+msgid ""
+"{boss} (a boss) is {n} steps away - moving to keep {kept} steps from it while we fight"
+msgstr ""
+
 msgid "{boss} (a boss) keeps coming back - leaving for {map} for {n} s"
 msgstr "{boss} (chefe) continua voltando — indo para {map} por {n} s"
 
@@ -13659,6 +13672,9 @@ msgstr ""
 
 msgid "{boss} is dead - farming the boss zone again"
 msgstr "{boss} morreu — voltando a coletar na área de chefe"
+
+msgid "{boss} keeps up with us - fighting it where we stand for a while"
+msgstr ""
 
 msgid "{boss} not seen for {n} min - farming the boss zone again"
 msgstr "{boss} não é visto há {n} min — voltando a coletar na área de chefe"
@@ -14901,6 +14917,10 @@ msgid ""
 "{state}. Active mute IDs: {mute}. Observed: {observed}; blocked: {dropped}; live muted: {live}; unsupported: {unsupported}."
 msgstr ""
 "{state}. IDs silenciados ativos: {mute}. Observados: {observed}; bloqueados: {dropped}; silenciados ao vivo: {live}; não compatíveis: {unsupported}."
+
+msgid ""
+"{steps} steps from a boss is beyond our reach of {reach} - keeping {kept} steps from it"
+msgstr ""
 
 msgid "{talent} (not learned)"
 msgstr "{talent} (não aprendido)"

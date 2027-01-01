@@ -3583,6 +3583,9 @@ msgstr ""
 msgid "Keep list"
 msgstr "Liste à garder"
 
+msgid "Keep my &distance while fighting a boss"
+msgstr "Garder mes &distances en combattant un boss"
+
 msgid "Keep the class's b&uffs up"
 msgstr "Garder les b&uffs de la classe actifs"
 
@@ -5838,6 +5841,9 @@ msgstr "Rester connecté sur le dernier personnage"
 msgid "Stays where it is when it stops (monsters may still attack)."
 msgstr "Reste sur place à l'arrêt (les monstres peuvent encore attaquer)."
 
+msgid "Steps to keep from a boss you fight:"
+msgstr "Pas à garder d'un boss que vous combattez :"
+
 msgid "Steps to keep from a boss:"
 msgstr "Pas de distance avec un boss :"
 
@@ -7738,6 +7744,9 @@ msgstr "Pendant qu'un bot y tourne"
 msgid "While farming, go and share just before each half &hour, then come back"
 msgstr ""
 "Pendant le farming, aller partager juste avant chaque demi-&heure, puis revenir"
+
+msgid "While fighting a boss"
+msgstr "Pendant le combat contre un boss"
 
 msgid "White Bone Cave"
 msgstr "White Bone Cave"
@@ -13877,6 +13886,11 @@ msgstr "{boss} (un boss) est à {n} pas - maintien à {keep} pas"
 msgid "{boss} (a boss) is {n} steps away - leaving the fight with {name}"
 msgstr "{boss} (un boss) est à {n} pas - abandon du combat contre {name}"
 
+msgid ""
+"{boss} (a boss) is {n} steps away - moving to keep {kept} steps from it while we fight"
+msgstr ""
+"{boss} (un boss) est à {n} pas : placement à {kept} pas de lui pendant le combat"
+
 msgid "{boss} (a boss) keeps coming back - leaving for {map} for {n} s"
 msgstr "{boss} (un boss) revient sans cesse - départ vers {map} pour {n} s"
 
@@ -13886,6 +13900,9 @@ msgstr ""
 
 msgid "{boss} is dead - farming the boss zone again"
 msgstr "{boss} est mort - la zone de boss est de nouveau farmée"
+
+msgid "{boss} keeps up with us - fighting it where we stand for a while"
+msgstr "{boss} nous suit de près : combat sur place pour un moment"
 
 msgid "{boss} not seen for {n} min - farming the boss zone again"
 msgstr "{boss} pas vu depuis {n} min - la zone de boss est de nouveau farmée"
@@ -15156,6 +15173,11 @@ msgid ""
 "{state}. Active mute IDs: {mute}. Observed: {observed}; blocked: {dropped}; live muted: {live}; unsupported: {unsupported}."
 msgstr ""
 "{state}. ID coupés actifs : {mute}. Observés : {observed} ; bloqués : {dropped} ; coupés en direct : {live} ; non pris en charge : {unsupported}."
+
+msgid ""
+"{steps} steps from a boss is beyond our reach of {reach} - keeping {kept} steps from it"
+msgstr ""
+"{steps} pas d'un boss dépassent notre portée de {reach} : maintien à {kept} pas"
 
 msgid "{talent} (not learned)"
 msgstr "{talent} (pas appris)"
