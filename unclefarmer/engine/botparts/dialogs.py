@@ -21,6 +21,7 @@ from ...link import GameLink
 from .parts import as_bot, Parts
 
 
+NPC_REACH = 5.0       # within this of an NPC we are next to it: further, a walk up to it ended short
 CLOSE_PRESSES = 6     # presses of the close key close_dialogs gives an open window
 MENU_WAIT = 1.0       # seconds a menu is given before a choice, with the profile's menu_keys_retry
 MENU_RESPONSE_WAIT = 0.4
@@ -554,7 +555,7 @@ class DialogsMixin(Parts):
             self.talk_problem = "not found"
             return None
         me = self.me()
-        if math.hypot(me["x"] - npc["x"], me["y"] - npc["y"]) > 5:
+        if math.hypot(me["x"] - npc["x"], me["y"] - npc["y"]) > NPC_REACH:
             # the walk ended short of it (stuck): from here the target keys only reach the NPCs
             # round us, and three rounds of them were wasted before every "didn't answer"
             self.talk_problem = "out of reach"

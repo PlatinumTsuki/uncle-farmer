@@ -1008,7 +1008,8 @@ class Run(threading.Thread):
         self._keep_place()
         script.run()
         if self.walk:
-            return _("arrived")          # stay there, on the beast
+            # stay there, on the beast - but a walk that gave up (travel.walk_gave_up) is no arrival
+            return getattr(bot, "short_walk", "") or _("arrived")
         for _try in range(3):
             try:
                 bot.finish()      # a finished run ends off the beast, on a map where no monsters spawn
@@ -1829,8 +1830,9 @@ class Run(threading.Thread):
         # nor is one when the player closed the game by force: the window says that itself)
         self.log(_("stopped: {why}", why=reason),
                  speak=not (self.closed_by_force or (self.told_why and reason == self.told_why)))
+        told = bool(self.bot is not None and self.bot.__dict__.get("short_told"))    # (come's answer said it)
         tell = getattr(self, "tell", None)
-        if tell and not self.stop_event.is_set() and reason != _("arrived"):
+        if tell and not told and not self.stop_event.is_set() and reason != _("arrived"):
             try:
                 tell(_("Stopped: {why}", why=reason))      # e.g. lost sight of them
             except Exception as e:

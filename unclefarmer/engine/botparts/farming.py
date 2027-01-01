@@ -1267,6 +1267,19 @@ class FarmingMixin(Parts):
             self.log(_("back to {map}", map=atlas.label(mid)))
             self.travel(mid, (float(me.get("x", 0)), float(me.get("y", 0))))
 
+    def _go_back(self, mid: int, cell: tuple[float, float] | None) -> None:
+        """To the end place, unless we stand there already. A walk to it that gave up is said: the run
+        ends where that left us."""
+        here = self.me()
+        if self.map_id() == mid and cell and math.hypot(here["x"] - cell[0], here["y"] - cell[1]) <= 3:
+            return
+        self.log(_("going back to {map}{at}", map=atlas.label(mid), at=(" (%d,%d)" % cell) if cell else ""),
+                 speak=True)
+        self.__dict__["trip_said_by_caller"] = True
+        short = self.travel(mid, cell)
+        if short:
+            self.walk_gave_up(short)
+
     def _finish_at(self) -> None:
         how: EndPlace = self.end_place or ("start",)
         kind = how[0]
@@ -1304,11 +1317,7 @@ class FarmingMixin(Parts):
                         return self._end_elsewhere(how)
                     spot = how[2]
                     mid, cell = how[1], ((spot[0], spot[1]) if spot else None)
-                here = self.me()
-                if self.map_id() != mid or not cell or math.hypot(here["x"] - cell[0], here["y"] - cell[1]) > 3:
-                    self.log(_("going back to {map}{at}", map=atlas.label(mid),
-                               at=(" (%d,%d)" % cell) if cell else ""), speak=True)
-                    self.travel(mid, cell)
+                self._go_back(mid, cell)
             else:
                 return self._finish_safe()
         except (Respawned, GameLost, WrongCharacter):

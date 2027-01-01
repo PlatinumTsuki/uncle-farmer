@@ -840,7 +840,9 @@ class Messenger(threading.Thread):
 
         def job(bot: Bot):
             closer(bot)
-            done = Stopped(_("went to {name} as they asked", name=name))
+            short = getattr(bot, "come_short", False)       # (our walk to them gave up: follow.come_to)
+            done = Stopped(_("couldn't get to {npc}", npc=name) if short else
+                           _("went to {name} as they asked", name=name))
             done.stay = True              # the run ends beside them, not at its end place
             done.friend = name            # (a secret room isn't left when they are in it with us)
             done.final = True             # asked once: no task may pass over it and go on

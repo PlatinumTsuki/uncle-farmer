@@ -24,7 +24,8 @@ ANSWERS: dict[str, tuple[str, ...]] = {
     "nearby.py": ("players_text", "pet_text"),
     "stats.py": ("short", "_zone_words", "spoken_time", "tool_name"),
     "engine/follow.py": ("come_to", "_come_to", "_come_poisoned", "_wait_by_zone", "_come_up", "_come_where_known",
-                         "_look_for"),
+                         "_look_for", "_come_stuck"),
+    "engine/botparts/travel.py": ("short_walk_line",),     # (a message's `home`: "Stopped: ..." with it)
     "engine/poisonmap.py": ("come_answer", "pm_note", "home_at_the_door", "_unread_line"),
     "engine/hazards.py": ("pm_note", "_on_the_way"),
     "engine/team.py": ("accept_application", "make_leader", "leave"),

@@ -157,6 +157,7 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         self.walk_left = None            # steps still to walk on this map, on a trip (None: not known)
         self.walk_target = None           # (map, cell) of the walk under way, for walk_left
         self.walk_leaves = False          # ... it heads out of the map
+        self.short_walk = ""              # a walk the player asked for that ended short (walk_gave_up)
         self.player_here = False          # this run is the walking assistant's: the player is at the keyboard
         self.walk_only = False            # the walking assistant (go): Swift beast all the way, no fights
         self.walk_into_zones = False      # the Walk to window's run: it may walk into a danger zone

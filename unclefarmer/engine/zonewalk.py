@@ -259,6 +259,6 @@ def _to_edge(bot: Bot, way: Aim, why: str) -> str:
                             cell="%d,%d" % (x, y), zone=way.zone.name, map=atlas.label(way.mid), why=why))
         goal = beside(way.mid, way.cell) or way.cell         # (on the way already: its nearest edge)
     got = bot.walk_to(goal)
-    if got != "map":
+    if got not in ("map", "stuck"):         # (a walk that gave up is nowhere near the edge: travel says so)
         way.line = _edge_line(way, why)
     return got
