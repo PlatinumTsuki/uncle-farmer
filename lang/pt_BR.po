@@ -9071,6 +9071,10 @@ msgid "couldn't tick the protection rune - not forging without it"
 msgstr ""
 "não foi possível marcar a runa de proteção — a forja não será iniciada sem ela"
 
+msgid "couldn't turn the skill page back: page 2 may still be up"
+msgstr ""
+"não foi possível voltar a página de habilidades: a página 2 pode continuar aberta"
+
 msgid "couldn't turn to the attack page {skill} is on"
 msgstr "não foi possível mudar para a página de ataque onde está {skill}"
 
@@ -11203,6 +11207,11 @@ msgstr "read_item de quê? digite: read_item Sunfire boots"
 
 msgid "read_menu what? write: read_menu Price"
 msgstr "read_menu de quê? digite: read_menu Price"
+
+msgid ""
+"read_menu: the pattern has no closing / (a # outside quotes starts a comment)"
+msgstr ""
+"read_menu: falta a / no fim do padrão (um # fora de aspas começa um comentário)"
 
 msgid "reading the whole market..."
 msgstr "lendo o mercado inteiro..."

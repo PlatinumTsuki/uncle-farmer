@@ -8994,6 +8994,9 @@ msgstr ""
 msgid "couldn't tick the protection rune - not forging without it"
 msgstr "koruma rünü işaretlenemedi - onsuz geliştirilmiyor"
 
+msgid "couldn't turn the skill page back: page 2 may still be up"
+msgstr "beceri sayfası geri çevrilemedi: 2. sayfa hâlâ açık olabilir"
+
 msgid "couldn't turn to the attack page {skill} is on"
 msgstr "{skill} becerisinin olduğu saldırı sayfasına geçilemedi"
 
@@ -11103,6 +11106,11 @@ msgstr "neyi read_item edeyim? şöyle yaz: read_item Sunfire boots"
 
 msgid "read_menu what? write: read_menu Price"
 msgstr "neyi read_menu edeyim? şöyle yaz: read_menu Price"
+
+msgid ""
+"read_menu: the pattern has no closing / (a # outside quotes starts a comment)"
+msgstr ""
+"read_menu: kalıbın kapanış / işareti yok (tırnak dışındaki # bir yorum başlatır)"
 
 msgid "reading the whole market..."
 msgstr "tüm pazar okunuyor..."

@@ -8529,6 +8529,9 @@ msgstr ""
 msgid "couldn't tick the protection rune - not forging without it"
 msgstr ""
 
+msgid "couldn't turn the skill page back: page 2 may still be up"
+msgstr ""
+
 msgid "couldn't turn to the attack page {skill} is on"
 msgstr ""
 
@@ -10537,6 +10540,10 @@ msgid "read_item what? write: read_item Sunfire boots"
 msgstr ""
 
 msgid "read_menu what? write: read_menu Price"
+msgstr ""
+
+msgid ""
+"read_menu: the pattern has no closing / (a # outside quotes starts a comment)"
 msgstr ""
 
 msgid "reading the whole market..."
