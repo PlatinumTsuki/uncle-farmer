@@ -1315,6 +1315,10 @@ The cursor also jumps to the line with the problem, making it easier to find and
 
 In this example, `minuts` should be `minutes`.
 
+### Finding text in a script
+
+In the editor, **Ctrl+F** (or the **Find** button) asks for a text and goes to it from the cursor; **F3** goes to the next place and **Shift+F3** to the one before. The text found is selected and its line is said. Capital letters don't matter, and at the end of the script the search goes on from the top.
+
 ### Check that every block has an `end`
 
 Commands such as `repeat`, `if`, `while`, `sub`, and `on_stop` open blocks.

@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import os
+import re
+from typing import Any
 
 import wx
 
-from .. import filelock, jsonio
+from .. import filelock, jsonio, speech
 from ..engine import lost, plan as plans, uses
 from ..engine import script as lang
 from ..i18n import _
@@ -55,12 +57,39 @@ end
 """
 
 
+SAY_LATER_MS = 500        # after Find's box closes, the focus moving back would cut a line said at once
+
+
+def find_in(text: str, want: str, at: int, back: bool = False) -> tuple[int, int, bool] | None:
+    """(start, end, wrapped) of want in text, letter case aside: the next one starting at index at or
+    after it, or with back the last one starting before it; past the end it goes round (wrapped).
+    None when it isn't there."""
+    spans = [m.span() for m in re.finditer(re.escape(want), text, re.IGNORECASE)] if want else []
+    if not spans:
+        return None
+    ahead = [s for s in spans if (s[0] < at if back else s[0] >= at)]
+    start, end = (ahead or spans)[-1 if back else 0]
+    return start, end, not ahead
+
+
+def to_box(text: str, index: int) -> int:
+    """The text box's position of text[index]: it counts UTF-16 units, so an emoji takes two."""
+    return len(text[:index].encode("utf-16-le", "surrogatepass")) // 2
+
+
+def from_box(text: str, position: int) -> int:
+    """The index in text of the text box's position."""
+    return len(text.encode("utf-16-le", "surrogatepass")[:position * 2].decode("utf-16-le", "ignore"))
+
+
 class ScriptDialog(Dialog):
     def __init__(self, parent: wx.Window, name: str = "", follower: lost.Follower | None = None) -> None:
         super().__init__(parent, title=_("Script: {name}", name=name or _("new")), size=wx.Size(820, 640),
                          style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.follower = follower        # the main window: what names this script follows it when it is renamed
         self.original: str = name
+        self.wanted = ""                # what Find looked for last (F3 looks for it again)
+        self.saying: Any = None         # the wx.CallLater of a found line not said yet
         root = wx.BoxSizer(wx.VERTICAL)
         f = Form(self)
         self.name = f.text(_("Script &name:"), name)
@@ -79,7 +108,7 @@ class ScriptDialog(Dialog):
         row = wx.BoxSizer(wx.HORIZONTAL)
         specs: list[tuple[str, Handler]] = [
             (_("&Check (F5)"), self.on_check), (opens(_("&Insert command")), self.on_insert),
-            (_("Command &list (F1)"), self.on_help),
+            (opens(_("&Find (Ctrl+F)")), self.on_find), (_("Command &list (F1)"), self.on_help),
             (_("Scripting &guide"), lambda e: show_text(self, _("Script guide"), guide_text("SCRIPTING.md"))),
             (_("&Save"), self.on_save),
             (_("Close"), self.on_close)]
@@ -107,8 +136,52 @@ class ScriptDialog(Dialog):
             self.on_close(None)
         elif k == ord("S") and evt.ControlDown():
             self.on_save(None)
+        elif k == ord("F") and evt.ControlDown() and not evt.AltDown():     # (AltGr is Ctrl+Alt)
+            self.on_find(None)
+        elif k == wx.WXK_F3:
+            self.find_again(back=evt.ShiftDown())
         else:
             evt.Skip()
+
+    def on_find(self, _evt: wx.Event | None = None, back: bool = False) -> None:
+        """Ask for a text and go to it, from the cursor."""
+        with modal(wx.TextEntryDialog(self, _("Text to find:"), _("Find"), self.wanted)) as d:
+            want = d.GetValue() if d.ShowModal() == wx.ID_OK else ""
+        self.text.SetFocus()
+        if want:
+            self.wanted = want
+            self.show_match(self.text.GetSelection()[0], back, SAY_LATER_MS)
+
+    def find_again(self, back: bool = False) -> None:
+        """F3 (Shift+F3): the next match after the selection (before it); with nothing looked for
+        yet, Find."""
+        if not self.wanted:
+            self.on_find(None, back)
+            return
+        begin, end = self.text.GetSelection()
+        self.show_match(begin if back else end, back, 0)
+
+    def show_match(self, position: int, back: bool, later: int) -> None:
+        """Select the match next to the box's position and say its line (later: after that many ms)."""
+        text = self.text.GetValue()
+        found = find_in(text, self.wanted, from_box(text, position), back)
+        if found is None:
+            info(self, _("{what} not found", what=self.wanted))
+            self.text.SetFocus()
+            return
+        start, end, wrapped = found
+        self.text.SetSelection(to_box(text, start), to_box(text, end))
+        self.text.ShowPosition(to_box(text, start))
+        number = text.count("\n", 0, start) + 1
+        said = _("line {n}: {msg}", n=number, msg=text.split("\n")[number - 1].strip())
+        if wrapped:
+            said = "%s, %s" % (_("from the bottom") if back else _("from the top"), said)
+        if self.saying is not None:
+            self.saying.Stop()          # a line still waiting is about the match before
+        if later > 0:
+            self.saying = wx.CallLater(later, speech.speak, said)
+        else:
+            speech.speak(said)
 
     def problem(self) -> lang.ScriptError | None:
         return lang.mistake(self.text.GetValue())

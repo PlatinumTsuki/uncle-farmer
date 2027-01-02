@@ -1,6 +1,8 @@
 """Uncle Farmer scripts: a small line-based language for anything the plan editor can't express.
 
 One command per line; `#` starts a comment. Blocks end with `end`.
+In the editor, F5 checks the script; Ctrl+F finds a text in it, F3 the next place, Shift+F3 the one
+before.
 
     travel <map> [at x,y]            go to a map (and a cell on it) from anywhere: on foot, by cable
                                      car, airship or teleport circle; a map id or name
