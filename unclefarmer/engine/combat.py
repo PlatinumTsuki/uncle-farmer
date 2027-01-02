@@ -2386,30 +2386,10 @@ class SkillBook:
         self._note_counted(choice, v, press, now)
         return press
 
-    def _concentrated(self, now: float) -> bool:
-        """A talent's stronger damage runs (combos: concentrate)."""
-        check: Callable[[float], bool] | None = getattr(getattr(self, "combos", None), "concentrated", None)
-        return check is not None and check(now)       # (a test's book may hold a stand-in)
-
     def _waiting(self, now: float) -> set[str]:
         """The skills a talent holds until another is cast (combos: then, wait)."""
         check: Callable[[float], set[str]] | None = getattr(getattr(self, "combos", None), "waiting", None)
         return check(now) if check is not None else set()
-
-    def _biggest_choice(self, v: _PickView) -> Skill | None:
-        """The biggest direct attack ready, by its text's damage, an area one counted for each monster it
-        would hit: for the seconds of stronger damage (Spiritual Concentration). Not a damage over time:
-        its damage comes over far longer than those seconds."""
-        best: Skill | None = None
-        most = 0.0
-        for s in v.skills:
-            role = s.get("role")
-            if role not in ("base_attack", "single_target", "aoe") or not v.in_range(s):
-                continue
-            worth = v.score(s) * (v.area_hits(s) if role == "aoe" else 1)
-            if worth > most:
-                best, most = s, worth
-        return best
 
     def better_standing(self, snap: dict[str, Any], target: dict[str, Any]) -> bool:
         """A channelled attack, which a step breaks, is what this target should get now: one the player
@@ -2534,10 +2514,11 @@ class SkillBook:
         (Control skills are left out on purpose for farming: a stun costs a global cooldown that
         damage would have used, and bosses ignore it.) An Assassin's own order goes first
         (assassin.Play: Kidney Strike is a critical window there, not a stun). While a talent makes the
-        damage stronger, the biggest direct attack (_biggest_choice)."""
+        damage stronger, the class's pick for it (classplay concentrated)."""
         choice = self.play.pick(v, v.now) if self.play is not None else None
-        if not choice and self._concentrated(v.now):
-            choice = self._biggest_choice(v)
+        concentrated = self.class_play.concentrated
+        if not choice and concentrated is not None:
+            choice = concentrated(self.combos, v)
         if choice:
             return choice
         # 3. a long fight: debuffs once per cooldown (Viper Sting, Sear, Armor Break ...)

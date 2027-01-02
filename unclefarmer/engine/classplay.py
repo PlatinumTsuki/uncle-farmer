@@ -30,6 +30,9 @@ A profile holds what the skill texts alone can't say:
                  by the combo engine for a book of that class, and called at fixed points.
   play           the class's own fight order, when it has one (the Assassin's critical window:
                  assassin.Play), made for a book of that class.
+  concentrated   what to attack with while a talent makes the damage stronger for a few seconds
+                 (combos: concentrate), asked after the class's own order and before the general
+                 choice (the Witcher's Spiritual Concentration: witcher.concentrated_pick).
   ice            the Mage's ice (mage.MageIce: what its freezes hold still, Frost Nova to make
                  room, its spikes, its shield, the arrow it opens with), made for a book of that
                  class, combos on or off.
@@ -75,10 +78,11 @@ so it never takes an attack's place; the others between two attacks.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from . import witcher
 from .assassin import Play as AssassinPlay
 from .elf_combos import BLAZING_STORM, CHANNEL_SKILLS, ELF_RULES, IGNITION, PYROBLAST, ElfChain, ElfFire
 from .mage import MAGE_RULES, MageIce
@@ -151,6 +155,7 @@ class ClassPlay:
     spare_inside: tuple[str, ...] = ()
     free_heals: tuple[str, ...] = ()
     talent_names: Mapping[str, str] = field(default_factory=dict[str, str])
+    concentrated: Callable[[Any, Any], dict[str, Any] | None] | None = None    # (the combos, the pick's view)
 
     def use(self, skill: str) -> Use:
         return self.uses.get(skill, AUTO)
@@ -241,7 +246,7 @@ PRIEST = ClassPlay(
 )
 
 WITCHER = ClassPlay(        # the game's Sorceress (study: reponses 2026-12-08-etude-sorciere)
-    "Witcher", "ranged",
+    "Witcher", "ranged", concentrated=witcher.concentrated_pick,
     uses={
         # attacks: the general picker (an area skill counts once per monster it would hit, and only
         # when the target is within its own range: 10 and 12 yards against Shadow Arrow's 20)

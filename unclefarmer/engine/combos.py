@@ -20,7 +20,7 @@ What a rule can say, with the texts that ask for it:
             worth, only while the target's HP left is that many times what the critical hit took
             from it: a bleed on a target about to die is wasted.
   concentrate a critical hit makes the damage stronger for a few seconds (Spiritual
-            Concentration): the biggest direct attack goes then (combat.SkillBook).
+            Concentration): the class picks for them (classplay concentrated: witcher.py).
   reset     a critical hit of one skill ends another's cooldown (Call of the Wilderness, Flame
             Combo, Crisp Wisdom, Wisdom, Dead Toxin Surge, Divine Nova itself): pressed next.
   before    this one goes first when the other is about to be pressed: Aimed Shot's 22% for the
