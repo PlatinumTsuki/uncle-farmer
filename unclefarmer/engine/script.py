@@ -14,6 +14,10 @@ before.
     talk <npc name> [at x,y]         walk up to an NPC (the one nearest x,y) and open its menu
     choose <text>                    pick the menu entry containing text (/regex/ for a pattern),
                                      using the walking keys and Enter; stops the run if it's missing
+    read_menu <text>                 read the line of the open menu holding the text (/regex/ for a
+                                     pattern; letter case aside) and choose nothing: sets line_found,
+                                     line_text and line_number (the line's first number, or the one in
+                                     the pattern's group; -1 with none)
     visit <role or NPC name>         go to the nearest NPC of a kind and open its menu: storehouse,
                                      potions, grocer, bank, blacksmith, forger, gem_craftsman,
                                      artificer, shard_market, fish_buyer, herb_buyer, ore_buyer...
@@ -166,7 +170,7 @@ from ..link import AgentError
 from ..clock import CLOCK, Clock, clock_for
 from ..i18n import N_, _
 from . import (activities, bosses, chores, combat, constructionscan, dungeon, follow, keyboard, market, menus,
-               poisonmap, restarts, resume, survey, textwait, transfer, teamlead, town, triggers, xpcard)
+               poisonmap, readouts, restarts, resume, survey, textwait, transfer, teamlead, town, triggers, xpcard)
 from .bot import Bot, Respawned, Stopped
 from .botparts.base import DayOver, FarmRefused, GameBroken, GameLost, WrongCharacter
 from .botparts.keys import game_attack_keys
@@ -184,10 +188,11 @@ BEST_MAP = "best"        # farm map=best: the best map for the character's level
 BLOCKS = ("repeat", "while", "if", "sub", "on_stop")
 # commands that move nobody: a `survey here` after only those is still where the run began
 MOVE_NOBODY = frozenset({"login", "end_at", "triggers", "keep_drop", "keep_level", "set", "say", "chat", "wait",
+                         "read_menu",
                          "wait_until", "wait_text", "stop_when", "sound_watch", "sound_mute", "sound_wait", "heal",
                          "call", "break", "stop", "elif", "else", "end", keyboard.COMMAND}) | frozenset(BLOCKS)
 END_WORDS = ("start", "safe", "hearthstone", "here")
-COMMANDS = ("login", "end_at", "keep_drop", "keep_level", "travel", "go", "talk", "choose", "visit", "restock", "gem_maker", "gem_breaker", "potion_maker", "craft_equipment", "triggers", "enhance", "chores", "bounties", "construction_scan", "gather", "lose_xp", "dungeon", "sell_collection", "buy_collection", "market", "transfer", "sell_shards", "clean_bag", "update_shard_prices", "store_items", "survey", "follow", "come", "buy", "sell", "withdraw", "deposit", "walk", "farm", "key", "hold", "wait", "say", "set", "heal", "hearthstone", "manage_team",
+COMMANDS = ("login", "end_at", "keep_drop", "keep_level", "travel", "go", "talk", "choose", "read_menu", "visit", "restock", "gem_maker", "gem_breaker", "potion_maker", "craft_equipment", "triggers", "enhance", "chores", "bounties", "construction_scan", "gather", "lose_xp", "dungeon", "sell_collection", "buy_collection", "market", "transfer", "sell_shards", "clean_bag", "update_shard_prices", "store_items", "survey", "follow", "come", "buy", "sell", "withdraw", "deposit", "walk", "farm", "key", "hold", "wait", "say", "set", "heal", "hearthstone", "manage_team",
             "stop_when", "stop", "break", "call", "elif", "else", "end",
             "sound_watch", "sound_mute", "sound_wait", keyboard.COMMAND, "chat", "use", "wait_until", "wait_text") + BLOCKS
 FARM_OPTIONS = ("map", "minutes", "kills", "patrol", "area", "points", "nogo", "only", "skip", "elites", "bosses", "until")
@@ -199,7 +204,8 @@ VARIABLES = ("hp", "maxhp", "hp_pct", "mp", "maxmp", "mp_pct", "level", "map", "
              "boss", "boss_dist", "in_dungeon", "bag_pct", "deaths", "wait_met", "used")
 # Values added after scripts were already written: known like the others, but `set` may still take one
 # for the script's own (an older script that does keeps its value, and stays valid).
-SOFT_VARIABLES = ("xp_left", "text_received", "text_line", "text_channel")
+SOFT_VARIABLES = ("xp_left", "text_received", "text_line", "text_channel", "line_found", "line_text",
+                  "line_number")
 # chat <room> <text>: the chat channels a script may write to, by the names players use
 CHAT_ROOMS = {"global": 0, "map": 1, "nearby": 2, "gang": 3, "team": 4, "international": 5, "private": 6}
 CHAT_GAP = 3.0               # seconds between two chat lines to one room, at least
@@ -1087,9 +1093,11 @@ def _prep_item_count(node: Node, rest: str, n: int):
 
 
 def _prep_choose(node: Node, rest: str, n: int):
+    """choose's and read_menu's text: /regex/ for a pattern, else the words to look for."""
     text = rest.strip()
     if not text:
-        raise ScriptError(n, _("choose what? write: choose Tulip City"))
+        raise ScriptError(n, _("choose what? write: choose Tulip City") if node.kind == "choose"
+                          else _("read_menu what? write: read_menu Price"))
     if len(text) > 2 and text.startswith("/") and text.endswith("/"):
         try:
             re.compile(text[1:-1])
@@ -1372,7 +1380,7 @@ PREPARE = {
     "gather": _prep_check_only, "lose_xp": _prep_check_only, "dungeon": _prep_dungeon, "sell_collection": _prep_sell_collection, "buy_collection": _prep_check_only,
     "market": _prep_market, "transfer": _prep_transfer,
     "buy": _prep_count_item, "withdraw": _prep_count_item, "sell": _prep_item_count, "deposit": _prep_item_count,
-    "choose": _prep_choose, "walk": _prep_walk, "key": _prep_key, "hold": _prep_hold, "wait": _prep_wait,
+    "choose": _prep_choose, "read_menu": _prep_choose, "walk": _prep_walk, "key": _prep_key, "hold": _prep_hold, "wait": _prep_wait,
     "farm": _prep_farm, "say": _prep_say, "chat": _prep_chat, "use": _prep_use, "wait_until": _prep_wait_until,
     "wait_text": _prep_wait_text, "sound_watch": _prep_sound, "sound_mute": _prep_sound, "sound_wait": _prep_sound,
 }     # call, sub and stop take a name or a message, nothing more to check
@@ -1409,7 +1417,8 @@ class Runner:
         self.own_lists = any(node.kind == "triggers" for node in self.main)
         self.vars: dict[str, Any] = dict(sound_received=False, sound_id=0, sound_x=0.0, sound_y=0.0,
                                          sound_muted=False, sound_positioned=False, wait_met=False, used=False,
-                                         text_received=False, text_line="", text_channel="")
+                                         text_received=False, text_line="", text_channel="",
+                                         line_found=False, line_text="", line_number=-1)
         self.chatted: collections.deque[str] = collections.deque(maxlen=50)    # chat's lines, for wait_text
         self.call_depth = 0
         self.watched: set[Node] = set()
@@ -2122,6 +2131,16 @@ class Runner:
     def _do_choose(self, node: Node, b: Bot, o: dict[str, Any]):
         if b.choose(o["pattern"]) is None:
             raise Stopped(_("no menu entry like \"{want}\"", want=menus.readable(o["pattern"])))
+
+    def _do_read_menu(self, node: Node, b: Bot, o: dict[str, Any]):
+        """Read the open menu's line holding the text; `line_found`, `line_text` and `line_number`
+        say what it held. Nothing is chosen, and a line that isn't there doesn't end the run."""
+        self.vars.update(line_found=False, line_text="", line_number=-1)
+        found = readouts.read_line(b, o["pattern"])
+        if found is None:
+            b.log(_("line {n}: no menu line like \"{want}\"", n=node.line, want=menus.readable(o["pattern"])))
+        else:
+            self.vars.update(line_found=True, line_text=found[0], line_number=found[1])
 
     def _do_walk(self, node: Node, b: Bot, o: dict[str, Any]):
         mid = b.map_id()        # (before: a way out of a stuck walk may take us off the map)

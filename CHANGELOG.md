@@ -8,6 +8,7 @@
 - `key page2+j` (also with `shift`, `alt` or `lctrl`) uses the skill on that key of the second skill page, and leaves the page that was up as it was.
 - A new command, `wait_text "text"`: the script waits for a line of the game holding that text (30 seconds unless `timeout=` says otherwise) and gets it in `text_line`. `from=chat` or `from=all` also listen to players' chat lines, so another player can then set the script going; private messages are never read.
 - In the script editor, **Ctrl+F** (the **Find** button) looks for a text, **F3** goes to the next place and **Shift+F3** to the one before; the line found is said.
+- A new command, `read_menu "text"`: it reads the line of the open menu holding that text without choosing it, and gives `line_found`, `line_text` and `line_number` (its first number, or the one in a pattern's group).
 
 **The game's voice without cutting off NVDA** (untested in game)
 

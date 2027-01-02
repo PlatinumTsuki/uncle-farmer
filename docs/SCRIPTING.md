@@ -843,6 +843,7 @@ Uncle Farmer has two commands for interacting with NPCs:
     visit <kind or NPC name>     go to the nearest NPC of a kind and open its menu
     talk <NPC name>              walk up to an NPC and open its menu
     choose <text>                pick the menu entry that contains this text
+    read_menu <text>             read a line of the open menu without choosing it
 
 The `visit` command looks for the nearest NPC of a particular kind and opens its menu. The `talk` command lets you approach an NPC by name.
 
@@ -856,6 +857,23 @@ For example:
 You can use `choose` to interact with menu entries that aren't handled by a dedicated command.
 
 **Important:** If the requested menu entry isn't there, `choose` stops the run. This prevents your script from blindly selecting something else or continuing when the expected option is missing.
+
+#### Reading a number from a menu
+
+`read_menu` looks for a line of the open menu holding a text and reads it, without choosing anything and without pressing a key:
+
+    read_menu "Contribution"
+    if line_found and line_number >= 500
+      say enough contribution: {line_text}
+    end
+
+| Name | What it tells you |
+|---|---|
+| `line_found` | `true` if the menu has such a line |
+| `line_text` | The words of that line, its entries separated by `;` |
+| `line_number` | The first number on that line, `-1` when there is none |
+
+Write the text as for `choose`, or a pattern between slashes. When the line holds several numbers, put a group in the pattern around the one you want: with `/Level ([0-9]+)/` or `/costs ([0-9]+) arnebia/`, `line_number` is the number in the group. Commas between thousands are read (`1,234` is 1234); a number written with spaces needs a group, such as `/Price ([0-9 ]+)/`. When two lines hold the text, the first is read. A line that isn't there doesn't end the run: `line_found` is `false`, and the log says so.
 
 ### Buying, selling and managing storage
 
@@ -1471,6 +1489,7 @@ For example, a healer soloing a dungeon with its tank:
     wait <s>
     wait_until <condition> [timeout=<s>]
     wait_text <text> [from=game|chat|all] [timeout=<s>]
+    read_menu <text>
     heal
     hearthstone
     use <item>
@@ -1485,7 +1504,8 @@ time ran out. Stop and Pause work while it waits; `stop_when` rules are looked a
       say still hurt after two minutes
     end
 
-`wait_text` waits for a line of the game: see "Waiting for a line of the game" in section 6.
+`wait_text` waits for a line of the game: see "Waiting for a line of the game" in section 6. `read_menu` reads
+a line of the open menu: see "Reading a number from a menu" in section 10.
 
 `use` uses an item from the bag, by its name (a potion, a scroll, a card); then `used` is `true` if it
 went, `false` if the item isn't there or the game didn't take it, and the log says so.
