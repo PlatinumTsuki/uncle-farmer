@@ -574,7 +574,7 @@ They come from your character sheet. As a script may use a card by them, an old 
 
 ### Reading a worn piece
 
-`read_item` reads the description of a piece you are wearing, as the details key (G) does. The game says it aloud, as when you press the key:
+`read_item` reads the description of a piece you are wearing, as the details key (G) does. With the default settings you don't hear the game's answer, as a run keeps the game's own speech off, so speak it with `say`:
 
     read_item "Sunfire boots"
     if item_found
@@ -1276,7 +1276,7 @@ The game's skill keys have two pages (Caps Lock turns them). To use the skill on
     key page2+j
     key page2+alt+j
 
-The page you see stays as it was: when the bot presses skills as their slots (the current agent) nothing turns, and otherwise it turns to page 2, presses the key and turns back. `shift`, `alt` and `lctrl` can go with it. It works only for the game's skill keys (a script that asks for another key is stopped at that line), and not with `hold`. If the page can't be turned, nothing is pressed and the script stops there.
+`shift`, `alt` and `lctrl` can go with it. The page you see stays as it was: when the bot presses skills as their slots (the current agent) nothing turns, and otherwise it turns to page 2, presses the key and turns back. With `shift`, which is always pressed on the keyboard, the page turns and turns back whatever the agent. It works only for the game's skill keys (a script that asks for another key is stopped at that line), and not with `hold`. If the page can't be turned, nothing is pressed and the script stops there.
 
 
 ## 12. Complete examples
