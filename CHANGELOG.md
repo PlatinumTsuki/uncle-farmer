@@ -6,6 +6,7 @@
 
 - A new value, `xp_left`: the experience the next level still needs (-1 when it isn't known or at the top level), e.g. `stop_when xp_left >= 0 and xp_left < 100000`. A script that already uses that name for its own value keeps it.
 - `key page2+j` (also with `shift`, `alt` or `lctrl`) uses the skill on that key of the second skill page, and leaves the page that was up as it was.
+- A new command, `wait_text "text"`: the script waits for a line of the game holding that text (30 seconds unless `timeout=` says otherwise) and gets it in `text_line`. `from=chat` or `from=all` also listen to players' chat lines, so another player can then set the script going; private messages are never read.
 
 **The game's voice without cutting off NVDA** (untested in game)
 

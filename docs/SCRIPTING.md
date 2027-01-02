@@ -536,6 +536,25 @@ For `shards_gained`, every shard picked up counts, even if it was later thrown a
 
 If one of your scripts already does `set xp_left = ...`, it keeps its own value.
 
+### Waiting for a line of the game
+
+`wait_text` waits until the game says something, then lets your script decide what to do about it:
+
+    wait_text "Requirements not met" timeout=10
+    if text_received
+      say the game refused: {text_line}
+    end
+
+Write the text in quotes, or a pattern between slashes (`/got [0-9]+ arnebia/`). Capital letters don't matter. It waits 30 seconds unless you give a `timeout`, and only lines that arrive once the script has reached `wait_text` count. The game's lines are in English, as the server sends them, whatever language your game shows.
+
+By default it listens to the game only: the lines the game speaks and its announcements. `from=chat` listens to the players' chat lines instead, and `from=all` to both. Be careful with these two: then **another player can set your script going** by writing the text. Private messages are never read, and your own chat lines are not heard back.
+
+| Name | What it tells you |
+|---|---|
+| `text_received` | `true` if such a line came, `false` if the time ran out |
+| `text_line` | The line itself |
+| `text_channel` | `said` (spoken by the game), `notice` (an announcement) or the chat room: `global`, `map`, `nearby`, `gang`, `team`, `international` or `private` (the private channel) |
+
 ### Checking what is around you
 
 | Name | What it tells you |
@@ -1447,6 +1466,7 @@ For example, a healer soloing a dungeon with its tank:
     hold <key> <s>
     wait <s>
     wait_until <condition> [timeout=<s>]
+    wait_text <text> [from=game|chat|all] [timeout=<s>]
     heal
     hearthstone
     use <item>
@@ -1460,6 +1480,8 @@ time ran out. Stop and Pause work while it waits; `stop_when` rules are looked a
     if not wait_met
       say still hurt after two minutes
     end
+
+`wait_text` waits for a line of the game: see "Waiting for a line of the game" in section 6.
 
 `use` uses an item from the bag, by its name (a potion, a scroll, a card); then `used` is `true` if it
 went, `false` if the item isn't there or the game didn't take it, and the log says so.

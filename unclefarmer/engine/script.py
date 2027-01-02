@@ -80,6 +80,14 @@ One command per line; `#` starts a comment. Blocks end with `end`.
     use <item>                       use an item from the bag; `used` says whether it went
     wait_until <condition> [timeout=<seconds>]   wait for the condition (60 seconds unless said);
                                      `wait_met` says whether it came true
+    wait_text <text> [from=game|chat|all] [timeout=<seconds>]   wait for a new line holding the text
+                                     (/regex/ for a pattern; letter case aside), 30 seconds unless
+                                     said: from=game (what is meant without from=) the lines the game
+                                     speaks and announces, from=chat the players' chat lines, from=all
+                                     both - with chat or all another player can set the script going;
+                                     private messages are never read. Only lines that arrive once the
+                                     line has started count. Sets text_received, text_line and
+                                     text_channel (said, notice, or the chat room's name)
     call <name>                      run a `sub` block
     walk <x> <y>                     walk to a cell on the current map
     farm [map=<map>] [minutes=N] [kills=N] [patrol=random|full|quick|short|points] [area=x1,y1,x2,y2]
@@ -140,6 +148,7 @@ keeps its own value.
 from __future__ import annotations
 
 import ast
+import collections
 import math
 import operator
 import random
@@ -155,7 +164,7 @@ from ..link import AgentError
 from ..clock import CLOCK, Clock, clock_for
 from ..i18n import N_, _
 from . import (activities, bosses, chores, combat, constructionscan, dungeon, follow, keyboard, market, menus,
-               poisonmap, restarts, resume, survey, transfer, teamlead, town, triggers, xpcard)
+               poisonmap, restarts, resume, survey, textwait, transfer, teamlead, town, triggers, xpcard)
 from .bot import Bot, Respawned, Stopped
 from .botparts.base import DayOver, FarmRefused, GameBroken, GameLost, WrongCharacter
 from .botparts.keys import game_attack_keys
@@ -173,12 +182,12 @@ BEST_MAP = "best"        # farm map=best: the best map for the character's level
 BLOCKS = ("repeat", "while", "if", "sub", "on_stop")
 # commands that move nobody: a `survey here` after only those is still where the run began
 MOVE_NOBODY = frozenset({"login", "end_at", "triggers", "keep_drop", "keep_level", "set", "say", "chat", "wait",
-                         "wait_until", "stop_when", "sound_watch", "sound_mute", "sound_wait", "heal", "call",
-                         "break", "stop", "elif", "else", "end", keyboard.COMMAND}) | frozenset(BLOCKS)
+                         "wait_until", "wait_text", "stop_when", "sound_watch", "sound_mute", "sound_wait", "heal",
+                         "call", "break", "stop", "elif", "else", "end", keyboard.COMMAND}) | frozenset(BLOCKS)
 END_WORDS = ("start", "safe", "hearthstone", "here")
 COMMANDS = ("login", "end_at", "keep_drop", "keep_level", "travel", "go", "talk", "choose", "visit", "restock", "gem_maker", "gem_breaker", "potion_maker", "craft_equipment", "triggers", "enhance", "chores", "bounties", "construction_scan", "gather", "lose_xp", "dungeon", "sell_collection", "buy_collection", "market", "transfer", "sell_shards", "clean_bag", "update_shard_prices", "store_items", "survey", "follow", "come", "buy", "sell", "withdraw", "deposit", "walk", "farm", "key", "hold", "wait", "say", "set", "heal", "hearthstone", "manage_team",
             "stop_when", "stop", "break", "call", "elif", "else", "end",
-            "sound_watch", "sound_mute", "sound_wait", keyboard.COMMAND, "chat", "use", "wait_until") + BLOCKS
+            "sound_watch", "sound_mute", "sound_wait", keyboard.COMMAND, "chat", "use", "wait_until", "wait_text") + BLOCKS
 FARM_OPTIONS = ("map", "minutes", "kills", "patrol", "area", "points", "nogo", "only", "skip", "elites", "bosses", "until")
 MOST_POINTS = 10          # a farm's own patrol points (patrol=points)
 VARIABLES = ("hp", "maxhp", "hp_pct", "mp", "maxmp", "mp_pct", "level", "map", "map_name", "x", "y",
@@ -188,7 +197,7 @@ VARIABLES = ("hp", "maxhp", "hp_pct", "mp", "maxmp", "mp_pct", "level", "map", "
              "boss", "boss_dist", "in_dungeon", "bag_pct", "deaths", "wait_met", "used")
 # Values added after scripts were already written: known like the others, but `set` may still take one
 # for the script's own (an older script that does keeps its value, and stays valid).
-SOFT_VARIABLES = ("xp_left",)
+SOFT_VARIABLES = ("xp_left", "text_received", "text_line", "text_channel")
 # chat <room> <text>: the chat channels a script may write to, by the names players use
 CHAT_ROOMS = {"global": 0, "map": 1, "nearby": 2, "gang": 3, "team": 4, "international": 5, "private": 6}
 CHAT_GAP = 3.0               # seconds between two chat lines to one room, at least
@@ -1273,6 +1282,46 @@ def _prep_wait_until(node: Node, rest: str, n: int):
     node.opts["secs"] = secs
 
 
+WAIT_TEXT_HOW = N_('write it as: wait_text "text" [from=game|chat|all] [timeout=<seconds>]')
+
+
+def _prep_wait_text(node: Node, rest: str, n: int):
+    """wait_text <text or /regex/> [from=game|chat|all] [timeout=<seconds>]: the game's own lines
+    for 30 seconds unless said."""
+    line, said = rest.strip(), dict[str, str]()
+    while m := re.search(r"(?:^|\s+)(from|timeout)=([^\s\"'/]*)$", line, re.I):
+        option = m.group(1).lower()
+        if option in said:
+            raise ScriptError(n, _(WAIT_TEXT_HOW))
+        said[option], line = m.group(2), line[:m.start()]
+    where = said.get("from", "game").lower()
+    secs = _number(said.get("timeout", "30"), n, "timeout")
+    if not 1 <= secs <= WAIT_UNTIL_MOST:
+        raise ScriptError(n, _("wait_text: timeout= is from 1 to {most} seconds, not {value}",
+                               most=int(WAIT_UNTIL_MOST), value=said.get("timeout")))
+    if where not in textwait.SOURCES:
+        raise ScriptError(n, _(WAIT_TEXT_HOW))
+    node.opts.update(pattern=_wanted_line(line.strip(), n), where=where, secs=secs)
+
+
+def _wanted_line(line: str, n: int) -> str:
+    """The pattern wait_text looks for: /regex/ as it is, any other text (in quotes or not) as the
+    words it holds."""
+    if len(line) > 2 and line.startswith("/") and line.endswith("/"):
+        try:
+            re.compile(line[1:-1])
+        except re.error as e:
+            raise ScriptError(n, _("bad pattern: {why}", why=e))
+        return line[1:-1]
+    if line[:1] in ("\"", "'"):
+        if len(line) < 2 or line[-1] != line[0] or not line[1:-1].strip():
+            raise ScriptError(n, _(WAIT_TEXT_HOW))
+        return re.escape(line[1:-1])
+    if not line or re.search(r"\s\w+=\S*$", line):       # a misspelt option is not part of the text
+        raise ScriptError(n, _(WAIT_TEXT_HOW))
+    return re.escape(line)
+
+
 def _prep_login(node: Node, rest: str, n: int):
     words = _split(rest, n)
     if len(words) > 1:
@@ -1321,7 +1370,7 @@ PREPARE = {
     "buy": _prep_count_item, "withdraw": _prep_count_item, "sell": _prep_item_count, "deposit": _prep_item_count,
     "choose": _prep_choose, "walk": _prep_walk, "key": _prep_key, "hold": _prep_hold, "wait": _prep_wait,
     "farm": _prep_farm, "say": _prep_say, "chat": _prep_chat, "use": _prep_use, "wait_until": _prep_wait_until,
-    "sound_watch": _prep_sound, "sound_mute": _prep_sound, "sound_wait": _prep_sound,
+    "wait_text": _prep_wait_text, "sound_watch": _prep_sound, "sound_mute": _prep_sound, "sound_wait": _prep_sound,
 }     # call, sub and stop take a name or a message, nothing more to check
 
 
@@ -1355,7 +1404,9 @@ class Runner:
         # `triggers off` anywhere at the top: the script carries its own Before/After steps
         self.own_lists = any(node.kind == "triggers" for node in self.main)
         self.vars: dict[str, Any] = dict(sound_received=False, sound_id=0, sound_x=0.0, sound_y=0.0,
-                                         sound_muted=False, sound_positioned=False, wait_met=False, used=False)
+                                         sound_muted=False, sound_positioned=False, wait_met=False, used=False,
+                                         text_received=False, text_line="", text_channel="")
+        self.chatted: collections.deque[str] = collections.deque(maxlen=50)    # chat's lines, for wait_text
         self.call_depth = 0
         self.watched: set[Node] = set()
         self.skipped_farms = 0          # farms in a row skipped as already done (SKIPPED_MOST)
@@ -2126,6 +2177,7 @@ class Runner:
         except (AgentError, OSError) as e:
             answer = str(e)
         if answer == "sent":
+            self.chatted.extend(chat.parts(text))
             b.log(_("{room}: {line}", room=name, line=text))
         else:
             b.log(_("line {n}: not sent to {room}: {why}", n=node.line, room=name, why=bosses.refused_why(answer)))
@@ -2153,6 +2205,21 @@ class Runner:
                 self.vars["wait_met"] = False
                 return
             b.sleep(min(WAIT_UNTIL_LOOK, left))
+
+    def _do_wait_text(self, node: Node, b: Bot, o: dict[str, Any]):
+        """Wait for a new line holding the text; `text_received`, `text_line` and `text_channel`
+        say what came. Only lines that arrive once this line has started count."""
+        self.vars.update(text_received=False, text_line="", text_channel="")
+        me = str(b.me().get("name") or getattr(b, "character", "") or "")
+        rooms = {number: room for room, number in CHAT_ROOMS.items()}
+        try:
+            listener = textwait.Listener(b, o["where"], rooms, me, self.chatted)
+            found = textwait.wait(listener, o["pattern"], o["secs"])
+        except textwait.Unreadable:
+            raise Stopped(_("line {n}: this game's lines can't be read: restart the game for the new agent",
+                            n=node.line), final=True) from None
+        if found is not None:
+            self.vars.update(text_received=True, text_line=found[0], text_channel=found[1])
 
     def _do_heal(self, node: Node, b: Bot, o: dict[str, Any]):
         key, name = b.potion("hp")
