@@ -26,6 +26,7 @@ final class Log {
 
     private static Path dir;
     private static int writes;
+    private static final String APP_VERSION = Log.class.getPackage().getImplementationVersion();
 
     /**
      * Several game clients can run at once, each with this agent, all writing into one folder. The
@@ -70,7 +71,11 @@ final class Log {
             if (parent != null && !Files.isDirectory(parent)) Files.createDirectories(parent);
             if (++writes % CHECK_EVERY == 0) roll(path);
             String stamped = TS.format(new Date(when)) + "  " + line + System.lineSeparator();
-            Files.write(path, stamped.getBytes("UTF-8"),
+            if (!Files.exists(path) || Files.size(path) == 0) {
+                stamped = "Versions: Uncle Farmer=" + (APP_VERSION == null ? "unknown" : APP_VERSION)
+                        + " | Agent=" + StateServer.VERSION + System.lineSeparator() + stamped;
+            }
+            Files.write(path, stamped.getBytes(Protocol.UTF8),
                     StandardOpenOption.CREATE, StandardOpenOption.APPEND);
         } catch (Throwable ignored) {
             // A logging failure must never reach the game.

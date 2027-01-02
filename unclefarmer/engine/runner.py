@@ -358,6 +358,13 @@ class Run(threading.Thread):
         self.on_log(line, speak, self)
 
     def run(self) -> None:
+        token = applog.agent_version.set(None)
+        try:
+            self._run()
+        finally:
+            applog.agent_version.reset(token)
+
+    def _run(self) -> None:
         """Connect, set up, run the plan or script, and whatever ends it, end it well: one step per
         method below. self.link and self.muted hold what the end has to undo even when the start
         failed half way (self.bot is None until the Bot exists)."""
@@ -365,6 +372,7 @@ class Run(threading.Thread):
         app = settings.load_app()
         try:
             bot = self._start(app)
+            applog.agent_version.set(getattr(bot, "agent_version", 0) or None)
             reason = self._play(bot) or reason
         except GameBroken as e:
             # The game is frozen: guarding or walking on would only look stuck, and closing the game
@@ -528,7 +536,7 @@ class Run(threading.Thread):
             raise WrongCharacter(_("The logged-in character changed before the job started."))
         # (after that check: no log file is made for a character the job was not meant for)
         self.log_path = applog.character_path(server, entity_id, character, snap["self"].get("class"))
-        applog.ensure_character(self.log_path)
+        applog.ensure_character(self.log_path, agent=agent)
         if not server and agent >= AGENT_SERVER:
             self._note_unknown_server(link, observed)
         if self._keyboard_errand() and self.profile and not settings.is_profile_of(observed, self.profile):
@@ -545,7 +553,7 @@ class Run(threading.Thread):
             settings.set_for_now(profile, self.for_now)      # (no save of the run writes these)
         if self.log_path is None and found.get("id") == entity_id and found.get("name") == character:
             self.log_path = applog.character_path(server, entity_id, character, found.get("class"))
-            applog.ensure_character(self.log_path)
+            applog.ensure_character(self.log_path, agent=agent)
         guard = self._arm(link, agent, profile, app)
         self.log(_("starting {what} as {name}", what=self.title, name=character), speak=True)
         bot = self._make_bot(link, profile, agent, guard, day_end, app)

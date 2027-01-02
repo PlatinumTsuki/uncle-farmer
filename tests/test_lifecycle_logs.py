@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 
-from unclefarmer import applog, paths
+from unclefarmer import applog, logversion, paths
 
 wx = pytest.importorskip("wx")
 
@@ -46,7 +46,8 @@ def test_a_clean_start_has_begin_each_stage_and_a_ready_end() -> None:
     with boot.step("settings"):
         pass
     assert boot.end("ready") is True
-    rows = lines("bootup.log")
+    header, *rows = lines("bootup.log")
+    assert header == logversion.header(logversion.versions()).rstrip()
     assert "INFO" in rows[0] and "[%d] BEGIN startup: Uncle Farmer 1.0" % os.getpid() in rows[0]
     assert rows[1].endswith("settings: started")
     assert "settings: done (" in rows[2]

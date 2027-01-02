@@ -313,6 +313,9 @@ final class HardeningTests {
             StateServer.logCommandFailure("pm 15241 what the player wrote: hello Bob", failure);
             StateServer.logCommandFailure("TYPE   hello Bob", new RuntimeException("hello Bob", new Error("hello Bob")));
             String log = agentLog(dir);
+            check(log.startsWith("Versions: Uncle Farmer=unknown | Agent=" + StateServer.VERSION
+                    + System.lineSeparator()), "version header starts the agent log");
+            check(log.indexOf("Versions:") == log.lastIndexOf("Versions:"), "only one version header");
             check(!log.contains("hello Bob"), "no word of a command or of an exception's message is logged");
             check(log.contains("command pm") && log.contains("command type"), "the verb is: " + log);
             check(log.contains("java.lang.IllegalStateException"), "and the kind of failure");
