@@ -731,6 +731,8 @@ Bag and supplies, Shards and Other items
 Script editor
   F1                  Script commands
   F5                  Check the script
+  Ctrl+F              Find a text
+  F3, Shift+F3        The next match, the one before
   Ctrl+S              Save
 """
 

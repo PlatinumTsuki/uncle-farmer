@@ -12,6 +12,7 @@ import pytest
 wx = pytest.importorskip("wx")
 
 from unclefarmer import i18n  # noqa: E402
+from unclefarmer.gui import main  # noqa: E402
 from unclefarmer.gui import scripts as gui_scripts  # noqa: E402
 
 SCRIPT = "# go\U0001F600 farm\ntravel 5121\nFarm minutes=5\n\nsay done farming\n"
@@ -154,6 +155,11 @@ def test_no_button_of_the_editor_is_squeezed_or_cut(frame: Any, code: str, monke
         assert d.text.GetSize().height > inside.height // 2          # the row leaves the text its room
     finally:
         d.Destroy()
+
+
+def test_the_keyboard_shortcuts_text_names_the_search_keys() -> None:
+    editor_keys = main.SHORTCUTS.partition("Script editor")[2]
+    assert "Ctrl+F" in editor_keys and "F3, Shift+F3" in editor_keys
 
 
 def test_altgr_f_is_left_to_the_text(editor: Any, monkeypatch: pytest.MonkeyPatch) -> None:
