@@ -8,7 +8,7 @@
 
 **Save on fares** (untested in game)
 
-- A new box in **Advanced, Travel**, off by default: **Pay a fare only when it saves a long walk**. A ride of 1,000 arnebia then counts as 600 more steps, so the bot walks when the ride would save little; it still pays when there is no other way.
+- A new box in **Advanced, Travel**, off by default: **Pay a fare only when it saves a long walk**. A ride of 1,000 arnebia then counts as 600 more steps, so the bot walks when the ride would save little; it still pays when there is no other way. A teleport stone, which is used up, then counts as 3,000 steps; the hearthstone counts nothing.
 
 **Remember exits that lead elsewhere** (untested in game)
 

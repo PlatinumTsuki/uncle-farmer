@@ -82,6 +82,10 @@ SPELL = 120             # a teleport skill: a 10 s channel, the map loading and 
 # "Pay a fare only when it saves a long walk" (SAVE_FARES_BOX, off by default): a ride that costs arnebia also
 # counts this many steps per arnebia (1,000 arnebia as 600 steps); a free one and one of unknown price none.
 FARE_STEPS = 0.6
+# A teleport stone is used up, and costs about this much to buy (the market's usual price is 4,000 to 5,000
+# arnebia): with the same box it weighs as a fare of that size, so a saved ride never costs a dearer stone.
+# The hearthstone is not used up and weighs nothing more.
+STONE_FARE = 5000
 
 # Where each square is: teleport stones, the hearthstone and city respawns land here (marker 1 of
 # the city's map; checked against the atlas reports).
@@ -1055,7 +1059,8 @@ def plan(here_map: int, here_cell: Sequence[float], goal_map: int, goal_cell: Se
     without it; avoid: transport ids, item names and spells that failed; arnebia:
     the arnebia on hand, so no ride is planned that the character can't pay for (None: not known,
     every ride counts as payable); save_fares: a ride that costs arnebia is taken only when it saves
-    enough walking (FARE_STEPS) - never left out, it is still taken when there is no other way.
+    enough walking (FARE_STEPS), and a teleport stone, which is used up, weighs as a fare too
+    (STONE_FARE) - neither is left out, each is still taken when there is no other way.
 
     Cached by every input that affects the answer - the map graph is static, and only the items in
     the bag and the settings change between calls. The bot's travel loop asks for the same plan
@@ -1205,7 +1210,7 @@ def _plan(here_map: int, here_cell: Sequence[float], goal_map: int, goal_cell: S
     # travel item from the bag, from right here.
     first = _walk_starts(here_map, here_cell, transport, avoid, team)
     if items:
-        first += _item_starts(here_map, bag, hearth_home, hearth_key, avoid, item_edges, hearth_item)
+        first += _item_starts(here_map, bag, hearth_home, hearth_key, avoid, item_edges, hearth_item, save_fares)
     if spells and cast_from is None:
         first += _spell_starts(here_map, here_cell, spells, avoid, item_edges)
     at_goal = _goal_test(goal_map, goal_cell)
@@ -1278,13 +1283,17 @@ def _walk_starts(here_map: int, here_cell: Sequence[float], transport: bool, avo
 
 
 def _item_starts(here_map: int, bag: Sequence[Row] | None, hearth_home: str | None, hearth_key: bool,
-                 avoid: Collection[Hashable], item_edges: Graph, hearth_item: str = HEARTHSTONE) -> list[Edge]:
+                 avoid: Collection[Hashable], item_edges: Graph, hearth_item: str = HEARTHSTONE,
+                 save_fares: bool = False) -> list[Edge]:
     """(cost, node, leg) for each travel item in the bag; item_edges gets the walks from where
-    each lands to that map's ports."""
+    each lands to that map's ports. save_fares: a stone weighs what it costs too (STONE_FARE)."""
     first: list[Edge] = []
+    hearth = hearth_item.strip() or HEARTHSTONE
     for item, pick, (lm, lx, ly), cost in item_options(bag, hearth_home, hearth_key, hearth_item):
         if item in avoid or lm == here_map:
             continue
+        if save_fares and item != hearth:
+            cost += round(FARE_STEPS * STONE_FARE)
         node: Node = ("i", item, lm, lx, ly)
         leg: Leg = {"do": "item", "item": item, "choose": pick, "dest": lm, "lands": [lx, ly]}
         first.append((cost, node, leg))

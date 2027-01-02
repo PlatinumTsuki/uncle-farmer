@@ -63,6 +63,39 @@ def test_only_rides_with_a_fare_weigh_and_none_is_left_out() -> None:
             assert after - before == pytest.approx(0.6 * price)
 
 
+STONES = [{"name": name, "count": 1} for name in travel.ITEMS]
+# (a map, where we stand there, the goal): the box off pays a ride, and a stone costs fewer steps than that
+# ride with its fare weighed - the stone, used up, is worth more than the fare
+RIDE_NOT_STONE = [((1707, (8, 8)), 1042), ((1083, (8, 15)), 5203), ((1128, (8, 1)), 1122),
+                  ((1161, (248, 2)), 1083)]
+
+
+def stones_of(legs: travel.Plan) -> list[str]:
+    return [leg["item"] for leg in legs or [] if leg["do"] == "item"]
+
+
+@pytest.mark.parametrize(("start", "goal"), RIDE_NOT_STONE)
+def test_a_saved_fare_never_costs_a_teleport_stone(start: tuple[int, tuple[int, int]], goal: int) -> None:
+    p = {"use_travel_items": True}
+    before = travel.plan_for_profile(p, start[0], start[1], goal, bag=STONES)
+    after = travel.plan_for_profile({**p, "save_fares": True}, start[0], start[1], goal, bag=STONES)
+    assert fares_of(before) and not stones_of(before)
+    assert after is not None and not stones_of(after)
+
+
+def test_a_stone_weighs_its_price_and_the_hearthstone_nothing() -> None:
+    bag = [*STONES, {"name": "Home stone", "count": 1}]
+
+    def costs(save_fares: bool) -> dict[tuple[Any, ...], float]:
+        edges = travel._item_starts(1041, bag, "moon square", False, set(), {}, "Home stone", save_fares)
+        return {(leg["item"], *leg["choose"]): cost for cost, _node, leg in edges if leg}
+
+    plain, weighed = costs(False), costs(True)
+    assert set(plain) == set(weighed)       # no stone is left out: it is still there when nothing else is
+    for key, cost in plain.items():
+        assert weighed[key] - cost == (0 if key[0] == "Home stone" else 0.6 * travel.STONE_FARE)
+
+
 def test_what_the_purse_cannot_pay_is_still_left_out() -> None:
     assert not fares_of(costed(LONG_GAIN, arnebia=10, save_fares=True)[0])
 
