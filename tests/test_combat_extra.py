@@ -568,6 +568,14 @@ def test_a_dispel_whose_debuff_went_by_itself_is_no_miss(clock: Clock) -> None:
     assert not as_kind(TB, s.b).lines
 
 
+def test_a_dispel_whose_page_would_not_turn_is_judged_by_nothing(clock: Clock) -> None:
+    s = dispelling()
+    s.flip_to = lambda want: False                     # type: ignore[method-assign]
+    s.slots = {1: [dict(s.slots[0][0], page=1)]}       # (on page 2, and the page 1 up)
+    assert s.dispel_now({"vitals": {"debuffs": 1, "age_ms": 0}}, clock.now) is None
+    assert s.dispel_try is None and s.no_dispel is None
+
+
 def test_a_dispel_nothing_would_report_is_judged_as_before(clock: Clock) -> None:
     s = dispelling("Mage", "Dispel Magic")            # never measured: it may go without a word
     assert try_dispel(s, clock) is not None

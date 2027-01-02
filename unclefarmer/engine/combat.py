@@ -1838,6 +1838,8 @@ class SkillBook:
         x = min(cands, key=lambda x: (x.get("mana_pct") or 99, x.get("cd") or 0))
         self.dispel_try, self.dispel_name = (now, n), x["name"]
         press = self.press_support(x, now, by_keys=True)
+        if press is None:
+            self.dispel_try = None     # (nothing pressed: nothing to judge)
         return press and (self.self_key(x), press[1])
 
     def _can_tell_a_cast(self, name: str) -> bool:
