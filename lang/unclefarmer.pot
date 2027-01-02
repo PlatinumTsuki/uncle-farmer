@@ -4372,6 +4372,9 @@ msgstr ""
 msgid "Once"
 msgstr ""
 
+msgid "One e&xtra try at a corpse an attack cut off"
+msgstr ""
+
 msgid "One item is disabled: Run, Disabled items lists it."
 msgstr ""
 
@@ -7648,6 +7651,9 @@ msgid ""
 msgstr ""
 
 msgid "an announcement about the server wasn't understood: {line}"
+msgstr ""
+
+msgid "an attack cut the harvest of {name} - once more after the fight"
 msgstr ""
 
 msgid "and {n} more"

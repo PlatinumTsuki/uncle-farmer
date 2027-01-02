@@ -4546,6 +4546,9 @@ msgstr "{map}: {who}"
 msgid "Once"
 msgstr "Bir kez"
 
+msgid "One e&xtra try at a corpse an attack cut off"
+msgstr "&Saldırının yarıda kestiği cesedi bir kez daha dene"
+
 msgid "One item is disabled: Run, Disabled items lists it."
 msgstr "Bir öğe devre dışı: Çalıştır, Devre dışı öğeler onu listeler."
 
@@ -8063,6 +8066,9 @@ msgstr ""
 
 msgid "an announcement about the server wasn't understood: {line}"
 msgstr "sunucuyla ilgili bir duyuru anlaşılamadı: {line}"
+
+msgid "an attack cut the harvest of {name} - once more after the fight"
+msgstr "bir saldırı {name} hasadını yarıda kesti - dövüşten sonra bir kez daha"
 
 msgid "and {n} more"
 msgstr "ve {n} tane daha"

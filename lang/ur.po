@@ -4565,6 +4565,9 @@ msgstr "{map} par: {who}"
 msgid "Once"
 msgstr "Aik baar"
 
+msgid "One e&xtra try at a corpse an attack cut off"
+msgstr "Attack se ruki hui corpse par ek aur koshish kare&n"
+
 msgid "One item is disabled: Run, Disabled items lists it."
 msgstr "Ek item band hai: Chalayein, Band kiye gaye items mein hai."
 
@@ -8111,6 +8114,9 @@ msgstr ""
 
 msgid "an announcement about the server wasn't understood: {line}"
 msgstr "server ke bare mein ek announcement samajh nahi aayi: {line}"
+
+msgid "an attack cut the harvest of {name} - once more after the fight"
+msgstr "attack ne {name} ki harvest rok di - larai ke baad ek aur koshish"
 
 msgid "and {n} more"
 msgstr "aur {n} mazeed"

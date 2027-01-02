@@ -645,6 +645,10 @@ Other players race for a chest, so when it is still there after **Open the chest
 
 You can turn this off in **Advanced → Fighting**: untick **Open the chests that turn up while farming**. The search for an announced chest has its own box there, **Look for a chest the game announces on the map**, with the minutes to look for it (5 by default).
 
+### Harvesting corpses
+
+With **Harvest the monsters we kill with the learned Draw Blood, Skinning or Cut Flesh** ticked (Character → Settings → Fighting), the bot uses that skill between fights on the fresh corpses of the monsters it killed, while your Vitality lasts. An attack comes first: the corpse it cut the walk or the harvest of is left, unless you also tick **One extra try at a corpse an attack cut off** (off by default), which takes it up once more after the fight, if it is still fresh.
+
 ### Demonized elites
 
 Some maps have "demonized" elites (demonized Boar, demonized black bear, demonized Water Elf...), much

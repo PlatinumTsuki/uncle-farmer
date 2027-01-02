@@ -4567,6 +4567,9 @@ msgstr "Em {map}: {who}"
 msgid "Once"
 msgstr "Uma vez"
 
+msgid "One e&xtra try at a corpse an attack cut off"
+msgstr "Tent&ar de novo um cadáver que um ataque interrompeu"
+
 msgid "One item is disabled: Run, Disabled items lists it."
 msgstr "Um item está desativado: Executar, Itens desativados o lista."
 
@@ -8124,6 +8127,10 @@ msgstr ""
 
 msgid "an announcement about the server wasn't understood: {line}"
 msgstr "um anúncio sobre o servidor não foi entendido: {line}"
+
+msgid "an attack cut the harvest of {name} - once more after the fight"
+msgstr ""
+"um ataque interrompeu a coleta de {name} - nova tentativa depois da luta"
 
 msgid "and {n} more"
 msgstr "e mais {n}"

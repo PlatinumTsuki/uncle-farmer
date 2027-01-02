@@ -734,3 +734,115 @@ def test_another_s_corpse_waits_for_the_fight() -> None:
     theirs(g, -40)
     g.hostile = {-9}
     assert harvest(g) is False and g.sent == []
+
+
+# ---------------------------------------------------------------- an attack cuts the harvest (corpse_retry)
+class Struck(Game):
+    """A monster comes at us as the cast goes out, which the server then doesn't answer."""
+
+    strikes = True
+
+    def cast(self, skill: int, target: int) -> str:
+        if not self.strikes:
+            return super().cast(skill, target)
+        self.hostile = {-9}
+        return "cast %d %d" % (skill, target)
+
+    def fought(self) -> None:
+        self.hostile = set()
+        self.strikes = False
+
+
+def cut_one(**profile: Any) -> Struck:
+    g = Struck()
+    g.p.update(corpse_retry=True, **profile)
+    g.kill(-7)
+    assert harvest(g) is True
+    assert corpses.state(as_bot(g)).harvested == 0
+    return g
+
+
+def test_a_cut_harvest_is_left_unless_asked() -> None:
+    g = Struck()
+    g.kill(-7)
+    assert harvest(g) is True
+    g.fought()
+    assert harvest(g) is False
+    assert "once more" not in g.text()
+
+
+def test_a_cut_harvest_is_taken_again_after_the_fight() -> None:
+    g = cut_one()
+    assert "an attack cut the harvest of Wolf - once more after the fight" in g.text()
+    assert harvest(g) is False                        # the fight first
+    g.fought()
+    assert harvest(g) is True
+    st = corpses.state(as_bot(g))
+    assert st.harvested == 1 and st.misses == 0
+    assert g.casts_sent() == ["cast 21 -7"] * 2       # the cut one, then the one that harvested
+    assert harvest(g) is False
+
+
+def test_cut_twice_it_is_left() -> None:
+    g = cut_one()
+    g.hostile = set()
+    assert harvest(g) is True                         # the second try, cut too
+    g.fought()
+    assert harvest(g) is False
+    assert g.text().count("once more after the fight") == 1
+
+
+def test_a_corpse_that_dried_in_the_fight_is_not_taken() -> None:
+    g = cut_one()
+    g.fought()
+    g.entities[0]["hp"] = -2
+    assert harvest(g) is False
+
+
+def test_the_same_id_killed_again_gets_its_own_second_try() -> None:
+    g = cut_one()
+    g.hostile = set()
+    assert harvest(g) is True
+    g.fought()
+    g.clock.now += corpses.FRESH + 1
+    g.entities.clear()
+    g.kill(-7)
+    g.strikes = True
+    assert harvest(g) is True
+    assert g.text().count("once more after the fight") == 2
+
+
+def test_another_s_cut_corpse_counts_once_toward_the_others() -> None:
+    g = Struck()
+    g.p.update(corpse_retry=True, corpse_all=True)
+    theirs(g, -40)
+    assert harvest(g) is True
+    assert corpses.state(as_bot(g)).others == 0
+    g.fought()
+    assert harvest(g) is True
+    assert corpses.state(as_bot(g)).others == 1 and corpses.state(as_bot(g)).harvested == 1
+
+
+def test_a_walk_an_attack_cut_is_walked_again() -> None:
+    g = Game()
+    g.p["corpse_retry"] = True
+    g.kill(-7, x=112)
+    g.walk_reaches = False
+
+    def strike() -> None:
+        g.hostile = {-9}
+    g.on_walk = strike
+    assert harvest(g) is True and g.sent == []
+    assert "not reached on foot" not in g.text()
+    g.hostile, g.walk_reaches, g.on_walk = set(), True, None
+    assert harvest(g) is True and g.casts_sent() == ["cast 21 -7"]
+
+
+def test_a_walk_that_failed_with_nothing_attacking_is_not_walked_again() -> None:
+    g = Game()
+    g.p["corpse_retry"] = True
+    g.kill(-7, x=112)
+    g.walk_reaches = False
+    assert harvest(g) is True
+    assert "left the corpse of Wolf: not reached on foot" in g.text()
+    assert harvest(g) is False

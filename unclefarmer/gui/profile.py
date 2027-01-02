@@ -352,11 +352,13 @@ class ProfileDialog(Dialog):
             _("Harvest every fresh corpse in sight, not &just our kills (ours first; others only within {reach} "
               "steps, up to {most} after each kill)", reach="%g" % corpses.OTHERS_REACH,
               most="%g" % corpses.OTHERS_MOST), p.get("corpse_all", False))
+        self.corpse_retry = f.check(_("One e&xtra try at a corpse an attack cut off"), p.get("corpse_retry", False))
 
         def corpse_on(_e: object = None) -> None:
             on = self.corpse_skill.GetValue()
             self.corpse_walk.Enable(on)
             self.corpse_all.Enable(on)
+            self.corpse_retry.Enable(on)
         self.corpse_skill.Bind(wx.EVT_CHECKBOX, lambda e: (e.Skip(), corpse_on()))
         corpse_on()
         f = group(panel, box, _("Experience cards to keep running while farming (the strongest ticked one in the bag "
@@ -1007,6 +1009,7 @@ class ProfileDialog(Dialog):
         p["corpse_keep_vitality"] = self.corpse_vitality.GetValue()
         p["corpse_walk"] = self.corpse_walk.GetValue()
         p["corpse_all"] = self.corpse_all.GetValue()
+        p["corpse_retry"] = self.corpse_retry.GetValue()
         p["xp_cards"] = [kind for kind, box in self.xp_cards if box.GetValue()]
         p["xp_card_pause"] = self.xp_card_pause.GetValue()
         p["stop_on_drop_time"] = self.drop_stop.GetValue()

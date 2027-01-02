@@ -36,7 +36,8 @@ boolean) and game.i.a(int, short, int, boolean) read with javap 2026-11-11):
     our cast waited is no miss of ours.
 
 So, between fights and with nothing attacking us or our pet: the nearest fresh corpse of a
-monster we killed in the last minute gets the skill, once per corpse - one within harvesting range
+monster we killed in the last minute gets the skill, once per corpse (with corpse_retry, once more
+when an attack cut the walk or the cast) - one within harvesting range
 from where we stand, else (corpse_walk) one we walk up to, not near a boss. Corpses left because
 they are too far are logged once per run, so a run that harvests little says why. It stops for the run when
 Vitality is down to the player's mark (corpse_keep_vitality; 0: until it runs out) or the game says
@@ -83,6 +84,8 @@ class Harvest:
     skill_id: int = 0             # ... its id in the game
     off: str = ""                 # why it is over for this run ("" while on)
     done: dict[int, float] = field(default_factory=lambda: {})   # corpse id -> when we tried it
+    retried: dict[int, float] = field(default_factory=lambda: {})    # corpse id -> the death an attack's cut
+    #                               harvest was queued again for (corpse_retry: once each)
     misses: int = 0               # casts in a row that brought no report
     rest_until: float = 0.0
     harvested: int = 0
@@ -337,6 +340,8 @@ def _prune(st: Harvest, now: float) -> None:
     """Keep the per-corpse notes small over a long run."""
     if len(st.done) > 500:
         st.done = {k: t for k, t in st.done.items() if now - t < FRESH}
+    if len(st.retried) > 500:
+        st.retried = {k: t for k, t in st.retried.items() if now - t < FRESH}
     if len(st.far) > 500:
         st.far = {k: t for k, t in st.far.items() if now - t < FRESH}
     if len(st.seen_dead) > 500:
@@ -418,7 +423,8 @@ def _await(b: Bot, st: Harvest, got: dict[str, Any], since: int, me_id: int | No
             b.log(_("{skill}: {name}", skill=_(skill), name=got.get("name") or _("a monster")))
             return
         if not st.room and b.attackers():
-            return                # something came at us: the fight first, this corpse is left
+            _cut(b, st, got)      # something came at us: the fight first, this corpse left (or taken after it)
+            return
     now_e = next((e for e in b.snap().get("entities", []) if e.get("id") == got["id"]), None)
     if now_e is None or now_e.get("hp") != 0:
         # harvested by someone else meanwhile (a race for another's corpse), or gone: no miss of ours
@@ -451,10 +457,29 @@ def _walk_up(b: Bot, st: Harvest, got: dict[str, Any]) -> tuple[dict[str, Any], 
         _left(b, st, _("harvested by someone else, or dried, before we got there"), got)
         return None
     if "x" not in me or math.hypot(now_e["x"] - me["x"], now_e["y"] - me["y"]) > REACH:
-        _left(b, st, _("not reached on foot"), got)
+        if not ((b.attackers() or b.pet_attackers()) and _cut(b, st, got)):
+            _left(b, st, _("not reached on foot"), got)
         return None
     st.walked += 1
     return now_e, me
+
+
+def _cut(b: Bot, st: Harvest, got: dict[str, Any]) -> bool:
+    """An attack cut the walk to this corpse or its harvest: with corpse_retry it is taken again after
+    the fight, once for each death (if still fresh, which the next look checks). True when it is."""
+    if st.room or not b.p.get("corpse_retry", False):
+        return False
+    mid = int(got["id"])
+    counted: dict[int, float] = getattr(b, "counted", {}) or {}
+    death = counted[mid] if ours(b, mid) else st.seen_dead.get(mid, 0.0)    # which one (ids come back)
+    if st.retried.get(mid) == death:
+        return False
+    st.retried[mid] = death
+    st.done.pop(mid, None)
+    if not ours(b, mid):
+        st.others = max(0, st.others - 1)     # the same corpse, not one more of the others'
+    b.log(_("an attack cut the harvest of {name} - once more after the fight", name=got.get("name") or _("a monster")))
+    return True
 
 
 def _left(b: Bot, st: Harvest, why: str, got: dict[str, Any]) -> None:

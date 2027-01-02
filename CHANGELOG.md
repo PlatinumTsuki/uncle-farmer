@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**A second try at a corpse an attack cut off** (untested in game)
+
+- A new box, **One extra try at a corpse an attack cut off** (Character settings, Fighting; off by default): a walk to a corpse or a harvest cut by an attack is taken up once more after the fight, while the corpse is fresh.
+
 **A chest next to you, even when attacked** (untested in game)
 
 - A new box, **Open a chest next to me even when attacked** (Advanced settings, Fighting; off by default), with the HP percent it needs (70): a chest within 4 steps is opened while monsters hit you, with no boss near, once; then the fight. HP falling under the mark on the way drops it.
