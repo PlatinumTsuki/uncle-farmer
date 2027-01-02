@@ -388,9 +388,10 @@ def step_text(s: dict[str, Any], several: bool = True) -> str:
             bits.append(_("{n} minutes", n=s["minutes"]))
         if s.get("kills"):
             bits.append(_("{n} kills", n=s["kills"]))
-        if s.get("drop_minutes"):
-            bits.append(_("{n} minutes of drop time", n=s["drop_minutes"]))
-        if not s.get("minutes") and not s.get("kills") and not s.get("drop_minutes"):
+        share = plans.drop_share(s)       # (none on a dungeon spot: it spends no drop time)
+        if share:
+            bits.append(_("{n} minutes of drop time", n=share))
+        if not s.get("minutes") and not s.get("kills") and not share:
             bits.append(_("until the plan stops"))
     bits.append({"random": _("random"), "full": _("full loop"), "quick": _("quick loop"),
                  "short": _("short loop"), "points": _("{n} own points", n=len(s.get("points") or []))
