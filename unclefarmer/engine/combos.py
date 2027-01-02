@@ -64,9 +64,6 @@ RESET_WINDOW = 8.0       # a skill whose cooldown a critical hit just ended is p
 ON_MARGIN = 1.5          # a skill kept on the target is cast again this long before it runs out
 RELEASE_CAP = 99         # a release rule that gives no "cap" builds without one
 
-# Talents name skills by the names the skill list uses, except here.
-ALIASES: dict[str, str] = {"Divine Whip": "Mind Whip"}   # the Priest's only whip; the talent's own text calls it this
-
 RULES: list[Rule] = [
     # Warrior
     {"talent": "Cleave Combo", "then": ("Cleave", "Sweep Attack"), "wait": True},   # +15% Sweep Attack
@@ -169,12 +166,13 @@ def damage_bonus(talents: Collection[str], on_keys: Collection[str]) -> dict[str
     Lance Damage", "increasing 12% Blade Strike damage"): a tie-break between similar skills."""
     from .combat import talent_texts
     out: dict[str, int] = {}
+    names = classplay.all_talent_names()     # (where a talent's text calls a skill otherwise than the list)
     for name, text in talent_texts().items():
         if name not in talents:
             continue
         for pct, skill in re.findall(r"increas\w* (\d+)% ([A-Z][\w' ]+?) damage", text, re.I):
             name = str(skill).strip()
-            name = ALIASES.get(name, name)
+            name = names.get(name, name)
             if name in on_keys:
                 out[name] = out.get(name, 0) + int(pct)
     return out

@@ -38,6 +38,10 @@ A profile holds what the skill texts alone can't say:
                  class, combos on or off.
   spare_inside   every_fight skills that in a dungeon wait for a hard fight, as the general rule has
                  them: their long cooldown is kept for the bosses (Winter Horn).
+  free_heals     skills whose form lets the heals cost no magic for as long as their text says (the
+                 Priest's Soul of Redemption): a heal the MP can't pay for is still pressed then.
+  talent_names   {the name a talent's text calls a skill by: its name in the skill list}, where the two
+                 differ (the Priest's Mind Whip is "Divine Whip" there).
   combo_channels channels a combo of the class can free of their channel (the Elf's Blazing Combo
                  for Pyroblast and Blazing Storm): no check of the monsters' swings, no press burst,
                  ready and pressed past their range once freed - combos on or off, as before.
@@ -145,6 +149,8 @@ class ClassPlay:
     fire: type[ElfFire] | None = None
     unheard: tuple[str, ...] = ()
     spare_inside: tuple[str, ...] = ()
+    free_heals: tuple[str, ...] = ()
+    talent_names: Mapping[str, str] = field(default_factory=dict[str, str])
 
     def use(self, skill: str) -> Use:
         return self.uses.get(skill, AUTO)
@@ -230,6 +236,8 @@ PRIEST = ClassPlay(
         {"talent": "Divine Whip", "while_on": ("Divine Nova", "Mind Whip"), "lasts": 15.0},
     ),
     flight=(("Concentrated Will", AT_ONCE), ("Divine Protection", HELD)),
+    free_heals=("Soul of Redemption",),           # "without costing mana", for its 10 s
+    talent_names={"Divine Whip": "Mind Whip"},    # the Priest's only whip; the talent's own text calls it this
 )
 
 WITCHER = ClassPlay(        # the game's Sorceress (study: reponses 2026-12-08-etude-sorciere)
@@ -476,3 +484,8 @@ def kept(play: ClassPlay, talents: Collection[str]) -> set[str]:
 
 def all_sounds() -> dict[str, int]:
     return {name: n for p in PLAYS.values() for name, n in p.sounds.items()}
+
+
+def all_talent_names() -> dict[str, str]:
+    """Every class's talent_names (a talent's text names its own class's skills only)."""
+    return {said: name for p in PLAYS.values() for said, name in p.talent_names.items()}

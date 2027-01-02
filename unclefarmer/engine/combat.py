@@ -866,9 +866,9 @@ class SkillBook:
         return not self._heals_free(now)
 
     def _heals_free(self, now: float) -> bool:
-        """Is a skill of ours on whose form heals cost no magic (Soul of Redemption, 10 seconds)?"""
-        return any("without costing mana" in x.get("text", "").lower()
-                   and now - self.used.get(self.cd_group(x), -math.inf) < (self.duration(x) or 0)
+        """Is a skill of ours on whose form heals cost no magic (classplay free_heals)?"""
+        free = self.class_play.free_heals
+        return any(x["name"] in free and now - self.used.get(self.cd_group(x), -math.inf) < (self.duration(x) or 0)
                    for row in self.slots.values() for x in row)
 
     def ready(self, s: Skill, now: float) -> bool:

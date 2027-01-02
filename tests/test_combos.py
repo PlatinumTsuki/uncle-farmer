@@ -29,6 +29,15 @@ def test_every_rule_has_one_kind_and_a_description() -> None:
     assert all(": " in line for line in combos.SAY.values() if ":" in line), combos.SAY
 
 
+def test_a_talent_calling_mind_whip_by_another_name_adds_to_mind_whip(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The Priest's talent texts call Mind Whip "Divine Whip"."""
+    def texts() -> dict[str, str]:
+        return {"Lash": "Increase 12% Divine Whip damage"}
+    monkeypatch.setattr(combat, "talent_texts", texts)
+    assert combos.damage_bonus({"Lash"}, {"Mind Whip"}) == {"Mind Whip": 12}
+    assert combos.damage_bonus({"Lash"}, {"Retribution"}) == {}
+
+
 def test_only_activated_talents_count() -> None:
     sk = {"talents": [{"name": "Cleave Combo", "b": 1}, {"name": "Steady Hands", "b": 0}]}
     assert combos.active_talents(sk) == {"Cleave Combo"}
