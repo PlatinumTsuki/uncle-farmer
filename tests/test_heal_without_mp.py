@@ -319,8 +319,9 @@ def test_our_heal_isnt_pressed_without_the_magic_and_is_as_soon_as_there_is(
 
 
 def test_a_dispel_still_goes_without_the_magic_for_the_heal(clock: Clock) -> None:
+    """The dispel waits for its own cost (Holy Light 1%), not for the heal's (Heal 2%)."""
     b, sb = priest()
-    magic(b, NONE)
+    magic(b, (1500.0, 100000.0))
     me: dict[str, Any] = {"id": 1, "x": 5.0, "y": 5.0, "hp": 60000, "maxhp": 100000,
                           "vitals": {"debuffs": 1, "age_ms": 0}}
     press = sb.support(me, clock.now)
