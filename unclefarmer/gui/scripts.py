@@ -165,6 +165,8 @@ class ScriptDialog(Dialog):
         """Select the match next to the box's position and say its line (later: after that many ms)."""
         text = self.text.GetValue()
         found = find_in(text, self.wanted, from_box(text, position), back)
+        if self.saying is not None:
+            self.saying.Stop()          # a line still waiting is about the match before
         if found is None:
             info(self, _("{what} not found", what=self.wanted))
             self.text.SetFocus()
@@ -176,8 +178,6 @@ class ScriptDialog(Dialog):
         said = _("line {n}: {msg}", n=number, msg=text.split("\n")[number - 1].strip())
         if wrapped:
             said = "%s, %s" % (_("from the bottom") if back else _("from the top"), said)
-        if self.saying is not None:
-            self.saying.Stop()          # a line still waiting is about the match before
         if later > 0:
             self.saying = wx.CallLater(later, speech.speak, said)
         else:
