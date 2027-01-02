@@ -17,7 +17,7 @@ from unclefarmer.engine import resume, script as S
 from unclefarmer.engine.botparts.base import RestartGame
 from unclefarmer.engine.runner import Run
 from unclefarmer.gui import agentfix
-from unclefarmer.gui.mainparts import alerts, carryon as carry_part
+from unclefarmer.gui.mainparts import alerts, carryon as carry_part, runs as runs_part
 
 HERO = settings.character_profile("Hero", 1, "S1")
 
@@ -277,6 +277,15 @@ class Window(types.SimpleNamespace):
     def refresh_games(self) -> None: ...
     def update_buttons(self) -> None: ...
 
+    def restarting_game(self, pid: int) -> bool:
+        return carry_part.CarryOnMixin.restarting_game(cast(Any, self), pid)
+
+    def cancel_restart(self, pid: int) -> bool:
+        return carry_part.CarryOnMixin.cancel_restart(cast(Any, self), pid)
+
+    def cancel_carry_on(self, key: str | None = None) -> bool:
+        return carry_part.CarryOnMixin.cancel_carry_on(cast(Any, self), key)
+
     def item_label(self, item: tuple[str, str]) -> str:
         return item[1]
 
@@ -298,7 +307,7 @@ def window(monkeypatch: pytest.MonkeyPatch, running: tuple[int, ...] = (7,), lef
             later.append(then)
     monkeypatch.setattr(agentfix, "close_then", close_then)
     monkeypatch.setattr(gameinstall, "running_games", returning([(pid, "C:/Game") for pid in running]))
-    frame = Window(destroyed=False, killing_games=set(), s={}, items=[("script", "Again")], games=[])
+    frame = Window(destroyed=False, killing_games=set(), s={}, items=[("script", "Again")], games=[], runs={})
     frame.later = later
     return frame, closed
 
@@ -342,6 +351,38 @@ def test_stop_every_bot_while_it_closes_keeps_it_closed(monkeypatch: pytest.Monk
     frame.later[0]([])
     assert frame.carried == [] and resume.get(HERO) is None
     assert "won't be opened again" in frame.said[-1]
+
+
+def test_stop_on_the_game_while_it_closes_keeps_it_closed(monkeypatch: pytest.MonkeyPatch) -> None:
+    frame, _closed = window(monkeypatch, close=False)
+    assert not runs_part.stoppable(frame, 7)
+    revive(frame, ended())
+    assert runs_part.stoppable(frame, 7) and not runs_part.stoppable(frame, 8)
+    runs_part.RunsMixin.stop(cast(Any, frame), 8)          # another game's Stop: nothing of this one
+    assert runs_part.stoppable(frame, 7) and resume.get(HERO) is not None
+    runs_part.RunsMixin.stop(cast(Any, frame), 7)
+    assert "won't be opened again" in frame.said[-1] and resume.get(HERO) is None
+    assert not runs_part.stoppable(frame, 7)
+    frame.later[0]([])
+    assert frame.carried == []
+
+
+def test_closing_the_game_by_force_while_it_restarts_keeps_it_closed(monkeypatch: pytest.MonkeyPatch) -> None:
+    frame, _closed = window(monkeypatch, close=False)
+    revive(frame, ended())
+    carry_part.forget_look(frame, 7)
+    assert "won't be opened again" in frame.said[-1] and resume.get(HERO) is None
+    frame.later[0]([])
+    assert frame.carried == []
+
+
+def test_once_closed_the_game_has_nothing_left_for_stop(monkeypatch: pytest.MonkeyPatch) -> None:
+    frame, _closed = window(monkeypatch)
+    revive(frame, ended())
+    assert not runs_part.stoppable(frame, 7) and len(frame.carried) == 1
+    said = len(frame.said)
+    runs_part.RunsMixin.stop(cast(Any, frame), 7)
+    assert len(frame.said) == said and resume.get(HERO) is not None
 
 
 def test_stop_before_the_window_hears_of_it_keeps_it_closed(monkeypatch: pytest.MonkeyPatch) -> None:

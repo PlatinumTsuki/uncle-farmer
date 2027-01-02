@@ -403,14 +403,16 @@ def owner_note(frame: object, pid: int | None, remote: bool = False) -> str:
 
 
 def stoppable(frame: object, pid: int | None) -> bool:
-    """Stop has something to stop on that game: a run, a chain or transfer between its runs, or a look at
-    the silent game of a lost run - or anywhere, a script waiting for its character's game (there may be
-    no game yet), or a chain whose lost game is gone and not replaced yet."""
+    """Stop has something to stop on that game: a run, a chain or transfer between its runs, a look at
+    the silent game of a lost run, or a game closing for restart_game - or anywhere, a script waiting for
+    its character's game (there may be no game yet), or a chain whose lost game is gone and not replaced
+    yet."""
     if getattr(frame, "login_starts", None) or chain_hook(frame, "chain_between_games"):
         return True
     return pid is not None and (pid in getattr(frame, "runs", {}) or bool(chain_hook(frame, "chain_active", pid))
                                 or bool(chain_hook(frame, "transfer_active", pid))
-                                or bool(chain_hook(frame, "looking_at_game", pid)) or idle_wait(frame, pid) is not None)
+                                or bool(chain_hook(frame, "looking_at_game", pid))
+                                or bool(chain_hook(frame, "restarting_game", pid)) or idle_wait(frame, pid) is not None)
 
 
 def game_busy(frame: Any, pid: int, profile: str | None) -> str | None:
@@ -1140,6 +1142,7 @@ class RunsMixin(FrameParts):
         if which is not None:
             cancel_follow_walks(self, which)    # a walk of the follow key is no run
             looked = bool(chain_hook(self, "cancel_silent_look", which))    # nor a look at a lost run's game
+            looked = bool(chain_hook(self, "cancel_restart", which)) or looked      # or a game closing to restart
         if run:
             chain_hook(self, "cancel_shutdown")
             self.say(_("Stopping"), run)

@@ -46,6 +46,16 @@ def _closing(frame: Any) -> set[str]:
     return keys
 
 
+def _restarting(frame: Any) -> dict[int, str]:
+    """{pid: character} of the games being closed for a script's restart_game: Stop on one keeps it
+    closed (_closing holds the character too)."""
+    games: dict[int, str] | None = getattr(frame, "carry_restarting", None)
+    if games is None:
+        games = {}
+        frame.carry_restarting = games
+    return games
+
+
 def _closing_items(frame: Any) -> dict[str, Item]:
     """What each character being closed or looked at (_closing) was running."""
     items: dict[str, Item] | None = getattr(frame, "carry_closing_items", None)
@@ -232,9 +242,10 @@ def _on_worker(look: Callable[[], bool], then: Callable[[bool], None]) -> None:
 
 
 def forget_look(frame: Any, pid: int) -> None:
-    """The player ends that game's program while its silent link is being looked at: as for a running bot's
-    game closed that way, its run isn't carried on, and the game isn't opened again."""
-    key = _looking(frame).pop(pid, None)
+    """The player ends that game's program while its silent link is being looked at, or while it is closing
+    for restart_game: as for a running bot's game closed that way, its run isn't carried on, and the game
+    isn't opened again."""
+    key = _looking(frame).pop(pid, None) or _restarting(frame).pop(pid, None)
     if key is None or key not in _closing(frame):
         return
     _closing(frame).discard(key)
@@ -277,6 +288,15 @@ class CarryOnMixin(FrameParts):
         """Stop on a game whose silent link is being looked at: that character's lost run won't carry on."""
         key = _looking(self).get(pid)
         return key is not None and self.cancel_carry_on(key)
+
+    def restarting_game(self, pid: int) -> bool:
+        """That game is being closed for a script's restart_game."""
+        return _restarting(self).get(pid) in _closing(self)
+
+    def cancel_restart(self, pid: int) -> bool:
+        """Stop on a game being closed for restart_game: it stays closed."""
+        key = _restarting(self).pop(pid, None)
+        return key is not None and key in _closing(self) and self.cancel_carry_on(key)
 
     def drop_silent_look(self, pid: int, character: str | None) -> None:
         """A run is starting in that game, or for that character, while its silent link is looked at: the
@@ -508,8 +528,8 @@ class CarryOnMixin(FrameParts):
 
     def _restart_for_script(self, run: Run) -> None:
         """A script's restart_game: its game is closed as by its close button, a game is opened and
-        logged in to, and the script starts again from its first line. Stop every bot keeps it closed,
-        and Uncle Farmer closing leaves the place for its next start."""
+        logged in to, and the script starts again from its first line. Stop on it, or Stop every bot,
+        keeps it closed, and Uncle Farmer closing leaves the place for its next start."""
         key, row = run.profile, run.restart_row
         item: Item = (run.kind, run.title)
         if self.destroyed or run.app_closing:
@@ -526,13 +546,17 @@ class CarryOnMixin(FrameParts):
         count, most = run.restart_count
         self.say(_("{name}: closing the game and opening it again, as the script asked ({n} of {most} today). "
                    "Stop every bot (Ctrl+Shift+S) keeps it closed.", name=name, n=count, most=most), event=True)
-        _closing(self).add(key)        # Stop every bot cancels it while the game is being closed
+        _closing(self).add(key)        # Stop and Stop every bot cancel it while the game is being closed
         _closing_items(self)[key] = item
+        _restarting(self)[run.pid] = key
+        chain_hook(self, "update_buttons")                  # (Stop is for this too)
 
         def then(left: list[int]) -> None:
+            _restarting(self).pop(run.pid, None)
             if self.destroyed or key not in _closing(self):
-                return                  # cancelled meanwhile (Stop every bot)
+                return                  # cancelled meanwhile (Stop, or Stop every bot)
             _closing(self).discard(key)
+            chain_hook(self, "update_buttons")
             if run.pid in left:
                 _forget_place(key, item)
                 self.say(_("{name}'s game wouldn't close, so {what} isn't started again.", name=name,

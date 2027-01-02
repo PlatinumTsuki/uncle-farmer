@@ -16,7 +16,7 @@
 
 **A script can restart its game** (untested in game)
 
-- A new command, `restart_game`: the game closes, is opened again and logged in to, and the script starts over from its first line; 3 times a game day for a character at most (`max=` 1 to 5). It is refused, with the reason, in a dungeon, under attack, in `on_stop`, a Before or After farming step, a chain or a transfer.
+- A new command, `restart_game`: the game closes, is opened again and logged in to, and the script starts over from its first line; 3 times a game day for a character by default (`max=` allows 1 to 5). It is refused, with the reason, in a dungeon, under attack, in `on_stop`, a Before or After farming step, a chain or a transfer. Stop on that game, or Stop every bot, while the game is closing keeps it closed.
 
 **Favorite plans and scripts** (untested in game)
 

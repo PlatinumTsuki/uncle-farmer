@@ -408,7 +408,7 @@ The game closes as with its close button, a new one is opened and logged in to, 
 
 So that a script can't restart for ever, a character gets 3 restarts per game day by default; `max=` allows 1 to 5 (the count is shared by all `restart_game` lines). These are apart from the restarts of a lost game. It needs **Open the game again** ticked in **File → Settings → Farming day**, and an account the bot can log in to by itself.
 
-The line is passed over, with the reason said once, and the script goes on: in a dungeon or a wedding hall, while something is attacking, in `on_stop`, in a Before or After farming step, in a character chain or an Arnebia transfer, when the setting is off, when the account isn't known, or when the day's limit is reached. **Stop** or **Stop every bot** while the game is closing keeps it closed.
+The line is passed over, with the reason said once, and the script goes on: in a dungeon or a wedding hall, while something is attacking, in `on_stop`, in a Before or After farming step, in a character chain or an Arnebia transfer, when the setting is off, when the account isn't known, or when the day's limit is reached. **Stop** on that game, or **Stop every bot**, while the game is closing keeps it closed; once it is closed and waits to be opened again, only **Stop every bot** does.
 
 A `restart_game` line outside any condition runs again each time the script starts over, until the limit is reached. Put it behind a condition of your own, for example:
 
