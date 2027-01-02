@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Skip one scheduled time** (untested in game)
+
+- In **Run, Schedules**, a schedule waiting for its game has a button and a menu entry **Skip this time**: only that time is skipped, and the next ones run as before.
+
 **More for scripts** (untested in game)
 
 - A new value, `xp_left`: the experience the next level still needs (-1 when it isn't known or at the top level), e.g. `stop_when xp_left >= 0 and xp_left < 100000`. A script that already uses that name for its own value keeps it.

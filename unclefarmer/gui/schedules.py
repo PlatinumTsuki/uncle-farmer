@@ -1,7 +1,8 @@
 """Run, Schedules: plans and scripts started at set times (unclefarmer/schedule.py does the timing).
 
 The list says what runs, for whom, when, when next, and whether it is on; Add, Edit, Turn on or
-off, Delete and History act on the selected one. Every change is saved straight away.
+off, Skip this time (only while one waits to start), Delete and History act on the selected one. Every
+change is saved straight away.
 """
 
 from __future__ import annotations
@@ -169,8 +170,10 @@ class EditScheduleDialog(Dialog):
 
 class SchedulesDialog(Dialog):
     def __init__(self, parent: wx.Window, scheduler: schedule.Scheduler, items: Sequence[Item],
-                 label: Callable[[Item], str], characters: Sequence[str], now: Now) -> None:
+                 label: Callable[[Item], str], characters: Sequence[str], now: Now,
+                 said: Callable[[str], object] | None = None) -> None:
         super().__init__(parent, title=_("Schedules"), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        self.said = said or speech.speak
         self.scheduler, self.items, self.label, self.characters, self.now = scheduler, list(items), label, list(characters), now
         root = wx.BoxSizer(wx.VERTICAL)
         box = wx.BoxSizer(wx.VERTICAL)
@@ -193,7 +196,8 @@ class SchedulesDialog(Dialog):
             self.gestures.append(ListGestures(control, self.actions(tab), size=lambda tab=tab: len(self.views[tab])))
         box.Add(self.nb, 1, wx.EXPAND)
         self.nb.Bind(wx.EVT_NOTEBOOK_PAGE_CHANGED, lambda e: (self.sync(), e.Skip()))
-        self.add_btn = buttons(self, box, (opens(_("&Add")), lambda e: self.add()))[0]
+        self.add_btn, self.skip_btn = buttons(self, box, (opens(_("&Add")), lambda e: self.add()),
+                                              (_("S&kip this time"), lambda e: self.skip()))
         note = wx.StaticText(self, label=_(
             "A scheduled plan starts in the game the character is logged in to, as the Start button would. "
             "A time missed while Uncle Farmer was closed doesn't run later; a game busy with another run "
@@ -225,6 +229,7 @@ class SchedulesDialog(Dialog):
             Act("edit", _("&Edit"), lambda: self.edit(), opens=True),
             Act("toggle", _("Turn on or o&ff"), lambda: self.toggle(),
                 state=lambda i: bool(self.views[tab][i].get("enabled"))),
+            Act("", _("S&kip this time"), lambda: self.skip(), can=lambda: self.waiting_selected() is not None),
             Act("", _("&History"), lambda: self.history(), opens=True),
             Act("remove", _("&Delete"), lambda: self.delete()),
         ]
@@ -254,6 +259,31 @@ class SchedulesDialog(Dialog):
     def sync(self) -> None:
         if hasattr(self, "add_btn"):
             self.add_btn.Enable(bool(self.available()))
+            self.skip_btn.Enable(self.waiting_selected() is not None)
+
+    def waiting_selected(self) -> schedule.Schedule | None:
+        """The selected schedule while one of its times waits to start, else None."""
+        s = self.selected()
+        return s if s is not None and schedule.due_waiting(s, self.now()) is not None else None
+
+    def skip(self) -> bool:
+        """"Skip this time": only the time that waits; the schedule goes on as it was. False when a
+        box said what went wrong."""
+        s = self.selected()
+        if s is None:
+            return False
+        try:
+            gone = self.scheduler.skip_waiting(s["id"], self.now(), _("you skipped it this time"))
+        except OSError as e:
+            error(self, _("Couldn't save: {err}", err=e))
+            gone = None
+        else:
+            self.said(_("It isn't waiting any more.") if gone is None else
+                      _("{what} for {who}: {outcome} ({why})", what=schedule.item_of(gone)[1], who=gone["character"],
+                        outcome=_(schedule.OUTCOMES["skipped"]), why=_("you skipped it this time")))
+        self.fill(s["id"])
+        self.list.SetFocus()        # the button is greyed now: the keys stay with the list
+        return gone is not None
 
     def add(self) -> None:
         if not self.available():

@@ -3,6 +3,7 @@ way, and that Save never changes either without being asked."""
 from __future__ import annotations
 
 import datetime as dt
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -96,3 +97,51 @@ def test_with_no_known_character_save_says_so_instead_of_failing() -> None:
     with Open([], None) as d:
         with pytest.raises(ValueError, match="Choose a character"):
             d.read()
+
+
+def test_skip_this_time_is_offered_only_while_one_waits(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _app = wx.GetApp() or wx.App(False)
+    frame = wx.Frame(None)
+    clock = [NOW]
+    sch = schedule.Scheduler(str(tmp_path / "schedules.json"))
+    sch.add({**stored(), "time": "04:50"}, NOW - dt.timedelta(hours=1))        # due at 04:50, never looked at
+    sch.add({**stored("script:Caves", BOB), "time": "13:00"}, NOW)
+    said: list[str] = []
+    window = gui_schedules.SchedulesDialog(frame, sch, ITEMS, label, [HERO, BOB], lambda: clock[0], said=said.append)
+    try:
+        assert window.list.GetItemCount() == 2 and window.skip_btn.IsEnabled()
+        gui_schedules.select_row(window.list, 1)
+        window.sync()
+        assert not window.skip_btn.IsEnabled()                                  # 13:00 is still to come
+        gui_schedules.select_row(window.list, 0)
+        window.sync()
+        assert window.skip() is True
+        assert said == ["Wolves for %s: skipped (you skipped it this time)" % HERO]
+        assert [h["outcome"] for h in sch.items[0]["history"]] == ["skipped"]
+        assert not window.skip_btn.IsEnabled()
+        said.clear()
+        assert window.skip() is False and said == ["It isn't waiting any more."]
+    finally:
+        window.Destroy()
+        frame.Destroy()
+
+
+def test_a_skip_that_cannot_be_saved_is_told_in_a_box(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _app = wx.GetApp() or wx.App(False)
+    frame = wx.Frame(None)
+    sch = schedule.Scheduler(str(tmp_path / "schedules.json"))
+    sch.add({**stored(), "time": "04:55"}, NOW - dt.timedelta(hours=1))
+    said: list[str] = []
+    errors: list[str] = []
+    monkeypatch.setattr(gui_schedules, "error", lambda _parent, text, *_a: errors.append(text))
+    window = gui_schedules.SchedulesDialog(frame, sch, ITEMS, label, [HERO], lambda: NOW, said=said.append)
+    try:
+        def fail(*_a: object) -> None:
+            raise OSError("disk full")
+        monkeypatch.setattr(schedule, "save", fail)
+        assert window.skip() is False
+        assert errors and "disk full" in errors[0] and said == []
+        assert schedule.due_waiting(sch.items[0], NOW) is None                  # skipped all the same
+    finally:
+        window.Destroy()
+        frame.Destroy()

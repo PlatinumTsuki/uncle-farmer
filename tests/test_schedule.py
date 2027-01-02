@@ -586,3 +586,74 @@ def test_the_schedules_file_is_never_replaced_by_an_update() -> None:
     from unclefarmer import updater
     assert "schedules.json" in updater.NEVER
     assert scheduling.TICK_MS <= 60_000                  # looked at well inside the 15 minutes an occurrence waits
+
+
+# ================================================================ skip this time
+def waiting_one(tmp_path: Path, **more: Any) -> tuple[Scheduler, Schedule, Starts]:
+    """A schedule whose 06:00 time waits for a busy game."""
+    sch, start = fresh(tmp_path), Starts((WAIT, "the game is busy"))
+    s = sch.add({**daily("06:00"), **more}, T0)
+    run_ticks(sch, start, [at(2, 6, 0)])
+    assert sch.waiting == {s["id"]: "the game is busy"}
+    return sch, s, start
+
+
+def test_skip_this_time_writes_it_down_and_the_next_time_counts(tmp_path: Path) -> None:
+    sch, s, start = waiting_one(tmp_path)
+    assert sch.skip_waiting(s["id"], at(2, 6, 1), "you skipped it this time") is s
+    assert outcomes(s) == ["skipped"] and s["history"][0]["detail"] == "you skipped it this time"
+    assert sch.waiting == {} and s["enabled"] is True
+    assert outcomes(Scheduler(sch.path).items[0]) == ["skipped"]          # saved
+    start.answer = (STARTED, "in the game")
+    start.calls.clear()
+    run_ticks(sch, start, [at(2, 6, 2), at(2, 6, 14)])
+    assert start.calls == []                                            # never a moment later
+    run_ticks(sch, start, [at(3, 6, 0)])
+    assert start.calls == [(s["id"], at(3, 6))]
+
+
+def test_skipping_a_once_schedule_turns_it_off(tmp_path: Path) -> None:
+    sch, s, _start = waiting_one(tmp_path, repeat=schedule.ONCE, date="2026-11-02")
+    assert sch.skip_waiting(s["id"], at(2, 6, 1), "you skipped it this time") is s
+    assert s["enabled"] is False
+
+
+def test_a_due_time_not_looked_at_yet_can_be_skipped(tmp_path: Path) -> None:
+    sch = fresh(tmp_path)
+    s = sch.add(daily("06:00"), T0)
+    assert schedule.due_waiting(s, at(2, 6, 0)) == at(2, 6)     # "now (waiting to start)" in the list
+    assert sch.skip_waiting(s["id"], at(2, 6, 0), "no") is s
+
+
+@pytest.mark.parametrize("when", [at(2, 5, 59), at(2, 6, 16)])
+def test_skip_does_nothing_when_nothing_waits(tmp_path: Path, when: dt.datetime) -> None:
+    sch = fresh(tmp_path)
+    s = sch.add(daily("06:00"), T0)
+    assert sch.skip_waiting(s["id"], when, "no") is None        # not due yet, or too old (the tick writes "missed")
+    assert s["history"] == []
+
+
+def test_skip_does_nothing_once_it_started_or_is_off_or_gone(tmp_path: Path) -> None:
+    sch, s, start = waiting_one(tmp_path)
+    start.answer = (STARTED, "in the game")
+    run_ticks(sch, start, [at(2, 6, 1)])                        # the wait ended while the window was open
+    assert sch.skip_waiting(s["id"], at(2, 6, 1), "no") is None and outcomes(s) == ["started"]
+    sch.set_enabled(s["id"], False, at(3, 5))
+    assert sch.skip_waiting(s["id"], at(3, 6, 0), "no") is None
+    sch.remove(s["id"])
+    assert sch.skip_waiting(s["id"], at(3, 6, 0), "no") is None
+
+
+def test_a_skip_the_file_cannot_take_still_holds(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    sch, s, start = waiting_one(tmp_path)
+
+    def fail(*_a: object) -> None:
+        raise OSError("disk full")
+    with monkeypatch.context() as m:
+        m.setattr(schedule, "save", fail)
+        with pytest.raises(OSError):
+            sch.skip_waiting(s["id"], at(2, 6, 1), "no")
+    start.answer = (STARTED, "in the game")
+    start.calls.clear()
+    run_ticks(sch, start, [at(2, 6, 2)])                        # written now, and not started
+    assert start.calls == [] and outcomes(Scheduler(sch.path).items[0]) == ["skipped"]

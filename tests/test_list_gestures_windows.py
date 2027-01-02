@@ -445,7 +445,8 @@ MENUS: dict[str, list[tuple[str, list[str]]]] = {
     "plan": [("Farming spots", ["&Add...", "&Edit...", "Move &up", "Move do&wn", "&Remove"])],
     "shortcuts": [("Shortcuts", ["&Press the keys...", "Default for &this one", "&All the defaults", "&Open the file",
                                  "&Read the file again"])],
-    "schedules": [("Schedules", ["&Add...", "&Edit...", "Turn on or o&ff", "&History...", "&Delete"])] * 3,
+    "schedules": [("Schedules", ["&Add...", "&Edit...", "Turn on or o&ff", "S&kip this time", "&History...",
+                                 "&Delete"])] * 3,
     "market": [("Items for sale (Enter searches)", ["&Search", "Remem&ber this item", "Search my &whole list",
                                                     "&Delete from my list"])],
 }

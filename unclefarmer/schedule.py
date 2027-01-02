@@ -172,10 +172,16 @@ def next_due(s: Schedule, now: dt.datetime) -> dt.datetime | None:
     if not s.get("enabled"):
         return None
     handled = unstamp(s.get("handled")) or now
-    waiting = latest_due(s, now)
-    if waiting is not None and now - waiting <= LATE:
+    waiting = due_waiting(s, now)
+    if waiting is not None:
         return waiting
     return next(occurrences(s, max(handled, now), now + dt.timedelta(days=400)), None)
+
+
+def due_waiting(s: Schedule, now: dt.datetime) -> dt.datetime | None:
+    """The occurrence of s that has come round and waits to start (not too old for that), or None."""
+    due = latest_due(s, now) if s.get("enabled") else None
+    return due if due is not None and now - due <= LATE else None
 
 
 def latest_due(s: Schedule, now: dt.datetime) -> dt.datetime | None:
@@ -529,17 +535,35 @@ class Scheduler:
             for sid in list(self.waiting):
                 del self.waiting[sid]
                 s = self.get(sid)
-                due = latest_due(s, now) if s is not None and s.get("enabled") else None
-                if s is None or due is None or now - due > LATE:
+                due = due_waiting(s, now) if s is not None else None
+                if s is None or due is None:
                     continue                  # (an occurrence too old is written down as missed by the tick)
-                self.note(s, due, "skipped", why, now)
-                s["handled"] = stamp(due)
-                if s.get("repeat") == ONCE:
-                    s["enabled"] = False
+                self._skip(s, due, why, now)
                 gone.append(s)
             if gone:
                 self._save_after_start()
             return gone
+
+    def skip_waiting(self, sid: str, now: dt.datetime, why: str) -> Schedule | None:
+        """"Skip this time": the one occurrence of this schedule that waits to start is written down as
+        skipped (why), and the next ones count as before. The schedule, or None when it no longer waits
+        (started, written down as missed, turned off or removed meanwhile) and nothing changed. OSError
+        (kept in memory, written by the next tick) when the file can't be written: it is still skipped."""
+        with self.lock:
+            s = self.get(sid)
+            due = due_waiting(s, now) if s is not None else None
+            if s is None or due is None:
+                return None
+            self.waiting.pop(sid, None)
+            self._skip(s, due, why, now)
+            self._save_after_start()
+            return s
+
+    def _skip(self, s: Schedule, due: dt.datetime, why: str, now: dt.datetime) -> None:
+        self.note(s, due, "skipped", why, now)
+        s["handled"] = stamp(due)
+        if s.get("repeat") == ONCE:
+            s["enabled"] = False
 
     # ------------------------------------------------------------ history
     def note(self, s: Schedule, due: dt.datetime | str, outcome: str, detail: str, now: dt.datetime) -> None:

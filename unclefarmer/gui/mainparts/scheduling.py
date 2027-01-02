@@ -165,5 +165,6 @@ class SchedulingMixin(FrameParts):
     def open_schedules(self) -> None:
         names = sorted({profile for profile, _email in settings.automatic_login_profiles()} |
                        {g[1] for g in self.games if g[1]} | set(stats.characters()), key=settings.profile_display)
-        with SchedulesDialog(self, self.scheduler, self.scheduled_items(), self.item_label, names, self.now) as d:
+        with SchedulesDialog(self, self.scheduler, self.scheduled_items(), self.item_label, names, self.now,
+                             said=self.say) as d:
             d.ShowModal()

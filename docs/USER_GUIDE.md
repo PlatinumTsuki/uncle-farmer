@@ -2729,6 +2729,7 @@ The **Add** button creates a new schedule. The other options are in the selected
 - **Add:** Create a new schedule.
 - **Edit:** Change the selected schedule.
 - **Turn on or off:** Enable or disable a schedule.
+- **Skip this time:** Also a button. Only while a time of the schedule is waiting to start ("now (waiting to start)"): that one time is skipped and the History says you skipped it; the next times run as before. A "once" schedule turns off. A game Uncle Farmer opened for it stays open.
 - **Delete:** Remove a schedule.
 - **History:** See what happened during previous scheduled runs.
 
