@@ -19,7 +19,7 @@ import pytest
 from unclefarmer import catalog, i18n, paths
 from pathlib import Path
 from collections.abc import Iterator
-from typing import Any
+from typing import Any, cast
 
 
 @pytest.fixture(autouse=True)
@@ -529,7 +529,7 @@ def test_a_menu_path_in_a_message_uses_the_menu_s_own_names(code: str) -> None:
     def shown(label: str) -> str:
         return re.sub(r"\s*\(&\w\)|&", "", translation.gettext(label))
     wanted = "%s, %s" % (shown("&File"), shown("&Settings"))
-    catalog_of: dict[Any, str] = translation._catalog  # type: ignore[attr-defined]
+    catalog_of = cast("dict[object, str]", vars(translation)["_catalog"])
     wrong = [key for key, text in catalog_of.items()
              if isinstance(key, str) and "File, Settings" in key and wanted not in text]
     assert not wrong
