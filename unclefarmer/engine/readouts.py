@@ -1,6 +1,6 @@
 """What a script reads off the game without changing anything: a line of the open menu
 (`read_menu`), with a number from it; the experience card; a worn piece's description
-(`read_item`).
+(`read_item`); the character's class and gang.
 
 Nothing here chooses, uses or moves anything: no key is pressed."""
 
@@ -10,8 +10,9 @@ import re
 from typing import TYPE_CHECKING, Any
 
 from .. import jsonio
+from ..applog import CHARACTER_CLASSES
 from ..clock import clock_for
-from . import medals, menus, xpcard
+from . import keyboard, medals, menus, xpcard
 from .botparts.dialogs import MENU_PLACEHOLDER_WAIT, MENU_RESPONSE_WAIT, MENU_STATE_POLL
 from .repair import DETAILS_AGENT
 
@@ -104,6 +105,25 @@ def read_line(b: Bot, pattern: str) -> tuple[str, int | float] | None:
     if found is None:
         b.note_dialog(d, "reading /%s/" % pattern)      # what the menu did hold, for logs/dialogs.log
     return found
+
+
+def class_name(b: Bot, me: dict[str, Any]) -> str:
+    """The character's class in English (Warrior ... Witcher): what the game says of the character,
+    else (no class shown just now, as with another shape taken) what its last scan read; "" when
+    neither says."""
+    n = me.get("class")
+    if isinstance(n, int) and 0 <= n < len(CHARACTER_CLASSES):
+        return CHARACTER_CLASSES[n].capitalize()
+    return keyboard.class_of(getattr(b, "p", None) or {})
+
+
+def gang_of(me: dict[str, Any]) -> int:
+    """The game's number for the character's gang (the character's own "side"): 0 in no gang, -1
+    when the game didn't say."""
+    side = me.get("side")
+    if not isinstance(side, int):
+        return -1
+    return max(0, side)
 
 
 def card(b: Bot, sheet: dict[str, Any]) -> tuple[int, bool, int]:

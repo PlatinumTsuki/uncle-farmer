@@ -10,6 +10,7 @@
 - In the script editor, **Ctrl+F** (the **Find** button) looks for a text, **F3** goes to the next place and **Shift+F3** to the one before; the line found is said.
 - A new command, `read_menu "text"`: it reads the line of the open menu holding that text without choosing it, and gives `line_found`, `line_text` and `line_number` (its first number, or the one in a pattern's group).
 - New values `card_bonus`, `card_paused` and `card_seconds` (the experience card), and a new command, `read_item <name>`, which reads the description of a worn piece into `item_text` (`item_found` says whether you wear it).
+- New values `my_name`, `my_class` (the class in English), `in_gang` and `gang_id`, so one script can serve several characters.
 
 **The game's voice without cutting off NVDA** (untested in game)
 

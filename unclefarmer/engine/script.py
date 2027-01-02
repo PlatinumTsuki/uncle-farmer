@@ -154,6 +154,9 @@ keeps its own value.
 card_bonus card_paused card_seconds: the experience card - its extra experience in percent (0 with
 no card), whether it is paused, the seconds it has left; -1 (card_paused: false) when that can't be
 told, as in a dungeon whose sheet shows no card.
+my_name my_class in_gang gang_id: the character's name, its class in English (Warrior, Orc,
+Assassin, Hunter, Mage, Elf, Priest or Witcher; "" when it can't be told), whether it is in a gang,
+and the game's number for that gang (0 in no gang, -1 when unknown).
 """
 
 from __future__ import annotations
@@ -210,7 +213,8 @@ VARIABLES = ("hp", "maxhp", "hp_pct", "mp", "maxmp", "mp_pct", "level", "map", "
 # Values added after scripts were already written: known like the others, but `set` may still take one
 # for the script's own (an older script that does keeps its value, and stays valid).
 SOFT_VARIABLES = ("xp_left", "text_received", "text_line", "text_channel", "line_found", "line_text",
-                  "line_number", "item_found", "item_text", "card_bonus", "card_paused", "card_seconds")
+                  "line_number", "item_found", "item_text", "card_bonus", "card_paused", "card_seconds",
+                  "my_name", "my_class", "in_gang", "gang_id")
 # chat <room> <text>: the chat channels a script may write to, by the names players use
 CHAT_ROOMS = {"global": 0, "map": 1, "nearby": 2, "gang": 3, "team": 4, "international": 5, "private": 6}
 CHAT_GAP = 3.0               # seconds between two chat lines to one room, at least
@@ -1393,10 +1397,11 @@ PREPARE = {
     "gather": _prep_check_only, "lose_xp": _prep_check_only, "dungeon": _prep_dungeon, "sell_collection": _prep_sell_collection, "buy_collection": _prep_check_only,
     "market": _prep_market, "transfer": _prep_transfer,
     "buy": _prep_count_item, "withdraw": _prep_count_item, "sell": _prep_item_count, "deposit": _prep_item_count,
-    "choose": _prep_choose, "read_menu": _prep_choose, "walk": _prep_walk, "key": _prep_key, "hold": _prep_hold, "wait": _prep_wait,
+    "choose": _prep_choose, "read_menu": _prep_choose,
+    "walk": _prep_walk, "key": _prep_key, "hold": _prep_hold, "wait": _prep_wait,
     "farm": _prep_farm, "say": _prep_say, "chat": _prep_chat, "use": _prep_use, "read_item": _prep_read_item,
-    "wait_until": _prep_wait_until,
-    "wait_text": _prep_wait_text, "sound_watch": _prep_sound, "sound_mute": _prep_sound, "sound_wait": _prep_sound,
+    "wait_until": _prep_wait_until, "wait_text": _prep_wait_text,
+    "sound_watch": _prep_sound, "sound_mute": _prep_sound, "sound_wait": _prep_sound,
 }     # call, sub and stop take a name or a message, nothing more to check
 
 
@@ -1481,6 +1486,11 @@ class Runner:
         names.setdefault("card_bonus", _Later(lambda: card_now()[0]))
         names.setdefault("card_paused", _Later(lambda: card_now()[1]))
         names.setdefault("card_seconds", _Later(lambda: card_now()[2]))
+        gang = readouts.gang_of(me)
+        names.setdefault("my_name", str(me.get("name") or ""))
+        names.setdefault("my_class", _Later(lambda: readouts.class_name(b, me)))
+        names.setdefault("in_gang", gang > 0)
+        names.setdefault("gang_id", gang)
         # boss and boss_dist from ONE read: "boss != "" and boss_dist < 20" must not see two moments
         seen: list[tuple[str, float]] = []
 

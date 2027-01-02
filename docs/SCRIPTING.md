@@ -499,6 +499,28 @@ These names let your script check your character's health, mana, and level.
 
 **A note about MP and level:** These values come from the server's answer to the own-HP request, which is sent without a key from agent 39, and from your character sheet. Until the bot has received them, their values are `-1`, and `mp` and `mp_pct` are `-1` again when the last reading of your MP is more than two minutes old.
 
+### Who your character is
+
+One script can serve several characters by looking at who runs it:
+
+| Name | What it tells you |
+|---|---|
+| `my_name` | Your character's name |
+| `my_class` | Its class, in English: `Warrior`, `Orc`, `Assassin`, `Hunter`, `Mage`, `Elf`, `Priest` or `Witcher`; `""` when it can't be told |
+| `in_gang` | `true` when the character is in a gang |
+| `gang_id` | The game's number for that gang; `0` in no gang, `-1` when unknown |
+
+    if my_class == "Priest" or my_class == "Elf"
+      say I can heal
+    end
+    if not in_gang
+      say no gang to go to
+    end
+
+The game doesn't give the bot the gang's name, so there is no value for it. Write the class with its capital letter. Avoid writing a character's name in a script you share with others.
+
+If one of your scripts already uses one of these names with `set`, it keeps its own value; the same goes for the other values added lately (`xp_left`, the experience card's, and those of `wait_text`, `read_menu` and `read_item`).
+
 ### Checking your location
 
 You can also check where your character is currently standing.
