@@ -519,6 +519,22 @@ def test_the_shipped_mo_files_are_the_compiled_po_files(tmp_path: Path) -> None:
             assert f.read() == g.read(), "%s is out of date: run python -m unclefarmer --strings" % path
 
 
+@pytest.mark.parametrize("code", sorted(x[:-3] for x in os.listdir(paths.LANG) if x.endswith(".po")))
+def test_a_menu_path_in_a_message_uses_the_menu_s_own_names(code: str) -> None:
+    """"Choose File, Settings" must name the entries as the translated menu shows them, or the player looks
+    for a menu that isn't there."""
+    with open(os.path.join(paths.LANG, code, "LC_MESSAGES", "unclefarmer.mo"), "rb") as f:
+        translation = gettext.GNUTranslations(f)
+
+    def shown(label: str) -> str:
+        return re.sub(r"\s*\(&\w\)|&", "", translation.gettext(label))
+    wanted = "%s, %s" % (shown("&File"), shown("&Settings"))
+    catalog_of: dict[Any, str] = translation._catalog  # type: ignore[attr-defined]
+    wrong = [key for key, text in catalog_of.items()
+             if isinstance(key, str) and "File, Settings" in key and wanted not in text]
+    assert not wrong
+
+
 def test_import_errors_are_shown_in_the_chosen_language(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from unclefarmer import settings
     from unclefarmer.engine import plan

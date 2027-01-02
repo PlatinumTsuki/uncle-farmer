@@ -4071,7 +4071,7 @@ msgstr "Mist World"
 msgid ""
 "Mist World is running without the agent. Choose File, Settings, Install, then close the game and open it again."
 msgstr ""
-"Mist World fonctionne sans l'agent. Choisissez Fichier, Réglages, Installer, puis fermez le jeu et rouvrez-le."
+"Mist World fonctionne sans l'agent. Choisissez Fichier, Paramètres, Installer, puis fermez le jeu et rouvrez-le."
 
 msgid "Mist World is running without the agent. Close it and open it again."
 msgstr "Mist World fonctionne sans l'agent. Fermez-le et rouvrez-le."
@@ -11097,7 +11097,7 @@ msgstr "seule la fenêtre Aller à entre dans les zones"
 
 msgid "only the run's own script can, not a Before or After farming step"
 msgstr ""
-"seul le script de la partie le peut, pas une étape Avant ou Après le farm"
+"seul le script de la partie le peut, pas une étape Avant ou Après le farming"
 
 msgid "only while farming; never while following a player or in a dungeon"
 msgstr "seulement en farmant ; jamais en suivant un joueur ni dans un donjon"
@@ -11128,7 +11128,7 @@ msgid "opened a chest ({n} this run)"
 msgstr "coffre ouvert ({n} pendant cette partie)"
 
 msgid "opening a game again is unticked in File, Settings"
-msgstr "la réouverture d'un jeu est décochée dans Fichier, Réglages"
+msgstr "la réouverture d'un jeu est décochée dans Fichier, Paramètres"
 
 msgid "opening a game for {name}"
 msgstr "ouverture d'un jeu pour {name}"

@@ -4069,7 +4069,7 @@ msgstr "Mist World"
 msgid ""
 "Mist World is running without the agent. Choose File, Settings, Install, then close the game and open it again."
 msgstr ""
-"Mist World se está ejecutando sin el agente. Elige Archivo, Configuración, Instalar, y después cierra el juego y vuelve a abrirlo."
+"Mist World se está ejecutando sin el agente. Elige Archivo, Ajustes, Instalar, y después cierra el juego y vuelve a abrirlo."
 
 msgid "Mist World is running without the agent. Close it and open it again."
 msgstr ""
@@ -11128,7 +11128,7 @@ msgid "opened a chest ({n} this run)"
 msgstr "abrió un cofre ({n} en esta ejecución)"
 
 msgid "opening a game again is unticked in File, Settings"
-msgstr "volver a abrir un juego está desmarcado en Archivo, Configuración"
+msgstr "volver a abrir un juego está desmarcado en Archivo, Ajustes"
 
 msgid "opening a game for {name}"
 msgstr "abriendo un juego para {name}"

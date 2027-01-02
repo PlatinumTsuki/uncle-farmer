@@ -11044,7 +11044,8 @@ msgid "only the Walk to window walks into zones"
 msgstr "só a janela Caminhar até entra nas zonas"
 
 msgid "only the run's own script can, not a Before or After farming step"
-msgstr "só o script da execução pode, não uma etapa de Antes ou Depois do farm"
+msgstr ""
+"só o script da execução pode, não uma etapa das listas Antes da coleta ou Depois da coleta"
 
 msgid "only while farming; never while following a player or in a dungeon"
 msgstr ""
