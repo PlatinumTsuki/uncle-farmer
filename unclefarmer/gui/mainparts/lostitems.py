@@ -11,6 +11,7 @@ script is said a moment after the window that made it has closed, for the same r
 from __future__ import annotations
 
 import dataclasses
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 import wx
@@ -69,6 +70,9 @@ class LostItemsMixin(FrameParts):
         named it, asked before the old file was deleted). The text for the box the window shows (the one
         warning of a rename), or None when nothing named it."""
         res = lost.follow(kind, old, new, refs, self.lost_scheduler(), self.now())
+        favorites: Callable[[str, str, str], None] | None = getattr(self, "rename_favorites", None)
+        if favorites is not None:       # the favorites kept in the settings follow too
+            favorites(kind, old, new)
         for line in res.lines:
             applog.write(line)
         if res.total():

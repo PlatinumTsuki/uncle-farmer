@@ -8,17 +8,17 @@ from typing import TYPE_CHECKING, Any
 
 import wx
 
-from ... import gameinstall, schedule, settings, speech
+from ... import gameinstall, schedule, settings, shortcuts, speech
 from ...engine import logout, plan as plans, triggers
 from ...engine.runner import Run, account_in, same_login
 from ...engine.script import ScriptError, check as check_script, login_target
 from ...i18n import _
 from .. import agentfix
-from ..common import ask_warning, error, save_file
+from ..common import ask_warning, error, literal, save_file
 from ..plan import plan_text
 from .base import (FrameParts, Item, LoginStart, character_of, foreground_pid, foreground_window, profile_of,
                    saved_item)
-from .keys import bring_forward
+from .keys import bring_forward, menu_label
 from collections.abc import Callable
 
 if TYPE_CHECKING:
@@ -30,6 +30,7 @@ LOGIN_TICK_MS = 10_000       # how often a script waiting for its character's ga
 LOGIN_WAIT_MOST = 300.0      # seconds one waits for that game before it is given up
 # ... and for an account in use, before a run carried on, a chain's row or a transfer is given up: as a schedule does
 ACCOUNT_MOST = schedule.LATE.total_seconds()
+FAVORITES = (1, 2, 3)        # Run, Start favorite 1 to 3
 
 
 def waiting_games(frame: FrameParts) -> dict[int, str]:
@@ -445,6 +446,71 @@ class RunsMixin(FrameParts):
         self.show_summary()
         self.restore_lost()          # a plan or script made again enables what its deletion had disabled
         chain_hook(self, "update_buttons")     # (a `login` line added or taken out changes what can start)
+        chain_hook(self, "label_favorites")
+
+    # ------------------------------------------------------------ favorites
+    def favorite_name(self, slot: int) -> str:
+        """The name kept under favorite *slot*, "" when it is empty."""
+        return str((self.s.get("favorites") or {}).get(str(slot), "")).partition(":")[2]
+
+    def start_favorite(self, slot: int) -> None:
+        """Run, Start favorite: the plan or script kept under that number is chosen and started on the
+        selected game, as Start does."""
+        saved = str((self.s.get("favorites") or {}).get(str(slot), ""))
+        if not saved:
+            self.say(_("Favorite {n} is empty. Set it in the menu of the Plans list.", n=slot))
+            return
+        wanted = saved_item(saved)
+        item = next((i for i in self.items if wanted and i[0] == wanted[0]
+                     and i[1].casefold() == wanted[1].casefold()), None)
+        if item is None:
+            self.say(_("Favorite {n}, {name}, isn't there any more.", n=slot, name=self.favorite_name(slot)))
+            return
+        if self.selected_pid() not in self.runs:
+            self.what.SetSelection(self.items.index(item))
+        elif not names_login(self, item):         # (a script with a `login` line goes to its own game)
+            self.say(_("Already running."))
+            return
+        self.start(item=item)
+
+    def set_favorite(self, slot: int) -> None:
+        """The plan or script highlighted in the Plans list becomes favorite *slot*."""
+        item = self.listed_item()
+        if item is None:
+            return
+        self.s["favorites"] = {**(self.s.get("favorites") or {}), str(slot): "%s:%s" % item}
+        if save_file(self, settings.save_app, self.s):
+            self.say(_("{what} is favorite {n}.", what=self.item_label(item), n=slot))
+        self.label_favorites()
+
+    def rename_favorites(self, kind: str, old: str, new: str) -> None:
+        """A plan or script was renamed: the favorites that name it follow."""
+        favorites: dict[str, str] = dict(self.s.get("favorites") or {})
+        named = [slot for slot, saved in favorites.items() if saved.casefold() == (kind + ":" + old).casefold()]
+        if not named:
+            return
+        favorites.update(dict.fromkeys(named, kind + ":" + new))
+        self.s["favorites"] = favorites
+        save_file(self, settings.save_app, self.s)
+        self.label_favorites()
+
+    def label_favorites(self) -> None:
+        """The favorites' menu entries say which plan or script each one starts."""
+        bases: dict[str, tuple[wx.MenuItem, str]] = getattr(self, "menu_bases", {})
+        copies: dict[str, list[tuple[wx.MenuItem, str]]] = getattr(self, "action_copies", {})
+        for slot in FAVORITES:
+            action_id = "run_favorite%d" % slot
+            text = _(shortcuts.BY_ID[action_id].label)
+            if name := self.favorite_name(slot):
+                text = _("{action}: {name}", action=text, name=literal(name))
+            if action_id in bases:
+                entry = bases[action_id][0]
+                bases[action_id] = (entry, text)
+                entry.SetItemLabel(menu_label(self, action_id, text))
+            if action_id in copies:
+                copies[action_id] = [(entry, text) for entry, _base in copies[action_id]]
+                for entry, _base in copies[action_id]:
+                    entry.SetItemLabel(menu_label(self, action_id, text))
 
     def selected_item(self) -> Item | None:
         """The plan chosen to run on the Bot tab."""

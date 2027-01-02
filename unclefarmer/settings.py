@@ -24,6 +24,7 @@ APP_DEFAULTS: dict[str, Any] = {
     "speak": True,            # announce important events through NVDA when it is running
     "last_run": "",           # what was selected to run last time
     "last_runs": {},          # character -> what it ran last ("plan:name"), for several games at once
+    "favorites": {},          # "1", "2", "3" -> the plan or script of Run, Start favorite ("plan:name")
     "game_speech": "running",  # silence the game's own speech: "running" (while a bot runs), "always", "never",
                                # or "front" (each game talks only while its window is in front)
     "speech_no_cut": False,   # the game's own lines no longer cut off what NVDA is reading (agent 93)
@@ -375,6 +376,7 @@ class AppSettings(BaseModel):
     speak: bool = APP_DEFAULTS["speak"]
     last_run: str = APP_DEFAULTS["last_run"]
     last_runs: dict[str, str] = APP_DEFAULTS["last_runs"]
+    favorites: dict[str, str] = APP_DEFAULTS["favorites"]
     game_speech: str = APP_DEFAULTS["game_speech"]
     speech_no_cut: bool = APP_DEFAULTS["speech_no_cut"]
     fix_voice: bool = APP_DEFAULTS["fix_voice"]

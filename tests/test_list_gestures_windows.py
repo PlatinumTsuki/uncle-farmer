@@ -174,7 +174,8 @@ def test_the_plans_menu_shows_the_keys_the_player_chose_when_it_opens(frame: Any
     second = {label.split("\t")[0]: (label.split("\t") + [""])[1] for label, _h, _on in menus[1]}
     assert second["&Edit"] == "F6" and second["D&uplicate"] == "" and second["&New plan"] == "Ctrl+Shift+J"
     labels = [label.split("\t")[0] for label, _h, _on in menus[1]]
-    assert labels == ["&Run selected", "&Edit", "D&uplicate", "E&xport", "&Delete", "&New plan", "New &script", "&Import"]
+    assert labels == ["&Run selected", "&Edit", "D&uplicate", "E&xport", "&Delete", "&New plan", "New &script", "&Import",
+                      "Set as favorite &1", "Set as favorite &2", "Set as favorite &3"]
 
 
 def test_the_plans_menu_greys_what_cannot_be_used_and_the_keys_say_so(frame: Any,
@@ -186,7 +187,8 @@ def test_the_plans_menu_greys_what_cannot_be_used_and_the_keys_say_so(frame: Any
     frame.plan_gestures.on_menu(ctx)                              # nothing to choose: only the ways to make one
     assert {label.split("\t")[0]: on for label, _h, on in menus[0]} == {
         "&Run selected": False, "&Edit": False, "D&uplicate": False, "E&xport": False, "&Delete": False,
-        "&New plan": True, "New &script": True, "&Import": True}
+        "&New plan": True, "New &script": True, "&Import": True, "Set as favorite &1": False, "Set as favorite &2": False,
+        "Set as favorite &3": False}
     frame.items = [("script", "Boar")]
     frame.plan_list.Set(["Boar (script)"])
     frame.plan_list.SetSelection(0)

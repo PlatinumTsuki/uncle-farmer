@@ -70,6 +70,8 @@ def action_menu_states(*, available: bool, running: bool, any_running: bool, has
         "run_pause": running or waiting, "run_stop_all": any_running or stoppable, "run_walk": available and not running,
         "run_schedules": True, "run_autopilot": available and not running and has_items, "run_chain": True,
         "run_disabled": True, "run_results": True, "run_speak_results": True,
+        # always there: the command says itself why it can't (an empty favorite, a busy game)
+        "run_favorite1": True, "run_favorite2": True, "run_favorite3": True,
         "game_mute": available, "game_unmute": available, "game_mute_all": True, "game_unmute_all": True,
         "game_open": True, "game_force_close": available and not closing,
         "messages_private": True, "messages_chat": available, "messages_reply_last": True,
@@ -342,6 +344,9 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
                           command("view_plans", lambda e: self.go_tab(1)),
                           command("view_log", lambda e: self.go_tab(2))])
         run_menu = menu(_("&Run"), [command("run_start", lambda e: self.start_from_tab()),
+                         command("run_favorite1", lambda e: self.start_favorite(1)),
+                         command("run_favorite2", lambda e: self.start_favorite(2)),
+                         command("run_favorite3", lambda e: self.start_favorite(3)),
                          command("run_stop", lambda e: self.stop()),
                          command("run_pause", lambda e: self.toggle_pause()),
                          command("run_stop_all", lambda e: self.stop_all()),
@@ -499,6 +504,9 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
             Act("", _("New &script"), lambda: self.new_script(), needs_row=False,
                 shown=lambda: self.shortcut_table["plans_new_script"].keys),
             Act("", _("&Import"), lambda: self.import_plan(), needs_row=False, shown=""),
+            Act("", _("Set as favorite &1"), lambda: self.set_favorite(1), shown=""),
+            Act("", _("Set as favorite &2"), lambda: self.set_favorite(2), shown=""),
+            Act("", _("Set as favorite &3"), lambda: self.set_favorite(3), shown=""),
         ]
 
     def log_context_menu(self, _event: wx.ContextMenuEvent) -> None:

@@ -63,6 +63,10 @@ ACTIONS: tuple[Action, ...] = (
     Action("run_speak_front", R, N_("Speak the results of the game in front"), "Shift+Pause", EVERYWHERE, True),
     # the Run menu
     Action("run_start", R, N_("&Start"), "F5", quiet=True),
+    # the plans and scripts kept as favorites (the Plans list's menu): no key until the player gives one
+    Action("run_favorite1", R, N_("Start favorite &1"), quiet=True),
+    Action("run_favorite2", R, N_("Start favorite &2"), quiet=True),
+    Action("run_favorite3", R, N_("Start favorite &3"), quiet=True),
     Action("run_stop", R, N_("S&top"), "Shift+F5", quiet=True),
     Action("run_pause", R, N_("&Pause or go on"), "F6", quiet=True),
     Action("run_stop_all", R, N_("Stop &every bot"), "Ctrl+Shift+S", quiet=True),

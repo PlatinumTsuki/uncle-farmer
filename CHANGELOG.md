@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Favorite plans and scripts** (untested in game)
+
+- In the Plans list's menu, **Set as favorite 1, 2, 3**; **Run, Start favorite** then starts it on the selected game, with a key of your own from File, Keyboard shortcuts if you like.
+
 **A game without the agent is said at Start**
 
 - When Start finds no game while a Mist World runs without the agent, Uncle Farmer says so and what to do: close and reopen the game, install the agent, or wait while the game starts.
