@@ -22,7 +22,8 @@ A spot's drop_minutes is its share of the day's drop time (DROP_DAY, 7 hours a d
 the spots share it out in their order - three hours on the first, the rest on the second - counted
 on the game's own drop clock, so a run restarted in the middle carries on where the day is, and a
 spot whose share is already used up is skipped. A plan with shares runs its spots once, in order:
-going round again would find every share used up.
+going round again would find every share used up. A spot on a confirmed dungeon spends no drop time, so a
+share set on it counts for nothing (drop_share).
 """
 
 from __future__ import annotations
@@ -196,8 +197,8 @@ def to_script(plan: dict[str, Any]) -> str:
     used = 0
     for s in spots:
         until = ""
-        if shared and s.get("drop_minutes"):
-            used += int(s["drop_minutes"])
+        if shared and drop_share(s):
+            used += drop_share(s)
             # its share ends once the day's drop time is down to what the spots after it get
             until = "until=drop_left >= 0 and drop_left <= %d" % max(0, DROP_DAY - used)
         body.append("# %s" % atlas.label(s["map"]))
@@ -248,14 +249,25 @@ def endless_spot(plan: dict[str, Any]) -> int | None:
     if len(spots) < 2 or not has_drop_shares(plan):
         return None
     for i, s in enumerate(spots[:-1]):
-        if not (s.get("drop_minutes") or s.get("minutes") or s.get("kills")):
+        if not (drop_share(s) or s.get("minutes") or s.get("kills")):
             return i
     return None
 
 
 def has_drop_shares(plan: dict[str, Any]) -> bool:
     """Whether a spot of this plan has a share of the day's drop time (then it runs once, in order)."""
-    return any(s.get("drop_minutes") for s in plan.get("spots", []))
+    return any(drop_share(s) for s in plan.get("spots", []))
+
+
+def drop_share(spot: dict[str, Any]) -> int:
+    """The minutes of the day's drop time this spot has for itself: 0 for none, and on a confirmed dungeon
+    (dungeonhold.spends_no_drop), which spends none."""
+    from . import dungeonhold
+    share = spot.get("drop_minutes")
+    mid = spot.get("map")
+    if not share or (isinstance(mid, int) and dungeonhold.spends_no_drop(mid)):
+        return 0
+    return int(share)
 
 
 def path(name: str) -> str:

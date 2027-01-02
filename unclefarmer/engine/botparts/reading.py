@@ -103,7 +103,8 @@ class ReadingMixin(Parts):
         """Before farming goes on: the daily stop again, when something passed over it (a reading
         that must never stop a run, a pause) - it must not be lost, or the farm crosses the drop
         time's reset. Not in a dungeon, which spends none."""
-        if self.day_pending and not getattr(self, "in_instance", False) and not self._stop.is_set():
+        inside = getattr(self, "in_instance", False) or getattr(self, "drop_free", False)
+        if self.day_pending and not inside and not self._stop.is_set():
             raise self._day_over()              # (Stop keeps its own words: check says them)
 
     def check(self) -> None:
@@ -111,7 +112,7 @@ class ReadingMixin(Parts):
             raise Stopped(_("stopped by you"), final=True)
         self.check_game()
         if (self.daily_stop_at and not self.daily_done and self.clock.time() >= self.daily_stop_at
-                and not getattr(self, "in_instance", False)):
+                and not getattr(self, "in_instance", False) and not getattr(self, "drop_free", False)):
             # The farming day is over, whatever we are doing: once, then the ending runs
             # (defend, then the plan's end place) without this firing again. Not inside a
             # dungeon: it spends no drop time, and the stop comes once the game moves us out.

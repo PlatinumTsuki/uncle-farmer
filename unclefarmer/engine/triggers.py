@@ -38,7 +38,7 @@ from .. import jsonio, keepkeys, lostmark
 from ..errors import carry_on
 from ..i18n import N_, _
 from ..link import AgentError
-from . import activities, keyboard, town
+from . import activities, dungeonhold, keyboard, town
 from .botparts.base import DayOver, GameBroken, GameLost, Stopped, WrongCharacter, expected_stop
 
 if TYPE_CHECKING:
@@ -255,14 +255,26 @@ def only_checks(main: list[Any], subs: dict[str, list[Any]], on_stop: list[Any])
     return bool(jobs) and not subs and not on_stop and all(getattr(n, "opts", {}).get("check") for n in jobs)
 
 
-def farms_public(nodes: list[Any], subs: dict[str, list[Any]] | None = None) -> bool:
-    """Does a parsed script have a farm or follow line, however deep? Only killing monsters on public
-    maps spends the day's drop time (a dungeon, gathering or a tool doesn't; following a leader does),
-    so only such a script is held to the daily stop and to the drop time left."""
+def public_line(node: Any, here: int | None = None) -> bool:
+    """A line that spends drop time, or may: a follow, or a farm line but on a map that is surely a dungeon
+    (dungeonhold.spends_no_drop). A farm line without a map farms the map stood on: here (None: not known, so
+    taken as public); map=best picks a field."""
+    kind = getattr(node, "kind", "")
+    if kind != "farm":
+        return kind == "follow"
+    opts: dict[str, Any] = getattr(node, "opts", None) or {}
+    mid: Any = opts.get("map") or here
+    return not isinstance(mid, int) or not dungeonhold.spends_no_drop(mid)
+
+
+def farms_public(nodes: list[Any], subs: dict[str, list[Any]] | None = None, here: int | None = None) -> bool:
+    """Does a parsed script have a farm or follow line that spends drop time (public_line), however deep? Only
+    killing monsters on public maps does (a dungeon, gathering or a tool doesn't; following a leader does), so
+    only such a script is held to the daily stop and to the drop time left."""
     todo: list[Any] = list(nodes) + [n for body in (subs or {}).values() for n in body]
     while todo:
         node = todo.pop()
-        if getattr(node, "kind", "") in ("farm", "follow"):
+        if public_line(node, here):
             return True
         todo.extend(getattr(node, "body", []) or [])
         for _cond, body in getattr(node, "branches", []) or []:

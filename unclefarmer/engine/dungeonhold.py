@@ -49,6 +49,11 @@ NOT_DUNGEONS = frozenset({
     1538,                                    # thousand miles of rivers: an ordinary map, with dungeon circles on it
 })
 WEDDING = "wedding"
+# data/map_kinds.json only guesses these "dungeon?" maps: a player confirmed they are dungeons (2027-01-02), and
+# each one has an entrance in data/dungeons.json
+CONFIRMED = frozenset({
+    1504, 1562, 1563, 1565, 1566, 1603, 1632, 1634, 1635, 1637, 1709, 1710, 1711, 1712, 1740, 1741, 1744, 1745,
+})
 # what a farm sets for itself and clears when it ends: the farm inside is held within a trip, which may
 # itself be the way to another farm (its travel comes before it sets them) - put back as they were
 # (timing too: the farm inside ends with timing None, and the trip's own timed() phase still adds to it)
@@ -66,6 +71,13 @@ def kept(mid: int) -> str | None:
     if kind == WEDDING:
         return WEDDING
     return None
+
+
+def spends_no_drop(mid: int) -> bool:
+    """A map that is surely a dungeon: killing there spends none of the day's drop time, so a farm of it is held
+    to neither the drop time nor the daily stop. A map data/map_kinds.json only guesses to be one isn't, until a
+    player confirms it (CONFIRMED)."""
+    return kept(mid) == "dungeon" and (atlas.kind(mid) != "dungeon?" or int(mid) in CONFIRMED)
 
 
 def applies(bot: Bot) -> bool:

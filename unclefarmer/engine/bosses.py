@@ -708,7 +708,9 @@ def leave_for_a_while(bot: Bot, map_id: int, boss: dict[str, Any], keep: float,
     be left) nor when no door is far enough from the boss. True when we left."""
     if getattr(bot, "in_instance", False):
         return False
-    farm = bool(bot.p.get("boss_away_farm", True))
+    # (never from the farm of a confirmed dungeon: that farm is held to neither the drop time nor the daily
+    # stop, and the map next door would spend it)
+    farm = bool(bot.p.get("boss_away_farm", True)) and not getattr(bot, "drop_free", False)
     me = bot.snap()["self"]
     door = way_out(map_id, me, boss, keep, prefer=(lambda d: may_farm(bot, d, map_id)) if farm else None,
                    allowed=lambda d: poisonmap.boss_door(bot, map_id, d))

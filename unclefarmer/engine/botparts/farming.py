@@ -90,6 +90,7 @@ class FarmingMixin(Parts):
     said_level_inside: bool
     in_instance: bool = False     # farm(instance=True) sets these for its own run
     pack_min: int = 3
+    drop_free: bool = False       # this farm's map spends no drop time (dungeonhold.spends_no_drop)
     MODE_WAIT = 0.3       # seconds a mode key's press has to show in the game's modes
     MODE_LOOK = 0.05      # ... looked at this often
     # A mode the game didn't take is tried again while farming: just after logging in (a lost game
@@ -203,7 +204,10 @@ class FarmingMixin(Parts):
         held_no_go, held_on = getattr(self, "spot_no_go", []), getattr(self, "farming_on", None)
         held_inside, held_pack = getattr(self, "in_instance", False), getattr(self, "pack_min", 3)
         held_timing, held_zone = getattr(self, "timing", None), self.boss_zone
+        held_free = getattr(self, "drop_free", False)
         try:
+            # a confirmed dungeon spends no drop time: this farm is held to neither it nor the daily stop
+            self.drop_free = dungeonhold.spends_no_drop(map_id)
             if not instance:
                 self.on_farm_run = True       # travel checks the restock rules on the way (restock_on_the_way)
                 self.travel(map_id)
@@ -267,6 +271,7 @@ class FarmingMixin(Parts):
             self.farming_on, self.in_instance, self.pack_min = held_on, held_inside, held_pack
             self.timing = held_timing      # (a timing it started counts no phase outside a farm)
             self.boss_zone = held_zone
+            self.drop_free = held_free
             poisonmap.end(as_bot(self))
             raise
         try:
@@ -280,6 +285,7 @@ class FarmingMixin(Parts):
             self.farming_on = None
             self.on_farm_run = False
             self.in_instance, self.pack_min = was
+            self.drop_free = held_free       # (before _farm_over: its practice spends drop time)
             self.farm_filter = None
             self.boss_zone = None
             self.spot_no_go = []
@@ -1044,7 +1050,13 @@ class FarmingMixin(Parts):
         in the sheet) is down to what the player wants to keep. It keeps running for a few minutes
         after we leave the monsters (about 4 minutes, measured by the player), so we stop that much
         earlier. Off with stop_on_drop_time - unless the plan or script says how much to keep
-        (keep_drop): then this run keeps that much, whatever the character's setting."""
+        (keep_drop): then this run keeps that much, whatever the character's setting. Never on a
+        confirmed dungeon (drop_free): killing there spends none."""
+        if getattr(self, "drop_free", False):
+            tally = getattr(self, "tally", None)
+            if tally is not None:
+                tally.drop_stop(None)       # (the results' Time remaining doesn't count down to it)
+            return
         got = self.drop_to_farm(sheet)
         if got is None:
             return
