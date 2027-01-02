@@ -550,7 +550,7 @@ def _door_of(key: str, row: object, now: float) -> tuple[int, int] | None:
         return None
     mid, exit_i = int(found[1]), int(found[2])
     e = _exit_row(mid, exit_i)
-    if e is None or e.get("dest") != row.get("dest") or e.get("stand") != row.get("stand"):
+    if e is None or e.get("dest") is None or e.get("dest") != row.get("dest") or e.get("stand") != row.get("stand"):
         return None
     return mid, exit_i
 
@@ -604,11 +604,14 @@ def forget_door(mid: int, exit_i: int) -> bool:
     with json.lock_for(where):
         try:
             rows = _read_doors(where)
-            if key not in rows:
-                return False
-            del rows[key]
+        except (OSError, ValueError):
+            return False          # (asked at every exit crossed: remember_door deals with such a file)
+        if key not in rows:
+            return False
+        del rows[key]
+        try:
             json.save(where, rows)
-        except (OSError, ValueError) as err:
+        except OSError as err:
             applog.write("couldn't forget an exit in %s: %s" % (where, err), "WARNING")
             return False
     return True
