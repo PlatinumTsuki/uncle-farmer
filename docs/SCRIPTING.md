@@ -448,7 +448,7 @@ For example:
 
 This tells the bot to end the run while an hour of the day's drop time remains. The bot may continue running for a few minutes after leaving the monsters.
 
-A `farm` line on a dungeon spends no drop time, so neither this nor the daily stopping time holds it. In a script that has dungeons too (a `dungeon` line, or a farm on a dungeon), the drop time or the daily stopping time doesn't end the run: the public farms are skipped from then on, a loop with one of them has one last turn, and the dungeons are still done. A `follow` line still ends the script there.
+A `farm` line on a dungeon spends no drop time, so neither this nor the daily stopping time holds it. In a script that has dungeons too (a `dungeon` line, or a farm on a dungeon), the drop time or the daily stopping time doesn't end the run: the public farms are skipped from then on, a loop with one of them has one last turn, and the dungeons are still done. A `follow` line still ends the script there. The secret room does spend drop time, so past either limit a farm on a dungeon makes no share trip and no practice there.
 
 This setting applies to the current run only and takes priority over your character's own **Drop time to save** setting under **Character → Settings → Fighting**.
 
@@ -488,6 +488,8 @@ For example:
 This sends your character home and writes the number of kills to the log.
 
 **One important exception:** `on_stop` does not run when you press the Stop key yourself. In that case, the bot simply releases all keys at once (and puts the Sound Silencer's list back if a script had muted sounds: see Sounds in the Quick reference).
+
+When the stop leaves the character to you (`come`, `home`, HP staying low, a map too hard to farm), `on_stop` runs without its dungeons: a `dungeon` line or a farm on a dungeon in it is left out, and the log says so.
 
 If the game is lost, or Uncle Farmer is closed, while the `on_stop` block is running, the run carries on later with what was left of that block: the script's own lines do not run again, and neither do the lines of `on_stop` that were already done. The line that was under way starts again from its beginning. Whatever ended the script (its end, `stop`, a stop rule, the daily stop, `come` or `home`) still ends the run the same way once `on_stop` is done. The same goes for the way to the end place that follows `on_stop`. A script with no `on_stop` carries on from the end of its lines in the same way. A command that is not safe to repeat, such as `buy` with a fixed number, buys that number again if it was cut in the middle, as it does in the body of a script.
 

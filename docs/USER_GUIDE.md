@@ -289,7 +289,7 @@ A spot's time limit counts the minutes of the clock from when the spot began, so
 
 The game gives every character 7 hours of drop time a day, and the share is counted on that clock: the first spot farms until the day's drop time left is down to 4 hours, and the next spot gets the rest. If the bot restarts after two hours, the first spot only farms its last hour, and a run started when the share is already used up goes straight to the next spot, saying "not farming ... is already true". With several shares they follow each other in order. A plan with shares goes through its spots once, in order, whatever **With more than one spot** says: going round again would find every share used up.
 
-With a single spot, nothing changes. A spot on a dungeon spends no drop time, so a share set on it counts for nothing.
+With a single spot, nothing changes. A spot on a dungeon spends no drop time, so a share set on it takes nothing from the other spots' time. The plan still goes through its spots once, as with any share.
 
 **Movement**
 
@@ -364,7 +364,7 @@ The stop is not lost when it comes during a trip, a sale, a restock, the secret 
 
 Uncle Farmer will not start another farming run between the daily stopping time and the game's drop-time reset, unless it also has dungeons to do (see below).
 
-Only killing monsters on public maps spends the drop time: dungeons, gathering and the tools don't. So the daily stopping time is only for runs that farm public maps (a plan, or a script with a `farm` line). The Dungeons tool, a script that only runs dungeons or gathers, and the Tools menu run at any hour, also right before the reset. Inside a dungeon, the daily stop waits until the game moves your character out. A farming spot or `farm` line on a dungeon (the experience caves, and the dungeons Uncle Farmer is sure of) is held to neither the drop time nor the daily stopping time.
+Only killing monsters on public maps spends the drop time: dungeons, gathering and the tools don't. So the daily stopping time is only for runs that farm public maps (a plan, or a script with a `farm` line). The Dungeons tool, a script that only runs dungeons or gathers, and the Tools menu run at any hour, also right before the reset. Inside a dungeon, the daily stop waits until the game moves your character out. A farming spot or `farm` line on a dungeon (the experience caves, and the dungeons Uncle Farmer is sure of) is held to neither the drop time nor the daily stopping time. The secret room does spend drop time: such a farm makes no share trip and no practice there past either limit, and a visit under way ends at the stopping time.
 
 **Dungeons once the day's farming is over.** A run that has dungeons to do as well as public farming (a `dungeon` line or step in a plan, script, Autopilot day or Before or After farming list, or a farm on a dungeon) is not refused or ended for the drop time or for the daily stopping time. Uncle Farmer says once that the public farming is skipped, skips it and still does the dungeons. The same happens when the limit comes in the middle of a farm: that farm ends, your character leaves the monsters, and the run goes on with what follows.
 
@@ -372,9 +372,10 @@ Only killing monsters on public maps spends the drop time: dungeons, gathering a
 - The daily chores don't practise in the secret room, and with the drop time used up they leave the secret room alone.
 - A loop (`repeat`, `while`, or a plan going round its spots) that has a public farm in it has one last turn, then the run goes on after it.
 - A `follow` line spends drop time, so the limit ends the script there, as before.
-- The run farms no public map again, even after the reset.
-- The other reasons to stop (the next level, a full bag, deaths, potions, broken gear, your own stop rules) still end the whole run.
-- After the daily stopping time a character chain still starts only its gathering rows.
+- The run farms no public map again, even after the reset, also when it is carried on after its game was lost. A run whose dungeons take it past the reset farms no public map after them either.
+- The other reasons to stop (the next level, a full bag, deaths, potions, broken gear, your own stop rules) still end the whole run. Out of potions with practice in the secret room ticked, the stopping time ends the practice and the run, without going on to the dungeons.
+- A stop that leaves the character to you (`come`, `home`, HP staying low, a map too hard to farm) goes into no dungeon, also one in a script's `on_stop`.
+- After the daily stopping time a character chain still starts only its gathering rows, and so it does after a row whose dungeons took it past the reset.
 
 A run with no dungeon to do ends as before.
 
@@ -395,7 +396,7 @@ By default, the daily stopping time is set to 10 minutes before the drop-time re
 The two lists are the same ones as **Character settings → Triggers**: change them in either place. Three choices decide how the day goes:
 
 - **Farm with:** the character's plan (chosen under **Plan**), or the best map for the character's level. The best map is chosen when the day starts, from field maps whose monsters are 9 levels below to 5 above the character, so it follows the character as it levels up. Uncle Farmer only knows the monster levels of a few fields (from about level 25 to 95); for a character below or above them it stops and says "no farming map fits level N", and you choose a plan instead.
-- **Run the day as:** the Triggers lists around the farming, or one script of the day. The script is written from the lists and the farming the first time; after that it is yours to read, change or schedule from the Plans tab, and **Write the script of the day now** writes it again from the window. Steps that farm a public map are left out of its After part, since the day's farming may be over by then; dungeon steps stay, as a dungeon spends no drop time. A keyboard profile step is written as the `keyboard_profile` command, and the window's lists can add and change keyboard profile steps like the Triggers tab does. A script of the day written by an older version with such a step (which it wrote in a form no script accepts) is put right when you start the day; the rest of your script is left as it is.
+- **Run the day as:** the Triggers lists around the farming, or one script of the day. The script is written from the lists and the farming the first time; after that it is yours to read, change or schedule from the Plans tab, and **Write the script of the day now** writes it again from the window. Steps that farm a public map are left out of its After part, since the day's farming may be over by then; dungeon steps stay, as a dungeon spends no drop time, and the day still ends where your plan says. A keyboard profile step is written as the `keyboard_profile` command, and the window's lists can add and change keyboard profile steps like the Triggers tab does. A script of the day written by an older version with such a step (which it wrote in a form no script accepts) is put right when you start the day; the rest of your script is left as it is.
 - **Start:** only when you press **Start the day**, or every day at the time you write (HH:MM, this computer's clock). The daily start is an ordinary schedule in **Run → Schedules**; choosing "Only when I press Start" again takes it away.
 
 **Save** keeps the choices; **Start the day** saves them and starts the day on that character's game now.
@@ -708,6 +709,11 @@ It also checks before a run sets out, before the **Before farming** list: when t
 way: when what is left is already down to what you save, it says "the drop time is nearly used up
 (... min left) - not starting to farm" and stays where it is. Only a run that farms public maps is checked
 for the drop time: a script that only runs dungeons starts all the same, since a dungeon spends none.
+
+A run with dungeons to do as well as public farming doesn't end, and doesn't stay where it is, for the drop
+time: it says "drop time used up: public farming is skipped, the dungeons are still done", skips the public
+farming and does the rest, the Before farming list and the dungeons included. The next level still stops the
+whole run. See **Dungeons once the day's farming is over** under **The farming day**.
 
 A run that ends this way is one that ended by itself, so the **After farming** list in Character, Settings, Triggers runs next. Put **Lose experience** (the XP loser, Tools menu) there to win some experience back before the next run.
 
