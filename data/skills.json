@@ -2905,7 +2905,7 @@
     "name": "Aqua Jet",
     "order": 76,
     "max_level": 5,
-    "when": "channelled; Ice Arrow on an Aqua Jet target condenses it",
+    "when": "instant, then a hit every 2 s (no channel); Ice Arrow on an Aqua Jet target condenses it",
     "by_level": {
      "1": {
       "attack": 1500,
@@ -2931,7 +2931,7 @@
    },
    {
     "text": "Continuous AOE damage, summon ice shards to fall from the sky in an area of 10-yard radius, deal frost damage for 8 seconds. 30 seconds CD, cost 2% mana.",
-    "range": 10.0,
+    "range": 16.0,
     "cd": 30.0,
     "cast": null,
     "targets": null,
@@ -2948,7 +2948,7 @@
     "name": "Blizzard",
     "order": 77,
     "max_level": 1,
-    "when": "ground AoE 10-yard radius for 8 s: a pack that stays put"
+    "when": "ground AoE 10-yard radius for 8 s, cast up to 16 yards, no channel: a pack that stays put"
    },
    {
     "text": "1.5 seconds of channeling time, fire an ice arrow at 1 enemy within 20 yards, deal frost damage and slow the target's movement speed by 30% for 5 seconds. Every time Ice Arrow hits the target, you will generate 1 Ice Spike, up to a maximum of 5. Increase 4000 points of magic attack, 10% attack bonus, cost 800 mana",
