@@ -597,7 +597,14 @@ Write the name as it is in your equipment, without the word an enhanced piece ha
       say the game refused: {text_line}
     end
 
-Write the text in quotes, or a pattern between slashes (`/got [0-9]+ arnebia/`). Capital letters don't matter. It waits 30 seconds unless you give a `timeout`, and only lines that arrive once the script has reached `wait_text` count. The game's lines are in English, as the server sends them, whatever language your game shows.
+Write the text in quotes, or a pattern between slashes (`/got [0-9]+ arnebia/`). Capital letters don't matter. It waits 30 seconds unless you give a `timeout`. The game's lines are in English, as the server sends them, whatever language your game shows.
+
+The game often answers before your script reaches `wait_text`, so the lines since the command just before it count too, when that command is `talk`, `choose`, `use`, `key`, `hold` or `chat`:
+
+    choose "Buy"
+    wait_text "Requirements not met" timeout=10
+
+Lines such as `wait`, `say`, `set` or `if` may stand between the two. After any other command (`farm`, `travel`, `buy` and the like), and with no such command before it, only lines that arrive once the script has reached `wait_text` count. A second `wait_text` goes on from the line the first one found.
 
 By default it listens to the game only: the lines the game speaks and its announcements. `from=chat` listens to the players' chat lines instead, and `from=all` to both. Be careful with these two: then **another player can set your script going** by writing the text. Private messages are never read, and your own chat lines are not heard back.
 

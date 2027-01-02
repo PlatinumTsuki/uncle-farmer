@@ -223,5 +223,107 @@ def test_the_names_are_known_and_an_older_scripts_own_still_win() -> None:
     assert r.vars["v"] == "mine"
 
 
+class Answering(Bot):
+    """The game answers a command before the script goes on to the next line."""
+
+    def __init__(self, answer: str = "Requirements not met") -> None:
+        super().__init__()
+        self.answer = answer
+
+    def choose(self, pattern: str, row: str | None = None, keys: bool = False) -> dict[str, Any]:
+        self.a.speak(self.answer)
+        return {}
+
+    def talk(self, name: str, at: Any = None, stand: Any = None) -> bool:
+        self.a.speak(self.answer)
+        return True
+
+    def use_item(self, name: str) -> bool:
+        self.a.speak(self.answer)
+        return True
+
+    def key(self, k: str, ms: int = 60) -> None:
+        self.a.speak(self.answer)
+
+    def hold(self, k: str) -> None:
+        self.a.speak(self.answer)
+
+    def let_go(self, k: str | None = None) -> None:
+        pass
+
+
+NOT_MET = 'wait_text "requirements not met" timeout=2'
+
+
+@pytest.mark.parametrize("command", ["choose Buy", "talk Bob", "use red potion", "key j", "hold j 1"])
+def test_the_answer_to_the_command_just_before_is_not_missed(command: str) -> None:
+    b = Answering()
+    assert got(run(b, "%s\n%s" % (command, NOT_MET))) == (True, "Requirements not met", "said")
+
+
+def test_lines_between_the_command_and_the_wait_keep_the_answer() -> None:
+    b = Answering()
+    r = run(b, "choose Buy\nwait 1\nset tries = 1\nsay hi\nif tries == 1\n  %s\nend" % NOT_MET)
+    assert got(r)[0] is True
+    b = Answering()
+    assert got(run(b, "repeat 1\n  choose Buy\nend\n%s" % NOT_MET))[0] is True
+    b = Answering()
+    assert got(run(b, "sub buy\n  choose Buy\nend\ncall buy\n%s" % NOT_MET))[0] is True
+
+
+def test_what_was_said_before_the_command_does_not_count() -> None:
+    b = Answering("bought")
+    b.a.speak("Requirements not met")
+    assert got(run(b, "choose Buy\n%s" % NOT_MET)) == (False, "", "")
+
+
+def test_another_command_in_between_forgets_the_answer() -> None:
+    b = Answering()
+    assert got(run(b, "choose Buy\nfarm minutes=1\n%s" % NOT_MET))[0] is False
+    assert got(run(Answering(), "choose Buy\nwalk 3 4\n%s" % NOT_MET))[0] is False
+
+
+def test_a_second_wait_goes_on_from_the_line_the_first_found() -> None:
+    b = Answering()
+    b.choose = lambda pattern, row=None, keys=False: (b.a.speak("one"), b.a.speak("two")) and {}   # type: ignore
+    r = run(b, 'choose Buy\nwait_text one timeout=2\nset first = text_line\nwait_text two timeout=2\n'
+               'set second = text_line\nwait_text one timeout=2')
+    assert (r.vars["first"], r.vars["second"], got(r)[0]) == ("one", "two", False)
+
+
+def test_a_chat_line_of_the_same_look_is_left_for_the_next_wait() -> None:
+    b = Bot()
+    b.a.later = [("said", 0, "", "one"), ("chat", NEWS, "", "two")]
+    r = run(b, 'wait_text one timeout=2\nset first = text_line\nwait_text two timeout=2')
+    assert (r.vars["first"], got(r)) == ("one", (True, "two", "notice"))
+
+
+def test_chat_lines_since_the_command_count_and_ours_do_not() -> None:
+    b = Answering()
+    b.choose = lambda pattern, row=None, keys=False: (b.a.write(TEAM, "Bob", "ready"),   # type: ignore
+                                                      b.a.write(TEAM, "Hero", "go")) and {}
+    r = run(b, 'choose Buy\nwait_text ready from=chat timeout=2\nset first = text_line\n'
+               'wait_text go from=chat timeout=2')
+    assert (r.vars["first"], got(r)[0]) == ("ready", False)
+
+
+def test_a_script_with_no_wait_text_reads_no_lines() -> None:
+    b = Answering()
+    run(b, "choose Buy\nkey j")
+    assert b.a.requests == []
+
+
+def test_a_wait_text_in_a_block_listens_too() -> None:
+    for script_text in ("choose Buy\nif 1 == 1\n  %s\nend", "choose Buy\ncall w\nsub w\n  %s\nend"):
+        assert got(run(Answering(), script_text % NOT_MET))[0] is True, script_text
+
+
+def test_an_agent_that_cannot_read_the_lines_still_runs_the_command_before() -> None:
+    b = Answering()
+    b.a.no_chat = True
+    with pytest.raises(Stopped, match="can't be read"):
+        run(b, "choose Buy\nwait_text x")
+
+
 def test_wait_text_moves_nobody() -> None:
     assert "wait_text" in script.MOVE_NOBODY

@@ -93,9 +93,11 @@ before.
                                      said: from=game (what is meant without from=) the lines the game
                                      speaks and announces, from=chat the players' chat lines, from=all
                                      both - with chat or all another player can set the script going;
-                                     private messages are never read. Only lines that arrive once the
-                                     line has started count. Sets text_received, text_line and
-                                     text_channel (said, notice, or the chat room's name)
+                                     private messages are never read. Lines that arrive once the
+                                     line has started count, and those since the start of the
+                                     talk, choose, use, key, hold or chat just before it. Sets
+                                     text_received, text_line and text_channel (said, notice, or
+                                     the chat room's name)
     call <name>                      run a `sub` block
     walk <x> <y>                     walk to a cell on the current map
     farm [map=<map>] [minutes=N] [kills=N] [patrol=random|full|quick|short|points] [area=x1,y1,x2,y2]
@@ -582,6 +584,12 @@ def _check_names(main: list[Node], subs: dict[str, list[Node]], on_stop: list[No
                 if name not in known:
                     raise ScriptError(line, _("{name} isn't a value of the game or one made with set (small letters; "
                                               "the list is in the script help)", name=name))
+
+
+def _has_command(nodes: list[Node], kind: str) -> bool:
+    """Whether a command of this kind is anywhere in these lines, their blocks included."""
+    return any(node.kind == kind or _has_command(node.body, kind)
+               or any(_has_command(body, kind) for _c, body in node.branches) for node in nodes)
 
 
 def _check_login(nodes: list[Node]):
@@ -1430,6 +1438,10 @@ class Runner:
     # Sound Silencer's saved list back (_give_mute_back). A script run inside one that already holds the
     # list shares that hold and leaves it to the one that began it. Class attribute: a bare Runner has it.
     began_mute = False
+    # Does the script have a wait_text, and where its next one starts reading (textwait.ANSWERED).
+    # Class attributes: a bare Runner has them.
+    listens = False
+    lines_from: textwait.Mark | None = None
 
     def __init__(self, bot: Bot, text: str):
         self.bot = bot
@@ -1442,6 +1454,8 @@ class Runner:
                                          line_found=False, line_text="", line_number=-1,
                                          item_found=False, item_text="")
         self.chatted: collections.deque[str] = collections.deque(maxlen=50)    # chat's lines, for wait_text
+        self.listens = _has_command([*self.main, *self.on_stop, *(n for s in self.subs.values() for n in s)],
+                                    "wait_text")
         self.call_depth = 0
         self.watched: set[Node] = set()
         self.skipped_farms = 0          # farms in a row skipped as already done (SKIPPED_MOST)
@@ -1938,6 +1952,11 @@ class Runner:
             job = self._holds(node)
             if job:
                 restarts.hold(self.bot, _(job))      # (the Tools menu's jobs wait in activities.run)
+            if self.listens:
+                if node.kind in textwait.ANSWERED:
+                    self.lines_from = textwait.mark(self.bot)
+                elif node.kind not in textwait.BETWEEN:
+                    self.lines_from = None
             do(node, self.bot, node.opts)
 
     # The commands that move things or money: each waits out a restart due within minutes (restarts.hold)
@@ -2322,16 +2341,18 @@ class Runner:
 
     def _do_wait_text(self, node: Node, b: Bot, o: dict[str, Any]):
         """Wait for a new line holding the text; `text_received`, `text_line` and `text_channel`
-        say what came. Only lines that arrive once this line has started count."""
+        say what came. Lines that arrive once this line has started count, and those since the start
+        of the command before it that the game may answer (lines_from, textwait.ANSWERED)."""
         self.vars.update(text_received=False, text_line="", text_channel="")
         me = str(b.me().get("name") or getattr(b, "character", "") or "")
         rooms = {number: room for room, number in CHAT_ROOMS.items()}
         try:
-            listener = textwait.Listener(b, o["where"], rooms, me, self.chatted)
+            listener = textwait.Listener(b, o["where"], rooms, me, self.chatted, self.lines_from)
             found = textwait.wait(listener, o["pattern"], o["secs"])
         except textwait.Unreadable:
             raise Stopped(_("line {n}: this game's lines can't be read: restart the game for the new agent",
                             n=node.line), final=True) from None
+        self.lines_from = listener.mark()
         if found is not None:
             self.vars.update(text_received=True, text_line=found[0], text_channel=found[1])
 
