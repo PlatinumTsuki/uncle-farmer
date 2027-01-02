@@ -448,6 +448,8 @@ For example:
 
 This tells the bot to end the run while an hour of the day's drop time remains. The bot may continue running for a few minutes after leaving the monsters.
 
+A `farm` line on a dungeon spends no drop time, so neither this nor the daily stopping time holds it. In a script that has dungeons too (a `dungeon` line, or a farm on a dungeon), the drop time or the daily stopping time doesn't end the run: the public farms are skipped from then on, a loop with one of them has one last turn, and the dungeons are still done. A `follow` line still ends the script there.
+
 This setting applies to the current run only and takes priority over your character's own **Drop time to save** setting under **Character → Settings → Fighting**.
 
 You can also configure the same setting in a plan's **When to stop** page.

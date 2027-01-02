@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**Dungeons are still done once the day's farming is over** (untested in game)
+
+- A farming spot or `farm` line on a dungeon spends no drop time, so neither the drop time nor the daily stopping time holds it. This covers the experience caves and the dungeons Uncle Farmer is sure of.
+- A run with dungeons as well as public farming (a `dungeon` line or step, a farm on a dungeon) is no longer refused or ended for the drop time or the daily stopping time: it says once that the public farming is skipped, skips it, and does the dungeons. The same when the limit comes in the middle of a farm: the character leaves the monsters and the run goes on.
+- **Autopilot:** the dungeon steps of **After farming** are no longer left out of the script of the day (**Write the script of the day now** puts them in a script written before).
+- A share of the day's drop time set on a plan's dungeon spot counts for nothing.
+
 **One experience card, not two**
 
 - After a script's `use` of an experience card, a farm with experience cards ticked no longer uses a second one when the character sheet hasn't shown the first yet.

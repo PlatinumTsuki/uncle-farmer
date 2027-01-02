@@ -289,7 +289,7 @@ A spot's time limit counts the minutes of the clock from when the spot began, so
 
 The game gives every character 7 hours of drop time a day, and the share is counted on that clock: the first spot farms until the day's drop time left is down to 4 hours, and the next spot gets the rest. If the bot restarts after two hours, the first spot only farms its last hour, and a run started when the share is already used up goes straight to the next spot, saying "not farming ... is already true". With several shares they follow each other in order. A plan with shares goes through its spots once, in order, whatever **With more than one spot** says: going round again would find every share used up.
 
-With a single spot, nothing changes.
+With a single spot, nothing changes. A spot on a dungeon spends no drop time, so a share set on it counts for nothing.
 
 **Movement**
 
@@ -362,9 +362,21 @@ Every farming run stops at that time, regardless of the plan's settings or what 
 
 The stop is not lost when it comes during a trip, a sale, a restock, the secret room or a step of the **Before farming** list: the step ends, and the run ends instead of farming on past the reset. Once the run is ending, the stop cuts nothing short, so a sale in the **After farming** list finishes. A step of that list that farms is held to the day's window.
 
-Uncle Farmer will not start another farming run between the daily stopping time and the game's drop-time reset.
+Uncle Farmer will not start another farming run between the daily stopping time and the game's drop-time reset, unless it also has dungeons to do (see below).
 
-Only killing monsters on public maps spends the drop time: dungeons, gathering and the tools don't. So the daily stopping time is only for runs that farm public maps (a plan, or a script with a `farm` line). The Dungeons tool, a script that only runs dungeons or gathers, and the Tools menu run at any hour, also right before the reset. Inside a dungeon, the daily stop waits until the game moves your character out.
+Only killing monsters on public maps spends the drop time: dungeons, gathering and the tools don't. So the daily stopping time is only for runs that farm public maps (a plan, or a script with a `farm` line). The Dungeons tool, a script that only runs dungeons or gathers, and the Tools menu run at any hour, also right before the reset. Inside a dungeon, the daily stop waits until the game moves your character out. A farming spot or `farm` line on a dungeon (the experience caves, and the dungeons Uncle Farmer is sure of) is held to neither the drop time nor the daily stopping time.
+
+**Dungeons once the day's farming is over.** A run that has dungeons to do as well as public farming (a `dungeon` line or step in a plan, script, Autopilot day or Before or After farming list, or a farm on a dungeon) is not refused or ended for the drop time or for the daily stopping time. Uncle Farmer says once that the public farming is skipped, skips it and still does the dungeons. The same happens when the limit comes in the middle of a farm: that farm ends, your character leaves the monsters, and the run goes on with what follows.
+
+- The other lines and steps, such as selling or storing, are done as usual. A list step that only farms public maps is left out.
+- The daily chores don't practise in the secret room, and with the drop time used up they leave the secret room alone.
+- A loop (`repeat`, `while`, or a plan going round its spots) that has a public farm in it has one last turn, then the run goes on after it.
+- A `follow` line spends drop time, so the limit ends the script there, as before.
+- The run farms no public map again, even after the reset.
+- The other reasons to stop (the next level, a full bag, deaths, potions, broken gear, your own stop rules) still end the whole run.
+- After the daily stopping time a character chain still starts only its gathering rows.
+
+A run with no dungeon to do ends as before.
 
 You can change this time in **File → Settings → Farming day**.
 
@@ -383,7 +395,7 @@ By default, the daily stopping time is set to 10 minutes before the drop-time re
 The two lists are the same ones as **Character settings → Triggers**: change them in either place. Three choices decide how the day goes:
 
 - **Farm with:** the character's plan (chosen under **Plan**), or the best map for the character's level. The best map is chosen when the day starts, from field maps whose monsters are 9 levels below to 5 above the character, so it follows the character as it levels up. Uncle Farmer only knows the monster levels of a few fields (from about level 25 to 95); for a character below or above them it stops and says "no farming map fits level N", and you choose a plan instead.
-- **Run the day as:** the Triggers lists around the farming, or one script of the day. The script is written from the lists and the farming the first time; after that it is yours to read, change or schedule from the Plans tab, and **Write the script of the day now** writes it again from the window. Steps that farm (a cave) are left out of its After part, since the day's farming may be over by then. A keyboard profile step is written as the `keyboard_profile` command, and the window's lists can add and change keyboard profile steps like the Triggers tab does. A script of the day written by an older version with such a step (which it wrote in a form no script accepts) is put right when you start the day; the rest of your script is left as it is.
+- **Run the day as:** the Triggers lists around the farming, or one script of the day. The script is written from the lists and the farming the first time; after that it is yours to read, change or schedule from the Plans tab, and **Write the script of the day now** writes it again from the window. Steps that farm a public map are left out of its After part, since the day's farming may be over by then; dungeon steps stay, as a dungeon spends no drop time. A keyboard profile step is written as the `keyboard_profile` command, and the window's lists can add and change keyboard profile steps like the Triggers tab does. A script of the day written by an older version with such a step (which it wrote in a form no script accepts) is put right when you start the day; the rest of your script is left as it is.
 - **Start:** only when you press **Start the day**, or every day at the time you write (HH:MM, this computer's clock). The daily start is an ordinary schedule in **Run → Schedules**; choosing "Only when I press Start" again takes it away.
 
 **Save** keeps the choices; **Start the day** saves them and starts the day on that character's game now.
