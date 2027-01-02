@@ -35,6 +35,7 @@ if TYPE_CHECKING:
     from ..atlaslib import Cell, MapModel
     from .bot import Bot
     from .combat import Press, SkillBook
+    from .elf_combos import ElfFire
 
 STEPS, STEPS_LEAST, STEPS_MOST = 19, 5, 30     # the steps kept: the default, and the window's bounds
 SLACK = 2.0        # moved once the boss is this much closer than the steps kept
@@ -48,7 +49,6 @@ CAUGHT = 3.0       # the boss back too close this soon after a move has kept up 
 CAUGHT_MOST = 3    # ... and after this many moves in a row of that, we fight where we stand
 REST = 20.0        # ... for this long
 HEAL_STOPS = 3     # a walk to a spot lets its keys go for a waiting pet or team heal this often at most
-REPORT_SLACK = 0.5  # a cast report stamped this little before our press is still its answer
 FOLLOW_RING = 3.0  # following: spots are looked for this far past the steps kept round a boss
 
 
@@ -439,21 +439,10 @@ def _walk(bot: Bot, cell: Cell, mid: int | None, boss: dict[str, Any], keep: flo
         walked = "stuck"
     finally:
         bot.walk_heal, bot.look_early = was_heal, was_early
-    _give_back_freed(bot)
+    fire: ElfFire | None = getattr(bot.skillbook, "fire", None)
+    if fire is not None:
+        fire.round_a_boss_over()      # (a free channel pressed on it and not cast is ours again)
     return walked
-
-
-def _give_back_freed(bot: Bot) -> None:
-    """A channel a combo freed, pressed once on the walk and not reported cast (a stun, a silence, out
-    of reach): ours again, for the fight we stand in to cast (restore_channel waits for a late report)."""
-    held: tuple[str, float, int | None] | None = bot.__dict__.pop("boss_range_freed", None)
-    sb = bot.skillbook
-    if held is None or sb is None:
-        return
-    name, at, me_id = held
-    sb.read_casts(me_id)
-    if sb.used.get(name, -math.inf) < at - REPORT_SLACK:
-        sb.restore_channel(name)
 
 
 def _press(bot: Bot, snap: dict[str, Any], mid: int | None) -> None:
@@ -484,8 +473,9 @@ def _press(bot: Bot, snap: dict[str, Any], mid: int | None) -> None:
         sb.on_the_move = False
     if isinstance(press, tuple):
         bot.key(_still(bot, sb, press))
-        if press[1] in classplay.of(sb.cls).combo_channels:
-            bot.__dict__["boss_range_freed"] = (press[1], now, me.get("id"))
+        fire: ElfFire | None = getattr(sb, "fire", None)
+        if fire is not None:
+            fire.pressed_round_a_boss(press[1], now, me.get("id"))
 
 
 def _still(bot: Bot, sb: SkillBook, press: Press) -> str:

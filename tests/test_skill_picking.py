@@ -464,12 +464,12 @@ def test_a_free_channel_no_press_cast_is_kept_twice_at_most(
     sb, _snap, mob = elf_ignition
     skill = sb.skill(channel)
     assert skill is not None
-    assert 0 < sb.free_burst_time() <= sb.gcd() - elf_combos.FREE_MARGIN    # never long enough for a second one
+    assert 0 < elf_fire(sb).free_burst_time() <= sb.gcd() - elf_combos.FREE_MARGIN    # never long enough for a second one
     elf_fire(sb).available_to_channel_without_penalty = True
     for kept in (True, True, False):
         sb.pressed(skill, clock.now)
         assert not elf_fire(sb).available_to_channel_without_penalty
-        sb.restore_channel(channel)
+        elf_fire(sb).restore_channel(channel)
         sb.read_casts(ME)
         assert not elf_fire(sb).available_to_channel_without_penalty      # its report may still be on the way
         clock.advance(combat.PENDING_CAST_WINDOW)
@@ -492,7 +492,7 @@ def test_a_free_channel_reported_late_is_not_given_back(
     elf_fire(sb).available_to_channel_without_penalty = True
     sb.pressed(skill, clock.now)
     clock.advance(0.7)
-    sb.restore_channel("Pyroblast")
+    elf_fire(sb).restore_channel("Pyroblast")
     clock.advance(0.5)
     sb.read_casts(ME)
     assert not elf_fire(sb).available_to_channel_without_penalty          # not ours to press again yet

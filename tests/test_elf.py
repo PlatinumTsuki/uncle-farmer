@@ -143,3 +143,44 @@ def test_the_walk_judges_a_freed_channel_as_instant_between_its_presses(clock: C
     walk.trying = (pyroblast["key"], "Pyroblast", clock.now)
     walk.press_again(book, pyroblast["key"], "Pyroblast", clock.now, clock.now)
     assert b.keys_pressed == [pyroblast["key"]] and not walk.over
+
+
+@pytest.mark.parametrize("name", ["Pyroblast", "Fireball"])
+def test_the_walk_presses_a_freed_channel_for_less_than_a_global_cooldown(clock: Clock, name: str) -> None:
+    b, f, book, _pyroblast = others_hitting(clock)
+    b.kill_tracker = as_kind(KillTracker, FakeTracker())        # (nobody else hits it here)
+    skill = book.skill(name)
+    assert skill
+    book.pressed(skill, clock.now)
+    short = elf_fire(book).free_burst_time()
+    assert short < combat.BURST_MAX
+    walk = fighting._OnTheWay(b, f)
+    since = clock.now
+    walk.trying = (skill["key"], name, since)
+    clock.advance(short)
+    walk.press_again(book, skill["key"], name, since, clock.now)
+    if name == "Pyroblast":                     # given up, and ours again once no report can come
+        assert walk.trying is None and b.keys_pressed == [] and name in book.refused and f.refused_run == 1
+        assert elf_fire(book).channel_retries == 1 and elf_fire(book).channel_due
+    else:                                       # any other press goes on until BURST_MAX
+        assert walk.trying and b.keys_pressed == [skill["key"]] and name not in book.refused
+        clock.advance(combat.BURST_MAX - short)
+        walk.press_again(book, skill["key"], name, since, clock.now)
+        assert walk.trying is None and name in book.refused
+        assert elf_fire(book).channel_retries == 0 and not elf_fire(book).channel_due
+
+
+def test_a_walk_that_stops_trying_gives_back_only_a_freed_channel(clock: Clock) -> None:
+    b, f, book, pyroblast = others_hitting(clock)
+    walk = fighting._OnTheWay(b, f)
+    fireball = book.skill("Fireball")
+    assert fireball
+    walk.trying = (fireball["key"], "Fireball", clock.now)
+    assert not walk.give_back_channel() and walk.trying and walk.shots == 0
+    book.pressed(pyroblast, clock.now)
+    walk.trying = (pyroblast["key"], "Pyroblast", clock.now)
+    assert not walk.give_back_channel() and walk.trying is None and walk.shots == 0
+    assert not elf_fire(book).available_to_channel_without_penalty      # (a late report may still come)
+    clock.advance(combat.PENDING_CAST_WINDOW)
+    book.read_casts(ME)
+    assert elf_fire(book).available_to_channel_without_penalty

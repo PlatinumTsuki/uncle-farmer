@@ -514,15 +514,6 @@ class SkillBook:
     def _channeling_restricted(self, s: Skill) -> bool:
         return self.fire is not None and self.fire.restricted(s)
 
-    def free_burst_time(self) -> float:
-        """How long to keep pressing a freed channel."""
-        return self.fire.free_burst_time() if self.fire is not None else BURST_MAX
-
-    def restore_channel(self, name: str) -> None:
-        """No press of the free channel cast: ours again, once no late report of it can come."""
-        if self.fire is not None:
-            self.fire.restore_channel(name)
-
     def _read_slots(self, attack_keys: dict[str, int], names: dict[int, str], info: dict[str, Skill],
                     keys: list[str]) -> None:
         """self.slots, page -> [skill dict with "key"], from the game's skill keys 1-20.

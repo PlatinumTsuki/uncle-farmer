@@ -24,7 +24,7 @@ import pytest
 
 from unclefarmer.clock import CLOCK, StopFlag, Waitable
 from unclefarmer import paths, settings
-from unclefarmer.engine import combat
+from unclefarmer.engine import combat, elf_combos
 from unclefarmer.engine import picking
 from unclefarmer.engine.botparts import fighting
 from unclefarmer.engine.botparts.base import NPC_HP, LosingFight, Respawned, Stopped
@@ -127,6 +127,20 @@ class Link:
         return self._json(line)
 
 
+class PickFire(elf_combos.ElfFire):
+    """Pick's free channel: the Elf's own rules, its timing and its giving back scripted."""
+
+    def __init__(self, book: "Pick") -> None:
+        super().__init__(as_kind(combat.SkillBook, book))
+        self.scripted = book
+
+    def free_burst_time(self) -> float:
+        return 0.25
+
+    def restore_channel(self, name: str) -> None:
+        self.scripted.restored.append(name)
+
+
 class Pick:
     """The SkillBook methods fighting.py calls, scripted by the test."""
 
@@ -142,6 +156,7 @@ class Pick:
         self.picked: list[Any] = []
         self.refused: list[str] = []
         self.restored: list[str] = []
+        self._fire: PickFire | None = None
         self.downed: dict[int, float] = {}       # monster id -> when a cast report left it at 0 HP
 
     def skill(self, name: str) -> dict[str, Any] | None:
@@ -186,14 +201,17 @@ class Pick:
     def follow_key(self) -> str | None:
         return self._follow_key
 
+    @property
+    def fire(self) -> PickFire | None:
+        """As in the real book, only an Elf's has a free channel (a test may change cls later)."""
+        if self.cls != "Elf":
+            return None
+        if self._fire is None:
+            self._fire = PickFire(self)
+        return self._fire
+
     def burst_time(self, name: str) -> float:
         return 0.5
-
-    def free_burst_time(self) -> float:
-        return 0.25
-
-    def restore_channel(self, name: str) -> None:
-        self.restored.append(name)
 
     def refuse(self, name: str, now: float) -> None:
         self.refused.append(name)

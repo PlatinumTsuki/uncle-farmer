@@ -738,8 +738,18 @@ def test_a_freed_channel_pressed_on_the_walk_and_not_cast_is_given_back(
     b.skillbook = as_kind(SkillBook, book)
     assert step(b) and b.keys_pressed == ["3"]
     assert book.restored == ([] if reported else ["Pyroblast"])
-    assert "boss_range_freed" not in b.__dict__
+    assert book.fire is not None and book.fire.round_press is None
     clock.advance(bossrange.GAP + 1)
     book.emergency = lambda me, now, fighting=False: None         # type: ignore[method-assign]
     step(b)
     assert book.restored == ([] if reported else ["Pyroblast"])   # given back once
+
+
+def test_only_a_freed_channel_pressed_on_the_walk_is_given_back(
+        monkeypatch: pytest.MonkeyPatch, clock: Clock) -> None:
+    field(monkeypatch)
+    b = Hunter([boss(48, 50)])
+    book = Freed(clock, reported=False)
+    book.emergency = lambda me, now, fighting=False: ("2", "Fireball")  # type: ignore[method-assign]
+    b.skillbook = as_kind(SkillBook, book)
+    assert step(b) and b.keys_pressed == ["2"] and book.restored == []

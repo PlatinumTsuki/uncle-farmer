@@ -5,6 +5,7 @@ everything here is the Elf's alone; combat.py, the fight and the walk only ask a
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, Protocol
 
@@ -29,6 +30,7 @@ RELEASE_AT = 5  # fire elements Ignition waits for: all of them (measured 2026-1
 FIRE_ELEMENT_CAP = 5
 CHANNEL_RETRIES = 2        # a free channel no press of which cast is pressed again this often
 FREE_MARGIN = 0.3          # ... and pressed for this much less than the global cooldown (free_burst_time)
+REPORT_SLACK = 0.5         # a cast report stamped this little before a press on a walk is still its answer
 
 ELF_RULES: tuple[Rule, ...] = (
     {"talent": None, "release": (IGNITION, (PYROBLAST, BLAZING_STORM)), "at": RELEASE_AT, "cap": FIRE_ELEMENT_CAP},
@@ -207,6 +209,7 @@ class ElfFire:
         self.last_pack_size = 1       # the monsters the freed channel is chosen by (_channel_pack)
         self.channel_retries = 0      # times the free channel of now was given back after a burst that cast nothing
         self.channel_due = 0.0        # when such a channel is given back, no report of its cast still to come (0: none)
+        self.round_press: tuple[str, float, int | None] | None = None   # (name, when, our id): on a walk round a boss
 
     # ---------------------------------------------------------------- the chain's state
     @property
@@ -411,6 +414,44 @@ class ElfFire:
         if self.channel_due and clock_for(self.book.b).time() >= self.channel_due:
             self.channel_due = 0.0
             self.available_to_channel_without_penalty = True
+
+    # ---------------------------------------------------------------- pressed by the fight and the walks
+    # (the fight's burst, the presses on its walk to the next monster, the walk round a boss: a channel
+    # of ours is only ever picked freed of its channel)
+    def channel(self, name: str) -> bool:
+        """A press of this skill is one of a channel of ours."""
+        return name in CHANNEL_SKILLS
+
+    def judged(self, s: Skill) -> Skill:
+        """The channel as the checks between its presses see it: pressing took the permission from the
+        book, and it is still one with no channel to wait for."""
+        return dict(s, cast=None)
+
+    def walk_gave_up(self, name: str, me_id: int | None) -> bool:
+        """The walk to the next monster stops trying a press of the channel none of them cast: ours
+        again (restore_channel waits for a late report of it first). True when such a report turned up
+        just now: that shot is counted."""
+        self.book.read_casts(me_id)
+        if self.book.press_confirmed:
+            return True
+        self.restore_channel(name)
+        return False
+
+    def pressed_round_a_boss(self, name: str, now: float, me_id: int | None) -> None:
+        """A skill pressed once on a walk round a boss: a channel of ours among them is kept in mind."""
+        if self.channel(name):
+            self.round_press = (name, now, me_id)
+
+    def round_a_boss_over(self) -> None:
+        """That walk is over. A channel pressed on it and not reported cast (a stun, a silence, out of
+        reach) is ours again, for the fight we stand in to cast (restore_channel waits for a late report)."""
+        held, self.round_press = self.round_press, None
+        if held is None:
+            return
+        name, at, me_id = held
+        self.book.read_casts(me_id)
+        if self.book.used.get(name, -math.inf) < at - REPORT_SLACK:
+            self.restore_channel(name)
 
 
 def pyroblast_wasted_on(book: SkillBook, target: dict[str, Any], v: _ChannelView) -> bool:

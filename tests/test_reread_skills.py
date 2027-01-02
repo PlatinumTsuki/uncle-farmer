@@ -260,7 +260,7 @@ def test_blazing_combo_taken_off_frees_no_channel(clock: Clock) -> None:
 
 def test_the_combos_switched_off_leave_no_freed_channel(clock: Clock) -> None:
     _g, b, sb = book(clock, ELF, ["Blazing Combo"])
-    sb.restore_channel("Pyroblast")
+    elf_fire(sb).restore_channel("Pyroblast")
     b.p["use_combos"] = False
     sb.reread()
     assert sb.combos is None and not elf_fire(sb).available_to_channel_without_penalty

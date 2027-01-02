@@ -14,8 +14,8 @@ from ... import applog, atlas, jsonio
 from ...atlaslib import cell_on, crosses_wall
 from ...settings import TARGET_MODES
 from ...i18n import N_, _
-from .. import (assassin, beasts, bosses, bossrange, classplay, combat, fieldnotes, followopts, freewalk, hazards,
-                mage, pets, picking, poisonmap, refusals, teamheal, xpcard, zonefarm)
+from .. import (assassin, beasts, bosses, bossrange, classplay, combat, elf_combos, fieldnotes, followopts, freewalk,
+                hazards, mage, pets, picking, poisonmap, refusals, teamheal, xpcard, zonefarm)
 from .base import (MOVE_SHOT_REACH, STOPPING, LosingFight, NoWay, Respawned, Stopped, agent_strike, in_secret_room,
                    note_failure, skill_things, snap_map)
 from ...link import GameLink
@@ -1771,15 +1771,13 @@ class FightingMixin(Parts):
         and again at a monster we never hurt."""
         self.burst_target = (f.mid, f.start)
         skill = sb.skill(picked[1]) or {"name": picked[1]}
-        free = picked[1] in classplay.of(sb.cls).combo_channels      # (only ever picked freed of its channel)
+        fire = _channel_of(sb, picked[1])       # (a free channel: judged, timed and given back its own way)
         if skill.get("role") not in combat.CALM_ROLES:
-            # (pressing took the freed channel from the book: it is still judged as one between the
-            # presses, with no channel to wait for)
-            aimed = dict(skill, cast=None) if free else skill
+            aimed = skill if fire is None else fire.judged(skill)
             self.burst_check = lambda: self._may_press_again(f, sb, picked[1], aimed)
         try:
             self.burst_skill = picked[1]
-            longest = sb.free_burst_time() if free else sb.burst_time(picked[1])
+            longest = sb.burst_time(picked[1]) if fire is None else fire.free_burst_time()
             cast = self.burst(picked[0], f.snap["self"].get("id"), longest)
         finally:
             self.burst_target = None
@@ -1788,8 +1786,8 @@ class FightingMixin(Parts):
         if cast:
             f.refused_run = 0
             return False
-        if free:
-            sb.restore_channel(picked[1])     # whatever ended the burst, the game cast nothing
+        if fire is not None:
+            fire.restore_channel(picked[1])     # whatever ended the burst, the game cast nothing
         if f.press_block is not None or self.downed(f.mid, f.start):
             return False          # it died mid-burst: no refusal of ours (_hit_until_down ends it)
         if f.dist > f.rng + 0.5:
@@ -2164,7 +2162,7 @@ class _OnTheWay:
         for less (free_burst_time) and given back when nothing cast it, as in a fight we stand in."""
         b, f = self.b, self.f
         skill = sb.skill(name) or {"name": name}
-        free = name in classplay.of(sb.cls).combo_channels      # (only ever picked freed of its channel)
+        fire = _channel_of(sb, name)
         sb.read_casts(f.snap["self"].get("id"))
         until = _trusted_until(sb, name)
         if until is not None:              # taken as cast: a last press once its cooldown ended
@@ -2176,7 +2174,7 @@ class _OnTheWay:
         elif sb.press_confirmed:
             self.trying, f.refused_run = None, 0
             self.shots += 1
-        elif now - since >= (sb.free_burst_time() if free else combat.BURST_MAX):
+        elif now - since >= (combat.BURST_MAX if fire is None else fire.free_burst_time()):
             if self.give_back_channel():          # (a late report: it was cast after all)
                 f.refused_run = 0
                 return
@@ -2185,8 +2183,7 @@ class _OnTheWay:
             f.refused_run += skill.get("role") not in combat.CALM_ROLES
         elif now - self.pressed_at >= self.PRESS_AGAIN:
             f.press_block = None
-            # (the freed channel is judged as one, with no channel to wait for)
-            aimed = dict(skill, cast=None) if free else skill
+            aimed = skill if fire is None else fire.judged(skill)
             if skill.get("role") in combat.CALM_ROLES or b.fight_can_press(f, aimed):
                 b.key(key)
                 self.pressed_at = b.clock.time()
@@ -2197,16 +2194,20 @@ class _OnTheWay:
         """The walk stops trying a press: a channel a combo freed of its channel that none of them cast
         is ours again (restore_channel waits for a late report of it first). True when such a report
         turned up just now: that shot is counted."""
-        sb = self.f.sb
-        if self.trying is None or sb is None or self.trying[1] not in classplay.of(sb.cls).combo_channels:
+        if self.trying is None or (fire := _channel_of(self.f.sb, self.trying[1])) is None:
             return False
         name, self.trying = self.trying[1], None
-        sb.read_casts(self.f.snap["self"].get("id"))
-        if sb.press_confirmed:
+        if fire.walk_gave_up(name, self.f.snap["self"].get("id")):
             self.shots += 1
             return True
-        sb.restore_channel(name)
         return False
+
+
+def _channel_of(sb: object, name: str) -> elf_combos.ElfFire | None:
+    """The book's free channel (the Elf's: elf_combos.ElfFire) when a press of name is one of its
+    channels, only ever picked freed of its channel; None for any other skill, and any other class."""
+    fire: elf_combos.ElfFire | None = getattr(sb, "fire", None)      # (a test's book may hold none)
+    return fire if fire is not None and fire.channel(name) else None
 
 
 def _trusted_until(sb: object, name: str) -> float | None:
