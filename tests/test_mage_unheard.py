@@ -1,6 +1,7 @@
 # pyright: reportPrivateUsage=false
-"""The Mage's buffs whose cast the game may not report (classplay unheard): pressed once, then left to
-their cooldown, whether the game says anything or not."""
+"""The Mage's skills with no cast report where their sounds can't be heard either (classplay unheard:
+an agent with no sound hook): pressed once, then left to their cooldown, whether the game says anything
+or not. Where the sounds are heard: test_mage_shield.py."""
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -13,7 +14,7 @@ from conftest import ME, Bot, Clock, Game, as_bot, as_kind, as_parts
 from unclefarmer.engine import classplay, combat, teleshield
 from unclefarmer.engine.botparts import fighting
 
-SILENT = ("Ice Shield", "Cold Winter", "Winter Horn")
+SILENT = ("Ice Shield", "Cold Winter")        # (Winter Horn sends its report)
 KEYS = ["Magic Sphere", "Ice Shield", "Cold Winter", "Winter Horn"]
 
 
@@ -74,7 +75,8 @@ def run(clock: Clock, g: Silent, sb: combat.SkillBook, seconds: float, hp: int =
 
 def test_the_mage_s_possibly_silent_buffs(clock: Clock) -> None:
     play = classplay.of("Mage")
-    assert play.unheard == SILENT and not set(play.unheard) & set(play.sounds)
+    assert play.unheard == ("Ice Shield", "Cold Winter", "Blizzard") and set(play.unheard) <= set(play.sounds)
+    assert "Winter Horn" not in play.unheard and "Winter Horn" not in play.sounds
     assert all(classplay.of(n).unheard == () for n in classplay.PLAYS if n != "Mage")
 
 

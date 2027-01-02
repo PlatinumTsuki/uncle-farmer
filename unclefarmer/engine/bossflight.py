@@ -144,7 +144,7 @@ class Flight:
                 or now - book.used.get(name, 0.0) < (book.duration(x) or 0.0)):
             return None
         # (a silent skill whose sound can't be heard is never seen to go: long before it is tried again)
-        seen = book.confirm and (name not in book.class_play.sounds or book.silent(name))
+        seen = book.confirm and not book.unconfirmable(name)
         if now - self.tried.get(name, -math.inf) < (AGAIN if seen else combat.BUFF_RETRY):
             return None
         return x

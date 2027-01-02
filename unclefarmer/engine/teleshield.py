@@ -263,9 +263,9 @@ def _from_panel(b: Bot, sb: combat.SkillBook, info: combat.Skill, select: Callab
 
 def _went_up(b: Bot, sb: combat.SkillBook, x: combat.Skill, since: float, me_id: int | None, heard: bool) -> bool:
     """The press's outcome. heard: a silent skill whose sound is listened for - only then does nothing
-    within SEEN mean it wasn't cast. A skill the game may cast without saying so (the Mage's shield has
-    not been watched) is taken as cast: a channel it didn't protect is broken, and the skill is given
-    up there."""
+    within SEEN mean it wasn't cast. A silent one whose sound isn't listened for (pressed from the skills
+    panel, or a game whose sounds can't be heard) is taken as cast: a channel it didn't protect is
+    broken, and the skill is given up there."""
     name = x["name"]
     silent_here = name in sb.class_play.sounds and not heard
     seen = not sb.confirm                    # (an old agent: every press counts as a cast)

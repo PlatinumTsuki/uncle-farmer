@@ -10,7 +10,7 @@ import pytest
 from conftest import Clock, as_bot, stand_in
 
 from unclefarmer import settings
-from unclefarmer.engine import combat, keyboard, script, triggers
+from unclefarmer.engine import keyboard, script, triggers
 from unclefarmer.engine.bot import Stopped
 from unclefarmer.engine.combat import SkillBook
 
@@ -294,13 +294,19 @@ def test_preparation_casts_bound_buff_on_self_and_requires_confirmation(game: Ga
 @pytest.mark.parametrize("silent", [True, False])
 def test_preparing_a_mage_s_buffs_the_game_may_not_report(game: Game, monkeypatch: pytest.MonkeyPatch,
                                                           silent: bool) -> None:
-    """Ice Shield and Winter Horn may be cast without a word: each goes once the longest global cooldown is
-    over, and one never reported is said so, without stopping there."""
-    game.learned = [{"id": 11, "name": "Magic Sphere"}, {"id": 12, "name": "Winter Horn"},
+    """Ice Shield and Cold Winter are cast without a report; with an agent that can't hear their sounds,
+    each goes once the longest global cooldown is over, and one never reported is said so, without
+    stopping there."""
+    game.learned = [{"id": 11, "name": "Magic Sphere"}, {"id": 12, "name": "Cold Winter"},
                     {"id": 13, "name": "Ice Shield"}]
     game.skill_keys = {"1": 11}
     game.accept_cast = not silent
-    game.save("Mage", skills={11: {"id": 12, "name": "Winter Horn"}, 12: {"id": 13, "name": "Ice Shield"}},
+    answer = game.json
+
+    def deaf(line: str) -> Any:
+        return {"hooked": False, "reason": "no sound hook"} if line.startswith("soundlisten") else answer(line)
+    monkeypatch.setattr(game, "json", deaf)
+    game.save("Mage", skills={11: {"id": 13, "name": "Ice Shield"}, 12: {"id": 12, "name": "Cold Winter"}},
               prepare=[11, 12])
     sent: list[float] = []
     tap = game.tap_key
@@ -311,7 +317,7 @@ def test_preparing_a_mage_s_buffs_the_game_may_not_report(game: Game, monkeypatc
         tap(key, ms)
     monkeypatch.setattr(game, "tap_key", tapped)
     keyboard.apply(as_bot(game), "Mage")
-    assert len(sent) == 2 and sent[1] - sent[0] >= combat.TRUST_GCD - combat.LEAD, sent
+    assert len(sent) == 2 and sent[1] - sent[0] >= 1.0, sent      # (a full global cooldown apart)
     told = [line for line in game.lines if "didn't confirm" in line]
     assert len(told) == (2 if silent else 0), game.lines
 

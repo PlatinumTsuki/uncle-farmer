@@ -178,8 +178,14 @@ def test_a_shield_still_up_for_the_whole_cast_is_not_cast_again(clock: Clock) ->
     assert b.cast_teleport(dict(LEG)) is True and b.names() == ["Teleportation"]
 
 
-def test_a_mage_shield_the_game_does_not_report_is_taken_as_cast(clock: Clock) -> None:
-    b = mage(clock, ICE, casts=False)                     # not watched in the game: it may say nothing
+def test_a_mage_shield_that_makes_no_sound_was_not_cast(clock: Clock) -> None:
+    b = mage(clock, ICE, casts=False)
+    assert b.cast_teleport(dict(LEG)) == teleshield.WALK and b.names() == [ICE]
+
+
+def test_a_mage_shield_whose_sound_can_t_be_heard_is_taken_as_cast(clock: Clock) -> None:
+    b = mage(clock, ICE, casts=False)
+    b.game.hears = False                                  # an older agent: nothing says it was cast
     assert b.cast_teleport(dict(LEG)) is True and b.names() == [ICE, "Teleportation"]
     assert b.skillbook is not None and not b.skillbook.ready(b.skillbook.skill(ICE) or {}, clock.now)
 

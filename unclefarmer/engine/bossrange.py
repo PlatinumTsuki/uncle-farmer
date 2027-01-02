@@ -208,8 +208,7 @@ def _raise_shield(bot: Bot, snap: dict[str, Any], boss: dict[str, Any]) -> None:
     if x is None:
         return
     name = x["name"]
-    burst = bool(sb.confirm and bot.p.get("press_burst", True)
-                 and (name not in sb.class_play.sounds or sb.silent(name)))
+    burst = bool(sb.confirm and bot.p.get("press_burst", True) and not sb.unconfirmable(name))
     if not x.get("no_gcd"):
         since = bot.clock.time()
         bot.sleep(max(sb.ready_in(since, burst=burst), 0.0 if burst else sb.early_wait(x, since)))

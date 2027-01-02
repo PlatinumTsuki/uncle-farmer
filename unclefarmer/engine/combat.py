@@ -1210,6 +1210,11 @@ class SkillBook:
         (classplay sounds). When the sounds can't be heard: as before, the report only."""
         return self.hearing and name in self.class_play.sounds
 
+    def unconfirmable(self, name: str) -> bool:
+        """A silent skill whose sound can't be heard here, and that isn't taken as cast either (classplay
+        unheard): nothing would say a press of it went."""
+        return name in self.class_play.sounds and not self.silent(name) and name not in self.class_play.unheard
+
     def read_sounds(self) -> None:
         """A silent skill we pressed is cast when the game plays its sound between our press and
         SOUND_WINDOW after it (the agent's `sounds`, this book's own cursor: the farm's out-of-range
@@ -1225,10 +1230,12 @@ class SkillBook:
             return
         self.sound_cursor = batch["now"]
         for e in batch["events"]:
-            if abs(e["x"] or 0.0) >= SOUND_PLACE or abs(e["y"] or 0.0) >= SOUND_PLACE:
-                continue          # played at a place: someone else's (ours come at none: Priest, Sorceress)
+            # played at a place: someone else's (ours come at none: Priest, Sorceress)...
+            away = abs(e["x"] or 0.0) >= SOUND_PLACE or abs(e["y"] or 0.0) >= SOUND_PLACE
             t = e["t"] / 1000.0
             for name, pressed_at in waiting.items():
+                if away and name not in self.class_play.placed:
+                    continue      # ... but for a skill heard where it lands, our own press alone tells
                 if (self.class_play.sounds[name] == e["id"]
                         and pressed_at - SOUND_EARLY <= t <= pressed_at + SOUND_WINDOW):
                     self._fold_silent(name, t, (e["x"], e["y"]))
@@ -1742,7 +1749,7 @@ class SkillBook:
                 if (not self.ready(x, now) or not self.affordable(x, now)
                         or now - self.buff_tried.get(name, 0) < BUFF_RETRY
                         or (not x.get("no_gcd") and self.gcd_wait(now))
-                        or (name in self.class_play.sounds and not self.silent(name))   # never confirmed: no spam
+                        or self.unconfirmable(name)                                     # never confirmed: no spam
                         or (x.get("cast") and (self.on_the_move or not self.channel_safe(x, now)))
                         or self._swing_breaks(x, now)):
                     continue
@@ -2134,7 +2141,7 @@ class SkillBook:
             name, rule = x["name"], x["rule"]
             if bool(x.get("no_gcd")) != free or (x.get("cast") and self.on_the_move):
                 continue          # (each in its own window; a channel breaks as we walk on)
-            if name in self.class_play.sounds and not self.silent(name) and not free:
+            if self.unconfirmable(name) and not free:
                 continue          # its sound can't be heard: each press would be a lost burst
             if (not self.ready(x, now) or now - self.buff_tried.get(name, 0) < BUFF_RETRY
                     or not self.affordable(x, now) or now - self.used.get(name, 0) < (self.duration(x) or 0)

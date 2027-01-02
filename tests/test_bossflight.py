@@ -223,6 +223,12 @@ def test_nothing_to_raise_gives_no_flight(clock: Clock, ground: MapModel) -> Non
     assert bossflight.start(as_bot(b), b.bosses[0]) is None
 
 
+def deaf(b: Fleer) -> None:
+    """The same bot with an agent that can't hear sounds: its skill book read again."""
+    b.game.hears = False
+    b.skillbook = combat.SkillBook(as_parts(b))
+
+
 # ------------------------------------------------------------------ the Elf
 def test_the_elf_shields_then_hides_once_well_away_and_does_nothing(clock: Clock, ground: MapModel) -> None:
     b = Fleer(clock, ELF)
@@ -244,20 +250,23 @@ def test_the_elf_shields_then_hides_once_well_away_and_does_nothing(clock: Clock
     assert sb is not None and sb.used["Invisibility"] > 0
 
 
-@pytest.mark.parametrize("reported", [True, False])
-def test_the_mage_raises_ice_shield_once_walking_off(clock: Clock, ground: MapModel, reported: bool) -> None:
-    """Whether the game reports its cast or not (not measured): once, then left to its cooldown."""
+@pytest.mark.parametrize("heard", [True, False])
+def test_the_mage_raises_ice_shield_once_walking_off(clock: Clock, ground: MapModel, heard: bool) -> None:
+    """Heard by its sound, or where sounds can't be heard (an older agent): once, then left to its
+    cooldown."""
     b = Fleer(clock, ["Magic Sphere", "Ice Shield", "Ice Barrier"])
-    if not reported:
-        b.game.cast = lambda name: None                              # type: ignore[method-assign]
+    if not heard:
+        deaf(b)
     assert b.run()
     assert b.pressed() == ["Ice Shield"], b.events
 
 
 def test_the_mage_s_ice_shield_waits_for_the_global_cooldown_to_be_surely_over(clock: Clock,
                                                                               ground: MapModel) -> None:
-    """One press, which nothing may report: not while the longest global cooldown may still run."""
+    """One press, which nothing may report (no sounds heard): not while the longest global cooldown may
+    still run."""
     b = Fleer(clock, ["Magic Sphere", "Ice Shield"])
+    deaf(b)
     sb = b.skillbook
     assert sb is not None
     clock.advance(30.0)

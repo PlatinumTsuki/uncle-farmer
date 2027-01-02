@@ -12,9 +12,12 @@ A profile holds what the skill texts alone can't say:
   sounds         skills the game casts without any cast report (IN op=41): the sound it plays
                  for them when they go off is the only sign (the agent's `sounds`). Measured in
                  game, one skill at a time, on a quiet map.
-  unheard        skills for ourselves that the game may cast without a cast report and whose sound
-                 isn't measured: pressed once, never in a burst that waits for a report, and taken
-                 as cast, so that their cooldown runs from the press (SkillBook.unheard).
+  placed         those of sounds that land somewhere (Blizzard): their sound may be played there,
+                 so it is taken wherever it comes from while our own press waits for it. The others'
+                 are ours only when played at no place (another player's is played where they stand).
+  unheard        skills the game may cast without a cast report, when their sound can't be heard
+                 (or none is measured): pressed once, never in a burst that waits for a report, and
+                 taken as cast, so that their cooldown runs from the press (SkillBook.unheard).
   wants_on_keys  (skill, [skills that make it worth a key]): named once when learned but on
                  no key, as the class's heals and buffs are.
   flight         (skill, when) raised while we walk off from a boss (engine/bossflight), when on
@@ -125,6 +128,7 @@ class ClassPlay:
     resource: str | None = None
     uses: Mapping[str, Use] = field(default_factory=dict[str, Use])
     sounds: Mapping[str, int] = field(default_factory=dict[str, int])
+    placed: tuple[str, ...] = ()
     wants_on_keys: tuple[tuple[str, tuple[str, ...]], ...] = ()
     combos: tuple[Rule, ...] = ()
     module: type[ElfChain] | None = None
@@ -388,10 +392,14 @@ MAGE = ClassPlay(           # study: reponses 2027-01-01-etude-mage-theorie (ski
     },
     combos=MAGE_RULES,
     wants_on_keys=(("Winter Horn", ("Magic Sphere", "Ice Lance", "Ice Storm", "Ice Orb", "Frost Nova")),),
-    # No sound of the Mage is measured yet, and every self defence and small buff measured on the other
-    # classes goes without a cast report: one press each, their cooldown trusted. Once a sound is
-    # measured, it goes into sounds.
-    unheard=("Ice Shield", "Cold Winter", "Winter Horn"),
+    # Measured 2027-01-01 (a level 100 Mage): no cast report, the game plays this sound. Blizzard's is the
+    # one it plays as the skill is put down (its ice then falls with 12516 every 2 s). Winter Horn sends a
+    # cast report, as any skill.
+    sounds={"Cold Winter": 12530, "Ice Barrier": 12531, "Ice Shield": 12532, "Retract the Barrier": 12550,
+            "Blizzard": 12481},
+    placed=("Blizzard",),
+    # where the sounds can't be heard (an older agent): pressed once, their cooldown trusted
+    unheard=("Ice Shield", "Cold Winter", "Blizzard"),
     flight=(("Ice Shield", AT_ONCE),),
     # 2 minutes of cooldown: spent on a dungeon's first monster, it is missing at the boss
     spare_inside=("Winter Horn",),
