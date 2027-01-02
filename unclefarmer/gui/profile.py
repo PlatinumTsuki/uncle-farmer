@@ -339,7 +339,7 @@ class ProfileDialog(Dialog):
         self.panic.Bind(wx.EVT_CHOICE, lambda e: (e.Skip(), panic_on()))
         panic_on()
         f = group(panel, box, _("Players who attack me"))
-        self.say_players = f.check(_("Say when a playe&r attacks me"), p.get("say_player_attacks", False))
+        self.say_players = f.check(_("Say when a player attacks me"), p.get("say_player_attacks", False))
         self.leave_players = f.check(_("Go to town with the hearthstone when a player attacks me"),
                                      p.get("leave_on_player_attack", False))
         f = group(panel, box, _("Corpses"))

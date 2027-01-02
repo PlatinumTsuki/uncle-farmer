@@ -722,6 +722,9 @@ msgstr "Re&lire le fichier"
 msgid "&Refresh the market list"
 msgstr "&Actualiser la liste du marché"
 
+msgid "&Remind me that a run is paused"
+msgstr "&Rappeler qu'une partie est en pause"
+
 msgid "&Remove"
 msgstr "&Retirer"
 
@@ -1367,6 +1370,9 @@ msgstr "Ensuite"
 
 msgid "Agent"
 msgstr "Agent"
+
+msgid "Alerts"
+msgstr "Alertes"
 
 msgid "All"
 msgstr "Tous"
@@ -3130,6 +3136,9 @@ msgid "Go to the &highest-level area first (the list's order otherwise)"
 msgstr ""
 "Aller d'abord à la zone de plus &haut niveau (sinon l'ordre de la liste)"
 
+msgid "Go to town with the hearthstone when a player attacks me"
+msgstr "Aller en ville avec la hearthstone quand un joueur m'attaque"
+
 msgid "Go to town with the hearthstone, heal and come back (while farming)"
 msgstr ""
 "Aller en ville avec la hearthstone, se soigner et revenir (pendant le farming)"
@@ -4769,6 +4778,9 @@ msgstr ""
 msgid "Paused"
 msgstr "En pause"
 
+msgid "Paused runs"
+msgstr "Parties en pause"
+
 msgid "Paused {what}"
 msgstr "En pause : {what}"
 
@@ -4880,11 +4892,17 @@ msgstr "Plans et &scripts :"
 msgid "Plans and scripts"
 msgstr "Plans et scripts"
 
+msgid "Play an &alarm sound"
+msgstr "Jouer un son d'&alarme"
+
 msgid "Players near:"
 msgstr "Joueurs proches :"
 
 msgid "Players never to &shoot (allies):"
 msgstr "Joueurs à ne &jamais viser (alliés) :"
+
+msgid "Players who attack me"
+msgstr "Joueurs qui m'attaquent"
 
 msgid "Point {n} added at {x}, {y}. Movement is now My own points."
 msgstr ""
@@ -5427,6 +5445,9 @@ msgid "Say how many of at least one potion to have, or choose what to fuse."
 msgstr ""
 "Indiquer combien avoir d'au moins une potion, ou choisir quoi fusionner."
 
+msgid "Say when a player attacks me"
+msgstr "Le dire quand un joueur m'attaque"
+
 msgid "Scan complete."
 msgstr "Scan terminé."
 
@@ -5660,6 +5681,9 @@ msgstr "Boucle de patrouille courte (combat ce qui s'approche)"
 
 msgid "Show"
 msgstr "Afficher"
+
+msgid "Show a Windows &notification"
+msgstr "Afficher une &notification Windows"
 
 msgid "Show the &route"
 msgstr "Afficher l'&itinéraire"
@@ -7777,6 +7801,9 @@ msgid ""
 msgstr ""
 "Quand les menus ne font rien (coffres, transports, donjons, boutiques) : attendre un instant avant de choisir, et réessayer une fois avec les flèches et &Entrée"
 
+msgid "When something goes wrong"
+msgstr "Quand quelque chose ne va pas"
+
 msgid ""
 "When the agent can't ask for HP and MP, read MP near the potion mark every (seconds):"
 msgstr ""
@@ -8057,6 +8084,12 @@ msgid ""
 "a piece went into the Soul Storehouse, and {k} new ones of that name are there: none is taken for the transfer's - take it out by hand"
 msgstr ""
 "un objet est entré au Soul Storehouse, et {k} nouveaux de ce nom y sont : aucun n'est pris pour celui du transfert - sortez-le à la main"
+
+msgid "a player"
+msgstr "un joueur"
+
+msgid "a player is attacking you"
+msgstr "un joueur vous attaque"
 
 msgid "a rebirth of {pet} was pressed but couldn't be checked: {why}"
 msgstr ""
@@ -9914,6 +9947,9 @@ msgid "left alone for now (took no damage, couldn't be reached or selected)"
 msgstr ""
 "laissés pour l'instant (aucun dégât, impossibles à atteindre ou à sélectionner)"
 
+msgid "left for town {n} times in {m} minutes - stopping here"
+msgstr "parti en ville {n} fois en {m} minutes - arrêt ici"
+
 msgid "left once for low fusion power"
 msgstr "une sortie faute de puissance de fusion"
 
@@ -11082,6 +11118,9 @@ msgstr "plan"
 
 msgid "plan {plan}"
 msgstr "plan {plan}"
+
+msgid "players attacked too often"
+msgstr "trop d'attaques de joueurs"
 
 msgid ""
 "players: how many other players I can see and who they are, nearest first, with how many steps away."
@@ -12798,6 +12837,19 @@ msgstr "l'instructeur ne propose aucune salle secrète pour l'instant"
 
 msgid "the instructor offers no secret room training"
 msgstr "l'instructeur ne propose aucun entraînement en salle secrète"
+
+msgid "the internet connection is back after {n} minutes: going on"
+msgstr ""
+"la connexion internet est revenue après {n} minutes : la partie continue"
+
+msgid "the internet connection is back: waiting for the server"
+msgstr "la connexion internet est revenue : attente du serveur"
+
+msgid "the internet connection is down: logging out of the game"
+msgstr "la connexion internet est coupée : déconnexion du jeu"
+
+msgid "the internet connection is down: waiting for it to come back"
+msgstr "la connexion internet est coupée : attente de son retour"
 
 msgid "the item isn't on it"
 msgstr "la ligne n'y est pas"
@@ -14636,6 +14688,12 @@ msgstr "{name} va être tué par quelqu'un d'autre - au suivant"
 msgid "{name} is attacking our pet - fighting it first"
 msgstr "{name} attaque notre familier - combat contre lui d'abord"
 
+msgid "{name} is attacking you"
+msgstr "{name} vous attaque"
+
+msgid "{name} is attacking you - leaving: hearthstone to town"
+msgstr "{name} vous attaque - départ : hearthstone vers la ville"
+
 msgid "{name} is gone, and none of our hits landed on it"
 msgstr "{name} a disparu, et aucun de nos coups ne l'a touché"
 
@@ -14661,6 +14719,9 @@ msgstr "{name} est sur cette carte en {x}, {y} : direction ce point"
 
 msgid "{name} is read from the game and can't be set"
 msgstr "{name} est lu dans le jeu et ne peut pas être modifié"
+
+msgid "{name} is still paused"
+msgstr "{name} est toujours en pause"
 
 msgid ""
 "{name} isn't a value of the game or one made with set (small letters; the list is in the script help)"
@@ -14812,6 +14873,9 @@ msgstr "{name} : {results}"
 
 msgid "{name}: {what}"
 msgstr "{name} : {what}"
+
+msgid "{name}: {why}"
+msgstr "{name} : {why}"
 
 msgid ""
 "{note} - tried {n} of {most} times today; the next chores run tries again"

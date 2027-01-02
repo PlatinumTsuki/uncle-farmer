@@ -719,6 +719,9 @@ msgstr "Dosyayı yeniden &oku"
 msgid "&Refresh the market list"
 msgstr "Pazar listesini yenile (&R)"
 
+msgid "&Remind me that a run is paused"
+msgstr "Duraklatılan bir çalışmayı &hatırlat"
+
 msgid "&Remove"
 msgstr "Kaldı&r"
 
@@ -1359,6 +1362,9 @@ msgstr "Sonrasında"
 
 msgid "Agent"
 msgstr "Ajan"
+
+msgid "Alerts"
+msgstr "Uyarılar"
 
 msgid "All"
 msgstr "Hepsi"
@@ -3106,6 +3112,9 @@ msgstr "Haritada bir hü&creye git"
 msgid "Go to the &highest-level area first (the list's order otherwise)"
 msgstr "Önce en yüksek seviyeli alana git (aksi halde listenin sırası) (&H)"
 
+msgid "Go to town with the hearthstone when a player attacks me"
+msgstr "Bir oyuncu bana saldırınca Kalp taşıyla şehre git"
+
 msgid "Go to town with the hearthstone, heal and come back (while farming)"
 msgstr "Kalp taşıyla şehre git, iyileş ve geri gel (farm sırasında)"
 
@@ -4728,6 +4737,9 @@ msgstr ""
 msgid "Paused"
 msgstr "Duraklatıldı"
 
+msgid "Paused runs"
+msgstr "Duraklatılan çalışmalar"
+
 msgid "Paused {what}"
 msgstr "{what} duraklatıldı"
 
@@ -4838,11 +4850,17 @@ msgstr "Planlar ve betikler (&S):"
 msgid "Plans and scripts"
 msgstr "Planlar ve betikler"
 
+msgid "Play an &alarm sound"
+msgstr "&Alarm sesi çal"
+
 msgid "Players near:"
 msgstr "Yakındaki oyuncular:"
 
 msgid "Players never to &shoot (allies):"
 msgstr "Asla v&urulmayacak oyuncular (müttefikler):"
+
+msgid "Players who attack me"
+msgstr "Bana saldıran oyuncular"
 
 msgid "Point {n} added at {x}, {y}. Movement is now My own points."
 msgstr "{n}. nokta {x}, {y} konumuna eklendi. Hareket artık Kendi noktalarım."
@@ -5373,6 +5391,9 @@ msgid "Say how many of at least one potion to have, or choose what to fuse."
 msgstr ""
 "En az bir iksirden kaç tane olacağını söyle ya da neyin birleştirileceğini seç."
 
+msgid "Say when a player attacks me"
+msgstr "Bir oyuncu bana saldırınca söyle"
+
 msgid "Scan complete."
 msgstr "Tarama tamamlandı."
 
@@ -5606,6 +5627,9 @@ msgstr "Kısa devriye döngüsü (yaklaşanlarla dövüşür)"
 
 msgid "Show"
 msgstr "Göster"
+
+msgid "Show a Windows &notification"
+msgstr "Windows &bildirimi göster"
 
 msgid "Show the &route"
 msgstr "&Rotayı göster"
@@ -7675,6 +7699,9 @@ msgid ""
 msgstr ""
 "Menüler bir şey yapmadığında (sandıklar, araçlar, zindanlar, dükkanlar): seçmeden önce biraz bekle ve bir kez &daha ok tuşları ve Enter ile dene"
 
+msgid "When something goes wrong"
+msgstr "Bir şeyler ters gittiğinde"
+
 msgid ""
 "When the agent can't ask for HP and MP, read MP near the potion mark every (seconds):"
 msgstr ""
@@ -7954,6 +7981,12 @@ msgid ""
 "a piece went into the Soul Storehouse, and {k} new ones of that name are there: none is taken for the transfer's - take it out by hand"
 msgstr ""
 "bir parça Soul Storehouse'a girdi ve orada o addan {k} yeni parça var: hiçbiri aktarımınki sayılmadı - elle çıkar"
+
+msgid "a player"
+msgstr "bir oyuncu"
+
+msgid "a player is attacking you"
+msgstr "bir oyuncu sana saldırıyor"
 
 msgid "a rebirth of {pet} was pressed but couldn't be checked: {why}"
 msgstr "{pet} için yeniden doğuş istendi ama kontrol edilemedi: {why}"
@@ -9790,6 +9823,9 @@ msgstr "{skill} bu yolculuğun dışında bırakılıp yeniden planlanıyor"
 msgid "left alone for now (took no damage, couldn't be reached or selected)"
 msgstr "şimdilik bırakıldı (hasar almadı, ulaşılamadı ya da seçilemedi)"
 
+msgid "left for town {n} times in {m} minutes - stopping here"
+msgstr "{m} dakikada {n} kez şehre gidildi - burada duruluyor"
+
 msgid "left once for low fusion power"
 msgstr "füzyon gücü düşük olduğu için bir kez çıkıldı"
 
@@ -10933,6 +10969,9 @@ msgstr "plan"
 
 msgid "plan {plan}"
 msgstr "{plan} planı"
+
+msgid "players attacked too often"
+msgstr "oyuncular çok sık saldırdı"
 
 msgid ""
 "players: how many other players I can see and who they are, nearest first, with how many steps away."
@@ -12619,6 +12658,18 @@ msgstr "eğitmen şu anda gizli oda sunmuyor"
 
 msgid "the instructor offers no secret room training"
 msgstr "eğitmen gizli oda eğitimi sunmuyor"
+
+msgid "the internet connection is back after {n} minutes: going on"
+msgstr "internet bağlantısı {n} dakika sonra geri geldi: devam ediliyor"
+
+msgid "the internet connection is back: waiting for the server"
+msgstr "internet bağlantısı geri geldi: sunucu bekleniyor"
+
+msgid "the internet connection is down: logging out of the game"
+msgstr "internet bağlantısı kesik: oyundan çıkılıyor"
+
+msgid "the internet connection is down: waiting for it to come back"
+msgstr "internet bağlantısı kesik: geri gelmesi bekleniyor"
 
 msgid "the item isn't on it"
 msgstr "eşya onda değil"
@@ -14432,6 +14483,12 @@ msgstr "{name} başkası tarafından öldürülmek üzere - sıradaki"
 msgid "{name} is attacking our pet - fighting it first"
 msgstr "{name} evcil hayvanımıza saldırıyor - önce onunla dövüşülüyor"
 
+msgid "{name} is attacking you"
+msgstr "{name} sana saldırıyor"
+
+msgid "{name} is attacking you - leaving: hearthstone to town"
+msgstr "{name} sana saldırıyor - ayrılınıyor: Kalp taşıyla şehre"
+
 msgid "{name} is gone, and none of our hits landed on it"
 msgstr "{name} gitti ve vuruşlarımızın hiçbiri ona isabet etmedi"
 
@@ -14457,6 +14514,9 @@ msgstr "{name} bu haritada {x}, {y} konumunda - oraya gidiliyor"
 
 msgid "{name} is read from the game and can't be set"
 msgstr "{name} oyundan okunur ve ayarlanamaz"
+
+msgid "{name} is still paused"
+msgstr "{name} hâlâ duraklatılmış"
 
 msgid ""
 "{name} isn't a value of the game or one made with set (small letters; the list is in the script help)"
@@ -14610,6 +14670,9 @@ msgstr "{name}: {results}"
 
 msgid "{name}: {what}"
 msgstr "{name}: {what}"
+
+msgid "{name}: {why}"
+msgstr "{name}: {why}"
 
 msgid ""
 "{note} - tried {n} of {most} times today; the next chores run tries again"

@@ -720,6 +720,9 @@ msgstr "File dobara &parhein"
 msgid "&Refresh the market list"
 msgstr "Market ki &fehrist taaza karein"
 
+msgid "&Remind me that a run is paused"
+msgstr "Ruki hui run yaad &dilayein"
+
 msgid "&Remove"
 msgstr "&Hataayein"
 
@@ -1363,6 +1366,9 @@ msgstr "Us ke baad"
 
 msgid "Agent"
 msgstr "Agent"
+
+msgid "Alerts"
+msgstr "Alerts"
 
 msgid "All"
 msgstr "Sab"
@@ -3112,6 +3118,9 @@ msgstr "Map par &cell par jayein"
 msgid "Go to the &highest-level area first (the list's order otherwise)"
 msgstr "Pehle sab se &high level wale area mein jayen (warna list ki tarteeb)"
 
+msgid "Go to town with the hearthstone when a player attacks me"
+msgstr "Jab koi player mujh par hamla kare to hearthstone se shehar jayein"
+
 msgid "Go to town with the hearthstone, heal and come back (while farming)"
 msgstr ""
 "Hearthstone se shehar jayein, HP bharein aur wapas aayein (farming ke dauran)"
@@ -4747,6 +4756,9 @@ msgstr ""
 msgid "Paused"
 msgstr "Waqfa"
 
+msgid "Paused runs"
+msgstr "Ruki hui runs"
+
 msgid "Paused {what}"
 msgstr "{what} waqfa par hai"
 
@@ -4857,11 +4869,17 @@ msgstr "Mansoobe aur &scripts:"
 msgid "Plans and scripts"
 msgstr "Plans aur scripts"
 
+msgid "Play an &alarm sound"
+msgstr "&Alarm ki awaz bajayein"
+
 msgid "Players near:"
 msgstr "Qareeb ke khilari:"
 
 msgid "Players never to &shoot (allies):"
 msgstr "Players jin par kabhi goli na &chalayein (allies):"
+
+msgid "Players who attack me"
+msgstr "Mujh par hamla karne wale players"
 
 msgid "Point {n} added at {x}, {y}. Movement is now My own points."
 msgstr "Point {n} {x}, {y} par shamil. Movement ab Mere apne points hai."
@@ -5396,6 +5414,9 @@ msgid "Say how many of at least one potion to have, or choose what to fuse."
 msgstr ""
 "Kam az kam ek potion ki taadaad batayein, ya chunein kya fuse karna hai."
 
+msgid "Say when a player attacks me"
+msgstr "Batayein jab koi player mujh par hamla kare"
+
 msgid "Scan complete."
 msgstr "Scan mukammal."
 
@@ -5629,6 +5650,9 @@ msgstr "Chhota patrol loop (jo qareeb aaye us se larta hai)"
 
 msgid "Show"
 msgstr "Dikhao"
+
+msgid "Show a Windows &notification"
+msgstr "Windows &notification dikhayein"
 
 msgid "Show the &route"
 msgstr "&route dikhayein"
@@ -7725,6 +7749,9 @@ msgid ""
 msgstr ""
 "Jab menu kuch na karein (chests, rides, dungeons, shops): chunne se pehle thora intezar karein, aur arrow keys aur Enter se ek baar &dobara koshish karein"
 
+msgid "When something goes wrong"
+msgstr "Jab kuch ghalat ho"
+
 msgid ""
 "When the agent can't ask for HP and MP, read MP near the potion mark every (seconds):"
 msgstr ""
@@ -8001,6 +8028,12 @@ msgid ""
 "a piece went into the Soul Storehouse, and {k} new ones of that name are there: none is taken for the transfer's - take it out by hand"
 msgstr ""
 "ek cheez Soul Storehouse mein gayi, aur wahan us naam ki {k} nayi hain: koi muntaqili ki nahi maani gayi - use haath se nikalein"
+
+msgid "a player"
+msgstr "ek player"
+
+msgid "a player is attacking you"
+msgstr "ek player aap par hamla kar raha hai"
 
 msgid "a rebirth of {pet} was pressed but couldn't be checked: {why}"
 msgstr "{pet} ka rebirth dabaya gaya magar check nahi ho saka: {why}"
@@ -9852,6 +9885,9 @@ msgstr "is safar se {skill} ko chhor kar dobara mansooba bana rahe hain"
 msgid "left alone for now (took no damage, couldn't be reached or selected)"
 msgstr "abhi ke liye chhora (damage nahi hua, pohanch ya select nahi ho saka)"
 
+msgid "left for town {n} times in {m} minutes - stopping here"
+msgstr "{m} minute mein {n} baar shehar gaye - yahin ruk rahe hain"
+
 msgid "left once for low fusion power"
 msgstr "ek dafa fusion power kam hone par nikle"
 
@@ -11022,6 +11058,9 @@ msgstr "mansooba"
 
 msgid "plan {plan}"
 msgstr "plan {plan}"
+
+msgid "players attacked too often"
+msgstr "players ne bahut baar hamla kiya"
 
 msgid ""
 "players: how many other players I can see and who they are, nearest first, with how many steps away."
@@ -12731,6 +12770,18 @@ msgstr "instructor abhi secret room nahi de raha"
 
 msgid "the instructor offers no secret room training"
 msgstr "instructor secret room ki mashq nahi de raha"
+
+msgid "the internet connection is back after {n} minutes: going on"
+msgstr "internet connection {n} minute baad wapas aa gaya: kaam jari hai"
+
+msgid "the internet connection is back: waiting for the server"
+msgstr "internet connection wapas aa gaya: server ka intezar hai"
+
+msgid "the internet connection is down: logging out of the game"
+msgstr "internet connection band hai: game se nikal rahe hain"
+
+msgid "the internet connection is down: waiting for it to come back"
+msgstr "internet connection band hai: uske wapas aane ka intezar hai"
 
 msgid "the item isn't on it"
 msgstr "cheez is par nahi hai"
@@ -14556,6 +14607,12 @@ msgstr "{name} kisi aur se marne wala hai - agla"
 msgid "{name} is attacking our pet - fighting it first"
 msgstr "{name} hamare pet par hamla kar raha hai - pehle us se lar rahe hain"
 
+msgid "{name} is attacking you"
+msgstr "{name} aap par hamla kar raha hai"
+
+msgid "{name} is attacking you - leaving: hearthstone to town"
+msgstr "{name} aap par hamla kar raha hai - ja rahe hain: hearthstone se shehar"
+
 msgid "{name} is gone, and none of our hits landed on it"
 msgstr "{name} gayab ho gaya, aur hamara koi hit us par nahi laga"
 
@@ -14581,6 +14638,9 @@ msgstr "{name} isi map par {x}, {y} par hai - wahan ja rahe hain"
 
 msgid "{name} is read from the game and can't be set"
 msgstr "{name} game se parha jata hai aur set nahi ho sakta"
+
+msgid "{name} is still paused"
+msgstr "{name} abhi bhi waqfe par hai"
 
 msgid ""
 "{name} isn't a value of the game or one made with set (small letters; the list is in the script help)"
@@ -14731,6 +14791,9 @@ msgstr "{name}: {results}"
 
 msgid "{name}: {what}"
 msgstr "{name}: {what}"
+
+msgid "{name}: {why}"
+msgstr "{name}: {why}"
 
 msgid ""
 "{note} - tried {n} of {most} times today; the next chores run tries again"

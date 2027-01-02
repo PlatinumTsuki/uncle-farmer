@@ -701,6 +701,9 @@ msgstr ""
 msgid "&Refresh the market list"
 msgstr ""
 
+msgid "&Remind me that a run is paused"
+msgstr ""
+
 msgid "&Remove"
 msgstr ""
 
@@ -1317,6 +1320,9 @@ msgid "Afterwards"
 msgstr ""
 
 msgid "Agent"
+msgstr ""
+
+msgid "Alerts"
 msgstr ""
 
 msgid "All"
@@ -3000,6 +3006,9 @@ msgstr ""
 msgid "Go to the &highest-level area first (the list's order otherwise)"
 msgstr ""
 
+msgid "Go to town with the hearthstone when a player attacks me"
+msgstr ""
+
 msgid "Go to town with the hearthstone, heal and come back (while farming)"
 msgstr ""
 
@@ -4543,6 +4552,9 @@ msgstr ""
 msgid "Paused"
 msgstr ""
 
+msgid "Paused runs"
+msgstr ""
+
 msgid "Paused {what}"
 msgstr ""
 
@@ -4650,10 +4662,16 @@ msgstr ""
 msgid "Plans and scripts"
 msgstr ""
 
+msgid "Play an &alarm sound"
+msgstr ""
+
 msgid "Players near:"
 msgstr ""
 
 msgid "Players never to &shoot (allies):"
+msgstr ""
+
+msgid "Players who attack me"
 msgstr ""
 
 msgid "Point {n} added at {x}, {y}. Movement is now My own points."
@@ -5161,6 +5179,9 @@ msgstr ""
 msgid "Say how many of at least one potion to have, or choose what to fuse."
 msgstr ""
 
+msgid "Say when a player attacks me"
+msgstr ""
+
 msgid "Scan complete."
 msgstr ""
 
@@ -5380,6 +5401,9 @@ msgid "Short patrol loop (fights what comes near it)"
 msgstr ""
 
 msgid "Show"
+msgstr ""
+
+msgid "Show a Windows &notification"
 msgstr ""
 
 msgid "Show the &route"
@@ -7289,6 +7313,9 @@ msgid ""
 "When menus do nothing (chests, rides, dungeons, shops): wait a moment before choosing, and try once &more with the arrow keys and Enter"
 msgstr ""
 
+msgid "When something goes wrong"
+msgstr ""
+
 msgid ""
 "When the agent can't ask for HP and MP, read MP near the potion mark every (seconds):"
 msgstr ""
@@ -7545,6 +7572,12 @@ msgstr ""
 
 msgid ""
 "a piece went into the Soul Storehouse, and {k} new ones of that name are there: none is taken for the transfer's - take it out by hand"
+msgstr ""
+
+msgid "a player"
+msgstr ""
+
+msgid "a player is attacking you"
 msgstr ""
 
 msgid "a rebirth of {pet} was pressed but couldn't be checked: {why}"
@@ -9277,6 +9310,9 @@ msgstr ""
 msgid "left alone for now (took no damage, couldn't be reached or selected)"
 msgstr ""
 
+msgid "left for town {n} times in {m} minutes - stopping here"
+msgstr ""
+
 msgid "left once for low fusion power"
 msgstr ""
 
@@ -10371,6 +10407,9 @@ msgid "plan"
 msgstr ""
 
 msgid "plan {plan}"
+msgstr ""
+
+msgid "players attacked too often"
 msgstr ""
 
 msgid ""
@@ -11970,6 +12009,18 @@ msgid "the instructor offers no secret room now"
 msgstr ""
 
 msgid "the instructor offers no secret room training"
+msgstr ""
+
+msgid "the internet connection is back after {n} minutes: going on"
+msgstr ""
+
+msgid "the internet connection is back: waiting for the server"
+msgstr ""
+
+msgid "the internet connection is down: logging out of the game"
+msgstr ""
+
+msgid "the internet connection is down: waiting for it to come back"
 msgstr ""
 
 msgid "the item isn't on it"
@@ -13683,6 +13734,12 @@ msgstr ""
 msgid "{name} is attacking our pet - fighting it first"
 msgstr ""
 
+msgid "{name} is attacking you"
+msgstr ""
+
+msgid "{name} is attacking you - leaving: hearthstone to town"
+msgstr ""
+
 msgid "{name} is gone, and none of our hits landed on it"
 msgstr ""
 
@@ -13706,6 +13763,9 @@ msgid "{name} is on this map at {x}, {y} - going there"
 msgstr ""
 
 msgid "{name} is read from the game and can't be set"
+msgstr ""
+
+msgid "{name} is still paused"
 msgstr ""
 
 msgid ""
@@ -13846,6 +13906,9 @@ msgid "{name}: {results}"
 msgstr ""
 
 msgid "{name}: {what}"
+msgstr ""
+
+msgid "{name}: {why}"
 msgstr ""
 
 msgid ""
