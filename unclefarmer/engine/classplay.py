@@ -423,7 +423,7 @@ ASSASSIN = ClassPlay(       # studies: reponses 2026-12-09-etude-assassin-theori
     flight=(("Shadow Steps", AT_ONCE), ("Shadow Cloak", STRUCK_SHIELD)),
 )
 
-MAGE = ClassPlay(   # study: reponses 2027-01-01-etude-mage-theorie; sounds and times measured live the same day
+MAGE = ClassPlay(   # a level 100 Mage: sounds and times measured in game on 2027-01-01
     "Mage", "ranged", resource="spikes", ice=MageIce,      # (T: the Ice Spikes the arrows built)
     uses={
         # attacks: the general picker; the ice combos (mage.MAGE_RULES) set up Ice Lance
