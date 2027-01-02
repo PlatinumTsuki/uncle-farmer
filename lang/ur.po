@@ -305,6 +305,9 @@ msgstr "&File"
 msgid "&Filters:"
 msgstr "&Filters:"
 
+msgid "&Find (Ctrl+F)"
+msgstr "&Talash karein (Ctrl+F)"
+
 msgid "&Find the running game"
 msgstr "&Chalti hui game dhoondein"
 
@@ -2871,6 +2874,9 @@ msgstr "Filter ki tarteeb"
 
 msgid "Filter text or &pattern:"
 msgstr "&Filter ka matn ya pattern:"
+
+msgid "Find"
+msgstr "Talash"
 
 msgid "Fire even when &occupied (on or off)"
 msgstr "&Qabze mein ho tab bhi fire (on ya off)"
@@ -6190,6 +6196,9 @@ msgstr "Filter &aazmaayein"
 msgid "Test &message:"
 msgstr "Aazmaaish ka &paighaam:"
 
+msgid "Text to find:"
+msgstr "Talash karne wala matn:"
+
 msgid "That command is turned off in Uncle Farmer's Private messages settings."
 msgstr "Yeh command Uncle Farmer ki Zaati paigham ki tarteeb mein band hai."
 
@@ -9383,6 +9392,12 @@ msgstr "mil gaya: {npc} {x},{y} par - yaad rakh liya"
 msgid "found no place to build"
 msgstr "tameer ki koi jagah nahi mili"
 
+msgid "from the bottom"
+msgstr "aakhir se"
+
+msgid "from the top"
+msgstr "shuru se"
+
 msgid "from {name}"
 msgstr "{name} se"
 
@@ -9983,14 +9998,25 @@ msgstr "line {n}: game ke jawab mein {name} nahi hai"
 msgid "line {n}: the number grew too large (over {bits} bits)"
 msgstr "line {n}: number bohat bara ho gaya ({bits} bits se zyada)"
 
+msgid "line {n}: the skill page won't turn, so {key} wasn't pressed"
+msgstr "line {n}: skill page nahi palta, is liye {key} nahi dabaya gaya"
+
 msgid "line {n}: the text grew too large (over {max} characters)"
 msgstr "line {n}: text bohat bara ho gaya ({max} characters se zyada)"
+
+msgid ""
+"line {n}: this game's lines can't be read: restart the game for the new agent"
+msgstr ""
+"line {n}: is game ki lines nahi parhi ja saktin: naye agent ke liye game restart karein"
 
 msgid "line {n}: {cmd} {item}: the count is 0, nothing to do"
 msgstr "line {n}: {cmd} {item}: tadad 0 hai, kuch karna nahi"
 
 msgid "line {n}: {err}"
 msgstr "line {n}: {err}"
+
+msgid "line {n}: {key} is no skill key"
+msgstr "line {n}: {key} koi skill key nahi hai"
 
 msgid "line {n}: {msg}"
 msgstr "line {n}: {msg}"
@@ -13773,6 +13799,9 @@ msgid ""
 msgstr ""
 "wait: wait 45 mujhe 45 minute ke liye logout karta hai (sirf wait: Uncle Farmer mein set minute), phir login kar ke farming jaari. Uncle Farmer ki private messages settings mein on karein."
 
+msgid "wait_text: timeout= is from 1 to {most} seconds, not {value}"
+msgstr "wait_text: timeout= 1 se {most} seconds tak hai, {value} nahin"
+
 msgid "wait_until: timeout= is from 1 to {most} seconds, not {value}"
 msgstr "wait_until: timeout= 1 se {most} seconds tak hai, {value} nahin"
 
@@ -13897,6 +13926,11 @@ msgstr "yahan jayenge: {cave}"
 msgid "would {what}"
 msgstr "yeh karenge: {what}"
 
+msgid ""
+"write a second page skill key as page2+j (page2+shift+j, page2+alt+j and page2+lctrl+j too): {key}"
+msgstr ""
+"doosre page ki skill key page2+j likhi jati hai (page2+shift+j, page2+alt+j aur page2+lctrl+j bhi): {key}"
+
 msgid "write it as: chores [check] [only=bank,donation]"
 msgstr "aise likhein: chores [check] [only=bank,donation]"
 
@@ -13931,6 +13965,9 @@ msgstr ""
 
 msgid "write it as: triggers off"
 msgstr "aise likhein: triggers off"
+
+msgid "write it as: wait_text \"text\" [from=game|chat|all] [timeout=<seconds>]"
+msgstr "aise likhein: wait_text \"matn\" [from=game|chat|all] [timeout=<seconds>]"
 
 msgid "write it as: walk x y"
 msgstr "aise likhein: walk x y"
@@ -15491,6 +15528,9 @@ msgstr "{what} number hona chahiye, {value} nahi"
 
 msgid "{what} must be a whole number, not {value}"
 msgstr "{what} poora adad hona chahiye, {value} nahi"
+
+msgid "{what} not found"
+msgstr "{what} nahi mila"
 
 msgid "{what} potion: {item} on key {key}"
 msgstr "{what} potion: {item} key {key} par"

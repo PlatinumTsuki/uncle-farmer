@@ -306,6 +306,9 @@ msgstr "&Fichier"
 msgid "&Filters:"
 msgstr "&Filtres :"
 
+msgid "&Find (Ctrl+F)"
+msgstr "&Rechercher (Ctrl+F)"
+
 msgid "&Find the running game"
 msgstr "Rechercher le jeu &ouvert"
 
@@ -2887,6 +2890,9 @@ msgstr "Réglages des filtres"
 
 msgid "Filter text or &pattern:"
 msgstr "Texte ou &modèle du filtre :"
+
+msgid "Find"
+msgstr "Rechercher"
 
 msgid "Fire even when &occupied (on or off)"
 msgstr "Tirer même s'il est &occupé (oui ou non)"
@@ -6225,6 +6231,9 @@ msgstr "Tester le &filtre"
 msgid "Test &message:"
 msgstr "Message d'&essai :"
 
+msgid "Text to find:"
+msgstr "Texte à rechercher :"
+
 msgid "That command is turned off in Uncle Farmer's Private messages settings."
 msgstr ""
 "Cette commande est désactivée dans les réglages des messages privés d'Uncle Farmer."
@@ -9446,6 +9455,12 @@ msgstr "trouvé : {npc} en {x},{y} - retenu"
 msgid "found no place to build"
 msgstr "aucun lieu de construction trouvé"
 
+msgid "from the bottom"
+msgstr "depuis la fin"
+
+msgid "from the top"
+msgstr "depuis le début"
+
 msgid "from {name}"
 msgstr "de {name}"
 
@@ -10045,14 +10060,26 @@ msgstr "ligne {n} : la réponse du jeu n'a pas de {name}"
 msgid "line {n}: the number grew too large (over {bits} bits)"
 msgstr "ligne {n} : le nombre est devenu trop grand (plus de {bits} bits)"
 
+msgid "line {n}: the skill page won't turn, so {key} wasn't pressed"
+msgstr ""
+"ligne {n} : la page de sorts ne change pas, {key} n'a donc pas été appuyée"
+
 msgid "line {n}: the text grew too large (over {max} characters)"
 msgstr "ligne {n} : le texte est devenu trop long (plus de {max} caractères)"
+
+msgid ""
+"line {n}: this game's lines can't be read: restart the game for the new agent"
+msgstr ""
+"ligne {n} : impossible de lire les phrases de ce jeu : redémarrez le jeu pour charger le nouvel agent"
 
 msgid "line {n}: {cmd} {item}: the count is 0, nothing to do"
 msgstr "ligne {n} : {cmd} {item} : le nombre est 0, rien à faire"
 
 msgid "line {n}: {err}"
 msgstr "ligne {n} : {err}"
+
+msgid "line {n}: {key} is no skill key"
+msgstr "ligne {n} : {key} n'est pas une touche de sort"
 
 msgid "line {n}: {msg}"
 msgstr "ligne {n} : {msg}"
@@ -13857,6 +13884,9 @@ msgid ""
 msgstr ""
 "Commande wait : wait 45 me déconnecte 45 minutes (wait seul : les minutes réglées dans Uncle Farmer), puis je me reconnecte et reprends le farming. À activer dans les réglages des messages privés d'Uncle Farmer."
 
+msgid "wait_text: timeout= is from 1 to {most} seconds, not {value}"
+msgstr "wait_text : timeout= va de 1 à {most} secondes, pas {value}"
+
 msgid "wait_until: timeout= is from 1 to {most} seconds, not {value}"
 msgstr "wait_until : timeout= va de 1 à {most} secondes, pas {value}"
 
@@ -13981,6 +14011,11 @@ msgstr "irait à : {cave}"
 msgid "would {what}"
 msgstr "ferait : {what}"
 
+msgid ""
+"write a second page skill key as page2+j (page2+shift+j, page2+alt+j and page2+lctrl+j too): {key}"
+msgstr ""
+"une touche de sort de la deuxième page s'écrit page2+j (aussi page2+shift+j, page2+alt+j et page2+lctrl+j) : {key}"
+
 msgid "write it as: chores [check] [only=bank,donation]"
 msgstr "écrivez : chores [check] [only=bank,donation]"
 
@@ -14014,6 +14049,9 @@ msgstr ""
 
 msgid "write it as: triggers off"
 msgstr "écrivez : triggers off"
+
+msgid "write it as: wait_text \"text\" [from=game|chat|all] [timeout=<seconds>]"
+msgstr "écrivez : wait_text \"texte\" [from=game|chat|all] [timeout=<secondes>]"
 
 msgid "write it as: walk x y"
 msgstr "écrivez : walk x y"
@@ -15577,6 +15615,9 @@ msgstr "{what} doit être un nombre, pas {value}"
 
 msgid "{what} must be a whole number, not {value}"
 msgstr "{what} doit être un nombre entier, pas {value}"
+
+msgid "{what} not found"
+msgstr "{what} introuvable"
 
 msgid "{what} potion: {item} on key {key}"
 msgstr "potion {what} : {item} sur la touche {key}"

@@ -295,6 +295,9 @@ msgstr ""
 msgid "&Filters:"
 msgstr ""
 
+msgid "&Find (Ctrl+F)"
+msgstr ""
+
 msgid "&Find the running game"
 msgstr ""
 
@@ -2768,6 +2771,9 @@ msgid "Filter settings"
 msgstr ""
 
 msgid "Filter text or &pattern:"
+msgstr ""
+
+msgid "Find"
 msgstr ""
 
 msgid "Fire even when &occupied (on or off)"
@@ -5919,6 +5925,9 @@ msgstr ""
 msgid "Test &message:"
 msgstr ""
 
+msgid "Text to find:"
+msgstr ""
+
 msgid "That command is turned off in Uncle Farmer's Private messages settings."
 msgstr ""
 
@@ -8837,6 +8846,12 @@ msgstr ""
 msgid "found no place to build"
 msgstr ""
 
+msgid "from the bottom"
+msgstr ""
+
+msgid "from the top"
+msgstr ""
+
 msgid "from {name}"
 msgstr ""
 
@@ -9405,13 +9420,23 @@ msgstr ""
 msgid "line {n}: the number grew too large (over {bits} bits)"
 msgstr ""
 
+msgid "line {n}: the skill page won't turn, so {key} wasn't pressed"
+msgstr ""
+
 msgid "line {n}: the text grew too large (over {max} characters)"
+msgstr ""
+
+msgid ""
+"line {n}: this game's lines can't be read: restart the game for the new agent"
 msgstr ""
 
 msgid "line {n}: {cmd} {item}: the count is 0, nothing to do"
 msgstr ""
 
 msgid "line {n}: {err}"
+msgstr ""
+
+msgid "line {n}: {key} is no skill key"
 msgstr ""
 
 msgid "line {n}: {msg}"
@@ -12959,6 +12984,9 @@ msgid ""
 "wait: wait 45 logs me out for 45 minutes (wait alone: the minutes set in Uncle Farmer), then back in to farm. Turned on in Uncle Farmer's private messages settings."
 msgstr ""
 
+msgid "wait_text: timeout= is from 1 to {most} seconds, not {value}"
+msgstr ""
+
 msgid "wait_until: timeout= is from 1 to {most} seconds, not {value}"
 msgstr ""
 
@@ -13078,6 +13106,10 @@ msgstr ""
 msgid "would {what}"
 msgstr ""
 
+msgid ""
+"write a second page skill key as page2+j (page2+shift+j, page2+alt+j and page2+lctrl+j too): {key}"
+msgstr ""
+
 msgid "write it as: chores [check] [only=bank,donation]"
 msgstr ""
 
@@ -13107,6 +13139,9 @@ msgid ""
 msgstr ""
 
 msgid "write it as: triggers off"
+msgstr ""
+
+msgid "write it as: wait_text \"text\" [from=game|chat|all] [timeout=<seconds>]"
 msgstr ""
 
 msgid "write it as: walk x y"
@@ -14567,6 +14602,9 @@ msgid "{what} must be a number, not {value}"
 msgstr ""
 
 msgid "{what} must be a whole number, not {value}"
+msgstr ""
+
+msgid "{what} not found"
 msgstr ""
 
 msgid "{what} potion: {item} on key {key}"

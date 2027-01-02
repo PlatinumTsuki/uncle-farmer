@@ -304,6 +304,9 @@ msgstr "Dosya (&F)"
 msgid "&Filters:"
 msgstr "&Filtreler:"
 
+msgid "&Find (Ctrl+F)"
+msgstr "&Bul (Ctrl+F)"
+
 msgid "&Find the running game"
 msgstr "Çalışan oyunu bul (&F)"
 
@@ -2865,6 +2868,9 @@ msgstr "Filtre ayarları"
 
 msgid "Filter text or &pattern:"
 msgstr "Filtre metni ya da desen (&P):"
+
+msgid "Find"
+msgstr "Bul"
 
 msgid "Fire even when &occupied (on or off)"
 msgstr "İşgal edilmiş olsa da ateş et (açık veya kapalı) (&D)"
@@ -6162,6 +6168,9 @@ msgstr "&Filtreyi dene"
 msgid "Test &message:"
 msgstr "Deneme &mesajı:"
 
+msgid "Text to find:"
+msgstr "Aranacak metin:"
+
 msgid "That command is turned off in Uncle Farmer's Private messages settings."
 msgstr "Bu komut Uncle Farmer'ın özel mesaj ayarlarında kapalı."
 
@@ -9321,6 +9330,12 @@ msgstr "bulundu: {npc}, {x},{y} - hatırlandı"
 msgid "found no place to build"
 msgstr "inşa edecek yer bulunamadı"
 
+msgid "from the bottom"
+msgstr "sondan"
+
+msgid "from the top"
+msgstr "baştan"
+
 msgid "from {name}"
 msgstr "{name} tarafından"
 
@@ -9920,14 +9935,25 @@ msgstr "{n}. satır: oyunun yanıtında {name} yok"
 msgid "line {n}: the number grew too large (over {bits} bits)"
 msgstr "{n}. satır: sayı çok büyüdü ({bits} bit üstü)"
 
+msgid "line {n}: the skill page won't turn, so {key} wasn't pressed"
+msgstr "{n}. satır: beceri sayfası değişmiyor, bu yüzden {key} basılmadı"
+
 msgid "line {n}: the text grew too large (over {max} characters)"
 msgstr "{n}. satır: metin çok uzadı ({max} karakter üstü)"
+
+msgid ""
+"line {n}: this game's lines can't be read: restart the game for the new agent"
+msgstr ""
+"{n}. satır: bu oyunun satırları okunamıyor: yeni ajan için oyunu yeniden başlatın"
 
 msgid "line {n}: {cmd} {item}: the count is 0, nothing to do"
 msgstr "{n}. satır: {cmd} {item}: sayı 0, yapılacak bir şey yok"
 
 msgid "line {n}: {err}"
 msgstr "{n}. satır: {err}"
+
+msgid "line {n}: {key} is no skill key"
+msgstr "{n}. satır: {key} bir beceri tuşu değil"
 
 msgid "line {n}: {msg}"
 msgstr "{n}. satır: {msg}"
@@ -13657,6 +13683,9 @@ msgid ""
 msgstr ""
 "wait: wait 45 beni 45 dakikalığına oyundan çıkarır (yalnız wait: Uncle Farmer'da ayarlanan dakika), sonra farm için geri girerim. Uncle Farmer'ın özel mesaj ayarlarından açılır."
 
+msgid "wait_text: timeout= is from 1 to {most} seconds, not {value}"
+msgstr "wait_text: timeout= 1 ile {most} saniye arasıdır, {value} değil"
+
 msgid "wait_until: timeout= is from 1 to {most} seconds, not {value}"
 msgstr "wait_until: timeout= 1 ile {most} saniye arasıdır, {value} değil"
 
@@ -13781,6 +13810,11 @@ msgstr "gidilecek yer: {cave}"
 msgid "would {what}"
 msgstr "yapılacak: {what}"
 
+msgid ""
+"write a second page skill key as page2+j (page2+shift+j, page2+alt+j and page2+lctrl+j too): {key}"
+msgstr ""
+"ikinci sayfanın beceri tuşu page2+j diye yazılır (page2+shift+j, page2+alt+j ve page2+lctrl+j de olur): {key}"
+
 msgid "write it as: chores [check] [only=bank,donation]"
 msgstr "şöyle yaz: chores [check] [only=bank,donation]"
 
@@ -13815,6 +13849,9 @@ msgstr ""
 
 msgid "write it as: triggers off"
 msgstr "şöyle yaz: triggers off"
+
+msgid "write it as: wait_text \"text\" [from=game|chat|all] [timeout=<seconds>]"
+msgstr "şöyle yaz: wait_text \"metin\" [from=game|chat|all] [timeout=<saniye>]"
 
 msgid "write it as: walk x y"
 msgstr "şöyle yaz: walk x y"
@@ -15364,6 +15401,9 @@ msgstr "{what} bir sayı olmalı, {value} değil"
 
 msgid "{what} must be a whole number, not {value}"
 msgstr "{what} tam sayı olmalı, {value} değil"
+
+msgid "{what} not found"
+msgstr "{what} bulunamadı"
 
 msgid "{what} potion: {item} on key {key}"
 msgstr "{what} iksiri: {key} tuşunda {item}"
