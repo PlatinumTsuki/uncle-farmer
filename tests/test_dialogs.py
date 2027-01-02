@@ -728,11 +728,11 @@ class HitNpcBot(FakeNpcBot):
 
     def __init__(self, hit: bool = True) -> None:
         super().__init__()
-        self.hit = hit
+        self.under_attack = hit
         self.approach_result = {"name": "Guard", "x": 2.0, "y": 0.0}
 
     def attackers(self) -> set[int]:
-        return {-1} if self.hit else set()
+        return {-1} if self.under_attack else set()
 
 
 def test_talking_under_attack_asks_once_and_tends_us_while_it_waits() -> None:

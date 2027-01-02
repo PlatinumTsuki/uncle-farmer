@@ -164,10 +164,7 @@ class DialogsMixin(Parts):
                     nth -= 1
         return None
 
-    def wait_dialog(self, seconds: float = 3.0, want_open: bool = True,
-                    tend: Callable[[], bool] | None = None) -> dict[str, Any] | None:
-        """The open menu (want_open False: the screen with no window), or None after `seconds`, or once
-        `tend`, run while no window is up, says to give up."""
+    def wait_dialog(self, seconds: float = 3.0, want_open: bool = True) -> dict[str, Any] | None:
         end = self.clock.time() + seconds
         while self.clock.time() < end:
             d = self.dialog()
@@ -175,9 +172,17 @@ class DialogsMixin(Parts):
                 return d
             if not want_open and d["open"] == 0:
                 return d
-            if tend is not None and not d["open"] and not tend():
-                break
             self.sleep(0.15)
+        return None
+
+    def _tended_dialog(self, tend: Callable[[], bool]) -> dict[str, Any] | None:
+        """wait_dialog for talk_tend's caller: `tend` run between short looks, None once it says to
+        give up."""
+        end = self.clock.time() + 3.0
+        while self.clock.time() < end:
+            d = self.wait_dialog(0.15)
+            if d or not tend():
+                return d
         return None
 
     def wait_menu_change(self, before: dict[str, Any] | None, seconds: float = MENU_RESPONSE_WAIT,
@@ -588,7 +593,7 @@ class DialogsMixin(Parts):
             if not self.select_target(npc, by_keys=attempt == 2):
                 continue
             self.key(self.p.get("enter_key", "enter"))
-            d = self.wait_dialog(3.0) if tend is None else self.wait_dialog(3.0, tend=tend)
+            d = self.wait_dialog(3.0) if tend is None else self._tended_dialog(tend)
             if d:
                 npccheck.note(as_bot(self), npc, name, at, d)
                 return npc, d

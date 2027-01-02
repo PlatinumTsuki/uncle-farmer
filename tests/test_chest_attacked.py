@@ -174,7 +174,10 @@ def test_unticked_no_talk_is_looked_after() -> None:
     b = Hurt(p={"chest_under_attack": False}, stays=99)
     b.hitting = set()
     tends: list[object] = []
-    b.on_talk = [lambda bot: tends.append(bot.talk_tend)]
+
+    def talking(bot: Racer) -> None:
+        tends.append(bot.talk_tend)
+    b.on_talk = [talking]
     assert go(b)
     assert tends == [None] and b.looked_after == 0
 
