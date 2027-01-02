@@ -129,6 +129,10 @@ day's drop time left (the game gives 7 hours a day), -1 until the character shee
 whose until= is already true when it is reached is skipped, trip and all:
 `farm map=5361 until=drop_left >= 0 and drop_left <= 240` farms Underwater World for the first three
 hours of the day's drop time, and only those - a restart in the middle carries on with what is left.
+xp_left: the experience the next level still needs, from the character sheet (asked for again when
+the reading is over two minutes old), -1 when it isn't known or at the top level, e.g.
+`stop_when xp_left >= 0 and xp_left < 100000`. A script of your own that does `set xp_left = ...`
+keeps its own value.
 """
 
 from __future__ import annotations
@@ -179,6 +183,9 @@ VARIABLES = ("hp", "maxhp", "hp_pct", "mp", "maxmp", "mp_pct", "level", "map", "
              "levels_gained", "shards_gained", "sound_received", "sound_id", "sound_x", "sound_y",
              "sound_muted", "sound_positioned", "drop_left",
              "boss", "boss_dist", "in_dungeon", "bag_pct", "deaths", "wait_met", "used")
+# Values added after scripts were already written: known like the others, but `set` may still take one
+# for the script's own (an older script that does keeps its value, and stays valid).
+SOFT_VARIABLES = ("xp_left",)
 # chat <room> <text>: the chat channels a script may write to, by the names players use
 CHAT_ROOMS = {"global": 0, "map": 1, "nearby": 2, "gang": 3, "team": 4, "international": 5, "private": 6}
 CHAT_GAP = 3.0               # seconds between two chat lines to one room, at least
@@ -524,7 +531,7 @@ def _check_names(main: list[Node], subs: dict[str, list[Node]], on_stop: list[No
     is a typo or a capital (HP_PCT): it would only be found where the line runs, in a branch that
     may be reached once in a night."""
     bodies = [main, on_stop, *subs.values()]
-    known = set(VARIABLES) | set(RESERVED)
+    known = set(VARIABLES) | set(SOFT_VARIABLES) | set(RESERVED)
 
     def sets(nodes: list[Node]) -> set[str]:
         out: set[str] = set()
@@ -1328,7 +1335,7 @@ class Runner:
         self.call_depth = 0
         self.watched: set[Node] = set()
         self.skipped_farms = 0          # farms in a row skipped as already done (SKIPPED_MOST)
-        self.sheet_asked = -1e9         # when drop_left last asked the game for the sheet
+        self.sheet_asked = -1e9         # when drop_left or xp_left last asked the game for the sheet
         # Where the run is (engine/resume.py): one frame per block being run, its line ("i") and
         # what the line there has done (a loop's "turn", an if's "branch", a farm's progress).
         self.trail: list[dict[str, Any]] = []
@@ -1361,6 +1368,7 @@ class Runner:
                      clock=time.strftime("%H:%M"))
         names["monsters"] = _Lazy(lambda: len(b.targets(b.snap())))
         names["drop_left"] = _Lazy(lambda: self.drop_left(sheet))
+        names.setdefault("xp_left", _Lazy(lambda: self.xp_left(sheet)))      # (a `set` of that name wins)
         # boss and boss_dist from ONE read: "boss != "" and boss_dist < 20" must not see two moments
         seen: list[tuple[str, float]] = []
 
@@ -1387,13 +1395,34 @@ class Runner:
         No reading yet (a run that hasn't killed anything): the sheet is asked for, at most once a
         minute."""
         left = stats.drop_left(sheet)
-        now = clock_for(self.bot).time()
+        if left is None:
+            left = stats.drop_left(self._asked_sheet())
+        return -1 if left is None else int(left // 60)
+
+    def xp_left(self, sheet: dict[str, Any]) -> int:
+        """The experience the next level still needs (the sheet's xp_needed); -1 when it hasn't
+        said, or at the top level. No reading, or one over SHEET_FRESH seconds old: the sheet is
+        asked for, at most once a minute, and the old reading stands until one comes."""
+        if not sheet or sheet.get("age", 999) > SHEET_FRESH:
+            sheet = self._asked_sheet() or sheet
+        need = sheet.get("xp_needed")
+        if isinstance(need, bool) or not isinstance(need, (int, float)) or need < 0:
+            return -1
+        return int(need)
+
+    def _asked_sheet(self) -> dict[str, Any] | None:
+        """The sheet asked for again (drop_left and xp_left share the once a minute); within that
+        minute, the last one the game answered. None where it can't be asked for."""
         ask = getattr(self.bot, "ask_sheet", None)
-        if left is None and ask is not None and now - self.sheet_asked >= 60:
+        if ask is None:
+            return None
+        now = clock_for(self.bot).time()
+        if now - self.sheet_asked >= 60:
             self.sheet_asked = now
             got = ask(force=True)
-            left = stats.drop_left(got) if jsonio.is_object(got) else None
-        return -1 if left is None else int(left // 60)
+        else:
+            got = self.bot.me().get("sheet")
+        return got if jsonio.is_object(got) else None
 
     def funcs(self) -> dict[str, Callable[..., Any]]:
         def bag(item: str) -> int:

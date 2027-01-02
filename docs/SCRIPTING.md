@@ -526,8 +526,15 @@ These values help you keep track of what your character has accomplished during 
 | `levels_gained` | Levels gained during this run |
 | `contribution_gained` | Contribution gained during this run |
 | `drop_left` | Minutes of the day's drop time left, -1 until the character sheet has said |
+| `xp_left` | Experience the next level still needs, -1 when it isn't known or at the top level |
 
 For `shards_gained`, every shard picked up counts, even if it was later thrown away.
+
+`xp_left` comes from your character sheet, which the bot asks for again when its last reading is more than two minutes old. Write `xp_left >= 0 and` first, so that an unknown value (-1) is never taken for "almost there":
+
+    stop_when xp_left >= 0 and xp_left < 100000 : almost the next level
+
+If one of your scripts already does `set xp_left = ...`, it keeps its own value.
 
 ### Checking what is around you
 

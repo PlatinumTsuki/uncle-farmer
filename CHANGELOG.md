@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**More for scripts** (untested in game)
+
+- A new value, `xp_left`: the experience the next level still needs (-1 when it isn't known or at the top level), e.g. `stop_when xp_left >= 0 and xp_left < 100000`. A script that already uses that name for its own value keeps it.
+
 **The game's voice without cutting off NVDA** (untested in game)
 
 - A new box, **The game speaks without cutting off NVDA** (File, Settings, Speech and language; off by default): the game's own lines no longer stop what NVDA is reading. Restart the game once for the new agent (93).
