@@ -23,7 +23,7 @@ the spots share it out in their order - three hours on the first, the rest on th
 on the game's own drop clock, so a run restarted in the middle carries on where the day is, and a
 spot whose share is already used up is skipped. A plan with shares runs its spots once, in order:
 going round again would find every share used up. A spot on a confirmed dungeon spends no drop time, so a
-share set on it counts for nothing (drop_share).
+share set on it takes nothing from the other spots' time and doesn't end it (drop_share).
 """
 
 from __future__ import annotations
@@ -249,18 +249,20 @@ def endless_spot(plan: dict[str, Any]) -> int | None:
     if len(spots) < 2 or not has_drop_shares(plan):
         return None
     for i, s in enumerate(spots[:-1]):
-        if not (drop_share(s) or s.get("minutes") or s.get("kills")):
+        # (a share set on a dungeon spot counts here too: the game moves us out of a dungeon, which ends it)
+        if not (s.get("drop_minutes") or s.get("minutes") or s.get("kills")):
             return i
     return None
 
 
 def has_drop_shares(plan: dict[str, Any]) -> bool:
-    """Whether a spot of this plan has a share of the day's drop time (then it runs once, in order)."""
-    return any(drop_share(s) for s in plan.get("spots", []))
+    """Whether a spot of this plan has a share of the day's drop time set (then it runs once, in order), also
+    on a dungeon spot: a plan saved with one keeps going through its spots as it did."""
+    return any(s.get("drop_minutes") for s in plan.get("spots", []))
 
 
 def drop_share(spot: dict[str, Any]) -> int:
-    """The minutes of the day's drop time this spot has for itself: 0 for none, and on a confirmed dungeon
+    """The minutes of the day's drop time this spot takes for itself: 0 for none, and on a confirmed dungeon
     (dungeonhold.spends_no_drop), which spends none."""
     from . import dungeonhold
     share = spot.get("drop_minutes")

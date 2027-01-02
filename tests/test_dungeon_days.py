@@ -55,8 +55,23 @@ def test_a_dungeon_spot_takes_no_share_of_the_drop_time() -> None:
     farms = [line for line in plan.to_script(p).splitlines() if line.startswith("farm ")]
     assert "until=" not in farms[0]
     assert farms[1].endswith("until=drop_left >= 0 and drop_left <= %d" % (plan.DROP_DAY - 180))
-    only = dict(p, spots=[dict(plan.STEP_DEFAULTS, map=SURE, drop_minutes=60), dict(plan.STEP_DEFAULTS, map=FIELD)])
-    assert not plan.has_drop_shares(only) and plan.endless_spot(only) is None
+
+
+
+def test_a_saved_plan_with_a_share_on_a_dungeon_spot_keeps_its_shape() -> None:
+    """A share set on a dungeon spot alone: the plan still goes through its spots once, as it did when it was
+    saved, and it is still a plan that can be saved."""
+    first: dict[str, Any] = dict(plan.STEP_DEFAULTS, map=SURE, drop_minutes=60)
+    only: dict[str, Any] = dict(plan.PLAN_DEFAULTS,
+                                spots=[first, dict(plan.STEP_DEFAULTS, map=FIELD, minutes=30)])
+    assert plan.has_drop_shares(only) and plan.endless_spot(only) is None
+    text = plan.to_script(only)
+    assert "repeat" not in text and "until=" not in text
+    # ... and one between two public spots with shares doesn't never end
+    between: dict[str, Any] = dict(plan.PLAN_DEFAULTS,
+                                   spots=[dict(plan.STEP_DEFAULTS, map=FIELD, drop_minutes=60), first,
+                                          dict(plan.STEP_DEFAULTS, map=FIELD, drop_minutes=60)])
+    assert plan.endless_spot(between) is None
 
 
 @pytest.mark.parametrize("mid, held", [(SURE, False), (FIELD, True)])
