@@ -133,7 +133,10 @@ def test_a_skip_that_cannot_be_saved_is_told_in_a_box(tmp_path: Path, monkeypatc
     sch.add({**stored(), "time": "04:55"}, NOW - dt.timedelta(hours=1))
     said: list[str] = []
     errors: list[str] = []
-    monkeypatch.setattr(gui_schedules, "error", lambda _parent, text, *_a: errors.append(text))
+
+    def box(_parent: object, text: str, *_a: object) -> None:
+        errors.append(text)
+    monkeypatch.setattr(gui_schedules, "error", box)
     window = gui_schedules.SchedulesDialog(frame, sch, ITEMS, label, [HERO], lambda: NOW, said=said.append)
     try:
         def fail(*_a: object) -> None:

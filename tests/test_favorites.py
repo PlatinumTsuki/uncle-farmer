@@ -29,9 +29,18 @@ def window(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Any]:
     frame.what.SetSelection(0)
     frame.plan_list.Set(["Wolves", "Caves (script)"])
     frame.said, frame.begun = [], []
-    monkeypatch.setattr(frame, "say", lambda text, *_a, **_k: frame.said.append(text))
-    monkeypatch.setattr(frame, "start", lambda pid=None, item=None: frame.begun.append(item))
-    monkeypatch.setattr(frame, "selected_pid", lambda: 5)
+
+    def say(text: str, *_a: object, **_k: object) -> None:
+        frame.said.append(text)
+
+    def start(pid: int | None = None, item: tuple[str, str] | None = None) -> None:
+        frame.begun.append(item)
+
+    def selected_pid() -> int:
+        return 5
+    monkeypatch.setattr(frame, "say", say)
+    monkeypatch.setattr(frame, "start", start)
+    monkeypatch.setattr(frame, "selected_pid", selected_pid)
     yield frame
     close_main_window(frame)
     app.ProcessPendingEvents()

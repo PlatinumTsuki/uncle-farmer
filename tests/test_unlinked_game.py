@@ -29,8 +29,14 @@ def games(monkeypatch: pytest.MonkeyPatch, running: list[int], linked: list[int]
     monkeypatch.setattr(gameinstall, "unlinked_games", REAL_UNLINKED)
     monkeypatch.setattr(gameinstall, "running_games", pretend_running)
     monkeypatch.setattr(link, "agents", pretend_agents)
-    monkeypatch.setattr(gameinstall, "status", lambda _folder: state)
-    monkeypatch.setattr(agentfix, "game_age", lambda _pid: age)
+
+    def status(_folder: str | None) -> str:
+        return state
+
+    def game_age(_pid: int) -> float | None:
+        return age
+    monkeypatch.setattr(gameinstall, "status", status)
+    monkeypatch.setattr(agentfix, "game_age", game_age)
 
 
 def test_no_game_at_all_says_nothing_of_it(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -88,12 +94,12 @@ def window(said: list[str]) -> Any:
 def test_a_tool_started_with_no_game_says_it(monkeypatch: pytest.MonkeyPatch) -> None:
     games(monkeypatch, [4], [])
     said: list[str] = []
-    assert runs_part.RunsMixin.run_errand(window(said), "Restock", lambda bot: None) is False
+    assert runs_part.RunsMixin.run_errand(window(said), "restock", "Restock") is False
     assert said == [REOPEN]
 
 
 def test_with_nothing_running_the_old_words_stay(monkeypatch: pytest.MonkeyPatch) -> None:
     games(monkeypatch, [], [])
     said: list[str] = []
-    assert runs_part.RunsMixin.run_errand(window(said), "Restock", lambda bot: None) is False
+    assert runs_part.RunsMixin.run_errand(window(said), "restock", "Restock") is False
     assert said == ["No game with the agent is running."]

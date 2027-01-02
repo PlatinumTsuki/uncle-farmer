@@ -12,7 +12,7 @@ import logging
 import threading
 import time
 from collections.abc import Callable
-from typing import Any
+from typing import Any, cast
 
 import wx
 
@@ -447,9 +447,9 @@ class CarryOnMixin(FrameParts):
                 _back_into(self).pop(key, None)
                 return None              # already going again (started by hand)
             return _("its game is busy with {what}", what=busy.title)
-        mark: Any = row.get("schedule")       # restart_game of a scheduled run: still that occurrence's
-        scheduled: dict[str, Any] = ({"schedule_mark": (str(mark[0]), str(mark[1]))}
-                                     if isinstance(mark, list) and len(mark) == 2 else {})
+        raw: Any = row.get("schedule")        # restart_game of a scheduled run: still that occurrence's
+        mark = cast("list[Any]", raw) if isinstance(raw, list) else []
+        scheduled: dict[str, Any] = {"schedule_mark": (str(mark[0]), str(mark[1]))} if len(mark) == 2 else {}
         answer = self.start(pid, item, remote=True, profile=key, resume_row=row, **scheduled)
         run = self.runs.get(pid)
         if run is None or run.title != item[1]:

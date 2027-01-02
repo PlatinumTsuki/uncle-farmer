@@ -222,7 +222,10 @@ def no_games_of_this_computer(monkeypatch: pytest.MonkeyPatch) -> None:
     """No test's words depend on a Mist World running on this computer without the agent
     (gameinstall.unlinked_games, said at a start with no game). A test of that puts its own in place."""
     from unclefarmer import gameinstall
-    monkeypatch.setattr(gameinstall, "unlinked_games", lambda: [])
+
+    def none() -> list[tuple[int, str]]:
+        return []
+    monkeypatch.setattr(gameinstall, "unlinked_games", none)
 
 
 @pytest.fixture(autouse=True)

@@ -138,8 +138,12 @@ def test_a_count_that_cannot_be_kept_is_no_restart(monkeypatch: pytest.MonkeyPat
 
 
 # ---------------------------------------------------------------- the run's answer
+def quiet(*_args: object) -> None:
+    pass
+
+
 def a_run(kind: str = "script", **flags: Any) -> Run:
-    run = Run("restart_game\n", "Again", 7, lambda *_a: None, lambda *_a: None)
+    run = Run("restart_game\n", "Again", 7, quiet, quiet)
     run.kind, run.profile = kind, HERO
     for name, value in flags.items():
         setattr(run, name, value)
@@ -213,7 +217,10 @@ def test_a_run_carried_on_from_it_starts_from_the_top(monkeypatch: pytest.Monkey
     first._settle_place()                                 # pyright: ignore[reportPrivateUsage]
     lines: list[str] = []
     again = a_run(resume_row=resume.get(HERO))
-    monkeypatch.setattr(again, "log", lambda line, **_k: lines.append(line))
+
+    def log(line: str, **_k: object) -> None:
+        lines.append(line)
+    monkeypatch.setattr(again, "log", log)
     script = S.Runner(as_bot(Bot()), again.text)
     again._take_place(script)                             # pyright: ignore[reportPrivateUsage]
     assert script.ahead == [] and script.minutes_before == 0.0
@@ -277,7 +284,7 @@ class Window(types.SimpleNamespace):
         carry_part.CarryOnMixin._restart_for_script(cast(Any, self), run)  # pyright: ignore[reportPrivateUsage]
 
 
-def window(monkeypatch: pytest.MonkeyPatch, running: list[int] = [7], left: list[int] = [],
+def window(monkeypatch: pytest.MonkeyPatch, running: tuple[int, ...] = (7,), left: tuple[int, ...] = (),
            close: bool = True) -> tuple[Window, list[list[int]]]:
     closed: list[list[int]] = []
     later: list[Callable[[list[int]], None]] = []
@@ -286,7 +293,7 @@ def window(monkeypatch: pytest.MonkeyPatch, running: list[int] = [7], left: list
         assert not force               # closed as by its close button first, never ended at once
         closed.append(list(pids))
         if close:
-            then(left)
+            then(list(left))
         else:
             later.append(then)
     monkeypatch.setattr(agentfix, "close_then", close_then)
@@ -317,13 +324,13 @@ def test_the_window_closes_the_game_and_starts_the_script_again(monkeypatch: pyt
 
 
 def test_a_game_already_closed_is_only_opened(monkeypatch: pytest.MonkeyPatch) -> None:
-    frame, closed = window(monkeypatch, running=[])
+    frame, closed = window(monkeypatch, running=())
     revive(frame, ended())
     assert closed == [] and len(frame.carried) == 1
 
 
 def test_a_game_that_will_not_close_is_said_and_not_started(monkeypatch: pytest.MonkeyPatch) -> None:
-    frame, _closed = window(monkeypatch, left=[7])
+    frame, _closed = window(monkeypatch, left=(7,))
     revive(frame, ended())
     assert frame.carried == [] and "wouldn't close" in frame.said[-1] and resume.get(HERO) is None
 
@@ -361,8 +368,14 @@ def test_a_script_deleted_meanwhile_is_said(monkeypatch: pytest.MonkeyPatch) -> 
 def test_the_restarted_run_keeps_the_schedule_mark() -> None:
     starts: list[dict[str, Any]] = []
     frame = types.SimpleNamespace(runs={}, carry_back={}, carry_ours=set())
-    frame._account_wait = lambda key, item: None
-    frame.automatic_login_window = lambda profile, ours_only=False: (9, "")
+
+    def account_wait(_key: str, _item: object) -> None:
+        return None
+
+    def login_window(_profile: str, ours_only: bool = False) -> tuple[int, str]:
+        return 9, ""
+    frame._account_wait = account_wait
+    frame.automatic_login_window = login_window
 
     def start(pid: int, item: Any, **kw: Any) -> str:
         starts.append(kw)

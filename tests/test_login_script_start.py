@@ -875,7 +875,6 @@ def test_when_none_can_be_opened_the_reason_is_given() -> None:
 
 def test_a_start_by_hand_never_opens_a_game_beside_several() -> None:
     frame = two_of_the_players(login_own_games=True)
-    frame.games = [(1, None, ""), (2, None, "")]
     frame.selected = None
     assert runs_part.RunsMixin._game_to_start(frame, BOB)[0] is None  # type: ignore[arg-type]
     assert frame.opened == 0
@@ -899,9 +898,17 @@ def test_a_game_opened_from_the_menu_is_noted_as_the_players(monkeypatch: pytest
     from unclefarmer.gui.mainparts import editing
     frame = Frame((1, None))
     frame.our_games = {5}                                       # one opened for a login earlier
-    monkeypatch.setattr(editing.gameinstall, "is_game_folder", lambda _folder: True)
-    monkeypatch.setattr(editing.gameinstall, "status", lambda _folder: "installed")
-    monkeypatch.setattr(editing.wx, "CallLater", lambda *_a: None)
+
+    def is_game_folder(_folder: str) -> bool:
+        return True
+
+    def status(_folder: str) -> str:
+        return "installed"
+
+    def later(*_a: object) -> None: ...
+    monkeypatch.setattr(editing.gameinstall, "is_game_folder", is_game_folder)
+    monkeypatch.setattr(editing.gameinstall, "status", status)
+    monkeypatch.setattr(editing.wx, "CallLater", later)
     frame.remember_game_folder = lambda: "game"  # type: ignore[attr-defined]
     editing.EditingMixin.open_client(frame)  # type: ignore[arg-type]
     assert frame.our_games == {5, 101} and frame.hand_games == {101}

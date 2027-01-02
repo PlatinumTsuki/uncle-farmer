@@ -449,14 +449,19 @@ class RunsMixin(FrameParts):
         chain_hook(self, "label_favorites")
 
     # ------------------------------------------------------------ favorites
+    def favorites(self) -> dict[str, str]:
+        """{"1": "plan:Night"...}: what the settings keep under each favorite."""
+        kept: dict[str, str] = self.s.get("favorites") or dict[str, str]()
+        return dict(kept)
+
     def favorite_name(self, slot: int) -> str:
         """The name kept under favorite *slot*, "" when it is empty."""
-        return str((self.s.get("favorites") or {}).get(str(slot), "")).partition(":")[2]
+        return self.favorites().get(str(slot), "").partition(":")[2]
 
     def start_favorite(self, slot: int) -> None:
         """Run, Start favorite: the plan or script kept under that number is chosen and started on the
         selected game, as Start does."""
-        saved = str((self.s.get("favorites") or {}).get(str(slot), ""))
+        saved = self.favorites().get(str(slot), "")
         if not saved:
             self.say(_("Favorite {n} is empty. Set it in the menu of the Plans list.", n=slot))
             return
@@ -478,14 +483,14 @@ class RunsMixin(FrameParts):
         item = self.listed_item()
         if item is None:
             return
-        self.s["favorites"] = {**(self.s.get("favorites") or {}), str(slot): "%s:%s" % item}
+        self.s["favorites"] = {**self.favorites(), str(slot): "%s:%s" % item}
         if save_file(self, settings.save_app, self.s):
             self.say(_("{what} is favorite {n}.", what=self.item_label(item), n=slot))
         self.label_favorites()
 
     def rename_favorites(self, kind: str, old: str, new: str) -> None:
         """A plan or script was renamed: the favorites that name it follow."""
-        favorites: dict[str, str] = dict(self.s.get("favorites") or {})
+        favorites = self.favorites()
         named = [slot for slot, saved in favorites.items() if saved.casefold() == (kind + ":" + old).casefold()]
         if not named:
             return
