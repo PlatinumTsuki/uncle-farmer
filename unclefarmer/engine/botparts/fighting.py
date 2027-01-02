@@ -618,7 +618,7 @@ class FightingMixin(Parts):
                        getattr(self, "_snap_map_id", None))
         if players.wanted(getattr(self, "p", None) or {}):        # (a player striking us, for who ticks it)
             players.note(as_bot(self), casts, me.get("id"), own, getattr(self, "_snap_seen", None))
-        striking =[c for c in casts if c["caster"] < 0 and self.at_us(c, me.get("id"), own)]
+        striking = [c for c in casts if c["caster"] < 0 and self.at_us(c, me.get("id"), own)]
         self._attackers = {int(c["caster"]) for c in striking}
         self._pet_attackers = {int(c["caster"]) for c in casts
                                if c["caster"] < 0 and own and self.at_pet(c, own)}

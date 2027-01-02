@@ -774,16 +774,15 @@ class FarmingMixin(Parts):
     FLEE_HEALED = 90        # percent of HP to wait for in town...
     FLEE_HEAL_MOST = 180.0  # ...for at most this many seconds
 
-    def _flee(self, map_id: int) -> None:
-        """HP stayed low while farming, or a player attacked us and the character leaves for town then
-        (players.check, which says who in fled_from): drop the fight, hearthstone to town, heal up
+    def _flee(self, map_id: int, by: str | None = None) -> None:
+        """HP stayed low while farming, or a player (by) attacked us and the character leaves for town
+        then (players.check): drop the fight, hearthstone to town, heal up
         there (FLEE_HEALED, potions as usual), look at the restock rules, and go back. A hearthstone
         that doesn't take us home leaves us fighting on for a while. The FLEE_MOST-th flee within
         FLEE_WINDOW ends the run in town: the map is too hard for the character, or players won't
         leave it be."""
         now = self.clock.time()
         recent = [t for t in getattr(self, "flees", []) if now - t < self.FLEE_WINDOW]
-        by: str | None = self.__dict__.pop("fled_from", None)
         self.log(_("{name} is attacking you - leaving: hearthstone to town", name=by) if by else
                  _("HP stayed under {pct}% - leaving the fight: hearthstone to town", pct=self.p["panic_below"]),
                  speak=True)
@@ -968,7 +967,7 @@ class FarmingMixin(Parts):
     def _set_back(self, map_id: int, setback: Exception, done: Callable[[], bool] | None = None) -> bool:
         """A death (Respawned) or a lost fight (LosingFight) broke into the farm loop. True: stop."""
         if isinstance(setback, LosingFight):
-            self._flee(map_id)
+            self._flee(map_id, setback.by)
             return False
         return self._respawned(map_id, done)
 

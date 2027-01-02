@@ -625,7 +625,7 @@ class Run(threading.Thread):
                         away.say(self.log, _("the server doesn't answer: waiting for it to come back"))
                     elif away is not None:
                         away.say(self.log)
-                    stuck =away is not None and away.stuck(now, busy or restarts.no_server(str(e)))
+                    stuck = away is not None and away.stuck(now, busy or restarts.no_server(str(e)))
                     if scheduled and (away is None or stuck or e.final):
                         # any other failure, before a wait or once the server is back: the few tries
                         self._sit_for_another_try(link, e, later, stop_at)

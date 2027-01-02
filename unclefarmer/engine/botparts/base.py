@@ -81,7 +81,7 @@ class Stopped(Exception):
     #                 "stuck" (it needs its player), "refused" (nothing of it could be farmed: not ticked)
     plan_rule: bool  # the run ended the way the plan said (its stop_when rule, the next level, every farm done): no trouble
     normal_end: bool  # an expected end though no rule of the plan (the drop time used up): no alarm for it (gui alerts)
-    drop_kept: bool # not started for the drop time the player keeps: the chores still done keep out of the secret room
+    drop_kept: bool  # not started for the drop time the player keeps: the chores still done keep out of the secret room
     stuck_in_zone: bool  # couldn't get out of a danger zone: the player takes over, nowhere else is walked to
     gear_broken: bool  # gear nothing can mend: the run ends, also from a trip that passes over its own failures
     told: bool      # its reason was said aloud when it was decided: the run's end writes it down but doesn't say it again
@@ -168,7 +168,12 @@ class Respawned(Exception):
 
 class LosingFight(Exception):
     """Farming, HP stayed under panic_below for panic_after seconds with flee_on_panic: the fight
-    is dropped and the farm loop flees to town with the hearthstone (FarmingMixin._flee)."""
+    is dropped and the farm loop flees to town with the hearthstone (FarmingMixin._flee). by: the
+    player who attacked us, when that is why (leave_on_player_attack, engine/players.py)."""
+
+    def __init__(self, by: str | None = None) -> None:
+        super().__init__()
+        self.by = by
 
 
 # A best-effort action may ignore a failure, but never one of these: the run has to stop (Stopped),

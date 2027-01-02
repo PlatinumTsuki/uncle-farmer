@@ -121,5 +121,4 @@ def check(bot: Bot) -> None:
     farm = getattr(bot, "farming_on", None)
     if farm is None or dungeonhold.kept(farm) is not None:
         return
-    bot.__dict__["fled_from"] = who
-    raise LosingFight()
+    raise LosingFight(who)

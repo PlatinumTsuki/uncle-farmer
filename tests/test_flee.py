@@ -306,7 +306,7 @@ def test_the_farm_loop_turns_a_lost_fight_into_a_flee(monkeypatch: pytest.Monkey
     b = Fleer([95])
     fled: list[int] = []
 
-    def flee(self: Fleer, map_id: int) -> None:
+    def flee(self: Fleer, map_id: int, by: str | None = None) -> None:
         fled.append(map_id)
     monkeypatch.setattr(Fleer, "_flee", flee)
     assert b._set_back(5281, LosingFight()) is False  # pyright: ignore[reportPrivateUsage]

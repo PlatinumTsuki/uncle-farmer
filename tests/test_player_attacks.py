@@ -112,9 +112,9 @@ def test_a_player_out_of_sight_keeps_the_name_seen_before(clock: Clock) -> None:
 def test_leaving_raises_as_a_lost_fight_does_once_for_one_strike(clock: Clock) -> None:
     b = Struck()
     b.casts = [cast(BOB)]
-    with pytest.raises(LosingFight):
+    with pytest.raises(LosingFight) as left:
         check(b)
-    assert b.__dict__["fled_from"] == "Bob"
+    assert left.value.by == "Bob"
     check(b)                                     # the same casts read again: no second departure
     clock.advance(70)
     check(b)
@@ -145,7 +145,7 @@ def test_it_never_leaves_where_a_lost_fight_would_not(why: str, clock: Clock, mo
     else:
         b.flee_wait_until = clock.now + 30
     check(b)
-    assert said(b) == ["Bob is attacking you"] and "fled_from" not in b.__dict__
+    assert said(b) == ["Bob is attacking you"]
     check(b)                                     # nothing kept for later
     monkeypatch.setattr(players.dungeonhold, "kept", returning(None))
     b.in_instance, b.traveling, b.map, b.hearthstone, b.farming_on, b.flee_wait_until = (False, False, 5281, True,
@@ -177,25 +177,22 @@ def test_without_our_own_id_nothing_is_judged() -> None:
 
 def test_the_flight_says_who_and_goes_back_without_the_too_hard_words(clock: Clock) -> None:
     b = Struck()
-    b.__dict__["fled_from"] = "Bob"
-    b._flee(5281)                                              # pyright: ignore[reportPrivateUsage]
+    b._set_back(5281, LosingFight("Bob"))                      # pyright: ignore[reportPrivateUsage]
     assert b.go_home_calls == [3] and b.travels == [(5281, None)]
     assert "Bob is attacking you - leaving: hearthstone to town" in b.spoken
-    assert not any("HP stayed under" in line for line in b.spoken) and "fled_from" not in b.__dict__
+    assert not any("HP stayed under" in line for line in b.spoken)
 
 
 def test_three_departures_for_players_end_the_run_in_town(clock: Clock) -> None:
     b = Struck()
     for _turn in range(2):
-        b.__dict__["fled_from"] = "Bob"
         b.hp = [100]
         b.map = 5281
-        b._flee(5281)                                          # pyright: ignore[reportPrivateUsage]
+        b._flee(5281, "Bob")                                   # pyright: ignore[reportPrivateUsage]
         clock.advance(60)
-    b.__dict__["fled_from"] = "Bob"
     b.map = 5281
     with pytest.raises(Stopped) as stop:
-        b._flee(5281)                                          # pyright: ignore[reportPrivateUsage]
+        b._flee(5281, "Bob")                                   # pyright: ignore[reportPrivateUsage]
     assert str(stop.value) == "players attacked too often" and stop.value.stay
     assert "left for town 3 times in 30 minutes - stopping here" in b.spoken
 
