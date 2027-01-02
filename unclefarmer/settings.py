@@ -337,6 +337,9 @@ PROFILE_DEFAULTS: dict[str, Any] = {
     "use_combos": True,       # skill combos from the activated talents and the skill texts (engine/combos.py)
     "use_airships": True,     # airships too (they may cost Arnebia)
     "vip": False,             # VIPs ride cable cars and airships free (the menu's free entry)
+    # a ride that costs arnebia also weighs its fare in walking steps (travel.FARE_STEPS): it is taken when it
+    # saves a long walk, and still when there is no other way
+    "save_fares": False,
     "use_travel_items": False, # teleport stones / hearthstone from the bag, on the bot's own: in the planned route,
                                # as the last way out of a stuck walk and out of a danger zone or Polson Wetland
                                # (travel.stones_allowed reads it, nobody else).
@@ -609,6 +612,7 @@ class Profile(BaseModel):
     use_combos: bool = PROFILE_DEFAULTS["use_combos"]
     use_airships: bool = PROFILE_DEFAULTS["use_airships"]
     vip: bool = PROFILE_DEFAULTS["vip"]
+    save_fares: bool = PROFILE_DEFAULTS["save_fares"]
     use_travel_items: bool = PROFILE_DEFAULTS["use_travel_items"]
     use_teleport_skills: bool = PROFILE_DEFAULTS["use_teleport_skills"]
     remember_exits: bool = PROFILE_DEFAULTS["remember_exits"]

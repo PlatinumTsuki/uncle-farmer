@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Save on fares** (untested in game)
+
+- A new box in **Advanced, Travel**, off by default: **Pay a fare only when it saves a long walk**. A ride of 1,000 arnebia then counts as 600 more steps, so the bot walks when the ride would save little; it still pays when there is no other way.
+
 **Remember exits that lead elsewhere** (untested in game)
 
 - A new box in **Advanced, Travel**, off by default: **Remember exits that took me elsewhere**. An exit that twice in a trip led to another map is written down and left out of later trips for 14 days, unless there is no other way; it is forgotten as soon as it works again.

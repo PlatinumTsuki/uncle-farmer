@@ -79,6 +79,9 @@ UNSEEN_NPC = 40         # extra walking assumed when we don't know where the NPC
 TELEPORT = 250          # using a travel item: casting, loading, and the item it costs
 HEARTH = 200            # the hearthstone is free to reuse, but has a long cast
 SPELL = 120             # a teleport skill: a 10 s channel, the map loading and the mana it costs
+# "Pay a fare only when it saves a long walk" (SAVE_FARES_BOX, off by default): a ride that costs arnebia also
+# counts this many steps per arnebia (1,000 arnebia as 600 steps); a free one and one of unknown price none.
+FARE_STEPS = 0.6
 
 # Where each square is: teleport stones, the hearthstone and city respawns land here (marker 1 of
 # the city's map; checked against the atlas reports).
@@ -782,10 +785,11 @@ def ride_other(t: Row, free: bool) -> list[str] | None:
     return None
 
 
-def _transport_edges(avoid: Collection[Hashable], vip: bool, team: bool = False,
-                     arnebia: int | None = None) -> collections.defaultdict[Node, list[Edge]]:
+def _transport_edges(avoid: Collection[Hashable], vip: bool, team: bool = False, arnebia: int | None = None,
+                     save_fares: bool = False) -> collections.defaultdict[Node, list[Edge]]:
     """Port -> NPC stand -> landing, for every transport that can be taken: not avoided, a team
-    circle only with a team, a fare the character can pay (can_pay) and a complete row (usable)."""
+    circle only with a team, a fare the character can pay (can_pay) and a complete row (usable).
+    save_fares: a ride that costs arnebia weighs its fare in steps too (FARE_STEPS)."""
     g: collections.defaultdict[Node, list[Edge]] = collections.defaultdict(list)
     for t in transports():
         if t["id"] in avoid or (t.get("team") and not team) or not usable(t) or not can_pay(t, vip, arnebia):
@@ -811,7 +815,8 @@ def _transport_edges(avoid: Collection[Hashable], vip: bool, team: bool = False,
         if other is not None:
             leg["choose_else"] = other
         node: Node = ("l", t["id"])
-        g[stand].append((TALK.get(t["kind"], 60), node, leg))
+        weigh = FARE_STEPS * (fare(t) or 0) if save_fares and not free else 0
+        g[stand].append((TALK.get(t["kind"], 60) + weigh, node, leg))
         landed: dict[str, float] = land["ports"]
         for i, steps_ in landed.items():
             g[node].append((steps_, ("p", land["map"], int(i)), None))
@@ -909,6 +914,7 @@ AIRSHIPS_BOX = N_("Use &airships (they may cost Arnebia)")
 STONES_BOX = N_("Use &teleport stones and the hearthstone from the bag in routes and when stuck")
 SKILLS_BOX = N_("Use the class's teleport &skill (Mage, Elf)")
 REMEMBER_EXITS_BOX = N_("&Remember exits that took me elsewhere")
+SAVE_FARES_BOX = N_("Pay a &fare only when it saves a long walk")
 
 
 def stones_allowed(p: Mapping[str, Any] | None) -> bool:
@@ -1024,18 +1030,19 @@ def plan(here_map: int, here_cell: Sequence[float], goal_map: int, goal_cell: Se
          transport: bool = True, avoid: Collection[Hashable] = (), vip: bool = False, bag: Sequence[Row] | None = None,
          hearth_home: str | None = None, hearth_key: bool = False, items: bool = True, team: bool = False, arnebia: int | None = None,
          with_cost: Literal[False] = False, spells: Sequence[Spell] = (), hearth_item: str = HEARTHSTONE,
-         cast_from: Collection[int] | None = None) -> Plan: ...
+         cast_from: Collection[int] | None = None, save_fares: bool = False) -> Plan: ...
 @overload
 def plan(here_map: int, here_cell: Sequence[float], goal_map: int, goal_cell: Sequence[float] | None = None,
          transport: bool = True, avoid: Collection[Hashable] = (), vip: bool = False, bag: Sequence[Row] | None = None,
          hearth_home: str | None = None, hearth_key: bool = False, items: bool = True, team: bool = False, arnebia: int | None = None, *,
          with_cost: Literal[True], spells: Sequence[Spell] = (), hearth_item: str = HEARTHSTONE,
-         cast_from: Collection[int] | None = None) -> CostedPlan: ...
+         cast_from: Collection[int] | None = None, save_fares: bool = False) -> CostedPlan: ...
 def plan(here_map: int, here_cell: Sequence[float], goal_map: int, goal_cell: Sequence[float] | None = None,
          transport: bool = True, avoid: Collection[Hashable] = (), vip: bool = False, bag: Sequence[Row] | None = None,
          hearth_home: str | None = None, hearth_key: bool = False, items: bool = True, team: bool = False,
          arnebia: int | None = None, with_cost: bool = False, spells: Sequence[Spell] = (),
-         hearth_item: str = HEARTHSTONE, cast_from: Collection[int] | None = None) -> Plan | CostedPlan:
+         hearth_item: str = HEARTHSTONE, cast_from: Collection[int] | None = None,
+         save_fares: bool = False) -> Plan | CostedPlan:
     """The legs from (here_map, here_cell) to goal_map (and goal_cell), or None if unreachable.
 
     bag: the bag rows ({"name", "count"}) so travel items can be used; hearth_home: the square the
@@ -1044,7 +1051,8 @@ def plan(here_map: int, here_cell: Sequence[float], goal_map: int, goal_cell: Se
     cast from here but from any of these on the way, which is weighed against going all the way
     without it; avoid: transport ids, item names and spells that failed; arnebia:
     the arnebia on hand, so no ride is planned that the character can't pay for (None: not known,
-    every ride counts as payable).
+    every ride counts as payable); save_fares: a ride that costs arnebia is taken only when it saves
+    enough walking (FARE_STEPS) - never left out, it is still taken when there is no other way.
 
     Cached by every input that affects the answer - the map graph is static, and only the items in
     the bag and the settings change between calls. The bot's travel loop asks for the same plan
@@ -1063,11 +1071,11 @@ def plan(here_map: int, here_cell: Sequence[float], goal_map: int, goal_cell: Se
            bool(transport), frozenset(avoid), bool(vip), have, hearth_home, bool(hearth_key),
            bool(items), bool(team), bool(with_cost), _fare_band(arnebia, vip), frozenset(spells),
            hearth_item, _landings_path(),     # the landings learned there (a test, or a moved profiles folder)
-           None if cast_from is None else frozenset(cast_from))
+           None if cast_from is None else frozenset(cast_from), bool(save_fares))
     boxed = lru.get(_plan_cache, key)
     if boxed is None:
-        boxed = (_plan(here_map, here_cell, goal_map, goal_cell, transport, avoid, vip, bag,
-                       hearth_home, hearth_key, items, team, with_cost, arnebia, spells, hearth_item, cast_from),)
+        boxed = (_plan(here_map, here_cell, goal_map, goal_cell, transport, avoid, vip, bag, hearth_home,
+                       hearth_key, items, team, with_cost, arnebia, spells, hearth_item, cast_from, save_fares),)
         lru.put(_plan_cache, key, boxed, PLAN_CACHE_MAX)
     return copy.deepcopy(boxed[0])
 
@@ -1128,7 +1136,7 @@ def plan_for_profile(p: Mapping[str, Any], here_map: int, here_cell: Sequence[fl
                                  bag=(bag or []) if items else [], hearth_home=p.get("hearth_home") or None,
                                  hearth_key=bool(p.get("hearthstone_key")), items=items, arnebia=arnebia,
                                  spells=spells, hearth_item=hearth_name(p), with_cost=with_cost,
-                                 cast_from=cast_from)
+                                 cast_from=cast_from, save_fares=bool(p.get("save_fares", False)))
     return got
 
 
@@ -1161,12 +1169,13 @@ def _plan(here_map: int, here_cell: Sequence[float], goal_map: int, goal_cell: S
           transport: bool = True, avoid: Collection[Hashable] = (), vip: bool = False, bag: Sequence[Row] | None = None,
           hearth_home: str | None = None, hearth_key: bool = False, items: bool = True, team: bool = False,
           with_cost: bool = False, arnebia: int | None = None, spells: Sequence[Spell] = (),
-          hearth_item: str = HEARTHSTONE, cast_from: Collection[int] | None = None) -> Plan | CostedPlan:
+          hearth_item: str = HEARTHSTONE, cast_from: Collection[int] | None = None,
+          save_fares: bool = False) -> Plan | CostedPlan:
     if here_map == goal_map:
         return _same_map(here_map, here_cell, goal_cell, with_cost)
     g = _static_graph()
     avoid = set(avoid)
-    extra: Graph = _transport_edges(avoid, vip, team, arnebia) if transport else {}
+    extra: Graph = _transport_edges(avoid, vip, team, arnebia, save_fares) if transport else {}
 
     # exits left out this trip: ("exit", map, exit index) in avoid (one that took us round in a loop)
     shut: set[tuple[int, int]] = set()
