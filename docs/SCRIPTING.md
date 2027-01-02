@@ -536,6 +536,36 @@ For `shards_gained`, every shard picked up counts, even if it was later thrown a
 
 If one of your scripts already does `set xp_left = ...`, it keeps its own value.
 
+### The experience card
+
+| Name | What it tells you |
+|---|---|
+| `card_bonus` | The extra experience of your experience card, in percent (`30` for a 1.3x card); `0` with no card |
+| `card_paused` | `true` when the card is paused |
+| `card_seconds` | The seconds the card has left; `0` with no card |
+
+They come from your character sheet, asked for again like `xp_left`'s. When they can't be told, `card_bonus` and `card_seconds` are `-1` and `card_paused` is `false`: before the sheet has said, and in a dungeon whose sheet shows no card (the game has shown none there while a card ran). So write `card_bonus == 0` for "no card", and `card_seconds >= 0 and` before a comparison:
+
+    if card_bonus > 0 and not card_paused and card_seconds < 300
+      say the experience card ends in {card_seconds} seconds
+    end
+
+### Reading a worn piece
+
+`read_item` reads the description of a piece you are wearing, as the details key (G) does. The game says it aloud, as when you press the key:
+
+    read_item "Sunfire boots"
+    if item_found
+      say {item_text}
+    end
+
+| Name | What it tells you |
+|---|---|
+| `item_found` | `true` if you are wearing such a piece |
+| `item_text` | The game's description of it, or `""` when the game gave none |
+
+Write the name as it is in your equipment, without the word an enhanced piece has in front of it. The whole name is looked for first, then a name holding what you wrote; with two alike, the first is read. Only worn pieces are looked at, a broken one too, and nothing is worn or taken off.
+
 ### Waiting for a line of the game
 
 `wait_text` waits until the game says something, then lets your script decide what to do about it:
@@ -1493,6 +1523,7 @@ For example, a healer soloing a dungeon with its tank:
     heal
     hearthstone
     use <item>
+    read_item <name>
 
 `wait_until` waits until the condition is true, looking twice a second, for at most the timeout (60
 seconds unless you give one, a day at most); then `wait_met` is `true` if it came true, `false` if the
@@ -1506,6 +1537,8 @@ time ran out. Stop and Pause work while it waits; `stop_when` rules are looked a
 
 `wait_text` waits for a line of the game: see "Waiting for a line of the game" in section 6. `read_menu` reads
 a line of the open menu: see "Reading a number from a menu" in section 10.
+
+`read_item` reads a worn piece's description: see "Reading a worn piece" in section 6.
 
 `use` uses an item from the bag, by its name (a potion, a scroll, a card); then `used` is `true` if it
 went, `false` if the item isn't there or the game didn't take it, and the log says so.

@@ -84,6 +84,8 @@ before.
     chat <room> <text>               a line on a game chat channel (global map nearby gang team
                                      international private); {expression} is filled in as in say
     use <item>                       use an item from the bag; `used` says whether it went
+    read_item <name>                 read a worn piece's description, as the G key does (the whole
+                                     name, else a part of it): sets item_found and item_text
     wait_until <condition> [timeout=<seconds>]   wait for the condition (60 seconds unless said);
                                      `wait_met` says whether it came true
     wait_text <text> [from=game|chat|all] [timeout=<seconds>]   wait for a new line holding the text
@@ -149,6 +151,9 @@ xp_left: the experience the next level still needs, from the character sheet (as
 the reading is over two minutes old), -1 when it isn't known or at the top level, e.g.
 `stop_when xp_left >= 0 and xp_left < 100000`. A script of your own that does `set xp_left = ...`
 keeps its own value.
+card_bonus card_paused card_seconds: the experience card - its extra experience in percent (0 with
+no card), whether it is paused, the seconds it has left; -1 (card_paused: false) when that can't be
+told, as in a dungeon whose sheet shows no card.
 """
 
 from __future__ import annotations
@@ -188,13 +193,13 @@ BEST_MAP = "best"        # farm map=best: the best map for the character's level
 BLOCKS = ("repeat", "while", "if", "sub", "on_stop")
 # commands that move nobody: a `survey here` after only those is still where the run began
 MOVE_NOBODY = frozenset({"login", "end_at", "triggers", "keep_drop", "keep_level", "set", "say", "chat", "wait",
-                         "read_menu",
+                         "read_menu", "read_item",
                          "wait_until", "wait_text", "stop_when", "sound_watch", "sound_mute", "sound_wait", "heal",
                          "call", "break", "stop", "elif", "else", "end", keyboard.COMMAND}) | frozenset(BLOCKS)
 END_WORDS = ("start", "safe", "hearthstone", "here")
 COMMANDS = ("login", "end_at", "keep_drop", "keep_level", "travel", "go", "talk", "choose", "read_menu", "visit", "restock", "gem_maker", "gem_breaker", "potion_maker", "craft_equipment", "triggers", "enhance", "chores", "bounties", "construction_scan", "gather", "lose_xp", "dungeon", "sell_collection", "buy_collection", "market", "transfer", "sell_shards", "clean_bag", "update_shard_prices", "store_items", "survey", "follow", "come", "buy", "sell", "withdraw", "deposit", "walk", "farm", "key", "hold", "wait", "say", "set", "heal", "hearthstone", "manage_team",
             "stop_when", "stop", "break", "call", "elif", "else", "end",
-            "sound_watch", "sound_mute", "sound_wait", keyboard.COMMAND, "chat", "use", "wait_until", "wait_text") + BLOCKS
+            "sound_watch", "sound_mute", "sound_wait", keyboard.COMMAND, "chat", "use", "read_item", "wait_until", "wait_text") + BLOCKS
 FARM_OPTIONS = ("map", "minutes", "kills", "patrol", "area", "points", "nogo", "only", "skip", "elites", "bosses", "until")
 MOST_POINTS = 10          # a farm's own patrol points (patrol=points)
 VARIABLES = ("hp", "maxhp", "hp_pct", "mp", "maxmp", "mp_pct", "level", "map", "map_name", "x", "y",
@@ -205,7 +210,7 @@ VARIABLES = ("hp", "maxhp", "hp_pct", "mp", "maxmp", "mp_pct", "level", "map", "
 # Values added after scripts were already written: known like the others, but `set` may still take one
 # for the script's own (an older script that does keeps its value, and stays valid).
 SOFT_VARIABLES = ("xp_left", "text_received", "text_line", "text_channel", "line_found", "line_text",
-                  "line_number")
+                  "line_number", "item_found", "item_text", "card_bonus", "card_paused", "card_seconds")
 # chat <room> <text>: the chat channels a script may write to, by the names players use
 CHAT_ROOMS = {"global": 0, "map": 1, "nearby": 2, "gang": 3, "team": 4, "international": 5, "private": 6}
 CHAT_GAP = 3.0               # seconds between two chat lines to one room, at least
@@ -1280,6 +1285,14 @@ def _prep_use(node: Node, rest: str, n: int):
     node.opts["item"] = " ".join(words)
 
 
+def _prep_read_item(node: Node, rest: str, n: int):
+    """read_item <name>: a worn piece (quotes for a name with spaces are welcome, not needed)."""
+    words = _split(rest, n)
+    if not words:
+        raise ScriptError(n, _("read_item what? write: read_item Sunfire boots"))
+    node.opts["item"] = " ".join(words)
+
+
 def _prep_wait_until(node: Node, rest: str, n: int):
     """wait_until <condition> [timeout=<seconds>]: 60 seconds unless said, a day at most."""
     m = re.search(r"\s+timeout=(\S+)\s*$", rest)
@@ -1381,7 +1394,8 @@ PREPARE = {
     "market": _prep_market, "transfer": _prep_transfer,
     "buy": _prep_count_item, "withdraw": _prep_count_item, "sell": _prep_item_count, "deposit": _prep_item_count,
     "choose": _prep_choose, "read_menu": _prep_choose, "walk": _prep_walk, "key": _prep_key, "hold": _prep_hold, "wait": _prep_wait,
-    "farm": _prep_farm, "say": _prep_say, "chat": _prep_chat, "use": _prep_use, "wait_until": _prep_wait_until,
+    "farm": _prep_farm, "say": _prep_say, "chat": _prep_chat, "use": _prep_use, "read_item": _prep_read_item,
+    "wait_until": _prep_wait_until,
     "wait_text": _prep_wait_text, "sound_watch": _prep_sound, "sound_mute": _prep_sound, "sound_wait": _prep_sound,
 }     # call, sub and stop take a name or a message, nothing more to check
 
@@ -1418,12 +1432,13 @@ class Runner:
         self.vars: dict[str, Any] = dict(sound_received=False, sound_id=0, sound_x=0.0, sound_y=0.0,
                                          sound_muted=False, sound_positioned=False, wait_met=False, used=False,
                                          text_received=False, text_line="", text_channel="",
-                                         line_found=False, line_text="", line_number=-1)
+                                         line_found=False, line_text="", line_number=-1,
+                                         item_found=False, item_text="")
         self.chatted: collections.deque[str] = collections.deque(maxlen=50)    # chat's lines, for wait_text
         self.call_depth = 0
         self.watched: set[Node] = set()
         self.skipped_farms = 0          # farms in a row skipped as already done (SKIPPED_MOST)
-        self.sheet_asked = -1e9         # when drop_left or xp_left last asked the game for the sheet
+        self.sheet_asked = -1e9         # when drop_left, xp_left or card_* last asked the game for the sheet
         # Where the run is (engine/resume.py): one frame per block being run, its line ("i") and
         # what the line there has done (a loop's "turn", an if's "branch", a farm's progress).
         self.trail: list[dict[str, Any]] = []
@@ -1457,6 +1472,15 @@ class Runner:
         names["monsters"] = _Lazy(lambda: len(b.targets(b.snap())))
         names["drop_left"] = _Lazy(lambda: self.drop_left(sheet))
         names.setdefault("xp_left", _Lazy(lambda: self.xp_left(sheet)))      # (a `set` of that name wins)
+        card: list[tuple[int, bool, int]] = []          # the card's three from one reading
+
+        def card_now() -> tuple[int, bool, int]:
+            if not card:
+                card.append(self.card_seen(sheet))
+            return card[0]
+        names.setdefault("card_bonus", _Later(lambda: card_now()[0]))
+        names.setdefault("card_paused", _Later(lambda: card_now()[1]))
+        names.setdefault("card_seconds", _Later(lambda: card_now()[2]))
         # boss and boss_dist from ONE read: "boss != "" and boss_dist < 20" must not see two moments
         seen: list[tuple[str, float]] = []
 
@@ -1498,8 +1522,14 @@ class Runner:
             return -1
         return int(need)
 
+    def card_seen(self, sheet: dict[str, Any]) -> tuple[int, bool, int]:
+        """The experience card (readouts.card) from the sheet, asked for again as xp_left's is."""
+        if "exp_bonus" not in sheet or sheet.get("age", 999) > SHEET_FRESH:
+            sheet = self._asked_sheet() or sheet
+        return readouts.card(self.bot, sheet)
+
     def _asked_sheet(self) -> dict[str, Any] | None:
-        """The sheet asked for again (drop_left and xp_left share the once a minute); within that
+        """The sheet asked for again (drop_left, xp_left and the card share the once a minute); within that
         minute, the last one the game answered. None where it can't be asked for."""
         ask = getattr(self.bot, "ask_sheet", None)
         if ask is None:
@@ -2213,6 +2243,26 @@ class Runner:
         if not ok:
             b.log(_("line {n}: couldn't use {item} (not in the bag, or the game didn't take it)",
                     n=node.line, item=o["item"]))
+
+    def _do_read_item(self, node: Node, b: Bot, o: dict[str, Any]):
+        """Read a worn piece's description; `item_found` says whether such a piece is worn,
+        `item_text` what the game said of it ("" when it didn't). Nothing is worn or taken off."""
+        self.vars.update(item_found=False, item_text="")
+        if not readouts.can_describe(b):
+            raise Stopped(_("line {n}: read_item can't read a description in this game: restart the game for "
+                            "the new agent", n=node.line), final=True)
+        pieces = readouts.worn_pieces(b)
+        if pieces is None:
+            b.log(_("line {n}: the game didn't say what you are wearing", n=node.line))
+            return
+        piece = readouts.piece_named(pieces, o["item"])
+        if piece is None:
+            b.log(_("line {n}: no worn piece like \"{want}\"", n=node.line, want=o["item"]))
+            return
+        text = readouts.description(b, *piece)
+        self.vars.update(item_found=True, item_text=text)
+        if not text:
+            b.log(_("line {n}: the game gave no description of {item}", n=node.line, item=piece[1]))
 
     def _do_wait_until(self, node: Node, b: Bot, o: dict[str, Any]):
         """Wait until the condition holds, looking WAIT_UNTIL_LOOK seconds apart, at most secs;

@@ -1,5 +1,6 @@
 """What a script reads off the game without changing anything: a line of the open menu
-(`read_menu`), with a number from it.
+(`read_menu`), with a number from it; the experience card; a worn piece's description
+(`read_item`).
 
 Nothing here chooses, uses or moves anything: no key is pressed."""
 
@@ -8,9 +9,11 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING, Any
 
+from .. import jsonio
 from ..clock import clock_for
-from . import medals, menus
+from . import medals, menus, xpcard
 from .botparts.dialogs import MENU_PLACEHOLDER_WAIT, MENU_RESPONSE_WAIT, MENU_STATE_POLL
+from .repair import DETAILS_AGENT
 
 if TYPE_CHECKING:
     from .bot import Bot
@@ -101,3 +104,50 @@ def read_line(b: Bot, pattern: str) -> tuple[str, int | float] | None:
     if found is None:
         b.note_dialog(d, "reading /%s/" % pattern)      # what the menu did hold, for logs/dialogs.log
     return found
+
+
+def card(b: Bot, sheet: dict[str, Any]) -> tuple[int, bool, int]:
+    """(the experience card's bonus in percent, whether it is paused, the seconds it has left) as
+    the sheet shows it; (0, False, 0) with no card. (-1, False, -1) when that can't be told: no
+    sheet with the card on it, or none shown inside a dungeon, where the sheet has shown none
+    while one ran (engine/xpcard.py)."""
+    got = xpcard.card_of(sheet)
+    if got is None or (got["bonus"] <= 0 and xpcard.in_dungeon(b)):
+        return -1, False, -1
+    if got["bonus"] <= 0:
+        return 0, False, 0
+    return got["bonus"], got["paused"], got["seconds"]
+
+
+def _plain(name: object) -> str:
+    """A piece's name to compare: the game's colour marks, spacing and capitals set aside."""
+    return " ".join(medals.display(str(name or "")).split()).casefold()
+
+
+def worn_pieces(b: Bot) -> list[tuple[int, str]] | None:
+    """(uid, name) of every worn piece, a broken one too; None when the game didn't say."""
+    got: object = b.a.json("mem equipment")
+    if not jsonio.is_array(got):
+        return None
+    return [(int(r["uid"]), medals.display(str(r.get("name") or ""))) for r in got
+            if jsonio.is_object(r) and isinstance(r.get("uid"), int) and r.get("equipped")]
+
+
+def piece_named(pieces: list[tuple[int, str]], name: str) -> tuple[int, str] | None:
+    """The piece of that name: the whole name first, else a name holding it; the first of two alike."""
+    want = _plain(name)
+    found = [p for p in pieces if _plain(p[1]) == want] or [p for p in pieces if want in _plain(p[1])]
+    return found[0] if found else None
+
+
+def can_describe(b: Bot) -> bool:
+    """Whether this game's agent can ask for a piece's description."""
+    version = int(getattr(b, "agent_version", 0) or 0)
+    return not version or version >= DETAILS_AGENT
+
+
+def description(b: Bot, uid: int, name: str) -> str:
+    """A piece's description as the game says it for the details key (G), its marks left out; ""
+    when none came."""
+    said = medals.details(b, uid, name, having=";") or ""
+    return " ".join(medals.display(said.replace(">||<", " ")).split())
