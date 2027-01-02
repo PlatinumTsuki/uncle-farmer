@@ -14,7 +14,7 @@ import pytest
 from conftest import as_kind, as_parts, Bot, Clock, elf_fire, fight, Game, ME, skill_info
 
 from unclefarmer import paths
-from unclefarmer.engine import classplay, combat, combos
+from unclefarmer.engine import assassin, classplay, combat, combos, elf_combos, hunter, witcher
 from unclefarmer.engine.combat import SkillBook
 from unclefarmer.stats import CombatStats
 
@@ -613,6 +613,23 @@ def test_only_the_elf_has_combo_channels() -> None:
     assert classplay.of("Elf").combo_channels == ("Blazing Storm", "Pyroblast")
     assert all(not p.combo_channels for n, p in classplay.PLAYS.items() if n != "Elf")
     assert classplay.of(None).combo_channels == ()
+
+
+@pytest.mark.parametrize(("needed", "fields"), [
+    ("hunt", {"uses": {"Vine Trap": classplay.struck_near(80)}}),
+    ("hunt", {"mark_shots": ("Burst Shot",)}),
+    ("play", {"combo_least": {"Rapid Sting": 3}}),
+    ("concentrated", {"combos": ({"talent": "Spiritual Concentration", "concentrate": 4.0},)}),
+    ("fire", {"combos": ({"talent": None, "release": ("Ignition", ("Pyroblast",))},)}),
+    ("fire", {"combo_channels": ("Pyroblast",)}),
+])
+def test_a_rule_only_a_class_object_acts_on_is_refused_without_it(needed: str, fields: dict[str, Any]) -> None:
+    # a struck_near trap in a profile without hunt= was never put down, and nothing said why
+    with pytest.raises(ValueError, match=needed + "="):
+        classplay.ClassPlay("Bob", "ranged", **fields)
+    given: dict[str, Any] = {"hunt": hunter.Hunt, "play": assassin.Play, "fire": elf_combos.ElfFire,
+                             "concentrated": witcher.concentrated_pick}
+    assert classplay.ClassPlay("Bob", "ranged", **fields, **{needed: given[needed]}).name == "Bob"
 
 
 # ---------------------------------------------------------------- found by the audit and the third review

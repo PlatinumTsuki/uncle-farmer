@@ -79,6 +79,10 @@ so it never takes an attack's place; the others between two attacks.
                    fight: on one monster it costs far more (mana, a Warrior's rage) than a
                    single-target attack for no more damage.
   never_farm       never pressed while farming (it pushes the monster away, or does nothing alone).
+
+Some are acted on by a class's own object only, and a profile without it is refused: struck_near
+and mark_shots need hunt, combo_least play, a concentrate combo concentrated, a release combo and
+combo_channels fire.
 """
 
 from __future__ import annotations
@@ -163,6 +167,21 @@ class ClassPlay:
     free_heals: tuple[str, ...] = ()
     talent_names: Mapping[str, str] = field(default_factory=dict[str, str])
     concentrated: Callable[[Any, Any], dict[str, Any] | None] | None = None    # (the combos, the pick's view)
+
+    def __post_init__(self) -> None:
+        """A rule or field only the class's own object acts on would do nothing without it, and
+        without a word (a struck_near trap never put down): such a profile is refused as it is made."""
+        needs: tuple[tuple[str, bool, str, object], ...] = (
+            ("a struck_near rule", any(u.kind == "struck_near" for u in self.uses.values()), "hunt", self.hunt),
+            ("mark_shots", bool(self.mark_shots), "hunt", self.hunt),
+            ("combo_least", bool(self.combo_least), "play", self.play),
+            ("a concentrate combo", any("concentrate" in r for r in self.combos), "concentrated", self.concentrated),
+            ("a release combo", bool(self.releases), "fire", self.fire),
+            ("combo_channels", bool(self.combo_channels), "fire", self.fire),
+        )
+        for what, used, name, given in needs:
+            if used and given is None:
+                raise ValueError("%s: %s does nothing without %s=" % (self.name, what, name))
 
     def use(self, skill: str) -> Use:
         return self.uses.get(skill, AUTO)
