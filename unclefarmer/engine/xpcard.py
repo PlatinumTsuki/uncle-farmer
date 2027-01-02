@@ -80,6 +80,7 @@ class Cards:
     until: float = 0.0            # when the card last seen running ends (clock time; 0: none seen)
     paused_seen: bool = False     # the last card seen was paused
     blind_until: float = 0.0      # a card used that the sheet didn't show: no other before this
+    script_used: float | None = None   # a script's `use` spent a card no farm look has seen on a sheet since
     map: int | None = None        # the map of the last farm look: a dungeon entered since is looked at at once
     fresh_look: bool = False      # the next farm look reads a new sheet (just inside a dungeon)
     seen_outside: bool = False    # a sheet read outside a dungeon this run said what card there is
@@ -99,6 +100,12 @@ def unshown(b: Bot) -> bool:
     sheet isn't the truth (Cards.blind_until)."""
     st: Cards | None = getattr(b, "xpcard", None)
     return st is not None and b.clock.time() < st.blind_until
+
+
+def used_by_script(b: Bot) -> None:
+    """A script's `use` spent a card. The farm's next looks may read a sheet from before it, or one that shows
+    it late, so no other card is used until a newer sheet shows one, or for its half hour."""
+    state(b).script_used = b.clock.time()
 
 
 def wanted(p: dict[str, Any]) -> tuple[list[float], bool]:
@@ -225,15 +232,19 @@ def _note(b: Bot, st: Cards, card: dict[str, Any] | None) -> None:
 
 
 def _look(b: Bot, st: Cards, fresh: bool) -> dict[str, Any] | None:
-    card = card_of(_sheet(b, fresh=fresh))
+    sheet = _sheet(b, fresh=fresh)
+    card = card_of(sheet)
     _note(b, st, card)
+    if st.script_used is not None and sheet and card is not None and card["bonus"] > 0 \
+            and b.clock.time() - sheet.get("age", 999) >= st.script_used + 1:
+        st.script_used = None      # read since the script's use (an age is whole seconds): it is seen
     return card
 
 
 def _have_one(b: Bot, st: Cards, now: float) -> bool:
     """The sheet shows no card, but one is there all the same: one used that the sheet didn't show
     (for its half hour), or, inside a dungeon, the last one seen (paused, or with time left)."""
-    if now < st.blind_until:
+    if now < st.blind_until or (st.script_used is not None and now < st.script_used + CARD_SECONDS):
         return True
     if not in_dungeon(b):
         return False

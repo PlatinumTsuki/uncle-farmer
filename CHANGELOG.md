@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**One experience card, not two**
+
+- After a script's `use` of an experience card, a farm with experience cards ticked no longer uses a second one when the character sheet hasn't shown the first yet.
+
 **Save on fares** (untested in game)
 
 - A new box in **Advanced, Travel**, off by default: **Pay a fare only when it saves a long walk**. A ride of 1,000 arnebia then counts as 600 more steps, so the bot walks when the ride would save little; it still pays when there is no other way.

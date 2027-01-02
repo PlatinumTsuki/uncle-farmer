@@ -2357,6 +2357,7 @@ class Runner:
         self.card_asked = -1e9           # a sheet read before this says nothing of the card now
         if ok and readouts.names_card(o["item"]):
             self.card_unshown = clock_for(b).time() + xpcard.CARD_SECONDS
+            xpcard.used_by_script(b)     # the farm's experience cards: not a second one on top of it
         if not ok:
             b.log(_("line {n}: couldn't use {item} (not in the bag, or the game didn't take it)",
                     n=node.line, item=o["item"]))
