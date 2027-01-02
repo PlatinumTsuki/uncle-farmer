@@ -146,6 +146,17 @@ def test_it_is_checked_like_choose() -> None:
     assert script.check('read_menu "Contribution"\nif line_found\n  say {line_number} {line_text}\nend') is None
 
 
+@pytest.mark.parametrize("line", ["read_menu /Rank #([0-9]+)/", "read_menu /Rank", "read_menu /", "read_menu //"])
+def test_a_pattern_the_line_cut_short_is_refused(line: str) -> None:
+    assert "closing /" in (script.check(line) or "")
+
+
+def test_a_slash_in_quotes_is_words_and_choose_is_as_it_was() -> None:
+    assert script.parse('read_menu "/ 500"')[0][0].opts["pattern"] == r"/\ 500"
+    assert script.parse(r"read_menu /Rank \x23([0-9]+)/")[0][0].opts["pattern"] == r"Rank \x23([0-9]+)"
+    assert script.check("choose /Rank") is None
+
+
 def test_an_older_scripts_own_line_values_still_work() -> None:
     r = run(Bot(None), "set line_number = 3\nset line_text = \"mine\"\nset v = line_number + 1\nsay {line_text}")
     assert r.vars["v"] == 4 and r.vars["line_text"] == "mine"

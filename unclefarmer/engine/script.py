@@ -1123,6 +1123,9 @@ def _prep_choose(node: Node, rest: str, n: int):
         except re.error as e:
             raise ScriptError(n, _("bad pattern: {why}", why=e))
         node.opts["pattern"] = text[1:-1]
+    elif node.kind == "read_menu" and text.startswith("/"):
+        # (choose keeps such a text as words, as older scripts have it)
+        raise ScriptError(n, _("read_menu: the pattern has no closing / (a # outside quotes starts a comment)"))
     else:
         node.opts["pattern"] = re.escape(text.strip('"'))
 
