@@ -799,3 +799,142 @@ def test_ignition_is_heard_and_its_fire_elements_are_spent(clock: Clock) -> None
     assert sb.cast_since("Ignition", t0)
     assert sb.points(clock.now) == 0                              # spent: not pressed again for nothing
     assert sb.press_confirmed                                     # outside the global cooldown: left alone
+
+
+# ---------------------------------------------------------------- the strikes after a dodge (use_dodge_skills)
+WOLF, OTHER = -5, -6
+DODGE, HIT = 2, 3
+TICKED = {"use_dodge_skills": True}
+DODGE_WARRIOR_KEYS = ["Bash", "Suppress"]
+DODGE_ORC_KEYS = ["Valiant Strike", "Vengeance"]
+
+
+def dodge_book(clock: Clock, keys: list[str], profile: dict[str, Any] | None = None) -> tuple[SoundGame, SkillBook]:
+    g, _b, sb = book(clock, keys, profile)
+    clock.advance(30.0)
+    return g, sb
+
+
+def wolf(mid: int = WOLF) -> dict[str, Any]:
+    return {"id": mid, "x": 54, "y": 50, "hp": 50000, "maxhp": 50000, "name": "Wolf", "kind": "monster", "side": 1}
+
+
+def pick_at(sb: SkillBook, mid: int = WOLF) -> str | None:
+    got = sb.pick({"self": me(), "entities": [me(), wolf(mid)]}, wolf(mid))
+    return got[1] if isinstance(got, tuple) else None
+
+
+def our_hit(clock: Clock, g: SoundGame, skill: str, result: int, mid: int = WOLF) -> None:
+    """Our cast at a monster, with what it did there, long enough ago for the global cooldown."""
+    g.casts.append({"t": int(clock.now * 1000), "caster": ME, "skill": "Level 5 " + skill,
+                    "hits": [[mid, result, 900]], "targets": [[mid, 40000]]})
+    clock.advance(1.6)
+
+
+def monster_swing(clock: Clock, g: SoundGame, result: int, at: int = ME) -> None:
+    g.casts.append({"t": int(clock.now * 1000), "caster": -9, "skill": "Bite", "hits": [[at, result, 0]],
+                    "targets": [[at, 90000]]})
+    clock.advance(0.1)
+
+
+def test_suppress_goes_once_right_after_the_target_dodges(clock: Clock) -> None:
+    g, sb = dodge_book(clock, DODGE_WARRIOR_KEYS, TICKED)
+    assert pick_at(sb) == "Bash"                       # nothing dodged yet
+    our_hit(clock, g, "Bash", DODGE)
+    assert pick_at(sb) == "Suppress"
+    assert pick_at(sb) != "Suppress"                   # one strike for each dodge
+
+
+def test_suppress_is_closed_by_our_next_attack(clock: Clock) -> None:
+    g, sb = dodge_book(clock, DODGE_WARRIOR_KEYS, TICKED)
+    our_hit(clock, g, "Bash", DODGE)
+    our_hit(clock, g, "Bash", HIT)
+    assert pick_at(sb) == "Bash"
+
+
+def test_suppress_is_for_the_monster_that_dodged(clock: Clock) -> None:
+    g, sb = dodge_book(clock, DODGE_WARRIOR_KEYS, TICKED)
+    our_hit(clock, g, "Bash", DODGE, mid=OTHER)
+    assert pick_at(sb, WOLF) == "Bash"
+    clock.advance(1.6)                                 # (past that press's wait for its report)
+    assert pick_at(sb, OTHER) == "Suppress"
+
+
+def test_a_dead_monster_s_dodge_goes_with_it(clock: Clock) -> None:
+    g, sb = dodge_book(clock, DODGE_WARRIOR_KEYS, TICKED)
+    our_hit(clock, g, "Bash", DODGE)
+    sb.read_casts(ME)
+    sb.forget_target(WOLF)
+    assert pick_at(sb) == "Bash"
+
+
+def test_a_new_dodge_offers_suppress_again_after_a_refusal(clock: Clock) -> None:
+    g, sb = dodge_book(clock, DODGE_WARRIOR_KEYS, TICKED)
+    our_hit(clock, g, "Bash", DODGE)
+    sb.read_casts(ME)
+    sb.refuse("Suppress", clock.now)
+    assert "Suppress" in sb.refused
+    our_hit(clock, g, "Bash", DODGE)                   # dodged again
+    assert pick_at(sb) == "Suppress"
+
+
+def test_suppress_waits_for_its_rage(clock: Clock) -> None:
+    g, sb = dodge_book(clock, DODGE_WARRIOR_KEYS, {**TICKED, "points_key": "t"})
+    our_hit(clock, g, "Bash", DODGE)
+    sb.read_casts(ME)
+    sb.pts, sb.pts_at, sb.pts_delta = 20, clock.now, 0          # it costs 50
+    assert pick_at(sb) == "Bash"
+    clock.advance(1.6)
+    sb.pts, sb.pts_at = 60, clock.now
+    assert pick_at(sb) == "Suppress"
+
+
+def test_without_the_box_a_dodge_changes_nothing(clock: Clock) -> None:
+    g, sb = dodge_book(clock, DODGE_WARRIOR_KEYS)
+    our_hit(clock, g, "Bash", DODGE)
+    assert pick_at(sb) == "Bash"
+    ready_g, ready_sb = dodge_book(clock, DODGE_WARRIOR_KEYS, {"skill_use": {"Suppress": "ready"}})
+    our_hit(clock, ready_g, "Bash", HIT)
+    assert pick_at(ready_sb) == "Suppress"             # "Whenever it's ready", as before
+
+
+def test_ticked_whenever_ready_too_waits_for_the_dodge_and_never_stays_never(clock: Clock) -> None:
+    g, sb = dodge_book(clock, DODGE_WARRIOR_KEYS, {**TICKED, "skill_use": {"Suppress": "ready"}})
+    our_hit(clock, g, "Bash", HIT)
+    assert pick_at(sb) == "Bash"
+    our_hit(clock, g, "Bash", DODGE)
+    assert pick_at(sb) == "Suppress"
+    g2, never = dodge_book(clock, DODGE_WARRIOR_KEYS, {**TICKED, "skill_use": {"Suppress": "never"}})
+    our_hit(clock, g2, "Bash", DODGE)
+    assert pick_at(never) == "Bash"
+
+
+def test_vengeance_goes_within_three_seconds_of_our_dodge(clock: Clock) -> None:
+    g, sb = dodge_book(clock, DODGE_ORC_KEYS, TICKED)
+    monster_swing(clock, g, DODGE)
+    clock.advance(1.0)
+    assert pick_at(sb) == "Vengeance"
+    assert pick_at(sb) != "Vengeance"                  # once a dodge
+
+
+@pytest.mark.parametrize("result, at, wait", [(DODGE, ME, 3.2), (HIT, ME, 0.5), (DODGE, 4321, 0.5)])
+def test_vengeance_needs_our_own_fresh_dodge(clock: Clock, result: int, at: int, wait: float) -> None:
+    g, sb = dodge_book(clock, DODGE_ORC_KEYS, TICKED)
+    monster_swing(clock, g, result, at)
+    clock.advance(wait)
+    assert pick_at(sb) == "Valiant Strike"
+
+
+def test_a_map_change_forgets_the_dodges(clock: Clock) -> None:
+    g, sb = dodge_book(clock, DODGE_ORC_KEYS, TICKED)
+    monster_swing(clock, g, DODGE)
+    sb.read_casts(ME)
+    sb.forget_the_map()
+    assert pick_at(sb) == "Valiant Strike"
+
+
+def test_an_agent_that_names_no_hits_never_opens_a_strike(clock: Clock) -> None:
+    g, sb = dodge_book(clock, DODGE_WARRIOR_KEYS, TICKED)
+    g.casts.append({"t": int(clock.now * 1000), "caster": ME, "skill": "Level 5 Bash"})
+    clock.advance(1.6)
+    assert pick_at(sb) == "Bash"

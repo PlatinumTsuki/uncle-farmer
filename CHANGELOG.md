@@ -15,6 +15,10 @@
 - **Blizzard** is cast on targets up to 16 steps away, not 10.
 - A channel that a talent makes faster no longer makes the bot press too early, and no other skill is pressed while Ice Arrow is channelled, unless a blow has broken it.
 
+**Suppress and Vengeance after a dodge** (untested in game)
+
+- A new box, **Use Suppress and Vengeance right after a dodge** (Advanced settings, Fighting; off by default): the bot uses the Warrior's Suppress on a monster that has just dodged your attack, and the Orc's Vengeance just after you dodge one.
+
 **A skill broken by a hit is not pressed again** (untested in game)
 
 - A hit breaks a skill that takes time to cast (Divine Fire, Sear, Ice Arrow...), unless a shield holds. The bot went on pressing it, each press starting a cast the next hit broke, and could end up saying the game would not let it hit the monster. It now stops at the blow, counts no refusal and goes on; an Elf's Magic Shield, once heard, keeps the cast going. Heals are still pressed again.

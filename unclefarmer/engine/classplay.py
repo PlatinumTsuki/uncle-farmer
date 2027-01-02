@@ -82,6 +82,10 @@ so it never takes an attack's place; the others between two attacks.
                    fight: on one monster it costs far more (mana, a Warrior's rage) than a
                    single-target attack for no more damage.
   never_farm       never pressed while farming (it pushes the monster away, or does nothing alone).
+  target_dodged    a strike the game takes only after the target dodged our last attack (Suppress), and
+  we_dodged        one it takes only after we dodged an attack (Vengeance): pressed right after that
+                   dodge (engine/dodges.py). Only for a player who ticks it (use_dodge_skills); without
+                   the tick these rules change nothing, and they apply to "Whenever it's ready" too.
 
 Some are acted on by a class's own object only, and a profile without it is refused: struck_near
 and mark_shots need hunt, combo_least play, a concentrate combo concentrated, a release combo and
@@ -94,7 +98,7 @@ from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import witcher
+from . import dodges, witcher
 from .assassin import Play as AssassinPlay
 from .elf_combos import BLAZING_STORM, CHANNEL_SKILLS, ELF_RULES, IGNITION, PYROBLAST, ElfChain, ElfFire
 from .hunter import Hunt
@@ -121,7 +125,9 @@ STRUCK = Use("struck")
 LONG_FIGHT_ONLY = Use("long_fight_only")
 PACK_ONLY = Use("pack_only")
 NEVER_FARM = Use("never_farm")
-PACK_HITS = 2            # pack_only: the monsters an area attack must be about to hit
+TARGET_DODGED = Use(dodges.TARGET)
+WE_DODGED = Use(dodges.OURS)
+PACK_HITS = 2           # pack_only: the monsters an area attack must be about to hit
 PACK_HURT = 90           # struck_hurt: % HP under which its pack of strikers counts
 
 
@@ -138,7 +144,7 @@ def last_resort(below: int) -> Use:
 
 
 USE_KINDS = ("auto", "every_fight", "struck", "struck_hurt", "struck_near", "last_resort", "long_fight_only",
-             "pack_only", "never_farm")
+             "pack_only", "never_farm", *dodges.KINDS)
 # rules pressed on their own, for us (SkillBook.class_press), the most urgent first when several are due
 # (Magic Shield's struck_hurt before Lava Armor's struck), and those that shape the attack choice
 PRESSED = ("last_resort", "struck_hurt", "struck_near", "struck", "every_fight")
@@ -461,15 +467,18 @@ MAGE = ClassPlay(   # study: reponses 2027-01-01-etude-mage-theorie; sounds and 
 WARRIOR = ClassPlay(        # from the skill texts only, no study yet
     "Warrior", "melee", follows=True, resource="rage",
     # 200 rage and 10,000 mana for 16,000 on one monster: two Executes, 100 rage each, give 36,000
-    uses={"Whirlwind Slash": PACK_ONLY},
+    uses={"Whirlwind Slash": PACK_ONLY, "Suppress": TARGET_DODGED},
 )
 
+ORC = ClassPlay("Orc", "melee", follows=True, resource="rage", uses={"Vengeance": WE_DODGED})
+
 # The other classes: how they fight and what they gather. Their skills keep the general rules (the
-# Warrior's Whirlwind Slash aside), and their combos stay in combos.RULES until each is studied like
-# the Elf, the Priest, the Witcher, the Hunter, the Assassin and the Mage.
+# Warrior's Whirlwind Slash and the strikes after a dodge aside), and their combos stay in
+# combos.RULES until each is studied like the Elf, the Priest, the Witcher, the Hunter, the Assassin
+# and the Mage.
 PLAYS: dict[str, ClassPlay] = {p.name: p for p in (
     WARRIOR,
-    ClassPlay("Orc", "melee", follows=True, resource="rage"),
+    ORC,
     ASSASSIN,
     HUNTER,
     MAGE,

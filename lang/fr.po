@@ -7539,6 +7539,9 @@ msgstr ""
 msgid "Use Gem &Protection Runes (a failure breaks no gem)"
 msgstr "Utiliser des Gem &Protection Runes (un échec ne brise aucune gemme)"
 
+msgid "Use Suppress and &Vengeance right after a dodge"
+msgstr "Utiliser Suppress et &Vengeance juste après une esquive"
+
 msgid ""
 "Use area &skills that give no damage figure (Blizzard, Icicle) on this many monsters close together:"
 msgstr ""

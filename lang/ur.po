@@ -7487,6 +7487,9 @@ msgstr ""
 msgid "Use Gem &Protection Runes (a failure breaks no gem)"
 msgstr "Gem &Protection Runes istemal karein (nakami par koi gem nahi tootta)"
 
+msgid "Use Suppress and &Vengeance right after a dodge"
+msgstr "Dodge ke fauran baad Suppress aur &Vengeance use karein"
+
 msgid ""
 "Use area &skills that give no damage figure (Blizzard, Icicle) on this many monsters close together:"
 msgstr ""

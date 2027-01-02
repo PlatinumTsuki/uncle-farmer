@@ -27,7 +27,7 @@ from .. import applog, atlas, datafile, gamekeys, jsonio as json, sounds
 from ..link import AgentError
 from ..clock import clock_for
 from ..i18n import _
-from . import assassin, classplay, hunter, mage
+from . import assassin, classplay, dodges, hunter, mage
 from . import combos as combo_rules
 from . import elf_combos
 
@@ -490,6 +490,7 @@ class SkillBook:
         # or a step broke it (channel_broken, channel_left)
         self.channel_press: ChannelPress | None = None
         self.channel_over_at: float | None = None
+        self.dodges = dodges.Dodges()     # who dodged whom lately (the strikes that follow a dodge)
         # skills the game may cast without a word (classplay unheard): the last press of each (when, our HP %),
         # and those a cast report was seen of, which the game does say
         self.blind: dict[str, tuple[float, float | None]] = {}
@@ -996,6 +997,9 @@ class SkillBook:
                 if self.ice is not None:
                     self.ice.saw(c)
                 self._note_swing(c, me_id)
+                noted: dodges.Dodges | None = self.__dict__.get("dodges")
+                if noted is not None and noted.monster_cast(c, me_id):
+                    self._dodge_opened(dodges.OURS)
         # A monster our pet, another player or a damage over time killed is just as dead: the
         # fight must not press at it again until its next full look (up to 2 s, a wasted cast).
         deaths: list[list[Any]] = r.get("deaths") or []
@@ -1250,6 +1254,9 @@ class SkillBook:
             self.last_look = self.last_target = None    # (a control kept for emergencies aims at no dead one)
         if self.last_gcd_target == mid:
             self.last_gcd_target = None
+        noted: dodges.Dodges | None = self.__dict__.get("dodges")
+        if noted is not None:
+            noted.forget(mid)
         for name in [n for n, t in self.pending_target.items() if t == mid]:
             self.pending.pop(name, None)
             self.pending_target.pop(name, None)
@@ -1271,6 +1278,9 @@ class SkillBook:
             self.ice.forget_the_map()
         if self.hunt is not None:
             self.hunt.forget_the_map()
+        noted: dodges.Dodges | None = self.__dict__.get("dodges")
+        if noted is not None:
+            noted.clear()
         for name in [n for n, t in self.pending_target.items() if t is not None]:
             self.pending.pop(name, None)
             self.pending_target.pop(name, None)
@@ -1321,6 +1331,9 @@ class SkillBook:
             self.hunt.note_hits(hits, t)      # (their deaths take our marks)
         if target is None and hits:
             target = hits[0][0]
+        noted: dodges.Dodges | None = self.__dict__.get("dodges")
+        if noted is not None and noted.own_cast(target, hits, t):
+            self._dodge_opened(dodges.TARGET)
         if target is not None:
             self.landed[(name, target)] = t
             dealt: dict[tuple[str, int | None], int] = self.__dict__.setdefault("dealt", {})
@@ -1342,6 +1355,39 @@ class SkillBook:
         self._tell_combos(name, t, target, crit, touched, info)    # (after the cooldown starts)
         if self.play is not None:
             self.play.cast(name, t, crit)
+
+    # ---------------------------------------------------------------- the strikes that follow a dodge
+    def dodge_skill(self, s: Skill) -> str | None:
+        """The kind of a strike that follows a dodge (classplay TARGET_DODGED, WE_DODGED) which the bot
+        presses at that dodge: its class's rule, use_dodge_skills ticked, and the player leaving it to
+        the bot or to "Whenever it's ready" (pressed at any other time the game only refuses it). None
+        for every other skill."""
+        if not self.b.p.get("use_dodge_skills") or s.get("use") not in ("auto", "ready"):
+            return None
+        kind = self.class_play.use(s["name"]).kind
+        return kind if kind in dodges.KINDS else None
+
+    def _dodge_opened(self, kind: str) -> None:
+        """A new dodge: a strike that follows it is offered again, even one just refused."""
+        if not self.b.p.get("use_dodge_skills"):
+            return
+        refused: dict[str, float] = self.__dict__.get("refused") or {}
+        for row in self.__dict__.get("slots", {}).values():
+            for x in row:
+                if self.class_play.use(x["name"]).kind == kind:
+                    refused.pop(x["name"], None)
+
+    def _after_a_dodge(self, up: int, now: float) -> list[Skill]:
+        """The strikes on our keys that a dodge has opened at the fight's target, ready and affordable."""
+        noted: dodges.Dodges | None = self.__dict__.get("dodges")
+        found: dict[str, Skill] = {}
+        for pg in self.pages(up):
+            for s in self.slots.get(pg, []):
+                kind = self.dodge_skill(s)
+                if (noted is not None and kind and s["name"] not in found and noted.open(kind, self.target_id, now)
+                        and self.ready(s, now) and self.affordable(s, now)):
+                    found[s["name"]] = dict(s, page=pg)
+        return list(found.values())
 
     def _note_reported(self, name: str) -> None:
         """The game does say this cast of a skill it was thought it might not (classplay unheard): from
@@ -2204,6 +2250,9 @@ class SkillBook:
             self.trusted = None           # (this press waits for its report, as any other)
         # asked before the fire takes a freed channel's permission: freed, it is instant, no channel
         channel = self.channelled(choice) and not self.unpenalized(choice)
+        kind, noted = self.dodge_skill(choice), self.__dict__.get("dodges")
+        if kind and noted is not None:
+            noted.pressed(kind)           # (one strike for each dodge)
         if self.fire is not None:
             self.fire.on_press(choice["name"])
         if choice["name"] not in self.class_play.releases and not choice.get("no_gcd"):
@@ -2312,7 +2361,8 @@ class SkillBook:
         release = next((s for s in skills if s["name"] in self.class_play.releases), None)
         if release is not None:
             skills.remove(release)
-        if not skills and not wanted:
+        strikes = self._after_a_dodge(up, now)
+        if not skills and not wanted and not strikes:
             return self.support(me, now, fight=(tgt_big, near_target))
         v = _PickView(self, snap, target, skills, up, now)
         v.big = tgt_big
@@ -2326,8 +2376,10 @@ class SkillBook:
             return mine
         # 1. in trouble: a shield support() didn't already use; 2. the Mage's room for a channel, or the
         # Hunter's jump away from a monster near him
+        # ... then a strike a dodge has just opened, before any other attack: our next cast would close it
         choice = (self._trouble_choice(v) or (self.ice.room(v) if self.ice is not None else None)
-                  or (self.hunt.escape_choice(v) if self.hunt is not None else None))
+                  or (self.hunt.escape_choice(v) if self.hunt is not None else None)
+                  or next((s for s in strikes if v.in_range(s)), None))
         # a free channel on its way (the Elf's fire chain) goes before the player's ready attacks
         if not choice and self.combos and self.fire is not None and self.fire.under_way():
             elements = self.points(now) if self.class_play.resource == "elements" else None
@@ -2420,6 +2472,8 @@ class SkillBook:
                     continue          # a channel (Pyroblast, Blazing Storm) breaks the moment we walk on
                 if self._channeling_restricted(s) or self._swing_breaks(s, now):
                     continue
+                if self.dodge_skill(s):
+                    continue          # pressed at its dodge only (_after_a_dodge)
                 seen.add(s["name"])
                 if s["name"] not in self.class_play.releases and s.get("use") == "ready" and s.get("role") not in NEVER_READY:
                     wanted.append(dict(s, page=pg))

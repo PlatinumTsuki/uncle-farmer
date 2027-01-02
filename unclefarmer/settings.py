@@ -118,6 +118,7 @@ PROFILE_DEFAULTS: dict[str, Any] = {
     "no_damage_timeout": 6.0,     # seconds a target may go without losing HP (a kill takes ~2-4 s)
     "no_damage_casts": 3,     # or this many of our own casts landing with no damage
     "press_burst": True,      # press a skill again and again until the game casts it (most casts per cooldown)
+    "use_dodge_skills": False,  # Suppress and Vengeance right after a dodge (engine/dodges.py)
     "hp_potion": "auto",      # "auto": the strongest red potion on the hotkeys; or a potion's name
     "hp_key": "auto",         # old profiles: a key typed by hand; "auto" = the slot holding hp_potion
     "hp_below": "auto",       # percent, or "auto": as soon as one potion's worth is missing (engine/potions.py)
@@ -406,6 +407,7 @@ class Profile(BaseModel):
     no_damage_timeout: float | None = PROFILE_DEFAULTS["no_damage_timeout"]
     no_damage_casts: int = PROFILE_DEFAULTS["no_damage_casts"]
     press_burst: bool = PROFILE_DEFAULTS["press_burst"]
+    use_dodge_skills: bool = PROFILE_DEFAULTS["use_dodge_skills"]
     hp_potion: str = PROFILE_DEFAULTS["hp_potion"]
     hp_key: str = PROFILE_DEFAULTS["hp_key"]
     hp_below: Auto | None = PROFILE_DEFAULTS["hp_below"]
