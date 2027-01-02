@@ -22,10 +22,11 @@ from ..clock import CLOCK, Clock, clock_for
 from ..errors import carry_on
 from ..i18n import _, N_
 from ..link import agents, AgentError, AgentLink, server_name
-from . import (activities, bossrange, chain, chores, deadserver, freewalk, hazards, keyboard, keyslots, medals, poisonmap,
-               restarts, resume, smith, takeback, talents, teamlead, town, triggers, xpcard)
+from . import (activities, bossrange, chain, chores, deadserver, dungeonday, freewalk, hazards, keyboard, keyslots,
+               medals, poisonmap, restarts, resume, smith, takeback, talents, teamlead, town, triggers, xpcard)
 from .bot import Bot, Respawned, Stopped
-from .botparts.base import AGENT_SHEET, DayOver, GameBroken, GameLost, RestartGame, WrongCharacter, expected_stop
+from .botparts.base import (AGENT_SHEET, DayOver, GameBroken, GameLost, RestartGame, WrongCharacter, expected_stop,
+                            snap_map)
 from .botparts.parts import Sighting, Where
 from .script import Runner, ScriptError, parse
 
@@ -158,6 +159,7 @@ class Run(threading.Thread):
         self.before_farming_done = False  # the Character settings' before-farming triggers ran (once a run)
         self.after_farming_done = False   # the Character settings' after-farming triggers ran (once a run)
         self.refused_start: Stopped | None = None   # farming refused before the game was joined: chores first
+        self.public_day = ""         # the game day a run with dungeons started on (engine/dungeonday.py)
         self.schedule: tuple[str, str] | None = None   # (schedule id, occurrence) when a schedule started it
         self.server_waited = 0.0     # seconds a scheduled start waited for the server before it got in
         self.clock = clock
@@ -225,6 +227,12 @@ class Run(threading.Thread):
         plan or script that farmed. A tool (Gem Maker, Enhancer), the walking assistant, `come` or
         `follow`, or a script that never farmed, ends and leaves the game and the PC alone."""
         return getattr(self, "kind", "") not in ("errand", "tool", "trigger") and bool(getattr(self.bot, "farmed", False))
+
+    def _farming_ended(self) -> bool:
+        """Is there an end of farming to see to (the After farming list, the usual talents and medals)? It farmed,
+        or a run with dungeons skipped its public farming: the list's dungeons are still to do."""
+        return self.farmed() or (getattr(self, "kind", "") not in ("errand", "tool", "trigger")
+                                 and bool(getattr(self.bot, "public_off", "")))
 
     def stop(self) -> None:
         self.stop_event.set()
@@ -463,6 +471,9 @@ class Run(threading.Thread):
             self.why = self._crashed(e)
             self.failed = self.trouble = True
             self.ended_by_itself = False
+        if (getattr(self.bot, "public_off", "") == dungeonday.DAY and self.ended_by_itself and not self.end_kind
+                and daily.game_day() != self.public_day):
+            self.end_kind = "day_over"      # (its dungeons took it past the reset: a chain farms nothing more)
         self.drop_spare = self._drop_spare()
 
     def _drop_spare(self) -> float | None:
@@ -473,6 +484,8 @@ class Run(threading.Thread):
         bot = self.bot
         if not getattr(self, "in_chain", False) or bot is None or not self.ended_by_itself or not self.farmed():
             return None
+        if getattr(bot, "public_off", "") == dungeonday.DAY:
+            return None                 # the day's farming is over: done, as a run the daily stop ended
         if self.safety_stop:
             return None                 # stopped for safety (deaths, potions, gear...): not "its plan ended early"
         paused = getattr(bot, "paused", None)
@@ -498,21 +511,8 @@ class Run(threading.Thread):
     # ---------------------------------------------------------------- starting
     def _start(self, app: dict[str, Any]) -> Bot:
         """The game connected and checked, the character scanned, the keys armed: the Bot, set up."""
-        # only killing monsters on public maps spends the drop time: a run with no farm line (a tool,
-        # Dungeons, gathering) isn't held to the daily stop; a trigger list's steps are, each one that
-        # farms (farming_window)
-        day_end, blocked = daily.plan(app) if not self.walk and self._farms_in_public() else (None, None)
+        day_end, blocked, refusal = self._day_at_start(app)
         character: str
-        if blocked and self._carrying_on_after_list():     # (what is left of the After list farms nothing here)
-            blocked = None
-        if blocked:
-            over = Stopped(_("the day's farming is over - the drop time resets at {reset}; start again "
-                             "after that", reset=blocked))
-            over.chain_end = "day_over"          # a character chain ends there (Run, Character chain)
-            if not self._chores_despite_refusal():
-                raise over
-            over.stay = True                     # the day's chores first, then this (_play)
-            self.refused_start = over
         link = self.link = AgentLink(pid=self.pid)
         version = link.send("version")
         agent = int(version.split()[1]) if version.startswith("mwagent ") else 0
@@ -522,6 +522,8 @@ class Run(threading.Thread):
         snap = link.json("mem state" if agent >= AGENT_STATE else "mem")
         if not snap.get("ok") and self.expected_profile and self.kind == "errand":
             raise WrongCharacter(_("The character signed out before the job started."))
+        if not snap.get("ok"):
+            refusal = self._refuse_before_login(refusal)
         if not snap.get("ok") and self.profile:
             try:
                 self._login_saved_character(link, agent)
@@ -559,11 +561,105 @@ class Run(threading.Thread):
         if self.log_path is None and found.get("id") == entity_id and found.get("name") == character:
             self.log_path = applog.character_path(server, entity_id, character, found.get("class"))
             applog.ensure_character(self.log_path)
+        day_end, mixed, day_off = self._day_of_run(app, profile, snap_map(snap), day_end, blocked, refusal)
         guard = self._arm(link, agent, profile, app)
         self.log(_("starting {what} as {name}", what=self.title, name=character), speak=True)
         bot = self._make_bot(link, profile, agent, guard, day_end, app)
+        if mixed:
+            self._start_with_dungeons(bot, day_off)
         self._set_up(bot, snap, profile, found, agent, app)
         return bot
+
+    def _day_at_start(self, app: dict[str, Any]) -> tuple[dt.datetime | None, str | None, Stopped | None]:
+        """(today's stop, why the day's farming is over, the refusal still to decide on) before the game is joined.
+        Only killing monsters on public maps spends the drop time: a run with no farm line (a tool, Dungeons,
+        gathering) isn't held to the daily stop; a trigger list's steps are, each one that farms (farming_window).
+        A run refused at once is refused here. One that may have dungeons to do is decided on once the map is
+        known (a farm line without one may be in a dungeon): they are done, its public farming skipped."""
+        day_end, blocked = daily.plan(app) if not self.walk and self._farms_in_public() else (None, None)
+        if blocked and self._carrying_on_after_list():     # (what is left of the After list farms nothing here)
+            blocked = None
+        if not blocked:
+            return day_end, None, None
+        refusal = Stopped(_("the day's farming is over - the drop time resets at {reset}; start again "
+                            "after that", reset=blocked))
+        refusal.chain_end = "day_over"           # a character chain ends there (Run, Character chain)
+        if self._may_have_dungeons():
+            return day_end, blocked, refusal
+        self._refuse_for_the_day(refusal)
+        return day_end, blocked, None
+
+    def _refuse_before_login(self, refusal: Stopped | None) -> Stopped | None:
+        """Nobody is logged in: a run that is refused is refused without logging in, unless it surely has dungeons
+        to do. The refusal still to decide on."""
+        if refusal is None or self._may_have_dungeons(certain=True):
+            return refusal
+        self._refuse_for_the_day(refusal)
+        return None
+
+    def _day_of_run(self, app: dict[str, Any], profile: dict[str, Any], here: int | None,
+                    day_end: dt.datetime | None, blocked: str | None,
+                    refusal: Stopped | None) -> tuple[dt.datetime | None, bool, bool]:
+        """(the stop its farming is held to, dungeons and public farming both, that farming already over), once the
+        character and the map are known. With both, the day's limits skip the public farming only
+        (engine/dungeonday.py); without, a refusal still to decide on (_day_at_start) is decided."""
+        if self.refused_start is not None or not all(self._dungeon_work(profile, here)):
+            if refusal is not None:
+                self._refuse_for_the_day(refusal)
+            return day_end, False, False
+        if day_end is None or self._carrying_on_after_list():
+            day_end, blocked = daily.plan(app)
+        off = bool(blocked) or (day_end is not None and self.clock.time() >= day_end.timestamp())
+        return (None if off else day_end), True, off
+
+    def _start_with_dungeons(self, bot: Bot, day_off: bool) -> None:
+        """A run with dungeons and public farming both (engine/dungeonday.py)."""
+        bot.dungeons_too = True
+        bot.daily_done = True                    # held off but around what spends drop time (dungeonday.armed)
+        self.public_day = daily.game_day()
+        if day_off:
+            bot.public_off = dungeonday.DAY
+            dungeonday.say(bot)
+
+    def _refuse_for_the_day(self, refusal: Stopped) -> None:
+        """A run that may not farm today: refused at once, or - with the day's chores to do - after them."""
+        if not self._chores_despite_refusal():
+            raise refusal
+        refusal.stay = True                      # the day's chores first, then this (_play)
+        self.refused_start = refusal
+
+    def _may_have_dungeons(self, certain: bool = False) -> bool:
+        """Asked before the game is joined: has this run dungeons to do (_dungeon_work)? A farm line without a
+        map counts as one unless certain."""
+        try:
+            p = settings.load_profile(self.profile) if self.profile else {}
+        except (OSError, ValueError, TypeError):       # (a profile that can't be read)
+            return False
+        return self._dungeon_work(p, maybe=not certain)[0]
+
+    def _dungeon_work(self, p: dict[str, Any], here: int | None = None, maybe: bool = False) -> tuple[bool, bool]:
+        """(has dungeons, farms public maps) of what this run does: its script's lines and the Triggers lists it
+        runs (engine/dungeonday.py). here: the map stood on, for a farm line without a map."""
+        kind = getattr(self, "kind", "")
+        if self.walk or kind in ("errand", "tool"):
+            return False, False
+        if kind == "trigger":
+            return dungeonday.work([], None, p, (self.text,), here, maybe)
+        if self._carrying_on_after_list():
+            return dungeonday.work([], None, p, ("after",), here, maybe)
+        try:
+            main, subs, on_stop = parse(self.text)
+        except (ScriptError, ValueError):
+            return False, False
+        lists: tuple[str, ...] = ()
+        if triggers.farms(main, subs) and not any(node.kind == "triggers" for node in main):
+            lists = ("before", "after")
+        if self._carrying_on_on_stop():
+            return dungeonday.work(triggers.called_from(on_stop, subs), None, p, lists[1:], here, maybe)
+        row = self.resume_row
+        if row is not None and row.get("before_done") and row.get("text") == resume.fingerprint(self.text):
+            lists = lists[1:]         # (the Before list of the interrupted run isn't done again)
+        return dungeonday.work(main + on_stop, subs, p, lists, here, maybe)
 
     def _farms_in_public(self) -> bool:
         """Does this run farm public maps (a farm line), the only thing that spends drop time? A trigger
@@ -603,7 +699,8 @@ class Run(threading.Thread):
         scheduled = self.schedule is not None and self.resume_row is None
         away: restarts.Outage | None = None
         began = time.time()
-        farms = not self.walk and self._farms_in_public()      # (as _start: only those end with the day)
+        # (as _start: only those end with the day; one with dungeons to do doesn't)
+        farms = not self.walk and self._farms_in_public() and not self._may_have_dungeons(certain=True)
         stop_at = daily.plan(settings.load_app())[0] if farms and self.schedule is not None else None
         later = list(SCHEDULED_AGAIN)
         tried = False                                          # (a scheduled run's, once a try has failed)
@@ -1100,7 +1197,8 @@ class Run(threading.Thread):
         if triggers.farms(script.main, script.subs):
             bot.team_at_end = True         # the Team tab's end, for the runs its start is for
             try:
-                self._level_first(bot, script.main, triggers.farms_public(script.main, script.subs))
+                here = bot.map_id() if dungeonday.on(bot) else None
+                self._level_first(bot, script.main, triggers.farms_public(script.main, script.subs, here))
             except Stopped as e:
                 # ("done": nothing more today - what both refusals say; any other stop is passed on)
                 if self.stop_event.is_set() or getattr(e, "chain_end", "") != "done":
@@ -1299,7 +1397,11 @@ class Run(threading.Thread):
         (public): a dungeon spends none."""
         Run._plan_keeps(bot, main)
         bot.level_before_start()
-        if public:
+        if not public:
+            return
+        if dungeonday.on(bot):
+            dungeonday.over(bot)         # with dungeons to do it starts all the same, and says so now
+        else:
             bot.drop_before_start()      # nor with the day's drop time already used up
 
     def _prepare(self, bot: Bot, script: Runner) -> None:
@@ -1325,8 +1427,8 @@ class Run(threading.Thread):
         one door away from it, among monsters (on its way there), so the Before farming list - often
         a trip to town and back - is left out. True (and said) then. In a town the list runs, beside
         the farm or on the farm's own map: the shops are there."""
-        if not bot.p.get("skip_before_on_farm", True):
-            return False
+        if not bot.p.get("skip_before_on_farm", True) or getattr(bot, "public_off", ""):
+            return False                 # (public farming over: the list's dungeons are still to do)
         def done(node: Any) -> bool:
             # a spot whose share of the drop time is used up is skipped by the run without a trip:
             # it isn't the map the run farms first (the Before list ran, or was skipped, by it)
@@ -1361,7 +1463,8 @@ class Run(threading.Thread):
             return
         first = triggers.first_farm_map(script.main, script.subs)
         here = bot.map_id()
-        farm = here if first in (None, triggers.HERE) else first
+        # (no way back to a farm that public farming being over leaves out)
+        farm = here if first in (None, triggers.HERE) or getattr(bot, "public_off", "") else first
         try:
             talents.for_farming(bot, back_to=(farm, None) if farm != here else None)
         except Respawned:
@@ -1389,7 +1492,7 @@ class Run(threading.Thread):
         bot = self.bot
         p: dict[str, Any] = getattr(bot, "p", None) or {}
         if (getattr(self, "medals_back_done", False) or bot is None or self.walk or not self.ended_by_itself
-                or not self.farmed() or self.stop_event.is_set() or not p.get("farm_medals", False)
+                or not self._farming_ended() or self.stop_event.is_set() or not p.get("farm_medals", False)
                 or not p.get("medals_back", False) or getattr(self, "other_character", False)
                 or self._dead(bot)):
             return
@@ -1416,7 +1519,7 @@ class Run(threading.Thread):
         bot = self.bot
         p: dict[str, Any] = getattr(bot, "p", None) or {}
         if (getattr(self, "talents_back_done", False) or bot is None or self.walk or not self.ended_by_itself
-                or not self.farmed() or self.stop_event.is_set() or not p.get("farm_talents", False)
+                or not self._farming_ended() or self.stop_event.is_set() or not p.get("farm_talents", False)
                 or not p.get("talents_back", False) or self._dead(bot)):
             return
         self.talents_back_done = True
@@ -1468,6 +1571,9 @@ class Run(threading.Thread):
         if bot is None:
             return
         bot.day_gate()                  # one passed over on the way here still counts
+        if dungeonday.on(bot):
+            dungeonday.over(bot)        # its lines hold themselves to the day (dungeonday.armed)
+            return
         day_end, blocked = daily.plan(settings.load_app())
         if blocked:
             over = Stopped(_("the day's farming is over - the drop time resets at {reset}; start again "
@@ -1489,7 +1595,8 @@ class Run(threading.Thread):
         is closed or the PC shut down. Once a run. Failed deterministic actions stop the remaining
         sequence; ordinary unchecked failures are logged and continue. Stop ends them all."""
         bot = self.bot
-        if (self.after_farming_done or bot is None or self.walk or not self.ended_by_itself or not self.farmed()
+        if (self.after_farming_done or bot is None or self.walk or not self.ended_by_itself
+                or not self._farming_ended()
                 or getattr(self, "kind", "") in ("tool", "trigger")):
             return
         self.after_farming_done = True
@@ -1652,6 +1759,7 @@ class Run(threading.Thread):
         self._take_start(row)
         self._take_bag(row)
         self._take_potions(row)
+        self._take_public_off(row)
         if self._carrying_on_after_list():
             self.carried_in_after, self.stage = True, "after"
             saved: Any = row.get("after_done")
@@ -1714,6 +1822,14 @@ class Run(threading.Thread):
         bot.start_place = (where[0], where[1], where[2])
         name = where[3] if len(where) > 3 else None
         bot.start_name = name if isinstance(name, str) else None
+
+    def _take_public_off(self, row: dict[str, Any]) -> None:
+        """A run with dungeons whose public farming was over: it stays over for the run carried on."""
+        off: Any = row.get("public_off")
+        bot = self.bot
+        if bot is not None and dungeonday.on(bot) and off in (dungeonday.DAY, dungeonday.DROP):
+            bot.public_off = off
+            dungeonday.say(bot)
 
     def _take_potions(self, row: dict[str, Any]) -> None:
         """A run cut while it practised in the secret room for want of potions: the empty bag still
@@ -1788,6 +1904,9 @@ class Run(threading.Thread):
         without: list[str] = getattr(self.bot, "practising_without", [])
         if without:                # out of potions, practising: a run carried on stops for them again
             row["potions_out"] = list(without)
+        off: str = getattr(self.bot, "public_off", "")
+        if off:
+            row["public_off"] = off
         bag = resume.bag_row(self.bot)
         if bag is not None:        # the bag the run began with: what was already in it is not the run's
             row["bag_start"] = bag

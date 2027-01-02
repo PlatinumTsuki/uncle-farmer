@@ -145,6 +145,10 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         self.daily_reset = ""             # the game's day reset, "HH:MM" on this computer's clock
         self.daily_done = False
         self.day_pending = False
+        self.dungeons_too = False         # dungeons and public farming both: the day's limits skip only the latter
+        self.public_off = ""              # ... "day" or "drop" once met (engine/dungeonday.py)
+        self.public_said = False          # ... and said
+        self.drop_free = False            # farming a confirmed dungeon: neither the drop time nor the daily stop
         self.end_place = ("start",)       # where any end of the run goes: script end_at / the plan
         self.team_at_end = False          # a farming run: its end hands the team over or stays (Team tab)
         self.check_only = False           # nothing but "Check only" lines: ends where it read, keeps a dungeon

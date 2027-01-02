@@ -395,7 +395,7 @@ class ReadingMixin(Parts):
                                connection=True, refused=takeback.ELSEWHERE)
             wait = back.wait(self.clock.time())
             if wait > 0:
-                if self.daily_stop_at and self.clock.time() >= self.daily_stop_at:
+                if self._day_ends_waits():
                     raise GameLost(_("{name} was logged in from somewhere else, and the day's farming is over",
                                      name=name), connection=True, refused=takeback.ELSEWHERE)
                 if wait >= takeback.LATER:         # (a wait gone on with was said when it began)
@@ -406,6 +406,12 @@ class ReadingMixin(Parts):
                 self.log(_("{name} was logged in from somewhere else: taking it back", name=name), speak=True)
         self.note_lost_screen()
         return None if reconnect() else self._server_away()
+
+    def _day_ends_waits(self) -> bool:
+        """Is it past the daily stop, so that waiting to get back in is no use? Not in a run with dungeons to do,
+        which the stop doesn't end."""
+        return bool(self.daily_stop_at and self.clock.time() >= self.daily_stop_at
+                    and not getattr(self, "dungeons_too", False))
 
     def _server_away(self) -> float:
         """A try at logging back in failed: the seconds to the next one. While the server doesn't answer
@@ -427,7 +433,7 @@ class ReadingMixin(Parts):
                 tally.pause(None)
         else:
             away.say(self.log)        # (the internet gone, or back, while the wait goes on)
-        if self.daily_stop_at and now >= self.daily_stop_at and now - away.since >= self.RECONNECT_FOR:
+        if self._day_ends_waits() and now - away.since >= self.RECONNECT_FOR:
             # (a moment's cut on the way home, after the stop, is got over as any other)
             raise GameLost(_("the server didn't come back, and the day's farming is over"), connection=True,
                            refused=takeback.ELSEWHERE)

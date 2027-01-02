@@ -199,6 +199,10 @@ class Parts:
     daily_reset: str
     daily_done: bool
     day_pending: bool
+    dungeons_too: bool
+    public_off: str
+    public_said: bool
+    drop_free: bool
     end_place: EndPlace
     team_at_end: bool
     check_only: bool

@@ -17,9 +17,9 @@ from ...atlaslib import MapModel, cell_on
 from ...settings import PK_MODES, TARGET_MODES
 from ...i18n import _
 from ... import stats
-from .. import (beasts, bosses, bosszone, chesthunt, chests, corpses, dungeonhold, freewalk, gearthrow, hazards, keyslots,
-               pets, poisonmap, refusals, restarts, secretroom, smith, teamhunt, teamlead, watchdog, xpcard, zonefarm)
-from .base import (MOVE_SHOT_REACH, GameLost, LosingFight, Respawned, Stopped, WrongCharacter, snap_map)
+from .. import (beasts, bosses, bosszone, chesthunt, chests, corpses, dungeonday, dungeonhold, freewalk, gearthrow, hazards,
+               keyslots, pets, poisonmap, refusals, restarts, secretroom, smith, teamhunt, teamlead, watchdog, xpcard, zonefarm)
+from .base import (MOVE_SHOT_REACH, DropSpent, GameLost, LosingFight, Respawned, Stopped, WrongCharacter, snap_map)
 from .parts import as_bot, EndPlace, Parts
 
 
@@ -357,7 +357,8 @@ class FarmingMixin(Parts):
             self.log(_("finished farming {map}", map=atlas.label(map_id)))
             return
         self.farm_over_at = self.clock.time()     # (the line's farmed minutes stop here: script.position)
-        self._practise_instead(gone.practise)
+        if not dungeonday.over(as_bot(self)):     # (practising spends drop time)
+            self._practise_instead(gone.practise)
         raise gone
 
     def _practise_instead(self, kind: str) -> None:
@@ -1026,6 +1027,8 @@ class FarmingMixin(Parts):
         from .. import chores          # chores uses the town errands, which use the whole Bot
         if not chores.trip_due(as_bot(self)) or restarts.put_off(as_bot(self)):
             return False               # (the server restarting within minutes: the next half hour's)
+        if dungeonday.over(as_bot(self)):
+            return False               # (the room spends drop time)
         self.log(_("off to the secret room to share arnebia"))
         me = self.me()
         farm = (map_id, (float(me.get("x", 0)), float(me.get("y", 0))))     # where the trip comes back to
@@ -1068,6 +1071,8 @@ class FarmingMixin(Parts):
                 self.log(_("drop time: {h} h {m} min left; farming stops in about {n} minutes",
                            h=int(left // 3600), m=int(left % 3600 // 60), n=mins))
             return
+        if dungeonday.on(self):
+            raise DropSpent(_("drop time used up"))     # (the public farm ends there; dungeons are still done)
         self.log(_("drop time is nearly used up ({m} min left) - going somewhere safe and stopping",
                    m=max(0, int(left // 60))), speak=True)
         self.finish()

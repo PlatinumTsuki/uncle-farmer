@@ -102,9 +102,9 @@ from typing import Any
 from .. import atlas, daily, jsonio, keepkeys, knowledge, paths, settings, travel
 from ..clock import clock_for
 from ..i18n import _
-from . import beasts, crafting, gearthrow, secretroom, town, transactions, turretfire
+from . import beasts, crafting, dungeonday, gearthrow, secretroom, town, transactions, turretfire
 from .bot import CONFIRM, Bot, Stopped
-from .botparts.base import GameBroken, GameLost, Respawned, WrongCharacter
+from .botparts.base import DayOver, GameBroken, GameLost, Respawned, WrongCharacter
 from .chorerules import STARTS_MOST, at_the_stop, past_the_stop, problem, untried
 from .secretroom import practice_left
 
@@ -610,6 +610,8 @@ def run(b: Bot, cfg: dict[str, Any], check_only: bool = False, only: Collection[
     b.chore_problems: the chores something went wrong with."""
     out: list[tuple[str, str]] = []
     b.chore_problems = []
+    if dungeonday.over(b):       # (a run with dungeons whose public farming is over: as a refused start)
+        refused, drop_kept = True, drop_kept or b.public_off == dungeonday.DROP
     if refused and (not only or "secret_room" in only):
         cfg = _room_when_refused(b, cfg, drop_kept)
     # A chores run is all walking from one NPC to the next, much of it on one map (a town, the gang
@@ -618,8 +620,13 @@ def run(b: Bot, cfg: dict[str, Any], check_only: bool = False, only: Collection[
     was = getattr(b, "traveling", False)
     b.traveling = True
     try:
-        with past_the_stop(b):        # (a stop time falling meanwhile waits for the chores)
+        # (a stop time falling meanwhile waits for the chores)
+        with dungeonday.armed(b), past_the_stop(b):
             _run(b, cfg, check_only, only, out, start)
+    except DayOver as e:
+        if not dungeonday.on(b):
+            raise
+        dungeonday.cut(b, e)          # (the dungeons of the run are still to do)
     finally:
         b.traveling = was
     return out

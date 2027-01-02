@@ -38,7 +38,7 @@ from .. import jsonio, keepkeys, lostmark
 from ..errors import carry_on
 from ..i18n import N_, _
 from ..link import AgentError
-from . import activities, dungeonhold, keyboard, town
+from . import activities, dungeonday, dungeonhold, keyboard, town
 from .botparts.base import DayOver, GameBroken, GameLost, Stopped, WrongCharacter, expected_stop
 
 if TYPE_CHECKING:
@@ -362,6 +362,11 @@ def run_step(b: Bot, action: str, farming_window: Callable[[], None] | None,
         return
     if farming_window is not None and step_farms(b, action):
         farming_window()
+        # in a run with dungeons whose public farming is over, a step of public farming alone is left out
+        # (one with a dungeon runs: its script skips its own farm lines)
+        if dungeonday.on(b) and b.public_off and not dungeonday.step_work(b.p, action, b.map_id())[0]:
+            log(_("{job} skipped: public farming is over for today", job=what(action)))
+            return
     run_action(b, action)
 
 

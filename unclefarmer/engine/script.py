@@ -174,6 +174,7 @@ from __future__ import annotations
 
 import ast
 import collections
+import contextlib
 import math
 import operator
 import random
@@ -188,11 +189,11 @@ from ..keynames import key_ok
 from ..link import AgentError
 from ..clock import CLOCK, Clock, clock_for
 from ..i18n import N_, _
-from . import (activities, bosses, chores, combat, constructionscan, dungeon, dungeonhold, follow, keyboard,
-               market, menus, poisonmap, readouts, restarts, resume, survey, textwait, transfer, teamlead, town,
-               triggers, xpcard)
+from . import (activities, bosses, chores, combat, constructionscan, dungeon, dungeonday, dungeonhold, follow,
+               keyboard, market, menus, poisonmap, readouts, restarts, resume, survey, textwait, transfer, teamlead,
+               town, triggers, xpcard)
 from .bot import Bot, Respawned, Stopped
-from .botparts.base import DayOver, FarmRefused, GameBroken, GameLost, RestartGame, WrongCharacter
+from .botparts.base import DayOver, DropSpent, FarmRefused, GameBroken, GameLost, RestartGame, WrongCharacter
 from .botparts.keys import game_attack_keys
 from collections.abc import Callable, Mapping
 
@@ -2009,8 +2010,17 @@ class Runner:
             self.block(body)
         except _Break:
             return False
+        if self._farming_loop_over(body):
+            return False
         b.sleep(self.loop_pause(began, clock_for(b)))
         return True
+
+    def _farming_loop_over(self, body: list[Node]) -> bool:
+        """In a run with dungeons whose public farming is over: a loop with a public farm in it has had its last
+        turn (it would go round for ever, or do nothing), and the lines after it go on."""
+        b = self.bot
+        return (dungeonday.on(b) and bool(b.public_off)
+                and triggers.farms_public(triggers.called_from(body, self.subs), None, b.map_id()))
 
     def _do_repeat(self, node: Node, b: Bot, o: dict[str, Any]):
         frame = self.trail[-1]
@@ -2193,7 +2203,10 @@ class Runner:
             raise Stopped(_("couldn't talk to {npc}", npc=o["npc"]))
 
     def _do_follow(self, node: Node, b: Bot, o: dict[str, Any]):
-        follow.follow(b, o["player"], o.get("follow"))
+        if dungeonday.over(b):
+            raise dungeonday.stop(b)      # (a follow spends drop time: held to the day as ever)
+        with dungeonday.armed(b):
+            follow.follow(b, o["player"], o.get("follow"))
 
     def _do_come(self, node: Node, b: Bot, o: dict[str, Any]):
         answer = follow.come_to(b, o["player"], o.get("map"), o.get("cell"))
@@ -2436,7 +2449,15 @@ class Runner:
 
     def _do_farm(self, node: Node, b: Bot, o: dict[str, Any]):
         until = o.get("until")
-        mid = best_map(b) if o.get("map") == BEST_MAP else (o.get("map") or b.map_id())
+        # in a run with dungeons, the farm of a public map is what the day's limits hold (engine/dungeonday.py)
+        best = o.get("map") == BEST_MAP
+        public = dungeonday.on(b) and (best or not dungeonhold.spends_no_drop(int(o.get("map") or b.map_id())))
+        if public and dungeonday.over(b):
+            if not best:
+                b.log(_("not farming {map}: public farming is over for today",
+                        map=atlas.label(o.get("map") or b.map_id())))
+            return
+        mid = best_map(b) if best else (o.get("map") or b.map_id())
         saved = self._arrive(node)
         done_minutes = float(saved.get("farm_minutes", 0.0)) if saved else 0.0
         done_kills = int(saved.get("farm_kills", 0)) if saved else 0
@@ -2462,14 +2483,23 @@ class Runner:
         frame = self.trail[-1]
         frame.update(_farm_at=clock_for(b).time(), _farm_kills=b.kills, _farm_m0=done_minutes, _farm_k0=done_kills)
         try:
-            b.farm(mid, area=o.get("area"), minutes=minutes - done_minutes if minutes else 0,
-                   kills=kills - done_kills if kills else 0,
-                   only=o.get("only", ""), skip=o.get("skip", ""), patrol=o.get("patrol", "random"),
-                   avoid_elites=o.get("elites") == "avoid", avoid_bosses=o.get("bosses") == "avoid",
-                   until=(lambda: bool(self.value(until, node.line))) if until is not None else None,
-                   nogo=o.get("nogo") or (), points=o.get("points") or ())
+            with dungeonday.armed(b) if public else contextlib.nullcontext():
+                b.farm(mid, area=o.get("area"), minutes=minutes - done_minutes if minutes else 0,
+                       kills=kills - done_kills if kills else 0,
+                       only=o.get("only", ""), skip=o.get("skip", ""), patrol=o.get("patrol", "random"),
+                       avoid_elites=o.get("elites") == "avoid", avoid_bosses=o.get("bosses") == "avoid",
+                       until=(lambda: bool(self.value(until, node.line))) if until is not None else None,
+                       nogo=o.get("nogo") or (), points=o.get("points") or ())
         except FarmRefused as e:
             self._refusal(node.line, e)
+            return
+        except (DayOver, DropSpent) as e:
+            if not public:
+                raise
+            # the day's limit cuts this farm only: off the monsters, and the script goes on to its dungeons
+            self._farm_ran()
+            dungeonday.cut(b, e)
+            dungeonday.leave_farm(b)
             return
         self._farm_ran()
 

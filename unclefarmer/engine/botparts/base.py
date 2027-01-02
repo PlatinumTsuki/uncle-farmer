@@ -104,6 +104,15 @@ class DayOver(Stopped):
         super().__init__(*args, final=True)
 
 
+class DropSpent(Stopped):
+    """The drop time down to what is kept, during a public farm of a run that has dungeons too: that farming
+    ends there and the run goes on (engine/dungeonday.py). final, as DayOver, so nothing passes over it."""
+
+    def __init__(self, *args: object) -> None:
+        super().__init__(*args, final=True)
+        self.normal_end = True
+
+
 def expected_stop(e: Stopped) -> bool:
     """A stop that is no trouble though no rule of the plan, so no alarm rings for it: the daily stop,
     the drop time used up, a player's call."""
