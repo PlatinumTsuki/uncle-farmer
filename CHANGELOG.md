@@ -6,7 +6,7 @@
 
 - A new value, `xp_left`: the experience the next level still needs (-1 when it isn't known or at the top level), e.g. `stop_when xp_left >= 0 and xp_left < 100000`. A script that already uses that name for its own value keeps it.
 - `key page2+j` (also with `shift`, `alt` or `lctrl`) uses the skill on that key of the second skill page, and leaves the page that was up as it was.
-- A new command, `wait_text "text"`: the script waits for a line of the game holding that text (30 seconds unless `timeout=` says otherwise) and gets it in `text_line`. `from=chat` or `from=all` also listen to players' chat lines, so another player can then set the script going; private messages are never read.
+- A new command, `wait_text "text"`: the script waits for a line of the game holding that text (30 seconds unless `timeout=` says otherwise) and gets it in `text_line`. The answer to a `talk`, `choose`, `use`, `key`, `hold` or `chat` just before it counts too. `from=chat` listens to the players' chat lines instead, and `from=all` to both, so another player can then set the script going; private messages are never read.
 - In the script editor, **Ctrl+F** (the **Find** button) looks for a text, **F3** goes to the next place and **Shift+F3** to the one before; the line found is said.
 - A new command, `read_menu "text"`: it reads the line of the open menu holding that text without choosing it, and gives `line_found`, `line_text` and `line_number` (its first number, or the one in a pattern's group).
 - New values `card_bonus`, `card_paused` and `card_seconds` (the experience card), and a new command, `read_item <name>`, which reads the description of a worn piece into `item_text` (`item_found` says whether you wear it).
