@@ -217,8 +217,9 @@ def test_no_arrow_at_five_spikes_unless_it_condenses(clock: Clock, talents: list
     _g, _b, sb = fight(clock, ARROW_KEYS, talents, 0.1)
     assert sb.ice is not None
     now = clock.now + 30
+    sb.ice.read(0)
     if spikes is not None:
-        sb.pts, sb.pts_at = spikes, now
+        sb.note_points_read(spikes, now)              # the T key's answer
     assert sb.ice.filler_worth(sb.skill("Ice Arrow") or {}, now) is worth
 
 
@@ -263,10 +264,10 @@ HURT = {"id": ME, "x": 50.0, "y": 50.0, "hp": 20000, "maxhp": 100000}
 
 
 def struck_book(clock: Clock, keys: list[str], profile: dict[str, Any] | None = None) -> combat.SkillBook:
-    """A Mage's book with a monster striking at it."""
+    """A Mage's book with a monster striking at it, every cooldown of the short first fight over."""
     _g, b, sb = fight(clock, keys, [], 0.1, profile=profile)
     b.attackers = lambda: {-5}                         # type: ignore[method-assign]
-    clock.advance(30.0)
+    clock.advance(40.0)
     return sb
 
 
@@ -289,20 +290,31 @@ SHIELD_KEYS = ["Magic Sphere", "Ice Shield", "Ice Barrier"]
 FINE = {"id": ME, "x": 50.0, "y": 50.0, "hp": 100000, "maxhp": 100000}
 
 
-def test_ice_shield_goes_up_at_the_first_strike(clock: Clock) -> None:
-    mage_play = classplay.of("Mage")
-    assert mage_play.use("Ice Shield") == classplay.STRUCK
-    sb = struck_book(clock, SHIELD_KEYS)
+def test_ice_shield_goes_up_when_a_fight_starts_and_again_off_cooldown(clock: Clock) -> None:
+    assert classplay.of("Mage").use("Ice Shield") == classplay.EVERY_FIGHT
+    _g, _b, sb = fight(clock, SHIELD_KEYS, [], 0.1)       # nothing strikes at us
+    clock.advance(40.0)
     got = sb.class_press(FINE, clock.now, (False, 1))
     assert got is not None and got[1] == "Ice Shield"
     clock.advance(10.0)                          # still on us: not again
     assert sb.class_press(FINE, clock.now, (False, 1)) is None
+    clock.advance(21.0)
+    got = sb.class_press(FINE, clock.now, (False, 1))
+    assert got is not None and got[1] == "Ice Shield"
 
 
-def test_no_ice_shield_with_nothing_striking(clock: Clock) -> None:
-    _g, _b, sb = fight(clock, SHIELD_KEYS, [], 0.1)
-    clock.advance(30.0)
-    assert sb.class_press(FINE, clock.now, (False, 1)) is None
+def test_no_ice_shield_with_nothing_to_fight(clock: Clock) -> None:
+    sb = struck_book(clock, SHIELD_KEYS)
+    assert sb.class_press(FINE, clock.now, None) is None
+    assert sb.buff_now(FINE, clock.now, None) is None
+    assert sb.support(FINE, clock.now) is None
+
+
+def test_ice_shield_goes_before_winter_horn_whatever_their_keys(clock: Clock) -> None:
+    _g, _b, sb = fight(clock, ["Magic Sphere", "Winter Horn", "Ice Shield"], [], 0.1)
+    clock.advance(150.0)
+    got = sb.class_press(FINE, clock.now, (False, 1))
+    assert got is not None and got[1] == "Ice Shield"
 
 
 def test_ice_shield_goes_up_walking_off_from_a_boss(clock: Clock) -> None:

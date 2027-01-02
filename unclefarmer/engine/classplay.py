@@ -31,7 +31,8 @@ A profile holds what the skill texts alone can't say:
   play           the class's own fight order, when it has one (the Assassin's critical window:
                  assassin.Play), made for a book of that class.
   ice            the Mage's ice (mage.MageIce: what its freezes hold still, Frost Nova to make
-                 room), made for a book of that class, combos on or off.
+                 room, its spikes, its shield, the arrow it opens with), made for a book of that
+                 class, combos on or off.
   spare_inside   every_fight skills that in a dungeon wait for a hard fight, as the general rule has
                  them: their long cooldown is kept for the bosses (Winter Horn).
   combo_channels channels a combo of the class can free of their channel (the Elf's Blazing Combo
@@ -360,17 +361,17 @@ ASSASSIN = ClassPlay(       # studies: reponses 2026-12-09-etude-assassin-theori
     flight=(("Shadow Steps", AT_ONCE), ("Shadow Cloak", STRUCK_SHIELD)),
 )
 
-MAGE = ClassPlay(           # study: reponses 2027-01-01-etude-mage-theorie (skill texts and code, no log yet)
+MAGE = ClassPlay(   # study: reponses 2027-01-01-etude-mage-theorie; sounds and times measured live the same day
     "Mage", "ranged", resource="spikes", ice=MageIce,      # (T: the Ice Spikes the arrows built)
     uses={
         # attacks: the general picker; the ice combos (mage.MAGE_RULES) set up Ice Lance
         "Magic Sphere": AUTO,          # base attack
-        "Ice Lance": AUTO,             # 3x damage on a frozen or condensed target
+        "Ice Lance": AUTO,             # 3x damage on a frozen or condensed target; uses up the Ice Spikes
         "Ice Storm": AUTO,             # its arc counts once per monster it hits
         "Ice Orb": AUTO,               # the same; Crisp Wisdom's critical hits bring it back
-        "Aqua Jet": AUTO,              # a damage over time: long fights, every target with Ice Finger (a channel? unmeasured)
-        "Blizzard": AUTO,              # no damage figure, for a pack; kept to its 10-yard radius (cast range unmeasured)
-        "Ice Arrow": AUTO,             # in place of the base attack only when its spike is spent (mage.py)
+        "Aqua Jet": AUTO,              # a damage over time (no channel): long fights, every target with Ice Finger
+        "Blizzard": AUTO,              # no damage figure, for a pack: cast up to 16 yards, 10-yard radius
+        "Ice Arrow": AUTO,             # opens on an untouched monster far off; else before Ice Lance (mage.py)
         "Icicle": AUTO,                # no damage figure: a pack, when no other area skill is ready
         "Frost Nova": AUTO,            # by its damage on a pack, and to make room for a channel
         "Crushed Ice Fetters": AUTO,   # a long fight's debuff (the general rule)
@@ -378,14 +379,14 @@ MAGE = ClassPlay(           # study: reponses 2027-01-01-etude-mage-theorie (ski
         # for ourselves
         "Cold Winter": AUTO,           # a free buff outside the global cooldown: in every fight (free_press)
         "Winter Horn": EVERY_FIGHT,    # +30% magic damage 30 s, every 2 minutes; only hard fights before
-        # absorbs damage 30 s and keeps hits from breaking our channels, 30 s cooldown: at the first strike.
+        # absorbs 38,000 damage for 30 s and keeps hits from breaking our channels while it exists, 30 s
+        # cooldown: kept up in every fight (the player's choice), so the arrow goes under the blows.
         # Also the general emergency, before a teleport (teleshield) and walking off from a boss (flight).
-        # The arrow is still held back from a monster's swing while it is up: when it breaks isn't measured
-        "Ice Shield": STRUCK,
+        "Ice Shield": EVERY_FIGHT,
         # 10 s of immunity in which we can neither attack, move nor cast: the general emergency, the very
         # last thing under 25% HP (never raised walking off from a boss, which takes only free shields)
         "Ice Barrier": AUTO,
-        "Retract the Barrier": AUTO,   # never pressed: nothing says Ice Barrier is on us
+        "Retract the Barrier": AUTO,   # never pressed: taking the barrier off is the player's
         "Dispel Magic": AUTO,          # our dispel (dispel_now)
         "Teleportation": AUTO,         # teleports are for travel (teleshield: Ice Shield first)
         "Teleportation Portal": AUTO,

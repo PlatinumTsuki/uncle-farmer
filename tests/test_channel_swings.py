@@ -18,12 +18,13 @@ def swing(t: float, caster: int = -9, result: int = 3) -> dict[str, Any]:
 
 
 def book(clock: Clock) -> combat.SkillBook:
-    _g, _b, sb = fight(clock, ["Magic Sphere", "Ice Arrow"], [], 0.1)
+    """A Priest's: the rule every class but the Mage goes by (the Mage's: test_mage_shield.py)."""
+    _g, _b, sb = fight(clock, ["Retribution", "Divine Fire"], [], 0.1)
     sb.swings.clear()
     return sb
 
 
-ARROW = {"name": "Ice Arrow", "cast": 1.5}
+ARROW = {"name": "Ice Arrow", "cast": 1.5}       # (any channel of 1.5 s)
 
 
 def test_a_channel_right_after_a_swing_is_safe_but_not_halfway_to_the_next(clock: Clock) -> None:
@@ -100,7 +101,7 @@ def test_read_casts_notes_monsters_swinging_at_us(clock: Clock) -> None:
     assert not sb.channel_safe(ARROW, clock.now + 1.0)
 
 
-def test_the_mage_casts_magic_sphere_while_a_swing_would_break_the_arrow(clock: Clock) -> None:
+def test_the_mage_casts_magic_sphere_while_a_monster_strikes_it(clock: Clock) -> None:
     _g, _b, sb = fight(clock, ["Magic Sphere", "Ice Arrow"], [], 0.1)
     now = clock.now + 30
     sb.swings.clear()
@@ -108,7 +109,10 @@ def test_the_mage_casts_magic_sphere_while_a_swing_would_break_the_arrow(clock: 
     names = {s["name"] for s in sb._usable(sb.page(), False, now)[0]}
     assert "Ice Arrow" not in names and "Magic Sphere" in names
     sb.swings.clear()
-    sb._note_swing(swing(now - 0.05), ME)
+    sb._note_swing(swing(now - 0.05), ME)                # just swung: still no arrow without its shield
+    names = {s["name"] for s in sb._usable(sb.page(), False, now)[0]}
+    assert "Ice Arrow" not in names
+    sb.swings.clear()
     names = {s["name"] for s in sb._usable(sb.page(), False, now)[0]}
     assert "Ice Arrow" in names
 

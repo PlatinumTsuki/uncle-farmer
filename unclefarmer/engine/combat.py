@@ -1255,6 +1255,8 @@ class SkillBook:
                 self.press_confirmed = True       # (a late one mustn't pass for the next attack's cast)
         self.used[name] = t
         self.used[self.cd_group(info)] = t
+        if self.ice is not None:
+            self.ice.cast(info, [], t)
         self._record_cast(name, t, [], False, heard=at)
         # what it spent, as for a reported cast (Ignition: the fire elements are gone until the next
         # T-key reading; without it the bot still counted 3 and could press Ignition again for nothing)
@@ -1302,7 +1304,8 @@ class SkillBook:
     def channel_safe(self, s: Skill, now: float) -> bool:
         """A channel pressed now ends before any monster that swung at us lately swings again
         (each monster's gap: the median of its own, else SWING_GAP). A monster gone down since its
-        last swing doesn't count. A skill with no channel is always safe."""
+        last swing doesn't count. A skill with no channel is always safe. The Mage's: never while a
+        monster strikes at us, unless its Ice Shield holds the blows off (mage.MageIce.shielded)."""
         d = float(s.get("cast") or 0)
         if d <= 0:
             return True
@@ -1315,6 +1318,8 @@ class SkillBook:
                 continue
             if frozen.get(mid, 0.0) >= start + d:
                 continue          # frozen until after the channel ends: it can't strike
+            if self.ice is not None:
+                return self.ice.shielded(now, start + d - now)
             gaps = sorted(b - a for a, b in zip(seen, seen[1:]) if b - a < 6)
             gap = max(SWING_GAP_MIN, gaps[len(gaps) // 2] if gaps else SWING_GAP)
             nxt = seen[-1] + gap
@@ -1529,7 +1534,8 @@ class SkillBook:
         self.last_gcd_cast = (name, t)
         self.last_cast = t
         if t >= self.last_press - 0.05:
-            if not self.press_confirmed and t - self.last_press < 1.0:
+            # (a channelled skill's report waits for its channel, which a talent may make shorter than 1 s)
+            if not self.press_confirmed and t - self.last_press < 1.0 and not info.get("cast"):
                 # press to cast report: a trip there and back, so the next press can go early by it
                 trips: list[float] = getattr(self, "trips", [])
                 self.trips = (trips + [t - self.last_press])[-15:]
@@ -2136,7 +2142,9 @@ class SkillBook:
         mine = [dict(x, page=pg) for pg, row in self.slots.items() for x in row
                 if self.class_pressed(x) and x["name"] not in self.class_play.releases and self.allowed(x)
                 and (not shields or self.shield(x))]
-        mine.sort(key=lambda x: classplay.PRESSED.index(x["rule"].kind))     # (a stable sort: key order next)
+        # (a stable sort: key order next; a shield kept up in every fight, the Mage's, before the other buffs)
+        mine.sort(key=lambda x: (classplay.PRESSED.index(x["rule"].kind),
+                                 not (x["rule"].kind == "every_fight" and self.shield(x))))
         for x in mine:
             name, rule = x["name"], x["rule"]
             if bool(x.get("no_gcd")) != free or (x.get("cast") and self.on_the_move):
@@ -2221,6 +2229,8 @@ class SkillBook:
             pending_wait = max((t + gcd - now for name, t in self.pending.items()
                                 if name not in self.class_play.releases and not (self.skill(name) or {}).get("no_gcd")),
                                default=0.0)
+        if self.ice is not None:
+            pending_wait = max(pending_wait, self.ice.channel_left(now))    # (an arrow still being channelled)
         if self.press_confirmed:
             repeated = (burst or self.burst_pick) and self.b.p.get("press_burst", True)
             early = BURST_EARLY if repeated else 0.0
@@ -2252,6 +2262,11 @@ class SkillBook:
         """Our own record now (the bot's `mem self`), {} with a bot that has none (a test's)."""
         look: Callable[[], dict[str, Any]] | None = getattr(self.b, "me", None)
         return look() if callable(look) else {}
+
+    def our_hp(self) -> float | None:
+        """Our HP now, None when it can't be read."""
+        hp = self._us().get("hp")
+        return None if hp is None else float(hp)
 
     def _repeating(self) -> bool:
         """The press being picked is repeated until the game casts it (ready_in)."""
@@ -2303,6 +2318,8 @@ class SkillBook:
         cast that went off then."""
         name = choice["name"]
         self.used[name] = self.used[self.cd_group(choice)] = now
+        if self.ice is not None:
+            self.ice.on_trust(name, now)
         applog.field({"kind": "unheard_press", "who": getattr(self.b, "character", None), "ms": int(now * 1000),
                       "skill": name})
         if choice.get("no_gcd"):
@@ -2414,6 +2431,9 @@ class SkillBook:
         ends (ready_in)."""
         self.burst_pick = burst
         self.ring_press = None
+        if self.ice is not None:
+            # every pick looks at our HP: a shield used up must be seen
+            self.ice.shielded(clock_for(self.b).time())
         try:
             return self._choose(snap, target, target_check)
         finally:
@@ -2659,6 +2679,8 @@ class SkillBook:
             choice = v.first("aoe", lambda s: s["name"] in shots)
         if not choice:
             choice = self._damage_choice(v, need, marks or 0)
+        if self.ice is not None and self.combos:
+            choice = self.ice.opener(choice, v)     # (an untouched monster far off: Ice Arrow first)
         return choice
 
     def _long_fight_choice(self, v: _PickView) -> Skill | None:
