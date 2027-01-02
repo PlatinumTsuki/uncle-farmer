@@ -67,17 +67,23 @@ def test_the_choices_default_and_an_unknown_one_falls_back() -> None:
 def test_the_day_as_a_script_has_its_steps_in_order_and_parses() -> None:
     p = profile(trigger_sequences=lists(
         [triggers.step("chores"), triggers.step("restock", 30)],
-        [triggers.step("sell_shards"), triggers.step("dungeon"), triggers.step("gem_maker", enabled=False)]))
+        [triggers.step("sell_shards"), triggers.step("dungeon"), triggers.step("script:more"),
+         triggers.step("gem_maker", enabled=False)]))
 
     def read(action: str) -> str:
-        return "dungeon Scorpion Cave\n" if action == "dungeon" else action + "\n"
+        steps = {"dungeon": "dungeon Scorpion Cave\n", "script:more": "farm map=5281\n"}
+        return steps.get(action, action + "\n")
     text = autopilot.day_script(p, "login Hero\nfarm map=5281 minutes=60\n", read, "the day of Hero")
     lines = [line.strip() for line in text.splitlines() if line.strip() and not line.strip().startswith("#")]
     assert lines[:4] == ["login Hero", "triggers off", "chores", "restock"]
-    assert lines[4:] == ["wait 30", "farm map=5281 minutes=60", "on_stop", "sell_shards", "end"]
-    assert "left out:" in text                       # the cave farms: no After step
+    assert lines[4:] == ["wait 30", "farm map=5281 minutes=60", "on_stop", "sell_shards", "dungeon Scorpion Cave",
+                         "end"]
+    assert "left out:" in text                       # it farms a public map: no After step (a dungeon is one)
     main, _subs, on_stop = script.parse(text)
-    assert [n.kind for n in on_stop] == ["sell_shards"] and main[1].kind == "triggers"
+    assert [n.kind for n in on_stop] == ["sell_shards", "dungeon"] and main[1].kind == "triggers"
+    # a farm of a confirmed dungeon (Spider cave) spends no drop time either
+    assert autopilot.farms("farm map=5281\n") and autopilot.farms("repeat\n  farm\nend\n")
+    assert not autopilot.farms("farm map=1503\n") and not autopilot.farms("dungeon\n")
 
 
 def test_triggers_off_and_farm_map_best_parse() -> None:

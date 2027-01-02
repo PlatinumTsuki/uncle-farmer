@@ -21,7 +21,7 @@ from typing import Any
 
 from .. import paths
 from ..i18n import _
-from . import keyboard, triggers
+from . import dungeonday, keyboard, triggers
 
 BEST = "farm map=best"
 INDENT = "    "
@@ -35,14 +35,15 @@ def farm_line(best: bool, plan_text: str | None) -> str:
 
 
 def farms(text: str) -> bool:
-    """A step's script farms (a farm or dungeon line, however deep): such a step is no After step,
-    since the day's farming may be over by then (the daily stop: never farm across the reset)."""
+    """A step's script farms a public map (a farm line but of a confirmed dungeon, however deep): such a step is
+    no After step, since the day's farming may be over by then (the daily stop: never farm across the reset).
+    A dungeon spends no drop time: it stays."""
     from .script import ScriptError, parse
     try:
         main, subs, _on_stop = parse(text)
     except ScriptError:
         return False
-    return triggers.farms(main, subs)
+    return any(node.kind == "farm" and triggers.public_line(node) for node in dungeonday.every(main, subs))
 
 
 def _steps_text(p: dict[str, Any], stage: str, read: Callable[[str], str]) -> list[str]:
