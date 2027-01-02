@@ -7,6 +7,7 @@ import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
 import java.security.ProtectionDomain;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import unclefarmer.agent.Bytecode.Attr;
 import unclefarmer.agent.Bytecode.ClassFile;
@@ -27,10 +28,15 @@ import unclefarmer.agent.Bytecode.Member;
  * The method is found by its signature, which only it has, not by its single-letter name.
  * {@link #set(boolean)} flips the field. It lives in the game's class, so it is the same for both of
  * our agents when both are loaded, and starts false (speaking) every time the game starts.
+ *
+ * A second field, in the screen reader class alone, holds back its "stop talking" while the game
+ * speaks ({@link #cut(boolean)}): the game cancels NVDA before a line of its own, cutting off what
+ * the player was listening to. The two are separate: silenced, neither the lines nor the cancel run.
  */
 final class SpeechSwitch implements ClassFileTransformer {
 
     static final String FIELD = "QUIET";
+    static final String NOCUT = "NOCUT";
     private static final String DESC = "(ILjava/lang/String;IFFI)V";
     /**
      * The voices every line finally goes to, each found by a signature only it defines (the
@@ -62,7 +68,33 @@ final class SpeechSwitch implements ClassFileTransformer {
 
     /** "on" (speaking), "off" (silenced), or "unknown" before the game's sound engine has loaded. */
     static String state() {
-        List<Field> fs = fields();
+        return read(FIELD);
+    }
+
+    /** Silence (quiet = true) or restore the game's speech, in every gated class. Returns the new state. */
+    static String set(boolean quiet) {
+        if (!write(FIELD, quiet)) return "unknown";
+        Log.info("game speech " + (quiet ? "silenced" : "restored"));
+        return state();
+    }
+
+    /** Whether the game's speech cuts off the screen reader: "on" (as the game does), "off" (held back),
+     *  or "unknown" before the screen reader class has loaded. */
+    static String cutState() {
+        return read(NOCUT);
+    }
+
+    /** Let the game's speech cut off the screen reader (cut = true, the game's own way) or hold that back.
+     *  Returns the new state. */
+    static String cut(boolean cut) {
+        if (!write(NOCUT, !cut)) return "unknown";
+        Log.info("game speech " + (cut ? "cuts off the screen reader" : "no longer cuts off the screen reader"));
+        return cutState();
+    }
+
+    /** A switch as read: false is "on", the game as it is. */
+    private static String read(String name) {
+        List<Field> fs = fields(name);
         if (fs.isEmpty()) return "unknown";
         try {
             return fs.get(0).getBoolean(null) ? "off" : "on";
@@ -71,29 +103,27 @@ final class SpeechSwitch implements ClassFileTransformer {
         }
     }
 
-    /** Silence (quiet = true) or restore the game's speech, in every gated class. Returns the new state. */
-    static String set(boolean quiet) {
-        List<Field> fs = fields();
-        if (fs.isEmpty()) return "unknown";
+    private static boolean write(String name, boolean value) {
+        List<Field> fs = fields(name);
+        if (fs.isEmpty()) return false;
         try {
-            for (Field f : fs) f.setBoolean(null, quiet);
-            Log.info("game speech " + (quiet ? "silenced" : "restored") + " (" + fs.size() + " gates)");
+            for (Field f : fs) f.setBoolean(null, value);
         } catch (IllegalAccessException e) {
-            return "unknown";
+            return false;
         }
-        return state();
+        return true;
     }
 
-    private static List<Field> fields() {
+    private static List<Field> fields(String name) {
         List<Field> out = new ArrayList<Field>();
         for (Object[] g : GATED) {
             @SuppressWarnings("unchecked")
             ClassLoader l = ((WeakReference<ClassLoader>) g[1]).get();
             if (l == null) continue;
             try {
-                out.add(Class.forName(((String) g[0]).replace('/', '.'), false, l).getField(FIELD));
+                out.add(Class.forName(((String) g[0]).replace('/', '.'), false, l).getField(name));
             } catch (Throwable ignored) {
-                // not loadable any more
+                // not loadable any more, or a class without this switch
             }
         }
         return out;
@@ -130,7 +160,7 @@ final class SpeechSwitch implements ClassFileTransformer {
     }
 
     /**
-     * The class with the switch added; the same array when another agent already added it; null
+     * The class with the switches added; the same array when another agent already added them; null
      * when this is not the class.
      */
     static byte[] patch(byte[] in) throws IOException {
@@ -142,9 +172,9 @@ final class SpeechSwitch implements ClassFileTransformer {
         ClassFile cf = new ClassFile(in);
         if ((cf.access & 0x0200) != 0) return null;    // an interface has no code to gate
         List<Member> targets = new ArrayList<Member>();
+        Member cancel = null;
         if (reader) {
             // the reader's one instance ()V method with code: cancel speech
-            Member cancel = null;
             boolean unique = true;
             for (Member m : cf.methods) {
                 if (!cf.utf8(m.desc).equals("()V") || cf.utf8(m.name).startsWith("<")
@@ -152,7 +182,8 @@ final class SpeechSwitch implements ClassFileTransformer {
                 if (cancel != null) unique = false;
                 cancel = m;
             }
-            if (cancel != null && unique) targets.add(cancel);
+            if (!unique) cancel = null;
+            if (cancel != null) targets.add(cancel);
         }
         List<String> descs = new ArrayList<String>();
         descs.add(DESC);
@@ -164,11 +195,25 @@ final class SpeechSwitch implements ClassFileTransformer {
             if (m != null) targets.add(m);
         }
         if (targets.isEmpty()) return null;
-        for (Member f : cf.fields) {
-            if (cf.utf8(f.name).equals(FIELD)) return in;
-        }
+        boolean quiet = has(cf, FIELD);
+        boolean noCut = cancel == null || has(cf, NOCUT);
+        if (quiet && noCut) return in;
+        if (!quiet) gate(cf, FIELD, targets);
+        // in front of the first switch, which another agent may already have put there
+        if (!noCut) gate(cf, NOCUT, Collections.singletonList(cancel));
+        return cf.write();
+    }
 
-        int fname = cf.addUtf8(FIELD);
+    private static boolean has(ClassFile cf, String field) {
+        for (Member f : cf.fields) {
+            if (cf.utf8(f.name).equals(field)) return true;
+        }
+        return false;
+    }
+
+    /** A switch added to the class, and in front of each method: return at once while it is on. */
+    private static void gate(ClassFile cf, String name, List<Member> targets) throws IOException {
+        int fname = cf.addUtf8(name);
         int fdesc = cf.addUtf8("Z");
         int nat = cf.add(12, new byte[] {(byte) (fname >> 8), (byte) fname, (byte) (fdesc >> 8), (byte) fdesc});
         int ref = cf.add(9, new byte[] {(byte) (cf.thisClass >> 8), (byte) cf.thisClass, (byte) (nat >> 8), (byte) nat});
@@ -179,10 +224,10 @@ final class SpeechSwitch implements ClassFileTransformer {
         field.desc = fdesc;
         cf.fields.add(field);
 
-        // nop; getstatic QUIET; ifeq 8; return -- eight bytes, so a switch's padding stays as it was
+        // nop; getstatic name; ifeq 8; return -- eight bytes, so a switch's padding stays as it was
         byte[] gate = {
             0x00,                                                   // 0 nop
-            (byte) 0xB2, (byte) (ref >> 8), (byte) ref,             // 1 getstatic QUIET
+            (byte) 0xB2, (byte) (ref >> 8), (byte) ref,             // 1 getstatic
             (byte) 0x99, 0x00, 0x04,                                // 4 ifeq 8
             (byte) 0xB1                                             // 7 return
         };
@@ -190,6 +235,5 @@ final class SpeechSwitch implements ClassFileTransformer {
             Attr code = cf.code(m);
             code.data = Bytecode.prefix(cf, code.data, gate, new int[] {gate.length}, 1);
         }
-        return cf.write();
     }
 }

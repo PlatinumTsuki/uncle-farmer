@@ -94,6 +94,7 @@ public final class AgentTests {
         theVoiceFixCanBeSwitchedOff();
         theVoicePlayerRateFixMatchesTheGamesCode();
         theSpeechSwitchStillSilences();
+        theReadersCancelCanBeHeldBack();
         theFollowKeyIsHeldBackForOneConnection();
         thePlayersOwnMovementKeysAreCounted();
         keysFromOtherProgramsCountUntilSwitchedOff();
@@ -2189,6 +2190,77 @@ public final class AgentTests {
         c.getField(SpeechSwitch.FIELD).setBoolean(null, false);
         speak.invoke(o, 7, "hi", 0, 0f, 0f, 0);
         eq(field(o, "spoken"), 5, "and speaking again");
+    }
+
+    /** The screen reader backend as far as its shape goes: one method that stops the reader, one that
+     *  speaks. */
+    public static final class ReaderStandIn {
+        public int cancelled;
+        public int spoken;
+
+        public void a() {
+            cancelled++;
+        }
+
+        public void a(String text) {
+            spoken++;
+        }
+    }
+
+    /** The same as an older agent left it: the first switch alone, in the field and in both methods. */
+    public static final class OlderReaderStandIn {
+        public static volatile boolean QUIET;
+        public int cancelled;
+        public int spoken;
+
+        public void a() {
+            if (QUIET) return;
+            cancelled++;
+        }
+
+        public void a(String text) {
+            if (QUIET) return;
+            spoken++;
+        }
+    }
+
+    /** The reader's "stop talking" held back on its own, whether the game is silenced or not, and added
+     *  in front of the switch another agent put there. */
+    private static void theReadersCancelCanBeHeldBack() throws Exception {
+        final String name = ReaderStandIn.class.getName();
+        final byte[] gated = SpeechSwitch.patch(classBytes("AgentTests$ReaderStandIn.class"), true);
+        check(gated != null, "the screen reader is found");
+        check(SpeechSwitch.patch(gated, true) == gated, "already switched: left as it is");
+        readerHolds(patched(name, gated).loadClass(name).getConstructor().newInstance(), "a reader patched");
+        String older = OlderReaderStandIn.class.getName();
+        byte[] before = classBytes("AgentTests$OlderReaderStandIn.class");
+        byte[] both = SpeechSwitch.patch(before, true);
+        check(both != null && both != before, "the cancel switch goes in front of another agent's");
+        readerHolds(patched(older, both).loadClass(older).getConstructor().newInstance(), "after an older agent");
+    }
+
+    private static void readerHolds(Object o, String what) throws Exception {
+        java.lang.reflect.Method cancel = o.getClass().getMethod("a");
+        java.lang.reflect.Method speak = o.getClass().getMethod("a", String.class);
+        java.lang.reflect.Field quiet = o.getClass().getField(SpeechSwitch.FIELD);
+        java.lang.reflect.Field noCut = o.getClass().getField(SpeechSwitch.NOCUT);
+        cancel.invoke(o);
+        speak.invoke(o, "hi");
+        eq(field(o, "cancelled"), 1, what + ": as the game does, it cuts");
+        noCut.setBoolean(null, true);
+        cancel.invoke(o);
+        speak.invoke(o, "hi");
+        eq(field(o, "cancelled"), 1, what + ": held back, it no longer cuts");
+        eq(field(o, "spoken"), 2, what + ": ... and still speaks");
+        noCut.setBoolean(null, false);
+        cancel.invoke(o);
+        eq(field(o, "cancelled"), 2, what + ": let go again");
+        quiet.setBoolean(null, true);
+        cancel.invoke(o);
+        speak.invoke(o, "hi");
+        eq(field(o, "cancelled"), 2, what + ": silenced, nothing cuts");
+        eq(field(o, "spoken"), 2, what + ": silenced, nothing is said");
+        quiet.setBoolean(null, false);
     }
 
     /** The game's follow method as far as its shape goes: one boolean, an instance method that notes
