@@ -198,6 +198,9 @@ msgstr "Game khud jo windows kholta hai unhein &band karein"
 msgid "&Commands for trusted players"
 msgstr "Trusted players ke &commands"
 
+msgid "&Copy"
+msgstr "&Copy karein"
+
 msgid "&Create my team when the run starts, if I'm in none"
 msgstr ""
 "Run shuru hone par, agar main kisi team mein nahi, to apni team &banayein"
@@ -3993,6 +3996,9 @@ msgstr "{where} ko pai&gham:"
 msgid "Messa&ge:"
 msgstr "Pai&gham:"
 
+msgid "Message"
+msgstr "Paigham"
+
 msgid "Message added to the filter list."
 msgstr "Paighaam filter fehrist mein shaamil ho gaya."
 
@@ -4376,6 +4382,9 @@ msgstr "Abhi koi plan nahi"
 
 msgid "No plans yet. Press New plan to make one."
 msgstr "Abhi koi plan nahi. Naya plan banane ke liye New plan dabayein."
+
+msgid "No private message yet."
+msgstr "Abhi koi zaati paigham nahin aaya."
 
 msgid "No release of Uncle Farmer can be seen on GitHub yet."
 msgstr "GitHub par Uncle Farmer ka koi release abhi nahi dikh raha."
@@ -5070,6 +5079,9 @@ msgstr "Class ke &dispel se debuffs hataayein"
 msgid "Re&name"
 msgstr "Naam &badlein"
 
+msgid "Read in a &text box"
+msgstr "&Text box mein parhein"
+
 msgid "Read new messages"
 msgstr "Naye paigham padh kar sunayein"
 
@@ -5174,6 +5186,9 @@ msgstr "Is character ki lists ko unki lists se badal dein"
 
 msgid "Reply lines"
 msgstr "Jawab ki lines"
+
+msgid "Reply to the &last private message"
+msgstr "Aakhri zaati paigham ka &jawab dein"
 
 msgid "Replying to {name}: {message}"
 msgstr "{name} ko jawab: {message}"
@@ -6563,6 +6578,9 @@ msgstr ""
 
 msgid "The game sends voice messages only to Team, Gang and private chats."
 msgstr "game voice message sirf Team, Gang aur private chats mein bhejta hai."
+
+msgid "The game speaks without &cutting off NVDA"
+msgstr "&Game NVDA ko kaate baghair bole"
 
 msgid "The game talks again."
 msgstr "Game phir bolne laga."
@@ -14775,6 +14793,9 @@ msgstr "{name}: ladai bohot lambi ho gayi, ise chhor rahe hain"
 
 msgid "{name}: no runs yet"
 msgstr "{name}: abhi koi run nahi"
+
+msgid "{name}: restart this game so that its speech no longer cuts off NVDA."
+msgstr "{name}: is game ko restart karein taake is ki awaaz NVDA ko na kaate."
 
 msgid ""
 "{name}: the payer spends about {spent}, about {got} reaches the main character ({share}%)."

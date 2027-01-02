@@ -198,6 +198,9 @@ msgstr "Oyunun kendi açtığı pen&cereleri kapat"
 msgid "&Commands for trusted players"
 msgstr "Güvenilir oyun&cular için komutlar"
 
+msgid "&Copy"
+msgstr "&Kopyala"
+
 msgid "&Create my team when the run starts, if I'm in none"
 msgstr "Çalışma başlarken hiçbir takımda değilsem takımımı oluştur (&C)"
 
@@ -3980,6 +3983,9 @@ msgstr "Mesaj, {where} (&G):"
 msgid "Messa&ge:"
 msgstr "Mesaj: (&G)"
 
+msgid "Message"
+msgstr "Mesaj"
+
 msgid "Message added to the filter list."
 msgstr "Mesaj filtre listesine eklendi."
 
@@ -4358,6 +4364,9 @@ msgstr "Henüz plan yok"
 
 msgid "No plans yet. Press New plan to make one."
 msgstr "Henüz plan yok. Oluşturmak için Yeni plan'a bas."
+
+msgid "No private message yet."
+msgstr "Henüz özel mesaj yok."
 
 msgid "No release of Uncle Farmer can be seen on GitHub yet."
 msgstr "GitHub'da henüz Uncle Farmer sürümü görünmüyor."
@@ -5050,6 +5059,9 @@ msgstr "Zayıflat&maları sınıfın arındırma becerisiyle kaldır"
 msgid "Re&name"
 msgstr "Ye&niden adlandır"
 
+msgid "Read in a &text box"
+msgstr "&Metin kutusunda oku"
+
 msgid "Read new messages"
 msgstr "Yeni mesajları oku"
 
@@ -5154,6 +5166,9 @@ msgstr "Bu karakterin listelerini onunkilerle değiştir"
 
 msgid "Reply lines"
 msgstr "Yanıt satırları"
+
+msgid "Reply to the &last private message"
+msgstr "Son özel mesajı &yanıtla"
 
 msgid "Replying to {name}: {message}"
 msgstr "{name} yanıtlanıyor: {message}"
@@ -6524,6 +6539,9 @@ msgstr "Giriş yapmak için açılan oyun zamanında başlamadı, bu yüzden kap
 
 msgid "The game sends voice messages only to Team, Gang and private chats."
 msgstr "Oyun yalnızca Takım, Çete ve özel sohbetlere sesli mesaj gönderir."
+
+msgid "The game speaks without &cutting off NVDA"
+msgstr "Oyun NVDA'nın sözünü &kesmeden konuşsun"
 
 msgid "The game talks again."
 msgstr "Oyun yeniden konuşuyor."
@@ -14654,6 +14672,9 @@ msgstr "{name}: dövüş çok uzun sürdü, bırakılıyor"
 
 msgid "{name}: no runs yet"
 msgstr "{name}: henüz çalışma yok"
+
+msgid "{name}: restart this game so that its speech no longer cuts off NVDA."
+msgstr "{name}: sesinin artık NVDA'yı kesmemesi için bu oyunu yeniden başlat."
 
 msgid ""
 "{name}: the payer spends about {spent}, about {got} reaches the main character ({share}%)."

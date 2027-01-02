@@ -200,6 +200,9 @@ msgstr "&Fermer les fenêtres que le jeu ouvre de lui-même"
 msgid "&Commands for trusted players"
 msgstr "C&ommandes pour les joueurs de confiance"
 
+msgid "&Copy"
+msgstr "&Copier"
+
 msgid "&Create my team when the run starts, if I'm in none"
 msgstr "&Créer mon équipe au début de la partie, si je ne suis dans aucune"
 
@@ -4010,6 +4013,9 @@ msgstr "Messa&ge pour {where} :"
 msgid "Messa&ge:"
 msgstr "Messa&ge :"
 
+msgid "Message"
+msgstr "Message"
+
 msgid "Message added to the filter list."
 msgstr "Message ajouté à la liste des filtres."
 
@@ -4398,6 +4404,9 @@ msgstr "Aucun plan pour l'instant"
 
 msgid "No plans yet. Press New plan to make one."
 msgstr "Aucun plan pour l'instant. Appuyez sur Nouveau plan pour en créer un."
+
+msgid "No private message yet."
+msgstr "Aucun message privé pour le moment."
 
 msgid "No release of Uncle Farmer can be seen on GitHub yet."
 msgstr "Aucune version d'Uncle Farmer n'est encore visible sur GitHub."
@@ -5095,6 +5104,9 @@ msgstr "Suppri&mer les debuffs avec la dissipation de la classe"
 msgid "Re&name"
 msgstr "Re&nommer"
 
+msgid "Read in a &text box"
+msgstr "Lire dans une zone de &texte"
+
 msgid "Read new messages"
 msgstr "Lire les nouveaux messages"
 
@@ -5201,6 +5213,9 @@ msgstr "Remplacer les listes de ce personnage par les siennes"
 
 msgid "Reply lines"
 msgstr "Phrases de réponse"
+
+msgid "Reply to the &last private message"
+msgstr "Répondre au &dernier message privé"
 
 msgid "Replying to {name}: {message}"
 msgstr "Réponse à {name} : {message}"
@@ -6605,6 +6620,9 @@ msgstr ""
 msgid "The game sends voice messages only to Team, Gang and private chats."
 msgstr ""
 "Le jeu n'envoie les messages vocaux qu'aux canaux Team, Gang et aux conversations privées."
+
+msgid "The game speaks without &cutting off NVDA"
+msgstr "Le &jeu parle sans couper NVDA"
 
 msgid "The game talks again."
 msgstr "Le jeu parle de nouveau."
@@ -14857,6 +14875,9 @@ msgstr "{name} : combat trop long, abandon"
 
 msgid "{name}: no runs yet"
 msgstr "{name} : aucune partie pour l'instant"
+
+msgid "{name}: restart this game so that its speech no longer cuts off NVDA."
+msgstr "{name} : relancez ce jeu pour que sa voix ne coupe plus NVDA."
 
 msgid ""
 "{name}: the payer spends about {spent}, about {got} reaches the main character ({share}%)."

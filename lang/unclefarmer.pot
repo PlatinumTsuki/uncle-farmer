@@ -191,6 +191,9 @@ msgstr ""
 msgid "&Commands for trusted players"
 msgstr ""
 
+msgid "&Copy"
+msgstr ""
+
 msgid "&Create my team when the run starts, if I'm in none"
 msgstr ""
 
@@ -3835,6 +3838,9 @@ msgstr ""
 msgid "Messa&ge:"
 msgstr ""
 
+msgid "Message"
+msgstr ""
+
 msgid "Message added to the filter list."
 msgstr ""
 
@@ -4195,6 +4201,9 @@ msgid "No plans yet"
 msgstr ""
 
 msgid "No plans yet. Press New plan to make one."
+msgstr ""
+
+msgid "No private message yet."
 msgstr ""
 
 msgid "No release of Uncle Farmer can be seen on GitHub yet."
@@ -4852,6 +4861,9 @@ msgstr ""
 msgid "Re&name"
 msgstr ""
 
+msgid "Read in a &text box"
+msgstr ""
+
 msgid "Read new messages"
 msgstr ""
 
@@ -4949,6 +4961,9 @@ msgid "Replace this character's lists with theirs"
 msgstr ""
 
 msgid "Reply lines"
+msgstr ""
+
+msgid "Reply to the &last private message"
 msgstr ""
 
 msgid "Replying to {name}: {message}"
@@ -6253,6 +6268,9 @@ msgid "The game opened for logging in didn't start in time, so it is closed."
 msgstr ""
 
 msgid "The game sends voice messages only to Team, Gang and private chats."
+msgstr ""
+
+msgid "The game speaks without &cutting off NVDA"
 msgstr ""
 
 msgid "The game talks again."
@@ -13892,6 +13910,9 @@ msgid "{name}: fight took too long, leaving it"
 msgstr ""
 
 msgid "{name}: no runs yet"
+msgstr ""
+
+msgid "{name}: restart this game so that its speech no longer cuts off NVDA."
 msgstr ""
 
 msgid ""
