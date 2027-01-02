@@ -13,6 +13,7 @@ from .. import jsonio
 from ..applog import CHARACTER_CLASSES
 from ..clock import clock_for
 from . import keyboard, medals, menus, xpcard
+from .botparts.bag import names_item
 from .botparts.dialogs import MENU_PLACEHOLDER_WAIT, MENU_RESPONSE_WAIT, MENU_STATE_POLL
 from .repair import DETAILS_AGENT
 
@@ -126,14 +127,25 @@ def gang_of(me: dict[str, Any]) -> int:
     return max(0, side)
 
 
+UNKNOWN_CARD = (-1, False, -1)      # card() when what card there is can't be told
+
+
+def names_card(item: str) -> bool:
+    """Whether `use <item>` may spend an experience card: the words are part of a card's name, as
+    use_item matches them."""
+    want = item.strip().lower()
+    return bool(want) and (xpcard.strength(want) is not None
+                           or any(names_item(want, xpcard.name_of(k).lower()) for k in xpcard.KINDS))
+
+
 def card(b: Bot, sheet: dict[str, Any]) -> tuple[int, bool, int]:
     """(the experience card's bonus in percent, whether it is paused, the seconds it has left) as
-    the sheet shows it; (0, False, 0) with no card. (-1, False, -1) when that can't be told: no
-    sheet with the card on it, or none shown inside a dungeon, where the sheet has shown none
-    while one ran (engine/xpcard.py)."""
+    the sheet shows it; (0, False, 0) with no card. UNKNOWN_CARD when that can't be told: no
+    sheet with the card on it, or none shown inside a dungeon (the sheet has shown none there
+    while one ran) or after a card the bot used that it never showed (engine/xpcard.py)."""
     got = xpcard.card_of(sheet)
-    if got is None or (got["bonus"] <= 0 and xpcard.in_dungeon(b)):
-        return -1, False, -1
+    if got is None or (got["bonus"] <= 0 and (xpcard.in_dungeon(b) or xpcard.unshown(b))):
+        return UNKNOWN_CARD
     if got["bonus"] <= 0:
         return 0, False, 0
     return got["bonus"], got["paused"], got["seconds"]

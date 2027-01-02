@@ -566,7 +566,7 @@ If one of your scripts already does `set xp_left = ...`, it keeps its own value.
 | `card_paused` | `true` when the card is paused |
 | `card_seconds` | The seconds the card has left; `0` with no card |
 
-They come from your character sheet, asked for again like `xp_left`'s. When they can't be told, `card_bonus` and `card_seconds` are `-1` and `card_paused` is `false`: before the sheet has said, and in a dungeon whose sheet shows no card (the game has shown none there while a card ran). So write `card_bonus == 0` for "no card", and `card_seconds >= 0 and` before a comparison:
+They come from your character sheet. As a script may use a card by them, an old reading is never taken: the bot asks the game for the sheet again when its last asking is more than 10 seconds old, and after `use`, `key` or a change of map. When they can't be told, `card_bonus` and `card_seconds` are `-1` and `card_paused` is `false`: when the game gives no new sheet, in a dungeon whose sheet shows no card (the game has shown none there while a card ran), and after your script used a card that the sheet hasn't shown yet (for up to the card's half hour, so that a second one is not used on top). So write `card_bonus == 0` for "no card", and `card_seconds >= 0 and` before a comparison:
 
     if card_bonus > 0 and not card_paused and card_seconds < 300
       say the experience card ends in {card_seconds} seconds

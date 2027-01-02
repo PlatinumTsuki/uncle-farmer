@@ -94,6 +94,13 @@ def state(b: Bot) -> Cards:
     return st
 
 
+def unshown(b: Bot) -> bool:
+    """Whether a card the bot used is still waited for: the sheet didn't show it, so "no card" on a
+    sheet isn't the truth (Cards.blind_until)."""
+    st: Cards | None = getattr(b, "xpcard", None)
+    return st is not None and b.clock.time() < st.blind_until
+
+
 def wanted(p: dict[str, Any]) -> tuple[list[float], bool]:
     """(the strengths ticked to keep running, strongest first, [] for none; pause it while away)
     from the Character settings."""

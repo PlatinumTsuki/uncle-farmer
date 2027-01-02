@@ -9,7 +9,7 @@ import pytest
 from conftest import Clock, as_bot
 
 from test_script import FakeBot, FakeLink
-from unclefarmer.engine import readouts, script
+from unclefarmer.engine import readouts, script, xpcard
 from unclefarmer.engine.bot import Stopped
 
 
@@ -92,35 +92,135 @@ def card(b: Bot) -> tuple[Any, Any, Any]:
 
 
 # ---------------------------------------------------------------- the experience card
+def told(*answers: Any) -> Bot:
+    """A bot whose game answers each asking for the sheet with the next of these."""
+    return Bot(answers=list(answers))
+
+
 def test_a_running_card_and_a_paused_one() -> None:
-    b = Bot(sheet(30, False, 600, age=40))
-    assert card(b) == (30, False, 560) and b.asked == 0          # its time went on since the sheet
-    assert card(Bot(sheet(100, True, 600, age=40))) == (100, True, 600)
+    b = told(sheet(30, False, 600))
+    assert card(b) == (30, False, 600) and b.asked == 1          # once for the three
+    assert card(told(sheet(100, True, 600))) == (100, True, 600)
 
 
 def test_no_card() -> None:
-    assert card(Bot(sheet(0, False, -1))) == (0, False, 0)
+    assert card(told(sheet(0, False, -1))) == (0, False, 0)
 
 
 @pytest.mark.parametrize("have", [None, {"level": 3, "age": 0}])
 def test_a_sheet_that_says_nothing_of_the_card_is_unknown(have: dict[str, Any] | None) -> None:
-    b = Bot(have)
+    b = told(have)
     assert card(b) == (-1, False, -1) and b.asked == 1      # once for the three
 
 
-def test_an_old_reading_is_asked_for_again_once_for_the_three() -> None:
-    b = Bot(sheet(30, False, 600, age=500), [sheet(50, False, 1000)])
+@pytest.mark.parametrize("age", [11, 40, 121, 500])
+def test_an_older_sheet_is_never_the_card_and_is_asked_for_again(age: int) -> None:
+    b = Bot(sheet(0, False, -1, age=age), [sheet(50, False, 1000)])
     r = run(b, 'if card_bonus == 50 and card_seconds == 1000 and not card_paused\n  set ok = 1\nend')
     assert r.vars["ok"] == 1 and b.asked == 1
+    b = Bot(sheet(30, False, 600, age=age))             # the game doesn't answer: unknown, not the old one
+    assert card(b) == (-1, False, -1) and b.asked == 1
+
+
+def again(r: script.Runner) -> tuple[Any, Any, Any]:
+    """The same run reading the three once more."""
+    r.main = script.parse(CARD)[0]
+    r.run()
+    return r.vars["a"], r.vars["b"], r.vars["c"]
+
+
+def test_the_sheet_is_asked_for_at_most_every_ten_seconds() -> None:
+    b = told(sheet(30, False, 600), sheet(30, False, 580))
+    r = run(b, CARD)
+    assert (r.vars["c"], b.asked) == (600, 1)
+    b.clock.advance(9)
+    b.mev["sheet"] = sheet(30, False, 600, age=9)       # the same reading, grown older
+    assert again(r) == (30, False, 591) and b.asked == 1
+    b.clock.advance(1)
+    assert again(r) == (30, False, 580) and b.asked == 2
+
+
+def test_another_map_asks_again() -> None:
+    """Just out of a dungeon: the sheet read inside it showed no card while one ran."""
+    b = told(sheet(0, False, -1))
+    b.in_instance = True
+    r = run(b, CARD)
+    assert again(r) == (-1, False, -1)
+    b.in_instance, b.map = False, 5122
+    assert again(r) == (-1, False, -1) and b.asked == 2         # no answer: still unknown
+    b.answers.append(sheet(30, False, 900))
+    b.clock.advance(10)
+    assert again(r) == (30, False, 900)
 
 
 def test_no_card_inside_a_dungeon_is_not_believed() -> None:
-    b = Bot(sheet(0, False, -1))
+    b = told(sheet(0, False, -1))
     b.in_instance = True
     assert card(b) == (-1, False, -1)
-    b = Bot(sheet(30, False, 100))
+    b = told(sheet(30, False, 100))
     b.in_instance = True
     assert card(b) == (30, False, 100)                      # a card it shows is
+
+
+def test_no_card_after_one_the_bot_used_and_never_saw() -> None:
+    b = told(sheet(0, False, -1))
+    xpcard.state(as_bot(b)).blind_until = b.clock.time() + 100
+    assert card(b) == (-1, False, -1)
+
+
+USE_ONE = "repeat 4\n  if card_bonus == 0\n    use 2x experience acceleration card\n    wait 20\n  end\nend"
+
+
+class Spender(Bot):
+    def __init__(self, *answers: Any) -> None:
+        super().__init__(answers=list(answers))
+        self.used: list[str] = []
+
+    def use_item(self, name: str) -> bool:
+        self.used.append(name)
+        return True
+
+
+def test_a_card_used_is_not_used_again_while_the_sheet_shows_none() -> None:
+    b = Spender(*[sheet(0, False, -1)] * 6)
+    run(b, USE_ONE)
+    assert b.used == ["2x experience acceleration card"]
+
+
+def test_after_a_use_the_card_is_read_anew_and_once_seen_it_may_run_out() -> None:
+    b = Spender(sheet(0, False, -1), sheet(100, False, 1800), sheet(0, False, -1))
+    r = run(b, "set a = card_bonus\nuse 2x experience acceleration card\nset b = card_bonus\n"
+               "wait 20\nset c = card_bonus")
+    assert (r.vars["a"], r.vars["b"], r.vars["c"]) == (0, 100, 0)       # the sheet saw it: none is none
+
+
+def test_the_blind_for_a_used_card_ends_with_the_cards_half_hour() -> None:
+    b = Spender(*[sheet(0, False, -1)] * 3)
+    r = run(b, "use 2x experience\nset a = card_bonus\nwait 1801\nset b = card_bonus")
+    assert (r.vars["a"], r.vars["b"]) == (-1, 0)
+
+
+@pytest.mark.parametrize("line", ["use red potion", "key 5"])
+def test_another_use_or_a_key_asks_again_and_blocks_nothing(line: str) -> None:
+    b = Spender(sheet(0, False, -1), sheet(0, False, -1))
+    b.key = lambda k, ms=60: None                           # type: ignore[attr-defined]
+    r = run(b, "set a = card_bonus\n%s\nset b = card_bonus" % line)
+    assert (r.vars["a"], r.vars["b"], b.asked) == (0, 0, 2)
+
+
+def test_a_use_that_failed_blocks_nothing() -> None:
+    b = Spender(sheet(0, False, -1))
+    b.use_item = lambda name: False                         # type: ignore[method-assign]
+    r = run(b, "use 2x experience acceleration card\nset a = card_bonus")
+    assert r.vars["a"] == 0 and not r.vars["used"]
+
+
+@pytest.mark.parametrize("item, is_card", [
+    ("2x experience acceleration card", True), ("1.3X Experience Acceleration Card", True),
+    ("experience acceleration", True), ("card", True), ("red potion", False), ("", False),
+    ("experience pill", False)])
+def test_which_items_may_be_a_card(item: str, is_card: bool) -> None:
+    assert readouts.names_card(item) is is_card
 
 
 def test_an_older_scripts_own_card_values_still_win() -> None:

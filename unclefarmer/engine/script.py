@@ -153,7 +153,9 @@ the reading is over two minutes old), -1 when it isn't known or at the top level
 keeps its own value.
 card_bonus card_paused card_seconds: the experience card - its extra experience in percent (0 with
 no card), whether it is paused, the seconds it has left; -1 (card_paused: false) when that can't be
-told, as in a dungeon whose sheet shows no card.
+told, as in a dungeon whose sheet shows no card, or after a card the script used that the sheet
+hasn't shown yet. The sheet is asked for again when the last asking is ten seconds old, and after
+`use`, `key` or a change of map.
 my_name my_class in_gang gang_id: the character's name, its class in English (Warrior, Orc,
 Assassin, Hunter, Mage, Elf, Priest or Witcher; "" when it can't be told), whether it is in a gang,
 and the game's number for that gang (0 in no gang, -1 when unknown).
@@ -1443,7 +1445,13 @@ class Runner:
         self.call_depth = 0
         self.watched: set[Node] = set()
         self.skipped_farms = 0          # farms in a row skipped as already done (SKIPPED_MOST)
-        self.sheet_asked = -1e9         # when drop_left, xp_left or card_* last asked the game for the sheet
+        self.sheet_asked = -1e9         # when drop_left or xp_left last asked the game for the sheet
+        # card_* ask by their own, stricter rule (card_seen): when and on which map they last asked,
+        # and until when a card the script used that no sheet has shown makes "no card" unknown
+        self.card_asked = -1e9
+        self.card_map: int | None = None
+        self.card_answered = False      # ... and whether the game answered with a sheet
+        self.card_unshown = -1e9
         # Where the run is (engine/resume.py): one frame per block being run, its line ("i") and
         # what the line there has done (a loop's "turn", an if's "branch", a farm's progress).
         self.trail: list[dict[str, Any]] = []
@@ -1481,7 +1489,7 @@ class Runner:
 
         def card_now() -> tuple[int, bool, int]:
             if not card:
-                card.append(self.card_seen(sheet))
+                card.append(self.card_seen())
             return card[0]
         names.setdefault("card_bonus", _Later(lambda: card_now()[0]))
         names.setdefault("card_paused", _Later(lambda: card_now()[1]))
@@ -1532,14 +1540,33 @@ class Runner:
             return -1
         return int(need)
 
-    def card_seen(self, sheet: dict[str, Any]) -> tuple[int, bool, int]:
-        """The experience card (readouts.card) from the sheet, asked for again as xp_left's is."""
-        if "exp_bonus" not in sheet or sheet.get("age", 999) > SHEET_FRESH:
-            sheet = self._asked_sheet() or sheet
-        return readouts.card(self.bot, sheet)
+    def card_seen(self) -> tuple[int, bool, int]:
+        """The experience card (readouts.card). A script may spend a card by these values, so a
+        sheet only counts when it was read since card_* asked for one on this map, after the
+        script's last `use` or `key`, and is at most xpcard.FRESH seconds old: else it is asked for,
+        at most that often. Unknown without such a sheet - and "no card" after a card the script used
+        that none has shown (the game would add a second card's half hour to the first)."""
+        b = self.bot
+        clock = clock_for(b)
+        here = b.map_id()
+        if here != self.card_map or clock.time() - self.card_asked >= xpcard.FRESH:
+            self.card_map, self.card_asked = here, clock.time()
+            ask = getattr(b, "ask_sheet", None)
+            got: Any = ask(force=True) if ask is not None else None
+            self.card_answered = jsonio.is_object(got)
+        else:
+            got = b.me().get("sheet") if self.card_answered else None
+        if not jsonio.is_object(got) or got.get("age", 999) > min(xpcard.FRESH, clock.time() - self.card_asked):
+            return readouts.UNKNOWN_CARD
+        card = readouts.card(b, got)
+        if card[0] > 0:
+            self.card_unshown = -1e9
+        elif card[0] == 0 and clock.time() < self.card_unshown:
+            return readouts.UNKNOWN_CARD
+        return card
 
     def _asked_sheet(self) -> dict[str, Any] | None:
-        """The sheet asked for again (drop_left, xp_left and the card share the once a minute); within that
+        """The sheet asked for again (drop_left and xp_left share the once a minute); within that
         minute, the last one the game answered. None where it can't be asked for."""
         ask = getattr(self.bot, "ask_sheet", None)
         if ask is None:
@@ -2189,6 +2216,7 @@ class Runner:
 
     def _do_key(self, node: Node, b: Bot, o: dict[str, Any]):
         key: str = o["key"]
+        self.card_asked = -1e9           # a hotkey may hold a card: card_* ask again
         if combat.PAGE_TWO not in key:
             b.key(key, o["ms"])
         elif key.rpartition("+")[2] not in game_attack_keys(b):
@@ -2250,6 +2278,9 @@ class Runner:
         # stone: asked - the script names the item it uses, a stone too: no stones box
         ok = bool(b.use_item(o["item"]))
         self.vars["used"] = ok
+        self.card_asked = -1e9           # a sheet read before this says nothing of the card now
+        if ok and readouts.names_card(o["item"]):
+            self.card_unshown = clock_for(b).time() + xpcard.CARD_SECONDS
         if not ok:
             b.log(_("line {n}: couldn't use {item} (not in the bag, or the game didn't take it)",
                     n=node.line, item=o["item"]))
