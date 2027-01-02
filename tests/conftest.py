@@ -38,6 +38,7 @@ if TYPE_CHECKING:
     from unclefarmer.clock import Waitable
     from unclefarmer.engine.bot import Bot as RealBot
     from unclefarmer.engine.botparts.parts import Parts
+    from unclefarmer.engine.elf_combos import ElfFire
     from unclefarmer.engine.runner import Run
 
 ME = 1001
@@ -62,6 +63,12 @@ def as_kind(kind: type[T], stand_in: object) -> T:
 def as_parts(stand_in: object) -> Parts:
     """as_bot for code that takes the Bot's declared surface (botparts.parts.Parts), as SkillBook does."""
     return cast("Parts", stand_in)
+
+
+def elf_fire(sb: combat.SkillBook) -> ElfFire:
+    """An Elf's skill book's free channel (engine/elf_combos.py)."""
+    assert sb.fire is not None
+    return sb.fire
 
 
 P = ParamSpec("P")

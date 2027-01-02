@@ -1,10 +1,16 @@
-"""The Elf's fire combos: its talent rules, the chain module its class profile attaches to the
-combo engine, and channeling decisions."""
+"""The Elf's fire: its talent rules, the chain module its class profile attaches to the combo
+engine, and the free channel Blazing Combo gives a skill book (which one, how it is pressed and
+kept, Ignition before it). The Elf's class profile (classplay) attaches the last two, and
+everything here is the Elf's alone; combat.py, the fight and the walk only ask at fixed points."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, Protocol
+
+from .. import applog
+from ..clock import clock_for
+from ..i18n import _
 
 if TYPE_CHECKING:
     from .combat import SkillBook
@@ -21,6 +27,8 @@ CHANNEL_SKILLS = (BLAZING_STORM, PYROBLAST)
 ELF_ATTACKS = ("Fireball", FIRE_IMPACT, "Fire Surge", *CHANNEL_SKILLS, IGNITION, "Sear", "Magma", "Dragon's Breath")
 RELEASE_AT = 5  # fire elements Ignition waits for: all of them (measured 2026-12-10: 5 burn far more than 3, no kill lost)
 FIRE_ELEMENT_CAP = 5
+CHANNEL_RETRIES = 2        # a free channel no press of which cast is pressed again this often
+FREE_MARGIN = 0.3          # ... and pressed for this much less than the global cooldown (free_burst_time)
 
 ELF_RULES: tuple[Rule, ...] = (
     {"talent": None, "release": (IGNITION, (PYROBLAST, BLAZING_STORM)), "at": RELEASE_AT, "cap": FIRE_ELEMENT_CAP},
@@ -126,11 +134,6 @@ class ElfChain:
         for channel in CHANNEL_SKILLS:
             self.engine.primed.pop(channel, None)
 
-    def channeling_restricted(self, skill: Skill) -> bool:
-        """Blazing Combo gates the channeling skills until the two-crit sequence completes."""
-        return (self.has_talent(BLAZING_COMBO) and skill["name"] in CHANNEL_SKILLS
-                and not self.available_to_channel_without_penalty)
-
     def pick(self, ok: Callable[[str], Skill | None], now: float) -> Skill | None:
         """The chain's own choice before the engine's: the unlocked channel, else Fire Impact
         for the second critical hit."""
@@ -158,7 +161,8 @@ class ElfChain:
         primed = [name for name in CHANNEL_SKILLS if name in self.engine.primed]
         if len(primed) == 1:
             return primed[0]
-        return BLAZING_STORM if getattr(self.engine.book, "_last_pack_size", 1) >= 2 else PYROBLAST
+        fire = getattr(self.engine.book, "fire", None)       # (a test's book may hold a stand-in)
+        return BLAZING_STORM if getattr(fire, "last_pack_size", 1) >= 2 else PYROBLAST
 
     def ignition_before(self, planned: Skill, elements: int | None) -> bool:
         """Ignition spends fire elements on the channel the combat picker already chose."""
@@ -173,6 +177,240 @@ def unpenalized(skill: Skill, available: bool) -> bool:
 
 class _ChannelView(Protocol):
     def first(self, role: str, /) -> Skill | None: ...
+
+
+class View(_ChannelView, Protocol):
+    """What the free channel sees of one pick (combat._PickView)."""
+
+    me: dict[str, Any]
+    target: dict[str, Any]
+    up: int
+    pack: int
+
+    def area_hits(self, s: Skill) -> int: ...
+    def in_range(self, s: Skill) -> bool: ...
+
+
+class ElfFire:
+    """The Elf's free channel in one skill book, made by its class profile (classplay fire) for a
+    book of that class, combos on or off. A channel Blazing Combo has freed is instant and ready:
+    the pack says which one (Pyroblast on one monster, Blazing Storm on more), Ignition goes just
+    before it, it is pressed for less than a global cooldown, and given back when nothing cast it.
+    What the critical hits have set up is the chain's (ElfChain) while there is one, else kept
+    here."""
+
+    def __init__(self, book: SkillBook) -> None:
+        self.book = book
+        self._pending_channelling = False
+        self._available_to_channel_without_penalty = False
+        self._saving_pyroblast_for_next = False
+        self.last_pack_size = 1       # the monsters the freed channel is chosen by (_channel_pack)
+        self.channel_retries = 0      # times the free channel of now was given back after a burst that cast nothing
+        self.channel_due = 0.0        # when such a channel is given back, no report of its cast still to come (0: none)
+
+    # ---------------------------------------------------------------- the chain's state
+    @property
+    def chain(self) -> ElfChain | None:
+        """The combo module of this book, while combos are on."""
+        return getattr(getattr(self.book, "combos", None), "chain", None)    # (a test's book may hold a stand-in)
+
+    @property
+    def pending_channelling(self) -> bool:
+        chain = self.chain
+        return chain.pending_channelling if chain is not None else self._pending_channelling
+
+    @pending_channelling.setter
+    def pending_channelling(self, value: bool) -> None:
+        self._pending_channelling = value
+        chain = self.chain
+        if chain is not None:
+            chain.pending_channelling = value
+
+    @property
+    def available_to_channel_without_penalty(self) -> bool:
+        chain = self.chain
+        return chain.available_to_channel_without_penalty if chain is not None else self._available_to_channel_without_penalty
+
+    @available_to_channel_without_penalty.setter
+    def available_to_channel_without_penalty(self, value: bool) -> None:
+        self._available_to_channel_without_penalty = value
+        chain = self.chain
+        if chain is not None:
+            chain.available_to_channel_without_penalty = value
+
+    @property
+    def saving_pyroblast_for_next(self) -> bool:
+        chain = self.chain
+        return chain.saving_pyroblast_for_next if chain is not None else self._saving_pyroblast_for_next
+
+    @saving_pyroblast_for_next.setter
+    def saving_pyroblast_for_next(self, value: bool) -> None:
+        self._saving_pyroblast_for_next = value
+        chain = self.chain
+        if chain is not None:
+            chain.saving_pyroblast_for_next = value
+
+    def under_way(self) -> bool:
+        """One critical hit landed (Fire Impact for the second), or a channel is freed: the chain's
+        choice goes before the skills the player set to Whenever it's ready."""
+        return self.pending_channelling or self.available_to_channel_without_penalty
+
+    def unpenalized(self, s: Skill) -> bool:
+        """The skill is a channel freed of its channel just now: instant and ready, with the range
+        it always has."""
+        return unpenalized(s, self.available_to_channel_without_penalty)
+
+    def restricted(self, s: Skill) -> bool:
+        """A channel a combo hasn't freed: never pressed as it is."""
+        return s["name"] in CHANNEL_SKILLS and not self.available_to_channel_without_penalty
+
+    # ---------------------------------------------------------------- the book read again
+    def combos_taken(self) -> None:
+        """The book's combos were taken for the skills now on keys: with none, or without Blazing
+        Combo, no channel is freed any more."""
+        chain = self.chain
+        if chain is None:
+            self._pending_channelling = self._available_to_channel_without_penalty = False
+            self._saving_pyroblast_for_next = False
+            self.channel_due = 0.0
+        elif not chain.has_talent(BLAZING_COMBO):
+            chain.reset_chain()           # no Blazing Combo any more: no channel is freed
+            self.channel_due = 0.0
+
+    def tell_left_out(self, say: Callable[..., None]) -> None:
+        """A channel that only Blazing Combo frees is never pressed without it, whatever its use is set
+        to: said when the skills are read, so that "Whenever it's ready" isn't believed."""
+        chain = self.chain
+        if chain is not None and chain.has_talent(BLAZING_COMBO):
+            return
+        for row in self.book.slots.values():
+            for x in row:
+                if x["name"] in CHANNEL_SKILLS and x.get("use") == "ready":
+                    say(_("{skill} is left out although set to Whenever it's ready: it is only cast "
+                          "with the Blazing Combo talent and \"Use the combos of the activated talents\" "
+                          "ticked", skill=x["name"]), speak=True)
+
+    # ---------------------------------------------------------------- choosing
+    def freed_pick(self, v: View, skills: list[Skill], wanted: list[Skill]) -> Skill | None:
+        """The channel a combo freed, to press now: the one the pack calls for (ElfChain.channel_name),
+        the other one left out of this pick; None with no channel freed. With no Blazing Storm to press
+        and a dying target with others round it, the freed Pyroblast is kept for the next. Every pick
+        comes here first, to count the pack."""
+        self.last_pack_size = self._channel_pack(v)
+        chain = self.chain
+        if chain is None or not self.available_to_channel_without_penalty:
+            return None
+        required = chain.channel_name()
+        skills[:] = [s for s in skills if s["name"] not in CHANNEL_SKILLS or s["name"] == required]
+        wanted[:] = [s for s in wanted if s["name"] not in CHANNEL_SKILLS or s["name"] == required]
+        channel = chain.channel_pick(lambda name: next((s for s in skills
+                                                        if s["name"] == name and v.in_range(s)), None))
+        if channel and v.pack >= 2 and self._lacks_storm(v):
+            channel = self.adjust(channel, v.target, v)
+        return channel
+
+    def _lacks_storm(self, v: View) -> bool:
+        """No Blazing Storm for the bot to press: on no key, set to Never, or on a page that can't be
+        turned to. The freed channel is then Pyroblast, whatever the pack."""
+        book = self.book
+        storm = next((s for pg in book.pages(v.up) for s in book.slots.get(pg, [])
+                      if s["name"] == BLAZING_STORM), None)
+        return storm is None or not book.allowed(storm, book.low_hp(v.me))
+
+    def _channel_pack(self, v: View) -> int:
+        """The monsters the freed channel is chosen by (ElfChain.channel_name): those Blazing Storm
+        would hit, counted by its shape as for any area skill (an arc 20 yards out, 180 degrees wide).
+        With no Blazing Storm to press (_lacks_storm), one. With no chain: the pack."""
+        if self.chain is None:
+            return v.pack
+        if self._lacks_storm(v):
+            return 1
+        storm = self.book.skill(BLAZING_STORM)
+        return v.area_hits(storm) if storm is not None else 1
+
+    def adjust(self, choice: Skill | None, target: dict[str, Any], v: _ChannelView) -> Skill | None:
+        """The choice, or an ordinary attack in place of a channel a dying target would waste."""
+        return adjust_pyroblast_target(self, choice, v, lambda: pyroblast_wasted_on(self.book, target, v))
+
+    def other_channel(self, choice: Skill) -> bool:
+        """The choice is the channel the pack doesn't call for: not pressed."""
+        chain = self.chain
+        return choice["name"] in CHANNEL_SKILLS and chain is not None and choice["name"] != chain.channel_name()
+
+    def release_first(self, choice: Skill, release: Skill, now: float, in_range: Callable[[Skill], bool],
+                      target_check: Callable[[Skill], bool] | None) -> Skill | None:
+        """Ignition (release) just before the freed channel chosen: the one to press now, Ignition or
+        choice as it is; None when the target no longer takes it. Ignition primes the channel."""
+        book, chain = self.book, self.chain
+        if (not book.combos or chain is None or not in_range(release)
+                or (book.b.p.get("points_key") and book.points(now) is None)
+                or not chain.ignition_before(choice, book.points(now))
+                or not (release["page"] == choice["page"] or book.bring(release["page"]))):
+            return choice
+        if release["page"] != choice["page"] and target_check is not None and not target_check(choice):
+            return None
+        for channel in CHANNEL_SKILLS:
+            book.combos.primed.pop(channel, None)
+        book.combos.primed[choice["name"]] = float("inf")
+        return release
+
+    # ---------------------------------------------------------------- pressing and keeping it
+    def on_press(self, name: str) -> None:
+        """A press of a channel takes the permission; restore_channel gives it back."""
+        if name in CHANNEL_SKILLS:
+            self.available_to_channel_without_penalty = False
+            if self.book.combos:
+                for channel in CHANNEL_SKILLS:
+                    self.book.combos.primed.pop(channel, None)
+
+    def press_wait(self, now: float) -> float:
+        """Seconds the freed channel waits: it is instant, but not before the global cooldown of a
+        press still unreported is over (SkillBook.ready_in)."""
+        if not self.available_to_channel_without_penalty:
+            return 0.0
+        book = self.book
+        gcd = book.gcd() * (book.combos.gcd_factor(now) if book.combos else 1.0)
+        return max((t + gcd - now for name, t in book.pending.items()
+                    if name not in book.class_play.releases and not (book.skill(name) or {}).get("no_gcd")),
+                   default=0.0)
+
+    def heard(self, name: str, was_free: bool) -> None:
+        """One of our casts, after the combos heard it (was_free: a channel was freed before it). A
+        free channel cast, or newly freed, starts its count of tries again, and none is waiting to be
+        given back any more."""
+        if name in CHANNEL_SKILLS or (not was_free and self.available_to_channel_without_penalty):
+            self.channel_retries = 0
+            self.channel_due = 0.0
+
+    def free_burst_time(self) -> float:
+        """How long to keep pressing a channel a combo freed of its channel. It is instant, and pressed
+        for less than the global cooldown its own cast starts, so a second one, channelled, can't follow."""
+        from .combat import BURST_GAP, BURST_MAX
+        book = self.book
+        now = clock_for(book.b).time()
+        gcd = book.gcd() * (book.combos.gcd_factor(now) if book.combos else 1.0)
+        return min(BURST_MAX, max(BURST_GAP, gcd - FREE_MARGIN))
+
+    def restore_channel(self, name: str) -> None:
+        """No press of the free channel cast (a stun, a silence, the monster gone): the game still holds
+        it, and pressing had taken it from us. Given back, CHANNEL_RETRIES times at most, and only when
+        no report of it has come PENDING_CAST_WINDOW after the press (give_back): on a lagging game it
+        was cast all the same, and pressed again then it would be channelled."""
+        from .combat import PENDING_CAST_WINDOW
+        book = self.book
+        now = clock_for(book.b).time()
+        again = self.channel_retries < CHANNEL_RETRIES
+        if again:
+            self.channel_retries += 1
+            self.channel_due = book.pending.get(name, now) + PENDING_CAST_WINDOW
+        applog.field({"kind": "free_channel", "who": getattr(book.b, "character", None),
+                      "ms": int(now * 1000), "skill": name, "cast": False, "again": again})
+
+    def give_back(self) -> None:
+        """The wait restore_channel set is over and no report of the channel came: it is ours again."""
+        if self.channel_due and clock_for(self.book.b).time() >= self.channel_due:
+            self.channel_due = 0.0
+            self.available_to_channel_without_penalty = True
 
 
 def pyroblast_wasted_on(book: SkillBook, target: dict[str, Any], v: _ChannelView) -> bool:
@@ -194,16 +432,16 @@ def pyroblast_wasted_on(book: SkillBook, target: dict[str, Any], v: _ChannelView
     return False
 
 
-def adjust_pyroblast_target(book: SkillBook, choice: Skill | None, v: _ChannelView,
+def adjust_pyroblast_target(fire: ElfFire, choice: Skill | None, v: _ChannelView,
                            wasted_on: Callable[[], bool]) -> Skill | None:
     """Avoid casting Pyroblast or Blazing Storm on a nearly dying target, falling back to normal attack.
-    A Blazing Storm that would hit two or more (the book's _channel_pack) goes all the same."""
+    A Blazing Storm that would hit two or more (fire.last_pack_size) goes all the same."""
     if choice and choice["name"] in CHANNEL_SKILLS:
-        if (choice["name"] == PYROBLAST or getattr(book, "_last_pack_size", 1) < 2) and wasted_on():
-            book.saving_pyroblast_for_next = True
+        if (choice["name"] == PYROBLAST or fire.last_pack_size < 2) and wasted_on():
+            fire.saving_pyroblast_for_next = True
             alt = v.first("base_attack") or v.first("single_target")
             if alt and alt["name"] not in CHANNEL_SKILLS:
                 return alt
         else:
-            book.saving_pyroblast_for_next = False
+            fire.saving_pyroblast_for_next = False
     return choice

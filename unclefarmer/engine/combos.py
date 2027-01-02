@@ -356,7 +356,8 @@ class Combos:
         return (elements if elements is not None else self.built) >= rule.get("at", 1)
 
     def _primed_pick(self, ok: Callable[[str], Skill | None], now: float) -> Skill | None:
-        """Return the highest priority primed skill that is ready, skipping Fire Impact if it critted first."""
+        """Return the highest priority primed skill that is ready, skipping those the class's module
+        holds back."""
         for name, until in sorted(self.primed.items(), key=lambda kv: -kv[1]):
             if until < now:
                 self.primed.pop(name, None)

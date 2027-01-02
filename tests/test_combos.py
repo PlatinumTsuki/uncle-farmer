@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from conftest import as_kind, as_parts, Bot, Clock, fight, followed_by, Game, ME
+from conftest import as_kind, as_parts, Bot, Clock, elf_fire, fight, followed_by, Game, ME
 
 from unclefarmer.engine import classplay, combat, combos, elf_combos
 
@@ -358,7 +358,7 @@ def test_combos_off_in_the_profile(clock: Clock) -> None:
 def test_scenario_01_fire_impact_normal_usability_when_not_pending(clock: Clock) -> None:
     """1. Fire Impact remains usable through normal skill selection when no sequence is pending."""
     g, _b, sb = fight(clock, ["Fireball", "Fire Impact"], ["Elven Fire"], 15, crit=lambda name, n: False)
-    assert not sb.pending_channelling
+    assert not elf_fire(sb).pending_channelling
     assert "Fire Impact" in g.log
     assert "Fireball" in g.log
 
@@ -366,7 +366,7 @@ def test_scenario_01_fire_impact_normal_usability_when_not_pending(clock: Clock)
 def test_scenario_02_fire_impact_no_forced_priority_without_crit(clock: Clock) -> None:
     """2. Fire Impact does not receive forced priority without a qualifying critical hit."""
     g, _b, sb = fight(clock, ["Fireball", "Fire Impact", "Fire Surge"], ["Elven Fire"], 2, pack=4, crit=lambda name, n: False)
-    assert not sb.pending_channelling
+    assert not elf_fire(sb).pending_channelling
     assert g.log[0] == "Fire Surge"
 
 
@@ -375,9 +375,9 @@ def test_scenario_03_non_channeling_skill_crit_sets_pending_channelling(clock: C
     g = Game(clock, ELF, ["Elven Fire", "Blazing Combo"], version=28)
     b = Bot(g)
     sb = combat.SkillBook(as_parts(b))
-    assert not sb.pending_channelling
+    assert not elf_fire(sb).pending_channelling
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fireball", "hits": [[-5, 5, 5000]]}, ME)
-    assert sb.pending_channelling is True
+    assert elf_fire(sb).pending_channelling is True
 
 
 def test_scenario_04_blazing_storm_crit_sets_pending_channelling(clock: Clock) -> None:
@@ -385,10 +385,10 @@ def test_scenario_04_blazing_storm_crit_sets_pending_channelling(clock: Clock) -
     g = Game(clock, ELF, ["Elven Fire", "Blazing Combo"], version=28)
     b = Bot(g)
     sb = combat.SkillBook(as_parts(b))
-    sb.available_to_channel_without_penalty = True
-    sb.pending_channelling = False
+    elf_fire(sb).available_to_channel_without_penalty = True
+    elf_fire(sb).pending_channelling = False
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Blazing Storm", "hits": [[-5, 5, 12000]]}, ME)
-    assert sb.pending_channelling is True
+    assert elf_fire(sb).pending_channelling is True
 
 
 def test_scenario_05_pyroblast_crit_sets_pending_channelling(clock: Clock) -> None:
@@ -396,10 +396,10 @@ def test_scenario_05_pyroblast_crit_sets_pending_channelling(clock: Clock) -> No
     g = Game(clock, ELF, ["Elven Fire", "Blazing Combo"], version=28)
     b = Bot(g)
     sb = combat.SkillBook(as_parts(b))
-    sb.available_to_channel_without_penalty = True
-    sb.pending_channelling = False
+    elf_fire(sb).available_to_channel_without_penalty = True
+    elf_fire(sb).pending_channelling = False
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Pyroblast", "hits": [[-5, 5, 15000]]}, ME)
-    assert sb.pending_channelling is True
+    assert elf_fire(sb).pending_channelling is True
 
 
 def test_scenario_06_fire_impact_highest_priority_when_pending(clock: Clock) -> None:
@@ -417,7 +417,7 @@ def test_scenario_06_fire_impact_highest_priority_when_pending(clock: Clock) -> 
     ]}
     pick_before = sb.pick(snap, mob)
     assert isinstance(pick_before, tuple) and pick_before[1] == "Fire Surge"
-    sb.pending_channelling = True
+    elf_fire(sb).pending_channelling = True
     sb.press_confirmed = True
     sb.last_cast = clock.now - 2.0
     pick_after = sb.pick(snap, mob)
@@ -429,7 +429,7 @@ def test_scenario_07_fire_impact_retains_priority_when_temporarily_unavailable(c
     g = Game(clock, ["Fireball", "Fire Impact"], ["Elven Fire"], version=28)
     b = Bot(g)
     sb = combat.SkillBook(as_parts(b))
-    sb.pending_channelling = True
+    elf_fire(sb).pending_channelling = True
     sb.used["Fire Impact"] = clock.now
     mob = {"id": -5, "x": 54, "y": 50, "hp": 50000, "maxhp": 50000, "name": "Wolf", "kind": "monster", "side": 1}
     snap = {"self": {"id": ME, "x": 50, "y": 50, "hp": 100000, "maxhp": 100000}, "entities": [
@@ -437,7 +437,7 @@ def test_scenario_07_fire_impact_retains_priority_when_temporarily_unavailable(c
     ]}
     pick1 = sb.pick(snap, mob)
     assert isinstance(pick1, tuple) and pick1[1] == "Fireball"
-    assert sb.pending_channelling is True
+    assert elf_fire(sb).pending_channelling is True
     clock.advance(7.0)
     sb.press_confirmed = True
     sb.last_cast = clock.now - 2.0
@@ -450,11 +450,11 @@ def test_scenario_08_fire_impact_completes_sequence_enables_channeling(clock: Cl
     g = Game(clock, ELF, ["Elven Fire", "Blazing Combo"], version=28)
     b = Bot(g)
     sb = combat.SkillBook(as_parts(b))
-    sb.pending_channelling = True
-    assert not sb.available_to_channel_without_penalty
+    elf_fire(sb).pending_channelling = True
+    assert not elf_fire(sb).available_to_channel_without_penalty
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fire Impact", "hits": [[-5, 5, 9400]]}, ME)
-    assert sb.pending_channelling is False
-    assert sb.available_to_channel_without_penalty is True
+    assert elf_fire(sb).pending_channelling is False
+    assert elf_fire(sb).available_to_channel_without_penalty is True
 
 
 def test_scenario_09_fire_impact_guaranteed_crit_does_not_loop_priority(clock: Clock) -> None:
@@ -462,12 +462,12 @@ def test_scenario_09_fire_impact_guaranteed_crit_does_not_loop_priority(clock: C
     g = Game(clock, ELF, ["Elven Fire", "Blazing Combo"], version=28)
     b = Bot(g)
     sb = combat.SkillBook(as_parts(b))
-    sb.pending_channelling = True
+    elf_fire(sb).pending_channelling = True
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fire Impact", "hits": [[-5, 5, 9400]]}, ME)
-    assert sb.pending_channelling is False
+    assert elf_fire(sb).pending_channelling is False
     clock.advance(7.0)
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fire Impact", "hits": [[-5, 5, 9400]]}, ME)
-    assert sb.pending_channelling is False
+    assert elf_fire(sb).pending_channelling is False
 
 
 def test_scenario_10_channeling_skills_restricted_before_sequence_completed(clock: Clock) -> None:
@@ -475,7 +475,7 @@ def test_scenario_10_channeling_skills_restricted_before_sequence_completed(cloc
     g = Game(clock, ["Fireball", "Fire Impact", "Pyroblast", "Blazing Storm"], ["Elven Fire", "Blazing Combo"], version=28)
     b = Bot(g)
     sb = combat.SkillBook(as_parts(b))
-    assert not sb.available_to_channel_without_penalty
+    assert not elf_fire(sb).available_to_channel_without_penalty
     skills, wanted = sb._usable(0, False, clock.now)
     usable_names = {s["name"] for s in skills}
     wanted_names = {s["name"] for s in wanted}
@@ -492,7 +492,7 @@ def test_scenario_11_channeling_skills_eligible_after_permission_granted(clock: 
     g = Game(clock, ["Fireball", "Fire Impact", "Pyroblast", "Blazing Storm"], ["Elven Fire", "Blazing Combo"], version=28)
     b = Bot(g)
     sb = combat.SkillBook(as_parts(b))
-    sb.available_to_channel_without_penalty = True
+    elf_fire(sb).available_to_channel_without_penalty = True
     skills, _wanted = sb._usable(0, False, clock.now)
     usable_names = {s["name"] for s in skills}
     assert "Pyroblast" in usable_names
@@ -504,10 +504,10 @@ def test_scenario_12_channeling_skills_can_retrigger_fire_impact_priority(clock:
     g = Game(clock, ELF, ["Elven Fire", "Blazing Combo"], version=28)
     b = Bot(g)
     sb = combat.SkillBook(as_parts(b))
-    sb.available_to_channel_without_penalty = True
-    sb.pending_channelling = False
+    elf_fire(sb).available_to_channel_without_penalty = True
+    elf_fire(sb).pending_channelling = False
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Blazing Storm", "hits": [[-5, 5, 10000]]}, ME)
-    assert sb.pending_channelling is True
+    assert elf_fire(sb).pending_channelling is True
 
 
 def test_scenario_13_channeling_permission_active_throughout_chain(clock: Clock) -> None:
@@ -515,12 +515,12 @@ def test_scenario_13_channeling_permission_active_throughout_chain(clock: Clock)
     g = Game(clock, ELF, ["Elven Fire", "Blazing Combo"], version=28)
     b = Bot(g)
     sb = combat.SkillBook(as_parts(b))
-    sb.pending_channelling = True
+    elf_fire(sb).pending_channelling = True
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fire Impact", "hits": [[-5, 5, 9400]]}, ME)
-    assert sb.available_to_channel_without_penalty is True
+    assert elf_fire(sb).available_to_channel_without_penalty is True
     clock.advance(1.5)
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Pyroblast", "hits": [[-5, 5, 12000]]}, ME)
-    assert sb.available_to_channel_without_penalty is False
+    assert elf_fire(sb).available_to_channel_without_penalty is False
 
 
 def test_scenario_14_channeling_permission_resets_on_chain_completion(clock: Clock) -> None:
@@ -528,15 +528,15 @@ def test_scenario_14_channeling_permission_resets_on_chain_completion(clock: Clo
     g = Game(clock, ELF, ["Elven Fire", "Blazing Combo"], version=28)
     b = Bot(g)
     sb = combat.SkillBook(as_parts(b))
-    sb.available_to_channel_without_penalty = True
+    elf_fire(sb).available_to_channel_without_penalty = True
     clock.advance(1.5)
     # A non-channeling skill cast (e.g. Fireball) does not wipe the permission
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fireball", "hits": [[-5, 3, 7800]]}, ME)
-    assert sb.available_to_channel_without_penalty is True
+    assert elf_fire(sb).available_to_channel_without_penalty is True
     # Casting the channeled skill (Pyroblast) without crit completes the chain and consumes permission
     clock.advance(1.5)
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Pyroblast", "hits": [[-5, 3, 30000]]}, ME)
-    assert sb.available_to_channel_without_penalty is False
+    assert elf_fire(sb).available_to_channel_without_penalty is False
 
 
 def test_scenario_15_interrupted_sequence_clears_stale_state(clock: Clock) -> None:
@@ -544,13 +544,13 @@ def test_scenario_15_interrupted_sequence_clears_stale_state(clock: Clock) -> No
     g = Game(clock, ELF, ["Elven Fire", "Blazing Combo"], version=28)
     b = Bot(g)
     sb = combat.SkillBook(as_parts(b))
-    sb.pending_channelling = True
-    sb.available_to_channel_without_penalty = True
+    elf_fire(sb).pending_channelling = True
+    elf_fire(sb).available_to_channel_without_penalty = True
     sb.forget_target(-5)
-    assert sb.pending_channelling is True
-    assert sb.available_to_channel_without_penalty is True
+    assert elf_fire(sb).pending_channelling is True
+    assert elf_fire(sb).available_to_channel_without_penalty is True
 
-    sb.pending_channelling = True
+    elf_fire(sb).pending_channelling = True
     sb.target_id = -5
     mob_new = {"id": -99, "x": 54, "y": 50, "hp": 50000, "maxhp": 50000, "name": "Wolf", "kind": "monster", "side": 1}
     snap = {"self": {"id": ME, "x": 50, "y": 50, "hp": 100000, "maxhp": 100000}, "entities": [
@@ -558,11 +558,11 @@ def test_scenario_15_interrupted_sequence_clears_stale_state(clock: Clock) -> No
     ]}
     picked = sb.pick(snap, mob_new)
     assert isinstance(picked, tuple) and picked[1] == "Pyroblast"
-    assert sb.available_to_channel_without_penalty is False
+    assert elf_fire(sb).available_to_channel_without_penalty is False
     if sb.combos and sb.combos.chain:
         sb.combos.chain.reset_chain()
-    assert sb.pending_channelling is False
-    assert sb.available_to_channel_without_penalty is False
+    assert elf_fire(sb).pending_channelling is False
+    assert elf_fire(sb).available_to_channel_without_penalty is False
 
 
 def test_scenario_16_17_18_blazing_storm_multi_hit_cast_level_folding(clock: Clock) -> None:
@@ -570,8 +570,8 @@ def test_scenario_16_17_18_blazing_storm_multi_hit_cast_level_folding(clock: Clo
     g = Game(clock, ELF, ["Elven Fire", "Blazing Combo"], version=28)
     b = Bot(g)
     sb = combat.SkillBook(as_parts(b))
-    sb.available_to_channel_without_penalty = True
-    sb.pending_channelling = False
+    elf_fire(sb).available_to_channel_without_penalty = True
+    elf_fire(sb).pending_channelling = False
     multi_hits = [
         [-5, 5, 2500],
         [-6, 5, 2500],
@@ -579,7 +579,7 @@ def test_scenario_16_17_18_blazing_storm_multi_hit_cast_level_folding(clock: Clo
         [-8, 5, 2500],
     ]
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Blazing Storm", "hits": multi_hits}, ME)
-    assert sb.pending_channelling is True
+    assert elf_fire(sb).pending_channelling is True
     assert sb.combos is not None and sb.combos.streak == 1
 
 
@@ -588,8 +588,8 @@ def test_scenario_19_unlocked_channel_precedes_pending_fire_impact(clock: Clock)
     g = Game(clock, ["Fireball", "Fire Impact", "Pyroblast", "Blazing Storm"], ["Elven Fire", "Blazing Combo"], version=28)
     b = Bot(g)
     sb = combat.SkillBook(as_parts(b))
-    sb.available_to_channel_without_penalty = True
-    sb.pending_channelling = True
+    elf_fire(sb).available_to_channel_without_penalty = True
+    elf_fire(sb).pending_channelling = True
     mob = {"id": -5, "x": 54, "y": 50, "hp": 50000, "maxhp": 50000, "name": "Wolf", "kind": "monster", "side": 1}
     snap = {"self": {"id": ME, "x": 50, "y": 50, "hp": 100000, "maxhp": 100000}, "entities": [
         {"id": ME, "x": 50, "y": 50, "hp": 100000, "maxhp": 100000},
@@ -604,7 +604,7 @@ def test_scenario_20_ignition_unavailable_below_its_fire_elements(clock: Clock) 
     """20. Ignition waits for all five fire elements: none of 0 to 4 is enough."""
     _g, _b, sb = fight(clock, ELF, ["Blazing Combo"], 0)
     assert sb.combos is not None
-    sb.available_to_channel_without_penalty = True
+    elf_fire(sb).available_to_channel_without_penalty = True
     for n in range(elf_combos.RELEASE_AT):
         sb.combos.built = n
         assert sb.combos.chain is not None
@@ -625,7 +625,7 @@ def test_scenario_21_ignition_requires_permission_and_a_planned_channel(
     _g, _b, sb = fight(clock, [*ELF, "Blazing Storm"], ["Blazing Combo"], 0)
     assert sb.combos is not None
     assert elf_combos.RELEASE_AT == 5
-    sb.available_to_channel_without_penalty = permission
+    elf_fire(sb).available_to_channel_without_penalty = permission
     for n in (5,):
         sb.combos.built = n
         assert sb.combos.chain is not None
@@ -687,13 +687,13 @@ def test_flame_combo_and_blazing_combo_share_one_fire_impact(
     g = Game(clock, [*ELF, "Blazing Storm"], ["Flame Combo", "Blazing Combo"])
     sb = combat.SkillBook(as_parts(Bot(g)))
     assert sb.combos is not None
-    sb.available_to_channel_without_penalty = already_unlocked
+    elf_fire(sb).available_to_channel_without_penalty = already_unlocked
     sb.used["Fire Impact"] = clock.now - 1.5
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fireball", "hits": [[-5, 5, 10000]]}, ME)
     assert "Fire Impact" not in sb.used
     assert "Fire Impact" not in sb.combos.primed
-    assert sb.pending_channelling is not already_unlocked
-    assert sb.available_to_channel_without_penalty is already_unlocked
+    assert elf_fire(sb).pending_channelling is not already_unlocked
+    assert elf_fire(sb).available_to_channel_without_penalty is already_unlocked
     assert sb.combos.streak == (0 if already_unlocked else 1)
 
     mob = {"id": -5, "x": 54, "y": 50, "hp": 50000, "maxhp": 50000, "name": "Wolf", "kind": "monster", "side": 1}
@@ -709,8 +709,8 @@ def test_flame_combo_and_blazing_combo_share_one_fire_impact(
     clock.advance(0.25)
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fire Impact", "hits": [[-5, 5, 12000]]}, ME)
     assert "Fire Impact" not in sb.combos.primed
-    assert not sb.pending_channelling
-    assert sb.available_to_channel_without_penalty
+    assert not elf_fire(sb).pending_channelling
+    assert elf_fire(sb).available_to_channel_without_penalty
     clock.advance(2)
     picked = sb.pick(snap, mob)
     assert isinstance(picked, tuple) and picked[1] == channel
@@ -723,13 +723,13 @@ def test_solution3_01_and_02_fire_impact_first_skill_and_no_self_trigger(clock: 
     g = Game(clock, ELF, ["Elven Fire", "Blazing Combo"], version=28)
     b = Bot(g)
     sb = combat.SkillBook(as_parts(b))
-    assert sb.pending_channelling is False
-    assert sb.available_to_channel_without_penalty is False
+    assert elf_fire(sb).pending_channelling is False
+    assert elf_fire(sb).available_to_channel_without_penalty is False
     # Fire Impact lands guaranteed crit first
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fire Impact", "hits": [[-5, 5, 9400]]}, ME)
     # Does not trigger itself: pending_channelling remains False
-    assert sb.pending_channelling is False
-    assert sb.available_to_channel_without_penalty is False
+    assert elf_fire(sb).pending_channelling is False
+    assert elf_fire(sb).available_to_channel_without_penalty is False
     assert sb.combos is not None and sb.combos.chain is not None and sb.combos.chain.fire_impact_crit is True
 
 
@@ -739,11 +739,11 @@ def test_solution3_03_subsequent_crit_after_fire_impact_grants_channeling(clock:
     b = Bot(g)
     sb = combat.SkillBook(as_parts(b))
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fire Impact", "hits": [[-5, 5, 9400]]}, ME)
-    assert sb.available_to_channel_without_penalty is False
+    assert elf_fire(sb).available_to_channel_without_penalty is False
     clock.advance(1.5)
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fireball", "hits": [[-5, 5, 6000]]}, ME)
-    assert sb.available_to_channel_without_penalty is True
-    assert sb.pending_channelling is False
+    assert elf_fire(sb).available_to_channel_without_penalty is True
+    assert elf_fire(sb).pending_channelling is False
 
 
 def test_solution3_04_fire_impact_priority_after_another_skill_crits(clock: Clock) -> None:
@@ -752,7 +752,7 @@ def test_solution3_04_fire_impact_priority_after_another_skill_crits(clock: Cloc
     b = Bot(g)
     sb = combat.SkillBook(as_parts(b))
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fireball", "hits": [[-5, 5, 6000]]}, ME)
-    assert sb.pending_channelling is True
+    assert elf_fire(sb).pending_channelling is True
     mob = {"id": -5, "x": 54, "y": 50, "hp": 50000, "maxhp": 50000, "name": "Wolf", "kind": "monster", "side": 1}
     snap = {"self": {"id": ME, "x": 50, "y": 50, "hp": 100000, "maxhp": 100000}, "entities": [
         {"id": ME, "x": 50, "y": 50, "hp": 100000, "maxhp": 100000}, mob,
@@ -769,10 +769,10 @@ def test_solution3_05_fire_impact_cannot_create_priority_loop(clock: Clock) -> N
     g = Game(clock, ELF, ["Elven Fire", "Blazing Combo"], version=28)
     b = Bot(g)
     sb = combat.SkillBook(as_parts(b))
-    sb.pending_channelling = True
+    elf_fire(sb).pending_channelling = True
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fire Impact", "hits": [[-5, 5, 9400]]}, ME)
-    assert sb.pending_channelling is False
-    assert sb.available_to_channel_without_penalty is True
+    assert elf_fire(sb).pending_channelling is False
+    assert elf_fire(sb).available_to_channel_without_penalty is True
     assert sb.combos is not None and sb.combos.chain is not None and sb.combos.chain.fire_impact_crit is False
     mob = {"id": -5, "x": 54, "y": 50, "hp": 50000, "maxhp": 50000, "name": "Wolf", "kind": "monster", "side": 1}
     snap = {"self": {"id": ME, "x": 50, "y": 50, "hp": 100000, "maxhp": 100000}, "entities": [
@@ -791,14 +791,14 @@ def test_solution3_06_and_07_talent_activation_required(clock: Clock) -> None:
     b_with = Bot(g_with)
     sb_with = combat.SkillBook(as_parts(b_with))
     sb_with._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fireball", "hits": [[-5, 5, 6000]]}, ME)
-    assert sb_with.pending_channelling is True
+    assert elf_fire(sb_with).pending_channelling is True
 
     g_without = Game(clock, ELF, ["Elven Fire"], version=28)
     b_without = Bot(g_without)
     sb_without = combat.SkillBook(as_parts(b_without))
     sb_without._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fireball", "hits": [[-5, 5, 6000]]}, ME)
-    assert sb_without.pending_channelling is False
-    assert sb_without.available_to_channel_without_penalty is False
+    assert elf_fire(sb_without).pending_channelling is False
+    assert elf_fire(sb_without).available_to_channel_without_penalty is False
 
 
 def test_solution3_08_unlocked_pyroblast_precedes_low_hp_fallback(clock: Clock) -> None:
@@ -806,7 +806,7 @@ def test_solution3_08_unlocked_pyroblast_precedes_low_hp_fallback(clock: Clock) 
     g = Game(clock, ELF, ["Elven Fire", "Blazing Combo"], version=28)
     b = Bot(g)
     sb = combat.SkillBook(as_parts(b))
-    sb.available_to_channel_without_penalty = True
+    elf_fire(sb).available_to_channel_without_penalty = True
     mob_dying = {"id": -5, "x": 54, "y": 50, "hp": 2000, "maxhp": 50000, "name": "Wolf", "kind": "monster", "side": 1}
     snap = {"self": {"id": ME, "x": 50, "y": 50, "hp": 100000, "maxhp": 100000}, "entities": [
         {"id": ME, "x": 50, "y": 50, "hp": 100000, "maxhp": 100000}, mob_dying,
@@ -815,7 +815,7 @@ def test_solution3_08_unlocked_pyroblast_precedes_low_hp_fallback(clock: Clock) 
     sb.last_cast = clock.now - 2.0
     pick = sb.pick(snap, mob_dying)
     assert isinstance(pick, tuple) and pick[1] == "Pyroblast"
-    assert sb.available_to_channel_without_penalty is False
+    assert elf_fire(sb).available_to_channel_without_penalty is False
 
 
 def test_solution3_09_pyroblast_saved_for_next_monster(clock: Clock) -> None:
@@ -823,7 +823,7 @@ def test_solution3_09_pyroblast_saved_for_next_monster(clock: Clock) -> None:
     g = Game(clock, ELF, ["Elven Fire", "Blazing Combo"], version=28)
     b = Bot(g)
     sb = combat.SkillBook(as_parts(b))
-    sb.available_to_channel_without_penalty = True
+    elf_fire(sb).available_to_channel_without_penalty = True
     mob_dying = {"id": -5, "x": 54, "y": 50, "hp": 1500, "maxhp": 50000, "name": "Wolf", "kind": "monster", "side": 1}
     mob_next = {"id": -6, "x": 55, "y": 50, "hp": 50000, "maxhp": 50000, "name": "Wolf", "kind": "monster", "side": 1}
     snap1 = {"self": {"id": ME, "x": 50, "y": 50, "hp": 100000, "maxhp": 100000}, "entities": [
@@ -836,10 +836,10 @@ def test_solution3_09_pyroblast_saved_for_next_monster(clock: Clock) -> None:
 
     # Fallback normal attack lands on dying target without critting; permission preserved
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fireball", "hits": [[-5, 1, 1500]]}, ME)
-    assert sb.available_to_channel_without_penalty is True
+    assert elf_fire(sb).available_to_channel_without_penalty is True
 
     sb.forget_target(-5)
-    assert sb.available_to_channel_without_penalty is True
+    assert elf_fire(sb).available_to_channel_without_penalty is True
 
     snap2 = {"self": {"id": ME, "x": 50, "y": 50, "hp": 100000, "maxhp": 100000}, "entities": [
         {"id": ME, "x": 50, "y": 50, "hp": 100000, "maxhp": 100000}, mob_next,
@@ -853,7 +853,7 @@ def test_solution3_09_pyroblast_saved_for_next_monster(clock: Clock) -> None:
     # Casting Pyroblast on fresh target consumes the permission
     clock.advance(4.5)
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Pyroblast", "hits": [[-6, 1, 30000]]}, ME)
-    assert sb.available_to_channel_without_penalty is False
+    assert elf_fire(sb).available_to_channel_without_penalty is False
 
 
 def test_solution3_channeling_priority_over_wanted_skills(clock: Clock) -> None:
@@ -866,7 +866,7 @@ def test_solution3_channeling_priority_over_wanted_skills(clock: Clock) -> None:
         for s in row:
             if s["name"] in ("Fireball", "Fire Impact"):
                 s["use"] = "ready"
-    sb.available_to_channel_without_penalty = True
+    elf_fire(sb).available_to_channel_without_penalty = True
     sb.press_confirmed = True
     sb.last_cast = clock.now - 2.0
     mob = {"id": -6, "x": 54, "y": 50, "hp": 50000, "maxhp": 50000, "name": "Wolf", "kind": "monster", "side": 1}
@@ -882,11 +882,11 @@ def test_solution3_10_pyroblast_respects_normal_restrictions(clock: Clock) -> No
     g = Game(clock, ["Fireball", "Fire Impact", "Pyroblast"], ["Elven Fire", "Blazing Combo"], version=28)
     b = Bot(g)
     sb = combat.SkillBook(as_parts(b))
-    assert not sb.available_to_channel_without_penalty
+    assert not elf_fire(sb).available_to_channel_without_penalty
     skills, _ = sb._usable(0, False, clock.now)
     assert "Pyroblast" not in {s["name"] for s in skills}
 
-    sb.available_to_channel_without_penalty = True
+    elf_fire(sb).available_to_channel_without_penalty = True
     sb.used["Pyroblast"] = clock.now
     skills, _ = sb._usable(0, False, clock.now)
     assert "Pyroblast" in {s["name"] for s in skills}
@@ -903,7 +903,7 @@ def test_solution3_pack_vs_single_target_channeling(clock: Clock) -> None:
     g = Game(clock, ["Fireball", "Fire Impact", "Pyroblast", "Blazing Storm"], ["Elven Fire", "Blazing Combo"], version=28)
     b = Bot(g)
     sb = combat.SkillBook(as_parts(b))
-    sb.available_to_channel_without_penalty = True
+    elf_fire(sb).available_to_channel_without_penalty = True
     sb.press_confirmed = True
     sb.last_cast = clock.now - 2.0
 
@@ -915,7 +915,7 @@ def test_solution3_pack_vs_single_target_channeling(clock: Clock) -> None:
     assert isinstance(pick_single, tuple) and pick_single[1] == "Pyroblast"
 
     sb.pending.clear()
-    sb.available_to_channel_without_penalty = True  # separate unlocked cycle for the pack case
+    elf_fire(sb).available_to_channel_without_penalty = True  # separate unlocked cycle for the pack case
     clock.advance(2.0)
     sb.press_confirmed = True
     sb.last_cast = clock.now - 2.0
@@ -940,7 +940,7 @@ def _unlocked_channel(clock: Clock, others: list[dict[str, Any]], skills: list[s
     g = Game(clock, skills or ["Fireball", "Fire Impact", "Pyroblast", "Blazing Storm"],
              ["Elven Fire", "Blazing Combo"], version=28)
     sb = combat.SkillBook(as_parts(Bot(g, profile)))
-    sb.available_to_channel_without_penalty = True
+    elf_fire(sb).available_to_channel_without_penalty = True
     sb.press_confirmed, sb.last_cast = True, clock.now - 2.0
     mob = _wolf(-5, 60, 50, target_hp)
     me = {"id": ME, "x": 50, "y": 50, "hp": 100000, "maxhp": 100000}
@@ -975,7 +975,7 @@ def test_a_blazing_storm_on_a_page_that_cannot_be_turned_to_is_no_storm(clock: C
     sb.slots = {0: [x for x in rows if x["name"] != "Blazing Storm"],
                 1: [x for x in rows if x["name"] == "Blazing Storm"]}
     sb.can_flip = False
-    sb.available_to_channel_without_penalty = True
+    elf_fire(sb).available_to_channel_without_penalty = True
     sb.press_confirmed, sb.last_cast = True, clock.now - 2.0
     mob = _wolf(-5, 60, 50)
     me = {"id": ME, "x": 50, "y": 50, "hp": 100000, "maxhp": 100000}
@@ -993,14 +993,14 @@ def test_a_dying_target_keeps_blazing_storm_only_when_its_arc_has_two(counted: i
     base = {"name": "Fireball"}
 
     class Book:
-        _last_pack_size = counted
+        last_pack_size = counted
         saving_pyroblast_for_next = False
 
     class View:
         def first(self, role: str) -> dict[str, Any] | None:
             return base if role == "base_attack" else None
 
-    got = elf_combos.adjust_pyroblast_target(as_kind(combat.SkillBook, Book()), storm, View(), lambda: True)
+    got = elf_combos.adjust_pyroblast_target(as_kind(elf_combos.ElfFire, Book()), storm, View(), lambda: True)
     assert got == (storm if kept else base)
 
 
@@ -1009,12 +1009,12 @@ def test_solution3_pyroblast_crit_primes_fire_impact(clock: Clock) -> None:
     g = Game(clock, ELF, ["Elven Fire", "Blazing Combo"], version=28)
     b = Bot(g)
     sb = combat.SkillBook(as_parts(b))
-    sb.available_to_channel_without_penalty = True
+    elf_fire(sb).available_to_channel_without_penalty = True
 
     # Pyroblast deals a critical hit
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Pyroblast", "hits": [[-6, 5, 45000]]}, ME)
-    assert sb.available_to_channel_without_penalty is False
-    assert sb.pending_channelling is True
+    assert elf_fire(sb).available_to_channel_without_penalty is False
+    assert elf_fire(sb).pending_channelling is True
 
 
 def test_solution3_blazing_storm_consumes_permission(clock: Clock) -> None:
@@ -1022,12 +1022,12 @@ def test_solution3_blazing_storm_consumes_permission(clock: Clock) -> None:
     g = Game(clock, ELF, ["Elven Fire", "Blazing Combo"], version=28)
     b = Bot(g)
     sb = combat.SkillBook(as_parts(b))
-    sb.available_to_channel_without_penalty = True
+    elf_fire(sb).available_to_channel_without_penalty = True
 
     # Blazing Storm deals non-crit hit
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Blazing Storm", "hits": [[-6, 1, 20000]]}, ME)
-    assert sb.available_to_channel_without_penalty is False
-    assert sb.pending_channelling is False
+    assert elf_fire(sb).available_to_channel_without_penalty is False
+    assert elf_fire(sb).pending_channelling is False
 
 
 def test_solution3_blazing_storm_saved_on_single_dying_monster(clock: Clock) -> None:
@@ -1035,7 +1035,7 @@ def test_solution3_blazing_storm_saved_on_single_dying_monster(clock: Clock) -> 
     g = Game(clock, ["Fireball", "Fire Impact", "Blazing Storm"], ["Elven Fire", "Blazing Combo"], version=28)
     b = Bot(g)
     sb = combat.SkillBook(as_parts(b))
-    sb.available_to_channel_without_penalty = True
+    elf_fire(sb).available_to_channel_without_penalty = True
     sb.press_confirmed = True
     sb.last_cast = clock.now - 2.0
 
@@ -1045,7 +1045,7 @@ def test_solution3_blazing_storm_saved_on_single_dying_monster(clock: Clock) -> 
     ]}
     pick = sb.pick(snap, mob_dying)
     assert isinstance(pick, tuple) and pick[1] not in ("Pyroblast", "Blazing Storm", "Ignition")
-    assert sb.available_to_channel_without_penalty is True
+    assert elf_fire(sb).available_to_channel_without_penalty is True
 
 
 def test_solution3_full_cross_monster_combo_lifecycle(clock: Clock) -> None:
@@ -1069,12 +1069,12 @@ def test_solution3_full_cross_monster_combo_lifecycle(clock: Clock) -> None:
     # Step 2: Fireball crits on mob1 and kills it (1-shot)
     clock.advance(1.5)
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fireball", "hits": [[-1, 5, 46000]]}, ME)
-    assert sb.pending_channelling is True
-    assert sb.available_to_channel_without_penalty is False
+    assert elf_fire(sb).pending_channelling is True
+    assert elf_fire(sb).available_to_channel_without_penalty is False
 
     # Mob 1 dies and is forgotten
     sb.forget_target(-1)
-    assert sb.pending_channelling is True  # Preserved across death
+    assert elf_fire(sb).pending_channelling is True  # Preserved across death
 
     # Step 3: Switch to mob2; Fire Impact must be prioritized
     clock.advance(1.0)
@@ -1087,8 +1087,8 @@ def test_solution3_full_cross_monster_combo_lifecycle(clock: Clock) -> None:
     # Step 4: Fire Impact lands crit on mob2, completing 2 crits
     clock.advance(1.5)
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fire Impact", "hits": [[-2, 5, 35000]]}, ME)
-    assert sb.pending_channelling is False
-    assert sb.available_to_channel_without_penalty is True
+    assert elf_fire(sb).pending_channelling is False
+    assert elf_fire(sb).available_to_channel_without_penalty is True
 
     # Step 5: The unlocked channel retains priority even on a low-HP monster.
     sb.press_confirmed = True
@@ -1097,13 +1097,13 @@ def test_solution3_full_cross_monster_combo_lifecycle(clock: Clock) -> None:
     snap2_low = {"self": {"id": ME, "x": 50, "y": 50, "hp": 100000, "maxhp": 100000}, "entities": [mob2_low]}
     p2_fin = sb.pick(snap2_low, mob2_low)
     assert isinstance(p2_fin, tuple) and p2_fin[1] == "Pyroblast"
-    assert sb.available_to_channel_without_penalty is False
+    assert elf_fire(sb).available_to_channel_without_penalty is False
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Pyroblast", "hits": [[-2, 3, 500]]}, ME)
 
     # Mob 2 dies
     clock.advance(1.0)
     sb.forget_target(-2)
-    assert sb.available_to_channel_without_penalty is False
+    assert elf_fire(sb).available_to_channel_without_penalty is False
     for attack in ("Fireball", "Fire Impact"):
         clock.advance(1.5)
         sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": attack, "hits": [[-3, 5, 1000]]}, ME)
@@ -1123,10 +1123,10 @@ def test_solution3_filler_non_crit_does_not_wipe_channeling_or_pending(clock: Cl
     sb = combat.SkillBook(as_parts(b))
 
     # Scenario A: Channeling permission active, follow Fireball non-crits on approach
-    sb.available_to_channel_without_penalty = True
+    elf_fire(sb).available_to_channel_without_penalty = True
     clock.advance(1.5)
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fireball", "hits": [[-2, 3, 25000]]}, ME)
-    assert sb.available_to_channel_without_penalty is True
+    assert elf_fire(sb).available_to_channel_without_penalty is True
     # Now in range of mob, Pyroblast is picked
     clock.advance(1.5)
     sb.press_confirmed = True
@@ -1136,14 +1136,14 @@ def test_solution3_filler_non_crit_does_not_wipe_channeling_or_pending(clock: Cl
     assert sb.pick(snap, mob) == ("h", "Pyroblast")
 
     # Scenario B: Fire Impact unavailable (on cooldown); fallback normal Fireball misses/hits normally -> whole sequence restarts
-    sb.available_to_channel_without_penalty = False
-    sb.pending_channelling = True
+    elf_fire(sb).available_to_channel_without_penalty = False
+    elf_fire(sb).pending_channelling = True
     sb.used["Fire Impact"] = clock.now  # Cooldown active
     clock.advance(1.5)
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fireball", "hits": [[-2, 3, 25000]]}, ME)
     # Sequence restarted because fallback skill did not crit
-    assert sb.pending_channelling is False
-    assert sb.available_to_channel_without_penalty is False
+    assert elf_fire(sb).pending_channelling is False
+    assert elf_fire(sb).available_to_channel_without_penalty is False
 
 
 def test_solution3_monster_to_monster_crit_sequence_14_monsters(clock: Clock) -> None:
@@ -1178,12 +1178,12 @@ def test_solution3_monster_to_monster_crit_sequence_14_monsters(clock: Clock) ->
 
     clock.advance(1.2)
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fireball", "hits": [[-1, 5, 25000]]}, ME)
-    assert sb.pending_channelling is True
-    assert sb.available_to_channel_without_penalty is False
+    assert elf_fire(sb).pending_channelling is True
+    assert elf_fire(sb).available_to_channel_without_penalty is False
 
     # Requirement 1: Pending channel state preserved across death
     sb.forget_target(-1)
-    assert sb.pending_channelling is True
+    assert elf_fire(sb).pending_channelling is True
 
     clock.advance(rng.uniform(1.5, 3.0) + 4.5)  # Delay between spawns, Fire Impact CD elapses
 
@@ -1199,8 +1199,8 @@ def test_solution3_monster_to_monster_crit_sequence_14_monsters(clock: Clock) ->
     # Requirement 3: Missed Fire Impact resets pending_channelling = False
     clock.advance(1.2)
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fire Impact", "hits": [[-2, 2, 0]]}, ME)
-    assert sb.pending_channelling is False
-    assert sb.available_to_channel_without_penalty is False
+    assert elf_fire(sb).pending_channelling is False
+    assert elf_fire(sb).available_to_channel_without_penalty is False
 
     clock.advance(1.2)
     sb.press_confirmed = True
@@ -1209,9 +1209,9 @@ def test_solution3_monster_to_monster_crit_sequence_14_monsters(clock: Clock) ->
 
     clock.advance(1.2)
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fireball", "hits": [[-2, 5, 25000]]}, ME)
-    assert sb.pending_channelling is True
+    assert elf_fire(sb).pending_channelling is True
     sb.forget_target(-2)
-    assert sb.pending_channelling is True
+    assert elf_fire(sb).pending_channelling is True
 
     clock.advance(rng.uniform(1.5, 3.0) + 4.5)
 
@@ -1225,8 +1225,8 @@ def test_solution3_monster_to_monster_crit_sequence_14_monsters(clock: Clock) ->
     # Requirement 4: Successful crit sets available_to_channel_without_penalty = True
     clock.advance(1.2)
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fire Impact", "hits": [[-3, 5, 38000]]}, ME)
-    assert sb.pending_channelling is False
-    assert sb.available_to_channel_without_penalty is True
+    assert elf_fire(sb).pending_channelling is False
+    assert elf_fire(sb).available_to_channel_without_penalty is True
 
     # Requirement 5: Cast Pyroblast on next fresh monster without penalty
     clock.advance(1.2)
@@ -1236,7 +1236,7 @@ def test_solution3_monster_to_monster_crit_sequence_14_monsters(clock: Clock) ->
 
     clock.advance(1.2)
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Pyroblast", "hits": [[-3, 1, 65000]]}, ME)
-    assert sb.available_to_channel_without_penalty is False
+    assert elf_fire(sb).available_to_channel_without_penalty is False
     sb.forget_target(-3)
 
     clock.advance(rng.uniform(1.5, 3.0) + 4.5)
@@ -1253,7 +1253,7 @@ def test_solution3_monster_to_monster_crit_sequence_14_monsters(clock: Clock) ->
 
     clock.advance(1.2)
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fireball", "hits": [[-4, 5, 45000]]}, ME)
-    assert sb.pending_channelling is True
+    assert elf_fire(sb).pending_channelling is True
     sb.forget_target(-4)
 
     clock.advance(5.5)
@@ -1263,7 +1263,7 @@ def test_solution3_monster_to_monster_crit_sequence_14_monsters(clock: Clock) ->
 
     clock.advance(1.2)
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fire Impact", "hits": [[-5, 5, 38000]]}, ME)
-    assert sb.available_to_channel_without_penalty is True
+    assert elf_fire(sb).available_to_channel_without_penalty is True
 
     # Group target -> Blazing Storm
     clock.advance(1.2)
@@ -1273,7 +1273,7 @@ def test_solution3_monster_to_monster_crit_sequence_14_monsters(clock: Clock) ->
 
     clock.advance(1.2)
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Blazing Storm", "hits": [[-5, 1, 30000]]}, ME)
-    assert sb.available_to_channel_without_penalty is False
+    assert elf_fire(sb).available_to_channel_without_penalty is False
     sb.forget_target(-5)
 
     clock.advance(rng.uniform(1.5, 3.0) + 4.5)
@@ -1289,10 +1289,10 @@ def test_solution3_monster_to_monster_crit_sequence_14_monsters(clock: Clock) ->
     assert sb.pick(snap_grp2, mob5) == ("y", "Fireball")
     clock.advance(1.2)
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fireball", "hits": [[-6, 5, 45000]]}, ME)
-    assert sb.pending_channelling is True
+    assert elf_fire(sb).pending_channelling is True
 
     sb.forget_target(-6)
-    assert sb.pending_channelling is True
+    assert elf_fire(sb).pending_channelling is True
 
     clock.advance(5.5)
     sb.press_confirmed = True
@@ -1301,7 +1301,7 @@ def test_solution3_monster_to_monster_crit_sequence_14_monsters(clock: Clock) ->
 
     clock.advance(1.2)
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fire Impact", "hits": [[-7, 5, 38000]]}, ME)
-    assert sb.available_to_channel_without_penalty is True
+    assert elf_fire(sb).available_to_channel_without_penalty is True
     sb.forget_target(-7)
 
     clock.advance(rng.uniform(1.5, 3.0))
@@ -1314,13 +1314,13 @@ def test_solution3_monster_to_monster_crit_sequence_14_monsters(clock: Clock) ->
 
     # The unlocked channel takes priority on Mob 7; Mob 8 needs a new unlock.
     assert sb.pick(snap_mob7, mob7) == ("h", "Pyroblast")
-    assert sb.available_to_channel_without_penalty is False
+    assert elf_fire(sb).available_to_channel_without_penalty is False
 
     clock.advance(1.2)
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Pyroblast", "hits": [[-8, 1, 7800]]}, ME)
-    assert sb.available_to_channel_without_penalty is False
+    assert elf_fire(sb).available_to_channel_without_penalty is False
     sb.forget_target(-8)
-    assert sb.available_to_channel_without_penalty is False
+    assert elf_fire(sb).available_to_channel_without_penalty is False
     for attack in ("Fireball", "Fire Impact"):
         clock.advance(1.5)
         sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": attack, "hits": [[-9, 5, 1000]]}, ME)
@@ -1336,7 +1336,7 @@ def test_solution3_monster_to_monster_crit_sequence_14_monsters(clock: Clock) ->
 
     clock.advance(1.2)
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Pyroblast", "hits": [[-9, 1, 65000]]}, ME)
-    assert sb.available_to_channel_without_penalty is False
+    assert elf_fire(sb).available_to_channel_without_penalty is False
     sb.forget_target(-9)
 
     # --- Round 8: Group 3 (Mobs 9, 10, 11, 12, 13: remaining HPs [60000, 45000, 55000, 98000, 250000]) ---
@@ -1356,7 +1356,7 @@ def test_solution3_monster_to_monster_crit_sequence_14_monsters(clock: Clock) ->
     assert sb.pick(snap_rem, mobs_rem[0]) == ("y", "Fireball")
     clock.advance(1.2)
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fireball", "hits": [[-10, 5, 45000]]}, ME)
-    assert sb.pending_channelling is True
+    assert elf_fire(sb).pending_channelling is True
     sb.forget_target(-10)
 
     clock.advance(5.5)
@@ -1366,7 +1366,7 @@ def test_solution3_monster_to_monster_crit_sequence_14_monsters(clock: Clock) ->
 
     clock.advance(1.2)
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fire Impact", "hits": [[-11, 5, 38000]]}, ME)
-    assert sb.available_to_channel_without_penalty is True
+    assert elf_fire(sb).available_to_channel_without_penalty is True
 
     clock.advance(1.2)
     sb.press_confirmed = True
@@ -1382,25 +1382,25 @@ def test_follow_key_overwrites_with_pyroblast_and_falls_back_on_miss(clock: Cloc
     base_key = next(s["key"] for s in sb.slots[0] if s["name"] == "Fireball")
 
     # Initial state: base attack follow key
-    assert sb.available_to_channel_without_penalty is False
+    assert elf_fire(sb).available_to_channel_without_penalty is False
     assert sb.follow_key() == base_key
 
     # Fireball crits -> pending_channelling becomes True
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fireball", "hits": [[-1, 5, 20000]]}, ME)
-    assert sb.pending_channelling is True
-    assert sb.available_to_channel_without_penalty is False
+    assert elf_fire(sb).pending_channelling is True
+    assert elf_fire(sb).available_to_channel_without_penalty is False
 
     # Fire Impact deals critical hit -> completes sequence and available_to_channel_without_penalty becomes True
     clock.advance(1.2)
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fire Impact", "hits": [[-1, 5, 20000]]}, ME)
-    assert sb.available_to_channel_without_penalty is True
+    assert elf_fire(sb).available_to_channel_without_penalty is True
     # Movement uses the base key; channels go through the picker and shared reservation.
     assert sb.follow_key() == base_key
 
     # Pyroblast misses (hit result code 2 = dodged)
     clock.advance(1.5)
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Pyroblast", "hits": [[-1, 2, 0]]}, ME)
-    assert sb.available_to_channel_without_penalty is False
+    assert elf_fire(sb).available_to_channel_without_penalty is False
     # follow_key falls back to base attack (Fireball)
     assert sb.follow_key() == base_key
 
@@ -1422,7 +1422,7 @@ def test_a_freed_channel_reaches_no_farther_than_its_skill(clock: Clock) -> None
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fireball", "hits": [[-1, 5, 25000]]}, ME)
     clock.advance(1.2)
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fire Impact", "hits": [[-1, 5, 37000]]}, ME)
-    assert sb.available_to_channel_without_penalty is True
+    assert elf_fire(sb).available_to_channel_without_penalty is True
 
     # 25 yards: nothing of ours reaches it
     clock.advance(1.2)
@@ -1447,29 +1447,29 @@ def test_elf_crit_across_monsters_and_no_time_limit(clock: Clock) -> None:
 
     # 1. Crit on monster A
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fireball", "hits": [[-1, 5, 25000]]}, ME)
-    assert sb.pending_channelling is True
-    assert sb.available_to_channel_without_penalty is False
+    assert elf_fire(sb).pending_channelling is True
+    assert elf_fire(sb).available_to_channel_without_penalty is False
 
     # Monster A dies
     sb.forget_target(-1)
-    assert sb.pending_channelling is True
+    assert elf_fire(sb).pending_channelling is True
 
     # 45 seconds pass (way beyond 15s reset window): state must NOT expire!
     clock.advance(45.0)
-    assert sb.pending_channelling is True
+    assert elf_fire(sb).pending_channelling is True
 
     # 2. Crit on monster B (Fire Impact lands 2nd crit)
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fire Impact", "hits": [[-2, 5, 37000]]}, ME)
-    assert sb.available_to_channel_without_penalty is True
-    assert sb.pending_channelling is False
+    assert elf_fire(sb).available_to_channel_without_penalty is True
+    assert elf_fire(sb).pending_channelling is False
 
     # Monster B dies
     sb.forget_target(-2)
-    assert sb.available_to_channel_without_penalty is True
+    assert elf_fire(sb).available_to_channel_without_penalty is True
 
     # Another 60 seconds pass: state must NOT expire!
     clock.advance(60.0)
-    assert sb.available_to_channel_without_penalty is True
+    assert elf_fire(sb).available_to_channel_without_penalty is True
 
     # 3. Monster C engaged: Pyroblast is cast!
     snap_c: dict[str, Any] = {
@@ -1479,11 +1479,11 @@ def test_elf_crit_across_monsters_and_no_time_limit(clock: Clock) -> None:
     pick = sb.pick(snap_c, mob_c)
     assert isinstance(pick, tuple) and pick[1] == "Pyroblast"
     assert sb.follow_key() != pick[0]
-    assert not sb.available_to_channel_without_penalty
+    assert not elf_fire(sb).available_to_channel_without_penalty
 
     # Non-crit Pyroblast completes cast: consumes permission
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Pyroblast", "hits": [[-3, 1, 30000]]}, ME)
-    assert sb.available_to_channel_without_penalty is False
+    assert elf_fire(sb).available_to_channel_without_penalty is False
 
 
 def test_fire_impact_unavailable_fallback_skill_crit_unlocks_and_miss_resets(clock: Clock) -> None:
@@ -1494,24 +1494,24 @@ def test_fire_impact_unavailable_fallback_skill_crit_unlocks_and_miss_resets(clo
 
     # Test Miss / Normal Hit: Whole sequence restarts
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fireball", "hits": [[-1, 5, 25000]]}, ME)
-    assert sb.pending_channelling is True
+    assert elf_fire(sb).pending_channelling is True
 
     clock.advance(1.5)
     # Fire Impact unavailable, Fireball cast misses / hits normally -> sequence restarts!
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fireball", "hits": [[-1, 1, 15000]]}, ME)
-    assert sb.pending_channelling is False
-    assert sb.available_to_channel_without_penalty is False
+    assert elf_fire(sb).pending_channelling is False
+    assert elf_fire(sb).available_to_channel_without_penalty is False
 
     # Test Crit: Channeling unlocks
     clock.advance(1.5)
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fireball", "hits": [[-1, 5, 25000]]}, ME)
-    assert sb.pending_channelling is True
+    assert elf_fire(sb).pending_channelling is True
 
     clock.advance(1.5)
     # Fire Impact unavailable, Fireball cast lands a CRIT -> unlocks channeling!
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fireball", "hits": [[-1, 5, 25000]]}, ME)
-    assert sb.pending_channelling is False
-    assert sb.available_to_channel_without_penalty is True
+    assert elf_fire(sb).pending_channelling is False
+    assert elf_fire(sb).available_to_channel_without_penalty is True
 
 
 def test_fire_impact_first_crit_prevents_loop_and_unlocks_on_next_other_crit(clock: Clock) -> None:
@@ -1522,8 +1522,8 @@ def test_fire_impact_first_crit_prevents_loop_and_unlocks_on_next_other_crit(clo
 
     # 1. Fire Impact crits first
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fire Impact", "hits": [[-1, 5, 35000]]}, ME)
-    assert sb.pending_channelling is False
-    assert sb.available_to_channel_without_penalty is False
+    assert elf_fire(sb).pending_channelling is False
+    assert elf_fire(sb).available_to_channel_without_penalty is False
     assert sb.combos is not None and sb.combos.chain is not None and sb.combos.chain.fire_impact_crit is True
 
     # Check that Fire Impact is NOT picked again (no self-loop)
@@ -1536,7 +1536,7 @@ def test_fire_impact_first_crit_prevents_loop_and_unlocks_on_next_other_crit(clo
 
     # 2. Another skill (Fireball) crits -> sequence complete!
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fireball", "hits": [[-1, 5, 25000]]}, ME)
-    assert sb.available_to_channel_without_penalty is True
+    assert elf_fire(sb).available_to_channel_without_penalty is True
     assert sb.combos.chain.fire_impact_crit is False
 
 
@@ -1545,7 +1545,7 @@ def test_pyroblast_selected_on_moderate_hp_target(clock: Clock) -> None:
     g = Game(clock, ELF, ["Elven Fire", "Blazing Combo"], version=28)
     b = Bot(g)
     sb = combat.SkillBook(as_parts(b))
-    sb.available_to_channel_without_penalty = True
+    elf_fire(sb).available_to_channel_without_penalty = True
 
     # Monster with 33,000 HP (typical Skull Cave mob after initial hit)
     mob = {"id": -5, "x": 54, "y": 50, "hp": 33000, "maxhp": 60000, "name": "Skeleton", "kind": "monster", "side": 1}

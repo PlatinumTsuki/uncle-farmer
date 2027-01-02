@@ -9,7 +9,7 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
-from conftest import ME, Bot, Clock, Game, as_parts
+from conftest import ME, Bot, Clock, Game, as_parts, elf_fire
 from test_classplay import SoundGame
 
 from unclefarmer.engine import combat, elf_combos
@@ -232,16 +232,16 @@ def test_the_heal_and_the_points_are_worked_out_again(clock: Clock) -> None:
 # ---------------------------------------------------------------- combos, the Elf's chain, the Assassin
 def test_what_the_elfs_casts_set_up_stays(clock: Clock) -> None:
     g, b, sb = book(clock, ELF, ["Blazing Combo"])
-    combos, chain = sb.combos, sb.chain
+    combos, chain = sb.combos, elf_fire(sb).chain
     assert combos is not None and chain is not None
-    sb.available_to_channel_without_penalty = True
+    elf_fire(sb).available_to_channel_without_penalty = True
     combos.primed["Pyroblast"] = float("inf")
     combos.built, combos.streak = 4, 2
     said(b)
     g.skills = ["Pyroblast", "Fireball", "Fire Impact"]
     sb.reread()
-    assert sb.combos is combos and sb.chain is chain
-    assert sb.available_to_channel_without_penalty and combos.primed == {"Pyroblast": float("inf")}
+    assert sb.combos is combos and elf_fire(sb).chain is chain
+    assert elf_fire(sb).available_to_channel_without_penalty and combos.primed == {"Pyroblast": float("inf")}
     assert (combos.built, combos.streak) == (4, 2)
 
 
@@ -249,12 +249,12 @@ def test_blazing_combo_taken_off_frees_no_channel(clock: Clock) -> None:
     g, _b, sb = book(clock, ELF, ["Blazing Combo"])
     combos = sb.combos
     assert combos is not None
-    sb.available_to_channel_without_penalty = True
+    elf_fire(sb).available_to_channel_without_penalty = True
     combos.primed["Pyroblast"] = float("inf")
     g.talents = []
     sb.reread()
     assert sb.talents == frozenset()
-    assert not sb.available_to_channel_without_penalty and not combos.primed
+    assert not elf_fire(sb).available_to_channel_without_penalty and not combos.primed
     assert not any(r["talent"] == elf_combos.BLAZING_COMBO for r in combos.rules)
 
 
@@ -263,7 +263,7 @@ def test_the_combos_switched_off_leave_no_freed_channel(clock: Clock) -> None:
     sb.restore_channel("Pyroblast")
     b.p["use_combos"] = False
     sb.reread()
-    assert sb.combos is None and not sb.available_to_channel_without_penalty
+    assert sb.combos is None and not elf_fire(sb).available_to_channel_without_penalty
 
 
 @pytest.mark.parametrize("keyed", [["Retribution", "Divine Nova"],                  # no combos at all before

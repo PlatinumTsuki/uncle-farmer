@@ -1650,9 +1650,8 @@ class FightingMixin(Parts):
             return False              # old damage, or the world already shows more HP
         rate = tracker.struck_rate(f.mid)
         cast = (skill or {}).get("cast") or 0.0
-        if skill is not None and f.sb is not None and combat.elf_combos.unpenalized(
-                skill, f.sb.available_to_channel_without_penalty):
-            cast = 0.0
+        if skill is not None and cast and f.sb is not None and f.sb.unpenalized(skill):
+            cast = 0.0                # a channel a combo freed of its channel: instant
         return rate is not None and hp / rate < self.FIRST_HIT + cast
 
     def _on_page_one(self, sb: Any) -> bool:
@@ -1664,14 +1663,14 @@ class FightingMixin(Parts):
         """Send a follow key, a picked skill, or a profile attack at a valid target."""
         sb, p = f.sb, self.p
         f.press_block = None
-        unpenalized = sb is not None and getattr(sb, "available_to_channel_without_penalty", False)
+        freed = sb is not None and getattr(sb, "channel_freed", False)
         # near a danger zone, and keeping our distance from a boss, a follow attack stands still (the
         # client would walk us to the monster)
         stand = (self.keys_walk() and not extended
                  and (f.keeping or hazards.stand_still_to_hit(as_bot(self), f.snap, f.m, f.dist <= f.rng + 0.5)))
         walking_in = f.follow and not stand and f.dist > f.rng + 0.5 and not extended
         follow_key = sb.follow_key() if sb is not None and walking_in else None
-        if follow_key and not unpenalized:
+        if follow_key and not freed:      # (a freed channel is pressed, not walked in with)
             return self._fight_follow(f, follow_key)
         if sb is not None and (teamheal.look_after(as_bot(self), f.snap) or pets.heal_in_fight(as_bot(self), f.snap)):
             return None       # this press healed a teammate (while following) or the pet

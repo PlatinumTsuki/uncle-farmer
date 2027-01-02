@@ -14,8 +14,8 @@ import pytest
 
 from unclefarmer.clock import CLOCK
 from unclefarmer import paths, settings
-from unclefarmer.engine import combat
-from conftest import as_parts, stand_in, Clock
+from unclefarmer.engine import combat, elf_combos
+from conftest import as_parts, elf_fire, stand_in, Clock
 from collections.abc import Callable, Sequence
 from typing import Any
 from unclefarmer.engine.combat import SkillBook
@@ -178,7 +178,8 @@ def test_follow_key_keeps_channels_in_the_reserved_picker() -> None:
     pyro = skill("Pyroblast", role="single_target", key="m")
     s = pinned(sb(slots={0: [base, pyro]}), page=0)
     assert s.follow_key() == "j"
-    s.available_to_channel_without_penalty = True
+    s.fire = elf_combos.ElfFire(s)
+    elf_fire(s).available_to_channel_without_penalty = True
     assert s.follow_key() == "j"
 
 
@@ -186,7 +187,8 @@ def test_follow_key_falls_back_to_base_attack_when_pyroblast_on_other_page() -> 
     base = skill("Fireball", role="base_attack", key="j")
     pyro = skill("Pyroblast", role="single_target", key="m")
     s = pinned(sb(slots={0: [base], 1: [pyro]}), page=0)
-    s.available_to_channel_without_penalty = True
+    s.fire = elf_combos.ElfFire(s)
+    elf_fire(s).available_to_channel_without_penalty = True
     assert s.follow_key() == "j"
 
 
@@ -194,7 +196,8 @@ def test_follow_key_falls_back_to_base_attack_when_pyroblast_disallowed() -> Non
     base = skill("Fireball", role="base_attack", key="j")
     pyro = skill("Pyroblast", role="single_target", key="m", use="never")
     s = pinned(sb(slots={0: [base, pyro]}), page=0)
-    s.available_to_channel_without_penalty = True
+    s.fire = elf_combos.ElfFire(s)
+    elf_fire(s).available_to_channel_without_penalty = True
     assert s.follow_key() == "j"
 
 

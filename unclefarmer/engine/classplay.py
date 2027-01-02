@@ -33,6 +33,9 @@ A profile holds what the skill texts alone can't say:
   ice            the Mage's ice (mage.MageIce: what its freezes hold still, Frost Nova to make
                  room, its spikes, its shield, the arrow it opens with), made for a book of that
                  class, combos on or off.
+  fire           the Elf's free channel (elf_combos.ElfFire: which of combo_channels a freed one
+                 is, how it is pressed and kept, Ignition before it), made for a book of that
+                 class, combos on or off.
   spare_inside   every_fight skills that in a dungeon wait for a hard fight, as the general rule has
                  them: their long cooldown is kept for the bosses (Winter Horn).
   combo_channels channels a combo of the class can free of their channel (the Elf's Blazing Combo
@@ -73,7 +76,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .assassin import Play as AssassinPlay
-from .elf_combos import BLAZING_STORM, CHANNEL_SKILLS, ELF_RULES, IGNITION, PYROBLAST, ElfChain
+from .elf_combos import BLAZING_STORM, CHANNEL_SKILLS, ELF_RULES, IGNITION, PYROBLAST, ElfChain, ElfFire
 from .mage import MAGE_RULES, MageIce
 
 Rule = dict[str, Any]
@@ -139,6 +142,7 @@ class ClassPlay:
     combo_least: Mapping[str, int] = field(default_factory=dict[str, int])
     flight: tuple[tuple[str, str], ...] = ()
     ice: type[MageIce] | None = None
+    fire: type[ElfFire] | None = None
     unheard: tuple[str, ...] = ()
     spare_inside: tuple[str, ...] = ()
 
@@ -182,6 +186,7 @@ ELF = ClassPlay(
     wants_on_keys=((IGNITION, (PYROBLAST, BLAZING_STORM)),),
     combos=ELF_RULES,
     module=ElfChain,
+    fire=ElfFire,
     combo_channels=CHANNEL_SKILLS,
     flight=(("Magic Shield", AT_ONCE), ("Invisibility", HIDE)),     # (hidden, the boss loses us)
 )

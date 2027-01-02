@@ -70,8 +70,6 @@ BURST_EARLY = 0.15       # with press_burst, start pressing this long before the
 BURST_GAP = 0.05         # ... and press again this often until the game casts it
 SLOT_GAP = 0.08          # the same through agent 45's `slot`: a key's 30 ms hold plus BURST_GAP, so the
                          # server gets no more cast requests (OUT op=15, one per press) than from keys
-CHANNEL_RETRIES = 2        # a free channel no press of which cast is pressed again this often
-FREE_MARGIN = 0.3          # ... and pressed for this much less than the global cooldown (free_burst_time)
 BURST_MAX = 1.2          # ... for at most this long (out of range, no target: the cast never comes)
 TRUST_MARGIN = 0.3       # a press taken as cast (unheard) goes on this long past the global cooldown's end...
 TRUST_GCD = 1.5          # ... which, not yet measured, is taken as the longest seen (a Sorceress)
@@ -472,13 +470,8 @@ class SkillBook:
     _page_at = 0.0
     _uses_points: bool
     _healer: Skill | None
-    _pending_channelling = False
-    _available_to_channel_without_penalty = False
-    _saving_pyroblast_for_next = False
-    _last_pack_size = 1      # the monsters the Elf's freed channel is chosen by (_channel_pack)
     burst_pick = False      # a pick under way whose press the fight repeats until the game casts it
-    channel_retries = 0      # times the free channel of now was given back after a burst that cast nothing
-    channel_due = 0.0        # when such a channel is given back, no report of its cast still to come (0: none)
+    fire: elf_combos.ElfFire | None = None       # the Elf's free channel (_take)
     page_two: list[str]          # skill_page_one: the page-2 skills left alone (_read_slots)
 
     def __init__(self, bot: Parts, *, game_folder: str | None = None, both_pages: bool = False,
@@ -531,8 +524,6 @@ class SkillBook:
         # The agent keeps our last 256 casts and a new book reads them all once: the field log
         # takes only the casts from its making on, so no cast goes there twice.
         self.born = clock_for(self.b).time()
-        self._pending_channelling = False
-        self._available_to_channel_without_penalty = False
         self.load()
 
     @property
@@ -540,106 +531,38 @@ class SkillBook:
         """The profile of our class (classplay.py): how it fights, its own skill rules and sounds."""
         return classplay.of(self.cls)
 
-    @property
-    def chain(self) -> elf_combos.ElfChain | None:
-        """Our class's combo module (the Elf's fire chain, classplay module), while combos are on."""
-        combos: Any = getattr(self, "combos", None)       # (a test's book may hold a stand-in)
-        chain: elf_combos.ElfChain | None = getattr(combos, "chain", None)
-        return chain
-
-    # The Elf chain's state as the picker sees it: the chain's own while there is one, else kept here.
-    @property
-    def pending_channelling(self) -> bool:
-        chain = self.chain
-        return chain.pending_channelling if chain is not None else self._pending_channelling
-
-    @pending_channelling.setter
-    def pending_channelling(self, value: bool) -> None:
-        self._pending_channelling = value
-        chain = self.chain
-        if chain is not None:
-            chain.pending_channelling = value
-
-    @property
-    def available_to_channel_without_penalty(self) -> bool:
-        chain = self.chain
-        return chain.available_to_channel_without_penalty if chain is not None else self._available_to_channel_without_penalty
-
-    @available_to_channel_without_penalty.setter
-    def available_to_channel_without_penalty(self, value: bool) -> None:
-        self._available_to_channel_without_penalty = value
-        chain = self.chain
-        if chain is not None:
-            chain.available_to_channel_without_penalty = value
-
-    @property
-    def saving_pyroblast_for_next(self) -> bool:
-        chain = self.chain
-        return chain.saving_pyroblast_for_next if chain is not None else self._saving_pyroblast_for_next
-
-    @saving_pyroblast_for_next.setter
-    def saving_pyroblast_for_next(self, value: bool) -> None:
-        self._saving_pyroblast_for_next = value
-        chain = self.chain
-        if chain is not None:
-            chain.saving_pyroblast_for_next = value
-
-    def _freed_channel(self, v: _PickView, skills: list[Skill], wanted: list[Skill]) -> Skill | None:
-        """The channel a combo freed, to press now: the one the pack calls for (ElfChain.channel_name),
-        the other one left out of this pick; None with no channel freed. With no Blazing Storm to press
-        and a dying target with others round it, the freed Pyroblast is kept for the next."""
-        chain = self.chain
-        if chain is None or not self.available_to_channel_without_penalty:
-            return None
-        required = chain.channel_name()
-        skills[:] = [s for s in skills if s["name"] not in self.class_play.combo_channels or s["name"] == required]
-        wanted[:] = [s for s in wanted if s["name"] not in self.class_play.combo_channels or s["name"] == required]
-        channel = chain.channel_pick(lambda name: next((s for s in skills
-                                                        if s["name"] == name and v.in_range(s)), None))
-        if channel and v.pack >= 2 and self._lacks_storm(v):
-            channel = self._adjust_pyroblast_target(channel, v.target, v)
-        return channel
-
-    def _lacks_storm(self, v: _PickView) -> bool:
-        """No Blazing Storm for the bot to press: on no key, set to Never, or on a page that can't be
-        turned to. The Elf's freed channel is then Pyroblast, whatever the pack."""
-        storm = next((s for pg in self.pages(v.up) for s in self.slots.get(pg, [])
-                      if s["name"] == elf_combos.BLAZING_STORM), None)
-        return storm is None or not self.allowed(storm, self.low_hp(v.me))
-
-    def _channel_pack(self, v: _PickView) -> int:
-        """The monsters the Elf's freed channel is chosen by (ElfChain.channel_name): those Blazing Storm
-        would hit, counted by its shape as for any area skill (an arc 20 yards out, 180 degrees wide).
-        With no Blazing Storm to press (_lacks_storm), one. No Elf: the pack."""
-        if self.chain is None:
-            return v.pack
-        if self._lacks_storm(v):
-            return 1
-        storm = self.skill(elf_combos.BLAZING_STORM)
-        return v.area_hits(storm) if storm is not None else 1
-
     def _swing_breaks(self, s: Skill, now: float) -> bool:
-        """A channel a monster's next swing would break before it ends (channel_safe). The Elf's
-        combo channels keep their own rules (Blazing Combo makes them instant), and an unpenalized
-        one has no channel to break."""
+        """A channel a monster's next swing would break before it ends (channel_safe). A combo's
+        channels (classplay combo_channels) keep their own rules: they are pressed only once freed,
+        and then have no channel to break."""
         if not s.get("cast") or s.get("role") in NEVER:
             return False
         if s["name"] in self.class_play.combo_channels:
             return False
-        if self.unpenalized(s):
-            return False
         return not self.channel_safe(s, now)
 
+    # The class's free channel (the Elf's, elf_combos): what the picker, the fight and the walk ask.
     def unpenalized(self, s: Skill) -> bool:
-        """One of the class's combo channels while a combo has freed it of its channel (Pyroblast
-        after Blazing Combo): instant and ready, with the range it always has."""
-        return s.get("name") in self.class_play.combo_channels and self.available_to_channel_without_penalty
+        """A channel a combo has freed of its channel just now: instant and ready, with the range it
+        always has."""
+        return self.fire is not None and self.fire.unpenalized(s)
+
+    @property
+    def channel_freed(self) -> bool:
+        """Such a channel is ours to press."""
+        return self.fire is not None and self.fire.available_to_channel_without_penalty
 
     def _channeling_restricted(self, s: Skill) -> bool:
-        if s["name"] in self.class_play.combo_channels:
-            return not self.available_to_channel_without_penalty
-        chain = self.chain
-        return chain is not None and chain.channeling_restricted(s)
+        return self.fire is not None and self.fire.restricted(s)
+
+    def free_burst_time(self) -> float:
+        """How long to keep pressing a freed channel."""
+        return self.fire.free_burst_time() if self.fire is not None else BURST_MAX
+
+    def restore_channel(self, name: str) -> None:
+        """No press of the free channel cast: ours again, once no late report of it can come."""
+        if self.fire is not None:
+            self.fire.restore_channel(name)
 
     def _read_slots(self, attack_keys: dict[str, int], names: dict[int, str], info: dict[str, Skill],
                     keys: list[str]) -> None:
@@ -725,6 +648,19 @@ class SkillBook:
         modes = self.b.a.json("mem modes")
         return modes.get("swap_attack") if json.is_object(modes) else None
 
+    def _take_class(self, cls_before: str | None) -> None:
+        """The objects of our class's own play (classplay ice, fire), made for a book of that class and
+        kept on a reread: what they hold still stands."""
+        ice, fire = self.class_play.ice, self.class_play.fire
+        if ice is None:
+            self.ice = None
+        elif self.ice is None or self.cls != cls_before:
+            self.ice = ice(self)
+        if fire is None:
+            self.fire = None
+        elif self.fire is None or self.cls != cls_before:
+            self.fire = fire(self)
+
     def _take(self, sk: dict[str, Any], keys: list[str], page_key: str, swap: Any) -> None:
         """The book made from a `mem skills` answer: at the start (load), and again after a pause
         (reread)."""
@@ -737,11 +673,7 @@ class SkillBook:
         know = knowledge()
         learned = set(names.values())
         self.cls = max(know, key=lambda c: len(learned & {s["name"] for s in know[c]}), default=None)
-        ice = self.class_play.ice
-        if ice is None:
-            self.ice = None
-        elif self.ice is None or self.cls != cls_before:
-            self.ice = ice(self)          # (kept on a reread: what it holds still stands)
+        self._take_class(cls_before)
         info: dict[str, Skill] = {s["name"]: s for s in know.get(self.cls or "", [])}
         if page_key != self.page_key:
             self.page_key, self.can_flip = page_key, True     # (a key that couldn't be sent may now be)
@@ -788,7 +720,8 @@ class SkillBook:
             else:
                 # (the class's own order, not the talents' combos: it stays with "Use the combos" off)
                 self.play = play(self, talents)
-            self._tell_channels_left_out()
+            if self.fire is not None:
+                self.fire.tell_left_out(self._say)
 
     def _take_combos(self, talents: set[str], same_class: bool) -> None:
         """The talents' combos for the skills now on keys. Those already running keep what the casts set
@@ -807,28 +740,8 @@ class SkillBook:
             if not (combos.rules or combos.bonus or self.class_play.module is not None):
                 combos = None
         self.combos = combos
-        chain = self.chain
-        if chain is None:
-            self._pending_channelling = self._available_to_channel_without_penalty = False
-            self._saving_pyroblast_for_next = False
-            self.channel_due = 0.0
-        elif not chain.has_talent(elf_combos.BLAZING_COMBO):
-            chain.reset_chain()           # no Blazing Combo any more: no channel is freed
-            self.channel_due = 0.0
-
-    def _tell_channels_left_out(self) -> None:
-        """A class channel that only a combo frees (the Elf's Pyroblast and Blazing Storm) is never pressed
-        without that combo, whatever its use is set to: said when the skills are read, so that "Whenever it's
-        ready" isn't believed."""
-        chain = self.chain
-        if chain is not None and chain.has_talent(elf_combos.BLAZING_COMBO):
-            return
-        for row in self.slots.values():
-            for x in row:
-                if x["name"] in self.class_play.combo_channels and x.get("use") == "ready":
-                    self._say(_("{skill} is left out although set to Whenever it's ready: it is only cast "
-                                "with the Blazing Combo talent and \"Use the combos of the activated talents\" "
-                                "ticked", skill=x["name"]), speak=True)
+        if self.fire is not None:
+            self.fire.combos_taken()
 
     def reaches(self, s: Skill, dist: float) -> bool:
         """Whether this skill's own range reaches a target that far away. A cast from past it is
@@ -959,7 +872,7 @@ class SkillBook:
                    for row in self.slots.values() for x in row)
 
     def ready(self, s: Skill, now: float) -> bool:
-        if s["name"] in self.class_play.combo_channels and self.available_to_channel_without_penalty:
+        if self.unpenalized(s):
             return True
         if self._no_magic_for(s, now):
             return False
@@ -979,7 +892,7 @@ class SkillBook:
         x = self.skill(name)
         if x is None or x.get("use") == "never":
             return False
-        if x["name"] in self.class_play.combo_channels and self.available_to_channel_without_penalty:
+        if self.unpenalized(x):
             return True
         return at - self.used.get(self.cd_group(x), 0) >= self._cooldown(x) + 0.3
 
@@ -1104,32 +1017,6 @@ class SkillBook:
                    and self.ready(s, now) and self.reaches(s, dist)
                    for pg in self.pages(up) for s in self.slots.get(pg, []))
 
-    def free_burst_time(self) -> float:
-        """How long to keep pressing a channel a combo freed of its channel. It is instant, and pressed
-        for less than the global cooldown its own cast starts, so a second one, channelled, can't follow."""
-        now = clock_for(self.b).time()
-        gcd = self.gcd() * (self.combos.gcd_factor(now) if self.combos else 1.0)
-        return min(BURST_MAX, max(BURST_GAP, gcd - FREE_MARGIN))
-
-    def restore_channel(self, name: str) -> None:
-        """No press of the free channel cast (a stun, a silence, the monster gone): the game still holds
-        it, and pressing had taken it from us. Given back, CHANNEL_RETRIES times at most, and only when
-        no report of it has come PENDING_CAST_WINDOW after the press (_give_back_channel): on a lagging
-        game it was cast all the same, and pressed again then it would be channelled."""
-        now = clock_for(self.b).time()
-        again = self.channel_retries < CHANNEL_RETRIES
-        if again:
-            self.channel_retries += 1
-            self.channel_due = self.pending.get(name, now) + PENDING_CAST_WINDOW
-        applog.field({"kind": "free_channel", "who": getattr(self.b, "character", None),
-                      "ms": int(now * 1000), "skill": name, "cast": False, "again": again})
-
-    def _give_back_channel(self) -> None:
-        """The wait restore_channel set is over and no report of the channel came: it is ours again."""
-        if self.channel_due and clock_for(self.b).time() >= self.channel_due:
-            self.channel_due = 0.0
-            self.available_to_channel_without_penalty = True
-
     def refuse(self, name: str, now: float) -> None:
         """A whole burst of presses and the game cast nothing: most often a skill that spends rage
         or combos we don't have yet (Execute, Whirlwind Slash). Picked again at once, it would take
@@ -1173,7 +1060,8 @@ class SkillBook:
         for row in deaths:
             if len(row) >= 2 and isinstance(row[0], int) and row[0] < 0 and isinstance(row[1], (int, float)):
                 self._note_downed([[row[0], 0]], row[1] / 1000.0)
-        self._give_back_channel()       # (after the reports: one that has just come in says it was cast)
+        if self.fire is not None:
+            self.fire.give_back()       # (after the reports: one that has just come in says it was cast)
         self.read_sounds()
 
     def _silent_on_keys(self) -> set[str]:
@@ -1459,15 +1347,13 @@ class SkillBook:
     def _tell_combos(self, name: str, t: float, target: int | None, crit: bool, touched: int | None,
                      info: Skill) -> None:
         """The combos hear one of our casts, after its cooldown started (a critical hit may end it again:
-        Wisdom, Divine Nova). A free channel cast, or newly freed, starts its count of tries again, and
-        none is waiting to be given back any more."""
+        Wisdom, Divine Nova), and the class's free channel after them."""
         if not self.combos:
             return
-        free = self.available_to_channel_without_penalty
+        free = self.channel_freed
         self.combos.cast(name, t, target, crit, touched, info)
-        if name in self.class_play.combo_channels or (not free and self.available_to_channel_without_penalty):
-            self.channel_retries = 0
-            self.channel_due = 0.0
+        if self.fire is not None:
+            self.fire.heard(name, free)
 
     def _answers_press(self, name: str, t: float) -> bool:
         """Is a report of `name` whose hits all carry the burn mark (8) the answer to our press of it?
@@ -2225,12 +2111,7 @@ class SkillBook:
         once, before the cooldown ends, is simply refused."""
         if not self.confirm:
             return 0.0
-        pending_wait = 0.0
-        if self.class_play.combo_channels and self.available_to_channel_without_penalty:
-            gcd = self.gcd() * (self.combos.gcd_factor(now) if self.combos else 1.0)
-            pending_wait = max((t + gcd - now for name, t in self.pending.items()
-                                if name not in self.class_play.releases and not (self.skill(name) or {}).get("no_gcd")),
-                               default=0.0)
+        pending_wait = self.fire.press_wait(now) if self.fire is not None else 0.0
         if self.ice is not None:
             pending_wait = max(pending_wait, self.ice.channel_left(now))    # (an arrow still being channelled)
         if self.press_confirmed:
@@ -2357,11 +2238,8 @@ class SkillBook:
             self.__dict__.get("buff_tried", {}).pop(name, None)
         if self.trusted is not None and self.trusted[0] == name:
             self.trusted = None           # (this press waits for its report, as any other)
-        if choice["name"] in self.class_play.combo_channels:
-            self.available_to_channel_without_penalty = False
-            if self.combos:
-                for channel in self.class_play.combo_channels:
-                    self.combos.primed.pop(channel, None)
+        if self.fire is not None:
+            self.fire.on_press(choice["name"])
         if choice["name"] not in self.class_play.releases and not choice.get("no_gcd"):
             # (a press outside the global cooldown leaves the attack's press timing alone)
             self.last_press = now
@@ -2416,18 +2294,6 @@ class SkillBook:
             return None
         return self.press_support(h, now)
 
-    def _pyroblast_wasted_on(self, target: dict[str, Any], v: _PickView) -> bool:
-        return elf_combos.pyroblast_wasted_on(self, target, v)
-
-    def _switch_target(self, new_tid: int | None) -> None:
-        """Handle target transition, preserving combo state across targets."""
-        self.target_id = new_tid
-
-    def _adjust_pyroblast_target(self, choice: Skill | None, target: dict[str, Any], v: _PickView) -> Skill | None:
-        if not self.class_play.combo_channels:
-            return choice         # (a class whose combos free no channel has nothing to save)
-        return elf_combos.adjust_pyroblast_target(self, choice, v, lambda: self._pyroblast_wasted_on(target, v))
-
     def pick(self, snap: dict[str, Any], target: dict[str, Any], *,
              target_check: Callable[[Skill], bool] | None = None, burst: bool = False) -> Press | str | None:
         """(key, skill name) to press now, or None to fall back to the profile's attack keys. burst: the
@@ -2451,7 +2317,7 @@ class SkillBook:
         me = snap["self"]
         # (strikers_within, emergency's control skills: only while this look is fresh, never between fights)
         self.last_look, self.last_target, self.last_look_at = snap, target, now
-        self._switch_target(target.get("id"))
+        self.target_id = target.get("id")
         self.read_casts(me["id"])
         if self.gcd_wait(now):
             # A panic button outside the global cooldown (Concentrated Will, Summon Spirit) still
@@ -2471,18 +2337,18 @@ class SkillBook:
         self._last_big = tgt_big
         waiting = self._waiting(now)
         skills = [s for s in skills if not self.held_back(s, tgt_big) and s["name"] not in waiting]
-        ignition = next((s for s in skills if s["name"] in self.class_play.releases), None)
-        if ignition is not None:
-            skills.remove(ignition)
+        # a skill that spends what others built (classplay releases) only goes with the attack it spends on
+        release = next((s for s in skills if s["name"] in self.class_play.releases), None)
+        if release is not None:
+            skills.remove(release)
         if not skills and not wanted:
             return self.support(me, now, fight=(tgt_big, near_target))
         v = _PickView(self, snap, target, skills, up, now)
         v.big = tgt_big
         self._keep_for_packs(v)
-        self._last_pack_size = self._channel_pack(v)
-        channel = self._freed_channel(v, skills, wanted)
+        channel = self.fire.freed_pick(v, skills, wanted) if self.fire is not None else None
         if channel:
-            return self._press_pick(channel, skills, up, now, v.in_range, ignition=ignition,
+            return self._press_pick(channel, skills, up, now, v.in_range, release=release,
                                     target_check=target_check)
         mine = self.support(me, now, fight=(tgt_big, near_target))
         if mine:
@@ -2491,8 +2357,8 @@ class SkillBook:
         # ranged class with a monster on top of it: jump away
         choice = (self._trouble_choice(v) or (self.ice.room(v) if self.ice is not None else None)
                   or self._kite_choice(v))
-        # Fire Impact follow-ups and unlocked channels go before the player's ready attacks.
-        if not choice and self.combos and (self.pending_channelling or self.available_to_channel_without_penalty):
+        # a free channel on its way (the Elf's fire chain) goes before the player's ready attacks
+        if not choice and self.combos and self.fire is not None and self.fire.under_way():
             elements = self.points(now) if self.class_play.resource == "elements" else None
             choice = self.combos.pick(skills, target, now, v.in_range, elements)
         # the player's own: skills set to "whenever ready" go before the bot's choices
@@ -2512,10 +2378,11 @@ class SkillBook:
             worth = functools.partial(self.ice.filler_worth, now=now) if self.ice is not None else None
             choice = self.combos.filler(self.combos.before(choice, skills, v.in_range), skills, v.in_range,
                                         worth)
-        choice = self._adjust_pyroblast_target(choice, target, v)
+        if self.fire is not None:
+            choice = self.fire.adjust(choice, target, v)
         if not choice:
             return None
-        press = self._press_pick(choice, skills, up, now, v.in_range, ignition=ignition, target_check=target_check)
+        press = self._press_pick(choice, skills, up, now, v.in_range, release=release, target_check=target_check)
         self._note_counted(choice, v, press, now)
         return press
 
@@ -2805,10 +2672,11 @@ class SkillBook:
         return rule is not None and rule.kind == "pack_only"
 
     def _press_pick(self, choice: Skill, skills: list[Skill], up: int, now: float,
-                    in_range: Callable[[Skill], bool], *, ignition: Skill | None = None,
+                    in_range: Callable[[Skill], bool], *, release: Skill | None = None,
                     target_check: Callable[[Skill], bool] | None = None) -> Press | None:
         """Get the chosen skill's page (bring; else the best of its kind on this page) and record the
-        press: (key, name), or None."""
+        press: (key, name), or None. release: the skill that spends what others built, which may go
+        just before the choice."""
         if choice["page"] != up and not self.bring(choice["page"]):
             # can't reach it: the best of the same kind on this page, else nothing special
             same = [s for s in skills if s["page"] == up and s.get("role") == choice.get("role") and in_range(s)]
@@ -2820,23 +2688,16 @@ class SkillBook:
             choice = max(same, key=lambda s: damage_rate(
                 s, weight(s), gcd, unpenalized=self.unpenalized(s),
             ))
-        chain = self.chain
-        if (choice["name"] in self.class_play.combo_channels and chain is not None
-                and choice["name"] != chain.channel_name()):
+        if self.fire is not None and self.fire.other_channel(choice):
             return None
         if target_check is not None and choice.get("role") not in CALM_ROLES and not target_check(choice):
             return None
         # Resolve the attack's page first: a failed flip may have changed the planned skill.
-        if (ignition is not None and self.combos and chain is not None and in_range(ignition)
-                and (not self.b.p.get("points_key") or self.points(now) is not None)
-                and chain.ignition_before(choice, self.points(now) if self.class_play.resource == "elements" else None)
-                and (ignition["page"] == choice["page"] or self.bring(ignition["page"]))):
-            if ignition["page"] != choice["page"] and target_check is not None and not target_check(choice):
+        if release is not None and self.fire is not None:
+            first = self.fire.release_first(choice, release, now, in_range, target_check)
+            if first is None:
                 return None
-            for channel in self.class_play.combo_channels:
-                self.combos.primed.pop(channel, None)
-            self.combos.primed[choice["name"]] = float("inf")
-            choice = ignition
+            choice = first
         if self._channeling_restricted(choice):
             return None
         self.pressed(choice, clock_for(self.b).time())

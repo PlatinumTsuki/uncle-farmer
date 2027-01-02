@@ -33,7 +33,7 @@ from unclefarmer.engine.botparts.keys import KeysMixin
 from unclefarmer.engine.botparts.walking import WalkingMixin
 from unclefarmer.engine.kills import KillTracker
 from collections.abc import Callable, Iterable, Iterator
-from conftest import Bot as PickerBot, Clock as PickerClock, Game as PickerGame, as_kind, as_parts, stand_in
+from conftest import Bot as PickerBot, Clock as PickerClock, Game as PickerGame, as_kind, as_parts, elf_fire, stand_in
 from unclefarmer.engine.combat import Press, SkillBook
 from contextlib import AbstractContextManager
 
@@ -136,7 +136,7 @@ class Pick:
         self.confirm, self.want_follow, self.ok, self.cls = confirm, want_follow, ok, cls
         self._ready, self._pick = ready, pick
         self._follow_key, self.casts_done = follow_key, casts
-        self.available_to_channel_without_penalty: bool = False
+        self.channel_freed: bool = False
         self.info = info or {}
         self.press_confirmed = False
         self.picked: list[Any] = []
@@ -146,6 +146,9 @@ class Pick:
 
     def skill(self, name: str) -> dict[str, Any] | None:
         return self.info.get(name)
+
+    def unpenalized(self, s: dict[str, Any]) -> bool:
+        return self.channel_freed and s.get("name") in ("Pyroblast", "Blazing Storm")
 
     def leap_for(self, dist: float, now: float) -> dict[str, Any] | None:
         return None               # no leap to reach (tests/test_leap_reach.py has those)
@@ -2204,7 +2207,7 @@ def test_hit_until_down_presses_the_follow_key_while_walking_in(clock: Clock) ->
 def test_hit_until_down_allows_sb_pick_when_unpenalized(clock: Clock) -> None:
     b = until_bot(profile(attack_range=4.0, no_damage_timeout=999, no_damage_casts=999))
     p = Pick(want_follow=True, pick=("m", "Pyroblast"), follow_key="F")
-    p.available_to_channel_without_penalty = True
+    p.channel_freed = True
     b.skillbook = as_kind(SkillBook, p)
     b.follow_ok = True
     b.burst = lambda key, me_id, longest=1.0: (b.keys_pressed.append(key), True)[1]
@@ -2610,11 +2613,11 @@ def test_the_free_channel_is_still_free_between_its_presses(clock: Clock, others
         # (dead before a channelled cast could land, not before an instant one)
         tracker.struck_rate = lambda mid: mob["hp"] / (b.FIRST_HIT + 2.0)  # type: ignore[attr-defined]
         b.kill_tracker = as_kind(KillTracker, tracker)
-    book.available_to_channel_without_penalty = True
+    elf_fire(book).available_to_channel_without_penalty = True
     book.pressed(pyroblast, clock.now)
     assert b._fight_burst(f, book, (pyroblast["key"], "Pyroblast")) is False
     assert len(presses) >= 5 and book.press_confirmed and b.skip == {}
-    assert book.channel_retries == 0 and not book.channel_due and "Pyroblast" not in book.refused
+    assert elf_fire(book).channel_retries == 0 and not elf_fire(book).channel_due and "Pyroblast" not in book.refused
 
 
 def test_the_free_channel_is_not_pressed_past_its_range(clock: Clock) -> None:
@@ -2639,14 +2642,14 @@ def test_the_free_channel_is_not_pressed_past_its_range(clock: Clock) -> None:
     b.entities = [mob]
     f = fighting._Fight(b, mob)
     b.fight_position(f, b.snap())
-    book.available_to_channel_without_penalty = True
+    elf_fire(book).available_to_channel_without_penalty = True
     book.pressed(pyroblast, clock.now)
     assert b._fight_burst(f, book, (pyroblast["key"], "Pyroblast")) is False
     assert len(presses) == 1 and f.press_block == "wait" and "Pyroblast" not in book.refused
-    assert book.channel_due                                   # given back once no report can come
+    assert elf_fire(book).channel_due                                   # given back once no report can come
     clock.advance(combat.PENDING_CAST_WINDOW)
     book.read_casts(ME)
-    assert book.available_to_channel_without_penalty
+    assert elf_fire(book).available_to_channel_without_penalty
 
 
 _DOT_FOLLOW_CASES = [
