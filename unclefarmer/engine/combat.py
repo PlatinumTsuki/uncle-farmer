@@ -66,7 +66,10 @@ CONE_SLACK = 5.0         # degrees past the arc's edge still counted: positions 
 LEAD = 0.1               # press this much before the cooldown ends: the press still travels to the server
 RETRY = 0.3              # a press the game didn't cast (sent too early, lost) is pressed again this soon
 PENDING_CAST_WINDOW = 1.5 # seconds a skill waits for confirmation, plus its cast time
-BURST_EARLY = 0.15       # with press_burst, start pressing this long before the cooldown should end
+# casts the game announces under another spelling than its own skill list gives them: unmatched, the press
+# was never confirmed (the Elf's dispel, in every recorded night)
+REPORTED_AS = {"Purifiscation": "Purification"}
+BURST_EARLY = 0.15      # with press_burst, start pressing this long before the cooldown should end
 BURST_GAP = 0.05         # ... and press again this often until the game casts it
 SLOT_GAP = 0.08          # the same through agent 45's `slot`: a key's 30 ms hold plus BURST_GAP, so the
                          # server gets no more cast requests (OUT op=15, one per press) than from keys
@@ -1201,6 +1204,7 @@ class SkillBook:
     def _fold_cast(self, c: dict[str, Any], me_id: int | None) -> None:
         """One cast of ours: its timing, whom it hit, the points it spent or made, its cooldown."""
         name = re.sub(r"^Level \d+ ", "", c["skill"]).strip()
+        name = REPORTED_AS.get(name, name)
         t = c["t"] / 1000.0
         self._note_reported(name)
         # Result flag 8 was taken for a damage-over-time tick and 16 for a heal over time. But the game
@@ -1335,8 +1339,9 @@ class SkillBook:
         self.last_gcd_cast = (name, t)
         self.last_cast = t
         if t >= self.last_press - 0.05:
-            # (a channelled skill's report waits for its channel, which a talent may make shorter than 1 s)
-            if not self.press_confirmed and t - self.last_press < 1.0 and not info.get("cast"):
+            # (the Mage's channel reports once it ends, which a talent may bring under 1 s: that is no trip)
+            channel = self.ice is not None and bool(info.get("cast"))
+            if not self.press_confirmed and t - self.last_press < 1.0 and not channel:
                 # press to cast report: a trip there and back, so the next press can go early by it
                 trips: list[float] = getattr(self, "trips", [])
                 self.trips = (trips + [t - self.last_press])[-15:]

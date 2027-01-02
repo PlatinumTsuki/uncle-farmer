@@ -184,3 +184,30 @@ def test_a_walk_that_stops_trying_gives_back_only_a_freed_channel(clock: Clock) 
     clock.advance(combat.PENDING_CAST_WINDOW)
     book.read_casts(ME)
     assert elf_fire(book).available_to_channel_without_penalty
+
+
+def report(clock: Clock, skill: str, struck: list[int]) -> dict[str, Any]:
+    return {"t": int(clock.now * 1000), "caster": ME, "skill": skill, "hits": [[m, 3, 900] for m in struck],
+            "targets": [[m, 40000] for m in struck]}
+
+
+def test_the_dispel_s_report_is_ours_in_the_game_s_own_spelling(clock: Clock) -> None:
+    # the skill list says "Purification", the cast report the game sends says "Purifiscation"
+    sb, _game, _snap, _mob = elf(clock, ["Fireball", "Purification"])
+    clock.advance(30.0)
+    sb.pressed(sb.skill("Purification") or {}, clock.now)
+    assert "Purification" in sb.pending
+    clock.advance(0.3)
+    sb._fold_cast(report(clock, "Purifiscation", []), ME)
+    assert "Purification" not in sb.pending and sb.press_confirmed
+
+
+def test_a_channel_s_quick_report_still_times_the_trip_to_the_game(clock: Clock) -> None:
+    # only the Mage leaves a channel's report out of the press-to-report time
+    sb, _game, _snap, _mob = elf(clock, ["Fireball", "Pyroblast"])
+    sb.trips = []
+    clock.advance(30.0)
+    sb.pressed(sb.skill("Pyroblast") or {}, clock.now)
+    clock.advance(0.25)
+    sb._fold_cast(report(clock, "Pyroblast", [-5]), ME)
+    assert sb.trips == [pytest.approx(0.25, abs=0.01)]
