@@ -569,7 +569,7 @@ class HealthMixin(Parts):
             self.dead_noted = True
             self.deaths += 1
             self.last_death = self.clock.time()
-            forget = getattr(self.skillbook, "forget_dispels", None)
+            forget = getattr(getattr(self, "skillbook", None), "forget_dispels", None)   # (a test's bot: none)
             if forget is not None:
                 forget(died=True)       # (the debuffs go with us)
             # the XP loser dies on purpose: its own lines say how it goes, a death each time is no news
