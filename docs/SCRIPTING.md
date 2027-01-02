@@ -519,7 +519,7 @@ One script can serve several characters by looking at who runs it:
 
 The game doesn't give the bot the gang's name, so there is no value for it. Write the class with its capital letter. Avoid writing a character's name in a script you share with others.
 
-If one of your scripts already uses one of these names with `set`, it keeps its own value; the same goes for the other values added lately (`xp_left`, the experience card's, and those of `wait_text`, `read_menu` and `read_item`).
+If one of your scripts already uses one of these names with `set`, it keeps its own value. The same goes for `xp_left`, for the experience card's values and for those filled by `wait_text`, `read_menu` and `read_item`.
 
 ### Checking your location
 
