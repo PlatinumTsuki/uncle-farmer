@@ -212,7 +212,7 @@ def test_how_a_wait_text_line_is_read(line: str, pattern: str, where: str, secs:
     "wait_text", 'wait_text ""', 'wait_text "  "', "wait_text from=chat", 'wait_text "a" form=chat',
     "wait_text a from=pm", "wait_text a from=", "wait_text a from=chat from=game", "wait_text a timeout=0",
     "wait_text a timeout=soon", "wait_text a timeout=99999999", "wait_text /(/", 'wait_text "unclosed',
-    "wait_text hello form=chat"])
+    "wait_text hello form=chat", "wait_text /#1 prize/", "wait_text /open"])
 def test_a_wrong_wait_text_is_said_when_the_script_is_read(line: str) -> None:
     assert script.check(line) is not None
 

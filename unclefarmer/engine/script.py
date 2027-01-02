@@ -207,7 +207,7 @@ CHAT_MOST = 300              # characters in one chat line, at most
 WAIT_UNTIL_MOST = 86400.0    # wait_until's timeout: at most a day
 WAIT_UNTIL_LOOK = 0.5        # ... and how often it looks
 SKILL_MODS = ("shift", "alt", "lctrl")     # what the game's skill keys take with them (key page2+...)
-SHEET_FRESH = 120          # seconds a character sheet's MP still counts as "now" (as health.mp_now)
+SHEET_FRESH = 120           # seconds a character sheet's MP still counts as "now" (as health.mp_now)
 
 
 SKIPPED_MOST = 10     # farms in a row skipped as already done: a repeat with nothing left to farm
@@ -1309,7 +1309,9 @@ def _prep_wait_text(node: Node, rest: str, n: int):
 def _wanted_line(line: str, n: int) -> str:
     """The pattern wait_text looks for: /regex/ as it is, any other text (in quotes or not) as the
     words it holds."""
-    if len(line) > 2 and line.startswith("/") and line.endswith("/"):
+    if line.startswith("/"):
+        if len(line) < 3 or not line.endswith("/"):      # (a # outside quotes cut the pattern short)
+            raise ScriptError(n, _(WAIT_TEXT_HOW))
         try:
             re.compile(line[1:-1])
         except re.error as e:
