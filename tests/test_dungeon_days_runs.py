@@ -286,6 +286,14 @@ def test_a_start_after_the_stop_time_without_dungeons_is_refused_as_before(
     assert run.bot is None and run.end_kind == "day_over" and bool(links) == joined
 
 
+def test_a_farm_without_a_map_started_in_a_dungeon_is_not_refused(
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    inside = {"ok": True, "self": {"name": "Hero", "id": 7, "x": 5, "y": 6}, "map": {"id": SURE}}
+    run, _links, _logs = started(monkeypatch, tmp_path, "farm\n", blocked=True, snap=inside)
+    bot: Any = run.bot
+    assert bot is not None and bot.ran and not run.failed and run.end_kind != "day_over"
+
+
 def test_the_drop_time_used_up_at_the_start_is_no_refusal_with_dungeons() -> None:
     g = Game()
     g.spare = -1.0
