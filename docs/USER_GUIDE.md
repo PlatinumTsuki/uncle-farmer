@@ -708,6 +708,20 @@ skills did:
   The third flee within 30 minutes ends the run in town: the map is too hard for the character for
   now. This never happens in a dungeon (its visit can't be left), on a trip or in town.
 
+### A player attacking you
+
+Under **Players who attack me** (Character settings, Fighting), both boxes off by default:
+
+- **Say when a player attacks me**: when a player, or a player's pet, hits the character or is dodged, the
+  bot says "Bob is attacking you", once a minute for each attacker. A pet is named after its owner. A heal
+  or a buff from someone isn't an attack. When the game shows no name, it says "a player is attacking you".
+- **Go to town with the hearthstone when a player attacks me**: on the farming map, the bot leaves the
+  fight and goes to town as for **When HP stays low**, heals, and goes back. The third such departure within
+  30 minutes ends the run in town. Never in a dungeon or a wedding hall, on a trip or in town, and never for
+  a teammate the bot knows of (one it follows or heals).
+
+The bot only notices attacks while it runs; it hits nobody back.
+
 ### Settings for each character
 
 Every character has its own settings.

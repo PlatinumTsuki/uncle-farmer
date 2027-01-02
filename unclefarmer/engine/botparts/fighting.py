@@ -15,7 +15,7 @@ from ...atlaslib import cell_on, crosses_wall
 from ...settings import TARGET_MODES
 from ...i18n import N_, _
 from .. import (assassin, beasts, bosses, bossrange, classplay, combat, elf_combos, fieldnotes, followopts, freewalk,
-                hazards, pets, picking, poisonmap, refusals, teamheal, xpcard, zonefarm)
+                hazards, pets, picking, players, poisonmap, refusals, teamheal, xpcard, zonefarm)
 from .base import (MOVE_SHOT_REACH, STOPPING, LosingFight, NoWay, Respawned, Stopped, agent_strike, in_secret_room,
                    note_failure, skill_things, snap_map)
 from ...link import GameLink
@@ -70,7 +70,8 @@ NO_KILL = {
     "too far": "the game refused an attack at it: out of range (its sound 1023)",
     "timeout": "the fight took too long",
     "died": "we died",
-    "fled": "HP stayed low, so the fight was dropped to flee to town (flee_on_panic)",
+    "fled": "HP stayed low, or a player attacked, so the fight was dropped to leave for town "
+            "(flee_on_panic, leave_on_player_attack)",
     "stopped": "the run was stopped",
     "error": "the fight ended in an error",
     "boss": "a boss came within the steps kept from it: the farm loop walks off first",
@@ -615,7 +616,9 @@ class FightingMixin(Parts):
         if notes is not None:
             notes.note(casts, me, own, getattr(self, "_snap_seen", None), getattr(self, "character", None),
                        getattr(self, "_snap_map_id", None))
-        striking = [c for c in casts if c["caster"] < 0 and self.at_us(c, me.get("id"), own)]
+        if players.wanted(getattr(self, "p", None) or {}):        # (a player striking us, for who ticks it)
+            players.note(as_bot(self), casts, me.get("id"), own, getattr(self, "_snap_seen", None))
+        striking =[c for c in casts if c["caster"] < 0 and self.at_us(c, me.get("id"), own)]
         self._attackers = {int(c["caster"]) for c in striking}
         self._pet_attackers = {int(c["caster"]) for c in casts
                                if c["caster"] < 0 and own and self.at_pet(c, own)}

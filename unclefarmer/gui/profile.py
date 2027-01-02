@@ -338,6 +338,10 @@ class ProfileDialog(Dialog):
             self.panic_after.Enable(on)
         self.panic.Bind(wx.EVT_CHOICE, lambda e: (e.Skip(), panic_on()))
         panic_on()
+        f = group(panel, box, _("Players who attack me"))
+        self.say_players = f.check(_("Say when a playe&r attacks me"), p.get("say_player_attacks", False))
+        self.leave_players = f.check(_("Go to town with the hearthstone when a player attacks me"),
+                                     p.get("leave_on_player_attack", False))
         f = group(panel, box, _("Corpses"))
         self.corpse_skill, self.corpse_vitality = f.optional(
             _("&Harvest the monsters we kill with the learned Draw Blood, Skinning or Cut Flesh"),
@@ -1005,6 +1009,8 @@ class ProfileDialog(Dialog):
         p["flee_on_panic"] = self.panic.GetSelection() == 2
         p["panic_below"] = self.panic_below.GetValue()
         p["panic_after"] = float(self.panic_after.GetValue())
+        p["say_player_attacks"] = self.say_players.GetValue()
+        p["leave_on_player_attack"] = self.leave_players.GetValue()
         p["corpse_skill"] = self.corpse_skill.GetValue()
         p["corpse_keep_vitality"] = self.corpse_vitality.GetValue()
         p["corpse_walk"] = self.corpse_walk.GetValue()

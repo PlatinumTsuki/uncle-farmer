@@ -11,7 +11,7 @@ from typing import Any, Literal, NoReturn
 
 from ... import atlas, gamekeys, jsonio
 from ...i18n import _
-from .. import beasts, combat, followopts, hazards, poisonmap, potions, repair, teamhunt, zonefarm
+from .. import beasts, combat, followopts, hazards, players, poisonmap, potions, repair, teamhunt, zonefarm
 from .base import (CONFIRM, RESPAWN, STOPPING, LosingFight, Respawned, Stopped, is_respawn_menu, potion_kind)
 from ...link import GameLink
 from .parts import as_bot, Parts
@@ -876,12 +876,16 @@ class HealthMixin(Parts):
         return False
 
     def may_flee(self) -> bool:
-        """Would HP staying low now flee to town (flee_on_panic)? Only while farming on the farm's
-        own map (farming_on): not in a dungeon, on a trip (a chest hunt's walk is on the farm map: it
-        may), in town or on the XP loser's walk; with a
-        hearthstone (on a key or in the bag - without one, said once, the fight goes on); and not
-        within FLEE_RETRY of a hearthstone that didn't take us home."""
-        if not self.p.get("flee_on_panic", False) or self.in_instance:
+        """Would HP staying low now flee to town (flee_on_panic)?"""
+        return bool(self.p.get("flee_on_panic", False)) and self.may_leave()
+
+    def may_leave(self) -> bool:
+        """May the farm be left for town now, as a lost fight is (a player attacking us too)? Only while
+        farming on the farm's own map (farming_on): not in a dungeon, on a trip (a chest hunt's walk is
+        on the farm map: it may), in town or on the XP loser's walk; with a hearthstone (on a key or in
+        the bag - without one, said once, the fight goes on); and not within FLEE_RETRY of a
+        hearthstone that didn't take us home."""
+        if self.in_instance:
             return False
         if getattr(self, "traveling", False) and not getattr(self, "chest_hunting", False):
             return False        # a trip (a chest hunt walks as one, but on the farm map: it may flee)
@@ -1050,6 +1054,7 @@ class HealthMixin(Parts):
             self.run_requests()
 
         self._check_panic(share, now)
+        players.check(as_bot(self))        # (a player attacking us, for a player who ticks it)
 
         for cond, message in self.watches:
             if cond():

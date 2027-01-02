@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**A player attacking you is said** (untested in game)
+
+- New boxes under **Players who attack me** (Character settings, Fighting; off by default): **Say when a player attacks me** names a player, or the owner of a pet, whose casts hit or are dodged, once a minute each. **Go to town with the hearthstone when a player attacks me** leaves the farming map then, as for a lost fight, and ends the run after the third time within 30 minutes.
+
 **A lost internet connection is said as such**
 
 - While waiting for a server that doesn't answer, the bot asks Windows whether the computer has internet, and says "the internet connection is down" instead, and when it is back. Nothing is sent anywhere, and the waits and tries are the same.

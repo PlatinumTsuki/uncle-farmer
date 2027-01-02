@@ -187,6 +187,8 @@ PROFILE_DEFAULTS: dict[str, Any] = {
     "panic_below": 30,        # percent: with stop_on_panic or flee_on_panic, act if HP stays under this...
     "stop_on_panic": False,   # stop the run when HP stays under panic_below (off: keep fighting; deaths are handled)
     "flee_on_panic": False,   # farming: hearthstone to town, heal, come back when HP stays under panic_below
+    "say_player_attacks": False,  # say when a player (or their pet) strikes us (engine/players.py)
+    "leave_on_player_attack": False,  # ... and, farming, go to town then as a lost fight does
     "respawn": "city",        # after dying: back to the city; "map" exists but isn't offered
     "use_resurrection_crystal": False,  # respawn with Resurrection Crystals (bag items: only if allowed)
     "stop_on_deaths": True,   # stop the run at the max_deaths-th death (off: farm on, however often)
@@ -477,6 +479,8 @@ class Profile(BaseModel):
     panic_below: int = PROFILE_DEFAULTS["panic_below"]
     stop_on_panic: bool = PROFILE_DEFAULTS["stop_on_panic"]
     flee_on_panic: bool = PROFILE_DEFAULTS["flee_on_panic"]
+    say_player_attacks: bool = PROFILE_DEFAULTS["say_player_attacks"]
+    leave_on_player_attack: bool = PROFILE_DEFAULTS["leave_on_player_attack"]
     respawn: str = PROFILE_DEFAULTS["respawn"]
     use_resurrection_crystal: bool = PROFILE_DEFAULTS["use_resurrection_crystal"]
     stop_on_deaths: bool = PROFILE_DEFAULTS["stop_on_deaths"]

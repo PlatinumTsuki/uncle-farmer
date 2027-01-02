@@ -775,18 +775,23 @@ class FarmingMixin(Parts):
     FLEE_HEAL_MOST = 180.0  # ...for at most this many seconds
 
     def _flee(self, map_id: int) -> None:
-        """HP stayed low while farming (LosingFight): drop the fight, hearthstone to town, heal up
+        """HP stayed low while farming, or a player attacked us and the character leaves for town then
+        (players.check, which says who in fled_from): drop the fight, hearthstone to town, heal up
         there (FLEE_HEALED, potions as usual), look at the restock rules, and go back. A hearthstone
         that doesn't take us home leaves us fighting on for a while. The FLEE_MOST-th flee within
-        FLEE_WINDOW ends the run in town: the map is too hard for the character."""
+        FLEE_WINDOW ends the run in town: the map is too hard for the character, or players won't
+        leave it be."""
         now = self.clock.time()
         recent = [t for t in getattr(self, "flees", []) if now - t < self.FLEE_WINDOW]
-        self.log(_("HP stayed under {pct}% - leaving the fight: hearthstone to town", pct=self.p["panic_below"]),
+        by: str | None = self.__dict__.pop("fled_from", None)
+        self.log(_("{name} is attacking you - leaving: hearthstone to town", name=by) if by else
+                 _("HP stayed under {pct}% - leaving the fight: hearthstone to town", pct=self.p["panic_below"]),
                  speak=True)
         self.fleeing = True
         try:
             with self.timed("town"):
-                # stone: asked - the player chose "Go to town with the hearthstone" (When HP stays low): no stones box
+                # stone: asked - the player chose "Go to town with the hearthstone" (When HP stays low, or when a
+                # player attacks): no stones box
                 if not self.go_home():
                     # the hearthstone didn't take us: no flee - counted, two of them and one real
                     # flee ended the night with "fled 3 times"
@@ -797,14 +802,11 @@ class FarmingMixin(Parts):
                 self.flees = recent + [now]
                 self._heal_in_town()
                 if len(self.flees) >= self.FLEE_MOST:
-                    self.log(_("fled {n} times in {m} minutes - this map is too hard for now; stopping here",
-                               n=len(self.flees), m=self.FLEE_WINDOW // 60), speak=True)
-                    stop = Stopped(_("fled too many lost fights"))
-                    stop.stay = True
-                    raise stop
+                    raise self._fled_too_often(by)
                 if not restarts.put_off(as_bot(self)):     # (the server restarts within minutes: after it)
                     self.restock_now()
-                self.log(_("back to {map} after fleeing a lost fight", map=atlas.label(map_id)))
+                self.log(_("back to {map}", map=atlas.label(map_id)) if by else
+                         _("back to {map} after fleeing a lost fight", map=atlas.label(map_id)))
                 self.travel(map_id)
         except Respawned:
             # died on the way: a flee all the same - not counted, a map too hard for the character
@@ -815,6 +817,20 @@ class FarmingMixin(Parts):
         finally:
             self.fleeing = False
         self.set_modes()
+
+    def _fled_too_often(self, by: str | None) -> Stopped:
+        """The stop that ends the run in town after FLEE_MOST flees within FLEE_WINDOW."""
+        minutes = self.FLEE_WINDOW // 60
+        if by:
+            self.log(_("left for town {n} times in {m} minutes - stopping here", n=len(self.flees), m=minutes),
+                     speak=True)
+            stop = Stopped(_("players attacked too often"))
+        else:
+            self.log(_("fled {n} times in {m} minutes - this map is too hard for now; stopping here",
+                       n=len(self.flees), m=minutes), speak=True)
+            stop = Stopped(_("fled too many lost fights"))
+        stop.stay = True
+        return stop
 
     HEAL_WALK_MOST = 80       # steps a healer walks out of the safe zone to heal with its skill
     HEAL_STALL = 8.0          # seconds without HP coming back outside: no MP, or held back - potions then
